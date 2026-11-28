@@ -1,0 +1,446 @@
+<title>Spell Ramifications</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one reading column of change cards, grouped by element; each card reads today → proposed → my view → your answer. */
+:root {
+  --bg: #eceff4; --panel: #ffffff; --ink: #1a2030; --muted: #5b6579; --line: #d3d9e3; --accent: #3b55d0; --accent-soft: #e3e8fb; --warn: #b4442c;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #11141b; --panel: #191e28; --ink: #e5e8ee; --muted: #9aa3b4; --line: #2b3241; --accent: #8fa2ff; --accent-soft: #232b45; --warn: #ff8a6e; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #11141b; --panel: #191e28; --ink: #e5e8ee; --muted: #9aa3b4; --line: #2b3241; --accent: #8fa2ff; --accent-soft: #232b45; --warn: #ff8a6e; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--f-body); }
+.wrap { max-width: 780px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: 2.1rem; font-weight: 800; }
+h2 { font-size: 1.35rem; font-weight: 800; display: flex; gap: 10px; align-items: center; }
+h3 { font-size: 1.12rem; font-weight: 600; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 65ch; }
+.save { font-size: .85rem; color: var(--muted); }
+.save.warn { color: var(--warn); }
+section { display: grid; gap: 14px; }
+.rules { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.rules li { padding-left: 14px; border-left: 2px solid var(--line); max-width: 68ch; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 12px; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.keys { display: flex; gap: 4px; flex-wrap: wrap; }
+.key { font: 500 .78rem var(--f-mono); color: #10131a; padding: 2px 7px; border-radius: 5px; border-bottom: 2px solid rgba(0,0,0,.25); white-space: nowrap; }
+.cast { font: 500 .78rem var(--f-mono); color: var(--muted); border: 1px solid var(--line); padding: 1px 7px; border-radius: 5px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+.pair > div { min-width: 0; }
+.lab { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 2px; }
+.view { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; }
+.view .lab { color: var(--accent); }
+.q { font-weight: 700; }
+.answer { display: grid; gap: 8px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices button { font: 700 .9rem var(--f-body); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.choices button:hover:not(:disabled) { border-color: var(--accent); }
+.choices button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.choices button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+textarea { width: 100%; box-sizing: border-box; font: .95rem/1.4 var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; }
+.slug { font: .72rem var(--f-mono); color: var(--muted); }
+.tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 700; }
+.agreed { display: grid; gap: 6px; padding-left: 20px; margin: 0; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>Spell Ramifications</h1>
+    <p class="lede">What the element identities and the casting styles (Concentration and Bindings) change in every spell. Round 3 covers Ice and Steam and the mechanisms rounds 1 and 2 left open (coated fields, what Concentration buys). Earlier rounds, with your answers, are folded away below.</p>
+    <p class="save" id="saveState">Connecting to saved answers…</p>
+  </header>
+
+  <section>
+    <h2>Settled so far</h2>
+    <ul class="agreed">
+      <li><b>Yes:</b> Expose becomes disruption, shields weak against Arcane, imbues count as magic, Lightning's stated path, boosts touch only field pools, a weapon and a guard are two Bindings.</li>
+      <li><b>Changed:</b> the living hedge only regrows and burns (no healing behind it). The Prism helps against magic and adds no weakness to blows.</li>
+      <li><b>Not taken:</b> a caster power stat (regen and slots are the power), the disrupting Arcane aura, Attune as opening yourself. Arcane on yourself is a plain dispel, and opening yourself moves to the Arcane aura.</li>
+      <li><b>Placeholders:</b> the economy's numbers. Devices cost a Binding <i>and</i> the runes cast into them.</li>
+      <li><b>Round 2:</b> every charged cast refunds what you didn't charge (the ring, the Rock, the bow). Wards come general (Shield alone, full cost) or specific (with elements, cheaper); no ward reflects; barriers only block. Preloading Bindings is how a prepared wizard scales. The Arcane aura (opening yourself) also stops wards holding on you. The dispel lands on allies too. Pure Shield and Sigil weapon casts are basic gear, spell shaping unlocked later. Pure Arcane world spell is Nullify, Cold's world layer is the slow.</li>
+      <li><b>Arcane is damage plus disruption,</b> as Fire is damage plus burn: every Arcane-carrying spell still hits, and disruption is its added effect. Blink, ring, blast, beam, charged wall and Prism fit as listed; the charged stone already bursts (Arcane's Burst shape); weapons with Arcane become anti-mage weapons.</li>
+    </ul>
+  </section>
+
+  <section id="round3"></section>
+
+  <details id="round2wrap">
+  <summary style="cursor:pointer;font-family:var(--f-display);font-weight:800;font-size:1.2rem">Round 2, with your answers</summary>
+  <div style="display:grid;gap:28px;margin-top:18px">
+  <section id="round2"></section>
+
+  <section>
+    <h2>Every shape that carries Arcane</h2>
+    <p class="lede">Your note on Expose: list where disruption would happen. Each row is a spell that carries Arcane and what disruption does there. Disruption is by the spell's Arcane runes, against what a caster is still paying for (Concentration, Bindings, imbues); it never touches stone, flesh or wet and burning. Friendly fire includes your partners' wards and devices. Mark each row.</p>
+    <div id="shapeRows" style="display:grid;gap:10px"></div>
+  </section>
+  </div>
+  </details>
+
+  <details id="round1">
+  <summary style="cursor:pointer;font-family:var(--f-display);font-weight:800;font-size:1.2rem">Round 1, with your answers</summary>
+  <div style="display:grid;gap:28px;margin-top:18px">
+  <section>
+    <h2>The rules applied</h2>
+    <ul class="rules">
+      <li><b>Who is still paying for it?</b> Released (runes once, the world's now), Concentration (held against pressure) or a Binding (a made thing).</li>
+      <li><b>Arcane</b> concentrates (beam, charge and release, delayed blast) and disrupts what's being paid for, by amounts, power against power. Matter is out of its reach.</li>
+      <li><b>Walls stop everything;</b> coats decide what each hit costs; wards resist magic only.</li>
+      <li><b>No switches:</b> no absolute reflection, immunity or dispel.</li>
+      <li><b>Lightning</b> follows rules you can learn and disrupts actions. <b>Fire</b> consumes, <b>Water</b> is the medium, <b>Cold</b> controls.</li>
+    </ul>
+  </section>
+
+  <section id="changes"></section>
+
+  <section>
+    <h2>Only the cost changes</h2>
+    <p class="lede">The same spells, paid differently. Everything not listed keeps its cost: sprays, rings, missiles, beams, patches, rain, fog, heals, and every Earth, Lightning and Ice spell.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Spell</th><th>Today</th><th>New</th></tr></thead>
+      <tbody id="costRows"></tbody>
+    </table></div>
+    <div id="costAnswer"></div>
+  </section>
+
+  <section>
+    <h2>Already agreed</h2>
+    <ul class="agreed">
+      <li>An Arcane rune in a rock wall makes a <b>charged wall</b>: it stores the magic that hits it, glows as it fills and bursts when it breaks or is dismissed. Numbers open.</li>
+      <li><b>Arcane gets no bonus against stone:</b> rock walls, stone armour and boulders take its plain damage.</li>
+      <li>A shield takes an Earth-carried spell's impact in full; its coat resists only its own elements (already the rule).</li>
+    </ul>
+  </section>
+  </div>
+  </details>
+
+  <section id="general"></section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const EL = { water: ['Q', '#3fa1ff'], life: ['W', '#5fe07a'], shield: ['E', '#ffe08a'], cold: ['R', '#aeefff'], lightning: ['A', '#c7a8ff'], arcane: ['S', '#ff4f9b'], sigil: ['D', '#e07bff'], fire: ['F', '#ff7b39'], earth: ['G', '#c99a68'] };
+  const NAME = { water: 'Water', life: 'Life', shield: 'Shield', cold: 'Cold', lightning: 'Lightning', arcane: 'Arcane', sigil: 'Sigil', fire: 'Fire', earth: 'Earth' };
+  const CHOICES = [['yes', 'Yes'], ['tweak', 'Yes, with changes'], ['no', 'No']];
+  const MARKS = [['fits', 'Fits'], ['unsure', 'Unsure'], ['no', 'Not this']];
+
+  // Round 2: the follow-ups from round 1's answers (2026-11-28).
+  const ROUND2 = [
+    { id: 'r2-nova', title: 'Charging the Arcane ring', keys: ['arcane'], cast: 'ring (and its burst)', from: 'c-nova: no wasted runes on a tap; more runes, a longer possible charge; early release refunds; not linear',
+      today: 'An instant blast ring; round 1 proposed a hold to charge, with a tap giving a small ring.',
+      next: 'You queue n runes. Holding fills a charge, full after 0.4 × √n seconds: 1 rune 0.40 s, 2 runes 0.57 s, 3 runes 0.69 s, 4 runes 0.80 s, 5 runes 0.89 s. Releasing at a share c of the charge spends c × n runes and refunds the rest, and the ring hits like a ring of c × n runes. A tap spends at least a fifth of the queue. So five runes take about twice as long as one to fill, not five times, and you only pay for what you used.',
+      view: 'Recommended: it’s your rule with a square root for the hold time. Pools already hold fractions of a rune, so the refund is exact.', question: 'Should the Rock’s charge (Earth on Force) follow the same rule, so all charged casts read alike?' },
+    { id: 'r2-wards', title: 'Wards: general or specific, and no reflection', keys: ['shield'], cast: 'self, on an ally',
+      today: 'Shield alone on yourself is a mirror that turns back the next few shots. Shield with elements is resistance to those elements only (40, 57 or 67 % by runes), draining Concentration by what it holds off. It’s one or the other.',
+      next: 'Shield alone is a general ward: it softens all magic a little (about 30 %), and every point it holds off drains Concentration in full. Shield with elements is a specific ward: only those elements, more strongly (40, 57, 67 %), and about a third as costly per point. Blows and arrows pass through every ward; stone armour (Shield + Earth on yourself) is the ward against them. No ward reflects anything.',
+      view: 'Recommended: it answers your two notes (resistance costs something but beats the general one on price; reflection isn’t needed).' },
+    { id: 'r2-turnback', title: 'Barriers block; the parry turns shots back', keys: ['shield'], cast: 'place, ring',
+      today: 'Enemy shots that hit a pure barrier turn back.',
+      next: 'A barrier stops shots and drains Concentration by their damage; nothing comes back. Turning a shot back is a timing skill: the parry of the Mirror buckler and the Prism.',
+      view: 'Recommended: it keeps “timing beats the wall” true, and barriers lose an absolute effect.' },
+    { id: 'r2-coated', title: 'Coated fields pay for their bite', keys: ['shield', 'fire'], cast: 'place, ring',
+      today: 'A coated field bites enemies pressing on or battering it (half its payload each half second) and resists its elements, for the same drain as a plain field. So you’d always load it up.',
+      next: 'Each bite drains Concentration by about half the damage it deals, so a field costs in proportion to how much it fights. Its resistance still saves on hits of its own element. A plain field doesn’t bite and pays nothing extra.',
+      view: 'Recommended: your “drain faster, based on damage done”.' },
+    { id: 'r2-prep', title: 'Preloaded Bindings are how a prepared wizard scales', keys: ['sigil'], cast: 'devices',
+      today: 'Round 1 note: you’d want to put as many runes as you can into a device before a fight, then regenerate. A little strong.',
+      next: 'Keep it as intended (pillar 7: preparation pays off). The most you can bank is your Bindings × 5 runes (the queue’s size), and glyph charges and the turrets’ draw already limit how fast it’s spent. The Bindings count is the dial, and it grows with the campaign.',
+      view: 'Fine as it is; I’d only watch it in Survive, where pools refill between waves.' },
+    { id: 'r2-aura', title: 'The Arcane aura is opening yourself', keys: ['sigil', 'arcane'], cast: 'self, on an ally',
+      today: 'A glass cannon: your hits deal more damage, but anything knocks you down easily.',
+      next: 'While it lasts, your field regen runs at about 1.5 times (more with Arcane runes); you take 25 % more damage, and magic held on you (wards, imbues) is disrupted half again as easily. A Binding, on you or the ally under the cursor.',
+      view: 'Your idea, with numbers to try.', question: 'More damage from everything, or from magic only? I’d say everything: opening yourself lets everything in, and it’s simpler to read.' },
+    { id: 'r2-dispel', title: 'Arcane on yourself is a dispel', keys: ['arcane'], cast: 'self',
+      today: 'Attune: twice the regen, a sting, more damage taken.',
+      next: 'It strips the magic held on you by amount (each Arcane rune removes so much of it), buffs and hostile effects alike. No sting and no regen.',
+      view: 'Your call from round 1.', question: 'May it land on the ally under the cursor, as wards and auras do? It frees a partner of a hostile effect at the price of their buffs. I’d say yes; it matters once enemy casters put magic on you.' },
+    { id: 'r2-weapons', title: 'The pure Shield and pure Sigil weapon casts', keys: ['shield', 'sigil'], cast: 'weapon cast, alone',
+      today: 'Shield alone conjures the Mirror buckler (a light guard whose parry reflects); Sigil alone the sculpting wand (your spells spare allies).',
+      next: 'Basic gear: Shield alone is the Mirror buckler as the plain guard (block and parry, nothing else); Sigil alone a plain blade (physical, no element). Spell shaping (sparing allies) becomes a technique you unlock in the campaign, which fits the styles growing through training.',
+      view: 'Recommended: they teach the guard and the weapon cast, and spell shaping gets a home of its own.',
+      choices: [['basic', 'Basic gear, shaping unlocked'], ['unique', 'A unique effect each'], ['invalid', 'Neither casts anything'], ['other', 'Something else']] },
+    { id: 'r2-world', title: 'World spells after the styles', keys: ['arcane', 'cold'], cast: 'Shift+Space',
+      today: 'Time warp was pure Sigil and Nullify pure Shield; Arcane’s and Fire’s world layers were open.',
+      next: 'Pure Arcane in the world is Nullify: the weather ends, lingering fields fade, magic everywhere is disrupted a little, and no new weather starts for a while. Cold’s world layer becomes the slow: everything moves and casts slower (time warp folded into Cold’s stillness), instead of chill on everyone. Pure Shield and pure Sigil cast no weather. Shield with elements as a world ward stays proposed.',
+      view: 'Recommended: it settles Arcane’s open layer with its own identity.', question: 'Does Cold’s slow reach missiles too, or only bodies and casting?' },
+  ];
+
+  // Round 3: Ice and Steam, and the mechanisms rounds 1 and 2 left open (2026-11-28).
+  const ROUND3 = [
+    { id: 'r3-coat', title: 'A coated field’s coat is ammunition', keys: ['shield', 'fire'], cast: 'place, ring', from: 'r2-coated: bite-for-Concentration negates Fire’s rune efficiency, and enemy HP is worth less than yours',
+      today: 'The coat’s runes are paid once at cast, and the field bites forever for the same drain as a plain one, so you’d always load it up.',
+      next: 'The runes in the coat are its ammunition, like orbitals’ orbs and a glyph’s charges. Each bite spends some of it; when it’s spent, the field is a plain barrier. More runes mean more bites, not harder ones, so Fire keeps its edge: a Fire rune buys more total damage than a Cold one. The coat’s resistance and the lift it gives your team’s shots last as long as the coat does. Concentration pays only for holding the field.',
+      view: 'Recommended. It reuses a rule players already know (runes as ammo), and the coat visibly thins as it’s spent. The turret route (each bite drawn from your pool) works too, but adds a second running cost to one spell.',
+      choices: [['ammo', 'Coat as ammunition'], ['turret', 'Bites drawn from the pool'], ['other', 'Something else']] },
+    { id: 'r3-rates', title: 'What a point of Concentration buys', keys: ['shield'], cast: 'wards, barriers', from: 'r2-turnback: barriers take every hit, so they’d drain immensely',
+      today: 'Round 2 had wards and barriers both draining Concentration by the damage they stop.',
+      next: 'Each kind has its own exchange rate. A ward guards your HP directly, so it costs about 1 Concentration per point it absorbs (Concentration is worth about what HP is). A barrier stops every hit on a whole line, so it costs about a quarter of that per point, and raising one costs a lump. A specific ward (with elements) costs a third of a general one. Numbers are placeholders; the point is a rate per kind.',
+      view: 'Recommended: it keeps one pool while letting a barrier stand up to a crowd. The other way is giving barriers their own HP, filled from Concentration when raised.',
+      choices: [['rates', 'A rate per kind'], ['hp', 'Barriers get their own HP'], ['other', 'Something else']] },
+    { id: 'r3-glyph', title: 'The Arcane glyph waits for magic', keys: ['sigil', 'arcane'], cast: 'place', from: 'x-glyph',
+      today: 'Every glyph goes off when an enemy steps on it.',
+      next: 'An Arcane glyph stays dormant until something holding magic crosses it (a warded body, an enemy caster, a device), then goes off with damage and disruption. Goblins walk over it. Other glyph elements stay eager.',
+      view: 'Lean yes: it makes it the trap for casters, with its own job. The cost is that it’s useless against plain melee packs, which the other glyphs cover.',
+      choices: [['dormant', 'Dormant until magic'], ['eager', 'Goes off like the others'], ['other', 'Something else']] },
+    { id: 'r3-guardcoat', title: 'Arcane as an extra: anti-mage weapons, resisting guards', keys: ['shield', 'earth', 'arcane'], cast: 'weapon cast', from: 'x-coats',
+      today: 'An extra element in a guard is a coat that bites whoever hits the block.',
+      next: 'On a weapon, Arcane makes each blow disrupt a little: an anti-mage weapon. On a guard, Arcane doesn’t bite: it adds resistance to Arcane damage and disruption while you carry it.',
+      view: 'Recommended: a block that disrupts is an odd idea, as you said; a guard that holds off Arcane reads clearly.' },
+    { id: 'r3-siphon', title: 'Siphon beside the Arcane aura', keys: ['sigil', 'arcane'], cast: 'the wand’s held Special', from: 'x-wand',
+      today: 'Siphon is the Arcane wand’s held Special: you stand rooted while your rune regen runs four times faster. (“Unchanged” meant it gets no disruption.) Now the Arcane aura is also regen.',
+      next: 'Option A, keep both: Siphon is a short rooted burst of regen, the aura a long mobile one with a price. Option B, Siphon draws on a target: aimed at someone holding magic, it disrupts it and turns what it strips into your regen; aimed at nothing, it’s today’s rooted regen at half the rate.',
+      view: 'I lean B: it’s the literal siphon, it gives the wand its anti-mage job, and it stops the overlap.',
+      choices: [['keep', 'A: keep both'], ['steal', 'B: Siphon draws on a target'], ['other', 'Something else']] },
+    { id: 'r3-states', title: 'Water’s three states', keys: ['water', 'cold', 'fire'], cast: 'how Ice and Steam fit',
+      today: 'Ice (Water + Cold, one rune) is damage, quick flight and spikes; Steam (Water + Fire, a mix) is scalding cover that never soaks. Neither is in the identities yet.',
+      next: 'Water is the medium, and its states each have one job: liquid sets up (soak, push, rain), solid hits (Ice: damage, shards, spikes), gas hides (Steam: scald and cover). The elements page gets an Ice and Steam section under Water.',
+      view: 'Recommended: it explains why Ice and Steam exist without making them separate elements.' },
+    { id: 'r3-icematter', title: 'Ice is matter', keys: ['water', 'cold'], cast: 'every Ice spell',
+      today: 'Ice’s damage counts as Cold. A Cold-coated field resists Ice shards as much as Cold.',
+      next: 'Ice is frozen water, so it’s matter like stone. A shard’s impact is physical, its chill is Cold: a Cold-coated field refuses the chill and takes the impact in full. Arcane can’t disrupt ice walls or caltrops, and they aren’t magic. Fire melts them (Fire consumes), as now.',
+      view: 'Recommended: it gives Ice a clear place against shields (it gets through like stone) and keeps it out of Arcane’s reach.' },
+    { id: 'r3-steam', title: 'Steam is cover that works', keys: ['water', 'fire'], cast: 'every Steam spell',
+      today: 'Steam scalds and leaves a mist that “hides”; as far as I can find, enemies still aim at you through it.',
+      next: 'Enemies can’t pick a target inside steam from outside it: they shoot at its last seen spot or wait. Your team can (they know where you are). A Steam-coated field is a scalding curtain that hides your side; the Steam aura (veil) hides you as you walk. Steam is released, so Arcane can’t dispel it; wind (Air, if it comes) would.',
+      view: 'Recommended: today steam is mostly a look, and cover has to change what enemies do.', question: 'Should it hide you from enemy casters’ aim only, or from every enemy?' },
+    { id: 'r3-shift', title: 'Water moves between its states across casts', keys: ['water', 'cold', 'fire'], cast: 'the world',
+      today: 'Fire melts ice walls and dries the wet; Cold freezes puddles. Steam just fades.',
+      next: 'Every change of state is something you can cast into: Fire on ice leaves water on the floor; Fire on a puddle boils it into steam; Cold through steam condenses it into a soaking drizzle. So the same three runes keep turning the ground and the air over in a fight.',
+      view: 'Worth a try: cheap, readable, and it makes Water the medium in the world too. The cost is more surface states to draw and to read.' },
+  ];
+
+  // Every shape that carries Arcane, and what disruption does there (c-expose follow-up). [id, spell, keys, what happens, a question to check]
+  const SHAPES = [
+    ['x-beam', 'Arcane beam', ['arcane'], 'Force. A steady drain on whatever field or ward it plays on; the strongest shield-breaker.', 'Is a pure beam the answer to a shield wall?'],
+    ['x-elbeam', 'Elemental beams (Arcane + Fire, Ice, Cold, Water, Lightning)', ['arcane', 'fire'], 'Force. They disrupt by their Arcane runes only: one Arcane rune in a fire beam disrupts a little, mostly it burns.', ''],
+    ['x-ring', 'Arcane ring (charged)', ['arcane'], 'Ring. Strips enemy wards and imbues around you, by charge. Your partners’ wards in reach too.', 'Fine that it strips a partner standing beside you?'],
+    ['x-blast', 'Arcane blast', ['arcane'], 'Place, delayed. Disrupts what’s at the spot when it goes off: a counter to enemy glyphs, turrets and fields.', ''],
+    ['x-burst', 'Arcane burst (Weapon cast)', ['arcane'], 'A cone toward the cursor that disrupts what it passes, charged like the ring.', ''],
+    ['x-self', 'Arcane on yourself', ['arcane'], 'The dispel (round 2 card).', ''],
+    ['x-rock', 'Earth + Arcane: the charged stone', ['earth', 'arcane'], 'Force. The stone isn’t disrupted and isn’t disruptive; its burst on landing is, by its Arcane runes.', ''],
+    ['x-quake', 'Earth + Arcane: quake, geyser, tremor line', ['earth', 'arcane'], 'Ring, Place, Weapon cast. Disrupt in their area by their Arcane runes; the knockdown is unchanged.', ''],
+    ['x-wall', 'Shield + Earth + Arcane: the charged wall', ['shield', 'earth', 'arcane'], 'Stores magic that hits it; its burst disrupts around it.', ''],
+    ['x-field', 'Shield + Arcane: coated field', ['shield', 'arcane'], 'Resists disruption on itself. Its bite disrupts the wards of enemies pressing on it (paid by the bite rule).', ''],
+    ['x-ward', 'Shield + Arcane: ward', ['shield', 'arcane'], 'A specific ward against Arcane: resists Arcane damage and disruption on that body.', ''],
+    ['x-blink', 'Shield + Arcane: Arcane blink', ['shield', 'arcane'], 'Leaves an Arcane ring where you stood, at 0.8 power: it strips whoever chased you there.', ''],
+    ['x-prism', 'Shield + Arcane: the Prism', ['shield', 'arcane'], 'Stops magic well; its Lance carries Arcane and disrupts what it hits.', ''],
+    ['x-turret', 'Sigil + Arcane: turret (beam emplacement)', ['sigil', 'arcane'], 'A device that disrupts by itself: a shield-breaker you leave behind.', 'Too strong against an enemy caster’s shield?'],
+    ['x-orbitals', 'Sigil + Arcane: orbitals', ['sigil', 'arcane'], 'Each orb that strikes disrupts a little.', ''],
+    ['x-glyph', 'Sigil + Arcane: glyph and line glyph', ['sigil', 'arcane'], 'A dispel trap: whoever trips it loses held magic.', ''],
+    ['x-wand', 'Sigil + Arcane: the Arcane wand', ['sigil', 'arcane'], 'Bolts disrupt lightly; the charged bolt more. Siphon unchanged.', ''],
+    ['x-coats', 'Arcane as an extra on weapons and guards', ['sigil', 'earth', 'arcane'], 'A stone maul or Bulwark coated in Arcane: each blow or block bites with a little disruption.', ''],
+    ['x-aura', 'Sigil + Arcane on yourself: opening yourself', ['sigil', 'arcane'], 'Doesn’t disrupt others; it makes you easier to disrupt (round 2 card).', ''],
+    ['x-world', 'Pure Arcane in the world: Nullify', ['arcane'], 'Ends the weather and disrupts magic everywhere a little (round 2 card).', ''],
+  ];
+
+  const GROUPS = [
+    { name: 'Arcane', color: '#ff4f9b', items: [
+      { id: 'c-expose', title: 'Expose becomes disruption', keys: ['arcane'], cast: 'any spell carrying Arcane',
+        today: 'Expose: for a moment the target’s wards and resistances don’t count, and structures take extra damage. A switch, and it hits rock too.',
+        next: 'Each Arcane rune disrupts by an amount: it drains the Concentration of fields and wards it hits, strips HP or charges from Bindings (turrets, glyphs, auras, guards), shortens timed magic and lowers magical resistance. No bonus against flesh or stone.',
+        view: 'Recommended. It’s the core of Arcane’s new identity, and it removes a binary effect.' },
+      { id: 'c-arcane-shield', title: 'Shields are weak against Arcane', keys: ['shield', 'arcane'], cast: 'fields, wards',
+        today: 'A barrier stops enemy beams outright, Arcane ones included.',
+        next: 'Arcane hits on a field or ward cost extra Concentration. An Arcane coat (Shield + Arcane) resists that. A spell disrupts by its Arcane runes only, so a fire beam (Arcane + Fire) disrupts less than a pure Arcane beam.',
+        view: 'Recommended. The reverse of Magicka, which you accepted; the coat keeps it from being a hard counter.' },
+      { id: 'c-nova', title: 'The Arcane ring charges and releases', keys: ['arcane'], cast: 'ring (and its burst)',
+        today: 'An instant blast ring around you.',
+        next: 'How long you hold before releasing charges it: bigger and stronger, capped near 1.5 s. A tap still gives a small quick ring. The Arcane imbued burst charges the same way, since the ring and the burst are one cast.',
+        view: 'Recommended. It costs a slower emergency ring, which the tap keeps from hurting much.' },
+      { id: 'c-attune', title: 'Attune becomes opening yourself', keys: ['arcane'], cast: 'self',
+        today: 'Twice the regen for 3 s an Arcane rune, a 16 HP sting a rune, and 25 % more damage taken.',
+        next: 'It strips the magic held on you, buffs and hostile effects alike, by amount. Field regen doubles (not Concentration). While it lasts, magic acts 25 % more on you both ways, spells and heals; blows are unchanged. The sting stays.',
+        view: 'Recommended.', question: 'May you open the ally under the cursor too? That frees them of a hostile effect at the price of their buffs, a support verb. I’d say yes.' },
+      { id: 'c-arcane-aura', title: 'The Arcane aura becomes a disrupting field', keys: ['sigil', 'arcane'], cast: 'self',
+        today: 'A glass cannon: your hits deal more damage, but anything knocks you down easily.',
+        next: 'Magic near the wearer is disrupted a little every half second: enemy wards and fields drain, glyphs and turrets lose HP. Your partners’ magic too.',
+        view: 'Recommended. The glass cannon overlaps opening yourself, and an aura should affect those around you. Walk it into an enemy shield wall; keep it away from your healer’s wards.' },
+    ] },
+    { name: 'Shield', color: '#ffe08a', items: [
+      { id: 'c-mirror', title: 'The mirror ward stops being absolute', keys: ['shield'], cast: 'self',
+        today: 'Shield alone on yourself turns back the next few shots.',
+        next: 'It turns shots back while it holds, each one draining Concentration by its damage, so a big hit gets partly through. Arcane shots aren’t returned; they pour in.',
+        view: 'Recommended: no absolute reflection.' },
+      { id: 'c-turnback', title: 'Barriers turn shots back by the same rule', keys: ['shield'], cast: 'place, ring',
+        today: 'Enemy shots that hit a pure barrier turn back.',
+        next: 'Each turned shot costs Concentration by its damage; Arcane isn’t turned.',
+        view: 'Recommended, so the mirror and the barrier read alike.' },
+      { id: 'c-prism', title: 'The Prism becomes the anti-magic guard', keys: ['shield', 'arcane'], cast: 'weapon cast',
+        today: 'Arcane +1 resistance, Physical −0.25. It stores what it blocks and fires it as the Lance; the only block that stops beams and sprays; Phase (Retreat) and Clear (allies’ beams don’t hurt you).',
+        next: 'Some resistance to every element, weaker against blows (about −0.5). Capacitor, Lance, Phase and Clear kept. Optional: its block disrupts the ward or field behind what it stops.',
+        view: 'Lean yes (your idea). It overlaps wards a little.' },
+    ] },
+    { name: 'Life and Earth', color: '#5fe07a', items: [
+      { id: 'c-hedge', title: 'Shield + Earth + Life is a living hedge', keys: ['shield', 'earth', 'life'], cast: 'place, ring',
+        today: 'A rock wall that heals those sheltering against it.',
+        next: 'It also regrows its own HP slowly, and Fire burns it fast (Fire consumes growth).',
+        view: 'Small and optional: a first pull on the Life thread.' },
+      { id: 'c-imbue', title: 'Imbued resistances count as magic', keys: ['life'], cast: 'heals',
+        today: 'A heal’s imbued resistance just decays on its own.',
+        next: 'The line made exact: physical states (wet, burning, chill, frozen, knocked down) are the world’s; magic is anything held, bound or lent (wards, auras, Haste, imbues). Arcane cuts imbues by amount.',
+        view: 'Recommended: opening yourself needs it to have something to strip.' },
+    ] },
+    { name: 'Lightning', color: '#c7a8ff', items: [
+      { id: 'c-arc', title: 'Lightning’s path follows stated rules', keys: ['lightning'], cast: 'arc, jumps',
+        today: 'It chains to nearby bodies, further through the wet.',
+        next: 'Its jumps prefer the wettest body in reach, then the nearest (tall and metal later), and the help panel says so. Its stun interrupts channels as well as wind-ups (to check in the sim).',
+        view: 'Recommended: small, and it makes “unpredictable” learnable.' },
+    ] },
+    { name: 'Across the game', color: '#9aa3b4', items: [
+      { id: 's-economy', title: 'The rune budget without Shield and Sigil', keys: [], cast: 'economy',
+        today: 'Regen R = 1 rune a second, shared among nine pools.',
+        next: 'Scale R by 7/9 at first, so the field elements regen as now. Concentration refills on its own while nothing’s held. Start with 3 Bindings (Sigil had 3 runes) and a 3 s cooldown. Survive starts with 1 Binding, as it starts with Sigil 1.',
+        view: 'A starting point to tune in play, not a final number.' },
+      { id: 's-boosts', title: 'Regen boosts touch only field pools', keys: [], cast: 'economy',
+        today: 'Attune and Siphon flood every pool, Shield and Sigil included.',
+        next: 'Attune, Siphon and zones touch only the field pools. Concentration and Bindings grow through training.',
+        view: 'Recommended: it keeps the caster’s own resources the caster’s.' },
+      { id: 's-power', title: 'A caster power stat', keys: [], cast: 'every caster',
+        today: 'No power level; spells scale only with runes.',
+        next: 'Every caster has a power: the wizard’s grows with the campaign, enemy casters’ by type. Disruption uses it first: Arcane amount × attacker power ÷ holder power.',
+        view: 'Recommended: it’s how a weak wizard’s Arcane dents a strong ward without breaking it.' },
+      { id: 's-world', title: 'World spells under the styles', keys: [], cast: 'Shift+Space',
+        today: 'World spells bind their runes; time warp is pure Sigil, Nullify pure Shield.',
+        next: 'Their element runes stay bound, as decided. Time warp holds a Binding; Nullify holds Concentration.',
+        view: 'Recommended: each style pays the way it does everywhere else.' },
+      { id: 's-kit', title: 'A weapon and a guard are two Bindings', keys: [], cast: 'weapon casts',
+        today: 'A weapon binds a Sigil rune; a guard is paid once.',
+        next: 'Both hold a Binding. With 3, a sword and a guard leave one for a turret or a glyph.',
+        view: 'Accept it and tune the count. The alternative is one free slot for a carried weapon.' },
+    ] },
+  ];
+
+  const COSTS = [
+    ['Blink (Shield, Force)', 'a Shield rune', 'a lump of Concentration'],
+    ['Elemental blink', 'a Shield rune + elements', 'a lump of Concentration + elements'],
+    ['Barriers, coated fields and their rings', 'drain the Shield pool (+ elements once)', 'drain Concentration (+ elements once)'],
+    ['Wards, on you or an ally', 'the Shield pool, as a battery', 'Concentration'],
+    ['Rock and ice walls, arcs and rings', 'a Shield rune + Earth or Ice, once', 'Earth or Ice + a Binding'],
+    ['Stone armour', 'paid once', 'Earth + a Binding'],
+    ['The nine guards', 'paid once', 'a Binding'],
+    ['Weapons, the sculpting wand', 'bind a Sigil rune', 'a Binding'],
+    ['Turrets, the Lens', 'bind a Sigil rune', 'a Binding (turret shots still draw from pools)'],
+    ['Glyphs, line glyphs, the snare glyph', 'bind a Sigil rune', 'a Binding, with charges'],
+    ['Orbitals, rune motes', 'bind a Sigil rune', 'a Binding'],
+    ['Auras, Haste', 'bind a Sigil rune', 'a Binding'],
+  ];
+
+  // ---------- state ----------
+  const answers = {}; let db = null; const groups = [];
+  const setSave = (t, w) => { $('saveState').textContent = t; $('saveState').classList.toggle('warn', !!w); };
+  const chains = {};
+  function write(id, body) {
+    answers[id] = Object.assign({ choice: null, note: '' }, answers[id], body);
+    paint();
+    if (!db) return;
+    setSave('Saving…');
+    const doc = { choice: answers[id].choice || null, note: answers[id].note || '', updatedAt: new Date().toISOString() };
+    const k = 'answers/' + id;
+    chains[k] = (chains[k] || Promise.resolve()).then(() => db.doc(k).set(doc)).then(() => setSave('All saved')).catch(() => setSave('Couldn’t save that. Check your connection and try again.', true));
+  }
+  function answerBlock(id, label, withChoices = true, choices = CHOICES) {
+    const wrap = el('div', 'answer');
+    let box = null;
+    if (withChoices) {
+      box = el('div', 'choices'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      for (const [v, l] of choices) {
+        const b = el('button', null, l); b.type = 'button'; b.dataset.v = v; b.disabled = true;
+        b.addEventListener('click', () => write(id, { choice: answers[id]?.choice === v ? null : v }));
+        box.append(b);
+      }
+      wrap.append(box);
+    }
+    const ta = el('textarea'); ta.rows = 2; ta.id = 'n-' + id; ta.disabled = true;
+    ta.placeholder = withChoices ? 'Note (what to change, or why not)' : 'Anything else';
+    ta.setAttribute('aria-label', 'Note: ' + label);
+    let timer;
+    ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => write(id, { note: ta.value }), 900); });
+    ta.addEventListener('blur', () => { clearTimeout(timer); if ((answers[id]?.note || '') !== ta.value) write(id, { note: ta.value }); });
+    wrap.append(ta, el('span', 'slug', 'answers/' + id));
+    groups.push({ id, box, ta });
+    return wrap;
+  }
+  function paint() {
+    for (const g of groups) {
+      const a = answers[g.id] || {};
+      if (g.box) for (const b of g.box.children) { b.disabled = !db; b.setAttribute('aria-pressed', String(a.choice === b.dataset.v)); }
+      g.ta.disabled = !db;
+      if (document.activeElement !== g.ta && g.ta.value !== (a.note || '')) g.ta.value = a.note || '';
+    }
+  }
+
+  // ---------- build ----------
+  const keyRow = (keys) => { const k = el('div', 'keys'); for (const e of keys) { const s = el('span', 'key', EL[e][0] + ' ' + NAME[e]); s.style.background = EL[e][1]; k.append(s); } return k; };
+  function card(it) {
+    const c = el('article', 'card');
+    const head = el('div', 'head');
+    if (it.keys.length) head.append(keyRow(it.keys));
+    head.append(el('span', 'cast', it.cast));
+    c.append(head, el('h3', null, it.title));
+    if (it.from) c.append(el('p', 'slug', 'From your note on ' + it.from));
+    const pair = el('div', 'pair');
+    const t = el('div'); t.append(el('span', 'lab', 'Today'), el('p', null, it.today));
+    const n = el('div'); n.append(el('span', 'lab', 'Proposed'), el('p', null, it.next));
+    pair.append(t, n); c.append(pair);
+    const v = el('div', 'view'); v.append(el('span', 'lab', 'My view'), el('p', null, it.view));
+    if (it.question) v.append(el('p', 'q', it.question));
+    c.append(v, answerBlock(it.id, it.title, true, it.choices || CHOICES));
+    return c;
+  }
+  const r3 = $('round3');
+  r3.append(el('h2', null, 'Round 3: Ice, Steam and the open mechanisms'));
+  for (const it of ROUND3) r3.append(card(it));
+  const r2 = $('round2');
+  r2.append(el('h2', null, 'Round 2: your follow-ups'));
+  for (const it of ROUND2) r2.append(card(it));
+  const sh = $('shapeRows');
+  for (const [id, name, keys, what, ask] of SHAPES) {
+    const c = el('article', 'card'); c.style.gap = '8px'; c.style.padding = '14px';
+    const head = el('div', 'head'); head.append(keyRow(keys), el('h3', null, name));
+    c.append(head, el('p', null, what));
+    if (ask) c.append(el('p', 'q', ask));
+    c.append(answerBlock(id, name, true, MARKS));
+    sh.append(c);
+  }
+  const host = $('changes');
+  host.append(el('h2', null, 'Changes to judge'));
+  for (const G of GROUPS) {
+    const h = el('h2'); const d = el('span', 'dot'); d.style.background = G.color; h.append(d, document.createTextNode(G.name));
+    host.append(h);
+    for (const it of G.items) host.append(card(it));
+  }
+  const rows = $('costRows');
+  for (const [s, a, b] of COSTS) { const tr = el('tr'); tr.append(el('td', null, s), el('td', null, a), el('td', null, b)); rows.append(tr); }
+  const ca = el('div', 'card'); ca.append(el('h3', null, 'Does the cost table look right?'), answerBlock('costs', 'Cost table')); $('costAnswer').append(ca);
+  const gen = $('general'); const gc = el('div', 'card'); gc.append(el('h3', null, 'Anything I missed?'), el('p', 'lede', 'A spell that should change and isn’t here, or one that shouldn’t.'), answerBlock('general', 'General', false)); gen.append(gc);
+  paint();
+
+  (async () => {
+    try { db = await window.claude?.use?.('db'); } catch { db = null; }
+    if (!db) { setSave('Read-only here: answers need the page’s saved-answers store, which isn’t available in this view.', true); paint(); return; }
+    paint();
+    const timer = setTimeout(() => setSave('Saved answers are slow to load. You can still answer; changes save when the connection returns.', true), 10000);
+    db.collection('answers').onSnapshot((snap) => {
+      for (const d of snap.docs) { const x = d.data(); answers[d.id] = { choice: x.choice || null, note: x.note || '' }; }
+      if (!snap.metadata.fromCache) { clearTimeout(timer); if (!snap.metadata.hasPendingWrites) setSave('All saved'); }
+      paint();
+    }, () => { clearTimeout(timer); db = null; setSave('Saved answers are unavailable, so the page is read-only. Reload to try again.', true); paint(); });
+  })();
+})();
+</script>

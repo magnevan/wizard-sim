@@ -2,42 +2,49 @@
  * The Arcane shockwave (the user, 2026-11-28, on the plasma wave: "its not bad, but i want to try out a less organic and
  * more discrete magical shockwave"; on Codex's six ideas, docs/reference/spell-concepts/arcane/arcane-shockwave-1.jpg:
  * "something like 1 or 5 on the floor. maybe 3 on top"). Drawn for the Arcane nova (the Area on yourself), the burst
- * (cut to the aimed fan), the delayed blast going off (a whole ring where it was placed) and the Arcane self cast.
+ * (cut to the aimed fan), the delayed blast going off (a whole ring where it was placed) and the Arcane self cast, under
+ * rule set D (tools/spell-atlas/rules-d.js): the nova and burst are held, then released; the self cast is a dispel.
  *
- * - **On the floor** (ideas 1 and 5): a magic circle: a bright outer ring, an inner ring of glyphs (small diamonds)
- *   turning, a third ring inside, and spokes; it steps out in discrete jumps (four, each eased quickly), leaving faint
- *   afterimage rings where it stood, and flashes as it reaches its edge, then fades.
- * - **On top** (idea 3): a translucent shell wall rising from the circle's edge: thin, magenta, a crisp bright rim at its
- *   top and bands of light running up it; it stands while the circle runs and fades after.
+ * - **The release** ("like a tank of compressed magic exploded", round arcane-4): a magic circle on the floor (a bright
+ *   outer ring, a turning ring of glyphs, a third ring, spokes) bursting out to its reach on a hard ease-out with a
+ *   motion ring trailing it, a pop of light at the centre, the charge's runes flung out with it and sparks streaking
+ *   ahead; a translucent shell wall (idea 3) rising from the circle's edge; a flash as it reaches the edge, then a fade.
+ * - **The charge** (D; the user's picks on arcane-5: orbiting runes, idea 3, with pulled sparks, idea 6, and "a subtle
+ *   version of 4... only visible to the player themselves at their feet"): runes fade in round the caster and spiral in
+ *   on a tightening, quickening orbit; streaks of light are drawn in off the floor to the staff, where a core gathers; the
+ *   caster alone sees a small gauge at their feet, a ring of segments filling round. A fuller charge releases bigger and
+ *   flashes harder. The sim doesn't hold an Area cast yet, so the lab previews it with `?archold=<s>` (the drawn effect
+ *   holds that long after the sim's cast, then releases) and `?archarge=<0..1>`; with no hold the release plays alone.
+ * - **The dispel** (arcane-4: "I like the circle moving up, the little nova at the feet doesn't look so good"; arcane-5:
+ *   the shatter): a thin shell of light round the caster cracks into shards that spin away and fall, a ring of light
+ *   lifts off them up past their head, and if they held magic (a ward, an aura) it sheds as motes in its own colours that
+ *   fall to the floor and go out.
  *
- * - **Rule set D** (tools/spell-atlas/rules-d.js, not built in the sim yet): the nova and burst are held, then released,
- *   as big and strong as you charged them. **The charge** draws the circle tight at the caster's feet, its glyphs
- *   spinning up, rings drawn inward to it from where the release will reach, and a low shell of pressure rising; the
- *   release then steps out as above, flashing harder the fuller the charge. Until the sim holds an Area cast, the lab
- *   previews it with `?archold=<s>` (the drawn effect holds that long after the sim's cast, then releases) and
- *   `?archarge=<0..1>`; with no hold it plays as before. **The self cast is a dispel** (D replaces Attune): the circle
- *   closes in on the caster in steps instead of stepping out, and the shell lifts off them and thins away upward.
- *
- * Sizes and timing are the sim's (the ring's radius from its burst event; the front's ease from ring-shape.ts). A pure
- * function of the records and the clock, kept per tick and cut back on a rewind, as cold.ts and fire-wave.ts.
+ * Sizes and timing are the sim's (the ring's radius from its burst event). A pure function of the records and the clock,
+ * kept per tick and cut back on a rewind, as cold.ts and fire-wave.ts.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
-import { RING, RingTracker, centerAt, frontR, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { ParticleBatch } from './particles';
+import { RING, RingTracker, centerAt, runesOf, stretchOf, type RingRec } from './ring-shape';
 import { isArcaneBurst, isArcaneNova, isZoneBlast } from './fire-wave';
+import { palOf } from './standins';
 import { optNum } from '../../dev-options';
 
-/** Seconds the front takes to reach a three-unit ring (in four steps), and the fade after. */
-const ARC = { reach: 0.34, steps: 4, hold: 0.12, fade: 0.55, shellH: 0.75, shellPerRune: 0.12 };
-const lifeOf = (): number => ARC.reach * 3 + ARC.hold + ARC.fade + 0.2 + holdS();
-/** The dispel: seconds closing in (in four steps), then the lift and fade. */
-const DISPEL = { close: 0.28, lift: 0.5, r: 1.4, rEnd: 0.3 };
+/** The release: seconds to reach a three-unit ring, the hold at the edge and the fade; the shell's height. */
+const ARC = { reach: 0.2, hold: 0.1, fade: 0.5, shellH: 0.75, shellPerRune: 0.12 };
+/** The dispel: how long the shell holds before it shatters, the ring's lift, and how long it all lasts. */
+const DISPEL = { crack: 0.07, lift: 0.5, life: 1.1, r: 0.6 };
+/** Where the staff's head is when the view gives no hand: up and a little ahead of the body. */
+const HAND = { forward: 0.45, height: 1.35 };
 /** The lab's preview of D's charge (seconds held after the sim's cast, and how full). */
 const holdS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));
 const chargeOf = (): number => Math.max(0.05, Math.min(1, optNum('archarge', 1)));
+const lifeOf = (): number => Math.max(ARC.reach * 3 + ARC.hold + ARC.fade + 0.2 + holdS(), DISPEL.life);
+const easeOut = (q: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, q)), 3);
 
 /** The fan mask (cold.ts's): uHalf over 3.1 is a whole ring. */
 const FAN = /* glsl */ `
@@ -49,15 +56,22 @@ float fanK(float th) {
 }
 `;
 
-/** The magic circle on the floor. */
+/** The magic circle on the floor, or (uGauge) the caster's charge gauge. */
 const CIRCLE = /* glsl */ `
-uniform vec2 uC; uniform float uR, uPrev, uPrev2, uFlash, uFade, uClock, uSpin, uCharge;
+uniform vec2 uC; uniform float uR, uPrev, uPrev2, uFlash, uFade, uClock, uSpin, uCore, uGauge, uFill;
 ${FAN}
 float band(float x, float c, float w) { return 1.0 - smoothstep(w * 0.5, w * 0.5 + 0.04, abs(x - c)); }
 vec4 decal(vec3 wp) {
   vec2 d = wp.xz - uC; float rr = length(d), th = atan(d.y, d.x);
   float R = max(uR, 0.05);
   if (rr > max(R, max(uPrev, uPrev2)) + 0.4 || uFade <= 0.0) return vec4(0.0);
+  if (uGauge > 0.5) {
+    // twelve segments round a thin ring, filled clockwise from ahead of the caster as the charge fills
+    float f = fract((uFace - th) / 6.2831853 + 0.25), seg = fract(f * 12.0);
+    float on = band(rr, R, 0.1) * smoothstep(0.0, 0.06, seg) * (1.0 - smoothstep(0.9, 0.96, seg));
+    float lit = step(f, uFill), a = on * mix(0.3, 0.95, lit) * uFade;
+    return vec4(mix(vec3(0.6, 0.1, 0.55), vec3(1.4, 0.5, 1.4), lit) * a, a);
+  }
   float fan = fanK(th);
   if (fan <= 0.0) return vec4(0.0);
   // the outer ring, crisp, with a soft glow round it
@@ -70,25 +84,22 @@ vec4 decal(vec3 wp) {
   // spokes (eight, turning slowly the other way), between the inner ring and the outer
   float sp = abs(sin((th - uSpin * 0.5) * 4.0)) * rr;
   float spokes = (1.0 - smoothstep(0.03, 0.07, sp)) * step(R * 0.2, rr) * step(rr, R * 0.84);
-  // the afterimages: faint rings where it stood a step ago, and two
-  // (charging, they're the rings drawn in to it: brighter, and fuller as the charge fills)
-  float ghost = (band(rr, uPrev, 0.09) * 0.5 + band(rr, uPrev2, 0.07) * 0.25) * (1.0 + 1.6 * uCharge);
-  // charging: the centre fills with a gathering glow
-  float core = uCharge * exp(-pow(rr / max(0.2, R * 0.55), 2.0)) * (0.55 + 0.15 * sin(uClock * 30.0));
-  float lines = outer + glyph * 0.9 + ring2 + ring3 * 0.8 + spokes * 0.7 + ghost + core;
+  // the motion ring trailing the front, and a fainter one behind it
+  float ghost = band(rr, uPrev, 0.22) * 0.45 + band(rr, uPrev2, 0.14) * 0.22;
+  // the pop at the centre as it goes off
+  float core = uCore * exp(-pow(rr / max(0.3, R * 0.35), 2.0));
+  float lines = min(outer + glyph * 0.9 + ring2 + ring3 * 0.8 + spokes * 0.7 + ghost + core, 1.0);
   // covering, saturated magenta (light added over the pale stone washed it to pale pink), white-pink at the flash
-  lines = min(lines, 1.0);
-  vec3 c = mix(vec3(0.95, 0.06, 0.85), vec3(1.9, 1.2, 2.0), uFlash * 0.7) * (1.0 + 0.6 * uFlash);
+  vec3 c = mix(vec3(0.95, 0.06, 0.85), vec3(1.9, 1.2, 2.0), max(uFlash, core) * 0.7) * (1.0 + 0.6 * uFlash);
   float a = min(0.95, lines * 0.9 + glowO * (0.12 + 0.3 * uFlash)) * uFade * fan;
   return vec4(c * a, a);
 }`;
 
-/** The shell: a translucent wall on the circle's edge, a crisp bright rim on top, bands of light running up it. */
+/** The shell: a translucent wall, a crisp bright rim on top, bands of light running up it; uLift raises it off the floor. */
 const SHELL = /* glsl */ `
 uniform float uFade, uClock, uGrow, uLift, uBand, uBody;
 ${FAN}
 vec4 look(vec2 p) {
-  // uLift: the wall has risen that many of its heights off the floor (the dispel); uBand: how fast its bands run
   float H = max((uHeight / (1.0 + uLift)) * uGrow, 1e-3), y = (p.y - uLift * H) / H;
   if (y < 0.0 || y > 1.0 || uFade <= 0.0) return vec4(0.0);
   float fan = fanK(p.x);
@@ -101,53 +112,208 @@ vec4 look(vec2 p) {
   return vec4(c * a, min(a, 0.95));
 }`;
 
+/**
+ * The bits in the air, one batch per wave, by uMode: 1 the charge (runes orbiting in, streaks drawn to the staff, its
+ * core), 2 the release (the runes flung out, sparks, the pop), 3 the dispel (the shattering shell, the shed magic).
+ * col.x is the kind (0 rune, 1 streak, 2 glow, 3 shard, 4 mote), col.w the strength; data.rgb a mote's colour.
+ */
+const N_PARTS = 64;
+const MOTION = /* glsl */ `
+uniform float uMode, uAge, uHold, uL, uOut, uSpin, uShed;
+uniform vec3 uC, uHand, uShedCol;
+${FAN}
+Particle emitParticle(float k, float back) {
+  Particle o = P0();
+  float a = uAge - back;
+  if (a < 0.0) return o;
+  float ang = rnd(k, 1.0) * 6.2831853;
+  if (uMode < 1.5) {
+    // the charge: a = seconds held of uHold; p how far through
+    float p = clamp(a / max(uHold, 1e-3), 0.0, 1.0);
+    if (k < 12.0) {
+      // a rune: fades in at its own moment, then spirals in on a quickening orbit at the waist
+      float s = rnd(k, 2.0) * 0.55, q = clamp((p - s) / (1.0 - s), 0.0, 1.0);
+      if (p < s) return o;
+      float rr = mix(1.5 + 0.4 * rnd(k, 3.0), 0.5, q * q * (3.0 - 2.0 * q)), th = ang + uSpin * (1.0 + 0.3 * rnd(k, 4.0));
+      o.alive = true;
+      o.pos = uC + vec3(cos(th) * rr, 0.75 + 0.45 * rnd(k, 5.0) + 0.12 * sin(a * 5.0 + k), sin(th) * rr);
+      o.size = 0.15 + 0.06 * rnd(k, 6.0); o.rot = th;
+      o.col = vec4(0.0, 0.0, 0.0, min(1.0, (p - s) * uHold / 0.12) * (0.8 + 0.4 * uL));
+      return o;
+    }
+    if (k < 28.0) {
+      // a streak drawn in off the floor, curving up into the staff, again and again, faster as it fills
+      float P = 0.42 - 0.18 * p, t = fract((a + rnd(k, 7.0) * P) / P);
+      if (a < 0.05) return o;
+      float r0 = uOut * (0.55 + 0.4 * rnd(k, 8.0)), e = t * t;
+      vec3 st = uC + vec3(cos(ang) * r0, 0.05, sin(ang) * r0);
+      vec3 mid = mix(st, uHand, 0.5) + vec3(-sin(ang), 0.0, cos(ang)) * 0.4 * (rnd(k, 9.0) - 0.5);
+      o.alive = true;
+      o.pos = mix(mix(st, mid, e), mix(mid, uHand, e), e);
+      o.size = 0.06; o.stretch = 0.08;
+      o.col = vec4(1.0, 0.0, 0.0, smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.85, 1.0, t)) * (0.35 + 0.65 * p));
+      return o;
+    }
+    if (k < 29.0) { o.alive = true; o.pos = uHand; o.size = 0.15 + 0.45 * uL; o.col = vec4(2.0, 0.0, 0.0, 0.6 + 0.6 * uL); return o; }
+    return o;
+  }
+  if (uMode < 2.5) {
+    // the release: a = seconds since it went off
+    float fan = fanK(ang);
+    if (fan <= 0.0) return o;
+    if (k < 24.0) {
+      // a rune flung out from the orbit, spinning, sinking, gone as the front lands
+      float q = a / 0.4, d = mix(0.5, uOut * (0.9 + 0.2 * rnd(k, 2.0)), 1.0 - pow(1.0 - min(q, 1.0), 3.0));
+      if (q >= 1.0) return o;
+      o.alive = true;
+      o.pos = uC + vec3(cos(ang) * d, mix(0.75 + 0.45 * rnd(k, 5.0), 0.25, q), sin(ang) * d);
+      o.size = 0.09; o.rot = ang + a * 12.0; o.stretch = 0.03;
+      o.col = vec4(0.0, 0.0, 0.0, (1.0 - q) * fan * uL);
+      return o;
+    }
+    if (k < 56.0) {
+      // a spark streaking ahead of the front
+      float q = a / (0.22 + 0.1 * rnd(k, 3.0)), d = uOut * (1.05 + 0.3 * rnd(k, 4.0)) * (1.0 - pow(1.0 - min(q, 1.0), 2.0));
+      if (q >= 1.0) return o;
+      o.alive = true;
+      o.pos = uC + vec3(cos(ang) * d, 0.2 + 0.7 * rnd(k, 6.0) * (1.0 - q), sin(ang) * d);
+      o.size = 0.03; o.stretch = 0.035;
+      o.col = vec4(1.0, 0.0, 0.0, (1.0 - q) * fan * (0.5 + 0.5 * uL));
+      return o;
+    }
+    if (k < 57.0 && a < 0.14) { o.alive = true; o.pos = uC + vec3(0.0, 0.8, 0.0); o.size = (0.6 + 0.7 * uL) * (0.6 + a / 0.14); o.col = vec4(2.0, 0.0, 0.0, (1.0 - a / 0.14) * uL); return o; }
+    return o;
+  }
+  // the dispel
+  if (k < 20.0) {
+    // a shard of the shell: in place on a sphere round the body, then flung off, spinning, falling
+    float z = mix(-0.35, 1.0, rnd(k, 2.0)), rx = sqrt(1.0 - z * z);
+    vec3 dir = vec3(cos(ang) * rx, z, sin(ang) * rx), base = uC + vec3(0.0, 0.9, 0.0) + dir * 0.72;
+    float t = max(0.0, a - ${DISPEL.crack.toFixed(3)}), q = t / (0.45 + 0.2 * rnd(k, 3.0));
+    if (q >= 1.0) return o;
+    o.alive = true;
+    o.pos = base + dir * (2.0 + rnd(k, 4.0)) * t + vec3(0.0, 1.0 * t - 5.0 * t * t, 0.0);
+    o.pos.y = max(o.pos.y, uC.y + 0.03);
+    o.size = 0.2 + 0.08 * rnd(k, 5.0); o.aspect = 0.45; o.rot = rnd(k, 6.0) * 6.2831853 + t * (8.0 + 6.0 * rnd(k, 7.0));
+    o.col = vec4(3.0, 0.0, 0.0, min(1.0, a / 0.04) * (1.0 - q * q));
+    return o;
+  }
+  if (k < 52.0 && uShed > 0.5) {
+    // a mote of the held magic shed: let go off the body at its own moment, drifting out a little, falling, going out
+    float st = rnd(k, 2.0) * 0.3, t = a - st, rr = 0.25 * sqrt(rnd(k, 3.0));
+    if (t < 0.0) return o;
+    vec3 base = uC + vec3(cos(ang) * rr, 0.35 + 1.1 * rnd(k, 4.0), sin(ang) * rr);
+    float fall = 2.6 * t * t, land = uC.y + 0.03, y = base.y - fall;
+    float since = y < land ? (fall - (base.y - land)) / 1.5 : 0.0;
+    if (since > 0.35 || t > 1.0) return o;
+    o.alive = true;
+    o.pos = vec3(base.x + cos(ang) * 0.3 * t, max(y, land), base.z + sin(ang) * 0.3 * t);
+    o.size = 0.045 + 0.02 * rnd(k, 5.0); o.stretch = y > land ? 0.02 : 0.0;
+    o.col = vec4(4.0, 0.0, 0.0, min(1.0, t / 0.05) * (1.0 - since / 0.35) * (0.7 + 0.3 * sin(a * 30.0 + k)));
+    o.data = vec4(uShedCol, 0.0);
+    return o;
+  }
+  return o;
+}`;
+
+const LOOK = /* glsl */ `
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float kind = col.x, s = col.w;
+  vec3 mag = vec3(0.95, 0.08, 0.85), hot = vec3(1.9, 1.2, 2.0);
+  if (kind < 0.5) {
+    // a rune: a crisp diamond, white-pink at the middle
+    float d = abs(uv.x) + abs(uv.y), fill = 1.0 - smoothstep(0.78, 0.95, d), c = 1.0 - smoothstep(0.0, 0.5, d);
+    return vec4(mix(mag * 1.4, hot, c) * fill * s, fill * 0.85 * s);
+  }
+  if (kind < 1.5) {
+    // a streak or spark: a thin bright line, glowing
+    float g = exp(-dot(uv, uv) * 3.0);
+    return vec4(mix(mag * 1.5, hot, g) * g * s, g * 0.4 * s);
+  }
+  if (kind < 2.5) {
+    // a glow: the core at the staff, the pop at the centre
+    float r2 = dot(uv, uv), g = exp(-r2 * 3.0), c = exp(-r2 * 12.0);
+    return vec4((mag * g * 0.9 + hot * c) * s, c * 0.6 * s);
+  }
+  if (kind < 3.5) {
+    // a shard: a long thin diamond of translucent magenta, its edge bright
+    float d = abs(uv.x) + abs(uv.y), fill = 1.0 - smoothstep(0.9, 1.0, d), rim = smoothstep(0.62, 0.9, d) * fill;
+    return vec4((mag * 0.9 * fill + hot * rim) * s, (0.35 * fill + 0.5 * rim) * s);
+  }
+  // a mote of shed magic, in its own colour
+  float r2 = dot(uv, uv), g = exp(-r2 * 3.5), c = exp(-r2 * 14.0);
+  return vec4((data.rgb * g * 1.2 + vec3(1.2) * c) * s, c * 0.7 * s);
+}`;
+
 /** A drawn wave: a release (with D's charge held first, `hold` s, `charge` full), or a dispel round the caster. */
-interface Wave { rec: RingRec; face: number; half: number; ring: boolean; dispel?: boolean; hold?: number; charge?: number }
+interface Wave {
+  rec: RingRec; face: number; half: number; ring: boolean;
+  dispel?: boolean; hold?: number; charge?: number;
+  /** The dispel: the colour of the magic the caster held when it went off, or null if they held none. */
+  shed?: [number, number, number] | null;
+}
 
 class Slot {
   readonly group = new THREE.Group();
   readonly circle: GroundDecal;
   readonly shell: NovaRing;
+  readonly parts: ParticleBatch;
   readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
-  readonly D = { uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uPrev: { value: 0 }, uPrev2: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 0 }, uClock: { value: 0 }, uSpin: { value: 0 }, uCharge: { value: 0 }, ...this.F };
+  readonly D = {
+    uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uPrev: { value: 0 }, uPrev2: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 0 },
+    uClock: { value: 0 }, uSpin: { value: 0 }, uCore: { value: 0 }, uGauge: { value: 0 }, uFill: { value: 0 }, ...this.F,
+  };
   readonly S = { uFade: { value: 0 }, uClock: { value: 0 }, uGrow: { value: 0 }, uLift: { value: 0 }, uBand: { value: 2.5 }, uBody: { value: 1 }, ...this.F };
+  readonly P = {
+    uMode: { value: 0 }, uAge: { value: 0 }, uHold: { value: 1 }, uL: { value: 1 }, uOut: { value: 1 }, uSpin: { value: 0 }, uShed: { value: 0 },
+    uC: { value: new THREE.Vector3() }, uHand: { value: new THREE.Vector3() }, uShedCol: { value: new THREE.Vector3(1, 1, 1) }, ...this.F,
+  };
   private covered = '';
 
-  constructor() {
+  constructor(seed: number) {
     this.circle = new GroundDecal({ look: CIRCLE, uniforms: this.D, order: -1, step: 0.2 });
     this.shell = new NovaRing({ look: SHELL, uniforms: this.S, columns: 256, soft: 0.1, order: 2 });
-    this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell';   // ?fxoff= (view3d/fx-off.ts)
-    this.group.add(this.circle.mesh, this.shell.mesh);
+    this.parts = new ParticleBatch({ motion: MOTION, look: LOOK, cap: N_PARTS, uniforms: this.P, order: 5, soft: 0.15 });
+    this.parts.u.uSeed.value = seed; this.parts.count = N_PARTS;
+    this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';   // ?fxoff= (view3d/fx-off.ts)
+    this.group.add(this.circle.mesh, this.shell.mesh, this.parts.mesh);
   }
 
-  /** Draw wave `w` at age `age` s. Returns the light's strength. */
-  draw(w: Wave, age: number, heightAt: (x: number, y: number) => number): number {
+  /**
+   * Draw wave `w` at age `age` s; `hand` is where its caster's staff head is (sim x, height, sim y), `mine` whether the
+   * caster is the local player (the gauge is theirs alone). Returns the light's strength.
+   */
+  draw(w: Wave, age: number, heightAt: (x: number, y: number) => number, hand: [number, number, number] | null, mine: boolean): number {
     this.cover(w.rec, heightAt);
     if (w.dispel) return this.drawDispel(w, age, heightAt);
     const hold = w.hold ?? 0, ch = w.charge ?? 1;
-    if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt);
+    if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
     age -= hold;
-    const r = { ...w.rec, r: w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1) }, n = runesOf(w.rec.r), Tr = ARC.reach * stretchOf(r.r), q = Math.max(0, age / Tr);
-    // four discrete steps, each eased in quickly
-    const st = (k: number) => frontR(r.r, Math.min(1, k / ARC.steps));
-    const k = Math.min(ARC.steps, Math.floor(q * ARC.steps)), f = q * ARC.steps - k;
-    const R = k >= ARC.steps ? r.r : st(k) + (st(k + 1) - st(k)) * Math.min(1, f / 0.35);
+    const rr = w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1), n = runesOf(w.rec.r), L = hold > 0 ? ch : 1;
+    const Tr = ARC.reach * stretchOf(rr), q = Math.max(0, age / Tr);
+    // a hard ease-out, no steps: the front is out most of the way in its first few frames
+    const at = (s: number) => RING.r0 + (rr - RING.r0) * easeOut(s / Tr);
+    const R = at(age);
     const done = Math.max(0, age - Tr), fade = 1 - Math.min(1, Math.max(0, (done - ARC.hold) / ARC.fade));
-    const [cx, cy] = w.ring ? centerAt(r, age) : [r.x, r.y];
+    const [cx, cy] = w.ring ? centerAt(w.rec, age) : [w.rec.x, w.rec.y];
     this.F.uFace.value = w.face; this.F.uHalf.value = w.half;
-    this.D.uC.value.set(cx, cy); this.D.uR.value = R; this.D.uFade.value = fade; this.D.uClock.value = age; this.D.uSpin.value = age * 0.9;
-    this.D.uPrev.value = k >= 1 ? st(Math.min(k, ARC.steps - 1)) : 0; this.D.uPrev2.value = k >= 2 ? st(Math.min(k - 1, ARC.steps - 2)) : 0;
-    // a charged release opens with the gathered glow still at its centre, and flashes harder the fuller it was
-    const boost = hold > 0 ? 0.6 + 0.8 * ch : 1;
-    this.D.uCharge.value = hold > 0 ? ch * Math.max(0, 1 - age / 0.12) : 0;
+    this.D.uC.value.set(cx, cy); this.D.uR.value = R; this.D.uFade.value = fade; this.D.uClock.value = age; this.D.uSpin.value = age * 1.5;
+    this.D.uGauge.value = 0; this.circle.mesh.visible = true;
+    // the motion ring: where the front was a moment ago, fading as it slows
+    const trail = Math.max(0, 1 - q);
+    this.D.uPrev.value = q < 1 ? at(Math.max(0, age - 0.035)) : 0; this.D.uPrev2.value = q < 1 ? at(Math.max(0, age - 0.08)) : 0;
+    this.D.uCore.value = Math.max(0, 1 - age / 0.15) * (0.6 + 0.6 * L) * (trail > 0 ? 1 : 0);
+    const boost = 0.6 + 0.8 * L;
     this.D.uFlash.value = (done > 0 ? Math.max(0, 1 - done / 0.15) : 0) * boost;
-    this.S.uFade.value = fade * (done > 0 ? Math.max(0.3, 1 - done / (ARC.hold + ARC.fade)) : 1); this.S.uClock.value = age; this.S.uGrow.value = Math.min(1, q * 3);
-    this.S.uLift.value = 0; this.S.uBand.value = 2.5; this.S.uBody.value = 1;
+    this.S.uFade.value = fade * (done > 0 ? Math.max(0.3, 1 - done / (ARC.hold + ARC.fade)) : 1); this.S.uClock.value = age; this.S.uGrow.value = Math.min(1, q * 2.5);
+    this.S.uLift.value = 0; this.S.uBand.value = 4; this.S.uBody.value = 1;
     const H = ARC.shellH + ARC.shellPerRune * (n - 1);
     this.shell.mesh.visible = fade > 0 && R > RING.r0;
     if (this.shell.mesh.visible) this.shell.place(cx, cy, R, H, 0, heightAt);
+    this.parts.mesh.visible = age < 0.45;
+    this.setParts(2, age, cx, cy, heightAt, rr, L, 1, 0, hand);
     this.group.visible = fade > 0;
-    return fade * (done > 0 ? boost : 0.6);
+    return fade * (done > 0 ? boost : 0.8 + 0.6 * this.D.uCore.value);
   }
 
   /** The decal covers the floor round the wave's spot once per wave (the release's full reach). */
@@ -156,51 +322,67 @@ class Slot {
     if (this.covered !== key) { this.covered = key; this.circle.heightAt = heightAt; const p = r.r + 1; this.circle.cover({ x0: r.x - p, z0: r.y - p, x1: r.x + p, z1: r.y + p }); }
   }
 
-  /**
-   * D's charge, `age` s into a `hold` s hold, `ch` full at the end: the circle tight at the feet and spinning up, rings
-   * drawn in to it from the release's reach, the centre gathering, a low shell of pressure rising with it.
-   */
-  private drawCharge(w: Wave, age: number, hold: number, ch: number, heightAt: (x: number, y: number) => number): number {
-    const r = w.rec, L = (age / hold) * ch, Rc = 0.6 + 0.45 * L, out = Math.max(Rc + 0.4, r.r * (0.45 + 0.55 * ch));
-    const [cx, cy] = w.ring ? centerAt(r, 0) : [r.x, r.y];
-    // two rings drawn inward, each from the reach to the circle, faster as it fills
-    const per = 0.32 - 0.14 * L, in1 = (age / per) % 1, in2 = (age / per + 0.5) % 1, at = (f: number) => out + (Rc - out) * f * f;
-    this.F.uFace.value = w.face; this.F.uHalf.value = Math.PI;   // the charge is a whole circle; the release takes the fan
-    this.D.uC.value.set(cx, cy); this.D.uR.value = Rc; this.D.uFade.value = Math.min(1, age / 0.06) * (0.7 + 0.3 * L);
-    this.D.uClock.value = age; this.D.uSpin.value = age * 0.9 + age * age * 4 * ch;
-    this.D.uPrev.value = at(in1); this.D.uPrev2.value = at(in2); this.D.uFlash.value = 0; this.D.uCharge.value = 0.3 + 0.7 * L;
-    this.S.uFade.value = 0.5 + 0.5 * L; this.S.uClock.value = age; this.S.uGrow.value = 1; this.S.uLift.value = 0; this.S.uBand.value = 2.5 + 6 * L; this.S.uBody.value = 0.6;
-    this.shell.place(cx, cy, Rc, 0.15 + 0.5 * L, 0, heightAt);
-    this.group.visible = true;
-    return 0.25 + 0.5 * L;
+  /** Fill the particle batch's uniforms for mode `mode` (see MOTION). */
+  private setParts(mode: number, age: number, cx: number, cy: number, heightAt: (x: number, y: number) => number, out: number, L: number, hold: number, spin: number, hand: [number, number, number] | null): void {
+    const P = this.P, fy = heightAt(cx, cy);
+    P.uMode.value = mode; P.uAge.value = age; P.uHold.value = hold; P.uL.value = L; P.uOut.value = out; P.uSpin.value = spin;
+    P.uC.value.set(cx, fy, cy);
+    if (hand) P.uHand.value.set(hand[0], hand[1], hand[2]);
+    else { const f = this.F.uFace.value; P.uHand.value.set(cx + Math.cos(f) * HAND.forward, fy + HAND.height, cy + Math.sin(f) * HAND.forward); }
   }
 
-  /** The dispel: the circle closes in on the caster in four steps, then the shell lifts off them and thins away. */
+  /**
+   * D's charge, `age` s into a `hold` s hold, `ch` full at the end: runes fading in and spiralling in round the caster,
+   * streaks drawn in to the staff, a core gathering there; the caster's own gauge at their feet.
+   */
+  private drawCharge(w: Wave, age: number, hold: number, ch: number, heightAt: (x: number, y: number) => number, hand: [number, number, number] | null, mine: boolean): number {
+    const r = w.rec, p = age / hold, L = p * ch, out = Math.max(1.2, r.r * (0.45 + 0.55 * ch));
+    const [cx, cy] = w.ring ? centerAt(r, 0) : [r.x, r.y];
+    this.F.uFace.value = w.face; this.F.uHalf.value = Math.PI;   // the charge is all round; the release takes the fan
+    // the gauge: subtle, small, the caster's alone
+    this.circle.mesh.visible = mine;
+    this.D.uC.value.set(cx, cy); this.D.uR.value = 0.85; this.D.uPrev.value = 0; this.D.uPrev2.value = 0; this.D.uFade.value = Math.min(1, age / 0.08);
+    this.D.uGauge.value = 1; this.D.uFill.value = L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
+    this.shell.mesh.visible = false;
+    // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s
+    const spin = 2 * age + (3.5 * ch * age * age) / hold;
+    this.parts.mesh.visible = true;
+    this.setParts(1, age, cx, cy, heightAt, out, L, hold, spin, hand);
+    this.group.visible = true;
+    return 0.2 + 0.5 * L;
+  }
+
+  /** The dispel: the shell round the caster shatters into shards, a ring lifts off them, and held magic is shed. */
   private drawDispel(w: Wave, age: number, heightAt: (x: number, y: number) => number): number {
-    const r = w.rec, q = Math.min(1, age / DISPEL.close);
-    const st = (k: number) => DISPEL.r + (DISPEL.rEnd - DISPEL.r) * (1 - Math.pow(1 - k / ARC.steps, 1.6));
-    const k = Math.min(ARC.steps, Math.floor(q * ARC.steps)), f = q * ARC.steps - k;
-    const R = k >= ARC.steps ? DISPEL.rEnd : st(k) + (st(k + 1) - st(k)) * Math.min(1, f / 0.35);
-    const done = Math.max(0, age - DISPEL.close), lift = done / DISPEL.lift, fade = 1 - Math.min(1, lift);
+    const r = w.rec, fade = 1 - Math.min(1, age / DISPEL.life);
     const [cx, cy] = w.ring ? centerAt(r, age) : [r.x, r.y];
     this.F.uFace.value = 0; this.F.uHalf.value = Math.PI;
-    this.D.uC.value.set(cx, cy); this.D.uR.value = R; this.D.uFade.value = fade * fade; this.D.uClock.value = age; this.D.uSpin.value = -age * 2.2;
-    // the afterimages stay outside it, where it closed in from
-    this.D.uPrev.value = k >= 1 ? st(k - 1) : 0; this.D.uPrev2.value = k >= 2 ? st(k - 2) : 0;
-    this.D.uFlash.value = done > 0 ? Math.max(0, 1 - done / 0.12) * 0.8 : 0; this.D.uCharge.value = 0;
-    // the shell: standing round the caster as it closes, then rising off them
-    const H = 1.2;
-    this.S.uFade.value = Math.min(1.4, Math.sqrt(fade) * (1.1 + 0.3 * Math.min(1, lift * 3))); this.S.uClock.value = age; this.S.uGrow.value = Math.min(1, age / 0.12);
-    // a thin wall (rim and bands, little fill), so the caster isn't washed pink
-    this.S.uLift.value = lift * 1.6; this.S.uBand.value = -4; this.S.uBody.value = 0.25;
-    this.shell.mesh.visible = fade > 0;
-    if (fade > 0) this.shell.place(cx, cy, Math.max(R, 0.55), H * (1 + lift * 1.6), 0, heightAt);
+    this.circle.mesh.visible = false;   // "the little nova at the feet doesn't look so good"
+    // the ring: a thin band rising from the feet up past the head, thinning away
+    const lift = age / DISPEL.lift, band = 0.4;
+    this.S.uFade.value = Math.max(0, 1 - lift) * Math.min(1, age / 0.05) * 1.3; this.S.uClock.value = age; this.S.uGrow.value = 1;
+    this.S.uLift.value = lift * 5; this.S.uBand.value = -4; this.S.uBody.value = 0.9;
+    this.shell.mesh.visible = lift < 1;
+    if (lift < 1) this.shell.place(cx, cy, DISPEL.r - 0.1 * lift, band * (1 + lift * 5), 0, heightAt);
+    this.parts.mesh.visible = true;
+    this.setParts(3, age, cx, cy, heightAt, 1, 1, 1, 0, null);
+    this.P.uShed.value = w.shed ? 1 : 0;
+    if (w.shed) this.P.uShedCol.value.set(...w.shed);
     this.group.visible = fade > 0;
-    return fade * (done > 0 ? 0.9 : 0.5);
+    return age < DISPEL.crack + 0.1 ? 0.9 : 0.4 * fade;
   }
 
   hide(): void { this.group.visible = false; }
-  dispose(): void { this.circle.dispose(); this.shell.dispose(); }
+  dispose(): void { this.circle.dispose(); this.shell.dispose(); this.parts.dispose(); }
+}
+
+/** The colour of the magic seat `i` holds (its ward's lead element, else its aura's), or null if it holds none. */
+function heldColour(w: World, i: number): [number, number, number] | null {
+  const s = w.seats;
+  const lead = (els: Uint8Array): number => { let best = 0, n = 0; for (let e = 1; e <= N_EL; e++) { const c = els[i * N_EL + e - 1]; if (c > n) { best = e; n = c; } } return best; };
+  if (s.ward[i]) { const e = lead(s.wardEls); return [...palOf(e || EL.shield).mid] as [number, number, number]; }
+  if (s.aura[i] > 0) { const e = lead(s.auraEls); return [...palOf(e || EL.sigil).mid] as [number, number, number]; }
+  return null;
 }
 
 /** Every Arcane nova, burst, delayed blast going off and self cast (D's dispel). */
@@ -209,14 +391,17 @@ export class ArcaneNovas {
   private readonly rings = new RingTracker(isArcaneNova, lifeOf);
   private bursts: Wave[] = [];
   private slots: Slot[] = [];
+  /** Each nova's caster's facing when it went off (by its record's tick and caster), for the hand and the gauge. */
+  private faces = new Map<string, number>();
   heightAt: (x: number, y: number) => number = () => 0;
 
   constructor() { const s = this.slot(); s.hide(); }
-  private slot(): Slot { const s = new Slot(); this.slots.push(s); this.group.add(s.group); return s; }
+  private slot(): Slot { const s = new Slot(97 + this.slots.length * 13); this.slots.push(s); this.group.add(s.group); return s; }
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
+    for (const r of this.rings.recs) { const k = `${r.tick}:${r.who}`; if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2); }
     for (const e of w.events) {
       // the burst (Shift+LMB): cut to the aimed fan
       if (e.kind === 'move' && isArcaneBurst(e) && e.who >= 0 && e.who < MAX_SEATS) {
@@ -233,26 +418,33 @@ export class ArcaneNovas {
         const sp = specOf(w, e.who);
         if (sp.shape !== 'self' || !(sp.counts[EL.arcane - 1] > 0) || sp.counts[EL.fire - 1] > 0 || sp.counts[EL.cold - 1] > 0) continue;
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
-        if (!has(bx, by, e.who)) this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.4, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false, dispel: true });
+        if (!has(bx, by, e.who)) this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.4, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false, dispel: true, shed: heldColour(w, e.who) });
       }
     }
     this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
+    for (const k of this.faces.keys()) if (!this.rings.recs.some((r) => `${r.tick}:${r.who}` === k)) this.faces.delete(k);
   }
 
   rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
 
-  update(t: number, lights: SpellLights | null): void {
-    const live: Wave[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf() }));
+  /**
+   * Draw every live wave at time t (s, the sim clock). `localSeat` sees its own charge gauge; `castAt` (optional) is
+   * where a seat's spells leave its hands as drawn (sim x, height, sim y).
+   */
+  update(t: number, lights: SpellLights | null, localSeat = -1, castAt?: (i: number) => [number, number, number] | null): void {
+    const live: Wave[] = this.rings.live(t).map((rec) => ({ rec, face: this.faces.get(`${rec.tick}:${rec.who}`) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf() }));
     for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
     while (this.slots.length < live.length && this.slots.length < 8) this.slot();
     this.slots.forEach((s, i) => {
       const wv = live[i];
       if (!wv) { s.hide(); return; }
-      const age = t - wv.rec.tick / 60, k = s.draw(wv, age, this.heightAt);
+      const who = wv.rec.who, age = t - wv.rec.tick / 60;
+      const hand = who >= 0 && castAt ? castAt(who) : null;
+      const k = s.draw(wv, age, this.heightAt, hand, who >= 0 && who === localSeat);
       if (lights && k > 0) { const [cx, cy] = wv.ring ? centerAt(wv.rec, age) : [wv.rec.x, wv.rec.y]; lights.add(cx, this.heightAt(cx, cy) + 0.6, cy, 0xe070ff, 2.5 * k, wv.rec.r + 2); }
     });
   }
 
-  reset(): void { this.rings.reset(); this.bursts = []; for (const s of this.slots) s.hide(); }
+  reset(): void { this.rings.reset(); this.bursts = []; this.faces.clear(); for (const s of this.slots) s.hide(); }
   dispose(): void { for (const s of this.slots) s.dispose(); }
 }

@@ -771,4 +771,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about these',
   },
+  {
+    id: 'arcane-6',
+    group: 'Arcane',
+    topic: 'All casts',
+    tab: '4 · your picks built',
+    el: 'arcane',
+    date: '2026-11-28',
+    title: 'The burst, the orbit charge and the shatter',
+    lead: 'Your notes on round 4 and your picks on the concepts, built. The charge is still the lab’s preview (Tune › URL options › Arcane charge preview, or ?archold=0.8); the goblins react at the sim’s moment, before the drawn release.',
+    items: [
+      { id: 'release', title: 'The release: a burst, not steps', text: 'You: “feels like its low FPS, I want more of a bursty feeling, like a tank of compressed magic exploded”. The circle now bursts out on a hard ease-out (most of the way in its first few frames) with a motion ring trailing it instead of four jumps; a pop of light at the centre; the charge’s runes flung out with it, spinning; sparks streaking ahead of the front. The shell rises with it as before. Clips: close, at the game’s distance, and the burst (the fan).', vid: ['a6-nova-10.mp4', 'a6-nova-22.mp4', 'a6-burst-12.mp4'], ask: 'Bursty enough?' },
+      { id: 'charge', title: 'The charge: orbiting runes, pulled sparks, your gauge', text: 'Your pick (3 with some of 6, and a subtle 4 at your feet): runes fade in round you one by one and spiral in on a tightening orbit that speeds up as it fills; streaks of light are drawn in off the floor, curving up into the staff, where a core grows; at your feet, a small ring of twelve segments fills round like a clock, drawn only for the caster (the others see the runes and sparks). The floor rings drawn inward and the low shell from round 4 are gone. Same clips as above, first 0.8 s.', vid: ['a6-nova-10.mp4'], ask: 'Does it read as gathering, and is the gauge subtle enough?' },
+      { id: 'dispel', title: 'The dispel: the shatter and the rising ring', text: 'Your notes: keep the circle moving up, drop the little nova at the feet, shed the magic you held. A thin shell of light round you cracks and its shards spin away and fall; a band of light lifts off you past your head and thins away; the floor circle is gone. If you held magic (a ward, an aura) it’s shed as motes in its own colours that fall to the floor and go out: built and checked in the sim (a water ward gives blue motes), but I couldn’t get the lab to film a ward then a dispel, so it isn’t in a clip yet.', vid: ['a6-dispel-8.mp4'], ask: 'Closer?' },
+    ],
+    general: 'Anything else about Arcane, or move on to Earth?',
+  },
 ];

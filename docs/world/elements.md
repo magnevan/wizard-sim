@@ -60,6 +60,13 @@ Marks: *(built)* is in the game; *(agreed)* the user agreed on 2026-11-28, not b
   - **Its push vs Earth's:** both have mass. Water leans to a **sustained shove** (a current), Earth to a **single heavy impact**, though either can push either way depending on the spell. *(agreed as a direction)* *(The shove may move to Air, if Air comes in: `../ideas/air-element.md`.)*
 - **Opposite:** Lightning.
 
+#### Ice and Steam: Water's other states
+Water is the medium, and each of its states has one job *(agreed 2026-11-28)*: **liquid sets up** (soak, push, rain), **solid hits** (Ice), **gas hides** (Steam).
+- **Ice (Water + Cold, one rune) is matter,** like stone: a shard's impact is physical and its chill is Cold, so a Cold-coated field refuses the chill and takes the impact in full, and Arcane can't disrupt ice walls or caltrops. It differs from stone in what it's weak to (Fire melts it) and in how it hits: **higher damage but more frail, and it pierces rather than knocks back** (the user). *(agreed)*
+- **Steam (Water + Fire) is cover that works:** enemies can't pick a target inside steam from outside it (they shoot at its last seen spot or wait); your team can. A Steam-coated field is a scalding curtain that hides your side; the Steam aura hides you as you walk. It's released, so Arcane can't dispel it. *(agreed in theory; the user has no feel for the nuances yet. Open: casters only, or every enemy?)* Today the hiding is mostly a look.
+- **Steam as one rune?** Ice is its own rune in the queue; Steam is still a mix of two. The user: it maybe needs to be one too. *(open)*
+- **Water moves between its states across casts** *(agreed to try)*: Fire on ice leaves water on the floor, Fire on a puddle boils it into steam, Cold through steam condenses it into a soaking drizzle.
+
 ### Fire: what consumes and transforms
 - **In the world:** volcanic swells, hot springs, seams under old forges. Unstable: fire fields flare and fade.
 - **People:** smiths, glassmakers, kilns. Where Fire meets Water, steam and the first engines; where it meets Lightning, arc foundries, the most industrial place in the world.
@@ -134,7 +141,8 @@ Marks: *(built)* is in the game; *(agreed)* the user agreed on 2026-11-28, not b
   - **On yourself: a dispel** (the user, 2026-11-28): it strips the magic held on you by amount, buffs and hostile effects alike. No sting and no regen. It lands on the ally under the cursor too *(agreed)*. It doesn't dry you or put out flames (that's Fire's). Today's Attune (regen, a sting, more damage taken) goes.
   - **The Arcane aura is opening yourself** (Sigil + Arcane on yourself, replacing the glass cannon): the upside is regen, since regen is close to damage; the price is that you take more damage, your held magic is easier to disrupt, and wards don't hold on you while it lasts *(the user)*. A Binding, on you or an ally. Numbers to try: field regen about 1.5×, 25 % more damage.
   - **More runes:** more intensity (+70 % a rune), more disruption.
-  - **Weakness:** matter. Stone and other released effects are out of its reach, and an Arcane coat on a field resists it.
+  - **Weakness:** matter. Stone, ice and other released effects are out of its reach, and an Arcane coat on a field resists it.
+  - **In devices and gear** *(agreed)*: the Arcane glyph stays dormant until something holding magic crosses it, then damages and disrupts (the trap for casters; goblins walk over it). On a weapon Arcane makes an anti-mage weapon (blows disrupt a little); on a guard it adds resistance to Arcane and disruption, with no bite. **Siphon** (the Arcane wand's held Special) draws on a target: aimed at someone holding magic it disrupts it and turns what it strips into your regen; aimed at nothing, rooted regen at half today's rate (the user: novel and situational, which may be what balances it).
 - **Opposite:** Life.
 
 ## Shield, Earth and Arcane against each other

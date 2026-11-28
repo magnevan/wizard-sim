@@ -54,8 +54,8 @@ This line is also what Arcane acts on: it disrupts what a caster is still paying
 
 ## Open questions
 - Not taken for now: a caster power stat. Power is regen and slots (the user).
-- What a point of Concentration buys: the user worries barriers would drain immensely, since they take every hit. Proposed (round 3): a rate per kind (a ward about 1 per point absorbed, a barrier about a quarter, a specific ward a third of a general one), or barriers with their own HP.
-- A coated field's cost: draining by bite damage was rejected (it negates Fire's rune efficiency, and enemy HP is worth less than yours). Proposed (round 3): the coat is ammunition that bites until spent.
+- **Decided (round 3): a rate per kind.** Concentration is worth about a player's HP. A ward costs about 1 per point it absorbs, a barrier about a quarter of that plus a lump to raise, a specific ward a third of a general one (placeholders).
+- **Decided (round 3): a coated field's coat is ammunition.** Its runes bite until spent, then it's a plain barrier; its resistance and the lift to your team's shots last as long as the coat. Concentration pays only for holding the field. Draining by bite damage was rejected: it negates Fire's rune efficiency, and enemy HP is worth less than yours. ("We'll change it later if we don't like it", the user.)
 - How many Bindings, and how long the cooldown? Do more element runes in a made thing ever cost more than one Binding?
 - Concentration's size and regen, and how hard a hit drains it.
 - World spells bind runes today: do they bind Bindings instead, or both?

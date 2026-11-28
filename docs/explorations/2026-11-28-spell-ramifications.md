@@ -84,3 +84,12 @@ Cards: `r2-nova` (full charge after 0.4 × √n s, release at share c spends c �
 
 ## Round 3 (on the page)
 `r3-coat` (the coat is ammunition: `ammo` / `turret` / `other`), `r3-rates` (what a point of Concentration buys: `rates` / `hp` / `other`), `r3-glyph` (the Arcane glyph dormant until magic: `dormant` / `eager` / `other`), `r3-guardcoat` (Arcane on weapons disrupts, on guards resists), `r3-siphon` (`keep` / `steal`: Siphon draws on a target's held magic), and Ice and Steam, which rounds 1 and 2 left out (the user): `r3-states` (Water's three states: liquid sets up, solid hits, gas hides), `r3-icematter` (Ice is matter: physical impact, Cold chill, out of Arcane's reach), `r3-steam` (enemies can't target inside steam from outside; casters only or everyone?), `r3-shift` (Water moves between its states across casts).
+
+## Round 3: the user's answers
+- `r3-coat`: `ammo` ("we'll change it later if we don't like it"). `r3-rates`: `rates`. `r3-glyph`: `dormant`. `r3-guardcoat`: yes. `r3-siphon`: `steal` (novel and situational, which may be what balances it; might change).
+- `r3-states`: with a change: Ice is its own rune in the queue and Steam isn't; maybe it needs to be.
+- `r3-icematter`: yes, physical like stone; it differs in what it's weak to, hits harder but is more frail, and pierces rather than knocks back.
+- `r3-steam`: yes in theory, without a feel for the nuances yet (the casters-or-everyone question stays open). `r3-shift`: yes, "sounds interesting".
+
+## Where it ends
+The review is closed: every round is answered and folded into [the elements page](../world/elements.md), [casting-styles](../ideas/casting-styles.md) and the decision log. Still open, for the build: Steam as one rune, who steam hides you from, every number (all placeholders). Next is writing the rules into the Spell Atlas (`tools/spell-atlas/rules-c.js`) and building, each change with its 3D effect: [thread](../threads/element-identity.md).

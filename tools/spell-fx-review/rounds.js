@@ -741,4 +741,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Arcane',
   },
+  {
+    id: 'arcane-4',
+    group: 'Arcane',
+    topic: 'All casts',
+    tab: '3 · rule set D',
+    el: 'arcane',
+    date: '2026-11-28',
+    title: 'Arcane under rule set D: the charged nova and burst, the dispel',
+    lead: 'Built on the spell-pass work (now merged into this branch). Under rule set D three of Arcane’s casts change: the nova and the burst are held, then released, as big and strong as you charged them; and the self cast is a plain dispel instead of Attune. The beam and the delayed blast stay as they are. The sim doesn’t hold an Area cast yet (that’s the spell-rules-d thread), so the charge is a preview drawn in the lab: Tune › URL options › Arcane charge preview, or ?archold=0.8 (and ?archarge=0.4 for a part charge). The goblins react at the sim’s moment, before the drawn release; ignore that. In the game today nothing changes for the nova and burst; the self cast already draws the dispel.',
+    items: [
+      { id: 'charge', title: 'The charged nova and burst', text: 'While held: the magic circle draws tight at your feet and its glyphs spin up faster, rings are drawn in to it from where the release will reach (coming faster as it fills), the centre gathers a glow, and a low shell of pressure rises round you, its bands running quicker. On release it steps out in its four jumps as before, opening with the gathered glow at its centre and flashing harder the fuller the charge; a part charge is smaller and dimmer. The burst gathers the same whole circle, then releases cut to the fan. Clips: full charge (0.8 s), part charge (0.4 full), the burst.', vid: ['a4-nova-full-12.mp4', 'a4-nova-part-12.mp4', 'a4-burst-12.mp4'], ask: 'Does the charge read as concentrating, and the release as paying it out?' },
+      { id: 'dispel', title: 'The dispel (Arcane on yourself)', text: 'The nova reversed: the circle closes in on you in four steps (its afterimages left outside, where it came from), then a thin shell lifts off you and thins away upward, the magic held on you pulled off and let go. Kept thin so you aren’t washed pink. When it strips something real (a ward, Haste, an imbue) it could show that thing breaking off; that waits for D’s registry of held magic.', vid: ['a4-dispel-9.mp4'], ask: 'Does it read as magic being taken off you?' },
+    ],
+    general: 'Anything else about Arcane, or what to do next (disruption on a hit, or moving on to Earth)',
+  },
 ];

@@ -63,8 +63,8 @@ Marks: *(built)* is in the game; *(agreed)* the user agreed on 2026-11-28, not b
 #### Ice and Steam: Water's other states
 Water is the medium, and each of its states has one job *(agreed 2026-11-28)*: **liquid sets up** (soak, push, rain), **solid hits** (Ice), **gas hides** (Steam).
 - **Ice (Water + Cold, one rune) is matter,** like stone: a shard's impact is physical and its chill is Cold, so a Cold-coated field refuses the chill and takes the impact in full, and Arcane can't disrupt ice walls or caltrops. It differs from stone in what it's weak to (Fire melts it) and in how it hits: **higher damage but more frail, and it pierces rather than knocks back** (the user). *(agreed)*
-- **Steam (Water + Fire) is cover that works:** enemies can't pick a target inside steam from outside it (they shoot at its last seen spot or wait); your team can. A Steam-coated field is a scalding curtain that hides your side; the Steam aura hides you as you walk. It's released, so Arcane can't dispel it. *(agreed in theory; the user has no feel for the nuances yet. Open: casters only, or every enemy?)* Today the hiding is mostly a look.
-- **Steam as one rune?** Ice is its own rune in the queue; Steam is still a mix of two. The user: it maybe needs to be one too. *(open)*
+- **Steam (Water + Fire) is cover that works:** anything that has to aim can't pick a target inside steam from outside it: it fires where it thinks you are; melee walks toward where it thinks you are (the user). Your team can see you. A Steam-coated field is a scalding curtain that hides your side; the Steam aura hides you as you walk. It's released, so Arcane can't dispel it. *(agreed; nuances to feel out in play)* Today the hiding is mostly a look.
+- **Steam is one rune** *(agreed: "yes, lets just do it")*, as Ice is: Water + Fire combine in the queue. Cold and Ice cancel it; it sits beside Lightning, since it never soaks.
 - **Water moves between its states across casts** *(agreed to try)*: Fire on ice leaves water on the floor, Fire on a puddle boils it into steam, Cold through steam condenses it into a soaking drizzle.
 
 ### Fire: what consumes and transforms

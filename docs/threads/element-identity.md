@@ -9,7 +9,9 @@ Each element's identity in play is written down (five questions each), and Shiel
 
 ## Next
 
-- [ ] Round 3 on [Spell Ramifications](https://claude.ai/artifact/FMhzY77FbQuJJtgPxdkb9n): Ice and Steam, the coated field's cost, what Concentration buys, the Arcane glyph, guard extras, Siphon.
+- [ ] Write the agreed rules into the Spell Atlas (`tools/spell-atlas/rules-c.js`: Arcane's disruption, the styles' costs, wards, coats, the dispel and aura, Ice as matter, Steam), run its audits, then `npm run sync-rules`.
+- [ ] Decide Steam as one rune (like Ice), and who steam hides you from.
+- [x] Round 3 on [Spell Ramifications](https://claude.ai/artifact/FMhzY77FbQuJJtgPxdkb9n): Ice and Steam, the coated field's cost, what Concentration buys, the Arcane glyph, guard extras, Siphon.
 - [x] Round 2 on [Spell Ramifications](https://claude.ai/artifact/FMhzY77FbQuJJtgPxdkb9n): the follow-ups (charge model, wards, barriers, coated bite, preloading, the Arcane aura and dispel, pure weapon casts, world spells) and a mark on every shape that carries Arcane.
 - [x] The user answers [Spell Ramifications](https://claude.ai/artifact/FMhzY77FbQuJJtgPxdkb9n) (record: [spell-ramifications](../explorations/2026-11-28-spell-ramifications.md)); fold the answers into the elements page, the idea and a decision.
 - [x] Go through every existing spell (the Spell Atlas's cells, `tools/spell-atlas/`) and say how it changes under the identities and the casting styles: its cost (released, Concentration or a Binding), and any change of effect. The new ones first: Arcane's charge and release on Area, Arcane on yourself as opening yourself, Arcane's disruption by amounts, Shield weak against Arcane, Earth + Life structures.

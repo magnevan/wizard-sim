@@ -205,7 +205,7 @@ export class Spells3D {
     this.arcWaves.group.visible = !this.standins.drawArcane && arcWave;
     if (this.arcWaves.group.visible) this.arcWaves.update(t, this.lights);
     this.arcNovas.group.visible = !this.standins.drawArcane && !arcWave;
-    if (this.arcNovas.group.visible) this.arcNovas.update(t, this.lights);
+    if (this.arcNovas.group.visible) this.arcNovas.update(t, this.lights, o.localSeat ?? -1, o.castAt);
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
     if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's

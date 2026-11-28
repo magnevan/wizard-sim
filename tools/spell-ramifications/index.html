@@ -60,20 +60,27 @@ td:first-child { font-weight: 700; }
 <div class="wrap">
   <header style="display:grid;gap:10px">
     <h1>Spell Ramifications</h1>
-    <p class="lede">What the element identities and the casting styles (Concentration and Bindings) change in every spell. Round 2 takes up your follow-ups from round 1: each card has my proposal, and the list of every shape that carries Arcane has a mark per row. Round 1, with your answers, is folded away at the bottom.</p>
+    <p class="lede">What the element identities and the casting styles (Concentration and Bindings) change in every spell. Round 3 covers Ice and Steam and the mechanisms rounds 1 and 2 left open (coated fields, what Concentration buys). Earlier rounds, with your answers, are folded away below.</p>
     <p class="save" id="saveState">Connecting to saved answers…</p>
   </header>
 
   <section>
-    <h2>Settled in round 1</h2>
+    <h2>Settled so far</h2>
     <ul class="agreed">
       <li><b>Yes:</b> Expose becomes disruption, shields weak against Arcane, imbues count as magic, Lightning's stated path, boosts touch only field pools, a weapon and a guard are two Bindings.</li>
       <li><b>Changed:</b> the living hedge only regrows and burns (no healing behind it). The Prism helps against magic and adds no weakness to blows.</li>
       <li><b>Not taken:</b> a caster power stat (regen and slots are the power), the disrupting Arcane aura, Attune as opening yourself. Arcane on yourself is a plain dispel, and opening yourself moves to the Arcane aura.</li>
       <li><b>Placeholders:</b> the economy's numbers. Devices cost a Binding <i>and</i> the runes cast into them.</li>
+      <li><b>Round 2:</b> every charged cast refunds what you didn't charge (the ring, the Rock, the bow). Wards come general (Shield alone, full cost) or specific (with elements, cheaper); no ward reflects; barriers only block. Preloading Bindings is how a prepared wizard scales. The Arcane aura (opening yourself) also stops wards holding on you. The dispel lands on allies too. Pure Shield and Sigil weapon casts are basic gear, spell shaping unlocked later. Pure Arcane world spell is Nullify, Cold's world layer is the slow.</li>
+      <li><b>Arcane is damage plus disruption,</b> as Fire is damage plus burn: every Arcane-carrying spell still hits, and disruption is its added effect. Blink, ring, blast, beam, charged wall and Prism fit as listed; the charged stone already bursts (Arcane's Burst shape); weapons with Arcane become anti-mage weapons.</li>
     </ul>
   </section>
 
+  <section id="round3"></section>
+
+  <details id="round2wrap">
+  <summary style="cursor:pointer;font-family:var(--f-display);font-weight:800;font-size:1.2rem">Round 2, with your answers</summary>
+  <div style="display:grid;gap:28px;margin-top:18px">
   <section id="round2"></section>
 
   <section>
@@ -81,6 +88,8 @@ td:first-child { font-weight: 700; }
     <p class="lede">Your note on Expose: list where disruption would happen. Each row is a spell that carries Arcane and what disruption does there. Disruption is by the spell's Arcane runes, against what a caster is still paying for (Concentration, Bindings, imbues); it never touches stone, flesh or wet and burning. Friendly fire includes your partners' wards and devices. Mark each row.</p>
     <div id="shapeRows" style="display:grid;gap:10px"></div>
   </section>
+  </div>
+  </details>
 
   <details id="round1">
   <summary style="cursor:pointer;font-family:var(--f-display);font-weight:800;font-size:1.2rem">Round 1, with your answers</summary>
@@ -170,6 +179,50 @@ td:first-child { font-weight: 700; }
       today: 'Time warp was pure Sigil and Nullify pure Shield; Arcane’s and Fire’s world layers were open.',
       next: 'Pure Arcane in the world is Nullify: the weather ends, lingering fields fade, magic everywhere is disrupted a little, and no new weather starts for a while. Cold’s world layer becomes the slow: everything moves and casts slower (time warp folded into Cold’s stillness), instead of chill on everyone. Pure Shield and pure Sigil cast no weather. Shield with elements as a world ward stays proposed.',
       view: 'Recommended: it settles Arcane’s open layer with its own identity.', question: 'Does Cold’s slow reach missiles too, or only bodies and casting?' },
+  ];
+
+  // Round 3: Ice and Steam, and the mechanisms rounds 1 and 2 left open (2026-11-28).
+  const ROUND3 = [
+    { id: 'r3-coat', title: 'A coated field’s coat is ammunition', keys: ['shield', 'fire'], cast: 'place, ring', from: 'r2-coated: bite-for-Concentration negates Fire’s rune efficiency, and enemy HP is worth less than yours',
+      today: 'The coat’s runes are paid once at cast, and the field bites forever for the same drain as a plain one, so you’d always load it up.',
+      next: 'The runes in the coat are its ammunition, like orbitals’ orbs and a glyph’s charges. Each bite spends some of it; when it’s spent, the field is a plain barrier. More runes mean more bites, not harder ones, so Fire keeps its edge: a Fire rune buys more total damage than a Cold one. The coat’s resistance and the lift it gives your team’s shots last as long as the coat does. Concentration pays only for holding the field.',
+      view: 'Recommended. It reuses a rule players already know (runes as ammo), and the coat visibly thins as it’s spent. The turret route (each bite drawn from your pool) works too, but adds a second running cost to one spell.',
+      choices: [['ammo', 'Coat as ammunition'], ['turret', 'Bites drawn from the pool'], ['other', 'Something else']] },
+    { id: 'r3-rates', title: 'What a point of Concentration buys', keys: ['shield'], cast: 'wards, barriers', from: 'r2-turnback: barriers take every hit, so they’d drain immensely',
+      today: 'Round 2 had wards and barriers both draining Concentration by the damage they stop.',
+      next: 'Each kind has its own exchange rate. A ward guards your HP directly, so it costs about 1 Concentration per point it absorbs (Concentration is worth about what HP is). A barrier stops every hit on a whole line, so it costs about a quarter of that per point, and raising one costs a lump. A specific ward (with elements) costs a third of a general one. Numbers are placeholders; the point is a rate per kind.',
+      view: 'Recommended: it keeps one pool while letting a barrier stand up to a crowd. The other way is giving barriers their own HP, filled from Concentration when raised.',
+      choices: [['rates', 'A rate per kind'], ['hp', 'Barriers get their own HP'], ['other', 'Something else']] },
+    { id: 'r3-glyph', title: 'The Arcane glyph waits for magic', keys: ['sigil', 'arcane'], cast: 'place', from: 'x-glyph',
+      today: 'Every glyph goes off when an enemy steps on it.',
+      next: 'An Arcane glyph stays dormant until something holding magic crosses it (a warded body, an enemy caster, a device), then goes off with damage and disruption. Goblins walk over it. Other glyph elements stay eager.',
+      view: 'Lean yes: it makes it the trap for casters, with its own job. The cost is that it’s useless against plain melee packs, which the other glyphs cover.',
+      choices: [['dormant', 'Dormant until magic'], ['eager', 'Goes off like the others'], ['other', 'Something else']] },
+    { id: 'r3-guardcoat', title: 'Arcane as an extra: anti-mage weapons, resisting guards', keys: ['shield', 'earth', 'arcane'], cast: 'weapon cast', from: 'x-coats',
+      today: 'An extra element in a guard is a coat that bites whoever hits the block.',
+      next: 'On a weapon, Arcane makes each blow disrupt a little: an anti-mage weapon. On a guard, Arcane doesn’t bite: it adds resistance to Arcane damage and disruption while you carry it.',
+      view: 'Recommended: a block that disrupts is an odd idea, as you said; a guard that holds off Arcane reads clearly.' },
+    { id: 'r3-siphon', title: 'Siphon beside the Arcane aura', keys: ['sigil', 'arcane'], cast: 'the wand’s held Special', from: 'x-wand',
+      today: 'Siphon is the Arcane wand’s held Special: you stand rooted while your rune regen runs four times faster. (“Unchanged” meant it gets no disruption.) Now the Arcane aura is also regen.',
+      next: 'Option A, keep both: Siphon is a short rooted burst of regen, the aura a long mobile one with a price. Option B, Siphon draws on a target: aimed at someone holding magic, it disrupts it and turns what it strips into your regen; aimed at nothing, it’s today’s rooted regen at half the rate.',
+      view: 'I lean B: it’s the literal siphon, it gives the wand its anti-mage job, and it stops the overlap.',
+      choices: [['keep', 'A: keep both'], ['steal', 'B: Siphon draws on a target'], ['other', 'Something else']] },
+    { id: 'r3-states', title: 'Water’s three states', keys: ['water', 'cold', 'fire'], cast: 'how Ice and Steam fit',
+      today: 'Ice (Water + Cold, one rune) is damage, quick flight and spikes; Steam (Water + Fire, a mix) is scalding cover that never soaks. Neither is in the identities yet.',
+      next: 'Water is the medium, and its states each have one job: liquid sets up (soak, push, rain), solid hits (Ice: damage, shards, spikes), gas hides (Steam: scald and cover). The elements page gets an Ice and Steam section under Water.',
+      view: 'Recommended: it explains why Ice and Steam exist without making them separate elements.' },
+    { id: 'r3-icematter', title: 'Ice is matter', keys: ['water', 'cold'], cast: 'every Ice spell',
+      today: 'Ice’s damage counts as Cold. A Cold-coated field resists Ice shards as much as Cold.',
+      next: 'Ice is frozen water, so it’s matter like stone. A shard’s impact is physical, its chill is Cold: a Cold-coated field refuses the chill and takes the impact in full. Arcane can’t disrupt ice walls or caltrops, and they aren’t magic. Fire melts them (Fire consumes), as now.',
+      view: 'Recommended: it gives Ice a clear place against shields (it gets through like stone) and keeps it out of Arcane’s reach.' },
+    { id: 'r3-steam', title: 'Steam is cover that works', keys: ['water', 'fire'], cast: 'every Steam spell',
+      today: 'Steam scalds and leaves a mist that “hides”; as far as I can find, enemies still aim at you through it.',
+      next: 'Enemies can’t pick a target inside steam from outside it: they shoot at its last seen spot or wait. Your team can (they know where you are). A Steam-coated field is a scalding curtain that hides your side; the Steam aura (veil) hides you as you walk. Steam is released, so Arcane can’t dispel it; wind (Air, if it comes) would.',
+      view: 'Recommended: today steam is mostly a look, and cover has to change what enemies do.', question: 'Should it hide you from enemy casters’ aim only, or from every enemy?' },
+    { id: 'r3-shift', title: 'Water moves between its states across casts', keys: ['water', 'cold', 'fire'], cast: 'the world',
+      today: 'Fire melts ice walls and dries the wet; Cold freezes puddles. Steam just fades.',
+      next: 'Every change of state is something you can cast into: Fire on ice leaves water on the floor; Fire on a puddle boils it into steam; Cold through steam condenses it into a soaking drizzle. So the same three runes keep turning the ground and the air over in a fight.',
+      view: 'Worth a try: cheap, readable, and it makes Water the medium in the world too. The cost is more surface states to draw and to read.' },
   ];
 
   // Every shape that carries Arcane, and what disruption does there (c-expose follow-up). [id, spell, keys, what happens, a question to check]
@@ -350,6 +403,9 @@ td:first-child { font-weight: 700; }
     c.append(v, answerBlock(it.id, it.title, true, it.choices || CHOICES));
     return c;
   }
+  const r3 = $('round3');
+  r3.append(el('h2', null, 'Round 3: Ice, Steam and the open mechanisms'));
+  for (const it of ROUND3) r3.append(card(it));
   const r2 = $('round2');
   r2.append(el('h2', null, 'Round 2: your follow-ups'));
   for (const it of ROUND2) r2.append(card(it));

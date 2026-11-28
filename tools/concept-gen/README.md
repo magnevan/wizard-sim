@@ -153,3 +153,10 @@ The first try of concept art as breakdowns (`docs/explorations/2026-11-26-spell-
 ### 2026-11-26, fire patch take 2
 
 One storyboard (`prompts/2026-11-26-fire-patch/story-patch-3.txt`) with three references: a frame of the gas patch (take 1), a frame of the gas ring, and `el-story-patch.jpg`. It asked for the patch's life with the user's notes on top and five close-up variations of the burning stage below, which worked well as an idea sheet: each variation came back distinct. First try; kept as `docs/reference/spell-concepts/fire/el-story-patch-3.jpg`.
+
+### 2026-11-28, Arcane under rule set D
+
+Two idea sheets of six panels (`prompts/2026-11-28-arcane-d/`): the charged nova and the dispel, each with a frame of what's built and the approved shockwave sheet as references. Both came back in about two minutes, in the asked order, all twelve ideas distinct; kept as `docs/reference/spell-concepts/arcane/arcane-charge-1.jpg` and `arcane-dispel-1.jpg`.
+
+- Saying what a co-op partner must read ("roughly how full it is and how far it will reach") made Codex add a faint ring at the release's reach to every charge panel, unasked.
+- Giving the wizard some held magic to lose (a blue ward glow, gold haste motes) made each dispel idea show what's taken off, not just a flash.

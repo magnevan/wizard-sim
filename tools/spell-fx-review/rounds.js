@@ -756,4 +756,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Arcane, or what to do next (disruption on a hit, or moving on to Earth)',
   },
+  {
+    id: 'arcane-5',
+    group: 'Arcane',
+    topic: 'Concepts',
+    tab: 'charge and dispel',
+    el: 'arcane',
+    date: '2026-11-28',
+    title: 'Concepts for the charge and the dispel',
+    lead: 'You on round 4: “looks good. consider generating new concepts for the new effects”. Codex drew six ideas for each, with what’s built now and the shockwave sheet (circle 5, shell 3) as references. Panels are numbered left to right, top row first.',
+    items: [
+      { id: 'charge', title: 'The charge (the nova and burst, held)', text: 'Each panel at about two thirds full. 1 Drawn in: glyph rings spiralling in to a tight circle at the feet. 2 Tightening: the full circle already drawn faint at the reach, brightening as it fills. 3 Orbit: runes circling at the waist on a tightening orbit, a core at the staff. 4 Gauge: a ring of segments filling round like a clock, a small circle at the feet. 5 Pressure dome: a translucent hemisphere, bands racing round it. 6 Pulled sparks: streaks drawn in off the floor to the staff. Codex added a faint ring at the release’s reach in every panel; that alone tells a partner how far it will go. My pick: 4’s gauge for how full it is, with that faint reach ring, and 1’s drawn-in motion underneath, since a co-op partner needs to read both fullness and reach at a glance.', img: ['arcane-charge-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'dispel', title: 'The dispel (Arcane on yourself)', text: 'The wizard wears a little held magic first (a blue ward, gold haste motes). 1 Closing in: the circle snapping in, a ring lifting off (what’s built). 2 Unravelling: glyph bands round the body unwinding into dashes. 3 Shatter: a thin shell round them cracking into shards that spin away. 4 Sweep: a flat ring passing down the body, the magic falling away below it. 5 Drawn out: the held magic’s colours pulled up a column and dissolving overhead. 6 Negative: a dark violet circle snapping in to a point. My pick: 3, the shatter, which reads most plainly as magic broken off you, with 5’s idea of showing the stripped magic’s own colours in the shards once the sim knows what was held.', img: ['arcane-dispel-1.jpg'], ask: 'Which, or which mix?' },
+    ],
+    general: 'Anything else about these',
+  },
 ];

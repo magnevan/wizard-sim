@@ -32,6 +32,7 @@ import { GroundDecal } from './decal';
 import { ParticleBatch, streamMotion } from './particles';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { FireBody } from './fire-body';
+import { SHEET_TRAVEL, WaterSheet } from './water-sheet';
 import { SprayGas } from './fire-spray-gas';
 import { opt } from '../../dev-options';
 import type { SpellLights } from './lights';
@@ -223,12 +224,40 @@ Particle particle(float k, float age, float ts) {
   float s = 0.04 + 0.96 * (1.0 - pow(1.0 - age, 1.2));
   float sd = rnd(k, 73.0) * 2.0 - 1.0, side = sd * uHalf * 0.85 * smoothstep(0.0, 0.5, s), w = fanW(A, s);
   Particle p = P0(); p.alive = true;
-  p.pos = sprayAt(A, s, side, 0.0, axisH(s) - age * age * 0.45 + (rnd(k, 74.0) - 0.5) * w * 0.08);
-  p.size = (0.26 + w * 0.22) * (0.85 + 0.5 * (1.0 - pow(1.0 - age, 2.0)));
+  // on the sheet's surface (water-sheet.ts: its bulge), not a lower path of their own (Codex, iteration 2)
+  float crossV = sd * 0.85 * smoothstep(0.0, 0.5, s);
+  float bulge = sqrt(max(0.0, 1.0 - crossV * crossV)) * min(0.32, 0.08 + w * 0.35);
+  p.pos = sprayAt(A, s, side, 0.0, axisH(s) - age * age * 0.45 + bulge + (rnd(k, 74.0) - 0.5) * w * 0.08);
+  // small torn white water breaking up through the bulb, shrinking a little as it goes, near the travel's angle
+  p.size = (0.10 + w * 0.065) * mix(1.0, 0.85, age);
   p.stretch = 0.07;
-  p.rot = rnd(k, 75.0) * 6.2832;
+  p.rot = (rnd(k, 75.0) - 0.5) * 0.5;
   p.col = vec4(age, s, 0.0, 1.0);
   p.data = vec4(rnd(k, 77.0), rnd(k, 78.0), 0.0, 0.0);
+  return p;
+}`);
+
+/**
+ * Water's droplets (Codex, iteration 3): small separate drops riding just outside the stream's edges on its own travel
+ * curve, arcing a little up and falling, so the boundary reads as breaking into liquid (Fire's ember motion didn't).
+ */
+const BEAD_WATER = streamMotion(/* glsl */ `${SPRAY_HEAD}
+Particle particle(float k, float age, float ts) {
+  vec4 A = aimAt(uTime - ts);
+  float s = 0.04 + 0.96 * (1.0 - pow(1.0 - age, 1.2));
+  float signSide = rnd(k, 91.0) < 0.5 ? -1.0 : 1.0;
+  float spread = smoothstep(0.0, 0.5, s);
+  float crossV = signSide * (0.88 + 0.16 * rnd(k, 92.0)) * spread;
+  float w = fanW(A, s);
+  float bulge = sqrt(max(0.0, 1.0 - crossV * crossV)) * min(0.32, 0.08 + w * 0.35);
+  Particle p = P0();
+  p.alive = true;
+  p.pos = sprayAt(A, s, crossV * uHalf, 0.0, axisH(s) - 0.45 * age * age + bulge + 0.10 * sin(3.14159265 * age));
+  p.size = 0.07 + 0.05 * rnd(k, 93.0);
+  p.stretch = 0.02;
+  p.rot = 0.0;
+  float fade = smoothstep(0.05, 0.18, age) * (1.0 - smoothstep(0.78, 1.0, age));
+  p.col = vec4(0.0, 0.0, 0.0, fade);
   return p;
 }`);
 
@@ -351,39 +380,44 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 // ---- the Water spray's looks (FireSpray with element 'water'; the user's picks on round water-1, "1 or 5", and Magicka 2's
 // spray: a pale ice-blue raindrop of churning foam, white flecks and foam at its far end) ----
 
-/** Water's foam: the smoke sheet's puffs as churning water, white where thick, aqua in its shade, nearly covering. */
+/**
+ * Water's foam (round water-5, after Codex's critique: the smoke-sheet puffs were "opaque, overlapping cauliflower
+ * puffs" and read as gas): the body is now water-sheet.ts's continuous sheet, and these are only sparse torn foam and
+ * film breaking off it toward the far end: a procedural mask (no cloud texture) of elongated torn patches with gaps,
+ * pale white-aqua, shown downstream only.
+ */
 const LOOK_PUFF_WATER = /* glsl */ `
 uniform sampler2D uSheet;
 uniform float uPuffFrom;
-${SHEET_GLSL}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float age = col.x;
-  vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
-  // a crisp silhouette (a gas's edge is soft; water's is a surface)
-  float lum = flipbook(uSheet, q, 0.0, age, 4.0, 1.0).r, m = smoothstep(0.16, 0.26, lum);
-  // pale ice-blue water (Magicka 2's), white only on the churning crests, a deep blue in the folds; turbulence: a
-  // churn of noise running along each puff (round water-2: "more contrast/turbulence inside of the cone")
-  float churn = vnoise3(vec3(uv * 2.6 + data.xy * 7.0, age * 5.0)) * 0.65 + vnoise3(vec3(uv * 6.0, age * 9.0 + 3.0)) * 0.35;
-  float v = lum * 0.6 + churn * 0.55;
-  vec3 c = mix(vec3(0.04, 0.22, 0.55), vec3(0.45, 0.8, 1.15), smoothstep(0.25, 0.6, v));
-  c = mix(c, vec3(1.5, 1.6, 1.65), smoothstep(0.76, 0.9, v + 0.08 * (1.0 - age)));
-  // glossy highlights: thin bright lines where the churn crosses a few levels, like light on a moving water surface
-  float gl = abs(fract(churn * 5.0 + age * 2.0) - 0.5);
-  c += vec3(1.3, 1.4, 1.45) * (1.0 - smoothstep(0.0, 0.05, gl)) * smoothstep(0.3, 0.6, lum) * 0.55;
-  // and a bright rim just inside the edge, the surface catching the light
-  c = mix(c, vec3(1.4, 1.55, 1.6), (1.0 - smoothstep(0.26, 0.34, lum)) * 0.4);
-  float fade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.6, 1.0, age));
-  float cover = m * fade * 0.88;
+  // torn patches: two noise layers cut crisp, under a soft oval, so each quad is a few ragged flecks and films with gaps
+  vec2 q = vec2(uv.x * 0.8, uv.y * 1.6) + data.xy * 9.0;
+  float n = vnoise3(vec3(q * 2.4, age * 3.0)) * 0.7 + vnoise3(vec3(q * 6.5, age * 5.0 + 2.0)) * 0.3;
+  float oval = 1.0 - smoothstep(0.45, 1.0, length(uv));
+  float mask = smoothstep(0.44, 0.58, n * (0.55 + 0.6 * oval)) * oval;
+  // visible from mid-way and right through the bulb (Codex, iteration 1: they started fading just as they appeared)
+  float downstream = smoothstep(0.18, 0.48, col.y);
+  float fade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.82, 1.0, age));
+  vec3 c = mix(vec3(0.65, 0.86, 0.94), vec3(0.98, 1.02, 1.04), smoothstep(0.48, 0.70, n));
+  float cover = mask * downstream * fade * 0.55;
   return vec4(c * cover, cover);
 }`;
 
-/** A bead of water thrown off the stream: round, white at its heart, aqua round it. */
+/** A droplet thrown off the stream (Codex's): a crisp bounded drop with a small reflected glint, not a glowing mote. */
 const LOOK_BEAD = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
-  float r2 = dot(uv, uv), m = exp(-r2 * 3.0), core = exp(-r2 * 10.0);
-  vec3 c = mix(vec3(0.35, 0.75, 0.85), vec3(1.6, 1.7, 1.75), core);
-  float a = m * 0.85 * col.w;
-  return vec4(c * a, a);
+  // the drop fills 40 % of the ember's quad (Codex, iteration 1: the beads were big flat cyan ovals, "suspended confetti")
+  uv /= 0.4;
+  float r = length(uv);
+  if (r > 1.2) return vec4(0.0);
+  float aa = max(fwidth(r), 0.002);
+  float mask = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+  vec2 g = uv - vec2(-0.25, 0.3);
+  float glint = exp(-dot(g, g) * 65.0);
+  vec3 c = mix(vec3(0.25, 0.65, 0.75), vec3(1.5, 1.6, 1.65), glint);
+  float alpha = mask * col.w * 0.75;
+  return vec4(c * alpha, alpha);
 }`;
 
 /** Nothing: a layer Water doesn't have (Fire's glow, the ash that lingers). */
@@ -468,6 +502,8 @@ export class FireSpray {
   readonly fan: GroundDecal;
   /** The body: the flame as one volume (fire-body.ts). */
   private body: FireBody;
+  /** Water's body: a continuous sheet of water (water-sheet.ts); null for Fire and Cold. */
+  private sheet: WaterSheet | null = null;
   /** The flames as burning gas (?spray=gas), and the painted puffs and glow: both built, one drawn (switched live). */
   private gas: SprayGas;
   private flip: ParticleBatch[] = [];
@@ -494,16 +530,18 @@ export class FireSpray {
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
     add(GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    add(water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 46 + 10 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8);
+    add(water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8);
     this.flip = this.layers.slice(-2).map((l) => l.b);
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
     this.group.add(this.gas.mesh);
     this.body = new FireBody(SPRAY_HEAD, this.U, seed);
     this.body.group.visible = BODY_MESH;
     this.group.add(this.body.group);
+    // Water's body: one continuous sheet of water (water-sheet.ts), the foam only breaking off it downstream
+    if (water) { this.sheet = new WaterSheet(SPRAY_HEAD, this.U, seed); this.group.add(this.sheet.mesh); }
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
     add(CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 2 * RATE.ember(n) : RATE.ember, RATE.emberLife, 5);
+    add(water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 45 + 6 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5);
     add(DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
     this.group.add(this.fan.mesh);
@@ -537,6 +575,7 @@ export class FireSpray {
     this.body.uGrow.value = Math.min(1, (t - r.t0) / 1.0);
     // the release erodes outward in the body's shader; this only cleans up after it
     this.body.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - 0.8) / 0.3);
+    if (this.sheet) this.sheet.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - SHEET_TRAVEL) / 0.2);
     const look = this.element === 'fire' ? sprayLook() : 'flip', gas = look !== 'flip';
     this.gas.mesh.visible = gas;
     for (const b of this.flip) b.mesh.visible = look !== 'gas';
@@ -577,5 +616,5 @@ export class FireSpray {
     }
   }
 
-  dispose(): void { for (const l of this.layers) l.b.dispose(); this.body.dispose(); this.gas.dispose(); this.fan.dispose(); }
+  dispose(): void { for (const l of this.layers) l.b.dispose(); this.body.dispose(); this.sheet?.dispose(); this.gas.dispose(); this.fan.dispose(); }
 }

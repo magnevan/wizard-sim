@@ -32,8 +32,12 @@ const LEVEL = new Float32Array(GLYPH.max), TARGET = new Float32Array(GLYPH.max),
 const IDS = new Map<string, number>();
 let lastT = -1;
 
+/** Each built run's points (x, y in u), by id: which lines meet, so the game can relight them outward (view3d/infirmary.ts). */
+const PTS = new Map<string, [number, number][]>();
 /** The glyph runs built now, by id. */
 export const glyphIds = (): string[] => [...IDS.keys()];
+/** A built run's points, or undefined. */
+export const glyphPoints = (id: string): [number, number][] | undefined => PTS.get(id);
 /**
  * Set a run's brightness by its scene id: a state (lit, dim, dark) or a level from 0 (bare carving) to 1 (lit), eased
  * there over `fade` seconds (0: at once). Returns false if no such run is built. For the game to relight lines one by one.
@@ -295,11 +299,11 @@ function layRun(b: Buf, run: GlyphRun, yOf: (m: number) => number, index: number
 
 /** Every glyph run of a scene as one mesh (one draw call), its runs' brightness reset to their states; null without runs. */
 export function glyphScene(runs: (GlyphRun & { src?: string })[], yOf: (m: number) => number, mat: THREE.Material): THREE.Mesh | null {
-  IDS.clear();
+  IDS.clear(); PTS.clear();
   const b = new Buf();
   const cuts = medallions(runs, yOf);
   runs.slice(0, GLYPH.max).forEach((r, i) => {
-    if (r.src) IDS.set(r.src, i);
+    if (r.src) { IDS.set(r.src, i); PTS.set(r.src, r.pts.map((p) => [p[0], p[1]] as [number, number])); }
     LEVEL[i] = TARGET[i] = GLYPH_LEVEL[(r.state ?? 'lit') as GlyphState] ?? 1;
     layRun(b, r, yOf, i, false, cuts);
   });

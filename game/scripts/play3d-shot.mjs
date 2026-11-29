@@ -40,6 +40,10 @@ const SHOTS = [
   { name: 'infirmary-20', q: 'shot=infirmary&cam=20' },
   { name: 'infirmary-12', q: 'shot=infirmary&cam=12' },
   { name: 'infirmary-feet', q: 'shot=infirmary&cam=5' },
+  // the infirmary's fix (--only well-choked,well-free,well-lit): the vines and the glyph lines before, with the well freed, all relit
+  { name: 'well-choked', q: 'shot=infirmary-well&cam=20' },
+  { name: 'well-free', q: 'shot=infirmary-well&cam=20&at=free' },
+  { name: 'well-lit', q: 'shot=infirmary-well&cam=20&at=lit' },
   // the perf note: 240 frames at the default distance (times are the last 120)
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));

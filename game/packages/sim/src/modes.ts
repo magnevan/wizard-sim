@@ -16,7 +16,7 @@ import { ARCHETYPES, ATTACK } from './archetypes';
 import { beginTutorialTick, tickTutorial } from './tutorial';
 import { tutPool, TUT_ORDER } from './tutorial-data';
 import { courtLeaveTo } from './court';
-import { infirmaryLeaveTo } from './infirmary';
+import { INFIRMARY_CHECKPOINTS, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary } from './infirmary';
 import { YARD_CHECKPOINTS, YS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardPress, yardReached, yardRuneMax } from './yard';
 import type { Mode, ModeId, WorldOpts } from './mode';
 import {
@@ -150,14 +150,24 @@ const COURT_MODE: Mode = {
   leaveTo: courtLeaveTo,
 };
 
-/** The infirmary: outside the main gate on the battery road; for now only its gates (infirmary.ts). */
+/**
+ * The infirmary: outside the main gate on the battery road (infirmary.ts). You come with no runes; cutting the well
+ * free gives the party Life (its pools: no runeMax here, so the party's decide), and it carries on to the battery.
+ */
 const INFIRMARY_MODE: Mode = {
   id: 'infirmary',
   campaign: true,
+  state: (w) => { w.inf = newInfirmary(); },
   setup: () => {},
-  director: () => {},
-  runeMax: () => 0,
+  director: (w) => tickInfirmary(w),
+  late: (w) => lateInfirmary(w),
+  regen: (w, i) => (i >= 0 && i < MAX_SEATS ? CAMPAIGN.regen : undefined),
+  wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
+  pools: (w) => [w.inf!],
+  onSpawn: (w, i) => { w.inf!.tag[i] = 0; },
   leaveTo: infirmaryLeaveTo,
+  checkpoints: INFIRMARY_CHECKPOINTS,
+  reached: infirmaryReached,
 };
 
 export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, arena: ARENA_MODE, survive: SURVIVE, battery: BATTERY_MODE, tutorial: TUTORIAL, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE };

@@ -60,7 +60,7 @@ export class EdgeMarksCore {
     const packs = new Map<number, { x: number; y: number; ux: number; uy: number; n: number }>();
     const b = w.bodies;
     for (let i = MAX_SEATS; i < b.kind.length; i++) {
-      if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.goblin)) continue; // the drill yard's straw, sack and sparring soldiers are no threat
+      if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.goblin) || w.inf) continue; // the drill yard's straw, sack and sparring soldiers, the infirmary's vine knots: no threat
       const [x, y] = at(i), m = place(x, y);
       if (!m) continue;
       const key = Math.round(m[0] / BUCKET) * 4096 + Math.round(m[1] / BUCKET);

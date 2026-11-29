@@ -419,7 +419,7 @@ export class WorldView implements GameView {
     if (k === KIND.wizard || k === KIND.double) return 'wizard';
     if (k === KIND.dummy) return 'dummy';
     const a = w.bodies.arch[i];
-    if (a === ARCH.bramble) return 'bramble';
+    if (a === ARCH.bramble || a === ARCH.vine) return 'bramble'; // the infirmary's vine knots, as thorns (the 3D view draws the vines instead)
     if (a === ARCH.straw && (w.tut?.tag[i] === TUT_TAG.sack || w.yard?.tag[i] === YTAG.sack)) return 'sack';
     const yt = w.yard?.tag[i];
     if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier'; // the drill yard's sparring partners

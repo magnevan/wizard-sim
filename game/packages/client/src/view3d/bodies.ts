@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rigs';
 import { fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
@@ -84,7 +84,8 @@ export class Bodies3D {
     const b = real.bodies, t = this.track.simTime(real, alpha), ct = now / 1000;
     fxTime.value = liveNow();
     for (let i = 0; i < MAX_BODIES; i++) {
-      if (!b.kind[i]) { this.release(i); continue; }
+      // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut)
+      if (!b.kind[i] || (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.vine)) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);

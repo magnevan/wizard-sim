@@ -63,6 +63,31 @@ _HEAL = {tid: tent_healing(tid, at, turn, end) for tid, at, turn, end in (
     ('w2', (21.0, 25.4), 9, 1), ('e1', (49.4, 17.4), 11, -1), ('e2', (49.0, 25.4), -7, -1))}
 _ST = {k: v[1] for k, v in _HEAL.items()}
 
+# The glyph lines the well's vines spread across (each starts within the well's overgrowth reach, 7 u: kit.json), by id.
+_VINED = {'glyph-greenhouse': [[32.6, 19.2], [26.0, 21.2]], 'glyph-purifier': [[35.0, 23.4], [35.0, 25.4]],
+          'glyph-tents-nw': [[33.4, 16.4], [_ST['n1'][0], 13.4]], 'glyph-tents-ne': [[36.6, 16.4], [_ST['n2'][0], 13.4]],
+          'glyph-tents-e': [[37.4, 19.2], [44.0, 21.2]]}
+
+
+def _vine_knots(well=(35.0, 18.0)):
+    """
+    The vine knots you cut (the infirmary's fix, sim infirmary.ts; the user agreed 2026-11-29: the blade cuts them): four
+    round the well's cage just outside its footprint (3 u radius), two along the first stretch of each vined line (its vines
+    run 6 u, 3 corners, from the well's end). Marker ids vine-<group>-<k>: the group is 'well' or the line's id without 'glyph-'.
+    """
+    out = []
+    for k, a in enumerate((45, 135, 225, 315)):
+        r = math.radians(a)
+        out.append(('object', dict(kind='marker', id=f'vine-well-{k}', at=[round(well[0] + 1.85 * math.cos(r), 2), round(well[1] + 1.85 * math.sin(r), 2)],
+                                   name='a vine knot on the well')))
+    for gid, (p, q) in _VINED.items():
+        d = math.hypot(q[0] - p[0], q[1] - p[1])
+        for k, t in enumerate((1.0, 2.4)):
+            f = min(t, d - 0.3) / d
+            out.append(('object', dict(kind='marker', id=f'vine-{gid[6:]}-{k}', at=[round(p[0] + (q[0] - p[0]) * f, 2), round(p[1] + (q[1] - p[1]) * f, 2)],
+                                       name=f'a vine knot on {gid}')))
+    return out
+
 FIXES = {
     'court': [   # the kit's flights (0.5 u a step) are longer than plan D's: the sea stair's -2 m landing grows, the lower flight and quay go two cells out
         ('paint', 'paving at -2 m', 45, 63, 50, 64), ('paint', 'wood at -5 m', 45, 65, 50, 74), ('head', 'sea stair, lower', [[45.0, 64.5], [50.0, 64.5]]),
@@ -223,6 +248,7 @@ FIXES = {
         ('object', dict(kind='marker', id='gate-court', at=[35, 1.5], name="the road north: back to the courtyard's bridge")),
         ('object', dict(kind='marker', id='gate-battery', at=[86.5, 37.5], name="the road's east end: on to the battery")),
         ('object', dict(kind='marker', id='well', at=[35, 18], tag='landmark', name='the well')),   # the sim's infirmary looks for 'well'
+        *_vine_knots(),
     ],
     'infirmary-d': [   # (plan D, kept as history: the scene is plan H's since 2026-11-26) plan D's stairs are plain stairs() (sectors to the trace), so its four flights are written here (2026-11-26)
         ('terrace', 't-sea', dict(name='the deep')), ('terrace', 't-stream-c', dict(name='the bath')),

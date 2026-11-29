@@ -34,6 +34,7 @@ Project skills live in `.claude/skills/`:
 - `prototype`: turns an idea into a minimal playable test of one specific question.
 - `file`: "file that" files a discovery as a GitHub issue in one call, then goes back to the work at hand.
 - `triage`: Sonnet labels the issue inbox, links files, closes duplicates and flags possibly obsolete issues with `recheck`.
+- `shader-art-coding`: a third-party GLSL library and guide (noise, water, SDFs), on trial. It's written for Shadertoy; `UPSTREAM.md` in its folder says how to adapt it to our Three.js `onBeforeCompile` shaders.
 
 **Worktrees:** settle where to work and what happens after at the start, while the context is warm; never later.
 - Before the first edit, unless the task already says, ask both in one AskUserQuestion. *Where:* a new worktree off main (recommended for game and docs work), a new one off court-kit (the 3D/kit line), an existing worktree by name (only if no other session is editing it), or no worktree (read-only answers). *After:* remove once merged (recommended), or keep (`git worktree lock --reason "keep: <why>"`). Keep reading and planning while the question waits.

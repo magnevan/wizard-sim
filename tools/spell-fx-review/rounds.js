@@ -981,4 +981,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water (wet bodies next: the sheen and drips)',
   },
+  {
+    id: 'water-6',
+    group: 'Water',
+    topic: 'Spray',
+    tab: 'independent reviews',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'The Water spray after three independent reviews',
+    lead: 'You: “spawn an independent opus agent to review the visual”, then “Let’s try acting on it and seeing if we get to a better spot”. Each reviewer was a fresh Claude Opus with no context: only the frames and your Magicka 2 clip as “a reference the designer likes”. I built the first one’s points, asked a second fresh one, built its points, asked a third. All three scored it 5/10 (Codex had it at 8). Full reviews: docs/reference/spell-critiques/2026-11-29-codex-water-spray.md.',
+    items: [
+      { id: 'spray', title: 'The spray now', text: 'From the reviews: streaks along the flow instead of blotches stretched across it (“crushed ice”), a narrow bright core from the hands, moving holes so the floor shows through at the edges and front, foam as clumps building toward the front, the front dissolving into foam with a splash of mostly tiny droplets thrown ahead, a shadow under it, and on release the water dropping and gone in a quarter second (it used to linger as white flakes, “snow or confetti”).', vid: ['w10-spray-10.mp4', 'w10-spray-5.mp4', 'w10-spray-24.mp4'], ask: 'Better or worse than water-5?' },
+      { id: 'reviews', title: 'What all three reviewers agree on', text: '1) It reads as a surface (glass, ice, a painted sheet), not a mass of water under pressure. 2) The pressure is at the wrong end: Magicka’s brightest, densest part is a near-white core at the hands that loosens as it travels; ours is faintest at the hands and busiest at the front. 3) Nothing happens where it hits: no splash off the goblins. They contradict each other on the shadow (asked for, then “too solid”) and the release (“fall fast”, then “travel on and hit with a final splash”), and the score didn’t move (5, 5, 5). My read: the next real step is the second point, a bright dense jet at the hands that breaks up as it travels, which is close to the inner jet you turned down on round water-2, so it’s your call; then a splash off whatever it hits.', ask: 'Try the bright jet at the hands again, and a splash on hit?' },
+    ],
+    general: 'Anything else about Water',
+  },
 ];

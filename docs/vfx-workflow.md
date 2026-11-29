@@ -25,6 +25,17 @@ When working from a reference image or clip, take it apart into these fields fir
 
 ## 2. Build it in the VFX Lab
 
+**The 3D effects have the VFX Studio** (2026-11-29, [VFX tooling](threads/vfx-tooling.md)): `npm run fx-serve` in `game/`, then open `http://localhost:5199/cast3d.html?studio=1&spell=water,water,water/force`. The cast loops on the left. The panel on the right has:
+- **Time:** play or pause (Space), speed down to 0.1×, a frame at a time (← →), a scrubber, jump buttons, loop.
+- **Layers:** every named part drawing, each with a box to hide it and S to solo it (kept in `?fxoff=`).
+- **Knobs:** the 3D knobs as sliders, with Save to `fx-knobs.json`.
+- **A/B:** Pin A, then side by side or flip with X.
+- **Context:** spell, runes, scene, view, sweep, move, hit shapes.
+- **Check:** grayscale, squint (blurred), a plain grey, dark or light floor, and the draw counts.
+- **Send to Claude:** a note with the frame, the knobs, the layers and the moment, written to `game/shots/studio/<time>.json` and `.png`. Claude reads the newest when told "read my studio note".
+
+The rest of this section is the pixel game's VFX Lab.
+
 Build with the game's own code, not in a separate copy. The VFX Lab (`/vfx-lab.html` on the dev server, `npm run dev` in `game/`) casts any spell through the real sim and view; its URL options are listed at the top of `game/packages/client/src/lab/vfx-lab/main.ts`. For example:
 
 - `vfx-lab.html?spell=fire,fire,fire&scene=crowd`: loops the cast live.

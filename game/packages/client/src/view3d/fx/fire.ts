@@ -544,33 +544,39 @@ export class FireSpray {
   constructor(readonly look: FxLook, sheets: FireSheets | null, seed: number, readonly element: 'fire' | 'cold' | 'water' = 'fire') {
     void sheets;
     const cold = element === 'cold', water = element === 'water', notFire = cold || water;
+    /** The parts' names (?fxoff=, the Studio's layers), under the group's own name in Spells3D. */
+    const P = element === 'fire' ? 'spray' : `spray.${element}`;
     this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0;
     const L = (life: number | ((n: number) => number)) => (typeof life === 'number' ? () => life : life);
-    const add = (motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order, dens: Knob | null = null) => {
+    const add = (name: string, motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order, dens: Knob | null = null) => {
       const cap = Math.ceil(rate(5) * (dens ? dens.max : 1) * L(life)(5)) + 2;
       const b = new ParticleBatch({ motion, look: lookSrc, cap, order, soft: order >= 1 && order < 4 ? 0.9 : undefined, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 }, ...extra } });
       b.u.uSeed.value = seed + seedOf * 101;
+      b.mesh.name = `${P}.${name}`;
       this.layers.push({ b, rate, life: L(life), dens });
       this.group.add(b.mesh);
     };
-    if (!notFire) add(SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
+    if (!notFire) add('smoke', SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
-    add(GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    add(water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
+    add('glow', GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
+    add('puffs', water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
     this.flip = this.layers.slice(-2).map((l) => l.b);
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
+    this.gas.mesh.name = `${P}.gas`;
     this.group.add(this.gas.mesh);
     this.body = new FireBody(SPRAY_HEAD, this.U, seed);
+    this.body.group.name = `${P}.body`;
     this.body.group.visible = BODY_MESH;
     this.group.add(this.body.group);
     // Water's body: one continuous sheet of water (water-sheet.ts), the foam only breaking off it downstream
     if (water) { this.sheet = new WaterSheet(SPRAY_HEAD, this.U, seed); this.group.add(this.sheet.mesh); }
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
-    add(CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
-    add(DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
+    add('core', CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
+    add(water ? 'beads' : 'embers', water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
+    add('drift', DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
+    this.fan.mesh.name = `${P}.fan`;
     this.group.add(this.fan.mesh);
   }
 

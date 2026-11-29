@@ -8,7 +8,9 @@
  *   named object that is off, and all under it, after the effects have updated (by its layers, so the effects' own
  *   `visible` is left alone and a part comes back when it's switched on again). Named today: the effects' groups
  *   (floor, wave, cold, arcane, earth, statuses, windup, standins, spray), and `floor.bed`, `floor.gas`, `floor.embers`,
- *   `wave.ground`, `wave.smoke`, `wave.gas`, `wave.flash`, `wave.sparks`, `wave.embers`. `lights` drops the spell lights.
+ *   `wave.ground`, `wave.smoke`, `wave.gas`, `wave.flash`, `wave.sparks`, `wave.embers`, and each spray's parts (fire.ts:
+ *   `spray.<part>` for Fire, `spray.cold.<part>`, `spray.water.<part>`: smoke, glow, puffs, core, embers or beads, drift,
+ *   gas, body, fan, and Water's sheet). `lights` drops the spell lights. The Studio (cast3d.html?studio=1) lists them all.
  * - **Inside a shader:** read `fxOn('floor.licks')` in the effect's update and pass it as a uniform (`uLicks: 1 or 0`),
  *   multiplying the part's contribution by it, so the toggle costs one uniform and no recompile. Add the name to the list
  *   above when you do.

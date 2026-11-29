@@ -31,6 +31,8 @@
  *                            for its own moment); &cols=4, &tile=480x300
  *   &fxoff=floor.gas         named parts of the effects not drawn (dev-options.ts, view3d/fx-off.ts)
  *   &knobs=id:v,id:v         effect knobs over their saved values (view3d/fx/knobs3d.ts); window.__knobs.list() names them
+ *   &studio=1                the VFX Studio (studio.ts): a side panel to tune the live cast by hand (time, layers, knobs,
+ *                            A/B, context, check views, a note to Claude)
  * Live (no ?t= and no sheet): the cast loops every 4 s. With ?t= (or ?clip=1) the page is frozen: it draws that moment
  * once and nothing moves until a script calls window.__seek(t), the same cast drawn at t (stepping on from the frame
  * shown, or again from the start for an earlier t); window.__fxoff('a,b') switches parts off and draws it again, and
@@ -57,6 +59,7 @@ import { FOV, PITCH } from '../../view3d/camera3d';
 import { liveModel, liveSlugs } from '../../art/model-pose';
 import { setOpt } from '../../dev-options';
 import { exposeKnobs } from '../../view3d/fx/knobs3d';
+import { PANEL_W, mountStudio, type Floor, type Studio } from './studio';
 
 exposeKnobs();
 
@@ -74,6 +77,8 @@ const MOVE = q.get('move') === '1';
 /** ?once=1: after the cast goes off, seat 0 does nothing more (the demo would cast again), so a floor can burn out. */
 const ONCE = q.get('once') === '1';
 const CLIP = q.get('clip') === '1';
+/** ?studio=1: the VFX Studio's panel beside the live cast (studio.ts). */
+const STUDIO = q.get('studio') === '1';
 const COLS = Math.max(1, Number(q.get('cols') ?? 4) | 0);
 const [TW, TH] = (q.get('tile') ?? '480x300').split('x').map(Number);
 
@@ -134,7 +139,7 @@ const SHEET = !!list;
 /** One cast held at a moment (?t= or ?clip=1) until __seek: no loop, the bodies posed on the sim's clock. */
 const FROZEN = !SHEET && (CLIP || T_AT !== null);
 const rows = SHEET ? Math.ceil(recipes.length / COLS) : 1;
-const W = SHEET ? TW * Math.min(COLS, recipes.length) : innerWidth, H = SHEET ? TH * rows : innerHeight;
+const W = SHEET ? TW * Math.min(COLS, recipes.length) : innerWidth - (STUDIO && !FROZEN ? PANEL_W : 0), H = SHEET ? TH * rows : innerHeight;
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 renderer.setPixelRatio(SHEET ? 1 : Math.min(devicePixelRatio, 2));
@@ -290,7 +295,7 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   place(box ? box.w / box.h : W / H);
   renderer.info.reset();
   // a film's frames pose the bodies on the sim's clock, so every frame is the same however long it took to draw
-  run.bodies.update(run.w, 0, FROZEN || SHEET ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
+  run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam, castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
   if (HIT) drawHits(run);
   spells.render(renderer, scene, cam, box);
@@ -345,16 +350,43 @@ if (SHEET) {
   // live: the cast loops; the effects' clock is the sim's
   const r = recipes[0], LOOP = 240;
   let run = runTo({ ...r, t: -99 }), tick = 0, last = performance.now(), acc = 0, frames = 0;
+  // the Studio (?studio=1): pause, speed, loop and seek on the sim's clock; a seek back runs the cast again from the start
+  let studio: Studio | null = null;
+  if (STUDIO) {
+    const paving = floorMat.map;
+    const FLOORS: Record<Floor, [number, THREE.Texture | null]> = { paving: [0xffffff, paving], grey: [0x7a7a7a, null], dark: [0x262626, null], light: [0xe6e6e6, null] };
+    studio = mountStudio({
+      t: () => (tick - run.t0) / 60, tMin: -run.t0 / 60, tMax: LOOP / 60,
+      seek: (t) => {
+        const end = Math.max(0, Math.min(run.t0 + LOOP, run.t0 + Math.round(t * 60)));
+        if (end < run.next) { scene.remove(run.bodies.group); run = runTo({ ...r, t: (end - run.t0) / 60 }); } else stepTo(run, r.demo, end);
+        tick = run.next; acc = 0;
+      },
+      draw: (box) => draw(run, box),
+      size: () => ({ w: W, h: H }),
+      canvas: renderer.domElement,
+      layers: spells.stage.scene,
+      setFloor: (f) => { const [c, map] = FLOORS[f]; floorMat.color.setHex(c); floorMat.map = map; floorMat.needsUpdate = true; },
+      stats: () => `${renderer.info.render.calls} draw calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles · ${vfxMs.toFixed(1)} ms a frame`,
+    });
+  }
+  let vfxMs = 0;
   const loop = (): void => {
     const now = performance.now();
-    acc += Math.min(0.25, (now - last) / 1000); last = now;
+    const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    if (!studio?.paused) acc += dt * (studio?.speed ?? 1);
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
-      if (tick >= run.t0 + LOOP) { scene.remove(run.bodies.group); run = runTo({ ...r, t: -99 }); tick = 0; }
+      if (tick >= run.t0 + LOOP) {
+        if (studio && !studio.loop) { studio.paused = true; acc = 0; break; }
+        scene.remove(run.bodies.group); run = runTo({ ...r, t: -99 }); tick = 0;
+      }
       stepTo(run, r.demo, tick + 1);
       tick++;
     }
-    draw(run);
+    const d0 = performance.now();
+    if (studio) { studio.render(); studio.tick(); } else draw(run);
+    vfxMs = 0.9 * vfxMs + 0.1 * (performance.now() - d0);
     info.textContent = `${r.label} · t = ${((tick - run.t0) / 60).toFixed(2)} s · stand-ins: ${stats.glow + stats.tint + stats.solid} tris`;
     if (++frames === 3) (window as unknown as { __ready: boolean }).__ready = true;
     requestAnimationFrame(loop);

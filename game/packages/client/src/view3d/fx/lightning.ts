@@ -76,14 +76,14 @@ function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
  * fade"). A held cast (the arc, Stunned, Shock) fires fresh bolts `rate` times a second, each with its own shape.
  */
 const K = knobUniforms('3d.lightning.bolts', {
-  uKRate: [12, { min: 1, max: 40, step: 0.5, help: 'held arc: new bolts a second' }],
-  uKFade: [0.16, { min: 0.02, max: 1, step: 0.01, help: 'held arc: seconds a bolt takes to fade' }],
+  uKRate: [10, { min: 1, max: 40, step: 0.5, help: 'held arc: new bolts a second' }],
+  uKFade: [1, { min: 0.02, max: 2, step: 0.01, help: 'held arc: seconds a bolt takes to fade' }],
   uKSnapFade: [0.3, { min: 0.02, max: 1.5, step: 0.01, help: 'Discharge, the fork, the strike: seconds their bolts take to fade' }],
   uKFlash: [1.4, { min: 1, max: 3, help: 'how bright a bolt is the moment it fires, against its fade' }],
   uKJag: [1, { min: 0.2, max: 2, help: 'how jagged: the sideways kick at each split' }],
-  uKWidth: [1, { min: 0.3, max: 3, help: 'core width' }],
+  uKWidth: [0.4, { min: 0.3, max: 3, help: 'core width' }],
   uKCore: [1, { min: 0, max: 2, help: 'white core brightness' }],
-  uKGlow: [1, { min: 0, max: 2, help: 'violet glow brightness' }],
+  uKGlow: [1.25, { min: 0, max: 2, help: 'violet glow brightness' }],
   uKSpread: [1, { min: 0.5, max: 2, help: 'how far the glow reaches past the core' }],
   uKBranches: [1, { min: 0, max: 3, help: 'branches off the arc (by runes)' }],
   uKTendrils: [1, { min: 0, max: 3, help: 'tendrils to the floor (arc at 3+ runes)' }],

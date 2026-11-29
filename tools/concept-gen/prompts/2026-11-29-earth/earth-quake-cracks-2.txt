@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as earth-quake-cracks-2.png in the current directory. Reply with just the file name.
+
+One image is attached: our current crack mask for the Earthquake in a stylised 3D action game (white cracks on black, four patterns). The designer says the cracks it makes "look like a drawing, not really like there's any crack in the ground": flat white shapes of even width, no depth, no grime.
+
+Paint a new sheet that works as a darkening (multiply) texture over a pale sandstone floor: a square image, pure white background, a 2 by 2 grid of four separate crack fields, each centred in its cell and filling about 85 % of it. White means the floor is untouched; darker means darker floor. Greyscale only.
+
+Each field is the ground broken by an Earthquake struck from the middle of the cell, seen straight from above, and must read as real broken ground with depth:
+- Main fractures of strongly varying width: wide and black near the centre, narrowing to fine points, with chipped, jagged edges and small bits broken off along them.
+- A soft grey halo of grime and shadow along every crack, darkest right at its edge and fading out a short way into the floor.
+- Many fine hairline cracks branching off the big ones and between them, thin and grey.
+- A crushed, darker area at the centre where the blow landed, with a few small loose fragments.
+- The plates between the cracks very slightly different in shade, as if some tilted a little.
+
+The four fields: 1 a shattered plate (eight to ten main fractures, cross-breaks between them); 2 ring fractures (gapped concentric breaks crossed by radial splits); 3 a spiderweb (radial fractures, irregular cross-links, denser at the centre); 4 a few deep faults (five long wide jagged faults with side branches).
+
+Keep it readable at small size: bold main fractures, subtle hairlines. No colour, no text, no gutters, no borders.

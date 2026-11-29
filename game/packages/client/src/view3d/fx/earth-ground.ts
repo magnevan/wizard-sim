@@ -43,7 +43,7 @@ export const isEarthGeyser = (w: World, k: number): boolean => {
 };
 
 /** Each pool's next free slot this frame. */
-type Slots = Record<'tile' | 'spine' | 'chip' | 'fist' | 'ring' | 'rib' | 'col' | 'mark', number>;
+type Slots = Record<'tile' | 'spine' | 'chip' | 'fist' | 'ring' | 'rib' | 'col' | 'mark' | 'jet' | 'glyph', number>;
 type Kind = 'quake' | 'line' | 'geyser' | 'bruise';
 interface Rec {
   kind: Kind; key: string;
@@ -61,6 +61,17 @@ const TILE_CAP = 1100, SPINE_CAP = 120, CHIP_CAP = 520, FIST_CAP = 4;
 const h01 = (a: number, b: number, c = 0): number => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 /** The quake's crest at `a` s: thrown out fast, slowing under drag, at the reach r at Q.front and running a little past. */
 const crestAt = (r: number, a: number): number => r * (1 - Math.exp(-Q.drag * a)) / (1 - Math.exp(-Q.drag * Q.front));
+
+/** The crack sheet's cell for the geyser's mark (earth-quake.png: 0 shattered plate, 1 rings, 2 spiderweb, 3 faults). */
+const GEYSER_CELL = 2;
+/** One cell of a 2 × 2 crack sheet at q (-1..1 across the cell): its crack value (1 a crack, 0 untouched). */
+const CRACK_GLSL = /* glsl */ `
+float crackCell(sampler2D t, vec2 q, float cell) {
+  if (max(abs(q.x), abs(q.y)) >= 1.0) return 0.0;
+  float cx = mod(cell, 2.0), cy = floor(cell / 2.0);
+  vec2 u = q * 0.5 + 0.5;
+  return texture(t, vec2((cx + u.x) / 2.0, 1.0 - (cy + 1.0 - u.y) / 2.0)).r;
+}`;
 
 /** Sandy dust (the sheets' colour): lighter than dust-mesh.ts's dark ochre, still darker than the court's floor. */
 function sandy(d: DustMesh): DustMesh {
@@ -94,6 +105,20 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   age = clamp(since / uLife, 0.0, 1.0);
 }`;
 
+/** The geyser's last warning: jets of sandy dust puffing up out of the seams round its rim (uK 0..1, how hard). */
+const JETS = /* glsl */ `
+uniform vec3 uC; uniform float uR, uK;
+void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
+  float th = q.x * 6.2832, ph = q.y * 6.2832;
+  float lobe = pow(max(0.0, cos(th * 7.0 + uSeed)), 6.0);
+  vec3 rd = vec3(cos(th), 0.0, sin(th)), up = vec3(0.0, 1.0, 0.0);
+  float tube = 0.04 + 0.2 * lobe * uK;
+  vec3 c = uC + rd * uR + up * (tube + lobe * uK * 0.5);
+  nrm = rd * cos(ph) + up * sin(ph);
+  wp = c + vec3(nrm.x, nrm.y * 2.2, nrm.z) * tube;
+  age = mix(0.95, 0.35, lobe * uK);
+}`;
+
 /** The geyser's column: thrown up fast from its patch, spreading at the top as it slows, thinning away. */
 const COLUMN = /* glsl */ `
 uniform vec3 uC; uniform float uR, uT, uLife, uH;
@@ -114,11 +139,12 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
  */
 const MARKS = /* glsl */ `
 uniform vec2 uC, uU; uniform vec4 uK; uniform float uN, uR, uCrest, uHasQuake; uniform sampler2D uQuake;
+${CRACK_GLSL}
 float hash1(float x) { return fract(sin(x * 91.3 + uK.w) * 43758.5); }
 vec4 decal(vec3 wp) {
   vec2 d = wp.xz - uC; float rr = length(d), t = uK.z, run = uK.y;
   float fade = 1.0 - smoothstep(${(Q.crackLife * 0.55).toFixed(2)}, ${Q.crackLife.toFixed(2)}, t);
-  float c = 0.0, earth = 0.0;
+  float c = 0.0, earth = 0.0, lip = 0.0;
   if (uK.x < 0.5) {
     if (rr > run + 0.8) return vec4(0.0);
     // the earth under the crest, seen through the lifted tiles' seams (a grid of seams, darkest where the crest is highest)
@@ -130,11 +156,12 @@ vec4 decal(vec3 wp) {
     if (uHasQuake > 0.5) {
       float turn = uK.w * 2.399, cs = cos(turn), sn = sin(turn);
       vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) / (uR * 1.05);
-      if (max(abs(q.x), abs(q.y)) < 1.0) {
-        float cell = mod(uK.w, 4.0), cx = mod(cell, 2.0), cy = floor(cell / 2.0);
-        vec2 u = q * 0.5 + 0.5;
-        c = smoothstep(0.35, 0.7, texture(uQuake, vec2((cx + u.x) / 2.0, 1.0 - (cy + 1.0 - u.y) / 2.0)).r) * step(rr, run) * 0.85;
-      }
+      // painted as a darkening (grime halos, hairlines, fragments: earth-quake.png, inverted so 1 is darkest), and a lit lip
+      // on each crack's far side from the sun, where the floor beyond it catches the light, for depth
+      float cell = mod(uK.w, 4.0), cv = crackCell(uQuake, q, cell);
+      vec2 sun = vec2(cs * -0.8 + sn * -0.6, sn * -0.8 - cs * -0.6) * 0.012;
+      lip = max(0.0, crackCell(uQuake, q + sun, cell) - cv) * step(rr, run);
+      c = cv * step(rr, run);
     }
   } else if (uK.x < 1.5) {
     float along = dot(d, uU), across = dot(d, vec2(-uU.y, uU.x));
@@ -146,15 +173,16 @@ vec4 decal(vec3 wp) {
     c = max(c, (1.0 - smoothstep(0.015, 0.035, abs(bx))) * step(sf, 0.6) * step(0.5, hash1(seg + 9.0)));
     earth = (1.0 - smoothstep(0.1, 0.4, abs(across))) * 0.18 * step(along, run);
   } else {
+    // the geyser: the sheet's spiderweb spreading over the patch as the fuse runs (the same cracks the bulging tiles
+    // carry, so the seams between them match), a dark crater once it's gone off
     if (rr > uR + 0.4) return vec4(0.0);
-    float k = 7.0 + uN, th = atan(d.y, d.x), cell = floor((th / 6.2832 + 0.5) * k), f = (th / 6.2832 + 0.5) * k - cell;
-    float wob = (vnoise3(vec3(rr * 2.0, cell, uK.w)) - 0.5) * 0.4;
-    c = (1.0 - smoothstep(0.035, 0.06, abs(f - 0.5 - wob) / k * 6.2832 * max(rr, 0.2))) * step(rr, run);
+    if (uHasQuake > 0.5) c = crackCell(uQuake, d / uR, ${GEYSER_CELL.toFixed(1)}) * step(rr, run);
     earth = uU.x > 0.5 ? (1.0 - smoothstep(uR * 0.6, uR * 0.9, rr)) * 0.7 : 0.0;
   }
   float a = max(c * 0.85, earth) * fade * smoothstep(0.0, 0.04, t);
   vec3 col = c > earth ? vec3(0.012, 0.008, 0.006) : vec3(0.06, 0.035, 0.016);
-  return vec4(col * a, a);
+  // the lit lip adds light over the floor (premultiplied, no cover)
+  return vec4(col * a + vec3(0.32, 0.24, 0.15) * lip * fade, a);
 }`;
 
 export class EarthGround {
@@ -170,13 +198,14 @@ export class EarthGround {
   private rings: DustMesh[] = [];
   private ribbons: DustMesh[] = [];
   private columns: DustMesh[] = [];
+  private jets: DustMesh[] = [];
   private marks: GroundDecal[] = [];
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   private ax = new THREE.Vector3(); private q2 = new THREE.Quaternion();
 
   constructor(private heightAt: HeightAt) {
     // a paving tile: the court's own pale warm stone, a square slab lit by the scene
-    this.tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xd9a46a }), TILE_CAP);
+    this.tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.tileMaterial(), TILE_CAP);
     this.spines = new THREE.InstancedMesh(rockGeometry(431, 1, [0.6, 1.5, 0.55], 4), stoneMaterial(0.6), SPINE_CAP);
     this.chips = new THREE.InstancedMesh(rockGeometry(57, 0, [1, 0.8, 0.9], 2), stoneMaterial(0.5), CHIP_CAP);
     this.fists = new THREE.InstancedMesh(rockGeometry(1003, 1), stoneMaterial(0.6), FIST_CAP);
@@ -186,13 +215,40 @@ export class EarthGround {
       const r = sandy(new DustMesh(RING, torus, { uC: { value: new THREE.Vector3() }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 } }, { freq: 2.1, body: 0.06, order: 2 }));
       const b = sandy(new DustMesh(RIBBON, tube, { uC: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector2(1, 0) }, uLen: { value: 1 }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 }, uLineT: { value: Q.line } }, { freq: 2.2, body: 0.06, order: 2 }));
       const c = sandy(new DustMesh(COLUMN, col, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uH: { value: 2 } }, { freq: 1.9, body: 0.12, order: 3 }));
-      this.rings.push(r); this.ribbons.push(b); this.columns.push(c);
-      this.group.add(r.mesh, b.mesh, c.mesh);
+      const j = sandy(new DustMesh(JETS, torus, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uK: { value: 0 } }, { freq: 2.4, body: 0.05, order: 3 }));
+      this.rings.push(r); this.ribbons.push(b); this.columns.push(c); this.jets.push(j);
+      this.group.add(r.mesh, b.mesh, c.mesh, j.mesh);
     }
     for (let i = 0; i < 8; i++) {
       const d = new GroundDecal({ look: MARKS, step: 0.25, order: -1, uniforms: { uC: { value: new THREE.Vector2() }, uU: { value: new THREE.Vector2(1, 0) }, uK: { value: new THREE.Vector4() }, uN: { value: 1 }, uR: { value: 1 }, uCrest: { value: 0 }, uQuake: { value: EARTH_TEX.quake }, uHasQuake: { value: EARTH_TEX.quake ? 1 : 0 } } }, heightAt);
       this.marks.push(d); this.group.add(d.mesh);
     }
+  }
+
+  /** The geysers warning now, for the tiles' cracks: (x, z, radius, how far the cracks have spread); radius 0 unused. */
+  private glyphs = Array.from({ length: 4 }, () => new THREE.Vector4());
+
+  /**
+   * The paving tiles: the court's pale warm stone (Lambert, lit by the scene), carrying a warning geyser's cracks where
+   * they lie over it (the same sheet cell as the floor's decal, in world space), so the bulge breaks up as one surface.
+   */
+  private tileMaterial(): THREE.MeshLambertMaterial {
+    const m = new THREE.MeshLambertMaterial({ color: 0xd9a46a });
+    const u = { uGlyph: { value: this.glyphs }, uQuake: { value: EARTH_TEX.quake }, uHasQuake: { value: EARTH_TEX.quake ? 1 : 0 } };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = `varying vec3 vGW;\nuniform vec4 uGlyph[4]; uniform sampler2D uQuake; uniform float uHasQuake;\n${CRACK_GLSL}\n` + sh.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+  for (int i = 0; i < 4; i++) {
+    vec4 g = uGlyph[i];
+    if (g.z <= 0.0 || uHasQuake < 0.5) continue;
+    vec2 d = vGW.xz - g.xy;
+    float c = crackCell(uQuake, d / g.z, ${GEYSER_CELL.toFixed(1)}) * step(length(d), g.w);
+    diffuseColor.rgb *= 1.0 - 0.92 * c;
+  }`);
+    };
+    m.customProgramCacheKey = () => 'earth-tile-glyph';
+    return m;
   }
 
   private add(r: Rec): void { if (!this.recs.some((o) => o.key === r.key)) this.recs.push(r); }
@@ -247,7 +303,8 @@ export class EarthGround {
   /** Draw at effect time t (s). */
   update(t: number): void {
     this.recs = this.recs.filter((r) => t - (r.kind === 'geyser' ? r.go : r.t) < LIFE && r.t <= t + 1e-6);
-    const k = { tile: 0, spine: 0, chip: 0, fist: 0, ring: 0, rib: 0, col: 0, mark: 0 };
+    const k = { tile: 0, spine: 0, chip: 0, fist: 0, ring: 0, rib: 0, col: 0, mark: 0, jet: 0, glyph: 0 };
+    for (const g of this.glyphs) g.set(0, 0, 0, 0);
     for (const r of this.recs) {
       const a = t - r.t, g = this.heightAt(r.x, r.z);
       if (r.kind === 'quake') this.quake(r, a, g, k);
@@ -258,6 +315,7 @@ export class EarthGround {
     for (let i = k.ring; i < this.rings.length; i++) this.rings[i].mesh.visible = false;
     for (let i = k.rib; i < this.ribbons.length; i++) this.ribbons[i].mesh.visible = false;
     for (let i = k.col; i < this.columns.length; i++) this.columns[i].mesh.visible = false;
+    for (let i = k.jet; i < this.jets.length; i++) this.jets[i].mesh.visible = false;
     for (let i = k.mark; i < this.marks.length; i++) this.marks[i].mesh.visible = false;
     this.tiles.count = k.tile; this.spines.count = k.spine; this.chips.count = k.chip; this.fists.count = k.fist;
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) im.instanceMatrix.needsUpdate = true;
@@ -419,6 +477,11 @@ export class EarthGround {
       const sd = r.seed + i * 17, ang = h01(sd, 44) * 6.28, rr = r.r * 0.45 * Math.sqrt(h01(sd, 45)), sp = 0.8 + 2.2 * h01(sd, 46);
       this.chip(k, r.x + Math.cos(ang) * rr, g + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, 8 + 5 * h01(sd, 47), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
     }
+    // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs
+    if (since < 0 && k.glyph < this.glyphs.length) this.glyphs[k.glyph++].set(r.x, r.z, r.r, r.r * (0.15 + 0.85 * f));
+    // the last moments: jets of dust puffing out of the seams round the rim
+    const jet = since < 0 && f > 0.5 ? this.dust(this.jets, k, 'jet', r, a, g) : null;
+    if (jet) { jet.u.uR.value = r.r * 0.92; jet.u.uK.value = (f - 0.5) / 0.5; }
     // the haze round the rim while it warns; the column when it goes
     const rd = this.dust(this.rings, k, 'ring', r, a, g);
     if (rd && since < 0) { rd.u.uFront.value = r.r * 0.95; rd.u.uT.value = 0.2 + 0.4 * f; rd.u.uLife.value = 1.2; rd.u.uTube.value = 0.06 + 0.12 * f; }
@@ -454,7 +517,7 @@ export class EarthGround {
 
   dispose(): void {
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) { im.geometry.dispose(); (im.material as THREE.Material).dispose(); }
-    for (const d of [...this.rings, ...this.ribbons, ...this.columns]) d.dispose();
+    for (const d of [...this.rings, ...this.ribbons, ...this.columns, ...this.jets]) d.dispose();
     for (const d of this.marks) d.dispose();
   }
 }

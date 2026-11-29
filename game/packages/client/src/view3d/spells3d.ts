@@ -26,6 +26,7 @@ import { BodyStatuses } from './fx/statuses';
 import { ZoneFogs } from './fx/zone-fog';
 import { ZoneSigils } from './fx/zone-sigil';
 import { ArcaneNovas } from './fx/arcane-nova';
+import { WaterFx } from './fx/water';
 import { WindupTells } from './fx/windup';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
@@ -72,6 +73,10 @@ export class Spells3D {
   private spraysBy: FireSpray[] = [];
   /** The Frost spray per seat: Fire's spray in frost (fx/fire.ts, element 'cold'). */
   private coldSprays: FireSpray[] = [];
+  /** The Water spray (FireSpray with element 'water'). */
+  private waterSprays: FireSpray[] = [];
+  /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
+  readonly water = new WaterFx();
   /** The effect time of the last frame (s), for the impact's jolt at render. */
   private shakeAt = 0;
   private grid: SurfGrid | null = null;
@@ -101,6 +106,9 @@ export class Spells3D {
     this.arcWaves.group.name = 'arcwave';
     this.arcNovas.heightAt = (x, y) => this.simHeight(x, y);
     this.stage.scene.add(this.arcNovas.group);
+    this.water.heightAt = (x, y) => this.simHeight(x, y);
+    this.water.group.name = 'water';
+    this.stage.scene.add(this.water.group);
     this.arcNovas.group.name = 'arcnova';
     this.stage.scene.add(this.windups.group);
     this.earth = new EarthFx((x, z) => this.simHeight(x, z));
@@ -140,6 +148,10 @@ export class Spells3D {
       c.group.name = 'spray.cold';
       c.fan.heightAt = simHeight;
       this.coldSprays.push(c); this.stage.scene.add(c.group);
+      const wt = new FireSpray('b', sheets, 17 + s * 23, 'water');
+      wt.group.name = 'spray.water';
+      wt.fan.heightAt = simHeight;
+      this.waterSprays.push(wt); this.stage.scene.add(wt.group);
     }
     this.grid = new SurfGrid(simHeight);
     this.floor = new FireFloor('b', sheets, this.grid, 23);
@@ -157,19 +169,21 @@ export class Spells3D {
     this.arcWaves.afterStep(w);
     this.arcNovas.afterStep(w);
     this.earth.afterStep(w);
+    this.water.afterStep(w);
     if (!this.spraysBy.length) return;
     const t = w.clock[0] / 60, all = sprays(w);
     for (let s = 0; s < MAX_SEATS; s++) {
       this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), null);
       this.coldSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'cold') ?? null, this.groundUnder(w, s), null);
+      this.waterSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'water') ?? null, this.groundUnder(w, s), null);
     }
   }
 
   /** After a replayed step (rollback): its events, once each. */
-  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.fireWaves.afterStep(w); this.arcWaves.afterStep(w); this.arcNovas.afterStep(w); this.earth.afterStep(w); }
+  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.fireWaves.afterStep(w); this.arcWaves.afterStep(w); this.arcNovas.afterStep(w); this.earth.afterStep(w); this.water.afterStep(w); }
 
   /** A rewind put the world back to its tick: what came after is dropped (the replay brings it back). */
-  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.fireWaves.rewind(w.clock[0]); this.arcWaves.rewind(w.clock[0]); this.arcNovas.rewind(w.clock[0]); this.earth.rewind(w); }
+  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.fireWaves.rewind(w.clock[0]); this.arcWaves.rewind(w.clock[0]); this.arcNovas.rewind(w.clock[0]); this.earth.rewind(w); this.water.rewind(w.clock[0]); }
 
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
@@ -180,12 +194,14 @@ export class Spells3D {
     const fireB = !this.standins.drawFire;
     for (const f of this.spraysBy) f.group.visible &&= fireB;
     for (const c of this.coldSprays) c.group.visible &&= !this.standins.drawCold;
+    for (const c of this.waterSprays) c.group.visible &&= !this.standins.drawWater;
     if (this.floor) this.floor.group.visible &&= fireB;
     if (this.grid && this.floor && fireB) {
       const all = sprays(w);
       for (let s = 0; s < MAX_SEATS; s++) {
         this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
         this.coldSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'cold') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
+        this.waterSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'water') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
       }
       this.grid.update(w);
       this.floor.update(t, this.lights);
@@ -206,6 +222,8 @@ export class Spells3D {
     if (this.arcWaves.group.visible) this.arcWaves.update(t, this.lights);
     this.arcNovas.group.visible = !this.standins.drawArcane && !arcWave;
     if (this.arcNovas.group.visible) this.arcNovas.update(t, this.lights, o.localSeat ?? -1, o.castAt);
+    this.water.group.visible = !this.standins.drawWater;
+    if (this.water.group.visible) this.water.update(w, t, this.lights, this.grid ?? null);
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
     if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
@@ -242,7 +260,7 @@ export class Spells3D {
   }
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
-  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.floor?.reset(); }
+  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.floor?.reset(); }
 
   /**
    * After each step, when the host doesn't draw every step (a lab stepping a world on to a frozen moment): the fire

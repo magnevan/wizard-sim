@@ -1,0 +1,345 @@
+/**
+ * Water's casts in 3D, first pass (round water-2), from the user's picks on Codex's sheets (docs/reference/spell-concepts/
+ * water/) and Magicka 2's Water spray and nova (the user's clip, 2026-11-29, studied in .reference/magicka-study/water/:
+ * a fast ring of white foam and spray bursting out, then a translucent bluish wet patch that lingers). The spray is
+ * fire.ts's FireSpray with element 'water'. This file draws the rest:
+ *
+ * - **The Splash ring** (Area; the user: "Probably 5... maybe 4", the spray ring): a low wall of foam thrown out under
+ *   drag, its top torn into spray, fading as it slows (it never halts at an edge), white beads of water flung out with
+ *   it and falling, and the floor it crossed left dark and wet with an aqua sheen that dries from its edge.
+ * - **The Water burst** (Shift+LMB): the same cut to the aimed fan.
+ * - **Douse** (Water on yourself; pick 4): a bubble of water appears over your head and drops on you, bursting into a
+ *   small splash ring and a wet patch.
+ * - **Rain** (Place; pick 2, a downpour column): streaks of rain falling through a cylinder over the zone, a soft misty
+ *   veil at its edge, the floor inside dark and wet with ripple rings spreading where drops land.
+ *
+ * Palette (Codex's sheets): white foam, pale aqua, a deeper teal in the body, a darker wet floor; never purple, never
+ * glowing. Sizes and timing are the sim's (the ring's radius from its burst event, the burst's fan from its move event,
+ * the rain from its zone). Every record is a pure function of the clock, kept per tick and cut back on a rewind.
+ */
+import * as THREE from 'three';
+import { EL, MAX_SEATS, N_EL, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { GroundDecal, type HeightAt } from './decal';
+import type { SpellLights } from './lights';
+import { NovaRing } from './nova-ring';
+import { ParticleBatch } from './particles';
+import { RING, RingTracker, centerAt, type RingRec } from './ring-shape';
+
+/** Plain Water's ring (the Splash ring). */
+export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
+  !!s && s.shape === 'nova' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
+/** Plain Water's burst. */
+export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.water;
+/** A self cast of Water alone (Douse). */
+export const isDouse = (s: SpellSpec): boolean => s.shape === 'self' && s.counts[EL.water - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.water - 1);
+
+/** Timing (s): the splash thrown out, the wet floor drying. */
+const W = { throw: 0.3, drag: 6, foamLife: 0.55, wetHold: 1.2, wetDry: 2.2, ballDrop: 0.16 };
+const lifeOf = (): number => W.wetHold + W.wetDry + 0.3;
+const easeDrag = (a: number, T: number, k: number): number => (1 - Math.exp(-k * a)) / (1 - Math.exp(-k * T));
+
+/** The fan mask (cold.ts's): uHalf over 3.1 is a whole ring. */
+const FAN = /* glsl */ `
+uniform float uFace, uHalf;
+float fanK(float th) {
+  if (uHalf > 3.1) return 1.0;
+  float d = abs(atan(sin(th - uFace), cos(th - uFace)));
+  return 1.0 - smoothstep(uHalf * 0.85, uHalf * 1.08, d);
+}`;
+
+/** The foam wall: white foam over a translucent aqua body, its top torn into spray by rolling noise. */
+const FOAM = /* glsl */ `
+uniform float uFade, uClock, uMist;
+${FAN}
+vec4 look(vec2 p) {
+  float y = p.y / max(uHeight, 1e-3);
+  float fan = fanK(p.x);
+  if (uFade <= 0.0 || fan <= 0.0) return vec4(0.0);
+  if (uMist > 0.5) {
+    // rain's veil: a soft curtain of falling streaks at the column's edge, thinning upward
+    float streak = smoothstep(0.55, 0.95, vnoise3(vec3(p.x * 40.0, y * 3.0 + uClock * 9.0, 3.0)));
+    float a = (0.18 + 0.5 * streak) * (1.0 - smoothstep(0.3, 1.0, y)) * uFade * smoothstep(0.0, 0.06, y);
+    return vec4(vec3(0.75, 0.9, 1.0) * a, a * 0.8);
+  }
+  float top = 0.55 + 0.45 * vnoise3(vec3(cos(p.x) * 4.0, sin(p.x) * 4.0, uClock * 3.0)) + 0.25 * (vnoise3(vec3(p.x * 9.0, uClock * 5.0, 1.0)) - 0.5);
+  if (y > top) return vec4(0.0);
+  float foam = smoothstep(top - 0.5, top - 0.08, y) + 0.6 * smoothstep(0.55, 0.85, vnoise3(vec3(p.x * 14.0, y * 6.0 - uClock * 4.0, 2.0)));
+  vec3 c = mix(vec3(0.2, 0.55, 0.85), vec3(1.5, 1.6, 1.65), clamp(foam, 0.0, 1.0));
+  float a = mix(0.6, 0.95, clamp(foam, 0.0, 1.0)) * uFade * fan * smoothstep(0.0, 0.08, y) * (1.0 - smoothstep(top - 0.04, top, y));
+  return vec4(c * a, a);
+}`;
+
+/** The wet floor: darker stone with an aqua sheen, drying from its ragged edge; ripple rings where rain lands (uRain). */
+const WET = /* glsl */ `
+uniform vec2 uC; uniform float uR, uWet, uClock, uRain;
+${FAN}
+vec4 decal(vec3 wp) {
+  vec2 d = wp.xz - uC; float rr = length(d);
+  if (rr > uR + 0.6 || uWet <= 0.0) return vec4(0.0);
+  float fan = fanK(atan(d.y, d.x));
+  // a ragged edge that pulls in as it dries
+  float edge = uR * (0.55 + 0.45 * uWet) * (0.85 + 0.3 * vnoise3(vec3(d * 1.3, 4.0)));
+  float m = (1.0 - smoothstep(edge - 0.35, edge, rr)) * fan;
+  if (m <= 0.0) return vec4(0.0);
+  // the sheen: a soft pale streak that drifts, as a wet floor catches the sky
+  float sheen = smoothstep(0.62, 0.9, vnoise3(vec3(wp.xz * 0.7, 9.0))) * 0.5;
+  // rain's ripples: rings spreading from drops on a jittered grid, each on its own clock
+  float rip = 0.0;
+  if (uRain > 0.0) {
+    vec2 g = wp.xz * 1.6, cell = floor(g);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 c = cell + vec2(float(i), float(j));
+      float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5);
+      vec2 o = c + 0.2 + 0.6 * vec2(fract(h * 7.1), fract(h * 13.7));
+      float ph = fract(uClock * 1.3 + h), rad = ph * 0.45, dd = length(g - o);
+      rip += (1.0 - smoothstep(0.0, 0.06, abs(dd - rad))) * (1.0 - ph);
+    }
+  }
+  // Magicka 2's: a translucent bluish wet patch (blue water lying on the stone, not just a darker floor)
+  vec3 c = vec3(0.06, 0.16, 0.28) + vec3(0.6, 0.78, 0.9) * (sheen + rip * 0.9 * uRain);
+  float a = m * uWet * 0.5;
+  return vec4(c * a, a);
+}`;
+
+/**
+ * Puddles (the user's pick on water-1: shallow aqua water lying in the low spots, drying with a damp ring): the floor's
+ * water cells (SurfGrid's alpha), sampled linear filtered so neighbouring cells melt into one round-edged shape, their
+ * edge broken by noise; clear aqua water with a pale rim and a slow ripple, a dark damp margin round it as it dries.
+ */
+const PUDDLE = /* glsl */ `
+uniform sampler2D uGrid; uniform vec4 uSurfDims; uniform vec2 uSurfSize; uniform float uClock;
+vec4 decal(vec3 wp) {
+  vec2 uv = (wp.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+  float wv = texture(uGrid, uv).a + (vnoise3(vec3(wp.xz * 1.8, 7.0)) - 0.5) * 0.35;
+  if (wv <= 0.15) return vec4(0.0);
+  float damp = smoothstep(0.15, 0.3, wv), water = smoothstep(0.38, 0.48, wv);
+  float rim = water * (1.0 - smoothstep(0.48, 0.58, wv));
+  float rip = smoothstep(0.75, 0.95, vnoise3(vec3(wp.xz * 2.2, uClock * 0.6))) * 0.4;
+  vec3 c = mix(vec3(0.07, 0.05, 0.03), vec3(0.18, 0.42, 0.55) + vec3(0.5, 0.6, 0.65) * rip, water) + vec3(0.6, 0.7, 0.75) * rim;
+  float a = mix(damp * 0.28, 0.6, water);
+  return vec4(c * a, a);
+}`;
+
+/** Beads of water thrown from the splash (uMode 0) or the douse's bubble bursting (1); rain streaks (uMode 2). */
+const N_DROPS = 96;
+const DROPS = /* glsl */ `
+uniform float uMode, uAge, uR, uN, uH;
+uniform vec3 uC;
+${FAN}
+Particle emitParticle(float k, float back) {
+  Particle o = P0();
+  float a = uAge - back;
+  if (a < 0.0) return o;
+  float ang = rnd(k, 1.0) * 6.2831853;
+  if (uMode < 1.5) {
+    if (k > 30.0 + uN * 10.0) return o;
+    if (fanK(ang) <= 0.0) return o;
+    // a bead thrown out and up from near the front (or the head), falling, gone as it lands
+    float T = 0.45 + 0.25 * rnd(k, 2.0), q = a / T;
+    if (q >= 1.0) return o;
+    float d0 = uMode < 0.5 ? uR * (0.3 + 0.4 * rnd(k, 3.0)) : 0.2, sp = uMode < 0.5 ? uR * (0.9 + 0.8 * rnd(k, 4.0)) : 1.5 + 1.5 * rnd(k, 4.0);
+    float d = d0 + sp * a * (1.0 - 0.35 * q), y0 = uMode < 0.5 ? 0.2 + 0.4 * rnd(k, 5.0) : 1.6, vy = 1.5 + 2.5 * rnd(k, 6.0);
+    float y = y0 + vy * a - 6.5 * a * a;
+    if (y < 0.02) return o;
+    o.alive = true;
+    o.pos = uC + vec3(cos(ang) * d, y, sin(ang) * d);
+    o.size = 0.05 + 0.05 * rnd(k, 7.0); o.stretch = 0.03;
+    o.col = vec4(0.0, 0.0, 0.0, 1.0 - q * q);
+    return o;
+  }
+  // rain: a streak falling through the column, round and round on its own clock
+  float per = 0.55 + 0.2 * rnd(k, 2.0), ph = fract(a / per + rnd(k, 3.0));
+  float rr = uR * sqrt(rnd(k + floor(a / per + rnd(k, 3.0)) * 0.37, 4.0));
+  o.alive = true;
+  o.pos = uC + vec3(cos(ang) * rr, uH * (1.0 - ph), sin(ang) * rr);
+  o.size = 0.16; o.aspect = 0.1;
+  o.col = vec4(1.0, 0.0, 0.0, smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.85, 1.0, ph)) * 0.9);
+  return o;
+}`;
+
+const DROP_LOOK = /* glsl */ `
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float r2 = dot(uv, uv), m = exp(-r2 * 3.0), core = exp(-r2 * 10.0);
+  vec3 c = mix(vec3(0.35, 0.75, 0.85), vec3(1.6, 1.7, 1.75), core);
+  float a = (col.x > 0.5 ? m * 0.55 : m * 0.9) * col.w;
+  return vec4(c * a, a);
+}`;
+
+/** The douse's bubble: a ball of clear water, a bright rim (fresnel) round a pale aqua body. */
+const BALL_VERT = /* glsl */ `
+varying vec3 vN; varying vec3 vV;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const BALL_FRAG = /* glsl */ `
+uniform float uFade;
+varying vec3 vN; varying vec3 vV;
+void main() {
+  float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+  vec3 c = mix(vec3(0.2, 0.55, 0.85), vec3(1.5, 1.6, 1.65), f);
+  float a = (0.5 + 0.5 * f) * uFade;
+  gl_FragColor = vec4(c * a, a);
+}`;
+
+type Kind = 'ring' | 'burst' | 'douse';
+interface Rec { kind: Kind; rec: RingRec; face: number; half: number }
+
+class Slot {
+  readonly group = new THREE.Group();
+  readonly foam: NovaRing;
+  readonly wet: GroundDecal;
+  readonly drops: ParticleBatch;
+  readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
+  readonly S = { uFade: { value: 0 }, uClock: { value: 0 }, uMist: { value: 0 }, ...this.F };
+  readonly D = { uC: { value: new THREE.Vector2() }, uR: { value: 1 }, uWet: { value: 0 }, uClock: { value: 0 }, uRain: { value: 0 }, ...this.F };
+  readonly P = { uMode: { value: 0 }, uAge: { value: 0 }, uR: { value: 1 }, uN: { value: 3 }, uH: { value: 3 }, uC: { value: new THREE.Vector3() }, ...this.F };
+  private covered = '';
+
+  constructor(seed: number, heightAt: HeightAt) {
+    this.foam = new NovaRing({ look: FOAM, uniforms: this.S, columns: 256, soft: 0.1, order: 2 });
+    this.wet = new GroundDecal({ look: WET, uniforms: this.D, order: -1, step: 0.2 }, heightAt);
+    this.drops = new ParticleBatch({ motion: DROPS, look: DROP_LOOK, cap: N_DROPS, uniforms: this.P, order: 5, soft: 0.1 });
+    this.drops.u.uSeed.value = seed; this.drops.count = N_DROPS;
+    this.foam.mesh.name = 'water.foam'; this.wet.mesh.name = 'water.wet'; this.drops.mesh.name = 'water.drops';
+    this.group.add(this.foam.mesh, this.wet.mesh, this.drops.mesh);
+  }
+
+  cover(key: string, x: number, z: number, r: number): void {
+    if (this.covered === key) return;
+    this.covered = key; const p = r + 0.8;
+    this.wet.cover({ x0: x - p, z0: z - p, x1: x + p, z1: z + p });
+  }
+
+  hide(): void { this.group.visible = false; }
+  dispose(): void { this.foam.dispose(); this.wet.dispose(); this.drops.dispose(); }
+}
+
+export class WaterFx {
+  readonly group = new THREE.Group();
+  private readonly rings = new RingTracker(isWaterNova, lifeOf);
+  private bursts: Rec[] = [];
+  private slots: Slot[] = [];
+  /** One slot per rain zone (by zone index), and the douse's bubbles (one mesh each, shared material per frame). */
+  private rain: Slot[] = [];
+  private balls: THREE.Mesh[] = [];
+  private ballU = { uFade: { value: 1 } };
+  /** The puddles over the whole floor, once a grid is given. */
+  private puddles: GroundDecal | null = null;
+  private PU = { uGrid: { value: null as THREE.Texture | null }, uSurfDims: { value: new THREE.Vector4() }, uSurfSize: { value: new THREE.Vector2() }, uClock: { value: 0 } };
+  heightAt: HeightAt = () => 0;
+
+  constructor() {
+    const ballMat = new THREE.ShaderMaterial({ uniforms: this.ballU, vertexShader: BALL_VERT, fragmentShader: BALL_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const ballGeo = new THREE.SphereGeometry(1, 24, 16);
+    for (let i = 0; i < MAX_SEATS; i++) { const m = new THREE.Mesh(ballGeo, ballMat); m.visible = false; m.renderOrder = 4; m.frustumCulled = false; this.balls.push(m); this.group.add(m); }
+  }
+
+  private slot(list: Slot[], i: number): Slot {
+    while (list.length <= i) { const s = new Slot(211 + list.length * 17 + (list === this.rain ? 500 : 0), this.heightAt); list.push(s); this.group.add(s.group); }
+    return list[i];
+  }
+
+  afterStep(w: World): void {
+    this.rings.afterStep(w);
+    const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
+    for (const e of w.events) {
+      if (e.kind === 'move' && isWaterBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
+        const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
+        this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
+      }
+      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isDouse(specOf(w, e.who))) {
+        const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
+        if (!has(bx, by, e.who)) this.bursts.push({ kind: 'douse', rec: { tick, who: e.who, x: bx, y: by, r: 1.1, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
+      }
+    }
+    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
+  }
+
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+
+  /** Draw at time t (s, the sim clock); rain is read live from the world's zones, puddles from `grid` (the floor's cells). */
+  update(w: World, t: number, lights: SpellLights | null, grid: { grid: THREE.DataTexture | null; dims: THREE.Vector4; gridSize: THREE.Vector2 } | null = null): void {
+    if (grid?.grid) {
+      if (!this.puddles) {
+        this.puddles = new GroundDecal({ look: PUDDLE, uniforms: this.PU, order: -2, step: 0.5 }, this.heightAt);
+        this.puddles.mesh.name = 'water.puddles';
+        this.group.add(this.puddles.mesh);
+      }
+      this.PU.uGrid.value = grid.grid; this.PU.uSurfDims.value.copy(grid.dims); this.PU.uSurfSize.value.copy(grid.gridSize); this.PU.uClock.value = t;
+      const d = grid.dims, W2 = d.z * grid.gridSize.x, H2 = d.z * grid.gridSize.y;
+      this.puddles.cover({ x0: d.x, z0: d.y, x1: d.x + W2, z1: d.y + H2 });
+    }
+    const live: Rec[] = this.rings.live(t).map((rec) => ({ kind: 'ring' as Kind, rec, face: 0, half: Math.PI }));
+    for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
+    for (const b of this.balls) b.visible = false;
+    let bi = 0;
+    live.forEach((r, i) => { const s = this.slot(this.slots, i); bi = this.drawSplash(s, r, t - r.rec.tick / 60, bi, lights); });
+    for (let i = live.length; i < this.slots.length; i++) this.slots[i].hide();
+    this.drawRain(w, t);
+  }
+
+  /** A splash (ring, burst or douse) at age a: the foam thrown out, its beads, the wet floor drying. */
+  private drawSplash(s: Slot, r: Rec, a: number, bi: number, lights: SpellLights | null): number {
+    const R = r.rec.r, douse = r.kind === 'douse';
+    const t0 = douse ? W.ballDrop : 0, b = a - t0;
+    const [cx, cy] = r.kind === 'ring' ? centerAt(r.rec, a) : [r.rec.x, r.rec.y];
+    const g = this.heightAt(cx, cy);
+    s.group.visible = true;
+    s.F.uFace.value = r.face; s.F.uHalf.value = r.half;
+    // the bubble over the head, dropping
+    if (douse && a < t0 + 0.02 && bi < this.balls.length) {
+      const m = this.balls[bi++], q = Math.min(1, a / t0);
+      m.position.set(cx, g + 2.4 - 1.0 * q * q, cy); m.scale.set(0.55, 0.55 * (1 - 0.25 * q), 0.55); m.visible = true;
+      this.ballU.uFade.value = Math.min(1, a / 0.05);
+    }
+    // the foam: thrown out under drag, fading as it slows
+    const T = W.throw * (douse ? 0.6 : 1) * Math.max(0.8, Math.sqrt(R / 3));
+    const front = b < 0 ? 0 : RING.r0 + (R * 1.05 - RING.r0) * easeDrag(b, T, W.drag);
+    const fade = b < 0 ? 0 : Math.pow(Math.max(0, 1 - b / W.foamLife), 1.3);
+    s.S.uFade.value = fade; s.S.uClock.value = a; s.S.uMist.value = 0;
+    s.foam.mesh.visible = fade > 0 && front > 0.2;
+    if (s.foam.mesh.visible) s.foam.place(cx, cy, front, (douse ? 0.55 : 0.8 + 0.1 * R) * (0.5 + 0.5 * fade), 0.15 * (1 - fade), this.heightAt);
+    // the beads
+    s.drops.mesh.visible = b >= 0 && b < 1;
+    s.P.uMode.value = douse ? 1 : 0; s.P.uAge.value = Math.max(0, b); s.P.uR.value = R; s.P.uN.value = Math.min(5, Math.max(1, R - 1));
+    s.P.uC.value.set(cx, g, cy);
+    // the wet floor behind the front, drying from its edge
+    const wet = b < 0 ? 0 : Math.min(1, front / Math.max(R, 0.1)) * (1 - Math.max(0, Math.min(1, (b - W.wetHold) / W.wetDry)));
+    s.cover(`${r.rec.tick}:${r.rec.who}:${r.kind}`, r.rec.x, r.rec.y, R);
+    s.D.uC.value.set(r.rec.x, r.rec.y); s.D.uR.value = Math.max(0.3, Math.min(front, R)); s.D.uWet.value = wet; s.D.uClock.value = a; s.D.uRain.value = 0;
+    s.wet.mesh.visible = wet > 0;
+    if (lights && fade > 0.3) lights.add(cx, g + 0.5, cy, 0x9fdcff, 0.6 * fade, R + 1);
+    return bi;
+  }
+
+  /** Rain over every rain zone: falling streaks, the wet floor with ripples, a misty veil at the edge. */
+  private drawRain(w: World, t: number): void {
+    const z = w.zones;
+    let n = 0;
+    for (let k = 0; k < z.type.length; k++) {
+      if (z.type[k] !== ZONE.rain || z.life[k] <= 0) continue;
+      let pure = true;
+      for (let e = 1; e <= N_EL; e++) if (e !== EL.water && z.els[k * N_EL + e - 1] > 0) pure = false;
+      if (!pure) continue;
+      const s = this.slot(this.rain, n++), x = z.x[k], y = z.y[k], r = z.r[k], g = this.heightAt(x, y);
+      const fade = Math.min(1, z.life[k] / 30);
+      s.group.visible = true;
+      s.F.uFace.value = 0; s.F.uHalf.value = Math.PI;
+      s.S.uFade.value = fade; s.S.uClock.value = t; s.S.uMist.value = 1;
+      s.foam.mesh.visible = true;
+      s.foam.place(x, y, r, 2.6, 0, this.heightAt);
+      s.drops.mesh.visible = true;
+      s.P.uMode.value = 2; s.P.uAge.value = t; s.P.uR.value = r; s.P.uH.value = 3.2; s.P.uC.value.set(x, g, y);
+      s.cover(`rain:${k}:${x}:${y}`, x, y, r);
+      s.D.uC.value.set(x, y); s.D.uR.value = r; s.D.uWet.value = 0.9 * fade; s.D.uClock.value = t; s.D.uRain.value = 1;
+      s.wet.mesh.visible = true;
+    }
+    for (let i = n; i < this.rain.length; i++) this.rain[i].hide();
+  }
+
+  reset(): void { this.rings.reset(); this.bursts = []; for (const s of this.slots) s.hide(); for (const s of this.rain) s.hide(); }
+  dispose(): void { for (const s of [...this.slots, ...this.rain]) s.dispose(); this.puddles?.dispose(); }
+}

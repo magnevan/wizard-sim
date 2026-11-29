@@ -54,7 +54,7 @@ export function sprays(w: World): SprayIn[] {
 export const MAX_BURNING = 4096;
 
 export class SurfGrid {
-  /** The whole grid, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5). */
+  /** The whole grid, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5), a water (its puddle, 0..1 over its last second: water.ts). */
   grid: THREE.DataTexture | null = null;
   /** The burning cells, packed from texel 0: (cell index, life 0..1, heat 0..1, floor height). */
   readonly burning = new THREE.DataTexture(new Float32Array(MAX_BURNING * 4), 64, 64, THREE.RGBAFormat, THREE.FloatType);
@@ -75,7 +75,7 @@ export class SurfGrid {
       this.grid?.dispose();
       this.grid = new THREE.DataTexture(new Uint8Array(d.gw * d.gh * 4), d.gw, d.gh, THREE.RGBAFormat);
       this.grid.magFilter = this.grid.minFilter = THREE.LinearFilter;
-      this.last = new Uint8Array(n * 3).fill(255);
+      this.last = new Uint8Array(n * 4).fill(255);
     }
     this.dims.set(-d.w / 2, -d.h / 2, CELL, 0); this.gridSize.set(d.gw, d.gh);
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
@@ -83,9 +83,10 @@ export class SurfGrid {
     for (let c = 0; c < n; c++) {
       const fire = s.kind[c] === SURF.fire, life = fire ? Math.min(1, s.life[c] / FLOOR_FADE) : 0, heat = fire ? Math.min(1, s.heat[c] / 5) : 0;
       const r = fire ? 255 : 0, g = Math.round(life * 255), b = Math.round(heat * 255);
-      if (this.last[c * 3] !== r || this.last[c * 3 + 1] !== g || this.last[c * 3 + 2] !== b) {
-        this.last[c * 3] = r; this.last[c * 3 + 1] = g; this.last[c * 3 + 2] = b;
-        px[c * 4] = r; px[c * 4 + 1] = g; px[c * 4 + 2] = b; px[c * 4 + 3] = 255;
+      const a = s.kind[c] === SURF.water ? Math.round(Math.min(1, s.life[c] / FLOOR_FADE) * 255) : 0;
+      if (this.last[c * 4] !== r || this.last[c * 4 + 1] !== g || this.last[c * 4 + 2] !== b || this.last[c * 4 + 3] !== a) {
+        this.last[c * 4] = r; this.last[c * 4 + 1] = g; this.last[c * 4 + 2] = b; this.last[c * 4 + 3] = a;
+        px[c * 4] = r; px[c * 4 + 1] = g; px[c * 4 + 2] = b; px[c * 4 + 3] = a;
         changed = true;
       }
       if (!fire || m >= MAX_BURNING) continue;

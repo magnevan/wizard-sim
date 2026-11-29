@@ -328,6 +328,52 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * m * 0.5, 0.12 * m);
 }`;
 
+// ---- the Water spray's looks (FireSpray with element 'water'; the user's picks on round water-1, "1 or 5", and Magicka 2's
+// spray: a pale ice-blue raindrop of churning foam, white flecks and foam at its far end) ----
+
+/** Water's foam: the smoke sheet's puffs as churning water, white where thick, aqua in its shade, nearly covering. */
+const LOOK_PUFF_WATER = /* glsl */ `
+uniform sampler2D uSheet;
+uniform float uPuffFrom;
+${SHEET_GLSL}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float age = col.x;
+  vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
+  float lum = flipbook(uSheet, q, 0.0, age, 4.0, 1.0).r, m = smoothstep(0.03, 0.5, lum);
+  // pale ice-blue water (Magicka 2's), white only on the churning crests, a deeper blue in the folds
+  vec3 c = mix(vec3(0.12, 0.42, 0.75), vec3(0.55, 0.85, 1.15), smoothstep(0.15, 0.55, lum));
+  c = mix(c, vec3(1.45, 1.55, 1.6), smoothstep(0.72, 0.92, lum + 0.15 * (1.0 - age)));
+  float fade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.55, 1.0, age));
+  float cover = m * fade * 0.75;
+  return vec4(c * cover, cover);
+}`;
+
+/** Water's jet: a glassy pale-aqua rope from the hands, white along its middle, breaking up as it opens. */
+const LOOK_CORE_WATER = /* glsl */ `
+uniform float uTime;
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float h = clamp(col.x, 0.0, 1.0);
+  float noise = vnoise3(vec3(uv * 6.0, uTime * 20.0 - h * 7.0));
+  float r = length(uv);
+  float m = (1.0 - smoothstep(0.2, 0.95 + (noise - 0.5) * 0.3 * h, r)) * (1.0 - smoothstep(0.5, 1.0, h));
+  m *= mix(1.0, smoothstep(0.2, 0.6, noise), smoothstep(0.4, 0.95, h));
+  vec3 c = mix(vec3(1.5, 1.65, 1.7), vec3(0.3, 0.7, 0.85), h);
+  return vec4(c * m * 0.7, 0.5 * m);
+}`;
+
+/** A bead of water thrown off the stream: round, white at its heart, aqua round it. */
+const LOOK_BEAD = /* glsl */ `
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float r2 = dot(uv, uv), m = exp(-r2 * 3.0), core = exp(-r2 * 10.0);
+  vec3 c = mix(vec3(0.35, 0.75, 0.85), vec3(1.6, 1.7, 1.75), core);
+  float a = m * 0.85 * col.w;
+  return vec4(c * a, a);
+}`;
+
+/** Nothing: a layer Water doesn't have (Fire's glow, the ash that lingers). */
+const LOOK_NONE = /* glsl */ `
+vec4 look(vec2 uv, vec4 col, vec4 data) { return vec4(0.0); }`;
+
 /** A glint: a sliver of ice (cold.ts's shard), glassy, covering. */
 const LOOK_GLINT = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
@@ -355,7 +401,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
  * the flames fly above it.
  */
 const FAN = /* glsl */ `
-uniform vec4 uFan; uniform float uHalf, uFanOn, uClock, uNozF, uRange, uRb, uCool;
+uniform vec4 uFan; uniform float uHalf, uFanOn, uClock, uNozF, uRange, uRb, uCool, uWater;
 float dropW(float d) {
   float c = uRange - uRb, at = (c * c - uRb * uRb) / max(c, 1e-3);
   return d < at ? d * tan(min(uHalf, 1.4)) : sqrt(max(uRb * uRb - (d - c) * (d - c), 0.0));
@@ -380,6 +426,8 @@ vec4 decal(vec3 wp) {
   vec3 c = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.24, 0.04), clamp(r / max(uFan.w, 1.0), 0.0, 1.0));
   // (the Frost spray's: a cold glaze, frost-white near, cyan out along it)
   c = mix(c, mix(vec3(0.85, 0.95, 1.05), vec3(0.4, 0.75, 1.1), clamp(r / max(uFan.w, 1.0), 0.0, 1.0)), uCool);
+  // (the Water spray's: no light, the floor under it darkened wet with a faint aqua sheen)
+  if (uWater > 0.5) return vec4(vec3(0.04, 0.1, 0.12) * k * 0.4 + vec3(0.25, 0.4, 0.45) * k * 0.08 * n, clamp(k * 0.32, 0.0, 0.6));
   return vec4(c * k * 0.35, clamp(k * 0.12, 0.0, 0.95));
 }`;
 
@@ -407,17 +455,17 @@ export class FireSpray {
   /** The flames as burning gas (?spray=gas), and the painted puffs and glow: both built, one drawn (switched live). */
   private gas: SprayGas;
   private flip: ParticleBatch[] = [];
-  private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 } };
+  private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 }, uWater: { value: 0 } };
 
   /**
    * `look` and `sheets` are the spike's and are ignored (see FxLook, FireSheets). `element`: Fire's spray, or Cold's
    * (the Frost spray, 2026-11-28: the same stream, drop, motions and fan in frost: mist, a cold jet, ice glints and
    * snowflakes, no smoke).
    */
-  constructor(readonly look: FxLook, sheets: FireSheets | null, seed: number, readonly element: 'fire' | 'cold' = 'fire') {
+  constructor(readonly look: FxLook, sheets: FireSheets | null, seed: number, readonly element: 'fire' | 'cold' | 'water' = 'fire') {
     void sheets;
-    const cold = element === 'cold';
-    this.F.uCool.value = cold ? 1 : 0;
+    const cold = element === 'cold', water = element === 'water', notFire = cold || water;
+    this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0;
     const L = (life: number | ((n: number) => number)) => (typeof life === 'number' ? () => life : life);
     const add = (motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order) => {
       const cap = Math.ceil(rate(5) * L(life)(5)) + 2;
@@ -426,20 +474,20 @@ export class FireSpray {
       this.layers.push({ b, rate, life: L(life) });
       this.group.add(b.mesh);
     };
-    if (!cold) add(SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
+    if (!notFire) add(SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
-    add(GLOW, cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    add(PUFF, cold ? LOOK_PUFF_COLD : LOOK_PUFF, RATE.puff, RATE.puffLife, 3, { uSheet: { value: cold ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8);
+    add(GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
+    add(PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8);
     this.flip = this.layers.slice(-2).map((l) => l.b);
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
     this.group.add(this.gas.mesh);
     this.body = new FireBody(SPRAY_HEAD, this.U, seed);
     this.body.group.visible = BODY_MESH;
     this.group.add(this.body.group);
-    add(CORE, cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(EMBER, cold ? LOOK_GLINT : LOOK_EMBER, RATE.ember, RATE.emberLife, 5);
-    add(DRIFT, cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
+    add(CORE, water ? LOOK_CORE_WATER : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
+    add(EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, RATE.ember, RATE.emberLife, 5);
+    add(DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
     this.group.add(this.fan.mesh);
   }
@@ -502,7 +550,7 @@ export class FireSpray {
     this.fan.heightAt = () => groundY;
     this.fan.cover({ x0: now.x - now.reach - 3, z0: now.z - now.reach - 3, x1: now.x + now.reach + 3, z1: now.z + now.reach + 3 });
     // light: the staff's flare and the stream, brighter with more runes, only while it's running
-    if (lights && t <= r.end) {
+    if (lights && t <= r.end && this.element !== 'water') {
       const A = now, cs = Math.cos(A.ang), sn = Math.sin(A.ang), on2 = Math.min(1, (t - r.t0) / 0.12);
       const nf = this.U.uNoz.value.x, at = (f: number) => nf + f * Math.max(0, A.reach - nf);
       const flick = 0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7.3);

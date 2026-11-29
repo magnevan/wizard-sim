@@ -11,7 +11,7 @@
  * URLSearchParams yourself (test/dev-options.test.ts fails if anything in src/ does); that's how
  * options went undocumented before. Separate pages (the labs in lab/) keep their own params.
  */
-import { BATTERY_CHECKPOINTS, YARD_CHECKPOINTS } from '@wizard-sim/sim';
+import { BATTERY_CHECKPOINTS, INFIRMARY_CHECKPOINTS, YARD_CHECKPOINTS } from '@wizard-sim/sim';
 import { MOODS, PROP_SETS } from './art/moods';
 import { PATH_STYLES } from './art/glyph-path';
 import { SCENARIOS } from './scenarios';
@@ -45,7 +45,7 @@ export const OPTIONS = [
   { key: 'room', group: 'Start', label: 'Room', kind: 'choice', choices: () => SCENARIOS.map((s) => s.id), help: 'The scenario to start in (scenarios.ts). The #anchor form works too and wins: #arena, #survive-ally, #tutorial-7.' },
   { key: 'ally', group: 'Start', label: 'Bot ally', kind: 'flag', help: 'A bot wizard on seat 1, for trying co-op alone. #…-ally sets it too.' },
   { key: 'beat', group: 'Start', label: 'Tutorial beat', kind: 'number', help: 'Start the tutorial at beat N (also #tutorial-N).' },
-  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair).' },
+  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS, ...INFIRMARY_CHECKPOINTS].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair; the infirmary: free, lit).' },
   { key: 'fail', group: 'Start', label: 'Checkpoint (old name)', kind: 'choice', choices: () => ['1', '2'], help: 'Old names for ?at: 1 is well-failing, 2 is repair.' },
   { key: 'runes', group: 'Start', label: 'Runes in any room', kind: 'flag', help: 'The 3D page: every wizard gets the usual rune pools in any room, the court\'s no-runes rule lifted (casting in the court). Client-side only: every peer must set it alike.' },
   { key: 'local', group: 'Start', label: 'Only seat N on screen', kind: 'number', help: 'The camera follows seat N only, as a networked player\'s screen would (the others get edge arrows).' },

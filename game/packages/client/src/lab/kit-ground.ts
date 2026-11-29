@@ -536,8 +536,12 @@ vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
   e *= 0.86 + 0.28 * sw;                                                              // the ground's swells and dips
   // turned soil: the painted tile browned toward a medium chocolate (it is painted redder and darker), its clods
   // calmed by a third toward its own mean
+#ifdef GR_NO_SOIL
+  vec3 so = e * vec3(0.5, 0.4, 0.33);   // (a shader near its texture-unit limit, the paving's: no soil tile, so no sampler)
+#else
   vec3 so = grSoilOn > 0.5 ? grHex(grSoil, p / grSoilS) : e * vec3(0.5, 0.4, 0.33);
   if (grSoilOn > 0.5) so = mix(texture(grSoil, vec2(0.5), 12.0).rgb, so, 0.6);
+#endif
   so = mix(vec3(dot(so, vec3(0.3, 0.59, 0.11))), so, 0.5) * vec3(1.0, 0.88, 0.68) * 1.88;
   e = mix(e, so, soil);
   float wet = clamp(damp + (0.4 - sw) * 0.4, 0.0, 1.0);

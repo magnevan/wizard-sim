@@ -13,6 +13,7 @@ import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { setupStage, spinKit } from '../lab/kit-render';
 import { setGrassPushers } from '../lab/kit-ground';
+import { syncInfirmary } from './infirmary';
 import { Camera3D } from './camera3d';
 import { Fader } from './fade';
 import { KitScene, hasScene } from './kit-scene';
@@ -195,6 +196,7 @@ export class View3D implements GameView {
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
+    syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
     spinKit(now / 1000);
     this.render();
     this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));

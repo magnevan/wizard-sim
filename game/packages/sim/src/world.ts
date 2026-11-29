@@ -480,6 +480,16 @@ export interface Party {
   pools: Uint8Array;
 }
 
+/**
+ * The infirmary (infirmary.ts): its progress, and which vine group each body (a knot) is in. Only an infirmary world has one.
+ */
+export interface Infirmary {
+  /** infirmary.ts IS: laid out, the well free. */
+  state: Int32Array;
+  /** Per body: its vine group (infirmary.ts vineGroups) + 1, or 0. */
+  tag: Uint8Array;
+}
+
 /** A party as plain data: what crosses between areas, over the network and into a save. */
 export interface PartyState {
   v: 1;
@@ -546,6 +556,8 @@ export interface World {
   tut: Tutorial | null;
   /** The drill yard only (yard.ts). */
   yard: Yard | null;
+  /** The infirmary only (infirmary.ts). */
+  inf: Infirmary | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
   party: Party | null;
   events: SimEvent[];
@@ -721,7 +733,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, tut: null, yard: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, tut: null, yard: null, inf: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

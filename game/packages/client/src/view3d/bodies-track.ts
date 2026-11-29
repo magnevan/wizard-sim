@@ -46,7 +46,7 @@ export function rigOf(w: World, i: number): RigKind {
   if (k === KIND.wizard || k === KIND.double) return 'wizard';
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
-  if (a === ARCH.bramble) return 'bramble';
+  if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
   if (a === ARCH.straw && (w.tut?.tag[i] === TUT_TAG.sack || w.yard?.tag[i] === YTAG.sack)) return 'sack';
   const yt = w.yard?.tag[i];
   if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier';
@@ -219,7 +219,7 @@ export class BodyTrack {
 
   /** A warband body died: its last rig state goes to onFall (a wizard's Double ends with its own effect, not a fall). */
   private fall(w: World, i: number, tick: number, t: number): void {
-    if (!this.onFall) return;
+    if (!this.onFall || w.bodies.arch[i] === ARCH.vine) return; // a cut vine knot draws back with its vines, it doesn't fall
     const s = this.rigState(w, i, t, performance.now() / 1000);
     if (s.kind === 'wizard') return;
     this.onFall({ who: i, tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s } });

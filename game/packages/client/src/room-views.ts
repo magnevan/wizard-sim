@@ -13,6 +13,7 @@ import { feedLines } from './art/feed-lines';
 import { drawKeys, type Token } from './key-caps';
 import { drawTutorialWorld, type PieceFn } from './tutorial-view';
 import { yardPrompt } from './yard-text';
+import { infirmaryPrompt } from './infirmary-text';
 import { gx, gy } from './art/field';
 import { FY, PPU } from './camera';
 import * as X from './art/px';
@@ -58,6 +59,9 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
         if (v?.on && w.seats.active[i] && !possessed(w, i) && (pedestalNear(w, i) >= 0 || wellNear(w, i))) drawKeys(o, [{ key: 'x' }], Math.round(v.x - 7), Math.round(v.y - 50), t);
       }
     },
+  },
+  infirmary: {
+    banner: (k, w, t, viewW) => k.prompt(infirmaryPrompt(w, k.seat()), t, viewW),
   },
   yard: {
     banner: (k, w, t, viewW) => k.prompt(yardPrompt(w, k.seat()), t, viewW),

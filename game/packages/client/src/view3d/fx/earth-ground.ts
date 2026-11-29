@@ -139,16 +139,23 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   age = mix(0.95, 0.35, lobe * uK);
 }`;
 
-/** The geyser's column: thrown up fast from its patch, spreading at the top as it slows, thinning away. */
-const COLUMN = /* glsl */ `
-uniform vec3 uC; uniform float uR, uT, uLife, uH;
+/**
+ * The geyser's eruption: a billow of dust (the user, 2026-11-29, on the first column, a see-through funnel: "looks bad. If
+ * you make a better one you can replace that"). A lumpy ball, its surface pushed out in cauliflower lobes by noise,
+ * thrown up (and out by uOff) fast and slowing, swelling as it goes, sinking a little at the end, eroding into wisps;
+ * three of them per eruption, a tall one in the middle and two lower to the sides.
+ */
+const BILLOW = /* glsl */ `
+uniform vec3 uC; uniform vec2 uOff; uniform float uT, uLife, uH, uB;
 void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
-  float th = q.x * 6.2832, v = q.y, go = 1.0 - exp(-uT * 6.0);
-  float h = uH * go * v, spread = uR * (0.4 + 0.6 * v * v * go + 0.2 * go);
-  float rad = spread * (0.75 + 0.5 * vnoise3(vec3(cos(th) * 1.7, v * 3.0, sin(th) * 1.7) + uSeed * 0.01));
-  vec3 rd = vec3(cos(th), 0.0, sin(th));
-  nrm = normalize(rd + vec3(0.0, 0.3 * v, 0.0));
-  wp = uC + rd * rad + vec3(0.0, h - 0.5 * uT * uT * v, 0.0);
+  float th = q.x * 6.2832, ph = (q.y - 0.5) * 3.14159, go = 1.0 - exp(-uT * 4.5);
+  vec3 n = vec3(cos(ph) * cos(th), sin(ph), cos(ph) * sin(th));
+  float lump = 0.4 + 0.85 * vnoise3(n * 1.6 + uSeed * 0.013) + 0.4 * vnoise3(n * 3.6 + uSeed * 0.07);
+  float rad = uB * (0.3 + 0.8 * sqrt(go)) * lump;
+  vec3 c = uC + vec3(uOff.x, 0.0, uOff.y) * go + vec3(0.0, uH * go + uB * 0.5 * go - 0.12 * uT * uT, 0.0);
+  nrm = n;
+  wp = c + vec3(n.x, n.y * 0.9, n.z) * rad;
+  wp.y = max(wp.y, uC.y + 0.02);
   age = clamp(uT / uLife, 0.0, 1.0);
 }`;
 
@@ -231,15 +238,15 @@ export class EarthGround {
     this.chips = new THREE.InstancedMesh(rockGeometry(57, 0, [1, 0.8, 0.9], 2), stoneMaterial(0.5), CHIP_CAP);
     this.fists = new THREE.InstancedMesh(rockGeometry(1003, 1), stoneMaterial(0.6), FIST_CAP);
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) { im.castShadow = true; im.frustumCulled = false; im.count = 0; this.meshes.add(im); }
-    const torus = paramGrid(48, 10), tube = paramGrid(48, 10), col = paramGrid(28, 16), veil = paramGrid(64, 16);
+    const torus = paramGrid(48, 10), tube = paramGrid(48, 10), col = paramGrid(32, 20), veil = paramGrid(64, 16);
     for (let i = 0; i < 4; i++) {
       const r = sandy(new DustMesh(RING, torus, { uC: { value: new THREE.Vector3() }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 } }, { freq: 2.1, body: 0.06, order: 2 }));
       const b = sandy(new DustMesh(RIBBON, tube, { uC: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector2(1, 0) }, uLen: { value: 1 }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 }, uLineT: { value: Q.line } }, { freq: 2.2, body: 0.06, order: 2 }));
-      const c = sandy(new DustMesh(COLUMN, col, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uH: { value: 2 } }, { freq: 1.9, body: 0.12, order: 3 }));
+      for (let b = 0; b < 3; b++) this.columns.push(sandy(new DustMesh(BILLOW, col, { uC: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector2() }, uT: { value: 0 }, uLife: { value: 1 }, uH: { value: 2 }, uB: { value: 0.5 } }, { freq: 2.0, body: 0.05, order: 3 })));
       const j = sandy(new DustMesh(JETS, torus, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uK: { value: 0 } }, { freq: 2.4, body: 0.05, order: 3 }));
       const v = sandy(new DustMesh(VEIL, veil, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uDrag: { value: Q.drag }, uFront: { value: Q.front }, uH: { value: 0.5 } }, { freq: 2.0, body: 0.02, order: 2, side: THREE.DoubleSide }));
-      this.rings.push(r); this.ribbons.push(b); this.columns.push(c); this.jets.push(j); this.veils.push(v);
-      this.group.add(r.mesh, b.mesh, c.mesh, j.mesh, v.mesh);
+      this.rings.push(r); this.ribbons.push(b); this.jets.push(j); this.veils.push(v);
+      this.group.add(r.mesh, b.mesh, j.mesh, v.mesh, ...this.columns.slice(-3).map((c) => c.mesh));
     }
     for (let i = 0; i < 8; i++) {
       const d = new GroundDecal({ look: MARKS, step: 0.25, order: -1, uniforms: { uC: { value: new THREE.Vector2() }, uU: { value: new THREE.Vector2(1, 0) }, uK: { value: new THREE.Vector4() }, uN: { value: 1 }, uR: { value: 1 }, uCrest: { value: 0 }, uQuake: { value: EARTH_TEX.quake }, uHasQuake: { value: EARTH_TEX.quake ? 1 : 0 } } }, heightAt);
@@ -510,12 +517,20 @@ export class EarthGround {
     if (jet) { jet.u.uR.value = r.r * 0.92; jet.u.uK.value = (f - 0.5) / 0.5; }
     // the haze round the rim while it warns; the column when it goes
     const rd = this.dust(this.rings, k, 'ring', r, a, g);
+    // the haze round the rim while it warns; once it goes, a ring of dust rolling out over the floor from the patch
     if (rd && since < 0) { rd.u.uFront.value = r.r * 0.95; rd.u.uT.value = 0.2 + 0.4 * f; rd.u.uLife.value = 1.2; rd.u.uTube.value = 0.06 + 0.12 * f; }
+    else if (rd && since < 1.5) { rd.u.uFront.value = r.r * (0.8 + 0.9 * (1 - Math.exp(-since * 4))); rd.u.uT.value = since; rd.u.uLife.value = 1.5; rd.u.uTube.value = 0.22 + 0.04 * r.n; }
     else if (rd) rd.mesh.visible = false;
-    if (since >= 0) {
+    // the eruption: three billows of dust thrown up, one tall in the middle and two lower to the sides
+    for (let b = 0; b < 3 && since >= 0 && since < 2; b++) {
       const c = this.dust(this.columns, k, 'col', r, since, g);
-      if (c && since < 2.2) { c.u.uR.value = r.r * 0.6; c.u.uT.value = since; c.u.uLife.value = 2.2; c.u.uH.value = 2.6 + 0.4 * r.n; }
-      else if (c) c.mesh.visible = false;
+      if (!c) break;
+      const side = b === 0 ? 0 : b === 1 ? 1 : -1, ang = h01(r.seed, 70 + b) * 6.28;
+      const sideAng = b === 2 ? ang + 2.6 : ang;
+      (c.u.uOff.value as THREE.Vector2).set(Math.cos(sideAng) * r.r * 0.7 * Math.abs(side), Math.sin(sideAng) * r.r * 0.7 * Math.abs(side));
+      c.u.uT.value = Math.max(0, since - 0.04 * b); c.u.uLife.value = b === 0 ? 1.7 : 1.4;
+      c.u.uH.value = b === 0 ? 1.4 + 0.25 * r.n : 0.5 + 0.1 * r.n; c.u.uB.value = r.r * (b === 0 ? 0.4 : 0.3);
+      c.u.uSeed.value = (r.seed + b * 31) % 997;
     }
     this.mark(k, r, 2, since >= 0 ? r.r : r.r * (0.15 + 0.85 * f), since >= 0 ? since : 0.5, { crater: since >= 0 });
   }

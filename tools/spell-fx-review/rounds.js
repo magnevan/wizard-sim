@@ -895,6 +895,7 @@ window.ROUNDS = [
     lead: 'You: “There should be some dust that gets kicked up too”. I took it as the Earthquake’s broken ground; say if you meant the geyser or the burst as well.',
     items: [
       { id: 'quake', title: 'Dust off the broken ground', text: 'Behind the crest, a low veil of sandy dust billows up off the cracked floor: each spot rises as the crest passes it (lumpy, uneven), thins into wisps and settles over about a second and a half, leaving the cracks. The rolling dust ring at the crest stays as it was. Three runes close, five at the game’s distance.', vid: ['e6-quake-12.mp4', 'e6-quake5-26.mp4'], ask: 'Enough dust? More, taller, longer?' },
+      { id: 'geyser', title: 'The geyser’s eruption dust, replaced', text: 'You: “Geysir has some dust effect, but it looks bad. If you make a better one you can replace that”. The see-through funnel is gone. Now, as it goes off: three billows of dust thrown up out of the patch (a tall one in the middle, two lower to the sides), lumpy like cauliflower, slowing as they rise, swelling and eroding into wisps; and a ring of dust rolling out over the floor from the patch. The warning’s haze and jets are as before.', vid: ['e7-geyser-9.mp4'], ask: 'Better?' },
     ],
     general: 'Anything else about Earth, or move on to Water?',
   },

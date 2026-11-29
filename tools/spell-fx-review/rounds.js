@@ -869,4 +869,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Earth?',
   },
+  {
+    id: 'earth-5',
+    group: 'Earth',
+    topic: 'All casts',
+    tab: '4 · real cracks, the web',
+    el: 'earth',
+    date: '2026-11-29',
+    title: 'Cracks that look like broken ground, the geyser’s web',
+    lead: 'Your notes on round earth-4: Bruise kept; the geyser mark “sure” (my pick: the spiderweb, with dust jets); the quake’s cracks “better, but… This looks like a drawing, not really like there’s any crack in the ground. You can consider looking at magickas implementation”.',
+    items: [
+      { id: 'quake', title: 'The quake’s cracks, take 3', text: 'What Magicka 1 does (its files read for study, nothing taken): its floor cracks are a darkening texture, not lines: each crack has a soft halo of grime around it, the main fractures vary in width, hairlines branch everywhere, and a normal map gives the lips relief. So Codex painted a new sheet that way (the picture: four fields, white is untouched floor), drawn as a darkening with a lit lip on each crack’s side away from the sun. Clips: at the game’s distance, and close to see the grime and lips.', vid: ['e5-quake-12.mp4', 'e5-quake-6.mp4'], img: ['earth-quake-cracks-2.jpg'], ask: 'Does it look like broken ground now?' },
+      { id: 'geyser', title: 'The geyser’s warning: the spiderweb across the bulge', text: 'The sheet’s spiderweb spreads out over the patch as the fuse runs, drawn on the bulging tiles themselves (each tile carries its piece of the web, so it breaks up as one surface) and on the floor between them; in the last half, jets of sandy dust puff up out of the seams round the rim. The old dark star and the outlined ring are gone.', vid: ['e5-geyser-9.mp4'], ask: 'Better?' },
+    ],
+    general: 'Anything else about Earth, or move on to Water?',
+  },
 ];

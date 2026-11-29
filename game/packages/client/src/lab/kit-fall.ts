@@ -137,8 +137,11 @@ varying vec2 vF;`;
         vec3 cw = (modelMatrix * vec4(transformed, 1.0)).xyz;
         float wt0 = fTime * ${fl(WATER_LOOK.timeScale)};
         vec2 xm = cw.xz * ${fl(1 / U_PER_M)} - aOut * ${fl(STREAM_SPEED / U_PER_M)} * wt0;
-        float onTop = 1.0 - smoothstep(fLip + 0.3, fDim.z + 0.3, uv.y);   // (the water runs on a little past its outline at a lip)
-        transformed.y += wWaves(xm, wt0, aOut, 0.0001, 0.0).x * ${fl(U_PER_M)} * smoothstep(0.0, 1.6, min(uv.x, fDim.x - uv.x)) * onTop;`);
+        float wave = wWaves(xm, wt0, aOut, 0.0001, 0.0).x * ${fl(U_PER_M)} * smoothstep(0.0, 1.6, min(uv.x, fDim.x - uv.x));
+        // at the lip it never sinks into a trough (the cliff face's top edge would show above it), and over the bend it
+        // lets go of the waves altogether
+        wave = mix(wave, max(wave, 0.0), smoothstep(fLip * 0.4, fLip, uv.y)) * (1.0 - smoothstep(fLip, fDim.z, uv.y));
+        transformed.y += wave;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${WATER_GLSL}${BUMP}`)
       .replace('#include <map_fragment>', `
         float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z, vRef = fDim.w, v0 = ${fl(FALL.lip)};
@@ -191,13 +194,16 @@ varying vec2 vF;`;
         diffuseColor.a = max(edgeA, fFoamK * edgeA * 2.0);
         float fRough = mix(0.2, 0.65, fFoamK);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = fRough;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = fBump(-vViewPosition, normal, fDH, faceDirection);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = fBump(-vViewPosition, normal, fDH, faceDirection);
+        // lit like the flat water through the bend, turning to the falling face only below it (no hard change of light at the fold)
+        normal = normalize(mix(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), normal, smoothstep(fLip, crest + 2.5, vF.y)));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // it keeps its colour in the gorge's shade, and the sky glances off its ropes
         float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
         totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK);`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain-3';
+  mat.customProgramCacheKey = () => 'fall-curtain-4';
   const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 

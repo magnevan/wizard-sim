@@ -32,3 +32,7 @@ Run it from `game/` in any worktree with `npm run servers`, or use `node tools/s
 Servers started here run in the background with their output in `~/.wizard-sim-servers/logs/`, which also holds the list of what was started. Those logs are never cleaned up automatically. New preview servers start at 4188 because the browser check scripts need 4187 free.
 
 Tests: `node --test tools/servers/core.test.mjs`.
+
+## From tools/CLAUDE.md
+
+a terminal manager for local game servers across all worktrees (`npm run servers` in `game/`): port, worktree, clients, owner, kill and start. `--json` prints the list for scripts.

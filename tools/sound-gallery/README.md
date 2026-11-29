@@ -17,3 +17,7 @@ To publish: `index.html` with `engine.js` and `bank.js` as its files, and `capab
 
 - `ratings`: one doc per sound, by its id (`el-fire`, `shape-nova`, `var-env-cave`, `mixer`...): `{ mark: keep | maybe | cut, note }`.
 - `answers`: `q-1-feel`, `q-2-source`, `q-3-element-identity`, `q-4-variations`, `q-5-ai-sfx`: `{ note }`.
+
+## Feedback (artifact db)
+
+the Sound Gallery, the game's sounds to rate: every element layer and cast shape, a spell mixer, and the rune, room and wall variations side by side (`explorations/2026-11-06-sound.md`). `engine.js` and `bank.js` are generated (`npm run sound-gallery` in `game/`). Ratings are in its db collection `ratings` (one doc per sound id, `el-fire`, `shape-nova`, `var-env-cave`, `mixer`...: {mark, note}), answers in `answers` (`q-1-feel`, `q-2-source`, `q-3-element-identity`, `q-4-variations`, `q-5-ai-sfx`).

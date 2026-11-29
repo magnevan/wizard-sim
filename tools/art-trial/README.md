@@ -39,3 +39,7 @@ node tools/art-trial/gemini.mjs --prompt "..." --out lectern-1 [--ref style.png]
 - Images land in `tools/art-trial/out/` (gitignored).
 - Every call is logged to `out/gemini-calls.jsonl`, with the model, prompt and token usage.
 - The key is paid, so the script refuses to make more than 20 calls a day. Raise `MAX_PER_DAY` only if the user agrees.
+
+## Feedback (artifact db)
+
+the Academy Art Trial page, comparing art sources on the same props (`explorations/2026-11-06-art-trial.md`) and, in round 2, the mock room's art (`explorations/2026-11-06-art-trial-round-2.md`). It also holds the local prop and variant tools (`props.py`, `variants.py`, `imgops.py`). Ratings are in its db collection `ratings` (`src-code`, `src-pixellab`, `src-pixflux`, `src-gemini-pro`, `src-gemini-flash`: {mark, note}), answers in `answers` (`q-1-role`, `q-2-detail`, `q-3-plan`, `q-4-next`: {note}). Its `gemini.mjs` calls a paid key from the gitignored `.secrets/gemini.key` (capped at 20 calls a day; use it sparingly).

@@ -19,10 +19,14 @@ import { U_PER_M, WATER, WATER_GLSL, WATER_LOOK } from './kit-water';
 
 /**
  * How a fall is shaped (u): how far it springs out from the lip, how far the wash reaches, how fast it leaves the lip
- * (u a second); `gravity`: the share of real gravity it falls with (stylised: slower, so the streaks stay readable);
- * `bump`: how strongly the ropes catch the light; `mist`: how dense the spray is.
+ * (u a second) and the speed the streaks are laid out at; `gravity`: the share of real gravity it falls with (stylised:
+ * slower, so the streaks stay readable); `bump`: how strongly the ropes catch the light; `mist`: how dense the spray is;
+ * `back`: how far back over the upper water it fades in; `inset`: how far its sides keep in from the lip's ends.
  */
-export const FALL = { spring: 0.9, back: 0.7, wash: 5, speed: 6, gravity: 0.35, bump: 1.4, mist: 1 };
+export const FALL = { spring: 0.9, back: 1.6, wash: 5, lip: 1.0, speed: 6, gravity: 0.35, bump: 1.4, mist: 1, inset: 0.3 };
+
+/** How fast the upper water runs toward a lip (u a second): kit-water.ts's stream (0.06 tiles of 8 u a second). */
+const STREAM_SPEED = 0.06 * 8;
 
 /** A small seeded generator (mulberry32), so a fall's puffs are the same every build. */
 function rng(seed: number) {
@@ -76,6 +80,7 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   const drop = top - bottom;
   if (pts.length < 2 || drop <= 0.05) return g;
   const fr = lipFrame(refine(pts)), len = fr[fr.length - 1].s;
+  // R: how far out from the lip the curtain is at its foot (the puffs, wash and mist gather there)
   const R = Math.min(FALL.spring, drop * 0.45);
   const col = (c: number) => new THREE.Color(c);
   const colours = {
@@ -85,15 +90,23 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   const fl = (v: number) => v.toFixed(3);
 
   // ---- the curtain: a profile (out from the lip, height) swept along the lip; uv = (u along the lip, u down the profile) ----
-  const prof: number[][] = [[-FALL.back, top + 0.05], [0, top + 0.05]];
-  for (let k = 1; k <= 6; k++) { const a = (k / 6) * Math.PI / 2; prof.push([R * Math.sin(a), top + 0.05 - R * (1 - Math.cos(a))]); }
-  const rows = Math.max(2, Math.ceil((drop - R) / 1.0));
-  for (let k = 1; k <= rows; k++) prof.push([R, top + 0.05 - R - ((drop - R + 0.15) * k) / rows]);
+  // the flat run back over the upper water (where it fades in, riding that water's waves), then one free-fall arc: it
+  // leaves the lip level and curves out and down as a parabola (out = R * sqrt(fallen / drop)), with no kink anywhere;
+  // its points are close at the top, where it bends most
+  const lift = 0.03, H = drop + 0.15, N = Math.max(14, Math.ceil(Math.sqrt(H) * 6));
+  const prof: number[][] = [[-FALL.back, top + lift], [-FALL.back * 0.5, top + lift], [0, top + lift]];
+  for (let k = 1; k <= N; k++) prof.push([(R * k) / N, top + lift - H * (k / N) ** 2]);
   const pv: number[] = [0];
   for (let k = 1; k < prof.length; k++) pv.push(pv[k - 1] + Math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1]));
-  const total = pv[pv.length - 1], crest = pv[1 + 6];      // the profile's length, and where the bend ends
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  for (const f of fr) prof.forEach(([o, y], k) => { pos.push(f.x + f.nx * o, y, f.y + f.ny * o); uv.push(f.s, pv[k]); });
+  // the profile's length, where the lip is along it (the flat run's end) and where the bend is over (it has fallen
+  // about as far as the old quarter round's radius: there it is falling more than moving out)
+  const bendK = Math.min(N, Math.max(1, Math.ceil(N * Math.sqrt(Math.min(0.9, drop * 0.3) / H))));
+  const total = pv[pv.length - 1], lipAt = pv[2], crest = pv[2 + bendK];
+  const pos: number[] = [], uv: number[] = [], out: number[] = [], idx: number[] = [];
+  for (const f of fr) {
+    const L = Math.hypot(f.nx, f.ny) || 1;
+    prof.forEach(([o, y], k) => { pos.push(f.x + f.nx * o, y, f.y + f.ny * o); uv.push(f.s, pv[k]); out.push(f.nx / L, f.ny / L); });
+  }
   const P = prof.length;
   for (let i = 0; i + 1 < fr.length; i++) for (let k = 0; k + 1 < P; k++) {
     const a = i * P + k, b = a + P;
@@ -101,60 +114,78 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('aOut', new THREE.Float32BufferAttribute(out, 2));
   geo.setIndex(idx); geo.computeVertexNormals();
   // see-through only at its ragged sides; drawn after the water (renderOrder), so those sides blend over it
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0, side: THREE.DoubleSide, transparent: true });
   const grav = 9.81 * U_PER_M * FALL.gravity;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, colours, {
-      fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) },
+      fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) }, fLip: { value: lipAt },
       fExt: { value: new THREE.Vector3(...WATER_LOOK.extinction) },
     });
     const decl = `
-uniform float fTime;
+uniform float fTime, fLip;
 uniform vec4 fDim;
 uniform vec3 fShallow, fDeep, fLine, fFoam, fSky, fExt;
 varying vec2 vF;`;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = uv;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}\nattribute vec2 aOut;\n${WATER_GLSL}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vF = uv;
+        // over the upper water it rides that water's waves exactly (kit-water's stream: flowing out over the lip at
+        // its speed, calm at its banks), letting go of them as it bends over the lip
+        vec3 cw = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        float wt0 = fTime * ${fl(WATER_LOOK.timeScale)};
+        vec2 xm = cw.xz * ${fl(1 / U_PER_M)} - aOut * ${fl(STREAM_SPEED / U_PER_M)} * wt0;
+        float onTop = 1.0 - smoothstep(fLip + 0.3, fDim.z + 0.3, uv.y);   // (the water runs on a little past its outline at a lip)
+        transformed.y += wWaves(xm, wt0, aOut, 0.0001, 0.0).x * ${fl(U_PER_M)} * smoothstep(0.0, 1.6, min(uv.x, fDim.x - uv.x)) * onTop;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${WATER_GLSL}${BUMP}`)
       .replace('#include <map_fragment>', `
-        float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z, v0 = fDim.w;
-        // free fall: the time the water takes to reach y; what rides on it is laid out in that time, so it stretches
-        // as the water speeds up (short at the lip, long below)
-        float fallen = max(y - crest, 0.0);
+        float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z, vRef = fDim.w, v0 = ${fl(FALL.lip)};
+        // the water comes to the lip at about the stream's own pace and falls from there: what rides on it is laid out
+        // by the time it takes to get there, so it is slow and glassy over the lip and stretches as it speeds up
+        float fallen = max(y - fLip, 0.0);
         float vel = sqrt(v0 * v0 + 2.0 * ${fl(grav)} * fallen);
-        float tau = min(y, crest) / v0 + (vel - v0) / ${fl(grav)};
-        float fy = v0 * (tau - t);                                   // u in the water's own frame, at the lip's speed
-        float down = clamp(fallen / max(tot - crest, 0.1), 0.0, 1.0); // 0 at the crest, 1 at the foot
+        float tau = min(y, fLip) / v0 + (vel - v0) / ${fl(grav)};
+        float fy = vRef * (tau - t);                                 // u in the water's own frame (at the streaks' speed)
+        float down = clamp(max(y - crest, 0.0) / max(tot - crest, 0.1), 0.0, 1.0); // 0 at the crest, 1 at the foot
+        float glass = 1.0 - smoothstep(fLip, crest + 1.4, y);        // 1 on the upper water and over the lip, 0 once falling
         float side = min(x, len - x);
         // the ropes: the streak field, which also bumps the surface (taken before any discard: it uses derivatives)
         float s1 = valueNoise(vec2(x * 1.7, fy * 0.035)) * 0.6 + valueNoise(vec2(x * 4.4 + 3.0, fy * 0.07)) * 0.28 + valueNoise(vec2(x * 11.0 + 7.0, fy * 0.2)) * 0.12;
         float band = valueNoise(vec2(x * 0.9, fy * 0.05)) * 0.6 + valueNoise(vec2(x * 2.3 + 4.0, fy * 0.09)) * 0.4;
         float fH = s1 + 0.5 * band;
-        vec2 fDH = vec2(dFdx(fH), dFdy(fH)) * ${fl(FALL.bump)};
+        vec2 fDH = vec2(dFdx(fH), dFdy(fH)) * ${fl(FALL.bump)} * (1.0 - glass);   // the glassy lip stays smooth
         // ragged sides: the ribbon's edge wanders in and out as it falls, widest at the lip, soft and see-through
-        float rag = 0.04 + 0.3 * valueNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(0.0, crest + 1.0, y);
-        float edgeA = y > crest * 0.35 ? smoothstep(rag, rag + 0.3, side) : 1.0;
+        float rag = ${fl(FALL.inset)} + 0.3 * valueNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(fLip, crest + 1.0, y);
+        float edgeA = smoothstep(rag - 0.15, rag + 0.3, side);
+        // and it fades in over the upper water from nothing, so the stream runs into it with no seam
+        edgeA *= smoothstep(0.0, fLip, y);
         if (edgeA < 0.02) discard;
         // the body by its thickness: thin (the sides, lower down as it thins out) lets the light through, bright and
         // pale; thick (the middle) is the water's own deep colour
         float thick = mix(0.12, 0.9, smoothstep(0.0, 1.3, side)) * mix(1.0, 0.65, down) * (0.75 + 0.5 * band);
         vec3 T = beerTransmittance(fExt, thick * 2.0);
         vec3 c = mix(fShallow, vec3(0.75, 0.95, 0.95), 0.25) * T + fDeep * (1.0 - T);
+        // on top it is the stream (kit-water's colour by depth, its banks' distance standing in for depth), turning
+        // into the curtain's colour as it bends over
+        vec3 Tw = beerTransmittance(fExt, 2.0 * (0.12 + side * ${fl((1 / U_PER_M) * WATER_LOOK.slope)}));
+        c = mix(c, fShallow * Tw + fDeep * (1.0 - Tw), glass);
         // the light lines: thin, long, a little faster than the body
         float l1 = valueNoise(vec2(x * 3.1 + 9.0, (fy - v0 * 0.25 * t) * 0.09));
-        c = mix(c, fLine, smoothstep(0.70, 0.76, l1) * 0.45);
+        c = mix(c, fLine, smoothstep(0.70, 0.76, l1) * 0.45 * (1.0 - glass));
         // the white streaks: crisp, all white at the crest, breaking into drips below it, and more of them as it falls
         // and takes in air
-        float cut = mix(0.34, 0.66, smoothstep(crest * 0.55, crest + 1.6, y)) - 0.08 * down;
-        float streak = smoothstep(cut, cut + 0.03, s1);
+        float cut = mix(0.5, 0.66, smoothstep(crest, crest + 2.0, y)) - 0.08 * down;
+        float streak = smoothstep(cut, cut + 0.03, s1) * smoothstep(crest - 0.3, crest + 0.9, y);   // none over the glassy lip
         // the foot: foam climbing the curtain, solid at the water and patchy above
         float up = tot - y;
         float fn = valueNoise(vec2(x * 2.2, up * 1.3 + t * 2.6)) * 0.65 + valueNoise(vec2(x * 5.0 + 2.0, up * 2.4 + t * 3.4)) * 0.35;
         float foot = 1.0 - smoothstep(fn * 2.4 - 0.2, fn * 2.4 + 0.1, up - 0.25);
         // the lip: a bright round highlight where the water bends
-        float hi = smoothstep(crest * 0.25, crest * 0.5, y) * (1.0 - smoothstep(crest * 0.62, crest * 0.95, y));
-        float fFoamK = max(max(streak, foot), hi * 0.55);
+        float hi = smoothstep(fLip, fLip + (crest - fLip) * 0.4, y) * (1.0 - smoothstep(fLip + (crest - fLip) * 0.5, crest + 0.4, y));
+        c = mix(c, fLine, hi * 0.35);
+        float fFoamK = max(streak, foot);
         c = mix(c, fFoam, fFoamK);
         diffuseColor.rgb = c;
         diffuseColor.a = max(edgeA, fFoamK * edgeA * 2.0);
@@ -166,7 +197,7 @@ varying vec2 vF;`;
         float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
         totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK);`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain-2';
+  mat.customProgramCacheKey = () => 'fall-curtain-3';
   const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 

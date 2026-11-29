@@ -181,7 +181,7 @@
     lightning: ['Shock', 'shocks {w} (worse if wet)'],
     // the user's call (2026-11-04): raw magic run through yourself refills your runes
     arcane: ['Attune', 'stings hard: {s} runes regenerate twice as fast for a moment, but {w} take more damage meanwhile'],
-    earth: ['Bruise', 'hits {w} like a thrown rock'],
+    earth: ['Bruise', 'hits {w} like a thrown rock, without knocking {w} down'],
     fire: ['Burn', 'sets {w} alight and dries {w} off'],
     ice: ['Impale', 'stabs {w} with ice (it hurts) and puts out burning; if {w} were already wet, it freezes {w} solid'],
   };

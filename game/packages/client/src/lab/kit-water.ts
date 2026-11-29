@@ -1,21 +1,27 @@
 /**
  * Water for the kit renderer (kit-render.ts): a floor of mat 'water' drawn as stylised, moving water, all in code
  * (the user, 2026-11-24: the painted texture sliding read as "just two textures sliding"; a code-only, cartoony
- * approach is fine). How stylised game water is usually made, and what this does:
- * - colour by depth, light and turquoise in the shallows, deep teal out (no depth buffer here: the distance to the
- *   shore stands in for depth, from a small signed distance field per body of water, made from the floor's outline);
- * - a Wind Waker-like pattern of bright cell lines (Worley noise, the gap between the nearest and second-nearest
- *   point), shown in patches that come and go, its points wandering in time, sampled through domain-warped coordinates
- *   (the coordinates bent by smooth noise that itself drifts), so it swirls and never reads as a sheet sliding by;
+ * approach is fine). Redone 2026-11-29 with the shader-art-coding skill (.claude/skills/shader-art-coding): its
+ * integer hashes, noise and water functions are bundled in kit-water-lib.glsl. Stylised, but built on the real thing:
+ * - colour by depth: the bed (turquoise, or sand on a sandy shore) seen through Beer-Lambert water, red absorbed first,
+ *   the deep water's own colour scattered in (no depth buffer here: the distance to the shore stands in for depth,
+ *   from a small signed distance field per body of water, made from the floor's outline), with caustic lace on the
+ *   shallows' bed;
+ * - waves as a sum of finite-depth sines with analytic slopes: the long ones move the surface, all of them (the short
+ *   ripples dropped as they shrink under a few pixels) give per-pixel normals, so the sun's glints and the sky's
+ *   Fresnel sheen ride on them; calm at the shore;
+ * - a Wind Waker-like pattern of bright cell lines (exact Voronoi borders, points wandering in time), shown in patches
+ *   that come and go, through domain-warped coordinates, so it swirls and never reads as a sheet sliding by;
  * - shoreline foam as Roystan's toon water does it: noise against a cutoff that falls toward the shore, so the foam
- *   is solid at the edge and breaks into patches further out, plus soft rings rolling in toward the shore;
- * - glints: the brightest specks of a fine noise, twinkling on the bright lines;
- * - a slow swell (a sum of sines over a long wavelength) on a grid cut to the water's outline, calm at the shore,
- *   with crests a little lighter;
- * - a stream (a long narrow body) flows along its length, its cells stretched along the flow.
+ *   is solid at the edge and breaks into patches further out, plus soft rings rolling in toward a hard shore, and
+ *   whitecap flecks where the long waves' curvature peaks;
+ * - on a sandy shore the water laps up past its outline, see-through, the sand under it, a broken rim at its front;
+ * - a stream (a long narrow body) flows along its length, its cells stretched and its waves carried along the flow.
+ * The knobs are WATER_LOOK and WATER.
  */
 import * as THREE from 'three';
 import { GROUND_U } from './kit-ground';
+import LIB from './kit-water-lib.glsl?raw';
 
 export type Ring = number[][];
 /** Distance to shore stored as 0..1 = -MAX_D..+MAX_D u (inside the water is positive). */
@@ -71,27 +77,54 @@ export function flowOf(outer: Ring): [number, number] {
   return [0.012, 0.007];                                                                // the sea: a slow drift
 }
 
-/** The water's colours (linear-ish sRGB): shallow, deep, the cell lines, the foam. */
-export const WATER = { shallow: 0x4fc3c0, deep: 0x13607e, lines: 0xa8ecef, foam: 0xf4fbf8 };
+/** The water's colours (sRGB): the bed of the shallows, the deep water's own colour, the cell lines, the foam, a sandy bed, the sky it reflects. */
+export const WATER = { shallow: 0x4fc3c0, deep: 0x13607e, lines: 0xa8ecef, foam: 0xf4fbf8, sand: 0xd8c08c, sky: 0xcfe8ff };
 
-// noise for the shader: a hash, smooth value noise, its fractal sum, and Worley (F1, F2) with points that wander
+/** u per metre (kit-render.ts's M; not imported, as kit-render imports this file). */
+const U_PER_M = 1 / 0.6;
+
+/** How the water looks (the user, 2026-11-29: "stylised but richer"; the shader-art-coding skill's water guide). */
+export const WATER_LOOK = {
+  extinction: [1.2, 0.44, 0.38] as const,   // Beer-Lambert per metre (red goes first): the shallows' hue shift
+  slope: 1.3,                                // the shore's fall, metres of depth per metre out (the shore's distance stands in for depth)
+  timeScale: 0.5,                            // the waves run at half real speed: calmer, more painterly
+  normal: 2.6,                               // the wave normals exaggerated, so the sun's glints read from the game's camera
+  crest: 0.35,                               // whitecap flecks on the swell's crests, out from the shore
+  caustic: 0.32,                             // caustic lace on the bed of the shallows
+  sheen: 0.5,                                // the sky's Fresnel sheen
+  swash: 0.45,                               // u: how far the water laps up a sandy shore past its outline
+};
+
+// the shader's own pieces, on top of the skill's library (kit-water-lib.glsl): the wave set, and Voronoi borders with wandering points
 const NOISE = /* glsl */ `
-  vec2 wHash2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
-  float wHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
-  float wNoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(wHash(i), wHash(i + vec2(1, 0)), u.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), u.x), u.y);
-  }
-  float wFbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * wNoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
-  vec2 wWorley(vec2 p, float t) {
-    vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 g = vec2(float(x), float(y)), o = wHash2(i + g);
-      o = 0.5 + 0.42 * sin(t + 6.2831 * o);                      // each point wanders on its own little orbit
-      float d = length(g + o - f);
-      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  // the wave sum (metres): vec4(height, dh/dx, dh/dz, Laplacian); fine > 0.5 adds the short ripples (normals only)
+  vec4 wWaves(vec2 xm, float t, vec2 wind, float foot, float fine) {
+    mat2 r1 = mat2(0.877, 0.479, -0.479, 0.877), r2 = mat2(0.825, -0.565, 0.565, 0.825), r3 = mat2(0.454, 0.891, -0.891, 0.454);
+    vec4 s = waterWaveD(xm, t, wind, 7.0, 0.045, 3.0, foot);
+    s += waterWaveD(xm, t, r1 * wind, 4.3, 0.03, 3.0, foot);
+    s += waterWaveD(xm, t, r2 * wind, 2.1, 0.012, 3.0, foot);
+    if (fine > 0.5) {
+      s += waterWaveD(xm, t, r3 * wind, 1.2, 0.006, 3.0, foot);
+      s += waterWaveD(xm, t, r2 * r2 * wind, 0.7, 0.003, 3.0, foot);
     }
-    return vec2(d1, d2);
+    return s;
+  }
+  // exact distance to the borders of Voronoi cells whose points wander on little orbits (the skill's voronoiBorder, animated)
+  float wCells(vec2 p, float t) {
+    vec2 ip = floor(p), fp = fract(p), mg = vec2(0.0), mr = vec2(0.0);
+    float md = 8.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j)), o = 0.5 + 0.42 * sin(t + TAU * hash22(ip + g));
+      vec2 r = g + o - fp; float d = dot(r, r);
+      if (d < md) { md = d; mr = r; mg = g; }
+    }
+    md = 8.0;
+    for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+      vec2 g = mg + vec2(float(i), float(j)), o = 0.5 + 0.42 * sin(t + TAU * hash22(ip + g));
+      vec2 r = g + o - fp;
+      if (dot2(mr - r) > 1e-5) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
+    }
+    return md;
   }`;
 
 /** A body of water: a grid over its box (for the swell), cut to its outline in the shader. `toward`: the way it must flow (water above a fall runs to the lip), whatever its shape. */
@@ -103,65 +136,112 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
   const sdf = new THREE.DataTexture(f.data, f.W, f.H, THREE.RedFormat, THREE.UnsignedByteType);
   sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
   const geo = new THREE.PlaneGeometry(bw, bh, Math.min(256, Math.ceil(bw)), Math.min(256, Math.ceil(bh))).rotateX(-Math.PI / 2);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0 });
+  // transparent only where it laps up a sandy shore (alpha 1 elsewhere); the polygon offset lets that lap win over the sand it lies on
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   const tl = toward ? Math.hypot(toward[0], toward[1]) : 0;
   const [fx, fy] = toward && tl > 0 ? [(toward[0] / tl) * 0.06, (toward[1] / tl) * 0.06] : flowOf(rings[0]), speed = Math.hypot(fx, fy) * tile, stream = Math.hypot(fx, fy) > 0.03;
   const col = (c: number) => new THREE.Color(c);
+  const L = WATER_LOOK, fl = (v: number) => v.toFixed(3);
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       wSdf: { value: sdf }, wBox: { value: new THREE.Vector4(box.x0, box.y0, (f.W - 1) * 0.5, (f.H - 1) * 0.5) }, wTime: time,
-      wDir: { value: new THREE.Vector2(fx, fy).normalize() }, wSpeed: { value: speed }, wStream: { value: stream ? 1 : 0 }, wSwell: { value: 0.07 },
+      wDir: { value: new THREE.Vector2(fx, fy).normalize() }, wSpeed: { value: speed }, wStream: { value: stream ? 1 : 0 },
       wShallow: { value: col(WATER.shallow) }, wDeep: { value: col(WATER.deep) }, wLine: { value: col(WATER.lines) }, wFoamC: { value: col(WATER.foam) },
-      // the ground's dirt map (kit-ground.ts): in the water its B is the distance to a sandy shore
+      wSand: { value: col(WATER.sand) }, wSky: { value: col(WATER.sky) }, wExt: { value: new THREE.Vector3(...L.extinction) },
+      // the ground's dirt map (kit-ground.ts): its B is the distance to a sandy shore
       grOn: GROUND_U.grOn, grDirt: GROUND_U.grDirt, grO: GROUND_U.grO, grS: GROUND_U.grS,
     });
-    const decl = '\nuniform sampler2D wSdf, grDirt;\nuniform vec4 wBox;\nuniform float wTime, wSwell, wSpeed, wStream, grOn;\nuniform vec2 wDir, grO, grS;\nuniform vec3 wShallow, wDeep, wLine, wFoamC;\nvarying vec3 vWPos;\nvarying float vSd, vSw;';
+    const decl = `
+uniform sampler2D wSdf, grDirt;
+uniform vec4 wBox;
+uniform float wTime, wSpeed, wStream, grOn;
+uniform vec2 wDir, grO, grS;
+uniform vec3 wShallow, wDeep, wLine, wFoamC, wSand, wSky, wExt;
+varying vec3 vWPos;
+varying float vSd;
+${LIB}
+${NOISE}
+// the waves' frame: metres, drifting with a stream's flow; the wind along the flow, or off the sea
+vec2 wXm(vec2 xz, float t) { return xz * ${fl(1 / U_PER_M)} - (wStream > 0.5 ? wDir * wSpeed * ${fl(1 / U_PER_M)} * t : vec2(0.0)); }
+vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 wp0 = (modelMatrix * vec4(transformed, 1.0)).xyz;
         float sd0 = (texture2D(wSdf, (wp0.xz - wBox.xy) / wBox.zw).r - 0.5) * 2.0;
-        float sw = sin(dot(wp0.xz, vec2(0.11, 0.07)) + wTime * 0.6) + 0.6 * sin(dot(wp0.xz, vec2(-0.05, 0.13)) + wTime * 0.43) + 0.3 * sin(dot(wp0.xz, vec2(0.21, -0.17)) + wTime * 0.9);
-        transformed.y += wSwell * smoothstep(0.0, 0.4, sd0) * sw;   // a slow swell, calm at the shore
-        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSd = sd0; vSw = sw;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${NOISE}`)
+        float wt0 = wTime * ${fl(L.timeScale)};
+        // the long waves move the surface (metres to u), calm at the shore
+        transformed.y += wWaves(wXm(wp0.xz, wt0), wt0, wWind(), 0.0001, 0.0).x * ${fl(U_PER_M)} * smoothstep(0.0, 0.4, sd0);
+        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSd = sd0;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}`)
       .replace('#include <map_fragment>', `
-        if (vSd < -0.06) discard;   // outside the outline (a quarter u of grace: the field is coarse, and walls cover the overlap)
-        float t = wTime, d = vSd * ${MAX_D.toFixed(1)};                 // d: u to the shore
+        float t = wTime, d = vSd * ${MAX_D.toFixed(1)}, wt = t * ${fl(L.timeScale)};   // d: u to the shore (negative: past it)
+        // everything that takes screen derivatives comes first, before any discard
+        vec2 xm = wXm(vWPos.xz, wt);
+        float footM = max(length(fwidth(xm)), 0.0001);                    // a pixel's width in metres
         // the pattern's space: world u at about a 4 u cell; a stream's is turned to its flow and stretched along it
         vec2 p = vWPos.xz * 0.25;
         if (wStream > 0.5) p = vec2(dot(p, wDir) * 0.55, dot(p, vec2(-wDir.y, wDir.x)));
         p -= (wStream > 0.5 ? vec2(1.0, 0.0) : wDir) * wSpeed * 0.25 * t;
         // domain warp: bend the coordinates with drifting smooth noise, so the cells swirl instead of sliding
-        vec2 w = vec2(wFbm(p * 0.6 + vec2(0.0, t * 0.07)), wFbm(p * 0.6 + vec2(5.2, -t * 0.06)));
-        vec2 q = p + 1.4 * (w - 0.5);
-        vec2 c1 = wWorley(q * 0.75, t * 0.5);
-        float l1 = 1.0 - smoothstep(0.0, 0.07, c1.y - c1.x);
-        // the lines show in patches that come and go (sparse highlights, not a net over everything)
-        float wPatch = smoothstep(0.42, 0.68, wFbm(p * 0.45 + vec2(t * 0.04, -t * 0.03)));
-        // colour by depth (the shore's distance), with a broad, slow variation so no two places match
-        vec3 c = mix(wShallow, wDeep, smoothstep(0.2, ${MAX_D.toFixed(1)}, d));
-        c *= 0.9 + 0.2 * wFbm(p * 0.35 + t * 0.03) + 0.05 * vSw;
-        // over a sandy shore the shallows are clear: the sand shows through, a warm aquamarine before the blue
-        // (docs/reference/dirt/d4-beach.jpg); the foam there is a thinner lace
+        vec2 w = vec2(fbm(p * 0.6 + vec2(0.0, t * 0.07), 3), fbm(p * 0.6 + vec2(5.2, -t * 0.06), 3));
+        vec2 q = p + 0.7 * w;
+        float qFoot = length(fwidth(q * 0.75));
+        vec2 cp = vWPos.xz * 0.9 + vec2(t * 0.05, -t * 0.04);
+        float cFoot = length(fwidth(cp));
+        // over a sandy shore: clear shallows, a thinner lace of foam, and the water lapping up the sand
         float sandy = grOn > 0.5 ? 1.0 - smoothstep(0.5, 2.5, texture2D(grDirt, (vWPos.xz - grO) / grS).b * 4.0) : 0.0;
-        c = mix(c, vec3(0.5, 0.62, 0.44) * (0.92 + 0.16 * wFbm(p * 1.3 + t * 0.05)), sandy * pow(1.0 - smoothstep(0.0, 3.2, d), 1.5) * 0.8);
-        c = mix(c, wLine, l1 * 0.5 * (0.25 + 0.75 * wPatch));
+        float lapN = valueNoise(vWPos.xz * 0.35 + vec2(t * 0.05, 0.0)) * 0.7 + valueNoise(vWPos.xz * 1.3 - vec2(0.0, t * 0.08)) * 0.3;
+        float front = -${fl(L.swash)} * (0.3 + 0.7 * (0.5 + 0.5 * sin(t * 0.8 + 9.0 * lapN)));   // u: the lapping edge, out past the outline
+        if (d < mix(-0.24, front, sandy)) discard;   // outside (a little grace: the field is coarse, and walls cover the overlap)
+
+        // the surface: the wave set's slopes, the short ripples dropped as they get under a few pixels; calm at the shore
+        float calm = smoothstep(0.0, 1.6, d);
+        vec4 wv = wWaves(xm, wt, wWind(), footM, 1.0);
+        vec3 wN = normalize(vec3(-wv.y * ${fl(L.normal)} * calm, 1.0, -wv.z * ${fl(L.normal)} * calm));
+        float crestN = -wWaves(xm, wt, wWind(), footM, 0.0).w / 0.21;      // the long waves' Laplacian against its peak: crests near 1
+
+        // colour by depth: the bed seen through Beer-Lambert water, the water's own colour scattered in as the light goes
+        float depthM = 0.12 + max(d, 0.0) * ${fl(1 / U_PER_M)} * ${fl(L.slope)};
+        vec3 bed = mix(wShallow, wSand, sandy);
+        float shallowBed = 1.0 - smoothstep(0.4, 3.0, d);
+        bed += causticLace(cp, t * 0.8, cFoot) * ${fl(L.caustic)} * shallowBed * mix(vec3(0.75, 0.95, 1.0), vec3(1.0), sandy);
+        vec3 T = beerTransmittance(wExt, 2.0 * depthM);                   // down to the bed and back up
+        vec3 c = bed * T + wDeep * (1.0 - T);
+        c *= 1.0 + 0.1 * fbm(p * 0.35 + t * 0.03, 3);                     // a broad, slow variation, so no two places match
+
+        // the bright cell lines, in patches that come and go (sparse highlights, not a net over everything)
+        float l1 = 1.0 - smoothstep(0.01, 0.03 + 0.7 * qFoot, wCells(q * 0.75, t * 0.5));
+        float wPatch = smoothstep(0.0, 0.45, fbm(p * 0.45 + vec2(t * 0.04, -t * 0.03), 3));
+        c = mix(c, wLine, l1 * 0.5 * (0.12 + 0.88 * wPatch) * (1.0 - 0.5 * sandy * shallowBed));
+
         // shore foam: noise against a cutoff that falls toward the shore (solid at the edge, patches further out)
-        float n = wNoise(q * 3.2 + vec2(t * 0.35, -t * 0.25)) * 0.65 + wNoise(q * 7.0 - t * 0.5) * 0.35;
-        // (over sand: a thin broken lace of fine noise, not a ribbon: the cut starts high, so only the noise's peaks foam)
-        float nl = mix(n, n * 0.45 + wNoise(q * 13.0 + vec2(t * 0.8, t * 0.5)) * 0.55, sandy);
-        float cut = clamp(d / mix(1.3, 0.8, sandy), 0.0, 1.0) * 0.85 + mix(0.08, 0.48, sandy);
-        float foam = smoothstep(cut - 0.04, cut + 0.04, nl) * mix(1.0, 0.85, sandy);
-        // and rings rolling in toward the shore, broken up by the same noise
-        float ring = smoothstep(0.82, 0.92, 0.5 + 0.5 * sin(d * 3.4 + t * 1.7 + w.y * 3.0)) * (1.0 - smoothstep(0.4, 2.2, d)) * step(0.42, n);
-        foam = max(foam, ring * (1.0 - 0.6 * sandy));   // (fewer rolling rings over sand)
+        float n = valueNoise(q * 3.2 + vec2(t * 0.35, -t * 0.25)) * 0.65 + valueNoise(q * 7.0 - t * 0.5) * 0.35;
+        float nl = mix(n, n * 0.45 + valueNoise(q * 13.0 + vec2(t * 0.8, t * 0.5)) * 0.55, sandy);
+        float cut = clamp(d / mix(1.3, 0.8, sandy), 0.0, 1.0) * 0.85 + mix(0.08, 0.6, sandy);
+        float foam = smoothstep(cut - 0.04, cut + 0.04, nl) * mix(1.0, 0.85, sandy) * step(0.0, d);
+        // rings rolling in toward a hard shore, broken up by the same noise
+        float ring = smoothstep(0.82, 0.92, 0.5 + 0.5 * sin(d * 3.4 + t * 1.7 + w.y * 1.5)) * (1.0 - smoothstep(0.4, 2.2, d)) * smoothstep(0.36, 0.5, n);
+        foam = max(foam, ring * (1.0 - 0.8 * sandy));
+        // whitecap flecks on the swell's crests, away from the shore
+        float fleck = smoothstep(0.55, 0.7, valueNoise(q * 11.0 + vec2(t * 0.6, -t * 0.4)));   // broken into small flecks
+        foam = max(foam, smoothstep(0.7, 0.95, crestN + 0.4 * (n - 0.5)) * fleck * ${fl(L.crest)} * smoothstep(1.2, 3.0, d));
+        // the lapping edge over sand: a thin broken rim of foam at its front
+        float rim = (1.0 - smoothstep(0.0, 0.14, d - front)) * step(0.35, nl) * sandy;
+        foam = max(foam, rim * 0.9);
         c = mix(c, wFoamC, foam);
-        // glints: the brightest specks of a fine noise, twinkling where the lines are
-        float sp = wNoise(vWPos.xz * 2.6 + vec2(t * 0.9, -t * 0.7)) * wNoise(vWPos.xz * 3.7 - vec2(t * 0.6, t * 1.1));
-        c += smoothstep(0.66, 0.82, sp) * 0.5 * l1 * wPatch * (1.0 - foam);   // glints, only on the bright lines
-        diffuseColor.rgb = c;`);
+        diffuseColor.rgb = c;
+        // the lap is see-through, the sand under it showing; the water is opaque from the outline in
+        float lap = smoothstep(front, 0.0, d);
+        diffuseColor.a = mix(1.0, max(0.35 + 0.65 * lap, rim * 0.9), sandy * (1.0 - step(0.0, d)));
+        // the sky's Fresnel sheen off the wave slopes (foam doesn't reflect)
+        vec3 wV = normalize(cameraPosition - vWPos);
+        vec3 wSheen = wSky * clamp(fresnelDielectric(dot(wN, wV), 1.0, 1.333) * 2.0, 0.0, 1.0) * ${fl(L.sheen)} * (1.0 - foam);
+        float wRough = mix(0.16, 0.42, clamp(footM * 6.0, 0.0, 1.0)) + 0.4 * foam;   // unresolved ripples roughen it`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = wRough;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mat3(viewMatrix) * wN);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += wSheen * diffuseColor.a;');
   };
-  mat.customProgramCacheKey = () => 'water-toon-2';
+  mat.customProgramCacheKey = () => 'water-toon-3';
   const m = new THREE.Mesh(geo, mat);
   m.position.set(box.x0 + bw / 2, y, box.y0 + bh / 2);
   m.receiveShadow = true;

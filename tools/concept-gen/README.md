@@ -167,3 +167,10 @@ Three idea sheets (`prompts/2026-11-29-earth/`): the Earthquake, the Geyser (eac
 
 - Without being asked, every sheet drew the floor breaking as floor-coloured paving with dark earth only in the seams, and sandy ochre dust, where the first pass had dark stone slabs: a useful correction to take into the build.
 - Splitting each Geyser panel into "the warning, then the eruption" worked: both beats read side by side.
+
+### 2026-11-29, Water's casts
+
+Four idea sheets (`prompts/2026-11-29-water/`): the spray with the burst, the Splash ring, Rain with Douse, wet bodies with puddles, each with a frame of the stand-ins and `earth-quake-1.jpg` as the style reference. All four came back in a few minutes, in the asked order; kept as `docs/reference/spell-concepts/water/water-*-1.jpg`.
+
+- An earlier sheet (Earth's) as the style reference kept the camera, the court and the toon look consistent across elements, better than a frame of the game alone.
+- Naming the palette and what to avoid in positive terms ("clear, fresh, heavy liquid: white foam, pale aqua, deeper teal") moved Water off the stand-ins' purple.

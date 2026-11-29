@@ -90,7 +90,13 @@ This replaces the shape-first order ("every other family in batches: sprays, bea
 
 **After the three phases** (not placed yet): enemy attacks, deaths, cast previews.
 
-### Phase 1.4: Earth (started 2026-11-29)
+### Phase 1.5: Water (started 2026-11-29)
+
+The user, closing Earth: "Looks good, let's move on". Rule set D keeps Water's casts (the spray, the Splash ring, Rain, Douse, the burst); its states (Steam one rune, Ice as matter, state changes across casts) are later rounds. Concept art first this time, per the work order.
+
+- [ ] **Water concepts (round `water-1`):** four Codex sheets (`tools/concept-gen/prompts/2026-11-29-water/`): the spray and the burst, the Splash ring, Rain and Douse, wet bodies and puddles; the baseline is the stand-ins (`water-1` shows them).
+
+### Phase 1.4: Earth (closed 2026-11-29)
 
 The user on `arcane-7`: "looks good, lets keep going". Arcane's pass is closed for now (the charge waits for spell-rules-d to hold an Area cast; disruption on a hit waits for D's registry of held magic).
 

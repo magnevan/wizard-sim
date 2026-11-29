@@ -899,4 +899,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Earth, or move on to Water?',
   },
+  {
+    id: 'water-1',
+    group: 'Water',
+    topic: 'Concepts',
+    tab: 'every cast',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'Water: concepts for every cast, wet bodies and puddles',
+    lead: 'You: “Looks good, let’s move on”. Water next, concept art first this time. Rule set D keeps Water’s five casts as they are (its other states, Steam and Ice, come later). The first picture is what the game draws today: plain stand-ins (spray, Splash ring, Rain, burst, Douse). Codex drew six ideas per cast, with that frame and an Earth sheet (for the style) as references. Panels left to right, top row first.',
+    items: [
+      { id: 'now', title: 'What Water draws today', text: 'Stand-ins only: a purple cone for the spray, rings for the Splash ring and the burst, a disc for Rain, a ring for Douse.', img: ['water-standins.jpg'] },
+      { id: 'spray', title: 'Spray (top row) and burst (bottom row)', text: 'Spray: 1 Fire hose, a glassy rope of water breaking into foam where it hits. 2 Torrent, a churning white-water rapid along the floor. 3 Spray of beads, a narrow cone of droplets and streaks. Burst: 4 a breaking wave curling over the goblins. 5 A thin fan-shaped sheet breaking into drops. 6 A low surge racing over the floor, foam along its front. My picks: 1 for the spray (a clear stream from the hands that reads as pushing, and it carries other elements’ colour well later), 4 for the burst (the most push, and it’s the spray’s water in one throw).', img: ['water-spray-burst-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'ring', title: 'Splash ring', text: '1 Crown splash, a ring wall like a drop hitting a pond. 2 Ripple swell, a low round swell with foam on its crest. 3 Fountain burst, a ring of spouts falling outward. 4 Ring wave, a curling wave breaking outward all round. 5 Spray ring, a fast ring of mist and drops. 6 Puddle push, a flat sheet sliding the goblins away. My pick: 1, the crown splash: it’s the most water-like moment of all of these, and it suits a single instant ring (the frost and fire rings are walls too).', img: ['water-ring-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'rain', title: 'Rain (top row) and Douse (bottom row)', text: 'Rain: 1 a little dark cloud over the circle. 2 A downpour column with a misty edge. 3 Drizzle shown mostly as ripples in puddles. Douse: 4 a bubble of water dropped on your head. 5 A spring gushing up round you and falling back. 6 A swirl of water wrapped round you. My picks: 2 for Rain (from the game’s steep camera, the falling streaks and the splashes read, and a cloud would hide the goblins under it), 4 for Douse (the clearest “you got soaked”, short).', img: ['water-rain-douse-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'wet', title: 'Wet bodies (top row) and puddles (bottom row)', text: 'Wet: 1 dripping, with dark spots underfoot. 2 A glossy darkened sheen, drips trailing. 3 A halo of droplets. Puddles: 4 glossy dark with a mirror sheen. 5 Shallow aqua water in the low spots, ripples. 6 Drying, a damp ring left behind. My picks: 2 with 1’s drips for wet (it shows how wet on the body itself, readable at a glance; Lightning cares), and 5 for puddles, drying like 6 as they go.', img: ['water-wet-puddle-1.jpg'], ask: 'Which, or which mix?' },
+    ],
+    general: 'Anything else about Water',
+  },
 ];

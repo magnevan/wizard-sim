@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as water-wet-puddle-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard and green goblins. The second is a concept sheet from another element (Earth), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Water in this game soaks bodies, and being soaked matters: a wet body takes more from Lightning and freezes when chilled. So a player must see at a glance who is wet, how wet, and where water lies on the floor (puddles stay a while and can be boiled into steam or frozen).
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor.
+
+Top row: three ideas for a soaked body, each with three green goblins side by side, a little wet, wetter, and soaked through:
+1. Dripping: drops falling from them, a small dark wet patch on the floor under each, more drops the wetter.
+2. Sheen: their colours darkened and glossy with wet highlights, a thin trail of drips behind them as they move.
+3. Halo of droplets: a few slow droplets orbiting and falling round each, more and bigger the wetter.
+
+Bottom row: three ideas for puddles left on the paving after Water spells, each panel with a few puddles of different sizes:
+4. Glossy dark: the paving darkened in an irregular puddle shape with a mirror-like sheen reflecting the sky, a pale rim.
+5. Shallow water: clear aqua water lying in the seams and low spots, small ripples, a foam line at the edge.
+6. Drying: puddles shrinking with a dark damp ring left behind, the wettest part in the middle.
+
+Paint with restraint: readable at game size, white highlights, aqua and teal, wet dark floor. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

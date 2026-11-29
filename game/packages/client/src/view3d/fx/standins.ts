@@ -110,6 +110,8 @@ export class Standins {
   drawEarth = false;
   /** True: Water's spray, Splash ring, burst, Douse and Rain draw as stand-ins. False: as fire.ts ('water') and water.ts draw them. */
   drawWater = false;
+  /** True: Lightning's bolts, strike and Discharge draw as stand-ins. False: as fx/lightning.ts draws them. */
+  drawLightning = false;
 
   get group(): THREE.Group { return this.batch.group; }
 
@@ -166,9 +168,9 @@ export class Standins {
         const sp = seatSpec();
         // (a self-cast has no form or look: with Fire in it, it is Burn, drawn by the caster's own flames; with Cold, Chill,
         // its frost: selfAge)
-        if (sp?.shape === 'self') add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.look || sp.form, heal: sp.heal, earthGround: sp.counts[EL.earth - 1] > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.earth - 1), water: isDouse(sp) });
+        if (sp?.shape === 'self') add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.counts[EL.lightning - 1] > 0 && !sp.heal ? EL.lightning : sp.look || sp.form, heal: sp.heal, earthGround: sp.counts[EL.earth - 1] > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.earth - 1), water: isDouse(sp) });
         // a Discharge's reach (effects.ts: 4 u and one a rune), shown even when it finds nobody to zap
-        if (sp?.shape === 'discharge') add('burst', { r: 4 + Math.max(1, sp.sizeN), look: EL.lightning });
+        if (sp?.shape === 'discharge' && this.drawLightning) add('burst', { r: 4 + Math.max(1, sp.sizeN), look: EL.lightning });   // else lightning.ts
         return;
       }
       case 'move': {
@@ -683,6 +685,7 @@ export class Standins {
           break;
         }
         case 'zap': {
+          if (!r.heal && (r.look || EL.lightning) === EL.lightning && !this.drawLightning) break;   // lightning.ts
           const Q = r.heal ? palOf(EL.life) : r.look === EL.fire ? palOf(EL.fire) : palOf(EL.lightning);
           const ga = this.ground(r.x, r.y), gb = this.ground(r.x2, r.y2);
           const pts = zig([r.x, ga + STAFF_H, r.y], [r.x2, gb + 1.1, r.y2], r.tick + r.who * 7, 0.35);
@@ -695,6 +698,7 @@ export class Standins {
           break;
         }
         case 'strike': {
+          if (!this.drawLightning) break;   // lightning.ts
           const Q = palOf(EL.lightning), g = this.ground(r.x, r.y), pts = zig([r.x + 0.6, g + 14, r.y - 0.3], [r.x, g, r.y], r.tick, 0.6);
           if (k < 0.5) { B.ribbon(B.glowBuf, pts, 0.25, Q.light, 1 - k * 2); B.ribbon(B.glowBuf, pts, 0.08, WHITE, 1 - k * 2); }
           B.ring(B.tintBuf, r.x, r.y, 0, 1.2, Q.deep, 0.5 * fade);
@@ -718,6 +722,7 @@ export class Standins {
         case 'self': {
           if (r.look === EL.fire) break;   // Burn: the caster's own flames flare up instead (selfAge)
           if (r.look === EL.cold && !this.drawCold) break;   // Chill: the caster's frost bursts out instead (body-frost.ts)
+          if (r.look === EL.lightning && !this.drawLightning) break;   // Shock: bolts over the caster (lightning.ts)
           if (r.look === EL.arcane && !this.drawArcane) break;   // the dispel (arcane-nova.ts)
           if (r.earthGround && !this.drawEarth) break;   // Bruise (earth-ground.ts)
           if (r.water && !this.drawWater) break;   // Douse (water.ts)

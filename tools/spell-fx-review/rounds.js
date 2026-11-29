@@ -1057,4 +1057,23 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Lightning',
   },
+  {
+    id: 'lightning-2',
+    group: 'Lightning',
+    topic: 'First pass',
+    tab: 'every cast',
+    el: 'lightning',
+    date: '2026-11-29',
+    title: 'Lightning, first pass over every cast',
+    lead: 'Your picks on lightning-1, built as one shallow pass. Every bolt is a jagged white line in a pale violet-blue glow that re-rolls its shape about 30 times a second, with a star of sparks and a light where it lands. New: fx/lightning.ts.',
+    items: [
+      { id: 'arc', title: 'Lightning arc, by runes', text: 'Your “3, but… 1 rune ends up looking more like 1”: one rune is a thin chain hopping goblin to goblin; each more rune thickens it and adds branches, and from three runes tendrils reach down to the floor. 1 rune, then 4 runes.', vid: ['l2-arc1-12.mp4', 'l2-arc4-12.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'discharge', title: 'Discharge', text: '1 and 5: a starburst of bolts to everyone in reach plus short ones crackling over the floor, a white flash at the caster, and a scorch star that glows for a moment, then fades over about 3 s.', vid: ['l2-discharge-12.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'fork', title: 'Shock burst (the fork)', text: 'Your “utilize segment of discharge’s animation”: Discharge’s bolts (a snap, then a fading afterimage) from the staff to the three nearest in front, each jumping on once, with a small flash at the staff. (The purple wedge is the lab’s preview of the next cast.)', vid: ['l2-fork-12.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'strike', title: 'Lightning strike', text: 'Pick 1, instant, no warning: a thick bolt from the sky with branches off its lower half, a flash where it lands, sparks, and the scorch star. Not yet: the surge across a puddle (pick 3).', vid: ['l2-strike-12.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'shock', title: 'Shock (on yourself)', text: 'Pick 4: bolts crackling over the caster for a moment. Not yet: the smoking hat.', vid: ['l2-shock-5.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'stunned', title: 'Stunned', text: 'Pick 1: small arcs crawling over a stunned body and down to the floor, re-rolled 15 times a second. Close, with a 2-rune arc. Not yet: the wet body’s net of lines (pick 5).', vid: ['l2-stunned-5.mp4'], ask: 'Good enough for a first pass?' },
+    ],
+    general: 'Anything else about Lightning',
+  },
 ];

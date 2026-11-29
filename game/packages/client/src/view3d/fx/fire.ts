@@ -445,7 +445,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * alpha, alpha);
 }`;
 
-/** Nothing: a layer Water doesn't have (Fire's glow, the ash that lingers). */
+/** Nothing: a layer Water doesn't have (Fire's glow, its core, the ash that lingers): add() doesn't build it at all. */
 const LOOK_NONE = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) { return vec4(0.0); }`;
 
@@ -534,6 +534,8 @@ export class FireSpray {
   /** The flames as burning gas (?spray=gas), and the painted puffs and glow: both built, one drawn (switched live). */
   private gas: SprayGas;
   private flip: ParticleBatch[] = [];
+  /** The puffs (every element has them): Fire's mix brings them in from near the hands. */
+  private puffs!: ParticleBatch;
   private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 }, uWater: { value: 0 } };
 
   /**
@@ -548,20 +550,24 @@ export class FireSpray {
     const P = element === 'fire' ? 'spray' : `spray.${element}`;
     this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0;
     const L = (life: number | ((n: number) => number)) => (typeof life === 'number' ? () => life : life);
-    const add = (name: string, motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order, dens: Knob | null = null) => {
+    const add = (name: string, motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order, dens: Knob | null = null): ParticleBatch | null => {
+      // a layer this element doesn't have: no batch (it would draw transparent pixels every frame and cost a draw call)
+      if (lookSrc === LOOK_NONE) return null;
       const cap = Math.ceil(rate(5) * (dens ? dens.max : 1) * L(life)(5)) + 2;
       const b = new ParticleBatch({ motion, look: lookSrc, cap, order, soft: order >= 1 && order < 4 ? 0.9 : undefined, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 }, ...extra } });
       b.u.uSeed.value = seed + seedOf * 101;
       b.mesh.name = `${P}.${name}`;
       this.layers.push({ b, rate, life: L(life), dens });
       this.group.add(b.mesh);
+      return b;
     };
     if (!notFire) add('smoke', SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
-    add('glow', GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    add('puffs', water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
-    this.flip = this.layers.slice(-2).map((l) => l.b);
+    const glowB = add('glow', GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
+    const puffB = add('puffs', water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
+    this.flip = [glowB, puffB].filter((b): b is ParticleBatch => !!b);
+    this.puffs = puffB!;
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
     this.gas.mesh.name = `${P}.gas`;
     this.group.add(this.gas.mesh);
@@ -617,7 +623,7 @@ export class FireSpray {
     for (const b of this.flip) b.mesh.visible = look !== 'gas';
     // a long overlap (the user on the first mix: "the transition is too jarring"): the puffs come in from near the
     // hands while the gas thins out over the middle
-    this.flip[1].u.uPuffFrom.value = look === 'mix' ? MIX_AT - 0.3 : -1;
+    this.puffs.u.uPuffFrom.value = look === 'mix' ? MIX_AT - 0.3 : -1;
     this.gas.u.uGasTo.value = look === 'mix' ? MIX_AT : 9;
     if (gas) {
       const A = this.trail.at(t);

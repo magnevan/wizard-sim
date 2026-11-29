@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 import { phaseOf } from './phase';
 import { AIM_GLSL, AimTrail } from './aim-trail';
-import { type SprayIn } from './from-sim';
+import { SPLASH_SLOTS, type SprayIn } from './from-sim';
 import { GroundDecal } from './decal';
 import { ParticleBatch, streamMotion } from './particles';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
@@ -103,6 +103,8 @@ const WATER_K = knobUniforms('3d.spray.water', {
   // the user, 2026-11-29 (round water-8): "let the water terminate the way it does now, instead of the fade it does
   // currently": 0 lets the water left in the air after a release fly on and end at the drop's edge like the front;
   // 1 is the old release (it fell, scattered, darkened and faded in about a quarter second)
+  // the splash where the water hits (all three independent reviews: "nothing happens where it hits")
+  uKSplash: [1, { min: 0.05, max: 2, help: 'how much water splashes off what the spray hits (bodies, a wall)' }],
   uKDrop: [0, { min: 0, max: 1, help: 'after a release: 0 the water flies on and ends like the front, 1 it falls and fades (the old release)' }],
 });
 /** The Water spray's travel time (s) from the hands to the far end, at the speed knob's value. */
@@ -326,6 +328,49 @@ Particle particle(float k, float age, float ts) {
   p.rot = 0.0;
   float fade = smoothstep(0.05, 0.18, age) * (1.0 - smoothstep(0.78, 1.0, age));
   p.col = vec4(0.0, 0.0, 0.0, fade);
+  return p;
+}`);
+
+/**
+ * The splash where the water hits (round water-9; all three independent reviews: "nothing happens where it hits"): off
+ * the near side of each body in the stream, and the wall that cuts it short, water bursts back toward the caster and
+ * round the sides, up, and falls. `foam`: torn white water at the contact (LOOK_PUFF_WATER); else droplets streaking as
+ * they fly (LOOK_BEAD). Each particle picks one of SPLASH_SLOTS hits (from-sim.ts SprayIn.hits) and only exists once the
+ * water has had time to get that far, and until the tail has passed it after a release.
+ */
+const SPLASH = (foam: boolean): string => streamMotion(/* glsl */ `${WATER_HEAD}
+uniform vec4 uHits[${SPLASH_SLOTS}];   // x, z, radius, distance from the caster (0: empty); the last place each was hit
+uniform float uHitEnd[${SPLASH_SLOTS}];   // when (s since the cast) it left the stream; 1e9 while it's in it
+float splashAge(float s) { return 1.0 - pow(clamp((1.0 - s) / 0.96, 0.0, 1.0), 1.0 / 1.2); }
+Particle particle(float k, float age, float ts) {
+  int j = int(min(floor(rnd(k, 120.0) * ${SPLASH_SLOTS}.0), ${SPLASH_SLOTS - 1}.0));
+  vec4 H = uHits[j];
+  if (H.w <= 0.0) return P0();
+  float T =${SHEET_TRAVEL.toFixed(3)} / uKSpeed, sh = clamp(H.w / max(uRange, 1e-3), 0.0, 1.0), arrive = T * splashAge(sh);
+  // born while the water reached it: after it got that far, before the body left the stream (or the tail passed it)
+  if (ts < arrive || ts > uHitEnd[j] || (uEnd < 1e8 && ts > uEnd + arrive)) return P0();
+  vec4 A = aimAt(0.0);   // the caster now (aimAt takes seconds ago)
+  vec2 to = H.xy - A.xy;
+  float dl = length(to);
+  vec2 d = dl > 1e-3 ? to / dl : vec2(cos(A.z), sin(A.z)), nn = vec2(-d.y, d.x);
+  float tt = age * uLife;
+  // the contact: the near side of the body, spread across its width; up the body to a little over the stream
+  vec2 c = H.xy - d * (H.z + 0.25) + nn * (rnd(k, 121.0) * 2.0 - 1.0) * max(H.z, 0.3) * 0.85;
+  float h0 = 0.12 + rnd(k, 122.0) * (axisH(sh) + 0.2);
+  // thrown back and round the sides: an angle off straight back toward the caster, wide, so some wraps round the body
+  float a = 3.14159265 + (rnd(k, 123.0) * 2.0 - 1.0) * ${foam ? '1.3' : '2.0'};
+  vec2 dir = d * cos(a) + nn * sin(a);
+  float sp = ${foam ? '(0.9 + 1.8 * rnd(k, 124.0))' : '(2.2 + 4.0 * rnd(k, 124.0)) * (0.85 + 0.08 * uN)'};
+  float up = ${foam ? '(0.6 + 1.2 * rnd(k, 125.0))' : '(1.2 + 3.2 * rnd(k, 125.0)) * (0.85 + 0.08 * uN)'};
+  vec3 pos = vec3(c.x, uNoz.w + h0, c.y) + vec3(dir.x * sp, up, dir.y * sp) * tt - vec3(0.0, ${foam ? '3.0' : '7.5'} * tt * tt, 0.0);
+  if (pos.y < uNoz.w + 0.02) return P0();   // landed
+  Particle p = P0(); p.alive = true;
+  p.pos = pos;
+  ${foam
+    ? `p.size = (0.22 + 0.04 * uN) * (0.7 + 0.9 * age); p.stretch = 0.0; p.rot = (rnd(k, 126.0) - 0.5) * 3.0;
+  p.col = vec4(age, 1.0, 0.0, 1.0); p.data = vec4(rnd(k, 77.0), rnd(k, 78.0), 0.0, 0.0);`
+    : `p.size = 0.05 + 0.12 * pow(rnd(k, 127.0), 3.0); p.stretch = 0.06;
+  p.col = vec4(0.0, 0.0, 0.0, smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.7, 1.0, age)));`}
   return p;
 }`);
 
@@ -575,6 +620,9 @@ export class FireSpray {
   private body: FireBody;
   /** Water's body: a continuous sheet of water (water-sheet.ts); null for Fire and Cold. */
   private sheet: WaterSheet | null = null;
+  /** Water's splash targets (SPLASH's uHits, from SprayIn.hits): kept after a release, so the tail still splashes as it passes. */
+  private hits: { value: THREE.Vector4[] } | null = null;
+  private hitEnd: { value: number[] } | null = null;
   /** The flames as burning gas (?spray=gas), and the painted puffs and glow: both built, one drawn (switched live). */
   private gas: SprayGas;
   private flip: ParticleBatch[] = [];
@@ -625,6 +673,14 @@ export class FireSpray {
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
     add('core', CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
     add(water ? 'beads' : 'embers', water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? waterTravel : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
+    // the splash where the water hits (SPLASH): rates over every slot, so each hit gets its share
+    if (water) {
+      const hits = { value: Array.from({ length: SPLASH_SLOTS }, () => new THREE.Vector4()) };
+      const hitEnd = { value: new Array<number>(SPLASH_SLOTS).fill(1e9) };
+      this.hits = hits; this.hitEnd = hitEnd;
+      add('splashFoam', SPLASH(true), LOOK_PUFF_WATER, (n: number) => SPLASH_SLOTS * (26 + 5 * n), 0.36, 5, { uHits: hits, uHitEnd: hitEnd, uPuffFrom: { value: -1 } }, 11, WATER_K.k.uKSplash);
+      add('splash', SPLASH(false), LOOK_BEAD, (n: number) => SPLASH_SLOTS * (70 + 14 * n), 0.55, 5, { uHits: hits, uHitEnd: hitEnd }, 12, WATER_K.k.uKSplash);
+    }
     add('drift', DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
     this.fan.mesh.name = `${P}.fan`;
@@ -632,7 +688,9 @@ export class FireSpray {
   }
 
   /** Forget the channel being drawn (a lab running its cast again from the start: the next one starts on the same tick). */
-  reset(): void { this.rec = null; this.trail.clear(); }
+  reset(): void { this.rec = null; this.trail.clear(); this.clearHits(); }
+
+  private clearHits(): void { this.hits?.value.forEach((v) => v.set(0, 0, 0, 0)); this.hitEnd?.value.fill(1e9); }
 
   /** Particles drawn at most, all layers (the batches' caps). */
   get cap(): number { return this.layers.reduce((s, l) => s + l.b.spec.cap, 0); }
@@ -646,11 +704,19 @@ export class FireSpray {
     if (r && t < r.t0) { r = this.rec = null; this.trail.clear(); }
     if (spray) {
       const t0 = t - spray.age;
-      if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: spray.n }; }
+      if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: spray.n }; this.clearHits(); }
       r.last = t; r.n = spray.n;
       this.U.uHalf.value = spray.half; this.U.uRange.value = spray.range; this.U.uRb.value = spray.rb;
       // the channel's end isn't set on its first tick (it reads as the room's origin): never past the sim's range
       this.trail.record(t, { x: spray.x, z: spray.z, ang: spray.ang, reach: Math.min(spray.reach, spray.range) });
+      // each slot keeps the last place it was hit and when its body left the stream, so the water already thrown off
+      // it flies out its life
+      if (this.hits && this.hitEnd) {
+        const hv = this.hits.value, he = this.hitEnd.value;
+        for (let k = 0; k < SPLASH_SLOTS; k++) {
+          if (spray.hits[k * 4 + 3] > 0) { hv[k].fromArray(spray.hits, k * 4); he[k] = 1e9; } else if (hv[k].w > 0 && he[k] >= 1e9) he[k] = t - r.t0;
+        }
+      }
     } else if (r && r.end === Infinity) r.end = r.last;
     if (r && t > r.end + PHASE.linger + 0.2) { r = this.rec = null; }
     this.group.visible = !!r;

@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, SHAPES, T, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
+import { EARTH_TEX } from './earth-sheets';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 
 /** Plain Earth's ring (the Earthquake): Earth alone, on yourself. */
@@ -112,7 +113,7 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
  * crater after), uK.y how far (the crest's radius, the line's front, the star's reach), uK.z age (s), uK.w the seed.
  */
 const MARKS = /* glsl */ `
-uniform vec2 uC, uU; uniform vec4 uK; uniform float uN, uR, uCrest;
+uniform vec2 uC, uU; uniform vec4 uK; uniform float uN, uR, uCrest, uHasQuake; uniform sampler2D uQuake;
 float hash1(float x) { return fract(sin(x * 91.3 + uK.w) * 43758.5); }
 vec4 decal(vec3 wp) {
   vec2 d = wp.xz - uC; float rr = length(d), t = uK.z, run = uK.y;
@@ -124,11 +125,17 @@ vec4 decal(vec3 wp) {
     vec2 g = abs(fract(wp.xz / ${Q.tile.toFixed(2)}) - 0.5);
     float seam = smoothstep(0.38, 0.47, max(g.x, g.y));
     earth = exp(-pow((rr - run) / 0.45, 2.0)) * uCrest * (0.35 + 0.6 * seam);
-    // a few faint cracks left behind
-    float k = 6.0 + uN, th = atan(d.y, d.x), cell = floor((th / 6.2832 + 0.5) * k), f = (th / 6.2832 + 0.5) * k - cell;
-    float wob = (vnoise3(vec3(rr * 2.2, cell, uK.w)) - 0.5) * 0.18;
-    float w = (0.025 + 0.01 * uN) / max(rr, 0.3);
-    c = (1.0 - smoothstep(w, w + 0.02, abs(f - 0.5 - wob) / k * 6.2832)) * step(0.5, rr) * step(rr, run) * step(hash1(cell), 0.6) * 0.6;
+    // the cracks it leaves: one cell of the painted sheet (earth-quake.png), turned by the seed, sized to the reach,
+    // revealed as the crest passes
+    if (uHasQuake > 0.5) {
+      float turn = uK.w * 2.399, cs = cos(turn), sn = sin(turn);
+      vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) / (uR * 1.05);
+      if (max(abs(q.x), abs(q.y)) < 1.0) {
+        float cell = mod(uK.w, 4.0), cx = mod(cell, 2.0), cy = floor(cell / 2.0);
+        vec2 u = q * 0.5 + 0.5;
+        c = smoothstep(0.35, 0.7, texture(uQuake, vec2((cx + u.x) / 2.0, 1.0 - (cy + 1.0 - u.y) / 2.0)).r) * step(rr, run) * 0.85;
+      }
+    }
   } else if (uK.x < 1.5) {
     float along = dot(d, uU), across = dot(d, vec2(-uU.y, uU.x));
     if (along < -0.3 || along > run + 0.1 || abs(across) > 1.0) return vec4(0.0);
@@ -183,7 +190,7 @@ export class EarthGround {
       this.group.add(r.mesh, b.mesh, c.mesh);
     }
     for (let i = 0; i < 8; i++) {
-      const d = new GroundDecal({ look: MARKS, step: 0.25, order: -1, uniforms: { uC: { value: new THREE.Vector2() }, uU: { value: new THREE.Vector2(1, 0) }, uK: { value: new THREE.Vector4() }, uN: { value: 1 }, uR: { value: 1 }, uCrest: { value: 0 } } }, heightAt);
+      const d = new GroundDecal({ look: MARKS, step: 0.25, order: -1, uniforms: { uC: { value: new THREE.Vector2() }, uU: { value: new THREE.Vector2(1, 0) }, uK: { value: new THREE.Vector4() }, uN: { value: 1 }, uR: { value: 1 }, uCrest: { value: 0 }, uQuake: { value: EARTH_TEX.quake }, uHasQuake: { value: EARTH_TEX.quake ? 1 : 0 } } }, heightAt);
       this.marks.push(d); this.group.add(d.mesh);
     }
   }

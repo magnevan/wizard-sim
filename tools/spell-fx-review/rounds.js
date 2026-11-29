@@ -853,4 +853,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Earth, or move on to Water?',
   },
+  {
+    id: 'earth-4',
+    group: 'Earth',
+    topic: 'All casts',
+    tab: '3 · cracks, glyph, Bruise',
+    el: 'earth',
+    date: '2026-11-29',
+    title: 'Painted cracks for the quake, a geyser mark to pick, Bruise without the knockdown',
+    lead: 'Your notes on round earth-3: the burst kept; the quake’s ring great but its cracks “just some random lines”; the geyser’s effect good but its ground mark terrible; Bruise without the knockdown.',
+    items: [
+      { id: 'quake', title: 'The quake’s cracks, painted by Codex', text: 'You: “Maybe get some sprites from codex?”. Codex painted a mask sheet in the impact cracks’ format (four crack fields: a shattered plate, ring fractures, a spiderweb, a few deep faults; the sheet is the picture here). Each quake now leaves one of the four, turned by chance and sized to its reach, revealed as the crest passes, fading after a few seconds; the drawn lines are gone. Clips: three runes close (it picked the spiderweb), five runes at the game’s distance.', vid: ['e4-quake-12.mp4', 'e4-quake5-26.mp4'], img: ['earth-quake-cracks-1.jpg'], ask: 'Better? Any of the four to drop?' },
+      { id: 'glyph', title: 'The geyser’s warning mark: six variants', text: 'You: “ground glyph looks terrible. Get a few variants from codex?”. Six ideas for the mark on the bulging patch while it warns: 1 Split rim (the paving tears open round the edge, lips lifted). 2 Spiderweb (bold cracks across the bulge, dark earth in them). 3 Disturbed soil (the patch churned dark, clods rising). 4 Lifted tile edges (crooked raised paving, dark gaps). 5 Draining sand (a spiral funnel into the middle). 6 Dust jets (sandy dust puffing out of the seams round the rim). Not built yet: pick first. My pick: 2, since the quake’s new spiderweb cell could draw it and the bulge already tips its tiles, with 6’s dust jets for the last moments.', img: ['earth-geyser-glyph-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'bruise', title: 'Bruise: no knockdown', text: 'You: “Lets not have it knock you down, just do some dmg”. The rule changed in the game (an Earth hit on yourself no longer knocks you down; every other Earth hit still does; in rules C and D and the decision log). The stone fist hits and you stay on your feet.', vid: ['e4-bruise-7.mp4'], ask: 'Good?' },
+    ],
+    general: 'Anything else about Earth?',
+  },
 ];

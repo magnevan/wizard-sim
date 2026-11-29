@@ -211,7 +211,7 @@
     // D: a plain dispel (the user, 2026-11-28): no sting, no regen. Opening yourself is the Arcane aura now.
     arcane: ['Dispel', 'strips the magic held on {w} by amount, buffs and hostile effects alike (wards, auras, Haste, imbues); it doesn\'t dry {w} or put out flames'],
     steam: ['Steam', 'scalds {w}, but the mist hides {w} from enemies that aim'],
-    earth: ['Bruise', 'hits {w} like a thrown rock'],
+    earth: ['Bruise', 'hits {w} like a thrown rock, without knocking {w} down'],
     fire: ['Burn', 'sets {w} alight and dries {w} off'],
     ice: ['Impale', 'stabs {w} with ice (it hurts) and puts out burning; if {w} were already wet, it freezes {w} solid'],
   };

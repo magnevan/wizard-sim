@@ -439,7 +439,7 @@ export function selfHit(w: World, i: number, spec: SpellSpec): void {
   SELF_TMP.set(c); SELF_TMP[EL.life - 1] = 0; SELF_TMP[EL.arcane - 1] = 0;
   let any = false;
   for (let k = 0; k < N_EL; k++) if (SELF_TMP[k]) any = true;
-  if (any) hitEvent(w, i, applyHit(w, i, SELF_TMP, 0, { scale: 0.6, heal: false, scald: spec.scald, freeze: spec.freeze, source: i, dirX: 0, dirY: 0, push: 0 }), spec.look);
+  if (any) hitEvent(w, i, applyHit(w, i, SELF_TMP, 0, { scale: 0.6, heal: false, scald: spec.scald, freeze: spec.freeze, source: i, dirX: 0, dirY: 0, push: 0, down: false }), spec.look);
 }
 
 // ---- lightning ---------------------------------------------------------------------------------

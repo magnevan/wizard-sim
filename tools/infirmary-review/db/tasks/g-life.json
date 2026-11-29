@@ -1,12 +1,12 @@
 {
- "title": "Life arrives: the first cast",
- "body": "On the well's last cut it relights faintly and Life spills into you: its own moment (a short animation, the HUD's first rune lights), runeMax rises from 0 to Life's pool. The well comes back weak and needs time to regenerate (your note), which is why you still heal by hand. The text in tutorial-text.ts stays neutral: the lore is yours.",
- "kind": "build",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:03.822Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "well"
+  "area": "play",
+  "body": "On the well's last cut it relights faintly and Life spills into you: its own moment (a short animation, the HUD's first rune lights), runeMax rises from 0 to Life's pool. The well comes back weak and needs time to regenerate (your note), which is why you still heal by hand. The text in tutorial-text.ts stays neutral: the lore is yours.",
+  "by": "claude",
+  "created": "2026-11-29T00:37:03.822Z",
+  "evidence": [],
+  "kind": "build",
+  "notes": [],
+  "status": "open",
+  "title": "Life arrives: the first cast",
+  "zone": "well"
 }

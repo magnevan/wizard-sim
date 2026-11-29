@@ -1,12 +1,12 @@
 {
- "title": "Co-op: split the work, heal each other",
- "body": "Two players: one cuts while the other heals the cutter, then both take the cots. Nothing special to build if the thorns hurt and heals reach allies; check it in a two-player run.",
- "kind": "idea",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:04.466Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "whole"
+  "area": "play",
+  "body": "Two players: one cuts while the other heals the cutter, then both take the cots. Nothing special to build if the thorns hurt and heals reach allies; check it in a two-player run.",
+  "by": "claude",
+  "created": "2026-11-29T00:37:04.466Z",
+  "evidence": [],
+  "kind": "idea",
+  "notes": [],
+  "status": "open",
+  "title": "Co-op: split the work, heal each other",
+  "zone": "whole"
 }

@@ -1,12 +1,12 @@
 {
- "title": "Show how to heal",
- "body": "The heal's combination on screen near the first patient and on yourself after the first thorn, at your own pace; gone once you have healed twice. Words neutral (tutorial-text.ts).",
- "kind": "build",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:04.197Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "forecourt"
+  "area": "play",
+  "body": "The heal's combination on screen near the first patient and on yourself after the first thorn, at your own pace; gone once you have healed twice. Words neutral (tutorial-text.ts).",
+  "by": "claude",
+  "created": "2026-11-29T00:37:04.197Z",
+  "evidence": [],
+  "kind": "build",
+  "notes": [],
+  "status": "open",
+  "title": "Show how to heal",
+  "zone": "forecourt"
 }

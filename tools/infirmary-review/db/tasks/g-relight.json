@@ -1,12 +1,12 @@
 {
- "title": "Lines relight one by one",
- "body": "Each glyph line clear of vines relights from the well outward (setGlyphState, fading along it), and what it feeds wakes: the greenhouse, each pair of tents' healing station and bed emitters, the purifier, the fields, the road out.",
- "kind": "build",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:03.954Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "whole"
+  "area": "play",
+  "body": "Each glyph line clear of vines relights from the well outward (setGlyphState, fading along it), and what it feeds wakes: the greenhouse, each pair of tents' healing station and bed emitters, the purifier, the fields, the road out.",
+  "by": "claude",
+  "created": "2026-11-29T00:37:03.954Z",
+  "evidence": [],
+  "kind": "build",
+  "notes": [],
+  "status": "open",
+  "title": "Lines relight one by one",
+  "zone": "whole"
 }

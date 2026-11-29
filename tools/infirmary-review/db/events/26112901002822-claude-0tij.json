@@ -1,0 +1,10 @@
+{
+ "at": "2026-11-29T01:00:28.221Z",
+ "by": "claude",
+ "task": "t-fields",
+ "note": "Kept as is for now (rv-5); left open for the dirt dive (docs/threads/dirt-look.md).",
+ "set": {
+  "seen": "2026-11-29T01:00:28.219Z",
+  "status": "open"
+ }
+}

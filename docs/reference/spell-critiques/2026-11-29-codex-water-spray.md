@@ -562,3 +562,21 @@ The opacity change helped substantially. I would keep the dense blue body and th
 **What looks broken:** the advancing front at **0.3 s** still has a conspicuously straight, almost vertical cutoff. The narrow rounding region and broad front fade leave a visible “trimmed mesh” face. On release, around **1.37 s**, the departing tail briefly exposes a similar straight edge. These are localized silhouette artifacts; the early-release jump itself is not evident in the supplied sequence.
 
 Also, the vertex displacement still contains a periodic sine wave despite the comment describing irregular ridges. I would leave it alone for this pass: at its current amplitude, it is much less distracting than the texture scale and the clean boundaries.
+
+## An independent review (Claude Opus, no context), after iteration 3
+
+The user: "spawn an independent opus agent to review the visual? Try to not give too many instructions that may bias it". It was told only that this is a water spray from a character's hands in a stylised 3D game seen from above, and given the game-distance, close, motion and far frames plus Magicka 2's spray as "a reference the designer likes". No scores, critiques or code.
+
+**About 5/10.** It reads as "a blue cone attack" in play, but not yet as water: up close more like ice, frost breath or a tarp on the floor.
+
+- **Works:** the far silhouette (narrow at the hands, a broad front) reads at a glance; the cast's growth from the hands; its width is close to the reference.
+- **Doesn't:**
+  1. The surface pattern reads as ice: white blotches like crushed ice or camouflage, nothing running along the flow.
+  2. Flat and stuck to the floor: no height, arc or thickness, no shadow or darkening under it.
+  3. Too uniform and pale: no saturated core from the hands, no deeper blue for depth.
+  4. Hard edges: the round front reads as a tongue or slab; real spray comes apart at the far end.
+  5. Nothing happens where it hits: no splash or foam on the goblins.
+  6. The droplets look like stickers: invisible far out, separate little circles up close.
+  7. The release slides forward as one slab; the last water should fall short, scatter and splash.
+- **Against the reference:** it wins on value contrast and direction (a bright saturated core, a glowing source, flow along the axis, a foamy dissolving front), not detail: "It reads as pressure, while ours reads as a surface".
+- **Its order of changes:** streaks and highlights along the flow with a brighter, saturated core line from the hands; a front that dissolves into foam and mist; splash and foam where it hits; more colour range (deeper blue, white only on foam and crests); on release, leftover water falling and scattering.

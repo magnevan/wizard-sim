@@ -46,11 +46,11 @@
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, KIND, KEYED_EL, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, KIND, KEYED_EL, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
-import { demoInput, parseDemo, type Demo } from '../../demo';
+import { PERIOD, demoInput, parseDemo, type Demo } from '../../demo';
 import { setupStage } from '../kit-render';
 import { Spells3D } from '../../view3d/spells3d';
 import { Bodies3D } from '../../view3d/bodies';
@@ -67,20 +67,29 @@ exposeKnobs();
 
 const q = new URLSearchParams(location.search);
 const T_AT = q.has('t') ? Number(q.get('t')) : null;
-const HIT = q.get('hit') === '1';
-const VIEW_H = Number(q.get('view') ?? 16);
-const SCENE = q.get('scene') ?? 'crowd';
+// (let: the Studio changes these live, setContext below)
+let HIT = q.get('hit') === '1';
+let VIEW_H = Number(q.get('view') ?? 16);
+let SCENE = q.get('scene') ?? 'crowd';
 const ALL_FIRE = q.get('standins') === 'all';
 const IMPACT = q.get('impact') === 'b' ? 'b' : 'a';
-const SWEEP = q.get('sweep') === '1', UNDYING = q.get('undying') === '1', BURN = q.get('burn') === '1';
+let SWEEP = q.get('sweep') === '1', UNDYING = q.get('undying') === '1';
+const BURN = q.get('burn') === '1';
 /** ?sweep=1: the aim swings this far either way (rad), this fast (rad/s of the sine), from the cast on. */
 const SWEEP_AMP = 0.55, SWEEP_RATE = 2.4;
-const MOVE = q.get('move') === '1';
+let MOVE = q.get('move') === '1';
 /** ?once=1: after the cast goes off, seat 0 does nothing more (the demo would cast again), so a floor can burn out. */
 const ONCE = q.get('once') === '1';
 const CLIP = q.get('clip') === '1';
 /** ?studio=1: the VFX Studio's panel beside the live cast (studio.ts). */
 const STUDIO = q.get('studio') === '1';
+/**
+ * The Studio casts once (the demo's cycle would cast again at PERIOD) and holds a held cast's button HOLD s: null as the
+ * demo holds it, Infinity never let go (a channel's steady state).
+ */
+let HOLD: number | null = null;
+/** The button a held cast keeps down. */
+const HELD_BTN: Record<string, number> = { force: BTN.force, place: BTN.area, drag: BTN.area, heavy: BTN.force, channel: BTN.area, block: BTN.self };
 const COLS = Math.max(1, Number(q.get('cols') ?? 4) | 0);
 const [TW, TH] = (q.get('tile') ?? '480x300').split('x').map(Number);
 
@@ -227,6 +236,12 @@ const inputs = (w: World, k: number, d: Demo, walkFrom = Infinity) => Array.from
   if (p !== 0) return NO_INPUT;
   if (ONCE && k > sweepFrom + 2) return NO_INPUT;
   let i = demoInput(w, k, 0, d);
+  if (STUDIO && !d.seq) {
+    // once: past the demo's first cycle only the aim (and a held button) carries on
+    const go = 10 + d.els.length * 6, held = HELD_BTN[d.cast];
+    if (k >= PERIOD) i = demoInput(w, PERIOD - 1, 0, d);
+    if (held !== undefined && HOLD !== null && k >= go) i = { ...i, buttons: k - go < HOLD * 60 ? held : 0 };
+  }
   if (MOVE && k >= walkFrom) i = { ...i, moveX: 127 };
   if (!SWEEP || k < sweepFrom) return i;
   const a = SWEEP_AMP * Math.sin(((k - sweepFrom) / 60) * SWEEP_RATE), c = Math.cos(a), s = Math.sin(a), ax = i.aimX * AIM_UNIT, ay = i.aimY * AIM_UNIT;
@@ -374,15 +389,25 @@ if (SHEET) {
   lab.__seek(shownT);
 } else {
   // live: the cast loops; the effects' clock is the sim's
-  const r = recipes[0], LOOP = 240;
+  let r = recipes[0];
+  /** The loop (ticks from the cast): 4 s, or in the Studio a held cast's hold and 2.5 s after it (8 s when never let go). */
+  const loopLen = (): number => Math.round(60 * (!STUDIO || HOLD === null ? 4 : HOLD === Infinity ? 8 : HOLD + 2.5));
   let run = runTo({ ...r, t: -99 }), tick = 0, last = performance.now(), acc = 0, frames = 0;
+  /** The cast run again from the start to the moment shown (after a change of what's cast or how). */
+  const rerun = (): void => {
+    const t = (tick - run.t0) / 60;
+    scene.remove(run.bodies.group);
+    run = runTo({ ...r, t: -99 });
+    stepTo(run, r.demo, Math.max(0, run.t0 + Math.round(t * 60)));
+    tick = run.next; acc = 0;
+  };
   // the Studio (?studio=1): pause, speed, loop and seek on the sim's clock; a seek back runs the cast again from the start
   let studio: Studio | null = null;
   if (STUDIO) {
     studio = mountStudio({
-      t: () => (tick - run.t0) / 60, tMin: -run.t0 / 60, tMax: LOOP / 60,
+      t: () => (tick - run.t0) / 60, tMin: () => -run.t0 / 60, tMax: () => loopLen() / 60,
       seek: (t) => {
-        const end = Math.max(0, Math.min(run.t0 + LOOP, run.t0 + Math.round(t * 60)));
+        const end = Math.max(0, Math.min(run.t0 + loopLen(), run.t0 + Math.round(t * 60)));
         if (end < run.next) { scene.remove(run.bodies.group); run = runTo({ ...r, t: (end - run.t0) / 60 }); } else stepTo(run, r.demo, end);
         tick = run.next; acc = 0;
       },
@@ -391,6 +416,23 @@ if (SHEET) {
       canvas: renderer.domElement,
       layers: spells.stage.scene,
       floors: FLOORS, floor: () => floorNow, setFloor,
+      hold: () => HOLD,
+      setHold: (s) => { HOLD = s; rerun(); },
+      presets: GROUPS,
+      elements: [...new Set<string>(rules.ALL)],
+      context: (k) => q.get(k),
+      // what's cast and how, changed live: the URL kept in step (a reload shows the same), the cast run again to the moment
+      setContext: (c) => {
+        for (const [k, v] of Object.entries(c)) { if (v === null || v === '') q.delete(k); else q.set(k, v); }
+        history.replaceState(null, '', `${location.pathname}?${q}`);
+        HIT = q.get('hit') === '1'; hitPts.visible = HIT;
+        SWEEP = q.get('sweep') === '1'; MOVE = q.get('move') === '1'; UNDYING = q.get('undying') === '1';
+        SCENE = q.get('scene') ?? 'crowd'; VIEW_H = Number(q.get('view') ?? 16);
+        const nr = recipe(q.get('spell') ?? 'water,water,water/force', 0.4);
+        if (!nr) return false;
+        r = nr; rerun();
+        return true;
+      },
       stats: () => `${renderer.info.render.calls} draw calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles · ${vfxMs.toFixed(1)} ms a frame`,
     });
   }
@@ -401,7 +443,7 @@ if (SHEET) {
     if (!studio?.paused) acc += dt * (studio?.speed ?? 1);
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
-      if (tick >= run.t0 + LOOP) {
+      if (tick >= run.t0 + loopLen()) {
         if (studio && !studio.loop) { studio.paused = true; acc = 0; break; }
         scene.remove(run.bodies.group); run = runTo({ ...r, t: -99 }); tick = 0;
       }

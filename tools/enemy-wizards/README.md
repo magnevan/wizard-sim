@@ -19,3 +19,7 @@ One self-contained `index.html`. The stage is an illustration, not the sim.
   - `q-6-difficulty`: `tier-step` (rec) | `slider`
   - `q-7-named`: `yes` (rec) | `generic`
   - `general`: {note}
+
+## Feedback (artifact db)
+
+the Enemy Wizards page, the spec for enemy casters (`explorations/2026-11-14-enemy-wizards.md`) with a scrubbable duel timeline. One `index.html`. Marks are in its db collection `ratings` (`play-<id>`, `rule-<id>`: {mark: yes/maybe/no, note}), answers in `answers` (`q-1-tell`, `q-2-reads`, `q-3-selfharm`, `q-4-engine`, `q-5-first`, `q-6-difficulty`, `q-7-named`, `general`: {choice, note}).

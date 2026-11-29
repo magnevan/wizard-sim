@@ -16,3 +16,7 @@ python tools/magicka-study/compare.py <our parts sheet> <atlas dir> <out.png>   
 - `lzx.py`: an LZX decoder for `.xnb` payloads. `tex.py`: a Texture2D or Texture3D `.xnb` to PNG; pass `zslow` for the particle atlases (the default `zfast` scrambles them).
 - `sheets.py`: one sheet per effect: a row per emitter with its numbers, the cell's frames, and the particle's life at six moments on our floor colour. Edit `EFFECTS` for another element.
 - `compare.py`: our Codex parts sheet beside the Magicka cells doing the same jobs. Edit `ROWS`.
+
+## From tools/CLAUDE.md
+
+study sheets read from the installed Magicka 1's effect files (emitters, flipbook cells, each particle's life); output stays in the gitignored `.reference/magicka-study/` and on the review page only. See its README.

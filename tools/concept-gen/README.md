@@ -174,3 +174,7 @@ Four idea sheets (`prompts/2026-11-29-water/`): the spray with the burst, the Sp
 
 - An earlier sheet (Earth's) as the style reference kept the camera, the court and the toon look consistent across elements, better than a frame of the game alone.
 - Naming the palette and what to avoid in positive terms ("clear, fresh, heavy liquid: white foam, pale aqua, deeper teal") moved Water off the stand-ins' purple.
+
+## From tools/CLAUDE.md
+
+concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.

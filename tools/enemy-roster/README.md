@@ -19,3 +19,7 @@ A rateable page for `docs/explorations/2026-11-14-enemies-and-ai.md`. It shows w
   - `general`: {note}
 
 Read them with the ArtifactData tool (`list` on `ratings` and `answers`), then fold them into the docs: a follow-up exploration and entries in `docs/decisions/`.
+
+## Feedback (artifact db)
+
+the Enemy Roster, candidate enemies from Magicka 1 and 2 and the enemy and companion AI plan (`explorations/2026-11-14-enemies-and-ai.md`). One `index.html`. Marks are in its db collection `ratings` (`en-<id>`: {mark: build/maybe/cut, note}; `ai-<id>`: {mark: yes/maybe/no, note}), answers in `answers` (`q-1-first`, `q-2-casters`, `q-3-tokens`, `q-4-panic`, `q-5-who`, `q-6-orders`, `q-7-rules`, `general`: {choice, note}).

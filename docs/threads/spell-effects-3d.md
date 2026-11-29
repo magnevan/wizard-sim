@@ -95,6 +95,7 @@ This replaces the shape-first order ("every other family in batches: sprays, bea
 The user on `arcane-7`: "looks good, lets keep going". Arcane's pass is closed for now (the charge waits for spell-rules-d to hold an Area cast; disruption on a hit waits for D's registry of held magic).
 
 - [ ] **Earth, first pass (round `earth-1`):** rule set D keeps Earth's casts (the Rock's full charge only gets longer with runes), so this is the other four casts built from the Rock's parts in `fx/earth-ground.ts` (owned by `EarthFx`, sharing its shake and rewind): the Earthquake (slabs heaving behind a front thrown out under drag, chips, a dust ring, radial cracks, a shake), the Stone burst (the same along the line: a jagged crack with branches, a dust ribbon), the Geyser (a rumble over the fuse: a star of cracks growing, grit hopping; then stone thrown high, the rim heaving, a dust column, a crater) and Bruise (chips and a dust ring at the caster). Stand-ins skip them (`earthGround`). Open: the slabs are dark stone, not the floor's colour; the big goblin's knockdown (#25).
+- [ ] **Earth concepts (round `earth-2`):** the user: "concept art first?" (the work order's step, skipped for the first passes). Codex drew six ideas each for the Earthquake, the Geyser (warning then eruption) and the Stone burst with Bruise (`tools/concept-gen/prompts/2026-11-29-earth/`). Every sheet breaks the floor as floor-coloured paving with dark seams and sandy dust. My picks on the page: the quake 1 into 2, the geyser 1, the burst 1, Bruise 4.
 
 ### Phase 1.2: Cold (started 2026-11-28)
 

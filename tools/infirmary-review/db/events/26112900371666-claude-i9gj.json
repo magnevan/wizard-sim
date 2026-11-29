@@ -1,0 +1,10 @@
+{
+ "at": "2026-11-29T00:37:16.668Z",
+ "by": "claude",
+ "task": "g-q-cut",
+ "set": {
+  "status": "waiting",
+  "waitingOn": "user",
+  "waitingFor": "your pick (mine is in the task)"
+ }
+}

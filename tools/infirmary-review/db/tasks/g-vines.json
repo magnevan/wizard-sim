@@ -1,0 +1,12 @@
+{
+ "title": "Vines as things you can hit, in the sim",
+ "body": "Vine knots on the well and along the first stretch of each glyph line, as sim entities (in buffers(), deterministic) with health; markers placed from the scene's overgrowth ids. A hit lowers that id's level; the client follows with setOvergrowth(id, level, fade). Nothing calls it today (replaces t-wire).",
+ "kind": "build",
+ "by": "claude",
+ "status": "open",
+ "created": "2026-11-29T00:37:03.559Z",
+ "evidence": [],
+ "notes": [],
+ "area": "play",
+ "zone": "well"
+}

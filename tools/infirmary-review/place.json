@@ -115,6 +115,37 @@
  ],
  "decisions": [
   {
+   "id": "rv-5",
+   "area": "ground",
+   "title": "Have a look: the fields' worked earth, and the gameplay list",
+   "html": "<ol><li><b>The fields' earth</b> (your rv-4 note: the ground didn't look worked). Now a ridge of darker turned earth under every crop row with furrows between, bare hoed rows at each field's ends, lumpy clods. The pairs are 1:1: same camera, nothing else changed between before (left) and after (right). Does it read as worked now?</li><li><b>A refined render</b> of the fields, like the grass had: Codex repainted our frame as a target (third picture, right). What it has that we don't yet: crumbly earth with thin dark furrow lines, a grassy headland with tall tufts round each field, trodden paths between them. Is that the look to chase? If yes I'll do those three next.</li><li><b>Gameplay</b>: the new Gameplay tab lists the stop beat by beat, each beat a task (<code>g-*</code>). Five questions decide the order and are on your move, each with my pick in the task. Anything missing from the list?</li></ol>",
+   "figures": [
+    {
+     "src": "img/fields-worked-wide.jpg",
+     "cap": "1: the fields, before (left) and after (right), the game camera"
+    },
+    {
+     "src": "img/fields-worked-close.jpg",
+     "cap": "1: closer, before and after"
+    },
+    {
+     "src": "img/fields-target.jpg",
+     "cap": "2: ours now (left) and the Codex paint-over as the target (right)"
+    }
+   ],
+   "rec": "My view: the earth reads as worked now, but it's still smoother and plainer than the paint-over. The headland tufts and the paths between fields would close most of the gap.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
+    }
+   ]
+  },
+  {
    "id": "rv-4",
    "area": "ground",
    "title": "Have a look: birches, wisteria, shrubs and fields",
@@ -1612,6 +1643,23 @@
      ]
     }
    ]
+  },
+  {
+   "id": "play",
+   "label": "Gameplay",
+   "subs": [
+    {
+     "id": "plan",
+     "label": "The stop, beat by beat",
+     "at": "2026-11-29",
+     "sections": [
+      {
+       "title": "What happens here",
+       "file": "rounds/play-plan.html"
+      }
+     ]
+    }
+   ]
   }
  ],
  "log": [
@@ -1654,6 +1702,11 @@
    "at": "2026-11-27",
    "title": "Round 15: birches, wisteria, shrubs, fields",
    "html": "<p>New options in <code>foliage.ts</code>: a birch's bark texture and limbs, <code>spread</code>, <code>squash</code> and <code>hang</code> on trees (the wisteria), <code>sprigs</code> on bushes; fields' soil a ragged flat patch (<code>kit-render.ts</code>), ragged row ends, an uneven wheat. Asked in rv-4.</p>"
+  },
+  {
+   "at": "2026-11-29",
+   "title": "Round 16: worked fields; the gameplay list",
+   "html": "<p>The grass branch merged in again (foot and edge grass, weather). The fields' earth is worked: <code>soilRidges</code> in <code>kit-render.ts</code> hills a ridge under each crop row, darker soil, bare hoed rows at the ends. A Codex paint-over of the fields as the target. The Gameplay tab and sixteen <code>g-*</code> tasks, five of them questions for you. Asked in rv-5.</p><figure><img src=\"img/fields-worked-wide.jpg\" alt=\"Fields before and after\"><figcaption>Before and after</figcaption></figure>"
   }
  ],
  "board": {
@@ -1718,9 +1771,9 @@
       "#ground"
      ],
      "dressing": [
-      "started",
-      "camp, foliage, vines",
-      "#ground"
+      "review",
+      "camp, foliage, vines; the fields in rv-5",
+      "#decision-rv-5"
      ],
      "beauty": [
       "later",

@@ -1,6 +1,6 @@
 # The infirmary on the kit
 
-Status: active 2026-11-27; the healing devices and the triage dressing in place, the grass merged in; next the polish tasks on the board and the beauty check · Last touched: 2026-11-27
+Status: active 2026-11-29; the grass branch merged again, the fields' earth worked, gameplay tasks on the page; next the five gameplay questions, then the gameplay build · Last touched: 2026-11-29
 Record: [the read](../campaign/01-opening/infirmary-read.md) (stages 0 to 3: plan D rev 9, flow 8/10, sense 9/10) · plan: `tools/place-plans/plans/inf-d.py` · scene: `tools/kit/scenes/infirmary.scene.json` · [building it on the kit](../campaign/making-a-place.md#building-it-on-the-kit) (the steps) · [the opening thread](opening.md) · [the courtyard on the kit](kit-courtyard.md) (the first place built this way)
 
 ## Where it stands
@@ -13,6 +13,7 @@ Branch `worktree-infirmary-kit`.
 
 **Resume here.** The page moved to the template's v2 on 2026-11-27 ([the place review thread](place-review.md)): the live to-do list is its db `tasks` (Now and Tasks tabs of [The Infirmary on the Kit](https://claude.ai/artifact/9xpg4f5Ye54kgLyGKrMEvA)); work it by [the loop](../../tools/place-review/README.md#the-loop-every-session-on-a-place): read `answers` and `tasks` first, answer what's on Claude's move. The branch is `worktree-infirmary-kit` (not merged; `q-merge` asks when).
 
+- [ ] **Gameplay** (2026-11-29, the user: "our todo list doesn't have any tasks for the actual gameplay"): the stop beat by beat on the page's Gameplay tab (`rounds/play-plan.html`), tasks `g-*` in its db. Five questions on the user's move first (`g-q-order`, `g-q-fight`, `g-q-patients`, `g-q-cut`, `g-q-exit`); then the build: vines in the sim, Life at the well's last cut, the wounded, the relighting lines, the road out.
 - [ ] **Glyph lines dark till the fix**: the well's crystal is now dark while choked (`coreGlow`, the user's `q-crystal` answer), but the glyph lines still glow at full. Dimming them is the game session's `setGlyphState` (below); a scene `state: dim` could preview it.
 - [ ] **Polish tasks with evidence** (on the board): the beach's sea-wall balustrade along the water; birch bark; the wisteria tree should hang; vines on the middle cove cliff; the fields' brightness and hard edges; lumpy shrubs; the road out's broken paving.
 - [ ] **Beauty check** at the end, with a Codex second opinion.
@@ -21,6 +22,8 @@ Branch `worktree-infirmary-kit`.
 How the scene is made: `python tools/kit/trace_plan.py inf-h infirmary` re-traces plan H (`tools/place-plans/plans/inf-h.py`) with `FIXES['infirmary']` in `trace_plan.py` (every hand edit lives there: the cove, flights, set pieces, props, glyph paths, markers), then `compile.py infirmary`, `room.py infirmary`, and `npm run content:build` in `game/`. Renders: `npm run dev -w @wizard-sim/client -- --port 5197` in `game/`, then `/__map/view?name=infirmary&cam=game&x=..&y=..&r=..` (`&grow=0..1` for the vines, `&t=` for smoke). Meshy spent this session: 330 credits (1,134 left; they expire 2026-12-16).
 
 ## Done
+
+- 2026-11-29: `worktree-grass-look` fast-forwarded in (foot and edge grass, weather knobs). The user's rv-4: foliage good; the fields' ground didn't look worked. Now it does: darker turned earth, a ridge under each crop row with furrows between, bare hoed rows at each field's ends, clods (`soilRidges` in `kit-render.ts`; soil 10.4 × 6.8 m in `kit.json`). A Codex paint-over of the fields as the target (`docs/reference/infirmary-kit/fields/`). Gameplay tasks filed (above).
 
 - 2026-11-27: the triage sheet b on meshy.ai (35 credits, the eight props apart at the first try: wide gaps work; 95 credits this session), split by `split_sheet.py` (`kit-src/infirmary/triage-parts/`), fitted at 1.8x as `dress.buckets`, `washstand`, `camp-stool`, `supply-table`, `instrument-tray`, `potion-chest`, `lantern-post` (3.2 m, as the road lamps), `cloak-stand`; sixteen placed round the tents and stretchers (`triage-*` in `FIXES['infirmary']`). A new kit piece needs the dev server restarted: the editor's hidden page keeps the kit.json it loaded.
 

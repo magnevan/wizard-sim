@@ -935,7 +935,6 @@ const PLANT_PARTS: Record<string, Recipe> = {
   'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, blooms: ['pink', 'white', 'lilac'] },
   'plant-blossom': { kind: 'bush', r: 0.42, pal: ['green', 'gold'], bloom: { pal: 'pink', amount: 0.8 } },
 };
-/** Grow a recipe into g at height y0 (u): a stone trough of its `box` first, if it has one, then the plant on its soil. */
 /**
  * A field's bare earth (w by d m) lying flat on the ground at y0, its outline ragged: the lawn creeps in and the
  * worked earth spills out in an uneven line, round corners, never a ruler edge (t-fields 2026-11-27: the soil was a
@@ -956,16 +955,62 @@ function soilPatch(w: number, d: number, seed: number, y0: number): THREE.Mesh {
     pts.push(new THREE.Vector2(x + nx * wob, -(z + nz * wob)));
   }
   const geo = new THREE.ShapeGeometry(new THREE.Shape(pts)); geo.rotateX(-Math.PI / 2);
-  const mat = (TEX.dirt ?? FLOOR.dirt) as THREE.MeshStandardMaterial;
-  const m = new THREE.Mesh(geo, soilMat ??= Object.assign(mat.clone(), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  if (TEX.dirt) { soilMat.onBeforeCompile = TEX.dirt.onBeforeCompile; soilMat.customProgramCacheKey = TEX.dirt.customProgramCacheKey; }
+  const m = new THREE.Mesh(geo, soilMat ??= soilMaterial(false));
   m.position.y = y0 + yOf(0.01); m.receiveShadow = true;
   return m;
 }
-let soilMat: THREE.MeshStandardMaterial | undefined;
+/** Turned earth: darker and browner than a path's packed dirt (rv-4 2026-11-27: "it doesn't look like the ground they're sitting in is worked at all"). */
+function soilMaterial(ridged: boolean): THREE.MeshStandardMaterial {
+  const base = (TEX.dirt ?? FLOOR.dirt) as THREE.MeshStandardMaterial;
+  const m = base.clone();
+  if (ridged) m.vertexColors = true; else { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
+  if (TEX.dirt) { m.onBeforeCompile = TEX.dirt.onBeforeCompile; m.customProgramCacheKey = TEX.dirt.customProgramCacheKey; }
+  m.color.copy(base.color).multiply(new THREE.Color(0.4, 0.36, 0.35));
+  return m;
+}
+/**
+ * A field's ridges: one hilled row of earth under each crop row (the rows of `field` in foliage.ts, at the same gap),
+ * furrows between, so the ground reads as worked. Each ridge runs nearly the soil's width with uneven ends, wobbles a
+ * little, and is shaded light on its crest and dark at its foot so it reads from the steep game camera.
+ */
+function soilRidges(recipe: Recipe & { soil?: [number, number] }, seed: number, y0: number): THREE.Mesh | null {
+  if (recipe.kind !== 'field' || !recipe.soil) return null;
+  const crop = recipe.crop ?? 'wheat', gap = recipe.row ?? (crop === 'greens' ? 0.8 : 1.0), r = seeded(seed, 31);
+  const [sw, sd] = recipe.soil, H = 0.2, half = gap * 0.36, across = 8, pos: number[] = [], col: number[] = [], idx: number[] = [];
+  // in step with the crop rows, and on past them over the whole soil: bare turned rows at the field's ends
+  const z0 = -recipe.d / 2 + gap / 2 - Math.floor((sd - recipe.d) / 2 / gap) * gap;
+  for (let z = z0; z <= sd / 2 - gap / 2; z += gap) {
+    const xa = -sw / 2 + 0.2 + r() * 0.35, xb = sw / 2 - 0.2 - r() * 0.35, n = Math.max(4, Math.round((xb - xa) / 0.3)), base = pos.length / 3;
+    let wob = 0, lump = 0;
+    for (let i = 0; i <= n; i++) {
+      const x = xa + ((xb - xa) * i) / n, end = Math.min(1, (x - xa) / 0.45, (xb - x) / 0.45);
+      wob = wob * 0.7 + (r() - 0.5) * 0.05; lump = lump * 0.6 + (r() - 0.5) * 0.35;
+      const h = H * (0.85 + lump * 0.5) * (end * end * (3 - 2 * end));
+      for (let j = 0; j <= across; j++) {
+        const t = (j / across) * 2 - 1, p = (Math.cos(t * Math.PI) + 1) / 2;   // 0 at the furrow, 1 on the crest
+        const clod = (r() - 0.5) * 0.045 * end;   // turned earth is lumpy: clods, not a smooth bead
+        pos.push(yOf(x + (r() - 0.5) * 0.08), yOf(Math.max(0, h * p + clod) + 0.012), yOf(z + wob + t * half * (0.9 + 0.1 * end)));
+        const c = (0.5 + 0.6 * p * (0.6 + 0.4 * end)) * (0.9 + r() * 0.2);   // the crest catches the light, the furrow stays dark
+        col.push(c, c * 0.97, c * 0.93);
+      }
+      if (i) for (let j = 0; j < across; j++) {
+        const a = base + (i - 1) * (across + 1) + j, b = a + across + 1;
+        idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, ridgeMat ??= soilMaterial(true));
+  m.position.y = y0; m.receiveShadow = true; m.castShadow = true;
+  return m;
+}
+let soilMat: THREE.MeshStandardMaterial | undefined, ridgeMat: THREE.MeshStandardMaterial | undefined;
+/** Grow a recipe into g at height y0 (u): a stone trough of its `box` first, if it has one, then the plant on its soil. */
 function growInto(g: THREE.Group, recipe: Recipe & { box?: [number, number, number]; soil?: [number, number] }, seed: number, y0: number): THREE.Group {
   let y = y0;
-  if (recipe.soil) g.add(soilPatch(recipe.soil[0], recipe.soil[1], seed, y0));
+  if (recipe.soil) { g.add(soilPatch(recipe.soil[0], recipe.soil[1], seed, y0)); const rid = soilRidges(recipe, seed, y0); if (rid) g.add(rid); }
   if (recipe.box) {
     const [bw, bd, bh] = recipe.box.map(yOf), stone = TEX['smooth-stone'] ?? PROP.stone, lip = yOf(0.04);
     box(g, stone, -bw / 2, bw / 2, y0, y0 + bh, -bd / 2, bd / 2);

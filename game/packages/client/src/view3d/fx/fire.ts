@@ -94,7 +94,43 @@ float fanW(vec4 A, float s) { return dropW(uNoz.x + s * max(A.w - uNoz.x, 0.0));
 const WATER_K = knobUniforms('3d.spray.water', {
   uKFoamBits: [1, { min: 0.05, max: 2, help: 'how many torn white foam bits ride the sheet' }],
   uKBeads: [1, { min: 0.05, max: 2, help: 'how many droplets ride the edges' }],
+  // the user, 2026-11-29: "the water is just moving a bit too slow, there also isn't a knob in the studio where I can play
+  // with the speed". 1 is the old pace (0.72 s from the hands to the far end); the default is the faster new one
+  uKSpeed: [1.4, { min: 0.7, max: 2.5, help: 'how fast the water flies (1 = the old pace: 0.72 s to the far end)' }],
+  // the user, 2026-11-29: "the water always travels in a straight (or parabolic) shape, but the core of the spray is
+  // faster than the edges": 1 flies every strand straight out at its own angle (jetAt), 0 bends it round the drop (sprayAt)
+  uKStraight: [1, { min: 0, max: 1, help: 'water flies straight, the core further than the edges (0: bends round the drop as before)' }],
 });
+/** The Water spray's travel time (s) from the hands to the far end, at the speed knob's value. */
+const waterTravel = (): number => SHEET_TRAVEL / WATER_K.k.uKSpeed.v;
+/** The longest it can be (the knob at its slowest): the particle buffers are sized for it. */
+const WATER_TRAVEL_MAX = SHEET_TRAVEL / WATER_K.k.uKSpeed.min;
+
+/**
+ * The Water spray's head: SPRAY_HEAD plus jetAt, where every strand of water flies in a straight line at its own angle
+ * off the aim, and the raindrop is only where each strand ends: the core's ray is the longest, so in the same travel time
+ * the core goes further (faster) than the edges, and the front is always a (growing) drop with nothing bending into it.
+ */
+const WATER_HEAD = /* glsl */ `${SPRAY_HEAD}
+${WATER_K.glsl}
+// how far (u from the caster's middle) a ray th off the aim runs before it leaves the drop: the bulb's circle (centre
+// uRange - uRb out, radius uRb); the drop's straight edges are its tangents, so a ray inside them always meets it
+float rayReach(float th) {
+  float c = uRange - uRb, sn = sin(th);
+  return c * cos(th) + sqrt(max(uRb * uRb - c * c * sn * sn, 0.0));
+}
+// sprayAt's arguments, the water's way: s of the way along its own ray, a its angle off the aim (+-uHalf: the drop's
+// edge), l u across, h u over the floor; blended with sprayAt by the straight knob
+vec3 jetAt(vec4 A, float s, float a, float l, float h) {
+  float th = a, R = rayReach(th) * A.w / max(uRange, 1e-3);
+  float dd = uNoz.x + s * max(R - uNoz.x, 0.0);
+  float ang = A.z + th;
+  vec2 d = vec2(cos(ang), sin(ang)), nn = vec2(-sin(A.z), cos(A.z));
+  vec2 g = A.xy + d * dd + nn * l;
+  vec3 p = vec3(g.x, uNoz.w + h, g.y);
+  return uKStraight >= 0.999 ? p : mix(sprayAt(A, s, a, l, h), p, uKStraight);
+}
+`;
 
 const RATE = {
   core: () => 90, coreLife: 0.18,
@@ -226,18 +262,20 @@ Particle particle(float k, float age, float ts) {
  * falls a little, as thrown water does), barely any swelling (a gas billows out; a stream of water stays a stream), and
  * stretched along their travel into streaks of moving water.
  */
-const PUFF_WATER = streamMotion(/* glsl */ `${SPRAY_HEAD}
+const PUFF_WATER = streamMotion(/* glsl */ `${WATER_HEAD}
 Particle particle(float k, float age, float ts) {
   vec4 A = aimAt(uTime - ts);
   float s = 0.04 + 0.96 * (1.0 - pow(1.0 - age, 1.2));
-  float sd = rnd(k, 73.0) * 2.0 - 1.0, side = sd * uHalf * 0.85 * smoothstep(0.0, 0.5, s), w = fanW(A, s);
+  // its angle off the aim: fixed for straight water (it narrows near the hands by itself), else opening out as it goes
+  float open = mix(smoothstep(0.0, 0.5, s), 1.0, uKStraight);
+  float sd = rnd(k, 73.0) * 2.0 - 1.0, side = sd * uHalf * 0.85 * open, w = fanW(A, s);
   Particle p = P0(); p.alive = true;
   // on the sheet's surface (water-sheet.ts: its bulge), not a lower path of their own (Codex, iteration 2)
-  float crossV = sd * 0.85 * smoothstep(0.0, 0.5, s);
+  float crossV = sd * 0.85 * open;
   float bulge = sqrt(max(0.0, 1.0 - crossV * crossV)) * min(0.32, 0.08 + w * 0.35);
   // after a release the foam drops with the water and is gone fast (second review: it lingered like snow or confetti)
   float rel = uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd);
-  p.pos = sprayAt(A, s, side, 0.0, max(0.03, axisH(s) - age * age * 0.45 + bulge + (rnd(k, 74.0) - 0.5) * w * 0.08 - 12.0 * rel * rel));
+  p.pos = jetAt(A, s, side, 0.0, max(0.03, axisH(s) - age * age * 0.45 + bulge + (rnd(k, 74.0) - 0.5) * w * 0.08 - 12.0 * rel * rel));
   // small torn white water breaking up through the bulb, shrinking a little as it goes, near the travel's angle
   p.size = (0.10 + w * 0.065) * mix(1.0, 0.85, age);
   p.stretch = 0.07;
@@ -251,7 +289,7 @@ Particle particle(float k, float age, float ts) {
  * Water's droplets (Codex, iteration 3): small separate drops riding just outside the stream's edges on its own travel
  * curve, arcing a little up and falling, so the boundary reads as breaking into liquid (Fire's ember motion didn't).
  */
-const BEAD_WATER = streamMotion(/* glsl */ `${SPRAY_HEAD}
+const BEAD_WATER = streamMotion(/* glsl */ `${WATER_HEAD}
 Particle particle(float k, float age, float ts) {
   vec4 A = aimAt(uTime - ts);
   float s = 0.04 + 0.96 * (1.0 - pow(1.0 - age, 1.2));
@@ -264,7 +302,7 @@ Particle particle(float k, float age, float ts) {
     float cl = floor(rnd(k, 97.0) * 5.0), cv = ((rnd(cl + floor(uTime * 3.0), 98.0) * 2.0 - 1.0) * 0.8 + (rnd(k, 95.0) - 0.5) * 0.35) * (0.7 + 0.6 * age);
     float y = axisH(0.9) * 0.6 + (0.6 + 1.6 * rnd(k, 96.0)) * age - 3.2 * age * age;
     if (y < 0.03) return P0();
-    p.pos = sprayAt(A, sf, cv * uHalf, 0.0, y);
+    p.pos = jetAt(A, sf, cv * uHalf, 0.0, y);
     // mostly tiny, a few bigger, clustered (second review: "rice or petals", all one size)
     p.size = 0.04 + 0.16 * pow(rnd(k, 93.0), 3.0);
     p.stretch = 0.03;
@@ -272,11 +310,11 @@ Particle particle(float k, float age, float ts) {
     return p;
   }
   float signSide = rnd(k, 91.0) < 0.5 ? -1.0 : 1.0;
-  float spread = smoothstep(0.0, 0.5, s);
+  float spread = mix(smoothstep(0.0, 0.5, s), 1.0, uKStraight);
   float crossV = signSide * (0.88 + 0.16 * rnd(k, 92.0)) * spread;
   float w = fanW(A, s);
   float bulge = sqrt(max(0.0, 1.0 - crossV * crossV)) * min(0.32, 0.08 + w * 0.35);
-  p.pos = sprayAt(A, s, crossV * uHalf, 0.0, axisH(s) - 0.45 * age * age + bulge + 0.10 * sin(3.14159265 * age));
+  p.pos = jetAt(A, s, crossV * uHalf, 0.0, axisH(s) - 0.45 * age * age + bulge + 0.10 * sin(3.14159265 * age));
   p.size = 0.07 + 0.05 * rnd(k, 93.0);
   p.stretch = 0.02;
   p.rot = 0.0;
@@ -553,8 +591,9 @@ export class FireSpray {
     const add = (name: string, motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order, dens: Knob | null = null): ParticleBatch | null => {
       // a layer this element doesn't have: no batch (it would draw transparent pixels every frame and cost a draw call)
       if (lookSrc === LOOK_NONE) return null;
-      const cap = Math.ceil(rate(5) * (dens ? dens.max : 1) * L(life)(5)) + 2;
-      const b = new ParticleBatch({ motion, look: lookSrc, cap, order, soft: order >= 1 && order < 4 ? 0.9 : undefined, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 }, ...extra } });
+      // Water's lives follow the speed knob: its buffers are sized for the slowest
+      const cap = Math.ceil(rate(5) * (dens ? dens.max : 1) * (water ? WATER_TRAVEL_MAX : L(life)(5))) + 2;
+      const b = new ParticleBatch({ motion, look: lookSrc, cap, order, soft: order >= 1 && order < 4 ? 0.9 : undefined, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 }, ...(water ? WATER_K.u : {}), ...extra } });
       b.u.uSeed.value = seed + seedOf * 101;
       b.mesh.name = `${P}.${name}`;
       this.layers.push({ b, rate, life: L(life), dens });
@@ -565,7 +604,7 @@ export class FireSpray {
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
     const glowB = add('glow', GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    const puffB = add('puffs', water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
+    const puffB = add('puffs', water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, water ? waterTravel : RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
     this.flip = [glowB, puffB].filter((b): b is ParticleBatch => !!b);
     this.puffs = puffB!;
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
@@ -576,10 +615,10 @@ export class FireSpray {
     this.body.group.visible = BODY_MESH;
     this.group.add(this.body.group);
     // Water's body: one continuous sheet of water (water-sheet.ts), the foam only breaking off it downstream
-    if (water) { this.sheet = new WaterSheet(SPRAY_HEAD, this.U, seed); this.group.add(this.sheet.mesh); }
+    if (water) { this.sheet = new WaterSheet(WATER_HEAD, { ...this.U, ...WATER_K.u }, seed); this.group.add(this.sheet.mesh); }
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
     add('core', CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(water ? 'beads' : 'embers', water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
+    add(water ? 'beads' : 'embers', water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? waterTravel : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
     add('drift', DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
     this.fan.mesh.name = `${P}.fan`;
@@ -617,7 +656,7 @@ export class FireSpray {
     this.body.uGrow.value = Math.min(1, (t - r.t0) / 1.0);
     // the release erodes outward in the body's shader; this only cleans up after it
     this.body.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - 0.8) / 0.3);
-    if (this.sheet) this.sheet.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - SHEET_TRAVEL) / 0.2);
+    if (this.sheet) this.sheet.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - waterTravel()) / 0.2);
     const look = this.element === 'fire' ? sprayLook() : 'flip', gas = look !== 'flip';
     this.gas.mesh.visible = gas;
     for (const b of this.flip) b.mesh.visible = look !== 'gas';

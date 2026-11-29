@@ -6,7 +6,8 @@
  *
  * A grid (along the stream, across it) placed in the vertex shader on the spray's own head (aimAt, sprayAt, fanW): each
  * row is where water that left the hands `travel` seconds ago now is, on the aim it left with, so a sweep bends it like
- * a hose; across, it fills the raindrop and bulges up in the middle (a rounded stream, not a flat ribbon), falls a
+ * a hose; across, each column is a strand of water flying straight out at its own angle (jetAt, fire.ts: the core's
+ * ray is the longest, so the core outruns the edges and the strands' ends make the raindrop), it and bulges up in the middle (a rounded stream, not a flat ribbon), falls a
  * little along its length, and ripples with noise carried along by the water. The fragment shader is a translucent teal
  * body, thicker in the middle, streaked by flow noise running outward, with small directional highlights from the sun
  * on the rippled surface (white kept to a small share), its edges and tip torn by noise.
@@ -52,7 +53,7 @@ float reachAt(float age) { return 0.04 + 0.96 * (1.0 - pow(1.0 - clamp(age, 0.0,
 // how long ago the water s of the way out left the hands (that curve inverted)
 float travelAge(float s) { return 1.0 - pow(clamp((1.0 - s) / 0.96, 0.0, 1.0), 1.0 / 1.2); }
 void main() {
-  float T = ${SHEET_TRAVEL.toFixed(3)};
+  float T = ${SHEET_TRAVEL.toFixed(3)} / uKSpeed;
   // the front keeps its own travel; after a release the tail leaves the hands on the same curve
   float hi = reachAt(uTime / T);
   float lo = uEnd > 1e8 ? 0.04 : reachAt((uTime - uEnd) / T);
@@ -71,6 +72,9 @@ void main() {
   float frontRound = mix(1.0, sqrt(max(0.0, q * (2.0 - q))), grow);
   float qb = lo > 0.045 ? clamp((s - lo) / max(capLength, 0.001), 0.0, 1.0) : 1.0;
   frontRound *= sqrt(max(0.0, qb * (2.0 - qb)));
+  // straight water needs no rounding: every strand ends at the same share of its own ray, so its ends already make the
+  // drop's round front (and, after a release, a round back)
+  frontRound = mix(frontRound, 1.0, uKStraight);
   // a rounded stream: the middle bulges up, a little more as it spreads
   float bulge = sqrt(max(0.0, 1.0 - v * v)) * min(0.32, 0.08 + W * 0.35) * uKBulge;
   float envelope = (1.0 - v * v) * smoothstep(0.04, 0.25, s);
@@ -81,7 +85,7 @@ void main() {
   // stream is cut off, the last of it should fall short, scatter and splash", not slide on as a slab)
   float rel = uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd);
   float h = axisH(s) - 0.45 * a * a + bulge + rip - uKFall * rel * rel;
-  vec3 p = sprayAt(A, s, v * uHalf * uKWidth * frontRound * (1.0 + 0.6 * rel), 0.0, max(h, 0.03));
+  vec3 p = jetAt(A, s, v * uHalf * uKWidth * frontRound * (1.0 + 0.6 * rel), 0.0, max(h, 0.03));
   vWp = p; vS = s; vV = v; vEmit = emit; vRel = rel;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;

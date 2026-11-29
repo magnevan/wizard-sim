@@ -34,7 +34,7 @@ export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.t
 export const isDouse = (s: SpellSpec): boolean => s.shape === 'self' && s.counts[EL.water - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.water - 1);
 
 /** Timing (s): the splash thrown out, the wet floor drying. */
-const W = { throw: 0.3, drag: 6, foamLife: 0.55, wetHold: 1.2, wetDry: 2.2, ballDrop: 0.16 };
+const W = { throw: 0.3, drag: 6, foamLife: 0.75, wetHold: 1.2, wetDry: 2.2, ballDrop: 0.2 };
 const lifeOf = (): number => W.wetHold + W.wetDry + 0.3;
 const easeDrag = (a: number, T: number, k: number): number => (1 - Math.exp(-k * a)) / (1 - Math.exp(-k * T));
 
@@ -122,7 +122,7 @@ vec4 decal(vec3 wp) {
 }`;
 
 /** Beads of water thrown from the splash (uMode 0) or the douse's bubble bursting (1); rain streaks (uMode 2). */
-const N_DROPS = 96;
+const N_DROPS = 240;
 const DROPS = /* glsl */ `
 uniform float uMode, uAge, uR, uN, uH;
 uniform vec3 uC;
@@ -133,28 +133,28 @@ Particle emitParticle(float k, float back) {
   if (a < 0.0) return o;
   float ang = rnd(k, 1.0) * 6.2831853;
   if (uMode < 1.5) {
-    if (k > 30.0 + uN * 10.0) return o;
+    if (k > 60.0 + uN * 20.0) return o;
     if (fanK(ang) <= 0.0) return o;
     // a bead thrown out and up from near the front (or the head), falling, gone as it lands
     float T = 0.45 + 0.25 * rnd(k, 2.0), q = a / T;
     if (q >= 1.0) return o;
     float d0 = uMode < 0.5 ? uR * (0.3 + 0.4 * rnd(k, 3.0)) : 0.2, sp = uMode < 0.5 ? uR * (0.9 + 0.8 * rnd(k, 4.0)) : 1.5 + 1.5 * rnd(k, 4.0);
-    float d = d0 + sp * a * (1.0 - 0.35 * q), y0 = uMode < 0.5 ? 0.2 + 0.4 * rnd(k, 5.0) : 1.6, vy = 1.5 + 2.5 * rnd(k, 6.0);
+    float d = d0 + sp * a * (1.0 - 0.35 * q), y0 = uMode < 0.5 ? 0.2 + 0.5 * rnd(k, 5.0) : 1.9, vy = 2.0 + 3.5 * rnd(k, 6.0);
     float y = y0 + vy * a - 6.5 * a * a;
     if (y < 0.02) return o;
     o.alive = true;
     o.pos = uC + vec3(cos(ang) * d, y, sin(ang) * d);
-    o.size = 0.05 + 0.05 * rnd(k, 7.0); o.stretch = 0.03;
+    o.size = 0.06 + 0.07 * rnd(k, 7.0); o.stretch = 0.035;
     o.col = vec4(0.0, 0.0, 0.0, 1.0 - q * q);
     return o;
   }
-  // rain: a streak falling through the column, round and round on its own clock
-  float per = 0.55 + 0.2 * rnd(k, 2.0), ph = fract(a / per + rnd(k, 3.0));
+  // rain: a streak falling through the column, round and round on its own clock (spread evenly over the disc)
+  float per = 0.45 + 0.2 * rnd(k, 2.0), ph = fract(a / per + rnd(k, 3.0));
   float rr = uR * sqrt(rnd(k + floor(a / per + rnd(k, 3.0)) * 0.37, 4.0));
   o.alive = true;
   o.pos = uC + vec3(cos(ang) * rr, uH * (1.0 - ph), sin(ang) * rr);
-  o.size = 0.16; o.aspect = 0.1;
-  o.col = vec4(1.0, 0.0, 0.0, smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.85, 1.0, ph)) * 0.9);
+  o.size = 0.26; o.aspect = 0.12;
+  o.col = vec4(1.0, 0.0, 0.0, smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.85, 1.0, ph)));
   return o;
 }`;
 
@@ -162,7 +162,7 @@ const DROP_LOOK = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float r2 = dot(uv, uv), m = exp(-r2 * 3.0), core = exp(-r2 * 10.0);
   vec3 c = mix(vec3(0.35, 0.75, 0.85), vec3(1.6, 1.7, 1.75), core);
-  float a = (col.x > 0.5 ? m * 0.55 : m * 0.9) * col.w;
+  float a = (col.x > 0.5 ? m * 0.9 : m * 0.95) * col.w;
   return vec4(c * a, a);
 }`;
 
@@ -292,7 +292,8 @@ export class WaterFx {
     // the bubble over the head, dropping
     if (douse && a < t0 + 0.02 && bi < this.balls.length) {
       const m = this.balls[bi++], q = Math.min(1, a / t0);
-      m.position.set(cx, g + 2.4 - 1.0 * q * q, cy); m.scale.set(0.55, 0.55 * (1 - 0.25 * q), 0.55); m.visible = true;
+      // above the head (the hat's tip is about 2.1 u up), dropping onto it (round water-2: "should start above your head not inside it")
+      m.position.set(cx, g + 3.3 - 0.75 * q * q, cy); m.scale.set(0.5, 0.5 * (1 - 0.2 * q), 0.5); m.visible = true;
       this.ballU.uFade.value = Math.min(1, a / 0.05);
     }
     // the foam: thrown out under drag, fading as it slows
@@ -301,7 +302,7 @@ export class WaterFx {
     const fade = b < 0 ? 0 : Math.pow(Math.max(0, 1 - b / W.foamLife), 1.3);
     s.S.uFade.value = fade; s.S.uClock.value = a; s.S.uMist.value = 0;
     s.foam.mesh.visible = fade > 0 && front > 0.2;
-    if (s.foam.mesh.visible) s.foam.place(cx, cy, front, (douse ? 0.55 : 0.8 + 0.1 * R) * (0.5 + 0.5 * fade), 0.15 * (1 - fade), this.heightAt);
+    if (s.foam.mesh.visible) s.foam.place(cx, cy, front, (douse ? 0.6 : 1.1 + 0.15 * R) * (0.5 + 0.5 * fade), 0.25 * (1 - fade), this.heightAt);
     // the beads
     s.drops.mesh.visible = b >= 0 && b < 1;
     s.P.uMode.value = douse ? 1 : 0; s.P.uAge.value = Math.max(0, b); s.P.uR.value = R; s.P.uN.value = Math.min(5, Math.max(1, R - 1));
@@ -328,9 +329,10 @@ export class WaterFx {
       const fade = Math.min(1, z.life[k] / 30);
       s.group.visible = true;
       s.F.uFace.value = 0; s.F.uHalf.value = Math.PI;
-      s.S.uFade.value = fade; s.S.uClock.value = t; s.S.uMist.value = 1;
+      // the veil kept faint and low, so the rain reads inside the column rather than at its border (round water-2)
+      s.S.uFade.value = 0.4 * fade; s.S.uClock.value = t; s.S.uMist.value = 1;
       s.foam.mesh.visible = true;
-      s.foam.place(x, y, r, 2.6, 0, this.heightAt);
+      s.foam.place(x, y, r, 1.6, 0, this.heightAt);
       s.drops.mesh.visible = true;
       s.P.uMode.value = 2; s.P.uAge.value = t; s.P.uR.value = r; s.P.uH.value = 3.2; s.P.uC.value.set(x, g, y);
       s.cover(`rain:${k}:${x}:${y}`, x, y, r);

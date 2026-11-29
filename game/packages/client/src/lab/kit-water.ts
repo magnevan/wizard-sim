@@ -81,7 +81,7 @@ export function flowOf(outer: Ring): [number, number] {
 export const WATER = { shallow: 0x4fc3c0, deep: 0x13607e, lines: 0xa8ecef, foam: 0xf4fbf8, sand: 0xd8c08c, sky: 0xcfe8ff };
 
 /** u per metre (kit-render.ts's M; not imported, as kit-render imports this file). */
-const U_PER_M = 1 / 0.6;
+export const U_PER_M = 1 / 0.6;
 
 /** How the water looks (the user, 2026-11-29: "stylised but richer"; the shader-art-coding skill's water guide). */
 export const WATER_LOOK = {
@@ -126,6 +126,10 @@ const NOISE = /* glsl */ `
     }
     return md;
   }`;
+
+/** The skill's library and the water's wave set, for other shaders that must sit on the water (kit-fall.ts's wash). */
+export const WATER_GLSL = `${LIB}
+${NOISE}`;
 
 /** A body of water: a grid over its box (for the swell), cut to its outline in the shader. `toward`: the way it must flow (water above a fall runs to the lip), whatever its shape. */
 export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number]): THREE.Mesh {

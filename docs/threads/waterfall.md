@@ -30,6 +30,18 @@ The user chose A ("the one that's more general"). What was built, on branch `wat
 - **The upper water runs to the lip**: no shore foam along it, and it flows toward the fall whatever its shape.
 - **The courtyard**: the rock sill at the stream's end is repainted as stream, so the stream pours 10 m into the inlet ([in the game camera](../reference/waterfall/falls-built-court.jpg)). **`patch-falls`** is the test scene: a tall narrow fall, a 3 m one, a cascade through a pond and a lip that turns a corner ([picture](../reference/waterfall/falls-built-patch.jpg)).
 
+## Redone with the shader skill (2026-11-29)
+
+The user asked for the falls after the infirmary water ("looks much better. Can we do the waterfall as well?"), on branch `infirmary-water`. Same ribbon, on real pieces (`kit-fall.ts`, `FALL` knobs; the skill's library through `WATER_GLSL` from `kit-water.ts`):
+
+- **Free fall:** what rides the curtain is laid out by the time the water takes to get there, so streaks start short at the lip and stretch as it speeds up (`FALL.gravity`, a share of real gravity).
+- **Thickness:** the body is coloured through Beer-Lambert by how thick it is: pale and see-through at the ragged sides (soft, no hard cut), deep turquoise in the middle; whiter as it falls.
+- **Ropes:** the streak field bumps the surface, so light runs down it; a Fresnel sky sheen.
+- **Foot:** the puffs are lumpy boiling foam, bluish underneath; soft **mist** rises and drifts off the foot (new).
+- **Wash:** soft-edged foam that fades out before its strip ends. Two old bugs fixed: its end fans were swept back over the strip (so the foam stopped in a straight line at the lip's ends), and riding full waves it sank under the calm water by a rock face.
+
+Pictures: [`docs/reference/waterfall/2026-11-29-skill/`](../reference/waterfall/2026-11-29-skill/) (before and after). Still a still: the motion is unjudged. Known: on the patch scene, a wash's rounded end can reach past the water's edge at the map's border.
+
 Not yet judged: the motion (the pictures are stills). Known gaps: the fall is as wide as the straight part of the lip, so a stream's chamfered corners stay bare beside it; the stream north of the bridge doesn't know about the fall, so its flow may not match the part below the bridge; no sound.
 
 ## Next

@@ -1,6 +1,6 @@
 # Dirt and earth, and where they meet other ground
 
-Status: round 2 (paths after d2, paths round the fields, leaf litter under trees) on the review page, waiting for `r2-verdict` · Last touched: 2026-11-29
+Status: round 2 (paths after d2, paths round the fields, leaf litter under trees) on the review page, round 2 answered (tune: fields' paths and road good, rocks a little large: made smaller) · Last touched: 2026-11-29
 Record: [dirt](../explorations/2026-11-29-dirt.md) · review page [Dirt and Earth](https://claude.ai/artifact/3ZeWibzLq69nqqWPeQvAyh) (`tools/dirt-review/`) · the model followed: [grass fields](../explorations/2026-11-27-grass-fields.md) · where it started: [the infirmary on the kit](infirmary-kit.md), its review's rv-5 · branch `worktree-dirt-look` (off `worktree-infirmary-kit`, to merge back there)
 
 ## Why this thread

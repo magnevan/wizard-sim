@@ -742,9 +742,9 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     earth *= 1.0 - 0.28 * (1.0 - smoothstep(0.42, 0.62, wn)) * pathy;               // the lip, damp under the grass
     vec3 cl = grStones(p, 0.3, 0.55 * (1.0 - core) * pathy, 0.075, 53.0, 0.4);      // clods and lumps at its sides
     earth *= cl.x; earth = mix(earth, earth * (0.95 + 0.25 * cl.z), cl.y);
-    vec3 rk = grStones(p, 1.0, 0.5 * pathy, 0.27, 41.0, 0.6);                       // rocks and flat stones
+    vec3 rk = grStones(p, 0.85, 0.55 * pathy, 0.2, 41.0, 0.6);                       // rocks and flat stones
     earth *= rk.x;
-    earth = mix(earth, mix(vec3(0.6, 0.58, 0.54), vec3(0.66, 0.56, 0.44), lwH(floor(p / 1.0) + 43.0)) * (0.7 + 0.3 * lwH(floor(p / 1.0) + 41.0)) * rk.z, rk.y);
+    earth = mix(earth, mix(vec3(0.6, 0.58, 0.54), vec3(0.66, 0.56, 0.44), lwH(floor(p / 0.85) + 43.0)) * (0.7 + 0.3 * lwH(floor(p / 0.85) + 41.0)) * rk.z, rk.y);
   }
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01) {

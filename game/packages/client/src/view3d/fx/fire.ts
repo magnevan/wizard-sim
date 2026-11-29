@@ -340,25 +340,15 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   float age = col.x;
   vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
   float lum = flipbook(uSheet, q, 0.0, age, 4.0, 1.0).r, m = smoothstep(0.03, 0.5, lum);
-  // pale ice-blue water (Magicka 2's), white only on the churning crests, a deeper blue in the folds
-  vec3 c = mix(vec3(0.12, 0.42, 0.75), vec3(0.55, 0.85, 1.15), smoothstep(0.15, 0.55, lum));
-  c = mix(c, vec3(1.45, 1.55, 1.6), smoothstep(0.72, 0.92, lum + 0.15 * (1.0 - age)));
+  // pale ice-blue water (Magicka 2's), white only on the churning crests, a deep blue in the folds; turbulence: a
+  // churn of noise running along each puff (round water-2: "more contrast/turbulence inside of the cone")
+  float churn = vnoise3(vec3(uv * 2.6 + data.xy * 7.0, age * 5.0)) * 0.65 + vnoise3(vec3(uv * 6.0, age * 9.0 + 3.0)) * 0.35;
+  float v = lum * 0.6 + churn * 0.55;
+  vec3 c = mix(vec3(0.04, 0.22, 0.55), vec3(0.45, 0.8, 1.15), smoothstep(0.25, 0.6, v));
+  c = mix(c, vec3(1.5, 1.6, 1.65), smoothstep(0.66, 0.82, v + 0.1 * (1.0 - age)));
   float fade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.55, 1.0, age));
   float cover = m * fade * 0.75;
   return vec4(c * cover, cover);
-}`;
-
-/** Water's jet: a glassy pale-aqua rope from the hands, white along its middle, breaking up as it opens. */
-const LOOK_CORE_WATER = /* glsl */ `
-uniform float uTime;
-vec4 look(vec2 uv, vec4 col, vec4 data) {
-  float h = clamp(col.x, 0.0, 1.0);
-  float noise = vnoise3(vec3(uv * 6.0, uTime * 20.0 - h * 7.0));
-  float r = length(uv);
-  float m = (1.0 - smoothstep(0.2, 0.95 + (noise - 0.5) * 0.3 * h, r)) * (1.0 - smoothstep(0.5, 1.0, h));
-  m *= mix(1.0, smoothstep(0.2, 0.6, noise), smoothstep(0.4, 0.95, h));
-  vec3 c = mix(vec3(1.5, 1.65, 1.7), vec3(0.3, 0.7, 0.85), h);
-  return vec4(c * m * 0.7, 0.5 * m);
 }`;
 
 /** A bead of water thrown off the stream: round, white at its heart, aqua round it. */
@@ -485,7 +475,8 @@ export class FireSpray {
     this.body = new FireBody(SPRAY_HEAD, this.U, seed);
     this.body.group.visible = BODY_MESH;
     this.group.add(this.body.group);
-    add(CORE, water ? LOOK_CORE_WATER : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
+    // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
+    add(CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
     add(EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, RATE.ember, RATE.emberLife, 5);
     add(DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });

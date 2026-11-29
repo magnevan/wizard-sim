@@ -935,4 +935,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water (wet bodies are next: the sheen and drips)',
   },
+  {
+    id: 'water-3',
+    group: 'Water',
+    topic: 'All casts',
+    tab: '2 · your notes',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'Water take 2: no inner jet, a stronger splash, rain inside the column, the bubble above you',
+    lead: 'Your notes on round water-2, built. (The targeting reticle in the rain clip is the lab’s placement preview, another work stream, as you guessed.)',
+    items: [
+      { id: 'spray', title: 'Spray', text: 'You: “the inner jet doesn’t fit water so well and I think there could be some more contrast/turbulence inside of the cone”. The jet is gone; each puff now churns with two layers of rolling noise over its painted shape, deep blue in the folds and white on the crests, so the cone has more contrast and movement inside.', vid: ['w3-spray-10.mp4'], ask: 'Better?' },
+      { id: 'ring', title: 'Splash ring and burst', text: 'You: “looks good, but maybe a feels a little weak”. The foam wall is about 40 % taller, lingers longer and leans out as it goes; twice the beads, thrown higher and bigger.', vid: ['w3-ring-10.mp4', 'w3-burst-10.mp4'], ask: 'Strong enough?' },
+      { id: 'rain', title: 'Rain', text: 'You: “Like the rain is only happening on the border. The ground effect is great”. The edge veil is fainter and lower; the streaks inside the column are bigger, brighter and spread evenly over it, so the rain reads inside. The ground is unchanged.', vid: ['w3-rain-12.mp4'], ask: 'Better?' },
+      { id: 'douse', title: 'Douse', text: 'You: “bubble should start above your head not inside it”. It forms over the hat’s tip and drops onto you.', vid: ['w3-douse-6.mp4'], ask: 'Good?' },
+    ],
+    general: 'Anything else about Water (wet bodies next: the sheen and drips)',
+  },
 ];

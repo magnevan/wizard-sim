@@ -160,3 +160,10 @@ Two idea sheets of six panels (`prompts/2026-11-28-arcane-d/`): the charged nova
 
 - Saying what a co-op partner must read ("roughly how full it is and how far it will reach") made Codex add a faint ring at the release's reach to every charge panel, unasked.
 - Giving the wizard some held magic to lose (a blue ward glow, gold haste motes) made each dispel idea show what's taken off, not just a flash.
+
+### 2026-11-29, Earth's four casts
+
+Three idea sheets (`prompts/2026-11-29-earth/`): the Earthquake, the Geyser (each panel split into its warning and its eruption) and the Stone burst with Bruise (three ideas each on one sheet), each with a frame of the first pass and `toon-rock-3.jpg` as references. All three came back in a few minutes, in the asked order; kept as `docs/reference/spell-concepts/earth/earth-*-1.jpg`.
+
+- Without being asked, every sheet drew the floor breaking as floor-coloured paving with dark earth only in the seams, and sandy ochre dust, where the first pass had dark stone slabs: a useful correction to take into the build.
+- Splitting each Geyser panel into "the warning, then the eruption" worked: both beats read side by side.

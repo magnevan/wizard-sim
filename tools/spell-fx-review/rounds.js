@@ -820,4 +820,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Earth (the slabs are dark brown stone like the rock, not the floor’s colour: dark reads on the pale court, but say if they should look more like the floor breaking)',
   },
+  {
+    id: 'earth-2',
+    group: 'Earth',
+    topic: 'Concepts',
+    tab: 'four casts',
+    el: 'earth',
+    date: '2026-11-29',
+    title: 'Concepts for the Earthquake, the Geyser, the Stone burst and Bruise',
+    lead: 'You: “concept art first?” Yes, the work order says so and I skipped it. Codex drew six ideas per cast with the first pass and the approved rock as references. Panels left to right, top row first. One thing every sheet agrees on, against my first pass: the floor breaks as floor-coloured paving, with dark earth only in the seams, and the dust is a sandy ochre, not dark brown.',
+    items: [
+      { id: 'quake', title: 'Earthquake', text: '1 Rolling heave: the paving lifts in a moving ring, tiles tipping up along its crest. 2 Splitting floor: big plates tilting and grinding, dark seams, dust breathing out. 3 Stomp and ring: a crater at your feet, a lip of broken paving, a wall of dust rolling out. 4 Spikes: blunt stone spikes punching up in a ring. 5 Jumping debris: everything loose jumps at once in an expanding ring. 6 Fault lines: a few long straight cracks, the ground stepping up and down. My pick: 1’s rolling ring of tipping paving as the moving front (it reads as a wave, and the quake is a wave), breaking into 2’s plates behind it.', img: ['earth-quake-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'geyser', title: 'Geyser (each panel: the warning, then the eruption)', text: '1 Bulge: the patch swells like a blister and cracks, then bursts with slabs flipped out. 2 Sinking ring: the rim pours away like sand, then a pillar punches up. 3 Rattling pebbles: pebbles dance, then a column of dirt. 4 Pillars: the paving cracks into hex columns that rise unevenly, then shoot up. 5 Crater and spout: grit slides into a hole, then a spout of earth and boulders. 6 Dust ring: dust circling the edge, then the patch heaves up as one slab and shatters. My pick: 1, whose bulge is the clearest “get off this spot” from across a fight, and its eruption is the most explosive.', img: ['earth-geyser-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'line', title: 'Stone burst (top row) and Bruise (bottom row)', text: 'Stone burst: 1 Plowed furrow: a ridge racing along like something burrowing, paving flipping over in its wake. 2 Rising spines: blunt spines punching up one after another. 3 Split seam: the floor tears open, its lips grinding up, dust jetting. Bruise: 4 Stone fist: a lump of stone forms in the air and slams into you. 5 Ground slap: the floor under you heaves up in one jolt. 6 Crust: stone crusts over you and shatters off. My picks: 1 for the burst (it carries the quake’s tipping paving into a line, so the two read as one family) and 4 for Bruise (it reads as being hit by a rock, which is what it does).', img: ['earth-line-bruise-1.jpg'], ask: 'Which, or which mix?' },
+    ],
+    general: 'Anything else about these',
+  },
 ];

@@ -1011,4 +1011,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water',
   },
+  {
+    id: 'water-9',
+    group: 'Water',
+    topic: 'Spray',
+    tab: 'splash',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'The Water spray’s splash where it hits (kept)',
+    lead: 'You: “Lets try the splash then” (all three independent reviews: “nothing happens where it hits”); tried in the VFX Studio and kept (“looks good. keep”). These clips are for the record.',
+    items: [
+      { id: 'splash', title: 'The splash', text: 'Where the water meets a goblin, torn white foam bursts off the side facing the caster and droplets fly back and round its sides, falling in about half a second. It starts when the water has had time to get there and stops when the goblin leaves the stream or the tail passes after a release; water already thrown flies out its life. A wall that cuts the stream short splashes the same way. 3 runes into the crowd, close, then 5 runes at game distance. Knob: 3d.spray.water.splash.', vid: ['w12-splash-3.mp4', 'w12-splash-5.mp4'] },
+    ],
+    general: 'Anything else about Water',
+  },
 ];

@@ -9,7 +9,8 @@
  * - Layers: the named parts of the effects (view3d/fx-off.ts names) that have actually drawn since the spell was
  *   picked, each with a box to show or hide it and S to solo it; "all" lists every part there is. The state rides in
  *   ?fxoff=, so a reload or a script sees the same.
- * - Knobs: the knob panel (lab/vfx-lab/knob-panel.ts) filtered to the 3D knobs: sliders, reset, Save to fx-knobs.json.
+ * - Knobs: the knob panel (lab/vfx-lab/knob-panel.ts) filtered to the 3D knobs of the parts this spell has drawn
+ *   (all of them with "list all"): sliders, reset, Save to fx-knobs.json.
  * - A/B: Pin A keeps the knob values as they are; then side by side (A left, B = live right) or flip (X switches).
  * - Context: runes, scene, view distance, sweep, move, hit shapes (these reload the page; knob edits survive in
  *   localStorage, layers in the URL).
@@ -283,6 +284,8 @@ export function mountStudio(host: StudioHost): Studio {
   const minimal = (list: string[]): string[] => [...new Set(list)].filter((n, _i, all) => !all.some((m) => m !== n && n.startsWith(m + '.')));
   const setOff = (list: string[]): void => { setOpt('fxoff', minimal(list).join(',') || null); buildLayers(); redrawIfPaused(); };
   let shown = '';
+  /** Runs after the list is rebuilt (the knobs follow it: set in the knobs section below). */
+  let afterLayers = (): void => {};
   const allB = btn('list all', () => { everything = !everything; allB.classList.toggle('on', everything); buildLayers(); }, 'list every effect\'s parts, not only those this spell draws');
   function buildLayers(): void {
     const all = names(), off = fxOffList();
@@ -301,6 +304,7 @@ export function mountStudio(host: StudioHost): Studio {
         return row;
       }),
     );
+    afterLayers();
   }
   root.append(el('h3', { textContent: 'Layers' }), layerBox);
   buildLayers();
@@ -330,10 +334,26 @@ export function mountStudio(host: StudioHost): Studio {
   abButtons.off.classList.add('on');
   const knobHost = el('div');
   root.append(el('h3', { textContent: 'Knobs' }), el('div', { cls: 'row' }, pinA, abButtons.off, abButtons.side, abButtons.flip), abState, knobHost);
-  mountKnobPanel(knobHost, () => { describeA(); redrawIfPaused(); });
+  const knobPanel = mountKnobPanel(knobHost, () => { describeA(); redrawIfPaused(); });
   // the 3D knobs only (the pixel game's share the registry)
   const filter = knobHost.querySelector<HTMLInputElement>('input[type=search]');
   if (filter) { filter.value = '3d.'; filter.dispatchEvent(new Event('input')); }
+  /**
+   * Only the knobs of what this spell draws (the user: "I tried changing from a force cast of water to area cast and I
+   * see the same knobs"): a knob group `3d.<part>` shows when that part, or one inside it, is in the Layers list (a knob
+   * group is named after the mesh or group it tunes: 3d.spray.water.sheet -> spray.water.sheet). "list all" lifts it.
+   */
+  let knobScope = '';
+  const scopeKnobs = (): void => {
+    const drawn = names(), key = everything ? '*' : drawn.join(',');
+    if (key === knobScope) return;
+    knobScope = key;
+    const partOf = (k: { id: string }): string => k.id.slice(3, k.id.lastIndexOf('.'));
+    knobPanel.setScope(everything ? null : (k) => drawn.some((n) => n === partOf(k) || n.startsWith(partOf(k) + '.')),
+      'No knobs for this effect yet ("list all" under Layers shows every knob).');
+  };
+  afterLayers = scopeKnobs;
+  scopeKnobs();
   describeA();
 
 

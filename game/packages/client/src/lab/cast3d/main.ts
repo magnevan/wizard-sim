@@ -101,6 +101,12 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
 interface Recipe { label: string; demo: Demo; t: number }
 function recipe(src: string, fallbackT: number): Recipe | null {
   const [body, tq] = src.split('|');
+  // a sequence (?spell= only: ?spells= splits tiles on ;): the casts take turns, one a cycle (demo.ts), t from the first
+  if (body.includes(';')) {
+    const parts = body.split(';').map((p) => recipe(p, fallbackT)).filter((r): r is Recipe => !!r);
+    if (!parts.length) return null;
+    return { label: body, demo: { ...parts[0].demo, seq: parts.map((p) => p.demo) }, t: tq !== undefined ? Number(tq) : fallbackT };
+  }
   let [els, cast] = body.split('/');
   if (!cast) cast = q.get('form') ?? 'force';
   const n = q.has('n') ? Number(q.get('n')) : NaN;

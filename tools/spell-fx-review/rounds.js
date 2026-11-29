@@ -787,4 +787,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Arcane, or move on to Earth?',
   },
+  {
+    id: 'arcane-7',
+    group: 'Arcane',
+    topic: 'All casts',
+    tab: '5 · an explosion',
+    el: 'arcane',
+    date: '2026-11-29',
+    title: 'The release as an explosion, a gauge you can read, the shatter only when something goes',
+    lead: 'Your notes on round 6, built. The charge is still the lab’s preview (Tune › URL options › Arcane charge preview, or ?archold=0.8); the goblins react at the sim’s moment, before the drawn release.',
+    items: [
+      { id: 'release', title: 'The release: compressed magic bursting', text: 'You: “a rapid movement that suddenly stops just looks off... It should just be a bursty explosion of magic, like something compressed burst”. Nothing races to an edge any more. A white flash and a pop at the centre; the magic circle flashed there as a sigil that swells a little and goes out; a shock on the floor and a low shell thrown out fast under drag, fading as they slow so they’re gone before they’d stop; the charge’s runes, sparks and soft clouds of released magic flung out the same way. A part charge (0.4 full) is smaller and dimmer. Clips: close, at the game’s distance, part-charged, the burst.', vid: ['a7-nova-10.mp4', 'a7-nova-22.mp4', 'a7-nova-part-10.mp4', 'a7-burst-12.mp4'], ask: 'Does it burst now?' },
+      { id: 'charge', title: 'The charge: runes from further out, a gauge you can read', text: 'You: the dots “should come from further away”, and the ring “can be less subtle, it should tell the player how far charged they are. Maybe its a semi-circle only on the region that’s actually visible”. Runes now start out near the release’s reach and spiral in. The gauge is a bold semicircle of ten segments on the half of the floor nearer the camera (the body doesn’t hide it), filling left to right as far as the charge goes, with a bright edge on the filled part; it lights up whole when full. Still drawn for the caster only. Clips: the first 0.8 s of the nova clips; the part charge stops at four segments.', vid: ['a7-nova-10.mp4', 'a7-nova-part-10.mp4'], ask: 'Readable enough at a glance?' },
+      { id: 'dispel', title: 'The dispel: the ring always, the shatter when something goes', text: 'You: “Maybe add the ring as well, the shatter is only there if it dispelled something”. With nothing held, only the ring rises off you (brighter than before). With a ward or aura held, the shell round you also shatters and the held magic sheds as motes in its own colour (a water ward here: pale blue motes falling at its foot; they’re subtle). The lab can now film a ward then a dispel (it runs ?spell=a/self;b/self sequences). Today’s rules don’t strip the ward yet, so it stays up after; under D it would go.', vid: ['a7-dispel-8.mp4', 'a7-dispel-ward-8.mp4'], ask: 'Closer?' },
+    ],
+    general: 'Anything else about Arcane, or move on to Earth?',
+  },
 ];

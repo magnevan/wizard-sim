@@ -2,9 +2,13 @@
  * The 3D VFX Studio (cast3d.html?studio=1, dev server only; docs/threads/vfx-tooling.md step 2): a side panel over the
  * live cast lab for tuning an effect by hand.
  *
- * - Time: play / pause (Space), speed, step a frame (← →), a scrubber over the cast's life, loop on or off.
- * - Layers: every named part of the effects (view3d/fx-off.ts names), each with a box to show or hide it and S to
- *   solo it; the state rides in ?fxoff=, so a reload or a script sees the same.
+ * - Cast: the spell picked from rune and cast buttons or the presets (the recipe text shown, editable), the scene, the
+ *   view, sweep, move, hit shapes, undying: all live (the cast run again to the moment shown; the URL kept in step).
+ * - Time: play / pause (Space), speed, step a frame (← →), a scrubber over the cast's life, loop on or off; the cast
+ *   happens once, and a held cast's button stays down as long as asked (forever: a channel's steady state).
+ * - Layers: the named parts of the effects (view3d/fx-off.ts names) that have actually drawn since the spell was
+ *   picked, each with a box to show or hide it and S to solo it; "all" lists every part there is. The state rides in
+ *   ?fxoff=, so a reload or a script sees the same.
  * - Knobs: the knob panel (lab/vfx-lab/knob-panel.ts) filtered to the 3D knobs: sliders, reset, Save to fx-knobs.json.
  * - A/B: Pin A keeps the knob values as they are; then side by side (A left, B = live right) or flip (X switches).
  * - Context: runes, scene, view distance, sweep, move, hit shapes (these reload the page; knob edits survive in
@@ -25,8 +29,8 @@ type Box = { x: number; y: number; w: number; h: number };
 export interface StudioHost {
   /** Seconds since the cast went off (negative: the wind-up). */
   t(): number;
-  readonly tMin: number;
-  readonly tMax: number;
+  tMin(): number;
+  tMax(): number;
   /** Step (or run again) to t; the Studio draws after. */
   seek(t: number): void;
   /** Draw the moment shown, in a box of the canvas (CSS px from the bottom left) or the whole of it. */
@@ -39,6 +43,15 @@ export interface StudioHost {
   readonly floors: readonly string[];
   floor(): string;
   setFloor(name: string): Promise<void>;
+  /** How long a held cast's button stays down (s; null: as the demo holds it; Infinity: never let go). */
+  hold(): number | null;
+  setHold(s: number | null): void;
+  /** Recipes by group (cast3d's contact-sheet groups), the runes there are, a URL option's value. */
+  readonly presets: Record<string, string[]>;
+  readonly elements: readonly string[];
+  context(key: string): string | null;
+  /** Changes URL options live (null drops one) and casts again; false if the spell didn't parse. */
+  setContext(c: Record<string, string | null>): boolean;
   stats(): string;
 }
 
@@ -90,7 +103,6 @@ export function mountStudio(host: StudioHost): Studio {
   document.head.append(el('style', { textContent: CSS }));
   const root = el('div', { id: 'studio' });
   document.body.append(root);
-  const q = new URLSearchParams(location.search);
 
   const ab = {
     a: ((): Record<string, number> | null => { if (automated) return null; try { return JSON.parse(localStorage.getItem(LS_A) ?? 'null'); } catch { return null; } })(),
@@ -118,6 +130,7 @@ export function mountStudio(host: StudioHost): Studio {
       }
     },
     tick() {
+      scrub.min = String(host.tMin()); scrub.max = String(host.tMax());
       if (!dragging) { scrub.value = String(host.t()); }
       tOut.textContent = `t = ${host.t().toFixed(2)} s`;
       playB.textContent = s.paused ? '▶' : '❚❚';
@@ -127,6 +140,67 @@ export function mountStudio(host: StudioHost): Studio {
   let frames = 0, dragging = false;
   const redrawIfPaused = (): void => { if (s.paused) s.render(); };
 
+  // ---- cast (live: the cast runs again to the moment shown) ----------------------------------------------------------
+  const castBox = el('div');
+  const CASTS: [string, string][] = [['force', 'Force (spray, beam, missile)'], ['tap', 'Force, tapped'], ['area', 'Area (ring)'], ['place', 'Place'], ['self', 'Self'], ['weapon', 'Weapon / burst'], ['drag', 'Place, dragged']];
+  const parse = (src: string): { runes: string[]; cast: string } | null => {
+    const m = /^([a-z+, ]*)\/([a-z]+)$/.exec(src);
+    return m ? { runes: m[1].split(/[+, ]/).filter(Boolean), cast: m[2] } : null;
+  };
+  let pick = parse(host.context('spell') ?? 'water,water,water/force') ?? { runes: ['water', 'water', 'water'], cast: 'force' };
+  const recipeIn = el('input', { type: 'text', title: 'the recipe: runes, then /cast; Enter casts it (also takes the lab\'s longer forms: @x,y aims, ; a sequence)' });
+  recipeIn.classList.add('grow');
+  const castMsg = el('span', { cls: 'muted' });
+  /** Casts a recipe live; the layers start over (what this spell draws). */
+  const castIt = (src: string): void => {
+    if (/^\//.test(src)) { castMsg.textContent = 'add a rune first'; castMsg.className = 'warn'; buildCast(); return; }
+    const ok = host.setContext({ spell: src, n: null });
+    castMsg.textContent = ok ? '' : `can't read "${src}"`; castMsg.className = ok ? 'muted' : 'warn';
+    if (ok) { rendered.clear(); recipeIn.value = src; pick = parse(src) ?? pick; buildCast(); setTimeout(buildLayers, 400); redrawIfPaused(); }
+  };
+  recipeIn.onkeydown = (e) => { if (e.key === 'Enter') castIt(recipeIn.value.trim()); };
+  const live = (key: string, value: string | null): void => { host.setContext({ [key]: value }); buildCast(); redrawIfPaused(); };
+  const presetSel = el('select', { title: 'a ready recipe, by kind' },
+    el('option', { value: '', textContent: 'presets…' }),
+    ...Object.entries(host.presets).filter(([g]) => g !== 'all').map(([g, list]) => {
+      const og = document.createElement('optgroup'); og.label = g;
+      og.append(...list.map((r) => el('option', { value: r.split('|')[0], textContent: r.split('|')[0] })));
+      return og;
+    }));
+  presetSel.onchange = () => { if (presetSel.value) castIt(presetSel.value); presetSel.value = ''; };
+  function buildCast(): void {
+    const src = `${pick.runes.join(',')}/${pick.cast}`;
+    recipeIn.value = host.context('spell') ?? src;
+    const runes = el('div', { cls: 'row' }, el('span', { cls: 'muted', textContent: 'runes' }),
+      ...(pick.runes.length ? pick.runes.map((r, i) => btn(`${r} ×`, () => { pick.runes.splice(i, 1); castIt(`${pick.runes.join(',')}/${pick.cast}`); }, 'remove this rune')) : [el('span', { cls: 'warn', textContent: 'none' })]),
+      btn('clear', () => { pick.runes = []; buildCast(); castMsg.textContent = 'now add runes'; castMsg.className = 'muted'; }, 'start a new set of runes'));
+    const add = el('div', { cls: 'row' }, el('span', { cls: 'muted', textContent: 'add' }),
+      ...host.elements.map((e) => btn(e, () => { if (pick.runes.length >= 5) pick.runes.shift(); pick.runes.push(e); castIt(`${pick.runes.join(',')}/${pick.cast}`); }, `add ${e} (five at most: the oldest goes)`)));
+    const casts = el('div', { cls: 'row' }, ...CASTS.map(([c, label]) => {
+      const b = btn(c, () => { pick.cast = c; castIt(`${pick.runes.join(',')}/${c}`); }, label);
+      b.classList.toggle('on', c === pick.cast);
+      return b;
+    }));
+    const sel = (key: string, opts: string[], dflt: string) => {
+      const x = el('select', {}, ...opts.map((o) => el('option', { value: o, textContent: `${key} ${o}`, selected: (host.context(key) ?? dflt) === o })));
+      x.onchange = () => live(key, x.value === dflt ? null : x.value);
+      return x;
+    };
+    const flag = (key: string, label: string, title: string) => {
+      const on = host.context(key) === '1', b = btn(label, () => live(key, on ? null : '1'), title);
+      b.classList.toggle('on', on);
+      return b;
+    };
+    castBox.replaceChildren(
+      runes, add, casts,
+      el('div', { cls: 'row' }, presetSel, recipeIn, btn('cast', () => castIt(recipeIn.value.trim()))), castMsg,
+      el('div', { cls: 'row' }, sel('scene', ['crowd', 'sparse', 'empty', 'attack'], 'crowd'), sel('view', ['8', '12', '14', '16', '22', '26', '30'], '16')),
+      el('div', { cls: 'row' }, flag('sweep', 'sweep', 'the aim swings either way after the cast'), flag('move', 'move', 'the caster walks east'), flag('hit', 'hit shapes', 'the sim\'s hit shapes as white dots'), flag('undying', 'undying', 'the goblins never die')),
+    );
+  }
+  buildCast();
+  root.append(el('h3', { textContent: 'Cast' }), castBox);
+
   // ---- time ----------------------------------------------------------------------------------------------------------
   const playB = btn('❚❚', () => { s.paused = !s.paused; }, 'play / pause (Space)');
   const stepB = (d: number) => btn(d < 0 ? '◀' : '▶|', () => { s.paused = true; host.seek(host.t() + d / 60); s.render(); }, 'one frame (← →)');
@@ -135,15 +209,20 @@ export function mountStudio(host: StudioHost): Studio {
   const loopB = btn('loop', () => { s.loop = !s.loop; loopB.classList.toggle('on', s.loop); }, 'start over at the end');
   loopB.classList.add('on');
   const tOut = el('span', { cls: 't' });
-  const scrub = el('input', { type: 'range', min: String(host.tMin), max: String(host.tMax), step: String(1 / 60) });
+  const scrub = el('input', { type: 'range', min: String(host.tMin()), max: String(host.tMax()), step: String(1 / 60) });
   scrub.oninput = () => { dragging = true; s.paused = true; host.seek(Number(scrub.value)); s.render(); };
   scrub.onchange = () => { dragging = false; };
   const jump = (t: number) => btn(`${t}`, () => { s.paused = true; host.seek(t); s.render(); });
+  // a held cast (a spray, a beam, a Place being drawn): how long the button stays down
+  const HOLDS: [string, number | null][] = [['as the demo', null], ['0.5 s', 0.5], ['1 s', 1], ['2 s', 2], ['3 s', 3], ['5 s', 5], ['forever', Infinity]];
+  const holdSel = el('select', { title: 'a held cast (spray, beam, Place): how long the button stays down; forever shows the steady state' },
+    ...HOLDS.map(([label], i) => el('option', { value: String(i), textContent: `hold ${label}`, selected: HOLDS[i][1] === host.hold() })));
+  holdSel.onchange = () => { host.setHold(HOLDS[Number(holdSel.value)][1]); redrawIfPaused(); };
   root.append(
     el('h3', { textContent: 'Time' }),
     el('div', { cls: 'row' }, playB, stepB(-1), stepB(1), speed, loopB, tOut),
     scrub,
-    el('div', { cls: 'row' }, el('span', { cls: 'muted', textContent: 'jump to' }), ...[0, 0.1, 0.3, 0.6, 1, 1.5, 2.5].map(jump)),
+    el('div', { cls: 'row' }, holdSel, el('span', { cls: 'muted', textContent: 'jump to' }), ...[0, 0.3, 0.6, 1, 1.5, 2.5].map(jump)),
   );
 
   // ---- floor (live; kept in the URL as ?floor=) ----------------------------------------------------------------------
@@ -167,16 +246,31 @@ export function mountStudio(host: StudioHost): Studio {
   const layerBox = el('div');
   const related = (a: string, b: string): boolean => a === b || a.startsWith(b + '.') || b.startsWith(a + '.');
   let everything = false;
-  /** Whether o and all above it are visible (an effect not in use hides its group; ?fxoff= hides by layers instead). */
-  const drawing = (o: THREE.Object3D | null): boolean => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-  /** The named parts: those drawing now (and any switched off), or every one with "all". */
-  const seen = new Set<string>(['lights']);
+  const NAME = /^[a-z][\w]*(\.[\w]+)*$/;
+  /**
+   * The parts that have drawn since the spell was picked: every mesh under the effects reports its named ancestors as it
+   * renders (onBeforeRender), so an effect that exists but draws nothing for this spell isn't listed. Sticky, so the
+   * list doesn't change under the pointer as the cast loops.
+   */
+  const rendered = new Set<string>();
+  const hooked = new WeakSet<THREE.Object3D>();
+  const hookAll = (): void => host.layers.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (hooked.has(o) || !(m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite)) return;
+    hooked.add(o);
+    const prev = o.onBeforeRender;
+    o.onBeforeRender = function (...a) {
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name && NAME.test(p.name)) rendered.add(p.name);
+      return prev.apply(this, a);
+    };
+  });
+  hookAll();
+  /** The named parts to list: those that drew (and any switched off), or every one with "all". */
   const names = (): string[] => {
-    // sticky: a part stays listed once it has drawn, so the list doesn't change under the pointer while the cast loops
-    const out = everything ? new Set<string>(['lights']) : seen, off = fxOffList();
+    const out = new Set<string>(everything ? ['lights'] : [...rendered, 'lights']), off = fxOffList();
     host.layers.traverse((o) => {
-      if (!o.name || !/^[a-z][\w]*(\.[\w]+)*$/.test(o.name)) return;
-      if (everything || drawing(o) || off.some((x) => o.name === x || o.name.startsWith(x + '.'))) out.add(o.name);
+      if (!o.name || !NAME.test(o.name)) return;
+      if (everything || off.some((x) => o.name === x || o.name.startsWith(x + '.'))) out.add(o.name);
     });
     // a part's group stays listed above it
     for (const n of [...out]) { const p = n.split('.'); for (let k = 1; k < p.length; k++) out.add(p.slice(0, k).join('.')); }
@@ -186,7 +280,7 @@ export function mountStudio(host: StudioHost): Studio {
   const minimal = (list: string[]): string[] => [...new Set(list)].filter((n, _i, all) => !all.some((m) => m !== n && n.startsWith(m + '.')));
   const setOff = (list: string[]): void => { setOpt('fxoff', minimal(list).join(',') || null); buildLayers(); redrawIfPaused(); };
   let shown = '';
-  const allB = btn('all', () => { everything = !everything; allB.classList.toggle('on', everything); buildLayers(); }, 'list every effect\'s parts, not only what is drawing now');
+  const allB = btn('list all', () => { everything = !everything; allB.classList.toggle('on', everything); buildLayers(); }, 'list every effect\'s parts, not only those this spell draws');
   function buildLayers(): void {
     const all = names(), off = fxOffList();
     shown = all.join(',');
@@ -207,8 +301,8 @@ export function mountStudio(host: StudioHost): Studio {
   }
   root.append(el('h3', { textContent: 'Layers' }), layerBox);
   buildLayers();
-  // pools of effects are made as seats first cast: pick up new names as they appear
-  setInterval(() => { if (names().join(',') !== shown) buildLayers(); }, 1500);
+  // new meshes (pools fill as seats first cast) get hooked; parts that start drawing get listed
+  setInterval(() => { hookAll(); if (names().join(',') !== shown) buildLayers(); }, 1000);
 
   // ---- knobs and A/B -------------------------------------------------------------------------------------------------
   const abState = el('span', { cls: 'muted' });
@@ -239,31 +333,6 @@ export function mountStudio(host: StudioHost): Studio {
   if (filter) { filter.value = '3d.'; filter.dispatchEvent(new Event('input')); }
   describeA();
 
-  // ---- context (reloads) ---------------------------------------------------------------------------------------------
-  const go = (changes: Record<string, string | null>): void => {
-    const p = new URLSearchParams(location.search);
-    for (const [k, v] of Object.entries(changes)) if (v === null || v === '') p.delete(k); else p.set(k, v);
-    location.search = p.toString();
-  };
-  const spell = el('input', { type: 'text', value: q.get('spell') ?? 'water,water,water/force', title: 'runes, then /cast (force, area, place, self...)' });
-  spell.classList.add('grow');
-  spell.onkeydown = (e) => { if (e.key === 'Enter') go({ spell: spell.value }); };
-  const sel = (key: string, opts: string[], dflt: string) => {
-    const x = el('select', {}, ...opts.map((o) => el('option', { value: o, textContent: `${key} ${o}`, selected: (q.get(key) ?? dflt) === o })));
-    x.onchange = () => go({ [key]: x.value === dflt ? null : x.value });
-    return x;
-  };
-  const flag = (key: string, label: string) => {
-    const on = q.get(key) === '1', b = btn(label, () => go({ [key]: on ? null : '1' }));
-    b.classList.toggle('on', on);
-    return b;
-  };
-  root.append(
-    el('h3', { textContent: 'Context' }),
-    el('div', { cls: 'row' }, spell, btn('cast', () => go({ spell: spell.value }))),
-    el('div', { cls: 'row' }, sel('n', ['', '1', '2', '3', '4', '5'], ''), sel('scene', ['crowd', 'sparse', 'empty', 'attack'], 'crowd'), sel('view', ['8', '12', '14', '16', '22', '26', '30'], '16')),
-    el('div', { cls: 'row' }, flag('sweep', 'sweep'), flag('move', 'move'), flag('hit', 'hit shapes'), flag('undying', 'undying')),
-  );
 
   // ---- check views ---------------------------------------------------------------------------------------------------
   const filters = { gray: false, blur: false };

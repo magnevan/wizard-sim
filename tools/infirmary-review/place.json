@@ -115,6 +115,29 @@
  ],
  "decisions": [
   {
+   "id": "rv-6",
+   "area": "play",
+   "title": "Have a look: cutting the well free",
+   "html": "<p>The first playable loop is in the game (<code>index.html</code>, the infirmary; <code>?at=free</code> and <code>?at=lit</code> jump ahead). Left to right: you arrive, the well cut free, every line cleared.</p><ol><li><b>Cutting</b>: vine knots on the well and along five lines, three Strikes each with the bare staff; the knots have no body of their own, you cut the vines you see. Does hitting the vines read, or should a knot show itself (a swelling, a flash on hit)?</li><li><b>Thorns</b>: 2 hp a hit at the well (you can't heal yet), 8 on the lines. Clearing every line without healing knocks you down once. Too harsh, or right?</li><li><b>Life</b>: the well's last cut gives everyone two Life runes at once, the crystal lights and a prompt says heal yourself. No moment of its own yet. Does it want one (a pulse from the well, the camera easing in), or is the quiet right for now?</li><li><b>The lines</b> light from the well as each is cleared, and the lines they meet light with them. Right order?</li></ol><p>Also fixed on the way: the dirt work had made the paving vanish on Windows graphics (the forecourt drew as a dark void in the game); it draws again.</p>",
+   "figures": [
+    {
+     "src": "img/play-well-states.jpg",
+     "cap": "Arriving (left), the well cut free (middle), every line relit (right): the game, at 20 u"
+    }
+   ],
+   "rec": "My view: it works end to end; the weak point is the Life moment, which passes too quietly for the stop's whole point.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
+    }
+   ]
+  },
+  {
    "id": "rv-5",
    "area": "ground",
    "title": "Have a look: the fields' worked earth, and the gameplay list",
@@ -1658,6 +1681,10 @@
       {
        "title": "What happens here",
        "file": "rounds/play-plan.html"
+      },
+      {
+       "title": "Built: cutting the well free (round 17)",
+       "html": "<p>Arrival, the vines, the thorns, Life and the lines relighting are in the game; see rv-6.</p><figure><img src=\"img/play-well-states.jpg\" alt=\"The three states\"><figcaption>Arriving, the well free, all lit</figcaption></figure>"
       }
      ]
     }
@@ -1709,6 +1736,11 @@
    "at": "2026-11-29",
    "title": "Round 16: worked fields; the gameplay list",
    "html": "<p>The grass branch merged in again (foot and edge grass, weather). The fields' earth is worked: <code>soilRidges</code> in <code>kit-render.ts</code> hills a ridge under each crop row, darker soil, bare hoed rows at the ends. A Codex paint-over of the fields as the target. The Gameplay tab and sixteen <code>g-*</code> tasks, five of them questions for you. Asked in rv-5.</p><figure><img src=\"img/fields-worked-wide.jpg\" alt=\"Fields before and after\"><figcaption>Before and after</figcaption></figure>"
+  },
+  {
+   "at": "2026-11-29",
+   "title": "Round 17: the first playable loop",
+   "html": "<p>Cut the vines off the well and its lines with the blade; the thorns bite; the well's last cut brings Life to everyone and the party carries it on; the lines relight outward. Sim <code>infirmary.ts</code>, client <code>view3d/infirmary.ts</code>, prompts <code>infirmary-text.ts</code>. Asked in rv-6.</p><figure><img src=\"img/play-well-states.jpg\" alt=\"The three states\"><figcaption>Arriving, the well free, all lit</figcaption></figure>"
   }
  ],
  "board": {

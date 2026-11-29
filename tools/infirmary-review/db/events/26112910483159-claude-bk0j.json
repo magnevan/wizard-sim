@@ -1,9 +1,9 @@
 {
- "at": "2026-11-29T10:48:31.592Z",
- "by": "claude",
- "task": "g-q-order",
- "set": {
-  "status": "done",
-  "outcome": "Agreed: the well first (blade only, thorns that scratch); its last cut brings Life; then the vines along each glyph line, where thorns hurt and you heal yourself; then the wounded."
- }
+  "at": "2026-11-29T10:48:31.592Z",
+  "by": "claude",
+  "set": {
+    "outcome": "Agreed: the well first (blade only, thorns that scratch); its last cut brings Life; then the vines along each glyph line, where thorns hurt and you heal yourself; then the wounded.",
+    "status": "done"
+  },
+  "task": "g-q-order"
 }

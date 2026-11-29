@@ -313,6 +313,8 @@ export class ArcaneBeam {
   private trail = new AimTrail();
   /** The channel as seen (effect clock), the caster's floor height, and its runes; null when nothing is drawn. */
   private rec: { t0: number; end: number; last: number; n: number; groundY: number } | null = null;
+  /** Forget the channel being drawn. */
+  reset(): void { this.rec = null; this.trail.clear(); }
   private line: BeamStrip;
   /** The heat haze round the line (the stage's distortion pass; ArcaneBeams.haze holds it). */
   readonly haze: BeamStrip;
@@ -412,6 +414,9 @@ export class ArcaneBeams {
   private slots: ArcaneBeam[] = [];
   /** Every beam's haze strip: the host adds it to the stage's distortion scene (FxStage.distort). */
   readonly haze = new THREE.Group();
+
+  /** Forget every beam being drawn (a lab running its cast again from the start). */
+  reset(): void { for (const s of this.slots) s.reset(); }
 
   constructor(private heightAt: HeightAt) {
     for (let k = 0; k < MAX_SEATS * 2; k++) { const s = new ArcaneBeam(31 + k * 13, heightAt); this.slots.push(s); this.group.add(s.group); this.haze.add(s.haze.mesh); }

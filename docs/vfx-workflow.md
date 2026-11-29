@@ -50,6 +50,13 @@ Judge it in more than the empty scene: at least `crowd`, and `coop` for anything
 
 ## 3. Check it before the user sees it
 
+**For a 3D effect** (2026-11-29), measure as well as look, with `fx-sheet` on the warm `npm run fx-serve` server:
+- **The evidence pack:** `npm run fx-sheet -- "water,water,water/force" --pack`. It writes `shots/fx/<name>-pack/`: the game-distance view with its measurements, a close view, a motion strip and mp4, and a README. A review, an agent's or the user's, starts from it.
+- **Numbers on any job:** `--metrics`. Body coverage, ground marks, value and contrast, the colour the effect adds, the silhouette, motion in the middle, timing and pops, cost. Their meanings are at the top of `scripts/fx-measure.mjs`.
+- **Variants:** `--sweep "3d.spray.water.sheet.foam=0:2:3"`, or several jobs with their own `;knobs=` and `--compare`. You get the variants in one sheet and their numbers side by side.
+
+The numbers point at changes; the frames decide. The pixel game's way follows.
+
 Render a contact sheet and difference frames across the effect's life at one, three and five runes, and read them:
 
     npm run vfx-sheet -- --page vfx-lab.html --query "spell=fire,fire,fire&scene=crowd&bar=0" --from 0 --to 1.2 --frames 12 --cols 4 --out shots/vfx/fire

@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as lightning-stunned-parts-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard arcing lightning through green goblins. The second is a concept sheet from another element (Water), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Lightning's idea in this game: it leaps and connects, and it disrupts: a hit stuns a body for a moment (it breaks a swing or a cast, but the body can still walk). Lightning should read as a crackling, jagged, instant energy: a white-hot core with a pale violet-blue glow round it (the game's Lightning colour is a pale lavender, cooler and bluer than Arcane's magenta), sparks spitting off it.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, closer in), the same pale paving floor.
+
+Top row, Stunned on a body: a green goblin right after being hit, for the second it is stunned. Each panel a different idea:
+1. Crackle: thin arcs crawling over the goblin's body and weapon, jumping from its hand to the floor.
+2. Seized: the goblin rigid, lit from inside in a flash of pale light, its outline glowing, a few sparks spitting off.
+3. Halo of sparks: a small ring of crackling sparks circling over the goblin's head, faint arcs on its shoulders.
+
+Bottom row, what lightning leaves and where it lands:
+4. Impact: the end of a bolt hitting a goblin's chest, a star-shaped flash of light and sparks thrown out.
+5. Wet body: a soaked goblin (dark, glossy, dripping) being hit, the lightning spreading over its whole wet skin in a net of bright lines.
+6. Aftermath: the paving after a strike: a dark scorch star with branching burn lines, a faint glow dying in them, a thin wisp of smoke, a few last sparks.
+
+Paint with restraint: crisp jagged shapes, a white core, pale violet-blue glow, tiny sparks. No purple-pink (that is Arcane). No text, no labels, no numbers, no UI, no arrows.

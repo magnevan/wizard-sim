@@ -1,0 +1,18 @@
+Generate one image with your image generation tool, then save it as lightning-discharge-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard casting Lightning's area spell, Discharge, at the goblins round them; it is only placeholder rings and lines. The second is a concept sheet from another element (Water), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Lightning's idea in this game: it leaps and connects. It is quick, it chooses its own path by rules you can learn (the wettest body first, then the nearest), and it disrupts: a hit stuns for a moment. Lightning should read as a crackling, jagged, instant energy: a white-hot core with a pale violet-blue glow round it (the game's Lightning colour is a pale lavender, cooler and bluer than Arcane's magenta), sparks spitting off it, a hard flash where it lands.
+
+Discharge: the wizard lets go of a charge and lightning lashes out from them to everything near, about 4 metres round. It is over in a fraction of a second.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the centre (about 1.6 metres tall) and green goblins round them at different distances, each struck. Each panel shows a different idea for the Discharge at its peak:
+
+1. Starburst: many jagged bolts radiating from the wizard, the long ones ending on goblins, short ones crackling on the floor.
+2. Static shell: a crackling dome of fine arcs round the wizard that snaps outward, bolts leaping from its surface to each goblin.
+3. Floor crawl: lightning racing out along the floor in branching cracks of light, climbing up each goblin it reaches.
+4. Coil release: arcs spiralling up round the wizard like a coil, then whipping out sideways to the goblins.
+5. Flash and scorch: one blinding white flash round the wizard, thin bolts to each goblin, a star of scorch marks left on the paving.
+6. Ball discharge: a crackling ball of light at the wizard's raised staff, throwing bolts down to every goblin round them.
+
+Paint with restraint: crisp jagged shapes, a white core, pale violet-blue glow, tiny sparks. No purple-pink (that is Arcane), no smoke clouds. No text, no labels, no numbers, no UI, no arrows.

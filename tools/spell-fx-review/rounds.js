@@ -1025,4 +1025,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water',
   },
+  {
+    id: 'water-10',
+    group: 'Water',
+    topic: 'Wet',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'Wet bodies, and the Water burst on its own (closes Water’s first pass)',
+    lead: 'You: “lets do wet bodies then move to lightning… we don’t go hyper deep on this first pass”. So one quick take on your concept pick (2: a glossy darkened sheen, drips trailing), plus the burst, which hadn’t had its own clip. Lightning concepts are next.',
+    items: [
+      { id: 'wet', title: 'Wet bodies', text: 'A soaked body goes darker and bluer and a little glossy, with runnels of light sliding down it, and beads of water run down its sides and drip off. It dries as the soak drains (about 25 s from soaked through), the sheen and drips fading with it; the old flat blue tint is gone in 3D. Frozen bodies show the ice instead. 3 runes into the sparse scene: dry at the start, soaked after.', vid: ['w13-wet-7.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'burst', title: 'Water burst (Shift+LMB)', text: 'The Splash ring cut to the aimed fan: a foam front thrown out, beads flying, a wet patch left behind. (The purple wedge and dark arc are the lab’s preview of the next cast, not the effect.)', vid: ['w13-burst-12.mp4'], ask: 'Good enough for a first pass?' },
+    ],
+    general: 'Anything else about Water',
+  },
 ];

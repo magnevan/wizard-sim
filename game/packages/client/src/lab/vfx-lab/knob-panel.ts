@@ -60,7 +60,13 @@ function restoreUnsaved(): void {
   for (const [id, v] of Object.entries(parseKnobValues(lsGet()).values)) setKnob(id, v);
 }
 
-export function mountKnobPanel(host: HTMLElement, onChange: () => void): void {
+/** What mountKnobPanel returns: narrowing the panel to some knobs (on top of the typed filter). */
+export interface KnobPanel {
+  /** Show only the knobs `keep` passes (null: all of them); `empty` is said when it passes none. */
+  setScope(keep: ((k: Knob) => boolean) | null, empty?: string): void;
+}
+
+export function mountKnobPanel(host: HTMLElement, onChange: () => void): KnobPanel {
   if (!document.getElementById(STYLE_ID)) document.head.append(el('style', { id: STYLE_ID, textContent: CSS }));
   restoreUnsaved();
   const root = el('div', { className: 'fxk' });
@@ -133,18 +139,24 @@ export function mountKnobPanel(host: HTMLElement, onChange: () => void): void {
     state.className = 'fxk-state' + (n ? ' dirty' : '');
     lsSet(unsaved);
   };
-  filter.oninput = () => {
+  let scope: ((k: Knob) => boolean) | null = null, scopeEmpty = '';
+  const scopeMsg = el('div', { className: 'fxk-msg' });
+  root.append(scopeMsg);
+  const applyFilter = (): void => {
     const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
     for (const g of groups.values()) {
       let any = false;
       for (const r of g.rows) {
-        const hay = (r.k.id + ' ' + r.k.help).toLowerCase(), hit = words.every((w) => hay.includes(w));
-        r.row.style.display = hit ? '' : 'none'; any ||= hit;
+        const hay = (r.k.id + ' ' + r.k.help).toLowerCase(), hit = words.every((w) => hay.includes(w)) && (!scope || scope(r.k));
+        r.row.style.display = hit ? '' : 'none'; any ||= hit; if (hit) shown++;
       }
       g.box.style.display = any ? '' : 'none';
       if (words.length && any) g.box.open = true;
     }
+    scopeMsg.textContent = !shown && scope ? scopeEmpty : '';
   };
+  filter.oninput = applyFilter;
 
   for (const r of rows) show(r);
   refresh();
@@ -156,4 +168,5 @@ export function mountKnobPanel(host: HTMLElement, onChange: () => void): void {
   host.append(root);
   // for headless tools and the console: window.fxKnobs.set('spray.fire.flameSize', 1.5)
   (window as unknown as { fxKnobs: object }).fxKnobs = { all: allKnobs, set: setKnob, reset: resetKnob, overrides: knobOverrides };
+  return { setScope(keep, empty = '') { scope = keep; scopeEmpty = empty; applyFilter(); } };
 }

@@ -30,7 +30,7 @@ When working from a reference image or clip, take it apart into these fields fir
 - **Time:** play or pause (Space), speed down to 0.1×, a frame at a time (← →), a scrubber, jump buttons, loop. The spell is cast once per loop. "Hold" sets how long a held cast's button stays down: as the demo, 0.5 to 5 s, or forever for a channel's steady state (no loop end: the clock runs on, kept as `?hold=forever`). Otherwise the loop is the hold plus 2.5 s.
 - **Floor:** the game's grounds (paving, cobble, plaza, road, lawn, dirt, sand, rock, deck) or a flat grey, dark or light, switched live. It's kept as `?floor=`, which works on any `cast3d.html` page and as `--floor` / `;floor=` on `fx-sheet`.
 - **Layers:** the named parts this spell has actually drawn ("list all" shows every part there is), each with a box to hide it and S to solo it (kept in `?fxoff=`). A mesh that draws every frame lists even when it shows nothing (`water.puddles`).
-- **Knobs:** the 3D knobs as sliders, with Save to `fx-knobs.json`.
+- **Knobs:** the 3D knobs as sliders, with Save to `fx-knobs.json`. Only the knobs of what the spell has drawn show (a knob group `3d.<part>` follows the layer `<part>`, e.g. `3d.spray.water.sheet`); an effect without knobs says so, and "list all" under Layers shows every knob. Only the Water spray has knobs so far.
 - **A/B:** Pin A, then side by side or flip with X.
 - **Check:** grayscale, squint (blurred), and the draw counts.
 - **Send to Claude:** a note with the frame, the knobs, the layers and the moment, written to `game/shots/studio/<time>.json` and `.png`. Claude reads the newest when told "read my studio note".

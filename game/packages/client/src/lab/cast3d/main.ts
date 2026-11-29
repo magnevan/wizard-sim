@@ -31,6 +31,8 @@
  *                            for its own moment); &cols=4, &tile=480x300
  *   &fxoff=floor.gas         named parts of the effects not drawn (dev-options.ts, view3d/fx-off.ts)
  *   &knobs=id:v,id:v         effect knobs over their saved values (view3d/fx/knobs3d.ts); window.__knobs.list() names them
+ *   &floor=lawn              the floor: paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, or a flat
+ *                            grey, dark or light
  *   &studio=1                the VFX Studio (studio.ts): a side panel to tune the live cast by hand (time, layers, knobs,
  *                            A/B, context, check views, a note to Claude)
  * Live (no ?t= and no sheet): the cast loops every 4 s. With ?t= (or ?clip=1) the page is frozen: it draws that moment
@@ -59,7 +61,7 @@ import { FOV, PITCH } from '../../view3d/camera3d';
 import { liveModel, liveSlugs, setLiveClock } from '../../art/model-pose';
 import { setOpt } from '../../dev-options';
 import { exposeKnobs } from '../../view3d/fx/knobs3d';
-import { PANEL_W, mountStudio, type Floor, type Studio } from './studio';
+import { PANEL_W, mountStudio, type Studio } from './studio';
 
 exposeKnobs();
 
@@ -149,18 +151,36 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const sun = setupStage(renderer, scene);
 
-// the floor: the kit's paving, 4 u a tile
+// the floor (?floor=, the Studio's Floor row): one of the game's ground textures at its own tile size (tiles.json), or a
+// flat tone for judging value; the kit's paving by default
 const loader = new THREE.TextureLoader();
-const paveUrl = Object.values(import.meta.glob<string>('../../../../../content/generated/textures/paving.png', { eager: true, query: '?url', import: 'default' }))[0];
+const TEX_URLS = import.meta.glob<string>('../../../../../content/generated/textures/*.png', { eager: true, query: '?url', import: 'default' });
+const TEX_TILE = Object.values(import.meta.glob<Record<string, number>>('../../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' }))[0] ?? {};
+const FLAT: Record<string, number> = { grey: 0x7a7a7a, dark: 0x262626, light: 0xe6e6e6 };
+/** The floors to choose from: the game's grounds, then the flat tones. */
+export const FLOORS = [...['paving', 'cobble', 'plaza', 'road', 'lawn', 'dirt', 'sand', 'rock', 'deck'].filter((n) => TEX_URLS[`../../../../../content/generated/textures/${n}.png`]), ...Object.keys(FLAT)];
 const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 scene.add(floor);
-const pending: Promise<unknown>[] = [];
-if (paveUrl) pending.push(loader.loadAsync(paveUrl).then((t) => {
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(20, 20);
-  floorMat.map = t; floorMat.needsUpdate = true;
-}));
+const floorTex = new Map<string, Promise<THREE.Texture | null>>();
+let floorNow = '';
+/** Lays floor `name` (a ground texture or a flat tone); resolves once it's drawn with. */
+async function setFloor(name: string): Promise<void> {
+  if (!FLOORS.includes(name)) name = 'paving';
+  floorNow = name;
+  if (FLAT[name] !== undefined) { floorMat.map = null; floorMat.color.setHex(FLAT[name]); floorMat.needsUpdate = true; return; }
+  const url = TEX_URLS[`../../../../../content/generated/textures/${name}.png`];
+  if (!floorTex.has(name)) floorTex.set(name, loader.loadAsync(url).then((t) => {
+    const tile = TEX_TILE[name] ?? 4;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(80 / tile, 80 / tile);
+    return t;
+  }).catch(() => null));
+  const t = await floorTex.get(name)!;
+  if (floorNow !== name) return;
+  floorMat.map = t; floorMat.color.setHex(0xffffff); floorMat.needsUpdate = true;
+}
+const pending: Promise<unknown>[] = [setFloor(q.get('floor') ?? 'paving')];
 // every character model, so no body stands as a placeholder capsule in a frozen frame
 pending.push(...liveSlugs().map((s) => liveModel(s).catch(() => null)));
 
@@ -359,8 +379,6 @@ if (SHEET) {
   // the Studio (?studio=1): pause, speed, loop and seek on the sim's clock; a seek back runs the cast again from the start
   let studio: Studio | null = null;
   if (STUDIO) {
-    const paving = floorMat.map;
-    const FLOORS: Record<Floor, [number, THREE.Texture | null]> = { paving: [0xffffff, paving], grey: [0x7a7a7a, null], dark: [0x262626, null], light: [0xe6e6e6, null] };
     studio = mountStudio({
       t: () => (tick - run.t0) / 60, tMin: -run.t0 / 60, tMax: LOOP / 60,
       seek: (t) => {
@@ -372,7 +390,7 @@ if (SHEET) {
       size: () => ({ w: W, h: H }),
       canvas: renderer.domElement,
       layers: spells.stage.scene,
-      setFloor: (f) => { const [c, map] = FLOORS[f]; floorMat.color.setHex(c); floorMat.map = map; floorMat.needsUpdate = true; },
+      floors: FLOORS, floor: () => floorNow, setFloor,
       stats: () => `${renderer.info.render.calls} draw calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles · ${vfxMs.toFixed(1)} ms a frame`,
     });
   }

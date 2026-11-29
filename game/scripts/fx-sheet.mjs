@@ -1,5 +1,6 @@
 // usage: node scripts/fx-sheet.mjs (npm run fx-sheet --) <job> [<job> ...] [options]
 //        node scripts/fx-sheet.mjs --serve          keep a lab server up (Ctrl+C stops it); later runs use it at once
+//        node scripts/fx-sheet.mjs --serve --open   the same, and open the VFX Studio in the browser (npm run studio)
 // Fast checks of a 3D spell effect in the effects lab (cast3d.html): frame sheets (the cast frozen at each of N moments,
 // tiled into one labelled PNG) and clips, for a whole batch of jobs on ONE dev server and ONE browser.
 //
@@ -8,6 +9,8 @@
 //   --view 14            ground in view, u            --scene sparse   crowd | sparse | empty | attack
 //   --size 640x400       each frame's size            --cols 4         frames across the sheet
 //   --off floor.gas,wave.sparks   parts not drawn (?fxoff=, view3d/fx-off.ts)
+//   --floor lawn         the floor (?floor=): paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, grey,
+//                        dark, light; a job's own `;floor=` replaces it
 //   --knobs 3d.spray.water.sheet.foam=1.4,3d.spray.water.beads=0.5   effect knobs over their saved values (?knobs=,
 //                        view3d/fx/knobs3d.ts; `=` or `:` between id and value); a job's own `;knobs=` replaces it
 //   --q "hit=1&aim=2,0"  any other lab options       --name n         the output's name (default from the recipe)
@@ -42,14 +45,14 @@ const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(`--${name}`); if (i < 0) return false; args.splice(i, 1); return true; };
 const G = {
   t: takeOpt(args, 't', '0.1,0.3,0.6,1,1.5,2.5,4,6'), view: takeOpt(args, 'view', '14'), scene: takeOpt(args, 'scene', 'sparse'),
-  size: takeOpt(args, 'size', '640x400'), cols: takeOpt(args, 'cols', '4'), off: takeOpt(args, 'off', ''), knobs: takeOpt(args, 'knobs', ''), q: takeOpt(args, 'q', ''),
+  size: takeOpt(args, 'size', '640x400'), cols: takeOpt(args, 'cols', '4'), off: takeOpt(args, 'off', ''), knobs: takeOpt(args, 'knobs', ''), floor: takeOpt(args, 'floor', ''), q: takeOpt(args, 'q', ''),
   clip: takeOpt(args, 'clip', ''), from: takeOpt(args, 'from', '-0.1'), fps: takeOpt(args, 'fps', '30'),
   every: takeOpt(args, 'every', ''), clipcols: takeOpt(args, 'clipcols', '8'), name: takeOpt(args, 'name', ''), tiles: flag('tiles') ? '1' : '',
   metrics: flag('metrics') ? '1' : '', mt: takeOpt(args, 'mt', '0:3:0.1'), pack: flag('pack') ? '1' : '',
 };
 const SWEEP = takeOpt(args, 'sweep', ''), COMPARE = flag('compare');
 const OUT = resolve(takeOpt(args, 'out', 'shots/fx')), GL = takeOpt(args, 'gl', 'gpu'), URL0 = takeOpt(args, 'url', '');
-const JOBS = takeOpt(args, 'jobs', ''), SERVE = flag('serve');
+const JOBS = takeOpt(args, 'jobs', ''), SERVE = flag('serve'), OPEN = flag('open');
 const PORT = 5199, SERVE_URL = `http://localhost:${PORT}`;
 const ffmpeg = process.env.FFMPEG ?? 'C:/Users/mvikj/AppData/Roaming/ffmpeg/bin/ffmpeg.exe';
 const unknown = args.filter((a) => a.startsWith('--'));
@@ -65,9 +68,13 @@ async function startServer() {
 const answers = async (u) => { try { return (await fetch(`${u}/cast3d.html`)).ok; } catch { return false; } };
 
 if (SERVE) {
-  if (await answers(SERVE_URL)) { console.log(`fx-sheet: a server already answers on ${SERVE_URL}`); process.exit(0); }
+  const studio = `${SERVE_URL}/cast3d.html?studio=1&spell=water,water,water/force`;
+  // the default browser (Windows: explorer, which takes the & in the URL as it is, where cmd's start would split it)
+  const openIt = () => { if (OPEN) spawnSync(process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [studio]); };
+  if (await answers(SERVE_URL)) { console.log(`fx-sheet: a server already answers on ${SERVE_URL}\n  the VFX Studio: ${studio}`); openIt(); process.exit(0); }
   await startServer();
-  console.log(`fx-sheet: the lab server is up on ${SERVE_URL} (HMR off); Ctrl+C stops it`);
+  console.log(`fx-sheet: the lab server is up on ${SERVE_URL} (HMR off: reload the page after a code change); Ctrl+C stops it\n  the VFX Studio: ${studio}`);
+  openIt();
   await new Promise(() => {});
 }
 
@@ -79,7 +86,7 @@ const times = (s) => {
 };
 const slug = (s) => s.replace(/[^a-z0-9@.]+/gi, '-').replace(/^-|-$/g, '');
 // a job's own options follow `;key=` (or a bare `;tiles`); any other `;` is part of the recipe (a lab sequence, a/self;b/self)
-const JOB_KEYS = 't|view|scene|size|cols|off|knobs|q|clip|from|fps|every|clipcols|name|tiles|metrics|mt|pack';
+const JOB_KEYS = 't|view|scene|size|cols|off|knobs|floor|q|clip|from|fps|every|clipcols|name|tiles|metrics|mt|pack';
 let raw = args.map((a) => { const [spell, ...kv] = a.split(new RegExp(`;(?=(?:${JOB_KEYS})(?:=|;|$))`)); return { spell, ...Object.fromEntries(kv.map((p) => { const i = p.indexOf('='); return i < 0 ? [p, '1'] : [p.slice(0, i), p.slice(i + 1)]; })) }; });
 if (JOBS) raw = raw.concat(JSON.parse(readFileSync(JOBS, 'utf8')));
 if (!raw.length) { console.log('usage: node scripts/fx-sheet.mjs <recipe>[;t=..;view=..] ... [--t ..] [--view ..] [--off ..] [--clip s] [--tiles] (see the file\'s head)'); process.exit(1); }
@@ -115,7 +122,7 @@ const jobs = raw.map((j) => {
   const o = { ...G, ...Object.fromEntries(Object.entries(j).map(([k, v]) => [k, String(v)])) };
   const [w, h] = o.size.split('x').map(Number);
   o.knobs = o.knobs.replace(/=/g, ':');
-  const extra = `${o.off ? `&fxoff=${o.off}` : ''}${o.knobs ? `&knobs=${encodeURIComponent(o.knobs)}` : ''}${o.q ? `&${o.q}` : ''}`;
+  const extra = `${o.floor ? `&floor=${o.floor}` : ''}${o.off ? `&fxoff=${o.off}` : ''}${o.knobs ? `&knobs=${encodeURIComponent(o.knobs)}` : ''}${o.q ? `&${o.q}` : ''}`;
   const page = `spell=${o.spell}&view=${o.view}&scene=${o.scene}${extra}`;
   return { ...o, w, h, ts: times(o.t), cols: Number(o.cols), page, extra, name: o.name || slug(`${o.spell}${o.off ? '-off-' + o.off : ''}${o.knobs ? '-k-' + o.knobs : ''}`) };
 });
@@ -216,7 +223,7 @@ async function measure(j, title, sheetTs) {
 try {
   for (const j of jobs) {
     const tj = performance.now();
-    const title = `${j.spell}  ·  view ${j.view}  ·  scene ${j.scene}${j.off ? `  ·  off: ${j.off}` : ''}${j.knobs ? `  ·  knobs: ${j.knobs}` : ''}${j.q ? `  ·  ${j.q}` : ''}`;
+    const title = `${j.spell}  ·  view ${j.view}  ·  scene ${j.scene}${j.floor ? `  ·  floor ${j.floor}` : ''}${j.off ? `  ·  off: ${j.off}` : ''}${j.knobs ? `  ·  knobs: ${j.knobs}` : ''}${j.q ? `  ·  ${j.q}` : ''}`;
     console.log(`${j.name}: ${j.ts.length} moments`);
     // the frame sheet: one page, a seek a moment (the earliest first, so each seek only steps on)
     const ts = [...j.ts].sort((a, b) => a - b);

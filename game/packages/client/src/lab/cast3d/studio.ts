@@ -9,7 +9,8 @@
  * - A/B: Pin A keeps the knob values as they are; then side by side (A left, B = live right) or flip (X switches).
  * - Context: runes, scene, view distance, sweep, move, hit shapes (these reload the page; knob edits survive in
  *   localStorage, layers in the URL).
- * - Check: grayscale (value), blur (the squint test), the floor plain grey, dark or light.
+ * - Floor: the game's grounds (paving, cobble, lawn, sand...) or a flat grey, dark or light, switched live (?floor=).
+ * - Check: grayscale (value), blur (the squint test).
  * - Send to Claude: a note, the knob values, the layers, the moment and the frame, written to shots/studio/ by the dev
  *   server (vite.config.ts fxNote) for Claude to read.
  */
@@ -19,7 +20,6 @@ import { setOpt } from '../../dev-options';
 import { fxOffList } from '../../view3d/fx-off';
 import { mountKnobPanel } from '../vfx-lab/knob-panel';
 
-export type Floor = 'paving' | 'grey' | 'dark' | 'light';
 type Box = { x: number; y: number; w: number; h: number };
 
 export interface StudioHost {
@@ -35,7 +35,10 @@ export interface StudioHost {
   readonly canvas: HTMLCanvasElement;
   /** Where the effects' named parts live (Spells3D.stage.scene). */
   readonly layers: THREE.Object3D;
-  setFloor(f: Floor): void;
+  /** The floors to choose from, the one laid, and laying one (resolves when it's drawn with). */
+  readonly floors: readonly string[];
+  floor(): string;
+  setFloor(name: string): Promise<void>;
   stats(): string;
 }
 
@@ -142,6 +145,23 @@ export function mountStudio(host: StudioHost): Studio {
     scrub,
     el('div', { cls: 'row' }, el('span', { cls: 'muted', textContent: 'jump to' }), ...[0, 0.1, 0.3, 0.6, 1, 1.5, 2.5].map(jump)),
   );
+
+  // ---- floor (live; kept in the URL as ?floor=) ----------------------------------------------------------------------
+  const floorRow = el('div', { cls: 'row' });
+  const floorBtns = host.floors.map((f) => {
+    const b = btn(f, async () => {
+      await host.setFloor(f);
+      for (const x of floorBtns) x.classList.toggle('on', x.textContent === host.floor());
+      const p = new URLSearchParams(location.search);
+      if (f === 'paving') p.delete('floor'); else p.set('floor', f);
+      history.replaceState(null, '', `${location.pathname}?${p}`);
+      redrawIfPaused();
+    }, `the floor: ${f}`);
+    b.classList.toggle('on', f === host.floor());
+    return b;
+  });
+  floorRow.append(...floorBtns);
+  root.append(el('h3', { textContent: 'Floor' }), floorRow);
 
   // ---- layers --------------------------------------------------------------------------------------------------------
   const layerBox = el('div');
@@ -252,12 +272,10 @@ export function mountStudio(host: StudioHost): Studio {
     const b = btn(label, () => { filters[k] = !filters[k]; b.classList.toggle('on', filters[k]); applyFilter(); }, title);
     return b;
   };
-  const floor = el('select', {}, ...(['paving', 'grey', 'dark', 'light'] as Floor[]).map((f) => el('option', { value: f, textContent: `floor ${f}` })));
-  floor.onchange = () => { host.setFloor(floor.value as Floor); redrawIfPaused(); };
   const statsOut = el('div', { cls: 'muted' });
   root.append(
     el('h3', { textContent: 'Check' }),
-    el('div', { cls: 'row' }, fBtn('gray', 'grayscale', 'value: does it still read without colour?'), fBtn('blur', 'squint', 'blurred: does the shape still read?'), floor),
+    el('div', { cls: 'row' }, fBtn('gray', 'grayscale', 'value: does it still read without colour?'), fBtn('blur', 'squint', 'blurred: does the shape still read?')),
     statsOut,
   );
 

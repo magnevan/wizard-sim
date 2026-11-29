@@ -9,7 +9,8 @@ The user paused the effect work for tooling (2026-11-29): a Studio where they tu
 
 ## Next
 
-1. [ ] **Knobs in 3D:** a parameter schema for 3D effects, values passed as uniforms, json defaults beside the effect, `--knobs` on `fx-sheet`. Pilot: the Water spray (`view3d/fx/fire.ts` water layers, `water-sheet.ts`).
+1. [x] **Knobs in 3D** (2026-11-29): `view3d/fx/knobs3d.ts` binds knobs (the shared registry, `art/fx-knobs.ts`, and its json) to shader uniforms; ids start with `3d.`; `?knobs=id:v` (Tune › URL options › Effect knobs), `window.__knobs` and `__setKnobs` in `cast3d.html`, `--knobs` / `;knobs=` on `fx-sheet`. The Water spray has 14: the sheet's width, bulge, ripple, fall, core, pressure line, streaks, foam, glints, edge and middle opacity, holes, and the foam bits' and beads' densities. Checked: the defaults draw the frames up to the release pixel for pixel as before; a knob set and set back gives the same frame; three variants in one `fx-sheet` run take about 1.5 s each after the first page load.
+   - Found on the way, for step 3 (metrics need repeatable frames): after the release (t = 1.6 s and 2 s) two renders of the same code differ by a few thousand pixels, and a page's first frozen frame differs from a redraw of the same moment.
 2. [ ] **The Studio** (`fx-studio.html`): layers with hide and solo, knobs, timeline, A/B, context, then the check views.
 3. [ ] **Metrics and the evidence pack:** `fx metrics`, `fx pack`, `fx sweep`, `fx diff`.
 4. [ ] **The evaluation framework:** judge prompt and schema, the calibration set from past verdicts (227 clips on the two review pages), anchors; first run on `water-4` to `water-6`.

@@ -34,6 +34,8 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { FireBody } from './fire-body';
 import { SHEET_TRAVEL, WaterSheet } from './water-sheet';
 import { SprayGas } from './fire-spray-gas';
+import { knobUniforms } from './knobs3d';
+import type { Knob } from '../../art/fx-knobs';
 import { opt } from '../../dev-options';
 import type { SpellLights } from './lights';
 
@@ -88,6 +90,12 @@ float fanW(vec4 A, float s) { return dropW(uNoz.x + s * max(A.w - uNoz.x, 0.0));
 `;
 
 /** Each layer's births a second and life (s) at n runes. */
+/** The Water spray's particle densities (knobs3d.ts): multipliers on the foam bits' and the beads' rates. */
+const WATER_K = knobUniforms('3d.spray.water', {
+  uKFoamBits: [1, { min: 0.05, max: 2, help: 'how many torn white foam bits ride the sheet' }],
+  uKBeads: [1, { min: 0.05, max: 2, help: 'how many droplets ride the edges' }],
+});
+
 const RATE = {
   core: () => 90, coreLife: 0.18,
   smoke: (n: number) => 5 + 2 * n, smokeLife: 1.0,
@@ -515,7 +523,8 @@ export class FireSpray {
     uNoz: { value: new THREE.Vector4(NOZZLE.forward, NOZZLE.height, NOZZLE.endHeight, 0) }, uAim: this.trail.uniform,
     uRange: { value: 7.5 }, uRb: { value: 1.8 },
   };
-  private layers: { b: ParticleBatch; rate: (n: number) => number; life: (n: number) => number }[] = [];
+  /** `dens`: a knob multiplying the layer's rate (its buffer is sized for the knob's max). */
+  private layers: { b: ParticleBatch; rate: (n: number) => number; life: (n: number) => number; dens: Knob | null }[] = [];
   /** The warm pool and fan on the floor (FAN). */
   readonly fan: GroundDecal;
   /** The body: the flame as one volume (fire-body.ts). */
@@ -537,18 +546,18 @@ export class FireSpray {
     const cold = element === 'cold', water = element === 'water', notFire = cold || water;
     this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0;
     const L = (life: number | ((n: number) => number)) => (typeof life === 'number' ? () => life : life);
-    const add = (motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order) => {
-      const cap = Math.ceil(rate(5) * L(life)(5)) + 2;
+    const add = (motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order, dens: Knob | null = null) => {
+      const cap = Math.ceil(rate(5) * (dens ? dens.max : 1) * L(life)(5)) + 2;
       const b = new ParticleBatch({ motion, look: lookSrc, cap, order, soft: order >= 1 && order < 4 ? 0.9 : undefined, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 }, ...extra } });
       b.u.uSeed.value = seed + seedOf * 101;
-      this.layers.push({ b, rate, life: L(life) });
+      this.layers.push({ b, rate, life: L(life), dens });
       this.group.add(b.mesh);
     };
     if (!notFire) add(SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
     add(GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    add(water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8);
+    add(water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
     this.flip = this.layers.slice(-2).map((l) => l.b);
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
     this.group.add(this.gas.mesh);
@@ -559,7 +568,7 @@ export class FireSpray {
     if (water) { this.sheet = new WaterSheet(SPRAY_HEAD, this.U, seed); this.group.add(this.sheet.mesh); }
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
     add(CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5);
+    add(water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
     add(DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
     this.group.add(this.fan.mesh);
@@ -615,7 +624,7 @@ export class FireSpray {
       noz.x = Math.min(1.1, Math.max(0.15, fwd)); noz.y = Math.min(1.9, Math.max(0.5, hand[1] - groundY));
     } else { noz.x = NOZZLE.forward; noz.y = NOZZLE.height; }
     this.F.uNozF.value = noz.x + 0.6;
-    for (const l of this.layers) { l.b.u.uRate.value = l.rate(n); l.b.u.uLife.value = l.life(n); }
+    for (const l of this.layers) { l.b.u.uRate.value = l.rate(n) * (l.dens ? l.dens.v : 1); l.b.u.uLife.value = l.life(n); }
     // phases (phase.ts): the stream's light grows in 0.15 s and goes out in 0.3 s; the smoke and ash linger after (6 s)
     const ph = phaseOf(t, r.t0, r.end, PHASE), now = this.trail.at(t), on = Math.min(ph.on, Math.min(1, (t - r.t0) / 0.15));
     // the light on the floor runs out with the flames (full length in about 0.45 s), not ahead of them

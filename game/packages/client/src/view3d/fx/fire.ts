@@ -100,6 +100,10 @@ const WATER_K = knobUniforms('3d.spray.water', {
   // the user, 2026-11-29: "the water always travels in a straight (or parabolic) shape, but the core of the spray is
   // faster than the edges": 1 flies every strand straight out at its own angle (jetAt), 0 bends it round the drop (sprayAt)
   uKStraight: [1, { min: 0, max: 1, help: 'water flies straight, the core further than the edges (0: bends round the drop as before)' }],
+  // the user, 2026-11-29 (round water-8): "let the water terminate the way it does now, instead of the fade it does
+  // currently": 0 lets the water left in the air after a release fly on and end at the drop's edge like the front;
+  // 1 is the old release (it fell, scattered, darkened and faded in about a quarter second)
+  uKDrop: [0, { min: 0, max: 1, help: 'after a release: 0 the water flies on and ends like the front, 1 it falls and fades (the old release)' }],
 });
 /** The Water spray's travel time (s) from the hands to the far end, at the speed knob's value. */
 const waterTravel = (): number => SHEET_TRAVEL / WATER_K.k.uKSpeed.v;
@@ -274,7 +278,7 @@ Particle particle(float k, float age, float ts) {
   float crossV = sd * 0.85 * open;
   float bulge = sqrt(max(0.0, 1.0 - crossV * crossV)) * min(0.32, 0.08 + w * 0.35);
   // after a release the foam drops with the water and is gone fast (second review: it lingered like snow or confetti)
-  float rel = uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd);
+  float rel = (uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd)) * uKDrop;
   p.pos = jetAt(A, s, side, 0.0, max(0.03, axisH(s) - age * age * 0.45 + bulge + (rnd(k, 74.0) - 0.5) * w * 0.08 - 12.0 * rel * rel));
   // small torn white water breaking up through the bulb, shrinking a little as it goes, near the travel's angle
   p.size = (0.10 + w * 0.065) * mix(1.0, 0.85, age);

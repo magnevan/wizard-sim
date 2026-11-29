@@ -884,4 +884,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Earth, or move on to Water?',
   },
+  {
+    id: 'earth-6',
+    group: 'Earth',
+    topic: 'All casts',
+    tab: '5 · kicked-up dust',
+    el: 'earth',
+    date: '2026-11-29',
+    title: 'The quake kicks up dust',
+    lead: 'You: “There should be some dust that gets kicked up too”. I took it as the Earthquake’s broken ground; say if you meant the geyser or the burst as well.',
+    items: [
+      { id: 'quake', title: 'Dust off the broken ground', text: 'Behind the crest, a low veil of sandy dust billows up off the cracked floor: each spot rises as the crest passes it (lumpy, uneven), thins into wisps and settles over about a second and a half, leaving the cracks. The rolling dust ring at the crest stays as it was. Three runes close, five at the game’s distance.', vid: ['e6-quake-12.mp4', 'e6-quake5-26.mp4'], ask: 'Enough dust? More, taller, longer?' },
+    ],
+    general: 'Anything else about Earth, or move on to Water?',
+  },
 ];

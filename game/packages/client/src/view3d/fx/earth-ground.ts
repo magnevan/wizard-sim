@@ -43,7 +43,7 @@ export const isEarthGeyser = (w: World, k: number): boolean => {
 };
 
 /** Each pool's next free slot this frame. */
-type Slots = Record<'tile' | 'spine' | 'chip' | 'fist' | 'ring' | 'rib' | 'col' | 'mark' | 'jet' | 'glyph', number>;
+type Slots = Record<'tile' | 'spine' | 'chip' | 'fist' | 'ring' | 'rib' | 'col' | 'mark' | 'jet' | 'glyph' | 'veil', number>;
 type Kind = 'quake' | 'line' | 'geyser' | 'bruise';
 interface Rec {
   kind: Kind; key: string;
@@ -103,6 +103,26 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   nrm = side * cos(ph) + up * sin(ph);
   wp = c + vec3(nrm.x, nrm.y * 1.3, nrm.z) * tube;
   age = clamp(since / uLife, 0.0, 1.0);
+}`;
+
+/**
+ * The quake's kicked-up dust (the user, 2026-11-29: "There should be some dust that gets kicked up too"): a low veil over
+ * the broken ground, each point billowing up from the floor as the crest passes it (the crest's own timing, frontAt
+ * inverted), lumpy with noise, thinning into wisps and settling as it ages.
+ */
+const VEIL = /* glsl */ `
+uniform vec3 uC; uniform float uR, uT, uDrag, uFront, uH;
+void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
+  float th = q.x * 6.2832, rho = 0.35 + q.y * (uR + 0.2);
+  float reach = -log(1.0 - min(0.999, rho / uR) * (1.0 - exp(-uDrag * uFront))) / uDrag;
+  float since = uT - reach;
+  vec3 rd = vec3(cos(th), 0.0, sin(th));
+  float lump = 0.45 + 0.9 * vnoise3(vec3(rd.xz * rho * 1.3, uSeed * 0.01));
+  float rise = since > 0.0 ? 1.0 - exp(-since * 3.5) : 0.0;
+  float h = uH * rise * lump * (1.0 - 0.4 * q.y);
+  nrm = normalize(vec3(rd.x * 0.3, 1.0, rd.z * 0.3));
+  wp = uC + rd * rho + vec3(0.0, 0.05 + h, 0.0);
+  age = since > 0.0 ? clamp(0.25 + since / 1.8, 0.0, 1.0) : 1.0;
 }`;
 
 /** The geyser's last warning: jets of sandy dust puffing up out of the seams round its rim (uK 0..1, how hard). */
@@ -199,6 +219,7 @@ export class EarthGround {
   private ribbons: DustMesh[] = [];
   private columns: DustMesh[] = [];
   private jets: DustMesh[] = [];
+  private veils: DustMesh[] = [];
   private marks: GroundDecal[] = [];
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   private ax = new THREE.Vector3(); private q2 = new THREE.Quaternion();
@@ -210,14 +231,15 @@ export class EarthGround {
     this.chips = new THREE.InstancedMesh(rockGeometry(57, 0, [1, 0.8, 0.9], 2), stoneMaterial(0.5), CHIP_CAP);
     this.fists = new THREE.InstancedMesh(rockGeometry(1003, 1), stoneMaterial(0.6), FIST_CAP);
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) { im.castShadow = true; im.frustumCulled = false; im.count = 0; this.meshes.add(im); }
-    const torus = paramGrid(48, 10), tube = paramGrid(48, 10), col = paramGrid(28, 16);
+    const torus = paramGrid(48, 10), tube = paramGrid(48, 10), col = paramGrid(28, 16), veil = paramGrid(64, 16);
     for (let i = 0; i < 4; i++) {
       const r = sandy(new DustMesh(RING, torus, { uC: { value: new THREE.Vector3() }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 } }, { freq: 2.1, body: 0.06, order: 2 }));
       const b = sandy(new DustMesh(RIBBON, tube, { uC: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector2(1, 0) }, uLen: { value: 1 }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 }, uLineT: { value: Q.line } }, { freq: 2.2, body: 0.06, order: 2 }));
       const c = sandy(new DustMesh(COLUMN, col, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uH: { value: 2 } }, { freq: 1.9, body: 0.12, order: 3 }));
       const j = sandy(new DustMesh(JETS, torus, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uK: { value: 0 } }, { freq: 2.4, body: 0.05, order: 3 }));
-      this.rings.push(r); this.ribbons.push(b); this.columns.push(c); this.jets.push(j);
-      this.group.add(r.mesh, b.mesh, c.mesh, j.mesh);
+      const v = sandy(new DustMesh(VEIL, veil, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uDrag: { value: Q.drag }, uFront: { value: Q.front }, uH: { value: 0.5 } }, { freq: 2.0, body: 0.02, order: 2, side: THREE.DoubleSide }));
+      this.rings.push(r); this.ribbons.push(b); this.columns.push(c); this.jets.push(j); this.veils.push(v);
+      this.group.add(r.mesh, b.mesh, c.mesh, j.mesh, v.mesh);
     }
     for (let i = 0; i < 8; i++) {
       const d = new GroundDecal({ look: MARKS, step: 0.25, order: -1, uniforms: { uC: { value: new THREE.Vector2() }, uU: { value: new THREE.Vector2(1, 0) }, uK: { value: new THREE.Vector4() }, uN: { value: 1 }, uR: { value: 1 }, uCrest: { value: 0 }, uQuake: { value: EARTH_TEX.quake }, uHasQuake: { value: EARTH_TEX.quake ? 1 : 0 } } }, heightAt);
@@ -303,7 +325,7 @@ export class EarthGround {
   /** Draw at effect time t (s). */
   update(t: number): void {
     this.recs = this.recs.filter((r) => t - (r.kind === 'geyser' ? r.go : r.t) < LIFE && r.t <= t + 1e-6);
-    const k = { tile: 0, spine: 0, chip: 0, fist: 0, ring: 0, rib: 0, col: 0, mark: 0, jet: 0, glyph: 0 };
+    const k = { tile: 0, spine: 0, chip: 0, fist: 0, ring: 0, rib: 0, col: 0, mark: 0, jet: 0, glyph: 0, veil: 0 };
     for (const g of this.glyphs) g.set(0, 0, 0, 0);
     for (const r of this.recs) {
       const a = t - r.t, g = this.heightAt(r.x, r.z);
@@ -316,6 +338,7 @@ export class EarthGround {
     for (let i = k.rib; i < this.ribbons.length; i++) this.ribbons[i].mesh.visible = false;
     for (let i = k.col; i < this.columns.length; i++) this.columns[i].mesh.visible = false;
     for (let i = k.jet; i < this.jets.length; i++) this.jets[i].mesh.visible = false;
+    for (let i = k.veil; i < this.veils.length; i++) this.veils[i].mesh.visible = false;
     for (let i = k.mark; i < this.marks.length; i++) this.marks[i].mesh.visible = false;
     this.tiles.count = k.tile; this.spines.count = k.spine; this.chips.count = k.chip; this.fists.count = k.fist;
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) im.instanceMatrix.needsUpdate = true;
@@ -404,6 +427,9 @@ export class EarthGround {
     if (rd && a < Q.dustLife) { rd.u.uFront.value = Math.min(crest, r.r + 0.3); rd.u.uT.value = a; rd.u.uLife.value = Q.dustLife; rd.u.uTube.value = 0.2 + 0.05 * r.n; }
     else if (rd) rd.mesh.visible = false;
     this.mark(k, r, 0, Math.min(crest, r.r + 0.6), a, { crest: amp });
+    // the dust kicked up off the broken ground behind the crest
+    const vl = a < 2.6 ? this.dust(this.veils, k, 'veil', r, a, g) : null;
+    if (vl) { vl.u.uR.value = r.r; vl.u.uT.value = a; vl.u.uH.value = 0.45 + 0.08 * r.n; }
   }
 
   /** The Stone burst: spines punching up one after another down the line, each crumbling as the next rises. */
@@ -517,7 +543,7 @@ export class EarthGround {
 
   dispose(): void {
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) { im.geometry.dispose(); (im.material as THREE.Material).dispose(); }
-    for (const d of [...this.rings, ...this.ribbons, ...this.columns, ...this.jets]) d.dispose();
+    for (const d of [...this.rings, ...this.ribbons, ...this.columns, ...this.jets, ...this.veils]) d.dispose();
     for (const d of this.marks) d.dispose();
   }
 }

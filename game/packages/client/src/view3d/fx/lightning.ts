@@ -59,7 +59,9 @@ function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
       let u: V3 = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [1, 0, 0];
       const ul = Math.hypot(...u) || 1; u = [u[0] / ul, u[1] / ul, u[2] / ul];
       const v: V3 = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
-      const h = seed * 7.31 + lv * 131.7 + i * 17.3, r1 = (hash(h) - 0.5) * 2 * rough * sl, r2 = (hash(h + 3.7) - 0.5) * 2 * rough * sl, t = 0.4 + 0.2 * hash(h + 9.1);
+      // big bends first, finer kinks after (the first levels kick hardest, so a bolt wanders instead of zig-zagging down a line)
+      const rl = rough * 1.5 * Math.pow(0.7, lv) * (lv < 2 ? K.k.uKBend.v : 1);
+      const h = seed * 7.31 + lv * 131.7 + i * 17.3, r1 = (hash(h) - 0.5) * 2 * rl * sl, r2 = (hash(h + 3.7) - 0.5) * 2 * rl * sl, t = 0.3 + 0.4 * hash(h + 9.1);
       out.push([p[0] + dx * t + u[0] * r1 + v[0] * r2, p[1] + dy * t + u[1] * r1 + v[1] * r2, p[2] + dz * t + u[2] * r1 + v[2] * r2], q);
     }
     pts = out;
@@ -85,6 +87,12 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKSpread: [1, { min: 0.5, max: 2, help: 'how far the glow reaches past the core' }],
   uKBranches: [1, { min: 0, max: 3, help: 'branches off the arc (by runes)' }],
   uKTendrils: [1, { min: 0, max: 3, help: 'tendrils to the floor (arc at 3+ runes)' }],
+  uKBend: [1, { min: 0, max: 2.5, help: 'how far a bolt wanders off the straight line (its big bends)' }],
+  uKStrands: [1, { min: 0, max: 3, help: 'strands that split off a bolt and rejoin it further on' }],
+  uKJitter: [0.8, { min: 0, max: 1, help: 'held casts: how unevenly bolts fire (0: a steady beat); Discharge and the fork: how staggered their bolts are' }],
+  uKGaps: [0.15, { min: 0, max: 0.8, help: 'held casts: share of beats that fire nothing' }],
+  uKVary: [0.35, { min: 0, max: 0.9, help: 'how much one bolt is dimmer than another' }],
+  uKSpot: [1, { min: 0, max: 3, help: 'how far each bolt\'s ends stray on the staff and on the body' }],
   uKStun: [8, { min: 1, max: 30, step: 0.5, help: 'Stunned and Shock: new arcs a second' }],
   uKStunFade: [0.2, { min: 0.02, max: 1, step: 0.01, help: 'Stunned and Shock: seconds an arc takes to fade' }],
 });
@@ -108,10 +116,11 @@ const jt = (a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] => jag
  * for every one still showing at t that was fired between `from` and `to` (s).
  */
 function volley(t: number, from: number, to: number, rate: number, fade: number, draw: (born: number, seed: number, k: number) => void): void {
-  for (let n = Math.floor((t - fade) * rate); n <= Math.floor(t * rate); n++) {
-    const born = n / rate;
-    if (born < from || born >= to || born > t) continue;
-    const k = fadeOf(t - born, fade);
+  for (let n = Math.floor((t - fade) * rate) - 1; n <= Math.floor(t * rate) + 1; n++) {
+    // the beat jittered, some beats skipped, each bolt its own brightness
+    const born = (n + K.k.uKJitter.v * (hash(n * 1.31) - 0.5)) / rate;
+    if (born < from || born >= to || born > t || hash(n * 2.17 + 0.5) < K.k.uKGaps.v) continue;
+    const k = fadeOf(t - born, fade) * (1 - K.k.uKVary.v * hash(n * 3.7));
     if (k > 0) draw(born, n, k);
   }
 }
@@ -279,14 +288,18 @@ export class LightningFx {
         const a: V3 = [ax, g(r.x, r.y) + (r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
         const one = (seed: number, k: number): void => {
-          this.bolt(a, b, r.n, seed, k, r.kind === 'chan');
-          this.sparks(b, seed, k);
+          // each bolt leaves the staff and lands on the body at its own spot
+          const sp = K.k.uKSpot.v, j = (o: number): number => (hash(seed + o) - 0.5) * sp;
+          const a1: V3 = [a[0] + j(1) * 0.16, a[1] + j(2) * 0.16, a[2] + j(3) * 0.16], b1: V3 = [b[0] + j(4) * 0.5, b[1] + j(5) * 0.7, b[2] + j(6) * 0.5];
+          this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan');
+          this.sparks(b1, seed, k);
           lit = Math.max(lit, k);
         };
         // a held arc fires a new bolt along this hop `rate` times a second until the next zap takes over; a snap fires one
-        if (r.kind === 'chan') volley(t, t0, t0 + L.hop, rate, fade, (_b, n) => one(r.seed * 1.7 + n * 7.31, fadeOf(t - _b, fade)));
+        if (r.kind === 'chan') volley(t, t0, t0 + L.hop, rate, fade, (_b, n, k) => one(r.seed * 1.7 + n * 7.31, k));
         else {
-          const k = fadeOf(age, snapFade);
+          // Discharge's and the fork's bolts go off a little apart, not on one frame
+          const k = fadeOf(age - K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), snapFade) * (1 - K.k.uKVary.v * hash(r.seed * 3.7));
           if (k > 0) { one(r.seed * 1.7, k); if (r.fromStaff && age < 0.08) B.dot(a, 0.16, 1.2); }
         }
         if (lit > 0) lights?.add(b[0], b[1] + 0.2, b[2], 0xb8a8ff, 4 * lit, 5);
@@ -345,12 +358,28 @@ export class LightningFx {
     const B = this.bolts, pts = jt(a, b, seed, 0.2);
     const half = 0.035 + 0.022 * Math.min(n - 1, 4);
     B.line(pts, half, 1.1 * k);
-    const branches = Math.round(Math.min(n - 1, 4) * 2 * K.k.uKBranches.v);
+    const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
+    // strands: a second path splitting off and rejoining further on (one at one rune, more with runes, by chance)
+    const strands = Math.floor((0.6 + 0.4 * Math.min(n, 3)) * K.k.uKStrands.v + hash(seed + 77));
+    for (let j = 0; j < strands; j++) {
+      const h = seed + j * 21.7 + 300, s0 = 0.1 + 0.6 * hash(h), s1 = Math.min(0.97, s0 + 0.15 + 0.3 * hash(h + 1));
+      const i0 = Math.floor((pts.length - 1) * s0), i1 = Math.floor((pts.length - 1) * s1);
+      if (i1 - i0 < 2) continue;
+      B.line(jt(pts[i0], pts[i1], h, 0.45), half * 0.6, 0.85 * k);
+    }
+    // forks: branches that end in the air, the longer ones forking once more (one at one rune, more with runes)
+    const branches = Math.round((1 + Math.min(n - 1, 4) * 2) * K.k.uKBranches.v);
     for (let j = 0; j < branches; j++) {
       const i = 1 + Math.floor((pts.length - 2) * hash(seed + j * 4.7)), p = pts[i], h = seed + j * 9.1;
-      const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, len = 0.4 + 0.7 * hash(h);
+      const len = 0.4 + 0.9 * hash(h);
       const q: V3 = [p[0] + (dx / l) * len * 0.6 + (hash(h + 1) - 0.5) * len * 1.4, p[1] - 0.15 - 0.4 * hash(h + 2), p[2] + (dz / l) * len * 0.6 + (hash(h + 3) - 0.5) * len * 1.4];
-      B.line(jt(p, q, h, 0.3), half * 0.45, 0.8 * k);
+      const bp = jt(p, q, h, 0.35);
+      B.line(bp, half * 0.45, 0.8 * k);
+      if (len > 0.8 && bp.length > 3) {
+        const m = bp[Math.floor(bp.length * (0.3 + 0.4 * hash(h + 5)))], ll = len * 0.5;
+        const q2: V3 = [m[0] + (hash(h + 6) - 0.5) * ll * 1.6, m[1] - 0.1 - 0.3 * hash(h + 7), m[2] + (hash(h + 8) - 0.5) * ll * 1.6];
+        B.line(jt(m, q2, h + 13, 0.35), half * 0.3, 0.65 * k);
+      }
     }
     const tendrils = n >= 3 && held ? Math.round((n - 1) * K.k.uKTendrils.v) : 0;
     for (let j = 0; j < tendrils; j++) {   // tendrils to the floor

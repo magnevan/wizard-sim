@@ -30,9 +30,11 @@
  *                            walls, self, sigil, weapons, previews, all), or &spells=a;b;c (a recipe each, `|t` after it
  *                            for its own moment); &cols=4, &tile=480x300
  *   &fxoff=floor.gas         named parts of the effects not drawn (dev-options.ts, view3d/fx-off.ts)
+ *   &knobs=id:v,id:v         effect knobs over their saved values (view3d/fx/knobs3d.ts); window.__knobs.list() names them
  * Live (no ?t= and no sheet): the cast loops every 4 s. With ?t= (or ?clip=1) the page is frozen: it draws that moment
  * once and nothing moves until a script calls window.__seek(t), the same cast drawn at t (stepping on from the frame
- * shown, or again from the start for an earlier t); window.__fxoff('a,b') switches parts off and draws it again.
+ * shown, or again from the start for an earlier t); window.__fxoff('a,b') switches parts off and draws it again, and
+ * window.__setKnobs({ id: v }) sets knobs and draws it again (it returns the ids it didn't know).
  * window.__ready is set once a frozen frame or sheet is drawn (cleared while __seek works); window.__lab holds the
  * stand-ins' triangle counts. Every step is shown to the fire floor (Spells3D.watchFloor), so a frozen frame or a tile
  * draws each cell at its true age, and each tile starts from its own world (Spells3D.reset). scripts/fx-sheet.mjs
@@ -54,6 +56,9 @@ import { SCENES as PIXEL_SCENES } from '../vfx-lab/scenes';
 import { FOV, PITCH } from '../../view3d/camera3d';
 import { liveModel, liveSlugs } from '../../art/model-pose';
 import { setOpt } from '../../dev-options';
+import { exposeKnobs } from '../../view3d/fx/knobs3d';
+
+exposeKnobs();
 
 const q = new URLSearchParams(location.search);
 const T_AT = q.has('t') ? Number(q.get('t')) : null;
@@ -315,7 +320,10 @@ if (SHEET) {
   // frozen (?t= or ?clip=1): nothing moves until a script calls __seek(t), which steps the cast on (or runs it again
   // from the start, for an earlier t) and draws that moment
   const r = recipes[0];
-  const lab = window as unknown as { __ready: boolean; __seek: (t: number) => void; __fxoff: (list: string) => void };
+  const lab = window as unknown as {
+    __ready: boolean; __seek: (t: number) => void; __fxoff: (list: string) => void;
+    __setKnobs: (vals: Record<string, number>) => string[]; __knobs: { set: (vals: Record<string, number>) => string[] };
+  };
   let run = runTo({ ...r, t: T_AT ?? -0.1 }), shownT = T_AT ?? -0.1;
   lab.__seek = (t: number) => {
     lab.__ready = false;
@@ -329,6 +337,8 @@ if (SHEET) {
   };
   // ?fxoff= changed live (view3d/fx-off.ts), the moment drawn again
   lab.__fxoff = (list: string) => { setOpt('fxoff', list || null, false); lab.__seek(shownT); };
+  // knobs set live (view3d/fx/knobs3d.ts), the moment drawn again
+  lab.__setKnobs = (vals) => { const miss = lab.__knobs.set(vals); lab.__seek(shownT); return miss; };
   label(0, 0, r.label);
   lab.__seek(shownT);
 } else {

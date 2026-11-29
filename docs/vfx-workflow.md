@@ -77,5 +77,6 @@ What has worked, to keep: the frost spray after its redesign ("perfect, no notes
 
 - The effect code: `game/packages/client/src/art/` (`vfx.ts` and the files it imports).
 - Knobs: `art/fx-knobs.ts` declares live-tunable look parameters (the sprays' `spray.water|fire|cold.*`, `nova.all.speed`); the knob panel (`lab/vfx-lab/knob-panel.ts`, in the VFX Lab's Knobs section) has a slider for each, and its Save writes `art/fx-knobs.json` through the dev server. Commit that file to keep the values; defaults in the code draw the look as it was.
+- Knobs in 3D (2026-11-29, [VFX tooling](threads/vfx-tooling.md)): `view3d/fx/knobs3d.ts` binds knobs to shader uniforms (`knobUniforms('3d.spray.water.sheet', { uKFoam: [1, {...}] })`), so a change redraws without a recompile; ids start with `3d.`. Draw a variant without touching the code: `npm run fx-sheet -- "<recipe>" --knobs 3d.spray.water.sheet.foam=1.4` (or `;knobs=` per job, `?knobs=id:v` on `cast3d.html`); in the page, `window.__knobs.list()` names them and `__setKnobs({ id: v })` redraws a frozen frame. The Water spray is the first effect with them.
 - The emitter: `emit()` in `art/util.ts` (stateless: the same time and seed always give the same particles).
 - The old gallery (retired 2026-11-22): `docs/archive/spell-vfx-gallery.md`; its ratings stay in its artifact db.

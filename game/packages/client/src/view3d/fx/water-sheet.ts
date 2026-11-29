@@ -17,6 +17,23 @@ import * as THREE from 'three';
 import { HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { knobUniforms } from './knobs3d';
+
+/** The sheet's knobs (knobs3d.ts): each default is the literal it replaced, so the defaults draw the look as it was. */
+const K = knobUniforms('3d.spray.water.sheet', {
+  uKWidth: [0.92, { min: 0.3, max: 1.6, help: 'the sheet\'s width, of the spray\'s half-width' }],
+  uKBulge: [1, { min: 0, max: 3, help: 'how much the middle bulges up (a rounded stream)' }],
+  uKRipple: [1, { min: 0, max: 4, help: 'ripples carried along the surface' }],
+  uKFall: [12, { min: 0, max: 40, help: 'how fast what is left drops after a release' }],
+  uKCore: [0.55, { min: 0, max: 1, help: 'the deep blue core from the hands' }],
+  uKPress: [0.8, { min: 0, max: 1.5, help: 'the narrow bright pressure line from the hands' }],
+  uKStreak: [0.35, { min: 0, max: 1, help: 'white streaks along the flow' }],
+  uKFoam: [1, { min: 0, max: 2, help: 'foam clumps building toward the front' }],
+  uKGlint: [0.6, { min: 0, max: 1.5, help: 'short bright glints along the flow' }],
+  uKEdgeAlpha: [0.35, { min: 0, max: 1, help: 'opacity at the sides' }],
+  uKMidAlpha: [0.9, { min: 0, max: 1, help: 'opacity in the middle' }],
+  uKHoles: [1, { min: 0, max: 2.5, help: 'moving holes where the floor shows through' }],
+});
 
 /** Rows along the stream and columns across it. */
 const NU = 128, NV = 28;
@@ -27,6 +44,7 @@ const VERT = (head: string) => /* glsl */ `
 ${HASH}
 ${NOISE}
 ${head}
+${K.glsl}
 uniform float uTime, uEnd;
 out vec3 vWp; out float vS; out float vV; out float vEmit; out float vFrontGap; out float vBackGap; out float vRel;
 // how far out water that left the hands age (0..1 of the travel) ago is: the foam puffs' own curve (PUFF_WATER)
@@ -54,16 +72,16 @@ void main() {
   float qb = lo > 0.045 ? clamp((s - lo) / max(capLength, 0.001), 0.0, 1.0) : 1.0;
   frontRound *= sqrt(max(0.0, qb * (2.0 - qb)));
   // a rounded stream: the middle bulges up, a little more as it spreads
-  float bulge = sqrt(max(0.0, 1.0 - v * v)) * min(0.32, 0.08 + W * 0.35);
+  float bulge = sqrt(max(0.0, 1.0 - v * v)) * min(0.32, 0.08 + W * 0.35) * uKBulge;
   float envelope = (1.0 - v * v) * smoothstep(0.04, 0.25, s);
   float n = vnoise3(vec3(emit * 22.0, v * 3.5, 1.0));
   float phase = emit * 27.0 + v * 1.3 + 1.7 * n;
-  float rip = (0.025 * sin(6.2831853 * phase) + 0.025 * (n - 0.5)) * envelope;
+  float rip = (0.025 * sin(6.2831853 * phase) + 0.025 * (n - 0.5)) * envelope * uKRipple;
   // once released, what's left of the stream loses its push and falls to the floor (the independent review: "When a water
   // stream is cut off, the last of it should fall short, scatter and splash", not slide on as a slab)
   float rel = uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd);
-  float h = axisH(s) - 0.45 * a * a + bulge + rip - 12.0 * rel * rel;
-  vec3 p = sprayAt(A, s, v * uHalf * 0.92 * frontRound * (1.0 + 0.6 * rel), 0.0, max(h, 0.03));
+  float h = axisH(s) - 0.45 * a * a + bulge + rip - uKFall * rel * rel;
+  vec3 p = sprayAt(A, s, v * uHalf * uKWidth * frontRound * (1.0 + 0.6 * rel), 0.0, max(h, 0.03));
   vWp = p; vS = s; vV = v; vEmit = emit; vRel = rel;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
@@ -71,6 +89,7 @@ void main() {
 const FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
+${K.glsl}
 uniform float uTime, uOn;
 in vec3 vWp; in float vS; in float vV; in float vEmit; in float vFrontGap; in float vBackGap; in float vRel;
 out vec4 fxColor;
@@ -86,33 +105,33 @@ void main() {
   // the sides, white only on foam and highlights
   float core = exp(-vV * vV * 7.0) * (1.0 - smoothstep(0.2, 0.85, vS));
   vec3 c = mix(vec3(0.22, 0.6, 0.78), vec3(0.42, 0.78, 0.9), smoothstep(0.3, 0.75, flow));
-  c = mix(c, vec3(0.04, 0.28, 0.62), core * 0.55);
+  c = mix(c, vec3(0.04, 0.28, 0.62), core * uKCore);
   // the pressure core (second independent review: "a bright, tight core leaving the hand that breaks up into froth"):
   // a narrow bright line from the hands, broken up by the flow noise as it goes
   float press = exp(-vV * vV * 40.0) * (1.0 - smoothstep(0.05, 0.4, vS)) * smoothstep(0.3, 0.6, f2 + 0.4 * (1.0 - vS / 0.4));
-  c = mix(c, vec3(1.25, 1.45, 1.55), press * 0.8);
+  c = mix(c, vec3(1.25, 1.45, 1.55), press * uKPress);
   // streaks: long thin bands of white water along the flow, broken now and then, more of them downstream
   // (the even parallel streaks read as drawn-on lines: second review) a few faint flow lines kept, broken up
   float band = vnoise3(vec3(vEmit * 5.0, vV * 30.0 + 0.8 * f1, 31.0));
   float brk = vnoise3(vec3(vEmit * 26.0, vV * 9.0, 47.0));
-  float streak = smoothstep(0.7, 0.78, band) * smoothstep(0.55, 0.72, brk) * smoothstep(0.1, 0.4, vS) * 0.35;
+  float streak = smoothstep(0.7, 0.78, band) * smoothstep(0.55, 0.72, brk) * smoothstep(0.1, 0.4, vS) * uKStreak;
   // foam: the stream whitening as it travels, breaking up toward the front
   // foam as clumps (two scales, fBm-like, a little longer along the flow), building from mid-way to the front
   float clump = vnoise3(vec3(vEmit * 8.0, vV * 6.0 + f1, 13.0)) * 0.6 + vnoise3(vec3(vEmit * 20.0, vV * 15.0, 17.0)) * 0.4;
   float tipZone = smoothstep(0.3, 0.95, vS);
   float churn = smoothstep(0.62 - 0.22 * tipZone, 0.74 - 0.18 * tipZone, clump);
-  float foam = clamp(streak + churn * tipZone, 0.0, 1.0);
+  float foam = clamp(streak + churn * tipZone * uKFoam, 0.0, 1.0);
   c = mix(c, vec3(0.9, 0.97, 1.0), foam);
   // glints: short bright highlights along the flow
   float glint = smoothstep(0.8, 0.9, vnoise3(vec3(vEmit * 7.0, vV * 40.0, 59.0))) * smoothstep(0.5, 0.7, brk);
-  c = mix(c, vec3(1.5, 1.6, 1.65), glint * 0.6 * smoothstep(0.08, 0.3, vS));
+  c = mix(c, vec3(1.5, 1.6, 1.65), glint * uKGlint * smoothstep(0.08, 0.3, vS));
   // dense in the middle, translucent at the sides
-  float alpha = mix(0.35, 0.9, smoothstep(0.0, 0.75, thick));
+  float alpha = mix(uKEdgeAlpha, uKMidAlpha, smoothstep(0.0, 0.75, thick));
   alpha = mix(alpha, 0.95, foam * thick);
   // holes (second review: "Real spray... is mostly holes"): moving noise opening gaps where the floor shows through, more
   // at the edges and toward the front, never in the dense core near the hands
   float holeN = vnoise3(vec3(vEmit * 11.0, vV * 9.0, uTime * 1.5 + 83.0)) * 0.7 + f2 * 0.3;
-  float holeAmt = smoothstep(0.15, 0.9, vS) * 0.45 + smoothstep(0.35, 1.0, abs(vV)) * 0.35;
+  float holeAmt = (smoothstep(0.15, 0.9, vS) * 0.45 + smoothstep(0.35, 1.0, abs(vV)) * 0.35) * uKHoles;
   alpha *= mix(1.0, smoothstep(holeAmt - 0.05, holeAmt + 0.12, holeN + foam * 0.3), smoothstep(0.08, 0.25, vS));
   // the front dissolves: past the last fifth of what exists, the water breaks into foamy patches and mist that thin away
   // (the review: "Real spray... comes apart at the far end: feathered edges, mist, foam bits flying ahead")
@@ -160,7 +179,7 @@ export class WaterSheet {
   constructor(head: string, shared: Record<string, THREE.IUniform>, seed: number) {
     this.mat = premulMaterial(new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, side: THREE.DoubleSide,
-      uniforms: { ...FX_U, ...shared, uSeed: { value: seed }, uOn: this.uOn, uSun: { value: SUN } },
+      uniforms: { ...FX_U, ...shared, uSeed: { value: seed }, uOn: this.uOn, uSun: { value: SUN }, ...K.u },
       vertexShader: VERT(head), fragmentShader: FRAG,
     }));
     this.mesh = new THREE.Mesh(this.geo, this.mat);

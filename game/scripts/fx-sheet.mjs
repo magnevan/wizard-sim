@@ -8,6 +8,8 @@
 //   --view 14            ground in view, u            --scene sparse   crowd | sparse | empty | attack
 //   --size 640x400       each frame's size            --cols 4         frames across the sheet
 //   --off floor.gas,wave.sparks   parts not drawn (?fxoff=, view3d/fx-off.ts)
+//   --knobs 3d.spray.water.sheet.foam=1.4,3d.spray.water.beads=0.5   effect knobs over their saved values (?knobs=,
+//                        view3d/fx/knobs3d.ts; `=` or `:` between id and value); a job's own `;knobs=` replaces it
 //   --q "hit=1&aim=2,0"  any other lab options       --name n         the output's name (default from the recipe)
 //   --clip 3             also a clip of that many s from --from (default -0.1) at --fps (30): <name>.mp4 and a sheet of
 //                        its frames (<name>-clip.png, --clipcols frames across, every --every'th frame, default 8 across)
@@ -29,7 +31,7 @@ const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(`--${name}`); if (i < 0) return false; args.splice(i, 1); return true; };
 const G = {
   t: takeOpt(args, 't', '0.1,0.3,0.6,1,1.5,2.5,4,6'), view: takeOpt(args, 'view', '14'), scene: takeOpt(args, 'scene', 'sparse'),
-  size: takeOpt(args, 'size', '640x400'), cols: takeOpt(args, 'cols', '4'), off: takeOpt(args, 'off', ''), q: takeOpt(args, 'q', ''),
+  size: takeOpt(args, 'size', '640x400'), cols: takeOpt(args, 'cols', '4'), off: takeOpt(args, 'off', ''), knobs: takeOpt(args, 'knobs', ''), q: takeOpt(args, 'q', ''),
   clip: takeOpt(args, 'clip', ''), from: takeOpt(args, 'from', '-0.1'), fps: takeOpt(args, 'fps', '30'),
   every: takeOpt(args, 'every', ''), clipcols: takeOpt(args, 'clipcols', '8'), name: takeOpt(args, 'name', ''), tiles: flag('tiles') ? '1' : '',
 };
@@ -64,15 +66,17 @@ const times = (s) => {
 };
 const slug = (s) => s.replace(/[^a-z0-9@.]+/gi, '-').replace(/^-|-$/g, '');
 // a job's own options follow `;key=` (or a bare `;tiles`); any other `;` is part of the recipe (a lab sequence, a/self;b/self)
-const JOB_KEYS = 't|view|scene|size|cols|off|q|clip|from|fps|every|clipcols|name|tiles';
+const JOB_KEYS = 't|view|scene|size|cols|off|knobs|q|clip|from|fps|every|clipcols|name|tiles';
 let raw = args.map((a) => { const [spell, ...kv] = a.split(new RegExp(`;(?=(?:${JOB_KEYS})(?:=|;|$))`)); return { spell, ...Object.fromEntries(kv.map((p) => { const i = p.indexOf('='); return i < 0 ? [p, '1'] : [p.slice(0, i), p.slice(i + 1)]; })) }; });
 if (JOBS) raw = raw.concat(JSON.parse(readFileSync(JOBS, 'utf8')));
 if (!raw.length) { console.log('usage: node scripts/fx-sheet.mjs <recipe>[;t=..;view=..] ... [--t ..] [--view ..] [--off ..] [--clip s] [--tiles] (see the file\'s head)'); process.exit(1); }
 const jobs = raw.map((j) => {
   const o = { ...G, ...Object.fromEntries(Object.entries(j).map(([k, v]) => [k, String(v)])) };
   const [w, h] = o.size.split('x').map(Number);
-  const page = `spell=${o.spell}&view=${o.view}&scene=${o.scene}${o.off ? `&fxoff=${o.off}` : ''}${o.q ? `&${o.q}` : ''}`;
-  return { ...o, w, h, ts: times(o.t), cols: Number(o.cols), page, name: o.name || slug(`${o.spell}${o.off ? '-off-' + o.off : ''}`) };
+  o.knobs = o.knobs.replace(/=/g, ':');
+  const extra = `${o.off ? `&fxoff=${o.off}` : ''}${o.knobs ? `&knobs=${encodeURIComponent(o.knobs)}` : ''}${o.q ? `&${o.q}` : ''}`;
+  const page = `spell=${o.spell}&view=${o.view}&scene=${o.scene}${extra}`;
+  return { ...o, w, h, ts: times(o.t), cols: Number(o.cols), page, extra, name: o.name || slug(`${o.spell}${o.off ? '-off-' + o.off : ''}${o.knobs ? '-k-' + o.knobs : ''}`) };
 });
 
 // ---- the server and the browser ---------------------------------------------------------------------------------------
@@ -141,7 +145,7 @@ async function compose(file, title, tiles, cols, w, h) {
 try {
   for (const j of jobs) {
     const tj = performance.now();
-    const title = `${j.spell}  ·  view ${j.view}  ·  scene ${j.scene}${j.off ? `  ·  off: ${j.off}` : ''}${j.q ? `  ·  ${j.q}` : ''}`;
+    const title = `${j.spell}  ·  view ${j.view}  ·  scene ${j.scene}${j.off ? `  ·  off: ${j.off}` : ''}${j.knobs ? `  ·  knobs: ${j.knobs}` : ''}${j.q ? `  ·  ${j.q}` : ''}`;
     console.log(`${j.name}: ${j.ts.length} moments`);
     // the frame sheet: one page, a seek a moment (the earliest first, so each seek only steps on)
     const ts = [...j.ts].sort((a, b) => a - b);
@@ -151,7 +155,7 @@ try {
     await compose(join(OUT, `${j.name}.png`), title, frames, j.cols, j.w, j.h);
     // the lab's own tiled sheet of the same moments (one page load: every tile its own world)
     if (j.tiles) {
-      const tq = `spells=${ts.map((x) => `${j.spell}|${x}`).join(';')}&cols=${j.cols}&tile=${j.w}x${j.h}&view=${j.view}&scene=${j.scene}${j.off ? `&fxoff=${j.off}` : ''}${j.q ? `&${j.q}` : ''}`;
+      const tq = `spells=${ts.map((x) => `${j.spell}|${x}`).join(';')}&cols=${j.cols}&tile=${j.w}x${j.h}&view=${j.view}&scene=${j.scene}${j.extra}`;
       const rows = Math.ceil(ts.length / j.cols);
       await page.setViewport({ width: j.w * Math.min(j.cols, ts.length), height: j.h * rows });
       const t1 = performance.now();

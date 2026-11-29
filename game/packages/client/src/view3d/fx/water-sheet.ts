@@ -34,6 +34,10 @@ const K = knobUniforms('3d.spray.water.sheet', {
   uKEdgeAlpha: [0.35, { min: 0, max: 1, help: 'opacity at the sides' }],
   uKMidAlpha: [0.9, { min: 0, max: 1, help: 'opacity in the middle' }],
   uKHoles: [1, { min: 0, max: 2.5, help: 'moving holes where the floor shows through' }],
+  // the start at the hands (all three independent reviews: "the pressure is at the wrong end", faintest at the hands; the
+  // user: the start of the jet has issues): the water leaves the hands through a narrow throat as a dense glassy rope
+  uKThroat: [0.3, { min: 0.1, max: 1, help: 'the width where the water leaves the hands, of the full width (1: the old start)' }],
+  uKRoot: [1, { min: 0, max: 1.5, help: 'a dense glassy rope of water at the hands, breaking up as it goes (0: the old start)' }],
 });
 
 /** Rows along the stream and columns across it. */
@@ -56,7 +60,8 @@ void main() {
   float T = ${SHEET_TRAVEL.toFixed(3)} / uKSpeed;
   // the front keeps its own travel; after a release the tail leaves the hands on the same curve
   float hi = reachAt(uTime / T);
-  float lo = uEnd > 1e8 ? 0.04 : reachAt((uTime - uEnd) / T);
+  // while it's held the sheet starts at the nozzle itself (it started 4 % out, leaving a gap at the hands)
+  float lo = uEnd > 1e8 ? 0.0 : reachAt((uTime - uEnd) / T);
   if (hi - lo < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // nothing left of it (never a reversed strip)
   float s = mix(lo, hi, position.x);
   vFrontGap = hi - s; vBackGap = s - lo;
@@ -75,8 +80,14 @@ void main() {
   // straight water needs no rounding: every strand ends at the same share of its own ray, so its ends already make the
   // drop's round front (and, after a release, a round back)
   frontRound = mix(frontRound, 1.0, uKStraight);
+  // the throat: narrow where the water leaves the hands, opening out over the first third; while it's held the back is
+  // rounded into the hands instead of the straight cut it was
+  float throat = mix(uKThroat, 1.0, smoothstep(0.03, 0.32, s));
+  if (lo <= 0.045) throat *= mix(0.35, 1.0, sqrt(clamp((s - lo) / 0.035, 0.0, 1.0)));
+  frontRound *= throat;
   // a rounded stream: the middle bulges up, a little more as it spreads
-  float bulge = sqrt(max(0.0, 1.0 - v * v)) * min(0.32, 0.08 + W * 0.35) * uKBulge;
+  float bulge = sqrt(max(0.0, 1.0 - v * v)) * min(0.32, 0.08 + W * 0.35) * uKBulge
+    * throat;   // as narrow as the throat: a full bulge on the narrow neck stood taller than wide and folded (a serrated edge)
   float envelope = (1.0 - v * v) * smoothstep(0.04, 0.25, s);
   float n = vnoise3(vec3(emit * 22.0, v * 3.5, 1.0));
   float phase = emit * 27.0 + v * 1.3 + 1.7 * n;
@@ -114,6 +125,13 @@ void main() {
   // a narrow bright line from the hands, broken up by the flow noise as it goes
   float press = exp(-vV * vV * 40.0) * (1.0 - smoothstep(0.05, 0.4, vS)) * smoothstep(0.3, 0.6, f2 + 0.4 * (1.0 - vS / 0.4));
   c = mix(c, vec3(1.25, 1.45, 1.55), press * uKPress);
+  // the root: a dense glassy rope of water at the hands, lit like a tube (pale on top, deep saturated blue at its sides, a
+  // bright highlight running along it, flickering with the flow), giving way to the churn below as it travels
+  float root = (1.0 - smoothstep(0.03, 0.34, vS)) * clamp(uKRoot, 0.0, 1.5);
+  float hlx = vV + 0.28 + 0.08 * (f1 - 0.5);
+  vec3 rootC = mix(vec3(0.5, 0.84, 0.97), vec3(0.03, 0.3, 0.66), smoothstep(0.15, 0.95, abs(vV)));
+  rootC = mix(rootC, vec3(1.45, 1.6, 1.65), exp(-hlx * hlx * 55.0) * smoothstep(0.25, 0.6, f2 + 0.25));
+  c = mix(c, rootC, min(root, 1.0));
   // streaks: long thin bands of white water along the flow, broken now and then, more of them downstream
   // (the even parallel streaks read as drawn-on lines: second review) a few faint flow lines kept, broken up
   float band = vnoise3(vec3(vEmit * 5.0, vV * 30.0 + 0.8 * f1, 31.0));
@@ -132,6 +150,7 @@ void main() {
   // dense in the middle, translucent at the sides
   float alpha = mix(uKEdgeAlpha, uKMidAlpha, smoothstep(0.0, 0.75, thick));
   alpha = mix(alpha, 0.95, foam * thick);
+  alpha = mix(alpha, 0.97, min(root, 1.0) * (1.0 - smoothstep(0.7, 1.0, abs(vV))));
   // holes (second review: "Real spray... is mostly holes"): moving noise opening gaps where the floor shows through, more
   // at the edges and toward the front, never in the dense core near the hands
   float holeN = vnoise3(vec3(vEmit * 11.0, vV * 9.0, uTime * 1.5 + 83.0)) * 0.7 + f2 * 0.3;
@@ -149,7 +168,9 @@ void main() {
   c = mix(c, vec3(0.1, 0.35, 0.5), smoothstep(0.0, 0.15, vRel) * 0.6);
   // torn sides, a fading tail
   float edge = 1.0 - smoothstep(0.6 + 0.3 * f1, 1.0, abs(vV));
-  float back = smoothstep(0.0, 0.03 + 0.04 * f1, vBackGap);
+  edge = mix(edge, 1.0 - smoothstep(0.82, 1.0, abs(vV)), min(root, 1.0));   // the rope's sides clean, not torn
+  // a short fade at the hands while it's held (the long one hid the root), the torn tail after a release
+  float back = smoothstep(0.0, vRel > 0.0 ? 0.03 + 0.04 * f1 : 0.012, vBackGap);
   float m = edge * front * back * scatter;
   if (m <= 0.001) discard;
   float a = alpha * m * uOn;

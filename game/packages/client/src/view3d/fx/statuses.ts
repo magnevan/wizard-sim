@@ -147,31 +147,42 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(vec3(3.2, 3.0, 1.5) * m, 0.0);
 }`;
 
-/** Drips running off a wet body to the ground (kit.ts drips). */
+/**
+ * Drips off a wet body (kit.ts drips; the Water pass, 2026-11-29): each beads on the body's surface, runs slowly down it,
+ * then lets go and falls to the ground. More of them the wetter the body (uS2.x, its soak 0..1).
+ */
 const DRIPS = (per: number) => /* glsl */ `
 ${COMMON}
 Particle emitParticle(float slot, float back) {
   float b = floor(slot / ${per}.0), j = slot - b * ${per}.0;
   if (b >= uN) return P0();
-  int i = int(b); vec4 P = uP[i]; float seed = uS2[i].z, rad = uS2[i].y;
-  if (uS2[i].x < 0.5) return P0();
-  float rate = 6.0, life = 0.45, ph = rnd(seed, 28.0);
-  float kk = floor(uClock * rate + ph) - j, ts = (kk - ph) / rate, age = (uClock - back - ts) / life;
+  int i = int(b); vec4 P = uP[i]; float seed = uS2[i].z, wet = uS2[i].x;
+  if (wet < 0.05) return P0();
+  float rate = 2.2, life = 1.0, ph = rnd(seed + j * 3.1, 28.0);
+  float kk = floor(uClock * rate + ph), ts = (kk - ph) / rate, age = (uClock - back - ts) / life;
   if (back > 0.0) age = max(age, 0.0);
   if (age < 0.0 || age >= 1.0) return P0();
-  float id = kk * 23.0 + seed;
-  vec3 c = toCam(P.xyz), s = vec3(-c.z, 0.0, c.x);
+  float id = kk * 23.0 + seed + j * 101.0;
+  if (rnd(id, 7.0) > 0.35 + 0.65 * wet) return P0();
+  // on the body: from shoulder or chest height, sliding down a little, then falling (gravity from where it let go)
+  float h0 = P.w * (0.35 + 0.5 * rnd(id, 2.0)), slide = 0.55, run = min(age, slide) / slide;
+  float y = h0 - P.w * 0.18 * run * run;
+  float tf = max(age - slide, 0.0) * life;
+  y -= 9.0 * tf * tf;
+  if (y < 0.0) return P0();
   Particle p = P0(); p.alive = true;
-  p.pos = P.xyz + c * rad * 0.8 + s * (rnd(id, 1.0) - 0.5) * rad * 1.6 + vec3(0.0, P.w * 0.5 * (1.0 - age * age), 0.0);
-  p.size = 0.03; p.stretch = 0.03;
-  p.col = vec4(1.0);
+  p.pos = onBody(i, (rnd(id, 1.0) - 0.5) * 2.8, y, age < slide ? 1.0 : 1.05 + tf);
+  p.size = 0.035 + 0.02 * rnd(id, 3.0); p.stretch = 0.045;
+  p.col = vec4(age < slide ? 0.7 : 1.0);
   return p;
 }`;
 
 const LOOK_DRIP = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
-  float m = smoothstep(1.0, 0.4, length(uv));
-  return vec4(vec3(0.55, 0.9, 1.6) * m, m * 0.8);
+  float r = length(uv), m = smoothstep(1.0, 0.45, r);
+  // a bead: blue body, a white glint up-left
+  float g = smoothstep(0.45, 0.0, length(uv - vec2(-0.3, 0.35)));
+  return vec4(mix(vec3(0.35, 0.65, 1.2), vec3(2.2, 2.4, 2.6), g) * m * col.x, m * 0.85 * col.x);
 }`;
 
 export class BodyStatuses {
@@ -197,7 +208,7 @@ export class BodyStatuses {
     this.frost = new BodyFrost(MAX, this.U);
     this.group.add(this.burn.mesh, this.frost.mesh);
     add(8, EMBERS(8), LOOK_EMBER, { order: 3 });
-    add(3, DRIPS(3), LOOK_DRIP, { order: 3 });
+    add(6, DRIPS(6), LOOK_DRIP, { order: 3 });
     add(6, GLINTS(6), LOOK_GLINT, { order: 4, soft: 0.05 });
     add(5, SPARKS(5), LOOK_SPARK, { order: 4, soft: 0.05 });
   }
@@ -210,7 +221,7 @@ export class BodyStatuses {
       if (!b.kind[i] || b.hp[i] <= 0) continue;
       const frozen = b.frozen[i] > 0 ? 1 : 0, burn = b.burn[i] > 0 ? (b.burnPool[i] < 10 ? 0.5 : 1) : 0;
       // any chill shows (a three-rune ring leaves a light one): glints and breath by its square root, at least 0.45
-      const chill = b.chill[i] > 0.04 ? Math.max(0.45, Math.sqrt(Math.min(1, b.chill[i]))) : 0, stun = b.stun[i] > 0 ? 1 : 0, wet = b.wet[i] > 0 && !frozen ? 1 : 0;
+      const chill = b.chill[i] > 0.04 ? Math.max(0.45, Math.sqrt(Math.min(1, b.chill[i]))) : 0, stun = b.stun[i] > 0 ? 1 : 0, wet = b.wet[i] > 0 && !frozen ? Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1) : 0;
       const fl0 = flare(i);
       if (!(burn || chill || frozen || stun || wet || fl0 < 0)) continue;
       const [x, y] = bodyAt(i), g = this.heightAt(x, y), h = bodyHeight(w, i);

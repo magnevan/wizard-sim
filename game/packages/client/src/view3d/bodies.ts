@@ -31,6 +31,8 @@ export const BODY_SCALE = 17 / 16;
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** A Double: its owner's wizard, tinted violet (the pixel view also makes it see-through). */
 const DOUBLE_TINT = 0xd8b4ff;
+/** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
+const WET_TINT = 0xa8c4ff;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 
@@ -96,7 +98,7 @@ export class Bodies3D {
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);
       const tint = b.kind[i] === KIND.double ? DOUBLE_TINT : 0xffffff;
-      if (sh.inst && m && slug) this.poseInst(sh, m, livePose(slug, s, i), scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash);
+      if (sh.inst && m && slug) this.poseInst(sh, m, livePose(slug, s, i), scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet);
       else this.poseStand(sh, s, statusTint(s), tint);
     }
     this.drawFalls(ct, toScene);
@@ -191,13 +193,14 @@ export class Bodies3D {
     return mesh;
   }
 
-  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0): void {
+  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0): void {
     const inst = sh.inst!;
     sh.holder.scale.setScalar(this.scale);
     sh.holder.updateMatrixWorld(true);
     pose(inst, m, p, key);
     inst.flash.value = flashLevel(flash);
-    inst.tint.value.setHex(status).multiply(new THREE.Color(tint));
+    inst.tint.value.setHex(status === WET_TINT ? 0xffffff : status).multiply(new THREE.Color(tint));   // wet shows as the sheen instead
+    inst.wet.value = wet;
     if (inst.bow) stringOf(inst, m, p, sh.holder);
   }
 
@@ -230,7 +233,7 @@ export class Bodies3D {
       const at = toScene(d.x, d.y);
       d.shown.holder.position.set(at.x, at.y - sink * sink * 1.2 * this.scale, at.z);
       d.shown.holder.updateMatrixWorld(true);
-      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff);
+      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet);
     }
   }
 }

@@ -45,6 +45,14 @@ Render a contact sheet and difference frames across the effect's life at one, th
 
 The viewport grows to the page, so every row of a tall `spells=` lands in the sheet. It runs headless Chrome on the machine's GPU (`--gl gpu`, the default), so the live 3D models (the wizard, its weapons and their infusions) are drawn as in the game; `--gl soft` is SwiftShader, where `live3d.ts` declines and the baked sheets and 2D weapons stand in, which is how the checks run and how CI would. Judge anything on a 3D body with the GPU. It writes `sheet.png` (the frames), `diff.png` (new pixels in colour, vanished ones in magenta: what moved) and `metrics.json`. In the lab, trust the lab's own numbers (`particles`, `fxLive`, `vfxMs`) over the pixel count, which counts the floor too. Frames 0.03 to 0.06 s apart show particles travelling; wider gaps only show churn. Then go through the rubric below and write down the single biggest problem.
 
+## Draft and promote
+
+Agreed with the user on 2026-11-29 ([VFX tooling](threads/vfx-tooling.md)): checks wait until an effect is kept.
+
+- **Draft:** while an effect is being iterated, its rounds change only the effects and the labs (`packages/client/src/view3d/fx/`, `lab/`, knob values). After a code edit, run `npx tsc -p packages/client` (seconds) and look at `fx-sheet` frames. Skip `npm run check`, `check:browser`, mp4 clips and per-round commits. Many rounds can share one commit, or none until the user keeps the effect.
+- **Promote,** once the user keeps it: `npm run check` and `npm run check:browser`, the clips for the record, one commit naming the round, and the review page updated. Only promoted work merges to `main` (it deploys).
+- **Not a draft:** any change to the sim, the rules, netcode, input or shared client code outside the effects. Those get the full checks every time, as `game/CLAUDE.md` says. So does tooling code (the labs' own machinery, scripts).
+
 ## 4. One change per round
 
 Each round makes the one change with the biggest effect, then shows it. When a note comes back, it's clear which change it is about. Variants go side by side, about three at a time, same seed. For a change made with knobs, pin the values before it as A in the lab's Knobs section (Pin as A), make the change (B), and show A and B: side by side, or flipped in place with X when the difference is small.

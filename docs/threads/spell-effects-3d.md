@@ -46,7 +46,7 @@ The [study](../explorations/2026-11-25-spell-effects-study.md) tested these agai
 
 - **Machine budget:** the user's machine maxed out with four agents rendering clips at once (2026-11-25), and one agent's server was stopped for low memory. Run at most two heavy agents (dev servers, Chrome, clips) at a time.
 - **The review page is [Spell Effects Review](https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT)** (`tools/spell-fx-review/`, from 2026-11-26): one round per page, a new round appended to `rounds.js`; answers `<round>-<item>` in its db `answers`. Read it before each round. The Court in 3D holds rounds 1 to 16.
-- **Batches with clips:** one review page per batch, with looping clips (court at 30 u, lab at 1 and 5 runes) and a keep / redo box per effect, as on The Court in 3D. Read its db before each round.
+- **Draft rounds, then promote** (2026-11-29; the rule is in [vfx-workflow.md](../vfx-workflow.md#draft-and-promote)): while an effect is iterated, no full checks, clips or per-round commits; frames from `fx-sheet`, knob variants with `--knobs`. The user reviews the end of a draft live in the lab (the Studio once it's built, [VFX tooling](vfx-tooling.md)). Clips and a round on the review page come with the promotion, for the record and the phone. Read its db before each round.
 - **Concept art is free** (Codex; see `tools/concept-gen/README.md`), and so are motion references: the pixel version in `vfx-lab.html`, and the reference games in `docs/reference/`.
 - **Spell rules don't change here.** Shapes, sizes and timings are the sim's. A look that needs a different hit shape is a separate design question for the user.
 

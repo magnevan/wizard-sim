@@ -1,0 +1,10 @@
+{
+ "at": "2026-11-29T00:37:16.900Z",
+ "by": "claude",
+ "task": "t-wire",
+ "note": "Folded into the gameplay tasks: g-vines (vines as sim things that call setOvergrowth) and g-relight (setGlyphState).",
+ "set": {
+  "seen": "2026-11-29T00:37:16.899Z",
+  "status": "wontfix"
+ }
+}

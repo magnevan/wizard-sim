@@ -1,0 +1,3 @@
+Generate one image with your image generation tool, then save it as t-wetsand.png in the current directory. Reply with just the file name.
+
+The attached image is our concept art: paint in its warm, hand-painted style, as seen from straight above. Paint a seamless tiling texture of beach sand, about three metres across, half dry and half damp in soft irregular drifts: pale warm dry sand with fine wind ripples, darker damp sand with a slight sheen, scattered tiny shells and grit. No seaweed, no water. The texture must tile seamlessly in both directions, evenly lit with no single strong feature that would show as a repeat. Square image.

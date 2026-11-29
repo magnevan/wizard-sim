@@ -1,0 +1,19 @@
+﻿# Bare ground review
+
+**Overall: 4/10.** The scene composition survives, but the target's warm, connected, worked earth and natural shoreline have become cool, isolated patches and graphic bands.
+
+- **Fields: 4/10.** Crops are aligned, but soil reads as dark red rectangular mats; the warm worked margins and paths between beds are missing.
+- **Paths and bare patches: 4/10.** Routes are recognizable but grey-lilac, fragmented and flat; the target has continuous warm, granular wear and a broad doorstep apron.
+- **Road and verges: 3/10.** The road is recognizable, but its warm dirt shoulders and the crossing twin tracks are largely lost.
+- **Beach: 3/10.** The dry sand is plausible, but the broad white water outline and clean, pale beach lose the target's wet, debris-strewn shoreline.
+- **Paving joints: 5/10.** Stone placement is close, but joints read green and clean instead of warm, earthy and irregular.
+
+## Ranked changes
+
+1. **Restore connected wear and verges** (`buildGround`, `groundLawn`). Increase path core coverage so it survives the `smoothstep(0.46, 0.85, wn)` threshold; try lowering it to `0.35–0.70`, with edge noise reduced by roughly one third. Widen the road verge from about 1 to 1.5–2 u and keep a low continuous baseline beneath the broken `run` mask. Increase and connect doorway aprons and field-to-field paths; preserve authored twin tracks as two cores. Tune at the shown camera: a path should read continuously with ragged, grassy edges, not as separated blobs.
+2. **Make earth warm and integrated** (`groundEarthT`, `groundLawn`). Adjust the packed-earth tile/colour toward sunlit ochre tan and reduce the grey-purple cast; test a roughly 10–20% warmer red-to-blue balance. Reduce fringe darkening from 20% to around 8–10% and damp multiplication by about half. Add fine warm grit and sparse embedded stones, keeping their projected size mostly a few pixels or less. Use the same warm earth in paving joints through the paving material's joint treatment; avoid changing the stones themselves.
+3. **Rework field soil and ridges** (`groundEarthT`, `groundLawn`, `soilRidges`). Lift and warm the near-black red soil toward medium brown, especially at exposed bed margins; reduce damp and clod contrast by about one third. Increase the exposed soil/headland around rows and ensure it joins the paths. Reduce ridge height `H` from 0.2 to about 0.12–0.15 and soften vertex shading from `0.5–1.22` toward approximately `0.7–1.1`; retain narrow furrows and irregular ends. Check both close and game-camera views.
+4. **Rebuild the shoreline transition** (`groundSand` and water shoreline/foam shader). First reduce the opaque white foam ribbon to a thin, broken edge, then expose a warm brown wet-sand band roughly 1–2 u wide with irregular edges, a broken dark drift line and scattered small debris at the cliff foot. Tune `wet` and `drift` against the actual water edge; the current distance-field band may be hidden under foam. Fade sandy shallows gradually into blue rather than drawing a uniform cyan contour.
+5. **Remove isolated procedural marks** (`buildGround`, `groundLawn`, `grStones`). Reduce random open-lawn patches and molehill frequency by at least half; favour irregular clusters attached to paths, structures and verges. Make pebble shadows subtler (`0.5` toward `0.2–0.3`) and reduce uniform dot density; check at 46° for aliasing. Prefer existing map/noise samples and fewer stone evaluations where possible for laptop performance.
+
+**Reads wrong now:** soil is excessively dark, red and sharply boxed; paths look like cool muddy stains, with abrupt rounded ends; the beach has a thick white cut-out border and repetitive clean ripples; paving joints skew green; isolated bare spots and regular pebble speckles look placed. The target itself is a paint-over, so these are visual comparisons, not proof that any particular feature regressed from an unseen BEFORE.

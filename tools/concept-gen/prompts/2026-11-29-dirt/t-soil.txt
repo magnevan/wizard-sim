@@ -1,0 +1,3 @@
+Generate one image with your image generation tool, then save it as t-soil.png in the current directory. Reply with just the file name.
+
+The attached image is our concept art: paint in its warm, hand-painted style, as seen from straight above. Paint a seamless tiling texture of freshly dug garden soil, about two metres across: rich dark chocolate-brown crumbly earth, clods of several sizes each lit on its upper-left side with a dark crevice under it, a few small pale stones, damp darker hollows. No furrows or rows, no plants. The texture must tile seamlessly in both directions, evenly lit with no single strong feature that would show as a repeat. Square image.

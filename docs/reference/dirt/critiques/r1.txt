@@ -1,0 +1,16 @@
+Do not generate images. Do not edit any files except the one named below. You are an art director and graphics programmer reviewing stylised bare ground (earth, soil, sand) in a three.js game, seen from a steep (46 degree) game camera.
+
+The attached sheets: each row is TARGET (a Codex paint-over of our own frame, the look we're after) beside NOW (the current in-game render of the same frame, same camera). Sheet A: the worked fields, and a lawn with worn footpaths and bare patches. Sheet B: the cobbled road with its verges, the beach meeting the sea, the paving joints. The third image is a close-up of the fields in game.
+
+What the renderer does now (read C:\Users\mvikj\Code\magicka-toy\.claude\worktrees\dirt-look\game\packages\client\src\lab\kit-ground.ts, functions groundEarthT, grStones, groundSand, groundLawn, and buildGround's dirt map; the fields' ridges are soilRidges in kit-render.ts beside it):
+- one ground map per scene (half-u cells): worn paths, long grass, contact shade; and a dirt map: a field's soil, distance to water, distance to a cliff's foot, and bare patches (random, at the foot of posts, under trees, a verge strip along paving);
+- earth is a painted tile (hex-tiled) with broad value swells, damp in dips, and procedural pebbles and grit lit by the sun with a cast shadow; the fields' soil is a second painted tile and the ridges are geometry with vertex shading;
+- sand has wind ripples, a wet band at the waterline, a drift line, damp sand and pebbles at a cliff's foot; the water's shallows over sand are tinted sandy.
+
+Constraints: the art direction is the targets (warm, sunlit, painterly); procedural ground and painted tiles are fine; must run on a basic laptop GPU; the grass, plants, buildings and paving stones themselves are out of scope.
+
+Write your review to r1-answer.md in the current directory:
+1. A score from 1 to 10 for how close NOW is to TARGET across the set, and one line on why; and a score per row.
+2. Up to five changes that would close the gap most, ranked, each concrete enough to implement (which function, what to change, rough numbers).
+3. Anything in NOW that is worse than BEFORE would have been, or that reads wrong (spots, stripes, repetition, wrong scale, wrong colour).
+Keep it under 600 words.

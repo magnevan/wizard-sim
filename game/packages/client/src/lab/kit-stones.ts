@@ -248,7 +248,9 @@ export const stoneFrag = (matId: number) => {
     float wf = texture2D(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN)).r;
     float gN = stNoise(p * 1.1) * 0.45 + stNoise(p * 3.7 + 11.0) * 0.35 + stNoise(p * 9.0 + 5.0) * 0.2;
     vec3 lawnC = stLawnV > 0.5 ? groundLawn(stLawn, stLawnS, p) : texture2D(stLawn, vec2(p.x, -p.y) / stLawnS).rgb;   // (painted blades up the image: its top away from the camera)
-    vec3 earth = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.75) * vec3(0.9, 0.86, 0.82);   // (the painting is more orange than the stones)
+    // the trodden earth with its relief (kit-ground.ts groundEarthT: swells, pebbles, grit), damper where the lawn creeps in
+    vec3 earth = grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, p, 0.0, 0.15 + 0.25 * wf) * 0.96
+                                 : mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.75) * vec3(0.9, 0.86, 0.82);
     vec3 ground = mix(earth, lawnC, smoothstep(0.35, 0.65, wf + (gN - 0.5) * 0.8));
     diffuseColor.rgb = ground;
     float sw = 0.0;
@@ -284,11 +286,13 @@ export const stoneFrag = (matId: number) => {
       // stains, then moss creeping in over the rim in patches (more on worn stones and toward the lawn)
       float mn = stNoise(p * 5.0 + 3.0) * 0.6 + stNoise(p * 1.6) * 0.4;
       col *= 1.0 - 0.2 * smoothstep(0.45, 0.9, stNoise(p * 2.7 + 7.0)) * (0.4 + 0.6 * sw);
+      // dust: earth carried onto the stones by feet, in patches, most toward the lawn (docs/reference/dirt/d5-joints.jpg)
+      col = mix(col, earth * 1.08, 0.5 * smoothstep(0.25, 0.75, wf + (stNoise(p * 0.9 + 4.0) - 0.5) * 0.7) * smoothstep(0.35, 0.65, stNoise(p * 3.1 + 9.0)));
       vec3 moss = mix(lawnC, vec3(dot(lawnC, vec3(0.3, 0.59, 0.11))), 0.35) * vec3(0.66, 0.76, 0.5);
       float rim = 1.0 - clamp(depth / 0.1, 0.0, 1.0);
       col = mix(col, moss, 0.85 * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf)) * rim);
       // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
-      vec3 jointC = mix(ground * 0.42, moss * 0.85, smoothstep(0.38, 0.6, mn + wf * 0.5));
+      vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));
       diffuseColor.rgb = mix(jointC, col * ao, k);` : `
       diffuseColor.rgb = mix(stJoint, col * ao, k);`}

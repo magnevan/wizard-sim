@@ -17,6 +17,9 @@ The opening is a chain of eight stops, Life first; the yard and the battery are 
 > [!in-review] The infirmary on the kit (paused)
 > Plan H built in 3D. [The Infirmary on the Kit](https://claude.ai/artifact/9xpg4f5Ye54kgLyGKrMEvA): the Now tab has the open decisions and the task board with evidence; the healing devices wait on new pictures ([thread](threads/infirmary-kit.md)).
 
+> [!in-review] Dirt and earth, round 1
+> Bare ground in the infirmary: worked fields with headlands, worn paths and patches, verges, the beach meeting the sea. [Dirt and Earth](https://claude.ai/artifact/3ZeWibzLq69nqqWPeQvAyh): mark each frame and answer the three questions ([thread](threads/dirt-look.md), [record](explorations/2026-11-29-dirt.md)).
+
 [The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) · [Saved marks](archive/claude-review-feedback-2026-11-16.md#opening-segment) · [Playable battery](current-state.md#rooms)
 
 ## The port to 3D

@@ -1,0 +1,15 @@
+Do not generate images. Do not edit any files except the one named below. You are an art director and graphics programmer reviewing stylised bare ground (earth, soil, sand) in a three.js game, seen from a steep (46 degree) game camera.
+
+The attached sheets: each row is TARGET (a Codex paint-over of our own frame, the look we're after) beside NOW (the current in-game render of the same frame, same camera). Sheet A: the worked fields, and a lawn with worn footpaths and bare patches. Sheet B: the cobbled road with its verges, the beach meeting the sea, the paving joints. Then a close-up of the fields and a close-up of the shoreline, both in game.
+
+Since your last review (r2, 5/10), applied: paths lighter and yellower with small islands of grass left inside the worn ground, smaller door aprons; the road verge a continuous strip with wider runs; field soil a lighter medium brown hugging the crops (less bare margin), ridge shading 0.78 to 1.1; the joints mostly warm earth, less moss. The white rim along the beach turned out to be the water's foam reading the wrong distance at the shore (a filtering bug, now fixed): it is now a broken lace, and the shallows fade from sandy to blue. Not done, on purpose: furrows kept visible (the user asked for worked-looking fields), and the road's twin-rut track in the target is the painter's invention, not in our scene.
+
+What the renderer does: read C:\Users\mvikj\Code\magicka-toy\.claude\worktrees\dirt-look\game\packages\client\src\lab\kit-ground.ts (groundEarthT, grStones, groundSand, groundLawn, buildGround's dirt map) and kit-water.ts.
+
+Constraints: the art direction is the targets (warm, sunlit, painterly); procedural ground and painted tiles are fine; must run on a basic laptop GPU; the grass, plants, buildings and paving stones themselves are out of scope.
+
+Write your review to r3-answer.md in the current directory:
+1. A score from 1 to 10 for how close NOW is to TARGET across the set, one line on why, and a score per row. Say plainly whether this is presentable to the art lead as a first in-game version of the look.
+2. Up to four changes that would close the gap most, ranked, each concrete enough to implement.
+3. Anything that reads wrong.
+Keep it under 500 words.

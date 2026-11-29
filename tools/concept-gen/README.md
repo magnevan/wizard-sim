@@ -139,3 +139,11 @@ Four images for the [road stones](../../docs/explorations/2026-11-24-road-stones
 - "A thick, white-hot core... surges... halo" gave thin lasers and a wide pink wash. Saying what it must not be ("not a thin laser: a thick, heavy rope of plasma about as wide as the wizard's hat") and where the light goes ("in a narrow strip under the beam only") fixed both; "swellings racing along it" can turn into a string of beads.
 - Earth dust disappears on the warm floor unless asked for "darker ochre-brown than the floor"; name the value, not just the colour.
 - "Chunkier" barely changes a rock, and on an impact turned the shards into floor slabs (reads as a quake). "Crisper" gave a real alternative on the nova.
+
+### 2026-11-29, dirt
+
+Nine images for [the dirt dive](../../docs/explorations/2026-11-29-dirt.md), written by `prompts/2026-11-29-dirt/make.py`: five repaints of our own frames (fields, paths, road, beach, paving joints) with only the bare ground changed, a vocabulary sheet of nine grounds, and two tiles. Four at a time, all saved, about five minutes each.
+
+- One shared paragraph naming the scales to paint ("broad soft swells... at about the size of a boot, lumps, clods, small stones each lit on their sunward side with a small dark shadow... a fine crumbly grain") gave every repaint the same three-scale earth, which became the build's recipe.
+- The repaints moved things to make the ground work: the fields pulled apart with headlands between them, a cart track invented off the road. Read them as what the ground wants, then decide what the scene should change.
+- "A seamless tiling texture ... evenly lit with no single strong feature that would show as a repeat" gave two tiles (trodden earth, turned soil) that tile with no visible seam; the soil came out redder than asked and is browned in the shader.

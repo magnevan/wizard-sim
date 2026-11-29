@@ -260,7 +260,10 @@ export class Spells3D {
   }
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
-  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.floor?.reset(); }
+  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.floor?.reset();
+    for (const f of [...this.spraysBy, ...this.coldSprays, ...this.waterSprays]) f.reset();
+    this.arcane.reset();
+  }
 
   /**
    * After each step, when the host doesn't draw every step (a lab stepping a world on to a frozen moment): the fire

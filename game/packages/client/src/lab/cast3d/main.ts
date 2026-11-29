@@ -56,7 +56,7 @@ import { setSceneOrigin } from '../../view3d/scene-map';
 import { dropOutline } from '../../spray-drop';
 import { SCENES as PIXEL_SCENES } from '../vfx-lab/scenes';
 import { FOV, PITCH } from '../../view3d/camera3d';
-import { liveModel, liveSlugs } from '../../art/model-pose';
+import { liveModel, liveSlugs, setLiveClock } from '../../art/model-pose';
 import { setOpt } from '../../dev-options';
 import { exposeKnobs } from '../../view3d/fx/knobs3d';
 import { PANEL_W, mountStudio, type Floor, type Studio } from './studio';
@@ -294,11 +294,17 @@ const stats = { glow: 0, tint: 0, solid: 0 };
 function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): void {
   place(box ? box.w / box.h : W / H);
   renderer.info.reset();
+  // the live models' own clips (idle sway, the staff) on the sim's clock too, or a frozen frame depends on when it was drawn
+  if (FROZEN || SHEET || STUDIO) { const s = run.w.clock[0] / 60; setLiveClock(() => s); }
   // a film's frames pose the bodies on the sim's clock, so every frame is the same however long it took to draw
-  run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
+  // (a frozen frame or a tile updates them until they settle: the casting pose eases a step each draw, bodies-track.ts
+  // castS, so one draw would depend on how many came before)
+  for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam, castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
   if (HIT) drawHits(run);
   spells.render(renderer, scene, cam, box);
+  // for scripts (fx-sheet --metrics): what the last draw cost, and the effects' top names (all of them off = no effect)
+  Object.assign(window, { __cost: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }, __fxroots: () => [...spells.stage.scene.children.map((o) => o.name).filter(Boolean), 'lights'] });
   Object.assign(stats, spells.standins.batch.counts);
 }
 

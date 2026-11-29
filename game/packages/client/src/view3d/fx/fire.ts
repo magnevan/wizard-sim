@@ -580,6 +580,9 @@ export class FireSpray {
     this.group.add(this.fan.mesh);
   }
 
+  /** Forget the channel being drawn (a lab running its cast again from the start: the next one starts on the same tick). */
+  reset(): void { this.rec = null; this.trail.clear(); }
+
   /** Particles drawn at most, all layers (the batches' caps). */
   get cap(): number { return this.layers.reduce((s, l) => s + l.b.spec.cap, 0); }
 

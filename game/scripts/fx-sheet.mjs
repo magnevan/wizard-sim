@@ -14,6 +14,16 @@
 //   --clip 3             also a clip of that many s from --from (default -0.1) at --fps (30): <name>.mp4 and a sheet of
 //                        its frames (<name>-clip.png, --clipcols frames across, every --every'th frame, default 8 across)
 //   --tiles              also the lab's own tiled sheet of the same moments (?spells=), to check tiles against frames
+//   --metrics            also measure the effect (scripts/fx-measure.mjs): every moment of --mt drawn with the effect,
+//                        without it and 1/30 s later; <name>-metrics.json (per moment and a summary) and
+//                        <name>-metrics.png (the sheet's moments: the body in orange, what moves in cyan, ground
+//                        marks in purple)
+//   --mt 0:3:0.1         the moments measured (default 0:3:0.1; keep steps over 1/30 s)
+//   --sweep "id=a:b:n [id2=a:b:n]"   each job once per knob value (two knobs: a grid), named <name>~<knob>=<v>; with
+//                        --metrics they are compared; <name>-sweep.png puts every variant's moments in one sheet
+//   --compare            a table of the jobs' metrics, each beside the first job's (needs --metrics): <out>/compare.md
+//   --pack               the evidence pack per job, in <out>/<name>-pack/: game.png (view 26, measured), close.png
+//                        (view 12), motion.png and .mp4 (1.2 s from 0.1 s at view 14), metrics, README.md
 //   --out shots/fx       where it writes              --gl gpu|soft    the GPU (default) or SwiftShader
 //   --url http://localhost:5199   use that dev server (default: the --serve one on 5199 if it answers, else its own)
 //   --jobs file.json     jobs from a file: a list of { "spell": "...", "t": "...", "view": 12, ... } (the same keys)
@@ -21,7 +31,8 @@
 // The server runs with HMR off, so an edit elsewhere never reloads the page mid-batch (the next page load still gets it).
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { compareTable, measureMoment, summarize } from './fx-measure.mjs';
 import puppeteer from 'puppeteer-core';
 import { CLIENT, findChrome } from './serve.mjs';
 import { takeOpt } from './lab-page.mjs';
@@ -34,7 +45,9 @@ const G = {
   size: takeOpt(args, 'size', '640x400'), cols: takeOpt(args, 'cols', '4'), off: takeOpt(args, 'off', ''), knobs: takeOpt(args, 'knobs', ''), q: takeOpt(args, 'q', ''),
   clip: takeOpt(args, 'clip', ''), from: takeOpt(args, 'from', '-0.1'), fps: takeOpt(args, 'fps', '30'),
   every: takeOpt(args, 'every', ''), clipcols: takeOpt(args, 'clipcols', '8'), name: takeOpt(args, 'name', ''), tiles: flag('tiles') ? '1' : '',
+  metrics: flag('metrics') ? '1' : '', mt: takeOpt(args, 'mt', '0:3:0.1'), pack: flag('pack') ? '1' : '',
 };
+const SWEEP = takeOpt(args, 'sweep', ''), COMPARE = flag('compare');
 const OUT = resolve(takeOpt(args, 'out', 'shots/fx')), GL = takeOpt(args, 'gl', 'gpu'), URL0 = takeOpt(args, 'url', '');
 const JOBS = takeOpt(args, 'jobs', ''), SERVE = flag('serve');
 const PORT = 5199, SERVE_URL = `http://localhost:${PORT}`;
@@ -66,10 +79,38 @@ const times = (s) => {
 };
 const slug = (s) => s.replace(/[^a-z0-9@.]+/gi, '-').replace(/^-|-$/g, '');
 // a job's own options follow `;key=` (or a bare `;tiles`); any other `;` is part of the recipe (a lab sequence, a/self;b/self)
-const JOB_KEYS = 't|view|scene|size|cols|off|knobs|q|clip|from|fps|every|clipcols|name|tiles';
+const JOB_KEYS = 't|view|scene|size|cols|off|knobs|q|clip|from|fps|every|clipcols|name|tiles|metrics|mt|pack';
 let raw = args.map((a) => { const [spell, ...kv] = a.split(new RegExp(`;(?=(?:${JOB_KEYS})(?:=|;|$))`)); return { spell, ...Object.fromEntries(kv.map((p) => { const i = p.indexOf('='); return i < 0 ? [p, '1'] : [p.slice(0, i), p.slice(i + 1)]; })) }; });
 if (JOBS) raw = raw.concat(JSON.parse(readFileSync(JOBS, 'utf8')));
 if (!raw.length) { console.log('usage: node scripts/fx-sheet.mjs <recipe>[;t=..;view=..] ... [--t ..] [--view ..] [--off ..] [--clip s] [--tiles] (see the file\'s head)'); process.exit(1); }
+// --sweep: each job once per knob value (a grid for two knobs); --pack: each job as the pack's three views
+const sweeps = SWEEP.split(/\s+/).filter(Boolean).map((s) => {
+  const [id, range] = s.split('='), [a, b, n] = (range ?? '').split(':').map(Number);
+  if (!id || !Number.isFinite(a) || !Number.isFinite(b) || !(n >= 2)) { console.error(`fx-sheet: --sweep wants id=a:b:n, got ${s}`); process.exit(1); }
+  return { id, vals: Array.from({ length: n }, (_, k) => +(a + ((b - a) * k) / (n - 1)).toFixed(4)) };
+});
+const baseName = (j) => j.name || slug(`${j.spell}${j.off ? '-off-' + j.off : ''}${j.knobs ? '-k-' + j.knobs : ''}`);
+const sweepGroups = [];
+if (sweeps.length) {
+  raw = raw.flatMap((j) => {
+    let vs = [{ knobs: [], tag: [] }];
+    for (const s of sweeps) vs = vs.flatMap((v) => s.vals.map((x) => ({ knobs: [...v.knobs, `${s.id}:${x}`], tag: [...v.tag, `${s.id.split('.').pop()}=${x}`] })));
+    const base = baseName({ ...G, ...j }), list = vs.map((v) => ({ ...j, knobs: [j.knobs ?? G.knobs, ...v.knobs].filter(Boolean).join(','), name: `${base}~${v.tag.join('~')}`, sweepOf: base }));
+    sweepGroups.push({ base, names: list.map((x) => x.name) });
+    return list;
+  });
+}
+const packs = [];
+raw = raw.flatMap((j) => {
+  if (!(j.pack ?? G.pack)) return [j];
+  const base = `${baseName({ ...G, ...j })}-pack`;
+  packs.push({ base, spell: j.spell });
+  return [
+    { ...j, pack: '', name: `${base}/game`, view: '26', metrics: '1' },
+    { ...j, pack: '', name: `${base}/close`, view: '12' },
+    { ...j, pack: '', name: `${base}/motion`, view: '14', clip: '1.2', from: '0.1', t: '0.1,0.5,1' },
+  ];
+});
 const jobs = raw.map((j) => {
   const o = { ...G, ...Object.fromEntries(Object.entries(j).map(([k, v]) => [k, String(v)])) };
   const [w, h] = o.size.split('x').map(Number);
@@ -120,6 +161,7 @@ async function at(t) {
 /** Tiles PNGs (base64) into one labelled sheet in the browser and writes it. */
 async function compose(file, title, tiles, cols, w, h) {
   const t1 = performance.now();
+  mkdirSync(dirname(file), { recursive: true });
   const url = await composer.evaluate(async (title, tiles, cols, w, h) => {
     const rows = Math.ceil(tiles.length / cols), head = 26, c = document.createElement('canvas');
     c.width = w * Math.min(cols, tiles.length); c.height = head + h * rows;
@@ -142,6 +184,35 @@ async function compose(file, title, tiles, cols, w, h) {
   console.log(`  -> ${file}`);
 }
 
+/** Every job's sheet frames (for --sweep's sheet) and measured summary (for --compare), by name. */
+const framesOf = new Map(), measured = [];
+
+/** --metrics: each moment of j.mt with the effect, without it (every effect off) and 1/30 s on, measured. */
+async function measure(j, title, sheetTs) {
+  const mts = [...new Set([...times(j.mt), ...sheetTs])].sort((a, b) => a - b), series = [], overlays = [];
+  await open(j, mts[0]);
+  const roots = await page.evaluate(() => window.__fxroots().join(','));
+  for (const x of mts) {
+    const on = await at(x), cost = await page.evaluate(() => window.__cost);
+    const off = await page.evaluate((r) => { window.__fxoff(r); return window.grab(); }, roots);
+    await page.evaluate((o) => window.__fxoff(o), j.off || '');
+    const next = await at(+(x + 1 / 30).toFixed(4));
+    const want = sheetTs.some((v) => Math.abs(v - x) < 1e-6);
+    const { m, overlay } = await measureMoment(composer, on, off, next, want, cost);
+    series.push({ t: x, ...m });
+    if (want && overlay) overlays.push({ label: `t = ${x} s · ${(m.coverage * 100).toFixed(1)} % · moves ${Math.round(m.motion * 100)} %`, png: overlay });
+  }
+  const summary = summarize(series);
+  writeFileSync(join(OUT, `${j.name}-metrics.json`), `${JSON.stringify({ job: { spell: j.spell, view: j.view, scene: j.scene, off: j.off, knobs: j.knobs, q: j.q }, summary, series }, null, 1)}\n`);
+  if (overlays.length) await compose(join(OUT, `${j.name}-metrics.png`), `${title}  ·  body (orange), what of it moves in 1/30 s (cyan), ground marks (purple)`, overlays, j.cols, j.w, j.h);
+  measured.push({ name: j.name, summary });
+  const s = summary;
+  console.log(s.visible
+    ? `  metrics (to ${s.measuredTo} s): peak ${(s.peakCoverage * 100).toFixed(1)} % at ${s.tPeak} s (marks ${(s.peakMarks * 100).toFixed(1)} %), rise ${s.rise} s, visible to ${s.lastVisible} s, pops ${s.pops}, motion ${s.motion} (inner ${s.inner}), contrast ${s.atPeak.contrast}, clipped ${s.atPeak.clipped}, ${s.atPeak.blobs} blob(s) (largest ${s.atPeak.largest}), ${s.maxCalls} calls`
+    : '  metrics: nothing of the effect is visible');
+  console.log(`  -> ${join(OUT, `${j.name}-metrics.json`)}`);
+}
+
 try {
   for (const j of jobs) {
     const tj = performance.now();
@@ -153,6 +224,8 @@ try {
     const frames = [];
     for (const x of ts) frames.push({ label: `t = ${x} s`, png: await at(x) });
     await compose(join(OUT, `${j.name}.png`), title, frames, j.cols, j.w, j.h);
+    framesOf.set(j.name, frames);
+    if (j.metrics) await measure(j, title, ts);
     // the lab's own tiled sheet of the same moments (one page load: every tile its own world)
     if (j.tiles) {
       const tq = `spells=${ts.map((x) => `${j.spell}|${x}`).join(';')}&cols=${j.cols}&tile=${j.w}x${j.h}&view=${j.view}&scene=${j.scene}${j.extra}`;
@@ -187,6 +260,32 @@ try {
       } else console.log(`  (no ffmpeg at ${ffmpeg}: set FFMPEG; the frames are in ${dir})`);
     }
     console.log(`  ${((performance.now() - tj) / 1000).toFixed(1)} s`);
+  }
+  // --sweep: one sheet per swept job, a row per variant
+  for (const g of sweepGroups) {
+    const rows = g.names.map((n) => framesOf.get(n) ?? []), j = jobs.find((x) => x.name === g.names[0]);
+    if (!j || !rows[0].length) continue;
+    const tiles = rows.flatMap((fr, i) => fr.map((f) => ({ ...f, label: `${g.names[i].slice(g.base.length + 1)}  ${f.label}` })));
+    await compose(join(OUT, `${g.base}-sweep.png`), `${j.spell}  ·  sweep: ${SWEEP}`, tiles, rows[0].length, Math.round(j.w / 2), Math.round(j.h / 2));
+  }
+  // --compare (and every sweep with --metrics): the jobs' numbers side by side
+  if (measured.length > 1 && (COMPARE || sweepGroups.length)) {
+    const table = compareTable(measured);
+    writeFileSync(join(OUT, 'compare.md'), `# fx-sheet compare\n\nEach job's numbers, with the change from the first in brackets. Fields: scripts/fx-measure.mjs.\n\n${table}\n`);
+    console.log(`\n${table}\n  -> ${join(OUT, 'compare.md')}`);
+  }
+  // --pack: a README per pack, the files and the numbers
+  for (const p of packs) {
+    const s = measured.find((m) => m.name === `${p.base}/game`)?.summary;
+    writeFileSync(join(OUT, p.base, 'README.md'), [
+      `# Evidence pack: ${p.spell}`, '',
+      `Made by \`npm run fx-sheet -- "${p.spell}" --pack\` (scripts/fx-sheet.mjs; the numbers' meanings in scripts/fx-measure.mjs).`, '',
+      '- `game.png`: at the game camera\'s distance (view 26); `game-metrics.png` the body (orange), what of it moves (cyan) and the ground marks (purple); `game-metrics.json` every moment measured',
+      '- `close.png`: close (view 12)',
+      '- `motion.png`, `motion-clip.png`, `motion.mp4`: 1.2 s of motion from 0.1 s (view 14)', '',
+      '## Summary', '', '```json', JSON.stringify(s ?? null, null, 1), '```', '',
+    ].join('\n'));
+    console.log(`  -> ${join(OUT, p.base, 'README.md')}`);
   }
 } finally {
   await browser.close();

@@ -36,7 +36,7 @@ const K = knobUniforms('3d.spray.water.sheet', {
   uKHoles: [1, { min: 0, max: 2.5, help: 'moving holes where the floor shows through' }],
   // the start at the hands (all three independent reviews: "the pressure is at the wrong end", faintest at the hands; the
   // user: the start of the jet has issues): the water leaves the hands through a narrow throat as a dense glassy rope
-  uKThroat: [0.3, { min: 0.1, max: 1, help: 'the width where the water leaves the hands, of the full width (1: the old start)' }],
+  uKThroat: [0.7, { min: 0.1, max: 1, help: 'the width where the water leaves the hands, of the full width (1: the old start)' }],
   uKRoot: [1, { min: 0, max: 1.5, help: 'a dense glassy rope of water at the hands, breaking up as it goes (0: the old start)' }],
 });
 
@@ -94,7 +94,8 @@ void main() {
   float rip = (0.025 * sin(6.2831853 * phase) + 0.025 * (n - 0.5)) * envelope * uKRipple;
   // once released, what's left of the stream loses its push and falls to the floor (the independent review: "When a water
   // stream is cut off, the last of it should fall short, scatter and splash", not slide on as a slab)
-  float rel = uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd);
+  // (the drop knob, 0 by default: the water left in the air flies on and ends like the front instead)
+  float rel = (uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd)) * uKDrop;
   float h = axisH(s) - 0.45 * a * a + bulge + rip - uKFall * rel * rel;
   vec3 p = jetAt(A, s, v * uHalf * uKWidth * frontRound * (1.0 + 0.6 * rel), 0.0, max(h, 0.03));
   vWp = p; vS = s; vV = v; vEmit = emit; vRel = rel;
@@ -105,7 +106,7 @@ const FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 ${K.glsl}
-uniform float uTime, uOn;
+uniform float uTime, uOn, uEnd;
 in vec3 vWp; in float vS; in float vV; in float vEmit; in float vFrontGap; in float vBackGap; in float vRel;
 out vec4 fxColor;
 void main() {
@@ -170,7 +171,10 @@ void main() {
   float edge = 1.0 - smoothstep(0.6 + 0.3 * f1, 1.0, abs(vV));
   edge = mix(edge, 1.0 - smoothstep(0.82, 1.0, abs(vV)), min(root, 1.0));   // the rope's sides clean, not torn
   // a short fade at the hands while it's held (the long one hid the root), the torn tail after a release
-  float back = smoothstep(0.0, vRel > 0.0 ? 0.03 + 0.04 * f1 : 0.012, vBackGap);
+  // (after a release the tail tears raggedly, as the front breaks up: a clean short fade there read as a hard arc)
+  bool released = uEnd < 1e8 && uTime > uEnd;
+  float back = released ? smoothstep(0.0, 0.03 + 0.12 * tear, vBackGap) * smoothstep(0.0, 0.004, vBackGap)
+                        : smoothstep(0.0, 0.012, vBackGap);
   float m = edge * front * back * scatter;
   if (m <= 0.001) discard;
   float a = alpha * m * uOn;

@@ -1,12 +1,12 @@
 {
- "title": "On to the battery",
- "body": "gate-battery (the sim already moves you there) once the road is open (g-q-exit); smoke rising ahead over the trees. The battery's text still treats it as your first cast (battery-text.ts) and needs the Life you brought.",
- "kind": "build",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:04.595Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "road"
+  "area": "play",
+  "body": "gate-battery (the sim already moves you there) once the road is open (g-q-exit); smoke rising ahead over the trees. The battery's text still treats it as your first cast (battery-text.ts) and needs the Life you brought.",
+  "by": "claude",
+  "created": "2026-11-29T00:37:04.595Z",
+  "evidence": [],
+  "kind": "build",
+  "notes": [],
+  "status": "open",
+  "title": "On to the battery",
+  "zone": "road"
 }

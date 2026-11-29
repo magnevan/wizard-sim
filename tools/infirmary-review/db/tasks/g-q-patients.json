@@ -1,12 +1,12 @@
 {
- "title": "How many wounded, and where",
- "body": "Six tents with 24 cots is far too many to heal one by one. My pick: six patients, one per tent, the other cots empty or with someone already tended (dressing, not targets). Each needs one heal; co-op players split them. The cots are open from the start (your note), so you can try before the fix; their equipment stays dark until its line relights.",
- "kind": "question",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:03.057Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "forecourt"
+  "area": "play",
+  "body": "Six tents with 24 cots is far too many to heal one by one. My pick: six patients, one per tent, the other cots empty or with someone already tended (dressing, not targets). Each needs one heal; co-op players split them. The cots are open from the start (your note), so you can try before the fix; their equipment stays dark until its line relights.",
+  "by": "claude",
+  "created": "2026-11-29T00:37:03.057Z",
+  "evidence": [],
+  "kind": "question",
+  "notes": [],
+  "status": "open",
+  "title": "How many wounded, and where",
+  "zone": "forecourt"
 }

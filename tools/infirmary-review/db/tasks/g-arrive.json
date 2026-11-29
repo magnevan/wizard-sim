@@ -1,12 +1,12 @@
 {
- "title": "Arrival: in through the north gate, the well and the wounded in view",
- "body": "Start on the north road on the well's axis (the room's starts are there now). No runes: INFIRMARY_MODE's runeMax is 0 until Life. The well choked, the glyph lines and the tents' equipment dark (setGlyphState dark, setOvergrowth 1 at load).",
- "kind": "build",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:03.443Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "forecourt"
+  "area": "play",
+  "body": "Start on the north road on the well's axis (the room's starts are there now). No runes: INFIRMARY_MODE's runeMax is 0 until Life. The well choked, the glyph lines and the tents' equipment dark (setGlyphState dark, setOvergrowth 1 at load).",
+  "by": "claude",
+  "created": "2026-11-29T00:37:03.443Z",
+  "evidence": [],
+  "kind": "build",
+  "notes": [],
+  "status": "open",
+  "title": "Arrival: in through the north gate, the well and the wounded in view",
+  "zone": "forecourt"
 }

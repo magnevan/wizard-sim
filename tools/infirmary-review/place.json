@@ -143,7 +143,8 @@
      "v": "changes",
      "label": "Changes (in the note)"
     }
-   ]
+   ],
+   "closed": "kept, left open: a dedicated dirt dive in its own thread (dirt-look.md); the blade cuts the vines (g-q-cut, agreed)"
   },
   {
    "id": "rv-4",
@@ -178,7 +179,8 @@
      "v": "changes",
      "label": "Changes (in the note)"
     }
-   ]
+   ],
+   "closed": "good, with a note: the fields didn't look worked (done in rv-5), and a refined render like the grass had (the Codex repaint in rv-5)"
   },
   {
    "id": "rv-3",
@@ -1771,9 +1773,9 @@
       "#ground"
      ],
      "dressing": [
-      "review",
-      "camp, foliage, vines; the fields in rv-5",
-      "#decision-rv-5"
+      "started",
+      "camp, foliage, vines; the dirt dive next",
+      "#ground"
      ],
      "beauty": [
       "later",

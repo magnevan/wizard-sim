@@ -1,12 +1,12 @@
 {
- "title": "The road out: blocked until the well is lit?",
- "body": "The read noted a soft block on the east road until the well is lit. My pick: yes, but soft. The road's lamps and its glyph line are dark and a wounded guard says the way on is not safe yet; it opens as the well relights. No wall or locked gate.",
- "kind": "question",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:03.321Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "road"
+  "area": "play",
+  "body": "The read noted a soft block on the east road until the well is lit. My pick: yes, but soft. The road's lamps and its glyph line are dark and a wounded guard says the way on is not safe yet; it opens as the well relights. No wall or locked gate.",
+  "by": "claude",
+  "created": "2026-11-29T00:37:03.321Z",
+  "evidence": [],
+  "kind": "question",
+  "notes": [],
+  "status": "open",
+  "title": "The road out: blocked until the well is lit?",
+  "zone": "road"
 }

@@ -1,10 +1,10 @@
 {
- "at": "2026-11-29T00:37:16.311Z",
- "by": "claude",
- "task": "g-q-order",
- "set": {
-  "status": "waiting",
-  "waitingOn": "user",
-  "waitingFor": "your pick (mine is in the task)"
- }
+  "at": "2026-11-29T00:37:16.311Z",
+  "by": "claude",
+  "set": {
+    "status": "waiting",
+    "waitingFor": "your pick (mine is in the task)",
+    "waitingOn": "user"
+  },
+  "task": "g-q-order"
 }

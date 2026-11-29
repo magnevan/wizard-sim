@@ -1,12 +1,12 @@
 {
- "title": "Thorns hurt",
- "body": "Cutting a knot scratches you: a little damage per hit, more on the lines than at the well. Enough that you want a heal, never enough to down you on its own.",
- "kind": "build",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:03.681Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "well"
+  "area": "play",
+  "body": "Cutting a knot scratches you: a little damage per hit, more on the lines than at the well. Enough that you want a heal, never enough to down you on its own.",
+  "by": "claude",
+  "created": "2026-11-29T00:37:03.681Z",
+  "evidence": [],
+  "kind": "build",
+  "notes": [],
+  "status": "open",
+  "title": "Thorns hurt",
+  "zone": "well"
 }

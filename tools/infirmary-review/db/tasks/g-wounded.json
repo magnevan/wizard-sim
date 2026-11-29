@@ -1,12 +1,12 @@
 {
- "title": "The wounded on the cots",
- "body": "Patients lying on cots as heal targets (the tutorial's wounded dummy is the precedent: effects.ts, tutorial.ts). Healed, a patient sits up, then stands and moves off; the tent's lamp warms. No carrying (your note).",
- "kind": "build",
- "by": "claude",
- "status": "open",
- "created": "2026-11-29T00:37:04.078Z",
- "evidence": [],
- "notes": [],
- "area": "play",
- "zone": "forecourt"
+  "area": "play",
+  "body": "Patients lying on cots as heal targets (the tutorial's wounded dummy is the precedent: effects.ts, tutorial.ts). Healed, a patient sits up, then stands and moves off; the tent's lamp warms. No carrying (your note).",
+  "by": "claude",
+  "created": "2026-11-29T00:37:04.078Z",
+  "evidence": [],
+  "kind": "build",
+  "notes": [],
+  "status": "open",
+  "title": "The wounded on the cots",
+  "zone": "forecourt"
 }

@@ -6,11 +6,11 @@
  * - **The arc** (Force, held; pick 3, "but realistically we have to tune it based on the number of runes so you can see a
  *   difference in power, so maybe 1 rune ends up looking more like 1"): one rune is a thin chain of bolts hopping body to
  *   body (pick 1); each more rune thickens it and adds branches, and from three runes tendrils reach down to the floor
- *   (pick 3's heavy current). It takes a new shape 8 times a second (the knob `rate`; it was 30), easing into each.
+ *   (pick 3's heavy current). It fires a new, still bolt `rate` times a second, each fading as an afterimage.
  * - **Discharge** (Area; picks 1 and 5): a starburst of bolts to everything in reach plus short ones crackling on the
  *   floor, a white flash at the caster, and a scorch star left on the paving.
  * - **The Shock burst** (the fork): the user, "shock burst should utilize segment of discharge's animation ideally", so
- *   its bolts are Discharge's (a snap, then a fading afterimage), with a small flash at the staff.
+ *   its bolts are Discharge's (fired once, still, fading), with a small flash at the staff.
  * - **The strike** (Place; pick 1, "the strike is instant and doesn't need a warning"): a thick bolt from the sky with
  *   branches, a flash where it lands and a scorch star.
  * - **Shock** (Self; pick 4): bolts crackling over the caster.
@@ -21,7 +21,7 @@
  *
  * Palette: a white core in a pale violet-blue glow (Lightning's #c7a8ff, kept apart from Arcane's magenta). Bolts are
  * blended by max, not added, so where segments overlap at their joints the glow doesn't double into beads. Every shape
- * is a pure function of its event's tick, its ends and the clock, kept per tick and cut back on a rewind.
+ * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
 import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
@@ -31,8 +31,8 @@ import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { bodyHeight } from '../hud-marks';
 
-/** Lifetimes (s): a held arc's hop, a snapped bolt (Discharge, the fork) with its afterimage, the strike, Shock, the scorch. */
-const L = { chan: 0.24, snap: 0.32, snapFresh: 0.09, strike: 0.42, shock: 0.75, scorch: 3.2 };
+/** Times (s): a held arc's hop (the sim zaps every SHAPES.arcInterval, 0.2 s), Shock on yourself, the scorch. */
+const L = { hop: 0.2, shock: 0.75, scorch: 3.2 };
 const STAFF_H = 1.35, HIT_H = 1.0, SKY = 14;
 const MAX_SEGS = 4000;
 
@@ -68,13 +68,16 @@ function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
 }
 
 /**
- * The Studio's knobs (the user, on lightning-2: "it moves too wildly, too many changes per second. Could you add some
- * knobs in the studio to help me tune things"). Bolts re-roll their shape `rate` times a second (it was 30), and with
- * `morph` above 0 each shape eases into the next over that share of the hold instead of jumping.
+ * The Studio's knobs. Every bolt is fired whole and then never moves: it fades as an afterimage (the user, on
+ * lightning-2's first knobs: "It looks like a rope wiggling... What if we try to have bolts be static when you fire them
+ * and then they fade, like an after image. We can have knobs for how often new bolts come out and how quickly they
+ * fade"). A held cast (the arc, Stunned, Shock) fires fresh bolts `rate` times a second, each with its own shape.
  */
 const K = knobUniforms('3d.lightning.bolts', {
-  uKRate: [8, { min: 1, max: 40, step: 0.5, help: 'new bolt shapes a second (was 30)' }],
-  uKMorph: [0.5, { min: 0, max: 1, help: 'share of each hold spent easing into the next shape (0: jump)' }],
+  uKRate: [12, { min: 1, max: 40, step: 0.5, help: 'held arc: new bolts a second' }],
+  uKFade: [0.16, { min: 0.02, max: 1, step: 0.01, help: 'held arc: seconds a bolt takes to fade' }],
+  uKSnapFade: [0.3, { min: 0.02, max: 1.5, step: 0.01, help: 'Discharge, the fork, the strike: seconds their bolts take to fade' }],
+  uKFlash: [1.4, { min: 1, max: 3, help: 'how bright a bolt is the moment it fires, against its fade' }],
   uKJag: [1, { min: 0.2, max: 2, help: 'how jagged: the sideways kick at each split' }],
   uKWidth: [1, { min: 0.3, max: 3, help: 'core width' }],
   uKCore: [1, { min: 0, max: 2, help: 'white core brightness' }],
@@ -82,8 +85,8 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKSpread: [1, { min: 0.5, max: 2, help: 'how far the glow reaches past the core' }],
   uKBranches: [1, { min: 0, max: 3, help: 'branches off the arc (by runes)' }],
   uKTendrils: [1, { min: 0, max: 3, help: 'tendrils to the floor (arc at 3+ runes)' }],
-  uKAfter: [1, { min: 0, max: 3, help: 'afterimage length (Discharge, the fork, the strike)' }],
-  uKStun: [6, { min: 1, max: 30, step: 0.5, help: 'Stunned and Shock: new arc shapes a second' }],
+  uKStun: [8, { min: 1, max: 30, step: 0.5, help: 'Stunned and Shock: new arcs a second' }],
+  uKStunFade: [0.2, { min: 0.02, max: 1, step: 0.01, help: 'Stunned and Shock: seconds an arc takes to fade' }],
 });
 const KS = knobUniforms('3d.lightning.scorch', {
   uKLife: [1, { min: 0.2, max: 3, help: 'how long the scorch star stays (×3.2 s)' }],
@@ -91,22 +94,27 @@ const KS = knobUniforms('3d.lightning.scorch', {
   uKHot: [1, { min: 0, max: 3, help: 'its glow at first' }],
 });
 
-/** The shape clock jt() reads: which shape is showing, and how far it has eased into the next. */
-let ROLL = 0, MIX = 0;
-function clockAt(t: number, rate: number): void {
-  const x = t * rate, f = x - Math.floor(x), m = K.k.uKMorph.v;
-  ROLL = Math.floor(x);
-  const e = m > 0 ? Math.min(1, Math.max(0, (f - (1 - m)) / m)) : 0;
-  MIX = e * e * (3 - 2 * e);
+/** A bolt's brightness `a` seconds after it fired, fading over `fade`: a flash, then the afterimage dying away. */
+function fadeOf(a: number, fade: number): number {
+  if (a < 0 || a >= fade) return 0;
+  const k = 1 - a / fade;
+  return k * k * (1 + (K.k.uKFlash.v - 1) * k * k);
 }
-/** jag() on the shape clock: the showing shape, eased toward the next by MIX; jaggedness by the knob. */
-function jt(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
-  const r = rough * K.k.uKJag.v, p0 = jag(a, b, seed + ROLL * 101.3, r, step);
-  if (MIX <= 0) return p0;
-  const p1 = jag(a, b, seed + (ROLL + 1) * 101.3, r, step);
-  return p0.map((p, i) => [p[0] + (p1[i][0] - p[0]) * MIX, p[1] + (p1[i][1] - p[1]) * MIX, p[2] + (p1[i][2] - p[2]) * MIX] as V3);
-}
+/** jag() with the knob's jaggedness. */
+const jt = (a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] => jag(a, b, seed, rough * K.k.uKJag.v, step);
 
+/**
+ * The bolts a held cast fires: one every 1/rate s on the world clock, each alive `fade` s; calls `draw(born, seed, k)`
+ * for every one still showing at t that was fired between `from` and `to` (s).
+ */
+function volley(t: number, from: number, to: number, rate: number, fade: number, draw: (born: number, seed: number, k: number) => void): void {
+  for (let n = Math.floor((t - fade) * rate); n <= Math.floor(t * rate); n++) {
+    const born = n / rate;
+    if (born < from || born >= to || born > t) continue;
+    const k = fadeOf(t - born, fade);
+    if (k > 0) draw(born, n, k);
+  }
+}
 const VERT = /* glsl */ `
 ${K.glsl}
 in vec3 aA, aB; in vec2 aC, aS;
@@ -258,50 +266,50 @@ export class LightningFx {
   /** Each frame at effect time t (s): bolts, sparks, flashes, Stunned on bodies, scorch. */
   update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {
     const B = this.bolts, g = (x: number, y: number): number => this.heightAt(x, y);
-    const rate = K.k.uKRate.v, after = K.k.uKAfter.v, scorchLife = L.scorch * KS.k.uKLife.v;
-    const snapLife = L.snapFresh + (L.snap - L.snapFresh) * after, strikeLife = 0.12 + (L.strike - 0.12) * after;
+    const rate = K.k.uKRate.v, fade = K.k.uKFade.v, snapFade = K.k.uKSnapFade.v, stunRate = K.k.uKStun.v, stunFade = K.k.uKStunFade.v;
+    const scorchLife = L.scorch * KS.k.uKLife.v;
     B.begin();
     let sc = 0;
     for (const r of this.recs) {
-      const age = t - r.tick / 60;
+      const t0 = r.tick / 60, age = t - t0;
       if (age < 0) continue;
       if (r.kind === 'chan' || r.kind === 'snap') {
-        const life = r.kind === 'chan' ? L.chan : snapLife;
-        if (age > life) continue;
-        const fresh = r.kind === 'chan' || age < L.snapFresh;
-        // a held arc fades only at the end of its hop; a snapped bolt holds its shape after the snap and fades (the afterimage)
-        const k = r.kind === 'chan' ? 1 - Math.max(0, (age - life * 0.7) / (life * 0.3)) : fresh ? 1 : 0.55 * (1 - (age - L.snapFresh) / Math.max(1e-3, life - L.snapFresh));
-        clockAt(fresh ? t : r.tick / 60 + L.snapFresh, rate);
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);
         const ax = r.fromStaff ? r.x + Math.cos(ang) * 0.6 : r.x, ay = r.fromStaff ? r.y + Math.sin(ang) * 0.6 : r.y;
         const a: V3 = [ax, g(r.x, r.y) + (r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
-        this.bolt(a, b, r.n, r.seed * 1.7, k, r.kind === 'chan');
-        if (fresh) {
-          this.sparks(b, r.seed + ROLL, k);
-          if (r.fromStaff && r.kind === 'snap') B.dot(a, 0.16, 1.2);
-          lights?.add(b[0], b[1] + 0.2, b[2], 0xb8a8ff, 4 * k, 5);
+        let lit = 0;
+        const one = (seed: number, k: number): void => {
+          this.bolt(a, b, r.n, seed, k, r.kind === 'chan');
+          this.sparks(b, seed, k);
+          lit = Math.max(lit, k);
+        };
+        // a held arc fires a new bolt along this hop `rate` times a second until the next zap takes over; a snap fires one
+        if (r.kind === 'chan') volley(t, t0, t0 + L.hop, rate, fade, (_b, n) => one(r.seed * 1.7 + n * 7.31, fadeOf(t - _b, fade)));
+        else {
+          const k = fadeOf(age, snapFade);
+          if (k > 0) { one(r.seed * 1.7, k); if (r.fromStaff && age < 0.08) B.dot(a, 0.16, 1.2); }
         }
+        if (lit > 0) lights?.add(b[0], b[1] + 0.2, b[2], 0xb8a8ff, 4 * lit, 5);
       } else if (r.kind === 'strike') {
-        if (age < strikeLife) {
-          const k = age < 0.12 ? 1 : 1 - (age - 0.12) / Math.max(1e-3, strikeLife - 0.12), gy = g(r.x, r.y);
-          clockAt(age < 0.12 ? t : r.tick / 60 + 0.12, rate);
+        const k = fadeOf(age, snapFade * 1.4), gy = g(r.x, r.y);
+        if (k > 0) {
           const top: V3 = [r.x + 0.3 * (hash(r.seed) - 0.5), gy + SKY, r.y - 0.3], foot: V3 = [r.x, gy, r.y];
           const pts = jt(top, foot, r.seed, 0.16, 0.35);
-          B.line(pts, 0.11 + 0.025 * r.n, (age < 0.12 ? 1.2 : 0.6) * k);
+          B.line(pts, 0.11 + 0.025 * r.n, 1.1 * k);
           for (let j = 0; j < Math.round((3 + r.n) * K.k.uKBranches.v); j++) {   // branches off its lower half
             const i = Math.floor(pts.length * (0.35 + 0.55 * hash(r.seed + j * 5.1))), p = pts[i], h = r.seed + j * 11.3;
             const q: V3 = [p[0] + (hash(h) - 0.5) * 3, Math.max(gy, p[1] - 1 - 2 * hash(h + 1)), p[2] + (hash(h + 2) - 0.5) * 3];
             B.line(jt(p, q, h, 0.25), 0.04, 0.7 * k);
           }
-          if (age < 0.16) { B.dot([r.x, gy + 0.3, r.y], 0.7 * (1 - age / 0.16) + 0.2, 1.4); this.sparks([r.x, gy + 0.1, r.y], r.seed + ROLL, 1, 8, 1.1); }
+          if (age < 0.16) B.dot([r.x, gy + 0.3, r.y], 0.7 * (1 - age / 0.16) + 0.2, 1.4);
+          this.sparks([r.x, gy + 0.1, r.y], r.seed, k, 8, 1.1);
           lights?.add(r.x, gy + 2, r.y, 0xc8b8ff, 14 * k, 12);
         }
         if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, 1.3 + 0.15 * r.n, age / scorchLife, r.seed);
       } else if (r.kind === 'discharge') {
-        if (age < snapLife) {
-          // the flash at the caster and short bolts crackling out over the floor round them (the bolts to bodies are zaps)
-          const gy = g(r.x, r.y), k = age < L.snapFresh ? 1 : 0.55 * (1 - (age - L.snapFresh) / Math.max(1e-3, snapLife - L.snapFresh));
-          clockAt(age < L.snapFresh ? t : r.tick / 60 + L.snapFresh, rate);
+        // the flash at the caster and short bolts crackling out over the floor round them (the bolts to bodies are zaps)
+        const k = fadeOf(age, snapFade), gy = g(r.x, r.y);
+        if (k > 0) {
           if (age < 0.14) B.dot([r.x, gy + 0.9, r.y], 0.9 * (1 - age / 0.14) + 0.25, 1.3);
           const m = 7 + 2 * r.n;
           for (let j = 0; j < m; j++) {
@@ -311,21 +319,19 @@ export class LightningFx {
           lights?.add(r.x, gy + 1.2, r.y, 0xc8b8ff, 12 * k, 9);
         }
         if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, 2.2 + 0.2 * r.n, age / scorchLife, r.seed);
-      } else if (r.kind === 'shock' && age < L.shock) {
-        // Shock on yourself: bolts crackling over the caster, on the Stunned clock
-        const k = 1 - age / L.shock, [bx, by] = bodyAt(r.who), gy = g(bx, by), h = bodyHeight(w, r.who);
-        clockAt(t, K.k.uKStun.v);
-        for (let j = 0; j < 3 + r.n; j++) this.crawl(bx, gy, by, h, Math.max(0.3, w.bodies.r[r.who]), r.seed * 3 + j * 17, k, j % 2 === 0);
-        lights?.add(bx, gy + h * 0.6, by, 0xc8b8ff, 4 * k, 4);
+      } else if (r.kind === 'shock' && age < L.shock + stunFade) {
+        // Shock on yourself: arcs fired over the caster for a moment, each still, fading
+        const [bx, by] = bodyAt(r.who), gy = g(bx, by), h = bodyHeight(w, r.who), rad = Math.max(0.3, w.bodies.r[r.who]);
+        for (let j = 0; j < 2 + r.n; j++) volley(t, t0, t0 + L.shock, stunRate, stunFade, (_b, n) => this.crawl(bx, gy, by, h, rad, r.seed * 3 + j * 17 + n * 53, fadeOf(t - _b, stunFade), j % 2 === 0));
+        if (age < L.shock) lights?.add(bx, gy + h * 0.6, by, 0xc8b8ff, 4 * (1 - age / L.shock), 4);
       }
     }
-    // Stunned: small arcs crawling over each stunned body and down to the floor
+    // Stunned: small arcs fired over each stunned body and down to the floor, each still, fading
     const b = w.bodies;
-    clockAt(t, K.k.uKStun.v);
     for (let i = 0; i < b.kind.length; i++) {
       if (!b.kind[i] || b.hp[i] <= 0 || b.stun[i] <= 0) continue;
-      const [bx, by] = bodyAt(i), gy = g(bx, by), h = bodyHeight(w, i);
-      for (let j = 0; j < 2; j++) this.crawl(bx, gy, by, h, Math.max(0.3, b.r[i]), i * 31 + j * 7, 0.8, j === 0);
+      const [bx, by] = bodyAt(i), gy = g(bx, by), h = bodyHeight(w, i), rad = Math.max(0.3, b.r[i]);
+      for (let j = 0; j < 2; j++) volley(t + j * 0.37 / stunRate, -Infinity, Infinity, stunRate, stunFade, (_b, n) => this.crawl(bx, gy, by, h, rad, i * 31 + j * 7 + n * 53, 0.8 * fadeOf(t + j * 0.37 / stunRate - _b, stunFade), j === 0));
     }
     for (let i = sc; i < this.scorch.length; i++) this.scorch[i].mesh.visible = false;
     B.end();
@@ -333,8 +339,7 @@ export class LightningFx {
 
   /**
    * One bolt from a to b: thin at one rune (a crisp chain), thicker with each more rune, with branches from two, and from
-   * three tendrils reaching down to the floor (the heavy current). Where branches leave the bolt holds still; their shapes
-   * follow the shape clock.
+   * three tendrils reaching down to the floor (the heavy current). Its shape is its seed's alone: it never moves.
    */
   private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
     const B = this.bolts, pts = jt(a, b, seed, 0.2);
@@ -355,7 +360,7 @@ export class LightningFx {
     }
   }
 
-  /** The star of short sparks where a bolt lands. */
+  /** The star of short sparks where a bolt lands (fired with it, still, fading with it). */
   private sparks(at: V3, seed: number, k: number, m = 4, len = 0.45): void {
     for (let j = 0; j < m; j++) {
       const h = seed * 1.3 + j * 7.7, th = hash(h) * Math.PI * 2, ph = (hash(h + 1) - 0.3) * 1.6, l = len * (0.5 + 0.5 * hash(h + 2));
@@ -367,11 +372,10 @@ export class LightningFx {
 
   /** A small arc over a body: from one point on it to another, or down to the floor beside it. */
   private crawl(x: number, gy: number, y: number, h: number, rad: number, seed: number, k: number, toFloor: boolean): void {
-    seed += ROLL * 53;   // where it runs moves on with each new shape
     const at = (s: number, hy: number, out: number): V3 => { const a = hash(s) * Math.PI * 2; return [x + Math.cos(a) * rad * out, gy + hy, y + Math.sin(a) * rad * out]; };
     const p = at(seed, h * (0.3 + 0.6 * hash(seed + 1)), 0.8);
     const q = toFloor ? at(seed + 5, 0.02, 1.4 + 0.6 * hash(seed + 6)) : at(seed + 9, h * (0.2 + 0.6 * hash(seed + 2)), 0.8);
-    this.bolts.line(jag(p, q, seed, 0.3 * K.k.uKJag.v, 0.1), 0.022, 0.85 * k);
+    this.bolts.line(jt(p, q, seed, 0.3, 0.1), 0.022, 0.85 * k);
   }
 
   private scorchAt(i: number, x: number, y: number, r: number, age: number, seed: number): void {

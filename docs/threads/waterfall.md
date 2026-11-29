@@ -40,7 +40,9 @@ The user asked for the falls after the infirmary water ("looks much better. Can 
 - **Foot:** the puffs are lumpy boiling foam, bluish underneath; soft **mist** rises and drifts off the foot (new).
 - **Wash:** soft-edged foam that fades out before its strip ends. Two old bugs fixed: its end fans were swept back over the strip (so the foam stopped in a straight line at the lip's ends), and riding full waves it sank under the calm water by a rock face.
 
-Pictures: [`docs/reference/waterfall/2026-11-29-skill/`](../reference/waterfall/2026-11-29-skill/) (before and after). Still a still: the motion is unjudged. Known: on the patch scene, a wash's rounded end can reach past the water's edge at the map's border.
+- **The lip** (the user: "the transition as water falls over the edge looks really jarring"): the curtain began as a raised flat slab over the stream's end, wider than the channel, in its own colour, with a white band on a tight quarter-round bend and the pattern jumping from the stream's 0.48 u/s to 6 u/s. Now it fades in from nothing 1.6 u back over the stream, in the stream's colour and riding its exact waves, rolls over the lip as one glassy surface, and falls on a single free-fall arc (a parabola, no kink); it leaves the lip at about the stream's pace (`FALL.lip`) and only breaks into streaks once it is falling. Its sides keep in from the lip's ends (`FALL.inset`).
+
+Pictures: [`docs/reference/waterfall/2026-11-29-skill/`](../reference/waterfall/2026-11-29-skill/) (before and after; `lip-before-after.png` for the lip). Still a still: the motion is unjudged. Known: on the patch scene, a wash's rounded end can reach past the water's edge at the map's border.
 
 Not yet judged: the motion (the pictures are stills). Known gaps: the fall is as wide as the straight part of the lip, so a stream's chamfered corners stay bare beside it; the stream north of the bridge doesn't know about the fall, so its flow may not match the part below the bridge; no sound.
 

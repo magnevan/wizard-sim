@@ -15,6 +15,7 @@
  * - a stream (a long narrow body) flows along its length, its cells stretched along the flow.
  */
 import * as THREE from 'three';
+import { GROUND_U } from './kit-ground';
 
 export type Ring = number[][];
 /** Distance to shore stored as 0..1 = -MAX_D..+MAX_D u (inside the water is positive). */
@@ -111,8 +112,10 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
       wSdf: { value: sdf }, wBox: { value: new THREE.Vector4(box.x0, box.y0, (f.W - 1) * 0.5, (f.H - 1) * 0.5) }, wTime: time,
       wDir: { value: new THREE.Vector2(fx, fy).normalize() }, wSpeed: { value: speed }, wStream: { value: stream ? 1 : 0 }, wSwell: { value: 0.07 },
       wShallow: { value: col(WATER.shallow) }, wDeep: { value: col(WATER.deep) }, wLine: { value: col(WATER.lines) }, wFoamC: { value: col(WATER.foam) },
+      // the ground's dirt map (kit-ground.ts): in the water its B is the distance to a sandy shore
+      grOn: GROUND_U.grOn, grDirt: GROUND_U.grDirt, grO: GROUND_U.grO, grS: GROUND_U.grS,
     });
-    const decl = '\nuniform sampler2D wSdf;\nuniform vec4 wBox;\nuniform float wTime, wSwell, wSpeed, wStream;\nuniform vec2 wDir;\nuniform vec3 wShallow, wDeep, wLine, wFoamC;\nvarying vec3 vWPos;\nvarying float vSd, vSw;';
+    const decl = '\nuniform sampler2D wSdf, grDirt;\nuniform vec4 wBox;\nuniform float wTime, wSwell, wSpeed, wStream, grOn;\nuniform vec2 wDir, grO, grS;\nuniform vec3 wShallow, wDeep, wLine, wFoamC;\nvarying vec3 vWPos;\nvarying float vSd, vSw;';
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 wp0 = (modelMatrix * vec4(transformed, 1.0)).xyz;
@@ -138,21 +141,27 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
         // colour by depth (the shore's distance), with a broad, slow variation so no two places match
         vec3 c = mix(wShallow, wDeep, smoothstep(0.2, ${MAX_D.toFixed(1)}, d));
         c *= 0.9 + 0.2 * wFbm(p * 0.35 + t * 0.03) + 0.05 * vSw;
+        // over a sandy shore the shallows are clear: the sand shows through, a warm aquamarine before the blue
+        // (docs/reference/dirt/d4-beach.jpg); the foam there is a thinner lace
+        float sandy = grOn > 0.5 ? 1.0 - smoothstep(0.5, 2.5, texture2D(grDirt, (vWPos.xz - grO) / grS).b * 4.0) : 0.0;
+        c = mix(c, vec3(0.5, 0.62, 0.44) * (0.92 + 0.16 * wFbm(p * 1.3 + t * 0.05)), sandy * pow(1.0 - smoothstep(0.0, 3.2, d), 1.5) * 0.8);
         c = mix(c, wLine, l1 * 0.5 * (0.25 + 0.75 * wPatch));
         // shore foam: noise against a cutoff that falls toward the shore (solid at the edge, patches further out)
         float n = wNoise(q * 3.2 + vec2(t * 0.35, -t * 0.25)) * 0.65 + wNoise(q * 7.0 - t * 0.5) * 0.35;
-        float cut = clamp(d / 1.3, 0.0, 1.0) * 0.85 + 0.08;
-        float foam = smoothstep(cut - 0.04, cut + 0.04, n);
+        // (over sand: a thin broken lace of fine noise, not a ribbon: the cut starts high, so only the noise's peaks foam)
+        float nl = mix(n, n * 0.45 + wNoise(q * 13.0 + vec2(t * 0.8, t * 0.5)) * 0.55, sandy);
+        float cut = clamp(d / mix(1.3, 0.8, sandy), 0.0, 1.0) * 0.85 + mix(0.08, 0.48, sandy);
+        float foam = smoothstep(cut - 0.04, cut + 0.04, nl) * mix(1.0, 0.85, sandy);
         // and rings rolling in toward the shore, broken up by the same noise
         float ring = smoothstep(0.82, 0.92, 0.5 + 0.5 * sin(d * 3.4 + t * 1.7 + w.y * 3.0)) * (1.0 - smoothstep(0.4, 2.2, d)) * step(0.42, n);
-        foam = max(foam, ring);
+        foam = max(foam, ring * (1.0 - 0.6 * sandy));   // (fewer rolling rings over sand)
         c = mix(c, wFoamC, foam);
         // glints: the brightest specks of a fine noise, twinkling where the lines are
         float sp = wNoise(vWPos.xz * 2.6 + vec2(t * 0.9, -t * 0.7)) * wNoise(vWPos.xz * 3.7 - vec2(t * 0.6, t * 1.1));
         c += smoothstep(0.66, 0.82, sp) * 0.5 * l1 * wPatch * (1.0 - foam);   // glints, only on the bright lines
         diffuseColor.rgb = c;`);
   };
-  mat.customProgramCacheKey = () => 'water-toon';
+  mat.customProgramCacheKey = () => 'water-toon-2';
   const m = new THREE.Mesh(geo, mat);
   m.position.set(box.x0 + bw / 2, y, box.y0 + bh / 2);
   m.receiveShadow = true;

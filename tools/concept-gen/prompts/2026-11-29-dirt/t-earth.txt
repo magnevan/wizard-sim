@@ -1,0 +1,3 @@
+Generate one image with your image generation tool, then save it as t-earth.png in the current directory. Reply with just the file name.
+
+The attached image is our concept art: paint in its warm, hand-painted style, as seen from straight above. Paint a seamless tiling texture of packed, trodden earth, about three metres across: warm grey-brown, broad soft pale and darker patches, small embedded pebbles and grit each lit on its upper-left side with a small shadow under it, faint hairline cracks, a fine crumbly grain. No grass, no leaves, no large stones. The texture must tile seamlessly in both directions, evenly lit with no single strong feature that would show as a repeat. Square image.

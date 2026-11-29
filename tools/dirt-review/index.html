@@ -1,0 +1,220 @@
+<title>Dirt and Earth</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; each kind of ground is a before/after slider with its paint-over target beside it and the marks under it. */
+:root {
+  --bg: #f4f1ec; --panel: #ffffff; --fg: #2a211a; --muted: #6b5d51; --line: #ddd4c8;
+  --accent: #8a5a2b; --accent-soft: #efe3d3; --lead: #4f7a33; --part: #a2802a; --no: #a3473a;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #16120f; --panel: #201a16; --fg: #ece3d8; --muted: #a8998a; --line: #352c25;
+  --accent: #d4a06a; --accent-soft: #2e231a; --lead: #8cc070; --part: #d8b25a; --no: #e08a7c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #16120f; --panel: #201a16; --fg: #ece3d8; --muted: #a8998a; --line: #352c25;
+  --accent: #d4a06a; --accent-soft: #2e231a; --lead: #8cc070; --part: #d8b25a; --no: #e08a7c; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; }
+h2 { font-size: 1.6rem; font-weight: 700; }
+h3 { font-size: 1.15rem; font-weight: 500; }
+p { margin: 0; max-width: 70ch; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.muted { color: var(--muted); }
+section { display: grid; gap: 20px; }
+header { display: grid; gap: 14px; }
+figure { margin: 0; display: grid; gap: 6px; min-width: 0; }
+figure img { width: 100%; display: block; border-radius: 6px; }
+figcaption { font-size: 13px; color: var(--muted); }
+.look { display: grid; gap: 14px; padding-top: 28px; border-top: 1px solid var(--line); }
+.look-body { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
+.look-body > * { min-width: 0; }
+.cmp { position: relative; border-radius: 6px; overflow: hidden; aspect-ratio: 16/9; max-width: 100%; background: var(--line); }
+.cmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.cmp .after { clip-path: inset(0 0 0 var(--cut, 0%)); }
+.cmp .bar { position: absolute; top: 0; bottom: 0; left: var(--cut, 0%); width: 2px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.5); pointer-events: none; }
+.cmp input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+.cmp .lbl { position: absolute; top: 10px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: rgba(0,0,0,.55); color: #fff; pointer-events: none; }
+.cmp .lbl.l { left: 10px; } .cmp .lbl.r { right: 10px; }
+.side { display: grid; gap: 10px; }
+.side ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.marks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.marks button, .choices label { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.marks button:focus-visible, .choices input:focus-visible + span, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.marks button[aria-pressed="true"][data-m="lead"] { background: var(--lead); border-color: var(--lead); color: var(--bg); }
+.marks button[aria-pressed="true"][data-m="part"] { background: var(--part); border-color: var(--part); color: var(--bg); }
+.marks button[aria-pressed="true"][data-m="no"] { background: var(--no); border-color: var(--no); color: var(--bg); }
+textarea { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); resize: vertical; }
+.saved { font-size: 12px; color: var(--muted); min-height: 1em; }
+.q { display: grid; gap: 10px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices input { position: absolute; opacity: 0; pointer-events: none; }
+.choices label { display: inline-flex; position: relative; }
+.choices label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.status { font-size: 13px; color: var(--muted); }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 72ch; }
+.scores { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.scores b { font-weight: 600; }
+.tiles { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .look-body, .tiles { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Look development · round 1 · 2026-11-29</div>
+  <h1>Dirt and Earth</h1>
+  <p>Bare ground in the infirmary, and every edge where it meets grass, paving and water: worked fields, worn paths and bare patches, the road's verges, the beach at the sea. Each frame below is the game's own camera. Drag across it to compare this morning with now; the paint-over beside it is the Codex target it was built toward.</p>
+  <div class="scores"><span>Codex critic, by round: <b>4</b> → <b>5</b> → <b>6 / 10</b></span><span class="muted">"Presentable as a first in-game version."</span></div>
+  <p class="status" id="status">Connecting to the feedback store…</p>
+</header>
+
+<section>
+  <h2>The whole infirmary</h2>
+  <figure><img src="img/r11-wide.jpg" alt="The whole infirmary from above: fields on the left, the forecourt with tents, the cove and beach, lawns and paths on the right"><figcaption>Now, the whole place: fields with headlands on the left, worn paths and verges on the right, the beach in the cove.</figcaption></figure>
+</section>
+
+<section>
+  <h2>Each kind of ground</h2>
+  <div id="looks" style="display:grid;gap:40px"></div>
+</section>
+
+<section>
+  <h2>What changed under the hood</h2>
+  <ul class="plain">
+    <li><b>One earth for every bare surface.</b> A painted tile, broad soft swells of light and dark over a few metres, damper in hollows and at grass edges, and small stones and grit lit by the sun with a little shadow each. That middle scale is what stops it reading as a flat plane.</li>
+    <li><b>Fields are painted into the lawn.</b> Turned soil with a wandering edge, a headland of uncut tufts, trodden paths between neighbours. The fields are a little narrower so the headlands show.</li>
+    <li><b>Bare ground is placed, not uniform.</b> Scuffs at the foot of lamps and crates, worn ground under trees, a trampled apron at each end of a footpath, a strip of earth along paving and walls, a few patches and molehills in the open.</li>
+    <li><b>The beach meets the sea.</b> A wet brown band, a broken drift line of weed above it, pebbles banked at the cliffs, sandy shallows and a thin lace of foam.</li>
+    <li><b>The courtyard is unchanged.</b> Its gorge path keeps its old dirt; the new earth is a separate floor, <code>earth</code>, for new places.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>A vocabulary for later</h2>
+  <p>Codex painted nine grounds at our scale, and the two tiles now in the game. The same earth code can carry more of these as ground types.</p>
+  <div class="tiles">
+    <figure><img src="img/d6-vocabulary.jpg" alt="Nine ground swatches: hoed field, footpath, cart track, cracked dry earth, scuffed patch with molehill, leaf litter, broken paving, wet sand with seaweed, scree"><figcaption>Hoed field, footpath, cart track · dry cracked earth, scuffed patch, leaf litter · broken paving, wet sand, scree.</figcaption></figure>
+    <figure><img src="img/t-earth.jpg" alt="Painted tile of trodden earth"><figcaption>Trodden earth (paths, patches, joints).</figcaption></figure>
+    <figure><img src="img/t-soil.jpg" alt="Painted tile of turned soil"><figcaption>Turned soil (the fields).</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>Questions</h2>
+  <div id="qs" style="display:grid;gap:16px"></div>
+</section>
+</div>
+
+<script>
+const LOOKS = [
+  { id: 'b-fields', title: 'Worked fields', before: 'img/before-fields.jpg', after: 'img/r11-fields.jpg', target: 'img/d1-fields.jpg',
+    notes: ['Chocolate soil, hilled rows, bare hoed rows at the ends', 'A headland of uncut tufts round each field', 'Trodden paths between neighbouring fields'] },
+  { id: 'b-fieldsclose', title: 'Fields, close', before: 'img/before-fieldsclose.jpg', after: 'img/r11-fieldsclose.jpg', target: 'img/d1-fields.jpg',
+    notes: ['Clods from the painted soil tile', 'Ridge ends wander, so the bed outline frays', 'Narrower crops (8.8 × 5.4 m) so headlands show'] },
+  { id: 'b-paths', title: 'Worn paths and bare patches', before: 'img/before-paths.jpg', after: 'img/r11-paths.jpg', target: 'img/d2-paths.jpg',
+    notes: ['Paths of pale packed earth, with grass islands holding on', 'A trampled apron at the doors and at the road', 'Scuffs at the lamp posts; patches and molehills in the open'] },
+  { id: 'b-road', title: 'The road and its verges', before: 'img/before-road.jpg', after: 'img/r11-road.jpg', target: 'img/d3-road.jpg',
+    notes: ['A strip of trodden earth along both verges, in runs', 'A drip line at the tower’s foot', 'Not built: the target’s rutted cart track (not in our scene)'] },
+  { id: 'b-beach', title: 'Sand meeting the sea', before: 'img/before-beach.jpg', after: 'img/r11-beach.jpg', target: 'img/d4-beach.jpg',
+    notes: ['A wet brown band at the waterline, glossy', 'Sandy shallows fading to blue; foam a thin lace', 'Pebbles banked at the cliffs’ foot'] },
+  { id: 'b-shoreclose', title: 'The waterline, close', after: 'img/r11-shoreclose.jpg', target: 'img/d4-beach.jpg',
+    notes: ['Broken drift line of weed above the wet band', 'The shore’s straight facets are the scene’s outline, not the shading'] },
+  { id: 'b-joints', title: 'Paving joints', before: 'img/before-joints.jpg', after: 'img/r11-joints.jpg', target: 'img/d5-joints.jpg',
+    notes: ['Joints mostly warm earth, less moss', 'Dust on the stones toward the lawn', 'The lawn’s verge of earth along the paving'] },
+];
+const QS = [
+  { id: 'r1-verdict', q: 'Overall: is this the direction for bare ground?', opts: [['go', 'Yes, keep going'], ['tune', 'Close, tune it'], ['wrong', 'Wrong direction']] },
+  { id: 'q-fields-size', q: 'The fields are now a little narrower (crops 8.8 × 5.4 m, were 9.4 × 5.8) so a headland shows between them. Keep that?', opts: [['keep', 'Keep narrower'], ['revert', 'Back to the old size'], ['move', 'Keep size, move fields apart']] },
+  { id: 'q-next', q: 'What should dirt do next?', opts: [['track', 'Cart tracks: ruts, grass crown, puddles'], ['types', 'Ground types from the vocabulary sheet'], ['spells', 'Spells marking the ground'], ['merge', 'Merge it into the infirmary now']] },
+  { id: 'general', q: 'Anything else?', opts: [] },
+];
+const marks = {}, answers = {}; let db = null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderLooks() {
+  const box = document.getElementById('looks');
+  box.innerHTML = LOOKS.map(l => `
+    <article class="look" id="${l.id}">
+      <h3>${esc(l.title)}</h3>
+      <div class="look-body">
+        ${l.before ? `<div class="cmp" style="--cut:50%">
+          <img src="${l.before}" alt="${esc(l.title)}, this morning">
+          <img class="after" src="${l.after}" alt="${esc(l.title)}, now">
+          <div class="bar"></div><span class="lbl l">this morning</span><span class="lbl r">now</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Compare ${esc(l.title)}: this morning and now" id="cmp-${l.id}">
+        </div>` : `<figure><img src="${l.after}" alt="${esc(l.title)}, now"></figure>`}
+        <div class="side">
+          <figure><img src="${l.target}" alt="The Codex paint-over target for ${esc(l.title)}"><figcaption>The target (Codex paint-over of our frame)</figcaption></figure>
+          <ul>${l.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+        </div>
+      </div>
+      <div class="marks" role="group" aria-label="Mark ${esc(l.title)}">
+        <button type="button" data-m="lead" aria-pressed="false">Good</button>
+        <button type="button" data-m="part" aria-pressed="false">Close</button>
+        <button type="button" data-m="no" aria-pressed="false">No</button>
+      </div>
+      <textarea id="note-${l.id}" placeholder="What reads well, what doesn't"></textarea>
+      <div class="saved" id="saved-${l.id}"></div>
+    </article>`).join('');
+  box.querySelectorAll('.cmp input').forEach(r => r.addEventListener('input', () => r.parentElement.style.setProperty('--cut', r.value + '%')));
+  box.querySelectorAll('.look').forEach(a => {
+    const id = a.id;
+    a.querySelectorAll('.marks button').forEach(b => b.addEventListener('click', () => saveMark(id, { mark: marks[id]?.mark === b.dataset.m ? '' : b.dataset.m })));
+    a.querySelector('textarea').addEventListener('change', e => saveMark(id, { note: e.target.value }));
+  });
+}
+function paintMark(id) {
+  const a = document.getElementById(id); if (!a) return;
+  const v = marks[id] || {};
+  a.querySelectorAll('.marks button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === v.mark)));
+  const t = a.querySelector('textarea'); if (document.activeElement !== t && v.note !== undefined) t.value = v.note;
+}
+function renderQs() {
+  document.getElementById('qs').innerHTML = QS.map(q => `
+    <div class="q" id="${q.id}">
+      <h3>${esc(q.q)}</h3>
+      ${q.opts.length ? `<div class="choices" role="radiogroup" aria-label="${esc(q.q)}">${q.opts.map(([v, t]) =>
+        `<label><input type="radio" name="${q.id}" value="${v}" id="${q.id}-${v}"><span>${esc(t)}</span></label>`).join('')}</div>` : ''}
+      <textarea id="ans-${q.id}" placeholder="Note"></textarea>
+      <div class="saved" id="saved-${q.id}"></div>
+    </div>`).join('');
+  QS.forEach(q => {
+    const el = document.getElementById(q.id);
+    el.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', () => saveAns(q.id, { choice: r.value })));
+    el.querySelector('textarea').addEventListener('change', e => saveAns(q.id, { note: e.target.value }));
+  });
+}
+function paintAns(id) {
+  const el = document.getElementById(id); if (!el) return;
+  const v = answers[id] || {};
+  el.querySelectorAll('input[type=radio]').forEach(r => { r.checked = r.value === v.choice; });
+  const t = el.querySelector('textarea'); if (document.activeElement !== t && v.note !== undefined) t.value = v.note;
+}
+function flash(id, msg) { const s = document.getElementById('saved-' + id); if (s) s.textContent = msg; }
+async function saveMark(id, patch) {
+  marks[id] = { ...(marks[id] || {}), ...patch, at: new Date().toISOString() }; paintMark(id);
+  if (!db) return flash(id, 'Not saved: the feedback store is not available here.');
+  try { await db.collection('ratings').doc(id).set(marks[id]); flash(id, 'Saved'); }
+  catch (e) { flash(id, 'Not saved: ' + (e?.message || 'the store refused the write') + '. Try again.'); }
+}
+async function saveAns(id, patch) {
+  answers[id] = { ...(answers[id] || {}), ...patch, at: new Date().toISOString() }; paintAns(id);
+  if (!db) return flash(id, 'Not saved: the feedback store is not available here.');
+  try { await db.collection('answers').doc(id).set(answers[id]); flash(id, 'Saved'); }
+  catch (e) { flash(id, 'Not saved: ' + (e?.message || 'the store refused the write') + '. Try again.'); }
+}
+renderLooks(); renderQs();
+(async () => {
+  const st = document.getElementById('status');
+  const timer = setTimeout(() => { st.textContent = 'The feedback store did not answer. Marks stay on this page only.'; }, 10000);
+  db = await (window.claude?.use?.('db') ?? Promise.resolve(null));
+  if (!db) { clearTimeout(timer); st.textContent = 'Sign in to save marks and answers.'; return; }
+  let n = 0; const done = () => { if (++n === 2) { clearTimeout(timer); st.textContent = 'Your marks and answers save as you go.'; } };
+  db.collection('ratings').onSnapshot(s => { s.docs.forEach(d => { marks[d.id] = d.data(); paintMark(d.id); }); done(); }, () => { clearTimeout(timer); st.textContent = 'Could not read saved marks.'; });
+  db.collection('answers').onSnapshot(s => { s.docs.forEach(d => { answers[d.id] = d.data(); paintAns(d.id); }); done(); }, () => { clearTimeout(timer); st.textContent = 'Could not read saved answers.'; });
+})();
+</script>

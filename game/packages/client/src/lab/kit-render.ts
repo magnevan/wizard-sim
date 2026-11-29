@@ -19,7 +19,7 @@ import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrow
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WEATHERED, stoneDecl, stoneFrag } from './kit-stones';
-import { buildGround, cloudify, footGrass, GROUND_U, marginGrass, setGroundArt, softLawnShadow } from './kit-ground';
+import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 
 export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
@@ -199,6 +199,11 @@ const MACRO: Record<string, number> = { road: 2.2 };
 const TONE: Record<string, number> = { road: 0xf4d9b0 };
 /** Floors that drift in colour over the ground (kit-stones.ts LAWN_VARY): the meadow. */
 const VARY = new Set(['meadow']);
+/**
+ * Floors shaded as natural bare ground (kit-ground.ts): sand with its waterline and cliff foot, and `earth` (the painted
+ * trodden-earth tile) with relief. Not `dirt`: the courtyard's gorge path keeps its look.
+ */
+const NATURAL: Record<string, 'sand' | 'earth'> = { sand: 'sand', earth: 'earth' };
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
@@ -207,7 +212,7 @@ async function loadTextures() {
   await Promise.all(texs.map(([p, url]) => loader.loadAsync(url).then((t) => {
     const name = p.split('/').pop()!.replace('.png', '');
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name)); RAW[name] = t;
+    TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name), NATURAL[name]); RAW[name] = t;
     if (TONE[name]) TEX[name].color.setHex(TONE[name]);
   }).catch(() => undefined)));
   // one smooth stone serves treads, kerbs and copings, unless each has its own
@@ -216,35 +221,42 @@ async function loadTextures() {
   // (the meadow where there is one: the infirmary's lawns since 2026-11-27)
   const lawn = RAW.meadow ? 'meadow' : 'lawn';
   STONE_U.stLawn.value = RAW[lawn] ?? RAW.weathered ?? null; STONE_U.stLawnS.value = TILE[lawn] ?? 4; STONE_U.stLawnV.value = VARY.has(lawn) ? 1 : 0;
-  setGroundArt(RAW['foliage-tufts'], RAW.weathered, TILE.weathered ?? 3, RAW.meadow, TILE.meadow ?? 5, RAW['foliage-blossoms']);   // the ground's painted tufts and its earth (kit-ground.ts)
+  // (the earth: the painted trodden-earth tile, else the weathered paving's own)
+  setGroundArt(RAW['foliage-tufts'], RAW.earth ?? RAW.weathered, (RAW.earth ? TILE.earth : TILE.weathered) ?? 3, RAW.meadow, TILE.meadow ?? 5, RAW['foliage-blossoms']);   // the ground's painted tufts and its earth (kit-ground.ts)
+  setSoilArt(RAW.soil, TILE.soil ?? 2.5);   // the fields' turned soil
 }
 /**
  * A material that samples tex by world position, blended over the three axes by the surface's facing. stone: the
  * floor's place in STONE_MATS when it is laid stone by stone once a scene's stones are loaded (kit-stones.ts), else -1.
  */
-function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false): THREE.MeshStandardMaterial {
+function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: flow[0] || flow[1] ? 0.35 : 0.92 });
+  const weath = stone >= 0 && WEATHERED.has(STONE_MATS[stone]);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tpMap = { value: tex }; sh.uniforms.tpScale = { value: 1 / tile };
     sh.uniforms.tpFlow = { value: new THREE.Vector2(...flow) }; sh.uniforms.tpTime = TP_TIME;
     if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean }); }
-    if (vary || (stone >= 0 && WEATHERED.has(STONE_MATS[stone]))) Object.assign(sh.uniforms, GROUND_U);
+    if (vary || weath || natural) Object.assign(sh.uniforms, GROUND_U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpNrm = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (stone >= 0 ? stoneDecl(stone) : '') + (vary ? LAWN_VARY : ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (stone >= 0 ? stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : ''))
       .replace('#include <map_fragment>', `vec3 tpW = pow(abs(normalize(vTpNrm)), vec3(4.0)); tpW /= (tpW.x + tpW.y + tpW.z);
         vec4 tpC = texture2D(tpMap, vTpPos.zy * tpScale) * tpW.x + texture2D(tpMap, vTpPos.xz * tpScale + tpFlow * tpTime) * tpW.y + texture2D(tpMap, vTpPos.xy * tpScale) * tpW.z;
         ${macro ? `vec3 tpFar = texture2D(tpMap, mat2(0.8, -0.6, 0.6, 0.8) * vTpPos.xz * tpScale * 0.137, 5.0).rgb, tpMean = texture2D(tpMap, vec2(0.5), 20.0).rgb;
         tpC.rgb *= clamp(1.0 + (dot(tpFar, vec3(0.333)) / max(dot(tpMean, vec3(0.333)), 0.02) - 1.0) * ${macro.toFixed(2)}, 0.8, 1.2);` : ''}
         ${vary ? 'tpC.rgb = tpW.y > 0.6 ? groundLawn(tpMap, 1.0 / tpScale, vTpPos.xz) : lawnVary(tpC.rgb, vTpPos.xz);' : ''}
+        ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
+        ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
         diffuseColor *= tpC;
         ${stone >= 0 ? stoneFrag(stone) : ''}
 `);
     if (vary) softLawnShadow(sh);   // the lawn breaks shadows' edges up (kit-ground.ts)
+    // wet sand at the waterline shines
+    if (natural === 'sand') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.32, grWetOut);');
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 2 : 0}`;
+  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 2 : 0}n${natural ?? ''}-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */
@@ -976,11 +988,14 @@ function soilMaterial(ridged: boolean): THREE.MeshStandardMaterial {
 function soilRidges(recipe: Recipe & { soil?: [number, number] }, seed: number, y0: number): THREE.Mesh | null {
   if (recipe.kind !== 'field' || !recipe.soil) return null;
   const crop = recipe.crop ?? 'wheat', gap = recipe.row ?? (crop === 'greens' ? 0.8 : 1.0), r = seeded(seed, 31);
-  const [sw, sd] = recipe.soil, H = 0.2, half = gap * 0.36, across = 8, pos: number[] = [], col: number[] = [], idx: number[] = [];
+  // (sw, sd: the turned earth the ground map paints, in m)
+  const [sw, sd] = soilSize(recipe).map((u) => u / M), H = 0.14, half = gap * 0.36, across = 8, pos: number[] = [], col: number[] = [], idx: number[] = [];
   // in step with the crop rows, and on past them over the whole soil: bare turned rows at the field's ends
   const z0 = -recipe.d / 2 + gap / 2 - Math.floor((sd - recipe.d) / 2 / gap) * gap;
   for (let z = z0; z <= sd / 2 - gap / 2; z += gap) {
-    const xa = -sw / 2 + 0.2 + r() * 0.35, xb = sw / 2 - 0.2 - r() * 0.35, n = Math.max(4, Math.round((xb - xa) / 0.3)), base = pos.length / 3;
+    // each row's ends wander (hand-dug, not ruled), the outermost rows shorter, so the field's outline frays
+    const outer = Math.max(0, 1 - Math.min(z - z0, sd / 2 - gap / 2 - z) / (gap * 1.5)) * 0.7;
+    const xa = -sw / 2 + 0.1 + r() * 0.8 + outer * r(), xb = sw / 2 - 0.1 - r() * 0.8 - outer * r(), n = Math.max(4, Math.round((xb - xa) / 0.3)), base = pos.length / 3;
     let wob = 0, lump = 0;
     for (let i = 0; i <= n; i++) {
       const x = xa + ((xb - xa) * i) / n, end = Math.min(1, (x - xa) / 0.45, (xb - x) / 0.45);
@@ -990,7 +1005,7 @@ function soilRidges(recipe: Recipe & { soil?: [number, number] }, seed: number, 
         const t = (j / across) * 2 - 1, p = (Math.cos(t * Math.PI) + 1) / 2;   // 0 at the furrow, 1 on the crest
         const clod = (r() - 0.5) * 0.045 * end;   // turned earth is lumpy: clods, not a smooth bead
         pos.push(yOf(x + (r() - 0.5) * 0.08), yOf(Math.max(0, h * p + clod) + 0.012), yOf(z + wob + t * half * (0.9 + 0.1 * end)));
-        const c = (0.5 + 0.6 * p * (0.6 + 0.4 * end)) * (0.9 + r() * 0.2);   // the crest catches the light, the furrow stays dark
+        const c = (0.78 + 0.32 * Math.pow(p, 1.6) * (0.6 + 0.4 * end)) * (0.92 + r() * 0.16);   // the crest catches the light, the furrow a thin dark line
         col.push(c, c * 0.97, c * 0.93);
       }
       if (i) for (let j = 0; j < across; j++) {
@@ -1002,7 +1017,7 @@ function soilRidges(recipe: Recipe & { soil?: [number, number] }, seed: number, 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx); geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, ridgeMat ??= soilMaterial(true));
+  const m = new THREE.Mesh(geo, ridgeMat ??= groundSoilMaterial());
   m.position.y = y0; m.receiveShadow = true; m.castShadow = true;
   return m;
 }
@@ -1010,7 +1025,9 @@ let soilMat: THREE.MeshStandardMaterial | undefined, ridgeMat: THREE.MeshStandar
 /** Grow a recipe into g at height y0 (u): a stone trough of its `box` first, if it has one, then the plant on its soil. */
 function growInto(g: THREE.Group, recipe: Recipe & { box?: [number, number, number]; soil?: [number, number] }, seed: number, y0: number): THREE.Group {
   let y = y0;
-  if (recipe.soil) { g.add(soilPatch(recipe.soil[0], recipe.soil[1], seed, y0)); const rid = soilRidges(recipe, seed, y0); if (rid) g.add(rid); }
+  // a field's soil is painted into the lawn by the ground map (kit-ground.ts), its ragged edge and headland with it;
+  // the flat slab (soilPatch) is only for a field standing on something other than a lawn
+  if (recipe.soil) { if (!GROUND_U.grOn.value) g.add(soilPatch(recipe.soil[0], recipe.soil[1], seed, y0)); const rid = soilRidges(recipe, seed, y0); if (rid) g.add(rid); }
   if (recipe.box) {
     const [bw, bd, bh] = recipe.box.map(yOf), stone = TEX['smooth-stone'] ?? PROP.stone, lip = yOf(0.04);
     box(g, stone, -bw / 2, bw / 2, y0, y0 + bh, -bd / 2, bd / 2);

@@ -11,6 +11,7 @@ One file per line of work that runs across sessions. How they work: [tasks.md](.
 | [The courtyard on the kit](kit-courtyard.md) | active | trace court plan D into a scene; grow the kit from its gaps |
 | [Waterfalls](waterfall.md) | active | the user's look at the built fall moving in the editor |
 | [The ring merges into the burst](ring-burst-merge.md) | active | the user's playtest of the ring radius, the stretch and the preview |
+| [VFX tooling for the 3D effects](vfx-tooling.md) | active | step 1: knobs in 3D, the Water spray as pilot |
 | [How we make particle VFX](vfx.md) | active | the user tries the VFX Lab; knobs per effect as it's reworked |
 | [Height, outlines and building order](height.md) | active | phases 1, 2, 4 (minimal), 6 and 7 on main; next: a sim test up a stair, then phase 3 (shots and height) |
 | [The port to 3D](port-3d.md) | active | steps 0 to 2 on `port-3d`; next: the swap (the 3D page becomes the game) |

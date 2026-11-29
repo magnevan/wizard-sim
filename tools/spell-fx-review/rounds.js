@@ -996,4 +996,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water',
   },
+  {
+    id: 'water-8',
+    group: 'Water',
+    topic: 'Spray',
+    tab: 'studio rounds',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'The Water spray, tuned in the VFX Studio (kept)',
+    lead: 'The first rounds made in the VFX Studio, reviewed live there rather than here; you kept the result (“keep”, in the chat). Round water-7: “the water is just moving a bit too slow” and “the water always travels in a straight (or parabolic) shape, but the core of the spray is faster than the edges”. Round water-8: the start of the jet (the reviewers’ “pressure at the wrong end”, and you: “I see some issue there too”), then your Studio note: “.7 throat looks a bit better, not so thin... let the water terminate the way it does now, instead of the fade”. These clips are for the record.',
+    items: [
+      { id: 'spray', title: 'The spray, kept', text: 'Faster (1.4× the old pace) and straight: every strand flies out at its own angle, so the core outruns the edges and their ends make the drop. The water leaves the hands as a narrow glassy rope (it used to start a little way out at nearly full width, with a straight trimmed edge), opening out over the first third; the splash droplets no longer appear ahead of the water. On release the water left in the air flies on and ends like the front instead of falling and fading. 3 runes at game distance, then 5 runes.', vid: ['w11-spray-3.mp4', 'w11-spray-5.mp4'] },
+      { id: 'start', title: 'The start, close up', text: 'The rope at the hands (knobs: throat 0.7, root 1), and the release flying on.', vid: ['w11-start-3.mp4'] },
+    ],
+    general: 'Anything else about Water',
+  },
 ];

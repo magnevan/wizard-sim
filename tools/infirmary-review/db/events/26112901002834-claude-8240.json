@@ -1,9 +1,9 @@
 {
- "at": "2026-11-29T01:00:28.345Z",
- "by": "claude",
- "task": "g-q-cut",
- "set": {
-  "status": "done",
-  "outcome": "The conjured blade cuts the vines (agreed): a melee hit on a vine knot, a few hits per knot. Feeds g-vines."
- }
+  "at": "2026-11-29T01:00:28.345Z",
+  "by": "claude",
+  "set": {
+    "outcome": "The conjured blade cuts the vines (agreed): a melee hit on a vine knot, a few hits per knot. Feeds g-vines.",
+    "status": "done"
+  },
+  "task": "g-q-cut"
 }

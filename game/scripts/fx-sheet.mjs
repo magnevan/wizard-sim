@@ -63,7 +63,9 @@ const times = (s) => {
   return s.split(',').filter(Boolean).map(Number);
 };
 const slug = (s) => s.replace(/[^a-z0-9@.]+/gi, '-').replace(/^-|-$/g, '');
-let raw = args.map((a) => { const [spell, ...kv] = a.split(';'); return { spell, ...Object.fromEntries(kv.map((p) => { const i = p.indexOf('='); return i < 0 ? [p, '1'] : [p.slice(0, i), p.slice(i + 1)]; })) }; });
+// a job's own options follow `;key=` (or a bare `;tiles`); any other `;` is part of the recipe (a lab sequence, a/self;b/self)
+const JOB_KEYS = 't|view|scene|size|cols|off|q|clip|from|fps|every|clipcols|name|tiles';
+let raw = args.map((a) => { const [spell, ...kv] = a.split(new RegExp(`;(?=(?:${JOB_KEYS})(?:=|;|$))`)); return { spell, ...Object.fromEntries(kv.map((p) => { const i = p.indexOf('='); return i < 0 ? [p, '1'] : [p.slice(0, i), p.slice(i + 1)]; })) }; });
 if (JOBS) raw = raw.concat(JSON.parse(readFileSync(JOBS, 'utf8')));
 if (!raw.length) { console.log('usage: node scripts/fx-sheet.mjs <recipe>[;t=..;view=..] ... [--t ..] [--view ..] [--off ..] [--clip s] [--tiles] (see the file\'s head)'); process.exit(1); }
 const jobs = raw.map((j) => {

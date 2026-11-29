@@ -90,6 +90,12 @@ This replaces the shape-first order ("every other family in batches: sprays, bea
 
 **After the three phases** (not placed yet): enemy attacks, deaths, cast previews.
 
+### Phase 1.4: Earth (started 2026-11-29)
+
+The user on `arcane-7`: "looks good, lets keep going". Arcane's pass is closed for now (the charge waits for spell-rules-d to hold an Area cast; disruption on a hit waits for D's registry of held magic).
+
+- [ ] **Earth, first pass (round `earth-1`):** rule set D keeps Earth's casts (the Rock's full charge only gets longer with runes), so this is the other four casts built from the Rock's parts in `fx/earth-ground.ts` (owned by `EarthFx`, sharing its shake and rewind): the Earthquake (slabs heaving behind a front thrown out under drag, chips, a dust ring, radial cracks, a shake), the Stone burst (the same along the line: a jagged crack with branches, a dust ribbon), the Geyser (a rumble over the fuse: a star of cracks growing, grit hopping; then stone thrown high, the rim heaving, a dust column, a crater) and Bruise (chips and a dust ring at the caster). Stand-ins skip them (`earthGround`). Open: the slabs are dark stone, not the floor's colour; the big goblin's knockdown (#25).
+
 ### Phase 1.2: Cold (started 2026-11-28)
 
 The user, 2026-11-28, closing Fire: "I think instead of doing haze, can we just move to another element? We need to get visuals for all of them, and its more important than polishing everything to a sheen". So Fire stops here (the flamethrower's haze skipped; impacts wait for the shared pass; its identity card later), and each element gets **one first pass over every cast**, reusing what earlier elements built, reviewed as one round.

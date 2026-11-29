@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { EL, MAX_MISSILES, MAX_SEATS, PHASE, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
+import { EarthGround } from './earth-ground';
 import { missileRunes, plainRock, rockRadius } from './earth-sheets';
 import { EarthImpacts } from './earth-impact';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
@@ -71,6 +72,8 @@ export class EarthFx {
   /** Dust and cracks: in the effects scene. */
   readonly group = new THREE.Group();
   readonly impacts: EarthImpacts;
+  /** The Earthquake, the Stone burst's line, the Geyser and Bruise (earth-ground.ts). */
+  readonly ground: EarthGround;
   private recs: RockRec[] = [];
   private bySlot = new Map<number, RockRec>();
   private rocks: THREE.Mesh[] = [];
@@ -101,6 +104,9 @@ export class EarthFx {
     this.group.add(this.impacts.group);
     this.group.add(this.streaks.group);
     this.meshes.add(this.impacts.meshes);
+    this.ground = new EarthGround(heightAt);
+    this.group.add(this.ground.group);
+    this.meshes.add(this.ground.meshes);
   }
 
   /** The rock's centre height over sim point (x, z) for a rock of radius r. */
@@ -108,6 +114,7 @@ export class EarthFx {
 
   /** After each sim step, shown or replayed: rocks seen leaving, and ending (their impacts). */
   afterStep(w: World): void {
+    this.ground.afterStep(w);
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
     // a missile ends with a 'fizzle' where it stopped: the live rock of that owner nearest it
     for (const e of w.events) {
@@ -158,13 +165,14 @@ export class EarthFx {
     this.bySlot.clear();
     for (const r of this.recs) if (r.end === Infinity) this.bySlot.set(r.slot, r);
     this.impacts.rewind(t);
+    this.ground.rewind(t);
   }
 
   /** Forget everything (a lab drawing another world). */
-  reset(): void { this.recs = []; this.bySlot.clear(); this.impacts.rewind(-1); }
+  reset(): void { this.recs = []; this.bySlot.clear(); this.impacts.rewind(-1); this.ground.rewind(-1); }
 
   /** The view's jolt at time t (u). */
-  shake(t: number): THREE.Vector3 { return this.impacts.shake(t); }
+  shake(t: number): THREE.Vector3 { return this.impacts.shake(t).add(this.ground.shake(t)); }
 
   /** Draw at effect time t (s; the sim's clock), `alpha` of the way to the next step. */
   update(w: World, t: number, alpha: number, at: (i: number) => [number, number]): void {
@@ -198,6 +206,7 @@ export class EarthFx {
     for (let i = ri; i < this.rocks.length; i++) this.rocks[i].visible = false;
     this.grit.count = gi; this.grit.instanceMatrix.needsUpdate = true;
     this.impacts.update(td);
+    this.ground.update(td);
     const flying: StreakRock[] = [];
     for (const r of shown) if (r && td < r.end + 0.02) { const y = this.flightY(r.x0, r.z0, r.r); flying.push({ x0: r.x0, y, z0: r.z0, t0: r.t0, vx: r.vx, vz: r.vz, r: r.r, end: r.end === Infinity ? 1e9 : r.end }); }
     this.streaks.update(td, flying, this.impacts.recent(td, 0.12).map((i) => ({ x: i.x, y: i.y, z: i.z, t: i.t, r: i.r, ux: i.ux, uz: i.uz })));

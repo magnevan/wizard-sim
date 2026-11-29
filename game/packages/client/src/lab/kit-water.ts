@@ -29,16 +29,18 @@ export const MAX_D = 4;
 
 /**
  * A body of water's shore field over its box, every `cell` u: the signed distance (u) to the nearest shore. A shore is
- * an outline segment that isn't on the map's border (the sea running off the map edge has no foam there) or `open` (an arch's mouth).
+ * an outline segment that isn't on the map's border (the sea running off the map edge has no foam there), `open` (an arch's mouth)
+ * or a `lip` (a fall's: no foam, and unlike an arch's mouth the water stops there, the fall's curtain taking over).
  */
-export function shoreField(rings: Ring[], box: { x0: number; y0: number; x1: number; y1: number }, cell: number, size: [number, number], open?: (ax: number, ay: number, bx: number, by: number) => boolean) {
+export function shoreField(rings: Ring[], box: { x0: number; y0: number; x1: number; y1: number }, cell: number, size: [number, number], open?: (ax: number, ay: number, bx: number, by: number) => boolean, lip?: (ax: number, ay: number, bx: number, by: number) => boolean) {
   const W = Math.max(2, Math.ceil((box.x1 - box.x0) / cell) + 1), H = Math.max(2, Math.ceil((box.y1 - box.y0) / cell) + 1);
   const on = (v: number, lim: number) => Math.abs(v - lim) < 1e-3;
-  const segs: number[][] = [], all: number[][] = [], opens: number[][] = [];
+  const segs: number[][] = [], all: number[][] = [], opens: number[][] = [], lips: number[][] = [];
   for (const r of rings) for (let i = 0; i < r.length; i++) {
     const a = r[i], b = r[(i + 1) % r.length];
     all.push([a[0], a[1], b[0], b[1]]);
     const border = (on(a[0], 0) && on(b[0], 0)) || (on(a[0], size[0]) && on(b[0], size[0])) || (on(a[1], 0) && on(b[1], 0)) || (on(a[1], size[1]) && on(b[1], size[1]));
+    if (lip?.(a[0], a[1], b[0], b[1])) { lips.push([a[0], a[1], b[0], b[1]]); continue; }   // a fall's lip: no shore, and the water ends at it
     if (open?.(a[0], a[1], b[0], b[1])) opens.push([a[0], a[1], b[0], b[1]]);   // open: the water runs on (an arch's mouth)
     else if (!border) segs.push([a[0], a[1], b[0], b[1]]);
   }
@@ -50,16 +52,25 @@ export function shoreField(rings: Ring[], box: { x0: number; y0: number; x1: num
     }
     return d;
   };
-  const data = new Uint8Array(W * H);
+  // two channels: R the signed distance to the shore, G the cut at a fall's lip (0.5 on the lip's line, more past it), as a
+  // signed distance too, so the texture's filtering puts the cut on the line; past a lip R stays as inside (no shore foam)
+  const data = new Uint8Array(W * H * 2);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const px = box.x0 + i * cell, py = box.y0 + j * cell;
     let inside = false;
     for (const [ax, ay, bx, by] of all) if ((ay > py) !== (by > py) && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) inside = !inside;
     const d = dist(px, py, segs);
+    let cut = 0;
+    if (lips.length) {
+      const dl = dist(px, py, lips);
+      if (inside) cut = 0.5 - 0.5 * Math.min(1, dl);
+      else if (dl < d) { cut = 0.5 + 0.5 * Math.min(1, dl); inside = true; }   // nearer the lip than any shore: past the lip
+    }
     // just past an open edge it is still water (no gap where the stream meets the water under an arch)
     if (!inside && opens.length && dist(px, py, opens) < d) inside = true;
     const sd = inside ? d : -Math.min(d, MAX_D);
-    data[j * W + i] = Math.round((0.5 + 0.5 * Math.max(-1, Math.min(1, sd / MAX_D))) * 255);
+    data[(j * W + i) * 2] = Math.round((0.5 + 0.5 * Math.max(-1, Math.min(1, sd / MAX_D))) * 255);
+    data[(j * W + i) * 2 + 1] = Math.round(cut * 255);
   }
   return { data, W, H };
 }
@@ -132,12 +143,12 @@ export const WATER_GLSL = `${LIB}
 ${NOISE}`;
 
 /** A body of water: a grid over its box (for the swell), cut to its outline in the shader. `toward`: the way it must flow (water above a fall runs to the lip), whatever its shape. */
-export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number]): THREE.Mesh {
+export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number], lip?: (ax: number, ay: number, bx: number, by: number) => boolean): THREE.Mesh {
   const xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]);
   const box = { x0: Math.min(...xs) - 0.5, y0: Math.min(...ys) - 0.5, x1: Math.max(...xs) + 0.5, y1: Math.max(...ys) + 0.5 };
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
-  const f = shoreField(rings, box, 0.5, size, open);
-  const sdf = new THREE.DataTexture(f.data, f.W, f.H, THREE.RedFormat, THREE.UnsignedByteType);
+  const f = shoreField(rings, box, 0.5, size, open, lip);
+  const sdf = new THREE.DataTexture(f.data, f.W, f.H, THREE.RGFormat, THREE.UnsignedByteType);
   sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
   const geo = new THREE.PlaneGeometry(bw, bh, Math.min(256, Math.ceil(bw)), Math.min(256, Math.ceil(bh))).rotateX(-Math.PI / 2);
   // transparent only where it laps up a sandy shore (alpha 1 elsewhere); the polygon offset lets that lap win over the sand it lies on
@@ -196,7 +207,8 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         float sandy = grOn > 0.5 ? 1.0 - smoothstep(0.5, 2.5, texture2D(grDirt, (vWPos.xz - grO) / grS).b * 4.0) : 0.0;
         float lapN = valueNoise(vWPos.xz * 0.35 + vec2(t * 0.05, 0.0)) * 0.7 + valueNoise(vWPos.xz * 1.3 - vec2(0.0, t * 0.08)) * 0.3;
         float front = -${fl(L.swash)} * (0.3 + 0.7 * (0.5 + 0.5 * sin(t * 0.8 + 9.0 * lapN)));   // u: the lapping edge, out past the outline
-        if (d < mix(-0.24, front, sandy)) discard;   // outside (a little grace: the field is coarse, and walls cover the overlap)
+        if (d < mix(-0.24, front, sandy)) discard;
+        if (texture2D(wSdf, (vWPos.xz - wBox.xy) / wBox.zw).g > 0.5) discard;   // past a fall's lip: the curtain takes over   // outside (a little grace: the field is coarse, and walls cover the overlap)
 
         // the surface: the wave set's slopes, the short ripples dropped as they get under a few pixels; calm at the shore
         float calm = smoothstep(0.0, 1.6, d);
@@ -245,7 +257,7 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mat3(viewMatrix) * wN);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += wSheen * diffuseColor.a;');
   };
-  mat.customProgramCacheKey = () => 'water-toon-3';
+  mat.customProgramCacheKey = () => 'water-toon-4';
   const m = new THREE.Mesh(geo, mat);
   m.position.set(box.x0 + bw / 2, y, box.y0 + bh / 2);
   m.receiveShadow = true;

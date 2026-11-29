@@ -1202,8 +1202,9 @@ export function buildKit(data: KitData): THREE.Group {
         const [ax, ay] = outer[i], [bx, by] = outer[(i + 1) % outer.length];
         for (const l of lips) if (onSegs([l], ax, ay, bx, by)) { flow[0] -= l[3] - l[1]; flow[1] += l[2] - l[0]; }
       }
-      const open = (ax: number, ay: number, bx: number, by: number) => onArchFace(ax, ay, bx, by) || onSegs(lips, ax, ay, bx, by);
-      m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, open, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined));
+      // (an arch's mouth: the water runs on under it; a lip: no foam, and the water stops there for the fall's curtain)
+      const lip = (ax: number, ay: number, bx: number, by: number) => onSegs(lips, ax, ay, bx, by);
+      m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip));
     }
   }
   // the kerbs' stones, laid along each whole kerb so they run on across its pieces and are cut to its turns

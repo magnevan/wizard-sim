@@ -74,12 +74,25 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 7
 </header>
 
 <section>
-  <h2>The whole infirmary</h2>
-  <figure><img src="img/r11-wide.jpg" alt="The whole infirmary from above: fields on the left, the forecourt with tents, the cove and beach, lawns and paths on the right"><figcaption>Now, the whole place: fields with headlands on the left, worn paths and verges on the right, the beach in the cove.</figcaption></figure>
+  <div class="eyebrow">Round 2 · your notes · 2026-11-29</div>
+  <h2>Paths with rocks, paths round the fields</h2>
+  <p>Your answers: go, keep the narrower fields, ground types next. Your notes: the paths should look more like picture 2 (too smooth, no rocks, the edge to the grass a bit off), and there were very few paths between the fields. The sliders go from round 1 to now.</p>
+  <ul class="plain">
+    <li><b>Paths:</b> rocks and flat stones half sunk in them, a paler packed middle, darker lumpy sides, a dark damp lip under the grass, and tufts poking out over the edges instead of the grass just stopping.</li>
+    <li><b>Fields:</b> a trodden path all round each field, just past its headland, joining its neighbours' and the paving.</li>
+    <li><b>The first ground type, under trees:</b> mossier, darker grass, damp earth and fallen leaves spreading a little past the crown. It barely shows here: from our camera the crowns and the bushes under them cover almost all of it. It will read where a tree stands alone on open lawn.</li>
+  </ul>
+  <div id="r2" style="display:grid;gap:40px"></div>
+  <div class="q" id="r2-verdict-box"></div>
 </section>
 
 <section>
-  <h2>Each kind of ground</h2>
+  <h2>The whole infirmary</h2>
+  <figure><img src="img/r15-wide.jpg" alt="The whole infirmary from above: fields on the left, the forecourt with tents, the cove and beach, lawns and paths on the right"><figcaption>Now (round 2), the whole place: fields with headlands and paths round them on the left, worn paths and verges on the right, the beach in the cove.</figcaption></figure>
+</section>
+
+<section>
+  <h2>Round 1: each kind of ground</h2>
   <div id="looks" style="display:grid;gap:40px"></div>
 </section>
 
@@ -127,7 +140,22 @@ const LOOKS = [
   { id: 'b-joints', title: 'Paving joints', before: 'img/before-joints.jpg', after: 'img/r11-joints.jpg', target: 'img/d5-joints.jpg',
     notes: ['Joints mostly warm earth, less moss', 'Dust on the stones toward the lawn', 'The lawn’s verge of earth along the paving'] },
 ];
+const R2 = [
+  { id: 'r2-paths', title: 'Worn paths', before: 'img/r11-paths.jpg', after: 'img/r15-paths.jpg', target: 'img/d2-paths.jpg',
+    notes: ['Rocks and flat stones half sunk in the earth', 'Paler packed middle, darker lumpy sides', 'Tufts poking out over the edges'] },
+  { id: 'r2-pathclose', title: 'A path, close', after: 'img/r15-pathclose.jpg', target: 'img/d2-paths.jpg',
+    notes: ['The damp lip under the grass', 'Clods at the sides, stones in the middle'] },
+  { id: 'r2-fields', title: 'Paths round the fields', before: 'img/r11-fields.jpg', after: 'img/r15-fields.jpg', target: 'img/d1-fields.jpg',
+    notes: ['A trodden path just past each headland', 'Joining between neighbours and to the paving'] },
+  { id: 'r2-fieldsclose', title: 'Fields, close', before: 'img/r11-fieldsclose.jpg', after: 'img/r15-fieldsclose.jpg', target: 'img/d1-fields.jpg',
+    notes: ['Headland tufts inside, the path outside'] },
+  { id: 'r2-road', title: 'The road', before: 'img/r11-road.jpg', after: 'img/r15-road.jpg', target: 'img/d3-road.jpg',
+    notes: ['The footpaths to the road now stony too'] },
+  { id: 'r2-trees', title: 'Under the trees', after: 'img/r15-trees.jpg', target: 'img/d6-vocabulary.jpg',
+    notes: ['Mossier grass, damp earth, fallen leaves past the crown', 'Mostly hidden here by crowns and the bushes under them'] },
+];
 const QS = [
+  { id: 'r2-verdict', q: 'Round 2: are the paths and the fields’ paths right now?', opts: [['go', 'Yes'], ['tune', 'Close, tune it'], ['wrong', 'Not yet']] },
   { id: 'r1-verdict', q: 'Overall: is this the direction for bare ground?', opts: [['go', 'Yes, keep going'], ['tune', 'Close, tune it'], ['wrong', 'Wrong direction']] },
   { id: 'q-fields-size', q: 'The fields are now a little narrower (crops 8.8 × 5.4 m, were 9.4 × 5.8) so a headland shows between them. Keep that?', opts: [['keep', 'Keep narrower'], ['revert', 'Back to the old size'], ['move', 'Keep size, move fields apart']] },
   { id: 'q-next', q: 'What should dirt do next?', opts: [['track', 'Cart tracks: ruts, grass crown, puddles'], ['types', 'Ground types from the vocabulary sheet'], ['spells', 'Spells marking the ground'], ['merge', 'Merge it into the infirmary now']] },
@@ -135,17 +163,17 @@ const QS = [
 ];
 const marks = {}, answers = {}; let db = null;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function renderLooks() {
-  const box = document.getElementById('looks');
-  box.innerHTML = LOOKS.map(l => `
+function renderLooks(list = LOOKS, boxId = 'looks', from = 'this morning', to = 'now') {
+  const box = document.getElementById(boxId);
+  box.innerHTML = list.map(l => `
     <article class="look" id="${l.id}">
       <h3>${esc(l.title)}</h3>
       <div class="look-body">
         ${l.before ? `<div class="cmp" style="--cut:50%">
-          <img src="${l.before}" alt="${esc(l.title)}, this morning">
+          <img src="${l.before}" alt="${esc(l.title)}, ${from}">
           <img class="after" src="${l.after}" alt="${esc(l.title)}, now">
-          <div class="bar"></div><span class="lbl l">this morning</span><span class="lbl r">now</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Compare ${esc(l.title)}: this morning and now" id="cmp-${l.id}">
+          <div class="bar"></div><span class="lbl l">${from}</span><span class="lbl r">${to}</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Compare ${esc(l.title)}: ${from} and ${to}" id="cmp-${l.id}">
         </div>` : `<figure><img src="${l.after}" alt="${esc(l.title)}, now"></figure>`}
         <div class="side">
           <figure><img src="${l.target}" alt="The Codex paint-over target for ${esc(l.title)}"><figcaption>The target (Codex paint-over of our frame)</figcaption></figure>
@@ -207,7 +235,9 @@ async function saveAns(id, patch) {
   try { await db.collection('answers').doc(id).set(answers[id]); flash(id, 'Saved'); }
   catch (e) { flash(id, 'Not saved: ' + (e?.message || 'the store refused the write') + '. Try again.'); }
 }
-renderLooks(); renderQs();
+renderLooks(R2, 'r2', 'round 1', 'round 2'); renderLooks(); renderQs();
+// the round 2 verdict sits with round 2, not at the end
+{ const v = document.getElementById('r2-verdict'), slot = document.getElementById('r2-verdict-box'); if (v && slot) slot.replaceWith(v); }
 (async () => {
   const st = document.getElementById('status');
   const timer = setTimeout(() => { st.textContent = 'The feedback store did not answer. Marks stay on this page only.'; }, 10000);

@@ -803,4 +803,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Arcane, or move on to Earth?',
   },
+  {
+    id: 'earth-1',
+    group: 'Earth',
+    topic: 'All casts',
+    tab: '1 · first pass',
+    el: 'earth',
+    date: '2026-11-29',
+    title: 'Earth, first pass over every cast',
+    lead: 'You on round arcane-7: “looks good, lets keep going”. Earth next, as the work order has it. The Rock and its impact were built before (the anchor); rule set D keeps Earth’s casts as they are (only the Rock’s full charge gets longer with more runes), so this is a first pass over the other four, built from the Rock’s parts: toon-shaded stone lit by the scene, eroded ochre dust, dark cracks, no light of its own. New file: fx/earth-ground.ts.',
+    items: [
+      { id: 'quake', title: 'Earthquake (the Area)', text: 'The ground breaks as the front runs out from you: slabs of floor heave up behind it, tilted away from you, hang a moment and settle back and sink; grit is thrown up; a ring of dust rolls out with the front; radial cracks run out behind it and fade; the view shakes as it goes. Close, and at the game’s distance.', vid: ['e1-quake-12.mp4', 'e1-quake-26.mp4'], ask: 'A start?' },
+      { id: 'burst', title: 'Stone burst (Shift+LMB: the line)', text: 'The same along the tremor’s line: slabs heaving up either side of a jagged crack with short branches, chips thrown out sideways, a ribbon of dust behind it, a small shake.', vid: ['e1-burst-12.mp4'], ask: 'A start?' },
+      { id: 'geyser', title: 'Geyser (the Place)', text: 'While it’s primed the ground rumbles: a star of cracks grows over the patch and grit hops on it, faster as it nears. Then it goes off: stone thrown high out of the patch and falling round it, the patch’s rim heaving up, a column of dust thrown up and spreading, a dark crater, a shake.', vid: ['e1-geyser-12.mp4'], ask: 'A start?' },
+      { id: 'bruise', title: 'Bruise (Earth on yourself)', text: 'It hits you like a thrown rock: grit and chips burst off you as you’re knocked down, a small ring of dust at your feet.', vid: ['e1-bruise-8.mp4'], ask: 'A start?' },
+    ],
+    general: 'Anything else about Earth (the slabs are dark brown stone like the rock, not the floor’s colour: dark reads on the pale court, but say if they should look more like the floor breaking)',
+  },
 ];

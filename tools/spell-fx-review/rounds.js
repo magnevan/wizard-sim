@@ -836,4 +836,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about these',
   },
+  {
+    id: 'earth-3',
+    group: 'Earth',
+    topic: 'All casts',
+    tab: '2 · your picks built',
+    el: 'earth',
+    date: '2026-11-29',
+    title: 'Earth take 2: the rolling paving, the spines, the bulging geyser, the stone fist',
+    lead: 'Your picks on the concepts, built. As every sheet had it, the ground breaks as floor-coloured paving with dark earth in its seams, and the dust is sandy; what’s conjured (spines, the fist, thrown rocks) is the Rock’s own stone.',
+    items: [
+      { id: 'quake', title: 'Earthquake: the rolling heave (your 1)', text: 'A crest runs out from you under the floor: every paving tile on the world’s own grid lifts and tips as it passes (its leading edge up as the crest comes, its trailing edge as it goes) and drops back flat behind it; dark earth shows in the seams under the crest; grit jumps; a ring of sandy dust rolls out with it; the view shakes. It dies out just past the reach, leaving a few faint cracks. Close, and at the game’s distance.', vid: ['e3-quake-12.mp4', 'e3-quake-26.mp4'], ask: 'Closer?' },
+      { id: 'burst', title: 'Stone burst: rising spines (your 2)', text: 'Blunt spines of stone punch up out of the floor one after another down the line, leaning forward, each crumbling into chips as the next rises; a ribbon of sandy dust behind them; a thin crack left where they stood. They’re the Rock’s stone, so another element’s colour can tint them later.', vid: ['e3-burst-12.mp4'], ask: 'Closer?' },
+      { id: 'geyser', title: 'Geyser: the bulge, then the column (your 1 and 3)', text: 'The warning: the patch’s paving bulges into a dome, trembling harder as it nears, cracks spreading over it, pebbles dancing, a haze of dust round its rim. The eruption: the tiles flung off outward and tumbling, a column of dirt and rocks blasting up and raining round, a dark crater, a shake. The fuse is the sim’s (short), so the bulge only has about three quarters of a second.', vid: ['e3-geyser-12.mp4'], ask: 'Closer?' },
+      { id: 'bruise', title: 'Bruise: the stone fist (your pick)', text: 'A lump of stone forms in the air in front of you and slams into you, breaking into chips that fly off behind; a puff of dust at your feet. Kept short, as you said.', vid: ['e3-bruise-7.mp4'], ask: 'Good enough?' },
+    ],
+    general: 'Anything else about Earth, or move on to Water?',
+  },
 ];

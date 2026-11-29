@@ -44,21 +44,24 @@ type V3 = [number, number, number];
 
 /**
  * A jagged line from a to b: midpoint displacement, each level pushing the middle of every piece sideways by up to
- * `rough` of its length (in the two directions across it), seeded so the same seed gives the same bolt.
+ * `rough` of its length, seeded so the same seed gives the same bolt. The push is always across the whole bolt's line
+ * (a to b), never across the piece's own: every point keeps its place along the bolt, so it can wander but never turn
+ * back and curl into itself (the user: "sometimes they curl into themselves in a way that seems unnatural").
  */
 function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
   let pts: V3[] = [a, b];
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const levels = Math.max(1, Math.min(7, Math.ceil(Math.log2(Math.max(len, 1e-3) / step))));
+  // the two directions across the whole bolt
+  const d: V3 = len > 1e-4 ? [(b[0] - a[0]) / len, (b[1] - a[1]) / len, (b[2] - a[2]) / len] : [1, 0, 0];
+  let u: V3 = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [1, 0, 0];
+  const ul = Math.hypot(...u) || 1; u = [u[0] / ul, u[1] / ul, u[2] / ul];
+  const v: V3 = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
   for (let lv = 0; lv < levels; lv++) {
     const out: V3[] = [pts[0]];
     for (let i = 0; i < pts.length - 1; i++) {
-      const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], sl = Math.hypot(dx, dy, dz) || 1e-4;
-      const d: V3 = [dx / sl, dy / sl, dz / sl];
-      // two directions across the piece
-      let u: V3 = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [1, 0, 0];
-      const ul = Math.hypot(...u) || 1; u = [u[0] / ul, u[1] / ul, u[2] / ul];
-      const v: V3 = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+      const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
+      const sl = Math.abs(dx * d[0] + dy * d[1] + dz * d[2]) || 1e-4;   // the piece's length along the bolt
       // big bends first, finer kinks after (the first levels kick hardest, so a bolt wanders instead of zig-zagging down a line)
       const rl = rough * 1.5 * Math.pow(0.7, lv) * (lv < 2 ? K.k.uKBend.v : 1);
       const h = seed * 7.31 + lv * 131.7 + i * 17.3, r1 = (hash(h) - 0.5) * 2 * rl * sl, r2 = (hash(h + 3.7) - 0.5) * 2 * rl * sl, t = 0.3 + 0.4 * hash(h + 9.1);
@@ -93,6 +96,7 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKGaps: [0.15, { min: 0, max: 0.8, help: 'held casts: share of beats that fire nothing' }],
   uKVary: [0.35, { min: 0, max: 0.9, help: 'how much one bolt is dimmer than another' }],
   uKSpot: [1, { min: 0, max: 3, help: 'how far each bolt\'s ends stray on the staff and on the body' }],
+  uKChain: [0.35, { min: 0, max: 1, help: 'chain hops (body to body): share of the strands, forks and sparks the first bolt has' }],
   uKStun: [8, { min: 1, max: 30, step: 0.5, help: 'Stunned and Shock: new arcs a second' }],
   uKStunFade: [0.2, { min: 0.02, max: 1, step: 0.01, help: 'Stunned and Shock: seconds an arc takes to fade' }],
 });
@@ -291,8 +295,10 @@ export class LightningFx {
           // each bolt leaves the staff and lands on the body at its own spot
           const sp = K.k.uKSpot.v, j = (o: number): number => (hash(seed + o) - 0.5) * sp;
           const a1: V3 = [a[0] + j(1) * 0.16, a[1] + j(2) * 0.16, a[2] + j(3) * 0.16], b1: V3 = [b[0] + j(4) * 0.5, b[1] + j(5) * 0.7, b[2] + j(6) * 0.5];
-          this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan');
-          this.sparks(b1, seed, k);
+          // a hop between bodies is plainer than the bolt from the staff (the user: "very busy between creatures where there is a chain")
+          const deco = r.fromStaff ? 1 : K.k.uKChain.v;
+          this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan', deco);
+          this.sparks(b1, seed, k, Math.max(1, Math.round(4 * deco)));
           lit = Math.max(lit, k);
         };
         // a held arc fires a new bolt along this hop `rate` times a second until the next zap takes over; a snap fires one
@@ -354,13 +360,13 @@ export class LightningFx {
    * One bolt from a to b: thin at one rune (a crisp chain), thicker with each more rune, with branches from two, and from
    * three tendrils reaching down to the floor (the heavy current). Its shape is its seed's alone: it never moves.
    */
-  private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
+  private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean, deco = 1): void {
     const B = this.bolts, pts = jt(a, b, seed, 0.2);
     const half = 0.035 + 0.022 * Math.min(n - 1, 4);
     B.line(pts, half, 1.1 * k);
     const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
     // strands: a second path splitting off and rejoining further on (one at one rune, more with runes, by chance)
-    const strands = Math.floor((0.6 + 0.4 * Math.min(n, 3)) * K.k.uKStrands.v + hash(seed + 77));
+    const strands = Math.floor((0.6 + 0.4 * Math.min(n, 3)) * K.k.uKStrands.v * deco + hash(seed + 77));
     for (let j = 0; j < strands; j++) {
       const h = seed + j * 21.7 + 300, s0 = 0.1 + 0.6 * hash(h), s1 = Math.min(0.97, s0 + 0.15 + 0.3 * hash(h + 1));
       const i0 = Math.floor((pts.length - 1) * s0), i1 = Math.floor((pts.length - 1) * s1);
@@ -368,7 +374,7 @@ export class LightningFx {
       B.line(jt(pts[i0], pts[i1], h, 0.45), half * 0.6, 0.85 * k);
     }
     // forks: branches that end in the air, the longer ones forking once more (one at one rune, more with runes)
-    const branches = Math.round((1 + Math.min(n - 1, 4) * 2) * K.k.uKBranches.v);
+    const branches = Math.round((1 + Math.min(n - 1, 4) * 2) * K.k.uKBranches.v * deco);
     for (let j = 0; j < branches; j++) {
       const i = 1 + Math.floor((pts.length - 2) * hash(seed + j * 4.7)), p = pts[i], h = seed + j * 9.1;
       const len = 0.4 + 0.9 * hash(h);
@@ -381,7 +387,7 @@ export class LightningFx {
         B.line(jt(m, q2, h + 13, 0.35), half * 0.3, 0.65 * k);
       }
     }
-    const tendrils = n >= 3 && held ? Math.round((n - 1) * K.k.uKTendrils.v) : 0;
+    const tendrils = n >= 3 && held ? Math.round((n - 1) * K.k.uKTendrils.v * deco) : 0;
     for (let j = 0; j < tendrils; j++) {   // tendrils to the floor
       const i = 1 + Math.floor((pts.length - 2) * hash(seed + j * 6.3 + 50)), p = pts[i], h = seed + j * 13.7 + 50;
       const q: V3 = [p[0] + (hash(h) - 0.5) * 1.6, this.heightAt(p[0], p[2]) + 0.02, p[2] + (hash(h + 1) - 0.5) * 1.6];

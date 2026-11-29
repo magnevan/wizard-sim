@@ -966,4 +966,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water (wet bodies next: the sheen and drips)',
   },
+  {
+    id: 'water-5',
+    group: 'Water',
+    topic: 'Spray',
+    tab: 'with Codex',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'The Water spray, iterated with Codex: 4/10 to 8/10',
+    lead: 'You: “It still reads a bit like gas. Can you iterate with codex? Have it give you feedback and make suggestions”. Four rounds: each sent Codex our frames (game distance, close, a motion strip), your Magicka 2 clip and the code, and asked for a score and the three changes that would do the most; I built them as written. The full critiques: docs/reference/spell-critiques/2026-11-29-codex-water-spray.md.',
+    items: [
+      { id: 'loop', title: 'The loop, left to right', text: 'Before (4/10): Codex found the root problem, the puffs sampling a painted smoke sheet, “opaque, overlapping cauliflower puffs”. Iteration 0: the body became one continuous translucent sheet of water following the stream (a pane of glass, 5/10). Iteration 1: ridges and channels carried with the water, a rounded front (6.5/10). Iteration 2: an opaque blue middle with broken white water inside it, foam on its surface (8/10). Iteration 3 (now): smaller white breakup with more blue between, narrow glints running along the flow, droplets coming off the edges, a rounder front and tail.', img: ['2026-11-29-water-spray-loop.jpg'] },
+      { id: 'spray', title: 'The spray now', text: 'A dense pale-blue stream from the hands, churning with fine white water, glints running outward along it, drops breaking off its edges, a rounded front; the water travels out and the tail leaves the hands on release. Codex’s last read: “a forceful stream of water”. Game distance, close, and far.', vid: ['w8-spray-10.mp4', 'w8-spray-5.mp4', 'w8-spray-24.mp4'], ask: 'Water now?' },
+    ],
+    general: 'Anything else about Water (wet bodies next: the sheen and drips)',
+  },
 ];

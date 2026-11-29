@@ -28,16 +28,14 @@ ${HASH}
 ${NOISE}
 ${head}
 uniform float uTime, uEnd;
-out vec3 vWp; out float vS; out float vV; out float vEmit; out float vFrontGap; out float vBackGap;
+out vec3 vWp; out float vS; out float vV; out float vEmit; out float vFrontGap; out float vBackGap; out float vRel;
 // how far out water that left the hands age (0..1 of the travel) ago is: the foam puffs' own curve (PUFF_WATER)
 float reachAt(float age) { return 0.04 + 0.96 * (1.0 - pow(1.0 - clamp(age, 0.0, 1.0), 1.2)); }
 // how long ago the water s of the way out left the hands (that curve inverted)
 float travelAge(float s) { return 1.0 - pow(clamp((1.0 - s) / 0.96, 0.0, 1.0), 1.0 / 1.2); }
 void main() {
-  // the stretch of stream that exists: its head runs out on the foam's curve after the press (Codex, iteration 1: the
-  // sheet and the foam reached different places at 0.3 s); after release its tail leaves the hands on the same curve
   float T = ${SHEET_TRAVEL.toFixed(3)};
-  // the front keeps its own travel after a release (Codex, iteration 2: an early release made it jump to full length)
+  // the front keeps its own travel; after a release the tail leaves the hands on the same curve
   float hi = reachAt(uTime / T);
   float lo = uEnd > 1e8 ? 0.04 : reachAt((uTime - uEnd) / T);
   if (hi - lo < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // nothing left of it (never a reversed strip)
@@ -48,22 +46,25 @@ void main() {
   vec4 A = aimAt(ago);
   float W = fanW(A, s);
   float emit = uTime - ago;
-  // the front rounded inside the raindrop: the last stretch narrows to a round end
-  // (Codex, iteration 3: the front at 0.3 s still read as a straight trimmed face: a longer cap, and the tail rounded too)
+  // the round end only where the stream is still growing; at full reach the front breaks up instead (FRAG)
   float capLength = min(0.16, 0.5 * max(hi - lo, 0.001));
   float q = clamp((hi - s) / max(capLength, 0.001), 0.0, 1.0);
-  float frontRound = sqrt(max(0.0, q * (2.0 - q)));
+  float grow = 1.0 - smoothstep(0.85, 0.98, hi);
+  float frontRound = mix(1.0, sqrt(max(0.0, q * (2.0 - q))), grow);
   float qb = lo > 0.045 ? clamp((s - lo) / max(capLength, 0.001), 0.0, 1.0) : 1.0;
   frontRound *= sqrt(max(0.0, qb * (2.0 - qb)));
   // a rounded stream: the middle bulges up, a little more as it spreads
   float bulge = sqrt(max(0.0, 1.0 - v * v)) * min(0.32, 0.08 + W * 0.35);
-  // waves carried with the water (Codex): ridges across the stream at a phase set by when the water left the hands
   float envelope = (1.0 - v * v) * smoothstep(0.04, 0.25, s);
   float n = vnoise3(vec3(emit * 22.0, v * 3.5, 1.0));
   float phase = emit * 27.0 + v * 1.3 + 1.7 * n;
   float rip = (0.025 * sin(6.2831853 * phase) + 0.025 * (n - 0.5)) * envelope;
-  vec3 p = sprayAt(A, s, v * uHalf * 0.92 * frontRound, 0.0, axisH(s) - 0.45 * a * a + bulge + rip);
-  vWp = p; vS = s; vV = v; vEmit = emit;
+  // once released, what's left of the stream loses its push and falls to the floor (the independent review: "When a water
+  // stream is cut off, the last of it should fall short, scatter and splash", not slide on as a slab)
+  float rel = uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd);
+  float h = axisH(s) - 0.45 * a * a + bulge + rip - 12.0 * rel * rel;
+  vec3 p = sprayAt(A, s, v * uHalf * 0.92 * frontRound * (1.0 + 0.6 * rel), 0.0, max(h, 0.03));
+  vWp = p; vS = s; vV = v; vEmit = emit; vRel = rel;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
@@ -71,44 +72,62 @@ const FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 uniform float uTime, uOn;
-in vec3 vWp; in float vS; in float vV; in float vEmit; in float vFrontGap; in float vBackGap;
+in vec3 vWp; in float vS; in float vV; in float vEmit; in float vFrontGap; in float vBackGap; in float vRel;
 out vec4 fxColor;
 void main() {
-  // a parcel of water keeps its emission time: higher frequency along the travel, broader across the stream (Codex)
-  float f1 = vnoise3(vec3(vEmit * 22.0, vV * 3.5, 1.0));
-  float f2 = vnoise3(vec3(vEmit * 49.0, vV * 8.0, 7.0));
+  // Every pattern is carried with the water (fixed in its emission time) and stretched ALONG the flow: low frequency in
+  // vEmit (along), high in vV (across). (The independent review: the blotches read as crushed ice because nothing ran
+  // along the flow.)
+  float f1 = vnoise3(vec3(vEmit * 9.0, vV * 6.0, 1.0));
+  float f2 = vnoise3(vec3(vEmit * 18.0, vV * 14.0, 7.0));
   float flow = 0.65 * f1 + 0.35 * f2;
-  // broken, curved wave crests carried with the flow
-  // irregular narrow ridges, interrupted along their length (Codex, iteration 2: no periodic sine bands)
-  float ridgeNoise = vnoise3(vec3(vEmit * 43.0 + 1.4 * f1, vV * 5.5, 19.0));
-  float ridgeDistance = abs(ridgeNoise - 0.52);
-  float aa = max(fwidth(ridgeNoise), 0.005);
-  float crest = (1.0 - smoothstep(0.025, 0.070 + aa, ridgeDistance)) * smoothstep(0.40, 0.65, f2);
   float thick = max(0.0, 1.0 - vV * vV);
-  float body = smoothstep(0.25, 0.75, flow);
-  // broad white water churned inside it, carried with the water: a blue throat at the hands, broken white downstream
-  // (Codex, iteration 3: smaller white breakup with more blue between, so the bulb reads less as slush)
-  float churnNoise = vnoise3(vec3(vEmit * 68.0, vV * 13.0 + 0.7 * f1, 13.0));
-  float churn = smoothstep(0.49, 0.65, churnNoise);
-  float downstream = smoothstep(0.12, 0.55, vS);
-  float foam = downstream * clamp(0.62 * churn + 0.30 * crest, 0.0, 1.0);
-  vec3 c = mix(vec3(0.18, 0.53, 0.68), vec3(0.43, 0.78, 0.89), body);
-  c = mix(c, vec3(0.88, 0.97, 1.00), foam);
-  // narrow interrupted glints running along the flow: water rushing away from the hands
-  float filament = vnoise3(vec3(vEmit * 12.0, vV * 42.0 + 0.65 * f1, 31.0));
-  float interruption = vnoise3(vec3(vEmit * 65.0, vV * 11.0, 47.0));
-  float streak = smoothstep(0.64, 0.77, filament) * smoothstep(0.43, 0.64, interruption);
-  streak *= smoothstep(0.06, 0.25, vS) * (1.0 - smoothstep(0.78, 1.0, abs(vV)));
-  c = mix(c, vec3(0.91, 0.99, 1.0), streak * 0.38);
-  // dense in the middle (the floor hard to follow through it), translucent toward the sides
-  float alpha = mix(0.38, 0.91, smoothstep(0.0, 0.75, thick));
-  alpha *= mix(0.92, 1.0, body);
-  alpha = mix(alpha, 0.97, foam * thick);
-  // torn edges; a rounded, irregular front and a fading tail, from where they actually are
-  float edge = 1.0 - smoothstep(0.62 + 0.3 * f1, 1.0, abs(vV));
-  float front = smoothstep(0.0, 0.03 + 0.05 * f2, vFrontGap);
+  // colour range: a deep saturated blue core from the hands (blue, not the white jet of round water-2), lighter blue toward
+  // the sides, white only on foam and highlights
+  float core = exp(-vV * vV * 7.0) * (1.0 - smoothstep(0.2, 0.85, vS));
+  vec3 c = mix(vec3(0.22, 0.6, 0.78), vec3(0.42, 0.78, 0.9), smoothstep(0.3, 0.75, flow));
+  c = mix(c, vec3(0.04, 0.28, 0.62), core * 0.55);
+  // the pressure core (second independent review: "a bright, tight core leaving the hand that breaks up into froth"):
+  // a narrow bright line from the hands, broken up by the flow noise as it goes
+  float press = exp(-vV * vV * 40.0) * (1.0 - smoothstep(0.05, 0.4, vS)) * smoothstep(0.3, 0.6, f2 + 0.4 * (1.0 - vS / 0.4));
+  c = mix(c, vec3(1.25, 1.45, 1.55), press * 0.8);
+  // streaks: long thin bands of white water along the flow, broken now and then, more of them downstream
+  // (the even parallel streaks read as drawn-on lines: second review) a few faint flow lines kept, broken up
+  float band = vnoise3(vec3(vEmit * 5.0, vV * 30.0 + 0.8 * f1, 31.0));
+  float brk = vnoise3(vec3(vEmit * 26.0, vV * 9.0, 47.0));
+  float streak = smoothstep(0.7, 0.78, band) * smoothstep(0.55, 0.72, brk) * smoothstep(0.1, 0.4, vS) * 0.35;
+  // foam: the stream whitening as it travels, breaking up toward the front
+  // foam as clumps (two scales, fBm-like, a little longer along the flow), building from mid-way to the front
+  float clump = vnoise3(vec3(vEmit * 8.0, vV * 6.0 + f1, 13.0)) * 0.6 + vnoise3(vec3(vEmit * 20.0, vV * 15.0, 17.0)) * 0.4;
+  float tipZone = smoothstep(0.3, 0.95, vS);
+  float churn = smoothstep(0.62 - 0.22 * tipZone, 0.74 - 0.18 * tipZone, clump);
+  float foam = clamp(streak + churn * tipZone, 0.0, 1.0);
+  c = mix(c, vec3(0.9, 0.97, 1.0), foam);
+  // glints: short bright highlights along the flow
+  float glint = smoothstep(0.8, 0.9, vnoise3(vec3(vEmit * 7.0, vV * 40.0, 59.0))) * smoothstep(0.5, 0.7, brk);
+  c = mix(c, vec3(1.5, 1.6, 1.65), glint * 0.6 * smoothstep(0.08, 0.3, vS));
+  // dense in the middle, translucent at the sides
+  float alpha = mix(0.35, 0.9, smoothstep(0.0, 0.75, thick));
+  alpha = mix(alpha, 0.95, foam * thick);
+  // holes (second review: "Real spray... is mostly holes"): moving noise opening gaps where the floor shows through, more
+  // at the edges and toward the front, never in the dense core near the hands
+  float holeN = vnoise3(vec3(vEmit * 11.0, vV * 9.0, uTime * 1.5 + 83.0)) * 0.7 + f2 * 0.3;
+  float holeAmt = smoothstep(0.15, 0.9, vS) * 0.45 + smoothstep(0.35, 1.0, abs(vV)) * 0.35;
+  alpha *= mix(1.0, smoothstep(holeAmt - 0.05, holeAmt + 0.12, holeN + foam * 0.3), smoothstep(0.08, 0.25, vS));
+  // the front dissolves: past the last fifth of what exists, the water breaks into foamy patches and mist that thin away
+  // (the review: "Real spray... comes apart at the far end: feathered edges, mist, foam bits flying ahead")
+  float near = 1.0 - smoothstep(0.0, 0.22, vFrontGap);
+  float tear = vnoise3(vec3(vEmit * 16.0, vV * 10.0, 71.0)) * 0.7 + f2 * 0.3;
+  float front = smoothstep(near * 0.85, near * 0.85 + 0.12, tear) * smoothstep(0.0, 0.02, vFrontGap);
+  c = mix(c, vec3(0.92, 0.98, 1.0), near * 0.6 * (1.0 - smoothstep(0.0, 0.1, vRel)));
+  // after a release: no white (it read as snow or confetti), the water darkening as it drops
+  // after a release it scatters as it falls: more and more of it torn away
+  float scatter = smoothstep(vRel * 2.2, vRel * 2.2 + 0.15, tear + 0.1) * (1.0 - smoothstep(0.12, 0.3, vRel));
+  c = mix(c, vec3(0.1, 0.35, 0.5), smoothstep(0.0, 0.15, vRel) * 0.6);
+  // torn sides, a fading tail
+  float edge = 1.0 - smoothstep(0.6 + 0.3 * f1, 1.0, abs(vV));
   float back = smoothstep(0.0, 0.03 + 0.04 * f1, vBackGap);
-  float m = edge * front * back;
+  float m = edge * front * back * scatter;
   if (m <= 0.001) discard;
   float a = alpha * m * uOn;
   fxColor = vec4(c * a, a);

@@ -227,13 +227,15 @@ Particle particle(float k, float age, float ts) {
   // on the sheet's surface (water-sheet.ts: its bulge), not a lower path of their own (Codex, iteration 2)
   float crossV = sd * 0.85 * smoothstep(0.0, 0.5, s);
   float bulge = sqrt(max(0.0, 1.0 - crossV * crossV)) * min(0.32, 0.08 + w * 0.35);
-  p.pos = sprayAt(A, s, side, 0.0, axisH(s) - age * age * 0.45 + bulge + (rnd(k, 74.0) - 0.5) * w * 0.08);
+  // after a release the foam drops with the water and is gone fast (second review: it lingered like snow or confetti)
+  float rel = uEnd > 1e8 ? 0.0 : max(0.0, uTime - uEnd);
+  p.pos = sprayAt(A, s, side, 0.0, max(0.03, axisH(s) - age * age * 0.45 + bulge + (rnd(k, 74.0) - 0.5) * w * 0.08 - 12.0 * rel * rel));
   // small torn white water breaking up through the bulb, shrinking a little as it goes, near the travel's angle
   p.size = (0.10 + w * 0.065) * mix(1.0, 0.85, age);
   p.stretch = 0.07;
   p.rot = (rnd(k, 75.0) - 0.5) * 0.5;
   p.col = vec4(age, s, 0.0, 1.0);
-  p.data = vec4(rnd(k, 77.0), rnd(k, 78.0), 0.0, 0.0);
+  p.data = vec4(rnd(k, 77.0), rnd(k, 78.0), rel, 0.0);
   return p;
 }`);
 
@@ -245,13 +247,27 @@ const BEAD_WATER = streamMotion(/* glsl */ `${SPRAY_HEAD}
 Particle particle(float k, float age, float ts) {
   vec4 A = aimAt(uTime - ts);
   float s = 0.04 + 0.96 * (1.0 - pow(1.0 - age, 1.2));
+  Particle p = P0();
+  p.alive = true;
+  if (rnd(k, 90.0) < 0.7) {
+    // most of them: the splash off the front (the independent review: "foam bits flying ahead", "bigger numbers at the front"):
+    // thrown forward and out past the end of the stream, up a little, falling, gone as they land
+    float sf = 0.88 + 0.22 * age + 0.06 * rnd(k, 94.0);
+    float cl = floor(rnd(k, 97.0) * 5.0), cv = ((rnd(cl + floor(uTime * 3.0), 98.0) * 2.0 - 1.0) * 0.8 + (rnd(k, 95.0) - 0.5) * 0.35) * (0.7 + 0.6 * age);
+    float y = axisH(0.9) * 0.6 + (0.6 + 1.6 * rnd(k, 96.0)) * age - 3.2 * age * age;
+    if (y < 0.03) return P0();
+    p.pos = sprayAt(A, sf, cv * uHalf, 0.0, y);
+    // mostly tiny, a few bigger, clustered (second review: "rice or petals", all one size)
+    p.size = 0.04 + 0.16 * pow(rnd(k, 93.0), 3.0);
+    p.stretch = 0.03;
+    p.col = vec4(0.0, 0.0, 0.0, smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(0.75, 1.0, age)));
+    return p;
+  }
   float signSide = rnd(k, 91.0) < 0.5 ? -1.0 : 1.0;
   float spread = smoothstep(0.0, 0.5, s);
   float crossV = signSide * (0.88 + 0.16 * rnd(k, 92.0)) * spread;
   float w = fanW(A, s);
   float bulge = sqrt(max(0.0, 1.0 - crossV * crossV)) * min(0.32, 0.08 + w * 0.35);
-  Particle p = P0();
-  p.alive = true;
   p.pos = sprayAt(A, s, crossV * uHalf, 0.0, axisH(s) - 0.45 * age * age + bulge + 0.10 * sin(3.14159265 * age));
   p.size = 0.07 + 0.05 * rnd(k, 93.0);
   p.stretch = 0.02;
@@ -397,10 +413,10 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   float oval = 1.0 - smoothstep(0.45, 1.0, length(uv));
   float mask = smoothstep(0.44, 0.58, n * (0.55 + 0.6 * oval)) * oval;
   // visible from mid-way and right through the bulb (Codex, iteration 1: they started fading just as they appeared)
-  float downstream = smoothstep(0.18, 0.48, col.y);
+  float downstream = smoothstep(0.45, 0.85, col.y);
   float fade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.82, 1.0, age));
   vec3 c = mix(vec3(0.65, 0.86, 0.94), vec3(0.98, 1.02, 1.04), smoothstep(0.48, 0.70, n));
-  float cover = mask * downstream * fade * 0.55;
+  float cover = mask * downstream * fade * 0.55 * (1.0 - smoothstep(0.05, 0.22, data.z));
   return vec4(c * cover, cover);
 }`;
 
@@ -415,8 +431,9 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   float mask = 1.0 - smoothstep(1.0 - aa, 1.0, r);
   vec2 g = uv - vec2(-0.25, 0.3);
   float glint = exp(-dot(g, g) * 65.0);
-  vec3 c = mix(vec3(0.25, 0.65, 0.75), vec3(1.5, 1.6, 1.65), glint);
-  float alpha = mask * col.w * 0.75;
+  // brighter (the first review: "nearly invisible at game distance"), tinted water rather than solid white (the second)
+  vec3 c = mix(vec3(0.5, 0.82, 0.95), vec3(1.5, 1.62, 1.68), glint);
+  float alpha = mask * col.w * 0.92;
   return vec4(c * alpha, alpha);
 }`;
 
@@ -477,7 +494,8 @@ vec4 decal(vec3 wp) {
   // (the Frost spray's: a cold glaze, frost-white near, cyan out along it)
   c = mix(c, mix(vec3(0.85, 0.95, 1.05), vec3(0.4, 0.75, 1.1), clamp(r / max(uFan.w, 1.0), 0.0, 1.0)), uCool);
   // (the Water spray's: no light, the floor under it darkened wet with a faint aqua sheen)
-  if (uWater > 0.5) return vec4(vec3(0.04, 0.1, 0.12) * k * 0.4 + vec3(0.25, 0.4, 0.45) * k * 0.08 * n, clamp(k * 0.32, 0.0, 0.6));
+  // (darker under the stream, its shadow and the wet stone lifting it off the floor: the independent review)
+  if (uWater > 0.5) return vec4(vec3(0.03, 0.07, 0.09) * k * 0.4 + vec3(0.25, 0.4, 0.45) * k * 0.06 * n, clamp(k * 0.5, 0.0, 0.7));
   return vec4(c * k * 0.35, clamp(k * 0.12, 0.0, 0.95));
 }`;
 
@@ -541,7 +559,7 @@ export class FireSpray {
     if (water) { this.sheet = new WaterSheet(SPRAY_HEAD, this.U, seed); this.group.add(this.sheet.mesh); }
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
     add(CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 45 + 6 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5);
+    add(water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? 0.72 : RATE.emberLife, 5);
     add(DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
     this.group.add(this.fan.mesh);

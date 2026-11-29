@@ -952,4 +952,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water (wet bodies next: the sheen and drips)',
   },
+  {
+    id: 'water-4',
+    group: 'Water',
+    topic: 'Spray',
+    tab: 'liquid, not gas',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'The Water spray as liquid, not gas',
+    lead: 'You on round water-3: the spray “reads a bit as gaseous rather than water. Anything you can do to help that”; the ring and rain fine for now, Douse kept.',
+    items: [
+      { id: 'spray', title: 'What changed', text: 'What made it gas: soft-edged puffs that rose and swelled as they flew, as smoke does. Now each puff moves as thrown water: it falls a little instead of rising, keeps its size instead of billowing, and stretches along its travel into a streak; it has a crisp silhouette (a surface, not a haze), glossy highlight lines where light catches the moving surface, a bright rim at its edge, white only on the crests over a pale-blue body, and twice the beads thrown off it. Game distance and close.', vid: ['w4-spray-10.mp4', 'w4-spray-5.mp4'], ask: 'Water now?' },
+    ],
+    general: 'Anything else about Water (wet bodies next: the sheen and drips)',
+  },
 ];

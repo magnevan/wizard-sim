@@ -212,6 +212,26 @@ Particle particle(float k, float age, float ts) {
   return p;
 }`);
 
+/**
+ * Water's puffs move as liquid, not gas (round water-3: "It reads a bit as gaseous rather than water"): no rise (water
+ * falls a little, as thrown water does), barely any swelling (a gas billows out; a stream of water stays a stream), and
+ * stretched along their travel into streaks of moving water.
+ */
+const PUFF_WATER = streamMotion(/* glsl */ `${SPRAY_HEAD}
+Particle particle(float k, float age, float ts) {
+  vec4 A = aimAt(uTime - ts);
+  float s = 0.04 + 0.96 * (1.0 - pow(1.0 - age, 1.2));
+  float sd = rnd(k, 73.0) * 2.0 - 1.0, side = sd * uHalf * 0.85 * smoothstep(0.0, 0.5, s), w = fanW(A, s);
+  Particle p = P0(); p.alive = true;
+  p.pos = sprayAt(A, s, side, 0.0, axisH(s) - age * age * 0.45 + (rnd(k, 74.0) - 0.5) * w * 0.08);
+  p.size = (0.26 + w * 0.22) * (0.85 + 0.5 * (1.0 - pow(1.0 - age, 2.0)));
+  p.stretch = 0.07;
+  p.rot = rnd(k, 75.0) * 6.2832;
+  p.col = vec4(age, s, 0.0, 1.0);
+  p.data = vec4(rnd(k, 77.0), rnd(k, 78.0), 0.0, 0.0);
+  return p;
+}`);
+
 const LOOK_PUFF = /* glsl */ `
 uniform sampler2D uSheet;
 uniform float uPuffFrom;   // ?spray=mix: puffs only from this far out (the gas jet before it); -1: everywhere
@@ -339,15 +359,21 @@ ${SHEET_GLSL}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float age = col.x;
   vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
-  float lum = flipbook(uSheet, q, 0.0, age, 4.0, 1.0).r, m = smoothstep(0.03, 0.5, lum);
+  // a crisp silhouette (a gas's edge is soft; water's is a surface)
+  float lum = flipbook(uSheet, q, 0.0, age, 4.0, 1.0).r, m = smoothstep(0.16, 0.26, lum);
   // pale ice-blue water (Magicka 2's), white only on the churning crests, a deep blue in the folds; turbulence: a
   // churn of noise running along each puff (round water-2: "more contrast/turbulence inside of the cone")
   float churn = vnoise3(vec3(uv * 2.6 + data.xy * 7.0, age * 5.0)) * 0.65 + vnoise3(vec3(uv * 6.0, age * 9.0 + 3.0)) * 0.35;
   float v = lum * 0.6 + churn * 0.55;
   vec3 c = mix(vec3(0.04, 0.22, 0.55), vec3(0.45, 0.8, 1.15), smoothstep(0.25, 0.6, v));
-  c = mix(c, vec3(1.5, 1.6, 1.65), smoothstep(0.66, 0.82, v + 0.1 * (1.0 - age)));
-  float fade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.55, 1.0, age));
-  float cover = m * fade * 0.75;
+  c = mix(c, vec3(1.5, 1.6, 1.65), smoothstep(0.76, 0.9, v + 0.08 * (1.0 - age)));
+  // glossy highlights: thin bright lines where the churn crosses a few levels, like light on a moving water surface
+  float gl = abs(fract(churn * 5.0 + age * 2.0) - 0.5);
+  c += vec3(1.3, 1.4, 1.45) * (1.0 - smoothstep(0.0, 0.05, gl)) * smoothstep(0.3, 0.6, lum) * 0.55;
+  // and a bright rim just inside the edge, the surface catching the light
+  c = mix(c, vec3(1.4, 1.55, 1.6), (1.0 - smoothstep(0.26, 0.34, lum)) * 0.4);
+  float fade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.6, 1.0, age));
+  float cover = m * fade * 0.88;
   return vec4(c * cover, cover);
 }`;
 
@@ -468,7 +494,7 @@ export class FireSpray {
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
     add(GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    add(PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8);
+    add(water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 46 + 10 * n : RATE.puff, RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8);
     this.flip = this.layers.slice(-2).map((l) => l.b);
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
     this.group.add(this.gas.mesh);
@@ -477,7 +503,7 @@ export class FireSpray {
     this.group.add(this.body.group);
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
     add(CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, RATE.ember, RATE.emberLife, 5);
+    add(EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 2 * RATE.ember(n) : RATE.ember, RATE.emberLife, 5);
     add(DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
     this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
     this.group.add(this.fan.mesh);

@@ -33,6 +33,7 @@
  *   &knobs=id:v,id:v         effect knobs over their saved values (view3d/fx/knobs3d.ts); window.__knobs.list() names them
  *   &floor=lawn              the floor: paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, or a flat
  *                            grey, dark or light
+ *   &hold=2 | forever        (the Studio) a held cast's button down that long, or never let go (no loop end)
  *   &studio=1                the VFX Studio (studio.ts): a side panel to tune the live cast by hand (time, layers, knobs,
  *                            A/B, context, check views, a note to Claude)
  * Live (no ?t= and no sheet): the cast loops every 4 s. With ?t= (or ?clip=1) the page is frozen: it draws that moment
@@ -87,7 +88,7 @@ const STUDIO = q.get('studio') === '1';
  * The Studio casts once (the demo's cycle would cast again at PERIOD) and holds a held cast's button HOLD s: null as the
  * demo holds it, Infinity never let go (a channel's steady state).
  */
-let HOLD: number | null = null;
+let HOLD: number | null = q.get('hold') === 'forever' ? Infinity : Number(q.get('hold')) > 0 ? Number(q.get('hold')) : null;
 /** The button a held cast keeps down. */
 const HELD_BTN: Record<string, number> = { force: BTN.force, place: BTN.area, drag: BTN.area, heavy: BTN.force, channel: BTN.area, block: BTN.self };
 const COLS = Math.max(1, Number(q.get('cols') ?? 4) | 0);
@@ -390,8 +391,8 @@ if (SHEET) {
 } else {
   // live: the cast loops; the effects' clock is the sim's
   let r = recipes[0];
-  /** The loop (ticks from the cast): 4 s, or in the Studio a held cast's hold and 2.5 s after it (8 s when never let go). */
-  const loopLen = (): number => Math.round(60 * (!STUDIO || HOLD === null ? 4 : HOLD === Infinity ? 8 : HOLD + 2.5));
+  /** The loop (ticks from the cast): 4 s, or in the Studio a held cast's hold and 2.5 s after it; held forever, no end. */
+  const loopLen = (): number => (STUDIO && HOLD === Infinity ? Infinity : Math.round(60 * (!STUDIO || HOLD === null ? 4 : HOLD + 2.5)));
   let run = runTo({ ...r, t: -99 }), tick = 0, last = performance.now(), acc = 0, frames = 0;
   /** The cast run again from the start to the moment shown (after a change of what's cast or how). */
   const rerun = (): void => {
@@ -405,7 +406,7 @@ if (SHEET) {
   let studio: Studio | null = null;
   if (STUDIO) {
     studio = mountStudio({
-      t: () => (tick - run.t0) / 60, tMin: () => -run.t0 / 60, tMax: () => loopLen() / 60,
+      t: () => (tick - run.t0) / 60, tMin: () => -run.t0 / 60, tMax: () => (loopLen() === Infinity ? Math.max(8, (tick - run.t0) / 60 + 1) : loopLen() / 60),
       seek: (t) => {
         const end = Math.max(0, Math.min(run.t0 + loopLen(), run.t0 + Math.round(t * 60)));
         if (end < run.next) { scene.remove(run.bodies.group); run = runTo({ ...r, t: (end - run.t0) / 60 }); } else stepTo(run, r.demo, end);
@@ -417,7 +418,12 @@ if (SHEET) {
       layers: spells.stage.scene,
       floors: FLOORS, floor: () => floorNow, setFloor,
       hold: () => HOLD,
-      setHold: (s) => { HOLD = s; rerun(); },
+      setHold: (s) => {
+        HOLD = s;
+        if (s === null) q.delete('hold'); else q.set('hold', s === Infinity ? 'forever' : String(s));
+        history.replaceState(null, '', `${location.pathname}?${q}`);
+        rerun();
+      },
       presets: GROUPS,
       elements: [...new Set<string>(rules.ALL)],
       context: (k) => q.get(k),

@@ -66,7 +66,7 @@ const CSS = `
 #studio h3 { font-size: 11px; margin: 10px 0 4px; color: #e0e4ec; text-transform: uppercase; letter-spacing: .06em; }
 #studio button, #studio select, #studio input[type=text], #studio input[type=number], #studio textarea { background: #262a33; color: inherit;
   border: 1px solid #353a45; border-radius: 3px; padding: 2px 6px; font: inherit; }
-#studio button { cursor: pointer; } #studio button:hover { background: #313643; } #studio button.on { background: #2d4a35; border-color: #3e6a4a; }
+#studio button { cursor: pointer; } #studio button:disabled { opacity: .4; cursor: default; } #studio button:hover { background: #313643; } #studio button.on { background: #2d4a35; border-color: #3e6a4a; }
 #studio .row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
 #studio .grow { flex: 1 1 auto; }
 #studio input[type=range] { width: 100%; accent-color: #8ab0e0; }
@@ -217,7 +217,10 @@ export function mountStudio(host: StudioHost): Studio {
   const HOLDS: [string, number | null][] = [['as the demo', null], ['0.5 s', 0.5], ['1 s', 1], ['2 s', 2], ['3 s', 3], ['5 s', 5], ['forever', Infinity]];
   const holdSel = el('select', { title: 'a held cast (spray, beam, Place): how long the button stays down; forever shows the steady state' },
     ...HOLDS.map(([label], i) => el('option', { value: String(i), textContent: `hold ${label}`, selected: HOLDS[i][1] === host.hold() })));
-  holdSel.onchange = () => { host.setHold(HOLDS[Number(holdSel.value)][1]); redrawIfPaused(); };
+  // held forever there's no end to loop to: the clock runs on (the scrubber grows with it)
+  const syncLoop = (): void => { const never = host.hold() === Infinity; loopB.disabled = never; loopB.title = never ? 'held forever: the cast runs on with no end' : 'start over at the end'; };
+  holdSel.onchange = () => { host.setHold(HOLDS[Number(holdSel.value)][1]); syncLoop(); redrawIfPaused(); };
+  syncLoop();
   root.append(
     el('h3', { textContent: 'Time' }),
     el('div', { cls: 'row' }, playB, stepB(-1), stepB(1), speed, loopB, tOut),

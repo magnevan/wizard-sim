@@ -917,4 +917,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water',
   },
+  {
+    id: 'water-2',
+    group: 'Water',
+    topic: 'All casts',
+    tab: '1 · first pass',
+    el: 'water',
+    date: '2026-11-29',
+    title: 'Water, first pass over every cast',
+    lead: 'Your picks on the concepts (spray “1 or 5”, Splash ring “Probably 5... maybe 4”, rain and wet “agree with your picks”), and your Magicka 2 clip of its spray and nova (the first picture, cropped from your clip: its spray is a pale ice-blue raindrop of churning foam with white flecks; its nova a fast ring of white foam that leaves a bluish wet patch on the ground). New: fx/water.ts, and Water as a third element of Fire’s spray.',
+    items: [
+      { id: 'magicka', title: 'Magicka 2, from your clip', text: 'Left, the spray; right, the nova, then the wet patch it leaves.', img: ['m2-water.jpg'] },
+      { id: 'spray', title: 'Spray', text: 'Fire’s spray as water: churning foam in pale ice-blue with white crests and deeper blue folds, a glassy jet from the hands, beads of water thrown off it, the floor under it darkened wet (no light: water doesn’t glow). Close, and at the game’s distance.', vid: ['w2-spray-10.mp4', 'w2-spray-24.mp4'], ask: 'Closer to water?' },
+      { id: 'ring', title: 'Splash ring and burst', text: 'A low wall of white foam thrown out under drag, its top torn into spray, fading as it slows; beads of water flung out and falling; the floor it crossed left as a translucent bluish wet patch that dries from its edge (Magicka’s lingering patch). The burst is the same cut to the fan.', vid: ['w2-ring-10.mp4', 'w2-burst-10.mp4'], ask: 'Closer?' },
+      { id: 'rain', title: 'Rain', text: 'Your pick 2, a downpour column: rain streaks falling through the zone, a soft veil of falling streaks at its edge thinning upward, the floor inside wet and bluish with ripple rings spreading where drops land. (The blue ring is the lab’s placement preview for the next cast, and puddles the rain leaves on the floor now draw as shallow aqua water, round-edged, with a damp margin as they dry.)', vid: ['w2-rain-12.mp4'], ask: 'Closer?' },
+      { id: 'douse', title: 'Douse', text: 'Your pick 4: a bubble of water appears over your head, drops on you and bursts into a small splash ring, beads flying, leaving you standing in a wet patch.', vid: ['w2-douse-5.mp4'], ask: 'Good?' },
+    ],
+    general: 'Anything else about Water (wet bodies are next: the sheen and drips)',
+  },
 ];

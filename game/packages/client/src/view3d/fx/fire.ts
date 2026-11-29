@@ -302,6 +302,8 @@ Particle particle(float k, float age, float ts) {
     float cl = floor(rnd(k, 97.0) * 5.0), cv = ((rnd(cl + floor(uTime * 3.0), 98.0) * 2.0 - 1.0) * 0.8 + (rnd(k, 95.0) - 0.5) * 0.35) * (0.7 + 0.6 * age);
     float y = axisH(0.9) * 0.6 + (0.6 + 1.6 * rnd(k, 96.0)) * age - 3.2 * age * age;
     if (y < 0.03) return P0();
+    // only once the water has got there (they used to appear ahead of the stream in the cast's first frames)
+    if (ts < 0.8 * ${SHEET_TRAVEL.toFixed(3)} / uKSpeed) return P0();
     p.pos = jetAt(A, sf, cv * uHalf, 0.0, y);
     // mostly tiny, a few bigger, clustered (second review: "rice or petals", all one size)
     p.size = 0.04 + 0.16 * pow(rnd(k, 93.0), 3.0);

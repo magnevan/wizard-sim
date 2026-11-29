@@ -177,19 +177,33 @@ varying vec2 vF;`;
         // the light lines: thin, long, a little faster than the body
         float l1 = valueNoise(vec2(x * 3.1 + 9.0, (fy - v0 * 0.25 * t) * 0.09));
         c = mix(c, fLine, smoothstep(0.70, 0.76, l1) * 0.45 * (1.0 - glass));
-        // the white streaks: crisp, all white at the crest, breaking into drips below it, and more of them as it falls
-        // and takes in air
-        float cut = mix(0.5, 0.66, smoothstep(crest, crest + 2.0, y)) - 0.08 * down;
-        float streak = smoothstep(cut, cut + 0.03, s1) * smoothstep(crest - 0.3, crest + 0.9, y);   // none over the glassy lip
+        // ---- the brink ----
+        // pull lines: the water speeds up toward the edge, so thin light lines stretch out along the flow as it nears
+        // the lip and run on over it
+        float pull = smoothstep(0.6, 0.74, valueNoise(vec2(x * 4.0 + 2.0, fy * 0.25)) * 0.7 + valueNoise(vec2(x * 9.0, fy * 0.6)) * 0.3);
+        pull *= smoothstep(0.15 * fLip, fLip, y) * (1.0 - smoothstep(fLip + 0.2, crest + 0.3, y));
+        c = mix(c, fLine, pull * 0.8);
+        // the rim: where the water curls over the edge it catches the sky in a bright line that shimmers along it
+        float rimY = fLip + 0.12;
+        // (broken into glints that run along it and come and go, never one unbroken line)
+        float rimN = valueNoise(vec2(x * 3.5 - t * 1.3, t * 0.5)) * 0.7 + valueNoise(vec2(x * 9.0 + t * 2.1, t * 0.9)) * 0.3;
+        float rim = exp(-pow((y - rimY - 0.05 * (rimN - 0.5)) / 0.14, 2.0)) * smoothstep(0.42, 0.72, rimN);
+        c = mix(c, vec3(0.9, 1.0, 1.0), rim * 0.75);
+        // the breakup: below the glassy tongue it tears into white fingers; where that starts wobbles along the lip,
+        // each finger capped white, then stretching into the falling streaks
+        float yOn = fLip + (crest - fLip) * 0.5 + 0.55 * valueNoise(vec2(x * 1.6, t * 0.45)) + 0.25 * valueNoise(vec2(x * 5.0 + 3.0, t * 1.1));
+        float aer = smoothstep(yOn - 0.05, yOn + 0.3, y);
+        float cut = mix(0.5, 0.66, smoothstep(yOn, yOn + 2.5, y)) - 0.08 * down - 0.16 * (1.0 - smoothstep(yOn, yOn + 1.4, y));
+        float streak = smoothstep(cut, cut + 0.03, s1) * aer;
+        float cap = exp(-pow((y - yOn - 0.1) / 0.11, 2.0)) * smoothstep(0.3, 0.5, valueNoise(vec2(x * 3.2, t * 0.6 + fy * 0.02)));
+        streak = max(streak, cap);
         // the foot: foam climbing the curtain, solid at the water and patchy above
         float up = tot - y;
         float fn = valueNoise(vec2(x * 2.2, up * 1.3 + t * 2.6)) * 0.65 + valueNoise(vec2(x * 5.0 + 2.0, up * 2.4 + t * 3.4)) * 0.35;
         float foot = 1.0 - smoothstep(fn * 2.4 - 0.2, fn * 2.4 + 0.1, up - 0.25);
-        // the lip: a bright round highlight where the water bends
-        float hi = smoothstep(fLip, fLip + (crest - fLip) * 0.4, y) * (1.0 - smoothstep(fLip + (crest - fLip) * 0.5, crest + 0.4, y));
-        c = mix(c, fLine, hi * 0.35);
         float fFoamK = max(streak, foot);
         c = mix(c, fFoam, fFoamK);
+        float fRim = rim * (1.0 - fFoamK);
         diffuseColor.rgb = c;
         diffuseColor.a = max(edgeA, fFoamK * edgeA * 2.0);
         float fRough = mix(0.2, 0.65, fFoamK);`)
@@ -201,9 +215,9 @@ varying vec2 vF;`;
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // it keeps its colour in the gorge's shade, and the sky glances off its ropes
         float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
-        totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK);`);
+        totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK) + fSky * fRim * 0.35;   // the rim keeps its shine in shade`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain-4';
+  mat.customProgramCacheKey = () => 'fall-curtain-5';
   const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 
@@ -308,6 +322,42 @@ ${WATER_GLSL}`;
     sphere.setAttribute('aPuff', new THREE.InstancedBufferAttribute(ap, 2));
     im.instanceMatrix.needsUpdate = true; im.receiveShadow = true; im.frustumCulled = false;
     g.add(im);
+  }
+
+  // ---- the spray off the brink: small drops flicked off the lip, arcing out and down, shrinking as they go ----
+  {
+    const drops: { x: number; z: number; nx: number; nz: number; r: number }[] = [];
+    for (let s = FALL.inset; s <= len - FALL.inset; s += 0.22) {
+      const f = frameAt(s + (rand() - 0.5) * 0.25), L = Math.hypot(f.nx, f.ny) || 1;
+      const sw = (rand() - 0.5) * 0.6;   // a little sideways, so they fan out
+      drops.push({ x: f.x + (f.nx / L) * 0.12, z: f.y + (f.ny / L) * 0.12, nx: f.nx / L - (f.ny / L) * sw, nz: f.ny / L + (f.nx / L) * sw, r: 0.05 + rand() * 0.11 });
+    }
+    if (drops.length) {
+      const ball = new THREE.IcosahedronGeometry(1, 1);
+      const sm = new THREE.MeshStandardMaterial({ color: WATER.foam, roughness: 0.4, metalness: 0, emissive: 0xbfe8ef, emissiveIntensity: 0.3 });
+      sm.onBeforeCompile = (sh) => {
+        sh.uniforms.fTime = time;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float fTime;\nattribute vec4 aSpray;\nattribute vec2 aDir;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            // aSpray: phase, rate (a second), speed out, speed up; thrown from the brink, then falling
+            float k = fract(fTime * aSpray.y + aSpray.x), tt = k / aSpray.y;
+            vec3 off = vec3(aDir.x, 0.0, aDir.y) * aSpray.z * tt + vec3(0.0, aSpray.w * tt - ${fl(0.5 * grav)} * tt * tt, 0.0);
+            transformed *= 1.0 - 0.75 * k;
+            transformed += off / max(length(instanceMatrix[0].xyz), 1e-3);`);
+      };
+      sm.customProgramCacheKey = () => 'fall-spray';
+      const im = new THREE.InstancedMesh(ball, sm, drops.length);
+      const m4 = new THREE.Matrix4(), as = new Float32Array(drops.length * 4), ad = new Float32Array(drops.length * 2);
+      drops.forEach((d, i) => {
+        m4.makeScale(d.r, d.r, d.r).setPosition(d.x, top + 0.05, d.z); im.setMatrixAt(i, m4);
+        as.set([rand(), 0.6 + rand() * 1.0, 0.6 + rand() * 2.0, 0.2 + rand() * 1.6], i * 4);
+        ad.set([d.nx, d.nz], i * 2);
+      });
+      ball.setAttribute('aSpray', new THREE.InstancedBufferAttribute(as, 4));
+      ball.setAttribute('aDir', new THREE.InstancedBufferAttribute(ad, 2));
+      im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.raycast = () => undefined;
+      g.add(im);
+    }
   }
 
   // ---- the mist: soft camera-facing spray rising off the foot and drifting out, fading as it goes ----

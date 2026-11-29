@@ -1039,4 +1039,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Water',
   },
+  {
+    id: 'lightning-1',
+    group: 'Lightning',
+    topic: 'Concepts',
+    tab: 'every cast',
+    el: 'lightning',
+    date: '2026-11-29',
+    title: 'Lightning: concepts for every cast and Stunned',
+    lead: 'Water’s first pass is closed; this starts Lightning, kept to one shallow pass as you asked. Codex drew four sheets in the game’s camera from today’s stand-ins (first picture): a white core, pale lavender glow (Lightning’s colour, kept apart from Arcane’s magenta), sparks. Pick a number or a mix per row.',
+    items: [
+      { id: 'standins', title: 'Today: the stand-ins', text: 'The arc is a pale ribbon zig-zagging between bodies; Discharge is rings and lines.', img: ['lightning-standins-arc.jpg', 'lightning-standins-discharge.jpg'] },
+      { id: 'arc', title: 'The arc (top row) and the Shock burst, the fork (bottom row)', text: 'Arc: 1 a chain of bolts with a spark at each body; 2 braided strands; 3 a heavy current with tendrils to the floor. Fork: 4 a trident from the staff tip; 5 a branching tree; 6 the afterimage, scorch specks and twitching goblins. My picks: 1 for the arc, with 3’s few tendrils to the floor so a held arc feels alive; 4 for the fork (three clean bolts read as “three targets” at a glance), with 6’s afterimage as its fade.', img: ['lightning-arc-fork-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'discharge', title: 'Discharge', text: '1 a starburst of bolts; 2 a static dome snapping out; 3 lightning crawling along the floor; 4 a coil whipping out; 5 a white flash leaving a scorch star; 6 a ball over the staff throwing bolts down. My pick: 1 with 5’s flash at the caster and its scorch star as the aftermath (the dome and coil take longer to read than a lash that’s over in a moment).', img: ['lightning-discharge-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'strike', title: 'The strike (top row) and Shock on yourself (bottom row)', text: 'Strike: 1 a sky bolt and splash; 2 sparks crawling in a ring first, then the bolt; 3 the bolt surging through a puddle. Shock: 4 zapped, hat smoking; 5 lit up from inside; 6 a small bolt drops on you. My picks: 2 for the strike (the ring is the warning a placed spell needs) with 3 whenever it lands on water (the rules’ surge); 4 for Shock (a joke you can read).', img: ['lightning-strike-shock-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'stunned', title: 'Stunned (top row) and the parts (bottom row)', text: 'Stunned: 1 arcs crawling over the body to the floor; 2 seized, glowing outline; 3 a spark halo over the head. Parts: 4 the impact star; 5 a wet body lit in a net of lines; 6 the scorch aftermath. My picks: 1 for Stunned (2’s outline would whiten a whole crowd), with 3’s halo only if 1 doesn’t read at game distance; 4, 5 and 6 all as they are.', img: ['lightning-stunned-parts-1.jpg'], ask: 'Which, or which mix?' },
+    ],
+    general: 'Anything else about Lightning',
+  },
 ];

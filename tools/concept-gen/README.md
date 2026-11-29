@@ -103,6 +103,10 @@ One ground texture for the [procedural foliage](../../docs/explorations/2026-11-
 - Two sprite sheets for the plants (`blossoms`, `leaves`), each "a 4 by 4 grid of sixteen separate ..., each centred in its own equal square cell" on a flat key colour, with one line per row saying what its four cells hold. Both came back exactly as laid out, first try, evenly spaced and clean to key. Asking for the subject "in greys only, like a monochrome value study" (leaves) or "pure white petals shaded in soft cool greys as if made of white porcelain" (blossoms) gave value maps the game can colour itself. Use green for a key under flowers and magenta under leaves.
 - A third sheet, `spikes` (lavender, delphinium, foxglove, hanging wisteria), in the same layout and the same "white porcelain" wording: again exact on the first try. "Chunky florets large enough to read from far away" kept them readable at game size.
 
+### 2026-11-29, lightning
+
+Four concept sheets for Lightning's casts (`prompts/2026-11-29-lightning/`): each with a stand-in frame from the effects lab (`ref-*.jpg`) and Water's ring sheet for the style. All four drawn well in about eight minutes in parallel, but Codex's file tools timed out and nothing was saved where asked; the images were in `~/.codex/generated_images/<session id>/`, matched to their prompts by the session id in each log. Naming the colour against a neighbour ("pale lavender, cooler and bluer than Arcane's magenta") kept the sheets off Arcane's pink.
+
 ### 2026-11-24, waterfall
 
 Five images for the [waterfall thread](../../docs/threads/waterfall.md): four styles of fall painted over one grey-box of the real spot (the editor's `view` in the game camera, plus the courtyard concept), and a parts sheet from the concept alone. `make.py` writes the prompts. All five saved on the first try, five in parallel, in about two minutes.

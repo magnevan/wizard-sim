@@ -1,26 +1,28 @@
 /**
  * A waterfall for the kit renderer (kit-render.ts): the compiler's `fall.curtain`, wherever water meets lower water
  * across an edge. Built to size from the lip's line and the two water heights, all in code like the water it joins
- * (kit-water.ts), in the look the user chose (2026-11-24, concept A, docs/reference/waterfall/falls-a-ribbon.jpg):
- * - the curtain: one smooth ribbon that leaves the upper water level, bends over the lip on a quarter round and drops
- *   straight to the lower water, in the water's turquoise with long crisp white streaks that run down it, a white
- *   crest that breaks into drips, ragged sides, and foam climbing a little way up its foot;
- * - the foot: chunky white puffs that swell and bob where it lands, and small drops hopping out of them;
- * - the wash: foam on the lower water round the foot, solid at the curtain and breaking up outward, with rings rolling away.
+ * (kit-water.ts), in the look the user chose (2026-11-24, concept A, docs/reference/waterfall/falls-a-ribbon.jpg).
+ * Redone 2026-11-29 with the shader-art-coding skill (its noise and optics, bundled in kit-water-lib.glsl):
+ * - the curtain: one ribbon that leaves the upper water level, bends over the lip on a quarter round and drops to the
+ *   lower water. Everything on it rides the water in free fall, so the streaks start short at the lip and stretch as
+ *   it speeds up; its body is coloured by how thick it is (Beer-Lambert: thin and bright at its ragged, see-through
+ *   sides, deep turquoise in the middle), fluted into ropes the light runs down (a bump from the streak field), with a
+ *   white crest breaking into drips, a Fresnel sheen, whiter as it falls, and foam climbing a little way up its foot;
+ * - the foot: lumpy white puffs that swell and bob where it lands, shaded bluish underneath, and drops hopping out;
+ * - the mist: soft spray rising and drifting off the foot, fading as it goes;
+ * - the wash: soft foam on the lower water round the foot, riding the water's waves, solid at the curtain and
+ *   breaking up outward, with rings rolling away.
  * Any width, any height, any line (straight, cornered or curved): nothing here is fitted to one place.
  */
 import * as THREE from 'three';
-import { WATER } from './kit-water';
+import { U_PER_M, WATER, WATER_GLSL, WATER_LOOK } from './kit-water';
 
-/** How a fall is shaped (u): how far it springs out from the lip, how far the wash reaches, how fast it falls (u a second). */
-export const FALL = { spring: 0.9, back: 0.7, wash: 5, speed: 6 };
-
-const NOISE = /* glsl */ `
-  float fHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
-  float fNoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(fHash(i), fHash(i + vec2(1, 0)), u.x), mix(fHash(i + vec2(0, 1)), fHash(i + vec2(1, 1)), u.x), u.y);
-  }`;
+/**
+ * How a fall is shaped (u): how far it springs out from the lip, how far the wash reaches, how fast it leaves the lip
+ * (u a second); `gravity`: the share of real gravity it falls with (stylised: slower, so the streaks stay readable);
+ * `bump`: how strongly the ropes catch the light; `mist`: how dense the spray is.
+ */
+export const FALL = { spring: 0.9, back: 0.7, wash: 5, speed: 6, gravity: 0.35, bump: 1.4, mist: 1 };
 
 /** A small seeded generator (mulberry32), so a fall's puffs are the same every build. */
 function rng(seed: number) {
@@ -55,6 +57,16 @@ function refine(pts: number[][]): number[][] {
   return out;
 }
 
+// the bump of a height field by screen derivatives (three's perturbNormalArb, which is only built with a bump map)
+const BUMP = /* glsl */ `
+  vec3 fBump(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
+    vec3 sx = dFdx(surfPos), sy = dFdy(surfPos);
+    vec3 r1 = cross(sy, surfNorm), r2 = cross(surfNorm, sx);
+    float det = dot(sx, r1) * faceDir;
+    vec3 grad = sign(det) * (dHdxy.x * r1 + dHdxy.y * r2);
+    return normalize(abs(det) * surfNorm - grad);
+  }`;
+
 /**
  * The fall over the lip `pts` (world u: x, and the map's y as z; the lower water on the right going along), from the
  * upper water at `top` to the lower at `bottom` (world y). `time` is the renderer's clock (seconds).
@@ -66,7 +78,11 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   const fr = lipFrame(refine(pts)), len = fr[fr.length - 1].s;
   const R = Math.min(FALL.spring, drop * 0.45);
   const col = (c: number) => new THREE.Color(c);
-  const colours = { fShallow: { value: col(WATER.shallow) }, fDeep: { value: col(WATER.deep) }, fLine: { value: col(WATER.lines) }, fFoam: { value: col(WATER.foam) } };
+  const colours = {
+    fShallow: { value: col(WATER.shallow) }, fDeep: { value: col(WATER.deep) }, fLine: { value: col(WATER.lines) },
+    fFoam: { value: col(WATER.foam) }, fSky: { value: col(WATER.sky) },
+  };
+  const fl = (v: number) => v.toFixed(3);
 
   // ---- the curtain: a profile (out from the lip, height) swept along the lip; uv = (u along the lip, u down the profile) ----
   const prof: number[][] = [[-FALL.back, top + 0.05], [0, top + 0.05]];
@@ -86,42 +102,72 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, side: THREE.DoubleSide });
+  // see-through only at its ragged sides; drawn after the water (renderOrder), so those sides blend over it
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0, side: THREE.DoubleSide, transparent: true });
+  const grav = 9.81 * U_PER_M * FALL.gravity;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, colours, { fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) } });
-    const decl = '\nuniform float fTime;\nuniform vec4 fDim;\nuniform vec3 fShallow, fDeep, fLine, fFoam;\nvarying vec2 vF;';
+    Object.assign(sh.uniforms, colours, {
+      fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) },
+      fExt: { value: new THREE.Vector3(...WATER_LOOK.extinction) },
+    });
+    const decl = `
+uniform float fTime;
+uniform vec4 fDim;
+uniform vec3 fShallow, fDeep, fLine, fFoam, fSky, fExt;
+varying vec2 vF;`;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${NOISE}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${WATER_GLSL}${BUMP}`)
       .replace('#include <map_fragment>', `
-        float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z;
-        float fy = y - fDim.w * t;                                   // the water's own frame: everything on it runs down
-        // ragged sides: the ribbon's edge wanders in and out as it falls, widest at the lip
+        float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z, v0 = fDim.w;
+        // free fall: the time the water takes to reach y; what rides on it is laid out in that time, so it stretches
+        // as the water speeds up (short at the lip, long below)
+        float fallen = max(y - crest, 0.0);
+        float vel = sqrt(v0 * v0 + 2.0 * ${fl(grav)} * fallen);
+        float tau = min(y, crest) / v0 + (vel - v0) / ${fl(grav)};
+        float fy = v0 * (tau - t);                                   // u in the water's own frame, at the lip's speed
+        float down = clamp(fallen / max(tot - crest, 0.1), 0.0, 1.0); // 0 at the crest, 1 at the foot
         float side = min(x, len - x);
-        float rag = 0.04 + 0.3 * fNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(0.0, crest + 1.0, y);
-        if (side < rag && y > fDim.z * 0.35) discard;
-        // the body: turquoise in long soft bands, deeper toward the sides so the ribbon reads as round
-        float band = fNoise(vec2(x * 0.9, fy * 0.05)) * 0.6 + fNoise(vec2(x * 2.3 + 4.0, fy * 0.09)) * 0.4;
-        vec3 c = mix(mix(fDeep, fShallow, 0.55), fShallow, smoothstep(0.3, 0.7, band));
-        c *= mix(0.72, 1.0, smoothstep(0.0, 1.1, side));
+        // the ropes: the streak field, which also bumps the surface (taken before any discard: it uses derivatives)
+        float s1 = valueNoise(vec2(x * 1.7, fy * 0.035)) * 0.6 + valueNoise(vec2(x * 4.4 + 3.0, fy * 0.07)) * 0.28 + valueNoise(vec2(x * 11.0 + 7.0, fy * 0.2)) * 0.12;
+        float band = valueNoise(vec2(x * 0.9, fy * 0.05)) * 0.6 + valueNoise(vec2(x * 2.3 + 4.0, fy * 0.09)) * 0.4;
+        float fH = s1 + 0.5 * band;
+        vec2 fDH = vec2(dFdx(fH), dFdy(fH)) * ${fl(FALL.bump)};
+        // ragged sides: the ribbon's edge wanders in and out as it falls, widest at the lip, soft and see-through
+        float rag = 0.04 + 0.3 * valueNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(0.0, crest + 1.0, y);
+        float edgeA = y > crest * 0.35 ? smoothstep(rag, rag + 0.3, side) : 1.0;
+        if (edgeA < 0.02) discard;
+        // the body by its thickness: thin (the sides, lower down as it thins out) lets the light through, bright and
+        // pale; thick (the middle) is the water's own deep colour
+        float thick = mix(0.12, 0.9, smoothstep(0.0, 1.3, side)) * mix(1.0, 0.65, down) * (0.75 + 0.5 * band);
+        vec3 T = beerTransmittance(fExt, thick * 2.0);
+        vec3 c = mix(fShallow, vec3(0.75, 0.95, 0.95), 0.25) * T + fDeep * (1.0 - T);
         // the light lines: thin, long, a little faster than the body
-        float l1 = fNoise(vec2(x * 3.1 + 9.0, (y - fDim.w * 1.25 * t) * 0.09));
+        float l1 = valueNoise(vec2(x * 3.1 + 9.0, (fy - v0 * 0.25 * t) * 0.09));
         c = mix(c, fLine, smoothstep(0.70, 0.76, l1) * 0.45);
-        // the white streaks: crisp, long, thinning as they fall; all white at the crest, breaking into drips below it
-        float s1 = fNoise(vec2(x * 1.7, fy * 0.035)) * 0.6 + fNoise(vec2(x * 4.4 + 3.0, fy * 0.07)) * 0.28 + fNoise(vec2(x * 11.0 + 7.0, fy * 0.2)) * 0.12;
-        float cut = mix(0.34, 0.66, smoothstep(crest * 0.55, crest + 1.6, y));
+        // the white streaks: crisp, all white at the crest, breaking into drips below it, and more of them as it falls
+        // and takes in air
+        float cut = mix(0.34, 0.66, smoothstep(crest * 0.55, crest + 1.6, y)) - 0.08 * down;
         float streak = smoothstep(cut, cut + 0.03, s1);
         // the foot: foam climbing the curtain, solid at the water and patchy above
         float up = tot - y;
-        float fn = fNoise(vec2(x * 2.2, up * 1.3 + t * 2.6)) * 0.65 + fNoise(vec2(x * 5.0 + 2.0, up * 2.4 + t * 3.4)) * 0.35;
+        float fn = valueNoise(vec2(x * 2.2, up * 1.3 + t * 2.6)) * 0.65 + valueNoise(vec2(x * 5.0 + 2.0, up * 2.4 + t * 3.4)) * 0.35;
         float foot = 1.0 - smoothstep(fn * 2.4 - 0.2, fn * 2.4 + 0.1, up - 0.25);
         // the lip: a bright round highlight where the water bends
         float hi = smoothstep(crest * 0.25, crest * 0.5, y) * (1.0 - smoothstep(crest * 0.62, crest * 0.95, y));
-        c = mix(c, fFoam, max(max(streak, foot), hi * 0.55));
-        diffuseColor.rgb = c;`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.06;');   // it keeps its colour in the gorge's shade
+        float fFoamK = max(max(streak, foot), hi * 0.55);
+        c = mix(c, fFoam, fFoamK);
+        diffuseColor.rgb = c;
+        diffuseColor.a = max(edgeA, fFoamK * edgeA * 2.0);
+        float fRough = mix(0.2, 0.65, fFoamK);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = fRough;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = fBump(-vViewPosition, normal, fDH, faceDirection);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // it keeps its colour in the gorge's shade, and the sky glances off its ropes
+        float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
+        totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK);`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain';
-  const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true;
+  mat.customProgramCacheKey = () => 'fall-curtain-2';
+  const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 
   // ---- the wash: foam on the lower water round the foot (a strip out from the curtain, rounded at its ends) ----
@@ -132,47 +178,58 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
       const base = Math.atan2(f.ny, f.nx);
       for (let k = 0; k <= 5; k++) { const a = base + from + ((to - from) * k) / 5; ring.push({ x: f.x + f.nx * R * 0.6, y: f.y + f.ny * R * 0.6, nx: Math.cos(a), ny: Math.sin(a) }); }
     };
-    fan(fr[0], -Math.PI / 2, 0);
+    fan(fr[0], Math.PI / 2, 0);                  // from back along the lip round to out (the normal is the lip's way turned +90 degrees)
     for (const f of fr) ring.push({ x: f.x + f.nx * R * 0.6, y: f.y + f.ny * R * 0.6, nx: f.nx, ny: f.ny });
-    fan(fr[fr.length - 1], 0, Math.PI / 2);
-    ring.forEach((p, i) => { for (let k = 0; k <= ROWS; k++) { const d = (W * k) / ROWS; wp.push(p.x + p.nx * d, bottom + 0.09, p.y + p.ny * d); wuv.push(i * 0.5, d); } });
+    fan(fr[fr.length - 1], 0, -Math.PI / 2);     // and from out round to on along it
+    ring.forEach((p, i) => { for (let k = 0; k <= ROWS; k++) { const d = (W * k) / ROWS; wp.push(p.x + p.nx * d, bottom + 0.1, p.y + p.ny * d); wuv.push(i * 0.5, d); } });
     for (let i = 0; i + 1 < ring.length; i++) for (let k = 0; k < ROWS; k++) { const a = i * (ROWS + 1) + k, b = a + ROWS + 1; wi.push(a, a + 1, b, a + 1, b + 1, b); }
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2));
     wg.setIndex(wi); wg.computeVertexNormals();
-    const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0, side: THREE.DoubleSide });
+    const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, side: THREE.DoubleSide, transparent: true, depthWrite: false });
     wm.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, colours, { fTime: time, fW: { value: W } });
-      const decl = '\nuniform float fTime, fW;\nuniform vec3 fFoam;\nvarying vec2 vF;\nvarying vec3 vFW;';
+      Object.assign(sh.uniforms, colours, { fTime: time, fW: { value: W }, fEnd: { value: (ring.length - 1) * 0.5 } });
+      const decl = `
+uniform float fTime, fW, fEnd;
+uniform vec3 fFoam;
+varying vec2 vF;
+varying vec3 vFW;
+${WATER_GLSL}`;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}`).replace('#include <begin_vertex>', `#include <begin_vertex>
         vF = uv;
-        vec3 fw0 = (modelMatrix * vec4(transformed, 1.0)).xyz;      // ride the water's swell (kit-water's, so the foam lies on it)
-        transformed.y += 0.07 * (sin(dot(fw0.xz, vec2(0.11, 0.07)) + fTime * 0.6) + 0.6 * sin(dot(fw0.xz, vec2(-0.05, 0.13)) + fTime * 0.43) + 0.3 * sin(dot(fw0.xz, vec2(0.21, -0.17)) + fTime * 0.9));
+        vec3 fw0 = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        // ride the water's waves (kit-water's set, off the sea) at half height, lifted by the rest: the water lies calm
+        // near a shore (a rock face beside the fall), and foam riding full waves there would sink under it in the troughs
+        float wt0 = fTime * ${fl(WATER_LOOK.timeScale)};
+        transformed.y += 0.06 + (0.5 * wWaves(fw0.xz * ${fl(1 / U_PER_M)}, wt0, vec2(0.82, 0.57), 0.0001, 0.0).x + 0.06) * ${fl(U_PER_M)};
         vFW = fw0;`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${NOISE}`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}`)
         .replace('#include <map_fragment>', `
           float t = fTime, d = vF.y;
           vec2 q = vFW.xz;
-          float n = smoothstep(0.22, 0.78, fNoise(q * 1.5 + vec2(t * 0.5, -t * 0.4)) * 0.6 + fNoise(q * 3.4 - vec2(t * 0.7, t * 0.3)) * 0.4);
+          float n = smoothstep(0.22, 0.78, valueNoise(q * 1.8 + vec2(t * 0.5, -t * 0.4)) * 0.5 + valueNoise(q * 4.2 - vec2(t * 0.7, t * 0.3)) * 0.32 + valueNoise(q * 9.0 + vec2(t * 0.9, t * 0.2)) * 0.18);
           float cut = clamp(d / (fW * 0.85), 0.0, 1.0) * 0.78 + 0.04;       // solid at the foot, patches further out
-          float foam = smoothstep(cut - 0.03, cut + 0.03, n);
-          float ring = smoothstep(0.74, 0.86, 0.5 + 0.5 * sin(d * 2.6 - t * 2.6 + n * 2.5)) * (1.0 - smoothstep(fW * 0.55, fW, d)) * step(0.3, n);
-          if (max(foam, ring) < 0.5) discard;
-          diffuseColor.rgb = fFoam;`);
+          float foam = smoothstep(cut - 0.08, cut + 0.08, n);
+          float ring = smoothstep(0.7, 0.86, 0.5 + 0.5 * sin(d * 2.6 - t * 2.6 + n * 2.5)) * (1.0 - smoothstep(fW * 0.55, fW, d)) * smoothstep(0.25, 0.4, n);
+          float a = max(foam, ring * 0.8) * (1.0 - smoothstep(fW * 0.55, fW * 0.95, d))   // gone before the strip ends
+            * smoothstep(0.0, 2.5, vF.x) * smoothstep(0.0, 2.5, fEnd - vF.x);     // and soft round its ends
+          if (a < 0.02) discard;
+          diffuseColor.rgb = fFoam;
+          diffuseColor.a = a;`);
     };
-    wm.customProgramCacheKey = () => 'fall-wash';
-    const wash = new THREE.Mesh(wg, wm); wash.receiveShadow = true;
+    wm.customProgramCacheKey = () => 'fall-wash-2';
+    const wash = new THREE.Mesh(wg, wm); wash.receiveShadow = true; wash.renderOrder = 2;
     g.add(wash);
   }
 
-  // ---- the foot: chunky puffs that swell and bob, and drops hopping out of them ----
+  const rand = rng(Math.round(pts[0][0] * 73 + pts[0][1] * 151 + len * 31 + drop * 7));
+  const frameAt = (s: number) => fr.reduce((best, p) => (Math.abs(p.s - s) < Math.abs(best.s - s) ? p : best), fr[0]);
+
+  // ---- the foot: lumpy puffs that swell and bob, and drops hopping out of them ----
   {
-    const rand = rng(Math.round(pts[0][0] * 73 + pts[0][1] * 151 + len * 31 + drop * 7));
     const puffs: { x: number; y: number; z: number; r: number; hop: number }[] = [];
     for (let s = 0; s <= len; s += 0.42) {
-      // where along the lip: the frame point at s (they are about 0.5 u apart)
-      const f = fr.reduce((best, p) => (Math.abs(p.s - s) < Math.abs(best.s - s) ? p : best), fr[0]);
-      const big = 1 + Math.floor(rand() * 2);
+      const f = frameAt(s), big = 1 + Math.floor(rand() * 2);
       for (let k = 0; k < big; k++) {
         const r = 0.42 + rand() * 0.55, o = R - 0.15 + rand() * 0.95, j = (rand() - 0.5) * 0.4;
         puffs.push({ x: f.x + f.nx * o - f.ny * j, z: f.y + f.ny * o + f.nx * j, y: bottom + r * (0.25 + rand() * 0.5), r, hop: 0 });
@@ -182,23 +239,29 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
         puffs.push({ x: f.x + f.nx * o - f.ny * j, z: f.y + f.ny * o + f.nx * j, y: bottom + 0.1, r: 0.09 + rand() * 0.1, hop: 0.7 + rand() * 1.5 });
       }
     }
-    const sphere = new THREE.IcosahedronGeometry(1, 2);
+    const sphere = new THREE.IcosahedronGeometry(1, 3);
     const pm = new THREE.MeshStandardMaterial({ color: WATER.foam, roughness: 0.85, metalness: 0, emissive: 0x9fb6b4, emissiveIntensity: 0.35 });
     pm.onBeforeCompile = (sh) => {
       sh.uniforms.fTime = time;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float fTime;\nattribute vec2 aPuff;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform float fTime;\nattribute vec2 aPuff;\nvarying float vUp;\n${WATER_GLSL}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           float ph = aPuff.x * 6.2831, hop = aPuff.y;
+          vUp = normalize(position).y;
           if (hop > 0.0) {            // a drop: thrown up, falling back, gone, again
             float k = fract(fTime * (0.55 + 0.3 * aPuff.x) + aPuff.x * 5.0);
             transformed *= 1.0 - 0.6 * k;
             transformed.y += (4.0 * k * (1.0 - k) * hop) / max(length(instanceMatrix[1].xyz), 1e-3);
-          } else {                    // a puff: swelling and sinking in place
+          } else {                    // a puff: lumpy like boiling foam, swelling and sinking in place
+            vec3 pn = normalize(position);
+            transformed += pn * (0.6 * (valueNoise(pn * 2.2 + vec3(aPuff.x * 9.0, fTime * 0.8, 0.0)) - 0.5) + 0.25 * (valueNoise(pn * 5.0 + vec3(0.0, fTime * 1.3, aPuff.x * 5.0)) - 0.5));
             transformed *= 0.82 + 0.18 * sin(fTime * (1.7 + aPuff.x) + ph);
             transformed.y += 0.22 * sin(fTime * (2.3 + 0.9 * aPuff.x) + ph * 1.7);
           }`);
+      // bluish where it turns down into the water, white on top
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n          diffuseColor.rgb *= mix(vec3(0.66, 0.82, 0.88), vec3(1.0), smoothstep(-0.6, 0.45, vUp));');
     };
-    pm.customProgramCacheKey = () => 'fall-puffs';
+    pm.customProgramCacheKey = () => 'fall-puffs-2';
     const im = new THREE.InstancedMesh(sphere, pm, puffs.length);
     const m4 = new THREE.Matrix4(), ap = new Float32Array(puffs.length * 2);
     puffs.forEach((p, i) => {
@@ -207,6 +270,59 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
     });
     sphere.setAttribute('aPuff', new THREE.InstancedBufferAttribute(ap, 2));
     im.instanceMatrix.needsUpdate = true; im.receiveShadow = true; im.frustumCulled = false;
+    g.add(im);
+  }
+
+  // ---- the mist: soft camera-facing spray rising off the foot and drifting out, fading as it goes ----
+  {
+    const n = Math.max(4, Math.round((len / 0.5) * 2 * FALL.mist * Math.min(1.5, 0.4 + drop / 10)));
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const ma = new Float32Array(n * 4);
+    const im = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({
+      uniforms: { fTime: time, fCol: { value: col(WATER.foam) }, fRise: { value: Math.min(3.5, 0.8 + drop * 0.25) } },
+      transparent: true, depthWrite: false,
+      vertexShader: /* glsl */ `
+        uniform float fTime, fRise;
+        attribute vec4 aMist;          // phase, size, drift out, rate
+        varying vec2 vUv;
+        varying float vA, vSeed;
+        void main() {
+          float k = fract(fTime * aMist.w + aMist.x);
+          vec3 base = instanceMatrix[3].xyz, out0 = normalize(instanceMatrix[0].xyz);   // where it starts, and out over the water
+          vec3 c = base + out0 * aMist.z * k + vec3(0.0, fRise * k, 0.0);
+          vec4 mv = viewMatrix * vec4(c, 1.0);
+          mv.xy += position.xy * aMist.y * (0.6 + 1.1 * k);
+          gl_Position = projectionMatrix * mv;
+          vUv = uv; vSeed = aMist.x * 17.0;
+          vA = smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.45, 1.0, k));
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float fTime;
+        uniform vec3 fCol;
+        varying vec2 vUv;
+        varying float vA, vSeed;
+        ${WATER_GLSL}
+        void main() {
+          vec2 p = vUv - 0.5;
+          float r = length(p) * 2.0;
+          float a = (1.0 - smoothstep(0.15, 1.0, r)) * vA * (0.6 + 0.4 * valueNoise(p * 4.0 + vec2(vSeed, fTime * 0.3)));
+          if (a < 0.005) discard;
+          gl_FragColor = vec4(fCol, a * 0.5);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }), n);
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) {
+      const f = frameAt(rand() * len), o = R + rand() * 0.8;
+      // the instance matrix carries where it starts (translation) and the way out (its x axis); billboarding ignores the rest
+      m4.set(f.nx, 0, 0, f.x + f.nx * o, 0, 1, 0, bottom + 0.2 + rand() * 0.5, f.ny, 0, 1, f.y + f.ny * o, 0, 0, 0, 1);
+      im.setMatrixAt(i, m4);
+      ma.set([rand(), 1.2 + rand() * 1.4, 0.6 + rand() * 2.2, 0.12 + rand() * 0.14], i * 4);
+    }
+    quad.setAttribute('aMist', new THREE.InstancedBufferAttribute(ma, 4));
+    im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.renderOrder = 3;
+    im.raycast = () => undefined;
     g.add(im);
   }
   return g;

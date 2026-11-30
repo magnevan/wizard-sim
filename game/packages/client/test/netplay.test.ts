@@ -27,8 +27,8 @@ describe('online co-op over the bus', () => {
     const { NetPlay } = await import('../src/net/netplay');
     const bus = hub();
     const wa = createWorld(1, 1), wb = createWorld(2, 1);
-    const a = new NetPlay(bus('aaaa'), wa, 'arena', () => {});
-    const b = new NetPlay(bus('bbbb'), wb, 'arena', () => {});
+    const a = new NetPlay(bus('aaaa'), wa, 'court', () => {});
+    const b = new NetPlay(bus('bbbb'), wb, 'court', () => {});
     a.host();
     vi.advanceTimersByTime(1600);
     b.join([...(b as unknown as { open: Map<string, unknown> }).open.keys()][0]);
@@ -64,7 +64,7 @@ describe('online co-op over the bus', () => {
     type Page = InstanceType<typeof NetPlay>;
     const bus = hub();
     const worlds = [createWorld(1, 1), createWorld(2, 1), createWorld(3, 1)];
-    const [a, b, c] = ['aaaa', 'bbbb', 'cccc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'arena', () => {}));
+    const [a, b, c] = ['aaaa', 'bbbb', 'cccc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'court', () => {}));
     a.host();
     vi.advanceTimersByTime(1600);
     const match = [...(b as unknown as { open: Map<string, unknown> }).open.keys()][0];
@@ -98,7 +98,7 @@ describe('online co-op over the bus', () => {
 
     // A new page sees the empty seat in the lobby (the coordinator announces it) and takes it.
     const wd = createWorld(9, 1);
-    const d = new NetPlay(bus('dddd'), wd, 'arena', () => {});
+    const d = new NetPlay(bus('dddd'), wd, 'court', () => {});
     play([[a, worlds[0]], [b, worlds[1]]], 500);
     expect((d as unknown as { open: Map<string, { rejoin?: boolean }> }).open.get(match)?.rejoin).toBe(true);
     d.join(match);
@@ -118,8 +118,8 @@ describe('online co-op over the bus', () => {
     const { findTunable, resetTuning, overrides, applyOverrides } = await import('@wizard-sim/sim');
     const bus = hub();
     const wa = createWorld(1, 1), wb = createWorld(2, 1);
-    const a = new NetPlay(bus('h'), wa, 'arena', () => {});
-    const b = new NetPlay(bus('j'), wb, 'arena', () => {});
+    const a = new NetPlay(bus('h'), wa, 'court', () => {});
+    const b = new NetPlay(bus('j'), wb, 'court', () => {});
     // Two pages in one process share the tuning tables, so each page's tuning is swapped in around its own steps.
     const own = new Map<unknown, Record<string, number>>();
     const swap = (p: unknown) => { resetTuning(); applyOverrides(own.get(p) ?? {}); };
@@ -221,7 +221,7 @@ describe('online co-op over the bus', () => {
     type Page = InstanceType<typeof NetPlay>;
     const bus = hub();
     const worlds = [createWorld(1, 1), createWorld(2, 1), createWorld(3, 1)];
-    const [a, b, c] = ['ka', 'kb', 'kc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'arena', () => {}));
+    const [a, b, c] = ['ka', 'kb', 'kc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'court', () => {}));
     a.host();
     vi.advanceTimersByTime(1600);
     const match = [...(b as unknown as { open: Map<string, unknown> }).open.keys()][0];
@@ -258,7 +258,7 @@ describe('online co-op over the bus', () => {
       fn(data, from);
       if (topic === 'nc' && (data as { t?: string }).t === 'welcome') d!.leave();
     });
-    d = new NetPlay(db, createWorld(9, 1), 'arena', () => {});
+    d = new NetPlay(db, createWorld(9, 1), 'court', () => {});
     play(ab, 400);
     d.join(match);
     await vi.waitFor(() => expect(d!.message).toBe('Left the match.'), { timeout: 5000 });

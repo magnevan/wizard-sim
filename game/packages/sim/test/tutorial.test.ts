@@ -23,10 +23,10 @@ const tagged = (w: World, tag: number) => { let n = 0; for (let i = 4; i < w.bod
 describe('tutorial', () => {
   it('only a tutorial world carries tutorial state; the golden replay is untouched', () => {
     expect(createWorld(1, 1).tut).toBeNull();
-    expect(createWorld(1, 1, { room: 'arena' }).tut).toBeNull();
+    expect(createWorld(1, 1, { room: 'practice' }).tut).toBeNull();
     expect(createWorld(1, 1, { room: 'survive' }).tut).toBeNull();
     expect(createWorld(1, 1, { room: 'tutorial' }).tut).not.toBeNull();
-    expect(buffers(createWorld(1, 1)).length).toBe(buffers(createWorld(1, 1, { room: 'arena' })).length);
+    expect(buffers(createWorld(1, 1)).length).toBe(buffers(createWorld(1, 1, { room: 'practice' })).length);
     expect(hex(runReplay(scriptedReplay(golden.ticks)).hash)).toBe(golden.hash);
   });
 

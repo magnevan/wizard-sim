@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
   STRUCT,
-  AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, elementId, hashWorld, quantize, spawnBody, step,
+  AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
 
@@ -124,9 +124,12 @@ describe('enemies', () => {
   });
 });
 
+/** Waves on the Sanctum's open floor (no dummies), wave 1's lull first. */
+const waves = (seed: number, players: number): World => { const w = createWorld(seed, players, { room: 'sanctum', dummies: false }); devWavesFromStart(w); return w; };
+
 describe('the wave director', () => {
   it('opens portals in the lull, sends the wave, and moves on when it is cleared', () => {
-    const w = createWorld(1, 1, { room: 'arena' });
+    const w = waves(1, 1);
     const d = new Driver(w);
     expect(w.enc.state[0]).toBe(PHASE_ENC.lull);
     d.tick({}, 2);
@@ -144,7 +147,7 @@ describe('the wave director', () => {
   });
 
   it('a downed wizard is out until the wave ends, then gets back up', () => {
-    const w = createWorld(1, 2, { room: 'arena' });
+    const w = waves(1, 2);
     const d = new Driver(w);
     d.tick({}, 8 * 60 + 5);
     w.bodies.hp[1] = -5;
@@ -157,8 +160,8 @@ describe('the wave director', () => {
     expect(w.bodies.hp[1]).toBeGreaterThan(0);
   });
 
-  it('an arena run is deterministic', () => {
-    const run = () => { const w = createWorld(9, 2, { room: 'arena' }); const d = new Driver(w).aimAt(5, 3); d.queue('fire'); d.tick({ buttons: BTN.force }, 60 * 20); return hashWorld(w); };
+  it('a wave run is deterministic', () => {
+    const run = () => { const w = waves(9, 2); const d = new Driver(w).aimAt(5, 3); d.queue('fire'); d.tick({ buttons: BTN.force }, 60 * 20); return hashWorld(w); };
     expect(run()).toBe(run());
   });
 });

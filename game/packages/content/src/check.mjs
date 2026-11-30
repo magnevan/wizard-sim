@@ -30,7 +30,7 @@ export const SIM = {
   /** N_ALTARS */
   altars: 3,
   /** The rooms the sim's code names (createWorld, the scenarios). */
-  rooms: ['sanctum', 'arena', 'survive', 'tutorial', 'academy', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice'],
+  rooms: ['sanctum', 'survive', 'tutorial', 'academy', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice'],
 };
 
 let validators = null;
@@ -124,7 +124,7 @@ function checkRoom(room, errors) {
   const R = room.id, hw = room.w / 2, hh = room.h / 2;
   if (room.altars.length !== 0 && room.altars.length !== SIM.altars) errors.push(`${R}: ${room.altars.length} altars; a room has none or exactly ${SIM.altars}`);
   if (room.id === 'survive' && room.altars.length !== SIM.altars) errors.push(`${R}: Survive needs ${SIM.altars} altars`);
-  if ((room.id === 'survive' || room.id === 'arena') && room.portals.length < 4) errors.push(`${R}: needs at least 4 portal spots (a wave opens up to 4)`);
+  if (room.id === 'survive' && room.portals.length < 4) errors.push(`${R}: needs at least 4 portal spots (a wave opens up to 4)`);
   const walls = [...room.rock, ...room.propRock];
   const gw = Math.round(room.w / CELL), gh = Math.round(room.h / CELL);
   const rockCell = (cx, cy) => isBlocked(room.terrain[cy]?.[cx]);

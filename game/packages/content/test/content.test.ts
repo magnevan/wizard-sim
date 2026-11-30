@@ -43,7 +43,7 @@ describe('content:check', () => {
 
   it('catches dangling references', () => {
     const s = scratch();
-    s.edit('world/Arena.ldtkl', (l) => { entitiesOf(l)[0].defUid = 999; });
+    s.edit('world/Survive.ldtkl', (l) => { entitiesOf(l)[0].defUid = 999; });
     s.edit('world/Sanctum.ldtkl', (l) => { terrainOf(l).intGridCsv[5] = 7; });
     const errs = s.check();
     expect(errs.some((e) => e.includes('entity definition 999'))).toBe(true);
@@ -59,21 +59,22 @@ describe('content:check', () => {
       const t = terrainOf(l);
       for (let cy = 28; cy <= 40; cy++) for (let cx = 0; cx <= 6; cx++) if (cx === 6 || cy === 28 || cy === 40) t.intGridCsv[cy * t.__cWid + cx] = 1;
     });
-    s.edit('world/Arena.ldtkl', (l) => {
+    s.edit('world/Sanctum.ldtkl', (l) => {
       const ents = entitiesOf(l);
       ents.splice(ents.findIndex((e: any) => e.__identifier === 'PlayerStart' && e.fieldInstances[0].__value === 3), 1);
     });
     const errs = s.check();
     expect(errs.some((e) => e.startsWith('survive: start 1') && e.includes('from the rock wall'))).toBe(true);
     expect(errs.some((e) => e.startsWith('survive: portal 0') && e.includes("can't be reached"))).toBe(true);
-    expect(errs).toContain('Arena: no PlayerStart for seat 3');
+    expect(errs).toContain('Sanctum: no PlayerStart for seat 3');
   });
 
   it('catches a portal moved away from its exact coordinates', () => {
     const s = scratch();
-    s.edit('world/Arena.ldtkl', (l) => {
-      const p = entitiesOf(l).find((e: any) => e.__identifier === 'Portal' && e.fieldInstances[0].__value !== null);
-      p.px[0] += 40;
+    s.edit('world/Survive.ldtkl', (l) => {
+      // no map keeps exact values now (the old Arena's computed ring did): give one portal an x it doesn't stand at
+      const p = entitiesOf(l).find((e: any) => e.__identifier === 'Portal');
+      p.fieldInstances.find((f: any) => f.__identifier === 'x').__value = 1000;
     });
     expect(s.check().some((e) => e.includes('clear them after moving it'))).toBe(true);
   });
@@ -151,7 +152,7 @@ describe('props', () => {
     expect(isPropWall(w, n)).toBe(true);
     expect(isPropWall(w, n + m)).toBe(false);
     expect(w.terrain.n).toBe(n + m);
-    expect(ROOMS.sanctum.props.length + ROOMS.arena.propRock.length + ROOMS.survive.propRock.length).toBe(0);
+    expect(ROOMS.sanctum.props.length + ROOMS.survive.propRock.length).toBe(0);
     const k = n, b = w.bodies;
     b.x[0] = (w.terrain.x1[k] + w.terrain.x2[k]) / 2; b.y[0] = w.terrain.y1[k] + 0.1;
     const before = b.y[0];

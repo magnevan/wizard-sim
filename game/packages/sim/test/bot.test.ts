@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { EV, KIND, PHASE_ENC, botInput, createWorld, hashWorld, newBotMemory, step } from '../src';
+import { EV, KIND, PHASE_ENC, botInput, createWorld, devWavesFromStart, hashWorld, newBotMemory, step } from '../src';
 
 function run(ticks: number, seed = 5) {
-  const w = createWorld(seed, 2, { room: 'arena' });
+  const w = createWorld(seed, 2, { room: 'sanctum', dummies: false });
+  devWavesFromStart(w);
   const mem = [newBotMemory(), newBotMemory()];
   let kills = 0;
   for (let t = 0; t < ticks; t++) {
@@ -12,7 +13,7 @@ function run(ticks: number, seed = 5) {
   return { w, kills };
 }
 
-describe('bot pilots in the Arena', () => {
+describe('bot pilots in waves (the Sanctum, no dummies)', () => {
   it('two bots clear the first wave', () => {
     const { w, kills } = run(60 * 45);
     expect(kills).toBeGreaterThanOrEqual(6);

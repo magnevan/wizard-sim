@@ -59,7 +59,7 @@ One-off scripts with no npm entry (run after `npm run build`; each prints its us
 
 Chrome records 2D canvas calls and rasterizes them later, so in a profile the cost of many small fills shows up in `drawImage` or `texSubImage2D`, not `fillRect`: count the calls. Three traps the spell-effects pass found (`docs/explorations/2026-11-14-performance-spell-effects.md`): a canvas that has been drawn from is copied whole by the next write that leaves any of it standing, so a reused scratch canvas is cleared whole (`clearRect` over all of it), not just the part used; a pattern or image drawn into these CPU canvases must itself be a CPU canvas (`X.canvas`), or each use reads it back from the GPU; a pattern fill pays off only on long spans, so small shapes keep 1x1 fills; and a field-sized canvas must not be its own texture that changes often (the scorch marks were, re-uploading megabytes a frame in the battery): lay the part in view into a view-sized canvas instead.
 
-**URL options** (`?room=arena&autoplay=1`, ...): every one is declared, with its help, in `packages/client/src/dev-options.ts`, and the Tune panel (F2) shows them all under **URL options** as controls that rewrite the address, so the panel and the URL set the same thing. A new option goes in that list (a test fails on code that reads the URL any other way, and on a script that loads the game with a key the list doesn't have). Artifact links carry no query string, so the `#anchor` picks the room as well: `#arena`, `#survive`, `#tutorial`, `#tutorial-7`, `#ally`, `#arena-ally`, `#yard`, `#battery`, `#terraces`. In the game the number keys switch rooms in place (`packages/client/src/scenarios.ts`). Characters are drawn live from their 3D models by default (`art/live3d.ts`; models: `tools/sprites-3d/export.sh`); the View group's `live3d`, `sprites`, `wizsprite` and `wizscale` options switch that off or resize the wizard.
+**URL options** (`?room=practice&ally=1`, ...): every one is declared, with its help, in `packages/client/src/dev-options.ts`, and the Tune panel (F2) shows them all under **URL options** as controls that rewrite the address, so the panel and the URL set the same thing. A new option goes in that list (a test fails on code that reads the URL any other way, and on a script that loads the game with a key the list doesn't have). Artifact links carry no query string, so the `#anchor` picks the room as well: `#survive`, `#tutorial`, `#tutorial-7`, `#ally`, `#yard`, `#battery`, `#terraces`. In the game the number keys switch rooms in place (`packages/client/src/scenarios.ts`). Characters are drawn live from their 3D models by default (`art/live3d.ts`; models: `tools/sprites-3d/export.sh`); the View group's `live3d`, `sprites`, `wizsprite` and `wizscale` options switch that off or resize the wizard.
 
 **Sound** (`packages/client/src/audio/`; `docs/explorations/2026-11-06-sound.md`): built the way spells are, each element a layer and each cast shape a structure (`recipes.ts`), with the variations in `variation.ts`. It's prepared in idle time after boot and starts on your first input, as browsers ask (making an AudioContext blocks the page for hundreds of ms, so it must not happen on that input); headless runs stay silent. `director.ts` turns sim events and state into sounds and holds the rollback rules: one-shots from shown steps only, late remote events after the replay, sustained sounds following the state. To add a sound, add a recipe, and a clip in `content/audio/bank.json` if it needs a recording; `content/audio/README.md` lists every source and licence. Rate them on the Sound Gallery (`tools/sound-gallery/`). A new room gets the hall reverb until it's listed in `ROOM_ENV`.
 
@@ -94,7 +94,7 @@ packages/
                rooms.gen.ts holds every room, generated from content/maps (npm run content:build; never edit it by hand)
     step.ts    step(world, inputs): one 60 Hz tick
     mode.ts    a mode's hooks (state, setup, press, director, late, runeMax, regen, pools, onSpawn); modes.ts the six modes
-               (sandbox, arena, survive, battery, tutorial, yard) and which room runs which; create.ts createWorld. step.ts and
+               (sandbox, survive, battery, tutorial, yard) and which room runs which; create.ts createWorld. step.ts and
                world.ts call the hooks and never ask which mode they're in: a new mode is a new Mode, not a branch
     spawn.ts   spawnEnemy, the one way every director puts an enemy in the world
     possess.ts possession, a core mechanic: a wizard inside a fixture can't walk or be hurt and casts the way the
@@ -105,7 +105,7 @@ packages/
     encounter.ts  encounters as data: a Script of steps (groups once / in a list / in a loop, hold, until, wait, tick,
                after, enter, next, end) that runScript walks, with the room's own hooks; partyIn (a Region) and
                openAtMarkers (Markers by tag). Scripts: the battery's lesson (battery-waves.ts LESSON) and Survive's run
-               (survive.ts SURVIVE_RUN: lull, wave, breather, pick, round again). The Arena's waves.ts is legacy and stays as it is
+               (survive.ts SURVIVE_RUN: lull, wave, breather, pick, round again). waves.ts, the older director, runs the Tune panel's waves in rooms without a script
     input.ts   PlayerInput: the 9-byte per-player, per-tick record (all that netcode will ever send)
     state.ts   snapshot / restore / hashWorld (FNV-1a over every state byte)
     replay.ts  record and run replays; script.ts is the scripted two-player golden run
@@ -113,7 +113,7 @@ packages/
     compile.ts rules descriptor -> a mechanical shape (beam, spray, wall, turret...); config.ts all the numbers
     cast.ts    runes, the queue and the cast state machine; effects.ts the shapes in the world, missiles, zones, surfaces
     hit.ts     what a hit does (damage, healing, statuses, wards, the wand, guards); walls.ts + structures.ts Shield and Sigil
-    archetypes.ts, enemies.ts, nav.ts, waves.ts   enemies, their steering and the Arena's wave director
+    archetypes.ts, enemies.ts, nav.ts, waves.ts   enemies, their steering and the Tune panel's wave director
     survive.ts the Survive mode: its waves, the altar pick, the run's end; power-ups are per-seat stacks in world.run
     tutorial.ts, tutorial-data.ts, tutorial-bot.ts   the tutorial's beats (state in world.tut), their pools and places, a bot
     hands.ts, guards.ts   your hands' moves with nothing queued: the weapons, and the eight guards
@@ -187,7 +187,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
 - **Enemies:**
   - six archetypes with telegraphs: goblin, brute, shieldbearer, archer, grabber, fire imp
   - steering around rock on flow fields
-  - the Arena's wave director with portals, lulls and breathers
+  - a wave director with portals, lulls and breathers (waves.ts; the Tune panel's waves)
   - downed wizards are out until the wave ends (in Survive, anyone can Rally them mid-wave)
   - every attack drawn in four beats: telegraph, strike, impact, recovery (client only, `art/enemy-attacks.ts`)
   - the tutorial's passive targets: the straw goblin and the bramble (rooted; only fire hurts it), flags in `archetypes.ts`
@@ -202,7 +202,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
 
 Campaign rooms so far: the drill yard (`#yard`) and the battery (`#battery`), the opening's beats 2 to 7, as blockouts. Sound is built (above). The rooms themselves are LDtk maps since 2026-11-06 (`content/README.md`; stage 1 of the map pipeline, `docs/explorations/2026-11-06-map-pipeline-stage-1.md`).
 
-`?room=arena` runs the waves. The default is the Sanctum, with three practice dummies.
+The Tune panel (F2) starts waves in a room that has none of its own; with no Portal entities they open on a default ring (`DEFAULT_PORTALS` in `waves.ts`, the old Arena room's, deleted 2026-11-30).
 
 **Survive** (`#survive`, `docs/explorations/2026-11-05-survive-mode.md`): a walled arena (gate funnels, cover, pillars: static rock that never breaks), endless waves (wave → 3 s breather → pick → 6 s lull), and between waves three altars with power-ups: each player stands on one for 0.75 s. When everyone is down, the run ends; Space starts a new one (an input, so it works online). Its state is `world.run`, which only a survive world has, so the other rooms' layout and the golden hash are untouched; `runeMax` / `regenOf` give per-seat rune max and regen (the config values outside Survive). Survive starts at 2 runes per element (Sigil 1) and refills every pool when a wave is cleared. Twelve power-ups are built: +1 to three (tap three element keys after stepping on it; `chooseElement`), Deep (element), Wellspring (+15 % R), +1 Shield and +1 Sigil, Bedrock, Pyre, Mirror charm, Clockwork (turrets bind no Sigil rune), Echo (until the next wave is cleared, every spell goes off again 0.4 s later, free), Glass heart, Lingering (what you place lasts 1.5× as long, 1.25× as wide) and Quickstep (a permanent +15 % Haste a stack); numbers in `PERKS`. Echo's pending repeats are state in `world.run` too (`echo*`). Any wizard can Rally a downed ally (stand by them for 3 s). `?room=survive&scene=rally` with a headless loop (the screenshot script) stages a rally; `scene=three` stages +1 to three half chosen. The tuning panel's Survive line restarts a run or gives P1 a power-up.
 

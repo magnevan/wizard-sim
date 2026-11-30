@@ -36,13 +36,6 @@ const SANDBOX: Mode = {
   director: (w) => tickWaves(w),
 };
 
-/** The Arena: wave after wave from its portals. */
-const ARENA_MODE: Mode = {
-  id: 'arena',
-  setup: (w) => lull(w),
-  director: (w) => tickWaves(w),
-};
-
 /** Survive: a run of waves, power-ups at the altars between them (survive.ts). */
 const SURVIVE: Mode = {
   id: 'survive',
@@ -170,10 +163,10 @@ const INFIRMARY_MODE: Mode = {
   reached: infirmaryReached,
 };
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, arena: ARENA_MODE, survive: SURVIVE, battery: BATTERY_MODE, tutorial: TUTORIAL, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, tutorial: TUTORIAL, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', academy: 'sandbox', terraces: 'sandbox', arena: 'arena', survive: 'survive', battery: 'battery', tutorial: 'tutorial', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox',
+  sanctum: 'sandbox', academy: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', tutorial: 'tutorial', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

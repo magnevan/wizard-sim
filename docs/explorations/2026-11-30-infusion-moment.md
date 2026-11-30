@@ -65,7 +65,7 @@ Questions: `r2-pick` which goes into the infirmary first, `r2-length` whether th
 ### Round 2: what the user said
 
 - "Looks pretty sweet." **`r2-pick` Combined** goes into the infirmary first.
-- The orbit should not "suddenly change direction once it gets close to you", and should already be entering in an orbit. Fixed the same day: the ball no longer flies in straight and then starts circling from a standstill. Both Orbit and Combined now follow one inward spiral (`inspiral`), which leaves heading in and curls into the circle as it closes.
+- The orbit should not "suddenly change direction once it gets close to you", and "it should be already entering at an orbit". Fixed the same day: the ball no longer flies in straight and then starts circling from a standstill. Both Orbit and Combined now follow one inward spiral (`inspiral`), which leaves heading in and curls into the circle as it closes.
 - `r2-length` fine. `r2-flavour` motes are enough: different motes per element can be tried, but colour alone is reasonably fine.
 - The sound is "terrible": the synthesised placeholders are out, and the infusion's sound is a later pass (the [sound direction](../presentation/sound.md)).
 

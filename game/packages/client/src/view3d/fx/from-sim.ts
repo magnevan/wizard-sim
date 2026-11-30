@@ -13,7 +13,7 @@ import type { HeightAt } from './decal';
 import { inDropXY, sprayDrop } from '../../spray-drop';
 
 
-/** Ticks a floor takes to fade at the end of its life (art/vfx.ts FLOOR_FADE: the last second). */
+/** Ticks a floor takes to fade at the end of its life (the last second). */
 export const FLOOR_FADE = 60;
 
 export type SprayKind = 'fire' | 'water' | 'cold' | 'scald';

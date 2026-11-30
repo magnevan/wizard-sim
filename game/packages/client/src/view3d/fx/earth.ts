@@ -1,11 +1,11 @@
 /**
- * The Earth family in 3D: the rock missile in flight and where it ends, built to the toon concepts the user picked on
- * 2026-11-25 (docs/reference/spell-concepts/earth/toon-rock-3.jpg; record: docs/explorations/2026-11-25-spell-concepts-tone.md).
+ * The Earth family in 3D: the rock missile in flight and where it ends, built to the toon concepts
+ * (docs/reference/spell-concepts/earth/toon-rock-3.jpg; record: docs/explorations/2026-11-25-spell-concepts-tone.md).
  * The impact is earth-impact.ts; the rock's mesh and stone rock-mesh.ts.
  *
  * In flight, from the back to the front:
  *
- * 1. **The dust wake**: one tube of dust along the rock's line back toward the staff, thickening and sinking behind it,
+ * 1. **The dust wake**: a short trail of dust along the rock's line behind it, thickening and sinking behind it,
  *    eroded by noise fixed in the world (dust-mesh.ts: no sprites), so it hangs where the rock passed and breaks into
  *    wisps as it ages. Ochre, darker than the court's floor, toon shaded.
  * 2. **Grit**: small stones dropping out of the wake to the floor.
@@ -220,7 +220,7 @@ export class EarthFx {
     if (!wk.mesh.visible) return;
     const x = r.x0 + r.vx * tt, z = r.z0 + r.vz * tt, u = wk.u;
     (u.uHead.value as THREE.Vector3).set(x, this.flightY(x, z, r.r), z); (u.uDir.value as THREE.Vector2).set(r.vx / sp, r.vz / sp);
-    // a short trail of dust behind the rock, not a tube back to the staff (the user: "reads like a textured tube")
+    // a short trail of dust behind the rock, not a tube back to the staff
     u.uLen.value = Math.min(sp * tt, 1.6 + 0.5 * r.n); u.uR.value = r.r * (0.9 + 0.08 * r.n); u.uSpeed.value = sp; u.uSince.value = since; u.uLife.value = life;
     u.uSeed.value = r.seed % 997; u.uSalt.value = (r.seed % 53) * 2.3; u.uClock.value = td - r.t0;
   }

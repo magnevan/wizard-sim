@@ -1,6 +1,6 @@
 /**
- * The Arcane beam in 3D, built to the crisp concept the user picked on 2026-11-25
- * (docs/reference/spell-concepts/arcane/crisp-beam-1.jpg: "the thinner version looks a bit more elegant"; record:
+ * The Arcane beam in 3D, built to the crisp concept, its thinner version
+ * (docs/reference/spell-concepts/arcane/crisp-beam-1.jpg; record:
  * docs/explorations/2026-11-25-spell-concepts-tone.md). A thin, straight line of violet-magenta energy from the staff to
  * where the sim's beam stops.
  *
@@ -16,14 +16,14 @@
  *    the core and the body a little (not beads: toon-beam-4 showed bulges turn a beam into a string of objects).
  * 7. **Flares**: a glow and a small four-point star at the staff; at five runes rings pulse off it.
  * 8. **Sparks** shed off the line's sides from three runes.
- * 9. **The impact**, where the beam is stopped (a body or a wall; none when it runs out in the air), in two variants the
- *    user will pick from motion (`ImpactLook`): `a`, restrained, a small bright splash and a few sparks; `b`, fuller, the
+ * 9. **The impact**, where the beam is stopped (a body or a wall; none when it runs out in the air), in two variants
+ *    (`ImpactLook`): `a`, restrained, a small bright splash and a few sparks; `b`, fuller, the
  *    concept's burst: a big four-point star with a second one turning inside it, rings pulsing out and a spray of sparks.
  * 10. **Light**: a spell light at the staff and one at the impact (fx/lights.ts), small.
  *
  * The line itself is the sim's at every frame, so it follows the aim as the caster turns; the sparks fly from where the
- * beam was when they were born (AimTrail), so a sweep leaves them behind. Runes (the spell's queue length, 1..5, as the
- * pixel game's beam tiers): a thicker line, more and faster surges, the halo from three, the white core from four, the
+ * beam was when they were born (AimTrail), so a sweep leaves them behind. Runes (the spell's queue length,
+ * 1..5): a thicker line, more and faster surges, the halo from three, the white core from four, the
  * staff's rings and a bigger impact at five. Every particle is a pure function of the clock and seeds.
  */
 import * as THREE from 'three';
@@ -76,7 +76,7 @@ export function arcaneBeams(w: World): BeamIn[] {
 
 // ---- the line -----------------------------------------------------------------------------------------------------
 
-/** The surges: spacing (u), speed (u/s) and length (u) at n runes; slower and softer than the pixel beam (art/kit.ts beamSurge) since round 3 (the user and Codex: racing white blocks read as beads). */
+/** The surges: spacing (u), speed (u/s) and length (u) at n runes; slow and soft, since racing white blocks read as beads. */
 const surgeOf = (n: number) => { const v = 16.5 + 2.25 * n; return { v, sp: 2.4, len: 1.5 + 0.15 * n }; };
 /** The body's and the core's half-widths (u) at n runes; the halo's reach and strength. A wizard is 2.7 u tall. */
 const widthOf = (n: number) => ({
@@ -192,10 +192,10 @@ uniform float uN, uImp;
 vec3 beamPt(vec4 A, float d) { vec2 dir = vec2(cos(A.z), sin(A.z)), g = A.xy + dir * d; return vec3(g.x, uLev.y, g.y); }
 `;
 
-/** Each layer's births a second and life (s), at n runes and impact variant (0 a, 1 b). */
 /** The beam's phases (phase.ts): it grows in 0.1 s, the beam itself goes out in 0.14 s, the plasma lingers 1.6 s as smoke. */
 const LIFE = { grow: 0.1, fall: 0.14, linger: 1.6 };
 
+/** Each layer's births a second and life (s), at n runes and impact variant (0 a, 1 b). */
 const RATE = {
   hit: (n: number, b: number) => (b ? 26 + 6 * n : 34 + 8 * n), hitLife: (b: number) => (b ? 0.42 : 0.32),
   shed: (n: number) => 8 + 6 * n, shedLife: 0.4,

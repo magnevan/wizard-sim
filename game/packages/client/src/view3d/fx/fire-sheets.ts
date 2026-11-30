@@ -1,20 +1,15 @@
 /**
- * Fire's painted sheets (Codex, the toon-volume round of 2026-11-25; prompts and originals beside them in
- * content/generated/fx/, made into game sheets by its prep.py):
+ * Fire's painted sheets (Codex; prompts and originals beside them in content/generated/fx/, made into game sheets by
+ * its prep.py):
  *
- * - `smoke`: 4 × 4 pale smoke puffs (a shape and its shading; the shader tints them dark).
- * - `cracks`: a tileable charred bed with glowing cracks, under the floor's flames.
- * - `licks`: 4 × 4 long flame tongues, base down: the spray's fast tongues (the study's "many small, fast elements").
- * - `rolls`: 4 × 4 painted rolling flame masses: the spray's puffs since round 8 (the user: "flames have no texture").
  * - `burn`: three flame flipbooks, 8 burn-out frames each (a fireball breaking into crackle, embers, haze): the spray's
- *   flames since round 10, after how Magicka 1 builds its own (docs/reference/magicka-fire/how-magicka-1-builds-it.md).
- * - `smokeburn`: a smoke puff thinning out over 4 frames, as one density channel.
+ *   flames, after how Magicka 1 builds its own (docs/reference/magicka-fire/how-magicka-1-builds-it.md).
+ * - `smokeburn`: a smoke puff thinning out over 4 frames, as one density channel: the spray's, the wave's and the floor's smoke.
+ * - `cracks`: a tileable charred bed with glowing cracks, under the floor's flames.
  * - `flow`: a tileable texture of flame tongues streaming upward, scrolled through the body mesh (fire-body.ts).
- * - `puff2`, `rise`, `impact`: Fire's take-2 parts (prep.py parts2): lopsided puffs breaking up from the inside, upright
- *   ground flames whose tips leave upward (the ring and the burst, fire-wave.ts), and a fire splash for impacts.
- *
- * The spray's body and the floor's flames are meshes now (fire-body.ts, fire-floor.ts), so of the flame sheets the sprite
- * builds drew from, fire-rolls, fire-wisps and fire-carpet stay on disk unused.
+ * - `smoke` (4 × 4 pale puffs), `licks` (4 × 4 long flame tongues), `rolls` (4 × 4 rolling flame masses) and `puff2`,
+ *   `rise`, `impact` (prep.py parts2: lopsided puffs, upright ground flames, a fire splash): loaded, drawn by nothing.
+ *   hack: #44
  *
  * They load as this module loads (a top-level await), so anything that imports the fire has them before its first
  * frame: a frozen shot never catches a flame without its picture. Outside a browser (tests) they stay null.

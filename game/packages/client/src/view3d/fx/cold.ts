@@ -1,6 +1,6 @@
 /**
- * The Cold family in 3D: the Frost ring (Cold, Area), built to the crisp concept the user picked on 2026-11-25
- * (docs/reference/spell-concepts/cold/crisp-nova-1.jpg, toned down: "it feels a bit intense"; record:
+ * The Cold family in 3D: the Frost ring (Cold, Area), built to the crisp concept
+ * (docs/reference/spell-concepts/cold/crisp-nova-1.jpg, toned down; record:
  * docs/explorations/2026-11-25-spell-concepts-tone.md, "The build: the Frost ring").
  *
  * A thin, glassy, serrated frost front that sweeps outward and shatters where it stops. From the floor up:
@@ -18,17 +18,15 @@
  *    veil at the edge, never puffs, never inside the ring.
  * 5. **Glints**: a few glassy slivers (8 + 3 a rune) thrown off as the teeth break; the only particles in it.
  *
- * Round 2 (the effects study, 2026-11-25; the user: "a blast wave in a snowy landscape") adds a wall of snow powder
- * riding over the teeth (LOOK_BLAST), snow puffs thrown with it, flakes settling after it, a flash at the caster, three
- * times the shards and a nearly opaque frost.
+ * Over the teeth rides a wall of snow powder, a blast wave in a snowy landscape (LOOK_BLAST), with snow puffs thrown
+ * with it, flakes settling after it and a flash at the caster.
  *
- * No layer is a cluster of sprites (the user's verdict on the first built fire, 2026-11-25).
+ * No layer is a cluster of sprites.
  *
  * Sizes and timing are the sim's: the radius from the burst event (SHAPES.novaRadius + novaPerRune a rune), the sim
- * hits the whole disc at once, and the front takes the pixel game's time to get there (art/novas.ts: 0.38 s for a
- * three-unit ring, a bigger ring slower in proportion, so the front always travels at the same speed). The front
- * follows a caster who walks, most of the way (0.8, as the pixel game's vfx.ts novaDepth); the rime stays where it was
- * cast.
+ * hits the whole disc at once, and the front reaches a three-unit ring in COLD.reach, a bigger ring slower in
+ * proportion (ring-shape.ts), so the front always travels at the same speed. The front follows a caster who walks,
+ * most of the way (RING.follow); the rime stays where it was cast.
  *
  * Stateless in the kit's sense: every frame is a function of the clock, the event and the caster's path, which is
  * kept per sim tick and cut back on a rewind, so rollback and the lab's frozen moments draw the same thing.
@@ -50,7 +48,7 @@ export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
 /** Is this imbue event (a `move` with text 'imbue') a pure Frost burst? Its element mask holds Cold alone. */
 export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.cold;
 
-/** How the front moves, in seconds and u (art/novas.ts cold(), in 3D units). */
+/** How the front moves, in seconds and u. */
 export const COLD = {
   /** Seconds the front takes to reach a three-unit ring; a ring of radius r takes stretch(r) times that. */
   reach: 0.32,
@@ -205,7 +203,7 @@ vec4 look0(vec2 p) {
 /**
  * The blast: a wall of snow powder racing out over the ice (a second ring band), its top a line of rolling billows,
  * leaning outward like a breaking wave, white on top and pale cyan in its shade, and eaten away by noise as it dies
- * (uFade 0..1): the user's "blast wave in a snowy landscape".
+ * (uFade 0..1).
  */
 const LOOK_BLAST = /* glsl */ `
 uniform float uClock, uFade, uGrow;

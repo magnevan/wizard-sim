@@ -1,7 +1,7 @@
 /**
  * The Fire spray's flames as burning gas (?spray=gas): the same ray-marched gas as the Fire wave, the patch and burning
- * bodies (fire-wave.ts, fire-floor.ts, body-burn.ts), in place of the painted flame puffs and their glow. Tried on the
- * flamethrower's close-out (2026-11-27), beside the flipbook, so the whole of Fire can be one material.
+ * bodies (fire-wave.ts, fire-floor.ts, body-burn.ts), in place of the painted flame puffs and their glow: an option
+ * beside the flipbook, so the whole of Fire can be one material.
  *
  * One box round the spray, each pixel marching through a density shaped like the sim's raindrop (dropW): a stream
  * narrow at the hands, swelling to the bulb, rounded at its end, flattened over the floor, rising a little as it burns

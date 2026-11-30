@@ -25,7 +25,7 @@ The opening is now a chain of eight stops: at each one you fix a machine and get
 ## How to work here
 
 - **Places start from purpose, then pictures.** What the place is for and what connects to what comes first (the [campaign workflow](../campaign/README.md)). Then Codex draws the concept, one level at a time (world, biome, region, area), each level drawn with its parent's image as reference. Codex runs need no OK first. Then comes an LDtk blockout, and its screenshots guide the art. Buildings are environment at real size, never props. See the [map pipeline](../explorations/2026-11-16-campaign-map-pipeline.md) and [the academy as environment](../explorations/2026-11-15-academy-as-environment.md).
-- `npm run check:battery` and `npm run check:yard` drive the rooms and take screenshots (`game/shots/battery/`).
+- `check:battery` and `check:yard` (pixel-game screenshots of the rooms) were deleted with the pixel game on 2026-11-30; the battery and the yard are sim only until they have 3D scenes.
 - `?at=<checkpoint>` starts the battery part-way, for example `?at=well-failing`.
 - Levels are written by `tools/segments/01-opening/battery-level.py` (the battery) and `python tools/place-plans/build.py <court-d|yard-d|inf-d>` (walk report, level, resolved scene, content build and check in one command; `yard-level.py` is superseded).
 - Kit layouts: `python tools/kit/compile.py <patch-a|patch-b> [out.json]` compiles `tools/kit/layouts/<name>.py` into `game/packages/client/src/lab/kit-<name>.json`, or stops on any error (warnings print); the greybox page is `game/packages/client/kit3d.html` (`?layout=patch-b`), shot with `npm run shot:lab` in `game/`. Meshy pieces are fitted to `kit.json` by `tools/kit/fit.py` (Blender).

@@ -1,5 +1,5 @@
 /**
- * The Sound Lab (dev server only: localhost:5187/?lab=fire). One element at a time, heard in the game
+ * The Sound Lab (dev server only: localhost:5187/?lab=fire#practice, on the 3D page by the practice dummies). One element at a time, heard in the game
  * with its visuals. Each moment is a spell cut into the parts being judged (a flamethrower's catch, roar and
  * cut-off), and each part has its own takes: switch them while it plays, and play the whole spell or just
  * that part. Nothing plays until you ask, so you can write in peace, and while nothing plays your hands are
@@ -112,12 +112,12 @@ const takeKeys = (el: string): string[] => (LABS[el]?.moments ?? []).flatMap((m)
 /** How many of a lab's takes are still waiting for a mark or a note. */
 export const toReview = (el: string, n: Notes): number => takeKeys(el).filter((k) => !reviewed(n, k)).length;
 
-/** The page's tabs, in order: every lab, then music and ambience (atmos.ts). */
-const TABS: readonly [string, string][] = [['life', 'Life'], ['shield', 'Shield'], ['cold', 'Frost'], ['arcane', 'Arcane'], ['lightning', 'Lightning'], ['sigil', 'Sigil'], ['fire', 'Fire'], ['infusion', 'Infusion'], ['atmos', 'Music and ambience']];
+/** The page's tabs, in order: every lab. */
+const TABS: readonly [string, string][] = [['life', 'Life'], ['shield', 'Shield'], ['cold', 'Frost'], ['arcane', 'Arcane'], ['lightning', 'Lightning'], ['sigil', 'Sigil'], ['fire', 'Fire'], ['infusion', 'Infusion']];
 /** The infusion's takes, kept as `infusion/<beat>/take<n>` (infusion-lab.ts). */
 const infusionKeys = (): string[] => INFUSION_CLIPS.flatMap(([b, n]) => Array.from({ length: n }, (_, i) => `infusion/${b}/take${i + 1}`));
-/** Where a tab's lab runs: the Infusion's on the 3D page at the freed well (its effect is 3D only), the rest on the pixel page. */
-const tabHref = (id: string): string => (id === 'infusion' ? '/index.html?lab=infusion&at=free#infirmary' : `/classic.html?lab=${id}${location.pathname.endsWith('classic.html') ? location.hash : ''}`);
+/** Where a tab's lab runs: the Infusion's at the freed well in the infirmary, the rest by the practice ground's dummies. */
+const tabHref = (id: string): string => (id === 'infusion' ? '/index.html?lab=infusion&at=free#infirmary' : `/index.html?lab=${id}#practice`);
 export const TABS_CSS = `.labtabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}.labtabs a{flex:0 0 auto;padding:3px 7px;border:1px solid #4a4257;border-radius:5px;
   color:#ece6d8;text-decoration:none;font-size:12px;background:#2a2535}.labtabs a.on{background:#d9772b;border-color:#f0a35e;color:#1b1209;font-weight:600}
 .labtabs a i{font-style:normal;margin-left:4px;padding:0 5px;border-radius:8px;background:#e0a23a;color:#1b1209;font-size:11px;font-weight:700}
@@ -125,19 +125,17 @@ export const TABS_CSS = `.labtabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0
 
 /**
  * One page for every lab: a tab each, with how many takes are still to review (amber) or a check when none are. A tab reloads the
- * page on that lab, keeping the room in the hash. `atmosLeft` is the Atmosphere Lab's own count, when known.
+ * page on that lab.
  */
-export function labTabs(parent: HTMLElement, current: string, n: Notes, atmosLeft?: number): HTMLElement {
+export function labTabs(parent: HTMLElement, current: string, n: Notes): HTMLElement {
   const row = document.createElement('div'); row.className = 'labtabs';
   for (const [id, label] of TABS) {
     const a = document.createElement('a'); a.textContent = label; a.href = tabHref(id);
     a.classList.toggle('on', id === current);
-    const left = id === 'atmos' ? atmosLeft : id === 'infusion' ? infusionKeys().filter((k) => !reviewed(n, k)).length : toReview(id, n);
-    if (left !== undefined) {
-      const badge = document.createElement(left ? 'i' : 'b'); badge.textContent = left ? String(left) : '✓';
-      badge.title = left ? `${left} takes to review` : 'Nothing left to review';
-      a.appendChild(badge);
-    }
+    const left = id === 'infusion' ? infusionKeys().filter((k) => !reviewed(n, k)).length : toReview(id, n);
+    const badge = document.createElement(left ? 'i' : 'b'); badge.textContent = left ? String(left) : '✓';
+    badge.title = left ? `${left} takes to review` : 'Nothing left to review';
+    a.appendChild(badge);
     row.appendChild(a);
   }
   parent.prepend(row);
@@ -145,7 +143,7 @@ export function labTabs(parent: HTMLElement, current: string, n: Notes, atmosLef
 }
 
 /** With no lab named, the first one with takes still to review (else Life). */
-export const firstToReview = (n: Notes): string => TABS.map(([id]) => id).find((id) => id !== 'atmos' && id !== 'infusion' && toReview(id, n) > 0) ?? 'life';
+export const firstToReview = (n: Notes): string => TABS.map(([id]) => id).find((id) => id !== 'infusion' && toReview(id, n) > 0) ?? 'life';
 
 /** Your wizard with no statuses: not burning, wet, frozen, stunned or chilled. */
 function calm(w: World): void {

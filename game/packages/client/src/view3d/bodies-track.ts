@@ -2,17 +2,16 @@
  * The cosmetic state the bodies' poses need beyond the sim's own (view3d/bodies.ts): how far each body has walked and
  * how fast, its steps when it turns on the spot, its hit flash, each seat's last weapon blow or cast and its combo,
  * the eased Force pose, each enemy's swing count and the time from its hit, and the deaths of the warband. Read from
- * the sim each step, never written back; turned into the same RigState the pixel view builds (view.ts rigState), so
- * art/live-pose.ts picks the same pose for both renderers.
+ * the sim each step, never written back; turned into the RigState art/live-pose.ts reads to pick a pose.
  *
- * A copy of what view.ts keeps for its bodies (its afterStep and rigState), without the pixel-only parts (the rigs'
- * rounded frame keys, walk phase, sway); view.ts's copy goes when the pixel view is deleted. No Pixi, no canvas.
+ * Started as a copy of the pixel view's body tracking (view.ts, deleted 2026-11-30: the notes below that cite it say
+ * where a number came from), without its pixel-only parts. No canvas.
  */
 import {
-  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, TUT_TAG, YTAG, elementName, heavyCharge,
+  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, elementName, heavyCharge,
   type World,
 } from '@wizard-sim/sim';
-import type { RigKind, RigState } from '../art/rigs';
+import type { RigKind, RigState } from '../art/rig-state';
 import { comboNext } from '../art/live-pose';
 import { attackK, hitT } from '../art/enemy-attacks';
 import { infusion } from '../art/infuse';
@@ -33,7 +32,7 @@ const AIM_REACH = 0.8, AIM_SIDE = 1.2;
 /** A warband body that died this step: the knock-down plays where it fell (bodies.ts), from its last rig state. */
 export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState }
 
-/** A fresh RigState (art/rigs.ts newRigState, without importing rigs.ts, which makes canvases as it loads). */
+/** A fresh RigState (art/rig-state.ts). */
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
@@ -47,14 +46,14 @@ export function rigOf(w: World, i: number): RigKind {
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
   if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
-  if (a === ARCH.straw && (w.tut?.tag[i] === TUT_TAG.sack || w.yard?.tag[i] === YTAG.sack)) return 'sack';
+  if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];
   if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier';
   return a === ARCH.brute ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
 }
 
 /**
- * The model a rig state is drawn with, or null for a body that has none yet (the imp, the tutorial's straw goblin,
+ * The model a rig state is drawn with, or null for a body that has none yet (the imp, the yard's straw goblin,
  * dummies, brambles, sacks, the yard's soldiers and students): as art/sprites.ts slugOf, without its switches.
  */
 export function modelOf(s: RigState): string | null {

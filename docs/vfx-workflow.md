@@ -23,9 +23,9 @@ Before any code, write a short spec for the effect. For a new or reworked effect
 
 When working from a reference image or clip, take it apart into these fields first. What Claude guesses about how a reference was made is a hypothesis to test, not a recipe.
 
-## 2. Build it in the VFX Lab
+## 2. Build it in the effects lab
 
-**The 3D effects have the VFX Studio** (2026-11-29, [VFX tooling](threads/vfx-tooling.md)): `npm run studio` in `game/` starts the lab server (if it isn't up) and opens `http://localhost:5199/cast3d.html?studio=1&spell=water,water,water/force` in the browser. `npm run fx-serve` does the same without opening it, and prints the address. The server runs without live reload, so reload the page after a code change. The cast loops on the left. The panel on the right has:
+Build with the game's own code, not in a separate copy. **The 3D effects lab** (`cast3d.html`) casts any spell through the real sim and the 3D view, and has the **VFX Studio** (2026-11-29, [VFX tooling](threads/vfx-tooling.md)): `npm run studio` in `game/` starts the lab server (if it isn't up) and opens `http://localhost:5199/cast3d.html?studio=1&spell=water,water,water/force` in the browser. `npm run fx-serve` does the same without opening it, and prints the address. The server runs without live reload, so reload the page after a code change. The cast loops on the left. The panel on the right has:
 - **Cast:** pick the spell with rune buttons (a rune chip "fire ×" removes it) and cast buttons (force, tap, area, place, self, weapon, drag), or from the presets. The recipe text shows the result and can be edited. Scene, view, sweep, move, hit shapes and undying are here too. Every change applies live, with no reload.
 - **Time:** play or pause (Space), speed down to 0.1×, a frame at a time (← →), a scrubber, jump buttons, loop. The spell is cast once per loop. "Hold" sets how long a held cast's button stays down: as the demo, 0.5 to 5 s, or forever for a channel's steady state (no loop end: the clock runs on, kept as `?hold=forever`). Otherwise the loop is the hold plus 2.5 s.
 - **Floor:** the game's grounds (paving, cobble, plaza, road, lawn, dirt, sand, rock, deck) or a flat grey, dark or light, switched live. It's kept as `?floor=`, which works on any `cast3d.html` page and as `--floor` / `;floor=` on `fx-sheet`.
@@ -35,19 +35,9 @@ When working from a reference image or clip, take it apart into these fields fir
 - **Check:** grayscale, squint (blurred), and the draw counts.
 - **Send to Claude:** a note with the frame, the knobs, the layers and the moment, written to `game/shots/studio/<time>.json` and `.png`. Claude reads the newest when told "read my studio note".
 
-The rest of this section is the pixel game's VFX Lab.
+The pixel game's VFX Lab (`vfx-lab.html`) was retired with it on 2026-11-30; the crowd scenes `cast3d` borrows still live in `src/lab/vfx-lab/scenes.ts`, and its knob panel in `lab/vfx-lab/knob-panel.ts`.
 
-Build with the game's own code, not in a separate copy. The VFX Lab (`/vfx-lab.html` on the dev server, `npm run dev` in `game/`) casts any spell through the real sim and view; its URL options are listed at the top of `game/packages/client/src/lab/vfx-lab/main.ts`. For example:
-
-- `vfx-lab.html?spell=fire,fire,fire&scene=crowd`: loops the cast live.
-- `&t=0.5`: freezes 0.5 s after the cast (negative times show the wind-up).
-- `&grid=runes&ns=1,3,5`: the same spell at one, three and five runes side by side.
-- `&spells=water;fire;cold`: a row per spell; `&times=0.1,0.3,0.6,1`: a film strip of one spell.
-- `&hit=1`: the sim's hit shapes dotted over the stage (spray cones, beam lines, missiles, zones, area rings): check an effect against where it hurts. `&sweep=1` swings the aim, `&move=1` walks the caster.
-- Conjured weapons: `&spells=sigil,earth,fire/weapon;sigil,arcane,fire/weapon&scene=weapon&focus=1&then=strike`: a row per weapon, each conjured, held, then swung over and over (`then=` takes any hands move: strike, heavy, special, channel, retreat, block; per row as `sigil,earth,fire/weapon>heavy`). t = 0 is the conjure; the button goes down at t = 1/3 s and again every 1.6 s. `&focus=1` crops each panel to a 64 art px box round the caster, scaled up (`&focus=80` for a bigger box).
-- `scene=` `empty`, `crowd`, `dark`, `coop` (four wizards; `others=` sets their spells), `ally` or `weapon` (the caster turned three-quarters to the camera, a dummy in reach). Scenes are data in `src/lab/vfx-lab/scenes.ts`; add one when an effect needs another context.
-
-Judge it in more than the empty scene: at least `crowd`, and `coop` for anything that fills the screen.
+Judge it in more than an empty scene: with a crowd, and with co-op allies for anything that fills the screen.
 
 ## 3. Check it before the user sees it
 
@@ -56,13 +46,7 @@ Judge it in more than the empty scene: at least `crowd`, and `coop` for anything
 - **Numbers on any job:** `--metrics`. Body coverage, ground marks, value and contrast, the colour the effect adds, the silhouette, motion in the middle, timing and pops, cost. Their meanings are at the top of `scripts/fx-measure.mjs`.
 - **Variants:** `--sweep "3d.spray.water.sheet.foam=0:2:3"`, or several jobs with their own `;knobs=` and `--compare`. You get the variants in one sheet and their numbers side by side.
 
-The numbers point at changes; the frames decide. The pixel game's way follows.
-
-Render a contact sheet and difference frames across the effect's life at one, three and five runes, and read them:
-
-    npm run vfx-sheet -- --page vfx-lab.html --query "spell=fire,fire,fire&scene=crowd&bar=0" --from 0 --to 1.2 --frames 12 --cols 4 --out shots/vfx/fire
-
-The viewport grows to the page, so every row of a tall `spells=` lands in the sheet. It runs headless Chrome on the machine's GPU (`--gl gpu`, the default), so the live 3D models (the wizard, its weapons and their infusions) are drawn as in the game; `--gl soft` is SwiftShader, where `live3d.ts` declines and the baked sheets and 2D weapons stand in, which is how the checks run and how CI would. Judge anything on a 3D body with the GPU. It writes `sheet.png` (the frames), `diff.png` (new pixels in colour, vanished ones in magenta: what moved) and `metrics.json`. In the lab, trust the lab's own numbers (`particles`, `fxLive`, `vfxMs`) over the pixel count, which counts the floor too. Frames 0.03 to 0.06 s apart show particles travelling; wider gaps only show churn. Then go through the rubric below and write down the single biggest problem.
+The numbers point at changes; the frames decide. Read the frames across the effect's life at one, three and five runes, then go through the rubric below and write down the single biggest problem. (The pixel game's `vfx-sheet` contact sheets went with it on 2026-11-30.)
 
 ## Draft and promote
 
@@ -102,8 +86,8 @@ What has worked, to keep: the frost spray after its redesign ("perfect, no notes
 
 ## Where things live
 
-- The effect code: `game/packages/client/src/art/` (`vfx.ts` and the files it imports).
-- Knobs: `art/fx-knobs.ts` declares live-tunable look parameters (the sprays' `spray.water|fire|cold.*`, `nova.all.speed`); the knob panel (`lab/vfx-lab/knob-panel.ts`, in the VFX Lab's Knobs section) has a slider for each, and its Save writes `art/fx-knobs.json` through the dev server. Commit that file to keep the values; defaults in the code draw the look as it was.
+- The effect code: `game/packages/client/src/view3d/fx/` (`view3d/spells3d.ts` routes each spell to its effect).
+- Knobs: `art/fx-knobs.ts` declares live-tunable look parameters; the knob panel (`lab/vfx-lab/knob-panel.ts`, in the Studio's Knobs section) has a slider for each, and its Save writes `art/fx-knobs.json` through the dev server. Commit that file to keep the values; defaults in the code draw the look as it was.
 - Knobs in 3D (2026-11-29, [VFX tooling](threads/vfx-tooling.md)): `view3d/fx/knobs3d.ts` binds knobs to shader uniforms (`knobUniforms('3d.spray.water.sheet', { uKFoam: [1, {...}] })`), so a change redraws without a recompile; ids start with `3d.`. Draw a variant without touching the code: `npm run fx-sheet -- "<recipe>" --knobs 3d.spray.water.sheet.foam=1.4` (or `;knobs=` per job, `?knobs=id:v` on `cast3d.html`); in the page, `window.__knobs.list()` names them and `__setKnobs({ id: v })` redraws a frozen frame. The Water spray is the first effect with them.
-- The emitter: `emit()` in `art/util.ts` (stateless: the same time and seed always give the same particles).
+- The pixel game's emitter, `emit()` in `art/util.ts` (stateless: the same time and seed always give the same particles), is still there; the 3D particles are `view3d/fx/particles.ts`.
 - The old gallery (retired 2026-11-22): `docs/archive/spell-vfx-gallery.md`; its ratings stay in its artifact db.

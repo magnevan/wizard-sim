@@ -2,7 +2,7 @@
 
 Read `game/README.md` first: commands, layout and the determinism rules.
 
-- Work from `game/`. Exception: draft rounds of a spell effect (only `view3d/fx/`, the labs and knob values, while the user hasn't kept it yet) need only `npx tsc -p packages/client`; the checks below run when it's promoted (`docs/vfx-workflow.md`, Draft and promote). Otherwise, before calling a change done, run `npm run check`. If the change touches the client or the sim, also run `npm run check:browser`; if it touches netcode, the lobby or input, `npm run check:net` (and `check:webrtc` for the WebRTC bus), plus `check:net3d` for the 3D game. The pixel checks load `classic.html`; the deployed `index.html` is the 3D game. Take a screenshot with `npm run shot` after client changes, and look at it.
+- Work from `game/`. Exception: draft rounds of a spell effect (only `view3d/fx/`, the labs and knob values, while the user hasn't kept it yet) need only `npx tsc -p packages/client`; the checks below run when it's promoted (`docs/vfx-workflow.md`, Draft and promote). Otherwise, before calling a change done, run `npm run check`. If the change touches the client or the sim, also run `npm run check:browser`; if it touches netcode, the lobby or input, `npm run check:net` (and `check:webrtc` for the WebRTC bus; both run on the real GPU). Take a screenshot with `npm run shot:3d` after client changes, and look at it.
 - The sim (`packages/sim`) must stay pure. If `purity.test.ts` fails, fix the code; don't loosen the test unless the user agrees. Everything gameplay-related goes in `buffers()`.
 - The golden hash changes only on purpose. Re-record it in `packages/sim/test/golden.json` and say why in your reply and in the commit.
 - The spell rules' source of truth is still `tools/spell-atlas/rules-c.js`. After changing it, run the Atlas audits and then `npm run sync-rules`.
@@ -22,7 +22,7 @@ Code rules from the 2026-11-12 audit (each one caught a real bug):
 - **Credit:** every `ignite` / hit names its real source (the caster or attacker), never `b.burnSrc[target]`.
 - **Removing or renaming a config field:** grep its dotted id in `tuning.ts` HELP and in the client (a test covers the tuning part).
 - **Client async:** after every `await` in `net/` and in asset loads, re-check that the match, session or load ticket is still current before acting; every `bus.on` is unsubscribed or gated on "still current". Each reset path bumps the ticket.
-- **Art helpers:** before adding a helper or palette to `art/*`, grep `art/kit.ts`, `art/px.ts` and `art/util.ts`; one definition each. Imports go at the top, one line per module.
+- **Art helpers:** before adding a helper or palette to `art/*`, grep `art/px.ts` and `art/util.ts`; one definition each. Imports go at the top, one line per module.
 - **Tests:** fuzz and property tests collect failures and assert once, and stay under 5 s alone, so full runs don't time out under load. When a timing-sensitive check fails (`check:net`), run it on the base commit before calling it a regression, and say so.
 - **Docblocks** sit on the declaration they describe; never two `/** */` blocks in a row.
 - Prefer porting from `prototypes/01-skeleton` (input buffer, gamepad, flow fields, wave director) over rewriting, but convert its object state to typed arrays as you port.

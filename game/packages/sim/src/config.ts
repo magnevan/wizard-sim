@@ -510,7 +510,7 @@ export const ARMS = {
   /**
    * The imbue: each non-Life rune in a heal adds blessRate resistance (times the hit's scale: a second of a heal channel
    * adds it once) to its guard's strengths, and it decays blessDecay of itself a second (half-life ~7 s: it lingers).
-   * Measured (tools/probe-imbue.txt): against 10 damage a second, one Fire in a ring beats a second Life from about 40 %
+   * Measured (2026-11-11 spell-audit probe, since removed): against 10 damage a second, one Fire in a ring beats a second Life from about 40 %
    * fire damage up, and is worth ~2.7 Life runes against all-fire; under heavy pressure from ~25 %, light from ~65 %.
    */
   blessRate: 0.75, blessDecay: 0.1,

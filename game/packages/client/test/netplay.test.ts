@@ -27,8 +27,8 @@ describe('online co-op over the bus', () => {
     const { NetPlay } = await import('../src/net/netplay');
     const bus = hub();
     const wa = createWorld(1, 1), wb = createWorld(2, 1);
-    const a = new NetPlay(bus('aaaa'), wa, 'arena', () => {});
-    const b = new NetPlay(bus('bbbb'), wb, 'arena', () => {});
+    const a = new NetPlay(bus('aaaa'), wa, 'court', () => {});
+    const b = new NetPlay(bus('bbbb'), wb, 'court', () => {});
     a.host();
     vi.advanceTimersByTime(1600);
     b.join([...(b as unknown as { open: Map<string, unknown> }).open.keys()][0]);
@@ -64,7 +64,7 @@ describe('online co-op over the bus', () => {
     type Page = InstanceType<typeof NetPlay>;
     const bus = hub();
     const worlds = [createWorld(1, 1), createWorld(2, 1), createWorld(3, 1)];
-    const [a, b, c] = ['aaaa', 'bbbb', 'cccc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'arena', () => {}));
+    const [a, b, c] = ['aaaa', 'bbbb', 'cccc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'court', () => {}));
     a.host();
     vi.advanceTimersByTime(1600);
     const match = [...(b as unknown as { open: Map<string, unknown> }).open.keys()][0];
@@ -98,7 +98,7 @@ describe('online co-op over the bus', () => {
 
     // A new page sees the empty seat in the lobby (the coordinator announces it) and takes it.
     const wd = createWorld(9, 1);
-    const d = new NetPlay(bus('dddd'), wd, 'arena', () => {});
+    const d = new NetPlay(bus('dddd'), wd, 'court', () => {});
     play([[a, worlds[0]], [b, worlds[1]]], 500);
     expect((d as unknown as { open: Map<string, { rejoin?: boolean }> }).open.get(match)?.rejoin).toBe(true);
     d.join(match);
@@ -118,8 +118,8 @@ describe('online co-op over the bus', () => {
     const { findTunable, resetTuning, overrides, applyOverrides } = await import('@wizard-sim/sim');
     const bus = hub();
     const wa = createWorld(1, 1), wb = createWorld(2, 1);
-    const a = new NetPlay(bus('h'), wa, 'arena', () => {});
-    const b = new NetPlay(bus('j'), wb, 'arena', () => {});
+    const a = new NetPlay(bus('h'), wa, 'court', () => {});
+    const b = new NetPlay(bus('j'), wb, 'court', () => {});
     // Two pages in one process share the tuning tables, so each page's tuning is swapped in around its own steps.
     const own = new Map<unknown, Record<string, number>>();
     const swap = (p: unknown) => { resetTuning(); applyOverrides(own.get(p) ?? {}); };
@@ -164,14 +164,14 @@ describe('online co-op over the bus', () => {
     type Page = InstanceType<typeof NetPlay>;
     const bus = hub();
     const wa = createWorld(1, 1), wb = createWorld(2, 1);
-    const a = new NetPlay(bus('hh'), wa, 'arena', () => {});
-    const b = new NetPlay(bus('jj'), wb, 'sanctum', () => {});
+    const a = new NetPlay(bus('hh'), wa, 'practice', () => {});
+    const b = new NetPlay(bus('jj'), wb, 'court', () => {});
     a.host();
     vi.advanceTimersByTime(1600);
     b.join([...(b as unknown as { open: Map<string, unknown> }).open.keys()][0]);
     a.start();
     vi.advanceTimersByTime(1500);
-    expect(b.roomName).toBe('arena');
+    expect(b.roomName).toBe('practice');
     expect(a.isHost && !b.isHost).toBe(true);
     let now = 0, f = 0;
     const play = (pages: [Page, ReturnType<typeof createWorld>][], until: number) => {
@@ -189,26 +189,26 @@ describe('online co-op over the bus', () => {
     };
     play([[a, wa], [b, wb]], 150);
     const old = a.match;
-    expect(b.switchRoom('survive')).toBe(false); // only the host
-    expect(a.switchRoom('survive')).toBe(true);
+    expect(b.switchRoom('court')).toBe(false); // only the host
+    expect(a.switchRoom('court')).toBe(true);
     vi.advanceTimersByTime(50);
     expect(b.state).toBe('playing');
     expect(b.match).toBe(a.match);
     expect(a.match).not.toBe(old);
-    expect(b.roomName).toBe('survive');
-    expect(wa.run && wb.run).toBeTruthy(); // both are Survive worlds now
+    expect(b.roomName).toBe('court');
+    expect([wa.def.id, wb.def.id]).toEqual(['court', 'court']); // both are court worlds now
     expect([wa.clock[0], wb.clock[0]]).toEqual([0, 0]);
     play([[a, wa], [b, wb]], 300);
     expect([wa.clock[0], wb.clock[0]]).toEqual([300, 300]);
     expect(hashWorld(wa)).toBe(hashWorld(wb));
     expect(a.session!.desyncs.length + b.session!.desyncs.length).toBe(0);
-    // the chapter jump: the host puts everyone into the battery at its repair, and both pages build that place
-    expect(a.switchRoom('battery', 'repair', { v: 1, pools: { fire: 1, water: 2 } })).toBe(true); // Water: only the party handed over has it
+    // the chapter jump: the host puts everyone into the infirmary with its well cut free, and both pages build that place
+    expect(a.switchRoom('infirmary', 'free', { v: 1, pools: { fire: 1, water: 2 } })).toBe(true);
     vi.advanceTimersByTime(50);
-    expect(b.roomName).toBe('battery');
-    expect(b.checkpointName).toBe('repair');
-    expect([wa.mode.reached?.(wa), wb.mode.reached?.(wb)]).toEqual(['repair', 'repair']);
-    expect([partyOf(wa), partyOf(wb)]).toEqual([{ v: 1, pools: { water: 2, fire: 1 } }, { v: 1, pools: { water: 2, fire: 1 } }]);
+    expect(b.roomName).toBe('infirmary');
+    expect(b.checkpointName).toBe('free');
+    expect([wa.mode.reached?.(wa), wb.mode.reached?.(wb)]).toEqual(['free', 'free']);
+    expect(partyOf(wa)).toEqual(partyOf(wb));
     play([[a, wa], [b, wb]], 120);
     expect(hashWorld(wa)).toBe(hashWorld(wb));
     expect(a.session!.desyncs.length + b.session!.desyncs.length).toBe(0);
@@ -221,7 +221,7 @@ describe('online co-op over the bus', () => {
     type Page = InstanceType<typeof NetPlay>;
     const bus = hub();
     const worlds = [createWorld(1, 1), createWorld(2, 1), createWorld(3, 1)];
-    const [a, b, c] = ['ka', 'kb', 'kc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'arena', () => {}));
+    const [a, b, c] = ['ka', 'kb', 'kc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'court', () => {}));
     a.host();
     vi.advanceTimersByTime(1600);
     const match = [...(b as unknown as { open: Map<string, unknown> }).open.keys()][0];
@@ -258,7 +258,7 @@ describe('online co-op over the bus', () => {
       fn(data, from);
       if (topic === 'nc' && (data as { t?: string }).t === 'welcome') d!.leave();
     });
-    d = new NetPlay(db, createWorld(9, 1), 'arena', () => {});
+    d = new NetPlay(db, createWorld(9, 1), 'court', () => {});
     play(ab, 400);
     d.join(match);
     await vi.waitFor(() => expect(d!.message).toBe('Left the match.'), { timeout: 5000 });

@@ -8,7 +8,7 @@
  * 2. Time to kill each archetype, from the measured damage per second, both burst (pools full)
  *    and sustained (limited by rune regen).
  * 3. Enemies: how fast each archetype kills a wizard who just stands there.
- * 4. Waves: two bot pilots in the Arena for 5 minutes under the current numbers and a few
+ * 4. Waves: two bot pilots in waves on the Sanctum's open floor (no dummies) for 5 minutes under the current numbers and a few
  *    alternatives, to see which knobs move survival the most.
  * 5. Survive, solo: one bot (its spells are 1-2 runes) through Survive's first waves from 2-rune
  *    pools, over a few seeds. The bot doesn't path round the keep's walls, so it is set on its
@@ -20,7 +20,7 @@ import { expect, it } from 'vitest';
 import { ringBtn } from './ring';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, RHYTHM, RUNES, applyOverrides, botInput, compile, createWorld, elementId, newBotMemory,
+  ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, RHYTHM, RUNES, applyOverrides, botInput, compile, createWorld, devWavesFromStart, elementId, newBotMemory,
   quantize, resetTuning, step, type PlayerInput, type World,
 } from '../packages/sim/src';
 
@@ -88,10 +88,11 @@ function spells(): Measure[] {
   });
 }
 
-/** Two bots in the Arena for `seconds`, under `tuning`. */
-function arenaOnce(tuning: Record<string, number>, shift: number, seconds: number) {
+/** Two bots in waves on the Sanctum's open floor for `seconds`, under `tuning` (the old Arena room, bit for bit). */
+function wavesOnce(tuning: Record<string, number>, shift: number, seconds: number) {
   resetTuning(); applyOverrides(tuning);
-  const w = createWorld(5, 2, { room: 'arena' });
+  const w = createWorld(5, 2, { room: 'sanctum', dummies: false });
+  devWavesFromStart(w);
   w.bodies.x[0] += shift; w.bodies.x[1] -= shift * 0.7; w.bodies.y[1] += shift * 0.5;
   const mem = [newBotMemory(), newBotMemory()];
   let kills = 0, downs = 0, wipes = 0, dmgTaken = 0;
@@ -114,8 +115,8 @@ function arenaOnce(tuning: Record<string, number>, shift: number, seconds: numbe
 }
 
 /** Four runs from slightly different start spots: mean and range of waves cleared. */
-function arena(tuning: Record<string, number>, seconds = 300) {
-  const runs = [0, 0.37, 0.81, 1.23].map((sh) => arenaOnce(tuning, sh, seconds));
+function waveRuns(tuning: Record<string, number>, seconds = 300) {
+  const runs = [0, 0.37, 0.81, 1.23].map((sh) => wavesOnce(tuning, sh, seconds));
   const mean = (f: (r: (typeof runs)[0]) => number) => Math.round((runs.reduce((a, r) => a + f(r), 0) / runs.length) * 10) / 10;
   return {
     cleared: mean((r) => r.cleared), clearedMin: Math.min(...runs.map((r) => r.cleared)), clearedMax: Math.max(...runs.map((r) => r.cleared)),
@@ -167,7 +168,7 @@ it('balance report', () => {
     ['enemies 1.5x tougher', Object.fromEntries(ARCHETYPES.filter((a) => a.id !== 'none').map((a) => [`enemy.${a.id}.hp`, a.hp * 1.5]))],
     ['heavier casts (windup x2)', { 'rhythm.windup': RHYTHM.windup * 2, 'rhythm.windupPerRune': RHYTHM.windupPerRune * 2 }],
   ];
-  const waves = variants.map(([name, t]) => ({ name, ...arena(t) }));
+  const waves = variants.map(([name, t]) => ({ name, ...waveRuns(t) }));
   resetTuning();
   const survive = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => surviveSolo(seed));
   const report = { generated: 'npm run balance', regen: RUNES.regen, floor: RUNES.floor, max: RUNES.max, surviveStart: RUNES.surviveStart, spells: spellRows, ttk, threat, waves, survive };

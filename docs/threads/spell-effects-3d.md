@@ -18,10 +18,9 @@ To set the tone, four pieces were taken from Codex concept art the user picked t
 - a `draw<Element>` switch per piece in `standins.ts` puts the stand-in back.
 
 **The tools.**
-- `cast3d.html` is the 3D VFX Lab: the real sim at the game camera, with `spell=`, `form=`, `n=`, `t=`, `view=`, `hit=1`, `sweep=1`, `move=1`, `undying=1`, `impact=`, `clip=1` and `standins=all`. `fx3d.html` is the older fire lab.
-- `npm run compare:fx` (`scripts/fx-compare.mjs`): each of the four in the pixel and the 3D lab at the same moments, and how much of it moves, into `shots/port-3d/study/`.
+- `cast3d.html` is the 3D VFX Lab: the real sim at the game camera, with `spell=`, `form=`, `n=`, `t=`, `view=`, `hit=1`, `sweep=1`, `move=1`, `undying=1`, `impact=`, `clip=1` and `standins=all`. (The older fire lab `fx3d.html` and `compare:fx`, the pixel-against-3D comparison, were deleted with the pixel game on 2026-11-30.)
 - Clips and shots: `npm run clip:fx` (any lab URL to MP4 on a virtual clock), `shot:arcane3d`, `clip:cold3d`, `shot:earth3d`, `shot:cast3d`.
-- The pixel game's own effects stay in `vfx-lab.html` and `art/`, for comparison.
+- The pixel game's own effects (`vfx-lab.html`, `art/`) were deleted on 2026-11-30; git history has them, and the old clips and sheets on the review pages stay for comparison.
 
 ## The user's verdicts (2026-11-25, verbatim)
 
@@ -47,7 +46,7 @@ The [study](../explorations/2026-11-25-spell-effects-study.md) tested these agai
 - **Machine budget:** the user's machine maxed out with four agents rendering clips at once (2026-11-25), and one agent's server was stopped for low memory. Run at most two heavy agents (dev servers, Chrome, clips) at a time.
 - **The review page is [Spell Effects Review](https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT)** (`tools/spell-fx-review/`, from 2026-11-26): one round per page, a new round appended to `rounds.js`; answers `<round>-<item>` in its db `answers`. Read it before each round. The Court in 3D holds rounds 1 to 16.
 - **Draft rounds, then promote** (2026-11-29; the rule is in [vfx-workflow.md](../vfx-workflow.md#draft-and-promote)): while an effect is iterated, no full checks, clips or per-round commits; frames from `fx-sheet`, knob variants with `--knobs`. The user reviews the end of a draft live in the lab (the Studio once it's built, [VFX tooling](vfx-tooling.md)). Clips and a round on the review page come with the promotion, for the record and the phone. Read its db before each round.
-- **Concept art is free** (Codex; see `tools/concept-gen/README.md`), and so are motion references: the pixel version in `vfx-lab.html`, and the reference games in `docs/reference/`.
+- **Concept art is free** (Codex; see `tools/concept-gen/README.md`), and so are motion references: the pixel version's old clips (its lab, `vfx-lab.html`, is in git history since 2026-11-30), and the reference games in `docs/reference/`.
 - **Spell rules don't change here.** Shapes, sizes and timings are the sim's. A look that needs a different hit shape is a separate design question for the user.
 
 ## Next

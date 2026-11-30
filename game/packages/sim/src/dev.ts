@@ -34,6 +34,15 @@ export function devClearEnemies(w: World): void {
 }
 
 /** Turns the wave director on (if this is the Sanctum) and starts a lull before wave `n`. */
+/**
+ * Waves from the start in a room with none (the Sanctum, with `dummies: false`): wave 1's lull, as the old Arena room
+ * began. Tests, the balance runs and perf-sim use it for a plain wave fight on an open 24 x 16 floor.
+ */
+export function devWavesFromStart(w: World): void {
+  const st = w.enc.state;
+  st[0] = PHASE_ENC.lull; st[1] = 1; st[2] = 0;
+}
+
 export function devStartWave(w: World, n: number, lullSeconds = 2): void {
   devClearEnemies(w);
   const st = w.enc.state;

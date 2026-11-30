@@ -11,9 +11,9 @@
 // After a write, run content:build, then content:check.
 import { writeFileSync } from 'node:fs';
 import { runCheck } from './check.mjs';
-import { compileProject, emitGrounds, emitModule, hex, roomHash } from './compile.mjs';
+import { compileProject, emitModule, hex, roomHash } from './compile.mjs';
 import { printGrid, printLayer, readText, writeGrid, writeLayer } from './grid.mjs';
-import { GEN_OUT, GROUND_OUT, findLevel, layerOf, loadProject } from './ldtk.mjs';
+import { GEN_OUT, findLevel, layerOf, loadProject } from './ldtk.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const flag = (name) => args.includes('--' + name);
@@ -34,7 +34,6 @@ switch (cmd) {
     const { rooms, errors } = compileProject(loaded);
     if (errors.length) fail('content:build: the maps don\'t compile:\n' + errors.map((e) => '  - ' + e).join('\n'));
     writeFileSync(GEN_OUT, emitModule(rooms));
-    writeFileSync(GROUND_OUT, emitGrounds(loaded));
     console.log(`wrote ${GEN_OUT}: ${rooms.map((r) => `${r.id} ${hex(roomHash(r))}`).join(', ')}`);
     break;
   }

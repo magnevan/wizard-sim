@@ -1151,7 +1151,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 2.1,
+     "burst": 2,
      "sustained": null
     },
     {
@@ -1181,7 +1181,7 @@
     },
     {
      "spell": "Water spray",
-     "burst": 1.4,
+     "burst": 0.5,
      "sustained": null
     },
     {

@@ -205,21 +205,15 @@ export default defineConfig({
   server: { port: 5187 },
   preview: { port: 4187 },
   build: {
-    // PixiJS goes in a chunk of its own: it changes far less often than the game, so a returning
-    // player's browser keeps it cached across deploys, and its renderer pieces come in one file instead
-    // of a waterfall of small lazy chunks (the perf pass, 2026-11-06). PeerJS loads only when a room is
-    // made or joined (net/webrtc.ts). The two boot chunks are each about 510 kB (150-190 kB gzipped),
-    // just over Vite's default 500 kB warning, hence the limit.
+    // PeerJS loads only when a room is made or joined (net/webrtc.ts).
     chunkSizeWarningLimit: 600,
-    // The registry's images stay files, fetched when a room needs them (art/assets.ts), however small.
+    // The registry's images stay files, fetched when a room needs them, however small.
     assetsInlineLimit: (file) => (file.replace(/\\/g, '/').includes('/content/assets/') ? false : undefined),
-    // Two pages: the game in 3D (index.html, main3d.ts), and the pixel game kept beside it as classic.html until the
-    // battery and the yard exist in 3D (docs/threads/port-3d.md). The lab pages stay dev-only. Vite's preload helper
-    // gets a chunk of its own: left to itself it lands in the Pixi chunk, and the 3D page (which draws nothing with
-    // Pixi) would download all of Pixi for it.
+    // One page: the game in 3D (index.html, main3d.ts). The lab pages stay dev-only. Vite's preload helper gets a chunk
+    // of its own.
     rolldownOptions: {
-      input: { index: join(here, 'index.html'), classic: join(here, 'classic.html') },
-      output: { codeSplitting: { groups: [{ name: 'preload', test: /preload-helper/, priority: 2 }, { name: 'pixi', test: /node_modules[\\/](pixi\.js|@pixi)[\\/]/, priority: 1 }] } },
+      input: { index: join(here, 'index.html') },
+      output: { codeSplitting: { groups: [{ name: 'preload', test: /preload-helper/, priority: 2 }] } },
     },
   },
 });

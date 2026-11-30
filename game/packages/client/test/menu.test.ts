@@ -1,76 +1,60 @@
 import { describe, expect, it } from 'vitest';
 import { KIND, ROOM_DIMS, createWorld, joinSeat } from '@wizard-sim/sim';
-import { SCENARIOS, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, usePage, worldFor } from '../src/scenarios';
-import { escAction, helpPadPresses, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
+import { SCENARIOS, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
+import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
 import { PAD, type PadState } from '../src/gamepad';
 
 describe('the scenario registry', () => {
-  it('has one entry per id and key, and every playable one names a sim room', () => {
+  it('has one entry per id and key, and every one names a sim room', () => {
     const ids = SCENARIOS.map((s) => s.id), keys = SCENARIOS.flatMap((s) => (s.key ? [s.key] : []));
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(keys).size).toBe(keys.length);
-    for (const s of SCENARIOS) expect(isPlayable(s)).toBe(s.room in ROOM_DIMS);
-    expect(SCENARIOS.filter(isPlayable).map((s) => s.id)).toEqual(expect.arrayContaining(['sanctum', 'arena', 'survive']));
+    for (const s of SCENARIOS) expect(s.room in ROOM_DIMS).toBe(true);
+    expect(SCENARIOS.every(isPlayable)).toBe(true);
   });
 
-  it('keeps a slot for the tutorial, greyed until the sim has its room', () => {
-    const t = scenarioById('tutorial')!;
-    expect(t).toBeDefined();
-    expect(isPlayable(t)).toBe('tutorial' in ROOM_DIMS);
-    if (!isPlayable(t)) {
-      expect(scenarioForKey('Digit' + t.key)).toBeUndefined();
-      expect(fromLocation('', '#tutorial').scenario.id).toBe('sanctum');
-    }
+  it('offers only the rooms with a kit scene: the court, the infirmary and the practice ground', () => {
+    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['court', 'infirmary', 'practice']);
+    expect(scenarioById('sanctum')).toBeUndefined();
   });
 
-  it('maps 1 / 2 / 3 to the Sanctum, the Arena and Survive', () => {
-    expect(['Digit1', 'Digit2', 'Digit3'].map((c) => scenarioForKey(c)?.id)).toEqual(['sanctum', 'arena', 'survive']);
+  it('maps 1 / 8 to the practice ground and the court', () => {
+    expect(['Digit1', 'Digit8'].map((c) => scenarioForKey(c)?.id)).toEqual(['practice', 'court']);
+    expect(scenarioForKey('Digit2')).toBeUndefined();
     expect(scenarioForKey('Digit0')).toBeUndefined();
     expect(scenarioForKey('KeyQ')).toBeUndefined();
   });
 
   it('reads the URL: ?room=, the #anchor (which wins), and the ally', () => {
-    expect(fromLocation('', '')).toMatchObject({ scenario: { id: 'sanctum' }, ally: false });
-    expect(fromLocation('?room=arena', '').scenario.id).toBe('arena');
-    expect(fromLocation('?room=arena', '#survive').scenario.id).toBe('survive');
-    expect(fromLocation('', '#arena-ally')).toMatchObject({ scenario: { id: 'arena' }, ally: true });
-    expect(fromLocation('?ally=1', '#survive').ally).toBe(true);
-    expect(fromLocation('?room=nowhere', '').scenario.id).toBe('sanctum');
+    expect(fromLocation('', '')).toMatchObject({ scenario: { id: 'court' }, ally: false });
+    expect(fromLocation('?room=practice', '').scenario.id).toBe('practice');
+    expect(fromLocation('?room=practice', '#infirmary').scenario.id).toBe('infirmary');
+    expect(fromLocation('', '#practice-ally')).toMatchObject({ scenario: { id: 'practice' }, ally: true });
+    expect(fromLocation('?ally=1', '#court').ally).toBe(true);
+    expect(fromLocation('?room=nowhere', '').scenario.id).toBe('court');
+    expect(fromLocation('?room=sanctum', '').scenario.id).toBe('court');
     // and back: the anchor a switch writes reads as the same place
-    for (const s of SCENARIOS.filter(isPlayable)) for (const ally of [false, true]) expect(fromLocation('', hashFor(s, ally))).toMatchObject({ scenario: { id: s.id }, ally });
-  });
-
-  it('the 3D page offers only the rooms with a kit scene: the court, the infirmary and the practice ground', () => {
-    try {
-      usePage('3d');
-      expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['court', 'infirmary', 'practice']);
-      expect(SCENARIOS.every(isPlayable)).toBe(true);
-      expect(['Digit1', 'Digit8'].map((c) => scenarioForKey(c)?.id)).toEqual(['practice', 'court']);
-      expect(fromLocation('', '#practice').scenario.id).toBe('practice');
-      expect(fromLocation('?room=sanctum', '').scenario.id).toBe('court');
-      expect(scenarioOfRoom('survive').id).toBe('court');
-    } finally { usePage('pixel'); }
-    expect(scenarioById('practice')).toBeUndefined();
-    expect(scenarioForKey('Digit1')?.id).toBe('sanctum');
+    for (const s of SCENARIOS) for (const ally of [false, true]) expect(fromLocation('', hashFor(s, ally))).toMatchObject({ scenario: { id: s.id }, ally });
   });
 
   it('turns a room name from the network into a safe room', () => {
-    expect(roomOf('survive')).toBe('survive');
-    expect(roomOf('arena')).toBe('arena');
-    expect(roomOf('garbage')).toBe('sanctum');
-    expect(roomOf(undefined)).toBe('sanctum');
-    expect(scenarioOfRoom('arena').name).toBe('Arena (legacy)');
+    expect(roomOf('practice')).toBe('practice');
+    expect(roomOf('infirmary')).toBe('infirmary');
+    expect(roomOf('survive')).toBe('court');
+    expect(roomOf('garbage')).toBe('court');
+    expect(roomOf(undefined)).toBe('court');
+    expect(scenarioOfRoom('practice').name).toBe('The practice ground');
   });
 
   it('a switch keeps exactly the seats that were taken: a pad on seat 2 does not conjure a wizard on seat 1', () => {
     const old = createWorld(7, 1);
     joinSeat(old, 2);
-    const w = worldFor(old, 1, 'arena');
+    const w = worldFor(old, 1, 'practice');
     expect([...w.seats.active]).toEqual([1, 0, 1, 0]);
     expect(w.bodies.kind[1]).toBe(KIND.none);
     expect(w.bodies.kind[2]).toBe(KIND.wizard);
     // the dev ally's seat stays, even before its bot has stepped
-    expect([...worldFor(createWorld(7, 1), 2, 'sanctum').seats.active]).toEqual([1, 1, 0, 0]);
+    expect([...worldFor(createWorld(7, 1), 2, 'practice').seats.active]).toEqual([1, 1, 0, 0]);
   });
 });
 
@@ -155,17 +139,11 @@ describe('the menu on a gamepad', () => {
 });
 
 describe('keys shared between the menu and the game', () => {
-  it('D-pad up opens the help panel, but not while the Esc menu is open (it moves the menu there)', () => {
-    expect(helpPadPresses([false, false], [true, false], false)).toEqual([0]);
-    expect(helpPadPresses([true, false], [true, true], false)).toEqual([1]); // held: once per press
-    expect(helpPadPresses([false, false], [true, true], true)).toEqual([]);
-  });
-
   it('the number keys switch scenarios from the menu too, offline and when not typing a room code', () => {
-    expect(menuScenarioKey('Digit3', false, false)?.id).toBe('survive');
-    expect(menuScenarioKey('Digit4', false, false)?.id).toBe('tutorial');
-    expect(menuScenarioKey('Digit3', true, false)).toBeUndefined(); // typing the code
-    expect(menuScenarioKey('Digit3', false, true)).toBeUndefined(); // online: the host picks from the list
+    expect(menuScenarioKey('Digit1', false, false)?.id).toBe('practice');
+    expect(menuScenarioKey('Digit8', false, false)?.id).toBe('court');
+    expect(menuScenarioKey('Digit1', true, false)).toBeUndefined(); // typing the code
+    expect(menuScenarioKey('Digit1', false, true)).toBeUndefined(); // online: the host picks from the list
     expect(menuScenarioKey('KeyQ', false, false)).toBeUndefined();
   });
 });

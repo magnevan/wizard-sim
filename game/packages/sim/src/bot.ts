@@ -1,6 +1,6 @@
 /**
  * A simple bot pilot: one tick of input for a seat, from the world alone. It drives headless
- * screenshots of the Arena (?autoplay=1) and survival tests, and stands in as a dev ally.
+ * the wave and survival tests and the balance runs, and stands in as a dev ally.
  * It is pure and deterministic (no randomness of its own), so a bot run is a replay like any other.
  *
  * Its habits: keep 4-6 units from the nearest enemy, heal when hurt, raise a stone arc when a

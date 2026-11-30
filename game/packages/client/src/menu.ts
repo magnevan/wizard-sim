@@ -7,7 +7,7 @@
  * arrows or WASD, Enter or Space, Backspace back; the mouse hovers and clicks; a pad moves with the
  * D-pad or left stick, A selects, B goes back.
  *
- * Offline the menu pauses the sim (main.ts asks `pausing`). Online the match keeps running and the
+ * Offline the menu pauses the sim (main3d.ts asks `pausing`). Online the match keeps running and the
  * menu says so; your wizard stands still while it's open (the keyboard is let go on open).
  *
  * The Multiplayer section drives the same lobby as the Co-op panel (net/netplay.ts), through its
@@ -21,7 +21,7 @@ import { readPad, type PadState } from './gamepad';
 import type { LobbyView, NetPlay } from './net/netplay';
 import * as X from './art/px';
 
-/** What the menu needs from the game (main.ts fills it in). */
+/** What the menu needs from the game (main3d.ts fills it in). */
 export interface MenuHost {
   /** Runes in the local player's queue (Esc clears those first). */
   queued(): number;
@@ -75,10 +75,8 @@ const CONTROLS: [string, string][] = [
   ['RT / LT / RB', 'Force / Place / Self'],
   ['LB + RT', 'Weapon'],
   ['Back / Start', 'Clear / this menu'],
-  ['D-up', 'Help panel'],
   ['', 'Other'],
-  ['1 2 3 4', 'Sanctum, Arena, Survive, Tutorial'],
-  ['F1', 'Help panel (Shift+F1: numbers)'],
+  ['1 8', 'Practice ground, courtyard'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
   ['F8', 'Report an issue (opens GitHub)'],
   ['Hold Alt', 'Inspect what is under the cursor'],

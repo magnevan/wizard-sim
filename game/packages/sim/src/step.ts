@@ -55,7 +55,7 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;
     if (b.frozen[i]) { b.kx[i] = b.ky[i] = 0; continue; }
-    const rooted = fixedBody(w, i); // dummies, and the tutorial's brambles
+    const rooted = fixedBody(w, i); // dummies, brambles and vine knots
     const pinned = b.root[i] > 0; // pinned by the spear's javelin: no walking, but blows still move it
     if (!rooted) { b.x[i] += ((pinned ? 0 : b.vx[i]) + b.kx[i]) * DT; b.y[i] += ((pinned ? 0 : b.vy[i]) + b.ky[i]) * DT; }
     const decay = onIce(w, i) && sureFooted(w, i) ? 0.985 : 0.86; // only the Rime kite skates on ice (its Ice slide)

@@ -5,9 +5,8 @@
  * placed by the body (placeGuard), props dropped in a death (dropProps), the archer's string, and the materials' shared
  * shader parts: the seat's colours, the guards' animated shells and a weapon's infusion (FX_FRAG).
  *
- * Split out of art/live3d.ts for the port to 3D (docs/explorations/2026-11-25-port-3d-plan.md, decision 2): the pixel
- * path (live3d.ts: an atlas, the pixelize shader, Pixi textures) and the 3D view's bodies (view3d/bodies.ts) both pose
- * through here. Nothing here depends on Pixi. A body's materials come from a `Look` its renderer passes to instance().
+ * Split out of art/live3d.ts for the port to 3D (docs/explorations/2026-11-25-port-3d-plan.md, decision 2); the pixel
+ * path was deleted 2026-11-30, and the 3D view's bodies (view3d/bodies.ts) pose through here. A body's materials come from a `Look` its renderer passes to instance().
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';

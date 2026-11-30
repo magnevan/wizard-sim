@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, botInput, createWorld, hashWorld, newBotMemory, quantize, NO_INPUT } from '@wizard-sim/sim';
+import { BTN, botInput, createWorld, devWavesFromStart, hashWorld, newBotMemory, quantize, NO_INPUT, type World } from '@wizard-sim/sim';
+
+/** Waves on the Sanctum's open floor (no dummies), wave 1's lull first. */
+const waves = (seed: number, players: number): World => { const w = createWorld(seed, players, { room: 'sanctum', dummies: false }); devWavesFromStart(w); return w; };
 import { LoopbackHub, RollbackSession } from '../src';
 
 /** N bot-piloted peers on rollback over a slow, lossy, jittery link (latency in ticks). */
 function play(peers: number, ticks: number, net: { latency?: number; jitter?: number; loss?: number }) {
   const hub = new LoopbackHub(peers, { ...net, seed: 5 });
   const seats = Array.from({ length: peers }, (_, i) => i);
-  const sessions = seats.map((s) => new RollbackSession(createWorld(11, peers, { room: 'arena' }), hub.endpoint(s), seats, 1, false));
+  const sessions = seats.map((s) => new RollbackSession(waves(11, peers), hub.endpoint(s), seats, 1, false));
   const mems = seats.map(() => newBotMemory());
   let frame = 0;
   // Each frame every peer runs one tick (no waiting); after `ticks`, everyone idles until all inputs are confirmed.

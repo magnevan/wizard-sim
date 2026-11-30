@@ -5,8 +5,8 @@
  * the way. Enemies close together share one mark, so a wave coming in reads
  * as a few marks, not a fringe of them. Drawn in the HUD layer (it doesn't zoom), in whole pixels.
  *
- * This half only works out the pixels and hands them, a colour at a time, to a sink: the pixel view's EdgeMarks
- * (edge-marks.ts) fills a Pixi Graphics, the 3D view's HUD (view3d/hud3d.ts) a 2D canvas.
+ * This half only works out the pixels and hands them, a colour at a time, to a sink: the 3D view's HUD
+ * (view3d/hud3d.ts) draws them on a 2D canvas.
  */
 import { KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, YTAG, type World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';

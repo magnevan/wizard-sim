@@ -1,10 +1,10 @@
 /**
- * Survive (docs/explorations/2026-11-05-survive-mode.md): the Arena's waves without an end, in a
+ * Survive (docs/explorations/2026-11-05-survive-mode.md): waves (waves.ts) without an end, in a
  * walled arena, with a power-up pick between waves. The loop:
  *
  *   LULL      the next wave's portals are open behind their gates, its mix announced (6 s; 10 s
  *             before the first wave).
- *   WAVE      as the Arena's. Downed wizards are out until it ends. Everyone down: the run is OVER.
+ *   WAVE      as in waves.ts. Downed wizards are out until it ends. Everyone down: the run is OVER.
  *   BREATHER  3 s: the downed get back up at half health. Every pool refilled when the wave ended.
  *   PICK      three altars rise in the plaza and the next wave's portals open (so you can pick for
  *             what is coming; nothing leaves them yet). Each player stands on one for STAND_TIME

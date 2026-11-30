@@ -50,8 +50,6 @@ export function setGlyphState(id: string, state: GlyphState | number, fade = GLY
   if (fade <= 0) LEVEL[i] = TARGET[i];
   return true;
 }
-/** A run's brightness now (0 to 1), or undefined. */
-export const glyphLevel = (id: string): number | undefined => { const i = IDS.get(id); return i === undefined ? undefined : LEVEL[i]; };
 /** Advance the glyphs to time t (seconds): the pulse, and each run's brightness toward its target. Called by spinKit. */
 export function stepGlyphs(t: number) {
   U.uTime.value = t;

@@ -10,7 +10,7 @@ import { FIRE_KIT, useKit, SIGIL_KIT, layersOf } from '../src/audio/kits';
 import { SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
-import { EV, NO_INPUT, createWorld, step, type SimEvent, type World } from '@wizard-sim/sim';
+import { EV, NO_INPUT, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { demoInput, parseDemo } from '../src/demo';
 
@@ -57,9 +57,9 @@ describe('rooms', () => {
     for (const e of ['hall', 'cave', 'outdoor'] as const) for (const c of impulse(e, 8000)) expect(c.every(Number.isFinite)).toBe(true);
   });
   test('rooms map to profiles, and an unknown room is a hall', () => {
-    expect(envOfRoom('arena')).toBe('outdoor');
-    expect(envOfRoom('tutorial')).toBe('cave');
-    expect(envOfRoom('academy')).toBe('hall');
+    expect(envOfRoom('survive')).toBe('outdoor');
+    expect(envOfRoom('Battery')).toBe('outdoor');
+    expect(envOfRoom('no-such-room')).toBe('hall');
   });
 });
 
@@ -354,7 +354,7 @@ describe('the director', () => {
     expect(s.plays).toEqual([]); // and what happened before doesn't all come out at once
   });
   test('sets the room\'s reverb', () => {
-    const s = new FakeSink(), d = new SoundDirector(s), w = createWorld(7, 1, { room: 'arena' });
+    const s = new FakeSink(), d = new SoundDirector(s), w = createWorld(7, 1, { room: 'survive' });
     d.frame(w, ear, 1);
     expect(s.env).toBe('outdoor');
   });
@@ -481,7 +481,8 @@ describe('the director', () => {
   });
 
   test('a real fight plays through the director without throwing, within its limits', () => {
-    const s = new FakeSink(), d = new SoundDirector(s, seeded(1)), w = createWorld(7, 2, { room: 'arena' }), demo = parseDemo('fire,fire/force')!;
+    const s = new FakeSink(), d = new SoundDirector(s, seeded(1)), w = createWorld(7, 2, { room: 'sanctum', dummies: false }), demo = parseDemo('fire,fire/force')!;
+    devWavesFromStart(w);
     for (let t = 0; t < 900; t++) {
       step(w, [demoInput(w, t, 0, demo), demoInput(w, t, 1, demo), NO_INPUT, NO_INPUT]);
       d.afterStep(w, (x) => x === 0);

@@ -5,8 +5,8 @@
  * placed by the body (placeGuard), props dropped in a death (dropProps), the archer's string, and the materials' shared
  * shader parts: the seat's colours, the guards' animated shells and a weapon's infusion (FX_FRAG).
  *
- * Split out of art/live3d.ts for the port to 3D (docs/explorations/2026-11-25-port-3d-plan.md, decision 2); the pixel
- * path was deleted 2026-11-30, and the 3D view's bodies (view3d/bodies.ts) pose through here. A body's materials come from a `Look` its renderer passes to instance().
+ * The 3D view's bodies (view3d/bodies.ts) pose through here. A body's materials come from a `Look` its renderer passes
+ * to instance().
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -53,19 +53,18 @@ export interface LivePose {
    * the pose last shown into the new one, its gap closing with this half-life (s). Unset: no blending (the goblins).
    */
   hl?: number;
-  /** The clock for blending (s); by default the page's. The Model Viewer passes its own timeline's. */
+  /** The clock for blending (s); by default the page's. */
   now?: number;
   /** A jab: how far (model units) the shaft slides forward through the hands, along the facing. */
   slide?: number;
   /**
    * A two-handed swing (the maul): the weapon's haft is turned to run out along the arms, from the shoulders' middle
-   * through the hands', so its head leads the swing and lands ahead of the fists instead of riding the wrist (the user,
-   * 2026-11-21: "it just looks like the character slamming the ground with his fist"). The number leans it down by that
+   * through the hands', so its head leads the swing and lands ahead of the fists instead of riding the wrist. The number leans it down by that
    * much per unit of the arm line (a level arm line at 0.8 points the haft 39° down, to the ground; one overhead stays up).
    */
   haft?: number;
   /**
-   * A maul's swing (sprites.ts SMASH_ARC): the haft pointed [elevation, sideways] degrees from the facing (0 level
+   * A maul's swing (live-pose.ts SMASH_ARC): the haft pointed [elevation, sideways] degrees from the facing (0 level
    * ahead, 90 up, past 90 back over the shoulders; sideways to the wielder's right), about the palm. Over `haft`.
    */
   arc?: readonly [number, number];
@@ -93,7 +92,7 @@ export const liveMeta = (slug: string): ModelMeta | undefined => META.get(slug);
 /** Every model the game can draw live. */
 export const liveSlugs = (): string[] => [...META.keys()].filter((s) => URLS.has(s)).sort();
 
-/** GLSL helpers for the materials and the pixel pass: to sRGB, luma, HSV both ways, and pixelize.py's four tones. */
+/** GLSL helpers for the materials: to sRGB, luma, HSV both ways, and pixelize.py's four tones. */
 export const TONE_GLSL = `
   vec3 toSrgb(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
   float lumaOf(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -118,12 +117,12 @@ export const TONE_GLSL = `
   }`;
 
 // ---- models and their instances -------------------------------------------------------------------------------------------------
-/** Seconds, for the animated shells (FX_GLSL); set once a draw by whoever renders (flushLive, Bodies3D.update). */
+/** Seconds, for the animated shells (FX_GLSL); set once a draw by whoever renders (Bodies3D.update). */
 export const fxTime = { value: 0 };
 /**
  * A conjured weapon's element-bearing parts, by Blender object name (tools/sprites-3d/wizprops.py): what an infusion
- * turns into its material (docs/archive/elemental-weapons.md). The maul's crystals are never shown (the user: the head
- * and shaft read apart without them); the sword's flame blade gives way to a 2D burst of steam (view-structures.ts).
+ * turns into its material (docs/archive/elemental-weapons.md). The maul's crystals are never shown, so the head
+ * and shaft read apart; the sword's flame blade gives way to a burst of steam.
  */
 const INFUSED = /^(maul (boulder|lump)|focus orb|bow limb|trident (prong|foam)|whip lash)/, HIDDEN = /^maul crystal/, STEAM_HIDES = /^sword (flame|core)/;
 const MAT_STEAM = 6;   // art/infuse.ts MAT.steam
@@ -154,7 +153,7 @@ export const FX_GLSL = `
 export const FX_FRAG = `
   if (fxMode == 1) {
     // the Prism: light it reflects, its hue set by each facet's angle to the camera (the view-space normal), added on
-    // top; standing still it holds still, and it shifts as the guard turns (the user: not a rainbow that runs on)
+    // top; standing still it holds still, and it shifts as the guard turns
     vec3 nv = normalize(vNormal);
     float hh = fract(nv.x * 0.55 + nv.y * 0.35 + 0.1);
     albedo = mix(albedo, hsv2rgb(vec3(hh, 0.65, max(0.8, rgb2hsv(albedo).z))), 0.45);   // mixed in, not added (added, it blew out to white)
@@ -164,7 +163,7 @@ export const FX_FRAG = `
     albedo = mix(vec3(0.82, 0.16, 0.05), vec3(1.0, 0.82, 0.25), fl);
     ratio *= 0.9 + 0.25 * fl;
   } else if (fxMode == 3) {
-    // a soft shimmer: mostly see-through, slow faint swells rather than hard rings (round 3: the rings read as a target)
+    // a soft shimmer: mostly see-through, slow faint swells rather than hard rings (rings read as a target)
     float band = sin(length(vFx) * 30.0 - fxTime * 3.0);
     if (bayer4(gl_FragCoord.xy * 0.5) > 0.38 + 0.12 * band) discard;
     ratio *= 1.0 + 0.15 * max(band, 0.0);
@@ -190,11 +189,11 @@ export const FX_FRAG = `
     } else if (infMode == 6) {   // steam: pale grey-white swirling, thin enough to see through in places
       float sw = 0.5 + 0.5 * sin(dot(vFx, vec3(19.0, 31.0, 23.0)) + fxTime * 3.0);
       if (bayer4(gl_FragCoord.xy * 0.5) > 0.6 + 0.4 * sw) discard;
-      albedo = mix(vec3(0.84, 0.84, 0.85), vec3(1.0, 1.0, 1.0), sw); ratio = max(ratio, 0.95);   // neutral: a cool grey steps to blue and reads as water   // neutral: a cool grey steps to blue and reads as water
+      albedo = mix(vec3(0.84, 0.84, 0.85), vec3(1.0, 1.0, 1.0), sw); ratio = max(ratio, 0.95);   // neutral: a cool grey steps to blue and reads as water
     }
   }`;
 
-/** The seat's colours on `albedo` (sRGB), as sprites.ts seatSheet: crimson cloth to the robe, gold to the trim. */
+/** The seat's colours on `albedo` (sRGB): crimson cloth to the robe, gold to the trim. */
 export const SEAT_FRAG = `
   if (seatOn > 0.5) {
     vec3 h = rgb2hsv(albedo);
@@ -206,7 +205,7 @@ export const SEAT_FRAG = `
 
 /**
  * A body's shader inputs, shared by all of its materials: the hit flash (0..1), the seat's colours, its weapon's
- * infusion (LivePose.infuse), a status tint multiplied in (the 3D view's; the pixel path tints its sprite instead) and how
+ * infusion (LivePose.infuse), a status tint multiplied in and how
  * wet it is (0..1, the 3D view's sheen; litLook).
  */
 export interface BodyUniforms { flash: { value: number }; seat: Seat; infuse: { value: number }; tint: { value: THREE.Color }; wet: { value: number } }
@@ -230,7 +229,7 @@ const WET_GLSL = '#define WET_LANES 9.0\n#define WET_RUN 1.2\n';
  */
 export const litLook: Look = (src, u, fxMode, infused) => {
   const m = src.clone();
-  // the Mirror's ward and a steam infusion are see-through: blended here, where the pixel pass dithers them
+  // the Mirror's ward and a steam infusion are see-through: blended here instead of FX_FRAG's dither
   const seeThrough = fxMode === 3 || infused;
   if (seeThrough) { m.transparent = true; m.depthWrite = fxMode !== 3; }
   const fx = FX_FRAG
@@ -251,7 +250,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         float ratio = 1.0, fxAlpha = 1.0;
         ${SEAT_FRAG}
         ${fx}
-        // wet (the Water pass, 2026-11-29): soaked cloth and skin go darker and bluer
+        // wet: soaked cloth and skin go darker and bluer
         albedo = mix(albedo, albedo * vec3(0.5, 0.6, 0.78), wet);
         diffuseColor.rgb = pow(albedo, vec3(2.2)) * tint;
         diffuseColor.a *= fxAlpha;`)
@@ -271,7 +270,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         }
         #include <opaque_fragment>
         // the hit flash as a rim of light round the silhouette and a light wash inside, not a solid white body (on a big
-        // model a whole-body flash read as a white cloud that hid the spells: the user, 2026-11-25)
+        // model a whole-body flash reads as a white cloud that hides the spells)
         float rimK = smoothstep(0.35, 0.85, 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${FLASH_WHITE.toFixed(1)}), flash * (0.08 + 0.62 * rimK));`);
   };
@@ -297,9 +296,9 @@ function halfAxes(box: THREE.Box3): THREE.Vector3[] {
 }
 /** A posable copy of a model. */
 export interface Inst {
-  /** The status tint multiplied into every material (BodyUniforms.tint): the 3D view sets it, the pixel path leaves it white. */
+  /** The status tint multiplied into every material (BodyUniforms.tint), white for none. */
   tint: { value: THREE.Color };
-  /** How wet the body is, 0..1 (BodyUniforms.wet): the 3D view sets it, the pixel path leaves it 0. */
+  /** How wet the body is, 0..1 (BodyUniforms.wet). */
   wet: { value: number };
   seat: Seat; soft: Soft[]; drops: Drop[]; carriers: Carrier[]; bowOf: THREE.Object3D | null; hands: [THREE.Object3D, THREE.Object3D] | null;
   root: THREE.Group; shift: THREE.Group; turn: THREE.Group; body: THREE.Object3D; mixer: THREE.AnimationMixer;
@@ -349,7 +348,7 @@ export function model(slug: string): Model | null {
 const node = (o: THREE.Object3D, name: string) => o.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
 const hexVec = (h: string) => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 
-/** A posable copy of a model, dressed by `look` (the pixel path's toon, the 3D view's litLook, or the model's own). */
+/** A posable copy of a model, dressed by `look` (the 3D view's litLook, or the model's own). */
 export function instance(slug: string, m: Model, look: Look): Inst {
   const flash = { value: 0 }, tint = { value: new THREE.Color(1, 1, 1) };
   const original = look === 'original';
@@ -370,7 +369,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   });
   const turn = new THREE.Group(); turn.add(body);
   const shift = new THREE.Group(); shift.add(turn);
-  const root = new THREE.Group(); root.add(shift);   // (its scale is the renderer's: the pixel path squashes it)
+  const root = new THREE.Group(); root.add(shift);   // (its scale is the renderer's)
   root.updateMatrixWorld(true);
   const hips = body.getObjectByName('Hips') ?? null;
   const rest = hips ? root.worldToLocal(hips.getWorldPosition(new THREE.Vector3())) : new THREE.Vector3();
@@ -447,7 +446,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
  * When a transition starts (the move changes, or its clip jumps), the offset becomes "what was shown minus what's asked
  * for"; every draw it decays toward zero as a critically damped spring (Holden, "Spring-It-On"), so a jab into a jab,
  * a cast or the standing pose eases from wherever the body was, and an interrupted ease simply starts from the screen.
- * The user, 2026-11-20: "It's not natural to return to a base state between animations" (explorations/2026-11-20-weapon-motion-flow.md).
+ * Why: docs/explorations/2026-11-20-weapon-motion-flow.md.
  */
 interface Blend { now: number; move: string; t: number; hl: number; shown: Float32Array; off: Float32Array; vel: Float32Array; hip: Float32Array; hipV: Float32Array; hipShown: Float32Array }
 const blends = new Map<string, Blend>();
@@ -651,7 +650,7 @@ function dropProps(inst: Inst, dt: number): void {
 }
 
 /**
- * How a conjured weapon is held (the user, 2026-11-19: "carried too close to the body, clips into the face"): its axis
+ * How a conjured weapon is held: its axis
  * leans `lean` forward and `side` outward (to the wielder's right) per unit of height instead of standing upright, and the
  * grip is moved `hold` ahead and `holdSide` of that outward, in model units, so a blade clears the beard and hat brim.
  */
@@ -721,7 +720,7 @@ function softProps(inst: Inst, face: number, grip: number, aim?: number, slide =
 const PIN = 0.85;
 /**
  * A carried guard is placed by the body (placeGuard), so the arm that carries it must not swing free of it in a run or a
- * cast (the user, 2026-11-19: "shield arm should move less, pin to shield"). With a guard shown, the arm's bones are turned
+ * cast. With a guard shown, the arm's bones are turned
  * from the clip toward the walk's first frame (the standing pose) by k of PIN; the other arm and the legs keep the clip,
  * so a cast is one-handed and a run still pumps one arm. Blocking, death and the guard's own clips leave the arm alone (k 0).
  */
@@ -735,8 +734,8 @@ const gUp = new THREE.Vector3(), gN = new THREE.Vector3(), gS = new THREE.Vector
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 /**
  * Where a guard sits, in torso lengths (hips to shoulders: this wizard is short-legged and big-headed, so hip heights put
- * it at his ear; the user, 2026-11-18), from his shoulders, so a clip that twists his torso turns the guard with it.
- * (The numbers are GUARD_PLACE's, which the Model Viewer's Weapons and guards section edits live.) Carried: carryUp above the hips, carryOut out past the left shoulder and carryAhead forward, its face turned
+ * it at his ear), from his shoulders, so a clip that twists his torso turns the guard with it.
+ * (The numbers are GUARD_PLACE's.) Carried: carryUp above the hips, carryOut out past the left shoulder and carryAhead forward, its face turned
  * carryAngle from the front out to the side and its top leaning out by carryTilt. Raised: blockUp above the hips,
  * blockAhead in front of the shoulders (blockOut sideways, toward his left) plus blockSize of its own half height (a tower stands further out), square on.
  */
@@ -799,10 +798,9 @@ function placeGuard(inst: Inst, w: number, sling = 0): void {
     // turned out behind (sling 0..1), where the body hides it from most of the camera's angles
     if (sling > 0) {
       // flat on the back: the raised guard's square-on turn (blockYaw: turnTo's face is the frame's, not the guard's
-      // normal) turned half round to face behind (the user, 2026-11-21: it "sits on the edge instead of flat")
+      // normal) turned half round to face behind, so it lies flat on the back
       turnTo(qS, WORLD_UP, v2.copy(gF).applyAxisAngle(WORLD_UP, G.blockYaw + Math.PI));
-      // out from the spine by its own half thickness too, so a thick or wide one doesn't sink into the robe (the user,
-      // 2026-11-21: "too close to the center of the character. mirror buckler clips a lot")
+      // out from the spine by its own half thickness too, so a thick or wide one doesn't sink into the robe
       const thick = c.node.localToWorld(v1.copy(c.mid).add(c.axes[2])).distanceTo(gMid);
       pS.set(sx, hips.y + SLUNG_UP * torso, sz).addScaledVector(gF, -(SLUNG_BACK * torso + thick + SLUNG_WIDE * half));
       if (Number.isFinite(qS.w)) { qC.slerp(qS, sling); pC.lerp(pS, sling); }
@@ -854,8 +852,7 @@ export function stringOf(inst: Inst, m: Model, p: LivePose, stage: THREE.Group):
 
 /**
  * Where a caster's spells start: between its palms, leaning toward the hand further forward (the one doing the
- * casting), so a spell leaves the hands whatever they hold (the user, 2026-11-17: the staff's tip tied every spell to
- * the staff). World space, in v1.
+ * casting), so a spell leaves the hands whatever they hold, not the staff's tip. World space, in v1.
  */
 export function castPoint(inst: Inst, m: Model): THREE.Vector3 {
   const reach = 0.09 * (m.meta.height ?? 1.98) / 1.98;   // the palm, just past the wrist (props.py GRIP)

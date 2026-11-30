@@ -1,7 +1,7 @@
 /**
  * Survive's power-ups as the player sees them: a name, a one-line rule, a colour ramp and a 7x7
- * glyph in the element-icon style (px.ts ICON). The altars (view-structures.ts), the HUD's pick
- * badges and the run-over screen all draw from here.
+ * glyph in the element-icon style (px.ts ICON). The HUD's pick badges and the
+ * run-over screen draw from here.
  */
 import { PERKS as SIM_PERKS, PU, elementName } from '@wizard-sim/sim';
 import * as X from './px';

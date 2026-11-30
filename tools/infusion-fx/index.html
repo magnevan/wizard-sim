@@ -528,6 +528,12 @@ function impact(run, power, o = {}) {
 function startShock(run, R, dur, inward = false) { run.shock = { age: 0, dur, R, inward }; }
 function arc(a, b, e, h) { const p = V().lerpVectors(a, b, e); p.y += h * Math.sin(Math.PI * e); return p; }
 function bez(a, c, b, u) { const k = 1 - u; return V(k * k * a.x + 2 * k * u * c.x + u * u * b.x, k * k * a.y + 2 * k * u * c.y + u * u * b.y, k * k * a.z + 2 * k * u * c.z + u * u * b.z); }
+// An inward spiral round 'center' from 'start': it leaves heading in and curls into the circle as it closes, so it never turns back on itself.
+function inspiral(center, start, u, laps, rIn, k = 3, dir = 1) {
+  const dx = start.x - center.x, dz = start.z - center.z, rS = Math.hypot(dx, dz), a0 = Math.atan2(dz, dx);
+  const r = rIn + (rS - rIn) * Math.pow(1 - u, k), a = a0 + dir * Math.PI * 2 * laps * u * u;
+  return V(center.x + Math.cos(a) * r, lerp(start.y, center.y, eOut(u, 2)), center.z + Math.sin(a) * r);
+}
 function tetherCtrl(W) { const c = W.chest(); return V((SRC.x + c.x) / 2, Math.max(SRC.y, c.y) + 2.2, (SRC.z + c.z) / 2); }
 function wake(run, t, t0, t1) { if (t > t0 && t < t1 && Math.random() < 0.85) inward(SRC, 1, 2.4, 0.4); }
 function sendHud(run) { if (!run.main) return; if (!opts.hud) { hudFill(true); return; } hudMote = { u: 0 }; }
@@ -564,25 +570,23 @@ const TAKES = [
       r.at('land', t >= 2.95, () => { W.recoil = Math.max(W.recoil, 0.55); dustRing(W.base, Math.round(24 * P()), 4); sfx(r, 'land'); });
       r.at('hud', t >= 3.5, () => sendHud(r));
     } },
-  { id: 'orbit', name: 'Orbit', dur: 4.7, from: 'Round 1: Drawn in, now circling the wizard as you asked.',
+  { id: 'orbit', name: 'Orbit', dur: 4.7, from: 'Round 1: Drawn in, now circling the wizard as you asked. It spirals in from the well, already turning, so it never swerves at the wizard.',
     beats: 'A ball <b>rises</b> out of the crystal and hangs, <b>flies</b> to the wizard and <b>circles</b> them three times, tightening, its trail drawing rings round them; it <b>implodes</b> into the chest and bursts.',
     step(r, t) {
       const W = r.wiz, c = W.chest();
       r.src = t < 0.6 ? eOut(span(t, 0, 0.6)) : Math.max(0, 1 - (t - 0.9) * 3);
       wake(r, t, 0, 0.6);
       r.at('riser', t > 0.05, () => sfx(r, 'riser', 0.6 / opts.speed, 0.75));
-      const R0 = 2.4, a0 = Math.atan2(SRC.z - c.z, SRC.x - c.x) + 0.9;
-      const entry = V(c.x + Math.cos(a0) * R0, c.y + 0.4, c.z + Math.sin(a0) * R0);
+      const hover = SRC.clone().add(V(0, 1.4, 0));
       if (t < 0.6) { const e = eOut(span(t, 0, 0.6)); r.orb = { p: SRC.clone().add(V(0, 1.4 * e, 0)), size: 0.25 + 0.35 * e }; }
       else if (t < 0.95) { r.orb = { p: SRC.clone().add(V(0, 1.4 + Math.sin(t * 9) * 0.06, 0)), size: 0.6 + Math.sin(t * 20) * 0.03 }; }
-      else if (t < 1.55) { r.at('go', true, () => sfx(r, 'whoosh', 0.6 / opts.speed)); r.orb = { p: arc(SRC.clone().add(V(0, 1.4, 0)), entry, eIO(span(t, 0.95, 1.55)), 1.6), size: 0.6 }; r.trailLife = 0.35; }
       else if (t < 2.95) {
-        r.at('orbit', true, () => { W.play('self', 0.3); sfx(r, 'whoosh', 1.3 / opts.speed); });
-        const u = span(t, 1.55, 2.95), e = eIn(u, 1.5);
-        const ang = a0 + Math.PI * 2 * 3 * e, rad = R0 * (1 - 0.85 * eIn(u, 2.2));
-        r.orb = { p: V(c.x + Math.cos(ang) * rad, c.y + 0.4 * (1 - u) + 0.5 * Math.sin(u * Math.PI * 3) * (1 - u), c.z + Math.sin(ang) * rad), size: 0.55 };
-        r.trailLife = 0.75;
-        W.glow = Math.max(W.glow, 0.6 * u);
+        r.at('go', true, () => sfx(r, 'whoosh', 2.0 / opts.speed));
+        r.at('orbit', t >= 1.7, () => W.play('self', 0.3));
+        const u = span(t, 0.95, 2.95);
+        r.orb = { p: inspiral(c, hover, u, 3, 0.35), size: 0.6 - 0.1 * u };
+        r.trailLife = lerp(0.35, 0.75, u);
+        W.glow = Math.max(W.glow, 0.6 * eIn(u));
         if (Math.random() < 0.7) motes(r.orb.p, 1, 0.1, 0.4, 0.8);
       } else if (t < 3.07) {
         r.at('implode', true, () => { startShock(r, 4.5 * P() + 1, 0.12, true); inward(c, Math.round(40 * P() + 8), 2.2, 0.12, 0.6); });
@@ -624,16 +628,14 @@ const TAKES = [
       r.at('reach', t >= 0.35, () => W.play('gather', 0.2));
       r.tether.ctrl = tetherCtrl(W);
       r.tether.reach = eOut(span(t, 0.3, 0.8));
-      r.tether.amt = t < 0.3 ? 0 : t < 1.05 ? 1 : Math.max(0, 1 - (t - 1.05) * 5);
-      const peel = bez(SRC, r.tether.ctrl, c0, 0.78);
-      const a0 = Math.atan2(peel.z - c0.z, peel.x - c0.x), R0 = Math.hypot(peel.x - c0.x, peel.z - c0.z);
-      if (t >= 0.8 && t < 1.05) { r.at('go', true, () => sfx(r, 'whoosh', 0.3 / opts.speed)); r.orb = { p: bez(SRC, r.tether.ctrl, c0, 0.78 * eIn(span(t, 0.8, 1.05), 1.6)), size: 0.55 }; }
-      else if (t >= 1.05 && t < 2.05) {
-        r.at('orbit', true, () => sfx(r, 'whoosh', 1.0 / opts.speed));
-        const u = span(t, 1.05, 2.05), e = eIn(u, 1.3);
-        const ang = a0 + Math.PI * 2 * 2 * e, rad = R0 * (1 - 0.9 * eIn(u, 2));
-        r.orb = { p: V(c0.x + Math.cos(ang) * rad, lerp(peel.y, c0.y, eOut(u)), c0.z + Math.sin(ang) * rad), size: 0.55 };
-        r.trailLife = 0.7; W.glow = Math.max(W.glow, 0.5 * u);
+      r.tether.amt = t < 0.3 ? 0 : t < 1.2 ? 1 : Math.max(0, 1 - (t - 1.2) * 5);
+      const PEEL = 0.6, peel = bez(SRC, r.tether.ctrl, c0, PEEL);
+      if (t >= 0.8 && t < 1.2) { r.at('go', true, () => sfx(r, 'whoosh', 0.4 / opts.speed)); r.orb = { p: bez(SRC, r.tether.ctrl, c0, PEEL * span(t, 0.8, 1.2)), size: 0.55 }; }
+      else if (t >= 1.2 && t < 2.05) {
+        r.at('orbit', true, () => sfx(r, 'whoosh', 0.85 / opts.speed));
+        const u = span(t, 1.2, 2.05);
+        r.orb = { p: inspiral(c0, peel, u, 2, 0.3, 1.8), size: 0.55 };
+        r.trailLife = lerp(0.35, 0.7, u); W.glow = Math.max(W.glow, 0.5 * u);
       }
       r.at('catch', t >= 2.05, () => { impact(r, 0.4, { noStop: true, noRing: true }); W.play('self', 0.3); sfx(r, 'hum', 1.25 / opts.speed); });
       if (t >= 2.05 && t < 3.35) {

@@ -4,8 +4,7 @@
  * the eased Force pose, each enemy's swing count and the time from its hit, and the deaths of the warband. Read from
  * the sim each step, never written back; turned into the RigState art/live-pose.ts reads to pick a pose.
  *
- * Started as a copy of the pixel view's body tracking (view.ts, deleted 2026-11-30: the notes below that cite it say
- * where a number came from), without its pixel-only parts. No canvas.
+ * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
 import {
   AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, elementName, heavyCharge,
@@ -19,7 +18,7 @@ import { extrasOf } from '../art/accent';
 
 const TAU = Math.PI * 2;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
-/** Art px per world unit, as the pixel game counts a walked distance (art/live-pose.ts plays walk and run by it). */
+/** Art px per world unit, the unit a walked distance is counted in (art/live-pose.ts plays walk and run by it). */
 const DIST_PX = 16;
 /** Turn steps (view.ts turnPh): the same numbers as view.ts's. */
 const TURN_MIN = 0.001, TURN_STEPS = 2, TURN_RATE = 1.8, TURN_OWE_MAX = 1.5, TURN_START = 0.2;
@@ -157,7 +156,7 @@ export class BodyTrack {
     for (const e of w.events) {
       if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0) {
         // a repeat hit, or one on a burning body (burning is spent as a steady trickle of hits), only glimmers: as full
-        // flashes they kept burning goblins ghost-white (the 3D fire's round 8)
+        // flashes they keep burning goblins ghost-white
         this.flashSoft[e.who] = t - this.flashT[e.who] < 0.35 || b.burn[e.who] > 0 ? 1 : 0;
         this.flashT[e.who] = t;
         // the recoil: away from who dealt it (a burn's ticks and hits from the world don't push); a repeat only nudges

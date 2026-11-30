@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as ice-mist-styles-4.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. Paint in this style and camera, pulled back so there is a long stretch of open paving between a small red wizard on the left and a group of green goblins about 10 metres away on the right.
+
+The spell is Ice's Shard stream held for about two seconds: many individual small glassy ice shards flying chaotically like hail, on jittered curving paths, bowing out to either side and converging on the goblins (never beams or ribbons; every shard separate). The shards leave cold mist behind them, like the breath you see when you exhale in freezing weather, so the corridor between the wizard and the goblins goes hazy, like a battlefield after intense action.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. The same moment each time; a different idea for the mist:
+1. Breath wisps: thin curling white wisps peeling off each shard's path, overlapping into a soft haze.
+2. Ground fog: a low, dense blanket of cold fog rolling along the paving under the lanes, the shards streaking above it.
+3. Glittering haze: mist full of tiny frozen sparkles (diamond dust) catching the light.
+4. Torn veils: the mist in long torn sheets, the shards punching holes through it as they pass.
+5. Cold breath puffs: each shard leaves a little puff where it was born at the staff and where it hits, the puffs merging along the path.
+6. Your own idea.
+
+Shards: hard glassy ice, pale cyan-white, deep teal in thick parts, bright white glints. Mist: soft white with a faint cold blue, never steam-yellow, never a solid wall. No text, no labels, no numbers, no UI, no arrows.

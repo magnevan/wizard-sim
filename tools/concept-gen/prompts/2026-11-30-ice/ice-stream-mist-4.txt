@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as ice-stream-mist-4.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. Paint in this style and camera, but pulled back further so there is a long stretch of open paving between a small red wizard on the left and a group of green goblins about 10 metres away on the right.
+
+The spell is Ice's Shard stream, a held cast. What matters for its feel:
+- It is NOT beams or ribbons of ice. It is many individual small ice shards flying, each one separate and distinct.
+- It is chaotic, like hail: the shards leave the wizard in irregular bursts, their paths jittered, bowing out to either side and curving onto the goblins on slightly different arcs, some faster, some slower, never in neat lines.
+- The shards are hard glassy ice: pale cyan-white, deep teal in thick parts, bright white glints. They clatter into the goblins with tiny bursts of glitter.
+- The path between the wizard and the goblins fills with cold mist, the kind you see when you exhale in freezing weather: soft white-blue wisps left behind by the shards, building up the longer the stream is held, until the whole corridor looks like a battlefield hazy after intense action. The mist hugs the ground and drifts, thicker near the middle of the path, with the shards cutting through it.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them, all with 3 Ice runes (about 6 lanes of shards):
+Top row, over time: 1 just started (0.3 s: a first scatter of shards, wisps just forming); 2 held for a second (the corridor misting up); 3 held for three seconds (a thick drifting mist corridor, shards streaking through it, the goblins half hidden).
+Bottom row: 4 the moment after release (the last shards landing, the mist lingering and starting to drift apart); 5 with 1 Ice rune held for two seconds (a sparse hail, a thin mist); 6 with 5 Ice runes held for two seconds (a storm of shards, a heavy mist).
+
+Make it beautiful and chaotic, readable at this distance. No text, no labels, no numbers, no UI, no arrows.

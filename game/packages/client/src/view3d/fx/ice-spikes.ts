@@ -1,24 +1,22 @@
 /**
- * Ice's ring and burst in 3D (rounds ice-6 and ice-7), from the picks on ice-1 (docs/reference/spell-concepts/ice/):
+ * Ice's spikes from the floor in 3D: the ring, the burst, Caltrops and Impale (concepts in
+ * docs/reference/spell-concepts/ice/).
  *
- * - **The Ice ring** (Area; `ice-ring-impale-1.jpg` picture 2): spikes of ice burst up out of the paving in rows that
- *   race outward from the caster, tall and thick near them, smaller toward the edge; they stand a moment, then shatter
- *   from the inside out into glittering chips. The floor they crossed is frosted and cracked, then melts to a damp patch
- *   (the aftermath: duller and slower than the live effect, never reading as a live hazard).
- * - **The Ice burst** (Shift+LMB; `ice-shards-burst-1.jpg` picture 4): the same spikes in the aimed wedge, small at the
- *   caster's feet and growing toward the far end, so it reads as a slice of the ring.
+ * - **The Ice ring** (Area): spikes burst up out of the paving in rows that race outward from the caster, with bare floor
+ *   between the rows, tallest by the caster; they stand a moment, then shatter from the inside out into glittering chips.
+ * - **The Ice burst** (Shift+LMB): the same spikes in the aimed wedge, small at the caster's feet and growing toward the
+ *   far end, so it reads as a slice of the ring.
+ * - **Caltrops** (Place): small jagged shards pointing every way over each caltrops zone, melting from the zone's end.
+ * - **Impale** (Self): a crown of tall shards splayed out round the caster, shattering like the ring's.
  *
- * Round ice-7, the user on ice-6's burst: "very chunky and the surface looks a bit more like blue stakes than ice"; "the
- * fracture marks on the ground don't match the idea that rows of spikes burst from the ground... the ground to be more
- * distorted"; "it might create a nice emphasis if some rime flew off the spikes as they stopped". Each answer is a knob
- * (3d.ice.spikes), its old look one value away:
- * - `look` 1: slim, sharp shards of clear ice (a teal tint you see the sand through, bent by the stage's distortion
- *   pass; a frosted white foot fading to a clear tip; thin fracture planes catching the light inside). 0: ice-6's stakes.
- * - `marks` 1: the paving smashed where the spikes stood: the floor broken into big uneven pieces, some tipped (no dots:
- *   the user on ice-7's per-spike pits, "triggers trypophobia... we just want the ground to be more smashed up");
- *   `heave`: broken chunks of paving tipped up round each spike's foot, staying tipped after it breaks. `marks` 0:
- *   ice-6's area-wide radial cracks.
+ * Each look is a knob (3d.ice.spikes) with the earlier look one value away:
+ * - `look` 1: slim shards of clear ice (a teal tint you see the floor through, bent by the stage's distortion pass; a
+ *   frosted foot fading to a clear tip; thin fracture planes inside). 0: chunky opaque stakes.
+ * - `marks` 1: the paving smashed where spikes stood, in big uneven pieces, some tipped; never a repeated dark dot or pit
+ *   per spike. `heave`: broken chunks of paving tipped up round each spike's foot. `marks` 0: area-wide radial cracks.
  * - `rime`: frost flung off along each spike the moment it stops.
+ * The floor's frost melts to a damp patch after the spikes go: duller and slower than the live effect.
+ * why: code/2026-11-30-ice-spikes
  *
  * The spikes and slabs are lit, shadow-casting meshes in the world scene (like Earth's spines: Ice is hard glassy
  * matter, kept apart from Cold's mist); marks, frost, chips and rime are in the effects scene. Sizes and timing are the
@@ -60,7 +58,7 @@ const C = { front: 0.3, melt: 0.7, cell: 0.34 }, I = { front: 0.08, hold: 0.4, r
 const eruptAt = (f: number, T: number): number => T * (1 - Math.pow(1 - Math.min(1, Math.max(0, f)), 1 / RING.ease));
 const breakAt = (f: number): number => Q.hold + Q.spread * f;
 /** A spike's height (u) at f of the way out: the ring's tallest by the caster, the burst's at the far end. */
-const heightAt = (f: number, burst: boolean): number => burst ? 0.5 + 1.0 * f : 1.7 - 0.95 * Math.pow(f, 0.8);   // the ring's edge about 0.75 u (the user on ice-8: the outer ones "too small, doesn't seem like they would cause damage")
+const heightAt = (f: number, burst: boolean): number => burst ? 0.5 + 1.0 * f : 1.7 - 0.95 * Math.pow(f, 0.8);   // the ring's edge about 0.75 u: smaller ones don't read as able to hurt
 
 const KS = knobUniforms('3d.ice.spikes', {
   uKHeight: [1, { min: 0.3, max: 2.5, help: 'height — how tall the spikes stand: higher = taller spikes' }],
@@ -69,17 +67,14 @@ const KS = knobUniforms('3d.ice.spikes', {
   uKFrost: [1, { min: 0, max: 2, help: 'frost — the frost glaze on the floor round the spikes: higher = whiter, 0 = none' }],
   uKPuff: [1, { min: 0, max: 3, help: 'puff — the cold breath puffed out where each spike breaks the paving: higher = thicker, 0 = none' }],
   uKRim: [1, { min: 0, max: 3, help: 'rim — the bright edge on the spikes where they turn from you: higher = glassier' }],
-  // round ice-7 (the user on ice-6: "very chunky... looks a bit more like blue stakes than ice")
-  uKLook: [1, { min: 0, max: 1, step: 1, help: 'look — 1: slim shards of clear ice (the knobs below); 0: round ice-6\'s chunky blue stakes' }],
+  uKLook: [1, { min: 0, max: 1, step: 1, help: 'look — 1: slim shards of clear ice (the knobs below); 0: the earlier chunky blue stakes' }],
   uKSlim: [0.6, { min: 0.3, max: 1.2, step: 0.05, help: 'slim — how thick the ice shards are: lower = thinner, sharper shards (look 1)' }],
   uKClarity: [0.65, { min: 0, max: 1, help: 'clarity — how see-through the ice is: higher = more of the floor shows through, 0 = solid (look 1)' }],
   uKCracks: [1, { min: 0, max: 3, help: 'cracks — the thin fracture planes catching the light inside each shard: higher = brighter, 0 = none (look 1)' }],
   uKFrostBase: [1, { min: 0, max: 2, help: 'frostBase — the frosted white foot of each shard, fading to a clear tip: higher = more frost up the shard (look 1)' }],
   uKRefract: [1, { min: 0, max: 3, help: 'refract — how much the floor behind a shard is bent through it: higher = stronger bending, 0 = none (look 1)' }],
-  // the user on ice-6: "you'd expect the marks to roughly match the areas the spikes came up, and for the ground to be more distorted"
-  uKMarks: [1, { min: 0, max: 1, help: 'marks — 1: the paving smashed into big uneven pieces where the spikes stood; 0: round ice-6\'s radial cracks over the whole area' }],
+  uKMarks: [1, { min: 0, max: 1, help: 'marks — 1: the paving smashed into big uneven pieces where the spikes stood; 0: the earlier radial cracks over the whole area' }],
   uKHeave: [1, { min: 0, max: 2, help: 'heave — broken chunks of paving tipped up round each spike\'s foot: higher = steeper, 0 = none' }],
-  // the user on ice-6: "it might create a nice emphasis if some rime flew off the spikes as they stopped"
   uKRime: [1, { min: 0, max: 3, help: 'rime — frost flung off along each spike the moment it stops: higher = more and brighter, 0 = none' }],
 });
 
@@ -116,7 +111,7 @@ function facetGeometry(rnd: () => number, n: number, rings: [number, number, num
   return g;
 }
 
-/** ice-6's stake: a jagged foot under the floor, one shoulder, a point a little off the axis. */
+/** A stake (look 0): a jagged foot under the floor, one shoulder, a point a little off the axis. */
 function stakeGeometry(seed: number): THREE.BufferGeometry {
   const rnd = prng(seed), n = 5 + Math.floor(rnd() * 2);
   const tip = new THREE.Vector3((rnd() - 0.5) * 0.25, 1, (rnd() - 0.5) * 0.25);
@@ -152,7 +147,7 @@ function chunkGeometry(seed: number): THREE.BufferGeometry {
 }
 
 /**
- * The spikes' material. look 0: ice-6's (low roughness for the sun's glints, a cold glow inside, a bright rim). look 1:
+ * The spikes' material. look 0: stakes (low roughness for the sun's glints, a cold glow inside, a bright rim). look 1:
  * clear ice: a teal tint you see the floor through (more solid at grazing angles and in the frosted foot), the lit facet
  * shading kept for form, thin bright fracture planes inside (three per shard, at angles set by where it stands), and the
  * sun's glint on top.
@@ -238,7 +233,7 @@ const recLife = (r: Rec): number => r.end + Q.frostHold + Q.melt + 0.3;
 const ENDS: Record<'ring' | 'burst' | 'impale', number> = { ring: Q.hold + Q.spread + Q.shatter + 0.1, burst: Q.hold + Q.spread + Q.shatter + 0.1, impale: I.hold + Q.shatter + 0.15 };
 
 /**
- * Caltrops (the user's pick 1 on ice-1: a field of jagged spikes, thinning at the edge): clusters of small sharp shards on
+ * Caltrops (a field of jagged spikes, thinning at the edge): clusters of small sharp shards on
  * a jittered grid over the zone, pointing every which way (as caltrops do), shorter toward a ragged edge where the
  * clusters thin out. They come up from the middle out as the field lands and melt away when the zone ends.
  */
@@ -258,9 +253,9 @@ function layoutCaltrops(r: Rec, rnd: () => number): Spike[] {
 }
 
 /**
- * Impale (the user's pick 4 on ice-1: spikes stabbing up under you): a tight crown of tall spikes up through the caster,
- * leaning out, three nearly upright through the middle, a short ring of smaller ones round them; they stand a moment
- * and shatter like the ring's.
+ * Impale (spikes stabbing up under you): a crown of tall spikes rooted just outside the caster and splayed out past
+ * them (the body hides anything inside it), two nearly upright through the middle, a short ring of smaller ones round
+ * them; they stand a moment and shatter like the ring's.
  */
 function layoutImpale(r: Rec, rnd: () => number): Spike[] {
   const out: Spike[] = [], at = (d: number, a: number) => ({ x: r.rec.x + Math.cos(a) * d, z: r.rec.y + Math.sin(a) * d, dx: Math.cos(a), dz: Math.sin(a) });
@@ -350,7 +345,7 @@ vec4 decal(vec3 wp) {
   float edge = uFront * (0.88 + 0.22 * vnoise3(vec3(cos(th) * 3.0, sin(th) * 3.0, uSeedF)));
   float m = (1.0 - smoothstep(edge - 0.45, edge, rr)) * fan * smoothstep(0.1, 0.4, rr);
   if (m <= 0.0) return vec4(0.0);
-  // ice-6's radial cracks: lines out from the centre, wobbling, some cut short; a few cross cracks between them (marks 0)
+  // radial cracks: lines out from the centre, wobbling, some cut short; a few cross cracks between them (marks 0)
   float N = 22.0, cell = th / 6.2831853 * N + 0.35 * (vnoise3(vec3(rr * 1.4, uSeedF, 1.0)) - 0.5) * 2.0;
   float ci = floor(cell), on = step(0.3, fract(sin(ci * 91.7 + uSeedF) * 4375.5));
   float len = uR * (0.45 + 0.55 * fract(sin(ci * 37.1 + uSeedF) * 9137.3));
@@ -370,8 +365,7 @@ vec4 decal(vec3 wp) {
   vec3 c = cf * af + vec3(0.05, 0.11, 0.14) * ac * (1.0 - af) + vec3(0.05, 0.07, 0.08) * damp;
   float a = max(max(af, ac), damp);
   c += vec3(0.5, 0.65, 0.7) * crack * m * uFrost * 0.25 * (1.0 - smoothstep(0.012, 0.05, dist));
-  // smashed paving (marks 1; the user on ice-7: the per-spike pits "triggers trypophobia... we just want the ground to
-  // be more smashed up"): the floor broken into big uneven pieces, no dots and nothing repeating. Only where spikes
+  // smashed paving (marks 1): the floor broken into big uneven pieces, no dots and nothing repeating. Only where spikes
   // stood: the whole wedge of a burst, the rows of a ring. Each piece split from its neighbours by a dark break, about
   // half of them tipped, one edge catching the light and the other in shadow.
   float band = uHalf > 3.1 && uRow > 0.0 ? 1.0 - smoothstep(0.22, 0.42, abs(fract((rr - uR0F) / uRow + 0.5) - 0.5) * uRow) : 1.0;
@@ -472,7 +466,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 }`;
 
 /**
- * Rime (the user on ice-6: "some rime flew off the spikes as they stopped"): RIME_PER puffs per spike, flung off along
+ * Rime: RIME_PER puffs per spike, flung off along
  * its axis from somewhere up its length the moment it stops, with the momentum it had, slowing in the air and fading.
  * uSp: row 0 the spike's foot (x, ground, z) and height, row 1 its axis and the time it stops.
  */

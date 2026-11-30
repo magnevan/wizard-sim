@@ -214,6 +214,12 @@ export const SHAPES = {
    */
   streamRate: 7, streamPower: 1.7, streamSpread: 0.03, streamSettled: 0.006, streamSettle: 0.6, streamRange: 30,
   /**
+   * Where stream shards come down (the user, 2026-11-30: "roughly collide with the ground where you're [aiming] rather
+   * than continue on"): each lands just past the aim point, scattered up to streamLandAlong u further along the aim (never short, so what you aim at is hit) and streamLandAcross
+   * u across it, and ends there; a body in the way is still hit first. streamRange is now only the farthest you can aim.
+   */
+  streamLandAlong: 0.8, streamLandAcross: 0.45,
+  /**
    * The stream's arc (the user, 2026-11-22: "the ice arches out before racing to the target"; "more spread out around
    * your body", the outer lanes "out behind you, then a big arc out and towards the target"; "float out on the arc, and
    * then rapidly accelerate"; "I want some sort of minimum radius"): with streamArc 1 each shard leaves your side in its

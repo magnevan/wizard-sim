@@ -43,6 +43,17 @@ import { knobUniforms } from './knobs3d';
 import type { HeightAt } from './decal';
 
 const MISSILE_H = 1.25;
+/**
+ * How high a landing shard flies, as a share of MISSILE_H: the sim ends each stream shard on the ground just past the aim
+ * point (PF.land, tx/ty: the user on ice-4, "roughly collide with the ground where you're [aiming]"), so over its last
+ * 2 u it comes down toward the floor; its end burst is then at the ground.
+ */
+function landDrop(m: World['missiles'], j: number, x: number, z: number): number {
+  if (!(m.flags[j] & PF.land) || ((m.flags[j] & PF.arc) && m.arcL[j] >= 0)) return 1;
+  const d = Math.hypot(m.tx[j] - x, m.ty[j] - z);
+  return Math.max(0.12, Math.min(1, d / 2));
+}
+
 /** Records kept at most (puffs, crystals and bursts share them); the oldest go first. */
 const MAX_REC = 20000;   // a puff and a crystal per shard per step: 5 Ice holds about 3000 a second for the mist's life
 /** The longest a record may live (s): the mist's life knob tops out here. */
@@ -67,6 +78,10 @@ const KM = knobUniforms('3d.ice.mist', {
   uKDrift: [3, { min: 0, max: 10, help: 'drift — how far the mist wanders and sinks as it ages: higher = it spreads out and settles more (10: about 3 u over its life)' }],
   uKCrystals: [3, { min: 0, max: 10, help: 'crystals — how many tiny ice crystals twinkle in the mist: higher = more (about 8 and up: one for every step a shard takes)' }],
   uKSparkle: [1, { min: 0, max: 3, help: 'sparkle — how bright those crystals twinkle: higher = brighter' }],
+  // the user on ice-4: "make the twinkles drift in the direction the shards went... leftover momentum from that, similar to
+  // how ash drifts with fire"
+  uKCarry: [0.12, { min: 0, max: 0.6, step: 0.01, help: 'carry — how much of its shard\'s speed each crystal (and, a little, each puff) keeps, drifting on the way the shard flew and slowing like ash: higher = they sweep further along the stream, 0 = no carry' }],
+  uKCarryTime: [0.6, { min: 0.1, max: 3, step: 0.05, help: 'carryTime — seconds that carried drift takes to die down: higher = they glide on longer' }],
 });
 
 /**
@@ -149,7 +164,7 @@ ${KS.glsl}
 uniform float uClock;
 in vec4 aP;   // x, height, z (three's), the floor's height there
 in vec4 aR;   // born (s), seed, kind (0 puff, 1 crystal, 2 burst), the record's size
-in vec2 aD;   // the shard's heading on the floor where it left this (x, z)
+in vec2 aD;   // a puff: the shard's heading on the floor where it left it (x, z); a crystal: the shard's velocity there (u/s)
 out vec2 vUv; out float vAge, vKind, vSeed, vLife, vViewZ, vSize;
 float h(float s, float k) { return fract(sin(s * 12.9898 + k * 78.233) * 43758.5453); }
 void main() {
@@ -169,6 +184,11 @@ void main() {
     float a = h(seed, 5.0) * 6.2832;
     p += vec3(cos(a), 0.0, sin(a)) * d * (0.35 + 0.5 * h(seed, 6.0));
     p.y = max(aP.w + 0.12, p.y - age * 0.05 * uKDrift * (0.6 + 0.8 * h(seed, 7.0)) + (kind > 0.5 ? 0.1 * sin(age * 2.0 + seed) : 0.0));
+    // carried on the way the shard flew, slowing like ash: a crystal keeps the carry share of its shard's velocity, a puff a third
+    // of that along its heading (at the stream's speed), both dying down over carryTime
+    float glide = uKCarryTime * (1.0 - exp(-age / uKCarryTime)) * (0.7 + 0.6 * h(seed, 11.0));
+    vec2 v = kind > 0.5 ? aD : aD * 25.0 / 3.0;
+    p.xz += v * uKCarry * glide;
   }
   float size = kind < 0.5 ? uKPuff * aR.w * (0.075 + 0.3 * (1.0 - exp(-age / 0.3)) + 0.3 * age) * (0.7 + 0.6 * h(seed, 8.0))
              : kind < 1.5 ? 0.04 + 0.04 * h(seed, 9.0)
@@ -304,7 +324,7 @@ export class IceStreamFx {
         continue;
       }
       if (this.born[j] < 0) this.born[j] = tick;
-      const x = m.x[j], z = m.y[j], g = this.heightAt(x, z), h = g + MISSILE_H;
+      const x = m.x[j], z = m.y[j], g = this.heightAt(x, z), h = g + MISSILE_H * landDrop(m, j, x, z);
       this.last[j * 3] = x; this.last[j * 3 + 1] = h; this.last[j * 3 + 2] = z;
       // a footstep of breath every tick (the rate knob draws a share of them), now and then a crystal in it
       const s = j * 131 + this.born[j] * 7.3 + (tick - this.born[j]) * 0.731;
@@ -313,7 +333,7 @@ export class IceStreamFx {
       if (tick > this.born[j]) {
         const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
         this.push({ t, seed: s, kind: 0, x, h, z, g, size: 1, tick, dx: m.vx[j] / sp, dz: m.vy[j] / sp });
-        this.push({ t, seed: s + 0.25, kind: 1, x: x + (hash(s) - 0.5) * 0.5, h: h + (hash(s + 1) - 0.5) * 0.4, z: z + (hash(s + 2) - 0.5) * 0.5, g, size: 1, tick });
+        this.push({ t, seed: s + 0.25, kind: 1, x: x + (hash(s) - 0.5) * 0.5, h: h + (hash(s + 1) - 0.5) * 0.4, z: z + (hash(s + 2) - 0.5) * 0.5, g, size: 1, tick, dx: m.vx[j], dz: m.vy[j] });
       }
     }
     const cut = t - MAX_LIFE;
@@ -359,7 +379,7 @@ export class IceStreamFx {
     let n = 0;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!m.alive[j] || m.wait[j] || !this.has(w, j)) continue;
-      const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H;
+      const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H * landDrop(m, j, x, z);
       const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0];
       D.set([x, h, z, 1], n * 4);
       D.set([m.vx[j], m.vy[j], j * 131 + b0 * 7.3, t - b0 / 60], row + n * 4);

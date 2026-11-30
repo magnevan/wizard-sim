@@ -1275,4 +1275,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Shard stream',
   },
+  {
+    id: 'ice-3',
+    group: 'Ice',
+    topic: 'Stream',
+    tab: 'slivers',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'The Shard stream: slivers in motion, a steady hold, clearer knobs',
+    lead: 'You, on ice-2 in the Studio: “Hold forever with 5 ice seems to stop. Is the character running out of runes? Also, sometimes the crystals are weirdly much larger… Instead of having these modeled diamonds, we may want to have something more realistic… light to render… but look like ice shards in motion. I tuned some parameters, but there’s like 7 of them and I don’t quite know what they each do.” The stop: the game’s rule, not the effect: a held channel is free for 2.5 s, then each rune in it costs upkeep from its pool, and 5 Ice empties Water’s and Cold’s 5-rune pools at the cast, so the stream ended at 2.5 s. The lab now tops up the caster’s runes while a channel is held (lab only; the game is unchanged). The big ones: my own “a few bigger” rule (12 % of shards 1.6× on top of a ±20 % spread, up to twice the size of others), flat diamonds that read as lying on the floor. Now: every shard a thin pointed sliver, stretched behind into a short motion streak, a bright core line, a cold teal edge, and a glint that flickers as it tumbles; sizes within ±15 %. Your mist values are kept (rate 0.36, puff 0.6, sparkle 1.3). Knobs, in the Studio (reload first) — 3d.ice.stream: size (how big each shard is), blur (how long the streak behind it is; 0 = a bare sliver), tumble (how often a shard flashes as it turns; 0 = steady), flash (how bright that flash is), burst (the glitter where a shard hits). 3d.ice.mist: rate (how often a shard leaves a puff: higher = denser mist), puff (how big each puff grows), life (how long a puff hangs on), opacity (how thick each puff is), drift (how far the mist wanders and sinks), crystals (how many crystals twinkle in it), sparkle (how bright they twinkle). Spin and glint are gone (the slivers don’t need them).',
+    items: [
+      { id: 'stream', title: 'Held 4 s and let go, at 1, 3 and 5 Ice', text: 'Wide (view 22, goblins 8 u out). The stream now runs as long as it’s held at any rune count.', vid: ['i3-stream1-22.mp4', 'i3-stream3-22.mp4', 'i3-stream5-22.mp4'], ask: 'Closer to what you want?' },
+      { id: 'shards', title: 'The slivers, close', text: 'A still close up, and the corridor from nearer.', img: ['i3-shards-close.png'], vid: ['i3-stream3-close-8.mp4'], ask: 'Do these read as ice shards in motion?' },
+    ],
+    general: 'Anything else about the Shard stream',
+  },
 ];

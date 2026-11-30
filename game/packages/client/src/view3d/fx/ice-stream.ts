@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { MAX_MISSILES, PF, type World } from '@wizard-sim/sim';
 import { HASH, NOISE } from './glsl';
-import { premulMaterial } from './particles';
+import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import type { HeightAt } from './decal';
@@ -32,20 +32,23 @@ const MAX_REC = 14000;
 /** The longest a record may live (s): the mist's life knob tops out here. */
 const MAX_LIFE = 6;
 
+// the knobs' help says what changes on screen and which way (the user on ice-2: "there's like 7 of them and I don't quite
+// know what they each do")
 const KS = knobUniforms('3d.ice.stream', {
-  uKSize: [1, { min: 0.3, max: 3, help: 'shard size' }],
-  uKSpin: [1, { min: 0, max: 4, help: 'how fast the shards spin round their length (their facets flash)' }],
-  uKGlint: [1, { min: 0, max: 3, help: 'the white glints on the facets' }],
-  uKBurst: [1, { min: 0, max: 3, help: 'the glitter where a shard ends' }],
+  uKSize: [1, { min: 0.3, max: 3, help: 'size — how big each flying shard is: higher = bigger shards' }],
+  uKBlur: [1, { min: 0, max: 3, help: 'blur — how long the streak behind each shard is (its motion blur): higher = longer streaks, 0 = a bare sliver' }],
+  uKTumble: [1, { min: 0, max: 3, help: 'tumble — how often a shard flashes as it turns in flight: higher = faster flicker, 0 = steady' }],
+  uKFlash: [1, { min: 0, max: 3, help: 'flash — how bright that flicker is: higher = brighter white glints, 0 = none' }],
+  uKBurst: [1, { min: 0, max: 3, help: 'burst — the glitter thrown off where a shard hits or ends: higher = brighter, 0 = none' }],
 });
 const KM = knobUniforms('3d.ice.mist', {
-  uKRate: [0.55, { min: 0, max: 1, help: 'share of the shards\' footsteps that leave a puff (higher: denser mist)' }],
-  uKPuff: [1, { min: 0.3, max: 3, help: 'puff size' }],
-  uKLife: [2.6, { min: 0.3, max: 6, step: 0.1, help: 'seconds a puff lasts' }],
-  uKOpacity: [1, { min: 0, max: 3, help: 'how thick the mist is' }],
-  uKDrift: [1, { min: 0, max: 3, help: 'how far puffs drift and sink' }],
-  uKCrystals: [1, { min: 0, max: 3, help: 'how many ice crystals twinkle in the mist' }],
-  uKSparkle: [1, { min: 0, max: 3, help: 'how bright the crystals twinkle' }],
+  uKRate: [0.55, { min: 0, max: 1, help: 'rate — how often a shard leaves a puff of mist as it flies: higher = denser mist, 0 = none' }],
+  uKPuff: [1, { min: 0.3, max: 3, help: 'puff — how big each puff grows: higher = wider, softer mist' }],
+  uKLife: [2.6, { min: 0.3, max: 6, step: 0.1, help: 'life — seconds a puff lasts before it fades: higher = the mist hangs on longer after the shards pass' }],
+  uKOpacity: [1, { min: 0, max: 3, help: 'opacity — how thick each puff is: higher = whiter, more solid mist' }],
+  uKDrift: [1, { min: 0, max: 3, help: 'drift — how far the mist wanders and sinks as it ages: higher = it spreads out and settles more' }],
+  uKCrystals: [1, { min: 0, max: 3, help: 'crystals — how many tiny ice crystals twinkle in the mist: higher = more' }],
+  uKSparkle: [1, { min: 0, max: 3, help: 'sparkle — how bright those crystals twinkle: higher = brighter' }],
 });
 
 /**
@@ -61,31 +64,48 @@ const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) *
 
 // ---- shards ---------------------------------------------------------------------------------------------------------
 
-const SHARD_VERT = /* glsl */ `
-in float aSeed;
-out vec3 vN, vW; out float vSeed;
-void main() {
-  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vW = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); vSeed = aSeed;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-const SHARD_FRAG = /* glsl */ `
+/**
+ * The shards (round ice-3, the user on ice-2: "Instead of having these modeled diamonds, we may want to have something
+ * more realistic. it should be light to render since they're so small, but look like ice shards in motion"): one
+ * camera-facing sliver per shard in one particle batch, stretched back along its motion (a motion blur), a translucent
+ * cold body with a bright white core line, a darker teal edge so it reads on the sand, and a glint that flickers as it
+ * tumbles. The sim's shards are read into a small float texture each frame: row 0 where (x, height, z), row 1 its
+ * velocity (x, z), seed and age.
+ */
+const SHARD_MOTION = /* glsl */ `
 ${KS.glsl}
-in vec3 vN, vW; in float vSeed;
-out vec4 fxColor;
-void main() {
-  // flat facets (the derivative normal), so each face of the crystal reads as its own plane and flashes as it spins
-  vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), v = normalize(cameraPosition - vW), L = normalize(vec3(-0.4, 0.85, 0.35));
-  if (dot(n, v) < 0.0) n = -n;
-  float lit = max(dot(n, L), 0.0), fr = pow(1.0 - abs(dot(n, v)), 2.0);
-  // glassy ice: a deep teal body (it shows against the sand), pale cyan on the lit facets, white at the edges and glints
-  // each facet its own shade (a hash of its plane): ice refracts, so its faces don't light evenly; most deep teal
-  float fh = fract(sin(dot(floor(n * 2.5 + 0.5), vec3(12.9898, 78.233, 37.719)) + vSeed) * 43758.5453);
-  vec3 c = mix(vec3(0.01, 0.1, 0.17), vec3(0.5, 0.86, 1.0), clamp(fh * fh * 0.9 + lit * 0.25, 0.0, 1.0));
-  c += vec3(0.7, 0.9, 1.0) * fr * 0.7;
-  float spec = pow(max(dot(reflect(-L, n), v), 0.0), 48.0);
-  c += vec3(1.0, 1.1, 1.2) * min(1.2, spec * 3.0) * uKGlint;   // a capped glint, so the teal shows round it
-  fxColor = vec4(c, 1.0);
+uniform sampler2D uShards; uniform float uSN;
+Particle emitParticle(float slot, float back) {
+  if (slot >= uSN) return P0();
+  vec4 a = texelFetch(uShards, ivec2(int(slot), 0), 0), b = texelFetch(uShards, ivec2(int(slot), 1), 0);
+  Particle p = P0(); p.alive = true;
+  p.pos = a.xyz - vec3(b.x, 0.0, b.y) * back;
+  // it grows out of the air as it leaves (a tenth of a second), all of a size give or take 15 %
+  float grow = clamp(b.w / 0.1, 0.1, 1.0);
+  p.size = 0.1 * uKSize * (0.85 + 0.3 * fract(b.z * 0.6180339)) * grow;
+  p.aspect = 0.6;
+  p.stretch = 0.022 * uKBlur;
+  p.data = vec4(b.z, b.w, 0.0, 0.0);
+  return p;
+}`;
+
+const SHARD_LOOK = /* glsl */ `
+${KS.glsl}
+uniform float uClock;
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  // uv.x across the sliver, uv.y along it (+1 its head, -1 the end of its blur)
+  float along = uv.y * 0.5 + 0.5;
+  // a shard, not a needle: widest a little behind its middle, pointed at its head, thinning into its blur
+  float wf = 0.08 + 0.92 * pow(sin(3.14159 * clamp(along * 0.78 + 0.18, 0.0, 1.0)), 0.8), x = abs(uv.x) / wf;
+  float body = exp(-x * x * 3.0) * smoothstep(0.0, 0.35, along) * (1.0 - smoothstep(0.92, 1.0, along));
+  float core = exp(-x * x * 60.0) * smoothstep(0.25, 0.85, along);
+  float edge = exp(-pow((x - 0.55) / 0.22, 2.0)) * smoothstep(0.3, 0.9, along);
+  // the glint: a flash near the head that comes and goes as it tumbles, each shard on its own beat
+  float ph = uClock * (6.0 + 10.0 * fract(data.x * 0.37)) * uKTumble + data.x * 7.0;
+  float flash = pow(0.5 + 0.5 * sin(ph), 14.0) * exp(-x * x * 8.0) * smoothstep(0.55, 0.95, along) * uKFlash;
+  vec3 c = vec3(0.08, 0.42, 0.58) * edge + vec3(0.62, 0.92, 1.05) * body * 0.7 + vec3(1.6, 1.8, 2.0) * core + vec3(2.6, 2.8, 3.0) * flash;
+  float a = clamp(body * 0.55 + edge * 0.85 + core * 0.7, 0.0, 1.0);
+  return vec4(c * a + vec3(2.6, 2.8, 3.0) * flash * 0.5, a);
 }`;
 
 // ---- mist, crystals and bursts ----------------------------------------------------------------------------------------
@@ -187,11 +207,11 @@ interface Rec { t: number; seed: number; kind: number; x: number; h: number; z: 
 export class IceStreamFx {
   readonly group = new THREE.Group();
   heightAt: HeightAt = () => 0;
-  private shards: THREE.InstancedMesh;
+  private shards: ParticleBatch;
+  private shardTex: THREE.DataTexture;
   private sprites: THREE.Mesh;
   private sGeo: THREE.InstancedBufferGeometry;
   private aP: THREE.InstancedBufferAttribute; private aR: THREE.InstancedBufferAttribute; private aD: THREE.InstancedBufferAttribute;
-  private seeds: THREE.InstancedBufferAttribute;
   private recs: Rec[] = [];
   private dirty = true;
   private readonly clock = { value: 0 };
@@ -201,15 +221,12 @@ export class IceStreamFx {
 
   constructor() {
     // a shard: a long, slightly flattened, faceted crystal (a stretched octahedron, its tip forward along +x)
-    const geo = new THREE.OctahedronGeometry(1, 0);
-    geo.scale(0.46, 0.1, 0.12);   // chunky enough to read as a piece of ice, long enough to cut the air (blind review 1 vs Codex round 1)
-    const shardMat = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...KS.u }, vertexShader: SHARD_VERT, fragmentShader: SHARD_FRAG }));
-    shardMat.depthWrite = true; shardMat.transparent = false; shardMat.blending = THREE.NormalBlending;
-    this.seeds = new THREE.InstancedBufferAttribute(new Float32Array(MAX_MISSILES), 1);
-    geo.setAttribute('aSeed', this.seeds);
-    this.shards = new THREE.InstancedMesh(geo, shardMat, MAX_MISSILES);
-    this.shards.frustumCulled = false; this.shards.count = 0; this.shards.renderOrder = 5;
-    this.shards.name = 'ice.stream';   // ?fxoff= (view3d/fx-off.ts); the Studio's knob group 3d.ice.stream
+    this.shardTex = new THREE.DataTexture(new Float32Array(MAX_MISSILES * 2 * 4), MAX_MISSILES, 2, THREE.RGBAFormat, THREE.FloatType);
+    this.shardTex.minFilter = this.shardTex.magFilter = THREE.NearestFilter;
+    this.shards = new ParticleBatch({ motion: SHARD_MOTION, look: SHARD_LOOK, cap: MAX_MISSILES, order: 5, soft: 0.1,
+      uniforms: { ...KS.u, uShards: { value: this.shardTex }, uSN: { value: 0 }, uClock: this.clock } });
+    this.shards.count = 0;
+    this.shards.mesh.name = 'ice.stream';   // ?fxoff= (view3d/fx-off.ts); the Studio's knob group 3d.ice.stream
 
     this.sGeo = new THREE.InstancedBufferGeometry();
     this.sGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -225,7 +242,7 @@ export class IceStreamFx {
     this.sprites = new THREE.Mesh(this.sGeo, spriteMat);
     this.sprites.frustumCulled = false; this.sprites.renderOrder = 4;
     this.sprites.name = 'ice.mist';   // the Studio's knob group 3d.ice.mist
-    this.group.add(this.sprites, this.shards);
+    this.group.add(this.sprites, this.shards.mesh);
   }
 
   /** After each sim step: the live shards' puffs, births and ends become records. */
@@ -288,32 +305,21 @@ export class IceStreamFx {
       this.dirty = false;
     }
     // the shards, posed from the sim
-    const m = w.missiles, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3();
-    const qa = new THREE.Quaternion(), qs = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+    const m = w.missiles, D = this.shardTex.image.data as Float32Array, row = MAX_MISSILES * 4;
     let n = 0;
-    const size = KS.k.uKSize.v, spin = KS.k.uKSpin.v;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!m.alive[j] || m.wait[j] || !this.has(w, j)) continue;
       const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H;
-      const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0];
-      const age = t - b0 / 60, seed = j * 131 + b0 * 7.3;
-      // born out of the air: it grows to its size over its first tenth of a second
-      const grow = Math.min(1, Math.max(0.05, age / 0.1));
-      const big = (0.8 + 0.45 * hash(seed)) * (hash(seed + 3) < 0.12 ? 1.6 : 1) * size * grow;
-      V.set(m.vx[j] / sp, 0, m.vy[j] / sp);
-      qa.setFromUnitVectors(X, V);
-      qs.setFromAxisAngle(X, t * spin * (5 + 6 * hash(seed + 1)) + seed);
-      Q.copy(qa).multiply(qs);
-      S.set(big, big, big);
-      M.compose(new THREE.Vector3(x, h, z), Q, S);
-      this.shards.setMatrixAt(n, M);
-      (this.seeds.array as Float32Array)[n] = seed;
+      const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0];
+      D.set([x, h, z, 1], n * 4);
+      D.set([m.vx[j], m.vy[j], j * 131 + b0 * 7.3, t - b0 / 60], row + n * 4);
       n++;
     }
+    this.shardTex.needsUpdate = true;
+    this.shards.u.uSN.value = n;
     this.shards.count = n;
-    this.shards.instanceMatrix.needsUpdate = true; this.seeds.needsUpdate = true;
     this.group.visible = n > 0 || this.recs.length > 0;
   }
 
-  dispose(): void { this.shards.geometry.dispose(); (this.shards.material as THREE.Material).dispose(); this.sGeo.dispose(); (this.sprites.material as THREE.Material).dispose(); }
+  dispose(): void { this.shards.dispose(); this.shardTex.dispose(); this.sGeo.dispose(); (this.sprites.material as THREE.Material).dispose(); }
 }

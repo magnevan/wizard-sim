@@ -32,5 +32,5 @@ Parked: finer-resolution particles ([#12](https://github.com/magnevan/wizard-sim
 - 2026-11-21 The VFX Lab (real sim and view, five scenes, rune grid, `window.vfxLab`) and `npm run vfx-sheet` (contact sheets, difference frames, metrics)
 - 2026-11-21 Round 2: the lab's side panel (rune keys, forms, drag aim, scene, time scrubber, rune grid), live without reloads; the knob registry (`art/fx-knobs.ts`), 25 knobs and the slider panel with Save
 - 2026-11-22 Round 3: `WorldView.destroy()` (GPU textures flat over 200 rebuilds, were 40 → 1540), scrubbing about 5x faster (snapshots, drawing only the last ticks), knob A/B (side by side or flip with X)
-- 2026-11-22 2D vs 3D decided: mediums are 2D particles, solids go through 3D ([decision](../decisions/README.md#2026-11-22-mediums-are-2d-particles-solids-go-through-3d))
+- 2026-11-22 2D vs 3D decided: mediums are 2D particles, solids go through 3D ([decision](../decisions/log.md#2026-11-22-mediums-are-2d-particles-solids-go-through-3d))
 - 2026-11-22 Round 4: hit shapes (`hit=1`), sweep, walk, rows of spells (`spells=`) and film strips (`times=`); the Spray, Nova and Missile Labs deleted (the old-cone comparison not ported: it was art-only)

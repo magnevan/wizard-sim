@@ -48,7 +48,7 @@ Claude's open question (should the user approve each spec before building?) went
 
 ## 2D or 3D particles (2026-11-22)
 
-The user had no strong view and asked for a recommendation. Two facts settled most of it: depth around bodies is already handled in 2D (`art/depth.ts`), and the 3D models are rendered down to pixel art (`live3d.ts`), so everything already meets in one pixel-art picture. The rule: **mediums are 2D particles, solids go through 3D** ([decision](../decisions/README.md#2026-11-22-mediums-are-2d-particles-solids-go-through-3d)).
+The user had no strong view and asked for a recommendation. Two facts settled most of it: depth around bodies is already handled in 2D (`art/depth.ts`), and the 3D models are rendered down to pixel art (`live3d.ts`), so everything already meets in one pixel-art picture. The rule: **mediums are 2D particles, solids go through 3D** ([decision](../decisions/log.md#2026-11-22-mediums-are-2d-particles-solids-go-through-3d)).
 
 ## The old gallery is retired (2026-11-22)
 

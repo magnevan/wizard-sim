@@ -1,6 +1,6 @@
 # Spell pass: the Shift casts, Haste, world spells and Sigil (2026-11-26 to 27)
 
-A brainstorm in conversation between the user and Claude. The user brought two changes they felt sure of, a new family to explore (world spells, after Magicka's weather and time Magicks) and a pass over Sigil. The decisions are logged in [Spell pass](../decisions/README.md#2026-11-27-spell-pass-the-shift-casts-swap-haste-replaces-the-double-world-spells-on-shiftspace-glyphs-get-charges); world spells continue in [world-spells](../ideas/world-spells.md). None of it is built yet.
+A brainstorm in conversation between the user and Claude. The user brought two changes they felt sure of, a new family to explore (world spells, after Magicka's weather and time Magicks) and a pass over Sigil. The decisions are logged in [Spell pass](../decisions/log.md#2026-11-27-spell-pass-the-shift-casts-swap-haste-replaces-the-double-world-spells-on-shiftspace-glyphs-get-charges); world spells continue in [world-spells](../ideas/world-spells.md). None of it is built yet.
 
 ## The Shift casts swap
 

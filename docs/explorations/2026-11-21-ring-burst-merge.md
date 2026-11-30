@@ -20,7 +20,7 @@ So today Shift+RMB holds two gestures that are told apart by time, while Shift+L
 
 ## Why the merge is cheap where it fits
 
-The ring and the burst already have the same power. The burst went to 1.5× the ring and came back to 1× because, the user said, its benefit is friendly-fire control rather than damage ([2026-11-09](../decisions/README.md#2026-11-09-the-burst-keeps-the-rings-power-colds-first-pass)). Both also grow 0.6 u a rune ([2026-11-11](../decisions/README.md#2026-11-11-the-burst-grows-like-the-nova-earths-is-a-line-lightnings-forks)). The only difference is the shape, which is exactly what aim distance would set.
+The ring and the burst already have the same power. The burst went to 1.5× the ring and came back to 1× because, the user said, its benefit is friendly-fire control rather than damage ([2026-11-09](../decisions/log.md#2026-11-09-the-burst-keeps-the-rings-power-colds-first-pass)). Both also grow 0.6 u a rune ([2026-11-11](../decisions/log.md#2026-11-11-the-burst-grows-like-the-nova-earths-is-a-line-lightnings-forks)). The only difference is the shape, which is exactly what aim distance would set.
 
 ## The collision map, form by form
 
@@ -81,7 +81,7 @@ The Atlas's `CASTS` row and help-panel rows (cell count 43 drops); the tutorial 
 
 ## The user's answers (2026-11-22)
 
-Every recommendation was accepted ([decision](../decisions/README.md#2026-11-22-the-ring-merges-into-the-burst-aim-at-yourself-for-the-ring-explorations2026-11-21-ring-burst-mergemd)); the work is tracked in [the thread](../threads/ring-burst-merge.md).
+Every recommendation was accepted ([decision](../decisions/log.md#2026-11-22-the-ring-merges-into-the-burst-aim-at-yourself-for-the-ring-explorations2026-11-21-ring-burst-mergemd)); the work is tracked in [the thread](../threads/ring-burst-merge.md).
 1. "Yes smoothly."
 2. "On yourself, I'll give feedback if I feel the radius is too strict."
 3. "Sounds good."

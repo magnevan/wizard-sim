@@ -172,6 +172,11 @@ function volley(t: number, from: number, to: number, rate: number, fade: number,
     if (k > 0) draw(born, n, k);
   }
 }
+/** Where a bolt from `from` meets a body centred at `at`: on its surface, toward the bolt, so the model doesn't hide the spark. */
+function surface(at: V3, from: V3, r = 0.35): V3 {
+  const dx = from[0] - at[0], dz = from[2] - at[2], l = Math.hypot(dx, dz) || 1;
+  return [at[0] + (dx / l) * r, at[1], at[2] + (dz / l) * r];
+}
 /** When a held cast's first bolt at or after `from` fires (the beat, jitter and gaps as volley() has them). */
 function firstBorn(from: number, rate: number): number {
   for (let n = Math.floor(from * rate) - 1; n < Math.floor(from * rate) + 40; n++) {
@@ -356,7 +361,7 @@ export class LightningFx {
           const s1 = r.fromStaff ? 1 : 0;
           const a1: V3 = [a[0] + j(1) * 0.16 * s1, a[1] + j(2) * 0.16 * s1, a[2] + j(3) * 0.16 * s1], b1: V3 = [b[0] + j(4) * 0.5 * s1, b[1] + j(5) * 0.7 * s1, b[2] + j(6) * 0.5 * s1];
           // a hop between bodies is plainer than the bolt from the staff (the user: "very busy between creatures where there is a chain")
-          if (r.fromStaff) { this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan'); this.sparks(b1, seed, k); }
+          if (r.fromStaff) { this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan'); this.sparks(surface(b1, a1), seed, k); }
           else this.link(a1, b1, r.n, seed, k * K.k.uKChain.v, r.link ?? 1);
           lit = Math.max(lit, k);
         };
@@ -474,7 +479,7 @@ export class LightningFx {
     // thinner and dimmer the further down the chain, a small impact star on each body it reaches
     const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
     this.bolts.line(channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, 1.1 * k * f);
-    this.bolts.dot(b, 0.055, 0.9 * k * f);   // a small node where it meets the body
+    this.bolts.dot(surface(b, a), 0.08, 1.5 * k * Math.sqrt(f));   // a crisp white spark where it meets the body (the blind reviewer, round 4)
   }
 
   /** The star of short sparks where a bolt lands (fired with it, still, fading with it). */
@@ -484,7 +489,7 @@ export class LightningFx {
       const q: V3 = [at[0] + Math.cos(th) * Math.cos(ph) * l, at[1] + Math.sin(ph) * l, at[2] + Math.sin(th) * Math.cos(ph) * l];
       this.bolts.line(jt(at, q, h, 0.3, 0.12), 0.025, 0.9 * k);
     }
-    this.bolts.dot(at, 0.09, 1.1 * k);
+    this.bolts.dot(at, 0.11, 1.6 * k);   // the hit: a crisp white spark at the contact
   }
 
   /** A small arc over a body: from one point on it to another, or down to the floor beside it. */

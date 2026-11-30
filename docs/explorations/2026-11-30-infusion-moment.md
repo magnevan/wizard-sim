@@ -62,6 +62,14 @@ What round 2 found while building it: in daylight on grass, an effect bright eno
 
 Questions: `r2-pick` which goes into the infirmary first, `r2-length` whether the length is right, `r2-flavour` whether each element should get its own orb and trail.
 
+### Round 2: what the user said
+
+- "Looks pretty sweet." **`r2-pick` Combined** goes into the infirmary first.
+- The orbit should not "suddenly change direction once it gets close to you", and should already be entering in an orbit. Fixed the same day: the ball no longer flies in straight and then starts circling from a standstill. Both Orbit and Combined now follow one inward spiral (`inspiral`), which leaves heading in and curls into the circle as it closes.
+- `r2-length` fine. `r2-flavour` motes are enough: different motes per element can be tried, but colour alone is reasonably fine.
+- The sound is "terrible": the synthesised placeholders are out, and the infusion's sound is a later pass (the [sound direction](../presentation/sound.md)).
+
 ## Next
 
-Build the picked take in the 3D game for the infirmary's Life: the effects in the 3D renderer (`client/src/view3d/fx/`), the hitstop and recoil on the client only, the HUD mote in the HUD, triggered when the well is freed.
+1. Build Combined in the 3D game for the infirmary's Life: the effects in the 3D renderer (`client/src/view3d/fx/`), the hitstop and recoil on the client only, the HUD mote in the HUD, triggered when the well is freed.
+2. Its sound, after that.

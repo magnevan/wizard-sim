@@ -31,8 +31,8 @@ The opening is a chain of eight stops, Life first; the yard and the battery are 
 
 ## Infusion moment
 
-> [!in-review] Round 2: the takes in 3D
-> The kept takes (Catch and release, Orbit, Tether and pillar) and a Combined one, built in 3D with the game's wizard and the infirmary's well. Mark each, try daylight at game distance and two wizards, and pick the one for the infirmary (`r2-pick`). The picked take gets built in the game.
+> [!in-review] Round 2 answered: Combined goes into the infirmary
+> Combined is picked; the orbit now spirals in without swerving. Next: build it in the game for Life at the well, then its sound (the placeholders are out).
 
 [Infusion Moment](https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa) · [Exploration](explorations/2026-11-30-infusion-moment.md)
 

@@ -115,6 +115,10 @@ export class Standins {
   drawLightning = false;
   /** True: Life's beam, ring, burst, spring and Heal draw as stand-ins. False: as fx/life.ts draws them. */
   drawLife = false;
+  /** True: the Shard stream's shards draw as stand-ins. False: as fx/ice-stream.ts draws them (shards, their breath mist). */
+  drawIce = false;
+  /** Set by the host: is missile j a Shard stream shard drawn by fx/ice-stream.ts? */
+  iceShard: ((w: World, j: number) => boolean) | null = null;
 
   get group(): THREE.Group { return this.batch.group; }
 
@@ -464,6 +468,7 @@ export class Standins {
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!m.alive[j] || m.wait[j]) continue;
       if (!this.drawEarth && plainRock(w, j)) continue;   // fx/earth.ts
+      if (!this.drawIce && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       const x = m.x[j] + m.vx[j] * f.alpha / 60, y = m.y[j] + m.vy[j] * f.alpha / 60, ty = m.type[j], r = m.r[j], g = this.ground(x, y), h = g + MISSILE_H;
       const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
       const lead = m.look[j] || leadOf(m.els, j), coat = leadOf(m.els, j, EL.earth, ty === 2 ? EL.ice : 0, ty === 2 ? EL.water : 0, ty === 2 ? EL.cold : 0);

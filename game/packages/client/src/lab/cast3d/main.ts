@@ -116,6 +116,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // the same places, in the spells' reach, so the two labs compare like for like
   crowd: { gob: PIXEL_SCENES.crowd.enemies!.map((e) => [e.at[0] + AT[0] - PIXEL_SCENES.crowd.wizards[0].at[0], e.at[1], ARCH[e.arch]] as [number, number, number]), hold: true },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
+  // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist (the user: "more distance")
+  far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },
   attack: { gob: [[-2.4, 1.3, ARCH.swarmer], [-4.6, -3.4, ARCH.brute], [0.6, -1.8, ARCH.grabber]], hold: false },
 };
 
@@ -204,6 +206,7 @@ spells.standins.drawCold = ALL_FIRE;
 spells.standins.drawWater = ALL_FIRE;
 spells.standins.drawLightning = ALL_FIRE;
 spells.standins.drawLife = ALL_FIRE;
+spells.standins.drawIce = ALL_FIRE;
 pending.push(spells.load());
 
 // ?hit=1: the sim's own shapes, as white dots on the floor

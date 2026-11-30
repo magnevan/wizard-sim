@@ -1,0 +1,5 @@
+# Dirt and Earth
+
+## Feedback (artifact db)
+
+Dirt and Earth, round 1 of the bare-ground look (`docs/explorations/2026-11-29-dirt.md`, thread `docs/threads/dirt-look.md`), published at https://claude.ai/artifact/3ZeWibzLq69nqqWPeQvAyh: each kind of ground as a before/after slider beside its Codex target (`img/`, copies of `docs/reference/dirt/`), the vocabulary sheet and tiles. Marks in its db collection `ratings` (one doc per frame: `b-fields`, `b-fieldsclose`, `b-paths`, `b-road`, `b-beach`, `b-shoreclose`, `b-joints`: {mark: lead (good)/part (close)/no, note, at}), answers in `answers` (`r1-verdict` {choice: go/tune/wrong}, `q-fields-size` {choice: keep/revert/move}, `q-next` {choice: track/types/spells/merge}, `general`; each also {note}). Round 2 (paths after d2, paths round the fields, under trees): marks `r2-paths`, `r2-pathclose`, `r2-fields`, `r2-fieldsclose`, `r2-road`, `r2-trees` in `ratings`, and `r2-verdict` {choice: go/tune/wrong} in `answers`. Codex critiques in `docs/reference/dirt/critiques/`.

@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as lightning-anatomy-2.png in the current directory. Reply with just the file name.
+
+One image is attached: an earlier concept sheet for our game's lightning, for the painting style (chunky, toon-shaded, a steep camera about 46 degrees down over warm pale sandstone paving). None of its bolts look quite right yet; we need to understand the bolt itself.
+
+Draw a parts sheet for a single stylised lightning bolt in this game, on the same pale paving seen from the same camera: a grid of six panels, two rows of three, thin dark gutters between them. Every panel shows the same short bolt, about 4 metres long, running from the left edge to a small green goblin on the right (no wizard), at a different moment or as one building block:
+
+1. The instant it fires: a crisp white channel with big irregular bends, a pale violet-blue glow, a bright star of light where it hits.
+2. 0.05 s later: the same bolt, exactly the same shape, already dimmer, its glow shrinking, its forks fading first.
+3. 0.3 s later: only a faint violet afterimage of the same path, broken into pieces, the hit star gone, a few sparks falling.
+4. The main channel alone: no forks, showing just the kind of wandering path we want (a few big bends, irregular small kinks, never a regular zigzag, never coiling back).
+5. Forks alone: how forks leave the channel at shallow angles, taper and end in the air, some forking once more.
+6. Split and rejoin: the channel splitting into two strands that rejoin further on, the strands thinner than the channel.
+
+Colour: a white-hot core, a pale violet-blue glow (no pink or magenta). No smoke. No text, no labels, no numbers, no UI, no arrows.

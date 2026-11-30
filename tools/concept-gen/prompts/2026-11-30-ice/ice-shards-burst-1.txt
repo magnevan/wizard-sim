@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as ice-shards-burst-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left casting at green goblins on the right. The pale blue blobs with streaks are placeholders for the spell: Ice shards. Paint over this exact scene, keeping the camera, the floor and the characters.
+
+Ice in this game is Water's solid state: two runes pressed into one sharp one. It is matter, not frost: hard, glassy, heavy and sharp. It pierces and hits hard; a frozen target shatters. It must not look like Cold (Cold is white mist and frost glaze) or like Arcane (pink) or Lightning (violet). Colour: clear glassy ice, pale cyan-white with deep teal-blue in its thick parts, bright white edges and glints, a little refraction. We want effects that are layered and interesting, not plain blue blobs.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them.
+
+Top row, Ice shards (Force: a volley of jagged shards along the aim, the fastest missiles in the game; they pierce):
+1. Javelins: long, thin, faceted ice spears in a tight spread, a thin trail of frost crystals and glittering dust behind each.
+2. Shrapnel: a burst of many small jagged ice fragments, irregular shapes, spinning, catching the light.
+3. Crystal darts: clean hexagonal crystal darts, glassy and refracting, a faint cold wake, shattering into glitter where they hit.
+
+Bottom row, the Ice burst (Shift-click: a short fan in front of the wizard, about 4 metres):
+4. Spike fan: a fan of ice spikes erupting from the paving in a wedge, pointing outward, the goblins struck by them.
+5. Shard spray: a point-blank blast of ice fragments in a cone, like a shotgun of ice.
+6. Your own idea for the burst.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

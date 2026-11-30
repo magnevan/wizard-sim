@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as water-spray-burst-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard casting Water's spray at green goblins; it is only a placeholder shape. The second is a concept sheet from another element (Earth), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Water's idea in this game: it is the medium. It soaks what it hits (setting it up for Lightning and freezing), shoves it back with a sustained push like a current, and puts out fire. It does little damage itself. Water should read as clear, fresh, heavy liquid: white foam and highlights, pale aqua and a deeper teal-blue in the body, never purple, never glowing.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins at the right being shoved back and drenched.
+
+Top row: three ideas for the Water spray, a held stream from the wizard's hands, long and narrow like a raindrop lying on its side (narrow at the hands, a round end about 5 metres out):
+1. Fire hose: a solid, glassy rope of water from the hands, breaking into foam and spray where it hits, a fan of droplets off the end.
+2. Torrent: a rushing, churning stream of foamy white-water rolling along just above the floor, like a river rapid.
+3. Spray of beads: a dense mist of droplets and streaks fanning in a narrow cone, sparkling, wetting the floor dark under it.
+
+Bottom row: three ideas for the Water burst, a single cast in a quarter-circle fan in front of the wizard that shoves everyone in it:
+4. Wave: a curling breaking wave rising out of the floor and crashing forward over the goblins.
+5. Splash sheet: a thin fan-shaped sheet of water thrown forward, breaking into drops along its leading edge.
+6. Surge: a low swell of water racing forward over the floor, foam along its front, leaving the paving glistening wet.
+
+Paint with restraint: readable liquid shapes, white foam, aqua and teal, wet dark floor where water has been. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

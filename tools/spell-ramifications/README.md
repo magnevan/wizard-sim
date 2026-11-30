@@ -1,0 +1,7 @@
+# Spell Ramifications
+
+Spell Ramifications: what element identities and casting styles change in every spell.
+
+## Feedback (artifact db)
+
+Spell Ramifications, what the element identities and the casting styles change in every spell (`docs/explorations/2026-11-28-spell-ramifications.md`), published at https://claude.ai/artifact/FMhzY77FbQuJJtgPxdkb9n. One `index.html`. Answers in its db collection `answers`, one doc per change: `c-expose`, `c-arcane-shield`, `c-nova`, `c-attune`, `c-arcane-aura`, `c-mirror`, `c-turnback`, `c-prism`, `c-hedge`, `c-imbue`, `c-arc`, `s-economy`, `s-boosts`, `s-power`, `s-world`, `s-kit`, `costs` {choice: yes/tweak/no, note}, and `general` {note}. Round 2: `r2-nova`, `r2-wards`, `r2-turnback`, `r2-coated`, `r2-prep`, `r2-aura`, `r2-dispel`, `r2-world` {choice: yes/tweak/no, note}, `r2-weapons` {choice: basic/unique/invalid/other, note}, and the Arcane shapes `x-beam`, `x-elbeam`, `x-ring`, `x-blast`, `x-burst`, `x-self`, `x-rock`, `x-quake`, `x-wall`, `x-field`, `x-ward`, `x-blink`, `x-prism`, `x-turret`, `x-orbitals`, `x-glyph`, `x-wand`, `x-coats`, `x-aura`, `x-world` {choice: fits/unsure/no, note}. Round 3: `r3-coat` {choice: ammo/turret/other}, `r3-rates` {choice: rates/hp/other}, `r3-glyph` {choice: dormant/eager/other}, `r3-siphon` {choice: keep/steal/other}, `r3-guardcoat`, `r3-states`, `r3-icematter`, `r3-steam`, `r3-shift` {choice: yes/tweak/no}; each also {note}.

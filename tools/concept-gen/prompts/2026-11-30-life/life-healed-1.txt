@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as life-healed-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. Paint over this scene's style and camera, closer in.
+
+Life in this game is what grows: it heals whatever it touches, friend or foe. It should feel warm, alive and generous. Colour: fresh spring green and warm gold-white light (never pink, never brown, never a flat neon green). We want effects that are layered and interesting, not a plain green glow.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is closer in on one small wizard in a blue robe on the paving, at the moment they are being healed, a different idea each:
+
+1. Mending light: thin lines of green-gold light knitting across them like stitches, closing and fading.
+2. Rising motes: warm glowing motes drifting up off them like pollen in sunlight, their outline lit softly green.
+3. Leaf swirl: a few small leaves of light circling them once and dissolving.
+4. Inner glow: light welling up from inside them, brightest at the chest, a soft green rim on their silhouette.
+5. Sprouting: tiny glowing sprouts and flowers popping up on the paving around their feet, then fading.
+6. Your own idea for what healing looks like on a body.
+
+Make each one rich and striking but readable. No text, no labels, no numbers, no UI, no arrows.

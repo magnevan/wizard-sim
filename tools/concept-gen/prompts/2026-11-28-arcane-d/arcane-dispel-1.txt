@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as arcane-dispel-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, on a warm, pale sandstone floor; a small red wizard has cast Arcane on themself, drawn as a small magic circle closing in round their feet. The second is the concept sheet the Arcane shockwave's look was picked from (panel 5, a magic circle on the floor, and panel 3, a translucent shell wall with a bright rim): the element's language is crisp geometric shapes of light in white-pink, saturated magenta and deep violet.
+
+What the spell does: Arcane on yourself (or on an ally) is a dispel. It strips the magic held on you, buffs and curses alike: a protective ward, a haste charm, an enchantment. It doesn't heal, dry you off or put out flames. It should read as magic being pulled off a person and let go, quick and clean, about half a second.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), on the same pale sandstone floor, with the same small red wizard at the centre (about 1.6 metres tall) and a few green goblins near the panel's edge. In each panel the wizard is wearing a little held magic before the dispel (a faint pale-blue ward glow round them and a few gold motes of a haste charm), and the panel shows a different idea for the dispel at its strongest moment.
+
+1. Closing in: a small magic circle at the feet snapping inward toward the wizard in steps, then a thin ring of light lifting off them upward and thinning away.
+2. Unravelling: the held magic shown as thin bands of glyphs wrapped round the body, unwinding and flying off as ribbons that break into dashes and fade.
+3. Shatter: a thin shell of magenta light round the wizard cracking and breaking into flat shards that spin away and fade, the blue and gold glows going out with them.
+4. Sweep: a flat horizontal ring of white-pink light passing down the body from head to feet like a scanner, the held magic falling away below it as flakes.
+5. Drawn out: the blue and gold of the held magic pulled out of the body as motes into a narrow column of magenta light above the wizard, dissolving overhead.
+6. Negative: a magic circle under the feet drawn in dark violet lines with a white flash at their edges, snapping inward to a point, the held magic going out at the same instant.
+
+Paint with restraint: flat, readable shapes, few of them; crisp edges, not soft clouds or smoke. No text, no labels, no numbers, no UI, no arrows.

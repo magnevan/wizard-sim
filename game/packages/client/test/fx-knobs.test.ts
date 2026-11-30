@@ -53,6 +53,8 @@ describe('fx knobs', () => {
 
   it('parses override files, rejecting bad ids and values', () => {
     expect(parseKnobValues({ 'spray.fire.flameSize': 1.4, 'spray.cold.mist': 0 })).toEqual({ values: { 'spray.fire.flameSize': 1.4, 'spray.cold.mist': 0 }, errors: [] });
+    // the 3D effects' knobs (view3d/fx/knobs3d.ts) start with 3d.
+    expect(parseKnobValues({ '3d.spray.water.sheet.foam': 1.5 })).toEqual({ values: { '3d.spray.water.sheet.foam': 1.5 }, errors: [] });
     const r = parseKnobValues({ 'spray.fire.heat': '0.2', 'spray.fire.flames': Infinity, 'spray.fire.embers': null, nodots: 1, 'Bad.id': 1, '../x.y': 1, 'spray.ok.v': -0.25 });
     expect(r.values).toEqual({ 'spray.ok.v': -0.25 });
     expect(r.errors).toHaveLength(6);

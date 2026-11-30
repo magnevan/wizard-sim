@@ -36,3 +36,7 @@ To publish: `Artifact` publish `index.html`, keeping the URL above.
 
 ## QA
 Headless Chrome with puppeteer-core from `game/node_modules`: `index.html` at 1440 px (dark) and 390 px (light), with reduced motion so the frame shows the end of the encounter. No script errors and no horizontal scroll at 390 px.
+
+## Feedback (artifact db)
+
+the Rune Economy page, a rune-flow simulator for the regen options (the shared budget it chose is built). One `index.html`. Answers are in its db collection `answers` (`q-1-alpha`, `q-2-start`, `q-3-lull`, `q-4-glyphs`, `general`).

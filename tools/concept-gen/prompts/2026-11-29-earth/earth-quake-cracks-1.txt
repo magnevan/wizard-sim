@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as earth-quake-cracks-1.png in the current directory. Reply with just the file name.
+
+Three images are attached. The first is a frame of our game: a stylised 3D action game seen from a steep camera, a pale sandstone paving floor, a small red wizard who has cast the Earthquake; the thin wavy brown lines on the floor are the cracks it leaves, and they look bad: random, thin, wormy lines with no structure. The second is the moment before, the ring of heaving paving, which the designer likes. The third is the mask sheet we already use for a thrown rock's impact: four crack stars, white on black.
+
+Draw a new mask sheet in exactly the third image's format: a square image, pure black background, a 2 by 2 grid of four separate crack patterns, each centred in its cell and filling about 85 % of it, drawn in pure white only (white = crack, black = untouched floor). No grey, no shading, no texture, no gutters, no text.
+
+These are the cracks an Earthquake leaves on the ground around the wizard standing at the centre of each cell, seen straight from above. They should read as the ground having been broken by one mighty blow from the middle, with structure, not random lines:
+
+1. Shattered plate: a small crushed hole at the centre, eight to ten straight-ish fault lines running out to the edge, thick at the centre and tapering, linked by a few short cross-breaks so the ground between them reads as broken plates.
+2. Ring fractures: a few concentric broken rings (gapped, jagged, not perfect circles), crossed by short radial splits, like ground that slumped in steps.
+3. Spiderweb: radial faults with irregular cross-links between them all the way out, denser near the centre, sparser toward the edge.
+4. Few deep faults: five long, wide, jagged faults with sharp zig-zag edges and short side branches, the widest near the centre.
+
+Bold, chunky, readable at small size: crack lines clearly thicker than a hair, jagged and angular like broken stone, not smooth or wavy.

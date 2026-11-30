@@ -38,7 +38,8 @@ export const CAMPAIGN = { regen: 0.25, hardy: 2, life: 2 } as const;
 
 export const RUNES = {
   // Ice (Water + Cold combined) has no pool of its own: its runes come from Water's and Cold's.
-  max: { water: 4, life: 4, shield: 4, cold: 4, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0 } as Record<Element, number>,
+  // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold; the user, 2026-11-22: "I can't go to 5 runes with ice, it caps at 4")
+  max: { water: 5, life: 4, shield: 4, cold: 5, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0 } as Record<Element, number>,
   /** R: runes per second in total, shared among the pools that aren't full. */
   regen: 1.0,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
@@ -61,8 +62,10 @@ export const RUNES = {
 export const RHYTHM = {
   /** Two Sigil presses with no free Sigil rune within this many seconds are a double-tap: dismiss what's under the cursor, or recall your oldest. */
   dryTap: 0.4,
-  windup: 0.12, // seconds, plus windupPerRune for each rune in the spell
-  windupPerRune: 0.04,
+  // seconds, plus windupPerRune for each rune in the spell (cut from 0.12 + 0.04 on 2026-11-26: the user felt a delay
+  // from release to cast; the 3D view now draws the windup too, fx/windup.ts)
+  windup: 0.08,
+  windupPerRune: 0.03,
   recovery: 0.18,
   /** A Place drag counts once the cursor moved this far while held. */
   dragMin: 1.0,
@@ -200,6 +203,47 @@ export const SHAPES = {
   iceFlight: 1.5,
   /** Each ice shard's share of the payload: 0.75, so a full 6-shard volley lands the 4.5x it did before every shard hit alike. */
   shardPower: 0.75,
+  /**
+   * The Shard stream (Ice Force, the user, 2026-11-22, issue #9: "a machine gun of shards", Ice's other beam): a channel
+   * that looses streamRate shards a second along your aim at one Ice; every extra Ice fires faster instead of harder
+   * (the rate grows on Ice's form curve, +70 % a rune, and each shard's share shrinks to match, the user, 2026-11-22).
+   * Its damage a second is streamPower x a beam's for the same payload (1.7: an Ice is two runes of regen, so it deals what a two-rune beam does; the first build had 2, then 1.3).
+   * The aim starts loose (streamSpread turns either side) and settles to streamSettled over streamSettle s of holding.
+   * Shards reach streamRange u, a beam's reach (the user, 2026-11-22: "probably unbounded, similar to beams"; it was 10),
+   * and stop at the first body: you sweep a crowd, you don't pierce it.
+   */
+  streamRate: 7, streamPower: 1.7, streamSpread: 0.03, streamSettled: 0.006, streamSettle: 0.6, streamRange: 30,
+  /**
+   * Where stream shards come down (the user, 2026-11-30: "roughly collide with the ground where you're [aiming] rather
+   * than continue on"): each lands just past the aim point, scattered up to streamLandAlong u further along the aim (never short, so what you aim at is hit) and streamLandAcross
+   * u across it, and ends there; a body in the way is still hit first. streamRange is now only the farthest you can aim.
+   */
+  streamLandAlong: 0.8, streamLandAcross: 0.45,
+  /**
+   * The stream's arc (the user, 2026-11-22: "the ice arches out before racing to the target"; "more spread out around
+   * your body", the outer lanes "out behind you, then a big arc out and towards the target"; "float out on the arc, and
+   * then rapidly accelerate"; "I want some sort of minimum radius"): with streamArc 1 each shard leaves your side in its
+   * lane's direction, floats straight on at streamArcStart of its speed, then turns at that speed on a circle of at
+   * least streamArcRadius u until it faces the cursor where it left, then races up to full speed over streamArcBoost s.
+   * The lanes take turns, a pair a tier: 2 at one Ice, 4 from streamLanes4At Ice, 6 from streamLanes6At, 8 from
+   * streamLanes8At, 10 from streamLanes10At (the user: "continue that pattern for 4 and 5 ... a super end game thing",
+   * filling in "1 4 2 5 3"). Tiers 1, 2, 3 leave at a third, two thirds and all of streamArcSpread turns off your aim
+   * (0.4: the outer pair behind you); tier 4 between 1 and 2 (a half), tier 5 between 2 and 3 (five sixths). A lane at
+   * share f of the spread floats f x streamArcOut u and turns on (0.7 + 0.9 f) x streamArcRadius (1, 1.3 and 1.6 for
+   * tiers 1 to 3). Only where the cursor would sit inside that circle (a very close aim) does the radius shrink, just
+   * enough to land. The user's tuning, 2026-11-22: radius 1.5, no float (the radius does its work), float speed 0.5.
+   */
+  streamArc: 1, streamArcSpread: 0.4, streamArcOut: 0, streamArcRadius: 1.5, streamArcStart: 0.5, streamArcBoost: 0.12,
+  streamLanes4At: 2, streamLanes6At: 3, streamLanes8At: 4, streamLanes10At: 5,
+  /**
+   * Jitter, so the stream doesn't repeat on a visible beat (the user, 2026-11-22: "it repeats very obviously ... some
+   * slight jitter in spawn timing?"): each shot leaves up to half of streamJitter of the gap between shots early or late
+   * (at most 0.9), and each shard's lane direction is nudged up to streamArcJitter turns either way. Both from a hash
+   * of the shot's number, so the same every run.
+   */
+  streamJitter: 0.6, streamArcJitter: 0.015,
+  /** 1: each round of the lanes fires in its own shuffled order (effects.ts streamLaneOf), so the shards don't arrive in the same waves every round; 0: in order. */
+  streamShuffle: 1,
   novaRadius: 3, novaPerRune: 0.6,
   placeRange: 9,
   patchRadius: 2, patchLife: 8, // were 1.6 and 6: the user asked for bigger, longer Place effects (2026-11-11)
@@ -389,9 +433,11 @@ export const ARMS = {
   javelinUses: 2, javelinSpeed: 16, pin: 1.5, frostRadius: 1.0,
   /** Arcane wand: the Strike bolt's power; Siphon (held Special, rooted) multiplies your rune regen, for siphonUses a second. */
   boltScale: 0.3, siphonMult: 4, siphonUses: 1,
-  /** Ice bow: the Strike icicle's power, speed (u/s, the wand's bolt flies 14) and life (s); the Heavy's fan of icicles
-   * (each at fanScale, fanSpread turns apart, piercing from fanPierceAt of a full draw); the Special's splinter shot. */
-  arrowScale: 0.45, arrowSpeed: 22, arrowLife: 0.8, fanCount: 3, fanScale: 0.6, fanSpread: 0.035, fanPierceAt: 0.8, splinterScale: 0.8,
+  /** Ice bow: the Strike icicle's power, speed (u/s, the wand's bolt flies 14) and life (s); the Heavy's lance, one big
+   * icicle that pierces everyone in its line (the user, 2026-11-22, issue #8: a fan of three was just three clicks),
+   * lanceScale at a full draw (0.6 of it untouched), lanceRadius u wide at a full draw, flying lanceLife s; the
+   * Special's splinter shot. */
+  arrowScale: 0.45, arrowSpeed: 22, arrowLife: 0.8, lanceScale: 1.5, lanceRadius: 0.35, lanceLife: 1.1, splinterScale: 0.8,
   /** Mend (Healing hands' held Special): heals allies within auraRange (not you) auraHeal hp/s, auraUses a second; you walk at auraWalk. */
   auraRange: 3.5, auraHeal: 7, auraUses: 1, auraWalk: 0.5,
   /** Carrying a guard, or a weapon, costs this much walking speed each (the user: carrying should slow you a little). */

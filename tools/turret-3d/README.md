@@ -12,3 +12,7 @@ python tools/turret-3d/pixelize.py <renders_dir> game/content/assets/turrets/fla
 `pixelize.py` snaps every render pixel to the bought head's colours, takes the commonest colour per art pixel, adds the outline and pastes on the painted pilot flame. It writes `sheet.png` and `sheet.json` (facings, where the swivel sits on the tower, and the nozzle tip at each facing). The client reads them in `game/packages/client/src/art/props.ts`.
 
 A turret for another element is mostly new materials and a different flame.
+
+## From tools/CLAUDE.md
+
+the turret head as a Blender model rendered to palette-locked pixel-art facings; see its README.

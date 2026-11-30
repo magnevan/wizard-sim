@@ -89,3 +89,7 @@ There were no script errors, and there's no horizontal scroll at 390 px.
 - **The Defend vignettes** are the round-1 guard scenes. Only the Bulwark gained a parry (a bash). The Ember, Rime, Tide and Leaf parries are described but not animated.
 - **The trident** is drawn with both hands on the shaft in its kept moves, though it's one-handed now. The maul is the same.
 - Knocked-down goblins use the base topple, which reads as a green lump.
+
+## Feedback (artifact db)
+
+the Weapon Moveset Review, the conjured weapons and guards drawn move by move, in rounds (round 4 is the Prism's Capacitor and Lance). Ratings are in its db collection `ratings`, question answers in `answers`. Its README lists each round's slugs.

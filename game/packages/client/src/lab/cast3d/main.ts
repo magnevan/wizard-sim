@@ -20,6 +20,8 @@
  *   &standins=all            Fire's spray and floor, the Arcane beam and the Frost ring as stand-ins too (else fire.ts, arcane.ts, cold.ts)
  *   &impact=b                the Arcane beam's impact variant: a (restrained, the default) or b (the fuller burst)
  *   &undying=1               the goblins take hits but never die (a held beam stays on its target)
+ *   &burn=1                  every goblin kept burning (and alive), whatever is cast: to judge Burning on bodies
+ *   &look=x,y                the camera centred on that point (sim u; default between the caster and the goblins)
  *   &sweep=1                 the aim swings either way of its target after the cast (a beam following a turning caster)
  *   &move=1                  the caster walks east from 0.2 s before the spell goes off (a nova follows its caster)
  *   &clip=1                  for film: the world is run to t (default -0.1) and drawn; window.__seek(t) then steps it on
@@ -27,17 +29,30 @@
  *   &sheet=channels          a contact sheet instead: one tile per spell of a group (channels, missiles, areas, places,
  *                            walls, self, sigil, weapons, previews, all), or &spells=a;b;c (a recipe each, `|t` after it
  *                            for its own moment); &cols=4, &tile=480x300
- * Live (no ?t= and no sheet): the cast loops every 4 s. window.__ready is set once a frozen frame or sheet is drawn;
- * window.__lab holds the stand-ins' triangle counts. A frozen frame also sets window.__seek(t): the same cast drawn at t
- * (stepping on from the frame shown, or again from the start for an earlier t), for scripts/arcane3d-clips.mjs's clips.
+ *   &fxoff=floor.gas         named parts of the effects not drawn (dev-options.ts, view3d/fx-off.ts)
+ *   &knobs=id:v,id:v         effect knobs over their saved values (view3d/fx/knobs3d.ts); window.__knobs.list() names them
+ *   &floor=lawn              the floor: paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, or a flat
+ *                            grey, dark or light
+ *   &mood=night              the light: day (default), dusk or night (the lab only)
+ *   &hold=2 | forever        (the Studio) a held cast's button down that long, or never let go (no loop end)
+ *   &studio=1                the VFX Studio (studio.ts): a side panel to tune the live cast by hand (time, layers, knobs,
+ *                            A/B, context, check views, a note to Claude)
+ * Live (no ?t= and no sheet): the cast loops every 4 s. With ?t= (or ?clip=1) the page is frozen: it draws that moment
+ * once and nothing moves until a script calls window.__seek(t), the same cast drawn at t (stepping on from the frame
+ * shown, or again from the start for an earlier t); window.__fxoff('a,b') switches parts off and draws it again, and
+ * window.__setKnobs({ id: v }) sets knobs and draws it again (it returns the ids it didn't know).
+ * window.__ready is set once a frozen frame or sheet is drawn (cleared while __seek works); window.__lab holds the
+ * stand-ins' triangle counts. Every step is shown to the fire floor (Spells3D.watchFloor), so a frozen frame or a tile
+ * draws each cell at its true age, and each tile starts from its own world (Spells3D.reset). scripts/fx-sheet.mjs
+ * drives all of this: frame sheets and clips, one server and one browser for a batch.
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, KIND, KEYED_EL, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, KIND, KEYED_EL, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
-import { demoInput, parseDemo, type Demo } from '../../demo';
+import { PERIOD, demoInput, parseDemo, type Demo } from '../../demo';
 import { setupStage } from '../kit-render';
 import { Spells3D } from '../../view3d/spells3d';
 import { Bodies3D } from '../../view3d/bodies';
@@ -45,20 +60,38 @@ import { setSceneOrigin } from '../../view3d/scene-map';
 import { dropOutline } from '../../spray-drop';
 import { SCENES as PIXEL_SCENES } from '../vfx-lab/scenes';
 import { FOV, PITCH } from '../../view3d/camera3d';
-import { liveModel, liveSlugs } from '../../art/model-pose';
+import { liveModel, liveSlugs, setLiveClock } from '../../art/model-pose';
+import { setOpt } from '../../dev-options';
+import { exposeKnobs } from '../../view3d/fx/knobs3d';
+import { PANEL_W, mountStudio, type Studio } from './studio';
+
+exposeKnobs();
 
 const q = new URLSearchParams(location.search);
 const T_AT = q.has('t') ? Number(q.get('t')) : null;
-const HIT = q.get('hit') === '1';
-const VIEW_H = Number(q.get('view') ?? 16);
-const SCENE = q.get('scene') ?? 'crowd';
+// (let: the Studio changes these live, setContext below)
+let HIT = q.get('hit') === '1';
+let VIEW_H = Number(q.get('view') ?? 16);
+let SCENE = q.get('scene') ?? 'crowd';
 const ALL_FIRE = q.get('standins') === 'all';
 const IMPACT = q.get('impact') === 'b' ? 'b' : 'a';
-const SWEEP = q.get('sweep') === '1', UNDYING = q.get('undying') === '1';
+let SWEEP = q.get('sweep') === '1', UNDYING = q.get('undying') === '1';
+const BURN = q.get('burn') === '1';
 /** ?sweep=1: the aim swings this far either way (rad), this fast (rad/s of the sine), from the cast on. */
 const SWEEP_AMP = 0.55, SWEEP_RATE = 2.4;
-const MOVE = q.get('move') === '1';
+let MOVE = q.get('move') === '1';
+/** ?once=1: after the cast goes off, seat 0 does nothing more (the demo would cast again), so a floor can burn out. */
+const ONCE = q.get('once') === '1';
 const CLIP = q.get('clip') === '1';
+/** ?studio=1: the VFX Studio's panel beside the live cast (studio.ts). */
+const STUDIO = q.get('studio') === '1';
+/**
+ * The Studio casts once (the demo's cycle would cast again at PERIOD) and holds a held cast's button HOLD s: null as the
+ * demo holds it, Infinity never let go (a channel's steady state).
+ */
+let HOLD: number | null = q.get('hold') === 'forever' ? Infinity : Number(q.get('hold')) > 0 ? Number(q.get('hold')) : null;
+/** The button a held cast keeps down. */
+const HELD_BTN: Record<string, number> = { force: BTN.force, place: BTN.area, drag: BTN.area, heavy: BTN.force, channel: BTN.area, block: BTN.self };
 const COLS = Math.max(1, Number(q.get('cols') ?? 4) | 0);
 const [TW, TH] = (q.get('tile') ?? '480x300').split('x').map(Number);
 
@@ -84,6 +117,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // the same places, in the spells' reach, so the two labs compare like for like
   crowd: { gob: PIXEL_SCENES.crowd.enemies!.map((e) => [e.at[0] + AT[0] - PIXEL_SCENES.crowd.wizards[0].at[0], e.at[1], ARCH[e.arch]] as [number, number, number]), hold: true },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
+  // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist (the user: "more distance")
+  far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },
   attack: { gob: [[-2.4, 1.3, ARCH.swarmer], [-4.6, -3.4, ARCH.brute], [0.6, -1.8, ARCH.grabber]], hold: false },
 };
 
@@ -91,6 +126,12 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
 interface Recipe { label: string; demo: Demo; t: number }
 function recipe(src: string, fallbackT: number): Recipe | null {
   const [body, tq] = src.split('|');
+  // a sequence (?spell= only: ?spells= splits tiles on ;): the casts take turns, one a cycle (demo.ts), t from the first
+  if (body.includes(';')) {
+    const parts = body.split(';').map((p) => recipe(p, fallbackT)).filter((r): r is Recipe => !!r);
+    if (!parts.length) return null;
+    return { label: body, demo: { ...parts[0].demo, seq: parts.map((p) => p.demo) }, t: tq !== undefined ? Number(tq) : fallbackT };
+  }
   let [els, cast] = body.split('/');
   if (!cast) cast = q.get('form') ?? 'force';
   const n = q.has('n') ? Number(q.get('n')) : NaN;
@@ -110,8 +151,10 @@ function recipe(src: string, fallbackT: number): Recipe | null {
 const sheetName = q.get('sheet'), list = q.get('spells')?.split(';').filter(Boolean) ?? (sheetName ? GROUPS[sheetName] ?? GROUPS.all : null);
 const recipes: Recipe[] = list ? list.map((s) => recipe(s, T_AT ?? 0.4)).filter((r): r is Recipe => !!r) : [recipe(q.get('spell') ?? 'water,water,water/force', T_AT ?? 0.4)!];
 const SHEET = !!list;
+/** One cast held at a moment (?t= or ?clip=1) until __seek: no loop, the bodies posed on the sim's clock. */
+const FROZEN = !SHEET && (CLIP || T_AT !== null);
 const rows = SHEET ? Math.ceil(recipes.length / COLS) : 1;
-const W = SHEET ? TW * Math.min(COLS, recipes.length) : innerWidth, H = SHEET ? TH * rows : innerHeight;
+const W = SHEET ? TW * Math.min(COLS, recipes.length) : innerWidth - (STUDIO && !FROZEN ? PANEL_W : 0), H = SHEET ? TH * rows : innerHeight;
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 renderer.setPixelRatio(SHEET ? 1 : Math.min(devicePixelRatio, 2));
@@ -121,18 +164,59 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const sun = setupStage(renderer, scene);
 
-// the floor: the kit's paving, 4 u a tile
+// the floor (?floor=, the Studio's Floor row): one of the game's ground textures at its own tile size (tiles.json), or a
+// flat tone for judging value; the kit's paving by default
 const loader = new THREE.TextureLoader();
-const paveUrl = Object.values(import.meta.glob<string>('../../../../../content/generated/textures/paving.png', { eager: true, query: '?url', import: 'default' }))[0];
+const TEX_URLS = import.meta.glob<string>('../../../../../content/generated/textures/*.png', { eager: true, query: '?url', import: 'default' });
+const TEX_TILE = Object.values(import.meta.glob<Record<string, number>>('../../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' }))[0] ?? {};
+const FLAT: Record<string, number> = { grey: 0x7a7a7a, dark: 0x262626, light: 0xe6e6e6 };
+/** The floors to choose from: the game's grounds, then the flat tones. */
+export const FLOORS = [...['paving', 'cobble', 'plaza', 'road', 'lawn', 'dirt', 'sand', 'rock', 'deck'].filter((n) => TEX_URLS[`../../../../../content/generated/textures/${n}.png`]), ...Object.keys(FLAT)];
 const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 scene.add(floor);
-const pending: Promise<unknown>[] = [];
-if (paveUrl) pending.push(loader.loadAsync(paveUrl).then((t) => {
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(20, 20);
-  floorMat.map = t; floorMat.needsUpdate = true;
-}));
+const floorTex = new Map<string, Promise<THREE.Texture | null>>();
+let floorNow = '';
+/** Lays floor `name` (a ground texture or a flat tone); resolves once it's drawn with. */
+async function setFloor(name: string): Promise<void> {
+  if (!FLOORS.includes(name)) name = 'paving';
+  floorNow = name;
+  if (FLAT[name] !== undefined) { floorMat.map = null; floorMat.color.setHex(FLAT[name]); floorMat.needsUpdate = true; return; }
+  const url = TEX_URLS[`../../../../../content/generated/textures/${name}.png`];
+  if (!floorTex.has(name)) floorTex.set(name, loader.loadAsync(url).then((t) => {
+    const tile = TEX_TILE[name] ?? 4;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(80 / tile, 80 / tile);
+    return t;
+  }).catch(() => null));
+  const t = await floorTex.get(name)!;
+  if (floorNow !== name) return;
+  floorMat.map = t; floorMat.color.setHex(0xffffff); floorMat.needsUpdate = true;
+}
+// the light (?mood=, the Studio's Mood row): day as the kit lights it, or dusk or night, to judge effects in the dark
+// (the user: "make the studio also allow you to set the time of day, so we can test night scene"). Lab only: the 3D
+// game has no time of day yet. Moves the stage's sun, sky light, environment, background and exposure.
+const hemi = scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight) ?? null;
+interface Mood3D { sun: number; sunCol: number; sunPos: [number, number, number]; sky: number; ground: number; hemi: number; env: number; bg: number; exposure: number }
+const DAY_POS: [number, number, number] = [sun.position.x, sun.position.y, sun.position.z];
+export const MOODS_3D: Record<string, Mood3D> = {
+  day: { sun: 2.6, sunCol: 0xfff0dc, sunPos: DAY_POS, sky: 0xdfe8ff, ground: 0x5a5048, hemi: 0.9, env: 0.35, bg: 0x1d2027, exposure: 1 },
+  dusk: { sun: 1.4, sunCol: 0xffa070, sunPos: [DAY_POS[0] * 2.2, Math.max(4, DAY_POS[1] * 0.35), DAY_POS[2] * 2.2], sky: 0x8a86b8, ground: 0x4a3a40, hemi: 0.55, env: 0.18, bg: 0x2a2230, exposure: 0.9 },
+  night: { sun: 0.35, sunCol: 0x8aa0ff, sunPos: [-DAY_POS[0], DAY_POS[1], DAY_POS[2]], sky: 0x3a4a80, ground: 0x15141c, hemi: 0.28, env: 0.06, bg: 0x0a0c14, exposure: 0.85 },
+};
+let moodNow = 'day';
+/** Sets the light to mood `name` (day, dusk, night). */
+function setMood(name: string): void {
+  const m = MOODS_3D[name] ?? MOODS_3D.day;
+  moodNow = MOODS_3D[name] ? name : 'day';
+  sun.intensity = m.sun; sun.color.setHex(m.sunCol); sun.position.set(...m.sunPos);
+  if (hemi) { hemi.color.setHex(m.sky); hemi.groundColor.setHex(m.ground); hemi.intensity = m.hemi; }
+  scene.environmentIntensity = m.env;
+  (scene.background as THREE.Color | null)?.setHex?.(m.bg);
+  renderer.toneMappingExposure = m.exposure;
+}
+setMood(q.get('mood') ?? 'day');
+const pending: Promise<unknown>[] = [setFloor(q.get('floor') ?? 'paving')];
 // every character model, so no body stands as a placeholder capsule in a frozen frame
 pending.push(...liveSlugs().map((s) => liveModel(s).catch(() => null)));
 
@@ -143,6 +227,10 @@ spells.standins.drawFire = ALL_FIRE;
 spells.standins.drawArcane = ALL_FIRE;
 spells.arcane.impact = IMPACT;
 spells.standins.drawCold = ALL_FIRE;
+spells.standins.drawWater = ALL_FIRE;
+spells.standins.drawLightning = ALL_FIRE;
+spells.standins.drawLife = ALL_FIRE;
+spells.standins.drawIce = ALL_FIRE;
 pending.push(spells.load());
 
 // ?hit=1: the sim's own shapes, as white dots on the floor
@@ -169,13 +257,26 @@ function makeWorld(): World {
 let sweepFrom = 0;
 /** One sim step of the lab's run (?undying: the goblins healed whole after it; ?move: seat 0 walks from `walkFrom`). */
 function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
+  // Lab only (never the sim's rules): a held channel past its free 2.5 s pays upkeep from each rune's pool and ends when
+  // one runs dry (sim cast.ts, RHYTHM.naturalChannel/upkeep); 5 Ice empties Water's and Cold's 5-rune pools at the cast,
+  // so its stream stopped at 2.5 s. Topping the caster's runes up while it channels lets the Studio show a steady
+  // stream at any rune count (the user, on ice-2: "Hold forever with 5 ice seems to stop").
+  if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   step(w, inputs(w, k, d, walkFrom));
-  if (UNDYING) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];
+  if (UNDYING || BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];
+  if (BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) { w.bodies.burn[i] = Math.max(w.bodies.burn[i], 60); w.bodies.burnPool[i] = Math.max(w.bodies.burnPool[i], 40); }
 }
 /** Every seat's input at tick k: seat 0's demo, swung by ?sweep after the cast, walking east by ?move from `walkFrom`. */
 const inputs = (w: World, k: number, d: Demo, walkFrom = Infinity) => Array.from({ length: MAX_SEATS }, (_, p) => {
   if (p !== 0) return NO_INPUT;
+  if (ONCE && k > sweepFrom + 2) return NO_INPUT;
   let i = demoInput(w, k, 0, d);
+  if (STUDIO && !d.seq) {
+    // once: past the demo's first cycle only the aim (and a held button) carries on
+    const go = 10 + d.els.length * 6, held = HELD_BTN[d.cast];
+    if (k >= PERIOD) i = demoInput(w, PERIOD - 1, 0, d);
+    if (held !== undefined && HOLD !== null && k >= go) i = { ...i, buttons: k - go < HOLD * 60 ? held : 0 };
+  }
   if (MOVE && k >= walkFrom) i = { ...i, moveX: 127 };
   if (!SWEEP || k < sweepFrom) return i;
   const a = SWEEP_AMP * Math.sin(((k - sweepFrom) / 60) * SWEEP_RATE), c = Math.cos(a), s = Math.sin(a), ax = i.aimX * AIM_UNIT, ay = i.aimY * AIM_UNIT;
@@ -185,11 +286,13 @@ const inputs = (w: World, k: number, d: Demo, walkFrom = Infinity) => Array.from
 /** The tick whose step casts the spell (its cast event, or a hands move), found on a scratch run. */
 function findCast(d: Demo): number {
   const w = makeWorld(), start = snapshot(w);
-  const hands = d.els.length === 0;
+  const hands = d.els.length === 0, keep = sweepFrom;
+  sweepFrom = Infinity;   // the search runs the demo's own inputs (no ?once cut-off, no ?sweep)
   for (let k = 0; k < 600; k++) {
     step(w, inputs(w, k, d));
-    if (w.events.some((e) => e.who === 0 && (e.kind === 'cast' || (hands && e.kind === 'move')))) { restore(w, start); return k + 1; }
+    if (w.events.some((e) => e.who === 0 && (e.kind === 'cast' || (hands && e.kind === 'move')))) { restore(w, start); sweepFrom = keep; return k + 1; }
   }
+  sweepFrom = keep;
   // nothing went off (a held preview): t counts from the button press
   return 10 + d.els.length * 6;
 }
@@ -213,6 +316,8 @@ function stepTo(run: Run, d: Demo, end: number): void {
     stepLab(w, run.next, d, run.t0 - 12);
     bodies.afterStep(w);
     spells.afterStep(w);
+    // every step, not only the frame drawn: each floor cell then shows its true age (Spells3D.watchFloor)
+    spells.watchFloor(w);
     for (const e of w.events) if (e.kind === 'burst' && e.who >= 0) bursts.push({ x: e.x, y: e.y, r: e.amount ?? 0, tick: w.clock[0] });
   }
 }
@@ -243,7 +348,8 @@ function drawHits(run: Run): void {
 
 // ---- the camera: the game camera ---------------------------------------------------------------------------------------
 const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.5, 500);
-const look = new THREE.Vector3(-0.5, 0.8, 0.3);
+const LOOK = (q.get('look') ?? '').split(',').map(Number);
+const look = LOOK.length === 2 && LOOK.every(Number.isFinite) ? new THREE.Vector3(LOOK[0], 0.8, LOOK[1]) : new THREE.Vector3(-0.5, 0.8, 0.3);
 function place(aspect: number): void {
   cam.aspect = aspect; cam.updateProjectionMatrix();
   const dist = (VIEW_H * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
@@ -258,11 +364,17 @@ const stats = { glow: 0, tint: 0, solid: 0 };
 function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): void {
   place(box ? box.w / box.h : W / H);
   renderer.info.reset();
+  // the live models' own clips (idle sway, the staff) on the sim's clock too, or a frozen frame depends on when it was drawn
+  if (FROZEN || SHEET || STUDIO) { const s = run.w.clock[0] / 60; setLiveClock(() => s); }
   // a film's frames pose the bodies on the sim's clock, so every frame is the same however long it took to draw
-  run.bodies.update(run.w, 0, CLIP ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
-  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam });
+  // (a frozen frame or a tile updates them until they settle: the casting pose eases a step each draw, bodies-track.ts
+  // castS, so one draw would depend on how many came before)
+  for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
+  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam, castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
   if (HIT) drawHits(run);
   spells.render(renderer, scene, cam, box);
+  // for scripts (fx-sheet --metrics): what the last draw cost, and the effects' top names (all of them off = no effect)
+  Object.assign(window, { __cost: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }, __fxroots: () => [...spells.stage.scene.children.map((o) => o.name).filter(Boolean), 'lights'] });
   Object.assign(stats, spells.standins.batch.counts);
 }
 
@@ -285,48 +397,103 @@ if (SHEET) {
   }
   info.textContent = `${sheetName ?? 'spells'} · scene ${SCENE} · view ${VIEW_H} u${HIT ? ' · hit shapes' : ''}`;
   (window as unknown as { __ready: boolean }).__ready = true;
-} else if (CLIP) {
-  const r = recipes[0], run = runTo({ ...r, t: T_AT ?? -0.1 }), lab = window as unknown as { __ready: boolean; __seek: (t: number) => void };
+} else if (FROZEN) {
+  // frozen (?t= or ?clip=1): nothing moves until a script calls __seek(t), which steps the cast on (or runs it again
+  // from the start, for an earlier t) and draws that moment
+  const r = recipes[0];
+  const lab = window as unknown as {
+    __ready: boolean; __seek: (t: number) => void; __fxoff: (list: string) => void;
+    __setKnobs: (vals: Record<string, number>) => string[]; __knobs: { set: (vals: Record<string, number>) => string[] };
+  };
+  let run = runTo({ ...r, t: T_AT ?? -0.1 }), shownT = T_AT ?? -0.1;
   lab.__seek = (t: number) => {
     lab.__ready = false;
-    stepTo(run, r.demo, Math.max(run.next, run.t0 + Math.round(t * 60)));
+    const end = run.t0 + Math.round(t * 60);
+    if (end < run.next) { scene.remove(run.bodies.group); run = runTo({ ...r, t }); }
+    stepTo(run, r.demo, end);
     draw(run);
-    info.textContent = `${r.label} · t = ${((run.next - run.t0) / 60).toFixed(2)} s`;
+    shownT = t;
+    info.textContent = `${r.label} · t = ${t.toFixed(2)} s · stand-ins: ${stats.glow + stats.tint + stats.solid} tris`;
     lab.__ready = true;
   };
-  label(0, 0, recipes[0].label);
-  lab.__seek(T_AT ?? -0.1);
-} else if (T_AT !== null) {
-  const run = runTo(recipes[0]);
-  draw(run);
-  info.textContent = `${recipes[0].label} · t = ${T_AT} s · stand-ins: ${stats.glow + stats.tint + stats.solid} tris`;
-  label(0, 0, recipes[0].label);
-  // window.__seek(t): the same cast at t s after it went off
-  let cur = run, curT = T_AT, tick = run.t0 + Math.round(T_AT * 60);
-  (window as unknown as { __seek: (t: number) => void }).__seek = (t: number) => {
-    const end = cur.t0 + Math.round(t * 60);
-    if (t < curT) { scene.remove(cur.bodies.group); cur = runTo({ ...recipes[0], t }); tick = end; }
-    for (; tick < end; tick++) { cur.bodies.beforeStep(cur.w); stepLab(cur.w, tick, recipes[0].demo, cur.t0 - 12); cur.bodies.afterStep(cur.w); spells.afterStep(cur.w); }
-    curT = t;
-    draw(cur);
-    info.textContent = `${recipes[0].label} · t = ${t.toFixed(2)} s`;
-  };
-  (window as unknown as { __ready: boolean }).__ready = true;
+  // ?fxoff= changed live (view3d/fx-off.ts), the moment drawn again
+  lab.__fxoff = (list: string) => { setOpt('fxoff', list || null, false); lab.__seek(shownT); };
+  // knobs set live (view3d/fx/knobs3d.ts), the moment drawn again
+  lab.__setKnobs = (vals) => { const miss = lab.__knobs.set(vals); lab.__seek(shownT); return miss; };
+  label(0, 0, r.label);
+  lab.__seek(shownT);
 } else {
   // live: the cast loops; the effects' clock is the sim's
-  const r = recipes[0], LOOP = 240;
+  let r = recipes[0];
+  /** The loop (ticks from the cast): 4 s, or in the Studio a held cast's hold and 2.5 s after it; held forever, no end. */
+  const loopLen = (): number => (STUDIO && HOLD === Infinity ? Infinity : Math.round(60 * (!STUDIO || HOLD === null ? 4 : HOLD + 2.5)));
   let run = runTo({ ...r, t: -99 }), tick = 0, last = performance.now(), acc = 0, frames = 0;
+  /** The cast run again from the start to the moment shown (after a change of what's cast or how). */
+  const rerun = (): void => {
+    const t = (tick - run.t0) / 60;
+    scene.remove(run.bodies.group);
+    run = runTo({ ...r, t: -99 });
+    stepTo(run, r.demo, Math.max(0, run.t0 + Math.round(t * 60)));
+    tick = run.next; acc = 0;
+  };
+  // the Studio (?studio=1): pause, speed, loop and seek on the sim's clock; a seek back runs the cast again from the start
+  let studio: Studio | null = null;
+  if (STUDIO) {
+    studio = mountStudio({
+      t: () => (tick - run.t0) / 60, tMin: () => -run.t0 / 60, tMax: () => (loopLen() === Infinity ? Math.max(8, (tick - run.t0) / 60 + 1) : loopLen() / 60),
+      seek: (t) => {
+        const end = Math.max(0, Math.min(run.t0 + loopLen(), run.t0 + Math.round(t * 60)));
+        if (end < run.next) { scene.remove(run.bodies.group); run = runTo({ ...r, t: (end - run.t0) / 60 }); } else stepTo(run, r.demo, end);
+        tick = run.next; acc = 0;
+      },
+      draw: (box) => draw(run, box),
+      size: () => ({ w: W, h: H }),
+      canvas: renderer.domElement,
+      layers: spells.stage.scene,
+      floors: FLOORS, floor: () => floorNow, setFloor,
+      moods: Object.keys(MOODS_3D), mood: () => moodNow, setMood,
+      hold: () => HOLD,
+      setHold: (s) => {
+        HOLD = s;
+        if (s === null) q.delete('hold'); else q.set('hold', s === Infinity ? 'forever' : String(s));
+        history.replaceState(null, '', `${location.pathname}?${q}`);
+        rerun();
+      },
+      presets: GROUPS,
+      elements: [...new Set<string>(rules.ALL)],
+      context: (k) => q.get(k),
+      // what's cast and how, changed live: the URL kept in step (a reload shows the same), the cast run again to the moment
+      setContext: (c) => {
+        for (const [k, v] of Object.entries(c)) { if (v === null || v === '') q.delete(k); else q.set(k, v); }
+        history.replaceState(null, '', `${location.pathname}?${q}`);
+        HIT = q.get('hit') === '1'; hitPts.visible = HIT;
+        SWEEP = q.get('sweep') === '1'; MOVE = q.get('move') === '1'; UNDYING = q.get('undying') === '1';
+        SCENE = q.get('scene') ?? 'crowd'; VIEW_H = Number(q.get('view') ?? 16);
+        const nr = recipe(q.get('spell') ?? 'water,water,water/force', 0.4);
+        if (!nr) return false;
+        r = nr; rerun();
+        return true;
+      },
+      stats: () => `${renderer.info.render.calls} draw calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles · ${vfxMs.toFixed(1)} ms a frame`,
+    });
+  }
+  let vfxMs = 0;
   const loop = (): void => {
     const now = performance.now();
-    acc += Math.min(0.25, (now - last) / 1000); last = now;
+    const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    if (!studio?.paused) acc += dt * (studio?.speed ?? 1);
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
-      if (tick >= run.t0 + LOOP) { scene.remove(run.bodies.group); run = runTo({ ...r, t: -99 }); tick = 0; }
-      run.bodies.beforeStep(run.w); stepLab(run.w, tick, r.demo, run.t0 - 12); run.bodies.afterStep(run.w); spells.afterStep(run.w);
-      for (const e of run.w.events) if (e.kind === 'burst' && e.who >= 0) run.bursts.push({ x: e.x, y: e.y, r: e.amount ?? 0, tick: run.w.clock[0] });
+      if (tick >= run.t0 + loopLen()) {
+        if (studio && !studio.loop) { studio.paused = true; acc = 0; break; }
+        scene.remove(run.bodies.group); run = runTo({ ...r, t: -99 }); tick = 0;
+      }
+      stepTo(run, r.demo, tick + 1);
       tick++;
     }
-    draw(run);
+    const d0 = performance.now();
+    if (studio) { studio.render(); studio.tick(); } else draw(run);
+    vfxMs = 0.9 * vfxMs + 0.1 * (performance.now() - d0);
     info.textContent = `${r.label} · t = ${((tick - run.t0) / 60).toFixed(2)} s · stand-ins: ${stats.glow + stats.tint + stats.solid} tris`;
     if (++frames === 3) (window as unknown as { __ready: boolean }).__ready = true;
     requestAnimationFrame(loop);

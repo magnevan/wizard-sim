@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as ice-caltrops-shatter-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard and green goblins, with a placeholder circle of tiny spikes on the floor. Paint over this exact scene, keeping the camera and the floor.
+
+Ice in this game is Water's solid state: matter, not frost: hard, glassy, heavy and sharp. A frozen target shatters from a heavy hit. It must not look like Cold (white mist and frost glaze). Colour: clear glassy ice, pale cyan-white with deep teal-blue in its thick parts, bright white edges and glints. We want effects that are layered and interesting.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them.
+
+Top row, Caltrops (Place: ice spikes scattered over a patch of floor about 3 metres across for about 10 seconds; they don't hurt where they land, but whoever walks through them is stabbed: it should read clearly as "don't walk here", and a goblin running through it should look hurt):
+1. Spike field: hundreds of small jagged ice spikes jutting up from the paving at angles, glittering, thinning at the edge.
+2. Crystal scatter: thrown ice caltrops (four-pointed jacks) scattered over the floor, catching the light, a thin frost on the paving between them.
+3. Thorn ice: a low sheet of ice on the floor bristling with thorns, cracking as a goblin steps in it.
+
+Bottom row, what Ice does to a body and leaves behind:
+4. Pierced: a goblin hit by ice shards, the shards stuck in it for a moment, glinting, a puff of ice glitter.
+5. Shatter: a frozen goblin (encased in ice) shattering into big glassy chunks and glitter from a heavy hit.
+6. Aftermath: the paving after an ice spell: melting shards and small puddles, a few crystals catching the light.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

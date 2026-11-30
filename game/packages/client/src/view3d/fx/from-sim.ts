@@ -8,8 +8,9 @@
  *   for the flames standing on them.
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_SEATS, PHASE, SURF, specOf, type World } from '@wizard-sim/sim';
-import type { HeightAt } from './decal';import { sprayDrop } from '../../spray-drop';
+import { CELL, EL, MAX_SEATS, PHASE, SURF, alive, specOf, type World } from '@wizard-sim/sim';
+import type { HeightAt } from './decal';
+import { inDropXY, sprayDrop } from '../../spray-drop';
 
 
 /** Ticks a floor takes to fade at the end of its life (art/vfx.ts FLOOR_FADE: the last second). */
@@ -28,7 +29,16 @@ export interface SprayIn {
   half: number; range: number; rb: number; reach: number;
   /** The caster's middle (three's x, z) and the aim's angle (rad, from +x toward +z). */
   x: number; z: number; ang: number;
+  /**
+   * What the water hits, for its splash: SPLASH_SLOTS slots of [x, z, radius, distance from the caster] (three's x, z;
+   * distance 0: empty). A body keeps the slot of its index (so a splash doesn't jump between bodies as others come and
+   * go); the last slot is the wall that cuts the stream short, if one does.
+   */
+  hits: Float32Array;
 }
+
+/** Slots in SprayIn.hits: bodies share all but the last by index, the last is the wall. */
+export const SPLASH_SLOTS = 8;
 
 /** Every seat's spray in its channel phase this tick. */
 export function sprays(w: World): SprayIn[] {
@@ -41,12 +51,26 @@ export function sprays(w: World): SprayIn[] {
     const kind: SprayKind = spec.scald ? 'scald' : look === EL.fire ? 'fire' : look === EL.cold || look === EL.ice ? 'cold' : 'water';
     const n = Math.max(1, Math.min(5, spec.sizeN || 1));
     const x = b.x[i], y = b.y[i], ex = s.chanEndX[i], ey = s.chanEndY[i];
-    out.push({
-      seat: i, kind, age: s.chanTicks[i] / 60, n,
-      ...sprayDrop(n),
-      reach: Math.hypot(ex - x, ey - y), x, z: y, ang: Math.atan2(s.aimY[i], s.aimX[i]),
-    });
+    const drop = sprayDrop(n), reach = Math.hypot(ex - x, ey - y), ang = Math.atan2(s.aimY[i], s.aimX[i]);
+    out.push({ seat: i, kind, age: s.chanTicks[i] / 60, n, ...drop, reach, x, z: y, ang, hits: sprayHits(w, i, x, y, ang, drop.range, drop.rb, reach) });
   }
+  return out;
+}
+
+/** SprayIn.hits for the spray of body `src` at (x, y) aimed at `ang`: the bodies inside its drop short of the wall, and the wall. */
+function sprayHits(w: World, src: number, x: number, y: number, ang: number, range: number, rb: number, reach: number): Float32Array {
+  const b = w.bodies, out = new Float32Array(SPLASH_SLOTS * 4), dx = Math.cos(ang), dy = Math.sin(ang);
+  const walled = reach > 0.5 && reach < range - 0.25, near = new Float32Array(SPLASH_SLOTS - 1).fill(Infinity);
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i) || i === src) continue;
+    const d = Math.hypot(b.x[i] - x, b.y[i] - y);
+    if (d - b.r[i] > (walled ? reach : range) || !inDropXY(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) continue;
+    // a body keeps the slot of its index; two in one slot: the nearer splashes
+    const k = i % (SPLASH_SLOTS - 1);
+    if (d >= near[k]) continue;
+    near[k] = d; out.set([b.x[i], b.y[i], b.r[i], Math.max(0.05, d)], k * 4);
+  }
+  if (walled) out.set([x + dx * reach, y + dy * reach, 0.15, reach], (SPLASH_SLOTS - 1) * 4);
   return out;
 }
 
@@ -54,7 +78,7 @@ export function sprays(w: World): SprayIn[] {
 export const MAX_BURNING = 4096;
 
 export class SurfGrid {
-  /** The whole grid, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5). */
+  /** The whole grid, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5), a water (its puddle, 0..1 over its last second: water.ts). */
   grid: THREE.DataTexture | null = null;
   /** The burning cells, packed from texel 0: (cell index, life 0..1, heat 0..1, floor height). */
   readonly burning = new THREE.DataTexture(new Float32Array(MAX_BURNING * 4), 64, 64, THREE.RGBAFormat, THREE.FloatType);
@@ -75,7 +99,7 @@ export class SurfGrid {
       this.grid?.dispose();
       this.grid = new THREE.DataTexture(new Uint8Array(d.gw * d.gh * 4), d.gw, d.gh, THREE.RGBAFormat);
       this.grid.magFilter = this.grid.minFilter = THREE.LinearFilter;
-      this.last = new Uint8Array(n * 3).fill(255);
+      this.last = new Uint8Array(n * 4).fill(255);
     }
     this.dims.set(-d.w / 2, -d.h / 2, CELL, 0); this.gridSize.set(d.gw, d.gh);
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
@@ -83,9 +107,10 @@ export class SurfGrid {
     for (let c = 0; c < n; c++) {
       const fire = s.kind[c] === SURF.fire, life = fire ? Math.min(1, s.life[c] / FLOOR_FADE) : 0, heat = fire ? Math.min(1, s.heat[c] / 5) : 0;
       const r = fire ? 255 : 0, g = Math.round(life * 255), b = Math.round(heat * 255);
-      if (this.last[c * 3] !== r || this.last[c * 3 + 1] !== g || this.last[c * 3 + 2] !== b) {
-        this.last[c * 3] = r; this.last[c * 3 + 1] = g; this.last[c * 3 + 2] = b;
-        px[c * 4] = r; px[c * 4 + 1] = g; px[c * 4 + 2] = b; px[c * 4 + 3] = 255;
+      const a = s.kind[c] === SURF.water ? Math.round(Math.min(1, s.life[c] / FLOOR_FADE) * 255) : 0;
+      if (this.last[c * 4] !== r || this.last[c * 4 + 1] !== g || this.last[c * 4 + 2] !== b || this.last[c * 4 + 3] !== a) {
+        this.last[c * 4] = r; this.last[c * 4 + 1] = g; this.last[c * 4 + 2] = b; this.last[c * 4 + 3] = a;
+        px[c * 4] = r; px[c * 4 + 1] = g; px[c * 4 + 2] = b; px[c * 4 + 3] = a;
         changed = true;
       }
       if (!fire || m >= MAX_BURNING) continue;

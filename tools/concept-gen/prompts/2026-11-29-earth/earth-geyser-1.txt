@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as earth-geyser-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, on a warm, pale sandstone floor; a small red wizard has placed the Geyser on a group of green goblins: the ground under them rumbles for about a second, then erupts, throwing them up. It is drawn here as dark stone chips thrown up from a cracked patch. The second is the approved concept of the element's anchor, the thrown rock: chunky low-poly stone, toon shaded with a dark rim, ochre dust, no glow. Earth has no light of its own: its weight is in dark values, mass and motion.
+
+The Geyser has two beats a player must read: the warning (the ground at that spot is about to go: get off it) and the eruption. The warning must be readable at a glance from across a fight, without glowing.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), on the same pale sandstone floor, with the same small red wizard at the left and a group of green goblins on a circular patch of ground about 2.5 metres across to the right. Each panel shows a different idea, split in two: its left half the warning (the patch rumbling), its right half the eruption at its peak.
+
+1. Bulge: the patch swells up like a blister, cracks spreading over it; then it bursts open, slabs of floor flipped up and outward, a fountain of earth and dust.
+2. Sinking ring: a ring of floor round the patch sinks and pours away into the ground like sand in an hourglass; then a pillar of stone punches up out of the middle.
+3. Rattling pebbles: every pebble on the patch jumps and dances, a fine dust haze rising; then a column of dirt and rocks blasts straight up.
+4. Pillars: the paving of the patch cracks into hexagonal columns that rise unevenly, shaking; then they shoot up as a cluster of stone pillars, goblins tossed off the top.
+5. Crater and spout: a crater opens in the middle with grit sliding into it; then a dark spout of earth and boulders erupts from it and rains down around.
+6. Dust ring: a low ring of dust swirls round the patch's edge, closing in; then the whole patch heaves up as one slab and shatters into chunks.
+
+Paint with restraint: chunky toon-shaded stone, ochre-brown dust darker than the floor, readable silhouettes, few large shapes. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

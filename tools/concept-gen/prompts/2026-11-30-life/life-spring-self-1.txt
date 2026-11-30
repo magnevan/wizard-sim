@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as life-spring-self-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard and some green goblins, with a placeholder green circle on the floor. Paint over this exact scene, keeping the camera and the floor; add one or two small allied wizards in blue robes.
+
+Life in this game is what grows: it heals whatever it touches, friend or foe. It should feel warm, alive and generous, the mirror of Fire (Fire's floor spell is a patch of burning ground; Life's is the opposite: ground that comes alive). Colour: fresh spring green and warm gold-white light (never pink, never brown, never a flat neon green). We want effects that are layered and interesting to look at, not a plain glowing circle.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them.
+
+Top row, the Healing spring (Life's place spell: a lingering patch about 3 metres across that heals whoever stands in it for several seconds):
+1. Meadow: grass and small flowers of light sprouting up through the cracks in the paving, swaying, motes rising off them.
+2. Spring pool: a shallow pool of glowing green-gold water welling up from the paving, ripples and bubbles of light.
+3. Sacred grove: a ring of small glowing saplings around the patch, a soft canopy of light over the allies standing in it.
+
+Bottom row, Heal (Life cast on yourself: the red wizard heals themself in a moment):
+4. Blossom: petals of light spiralling up around the wizard and opening like a flower over their head.
+5. Rooted: roots of light rising from the paving into the wizard, a pulse of warm light climbing them.
+6. Your own idea for the self-heal.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as earth-quake-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, on a warm, pale sandstone floor; a small red wizard has cast the Earthquake, a shockwave through the ground that knocks down everything around them, drawn here as dark stone slabs heaving up, radial cracks and a ring of dust. The second is the approved concept of the element's anchor, the thrown rock: chunky low-poly stone, toon shaded with a dark rim, ochre dust, no glow. Earth has no light of its own: its weight is in dark values, mass and motion.
+
+Earth's idea: it binds magic into matter. It is heavy, slow to start and impossible to stop. The Earthquake should feel like the ground itself was struck, not like a spell glowing.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), on the same pale sandstone floor, with the same small red wizard at the centre (about 1.6 metres tall) and a few green goblins near the panel's edge being thrown off their feet. Each panel shows a different idea for the Earthquake at the moment its wave is halfway out, about 3 metres from the wizard.
+
+1. Rolling heave: the floor itself lifts in a moving ring like a ripple in a rug, the paving tiles tipping up along its crest and dropping back behind it.
+2. Splitting floor: the paving cracks into big flat plates that tilt and grind against each other, wide dark seams opening between them, dust breathing out of the seams.
+3. Stomp and ring: a deep crater at the wizard's feet with a ring of broken paving thrown up at its lip, and a low wall of dust rolling outward from it.
+4. Spikes: a ring of short, blunt stone spikes punching up out of the floor where the wave passes, crumbling back down behind it.
+5. Jumping debris: everything loose on the floor (grit, pebbles, broken tile) jumps into the air at once in an expanding ring, a dark ring of disturbed ground beneath.
+6. Fault lines: a few long, straight, deep cracks shooting outward like a broken plate, the ground on either side stepping up and down, little chunks spilling into them.
+
+Paint with restraint: chunky toon-shaded stone, ochre-brown dust darker than the floor, readable silhouettes, few large shapes. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

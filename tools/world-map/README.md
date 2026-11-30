@@ -7,3 +7,7 @@ A seeded world-map generator, the first of the map approaches (`docs/exploration
 - Landmark ratings: db collection `ratings`, one doc per landmark (`lm-<id>`): {mark: keep/maybe/cut, note}. Cut landmarks leave the maps.
 - Answers: db collection `answers` (`q-1-approach`, `q-2-look`, `q-3-scale`, `q-4-rules`, `q-5-feel`, `q-6-names`, `q-7-fields`, `q-8-scale`, `q-9-veins`, `general`): {choice, note}.
 - The generator is deterministic per seed, so a kept seed can be re-rendered at any size or in a new style later.
+
+## Feedback (artifact db)
+
+the Field Atlas, a seeded world generator (fields from the land, towns where fields meet), painted as a fantasy map (`explorations/2026-11-08-fantasy-map.md`). `gen.js` is the world, `chart.js` the drawing, `landmarks.js` the landmark catalogue. Kept worlds in db `seeds` (`seed-<n>`: {seed, mark, note}), landmark ratings in `ratings` (`lm-<id>`: {mark, note}), answers in `answers` (`q-1-approach`, `q-2-look`, `q-3-scale`, `q-4-rules`, `q-5-feel`, `q-6-names`, `q-7-fields`, `q-8-scale`, `q-9-veins`, `general`).

@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as ice-stream-2.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left channelling Ice at green goblins on the right. The pale blue blobs with streaks are placeholders for the spell, the Shard stream, and they show its real motion: it is a held cast that pours out ice shards continuously, a few every tenth of a second, in several lanes (two to ten, more with more runes). Each shard leaves the wizard bowing out wide to one side, then curves back onto the target, so the shards in flight trace several curved paths that converge on the goblins, like streams of water from a hose swung in arcs. Each shard stops at the first body it hits. Paint over this exact scene, keeping the camera, the floor, the characters and that motion.
+
+Ice in this game is Water's solid state: matter, not frost: hard, glassy, heavy and sharp. It must not look like Cold (white mist and frost glaze), Arcane (pink) or Lightning (violet). Colour: clear glassy ice, pale cyan-white with deep teal-blue in its thick parts, bright white edges and glints. We want an effect that is layered and interesting, and that reads as a continuous stream of many shards on curved paths, not one volley.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each panel is the same moment of the stream with four curved lanes, many shards in flight on each, converging on the goblins, a different idea for how the shards and their paths look:
+
+1. Javelin stream: long thin faceted ice spears on each curved lane, spaced out, each with a short glittering trail.
+2. Hail of shards: many small jagged fragments thick along each curve, like ice spray from a hose.
+3. Contrails: each lane leaves a fading curved trail of frost glitter in the air, so the arcs read as glowing paths, the shards bright at their heads.
+4. Crystal beads: clean crystal darts strung along each curve like beads, catching the light in turn.
+5. Impact build-up: where the lanes converge, the goblin is bristling with shards for a moment and ice glitter bursts off it with each hit.
+6. Your own idea for the stream.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

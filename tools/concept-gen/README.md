@@ -103,6 +103,10 @@ One ground texture for the [procedural foliage](../../docs/explorations/2026-11-
 - Two sprite sheets for the plants (`blossoms`, `leaves`), each "a 4 by 4 grid of sixteen separate ..., each centred in its own equal square cell" on a flat key colour, with one line per row saying what its four cells hold. Both came back exactly as laid out, first try, evenly spaced and clean to key. Asking for the subject "in greys only, like a monochrome value study" (leaves) or "pure white petals shaded in soft cool greys as if made of white porcelain" (blossoms) gave value maps the game can colour itself. Use green for a key under flowers and magenta under leaves.
 - A third sheet, `spikes` (lavender, delphinium, foxglove, hanging wisteria), in the same layout and the same "white porcelain" wording: again exact on the first try. "Chunky florets large enough to read from far away" kept them readable at game size.
 
+### 2026-11-29, lightning
+
+Four concept sheets for Lightning's casts (`prompts/2026-11-29-lightning/`): each with a stand-in frame from the effects lab (`ref-*.jpg`) and Water's ring sheet for the style. All four drawn well in about eight minutes in parallel, but Codex's file tools timed out and nothing was saved where asked; the images were in `~/.codex/generated_images/<session id>/`, matched to their prompts by the session id in each log. Naming the colour against a neighbour ("pale lavender, cooler and bluer than Arcane's magenta") kept the sheets off Arcane's pink. Round 2 (`-2`, bolt-focused: arc styles, chains, a bolt's anatomy, with the first sheet attached) came out clean but plain; the user: "none of these concepts are good". Round 3 (`-3`: channel structures, ionised air, and six of Codex's own; only the game's frame attached) came out far more varied: attaching an earlier sheet pulls the model back toward it, so leave it off when the ask is "more interesting". The fallback for Codex's failed saves (the image from `~/.codex/generated_images/<session id>/`) is scripted in the job's generation script.
+
 ### 2026-11-24, waterfall
 
 Five images for the [waterfall thread](../../docs/threads/waterfall.md): four styles of fall painted over one grey-box of the real spot (the editor's `view` in the game camera, plus the courtyard concept), and a parts sheet from the concept alone. `make.py` writes the prompts. All five saved on the first try, five in parallel, in about two minutes.
@@ -140,6 +144,41 @@ Four images for the [road stones](../../docs/explorations/2026-11-24-road-stones
 - Earth dust disappears on the warm floor unless asked for "darker ochre-brown than the floor"; name the value, not just the colour.
 - "Chunkier" barely changes a rock, and on an impact turned the shards into floor slabs (reads as a quake). "Crisper" gave a real alternative on the nova.
 
+### 2026-11-26, fire element (breakdowns)
+
+The first try of concept art as breakdowns (`docs/explorations/2026-11-26-spell-effects-lessons.md`, section 7) for Fire's element pass: one parts sheet and five storyboards (burst, ring, patch, Burn, Burning), each with two references: a frame of the approved spray and its flame flipbook (`fire-burn.png`). Kept as `docs/reference/spell-concepts/fire/el-*.jpg`. Five of six came back on the first try, three in parallel; Burn on the second (below).
+
+- A storyboard ("N panels in one row, left to right in time, the same camera... the panels: (1)... (5)") kept the camera, the scale and the characters steady across panels, and every beat landed in order, aftermath included. It reads like a motion breakdown, not a splash painting.
+- Telling it that every flame is one of the attached flipbook's sprites carried the approved look into each cast: none came back as one sculpted volume.
+- The parts sheet ("each building block alone on black, a short life strip of four to six frames") gave clean rows to rebuild from, and asked-for new parts (a hollow ring flame, a wave-front segment, a scorch cooling) came out as usable as the copied one.
+- Sizes need saying in game terms (metres, wizard heights); the ring came back a little wide, so read radii off the sim, not the art.
+- Words about hurting yourself trip the image model's filter: "sets him alight... a desperate, self-harming spell" was refused (self-harm, violence). The same look as "a mantle of fire around himself" passed.
+
+### 2026-11-26, fire patch take 2
+
+One storyboard (`prompts/2026-11-26-fire-patch/story-patch-3.txt`) with three references: a frame of the gas patch (take 1), a frame of the gas ring, and `el-story-patch.jpg`. It asked for the patch's life with the user's notes on top and five close-up variations of the burning stage below, which worked well as an idea sheet: each variation came back distinct. First try; kept as `docs/reference/spell-concepts/fire/el-story-patch-3.jpg`.
+
+### 2026-11-28, Arcane under rule set D
+
+Two idea sheets of six panels (`prompts/2026-11-28-arcane-d/`): the charged nova and the dispel, each with a frame of what's built and the approved shockwave sheet as references. Both came back in about two minutes, in the asked order, all twelve ideas distinct; kept as `docs/reference/spell-concepts/arcane/arcane-charge-1.jpg` and `arcane-dispel-1.jpg`.
+
+- Saying what a co-op partner must read ("roughly how full it is and how far it will reach") made Codex add a faint ring at the release's reach to every charge panel, unasked.
+- Giving the wizard some held magic to lose (a blue ward glow, gold haste motes) made each dispel idea show what's taken off, not just a flash.
+
+### 2026-11-29, Earth's four casts
+
+Three idea sheets (`prompts/2026-11-29-earth/`): the Earthquake, the Geyser (each panel split into its warning and its eruption) and the Stone burst with Bruise (three ideas each on one sheet), each with a frame of the first pass and `toon-rock-3.jpg` as references. All three came back in a few minutes, in the asked order; kept as `docs/reference/spell-concepts/earth/earth-*-1.jpg`.
+
+- Without being asked, every sheet drew the floor breaking as floor-coloured paving with dark earth only in the seams, and sandy ochre dust, where the first pass had dark stone slabs: a useful correction to take into the build.
+- Splitting each Geyser panel into "the warning, then the eruption" worked: both beats read side by side.
+
+### 2026-11-29, Water's casts
+
+Four idea sheets (`prompts/2026-11-29-water/`): the spray with the burst, the Splash ring, Rain with Douse, wet bodies with puddles, each with a frame of the stand-ins and `earth-quake-1.jpg` as the style reference. All four came back in a few minutes, in the asked order; kept as `docs/reference/spell-concepts/water/water-*-1.jpg`.
+
+- An earlier sheet (Earth's) as the style reference kept the camera, the court and the toon look consistent across elements, better than a frame of the game alone.
+- Naming the palette and what to avoid in positive terms ("clear, fresh, heavy liquid: white foam, pale aqua, deeper teal") moved Water off the stand-ins' purple.
+
 ### 2026-11-29, dirt
 
 Nine images for [the dirt dive](../../docs/explorations/2026-11-29-dirt.md), written by `prompts/2026-11-29-dirt/make.py`: five repaints of our own frames (fields, paths, road, beach, paving joints) with only the bare ground changed, a vocabulary sheet of nine grounds, and two tiles. Four at a time, all saved, about five minutes each.
@@ -147,3 +186,7 @@ Nine images for [the dirt dive](../../docs/explorations/2026-11-29-dirt.md), wri
 - One shared paragraph naming the scales to paint ("broad soft swells... at about the size of a boot, lumps, clods, small stones each lit on their sunward side with a small dark shadow... a fine crumbly grain") gave every repaint the same three-scale earth, which became the build's recipe.
 - The repaints moved things to make the ground work: the fields pulled apart with headlands between them, a cart track invented off the road. Read them as what the ground wants, then decide what the scene should change.
 - "A seamless tiling texture ... evenly lit with no single strong feature that would show as a repeat" gave two tiles (trodden earth, turned soil) that tile with no visible seam; the soil came out redder than asked and is browned in the shader.
+
+## From tools/CLAUDE.md
+
+concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.

@@ -32,3 +32,7 @@ The pipeline the Meshy agent uses, with the image step done free in Codex:
 3. **Place.** Now: keep the downloads in `game/content/generated/meshy/kit-src/`; `tools/kit/fit.py` (Blender) fits each to its piece in `tools/kit/kit.json` (the fitted models are in `game/content/generated/meshy/kit/`), and `tools/kit/compile.py` places them from a layout for the greybox page (`game/packages/client/kit3d.html`). The kit's pieces used Meshy smart topology (meshy-t2.5, about 4–6k triangles, 15 credits each) rather than step 2's settings. In the spike (archived on the tag), the downloads were in `game/content/generated/meshy/court-kit/`, placed by `tools/place-plans/spike3d_place.py` and drawn by `game/packages/client/world3d.html`.
 
 What made round 1 splotchy: soft crops from a painted sheet as the input, and smart topology (meshy-t2) at 8,000 triangles with one colour texture and no normal map.
+
+## Feedback (artifact db)
+
+art for places from Codex (free) and Meshy: buildings painted from their grey boxes (`silhouette.py`, `cut.py`), ground tiles (`ground-tiles.py`), and the Meshy pipeline for 3D pieces; see its README. The spike's texture tiler and iso prompts are on tag `archive/kit-test-2026-11-23`. No db.

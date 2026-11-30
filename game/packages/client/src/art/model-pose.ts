@@ -207,9 +207,10 @@ export const SEAT_FRAG = `
 
 /**
  * A body's shader inputs, shared by all of its materials: the hit flash (0..1), the seat's colours, its weapon's
- * infusion (LivePose.infuse) and a status tint multiplied in (the 3D view's; the pixel path tints its sprite instead).
+ * infusion (LivePose.infuse), a status tint multiplied in (the 3D view's; the pixel path tints its sprite instead) and how
+ * wet it is (0..1, the 3D view's sheen; litLook).
  */
-export interface BodyUniforms { flash: { value: number }; seat: Seat; infuse: { value: number }; tint: { value: THREE.Color } }
+export interface BodyUniforms { flash: { value: number }; seat: Seat; infuse: { value: number }; tint: { value: THREE.Color }; wet: { value: number } }
 /** A body material's source: the model's own, or a plain one made for the archer's string and arrow. */
 export type SourceMat = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
 /**
@@ -222,6 +223,8 @@ export type Look = 'original' | ((src: SourceMat, u: BodyUniforms, fxMode: numbe
 const FLASH_WHITE = 2.5;
 /** How brightly a burning or charged part glows of itself (times its albedo), whatever lights it. */
 const GLOW = 0.6;
+/** A wet body's runnels (litLook): lanes per model unit across it, and their repeat up it. */
+const WET_GLSL = '#define WET_LANES 9.0\n#define WET_RUN 1.2\n';
 /**
  * The 3D view's look (view3d/bodies.ts): the model's own material, lit by the scene, with the seat's colours, the guards'
  * shells and an infusion worked into its albedo, then the status tint and the hit flash on the lit result.
@@ -237,24 +240,36 @@ export const litLook: Look = (src, u, fxMode, infused) => {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       fxMode: { value: fxMode }, infMode: infused ? u.infuse : { value: 0 }, infHead: { value: infused ? 1 : 0 }, fxTime,
-      flash: u.flash, seatOn: u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint,
+      flash: u.flash, seatOn: u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet,
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFx;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFx = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; uniform int infMode; uniform float infHead;\n' + TONE_GLSL + FX_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; uniform int infMode; uniform float infHead;\n' + WET_GLSL + TONE_GLSL + FX_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 albedo = toSrgb(diffuseColor.rgb);
         float ratio = 1.0, fxAlpha = 1.0;
         ${SEAT_FRAG}
         ${fx}
+        // wet (the Water pass, 2026-11-29): soaked cloth and skin go darker and bluer
+        albedo = mix(albedo, albedo * vec3(0.5, 0.6, 0.78), wet);
         diffuseColor.rgb = pow(albedo, vec3(2.2)) * tint;
         diffuseColor.a *= fxAlpha;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.45, wet * 0.7);`)
       .replace('#include <opaque_fragment>', `
         // a shell's or an infusion's light against the scene's; fire and lightning (and the Ember's flame) glow of themselves
         float glow = fxMode == 2 || (infHead > 0.5 && (infMode == 1 || infMode == 5)) ? ${GLOW.toFixed(2)} : 0.0;
         outgoingLight = outgoingLight * ratio + diffuseColor.rgb * glow;
+        if (wet > 0.0) {
+          // a glossy sheen at the silhouette, and runnels of water catching the light as they slide down (model space)
+          float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 4.0);
+          float lu = (vFx.x - vFx.z) * WET_LANES, lane = floor(lu), lh = fract(sin(lane * 12.9898) * 43758.5453);
+          float run = fract(vFx.y * WET_RUN + fxTime * (0.35 + 0.4 * lh) + lh * 7.0);
+          float streak = smoothstep(0.42, 0.0, abs(fract(lu) - 0.5)) * smoothstep(0.0, 0.08, run) * smoothstep(0.35, 0.1, run) * step(0.45, lh);
+          outgoingLight += wet * (vec3(0.25, 0.4, 0.6) * fr * 0.35 + vec3(0.8, 0.95, 1.1) * streak * 0.6);
+        }
         #include <opaque_fragment>
         // the hit flash as a rim of light round the silhouette and a light wash inside, not a solid white body (on a big
         // model a whole-body flash read as a white cloud that hid the spells: the user, 2026-11-25)
@@ -285,6 +300,8 @@ function halfAxes(box: THREE.Box3): THREE.Vector3[] {
 export interface Inst {
   /** The status tint multiplied into every material (BodyUniforms.tint): the 3D view sets it, the pixel path leaves it white. */
   tint: { value: THREE.Color };
+  /** How wet the body is, 0..1 (BodyUniforms.wet): the 3D view sets it, the pixel path leaves it 0. */
+  wet: { value: number };
   seat: Seat; soft: Soft[]; drops: Drop[]; carriers: Carrier[]; bowOf: THREE.Object3D | null; hands: [THREE.Object3D, THREE.Object3D] | null;
   root: THREE.Group; shift: THREE.Group; turn: THREE.Group; body: THREE.Object3D; mixer: THREE.AnimationMixer;
   actions: Map<string, THREE.AnimationAction>; hips: THREE.Object3D | null; rest: THREE.Vector3; flash: { value: number };
@@ -340,7 +357,8 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const seat: Seat = { on: { value: 0 }, main: { value: new THREE.Vector3() }, trim: { value: new THREE.Vector3() } };
   const body = SkeletonUtils.clone(m.scene);
   const infuse = { value: 0 }, hideOnSteam: THREE.Object3D[] = [];
-  const u: BodyUniforms = { flash, seat, infuse, tint };
+  const wet = { value: 0 };
+  const u: BodyUniforms = { flash, seat, infuse, tint, wet };
   const dress = (src: SourceMat, fx = 0, infused = false): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, infused));
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -420,7 +438,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   body.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
   const rawQ = new Float32Array(bones.length * 4), rawP = new Float32Array(bones.length * 3);
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
-  return { tint, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  return { tint, wet, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------

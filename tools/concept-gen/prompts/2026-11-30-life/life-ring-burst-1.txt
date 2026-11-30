@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as life-ring-burst-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard and some green goblins. Paint over this exact scene, keeping the camera and the floor; add two small allied wizards in blue and yellow robes near the red one, a little hurt.
+
+Life in this game is what grows: it heals whatever it touches, friend or foe (goblins too). It should feel warm, alive and generous, the mirror of Fire. Colour: fresh spring green and warm gold-white light (never pink, never brown, never a flat neon green). We want effects that are layered and interesting to look at, not plain rings or smooth gradients.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them.
+
+Top row, the Healing ring (Life's area spell: a single pulse all round the red wizard, about 4 metres, healing everyone it reaches):
+1. Bloom wave: a ring of flowers and leaves of light bursting open as the wave passes over the paving, wilting to motes behind it.
+2. Breath of life: a soft warm wave of green-gold air rolling out, motes swirling up wherever it touches someone.
+3. Growth rings: concentric rings like a tree's rings spreading out, fine green veins growing between them over the floor.
+
+Bottom row, the Healing palm (Life's burst: a quick fan of healing thrown forward from the staff, about 4 metres):
+4. Petal gust: a fan of glowing petals and seeds blown forward, healing whoever they brush.
+5. Sprouting fan: a fan-shaped flash where tiny glowing sprouts shoot up from the paving and fade.
+6. Your own idea for the burst.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

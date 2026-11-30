@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as ice-ring-impale-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard and green goblins. Paint over this exact scene, keeping the camera, the floor and the characters.
+
+Ice in this game is Water's solid state: matter, not frost: hard, glassy, heavy and sharp. It pierces and hits hard; a wet target it hits freezes solid. It must not look like Cold (white mist and frost glaze). Colour: clear glassy ice, pale cyan-white with deep teal-blue in its thick parts, bright white edges and glints. We want effects that are layered and interesting.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them.
+
+Top row, the Ice ring (Area: a ring of ice spikes bursts from the paving all round the red wizard, about 4 metres, hurting the goblins round them):
+1. Spike crown: a ring of tall jagged ice spikes erupting outward like a crown, the goblins thrown back, the spikes cracking and crumbling after.
+2. Racing spikes: spikes bursting up one after another racing outward in every direction, getting smaller toward the edge.
+3. Ice bloom: a flower of ice blades opening flat from the wizard, sharp petals sliding out across the floor.
+
+Bottom row, Impale (the wizard casts Ice on themself: it stabs them with ice; if they were wet they freeze solid; it should read as a mistake):
+4. Up through the feet: a cluster of ice spikes stabbing up from the floor right under the wizard, a jolt.
+5. Encased: the wizard frozen in a jagged block of clear ice, their outline visible inside.
+6. Your own idea for Impale.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

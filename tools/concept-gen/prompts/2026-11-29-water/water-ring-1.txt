@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as water-ring-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard who has cast Water's ring (the Splash ring, a single burst all round them that shoves away and soaks everyone near); it is only a placeholder circle. The second is a concept sheet from another element (Earth), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Water's idea in this game: it is the medium. It soaks what it hits, shoves it back, and puts out fire. It does little damage itself. Water should read as clear, fresh, heavy liquid: white foam and highlights, pale aqua and a deeper teal-blue in the body, never purple, never glowing.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the centre (about 1.6 metres tall) and green goblins round the edge being shoved away and drenched. Each panel shows a different idea for the Splash ring halfway out, about 3 metres from the wizard:
+
+1. Crown splash: a ring-shaped wall of water thrown up like the crown of a drop hitting a pond, breaking into droplets at its rim.
+2. Ripple swell: a low round swell of water running out over the floor like a ripple, foam along its crest.
+3. Fountain burst: water bursting up out of the floor in a ring of spouts round the wizard, falling outward.
+4. Ring wave: a curling ring-shaped wave breaking outward in every direction.
+5. Spray ring: a fast ring of mist and droplets blasted outward, the floor turning dark and wet behind it.
+6. Puddle push: a sudden puddle under the wizard surging outward in a flat sheet, sliding the goblins away.
+
+Paint with restraint: readable liquid shapes, white foam, aqua and teal, wet dark floor where water has been. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

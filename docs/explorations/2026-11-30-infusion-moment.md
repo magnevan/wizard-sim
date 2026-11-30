@@ -79,7 +79,7 @@ The user: drop the tether, build Combined, then its sound with ElevenLabs.
 
 ## Its sound, round 2 (2026-11-30)
 
-The user, in the Sound Lab's Infusion tab: the frills are Right (rise 1, spiral 3, land 2, rune 3); the charge "sounds like a voice saying wah!", and catch, charge and release should be one cohesive sound, "the most important part of the animation". Six takes of one core sound, from the catch through the level-up (`tools/sfx/infusion-2.json`), each placed with its climax on the release (`tools/sfx/hit-time.py`). Take 2 is Right, "the only one that has the burst", but the wizard floated for a while before it started; so the hold was fitted to it: the release now comes 1.08 s after the catch (it was 1.54 s), and everything after moved 0.46 s earlier (`client/src/infusion-beats.ts`).
+The user, in the Sound Lab's Infusion tab: the frills are Right (rise 1, spiral 3, land 2, rune 3); the charge "sounds like a voice saying wah!", and catch, charge and release should be one cohesive sound, "the most important part of the animation". Six takes of one core sound, from the catch through the level-up (`tools/sfx/infusion-2.json`), each placed with its climax on the release (`tools/sfx/hit-time.py`). Take 2 is Right, "the only one that has the burst", but "the wizard floats for a while before the sound starts"; so the hold was fitted to it: the release now comes 1.08 s after the catch (it was 1.54 s), and everything after moved 0.46 s earlier (`client/src/infusion-beats.ts`).
 
 ## Next
 

@@ -18,7 +18,7 @@ const only = takeOpt(args, 'only', '');
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
 
-// The pixel game shows ~270 art px of height at 1080p (camera.ts fit: scale 4), at PPU 16 px/u with the ground
+// The retired pixel game showed ~270 art px of height at 1080p (its camera's fit: scale 4), at PPU 16 px/u with the ground
 // squashed by FY 0.5: 270 / (16 * 0.5) = 33.75 u of ground top to bottom. Its play area, between the 26 px sky strip
 // and the 74 px rune HUD, is (270 - 26 - 74) / 8 = 21.25 u.
 const SHOTS = [

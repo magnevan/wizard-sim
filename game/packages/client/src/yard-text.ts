@@ -1,7 +1,7 @@
 /**
  * The drill yard's prompts (sim yard.ts has the stations): the keys for each station, drawn as pictures (key-caps.ts),
- * with a few plain words over them, as the battery's are. The words are placeholders: the story's voice is the user's
- * (docs/campaign: the script stage comes after the blockout).
+ * with a few plain words over them, as the battery's are. The words are placeholders: the real lines come from
+ * the script stage, after the blockout (docs/campaign/README.md, stage 5).
  */
 import { EL, MAX_SEATS, N_EL, YARD, YST, markerOf, yardDone, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';

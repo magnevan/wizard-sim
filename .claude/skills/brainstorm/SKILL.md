@@ -13,6 +13,6 @@ description: Run a structured game-design brainstorm on a mechanic or question f
 6. **Record:** once the user has responded (or if they ask you to record right away):
    - Save the session as `docs/explorations/YYYY-MM-DD-topic.md`.
    - Create or update idea files from `docs/ideas/_template.md`, and update the table in `docs/ideas/README.md`.
-   - If a pillar changed, edit `docs/vision.md` and add an entry to `docs/decisions/README.md`.
+   - If a pillar changed, edit `docs/vision.md` and write a design record in `docs/decisions/design/` (see `docs/decisions/README.md`).
 
 Keep the tone conversational and opinionated. Recommend things; don't just list them.

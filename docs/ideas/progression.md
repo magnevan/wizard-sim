@@ -23,7 +23,7 @@ Proposal A creates natural progression knobs that widen options without inflatin
 - **Warm-up within a fight:** an *attunement* meter that fills while you land combos (wet → freeze, surge, alpha strike) and decays slowly, slightly speeding up seal/release and casting. It rewards playing well right now, not grinding.
 - **Leaning into a style:** staffs or robes as sidegrades that bend one rule. "Your glyphs arm instantly but you hold only 2", "beams are wider but you move slower while channelling".
 
-*(Since then: proposal C replaced A, so vessels and staff slots don't exist; the Loaded Blow was rejected ([Round 3](../decisions/README.md#2026-11-03-round-3-see-explorations2026-11-03-feedback-round-3md)); and depth-gated pools are deferred ([Resources and battlefield](../decisions/README.md#2026-11-03-resources-and-battlefield-see-explorations2026-11-03-resources-and-battlefieldmd)). The Sigil pool's depth already works as "do more at once": each device binds a Sigil rune.)*
+*(Since then: proposal C replaced A, so vessels and staff slots don't exist; the Loaded Blow was rejected ([Round 3](../decisions/log.md#2026-11-03-round-3-see-explorations2026-11-03-feedback-round-3md)); and depth-gated pools are deferred ([Resources and battlefield](../decisions/log.md#2026-11-03-resources-and-battlefield-see-explorations2026-11-03-resources-and-battlefieldmd)). The Sigil pool's depth already works as "do more at once": each device binds a Sigil rune.)*
 
 ## Rejected
 Flat +X% damage as the main axis.

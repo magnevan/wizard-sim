@@ -36,6 +36,7 @@ import { isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZo
 import { isEarthGeyser, isEarthLine, isEarthQuake } from './earth-ground';
 import { isDouse, isWaterBurst, isWaterNova } from './water';
 import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSelf, isLifeSpring } from './life';
+import { isIceBurst, isIceNova } from './ice-spikes';
 import { plainRock } from './earth-sheets';
 import type { SpellLights } from './lights';
 import { Batch, type RGB } from './standins-batch';import { sprayDrop } from '../../spray-drop';
@@ -77,7 +78,7 @@ const specPal = (s: SpellSpec): Pal => (s.scald ? STEAM : s.heal ? palOf(EL.life
 const hash = (a: number, b = 0, c = 0): number => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 /** A remembered event: what it was, when (tick), and what it needs to be drawn. */
-interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; coldNova?: boolean; fireWave?: boolean; arcWave?: boolean; earthGround?: boolean; water?: boolean; lifeFx?: boolean }
+interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; coldNova?: boolean; fireWave?: boolean; arcWave?: boolean; earthGround?: boolean; water?: boolean; lifeFx?: boolean; iceFx?: boolean }
 
 /** What the host passes each frame. */
 export interface StandinFrame {
@@ -159,7 +160,7 @@ export class Standins {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
         const sp = seatSpec();
-        add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp)) });
+        add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp)), iceFx: e.who < MAX_SEATS && isIceNova(sp) });
         return;
       }
       case 'zap': {
@@ -184,7 +185,7 @@ export class Standins {
         if (e.text === 'imbue') {
           const sp = { form: e.look ?? 0, counts: new Uint8Array(N_EL) } as unknown as SpellSpec;
           if (e.els) for (let id = 1; id <= N_EL; id++) if (e.els & (1 << id)) sp.counts[id - 1] = 1;
-          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), fireWave: isFireBurst(e), coldNova: isColdBurst(e), arcWave: isArcaneBurst(e), earthGround: isEarthLine(e), water: isWaterBurst(e), lifeFx: isLifeBurst(e) });
+          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), fireWave: isFireBurst(e), coldNova: isColdBurst(e), arcWave: isArcaneBurst(e), earthGround: isEarthLine(e), water: isWaterBurst(e), lifeFx: isLifeBurst(e), iceFx: isIceBurst(e) });
           return;
         }
         if (e.text && /^(strike|sweep|heavy|lash|thrust|slam|cleave|smash|spin)/.test(e.text)) add('blow', {});
@@ -664,6 +665,7 @@ export class Standins {
           if (r.earthGround && !this.drawEarth) break;   // earth-ground.ts (the Earthquake)
           if (r.water && !this.drawWater) break;   // water.ts (the Splash ring)
           if (r.lifeFx && !this.drawLife) break;   // life.ts (the Healing ring)
+          if (r.iceFx && !this.drawIce) break;   // ice-spikes.ts (the Ice ring)
           // the sim hits the whole disc at once: its rim stands at the full radius from the first frame, a wave runs out to it
           const Q = r.kind === 'slam' ? { light: SLAM, mid: SLAM, deep: SLAM } : P, grow = Math.min(1, age / 0.22), rr = r.r * (0.3 + 0.7 * grow);
           B.ring(B.tintBuf, r.x, r.y, 0, r.r, Q.mid, 0.2 * fade, Q.deep, 0.4 * fade);
@@ -682,6 +684,7 @@ export class Standins {
           if (r.earthGround && !this.drawEarth) break;   // earth-ground.ts (the Stone burst's line)
           if (r.water && !this.drawWater) break;   // water.ts (the Water burst)
           if (r.lifeFx && !this.drawLife) break;   // life.ts (the Healing palm)
+          if (r.iceFx && !this.drawIce) break;   // ice-spikes.ts (the Ice burst)
           const grow = Math.min(1, age / 0.15), reach = r.r * grow, face = Math.atan2(r.y2 - r.y, r.x2 - r.x);
           if (r.line) {
             const ex = r.x + Math.cos(face) * reach, ey = r.y + Math.sin(face) * reach, nx = -Math.sin(face) * SHAPES.imbueLineHalf, ny = Math.cos(face) * SHAPES.imbueLineHalf;

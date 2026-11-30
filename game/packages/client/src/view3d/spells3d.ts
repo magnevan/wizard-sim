@@ -31,6 +31,7 @@ import { WaterFx } from './fx/water';
 import { LightningFx } from './fx/lightning';
 import { LifeFx } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
+import { IceSpikesFx } from './fx/ice-spikes';
 import { WindupTells } from './fx/windup';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
@@ -87,6 +88,8 @@ export class Spells3D {
   readonly life = new LifeFx();
   /** Ice's Shard stream: shards and the breath mist they leave (fx/ice-stream.ts). */
   readonly iceStream = new IceStreamFx();
+  /** Ice's ring and burst: spikes out of the floor, the frost and chips they leave (fx/ice-spikes.ts). */
+  readonly iceSpikes = new IceSpikesFx();
   /** The effect time of the last frame (s), for the impact's jolt at render. */
   private shakeAt = 0;
   private grid: SurfGrid | null = null;
@@ -135,6 +138,10 @@ export class Spells3D {
     this.iceStream.group.name = 'ice';
     this.standins.iceShard = (w, j) => this.iceStream.has(w, j);
     this.stage.scene.add(this.iceStream.group);
+    this.iceSpikes.heightAt = (x, y) => this.simHeight(x, y);
+    this.iceSpikes.group.name = 'ice.ring'; this.iceSpikes.meshes.name = 'ice.spikes';
+    this.stage.scene.add(this.iceSpikes.group);
+    this.lightRoot.add(this.iceSpikes.meshes);
     this.arcNovas.group.name = 'arcnova';
     this.stage.scene.add(this.windups.group);
     this.earth = new EarthFx((x, z) => this.simHeight(x, z));
@@ -202,6 +209,7 @@ export class Spells3D {
     this.lightning.afterStep(w);
     this.life.afterStep(w);
     this.iceStream.afterStep(w);
+    this.iceSpikes.afterStep(w);
     if (!this.spraysBy.length) return;
     const t = w.clock[0] / 60, all = sprays(w);
     for (let s = 0; s < MAX_SEATS; s++) {
@@ -212,10 +220,10 @@ export class Spells3D {
   }
 
   /** After a replayed step (rollback): its events, once each. */
-  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.fireWaves.afterStep(w); this.arcWaves.afterStep(w); this.arcNovas.afterStep(w); this.earth.afterStep(w); this.water.afterStep(w); this.lightning.afterStep(w); this.life.afterStep(w); this.iceStream.afterStep(w); this.infusion.afterStep(w); }
+  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.fireWaves.afterStep(w); this.arcWaves.afterStep(w); this.arcNovas.afterStep(w); this.earth.afterStep(w); this.water.afterStep(w); this.lightning.afterStep(w); this.life.afterStep(w); this.iceStream.afterStep(w); this.iceSpikes.afterStep(w); this.infusion.afterStep(w); }
 
   /** A rewind put the world back to its tick: what came after is dropped (the replay brings it back). */
-  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.fireWaves.rewind(w.clock[0]); this.arcWaves.rewind(w.clock[0]); this.arcNovas.rewind(w.clock[0]); this.earth.rewind(w); this.water.rewind(w.clock[0]); this.lightning.rewind(w.clock[0]); this.life.rewind(w.clock[0]); this.iceStream.rewind(w.clock[0]); this.infusion.rewind(w.clock[0]); }
+  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.fireWaves.rewind(w.clock[0]); this.arcWaves.rewind(w.clock[0]); this.arcNovas.rewind(w.clock[0]); this.earth.rewind(w); this.water.rewind(w.clock[0]); this.lightning.rewind(w.clock[0]); this.life.rewind(w.clock[0]); this.iceStream.rewind(w.clock[0]); this.iceSpikes.rewind(w.clock[0]); this.infusion.rewind(w.clock[0]); }
 
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
@@ -261,6 +269,8 @@ export class Spells3D {
     if (this.life.group.visible) this.life.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]);
     if (this.standins.drawIce) this.iceStream.group.visible = false;
     else this.iceStream.update(w, t, o.alpha ?? 0);
+    this.iceSpikes.meshes.visible = this.iceSpikes.group.visible = !this.standins.drawIce;
+    if (this.iceSpikes.group.visible) this.iceSpikes.update(w, t, this.lights);
     if (this.lightning.group.visible) this.lightning.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]);
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
     if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }
@@ -303,7 +313,7 @@ export class Spells3D {
   }
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
-  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.lightning.reset(); this.life.reset(); this.iceStream.reset(); this.infusion.reset(); this.floor?.reset();
+  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.lightning.reset(); this.life.reset(); this.iceStream.reset(); this.iceSpikes.reset(); this.infusion.reset(); this.floor?.reset();
     for (const f of [...this.spraysBy, ...this.coldSprays, ...this.waterSprays]) f.reset();
     this.arcane.reset();
   }

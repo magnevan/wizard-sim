@@ -45,13 +45,26 @@ function files(dir) {
   return out;
 }
 
+// Shader source in template strings: its // and /* */ comments are comments too (counted, and ignored by same-code).
+const GLSL_HINT = /\bgl_\w+|\buniform\s|\bvarying\s|\bvoid main\b|\bvec[234]\b/;
+const GLSL_COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+function templates(node, out = []) {
+  if (Array.isArray(node)) { for (const n of node) templates(n, out); return out; }
+  if (!node || typeof node !== 'object') return out;
+  if (node.type === 'TemplateLiteral' && GLSL_HINT.test(node.quasis.map((q) => q.value.raw).join(''))) out.push(...node.quasis);
+  for (const k in node) if (k !== 'quasis' || node.type !== 'TemplateLiteral') templates(node[k], out);
+  return out;
+}
+
 function commentsOf(file, src) {
   const r = parseSync(file, src);
-  return r.comments.map((c) => {
-    const text = src.slice(c.start, c.end);
-    const line = src.slice(0, c.start).split('\n').length;
-    return { text, line, lines: text.split('\n').length };
-  });
+  const at = (start, text) => ({ text, line: src.slice(0, start).split('\n').length, lines: text.split('\n').length });
+  const out = r.comments.map((c) => at(c.start, src.slice(c.start, c.end)));
+  for (const q of templates(r.program)) {
+    const raw = src.slice(q.start, q.end);
+    for (const m of raw.matchAll(GLSL_COMMENT)) out.push(at(q.start + m.index, m[0]));
+  }
+  return out;
 }
 
 // One comment's flags, judged line by line (a long docblock with one dated line counts that line).
@@ -91,7 +104,13 @@ function table(res) {
 
 function git(args) { return execFileSync('git', args, { cwd: GAME, encoding: 'utf8' }); }
 
-const norm = (file, src) => JSON.stringify(parseSync(file, src).program, (k, v) => (k === 'start' || k === 'end' ? undefined : v));
+// The syntax tree without positions; in shader template strings, without GLSL comments and with whitespace collapsed.
+function norm(file, src) {
+  const program = parseSync(file, src).program;
+  const strip = (s) => (s == null ? s : s.replace(GLSL_COMMENT, ' ').replace(/\s+/g, ' ').trim());
+  for (const q of templates(program)) q.value = { raw: strip(q.value.raw), cooked: strip(q.value.cooked) };
+  return JSON.stringify(program, (k, v) => (k === 'start' || k === 'end' ? undefined : v));
+}
 
 function sameCode(base) {
   const top = git(['rev-parse', '--show-toplevel']).trim();

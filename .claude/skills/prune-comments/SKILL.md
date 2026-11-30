@@ -11,6 +11,10 @@ The rule this enforces (`game/CLAUDE.md`, Comments): **a comment says what holds
 
 One slice per run: a folder or a few files, roughly 300 to 1,500 comment lines. Start from a clean tree and note the base commit (`git rev-parse HEAD`). See where history sits: `node scripts/comments.mjs list history <path>` (from `game/`). That lists only dated or "the user" lines; you still read every comment in the slice.
 
+**Shader comments count.** `//` and `/* */` comments inside GLSL template strings follow the same rules. The counter sees them, and `same-code` ignores them, while still catching any change to the shader code itself.
+
+**Deleted files.** Before sorting, grep the slice for paths and names that no longer exist (the pixel game took `view.ts`, `view-structures.ts`, `art/vfx.ts`, `art/kit.ts`, `camera.ts`, `main.ts`, `fx3d.html` and others with it). A comment that points there is stale.
+
 **Generated files** (`*.gen.ts`, `*.gen.js`, anything whose header says it's generated) are never edited. Fix their comments at the source and regenerate. For example, `packages/rules/src/rules-c.gen.js` comes from `tools/spell-atlas/rules-c.js` through `npm run sync-rules`, so that source is its own slice. The counter skips generated files.
 
 ## 1. Sort every comment

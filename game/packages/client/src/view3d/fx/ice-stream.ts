@@ -19,6 +19,22 @@
  * function of the record and the clock, so frozen frames and rollback draw the same. Knobs: 3d.ice.stream, 3d.ice.mist.
  */
 import * as THREE from 'three';
+
+// Ice's painted sprites (round ice-4, the user on ice-3: "these are way too subtle, I can't even see them with the mist
+// off. You can also use some codex generations to get better sprites"): content/generated/fx/ice-shards.png (4 x 4 shards
+// in flight, pointing right, keyed from magenta) and ice-glitter.png (4 x 4 small bursts on black), made by prep-ice.py.
+const urls = import.meta.glob<string>(['../../../../../content/generated/fx/ice-shards.png', '../../../../../content/generated/fx/ice-glitter.png'], { eager: true, query: '?url', import: 'default' });
+const ICE_TEX: { shards: THREE.Texture | null; glitter: THREE.Texture | null } = { shards: null, glitter: null };
+async function loadTex(name: 'shards' | 'glitter'): Promise<void> {
+  const url = Object.entries(urls).find(([p]) => p.endsWith(`/ice-${name}.png`))?.[1];
+  if (!url) return;
+  try {
+    const t = await new THREE.TextureLoader().loadAsync(url);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    ICE_TEX[name] = t;
+  } catch { /* drawn without it */ }
+}
+if (typeof document !== 'undefined') await Promise.all([loadTex('shards'), loadTex('glitter')]);
 import { MAX_MISSILES, PF, type World } from '@wizard-sim/sim';
 import { HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
@@ -28,7 +44,7 @@ import type { HeightAt } from './decal';
 
 const MISSILE_H = 1.25;
 /** Records kept at most (puffs, crystals and bursts share them); the oldest go first. */
-const MAX_REC = 14000;
+const MAX_REC = 20000;   // a puff and a crystal per shard per step: 5 Ice holds about 3000 a second for the mist's life
 /** The longest a record may live (s): the mist's life knob tops out here. */
 const MAX_LIFE = 6;
 
@@ -40,14 +56,16 @@ const KS = knobUniforms('3d.ice.stream', {
   uKTumble: [1, { min: 0, max: 3, help: 'tumble — how often a shard flashes as it turns in flight: higher = faster flicker, 0 = steady' }],
   uKFlash: [1, { min: 0, max: 3, help: 'flash — how bright that flicker is: higher = brighter white glints, 0 = none' }],
   uKBurst: [1, { min: 0, max: 3, help: 'burst — the glitter thrown off where a shard hits or ends: higher = brighter, 0 = none' }],
+  uKContrast: [1, { min: 0.3, max: 2, help: 'contrast — how strong the shards\' dark and light parts are: higher = punchier shards on the sand' }],
 });
 const KM = knobUniforms('3d.ice.mist', {
   uKRate: [0.55, { min: 0, max: 1, help: 'rate — how often a shard leaves a puff of mist as it flies: higher = denser mist, 0 = none' }],
   uKPuff: [1, { min: 0.3, max: 3, help: 'puff — how big each puff grows: higher = wider, softer mist' }],
   uKLife: [2.6, { min: 0.3, max: 6, step: 0.1, help: 'life — seconds a puff lasts before it fades: higher = the mist hangs on longer after the shards pass' }],
   uKOpacity: [1, { min: 0, max: 3, help: 'opacity — how thick each puff is: higher = whiter, more solid mist' }],
-  uKDrift: [1, { min: 0, max: 3, help: 'drift — how far the mist wanders and sinks as it ages: higher = it spreads out and settles more' }],
-  uKCrystals: [1, { min: 0, max: 3, help: 'crystals — how many tiny ice crystals twinkle in the mist: higher = more' }],
+  // max 10 and default 3 (the user on ice-3: "I had to max out crystals and drift, can you make the max value larger?")
+  uKDrift: [3, { min: 0, max: 10, help: 'drift — how far the mist wanders and sinks as it ages: higher = it spreads out and settles more (10: about 3 u over its life)' }],
+  uKCrystals: [3, { min: 0, max: 10, help: 'crystals — how many tiny ice crystals twinkle in the mist: higher = more (about 8 and up: one for every step a shard takes)' }],
   uKSparkle: [1, { min: 0, max: 3, help: 'sparkle — how bright those crystals twinkle: higher = brighter' }],
 });
 
@@ -82,17 +100,32 @@ Particle emitParticle(float slot, float back) {
   p.pos = a.xyz - vec3(b.x, 0.0, b.y) * back;
   // it grows out of the air as it leaves (a tenth of a second), all of a size give or take 15 %
   float grow = clamp(b.w / 0.1, 0.1, 1.0);
-  p.size = 0.1 * uKSize * (0.85 + 0.3 * fract(b.z * 0.6180339)) * grow;
-  p.aspect = 0.6;
-  p.stretch = 0.022 * uKBlur;
+  // a painted shard, its cell square: half a cell's length along the flight, as wide; stretched a little by its speed
+  p.size = 0.55 * uKSize * (0.85 + 0.3 * fract(b.z * 0.6180339)) * grow;
+  p.aspect = 1.0;
+  p.stretch = 0.01 * uKBlur;
   p.data = vec4(b.z, b.w, 0.0, 0.0);
   return p;
 }`;
 
 const SHARD_LOOK = /* glsl */ `
 ${KS.glsl}
-uniform float uClock;
+uniform float uClock, uHasTex; uniform sampler2D uShardTex;
 vec4 look(vec2 uv, vec4 col, vec4 data) {
+  if (uHasTex > 0.5) {
+    // the painted shard: its cell by its seed, turning to the next cell now and then as it tumbles (the sheet's cells are
+    // the same shard family at different angles), its tip at the head of the quad (+y); it covers, so it reads on sand
+    float ph = uClock * (2.5 + 3.0 * fract(data.x * 0.37)) * uKTumble + data.x * 3.1;
+    float cell = mod(floor(data.x * 7.0) + floor(ph), 16.0);
+    vec2 st = vec2(uv.y * 0.5 + 0.5, uv.x * 0.5 + 0.5);
+    if (mod(floor(ph * 0.5), 2.0) > 0.5) st.y = 1.0 - st.y;   // a half turn: the shard seen from its other face
+    vec2 tuv = (vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0)) + clamp(st, 0.01, 0.99)) / 4.0;
+    vec4 tx = texture(uShardTex, tuv);
+    // a glint across it as it turns
+    float flash = pow(0.5 + 0.5 * sin(ph * 6.2832), 24.0) * uKFlash * tx.a * 0.45;
+    vec3 c = tx.rgb * uKContrast + (1.0 - uKContrast) * 0.5 * tx.rgb + vec3(1.6, 1.8, 2.0) * flash;
+    return vec4(c * tx.a, tx.a);
+  }
   // uv.x across the sliver, uv.y along it (+1 its head, -1 the end of its blur)
   float along = uv.y * 0.5 + 0.5;
   // a shard, not a needle: widest a little behind its middle, pointed at its head, thinning into its blur
@@ -126,7 +159,7 @@ void main() {
   // drawn or not: a share of the puffs by the rate knob, a share of the crystals by theirs
   bool on = age >= 0.0 && age < life;
   if (kind < 0.5 && h(seed, 3.0) > uKRate) on = false;
-  if (kind > 0.5 && kind < 1.5 && h(seed, 4.0) > 0.22 * uKCrystals) on = false;
+  if (kind > 0.5 && kind < 1.5 && h(seed, 4.0) > 0.12 * uKCrystals) on = false;   // a crystal is recorded every step: 3 shows the old 36 %, 8.3 all of them
   if (kind > 1.5 && uKBurst <= 0.0) on = false;
   if (!on) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 p = aP.xyz;
@@ -160,7 +193,7 @@ ${HASH}
 ${NOISE}
 ${KM.glsl}
 ${KS.glsl}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uClock;
+uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uClock, uHasGlitter; uniform sampler2D uGlitterTex;
 in vec2 vUv; in float vAge, vKind, vSeed, vLife, vViewZ, vSize;
 out vec4 fxColor;
 void main() {
@@ -185,7 +218,18 @@ void main() {
     float b = (0.6 + 2.0 * tw) * uKSparkle * smoothstep(0.0, 0.3, vAge) * (1.0 - k);
     c = vec4(vec3(1.4, 1.65, 1.9) * star * b, 0.0);
   } else {
-    // a shard ending: splinters of glitter thrown out, a quick flash at the middle
+    // a shard ending: a painted burst of ice from the glitter sheet (its cell by the seed), or drawn splinters without it
+    if (uHasGlitter > 0.5) {
+      if (r > 1.0) discard;
+      float cell = mod(floor(vSeed * 5.3), 16.0);
+      vec2 tuv = (vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0)) + clamp(vUv * 0.5 + 0.5, 0.01, 0.99)) / 4.0;
+      vec3 g = texture(uGlitterTex, tuv).rgb;
+      c = vec4(g * 1.8 * (1.0 - k) * uKBurst, 0.0);
+      if (c.r + c.g + c.b <= 0.004) discard;
+      float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+      fxColor = c * clamp((sc + vViewZ) / 0.35, 0.0, 1.0);
+      return;
+    }
     float ang = atan(vUv.y, vUv.x), sp = 0.0;
     for (int i = 0; i < 7; i++) {
       float aa = fract(vSeed * 3.7 + float(i) * 0.618) * 6.2832, rr = 0.35 + 0.6 * fract(vSeed * 5.1 + float(i) * 0.37);
@@ -224,7 +268,7 @@ export class IceStreamFx {
     this.shardTex = new THREE.DataTexture(new Float32Array(MAX_MISSILES * 2 * 4), MAX_MISSILES, 2, THREE.RGBAFormat, THREE.FloatType);
     this.shardTex.minFilter = this.shardTex.magFilter = THREE.NearestFilter;
     this.shards = new ParticleBatch({ motion: SHARD_MOTION, look: SHARD_LOOK, cap: MAX_MISSILES, order: 5, soft: 0.1,
-      uniforms: { ...KS.u, uShards: { value: this.shardTex }, uSN: { value: 0 }, uClock: this.clock } });
+      uniforms: { ...KS.u, uShards: { value: this.shardTex }, uSN: { value: 0 }, uClock: this.clock, uShardTex: { value: ICE_TEX.shards }, uHasTex: { value: ICE_TEX.shards ? 1 : 0 } } });
     this.shards.count = 0;
     this.shards.mesh.name = 'ice.stream';   // ?fxoff= (view3d/fx-off.ts); the Studio's knob group 3d.ice.stream
 
@@ -237,7 +281,7 @@ export class IceStreamFx {
     this.sGeo.setAttribute('aP', this.aP); this.sGeo.setAttribute('aR', this.aR); this.sGeo.setAttribute('aD', this.aD);
     this.sGeo.instanceCount = 0;
     const spriteMat = premulMaterial(new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...KM.u, ...KS.u, uSeed: { value: 0 }, uClock: this.clock }, vertexShader: SPRITE_VERT, fragmentShader: SPRITE_FRAG, side: THREE.DoubleSide,   // a puff laid along its path can face away
+      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...KM.u, ...KS.u, uSeed: { value: 0 }, uClock: this.clock, uGlitterTex: { value: ICE_TEX.glitter }, uHasGlitter: { value: ICE_TEX.glitter ? 1 : 0 } }, vertexShader: SPRITE_VERT, fragmentShader: SPRITE_FRAG, side: THREE.DoubleSide,   // a puff laid along its path can face away
     }));
     this.sprites = new THREE.Mesh(this.sGeo, spriteMat);
     this.sprites.frustumCulled = false; this.sprites.renderOrder = 4;
@@ -269,16 +313,16 @@ export class IceStreamFx {
       if (tick > this.born[j]) {
         const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
         this.push({ t, seed: s, kind: 0, x, h, z, g, size: 1, tick, dx: m.vx[j] / sp, dz: m.vy[j] / sp });
-        if (hash(s * 1.7) < 0.55) this.push({ t, seed: s + 0.25, kind: 1, x: x + (hash(s) - 0.5) * 0.5, h: h + (hash(s + 1) - 0.5) * 0.4, z: z + (hash(s + 2) - 0.5) * 0.5, g, size: 1, tick });
+        this.push({ t, seed: s + 0.25, kind: 1, x: x + (hash(s) - 0.5) * 0.5, h: h + (hash(s + 1) - 0.5) * 0.4, z: z + (hash(s + 2) - 0.5) * 0.5, g, size: 1, tick });
       }
     }
     const cut = t - MAX_LIFE;
     if (this.recs.length && this.recs[0].t < cut) this.recs = this.recs.filter((r) => r.t >= cut);
+    if (this.recs.length > MAX_REC) this.recs = this.recs.slice(this.recs.length - MAX_REC);
   }
 
   private push(r: Rec): void {
-    this.recs.push(r);
-    if (this.recs.length > MAX_REC) this.recs.splice(0, this.recs.length - MAX_REC);
+    this.recs.push(r);   // trimmed to MAX_REC once a step (afterStep), not per push
     this.dirty = true;
   }
 
@@ -299,7 +343,13 @@ export class IceStreamFx {
     if (this.dirty) {
       const P = this.aP.array as Float32Array, R = this.aR.array as Float32Array;
       const Dd = this.aD.array as Float32Array;
-      this.recs.forEach((r, i) => { P.set([r.x, r.h, r.z, r.g], i * 4); R.set([r.t, r.seed, r.kind, r.size], i * 4); Dd[i * 2] = r.dx ?? 0; Dd[i * 2 + 1] = r.dz ?? 0; });
+      // plain writes (no arrays made per record: up to 20000 of them each step)
+      for (let i = 0; i < this.recs.length; i++) {
+        const r = this.recs[i], o = i * 4;
+        P[o] = r.x; P[o + 1] = r.h; P[o + 2] = r.z; P[o + 3] = r.g;
+        R[o] = r.t; R[o + 1] = r.seed; R[o + 2] = r.kind; R[o + 3] = r.size;
+        Dd[i * 2] = r.dx ?? 0; Dd[i * 2 + 1] = r.dz ?? 0;
+      }
       this.aP.needsUpdate = true; this.aR.needsUpdate = true; this.aD.needsUpdate = true;
       this.sGeo.instanceCount = this.recs.length;
       this.dirty = false;

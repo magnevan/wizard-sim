@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as ice-glitter-sprites-1.png in the current directory. Reply with just the file name.
+
+A game VFX sprite sheet, square, exactly a 4 x 4 grid of 16 equal cells, NO gutters, NO borders, NO grid lines, on a flat, uniform, pure black background everywhere (no gradient, no vignette).
+
+Each cell holds one small impact burst of ice, centred in its cell: an ice shard shattering on impact, a starburst of tiny bright white and pale cyan ice splinters and glittering crystal specks flying outward from the middle, a small white flash at the centre. Vary the 16: different numbers of splinters, different spreads, a few frames of a burst fading (fewer, smaller specks). Bright white and pale cyan only, glowing against black.
+
+Crisp, readable game art. No text, no labels, no numbers.

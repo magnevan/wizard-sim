@@ -1,9 +1,9 @@
 /**
- * What a live 3D model shows for a body's rig state (art/rigs.ts RigState): the move, its clip time, the second clip
+ * What a live 3D model shows for a body's rig state (art/rig-state.ts RigState): the move, its clip time, the second clip
  * blended in, the legs under it, the props shown and how they are held. The wizard's move sets (a blow's path through
  * its clip, the ready stance, the maul's arcs), one-shots squeezed onto the game's release, blocking, the Force cast; an
- * enemy's attack with its contact frame on the game's hit. Moved out of art/sprites.ts for the port to 3D, so the pixel
- * path (sprites.ts spriteFrame) and the 3D view (view3d/bodies.ts) choose poses the same way. No Pixi.
+ * enemy's attack with its contact frame on the game's hit. Moved out of the pixel renderer's art/sprites.ts for the port to 3D
+ * (the pixel game was deleted 2026-11-30); the 3D view (view3d/bodies.ts) poses through here.
  */
 import type { RigState } from './rig-state';
 import { liveMeta, type LivePose } from './model-pose';

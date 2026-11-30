@@ -35,5 +35,3 @@ export function phaseOf(t: number, t0: number, end: number, o: PhaseTimes): Phas
   };
 }
 
-/** Whether anything of it is still drawn at t (the live part or its aftermath). */
-export const phaseDone = (t: number, end: number, o: PhaseTimes): boolean => t > end + Math.max(o.fall, o.linger);

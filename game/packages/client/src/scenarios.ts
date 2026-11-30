@@ -21,8 +21,8 @@ export interface Scenario {
   /** One line for the menu. */
   blurb: string;
   room: string;
-  /** campaign: a chapter (it has checkpoints, and is saved as you pass them); arcade: a mode played for itself; sandbox: dev and tests. */
-  kind: 'campaign' | 'arcade' | 'sandbox';
+  /** campaign: a chapter (it has checkpoints, and is saved as you pass them); sandbox: dev and tests. */
+  kind: 'campaign' | 'sandbox';
   key?: string;
 }
 
@@ -38,7 +38,7 @@ const DEFAULT_ID = 'court';
 
 /** The menu's groups, in order. */
 export const KINDS: readonly { kind: Scenario['kind']; title: string }[] = [
-  { kind: 'campaign', title: 'Campaign' }, { kind: 'arcade', title: 'Arcade' }, { kind: 'sandbox', title: 'Sandbox and tests' },
+  { kind: 'campaign', title: 'Campaign' }, { kind: 'sandbox', title: 'Sandbox and tests' },
 ];
 
 /** Where a scenario can be started from part-way: its room's mode's checkpoints (the first is its beginning). */

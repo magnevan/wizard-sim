@@ -11,7 +11,7 @@ import { ARCHETYPES, KIND, type World } from '@wizard-sim/sim';
 import { DebugPanel, esc, h, panelSection, renderFlags } from './debug-panel';
 import { Meters } from './meters';
 
-/** What main.ts knows about the running game: label / value rows, and the flags ("tuned", "paused", "net ..."). */
+/** What main3d.ts knows about the running game: label / value rows, and the flags ("tuned", "paused", "net ..."). */
 export interface StatsInfo { rows: [string, string][]; flags: string }
 
 export class StatsPanel extends DebugPanel {

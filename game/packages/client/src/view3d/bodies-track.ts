@@ -2,11 +2,10 @@
  * The cosmetic state the bodies' poses need beyond the sim's own (view3d/bodies.ts): how far each body has walked and
  * how fast, its steps when it turns on the spot, its hit flash, each seat's last weapon blow or cast and its combo,
  * the eased Force pose, each enemy's swing count and the time from its hit, and the deaths of the warband. Read from
- * the sim each step, never written back; turned into the same RigState the pixel view builds (view.ts rigState), so
- * art/live-pose.ts picks the same pose for both renderers.
+ * the sim each step, never written back; turned into the RigState art/live-pose.ts reads to pick a pose.
  *
- * A copy of what view.ts keeps for its bodies (its afterStep and rigState), without the pixel-only parts (the rigs'
- * rounded frame keys, walk phase, sway); view.ts's copy goes when the pixel view is deleted. No Pixi, no canvas.
+ * Started as a copy of the pixel view's body tracking (view.ts, deleted 2026-11-30: the notes below that cite it say
+ * where a number came from), without its pixel-only parts. No canvas.
  */
 import {
   AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, elementName, heavyCharge,

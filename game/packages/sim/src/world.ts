@@ -418,9 +418,6 @@ export interface Battery {
   wellT: Int32Array;
 }
 
-/** Has the repair begun (X at the well once the fight is over, battery-waves.ts)? */
-export const wellRepaired = (w: World): boolean => !!w.battery && w.battery.wellT[2] > 0;
-
 /** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */
 export const wellDry = (w: World): boolean => !!w.battery && w.battery.wellT[1] > 0;
 /** Has the infusion come (WELL.surge after the well ran dry)? Then every wizard has a Fire pool of its own. */

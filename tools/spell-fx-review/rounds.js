@@ -1336,4 +1336,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Ice ring and burst',
   },
+  {
+    id: 'ice-7',
+    group: 'Ice',
+    topic: 'Ring and burst',
+    tab: 'tangents',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Ice burst tangents: clear ice shards, broken ground under each spike, rime on the stop',
+    lead: 'You, on the burst: “The spikes… very chunky and the surface looks a bit more like blue stakes than ice”; “the fracture marks on the ground don’t match the idea that rows of spikes burst from the ground… the ground to be more distorted”; “it might create a nice emphasis if some rime flew off the spikes as they stopped.” Each is a knob in the Studio (3d.ice.spikes), so you can flip back to ice-6 one part at a time (look 0, marks 0, rime 0). Try it live: cast3d.html?studio=1&spell=ice,ice,ice/weapon.',
+    items: [
+      { id: 'compare', title: 'All three together, beside ice-6', text: 'First the new burst, then ice-6’s for comparison.', vid: ['i7-burst-new-10.mp4', 'i7-burst-old-10.mp4'], ask: 'Closer to right?' },
+      { id: 'shards', title: '1. Ice shards, not stakes', text: 'Slim, sharp shards (knob slim) of clear ice: a deep teal you can see the floor through (clarity), the floor behind bent through each one (refract, the same pass as the Arcane beam’s heat haze), a frosted white foot fading to a clear tip (frostBase), and thin fracture planes inside catching the light (cracks). The first clip is the shards alone on ice-6’s ground; the second is close up. An earlier take was too pale: at game distance it read as white straw, so the body is a deeper blue now.', vid: ['i7-burst-shards-10.mp4', 'i7-burst-close-5.mp4'], ask: 'Does this read as ice?' },
+      { id: 'ground', title: '2. The ground breaks where each spike came up', text: 'Under every spike: a dark broken pit, a star of cracks running out from it as it rises (longer for a bigger spike), and a frosty halo (marks). Slabs of paving tip up round each spike’s foot as it bursts through, then settle back most of the way when it breaks (heave). The old area-wide radial cracks are gone (marks 0 brings them back). So the cracks follow the rows: dense in the burst’s wedge, rings in the ring (last clip).', vid: ['i7-burst-close-5.mp4', 'i7-ring5-16.mp4'], ask: 'Does the ground read as broken by the spikes?' },
+      { id: 'rime', title: '3. Rime off the spikes as they stop', text: 'The moment each spike slams to a stop, a few puffs of powdery frost fly off along it from partway up, carried on by its momentum, slowing and fading in about half a second, now and then with a bright crystal in them (knob rime). It’s easiest to see in the close-up; at game distance it’s a soft white flicker over the tips.', vid: ['i7-burst-close-5.mp4'], ask: 'Worth keeping? Stronger, or subtler?' },
+    ],
+    general: 'Anything else: which of these feel more right, and what still feels off?',
+  },
 ];

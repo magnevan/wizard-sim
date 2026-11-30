@@ -1381,4 +1381,19 @@ window.ROUNDS = [
       { id: 'ring', title: 'The ring at 5 and 3 Ice', text: 'The outer rows taller, so the whole ring reads as hitting.', vid: ['i9-ring5-16.mp4', 'i9-ring3-16.mp4'] },
     ],
   },
+  {
+    id: 'ice-10',
+    group: 'Ice',
+    topic: 'Caltrops and Impale',
+    tab: 'first pass',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Caltrops and Impale: first pass',
+    lead: 'You: “lets do caltrops and impale first” (before merging the ring and burst). Built from your Caltrops pick (1, a field of jagged spikes) and my unrated Impale pick (4, spikes stabbing up under you), with the same ice shards as the ring and burst (clear, slim, refracting; the same Studio knobs, 3d.ice.spikes). Lab: cast3d.html?studio=1&spell=ice,ice,ice/place, and ice,ice/self for Impale.',
+    items: [
+      { id: 'caltrops', title: 'Caltrops (Place), 3 Ice', text: 'Clusters of small jagged shards come up from the middle out as the field lands, pointing every which way like real caltrops, shorter and sparser toward a ragged edge, over a thin frost. They stand the zone’s whole life (about 13 s at 3 Ice), then melt down into the floor in about half a second and the frost dries. It follows the game’s caltrops zones, so the Ice bow’s spike guards leave the same field. First clip: landing (the lab recasts every few seconds, so fields overlap); then close up; then the end, cast once.', vid: ['i10-caltrops-14.mp4', 'i10-caltrops-close-5.mp4', 'i10-caltrops-end-14.mp4'], ask: 'Does it read as “don’t walk here”?' },
+      { id: 'impale', title: 'Impale (Self), 2 Ice', text: 'A crown of tall shards stabs up round and through you, splaying out past your body like a cage (the ones inside you are hidden by the body, so the big ones root just outside it), a ring of smaller ones round them; they stand about 0.4 s, shatter into chips and rime, and leave the same smashed paving as the burst. Not built yet: being tossed (the game doesn’t move you), and the frozen block when you were wet (today that shows as the Cold pass’s frozen crust).', vid: ['i10-impale-6.mp4'], ask: 'Build from it?' },
+    ],
+    general: 'Anything else about Caltrops and Impale',
+  },
 ];

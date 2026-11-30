@@ -36,7 +36,7 @@ import { isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZo
 import { isEarthGeyser, isEarthLine, isEarthQuake } from './earth-ground';
 import { isDouse, isWaterBurst, isWaterNova } from './water';
 import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSelf, isLifeSpring } from './life';
-import { isIceBurst, isIceNova } from './ice-spikes';
+import { isIceBurst, isIceNova, isIcePatch, isImpale } from './ice-spikes';
 import { plainRock } from './earth-sheets';
 import type { SpellLights } from './lights';
 import { Batch, type RGB } from './standins-batch';import { sprayDrop } from '../../spray-drop';
@@ -160,7 +160,7 @@ export class Standins {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
         const sp = seatSpec();
-        add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp)), iceFx: e.who < MAX_SEATS && isIceNova(sp) });
+        add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp)), iceFx: e.who < MAX_SEATS && (isIceNova(sp) || isIcePatch(sp)) });
         return;
       }
       case 'zap': {
@@ -176,7 +176,7 @@ export class Standins {
         const sp = seatSpec();
         // (a self-cast has no form or look: with Fire in it, it is Burn, drawn by the caster's own flames; with Cold, Chill,
         // its frost: selfAge)
-        if (sp?.shape === 'self') add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.counts[EL.lightning - 1] > 0 && !sp.heal ? EL.lightning : sp.look || sp.form, heal: sp.heal, earthGround: sp.counts[EL.earth - 1] > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.earth - 1), water: isDouse(sp), lifeFx: isLifeSelf(sp) });
+        if (sp?.shape === 'self') add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.counts[EL.lightning - 1] > 0 && !sp.heal ? EL.lightning : sp.look || sp.form, heal: sp.heal, earthGround: sp.counts[EL.earth - 1] > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.earth - 1), water: isDouse(sp), lifeFx: isLifeSelf(sp), iceFx: isImpale(sp) });
         // a Discharge's reach (effects.ts: 4 u and one a rune), shown even when it finds nobody to zap
         if (sp?.shape === 'discharge' && this.drawLightning) add('burst', { r: 4 + Math.max(1, sp.sizeN), look: EL.lightning });   // else lightning.ts
         return;
@@ -266,6 +266,7 @@ export class Standins {
           break;
         }
         case ZONE.caltrops: {
+          if (!this.drawIce) break;   // ice-spikes.ts
           B.ring(B.tintBuf, x, y, 0, r, palOf(EL.ice).deep, 0.18 * fadeOut);
           B.circle(B.tintBuf, x, y, r, 0.08, palOf(EL.ice).deep, 0.7 * fadeOut);
           for (let i = 0; i < Math.round(r * r * 6); i++) {
@@ -742,6 +743,7 @@ export class Standins {
           if (r.look === EL.arcane && !this.drawArcane) break;   // the dispel (arcane-nova.ts)
           if (r.earthGround && !this.drawEarth) break;   // Bruise (earth-ground.ts)
           if (r.water && !this.drawWater) break;   // Douse (water.ts)
+          if (r.iceFx && !this.drawIce) break;   // Impale (ice-spikes.ts)
           const g = this.ground(r.x, r.y);
           B.band(B.glowBuf, r.x, g + 2.4 * k, r.y, 0.8, g + 2.4 * k + 0.5, P.light, 0.8 * fade, 0);
           B.circle(B.tintBuf, r.x, r.y, 0.9, 0.12, P.deep, fade);

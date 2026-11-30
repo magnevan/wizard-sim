@@ -29,6 +29,8 @@ One slice per run: a folder or a few files, roughly 300 to 1,500 comment lines. 
 
 ## 2. Moving history
 
+- **The usual case is a rule with a history tag** ("(spell audit, 2026-11-11)", "the user: …" tacked onto a rule): strip the tag and keep the rule. Most dated facts are already in `docs/decisions/log.md`.
+- **Code often paraphrases the user.** If the original quote is recorded, deleting the paraphrase is enough; don't copy a paraphrase into a record as if it were a quote.
 - **Check before writing.** Grep `docs/decisions/` (`log.md`, `design/`, `code/`) and `docs/explorations/` for the quote or the fact. If it's already recorded, word for word for quotes, just delete it from the code.
 - **Group.** One record per feature or subject, not one per comment. Add to an existing record on the same subject before making a new one.
 - **A backfilled record** is named and dated by when the decision was made (the comment's date), not today. Its status is `accepted`, its topic comes from `TOPICS` in `tools/docs-check/decisions.mjs`, and its **Record** line (both templates have one) ends with "Backfilled 2026-MM-DD from `path/file.ts`." Use the templates in `docs/decisions/`.
@@ -37,7 +39,7 @@ One slice per run: a folder or a few files, roughly 300 to 1,500 comment lines. 
 
 ## 3. Never change code
 
-Only comments change, plus new or edited docs. Don't reflow code, rename anything or fix a bug you spot; file it instead. Keep `/** */` blocks on the declaration they describe, and never two in a row.
+Only comments change, plus new or edited docs. Don't reflow code, rename anything or fix a bug you spot; file it instead. Keep `/** */` blocks on the declaration they describe, and never two in a row. Moving a docblock that was left above the wrong declaration, or merging two stacked ones, is a comment-only change and is allowed.
 
 Kept comments: short, present tense, what holds. No dates, no "the user", no "now" or "used to".
 

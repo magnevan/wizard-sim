@@ -1353,4 +1353,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else: which of these feel more right, and what still feels off?',
   },
+  {
+    id: 'ice-8',
+    group: 'Ice',
+    topic: 'Ring and burst',
+    tab: 'smashed ground',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Ice burst: the ground smashed, not dotted',
+    lead: 'You, on ice-7: “The ground texture triggers trypophobia. The hand-written dark spots also just look very amateurish, we just want the ground to be more smashed up I think.” The pits, crack stars and halos under each spike are gone. Instead the paving where the spikes stood is broken into big uneven pieces, about half of them tipped (one edge catching the light, the other in shadow), with no dots and nothing repeating; and the 3D chunks round each spike’s foot are now irregular broken slabs (paving on top, darker broken stone on the sides), more of them, staying tipped after the spikes shatter. It fades as the frost melts. Knobs, 3d.ice.spikes: marks (1 smashed paving, 0 ice-6’s cracks), heave (how steep the chunks tip). The shards and rime are as in ice-7.',
+    items: [
+      { id: 'burst', title: 'The burst, then close up', text: 'The whole wedge is smashed paving once the spikes break, the chunks tipped round where each one stood.', vid: ['i8-burst-10.mp4', 'i8-burst-close-5.mp4'], ask: 'Does the ground read as smashed now?' },
+      { id: 'ring', title: 'The ring, 5 Ice', text: 'The same, following the rows: rings of broken paving with bare floor between.', vid: ['i8-ring5-16.mp4'], ask: 'And in the ring?' },
+    ],
+    general: 'Anything else about the Ice ring and burst',
+  },
 ];

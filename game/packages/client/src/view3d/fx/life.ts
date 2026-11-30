@@ -58,8 +58,13 @@ const KB = knobUniforms('3d.life.beam', {
   uKGlow: [1, { min: 0, max: 3, help: 'brightness of the motes and the soft glow under them' }],
   uKSpread: [1, { min: 0, max: 2, help: 'how varied the motes\' sizes are: a few large soft ones among many small sharp ones (0: all alike)' }],
   uKCords: [3, { min: 0, max: 4, step: 1, help: 'thin glowing cords woven loosely through the river (the user on life-2: "missing the chords in the concept image")' }],
-  uKCordWidth: [1, { min: 0.3, max: 3, help: 'how thick the cords are' }],
-  uKCordGlow: [1, { min: 0, max: 3, help: 'how bright the cords are' }],
+  uKCordWidth: [1.6, { min: 0.3, max: 3, help: 'how thick the cords are' }],
+  uKCordGlow: [1.8, { min: 0, max: 3, help: 'how bright the cords are' }],
+  uKReach: [1, { min: 0.3, max: 2.5, help: 'how far the cords swing out from the core (life-3: "the chords move outside of it")' }],
+  uKCoreWidth: [2.2, { min: 0.2, max: 3, help: 'the core beam\'s width (a thin warm line down the middle, flaring from the staff)' }],
+  uKCoreGlow: [1.6, { min: 0, max: 3, help: 'the core beam\'s brightness' }],
+  uKLeaves: [1, { min: 0, max: 3, help: 'leaves of light drifting in the outer band among the cords' }],
+  uKLeafSize: [1, { min: 0.3, max: 3, help: 'leaf size' }],
 });
 const KR = knobUniforms('3d.life.ring', {
   uKDensity: [1.8, { min: 0, max: 4, help: 'leaves and motes riding the wave (was 1; life-2: "too faint")' }],
@@ -124,7 +129,8 @@ Particle emitParticle(float slot, float back) {
   float s = a / T;
   vec3 d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
   // the river: denser at its core (two randoms summed), drifting in loose waves, gathered in at both ends
-  float env = pow(sin(3.14159 * s), 0.6), w = (0.13 + 0.05 * n) * uKWidth;
+  // tight round the core (life-3: "There's pollen at the core and leafs moving outside")
+  float env = pow(sin(3.14159 * s), 0.6), w = (0.055 + 0.018 * n) * uKWidth;
   float g1 = rnd(kk, 1.0) + rnd(kk, 2.0) - 1.0, g2 = rnd(kk, 3.0) + rnd(kk, 4.0) - 1.0;
   float wave = sin(s * 8.0 - t * 2.5 + rnd(kk, 5.0) * 2.0);
   vec3 p = A + d * s + side * (g1 * w * 1.7 + wave * w * 0.5) * env + vec3(0.0, (g2 * w * 1.1 + 0.12 * sin(s * 6.0 + t * 1.7 + kk)) * env, 0.0);
@@ -152,7 +158,8 @@ uniform vec4 uBE[${MAX_BEAMS}];
 uniform float uTime, uNB;
 vec3 cordAt(int i, float c, float s, float t, float n) {
   vec3 A = uBA[i].xyz, B = uBB[i].xyz, d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
-  float env = pow(sin(3.14159 * s), 0.7), w = (0.16 + 0.05 * n) * uKWidth;
+  // swinging out round the core and back, widest mid-way (the concept's loops)
+  float env = pow(sin(3.14159 * s), 0.9), w = (0.42 + 0.06 * n) * uKReach;
   // two incommensurate waves per axis, each cord its own phases and frequencies: loose, never a regular braid
   float f1 = 2.1 + 1.3 * rnd(c, 11.0), f2 = 4.7 + 2.1 * rnd(c, 12.0), p1 = rnd(c, 13.0) * 6.28, p2 = rnd(c, 14.0) * 6.28;
   float sx = sin(s * f1 * 3.14159 - t * 0.9 + p1) * 0.75 + sin(s * f2 * 3.14159 + t * 0.6 + p2) * 0.35;
@@ -174,7 +181,7 @@ Particle emitParticle(float slot, float back) {
   Particle o = P0(); o.alive = true; o.pos = (p + q) * 0.5;
   vec3 v = (viewMatrix * vec4(q - p, 0.0)).xyz;
   o.rot = atan(v.y, v.x) - 1.5708;
-  o.size = length(q - p) * 0.62; o.aspect = 0.018 * uKCordWidth / max(o.size, 1e-3);
+  o.size = length(q - p) * 0.62; o.aspect = 0.028 * uKCordWidth / max(o.size, 1e-3);
   o.col = vec4(flow * along * on, 0.0, 0.0, 0.0);
   return o;
 }`;
@@ -183,14 +190,68 @@ const CORD_LOOK = /* glsl */ `
 ${KB.glsl}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float across = max(0.0, 1.0 - abs(uv.x)), m = across * across;
-  vec3 c = mix(vec3(0.35, 1.0, 0.2), vec3(1.6, 1.6, 0.95), m * m);
-  return vec4(c * m * col.x * uKCordGlow * 1.3, m * col.x * 0.2);
+  // gold, as the concept's (kept saturated: bright values tone-map to white on the sand)
+  vec3 c = mix(vec3(0.95, 0.55, 0.05), vec3(1.4, 1.05, 0.3), m * m);
+  return vec4(c * m * min(1.0, col.x * 1.6) * uKCordGlow, m * min(1.0, col.x * 1.6) * 0.75);
+}`;
+
+/**
+ * Leaves of light (life-3: "leafs moving outside"): small leaves drifting toward the target in the outer band among the
+ * cords, tumbling, never at the core.
+ */
+const LEAF_PER = 40;
+const LEAF_MOTION = /* glsl */ `
+${KB.glsl}
+uniform vec4 uBA[${MAX_BEAMS}];
+uniform vec4 uBB[${MAX_BEAMS}];
+uniform vec4 uBE[${MAX_BEAMS}];
+uniform float uTime, uNB;
+Particle emitParticle(float slot, float back) {
+  float bi = floor(slot / ${LEAF_PER}.0), j = slot - bi * ${LEAF_PER}.0;
+  if (bi >= uNB) return P0();
+  int i = int(bi);
+  vec3 A = uBA[i].xyz, B = uBB[i].xyz; float n = uBA[i].w, t0 = uBB[i].w, t1 = uBE[i].x, len = max(uBE[i].y, 0.1);
+  float speed = 2.2 * uKSpeed, T = len / speed;
+  float rate = min((9.0 + 3.0 * n) * uKLeaves, (${LEAF_PER}.0 - 2.0) / T);
+  if (rate <= 0.0) return P0();
+  float t = uTime - back, kk = floor(t * rate) - j, ts = kk / rate, a = t - ts;
+  if (ts < t0 || ts > t1 || a < 0.0 || a > T) return P0();
+  float s = a / T;
+  vec3 d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
+  // in the outer band: an angle round the core and a radius between the river and the cords' reach, turning slowly
+  float env = pow(sin(3.14159 * s), 0.8), R = (0.22 + 0.32 * rnd(kk, 1.0)) * (0.42 + 0.06 * n) * uKReach / 0.42 * 0.9;
+  float th = rnd(kk, 2.0) * 6.2831853 + a * (rnd(kk, 3.0) - 0.5) * 2.0;
+  vec3 p = A + d * s + (side * cos(th) + vec3(0.0, sin(th) * 0.8, 0.0)) * R * env;
+  Particle o = P0(); o.alive = true; o.pos = p;
+  o.size = (0.1 + 0.07 * rnd(kk, 4.0)) * uKLeafSize; o.aspect = 0.55;
+  o.rot = rnd(kk, 5.0) * 6.28 + a * (rnd(kk, 6.0) - 0.5) * 8.0;
+  float flip = abs(sin(a * (3.0 + 4.0 * rnd(kk, 7.0)) + rnd(kk, 8.0) * 6.28));   // tumbling: its face turning toward and away
+  o.col = vec4(0.35 + 0.65 * flip, smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.85, 1.0, s)), rnd(kk, 9.0), 0.0);
+  return o;
+}`;
+
+const LEAF_LOOK = /* glsl */ `
+${KB.glsl}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  // a leaf: pointed at both ends (uv.y along it), squashed by its tumble (col.x), a green body with gold edges and midrib
+  vec2 q = vec2(uv.x / max(col.x, 0.15), uv.y);
+  float e = q.x * q.x + q.y * q.y * 0.55 + abs(q.y) * 0.2, m = 1.0 - smoothstep(0.75, 1.0, e);
+  float rim = smoothstep(0.45, 0.85, e) * m, rib = exp(-q.x * q.x * 50.0) * m;
+  vec3 c = mix(vec3(0.16, 0.5, 0.04), vec3(1.25, 0.85, 0.12), max(rim, rib * 0.7)) * (0.7 + 0.3 * col.x);
+  float a = m * col.y * uKGlow;
+  return vec4(c * a, a * 0.92);
 }`;
 
 const BEAM_LOOK = /* glsl */ `
 ${KB.glsl}
 ${MOTE}
-vec4 look(vec2 uv, vec4 col, vec4 data) { return mote(uv, col.x, col.y * uKGlow); }`;
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  // the beam's pollen: gold sparks, a white-gold core in a warm gold halo (the concept is gold, the green is in the air)
+  float r2 = dot(uv, uv), core = exp(-r2 * 16.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502);
+  vec3 c = vec3(0.9, 0.5, 0.03) * halo * 0.7 + vec3(1.5, 1.2, 0.45) * core;
+  float k = col.y * uKGlow;
+  return vec4(c * k, (halo * 0.45 + core * 0.3) * k);
+}`;
 
 const BEAM_GLOW = /* glsl */ `
 ${KB.glsl}
@@ -198,7 +259,11 @@ uniform float uW, uOn;
 vec4 look(float along, float across, float len) {
   float ends = smoothstep(-0.1, 0.5, along) * (1.0 - smoothstep(len - 0.4, len + 0.2, along));
   float m = max(0.0, (exp(-pow(across / uW, 2.0) * 2.0) - 0.0059) / 0.9941) * ends * uOn * uKGlow;
-  return vec4(vec3(0.22, 0.8, 0.12) * m * 1.0, m * 0.3);
+  // the core beam: a thin warm gold-white line, flaring a little from the staff like a cone and narrowing at the target
+  float cw = 0.035 * uKCoreWidth * (0.6 + 0.8 * smoothstep(0.0, len * 0.35, along)) * (1.0 - 0.4 * smoothstep(len * 0.6, len, along));
+  float core = exp(-pow(across / cw, 2.0)) * ends * uOn * uKCoreGlow, halo = exp(-pow(across / (cw * 4.0), 2.0)) * ends * uOn * uKCoreGlow;
+  vec3 c = vec3(0.2, 0.45, 0.04) * m * 0.3 + vec3(1.45, 1.0, 0.25) * core + vec3(0.85, 0.42, 0.0) * halo * 0.75;
+  return vec4(c, m * 0.18 + core * 0.45 + halo * 0.12);
 }`;
 
 interface BeamRec { a: THREE.Vector3; b: THREE.Vector3; n: number; t0: number; t1: number; len: number; live: boolean }
@@ -550,6 +615,7 @@ export class LifeFx {
   private beamBatch: ParticleBatch;
   private glows: { strip: BeamStrip; u: { uW: { value: number }; uOn: { value: number } } }[] = [];
   private cordBatch: ParticleBatch;
+  private leafBatch: ParticleBatch;
   private BU = { uBA: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBB: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBE: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNB: { value: 0 }, ...KB.u };
   /** Heal (self) casts by tick, and when each spring zone was first seen (its age, for the grass's growth). */
   private selfs: { tick: number; who: number }[] = [];
@@ -572,6 +638,9 @@ export class LifeFx {
     this.cordBatch = new ParticleBatch({ motion: CORD_MOTION, look: CORD_LOOK, cap: MAX_BEAMS * CORD_PER, uniforms: this.BU, order: 5, soft: 0.1 });
     this.cordBatch.u.uSeed.value = 419; this.cordBatch.mesh.name = 'life.beam.cords';
     this.group.add(this.cordBatch.mesh);
+    this.leafBatch = new ParticleBatch({ motion: LEAF_MOTION, look: LEAF_LOOK, cap: MAX_BEAMS * LEAF_PER, uniforms: this.BU, order: 5, soft: 0.1 });
+    this.leafBatch.u.uSeed.value = 421; this.leafBatch.mesh.name = 'life.beam.leaves';
+    this.group.add(this.leafBatch.mesh);
     for (let i = 0; i < MAX_BEAMS; i++) {
       const u = { uW: { value: 0.3 }, uOn: { value: 0 } };
       const strip = new BeamStrip({ look: BEAM_GLOW, uniforms: { ...u, ...KB.u }, order: 4, soft: 0.2 });
@@ -655,6 +724,7 @@ export class LifeFx {
     }
     for (let i = n; i < MAX_BEAMS; i++) this.glows[i].strip.mesh.visible = false;
     this.cordBatch.count = n * CORD_PER; this.cordBatch.mesh.visible = n > 0;
+    this.leafBatch.count = n * LEAF_PER; this.leafBatch.mesh.visible = n > 0;
     this.BU.uNB.value = n; this.BU.uTime.value = t;
     this.beamBatch.count = n * BEAM_PER; this.beamBatch.mesh.visible = n > 0;
   }
@@ -737,7 +807,7 @@ export class LifeFx {
 
   dispose(): void {
     for (const s of [...this.ringSlots, ...this.springSlots]) s.dispose();
-    this.beamBatch.dispose(); this.cordBatch.dispose(); this.selfBatch.dispose(); this.healedBatch.dispose();
+    this.beamBatch.dispose(); this.cordBatch.dispose(); this.leafBatch.dispose(); this.selfBatch.dispose(); this.healedBatch.dispose();
     for (const g of this.glows) g.strip.dispose();
   }
 }

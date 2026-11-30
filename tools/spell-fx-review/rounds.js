@@ -1209,4 +1209,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Life',
   },
+  {
+    id: 'life-4',
+    group: 'Life',
+    topic: 'First pass',
+    tab: 'beam like the concept',
+    el: 'life',
+    date: '2026-11-30',
+    title: 'Life beam rebuilt after the concept: a core, pollen round it, cords and leaves outside',
+    lead: 'You on life-3: “For the beam, it looks pretty good, but it’s very different than the concept. The cone the core beam is very thin, and the chords move outside of it. There’s pollen at the core and leafs moving outside.” Rebuilt that way. New knobs (3d.life.beam): coreWidth, coreGlow, reach (how far the cords swing out), leaves, leafSize; spread kept. The other life-3 items (ring, palm, Heal) are still open there.',
+    items: [
+      { id: 'concept', title: 'The concept (panel 3) beside the build', text: 'Left the concept, right the build at about the same distance: a thin warm core beam flaring a little from the staff; gold pollen packed tight round it, a few large soft motes among many small ones; gold cords swinging out round the core in wide loose loops and back, each its own path, the light flowing along them; leaves of light tumbling in the outer band among the cords. Its gold is still paler than the concept’s (added light on the bright sand washes toward cream); coreGlow and cordGlow push it.', img: ['life-beam-1.jpg', 'lf4-beam-vs-concept.png'] },
+      { id: 'beam', title: 'The beam in motion', text: 'At game distance, then close.', vid: ['lf4-beam-10.mp4', 'lf4-beam-close-7.mp4'], ask: 'Closer to the concept?' },
+    ],
+    general: 'Anything else about the Life beam',
+  },
 ];

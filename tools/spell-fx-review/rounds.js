@@ -1260,4 +1260,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Ice',
   },
+  {
+    id: 'ice-2',
+    group: 'Ice',
+    topic: 'Stream',
+    tab: 'first build',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'The Shard stream: hail of shards, and the breath mist they leave',
+    lead: 'You: “it’s not beams of ice, its individual shards flying… a little bit like hail hitting, chaotic… the path between the caster and the target would become very misty… like the one you see when you exhale in cold weather”; “the mist… is a result of the shards… each shard leaves a little trail that puffs out. If the volume of shards is high it becomes a dense mist”; picture 3 on sheet 2 (the little ice crystals). Built and iterated with a reviewer before showing you, in a wider scene (goblins about 8 u away). Tune it in the Studio (reload cast3d.html?studio=1): 3d.ice.stream size, spin, glint, burst; 3d.ice.mist rate, puff, life, opacity, drift, crystals, sparkle.',
+    items: [
+      { id: 'stream', title: 'Held at 1, 3 and 5 Ice (2, 6 and 10 lanes)', text: 'Every sim shard is one faceted ice crystal, deep teal with pale facets and a white glint, spinning so its faces flash, a few bigger; it grows out of the air as it leaves and bursts into glitter where it ends. Each one leaves a thin wake of cold breath that puffs out and drifts, with tiny crystals twinkling in it: a few wisps at 1 Ice, a misty corridor at 3, a battlefield haze at 5, thinning out over a few seconds after release. (The lab recasts after about 2.5 s, so each clip shows two casts; 5 Ice runs out of runes early.)', vid: ['i2-stream1-16.mp4', 'i2-stream3-16.mp4', 'i2-stream5-16.mp4'], ask: 'Closer to what you want?' },
+      { id: 'close', title: 'Closer, 3 Ice', text: 'The shards and their wakes from nearer.', vid: ['i2-stream3-close-10.mp4'], img: ['i2-stream3-frames.png'], ask: 'Closer to what you want?' },
+    ],
+    general: 'Anything else about the Shard stream',
+  },
 ];

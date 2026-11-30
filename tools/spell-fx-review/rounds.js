@@ -1224,4 +1224,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Life beam',
   },
+  {
+    id: 'life-5',
+    group: 'Life',
+    topic: 'First pass',
+    tab: 'after a reviewer',
+    el: 'life',
+    date: '2026-11-30',
+    title: 'Life after five rounds with a reviewer: beam, ring, palm, Heal',
+    lead: 'You: “I’m going to need you to iterate a bit with a reviewer before you get back to me.” Five rounds with a Codex critic (it suggests, never grades), checked by a fresh blind reviewer comparing unlabeled before/after sheets against the concepts (record: docs/reference/spell-critiques/2026-11-30-codex-life.md). The beam and Heal improved every round and won every blind verdict; the ring and palm never beat the life-3 version (its bright curved rim read clearer each time), so they are back to it. Knob defaults changed: 3d.life.beam density 1.6, coreGlow 1.8, cordGlow 1.6, leaves 0.7, leafSize 0.7; 3d.life.self petals 0.7.',
+    items: [
+      { id: 'concept', title: 'The concept beside the build', text: 'Left the concept (panel 3), right the build. The beam now has a covering gold body under a bright core glint (on bright sand, added light alone washed to cream), pollen packed round the core with a few larger motes that trail a short glint, thicker gold cords swinging outside it, and leaves of light outside. Still paler and calmer than the concept.', img: ['life-beam-1.jpg', 'lf5-beam-vs-concept.png'] },
+      { id: 'beam', title: 'The beam in motion', text: 'At game distance, then close.', vid: ['lf5-beam-10.mp4', 'lf5-beam-close-7.mp4'], ask: 'Closer?' },
+      { id: 'ring', title: 'Healing ring and palm', text: 'As in life-3 (brighter than life-2, your “too faint”): the reviewer’s darker, folded versions lost to it three times out of three. The palm is the sim’s short narrow cone, so it stays small.', vid: ['lf5-ring-10.mp4', 'lf5-palm-10.mp4'], ask: 'Visible enough?' },
+      { id: 'self', title: 'Heal', text: 'Eight petals climbing in a staggered spiral round you, then opening without a jump into a gold-edged blossom over the head, gone about 0.35 s later (your “cut the sustained animation at the end down”).', img: ['lf5-self.png'], vid: ['lf5-self-7.mp4'], ask: 'Better?' },
+    ],
+    general: 'Anything else about Life',
+  },
 ];

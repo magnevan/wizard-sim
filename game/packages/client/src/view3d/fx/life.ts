@@ -51,7 +51,7 @@ export const isLifeSpring = (w: World, k: number): boolean => {
 };
 
 const KB = knobUniforms('3d.life.beam', {
-  uKDensity: [1, { min: 0.2, max: 3, help: 'motes a second in the river (more with runes)' }],
+  uKDensity: [1.6, { min: 0.2, max: 3, help: 'motes a second in the river (more with runes)' }],
   uKSpeed: [1, { min: 0.2, max: 3, help: 'how fast the motes travel to the target' }],
   uKSize: [1, { min: 0.3, max: 3, help: 'mote size' }],
   uKWidth: [1, { min: 0.3, max: 3, help: 'how wide the river spreads (wider with runes)' }],
@@ -59,12 +59,12 @@ const KB = knobUniforms('3d.life.beam', {
   uKSpread: [1, { min: 0, max: 2, help: 'how varied the motes\' sizes are: a few large soft ones among many small sharp ones (0: all alike)' }],
   uKCords: [3, { min: 0, max: 4, step: 1, help: 'thin glowing cords woven loosely through the river (the user on life-2: "missing the chords in the concept image")' }],
   uKCordWidth: [1.6, { min: 0.3, max: 3, help: 'how thick the cords are' }],
-  uKCordGlow: [1.8, { min: 0, max: 3, help: 'how bright the cords are' }],
+  uKCordGlow: [1.6, { min: 0, max: 3, help: 'how bright the cords are' }],
   uKReach: [1, { min: 0.3, max: 2.5, help: 'how far the cords swing out from the core (life-3: "the chords move outside of it")' }],
   uKCoreWidth: [2.2, { min: 0.2, max: 3, help: 'the core beam\'s width (a thin warm line down the middle, flaring from the staff)' }],
-  uKCoreGlow: [1.6, { min: 0, max: 3, help: 'the core beam\'s brightness' }],
-  uKLeaves: [1, { min: 0, max: 3, help: 'leaves of light drifting in the outer band among the cords' }],
-  uKLeafSize: [1, { min: 0.3, max: 3, help: 'leaf size' }],
+  uKCoreGlow: [1.8, { min: 0, max: 3, help: 'the core beam\'s brightness' }],
+  uKLeaves: [0.7, { min: 0, max: 3, help: 'leaves of light drifting in the outer band among the cords' }],
+  uKLeafSize: [0.7, { min: 0.3, max: 3, help: 'leaf size' }],
 });
 const KR = knobUniforms('3d.life.ring', {
   uKDensity: [1.8, { min: 0, max: 4, help: 'leaves and motes riding the wave (was 1; life-2: "too faint")' }],
@@ -81,7 +81,7 @@ const KS = knobUniforms('3d.life.spring', {
   uKGlow: [1, { min: 0, max: 3, help: 'the meadow\'s glow and its rising motes' }],
 });
 const KF = knobUniforms('3d.life.self', {
-  uKPetals: [1, { min: 0.3, max: 3, help: 'how many petals' }],
+  uKPetals: [0.7, { min: 0.3, max: 3, help: 'how many petals (×12)' }],
   uKSize: [1, { min: 0.3, max: 3, help: 'petal size' }],
   uKSpeed: [1, { min: 0.3, max: 3, help: 'how fast they spiral up' }],
   uKHold: [0.35, { min: 0.05, max: 1.5, step: 0.05, help: 'seconds the open blossom stays before it is gone (was 1; life-2: "cut the sustained animation at the end down")' }],
@@ -130,15 +130,16 @@ Particle emitParticle(float slot, float back) {
   vec3 d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
   // the river: denser at its core (two randoms summed), drifting in loose waves, gathered in at both ends
   // tight round the core (life-3: "There's pollen at the core and leafs moving outside")
-  float env = pow(sin(3.14159 * s), 0.6), w = (0.055 + 0.018 * n) * uKWidth;
+  float env = pow(sin(3.14159 * s), 0.6), w = (0.13 + 0.03 * n) * uKWidth;   // across the core's river (critics r1, r2; the user wants it at the core)
   float g1 = rnd(kk, 1.0) + rnd(kk, 2.0) - 1.0, g2 = rnd(kk, 3.0) + rnd(kk, 4.0) - 1.0;
   float wave = sin(s * 8.0 - t * 2.5 + rnd(kk, 5.0) * 2.0);
   vec3 p = A + d * s + side * (g1 * w * 1.7 + wave * w * 0.5) * env + vec3(0.0, (g2 * w * 1.1 + 0.12 * sin(s * 6.0 + t * 1.7 + kk)) * env, 0.0);
   Particle o = P0(); o.alive = true; o.pos = p;
   // sizes: many small sharp motes, a few much larger soft ones (life-2: "different sized particles")
   float big = rnd(kk, 6.0), sz = pow(big, mix(1.0, 6.0, clamp(uKSpread, 0.0, 2.0) * 0.5));
-  o.size = (0.035 + 0.24 * uKSpread * sz) * uKSize;
+  o.size = (0.035 + 0.2 * uKSpread * sz) * uKSize;
   big = sz;
+  o.stretch = 0.025 * sz;   // the larger motes trail a short glint (critic r3)
   float tw = 0.65 + 0.35 * sin(t * 11.0 + kk * 1.7);
   o.col = vec4(big, tw * smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.92, 1.0, s)), 0.0, 0.0);
   return o;
@@ -181,7 +182,7 @@ Particle emitParticle(float slot, float back) {
   Particle o = P0(); o.alive = true; o.pos = (p + q) * 0.5;
   vec3 v = (viewMatrix * vec4(q - p, 0.0)).xyz;
   o.rot = atan(v.y, v.x) - 1.5708;
-  o.size = length(q - p) * 0.62; o.aspect = 0.028 * uKCordWidth / max(o.size, 1e-3);
+  o.size = length(q - p) * 0.62; o.aspect = 0.06 * uKCordWidth / max(o.size, 1e-3);
   o.col = vec4(flow * along * on, 0.0, 0.0, 0.0);
   return o;
 }`;
@@ -190,9 +191,10 @@ const CORD_LOOK = /* glsl */ `
 ${KB.glsl}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float across = max(0.0, 1.0 - abs(uv.x)), m = across * across;
-  // gold, as the concept's (kept saturated: bright values tone-map to white on the sand)
-  vec3 c = mix(vec3(0.95, 0.55, 0.05), vec3(1.4, 1.05, 0.3), m * m);
-  return vec4(c * m * min(1.0, col.x * 1.6) * uKCordGlow, m * min(1.0, col.x * 1.6) * 0.75);
+  // gold that covers (critic r1): a deep gold body, a narrow bright glint along the middle
+  float k = clamp(col.x * 1.6 * uKCordGlow, 0.0, 1.0), a = m * k * 0.72;
+  vec3 gold = mix(vec3(0.65, 0.26, 0.012), vec3(1.0, 0.62, 0.08), m * m);
+  return vec4(gold * a + vec3(1.2, 0.95, 0.4) * pow(m, 6.0) * k * 0.4, a);
 }`;
 
 /**
@@ -259,11 +261,18 @@ uniform float uW, uOn;
 vec4 look(float along, float across, float len) {
   float ends = smoothstep(-0.1, 0.5, along) * (1.0 - smoothstep(len - 0.4, len + 0.2, along));
   float m = max(0.0, (exp(-pow(across / uW, 2.0) * 2.0) - 0.0059) / 0.9941) * ends * uOn * uKGlow;
-  // the core beam: a thin warm gold-white line, flaring a little from the staff like a cone and narrowing at the target
-  float cw = 0.035 * uKCoreWidth * (0.6 + 0.8 * smoothstep(0.0, len * 0.35, along)) * (1.0 - 0.4 * smoothstep(len * 0.6, len, along));
-  float core = exp(-pow(across / cw, 2.0)) * ends * uOn * uKCoreGlow, halo = exp(-pow(across / (cw * 4.0), 2.0)) * ends * uOn * uKCoreGlow;
-  vec3 c = vec3(0.2, 0.45, 0.04) * m * 0.3 + vec3(1.45, 1.0, 0.25) * core + vec3(0.85, 0.42, 0.0) * halo * 0.75;
-  return vec4(c, m * 0.18 + core * 0.45 + halo * 0.12);
+  // the core (critic r1): a covering green-to-gold bed, widest mid-way, so the gold survives the bright sand (added
+  // light alone tone-maps to cream), with a restrained gold glint down the middle
+  float s = clamp(along / max(len, 0.1), 0.0, 1.0), shape = 0.35 + 0.65 * pow(max(sin(3.14159 * s), 0.0), 0.6);
+  // a broader gold river (critic r2), kept narrower than it asked so the pollen stays at the core (the user)
+  float cw = uW * uKCoreWidth * 0.75 * shape;
+  float bed = exp(-pow(across / max(cw, 0.001), 2.0) * 2.0), core = exp(-pow(across / max(cw * 0.55, 0.001), 2.0));
+  float on = ends * uOn, cover = clamp(bed * on * uKGlow * 0.8, 0.0, 0.85);
+  vec3 tint = mix(vec3(0.18, 0.34, 0.025), vec3(0.8, 0.36, 0.012), 0.35 + 0.65 * core);
+  float glint = exp(-pow(across / max(cw * 0.07, 0.001), 2.0));
+  // the bright glint stays strong: the blind reviewer chose the beam for it (the critic asked for 0.18)
+  vec3 emit = vec3(1.0, 0.55, 0.06) * core * on * uKCoreGlow * uKGlow * 0.12 + vec3(1.2, 1.0, 0.45) * glint * on * uKCoreGlow * 0.4 + vec3(0.2, 0.45, 0.04) * m * 0.1;
+  return vec4(tint * cover + emit, cover);
 }`;
 
 interface BeamRec { a: THREE.Vector3; b: THREE.Vector3; n: number; t0: number; t1: number; len: number; live: boolean }
@@ -528,10 +537,14 @@ Particle emitParticle(float slot, float back) {
   if (j < N) {
     // a petal: spiralling up round the caster, then opening with the others as a blossom over the head
     float ph = j / N * 6.2831853, ang, r, y, open = 0.0;
-    if (a < T1) { float q = a / T1; ang = ph + q * 5.5; r = 0.8 * (1.0 - 0.75 * q); y = 0.15 + q * (h + 0.45); }
-    else { open = clamp((a - T1) / 0.3, 0.0, 1.0); float e = open * (2.0 - open); ang = ph + 5.5 + (a - T1) * 0.5; r = 0.2 + 0.5 * e; y = h + 0.3 + 0.1 * e; }
+    // a staggered spiral through a volume, then a connected blossom whose petals point out from one centre (critic r1)
+    // continuous: the climb ends exactly where the blossom opens (critic r3: it jumped from h + 0.6 to h + 0.3)
+    if (a < T1) { float q = a / T1, delay = 0.45 * (j / N), z = clamp((q - delay) / (1.0 - delay), 0.0, 1.0); ang = ph + z * 5.5; r = mix(0.85, 0.2, z); y = mix(0.15, h + 0.35, z); }
+    else { open = clamp((a - T1) / 0.2, 0.0, 1.0); float e = open * (2.0 - open); ang = ph + 5.5 + (a - T1) * 0.5; r = mix(0.2, 0.38, e); y = h + 0.35 + 0.1 * e; }
     o.pos = C + vec3(cos(ang) * r, y, sin(ang) * r);
-    o.size = (0.2 + 0.08 * open) * uKSize; o.aspect = 0.5; o.rot = ang + 1.5708;
+    o.size = (0.24 + 0.12 * open) * uKSize; o.aspect = 0.48; o.stretch = a < T1 ? 0.035 : 0.0;
+    vec3 radial = (viewMatrix * vec4(cos(ang), 0.0, sin(ang), 0.0)).xyz;
+    o.rot = atan(radial.y, radial.x) - 1.5708;
     o.col = vec4(1.0, 1.0 - smoothstep(gone - min(0.25, uKHold), gone, a), rnd(j, 3.0), 0.0);
     return o;
   }
@@ -551,9 +564,13 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
     // a petal: rounded, pointed at the tip (uv.y up), white-gold at its heart, green at its edge
     float e = uv.x * uv.x / (0.8 * (1.1 - 0.35 * uv.y)) + uv.y * uv.y;
     float m = 1.0 - smoothstep(0.7, 1.0, e);
-    vec3 c = mix(vec3(1.6, 1.6, 1.0), vec3(0.18, 0.8, 0.1), smoothstep(0.05, 0.7, e) * (0.75 + 0.25 * col.z));
-    float a = m * col.y * uKGlow;
-    return vec4(c * a, a * 0.75);
+    // a translucent green-gold interior with a brighter gold edge (critic r1)
+    float rim = smoothstep(0.40, 0.75, e) * m;
+    // lighter interiors, bright gold edges (critic r2: the rosette read as a flat icon)
+    float a = clamp(m * col.y * uKGlow * 0.48, 0.0, 0.58);
+    vec3 tint = mix(vec3(0.30, 0.52, 0.055), vec3(0.95, 0.65, 0.12), smoothstep(0.25, 0.7, e));
+    vec3 light = vec3(1.2, 0.85, 0.28) * rim * col.y * uKGlow * 0.45 + vec3(1.0, 0.95, 0.6) * (1.0 - smoothstep(0.0, 0.35, e)) * col.y * uKGlow * 0.3;
+    return vec4(tint * a + light, a);
   }
   return mote(uv, col.z, col.y * uKGlow);
 }`;
@@ -717,7 +734,7 @@ export class LifeFx {
       this.BU.uBE.value[n].set(r.live ? t + 1 : r.t1, r.len, 0, 0);
       const gl = this.glows[n], on = r.live ? Math.min(1, (t - r.t0) / 0.15) : Math.max(0, 1 - (t - r.t1) / 0.3);
       gl.u.uW.value = (0.32 + 0.07 * r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on;
-      gl.strip.set(r.a, r.b, gl.u.uW.value * 1.6, 0.3); gl.strip.mesh.visible = on > 0;
+      gl.strip.set(r.a, r.b, gl.u.uW.value * Math.max(1.6, KB.k.uKCoreWidth.v * 1.5), 0.3); gl.strip.mesh.visible = on > 0;
       // the target lit warmly
       if (on > 0) lights?.add(r.b.x, r.b.y + 0.3, r.b.z, 0xc8f0a0, 3 * on * KB.k.uKGlow.v, 4);
       n++;

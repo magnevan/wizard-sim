@@ -1076,4 +1076,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Lightning',
   },
+  {
+    id: 'lightning-3',
+    group: 'Lightning',
+    topic: 'Concepts',
+    tab: 'more interesting',
+    el: 'lightning',
+    date: '2026-11-30',
+    title: 'Lightning: more interesting arcs (paired streaks, ionised air)',
+    lead: 'You: “none of these concepts are good. I was hoping for more things like paired streaks of lightning running together. Areas where the air gets ionized. Just more interesting effects.” Three new Codex sheets over the game’s own frame (no earlier concepts attached, so it wasn’t pulled back to plain bolts). Pick a number or a mix per sheet. Meanwhile the build kept the critique loop’s fixes (no curling, plain chains fading down the line, a glow that shows on the sand, one bolt per hop at a time).',
+    items: [
+      { id: 'channel', title: 'Channel structures', text: '1 Paired streaks crossing over and under each other. 2 Twin rails with a ladder of ionised glow between them. 3 Beaded lightning. 4 Ribbon lightning: several strokes smeared side by side. 5 A plasma tube with bolts snaking inside. 6 A probing leader and a bright return stroke. My picks: 1, or 4’s many strokes at higher runes.', img: ['lightning-channel-3.jpg'], ask: 'Which, or which mix?' },
+      { id: 'ionized', title: 'Ionised air round the arc', text: '1 A violet haze lingering along the path. 2 Corona: crackling brushes off the staff tip and the goblins’ blades. 3 A charged bubble round the staff. 4 A static web crawling over the floor. 5 Floating filaments in the air after a hit. 6 Shimmer and ozone wisps, the floor lit violet. My picks: 1 and 2 together (the path lingers in the air; the staff and the hit goblins crackle).', img: ['lightning-ionized-3.jpg'], ask: 'Which, or which mix?' },
+      { id: 'invent', title: 'Codex’s own six', text: 'Top: a braided double helix; a thick bundle of many strokes; bright nodes pulsing along a thin line. Bottom: twin zigzag rails; a branching tree spreading over the goblins; a ladder of rungs between two rails. Every one has the goblins hit lit up with crackle on their outlines. My pick: 1 (the braided pair: your paired streaks, very readable) for the arc, with the lit-up goblins.', img: ['lightning-invent-3.jpg'], ask: 'Which, or which mix?' },
+    ],
+    general: 'Anything else about the look you want',
+  },
 ];

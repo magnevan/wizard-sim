@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as lightning-arc-2.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm pale sandstone paving floor, a small red wizard on the left casting a held lightning arc at four green goblins on the right. The second is an earlier concept sheet for the same spell; we liked the idea but none of its bolts look quite right: they read as straight lines with zigzags, or as a fuzzy rope.
+
+What we want from the bolt: it should look like real lightning photographed in a split second, stylised for a chunky toon game. Real lightning has a main channel that is bright, thin and crisp; it wanders in a few big irregular bends (never a regular zigzag, never a smooth curve, never coiling back on itself); it throws off forks that taper and end in the air, some forking again; the main channel sometimes splits into two strands that rejoin a little further on. Each bolt is still: a frozen instant, not a moving rope. The colour: a white-hot core, a pale violet-blue glow round it (cooler and bluer than pink or magenta).
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera, floor, wizard and goblins. Each panel shows a different idea for one instant of the held arc from the wizard's staff to the nearest goblin, then on to the others:
+
+1. Photographic: one crisp main channel with big irregular bends and a few tapering forks, like a lightning photo.
+2. Afterimage stack: one bright fresh bolt on top, two or three fainter earlier bolts behind it on slightly different paths, fading.
+3. Split and rejoin: the channel splitting into two or three strands mid-way that braid back together before the goblin.
+4. Sparse and sharp: a thin bright bolt with very few forks, its glow tight, the kink angles sharp and decisive.
+5. Root system: the bolt branching more toward the goblin end, its forks spreading like roots over the goblin.
+6. Flicker frame: the moment between bolts, only short broken pieces of the last bolt glowing, a spark at the staff about to fire again.
+
+Paint with restraint: crisp shapes, a white core, pale violet-blue glow, tiny sparks where it lands. No pink, no magenta, no smoke. No text, no labels, no numbers, no UI, no arrows.

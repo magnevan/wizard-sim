@@ -29,6 +29,7 @@ import { GroundDecal, type HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
+import { HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
 
 /** Times (s): a held arc's hop (the sim zaps every SHAPES.arcInterval, 0.2 s), Shock on yourself, the scorch. */
@@ -99,6 +100,9 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKTwin: [1, { min: 0, max: 2.5, help: 'held arc: chance of a second streak running beside the bolt (more of them with runes)' }],
   uKHaze: [1, { min: 0, max: 2.5, help: 'ionised air: brightness of the violet haze left along a bolt\'s path and round what it hit' }],
   uKHazeWidth: [1, { min: 0.3, max: 3, help: 'ionised air: how wide the haze is' }],
+  uKHazeTex: [3, { min: 0, max: 3, step: 1, help: 'ionised air texture: 0 smooth, 1 billowing cloud, 2 streaks along the path, 3 glowing veins' }],
+  uKHazeGrain: [1, { min: 0, max: 1, help: 'ionised air: how much of the texture shows (0: smooth)' }],
+  uKHazeScale: [1, { min: 0.3, max: 3, help: 'ionised air: the texture\'s size (higher: finer)' }],
   uKHazeLife: [1.6, { min: 0.05, max: 4, step: 0.05, help: 'ionised air: seconds the haze and filaments last' }],
   uKFilaments: [1, { min: 0, max: 2, help: 'ionised air: how often hair-thin filaments hang in the air round a hit' }],
   uKJitter: [0.8, { min: 0, max: 1, help: 'held casts: how unevenly bolts fire (0: a steady beat); Discharge and the fork: how staggered their bolts are' }],
@@ -195,6 +199,7 @@ const VERT = /* glsl */ `
 ${K.glsl}
 in vec3 aA, aB; in vec2 aC, aS;
 out float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
+out vec3 vWp, vDir;
 void main() {
   vec3 d = aB - aA; float len = length(d); vec3 dir = len > 1e-5 ? d / len : vec3(1.0, 0.0, 0.0);
   // a negative width is haze (ionised air): its own soft band, no core, no glow spread
@@ -205,14 +210,37 @@ void main() {
   vec3 side = cross(dir, normalize(cameraPosition - p)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0);
   vec4 mv = viewMatrix * vec4(p + side * aC.y * H, 1.0);
   vAlong = along; vAcross = aC.y * H; vLen = len; vHalf = half_; vI = aS.y; vViewZ = mv.z;
+  vWp = p + side * aC.y * H; vDir = dir;
   gl_Position = projectionMatrix * mv;
 }`;
 
 const FRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar; uniform vec3 uGlow;
+uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar; uniform vec3 uGlow; uniform float uHazeT;
 ${K.glsl}
+${HASH}
+${NOISE}
 in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
+in vec3 vWp, vDir;
+// the ionised air's texture (the user: "it's a very smooth gradient now, and it would be interesting to try a different
+// texture"): in world space, so it doesn't seam where the path's pieces meet; drifting slowly
+float hazeTex(float m) {
+  vec3 q = vWp * uKHazeScale;
+  float n = 1.0;
+  if (uKHazeTex > 2.5) {
+    // glowing veins: the ridges of a noise field, thin bright filaments through a dim haze (plasma)
+    float r = 1.0 - abs(2.0 * fbm3(q * 1.1 + vec3(0.0, uHazeT * 0.5, uHazeT * 0.2)) - 1.0);
+    n = 0.12 + 4.0 * pow(r, 10.0);
+  } else if (uKHazeTex > 1.5) {
+    // streaks along the path: fine striations running with the bolt, flickering
+    float al = dot(vWp, vDir) * 1.1 * uKHazeScale;
+    n = 3.0 * pow(vnoise3(vec3(al * 0.7, vAcross * 6.0 * uKHazeScale, uHazeT * 1.2)), 3.0);
+  } else if (uKHazeTex > 0.5) {
+    // billowing cloud: lumps of charged air, rolling up slowly
+    n = 2.4 * smoothstep(0.45, 0.75, fbm3(q * 1.4 + vec3(0.0, -uHazeT * 0.6, 0.0)));
+  }
+  return m * mix(1.0, n, uKHazeGrain);
+}
 out vec4 fxColor;
 void main() {
   if (vHz > 0.5) {
@@ -220,7 +248,7 @@ void main() {
     if (vLen > 1e-4 && vAlong > vLen) discard;
     float o = vAlong < 0.0 ? -vAlong : max(vAlong - vLen, 0.0), s = length(vec2(vAcross, o)) / vHalf;
     float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
-    vec3 hc = vec3(0.32, 0.18, 1.35) * m * vI;   // a deeper violet than the bolts' glow, so it reads as charged air on the sand
+    vec3 hc = vec3(0.32, 0.18, 1.35) * hazeTex(m) * vI;   // a deeper violet than the bolts' glow, so it reads as charged air on the sand
     if (hc.r + hc.g + hc.b < 0.003) discard;
     float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
     fxColor = vec4(hc * clamp((sc + vViewZ) / 0.4, 0.0, 1.0), 0.0);
@@ -259,7 +287,7 @@ class BoltBatch {
     g.setAttribute('aS', new THREE.BufferAttribute(this.s, 2).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     const m = new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...K.u, uGlow: { value: new THREE.Vector3(0.3, 0.22, 1.5) } }, vertexShader: VERT, fragmentShader: FRAG,
+      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...K.u, uSeed: { value: 0 }, uHazeT: { value: 0 }, uGlow: { value: new THREE.Vector3(0.3, 0.22, 1.5) } }, vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
       // added light, so the blue-violet halo lifts the bright sand (MAX hid it wherever the floor was brighter; Codex, round 2)
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -364,6 +392,7 @@ export class LightningFx {
     const rate = K.k.uKRate.v, fade = K.k.uKFade.v, snapFade = K.k.uKSnapFade.v, stunRate = K.k.uKStun.v, stunFade = K.k.uKStunFade.v;
     const scorchLife = L.scorch * KS.k.uKLife.v;
     B.begin();
+    ((B.mesh.material as THREE.ShaderMaterial).uniforms.uHazeT as THREE.IUniform<number>).value = t;   // the haze texture drifts on the effect clock (frozen frames and rollback draw it the same)
     let sc = 0;
     for (const r of this.recs) {
       const t0 = r.tick / 60, age = t - t0;

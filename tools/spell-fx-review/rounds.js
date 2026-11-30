@@ -1123,4 +1123,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Lightning',
   },
+  {
+    id: 'lightning-6',
+    group: 'Lightning',
+    topic: 'First pass',
+    tab: 'air texture',
+    el: 'lightning',
+    date: '2026-11-30',
+    title: 'Lightning: a texture for the ionised air',
+    lead: 'You: “I’m more or less happy with these versions already… try to change the texture of the ionized air glow, it’s a very smooth gradient now.” Four textures, each drifting slowly on the effect clock, picked with the knob 3d.lightning.bolts.hazeTex (0 to 3) in the Studio, with hazeGrain (how much shows) and hazeScale (how fine). The first picture is the four at one moment, side by side.',
+    items: [
+      { id: 'compare', title: 'The four at one moment', text: 'Top left 0 smooth (as in lightning-5), top right 1 cloud, bottom left 2 streaks, bottom right 3 veins.', img: ['l6-textures.png'] },
+      { id: 'tex', title: 'The four in motion', text: '0 smooth. 1 billowing cloud: lumps of charged air rolling up. 2 streaks: fine striations running with the bolt, flickering. 3 glowing veins: the ridges of a noise field, thin bright filaments through a dim haze, like plasma (the default now). Each also reads differently with hazeScale.', vid: ['l6-tex0.mp4', 'l6-tex1.mp4', 'l6-tex2.mp4', 'l6-tex3.mp4'], ask: 'Which texture? (or a number in the Studio)' },
+    ],
+    general: 'Anything else about Lightning',
+  },
 ];

@@ -4,7 +4,7 @@ What each element looks like in the 3D game, one card per element, written when 
 
 The general rules every effect follows (a life of start, run, end and aftermath; narrow and strong over wide and soft; no hard edges; a dark layer on pale stone; impacts by motion and timing; concepts as breakdowns) are in [lessons from the first four](../explorations/2026-11-26-spell-effects-lessons.md). What each element *is* comes from [elements](../world/elements.md); this page is only how it looks. Exact values live in the code under `game/packages/client/src/view3d/fx/`; the numbers below are there to orient, so check the file before quoting one.
 
-Status: first-pass cards for the seven closed elements (2026-11-30). Ice gets its card when its pass closes. None of the cards has been reviewed by the user yet.
+Status: first-pass cards for the seven closed elements (2026-11-30). Ice gets its card when its pass closes. The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".
 
 ## Keeping them apart
 

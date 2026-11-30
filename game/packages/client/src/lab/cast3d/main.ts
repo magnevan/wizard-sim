@@ -203,6 +203,7 @@ spells.arcane.impact = IMPACT;
 spells.standins.drawCold = ALL_FIRE;
 spells.standins.drawWater = ALL_FIRE;
 spells.standins.drawLightning = ALL_FIRE;
+spells.standins.drawLife = ALL_FIRE;
 pending.push(spells.load());
 
 // ?hit=1: the sim's own shapes, as white dots on the floor

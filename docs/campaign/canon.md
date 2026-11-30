@@ -5,7 +5,7 @@ cssclasses:
 
 # Story canon
 
-Only the user approves story facts. Edit the approved facts here and record revisions in the [decision log](../decisions/README.md). [Story development notes](story-development.md) hold proposals and past directions.
+Only the user approves story facts. Edit the approved facts here and record revisions as [decision records](../decisions/README.md). [Story development notes](story-development.md) hold proposals and past directions.
 
 ## Approved
 

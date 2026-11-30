@@ -5,7 +5,7 @@ Record: [elemental weapons](../explorations/2026-11-21-elemental-weapons.md) (th
 
 ## Where it stands
 
-The user marked the Elemental Arms page (2026-11-21). The rule they gave: **the leading element sets the shape, the extras set the element**, as in spells. Most solid-motif concepts were marked no; what they asked for instead is a change of material on the part that carries the element (the maul's head, the wand's orb), plus at most one small effect. **Round 2 (2026-11-22) builds that in the game** ([decision](../decisions/README.md#2026-11-22-a-weapons-extras-change-its-material-explorations2026-11-21-elemental-weaponsmd)) and is on the Elemental Arms page for the user's marks (`v-r2-<weapon>`).
+The user marked the Elemental Arms page (2026-11-21). The rule they gave: **the leading element sets the shape, the extras set the element**, as in spells. Most solid-motif concepts were marked no; what they asked for instead is a change of material on the part that carries the element (the maul's head, the wand's orb), plus at most one small effect. **Round 2 (2026-11-22) builds that in the game** ([decision](../decisions/log.md#2026-11-22-a-weapons-extras-change-its-material-explorations2026-11-21-elemental-weaponsmd)) and is on the Elemental Arms page for the user's marks (`v-r2-<weapon>`).
 
 ## The spec (round 1)
 

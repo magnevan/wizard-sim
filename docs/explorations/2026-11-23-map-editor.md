@@ -332,7 +332,7 @@ What to judge in it:
 
 ## Open questions for the user
 
-*Answered 2026-11-23: 1 yes; 2 "maybe everything in terminal for now"; 3 "doing everything in 3d. Some things will not be possible in 2D, like adjusting windows"; 4 and 5 Claude's call: patch B, build now ([decision](../decisions/README.md#2026-11-23-the-map-editor-edit-in-3d-talk-in-the-terminal-claude-edits-directly-explorations2026-11-23-map-editormd)).*
+*Answered 2026-11-23: 1 yes; 2 "maybe everything in terminal for now"; 3 "doing everything in 3d. Some things will not be possible in 2D, like adjusting windows"; 4 and 5 Claude's call: patch B, build now ([decision](../decisions/log.md#2026-11-23-the-map-editor-edit-in-3d-talk-in-the-terminal-claude-edits-directly-explorations2026-11-23-map-editormd)).*
 
 Each has Claude's recommendation; no answer means the recommendation stands.
 

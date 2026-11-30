@@ -10,8 +10,9 @@ Record: [the plan](../explorations/2026-11-25-port-3d-plan.md) (decisions, heigh
 ## Next
 
 - [ ] **The help panel in 3D:** the pixel game's F1 panel (what the queued runes do, one row per gesture, live previews) went with it; `main3d.ts` has none, the Esc menu's Controls list stands in.
-- [ ] **Room ambience beds** (and music): the pixel game's `audio/atmos.ts` went with it; the 3D page plays none yet.
-- [ ] **The sound check's clip miss:** `npm run check:sound` on the 3D page misses clips it expects; find out whether the check or the page is wrong.
+- [ ] **Room ambience beds** (and music): the pixel game's `audio/atmos.ts` went with it; the 3D page plays none yet ([#38](https://github.com/magnevan/wizard-sim/issues/38)).
+- [ ] **The sound check's clip miss:** `npm run check:sound` on the 3D page fails one assertion in the bot fight (`#practice?ally=1`): "2 clips were asked for and missing"; the engine doesn't log which, so a load race and a real miss look the same ([#37](https://github.com/magnevan/wizard-sim/issues/37)).
+- [ ] **Checks the pixel game took with it:** the scripted-run shot, route shots and occlusion audit ([#39](https://github.com/magnevan/wizard-sim/issues/39)); `check:net` now needs a GPU ([#40](https://github.com/magnevan/wizard-sim/issues/40)).
 - [ ] **Spell effects, how (agreed with the user 2026-11-25):** four tone pieces here (Fire spray and floor, Arcane beam, Earth rock and impact, Cold nova), each concept → build → the user's verdict; then a spell-look guide from them and a critic calibrated on it; then a dedicated effects thread works through every family in batches, one review page per batch. Stand-ins keep the game playable meanwhile; the swap doesn't wait.
   - **Handed off 2026-11-25** to its own thread, [spell effects in 3D](spell-effects-3d.md) (the user: "everything looks a bit wrong still"); the verdicts and lessons are there. Below is the record of what this thread did.
   - [x] The four tone pieces, built and merged; on review as clips (`motion-*` on The Court in 3D). **Rule for the guide: no effect reads as a cluster of sprites; main bodies are meshes shaded in their shaders, particles only for sparks, embers and chips** (the user on the first built fire: "a very obvious cluster of opaque sprites").

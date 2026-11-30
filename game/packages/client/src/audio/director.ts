@@ -20,11 +20,12 @@ import {
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBurning, composeCharge, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
-  composeFootstep, composeFrostFog, composeHeal, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
+  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
   composeSparkField, composeSpell, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
 import { overload } from '../art/power-down';
+import { INF } from '../infusion-beats';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 
 /** How many of the room's own rock walls lie on the line from the ears to a source. */
@@ -204,6 +205,9 @@ export class SoundDirector {
   }
 
   /** `sub` gives a kind of sound its own gap and ceiling within the group: a douse mustn't swallow a shatter. */
+  /** The infusion's sound without its sim event: the 3D page's demo (?infusion=, view3d/fx/infusion.ts). */
+  infuse(delay = 0): void { this.ask('stinger', 0, 0, () => composeInfusion(this.rand, delay), 1, true); }
+
   private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = ''): void {
     if (this.hear && !this.hear(group)) return;
     this.pending.push({ group, key: group + sub, x, y, make, gain, centred });
@@ -242,6 +246,14 @@ export class SoundDirector {
       case 'burst': {
         // the battery's well bursting as it gives out: heard from anywhere (art/power-down.ts overload)
         if (e.ev === EV.wellDry) { this.ask('stinger', x, y, composeWellBurst, 1, true); return; }
+        // the party gaining an element at the infirmary's well: the infusion's beats, in time with the local wizard's (view3d/fx/infusion.ts)
+        if (e.ev === EV.infuse && w.inf) {
+          const seats: number[] = [];
+          for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) seats.push(s);
+          const k = Math.max(0, seats.findIndex(isLocal));
+          this.ask('stinger', x, y, () => composeInfusion(r, k * INF.stagger), 1, true);
+          return;
+        }
         // a nova's own burst: the cast this same tick already is that sound
         if (e.who >= 0 && e.who < MAX_SEATS && e.tick - this.lastCastTick[e.who] <= 2) return;
         const gone = e.ev === EV.dismiss && el ? composeDismiss(el, r) : null;

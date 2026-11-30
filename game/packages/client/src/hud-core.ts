@@ -254,6 +254,16 @@ export class HudCore {
     else if (!this.spellRecovery) this.lastCastAt = -9; // a weapon move also ends the last spell's fading title
   }
 
+  /** The middle of element id's socket on the view (HUD px), as the bar was last placed: where the infusion's rune lands. */
+  slotCentre(id: number): { x: number; y: number } {
+    const k = [...TOP, ...BOT].findIndex((el) => elementId(el) === id), row = k < TOP.length ? 0 : 1, col = row ? k - TOP.length : k;
+    const x0 = Math.round(CW / 2 - PW / 2 + 7), y0 = CH - PH - 1, L = this.layers.bar;
+    return { x: L.x + x0 + 3 + col * SLOT + (row ? STAG : 0) + (SLOT - 2) / 2, y: L.y + y0 + 3 + row * (RH + 3) + (RH - 1) / 2 };
+  }
+
+  /** Element id's socket flashes in its colour from t (sim seconds): the infusion's rune landing in it. */
+  flashSlot(id: number, t: number): void { this.unlockAt[id] = t; }
+
   /** Redraws the HUD for time t (sim seconds) and places it at the bottom of a view w x h art px. */
   draw(w: World, t: number, viewW: number, viewH: number): void {
     this.drawWave(w, t, viewW);
@@ -332,7 +342,7 @@ export class HudCore {
       const share = R > 0 ? runeRate(w, i, id, full) / R : 0; // ghosts and debt take all of it while owed
       this.pips(c, sx, sy + 11, v, max, ramp, t, share);
       // the tutorial just gave you this element: its socket flashes in its colour
-      const fresh = w.tut || w.battery ? t - this.unlockAt[id] : 9;
+      const fresh = w.tut || w.battery || w.inf ? t - this.unlockAt[id] : 9;
       if (fresh >= 0 && fresh < 1.2 && Math.floor(fresh * 8) % 2 === 0) {
         X.rect(c, sx - 1, sy - 1, SLOT, 1, ramp[1]); X.rect(c, sx - 1, sy + RH - 1, SLOT, 1, ramp[1]);
         X.rect(c, sx - 1, sy - 1, 1, RH, ramp[1]); X.rect(c, sx + SLOT - 2, sy - 1, 1, RH, ramp[1]);

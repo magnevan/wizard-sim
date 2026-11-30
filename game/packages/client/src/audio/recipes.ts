@@ -10,6 +10,7 @@
  */
 import { kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
+import { INF, realOf } from '../infusion-beats';
 
 export interface Layer {
   clip: string;
@@ -428,6 +429,24 @@ export const composeWellOverload = (stage: number): Plan => ({
 });
 
 /** The well bursting as it gives out: a deep boom, a thunder crack and arcs snapping off. */
+/** The infusion's generated takes (tools/sfx/infusion-1.json; dev server only: audio/infusion-clips.ts loads them from .reference): beat, number of takes. */
+export const INFUSION_CLIPS: readonly (readonly [string, number])[] = [['rise', 3], ['spiral', 3], ['charge', 3], ['release', 3], ['land', 2], ['rune', 3]];
+
+/**
+ * The infusion, beat by beat (infusion-beats.ts), `delay` s after the event (the local wizard's turn in the stagger): the
+ * ball rising out of the source, its spiral in, the catch and the hum while it's held, the release, the landing, and the
+ * rune reaching its socket. One take of each at random, until the user picks.
+ */
+export function composeInfusion(r: Rand, delay = 0): Plan {
+  const take = (beat: string) => { const n = INFUSION_CLIPS.find(([b]) => b === beat)?.[1] ?? 1; return `gen-inf-${beat}-${1 + Math.floor(r() * n)}`; };
+  const at = (beat: number) => delay + realOf(beat);
+  const L = (beat: string, gain: number, when: number): Layer => ({ clip: take(beat), gain, rate: 1, at: Math.max(0, when), attack: 0.005, hold: 0, release: 0.08 });
+  return {
+    name: 'infusion', wet: 0.3,
+    layers: [L('rise', 0.75, at(0)), L('spiral', 0.8, at(INF.hang)), L('charge', 0.85, at(INF.catch) - 0.05), L('release', 1, at(INF.release) - 0.03), L('land', 0.7, at(INF.land)), L('rune', 0.7, at(INF.rune + INF.runeFly))],
+  };
+}
+
 export const composeWellBurst = (): Plan => many('well:burst', 0.25, ['boom-2', 1, 0.8], ['y-sub', 0.9], ['thunder-crack', 0.7, 1, 0.02], ['y-zap-1', 0.6, 0.8, 0.05], ['y-zap-3', 0.5, 0.7, 0.14]);
 export const composeBurning = (): Plan => { const k = kitOf('fire')?.status; return k ? kitPlan('kit:burn', k, Math.random) : burningPlan(); };
 const burningPlan = (): Plan => ({ name: 'burn', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.5, rate: 1.1, at: 0, attack: 0.15, hold: 0, release: 0.25, loop: true }] });

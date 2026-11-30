@@ -69,7 +69,15 @@ Questions: `r2-pick` which goes into the infirmary first, `r2-length` whether th
 - `r2-length` fine. `r2-flavour` motes are enough: different motes per element can be tried, but colour alone is reasonably fine.
 - The sound is "terrible": the synthesised placeholders are out, and the infusion's sound is a later pass (the [sound direction](../presentation/sound.md)).
 
+## Built in the game (2026-11-30)
+
+The user: drop the tether, build Combined, then its sound with ElevenLabs.
+
+- **The page** dropped Combined's tether: the ball rises out of the crystal, hangs a beat and spirals straight in.
+- **The game** plays it when the infirmary's well is freed (the sim's burst with `EV.infuse`, already one for the whole party): `client/src/view3d/fx/infusion.ts`, hosted by `spells3d.ts` like the other effects. Every piece is a pure function of the time since the event (the ball's path, its trail sampled from that path, one particle batch of seven groups, the runes, sigil, ring and pillar), so rollback and frozen frames redraw it; records are keyed by tick and cut back on rewind. Each active seat plays its own, 0.3 s after the one before. The wizard is lifted, leans back at the catch, the release and the landing, plays the model's own `gather` then `self` clips, and flashes white at the release (`bodies.ts`, its `fx` hook). The local seat's view jolts at the release (`spells3d.ts` render). The HUD's mote flies from the chest to the Life socket, which flashes as it lands (`hud3d.ts`; `HudCore.slotCentre` and `flashSlot`). The game has no bloom, so the glow is HDR values under ACES tone mapping and a soft halo round the wizard.
+- **Sound:** 17 takes from ElevenLabs on the approved descriptions (`tools/sfx/infusion-1.json`: rise, spiral, charge, release, land, rune), one of each at random in `audio/recipes.ts` `composeInfusion`, timed by `client/src/infusion-beats.ts` (shared with the picture). The free plan's clips stay in `.reference`, so only the dev server plays them (`audio/infusion-clips.ts`).
+
 ## Next
 
-1. Build Combined in the 3D game for the infirmary's Life: the effects in the 3D renderer (`client/src/view3d/fx/`), the hitstop and recoil on the client only, the HUD mote in the HUD, triggered when the well is freed.
-2. Its sound, after that.
+1. The user listens and picks a take per beat (they're random now) or asks for new ones.
+2. The infusion's look per element when another unlock uses it (the battery's Fire is the pixel game's own effect today).

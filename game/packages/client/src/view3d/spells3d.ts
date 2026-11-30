@@ -18,6 +18,7 @@ import { EarthFx } from './fx/earth';
 import { FireFloor, FireSpray, type FireSheets } from './fx/fire';
 import { SurfGrid, sprays } from './fx/from-sim';
 import { SpellLights } from './fx/lights';
+import { Infusion } from './fx/infusion';
 import { FxStage } from './fx/stage';
 import { Standins } from './fx/standins';
 import { BodyStatuses } from './fx/statuses';
@@ -59,6 +60,12 @@ export class Spells3D {
   readonly earth: EarthFx;
   /** What hangs off bodies with a status (fx/statuses.ts): flames, frost glints, sparks, drips. */
   readonly statuses: BodyStatuses;
+  /** A party gaining an element: the ball of its light into each wizard (fx/infusion.ts). */
+  readonly infusion: Infusion;
+  /** The effect time and local seat of the last frame, for the infusion's jolt at render. */
+  private infAt = 0;
+  private infSeat = -1;
+  private infJolt = new THREE.Vector3();
 
   /** `heightAt(x, z)`: the scene's ground height (u) at scene point x, z. */
   constructor(world: THREE.Scene, private heightAt: (x: number, z: number) => number) {
@@ -76,6 +83,8 @@ export class Spells3D {
     this.stage.scene.add(this.earth.group);
     this.statuses = new BodyStatuses((x, z) => this.simHeight(x, z));
     this.stage.scene.add(this.statuses.group);
+    this.infusion = new Infusion((x, z) => this.simHeight(x, z));
+    this.stage.scene.add(this.infusion.group);
   }
 
   /** The floor's height (u) under sim point (x, z); 0 off the scene. */
@@ -108,16 +117,17 @@ export class Spells3D {
     if (!this.standins.drawArcane) this.arcane.update(w, w.clock[0] / 60, null);
     this.cold.afterStep(w);
     this.earth.afterStep(w);
+    this.infusion.afterStep(w);
     if (!this.spraysBy.length) return;
     const t = w.clock[0] / 60, all = sprays(w);
     for (let s = 0; s < MAX_SEATS; s++) this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), null);
   }
 
   /** After a replayed step (rollback): its events, once each. */
-  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.earth.afterStep(w); }
+  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.earth.afterStep(w); this.infusion.afterStep(w); }
 
   /** A rewind put the world back to its tick: what came after is dropped (the replay brings it back). */
-  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.earth.rewind(w); }
+  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.earth.rewind(w); this.infusion.rewind(w.clock[0]); }
 
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
@@ -142,6 +152,8 @@ export class Spells3D {
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
     if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }
     this.statuses.update(w, t, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights);
+    this.infAt = t + (o.alpha ?? 0) / 60; this.infSeat = o.localSeat ?? -1;
+    this.infusion.update(w, this.infAt, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights, this.fxCam);
     this.standins.draw(w, { t, alpha: o.alpha ?? 0, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, bodyAt: o.bodyAt });
     this.lights.end();
   }
@@ -155,7 +167,10 @@ export class Spells3D {
   /** The world and the effects, tone-mapped to the screen (or into `box` of it: FxStage.render). */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }): void {
     // a rock's impact jolts the view for a moment (fx/earth-impact.ts shake), then the camera is put back
-    const jolt = this.standins.drawEarth ? null : this.earth.shake(this.shakeAt);
+    let jolt = this.standins.drawEarth ? null : this.earth.shake(this.shakeAt);
+    // the infusion's release jolts the receiver's view a little (fx/infusion.ts)
+    const inf = this.infSeat >= 0 ? this.infusion.shake(this.infSeat, this.infAt, this.infJolt) : null;
+    if (inf) jolt = jolt ? jolt.clone().add(inf) : inf;
     if (jolt) cam.position.add(jolt);
     this.syncCam(cam);
     this.stage.render(renderer, world, cam, box, this.fxCam);
@@ -163,7 +178,7 @@ export class Spells3D {
   }
 
   /** Forget every remembered event (a lab drawing another world with the same effects). */
-  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.earth.reset(); }
+  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.earth.reset(); this.infusion.reset(); }
 
   private groundUnder(w: World, s: number): number { return this.simHeight(w.bodies.x[s], w.bodies.y[s]); }
 }

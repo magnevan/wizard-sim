@@ -110,8 +110,9 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKVary: [0.35, { min: 0, max: 0.9, help: 'how much one bolt is dimmer than another' }],
   uKSpot: [1, { min: 0, max: 3, help: 'how far each bolt\'s ends stray on the staff and on the body' }],
   uKChain: [0.8, { min: 0, max: 1, help: 'chain hops (body to body): brightness against the bolt from the staff (each a single plain link)' }],
-  uKStun: [8, { min: 1, max: 30, step: 0.5, help: 'Stunned and Shock: new arcs a second' }],
-  uKStunFade: [0.2, { min: 0.02, max: 1, step: 0.01, help: 'Stunned and Shock: seconds an arc takes to fade' }],
+  uKStun: [6, { min: 1, max: 30, step: 0.5, help: 'Stunned and Shock: new arcs a second (was 8)' }],
+  uKStunFade: [0.4, { min: 0.02, max: 1.5, step: 0.01, help: 'Stunned and Shock: seconds an arc takes to fade (was 0.2: they now strike and fade as the arc\'s bolts do)' }],
+  uKStunAir: [1, { min: 0, max: 2.5, help: 'Stunned: the pocket of charged air round a stunned body' }],
 });
 const KS = knobUniforms('3d.lightning.scorch', {
   uKLife: [1, { min: 0.2, max: 3, help: 'how long the scorch star stays (×3.2 s)' }],
@@ -433,7 +434,7 @@ export class LightningFx {
         else {
           // Discharge's and the fork's bolts go off a little apart, not on one frame
           const k = fadeOf(age - K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), snapFade) * (1 - K.k.uKVary.v * hash(r.seed * 3.7));
-          if (k > 0) { one(r.seed * 1.7, k); if (r.fromStaff && age < 0.08) B.dot(a, 0.16, 1.2); }
+          if (k > 0) { one(r.seed * 1.7, k); if (r.fromStaff && k >= 1) B.dot(a, 0.22 * K.k.uKImpact.v, 1.4); }   // the fork: a flash at the staff as it fires
           const [a1, b1] = ends(r.seed * 1.7);
           this.air(a1, b1, r.n, r.seed * 1.7, age - K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), true);
         }
@@ -446,17 +447,25 @@ export class LightningFx {
         const k = fadeOf(age, snapFade * 1.4, K.k.uKHold.v * 2), gy = g(r.x, r.y);
         if (k > 0) {
           const top: V3 = [r.x + 0.3 * (hash(r.seed) - 0.5), gy + SKY, r.y - 0.3], foot: V3 = [r.x, gy, r.y];
-          const pts = channel(top, foot, r.seed, 14, 0.05 * K.k.uKJag.v);
-          B.line(pts, 0.11 + 0.025 * r.n, 1.1 * k);
+          const pts = channel(top, foot, r.seed, 14, 0.05 * K.k.uKJag.v), imp = K.k.uKImpact.v, full = k >= 1;
+          // the strike: wider and brighter while it lands (impact), like the arc's
+          B.line(pts, (0.11 + 0.025 * r.n) * (full ? 1 + 0.4 * imp : 1), 1.1 * k * (full ? 1 + 0.6 * imp : 1));
+          // sometimes a second streak beside it, as the arc's twin (likelier with runes)
+          if (hash(r.seed + 41) < K.k.uKTwin.v * (0.35 + 0.12 * r.n)) {
+            const ox = (hash(r.seed + 42) - 0.5) * 1.2, oz = (hash(r.seed + 43) - 0.5) * 0.8;
+            B.line(channel([top[0] + ox, top[1], top[2] + oz], [foot[0] + ox * 0.15, foot[1] + 1.5, foot[2] + oz * 0.15], r.seed + 44, 12, 0.06 * K.k.uKJag.v), 0.06 + 0.015 * r.n, 0.75 * k);
+          }
           for (let j = 0; j < Math.round((3 + r.n) * K.k.uKBranches.v); j++) {   // branches off its lower half
             const i = Math.floor(pts.length * (0.35 + 0.55 * hash(r.seed + j * 5.1))), p = pts[i], h = r.seed + j * 11.3;
             const q: V3 = [p[0] + (hash(h) - 0.5) * 3, Math.max(gy, p[1] - 1 - 2 * hash(h + 1)), p[2] + (hash(h + 2) - 0.5) * 3];
             B.line(channel(p, q, h, 3, 0.2 * K.k.uKJag.v), 0.04, 0.7 * k);
           }
-          if (age < 0.16) B.dot([r.x, gy + 0.3, r.y], 0.7 * (1 - age / 0.16) + 0.2, 1.4);
+          if (full) B.dot([r.x, gy + 0.3, r.y], (0.3 + 0.05 * r.n) * imp, 1.6);   // (its glow reaches four times this)
           this.sparks([r.x, gy + 0.1, r.y], r.seed, k, 8, 1.1);
-          lights?.add(r.x, gy + 2, r.y, 0xc8b8ff, 14 * k, 12);
+          lights?.add(r.x, gy + 2, r.y, 0xc8b8ff, (full ? 14 + 10 * imp : 14) * k, 12);
         }
+        // the air it leaves: a column of charged air up its path and a big pocket where it landed
+        this.air([r.x + 0.3 * (hash(r.seed) - 0.5), gy + 6, r.y - 0.15], [r.x, gy + 0.6, r.y], r.n, r.seed, age, true, 2);
         if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, 1.3 + 0.15 * r.n, age / scorchLife, r.seed);
       } else if (r.kind === 'discharge') {
         // the flash at the caster and short bolts crackling out over the floor round them (the bolts to bodies are zaps)
@@ -475,8 +484,12 @@ export class LightningFx {
       } else if (r.kind === 'shock' && age < L.shock + stunFade) {
         // Shock on yourself: arcs fired over the caster for a moment, each still, fading
         const [bx, by] = bodyAt(r.who), gy = g(bx, by), h = bodyHeight(w, r.who), rad = Math.max(0.3, w.bodies.r[r.who]);
-        for (let j = 0; j < 2 + r.n; j++) volley(t, t0, t0 + L.shock, stunRate, stunFade, (_b, n) => this.crawl(bx, gy, by, h, rad, r.seed * 3 + j * 17 + n * 53, fadeOf(t - _b, stunFade), j % 2 === 0));
-        if (age < L.shock) lights?.add(bx, gy + h * 0.6, by, 0xc8b8ff, 4 * (1 - age / L.shock), 4);
+        for (let j = 0; j < 2 + r.n; j++) volley(t, t0, t0 + L.shock, stunRate, stunFade, (_b, n) => this.crawl(bx, gy, by, h, rad, r.seed * 3 + j * 17 + n * 53, fadeOf(t - _b, stunFade), j % 2 === 0, 1.5));
+        // the zap: a flash on the caster as it goes off, then a pocket of charged air round them (pick 4: zapped)
+        if (age < K.k.uKHold.v) B.dot([bx, gy + h * 0.6, by], (0.16 + 0.03 * r.n) * K.k.uKImpact.v, 1.5);
+        const hl = K.k.uKHazeLife.v;
+        if (age < hl) { const f = 1 - age / hl; B.dot([bx, gy + h * 0.55, by], -(0.7 + 0.3 * (1 - f)) * K.k.uKHazeWidth.v * (0.9 + 0.1 * r.n), 0.8 * K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3)); }
+        if (age < L.shock) lights?.add(bx, gy + h * 0.6, by, 0xc8b8ff, (age < K.k.uKHold.v ? 10 : 4) * (1 - age / L.shock), 4);
       }
     }
     // Stunned: small arcs fired over each stunned body and down to the floor, each still, fading
@@ -484,7 +497,9 @@ export class LightningFx {
     for (let i = 0; i < b.kind.length; i++) {
       if (!b.kind[i] || b.hp[i] <= 0 || b.stun[i] <= 0) continue;
       const [bx, by] = bodyAt(i), gy = g(bx, by), h = bodyHeight(w, i), rad = Math.max(0.3, b.r[i]);
-      for (let j = 0; j < 1; j++) volley(t + j * 0.37 / stunRate, -Infinity, Infinity, stunRate, stunFade, (_b, n) => this.crawl(bx, gy, by, h, rad, i * 31 + j * 7 + n * 53, 0.8 * fadeOf(t + j * 0.37 / stunRate - _b, stunFade), j === 0));
+      volley(t, -Infinity, Infinity, stunRate, stunFade, (_b, n) => this.crawl(bx, gy, by, h, rad, i * 31 + n * 53, 0.9 * fadeOf(t - _b, stunFade), hash(i + n * 0.37) < 0.5, 1.25));
+      // a faint pocket of charged air round a stunned body, breathing slowly (the veins texture drifts through it)
+      B.dot([bx, gy + h * 0.5, by], -(0.55 + 0.05 * Math.sin(t * 5 + i)) * K.k.uKHazeWidth.v, 0.35 * K.k.uKHaze.v * K.k.uKStunAir.v);
     }
     for (let i = sc; i < this.scorch.length; i++) this.scorch[i].mesh.visible = false;
     B.end();
@@ -569,7 +584,7 @@ export class LightningFx {
    * bolt's path that outlives the bolt (`haze`, `hazeLife`), and after some hits a few hair-thin filaments hanging in the
    * air round what was hit, drifting up and fading. `age` is seconds since the bolt fired.
    */
-  private air(a: V3, b: V3, n: number, seed: number, age: number, hit: boolean): void {
+  private air(a: V3, b: V3, n: number, seed: number, age: number, hit: boolean, pocket = 1): void {
     const life = K.k.uKHazeLife.v;
     if (age < 0 || age >= life) return;
     const f = 1 - age / life, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -578,7 +593,7 @@ export class LightningFx {
     const hz = K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3), wd = K.k.uKHazeWidth.v;
     this.bolts.line(pts, -(0.4 + 0.08 * Math.min(n, 4)) * wd, 0.7 * hz);
     // a pocket of charged air round what it hit, swelling a little as it fades (lightning-3 ionised 1)
-    if (hit) this.bolts.dot(b, -(0.6 + 0.4 * (1 - f) + 0.1 * Math.min(n, 4)) * wd, 0.9 * hz);
+    if (hit) this.bolts.dot(b, -(0.6 + 0.4 * (1 - f) + 0.1 * Math.min(n, 4)) * wd * pocket, 0.9 * hz);
     if (!hit || hash(seed * 0.71) > 0.8 * K.k.uKFilaments.v) return;
     for (let j = 0; j < 4; j++) {
       const h = seed * 1.9 + j * 31.1, th = hash(h) * Math.PI * 2, r = 0.25 + 0.45 * hash(h + 1);
@@ -611,11 +626,12 @@ export class LightningFx {
   }
 
   /** A small arc over a body: from one point on it to another, or down to the floor beside it. */
-  private crawl(x: number, gy: number, y: number, h: number, rad: number, seed: number, k: number, toFloor: boolean): void {
+  private crawl(x: number, gy: number, y: number, h: number, rad: number, seed: number, k: number, toFloor: boolean, bold = 1): void {
     const at = (s: number, hy: number, out: number): V3 => { const a = hash(s) * Math.PI * 2; return [x + Math.cos(a) * rad * out, gy + hy, y + Math.sin(a) * rad * out]; };
     const p = at(seed, h * (0.3 + 0.6 * hash(seed + 1)), 0.8);
     const q = toFloor ? at(seed + 5, 0.02, 1.4 + 0.6 * hash(seed + 6)) : at(seed + 9, h * (0.2 + 0.6 * hash(seed + 2)), 0.8);
-    this.bolts.line(jt(p, q, seed, 0.3, 0.1), 0.022, 0.85 * k);
+    this.bolts.line(jt(p, q, seed, 0.3, 0.1), 0.022 * bold, 0.85 * k);
+    if (k >= 1) this.bolts.dot(q, 0.05 * bold, 1.2);   // a spark where it lands, as it fires
   }
 
   private scorchAt(i: number, x: number, y: number, r: number, age: number, seed: number, strength = 1): void {

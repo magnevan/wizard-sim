@@ -22,7 +22,7 @@ Code rules from the 2026-11-12 audit (each one caught a real bug):
 - **Credit:** every `ignite` / hit names its real source (the caster or attacker), never `b.burnSrc[target]`.
 - **Removing or renaming a config field:** grep its dotted id in `tuning.ts` HELP and in the client (a test covers the tuning part).
 - **Client async:** after every `await` in `net/` and in asset loads, re-check that the match, session or load ticket is still current before acting; every `bus.on` is unsubscribed or gated on "still current". Each reset path bumps the ticket.
-- **Art helpers:** before adding a helper or palette to `art/*`, grep `art/kit.ts`, `art/px.ts` and `art/util.ts`; one definition each. Imports go at the top, one line per module.
+- **Art helpers:** before adding a helper or palette to `art/*`, grep `art/px.ts` and `art/util.ts`; one definition each. Imports go at the top, one line per module.
 - **Tests:** fuzz and property tests collect failures and assert once, and stay under 5 s alone, so full runs don't time out under load. When a timing-sensitive check fails (`check:net`), run it on the base commit before calling it a regression, and say so.
 - **Docblocks** sit on the declaration they describe; never two `/** */` blocks in a row.
 - Prefer porting from `prototypes/01-skeleton` (input buffer, gamepad, flow fields, wave director) over rewriting, but convert its object state to typed arrays as you port.

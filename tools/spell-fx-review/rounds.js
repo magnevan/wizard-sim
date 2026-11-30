@@ -1321,4 +1321,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Shard stream',
   },
+  {
+    id: 'ice-6',
+    group: 'Ice',
+    topic: 'Ring and burst',
+    tab: 'first pass',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Ice ring and Ice burst: spikes out of the paving, shattering into chips',
+    lead: 'From my picks on ice-1 (you hadn’t rated these): the ring is picture 2 on the ring sheet (spikes racing outward in rings), the burst picture 4 on the burst sheet (a wedge of spikes, so it reads as a slice of the ring). The spikes are lit, shadow-casting ice: faceted, deep teal to white, with a bright edge. My first try packed the ring into one dense field; it read like Caltrops, so the rows now stand apart. Try it live in the Studio (cast3d.html?studio=1&spell=ice,ice,ice/area, or /weapon for the burst). Knobs, 3d.ice.spikes: height (how tall), density (how close they stand), chips (the glassy chips when they shatter), frost (the frosted, cracked floor), puff (cold breath where each spike breaks the paving), rim (the bright glassy edge).',
+    items: [
+      { id: 'ring', title: 'Ice ring, at 3 and 5 Ice', text: 'Spikes burst up in rows that race outward from you, tallest and thickest close by, smaller toward the edge. They stand about half a second, then shatter from the inside out into glassy chips and a little glitter. The floor they crossed is left frosted and cracked, then turns to a damp patch that dries by about 2.5 s. At 5 Ice the rows reach the goblins.', vid: ['i6-ring3-16.mp4', 'i6-ring5-16.mp4'], img: ['ice-ring-impale-1.jpg'], ask: 'Build from it?' },
+      { id: 'burst', title: 'Ice burst (Shift+LMB), 3 Ice', text: 'The same spikes in your aimed wedge, small at your feet and growing toward the far end where they strike the goblins, then shattering and leaving the same frost.', vid: ['i6-burst3-16.mp4'], img: ['ice-shards-burst-1.jpg'], ask: 'Build from it?' },
+    ],
+    general: 'Anything else about the Ice ring and burst',
+  },
 ];

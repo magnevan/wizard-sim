@@ -144,11 +144,14 @@ export function mountStudio(host: StudioHost): Studio {
   // ---- cast (live: the cast runs again to the moment shown) ----------------------------------------------------------
   const castBox = el('div');
   const CASTS: [string, string][] = [['force', 'Force (spray, beam, missile)'], ['tap', 'Force, tapped'], ['area', 'Area (ring)'], ['place', 'Place'], ['self', 'Self'], ['weapon', 'Weapon / burst'], ['drag', 'Place, dragged']];
-  const parse = (src: string): { runes: string[]; cast: string } | null => {
-    const m = /^([a-z+, ]*)\/([a-z]+)$/.exec(src);
-    return m ? { runes: m[1].split(/[+, ]/).filter(Boolean), cast: m[2] } : null;
+  // a recipe: runes, /cast, and optionally @x,y, where the cast aims (the user: "can we make it so that I can pick a
+  // targeting position? Default aim is a bit close"); the rune and cast buttons keep the aim
+  const parse = (src: string): { runes: string[]; cast: string; aim: string } | null => {
+    const m = /^([a-z+, ]*)\/([a-z]+)(?:@(-?[\d.]+,-?[\d.]+))?$/.exec(src);
+    return m ? { runes: m[1].split(/[+, ]/).filter(Boolean), cast: m[2], aim: m[3] ?? '' } : null;
   };
-  let pick = parse(host.context('spell') ?? 'water,water,water/force') ?? { runes: ['water', 'water', 'water'], cast: 'force' };
+  let pick = parse(host.context('spell') ?? 'water,water,water/force') ?? { runes: ['water', 'water', 'water'], cast: 'force', aim: '' };
+  const recipe = (cast = pick.cast): string => `${pick.runes.join(',')}/${cast}${pick.aim ? '@' + pick.aim : ''}`;
   const recipeIn = el('input', { type: 'text', title: 'the recipe: runes, then /cast; Enter casts it (also takes the lab\'s longer forms: @x,y aims, ; a sequence)' });
   recipeIn.classList.add('grow');
   const castMsg = el('span', { cls: 'muted' });
@@ -170,21 +173,33 @@ export function mountStudio(host: StudioHost): Studio {
     }));
   presetSel.onchange = () => { if (presetSel.value) castIt(presetSel.value); presetSel.value = ''; };
   function buildCast(): void {
-    const src = `${pick.runes.join(',')}/${pick.cast}`;
+    const src = recipe();
     recipeIn.value = host.context('spell') ?? src;
     const runes = el('div', { cls: 'row' }, el('span', { cls: 'muted', textContent: 'runes' }),
-      ...(pick.runes.length ? pick.runes.map((r, i) => btn(`${r} ×`, () => { pick.runes.splice(i, 1); castIt(`${pick.runes.join(',')}/${pick.cast}`); }, 'remove this rune')) : [el('span', { cls: 'warn', textContent: 'none' })]),
+      ...(pick.runes.length ? pick.runes.map((r, i) => btn(`${r} ×`, () => { pick.runes.splice(i, 1); castIt(recipe()); }, 'remove this rune')) : [el('span', { cls: 'warn', textContent: 'none' })]),
       btn('clear', () => { pick.runes = []; buildCast(); castMsg.textContent = 'now add runes'; castMsg.className = 'muted'; }, 'start a new set of runes'));
     const add = el('div', { cls: 'row' }, el('span', { cls: 'muted', textContent: 'add' }),
-      ...host.elements.map((e) => btn(e, () => { if (pick.runes.length >= 5) pick.runes.shift(); pick.runes.push(e); castIt(`${pick.runes.join(',')}/${pick.cast}`); }, `add ${e} (five at most: the oldest goes)`)));
+      ...host.elements.map((e) => btn(e, () => { if (pick.runes.length >= 5) pick.runes.shift(); pick.runes.push(e); castIt(recipe()); }, `add ${e} (five at most: the oldest goes)`)));
     const casts = el('div', { cls: 'row' }, ...CASTS.map(([c, label]) => {
-      const b = btn(c, () => { pick.cast = c; castIt(`${pick.runes.join(',')}/${c}`); }, label);
+      const b = btn(c, () => { pick.cast = c; castIt(recipe(c)); }, label);
       b.classList.toggle('on', c === pick.cast);
       return b;
     }));
     const sel = (key: string, opts: string[], dflt: string) => {
       const x = el('select', {}, ...opts.map((o) => el('option', { value: o, textContent: `${key} ${o}`, selected: (host.context(key) ?? dflt) === o })));
       x.onchange = () => live(key, x.value === dflt ? null : x.value);
+      return x;
+    };
+    // where the cast aims, as units straight out east from the caster (the recipe's @x,y is a world point: the caster
+    // stands at x -4, main.ts AT; the default aim, TARGET, is 5.5 out; the far scene's goblins stand 12 to 14 out)
+    const CASTER_X = -4;
+    const aimSel = () => {
+      const cur = pick.aim ? String(Math.round((Number(pick.aim.split(',')[0]) - CASTER_X) * 10) / 10) : '';
+      const opts = ['', '3', '5.5', '8', '10', '12', '14'];
+      if (cur && !opts.includes(cur)) opts.push(cur);
+      const x = el('select', { title: 'where the cast aims: units straight out from the caster (default 5.5; the far scene\'s goblins are 12 to 14 out). Any point: type @x,y in the recipe (world units; the caster stands at -4,0)' },
+        ...opts.map((o) => el('option', { value: o, textContent: o ? `aim ${o} u` : 'aim default', selected: o === cur })));
+      x.onchange = () => { pick.aim = x.value ? `${Number(x.value) + CASTER_X},0` : ''; castIt(recipe()); };
       return x;
     };
     const flag = (key: string, label: string, title: string) => {
@@ -195,7 +210,7 @@ export function mountStudio(host: StudioHost): Studio {
     castBox.replaceChildren(
       runes, add, casts,
       el('div', { cls: 'row' }, presetSel, recipeIn, btn('cast', () => castIt(recipeIn.value.trim()))), castMsg,
-      el('div', { cls: 'row' }, sel('scene', ['crowd', 'sparse', 'far', 'empty', 'attack'], 'crowd'), sel('view', ['8', '12', '14', '16', '22', '26', '30'], '16')),
+      el('div', { cls: 'row' }, sel('scene', ['crowd', 'sparse', 'far', 'empty', 'attack'], 'crowd'), sel('view', ['8', '12', '14', '16', '22', '26', '30'], '16'), aimSel()),
       el('div', { cls: 'row' }, flag('sweep', 'sweep', 'the aim swings either way after the cast'), flag('move', 'move', 'the caster walks east'), flag('hit', 'hit shapes', 'the sim\'s hit shapes as white dots'), flag('undying', 'undying', 'the goblins never die')),
     );
   }

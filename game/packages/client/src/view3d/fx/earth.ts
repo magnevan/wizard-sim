@@ -55,8 +55,8 @@ uniform vec3 uHead; uniform vec2 uDir; uniform float uLen, uR, uSpeed, uSince, u
 void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   float s = q.x * uLen, th = q.y * 6.2832;
   float a = (s / max(uSpeed, 0.1) + uSince) / uLife;
-  // the tail thins out and wears away over its back half, so it trails off (the user, round 6: it ended "too abruptly,
-  // looks more like a flag hanging off than a trail")
+  // the tail thins out and wears away over its back half, so it trails off instead of
+  // ending like a flag
   age = max(clamp(a, 0.0, 1.0), smoothstep(0.45, 1.0, q.x) * 0.95);
   vec3 d = vec3(uDir.x, 0.0, uDir.y), side = vec3(-uDir.y, 0.0, uDir.x), up = vec3(0.0, 1.0, 0.0);
   float k = clamp(a, 0.0, 1.0);

@@ -161,12 +161,11 @@ vec3 gasRamp(float h) {
 vec2 gC; float gRf, gW, gH, gQ, gSpin, gHot;
 // the angle a minus b, wrapped to -π..π
 float angD(float a, float b) { return atan(sin(a - b), cos(a - b)); }
-// the opening burst (the user, take 4: "an initial burst effect emanating from the character"): a flattened shell of
+// the opening burst: a flattened shell of
 // the same gas thrown out from the feet (a ring) or the hands (a burst, forward only), gone in a fifth of a second
 float burstBase(vec3 p) {
-  // it runs the cast's full length (the user, take 6: "it should race out the full length of the effect") just ahead of
-  // the wave, on the wave's own curve (take 7: "it looked good when it was just slightly ahead"; on a fixed schedule it
-  // raced far ahead of a big ring): the front's curve played a little faster, plus a margin, out to the reach
+  // it runs the cast's full length just ahead of the wave, on the wave's own curve (on a fixed schedule it races far
+  // ahead of a big ring): the front's curve played a little faster, plus a margin, out to the reach
   float a = uAge, Tb = ${FIRE_WAVE.burstLead.toFixed(3)} * uTr, qb = a / Tb;
   if (qb > 1.15) return -1.0;
   vec2 f = vec2(cos(uFace), sin(uFace));
@@ -185,8 +184,7 @@ float burstBase(vec3 p) {
   // thin enough that the noise tears it into tongues, so it reads as fire, not a halo
   return s * 0.95 - 1.4 * smoothstep(0.7, 1.12, qb);
 }
-// fires spitting out of the front (the user, take 4: "individual fires that spit alongside the wave, slightly in front
-// of it, and reaching out a bit beyond the wave"): the arc is cut into cells about a unit wide; some cells throw a
+// fires spitting out of the front, reaching a bit beyond the wave: the arc is cut into cells about a unit wide; some cells throw a
 // tongue of the same gas out past the front at their own moment, arcing up and burning out. Only a sample's own cell
 // and its neighbours are looked at, so their number costs nothing.
 float spitBase(float r, float th, float y) {

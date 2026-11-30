@@ -219,8 +219,7 @@ ${HASH}
 ${NOISE}
 in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
 in vec3 vWp, vDir;
-// the ionised air's texture (the user: "it's a very smooth gradient now, and it would be interesting to try a different
-// texture"): in world space, so it doesn't seam where the path's pieces meet; drifting slowly
+// the ionised air's texture, not a smooth gradient: in world space, so it doesn't seam where the path's pieces meet; drifting slowly
 float hazeTex(float m) {
   vec3 q = vWp * uKHazeScale;
   float n = 1.0;

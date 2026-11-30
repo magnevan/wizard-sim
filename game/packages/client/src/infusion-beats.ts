@@ -8,10 +8,14 @@
 export const INF = {
   /** Each seat's infusion starts this long after the one before (the user, q-3-coop). */
   stagger: 0.3,
-  /** The ball rises out of the source, hangs, spirals in to the catch; the wizard lifts, releases it, lands; the rune leaves for its socket. */
-  rise: 0.5, hang: 0.75, catch: 1.85, release: 3.15, land: 3.4, rune: 4.1, runeFly: 0.6, end: 5.6,
+  /**
+   * The ball rises out of the source, hangs, spirals in to the catch; the wizard lifts, releases it, lands; the rune leaves for its socket.
+   * The hold (catch to release) is 1.08 s of real time with the slow-mo: the chosen core sound's build to its burst (take 2, the user,
+   * 2026-11-30: "the wizard floats for a while before the sound starts").
+   */
+  rise: 0.5, hang: 0.75, catch: 1.85, release: 2.69, land: 2.94, rune: 3.64, runeFly: 0.6, end: 5.14,
   /** The slow-mo before the release: from this beat at this rate; then the hitstop (real s) at the release. */
-  slowFrom: 3.02, slowRate: 0.35, stop: 0.09,
+  slowFrom: 2.56, slowRate: 0.35, stop: 0.09,
   /** The source's light above its foot: the well's crystal, its core 1.26 to 2.96 m up the model (kit.json), 1/0.6 u a metre. */
   crystal: 3.5,
   hover: 1.3, chest: 1.75, lift: 1.0, laps: 2, rIn: 0.3,

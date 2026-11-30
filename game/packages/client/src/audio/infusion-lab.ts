@@ -16,12 +16,11 @@ import { CENTRE } from './variation';
 const ABOUT: Readonly<Record<string, string>> = {
   rise: 'The ball lifting out of the crystal: a soft rising shimmer of chimes and airy glass.',
   spiral: 'Its flight in, circling the wizard twice: an airy whoosh sweeping round, rising in pitch.',
-  charge: 'The catch and the hold: a soft thump, then a warm hum that rises and brightens.',
-  release: 'The release, a reward rather than an attack: a deep soft whump, a bloom of bell-like chimes, a fading shimmer.',
+  core: 'One sound from the catch to the level-up (tools/sfx/infusion-2.json): rising tension while the wizard lifts, then the burst, its climax placed on the release. Takes 1 and 2 an orchestral swell and riser, 3 and 4 a hum rising into a chord, 5 and 6 a charging orb.',
   land: 'Landing after the hover: a soft low thud with a puff of dust.',
   rune: 'The rune reaching its socket in the HUD: one clean glassy ping.',
 };
-const NAMES: Readonly<Record<string, string>> = { rise: 'Rise', spiral: 'Spiral', charge: 'Catch and charge', release: 'Release', land: 'Landing', rune: 'Rune in the HUD' };
+const NAMES: Readonly<Record<string, string>> = { rise: 'Rise', spiral: 'Spiral', core: 'Core: lift and level-up', land: 'Landing', rune: 'Rune in the HUD' };
 const MARKS = ['Right', 'Close', 'Wrong'];
 
 /** What the lab needs from the 3D view: play the infusion now at the well, and whether to keep replaying it. */

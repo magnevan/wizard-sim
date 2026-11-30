@@ -74,6 +74,8 @@ export const TUNING_HELP: Readonly<Record<string, string>> = {
   'shapes.streamPower': 'The Shard stream (Ice Force): its damage a second against a beam with the same runes. 1.7 = a stream that lands every shard deals what a two-rune beam does (an Ice is two runes).',
   'shapes.streamRate': 'Shards a second the Shard stream fires with one Ice. Each extra Ice fires faster (+70 % a rune), each shard a share as much lighter: the damage a second is set by streamPower.',
   'shapes.streamArc': 'The Shard stream: 1 = each shard arches out to the side and curves onto the cursor (meeting there), 0 = straight along your aim.',
+  'shapes.streamLandAlong': 'The Shard stream: how far (u) past the aim point each shard\'s landing point can scatter (never short of it, so what you aim at is hit); shards come down there and end (a body in the way is hit first).',
+  'shapes.streamLandAcross': 'The Shard stream: how far (u) each shard\'s landing point scatters across the aim, either side.',
   'shapes.streamArcRadius': 'The smallest radius (world units) an arcing shard of the Shard stream turns on (the front lanes); the lanes further round turn wider, up to 1.6 times it for the rear pair. It shrinks only where the cursor is too close to come round onto.',
   'shapes.streamArcOut': 'How far (world units) the rear lanes of the Shard stream float straight out before they turn; the lanes further forward float less, in proportion (0 = they turn at once).',
   'shapes.streamArcStart': 'How fast an arcing shard of the Shard stream floats out and turns, as a share of its full speed.',

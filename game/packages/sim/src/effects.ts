@@ -615,23 +615,33 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const a = face + spread * (2 * ((shot * 0.618034) % 1) - 1);
     const scale = (COMBAT.channelRate * SHAPES.streamPower * (follow ? follow.scale : 1)) / rate;
     const full = SHAPES.missileSpeed * SHAPES.iceFlight;
+    // Each shard comes down on the ground round the aim point and ends there (the user, 2026-11-30: "make the crystals
+    // roughly collide with the ground where you're [aiming] rather than continue on... it looks weird when they cross over
+    // each other"): its landing point is the aim, scattered up to streamLandAlong u past it and streamLandAcross u across
+    // it by a hash of the shot (pure, no rng; never short of the aim, so what you aim at is hit), and it steers onto that point (tickMissiles: PF.land ends it there).
+    const aimD = !from && !follow && src < MAX_SEATS ? streamAimD(w, src) : 6; // a turret, the Double or the Echo: a mid-range bow
+    const ax = cosTurns(a), ay = sinTurns(a);
+    const along = aimD + SHAPES.streamLandAlong * shotHash(shot, 3), across = SHAPES.streamLandAcross * (2 * shotHash(shot, 4) - 1);
+    const tx = x + ax * along - ay * across, ty = y + ay * along + ax * across;
     if (!SHAPES.streamArc) {
-      const m = spawnMissile(w, src, p, cosTurns(a), sinTurns(a), 2, scale, 0, 0, from?.x, from?.y);
-      if (m >= 0) { w.missiles.vx[m] = cosTurns(a) * full; w.missiles.vy[m] = sinTurns(a) * full; w.missiles.life[m] = T(SHAPES.streamRange / full); }
+      const m = spawnMissile(w, src, p, ax, ay, 2, scale, 0, 0, from?.x, from?.y);
+      if (m >= 0) {
+        const mm = w.missiles;
+        mm.vx[m] = ax * full; mm.vy[m] = ay * full; mm.life[m] = T(SHAPES.streamRange / full);
+        mm.tx[m] = tx; mm.ty[m] = ty; mm.arcL[m] = -1; mm.flags[m] |= PF.land;
+      }
       return;
     }
     // The arc: out from your side in the lane's direction (the outer lanes behind you), a float straight on, then a turn
     // of at least streamArcRadius round onto the cursor, then a race to it (tickMissiles: steerArc). The shards take
     // turns across 2, 4 or 6 lanes by the Ice in the spell.
-    const aimD = !from && !follow && src < MAX_SEATS ? streamAimD(w, src) : 6; // a turret, the Double or the Echo: a mid-range bow
     const lane = streamLane(spec.formN, streamLaneOf(spec.formN, shot), aimD), { out, radius } = lane, turn = lane.turn + SHAPES.streamArcJitter * (2 * shotHash(shot, 2) - 1);
-    const ax = cosTurns(a), ay = sinTurns(a), tx = x + ax * aimD, ty = y + ay * aimD;
     const hx = ax * cosTurns(turn) - ay * sinTurns(turn), hy = ax * sinTurns(turn) + ay * cosTurns(turn);
     const m = spawnMissile(w, src, p, hx, hy, 2, scale, 0, 0, from?.x, from?.y);
     if (m >= 0) {
       const mm = w.missiles, v0 = full * SHAPES.streamArcStart;
       mm.tx[m] = tx; mm.ty[m] = ty; mm.arcL[m] = out; mm.arcR[m] = arcRadius(mm.x[m], mm.y[m], hx, hy, tx, ty, out, radius);
-      mm.flags[m] |= PF.arc; mm.life[m] = T(SHAPES.streamRange / full + 2); // the float and the turn (behind you, for the outer lanes)
+      mm.flags[m] |= PF.arc | PF.land; mm.life[m] = T(SHAPES.streamRange / full + 2); // the float and the turn (behind you, for the outer lanes)
       mm.vx[m] = hx * v0; mm.vy[m] = hy * v0;
     }
     };
@@ -696,6 +706,12 @@ export function tickMissiles(w: World): void {
       continue;
     }
     let dead = out || --m.life[j] <= 0;
+    // A Shard stream shard lands on its landing point (tx, ty) once it's heading for it (done floating and turning) and has
+    // reached or passed it: it ends there on the ground instead of flying on through the others.
+    if (!dead && m.flags[j] & PF.land && (!(m.flags[j] & PF.arc) || m.arcL[j] < 0)) {
+      const ex = m.tx[j] - m.x[j], ey = m.ty[j] - m.y[j];
+      if (ex * m.vx[j] + ey * m.vy[j] <= 0 || len(ex, ey) < m.r[j]) dead = true;
+    }
     // A lens amplifies whatever passes through it, once.
     if (!(m.flags[j] & PF.lensed) && lensAt(w, m.x[j], m.y[j]) >= 0) { m.flags[j] |= PF.lensed; m.scale[j] *= STRUCT.lensMult; m.r[j] *= STRUCT.lensGrow; }
     // Rock and barriers stop shots (a barrier of Shield alone turns them back).

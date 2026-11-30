@@ -1306,4 +1306,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Shard stream',
   },
+  {
+    id: 'ice-5',
+    group: 'Ice',
+    topic: 'Stream',
+    tab: 'landing and carry',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Ice Shard stream: shards land at your aim point; the twinkles carry the shards’ momentum',
+    lead: 'You: “Can we make the crystals roughly collide with the ground where you’re rather than continue on? I still want to have the randomness in the movement, but it looks weird when they cross over each other”, and “Can we make the twinkles drift in the direction the shards went? … similar to how ash drifts with fire.” A rule change: shards no longer reach beyond your aim point. Each comes down on the ground just past it (scattered up to 0.8 u further and 0.45 u to the side, never short, so what you aim at is still hit) and ends there with its glitter; the paths keep their jitter. In the view they dip toward the floor over their last 2 u. Your tuned values are kept. New knobs, 3d.ice.mist: carry (how much of its shard’s speed each crystal keeps, and a puff a little: higher = they sweep further along the stream) and carryTime (seconds that drift takes to die down). The rest: 3d.ice.stream size, blur, tumble, flash, contrast, burst; 3d.ice.mist rate, puff, life, opacity, drift, crystals, sparkle.',
+    items: [
+      { id: 'land', title: 'Landing at the aim point, close', text: 'Shards come down on the goblins and the ground there; none fly on past.', vid: ['i5-land-close-9.mp4'], ask: 'Better?' },
+      { id: 'stream', title: '1, 3 and 5 Ice, then without the mist (no goblins)', text: 'Held, aim 12 u. Watch the twinkles glide on toward the goblins after their shard has gone.', vid: ['i5-stream1-18.mp4', 'i5-stream3-18.mp4', 'i5-stream5-18.mp4', 'i5-stream3-nomist-18.mp4'], ask: 'Closer to what you want?' },
+    ],
+    general: 'Anything else about the Shard stream',
+  },
 ];

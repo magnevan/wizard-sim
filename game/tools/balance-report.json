@@ -189,11 +189,11 @@
    "cast": "force",
    "runes": 2.01,
    "seconds": 2.93,
-   "damage": 70,
+   "damage": 66,
    "heal": 0,
-   "crowd": 70,
-   "dps": 24,
-   "perRune": 35
+   "crowd": 66,
+   "dps": 23,
+   "perRune": 33
   },
   {
    "title": "Arcane boulder",
@@ -544,7 +544,7 @@
     },
     {
      "spell": "Water spray",
-     "burst": 14.4,
+     "burst": 15.3,
      "sustained": null
     },
     {
@@ -635,7 +635,7 @@
     },
     {
      "spell": "Water spray",
-     "burst": 5.7,
+     "burst": 6,
      "sustained": null
     },
     {
@@ -726,7 +726,7 @@
     },
     {
      "spell": "Water spray",
-     "burst": 2.8,
+     "burst": 3,
      "sustained": null
     },
     {
@@ -817,7 +817,7 @@
     },
     {
      "spell": "Water spray",
-     "burst": 3.8,
+     "burst": 4,
      "sustained": null
     },
     {
@@ -908,7 +908,7 @@
     },
     {
      "spell": "Water spray",
-     "burst": 2.5,
+     "burst": 2.7,
      "sustained": null
     },
     {

@@ -1,7 +1,6 @@
 /**
  * Chilled and Frozen on a body, and Chill's flare on its caster (Cold, Self), as gas like burning (body-burn.ts), in
- * frost: the Cold pass, 2026-11-28. The pixel port's chill ring at the feet and frozen band (standins.ts) read as
- * markers, not as cold.
+ * frost, so it reads as cold rather than as a marker.
  *
  * - **Chilled:** a thin cold mist clinging to the body and sinking down it (cold air falls), pooling round the feet;
  *   more of it as the chill builds.

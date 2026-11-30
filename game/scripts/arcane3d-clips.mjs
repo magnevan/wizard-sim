@@ -4,7 +4,7 @@
 // (?impact=a|b), a sweep; and clips (30 fps MP4, H.264) drawn frame by frame through the lab's window.__seek(t), and of
 // the court (index.html ?shot=arcane, stepped by window.__advance; a still from it). Out: <name>.png and <name>.mp4 in out-dir (default
 // shots/port-3d/tone/arcane). Uses a dev server already running at --url, else starts its own on 5193 and stops only it.
-// ffmpeg: FFMPEG, else ffmpeg on the PATH, else the user's %APPDATA%\ffmpeg\bin\ffmpeg.exe.
+// ffmpeg: FFMPEG, else ffmpeg on the PATH, else your %APPDATA%\ffmpeg\bin\ffmpeg.exe.
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';

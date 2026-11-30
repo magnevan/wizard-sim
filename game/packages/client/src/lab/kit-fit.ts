@@ -6,7 +6,7 @@ export const RAIL_MOD = 1.45, RAIL_HIDE = 0.25;
 /**
  * The made balustrade along a span between two piers' faces, at its own proportions as near as can be: n whole
  * modules end to end, `shown` long (the span, plus up to RAIL_HIDE into each pier), each stretched by sx. Picks the
- * count whose stretch is least. A chamfer's 0.86 u span used to squash one module to 60%; now it is 94%.
+ * count whose stretch is least, so a chamfer's 0.86 u span shows one module at 94%, not squashed to 60%.
  */
 export function railFit(span: number): { n: number; shown: number; sx: number } {
   let best = { n: 1, shown: span, sx: span / RAIL_MOD };

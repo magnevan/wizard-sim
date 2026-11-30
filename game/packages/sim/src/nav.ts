@@ -55,7 +55,7 @@ function rebuildBlocked(w: World): void {
   for (let k = 0; k < tr.n; k++) markRock(w, nb, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
   for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) markRock(w, nb, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
   // Barriers stop enemies too, but they can be broken: the field goes through them at a price, so a pack takes
-  // a long way round only when it is shorter than breaking through (the user, 2026-11-11), and a maze of barriers can't stall it for long
+  // a long way round only when it is shorter than breaking through, and a maze of barriers can't stall it for long
   for (let k = 0; k < MAX_WALLS; k++) if (isField(w, k)) markRock(w, nb, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
 }
 

@@ -19,7 +19,7 @@ export const GROUND_CHARS = {
   leaves: 'l', gravel: 'r', ash: 'a', planks: 'p', slabs: 'h', water: 'w',
 };
 
-/** The entities the game understands, and what each becomes in a room. */
+/** The entities the game understands. */
 export const ENTITY_KINDS = ['PlayerStart', 'Dummy', 'Portal', 'Altar', 'Rock', 'Prop', 'Marker', 'Region'];
 
 /** A wall's half-thickness (the sim's STRUCT.wallThickness; check.mjs's SIM copy is tested against it). */
@@ -291,7 +291,7 @@ export function compileLevel(project, level, assets = loadProps(), tags = loadTa
   for (let s = 0; s < 4; s++) if (!starts[s]) errors.push(`${level.identifier}: no PlayerStart for seat ${s}`);
   if (rows) rock.push(...traceRock(rows, w, h));
   // Tiers: the cliffs go on the end of rock, so bodies, nav and shots stop at them like any rock wall.
-  // A flat level has no `height` key at all, so its room (and its hash) is what it was before tiers existed.
+  // A flat level's room has no `height` key at all, so tiers never change a flat room's hash.
   const tiered = rows ? compileHeight(project, level, rows, w, h, errors) : null;
   if (tiered) rock.push(...tiered.cliffRock);
   const room = { id, w, h, terrain: rows ?? [], rock, starts: [...starts], dummies, portals, altars, props, propRock, markers, regions };

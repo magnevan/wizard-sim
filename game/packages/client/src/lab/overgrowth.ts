@@ -1,9 +1,8 @@
 /**
- * Overgrowth (2026-11-27, the infirmary's fix: docs/campaign/01-opening/infirmary-read.md): thick thorny vines grown in
+ * Overgrowth (the infirmary's fix: docs/campaign/01-opening/infirmary-read.md): thick thorny vines grown in
  * code round a set piece's made structure (the well's brass cage and its crystal) and along the glyph paths near it,
- * in the foliage system's look (lab/foliage.ts: painted leaf and blossom cards), never baked into the model. The user:
- * "define the basic structure and make the vines procedural... it can be consistent when it regenerates, and we could
- * animate the recovery". Seeded, so the same scene always grows the same vines.
+ * in the foliage system's look (lab/foliage.ts: painted leaf and blossom cards), never baked into the model, so they regrow the
+ * same and their recovery can be animated. Seeded, so the same scene always grows the same vines.
  *
  * A vine is a woody stem (a tube with thorns, drawn here) with leaves, and white and pale yellow flowers, along it
  * (foliage cards). Every vertex knows how far along its vine it lies, so one number per group, its level, says how
@@ -328,8 +327,7 @@ export function cageOvergrowth(o: OvergrowthSpec, seed: number, group: number): 
 }
 
 /**
- * The choked core's light (the user, 2026-11-27, q-crystal: "it should be off, and then light up more once we've
- * cleared it"): the green of the model inside the spec's `core` cylinder is dulled and darkened while its vines stand
+ * The choked core's light, off while choked and lighting up as it's cleared (q-crystal): the green of the model inside the spec's `core` cylinder is dulled and darkened while its vines stand
  * and glows as they are cut back, read from the same level the vines use (group `group`). Only green texels inside the
  * core change, so the brass cage round it keeps its look. `model` is the placed model, `frame` the set piece's group
  * (the spec's frame, in u), `M` u per metre. Each of the model's meshes gets its own material (its own transform).

@@ -130,7 +130,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       spec.channel = cast === 'force';
       return spec;
     case 'ice':
-      // The Shard stream (a channel: the user, 2026-11-22, issue #9: most of the one-shot volley missed), the Ice ring,
+      // The Shard stream (a channel, #9: a one-shot volley mostly misses), the Ice ring,
       // Caltrops, the Ice burst. Life + Ice keeps the volley: the Healing shards.
       spec.shape = cast === 'force' ? 'stream' : cast === 'area' ? 'nova' : cast === 'place' ? 'patch' : 'imbue';
       spec.channel = cast === 'force';
@@ -144,14 +144,14 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (d.form === 'water' && !scald && (cast === 'force' || cast === 'area' || cast === 'conjure')) spec.mod = 'push'; // the Water burst pushes too
       return spec;
     case 'sigil':
-      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'store'; // Sigil alone: the stored spell (Blink moved to Shield)
+      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'store'; // Sigil alone: the stored spell (Blink is Shield's)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
       else if (cast === 'place') spec.shape = d.sub ? (d.drag ? 'lineglyph' : 'glyph') : 'lens';
       else spec.shape = d.sub ? 'weapon' : 'wand';
       return spec;
     case 'shield':
-      // Shield on Force is Blink (the user, 2026-11-11: it's defensive, and every other Sigil spell binds a rune); with elements
-      // it leaves their Area spell where you stood, a little weaker (effects.ts): the wave it replaced had no job of its own
+      // Shield on Force is Blink (it's defensive, and every Sigil spell binds a rune); with elements
+      // it leaves their Area spell where you stood, a little weaker (effects.ts)
       if (cast === 'force') spec.shape = 'blink';
       else if (cast === 'area') spec.shape = 'ring';
       else if (cast === 'place') spec.shape = d.drag ? 'drawnwall' : 'arcwall';

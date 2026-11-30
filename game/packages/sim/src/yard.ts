@@ -83,7 +83,7 @@ export const YARD = {
   focusFire: 1, focusSigil: 1,
   /**
    * s someone must stand in a station before it acts (the slam, the first bolt, the straw goblins' rush): you see
-   * what it does and its keys first, and nothing happens to you just for walking past (the user, 2026-11-22).
+   * what it does and its keys first, and nothing happens to you just for walking past.
    */
   ready: 1.5,
 } as const;

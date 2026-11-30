@@ -5,7 +5,7 @@
  */
 export type RigKind = 'wizard' | 'goblin' | 'archer' | 'brute' | 'dummy' | 'bramble' | 'sack' | 'soldier';
 
-/** Everything a rig needs to draw one frame. art/actors.ts fills it with quantized values. */
+/** Everything a rig needs to draw one frame. */
 export interface RigState {
   kind: RigKind;
   /** Wizard: seat (robe). Goblin: palette 0..2. */
@@ -42,19 +42,18 @@ export interface RigState {
    */
   atk: number; hold: number;
   /**
-   * Sprites only (art/sprites.ts plays the clip in real time, so the frame cache key leaves it out): seconds from the
-   * enemy's hit, negative in the wind-up; NaN when it isn't attacking.
+   * Seconds from the enemy's hit (live-pose.ts plays the attack clip against it), negative in the wind-up; NaN when it
+   * isn't attacking.
    */
   hitT: number;
-  /** Sprites only: the body's swing count (view.ts), so each attack picks its own variant. */
+  /** The body's swing count, so each attack picks its own variant (live-pose.ts variantOf). */
   swing: number;
   /**
-   * Live 3D only (art/live3d.ts), unrounded so a model turns and steps smoothly (face and ph are rounded for the rigs'
-   * frame cache): the facing in radians, and the art px walked, which drives the walk and run clips by their stride.
+   * Live 3D only, unrounded so a model turns and steps smoothly: the facing in radians, and the art px walked, which drives the walk and run clips by their stride.
    */
   faceT: number; dist: number;
   /**
-   * Live 3D only: a standing body's turn steps, in walk cycles (view.ts `turnPh`): while it turns on the spot its legs
+   * Live 3D only: a standing body's turn steps, in walk cycles (bodies-track.ts `turnPh`): while it turns on the spot its legs
    * play the walk at this phase, so the feet step round with it (#3); a whole number is standing.
    */
   turnPh: number;
@@ -65,7 +64,7 @@ export interface RigState {
   shot: number; shotT: number;
   /** Live 3D only: which weapon blow `shot` 1 is (0 a Strike, 1 a Heavy, 2 a Sweep), and a Heavy held now, its charge 0..1 (0 none). */
   blow: number; charge: number;
-  /** Live 3D only: a Strike's place in a combo (0 the first; each Strike soon after the last moves it on, view.ts COMBO_GAP). */
+  /** Live 3D only: a Strike's place in a combo (0 the first; each Strike soon after the last moves it on, live-pose.ts COMBO_GAP). */
   combo: number;
   /** Live 3D only: 1 while a seat's aim is on an enemy within its weapon's range (the bow is held drawn). */
   aimed: number;
@@ -75,8 +74,7 @@ export interface RigState {
   infuse: number;
   /** Live 3D only: ticks a seat's guard has been held up (blocking), 0 when lowered: the wizard plays its guard clip. */
   block: number;
-  // Deaths only (art/deaths.ts paints these states uncached each frame; the view's cached states
-  // never set them, so the frame cache key leaves them out):
+  // hack: #46 the pixel rigs' death states, unused (bodies-track.ts leaves them at their defaults):
   /** Tint every colour toward `tint` by tintK (a char, a scald flush). */
   tint: string | null; tintK: number;
   /** Outline colour (embers round a charred body); null = the usual dark outline. */

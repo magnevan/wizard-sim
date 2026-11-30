@@ -33,6 +33,7 @@ Project skills live in `.claude/skills/`:
 - `brainstorm`: a structured ideation session on a topic. It writes an exploration doc and/or idea files.
 - `prototype`: turns an idea into a minimal playable test of one specific question.
 - `file`: "file that" files a discovery as a GitHub issue in one call, then goes back to the work at hand.
+- `prune-comments`: sorts every comment in one slice of the game code; history moves to decision records, excuses become `hack: #n` notes with issues, and `scripts/comments.mjs same-code` proves no code changed. `npm run check:comments` is its ratchet.
 - `triage`: Sonnet labels the issue inbox, links files, closes duplicates and flags possibly obsolete issues with `recheck`.
 - `shader-art-coding`: a third-party GLSL library and guide (noise, water, SDFs), on trial. It's written for Shadertoy; `UPSTREAM.md` in its folder says how to adapt it to our Three.js `onBeforeCompile` shaders.
 

@@ -1,7 +1,7 @@
 /**
  * The infirmary's prompts (sim infirmary.ts has the fix): near a knot still standing, cut it; once Life has come, heal
- * yourself when the thorns have hurt you (the battery's prompt). The words are placeholders: the story's voice is the
- * user's (docs/campaign: the script stage comes after the blockout).
+ * yourself when the thorns have hurt you (the battery's prompt). The words are placeholders: the real lines come from
+ * the script stage, after the blockout (docs/campaign/README.md, stage 5).
  */
 import { KIND, MAX_BODIES, MAX_SEATS, wellFree, type World } from '@wizard-sim/sim';
 import { HEAL, HURT } from './battery-text';

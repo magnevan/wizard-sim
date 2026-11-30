@@ -1,11 +1,10 @@
 /**
  * Stand-ins for every spell (the port's decision 3: docs/explorations/2026-11-25-port-3d-plan.md): until a family gets
  * its real 3D effect, what the sim does is drawn as its own hit shape, in the element's colour, so the 3D game is
- * playable and readable. Fire's spray and floor (fire.ts), the Fire ring and burst (fire-wave.ts) and the Frost ring (cold.ts) are the exceptions: they draw
- * nothing here unless drawFire / drawCold asks for their stand-ins.
+ * playable and readable. A family with its own 3D effect draws nothing here unless its flag (drawFire, drawCold, ...)
+ * asks for its stand-ins.
  *
- * Everything is read from the sim each frame, as the pixel view does (art/vfx.ts, view-structures.ts, the VFX Lab's
- * hit overlay), and drawn with standins-batch.ts:
+ * Everything is read from the sim each frame and drawn with standins-batch.ts:
  *   - channels: a spray's cone on the floor (range and half-angle by its runes; cut at where it stops), a beam's ribbon
  *     to its end, a turret's or a Double's channel; Earth's Force charging (a rock growing at the staff)
  *   - missiles: a ball (bolt), a rock, an ice shard or a healing stone at their spot, at staff height, with a trail and
@@ -52,7 +51,7 @@ const LIFE = { burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, freez
 /** An element's colours: light (core, edges), mid (fills), deep (dark fills that read on bright stone). Linear RGB. */
 export interface Pal { light: RGB; mid: RGB; deep: RGB }
 const lin = (hex: string, k = 1): RGB => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
-/** A ramp's light end for cores, and two steps darker than the pixel game's mid tones for fills and rims: pale fills vanish on the court's bright stone. */
+/** A ramp's light end for cores, and two steps darker than its mid tones for fills and rims: pale fills vanish on the court's bright stone. */
 const fromRamp = (r: readonly string[]): Pal => ({ light: lin(r[1]), mid: lin(r[Math.min(3, r.length - 1)]), deep: lin(r[Math.min(4, r.length - 1)]) });
 const NAMES = ['', 'water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice'];
 const PALS: Pal[] = NAMES.map((n, id) => (id === 0 ? fromRamp(['#ffffff', '#e8e4f0', '#b8b4c8', '#8a8498']) : id === EL.life ? fromRamp(X.LIFE) : fromRamp(X.EL[n] ?? X.EL.arcane)));
@@ -100,12 +99,12 @@ export class Standins {
   private keys = new Set<string>();
   /**
    * True: Fire's spray and floor draw as stand-ins like every other spell. False: as fire.ts draws them (the toon
-   * volume look the user picked from the Codex concept round, 2026-11-25).
+   * volume look).
    */
   drawFire = false;
-  /** True: the Arcane beam draws as its stand-in. False: as arcane.ts draws it (the crisp concept, 2026-11-25). */
+  /** True: the Arcane beam draws as its stand-in. False: as arcane.ts draws it (the crisp concept). */
   drawArcane = false;
-  /** True: the Frost ring draws as its stand-in too. False: as cold.ts draws it (the crisp concept, 2026-11-25). */
+  /** True: the Frost ring draws as its stand-in too. False: as cold.ts draws it (the crisp concept). */
   drawCold = false;
   /** True: plain Earth's rock (in flight, charging and its impact) draws as a stand-in. False: as fx/earth.ts draws it. */
   drawEarth = false;
@@ -433,7 +432,7 @@ export class Standins {
         const [x, y] = from[q], [ex, ey] = ends[q], P = specPal(spec), g = this.ground(x, y), ang = Math.atan2(ey - y, ex - x);
         if (spec.shape === 'spray') {
           const look = spec.look || spec.form;
-          if (look === EL.fire && !spec.scald && !spec.heal && !this.drawFire) continue;   // look B (fire.ts)
+          if (look === EL.fire && !spec.scald && !spec.heal && !this.drawFire) continue;   // fire.ts
           if (look === EL.cold && !spec.scald && !spec.heal && !this.drawCold) continue;   // the Frost spray (fire.ts, element 'cold')
           if (look === EL.water && !spec.scald && !spec.heal && !spec.freeze && !this.drawWater) continue;   // the Water spray (fire.ts, element 'water')
           const n = Math.max(1, Math.min(5, spec.sizeN || 1)), { half, range } = sprayDrop(n);

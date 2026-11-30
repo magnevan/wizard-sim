@@ -1,8 +1,6 @@
 /**
- * The Water spray's body as one continuous sheet of water (round water-5: the designer, twice, "It still reads a bit
- * like gas"; Codex's critique, docs/reference/spell-critiques/2026-11-29-codex-water-spray.md: the smoke-sheet puffs
- * were the root problem, "opaque, overlapping cauliflower puffs", and the fix is a continuous translucent water surface
- * with the foam kept to sparse breakup at the bulb).
+ * The Water spray's body as one continuous sheet of water: a translucent surface, the foam kept to sparse breakup at
+ * the bulb, since puffs read as gas (docs/reference/spell-critiques/2026-11-29-codex-water-spray.md).
  *
  * A grid (along the stream, across it) placed in the vertex shader on the spray's own head (aimAt, sprayAt, fanW): each
  * row is where water that left the hands `travel` seconds ago now is, on the aim it left with, so a sweep bends it like
@@ -34,8 +32,7 @@ const K = knobUniforms('3d.spray.water.sheet', {
   uKEdgeAlpha: [0.35, { min: 0, max: 1, help: 'opacity at the sides' }],
   uKMidAlpha: [0.9, { min: 0, max: 1, help: 'opacity in the middle' }],
   uKHoles: [1, { min: 0, max: 2.5, help: 'moving holes where the floor shows through' }],
-  // the start at the hands (all three independent reviews: "the pressure is at the wrong end", faintest at the hands; the
-  // user: the start of the jet has issues): the water leaves the hands through a narrow throat as a dense glassy rope
+  // the start at the hands, where the pressure is: the water leaves the hands through a narrow throat as a dense glassy rope
   uKThroat: [0.7, { min: 0.1, max: 1, help: 'the width where the water leaves the hands, of the full width (1: the old start)' }],
   uKRoot: [1, { min: 0, max: 1.5, help: 'a dense glassy rope of water at the hands, breaking up as it goes (0: the old start)' }],
 });

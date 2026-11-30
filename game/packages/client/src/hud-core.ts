@@ -152,9 +152,9 @@ export class HudCore {
   private readonly bannerKit: BannerKit = { lesson: (w, t, viewW) => this.drawLesson(w, t, viewW), prompt: (p, t, viewW) => this.drawPrompt(p, t, viewW), seat: () => this.seat };
 
   /**
-   * The battery's lesson (battery-text.ts): what to do now and the keys for it, in place of any wave count or timer
-   * (the user: the waves felt too arcade-like). Away from the defences it asks you to step up to one; driving, it
-   * teaches the step's cast; after the lesson it shows nothing.
+   * The battery's lesson (battery-text.ts): what to do now and the keys for it, in place of any wave count or timer.
+   * Away from the defences it asks you to step up to one; driving, it teaches the step's cast; after the lesson it
+   * shows nothing.
    */
   private drawLesson(w: World, t: number, viewW: number): void {
     const step = w.enc.state[1], driving = possessed(w, this.seat);
@@ -171,7 +171,7 @@ export class HudCore {
     c.clearRect(0, 0, TW, TH); c._fs = null;
     this.layers.top.visible = !!p;
     if (!p) return;
-    // the keys, as pictures, pressing themselves in order (key-caps.ts); the user's one line over them, if any
+    // the keys, as pictures, pressing themselves in order (key-caps.ts); the step's one line over them, if any
     const head = p.head ? X.fontText(p.head.toUpperCase()) : '', kw = rowWidth(p.keys), top = head ? 8 : 0, hh = top + 22;
     const wd = Math.min(TW - 2, Math.max(kw, head.length * 4) + 12), x = Math.round(TW / 2 - wd / 2);
     X.rect(c, x - 1, 0, wd + 2, hh, '#0a0810'); X.rect(c, x, 1, wd, hh - 2, '#1a1726'); X.rect(c, x, 1, wd, 1, '#3a3450');
@@ -292,7 +292,6 @@ export class HudCore {
       X.rect(c, x0, y0, TOP.length * SLOT + 6, RH + 5, plate); X.rect(c, x0, y0 + RH + 3, PW, RH + 4, plate);
       X.rect(c, x0, y0, TOP.length * SLOT + 6, 1, '#3a3450');
     }
-    // (the battery: in a possession circle, the X key shows over your head, art/vfx.ts)
     // the player's colour tab
     const team = X.TEAMS[i % 4];
     if (bar || s.guard[i] || s.weapon[i]) { X.rect(c, x0 - 14, y0 + RH - 4, 13, 15, '#0a0810'); X.rect(c, x0 - 13, y0 + RH - 3, 12, 13, team.dark); X.text(c, 'P' + (i + 1), x0 - 11, y0 + RH + 1, team.light); }

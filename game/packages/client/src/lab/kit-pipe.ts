@@ -1,7 +1,7 @@
 /**
  * Conduit pipes for the kit renderer (kit-render.ts): the compiler's `pipe.run` (tools/kit/compile.py, from a scene's
- * `pipe` object), drawn to size along its route, never a model (the user, 2026-11-26: pipes are a run that changes with
- * the layout; Meshy couldn't model a pipe sheet). The look is the infirmary's conduit (docs/reference/infirmary-kit/
+ * `pipe` object), drawn to size along its route, never a model (a pipe is a run that changes with
+ * the layout). The look is the infirmary's conduit (docs/reference/infirmary-kit/
  * conduit-clean-a.png): a polished brass tube with short rounded bends, riveted flange collars at its ends, its joints
  * and every COLLAR_EVERY u, a blue enamel band with the academy's gold eight-point star every BAND_EVERY u or so,
  * sandstone saddles under its level runs (where the compiler put them), a collar on the main where a branch tees in, and

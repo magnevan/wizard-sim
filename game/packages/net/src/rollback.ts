@@ -45,7 +45,7 @@ const SWEEP_TICKS = 10, SWEEP_MAX = 0.12;
 
 /**
  * How a remote seat's aim is guessed. 'world': the cursor stays on the same world point (or a
- * steady sweep carries on). 'relative': the last relative aim repeats (the old way; for comparing).
+ * steady sweep carries on). 'relative': the last relative aim repeats (kept for comparing).
  */
 export type AimPrediction = 'world' | 'relative';
 
@@ -310,7 +310,7 @@ export class RollbackSession extends LockstepSession {
     }
     // 2. Aim that holds still relative to the wizard (a gamepad stick, or a cursor that follows):
     // when that explains more recent inputs than a still point on the floor, repeat it (and on a tie,
-    // unless a sweep is under way: the aim just changed, and repeating it is the old, cautious guess).
+    // unless a sweep is under way: the aim just changed, and repeating it is the cautious guess).
     let rel = 0;
     for (let j = k; j > k - AIM_HISTORY; j--) {
       const x = this.inputs.get(j)?.[p];

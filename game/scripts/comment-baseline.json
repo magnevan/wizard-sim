@@ -6,12 +6,12 @@
   },
   "packages/net/src": {
     "lines": 169,
-    "history": 1,
+    "history": 0,
     "hack": 0
   },
   "packages/rules/src": {
     "lines": 125,
-    "history": 17,
+    "history": 16,
     "hack": 0
   },
   "packages/client/src": {
@@ -21,7 +21,7 @@
   },
   "packages/content/src": {
     "lines": 223,
-    "history": 1,
+    "history": 0,
     "hack": 0
   },
   "scripts": {

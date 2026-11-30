@@ -1,4 +1,4 @@
-// The sense lint (phase 7 of docs/threads/height.md): the sense rules a script can check
+// The sense lint: the sense rules a script can check
 // (docs/campaign/making-a-place.md#the-sense-rules). Warnings, not errors: content:check prints them and passes.
 //   - a door or gate has 3 u clear in front of it: some straight approach, 3 u long and 1 u wide, that's walkable,
 //     crosses no cliff and no blocking prop (so nothing tall stands in it);

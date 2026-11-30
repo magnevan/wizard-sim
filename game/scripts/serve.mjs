@@ -13,7 +13,7 @@ export const PORT = Number(process.env.PREVIEW_PORT) || 4187;
 export const ROOT = `http://localhost:${PORT}/`;
 /**
  * The pixel game (classic.html, main.ts), kept beside the 3D one until the battery and the yard exist in 3D
- * (docs/threads/port-3d.md). The pixel-era checks and shots load it; ?selftest, the rooms and the art are its.
+ * (docs/threads/port-3d.md). The pixel-era checks and shots load it. (?selftest, for check:browser, is on ROOT.)
  */
 export const BASE = `${ROOT}classic.html`;
 

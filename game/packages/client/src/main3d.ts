@@ -16,7 +16,7 @@
  * with ?clip=1 a shot's spell is filmed (window.__seek, scripts/cold3d-clips.mjs).
  */
 import {
-  ARCH, DT, KEYED_EL, KIND, MAX_SEATS, PHASE, RUNES, elementId, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devSpawnEnemy, devStage, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, restore, snapshot, step,
+  ARCH, DT, KEYED_EL, KIND, MAX_SEATS, PHASE, RUNES, elementId, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devSpawnEnemy, devStage, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, restore, runReplay, scriptedReplay, snapshot, step,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
@@ -428,7 +428,21 @@ function flashNote(text: string): void {
   noteTimer = window.setTimeout(() => { if (noteEl) noteEl.style.display = 'none'; }, 1500);
 }
 
-boot().catch((err: Error) => {
+/**
+ * ?selftest=1, for scripts/browser-check.mjs: runs the golden replay (sim test/golden.json) in this build with no 3D
+ * view, no assets and no loop, and publishes its hash on <html data-hash> (and the trail on data-trail).
+ */
+function selftest(): void {
+  const ticks = optNum('ticks', 1800);
+  const r = runReplay(scriptedReplay(ticks));
+  document.documentElement.dataset.hash = hex(r.hash);
+  document.documentElement.dataset.trail = r.trail.map(hex).join(',');
+  hud.style.display = '';
+  hud.textContent = `selftest ${ticks} ticks: ${hex(r.hash)}`;
+}
+
+if (optOn('selftest')) selftest();
+else boot().catch((err: Error) => {
   hud.style.display = '';
   hud.textContent = `boot error: ${err.stack ?? err}`;
   (window as unknown as { __error: string }).__error = String(err);

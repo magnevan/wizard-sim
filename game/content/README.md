@@ -28,8 +28,6 @@ content/
     world.ldtk             the LDtk project: layer and entity definitions, the list of levels
     world/Sanctum.ldtkl    one file per level ("Save levels to separate files")
     world/Survive.ldtkl
-    world/Tutorial.ldtkl   the tutorial's chamber (its per-beat layouts are still code: sim/src/tutorial-data.ts)
-    world/Academy.ldtkl    the mock room for judging art (#academy)
     world/Battery.ldtkl    the opening's first job, an outdoor area (#battery); written by tools/segments/01-opening/battery-level.py
     world/Yard.ldtkl       the opening's drill yard in a corner of the academy (#yard); written from plan D by tools/place-plans/to_ldtk.py yard-d,
                            which also writes its stations' Markers (the spec's MARKERS); yard-level.py is superseded
@@ -76,7 +74,7 @@ What the ground is, one value per cell.
 | 1 | rock | `#74786C` | static rock that never breaks: walls block walking, shots and sight. The build traces the outline of every painted area into wall segments (merged into the longest straight runs; none along the room's edge, which already stops everything). |
 | 2 | void | `#101014` | outside the room's outline: it blocks like rock (its outline is traced the same way, and rock against void needs no wall) and is meant to be drawn as nothing, so a room can be any shape, not only a rectangle. Painted cells print as `_`. |
 
-Only values the game understands are defined. Pits, water and the like come when the sim has them (the tutorial's pit is still code).
+Only values the game understands are defined. Pits, water and the like come when the sim has them.
 
 ### Height (IntGrid)
 
@@ -132,7 +130,7 @@ Static rock (Rock entities, traced outlines and blocking props) is the room's te
 
 To add a prop: put a folder here (`tools/art-trial/props.py` and `variants.py` write these), place a Prop in LDtk, and build. Art direction, how sets are made and variants: `tools/art-trial/README.md`.
 
-The room's id is the level's name with a lower-case first letter (`Survive` → `survive`). The game's code names `sanctum`, `survive`, `tutorial` and `academy`, so don't rename those. A new level becomes a new room in the sim automatically; to play it, add a scenario in `packages/client/src/scenarios.ts`.
+The room's id is the level's name with a lower-case first letter (`Survive` → `survive`). The game's code names every room in `SIM.rooms` (`packages/content/src/check.mjs`), so don't rename those. A new level becomes a new room in the sim automatically; to play it, add a scenario in `packages/client/src/scenarios.ts`.
 
 ## What content:check checks
 

@@ -114,7 +114,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'var-runes-3', group: 'var-runes', title: '3 runes', blurb: 'The same, three times over.', steps: demo(['fire', 'fire', 'fire']) },
   { id: 'var-runes-5', group: 'var-runes', title: '5 runes', blurb: 'All five: lower, longer, heavier.', steps: demo(['fire', 'fire', 'fire', 'fire', 'fire']) },
   { id: 'var-env-hall', group: 'var-env', title: 'Hall', blurb: 'The Sanctum, and any room not given a profile.', env: 'hall', steps: demo(SEED_SPELL) },
-  { id: 'var-env-cave', group: 'var-env', title: 'Cave', blurb: 'The tutorial\'s chamber.', env: 'cave', steps: demo(SEED_SPELL) },
+  { id: 'var-env-cave', group: 'var-env', title: 'Cave', blurb: 'No room uses it yet: for caves and close rock.', env: 'cave', steps: demo(SEED_SPELL) },
   { id: 'var-env-outdoor', group: 'var-env', title: 'Outdoor', blurb: 'Survive, the battery and the yard.', env: 'outdoor', steps: demo(SEED_SPELL) },
   { id: 'var-wall-open', group: 'var-wall', title: 'In the open', blurb: 'Nothing between you.', steps: demo(SEED_SPELL) },
   { id: 'var-wall-one', group: 'var-wall', title: 'Behind a wall', blurb: 'One rock wall on the line to your wizard.', steps: (r) => demo(SEED_SPELL)(r).map((s) => ({ ...s, place: occlusion(1) })) },

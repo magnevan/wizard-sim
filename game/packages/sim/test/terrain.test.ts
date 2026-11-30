@@ -101,7 +101,7 @@ describe('collision and rollback with several hundred segments', () => {
   });
 
   it('switches rooms in place with the room\'s terrain, not the last one', () => {
-    const w = createWorld(1, 1, { room: 'academy' }), fresh = createWorld(1, 1, { room: 'sanctum' });
+    const w = createWorld(1, 1, { room: 'survive' }), fresh = createWorld(1, 1, { room: 'sanctum' });
     expect(w.terrain.n).toBeGreaterThan(0);
     replaceWorld(w, fresh);
     expect(w.def).toBe(fresh.def);

@@ -1,6 +1,6 @@
 /**
  * Pinned hash trails, one per mode: the golden replay covers the Sanctum only, so a refactor that moved Survive, the
- * battery or the tutorial would otherwise pass unnoticed. Each run hashes the world every TRAIL ticks; a mismatch
+ * battery or the yard would otherwise pass unnoticed. Each run hashes the world every TRAIL ticks; a mismatch
  * names the mode and the first tick it parted at.
  *
  * A gameplay change in a mode moves its trail on purpose: re-record with `UPDATE_MODE_HASHES=1 npx vitest run
@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, EL, KIND, MAX_SEATS, NO_INPUT, botInput, createWorld, hashWorld, hex, newBotMemory, newTutorialBot, step, tutorialBotInput,
+  BTN, EL, KIND, MAX_SEATS, NO_INPUT, botInput, createWorld, hashWorld, hex, newBotMemory, step,
   type PlayerInput, type World,
 } from '../src';
 
@@ -110,10 +110,6 @@ const RUNS: Record<string, () => Trail> = {
   court: () => trail(createWorld(7, 2, { room: 'court' }), 2400, bots(2)),
   // two bots in the practice ground (a kit scene, sandbox mode): its three dummies, the platform and the dais
   practice: () => trail(createWorld(7, 2, { room: 'practice' }), 2400, bots(2)),
-  tutorial: () => {
-    const m = newTutorialBot();
-    return trail(createWorld(3, 1, { room: 'tutorial' }), 3000, (w) => [tutorialBotInput(w, 0, m), NO_INPUT, NO_INPUT, NO_INPUT]);
-  },
 };
 
 const pinned = JSON.parse(readFileSync(FILE, 'utf8')) as { note: string; trails: Record<string, Trail> };

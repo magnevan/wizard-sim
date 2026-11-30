@@ -718,9 +718,6 @@ export function tickMissiles(w: World): void {
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {
       const mirror = wk !== TERRAIN_HIT && w.walls.type[wk] === WALL.barrier && m.owner[j] !== w.walls.owner[wk];
-      if (wk !== TERRAIN_HIT && w.walls.owner[wk] >= 0 && w.walls.owner[wk] < MAX_SEATS && b.kind[m.owner[j]] === KIND.enemy) {
-        w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.shotWalled, who: w.walls.owner[wk], x: m.x[j], y: m.y[j] }); // the tutorial's Shield beat counts these
-      }
       damageWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]) * (mirror ? 0.5 : 1), m.els[j * N_EL + EL.fire - 1]);
       if (mirror) { m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = w.walls.owner[wk]; m.lastHit[j] = -1; continue; }
       dead = true;
@@ -978,7 +975,7 @@ export function tickZones(w: World): void {
 /** Ice under foot: it chills you (tickSurfaces); the Rime kite skates on it. */
 export const onIce = (w: World, i: number): boolean => surfAt(w, w.bodies.x[i], w.bodies.y[i]) === SURF.ice;
 
-/** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (the tutorial's brambles). */
+/** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (brambles, vine knots). */
 export const fixedBody = (w: World, i: number): boolean => possessed(w, i) || w.bodies.kind[i] === KIND.dummy || (w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].rooted);
 
 /** Bodies push apart, and everyone stays in the arena. Dummies are rooted. */
@@ -1018,8 +1015,7 @@ export function tickHealth(w: World): void {
   const b = w.bodies;
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.dummy) {
-      // (the tutorial's wounded dummy stays wounded until someone heals it)
-      if (b.hp[i] < b.maxHp[i] && w.clock[0] - b.lastHit[i] > T(BODY.dummyResetAfter) && !w.tut?.tag[i]) b.hp[i] = b.maxHp[i];
+      if (b.hp[i] < b.maxHp[i] && w.clock[0] - b.lastHit[i] > T(BODY.dummyResetAfter)) b.hp[i] = b.maxHp[i];
       if (b.hp[i] < 1) b.hp[i] = 1;
     } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && w.enc.state[0] && !b.downed[i]) {
       // In waves a downed wizard is out until the wave ends.

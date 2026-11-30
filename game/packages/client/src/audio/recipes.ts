@@ -429,44 +429,58 @@ export const composeWellOverload = (stage: number): Plan => ({
 });
 
 /** The well bursting as it gives out: a deep boom, a thunder crack and arcs snapping off. */
-/** The infusion's generated takes (tools/sfx/infusion-1.json; dev server only: audio/infusion-clips.ts loads them from .reference): beat, number of takes. */
-export const INFUSION_CLIPS: readonly (readonly [string, number])[] = [['rise', 3], ['spiral', 3], ['charge', 3], ['release', 3], ['land', 2], ['rune', 3]];
+/**
+ * The infusion's generated takes, beat by number of takes (dev server only: audio/infusion-clips.ts loads them from
+ * .reference). The frills are tools/sfx/infusion-1.json; `core` (tools/sfx/infusion-2.json, 2026-11-30) is one sound from
+ * the catch to the level-up and its ring-out, in place of round 1's charge and release (the user: the charge sounded like a
+ * voice, and catch, charge and release should be one cohesive sound, "the most important part of the animation").
+ */
+export const INFUSION_CLIPS: readonly (readonly [string, number])[] = [['rise', 3], ['spiral', 3], ['core', 6], ['land', 2], ['rune', 3]];
+
+/** Where each core take's climax is (s into the clip, tools/sfx/hit-time.py's peak): it's placed on the release. */
+const CORE_PEAK = [1.39, 1.08, 0.52, 0.45, 1.53, 1.36];
+
+/** The takes the user marked Right in the Sound Lab (2026-11-30): core take 2, the one with a real burst (the hold is fitted to it: infusion-beats.ts). */
+const INFUSION_SETTLED: Readonly<Record<string, number>> = { rise: 1, spiral: 3, core: 2, land: 2, rune: 3 };
 
 /**
  * The infusion, beat by beat (infusion-beats.ts), `delay` s after the event (the local wizard's turn in the stagger): the
- * ball rising out of the source, its spiral in, the catch and the hum while it's held, the release, the landing, and the
- * rune reaching its socket. One take of each at random, until the user picks.
+ * ball rising out of the source, its spiral in, the core from the catch to the release (its climax on the release), the
+ * landing, and the rune reaching its socket.
  */
 export function composeInfusion(delay = 0): Plan {
-  // a pinned take for a beat (?infusionTakes=), else every beat cycles its takes play by play: all take 1, then all 2, then all 3
+  // a pinned or settled take for a beat, else the beat cycles its takes play by play (the core: 1, 2, ... 6)
   const played: string[] = [];
-  const take = (beat: string) => {
-    const n = INFUSION_CLIPS.find(([b]) => b === beat)?.[1] ?? 1, k = Math.min(n, infusionPick[beat] ?? (infusionPlays % 3) + 1);
+  const take = (beat: string): number => {
+    const n = INFUSION_CLIPS.find(([b]) => b === beat)?.[1] ?? 1, k = Math.min(n, infusionPick[beat] ?? (infusionPlays % n) + 1);
     played.push(`${beat} ${k}`);
-    return `gen-inf-${beat}-${k}`;
+    return k;
   };
   const at = (beat: number) => delay + realOf(beat);
-  const L = (beat: string, gain: number, when: number): Layer => ({ clip: take(beat), gain, rate: 1, at: Math.max(0, when), attack: 0.005, hold: 0, release: 0.08 });
+  const L = (beat: string, gain: number, when: number, k = take(beat)): Layer => ({ clip: `gen-inf-${beat}-${k}`, gain, rate: 1, at: Math.max(0, when), attack: 0.005, hold: 0, release: 0.08 });
+  const core = take('core');
   const plan: Plan = {
     name: 'infusion', wet: 0.3,
-    layers: [L('rise', 0.75, at(0)), L('spiral', 0.8, at(INF.hang)), L('charge', 0.85, at(INF.catch) - 0.05), L('release', 1, at(INF.release) - 0.03), L('land', 0.7, at(INF.land)), L('rune', 0.7, at(INF.rune + INF.runeFly))],
+    layers: [L('rise', 0.75, at(0)), L('spiral', 0.8, at(INF.hang)), L('core', 1, at(INF.release) - (CORE_PEAK[core - 1] ?? 1), core), L('land', 0.7, at(INF.land)), L('rune', 0.7, at(INF.rune + INF.runeFly))],
   };
   infusionPlays++;
-  lastInfusion = played.join(' · ');
+  const order = INFUSION_CLIPS.map(([b]) => b);
+  lastInfusion = played.sort((x, y) => order.indexOf(x.split(' ')[0]) - order.indexOf(y.split(' ')[0])).join(' · ');
   return plan;
 }
 
-/** Which take (1-based) each beat plays, when pinned (setInfusionTakes); the rest cycle. */
-const infusionPick: Record<string, number> = {};
+/** Which take (1-based) each beat plays: the settled ones, and any pinned (setInfusionTakes); the rest cycle. */
+const infusionPick: Record<string, number> = { ...INFUSION_SETTLED };
 let infusionPlays = 0;
 let lastInfusion = '';
 
 /**
- * Pins the infusion's takes (Tune › URL options › Infusion takes, ?infusionTakes=): a number for every beat (`2`), or beat
- * by beat (`rise=1,spiral=3,release=2`); the beats it leaves out keep cycling.
+ * Pins the infusion's takes (Tune › URL options › Infusion takes, ?infusionTakes=; the Sound Lab's Infusion tab): a number
+ * for every beat (`2`), or beat by beat (`rise=1,core=3`); the beats it leaves out keep their settled take, or cycle.
  */
 export function setInfusionTakes(spec: string | null): void {
   for (const k of Object.keys(infusionPick)) delete infusionPick[k];
+  Object.assign(infusionPick, INFUSION_SETTLED);
   if (!spec) return;
   if (/^\d+$/.test(spec.trim())) { for (const [b] of INFUSION_CLIPS) infusionPick[b] = Math.max(1, Number(spec)); return; }
   for (const part of spec.split(',')) {

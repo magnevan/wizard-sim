@@ -1,0 +1,5 @@
+# The Infirmary on the Kit
+
+## Feedback (artifact db)
+
+The Infirmary on the Kit (`docs/threads/infirmary-kit.md`), published at https://claude.ai/artifact/9xpg4f5Ye54kgLyGKrMEvA from `tools/place-review/index.html` with `place.json` and `img/` here (renders from `/__map/view`, Codex pictures, paintings). On template v2 since 2026-11-27; `db/` is the committed copy of its db (pull, then `review.mjs queue`), `rounds/` the round write-ups. Db collections: `tasks` (one doc per task: `t-*` Claude's, `g-*` the gameplay beats (2026-11-29), `u-*` the user's drafts; fields in the template README), `events` (every change to a task, and Claude's read receipts and replies on decisions) and `answers` (one doc per decision id, {choice, note, at}; open now: `rv-5` {good/changes}; past: `rv-1` to `rv-4`, `pc7-credits`, `pc6-station`, `pc6-emitter`, `pc6-sheet2`, `q-crystal`, `q-merge`, `general`, `q-code-rule`, `q-east-flight`, `q-layout`, `q-layout-vs-concept`, `q-plan-r2`, `pc-*`, `pc2-*`, `pc3-*`, `pc4-purifier`, `pc5-lamp`/`-pylon`/`-frame`/`-sheet`).

@@ -3,6 +3,9 @@
  * content/generated/fx/, made into the game sheet by its prep.py), how big a rock is drawn and which rocks are plain.
  *
  * - `cracks`: 2 × 2 white crack stars on black (the impact's decal draws the white dark).
+ * - `quake`: 2 × 2 white crack fields on black (Codex, 2026-11-29: a shattered plate, ring fractures, a spiderweb, a few deep
+ *   faults), the Earthquake's cracks (earth-ground.ts), one cell per quake by its seed; the user on the drawn ones: "cracks look
+ *   terrible, just some random lines. Maybe get some sprites from codex?".
  *
  * The dust is not a sheet: a painted puff sheet (raw/earth-dust-1.png) was tried and read as a pile of sprites, so the
  * dust is eroded meshes (dust-mesh.ts). The sheet loads as this module loads (a top-level await, as fire-sheets.ts), so
@@ -11,12 +14,12 @@
 import * as THREE from 'three';
 import { COMBAT, EL, MAX_MISSILES, N_EL, PF, type World } from '@wizard-sim/sim';
 
-const urls = import.meta.glob<string>('../../../../../content/generated/fx/earth-cracks.png', { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob<string>(['../../../../../content/generated/fx/earth-cracks.png', '../../../../../content/generated/fx/earth-quake.png'], { eager: true, query: '?url', import: 'default' });
 
-export interface EarthTex { cracks: THREE.Texture | null }
+export interface EarthTex { cracks: THREE.Texture | null; quake: THREE.Texture | null }
 
 /** The sheets, once loaded (null if missing). */
-export const EARTH_TEX: EarthTex = { cracks: null };
+export const EARTH_TEX: EarthTex = { cracks: null, quake: null };
 
 async function load(name: keyof EarthTex, srgb: boolean): Promise<void> {
   const url = Object.entries(urls).find(([p]) => p.endsWith(`/earth-${name}.png`))?.[1];
@@ -29,7 +32,7 @@ async function load(name: keyof EarthTex, srgb: boolean): Promise<void> {
   } catch { /* drawn without it */ }
 }
 
-if (typeof document !== 'undefined') await load('cracks', false);
+if (typeof document !== 'undefined') await Promise.all([load('cracks', false), load('quake', false)]);
 
 /**
  * How big a rock is drawn (radius, u). The sim's rock is a 0.3 u circle at any size; its damage grows with its runes

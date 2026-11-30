@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as arcane-charge-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, on a warm, pale sandstone floor; a small red wizard is charging the Arcane nova. The second is the concept sheet the designer picked the nova's look from: panel 5 (a precise magic circle on the floor) and panel 3 (a translucent shell wall with a bright rim) are the approved release.
+
+What is new: the nova is now held, then released. The longer the wizard holds (up to about a second), the bigger and stronger the release. Arcane's idea is raw magic, concentrated: it trades immediacy for intensity. So the charge should read as magic being gathered and compressed round the wizard, and a co-op partner glancing at it should be able to tell roughly how full it is and how far it will reach when it goes.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), on the same pale sandstone floor, with the same small red wizard at the centre (about 1.6 metres tall) holding a staff, and a few green goblins near the panel's edge. Each panel shows a different idea for the charge at about two thirds full, in the Arcane palette: white-pink at its brightest, saturated magenta, deep violet in its shadows.
+
+1. Drawn in: thin rings of glyphs sliding inward across the floor from where the release will reach, gathering into a small tight magic circle at the wizard's feet.
+2. Tightening: the full-size magic circle already drawn faintly on the floor at the release's reach, its lines brightening and its glyph ring spinning faster as it fills.
+3. Orbit: a ring of small glowing runes circling the wizard at waist height, on a tightening orbit, spinning faster, a bright core gathering at the staff's head.
+4. Gauge: a magic circle at the wizard's feet whose outer ring fills in segment by segment like a clock hand sweeping round, the filled part bright, the rest a faint outline.
+5. Pressure dome: a small translucent hemisphere of magenta energy round the wizard, a crisp bright rim, thin bands of light racing round it faster as it fills, the floor glowing inside it.
+6. Pulled sparks: thin streaks of light drawn in off the floor from all round, curving into the wizard's hands, a hard white-pink core of light at the staff.
+
+Paint with restraint: flat, readable shapes, few of them; crisp edges, not soft clouds or smoke. No text, no labels, no numbers, no UI, no arrows.

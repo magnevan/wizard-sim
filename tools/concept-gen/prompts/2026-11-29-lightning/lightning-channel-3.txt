@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as lightning-channel-3.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D action game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward four green goblins on the right. The placeholder line between them is the spell: a held lightning arc. Paint over this exact scene, keeping the camera, the floor and the characters.
+
+We've tried plain jagged bolts and they're boring. We want a lightning effect that is more interesting to look at: magical, layered, with structure inside it, while still reading instantly as lightning. Colour: white-hot cores, pale violet-blue glow, a faint violet tint in the air (never pink or magenta).
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each panel shows a different structure for the arc from the staff to the goblins (and hopping between them):
+
+1. Paired streaks: two thin bolts running side by side the whole way, crossing over and under each other like a loose twisted pair, sometimes touching with a bright spark where they cross.
+2. Twin rails: two parallel crackling streaks with a soft band of glowing ionised air stretched between them, like a ladder of light.
+3. Beaded lightning: the channel breaking into a string of bright glowing beads along its path, linked by faint threads.
+4. Ribbon lightning: a bolt smeared sideways into a translucent luminous ribbon, several strokes of the same bolt side by side, the brightest at its leading edge.
+5. Plasma tube: a glowing tube of ionised violet air from staff to goblin, thin white bolts snaking around inside it.
+6. Leader and return: a thin branching leader probing forward, and a much brighter, thicker return stroke racing back along one of its branches.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

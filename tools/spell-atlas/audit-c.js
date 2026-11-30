@@ -1,6 +1,7 @@
-// Audits proposal C the same way audit-a1.js audits A and A.1.
-// Run: node tools/spell-atlas/audit-c.js
-const C = require('./rules-c.js');
+// Audits proposal C (or another rule set, such as D) the same way audit-a1.js audits A and A.1: every queue a player
+// can type, every cast, and whether adding one more element ever leaves the spell unchanged (an "inert" addition).
+// Run: node tools/spell-atlas/audit-c.js [rules file, default rules-c.js]   e.g. audit-c.js rules-d.js
+const C = require('./' + (process.argv[2] || 'rules-c.js').replace(/^\.\//, ''));
 
 const seen = new Map();
 let frontier = [[]];

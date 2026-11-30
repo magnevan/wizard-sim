@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as earth-geyser-glyph-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game: a stylised 3D action game seen from a steep camera about 46 degrees down, on a warm, pale sandstone paving floor; a small red wizard has placed the Geyser on a group of green goblins, and for about three quarters of a second the paving there bulges while a mark on the ground warns that it is about to erupt. The designer likes the eruption but says this ground mark "looks terrible": a dark outlined disc with thin wavy star lines. The second is the approved look of the eruption's family: chunky toon-shaded stone, sandy dust, no glow.
+
+The mark must say "this spot is about to blow, get off it" at a glance from across a fight, without glowing (Earth has no light of its own: dark values, matter and motion), and it must sit with the bulging paving, not on top of it like a sticker.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins standing on a circular patch about 2.5 metres across at the right, the paving of the patch bulging slightly. Each panel shows a different idea for the warning mark on that patch:
+
+1. Split rim: the paving tears open along the patch's edge into a dark circular seam, its lips lifted, grit trickling into it.
+2. Spiderweb: bold jagged cracks running from the middle out to the rim across the bulging tiles, dark earth showing in them.
+3. Disturbed soil: the patch darkens as if the ground beneath has been churned up, loose stones and clods rising out of the seams between the tiles.
+4. Lifted tile edges: every tile's edge in the patch lifts a little so the patch reads as a ring of crooked, raised paving with dark gaps between.
+5. Draining sand: sand pouring away in a spiral into the middle, a shallow dark funnel forming.
+6. Steam of dust: thin jets of sandy dust puffing up out of the seams in a ring at the rim, the paving inside trembling.
+
+Paint with restraint: chunky toon-shaded stone, sandy ochre dust, dark earth in seams, readable at a glance. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

@@ -63,3 +63,7 @@ Headless Chrome with puppeteer-core from `game/node_modules` (`--use-angle=swift
 - The map compresses the loop (wave 6 s, breather 1.5 s, pick 4 s, lull 3.5 s) and draws enemies as dots walking straight to the nearest keep door.
 - Triage's glyph is a draft; the game has none yet. Every built power-up's glyph is the game's (`art/perks.ts`).
 - The echo scene shows bolts only; a beam's echo (a second beam trailing your aim) is only in the game.
+
+## Feedback (artifact db)
+
+the Survive Review, the Survive mode's arena, wave loop and power-ups (Rally and Echo animated) with its open questions. Ratings are in its db collection `ratings` (one doc per power-up, `pu-<name>`), answers in `answers` (`q-<n>-<short>`, `q-pillar1`, `general`). Its `copy.js` holds the game's numbers: update it when Survive changes.

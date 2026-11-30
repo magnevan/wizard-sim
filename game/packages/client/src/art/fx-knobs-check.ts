@@ -4,7 +4,7 @@
  */
 
 /** A knob id: two or more dot-separated words, lower-case first, e.g. `spray.fire.flameSize`. */
-export const KNOB_ID = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/;
+export const KNOB_ID = /^[a-z0-9][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/;
 
 /**
  * Reads `{ id: number }` from anything (a parsed JSON file, a POST body, localStorage). Entries with a bad id or a

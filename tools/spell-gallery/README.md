@@ -20,3 +20,7 @@ Ratings live in the artifact's db: collection `ratings`, one doc per spell id, `
 
 ## Engine helpers worth promoting
 The builder agents wrote these locally in several files: lob/toss arc with a ground shadow, telegraph danger circle, countdown/progress ring, screen shake, scorch mark, ghost wizard, sigil on an actor, ally HP bar, walk/ease between points.
+
+## Feedback (artifact db)
+
+a published page of animated spell vignettes the user rates. Ratings are stored in the artifact's db, and Claude reads them back into the docs. See its README for adding spells, the headless-Chrome filmstrip check, and how to read ratings.

@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as ice-shards-sprites-1.png in the current directory. Reply with just the file name.
+
+A game VFX sprite sheet, square, exactly a 4 x 4 grid of 16 equal cells, NO gutters, NO borders, NO grid lines. The whole background is one flat, uniform, pure magenta colour (#FF00FF) everywhere, with no gradient, no shadow, no texture, no vignette, so it can be keyed out.
+
+Each cell holds one single ice shard in flight, centred in its cell, filling about 70 % of the cell's length, pointing to the right (its sharp tip at the right, its broken end at the left). Each shard is a different jagged, splintered shard of clear glassy ice: long and thin, irregular facets, chipped broken back end, a sharp point. Shards vary in shape (some slender splinters, some wider wedges, some slightly curved) and in tumble angle (some seen flat, some edge-on, some three-quarter), so a sequence of cells reads as a shard turning in flight. Every shard has the same look: clear glassy ice, pale cyan-white body, deep teal-blue in its thick inner parts, crisp bright white edges along its facets, one or two small bright white glints, a slightly darker teal outline so it reads on a bright background. In some cells a very short faint motion smear trails behind the broken end (to the left), in the same icy colours.
+
+Stylised, crisp, readable game art in a chunky toon-shaded style, lit from the top left. No magenta in the shards themselves. No text, no labels, no numbers, no shadows on the background.

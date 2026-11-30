@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { ARCH, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rigs';
-import { fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
+import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
@@ -32,6 +32,8 @@ export const BODY_SCALE = 17 / 16;
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** A Double: its owner's wizard, tinted violet (the pixel view also makes it see-through). */
 const DOUBLE_TINT = 0xd8b4ff;
+/** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
+const WET_TINT = 0xa8c4ff;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 
@@ -107,7 +109,7 @@ export class Bodies3D {
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
-        this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash);
+        this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
       else this.poseStand(sh, s, statusTint(s), tint);
@@ -128,6 +130,17 @@ export class Bodies3D {
     for (const mat of this.standMats) mat.dispose();
     this.standGeo.dispose();
     this.shown.fill(null); this.spare.clear(); this.falls = [];
+  }
+
+  /**
+   * Where body i's spells leave its hands as drawn this frame (art/model-pose.ts castPoint, between the palms: the
+   * user, 2026-11-17, spells leave the hands, not the staff's tip), in world space; null when it isn't drawn as a model.
+   * Call after update().
+   */
+  castAt(i: number, out = new THREE.Vector3()): THREE.Vector3 | null {
+    const sh = this.shown[i], m = sh?.slug ? model(sh.slug) : null;
+    if (!sh?.inst?.hands || !m || !sh.holder.visible) return null;
+    return out.copy(castPoint(sh.inst, m));
   }
 
   /** Body i's holder, with a model copy of `slug` (null: a stand-in), reusing what it had if it still fits. */
@@ -193,13 +206,14 @@ export class Bodies3D {
     return mesh;
   }
 
-  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0): void {
+  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0): void {
     const inst = sh.inst!;
     sh.holder.scale.setScalar(this.scale);
     sh.holder.updateMatrixWorld(true);
     pose(inst, m, p, key);
     inst.flash.value = flashLevel(flash);
-    inst.tint.value.setHex(status).multiply(new THREE.Color(tint));
+    inst.tint.value.setHex(status === WET_TINT ? 0xffffff : status).multiply(new THREE.Color(tint));   // wet shows as the sheen instead
+    inst.wet.value = wet;
     if (inst.bow) stringOf(inst, m, p, sh.holder);
   }
 
@@ -232,7 +246,7 @@ export class Bodies3D {
       const at = toScene(d.x, d.y);
       d.shown.holder.position.set(at.x, at.y - sink * sink * 1.2 * this.scale, at.z);
       d.shown.holder.updateMatrixWorld(true);
-      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff);
+      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet);
     }
   }
 }

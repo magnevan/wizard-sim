@@ -32,6 +32,8 @@ export interface HitOpts {
   axis?: number;
   /** A shot, beam or spray arriving along (dirX, dirY): a shieldbearer's guard can block it from the front. */
   frontal?: boolean;
+  /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself: the user, 2026-11-29, "Lets not have it knock you down, just do some dmg"). */
+  down?: boolean;
 }
 
 const c = (els: Uint8Array, at: number, id: number) => els[at * N_EL + id - 1];
@@ -184,7 +186,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (arcane) b.expose[t] = Math.max(b.expose[t], Math.round(T(STATUS.expose) * Math.min(1, ss * 4)));
   if (earth) {
     if (b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; b.chill[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
-    b.down[t] = Math.max(b.down[t], Math.round(T(STATUS.knockdown) * Math.min(1, ss * 4)));
+    if (o.down !== false) b.down[t] = Math.max(b.down[t], Math.round(T(STATUS.knockdown) * Math.min(1, ss * 4)));
     addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss);
   }
   if (b.expose[t] && !arcane) dmg *= STATUS.exposeMult;

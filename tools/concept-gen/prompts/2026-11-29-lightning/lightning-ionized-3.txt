@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as lightning-ionized-3.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D action game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward four green goblins on the right, a held lightning arc between them. Paint over this exact scene, keeping the camera, the floor and the characters.
+
+We want the lightning to change the air and the things around it, not just be a line: areas where the air gets ionised and glows, static clinging to things, energy lingering. Colour: white-hot cores, pale violet-blue glow, a faint violet tint in the air (never pink or magenta).
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each panel shows the arc plus a different idea for what it does to the air and surroundings:
+
+1. Ionised trail: where the bolt has just been, the air keeps a soft violet glowing haze along its path that slowly dims, so the arc's route lingers in the air.
+2. Corona: brush-like crackling discharge flaring off the staff tip and off the goblins' blades and helmets, like St Elmo's fire.
+3. Charged air pocket: a glowing bubble of ionised air around the staff, the arc bursting out of it, tiny sparks drifting inside.
+4. Static field on the floor: a faint glowing web of static crawling over the paving under the arc, spreading out from where it touches down.
+5. Floating filaments: hair-thin glowing threads hanging in the air around the goblins after a hit, twitching and fading, like the air is still charged.
+6. Shimmer and ozone: a heat-haze shimmer along the arc with faint violet wisps rising off it, the floor beneath lit cold violet.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

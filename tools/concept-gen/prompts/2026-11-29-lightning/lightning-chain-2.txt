@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as lightning-chain-2.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm pale sandstone paving floor, a small red wizard casting a lightning arc that jumps from goblin to goblin. The second is an earlier concept sheet; its chains between creatures got too busy: a tangle of lines that hides the goblins and doesn't show clearly which goblin the lightning jumped to next.
+
+What we want: the chain should read at a glance as "it hit this goblin, then jumped to that one, then that one". Lightning stays crisp and still in each instant (a frozen moment), with a white core and a pale violet-blue glow (no pink or magenta). The jumps between goblins should be clearly secondary to the first bolt from the staff, but still read as lightning.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera and floor, a small red wizard on the left, five green goblins spread out to the right at different distances. Each panel shows a different idea for the chain at one instant:
+
+1. Thinner each jump: each hop a little thinner and dimmer than the one before, one clean channel each, a small flash on every goblin hit.
+2. Hop arcs: each jump a short bolt that arcs up and over between goblins, like a spark leaping, landing in a small star of light.
+3. Body glow: the goblins hit glow from inside with crackle on their outline, and only a single thin bolt links each to the next.
+4. Sequence: the first hop bright and fresh, later hops already fading, so the order of the jumps reads from bright to dim.
+5. Ground hop: each jump dips toward the floor between goblins and leaves a faint scorch mark under the arc.
+6. Minimal: hairline bolts between goblins with almost no glow, the hits shown by bright impact stars on each goblin.
+
+Paint with restraint: crisp shapes, a white core, pale violet-blue glow, tiny sparks. No pink, no magenta, no smoke. No text, no labels, no numbers, no UI, no arrows.

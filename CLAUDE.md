@@ -18,7 +18,7 @@ The source of truth for what the game is trying to be is `docs/vision.md`. Read 
 - `docs/archive/`: old worklogs, kept as records.
 - `docs/world/`: living pages about the setting, edited as it changes (unlike explorations). `elements.md` holds each element's essence, which informs both the world and the spells.
 - `docs/campaign/`: how campaign segments get made (`README.md`, stage by stage), one folder per segment, and `canon.md`, the one page saying which story facts the user has approved. Read `canon.md` before writing story; everything not in its Approved section is an option.
-- `tools/`: the review pages and scripts. Each review page keeps its feedback in its artifact db; what each tool is, and its collections and doc ids, are listed in `tools/CLAUDE.md`.
+- `tools/`: the review pages and scripts. Each review page keeps its feedback in its artifact db; what each tool is, and its collections and doc ids, are listed in each tool's README (`tools/CLAUDE.md` is the index).
 - `docs/reference/`: notes on Magicka and other reference games. Facts recalled from memory are marked *(unverified)*.
 - `docs/explorations/`: dated brainstorms, playtests and review records (`YYYY-MM-DD-topic.md`). Link an explicit replacement when an exploration is superseded.
 - `docs/ideas/`: one file per mechanic idea, written from `docs/ideas/_template.md`. Each has a status: `raw` → `developing` → `prototyping` → `adopted` / `parked` / `rejected`.

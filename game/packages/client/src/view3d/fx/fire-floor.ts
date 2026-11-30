@@ -22,8 +22,9 @@
 import * as THREE from 'three';
 import { CELL_GLSL, MAX_BURNING, type SurfGrid } from './from-sim';
 import { GroundDecal } from './decal';
-import { ParticleBatch } from './particles';
-import { FIRE_TEX } from './fire-sheets';
+import { ParticleBatch, premulMaterial } from './particles';
+import { FX_U } from './stage';
+import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { HASH, NOISE } from './glsl';
 import type { SpellLights } from './lights';
 
@@ -31,6 +32,12 @@ import type { SpellLights } from './lights';
 const EMBERS_PER_CELL = 2;
 /** Seconds a cell's char lingers after it goes out; seconds a lit cell takes to flare up. */
 const CHAR_LIFE = 3, GROW = 0.4;
+/** Seconds a lit cell's char takes to come in, after the ignition's flash. */
+const CHAR_IN = 0.7;
+/** How tall (u) the tongues stand where the patch burns hardest. */
+const FLAME_H = 0.95;
+/** The cells (u across) the licks and spits are dealt in: at most one tongue in each at a time. */
+const LICK_CELL = 1.8;
 
 const FLOOR_HEAD = /* glsl */ `
 ${CELL_GLSL}
@@ -41,54 +48,174 @@ float litFor(float ci) { return texelFetch(uAge, ivec2(int(mod(ci, 64.0)), int(c
 `;
 
 /**
- * The flames as one low sheet over the burning cells: a fine grid draped over the floor whose points rise into
- * tongues where the patch burns (noise rising through it), tallest in the patch's middle, low and ragged at its edge,
- * growing as a cell flares up and sinking as it dies.
+ * The flames: a low volume of burning gas over the burning cells, ray-marched like the Fire wave (fire-wave.ts), so the
+ * patch is the same stuff as the ring (the user on the sheet before it, for the wave: "a solid sheet with holes through
+ * it, rather than something composed of gas/plasma"). Tongues rise through it (noise climbing, bent by a slower noise),
+ * gathered into clusters that drift slowly, so the charred bed and its glowing cracks show between them; hot at their
+ * base, red at their tips. Its height follows each cell's burn: up as a cell flares, down over its last second.
  */
-const SHEET_VERT = /* glsl */ `
+const GAS_STEPS = 24;
+
+const GAS_COMMON = /* glsl */ `
 ${HASH}
 ${NOISE}
 ${CELL_GLSL}
-uniform sampler2D uChar; uniform float uClock;
-out vec3 vWp; out float vH; out float vBurn;
+uniform sampler2D uChar; uniform float uClock, uGy, uH;
+// the ignition at a ground point, blurred over a cell round it (read raw, each 0.5 u cell flashed as a square)
+float ignAt(vec2 xz) {
+  float k = 0.0;
+  for (int i = 0; i < 5; i++) {
+    vec2 o = i == 0 ? vec2(0.0) : vec2(i == 1 ? 0.6 : i == 2 ? -0.6 : 0.0, i == 3 ? 0.6 : i == 4 ? -0.6 : 0.0);
+    k += texture(uChar, (xz + o - uSurfDims.xy) / (uSurfDims.z * uSurfSize)).b;
+  }
+  return k / 5.0;
+}
+uniform vec3 uBoxC, uBoxH;
+`;
+
+const GAS_VERT = /* glsl */ `
+${GAS_COMMON}
+out vec3 vWorld;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vec2 guv = (w.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
-  vec4 s = texture(uSurf, guv); vec2 ch = texture(uChar, guv).rg;
-  float life = s.r > 0.01 ? clamp(s.g / s.r, 0.0, 1.0) : 0.0;
-  float burn = smoothstep(0.3, 0.85, s.r) * clamp(ch.r, 0.0, 1.0) * mix(0.25, 1.0, life);
-  // tongues: peaks of a noise that rises through the sheet, sharpened
-  float n = fbm3(vec3(w.x * 3.0, w.z * 3.0, -uClock * 1.9));
-  float tongue = pow(clamp(n * 1.9 - 0.55, 0.0, 1.0), 1.6);
-  float h = burn * (0.04 + 1.0 * tongue) * (0.85 + 0.3 * s.b);
-  w.y += h;
-  vWp = w.xyz; vH = h; vBurn = burn;
-  gl_Position = projectionMatrix * viewMatrix * w;
+  vec3 wp = uBoxC + position * uBoxH;
+  vWorld = wp;
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
 
-/** The sheet's colour: toon bands, hot at its base, deep red at its tips, eroded at the tips and the patch's edge. */
-const SHEET_LOOK = /* glsl */ `
-uniform float uClock;
-in float vH; in float vBurn;
-vec4 decal(vec3 wp) {
-  if (vBurn < 0.03) return vec4(0.0);
-  float n2 = fbm3(vec3(wp.xz * 4.5, uClock * 2.6 - wp.y * 5.0));
-  float k = vH / max(vBurn * 0.8, 0.05);
-  // the low ground between tongues thins out, so the charred bed and its glowing cracks show through
-  float a = smoothstep(0.03, 0.12, vBurn) * (1.0 - smoothstep(0.62, 0.8, k + (n2 - 0.5) * 0.6)) * smoothstep(0.02, 0.14, k + (n2 - 0.5) * 0.15);
-  if (a <= 0.0) return vec4(0.0);
-  float h = 0.26 + k * 0.7 + (0.5 - n2) * 0.45 + (1.0 - vBurn) * 0.3;
-  vec3 white = vec3(2.6, 2.3, 1.6), yellow = vec3(2.0, 1.05, 0.12), orange = vec3(1.25, 0.3, 0.03), red = vec3(0.6, 0.07, 0.015);
-  float e = 0.02;
-  vec3 c = mix(white, yellow, smoothstep(0.2 - e, 0.2 + e, h));
-  c = mix(c, orange, smoothstep(0.48 - e, 0.48 + e, h));
-  c = mix(c, red, smoothstep(0.74 - e, 0.74 + e, h));
-  // toon shading from the sheet's own slope: flanks turned from the camera's light are darker, so tongues read as forms
-  vec3 N = normalize(cross(dFdx(wp), dFdy(wp)));
-  c *= mix(0.72, 1.08, smoothstep(0.2, 0.9, abs(N.y)));
-  float cover = 0.92 * a;
-  return vec4(c * cover, cover);
+const GAS_FRAG = /* glsl */ `
+#include <packing>
+${GAS_COMMON}
+uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+in vec3 vWorld;
+out vec4 fxColor;
+// 0 hottest .. 1 going out: saturated, as the wave's (fire-wave.ts gasRamp)
+vec3 gasRamp(float h) {
+  h = clamp(h, 0.0, 1.0);
+  vec3 c0 = vec3(3.2, 1.6, 0.08), c1 = vec3(2.5, 0.8, 0.03), c2 = vec3(1.6, 0.3, 0.012), c3 = vec3(0.7, 0.08, 0.01), c4 = vec3(0.12, 0.02, 0.01);
+  if (h < 0.2) return mix(c0, c1, h / 0.2);
+  if (h < 0.45) return mix(c1, c2, (h - 0.2) / 0.25);
+  if (h < 0.7) return mix(c2, c3, (h - 0.45) / 0.25);
+  return mix(c3, c4, (h - 0.7) / 0.3);
+}
+// how hard the patch burns at ground point xz (0..1): its cells' fire, roughened so it never follows the grid
+float burnAt(vec2 xz) {
+  vec2 guv = (xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
+  vec4 s = texture(uSurf, guv);
+  float life = s.r > 0.01 ? clamp(s.g / s.r, 0.0, 1.0) : 0.0;
+  float rough = vnoise3(vec3(xz * 1.7, 5.0)) - 0.5;
+  // dying unevenly (Codex, 2026-11-27: every cell went out on the same tick): over the floor's last second each region
+  // goes out at its own moment, a few hot pockets last
+  float o = fbm3(vec3(xz * 0.9, 21.0)) * 1.3 - 0.35;
+  return smoothstep(0.3, 0.85, s.r + rough * 0.45) * texture(uChar, guv).r * smoothstep(o, o + 0.25, life);
+}
+// licks and spits (the user, take 1: "maybe we should vary some fire effects like we did with the wave. Like some spits
+// / licks of fire coming up outside of the effect"): the ground is cut into cells LICK_CELL u across; now and then a
+// cell standing in the fire shoots up a tall thin tongue that rises, lets go of the ground and dies. Near the patch's
+// edge it leans outward (down the burn's slope), so tongues reach out over the clean stone. Only a sample's own cell
+// is looked at, so their number costs nothing; a tongue stays inside its cell.
+float lickBase(vec3 p, float y) {
+  vec2 cell = floor(p.xz / ${LICK_CELL.toFixed(2)});
+  float id = cell.x * 157.0 + cell.y * 311.0;
+  float period = 1.1 + 1.3 * rnd(id, 70.0), t = fract(uClock / period + rnd(id, 71.0)) / 0.45;
+  if (t > 1.0 || rnd(id + floor(uClock / period + rnd(id, 71.0)) * 17.0, 72.0) > 0.7) return -1.0;
+  // kept well inside its cell (it is only ever drawn there: past the cell's edge it would be cut off straight)
+  vec2 base = (cell + 0.5 + (vec2(rnd(id, 73.0), rnd(id, 74.0)) - 0.5) * 0.1) * ${LICK_CELL.toFixed(2)};
+  float bb = burnAt(base);
+  if (bb < 0.35) return -1.0;
+  // outward: down the slope of the burn; leaning further the nearer the edge
+  vec2 g = vec2(burnAt(base + vec2(0.45, 0.0)) - burnAt(base - vec2(0.45, 0.0)), burnAt(base + vec2(0.0, 0.45)) - burnAt(base - vec2(0.0, 0.45)));
+  float edge = clamp(length(g) * 1.4, 0.0, 1.0);
+  vec2 out2 = length(g) > 1e-3 ? -normalize(g) : vec2(cos(id), sin(id));
+  float H = (1.4 + 1.0 * rnd(id, 75.0)) * bb, lean = 0.1 + 0.3 * edge;
+  // up fast, then the foot lifts off and it thins away
+  float top = H * min(1.0, t / 0.3), foot = H * smoothstep(0.35, 1.0, t) * 0.9;
+  if (y < foot - 0.2 || y > top + 0.2) return -1.0;
+  float k = clamp(y / max(H, 0.05), 0.0, 1.0);
+  // a wiggle climbing up it, so it licks rather than standing as a column
+  vec2 side = vec2(-out2.y, out2.x);
+  vec2 c = base + out2 * lean * k * k * ${LICK_CELL.toFixed(2)} * 0.5 + side * sin(y * 4.5 - uClock * 9.0 + id) * 0.09 * k;
+  // narrowing to a point at its tip
+  float rad = 0.22 * (1.0 - 0.8 * k) * (1.0 - 0.4 * t);
+  float s = 1.0 - length(p.xz - c) / rad;
+  // falling off steeply outside its radius, so the noise can't swell it past its cell
+  if (s < 0.0) s *= 4.0;
+  s -= smoothstep(top - 0.3, top + 0.1, y) + (1.0 - smoothstep(foot - 0.2, foot + 0.2, y)) * step(0.01, foot);
+  // light enough that the noise tears it
+  return s * 0.95 - 0.9 * smoothstep(0.7, 1.0, t);
+}
+vec2 gas(vec3 p) {
+  float y = p.y - uGy;
+  float lick = lickBase(p, y);
+  float burn = burnAt(p.xz);
+  if (burn < 0.02 && lick < -0.5) return vec2(0.0, 1.0);
+  vec2 guv = (p.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
+  float heatRunes = texture(uSurf, guv).b;
+  // ignition (the user, take 2: "more like a flash of ignition across the whole thing"): as a cell lights, its gas
+  // flares up tall and hot all at once, then settles into the patch's slow burn
+  // (broken by noise, so a cell lighting later as the fire spreads doesn't flare in the grid's square)
+  float ig = ignAt(p.xz), ign = sin(3.14159 * clamp(1.0 - ig, 0.0, 1.0)) * step(0.004, ig) * smoothstep(0.25, 0.75, fbm3(vec3(p.xz * 2.2, 11.0)));
+  // clusters where the flames gather, drifting slowly; between them only low licks
+  float cl = smoothstep(0.45, 0.75, vnoise3(vec3(p.xz * 0.95, uClock * 0.15 + uSeed * 0.01)));
+  float tall = max(uH * burn * mix(0.3, 1.0, cl) * (0.85 + 0.3 * heatRunes) * (1.0 + 1.3 * ign), 0.05);
+  if (y > tall + 0.35 && lick < -0.5) return vec2(0.0, 1.0);
+  // tongues: noise climbing through the gas, bent by a slower noise
+  vec3 q = vec3(p.xz * 2.1, y * 1.25 - uClock * 2.3);
+  q.xy += (vec2(vnoise3(q * 0.45 + 3.1), vnoise3(q * 0.45 + 7.7)) - 0.5) * 1.0;
+  float n = fbm3(q);
+  // thick in the clusters, thin between them, so the charred bed and its glowing cracks show through
+  float body = burn > 0.02 ? (1.0 - y / tall) * burn * mix(0.3, 1.25, cl) - 0.82 + 0.3 * cl + 0.45 * ign : -1.0;
+  if (burn > 0.02 && y < 0.45) {
+    // low flame joining the clusters (Codex: "occasionally connect neighbouring clusters with low flame"): slow ridged
+    // veins of short fire along the ground
+    float vein = 1.0 - abs(fbm3(vec3(p.xz * 0.6 + vec2(0.07, 0.04) * uClock, uClock * 0.05 + uSeed * 0.01)) * 2.0 - 1.0);
+    body = max(body, burn * smoothstep(0.6, 0.92, vein) * (1.0 - y / 0.32) * 0.95 - 0.45);
+    // the ignition's flash hugging the ground, under the flare
+    body = max(body, ign * (1.0 - y / 0.3) * 0.9 - 0.2);
+  }
+  float d = max(body, lick) + (n - 0.5) * 1.7;
+  if (d <= 0.0) return vec2(0.0, 1.0);
+  float heat = 1.0 - clamp(d * 1.5, 0.0, 1.0) + (lick > body ? 0.12 + 0.45 * clamp(y / 1.6, 0.0, 1.0) : 0.38 * clamp(y / tall, 0.0, 1.0));
+  // a lick stays orange to red (its dense core would otherwise read as a pale pill)
+  if (lick > body) heat = max(heat, 0.4);
+  // igniting gas burns orange-red, not white-hot (on the pale floor white-hot reads as a cream wash)
+  heat = max(heat, 0.3 * step(0.05, ign));
+  return vec2(d, heat);
+}
+void main() {
+  vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
+  vec3 inv = 1.0 / rd, t0 = (uBoxC - uBoxH - ro) * inv, t1 = (uBoxC + uBoxH - ro) * inv;
+  vec3 tn = min(t0, t1);
+  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
+  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  if (tOut <= tIn) discard;
+  float dt = (tOut - tIn) / ${GAS_STEPS}.0;
+  float t = tIn + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  vec3 col = vec3(0.0); float acc = 0.0;
+  for (int i = 0; i < ${GAS_STEPS}; i++) {
+    vec2 g = gas(ro + rd * t);
+    if (g.x > 0.0) {
+      float a = 1.0 - exp(-g.x * 12.0 * dt);
+      col += (1.0 - acc) * a * gasRamp(g.y) * smoothstep(0.02, 0.25, g.x);
+      acc += (1.0 - acc) * a;
+      if (acc > 0.98) break;
+    }
+    t += dt;
+  }
+  if (acc < 0.004) discard;
+  fxColor = vec4(col, acc);
 }`;
+
+/** The gas's box: one draw call (a cube's back faces, placed and sized by uniforms). */
+function gasMesh(u: Record<string, THREE.IUniform>): THREE.Mesh {
+  const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: GAS_VERT, fragmentShader: GAS_FRAG, side: THREE.BackSide }));
+  m.depthTest = false;   // the march stops at the world's depth itself
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  return mesh;
+}
 
 const FLOOR_EMBER = /* glsl */ `${FLOOR_HEAD}
 Particle emitParticle(float slot, float back) {
@@ -106,6 +233,43 @@ Particle emitParticle(float slot, float back) {
   return p;
 }`;
 
+/** Gone-out cells the smoke list holds at most (a 32 × 32 texture), and the wisps off each. */
+const SMOKE_CELLS = 1024, WISPS = 2;
+
+/**
+ * Smoke going out (Codex, 2026-11-27: "brief, thin smoke wisps and cooler residual char would give the burn a
+ * satisfying finish"): a few thin grey wisps off some of the cells dying or just gone out (the smoke list: cell, seconds
+ * since it started dying (from -1 at the start of its last second), floor height).
+ */
+const FLOOR_SMOKE = /* glsl */ `
+${CELL_GLSL}
+uniform sampler2D uSmoke; uniform float uClock;
+Particle emitParticle(float slot, float back) {
+  float ci = floor(slot / ${WISPS}.0), j = slot - ci * ${WISPS}.0;
+  vec4 S = texelFetch(uSmoke, ivec2(int(mod(ci, 32.0)), int(ci / 32.0)), 0);
+  float cell = S.x, id = cell * 3.0 + j, life = 2.0 + 0.7 * rnd(id, 81.0);
+  float ts = -0.9 + j * 0.5 + 0.4 * rnd(id, 82.0), a = (S.y - back - ts) / life;
+  if (a < 0.0 || a >= 1.0) return P0();
+  Particle p = P0(); p.alive = true;
+  p.pos = cellAt(cell, S.z) + vec3((rnd(id, 83.0) - 0.5) * 0.4 + sin(a * 4.0 + id) * 0.12 + a * 0.3, 0.2 + a * 1.5, (rnd(id, 84.0) - 0.5) * 0.4);
+  p.size = 0.35 + 0.6 * a; p.aspect = 0.55; p.rot = (rnd(id, 85.0) - 0.5) * 0.6 + a * 0.4;
+  p.col = vec4(a, 1.0, 0.0, 1.0);
+  p.data = vec4(rnd(id, 86.0), rnd(id, 87.0), 0.0, 0.0);
+  return p;
+}`;
+
+/** A wisp: the smoke sheet (as the wave's smoke), grey, thin and faint. */
+const LOOK_WISP = /* glsl */ `
+uniform sampler2D uSheet;
+${SHEET_GLSL}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
+  float lum = flipbook(uSheet, q, 0.0, col.x, 4.0, 1.0).r, m = smoothstep(0.05, 0.7, lum);
+  vec3 c = mix(vec3(0.05, 0.045, 0.042), vec3(0.16, 0.145, 0.135), smoothstep(0.4, 0.95, lum));
+  float a = m * 0.55 * smoothstep(0.0, 0.2, col.x) * (1.0 - smoothstep(0.55, 1.0, col.x));
+  return vec4(c * a, a);
+}`;
+
 /** An ember (as the spray's). */
 const LOOK_EMBER = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
@@ -120,32 +284,109 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 const BED = /* glsl */ `
 ${CELL_GLSL}
 uniform sampler2D uChar, uCracks; uniform float uClock;
+float ignAt(vec2 xz) {
+  float k = 0.0;
+  for (int i = 0; i < 5; i++) {
+    vec2 o = i == 0 ? vec2(0.0) : vec2(i == 1 ? 0.6 : i == 2 ? -0.6 : 0.0, i == 3 ? 0.6 : i == 4 ? -0.6 : 0.0);
+    k += texture(uChar, (xz + o - uSurfDims.xy) / (uSurfDims.z * uSurfSize)).b;
+  }
+  return k / 5.0;
+}
+// the ignition spread wider (taps 1.2 u out), so the flash runs a little ahead over the stone
+float ignWide(vec2 xz) {
+  float k = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i == 0 ? 1.2 : i == 1 ? -1.2 : 0.0, i == 2 ? 1.2 : i == 3 ? -1.2 : 0.0);
+    k += texture(uChar, (xz + o - uSurfDims.xy) / (uSurfDims.z * uSurfSize)).b;
+  }
+  return k / 4.0;
+}
+// the char spread wider (taps 0.9 u out): x how near the patch a point outside it is (the mean), for the soot haze and
+// tendrils; y the strongest char near (1 only beside burning cells: the fresh char)
+vec2 charNear(vec2 xz) {
+  float k = 0.0, mx = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i == 0 ? 0.9 : i == 1 ? -0.9 : 0.0, i == 2 ? 0.9 : i == 3 ? -0.9 : 0.0);
+    float g = texture(uChar, (xz + o - uSurfDims.xy) / (uSurfDims.z * uSurfSize)).g;
+    k += g; mx = max(mx, g);
+  }
+  return vec2(k / 4.0, mx);
+}
 vec4 decal(vec3 wp) {
   vec2 guv = (wp.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
-  vec2 ch = texture(uChar, guv).rg;
-  if (ch.g < 0.01) return vec4(0.0);
+  vec3 ch3 = texture(uChar, guv).rgb;
+  vec2 ch = ch3.rg;
+  float ignB = ignWide(wp.xz);
+  vec2 cn = charNear(wp.xz);
+  if (ch.g < 0.01 && cn.x < 0.01 && ch3.b < 0.01 && ignB < 0.01) return vec4(0.0);
   vec4 s = texture(uSurf, guv);
-  float n = fbm3(vec3(wp.xz * 1.5, 3.0));
-  float m = ch.g + (n - 0.5) * 0.7;
-  float rim = smoothstep(0.12, 0.5, m);
+  // a fuzzy, ragged rim (the user, round 1: "edges can be a little fuzzier"): two scales of noise, a wide soft ramp
+  // (layered: one octave of value noise swept by the fading char showed its square lattice as blocky specks)
+  // (warped, so the rim isn't a run of like rounded lobes: Codex, 2026-11-27)
+  vec2 wq = wp.xz + (vec2(fbm3(vec3(wp.xz * 0.7, 61.0)), fbm3(vec3(wp.xz * 0.7, 67.0))) - 0.5) * 1.2;
+  // (warped while the char is fresh; fading, the warped noise's contours were left as curly worms, so it fades on plain
+  // noise in soft patches)
+  float near = cn.x, fresh = smoothstep(0.9, 0.99, max(ch.g, cn.y));
+  float n = mix(fbm3(vec3(wp.xz * 1.5, 3.0)), fbm3(vec3(wq * 1.5, 3.0)), fresh), nf = fbm3(vec3(wp.xz * 4.5, 9.0));
+  float m = ch.g + (n - 0.5) * 0.6 + (nf - 0.5) * 0.25;
+  // a broken perimeter (Codex: "shallow burnt tendrils, small gaps and a softer soot transition"): thin scorched streaks
+  // reach out over the stone where the char is near, and small bare gaps open just inside the rim
+  float ridge = 1.0 - abs(fbm3(vec3(wq * 1.3, 31.0)) * 2.0 - 1.0);
+  float edgeZone = smoothstep(0.05, 0.45, near) * (1.0 - smoothstep(0.55, 0.95, ch.g));
+  // (only while the char is fresh: as it fades the ridges would be left standing as worms)
+  m += pow(ridge, 6.0) * edgeZone * 0.75 * fresh;
+  m -= smoothstep(0.64, 0.78, fbm3(vec3(wp.xz * 2.6, 41.0))) * (1.0 - smoothstep(0.65, 1.1, m)) * 0.5 * fresh;
+  float rim = smoothstep(0.1, 0.9, m);
   vec3 cr = texture(uCracks, wp.xz / 3.2).rgb;
   float crack = smoothstep(0.32, 0.85, cr.r) * smoothstep(0.05, 0.4, cr.g + 0.1);
   float life = s.r > 0.01 ? clamp(s.g / s.r, 0.0, 1.0) : 0.0;
-  float bed = smoothstep(0.4, 0.95, s.r + (n - 0.5) * 0.4) * ch.r * mix(0.25, 1.0, life);
-  float flick = 0.65 + 0.35 * vnoise3(vec3(wp.xz * 2.5, uClock * 2.2));
-  float glow = (crack * 1.1 + 0.3) * flick * bed;
-  vec3 charC = cr * 0.12 + vec3(0.012, 0.008, 0.007);
-  vec3 glowC = vec3(1.0, 0.38, 0.07) * glow * 1.6;
-  float a = rim * 0.88;
-  return vec4(charC * a + glowC, a);
+  // the cracks cool behind the flames as each region goes out (the same regions as the gas: burnAt)
+  float o = fbm3(vec3(wp.xz * 0.9, 21.0)) * 1.3 - 0.35;
+  float bed = smoothstep(0.4, 0.95, s.r + (n - 0.5) * 0.4) * ch.r * smoothstep(o - 0.2, o + 0.15, life);
+  // the bed alive between the flames (the user, take 1: "the background looks a bit static where there is no fire";
+  // take 3: "tons of little lights blinking on and off, I expected something more like a rolling glow across the cracks"):
+  // a dull red underglow beneath the flame clusters (the gas's own cluster noise, same seed), and heat rolling through
+  // the cracks: a broad, soft field drifting slowly across the patch, so bright regions roll along the cracks and fade.
+  // Nothing small blinks.
+  float cl = smoothstep(0.45, 0.75, vnoise3(vec3(wp.xz * 0.95, uClock * 0.15 + uSeed * 0.01)));
+  vec2 drift = wp.xz * 0.55 - vec2(0.42, 0.25) * uClock;
+  vec2 dw = (vec2(fbm3(vec3(drift * 0.6, uClock * 0.08 + 1.0)), fbm3(vec3(drift * 0.6, uClock * 0.08 + 5.0))) - 0.5) * 1.4;
+  float roll = smoothstep(0.38, 0.72, fbm3(vec3(drift + dw, uClock * 0.12 + uSeed * 0.01)));
+  float glow = crack * (0.2 + 2.8 * roll) * bed;
+  // the char warm brown in broad patches rather than one black slab (Codex: "lift the darkest interior toward warm
+  // brown"), darker in the cracks' seams; once its cell is out it cools to an ashy grey-brown
+  float bro = fbm3(vec3(wp.xz * 0.45, 51.0));
+  vec3 charC = mix(vec3(0.010, 0.007, 0.006), vec3(0.075, 0.036, 0.016), smoothstep(0.3, 0.75, bro) * 0.85 + 0.15) * (0.75 + cr.r * 0.4);
+  charC = mix(charC, vec3(0.055, 0.047, 0.042), (1.0 - smoothstep(0.0, 0.3, s.r)) * 0.7);
+  vec3 glowC = vec3(1.0, 0.38, 0.07) * glow * 1.6 + vec3(0.45, 0.06, 0.015) * (cl * 0.45 + roll * 0.25) * bed * 0.6;
+  // the ignition's flash over everything that just lit
+  float ign = ignAt(wp.xz) * smoothstep(0.25, 0.75, fbm3(vec3(wp.xz * 2.2, 11.0)));
+  glowC += vec3(0.6, 0.16, 0.02) * ign * ign * (0.7 + 0.3 * n);
+  // the flash covers (Codex: at 0.05 s it "reads as a faint dusty disturbance": additive light on the pale floor washed
+  // to cream): a saturated orange sheet hugging the ground, a little wider than the cells, before the char comes in
+  float flash = smoothstep(0.15, 0.5, ignAt(wp.xz) * 0.5 + ignB * 0.5 + (n - 0.5) * 0.5 + (nf - 0.5) * 0.2);
+  // smoky toward the rim: the char's dark thins out into a soot haze rather than ending
+  float a = rim * mix(0.55, 0.96, smoothstep(0.35, 0.9, m));
+  // and past it, a faint soot haze where the char is near
+  float soot = smoothstep(0.02, 0.5, near + (n - 0.5) * 0.3) * 0.2 * (1.0 - rim);
+  vec3 col = charC * a + vec3(0.03, 0.024, 0.02) * soot;
+  a += soot * (1.0 - a);
+  col = mix(col, vec3(0.85, 0.2, 0.02), flash * 0.85);
+  a = mix(a, 1.0, flash * 0.85);
+  return vec4(col + glowC, a);
 }`;
 
 export class FireFloor {
   readonly group = new THREE.Group();
   readonly bed: GroundDecal;
-  /** The flames: one low sheet of tongues (SHEET_VERT), not a carpet of sprites. */
-  readonly flames: GroundDecal;
+  /** The flames: a low volume of burning gas (GAS_FRAG), as the wave's; not a sheet, not a carpet of sprites. */
+  readonly flames: THREE.Mesh;
+  private G: Record<string, THREE.IUniform>;
   private embers: ParticleBatch;
+  /** Smoke wisps going out, and the cells they rise from (FLOOR_SMOKE). */
+  private smoke: ParticleBatch;
+  private smokeList = new THREE.DataTexture(new Float32Array(SMOKE_CELLS * 4), 32, 32, THREE.RGBAFormat, THREE.FloatType);
+  private smokeN = 0;
   private U: Record<string, THREE.IUniform>;
   /** Seconds each burning cell (in the burning list's order) has been lit. */
   private ages = new THREE.DataTexture(new Float32Array(MAX_BURNING * 4), 64, 64, THREE.RGBAFormat, THREE.FloatType);
@@ -156,6 +397,8 @@ export class FireFloor {
   private out = new Map<number, number>();
   /** The char texture is all zero (nothing to upload until a cell lights). */
   private blank = false;
+  /** Seconds the most recently lit cell has burned (Infinity when none). */
+  private youngest = Infinity;
   /** The sim time of the last frame (-Infinity before the first). */
   private lastT = -Infinity;
 
@@ -166,24 +409,39 @@ export class FireFloor {
       uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize },
     };
     this.bed = new GroundDecal({ look: BED, uniforms: { ...this.U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks } } }, grid.heightAt);
-    this.flames = new GroundDecal({ look: SHEET_LOOK, vertex: SHEET_VERT, step: 0.1, lift: 0.03, order: 1, uniforms: { ...this.U, uChar: { value: null } } }, grid.heightAt);
-    this.flames.material.polygonOffset = false;
+    this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uGy: { value: 0 }, uH: { value: FLAME_H }, uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: new THREE.Vector3(1, 1, 1) } };
+    this.flames = gasMesh(this.G);
     this.embers = new ParticleBatch({ motion: FLOOR_EMBER, look: LOOK_EMBER, cap: MAX_BURNING * EMBERS_PER_CELL, order: 2, uniforms: this.U });
-    this.flames.u.uSeed.value = seed; this.embers.u.uSeed.value = seed + 7; this.bed.u.uSeed.value = seed + 3;
-    this.group.add(this.bed.mesh, this.flames.mesh, this.embers.mesh);
+    this.embers.u.uSeed.value = seed + 7; this.bed.u.uSeed.value = seed;   // the bed's underglow follows the gas's clusters
+    this.smoke = new ParticleBatch({ motion: FLOOR_SMOKE, look: LOOK_WISP, cap: SMOKE_CELLS * WISPS, order: 1, soft: 0.5, uniforms: { ...this.U, uSmoke: { value: this.smokeList }, uSheet: { value: FIRE_TEX.smokeburn } } });
+    this.smoke.u.uSeed.value = seed + 13;
+    this.group.add(this.bed.mesh, this.flames, this.embers.mesh, this.smoke.mesh);
+    this.bed.mesh.name = 'floor.bed'; this.flames.name = 'floor.gas'; this.embers.mesh.name = 'floor.embers'; this.smoke.mesh.name = 'floor.smoke';   // ?fxoff= (view3d/fx-off.ts)
   }
 
+  /** Forget every cell's lighting and going out (a lab drawing another world): the next frame starts from nothing. */
+  reset(): void { this.lit.clear(); this.out.clear(); this.blank = false; this.lastT = -Infinity; }
+
   /** Quads drawn this frame. */
-  get drawn(): number { return this.embers.count; }
+  get drawn(): number { return this.embers.count + this.smoke.count; }
 
   /** One frame at time t (sim seconds): the grid must have been updated from the sim this frame. */
   update(t: number, lights: SpellLights | null): void {
     const g = this.grid;
     this.U.uClock.value = t; this.U.uSurf.value = g.grid;
     const box = this.noteAges(t);
-    this.bed.u.uChar.value = this.char; this.flames.u.uChar.value = this.char;
-    this.bed.cover(box); this.flames.cover(box);
+    this.bed.u.uChar.value = this.char; this.G.uChar.value = this.char;
+    this.bed.cover(box);
+    this.flames.visible = !!box && g.count > 0;
+    if (box) {
+      // the gas's box: over everything burning, from the floor to above the tallest tongue
+      const cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2, gy = g.heightAt(cx, cz), H = FLAME_H * 1.5 + 0.4;
+      this.G.uGy.value = gy;
+      (this.G.uBoxC.value as THREE.Vector3).set(cx, gy + H / 2 - 0.1, cz);
+      (this.G.uBoxH.value as THREE.Vector3).set((box.x1 - box.x0) / 2, H / 2, (box.z1 - box.z0) / 2);
+    }
     this.embers.count = g.count * EMBERS_PER_CELL;
+    this.smoke.count = this.smokeN * WISPS;
     this.group.visible = !!box;
     if (!lights || !g.count) return;
     // light: the burning cells binned 3 u square, the biggest few bins each a light at their middle
@@ -192,6 +450,11 @@ export class FireFloor {
       const c = L[i * 4], gw = g.gridSize.x, x = g.dims.x + ((c % gw) + 0.5) * g.dims.z, z = g.dims.y + (Math.floor(c / gw) + 0.5) * g.dims.z;
       const key = Math.floor(x / 3) * 4096 + Math.floor(z / 3), b = bins.get(key) ?? [0, 0, 0, 0, 0];
       b[0] += x; b[1] += z; b[2] += L[i * 4 + 3]; b[3] += L[i * 4 + 1]; b[4]++; bins.set(key, b);
+    }
+    // the ignition's flash of light, while the newest cells are still flaring
+    if (this.youngest < GROW && box) {
+      const cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2;
+      lights.add(cx, g.heightAt(cx, cz) + 1.2, cz, 0xff6a20, 3.5 * (1 - this.youngest / GROW), Math.max(box.x1 - box.x0, box.z1 - box.z0) / 2 + 3);
     }
     for (const b of [...bins.values()].sort((p, q) => q[4] - p[4]).slice(0, 4)) {
       const k = b[4], flick = 0.85 + 0.15 * Math.sin(t * 13 + b[0]) * Math.sin(t * 5.1 + b[1]);
@@ -217,6 +480,7 @@ export class FireFloor {
     const watching = t >= this.lastT && t - this.lastT <= 0.25;
     this.lastT = t;
     const px = this.char.image.data as Uint8Array, now = new Set<number>();
+    this.youngest = Infinity;
     for (let i = 0; i < g.count; i++) {
       const c = L[i * 4];
       now.add(c);
@@ -224,27 +488,44 @@ export class FireFloor {
       if (t0 === undefined || t0 > t) { t0 = watching ? t : -1e9; this.lit.set(c, t0); }
       this.out.delete(c);
       A[i * 4] = t - t0;
+      this.youngest = Math.min(this.youngest, t - t0);
     }
     for (const [c, t0] of this.lit) if (!now.has(c)) { this.lit.delete(c); if (t0 <= t) this.out.set(c, t); }
     if (!this.lit.size && !this.out.size && this.blank) return null;
     this.blank = !this.lit.size && !this.out.size;
     px.fill(0);
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    const mark = (c: number, grow: number, char: number) => {
-      px[c * 4] = Math.round(Math.min(1, grow) * 255); px[c * 4 + 1] = Math.round(char * 255);
+    // b: the ignition, 1 as a cell lights, gone after GROW (its own channel: read from r, the filtered grid's edges
+    // looked freshly lit and flashed)
+    const mark = (c: number, grow: number, char: number, ign = 0) => {
+      px[c * 4] = Math.round(Math.min(1, grow) * 255); px[c * 4 + 1] = Math.round(char * 255); px[c * 4 + 2] = Math.round(Math.max(0, Math.min(1, ign)) * 255);
       const x = g.dims.x + ((c % gw) + 0.5) * g.dims.z, z = g.dims.y + (Math.floor(c / gw) + 0.5) * g.dims.z;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     };
-    for (const [c, t0] of this.lit) mark(c, (t - t0) / GROW, Math.min(1, 0.35 + (t - t0) / GROW));
+    // the char comes in behind the ignition's flash (Codex: by 0.2 s "a dark bed is already strongly established")
+    for (const [c, t0] of this.lit) mark(c, (t - t0) / GROW, Math.max(0, Math.min(1, (t - t0 - 0.06) / CHAR_IN)), 1 - (t - t0) / GROW);
+    // the smoke list: some of the cells dying (their last second) or gone out
+    const S = this.smokeList.image.data as Float32Array, pick = (c: number) => (Math.imul(c, 2654435761) >>> 0) % 100 < 22;
+    let sn = 0;
+    for (let i = 0; i < g.count && sn < SMOKE_CELLS; i++) {
+      const c = L[i * 4], life = L[i * 4 + 1];
+      if (life >= 1 || !pick(c)) continue;
+      S[sn * 4] = c; S[sn * 4 + 1] = -life; S[sn * 4 + 2] = L[i * 4 + 3]; sn++;
+    }
     for (const [c, t1] of this.out) {
       const k = (t - t1) / CHAR_LIFE;
       if (k >= 1 || k < 0) { this.out.delete(c); continue; }
       mark(c, 1, 1 - k);
+      if (sn < SMOKE_CELLS && pick(c)) {
+        S[sn * 4] = c; S[sn * 4 + 1] = t - t1; S[sn * 4 + 2] = g.heightAt(g.dims.x + ((c % gw) + 0.5) * g.dims.z, g.dims.y + (Math.floor(c / gw) + 0.5) * g.dims.z); sn++;
+      }
     }
+    if (sn || this.smokeN) this.smokeList.needsUpdate = true;
+    this.smokeN = sn;
     this.char.needsUpdate = true;
     if (g.count) this.ages.needsUpdate = true;
     return x0 === Infinity ? null : { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5 };
   }
 
-  dispose(): void { this.bed.dispose(); this.flames.dispose(); this.embers.dispose(); this.ages.dispose(); this.char?.dispose(); }
+  dispose(): void { this.bed.dispose(); this.flames.geometry.dispose(); (this.flames.material as THREE.Material).dispose(); this.embers.dispose(); this.smoke.dispose(); this.smokeList.dispose(); this.ages.dispose(); this.char?.dispose(); }
 }

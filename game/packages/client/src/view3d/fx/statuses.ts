@@ -3,8 +3,9 @@
  * in art/kit.ts burningFx, chilled, iceGlints, shockSparks, drips). The study (docs/explorations/2026-11-25-spell-
  * effects-study.md) found half of each pixel spell's effect is on the bodies it reaches; the models showed only a tint.
  *
- * - Burning: flame licks hugging the body's camera side, their height re-rolled 14 times a second, and embers peeling
- *   off and rising; an orange light on the body.
+ * - Burning: the burning gas of the Fire wave and patch clinging to the body (fx/body-burn.ts; the pixel port's licks,
+ *   teardrop sprites re-rolled 14 times a second, read as sprites beside it), and embers peeling off and rising; an
+ *   orange light on the body.
  * - Chilled: white glints twinkling on the body (more as the chill builds) and cold breath sinking off the head.
  * - Frozen: slower, bigger glints on the ice; a pale light.
  * - Stunned: short sparks re-rolled 20 times a second, skipping every third frame.
@@ -17,6 +18,8 @@
 import * as THREE from 'three';
 import { type World } from '@wizard-sim/sim';
 import { ParticleBatch } from './particles';
+import { BodyBurn } from './body-burn';
+import { BodyFrost } from './body-frost';
 import { type SpellLights } from './lights';
 import { bodyHeight } from '../hud-marks';
 
@@ -26,46 +29,12 @@ const MAX = 40;
 const COMMON = /* glsl */ `
 uniform vec4 uP[${MAX}];   // x, ground, z (sim y), drawn height
 uniform vec4 uS[${MAX}];   // burn 0..1, chill 0..1, frozen 0/1, stunned 0/1
-uniform vec4 uS2[${MAX}];  // wet 0/1, radius, seed, -
+uniform vec4 uS2[${MAX}];  // wet 0/1, radius, seed, flare 0..1 (Burn going off: fx/body-burn.ts)
 uniform float uClock; uniform float uN;
 vec3 toCam(vec3 at) { vec2 d = cameraPosition.xz - at.xz; float l = length(d); return l > 1e-4 ? vec3(d.x / l, 0.0, d.y / l) : vec3(0.0, 0.0, 1.0); }
 // a point on the body's surface: angle a round from the camera side, at height hy
 vec3 onBody(int i, float a, float hy, float out_) { vec4 P = uP[i]; vec3 c = toCam(P.xyz), s = vec3(-c.z, 0.0, c.x); return P.xyz + vec3(0.0, hy, 0.0) + (c * cos(a) + s * sin(a)) * uS2[i].y * out_; }
 `;
-
-/** Licks: upright flame tongues standing on the body's camera side (kit.ts tongue, three a goblin, four a brute). */
-const LICKS = (per: number) => /* glsl */ `
-${COMMON}
-Particle emitParticle(float slot, float back) {
-  float b = floor(slot / ${per}.0), j = slot - b * ${per}.0;
-  if (b >= uN) return P0();
-  int i = int(b); vec4 P = uP[i]; float k = uS[i].x, seed = uS2[i].z;
-  if (k < 0.05) return P0();
-  float id = j + seed * 7.0;
-  float a = (j / ${per - 1}.0 - 0.5) * 2.2 + (rnd(id, 1.0) - 0.5) * 0.5;
-  // the height re-rolled on whole frames, 14 a second, out of step from tongue to tongue (the pixel flicker)
-  float f = floor(uClock * 14.0 + rnd(id, 3.0) * 5.0), fl = 0.6 + 0.6 * rnd(f * 13.0 + id, 4.0);
-  Particle p = P0(); p.alive = true;
-  // on the shoulders and upper body, just outside the silhouette: the camera looks down on them
-  p.pos = onBody(i, a, P.w * (0.3 + 0.5 * rnd(id, 2.0)), 1.3);
-  p.size = P.w * (0.11 + 0.05 * rnd(id, 5.0)) * (0.55 + 0.45 * k) * fl;
-  p.aspect = 0.42; p.rot = sin(uClock * 7.0 + j * 1.9) * 0.3;
-  p.col = vec4(k, rnd(f + id * 17.0, 6.0), 0.0, 1.0);
-  return p;
-}`;
-
-const LOOK_LICK = /* glsl */ `
-uniform float uClock;
-vec4 look(vec2 uv, vec4 col, vec4 data) {
-  float y = uv.y;
-  // a teardrop: round at the root, narrowing to a tip, its edge eaten by noise rising through it
-  float w = pow(max(1.0 - y, 0.0), 0.65) * smoothstep(-0.05, 0.22, y);
-  float n = vnoise3(vec3(uv.x * 2.2, y * 3.0 - uClock * 7.0, col.y * 11.0));
-  float edge = w * (0.7 + 0.45 * n);
-  if (abs(uv.x) > edge) return vec4(0.0);
-  float heat = clamp(y * 0.85 + abs(uv.x) / max(edge, 1e-3) * 0.3, 0.0, 1.0);
-  return vec4(fireRamp(0.12 + heat * 0.78), 1.0) * 0.95;
-}`;
 
 /** Embers: a stream per burning body, peeling off its sides and rising. */
 const EMBERS = (per: number) => /* glsl */ `
@@ -178,31 +147,42 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(vec3(3.2, 3.0, 1.5) * m, 0.0);
 }`;
 
-/** Drips running off a wet body to the ground (kit.ts drips). */
+/**
+ * Drips off a wet body (kit.ts drips; the Water pass, 2026-11-29): each beads on the body's surface, runs slowly down it,
+ * then lets go and falls to the ground. More of them the wetter the body (uS2.x, its soak 0..1).
+ */
 const DRIPS = (per: number) => /* glsl */ `
 ${COMMON}
 Particle emitParticle(float slot, float back) {
   float b = floor(slot / ${per}.0), j = slot - b * ${per}.0;
   if (b >= uN) return P0();
-  int i = int(b); vec4 P = uP[i]; float seed = uS2[i].z, rad = uS2[i].y;
-  if (uS2[i].x < 0.5) return P0();
-  float rate = 6.0, life = 0.45, ph = rnd(seed, 28.0);
-  float kk = floor(uClock * rate + ph) - j, ts = (kk - ph) / rate, age = (uClock - back - ts) / life;
+  int i = int(b); vec4 P = uP[i]; float seed = uS2[i].z, wet = uS2[i].x;
+  if (wet < 0.05) return P0();
+  float rate = 2.2, life = 1.0, ph = rnd(seed + j * 3.1, 28.0);
+  float kk = floor(uClock * rate + ph), ts = (kk - ph) / rate, age = (uClock - back - ts) / life;
   if (back > 0.0) age = max(age, 0.0);
   if (age < 0.0 || age >= 1.0) return P0();
-  float id = kk * 23.0 + seed;
-  vec3 c = toCam(P.xyz), s = vec3(-c.z, 0.0, c.x);
+  float id = kk * 23.0 + seed + j * 101.0;
+  if (rnd(id, 7.0) > 0.35 + 0.65 * wet) return P0();
+  // on the body: from shoulder or chest height, sliding down a little, then falling (gravity from where it let go)
+  float h0 = P.w * (0.35 + 0.5 * rnd(id, 2.0)), slide = 0.55, run = min(age, slide) / slide;
+  float y = h0 - P.w * 0.18 * run * run;
+  float tf = max(age - slide, 0.0) * life;
+  y -= 9.0 * tf * tf;
+  if (y < 0.0) return P0();
   Particle p = P0(); p.alive = true;
-  p.pos = P.xyz + c * rad * 0.8 + s * (rnd(id, 1.0) - 0.5) * rad * 1.6 + vec3(0.0, P.w * 0.5 * (1.0 - age * age), 0.0);
-  p.size = 0.03; p.stretch = 0.03;
-  p.col = vec4(1.0);
+  p.pos = onBody(i, (rnd(id, 1.0) - 0.5) * 2.8, y, age < slide ? 1.0 : 1.05 + tf);
+  p.size = 0.035 + 0.02 * rnd(id, 3.0); p.stretch = 0.045;
+  p.col = vec4(age < slide ? 0.7 : 1.0);
   return p;
 }`;
 
 const LOOK_DRIP = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
-  float m = smoothstep(1.0, 0.4, length(uv));
-  return vec4(vec3(0.55, 0.9, 1.6) * m, m * 0.8);
+  float r = length(uv), m = smoothstep(1.0, 0.45, r);
+  // a bead: blue body, a white glint up-left
+  float g = smoothstep(0.45, 0.0, length(uv - vec2(-0.3, 0.35)));
+  return vec4(mix(vec3(0.35, 0.65, 1.2), vec3(2.2, 2.4, 2.6), g) * m * col.x, m * 0.85 * col.x);
 }`;
 
 export class BodyStatuses {
@@ -212,6 +192,8 @@ export class BodyStatuses {
   private readonly S2 = Array.from({ length: MAX }, () => new THREE.Vector4());
   private readonly U = { uP: { value: this.P }, uS: { value: this.S }, uS2: { value: this.S2 }, uClock: { value: 0 }, uN: { value: 0 } };
   private readonly batches: { b: ParticleBatch; per: number }[] = [];
+  private readonly burn: BodyBurn;
+  private readonly frost: BodyFrost;
   /** Bodies drawn last frame (the lab's numbers). */
   shown = 0;
 
@@ -222,28 +204,32 @@ export class BodyStatuses {
       this.batches.push({ b, per }); this.group.add(b.mesh);
     };
     add(4, MIST(4), LOOK_MIST, { order: 1 });
-    add(6, LICKS(6), LOOK_LICK, { upright: true, order: 2, soft: 0.12 });
+    this.burn = new BodyBurn(MAX, this.U);
+    this.frost = new BodyFrost(MAX, this.U);
+    this.group.add(this.burn.mesh, this.frost.mesh);
     add(8, EMBERS(8), LOOK_EMBER, { order: 3 });
-    add(3, DRIPS(3), LOOK_DRIP, { order: 3 });
+    add(6, DRIPS(6), LOOK_DRIP, { order: 3 });
     add(6, GLINTS(6), LOOK_GLINT, { order: 4, soft: 0.05 });
     add(5, SPARKS(5), LOOK_SPARK, { order: 4, soft: 0.05 });
   }
 
   /** Each frame: who has what, where each body is drawn (`bodyAt`, sim u), at effect time t (s). */
-  update(w: World, t: number, bodyAt: (i: number) => [number, number], lights: SpellLights | null): void {
+  update(w: World, t: number, bodyAt: (i: number) => [number, number], lights: SpellLights | null, flare: (i: number) => number = () => 0): void {
     const b = w.bodies;
     let n = 0;
     for (let i = 0; i < b.kind.length && n < MAX; i++) {
       if (!b.kind[i] || b.hp[i] <= 0) continue;
       const frozen = b.frozen[i] > 0 ? 1 : 0, burn = b.burn[i] > 0 ? (b.burnPool[i] < 10 ? 0.5 : 1) : 0;
       // any chill shows (a three-rune ring leaves a light one): glints and breath by its square root, at least 0.45
-      const chill = b.chill[i] > 0.04 ? Math.max(0.45, Math.sqrt(Math.min(1, b.chill[i]))) : 0, stun = b.stun[i] > 0 ? 1 : 0, wet = b.wet[i] > 0 && !frozen ? 1 : 0;
-      if (!(burn || chill || frozen || stun || wet)) continue;
+      const chill = b.chill[i] > 0.04 ? Math.max(0.45, Math.sqrt(Math.min(1, b.chill[i]))) : 0, stun = b.stun[i] > 0 ? 1 : 0, wet = b.wet[i] > 0 && !frozen ? Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1) : 0;
+      const fl0 = flare(i);
+      if (!(burn || chill || frozen || stun || wet || fl0 < 0)) continue;
       const [x, y] = bodyAt(i), g = this.heightAt(x, y), h = bodyHeight(w, i);
       this.P[n].set(x, g, y, h);
       this.S[n].set(burn, chill, frozen, stun);
-      this.S2[n].set(wet, Math.max(0.3, b.r[i]) * 1.15, i * 7 + 3, 0);
-      if (lights && burn) lights.add(x, g + h * 0.5, y, 0xff7020, (h > 3 ? 2.2 : 1.3) * burn * (0.88 + 0.12 * Math.sin(t * 19 + i)), h > 3 ? 4.5 : 3);
+      const fl = fl0 > 0 ? (burn ? fl0 : 0) : fl0;
+      this.S2[n].set(wet, Math.max(0.3, b.r[i]) * 1.15, i * 7 + 3, fl);
+      if (lights && burn) lights.add(x, g + h * 0.5, y, 0xff7020, ((h > 3 ? 2.2 : 1.3) * (0.88 + 0.12 * Math.sin(t * 19 + i)) + 3 * fl) * burn, h > 3 ? 4.5 : 3 + 2 * fl);
       if (lights && frozen) lights.add(x, g + h * 0.5, y, 0xbff4ff, 0.5, 2.5);
       n++;
     }
@@ -251,7 +237,8 @@ export class BodyStatuses {
     this.U.uN.value = n; this.U.uClock.value = t;
     this.group.visible = n > 0;
     for (const { b: batch, per } of this.batches) batch.count = n * per;
+    this.burn.count = n; this.frost.count = n;
   }
 
-  dispose(): void { for (const { b } of this.batches) b.dispose(); }
+  dispose(): void { for (const { b } of this.batches) b.dispose(); this.burn.dispose(); this.frost.dispose(); }
 }

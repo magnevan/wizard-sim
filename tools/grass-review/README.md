@@ -1,0 +1,5 @@
+# Grass Fields
+
+## Feedback (artifact db)
+
+Grass Fields, round 1 of the grass look (`docs/explorations/2026-11-27-grass-fields.md`), published at https://claude.ai/artifact/929TTjs5Xjoo86f1qaHDiE: nine Codex concepts (`img/`, copies of `docs/reference/grass/`) with a before/after slider, and the rendering options. Marks in its db collection `ratings` (one doc per picture: `p1-concept`, `p2-tall-meadow`, `p3-blades`, `p4-soft-shapes`, `p5-lived-in`, `p6-edges`, `p7-countryside`, `p8-grass-palette`, `p9-combo`: {mark: lead/part/no, note, at}), answers in `answers` (`q-direction` {choice: p1/p5/combo/p2/other}, `q-light` {choice: both/clouds/sheen/neither}, `q-first` {choice: infirmary/lab/both}, `q-scope` {choice: go/ground-only/change}, `general`; each also {note}). Round 2 (built in the game): marks `r2-road`, `r2-close`, `r2-low`, `r2-wide` in `ratings` {mark: lead (good)/part (close)/no, note}, and `r2-verdict` {choice: go/tune/wrong, note} in `answers`. Codex critiques in `docs/reference/grass/critiques/`.

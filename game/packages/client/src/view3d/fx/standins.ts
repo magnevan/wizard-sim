@@ -1,7 +1,7 @@
 /**
  * Stand-ins for every spell (the port's decision 3: docs/explorations/2026-11-25-port-3d-plan.md): until a family gets
  * its real 3D effect, what the sim does is drawn as its own hit shape, in the element's colour, so the 3D game is
- * playable and readable. Fire's spray and floor (fire.ts) and the Frost ring (cold.ts) are the exceptions: they draw
+ * playable and readable. Fire's spray and floor (fire.ts), the Fire ring and burst (fire-wave.ts) and the Frost ring (cold.ts) are the exceptions: they draw
  * nothing here unless drawFire / drawCold asks for their stand-ins.
  *
  * Everything is read from the sim each frame, as the pixel view does (art/vfx.ts, view-structures.ts, the VFX Lab's
@@ -31,7 +31,11 @@ import {
   placeRadius, queueOf, specOf, type SimEvent, type SpellSpec, type World,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
-import { isColdNova } from './cold';
+import { isColdBurst, isColdFog, isColdNova } from './cold';
+import { isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast } from './fire-wave';
+import { isEarthGeyser, isEarthLine, isEarthQuake } from './earth-ground';
+import { isDouse, isWaterBurst, isWaterNova } from './water';
+import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSelf, isLifeSpring } from './life';
 import { plainRock } from './earth-sheets';
 import type { SpellLights } from './lights';
 import { Batch, type RGB } from './standins-batch';import { sprayDrop } from '../../spray-drop';
@@ -73,7 +77,7 @@ const specPal = (s: SpellSpec): Pal => (s.scald ? STEAM : s.heal ? palOf(EL.life
 const hash = (a: number, b = 0, c = 0): number => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 /** A remembered event: what it was, when (tick), and what it needs to be drawn. */
-interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; coldNova?: boolean }
+interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; coldNova?: boolean; fireWave?: boolean; arcWave?: boolean; earthGround?: boolean; water?: boolean; lifeFx?: boolean }
 
 /** What the host passes each frame. */
 export interface StandinFrame {
@@ -105,6 +109,16 @@ export class Standins {
   drawCold = false;
   /** True: plain Earth's rock (in flight, charging and its impact) draws as a stand-in. False: as fx/earth.ts draws it. */
   drawEarth = false;
+  /** True: Water's spray, Splash ring, burst, Douse and Rain draw as stand-ins. False: as fire.ts ('water') and water.ts draw them. */
+  drawWater = false;
+  /** True: Lightning's bolts, strike and Discharge draw as stand-ins. False: as fx/lightning.ts draws them. */
+  drawLightning = false;
+  /** True: Life's beam, ring, burst, spring and Heal draw as stand-ins. False: as fx/life.ts draws them. */
+  drawLife = false;
+  /** True: the Shard stream's shards draw as stand-ins. False: as fx/ice-stream.ts draws them (shards, their breath mist). */
+  drawIce = false;
+  /** Set by the host: is missile j a Shard stream shard drawn by fx/ice-stream.ts? */
+  iceShard: ((w: World, j: number) => boolean) | null = null;
 
   get group(): THREE.Group { return this.batch.group; }
 
@@ -117,6 +131,14 @@ export class Standins {
       this.recs = this.recs.filter((r) => (tick - r.tick) / 60 < r.life + 0.1 && r.tick <= tick + 1);
       this.keys = new Set(this.recs.map((r) => r.key));
     }
+  }
+
+  /** Seconds since seat `who`'s latest self-cast of element `el` (Fire: Burn; Cold: Chill) at tick `now` (fractional), or
+   * Infinity: its flare is drawn on the caster's own body (fx/body-burn.ts, body-frost.ts), not by a stand-in. */
+  selfAge(who: number, now: number, el: number): number {
+    let age = Infinity;
+    for (const r of this.recs) if (r.kind === 'self' && r.who === who && r.look === el && r.tick <= now) age = Math.min(age, (now - r.tick) / 60);
+    return age;
   }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
@@ -137,7 +159,7 @@ export class Standins {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
         const sp = seatSpec();
-        add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && isColdNova(sp) });
+        add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp)) });
         return;
       }
       case 'zap': {
@@ -151,16 +173,18 @@ export class Standins {
       case 'shatter': add('shatter', {}); return;
       case 'cast': {
         const sp = seatSpec();
-        if (sp?.shape === 'self') add('self', { look: sp.look || sp.form, heal: sp.heal });
+        // (a self-cast has no form or look: with Fire in it, it is Burn, drawn by the caster's own flames; with Cold, Chill,
+        // its frost: selfAge)
+        if (sp?.shape === 'self') add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.counts[EL.lightning - 1] > 0 && !sp.heal ? EL.lightning : sp.look || sp.form, heal: sp.heal, earthGround: sp.counts[EL.earth - 1] > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.earth - 1), water: isDouse(sp), lifeFx: isLifeSelf(sp) });
         // a Discharge's reach (effects.ts: 4 u and one a rune), shown even when it finds nobody to zap
-        if (sp?.shape === 'discharge') add('burst', { r: 4 + Math.max(1, sp.sizeN), look: EL.lightning });
+        if (sp?.shape === 'discharge' && this.drawLightning) add('burst', { r: 4 + Math.max(1, sp.sizeN), look: EL.lightning });   // else lightning.ts
         return;
       }
       case 'move': {
         if (e.text === 'imbue') {
           const sp = { form: e.look ?? 0, counts: new Uint8Array(N_EL) } as unknown as SpellSpec;
           if (e.els) for (let id = 1; id <= N_EL; id++) if (e.els & (1 << id)) sp.counts[id - 1] = 1;
-          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp) });
+          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), fireWave: isFireBurst(e), coldNova: isColdBurst(e), arcWave: isArcaneBurst(e), earthGround: isEarthLine(e), water: isWaterBurst(e), lifeFx: isLifeBurst(e) });
           return;
         }
         if (e.text && /^(strike|sweep|heavy|lash|thrust|slam|cleave|smash|spin)/.test(e.text)) add('blow', {});
@@ -203,7 +227,7 @@ export class Standins {
       }
       if (k !== SURF.water && k !== SURF.ice) continue;
       const fade = Math.min(1, s.life[c] / 60), x0 = -d.w / 2 + (c % d.gw) * CELL, y0 = -d.h / 2 + Math.floor(c / d.gw) * CELL;
-      if (k === SURF.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade);
+      if (k === SURF.water) { if (this.drawWater) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: water.ts
       else { B.cell(B.tintBuf, x0, y0, CELL, ice.mid, 0.55 * fade); if (hash(c) < 0.12) B.cell(B.glowBuf, x0 + 0.1, y0 + 0.1, CELL * 0.3, ice.light, 0.5 * fade); }
     }
   }
@@ -216,6 +240,8 @@ export class Standins {
       const x = z.x[k], y = z.y[k], r = z.r[k], P = palOf(z.look[k] || leadOf(z.els, k)), fadeOut = Math.min(1, z.life[k] / 30);
       switch (ty) {
         case ZONE.blast: case ZONE.geyser: {
+          if (ty === ZONE.blast && z.look[k] === EL.arcane && !this.drawArcane) break;   // zone-sigil.ts
+          if (ty === ZONE.geyser && isEarthGeyser(w, k) && !this.drawEarth) break;   // earth-ground.ts
           // the fuse: the disc fills toward its rim until it goes off
           const f = 1 - z.timer[k] / Math.max(1, T(SHAPES.delayedBlast)), Q = ty === ZONE.geyser ? palOf(has(z.els, k, EL.water) ? EL.water : EL.earth) : P;
           B.ring(B.tintBuf, x, y, 0, r * f, Q.deep, 0.15, Q.mid, 0.45);
@@ -224,6 +250,7 @@ export class Standins {
           break;
         }
         case ZONE.rain: {
+          if (!this.drawWater && !Array.from({ length: N_EL }, (_, e) => e + 1).some((e) => e !== EL.water && z.els[k * N_EL + e - 1] > 0)) break;   // water.ts
           B.ring(B.tintBuf, x, y, 0, r, P.deep, 0.12, P.deep, 0.3);
           B.circle(B.tintBuf, x, y, r, 0.1, P.mid, 0.8 * fadeOut);
           // streaks falling from a cloud 6 u up
@@ -247,6 +274,8 @@ export class Standins {
           break;
         }
         case ZONE.steam: case ZONE.frost: case ZONE.spring: case ZONE.spark: default: {
+          if (ty === ZONE.frost && !this.drawCold) break;   // Freezing fog (zone-fog.ts)
+          if (ty === ZONE.spring && isLifeSpring(w, k) && !this.drawLife) break;   // the Healing spring (life.ts)
           const Q = ty === ZONE.steam ? STEAM : ty === ZONE.frost ? palOf(EL.cold) : ty === ZONE.spring ? palOf(EL.life) : ty === ZONE.spark ? palOf(EL.lightning) : P;
           const pulse = 0.85 + 0.15 * Math.sin(t * 3 + k);
           B.ring(B.tintBuf, x, y, 0, r, Q.deep, 0.15 * fadeOut, Q.mid, 0.35 * fadeOut * pulse);
@@ -405,6 +434,8 @@ export class Standins {
         if (spec.shape === 'spray') {
           const look = spec.look || spec.form;
           if (look === EL.fire && !spec.scald && !spec.heal && !this.drawFire) continue;   // look B (fire.ts)
+          if (look === EL.cold && !spec.scald && !spec.heal && !this.drawCold) continue;   // the Frost spray (fire.ts, element 'cold')
+          if (look === EL.water && !spec.scald && !spec.heal && !spec.freeze && !this.drawWater) continue;   // the Water spray (fire.ts, element 'water')
           const n = Math.max(1, Math.min(5, spec.sizeN || 1)), { half, range } = sprayDrop(n);
           const face = Math.atan2(s.aimY[i], s.aimX[i]), reach = Math.min(range, Math.hypot(ex - x, ey - y));
           B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.55, P.deep, 0.35, face - half, face + half);
@@ -420,6 +451,7 @@ export class Standins {
           f.lights?.add(x + Math.cos(face) * reach * 0.5, g + 1, y + Math.sin(face) * reach * 0.5, new THREE.Color(...P.mid), 3, 6);
         } else if (spec.shape === 'beam') {
           if (!spec.heal && (spec.look || spec.form) === EL.arcane && !this.drawArcane) continue;   // arcane.ts
+          if (isLifeBeam(spec) && !this.drawLife) continue;   // life.ts
           const sx = x + Math.cos(ang) * 0.6, sy = y + Math.sin(ang) * 0.6;
           this.beam(sx, g + BEAM_H, sy, ex, ey, P, SHAPES.beamWidth * (0.8 + 0.1 * spec.power), t);
           f.lights?.add(ex, this.ground(ex, ey) + 1, ey, new THREE.Color(...P.mid), 4, 6);
@@ -436,6 +468,7 @@ export class Standins {
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!m.alive[j] || m.wait[j]) continue;
       if (!this.drawEarth && plainRock(w, j)) continue;   // fx/earth.ts
+      if (!this.drawIce && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       const x = m.x[j] + m.vx[j] * f.alpha / 60, y = m.y[j] + m.vy[j] * f.alpha / 60, ty = m.type[j], r = m.r[j], g = this.ground(x, y), h = g + MISSILE_H;
       const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
       const lead = m.look[j] || leadOf(m.els, j), coat = leadOf(m.els, j, EL.earth, ty === 2 ? EL.ice : 0, ty === 2 ? EL.water : 0, ty === 2 ? EL.cold : 0);
@@ -506,7 +539,8 @@ export class Standins {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard || b.kind[i] === KIND.double ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
-      if (b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
+      if ((b.frozen[i] > 0 || b.chill[i] > 0.05) && !this.drawCold) { /* body-frost.ts */ }
+      else if (b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
       else if (b.chill[i] > 0.05) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * b.chill[i]);
       if (b.burn[i] > 0) {
         const P = palOf(EL.fire);
@@ -625,6 +659,11 @@ export class Standins {
       switch (r.kind) {
         case 'burst': case 'slam': {
           if (r.coldNova && !this.drawCold) break;   // cold.ts
+          if (r.fireWave && !this.drawFire) break;   // fire-wave.ts
+          if (r.arcWave && !this.drawArcane) break;   // fire-wave.ts (Arcane's colours)
+          if (r.earthGround && !this.drawEarth) break;   // earth-ground.ts (the Earthquake)
+          if (r.water && !this.drawWater) break;   // water.ts (the Splash ring)
+          if (r.lifeFx && !this.drawLife) break;   // life.ts (the Healing ring)
           // the sim hits the whole disc at once: its rim stands at the full radius from the first frame, a wave runs out to it
           const Q = r.kind === 'slam' ? { light: SLAM, mid: SLAM, deep: SLAM } : P, grow = Math.min(1, age / 0.22), rr = r.r * (0.3 + 0.7 * grow);
           B.ring(B.tintBuf, r.x, r.y, 0, r.r, Q.mid, 0.2 * fade, Q.deep, 0.4 * fade);
@@ -637,6 +676,12 @@ export class Standins {
           break;
         }
         case 'imbue': {
+          if (r.fireWave && !this.drawFire) break;   // fire-wave.ts
+          if (r.arcWave && !this.drawArcane) break;   // fire-wave.ts (Arcane's colours)
+          if (r.coldNova && !this.drawCold) break;   // cold.ts (the Frost burst)
+          if (r.earthGround && !this.drawEarth) break;   // earth-ground.ts (the Stone burst's line)
+          if (r.water && !this.drawWater) break;   // water.ts (the Water burst)
+          if (r.lifeFx && !this.drawLife) break;   // life.ts (the Healing palm)
           const grow = Math.min(1, age / 0.15), reach = r.r * grow, face = Math.atan2(r.y2 - r.y, r.x2 - r.x);
           if (r.line) {
             const ex = r.x + Math.cos(face) * reach, ey = r.y + Math.sin(face) * reach, nx = -Math.sin(face) * SHAPES.imbueLineHalf, ny = Math.cos(face) * SHAPES.imbueLineHalf;
@@ -652,6 +697,7 @@ export class Standins {
           break;
         }
         case 'zap': {
+          if (!r.heal && (r.look || EL.lightning) === EL.lightning && !this.drawLightning) break;   // lightning.ts
           const Q = r.heal ? palOf(EL.life) : r.look === EL.fire ? palOf(EL.fire) : palOf(EL.lightning);
           const ga = this.ground(r.x, r.y), gb = this.ground(r.x2, r.y2);
           const pts = zig([r.x, ga + STAFF_H, r.y], [r.x2, gb + 1.1, r.y2], r.tick + r.who * 7, 0.35);
@@ -664,6 +710,7 @@ export class Standins {
           break;
         }
         case 'strike': {
+          if (!this.drawLightning) break;   // lightning.ts
           const Q = palOf(EL.lightning), g = this.ground(r.x, r.y), pts = zig([r.x + 0.6, g + 14, r.y - 0.3], [r.x, g, r.y], r.tick, 0.6);
           if (k < 0.5) { B.ribbon(B.glowBuf, pts, 0.25, Q.light, 1 - k * 2); B.ribbon(B.glowBuf, pts, 0.08, WHITE, 1 - k * 2); }
           B.ring(B.tintBuf, r.x, r.y, 0, 1.2, Q.deep, 0.5 * fade);
@@ -685,6 +732,13 @@ export class Standins {
           break;
         }
         case 'self': {
+          if (r.look === EL.fire) break;   // Burn: the caster's own flames flare up instead (selfAge)
+          if (r.look === EL.cold && !this.drawCold) break;   // Chill: the caster's frost bursts out instead (body-frost.ts)
+          if (r.look === EL.lightning && !this.drawLightning) break;   // Shock: bolts over the caster (lightning.ts)
+          if (r.lifeFx && !this.drawLife) break;   // Heal: the blossom (life.ts)
+          if (r.look === EL.arcane && !this.drawArcane) break;   // the dispel (arcane-nova.ts)
+          if (r.earthGround && !this.drawEarth) break;   // Bruise (earth-ground.ts)
+          if (r.water && !this.drawWater) break;   // Douse (water.ts)
           const g = this.ground(r.x, r.y);
           B.band(B.glowBuf, r.x, g + 2.4 * k, r.y, 0.8, g + 2.4 * k + 0.5, P.light, 0.8 * fade, 0);
           B.circle(B.tintBuf, r.x, r.y, 0.9, 0.12, P.deep, fade);

@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as life-beam-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward a group on the right. The flat green bar between them is a placeholder for the spell: Life's beam. Paint over this exact scene, keeping the camera, the floor and the characters, but replace the goblins with a second small wizard in a blue robe, slumped and hurt, being healed by the beam.
+
+Life in this game is what grows: it heals whatever it touches, friend or foe. It should feel warm, alive and generous, the mirror of Fire (Fire consumes, Life grows). Colour: fresh spring green and warm gold-white light (never the pink of Arcane, never the brown of Earth, never a flat neon green). We want effects that are layered and interesting to look at, not a plain glowing bar or a smooth gradient.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each panel shows a different idea for the held Life beam from the staff to the blue wizard:
+
+1. Sap stream: a flowing ribbon of luminous green-gold sap, thick and liquid, with bright motes riding along it.
+2. Vine of light: a glowing vine growing from the staff to the ally, tiny leaves of light unfurling along it and falling away as petals.
+3. Pollen river: a stream of warm glowing motes like pollen or fireflies drifting along the path, denser at the core.
+4. Sunbeam: a soft shaft of warm golden light with green edges, dust motes swirling in it, the ally lit warmly where it lands.
+5. Braided growth: two or three slender green strands winding loosely around each other, budding and blooming along the way (irregular, not a uniform braid).
+6. Your own idea: something we haven't listed that reads instantly as healing life.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

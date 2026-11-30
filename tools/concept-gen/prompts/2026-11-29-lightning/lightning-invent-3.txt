@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as lightning-invent-3.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D action game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward four green goblins on the right, a held lightning arc between them that chains from goblin to goblin. Paint over this exact scene, keeping the camera, the floor and the characters.
+
+Our lightning so far is plain jagged lines, and it's boring. Invent six striking, original takes on a held chain-lightning spell for a stylised co-op wizard game. Think beyond a single jagged line: paired or braided streaks, ionised glowing air, layered cores and sheaths, lingering energy, the way it grabs and lights up what it hits, rhythm and pulses. Each must still read instantly as lightning, show clearly which goblins are hit, and stay readable at this distance. Colour: white-hot cores, pale violet-blue glow, violet tints in the air (never pink or magenta).
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them, each panel your own different idea for the arc at one moment. Make them distinct from each other.
+
+No text, no labels, no numbers, no UI, no arrows.

@@ -1,1 +1,7 @@
-{}
+{
+  "3d.ice.mist.life": 2,
+  "3d.ice.mist.opacity": 0.5,
+  "3d.ice.mist.puff": 0.7,
+  "3d.ice.mist.rate": 0.7,
+  "3d.ice.stream.size": 0.6
+}

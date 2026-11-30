@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as water-rain-douse-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard who has placed Rain on a group of green goblins: a circle about 4 metres across where rain falls for several seconds, soaking whoever stands in it and keeping puddles topped up; it is only a placeholder disc. The second is a concept sheet from another element (Earth), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Water should read as clear, fresh, heavy liquid: white foam and highlights, pale aqua and a deeper teal-blue in the body, never purple, never glowing.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor.
+
+Top row: three ideas for Rain, each with the small red wizard at the left (about 1.6 metres tall) and green goblins standing in the rain at the right. The rain must read clearly from above, where falling streaks are seen almost end-on.
+1. Little cloud: a small, low, dark-bellied raincloud hovering over the circle, rain streaks falling, splash rings on the wet floor.
+2. Downpour column: a cylinder of heavy rain with no visible cloud, a misty curtain at its edge, the floor inside dark and shining with puddles.
+3. Drizzle and ripples: fine rain shown mostly by countless small ripple rings and splashes spreading in puddles over the darkened floor.
+
+Bottom row: three ideas for Douse, Water cast on yourself: it soaks the wizard, putting out burning. Each panel shows the small red wizard alone at the centre, a few small flames on their robe going out.
+4. Bucket: a sphere of water appears over the wizard's head and drops on them, splashing outward.
+5. Spring: water gushes up from the floor around the wizard in a ring and falls back over them.
+6. Drench: the wizard briefly wrapped in a swirl of water, which falls away as a splash, leaving them dripping.
+
+Paint with restraint: readable liquid shapes, white foam, aqua and teal, wet dark floor where water has been. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

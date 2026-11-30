@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
@@ -35,6 +35,38 @@ function soundLab(): Plugin {
           all[id] = { ...note, at: new Date().toISOString() };
           writeFileSync(notes, `${JSON.stringify(all, null, 2)}\n`);
           res.end('ok');
+        });
+      });
+    },
+  };
+}
+
+/**
+ * The 3D VFX Studio's "Send to Claude" (lab/cast3d/studio.ts), dev server only: POST /__fx/note with { note, url, t,
+ * knobs, fxoff, png } writes game/shots/studio/<stamp>.json and, if a frame came, <stamp>.png (shots/ is gitignored);
+ * Claude reads the newest. The png is a data URL of the canvas; anything else is refused whole.
+ */
+function fxNote(): Plugin {
+  const dir = join(here, '../../shots/studio');
+  return {
+    name: 'fx-note', apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__fx/note', (req, res) => {
+        res.setHeader('content-type', 'application/json');
+        if (req.method !== 'POST') { res.statusCode = 405; res.end('{"ok":false}'); return; }
+        let body = '';
+        req.on('data', (c) => { body += c; if (body.length > 3e7) req.destroy(); });
+        req.on('end', () => {
+          let raw: { note?: unknown; png?: unknown };
+          try { raw = JSON.parse(body); } catch { res.statusCode = 400; res.end('{"ok":false,"errors":["not JSON"]}'); return; }
+          if (!raw || typeof raw !== 'object' || typeof raw.note !== 'string') { res.statusCode = 400; res.end('{"ok":false,"errors":["no note"]}'); return; }
+          mkdirSync(dir, { recursive: true });
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          const { png, ...rest } = raw;
+          const m = typeof png === 'string' ? /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(png) : null;
+          if (m) writeFileSync(join(dir, `${stamp}.png`), Buffer.from(m[1], 'base64'));
+          writeFileSync(join(dir, `${stamp}.json`), `${JSON.stringify({ ...rest, png: m ? `${stamp}.png` : null }, null, 2)}\n`);
+          res.end(JSON.stringify({ ok: true, file: `shots/studio/${stamp}.json` }));
         });
       });
     },
@@ -168,7 +200,7 @@ function kitGameArt(): Plugin {
 // base './' so the built dist/ works from any path (the artifact, itch.io, a file server).
 export default defineConfig({
   base: './',
-  plugins: [soundLab(), fxKnobs(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt()],
+  plugins: [soundLab(), fxKnobs(), fxNote(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt()],
   define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()) },
   server: { port: 5187 },
   preview: { port: 4187 },

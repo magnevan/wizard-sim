@@ -14,3 +14,7 @@ Ratings are in the page's db collection `ratings`: `job-ground`, `job-small`, `j
 `props.py` writes the bought art into the registry (scatter halved, fences mirrored, autumn recolours). `yard-bought.py`, `ground-compare.py` and `sheets.py` make the page's images. All of them are free to rerun.
 
 The purchases are done (`docs/explorations/2026-11-07-outdoor-art-kit-results.md`). Before any new one, the description needs the user's sign-off.
+
+## Feedback (artifact db)
+
+the Outdoor Art Kit page, the bought art for the outdoor sword lesson: a mock yard (`yard-bought.py`), the registry writer (`props.py`) and the prompts as sent (`briefs.json`). See `explorations/2026-11-07-outdoor-art-kit-results.md`. Ratings are in its db collection `ratings` (`job-*`: {mark: keep/redo/cut, note}; `var-*`: {mark, note}), answers in `answers` (`q-1-ground`, `q-2-camera`, `q-3-scale`, `q-4-missing`, `q-5-place`). The place concepts (`concepts.py`) are rated as `place-a/b/c`.

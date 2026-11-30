@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rules, type Element } from '@wizard-sim/rules';
 import {
-  BTN, DAMAGE, EL, KEYED_EL, KIND, N_EL, NO_INPUT, PHASE, RUNES, SHAPES, STATUS, SURF, T, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step,
+  BTN, DAMAGE, EL, KEYED_EL, KIND, N_EL, NO_INPUT, PHASE, RHYTHM, RUNES, SHAPES, STATUS, SURF, T, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
   type PlayerInput, type World,
 } from '../src';
 import { cellAt } from '../src/effects';
@@ -355,21 +355,92 @@ describe('Force casts', () => {
     expect(wet.w.bodies.frozen[wet.dummy]).toBeGreaterThan(0);
   });
 
-  it('water then cold make Ice, and Ice as Force is Ice shards: a volley of missiles, not a spray', () => {
+  it('water then cold make Ice, and Ice as Force is the Shard stream: a channel of missiles while held', () => {
     const spec = compile(['ice'], 'force');
-    expect(spec.title).toBe('Ice shards');
-    expect(spec.shape).toBe('shards');
-    const { w, d } = range();
-    d.queue('water', 'cold').tick({ buttons: BTN.force }, 1);
-    // Ice shards fly fast (SHAPES.iceFlight): the most in flight at once, over the cast
+    expect(spec.title).toBe('Shard stream');
+    expect(spec.shape).toBe('stream');
+    expect(spec.channel).toBe(true);
+    const { w, d, dummy } = range(6);
+    d.queue('water', 'cold');
+    // hold for a second: a shard every SHAPES.streamGap, several in flight at once, the dummy ahead taking them
     let most = 0;
-    for (let t = 0; t < 30; t++) {
-      d.tick({}, 1);
-      let n = 0;
-      for (let j = 0; j < w.missiles.alive.length; j++) n += w.missiles.alive[j];
-      most = Math.max(most, n);
+    for (let t = 0; t < 70; t++) { d.tick({ buttons: BTN.force }, 1); most = Math.max(most, Array.from(w.missiles.alive).filter((a) => a).length); }
+    expect(w.seats.phase[0]).toBe(PHASE.channel);
+    expect(most).toBeGreaterThanOrEqual(2);
+    d.tick({}, 30);
+    // a second of the stream lands about streamPower x 16 if every shard hits: well over half of it here
+    expect(400 - w.bodies.hp[dummy]).toBeGreaterThan(16 * SHAPES.streamPower * 0.5);
+    // nothing new leaves once you let go
+    expect(Array.from(w.missiles.alive).filter((a) => a).length).toBe(0);
+  });
+
+  it('a full queue of five Ice fits: Water and Cold each hold enough for it', () => {
+    const { w, d } = range();
+    for (let k = 0; k < 5; k++) d.queue('water', 'cold');
+    expect(w.seats.queueLen[0]).toBe(5);
+    expect(compile(['ice', 'ice', 'ice', 'ice', 'ice'], 'force').formN).toBe(5);
+  });
+
+  it('the Shard stream fires a pair of lanes per Ice up to 10, the new tiers filling in 1 4 2 5 3', () => {
+    expect([1, 2, 3, 4, 5].map((n) => streamLane(n, 0, 6).lanes)).toEqual([2, 4, 6, 8, 10]);
+    const at = (tier: number) => Math.abs(streamLane(5, (tier - 1) * 2, 6).turn);
+    const order = [1, 2, 3, 4, 5].sort((a, b) => at(a) - at(b));
+    expect(order).toEqual([1, 4, 2, 5, 3]);
+    expect(at(3)).toBeCloseTo(SHAPES.streamArcSpread); // tiers 1 to 3 keep their places
+    expect(streamLane(3, 4, 6).turn).toBeCloseTo(streamLane(5, 4, 6).turn);
+  });
+
+  it('the Shard stream leaves off the beat (streamJitter) but keeps its rate: every shot once, the gaps uneven', () => {
+    const { w, d } = range(7);
+    d.queue('water', 'cold');
+    const prev = new Uint8Array(w.missiles.alive.length), gaps = new Set<number>();
+    let shots = 0, last = -1;
+    for (let t = 0; t < 120; t++) {
+      d.tick({ buttons: BTN.force }, 1);
+      let born = 0;
+      for (let j = 0; j < prev.length; j++) { if (w.missiles.alive[j] && !prev[j]) born++; prev[j] = w.missiles.alive[j]; }
+      if (born) { if (last >= 0) gaps.add(t - last); last = t; shots += born; }
     }
-    expect(most).toBeGreaterThanOrEqual(5);
+    const want = (120 * SHAPES.streamRate) / 60;
+    expect(Math.abs(shots - want)).toBeLessThanOrEqual(2);
+    expect(gaps.size).toBeGreaterThan(3);
+  });
+
+  it('the Shard stream shuffles each round of its lanes (streamShuffle): every lane once a round, the order changing', () => {
+    const orders = new Set<string>();
+    for (let round = 0; round < 8; round++) {
+      const lanes = Array.from({ length: 6 }, (_, k) => streamLaneOf(3, round * 6 + k));
+      expect([...lanes].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+      orders.add(lanes.join());
+    }
+    expect(orders.size).toBeGreaterThan(5);
+  });
+
+  it('the arc of the Shard stream (on trial): shards leave to the side and curve onto the cursor, landing on what stands there', () => {
+    const was = SHAPES.streamArc;
+    (SHAPES as { streamArc: number }).streamArc = 1;
+    try {
+      const { w, d, dummy } = range(7);
+      d.queue('water', 'cold');
+      let wide = 0;
+      for (let t = 0; t < 60; t++) {
+        d.tick({ buttons: BTN.force }, 1);
+        for (let j = 0; j < w.missiles.alive.length; j++) if (w.missiles.alive[j]) wide = Math.max(wide, Math.abs(w.missiles.y[j]));
+      }
+      d.tick({}, 40);
+      expect(wide).toBeGreaterThan(0.5); // it bowed out to the side
+      expect(400 - w.bodies.hp[dummy]).toBeGreaterThan(16 * SHAPES.streamPower * 0.5); // and still landed on the cursor
+    } finally { (SHAPES as { streamArc: number }).streamArc = was; }
+  });
+
+  it('the Shard stream pays channel upkeep: past its free time each Ice costs from both Water and Cold', () => {
+    const { w, d } = range(6);
+    d.queue('water', 'cold', 'water', 'cold', 'water', 'cold');
+    d.tick({ buttons: BTN.force }, T(RHYTHM.naturalChannel));
+    const water = rune(w, 'water'), cold = rune(w, 'cold');
+    d.tick({ buttons: BTN.force }, 60);
+    expect(rune(w, 'water')).toBeLessThan(water);
+    expect(rune(w, 'cold')).toBeLessThan(cold);
   });
 
   it('the arcane beam hits the first body only, ally or not (friendly fire)', () => {

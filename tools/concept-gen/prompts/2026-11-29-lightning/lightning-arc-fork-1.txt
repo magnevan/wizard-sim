@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as lightning-arc-fork-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard casting Lightning's arc at a group of green goblins; the arc is only a placeholder line. The second is a concept sheet from another element (Water), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Lightning's idea in this game: it leaps and connects. It is quick, it chooses its own path by rules you can learn (it jumps to the wettest body in reach, then the nearest), and it disrupts: a hit stuns for a moment. Lightning should read as a crackling, jagged, instant energy: a white-hot core with a pale violet-blue glow round it (the game's Lightning colour is a pale lavender, cooler and bluer than Arcane's magenta), sparks spitting off it, a hard flash where it lands.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard on the left (about 1.6 metres tall) and four green goblins to the right.
+
+Top row, the Lightning arc (held: a channel from the wizard's hand that chains from goblin to goblin):
+1. Chain of bolts: one jagged bolt from the hand to the first goblin, then shorter bolts hopping goblin to goblin, a bright spark burst at each body.
+2. Braided arc: two or three thin crackling strands twisting round each other along the path, flickering apart and rejoining.
+3. Heavy current: a thick, wavering ribbon of light with fine branching tendrils reaching off it to the floor and nearby goblins.
+
+Bottom row, the Shock burst (an instant fork: bolts leap from the staff to the three nearest goblins in front, each jumping on to one more):
+4. Trident fork: three bolts splitting from one point at the staff tip, each ending in a flash on a goblin.
+5. Branching tree: one bolt that branches like a lightning photo, its thickest branches landing on goblins, thin twigs fading in the air.
+6. Snap and afterimage: three bolts already gone, leaving bright afterimage lines, scorch specks on the floor and goblins mid-twitch with sparks on them.
+
+Paint with restraint: crisp jagged shapes, a white core, pale violet-blue glow, tiny sparks. No purple-pink (that is Arcane), no smoke clouds. No text, no labels, no numbers, no UI, no arrows.

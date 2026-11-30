@@ -110,3 +110,7 @@ Answers are stored in the artifact's db, in the collection `answers`, with one d
 - **Pass 4 ids:** `p4-overall`, `p4-perspective`, `p4-hud`, `p4-turret`, `p4-status`, `p4-beam`, `p4-other`. The `p4-perspective` doc also records `scale`. Pass 4.1 adds `p5-turret` (the new turret design). Older docs are never written again.
 
 To read them, run `ArtifactData` `list` on `answers`, then fold the results into `docs/ideas/art-direction.md`.
+
+## Feedback (artifact db)
+
+Pixel Battlefield, the leading art direction (high-res pixel art, 3/4 camera) shown full screen with structures and the rune HUD. Answers are in its db collection `answers`.

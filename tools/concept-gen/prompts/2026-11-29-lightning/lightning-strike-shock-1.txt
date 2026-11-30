@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as lightning-strike-shock-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard and green goblins, with a placeholder Lightning strike. The second is a concept sheet from another element (Water), for the painting style and the camera: chunky, toon-shaded, readable.
+
+Lightning's idea in this game: it leaps and connects. It is quick, it arrives in bursts, and it disrupts: a hit stuns for a moment. Lightning should read as a crackling, jagged, instant energy: a white-hot core with a pale violet-blue glow round it (the game's Lightning colour is a pale lavender, cooler and bluer than Arcane's magenta), sparks spitting off it, a hard flash where it lands.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, a small red wizard (about 1.6 metres tall) and a few green goblins.
+
+Top row, the Lightning strike (a bolt from above at a spot the wizard picks, among the goblins; on a wet floor it surges through the whole puddle). Show the moment it lands, and a hint of what came just before:
+1. Sky bolt: a thick jagged bolt dropping straight down from above the frame onto the goblins, a bright splash of light and sparks where it lands.
+2. Gathering then strike: small sparks crawling on the floor in a circle first, then the bolt hits its middle.
+3. Surge through water: the bolt lands in a shallow puddle and bright veins of lightning race across the whole puddle's surface, shocking the goblins standing in it.
+
+Bottom row, Shock (the wizard casts Lightning on themself: it shocks them, a little damage and a short stun; it should look like a mistake you can laugh at):
+4. Zapped: small bolts crackling over the wizard's robe and hat, their hat tip smoking, their arms flung out.
+5. Static frizz: the wizard lit up from inside for a frame, a thin crackle of arcs round them, sparks dropping to the floor.
+6. Own bolt: a small bolt drops on the wizard from just above, a ring of sparks at their feet.
+
+Paint with restraint: crisp jagged shapes, a white core, pale violet-blue glow, tiny sparks. No purple-pink (that is Arcane), no big smoke clouds. No text, no labels, no numbers, no UI, no arrows.

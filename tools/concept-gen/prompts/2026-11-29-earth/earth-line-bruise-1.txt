@@ -1,0 +1,17 @@
+Generate one image with your image generation tool, then save it as earth-line-bruise-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, on a warm, pale sandstone floor; a small red wizard has cast the Stone burst, a tremor running through the ground in a straight line about 5 metres toward a group of green goblins, knocking them down; it is drawn here as dark stone slabs heaving up along a crack. The second is the approved concept of the element's anchor, the thrown rock: chunky low-poly stone, toon shaded with a dark rim, ochre dust, no glow. Earth has no light of its own: its weight is in dark values, mass and motion.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), on the same pale sandstone floor.
+
+Top row: three ideas for the Stone burst, each with the small red wizard at the left (about 1.6 metres tall) and green goblins at the right being thrown off their feet, the tremor halfway along its line.
+1. Plowed furrow: a raised ridge of earth racing along the line like something burrowing under the floor, paving tiles lifting and flipping over in its wake.
+2. Rising spines: a line of blunt stone spines punching up out of the floor one after another, each crumbling as the next one rises.
+3. Split seam: the floor tears open along the line into a dark seam, its two sides grinding up into jagged lips, dust jetting out of it.
+
+Bottom row: three ideas for Bruise, Earth cast on yourself, which hits the caster like a thrown rock and knocks them down. Each panel shows the small red wizard alone at the centre, at the moment of the hit.
+4. Stone fist: a fist-sized lump of stone forming out of the air and slamming into the wizard, breaking into chips.
+5. Ground slap: the floor under the wizard heaves up in one jolt and knocks them back, a ring of dust and grit.
+6. Crust: a crust of stone forming over the wizard's body for an instant and shattering off them in chunks.
+
+Paint with restraint: chunky toon-shaded stone, ochre-brown dust darker than the floor, readable silhouettes, few large shapes. No glow, no magic light. No text, no labels, no numbers, no UI, no arrows.

@@ -121,8 +121,6 @@ async function boot(): Promise<void> {
     void import('./audio/baseline').then((m) => m.loadBaseline(audio));
     void import('./audio/atmos').then((m) => m.roomBeds(audio, () => world.def.id));
   }
-  // the infusion's generated takes, on the dev server only (audio/infusion-clips.ts)
-  if (import.meta.env.DEV && audio) void import('./audio/infusion-clips').then((m) => m.loadInfusionClips(audio));
   const fit = () => view.resize(host.clientWidth, host.clientHeight, optNum('scale') || undefined);
   fit();
   addEventListener('resize', fit);

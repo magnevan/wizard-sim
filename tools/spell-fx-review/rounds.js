@@ -1368,4 +1368,17 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Ice ring and burst',
   },
+  {
+    id: 'ice-9',
+    group: 'Ice',
+    topic: 'Ring and burst',
+    tab: 'closed',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Ice ring and burst: closed for a first pass',
+    lead: 'You, on ice-8: “looks pretty good. One small nit is that for the area cast, the outer spikes are too small, doesn’t seem like they would cause damage. After that we can close this one.” The ring’s outer spikes now stand about 0.75 u (they were about 0.3), its inner ones as before. For the record; nothing to answer.',
+    items: [
+      { id: 'ring', title: 'The ring at 5 and 3 Ice', text: 'The outer rows taller, so the whole ring reads as hitting.', vid: ['i9-ring5-16.mp4', 'i9-ring3-16.mp4'] },
+    ],
+  },
 ];

@@ -52,7 +52,7 @@ const lifeOf = (): number => Q.hold + Q.spread + Q.shatter + Q.frostHold + Q.mel
 const eruptAt = (f: number, T: number): number => T * (1 - Math.pow(1 - Math.min(1, Math.max(0, f)), 1 / RING.ease));
 const breakAt = (f: number): number => Q.hold + Q.spread * f;
 /** A spike's height (u) at f of the way out: the ring's tallest by the caster, the burst's at the far end. */
-const heightAt = (f: number, burst: boolean): number => burst ? 0.5 + 1.0 * f : 1.7 - 1.4 * Math.pow(f, 0.7);
+const heightAt = (f: number, burst: boolean): number => burst ? 0.5 + 1.0 * f : 1.7 - 0.95 * Math.pow(f, 0.8);   // the ring's edge about 0.75 u (the user on ice-8: the outer ones "too small, doesn't seem like they would cause damage")
 
 const KS = knobUniforms('3d.ice.spikes', {
   uKHeight: [1, { min: 0.3, max: 2.5, help: 'height — how tall the spikes stand: higher = taller spikes' }],
@@ -353,7 +353,7 @@ uniform float uAge, uR, uR0, uT, uBurst, uHold, uSpread;
 uniform vec3 uC;
 ${FAN}
 float eruptAt(float f) { return uT * (1.0 - pow(1.0 - clamp(f, 0.0, 1.0), ${(1 / RING.ease).toFixed(4)})); }
-float spikeH(float f) { return uBurst > 0.5 ? 0.5 + 1.0 * f : 1.7 - 1.4 * pow(f, 0.7); }
+float spikeH(float f) { return uBurst > 0.5 ? 0.5 + 1.0 * f : 1.7 - 0.95 * pow(f, 0.8); }
 Particle emitParticle(float k, float back) {
   Particle o = P0();
   float a = uAge - back;

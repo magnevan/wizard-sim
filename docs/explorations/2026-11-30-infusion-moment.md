@@ -39,6 +39,29 @@ A co-op partner sees the stream from the source, the ring on the ground, the fla
 
 `q-1-world` does the world wait (recommended: no, it plays over live play); `q-2-source` where the ball comes from; `q-3-coop` one ball per wizard, one that splits, or staggered; `q-4-powerup` the same move smaller for power-ups.
 
+## Round 1: what the user said
+
+- **Catch and release: keep.** "I like the liftoff and glow." The knockback doesn't matter: this isn't done in combat.
+- **Drawn in: maybe.** The orb not going straight in is good; it should spiral around the player instead.
+- **Tether: maybe.** The pillar at impact is the draw (likened to a level-up in World of Warcraft); the tether could be interesting.
+- **Comet: no** (basic). **Volley: no** (doesn't feel right here).
+- `q-1-world` hold: the sim doesn't pause, but these moments are scripted with no enemies about, or the wizard is immune. `q-2-source` the place. `q-3-coop` one ball each, staggered. `q-4-powerup` the same move, smaller (Survive is only an alpha test tool now).
+
+## Round 2: in 3D
+
+The same page, rebuilt in 3D from the game's own pieces: the wizard model with its clips, the infirmary's well with the ball leaving its crystal, the game's camera at its real distance (and a Close view), daylight as in the game and a dusk light, one or two wizards (staggered 0.3 s), and the layer switches. The shaders (orb, trails, tether, pillar, sigil, shock ring, glyphs, the grass and paving) are built from the `shader-art-coding` skill's library (noise, fBm, turbulence, 2D distance shapes, pulses). Each element's motes move in their own way (Fire rises, Water falls, Cold drifts, Lightning jitters, Earth drops, Arcane spirals, Life floats).
+
+| Take | From round 1 | To the hit |
+|---|---|---|
+| Catch and release (`r2-ascend`) | As kept: the catch, a 1.1 m lift with three runes circling and a sigil drawing itself, then the release as a ring of light and a landing | 2.7 s to the release |
+| Orbit (`r2-orbit`) | Drawn in, now circling the wizard three times, tightening, its trail drawing rings, then imploding into the chest | 3.1 s |
+| Tether and pillar (`r2-pillar`) | Tether, with the pillar as the main event; the tether a flowing stream rather than lightning | 1.3 s |
+| Combined (`r2-combo`) | New: tether, then two orbits, then the catch and lift, released as a pillar and a ring | 3.4 s |
+
+What round 2 found while building it: in daylight on grass, an effect bright enough to bloom goes white and loses its element, so the sigil, pillar and body glow are held to the element's colour with only a narrow white core (the [lessons'](2026-11-26-spell-effects-lessons.md#3-narrow-and-strong-beats-wide-and-soft) "narrow and strong"). The model has no idle clip; the first frame of `block` stands in. The ball held at the chest draws over the body, or the body hides it.
+
+Questions: `r2-pick` which goes into the infirmary first, `r2-length` whether the length is right, `r2-flavour` whether each element should get its own orb and trail.
+
 ## Next
 
-Build the chosen take in the 3D game for the infirmary's Life: the ball and trail as effects in the 3D renderer, the hitstop and recoil on the client only, the HUD mote in the HUD.
+Build the picked take in the 3D game for the infirmary's Life: the effects in the 3D renderer (`client/src/view3d/fx/`), the hitstop and recoil on the client only, the HUD mote in the HUD, triggered when the well is freed.

@@ -1108,4 +1108,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Lightning',
   },
+  {
+    id: 'lightning-5',
+    group: 'Lightning',
+    topic: 'First pass',
+    tab: 'impact and air',
+    el: 'lightning',
+    date: '2026-11-30',
+    title: 'Lightning arc: slower, harder strikes and visible ionised air',
+    lead: 'You: “Can you build the ionizing stuff too? I don’t see it. And I think bolts disappear too fast and happen too fast. I want them to have much more impact.” The haze was built but too faint to see on the sand. Now: 4 bolts a second (was 10), each striking for 0.14 s (was 0.07) and fading over about a second; the haze much stronger and deeper violet. In the Studio (reload first): impact, haze, hazeWidth, hazeLife, rate, hold, tail, decay under 3d.lightning.bolts.',
+    items: [
+      { id: 'arc', title: 'The arc at 1, 3 and 4 runes', text: 'Each strike: the bolt brighter and wider while it lands, a white flash on the goblin, a burst of sparks, a pulse of light on the floor (impact). Then it fades as an afterimage. Behind it the air stays charged: a violet haze along the path and a pocket of it round each goblin hit, lasting about 1.6 s, with hair-thin filaments drifting up round some hits.', vid: ['l5-arc1-10.mp4', 'l5-arc3-10.mp4', 'l5-arc4-10.mp4'], ask: 'Closer? (or tune in the Studio and Save)' },
+      { id: 'discharge', title: 'Discharge', text: 'The same air left behind its bolts.', vid: ['l5-discharge-10.mp4'], ask: 'OK for now?' },
+    ],
+    general: 'Anything else about Lightning',
+  },
 ];

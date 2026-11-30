@@ -79,15 +79,16 @@ function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
  * fade"). A held cast (the arc, Stunned, Shock) fires fresh bolts `rate` times a second, each with its own shape.
  */
 const K = knobUniforms('3d.lightning.bolts', {
-  uKRate: [10, { min: 1, max: 40, step: 0.5, help: 'held arc: new bolts a second' }],
+  uKRate: [4, { min: 1, max: 40, step: 0.5, help: 'held arc: new bolts a second (was 10; the user: "bolts disappear too fast and happen too fast")' }],
   uKFade: [1, { min: 0.02, max: 2, step: 0.01, help: 'held arc: seconds a bolt takes to fade' }],
   uKSnapFade: [0.3, { min: 0.02, max: 1.5, step: 0.01, help: 'Discharge, the fork, the strike: seconds their bolts take to fade' }],
-  uKHold: [0.07, { min: 0, max: 0.3, step: 0.005, help: 'seconds a bolt stays at full brightness when it fires (the strike)' }],
-  uKTail: [0.4, { min: 0, max: 1, help: 'the afterimage\'s brightness right after the strike' }],
-  uKDecay: [0.18, { min: 0.02, max: 1.5, step: 0.01, help: 'seconds the afterimage takes to fall to about a third' }],
+  uKHold: [0.14, { min: 0, max: 0.4, step: 0.005, help: 'seconds a bolt stays at full brightness when it fires (the strike)' }],
+  uKTail: [0.55, { min: 0, max: 1, help: 'the afterimage\'s brightness right after the strike' }],
+  uKDecay: [0.35, { min: 0.02, max: 1.5, step: 0.01, help: 'seconds the afterimage takes to fall to about a third' }],
   uKKinks: [1.5, { min: 0.5, max: 4, step: 0.1, help: 'kinks per unit along a bolt (a hop gets 4 to 14)' }],
   uKJag: [1.4, { min: 0.2, max: 2, help: 'how jagged: the sideways kick at each split' }],
-  uKWidth: [0.7, { min: 0.3, max: 3, help: 'core width' }],
+  uKWidth: [1, { min: 0.3, max: 3, help: 'core width' }],
+  uKImpact: [1, { min: 0, max: 2.5, help: 'the strike: how hard a bolt hits the moment it fires (a flash on the body, a burst of sparks, a pulse of light, a brighter, wider bolt)' }],
   uKCore: [1, { min: 0, max: 2, help: 'white core brightness' }],
   uKGlow: [1.25, { min: 0, max: 2, help: 'violet glow brightness' }],
   uKSpread: [1.2, { min: 0.5, max: 3, help: 'how far the glow reaches past the core' }],
@@ -96,8 +97,9 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKBend: [1, { min: 0, max: 2.5, help: 'how far a bolt wanders off the straight line (its big bends)' }],
   uKSplit: [1, { min: 0, max: 2, help: 'held arc: chance a bolt splits into two strands that rejoin (likelier, sometimes twice, with runes)' }],
   uKTwin: [1, { min: 0, max: 2.5, help: 'held arc: chance of a second streak running beside the bolt (more of them with runes)' }],
-  uKHaze: [0.35, { min: 0, max: 1.5, help: 'ionised air: brightness of the violet haze left along a bolt\'s path' }],
-  uKHazeLife: [0.7, { min: 0.05, max: 3, step: 0.05, help: 'ionised air: seconds the haze and filaments last' }],
+  uKHaze: [1, { min: 0, max: 2.5, help: 'ionised air: brightness of the violet haze left along a bolt\'s path and round what it hit' }],
+  uKHazeWidth: [1, { min: 0.3, max: 3, help: 'ionised air: how wide the haze is' }],
+  uKHazeLife: [1.6, { min: 0.05, max: 4, step: 0.05, help: 'ionised air: seconds the haze and filaments last' }],
   uKFilaments: [1, { min: 0, max: 2, help: 'ionised air: how often hair-thin filaments hang in the air round a hit' }],
   uKJitter: [0.8, { min: 0, max: 1, help: 'held casts: how unevenly bolts fire (0: a steady beat); Discharge and the fork: how staggered their bolts are' }],
   uKGaps: [0.05, { min: 0, max: 0.8, help: 'held casts: share of beats that fire nothing' }],
@@ -216,9 +218,9 @@ void main() {
   if (vHz > 0.5) {
     // haze: a soft violet band that is brightest on the path and gone at its edge (no square, no beads)
     if (vLen > 1e-4 && vAlong > vLen) discard;
-    float o = vAlong < 0.0 ? -vAlong : 0.0, s = length(vec2(vAcross, o)) / vHalf;
+    float o = vAlong < 0.0 ? -vAlong : max(vAlong - vLen, 0.0), s = length(vec2(vAcross, o)) / vHalf;
     float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
-    vec3 hc = uGlow * 0.5 * m * vI;
+    vec3 hc = vec3(0.32, 0.18, 1.35) * m * vI;   // a deeper violet than the bolts' glow, so it reads as charged air on the sand
     if (hc.r + hc.g + hc.b < 0.003) discard;
     float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
     fxColor = vec4(hc * clamp((sc + vViewZ) / 0.4, 0.0, 1.0), 0.0);
@@ -381,7 +383,13 @@ export class LightningFx {
         const one = (seed: number, k: number): void => {
           const [a1, b1] = ends(seed);
           // a hop between bodies is plainer than the bolt from the staff (the user: "very busy between creatures where there is a chain")
-          if (r.fromStaff) { this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan'); this.sparks(surface(b1, a1), seed, k); }
+          if (r.fromStaff) {
+            this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan');
+            const hit = surface(b1, a1);
+            this.sparks(hit, seed, k, 4 + Math.round(4 * K.k.uKImpact.v * (k >= 1 ? 1 : 0)), 0.45 + 0.35 * K.k.uKImpact.v * (k >= 1 ? 1 : 0));
+            // the strike: a white flash on the body while the bolt is at full strength
+            if (k >= 1) this.bolts.dot(hit, (0.2 + 0.08 * Math.min(r.n, 4)) * K.k.uKImpact.v, 1.6);
+          }
           else this.link(a1, b1, r.n, seed, k * K.k.uKChain.v, r.link ?? 1);
           lit = Math.max(lit, k);
         };
@@ -401,7 +409,7 @@ export class LightningFx {
           this.air(a1, b1, r.n, r.seed * 1.7, age - K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), true);
         }
         if (lit > 0) {
-          lights?.add(b[0], b[1] + 0.2, b[2], 0xb8a8ff, 4 * lit, 5);
+          lights?.add(b[0], b[1] + 0.2, b[2], 0xb8a8ff, (4 + (lit >= 1 ? 8 * K.k.uKImpact.v : 0)) * lit, lit >= 1 ? 7 : 5);   // a pulse of light on the strike
           // the floor under the arc lit cold violet (lightning-3 ionised 6)
           if (r.fromStaff) lights?.add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0x9078ff, 2.5 * lit, 4);
         }
@@ -470,7 +478,9 @@ export class LightningFx {
   private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
     const B = this.bolts, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
     const half = 0.035 + 0.012 * Math.min(n - 1, 4);   // a little wider with runes; the splits and streaks carry the rest
-    B.line(pts, half, 1.1 * k);
+    // the strike: brighter and wider while at full strength, then the afterimage at its own width
+    const strike = k >= 1 ? 1 + 0.6 * K.k.uKImpact.v : 1;
+    B.line(pts, half * (k >= 1 ? 1 + 0.4 * K.k.uKImpact.v : 1), 1.1 * k * strike);
     if (!held) return;   // a snapped bolt (the fork, Discharge) is one clean hit per target (Codex, round 3)
     const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, px = -dz / l, pz = dx / l, runes = Math.min(n, 4);
     const at = (s: number): V3 => {   // the channel's point a share s along it
@@ -536,13 +546,16 @@ export class LightningFx {
     const f = 1 - age / life, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
     // the haze: the same path, wide and soft (a negative width draws haze, not a bolt: the shader's vHz)
-    this.bolts.line(pts, -(0.22 + 0.04 * Math.min(n, 4)), K.k.uKHaze.v * f * f * Math.min(1, age / 0.05 + 0.3));
-    if (!hit || hash(seed * 0.71) > 0.45 * K.k.uKFilaments.v) return;
-    for (let j = 0; j < 2; j++) {
-      const h = seed * 1.9 + j * 31.1, th = hash(h) * Math.PI * 2, r = 0.25 + 0.35 * hash(h + 1);
+    const hz = K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3), wd = K.k.uKHazeWidth.v;
+    this.bolts.line(pts, -(0.4 + 0.08 * Math.min(n, 4)) * wd, 0.7 * hz);
+    // a pocket of charged air round what it hit, swelling a little as it fades (lightning-3 ionised 1)
+    if (hit) this.bolts.dot(b, -(0.6 + 0.4 * (1 - f) + 0.1 * Math.min(n, 4)) * wd, 0.9 * hz);
+    if (!hit || hash(seed * 0.71) > 0.8 * K.k.uKFilaments.v) return;
+    for (let j = 0; j < 4; j++) {
+      const h = seed * 1.9 + j * 31.1, th = hash(h) * Math.PI * 2, r = 0.25 + 0.45 * hash(h + 1);
       const p: V3 = [b[0] + Math.cos(th) * r, b[1] + (hash(h + 2) - 0.3) * 0.6 + age * 0.35, b[2] + Math.sin(th) * r];
       const q: V3 = [p[0] + (hash(h + 3) - 0.5) * 0.4, p[1] + 0.1 + 0.2 * hash(h + 4), p[2] + (hash(h + 5) - 0.5) * 0.4];
-      this.bolts.line(channel(p, q, h + Math.floor(age * 12), 3, 0.35), 0.008, 0.9 * f);   // twitching: a new kink pattern 12 times a second
+      this.bolts.line(channel(p, q, h + Math.floor(age * 12), 3, 0.35), 0.016, 1.1 * f);   // twitching: a new kink pattern 12 times a second
     }
   }
 

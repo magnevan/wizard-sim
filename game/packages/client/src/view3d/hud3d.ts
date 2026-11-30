@@ -14,6 +14,7 @@ import { HudCore } from '../hud-core';
 import { EdgeMarksCore, type EdgeCamera, type RectSink } from '../edge-marks-core';
 import { HudMarks } from './hud-marks';
 import type { Camera3D } from './camera3d';
+import type { RuneFlight } from './fx/infusion';
 
 /** HUD px the rune HUD takes at the bottom of the view (camera.ts HUD_H): the edge arrows keep above it. */
 const HUD_H = 74;
@@ -94,11 +95,38 @@ export class Hud3D {
     this.core.draw(w, t, this.hudW, this.hudH);
     const L = this.core.layers;
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
+    this.drawRune(c, t, toHud);
     const o = this.out;
     o.clearRect(0, 0, this.canvas.width, this.canvas.height);
     o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, this.hudW * k, this.hudH * k);
   }
+
+  /**
+   * The infusion's rune (fx/infusion.ts rune): a mote of the element's light from the wizard's chest, up and over into its
+   * socket, which flashes as it lands (HudCore.flashSlot).
+   */
+  private drawRune(c: X.Ctx, t: number, toHud: (x: number, y: number, h: number) => { x: number; y: number }): void {
+    const r = this.rune;
+    if (!r) return;
+    const id = r.look;
+    if (r.u >= 1) { if (t - this.runeLanded > 2) { this.runeLanded = t; this.core.flashSlot(id, t); } return; }
+    const from = toHud(r.x, r.y, r.h), to = this.core.slotCentre(id);
+    if (Number.isNaN(from.x)) return;
+    const e = r.u * r.u * (3 - 2 * r.u), x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e - Math.sin(Math.PI * r.u) * this.hudH * 0.18;
+    const R = r.ramp, px = Math.round(x), py = Math.round(y);
+    // a pixel mote: a soft square of the ramp round a white core, and a short tail behind it
+    for (let k = 1; k <= 4; k++) { const back = Math.max(0, r.u - k * 0.04), eb = back * back * (3 - 2 * back); c.fillStyle = R[3]; c.globalAlpha = 0.5 - k * 0.1; c.fillRect(Math.round(from.x + (to.x - from.x) * eb) - 1, Math.round(from.y + (to.y - from.y) * eb - Math.sin(Math.PI * back) * this.hudH * 0.18) - 1, 2, 2); }
+    c.globalAlpha = 1;
+    c.fillStyle = R[4] ?? R[3]; c.fillRect(px - 3, py - 2, 6, 4); c.fillRect(px - 2, py - 3, 4, 6);
+    c.fillStyle = R[2]; c.fillRect(px - 2, py - 1, 4, 2); c.fillRect(px - 1, py - 2, 2, 4);
+    c.fillStyle = '#ffffff'; c.fillRect(px - 1, py - 1, 2, 2);
+    c._fs = null;
+  }
+
+  /** The infusion's rune in flight this frame (View3D sets it from fx/infusion.ts); null when none. */
+  rune: RuneFlight | null = null;
+  private runeLanded = -9;
 
   /**
    * A scene point -> CSS px. Behind the camera it's NaN, or with `pull` the point is brought along the ground toward the

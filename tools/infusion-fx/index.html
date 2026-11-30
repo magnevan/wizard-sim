@@ -140,7 +140,7 @@ const EL = [
   { id: 'arcane', name: 'Arcane', c: '#ff4fa8', f: { grav: -0.3, drag: 2, sway: 0, speed: 1, size: 1, spin: 1 } },
   { id: 'earth', name: 'Earth', c: '#d8a060', f: { grav: 12, drag: 0.4, sway: 0, speed: 1.3, size: 1.3 } },
 ];
-const opts = { take: 'ascend', el: EL[0], view: 'game', light: 'day', coop: false, small: false, hitstop: true, slowmo: true, flash: true, shake: true, hud: true, sound: true, speed: 1 };
+const opts = { take: 'combo', el: EL[0], view: 'game', light: 'day', coop: false, small: false, hitstop: true, slowmo: true, flash: true, shake: true, hud: true, sound: true, speed: 1 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -619,40 +619,39 @@ const TAKES = [
       }
       r.at('hud', t >= 3.2, () => sendHud(r));
     } },
-  { id: 'combo', name: 'Combined', dur: 5.9, from: 'New: my suggestion, the parts you liked in one sequence. It is the longest, about 3.4 s to the release.',
-    beats: 'A stream <b>reaches</b> the wizard and the ball rides it, then <b>peels off</b> to circle them twice; they <b>catch</b> it and <b>lift</b> with runes circling, then <b>release</b> it as a pillar and a ring, and land.',
+  { id: 'combo', name: 'Combined', dur: 5.6, from: 'Picked for the infirmary (round 2), without the tether since: the ball rises out of the crystal and spirals straight in.',
+    beats: 'A ball <b>rises</b> out of the crystal, hangs a beat, then <b>spirals in</b> to circle the wizard twice; they <b>catch</b> it and <b>lift</b> with runes circling, then <b>release</b> it as a pillar and a ring, and land.',
     step(r, t) {
-      const W = r.wiz, c0 = V(W.base.x, CHEST_Y, W.base.z);
-      r.src = t < 0.3 ? eOut(span(t, 0, 0.3)) : t < 1.05 ? 1 : Math.max(0, 1 - (t - 1.05) * 3);
-      r.at('riser', t > 0.1, () => sfx(r, 'riser', 0.7 / opts.speed, 1.2));
-      r.at('reach', t >= 0.35, () => W.play('gather', 0.2));
-      r.tether.ctrl = tetherCtrl(W);
-      r.tether.reach = eOut(span(t, 0.3, 0.8));
-      r.tether.amt = t < 0.3 ? 0 : t < 1.2 ? 1 : Math.max(0, 1 - (t - 1.2) * 5);
-      const PEEL = 0.6, peel = bez(SRC, r.tether.ctrl, c0, PEEL);
-      if (t >= 0.8 && t < 1.2) { r.at('go', true, () => sfx(r, 'whoosh', 0.4 / opts.speed)); r.orb = { p: bez(SRC, r.tether.ctrl, c0, PEEL * span(t, 0.8, 1.2)), size: 0.55 }; }
-      else if (t >= 1.2 && t < 2.05) {
-        r.at('orbit', true, () => sfx(r, 'whoosh', 0.85 / opts.speed));
-        const u = span(t, 1.2, 2.05);
-        r.orb = { p: inspiral(c0, peel, u, 2, 0.3, 1.8), size: 0.55 };
-        r.trailLife = lerp(0.35, 0.7, u); W.glow = Math.max(W.glow, 0.5 * u);
+      // the beats (s): rise 0 to 0.5, hang to 0.75, spiral in to 1.85 (the catch), lift to 3.15 (the release), land 3.4, rune to the HUD 4.1
+      const W = r.wiz, c0 = V(W.base.x, CHEST_Y, W.base.z), hover = SRC.clone().add(V(0, 1.3, 0));
+      r.src = t < 0.5 ? eOut(span(t, 0, 0.5)) : Math.max(0, 1 - (t - 0.75) * 3);
+      wake(r, t, 0, 0.5);
+      r.at('riser', t > 0.05, () => sfx(r, 'riser', 0.7 / opts.speed, 1.0));
+      if (t < 0.5) { const e = eOut(span(t, 0, 0.5)); r.orb = { p: SRC.clone().add(V(0, 1.3 * e, 0)), size: 0.25 + 0.3 * e }; }
+      else if (t < 0.75) r.orb = { p: hover.clone().add(V(0, Math.sin(t * 9) * 0.05, 0)), size: 0.55 + Math.sin(t * 20) * 0.03 };
+      else if (t < 1.85) {
+        r.at('go', true, () => sfx(r, 'whoosh', 1.1 / opts.speed));
+        r.at('reach', t >= 1.2, () => W.play('gather', 0.2));
+        const u = span(t, 0.75, 1.85);
+        r.orb = { p: inspiral(c0, hover, u, 2, 0.3, 1.8), size: 0.55 };
+        r.trailLife = lerp(0.35, 0.7, u); W.glow = Math.max(W.glow, 0.5 * eIn(u));
       }
-      r.at('catch', t >= 2.05, () => { impact(r, 0.4, { noStop: true, noRing: true }); W.play('self', 0.3); sfx(r, 'hum', 1.25 / opts.speed); });
-      if (t >= 2.05 && t < 3.35) {
-        const u = span(t, 2.05, 3.35);
-        W.lift = 1.0 * eOut(span(t, 2.05, 2.6));
-        r.glyphs = eOut(span(t, 2.1, 2.45));
+      r.at('catch', t >= 1.85, () => { impact(r, 0.4, { noStop: true, noRing: true }); W.play('self', 0.3); sfx(r, 'hum', 1.25 / opts.speed); });
+      if (t >= 1.85 && t < 3.15) {
+        const u = span(t, 1.85, 3.15);
+        W.lift = 1.0 * eOut(span(t, 1.85, 2.4));
+        r.glyphs = eOut(span(t, 1.9, 2.25));
         r.orb = { p: W.chest().add(V(0, 0.1, 0)), size: 0.28 + 0.28 * u + Math.sin(t * 38) * 0.04 * u, heat: 1 + u };
         W.glow = Math.max(W.glow, 0.5 + 0.5 * u);
-        r.sigil.reveal = eOut(span(t, 2.1, 3.0)); r.sigil.amt = 0.25 + 0.5 * u;
+        r.sigil.reveal = eOut(span(t, 1.9, 2.8)); r.sigil.amt = 0.25 + 0.5 * u;
         if (Math.random() < 0.9) inward(W.chest(), 1, 3, 0.45);
         if (run0(r) && opts.shake) G.trauma = Math.max(G.trauma, 0.2 * u * P());
       }
-      r.slow = t > 3.22 && t < 3.35 ? 0.35 : 1;
-      r.at('release', t >= 3.35, () => { r.orb = null; r.glyphs = 0; r.glyphOut = 0; impact(r, 1.3); startShock(r, 8 * P() + 2, 0.6); dustRing(W.base, Math.round(60 * P()), 8); r.pillar = { age: 0, hold: 0.9 }; sfx(r, 'chord'); });
-      if (t >= 3.35) { W.lift = 1.0 * (1 - eIn(span(t, 3.35, 3.6))); r.sigil.amt = 1 - span(t, 4.3, 5.0); r.sigil.reveal = 1; if (t < 4.4 && Math.random() < 0.8) rise(W.base, 2, 0.9, 3.5, 1.0); }
-      r.at('land', t >= 3.6, () => { W.recoil = Math.max(W.recoil, 0.5); dustRing(W.base, Math.round(20 * P()), 4); sfx(r, 'land'); });
-      r.at('hud', t >= 4.3, () => sendHud(r));
+      r.slow = t > 3.02 && t < 3.15 ? 0.35 : 1;
+      r.at('release', t >= 3.15, () => { r.orb = null; r.glyphs = 0; r.glyphOut = 0; impact(r, 1.3); startShock(r, 8 * P() + 2, 0.6); dustRing(W.base, Math.round(60 * P()), 8); r.pillar = { age: 0, hold: 0.9 }; sfx(r, 'chord'); });
+      if (t >= 3.15) { W.lift = 1.0 * (1 - eIn(span(t, 3.15, 3.4))); r.sigil.amt = 1 - span(t, 4.1, 4.8); r.sigil.reveal = 1; if (t < 4.2 && Math.random() < 0.8) rise(W.base, 2, 0.9, 3.5, 1.0); }
+      r.at('land', t >= 3.4, () => { W.recoil = Math.max(W.recoil, 0.5); dustRing(W.base, Math.round(20 * P()), 4); sfx(r, 'land'); });
+      r.at('hud', t >= 4.1, () => sendHud(r));
     } },
 ];
 const takeOf = () => TAKES.find((k) => k.id === opts.take);

@@ -31,8 +31,8 @@ The opening is a chain of eight stops, Life first; the yard and the battery are 
 
 ## Infusion moment
 
-> [!in-review] Round 2 answered: Combined goes into the infirmary
-> Combined is picked; the orbit now spirals in without swerving. Next: build it in the game for Life at the well, then its sound (the placeholders are out).
+> [!in-review] The infusion is in the game: try it and listen
+> Combined, without the tether, plays when the infirmary's well is freed (3D). On the dev server, `?at=free&infusion=6#infirmary` replays it every 6 s with its generated sound (one take of each beat at random for now): say which takes to keep.
 
 [Infusion Moment](https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa) · [Exploration](explorations/2026-11-30-infusion-moment.md)
 

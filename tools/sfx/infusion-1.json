@@ -1,0 +1,19 @@
+[
+  { "id": "gen-inf-rise-1", "secs": 1.0, "text": "A ball of magical light lifting out of a glowing crystal: a soft rising shimmer of bright chimes and airy glass, swelling gently, warm and wondrous." },
+  { "id": "gen-inf-rise-2", "secs": 1.0, "text": "A ball of magical light lifting out of a glowing crystal: a soft rising shimmer of bright chimes and airy glass, swelling gently, warm and wondrous." },
+  { "id": "gen-inf-rise-3", "secs": 1.0, "text": "A ball of magical light lifting out of a glowing crystal: a soft rising shimmer of bright chimes and airy glass, swelling gently, warm and wondrous." },
+  { "id": "gen-inf-spiral-1", "secs": 1.2, "text": "A glowing orb of light flying in fast and circling a person twice, closer each time: a smooth airy whoosh that sweeps around and rises in pitch, with a faint sparkling tail." },
+  { "id": "gen-inf-spiral-2", "secs": 1.2, "text": "A glowing orb of light flying in fast and circling a person twice, closer each time: a smooth airy whoosh that sweeps around and rises in pitch, with a faint sparkling tail." },
+  { "id": "gen-inf-spiral-3", "secs": 1.2, "text": "A glowing orb of light flying in fast and circling a person twice, closer each time: a smooth airy whoosh that sweeps around and rises in pitch, with a faint sparkling tail." },
+  { "id": "gen-inf-charge-1", "secs": 1.5, "text": "A wizard catching a ball of light and holding it as it charges: a soft muffled thump, then a warm resonant hum that slowly rises and brightens, with gentle shimmering overtones." },
+  { "id": "gen-inf-charge-2", "secs": 1.5, "text": "A wizard catching a ball of light and holding it as it charges: a soft muffled thump, then a warm resonant hum that slowly rises and brightens, with gentle shimmering overtones." },
+  { "id": "gen-inf-charge-3", "secs": 1.5, "text": "A wizard catching a ball of light and holding it as it charges: a soft muffled thump, then a warm resonant hum that slowly rises and brightens, with gentle shimmering overtones." },
+  { "id": "gen-inf-release-1", "secs": 2.5, "text": "A triumphant burst of magical light, a reward rather than an attack: a deep soft whump, a bright bloom of bell-like chimes ringing out, and a column of shimmering light that slowly fades." },
+  { "id": "gen-inf-release-2", "secs": 2.5, "text": "A triumphant burst of magical light, a reward rather than an attack: a deep soft whump, a bright bloom of bell-like chimes ringing out, and a column of shimmering light that slowly fades." },
+  { "id": "gen-inf-release-3", "secs": 2.5, "text": "A triumphant burst of magical light, a reward rather than an attack: a deep soft whump, a bright bloom of bell-like chimes ringing out, and a column of shimmering light that slowly fades." },
+  { "id": "gen-inf-land-1", "secs": 0.5, "text": "Light boots landing on stone after a short hover: a soft low thud with a faint puff of dust." },
+  { "id": "gen-inf-land-2", "secs": 0.5, "text": "Light boots landing on stone after a short hover: a soft low thud with a faint puff of dust." },
+  { "id": "gen-inf-rune-1", "secs": 0.6, "text": "A new rune appearing in a game interface: a single clean glassy ping with a tiny sparkle, satisfying and bright." },
+  { "id": "gen-inf-rune-2", "secs": 0.6, "text": "A new rune appearing in a game interface: a single clean glassy ping with a tiny sparkle, satisfying and bright." },
+  { "id": "gen-inf-rune-3", "secs": 0.6, "text": "A new rune appearing in a game interface: a single clean glassy ping with a tiny sparkle, satisfying and bright." }
+]

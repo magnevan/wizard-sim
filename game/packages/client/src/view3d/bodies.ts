@@ -20,6 +20,7 @@ import type { RigKind, RigState } from '../art/rigs';
 import { fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
+import type { BodyFx } from './fx/infusion';
 
 /**
  * World units per model unit: the pixel game's proportions (17 art px a model unit against 16 a world unit), so a body
@@ -72,6 +73,9 @@ export class Bodies3D {
 
   /** Call right before each shown sim step (interpolation runs from these positions). */
   beforeStep(real: World): void { this.track.beforeStep(real); }
+  /** What another effect does to body i, drawn at sim (x, y), this frame (the infusion: fx/infusion.ts bodyFx). */
+  fx: ((i: number, x: number, y: number) => BodyFx | null) | null = null;
+
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
   afterStep(real: World): void { this.track.afterStep(real); }
 
@@ -91,13 +95,21 @@ export class Bodies3D {
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
       const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha, y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha;
       sh.holder.position.copy(toScene(x, y));
+      // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
+      const fx = this.fx?.(i, x, y) ?? null;
+      if (fx) sh.holder.position.y += fx.lift;
       // a hit tips the body back from its feet, away from the blow (bodies-track.ts recoil)
-      const rc = this.track.recoil(real, i, t);
-      if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(sh.holder.position); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
+      const rc = this.track.recoil(real, i, t) ?? (fx?.lean ? { dx: fx.away[0], dy: fx.away[1], lean: fx.lean } : null);
+      if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);
       const tint = b.kind[i] === KIND.double ? DOUBLE_TINT : 0xffffff;
-      if (sh.inst && m && slug) this.poseInst(sh, m, livePose(slug, s, i), scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash);
+      if (sh.inst && m && slug) {
+        let p = livePose(slug, s, i);
+        if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
+        this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash);
+        if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
+      }
       else this.poseStand(sh, s, statusTint(s), tint);
     }
     this.drawFalls(ct, toScene);

@@ -32,23 +32,18 @@ interface Section { name: string; key: string; takes: number; other?: string; di
 interface Moment { id: string; name: string; spell: string; listen: string; sections: Section[]; near?: number; douse?: boolean; hurt?: boolean }
 
 const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
-  // round 1 the Sigil way (tools/sfx/fire-1.json): three takes of each part, the reference to compare
+  // each lab's settled parts have left it: docs/explorations/2026-11-08-fire-sound.md (Fire, Sigil) and
+  // docs/explorations/2026-11-14-sound-overnight.md (the rest)
   fire: {
     el: 'fire',
     moments: [
-      // r3, settled unless it sounds wrong: catch, roar 1, and no cut-off (the roar dies away over 0.5 s instead)
-      // settled 2026-11-14: the flamethrower (catch and roar) confirmed Right: Fire is complete
     ],
   },
-  // 2026-11-14, overnight round 1 (tools/sfx/elements-1.json): Life, Shield, Cold, Arcane and Lightning, a kit each, three takes
-  // of each part beside the reference (Magicka's, the dev baseline). Takes 1 and 2 share a prompt; take 3 is a second wording.
+  // round 1 (tools/sfx/elements-1.json): three takes of each part beside the reference (Magicka's, the dev baseline).
+  // Takes 1 and 2 share a prompt; take 3 is a second wording.
   life: {
     el: 'life',
     moments: [
-      // settled 2026-11-14 and out of the Lab: the beam (take 1, "friendly"), its catch (round 2 take 3, "a nice soft tap with a slight
-      // echo"), the heal tick (take 1, quieter, then the user's 80 %), healing yourself and the palm (take 1), the spring's cast (take 1, for now)
-      // ring r2 (2026-11-14): the thud helps, but the shimmer was "very grating", "maybe like 30%"
-      // settled 2026-11-14: the ring, round 3 take 3 ("good enough")
       { id: 'spring-r2', name: 'Healing spring', spell: 'life,life/place', hurt: true, listen: 'The loop while a healing spring lasts (its cast is settled). Round 1 was rain, dripping and waves. Round 2 uses your plainer prompts, one each, to see where the generator goes with them: take 1 "A magical healing spring", take 2 "A spring of healing light on the ground", take 3 "Healing magic lingering on the ground". They swelled in and out, so each is cut to its steadiest few seconds and made into a loop (your level is still 55 %).',
         sections: [{ name: 'Spring', key: 'ground', takes: 3 }] },
       { id: 'spray-r2', name: 'Healing spray', spell: 'life,life,fire/force', hurt: true, listen: 'Life + Fire: a cone of warm light. Its own prompts at last: takes 1 and 2 a soft spray of warm light, an airy breath with a faint glow; take 3 just "A healing spray of magic light". They came back mostly as a soft high hiss, so listen for whether it reads as light or as steam.',
@@ -58,16 +53,11 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   shield: {
     el: 'shield',
     moments: [
-      // settled 2026-11-14: the barrier take 2 (arc and ring), the ward take 3, blocks takes 1 and 2 at random (3 kept for arrows),
-      // the blink take 1
     ],
   },
   cold: {
     el: 'cold',
     moments: [
-      // settled 2026-11-14 and out of the Lab: the spray and its catch (take 2, "even better" than 1), the ring (take 3, "a more
-      // forceful burst") and the frost hit (take 1): "3/1 is the best combo"
-      // settled 2026-11-14: the fog's cast, take 3
       { id: 'fog-r3', name: 'Freezing fog', spell: 'cold,cold/place', listen: 'The loop while the fog lies (16 s), after its cast (settled, take 3). You asked for "more of a crackling sound of freezing", static rather than busy. Three generated takes of frost forming and crackling with a faint cold hush, each cut to its steady part and made into a loop.',
         sections: [{ name: 'Lying fog', key: 'ground', takes: 3 }] },
     ],
@@ -75,7 +65,6 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   arcane: {
     el: 'arcane',
     moments: [
-      // settled 2026-11-14: the beam take 2 and its catch take 2, Attune take 1
       { id: 'nova-r2', name: 'Arcane nova', spell: 'arcane,arcane/area', listen: 'A pressure wave blown out from you. You marked the reference Right, and said our take 3 sounded more explosive with a better start, but a chime in its tail. Round 2 is that start: take 1 cut at 0.5 s, take 2 at 0.8 s, take 3 the 0.5 s cut over the deep boom of round 1 take 1. The blast\'s explosion plays the nova too.',
         sections: [{ name: 'Nova', key: 'burst', takes: 3, other: 'Reference' }] },
       { id: 'blast-r2', name: 'Arcane blast', spell: 'arcane,arcane/place', listen: 'A mark on the floor where you aim, then it explodes 0.6 s later. Round 1\'s marks rose for 1.5 s, so they were still building after the explosion. Round 2 squeezes each into the 0.6 s fuse, quickening into the bang (the bang is the nova\'s take, chosen on that row).',
@@ -87,19 +76,16 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   lightning: {
     el: 'lightning',
     moments: [
-      // settled 2026-11-14: the arc take 1 and its catch take 1, the zap take 2, Discharge take 3, the strike take 1: Lightning is complete
     ],
   },
   sigil: {
     el: 'sigil',
     moments: [
-      // 2026-11-14: other elements' glyphs arming, made from the elements' round 1 clips (Cold's ice crack is settled)
-      // r1 played no glyph at all: two Sigil runes cancel, so each spell was its element's own Place (the user: "cant hear anything")
+      // other elements' glyphs arming, made from the elements' round 1 clips; one Sigil rune each, as two cancel
       { id: 'glyph-arm-r2', name: 'Glyphs arming', spell: 'sigil,life/place;sigil,lightning/place;sigil,arcane/place;sigil,fire/place', listen: 'A Life, Lightning, Arcane and Fire glyph, in turn: each etches, then arms 0.8 s later. Arming played the same click for all but Cold. Each now has a small sound of its element (one take), with the click to compare: Life a soft breath of light, Lightning a zap, Arcane the thump of its beam, Fire its soft hit.',
         sections: [{ name: 'Life', key: 'glyph+life', takes: 1, other: 'Click' }, { name: 'Lightning', key: 'glyph+lightning', takes: 1, other: 'Click' }, { name: 'Arcane', key: 'glyph+arcane', takes: 1, other: 'Click' }, { name: 'Fire', key: 'glyph+fire', takes: 1, other: 'Click' }] },
-      // settled 2026-11-11 and out of the Lab: Haste's hum (hum 3) and the rune blop (take 1)
-      // orbitals (sigil-12.json) came out on 2026-11-11: every take rejected, and circling stays silent. Its row can come back with
-      // `near: 3.2` (an orb strikes within 1.6 u of a dummy's edge, and its ring starts due east)
+      // orbitals have no row (circling is silent); one would need `near: 3.2` (an orb strikes within 1.6 u of a dummy's
+      // edge, and its ring starts due east)
     ],
   },
 };
@@ -328,7 +314,7 @@ export class SoundLab {
 
   /**
    * A part's level in the Lab's mix (1 as it is, 0 off), kept in the notes as `<el>/level/<kit key>` so it lasts and Claude can read
-   * how loud the user wants it.
+   * the level set.
    */
   private levelOf(key: string): number { return this.notes[`${this.lab.el}/level/${key}`]?.level ?? 1; }
   private notesLevels(): number[] { return this.lab.moments.flatMap((m) => m.sections.map((s) => this.levelOf(s.key))); }

@@ -26,6 +26,10 @@ Nothing proposed.
 
 - 2026-11-30 · [Decisions are one file each, split into design and code by who decides](design/2026-11-30-decision-records-split-by-owner.md)
 
+### Menus, UI and onboarding
+
+- 2026-11-12 · [Lesson prompts are keys drawn as pictures, with a few words over them](design/2026-11-12-key-prompts-as-pictures.md)
+
 ### Engine and stack
 
 - 2026-11-30 · [The pixel game and its test rooms are retired](design/2026-11-30-pixel-game-retired.md)

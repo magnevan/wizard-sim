@@ -6,12 +6,12 @@
  * clock only (beatOf): the world never waits.
  */
 export const INF = {
-  /** Each seat's infusion starts this long after the one before (the user, q-3-coop). */
+  /** Each seat's infusion starts this long after the one before (q-3-coop). */
   stagger: 0.3,
   /**
    * The ball rises out of the source, hangs, spirals in to the catch; the wizard lifts, releases it, lands; the rune leaves for its socket.
-   * The hold (catch to release) is 1.08 s of real time with the slow-mo: the chosen core sound's build to its burst (take 2, the user,
-   * 2026-11-30: "the wizard floats for a while before the sound starts").
+   * The hold (catch to release) is 1.08 s of real time with the slow-mo: the chosen core sound's build to its burst (take 2),
+   * so the wizard doesn't float before the sound starts.
    */
   rise: 0.5, hang: 0.75, catch: 1.85, release: 2.69, land: 2.94, rune: 3.64, runeFly: 0.6, end: 5.14,
   /** The slow-mo before the release: from this beat at this rate; then the hitstop (real s) at the release. */

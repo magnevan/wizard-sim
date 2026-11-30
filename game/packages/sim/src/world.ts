@@ -155,7 +155,7 @@ export interface Seats {
   /** Rune motes circling you. */
   motes: Uint8Array;
   /**
-   * The stored spell (Sigil alone on Force, spell audit 2026-11-11): storeArm 1 while the staff waits for the next spell; then
+   * The stored spell (Sigil alone on Force): storeArm 1 while the staff waits for the next spell; then
    * that spell's queue (storeQ, storeLen) and cast (storeCast, a CAST_ID) are held until an empty-queue Force releases them
    * with no wind-up. It binds a Sigil rune from arming to release; storeBorn is when it was armed (for recalling the oldest).
    */
@@ -189,7 +189,7 @@ export interface Seats {
  * (docs/explorations/2026-11-05-guards.md). `buckler` is the Mirror's old name.
  */
 export const GUARD = { none: 0, bulwark: 1, mirror: 2, buckler: 2, ember: 3, rime: 4, spark: 5, tide: 6, prism: 7, leaf: 8, spike: 9 } as const;
-/** Guard id -> its name in ARMS.hp (and the view). The Spike kite (Ice) split from the Rime kite (Cold) on 2026-11-17. */
+/** Guard id -> its name in ARMS.hp (and the view). */
 export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'ember', 'rime', 'spark', 'tide', 'prism', 'leaf', 'spike'];
 
 export const WARD = { none: 0, ward: 1, mirror: 2, stone: 3 } as const;
@@ -306,7 +306,7 @@ export interface SimEvent {
  * Segments x1,y1 -> x2,y2. A room's own rock lives in world.terrain, read by the same rules (walls.ts).
  */
 export interface Walls {
-  type: Uint8Array; // WALL (compile.ts): 0 none, 1 rock, 2 barrier, 3 curtain
+  type: Uint8Array; // WALL (compile.ts): 0 none, 1 rock, 2 barrier, 3 curtain, 4 ice
   x1: Float64Array; y1: Float64Array; x2: Float64Array; y2: Float64Array;
   hp: Float64Array; maxHp: Float64Array;
   owner: Int16Array;
@@ -646,10 +646,9 @@ export const regenOf = (w: World, i: number): number => w.mode.regen?.(w, i) ?? 
 
 /**
  * The shared regen budget: seat `i`'s runes per second into element `id`, given `full`, a bitmask (1 << id) of the pools
- * that are full. The rune rework (2026-11-11, the user chose it): R is shared equally among the pools that aren't full, and
- * an empty one (under a whole rune: nothing to cast with) takes RUNES.emptyShare shares. A small pool refills as fast as a
- * big one (the old split by max made a 1-rune pool wait on an empty 5-rune one), and none of R is lost to full pools (the
- * old floor's share was). Attune and Siphon multiply the result.
+ * that are full. R is shared equally among the pools that aren't full, and an empty one (under a whole rune: nothing to
+ * cast with) takes RUNES.emptyShare shares. A small pool refills as fast as a big one (a 1-rune pool never waits on an
+ * empty 5-rune one), and none of R is lost to full pools. Attune and Siphon multiply the result.
  */
 export function regenRate(w: World, i: number, id: number, full: number): number {
   if (full & (1 << id) || runeMax(w, i, id) <= 0) return 0;

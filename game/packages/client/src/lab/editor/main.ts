@@ -1032,7 +1032,7 @@ function openPinBox(ev: PointerEvent, h: Hit) {
   };
   showPinBox(ev);
 }
-/** The note box, beside where the user clicked (on the map or on a concept image). */
+/** The note box, beside where you clicked (on the map or on a concept image). */
 function showPinBox(ev: { clientX: number; clientY: number }) {
   const box = $('pinbox'), ta = box.querySelector('textarea')!;
   box.style.display = 'block';
@@ -1121,7 +1121,7 @@ function setTool(t: Tool) {
   controls.mouseButtons = { LEFT: t === 'select' ? THREE.MOUSE.ROTATE : (null as unknown as THREE.MOUSE), MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
   rebuildCorners(); rebuildHandles(); renderTools(); renderBrushbar(); info(hover);
 }
-/** True while the user is typing in a panel: an update mustn't redraw it under their cursor. */
+/** True while you're typing in a panel: an update mustn't redraw it under their cursor. */
 const typingIn = (id: string) => { const a = document.activeElement as HTMLElement | null; return !!a && $(id).contains(a) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName); };
 
 let sceneNames: string[] = [];

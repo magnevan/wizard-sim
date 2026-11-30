@@ -14,7 +14,7 @@
     "servers": "node ../tools/servers/servers.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p packages/rules && tsc -p packages/sim && tsc -p packages/net && tsc -p packages/client",
-    "check": "npm run typecheck && npm test",
+    "check": "npm run typecheck && npm run check:comments && npm test",
     "check:browser": "npm run build && node scripts/browser-check.mjs",
     "shot:lab": "node scripts/lab-shot.mjs",
     "shot:3d": "node scripts/play3d-shot.mjs",
@@ -49,7 +49,8 @@
     "fx-serve": "node scripts/fx-sheet.mjs --serve",
     "studio": "node scripts/fx-sheet.mjs --serve --open",
     "probe": "vitest run --config vitest.probe.config.ts",
-    "edit-replace": "node scripts/edit-replace.mjs"
+    "edit-replace": "node scripts/edit-replace.mjs",
+    "check:comments": "node scripts/comments.mjs check"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

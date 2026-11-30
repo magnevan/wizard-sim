@@ -16,3 +16,5 @@ topic: Sim and determinism   # one of TOPICS.code in tools/docs-check/decisions.
 **Rejected.** The options that lost, and why, one line each.
 
 **Consequences.** What this makes easy or hard later, and what would make it worth revisiting.
+
+**Record.** Links to the thread, exploration, issue or design record this came from (optional).

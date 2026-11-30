@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds and checks the decision records' index (docs/decisions/README.md) and the `why:` pointers in code.
-// Usage (from the repo root): node tools/docs-check/decisions.mjs [--check]
+// Usage: node tools/docs-check/decisions.mjs [root] [--check]   (root defaults to the current directory; from game/ pass ..)
 //   no flag: rewrites the index below its marker, then reports problems.
 //   --check: changes nothing; exits 1 if the index is out of date or a record or pointer is wrong.
 // check-links.mjs runs the --check part too, so the usual docs check covers it.
@@ -142,7 +142,7 @@ export function check(root = '.', { write = false } = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { problems, records, pointers: n } = check('.', { write: !process.argv.includes('--check') });
+  const { problems, records, pointers: n } = check(process.argv.slice(2).find((a) => !a.startsWith('--')) || '.', { write: !process.argv.includes('--check') });
   for (const p of problems) console.log(p);
   console.log(`${records} decision records, ${n} why: pointers, ${problems.length} problems`);
   process.exit(problems.length ? 1 : 0);

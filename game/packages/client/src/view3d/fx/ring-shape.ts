@@ -7,8 +7,8 @@
  *   whole disc at once), and the runes read back from the radius.
  * - **The front**: it starts at `RING.r0` and eases out to the radius (`frontR`); a bigger ring takes longer in
  *   proportion (`stretchOf`), so a front always travels at about the same speed.
- * - **Following the caster**: the front follows a caster who walks, most of the way (`RING.follow`, as the pixel
- *   game's vfx.ts novaDepth), so the caster's spot is kept per sim tick (`RingTracker`), cut back on a rewind, and
+ * - **Following the caster**: the front follows a caster who walks, most of the way (`RING.follow`), so the
+ *   caster's spot is kept per sim tick (`RingTracker`), cut back on a rewind, and
  *   handed to the shaders as `uPath` (`PATH_GLSL`'s `centerAt`, `frontR`).
  *
  * Stateless in the kit's sense: every frame is a function of the clock, the event and the kept path, so rollback and
@@ -20,13 +20,13 @@ import { MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-s
 export const RING = {
   /** Where the front starts (u from the centre). */
   r0: 0.35,
-  /** How much of the caster's walk the front follows (vfx.ts novaDepth's drag). */
+  /** How much of the caster's walk the front follows. */
   follow: 0.8,
   /** The ease of the front out to the radius: 1 - (1 - q)^ease. */
   ease: 1.3,
 };
 
-/** How much slower than the tuned timing a ring of radius r plays (art/novas.ts novaStretch, without its knob). */
+/** How much slower than the tuned timing a ring of radius r plays. */
 export const stretchOf = (r: number): number => Math.min(3, Math.max(0.7, r / SHAPES.novaRadius));
 /** The runes behind a ring of radius r (the sim's radius ladder, read back). */
 export const runesOf = (r: number): number => Math.max(1, Math.min(5, Math.round((r - SHAPES.novaRadius) / SHAPES.novaPerRune) + 1));

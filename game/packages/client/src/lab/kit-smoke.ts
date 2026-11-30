@@ -1,5 +1,5 @@
 /**
- * Smoke from a flue (2026-11-27, the battery's smokestack seen from the infirmary's road: "the battery's smoke ahead",
+ * Smoke from a flue (the battery's smokestack seen from the infirmary's road: "the battery's smoke ahead",
  * principle 19): a soft plume of billows rising slowly and leaning away on the scene's light wind (the plants' wind,
  * lab/foliage.ts FWIND), stylised for the painted look: each billow a lumpy round puff lit in three soft tones (a warm
  * lit cap, a grey middle, a cool blue-grey underside), never noise. A set piece names its flue in kit.json

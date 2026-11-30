@@ -149,8 +149,7 @@ export function mountStudio(host: StudioHost): Studio {
   // ---- cast (live: the cast runs again to the moment shown) ----------------------------------------------------------
   const castBox = el('div');
   const CASTS: [string, string][] = [['force', 'Force (spray, beam, missile)'], ['tap', 'Force, tapped'], ['area', 'Area (ring)'], ['place', 'Place'], ['self', 'Self'], ['weapon', 'Weapon / burst'], ['drag', 'Place, dragged']];
-  // a recipe: runes, /cast, and optionally @x,y, where the cast aims (the user: "can we make it so that I can pick a
-  // targeting position? Default aim is a bit close"); the rune and cast buttons keep the aim
+  // a recipe: runes, /cast, and optionally @x,y, where the cast aims; the rune and cast buttons keep the aim
   const parse = (src: string): { runes: string[]; cast: string; aim: string } | null => {
     const m = /^([a-z+, ]*)\/([a-z]+)(?:@(-?[\d.]+,-?[\d.]+))?$/.exec(src);
     return m ? { runes: m[1].split(/[+, ]/).filter(Boolean), cast: m[2], aim: m[3] ?? '' } : null;
@@ -376,8 +375,7 @@ export function mountStudio(host: StudioHost): Studio {
   const filter = knobHost.querySelector<HTMLInputElement>('input[type=search]');
   if (filter) { filter.value = '3d.'; filter.dispatchEvent(new Event('input')); }
   /**
-   * Only the knobs of what this spell draws (the user: "I tried changing from a force cast of water to area cast and I
-   * see the same knobs"): a knob group `3d.<part>` shows when that part, or one inside it, is in the Layers list (a knob
+   * Only the knobs of what this spell draws: a knob group `3d.<part>` shows when that part, or one inside it, is in the Layers list (a knob
    * group is named after the mesh or group it tunes: 3d.spray.water.sheet -> spray.water.sheet). "list all" lifts it.
    */
   let knobScope = '';

@@ -1,5 +1,5 @@
 /**
- * Deterministic lockstep (docs/explorations/2026-11-04-engine-options.md): every peer runs the
+ * Deterministic lockstep: every peer runs the
  * same sim and only inputs cross the network. A local input is scheduled `delay` ticks ahead, so
  * it usually reaches the others before they need it; a tick runs only when every seat's input for
  * it is in. Aim, camera and cast-start effects are predicted locally by the client, so the delay

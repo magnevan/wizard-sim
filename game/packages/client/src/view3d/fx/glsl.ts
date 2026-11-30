@@ -2,9 +2,9 @@
  * GLSL shared by the effects kit's shaders (GLSL ES 3.0: three's ShaderMaterial with glslVersion GLSL3).
  *
  * - `HASH`: rnd(k, salt) in 0..1, a pure function of a particle's index k, a salt per property and the emitter's seed
- *   (uSeed), as art/util.ts rand() is for the pixel effects. Integer hashing, so it gives the same answer on every GPU.
+ *   (uSeed), as art/util.ts rand() is. Integer hashing, so it gives the same answer on every GPU.
  * - `NOISE`: smooth value noise in 2D and 3D, and fbm over it (for flame shapes, flicker, the floor's ember bed).
- * - `RAMPS`: the fire's heat ramp (art/spray-jet.ts HEAT, hottest to coolest, as linear colours) and the blue-white of
+ * - `RAMPS`: the fire's heat ramp (hottest to coolest, as linear colours) and the blue-white of
  *   four and five runes.
  */
 export const HASH = /* glsl */ `

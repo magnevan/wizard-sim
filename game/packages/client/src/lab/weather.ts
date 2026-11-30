@@ -1,5 +1,5 @@
 /**
- * The weather's knobs (2026-11-27): how hard and how fast the wind blows, how bright its sheen runs over long grass, and
+ * The weather's knobs: how hard and how fast the wind blows, how bright its sheen runs over long grass, and
  * how many, how dark, how big and how fast the cloud shadows are. Each is a shader uniform read by the foliage cards
  * (foliage.ts), the margin grass and the lawn's sheen (kit-ground.ts) and the cloud shadows (kit-ground.ts cloudify), so
  * a slider changes the scene at once. The defaults (all 1, cover 0.5) are the look as tuned; the Tools panel's Weather

@@ -1,9 +1,9 @@
 /**
- * Enemy archetypes (docs/explorations/2026-11-03-encounters.md), ported from the skeleton.
+ * Enemy archetypes (docs/explorations/2026-11-03-encounters.md).
  * Each asks the players one readable question. Pure data: behaviour is in enemies.ts, and hit.ts
  * reads the defensive fields (the shieldbearer's guard, the imp's weaknesses).
- * Every dangerous attack has a 0.6-1.2 s telegraph. Speeds sit at ~70-80% of a wizard's 4.2.
- * The art names them as the Pixel Battlefield did: swarmers are goblins, casters are archers.
+ * Every dangerous attack has a 0.6-1.2 s telegraph. Speeds sit at ~70-80% of a wizard's (BODY.walkSpeed).
+ * The art names them: swarmers are goblins, casters are archers.
  */
 export const ATTACK = { melee: 0, slam: 1, bolt: 2, grab: 3 } as const;
 
@@ -42,7 +42,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'caster', name: 'Archer', question: 'Can you reach past the front?', radius: 0.4, hp: 68, speed: 2.4, attack: ATTACK.bolt, reach: 11, windup: 1.0, cooldown: 2.4, damage: 20, knockback: 4, bolt: { speed: 6, keepAway: 8 } },
   { id: 'grabber', name: 'Grabber', question: 'Can you rescue?', radius: 0.45, hp: 90, speed: 2.8, attack: ATTACK.grab, reach: 5, windup: 0.8, cooldown: 3, damage: 13, knockback: 9, grab: { dashSpeed: 12, dashTime: 0.55, dragSpeed: 2.3, hold: 3.5, breakDamage: 25 } },
   { id: 'imp', name: 'Fire imp', question: 'Do you read the battlefield?', radius: 0.36, hp: 60, speed: 3.0, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 1.0, damage: 9, knockback: 2, fireMult: 0, coldMult: 2.5, burnImmune: true, soakDamage: 14, hitBurn: true },
-  // A thornbush only fire clears (from the old tutorial; still spawnable from the F3 Tools panel), and a goblin stuffed
+  // A thornbush only fire clears (spawnable from the F3 Tools panel), and a goblin stuffed
   // with straw (the drill yard's targets and heavy sack). Their slots stay put: every later arch id is in the hashes.
   { id: 'bramble', name: 'Bramble', question: 'Can you burn it?', radius: 0.45, hp: 10, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, onlyFire: true },
   { id: 'straw', name: 'Straw goblin', question: 'Can you hit it?', radius: 0.3, hp: 12, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true },

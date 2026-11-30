@@ -1,5 +1,5 @@
 /**
- * The infusion (docs/explorations/2026-11-30-infusion-moment.md; the user's pick, Combined without its tether): when the
+ * The infusion (docs/explorations/2026-11-30-infusion-moment.md: Combined without its tether): when the
  * party gains an element at a place (the sim's burst with EV.infuse: the infirmary's well freed gives Life), a ball of
  * its light rises out of the source, hangs a beat, spirals in round each wizard twice and is caught at the chest; the
  * wizard lifts with three runes circling while a sigil draws itself on the ground, then lets it go as a pillar of light
@@ -7,8 +7,8 @@
  *
  * Client only and pure, as the rest of the kit: every piece is a function of the time since the event's tick, so a
  * rollback or a frozen frame redraws it exactly; records are keyed by tick and cut back by rewind. Each active seat plays
- * its own, `INF.stagger` s after the one before (the user, q-3-coop). The hitstop and slow-mo before the release are in
- * the effect's own clock (`beatOf`): the world never waits (the user, q-1-world).
+ * its own, `INF.stagger` s after the one before. The hitstop and slow-mo before the release are in
+ * the effect's own clock (`beatOf`): the world never waits.
  */
 import * as THREE from 'three';
 import { EL, EV, MAX_SEATS, KIND, type World } from '@wizard-sim/sim';
@@ -27,8 +27,8 @@ const eIn = (u: number, p = 2) => Math.pow(clamp01(u), p);
 export const liftAt = (b: number): number => (b < INF.catch ? 0 : b < INF.release ? INF.lift * eOut(span(b, INF.catch, INF.catch + 0.55)) : INF.lift * (1 - eIn(span(b, INF.release, INF.land))));
 
 /**
- * An inward spiral round `c` from `s`: it leaves heading in and curls into the circle as it closes (the user: "it should
- * be already entering at an orbit"), so it never turns back on itself.
+ * An inward spiral round `c` from `s`: it leaves heading in and curls into the circle as it closes, already
+ * entering the orbit, so it never turns back on itself.
  */
 function inspiral(c: THREE.Vector3, s: THREE.Vector3, u: number, out: THREE.Vector3): THREE.Vector3 {
   const dx = s.x - c.x, dz = s.z - c.z, rS = Math.hypot(dx, dz), a0 = Math.atan2(dz, dx);
@@ -52,7 +52,7 @@ const rampOf = (look: number): readonly string[] => {
   const name = ['', 'water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice'][look] ?? 'arcane';
   return look === EL.life ? X.LIFE : X.EL[name] ?? X.EL.arcane;
 };
-/** How each element's motes move (the user, r2-flavour: motes are enough): gravity (u/s², negative rises), sway, speed. */
+/** How each element's motes move (motes alone tell the elements apart): gravity (u/s², negative rises), sway, speed. */
 const FLAVOUR: Record<number, [number, number, number]> = {
   [EL.life]: [-0.7, 1.4, 1], [EL.fire]: [-3.5, 0.5, 1.2], [EL.water]: [9, 0, 1.1], [EL.cold]: [0.5, 1.8, 0.8],
   [EL.lightning]: [0, 0, 2], [EL.arcane]: [-0.3, 0, 1], [EL.earth]: [12, 0, 1.3],

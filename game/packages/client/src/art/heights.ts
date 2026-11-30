@@ -1,8 +1,7 @@
 /**
- * Height in the drawing (phase 4 of docs/threads/height.md, the minimal part): a tiered room's ground is drawn at each
- * cell's height, the drops between tiers as flat-coloured faces, and bodies, props and people stand at the height under
- * their feet. Sorting is unchanged (by the feet's ground row), and lighting, shadows and spell effects still lie on the
- * flat ground: those come with the rest of phase 4.
+ * Height in the drawing (docs/threads/height.md): a tiered room's ground drawn at each cell's height, the drops between
+ * tiers as flat-coloured faces, and bodies standing at the height under their feet. Only liftAtWorld (the cursor's lift,
+ * input.ts) is still used; the rest drew the pixel game's ground (hack: #46 unused).
  *
  * A room's tiers come from RoomDef.height (content/README.md, Height). A flat room has none, and nothing here changes it.
  */
@@ -114,7 +113,7 @@ export function liftRange(def: RoomDef): { up: number; down: number } {
   return hm ? { up: Math.ceil(hm.hi * PX_PER_M), down: Math.ceil(-hm.lo * PX_PER_M) } : { up: 0, down: 0 };
 }
 
-/** The ground camera: art px offsets from the room's centre to real world x, y (art/ground.ts isoCamera). */
+/** The ground camera: art px offsets from the room's centre to real world x, y. */
 export interface PxToWorld { x(px: number, py: number): number; y(px: number, py: number): number }
 
 /**

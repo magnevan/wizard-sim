@@ -111,7 +111,7 @@ export const layersOf = (kit: Kit): readonly KitLayer[] => {
 export const SIGIL_KIT: Kit = {
   spells: {
     queue: [{ clips: ['rune-blop'], gain: 0.063 }],
-    // temporary: the user plans to replace the whole Haste sound (2026-11-11)
+    // temporary: a placeholder until Haste has a sound of its own (content/audio/README.md)
     'hold:aura+lightning': [{ clips: ['haste-hum'], gain: 0.13, loop: true, at: 0.5, attack: 0.8, release: 0.8 }],
   },
 };

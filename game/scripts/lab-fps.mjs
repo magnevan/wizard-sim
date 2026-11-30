@@ -3,7 +3,7 @@
 // software renderer lab-shot.mjs uses: loads it at 1920 x 1080 in a headed Chrome with hardware acceleration, waits
 // for window.__ready, holds W, D, S, A in turn so the camera moves, and reports frames per second and frame-time
 // percentiles from requestAnimationFrame. The page must draw every frame and move on WASD for the numbers to mean
-// anything (kit3d.html, as of 2026-11-23, draws only on change and has no keys). Needs a real GPU and a desktop. Dev server on DEV_PORT (default 5292).
+// anything (kit3d.html has no keys, so its camera stands still). Needs a real GPU and a desktop. Dev server on DEV_PORT (default 5292).
 import puppeteer from 'puppeteer-core';
 import { findChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';

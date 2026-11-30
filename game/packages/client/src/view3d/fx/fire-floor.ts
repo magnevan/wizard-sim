@@ -5,9 +5,8 @@
  *
  * - **The bed** (a decal): the stone charred dark with a ragged rim, glowing cracks (the painted fire-cracks.png, tiled)
  *   bright under the flames and flickering. When a cell goes out its char stays and fades over CHAR_LIFE.
- * - **The flames**: one low sheet draped over the burning cells whose points rise into tongues (noise rising through it),
- *   cut into toon bands (hot at the base, deep red at the tips) and eroded at its tips and ragged edge; tallest where
- *   the patch is solid. (It was a carpet of painted flame sprites, fire-carpet.png, which read as sprites.)
+ * - **The flames**: a low volume of burning gas over the burning cells (GAS_FRAG), tongues rising through it, hot at
+ *   the base and deep red at the tips; tallest where the patch is solid.
  * - **Embers** rising.
  *
  * Its life: a cell flares up over its first ~0.4 s (grow-in), burns, then over its last second (the sim's FLOOR_FADE)
@@ -49,8 +48,7 @@ float litFor(float ci) { return texelFetch(uAge, ivec2(int(mod(ci, 64.0)), int(c
 
 /**
  * The flames: a low volume of burning gas over the burning cells, ray-marched like the Fire wave (fire-wave.ts), so the
- * patch is the same stuff as the ring (the user on the sheet before it, for the wave: "a solid sheet with holes through
- * it, rather than something composed of gas/plasma"). Tongues rise through it (noise climbing, bent by a slower noise),
+ * patch is the same stuff as the ring. Tongues rise through it (noise climbing, bent by a slower noise),
  * gathered into clusters that drift slowly, so the charred bed and its glowing cracks show between them; hot at their
  * base, red at their tips. Its height follows each cell's burn: up as a cell flares, down over its last second.
  */
@@ -103,13 +101,12 @@ float burnAt(vec2 xz) {
   vec4 s = texture(uSurf, guv);
   float life = s.r > 0.01 ? clamp(s.g / s.r, 0.0, 1.0) : 0.0;
   float rough = vnoise3(vec3(xz * 1.7, 5.0)) - 0.5;
-  // dying unevenly (Codex, 2026-11-27: every cell went out on the same tick): over the floor's last second each region
+  // dying unevenly, not every cell on the same tick: over the floor's last second each region
   // goes out at its own moment, a few hot pockets last
   float o = fbm3(vec3(xz * 0.9, 21.0)) * 1.3 - 0.35;
   return smoothstep(0.3, 0.85, s.r + rough * 0.45) * texture(uChar, guv).r * smoothstep(o, o + 0.25, life);
 }
-// licks and spits (the user, take 1: "maybe we should vary some fire effects like we did with the wave. Like some spits
-// / licks of fire coming up outside of the effect"): the ground is cut into cells LICK_CELL u across; now and then a
+// licks and spits, some reaching outside the patch: the ground is cut into cells LICK_CELL u across; now and then a
 // cell standing in the fire shoots up a tall thin tongue that rises, lets go of the ground and dies. Near the patch's
 // edge it leans outward (down the burn's slope), so tongues reach out over the clean stone. Only a sample's own cell
 // is looked at, so their number costs nothing; a tongue stays inside its cell.
@@ -150,7 +147,7 @@ vec2 gas(vec3 p) {
   if (burn < 0.02 && lick < -0.5) return vec2(0.0, 1.0);
   vec2 guv = (p.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
   float heatRunes = texture(uSurf, guv).b;
-  // ignition (the user, take 2: "more like a flash of ignition across the whole thing"): as a cell lights, its gas
+  // ignition, a flash across the whole patch: as a cell lights, its gas
   // flares up tall and hot all at once, then settles into the patch's slow burn
   // (broken by noise, so a cell lighting later as the fire spreads doesn't flare in the grid's square)
   float ig = ignAt(p.xz), ign = sin(3.14159 * clamp(1.0 - ig, 0.0, 1.0)) * step(0.004, ig) * smoothstep(0.25, 0.75, fbm3(vec3(p.xz * 2.2, 11.0)));
@@ -237,8 +234,7 @@ Particle emitParticle(float slot, float back) {
 const SMOKE_CELLS = 1024, WISPS = 2;
 
 /**
- * Smoke going out (Codex, 2026-11-27: "brief, thin smoke wisps and cooler residual char would give the burn a
- * satisfying finish"): a few thin grey wisps off some of the cells dying or just gone out (the smoke list: cell, seconds
+ * Smoke going out, the burn's finish: a few thin grey wisps off some of the cells dying or just gone out (the smoke list: cell, seconds
  * since it started dying (from -1 at the start of its last second), floor height).
  */
 const FLOOR_SMOKE = /* glsl */ `
@@ -320,9 +316,9 @@ vec4 decal(vec3 wp) {
   vec2 cn = charNear(wp.xz);
   if (ch.g < 0.01 && cn.x < 0.01 && ch3.b < 0.01 && ignB < 0.01) return vec4(0.0);
   vec4 s = texture(uSurf, guv);
-  // a fuzzy, ragged rim (the user, round 1: "edges can be a little fuzzier"): two scales of noise, a wide soft ramp
+  // a fuzzy, ragged rim: two scales of noise, a wide soft ramp
   // (layered: one octave of value noise swept by the fading char showed its square lattice as blocky specks)
-  // (warped, so the rim isn't a run of like rounded lobes: Codex, 2026-11-27)
+  // (warped, so the rim isn't a run of like rounded lobes)
   vec2 wq = wp.xz + (vec2(fbm3(vec3(wp.xz * 0.7, 61.0)), fbm3(vec3(wp.xz * 0.7, 67.0))) - 0.5) * 1.2;
   // (warped while the char is fresh; fading, the warped noise's contours were left as curly worms, so it fades on plain
   // noise in soft patches)
@@ -343,9 +339,7 @@ vec4 decal(vec3 wp) {
   // the cracks cool behind the flames as each region goes out (the same regions as the gas: burnAt)
   float o = fbm3(vec3(wp.xz * 0.9, 21.0)) * 1.3 - 0.35;
   float bed = smoothstep(0.4, 0.95, s.r + (n - 0.5) * 0.4) * ch.r * smoothstep(o - 0.2, o + 0.15, life);
-  // the bed alive between the flames (the user, take 1: "the background looks a bit static where there is no fire";
-  // take 3: "tons of little lights blinking on and off, I expected something more like a rolling glow across the cracks"):
-  // a dull red underglow beneath the flame clusters (the gas's own cluster noise, same seed), and heat rolling through
+  // the bed alive between the flames, a rolling glow rather than blinking lights: a dull red underglow beneath the flame clusters (the gas's own cluster noise, same seed), and heat rolling through
   // the cracks: a broad, soft field drifting slowly across the patch, so bright regions roll along the cracks and fade.
   // Nothing small blinks.
   float cl = smoothstep(0.45, 0.75, vnoise3(vec3(wp.xz * 0.95, uClock * 0.15 + uSeed * 0.01)));
@@ -402,7 +396,7 @@ export class FireFloor {
   /** The sim time of the last frame (-Infinity before the first). */
   private lastT = -Infinity;
 
-  /** `look` and `sheets` are the spike's and are ignored (fire.ts FxLook, FireSheets). */
+  /** `look` and `sheets` are the spike's and are ignored (fire.ts FxLook, FireSheets). hack: #43 the hosts still pass them. */
   constructor(readonly look: string, sheets: unknown, private grid: SurfGrid, seed: number) {
     void sheets;
     this.U = {
@@ -502,7 +496,7 @@ export class FireFloor {
       const x = g.dims.x + ((c % gw) + 0.5) * g.dims.z, z = g.dims.y + (Math.floor(c / gw) + 0.5) * g.dims.z;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     };
-    // the char comes in behind the ignition's flash (Codex: by 0.2 s "a dark bed is already strongly established")
+    // the char comes in behind the ignition's flash, not with it
     for (const [c, t0] of this.lit) mark(c, (t - t0) / GROW, Math.max(0, Math.min(1, (t - t0 - 0.06) / CHAR_IN)), 1 - (t - t0) / GROW);
     // the smoke list: some of the cells dying (their last second) or gone out
     const S = this.smokeList.image.data as Float32Array, pick = (c: number) => (Math.imul(c, 2654435761) >>> 0) % 100 < 22;

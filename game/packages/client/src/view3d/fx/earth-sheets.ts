@@ -1,11 +1,10 @@
 /**
- * What the Earth family's effects share: its painted sheet (Codex, 2026-11-25; prompt and original beside it in
+ * What the Earth family's effects share: its painted sheets (Codex; prompts and originals beside them in
  * content/generated/fx/, made into the game sheet by its prep.py), how big a rock is drawn and which rocks are plain.
  *
  * - `cracks`: 2 × 2 white crack stars on black (the impact's decal draws the white dark).
- * - `quake`: 2 × 2 white crack fields on black (Codex, 2026-11-29: a shattered plate, ring fractures, a spiderweb, a few deep
- *   faults), the Earthquake's cracks (earth-ground.ts), one cell per quake by its seed; the user on the drawn ones: "cracks look
- *   terrible, just some random lines. Maybe get some sprites from codex?".
+ * - `quake`: 2 × 2 white crack fields on black (a shattered plate, ring fractures, a spiderweb, a few deep
+ *   faults), the Earthquake's cracks (earth-ground.ts), one cell per quake by its seed.
  *
  * The dust is not a sheet: a painted puff sheet (raw/earth-dust-1.png) was tried and read as a pile of sprites, so the
  * dust is eroded meshes (dust-mesh.ts). The sheet loads as this module loads (a top-level await, as fire-sheets.ts), so
@@ -44,7 +43,7 @@ export function rockRadius(n: number, scale = 1): number {
   return 0.34 * Math.cbrt(Math.pow(Math.max(1, Math.min(5, n)), COMBAT.rockExp) * k);
 }
 
-/** A missile's runes, 1..5 (art/vfx.ts tierOf: everything it carries). */
+/** A missile's runes, 1..5 (everything it carries). */
 export function missileRunes(w: World, j: number): number {
   let s = 0;
   for (let k = 0; k < N_EL; k++) s += w.missiles.els[j * N_EL + k];

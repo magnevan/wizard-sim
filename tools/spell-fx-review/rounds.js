@@ -1241,4 +1241,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Life',
   },
+  {
+    id: 'ice-1',
+    group: 'Ice',
+    topic: 'Concepts',
+    tab: 'every cast',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Ice: concepts for every cast, and what it does to bodies',
+    lead: 'Life is closed; Ice is the last element of phase 1. Ice is Water’s solid state: hard, glassy matter that pierces, not Cold’s mist and frost. Three Codex sheets over the game’s own frame; the first pictures are today’s stand-ins. Pick a number or a mix per row.',
+    items: [
+      { id: 'standins', title: 'Today: the stand-ins', text: 'Pale blue blobs with streaks for the shards; a flat circle of tiny spikes for the caltrops.', img: ['ice-standins-shards.jpg', 'ice-standins-caltrops.jpg'] },
+      { id: 'shards', title: 'Ice shards (top) and the burst (bottom)', text: 'Shards: 1 long faceted javelins; 2 a spray of small jagged fragments; 3 crystal darts. Burst: 4 a wedge of spikes erupting from the paving, cracking it; 5 a point-blank cone of fragments; 6 Codex’s: curved blades of ice sweeping forward. My picks: 1 for the shards (the fastest missile in the game should read as a spear) and 4 for the burst (it shares the ring’s spikes, so the burst reads as a slice of the ring).', img: ['ice-shards-burst-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'ring', title: 'Ice ring (top) and Impale (bottom)', text: 'Ring: 1 a crown of tall spikes thrown out, the paving cracked; 2 spikes racing outward in rings, smaller toward the edge; 3 a flat flower of ice blades. Impale: 4 spikes stabbing up under you and tossing you; 5 frozen in a block; 6 Codex’s: arcs of ice clamping round you from the floor. My picks: 2 for the ring (it shows the reach, and the burst is its wedge) and 4 for Impale, with 5 when you were wet (the rules freeze you then).', img: ['ice-ring-impale-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'caltrops', title: 'Caltrops (top) and Ice on bodies (bottom)', text: 'Caltrops: 1 a field of jagged spikes, thinning at the edge; 2 scattered four-pointed jacks; 3 a thorny sheet cracking underfoot. Bodies: 4 shards stuck in a goblin with glitter; 5 a frozen goblin shattering into big glassy chunks; 6 the aftermath: melting shards and puddles. My picks: 1 for the caltrops (it reads most as “don’t walk here”), and 4, 5 and 6 as they are.', img: ['ice-caltrops-shatter-1.jpg'], ask: 'Which, or which mix?' },
+    ],
+    general: 'Anything else about Ice',
+  },
 ];

@@ -11,6 +11,8 @@ The rule this enforces (`game/CLAUDE.md`, Comments): **a comment says what holds
 
 One slice per run: a folder or a few files, roughly 300 to 1,500 comment lines. Start from a clean tree and note the base commit (`git rev-parse HEAD`). See where history sits: `node scripts/comments.mjs list history <path>` (from `game/`). That lists only dated or "the user" lines; you still read every comment in the slice.
 
+**Generated files** (`*.gen.ts`, `*.gen.js`, anything whose header says it's generated) are never edited. Fix their comments at the source and regenerate. For example, `packages/rules/src/rules-c.gen.js` comes from `tools/spell-atlas/rules-c.js` through `npm run sync-rules`, so that source is its own slice. The counter skips generated files.
+
 ## 1. Sort every comment
 
 | Kind | What it looks like | Action |
@@ -21,13 +23,15 @@ One slice per run: a folder or a few files, roughly 300 to 1,500 comment lines. 
 | **Stale** | Names a file, function or behaviour that no longer exists or no longer works that way | **Check first** (grep, read the code). Then delete it, or correct it if what it should say is a rule. |
 | **Design history** | The user's words or design calls: a date, "the user", a quote, a round, a look that was rejected | **Move to a design record** (below). |
 | **Code history** | Engineering history: a perf number, what was tried, the bug that caused it | **Move to a code record** if it's still informative, meaning someone could plausibly undo it. Otherwise **delete.** |
+| **Pointer** | A link or path to a dated exploration, thread or decision (`docs/explorations/2026-11-04-….md`) | **Keep** if it points to the reason this code is the way it is. It is a `why:` in other words. Delete it only if it points nowhere useful any more. The counter ignores dates inside docs paths. |
+| **Plan** | A roadmap note: "part of milestone 1", "step 2b brings this to 0", "later: …" | A plan that has passed or changed is **stale**. A live one belongs in its thread's Next list or an issue: **move it there** (or check it's already there) and delete it from the code. |
 | **Excuse** | Explains away a shortcut, a known-wrong behaviour or a hack | **Keep one line, `// hack: #<n> <what's wrong>`, and file an issue** for it (the `file` skill's rules, one issue per distinct problem). Don't fix the code. |
 
 ## 2. Moving history
 
 - **Check before writing.** Grep `docs/decisions/` (`log.md`, `design/`, `code/`) and `docs/explorations/` for the quote or the fact. If it's already recorded, word for word for quotes, just delete it from the code.
 - **Group.** One record per feature or subject, not one per comment. Add to an existing record on the same subject before making a new one.
-- **A backfilled record** is named and dated by when the decision was made (the comment's date), not today. Its status is `accepted`, its topic comes from `TOPICS` in `tools/docs-check/decisions.mjs`, and its **Record** line ends with "Backfilled 2026-MM-DD from `path/file.ts`." Use the templates in `docs/decisions/`.
+- **A backfilled record** is named and dated by when the decision was made (the comment's date), not today. Its status is `accepted`, its topic comes from `TOPICS` in `tools/docs-check/decisions.mjs`, and its **Record** line (both templates have one) ends with "Backfilled 2026-MM-DD from `path/file.ts`." Use the templates in `docs/decisions/`.
 - **The user's words are copied exactly**, with where they said it. Never paraphrase a quote, and never drop one: if no record fits, put it in the dated exploration it came from.
 - **Pointers.** Add `why: design/…` or `why: code/…` (inside the remaining comment, or as its own line) only where the reason protects the code from a plausible "simplification". Most moved comments need no pointer.
 
@@ -44,15 +48,15 @@ From `game/`:
 - `npx tsc -p packages/<pkg>` for each package touched.
 - `node scripts/comments.mjs check`, then `node scripts/comments.mjs baseline` to lock in the lower counts. Commit the baseline with the slice.
 
-From the repo root:
-- `node tools/docs-check/decisions.mjs`, to rebuild the index.
-- `node tools/docs-check/check-links.mjs`: 0 broken links, 0 decision problems.
+Also from `game/`, because the worktree guard refuses `cd`, so these take the repo root as `..`:
+- `node ../tools/docs-check/decisions.mjs ..`, to rebuild the index. Only needed when records changed.
+- `node ../tools/docs-check/check-links.mjs ..`: 0 broken links, 0 decision problems.
 
 The full `npm run check` runs once a batch of slices is done.
 
 ## 5. Commit and report
 
-One commit per slice. The message gives the slice, the comment lines before and after (`node scripts/comments.mjs count`), the records created or extended, and the issues filed.
+One commit per slice. The message gives the slice, the comment lines and history lines before and after (`node scripts/comments.mjs count`; rewording keeps the line count, so the history count is the one to watch), the records created or extended, and the issues filed. Write the message to a file and run `git commit -F <file>`: an inline multi-line message breaks on apostrophes in PowerShell.
 
 Report back with:
 - the counts;

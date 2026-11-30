@@ -1,12 +1,13 @@
-// usage: node scripts/comments.mjs <count | check | baseline | same-code [base-ref] | list <kind> [path]>   (from game/)
+// usage: node scripts/comments.mjs <count | check | baseline | same-code [base-ref] | list <kind> [path...]>   (from game/)
 //   count               comment lines per area, and how many tell history or name a hack with no issue
 //   check               the ratchet (npm run check runs it): history and unticketed-hack comments may not grow past
 //                       scripts/comment-baseline.json; lower numbers are fine (run `baseline` to lock them in)
 //   baseline            rewrite scripts/comment-baseline.json from today's counts
 //   same-code [base]    proves a comment pass changed only comments: every .ts/.mjs/.js file that differs from
 //                       base (default HEAD) parses to the same syntax tree once comments and positions are dropped
-//   list <kind> [path]  print each flagged comment (kind: history | hack) with file:line, under an optional path
-// History = a date or "the user" in a comment (that belongs in a decision record; a `why:` pointer line is fine).
+//   list <kind> [path…] print each flagged comment (kind: history | hack) with file:line, under optional paths
+// Generated files (*.gen.ts/js/mjs) are skipped: fix their comments at the source they're generated from.
+// History = a date (not one inside a docs/*.md path) or "the user" in a comment (that belongs in a decision record; a `why:` pointer line is fine).
 // Hack = `hack:`, kludge, workaround, TODO, FIXME or XXX in a comment with no #issue number on it.
 // See docs/decisions/README.md and game/CLAUDE.md (comments) for the rules.
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
@@ -21,8 +22,9 @@ const BASELINE = join(GAME, 'scripts/comment-baseline.json');
 const AREAS = ['packages/sim/src', 'packages/net/src', 'packages/rules/src', 'packages/client/src', 'packages/content/src', 'scripts', 'tools'];
 const EXT = /\.(ts|mts|mjs|js)$/;
 const SKIP = new Set(['node_modules', 'dist', 'shots']);
-const GENERATED = /\.gen\.ts$/;
-const HISTORY = /\b20\d\d-\d\d-\d\d\b|\bthe user\b|\buser's\b/i;
+const GENERATED = /\.gen\.(ts|js|mjs)$/;
+// A date inside a docs path (a link to a dated exploration or record) is a pointer, not history.
+const HISTORY = /(?<![\w/-])20\d\d-\d\d-\d\d(?![\w-]*\.md)|\bthe user\b|\buser's\b/i;
 const HACK = /\bhack:|\b(kludge|workaround|todo|fixme|xxx)\b/i;
 const SELF = fileURLToPath(import.meta.url);
 const POINTER = /\bwhy: (design|code)\//;
@@ -72,7 +74,7 @@ function count() {
       let src;
       try { src = readFileSync(f, 'utf8'); } catch { continue; }
       let cs;
-      try { cs = commentsOf(f, src); } catch { continue; }
+      try { cs = commentsOf(f, src); } catch (e) { console.warn(`comments: can't parse ${posix(relative(GAME, f))} (${e.message}); its comments aren't counted`); continue; }
       for (const c of cs) { a.lines += c.lines; const fl = flag(c); a.history += fl.history; a.hack += fl.hack; }
     }
     res[area] = a;
@@ -130,12 +132,12 @@ else if (cmd === 'check') {
   process.exit(bad ? 1 : 0);
 } else if (cmd === 'same-code') process.exit(sameCode(a1 || 'HEAD') ? 1 : 0);
 else if (cmd === 'list') {
-  const kind = a1, under = a2 ? posix(a2) : '';
+  const kind = a1, under = process.argv.slice(4).map(posix);
   for (const area of AREAS) for (const f of files(join(GAME, area))) {
     const rel = posix(relative(GAME, f));
-    if (under && !rel.startsWith(under)) continue;
+    if (under.length && !under.some((u) => rel.startsWith(u))) continue;
     let cs;
     try { cs = commentsOf(f, readFileSync(f, 'utf8')); } catch { continue; }
     for (const c of cs) for (const x of flag(c).flagged) if (x.kind === kind) console.log(`${rel}:${x.line}: ${x.text.slice(0, 160)}`);
   }
-} else { console.log('usage: node scripts/comments.mjs <count | check | baseline | same-code [base-ref] | list <kind> [path]>'); process.exit(1); }
+} else { console.log('usage: node scripts/comments.mjs <count | check | baseline | same-code [base-ref] | list <kind> [path...]>'); process.exit(1); }

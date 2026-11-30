@@ -1,7 +1,7 @@
 {
   "packages/sim/src": {
     "lines": 2418,
-    "history": 126,
+    "history": 114,
     "hack": 0
   },
   "packages/net/src": {
@@ -10,13 +10,13 @@
     "hack": 0
   },
   "packages/rules/src": {
-    "lines": 125,
-    "history": 16,
+    "lines": 21,
+    "history": 0,
     "hack": 0
   },
   "packages/client/src": {
     "lines": 6151,
-    "history": 213,
+    "history": 193,
     "hack": 0
   },
   "packages/content/src": {
@@ -26,12 +26,12 @@
   },
   "scripts": {
     "lines": 354,
-    "history": 8,
+    "history": 4,
     "hack": 0
   },
   "tools": {
     "lines": 119,
-    "history": 3,
+    "history": 1,
     "hack": 0
   }
 }

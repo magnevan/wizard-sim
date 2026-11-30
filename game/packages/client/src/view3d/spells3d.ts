@@ -142,6 +142,8 @@ export class Spells3D {
     this.iceSpikes.group.name = 'ice.ring'; this.iceSpikes.meshes.name = 'ice.spikes';
     this.stage.scene.add(this.iceSpikes.group);
     this.lightRoot.add(this.iceSpikes.meshes);
+    this.iceSpikes.haze.name = 'ice.refract';
+    this.stage.distort.add(this.iceSpikes.haze);
     this.arcNovas.group.name = 'arcnova';
     this.stage.scene.add(this.windups.group);
     this.earth = new EarthFx((x, z) => this.simHeight(x, z));
@@ -271,6 +273,7 @@ export class Spells3D {
     else this.iceStream.update(w, t, o.alpha ?? 0);
     this.iceSpikes.meshes.visible = this.iceSpikes.group.visible = !this.standins.drawIce;
     if (this.iceSpikes.group.visible) this.iceSpikes.update(w, t, this.lights);
+    else this.iceSpikes.haze.visible = false;
     if (this.lightning.group.visible) this.lightning.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]);
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
     if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }

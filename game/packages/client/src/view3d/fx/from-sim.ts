@@ -35,6 +35,8 @@ export interface SprayIn {
    * go); the last slot is the wall that cuts the stream short, if one does.
    */
   hits: Float32Array;
+  /** Fire's share of the Fire and Water runes (0..1): the Scalding spray's mix, hotter toward 1; 1 for Fire, 0 otherwise. */
+  heat: number;
 }
 
 /** Slots in SprayIn.hits: bodies share all but the last by index, the last is the wall. */
@@ -52,7 +54,8 @@ export function sprays(w: World): SprayIn[] {
     const n = Math.max(1, Math.min(5, spec.sizeN || 1));
     const x = b.x[i], y = b.y[i], ex = s.chanEndX[i], ey = s.chanEndY[i];
     const drop = sprayDrop(n), reach = Math.hypot(ex - x, ey - y), ang = Math.atan2(s.aimY[i], s.aimX[i]);
-    out.push({ seat: i, kind, age: s.chanTicks[i] / 60, n, ...drop, reach, x, z: y, ang, hits: sprayHits(w, i, x, y, ang, drop.range, drop.rb, reach) });
+    const fi = spec.counts[EL.fire - 1], wa = spec.counts[EL.water - 1];
+    const heat = kind === 'scald' ? fi / Math.max(1, fi + wa) : kind === 'fire' ? 1 : 0;    out.push({ seat: i, kind, age: s.chanTicks[i] / 60, n, ...drop, reach, x, z: y, ang, hits: sprayHits(w, i, x, y, ang, drop.range, drop.rb, reach), heat });
   }
   return out;
 }

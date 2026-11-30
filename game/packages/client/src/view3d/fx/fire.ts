@@ -264,6 +264,45 @@ Particle particle(float k, float age, float ts) {
 }`);
 
 /**
+ * The Scalding spray's puffs (Fire + Water, phase 2): steam is a gas carrying heat, so it billows and rises where Cold's
+ * mist sinks (the card's line between them). Thrown out fast from the hands and slowed hard by drag, then buoyancy takes
+ * over: each puff climbs faster the longer it lives and swells about four times as it goes.
+ */
+const PUFF_STEAM = streamMotion(/* glsl */ `${SPRAY_HEAD}
+Particle particle(float k, float age, float ts) {
+  vec4 A = aimAt(uTime - ts);
+  float s = 0.08 + 0.92 * (1.0 - pow(1.0 - age, 2.2));
+  float sd = rnd(k, 73.0) * 2.0 - 1.0, side = sd * uHalf * 0.9 * smoothstep(0.0, 0.5, s), w = fanW(A, s);
+  float t = age * uLife, rise = 0.25 * t + 0.85 * t * t;
+  Particle p = P0(); p.alive = true;
+  p.pos = sprayAt(A, s, side, 0.0, axisH(s) + rise + (rnd(k, 74.0) - 0.5) * w * 0.15);
+  p.size = (0.3 + w * 0.32) * (0.5 + 1.9 * (1.0 - pow(1.0 - age, 1.6)));
+  p.stretch = 0.02;
+  p.rot = rnd(k, 75.0) * 6.2832 + age * (rnd(k, 76.0) > 0.5 ? 0.9 : -0.9);
+  p.col = vec4(age, s, 0.0, 1.0);
+  p.data = vec4(rnd(k, 77.0), rnd(k, 78.0), 0.0, 0.0);
+  return p;
+}`);
+
+/**
+ * Steam's wisps, its aftermath: thin curls breaking off along the stream that keep rising and drifting after the
+ * release, the last of the steam (the parts sheet's rising wisp; the storyboard's end and aftermath).
+ */
+const WISP_STEAM = streamMotion(/* glsl */ `${SPRAY_HEAD}
+Particle particle(float k, float age, float ts) {
+  vec4 A = aimAt(uTime - ts);
+  float t = age * uLife, s0 = 0.3 + 0.7 * rnd(k, 81.0), sd = rnd(k, 82.0) * 2.0 - 1.0, ph = rnd(k, 84.0) * 6.2832;
+  float curl = sin(t * 1.7 + ph) * 0.22 * t;
+  Particle p = P0(); p.alive = true;
+  p.pos = sprayAt(A, s0 + 0.03 * t, sd * uHalf * 0.8, curl, axisH(s0) + 0.35 + 0.7 * t);
+  p.size = 0.3 + 0.55 * age + 0.2 * rnd(k, 85.0);
+  p.rot = ph + t * (rnd(k, 86.0) > 0.5 ? 0.6 : -0.6);
+  p.col = vec4(age, 0.0, 0.0, smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.45, 1.0, age)));
+  p.data = vec4(rnd(k, 89.0), rnd(k, 90.0), 0.0, 0.0);
+  return p;
+}`);
+
+/**
  * Water's puffs move as liquid, not gas (round water-3: "It reads a bit as gaseous rather than water"): no rise (water
  * falls a little, as thrown water does), barely any swelling (a gas billows out; a stream of water stays a stream), and
  * stretched along their travel into streaks of moving water.
@@ -534,6 +573,62 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * alpha, alpha);
 }`;
 
+// ---- the Scalding spray's looks (Fire + Water: FireSpray with element 'steam'; uHeat is Fire's share of the two) ----
+
+/**
+ * Steam: the smoke sheet's painted puffs in warm whites (cream lit, cool grey in the rolls), so it reads as a body with
+ * shading rather than a flat white fog. Nearly clear at the spout like a kettle's, peach with heat near the hands;
+ * thinner and clearer the more Fire there is in it, denser the more Water.
+ */
+const LOOK_PUFF_STEAM = /* glsl */ `
+uniform sampler2D uSheet;
+uniform float uPuffFrom, uHeat;
+${SHEET_GLSL}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float age = col.x;
+  vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
+  float lum = flipbook(uSheet, q, 0.0, age, 4.0, 1.0).r, m = smoothstep(0.03, 0.6, lum);
+  // lit no brighter than the tone map keeps as cream (1.45 went flat white), and a deeper grey in the rolls
+  vec3 c = mix(vec3(0.4, 0.41, 0.46), vec3(1.22, 1.15, 1.05), smoothstep(0.3, 0.9, lum + 0.15 * (1.0 - age)));
+  c *= mix(vec3(1.0), vec3(1.2, 0.88, 0.7), (1.0 - smoothstep(0.0, 0.4, col.y)) * (0.35 + 0.65 * uHeat));
+  float fade = smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.45, 1.0, age));
+  float spout = smoothstep(0.03, 0.2, col.y);
+  float cover = m * fade * spout * mix(0.58, 0.3, uHeat);
+  return vec4(c * cover, cover);
+}`;
+
+/** A wisp of steam: the same painted puff, faint and warm white, rising. */
+const LOOK_WISP_STEAM = /* glsl */ `
+uniform sampler2D uSheet;
+${SHEET_GLSL}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
+  float lum = flipbook(uSheet, q, 0.0, 0.3 + 0.6 * col.x, 4.0, 1.0).r, m = smoothstep(0.05, 0.6, lum);
+  vec3 c = mix(vec3(0.55, 0.57, 0.62), vec3(1.25, 1.2, 1.12), smoothstep(0.3, 0.8, lum));
+  float a = m * 0.55 * col.w;
+  return vec4(c * a, a);
+}`;
+
+/** The scalding core: a short peach heat at the hands, boiling water flashing to vapour; stronger with more Fire. */
+const LOOK_CORE_STEAM = /* glsl */ `
+uniform float uTime, uHeat;
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float h = clamp(col.x, 0.0, 1.0);
+  float noise = vnoise3(vec3(uv * 7.0, uTime * 24.0 - h * 8.0));
+  float r = length(uv);
+  float m = (1.0 - smoothstep(0.15, 0.85 + (noise - 0.5) * 0.35 * h, r)) * (1.0 - smoothstep(0.3, 0.8, h));
+  vec3 c = mix(vec3(2.6, 1.6, 0.95), vec3(1.6, 1.55, 1.5), h);
+  return vec4(c * m * 0.35 * (0.45 + 0.8 * uHeat), 0.06 * m);
+}`;
+
+/** The heat under the steam: a faint warm glow riding out, only as much as there is Fire in it. */
+const LOOK_GLOW_STEAM = /* glsl */ `
+uniform float uHeat;
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float m = exp(-dot(uv, uv) * 2.6) * sin(min(col.y, 0.999) * 3.14159) * (1.0 - smoothstep(0.2, 0.7, col.y));
+  return vec4(vec3(1.0, 0.5, 0.22) * 0.09 * m * uHeat, 0.0);
+}`;
+
 /** Nothing: a layer Water doesn't have (Fire's glow, its core, the ash that lingers): add() doesn't build it at all. */
 const LOOK_NONE = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) { return vec4(0.0); }`;
@@ -565,7 +660,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
  * the flames fly above it.
  */
 const FAN = /* glsl */ `
-uniform vec4 uFan; uniform float uHalf, uFanOn, uClock, uNozF, uRange, uRb, uCool, uWater;
+uniform vec4 uFan; uniform float uHalf, uFanOn, uClock, uNozF, uRange, uRb, uCool, uWater, uSteam, uHeat;
 float dropW(float d) {
   float c = uRange - uRb, at = (c * c - uRb * uRb) / max(c, 1e-3);
   return d < at ? d * tan(min(uHalf, 1.4)) : sqrt(max(uRb * uRb - (d - c) * (d - c), 0.0));
@@ -593,6 +688,9 @@ vec4 decal(vec3 wp) {
   // (the Water spray's: no light, the floor under it darkened wet with a faint aqua sheen)
   // (darker under the stream, its shadow and the wet stone lifting it off the floor: the independent review)
   if (uWater > 0.5) return vec4(vec3(0.03, 0.07, 0.09) * k * 0.4 + vec3(0.25, 0.4, 0.45) * k * 0.06 * n, clamp(k * 0.5, 0.0, 0.7));
+  // (the Scalding spray's: the stone darkened damp under the steam, a touch of warmth near the hands with Fire in it; drier
+  // and fainter the more Fire)
+  if (uSteam > 0.5) return vec4(vec3(0.05, 0.045, 0.04) * k * 0.3 + vec3(0.9, 0.4, 0.15) * pool * uFanOn * 0.05 * uHeat, clamp(k * mix(0.32, 0.14, uHeat), 0.0, 0.5));
   return vec4(c * k * 0.35, clamp(k * 0.12, 0.0, 0.95));
 }`;
 
@@ -611,9 +709,13 @@ export class FireSpray {
     uTime: { value: 0 }, uEnd: { value: 1e9 }, uN: { value: 1 }, uHalf: { value: 0.5 }, uHot: { value: 0 }, uCore: { value: 0.35 },
     uNoz: { value: new THREE.Vector4(NOZZLE.forward, NOZZLE.height, NOZZLE.endHeight, 0) }, uAim: this.trail.uniform,
     uRange: { value: 7.5 }, uRb: { value: 1.8 },
+    /** Fire's share of the Fire and Water runes (SprayIn.heat): the Scalding spray's mix. */
+    uHeat: { value: 0.5 },
   };
   /** `dens`: a knob multiplying the layer's rate (its buffer is sized for the knob's max). */
   private layers: { b: ParticleBatch; rate: (n: number) => number; life: (n: number) => number; dens: Knob | null }[] = [];
+  /** The Scalding spray's mix: layers whose rate follows uHeat (Fire's share; each factor at most 1, the buffers are sized for the rate), so the ratio shows through the pile-up. */
+  private byHeat: { b: ParticleBatch; k: (heat: number) => number }[] = [];
   /** The warm pool and fan on the floor (FAN). */
   readonly fan: GroundDecal;
   /** The body: the flame as one volume (fire-body.ts). */
@@ -628,19 +730,19 @@ export class FireSpray {
   private flip: ParticleBatch[] = [];
   /** The puffs (every element has them): Fire's mix brings them in from near the hands. */
   private puffs!: ParticleBatch;
-  private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 }, uWater: { value: 0 } };
+  private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 }, uWater: { value: 0 }, uSteam: { value: 0 } };
 
   /**
    * `look` and `sheets` are the spike's and are ignored (see FxLook, FireSheets). `element`: Fire's spray, or Cold's
    * (the Frost spray, 2026-11-28: the same stream, drop, motions and fan in frost: mist, a cold jet, ice glints and
    * snowflakes, no smoke).
    */
-  constructor(readonly look: FxLook, sheets: FireSheets | null, seed: number, readonly element: 'fire' | 'cold' | 'water' = 'fire') {
+  constructor(readonly look: FxLook, sheets: FireSheets | null, seed: number, readonly element: 'fire' | 'cold' | 'water' | 'steam' = 'fire') {
     void sheets;
-    const cold = element === 'cold', water = element === 'water', notFire = cold || water;
+    const cold = element === 'cold', water = element === 'water', steam = element === 'steam', notFire = cold || water || steam;
     /** The parts' names (?fxoff=, the Studio's layers), under the group's own name in Spells3D. */
     const P = element === 'fire' ? 'spray' : `spray.${element}`;
-    this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0;
+    this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0; this.F.uSteam.value = steam ? 1 : 0;
     const L = (life: number | ((n: number) => number)) => (typeof life === 'number' ? () => life : life);
     const add = (name: string, motion: string, lookSrc: string, rate: (n: number) => number, life: number | ((n: number) => number), order: number, extra: Record<string, THREE.IUniform> = {}, seedOf = order, dens: Knob | null = null): ParticleBatch | null => {
       // a layer this element doesn't have: no batch (it would draw transparent pixels every frame and cost a draw call)
@@ -657,8 +759,8 @@ export class FireSpray {
     if (!notFire) add('smoke', SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
     // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
-    const glowB = add('glow', GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
-    const puffB = add('puffs', water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, water ? waterTravel : RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
+    const glowB = add('glow', GLOW, water ? LOOK_NONE : steam ? LOOK_GLOW_STEAM : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
+    const puffB = add('puffs', water ? PUFF_WATER : steam ? PUFF_STEAM : PUFF, water ? LOOK_PUFF_WATER : steam ? LOOK_PUFF_STEAM : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : steam ? (n: number) => 1.3 * (30 + 7 * n) : RATE.puff, water ? waterTravel : steam ? (n: number) => 1.05 + 0.05 * n : RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
     this.flip = [glowB, puffB].filter((b): b is ParticleBatch => !!b);
     this.puffs = puffB!;
     this.gas = new SprayGas(SPRAY_HEAD, this.U);
@@ -671,8 +773,9 @@ export class FireSpray {
     // Water's body: one continuous sheet of water (water-sheet.ts), the foam only breaking off it downstream
     if (water) { this.sheet = new WaterSheet(WATER_HEAD, { ...this.U, ...WATER_K.u }, seed); this.group.add(this.sheet.mesh); }
     // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
-    add('core', CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
-    add(water ? 'beads' : 'embers', water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? waterTravel : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
+    add('core', CORE, water ? LOOK_NONE : steam ? LOOK_CORE_STEAM : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
+    // Steam's: scalding droplets thrown off the stream (Fire's ember flight, drawn as Water's drops), fewer than embers
+    add(water || steam ? 'beads' : 'embers', water ? BEAD_WATER : EMBER, water || steam ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : steam ? (n: number) => 1.8 * (8 + 3 * n) : RATE.ember, water ? waterTravel : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
     // the splash where the water hits (SPLASH): rates over every slot, so each hit gets its share
     if (water) {
       const hits = { value: Array.from({ length: SPLASH_SLOTS }, () => new THREE.Vector4()) };
@@ -681,8 +784,17 @@ export class FireSpray {
       add('splashFoam', SPLASH(true), LOOK_PUFF_WATER, (n: number) => SPLASH_SLOTS * (26 + 5 * n), 0.36, 5, { uHits: hits, uHitEnd: hitEnd, uPuffFrom: { value: -1 } }, 11, WATER_K.k.uKSplash);
       add('splash', SPLASH(false), LOOK_BEAD, (n: number) => SPLASH_SLOTS * (70 + 14 * n), 0.55, 5, { uHits: hits, uHitEnd: hitEnd }, 12, WATER_K.k.uKSplash);
     }
-    add('drift', DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
-    this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb } });
+    if (steam) add('wisps', WISP_STEAM, LOOK_WISP_STEAM, (n: number) => 9 + 2 * n, 3.2, 5, { uSheet: { value: FIRE_TEX.smokeburn } }, 9);
+    // with more Fire in it: a few embers riding the steam (concept steam-spray-1, panel 6); none at an even mix or wetter
+    const steamEmbers = steam ? add('embers', EMBER, LOOK_EMBER, (n: number) => 14 + 4 * n, RATE.emberLife, 5, {}, 13) : null;
+    if (steam) {
+      const beadB = this.layers.find((l) => l.b.mesh.name === `${P}.beads`)?.b;
+      this.byHeat.push({ b: puffB!, k: (h) => 1 - 0.58 * h });
+      if (beadB) this.byHeat.push({ b: beadB, k: (h) => 1 - h });
+      if (steamEmbers) this.byHeat.push({ b: steamEmbers, k: (h) => Math.max(0, (h - 0.5) * 2) });
+    }
+    else add('drift', DRIFT, water ? LOOK_NONE : cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 5, {}, 9);
+    this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb, uHeat: this.U.uHeat } });
     this.fan.mesh.name = `${P}.fan`;
     this.group.add(this.fan.mesh);
   }
@@ -706,6 +818,7 @@ export class FireSpray {
       const t0 = t - spray.age;
       if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: spray.n }; this.clearHits(); }
       r.last = t; r.n = spray.n;
+      this.U.uHeat.value = spray.heat;
       this.U.uHalf.value = spray.half; this.U.uRange.value = spray.range; this.U.uRb.value = spray.rb;
       // the channel's end isn't set on its first tick (it reads as the room's origin): never past the sim's range
       this.trail.record(t, { x: spray.x, z: spray.z, ang: spray.ang, reach: Math.min(spray.reach, spray.range) });
@@ -751,6 +864,7 @@ export class FireSpray {
     } else { noz.x = NOZZLE.forward; noz.y = NOZZLE.height; }
     this.F.uNozF.value = noz.x + 0.6;
     for (const l of this.layers) { l.b.u.uRate.value = l.rate(n) * (l.dens ? l.dens.v : 1); l.b.u.uLife.value = l.life(n); }
+    for (const h of this.byHeat) h.b.u.uRate.value *= h.k(this.U.uHeat.value as number);
     // phases (phase.ts): the stream's light grows in 0.15 s and goes out in 0.3 s; the smoke and ash linger after (6 s)
     const ph = phaseOf(t, r.t0, r.end, PHASE), now = this.trail.at(t), on = Math.min(ph.on, Math.min(1, (t - r.t0) / 0.15));
     // the light on the floor runs out with the flames (full length in about 0.45 s), not ahead of them
@@ -763,9 +877,10 @@ export class FireSpray {
       const A = now, cs = Math.cos(A.ang), sn = Math.sin(A.ang), on2 = Math.min(1, (t - r.t0) / 0.12);
       const nf = this.U.uNoz.value.x, at = (f: number) => nf + f * Math.max(0, A.reach - nf);
       const flick = 0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7.3);
-      const cold = this.element === 'cold', k = cold ? 0.45 : 1;
-      lights.add(A.x + cs * at(0.1), groundY + NOZZLE.height, A.z + sn * at(0.1), cold ? 0xd8f4ff : 0xffc070, (2.2 + 0.5 * n) * on2 * flick * k, 5 + n);
-      lights.add(A.x + cs * at(0.6), groundY + 1.1, A.z + sn * at(0.6), cold ? 0x8fd4ff : 0xff7a2a, (3.4 + 1.0 * n) * on2 * flick * k, 6 + 1.5 * n);
+      const cold = this.element === 'cold', steam = this.element === 'steam', k = cold ? 0.45 : steam ? 0.1 + 0.3 * (this.U.uHeat.value as number) : 1;
+      lights.add(A.x + cs * at(0.1), groundY + NOZZLE.height, A.z + sn * at(0.1), cold ? 0xd8f4ff : steam ? 0xffc8a0 : 0xffc070, (2.2 + 0.5 * n) * on2 * flick * k, 5 + n);
+      // steam carries heat, not flame: only the warmth at the hands
+      if (!steam) lights.add(A.x + cs * at(0.6), groundY + 1.1, A.z + sn * at(0.6), cold ? 0x8fd4ff : 0xff7a2a, (3.4 + 1.0 * n) * on2 * flick * k, 6 + 1.5 * n);
     }
   }
 

@@ -31,8 +31,8 @@ The opening is a chain of eight stops, Life first; the yard and the battery are 
 
 ## Infusion moment
 
-> [!in-review] The infusion is in the game: try it and listen
-> Combined, without the tether, plays when the infirmary's well is freed (3D). On the dev server, `?at=free&infusion=6#infirmary` replays it every 6 s with its generated sound (one take of each beat at random for now): say which takes to keep.
+> [!in-review] The infusion is in the game: pick its sounds
+> Combined, without the tether, plays when the infirmary's well is freed (3D). Pick a take per beat in the Sound Lab's Infusion tab (dev server: `/index.html?lab=infusion&at=free#infirmary`): play any take on its own as often as you like, use one per beat, play the whole infusion with them, and mark each take.
 
 [Infusion Moment](https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa) · [Exploration](explorations/2026-11-30-infusion-moment.md)
 

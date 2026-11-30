@@ -96,6 +96,7 @@ export class Hud3D {
     const L = this.core.layers;
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);
+    if (this.caption) { const wd = this.caption.length * 4 + 6, x = Math.round(this.hudW / 2 - wd / 2); X.rect(c, x, 36, wd, 11, '#0a0810'); X.text(c, this.caption, x + 3, 39, '#ffd860'); }
     const o = this.out;
     o.clearRect(0, 0, this.canvas.width, this.canvas.height);
     o.imageSmoothingEnabled = false;
@@ -123,6 +124,9 @@ export class Hud3D {
     c.fillStyle = '#ffffff'; c.fillRect(px - 1, py - 1, 2, 2);
     c._fs = null;
   }
+
+  /** A line of dev text at the top (the infusion demo's takes); null when none. */
+  caption: string | null = null;
 
   /** The infusion's rune in flight this frame (View3D sets it from fx/infusion.ts); null when none. */
   rune: RuneFlight | null = null;

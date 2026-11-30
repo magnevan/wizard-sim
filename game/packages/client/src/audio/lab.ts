@@ -14,7 +14,7 @@ import { demoInput, parseDemo, PERIOD, type Demo } from '../demo';
 import { loadBaseline } from './baseline';
 import type { GameAudio } from './game-audio';
 import { kitPlan, useKit, type Kit, type KitLayer } from './kits';
-import type { ElementName, Plan } from './recipes';
+import { INFUSION_CLIPS, type ElementName, type Plan } from './recipes';
 import { CENTRE } from './variation';
 
 /**
@@ -104,7 +104,7 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   },
 };
 
-type Notes = Record<string, { mark?: string; note?: string; level?: number }>;
+export type Notes = Record<string, { mark?: string; note?: string; level?: number }>;
 /** A take counts as reviewed once it has a mark or a note. */
 const reviewed = (n: Notes, key: string): boolean => !!(n[key]?.mark || n[key]?.note?.trim());
 /** Each of our takes in a lab (not the reference): its notes key. */
@@ -113,7 +113,11 @@ const takeKeys = (el: string): string[] => (LABS[el]?.moments ?? []).flatMap((m)
 export const toReview = (el: string, n: Notes): number => takeKeys(el).filter((k) => !reviewed(n, k)).length;
 
 /** The page's tabs, in order: every lab, then music and ambience (atmos.ts). */
-const TABS: readonly [string, string][] = [['life', 'Life'], ['shield', 'Shield'], ['cold', 'Frost'], ['arcane', 'Arcane'], ['lightning', 'Lightning'], ['sigil', 'Sigil'], ['fire', 'Fire'], ['atmos', 'Music and ambience']];
+const TABS: readonly [string, string][] = [['life', 'Life'], ['shield', 'Shield'], ['cold', 'Frost'], ['arcane', 'Arcane'], ['lightning', 'Lightning'], ['sigil', 'Sigil'], ['fire', 'Fire'], ['infusion', 'Infusion'], ['atmos', 'Music and ambience']];
+/** The infusion's takes, kept as `infusion/<beat>/take<n>` (infusion-lab.ts). */
+const infusionKeys = (): string[] => INFUSION_CLIPS.flatMap(([b, n]) => Array.from({ length: n }, (_, i) => `infusion/${b}/take${i + 1}`));
+/** Where a tab's lab runs: the Infusion's on the 3D page at the freed well (its effect is 3D only), the rest on the pixel page. */
+const tabHref = (id: string): string => (id === 'infusion' ? '/index.html?lab=infusion&at=free#infirmary' : `/classic.html?lab=${id}${location.pathname.endsWith('classic.html') ? location.hash : ''}`);
 export const TABS_CSS = `.labtabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}.labtabs a{flex:0 0 auto;padding:3px 7px;border:1px solid #4a4257;border-radius:5px;
   color:#ece6d8;text-decoration:none;font-size:12px;background:#2a2535}.labtabs a.on{background:#d9772b;border-color:#f0a35e;color:#1b1209;font-weight:600}
 .labtabs a i{font-style:normal;margin-left:4px;padding:0 5px;border-radius:8px;background:#e0a23a;color:#1b1209;font-size:11px;font-weight:700}
@@ -126,9 +130,9 @@ export const TABS_CSS = `.labtabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0
 export function labTabs(parent: HTMLElement, current: string, n: Notes, atmosLeft?: number): HTMLElement {
   const row = document.createElement('div'); row.className = 'labtabs';
   for (const [id, label] of TABS) {
-    const a = document.createElement('a'); a.textContent = label; a.href = `?lab=${id}${location.hash}`;
+    const a = document.createElement('a'); a.textContent = label; a.href = tabHref(id);
     a.classList.toggle('on', id === current);
-    const left = id === 'atmos' ? atmosLeft : toReview(id, n);
+    const left = id === 'atmos' ? atmosLeft : id === 'infusion' ? infusionKeys().filter((k) => !reviewed(n, k)).length : toReview(id, n);
     if (left !== undefined) {
       const badge = document.createElement(left ? 'i' : 'b'); badge.textContent = left ? String(left) : '✓';
       badge.title = left ? `${left} takes to review` : 'Nothing left to review';
@@ -141,7 +145,7 @@ export function labTabs(parent: HTMLElement, current: string, n: Notes, atmosLef
 }
 
 /** With no lab named, the first one with takes still to review (else Life). */
-export const firstToReview = (n: Notes): string => TABS.map(([id]) => id).find((id) => id !== 'atmos' && toReview(id, n) > 0) ?? 'life';
+export const firstToReview = (n: Notes): string => TABS.map(([id]) => id).find((id) => id !== 'atmos' && id !== 'infusion' && toReview(id, n) > 0) ?? 'life';
 
 /** Your wizard with no statuses: not burning, wet, frozen, stunned or chilled. */
 function calm(w: World): void {
@@ -176,7 +180,7 @@ function clipsOf(kit: Kit, key: string): Set<string> {
   return new Set(ls.flatMap((l) => l.clips));
 }
 
-const CSS = `
+export const CSS = `
 #lab{position:fixed;top:12px;right:12px;width:350px;max-height:calc(100vh - 24px);overflow:auto;z-index:50;background:#14121bf2;color:#ece6d8;
   border:1px solid #4a4257;border-radius:8px;padding:12px;font:13px/1.4 system-ui,sans-serif}
 #lab h2{margin:0 0 2px;font-size:15px}#lab p{margin:0 0 8px;color:#a9a1b5;font-size:12px}

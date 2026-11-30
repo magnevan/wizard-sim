@@ -79,5 +79,5 @@ The user: drop the tether, build Combined, then its sound with ElevenLabs.
 
 ## Next
 
-1. The user listens and picks a take per beat (they're random now) or asks for new ones.
+1. The user picks a take per beat in the Sound Lab's Infusion tab (`client/src/audio/infusion-lab.ts`, on the 3D page: `/index.html?lab=infusion&at=free#infirmary`; marks and notes in `content/audio/lab-notes.json` as `infusion/<beat>/take<n>`), or asks for new ones. Until then each play cycles the takes, and `?infusionTakes=` pins them.
 2. The infusion's look per element when another unlock uses it (the battery's Fire is the pixel game's own effect today).

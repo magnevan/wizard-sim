@@ -206,7 +206,7 @@ export class SoundDirector {
 
   /** `sub` gives a kind of sound its own gap and ceiling within the group: a douse mustn't swallow a shatter. */
   /** The infusion's sound without its sim event: the 3D page's demo (?infusion=, view3d/fx/infusion.ts). */
-  infuse(delay = 0): void { this.ask('stinger', 0, 0, () => composeInfusion(this.rand, delay), 1, true); }
+  infuse(delay = 0): void { this.ask('stinger', 0, 0, () => composeInfusion(delay), 1, true); }
 
   private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = ''): void {
     if (this.hear && !this.hear(group)) return;
@@ -251,7 +251,7 @@ export class SoundDirector {
           const seats: number[] = [];
           for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) seats.push(s);
           const k = Math.max(0, seats.findIndex(isLocal));
-          this.ask('stinger', x, y, () => composeInfusion(r, k * INF.stagger), 1, true);
+          this.ask('stinger', x, y, () => composeInfusion(k * INF.stagger), 1, true);
           return;
         }
         // a nova's own burst: the cast this same tick already is that sound

@@ -437,15 +437,46 @@ export const INFUSION_CLIPS: readonly (readonly [string, number])[] = [['rise', 
  * ball rising out of the source, its spiral in, the catch and the hum while it's held, the release, the landing, and the
  * rune reaching its socket. One take of each at random, until the user picks.
  */
-export function composeInfusion(r: Rand, delay = 0): Plan {
-  const take = (beat: string) => { const n = INFUSION_CLIPS.find(([b]) => b === beat)?.[1] ?? 1; return `gen-inf-${beat}-${1 + Math.floor(r() * n)}`; };
+export function composeInfusion(delay = 0): Plan {
+  // a pinned take for a beat (?infusionTakes=), else every beat cycles its takes play by play: all take 1, then all 2, then all 3
+  const played: string[] = [];
+  const take = (beat: string) => {
+    const n = INFUSION_CLIPS.find(([b]) => b === beat)?.[1] ?? 1, k = Math.min(n, infusionPick[beat] ?? (infusionPlays % 3) + 1);
+    played.push(`${beat} ${k}`);
+    return `gen-inf-${beat}-${k}`;
+  };
   const at = (beat: number) => delay + realOf(beat);
   const L = (beat: string, gain: number, when: number): Layer => ({ clip: take(beat), gain, rate: 1, at: Math.max(0, when), attack: 0.005, hold: 0, release: 0.08 });
-  return {
+  const plan: Plan = {
     name: 'infusion', wet: 0.3,
     layers: [L('rise', 0.75, at(0)), L('spiral', 0.8, at(INF.hang)), L('charge', 0.85, at(INF.catch) - 0.05), L('release', 1, at(INF.release) - 0.03), L('land', 0.7, at(INF.land)), L('rune', 0.7, at(INF.rune + INF.runeFly))],
   };
+  infusionPlays++;
+  lastInfusion = played.join(' · ');
+  return plan;
 }
+
+/** Which take (1-based) each beat plays, when pinned (setInfusionTakes); the rest cycle. */
+const infusionPick: Record<string, number> = {};
+let infusionPlays = 0;
+let lastInfusion = '';
+
+/**
+ * Pins the infusion's takes (Tune › URL options › Infusion takes, ?infusionTakes=): a number for every beat (`2`), or beat
+ * by beat (`rise=1,spiral=3,release=2`); the beats it leaves out keep cycling.
+ */
+export function setInfusionTakes(spec: string | null): void {
+  for (const k of Object.keys(infusionPick)) delete infusionPick[k];
+  if (!spec) return;
+  if (/^\d+$/.test(spec.trim())) { for (const [b] of INFUSION_CLIPS) infusionPick[b] = Math.max(1, Number(spec)); return; }
+  for (const part of spec.split(',')) {
+    const [b, v] = part.split('=').map((s) => s.trim());
+    if (INFUSION_CLIPS.some(([x]) => x === b) && Number(v) >= 1) infusionPick[b] = Number(v);
+  }
+}
+
+/** The takes the last infusion played ("rise 2 · spiral 2 · ..."), for the caption on screen. */
+export const lastInfusionTakes = (): string => lastInfusion;
 
 export const composeWellBurst = (): Plan => many('well:burst', 0.25, ['boom-2', 1, 0.8], ['y-sub', 0.9], ['thunder-crack', 0.7, 1, 0.02], ['y-zap-1', 0.6, 0.8, 0.05], ['y-zap-3', 0.5, 0.7, 0.14]);
 export const composeBurning = (): Plan => { const k = kitOf('fire')?.status; return k ? kitPlan('kit:burn', k, Math.random) : burningPlan(); };

@@ -233,6 +233,11 @@ function makeWorld(): World {
 let sweepFrom = 0;
 /** One sim step of the lab's run (?undying: the goblins healed whole after it; ?move: seat 0 walks from `walkFrom`). */
 function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
+  // Lab only (never the sim's rules): a held channel past its free 2.5 s pays upkeep from each rune's pool and ends when
+  // one runs dry (sim cast.ts, RHYTHM.naturalChannel/upkeep); 5 Ice empties Water's and Cold's 5-rune pools at the cast,
+  // so its stream stopped at 2.5 s. Topping the caster's runes up while it channels lets the Studio show a steady
+  // stream at any rune count (the user, on ice-2: "Hold forever with 5 ice seems to stop").
+  if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   step(w, inputs(w, k, d, walkFrom));
   if (UNDYING || BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];
   if (BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) { w.bodies.burn[i] = Math.max(w.bodies.burn[i], 60); w.bodies.burnPool[i] = Math.max(w.bodies.burnPool[i], 40); }

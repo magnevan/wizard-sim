@@ -1138,4 +1138,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Lightning',
   },
+  {
+    id: 'lightning-7',
+    group: 'Lightning',
+    topic: 'First pass',
+    tab: 'the rest',
+    el: 'lightning',
+    date: '2026-11-30',
+    title: 'Lightning: the strike, the fork, Shock and Stunned, brought up to the arc',
+    lead: 'You: “lets move on to the other lightning effects.” The arc and Discharge are closed; these four now share their strike (impact) and their ionised air with the veins texture. New knob: stunAir; stun is 6 a second (was 8) and stunFade 0.4 s (was 0.2) so Stunned and Shock strike and fade as the arc’s bolts do.',
+    items: [
+      { id: 'strike', title: 'Lightning strike (Place)', text: 'Instant, no warning (your pick 1): wider and brighter while it lands, sometimes a second streak beside it (twin), a flash and sparks at the foot, a pulse of light; then a column of charged air up its path and a big pocket of it where it landed, fading with the veins drifting through, over the scorch star. Not yet: the surge across a puddle.', vid: ['l7-strike-10.mp4'], ask: 'Good?' },
+      { id: 'fork', title: 'Shock burst (the fork)', text: 'Discharge’s bolts, as you asked: one clean bolt per target, the strike on each, a flash at the staff as it fires, and each bolt’s path left hanging as charged air.', vid: ['l7-fork-10.mp4'], ask: 'Good?' },
+      { id: 'shock', title: 'Shock (on yourself)', text: 'Pick 4, zapped: a flash on the caster as it goes off, bolder arcs crawling over them and down to the floor, each striking and fading, inside a pocket of charged air. Not yet: the smoking hat (it needs smoke, which this effect can’t draw: it only adds light).', vid: ['l7-shock-5.mp4'], ask: 'Good?' },
+      { id: 'stunned', title: 'Stunned', text: 'Pick 1: arcs crawling over the stunned body and to the floor, bolder and slower than before, a spark where each lands, inside a faint pocket of charged air that breathes (stunAir).', vid: ['l7-stunned-5.mp4'], ask: 'Good?' },
+    ],
+    general: 'Anything else about Lightning',
+  },
 ];

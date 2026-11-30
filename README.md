@@ -13,7 +13,7 @@ The live game is public. The rest are private claude.ai pages where the design w
 | Page | Source | What it's for |
 |---|---|---|
 | [Wizard Sim (the game)](https://magnevan.github.io/wizard-sim/) | `game/` | The game, deployed on every push to main. |
-| [Infusion Moment](https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa) | `tools/infusion-fx/` | Five animated takes on the ball of light that strikes a wizard when they gain an element, with each layer of the hit switchable; marks and four questions. |
+| [Infusion Moment](https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa) | `tools/infusion-fx/` | The ball of light that goes into a wizard when they gain an element: round 2 in 3D with the game's wizard and the infirmary's well (four takes, each layer of the hit switchable), round 1's 2D sketches kept. |
 | [Grass Fields](https://claude.ai/artifact/929TTjs5Xjoo86f1qaHDiE) | `tools/grass-review/` | Round 1 of the grass look: nine Codex concepts of our lawns and fields, and how each could be built |
 | [The Infirmary on the Kit](https://claude.ai/artifact/9xpg4f5Ye54kgLyGKrMEvA) | `tools/infirmary-review/` (on `tools/place-review/`) | The infirmary built on the kit, on the place review template v2: what waits on whom, the concept to compare, the pieces ledger, each area and round. |
 | [Elemental Arms](https://claude.ai/artifact/BVhH8ibwbLs7Zp8FcbPyB1) | `tools/weapon-variants/` | Every conjured weapon and infusion the rules allow (57), each with Codex concept art; mark keep, maybe or no (issue #4). |

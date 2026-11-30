@@ -1,13 +1,13 @@
 /**
- * Knobs for the 3D effects (docs/threads/vfx-tooling.md, step 1): a knob (art/fx-knobs.ts, the same registry, json and
- * Save as the pixel VFX Lab's) bound to a shader uniform, so moving it redraws at once with no recompile.
+ * Knobs for the 3D effects (docs/threads/vfx-tooling.md, step 1): a knob (art/fx-knobs.ts: its registry, json and
+ * Save) bound to a shader uniform, so moving it redraws at once with no recompile.
  *
  *     const K = knobUniforms('3d.spray.water.sheet', {
  *       uKFoam: [1, { min: 0, max: 2, help: 'foam: streaks and clumps' }],
  *     });
  *     ... uniforms: { ...K.u }, fragmentShader: `${K.glsl} ... foam *= uKFoam; ...`
  *
- * Ids of 3D knobs start with `3d.` (the pixel game's share the registry and the json). The uniform's name after `uK`
+ * Ids of 3D knobs start with `3d.`. The uniform's name after `uK`
  * gives the rest of the knob's id (`uKFoam` -> `3d.spray.water.sheet.foam`). Each uniform reads the
  * knob's live value when three.js uploads it, so the effect needs no update code. A default must draw the look as it
  * was before the knob existed (write the shader so the knob multiplies or replaces a literal of that value).

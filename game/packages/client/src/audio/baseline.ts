@@ -3,7 +3,7 @@
  * folder (vite.config.ts), its kits take over for every element they cover, so we can build and judge the
  * game against sounds that already work. Anything a kit leaves out falls through to our own sounds, and our
  * own replace these a kit at a time. None of it is in the repo or a build: the public game never has it.
- * ?baseline=0 turns it off.
+ * The Sound Lab loads it (audio/lab.ts).
  */
 import type { GameAudio } from './game-audio';
 import { layersOf, settled, useKit, type Kit } from './kits';

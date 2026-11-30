@@ -1,8 +1,8 @@
 /**
- * The HUD's marks attached to the world in the 3D view, drawn in HUD px (whole art pixels, the pixel game's look) at
+ * The HUD's marks attached to the world in the 3D view, drawn in HUD px (whole art pixels) at
  * where each body's point projects: the health bar over a hurt body, with the burn it will still take and its chill
- * strip (art/vfx.ts bars), the damage and heal numbers that rise off a body (art/vfx.ts 'pop'), and Survive's rally ring
- * round a downed wizard with its progress and RALLY over them (view-structures.ts rallies). The ring lies on the ground,
+ * strip, the damage and heal numbers that rise off a body, and Survive's rally ring
+ * round a downed wizard with its progress and RALLY over them. The ring lies on the ground,
  * as an ellipse fitted to the projected circle; it isn't hidden by what stands in front of it.
  */
 import { ARCH, KIND, MAX_BODIES, MAX_SEATS, PERKS, STATUS, T, type World } from '@wizard-sim/sim';
@@ -51,7 +51,7 @@ export class HudMarks {
     this.drawPops(c, w, v, t);
   }
 
-  /** The health bar over each hurt (or burning, or chilled) body: as the pixel view's, 12 px wide (a brute's 18). */
+  /** The health bar over each hurt (or burning, or chilled) body: 12 px wide (a brute's 18). */
   private bars(c: X.Ctx, w: World, v: MarkView): void {
     const b = w.bodies;
     for (let i = 0; i < MAX_BODIES; i++) {

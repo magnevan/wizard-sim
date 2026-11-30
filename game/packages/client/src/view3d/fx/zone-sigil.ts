@@ -2,7 +2,7 @@
  * The Arcane blast's fuse (Arcane, Place: the sim's ZONE.blast, SHAPES.delayedBlast): a magenta sigil drawn on the
  * ground where it will go off, charging for the fuse: an outer ring of glyph ticks turning one way, an inner ring
  * turning the other, and the disc between them filling with light from the rim inward to the moment it goes off (then
- * the Arcane wave, fire-wave.ts in Arcane's colours, is the blast itself). The Arcane pass, 2026-11-28.
+ * the Arcane wave, fire-wave.ts in Arcane's colours, is the blast itself).
  *
  * One decal over every charging Arcane blast; its inputs are the sim's zones (the fuse's ticks left), so frozen frames
  * and rewinds draw the same.

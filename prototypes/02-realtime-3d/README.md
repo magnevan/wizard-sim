@@ -4,7 +4,7 @@
 flexible approach. Let's do this for all the characters." The game now draws the goblin warband and the wizard this
 way (`game/packages/client/src/art/live3d.ts`, models from `tools/sprites-3d/export.sh`, thinned to about 5,000
 triangles); the baked sheets are its fallback. See "Live 3D in the game" in the exploration and the decision
-[Characters are drawn live from their 3D models](../../docs/decisions/README.md#2026-11-17-characters-are-drawn-live-from-their-3d-models-the-wizard-at-14x-explorations2026-11-16-warband-artmd).
+[Characters are drawn live from their 3D models](../../docs/decisions/log.md#2026-11-17-characters-are-drawn-live-from-their-3d-models-the-wizard-at-14x-explorations2026-11-16-warband-artmd).
 
 ## Question
 

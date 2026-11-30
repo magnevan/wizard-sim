@@ -19,7 +19,7 @@ Known issues to file or fix: a phantom trident (paused until the user has a clea
 ## How to work here
 
 - Check every bought clip with `game/scripts/clip-paths.mjs` before wiring it in.
-- Then look at the viewer's ▶ sequences from the side (`scripts/viewer-shots.mjs`, `view=pix`) and one game screenshot (`game/scripts/blow-film.mjs --weapon --move strike|heavy|sweep|block`).
+- Then look at it in the 3D game (`npm run shot:3d`, or the dev server on a real GPU). The Model Viewer, `viewer-shots.mjs` and `blow-film.mjs` went with the pixel game on 2026-11-30.
 - The wizard's Meshy rig task, for `meshy_animate` on new clips: `01a1e8a6-cef9-7556-8eb0-2a3fa41b20c8`.
 - The user flags motion that obviously feels wrong and doesn't want it overthought.
 

@@ -1,8 +1,7 @@
 /**
  * Dust as eroded meshes (the Earth family): a dust body is one smooth mesh (a tube along a rock's flight, a ring rolling
  * out from an impact, a blob thrown up) eaten away by 3D noise fixed in the world, so its edge is ragged and it thins
- * into wisps as it ages, instead of a cloud built from stacked sprites (the user, on the built fire: "a very obvious
- * cluster of opaque sprites"). There is no repeated shape to spot: the silhouette is the noise's.
+ * into wisps as it ages, instead of a cloud built from stacked sprites (which reads as a cluster of sprites). There is no repeated shape to spot: the silhouette is the noise's.
  *
  * Shading is toon: the mesh's normal against the sun in three ochre steps, a darker band where the noise cuts the
  * edge, darker than the court's floor (the tone doc: on that floor only darker dust reads). Drawn with the effects:

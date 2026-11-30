@@ -1,6 +1,6 @@
 /**
  * A channel's recent aim, so each particle flies along the aim it was born with: sweeping a spray bends it like a hose
- * (art/spray-jet.ts's AimTrail, for the GPU). The view records the aim from the sim every step or frame; `fill()`
+ * (on the GPU). The view records the aim from the sim every step or frame; `fill()`
  * resamples it on a fixed grid of AIM_N moments back from now (AIM_DT apart) into a uniform array the shader reads with
  * `aimAt(ago)` (AIM_GLSL). Angles are unwrapped as they're recorded, so a swing through ±180° doesn't spin.
  */

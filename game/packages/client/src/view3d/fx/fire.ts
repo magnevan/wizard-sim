@@ -1,28 +1,26 @@
 /**
- * The Fire family in 3D: the Fire spray, built to the toon-volume concept the user picked on 2026-11-25
- * (docs/reference/spell-concepts/fire/toon-spray-2.jpg; record: docs/explorations/2026-11-25-spell-concepts-fire.md).
- * The floor it burns is fire-floor.ts.
+ * The Fire family in 3D: the Fire spray, built to the toon-volume concept
+ * (docs/reference/spell-concepts/fire/toon-spray-2.jpg; record: docs/explorations/2026-11-25-spell-concepts-fire.md),
+ * its flames painted flipbooks that burn out, as Magicka 1 builds its own (docs/reference/magicka-fire/how-magicka-1-builds-it.md).
+ * The floor it burns is fire-floor.ts. The same stream, in other looks, is the Frost spray ('cold') and the Water spray ('water').
  *
  * One stream from one point. From the back to the front, the layers are:
  *
- * 1. **Smoke**, soft translucent warm grey-brown puffs (painted, fire-smoke.png) off the far end only, rising: the
- *    contrast on pale stone.
- * 2. **The outline**: a slightly bigger deep-red shell of the body (fire-body.ts), so a dark red edge shows round the
- *    flame (the concept's rim, which keeps the fire off the warm floor).
- * 3. **The body**: one volume, a mesh from the staff to where the channel stops (fire-body.ts), with noise flowing
- *    outward through it cut into toon bands (white-hot, yellow, orange, deep red) and eroded into tongues at its edges.
- * 3b. **Tongues**: many small painted licks (fire-licks.png) racing out through the body, a quarter of a second each,
- *    their picture re-picked 12 times a second: the speed (the effects study's round 2).
+ * 1. **Smoke**: dark puffs thinning out (painted, the smokeburn sheet) off the far end only, rising: the contrast on
+ *    pale stone.
+ * 2. **The glow**: soft warm light riding out under the puffs.
+ * 3. **Puffs**, the body: painted flame flipbooks (the burn sheet) born along the jet and carried out to the cone's end,
+ *    growing as they go. `?spray=` draws burning gas instead (fire-spray-gas.ts), or the two handing over.
  * 4. **The core**: a white-hot stream of soft glows from the staff's tip, the first third of the way out, drawn a little
  *    nearer the camera so it shows over a caster who faces away.
- * 5. **Embers**, a few, carrying past the end and falling.
+ * 5. **Embers** carrying past the end and falling, and flakes of ash drifting after.
  * 6. **Light**: a warm pool and fan on the floor (a decal) and two spell lights.
  *
- * The fan is the sim's: the body and every particle follow the aim the flame left the staff with (AimTrail, so a sweep
- * bends like a hose), inside the sim's half-angle and out to where the channel stops (a wall cuts it short).
- * More runes: the sim's wider, longer fan, a hotter body, a longer core, more smoke and embers.
+ * The fan is the sim's: every particle follows the aim the flame left the staff with (AimTrail, so a sweep bends like a
+ * hose), inside the sim's half-angle and out to where the channel stops (a wall cuts it short).
+ * More runes: the sim's wider, longer fan, hotter colours, a longer core, more smoke and embers.
  *
- * Everything is a pure function of the clock, the sim's state and seeds, as the pixel effects are.
+ * Everything is a pure function of the clock, the sim's state and seeds.
  */
 import * as THREE from 'three';
 import { phaseOf } from './phase';
@@ -41,27 +39,24 @@ import type { SpellLights } from './lights';
 
 export { FireFloor } from './fire-floor';
 
-/** The spike's two looks (fx3d.html ?look=); both were rejected and replaced by this one, which ignores it. */
+/** The spike's two looks: FireSpray ignores it. hack: #43 the hosts still pass it. */
 export type FxLook = 'a' | 'b';
 
-/** The spike's painted sheets, still passed by the hosts; the fire now draws from fire-sheets.ts and ignores these. */
+/** The spike's painted sheets: the fire draws from fire-sheets.ts and ignores these. hack: #43 the hosts still pass them. */
 export interface FireSheets { wisps: THREE.Texture | null; tongues: THREE.Texture | null }
 
 /** How the spray sits on the caster: forward offset of the staff's tip from the middle, its height, the far end's height (u). */
 export const NOZZLE = { forward: 0.55, height: 1.3, endHeight: 0.6 };
 
 /**
- * The body mesh (fire-body.ts): off since round 5. The user, round 4: "there are fire particles that spit out, but
- * there's also an animated sheet under. I think the sheet has problems. It bends in a way that looks weird, it ends
- * abruptly, the holes don't look realistic." Painted flame puffs (PUFF) now fill the cone over a soft glow; true draws
- * the mesh again.
+ * The body mesh (fire-body.ts): off. Painted flame puffs (PUFF) fill the cone over a soft glow instead; true draws the
+ * mesh again.
  */
 const BODY_MESH = false;
 
 /**
  * ?spray=: the flames as the painted puffs (flip, the default), burning gas (gas: fire-spray-gas.ts), or both (mix: the
- * gas jet from the hands handing over to the puffs a third of the way out; the user on gas take 2: "the start looks
- * really good, but the tip ... does not"). Live: F6 in the 3D game cycles them.
+ * gas jet from the hands handing over to the puffs a third of the way out). Live: F6 in the 3D game cycles them.
  */
 const sprayLook = (): 'flip' | 'gas' | 'mix' => { const v = opt('spray'); return v === 'gas' || v === 'mix' ? v : 'flip'; };
 /** Where the mix hands over (a share of the way out): the gas fades out over it, the puffs fade in. */
@@ -89,22 +84,17 @@ float axisH(float s) { return mix(uNoz.y, uNoz.z, clamp(s, 0.0, 1.0)); }
 float fanW(vec4 A, float s) { return dropW(uNoz.x + s * max(A.w - uNoz.x, 0.0)); }
 `;
 
-/** Each layer's births a second and life (s) at n runes. */
 /** The Water spray's particle densities (knobs3d.ts): multipliers on the foam bits' and the beads' rates. */
 const WATER_K = knobUniforms('3d.spray.water', {
   uKFoamBits: [1, { min: 0.05, max: 2, help: 'how many torn white foam bits ride the sheet' }],
   uKBeads: [1, { min: 0.05, max: 2, help: 'how many droplets ride the edges' }],
-  // the user, 2026-11-29: "the water is just moving a bit too slow, there also isn't a knob in the studio where I can play
-  // with the speed". 1 is the old pace (0.72 s from the hands to the far end); the default is the faster new one
   uKSpeed: [1.4, { min: 0.7, max: 2.5, help: 'how fast the water flies (1 = the old pace: 0.72 s to the far end)' }],
-  // the user, 2026-11-29: "the water always travels in a straight (or parabolic) shape, but the core of the spray is
-  // faster than the edges": 1 flies every strand straight out at its own angle (jetAt), 0 bends it round the drop (sprayAt)
+  // 1 flies every strand straight out at its own angle (jetAt), so the core outruns the edges; 0 bends it round the drop (sprayAt)
   uKStraight: [1, { min: 0, max: 1, help: 'water flies straight, the core further than the edges (0: bends round the drop as before)' }],
-  // the user, 2026-11-29 (round water-8): "let the water terminate the way it does now, instead of the fade it does
-  // currently": 0 lets the water left in the air after a release fly on and end at the drop's edge like the front;
-  // 1 is the old release (it fell, scattered, darkened and faded in about a quarter second)
-  // the splash where the water hits (all three independent reviews: "nothing happens where it hits")
+  // the splash where the water hits (SPLASH)
   uKSplash: [1, { min: 0.05, max: 2, help: 'how much water splashes off what the spray hits (bodies, a wall)' }],
+  // 0: the water left in the air after a release flies on and ends at the drop's edge like the front; 1: it falls,
+  // scatters, darkens and fades in about a quarter second
   uKDrop: [0, { min: 0, max: 1, help: 'after a release: 0 the water flies on and ends like the front, 1 it falls and fades (the old release)' }],
 });
 /** The Water spray's travel time (s) from the hands to the far end, at the speed knob's value. */
@@ -138,6 +128,7 @@ vec3 jetAt(vec4 A, float s, float a, float l, float h) {
 }
 `;
 
+/** Each layer's births a second and life (s) at n runes. */
 const RATE = {
   core: () => 90, coreLife: 0.18,
   smoke: (n: number) => 5 + 2 * n, smokeLife: 1.0,
@@ -147,7 +138,7 @@ const RATE = {
   drift: (n: number) => 7 + 2 * n, driftLife: 3.2,
 };
 
-/** The core: soft white-hot glows from the staff's tip, out to uCore of the way (0.3 at one rune to 0.46 at five). */
+/** The core: soft white-hot glows from the staff's tip, out to uCore of the way (0.36 at one rune to 0.44 at five). */
 const CORE = streamMotion(/* glsl */ `${SPRAY_HEAD}
 uniform float uCore;
 Particle particle(float k, float age, float ts) {
@@ -192,10 +183,7 @@ Particle particle(float k, float age, float ts) {
 }`);
 
 /**
- * Floating embers (the user, round 12: "try some floating embers like magicka has, so there's some stuff in the air
- * after"; round 14: "fewer, but they should also come out from the hand rather than just appear in thin air... too
- * bright, and the flight looks a little off. It should be like a little flake of ash flying through the air"). Each
- * rides out from the hand with the flames, breaks free near the bulb, is lifted a little on the heat, then settles
+ * Floating embers, flakes of ash that stay in the air after the spray. Each rides out from the hand with the flames, breaks free near the bulb, is lifted a little on the heat, then settles
  * slowly, fluttering side to side and tumbling (it catches the light as it turns), cooling to dark ash.
  */
 const DRIFT = streamMotion(/* glsl */ `${SPRAY_HEAD}
@@ -238,9 +226,7 @@ Particle particle(float k, float age, float ts) {
 }`);
 
 /**
- * Puffs: the body since round 7 (the user's Magicka 1 recording: "flame particles that move outwards, scale up, fade
- * out, change color from bright yellow to more orange/red at the end"; Magicka 2's "blotches of fire that pulse large
- * then fade"). Born along the jet, carried out to the cone's end, growing about three times, mostly added light.
+ * Puffs, the body, after Magicka's flame particles (docs/reference/magicka-fire/README.md). Born along the jet, carried out to the cone's end, growing about three times, mostly added light.
  */
 const PUFF = streamMotion(/* glsl */ `${SPRAY_HEAD}
 Particle particle(float k, float age, float ts) {
@@ -253,8 +239,7 @@ Particle particle(float k, float age, float ts) {
   p.pos = sprayAt(A, s, side, 0.0, axisH(s) + age * age * 0.5 + (rnd(k, 74.0) - 0.5) * w * 0.1);
   // swells fast and keeps growing as it slows: a blotch that pulses large, then fades
   // grows about three times over its life
-  // larger (the user, round 11: "I think larger sprites will look better"), and fewer so they don't pile up
-  // larger again (round 12: "take them a little larger still"; about 1.35x round 12's)
+  // large, and few so they don't pile up
   p.size = (0.4 + w * 0.3) * (0.7 + 1.2 * (1.0 - pow(1.0 - age, 2.0)));
   p.stretch = 0.025;
   p.rot = rnd(k, 75.0) * 6.2832 + age * (rnd(k, 76.0) > 0.5 ? 0.35 : -0.35);
@@ -264,7 +249,7 @@ Particle particle(float k, float age, float ts) {
 }`);
 
 /**
- * Water's puffs move as liquid, not gas (round water-3: "It reads a bit as gaseous rather than water"): no rise (water
+ * Water's puffs move as liquid, not gas: no rise (water
  * falls a little, as thrown water does), barely any swelling (a gas billows out; a stream of water stays a stream), and
  * stretched along their travel into streaks of moving water.
  */
@@ -292,7 +277,7 @@ Particle particle(float k, float age, float ts) {
 }`);
 
 /**
- * Water's droplets (Codex, iteration 3): small separate drops riding just outside the stream's edges on its own travel
+ * Water's droplets: small separate drops riding just outside the stream's edges on its own travel
  * curve, arcing a little up and falling, so the boundary reads as breaking into liquid (Fire's ember motion didn't).
  */
 const BEAD_WATER = streamMotion(/* glsl */ `${WATER_HEAD}
@@ -332,8 +317,7 @@ Particle particle(float k, float age, float ts) {
 }`);
 
 /**
- * The splash where the water hits (round water-9; all three independent reviews: "nothing happens where it hits"): off
- * the near side of each body in the stream, and the wall that cuts it short, water bursts back toward the caster and
+ * The splash where the water hits: off the near side of each body in the stream, and the wall that cuts it short, water bursts back toward the caster and
  * round the sides, up, and falls. `foam`: torn white water at the contact (LOOK_PUFF_WATER); else droplets streaking as
  * they fly (LOOK_BEAD). Each particle picks one of SPLASH_SLOTS hits (from-sim.ts SprayIn.hits) and only exists once the
  * water has had time to get that far, and until the tail has passed it after a release.
@@ -490,13 +474,12 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * m * 0.5, 0.12 * m);
 }`;
 
-// ---- the Water spray's looks (FireSpray with element 'water'; the user's picks on round water-1, "1 or 5", and Magicka 2's
-// spray: a pale ice-blue raindrop of churning foam, white flecks and foam at its far end) ----
+// ---- the Water spray's looks (FireSpray with element 'water': a pale ice-blue raindrop of churning foam, white flecks
+// and foam at its far end) ----
 
 /**
- * Water's foam (round water-5, after Codex's critique: the smoke-sheet puffs were "opaque, overlapping cauliflower
- * puffs" and read as gas): the body is now water-sheet.ts's continuous sheet, and these are only sparse torn foam and
- * film breaking off it toward the far end: a procedural mask (no cloud texture) of elongated torn patches with gaps,
+ * Water's foam: the body is water-sheet.ts's continuous sheet, and these are only sparse torn foam and film breaking
+ * off it toward the far end: a procedural mask (no cloud texture: puffs of it read as gas) of elongated torn patches with gaps,
  * pale white-aqua, shown downstream only.
  */
 const LOOK_PUFF_WATER = /* glsl */ `
@@ -517,7 +500,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * cover, cover);
 }`;
 
-/** A droplet thrown off the stream (Codex's): a crisp bounded drop with a small reflected glint, not a glowing mote. */
+/** A droplet thrown off the stream: a crisp bounded drop with a small reflected glint, not a glowing mote. */
 const LOOK_BEAD = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   // the drop fills 40 % of the ember's quad (Codex, iteration 1: the beads were big flat cyan ovals, "suspended confetti")
@@ -581,10 +564,9 @@ vec4 decal(vec3 wp) {
   float n = fbm3(vec3(wp.xz * 1.1 - dir * uClock * 3.0, uClock * 0.7));
   float fan = side * end * smoothstep(0.2, 1.0, r) * (0.7 + 0.3 * n);
   float pool = exp(-dot(wp.xz - uFan.xy - dir * uNozF, wp.xz - uFan.xy - dir * uNozF) / 7.0);
-  // as wide as the pixel spray's glow (the study): a pool round the caster and the fan, spilling past the flames
+  // a pool round the caster and the fan, spilling past the flames
   float k = (fan * 1.15 + pool * 1.0) * uFanOn;
-  // (no soot: a blotch of char under the far end, following the aim, "looks odd, and really reveals the spells shape":
-  // the user, round 10; removed 2026-11-27)
+  // (no soot: a blotch of char under the far end, following the aim, gives away the spell's shape)
   // a warm glaze: it takes a little of the pale stone's own colour away (alpha) and puts saturated firelight back, so the
   // floor under the fire turns orange rather than just brighter (which the tone map would wash to cream)
   vec3 c = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.24, 0.04), clamp(r / max(uFan.w, 1.0), 0.0, 1.0));
@@ -599,7 +581,7 @@ vec4 decal(vec3 wp) {
 /** The spray's phases (phase.ts): its light goes out in 0.3 s; the smoke and ash linger 6 s. */
 const PHASE = { fall: 0.3, linger: 6.0 };
 
-/** Its runes' heat: shifts the colours hotter (art/spray-jet.ts: hot = 0.035 per rune past the first). */
+/** Its runes' heat: shifts the colours hotter, 0.035 per rune past the first. */
 const hotOf = (n: number): number => 0.035 * (n - 1);
 
 export class FireSpray {
@@ -616,7 +598,7 @@ export class FireSpray {
   private layers: { b: ParticleBatch; rate: (n: number) => number; life: (n: number) => number; dens: Knob | null }[] = [];
   /** The warm pool and fan on the floor (FAN). */
   readonly fan: GroundDecal;
-  /** The body: the flame as one volume (fire-body.ts). */
+  /** The body: the flame as one volume (fire-body.ts), drawn only with BODY_MESH. */
   private body: FireBody;
   /** Water's body: a continuous sheet of water (water-sheet.ts); null for Fire and Cold. */
   private sheet: WaterSheet | null = null;
@@ -632,7 +614,7 @@ export class FireSpray {
 
   /**
    * `look` and `sheets` are the spike's and are ignored (see FxLook, FireSheets). `element`: Fire's spray, or Cold's
-   * (the Frost spray, 2026-11-28: the same stream, drop, motions and fan in frost: mist, a cold jet, ice glints and
+   * (the Frost spray: the same stream, drop, motions and fan in frost: mist, a cold jet, ice glints and
    * snowflakes, no smoke).
    */
   constructor(readonly look: FxLook, sheets: FireSheets | null, seed: number, readonly element: 'fire' | 'cold' | 'water' = 'fire') {
@@ -655,7 +637,6 @@ export class FireSpray {
       return b;
     };
     if (!notFire) add('smoke', SMOKE, LOOK_SMOKE, RATE.smoke, RATE.smokeLife, 0, { uSheet: { value: FIRE_TEX.smokeburn } });
-    // the body: one volume, a mesh (fire-body.ts), its deep-red outline shell first, then the flame
     // the flames: painted puffs over a soft glow, or (?spray=gas) the burning gas of the rest of Fire (fire-spray-gas.ts)
     const glowB = add('glow', GLOW, water ? LOOK_NONE : cold ? LOOK_GLOW_COLD : LOOK_GLOW, RATE.glow, RATE.glowLife, 2, {}, 7);
     const puffB = add('puffs', water ? PUFF_WATER : PUFF, water ? LOOK_PUFF_WATER : cold ? LOOK_PUFF_COLD : LOOK_PUFF, water ? (n: number) => 180 + 24 * n : RATE.puff, water ? waterTravel : RATE.puffLife, 3, { uSheet: { value: notFire ? FIRE_TEX.smokeburn : FIRE_TEX.burn }, uPuffFrom: { value: -1 } }, 8, water ? WATER_K.k.uKFoamBits : null);
@@ -670,7 +651,7 @@ export class FireSpray {
     this.group.add(this.body.group);
     // Water's body: one continuous sheet of water (water-sheet.ts), the foam only breaking off it downstream
     if (water) { this.sheet = new WaterSheet(WATER_HEAD, { ...this.U, ...WATER_K.u }, seed); this.group.add(this.sheet.mesh); }
-    // (Water's inner jet was dropped, round water-2: "the inner jet doesn't fit water so well")
+    // Water has no inner jet
     add('core', CORE, water ? LOOK_NONE : cold ? LOOK_CORE_COLD : LOOK_CORE, RATE.core, RATE.coreLife, 4);
     add(water ? 'beads' : 'embers', water ? BEAD_WATER : EMBER, water ? LOOK_BEAD : cold ? LOOK_GLINT : LOOK_EMBER, water ? (n: number) => 110 + 15 * n : RATE.ember, water ? waterTravel : RATE.emberLife, 5, {}, 5, water ? WATER_K.k.uKBeads : null);
     // the splash where the water hits (SPLASH): rates over every slot, so each hit gets its share
@@ -732,8 +713,7 @@ export class FireSpray {
     const look = this.element === 'fire' ? sprayLook() : 'flip', gas = look !== 'flip';
     this.gas.mesh.visible = gas;
     for (const b of this.flip) b.mesh.visible = look !== 'gas';
-    // a long overlap (the user on the first mix: "the transition is too jarring"): the puffs come in from near the
-    // hands while the gas thins out over the middle
+    // a long overlap: the puffs come in from near the hands while the gas thins out over the middle
     this.puffs.u.uPuffFrom.value = look === 'mix' ? MIX_AT - 0.3 : -1;
     this.gas.u.uGasTo.value = look === 'mix' ? MIX_AT : 9;
     if (gas) {

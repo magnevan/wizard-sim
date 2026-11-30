@@ -1,8 +1,8 @@
 /**
- * The spell effects in the game view: the effects kit (fx/) hosted on the court. Fire's spray and its burning floor are
- * drawn in look B (painted Codex sheets, the chosen direction), the Arcane beam as fx/arcane.ts; every other spell, and everything else the sim makes
- * (walls, devices, wards, telegraphs, previews), draws as its stand-in (fx/standins.ts: the sim's hit shape in the
- * element's colour) until its family gets a real effect.
+ * The spell effects in the game view: the effects kit (fx/) hosted on the court. A family with a real effect draws it
+ * (fx/fire.ts, cold.ts, arcane.ts, earth.ts, water.ts, lightning.ts, life.ts, ice-stream.ts and the rest); every other
+ * spell, and everything else the sim makes (walls, devices, wards, telegraphs, previews), draws as its stand-in
+ * (fx/standins.ts: the sim's hit shape in the element's colour).
  *
  * The effects work in sim space (fx/from-sim.ts: sim (x, y) is three's (x, z), no offset) while the kit scene sits at
  * its own coordinates, the sim's origin at the room's toScene (scene-map.ts). Rather than move the kit (its stones,
@@ -166,7 +166,7 @@ export class Spells3D {
   /** The floor's height (u) under sim point (x, z); 0 off the scene. */
   private simHeight(x: number, z: number): number { const h = this.heightAt(sceneX(x), sceneZ(z)); return Number.isNaN(h) ? 0 : h; }
 
-  /** Load the painted sheets (look B) and make the effects (they take the sheets as they're made). */
+  /** Load the painted sheets and make the effects (they take the sheets as they're made). */
   async load(): Promise<void> {
     const loader = new THREE.TextureLoader();
     const sheet = (name: string) => {
@@ -232,7 +232,7 @@ export class Spells3D {
     this.lightRoot.position.set(sceneX(0), 0, sceneZ(0));
     if (o.cam) this.syncCam(o.cam);
     this.lights.begin();
-    // Fire as its stand-in too (look B hidden): the lab's ?standins=all
+    // Fire as its stand-in too (its effects hidden): the lab's ?standins=all
     const fireB = !this.standins.drawFire;
     for (const f of this.spraysBy) f.group.visible &&= fireB;
     for (const c of this.coldSprays) c.group.visible &&= !this.standins.drawCold;

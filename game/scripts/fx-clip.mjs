@@ -3,7 +3,7 @@
 // A video of a lab page's effect for a review page (docs/vfx-workflow.md), rendered frame by frame, so it plays at the
 // real speed however slow the renderer is.
 //
-// - Live lab pages (cast3d.html or fx3d.html without ?t=): the page's clock is replaced by a virtual one
+// - Live lab pages (cast3d.html without ?t=): the page's clock is replaced by a virtual one
 //   (performance.now, requestAnimationFrame), advanced 1/fps a frame. Recording starts once the page's caption reads
 //   t = --from s or later (its cast event is t = 0) and runs --secs.
 // - --ticks a:b:step: instead, one page load a frame with &ticks=k added (index.html?shot=fire: the shot's casts run k

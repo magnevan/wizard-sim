@@ -2,7 +2,7 @@
  * Freezing fog (Cold, Place: the sim's ZONE.frost) in 3D: a low, slow cloud of cold mist lying over the zone's disc,
  * drifting and curling, white where it is thick and lit, cyan in its shade, its edge ragged; and under it the stone
  * frosted (a rime film with fine veins, cold.ts's rime). It rolls in when the zone appears and thins away over its last
- * half second. Built 2026-11-28 in the Cold pass, as the same ray-marched gas as Fire's (body-burn.ts's set-up: one
+ * half second. The same ray-marched gas as Fire's (body-burn.ts's set-up: one
  * instanced box per zone, the march stopping at the scene's depth), in mist instead of flame.
  *
  * Its inputs are the sim's zones and a note of when each was first seen (sim time), so a frozen frame or a rewind draws

@@ -6,8 +6,8 @@
 //   - blocked in the sim but walkable in the scene (an invisible wall),
 //   - walkable in the sim but solid or void in the scene (a hole you can't see),
 //   - both walkable, heights more than a tread apart (stairs are skipped: their cells ramp).
-// While plans still carry cell edits (finishing passes), today's mismatches are allowed up to a committed baseline
-// (scenes/agreement-baseline.json): a room may not get worse; step 2b of the pipeline brings every baseline to 0.
+// While plans carry cell edits (finishing passes), mismatches are allowed up to a committed baseline
+// (scenes/agreement-baseline.json): a room may not get worse. Step 2b of the pipeline is to bring every baseline to 0.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

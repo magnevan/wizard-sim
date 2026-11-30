@@ -836,7 +836,7 @@
 				"tags": [],
 				"exportToToc": false,
 				"allowOutOfBounds": false,
-				"doc": "A spot where an enemy portal can open (the Arena and Survive wave directors pick among them, the first in the list winning ties). A room with none borrows the Arena's (the tuning panel's waves).",
+				"doc": "A spot where an enemy portal can open (the wave director picks among them, the first in the list winning ties). A room with none uses a default ring round a 24 x 16 floor (DEFAULT_PORTALS in sim/src/waves.ts; the tuning panel's waves).",
 				"width": 10,
 				"height": 10,
 				"resizableX": false,
@@ -1570,38 +1570,6 @@
 			"__neighbours": []
 		},
 		{
-			"identifier": "Arena",
-			"iid": "cddc457e-9984-49b4-8f5e-e611debad128",
-			"uid": 101,
-			"worldX": 680,
-			"worldY": 0,
-			"worldDepth": 0,
-			"pxWid": 480,
-			"pxHei": 320,
-			"__bgColor": "#3F6443",
-			"bgColor": "#3F6443",
-			"useAutoIdentifier": false,
-			"bgRelPath": null,
-			"bgPos": null,
-			"bgPivotX": 0.5,
-			"bgPivotY": 0.5,
-			"__smartColor": "#8FA28E",
-			"__bgPos": null,
-			"externalRelPath": "world/Arena.ldtkl",
-			"fieldInstances": [
-				{
-					"__identifier": "tierMetres",
-					"__type": "Array<Float>",
-					"__value": [],
-					"__tile": null,
-					"defUid": 119,
-					"realEditorValues": []
-				}
-			],
-			"layerInstances": null,
-			"__neighbours": []
-		},
-		{
 			"identifier": "Survive",
 			"iid": "76fac3fa-7afb-4db4-abd5-6a6df2e28f8b",
 			"uid": 102,
@@ -1620,70 +1588,6 @@
 			"__smartColor": "#8FA28E",
 			"__bgPos": null,
 			"externalRelPath": "world/Survive.ldtkl",
-			"fieldInstances": [
-				{
-					"__identifier": "tierMetres",
-					"__type": "Array<Float>",
-					"__value": [],
-					"__tile": null,
-					"defUid": 119,
-					"realEditorValues": []
-				}
-			],
-			"layerInstances": null,
-			"__neighbours": []
-		},
-		{
-			"identifier": "Tutorial",
-			"iid": "8c2a3226-30ab-44b4-876d-b3e89c8dd720",
-			"uid": 103,
-			"worldX": 2520,
-			"worldY": 0,
-			"worldDepth": 0,
-			"pxWid": 480,
-			"pxHei": 320,
-			"__bgColor": "#3F6443",
-			"bgColor": "#3F6443",
-			"useAutoIdentifier": false,
-			"bgRelPath": null,
-			"bgPos": null,
-			"bgPivotX": 0.5,
-			"bgPivotY": 0.5,
-			"__smartColor": "#8FA28E",
-			"__bgPos": null,
-			"externalRelPath": "world/Tutorial.ldtkl",
-			"fieldInstances": [
-				{
-					"__identifier": "tierMetres",
-					"__type": "Array<Float>",
-					"__value": [],
-					"__tile": null,
-					"defUid": 119,
-					"realEditorValues": []
-				}
-			],
-			"layerInstances": null,
-			"__neighbours": []
-		},
-		{
-			"identifier": "Academy",
-			"iid": "5a9a0bf6-5713-4f28-9971-0707299680ca",
-			"uid": 104,
-			"worldX": 3200,
-			"worldY": 0,
-			"worldDepth": 0,
-			"pxWid": 480,
-			"pxHei": 320,
-			"__bgColor": "#3F6443",
-			"bgColor": "#3F6443",
-			"useAutoIdentifier": false,
-			"bgRelPath": null,
-			"bgPos": null,
-			"bgPivotX": 0.5,
-			"bgPivotY": 0.5,
-			"__smartColor": "#8FA28E",
-			"__bgPos": null,
-			"externalRelPath": "world/Academy.ldtkl",
 			"fieldInstances": [
 				{
 					"__identifier": "tierMetres",

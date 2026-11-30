@@ -1,22 +1,16 @@
 /**
- * The Fire ring and the Fire burst in 3D: one travelling wave of flame (the user, 2026-11-26: "I think fire ring and fire
- * burst should be the same animation, just segmented"), run round the full circle for the ring (the Area cast on
- * yourself) and across the aimed fan for the burst (the imbued burst, Shift+LMB). Built from the take-2 concepts
- * (docs/reference/spell-concepts/fire/el-story-ring-2.jpg, el-parts-sheet-2.jpg; Spell Effects Review rounds fire-1 and
- * fire-2) and the user's notes on them:
+ * The Fire ring and the Fire burst in 3D: one travelling wave of flame, the same animation segmented: run round the full
+ * circle for the ring (the Area cast on yourself) and across the aimed fan for the burst (the imbued burst, Shift+LMB).
+ * Built from the take-2 concepts (docs/reference/spell-concepts/fire/el-story-ring-2.jpg, el-parts-sheet-2.jpg; Spell
+ * Effects Review rounds fire-1 and fire-2):
  *
- * - **A hot, defined front and a tapered interior** ("a slightly more defined / hotter wave front and tapered
- *   interior"): flames are born on the front and live about half a second, so the inside burns out behind it.
- * - **The wave sinks past its reach** ("the wave also tapers down, like the frost wave... fine if it tapers a bit
- *   beyond its aoe"): the front slows, runs on about a tenth past the sim's radius, and its flames shrink to nothing.
- * - **Radial scorch, not a ring** ("Scorch marks probably shouldn't be a singular ring since its a radial movement"):
- *   streaks like spokes and soot blotches, fading over a few seconds (the aftermath, duller and still).
- * - **The burst's two ends** ("a little bit more treatment to handle the edges, since a ring doesn't have an edge"):
- *   toward each end the flames get smaller and redder, and a few spill past the fan, so it frays instead of cutting off.
+ * - **A hot, defined front and a tapered interior**: flames are born on the front and live about half a second, so the inside burns out behind it.
+ * - **The wave sinks past its reach**, like the frost wave: the front slows, runs on about a tenth past the sim's radius, and its flames shrink to nothing.
+ * - **Radial scorch, not a ring**, as the movement is radial: streaks like spokes and soot blotches, fading over a few seconds (the aftermath, duller and still).
+ * - **The burst's two ends**, which a ring doesn't have: toward each end the flames get smaller and redder, and a few spill past the fan, so it frays instead of cutting off.
  *
  * Layers, back to front: the ground (a hot line under the front, then the scorch); smoke; the wave itself, a volume of
- * burning gas (take 4, after the user found the sprites "stacked" and a sheet "solid... with holes"; see the volume's
- * docblock below); a white flash where it starts.
+ * burning gas (see the volume's docblock below); a white flash where it starts.
  *
  * Sizes and timing are the sim's: the ring's radius from its burst event (SHAPES.novaRadius + novaPerRune a rune), the
  * burst's reach and half-angle from its imbue event (SHAPES.imbueRange...; effects.ts imbue()). The sim hits the whole
@@ -39,7 +33,7 @@ const TAU = Math.PI * 2;
 
 /**
  * The palette switch: the same wave in Fire's colours or Arcane's (uArc 1: magenta and violet plasma, white-pink at its
- * hottest; the Arcane pass, 2026-11-28: one shape, each element its look). pal(fire, arcane) in every shader's colours.
+ * hottest: one shape, each element its look). pal(fire, arcane) in every shader's colours.
  */
 const PAL = /* glsl */ `
 uniform float uArc;
@@ -111,9 +105,8 @@ float edgeOf(float th) { if (isRing()) return 1.0; float d = abs(atan(sin(th - u
 `;
 
 /**
- * The wave itself: a volume of burning gas, ray-marched (the user on the sheet before it, 2026-11-26: "it's reading more
- * like a solid sheet with holes through it, rather than something composed of gas/plasma"; and before that, on the
- * sprites: "stacked individual sprites rather than a cohesive wave"). A box round the wave is drawn by its back faces;
+ * The wave itself: a volume of burning gas, ray-marched (a sheet reads as solid with holes, sprites as stacked pieces).
+ * A box round the wave is drawn by its back faces;
  * each pixel marches its ray through the box, stopping at the floor or a body (the world's depth), and gathers light and
  * cover from a density field shaped like a rolling tube just behind the front:
  *
@@ -168,12 +161,11 @@ vec3 gasRamp(float h) {
 vec2 gC; float gRf, gW, gH, gQ, gSpin, gHot;
 // the angle a minus b, wrapped to -π..π
 float angD(float a, float b) { return atan(sin(a - b), cos(a - b)); }
-// the opening burst (the user, take 4: "an initial burst effect emanating from the character"): a flattened shell of
+// the opening burst: a flattened shell of
 // the same gas thrown out from the feet (a ring) or the hands (a burst, forward only), gone in a fifth of a second
 float burstBase(vec3 p) {
-  // it runs the cast's full length (the user, take 6: "it should race out the full length of the effect") just ahead of
-  // the wave, on the wave's own curve (take 7: "it looked good when it was just slightly ahead"; on a fixed schedule it
-  // raced far ahead of a big ring): the front's curve played a little faster, plus a margin, out to the reach
+  // it runs the cast's full length just ahead of the wave, on the wave's own curve (on a fixed schedule it races far
+  // ahead of a big ring): the front's curve played a little faster, plus a margin, out to the reach
   float a = uAge, Tb = ${FIRE_WAVE.burstLead.toFixed(3)} * uTr, qb = a / Tb;
   if (qb > 1.15) return -1.0;
   vec2 f = vec2(cos(uFace), sin(uFace));
@@ -192,8 +184,7 @@ float burstBase(vec3 p) {
   // thin enough that the noise tears it into tongues, so it reads as fire, not a halo
   return s * 0.95 - 1.4 * smoothstep(0.7, 1.12, qb);
 }
-// fires spitting out of the front (the user, take 4: "individual fires that spit alongside the wave, slightly in front
-// of it, and reaching out a bit beyond the wave"): the arc is cut into cells about a unit wide; some cells throw a
+// fires spitting out of the front, reaching a bit beyond the wave: the arc is cut into cells about a unit wide; some cells throw a
 // tongue of the same gas out past the front at their own moment, arcing up and burning out. Only a sample's own cell
 // and its neighbours are looked at, so their number costs nothing.
 float spitBase(float r, float th, float y) {
@@ -415,9 +406,7 @@ Particle emitParticle(float k, float back) {
 }`;
 
 /**
- * The ember trail (the user, take 4: "a trail of embers following the wave, that is noticed primarily after the effect
- * is over"; take 5, after Magicka 1's spray: "more of an orange glow, that float aside more rapidly in the air (imagine
- * they have some velocity radially to the blast)"). Tiny glowing points thrown off the front as it passes: fast and
+ * The ember trail, noticed mostly after the wave is over, as Magicka 1's embers: tiny glowing points thrown off the front as it passes: fast and
  * outward at first (a little sideways and up, streaked while fast), slowed by the air, then drifting on the heat and
  * fading out, still glowing for a second or so after the gas is gone. No ash: they go out.
  */

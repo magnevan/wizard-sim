@@ -1,5 +1,5 @@
 /**
- * The kit test's greybox (2026-11-23, docs/explorations/2026-11-23-flexible-building.md): a layout compiled by
+ * The kit test's greybox (docs/explorations/2026-11-23-flexible-building.md): a layout compiled by
  * tools/kit/compile.py into instances of made pieces, drawn by kit-render.ts (fitted Meshy models where made, plain
  * placeholders of their exact size elsewhere), so the joins can be judged. Its own page (kit3d.html).
  * ?layout=patch-a, ?x=&y= target (u), ?view=26, ?pitch=46, ?yaw=0 (degrees, turns the camera round the target),

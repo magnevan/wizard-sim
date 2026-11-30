@@ -49,10 +49,10 @@ function setQueue(w: World, i: number, q: readonly Element[]): void {
 const rune = (w: World, i: number, id: number) => i * N_EL + id - 1;
 
 /**
- * Ghost runes (the rune rework, 2026-11-11): pressing an element you have less than a whole rune of queues it unpaid, a
+ * Ghost runes: pressing an element you have less than a whole rune of queues it unpaid, a
  * ghost. s.owe holds, per queue slot, what it still owes: bit 1 its element (Ice: its Water), bit 2 Ice's Cold. While anything
  * is owed, all your regen goes to it (world.ts runeRate), and a part is paid the moment its pool has a whole rune. A cast
- * with parts still owed waits for them (the user, 2026-11-11, doubted debt: no pool ever goes below zero), then winds up.
+ * with parts still owed waits for them (no debt: no pool ever goes below zero), then winds up.
  */
 const OWE_A = 1, OWE_B = 2;
 /** The rune ids a queue slot is made of, with the owe bit for each: Ice is a Water (bit 1) and a Cold (bit 2). */
@@ -73,7 +73,7 @@ function refundQueue(w: World, i: number): void {
 
 /**
  * Can a ghost of `id` be queued? Only while the queue holds fewer of it, ghosts included, than its pool could ever hold (its
- * max; Sigil's less what devices bind), so a ghost and debt never stretch a pool (the user: no cheating rune capacity). A
+ * max; Sigil's less what devices bind), so a ghost and debt never stretch a pool (no cheating rune capacity). A
  * Sigil that would release a held spell is free, so it always can.
  */
 function ghostable(w: World, i: number, id: number): boolean {
@@ -93,7 +93,7 @@ function pressElement(w: World, i: number, id: number): void {
   const cancels = kind === 'cancel'; // a cancel costs nothing, so it needs no rune
   const ghost = !cancels && s.runes[rune(w, i, id)] < 1;
   // Sigil that can't even be a ghost (every Sigil rune bound): two such presses close together are the double-tap. Over a
-  // creation of yours it's dismissed; over nothing, your oldest is recalled (the user, 2026-11-11)
+  // creation of yours it's dismissed; over nothing, your oldest is recalled
   if (ghost && !ghostable(w, i, id)) {
     if (id === EL.sigil && s.drySigil[i] && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap)) {
       s.drySigil[i] = 0;
@@ -164,7 +164,7 @@ function startCast(w: World, i: number, castId: number): void {
   s.castLen[i] = s.queueLen[i];
   setQueue(w, i, []); // the reserved runes are now spent
   // Sigil + Force with a spell held in the staff releases it, at once and free (a paid Sigil rune comes back; a ghost one
-  // was never paid); the user, 2026-11-11: the release is a Sigil and Force, not an empty Force (that's the Strike)
+  // was never paid): the release is a Sigil and Force, not an empty Force (that's the Strike)
   if (release) {
     if (sigilPaid) s.runes[rune(w, i, EL.sigil)] += 1;
     s.castQueue.set(s.storeQ.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
@@ -175,7 +175,7 @@ function startCast(w: World, i: number, castId: number): void {
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
   s.phase[i] = PHASE.windup;
-  // Blink is instant: it must feel snappy (the user's note on the VFX gallery). Haste speeds every wind-up.
+  // Blink is instant: it must feel snappy. Haste speeds every wind-up.
   s.timer[i] = spec.shape === 'blink' ? 0 : Math.round(T(RHYTHM.windup + RHYTHM.windupPerRune * s.castLen[i]) / hasteOf(w, i));
   s.chanTicks[i] = 0; s.chanTimer[i] = 0;
 }
@@ -212,11 +212,6 @@ export function selfTarget(w: World, i: number): number {
   return best;
 }
 
-/**
- * A cast released with the cursor on yourself (within SHAPES.selfAim): an element's Weapon cast is its ring (the Area cast,
- * which no button makes any more), and Shield's or Sigil's undragged Place is theirs: the closed ring, the orbitals, the
- * motes. The ring merged into the burst (2026-11-22). Possessed fixtures keep their own shapes.
- */
 /** Does a Weapon press arm a burst (fired on release) rather than conjure at once? Elements queued, not led by Shield or Sigil. */
 function burstArms(w: World, i: number): boolean {
   if (w.seats.queueLen[i] === 0) return false;
@@ -224,6 +219,11 @@ function burstArms(w: World, i: number): boolean {
   return f !== EL.shield && f !== EL.sigil;
 }
 
+/**
+ * A cast released with the cursor on yourself (within SHAPES.selfAim): an element's Weapon cast is its ring (the Area cast,
+ * which no button makes any more), and Shield's or Sigil's undragged Place is theirs: the closed ring, the orbitals, the
+ * motes. Possessed fixtures keep their own shapes.
+ */
 function onYou(w: World, i: number, c: number): number {
   if (!aimOnYou(w, i)) return c;
   const made = madeOnYou(w, i);
@@ -239,7 +239,7 @@ const madeOnYou = (w: World, i: number): boolean => { const f = compile(queueOf(
 
 /**
  * Is a held Sigil Place on yourself right now? Then it draws no line: it's the orbitals or the motes, whatever came
- * before, and a glyph line starts afresh where the cursor leaves you (issue #15, 2026-11-22).
+ * before, and a glyph line starts afresh where the cursor leaves you (#15).
  */
 const placeOnYou = (w: World, i: number): boolean => aimOnYou(w, i) && madeOnYou(w, i);
 
@@ -336,9 +336,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (!chooseElement(w, i, inp.press0)) pressElement(w, i, inp.press0);
   if (!chooseElement(w, i, inp.press1)) pressElement(w, i, inp.press1);
 
-  // Shift+RMB is Place, on release: drag while holding for a drawn Place. There's no Area tap to wait out (the ring merged
-  // into the burst, 2026-11-22), so a tap places at once; released on yourself, Shield and Sigil raise their ring (onYou).
-  // A Shield Place reads the player's intent once (the user, 2026-11-22): pressed within STRUCT.arcZone of you it's the
+  // Shift+RMB is Place, on release: drag while holding for a drawn Place. There's no Area tap to wait out (the ring is the
+  // burst aimed at yourself), so a tap places at once; released on yourself, Shield and Sigil raise their ring (onYou).
+  // A Shield Place reads the player's intent once: pressed within STRUCT.arcZone of you it's the
   // arc (or, on you, the ring) to the end; pressed further out, its first move of dragMin decides: straight toward or away
   // from you (radial) is the arc, any other way a line, which stays a line even near you (a doorway shut from beside it).
   // Back at the press point a line is undecided again. A Sigil Place moves between its line and its motes or orbitals on
@@ -365,14 +365,14 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   else if (released & BTN.weapon && s.weaponArm[i]) { s.weaponArm[i] = 0; if (s.queueLen[i] > 0) weaponCast = onYou(w, i, CAST_ID.conjure); }
 
   // A cast pressed while busy is buffered, so no press is lost to recovery: it waits through the whole recovery, then
-  // castBuffer more (the user, 2026-11-20: a jab then W+Space lost the Space). It keeps the meaning it had when pressed:
+  // castBuffer more (so a jab then W+Space keeps the Space). It keeps the meaning it had when pressed:
   // pressed with no runes queued it's a weapon gesture, even if a rune is queued before it goes off.
   const forceCast = (pressed | released) & BTN.force && forcePlaces(w, i) ? released & BTN.force : pressed & BTN.force;
   const want = forceCast ? CAST_ID.force : areaCast || (pressed & BTN.self ? CAST_ID.self : weaponCast);
   if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; }
   else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !owing(w, i) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on ghost runes stays buffered
-  // A weapon's follow-through is cut short, once its committed share has passed, by a waiting spell or Retreat (the
-  // user, 2026-11-20: "Responsiveness and fluidity is more important"); the body eases from the blow into the cast.
+  // A weapon's follow-through is cut short, once its committed share has passed, by a waiting spell or Retreat;
+  // the body eases from the blow into the cast.
   if (s.phase[i] === PHASE.recover && s.cancelAt[i] > 0 && s.timer[i] <= s.cancelAt[i] && s.bufCast[i] && (s.bufHand[i] ? s.bufCast[i] === CAST_ID.conjure : s.queueLen[i] > 0)) {
     s.phase[i] = PHASE.idle; s.timer[i] = 0; s.cancelAt[i] = 0;
   }
@@ -437,7 +437,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     case PHASE.channel: {
       const spec = specOf(w, i);
       if (!act || !(held & BTN.force)) { toRecovery(w, i); break; }
-      // Past the natural duration every rune in the spell costs upkeep from its own element (the user, 2026-11-10: in
+      // Past the natural duration every rune in the spell costs upkeep from its own element (in
       // proportion to the runes used); it ends when any of them runs dry.
       if (s.chanTicks[i] >= T(RHYTHM.naturalChannel) && spec.form) {
         let dry = false;

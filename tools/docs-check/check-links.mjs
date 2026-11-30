@@ -3,6 +3,7 @@
 // Exits 1 if any link is broken, so it can gate a commit.
 import fs from 'fs';
 import path from 'path';
+import { check } from './decisions.mjs';
 
 const root = path.resolve(process.argv[2] || '.');
 const SKIP = new Set(['node_modules', '.git', '.claude', 'dist', '.reference']);
@@ -65,4 +66,9 @@ for (const file of files) {
   });
 }
 console.log(`${files.length} files, ${bad} broken links`);
-process.exit(bad ? 1 : 0);
+
+// The decision records, their index and the why: pointers in code (decisions.mjs; it fixes the index when run alone).
+const dec = check(root);
+for (const p of dec.problems) console.log(`DECISION ${p}`);
+console.log(`${dec.records} decision records, ${dec.pointers} why: pointers, ${dec.problems.length} problems`);
+process.exit(bad || dec.problems.length ? 1 : 0);

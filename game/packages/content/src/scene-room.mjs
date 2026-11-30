@@ -1,4 +1,4 @@
-// Rooms made from kit scenes (docs/explorations/2026-11-25-port-3d-plan.md, decision 1): tools/kit/room.py writes
+// Rooms made from kit scenes: tools/kit/room.py writes
 // game/content/generated/rooms/<scene>.room.json from tools/kit/scenes/<scene>.scene.json, and the build folds its
 // `room` into rooms.gen.ts as the room called <scene>, in place of an LDtk level of that name (the court's LDtk level
 // stays on disk, unbuilt: tools/place-plans/to_ldtk.py copies it as a template). CI never runs Python, so the file is

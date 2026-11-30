@@ -1367,5 +1367,35 @@
   "life/spring-r2": {
     "note": "the loops on these are really bad",
     "at": "2026-11-15T00:27:10.434Z"
+  },
+  "infusion/charge/take3": {
+    "note": "The two first takes sound like a voice saying \"wah!\" last one is just a thud. I expect this to be the rising tension before the level up, so it needs to be more exciting.\n\nMaybe consider combining catch and charge with release so they're cohesive. This is the most important part of the animation.",
+    "mark": "Wrong",
+    "at": "2026-11-30T14:52:07.624Z"
+  },
+  "infusion/release/take3": {
+    "mark": "Close",
+    "at": "2026-11-30T14:52:11.546Z"
+  },
+  "infusion/land/take2": {
+    "mark": "Right",
+    "at": "2026-11-30T14:52:17.790Z"
+  },
+  "infusion/rune/take3": {
+    "mark": "Right",
+    "at": "2026-11-30T14:52:20.653Z"
+  },
+  "infusion/rise/take1": {
+    "mark": "Right",
+    "at": "2026-11-30T14:52:35.205Z"
+  },
+  "infusion/spiral/take3": {
+    "mark": "Right",
+    "at": "2026-11-30T14:52:38.780Z"
+  },
+  "infusion/core/take2": {
+    "mark": "Right",
+    "note": "take 2 feels good, its the only one that has the burst. But its not very well synced. Wizard floats for a while before the sound starts playing. Maybe we can adjust the float to match the sound?",
+    "at": "2026-11-30T15:01:29.170Z"
   }
 }

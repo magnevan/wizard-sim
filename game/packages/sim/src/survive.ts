@@ -191,7 +191,7 @@ function tickPick(w: World): boolean {
 }
 
 /**
- * Echo (redesigned 2026-11-06, explorations/2026-11-06-survive-powerups-2.md): from the pick until
+ * Echo (docs/explorations/2026-11-06-survive-powerups-2.md): from the pick until
  * the next wave is cleared, every spell you cast goes off a second time, free, PERKS.echoDelay s
  * later, from where you stand then and along your aim then. One-shot spells (missiles, shards,
  * novas, patches, rain, springs, strikes, blasts, geysers, the imbued burst) are queued here and fire

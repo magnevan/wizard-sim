@@ -3,11 +3,12 @@
  * a missile hit a wall, where do bodies get pushed out of rock, does a shot pass a lens, how is
  * the Shield pool drained. Kept free of effects.ts so both effects and structures can use it.
  *
- * Walls (Shield): rock (Earth) is stuff, paid once, with hit points; barriers (Shield alone)
- * and curtains (Shield + other elements) are energy and drain their owner's Shield pool
- * (Model A). Rock stops everyone's bodies, shots and beams. A barrier is a force field (spell audit,
- * 2026-11-11): it stops the other team's bodies, shots and beams, and lets its own team's through.
- * Curtains let everything through and pulse their elements on whoever is in them.
+ * Walls (Shield): rock (Earth) and ice are stuff, paid once, with hit points; barriers (Shield alone)
+ * and coated fields (Shield + other elements, the curtain type) are energy and drain their owner's
+ * Shield pool (Model A). Rock stops everyone's bodies, shots and beams. A wizard's barrier or coated
+ * field is a force field: it stops the other team's bodies, shots and beams, and lets its own team's
+ * through. A curtain of the place (the battery's gate fire) lets everything through and pulses its
+ * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
 import { DAMAGE, STRUCT } from './config';

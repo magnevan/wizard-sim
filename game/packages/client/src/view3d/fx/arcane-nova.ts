@@ -203,7 +203,7 @@ Particle emitParticle(float k, float back) {
   // the dispel
   if (k < 20.0) {
     // a shard of the shell, only when there was magic to strip: in place on a sphere round the body, then flung off,
-    // spinning, falling (the user: "the shatter is only there if it dispelled something")
+    // spinning, falling
     if (uShed < 0.5) return o;
     float z = mix(-0.35, 1.0, rnd(k, 2.0)), rx = sqrt(1.0 - z * z);
     vec3 dir = vec3(cos(ang) * rx, z, sin(ang) * rx), base = uC + vec3(0.0, 0.9, 0.0) + dir * 0.72;

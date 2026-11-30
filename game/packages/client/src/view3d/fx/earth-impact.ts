@@ -53,7 +53,7 @@ uniform vec3 uC; uniform vec2 uDir; uniform float uR, uT, uLife, uTube, uRate, u
 void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   float th = q.x * 6.2832, ph = q.y * 6.2832, go = 1.0 - exp(-uT * uRate);
   vec3 rd = vec3(cos(th), 0.0, sin(th)), up = vec3(0.0, 1.0, 0.0);
-  // thrown forward (the user: the ground impact was "still very circular"): the ring reaches far and thick ahead of the
+  // thrown forward, not a circle: the ring reaches far and thick ahead of the
   // rock's travel and barely moves behind it, an arc of dust sprayed the way it flew
   float f = smoothstep(-0.7, 1.0, dot(rd.xz, uDir));
   float R = uR * (uR0 + (1.0 - uR0) * go) * mix(0.2, 1.35, f);

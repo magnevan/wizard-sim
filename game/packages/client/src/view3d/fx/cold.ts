@@ -328,8 +328,7 @@ vec4 decal0(vec3 wp) {
   if (rr < edge + 1.0) {
     float broad = fbm3(vec3(cos(ang) * 2.0, sin(ang) * 2.0, uSeed * 0.01 + 3.0));
     edge -= (0.1 + 0.4 * broad) * smoothstep(0.6 * uRf, uRf, uRn);
-    // no clean circle: each streak runs out on its own, up to 0.8 u past the ring (the user: "clipped in a circle which
-    // looks wrong")
+    // no clean circle: each streak runs out on its own, up to 0.8 u past the ring
     float runOut = 0.8 * vnoise3(vec3(cos(ang) * 9.0, sin(ang) * 9.0, uSeed * 0.01 + 21.0));
     float inside = smoothstep(edge + runOut, edge - 0.4, rr);
     // uneven melt: patches go first where the noise is low

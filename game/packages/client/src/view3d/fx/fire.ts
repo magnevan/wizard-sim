@@ -239,8 +239,7 @@ Particle particle(float k, float age, float ts) {
   p.pos = sprayAt(A, s, side, 0.0, axisH(s) + age * age * 0.5 + (rnd(k, 74.0) - 0.5) * w * 0.1);
   // swells fast and keeps growing as it slows: a blotch that pulses large, then fades
   // grows about three times over its life
-  // larger (the user, round 11: "I think larger sprites will look better"), and fewer so they don't pile up
-  // larger again (round 12: "take them a little larger still"; about 1.35x round 12's)
+  // large, and few so they don't pile up
   p.size = (0.4 + w * 0.3) * (0.7 + 1.2 * (1.0 - pow(1.0 - age, 2.0)));
   p.stretch = 0.025;
   p.rot = rnd(k, 75.0) * 6.2832 + age * (rnd(k, 76.0) > 0.5 ? 0.35 : -0.35);
@@ -565,10 +564,9 @@ vec4 decal(vec3 wp) {
   float n = fbm3(vec3(wp.xz * 1.1 - dir * uClock * 3.0, uClock * 0.7));
   float fan = side * end * smoothstep(0.2, 1.0, r) * (0.7 + 0.3 * n);
   float pool = exp(-dot(wp.xz - uFan.xy - dir * uNozF, wp.xz - uFan.xy - dir * uNozF) / 7.0);
-  // as wide as the pixel spray's glow (the study): a pool round the caster and the fan, spilling past the flames
+  // a pool round the caster and the fan, spilling past the flames
   float k = (fan * 1.15 + pool * 1.0) * uFanOn;
-  // (no soot: a blotch of char under the far end, following the aim, "looks odd, and really reveals the spells shape":
-  // the user, round 10; removed 2026-11-27)
+  // (no soot: a blotch of char under the far end, following the aim, gives away the spell's shape)
   // a warm glaze: it takes a little of the pale stone's own colour away (alpha) and puts saturated firelight back, so the
   // floor under the fire turns orange rather than just brighter (which the tone map would wash to cream)
   vec3 c = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.24, 0.04), clamp(r / max(uFan.w, 1.0), 0.0, 1.0));

@@ -28,10 +28,10 @@ content/
     world.ldtk             the LDtk project: layer and entity definitions, the list of levels
     world/Sanctum.ldtkl    one file per level ("Save levels to separate files")
     world/Survive.ldtkl
-    world/Battery.ldtkl    the opening's first job, an outdoor area (#battery); written by tools/segments/01-opening/battery-level.py
-    world/Yard.ldtkl       the opening's drill yard in a corner of the academy (#yard); written from plan D by tools/place-plans/to_ldtk.py yard-d,
+    world/Battery.ldtkl    the opening's first job, an outdoor area (sim only); written by tools/segments/01-opening/battery-level.py
+    world/Yard.ldtkl       the opening's drill yard in a corner of the academy (sim only); written from plan D by tools/place-plans/to_ldtk.py yard-d,
                            which also writes its stations' Markers (the spec's MARKERS); yard-level.py is superseded
-    world/Terraces.ldtkl   the test room for height tiers (#terraces); written by packages/content/src/terraces-level.mjs
+    world/Terraces.ldtkl   the test room for height tiers (sim only); written by packages/content/src/terraces-level.mjs
   assets/props/<id>/       the asset registry: meta.json and images, below
   generated/               every raw image bought from an AI tool (its README). Never edited; look here before any call
   generated/rooms/         the rooms exported from kit scenes (tools/kit/room.py), committed: above

@@ -2,7 +2,7 @@
 
 Published: https://claude.ai/artifact/HMQPuLJQWvMsXezHSHJn1a (version 1, 2026-11-05).
 
-A rateable page for the Survive mode (`#survive` in the game), from `docs/explorations/2026-11-05-survive-mode.md`. It shows what is built today: the numbers come from `game/packages/sim/src` (`survive.ts`, `config.ts` `PERKS`, `world.ts` `PU`, `PU_CAP`, `SURVIVE_ROCK`, `SURVIVE_GATES`, `ALTAR_SPOTS`, `regenOf`) and the glyphs from the client's `art/perks.ts`. When those change, update `copy.js` (and the rock list in `scenes.js`) and republish.
+A rateable page for the Survive mode (in the sim; the page can't open it since the pixel game was retired on 2026-11-30), from `docs/explorations/2026-11-05-survive-mode.md`. It shows what is built today: the numbers come from `game/packages/sim/src` (`survive.ts`, `config.ts` `PERKS`, `world.ts` `PU`, `PU_CAP`, `SURVIVE_ROCK`, `SURVIVE_GATES`, `ALTAR_SPOTS`, `regenOf`) and the glyphs from the client's `art/perks.ts`. When those change, update `copy.js` (and the rock list in `scenes.js`) and republish.
 
 Everything is drawn in the Pixel Battlefield style (high-res pixel art, 3/4 camera). The page is self-contained, with no runtime imports from other tool directories. Every scene is a pure function of its local time, so loops are seamless and any frame can be reproduced.
 

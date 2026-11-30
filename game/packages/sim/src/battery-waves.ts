@@ -1,6 +1,6 @@
 /**
- * The battery's fight, as a lesson (docs/campaign/01-opening, beats 4 and 5). The user, 2026-11-11: no wave
- * announcements or timers, "you are coming over to a faltering defence and helping shore it up", and it's a tutorial:
+ * The battery's fight, as a lesson (docs/campaign/01-opening, beats 4 and 5). No wave
+ * announcements or timers: you come over to a faltering defence and help shore it up, and it's a tutorial:
  * each of the first encounters teaches one of the defence's casts, with its controls on screen (the client's
  * battery-text.ts). Driving a defence is risk free: nothing at the wall can hurt you.
  *
@@ -62,7 +62,7 @@ const HANDS: readonly (readonly (readonly [number, number])[])[] = [
 export const BWAVES = {
   /** Goblins battering each defence's wall as you arrive. */
   arrivals: 2,
-  /** s of quiet before each group comes out of the trees (it was 3: "too much waiting", the user, 2026-11-14). */
+  /** s of quiet before each group comes out of the trees. */
   pause: 1.5,
   /** After the lesson the next group comes once this many of the last are left standing, after `freePause`: no lulls. */
   overlap: 1, freePause: 0.5,
@@ -84,7 +84,7 @@ export const driverOf = (w: World, k: number): number => (w.battery ? w.battery.
 
 /**
  * Where a lane enemy stands to batter something, spread out by its slot. With a driver to go for (`t`), the wall in
- * front of that driver's defence, `wallStand` out from it (the user: they hugged the wall). With nobody driving: as you
+ * front of that driver's defence, `wallStand` out from it (not hugging it). With nobody driving: as you
  * arrive, the line of stakes nearest its own defence, on the far side; after that, its own defence's wall.
  */
 export function holdSpot(w: World, i: number, t: number): [number, number] {

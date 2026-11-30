@@ -1,6 +1,6 @@
 /**
- * Keys drawn as pictures, for prompts you take in at a glance in the middle of a fight (the user, 2026-11-12: "it's
- * unintuitive to read text as you're entering a battle"): a Fire rune's key is a cap with the Fire symbol and a big F
+ * Keys drawn as pictures, for prompts you take in at a glance in the middle of a fight
+ * (why: design/2026-11-12-key-prompts-as-pictures): a Fire rune's key is a cap with the Fire symbol and a big F
  * on it, Shift a wide cap, the mouse a mouse with the button to press lit. Between them an arrow (then) or a plus
  * (together). The presses play in order, over and over: each cap dips and lights as it's pressed; one to hold stays
  * down while a bar under it fills.

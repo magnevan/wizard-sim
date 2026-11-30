@@ -1,6 +1,6 @@
 /**
- * A rock's impact (the Earth family): the rock breaking where it ends, built again after the user found the painted
- * one (docs/reference/spell-concepts/earth/toon-impact-2.jpg) "a little weird". It has no light of its own, so its weight
+ * A rock's impact (the Earth family): the rock breaking where it ends, built from the rock's own stone rather than the
+ * painted concept (docs/reference/spell-concepts/earth/toon-impact-2.jpg). It has no light of its own, so its weight
  * comes from dark values, the stone and the dust:
  *
  * 1. **Shards**: the rock's own stone (the same toon mesh, lit by the scene) breaking into a few big chunks that barely
@@ -39,7 +39,7 @@ const h01 = (a: number, b: number, c = 0): number => { const s = Math.sin(a * 12
 
 const GRAV = 22;
 /** Shards an impact throws at n runes: a few big chunks of the rock, and many small ones. */
-// half the small chips of round 2 (Codex: the aftermath spread wider than the collision); the big chunks stay
+// few small chips, so the aftermath spreads no wider than the collision
 const shardCount = (n: number): number => 7 + 2 * n;
 const BIG = 3;
 
@@ -53,7 +53,7 @@ uniform vec3 uC; uniform vec2 uDir; uniform float uR, uT, uLife, uTube, uRate, u
 void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   float th = q.x * 6.2832, ph = q.y * 6.2832, go = 1.0 - exp(-uT * uRate);
   vec3 rd = vec3(cos(th), 0.0, sin(th)), up = vec3(0.0, 1.0, 0.0);
-  // thrown forward (the user: the ground impact was "still very circular"): the ring reaches far and thick ahead of the
+  // thrown forward, not a circle: the ring reaches far and thick ahead of the
   // rock's travel and barely moves behind it, an arc of dust sprayed the way it flew
   float f = smoothstep(-0.7, 1.0, dot(rd.xz, uDir));
   float R = uR * (uR0 + (1.0 - uR0) * go) * mix(0.2, 1.35, f);
@@ -195,7 +195,7 @@ export class EarthImpacts {
 
   /** Impact i's dust at `age` s: the ring on the floor (not for a pass-through), the burst, the shock ring from four runes. */
   private dustAt(D: DustSet, i: Impact, age: number, g: number, R: number): void {
-    // directional (the user, round 4: "rock ground impact should be more directional"): the floor's dust is thrown forward
+    // directional: the floor's dust is thrown forward
     const set = (d: DustMesh, on: boolean, life: number, o: Record<string, number>, y: number, fwd = 0): void => {
       d.mesh.visible = on && age < life;
       if (!d.mesh.visible) return;
@@ -204,7 +204,7 @@ export class EarthImpacts {
       u.uT.value = age; u.uLife.value = life; u.uR.value = R; u.uSeed.value = i.seed % 997; u.uSalt.value = (i.seed % 61) * 1.7; u.uClock.value = age;
       for (const [k, v] of Object.entries(o)) u[k].value = v;
     };
-    // the aftermath (the lessons, 2026-11-26: what's left lingers): the dust hangs and settles slowly, the gravel stays
+    // the aftermath (docs/explorations/2026-11-26-spell-effects-lessons.md: what's left lingers): the dust hangs and settles slowly, the gravel stays
     set(D.ring, !i.pass, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, R * 0.15);
     set(D.shock, !i.pass && i.n >= 4, 0.5, { uTube: 0.1, uRate: 7, uR0: 0.4 }, g);
     D.shock.u.uR.value = R * 2;

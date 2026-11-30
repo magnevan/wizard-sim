@@ -252,8 +252,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       between = (1 - smooth(0.25, 0.8, off)) * smooth(0.2, 0.7, d1);
       R[q] = Math.max(R[q], between * 0.95);
     }
-    // and a trodden path all round each field, just past its headland, meeting its neighbours' (the user, round 1:
-    // "very little paths between the fields"; docs/reference/dirt/d1-fields.jpg)
+    // and a trodden path all round each field, just past its headland, meeting its neighbours'
+    // (docs/reference/dirt/d1-fields.jpg)
     let ring = 0;
     if (d1 > 0.4 && d1 < 3) {
       const wob = (vnoise(x * 0.35 + 5, y * 0.35) - 0.5) * 0.5;
@@ -315,7 +315,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     });
   }
   // flowering plants spill their blossoms into the grass round them, thinning out over a couple of metres, so a clump
-  // grows out of the lawn instead of sitting on it (the user, 2026-11-27: the flowers "feel artificially placed on top")
+  // grows out of the lawn instead of sitting on it
   const FL = new Float32Array(N), FI = new Uint8Array(N), used: string[] = [];
   const palOf = (g: GPiece['grow']): string[] => {
     if (!g) return [];
@@ -419,7 +419,7 @@ float lwH(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); 
 vec2 lwH2(vec2 q) { return fract(sin(vec2(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3)))) * 43758.5453); }
 float lwN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(lwH(i), lwH(i + vec2(1.0, 0.0)), f.x), mix(lwH(i + vec2(0.0, 1.0)), lwH(i + vec2(1.0, 1.0)), f.x), f.y); }
-// The meadow's broad change over the ground (2026-11-27): a little less saturated, drifting between straw-warm and cool
+// The meadow's broad change over the ground: a little less saturated, drifting between straw-warm and cool
 // blue-green over about 20 u, with lusher darker patches and a soft mottle, so a large lawn never reads as one colour.
 vec3 lawnVary(vec3 c, vec2 p) {
   float big = lwN(p * 0.045) * 0.6 + lwN(p * 0.11 + 7.3) * 0.4, mid = lwN(p * 0.17 + 3.1) * 0.7 + lwN(p * 0.5 + 9.0) * 0.3;
@@ -735,8 +735,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   earth *= 1.0 + 0.25 * mole * clamp(dot(p - (mc + 0.2 + 0.6 * mh2) * 6.5, vec2(-0.8, 0.6)) * 2.0, -1.0, 1.0);   // the mound lit on its sunny side
   c *= 1.0 - 0.09 * fringe;
   #ifndef GR_CARD
-  // a worn path as the user's pick paints it (docs/reference/dirt/d2-paths.jpg, round 2: "too smooth, no rocks, the
-  // transition to grass looks a bit off"): a paler packed middle, darker lumpy sides, a dark damp lip under the grass,
+  // a worn path as the chosen picture paints it (docs/reference/dirt/d2-paths.jpg): a paler packed middle, darker lumpy sides, a dark damp lip under the grass,
   // rocks and flat stones half sunk in it, and tufts of grass poking out over its edges
   float pathy = bare * (1.0 - soilB) * (1.0 - mole) * (1.0 - 0.8 * canopy);   // (under trees: litter, not rocks)
   vec3 grassC = c;
@@ -808,7 +807,7 @@ export function softLawnShadow(sh: { fragmentShader: string; uniforms: Record<st
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// margin grass: raised painted fans where height reads (the advisor, 2026-11-27): the grass side of paving and walls, the
+// margin grass: raised painted fans where height reads: the grass side of paving and walls, the
 // shoulders of worn paths, the foot of what stands on the lawn. One camera-facing card per fan, its foot on the ground,
 // coloured by the ground at its root and lit with the ground's up normal, so a fan reads as the lawn standing up at an
 // edge, never as a spot. Open lawn gets none: there the painted ground is enough.

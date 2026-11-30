@@ -1,7 +1,6 @@
 /**
  * What the game's loop, input, panels and netplay ask of a renderer: the seam between them and
- * whatever draws the world. The PixiJS pixel view (view.ts, WorldView) implements it today; the 3D
- * view (view3d/, the port to 3D: docs/threads/port-3d.md) implements it too, and main.ts picks one.
+ * whatever draws the world: the 3D view (view3d/view3d.ts) implements it. (The pixel view that also did is gone.)
  *
  * A view reads the sim and never writes to it. Everything it shows between ticks is interpolated
  * with `alpha`; sim events seen in afterStep become cosmetic effects that live only in the view.

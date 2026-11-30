@@ -7,11 +7,11 @@
  * integer scale like everything else.
  *
  * This half draws only: four small canvases (the bar, the strip at the top, Survive's power-ups and its run-over card),
- * each with where it goes on the view (HUD px) and whether it shows. It needs no renderer. The pixel view's Hud (hud.ts)
- * hands them to Pixi as sprites; the 3D view's (view3d/hud3d.ts) blits them onto its 2D overlay.
+ * each with where it goes on the view (HUD px) and whether it shows. It needs no renderer. The 3D view's HUD
+ * (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { BSTEP, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, TUT_ORDER, TUT_RUNES_FROM, TUT_STATE, elementId, tutPool, elementName, fullMask, possessed, regenOf, runeRate, runeMax, specOf, type World } from '@wizard-sim/sim';
+import { BSTEP, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, regenOf, runeRate, runeMax, specOf, type World } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
 import { DRIVING, HEAL, HURT, OWN_FIRE, STEP_UP } from './battery-text';
 import { drawKeys, rowWidth, type Token } from './key-caps';
@@ -53,7 +53,7 @@ export class HudCore {
   /** Seconds (sim time) when each element last ran dry or was spent, for seat 0. */
   private dryAt = new Float64Array(N_EL + 1).fill(-9);
   private spentAt = new Float64Array(N_EL + 1).fill(-9);
-  /** Which elements had a pool last frame, and when each was last given (the tutorial fills its sockets one by one). */
+  /** Which elements had a pool last frame, and when each was last given (a chapter fills its sockets one by one). */
   private unlocked = new Uint8Array(N_EL + 1);
   private unlockAt = new Float64Array(N_EL + 1).fill(-9);
   private lastTitle = '';
@@ -116,7 +116,7 @@ export class HudCore {
     c.clearRect(0, 0, OVW, OVH); c._fs = null;
     X.rect(c, 0, 0, OVW, OVH, '#0a0810'); X.rect(c, 1, 1, OVW - 2, OVH - 2, '#141220'); X.rect(c, 1, 1, OVW - 2, 1, '#3a3450');
     const mid = (str: string, y: number, col: string, k = 1) => X.text(c, str, Math.round(OVW / 2 - (str.length * 4 - 1) * k / 2), y, col, '#0a0810', k);
-    mid('THE ARENA FELL', 7, '#ff6a6a', 2);
+    mid('THE WIZARDS FELL', 7, '#ff6a6a', 2);
     const n = r!.state[1];
     mid(`WAVES SURVIVED: ${n}`, 23, '#ffd860');
     mid(`FELL ON WAVE ${r!.state[4]}`, 31, '#8a8498');
@@ -152,9 +152,9 @@ export class HudCore {
   private readonly bannerKit: BannerKit = { lesson: (w, t, viewW) => this.drawLesson(w, t, viewW), prompt: (p, t, viewW) => this.drawPrompt(p, t, viewW), seat: () => this.seat };
 
   /**
-   * The battery's lesson (battery-text.ts): what to do now and the keys for it, in place of any wave count or timer
-   * (the user: the waves felt too arcade-like). Away from the defences it asks you to step up to one; driving, it
-   * teaches the step's cast; after the lesson it shows nothing.
+   * The battery's lesson (battery-text.ts): what to do now and the keys for it, in place of any wave count or timer.
+   * Away from the defences it asks you to step up to one; driving, it teaches the step's cast; after the lesson it
+   * shows nothing.
    */
   private drawLesson(w: World, t: number, viewW: number): void {
     const step = w.enc.state[1], driving = possessed(w, this.seat);
@@ -171,7 +171,7 @@ export class HudCore {
     c.clearRect(0, 0, TW, TH); c._fs = null;
     this.layers.top.visible = !!p;
     if (!p) return;
-    // the keys, as pictures, pressing themselves in order (key-caps.ts); the user's one line over them, if any
+    // the keys, as pictures, pressing themselves in order (key-caps.ts); the step's one line over them, if any
     const head = p.head ? X.fontText(p.head.toUpperCase()) : '', kw = rowWidth(p.keys), top = head ? 8 : 0, hh = top + 22;
     const wd = Math.min(TW - 2, Math.max(kw, head.length * 4) + 12), x = Math.round(TW / 2 - wd / 2);
     X.rect(c, x - 1, 0, wd + 2, hh, '#0a0810'); X.rect(c, x, 1, wd, hh - 2, '#1a1726'); X.rect(c, x, 1, wd, 1, '#3a3450');
@@ -273,19 +273,18 @@ export class HudCore {
     const c = this.c.x, s = w.seats, i = this.seat;
     c.clearRect(0, 0, CW, CH); c._fs = null;
     const x0 = Math.round(CW / 2 - PW / 2 + 7), y0 = CH - PH - 1;
-    // Locked elements (the tutorial's gating: max 0) show as empty sockets in the whole bar, filling in as
-    // they're given; the bar shows once any rune is (in the tutorial, from the rune chapter on, even empty).
+    // Locked elements (a chapter's gating: max 0) show as empty sockets in the whole bar, filling in as
+    // they're given; the bar shows once any rune is.
     let unlocked = 0;
     for (let e = 1; e <= N_EL; e++) {
       const open = runeMax(w, i, e) > 0;
       if (open) unlocked++;
       // an element this beat gives (the last one didn't): its socket fills with a flash
       if (open && !this.unlocked[e] && infused(w) && !possessed(w, i)) this.unlockAt[e] = t; // the battery's infusion: your own first rune
-      else if (open && !this.unlocked[e] && w.tut) { const k = TUT_ORDER.indexOf(w.tut.state[TUT_STATE.beat]); if (k <= 0 || tutPool(TUT_ORDER[k - 1], e) <= 0) this.unlockAt[e] = t; }
       this.unlocked[e] = open ? 1 : 0;
     }
     const driven = possessed(w, i);
-    const bar = !driven && (unlocked > 0 || (!!w.tut && w.tut.state[TUT_STATE.beat] >= TUT_RUNES_FROM)); // a defence has its own bar, below
+    const bar = !driven && unlocked > 0; // a defence has its own bar, below
     // the backing plate follows the stagger: the top row is narrower than the bottom
     if (bar) {
       const plate = '#141220';
@@ -293,7 +292,6 @@ export class HudCore {
       X.rect(c, x0, y0, TOP.length * SLOT + 6, RH + 5, plate); X.rect(c, x0, y0 + RH + 3, PW, RH + 4, plate);
       X.rect(c, x0, y0, TOP.length * SLOT + 6, 1, '#3a3450');
     }
-    // (the battery: in a possession circle, the X key shows over your head, art/vfx.ts)
     // the player's colour tab
     const team = X.TEAMS[i % 4];
     if (bar || s.guard[i] || s.weapon[i]) { X.rect(c, x0 - 14, y0 + RH - 4, 13, 15, '#0a0810'); X.rect(c, x0 - 13, y0 + RH - 3, 12, 13, team.dark); X.text(c, 'P' + (i + 1), x0 - 11, y0 + RH + 1, team.light); }
@@ -341,8 +339,8 @@ export class HudCore {
       const v = s.runes[i * N_EL + id - 1], max = Math.round(runeMax(w, i, id));
       const share = R > 0 ? runeRate(w, i, id, full) / R : 0; // ghosts and debt take all of it while owed
       this.pips(c, sx, sy + 11, v, max, ramp, t, share);
-      // the tutorial just gave you this element: its socket flashes in its colour
-      const fresh = w.tut || w.battery || w.inf ? t - this.unlockAt[id] : 9;
+      // a chapter just gave you this element: its socket flashes in its colour
+      const fresh = w.battery || w.inf ? t - this.unlockAt[id] : 9;
       if (fresh >= 0 && fresh < 1.2 && Math.floor(fresh * 8) % 2 === 0) {
         X.rect(c, sx - 1, sy - 1, SLOT, 1, ramp[1]); X.rect(c, sx - 1, sy + RH - 1, SLOT, 1, ramp[1]);
         X.rect(c, sx - 1, sy - 1, 1, RH, ramp[1]); X.rect(c, sx + SLOT - 2, sy - 1, 1, RH, ramp[1]);

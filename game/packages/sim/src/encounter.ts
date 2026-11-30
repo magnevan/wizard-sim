@@ -27,8 +27,8 @@ export interface Step {
   readonly pause?: number;
   /**
    * Count the step cleared with this many of its enemies still standing (all of them out of the slots): the next group
-   * comes while the last of this one is still fighting, so there's no lull to wait through (the user, 2026-11-14: the
-   * battery had "too much waiting for the next wave", and it hurt the realism). Only between a list's or loop's own
+   * comes while the last of this one is still fighting, so there's no lull to wait through.
+   * Only between a list's or loop's own
    * groups: the step after still waits for a clean field. Default 0.
    */
   readonly overlap?: number;
@@ -110,9 +110,6 @@ function nextOf(script: Script, s: number): number {
   if (k < 0) throw new Error(`encounter: no step "${id}"`);
   return k;
 }
-
-/** The step the script is on (its index). */
-export const stepOf = (w: World, script: Script): number => w.enc.state[(script.slots ?? DEFAULT_SLOTS).step];
 
 /**
  * Move to step `s` (by index): its list starts at the top, its enter hook runs, and its first group opens (unless

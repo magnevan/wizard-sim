@@ -1,10 +1,10 @@
 /**
- * Water's casts in 3D, first pass (round water-2), from the user's picks on Codex's sheets (docs/reference/spell-concepts/
- * water/) and Magicka 2's Water spray and nova (the user's clip, 2026-11-29, studied in .reference/magicka-study/water/:
- * a fast ring of white foam and spray bursting out, then a translucent bluish wet patch that lingers). The spray is
+ * Water's casts in 3D, a first pass built to Codex's sheets (docs/reference/spell-concepts/water/; the picks below are
+ * their panels) and Magicka 2's Water nova (a fast ring of white foam and spray bursting out, then a translucent bluish
+ * wet patch that lingers). The spray is
  * fire.ts's FireSpray with element 'water'. This file draws the rest:
  *
- * - **The Splash ring** (Area; the user: "Probably 5... maybe 4", the spray ring): a low wall of foam thrown out under
+ * - **The Splash ring** (Area; pick 5, the spray ring): a low wall of foam thrown out under
  *   drag, its top torn into spray, fading as it slows (it never halts at an edge), white beads of water flung out with
  *   it and falling, and the floor it crossed left dark and wet with an aqua sheen that dries from its edge.
  * - **The Water burst** (Shift+LMB): the same cut to the aimed fan.
@@ -102,7 +102,7 @@ vec4 decal(vec3 wp) {
 }`;
 
 /**
- * Puddles (the user's pick on water-1: shallow aqua water lying in the low spots, drying with a damp ring): the floor's
+ * Puddles (shallow aqua water lying in the low spots, drying with a damp ring): the floor's
  * water cells (SurfGrid's alpha), sampled linear filtered so neighbouring cells melt into one round-edged shape, their
  * edge broken by noise; clear aqua water with a pale rim and a slow ripple, a dark damp margin round it as it dries.
  */
@@ -292,7 +292,7 @@ export class WaterFx {
     // the bubble over the head, dropping
     if (douse && a < t0 + 0.02 && bi < this.balls.length) {
       const m = this.balls[bi++], q = Math.min(1, a / t0);
-      // above the head (the hat's tip is about 2.1 u up), dropping onto it (round water-2: "should start above your head not inside it")
+      // above the head (the hat's tip is about 2.1 u up), dropping onto it
       m.position.set(cx, g + 3.3 - 0.75 * q * q, cy); m.scale.set(0.5, 0.5 * (1 - 0.2 * q), 0.5); m.visible = true;
       this.ballU.uFade.value = Math.min(1, a / 0.05);
     }
@@ -329,7 +329,7 @@ export class WaterFx {
       const fade = Math.min(1, z.life[k] / 30);
       s.group.visible = true;
       s.F.uFace.value = 0; s.F.uHalf.value = Math.PI;
-      // the veil kept faint and low, so the rain reads inside the column rather than at its border (round water-2)
+      // the veil kept faint and low, so the rain reads inside the column rather than at its border
       s.S.uFade.value = 0.4 * fade; s.S.uClock.value = t; s.S.uMist.value = 1;
       s.foam.mesh.visible = true;
       s.foam.place(x, y, r, 1.6, 0, this.heightAt);

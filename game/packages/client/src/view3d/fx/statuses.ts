@@ -1,10 +1,8 @@
 /**
- * What hangs off a body with a status: the 3D port of the pixel game's status pass (art/vfx.ts `statuses`, the shapes
- * in art/kit.ts burningFx, chilled, iceGlints, shockSparks, drips). The study (docs/explorations/2026-11-25-spell-
- * effects-study.md) found half of each pixel spell's effect is on the bodies it reaches; the models showed only a tint.
+ * What hangs off a body with a status: half of a spell's effect is on the bodies it reaches
+ * (docs/explorations/2026-11-25-spell-effects-study.md).
  *
- * - Burning: the burning gas of the Fire wave and patch clinging to the body (fx/body-burn.ts; the pixel port's licks,
- *   teardrop sprites re-rolled 14 times a second, read as sprites beside it), and embers peeling off and rising; an
+ * - Burning: the burning gas of the Fire wave and patch clinging to the body (fx/body-burn.ts), and embers peeling off and rising; an
  *   orange light on the body.
  * - Chilled: white glints twinkling on the body (more as the chill builds) and cold breath sinking off the head.
  * - Frozen: slower, bigger glints on the ice; a pale light.
@@ -23,7 +21,7 @@ import { BodyFrost } from './body-frost';
 import { type SpellLights } from './lights';
 import { bodyHeight } from '../hud-marks';
 
-/** Bodies with a status drawn at once (the rest wait; the pixel game draws all, but a screen rarely has more). */
+/** Bodies with a status drawn at once (the rest wait; a screen rarely has more). */
 const MAX = 40;
 
 const COMMON = /* glsl */ `
@@ -64,7 +62,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(fireRamp(col.x) * 1.1 * m, m * 0.85) * col.w;
 }`;
 
-/** Glints: twinkles on a chilled body (kit.ts chilled), slower and bigger on a frozen one (iceGlints). */
+/** Glints: twinkles on a chilled body, slower and bigger on a frozen one. */
 const GLINTS = (per: number) => /* glsl */ `
 ${COMMON}
 Particle emitParticle(float slot, float back) {
@@ -93,7 +91,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * a, a * 0.5);
 }`;
 
-/** Cold breath: pale puffs sinking off a chilled body's head (kit.ts chilled, its mist). */
+/** Cold breath: pale puffs sinking off a chilled body's head. */
 const MIST = (per: number) => /* glsl */ `
 ${COMMON}
 Particle emitParticle(float slot, float back) {
@@ -123,7 +121,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(vec3(1.5, 1.75, 1.9), 1.0) * m * col.x;
 }`;
 
-/** Sparks crawling over a stunned body: re-rolled 20 times a second, none on every third frame (kit.ts shockSparks). */
+/** Sparks crawling over a stunned body: re-rolled 20 times a second, none on every third frame. */
 const SPARKS = (per: number) => /* glsl */ `
 ${COMMON}
 Particle emitParticle(float slot, float back) {
@@ -148,7 +146,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 }`;
 
 /**
- * Drips off a wet body (kit.ts drips; the Water pass, 2026-11-29): each beads on the body's surface, runs slowly down it,
+ * Drips off a wet body: each beads on the body's surface, runs slowly down it,
  * then lets go and falls to the ground. More of them the wetter the body (uS2.x, its soak 0..1).
  */
 const DRIPS = (per: number) => /* glsl */ `

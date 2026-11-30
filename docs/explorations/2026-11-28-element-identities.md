@@ -1,6 +1,6 @@
 # Element identities, and Shield and Sigil as casting styles (2026-11-28)
 
-A conversation between the user and Claude, started because the spell effects are being redrawn for 3D: a good moment to define what each element *is* in play, since that will decide what rune combinations do, and to change spells that don't fit. The result is written into [the elements page](../world/elements.md) (each element's "In play" answers the same five questions) and [casting-styles](../ideas/casting-styles.md). Decision: [Element identities](../decisions/README.md#2026-11-28-element-identities-shield-and-sigil-become-casting-styles-paid-in-concentration-and-bindings). Builds on the [spell pass](2026-11-27-spell-pass.md) of the day before.
+A conversation between the user and Claude, started because the spell effects are being redrawn for 3D: a good moment to define what each element *is* in play, since that will decide what rune combinations do, and to change spells that don't fit. The result is written into [the elements page](../world/elements.md) (each element's "In play" answers the same five questions) and [casting-styles](../ideas/casting-styles.md). Decision: [Element identities](../decisions/log.md#2026-11-28-element-identities-shield-and-sigil-become-casting-styles-paid-in-concentration-and-bindings). Builds on the [spell pass](2026-11-27-spell-pass.md) of the day before.
 
 ## The user's starting points
 

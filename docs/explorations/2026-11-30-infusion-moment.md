@@ -65,7 +65,7 @@ Questions: `r2-pick` which goes into the infirmary first, `r2-length` whether th
 ### Round 2: what the user said
 
 - "Looks pretty sweet." **`r2-pick` Combined** goes into the infirmary first.
-- The orbit should not "suddenly change direction once it gets close to you", and should already be entering in an orbit. Fixed the same day: the ball no longer flies in straight and then starts circling from a standstill. Both Orbit and Combined now follow one inward spiral (`inspiral`), which leaves heading in and curls into the circle as it closes.
+- The orbit should not "suddenly change direction once it gets close to you", and "it should be already entering at an orbit". Fixed the same day: the ball no longer flies in straight and then starts circling from a standstill. Both Orbit and Combined now follow one inward spiral (`inspiral`), which leaves heading in and curls into the circle as it closes.
 - `r2-length` fine. `r2-flavour` motes are enough: different motes per element can be tried, but colour alone is reasonably fine.
 - The sound is "terrible": the synthesised placeholders are out, and the infusion's sound is a later pass (the [sound direction](../presentation/sound.md)).
 
@@ -79,7 +79,7 @@ The user: drop the tether, build Combined, then its sound with ElevenLabs.
 
 ## Its sound, round 2 (2026-11-30)
 
-The user, in the Sound Lab's Infusion tab: the frills are Right (rise 1, spiral 3, land 2, rune 3); the charge "sounds like a voice saying wah!", and catch, charge and release should be one cohesive sound, "the most important part of the animation". Six takes of one core sound, from the catch through the level-up (`tools/sfx/infusion-2.json`), each placed with its climax on the release (`tools/sfx/hit-time.py`). Take 2 is Right, "the only one that has the burst", but the wizard floated for a while before it started; so the hold was fitted to it: the release now comes 1.08 s after the catch (it was 1.54 s), and everything after moved 0.46 s earlier (`client/src/infusion-beats.ts`).
+The user, in the Sound Lab's Infusion tab: the frills are Right (rise 1, spiral 3, land 2, rune 3); the charge "sounds like a voice saying wah!", and catch, charge and release should be one cohesive sound, "the most important part of the animation". Six takes of one core sound, from the catch through the level-up (`tools/sfx/infusion-2.json`), each placed with its climax on the release (`tools/sfx/hit-time.py`). Take 2 is Right, "the only one that has the burst", but "the wizard floats for a while before the sound starts"; so the hold was fitted to it: the release now comes 1.08 s after the catch (it was 1.54 s), and everything after moved 0.46 s earlier (`client/src/infusion-beats.ts`).
 
 ## Next
 

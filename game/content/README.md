@@ -27,14 +27,11 @@ content/
   maps/
     world.ldtk             the LDtk project: layer and entity definitions, the list of levels
     world/Sanctum.ldtkl    one file per level ("Save levels to separate files")
-    world/Arena.ldtkl
     world/Survive.ldtkl
-    world/Tutorial.ldtkl   the tutorial's chamber (its per-beat layouts are still code: sim/src/tutorial-data.ts)
-    world/Academy.ldtkl    the mock room for judging art (#academy)
-    world/Battery.ldtkl    the opening's first job, an outdoor area (#battery); written by tools/segments/01-opening/battery-level.py
-    world/Yard.ldtkl       the opening's drill yard in a corner of the academy (#yard); written from plan D by tools/place-plans/to_ldtk.py yard-d,
+    world/Battery.ldtkl    the opening's first job, an outdoor area (sim only); written by tools/segments/01-opening/battery-level.py
+    world/Yard.ldtkl       the opening's drill yard in a corner of the academy (sim only); written from plan D by tools/place-plans/to_ldtk.py yard-d,
                            which also writes its stations' Markers (the spec's MARKERS); yard-level.py is superseded
-    world/Terraces.ldtkl   the test room for height tiers (#terraces); written by packages/content/src/terraces-level.mjs
+    world/Terraces.ldtkl   the test room for height tiers (sim only); written by packages/content/src/terraces-level.mjs
   assets/props/<id>/       the asset registry: meta.json and images, below
   generated/               every raw image bought from an AI tool (its README). Never edited; look here before any call
   generated/rooms/         the rooms exported from kit scenes (tools/kit/room.py), committed: above
@@ -77,7 +74,7 @@ What the ground is, one value per cell.
 | 1 | rock | `#74786C` | static rock that never breaks: walls block walking, shots and sight. The build traces the outline of every painted area into wall segments (merged into the longest straight runs; none along the room's edge, which already stops everything). |
 | 2 | void | `#101014` | outside the room's outline: it blocks like rock (its outline is traced the same way, and rock against void needs no wall) and is meant to be drawn as nothing, so a room can be any shape, not only a rectangle. Painted cells print as `_`. |
 
-Only values the game understands are defined. Pits, water and the like come when the sim has them (the tutorial's pit is still code).
+Only values the game understands are defined. Pits, water and the like come when the sim has them.
 
 ### Height (IntGrid)
 
@@ -97,7 +94,7 @@ Edit it in LDtk, or as text with `npm run content -- height <level>` and `--writ
 |---|---|---|
 | **PlayerStart** | `seat` (0–3) | Where a seat's wizard appears when it joins. Every room needs all four seats. |
 | **Dummy** | | A practice dummy standing when the room starts (the Sanctum's three). |
-| **Portal** | `x`, `y` (optional, world units) | A spot where an enemy portal can open. The Arena's and Survive's wave directors pick the spots farthest from the wizards; **ties go to the one earlier in the layer's list**, so order matters a little. Leave `x`/`y` empty: they are for spots that aren't on the pixel grid (the Arena's ring was computed, so its spots carry exact values). After moving such a portal in LDtk, clear its `x`/`y`: the check fails while they are more than a pixel from where it stands. A room with no portals borrows the Arena's when the tuning panel starts waves in it. |
+| **Portal** | `x`, `y` (optional, world units) | A spot where an enemy portal can open. The wave director picks the spots farthest from the wizards; **ties go to the one earlier in the layer's list**, so order matters a little. Leave `x`/`y` empty: they are for spots that aren't on the pixel grid (a computed ring would carry exact values). After moving such a portal in LDtk, clear its `x`/`y`: the check fails while they are more than a pixel from where it stands. A room with no portals uses a default ring round a 24 x 16 floor (`DEFAULT_PORTALS` in `sim/src/waves.ts`, the old Arena's) when the tuning panel starts waves in it. |
 | **Altar** | | Survive: where the power-up altars rise between waves. None, or exactly three: left, middle, right in list order. |
 | **Rock** | `x1`, `y1`, `x2`, `y2` (world units) | A free rock wall segment, for walls that don't follow the grid (Survive's diagonal funnels, its cut keep corners). The fields are what the game reads; the box LDtk draws only shows roughly where it is (its bounding box). Edit the numbers in the entity's panel. For grid-aligned walls, paint Terrain rock instead. |
 | **Prop** | `asset` (an id in `assets/props`), `blocks`, `tag` (optional) | Furniture or decoration. It's drawn at the entity's spot: the middle of its footprint on the ground. If `blocks` is on, its footprint stops bodies and shots like rock (and draws no wall). A `tag` gives it a part in the game, and code finds it by tag, never by its art: the battery's `tower`, `circle`, `stakes` and `well` (`tools/segments/01-opening/battery-level.py` writes them). Without a tag it's scenery. |
@@ -133,13 +130,13 @@ Static rock (Rock entities, traced outlines and blocking props) is the room's te
 
 To add a prop: put a folder here (`tools/art-trial/props.py` and `variants.py` write these), place a Prop in LDtk, and build. Art direction, how sets are made and variants: `tools/art-trial/README.md`.
 
-The room's id is the level's name with a lower-case first letter (`Survive` → `survive`). The game's code names `sanctum`, `arena`, `survive`, `tutorial` and `academy`, so don't rename those. A new level becomes a new room in the sim automatically; to play it, add a scenario in `packages/client/src/scenarios.ts`.
+The room's id is the level's name with a lower-case first letter (`Survive` → `survive`). The game's code names every room in `SIM.rooms` (`packages/content/src/check.mjs`), so don't rename those. A new level becomes a new room in the sim automatically; to play it, add a scenario in `packages/client/src/scenarios.ts`.
 
 ## What content:check checks
 
 1. The project and every level file against LDtk's official JSON schema (1.5.3), and the pinned version.
 2. References: every layer, entity and field instance has its definition, IntGrid values are defined, level files exist and match the project's list, iids are unique, entity-reference fields (none yet) point at real entities.
-3. The rooms compile: known entities only, every painted tier has a height in `tierMetres`, every stair joins two heights, all four seats' starts, three altars or none, at least four portals in the Arena and Survive.
+3. The rooms compile: known entities only, every painted tier has a height in `tierMetres`, every stair joins two heights, all four seats' starts, three altars or none, at least four portals in Survive.
 4. Placement: every start, dummy, portal and altar is inside the room, not on painted rock or void and at least 0.7 u from any rock wall or blocking prop, and **reachable on foot from seat 0's start**, as is every Marker whose id starts with `gate-`, on the enemies' pathfinding grid (rock widened as `nav.ts` widens it). Every prop is inside the room.
 5. `packages/sim/src/rooms.gen.ts` is what the maps compile to, and each kit scene's room file was exported from its scene as it is now (its `sceneHash`). Scene rooms get checks 3 and 4 too (four starts, placement, every `gate-*` marker reachable from seat 0).
 6. The asset registry: every Prop names an asset that exists; every `meta.json` is whole; its images exist and none are left out; a generated image names a raw file that exists.

@@ -230,7 +230,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
 }
 
 /**
- * Your orbit is one device (spell audit, 2026-11-11, the user: stacked orbitals bound runes "in a weird way"): every orbital
+ * Your orbit is one device: every orbital
  * cast adds its orbs to your ring, and the whole ring binds one Sigil rune (boundSigil). Past orbitMax orbs, the oldest go.
  */
 function trimOrbit(w: World, src: number, keep: number): void {
@@ -285,7 +285,7 @@ export function doubleRepeat(w: World, src: number, spec: SpellSpec, tx: number,
 }
 
 /**
- * Dismissing creations (the user's design, 2026-11-04). Your Sigil runes are how many creations you
+ * Dismissing creations. Your Sigil runes are how many creations you
  * can keep; each one holds a rune while it stands.
  *   Double-tap Sigil (Sigil cancels Sigil) while the cursor is on one of yours: that one goes, and
  *   its rune comes back to you. On yourself: your wand or weapon, aura and motes go.
@@ -454,9 +454,9 @@ export function tickStructures(w: World): void {
     els[EL.shield - 1] = 0;
     if (ty === WALL.rock) { els[EL.earth - 1] = 0; if (!els.some((n) => n > 0)) continue; }
     const heal = els[EL.life - 1] > 0;
-    // A wizard's coated force field (spell audit, 2026-11-11): its harm bites only the other side pressing on it or battering
+    // A wizard's coated force field: its harm bites only the other side pressing on it or battering
     // it, and its Life heals only its own team, as they pass through or stand against it. (A curtain of the place, the
-    // battery's gate fire, still burns whoever crosses it.)
+    // battery's gate fire, burns whoever crosses it.)
     const field = ty === WALL.curtain && wl.owner[k] >= 0;
     const harm = els.slice(); harm[EL.life - 1] = 0;
     const harmful = harm.some((n) => n > 0);
@@ -550,7 +550,7 @@ export function tickStructures(w: World): void {
         const d = type === DEVICE.glyph ? len(b.x[i] - dv.x[k], b.y[i] - dv.y[k]) : segDist(b.x[i], b.y[i], dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0];
         if (d > glyphRadiusOf(w, owner) + b.r[i]) continue;
         const spec = deviceSpell(w, k, 'place');
-        // a glyph is the Place spell at glyphPower: the trap earns a little for its delay and its bound rune (spell audit, 2026-11-11)
+        // a glyph is the Place spell at glyphPower: the trap earns a little for its delay and its bound rune
         if (type === DEVICE.glyph) fireSpell(w, owner, spec, 0, dv.x[k], dv.y[k], 0, { ox: dv.x[k], oy: dv.y[k], scale: STRUCT.glyphPower });
         else for (let f = 0; f <= 2; f++) { const px = dv.x[k] + (dv.x2[k] - dv.x[k]) * f / 2, py = dv.y[k] + (dv.y2[k] - dv.y[k]) * f / 2; fireSpell(w, owner, spec, 0, px, py, 0, { ox: px, oy: py, scale: STRUCT.glyphPower }); }
         burstEvent(w, owner, dv.x[k], dv.y[k], glyphRadiusOf(w, owner) * 1.5, dv.look[k]);
@@ -568,8 +568,7 @@ export function tickStructures(w: World): void {
         const spec = deviceSpell(w, k, 'force');
         const p = payloadOf(spec);
         const dx = b.x[target] - ox, dy = b.y[target] - oy, d = len(dx, dy) || 1;
-        // all the orbs one cast made strike orbitPower x its spell between them, a spray element's with its one-shot blast (spell
-        // audit, 2026-11-11: each orb used to carry the whole spell at up to 1.2, so extra runes counted twice)
+        // all the orbs one cast made strike orbitPower x its spell between them, a spray element's with its one-shot blast
         let made = 0; for (let e = 0; e < N_EL; e++) if (e !== EL.sigil - 1) made += dv.els[k * N_EL + e];
         hit(w, target, p, hitOpts(p, owner, (STRUCT.orbitPower * oneShotBlast(spec)) / Math.max(1, made), dx / d, dy / d));
         // text: tells the sound an orb's strike from a turret's arc (events aren't in the state hash)
@@ -643,7 +642,7 @@ export const sigilCap = (w: World, seat: number): number => runeMax(w, seat, EL.
 export const poolCap = (w: World, seat: number, id: number): number => Math.max(0, (id === EL.sigil ? sigilCap(w, seat) : runeMax(w, seat, id)) - queuedOf(w, seat, id));
 
 /**
- * Runes of element `id` held in seat's queue: they don't regenerate until cast (the user, 2026-11-11: a queue can't be used
+ * Runes of element `id` held in seat's queue: they don't regenerate until cast (a queue can't be used
  * to hold more runes than the pool). Ice holds a Water and a Cold.
  */
 export function queuedOf(w: World, seat: number, id: number): number {
@@ -682,6 +681,6 @@ function fireArc(w: World, owner: number, spec: SpellSpec, ox: number, oy: numbe
   const b = w.bodies, p = payloadOf(spec);
   const dx = b.x[target] - ox, dy = b.y[target] - oy, d = len(dx, dy) || 1;
   w.events.push({ tick: w.clock[0], kind: 'zap', who: owner, x: ox, y: oy, x2: b.x[target], y2: b.y[target], look: spec.look });
-  hit(w, target, p, hitOpts(p, owner, spec.heal ? SHAPES.chainHealPower : SHAPES.arcPower, dx / d, dy / d)); // your own arc's power (spell audit, 2026-11-11: it was 0.7, 3.6x yours a rune)
+  hit(w, target, p, hitOpts(p, owner, spec.heal ? SHAPES.chainHealPower : SHAPES.arcPower, dx / d, dy / d)); // your own arc's power
 }
 

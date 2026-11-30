@@ -94,7 +94,11 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKBranches: [1, { min: 0, max: 3, help: 'branches off the arc (by runes)' }],
   uKTendrils: [0, { min: 0, max: 3, help: 'tendrils to the floor (arc at 3+ runes)' }],
   uKBend: [1, { min: 0, max: 2.5, help: 'how far a bolt wanders off the straight line (its big bends)' }],
-  uKStrands: [0.5, { min: 0, max: 3, help: 'a thin parallel strand splitting off a bolt and rejoining it further on (by chance, likelier with runes)' }],
+  uKSplit: [1, { min: 0, max: 2, help: 'held arc: chance a bolt splits into two strands that rejoin (likelier, sometimes twice, with runes)' }],
+  uKTwin: [1, { min: 0, max: 2.5, help: 'held arc: chance of a second streak running beside the bolt (more of them with runes)' }],
+  uKHaze: [0.35, { min: 0, max: 1.5, help: 'ionised air: brightness of the violet haze left along a bolt\'s path' }],
+  uKHazeLife: [0.7, { min: 0.05, max: 3, step: 0.05, help: 'ionised air: seconds the haze and filaments last' }],
+  uKFilaments: [1, { min: 0, max: 2, help: 'ionised air: how often hair-thin filaments hang in the air round a hit' }],
   uKJitter: [0.8, { min: 0, max: 1, help: 'held casts: how unevenly bolts fire (0: a steady beat); Discharge and the fork: how staggered their bolts are' }],
   uKGaps: [0.05, { min: 0, max: 0.8, help: 'held casts: share of beats that fire nothing' }],
   uKVary: [0.35, { min: 0, max: 0.9, help: 'how much one bolt is dimmer than another' }],
@@ -188,10 +192,12 @@ function firstBorn(from: number, rate: number): number {
 const VERT = /* glsl */ `
 ${K.glsl}
 in vec3 aA, aB; in vec2 aC, aS;
-out float vAlong, vAcross, vLen, vHalf, vI, vViewZ;
+out float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
 void main() {
   vec3 d = aB - aA; float len = length(d); vec3 dir = len > 1e-5 ? d / len : vec3(1.0, 0.0, 0.0);
-  float half_ = aS.x * uKWidth, H = half_ * 4.0 * uKSpread;
+  // a negative width is haze (ionised air): its own soft band, no core, no glow spread
+  vHz = aS.x < 0.0 ? 1.0 : 0.0;
+  float half_ = vHz > 0.5 ? -aS.x : aS.x * uKWidth, H = vHz > 0.5 ? half_ : half_ * 4.0 * uKSpread;
   float along = mix(-H, len + H, aC.x);
   vec3 p = aA + dir * along;
   vec3 side = cross(dir, normalize(cameraPosition - p)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0);
@@ -204,9 +210,20 @@ const FRAG = /* glsl */ `
 #include <packing>
 uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar; uniform vec3 uGlow;
 ${K.glsl}
-in float vAlong, vAcross, vLen, vHalf, vI, vViewZ;
+in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
 out vec4 fxColor;
 void main() {
+  if (vHz > 0.5) {
+    // haze: a soft violet band that is brightest on the path and gone at its edge (no square, no beads)
+    if (vLen > 1e-4 && vAlong > vLen) discard;
+    float o = vAlong < 0.0 ? -vAlong : 0.0, s = length(vec2(vAcross, o)) / vHalf;
+    float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
+    vec3 hc = uGlow * 0.5 * m * vI;
+    if (hc.r + hc.g + hc.b < 0.003) discard;
+    float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+    fxColor = vec4(hc * clamp((sc + vViewZ) / 0.4, 0.0, 1.0), 0.0);
+    return;
+  }
   // distance to the segment (round caps), in core half-widths
   // only the start of a piece is rounded; its end is cut square under the next piece's start, so with additive blending
   // the joints aren't lit twice (a dot alone, len 0, keeps both caps)
@@ -354,12 +371,15 @@ export class LightningFx {
         const ax = r.fromStaff ? r.x + Math.cos(ang) * 0.6 : r.x, ay = r.fromStaff ? r.y + Math.sin(ang) * 0.6 : r.y;
         const a: V3 = [ax, g(r.x, r.y) + (r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
+        // each bolt leaves the staff and lands on the body at its own spot; a chain hop meets each body at one steady point,
+        // so the links join up (Codex, round 3)
+        const ends = (seed: number): [V3, V3] => {
+          const sp = K.k.uKSpot.v, j = (o: number): number => (hash(seed + o) - 0.5) * sp, s1 = r.fromStaff ? 1 : 0;
+          return [[a[0] + j(1) * 0.16 * s1, a[1] + j(2) * 0.16 * s1, a[2] + j(3) * 0.16 * s1], [b[0] + j(4) * 0.5 * s1, b[1] + j(5) * 0.7 * s1, b[2] + j(6) * 0.5 * s1]];
+        };
+        const hazeLife = K.k.uKHazeLife.v;
         const one = (seed: number, k: number): void => {
-          // each bolt leaves the staff and lands on the body at its own spot
-          const sp = K.k.uKSpot.v, j = (o: number): number => (hash(seed + o) - 0.5) * sp;
-          // a chain hop meets each body at one steady point, so the links join up (Codex, round 3)
-          const s1 = r.fromStaff ? 1 : 0;
-          const a1: V3 = [a[0] + j(1) * 0.16 * s1, a[1] + j(2) * 0.16 * s1, a[2] + j(3) * 0.16 * s1], b1: V3 = [b[0] + j(4) * 0.5 * s1, b[1] + j(5) * 0.7 * s1, b[2] + j(6) * 0.5 * s1];
+          const [a1, b1] = ends(seed);
           // a hop between bodies is plainer than the bolt from the staff (the user: "very busy between creatures where there is a chain")
           if (r.fromStaff) { this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan'); this.sparks(surface(b1, a1), seed, k); }
           else this.link(a1, b1, r.n, seed, k * K.k.uKChain.v, r.link ?? 1);
@@ -370,13 +390,21 @@ export class LightningFx {
           // this connection's next zap takes over once it has come (Codex, round 3: after release, the last bolt fades its full length)
           const later = this.recs.some((q) => q.kind === 'chan' && q.seed === r.seed && q.tick > r.tick && t >= firstBorn(q.tick / 60, rate));
           if (!later) volley(t, t0, t0 + L.hop, rate, fade, (_b, n, k) => one(r.seed * 1.7 + n * 7.31, k), true);
+          // the ionised air every recent bolt left along its own path, outliving it
+          volley(t, t0, t0 + L.hop, rate, hazeLife, (born, n) => { const sd = r.seed * 1.7 + n * 7.31, [a1, b1] = ends(sd); this.air(a1, b1, r.n, sd, t - born, true); });
         }
         else {
           // Discharge's and the fork's bolts go off a little apart, not on one frame
           const k = fadeOf(age - K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), snapFade) * (1 - K.k.uKVary.v * hash(r.seed * 3.7));
           if (k > 0) { one(r.seed * 1.7, k); if (r.fromStaff && age < 0.08) B.dot(a, 0.16, 1.2); }
+          const [a1, b1] = ends(r.seed * 1.7);
+          this.air(a1, b1, r.n, r.seed * 1.7, age - K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), true);
         }
-        if (lit > 0) lights?.add(b[0], b[1] + 0.2, b[2], 0xb8a8ff, 4 * lit, 5);
+        if (lit > 0) {
+          lights?.add(b[0], b[1] + 0.2, b[2], 0xb8a8ff, 4 * lit, 5);
+          // the floor under the arc lit cold violet (lightning-3 ionised 6)
+          if (r.fromStaff) lights?.add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0x9078ff, 2.5 * lit, 4);
+        }
       } else if (r.kind === 'strike') {
         const k = fadeOf(age, snapFade * 1.4, K.k.uKHold.v * 2), gy = g(r.x, r.y);
         if (k > 0) {
@@ -426,47 +454,95 @@ export class LightningFx {
   }
 
   /**
-   * One bolt from a to b: thin at one rune (a crisp chain), thicker with each more rune, with branches from two, and from
-   * three tendrils reaching down to the floor (the heavy current). Its shape is its seed's alone: it never moves.
+   * One bolt from a to b (round lightning-4, the user's picks on lightning-3: channel 1 or 4, Codex's 2 or 5, "The super
+   * uniform braids is not good... I was looking more for something where like occasionally the lightning was or split
+   * into two and recombine or there'd be like two parallel streaks of lightning sometimes"):
+   * - the main channel, a little wider with runes;
+   * - by chance, a **split**: the channel parts into two strands for a stretch (15 to 50 % of it) that rejoin, the second
+   *   nearly as bold as the first, each on its own kinks (`split`; likelier and sometimes twice with runes);
+   * - by chance, a **parallel streak**: a second bolt running beside the first for most of the way, a hand's width to an
+   *   arm's length off, a little dimmer (`twin`; more of them with runes: the bundle of strokes at three and four runes);
+   * - **forks** gathered toward the goblin end, spreading over it like roots (Codex's 5), one forking again from two runes;
+   * - tendrils to the floor (knob, off by default).
+   * Nothing here is regular: every split, streak and fork is rolled from the bolt's seed, so no two bolts match and none
+   * is braided. Its shape is its seed's alone: it never moves.
    */
   private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
-    const deco = 1;
     const B = this.bolts, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
-    const half = 0.035 + 0.012 * Math.min(n - 1, 4);   // a little wider with runes; the split and forks carry the rest
+    const half = 0.035 + 0.012 * Math.min(n - 1, 4);   // a little wider with runes; the splits and streaks carry the rest
     B.line(pts, half, 1.1 * k);
-    const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
-    // forks: one at one rune, two from three runes; each a few sharp pieces running outward for 15 to 30 % of the bolt,
-    // tapering from 45 % of its width to nothing, at half its brightness, no fork off a fork (Codex, round 1)
-    // a snapped bolt (the fork, Discharge) is one clean hit per target; forks and the split are the held arc's (Codex, round 3)
-    const forks = held ? Math.round((n >= 3 ? 2 : 1) * K.k.uKBranches.v) : 0;
+    if (!held) return;   // a snapped bolt (the fork, Discharge) is one clean hit per target (Codex, round 3)
+    const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, px = -dz / l, pz = dx / l, runes = Math.min(n, 4);
+    const at = (s: number): V3 => {   // the channel's point a share s along it
+      const f = s * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i, p = pts[i], q = pts[i + 1];
+      return [p[0] + (q[0] - p[0]) * r, p[1] + (q[1] - p[1]) * r, p[2] + (q[2] - p[2]) * r];
+    };
+    // a strand from share s0 to s1 of the channel, bowed `off` u to one side in the middle (its own kinks on top)
+    const strand = (s0: number, s1: number, off: number, h: number): V3[] => {
+      const A = at(s0), Bp = at(s1), sl = Math.hypot(Bp[0] - A[0], Bp[1] - A[1], Bp[2] - A[2]);
+      const sp = channel(A, Bp, h, Math.max(3, segsFor(sl, 3, 10)), 0.1 * K.k.uKJag.v);
+      return sp.map((p, i) => { const e = Math.sin(Math.PI * i / (sp.length - 1)) * off; return [p[0] + px * e, p[1], p[2] + pz * e] as V3; });
+    };
+    // splits
+    const pSplit = K.k.uKSplit.v * (0.45 + 0.15 * runes);
+    const splits = hash(seed + 31) < pSplit ? (hash(seed + 32) < pSplit * 0.35 * (runes - 1) ? 2 : 1) : 0;
+    for (let j = 0; j < splits; j++) {
+      const h = seed + j * 21.7 + 300, s0 = 0.08 + 0.55 * hash(h), s1 = Math.min(0.95, s0 + 0.15 + 0.35 * hash(h + 1));
+      const off = (hash(h + 2) < 0.5 ? -1 : 1) * (0.1 + 0.25 * hash(h + 3)) * Math.min(1, len * (s1 - s0) / 1.5);
+      B.line(strand(s0, s1, off, h), half * (0.65 + 0.3 * hash(h + 4)), (0.75 + 0.25 * hash(h + 5)) * k);
+    }
+    // parallel streaks
+    const tries = 1 + Math.max(0, runes - 2);
+    for (let j = 0; j < tries; j++) {
+      const h = seed + j * 17.3 + 700;
+      if (hash(h) >= K.k.uKTwin.v * (0.3 + 0.15 * runes)) continue;
+      const s0 = 0.03 + 0.25 * hash(h + 1), s1 = 0.75 + 0.22 * hash(h + 2), off = (hash(h + 3) < 0.5 ? -1 : 1) * (0.15 + 0.3 * hash(h + 4));
+      const sp = strand(s0, s1, off, h);
+      // it runs beside the channel the whole way, not bowed: the offset holds steady between its ends' first and last tenth
+      const flat = sp.map((p, i) => { const s = i / (sp.length - 1), e = (Math.min(1, s / 0.15, (1 - s) / 0.15) - Math.sin(Math.PI * s)) * off; return [p[0] + px * e, p[1], p[2] + pz * e] as V3; });
+      B.line(flat, half * (0.55 + 0.3 * hash(h + 5)), (0.55 + 0.35 * hash(h + 6)) * k);
+    }
+    // forks, gathered toward the goblin, the longer ones forking again
+    const forks = Math.round((1 + (runes >= 3 ? 1 : 0) + (runes >= 4 ? 1 : 0)) * K.k.uKBranches.v);
     for (let j = 0; j < forks; j++) {
-      const i = 1 + Math.floor((pts.length - 2) * (0.2 + 0.6 * hash(seed + j * 4.7))), p = pts[i], h = seed + j * 9.1 + 500;
-      const side = hash(h) < 0.5 ? -1 : 1, turn = side * (0.45 + 0.5 * hash(h + 1)), fl = len * (0.15 + 0.15 * hash(h + 2));
-      const c = Math.cos(turn), s = Math.sin(turn), ux = dx / l, uz = dz / l;
-      const q: V3 = [p[0] + (ux * c - uz * s) * fl, p[1] - fl * (0.1 + 0.25 * hash(h + 3)), p[2] + (ux * s + uz * c) * fl];
+      const h = seed + j * 9.1 + 500, s = 0.45 + 0.45 * hash(seed + j * 4.7), p = at(s);
+      const side = hash(h) < 0.5 ? -1 : 1, turn = side * (0.35 + 0.55 * hash(h + 1)), fl = Math.min(1.4, len * (0.12 + 0.15 * hash(h + 2)));
+      const c = Math.cos(turn), sn = Math.sin(turn), ux = dx / l, uz = dz / l;
+      const q: V3 = [p[0] + (ux * c - uz * sn) * fl, p[1] - fl * (0.15 + 0.3 * hash(h + 3)), p[2] + (ux * sn + uz * c) * fl];
       const fp = channel(p, q, h, 2 + Math.floor(hash(h + 4) * 2), 0.18 * K.k.uKJag.v);
-      for (let m = 0; m < fp.length - 1; m++) B.seg(fp[m], fp[m + 1], half * 0.45 * (1 - m / (fp.length - 1)) + 0.004, 0.55 * k * k);   // forks fade before the channel
-    }
-    // the split: from three runes, a thin strand leaving the channel about a third along and rejoining about two thirds
-    // along, following it a little to one side (Codex, round 2; the anatomy sheet's panel 6)
-    const strands = held && n >= 3 ? Math.round(2 * K.k.uKStrands.v * deco) : 0;
-    for (let j = 0; j < strands; j++) {
-      const h = seed + j * 21.7 + 300, N = pts.length - 1;
-      const i0 = Math.floor(N * (0.25 + 0.1 * hash(h))), i1 = Math.floor(N * (0.65 + 0.1 * hash(h + 1)));
-      if (i1 - i0 < 2) continue;
-      const side = (j % 2 ? -1 : 1) * (hash(h + 2) < 0.5 ? -1 : 1), px = -dz / l, pz = dx / l;
-      const sp: V3[] = [];
-      for (let i = i0; i <= i1; i++) {
-        const s = (i - i0) / (i1 - i0), o = side * 0.1 * len * Math.sin(Math.PI * s) * (0.8 + 0.4 * hash(h + i)), p = pts[i];
-        sp.push([p[0] + px * o, p[1] + (hash(h + i + 0.5) - 0.5) * 0.08, p[2] + pz * o]);
+      for (let m = 0; m < fp.length - 1; m++) B.seg(fp[m], fp[m + 1], half * 0.5 * (1 - m / (fp.length - 1)) + 0.004, 0.6 * k * k);   // forks fade before the channel
+      if (runes >= 2 && fl > 0.6 && fp.length > 2) {
+        const m0 = fp[1], t2 = turn - side * (0.6 + 0.4 * hash(h + 6)), f2 = fl * 0.5, c2 = Math.cos(t2), s2 = Math.sin(t2);
+        const q2: V3 = [m0[0] + (ux * c2 - uz * s2) * f2, m0[1] - f2 * 0.3, m0[2] + (ux * s2 + uz * c2) * f2];
+        B.line(channel(m0, q2, h + 13, 2, 0.2 * K.k.uKJag.v), half * 0.25, 0.45 * k * k);
       }
-      B.line(sp, half * 0.4, 0.65 * k);
     }
-    const tendrils = n >= 3 && held ? Math.round((n - 1) * K.k.uKTendrils.v * deco) : 0;
+    const tendrils = n >= 3 ? Math.round((n - 1) * K.k.uKTendrils.v) : 0;
     for (let j = 0; j < tendrils; j++) {   // tendrils to the floor
       const i = 1 + Math.floor((pts.length - 2) * hash(seed + j * 6.3 + 50)), p = pts[i], h = seed + j * 13.7 + 50;
       const q: V3 = [p[0] + (hash(h) - 0.5) * 1.6, this.heightAt(p[0], p[2]) + 0.02, p[2] + (hash(h + 1) - 0.5) * 1.6];
       B.line(jt(p, q, h, 0.28), half * 0.35, 0.7 * k);
+    }
+  }
+
+  /**
+   * Ionised air where a bolt has been (the user's pick, lightning-3 ionised 1, 5 and 6): a soft violet haze along the
+   * bolt's path that outlives the bolt (`haze`, `hazeLife`), and after some hits a few hair-thin filaments hanging in the
+   * air round what was hit, drifting up and fading. `age` is seconds since the bolt fired.
+   */
+  private air(a: V3, b: V3, n: number, seed: number, age: number, hit: boolean): void {
+    const life = K.k.uKHazeLife.v;
+    if (age < 0 || age >= life) return;
+    const f = 1 - age / life, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
+    // the haze: the same path, wide and soft (a negative width draws haze, not a bolt: the shader's vHz)
+    this.bolts.line(pts, -(0.22 + 0.04 * Math.min(n, 4)), K.k.uKHaze.v * f * f * Math.min(1, age / 0.05 + 0.3));
+    if (!hit || hash(seed * 0.71) > 0.45 * K.k.uKFilaments.v) return;
+    for (let j = 0; j < 2; j++) {
+      const h = seed * 1.9 + j * 31.1, th = hash(h) * Math.PI * 2, r = 0.25 + 0.35 * hash(h + 1);
+      const p: V3 = [b[0] + Math.cos(th) * r, b[1] + (hash(h + 2) - 0.3) * 0.6 + age * 0.35, b[2] + Math.sin(th) * r];
+      const q: V3 = [p[0] + (hash(h + 3) - 0.5) * 0.4, p[1] + 0.1 + 0.2 * hash(h + 4), p[2] + (hash(h + 5) - 0.5) * 0.4];
+      this.bolts.line(channel(p, q, h + Math.floor(age * 12), 3, 0.35), 0.008, 0.9 * f);   // twitching: a new kink pattern 12 times a second
     }
   }
 

@@ -273,7 +273,7 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
   return { name: `hit:${el ?? 'plain'}`, layers, wet: 0 };
 }
 
-/** A heal's tick on a body: Life's kit, where it has one (the old chime was "awful", 2026-11-14). */
+/** A heal's tick on a body: Life's kit, where it has one. */
 export function composeHeal(rand: Rand = Math.random): Plan {
   const k = kitOf('life')?.tick;
   return k?.length ? kitPlan('kit:tick', k, rand) : one('heal', pick(ELEMENTS.life.hit, rand), 0.42, 1.25, 0.04);
@@ -415,7 +415,7 @@ const springPlan = (): Plan => ({ name: 'zone:spring', wet: 0, layers: [{ clip: 
 export const composeSparkField = (): Plan => ({ name: 'zone:spark', wet: 0, layers: [{ clip: 'y-buzz', gain: 0.4, rate: 1.2, at: 0, attack: 0.1, hold: 0, release: 0.2, loop: true }] });
 
 /**
- * The battery's well overloading (the user, 2026-11-14: the overload should sound as it builds, then burst). A drone that
+ * The battery's well overloading, heard as it builds before the burst. A drone that
  * climbs a step at each `stage` 0..3 of the overload: an electric buzz over a low rushing hum, a crackle joining from
  * stage 2. Each stage is its own loop, so moving up a stage crossfades into a higher, louder one.
  */
@@ -428,19 +428,17 @@ export const composeWellOverload = (stage: number): Plan => ({
   ],
 });
 
-/** The well bursting as it gives out: a deep boom, a thunder crack and arcs snapping off. */
 /**
  * The infusion's generated takes, beat by number of takes (dev server only: audio/infusion-clips.ts loads them from
- * .reference). The frills are tools/sfx/infusion-1.json; `core` (tools/sfx/infusion-2.json, 2026-11-30) is one sound from
- * the catch to the level-up and its ring-out, in place of round 1's charge and release (the user: the charge sounded like a
- * voice, and catch, charge and release should be one cohesive sound, "the most important part of the animation").
+ * .reference). The frills are tools/sfx/infusion-1.json; `core` (tools/sfx/infusion-2.json) is one sound from
+ * the catch to the level-up and its ring-out (docs/explorations/2026-11-30-infusion-moment.md).
  */
 export const INFUSION_CLIPS: readonly (readonly [string, number])[] = [['rise', 3], ['spiral', 3], ['core', 6], ['land', 2], ['rune', 3]];
 
 /** Where each core take's climax is (s into the clip, tools/sfx/hit-time.py's peak): it's placed on the release. */
 const CORE_PEAK = [1.39, 1.08, 0.52, 0.45, 1.53, 1.36];
 
-/** The takes the user marked Right in the Sound Lab (2026-11-30): core take 2, the one with a real burst (the hold is fitted to it: infusion-beats.ts). */
+/** The settled takes (docs/explorations/2026-11-30-infusion-moment.md); the hold is fitted to core take 2's burst (infusion-beats.ts). */
 const INFUSION_SETTLED: Readonly<Record<string, number>> = { rise: 1, spiral: 3, core: 2, land: 2, rune: 3 };
 
 /**
@@ -492,6 +490,7 @@ export function setInfusionTakes(spec: string | null): void {
 /** The takes the last infusion played ("rise 2 · spiral 2 · ..."), for the caption on screen. */
 export const lastInfusionTakes = (): string => lastInfusion;
 
+/** The well bursting as it gives out: a deep boom, a thunder crack and arcs snapping off. */
 export const composeWellBurst = (): Plan => many('well:burst', 0.25, ['boom-2', 1, 0.8], ['y-sub', 0.9], ['thunder-crack', 0.7, 1, 0.02], ['y-zap-1', 0.6, 0.8, 0.05], ['y-zap-3', 0.5, 0.7, 0.14]);
 export const composeBurning = (): Plan => { const k = kitOf('fire')?.status; return k ? kitPlan('kit:burn', k, Math.random) : burningPlan(); };
 const burningPlan = (): Plan => ({ name: 'burn', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.5, rate: 1.1, at: 0, attack: 0.15, hold: 0, release: 0.25, loop: true }] });

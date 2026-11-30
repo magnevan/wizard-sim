@@ -96,7 +96,8 @@ export class AudioEngine {
   /**
    * A long bed under everything: the room's music or its ambience. A new one crossfades over the old over `fade` s; null fades
    * it out. Ambience is decoded and looped without a gap on the effects bus; music streams from a media element on the music bus
-   * (it's minutes long). Nothing calls it since the Atmosphere Lab went with the pixel game (git history: audio/atmos.ts).
+   * (it's minutes long).
+   * hack: #38 nothing calls it: the 3D rooms play no bed yet.
    */
   bed(slot: BedSlot, url: string | null, gain = 1, fade = 2): void {
     const t = this.ctx.currentTime, old = this.beds.get(slot);

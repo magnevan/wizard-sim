@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as ice-stream-runes-3.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left channelling Ice at green goblins on the right. The pale blue blobs are placeholders for the Shard stream: a held cast that keeps firing separate ice shards; each shard bows out wide to one side of the wizard and curves back onto the target. The more Ice runes in the spell, the faster it fires and the more lanes it uses: 1 rune is 2 lanes (a sparse, sharp trickle), 3 runes is 6 lanes, 5 runes is 10 lanes (a dense storm of ice). Paint over this exact scene, keeping the camera, the floor and the characters.
+
+Ice in this game is hard, glassy, heavy and sharp: matter, not frost. Colour: clear glassy ice, pale cyan-white, deep teal-blue in thick parts, bright white edges and glints. The shards must read as many separate, distinct shards in flight, not continuous ribbons. We want it to look super cool: the kind of spell a player holds down just to watch.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Left to right: 1 rune (2 lanes, a few shards in flight), 3 runes (6 lanes), 5 runes (10 lanes, the air full of ice). Top row: style A, long faceted ice javelins, each with a short glittering wake, spinning slightly so their facets flash. Bottom row: style B, jagged irregular ice shards of mixed sizes, tumbling, a few big ones among many small, bursting into glitter on the goblins. The growth from left to right should feel like a clear step up in power each time.
+
+No text, no labels, no numbers, no UI, no arrows.

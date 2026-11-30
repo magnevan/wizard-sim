@@ -1,0 +1,16 @@
+Generate one image with your image generation tool, then save it as ice-stream-cool-3.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left channelling Ice at green goblins on the right. The pale blue blobs are placeholders for the Shard stream: a held cast that keeps firing separate ice shards, a few every tenth of a second; each shard bows out wide to one side of the wizard and curves back onto the target, so the stream traces several curved lanes converging on the goblins (show 6 lanes). Each shard stops at the first body it hits. Paint over this exact scene, keeping the camera, the floor and the characters.
+
+Ice in this game is hard, glassy, heavy and sharp: matter, not frost (not Cold's white mist). Colour: clear glassy ice, pale cyan-white, deep teal-blue in thick parts, bright white edges, glints and refraction. The shards must read as separate shards, not ribbons.
+
+This is the element's signature spell and it must look super cool, the kind of spell a player holds down just to watch. Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them, six bold, different ideas for the whole effect, from where the shards are born to where they hit:
+
+1. Crystal forge: a ring of ice crystals grows round the staff tip like a crown, and each shard snaps off it and flies, the crown spinning faster as it fires.
+2. Prism storm: shards spin as they fly, flashing white and splitting light into faint rainbows on their facets, tiny refractions sparkling along the lanes.
+3. Frozen wake: each lane leaves a thin line of frost crystals hanging in the air for a moment, so the curved paths glitter and then shatter into dust.
+4. Glacier hits: every hit cracks a bloom of ice outward on the goblin and the paving under it, shards stuck in it, glitter bursting off.
+5. Cold pressure: the air round the wizard ripples with cold, the paving frosting in a fan under the lanes, shards emerging from a swirl of glittering ice dust at the staff.
+6. Your own boldest idea.
+
+No text, no labels, no numbers, no UI, no arrows.

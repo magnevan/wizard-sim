@@ -1290,4 +1290,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Shard stream',
   },
+  {
+    id: 'ice-4',
+    group: 'Ice',
+    topic: 'Stream',
+    tab: 'sprite shards',
+    el: 'ice',
+    date: '2026-11-30',
+    title: 'Ice Shard stream: painted shard sprites that read on their own',
+    lead: 'You: “these are way too subtle, I can’t even see them with the mist off. You can also use some codex generations to get better sprites”, and “I had to max out crystals and drift, can you make the max value larger?” Each shard is now one cell of a Codex-painted sheet (first picture: 16 jagged glassy shards, keyed onto alpha), pointed along its flight and stretched a little by speed, covering the sand with dark teal and white instead of only adding light. Your saved mist values are kept (rate 0.3, puff 0.6, crystals 3, drift 3); crystals and drift now go to 10. Clips: held in the Studio (hold forever), far scene, aim 12. Knobs, 3d.ice.stream: size (shard size), blur (streak behind each), tumble (how often it flashes as it turns), flash (how bright), contrast (dark and light parts on the sand), burst (hit glitter). 3d.ice.mist: rate (how often a shard leaves a puff: denser mist), puff (puff size), life (seconds a puff lasts), opacity (how thick), drift (how far it wanders and sinks, up to 10), crystals (how many twinkle, up to 10), sparkle (how bright).',
+    items: [
+      { id: 'atlas', title: 'The shard sprites (Codex)', text: 'One cell per shard, chosen by its seed.', img: ['i4-ice-shards-atlas.png'] },
+      { id: 'nomist', title: 'Shards alone (mist off), 3 Ice', text: 'The test you asked for: can you see them without the mist?', vid: ['i4-stream3-nomist-18.mp4'], ask: 'Visible enough?' },
+      { id: 'stream', title: 'With the mist: 1, 3 and 5 Ice, then closer', text: 'Held, the mist building from the shards’ wakes.', vid: ['i4-stream1-18.mp4', 'i4-stream3-18.mp4', 'i4-stream5-18.mp4', 'i4-stream3-close-9.mp4'], ask: 'Closer to what you want?' },
+    ],
+    general: 'Anything else about the Shard stream',
+  },
 ];

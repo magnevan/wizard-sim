@@ -8,7 +8,7 @@
 import { possessed, possession } from './possess';
 import type { Mod, SpellSpec } from './compile';
 import { ARMS, BODY, CELL, COMBAT, PERKS, RUNES, SHAPES, STATUS, STRUCT, SURFACE, T, sprayShape } from './config';
-import { EL, N_EL, elementName, queueFromCounts } from './elements';
+import { EL, N_EL, elementName, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, addChill, addKnock, applyHit, drench, ignite, setHitKind, soakOf, tryFreeze, type HitOpts } from './hit';
 import { cosTurns, sinTurns } from './trig';
@@ -601,6 +601,47 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     // was awkward). Floors come from Place patches.
     return;
   }
+  if (spec.shape === 'stream') {
+    // The Shard stream: streamRate shards a second at one Ice, faster with each extra Ice (Ice's form curve) and each
+    // shard lighter to match, timed by the channel's own clock (the Double, a turret and the Echo keep their own cadence).
+    // The aim wanders over a spread that settles as you hold: a low-discrepancy walk, no rng. Each shot leaves off the
+    // beat by up to half of streamJitter of the gap between shots (a hash of its number), so the beat doesn't show
+    // (the user, 2026-11-22: "it repeats very obviously"); the first leaves at once.
+    setEnd(x + dx * SHAPES.streamRange, y + dy * SHAPES.streamRange);
+    const grow = formCurve(EL.ice, Math.max(1, spec.formN), COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling), rate = SHAPES.streamRate * grow;
+    const fire = (shot: number): void => {
+    const settle = Math.min(1, t / T(SHAPES.streamSettle));
+    const spread = SHAPES.streamSpread + (SHAPES.streamSettled - SHAPES.streamSpread) * settle;
+    const a = face + spread * (2 * ((shot * 0.618034) % 1) - 1);
+    const scale = (COMBAT.channelRate * SHAPES.streamPower * (follow ? follow.scale : 1)) / rate;
+    const full = SHAPES.missileSpeed * SHAPES.iceFlight;
+    if (!SHAPES.streamArc) {
+      const m = spawnMissile(w, src, p, cosTurns(a), sinTurns(a), 2, scale, 0, 0, from?.x, from?.y);
+      if (m >= 0) { w.missiles.vx[m] = cosTurns(a) * full; w.missiles.vy[m] = sinTurns(a) * full; w.missiles.life[m] = T(SHAPES.streamRange / full); }
+      return;
+    }
+    // The arc: out from your side in the lane's direction (the outer lanes behind you), a float straight on, then a turn
+    // of at least streamArcRadius round onto the cursor, then a race to it (tickMissiles: steerArc). The shards take
+    // turns across 2, 4 or 6 lanes by the Ice in the spell.
+    const aimD = !from && !follow && src < MAX_SEATS ? streamAimD(w, src) : 6; // a turret, the Double or the Echo: a mid-range bow
+    const lane = streamLane(spec.formN, streamLaneOf(spec.formN, shot), aimD), { out, radius } = lane, turn = lane.turn + SHAPES.streamArcJitter * (2 * shotHash(shot, 2) - 1);
+    const ax = cosTurns(a), ay = sinTurns(a), tx = x + ax * aimD, ty = y + ay * aimD;
+    const hx = ax * cosTurns(turn) - ay * sinTurns(turn), hy = ax * sinTurns(turn) + ay * cosTurns(turn);
+    const m = spawnMissile(w, src, p, hx, hy, 2, scale, 0, 0, from?.x, from?.y);
+    if (m >= 0) {
+      const mm = w.missiles, v0 = full * SHAPES.streamArcStart;
+      mm.tx[m] = tx; mm.ty[m] = ty; mm.arcL[m] = out; mm.arcR[m] = arcRadius(mm.x[m], mm.y[m], hx, hy, tx, ty, out, radius);
+      mm.flags[m] |= PF.arc; mm.life[m] = T(SHAPES.streamRange / full + 2); // the float and the turn (behind you, for the outer lanes)
+      mm.vx[m] = hx * v0; mm.vy[m] = hy * v0;
+    }
+    };
+    const lo = ((t - 1) * rate) / 60, hi = (t * rate) / 60, J = Math.min(0.9, SHAPES.streamJitter);
+    for (let shot = Math.max(0, Math.floor(hi) - 1); shot <= Math.floor(hi) + 1; shot++) {
+      const at = shot + (shot ? J * (shotHash(shot, 1) - 0.5) : 0);
+      if (at > lo && at <= hi) fire(shot);
+    }
+    return;
+  }
   if (spec.shape === 'arc') {
     if (follow) { if (s.chanTimer[seat] === T(SHAPES.arcInterval)) chain(w, src, spec, face, (spec.heal ? SHAPES.chainHealPower : SHAPES.arcPower) * follow.scale); return; } // the echo zaps when its owner does
     if (s.chanTimer[src] > 0) { s.chanTimer[src]--; return; }
@@ -644,6 +685,7 @@ export function tickMissiles(w: World): void {
       continue;
     }
     if (m.type[j] === 2 && m.flags[j] & PF.heal) seekHurt(w, j);
+    if (m.type[j] === 2 && m.flags[j] & PF.arc) steerArc(w, j);
     m.x[j] += m.vx[j] * DT; m.y[j] += m.vy[j] * DT;
     const out = Math.abs(m.x[j]) > w.dims.w / 2 || Math.abs(m.y[j]) > w.dims.h / 2;
     const p = stored(m.els, j, m.flags[j], m.mod[j], m.look[j]);
@@ -732,6 +774,110 @@ function seekHurt(w: World, j: number): void {
     nx = ux * TURN_COS - uy * s; ny = ux * s + uy * TURN_COS;
   }
   m.vx[j] = nx * sp; m.vy[j] = ny * sp;
+}
+
+/** How far out the Shard stream aims for seat i: the cursor's distance, between 2 u and the stream's reach. */
+export function streamAimD(w: World, i: number): number {
+  return Math.min(SHAPES.streamRange, Math.max(2, len(w.seats.aimX[i], w.seats.aimY[i])));
+}
+
+/** A small hash of a shot's number to 0..1 (the Shard stream's jitter: pure, no rng); `k` picks an independent stream. */
+function shotHash(shot: number, k: number): number {
+  let h = Math.imul(shot ^ Math.imul(k, 0x9e3779b9), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Which lane the Shard stream's `shot`-th shard takes. With streamShuffle on, each round of the lanes goes in its
+ * own order (a shuffle from a hash of the round's number: pure, no rng); every lane still fires once a round. In order,
+ * the lanes' paths (short at the front, long loops at the back) brought the shards in as the same waves every round
+ * (the user, 2026-11-23: "ice shards arrive in these distinct waves").
+ */
+export function streamLaneOf(formN: number, shot: number): number {
+  const lanes = streamLanes(formN), k = shot % lanes;
+  if (!SHAPES.streamShuffle) return k;
+  const round = Math.floor(shot / lanes), order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].slice(0, lanes);
+  for (let i = lanes - 1; i > 0; i--) { const j = Math.floor(shotHash(round * 16 + i, 3) * (i + 1)), o = order[i]; order[i] = order[j]; order[j] = o; }
+  return order[k];
+}
+
+/** Where each tier of the Shard stream's lanes sits, as a share of streamArcSpread: 1, 2, 3 keep their places, 4 and 5 fill in between ("1 4 2 5 3"). */
+export const STREAM_TIER_AT = [1 / 3, 2 / 3, 1, 1 / 2, 5 / 6];
+
+/** How many lanes the Shard stream fires in with `nIce` Ice: a pair a tier, from streamLanes4At ... streamLanes10At. */
+export function streamLanes(nIce: number): number {
+  const n = Math.max(1, nIce), S = SHAPES;
+  return n >= S.streamLanes10At ? 10 : n >= S.streamLanes8At ? 8 : n >= S.streamLanes6At ? 6 : n >= S.streamLanes4At ? 4 : 2;
+}
+
+/**
+ * The Shard stream's lane for its `shot`-th shard (streamLanes: 2 to 10 lanes, a pair a tier). `tier` 1 to 5; `turn`:
+ * the direction it leaves in, turns from the aim (its tier's share f of streamArcSpread, STREAM_TIER_AT, either side);
+ * `out`: how far it floats straight before it turns (f x streamArcOut u); `radius`: the turn's radius
+ * ((0.7 + 0.9 f) x streamArcRadius u: 1, 1.3, 1.6 for tiers 1 to 3). Shared with the client's arc overlay (?arcs=1),
+ * so the lines are the shards' own paths.
+ */
+export function streamLane(formN: number, shot: number, aimD: number): { lanes: number; tier: number; turn: number; out: number; radius: number } {
+  void aimD;
+  const lanes = streamLanes(formN), lane = shot % lanes, side = lane % 2 ? 1 : -1, tier = (lane >> 1) + 1, f = STREAM_TIER_AT[tier - 1];
+  return { lanes, tier, turn: side * SHAPES.streamArcSpread * f, out: SHAPES.streamArcOut * f, radius: SHAPES.streamArcRadius * (0.7 + 0.9 * f) };
+}
+
+/**
+ * The radius a shard leaving (sx, sy) along (hx, hy) turns on after floating `out` u: `radius`, unless the cursor would
+ * sit inside that turning circle (it could never come round onto it); then the largest that still lands.
+ */
+export function arcRadius(sx: number, sy: number, hx: number, hy: number, tx: number, ty: number, out: number, radius: number): number {
+  const dx = tx - (sx + hx * out), dy = ty - (sy + hy * out), side = hx * dy - hy * dx >= 0 ? 1 : -1;
+  const along = dx * -hy * side + dy * hx * side; // how far the cursor sits toward the turn's centre
+  return along > 1e-6 ? Math.min(radius, (0.9 * (dx * dx + dy * dy)) / (2 * along)) : radius;
+}
+
+/**
+ * One step of an arcing shard's turn: its heading (ux, uy) after moving `ds` u on a circle of radius `r` toward the
+ * point (dx, dy) away, and whether it now faces it (then it flies straight at it). A turn never tighter than `r`.
+ */
+export function arcTurn(ux: number, uy: number, dx: number, dy: number, ds: number, r: number): [number, number, boolean] {
+  const d = len(dx, dy);
+  if (d < 0.3) return [ux, uy, true];
+  const bx = dx / d, by = dy / d, t = Math.min(0.25, ds / Math.max(0.05, r) / (2 * Math.PI)), c = cosTurns(t);
+  if (bx * ux + by * uy >= c) return [bx, by, true];
+  const sn = (ux * by - uy * bx >= 0 ? 1 : -1) * sinTurns(t);
+  return [ux * c - uy * sn, ux * sn + uy * c, false];
+}
+
+/** The whole path of an arcing shard, as points `ds` u apart (the arc overlay draws it): float, turn, then straight in. */
+export function arcPath(sx: number, sy: number, hx: number, hy: number, tx: number, ty: number, out: number, r: number, ds = 0.15): [number, number][] {
+  const pts: [number, number][] = [[sx, sy]];
+  let x = sx, y = sy, ux = hx, uy = hy, l = out;
+  for (let k = 0; k < 800; k++) {
+    if (l > 0) { const st = Math.min(ds, l); x += ux * st; y += uy * st; l -= st; pts.push([x, y]); continue; }
+    const [nx, ny, done] = arcTurn(ux, uy, tx - x, ty - y, ds, r);
+    if (done) { pts.push([tx, ty]); break; }
+    ux = nx; uy = ny; x += ux * ds; y += uy * ds; pts.push([x, y]);
+  }
+  return pts;
+}
+
+/**
+ * An arcing shard of the Shard stream, each tick: it floats at streamArcStart of its speed straight out (arcL u), then
+ * turns on its radius (arcR) at that speed until it faces the cursor, then races up to full speed over streamArcBoost s
+ * and flies on straight. The front lanes turn less, so they race sooner.
+ */
+function steerArc(w: World, j: number): void {
+  const m = w.missiles, full = SHAPES.missileSpeed * SHAPES.iceFlight, float = full * SHAPES.streamArcStart;
+  const sp0 = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp0, uy = m.vy[j] / sp0;
+  if (m.arcL[j] < 0) {
+    const sp = Math.min(full, sp0 + (full - float) / T(Math.max(0.01, SHAPES.streamArcBoost)));
+    if (sp >= full) m.flags[j] &= ~PF.arc;
+    m.vx[j] = ux * sp; m.vy[j] = uy * sp;
+    return;
+  }
+  if (m.arcL[j] > 0) { m.arcL[j] = Math.max(0, m.arcL[j] - float / 60); m.vx[j] = ux * float; m.vy[j] = uy * float; return; }
+  const [nx, ny, done] = arcTurn(ux, uy, m.tx[j] - m.x[j], m.ty[j] - m.y[j], float / 60, m.arcR[j]);
+  if (done) m.arcL[j] = -1;
+  m.vx[j] = nx * float; m.vy[j] = ny * float;
 }
 
 /** A payload with coated field k's elements added (not Shield or Life), or the same payload without one. */

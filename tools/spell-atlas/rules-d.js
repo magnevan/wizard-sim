@@ -353,7 +353,7 @@
       force: (p, o = {}) => {
         const L = o.lend;
         if (L === 'lightning') return ['Chain heal', 'A heal that leaps from you to the nearest hurt ally, then on from ally to ally.'];
-        if (L === 'ice') return ['Healing shards', 'A volley of bright ice shards along your aim, reaching farther than plain Ice shards. Each shard curves toward the hurt ally nearest its path and heals whoever it strikes: fire and forget, for a scattered team.'];
+        if (L === 'ice') return ['Healing shards', 'A volley of bright ice shards along your aim (Life keeps the one-shot volley that the Shard stream replaced). Each shard curves toward the hurt ally nearest its path and heals whoever it strikes: fire and forget, for a scattered team.'];
         if (L === 'cold') return ['Cooling spray', 'A cone of cool mist: it heals everyone in it and puts out the burning.'];
         if (L === 'water') return ['Rescue spray', 'A cone of healing water: it heals, shoves back the enemies it touches, and puts out the burning.'];
         if (L === 'earth') return ['Heal-stone', 'Hold to charge, release to lob a stone that bursts where it lands and heals everyone around. Throw it over a wall to your front line.'];
@@ -392,7 +392,8 @@
     },
     // Ice: a missile form, fast and spiky. A freezing spray was too strong, so Ice throws shards, not a cone.
     ice: {
-      force: () => ['Ice shards', 'A volley of jagged ice shards along your aim, faster than any other missile. Each shard pierces and hits hard, with a little chill; enough of them freeze a wet target, and a frozen target shatters from a heavy hit.'],
+      // the Shard stream (rules C, 2026-11-22, merged into D 2026-11-30); D keeps its own piercing shards (Ice is matter)
+      force: () => ['Shard stream', 'Hold Force: a stream of jagged ice shards pours out as long as you channel, the beam of Ice. Each shard bows out to one side and curves onto the cursor, faster than any other missile; every extra Ice fires them faster, in more lanes (two, four, six, then eight and ten). Each shard pierces and hits hard, with a little chill; enough of them freeze a wet target, and a frozen target shatters from a heavy hit.'],
       area: () => ['Ice ring', 'A ring of ice spikes bursts from you: it hurts, chills a little, and freezes whoever was already wet.'],
       place: () => ['Caltrops', 'Scatters ice spikes on the ground at the cursor for about 10 seconds. They do no harm where they land: whoever walks through them is stabbed by the distance they walk (fast feet bleed, standing still is safe). The spikes chill a little, like any Ice.'],
       conjure: swing('ice'),
@@ -406,7 +407,7 @@
     },
   };
   const FORMS = ['shield', 'sigil', 'life', 'earth', 'arcane', 'ice', 'lightning', 'steam', 'water', 'fire', 'cold'];
-  const FORM_NAME = { shield: 'Barrier', sigil: 'Device', earth: 'Heavy missile', arcane: 'Beam', life: 'Heal', ice: 'Shards', lightning: 'Arc', steam: 'Spray', water: 'Spray', fire: 'Spray', cold: 'Spray' };
+  const FORM_NAME = { shield: 'Barrier', sigil: 'Device', earth: 'Heavy missile', arcane: 'Beam', life: 'Heal', ice: 'Shard stream', lightning: 'Arc', steam: 'Spray', water: 'Spray', fire: 'Spray', cold: 'Spray' };
   // D (the spell pass): Shift+LMB is Place, Shift+RMB the burst, weapon or guard. What stays around you is a Place on
   // yourself, so the elemental ring is Shift+RMB released on you and Shield and Sigil's ring Shift+LMB on you.
   const CASTS = [

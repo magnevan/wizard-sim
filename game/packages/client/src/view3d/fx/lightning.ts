@@ -87,10 +87,10 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKDecay: [0.18, { min: 0.02, max: 1.5, step: 0.01, help: 'seconds the afterimage takes to fall to about a third' }],
   uKKinks: [1.5, { min: 0.5, max: 4, step: 0.1, help: 'kinks per unit along a bolt (a hop gets 4 to 14)' }],
   uKJag: [1, { min: 0.2, max: 2, help: 'how jagged: the sideways kick at each split' }],
-  uKWidth: [0.6, { min: 0.3, max: 3, help: 'core width' }],
+  uKWidth: [0.8, { min: 0.3, max: 3, help: 'core width' }],
   uKCore: [1, { min: 0, max: 2, help: 'white core brightness' }],
   uKGlow: [1.25, { min: 0, max: 2, help: 'violet glow brightness' }],
-  uKSpread: [1, { min: 0.5, max: 2, help: 'how far the glow reaches past the core' }],
+  uKSpread: [1.5, { min: 0.5, max: 3, help: 'how far the glow reaches past the core' }],
   uKBranches: [1, { min: 0, max: 3, help: 'branches off the arc (by runes)' }],
   uKTendrils: [0, { min: 0, max: 3, help: 'tendrils to the floor (arc at 3+ runes)' }],
   uKBend: [1, { min: 0, max: 2.5, help: 'how far a bolt wanders off the straight line (its big bends)' }],
@@ -149,11 +149,24 @@ const jt = (a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] => jag
  * The bolts a held cast fires: one every 1/rate s on the world clock, each alive `fade` s; calls `draw(born, seed, k)`
  * for every one still showing at t that was fired between `from` and `to` (s).
  */
-function volley(t: number, from: number, to: number, rate: number, fade: number, draw: (born: number, seed: number, k: number) => void): void {
+function volley(t: number, from: number, to: number, rate: number, fade: number, draw: (born: number, seed: number, k: number) => void, latestOnly = false): void {
+  // the beat jittered, some beats skipped, each bolt its own brightness
+  const bornOf = (n: number): number => (n + K.k.uKJitter.v * (hash(n * 1.31) - 0.5)) / rate;
+  const fires = (n: number): boolean => hash(n * 2.17 + 0.5) >= K.k.uKGaps.v;
+  if (latestOnly) {
+    // one bolt per connection at a time: the newest fired so far replaces the one before (Codex, round 2: overlapping
+    // afterimages of different shapes read as a moving rope); after the cast ends the last one fades its full length
+    for (let n = Math.floor(t * rate) + 1; n >= Math.floor((t - fade) * rate) - 1; n--) {
+      const born = bornOf(n);
+      if (born > t || !fires(n)) continue;
+      if (born >= from && born < to) { const k = fadeOf(t - born, fade) * (1 - K.k.uKVary.v * hash(n * 3.7)); if (k > 0) draw(born, n, k); }
+      return;
+    }
+    return;
+  }
   for (let n = Math.floor((t - fade) * rate) - 1; n <= Math.floor(t * rate) + 1; n++) {
-    // the beat jittered, some beats skipped, each bolt its own brightness
-    const born = (n + K.k.uKJitter.v * (hash(n * 1.31) - 0.5)) / rate;
-    if (born < from || born >= to || born > t || hash(n * 2.17 + 0.5) < K.k.uKGaps.v) continue;
+    const born = bornOf(n);
+    if (born < from || born >= to || born > t || !fires(n)) continue;
     const k = fadeOf(t - born, fade) * (1 - K.k.uKVary.v * hash(n * 3.7));
     if (k > 0) draw(born, n, k);
   }
@@ -181,9 +194,13 @@ in float vAlong, vAcross, vLen, vHalf, vI, vViewZ;
 out vec4 fxColor;
 void main() {
   // distance to the segment (round caps), in core half-widths
+  // only the start of a piece is rounded; its end is cut square under the next piece's start, so with additive blending
+  // the joints aren't lit twice (a dot alone, len 0, keeps both caps)
+  if (vLen > 1e-4 && vAlong > vLen) discard;
   float out_ = vAlong < 0.0 ? -vAlong : max(vAlong - vLen, 0.0);
   float s = length(vec2(vAcross, out_)) / vHalf;
-  float core = exp(-s * s * 1.6), glow = exp(-s * s * 0.14 / (uKSpread * uKSpread));
+  // the glow reaches zero at the quad's edge (s = 4 spread, where it was e^-2.24), so added light leaves no square
+  float core = exp(-s * s * 1.6), glow = max(0.0, (exp(-s * s * 0.14 / (uKSpread * uKSpread)) - 0.1065) / 0.8935);
   vec3 c = (vec3(2.2) * core * uKCore + uGlow * glow * 0.85 * uKGlow) * vI;
   if (c.r + c.g + c.b < 0.004) discard;
   float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
@@ -209,9 +226,10 @@ class BoltBatch {
     g.setAttribute('aS', new THREE.BufferAttribute(this.s, 2).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     const m = new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...K.u, uGlow: { value: new THREE.Vector3(0.62, 0.52, 1.25) } }, vertexShader: VERT, fragmentShader: FRAG,
+      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...K.u, uGlow: { value: new THREE.Vector3(0.3, 0.22, 1.5) } }, vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
-      blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendEquationAlpha: THREE.MaxEquation,
+      // added light, so the blue-violet halo lifts the bright sand (MAX hid it wherever the floor was brighter; Codex, round 2)
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
@@ -332,7 +350,7 @@ export class LightningFx {
           lit = Math.max(lit, k);
         };
         // a held arc fires a new bolt along this hop `rate` times a second until the next zap takes over; a snap fires one
-        if (r.kind === 'chan') volley(t, t0, t0 + L.hop, rate, fade, (_b, n, k) => one(r.seed * 1.7 + n * 7.31, k));
+        if (r.kind === 'chan') volley(t, t0, t0 + L.hop, rate, fade, (_b, n, k) => one(r.seed * 1.7 + n * 7.31, k), true);
         else {
           // Discharge's and the fork's bolts go off a little apart, not on one frame
           const k = fadeOf(age - K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), snapFade) * (1 - K.k.uKVary.v * hash(r.seed * 3.7));
@@ -393,7 +411,7 @@ export class LightningFx {
   private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
     const deco = 1;
     const B = this.bolts, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
-    const half = 0.035 + 0.022 * Math.min(n - 1, 4);
+    const half = 0.035 + 0.012 * Math.min(n - 1, 4);   // a little wider with runes; the split and forks carry the rest
     B.line(pts, half, 1.1 * k);
     const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
     // forks: one at one rune, two from three runes; each a few sharp pieces running outward for 15 to 30 % of the bolt,
@@ -407,13 +425,20 @@ export class LightningFx {
       const fp = channel(p, q, h, 2 + Math.floor(hash(h + 4) * 2), 0.18 * K.k.uKJag.v);
       for (let m = 0; m < fp.length - 1; m++) B.seg(fp[m], fp[m + 1], half * 0.45 * (1 - m / (fp.length - 1)) + 0.004, 0.55 * k * k);   // forks fade before the channel
     }
-    // strands: a second path splitting off and rejoining further on (one at one rune, more with runes, by chance)
-    const strands = Math.floor((0.6 + 0.4 * Math.min(n, 3)) * K.k.uKStrands.v * deco + hash(seed + 77));
+    // the split: from three runes, a thin strand leaving the channel about a third along and rejoining about two thirds
+    // along, following it a little to one side (Codex, round 2; the anatomy sheet's panel 6)
+    const strands = n >= 3 ? Math.round(2 * K.k.uKStrands.v * deco) : 0;
     for (let j = 0; j < strands; j++) {
-      const h = seed + j * 21.7 + 300, s0 = 0.1 + 0.6 * hash(h), s1 = Math.min(0.97, s0 + 0.15 + 0.3 * hash(h + 1));
-      const i0 = Math.floor((pts.length - 1) * s0), i1 = Math.floor((pts.length - 1) * s1);
+      const h = seed + j * 21.7 + 300, N = pts.length - 1;
+      const i0 = Math.floor(N * (0.25 + 0.1 * hash(h))), i1 = Math.floor(N * (0.65 + 0.1 * hash(h + 1)));
       if (i1 - i0 < 2) continue;
-      B.line(channel(pts[i0], pts[i1], h, 3 + Math.floor(hash(h + 2) * 3), 0.16 * K.k.uKJag.v), half * 0.45, 0.8 * k);
+      const side = (j % 2 ? -1 : 1) * (hash(h + 2) < 0.5 ? -1 : 1), px = -dz / l, pz = dx / l;
+      const sp: V3[] = [];
+      for (let i = i0; i <= i1; i++) {
+        const s = (i - i0) / (i1 - i0), o = side * 0.1 * len * Math.sin(Math.PI * s) * (0.8 + 0.4 * hash(h + i)), p = pts[i];
+        sp.push([p[0] + px * o, p[1] + (hash(h + i + 0.5) - 0.5) * 0.08, p[2] + pz * o]);
+      }
+      B.line(sp, half * 0.4, 0.65 * k);
     }
     const tendrils = n >= 3 && held ? Math.round((n - 1) * K.k.uKTendrils.v * deco) : 0;
     for (let j = 0; j < tendrils; j++) {   // tendrils to the floor
@@ -430,7 +455,7 @@ export class LightningFx {
    */
   private link(a: V3, b: V3, n: number, seed: number, k: number, down: number): void {
     // thinner and dimmer the further down the chain, a small impact star on each body it reaches
-    const f = Math.pow(0.82, Math.max(0, down - 1)), half = (0.035 + 0.022 * Math.min(n - 1, 4)) * 0.6 * f;
+    const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
     this.bolts.line(channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, 1.1 * k * f);
     this.sparks(b, seed, k * f, 3, 0.25);
   }

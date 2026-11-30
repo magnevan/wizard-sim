@@ -11,7 +11,7 @@ export function angleDiff(a: number, b: number): number {
 }
 
 /**
- * A spray's raindrop (the user, 2026-11-26: "less section of a pie chart and more raindrop-esque", narrower and longer
+ * A spray's raindrop (narrow and long
  * like Magicka's): a round bulb of radius `rb` ending `range` out along (dx, dy) from (ox, oy), and the two straight
  * edges running from the origin tangent to it. Is a body at (px, py), radius pr, inside? Products and square roots only
  * (deterministic: no trig).

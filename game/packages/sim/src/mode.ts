@@ -8,14 +8,12 @@
 import type { PlayerInput } from './input';
 import type { PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'tutorial' | 'yard' | 'court' | 'infirmary';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
   dummies?: boolean;
   room?: Room;
-  /** The tutorial starts at this beat (design numbering; the first if it isn't one the build has). */
-  tutorialBeat?: number;
   /** Start at this checkpoint of the mode (Mode.checkpoints); unknown ids start at the beginning. */
   checkpoint?: string;
   /** A campaign area: what the party brings from the last one (world.ts PartyState); none, the campaign's start. */

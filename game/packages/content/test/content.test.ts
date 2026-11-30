@@ -95,20 +95,21 @@ describe('content:check', () => {
 });
 
 describe('props', () => {
-  const academy = (l: any) => entitiesOf(l).find((e: any) => e.__identifier === 'Prop');
+  const prop = (l: any) => entitiesOf(l).find((e: any) => e.__identifier === 'Prop');
+  const blocking = (e: any) => e.__identifier === 'Prop' && e.fieldInstances.some((f: any) => f.__identifier === 'blocks' && f.__value === true);
 
   it('a prop must name an asset that exists', () => {
     const s = scratch();
-    s.edit('world/Academy.ldtkl', (l) => { academy(l).fieldInstances[0].__value = 'no-such-thing'; });
+    s.edit('world/Battery.ldtkl', (l) => { prop(l).fieldInstances[0].__value = 'no-such-thing'; });
     expect(s.check().some((e) => e.includes('no prop asset "no-such-thing"'))).toBe(true);
   });
 
   it("a blocking prop counts as rock: a start can't stand in it", () => {
     const s = scratch();
-    s.edit('world/Academy.ldtkl', (l) => {
+    s.edit('world/Battery.ldtkl', (l) => {
       const p = entitiesOf(l).find((e: any) => e.__identifier === 'PlayerStart');
-      const desk = entitiesOf(l).find((e: any) => e.fieldInstances[0]?.__value === 'desk');
-      p.px = [...desk.px];
+      const block = entitiesOf(l).find(blocking);
+      p.px = [...block.px];
     });
     expect(s.check().some((e) => e.includes('start 0') && e.includes('from the rock wall'))).toBe(true);
   });
@@ -145,19 +146,21 @@ describe('props', () => {
   });
 
   it('blocking props stop a body, are terrain after the rock, and other rooms have none', () => {
-    const w = createWorld(7, 1, { room: 'academy' });
-    const n = ROOMS.academy.rock.length, m = ROOMS.academy.propRock.length;
+    const w = createWorld(7, 1, { room: 'battery' });
+    const n = ROOMS.battery.rock.length, m = ROOMS.battery.propRock.length;
     expect(m).toBeGreaterThan(0);
     expect(isPropWall(w, n - 1)).toBe(false);
     expect(isPropWall(w, n)).toBe(true);
     expect(isPropWall(w, n + m)).toBe(false);
     expect(w.terrain.n).toBe(n + m);
     expect(ROOMS.sanctum.props.length + ROOMS.survive.propRock.length).toBe(0);
-    const k = n, b = w.bodies;
-    b.x[0] = (w.terrain.x1[k] + w.terrain.x2[k]) / 2; b.y[0] = w.terrain.y1[k] + 0.1;
-    const before = b.y[0];
+    // a wizard set down 0.1 u off the first prop wall's middle is pushed well clear of it
+    const k = n, b = w.bodies, t = w.terrain;
+    const dx = t.x2[k] - t.x1[k], dy = t.y2[k] - t.y1[k], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
+    const off = () => (b.x[0] - (t.x1[k] + t.x2[k]) / 2) * nx + (b.y[0] - (t.y1[k] + t.y2[k]) / 2) * ny;
+    b.x[0] = (t.x1[k] + t.x2[k]) / 2 + nx * 0.1; b.y[0] = (t.y1[k] + t.y2[k]) / 2 + ny * 0.1;
     step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]);
-    expect(b.y[0] - before).toBeGreaterThan(0.3);
+    expect(Math.abs(off())).toBeGreaterThan(0.4);
   });
 });
 

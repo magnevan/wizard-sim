@@ -9,7 +9,7 @@
  * rounded frame keys, walk phase, sway); view.ts's copy goes when the pixel view is deleted. No Pixi, no canvas.
  */
 import {
-  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, TUT_TAG, YTAG, elementName, heavyCharge,
+  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, elementName, heavyCharge,
   type World,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
@@ -47,14 +47,14 @@ export function rigOf(w: World, i: number): RigKind {
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
   if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
-  if (a === ARCH.straw && (w.tut?.tag[i] === TUT_TAG.sack || w.yard?.tag[i] === YTAG.sack)) return 'sack';
+  if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];
   if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier';
   return a === ARCH.brute ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
 }
 
 /**
- * The model a rig state is drawn with, or null for a body that has none yet (the imp, the tutorial's straw goblin,
+ * The model a rig state is drawn with, or null for a body that has none yet (the imp, the yard's straw goblin,
  * dummies, brambles, sacks, the yard's soldiers and students): as art/sprites.ts slugOf, without its switches.
  */
 export function modelOf(s: RigState): string | null {

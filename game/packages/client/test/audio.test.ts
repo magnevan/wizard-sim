@@ -58,8 +58,8 @@ describe('rooms', () => {
   });
   test('rooms map to profiles, and an unknown room is a hall', () => {
     expect(envOfRoom('survive')).toBe('outdoor');
-    expect(envOfRoom('tutorial')).toBe('cave');
-    expect(envOfRoom('academy')).toBe('hall');
+    expect(envOfRoom('Battery')).toBe('outdoor');
+    expect(envOfRoom('no-such-room')).toBe('hall');
   });
 });
 

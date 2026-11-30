@@ -6,7 +6,6 @@ import type { WorldOpts } from './mode';
 import { modeOf } from './modes';
 import { createWorldWith, type World } from './world';
 
-/** `tutorialBeat` starts a tutorial world at that beat (design numbering; the first if it isn't one the build has). */
 export function createWorld(seed: number, players: number, opts: WorldOpts = {}): World {
   return createWorldWith(modeOf(opts.room ?? 'sanctum'), seed, players, opts);
 }

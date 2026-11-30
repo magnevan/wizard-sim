@@ -30,7 +30,7 @@ export const SIM = {
   /** N_ALTARS */
   altars: 3,
   /** The rooms the sim's code names (createWorld, the scenarios). */
-  rooms: ['sanctum', 'survive', 'tutorial', 'academy', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice'],
+  rooms: ['sanctum', 'survive', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice'],
 };
 
 let validators = null;

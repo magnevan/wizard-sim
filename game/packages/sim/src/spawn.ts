@@ -1,5 +1,5 @@
 /**
- * The one way an enemy enters the world. Every director (waves, Survive, the battery, the tutorial, dev tools) calls
+ * The one way an enemy enters the world. Every director (waves, Survive, the battery, the yard, dev tools) calls
  * this, so a new per-enemy column or setup rule is written once, here, and can't be missed in one of them.
  */
 import { ARCHETYPES } from './archetypes';

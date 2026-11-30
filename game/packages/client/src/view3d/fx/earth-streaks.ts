@@ -1,8 +1,7 @@
 /**
- * The Earth rock's speed and its moment of contact, from the pixel rock (art/vfx.ts, the plain rock): white air streaks
- * trailing the rock, their lengths re-rolled 30 times a second, and a white flash where it hits for the first frames.
- * The study (docs/explorations/2026-11-25-spell-effects-study.md) found the 3D rock had neither: its wake was a long
- * dust tube, and its impact had no moment of contact.
+ * The Earth rock's speed and its moment of contact (docs/explorations/2026-11-25-spell-effects-study.md): white air
+ * streaks trailing the rock, their lengths re-rolled 30 times a second, and a white flash where it hits for the first
+ * frames.
  *
  * Both read their rocks and impacts from small uniform arrays filled each frame; everything else is a function of the
  * clock, so frozen frames and rollback draw them exactly.

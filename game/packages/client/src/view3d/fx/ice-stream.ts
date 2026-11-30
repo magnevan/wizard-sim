@@ -1,27 +1,24 @@
 /**
- * Ice's Shard stream in 3D (round ice-2), the user's notes on ice-1 (docs/reference/spell-concepts/ice/):
+ * Ice's Shard stream in 3D (docs/reference/spell-concepts/ice/):
  *
- * - "it's not beams of ice, its individual shards flying... a little bit like hail hitting - chaotic": every shard the sim
+ * - Individual shards flying, chaotic like hail, not beams of ice: every shard the sim
  *   flies (a type-2 missile with PF.arc: the stream's lanes, jittered by the sim) is drawn as one small hard glassy shard,
  *   faceted and long, pale cyan-white with deep teal in it and bright white glints, oriented along its flight, spinning a
  *   little so its facets flash, some a bit bigger; it crystallises out of the air as it's born, and where it ends it
  *   bursts into a few glittering splinters and a puff.
- * - "the path between the caster and the target would become very misty... like the one you see when you exhale in cold
- *   weather"; "I don't see the mist as something that just appears by itself, it's a result of the shards. So for example
- *   maybe each shard leaves a little trail that puffs out. If the volume of shards is high it becomes a dense mist";
- *   "picture 3 on sheet 2 is the closest, because it has little ice crystals in it": every shard leaves puffs of cold
+ * - The path between caster and target turns misty, like breath in cold weather, and the shards make the mist: every
+ *   shard leaves puffs of cold
  *   breath where it has been (recorded per sim tick from the live shards), each swelling, drifting and sinking a little
  *   and fading over a couple of seconds, so a sparse stream leaves wisps and a dense one fills the corridor, lingering
  *   after release; tiny ice crystals (diamond dust) twinkle in the mist.
  *
- * Shards are an instanced mesh posed from the sim each frame (interpolated by the frame's alpha). Puffs, crystals and
+ * Shards are one particle batch posed from the sim each frame (interpolated by the frame's alpha). Puffs, crystals and
  * hit bursts are records (where, which tick, a seed) taken in afterStep and cut back on a rewind; their look is a pure
  * function of the record and the clock, so frozen frames and rollback draw the same. Knobs: 3d.ice.stream, 3d.ice.mist.
  */
 import * as THREE from 'three';
 
-// Ice's painted sprites (round ice-4, the user on ice-3: "these are way too subtle, I can't even see them with the mist
-// off. You can also use some codex generations to get better sprites"): content/generated/fx/ice-shards.png (4 x 4 shards
+// Ice's painted sprites: content/generated/fx/ice-shards.png (4 x 4 shards
 // in flight, pointing right, keyed from magenta) and ice-glitter.png (4 x 4 small bursts on black), made by prep-ice.py.
 const urls = import.meta.glob<string>(['../../../../../content/generated/fx/ice-shards.png', '../../../../../content/generated/fx/ice-glitter.png'], { eager: true, query: '?url', import: 'default' });
 const ICE_TEX: { shards: THREE.Texture | null; glitter: THREE.Texture | null } = { shards: null, glitter: null };
@@ -45,7 +42,7 @@ import type { HeightAt } from './decal';
 const MISSILE_H = 1.25;
 /**
  * How high a landing shard flies, as a share of MISSILE_H: the sim ends each stream shard on the ground just past the aim
- * point (PF.land, tx/ty: the user on ice-4, "roughly collide with the ground where you're [aiming]"), so over its last
+ * point (PF.land, tx/ty), so over its last
  * 2 u it comes down toward the floor; its end burst is then at the ground.
  */
 function landDrop(m: World['missiles'], j: number, x: number, z: number): number {
@@ -59,8 +56,7 @@ const MAX_REC = 20000;   // a puff and a crystal per shard per step: 5 Ice holds
 /** The longest a record may live (s): the mist's life knob tops out here. */
 const MAX_LIFE = 6;
 
-// the knobs' help says what changes on screen and which way (the user on ice-2: "there's like 7 of them and I don't quite
-// know what they each do")
+// the knobs' help says what changes on screen and which way
 const KS = knobUniforms('3d.ice.stream', {
   uKSize: [1, { min: 0.3, max: 3, help: 'size — how big each flying shard is: higher = bigger shards' }],
   uKBlur: [1, { min: 0, max: 3, help: 'blur — how long the streak behind each shard is (its motion blur): higher = longer streaks, 0 = a bare sliver' }],
@@ -74,12 +70,10 @@ const KM = knobUniforms('3d.ice.mist', {
   uKPuff: [1, { min: 0.3, max: 3, help: 'puff — how big each puff grows: higher = wider, softer mist' }],
   uKLife: [2.6, { min: 0.3, max: 6, step: 0.1, help: 'life — seconds a puff lasts before it fades: higher = the mist hangs on longer after the shards pass' }],
   uKOpacity: [1, { min: 0, max: 3, help: 'opacity — how thick each puff is: higher = whiter, more solid mist' }],
-  // max 10 and default 3 (the user on ice-3: "I had to max out crystals and drift, can you make the max value larger?")
   uKDrift: [3, { min: 0, max: 10, help: 'drift — how far the mist wanders and sinks as it ages: higher = it spreads out and settles more (10: about 3 u over its life)' }],
   uKCrystals: [3, { min: 0, max: 10, help: 'crystals — how many tiny ice crystals twinkle in the mist: higher = more (about 8 and up: one for every step a shard takes)' }],
   uKSparkle: [1, { min: 0, max: 3, help: 'sparkle — how bright those crystals twinkle: higher = brighter' }],
-  // the user on ice-4: "make the twinkles drift in the direction the shards went... leftover momentum from that, similar to
-  // how ash drifts with fire"
+  // the twinkles drift on the way the shards went, slowing as ash drifts with fire
   uKCarry: [0.12, { min: 0, max: 0.6, step: 0.01, help: 'carry — how much of its shard\'s speed each crystal (and, a little, each puff) keeps, drifting on the way the shard flew and slowing like ash: higher = they sweep further along the stream, 0 = no carry' }],
   uKCarryTime: [0.6, { min: 0.1, max: 3, step: 0.05, help: 'carryTime — seconds that carried drift takes to die down: higher = they glide on longer' }],
 });
@@ -98,9 +92,7 @@ const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) *
 // ---- shards ---------------------------------------------------------------------------------------------------------
 
 /**
- * The shards (round ice-3, the user on ice-2: "Instead of having these modeled diamonds, we may want to have something
- * more realistic. it should be light to render since they're so small, but look like ice shards in motion"): one
- * camera-facing sliver per shard in one particle batch, stretched back along its motion (a motion blur), a translucent
+ * The shards, light to render and reading as ice in motion: one camera-facing sliver per shard in one particle batch, stretched back along its motion (a motion blur), a translucent
  * cold body with a bright white core line, a darker teal edge so it reads on the sand, and a glint that flickers as it
  * tumbles. The sim's shards are read into a small float texture each frame: row 0 where (x, height, z), row 1 its
  * velocity (x, z), seed and age.
@@ -284,7 +276,7 @@ export class IceStreamFx {
   private last = new Float32Array(MAX_MISSILES * 3);
 
   constructor() {
-    // a shard: a long, slightly flattened, faceted crystal (a stretched octahedron, its tip forward along +x)
+    // the live shards: row 0 where, row 1 velocity, seed and age (SHARD_MOTION)
     this.shardTex = new THREE.DataTexture(new Float32Array(MAX_MISSILES * 2 * 4), MAX_MISSILES, 2, THREE.RGBAFormat, THREE.FloatType);
     this.shardTex.minFilter = this.shardTex.magFilter = THREE.NearestFilter;
     this.shards = new ParticleBatch({ motion: SHARD_MOTION, look: SHARD_LOOK, cap: MAX_MISSILES, order: 5, soft: 0.1,
@@ -328,8 +320,8 @@ export class IceStreamFx {
       this.last[j * 3] = x; this.last[j * 3 + 1] = h; this.last[j * 3 + 2] = z;
       // a footstep of breath every tick (the rate knob draws a share of them), now and then a crystal in it
       const s = j * 131 + this.born[j] * 7.3 + (tick - this.born[j]) * 0.731;
-      // a footstep every tick: at a shard's speed that's one every 0.25 to 0.5 u of its path (Codex, round 1: puffs by the
-      // distance flown, so the haze traces real flights; the lanes, 2 to 10, make the density)
+      // a footstep every tick: at a shard's speed that's one every 0.25 to 0.5 u of its path: puffs by the
+      // distance flown, so the haze traces real flights; the lanes, 2 to 10, make the density
       if (tick > this.born[j]) {
         const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
         this.push({ t, seed: s, kind: 0, x, h, z, g, size: 1, tick, dx: m.vx[j] / sp, dz: m.vy[j] / sp });

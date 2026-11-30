@@ -5,9 +5,8 @@
  *
  * - **The bed** (a decal): the stone charred dark with a ragged rim, glowing cracks (the painted fire-cracks.png, tiled)
  *   bright under the flames and flickering. When a cell goes out its char stays and fades over CHAR_LIFE.
- * - **The flames**: one low sheet draped over the burning cells whose points rise into tongues (noise rising through it),
- *   cut into toon bands (hot at the base, deep red at the tips) and eroded at its tips and ragged edge; tallest where
- *   the patch is solid. (It was a carpet of painted flame sprites, fire-carpet.png, which read as sprites.)
+ * - **The flames**: a low volume of burning gas over the burning cells (GAS_FRAG), tongues rising through it, hot at
+ *   the base and deep red at the tips; tallest where the patch is solid.
  * - **Embers** rising.
  *
  * Its life: a cell flares up over its first ~0.4 s (grow-in), burns, then over its last second (the sim's FLOOR_FADE)
@@ -49,8 +48,7 @@ float litFor(float ci) { return texelFetch(uAge, ivec2(int(mod(ci, 64.0)), int(c
 
 /**
  * The flames: a low volume of burning gas over the burning cells, ray-marched like the Fire wave (fire-wave.ts), so the
- * patch is the same stuff as the ring (the user on the sheet before it, for the wave: "a solid sheet with holes through
- * it, rather than something composed of gas/plasma"). Tongues rise through it (noise climbing, bent by a slower noise),
+ * patch is the same stuff as the ring. Tongues rise through it (noise climbing, bent by a slower noise),
  * gathered into clusters that drift slowly, so the charred bed and its glowing cracks show between them; hot at their
  * base, red at their tips. Its height follows each cell's burn: up as a cell flares, down over its last second.
  */
@@ -237,8 +235,7 @@ Particle emitParticle(float slot, float back) {
 const SMOKE_CELLS = 1024, WISPS = 2;
 
 /**
- * Smoke going out (Codex, 2026-11-27: "brief, thin smoke wisps and cooler residual char would give the burn a
- * satisfying finish"): a few thin grey wisps off some of the cells dying or just gone out (the smoke list: cell, seconds
+ * Smoke going out, the burn's finish: a few thin grey wisps off some of the cells dying or just gone out (the smoke list: cell, seconds
  * since it started dying (from -1 at the start of its last second), floor height).
  */
 const FLOOR_SMOKE = /* glsl */ `
@@ -402,7 +399,7 @@ export class FireFloor {
   /** The sim time of the last frame (-Infinity before the first). */
   private lastT = -Infinity;
 
-  /** `look` and `sheets` are the spike's and are ignored (fire.ts FxLook, FireSheets). */
+  /** `look` and `sheets` are the spike's and are ignored (fire.ts FxLook, FireSheets). hack: #43 the hosts still pass them. */
   constructor(readonly look: string, sheets: unknown, private grid: SurfGrid, seed: number) {
     void sheets;
     this.U = {
@@ -502,7 +499,7 @@ export class FireFloor {
       const x = g.dims.x + ((c % gw) + 0.5) * g.dims.z, z = g.dims.y + (Math.floor(c / gw) + 0.5) * g.dims.z;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     };
-    // the char comes in behind the ignition's flash (Codex: by 0.2 s "a dark bed is already strongly established")
+    // the char comes in behind the ignition's flash, not with it
     for (const [c, t0] of this.lit) mark(c, (t - t0) / GROW, Math.max(0, Math.min(1, (t - t0 - 0.06) / CHAR_IN)), 1 - (t - t0) / GROW);
     // the smoke list: some of the cells dying (their last second) or gone out
     const S = this.smokeList.image.data as Float32Array, pick = (c: number) => (Math.imul(c, 2654435761) >>> 0) % 100 < 22;

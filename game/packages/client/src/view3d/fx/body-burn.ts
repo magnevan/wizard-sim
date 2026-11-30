@@ -1,6 +1,6 @@
 /**
- * Burning on a body, as the same burning gas as the Fire wave and patch (fire-wave.ts, fire-floor.ts): the pixel game's
- * port (flame licks as teardrop sprites re-rolled 14 times a second) read as sprites beside the signed-off gas.
+ * Burning on a body, as the same burning gas as the Fire wave and patch (fire-wave.ts, fire-floor.ts), so the whole of
+ * Fire is one material.
  *
  * One box per burning body (instanced: one draw for all), each ray-marched like the patch: a sheath of gas round the
  * body with tongues rising through it and up past the head, thickest low on the body; the model hides what is behind

@@ -1,7 +1,7 @@
 /**
  * The HUD over the 3D view (the port's decision 4: the pixel HUD's look, for now). Everything is drawn in HUD px into
  * one small canvas, then scaled up by a whole number onto the transparent 2D canvas View3D lays over the 3D one, so it
- * stays crisp in whole art pixels at the pixel game's scale (screen height / 270, rounded down).
+ * stays crisp in whole art pixels (screen height / 270, rounded down).
  *
  * Back to front: the marks attached to the world (hud-marks.ts: health bars, numbers, the rally ring), the arrows at the
  * edge to what's off screen (edge-marks-core.ts), and the rune HUD's canvases (hud-core.ts: the bar, the queue and spell
@@ -16,7 +16,7 @@ import { HudMarks } from './hud-marks';
 import type { Camera3D } from './camera3d';
 import type { RuneFlight } from './fx/infusion';
 
-/** HUD px the rune HUD takes at the bottom of the view (camera.ts HUD_H): the edge arrows keep above it. */
+/** HUD px the rune HUD takes at the bottom of the view: the edge arrows keep above it. */
 const HUD_H = 74;
 /** The height (u) off-screen arrows aim at: a body's middle. */
 const AIM_H = 1.3;

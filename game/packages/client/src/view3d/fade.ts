@@ -2,8 +2,7 @@
  * Hidden wizards, first pass (the port's decision 5): a piece of the scene standing between the camera and a local
  * wizard gets a hole dithered through it, a soft circle round the wizard on screen, and closes again when the wizard
  * steps out from behind it. Only fragments nearer the camera than the wizard are cut, so the ground and whatever stands
- * behind stay whole. (A first try faded the whole piece instead: a 26 u hall turned to noise and the wizard was lost in
- * it, see shots/port-3d/view/wall-fade-whole.png.)
+ * behind stay whole. (Fading the whole piece instead loses the wizard: a 26 u hall turns to noise.)
  *
  * A piece is found by rays from the camera to five points on the wizard (feet, middle, head, a little to each side),
  * tested against its box, then its meshes. Its materials are cloned the first time it's cut (kit pieces share theirs),

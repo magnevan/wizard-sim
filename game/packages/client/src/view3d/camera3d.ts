@@ -1,7 +1,7 @@
 /**
  * The 3D game camera (the port's decision 5): the kit's game camera, perspective with a narrow 28 degree lens, 46
  * degrees down, from the south, never turning, so north is up the screen and W walks north. It follows the local seats'
- * middle as camera.ts does for the pixel view: one local wizard is followed, several on one screen (couch co-op) share
+ * middle: one local wizard is followed, several on one screen (couch co-op) share
  * it aimed at their middle, easing toward the spot.
  *
  * Its distance is `viewH`: the u of ground the view shows top to bottom at the target (the ground's depth, as the lab
@@ -17,8 +17,7 @@ import { sceneX, sceneZ, simX, simY } from './scene-map';
 export const FOV = 28;
 export const PITCH = THREE.MathUtils.degToRad(46);
 /**
- * The default ground height in view (u); `?cam=` overrides it. 30 u is the user's pick (2026-11-25, The Court in 3D: 26 "a
- * little bit close"; tune it in play). The pixel game shows about 34 u top to bottom at 1080p (scripts/play3d-shot.mjs notes).
+ * The default ground height in view (u); `?cam=` overrides it.
  */
 export const VIEW_H = 30;
 

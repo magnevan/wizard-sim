@@ -1173,4 +1173,23 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Life',
   },
+  {
+    id: 'life-2',
+    group: 'Life',
+    topic: 'First pass',
+    tab: 'every cast',
+    el: 'life',
+    date: '2026-11-30',
+    title: 'Life, first pass over every cast',
+    lead: 'Your picks on life-1: the beam “I like 3. My suspicion is that 2 wouldn’t animate well”; the ring “I think 2 for the ring, burst is just an arc of 2”; the spring, Heal and healed bodies as I suggested. New: fx/life.ts. Knobs in the Studio (reload cast3d.html?studio=1): 3d.life.beam (density, speed, size, width, glow), 3d.life.ring (density, height, glow, life), 3d.life.spring (density, height, flowers, sway, glow), 3d.life.self (petals, size, speed, glow), 3d.life.healed (motes, glow, life).',
+    items: [
+      { id: 'beam', title: 'Life beam (pick 3)', text: 'A river of warm green-gold motes like pollen streaming from the staff to what it heals, denser at the core, drifting in loose waves, over a soft green glow; more motes and a wider river with runes; the target lit warmly.', vid: ['lf2-beam-10.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'ring', title: 'Healing ring (pick 2)', text: 'A soft rolling wave of green-gold air going out from the caster, wisps swirling up through it, leaves of light and motes riding it up and out, fading as it slows.', vid: ['lf2-ring-10.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'burst', title: 'Healing palm (the burst)', text: 'The same wave cut to the palm’s narrow cone ahead of the staff (the sim’s 3 u). (The green arc is the lab’s preview of the next cast.)', vid: ['lf2-burst-10.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'spring', title: 'Healing spring (pick 1)', text: 'A meadow: glowing grass and small flowers of light growing up through the paving from the middle out, swaying, motes rising, the paving greened under it; it wilts as the spring runs out.', vid: ['lf2-spring-10.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'self', title: 'Heal (pick 4)', text: 'Petals of light spiralling up round the caster, then opening together as a blossom over their head, with motes rising.', vid: ['lf2-self-6.mp4'], ask: 'Good enough for a first pass?' },
+      { id: 'healed', title: 'Healed bodies (pick 2 with 4’s rim)', text: 'Warm motes drifting up off anything a Life heal touches and a soft green glow on it, for about a second after the last heal. Here goblins set burning are then healed by a Life beam. Subtle at this distance, and the beam’s heals come in pulses; say if it should be bolder.', vid: ['lf2-healed-6.mp4'], ask: 'Good enough for a first pass?' },
+    ],
+    general: 'Anything else about Life',
+  },
 ];

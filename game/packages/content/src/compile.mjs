@@ -299,6 +299,25 @@ export function compileLevel(project, level, assets = loadProps(), tags = loadTa
   return { room, errors };
 }
 
+/** A level's Ground layer as rows of characters, or null if it has no painted cell (the sense lint reads it). Throws on a value the game doesn't know. */
+export function groundRows(project, level) {
+  const layer = layerOf(level, 'Ground');
+  if (!layer || !layer.intGridCsv.some((v) => v !== 0)) return null;
+  const def = project.defs.layers.find((l) => l.identifier === 'Ground');
+  const legend = new Map([[0, '.'], ...def.intGridValues.map((v) => [v.value, GROUND_CHARS[v.identifier]])]);
+  const rows = [];
+  for (let y = 0; y < layer.__cHei; y++) {
+    let row = '';
+    for (let x = 0; x < layer.__cWid; x++) {
+      const ch = legend.get(layer.intGridCsv[y * layer.__cWid + x] ?? 0);
+      if (!ch) throw new Error(`${level.identifier}: Ground cell ${x},${y} is a value the game doesn't know`);
+      row += ch;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
 /**
  * Every level -> rooms, then the kit scenes' rooms (scene-room.mjs): a scene room takes the place of the LDtk level of
  * the same name (that level isn't compiled), others go on the end. Returns { rooms, errors, sceneIds }.

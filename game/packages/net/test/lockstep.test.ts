@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { botInput, createWorld, hashWorld, newBotMemory, step } from '@wizard-sim/sim';
+import { botInput, createWorld, devWavesFromStart, hashWorld, newBotMemory, step, type World } from '@wizard-sim/sim';
+
+/** Waves on the Sanctum's open floor (no dummies), wave 1's lull first. */
+const waves = (seed: number, players: number): World => { const w = createWorld(seed, players, { room: 'sanctum', dummies: false }); devWavesFromStart(w); return w; };
 import { LockstepSession, LoopbackHub } from '../src';
 
 /**
@@ -11,7 +14,7 @@ function play(peers: number, ticks: number, net: { latency?: number; jitter?: nu
   const hub = new LoopbackHub(peers, { ...net, seed: 3 });
   const seats = Array.from({ length: peers }, (_, i) => i);
   const ends = seats.map((s) => { const e = hub.endpoint(s); if (!broadcast) delete (e as { broadcast?: unknown }).broadcast; return e; });
-  const sessions = seats.map((s) => new LockstepSession(createWorld(11, peers, { room: 'arena' }), ends[s], seats, broadcast ? 8 : 4, !broadcast));
+  const sessions = seats.map((s) => new LockstepSession(waves(11, peers), ends[s], seats, broadcast ? 8 : 4, !broadcast));
   const mems = seats.map(() => newBotMemory());
   for (let frame = 0; frame < ticks * 8 && sessions.some((x) => x.tick < ticks); frame++) {
     sessions.forEach((x, p) => {

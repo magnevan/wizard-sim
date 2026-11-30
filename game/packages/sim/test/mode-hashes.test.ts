@@ -102,7 +102,6 @@ const RUNS: Record<string, () => Trail> = {
     expect(w.enc.state[1], 'the run should reach the repair').toBe(9);
     return out;
   },
-  arena: () => trail(createWorld(5, 2, { room: 'arena' }), 2400, bots(2)),
   survive: () => trail(createWorld(7, 2, { room: 'survive' }), 2400, bots(2)),
   battery: () => trail(createWorld(1, 1, { room: 'battery' }), 2400, batteryDriver()),
   // two bots let loose in the drill yard: the straw goblins, the sparring soldiers

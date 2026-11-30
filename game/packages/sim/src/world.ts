@@ -48,7 +48,7 @@ export const ROOM_HASH: Readonly<Record<Room, number>> = Object.fromEntries(ROOM
 /** One hash for every room (FNV-1a over the rooms' hashes, by id): the lobby compares it. */
 export const CONTENT_HASH: number = ROOM_IDS.reduce((h, id) => Math.imul(h ^ ROOM_HASH[id], 0x01000193), 0x811c9dc5) >>> 0;
 /**
- * Survive's arena: over four times the Arena's floor, too big to fit on screen at any scale the
+ * Survive's arena: over four times the Sanctum's floor, too big to fit on screen at any scale the
  * camera picks for a 1280 x 800 window or larger (at 2x such a window shows 40 x 31 u of play area;
  * the camera follows).
  */
@@ -254,7 +254,7 @@ export const EV = {
   none: 0,
   /** A body died (fizzle); a wizard went down (fizzle). */
   death: 1, downed: 2,
-  /** Banners (who -1): a wave starts, is cleared, everyone fell (the Arena), a Survive run ends or starts again. */
+  /** Banners (who -1): a wave starts, is cleared, everyone fell (waves outside Survive), a Survive run ends or starts again. */
   waveStart: 3, waveClear: 4, wiped: 5, runOver: 6, newRun: 7,
   /** A Sigil device, ward or weapon was let go (burst). */
   dismiss: 8,

@@ -1022,7 +1022,7 @@ export function tickHealth(w: World): void {
       if (b.hp[i] < b.maxHp[i] && w.clock[0] - b.lastHit[i] > T(BODY.dummyResetAfter) && !w.tut?.tag[i]) b.hp[i] = b.maxHp[i];
       if (b.hp[i] < 1) b.hp[i] = 1;
     } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && w.enc.state[0] && !b.downed[i]) {
-      // In the Arena a downed wizard is out until the wave ends.
+      // In waves a downed wizard is out until the wave ends.
       b.downed[i] = 1; b.hp[i] = 0; b.burn[i] = 0;
       if (b.heldBy[i] >= 0) b.heldBy[i] = -1;
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.downed, text: 'downed' });

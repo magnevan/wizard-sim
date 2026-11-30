@@ -59,7 +59,7 @@ function dummy(w: World, x: number, y: number, slot = 8): number {
 describe('survive: the arena', () => {
   it('only a survive world carries run state, so the other rooms keep their layout', () => {
     expect(createWorld(1, 1).run).toBeNull();
-    expect(createWorld(1, 1, { room: 'arena' }).run).toBeNull();
+    expect(createWorld(1, 1, { room: 'practice' }).run).toBeNull();
     expect(buffers(createWorld(1, 1, { room: 'survive' })).length).toBeGreaterThan(buffers(createWorld(1, 1)).length);
   });
 
@@ -81,16 +81,14 @@ describe('survive: the arena', () => {
 });
 
 describe('survive: the big arena', () => {
-  it('is 48 x 34 with grids to match; the other rooms keep the 24 x 16 arena', () => {
+  it('is 48 x 34 with grids to match; the Sanctum keeps its 24 x 16 floor', () => {
     const w = createWorld(1, 1, { room: 'survive' });
     expect(w.dims).toMatchObject({ w: SURVIVE_ARENA.w, h: SURVIVE_ARENA.h, gw: SURVIVE_ARENA.w / CELL, gh: SURVIVE_ARENA.h / CELL });
     expect(w.surf.kind.length).toBe(w.dims.gw * w.dims.gh);
     expect(w.nav.field.length).toBe(4 * w.dims.gw * w.dims.gh);
-    for (const room of ['sanctum', 'arena'] as const) {
-      const o = createWorld(1, 1, { room });
-      expect(o.dims).toMatchObject({ w: ARENA.w, h: ARENA.h });
-      expect(o.surf.kind.length).toBe((ARENA.w / CELL) * (ARENA.h / CELL));
-    }
+    const o = createWorld(1, 1, { room: 'sanctum' });
+    expect(o.dims).toMatchObject({ w: ARENA.w, h: ARENA.h });
+    expect(o.surf.kind.length).toBe((ARENA.w / CELL) * (ARENA.h / CELL));
     // every terrain segment, gate and altar is inside the arena (walls may run just past the edge)
     for (const [x1, y1, x2, y2] of SURVIVE_ROCK) for (const [x, y] of [[x1, y1], [x2, y2]]) {
       expect(Math.abs(x)).toBeLessThanOrEqual(w.dims.w / 2 + 0.5);

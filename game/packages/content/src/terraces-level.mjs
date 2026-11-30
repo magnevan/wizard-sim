@@ -32,9 +32,9 @@ const rows = (f) => Array.from({ length: CH }, (_, cy) => Array.from({ length: C
 const loaded = loadProject();
 const { project } = loaded;
 const source = JSON.parse(readFileSync(join(CONTENT, 'maps/world/Sanctum.ldtkl'), 'utf8'));
-const arena = JSON.parse(readFileSync(join(CONTENT, 'maps/world/Arena.ldtkl'), 'utf8'));
+const survive = JSON.parse(readFileSync(join(CONTENT, 'maps/world/Survive.ldtkl'), 'utf8')); // for a Portal sample
 const samples = {};
-for (const l of [source, arena]) for (const li of l.layerInstances) for (const e of li.entityInstances) samples[e.__identifier] ??= e;
+for (const l of [source, survive]) for (const li of l.layerInstances) for (const e of li.entityInstances) samples[e.__identifier] ??= e;
 const values = (layer) => new Map(project.defs.layers.find((l) => l.identifier === layer).intGridValues.map((v) => [v.identifier, v.value]));
 const TV = values('Terrain'), HV = values('Height');
 const terrainValue = { '.': 0, '#': TV.get('rock'), _: TV.get('void') };

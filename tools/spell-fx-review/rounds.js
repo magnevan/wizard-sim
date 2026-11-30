@@ -1145,7 +1145,7 @@ window.ROUNDS = [
     tab: 'the rest',
     el: 'lightning',
     date: '2026-11-30',
-    title: 'Lightning: the strike, the fork, Shock and Stunned, brought up to the arc',
+    title: 'Lightning: the strike, the fork, Shock and Stunned, brought up to the arc (kept; Lightning closed)',
     lead: 'You: “lets move on to the other lightning effects.” The arc and Discharge are closed; these four now share their strike (impact) and their ionised air with the veins texture. New knob: stunAir; stun is 6 a second (was 8) and stunFade 0.4 s (was 0.2) so Stunned and Shock strike and fade as the arc’s bolts do.',
     items: [
       { id: 'strike', title: 'Lightning strike (Place)', text: 'Instant, no warning (your pick 1): wider and brighter while it lands, sometimes a second streak beside it (twin), a flash and sparks at the foot, a pulse of light; then a column of charged air up its path and a big pocket of it where it landed, fading with the veins drifting through, over the scorch star. Not yet: the surge across a puddle.', vid: ['l7-strike-10.mp4'], ask: 'Good?' },

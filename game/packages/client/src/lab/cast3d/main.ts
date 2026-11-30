@@ -33,6 +33,7 @@
  *   &knobs=id:v,id:v         effect knobs over their saved values (view3d/fx/knobs3d.ts); window.__knobs.list() names them
  *   &floor=lawn              the floor: paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, or a flat
  *                            grey, dark or light
+ *   &mood=night              the light: day (default), dusk or night (the lab only)
  *   &hold=2 | forever        (the Studio) a held cast's button down that long, or never let go (no loop end)
  *   &studio=1                the VFX Studio (studio.ts): a side panel to tune the live cast by hand (time, layers, knobs,
  *                            A/B, context, check views, a note to Claude)
@@ -192,6 +193,29 @@ async function setFloor(name: string): Promise<void> {
   if (floorNow !== name) return;
   floorMat.map = t; floorMat.color.setHex(0xffffff); floorMat.needsUpdate = true;
 }
+// the light (?mood=, the Studio's Mood row): day as the kit lights it, or dusk or night, to judge effects in the dark
+// (the user: "make the studio also allow you to set the time of day, so we can test night scene"). Lab only: the 3D
+// game has no time of day yet. Moves the stage's sun, sky light, environment, background and exposure.
+const hemi = scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight) ?? null;
+interface Mood3D { sun: number; sunCol: number; sunPos: [number, number, number]; sky: number; ground: number; hemi: number; env: number; bg: number; exposure: number }
+const DAY_POS: [number, number, number] = [sun.position.x, sun.position.y, sun.position.z];
+export const MOODS_3D: Record<string, Mood3D> = {
+  day: { sun: 2.6, sunCol: 0xfff0dc, sunPos: DAY_POS, sky: 0xdfe8ff, ground: 0x5a5048, hemi: 0.9, env: 0.35, bg: 0x1d2027, exposure: 1 },
+  dusk: { sun: 1.4, sunCol: 0xffa070, sunPos: [DAY_POS[0] * 2.2, Math.max(4, DAY_POS[1] * 0.35), DAY_POS[2] * 2.2], sky: 0x8a86b8, ground: 0x4a3a40, hemi: 0.55, env: 0.18, bg: 0x2a2230, exposure: 0.9 },
+  night: { sun: 0.35, sunCol: 0x8aa0ff, sunPos: [-DAY_POS[0], DAY_POS[1], DAY_POS[2]], sky: 0x3a4a80, ground: 0x15141c, hemi: 0.28, env: 0.06, bg: 0x0a0c14, exposure: 0.85 },
+};
+let moodNow = 'day';
+/** Sets the light to mood `name` (day, dusk, night). */
+function setMood(name: string): void {
+  const m = MOODS_3D[name] ?? MOODS_3D.day;
+  moodNow = MOODS_3D[name] ? name : 'day';
+  sun.intensity = m.sun; sun.color.setHex(m.sunCol); sun.position.set(...m.sunPos);
+  if (hemi) { hemi.color.setHex(m.sky); hemi.groundColor.setHex(m.ground); hemi.intensity = m.hemi; }
+  scene.environmentIntensity = m.env;
+  (scene.background as THREE.Color | null)?.setHex?.(m.bg);
+  renderer.toneMappingExposure = m.exposure;
+}
+setMood(q.get('mood') ?? 'day');
 const pending: Promise<unknown>[] = [setFloor(q.get('floor') ?? 'paving')];
 // every character model, so no body stands as a placeholder capsule in a frozen frame
 pending.push(...liveSlugs().map((s) => liveModel(s).catch(() => null)));
@@ -427,6 +451,7 @@ if (SHEET) {
       canvas: renderer.domElement,
       layers: spells.stage.scene,
       floors: FLOORS, floor: () => floorNow, setFloor,
+      moods: Object.keys(MOODS_3D), mood: () => moodNow, setMood,
       hold: () => HOLD,
       setHold: (s) => {
         HOLD = s;

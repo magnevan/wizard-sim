@@ -28,8 +28,8 @@ export const WAVE_TIMES = { firstLull: 8, lull: 10, breather: 3, spawnEvery: 0.4
 
 /**
  * Where a room with no Portal entities (the Sanctum or practice, when the dev panel starts waves)
- * opens its portals: a ring round the edge of a 24 x 16 floor. These are the old Arena room's spots
- * (its map was deleted 2026-11-30), kept to the last digit so wave runs and hash trails stay the same.
+ * opens its portals: a ring round the edge of a 24 x 16 floor. Change a digit and every wave run's hash trail moves.
+ * why: code/2026-11-30-default-wave-portals
  */
 const DEFAULT_PORTALS: RoomDef['portals'] = [
   [-10.083333333333334, -7.2], [-10.083333333333334, 7.2], [-8.25, -7.2], [-8.25, 7.2], [-6.416666666666666, -7.2], [-6.416666666666666, 7.2],

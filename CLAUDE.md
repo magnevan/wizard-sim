@@ -22,7 +22,7 @@ The source of truth for what the game is trying to be is `docs/vision.md`. Read 
 - `docs/reference/`: notes on Magicka and other reference games. Facts recalled from memory are marked *(unverified)*.
 - `docs/explorations/`: dated brainstorms, playtests and review records (`YYYY-MM-DD-topic.md`). Link an explicit replacement when an exploration is superseded.
 - `docs/ideas/`: one file per mechanic idea, written from `docs/ideas/_template.md`. Each has a status: `raw` → `developing` → `prototyping` → `adopted` / `parked` / `rejected`.
-- `docs/decisions/`: an append-only log of design decisions and the reasons for them (`decisions/README.md` is the index).
+- `docs/decisions/`: decision records, one file each: `design/` (the user decides: anything a player would notice) and `code/` (agents write them as they build, accepted at once, the user can veto). `decisions/README.md` says how and holds the generated index; `log.md` is the closed log of everything up to 2026-11-30.
 - **Feedback lives in artifact dbs.** Read the relevant artifact for the review in progress when its feedback is available. The root `README.md` lists the published reviews. Keep individual ratings in the review record and promote accepted decisions and reusable guidance to the owning topic.
 - `game/`: the real game (engine phase, from 2026-11-04). The game is 3D (`index.html`, `client/src/main3d.ts`; [port to 3D](docs/threads/port-3d.md)); the pixel game was retired on 2026-11-30 (git history has it). Its rooms: the courtyard (`#court`, key 8, where it starts), the infirmary (`#infirmary`, no key) and the practice ground (`#practice`, key 1); `?room=<id>` works too. The Esc menu's scenario registry (`client/src/scenarios.ts`) switches between them in place, and the menu's Controls list (`client/src/menu.ts`) has the keys. The sim also keeps the Sanctum (the golden run's room), Survive, the battery, the drill yard and the terraces with their maps and tests, but they have no 3D view yet. Its own `README.md` and `CLAUDE.md` cover the commands, the determinism rules and milestone 1.
 - `prototypes/`: each prototype is self-contained in `prototypes/NN-short-name/` and has its own README covering the question it answers, how to run it, and what we learned. See `prototypes/README.md`.
@@ -46,15 +46,15 @@ Project skills live in `.claude/skills/`:
 ## Keeping the docs current
 
 The user wants Claude to actively maintain the docs and keep the process on track:
-- When a design decision is made, update its owning note and log the reason. Record substantial brainstorms, tests and feedback in dated explorations. Edit the pillars in `vision.md` when the user changes them. See `docs/maintaining-the-vault.md`.
-- Keep rejected ideas and their rationale in the related exploration or decision log.
+- When a design decision is made, update its owning note and write its record in `docs/decisions/design/`. When you make a non-obvious code choice (a trade-off, a constraint, a rejected alternative), write its record in `docs/decisions/code/` in the same commit. Record substantial brainstorms, tests and feedback in dated explorations. Edit the pillars in `vision.md` when the user changes them. See `docs/maintaining-the-vault.md`.
+- Keep rejected ideas and their rationale in the related exploration or decision record.
 - Keep `docs/work-in-progress.md` focused on reviews the user is doing now. Remove each review from the list when it ends.
 - Don't jump to prototyping before the design question is clear; the user prefers to explore first.
 
 ## Keeping it tidy (checkable rules)
 
 These came out of the 2026-11-12 repo audit; each one is a mess that audit had to clean up.
-- **Indexes in the same commit.** A new exploration gets its row in `docs/explorations/README.md` (one table, date order, no blank lines or bullets inside it). A new decision gets its link on the matching topic line at the top of `docs/decisions/README.md`.
+- **Indexes in the same commit.** A new exploration gets its row in `docs/explorations/README.md` (one table, date order, no blank lines or bullets inside it). A new decision record is indexed by running `node tools/docs-check/decisions.mjs`.
 - **One home per fact.** Update the owning source when rooms, keys, commands or rules change. Update any affected summary in the same change or link it to the owning source. Add a superseded pointer to related ideas when a decision changes their status.
 - **Check before you write a key or number in a doc.** Panels: F2 Tune, F3 Tools, F4 Stats, F8 report (no help panel yet). Numbers come from `game/packages/sim/src/config.ts`, not from memory or an older doc.
 - **Links:** `node tools/docs-check/check-links.mjs` must report 0 broken links before a docs commit.

@@ -1,6 +1,6 @@
 # Task management (2026-11-21)
 
-How work is tracked across sessions. The result is [tasks.md](../tasks.md); the decision is in the [log](../decisions/README.md#2026-11-21-tasks-live-in-thread-files-and-github-issues-explorations2026-11-21-task-managementmd).
+How work is tracked across sessions. The result is [tasks.md](../tasks.md); the decision is in the [log](../decisions/log.md#2026-11-21-tasks-live-in-thread-files-and-github-issues-explorations2026-11-21-task-managementmd).
 
 ## The problem, in the user's words
 

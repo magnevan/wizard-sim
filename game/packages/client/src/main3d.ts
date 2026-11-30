@@ -430,6 +430,7 @@ function flashNote(text: string): void {
 /**
  * ?selftest=1, for scripts/browser-check.mjs: runs the golden replay (sim test/golden.json) in this build with no 3D
  * view, no assets and no loop, and publishes its hash on <html data-hash> (and the trail on data-trail).
+ * why: code/2026-11-30-golden-selftest-on-3d-page
  */
 function selftest(): void {
   const ticks = optNum('ticks', 1800);

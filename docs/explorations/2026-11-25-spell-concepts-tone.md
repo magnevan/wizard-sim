@@ -74,7 +74,7 @@ The user picked **crisp** ([crisp-beam-1](../reference/spell-concepts/arcane/cri
 
 | Take | Read |
 |---|---|
-| [**toon-nova-1**](../reference/spell-concepts/cold/toon-nova-1.jpg) | **The best:** one connected ring of tall, jagged pale-cyan crystals with a white leading edge, shards flying off it, white mist spilling out, and a disc of frosted stone with snowflake rime inside. Reads instantly; one surface going outward, as the [novas rule](../decisions/README.md#2026-11-10-novas-are-one-surface-not-a-row-of-pieces) wants. Its crystals are tall (waist-high, not knee-high). |
+| [**toon-nova-1**](../reference/spell-concepts/cold/toon-nova-1.jpg) | **The best:** one connected ring of tall, jagged pale-cyan crystals with a white leading edge, shards flying off it, white mist spilling out, and a disc of frosted stone with snowflake rime inside. Reads instantly; one surface going outward, as the [novas rule](../decisions/log.md#2026-11-10-novas-are-one-surface-not-a-row-of-pieces) wants. Its crystals are tall (waist-high, not knee-high). |
 | [toon-nova-2](../reference/spell-concepts/cold/toon-nova-2.jpg) | The same ring, a little lower and more saw-toothed, the frost disc's snowflake pattern stronger, less mist. |
 | [crisp-nova-1](../reference/spell-concepts/cold/crisp-nova-1.jpg) | The alternative: a thin, glassy serrated front shattering into fine shards, a pale grey-blue film of ice on the stone, mist to the outside. More restrained and more "shatters"; less of a wall. A real choice: the toon ring is a wall that hits, this one a frost front that sweeps. |
 

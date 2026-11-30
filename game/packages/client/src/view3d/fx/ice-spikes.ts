@@ -27,7 +27,7 @@
  * same thing.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
@@ -40,6 +40,11 @@ export const isIceNova = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.shape === 'nova' && (s.look || s.form) === EL.ice && !s.heal;
 /** Plain Ice's burst. */
 export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.ice;
+/** Ice's Place (Caltrops): its cast's ring stand-in steps aside; the field itself follows the sim's caltrops zones. */
+export const isIcePatch = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'patch' && (s.look || s.form) === EL.ice;
+/** Impale: a self cast of Ice alone. */
+export const isImpale = (s: SpellSpec | null | undefined): boolean =>
+  !!s && s.shape === 'self' && s.counts[EL.ice - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.ice - 1);
 
 /**
  * Timing (s) and layout (u). front: the ring's front reaches the radius in `front` × stretchOf(R) (the burst's in
@@ -48,6 +53,9 @@ export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.tex
  */
 const Q = { front: 0.3, burstFront: 0.2, grow: 0.07, hold: 0.5, spread: 0.32, shatter: 0.16, frostHold: 0.5, melt: 1.6, r0: 0.75, row: 0.42, ringRow: 0.85 };
 const lifeOf = (): number => Q.hold + Q.spread + Q.shatter + Q.frostHold + Q.melt + 0.3;
+/** Caltrops (C) and Impale (I): C's field spreads out in `front` s and its spikes melt away over `melt` s at the zone's
+ * end; I's crown stabs up in `front` s, stands `hold` s and shatters like the ring's. */
+const C = { front: 0.3, melt: 0.7, cell: 0.34 }, I = { front: 0.08, hold: 0.4, r: 0.95 };
 /** The time a front with ease RING.ease reaching the edge in T s takes to reach f of the way out. */
 const eruptAt = (f: number, T: number): number => T * (1 - Math.pow(1 - Math.min(1, Math.max(0, f)), 1 / RING.ease));
 const breakAt = (f: number): number => Q.hold + Q.spread * f;
@@ -218,14 +226,61 @@ void main() {
 }`;
 
 /** One spike of a cast, fixed at the cast from its seed. main: not a companion (only mains leave marks, slabs and rime). */
-interface Spike { x: number; z: number; f: number; h: number; w: number; lean: number; dx: number; dz: number; yaw: number; v: number; tE: number; tB: number; s: number; main: boolean }
+interface Spike { x: number; z: number; f: number; h: number; w: number; lean: number; dx: number; dz: number; yaw: number; v: number; tE: number; tB: number; s: number; main: boolean; dur?: number }
 
-type Kind = 'ring' | 'burst';
-interface Rec { kind: Kind; rec: RingRec; face: number; half: number; T: number; spikes: Spike[] | null; density: number; ver: number }
+type Kind = 'ring' | 'burst' | 'caltrops' | 'impale';
+/**
+ * A cast's record. end: the age (s) its spikes are all gone and the frost starts to melt (a caltrops zone's moves with the
+ * zone, read each step); a caltrops spike's tB is its offset from end. zone: the caltrops zone it follows.
+ */
+interface Rec { kind: Kind; rec: RingRec; face: number; half: number; T: number; spikes: Spike[] | null; density: number; ver: number; end: number; zone?: string }
+const recLife = (r: Rec): number => r.end + Q.frostHold + Q.melt + 0.3;
+const ENDS: Record<'ring' | 'burst' | 'impale', number> = { ring: Q.hold + Q.spread + Q.shatter + 0.1, burst: Q.hold + Q.spread + Q.shatter + 0.1, impale: I.hold + Q.shatter + 0.15 };
+
+/**
+ * Caltrops (the user's pick 1 on ice-1: a field of jagged spikes, thinning at the edge): clusters of small sharp shards on
+ * a jittered grid over the zone, pointing every which way (as caltrops do), shorter toward a ragged edge where the
+ * clusters thin out. They come up from the middle out as the field lands and melt away when the zone ends.
+ */
+function layoutCaltrops(r: Rec, rnd: () => number): Spike[] {
+  const out: Spike[] = [], R = r.rec.r, cell = C.cell / r.density, n = Math.ceil(R / cell);
+  for (let gx = -n; gx <= n; gx++) for (let gz = -n; gz <= n; gz++) {
+    const px = (gx + (rnd() - 0.5) * 0.9) * cell, pz = (gz + (rnd() - 0.5) * 0.9) * cell, d = Math.hypot(px, pz), f = d / R;
+    const edge = 0.82 + 0.22 * Math.sin(Math.atan2(pz, px) * 3 + r.rec.seed) * Math.sin(Math.atan2(pz, px) * 5 + 1.7);
+    if (rnd() > 0.88 * (1 - Math.max(0, Math.min(1, (f - edge * 0.6) / (edge * 0.45))))) continue;
+    const k = 1 + Math.floor(rnd() * (f < 0.6 ? 3 : 2)), tE = eruptAt(f, C.front) + rnd() * 0.06;
+    for (let j = 0; j < k; j++) {
+      const a = rnd() * Math.PI * 2, o = j ? 0.06 + 0.08 * rnd() : 0, h = (0.38 + 0.4 * rnd()) * (1 - 0.3 * Math.min(1, f));
+      out.push({ x: r.rec.x + px + Math.cos(a) * o, z: r.rec.y + pz + Math.sin(a) * o, f, h, w: 0.07 + h * 0.28, lean: 0.15 + 0.6 * rnd(), dx: Math.cos(a + 1), dz: Math.sin(a + 1), yaw: rnd() * 6.28, v: Math.floor(rnd() * VARIANTS), tE: tE + j * 0.02, tB: rnd() * 0.4, s: rnd(), main: j === 0, dur: C.melt });
+    }
+  }
+  return out;
+}
+
+/**
+ * Impale (the user's pick 4 on ice-1: spikes stabbing up under you): a tight crown of tall spikes up through the caster,
+ * leaning out, three nearly upright through the middle, a short ring of smaller ones round them; they stand a moment
+ * and shatter like the ring's.
+ */
+function layoutImpale(r: Rec, rnd: () => number): Spike[] {
+  const out: Spike[] = [], at = (d: number, a: number) => ({ x: r.rec.x + Math.cos(a) * d, z: r.rec.y + Math.sin(a) * d, dx: Math.cos(a), dz: Math.sin(a) });
+  const push = (d: number, a: number, h: number, lean: number, tE: number, f: number) =>
+    out.push({ ...at(d, a), f, h, w: 0.1 + h * 0.2, lean, yaw: rnd() * 6.28, v: Math.floor(rnd() * VARIANTS), tE, tB: I.hold + rnd() * 0.08, s: rnd(), main: true });
+  // the caster's body hides whatever stands inside it, so the crown splays out round them like a cage: the big ones
+  // rooted just outside the body and leaning out past it, taller than the wizard's hat
+  for (let i = 0; i < 2; i++) push(0.05 + 0.08 * rnd(), rnd() * 6.28, 1.6 + 0.4 * rnd(), 0.1 + 0.1 * rnd(), rnd() * 0.02, 0);
+  const n = 9, a0 = rnd() * 6.28;
+  for (let i = 0; i < n; i++) push(0.32 + 0.18 * rnd(), a0 + (i + (rnd() - 0.5) * 0.5) / n * 6.28, 1.5 + 0.7 * rnd(), 0.35 + 0.3 * rnd(), 0.01 + rnd() * 0.03, 0.4);
+  for (let i = 0; i < 8; i++) push(0.7 + 0.25 * rnd(), a0 + (i + 0.5 + (rnd() - 0.5) * 0.6) / 8 * 6.28, 0.55 + 0.35 * rnd(), 0.6 + 0.25 * rnd(), I.front + rnd() * 0.03, 1);
+  return out;
+}
 
 /** Lay out a cast's spikes: rows from Q.r0 out to its radius, inside its fan, each with a smaller companion now and then. */
 function layout(r: Rec): Spike[] {
-  const out: Spike[] = [], R = r.rec.r, burst = r.kind === 'burst', rnd = prng(r.rec.seed * 7919 + r.rec.who * 131 + 17);
+  const rnd = prng(r.rec.seed * 7919 + r.rec.who * 131 + 17);
+  if (r.kind === 'caltrops') return layoutCaltrops(r, rnd);
+  if (r.kind === 'impale') return layoutImpale(r, rnd);
+  const out: Spike[] = [], R = r.rec.r, burst = r.kind === 'burst';
   const dens = r.density, r0 = burst ? 0.55 : Q.r0;
   // the ring's rows stand apart with bare floor between them (concept 2: rings racing out, not a field, which is
   // Caltrops' look), each row packed tight along itself; the burst's wedge stays a dense mass
@@ -252,10 +307,10 @@ function layout(r: Rec): Spike[] {
 }
 
 /** A spike's height share at age a: shoots up with a small overshoot, stands, then breaks away (0 when gone). */
-function riseOf(s: Spike, a: number): { up: number; gone: number } {
+function riseOf(s: Spike, a: number, tB: number): { up: number; gone: number } {
   if (a < s.tE) return { up: 0, gone: 0 };
   const g = Math.min(1, (a - s.tE) / Q.grow), c = 1.7, up = 1 + (c + 1) * Math.pow(g - 1, 3) + c * Math.pow(g - 1, 2);
-  const gone = Math.max(0, Math.min(1, (a - s.tB) / Q.shatter));
+  const gone = Math.max(0, Math.min(1, (a - tB) / (s.dur ?? Q.shatter)));
   return { up, gone };
 }
 /** When a spike stops (its overshoot peaks): the rime flies off then. */
@@ -319,7 +374,7 @@ vec4 decal(vec3 wp) {
   // be more smashed up"): the floor broken into big uneven pieces, no dots and nothing repeating. Only where spikes
   // stood: the whole wedge of a burst, the rows of a ring. Each piece split from its neighbours by a dark break, about
   // half of them tipped, one edge catching the light and the other in shadow.
-  float band = uHalf > 3.1 ? 1.0 - smoothstep(0.22, 0.42, abs(fract((rr - uR0F) / uRow + 0.5) - 0.5) * uRow) : 1.0;
+  float band = uHalf > 3.1 && uRow > 0.0 ? 1.0 - smoothstep(0.22, 0.42, abs(fract((rr - uR0F) / uRow + 0.5) - 0.5) * uRow) : 1.0;
   float sm = m * band * uKMarks * uBroken;
   if (sm > 0.0) {
     vec2 q = wp.xz * 2.1 + 0.35 * vec2(vnoise3(vec3(wp.xz * 1.3, uSeedF + 11.0)), vnoise3(vec3(wp.xz * 1.3, uSeedF + 17.0)));
@@ -513,6 +568,8 @@ export class IceSpikesFx {
   private bursts: Rec[] = [];
   /** Layouts kept per ring (by tick and caster), so they're built once. */
   private ringRecs = new Map<string, Rec>();
+  /** Caltrops fields, by their zone. */
+  private fields = new Map<string, Rec>();
   private slots: Slot[] = [];
   private stakes: THREE.InstancedMesh[] = [];
   private shards: THREE.InstancedMesh[] = [];
@@ -549,17 +606,41 @@ export class IceSpikesFx {
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
-    const tick = w.clock[0];
+    const tick = w.clock[0], has = (who: number, kind: Kind) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.kind === kind);
     for (const e of w.events) {
-      if (e.kind !== 'move' || !isIceBurst(e) || e.who < 0 || e.who >= MAX_SEATS) continue;
-      if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;
-      const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), r = e.amount ?? 2.5;
-      this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, T: Q.burstFront * Math.max(0.8, r / 2.5), spikes: null, density: 1, ver: 0 });
+      if (e.who < 0 || e.who >= MAX_SEATS) continue;
+      if (e.kind === 'move' && isIceBurst(e) && !has(e.who, 'burst')) {
+        const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), r = e.amount ?? 2.5;
+        this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, T: Q.burstFront * Math.max(0.8, r / 2.5), spikes: null, density: 1, ver: 0, end: ENDS.burst });
+      }
+      if (e.kind === 'cast' && w.seats.active[e.who] && isImpale(specOf(w, e.who)) && !has(e.who, 'impale')) {
+        const x = w.bodies.x[e.who], y = w.bodies.y[e.who];
+        this.bursts.push({ kind: 'impale', rec: { tick, who: e.who, x, y, r: I.r, seed: (tick * 7 + e.who) % 9973, path: [] }, face: 0, half: Math.PI, T: I.front, spikes: null, density: 1, ver: 0, end: ENDS.impale });
+      }
     }
-    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
+    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < recLife(b) + 0.1);
+    // Caltrops: every caltrops zone (Ice's Place, and the Ice bow's guards), followed from the step it appears; its spikes
+    // melt from the zone's end, which moves if the zone ends early
+    const z = w.zones, seen = new Set<string>();
+    for (let k = 0; k < z.type.length; k++) {
+      if (z.type[k] !== ZONE.caltrops || z.life[k] <= 0) continue;
+      const key = `${k}:${z.x[k].toFixed(2)}:${z.y[k].toFixed(2)}`;
+      seen.add(key);
+      const r = this.fields.get(key);
+      if (r) { r.end = (tick - r.rec.tick + z.life[k]) / 60 - C.melt; continue; }
+      this.fields.set(key, { kind: 'caltrops', rec: { tick, who: z.owner[k], x: z.x[k], y: z.y[k], r: z.r[k], seed: (tick * 13 + k * 7) % 9973, path: [] }, face: 0, half: Math.PI, T: C.front, spikes: null, density: 1, ver: 0, end: z.life[k] / 60 - C.melt, zone: key });
+    }
+    for (const [key, r] of this.fields) {
+      const a = (tick - r.rec.tick) / 60;
+      if (!seen.has(key)) r.end = Math.min(r.end, a - C.melt * 0.5);
+      if (a > recLife(r) + 0.1) this.fields.delete(key);
+    }
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+  rewind(tick: number): void {
+    this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick);
+    for (const [key, r] of this.fields) if (r.rec.tick > tick) this.fields.delete(key);
+  }
 
   /** Draw at time t (s, the sim clock). */
   update(_w: World, t: number, lights: SpellLights | null): void {
@@ -569,11 +650,11 @@ export class IceSpikesFx {
       const key = `${rec.tick}:${rec.who}`;
       keep.add(key);
       let r = this.ringRecs.get(key);
-      if (!r || r.rec !== rec) { r = { kind: 'ring', rec, face: 0, half: Math.PI, T: Q.front * stretchOf(rec.r), spikes: null, density: 1, ver: 0 }; this.ringRecs.set(key, r); }
+      if (!r || r.rec !== rec) { r = { kind: 'ring', rec, face: 0, half: Math.PI, T: Q.front * stretchOf(rec.r), spikes: null, density: 1, ver: 0, end: ENDS.ring }; this.ringRecs.set(key, r); }
       live.push(r);
     }
     for (const k of [...this.ringRecs.keys()]) if (!keep.has(k)) this.ringRecs.delete(k);
-    for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
+    for (const b of [...this.bursts, ...this.fields.values()]) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= recLife(b)) live.push(b); }
     const ice = KS.k.uKLook.v > 0.5, set = ice ? this.shards : this.stakes;
     const counts = new Array(VARIANTS).fill(0), slabs = { n: new Array(VARIANTS).fill(0) as number[] };
     live.forEach((r, i) => this.draw(this.slot(i), r, t - r.rec.tick / 60, set, ice, counts, slabs, lights));
@@ -591,12 +672,14 @@ export class IceSpikesFx {
   private draw(s: Slot, r: Rec, a: number, set: THREE.InstancedMesh[], ice: boolean, counts: number[], slabs: { n: number[] }, lights: SpellLights | null): void {
     const dens = KS.k.uKDensity.v;
     if (!r.spikes || r.density !== dens) { r.density = dens; r.spikes = layout(r); r.ver = ++this.ver; }
-    const R = r.rec.r, burst = r.kind === 'burst', cx = r.rec.x, cz = r.rec.y, g = this.heightAt(cx, cz), hk = KS.k.uKHeight.v;
-    const slim = ice ? KS.k.uKSlim.v : 1, heave = KS.k.uKHeave.v * KS.k.uKMarks.v;
-    const melt = Math.max(0, Math.min(1, (a - Q.hold - Q.spread - Q.frostHold) / Q.melt));
+    const R = r.rec.r, burst = r.kind === 'burst', cal = r.kind === 'caltrops', imp = r.kind === 'impale';
+    const cx = r.rec.x, cz = r.rec.y, g = this.heightAt(cx, cz), hk = KS.k.uKHeight.v;
+    const slim = ice ? KS.k.uKSlim.v : 1, heave = cal ? 0 : KS.k.uKHeave.v * KS.k.uKMarks.v;
+    const melt = Math.max(0, Math.min(1, (a - r.end - Q.frostHold) / Q.melt));
     // the spikes
     for (const sp of r.spikes) {
-      const { up, gone } = riseOf(sp, a);
+      const tB = cal ? r.end + sp.tB : sp.tB;
+      const { up, gone } = riseOf(sp, a, tB);
       if (up > 0 && gone < 1 && counts[sp.v] < CAP) {
         const h = sp.h * hk * up * (1 - 0.35 * gone), w = sp.w * slim * Math.min(1, up * 1.4) * (1 - gone);
         if (w > 0.005) {
@@ -613,7 +696,7 @@ export class IceSpikesFx {
       // the paving smashed round a main spike's foot: broken slabs tipped up away from it as it bursts through, staying
       // tipped (half as much) after it breaks, so the ground stays smashed; sinking away as the floor dries
       if (!sp.main || heave <= 0 || a < sp.tE || melt >= 1) continue;
-      const pop = Math.min(1, (a - sp.tE) / 0.06), settle = Math.max(0, Math.min(1, (a - sp.tB) / 0.25));
+      const pop = Math.min(1, (a - sp.tE) / 0.06), settle = Math.max(0, Math.min(1, (a - tB) / 0.25));
       const tilt = heave * (0.45 + 0.3 * sp.s) * pop * (1 - 0.5 * settle), n = sp.h > 0.9 ? 4 : sp.h > 0.5 ? 3 : 2, gy = this.heightAt(sp.x, sp.z) - 0.03;
       const sz = 0.55 + 0.5 * Math.min(1, sp.h);
       for (let k = 0; k < n; k++) {
@@ -634,28 +717,30 @@ export class IceSpikesFx {
     s.bind(r);
     s.F.uFace.value = r.face; s.F.uHalf.value = burst ? r.half : Math.PI;
     // the floor: frost spreading behind the front, cracked; melting to a damp patch after the spikes go
-    const r0 = burst ? 0.55 : Q.r0, frontF = Math.min(1, a <= 0 ? 0 : 1 - Math.pow(1 - Math.min(1, a / r.T), RING.ease));
+    const r0 = burst ? 0.55 : imp || cal ? 0.15 : Q.r0, frontF = Math.min(1, a <= 0 ? 0 : 1 - Math.pow(1 - Math.min(1, a / r.T), RING.ease));
     s.cover(`${r.rec.tick}:${r.rec.who}:${r.kind}`, cx, cz, R);
     s.D.uC.value.set(cx, cz); s.D.uR.value = R; s.D.uFront.value = r0 + (R + 0.3 - r0) * frontF;
-    s.D.uFrost.value = Math.min(1, a / 0.1) * (1 - Math.min(1, melt * 1.6)); s.D.uMelt.value = melt * (1 - melt);
+    s.D.uFrost.value = Math.min(1, a / 0.1) * (1 - Math.min(1, melt * 1.6)) * (cal ? 0.45 : 1); s.D.uMelt.value = melt * (1 - melt);
     s.D.uSeedF.value = hash(r.rec.seed + r.rec.who) * 50;
-    s.frost.mesh.visible = a < lifeOf();
-    // the smashed paving: under the rows the spikes stood in, fading as the floor dries
-    s.D.uRow.value = Q.ringRow / dens; s.D.uR0F.value = r0; s.D.uBroken.value = 1 - melt;
-    // chips, breath, glitter, rime
+    s.frost.mesh.visible = a < recLife(r);
+    // the smashed paving: under the rows the spikes stood in (the ring), all over (the burst, Impale), none under
+    // caltrops (they lie on the floor); fading as the floor dries
+    s.D.uRow.value = r.kind === 'ring' ? Q.ringRow / dens : -1; s.D.uR0F.value = r0; s.D.uBroken.value = cal ? 0 : 1 - melt;
+    // chips, breath, glitter, rime (caltrops melt: no chips or glitter)
+    const hold = cal ? 1e4 : imp ? I.hold : Q.hold, spread = imp ? 0.05 : Q.spread;
     s.P.uAge.value = Math.max(0, a); s.P.uR.value = R; s.P.uR0.value = r0; s.P.uT.value = r.T; s.P.uBurst.value = burst ? 1 : 0;
-    s.P.uHold.value = Q.hold; s.P.uSpread.value = Q.spread; s.P.uC.value.set(cx, g, cz);
-    s.parts.mesh.visible = a < Q.hold + Q.spread + 2.2;
+    s.P.uHold.value = hold; s.P.uSpread.value = spread; s.P.uC.value.set(cx, g, cz);
+    s.parts.mesh.visible = a < (cal ? C.front + 1.5 : hold + spread + 2.2);
     s.rime.mesh.visible = KS.k.uKRime.v > 0 && a < r.T + 1;
     // a cold flash as they burst up, another as they break
     if (lights) {
-      const k = Math.max(0, 1 - a / 0.35) + 0.6 * Math.max(0, 1 - Math.abs(a - Q.hold - Q.spread * 0.5) / 0.2);
+      const k = Math.max(0, 1 - a / 0.35) * (cal ? 0.5 : 1) + (cal ? 0 : 0.6 * Math.max(0, 1 - Math.abs(a - hold - spread * 0.5) / 0.2));
       if (k > 0.05) lights.add(cx + (burst ? Math.cos(r.face) * R * 0.5 : 0), g + 0.8, cz + (burst ? Math.sin(r.face) * R * 0.5 : 0), 0xaee8ff, 1.2 * k, R + 1.5);
     }
   }
 
   reset(): void {
-    this.rings.reset(); this.bursts = []; this.ringRecs.clear();
+    this.rings.reset(); this.bursts = []; this.ringRecs.clear(); this.fields.clear();
     for (const s of this.slots) s.hide();
     for (const im of [...this.stakes, ...this.shards, ...this.bent, ...this.slabs]) im.count = 0;
   }

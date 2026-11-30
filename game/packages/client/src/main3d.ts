@@ -135,6 +135,8 @@ async function boot(): Promise<void> {
   if (onlySeat !== null && onlySeat !== '') { const k = Number(onlySeat); view.isLocal = (s) => s === k; }
   const audio = !optOn('sound') || headless ? null : new GameAudio(loadVolumes(), true);
   view.sound = audio?.director ?? null;
+  // the infusion's generated takes, on the dev server only (audio/infusion-clips.ts)
+  if (import.meta.env.DEV && audio) void import('./audio/infusion-clips').then((m) => m.loadInfusionClips(audio));
   const fit = () => view.resize(host.clientWidth, host.clientHeight);
   fit();
   addEventListener('resize', fit);

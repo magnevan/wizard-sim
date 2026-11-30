@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, SURF } from '@wizard-sim/sim';
-import { Camera } from '../src/camera';
 import { toU, toV, toX, toY, turnedSize, turnedWorld } from '../src/iso-world';
 
 describe('the turned world', () => {
@@ -68,20 +67,5 @@ describe('the turned world', () => {
     expect(u).toBeCloseTo(toU(x, y));
     expect(t).toBeCloseTo(toV(x, y));
     expect(w.def.id).toBe(v.def.id);
-  });
-});
-
-describe('the isometric camera', () => {
-  const cam = new Camera();
-  cam.fit(1920, 1080);
-  it('round-trips the screen and the real world', () => {
-    const s = cam.worldToScreen(5, -3), p = cam.screenToWorld(s.x, s.y);
-    expect(p.x).toBeCloseTo(5);
-    expect(p.y).toBeCloseTo(-3);
-  });
-  it('puts world +x to the lower right of the centre', () => {
-    const c = cam.worldToScreen(0, 0), s = cam.worldToScreen(4, 0);
-    expect(s.x).toBeGreaterThan(c.x);
-    expect(s.y).toBeGreaterThan(c.y);
   });
 });

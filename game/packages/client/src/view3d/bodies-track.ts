@@ -12,7 +12,7 @@ import {
   AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, TUT_TAG, YTAG, elementName, heavyCharge,
   type World,
 } from '@wizard-sim/sim';
-import type { RigKind, RigState } from '../art/rigs';
+import type { RigKind, RigState } from '../art/rig-state';
 import { comboNext } from '../art/live-pose';
 import { attackK, hitT } from '../art/enemy-attacks';
 import { infusion } from '../art/infuse';
@@ -33,7 +33,7 @@ const AIM_REACH = 0.8, AIM_SIDE = 1.2;
 /** A warband body that died this step: the knock-down plays where it fell (bodies.ts), from its last rig state. */
 export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState }
 
-/** A fresh RigState (art/rigs.ts newRigState, without importing rigs.ts, which makes canvases as it loads). */
+/** A fresh RigState (art/rig-state.ts). */
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,

@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { BASE, findChrome, startPreview } from './serve.mjs';
+import { ROOT, findChrome, startPreview } from './serve.mjs';
 
 const outArg = process.argv.indexOf('--out');
 const out = resolve(outArg > 0 ? process.argv[outArg + 1] : 'shots');
@@ -16,13 +16,13 @@ const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 const stop = await startPreview();
 const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
-  await browser.defaultBrowserContext().overridePermissions(new URL(BASE).origin, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
+  await browser.defaultBrowserContext().overridePermissions(new URL(ROOT).origin, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
   const p = await browser.newPage();
   p.on('pageerror', (e) => fail('page error: ' + e.message));
   await p.setViewport({ width: 1280, height: 800 });
   await p.evaluateOnNewDocument(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
-  await p.goto(`${BASE}?timerloop=1&at=well-failing#battery`);
-  await p.waitForFunction(() => !!window.wizardSim?.menu, { timeout: 30000, polling: 100 });
+  await p.goto(`${ROOT}?timerloop=1&at=free#infirmary`);
+  await p.waitForFunction(() => !!window.wizardSim?.menu, { timeout: 90000, polling: 100 });
   const st = () => p.evaluate(() => ({ tick: window.wizardSim.world.clock[0], menu: window.wizardSim.menu.open, hash: location.hash }));
   await sleep(1500);
 
@@ -33,7 +33,7 @@ try {
   await p.keyboard.type('Maul clips the robe 2 times');
   await sleep(200);
   const c = await st();
-  if (c.hash !== '#battery') fail(`typing switched the room to ${c.hash}`);
+  if (c.hash !== '#infirmary') fail(`typing switched the room to ${c.hash}`);
   await p.screenshot({ path: join(out, 'report-box.png') });
 
   await p.keyboard.press('Escape');

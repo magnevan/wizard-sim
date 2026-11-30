@@ -16,7 +16,7 @@
  */
 import * as THREE from 'three';
 import { ARCH, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
-import type { RigKind, RigState } from '../art/rigs';
+import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';

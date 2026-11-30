@@ -433,7 +433,6 @@ describe('rooms from kit scenes (tools/kit/room.py)', () => {
     expect(errors).toEqual([]);
     expect(ROOMS.court).toEqual(room);
     expect([ROOMS.court.w, ROOMS.court.h]).toEqual([e.doc.toScene[0] * 2, e.doc.toScene[1] * 2]);
-    expect(C.emitGrounds(C.loadProject())).not.toContain('  court: [');
   });
   it('the practice ground: the room its scene exported, sandbox mode, a dummy on each of its dummy markers', () => {
     const e = C.loadSceneRooms().find((x: any) => x.doc.scene === 'practice');

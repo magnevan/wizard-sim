@@ -5,7 +5,7 @@
  * enemy's attack with its contact frame on the game's hit. Moved out of art/sprites.ts for the port to 3D, so the pixel
  * path (sprites.ts spriteFrame) and the 3D view (view3d/bodies.ts) choose poses the same way. No Pixi.
  */
-import type { RigState } from './rigs';
+import type { RigState } from './rig-state';
 import { liveMeta, type LivePose } from './model-pose';
 import * as X from './px';
 import { GUARD, GUARD_NAME, N_EL, elementName, twoHanded } from '@wizard-sim/sim';

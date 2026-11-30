@@ -1,12 +1,10 @@
 /**
- * The 3D page's boot and loop (index.html, the port to 3D: docs/explorations/2026-11-25-port-3d-plan.md). The same
- * fixed-step loop, input, panels, menu, audio and netplay as main.ts, with the 3D view (view3d/) in place of the pixel
- * one. It's a copy of main.ts's boot rather than a split of it, so the deployed pixel game can't change while the port
- * is under way; at the swap (decision 7) this becomes main.ts and the pixel boot goes.
+ * The game's boot and loop (index.html, the 3D game: docs/explorations/2026-11-25-port-3d-plan.md): the fixed-step
+ * loop, input, panels, menu, audio and netplay, with the 3D view (view3d/). The pixel game it was copied from is gone
+ * (see git history).
  *
- * Left out, for now: the help panel (F1: its live preview is a tiny Pixi world), the Pixel scale and Lights settings,
- * the Academy's prop keys, the Sound Lab, ?scene= and ?spell= demos. The report box's picture is the 3D canvas without
- * the panels. The page offers the rooms with a kit scene (scenarios.ts usePage('3d'): the court, the practice ground,
+ * Left out, for now: a help panel (F1), room music and ambience, ?scene= demos. The report box's picture is the 3D canvas without
+ * the panels. The page offers the rooms with a kit scene (scenarios.ts: the court, the practice ground,
  * #practice or ?room=practice) and starts in the court; the view loads each room's scene as the room changes.
  *
  * ?cam=26 sets the view's distance (u of ground in view), ?fade=0 turns fading off, ?kitart=0 draws the kit as
@@ -36,14 +34,13 @@ import { ReportBox } from './report';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
 import { setInfusionTakes } from './audio/recipes';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
-import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, usePage, worldFor, type Scenario } from './scenarios';
+import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, worldFor, type Scenario } from './scenarios';
 import { View3D } from './view3d/view3d';
 import { VIEW_H } from './view3d/camera3d';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
 import { hasScene } from './view3d/kit-scene';
 import { weatherControls } from './lab/weather';
 
-usePage('3d');
 const start = fromLocation(location.search, location.hash);
 if (start.ally) seedOpt('ally', '1');
 const hud = document.getElementById('hud')!;
@@ -139,10 +136,12 @@ async function boot(): Promise<void> {
   // the infusion's generated takes, on the dev server only (audio/infusion-clips.ts)
   if (import.meta.env.DEV && audio) void import('./audio/infusion-clips').then((m) => m.loadInfusionClips(audio));
   setInfusionTakes(opt('infusionTakes'));
-  // ?lab=infusion: the Sound Lab's Infusion tab, here because the infusion is 3D only (audio/infusion-lab.ts)
+  // ?lab on the dev server: the Sound Lab, a tab per element (audio/lab.ts, best by the practice dummies: #practice) and the
+  // infusion's (audio/infusion-lab.ts). The check goes first so a build drops the whole file.
+  let lab: { input(w: World): PlayerInput | null } | null = null;
   if (import.meta.env.DEV && audio && opt('lab') === 'infusion') {
     void import('./audio/infusion-lab').then((m) => new m.InfusionLab(audio, { playNow: () => view.spells.infusion.playNow(), loop: (on) => { view.spells.infusion.demo = on ? 1 : 0; } }));
-  }
+  } else if (import.meta.env.DEV && audio && opt('lab') !== null) void import('./audio/lab').then((m) => { lab = new m.SoundLab(audio, opt('lab') ?? ''); });
   const fit = () => view.resize(host.clientWidth, host.clientHeight);
   fit();
   addEventListener('resize', fit);
@@ -210,7 +209,7 @@ async function boot(): Promise<void> {
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
   const tune = new TunePanel(optOn('tune'));
-  const tools = new ToolsPanel(world, view.camera, view.canvas, optOn('tools'), optOn('stage'));
+  const tools = new ToolsPanel(world, view.camera, view.canvas, optOn('tools'));
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (lab/weather.ts), to see they're there
   const stats = new StatsPanel(world, optOn('stats'));
   const inspect = new Inspect(world, view.camera);
@@ -219,7 +218,7 @@ async function boot(): Promise<void> {
     const out: PlayerInput[] = [];
     pads.poll((seat) => world.seats.active[seat] === 1 || (ally && seat === 1));
     for (let p = 0; p < MAX_SEATS; p++) {
-      if (p === 0) out.push(keyboard.sample(world, 0));
+      if (p === 0) out.push(lab?.input(world) ?? keyboard.sample(world, 0));
       else if (ally && p === 1) out.push(botInput(world, 1, bots[1]));
       else out.push(pads.sample(p) ?? NO_INPUT);
     }

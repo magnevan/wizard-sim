@@ -29,6 +29,13 @@ The opening is a chain of eight stops, Life first; the yard and the battery are 
 
 [The Court in 3D](https://claude.ai/artifact/3dWPYc5ZxZqgrYfpksnegu) · [Thread](threads/port-3d.md) · [Effects thread](threads/spell-effects-3d.md) · [Plan](explorations/2026-11-25-port-3d-plan.md)
 
+## Infusion moment
+
+> [!in-review] Mark the five takes
+> When a wizard gains an element, a ball of its light flies from the source and strikes them. Mark each take keep, maybe or no (click a stage to hear it), try the layer switches, and answer the four questions. The chosen take gets built in 3D for the infirmary's Life.
+
+[Infusion Moment](https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa) · [Exploration](explorations/2026-11-30-infusion-moment.md)
+
 ## Goblin warband art
 
 > [!in-review] Judge the band in play

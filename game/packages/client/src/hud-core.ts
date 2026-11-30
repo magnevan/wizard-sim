@@ -116,7 +116,7 @@ export class HudCore {
     c.clearRect(0, 0, OVW, OVH); c._fs = null;
     X.rect(c, 0, 0, OVW, OVH, '#0a0810'); X.rect(c, 1, 1, OVW - 2, OVH - 2, '#141220'); X.rect(c, 1, 1, OVW - 2, 1, '#3a3450');
     const mid = (str: string, y: number, col: string, k = 1) => X.text(c, str, Math.round(OVW / 2 - (str.length * 4 - 1) * k / 2), y, col, '#0a0810', k);
-    mid('THE ARENA FELL', 7, '#ff6a6a', 2);
+    mid('THE WIZARDS FELL', 7, '#ff6a6a', 2);
     const n = r!.state[1];
     mid(`WAVES SURVIVED: ${n}`, 23, '#ffd860');
     mid(`FELL ON WAVE ${r!.state[4]}`, 31, '#8a8498');

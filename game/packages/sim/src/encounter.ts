@@ -111,9 +111,6 @@ function nextOf(script: Script, s: number): number {
   return k;
 }
 
-/** The step the script is on (its index). */
-export const stepOf = (w: World, script: Script): number => w.enc.state[(script.slots ?? DEFAULT_SLOTS).step];
-
 /**
  * Move to step `s` (by index): its list starts at the top, its enter hook runs, and its first group opens (unless
  * `open` is false: the hook will open it itself, or wants a pause first). Hooks use this to leave a step early.

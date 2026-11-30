@@ -118,6 +118,3 @@ export function writeLayer(loaded, entry, text, name) {
   saveJson(path ?? loaded.path, path ? level : loaded.project);
   return changed;
 }
-
-export const printGround = (project, level) => printLayer(project, level, 'Ground');
-export const writeGround = (loaded, entry, text) => writeLayer(loaded, entry, text, 'Ground');

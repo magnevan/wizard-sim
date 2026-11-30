@@ -79,6 +79,8 @@ export class Spells3D {
   private coldSprays: FireSpray[] = [];
   /** The Water spray (FireSpray with element 'water'). */
   private waterSprays: FireSpray[] = [];
+  /** The Scalding spray, Fire + Water (FireSpray with element 'steam'). */
+  private steamSprays: FireSpray[] = [];
   /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
   readonly water = new WaterFx();
   /** Lightning's casts, Stunned and the scorch (fx/lightning.ts). */
@@ -180,6 +182,10 @@ export class Spells3D {
       wt.group.name = 'spray.water';
       wt.fan.heightAt = simHeight;
       this.waterSprays.push(wt); this.stage.scene.add(wt.group);
+      const st = new FireSpray('b', sheets, 19 + s * 29, 'steam');
+      st.group.name = 'spray.steam';
+      st.fan.heightAt = simHeight;
+      this.steamSprays.push(st); this.stage.scene.add(st.group);
     }
     this.grid = new SurfGrid(simHeight);
     this.floor = new FireFloor('b', sheets, this.grid, 23);
@@ -208,6 +214,7 @@ export class Spells3D {
       this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), null);
       this.coldSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'cold') ?? null, this.groundUnder(w, s), null);
       this.waterSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'water') ?? null, this.groundUnder(w, s), null);
+      this.steamSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'scald') ?? null, this.groundUnder(w, s), null);
     }
   }
 
@@ -227,6 +234,7 @@ export class Spells3D {
     for (const f of this.spraysBy) f.group.visible &&= fireB;
     for (const c of this.coldSprays) c.group.visible &&= !this.standins.drawCold;
     for (const c of this.waterSprays) c.group.visible &&= !this.standins.drawWater;
+    for (const c of this.steamSprays) c.group.visible &&= !this.standins.drawSteam;
     if (this.floor) this.floor.group.visible &&= fireB;
     if (this.grid && this.floor && fireB) {
       const all = sprays(w);
@@ -234,6 +242,7 @@ export class Spells3D {
         this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
         this.coldSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'cold') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
         this.waterSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'water') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
+        this.steamSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'scald') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
       }
       this.grid.update(w);
       this.floor.update(t, this.lights);
@@ -304,7 +313,7 @@ export class Spells3D {
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
   reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.lightning.reset(); this.life.reset(); this.iceStream.reset(); this.infusion.reset(); this.floor?.reset();
-    for (const f of [...this.spraysBy, ...this.coldSprays, ...this.waterSprays]) f.reset();
+    for (const f of [...this.spraysBy, ...this.coldSprays, ...this.waterSprays, ...this.steamSprays]) f.reset();
     this.arcane.reset();
   }
 

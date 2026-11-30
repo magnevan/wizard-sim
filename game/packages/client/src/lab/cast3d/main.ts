@@ -228,6 +228,7 @@ spells.standins.drawArcane = ALL_FIRE;
 spells.arcane.impact = IMPACT;
 spells.standins.drawCold = ALL_FIRE;
 spells.standins.drawWater = ALL_FIRE;
+spells.standins.drawSteam = ALL_FIRE;
 spells.standins.drawLightning = ALL_FIRE;
 spells.standins.drawLife = ALL_FIRE;
 spells.standins.drawIce = ALL_FIRE;

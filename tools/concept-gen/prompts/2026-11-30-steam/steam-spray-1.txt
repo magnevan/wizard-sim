@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as steam-spray-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard casting a spray at green goblins; the spray is only a placeholder shape. The second is the concept sheet we used for Water, for the painting style and the camera: chunky, toon-shaded, readable.
+
+This spray is Water and Fire cast together: the Scalding spray. A held stream of scalding steam from the wizard's hands, long and narrow like a raindrop lying on its side (narrow at the hands, a round end about 5 metres out). It scalds and sets things smouldering, it never soaks and never shoves. Steam is Water's gas state, carrying Fire's heat.
+
+The most important thing: steam must read as hot, and clearly different from frost mist. Hot steam is buoyant: it billows, rolls and curls upward and outward as it travels, thick and white near the hands, thinning to translucent wisps that rise and drift away. Its whites are warm (cream, pale peach), with greyer, cooler shadows in the rolls, and at the hands a small scalding core where you can still see the heat: a hint of orange glow or boiling droplets. The air behind it shimmers. Goblins in it flinch and redden, with small wisps steaming off them.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins at the right being scalded.
+
+Top row: three ideas for the Scalding spray:
+1. Boiling jet: a jet of boiling water droplets leaving the hands that flashes into steam along its length, so it is liquid at the hands and white vapour by its round end, the vapour rolling up off its top edge.
+2. Kettle plume: a fast, dense column of white vapour with a sharp, transparent, almost invisible stretch right at the hands (as from a kettle's spout), then billowing thick and rolling upward the further it goes.
+3. Rolling cloud: big round billows of steam tumbling over each other along the floor and rising, with a faint orange heat glow inside the thickest rolls.
+
+Bottom row: the same spray with different amounts of each element, using idea 2:
+4. More Water than Fire: wetter steam, more droplets and a glistening floor under it, whiter and denser, less heat.
+5. Even: the plain Scalding spray, pure white billowing steam.
+6. More Fire than Water: hotter, thinner, more transparent steam with heat shimmer and a warm orange glow at the hands, a few embers in it, the floor under it dry and slightly darkened.
+
+Paint with restraint: readable billowing shapes, warm whites, cool grey shadows, the pale floor. No text, no labels, no numbers, no UI, no arrows.

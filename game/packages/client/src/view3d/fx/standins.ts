@@ -111,6 +111,8 @@ export class Standins {
   drawEarth = false;
   /** True: Water's spray, Splash ring, burst, Douse and Rain draw as stand-ins. False: as fire.ts ('water') and water.ts draw them. */
   drawWater = false;
+  /** True: the Scalding spray (Fire + Water) draws as its stand-in. False: as fire.ts ('steam') draws it. */
+  drawSteam = false;
   /** True: Lightning's bolts, strike and Discharge draw as stand-ins. False: as fx/lightning.ts draws them. */
   drawLightning = false;
   /** True: Life's beam, ring, burst, spring and Heal draw as stand-ins. False: as fx/life.ts draws them. */
@@ -436,6 +438,7 @@ export class Standins {
           if (look === EL.fire && !spec.scald && !spec.heal && !this.drawFire) continue;   // look B (fire.ts)
           if (look === EL.cold && !spec.scald && !spec.heal && !this.drawCold) continue;   // the Frost spray (fire.ts, element 'cold')
           if (look === EL.water && !spec.scald && !spec.heal && !spec.freeze && !this.drawWater) continue;   // the Water spray (fire.ts, element 'water')
+          if (spec.scald && !spec.heal && !this.drawSteam) continue;   // the Scalding spray (fire.ts, element 'steam')
           const n = Math.max(1, Math.min(5, spec.sizeN || 1)), { half, range } = sprayDrop(n);
           const face = Math.atan2(s.aimY[i], s.aimX[i]), reach = Math.min(range, Math.hypot(ex - x, ey - y));
           B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.55, P.deep, 0.35, face - half, face + half);

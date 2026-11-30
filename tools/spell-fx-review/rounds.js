@@ -1092,4 +1092,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the look you want',
   },
+  {
+    id: 'lightning-4',
+    group: 'Lightning',
+    topic: 'First pass',
+    tab: 'splits and haze',
+    el: 'lightning',
+    date: '2026-11-30',
+    title: 'Lightning arc: occasional splits, parallel streaks, ionised air',
+    lead: 'Your picks on lightning-3 (channel 1 or 4, Codex’s 2 or 5, ionised 1, 5 and 6) and your note: “The super uniform braids is not good… occasionally the lightning … split into two and recombine or there’d be like two parallel streaks of lightning sometimes.” Every bolt is still fired whole and then fades. Tune it in the Studio (reload cast3d.html?studio=1): the new knobs are split, twin, haze, hazeLife and filaments under 3d.lightning.bolts.',
+    items: [
+      { id: 'arc', title: 'The arc at 1, 3 and 4 runes', text: 'Each bolt rolls its own: sometimes it splits into two strands for a stretch that rejoin (split), sometimes a second streak runs beside it most of the way (twin); more of both with runes, so four runes is a loose bundle of strokes. Forks gather toward the goblin end, spreading over it, the longer ones forking again. Behind every bolt a soft violet haze stays along its path for a moment (haze, hazeLife), a few hair-thin filaments hang in the air round some hits (filaments), and the floor under the arc is lit violet.', vid: ['l4-arc1-10.mp4', 'l4-arc3-10.mp4', 'l4-arc4-10.mp4'], ask: 'Closer? (or tune it in the Studio and Save)' },
+      { id: 'close', title: 'Close up, 3 runes', text: 'The same, closer: the splits and streaks against the chain.', vid: ['l4-arc3-close-6.mp4'] },
+      { id: 'discharge', title: 'Discharge', text: 'Its bolts stay single and clean (one hit per target); the haze and filaments now follow them too.', vid: ['l4-discharge-10.mp4'], ask: 'OK for now?' },
+    ],
+    general: 'Anything else about Lightning',
+  },
 ];

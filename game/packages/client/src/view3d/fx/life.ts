@@ -56,11 +56,16 @@ const KB = knobUniforms('3d.life.beam', {
   uKSize: [1, { min: 0.3, max: 3, help: 'mote size' }],
   uKWidth: [1, { min: 0.3, max: 3, help: 'how wide the river spreads (wider with runes)' }],
   uKGlow: [1, { min: 0, max: 3, help: 'brightness of the motes and the soft glow under them' }],
+  uKSpread: [1, { min: 0, max: 2, help: 'how varied the motes\' sizes are: a few large soft ones among many small sharp ones (0: all alike)' }],
+  uKCords: [3, { min: 0, max: 4, step: 1, help: 'thin glowing cords woven loosely through the river (the user on life-2: "missing the chords in the concept image")' }],
+  uKCordWidth: [1, { min: 0.3, max: 3, help: 'how thick the cords are' }],
+  uKCordGlow: [1, { min: 0, max: 3, help: 'how bright the cords are' }],
 });
 const KR = knobUniforms('3d.life.ring', {
-  uKDensity: [1, { min: 0, max: 3, help: 'leaves and motes riding the wave' }],
+  uKDensity: [1.8, { min: 0, max: 4, help: 'leaves and motes riding the wave (was 1; life-2: "too faint")' }],
   uKHeight: [1, { min: 0.3, max: 3, help: 'how tall the wave of air is' }],
-  uKGlow: [1, { min: 0, max: 3, help: 'the wave\'s brightness' }],
+  uKGlow: [1.8, { min: 0, max: 4, help: 'the wave\'s brightness (was 1; life-2: "too faint")' }],
+  uKGround: [1, { min: 0, max: 3, help: 'a brief green glow on the ground under the front' }],
   uKLife: [1, { min: 0.3, max: 3, help: 'how long the wave and its leaves last' }],
 });
 const KS = knobUniforms('3d.life.spring', {
@@ -74,6 +79,7 @@ const KF = knobUniforms('3d.life.self', {
   uKPetals: [1, { min: 0.3, max: 3, help: 'how many petals' }],
   uKSize: [1, { min: 0.3, max: 3, help: 'petal size' }],
   uKSpeed: [1, { min: 0.3, max: 3, help: 'how fast they spiral up' }],
+  uKHold: [0.35, { min: 0.05, max: 1.5, step: 0.05, help: 'seconds the open blossom stays before it is gone (was 1; life-2: "cut the sustained animation at the end down")' }],
   uKGlow: [1, { min: 0, max: 3, help: 'brightness' }],
 });
 const KH = knobUniforms('3d.life.healed', {
@@ -123,11 +129,62 @@ Particle emitParticle(float slot, float back) {
   float wave = sin(s * 8.0 - t * 2.5 + rnd(kk, 5.0) * 2.0);
   vec3 p = A + d * s + side * (g1 * w * 1.7 + wave * w * 0.5) * env + vec3(0.0, (g2 * w * 1.1 + 0.12 * sin(s * 6.0 + t * 1.7 + kk)) * env, 0.0);
   Particle o = P0(); o.alive = true; o.pos = p;
-  float big = rnd(kk, 6.0);
-  o.size = (0.06 + 0.1 * big * big) * uKSize;
+  // sizes: many small sharp motes, a few much larger soft ones (life-2: "different sized particles")
+  float big = rnd(kk, 6.0), sz = pow(big, mix(1.0, 6.0, clamp(uKSpread, 0.0, 2.0) * 0.5));
+  o.size = (0.035 + 0.24 * uKSpread * sz) * uKSize;
+  big = sz;
   float tw = 0.65 + 0.35 * sin(t * 11.0 + kk * 1.7);
   o.col = vec4(big, tw * smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.92, 1.0, s)), 0.0, 0.0);
   return o;
+}`;
+
+/**
+ * The cords: two to four thin glowing strands woven loosely through the river (life-beam-1.jpg panel 3), each on its own
+ * slow irregular curve round the beam's line, the light flowing along them toward the target, each fading in and out
+ * along its length. Drawn as a chain of short glowing pieces (a cord's shape is a pure function of its seed and the clock).
+ */
+const CORD_PER = 4 * 64;
+const CORD_MOTION = /* glsl */ `
+${KB.glsl}
+uniform vec4 uBA[${MAX_BEAMS}];
+uniform vec4 uBB[${MAX_BEAMS}];
+uniform vec4 uBE[${MAX_BEAMS}];
+uniform float uTime, uNB;
+vec3 cordAt(int i, float c, float s, float t, float n) {
+  vec3 A = uBA[i].xyz, B = uBB[i].xyz, d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
+  float env = pow(sin(3.14159 * s), 0.7), w = (0.16 + 0.05 * n) * uKWidth;
+  // two incommensurate waves per axis, each cord its own phases and frequencies: loose, never a regular braid
+  float f1 = 2.1 + 1.3 * rnd(c, 11.0), f2 = 4.7 + 2.1 * rnd(c, 12.0), p1 = rnd(c, 13.0) * 6.28, p2 = rnd(c, 14.0) * 6.28;
+  float sx = sin(s * f1 * 3.14159 - t * 0.9 + p1) * 0.75 + sin(s * f2 * 3.14159 + t * 0.6 + p2) * 0.35;
+  float sy = sin(s * (f1 + 0.7) * 3.14159 - t * 0.7 + p2) * 0.55 + sin(s * (f2 - 1.1) * 3.14159 + t * 0.5 + p1) * 0.3;
+  return A + d * s + side * sx * w * env + vec3(0.0, sy * w * 0.8 * env, 0.0);
+}
+Particle emitParticle(float slot, float back) {
+  float bi = floor(slot / ${CORD_PER}.0), j = slot - bi * ${CORD_PER}.0;
+  if (bi >= uNB) return P0();
+  int i = int(bi);
+  float c = floor(j / 64.0), m = j - c * 64.0, n = uBA[i].w, t0 = uBB[i].w, t1 = uBE[i].x, t = uTime - back;
+  if (c >= uKCords || t < t0 || t > t1 + 0.3) return P0();
+  float s = (m + 0.5) / 64.0, ds = 1.0 / 64.0;
+  vec3 p = cordAt(i, c + bi * 7.0, s, t, n), q = cordAt(i, c + bi * 7.0, s + ds, t, n);
+  // the light flowing along it: brighter bands drifting toward the target; fading in and out along its length
+  float flow = 0.55 + 0.45 * sin(s * 18.0 - t * 7.0 * uKSpeed + c * 2.0);
+  float along = smoothstep(0.0, 0.12, s) * (1.0 - smoothstep(0.88, 1.0, s)) * (0.35 + 0.65 * smoothstep(0.2, 0.6, sin(s * (3.0 + c) * 3.14159 + c * 1.7 - t * 0.8) * 0.5 + 0.5));
+  float on = smoothstep(t0, t0 + 0.2, t) * (1.0 - smoothstep(t1, t1 + 0.3, t));
+  Particle o = P0(); o.alive = true; o.pos = (p + q) * 0.5;
+  vec3 v = (viewMatrix * vec4(q - p, 0.0)).xyz;
+  o.rot = atan(v.y, v.x) - 1.5708;
+  o.size = length(q - p) * 0.62; o.aspect = 0.018 * uKCordWidth / max(o.size, 1e-3);
+  o.col = vec4(flow * along * on, 0.0, 0.0, 0.0);
+  return o;
+}`;
+
+const CORD_LOOK = /* glsl */ `
+${KB.glsl}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float across = max(0.0, 1.0 - abs(uv.x)), m = across * across;
+  vec3 c = mix(vec3(0.35, 1.0, 0.2), vec3(1.6, 1.6, 0.95), m * m);
+  return vec4(c * m * col.x * uKCordGlow * 1.3, m * col.x * 0.2);
 }`;
 
 const BEAM_LOOK = /* glsl */ `
@@ -185,11 +242,11 @@ vec4 look(vec2 p) {
   float n = fbm3(vec3(cos(p.x) * 3.0, sin(p.x) * 3.0, y * 1.5 - uClock * 1.2));
   float top = 0.5 + 0.5 * n;
   if (y > top) return vec4(0.0);
-  float body = (1.0 - smoothstep(top - 0.4, top, y)) * smoothstep(0.0, 0.15, y);
+  float body = (1.0 - smoothstep(top - 0.3, top, y)) * smoothstep(0.0, 0.1, y);
   float swirl = fbm3(vec3(p.x * 7.0 + y * 2.5 - uClock * 1.8, y * 3.0 - uClock * 0.8, 2.0));
   float wisp = smoothstep(0.5, 0.78, swirl);
   vec3 c = mix(vec3(0.22, 0.75, 0.14), vec3(1.2, 1.35, 0.6), wisp);
-  float a = (0.28 + 0.7 * wisp) * body * uFade * fan * uKGlow;
+  float a = min(1.0, (0.32 + 0.75 * wisp) * body * uFade * fan * uKGlow);
   return vec4(c * a, a * 0.3);
 }`;
 
@@ -239,6 +296,21 @@ const R = { throw: 0.5, drag: 4, life: 1.1 };
 const easeDrag = (a: number, T: number, k: number): number => (1 - Math.exp(-k * a)) / (1 - Math.exp(-k * T));
 const ringLife = (): number => R.life * KR.k.uKLife.v + 0.3;
 
+/** A brief green glow on the ground: a band just inside the front and a fainter wash behind it, fading with the wave. */
+const RING_GROUND = /* glsl */ `
+${KR.glsl}
+uniform vec2 uGC; uniform float uGR, uGF, uGFace, uGHalf;
+vec4 decal(vec3 wp) {
+  if (uGF <= 0.0) return vec4(0.0);
+  vec2 d = wp.xz - uGC; float r = length(d);
+  if (r > uGR + 0.4) return vec4(0.0);
+  if (uGHalf < 3.1) { float dd = abs(atan(sin(atan(d.y, d.x) - uGFace), cos(atan(d.y, d.x) - uGFace))); if (dd > uGHalf * 1.08) return vec4(0.0); }
+  float band = exp(-pow((r - uGR * 0.92) / 0.45, 2.0)), wash = 0.25 * (1.0 - smoothstep(0.0, uGR, r));
+  float n = 0.7 + 0.3 * vnoise3(vec3(wp.xz * 2.0, 5.0));
+  float k = (band + wash) * n * uGF * uKGround;
+  return vec4(vec3(0.3, 0.85, 0.15) * k * 0.6, k * 0.22);
+}`;
+
 class RingSlot {
   readonly group = new THREE.Group();
   readonly air: NovaRing;
@@ -246,15 +318,24 @@ class RingSlot {
   readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
   readonly A = { uFade: { value: 0 }, uClock: { value: 0 }, ...this.F, ...KR.u };
   readonly P = { uC: { value: new THREE.Vector3() }, uFront: { value: 0 }, uFade: { value: 0 }, uAge: { value: 0 }, uN: { value: 3 }, uLife: { value: 1 }, ...this.F, ...KR.u };
-  constructor(seed: number) {
+  readonly G = { uGC: { value: new THREE.Vector2() }, uGR: { value: 1 }, uGF: { value: 0 }, uGFace: { value: 0 }, uGHalf: { value: Math.PI }, ...KR.u };
+  readonly ground: GroundDecal;
+  private covered = '';
+  constructor(seed: number, heightAt: HeightAt) {
     this.air = new NovaRing({ look: AIR, uniforms: this.A, columns: 256, soft: 0.15, order: 2 });
     this.ride = new ParticleBatch({ motion: RIDE_MOTION, look: RIDE_LOOK, cap: N_RIDE, uniforms: this.P, order: 5, soft: 0.1 });
     this.ride.u.uSeed.value = seed; this.ride.count = N_RIDE;
-    this.air.mesh.name = 'life.ring'; this.ride.mesh.name = 'life.ring.leaves';
-    this.group.add(this.air.mesh, this.ride.mesh);
+    this.ground = new GroundDecal({ look: RING_GROUND, uniforms: this.G, order: -1, step: 0.25 }, heightAt);
+    this.air.mesh.name = 'life.ring'; this.ride.mesh.name = 'life.ring.leaves'; this.ground.mesh.name = 'life.ring.ground';
+    this.group.add(this.ground.mesh, this.air.mesh, this.ride.mesh);
+  }
+  cover(key: string, x: number, z: number, r: number): void {
+    if (this.covered === key) return;
+    this.covered = key; const p = r + 0.6;
+    this.ground.cover({ x0: x - p, z0: z - p, x1: x + p, z1: z + p });
   }
   hide(): void { this.group.visible = false; }
-  dispose(): void { this.air.dispose(); this.ride.dispose(); }
+  dispose(): void { this.air.dispose(); this.ride.dispose(); this.ground.dispose(); }
 }
 
 // ---- the spring ---------------------------------------------------------------------------------------------------
@@ -375,7 +456,7 @@ Particle emitParticle(float slot, float back) {
   if (si >= uNS) return P0();
   int i = int(si); vec4 S = uS[i]; float a = S.w - back, h = uSH[i];
   if (a < 0.0) return P0();
-  float N = floor(12.0 * uKPetals), T1 = 0.55 / uKSpeed, gone = T1 + 1.0;
+  float N = floor(12.0 * uKPetals), T1 = 0.55 / uKSpeed, gone = T1 + 0.2 + uKHold;
   if (a > gone) return P0();
   Particle o = P0(); o.alive = true;
   vec3 C = S.xyz;
@@ -386,14 +467,14 @@ Particle emitParticle(float slot, float back) {
     else { open = clamp((a - T1) / 0.3, 0.0, 1.0); float e = open * (2.0 - open); ang = ph + 5.5 + (a - T1) * 0.5; r = 0.2 + 0.5 * e; y = h + 0.3 + 0.1 * e; }
     o.pos = C + vec3(cos(ang) * r, y, sin(ang) * r);
     o.size = (0.2 + 0.08 * open) * uKSize; o.aspect = 0.5; o.rot = ang + 1.5708;
-    o.col = vec4(1.0, 1.0 - smoothstep(gone - 0.45, gone, a), rnd(j, 3.0), 0.0);
+    o.col = vec4(1.0, 1.0 - smoothstep(gone - min(0.25, uKHold), gone, a), rnd(j, 3.0), 0.0);
     return o;
   }
   // motes rising round the caster with the petals
   float q = fract(a * 0.9 + rnd(j, 1.0)), an = rnd(j, 2.0) * 6.2831853 + a, r = 0.35 + 0.3 * rnd(j, 4.0);
   o.pos = C + vec3(cos(an) * r, 0.2 + q * (h + 0.6), sin(an) * r);
   o.size = 0.04 + 0.03 * rnd(j, 5.0);
-  o.col = vec4(0.0, sin(3.14159 * q) * (1.0 - smoothstep(gone - 0.4, gone, a)), rnd(j, 6.0), 0.0);
+  o.col = vec4(0.0, sin(3.14159 * q) * (1.0 - smoothstep(gone - min(0.25, uKHold), gone, a)), rnd(j, 6.0), 0.0);
   return o;
 }`;
 
@@ -468,6 +549,7 @@ export class LifeFx {
   private beams = new Map<number, BeamRec>();
   private beamBatch: ParticleBatch;
   private glows: { strip: BeamStrip; u: { uW: { value: number }; uOn: { value: number } } }[] = [];
+  private cordBatch: ParticleBatch;
   private BU = { uBA: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBB: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBE: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNB: { value: 0 }, ...KB.u };
   /** Heal (self) casts by tick, and when each spring zone was first seen (its age, for the grass's growth). */
   private selfs: { tick: number; who: number }[] = [];
@@ -487,6 +569,9 @@ export class LifeFx {
     this.healedBatch = new ParticleBatch({ motion: HEALED_MOTION, look: HEALED_LOOK, cap: MAX_HEALED * HEALED_PER, uniforms: this.HU, order: 4, soft: 0.15 });
     this.healedBatch.u.uSeed.value = 457; this.healedBatch.mesh.name = 'life.healed';
     this.group.add(this.beamBatch.mesh, this.selfBatch.mesh, this.healedBatch.mesh);
+    this.cordBatch = new ParticleBatch({ motion: CORD_MOTION, look: CORD_LOOK, cap: MAX_BEAMS * CORD_PER, uniforms: this.BU, order: 5, soft: 0.1 });
+    this.cordBatch.u.uSeed.value = 419; this.cordBatch.mesh.name = 'life.beam.cords';
+    this.group.add(this.cordBatch.mesh);
     for (let i = 0; i < MAX_BEAMS; i++) {
       const u = { uW: { value: 0.3 }, uOn: { value: 0 } };
       const strip = new BeamStrip({ look: BEAM_GLOW, uniforms: { ...u, ...KB.u }, order: 4, soft: 0.2 });
@@ -569,6 +654,7 @@ export class LifeFx {
       n++;
     }
     for (let i = n; i < MAX_BEAMS; i++) this.glows[i].strip.mesh.visible = false;
+    this.cordBatch.count = n * CORD_PER; this.cordBatch.mesh.visible = n > 0;
     this.BU.uNB.value = n; this.BU.uTime.value = t;
     this.beamBatch.count = n * BEAM_PER; this.beamBatch.mesh.visible = n > 0;
   }
@@ -577,7 +663,7 @@ export class LifeFx {
     const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI }));
     for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= ringLife()) live.push(b); }
     live.forEach((b, i) => {
-      while (this.ringSlots.length <= i) { const s = new RingSlot(503 + this.ringSlots.length * 19); this.ringSlots.push(s); this.group.add(s.group); }
+      while (this.ringSlots.length <= i) { const s = new RingSlot(503 + this.ringSlots.length * 19, (x, y) => this.heightAt(x, y)); this.ringSlots.push(s); this.group.add(s.group); }
       const s = this.ringSlots[i], a = t - b.rec.tick / 60, Rr = b.rec.r, ring = b.half > 3.1;
       const [cx, cy] = ring ? centerAt(b.rec, a) : [b.rec.x, b.rec.y], gy = this.heightAt(cx, cy);
       const L = R.life * KR.k.uKLife.v, T = R.throw * Math.max(0.8, Math.sqrt(Rr / 3));
@@ -592,6 +678,10 @@ export class LifeFx {
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;
       s.ride.mesh.visible = a < L;
       if (lights && fade > 0.2) lights.add(cx, gy + 0.6, cy, 0xb8f090, 1.5 * fade * KR.k.uKGlow.v, Rr + 1);
+      // a brief green glow on the ground under the front
+      s.G.uGC.value.set(cx, cy); s.G.uGR.value = front; s.G.uGF.value = fade * Math.min(1, a / 0.05); s.G.uGFace.value = b.face; s.G.uGHalf.value = b.half;
+      s.cover(`${b.rec.tick}:${b.rec.who}:${b.half}`, cx, cy, Rr * 1.1);
+      s.ground.mesh.visible = fade > 0;
     });
     for (let i = live.length; i < this.ringSlots.length; i++) this.ringSlots[i].hide();
   }
@@ -620,10 +710,10 @@ export class LifeFx {
     let n = 0;
     for (const s of this.selfs) {
       const a = t - s.tick / 60;
-      if (a < 0 || a > 2.5 || n >= MAX_SELF) continue;
+      if (a < 0 || a > 0.55 / KF.k.uKSpeed.v + 0.25 + KF.k.uKHold.v || n >= MAX_SELF) continue;
       const [x, y] = bodyAt(s.who), gy = this.heightAt(x, y), h = bodyHeight(w, s.who);
       this.SU.uS.value[n].set(x, gy, y, a); this.SU.uSH.value[n] = h;
-      if (lights && a < 1.4) lights.add(x, gy + h, y, 0xd8f0a0, 2.5 * (1 - a / 1.4) * KF.k.uKGlow.v, 4);
+      if (lights && a < 0.9) lights.add(x, gy + h, y, 0xd8f0a0, 2.5 * (1 - a / 0.9) * KF.k.uKGlow.v, 4);
       n++;
     }
     this.SU.uNS.value = n;
@@ -647,7 +737,7 @@ export class LifeFx {
 
   dispose(): void {
     for (const s of [...this.ringSlots, ...this.springSlots]) s.dispose();
-    this.beamBatch.dispose(); this.selfBatch.dispose(); this.healedBatch.dispose();
+    this.beamBatch.dispose(); this.cordBatch.dispose(); this.selfBatch.dispose(); this.healedBatch.dispose();
     for (const g of this.glows) g.strip.dispose();
   }
 }

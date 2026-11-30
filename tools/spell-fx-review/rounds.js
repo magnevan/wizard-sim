@@ -1192,4 +1192,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Life',
   },
+  {
+    id: 'life-3',
+    group: 'Life',
+    topic: 'First pass',
+    tab: 'notes built',
+    el: 'life',
+    date: '2026-11-30',
+    title: 'Life: cords in the beam, a brighter ring, a shorter Heal',
+    lead: 'Your notes on life-2: the beam “Good first pass, but missing the ‘chords’ in the concept image, and different sized particles”; the ring “Too faint, but a good first pass”; Heal “Cut the sustained animation at the end down, otherwise seems on”; the spring and healed bodies unchanged. New knobs (reload cast3d.html?studio=1): 3d.life.beam cords, cordWidth, cordGlow, spread; 3d.life.ring ground (density and glow raised to 1.8); 3d.life.self hold.',
+    items: [
+      { id: 'beam', title: 'Life beam: cords and varied motes', text: 'Three thin glowing cords woven loosely through the pollen, each on its own slow irregular curve (never a regular braid), light flowing along them toward the target, each fading in and out along its length; the motes now many small sharp ones with a few much larger soft ones. At game distance, then close.', vid: ['lf3-beam-10.mp4', 'lf3-beam-close-6.mp4'], ask: 'Closer?' },
+      { id: 'ring', title: 'Healing ring: brighter', text: 'The same rolling wave of air, its wall stronger, nearly twice the leaves and motes, and a brief green glow on the ground under the front.', vid: ['lf3-ring-10.mp4'], ask: 'Visible enough?' },
+      { id: 'burst', title: 'Healing palm: brighter', text: 'The same, cut to the palm’s cone.', vid: ['lf3-burst-10.mp4'], ask: 'Visible enough?' },
+      { id: 'self', title: 'Heal: shorter end', text: 'The petals spiral up and open as a blossom, which now holds about 0.35 s and fades (it held about a second): hold.', vid: ['lf3-self-6.mp4'], ask: 'Better?' },
+    ],
+    general: 'Anything else about Life',
+  },
 ];

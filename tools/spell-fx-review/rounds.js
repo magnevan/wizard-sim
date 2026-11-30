@@ -1130,7 +1130,7 @@ window.ROUNDS = [
     tab: 'air texture',
     el: 'lightning',
     date: '2026-11-30',
-    title: 'Lightning: a texture for the ionised air',
+    title: 'Lightning: a texture for the ionised air (kept: veins; the arc and Discharge closed)',
     lead: 'You: “I’m more or less happy with these versions already… try to change the texture of the ionized air glow, it’s a very smooth gradient now.” Four textures, each drifting slowly on the effect clock, picked with the knob 3d.lightning.bolts.hazeTex (0 to 3) in the Studio, with hazeGrain (how much shows) and hazeScale (how fine). The first picture is the four at one moment, side by side.',
     items: [
       { id: 'compare', title: 'The four at one moment', text: 'Top left 0 smooth (as in lightning-5), top right 1 cloud, bottom left 2 streaks, bottom right 3 veins.', img: ['l6-textures.png'] },

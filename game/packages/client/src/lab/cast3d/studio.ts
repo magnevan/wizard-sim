@@ -195,7 +195,7 @@ export function mountStudio(host: StudioHost): Studio {
     castBox.replaceChildren(
       runes, add, casts,
       el('div', { cls: 'row' }, presetSel, recipeIn, btn('cast', () => castIt(recipeIn.value.trim()))), castMsg,
-      el('div', { cls: 'row' }, sel('scene', ['crowd', 'sparse', 'empty', 'attack'], 'crowd'), sel('view', ['8', '12', '14', '16', '22', '26', '30'], '16')),
+      el('div', { cls: 'row' }, sel('scene', ['crowd', 'sparse', 'far', 'empty', 'attack'], 'crowd'), sel('view', ['8', '12', '14', '16', '22', '26', '30'], '16')),
       el('div', { cls: 'row' }, flag('sweep', 'sweep', 'the aim swings either way after the cast'), flag('move', 'move', 'the caster walks east'), flag('hit', 'hit shapes', 'the sim\'s hit shapes as white dots'), flag('undying', 'undying', 'the goblins never die')),
     );
   }

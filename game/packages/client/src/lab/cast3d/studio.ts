@@ -15,6 +15,7 @@
  * - Context: runes, scene, view distance, sweep, move, hit shapes (these reload the page; knob edits survive in
  *   localStorage, layers in the URL).
  * - Floor: the game's grounds (paving, cobble, lawn, sand...) or a flat grey, dark or light, switched live (?floor=).
+ * - Mood: the light, day (the kit's), dusk or night, switched live (?mood=; the lab only: the 3D game has no time of day).
  * - Check: grayscale (value), blur (the squint test).
  * - Send to Claude: a note, the knob values, the layers, the moment and the frame, written to shots/studio/ by the dev
  *   server (vite.config.ts fxNote) for Claude to read.
@@ -44,6 +45,10 @@ export interface StudioHost {
   readonly floors: readonly string[];
   floor(): string;
   setFloor(name: string): Promise<void>;
+  /** The lighting moods (day, dusk, night), the one set, and setting one (the lab only: ?mood=). */
+  readonly moods: readonly string[];
+  mood(): string;
+  setMood(name: string): void;
   /** How long a held cast's button stays down (s; null: as the demo holds it; Infinity: never let go). */
   hold(): number | null;
   setHold(s: number | null): void;
@@ -260,6 +265,23 @@ export function mountStudio(host: StudioHost): Studio {
   });
   floorRow.append(...floorBtns);
   root.append(el('h3', { textContent: 'Floor' }), floorRow);
+
+  // ---- mood (live; kept in the URL as ?mood=) ------------------------------------------------------------------------
+  const moodRow = el('div', { cls: 'row' });
+  const moodBtns = host.moods.map((m) => {
+    const b = btn(m, () => {
+      host.setMood(m);
+      for (const x of moodBtns) x.classList.toggle('on', x.textContent === host.mood());
+      const p = new URLSearchParams(location.search);
+      if (m === 'day') p.delete('mood'); else p.set('mood', m);
+      history.replaceState(null, '', `${location.pathname}?${p}`);
+      redrawIfPaused();
+    }, `the light: ${m} (the lab only; the 3D game has no time of day yet)`);
+    b.classList.toggle('on', m === host.mood());
+    return b;
+  });
+  moodRow.append(...moodBtns);
+  root.append(el('h3', { textContent: 'Mood' }), moodRow);
 
   // ---- layers --------------------------------------------------------------------------------------------------------
   const layerBox = el('div');

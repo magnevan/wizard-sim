@@ -11,11 +11,6 @@ export const CLIENT = join(here, '../packages/client');
 export const PORT = Number(process.env.PREVIEW_PORT) || 4187;
 /** The preview's root: the game, in 3D (index.html, main3d.ts). */
 export const ROOT = `http://localhost:${PORT}/`;
-/**
- * The pixel game (classic.html, main.ts), kept beside the 3D one until the battery and the yard exist in 3D
- * (docs/threads/port-3d.md). The pixel-era checks and shots load it. (?selftest, for check:browser, is on ROOT.)
- */
-export const BASE = `${ROOT}classic.html`;
 
 export function findChrome() {
   const candidates = [
@@ -46,7 +41,7 @@ export async function startPreview() {
     await new Promise((r) => setTimeout(r, 150));
   }
   stop();
-  throw new Error('vite preview did not start on ' + BASE);
+  throw new Error('vite preview did not start on ' + ROOT);
 }
 
 /** Runs headless Chrome with its own throwaway profile. WebGL goes through SwiftShader, so no GPU is needed. */

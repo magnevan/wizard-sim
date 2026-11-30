@@ -12,9 +12,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { compileProject, emitGrounds, emitModule, isBlocked } from './compile.mjs';
+import { compileProject, emitModule, isBlocked } from './compile.mjs';
 import { senseLintAll } from './sense.mjs';
-import { CELL, GAME, GEN_OUT, GROUND_OUT, LDTK_VERSION, SCHEMA, loadProject, loadProps } from './ldtk.mjs';
+import { CELL, GAME, GEN_OUT, LDTK_VERSION, SCHEMA, loadProject, loadProps } from './ldtk.mjs';
 import { agreementAll } from './scene.mjs';
 
 const require = createRequire(import.meta.url);
@@ -215,10 +215,6 @@ export function runCheck({ project = undefined, genOut = GEN_OUT } = {}) {
   const source = emitModule(rooms);
   const current = existsSync(genOut) ? readFileSync(genOut, 'utf8').replace(/\r\n/g, '\n') : '';
   if (current !== source) errors.push(`${genOut} is stale: run \`npm run content:build\``);
-  try {
-    const grounds = existsSync(GROUND_OUT) ? readFileSync(GROUND_OUT, 'utf8').replace(/\r\n/g, '\n') : '';
-    if (grounds !== emitGrounds(loaded)) errors.push(`${GROUND_OUT} is stale: run \`npm run content:build\``);
-  } catch (e) { errors.push(e.message); }
   const warnings = errors.length ? [] : senseLintAll(loaded, rooms, sceneIds);
   // a scene-made room is its scene's own: there is no second map for it to disagree with
   if (!errors.length) { const ag = agreementAll(rooms.filter((r) => !sceneIds.has(r.id))); errors.push(...ag.errors); warnings.push(...ag.warnings); }

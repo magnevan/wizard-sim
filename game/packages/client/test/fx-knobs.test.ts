@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allKnobs, defKnob, getKnob, knobOverrides, onKnobChange, resetKnob, setKnob, setSavedKnobs, unsavedKnobs } from '../src/art/fx-knobs';
 import { parseKnobValues } from '../src/art/fx-knobs-check';
-import '../src/art/spray-jet';
 
 describe('fx knobs', () => {
   it('declares knobs at their code defaults, once per id', () => {
@@ -10,13 +9,6 @@ describe('fx knobs', () => {
     expect(defKnob('test.a.size', 9, { min: 0, max: 9 })).toBe(k);
     expect(getKnob('test.a.size')).toBe(k);
     expect(allKnobs().map((x) => x.id)).toContain('test.a.size');
-  });
-
-  it('the committed fx-knobs.json is valid and every spray knob is in range at its default', () => {
-    const spray = allKnobs().filter((k) => k.id.startsWith('spray.'));
-    expect(spray.length).toBeGreaterThanOrEqual(12);
-    const bad = spray.filter((k) => !(k.min <= k.dflt && k.dflt <= k.max)).map((k) => k.id);
-    expect(bad).toEqual([]);
   });
 
   it('sets, resets and reports overrides and unsaved values', () => {

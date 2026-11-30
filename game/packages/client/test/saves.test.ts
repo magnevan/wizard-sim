@@ -14,28 +14,28 @@ beforeEach(() => {
 afterEach(() => { delete (globalThis as { localStorage?: unknown }).localStorage; });
 
 describe('the campaign save', () => {
-  const battery = scenarioById('battery')!, survive = scenarioById('survive')!;
+  const infirmary = scenarioById('infirmary')!, practice = scenarioById('practice')!;
 
   it('records the furthest checkpoint passed, and replaying from the start never loses it', () => {
     expect(loadSave()).toBeNull();
-    expect(writeSave(battery, 'start')).toBe(true);
-    expect(writeSave(battery, 'well-failing')).toBe(true);
-    expect(writeSave(battery, 'start')).toBe(false);
-    expect(loadSave()?.checkpoint).toBe('well-failing');
-    expect(progressOf('battery', 'repair')).toBeGreaterThan(progressOf('battery', 'well-failing'));
+    expect(writeSave(infirmary, 'start')).toBe(true);
+    expect(writeSave(infirmary, 'free')).toBe(true);
+    expect(writeSave(infirmary, 'start')).toBe(false);
+    expect(loadSave()?.checkpoint).toBe('free');
+    expect(progressOf('infirmary', 'lit')).toBeGreaterThan(progressOf('infirmary', 'free'));
   });
 
   it('saves campaign chapters only', () => {
-    expect(writeSave(survive, 'start')).toBe(false);
+    expect(writeSave(practice, 'start')).toBe(false);
     expect(loadSave()).toBeNull();
   });
 
   it('a watch writes what the world says it has passed, once per change', () => {
-    const watch = new SaveWatch(() => battery);
-    const w = createWorld(1, 1, { room: 'battery', checkpoint: 'repair' });
+    const watch = new SaveWatch(() => infirmary);
+    const w = createWorld(1, 1, { room: 'infirmary', checkpoint: 'free' });
     watch.update(w.mode.reached?.(w), partyOf(w));
-    expect(loadSave()?.checkpoint).toBe('repair');
-    expect(loadSave()?.party).toEqual({ v: 1, pools: { fire: 1 } }); // Continue starts with Fire
+    expect(loadSave()?.checkpoint).toBe('free');
+    expect(loadSave()?.party).toEqual(partyOf(w)); // Continue starts with what the party had
     store.clear();
     watch.update(w.mode.reached?.(w)); // no change: no write
     expect(loadSave()).toBeNull();
@@ -43,7 +43,7 @@ describe('the campaign save', () => {
 
   it('no storage (a private window) means no save, not an error', () => {
     delete (globalThis as { localStorage?: unknown }).localStorage;
-    expect(() => writeSave(battery, 'repair')).not.toThrow();
+    expect(() => writeSave(infirmary, 'free')).not.toThrow();
     expect(loadSave()).toBeNull();
   });
 });

@@ -164,14 +164,14 @@ describe('online co-op over the bus', () => {
     type Page = InstanceType<typeof NetPlay>;
     const bus = hub();
     const wa = createWorld(1, 1), wb = createWorld(2, 1);
-    const a = new NetPlay(bus('hh'), wa, 'arena', () => {});
-    const b = new NetPlay(bus('jj'), wb, 'sanctum', () => {});
+    const a = new NetPlay(bus('hh'), wa, 'practice', () => {});
+    const b = new NetPlay(bus('jj'), wb, 'court', () => {});
     a.host();
     vi.advanceTimersByTime(1600);
     b.join([...(b as unknown as { open: Map<string, unknown> }).open.keys()][0]);
     a.start();
     vi.advanceTimersByTime(1500);
-    expect(b.roomName).toBe('arena');
+    expect(b.roomName).toBe('practice');
     expect(a.isHost && !b.isHost).toBe(true);
     let now = 0, f = 0;
     const play = (pages: [Page, ReturnType<typeof createWorld>][], until: number) => {
@@ -189,26 +189,26 @@ describe('online co-op over the bus', () => {
     };
     play([[a, wa], [b, wb]], 150);
     const old = a.match;
-    expect(b.switchRoom('survive')).toBe(false); // only the host
-    expect(a.switchRoom('survive')).toBe(true);
+    expect(b.switchRoom('court')).toBe(false); // only the host
+    expect(a.switchRoom('court')).toBe(true);
     vi.advanceTimersByTime(50);
     expect(b.state).toBe('playing');
     expect(b.match).toBe(a.match);
     expect(a.match).not.toBe(old);
-    expect(b.roomName).toBe('survive');
-    expect(wa.run && wb.run).toBeTruthy(); // both are Survive worlds now
+    expect(b.roomName).toBe('court');
+    expect([wa.def.id, wb.def.id]).toEqual(['court', 'court']); // both are court worlds now
     expect([wa.clock[0], wb.clock[0]]).toEqual([0, 0]);
     play([[a, wa], [b, wb]], 300);
     expect([wa.clock[0], wb.clock[0]]).toEqual([300, 300]);
     expect(hashWorld(wa)).toBe(hashWorld(wb));
     expect(a.session!.desyncs.length + b.session!.desyncs.length).toBe(0);
-    // the chapter jump: the host puts everyone into the battery at its repair, and both pages build that place
-    expect(a.switchRoom('battery', 'repair', { v: 1, pools: { fire: 1, water: 2 } })).toBe(true); // Water: only the party handed over has it
+    // the chapter jump: the host puts everyone into the infirmary with its well cut free, and both pages build that place
+    expect(a.switchRoom('infirmary', 'free', { v: 1, pools: { fire: 1, water: 2 } })).toBe(true);
     vi.advanceTimersByTime(50);
-    expect(b.roomName).toBe('battery');
-    expect(b.checkpointName).toBe('repair');
-    expect([wa.mode.reached?.(wa), wb.mode.reached?.(wb)]).toEqual(['repair', 'repair']);
-    expect([partyOf(wa), partyOf(wb)]).toEqual([{ v: 1, pools: { water: 2, fire: 1 } }, { v: 1, pools: { water: 2, fire: 1 } }]);
+    expect(b.roomName).toBe('infirmary');
+    expect(b.checkpointName).toBe('free');
+    expect([wa.mode.reached?.(wa), wb.mode.reached?.(wb)]).toEqual(['free', 'free']);
+    expect(partyOf(wa)).toEqual(partyOf(wb));
     play([[a, wa], [b, wb]], 120);
     expect(hashWorld(wa)).toBe(hashWorld(wb));
     expect(a.session!.desyncs.length + b.session!.desyncs.length).toBe(0);

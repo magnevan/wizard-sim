@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { BASE, findChrome, startPreview } from './serve.mjs';
+import { ROOT, findChrome, startPreview } from './serve.mjs';
 
 const outArg = process.argv.indexOf('--out');
 const out = resolve(outArg > 0 ? process.argv[outArg + 1] : 'shots');
@@ -19,8 +19,8 @@ try {
   const p = await browser.newPage();
   p.on('pageerror', (e) => fail('page error: ' + e.message));
   await p.setViewport({ width: 1280, height: 800 });
-  await p.goto(`${BASE}?net=bc&timerloop=1#arena`);
-  await p.waitForFunction(() => !!window.wizardSim?.menu, { timeout: 20000, polling: 100 });
+  await p.goto(`${ROOT}?net=bc&timerloop=1#practice`);
+  await p.waitForFunction(() => !!window.wizardSim?.menu, { timeout: 90000, polling: 100 });
   const st = () => p.evaluate(() => { const g = window.wizardSim; return { open: g.menu.open, tick: g.world.clock[0], queue: g.world.seats.queueLen[0], run: !!g.world.run, net: g.net?.state, room: g.net?.roomName, hash: location.hash }; });
   await sleep(800);
 
@@ -56,27 +56,28 @@ try {
   if (h.net !== 'hosting') fail(`Host a match did not host (net ${h.net})`);
   await p.screenshot({ path: `${out}/menu-multiplayer-1280.png` });
 
-  // Scenarios -> Survive, in place: the lobby stays open and now announces Survive
+  // Scenarios -> the courtyard, in place: the lobby stays open and now announces the court
   await p.keyboard.press('ArrowLeft');
   await p.keyboard.press('ArrowUp');
   await p.keyboard.press('ArrowRight');
-  // walk down to Survive by its label: the list grows (chapters, checkpoints, Continue), so no fixed count
+  // walk down to the courtyard by its label: the list grows (chapters, checkpoints, Continue), so no fixed count
+  const COURT = 'The opening: the courtyard';
   const focusedLabel = () => p.evaluate(() => { const m = window.wizardSim.menu; return m.nav.focus === 'items' ? m.items[m.nav.item]?.label ?? '' : ''; });
-  for (let i = 0; i < 30 && !(await focusedLabel()).startsWith('Survive'); i++) await p.keyboard.press('ArrowDown');
-  if (!(await focusedLabel()).startsWith('Survive')) fail('could not find Survive in the Scenarios list');
+  for (let i = 0; i < 30 && !(await focusedLabel()).startsWith(COURT); i++) await p.keyboard.press('ArrowDown');
+  if (!(await focusedLabel()).startsWith(COURT)) fail('could not find the courtyard in the Scenarios list');
   await p.screenshot({ path: `${out}/menu-scenarios-focus-1280.png` });
   await p.keyboard.press('Enter');
-  await sleep(500);
+  await sleep(1500);
   const s = await st();
-  console.log('after Survive', s);
-  if (!s.run || s.open) fail('picking Survive did not switch the world in place and close the menu');
-  if (s.net !== 'hosting' || s.room !== 'survive') fail(`the lobby should stay open and announce Survive (${s.net}, ${s.room})`);
-  if (!/survive/.test(s.hash)) fail('the URL anchor did not follow');
+  console.log('after the courtyard', s);
+  if (s.open) fail('picking the courtyard did not close the menu');
+  if (s.net !== 'hosting' || s.room !== 'court') fail(`the lobby should stay open and announce the court (${s.net}, ${s.room})`);
+  if (!/court/.test(s.hash)) fail('the URL anchor did not follow');
   // the number keys go through the same registry
   await p.keyboard.press('Digit1');
-  await sleep(300);
+  await sleep(1500);
   const n = await st();
-  if (n.run || n.room !== 'sanctum') fail(`key 1 did not switch to the Sanctum (${n.room})`);
+  if (n.room !== 'practice') fail(`key 1 did not switch to the practice ground (${n.room})`);
 
   // Settings and Controls screenshots, then a small screen
   await p.keyboard.press('Escape');

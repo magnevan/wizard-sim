@@ -331,6 +331,10 @@ export class Infusion {
   demo = 0;
   /** Called as a demo starts (the view plays its sound: there's no sim event for the director to hear). */
   onDemo: (() => void) | null = null;
+  private force = false;
+
+  /** Play it at the well now (the Sound Lab's Infusion tab), whatever `demo` says. */
+  playNow(): void { this.force = true; }
 
   /** `heightAt(x, z)`: the floor (u) under sim point x, z. */
   constructor(private heightAt: (x: number, z: number) => number) {
@@ -373,12 +377,13 @@ export class Infusion {
 
   /** For the demo: a record at the well now and then, in client time. */
   private demoTick(w: World, t: number): void {
-    if (!this.demo || !w.inf) return;
+    if ((!this.demo && !this.force) || !w.inf) return;
     const last = this.recs.at(-1), every = Math.max(this.demo, REAL_END + INF.stagger * 3);
-    if (last && t - last.tick / 60 < every) return;
+    if (!this.force && last && t - last.tick / 60 < every) return;
     const m = w.def.markers.find((k) => k.id === 'well');
     if (!m) return;
     const tick = Math.floor(t * 60);
+    this.force = false;
     this.recs.push({ key: `demo:${tick}`, tick, x: m.x, y: m.y, look: EL.life, seats: this.seatsOf(w) });
     this.onDemo?.();
   }

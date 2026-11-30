@@ -22,6 +22,7 @@ import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
 import { Hud3D } from './hud3d';
 import { optNum } from '../dev-options';
+import { lastInfusionTakes } from '../audio/recipes';
 
 export interface View3DOptions {
   /** Draw the kit's fitted models and textures (false: its greybox placeholders, quick to load). */
@@ -180,6 +181,9 @@ export class View3D implements GameView {
     const infT = (w.clock[0] + alpha) / 60;
     this.bodies.fx = (i, x, y) => this.spells.infusion.bodyFx(i, infT, x, y);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
+    // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
+    const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
+    this.hud.caption = this.spells.infusion.demo && this.spells.infusion.bodyFx(Math.max(0, this.localSeat), infT, lx, ly) && lastInfusionTakes() ? `TAKES: ${lastInfusionTakes().toUpperCase()}` : null;
     this.bodies.update(w, alpha, now, (x, y) => ground(x, y));
     // the effects clock is sim time, as the FX lab runs it
     this.spells.frame(w, w.clock[0] / 60, { alpha, localSeat: this.localSeat, cam: this.camera.cam, bodyAt: (i) => this.drawnAt(w, i, alpha) });

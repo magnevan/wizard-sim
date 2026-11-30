@@ -34,6 +34,7 @@ import { NetPlay } from './net/netplay';
 import { EscMenu, type Setting } from './menu';
 import { ReportBox } from './report';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
+import { setInfusionTakes } from './audio/recipes';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
 import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, usePage, worldFor, type Scenario } from './scenarios';
 import { View3D } from './view3d/view3d';
@@ -137,6 +138,11 @@ async function boot(): Promise<void> {
   view.sound = audio?.director ?? null;
   // the infusion's generated takes, on the dev server only (audio/infusion-clips.ts)
   if (import.meta.env.DEV && audio) void import('./audio/infusion-clips').then((m) => m.loadInfusionClips(audio));
+  setInfusionTakes(opt('infusionTakes'));
+  // ?lab=infusion: the Sound Lab's Infusion tab, here because the infusion is 3D only (audio/infusion-lab.ts)
+  if (import.meta.env.DEV && audio && opt('lab') === 'infusion') {
+    void import('./audio/infusion-lab').then((m) => new m.InfusionLab(audio, { playNow: () => view.spells.infusion.playNow(), loop: (on) => { view.spells.infusion.demo = on ? 1 : 0; } }));
+  }
   const fit = () => view.resize(host.clientWidth, host.clientHeight);
   fit();
   addEventListener('resize', fit);

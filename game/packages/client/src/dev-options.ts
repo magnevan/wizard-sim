@@ -88,10 +88,11 @@ export const OPTIONS = [
 
   // ---- Sound ----
   { key: 'sound', group: 'Sound', label: 'Sound', kind: 'flag', defaultOn: true, help: 'Off: no sound at all.' },
+  { key: 'infusionTakes', group: 'Sound', label: 'Infusion takes', kind: 'text', help: 'Dev server: which generated take of each infusion beat plays (audio/recipes.ts composeInfusion): one number for every beat (2), or beat by beat (rise=1,spiral=3,charge=2,release=1,land=2,rune=3). Beats left out cycle 1, 2, 3 play by play. The Infusion demo shows what played.' },
   { key: 'vol-master', group: 'Sound', label: 'Master volume', kind: 'number', help: '0 to 1 (the Esc menu\'s volumes write these).' },
   { key: 'vol-effects', group: 'Sound', label: 'Effects volume', kind: 'number', help: '0 to 1.' },
   { key: 'vol-music', group: 'Sound', label: 'Music volume', kind: 'number', help: '0 to 1.' },
-  { key: 'lab', group: 'Sound', label: 'Sound Lab', kind: 'text', devOnly: true, help: 'The Sound Lab: a tab name (fire, ...) opens that tab, atmos the music and ambience; ?lab alone (type it in the address) the first lab with takes still to review (audio/lab.ts).' },
+  { key: 'lab', group: 'Sound', label: 'Sound Lab', kind: 'text', devOnly: true, help: 'The Sound Lab: a tab name (fire, ...) opens that tab, atmos the music and ambience, infusion (on the 3D page, index.html) the infusion\'s takes with its effect; ?lab alone (type it in the address) the first lab with takes still to review (audio/lab.ts).' },
   { key: 'baseline', group: 'Sound', label: 'Baseline sounds', kind: 'flag', defaultOn: true, devOnly: true, help: 'Load the baseline sound kit (audio/baseline.ts).' },
 
   // ---- Network ----

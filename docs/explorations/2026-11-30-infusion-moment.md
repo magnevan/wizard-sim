@@ -83,5 +83,7 @@ The user, in the Sound Lab's Infusion tab: the frills are Right (rise 1, spiral 
 
 ## Next
 
-1. The user picks a take per beat in the Sound Lab's Infusion tab (`client/src/audio/infusion-lab.ts`, on the 3D page: `/index.html?lab=infusion&at=free#infirmary`; marks and notes in `content/audio/lab-notes.json` as `infusion/<beat>/take<n>`), or asks for new ones. Until then each play cycles the takes, and `?infusionTakes=` pins them.
+Done on 2026-11-30: the user approved the timing ("this feels correct") and the branch was merged into the infirmary's (`worktree-infirmary-kit`). Still open:
+
+1. Clearing the chosen takes for the public game (the free plan's clips stay in `.reference`, so the deployed page plays the infusion silent).
 2. The infusion's look per element when another unlock uses it (the battery's Fire is the pixel game's own effect today).

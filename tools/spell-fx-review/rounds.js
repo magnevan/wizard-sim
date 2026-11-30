@@ -1155,4 +1155,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Lightning',
   },
+  {
+    id: 'life-1',
+    group: 'Life',
+    topic: 'Concepts',
+    tab: 'every cast',
+    el: 'life',
+    date: '2026-11-30',
+    title: 'Life: concepts for every cast and healing on a body',
+    lead: 'Lightning is closed; Life is next (“what grows”: it heals whatever it touches, friend or foe, the mirror of Fire). Four Codex sheets over the game’s own frame, asked for layered effects from the start: warm spring green and gold-white, kept off Arcane’s pink and Earth’s brown. The first pictures are today’s stand-ins. Pick a number or a mix per row.',
+    items: [
+      { id: 'standins', title: 'Today: the stand-ins', text: 'A flat green bar for the beam; a flat ring for the spring.', img: ['life-standins-beam.jpg', 'life-standins-spring.jpg'] },
+      { id: 'beam', title: 'Life beam', text: 'Top: 1 a flowing ribbon of sap; 2 a vine of light, leaves unfurling and falling; 3 a river of pollen motes. Bottom: 4 a sunbeam; 5 loosely wound strands budding and blooming; 6 Codex’s: a stream of leaves of light growing larger toward the ally. My pick: 2, with 3’s motes drifting along it (it grows, so it reads as Life and not as another beam).', img: ['life-beam-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'ring', title: 'Healing ring (top) and the burst (bottom)', text: 'Ring: 1 a wave of flowers bursting open; 2 a rolling breath of warm air; 3 growth rings with veins between. Burst: 4 a gust of petals; 5 sprouts shooting up in a fan; 6 Codex’s: fern fronds unfurling forward. My picks: 1 for the ring and 4 for the burst (both bloom, so the burst reads as a slice of the ring, as Lightning’s fork borrowed Discharge).', img: ['life-ring-burst-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'spring', title: 'Healing spring (top) and Heal on yourself (bottom)', text: 'Spring: 1 a meadow pushing up through the paving; 2 a glowing pool welling up; 3 a grove of saplings with a canopy of light. Heal: 4 petals spiralling up into a blossom over the head; 5 roots of light rising into you; 6 Codex’s: two great leaves closing round you. My picks: 1 for the spring (Fire’s patch is burning ground, this is ground coming alive) and 4 for Heal.', img: ['life-spring-self-1.jpg'], ask: 'Which, or which mix?' },
+      { id: 'healed', title: 'Healing on a body', text: '1 stitches of light; 2 rising motes and a soft green outline; 3 a swirl of leaves; 4 a glow from within; 5 sprouts at the feet; 6 Codex’s: veins of growth across the robe. My pick: 2 with 4’s soft rim (cheap enough to show on every body a heal touches, and readable in a crowd).', img: ['life-healed-1.jpg'], ask: 'Which, or which mix?' },
+    ],
+    general: 'Anything else about Life',
+  },
 ];

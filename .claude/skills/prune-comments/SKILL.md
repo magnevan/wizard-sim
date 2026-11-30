@@ -11,6 +11,10 @@ The rule this enforces (`game/CLAUDE.md`, Comments): **a comment says what holds
 
 One slice per run: a folder or a few files, roughly 300 to 1,500 comment lines. Start from a clean tree and note the base commit (`git rev-parse HEAD`). See where history sits: `node scripts/comments.mjs list history <path>` (from `game/`). That lists only dated or "the user" lines; you still read every comment in the slice.
 
+**How to cover a big slice.** History: `list history`, plus a grep for round ids, "used to", "was", "now" and deleted file names. Tautologies and stale contracts need reading. On a slice too big to read whole, take it one file at a time and say in the report which files were read in full. The first pass (2026-11-30) cleared history everywhere but didn't sweep tautologies.
+
+**Outside `game/`** (for example `tools/spell-atlas/rules-c.js`): the counter and `same-code` only cover `game/`. Prove such a change through its generated copy inside `game/`, or with `git diff --word-diff`.
+
 **Shader comments count.** `//` and `/* */` comments inside GLSL template strings follow the same rules. The counter sees them, and `same-code` ignores them, while still catching any change to the shader code itself.
 
 **Deleted files.** Before sorting, grep the slice for paths and names that no longer exist (the pixel game took `view.ts`, `view-structures.ts`, `art/vfx.ts`, `art/kit.ts`, `camera.ts`, `main.ts`, `fx3d.html` and others with it). A comment that points there is stale.

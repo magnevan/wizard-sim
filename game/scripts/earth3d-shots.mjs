@@ -3,7 +3,7 @@
 // rock in flight and its impact at one, three and five runes in the 3D VFX Lab (cast3d.html) and in the court
 // (index.html ?shot=earth), as <name>.png in out-dir (default shots/port-3d/tone/earth). With --clips it renders the
 // clips instead, a frame a page load at each moment (everything is a pure function of the sim and the clock, so frames
-// are exact), and encodes each to <name>.mp4 with ffmpeg (FFMPEG or the user's AppData copy). Uses a dev server
+// are exact), and encodes each to <name>.mp4 with ffmpeg (FFMPEG or your AppData copy). Uses a dev server
 // already running at --url (lab pages aren't in the build), else starts its own on 5196 and stops only that one.
 import { mkdirSync, rmSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';

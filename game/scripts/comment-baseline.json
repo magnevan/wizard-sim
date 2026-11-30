@@ -16,7 +16,7 @@
   },
   "packages/client/src": {
     "lines": 6767,
-    "history": 13,
+    "history": 0,
     "hack": 0
   },
   "packages/content/src": {
@@ -26,12 +26,12 @@
   },
   "scripts": {
     "lines": 354,
-    "history": 4,
+    "history": 0,
     "hack": 0
   },
   "tools": {
     "lines": 119,
-    "history": 1,
+    "history": 0,
     "hack": 0
   }
 }

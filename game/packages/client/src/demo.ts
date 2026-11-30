@@ -140,7 +140,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   let buttons = 0;
   if (d.cast === 'force') buttons = ph >= go && ph < go + 90 ? BTN.force : 0;
   else if (d.cast === 'tap') buttons = ph >= go && ph < go + 2 ? BTN.force : 0;
-  // the ring: aimed at yourself, Shift+LMB for elements, Shift+RMB (Place) for Shield's ring and Sigil's orbitals (2026-11-22)
+  // the ring: aimed at yourself, Shift+LMB for elements, Shift+RMB (Place) for Shield's ring and Sigil's orbitals
   else if (d.cast === 'area') buttons = ph >= go && ph < go + 3 ? (d.els.some((e) => e === EL.shield || e === EL.sigil) ? BTN.area : BTN.weapon) : 0;
   else if (d.cast === 'place') buttons = ph >= go && ph < go + 24 ? BTN.area : 0;
   else if (d.cast === 'self') buttons = ph >= go && ph < go + 2 ? BTN.self : 0;

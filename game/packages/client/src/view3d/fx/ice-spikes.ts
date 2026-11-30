@@ -14,8 +14,10 @@
  * (3d.ice.spikes), its old look one value away:
  * - `look` 1: slim, sharp shards of clear ice (a teal tint you see the sand through, bent by the stage's distortion
  *   pass; a frosted white foot fading to a clear tip; thin fracture planes catching the light inside). 0: ice-6's stakes.
- * - `marks` 1: under each spike a broken pit with a star of cracks and a frosty halo; `heave`: slabs of paving pushed up
- *   round its foot, settling back after it breaks. `marks` 0: ice-6's area-wide radial cracks.
+ * - `marks` 1: the paving smashed where the spikes stood: the floor broken into big uneven pieces, some tipped (no dots:
+ *   the user on ice-7's per-spike pits, "triggers trypophobia... we just want the ground to be more smashed up");
+ *   `heave`: broken chunks of paving tipped up round each spike's foot, staying tipped after it breaks. `marks` 0:
+ *   ice-6's area-wide radial cracks.
  * - `rime`: frost flung off along each spike the moment it stops.
  *
  * The spikes and slabs are lit, shadow-casting meshes in the world scene (like Earth's spines: Ice is hard glassy
@@ -27,10 +29,9 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
-import { HASH, NOISE } from './glsl';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
-import { ParticleBatch, premulMaterial } from './particles';
+import { ParticleBatch } from './particles';
 import { RING, RingTracker, stretchOf, type RingRec } from './ring-shape';
 import { FX_U } from './stage';
 
@@ -68,8 +69,8 @@ const KS = knobUniforms('3d.ice.spikes', {
   uKFrostBase: [1, { min: 0, max: 2, help: 'frostBase — the frosted white foot of each shard, fading to a clear tip: higher = more frost up the shard (look 1)' }],
   uKRefract: [1, { min: 0, max: 3, help: 'refract — how much the floor behind a shard is bent through it: higher = stronger bending, 0 = none (look 1)' }],
   // the user on ice-6: "you'd expect the marks to roughly match the areas the spikes came up, and for the ground to be more distorted"
-  uKMarks: [1, { min: 0, max: 1, help: 'marks — 1: a broken pit and a star of cracks under each spike; 0: round ice-6\'s radial cracks over the whole area' }],
-  uKHeave: [1, { min: 0, max: 2, help: 'heave — slabs of paving pushed up round each spike\'s foot: higher = bigger, steeper slabs, 0 = none' }],
+  uKMarks: [1, { min: 0, max: 1, help: 'marks — 1: the paving smashed into big uneven pieces where the spikes stood; 0: round ice-6\'s radial cracks over the whole area' }],
+  uKHeave: [1, { min: 0, max: 2, help: 'heave — broken chunks of paving tipped up round each spike\'s foot: higher = steeper, 0 = none' }],
   // the user on ice-6: "it might create a nice emphasis if some rime flew off the spikes as they stopped"
   uKRime: [1, { min: 0, max: 3, help: 'rime — frost flung off along each spike the moment it stops: higher = more and brighter, 0 = none' }],
 });
@@ -119,6 +120,27 @@ function shardGeometry(seed: number): THREE.BufferGeometry {
   const rnd = prng(seed), n = 4 + Math.floor(rnd() * 3);
   const tip = new THREE.Vector3((rnd() - 0.5) * 0.3, 1, (rnd() - 0.5) * 0.3);
   return facetGeometry(rnd, n, [[-0.25, 1, 0.15], [0.12 + rnd() * 0.1, 0.8, 0.2], [0.5 + rnd() * 0.12, 0.38, 0.3]], tip);
+}
+
+/**
+ * A broken chunk of paving: a slab whose corners are pushed about (each corner moved once, so its faces stay joined),
+ * the paving's colour on top and a darker broken stone on its sides and underneath.
+ */
+function chunkGeometry(seed: number): THREE.BufferGeometry {
+  const rnd = prng(seed), g = new THREE.BoxGeometry(1, 1, 1), p = g.getAttribute('position') as THREE.BufferAttribute, nr = g.getAttribute('normal') as THREE.BufferAttribute;
+  const jit = new Map<string, [number, number, number]>();
+  const top = new THREE.Color(0xd8a46c), side = new THREE.Color(0x8f6340), col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), key = `${Math.sign(x)}${Math.sign(y)}${Math.sign(z)}`;
+    if (!jit.has(key)) jit.set(key, [(rnd() - 0.5) * 0.45, y > 0 ? (rnd() - 0.5) * 0.5 : 0, (rnd() - 0.5) * 0.45]);
+    const [jx, jy, jz] = jit.get(key)!;
+    p.setXYZ(i, x + jx, y + jy, z + jz);
+    const c = nr.getY(i) > 0.5 ? top : side;
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /**
@@ -251,8 +273,21 @@ float fanK(float th) {
 
 const FROST = /* glsl */ `
 ${KS.glsl}
-uniform vec2 uC; uniform float uFront, uR, uFrost, uMelt, uSeedF;
+uniform vec2 uC; uniform float uFront, uR, uFrost, uMelt, uSeedF, uRow, uR0F, uBroken;
 ${FAN}
+// broken pieces: the distance to the nearest break between cells (F2 - F1), the cell, and where p sits from its middle
+float pieces(vec2 p, float s, out vec2 id, out vec2 rel) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0; id = i; rel = vec2(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), c = i + g;
+    vec2 o = vec2(fxH3(vec3(c, s)), fxH3(vec3(c, s + 7.0))) * 0.85 + 0.075;
+    vec2 r = g + o - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; id = c; rel = -r; } else if (d < d2) d2 = d;
+  }
+  return sqrt(d2) - sqrt(d1);
+}
 vec4 decal(vec3 wp) {
   vec2 d = wp.xz - uC; float rr = length(d), th = atan(d.y, d.x);
   if (rr > uR + 0.6) return vec4(0.0);
@@ -269,9 +304,9 @@ vec4 decal(vec3 wp) {
   float xc = abs(vnoise3(vec3(wp.xz * 1.7, uSeedF + 4.0)) - 0.5);
   crack = max(crack, (1.0 - smoothstep(0.008, 0.022, xc)) * step(0.55, vnoise3(vec3(wp.xz * 0.6, uSeedF + 9.0))) * 0.8);
   crack *= 1.0 - uKMarks;
-  // the frost: feathery white crystals; a lighter glaze when each spike brings its own frost (marks 1)
+  // the frost: feathery white crystals; a lighter glaze over smashed paving (marks 1)
   float feather = smoothstep(0.35, 0.8, fbm3(vec3(wp.xz * 3.5, uSeedF))) + 0.35;
-  float frost = m * uFrost * uKFrost * feather * mix(1.0, 0.45, uKMarks);
+  float frost = m * uFrost * uKFrost * feather * mix(1.0, 0.5, uKMarks);
   vec3 cf = vec3(0.78, 0.93, 1.0);
   float af = clamp(frost * 0.3, 0.0, 0.6);
   float ac = clamp(crack * m * (uFrost + 0.6 * uMelt) * 0.9, 0.0, 0.95);
@@ -280,52 +315,32 @@ vec4 decal(vec3 wp) {
   vec3 c = cf * af + vec3(0.05, 0.11, 0.14) * ac * (1.0 - af) + vec3(0.05, 0.07, 0.08) * damp;
   float a = max(max(af, ac), damp);
   c += vec3(0.5, 0.65, 0.7) * crack * m * uFrost * 0.25 * (1.0 - smoothstep(0.012, 0.05, dist));
+  // smashed paving (marks 1; the user on ice-7: the per-spike pits "triggers trypophobia... we just want the ground to
+  // be more smashed up"): the floor broken into big uneven pieces, no dots and nothing repeating. Only where spikes
+  // stood: the whole wedge of a burst, the rows of a ring. Each piece split from its neighbours by a dark break, about
+  // half of them tipped, one edge catching the light and the other in shadow.
+  float band = uHalf > 3.1 ? 1.0 - smoothstep(0.22, 0.42, abs(fract((rr - uR0F) / uRow + 0.5) - 0.5) * uRow) : 1.0;
+  float sm = m * band * uKMarks * uBroken;
+  if (sm > 0.0) {
+    vec2 q = wp.xz * 2.1 + 0.35 * vec2(vnoise3(vec3(wp.xz * 1.3, uSeedF + 11.0)), vnoise3(vec3(wp.xz * 1.3, uSeedF + 17.0)));
+    vec2 id, rel;
+    float e = pieces(q, uSeedF, id, rel);
+    float brk = 1.0 - smoothstep(0.025, 0.08, e);
+    // smaller splits inside some pieces
+    vec2 id2, rel2;
+    float e2 = pieces(q * 2.3 + 5.0, uSeedF + 3.0, id2, rel2);
+    brk = max(brk, (1.0 - smoothstep(0.02, 0.06, e2)) * 0.55 * step(0.55, fxH3(vec3(id, uSeedF + 21.0))));
+    float ha = fxH3(vec3(id, uSeedF + 1.0)) * 6.2831853, tipped = step(0.45, fxH3(vec3(id, uSeedF + 2.0)));
+    float side = dot(rel, vec2(cos(ha), sin(ha))) * 2.4;
+    float shade = clamp(-side, 0.0, 1.0) * 0.42 * tipped, lit = clamp(side, 0.0, 1.0) * 0.22 * tipped;
+    vec3 dk = vec3(0.07, 0.045, 0.028);
+    float ab = brk * 0.8 * sm, as = shade * sm;
+    c = c * (1.0 - ab) + dk * ab;
+    c = c * (1.0 - as) + dk * as;
+    a = max(a, max(ab, as));
+    c += vec3(0.34, 0.28, 0.2) * lit * sm;
+  }
   return vec4(c, a);
-}`;
-
-/**
- * The marks (marks 1): one flat quad per spike, on the floor at its foot. A dark broken pit where it came up, a star of
- * cracks running out from it as it rises (longer for a bigger spike), a lit lip of heaved paving round the pit and a
- * frosty halo; the cracks outlast the frost, then fade as the floor dries. aD: seed, erupt time (s), size, turn.
- */
-const MARK_VERT = /* glsl */ `
-in vec4 aD;
-out vec2 vUv; out vec4 vD;
-void main() {
-  vUv = position.xz; vD = aD;
-  gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
-}`;
-const MARK_FRAG = /* glsl */ `
-${HASH}
-${NOISE}
-${KS.glsl}
-uniform float uAge, uMelt, uOpacity;
-in vec2 vUv; in vec4 vD;
-out vec4 fxColor;
-void main() {
-  float g = clamp((uAge - vD.y) / 0.07, 0.0, 1.0);
-  float r = length(vUv);
-  if (g <= 0.0 || r > 1.0 || uKMarks <= 0.0) discard;
-  float th = atan(vUv.y, vUv.x) + vD.w, s = vD.x * 97.0;
-  float pitR = (0.17 + 0.07 * (vnoise3(vec3(cos(th) * 2.2, sin(th) * 2.2, s)) - 0.5)) * (0.4 + 0.6 * g);
-  float pit = 1.0 - smoothstep(pitR - 0.035, pitR, r);
-  // the star: seven cracks, wobbling, each its own length, thinning as they run out
-  float N = 7.0, cell = th / 6.2831853 * N + 0.5 * (vnoise3(vec3(r * 5.0, s, 2.0)) - 0.5);
-  float ci = floor(cell), len = (0.35 + 0.5 * rnd(ci + 20.0, s)) * g;
-  float dist = abs(fract(cell) - 0.5) * r * 6.2831853 / N, wdt = mix(0.045, 0.012, r);
-  float crack = (1.0 - smoothstep(wdt * 0.5, wdt, dist)) * step(r, len) * step(pitR, r);
-  // branches off each crack
-  float br = abs(vnoise3(vec3(vUv * 4.5, s + 5.0)) - 0.5);
-  crack = max(crack, (1.0 - smoothstep(0.01, 0.025, br)) * step(r, len * 0.8) * step(pitR, r) * step(0.5, vnoise3(vec3(vUv * 2.0, s + 9.0))));
-  float lip = smoothstep(pitR, pitR + 0.04, r) * (1.0 - smoothstep(pitR + 0.04, pitR + 0.22, r));
-  float halo = (1.0 - smoothstep(0.2, 0.95, r)) * uKFrost * (0.6 + 0.4 * vnoise3(vec3(vUv * 6.0, s)));
-  float aPit = pit * 0.8 * mix(1.0, 0.45, uMelt), aCr = crack * 0.7 * (1.0 - 0.75 * uMelt), aH = halo * 0.28 * (1.0 - uMelt);
-  // a warm dark: broken paving on sand (a cool grey over the frost read as dirt)
-  vec3 dark = vec3(0.07, 0.045, 0.028);
-  vec3 c = dark * aPit + dark * aCr * (1.0 - aPit) + vec3(0.8, 0.93, 1.0) * aH * (1.0 - max(aPit, aCr));
-  float a = max(max(aPit, aCr), aH);
-  c += vec3(0.28, 0.24, 0.18) * lip * 0.7 * (1.0 - uMelt);
-  fxColor = vec4(c, a) * uKMarks * uOpacity;
 }`;
 
 // ---- chips, breath and glitter -----------------------------------------------------------------------------------------
@@ -440,11 +455,9 @@ class Slot {
   readonly frost: GroundDecal;
   readonly parts: ParticleBatch;
   readonly rime: ParticleBatch;
-  readonly marks: THREE.InstancedMesh;
   readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
-  readonly D = { uC: { value: new THREE.Vector2() }, uFront: { value: 0 }, uR: { value: 1 }, uFrost: { value: 0 }, uMelt: { value: 0 }, uSeedF: { value: 0 }, ...this.F, ...KS.u };
+  readonly D = { uC: { value: new THREE.Vector2() }, uFront: { value: 0 }, uR: { value: 1 }, uFrost: { value: 0 }, uMelt: { value: 0 }, uSeedF: { value: 0 }, uRow: { value: Q.ringRow }, uR0F: { value: Q.r0 }, uBroken: { value: 1 }, ...this.F, ...KS.u };
   readonly P = { uAge: { value: 0 }, uR: { value: 1 }, uR0: { value: Q.r0 }, uT: { value: 0.3 }, uBurst: { value: 0 }, uHold: { value: Q.hold }, uSpread: { value: Q.spread }, uC: { value: new THREE.Vector3() }, ...this.F, ...KS.u };
-  readonly M = { uAge: this.P.uAge, uMelt: { value: 0 }, uOpacity: { value: 1 }, uSeed: { value: 0 }, ...KS.u };
   readonly RU = { uAge: this.P.uAge, uN: { value: 1 }, uSp: { value: null as THREE.DataTexture | null }, ...KS.u };
   private covered = '';
   private bound = '';
@@ -455,14 +468,8 @@ class Slot {
     this.parts.u.uSeed.value = seed; this.parts.count = N_PART;
     this.rime = new ParticleBatch({ motion: RIME, look: RIME_LOOK, cap: RIME_CAP, uniforms: this.RU, order: 6, soft: 0.1 });
     this.rime.u.uSeed.value = seed + 7; this.rime.count = 0;
-    const plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    plane.setAttribute('aD', new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4));
-    const mm = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.M, vertexShader: MARK_VERT, fragmentShader: MARK_FRAG }));
-    Object.assign(mm, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.marks = new THREE.InstancedMesh(plane, mm, CAP);
-    this.marks.count = 0; this.marks.frustumCulled = false; this.marks.renderOrder = -1;
-    this.frost.mesh.name = 'ice.frost'; this.parts.mesh.name = 'ice.chips'; this.rime.mesh.name = 'ice.rime'; this.marks.name = 'ice.marks';
-    this.group.add(this.frost.mesh, this.marks, this.parts.mesh, this.rime.mesh);
+    this.frost.mesh.name = 'ice.frost'; this.parts.mesh.name = 'ice.chips'; this.rime.mesh.name = 'ice.rime';
+    this.group.add(this.frost.mesh, this.parts.mesh, this.rime.mesh);
   }
 
   cover(key: string, x: number, z: number, r: number): void {
@@ -471,20 +478,12 @@ class Slot {
     this.frost.cover({ x0: x - p, z0: z - p, x1: x + p, z1: z + p });
   }
 
-  /** Point the marks and the rime at a cast's spikes (once per cast and layout). */
+  /** Point the rime at a cast's spikes (once per cast and layout). */
   bind(r: Rec): void {
     const key = `${r.rec.tick}:${r.rec.who}:${r.kind}:${r.ver}`;
     if (this.bound === key || !r.spikes) return;
     this.bound = key;
     const mains = r.spikes.filter((s) => s.main).slice(0, CAP);
-    const aD = this.marks.geometry.getAttribute('aD') as THREE.InstancedBufferAttribute, m = new THREE.Matrix4();
-    mains.forEach((s, i) => {
-      const size = 0.3 + s.h * 0.32;
-      m.makeScale(size, 1, size).setPosition(s.x, this.heightAt(s.x, s.z) + 0.015, s.z);
-      this.marks.setMatrixAt(i, m);
-      aD.setXYZW(i, s.s, s.tE, size, s.yaw);
-    });
-    this.marks.count = mains.length; this.marks.instanceMatrix.needsUpdate = true; aD.needsUpdate = true;
     // the rime's spikes: where (foot, height) and which way (axis) each one stands, and when it stops
     const n = Math.max(1, mains.length), data = new Float32Array(n * 2 * 4);
     mains.forEach((s, i) => {
@@ -500,7 +499,7 @@ class Slot {
   }
 
   hide(): void { this.group.visible = false; }
-  dispose(): void { this.frost.dispose(); this.parts.dispose(); this.rime.dispose(); this.marks.geometry.dispose(); (this.marks.material as THREE.Material).dispose(); this.RU.uSp.value?.dispose(); }
+  dispose(): void { this.frost.dispose(); this.parts.dispose(); this.rime.dispose(); this.RU.uSp.value?.dispose(); }
 }
 
 export class IceSpikesFx {
@@ -518,7 +517,7 @@ export class IceSpikesFx {
   private stakes: THREE.InstancedMesh[] = [];
   private shards: THREE.InstancedMesh[] = [];
   private bent: THREE.InstancedMesh[] = [];
-  private slabs: THREE.InstancedMesh;
+  private slabs: THREE.InstancedMesh[] = [];
   private ver = 0;
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion();
   private p = new THREE.Vector3(); private s = new THREE.Vector3(); private ax = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
@@ -534,10 +533,13 @@ export class IceSpikesFx {
       bn.frustumCulled = false; bn.count = 0; bn.name = 'ice.refract'; this.haze.add(bn);
       this.stakes.push(st); this.shards.push(sh); this.bent.push(bn);
     }
-    // the heaved paving: Earth's tile colour, lit by the scene
-    this.slabs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xc08a55 }), HEAVE_CAP);
-    this.slabs.castShadow = true; this.slabs.receiveShadow = true; this.slabs.frustumCulled = false; this.slabs.count = 0; this.slabs.name = 'ice.heave';
-    this.meshes.add(this.slabs);
+    // the smashed paving: broken chunks, lit by the scene
+    const slabMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    for (let v = 0; v < VARIANTS; v++) {
+      const im = new THREE.InstancedMesh(chunkGeometry(4021 + v * 733), slabMat, HEAVE_CAP);
+      im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = 'ice.heave';
+      this.slabs.push(im); this.meshes.add(im);
+    }
   }
 
   private slot(i: number): Slot {
@@ -573,7 +575,7 @@ export class IceSpikesFx {
     for (const k of [...this.ringRecs.keys()]) if (!keep.has(k)) this.ringRecs.delete(k);
     for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
     const ice = KS.k.uKLook.v > 0.5, set = ice ? this.shards : this.stakes;
-    const counts = new Array(VARIANTS).fill(0), slabs = { n: 0 };
+    const counts = new Array(VARIANTS).fill(0), slabs = { n: new Array(VARIANTS).fill(0) as number[] };
     live.forEach((r, i) => this.draw(this.slot(i), r, t - r.rec.tick / 60, set, ice, counts, slabs, lights));
     for (let i = live.length; i < this.slots.length; i++) this.slots[i].hide();
     for (let v = 0; v < VARIANTS; v++) {
@@ -581,12 +583,12 @@ export class IceSpikesFx {
       set[v].count = counts[v]; set[v].instanceMatrix.needsUpdate = true;
       if (ice) { this.bent[v].count = KS.k.uKRefract.v > 0 ? counts[v] : 0; this.bent[v].instanceMatrix.needsUpdate = true; }
     }
-    this.slabs.count = slabs.n; this.slabs.instanceMatrix.needsUpdate = true;
+    this.slabs.forEach((im, v) => { im.count = slabs.n[v]; im.instanceMatrix.needsUpdate = true; });
     // the distortion pass runs whenever anything in it shows: only while shards stand
     this.haze.visible = ice && KS.k.uKRefract.v > 0 && counts.some((c) => c > 0);
   }
 
-  private draw(s: Slot, r: Rec, a: number, set: THREE.InstancedMesh[], ice: boolean, counts: number[], slabs: { n: number }, lights: SpellLights | null): void {
+  private draw(s: Slot, r: Rec, a: number, set: THREE.InstancedMesh[], ice: boolean, counts: number[], slabs: { n: number[] }, lights: SpellLights | null): void {
     const dens = KS.k.uKDensity.v;
     if (!r.spikes || r.density !== dens) { r.density = dens; r.spikes = layout(r); r.ver = ++this.ver; }
     const R = r.rec.r, burst = r.kind === 'burst', cx = r.rec.x, cz = r.rec.y, g = this.heightAt(cx, cz), hk = KS.k.uKHeight.v;
@@ -608,23 +610,24 @@ export class IceSpikesFx {
           counts[sp.v]++;
         }
       }
-      // the paving heaved round a main spike's foot: slabs tipped up away from it as it bursts through, settling back
-      // most of the way once it breaks, sinking away as the floor dries
+      // the paving smashed round a main spike's foot: broken slabs tipped up away from it as it bursts through, staying
+      // tipped (half as much) after it breaks, so the ground stays smashed; sinking away as the floor dries
       if (!sp.main || heave <= 0 || a < sp.tE || melt >= 1) continue;
       const pop = Math.min(1, (a - sp.tE) / 0.06), settle = Math.max(0, Math.min(1, (a - sp.tB) / 0.25));
-      const tilt = heave * (0.4 + 0.25 * sp.s) * pop * (1 - 0.65 * settle), n = sp.h > 0.9 ? 3 : sp.h > 0.5 ? 2 : 1, gy = this.heightAt(sp.x, sp.z) - 0.025;
-      const sz = 0.5 + 0.5 * Math.min(1, sp.h);
-      for (let k = 0; k < n && slabs.n < HEAVE_CAP; k++) {
-        const ang = sp.yaw + (k + 0.3 * hash(sp.s * 50 + k)) * Math.PI * 2 / n, cs = Math.cos(ang), sn = Math.sin(ang);
-        const lx = (0.13 + 0.09 * hash(sp.s * 70 + k)) * sz, lz = (0.11 + 0.07 * hash(sp.s * 90 + k)) * sz, ly = 0.045 * sz;
-        const off = sp.w * slim * 0.8 + lx * 0.4;
+      const tilt = heave * (0.45 + 0.3 * sp.s) * pop * (1 - 0.5 * settle), n = sp.h > 0.9 ? 4 : sp.h > 0.5 ? 3 : 2, gy = this.heightAt(sp.x, sp.z) - 0.03;
+      const sz = 0.55 + 0.5 * Math.min(1, sp.h);
+      for (let k = 0; k < n; k++) {
+        const ang = sp.yaw + (k + 0.4 * hash(sp.s * 50 + k)) * Math.PI * 2 / n, cs = Math.cos(ang), sn = Math.sin(ang);
+        const lx = (0.16 + 0.12 * hash(sp.s * 70 + k)) * sz, lz = (0.13 + 0.1 * hash(sp.s * 90 + k)) * sz, ly = 0.07 * sz;
+        const off = sp.w * slim * 0.7 + lx * 0.42;
+        const cv = Math.floor(hash(sp.s * 110 + k) * VARIANTS);
         // tip about the slab's own tangent so its inner edge (toward the spike) rises
         this.ax.set(-sn, 0, cs);
         this.q.setFromAxisAngle(this.up, -ang); this.q2.setFromAxisAngle(this.ax, -tilt); this.q.premultiply(this.q2);
-        this.p.set(sp.x + cs * off, gy + ly * 0.3 + Math.sin(tilt) * lx * 0.35 - 0.12 * melt, sp.z + sn * off);
+        this.p.set(sp.x + cs * off, gy + ly * 0.25 + Math.sin(tilt) * lx * 0.35 - 0.15 * melt, sp.z + sn * off);
         this.s.set(lx, ly, lz);
         this.m.compose(this.p, this.q, this.s);
-        this.slabs.setMatrixAt(slabs.n++, this.m);
+        if (slabs.n[cv] < HEAVE_CAP) this.slabs[cv].setMatrixAt(slabs.n[cv]++, this.m);
       }
     }
     s.group.visible = true;
@@ -637,8 +640,8 @@ export class IceSpikesFx {
     s.D.uFrost.value = Math.min(1, a / 0.1) * (1 - Math.min(1, melt * 1.6)); s.D.uMelt.value = melt * (1 - melt);
     s.D.uSeedF.value = hash(r.rec.seed + r.rec.who) * 50;
     s.frost.mesh.visible = a < lifeOf();
-    s.M.uMelt.value = melt; s.M.uOpacity.value = 1 - Math.max(0, (melt - 0.7) / 0.3);
-    s.marks.visible = KS.k.uKMarks.v > 0;
+    // the smashed paving: under the rows the spikes stood in, fading as the floor dries
+    s.D.uRow.value = Q.ringRow / dens; s.D.uR0F.value = r0; s.D.uBroken.value = 1 - melt;
     // chips, breath, glitter, rime
     s.P.uAge.value = Math.max(0, a); s.P.uR.value = R; s.P.uR0.value = r0; s.P.uT.value = r.T; s.P.uBurst.value = burst ? 1 : 0;
     s.P.uHold.value = Q.hold; s.P.uSpread.value = Q.spread; s.P.uC.value.set(cx, g, cz);
@@ -654,12 +657,13 @@ export class IceSpikesFx {
   reset(): void {
     this.rings.reset(); this.bursts = []; this.ringRecs.clear();
     for (const s of this.slots) s.hide();
-    for (const im of [...this.stakes, ...this.shards, ...this.bent, this.slabs]) im.count = 0;
+    for (const im of [...this.stakes, ...this.shards, ...this.bent, ...this.slabs]) im.count = 0;
   }
   dispose(): void {
     for (const s of this.slots) s.dispose();
     for (const im of [...this.stakes, ...this.shards]) im.geometry.dispose();
     (this.stakes[0].material as THREE.Material).dispose(); (this.bent[0].material as THREE.Material).dispose();
-    this.slabs.geometry.dispose(); (this.slabs.material as THREE.Material).dispose();
+    for (const im of this.slabs) im.geometry.dispose();
+    (this.slabs[0].material as THREE.Material).dispose();
   }
 }

@@ -38,6 +38,7 @@ import { isDouse, isWaterBurst, isWaterNova } from './water';
 import { isScaldSelf, isSteamBurst, isSteamNova } from './steam';
 import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSelf, isLifeSpring } from './life';
 import { plainRock } from './earth-sheets';
+import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
 import { Batch, type RGB } from './standins-batch';import { sprayDrop } from '../../spray-drop';
 
@@ -457,7 +458,7 @@ export class Standins {
           }
           f.lights?.add(x + Math.cos(face) * reach * 0.5, g + 1, y + Math.sin(face) * reach * 0.5, new THREE.Color(...P.mid), 3, 6);
         } else if (spec.shape === 'beam') {
-          if (!spec.heal && (spec.look || spec.form) === EL.arcane && !this.drawArcane) continue;   // arcane.ts
+          if (beamLook(spec) >= 0 && !this.drawArcane) continue;   // arcane.ts (Arcane's beam, and the elements it carries)
           if (isLifeBeam(spec) && !this.drawLife) continue;   // life.ts
           const sx = x + Math.cos(ang) * 0.6, sy = y + Math.sin(ang) * 0.6;
           this.beam(sx, g + BEAM_H, sy, ex, ey, P, SHAPES.beamWidth * (0.8 + 0.1 * spec.power), t);

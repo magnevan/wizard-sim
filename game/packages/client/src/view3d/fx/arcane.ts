@@ -28,7 +28,7 @@
  */
 import * as THREE from 'three';
 import { phaseOf } from './phase';
-import { EL, KIND, MAX_SEATS, PHASE, SHAPES, specOf, type World } from '@wizard-sim/sim';
+import { EL, KIND, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { AIM_GLSL, AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
 import type { HeightAt } from './decal';
@@ -53,20 +53,40 @@ export interface BeamIn {
   x: number; z: number; ang: number; reach: number;
   /** Stopped by something (a body, a wall): it ends in an impact. */
   hit: boolean;
+  /** Whose look it wears (BEAM_EL): Arcane alone, or the element it carries, which dominates (combo-3). */
+  el: number;
 }
 
-/** Every Arcane beam (not a heal; its look Arcane) the sim is channelling, and its Double's echo. */
+/**
+ * The beam's look by the element it carries (phase 2, round combo-3). The user, 2026-12-01: "the secondary element should
+ * have a large impact on the spell. I.e arcane+fire is a fire beam, not a an arcane beam infused with fire" (decision
+ * "In a combined spell, the second element dominates the look"). Arcane keeps the shape: the line, its timing, its pulses.
+ */
+export const BEAM_EL = { arcane: 0, fire: 1, cold: 2, water: 3, lightning: 4, steam: 5 } as const;
+/** The looks built so far; the others still draw as stand-ins. */
+const BEAM_BUILT = new Set<number>([BEAM_EL.arcane, BEAM_EL.fire]);
+
+/** A beam spell's look (BEAM_EL), or -1 when this module doesn't draw it (a heal, or a look not built yet). */
+export function beamLook(spec: SpellSpec): number {
+  if (spec.shape !== 'beam' || spec.heal || spec.form !== EL.arcane) return -1;
+  const look = spec.look || spec.form;
+  const el = spec.scald ? BEAM_EL.steam : look === EL.fire ? BEAM_EL.fire : look === EL.cold ? BEAM_EL.cold : look === EL.water ? BEAM_EL.water
+    : look === EL.lightning ? BEAM_EL.lightning : look === EL.arcane ? BEAM_EL.arcane : -1;
+  return BEAM_BUILT.has(el) ? el : -1;
+}
+
+/** Every beam drawn here (Arcane's, or Arcane carrying an element; never a heal) the sim is channelling, and its Double's echo. */
 export function arcaneBeams(w: World): BeamIn[] {
   const s = w.seats, b = w.bodies, out: BeamIn[] = [];
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
-    const spec = specOf(w, i);
-    if (spec.shape !== 'beam' || spec.heal || (spec.look || spec.form) !== EL.arcane) continue;
+    const spec = specOf(w, i), el = beamLook(spec);
+    if (el < 0) continue;
     const n = Math.max(1, Math.min(5, spec.power || 1)), age = s.chanTicks[i] / 60, d = s.double[i];
     const one = (slot: number, x: number, y: number, ex: number, ey: number, aim: number) => {
       // the channel's end isn't set before its first tick (it reads as the room's origin): nothing yet
       const fresh = s.chanTicks[i] < 1, reach = fresh ? 0 : Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
-      out.push({ slot, n, age, x, z: y, ang: fresh || reach < 0.05 ? aim : Math.atan2(ey - y, ex - x), reach, hit: !fresh && reach < SHAPES.beamRange - 0.05 });
+      out.push({ slot, n, age, x, z: y, ang: fresh || reach < 0.05 ? aim : Math.atan2(ey - y, ex - x), reach, hit: !fresh && reach < SHAPES.beamRange - 0.05, el });
     };
     one(i * 2, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
     if (d >= 0 && b.kind[d] === KIND.double) one(i * 2 + 1, b.x[d], b.y[d], s.dblEndX[i], s.dblEndY[i], Math.atan2(s.dblEndY[i] - b.y[d], s.dblEndX[i] - b.x[d]));
@@ -87,7 +107,7 @@ const widthOf = (n: number) => ({
 });
 
 const LINE = /* glsl */ `
-uniform float uClock, uBody, uCore, uHalo, uHaloK, uWide, uWhite, uSurgeSp, uSurgeV, uSurgeL, uHitL, uOnL, uAfter;
+uniform float uClock, uBody, uCore, uHalo, uHaloK, uWide, uWhite, uSurgeSp, uSurgeV, uSurgeL, uHitL, uOnL, uAfter, uEl;
 // Round 6, the user's pick: plasma core take 2. A white-hot core with no border, falling off sharply into magenta;
 // around it a wispy violet plasma cloud peeling off the beam and drifting outward, thicker toward what it hits; pulses
 // racing down the beam that brighten the core and light up the plasma round them (the user's Disintegrate description).
@@ -142,6 +162,42 @@ vec4 look(float along, float across, float len) {
   float pulseCloud = pulse * around * (0.85 + 0.3 * n);
   float dHit = length(vec2(along - len, across)), hitR = uHalo * uWide * 1.6;
   float hitCloud = exp(-(dHit * dHit) / (hitR * hitR) * 1.6) * (0.65 + 0.7 * n2) * step(0.3, len) * uWide * uHitL * uOnL;
+  if (uEl > 0.5 && uEl < 1.5) {
+    // Fire carried on the beam (combo-3, concept beam-fire-1, ideas 1 and 3): a welding jet of flame on the line, the
+    // Arcane pulses kept as white-hot surges; turbulent flames racing along it and peeling off its sides, widening and
+    // reddening toward the far end (Fire's card: white-yellow at the source through orange to deep red going out, never
+    // drifting); dark soot shed off the flames' outside, thickest far out and at the hit; once it stops, the parting
+    // band of the Arcane beam is the soot going up.
+    float t01 = clamp(along / max(len, 0.5), 0.0, 1.0);
+    float hitZ = exp(-(along - len) * (along - len) / 0.35) * uHitL;
+    float fw = (uBody * uWide * (2.2 + 3.0 * t01 + 1.0 * bulge + 2.2 * hitZ) + 0.05) * (1.0 + 0.8 * uAfter);
+    // licks: noise stretched along the jet and racing down it, so the flames tear into tongues trailing back off the sides
+    vec3 fq = vec3(along * 0.9 - uClock * 11.0, side * 4.5 - uClock * 1.5, uClock * 2.4 + sign(across) * 5.0);
+    float fn = fbm3(fq), fn2 = fbm3(fq * 2.4 + vec3(7.0, 2.0, uClock * 3.0));
+    float fenv = exp(-(side * side) / (fw * fw) * 1.1);
+    // the noise eats into the envelope (ragged edges, holes far out), so flames read as shapes, never one smooth glow
+    float heat = (fenv * (1.15 - 0.35 * t01) + ((fn - 0.5) * 1.7 + (fn2 - 0.5) * 0.9) * smoothstep(0.02, 0.35, fenv)) * ends;
+    float flame = smoothstep(0.48, 0.56, heat) * uOnL;
+    // hollow, bright-edged flames: a bright band just inside each flame's edge
+    float rim = flame - smoothstep(0.56, 0.72, heat) * uOnL;
+    float inner = exp(-(side * side) / (fw * fw * 0.18));
+    // hot where the flame is thick and near the staff, cooling outward and along; colours kept near 1 so orange and red
+    // hold on pale stone instead of washing to white
+    float temp = clamp((heat - 0.5) * 1.1 * (1.0 - 0.45 * t01) + 0.1 * bulge + 0.35 * pulse * inner, 0.0, 1.0);
+    vec3 red = vec3(0.62, 0.05, 0.02), orange = vec3(1.55, 0.4, 0.05), yellow = vec3(2.1, 1.25, 0.28), white = vec3(2.6, 2.2, 1.3);
+    vec3 ramp = mix(mix(red, orange, smoothstep(0.0, 0.35, temp)), mix(yellow, white, smoothstep(0.75, 1.0, temp)), smoothstep(0.35, 0.75, temp));
+    // each flame's edge goes to a dark red, the contrast the pale stone needs (as Arcane's dark violet rim)
+    ramp = mix(vec3(0.3, 0.025, 0.01), ramp, smoothstep(0.49, 0.6, heat));
+    float sw = fw * 1.8 + 0.1;
+    vec3 sq2 = vec3(along * 0.9 - uClock * 3.5, side * 1.7 - uClock * 0.8, uClock * 0.6 + 7.0);
+    float sootF = smoothstep(0.44, 0.66, fbm3(sq2)) * exp(-(side * side) / (sw * sw)) * smoothstep(len + 0.6, len - 0.9, along) * smoothstep(0.0, 0.5, along) * (0.8 * smoothstep(0.1, 0.9, t01) + 0.4 * hitZ);
+    float soot = clamp(sootF * uOnL + smoke * 0.9, 0.0, 1.0) * (1.0 - flame);
+    vec3 cF = ramp * flame * (0.85 + 0.3 * rim) + white * core * 0.7 + orange * body * 0.25 + yellow * pulseCloud * 0.7 + orange * hitCloud * 0.6
+            + orange * fenv * 0.12 * uOnL * ends;
+    cF = mix(cF, vec3(0.05, 0.035, 0.03), soot);
+    float aF = clamp(flame * 0.95 + body * 0.4 + soot * 0.8 + pulseCloud * 0.2 + hitCloud * 0.4 + fenv * 0.08 * uOnL * ends, 0.0, 0.96);
+    return vec4(cF, aF);
+  }
   vec3 c = vec3(1.2, 0.06, 2.0) * wisp * lit * uHaloK * 1.8 + vec3(0.7, 0.03, 1.0) * haze * lit;
   c += mix(vec3(3.0, 1.6, 3.4), vec3(1.5, 0.08, 2.4), smoothstep(0.0, 0.3, uAfter)) * smoke * 2.0;
   c += mix(vec3(1.5, 0.18, 1.9), vec3(2.4, 0.9, 2.8), body) * body * (1.0 + 0.4 * pulse + 0.6 * bulge);
@@ -169,6 +225,7 @@ vec4 look(float along, float across, float len) {
 
 const FLOOR = /* glsl */ `
 uniform float uFW, uOnG, uClock, uSurgeSp, uSurgeV, uHitG, uFK;
+uniform vec3 uFC;
 vec4 look(float along, float across, float len) {
   float k = exp(-(across * across) / (uFW * uFW) * 2.5);
   float ends = smoothstep(-0.3, 0.9, along) * (1.0 - smoothstep(len - 0.1, len + 0.3, along));
@@ -176,7 +233,7 @@ vec4 look(float along, float across, float len) {
   float strip = k * ends * (0.85 + 0.0 * surge);
   float dl = along - len, pool = uHitG * exp(-(dl * dl + across * across) / 0.3);
   float e = (strip * uFK + pool * 0.9) * uOnG;
-  return vec4(vec3(1.0, 0.14, 1.15) * e, 0.0);
+  return vec4(uFC * e, 0.0);
 }`;
 
 // ---- particles -----------------------------------------------------------------------------------------------------
@@ -220,6 +277,7 @@ Particle particle(float k, float age, float ts) {
 
 /** Sparks shed off the line's sides from three runes, from where the beam was when they were born. */
 const SHED = streamMotion(/* glsl */ `${HEAD}
+uniform float uGrav;
 Particle particle(float k, float age, float ts) {
   vec4 A = aimAt(uTime - ts);
   float L = abs(A.w) - uLev.x;
@@ -227,17 +285,18 @@ Particle particle(float k, float age, float ts) {
   float tt = age * uLife, d = uLev.x + 0.3 + rnd(k, 11.0) * (L - 0.3), side = rnd(k, 12.0) < 0.5 ? -1.0 : 1.0, v = 0.5 + rnd(k, 13.0) * 1.3;
   vec2 dir = vec2(cos(A.z), sin(A.z)), nn = vec2(-dir.y, dir.x) * side;
   Particle p = P0(); p.alive = true;
-  p.pos = beamPt(A, d) + vec3(nn.x, 0.0, nn.y) * (0.05 + v * tt) + vec3(0.0, (rnd(k, 14.0) - 0.35) * v * tt - 2.2 * tt * tt, 0.0);
+  p.pos = beamPt(A, d) + vec3(nn.x, 0.0, nn.y) * (0.05 + v * tt) + vec3(0.0, (rnd(k, 14.0) - 0.35) * v * tt - uGrav * tt * tt, 0.0);
   p.size = 0.018; p.stretch = 0.03;
   p.col = vec4(age, rnd(k, 15.0), 0.0, 1.0 - age);
   return p;
 }`);
 
-/** A spark: covering, so it shows on pale stone; white-pink cooling to magenta. */
+/** A spark: covering, so it shows on pale stone; hot cooling to the element's dark (Arcane: white-pink to magenta). */
 const LOOK_SPARK = /* glsl */ `
+uniform vec3 uSpH, uSpC;
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float m = smoothstep(1.0, 0.25, length(uv));
-  vec3 c = mix(vec3(4.0, 2.6, 4.2), vec3(1.3, 0.12, 1.5), smoothstep(0.1, 0.7, col.x));
+  vec3 c = mix(uSpH, uSpC, smoothstep(0.1, 0.7, col.x));
   return vec4(c * m, m * 0.85) * col.w;
 }`;
 
@@ -248,7 +307,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
  * flash disc (toon bands, its edge eroded by noise); data.y a seed for its noise.
  */
 const FLARE = /* glsl */ `
-uniform float uTime, uOnF, uHitOn;
+uniform float uTime, uOnF, uHitOn, uStar;
 uniform vec3 uStaff, uHit;
 ${HEAD}
 Particle emitParticle(float slot, float back) {
@@ -256,10 +315,10 @@ Particle emitParticle(float slot, float back) {
   float t = uTime - back, fl = 0.88 + 0.12 * sin(t * 37.0) * sin(t * 13.0 + 1.0);
   p.alive = true; p.col = vec4(1.0);
   if (slot < 0.5) { p.pos = uStaff; p.size = (0.38 + 0.06 * uN) * fl * uOnF; p.data = vec4(3.0, 1.0, 0.0, 0.0); }
-  else if (slot < 1.5) { p.pos = uStaff; p.size = (0.2 + 0.04 * uN) * fl * uOnF; p.data.x = 1.0; }
+  else if (slot < 1.5) { p.pos = uStaff; p.size = (0.2 + 0.04 * uN) * fl * uOnF * uStar; p.data.x = 1.0; }
   else if (slot < 2.5) { p.pos = uHit; p.size = 0.0; p.data = vec4(3.0, 2.0, 0.0, 0.0); }
-  else if (slot < 3.5) { p.pos = uHit; p.size = (0.12 + 0.02 * uN) * fl * uHitOn; p.rot = 0.06 * sin(t * 5.0); p.data.x = 1.0; }
-  else if (slot < 4.5) { p.pos = uHit; p.size = (0.32 + 0.06 * uN) * (0.8 + 0.2 * sin(t * 19.0)) * uHitOn * step(0.5, uImp); p.rot = 0.785 + t * 0.9; p.data.x = 1.0; p.col.w = 0.7; }
+  else if (slot < 3.5) { p.pos = uHit; p.size = (0.12 + 0.02 * uN) * fl * uHitOn * uStar; p.rot = 0.06 * sin(t * 5.0); p.data.x = 1.0; }
+  else if (slot < 4.5) { p.pos = uHit; p.size = (0.32 + 0.06 * uN) * (0.8 + 0.2 * sin(t * 19.0)) * uHitOn * step(0.5, uImp) * uStar; p.rot = 0.785 + t * 0.9; p.data.x = 1.0; p.col.w = 0.7; }
   else if (slot < 6.5) {
     float ph = fract(t * 2.4 + (slot - 5.0) * 0.5);
     p.pos = uHit; p.size = (0.2 + ph * (0.6 + 0.12 * uN)) * uHitOn * step(0.5, uImp); p.data = vec4(2.0, slot, ph, 0.0); p.col.w = 1.0 - ph;
@@ -272,6 +331,7 @@ Particle emitParticle(float slot, float back) {
 
 const LOOK_FLARE = /* glsl */ `
 uniform float uTime;
+uniform vec3 uFl0, uFl1, uFl2, uFl3, uFlG;
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float r = length(uv), aa = fwidth(r) * 1.2;
   // the edge's wobble round the circle (seamless: noise sampled on a circle), moving with time
@@ -281,9 +341,9 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
     // a flash disc in toon bands (white, pale pink, magenta, a thin dark violet rim) with a soft translucent fringe
     float R = 0.62 + 0.3 * wob, q = r / R;
     float b1 = smoothstep(0.4 + aa, 0.4 - aa, q), b2 = smoothstep(0.7 + aa, 0.7 - aa, q), b3 = smoothstep(0.92 + aa, 0.92 - aa, q), b4 = smoothstep(1.0 + aa, 1.0 - aa, q);
-    vec3 c = mix(vec3(0.16, 0.015, 0.24), mix(vec3(1.2, 0.1, 1.45), mix(vec3(2.6, 0.9, 2.9), vec3(4.6, 4.0, 4.9), b1), b2), b3);
+    vec3 c = mix(uFl0, mix(uFl1, mix(uFl2, uFl3, b1), b2), b3);
     float fringe = (1.0 - b4) * smoothstep(1.45, 1.0, q) * 0.35;
-    return vec4(c * b4 + vec3(1.0, 0.1, 1.2) * fringe, b4 * 0.92) * col.w;
+    return vec4(c * b4 + uFlG * fringe, b4 * 0.92) * col.w;
   }
   if (data.x < 1.5) {
     // four sharp rays tapering to their tips, white down the middle, magenta at their edges, a dark violet outline
@@ -294,8 +354,8 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
     float ho = smoothstep(wh * 1.6 + aa + 0.012, wh * 1.6 - aa + 0.012, ay) * step(ax, 0.97), vo = smoothstep(wv * 1.6 + aa + 0.012, wv * 1.6 - aa + 0.012, ax) * step(ay, 0.97);
     float ray = max(h, v), out1 = max(ho, vo), inner = max(h * smoothstep(wh, 0.0, ay), v * smoothstep(wv, 0.0, ax));
     float core = exp(-r * r * 30.0);
-    vec3 c = mix(vec3(1.5, 0.15, 1.7), vec3(4.5, 3.8, 4.8), max(inner, core));
-    vec3 rgb = mix(vec3(0.14, 0.015, 0.22), c, ray) * out1 + vec3(1.0, 0.1, 1.2) * exp(-r * r * 6.0) * 0.4;
+    vec3 c = mix(uFl1, uFl3, max(inner, core));
+    vec3 rgb = mix(uFl0, c, ray) * out1 + uFlG * exp(-r * r * 6.0) * 0.4;
     return vec4(rgb, out1 * 0.95) * col.w;
   }
   // a shockwave ring: a white leading edge, a magenta band behind it, broken by the noise as it thins out
@@ -303,16 +363,39 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   float band = smoothstep(aa, -aa, d) * smoothstep(-w - aa, -w + aa, d);
   float lead = smoothstep(aa, -aa, d) * smoothstep(-w * 0.35 - aa, -w * 0.35 + aa, d);
   float keep = step(data.z * 0.8, wob);
-  vec3 c = mix(vec3(1.3, 0.12, 1.5), vec3(4.2, 3.4, 4.5), lead);
+  vec3 c = mix(uFl1, uFl3, lead);
   return vec4(c * band * keep, band * keep * 0.6) * col.w;
 }`;
+
+type V3 = [number, number, number];
+/**
+ * Each look's colours for the parts outside the line: the sparks (hot, cooled), the flares (rim, mid, bright, white,
+ * glow), the floor strip, the four-point star (1 drawn, 0 not: it's Arcane's own mark), the shed sparks' fall (u/s²;
+ * negative rises, as embers), their life and rate, and the lights at the staff and the hit.
+ */
+interface BeamPal { spH: V3; spC: V3; fl: [V3, V3, V3, V3, V3]; floor: V3; star: number; grav: number; shedLife: number; shedK: number; light: [number, number] }
+const ARCANE_PAL: BeamPal = {
+  spH: [4.0, 2.6, 4.2], spC: [1.3, 0.12, 1.5],
+  fl: [[0.16, 0.015, 0.24], [1.2, 0.1, 1.45], [2.6, 0.9, 2.9], [4.6, 4.0, 4.9], [1.0, 0.1, 1.2]],
+  floor: [1.0, 0.14, 1.15], star: 1, grav: 2.2, shedLife: 0.4, shedK: 1, light: [0xd050ff, 0xff50f0],
+};
+const PALS: Record<number, BeamPal> = {
+  [BEAM_EL.arcane]: ARCANE_PAL,
+  // Fire's card: white-yellow through orange to deep red, near-black soot; embers rise and live longer
+  [BEAM_EL.fire]: {
+    spH: [4.4, 2.9, 0.9], spC: [1.5, 0.22, 0.04],
+    fl: [[0.22, 0.04, 0.02], [2.2, 0.55, 0.08], [3.6, 2.0, 0.5], [5.0, 4.5, 2.8], [1.4, 0.35, 0.05]],
+    floor: [1.2, 0.38, 0.06], star: 0, grav: -0.8, shedLife: 0.9, shedK: 1.6, light: [0xffc070, 0xff7a2a],
+  },
+};
+const v3 = (c: V3) => new THREE.Vector3(...c);
 
 /** One beam slot's drawing: the line, its floor strip, the flares and sparks, and its two lights. */
 export class ArcaneBeam {
   readonly group = new THREE.Group();
   private trail = new AimTrail();
   /** The channel as seen (effect clock), the caster's floor height, and its runes; null when nothing is drawn. */
-  private rec: { t0: number; end: number; last: number; n: number; groundY: number } | null = null;
+  private rec: { t0: number; end: number; last: number; n: number; groundY: number; el: number } | null = null;
   /** Forget the channel being drawn. */
   reset(): void { this.rec = null; this.trail.clear(); }
   private line: BeamStrip;
@@ -328,10 +411,16 @@ export class ArcaneBeam {
   };
   private L = {
     uClock: { value: 0 }, uBody: { value: 0.1 }, uCore: { value: 0.03 }, uHalo: { value: 0.15 }, uHaloK: { value: 0.2 }, uWide: { value: 1 }, uWhite: { value: 0 }, uOnL: { value: 1 }, uAfter: { value: 0 },
-    uSurgeSp: { value: 3 }, uSurgeV: { value: 20 }, uSurgeL: { value: 0.5 }, uHitL: { value: 0 },
+    uSurgeSp: { value: 3 }, uSurgeV: { value: 20 }, uSurgeL: { value: 0.5 }, uHitL: { value: 0 }, uEl: { value: 0 },
   };
-  private G = { uFW: { value: 0.5 }, uOnG: { value: 0 }, uHitG: { value: 0 }, uFK: { value: 0.5 } };
+  private G = { uFW: { value: 0.5 }, uOnG: { value: 0 }, uHitG: { value: 0 }, uFK: { value: 0.5 }, uFC: { value: v3(ARCANE_PAL.floor) } };
   private F = { uOnF: { value: 0 }, uHitOn: { value: 0 }, uStaff: { value: new THREE.Vector3() }, uHit: { value: new THREE.Vector3() } };
+  /** The look's colours for the sparks and flares (BeamPal), shared by their batches. */
+  private P = {
+    uSpH: { value: v3(ARCANE_PAL.spH) }, uSpC: { value: v3(ARCANE_PAL.spC) }, uStar: { value: 1 }, uGrav: { value: 2.2 },
+    uFl0: { value: v3(ARCANE_PAL.fl[0]) }, uFl1: { value: v3(ARCANE_PAL.fl[1]) }, uFl2: { value: v3(ARCANE_PAL.fl[2]) }, uFl3: { value: v3(ARCANE_PAL.fl[3]) }, uFlG: { value: v3(ARCANE_PAL.fl[4]) },
+  };
+  private pal = ARCANE_PAL;
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
 
@@ -340,10 +429,11 @@ export class ArcaneBeam {
     this.haze = new BeamStrip({ look: HAZE, uniforms: this.H, soft: 0.4 });
     this.haze.mesh.visible = false;
     this.floor = new GroundStrip({ look: FLOOR, uniforms: { ...this.G, uClock: this.L.uClock, uSurgeSp: this.L.uSurgeSp, uSurgeV: this.L.uSurgeV } }, heightAt);
-    this.flare = new ParticleBatch({ motion: FLARE, look: LOOK_FLARE, cap: 8, order: 5, soft: 0.2, uniforms: { ...this.U, ...this.F } });
-    this.sparks = new ParticleBatch({ motion: HIT_SPARKS, look: LOOK_SPARK, cap: Math.ceil(RATE.hit(5, 1) * RATE.hitLife(1)) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 } } });
+    this.flare = new ParticleBatch({ motion: FLARE, look: LOOK_FLARE, cap: 8, order: 5, soft: 0.2, uniforms: { ...this.U, ...this.F, ...this.P } });
+    this.sparks = new ParticleBatch({ motion: HIT_SPARKS, look: LOOK_SPARK, cap: Math.ceil(RATE.hit(5, 1) * RATE.hitLife(1)) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, ...this.P, uRate: { value: 1 }, uLife: { value: 1 } } });
     this.sparks.u.uSeed.value = seed + 1;
-    this.shed = new ParticleBatch({ motion: SHED, look: LOOK_SPARK, cap: Math.ceil(RATE.shed(5) * RATE.shedLife) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 } } });
+    const shedCap = Math.max(...Object.values(PALS).map((p) => RATE.shed(5) * p.shedK * p.shedLife));
+    this.shed = new ParticleBatch({ motion: SHED, look: LOOK_SPARK, cap: Math.ceil(shedCap) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, ...this.P, uRate: { value: 1 }, uLife: { value: 1 } } });
     this.shed.u.uSeed.value = seed + 2;
     this.group.add(this.floor.mesh, this.line.mesh, this.sparks.mesh, this.shed.mesh, this.flare.mesh);
     this.group.visible = false;
@@ -358,14 +448,15 @@ export class ArcaneBeam {
     if (r && t < r.t0) { r = this.rec = null; this.trail.clear(); }
     if (beam) {
       const t0 = t - beam.age;
-      if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: beam.n, groundY }; this.trail.clear(); }
-      r.last = t; r.n = beam.n; r.groundY = groundY;
+      if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: beam.n, groundY, el: beam.el }; this.trail.clear(); }
+      r.last = t; r.n = beam.n; r.groundY = groundY; r.el = beam.el;
       this.trail.record(t, { x: beam.x, z: beam.z, ang: beam.ang, reach: beam.hit ? beam.reach : -beam.reach });
     } else if (r && r.end === Infinity) r.end = r.last;
     if (r && t > r.end + Math.max(RATE.hitLife(1), LIFE.linger) + 0.05) r = this.rec = null;
     this.group.visible = !!r;
     if (!r) { this.haze.mesh.visible = false; return; }
     const n = r.n, imp = impact === 'b' ? 1 : 0, gy = r.groundY;
+    this.look(r.el);
     this.trail.fill(t);
     const now = this.trail.at(t), hit = now.reach > 0, reach = Math.abs(now.reach);
     const { grow, on: wide, after } = phaseOf(t, r.t0, r.end, LIFE);
@@ -394,13 +485,24 @@ export class ArcaneBeam {
     this.U.uLev.value.set(BEAM_FROM.forward, gy + BEAM_FROM.height, gy, 0);
     this.F.uOnF.value = wide * Math.min(1, (t - r.t0) / 0.06); this.F.uHitOn.value = hitOn; this.F.uStaff.value.copy(this.a); this.F.uHit.value.copy(this.b);
     this.sparks.u.uRate.value = RATE.hit(n, imp); this.sparks.u.uLife.value = RATE.hitLife(imp);
-    this.shed.u.uRate.value = Math.max(1e-3, RATE.shed(n)); this.shed.u.uLife.value = RATE.shedLife;
+    this.shed.u.uRate.value = Math.max(1e-3, RATE.shed(n) * this.pal.shedK); this.shed.u.uLife.value = this.pal.shedLife;
     // light: small, at the staff and where it lands
     if (lights && wide > 0) {
       const flick = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 11.7);
-      lights.add(this.a.x, this.a.y, this.a.z, 0xd050ff, (0.9 + 0.25 * n) * wide * flick, 3);
-      if (hitOn > 0) lights.add(this.b.x, this.b.y, this.b.z, 0xff50f0, (imp ? 2.4 + 0.8 * n : 1.4 + 0.4 * n) * hitOn * flick, imp ? 4 + 0.4 * n : 3 + 0.2 * n);
+      lights.add(this.a.x, this.a.y, this.a.z, this.pal.light[0], (0.9 + 0.25 * n) * wide * flick, 3);
+      if (hitOn > 0) lights.add(this.b.x, this.b.y, this.b.z, this.pal.light[1], (imp ? 2.4 + 0.8 * n : 1.4 + 0.4 * n) * hitOn * flick, imp ? 4 + 0.4 * n : 3 + 0.2 * n);
     }
+  }
+
+  /** Wear the look of element el (BEAM_EL): the line's material and the colours of everything round it. */
+  private look(el: number): void {
+    const p = PALS[el] ?? ARCANE_PAL;
+    this.L.uEl.value = el;
+    if (p === this.pal) return;
+    this.pal = p;
+    this.P.uSpH.value.set(...p.spH); this.P.uSpC.value.set(...p.spC); this.P.uStar.value = p.star; this.P.uGrav.value = p.grav;
+    this.P.uFl0.value.set(...p.fl[0]); this.P.uFl1.value.set(...p.fl[1]); this.P.uFl2.value.set(...p.fl[2]); this.P.uFl3.value.set(...p.fl[3]); this.P.uFlG.value.set(...p.fl[4]);
+    this.G.uFC.value.set(...p.floor);
   }
 
   dispose(): void { this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }

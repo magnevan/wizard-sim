@@ -33,6 +33,7 @@ import { AIM_GLSL, AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
 import type { HeightAt } from './decal';
 import { ParticleBatch, streamMotion } from './particles';
+import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 
 /** The impact's two variants (cast3d.html ?impact=a|b): a restrained splash, or the concept's fuller burst. */
@@ -170,7 +171,7 @@ vec4 look(float along, float across, float len) {
     // band of the Arcane beam is the soot going up.
     float t01 = clamp(along / max(len, 0.5), 0.0, 1.0);
     float hitZ = exp(-(along - len) * (along - len) / 0.35) * uHitL;
-    float fw = (uBody * uWide * (2.2 + 3.0 * t01 + 1.0 * bulge + 2.2 * hitZ) + 0.05) * (1.0 + 0.8 * uAfter);
+    float fw = (uBody * uWide * (1.4 + 2.0 * t01 + 0.8 * bulge + 1.6 * hitZ) + 0.04) * (1.0 + 0.8 * uAfter);
     // licks: noise stretched along the jet and racing down it, so the flames tear into tongues trailing back off the sides
     vec3 fq = vec3(along * 0.9 - uClock * 11.0, side * 4.5 - uClock * 1.5, uClock * 2.4 + sign(across) * 5.0);
     float fn = fbm3(fq), fn2 = fbm3(fq * 2.4 + vec3(7.0, 2.0, uClock * 3.0));
@@ -307,14 +308,14 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
  * flash disc (toon bands, its edge eroded by noise); data.y a seed for its noise.
  */
 const FLARE = /* glsl */ `
-uniform float uTime, uOnF, uHitOn, uStar;
+uniform float uTime, uOnF, uHitOn, uStar, uLaunch;
 uniform vec3 uStaff, uHit;
 ${HEAD}
 Particle emitParticle(float slot, float back) {
   Particle p = P0();
   float t = uTime - back, fl = 0.88 + 0.12 * sin(t * 37.0) * sin(t * 13.0 + 1.0);
   p.alive = true; p.col = vec4(1.0);
-  if (slot < 0.5) { p.pos = uStaff; p.size = (0.38 + 0.06 * uN) * fl * uOnF; p.data = vec4(3.0, 1.0, 0.0, 0.0); }
+  if (slot < 0.5) { p.pos = uStaff; p.size = (0.38 + 0.06 * uN) * fl * uOnF * (1.0 + 0.5 * uLaunch); p.data = vec4(3.0, 1.0, 0.0, 0.0); }
   else if (slot < 1.5) { p.pos = uStaff; p.size = (0.2 + 0.04 * uN) * fl * uOnF * uStar; p.data.x = 1.0; }
   else if (slot < 2.5) { p.pos = uHit; p.size = 0.0; p.data = vec4(3.0, 2.0, 0.0, 0.0); }
   else if (slot < 3.5) { p.pos = uHit; p.size = (0.12 + 0.02 * uN) * fl * uHitOn * uStar; p.rot = 0.06 * sin(t * 5.0); p.data.x = 1.0; }
@@ -367,6 +368,129 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * band * keep, band * keep * 0.6) * col.w;
 }`;
 
+// ---- Fire's parts (combo-3, the user on the first draft: "both the initial launch and hit look very uninspired. The
+// flame ray looks too 2d and it's a bit too wide") --------------------------------------------------------------------
+
+/**
+ * Flames round the jet: Fire's painted burn-out puffs born all round the beam's axis (above and below it too, so the
+ * jet has depth, not one camera-facing band), carried on along it, swelling, turning and rising as they burn out;
+ * more and larger toward the far end. Born where the beam was, so a sweep leaves them behind.
+ */
+const FLAME = streamMotion(/* glsl */ `${HEAD}
+uniform float uFlameW;
+Particle particle(float k, float age, float ts) {
+  vec4 A = aimAt(uTime - ts);
+  float L = abs(A.w) - uLev.x;
+  if (L < 0.4) return P0();
+  float u0 = rnd(k, 31.0), s = 1.0 - pow(1.0 - age, 2.0);
+  float d = min(uLev.x + 0.1 + u0 * (L - 0.1) + s * 0.6, abs(A.w) + 0.1);
+  vec2 dir = vec2(cos(A.z), sin(A.z)), nn = vec2(-dir.y, dir.x);
+  float th = rnd(k, 32.0) * 6.2832, r = (0.05 + 0.12 * u0) * uFlameW * (0.4 + age);
+  Particle p = P0(); p.alive = true;
+  p.pos = beamPt(A, d) + vec3(nn.x, 0.0, nn.y) * cos(th) * r + vec3(0.0, sin(th) * r * 0.8 + age * age * 0.9, 0.0);
+  p.size = (0.1 + 0.14 * u0) * uFlameW * (0.6 + 0.9 * s);
+  p.rot = rnd(k, 33.0) * 6.2832 + age * (rnd(k, 34.0) > 0.5 ? 1.2 : -1.2);
+  p.col = vec4(age, 1.0, 0.0, 1.0);
+  p.data = vec4(rnd(k, 35.0), rnd(k, 36.0), 0.0, 0.0);
+  return p;
+}`);
+
+/**
+ * The splash where it hits: flames thrown back off what stopped the beam in a wide fan (spreading over the body or the
+ * wall, never a stamp on it), slowing, swelling and rising.
+ */
+const FLAME_HIT = streamMotion(/* glsl */ `${HEAD}
+uniform float uFlameW;
+Particle particle(float k, float age, float ts) {
+  vec4 A = aimAt(uTime - ts);
+  if (A.w <= 0.0 || ts < 0.05) return P0();
+  float back = A.z + 3.14159265 + (rnd(k, 41.0) * 2.0 - 1.0) * 1.9;
+  float v = 1.2 + rnd(k, 42.0) * 2.4, s = 1.0 - pow(1.0 - age, 2.2);
+  Particle p = P0(); p.alive = true;
+  p.pos = beamPt(A, A.w - 0.15) + vec3(cos(back), 0.0, sin(back)) * v * s * 0.35 + vec3(0.0, (rnd(k, 43.0) - 0.3) * 0.8 * s + age * age * 0.7, 0.0);
+  p.pos.y = max(p.pos.y, uLev.z + 0.15);
+  p.size = (0.12 + 0.12 * rnd(k, 44.0)) * (0.6 + 1.0 * s) * uFlameW;
+  p.rot = rnd(k, 45.0) * 6.2832 + age * (rnd(k, 46.0) > 0.5 ? 1.5 : -1.5);
+  p.col = vec4(age, 1.0, 0.0, 1.0);
+  p.data = vec4(rnd(k, 47.0), rnd(k, 48.0), 0.0, 0.0);
+  return p;
+}`);
+
+/**
+ * The launch: in the first 0.22 s a cone of flame bursting out of the staff, thrown hard and slowed by drag; after it,
+ * now and then a small flame licking off the staff while the jet runs.
+ */
+const FLAME_LAUNCH = streamMotion(/* glsl */ `${HEAD}
+uniform float uFlameW;
+Particle particle(float k, float age, float ts) {
+  float burst = step(ts, 0.22);
+  if (burst < 0.5 && rnd(k, 51.0) > 0.15) return P0();
+  vec4 A = aimAt(uTime - ts);
+  float a = A.z + (rnd(k, 52.0) * 2.0 - 1.0) * mix(0.5, 1.15, burst), el = (rnd(k, 53.0) - 0.3) * mix(0.5, 1.1, burst);
+  float v = mix(0.8 + 1.2 * rnd(k, 54.0), 2.2 + 3.2 * rnd(k, 54.0), burst), s = 1.0 - pow(1.0 - age, 2.6);
+  Particle p = P0(); p.alive = true;
+  p.pos = beamPt(A, uLev.x) + vec3(cos(a), el, sin(a)) * v * s * 0.5 + vec3(0.0, age * age * 0.8, 0.0);
+  p.size = mix(0.1, 0.2, burst) * (0.5 + 1.1 * s) * uFlameW;
+  p.rot = rnd(k, 55.0) * 6.2832 + age * (rnd(k, 56.0) > 0.5 ? 1.5 : -1.5);
+  p.col = vec4(age, 1.0, 0.0, 1.0);
+  p.data = vec4(rnd(k, 57.0), rnd(k, 58.0), 0.0, 0.0);
+  return p;
+}`);
+
+/** Dark smoke rising off the far half of the jet and off the hit, slow, swelling, the contrast the flames sit against. */
+const FLAME_SMOKE = streamMotion(/* glsl */ `${HEAD}
+uniform float uFlameW;
+Particle particle(float k, float age, float ts) {
+  vec4 A = aimAt(uTime - ts);
+  float L = abs(A.w) - uLev.x;
+  if (L < 0.8) return P0();
+  float u0 = 0.45 + 0.6 * rnd(k, 61.0), d = uLev.x + min(u0, 1.0) * L;
+  vec2 dir = vec2(cos(A.z), sin(A.z)), nn = vec2(-dir.y, dir.x);
+  float sd = (rnd(k, 62.0) * 2.0 - 1.0) * 0.25 * uFlameW;
+  Particle p = P0(); p.alive = true;
+  p.pos = beamPt(A, d) + vec3(nn.x, 0.0, nn.y) * sd * (1.0 + 2.0 * age) + vec3(0.0, 0.25 + age * 1.6 + age * age * 0.6, 0.0);
+  p.size = (0.3 + 0.25 * rnd(k, 63.0)) * (0.6 + 1.6 * age) * uFlameW;
+  p.rot = rnd(k, 64.0) * 6.2832 + age * 0.6;
+  p.col = vec4(age, 0.0, 0.0, smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.55, 1.0, age)));
+  p.data = vec4(rnd(k, 65.0), rnd(k, 66.0), 0.0, 0.0);
+  return p;
+}`);
+
+/** A flame: one of Fire's three painted burn-out flipbooks (fire-burn.png) as the spray draws them, covering. */
+const LOOK_FLAME = /* glsl */ `
+uniform sampler2D uSheet;
+${SHEET_GLSL}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float age = col.x;
+  vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
+  // from a little into the burn-out: its first frames are a small ring, which at this size strings the jet with beads
+  vec3 t = flipbook(uSheet, q, floor(data.x * 3.0), 0.2 + 0.8 * age, 8.0, 3.0).rgb;
+  float lum = max(t.r, max(t.g, t.b)), m = smoothstep(0.03, 0.3, lum);
+  vec3 c = t * mix(vec3(2.0, 1.7, 1.3), vec3(1.1), age);
+  float cover = m * smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.65, 1.0, age)) * 0.78;
+  return vec4(c * cover, cover);
+}`;
+
+/** The smoke: Fire's smoke flipbook, near black. */
+const LOOK_FLAME_SMOKE = /* glsl */ `
+uniform sampler2D uSheet;
+${SHEET_GLSL}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
+  float lum = flipbook(uSheet, q, 0.0, col.x, 4.0, 1.0).r, m = smoothstep(0.03, 0.7, lum);
+  vec3 c = mix(vec3(0.01, 0.008, 0.008), vec3(0.05, 0.04, 0.035), smoothstep(0.4, 0.95, lum));
+  float a = m * 0.38 * col.w;
+  return vec4(c * a, a);
+}`;
+
+/** Fire's layers: births a second at n runes and life (s). */
+const FLAME_RATE = {
+  flame: (n: number) => 60 + 14 * n, flameLife: 0.4,
+  hit: (n: number) => 26 + 4 * n, hitLife: 0.5,
+  launch: 170, launchLife: 0.5,
+  smoke: (n: number) => 12 + 3 * n, smokeLife: 1.5,
+};
+
 type V3 = [number, number, number];
 /**
  * Each look's colours for the parts outside the line: the sparks (hot, cooled), the flares (rim, mid, bright, white,
@@ -406,6 +530,13 @@ export class ArcaneBeam {
   private flare: ParticleBatch;
   private sparks: ParticleBatch;
   private shed: ParticleBatch;
+  /** Fire's layers (FLAME, FLAME_HIT, FLAME_LAUNCH, FLAME_SMOKE), drawn only while the beam wears Fire. */
+  private fire: THREE.Group = new THREE.Group();
+  private flames: ParticleBatch;
+  private flameHit: ParticleBatch;
+  private flameLaunch: ParticleBatch;
+  private flameSmoke: ParticleBatch;
+  private FW = { uFlameW: { value: 1 } };
   private U = {
     uTime: { value: 0 }, uEnd: { value: 1e9 }, uN: { value: 1 }, uImp: { value: 0 }, uLev: { value: new THREE.Vector4(BEAM_FROM.forward, BEAM_FROM.height, 0, 0) }, uAim: this.trail.uniform,
   };
@@ -414,7 +545,7 @@ export class ArcaneBeam {
     uSurgeSp: { value: 3 }, uSurgeV: { value: 20 }, uSurgeL: { value: 0.5 }, uHitL: { value: 0 }, uEl: { value: 0 },
   };
   private G = { uFW: { value: 0.5 }, uOnG: { value: 0 }, uHitG: { value: 0 }, uFK: { value: 0.5 }, uFC: { value: v3(ARCANE_PAL.floor) } };
-  private F = { uOnF: { value: 0 }, uHitOn: { value: 0 }, uStaff: { value: new THREE.Vector3() }, uHit: { value: new THREE.Vector3() } };
+  private F = { uOnF: { value: 0 }, uHitOn: { value: 0 }, uLaunch: { value: 0 }, uStaff: { value: new THREE.Vector3() }, uHit: { value: new THREE.Vector3() } };
   /** The look's colours for the sparks and flares (BeamPal), shared by their batches. */
   private P = {
     uSpH: { value: v3(ARCANE_PAL.spH) }, uSpC: { value: v3(ARCANE_PAL.spC) }, uStar: { value: 1 }, uGrav: { value: 2.2 },
@@ -435,7 +566,18 @@ export class ArcaneBeam {
     const shedCap = Math.max(...Object.values(PALS).map((p) => RATE.shed(5) * p.shedK * p.shedLife));
     this.shed = new ParticleBatch({ motion: SHED, look: LOOK_SPARK, cap: Math.ceil(shedCap) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, ...this.P, uRate: { value: 1 }, uLife: { value: 1 } } });
     this.shed.u.uSeed.value = seed + 2;
-    this.group.add(this.floor.mesh, this.line.mesh, this.sparks.mesh, this.shed.mesh, this.flare.mesh);
+    const fireBatch = (motion: string, look: string, rate: number, life: number, order: number, sheet: THREE.Texture | null, sd: number) => {
+      const b = new ParticleBatch({ motion, look, cap: Math.ceil(rate * life) + 2, order, soft: 0.3, uniforms: { ...this.U, ...this.FW, uRate: { value: 1 }, uLife: { value: life }, uSheet: { value: sheet } } });
+      b.u.uSeed.value = seed + sd;
+      this.fire.add(b.mesh);
+      return b;
+    };
+    this.flameSmoke = fireBatch(FLAME_SMOKE, LOOK_FLAME_SMOKE, FLAME_RATE.smoke(5), FLAME_RATE.smokeLife, 2, FIRE_TEX.smokeburn, 5);
+    this.flames = fireBatch(FLAME, LOOK_FLAME, FLAME_RATE.flame(5), FLAME_RATE.flameLife, 3, FIRE_TEX.burn, 6);
+    this.flameHit = fireBatch(FLAME_HIT, LOOK_FLAME, FLAME_RATE.hit(5), FLAME_RATE.hitLife, 4, FIRE_TEX.burn, 7);
+    this.flameLaunch = fireBatch(FLAME_LAUNCH, LOOK_FLAME, FLAME_RATE.launch, FLAME_RATE.launchLife, 4, FIRE_TEX.burn, 8);
+    this.fire.name = 'arcane.fire';
+    this.group.add(this.floor.mesh, this.line.mesh, this.fire, this.sparks.mesh, this.shed.mesh, this.flare.mesh);
     this.group.visible = false;
   }
 
@@ -486,6 +628,15 @@ export class ArcaneBeam {
     this.F.uOnF.value = wide * Math.min(1, (t - r.t0) / 0.06); this.F.uHitOn.value = hitOn; this.F.uStaff.value.copy(this.a); this.F.uHit.value.copy(this.b);
     this.sparks.u.uRate.value = RATE.hit(n, imp); this.sparks.u.uLife.value = RATE.hitLife(imp);
     this.shed.u.uRate.value = Math.max(1e-3, RATE.shed(n) * this.pal.shedK); this.shed.u.uLife.value = this.pal.shedLife;
+    // Fire's layers
+    const isFire = r.el === BEAM_EL.fire;
+    this.fire.visible = isFire;
+    this.F.uLaunch.value = isFire ? Math.exp(-(t - r.t0) / 0.09) : 0;
+    if (isFire) {
+      this.FW.uFlameW.value = 0.8 + 0.1 * n;
+      this.flames.u.uRate.value = FLAME_RATE.flame(n); this.flameHit.u.uRate.value = hit ? FLAME_RATE.hit(n) : 1e-3;
+      this.flameLaunch.u.uRate.value = FLAME_RATE.launch; this.flameSmoke.u.uRate.value = FLAME_RATE.smoke(n);
+    }
     // light: small, at the staff and where it lands
     if (lights && wide > 0) {
       const flick = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 11.7);
@@ -505,7 +656,7 @@ export class ArcaneBeam {
     this.G.uFC.value.set(...p.floor);
   }
 
-  dispose(): void { this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
+  dispose(): void { this.flames.dispose(); this.flameHit.dispose(); this.flameLaunch.dispose(); this.flameSmoke.dispose(); this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
 }
 
 /** Every seat's Arcane beam and its Double's echo: a fixed pool of slots, each drawn while its beam runs. */

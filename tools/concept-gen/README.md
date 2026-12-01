@@ -196,6 +196,14 @@ Two sheets for the Scalding spray (Fire + Water), phase 2 of the 3D spell effect
 - The parts sheet's puff life came back as eight frames that break up from the inside, like Fire's burn-out flipbook.
 - Round 2, Steam's other casts (two sheets: ring and burst; cloud, self and a scalded body), with the approved spray sheet as the second reference: the steam kept the spray's look across both. Asking for the burst as "the same thing thrown forward once in a quarter-circle fan" gave bursts that pair with the rings.
 
+### 2026-12-01, beams
+
+Five sheets for beams carrying an element (phase 2 of the 3D spell effects, round `combo-3`), under the user's rule that the second element dominates: Fire, Cold, Water, Lightning and Steam on Arcane's beam. Each: three ideas, then the mix with idea 1 (more Arcane, even, all the extra). References: Life's stand-in frame, the extra element's approved sheet, and `arcane/crisp-beam-1.jpg` for the shape. Two at a time, about five minutes in all (`docs/reference/spell-concepts/beams/`).
+
+- "The beam is Arcane's shape, but Fire dominates its look... not a pink Arcane beam with Fire added" gave real fire beams, Arcane left as a thin violet core in the mix row.
+- With three references, two sheets lost our scene: Cold came back realistic on other paving, Water on other paving. The element's sheet (a ring for Cold, a spray for Water) pulls the scene toward itself; put the game frame last, or say "paint over the first image" as the Life batch did.
+- Lightning's lavender beside Arcane's magenta makes the mix row barely change.
+
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.

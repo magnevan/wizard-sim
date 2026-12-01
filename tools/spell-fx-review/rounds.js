@@ -1431,4 +1431,23 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Steam, or its card',
   },
+  {
+    id: 'combo-3',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'concepts',
+    el: 'neutral',
+    date: '2026-12-01',
+    title: 'Beams carrying an element: five concept sheets',
+    lead: 'Your rule (2026-12-01, logged as a decision): the second element dominates. Arcane + Fire is a fire beam, not an Arcane beam with fire on it; Arcane keeps the shape (a straight held line, its pulses) and may lend a little. Under the rules today a beam can carry Fire, Cold, Water, Lightning, or Fire + Water (Steam); no Life beam carries anything (the others lend Life their own shapes, and Life cancels Arcane), and Ice waits for Ice. Each sheet: three ideas on top, then the mix with idea 1: more Arcane, even, all the extra element. Today these beams draw as plain stand-ins. I’m building my picks while you look.',
+    items: [
+      { id: 'fire', title: 'Fire beam (Arcane + Fire)', text: '1 a welding jet with flames peeling off its sides and soot behind; 2 a twisting rope of flame; 3 the jet with white-hot pulses racing down it, Arcane’s pulses borrowed. The mix row shows Arcane only as a thin violet core. I’m building 3 (the jet of 1 with the pulses of 3), with Fire’s own flipbook flames, soot and ash.', img: ['beam-fire-1.jpg'], ask: 'Right pick?' },
+      { id: 'steam', title: 'Steam beam (Arcane + Fire + Water)', text: '1 a clear lance with billows boiling up off its top edge and rising away; 2 a dense kettle beam rolling and swelling, a peach heat in its core; 3 the lance with puffs strung along it. I’m building 2 with the lance’s clear stretch at the staff (like the Scalding spray’s spout), from the spray’s own puffs.', img: ['beam-steam-1.jpg'], ask: 'Right pick?' },
+      { id: 'water', title: 'Water beam (Arcane + Water: it shoves)', text: 'Codex drifted the scene (different paving), but the ideas hold: 1 a hard fire-hose jet with a big splash and a wet line on the floor; 2 the jet in surges; 3 rings of pressure along it. The jet flares into a cone here; the sim’s beam is a line, so the build keeps it narrow, opening only at the splash. I’m building 1 with Water’s splash on hit.', img: ['beam-water-1.jpg'], ask: 'Right pick?' },
+      { id: 'cold', title: 'Cold beam (Arcane + Cold: it shatters the frozen)', text: 'This one came back in the wrong style (a realistic wizard, other paving), so read it for the ideas only: 1 a frost lance shedding crystals and flakes, mist sinking from it; 2 a rime line left on the floor under the beam and a snow-powder haze; 3 frost blades strung along a thin line. I’m building 1 with 2’s rime line, in Cold’s card (white to steel blue).', img: ['beam-cold-1.jpg'], ask: 'Right pick, or a fresh sheet in our style first?' },
+      { id: 'lightning', title: 'Lightning beam (Arcane + Lightning: it chains)', text: '1 a straight white-hot rail with filaments flicking round it and small bolts to the floor; 2 the rail in a sheath of ionised haze; 3 lens-shaped pulses; a chain bolt to the next goblin in each. The catch: Lightning’s lavender sits next to Arcane’s magenta, so this is the one beam your rule changes least (the mix row barely moves), and it comes close to Lightning’s own held arc. Two ways out: lean it white and jagged (Lightning’s bolts flashing round a steady core), or let it stay the most Arcane of the five.', img: ['beam-lightning-1.jpg'], ask: 'Which way?' },
+      { id: 'mixes', title: 'Two extras on one beam', text: 'Besides Steam, the rules allow two pairs on a beam: Fire + Lightning and Cold + Lightning (Fire and Cold cancel, Water and Lightning cancel). My proposal to start from: the extra with more runes dominates (a tie goes to Fire or Cold), and the other brings one detail: Lightning’s filaments flicking round a fire beam, or Fire’s embers in a lightning beam.', ask: 'Start there?' },
+    ],
+    general: 'Anything else about the beams',
+  },
 ];

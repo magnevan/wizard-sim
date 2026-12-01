@@ -40,6 +40,10 @@ Nothing proposed.
 
 - 2026-11-30 · [Rooms without portals open waves on the old Arena's ring](code/2026-11-30-default-wave-portals.md)
 
+### 3D view
+
+- 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
+
 ### Tools, checks and tests
 
 - 2026-11-30 · [The browser golden check runs on the 3D page, without the view](code/2026-11-30-golden-selftest-on-3d-page.md)

@@ -1453,4 +1453,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the beams',
   },
+  {
+    id: 'combo-4',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'all five',
+    el: 'neutral',
+    date: '2026-12-01',
+    title: 'Every beam carrying an element, after a Codex loop',
+    lead: 'You asked for all the beams in parallel, then for Codex to iterate with them until they were presentable. Each beam went through up to six rounds: a Codex critic suggested three code changes a round (never a score), the agent built what held up against your notes, and a fresh Codex judge with no history compared the first pass and the latest blind and said whether it was presentable. All five are volumes or real 3D now, none a flat stretched band, following your Fire notes. Only Fire got the judge’s yes; the judge preferred every other final build over its first pass but kept one objection each, written below. Try any of them live in the Studio: cast3d.html?studio=1&spell=arcane,arcane,<fire|water|cold|lightning>,<same>/force, or arcane,arcane,fire,water/force for Steam. The critiques are in docs/reference/spell-critiques/2026-12-01-codex-beam-*.md.',
+    items: [
+      { id: 'fire', title: 'Fire (Arcane + Fire)', text: 'A welding jet of burning gas: a launch fireball off the staff, a thin white-hot core with pulses racing down it inside torn orange flame, an ignition burst as it reaches the goblin, the fire wrapping the body with a crown of tongues, soot rising, burning out from the staff end. The judge: yes, as a first pass; its remaining note is that the wrap and the splash-back are hard to tell apart at game distance.', vid: ['cb3-fire-final.mp4'], ask: 'Build from it?' },
+      { id: 'water', title: 'Water (Arcane + Water: it shoves)', text: 'A narrow rope of water lit as a tube (deep teal underside, a narrow highlight, streaks), pressure surges, a churning bulb at the staff, torn foam and drops thrown back off the goblin once the water arrives, the shove, wet patches drying fast (your shadow-like wet line is gone). The judge’s objection: the middle of the jet is a bit uniform, “a solid aqua rod”.', vid: ['cb3-water-final.mp4'], ask: 'Build from it?' },
+      { id: 'steam', title: 'Steam (Arcane + Fire + Water)', text: 'A ray-marched cloud: a clear kettle spout at the staff, billows rolling along it lit from beyond (cream tops, grey rolls), peach heat in the first billows, columns peeling up off its top, the jet wrapping the scalded goblin, rising and shredding after release. The judge’s objection: the rolls should swell more above the core and curl upward.', vid: ['cb3-steam-final.mp4'], ask: 'Build from it?' },
+      { id: 'cold', title: 'Cold (Arcane + Cold)', text: 'After six rounds it was a solid ice sword, so I sent it back to be a beam of freezing cold: the shaft is light and frozen air (a white core in pale cyan, a thin steel edge), frost feathers creep out from the staff, grow, break off and shatter on the floor, a crown at the staff, ice growing over the goblin, sinking mist and rime. The judge chose it over the ice sword but not yet a yes; my own note: the first frames still read a little like a blade with a hilt.', vid: ['cb3-cold-final.mp4'], ask: 'Build from it?' },
+      { id: 'lightning', title: 'Lightning (Arcane + Lightning): two takes', text: 'First clip, r7, the judge’s pick: a white rail in a ray-marched sheath of charged violet air, many filaments splitting off and rejoining it, bolts to the floor, arcs crawling over the goblin; the judge still called it a busy braid. Second clip, r11, what you see between strikes matters: one steady white core with a dark violet outline, one bold bolt per beat with a fork, a few dim filaments, quiet in between. The judge saw only stills and picked r7 each time, which can’t show the quiet; in motion I prefer r11. No chain bolt: the sim’s beam doesn’t chain.', vid: ['cb3-lightning-final.mp4', 'cb3-lightning-r11.mp4'], ask: 'r7, r11, or neither?' },
+    ],
+    general: 'Anything else about the beams, or the next shape (missiles)',
+  },
 ];

@@ -195,7 +195,7 @@ These are proposed values, not verified renders; the hit placement in particular
 ### Critic answer, round 2
 
 ```text
-1. **Make the held shaft read as a bright frost beam, with ice at its edges.** In [beam-cold.ts](C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/fx-combo-sprays/game/packages/client/src/view3d/fx/beam-cold.ts), reduce the lance radius assignment from `uBody * 0.5` to `uBody * 0.32`, and reduce the hull’s added thickness from `0.012` to `0.006`. In `LANCE_FRAG`, reduce the face alpha from `0.82 + 0.12 * edge + 0.08 * vein` to `0.28 + 0.22 * edge + 0.12 * vein`, capped at `0.65`.
+1. **Make the held shaft read as a bright frost beam, with ice at its edges.** In [beam-cold.ts](game/packages/client/src/view3d/fx/beam-cold.ts), reduce the lance radius assignment from `uBody * 0.5` to `uBody * 0.32`, and reduce the hull’s added thickness from `0.012` to `0.006`. In `LANCE_FRAG`, reduce the face alpha from `0.82 + 0.12 * edge + 0.08 * vein` to `0.28 + 0.22 * edge + 0.12 * vein`, capped at `0.65`.
 
    Add a view-aligned white core to that same **3D mesh’s** fragment shader: project each fragment’s offset from the rod axis onto `normalize(cross(viewDirection, beamAxis))`, and use `1.0 - smoothstep(uR * 0.12, uR * 0.28, abs(projectedOffset))` as its mask. Mix toward `vec3(0.95, 1.0, 1.0)` with that mask, raise alpha to at least `0.9 * mask`, and fade the mask out over `uAfter = 0.0–0.05`. Keep the existing line shader’s pulses visible through the more transparent shaft.
 
@@ -240,7 +240,7 @@ Ranked changes in `game/packages/client/src/view3d/fx/beam-cold.ts`:
 ### Critic answer, round 4
 
 ```text
-**The shaft is not fixed in the supplied views.** At 0.2–1.2 seconds it still reads mainly as a pale, outlined strip; I can’t pick out a sustained steel-blue side facet at either camera scale. The code has a real rod and dark facet shading, but the images don’t show that depth reliably. I’d make these changes in [beam-cold.ts](C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/fx-combo-sprays/game/packages/client/src/view3d/fx/beam-cold.ts), then check another game-camera capture.
+**The shaft is not fixed in the supplied views.** At 0.2–1.2 seconds it still reads mainly as a pale, outlined strip; I can’t pick out a sustained steel-blue side facet at either camera scale. The code has a real rod and dark facet shading, but the images don’t show that depth reliably. I’d make these changes in [beam-cold.ts](game/packages/client/src/view3d/fx/beam-cold.ts), then check another game-camera capture.
 
 1. **Make one side facet reliably visible.** In `LANCE_FRAG`, replace the light-only choice of `c` with a view-relative facet split, while retaining the existing vein and edge calculations:
 
@@ -263,7 +263,7 @@ Ranked changes in `game/packages/client/src/view3d/fx/beam-cold.ts`:
 ```text
 The judge’s concern is **not fully fixed**. In the close sheet I can see a dark blue edge and a lighter ridge, but at the game camera the held shaft still mostly reads as a thin silver strip. The faceted construction is there; the bands are too fine and too easily flattened by the white core to reliably communicate ice at play scale.
 
-I would make these three changes in [beam-cold.ts](C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/fx-combo-sprays/game/packages/client/src/view3d/fx/beam-cold.ts), in this order:
+I would make these three changes in [beam-cold.ts](game/packages/client/src/view3d/fx/beam-cold.ts), in this order:
 
 1. **Make the shaft’s steel and cyan facets survive at game scale.** In `LANCE_FRAG`, replace the lighting-dependent band selection with:
    ```glsl
@@ -468,7 +468,7 @@ Since that description: the far end now tapers to a point, a thin translucent st
 ```text
 The strongest changes are to give the light a visible steel-blue boundary, taper its advancing end, and let the existing 3D frost establish its shape earlier. The two sheets show the version before the latest sheath adjustment, so the exact values below are starting values to verify at game camera distance.
 
-1. **Make the steel edge strong enough to frame the core.** In [beam-cold.ts](C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/fx-combo-sprays/game/packages/client/src/view3d/fx/beam-cold.ts), replace the `shell`, `rimS`, `aS` and `S` calculations in `LINE` with a thin, antialiased edge outside the cyan center:
+1. **Make the steel edge strong enough to frame the core.** In [beam-cold.ts](game/packages/client/src/view3d/fx/beam-cold.ts), replace the `shell`, `rimS`, `aS` and `S` calculations in `LINE` with a thin, antialiased edge outside the cyan center:
 
    ```glsl
    float r = abs(across);

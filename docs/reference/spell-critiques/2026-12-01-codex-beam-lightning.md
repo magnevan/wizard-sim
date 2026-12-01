@@ -239,7 +239,7 @@ These are proposed starting values based on the supplied sheets and code; they n
 
 ### Critic, round 3
 
-1. **Give the rail a narrow, darker violet volume.** In [beam-lightning.ts](C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/fx-combo-sprays/game/packages/client/src/view3d/fx/beam-lightning.ts), keep the ray-marched veins, but make the unlit charged air carry enough opacity to darken the sandstone. In `LINE`, change `R` and the two accumulation lines to:
+1. **Give the rail a narrow, darker violet volume.** In [beam-lightning.ts](game/packages/client/src/view3d/fx/beam-lightning.ts), keep the ray-marched veins, but make the unlit charged air carry enough opacity to darken the sandstone. In `LINE`, change `R` and the two accumulation lines to:
 
    ```glsl
    float R = (uCore * 3.0 + 0.035) * (1.0 + 0.35 * T.bulge) * (1.0 + 1.2 * uAfter);
@@ -289,7 +289,7 @@ These are proposed starting values based on the supplied sheets and code; they n
 
 ### Critic, round 4
 
-The game-camera sheet is the deciding view: the beam reads as a pale bundle of lines, while the concept reads as a bright, straight rail surrounded by distinct electrical strikes. I’d make these changes in [beam-lightning.ts](C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/fx-combo-sprays/game/packages/client/src/view3d/fx/beam-lightning.ts), in this order.
+The game-camera sheet is the deciding view: the beam reads as a pale bundle of lines, while the concept reads as a bright, straight rail surrounded by distinct electrical strikes. I’d make these changes in [beam-lightning.ts](game/packages/client/src/view3d/fx/beam-lightning.ts), in this order.
 
 1. **Give the rail and bolts a dark violet surround with real opacity.** In `LINE`, keep the veined volume, but replace the core, sheath and glow compositing block—from `vec3 white` through the core addition—with:
 
@@ -396,7 +396,7 @@ These are proposed starting values based on the stills and code; they need an in
 
 ### Critic, round 6
 
-The strongest opportunity is to make the electrical geometry carry more of the image. At game-camera scale, the held effect reads mainly as a pale line surrounded by a few large, angular loops. These are my three recommended changes in [beam-lightning.ts](C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/fx-combo-sprays/game/packages/client/src/view3d/fx/beam-lightning.ts), ranked:
+The strongest opportunity is to make the electrical geometry carry more of the image. At game-camera scale, the held effect reads mainly as a pale line surrounded by a few large, angular loops. These are my three recommended changes in [beam-lightning.ts](game/packages/client/src/view3d/fx/beam-lightning.ts), ranked:
 
 1. **Replace the regular bowed loops with finer, more branched bolts.** In the filament loop, change:
 
@@ -484,3 +484,187 @@ B also keeps a straight staff-to-goblin core while the forks break away, matchin
 B also carries the discharge down the goblin toward its feet, making the hit easier to see while the beam is held.
 
 **No.** The biggest problem is the beam’s silhouette. Too many equally bright zigzags crowd the middle into a thick braid. The concept keeps a thin, straight white core visible between flashes.
+
+## Three more rounds: hierarchy over quantity (r8 to r11)
+
+The coordinator, on r7: "a pale tangle of equally thin, equally bright lavender scribbles with no clear core, and low
+contrast on the sandstone. Go for hierarchy over quantity." So r8 rebuilt the look around a hero core (a steady white line
+with a dark violet outline). One thick main bolt fired on each jittered strike beat, a few dim filaments and the hit arcs fired on the same beat,
+and the core stood alone between strikes. Then three rounds of critic, build and a blind judge against r7.
+The r7 file was kept at `(job tmp)/beam-lightning-r7.ts.txt` and r11 at `beam-lightning-r11.ts.txt`.
+
+| Round | What the critic said, in a line | Built | Blind judge against r7 |
+|---|---|---|---|
+| r8 to r9 | A wider white core, a paler sheath; a longer main bolt with fewer kinks and a steady fork; a forked staff crackle; fewer, finer body arcs with one to the floor | All of it, whites kept at 1.2. In my own r8 passes I made the bolts' dark edge sit between core and halo and held the strike at full for 0.09 s | r7. "B has the clearer straight core, but by 1.2 s the forks barely register and the beam looks like a flat strip" |
+| r10 | Two dim still-frame filaments always on (held 0.24 s, never moving); a thinner rim; still-frame crackle at the staff and on the body between strikes | All of it, with brighter, wider-bowed filaments and the rim kept at 1.7x (the 1.35x rim lost the outline) | r7. "A has a clearer white core, but at 0.2 s the long, flat stripe dominates and the few visible arcs do little to break it up" |
+| r11 | The always-on filament longer and brighter with a fork, its afterimage weaker; a narrower main bolt; two strike filaments; a thinner core | All of it, whites at 1.1 | r7. "A has the cleaner, thinner silhouette, but at 0.2 s the straight lavender stripe dominates and the electric detail nearly disappears" |
+
+The judge preferred r7 all three times and never said it was presentable. Its objection to r7 stayed the same: "the surrounding bolts carry nearly the same visual weight as the core. They merge into a wide zigzag lattice where the concept shows a fine white line with a few distinct forks." So the build went back to r7, as asked.
+
+**What I take from it.** In stills the judge rewards the amount of lightning more than its hierarchy. Every version with a quiet core lost because some sampled frames fell between strikes. Every busy version lost "presentable" for being a tangle. A still sheet can't show the silence between strikes. The judge would need a motion strip, or the user's eye on the clip, to separate the two.
+
+### Critic, round 8: the changed line
+
+```text
+This is a rebuild for hierarchy over quantity (the previous version was judged "a pale tangle of equally thin, equally bright lavender scribbles with no clear core"; "too many equally bright zigzags crowd the middle into a thick braid"). Now: the core is the hero, a steady bright white line with a dark violet outline, no flicker. On each strike (a jittered beat, about 7 a second at this rune count, 22% skipped, each at full strength for 0.09 s then a fast-dying afterimage) one main bolt, thick and white-hot with a dark violet edge, splits off the core and rejoins it, with one fork; 3+n/2 thin dim filaments; sometimes a floor bolt; the hit arcs fire on the same beat. Between strikes the core is alone (silence matters). Note the stills may fall between strikes. Keep the hierarchy; suggest how to make it read better within it.
+```
+
+1. **Make the rail read as a white core with a violet edge.** In `LINE`, change the core width and colors to:
+
+   ```glsl
+   float cw = uCore * 0.9 * (1.0 + 0.25 * T.pulse + 0.5 * T.bulge) + 0.008;
+   float core = exp(-pow(cz / 0.72, 4.0)) * railEnds;
+   float sheath = exp(-pow(cz / 0.95, 4.0)) * railEnds;
+   float rim = exp(-pow(cz / 1.6, 4.0)) * railEnds;
+   vec3 white = vec3(1.0, 0.98, 1.0), lav = vec3(0.72, 0.62, 1.0);
+   ```
+
+   Also change the sheath color in its `mix` to `vec3(0.65, 0.56, 0.9)` and the final core mix factor to `core`, without the pulse brightness multiplier. In `FRAG`, change the bolt core color to `vec3(1.0, 0.98, 1.0)` too.
+
+   The running frames currently read as a purple stripe with a narrow light center, especially at game scale. This gives the steady white rail more of the existing width, retains a dark outline against the floor, and keeps pulses in the shape without making the core flicker or washing it out.
+
+2. **Make the strike a recognizable branch off the rail.** In the main `beats` callback, replace the main bolt setup and fork condition with:
+
+   ```ts
+   const l = Math.min(len, 2.4 + 1.2 * hash(sd + 1));
+   const s0 = hash(sd + 2) * Math.max(0, len - l);
+   const th = hash(sd + 3) * 6.2832;
+   const main = bend(s0, l, th, 0.48 + 0.18 * hash(sd + 4), sd, 4);
+   B.line(main, W * 2.2, k * on);
+
+   {
+     const p = main[1 + Math.floor(hash(sd + 8) * (main.length - 3))];
+     const dir = norm(add(d, radial(th + 0.6 + hash(sd + 9) * 1.2), 1.1));
+     B.line(jag(p, add(p, dir, 0.45 + 0.5 * hash(sd + 10)),
+       sd + 70, 0.5, 0.08), W * 0.9, k * on * 0.65);
+   }
+   ```
+
+   Keep the existing dim filaments, strike timing and skip rate. The launch still shows a conspicuous coarse zigzag, while the running frames mostly read as a smooth rail. A longer, more clearly separated main branch with fewer kinks and one consistently subordinate fork should give a strike a readable silhouette without rebuilding the crowded braid. Using `k` directly also lets the afterimage fade promptly instead of being boosted back toward full strength.
+
+3. **Give the running origin and the struck body distinct electrical responses.** In the strike’s staff crackle loop, change the count from `2` to `3`, the length from `0.18 + 0.2 * hash(q + 4)` to `0.24 + 0.22 * hash(q + 4)`, and its intensity from `k * on * 0.8` to `k * on * 0.7`. In `pal`, change `spH` to `[1.0, 0.98, 1.0]` and the fourth `fl` entry to `[1.0, 0.98, 1.0]`.
+
+   For the body arcs, change the loop to `j < 2 + Math.ceil(n / 2)`, change their `B.line` width from `W * 1.0` to `W * 0.7`, and change the grounding condition from `j % 2 === 0` to `j === 0`. Keep their existing shared strike beat.
+
+   The staff end currently looks like a small pale join in the held frames; a short forked crackle gives it a deliberate electrical origin. Fewer, finer body arcs with one clear ground path should make the hit read as current spreading over the goblin instead of a bright cluster at the contact point. These are proposed code changes; their appearance still needs an in-game check at both camera distances.
+
+### Critic, round 10: the changed line
+
+```text
+This is a rebuild for hierarchy over quantity. The core is now a steady bright white line with a dark violet outline; on each strike (about 7 a second, 22% skipped, full for 0.09 s then a fast afterimage) one long main bolt with one fork splits off the core and rejoins it, with a few thin dim filaments, a floor bolt sometimes, and the hit arcs on the same beat; between strikes the core is alone. A blind reviewer preferred the previous busy version over this one: "B has the clearer straight core, but by 1.2 s the forks barely register and the beam looks like a flat strip", while the busy one's problem was "branches compete with the core ... the concept shows one bright, thin line you can trace from staff to goblin, with finer forks breaking away from it." Find the middle: keep the core the hero and keep the strikes, but make sure some lightning reads in every frame.
+```
+
+The biggest improvement is to keep a faint, changing electrical structure visible between the strong strikes. In the game-camera sheet, the rail holds its line well, but at 1.2 s it reads primarily as a pale, flat beam.
+
+1. **Add a continuous, subordinate pair of still-frame filaments around the rail.** In `LightningParts.update`, immediately after `bend` and before the main `beats(...)` call, add:
+
+   ```ts
+   // Two opposed, still-frame filaments. Each frame persists for 0.24 s;
+   // the previous one fades behind it rather than moving.
+   const cycle = Math.floor(t / 0.24);
+   const phase = (t / 0.24) - cycle;
+   for (let age = 0; age <= 1; age++) {
+     const frame = cycle - age;
+     if (frame < 0) continue;
+     const intensity = age === 0 ? 0.46 : 0.22 * (1 - phase);
+     for (let side = 0; side < 2; side++) {
+       const sd = 9000 + frame * 37 + side * 113;
+       const length = Math.min(len, 1.8);
+       const start = hash(sd + 1) * Math.max(0, len - length);
+       const angle = hash(frame * 37 + 9002) * 6.2832 + side * Math.PI;
+       B.line(
+         bend(start, length, angle, 0.20, sd, 6),
+         W * 0.8,
+         intensity * on,
+       );
+     }
+   }
+   ```
+
+   Keep the existing stronger, skipped strikes. This gives every held frame visible jagged electricity without filling the whole rail with equally bright branches. The opposed 3D paths also help the beam feel surrounded by charge; each path stays fixed until replaced, avoiding the rope-wiggle problem.
+
+2. **Make the rail’s dark edge thinner and let the veined volume show closer to its white center.** In `LINE`, change:
+
+   ```glsl
+   float sheath = exp(-pow(cz / 0.85, 4.0)) * railEnds;
+   float rim = exp(-pow(cz / 1.9, 4.0)) * railEnds;
+   vec3 white = vec3(1.2, 1.17, 1.25), lav = vec3(0.72, 0.62, 1.0);
+   ```
+
+   to:
+
+   ```glsl
+   float sheath = exp(-pow(cz / 0.82, 4.0)) * railEnds;
+   float rim = exp(-pow(cz / 1.35, 4.0)) * railEnds;
+   vec3 white = vec3(1.0, 0.98, 1.0), lav = vec3(0.72, 0.62, 1.0);
+   ```
+
+   Leave `core` and the ray-marched vein field unchanged. The current broad, nearly opaque rim masks the volume directly beside the rail and makes the straight part look like a bordered strip. A narrower edge retains contrast against sandstone while giving the existing veined haze more room to read. Keeping white near 1 also reduces washout.
+
+3. **Keep the staff and the struck body electrically active between the major strikes.** Replace the existing “staff between strikes” `beats(...)` block with this still-frame crackle, and add the body portion inside the existing `if (f.hit && f.hitOn > 0)` block, after `onBody` is defined:
+
+   ```ts
+   // At the staff, throughout the hold.
+   const detailFrame = Math.floor(t / 0.18);
+   for (let j = 0; j < 2; j++) {
+     const sd = 12000 + detailFrame * 41 + j * 73;
+     const dir = norm(add(d, radial(hash(sd + 1) * 6.2832), 0.55));
+     B.line(jag(A, add(A, dir, 0.32), sd, 0.5, 0.05),
+            W * 0.8, 0.55 * on);
+   }
+   ```
+
+   ```ts
+   // Inside the hit block, after onBody:
+   for (let j = 0; j < 2; j++) {
+     const sd = 14000 + detailFrame * 43 + j * 79;
+     const th = base + (hash(sd + 1) - 0.5) * 2.4;
+     const p = onBody(th, 0.45 + 0.75 * hash(sd + 2), 0.04);
+     const q = onBody(th + 0.7, 0.35 + 0.6 * hash(sd + 3), 0.04);
+     B.line(jag(E, p, sd, 0.22, 0.08), W * 0.7, 0.5 * ho);
+     B.line(jag(p, q, sd + 7, 0.22, 0.08), W * 0.7, 0.5 * ho);
+   }
+   ```
+
+   Retain the stronger launch burst and strike-synchronized grounding arcs. This makes the running origin feel connected to the staff and gives the held hit a body-spreading response even at 1.2 s, when the current skipped beat leaves little visible activity.
+
+These are proposed starting values based on the code and supplied stills; the motion and game-camera legibility would need an in-game check.
+
+### Critic, round 11: the changed line
+
+```text
+Hierarchy over quantity: a steady white core with a dark violet outline; strikes (one long main bolt with a fork, a few dim filaments, a floor bolt sometimes, the hit arcs) on a jittered beat about 7 a second, full for 0.09 s; under them two dim still-frame filaments always, re-struck every 0.24 s; the staff and the body carry dim still-frame arcs between strikes. A blind reviewer compared this with an earlier, busier version (many equally bright filaments) and again preferred the busier one: "A [this one] has a clearer white core, but at 0.2 s the long, flat stripe dominates and the few visible arcs do little to break it up", while the busier one's problem is "the forks compete with the core. So many similarly bright zigzags overlap that the shaft reads as a wide tangle. The concept keeps a thin white line visible between distinct forks." This is the last round: name the changes that land exactly between the two (thin white line always visible, distinct forks always present, never a tangle).
+```
+
+1. **Give the beam one persistent, legible fork between strikes.** In `beam-lightning.ts` (line 243), keep the two opposed still-frame filaments and their 0.24 s cycle, but change their length from `Math.min(len, 1.8)` to `Math.min(len, 2.4)`, radius from `0.32` to `0.42`, width from `W` to `W * 1.15`, and current-frame intensity from `0.62` to `0.72`. Reduce the previous-frame intensity from `0.25` to `0.12`. Save the first filament’s points and add one branch from its midpoint, using `jag` with length `0.35`, roughness `0.5`, step `0.08`, width `W * 0.65`, and intensity `kk * on * 0.65`.
+
+   This addresses the flat stripe at 0.2 s: a distinct fork remains visible between the brighter strikes, while the weaker afterimage prevents four similarly bright lines from accumulating.
+
+2. **Make the strike a clear accent, not a second wide shaft.** In the strike block, change the main bolt width from `W * 2.4` to `W * 1.7`, its fork width from `W * 1.1` to `W * 0.85`, and the dim-filament loop from `3 + Math.floor(n / 2)` to `2`. Keep the main bolt’s intensity, fork intensity, jittered beat, and 0.09 s hold unchanged.
+
+   The main strike will still be brighter than the persistent fork, but it should leave more of the straight white rail visible. Two supporting filaments retain electrical texture without returning to the busier version’s wide tangle.
+
+3. **Thin and de-saturate the continuous rail.** In `LINE`, change `cw` to `uCore * 0.72 * (1.0 + 0.15 * T.pulse + 0.3 * T.bulge) + 0.006`, and change `white` to `vec3(1.0, 0.98, 1.0)`. Keep the dark rim and the ray-marched veined volume.
+
+   The running frames currently read first as a broad, pale lavender stripe. A narrower, near-one white core with the existing dark edge should remain readable against the sandstone while giving the forks visual room. These values are starting points to verify at the game camera; the supplied sheets are the current result, not a render of these changes.
+
+### Judge after round 9 (r7 against r9)
+
+**A.** At game distance, its branching lavender bolts read as lightning from launch through the held hit.  
+B has the clearer straight core, but by 1.2 s the forks barely register and the beam looks like a flat strip.
+
+**Presentable as a first pass? No.** A’s biggest problem is that the branches compete with the core. The concept shows one bright, thin line you can trace from staff to goblin, with finer forks breaking away from it. In A, the eye gets lost in a mesh of equally bright zigzags.
+
+### Judge after round 10 (r7 against r10)
+
+**B.** At game distance, its branching bolts read as lightning at a glance, and the straight path from staff to goblin still reads as a held beam.  
+A has a clearer white core, but at 0.2 s the long, flat stripe dominates and the few visible arcs do little to break it up.
+
+**Presentable as a first pass? No.** B’s biggest problem is that the forks compete with the core. So many similarly bright zigzags overlap that the shaft reads as a wide tangle. The concept keeps a thin white line visible between distinct forks.
+
+### Judge after round 11 (r7 against r11)
+
+**B is better.** At game distance, its branching bolts read as lightning from launch through the held hit.  
+A has the cleaner, thinner silhouette, but at 0.2 s the straight lavender stripe dominates and the electric detail nearly disappears.
+
+**Presentable as a first pass? No.** B’s biggest problem is that the surrounding bolts carry nearly the same visual weight as the core. They merge into a wide zigzag lattice where the concept shows a fine white line with a few distinct forks.

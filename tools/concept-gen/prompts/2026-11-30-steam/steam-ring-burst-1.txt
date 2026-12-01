@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as steam-ring-burst-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard and green goblins, with a placeholder ring shape on the floor. The second is the approved concept sheet for this element's spray, for the painting style and the look of the steam: chunky, toon-shaded, readable.
+
+The element is Steam: Water and Fire cast together. Scalding vapour: warm whites (cream, pale peach) with cooler grey shadows in its rolls, thick and bright where it is born, thinning into wisps. Hot steam is buoyant: it billows, rolls and rises. It must read clearly apart from cold frost mist, which sinks and is blue-white. It scalds and sets things smouldering; it never soaks and never shoves.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing) on the same pale paving floor.
+
+Top row: three ideas for the Steam ring, cast around yourself: a ring that races outward from the small red wizard at the centre (about 1.6 metres tall) to about 4 metres, scalding the green goblins standing round them.
+1. Kettle burst: a low, thick wall of white steam rolling outward along the floor, its top edge boiling upward into billows that keep rising after the wall has passed.
+2. Geyser ring: a ring of short jets of steam bursting up out of the paving cracks one after another as the ring races out, each jet collapsing into a rising puff.
+3. Scald wave: a thin bright ring of boiling droplets and spray racing out low, with a soft dome of rising vapour left behind it over the whole circle.
+
+Bottom row: three ideas for the Steam burst, the same thing thrown forward once in a quarter-circle fan in front of the wizard, at the goblins:
+4. Puff: one big rolling cloud of steam thrown forward that swells and rises as it slows over the goblins.
+5. Spout: a fan of steam jets leaving the hands and spreading, scattering scalding droplets, curling upward at their ends.
+6. Wall of vapour: a wide low front of steam rolling forward along the floor, curling over itself and lifting as it reaches the goblins.
+
+In every panel show the moment the effect is in full flow, and the goblins flinching and reddened, wisps of steam rising off them. Where the steam has passed, the paving is darkened damp.
+
+Paint with restraint: readable billowing shapes, warm whites, cool grey shadows, the pale floor. No text, no labels, no numbers, no UI, no arrows.

@@ -4,7 +4,7 @@ What each element looks like in the 3D game, one card per element, written when 
 
 The general rules every effect follows (a life of start, run, end and aftermath; narrow and strong over wide and soft; no hard edges; a dark layer on pale stone; impacts by motion and timing; concepts as breakdowns) are in [lessons from the first four](../explorations/2026-11-26-spell-effects-lessons.md). What each element *is* comes from [elements](../world/elements.md); this page is only how it looks. Exact values live in the code under `game/packages/client/src/view3d/fx/`; the numbers below are there to orient, so check the file before quoting one.
 
-Status: first-pass cards for the seven closed elements (2026-11-30). Ice gets its card when its pass closes. The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".
+Status: first-pass cards for the seven closed elements and Steam (2026-11-30). Ice gets its card when its pass closes. The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".
 
 ## Keeping them apart
 
@@ -98,6 +98,19 @@ What grows. File: `life.ts` (the beam, Healing ring, palm, spring, Heal, Healed)
 - **On bodies:** Healed is motes rising with a soft rim glow for 0.9 s (added light only).
 - **Verdicts:** beam "missing the 'chords'... different sized particles", then built; ring "Too faint, but a good first pass"; closing "Fine for now. Let's move on".
 - **Open:** Healed is subtle in a crowd; the beam has no impact flourish.
+
+## Steam
+
+Fire + Water: Water's gas state carrying Fire's heat (under rule set C a mix, `spec.scald`; under D its own rune). Files: `fire.ts` element `steam` (the Scalding spray), `steam.ts` (the Steam ring, burst, Scald and scalded bodies), `zone-fog.ts` with `steam` (the Steam cloud).
+
+- **Palette:** warm white lit (cream, pale peach), cool grey in its rolls, a peach heat only where it's born; never blue. Light: none but a faint warm glow at its source (`0xffc8a0`, `0xffd8b8`).
+- **Material:** billowing vapour from the smoke sheet's painted puffs, with grey shading so it reads as a body rather than a flat white fog; a few scalding droplets; thin rising curls.
+- **Motion:** buoyant. It rises where Cold's mist sinks: puffs swell about four times and climb faster the longer they live; the ring is a low wall rolling out that boils up into billows; the cloud wells up in columns that merge overhead.
+- **Residue:** wisps rising and drifting for a couple of seconds after it ends; damp, darkened stone drying from its edge (about 3 s), with no sheen and no beads.
+- **On bodies:** curls of steam rising off anyone the steam last hit, fading over 2.5 s; the flames are Burning's own.
+- **The mix:** more Water, denser and wetter (more puffs and droplets, a darker floor); more Fire, thinner and clearer, peach heat, a few embers, a drier floor (the spray; `SprayIn.heat`).
+- **Verdicts:** the spray, its concepts and its mix "Build from it" (`combo-1`); "these all look pretty reasonable".
+- **Open:** heat shimmer; the cloud hides nobody yet (the sim's open question), so it doesn't need to look like cover.
 
 ## For combinations
 

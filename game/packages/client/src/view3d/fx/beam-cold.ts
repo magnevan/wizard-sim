@@ -4,14 +4,14 @@
  * line on the paving; Cold's card in docs/systems/spell-look.md (white and pale cyan to deep steel blue, a dark steel
  * line; thin glassy serrated ice, snow powder, a ragged mist that sinks; still and crisp; rime forms and melts unevenly).
  *
- * - **The lance** (a mesh, LANCE_VERT/LANCE_FRAG): a narrow six-sided rod of ice from the staff to the hit, pointed
- *   at both ends, swelling at the staff, banded across the view into a steel-blue underside, a white ridge and a pale
- *   cyan side, frost veins, a thin white core. The line shader adds only light and edges round it: the core and
- *   Arcane's pulses as thin surges, a dark steel outline just outside its silhouette, a faint cyan sheath, a ragged
- *   vapour, frost at the hit. When the beam stops the rod stays a moment as plain ice, then breaks into pieces.
+ * - **The beam** (the line shader): light and frozen air, not an ice object (the art lead on the r8 rod: "a solid ice
+ *   sword, an object held out at the goblin, not a beam of cold"). A white core in a pale-cyan falloff, a thin
+ *   translucent steel edge framing it on pale stone, the far end tapering to a point, Arcane's pulses brightening the
+ *   cyan, a faint freezing haze, frost at the hit; it goes out within 0.05 s of release.
  *   (Codex loop, 2026-12-01: docs/reference/spell-critiques/2026-12-01-codex-beam-cold.md.)
- * - **Crystals** (real 3D shards, one instanced draw): ice crystals grow out of the rod's sides, leaning forward like
- *   frost feathers, hold, then break off, tumble down and shatter on the floor; a crown of crystals round the staff tip
+ * - **Crystals** (real 3D shards, one instanced draw): frost feathers (a blade and two branches) on fixed roots along
+ *   the beam, the frost creeping out from the staff; each grows, holds, breaks off, tumbles and shatters on the floor,
+ *   then regrows; all break off at release; a crown of crystals round the staff tip
  *   that bursts open at the launch and holds while the beam runs; a cluster growing over what the beam holds, one
  *   crystal after another, held until the hit ends, then breaking off and falling.
  * - **Particles**: snowflakes falling off the rod and settling; cold mist sinking from it to the floor; at the hit,
@@ -37,11 +37,19 @@ vec4 look(float along, float across, float len) {
   float d = length(vec2(ax * 1.4, across));
   float live = uOnL * (1.0 - smoothstep(0.0, 0.03, uAfter));
   float px = fwidth(across);
-  float wc = max(0.045 * (1.0 + 0.25 * T.bulge), 1.6 * px);
-  float wy = 0.15 * (1.0 + 0.65 * T.bulge) * (1.0 + 0.2 * T.pulse);
-  float core = exp2(-4.0 * d * d / (wc * wc)) * live;
+  // the far end tapers to a point (the front reads as a frost lance from the launch, as light, not as an object)
+  float tip = mix(1.0, 0.12, smoothstep(max(0.0, len - 0.65), len, along));
+  float cut = 1.0 - smoothstep(len, len + max(px, 0.01), along);
+  float wc = max(0.065 * (1.0 + 0.25 * T.bulge) * tip, 1.6 * px);
+  float wy = 0.18 * (1.0 + 0.65 * T.bulge) * (1.0 + 0.2 * T.pulse) * tip;
+  float core = exp2(-4.0 * d * d / (wc * wc)) * live * cut;
   // the pulses: light travelling through the still frost
-  float cyan = exp2(-4.0 * d * d / (wy * wy)) * live * mix(0.52, 0.72, T.pulse);
+  float cyan = exp2(-4.0 * d * d / (wy * wy)) * live * mix(0.68, 0.88, T.pulse) * cut;
+  // a faint sheath of frozen air round it, darker steel at its edge (a glow's rim, not a solid's: alpha 0.16 at most)
+  // a thin translucent steel edge just outside the cyan: the frozen air's boundary, framing the light on pale stone
+  float rr = d / max(tip, 0.12), sR = 1.0 + 0.6 * T.bulge;
+  float inner = 0.050 * sR, outer = max(0.105 * sR, inner + 2.0 * px);
+  float edgeS = smoothstep(inner, inner + max(0.015, px), rr) * (1.0 - smoothstep(outer, outer + max(0.015, px), rr)) * live * cut;
   // the air freezing round it: a faint ragged haze, slow
   float vw = 0.16 * (1.0 + 0.8 * T.bulge);
   vec3 vq = vec3(along * 1.6 - uClock * 0.4, side * 6.0 - uClock * 0.3, uClock * 0.25 + sign(across) * 2.0);
@@ -51,7 +59,10 @@ vec4 look(float along, float across, float len) {
   float aV = clamp(vap * 0.22 + hit * 0.5 + dust, 0.0, 0.8);
   vec3 cV = mix(vec3(0.62, 0.8, 0.95), vec3(0.95, 1.0, 1.05), clamp(vap + hit, 0.0, 1.0));
   vec4 C = vec4(vec3(0.97, 1.0, 1.0) * 0.94 * core, 0.94 * core);
-  vec4 Y = vec4(vec3(0.2, 0.62, 0.92) * cyan, cyan);
+  vec4 Y = vec4(vec3(0.16, 0.48, 0.72) * cyan, cyan);
+  float aS = 0.75 * edgeS;
+  vec4 S = vec4(vec3(0.09, 0.24, 0.40) * aS, aS);
+  Y = S + Y * (1.0 - S.a);
   vec4 under = Y + vec4(cV * aV, aV) * (1.0 - Y.a);
   return C + under * (1.0 - C.a);
 }`;
@@ -280,7 +291,7 @@ void main() {
   vec3 v = normalize(cameraPosition - vW);
   if (dot(n, v) < 0.0) n = -n;
   float d = dot(n, normalize(vec3(-0.45, 1.0, 0.35)));
-  vec3 c = d > 0.82 ? vec3(0.95, 1.02, 1.08) : d > 0.3 ? vec3(0.34, 0.64, 0.88) : vec3(0.03, 0.09, 0.25);
+  vec3 c = d > 0.82 ? vec3(0.95, 1.02, 1.08) : d > 0.3 ? vec3(0.26, 0.54, 0.76) : vec3(0.03, 0.09, 0.25);
   float fres = pow(1.0 - abs(dot(n, v)), 3.0);
   c = mix(c, vec3(0.95, 1.0, 1.05), fres * 0.3);
   float a = (0.82 + 0.15 * fres) * vK;
@@ -291,7 +302,7 @@ void main() {
  * Crystals: frost feathers along the beam (N_ROOTS fixed roots, a primary blade and two side branches each), round the
  * staff, over what it holds.
  */
-const N_ROOTS = 20, N_ROD = N_ROOTS * 3, N_STAFF = 12, N_HIT = 36, N_ALL = N_ROD + N_STAFF + N_HIT;
+const N_ROOTS = 26, N_ROD = N_ROOTS * 3, N_STAFF = 12, N_HIT = 36, N_ALL = N_ROD + N_STAFF + N_HIT;
 
 const hash = (i: number, c: number, s: number): number => {
   let h = Math.imul(i * 374761393 + c * 668265263 + s * 2246822519, 3266489917) >>> 0;
@@ -305,12 +316,12 @@ interface Broken { c: number; pos: THREE.Vector3; axis: THREE.Vector3; vel: THRE
 
 /**
  * A feather root's timing: its fixed distance from the staff (u), when the frost front reaches it, and its cycle (grow
- * 0.14 s, branches 0.05 s later, hold, shed, a pause, regrow). The front creeps out at 9 u/s behind the light.
+ * 0.14 s, branches 0.05 s later, hold, shed, a pause, regrow). The front creeps out at 16 u/s behind the light.
  */
 const rootOf = (j: number) => {
   // (the pause outlasts a shed blade's fall, about 0.55 s, so a falling blade is never cut off by the next one)
-  const s = 0.55 + j * 0.55 + (hash(j, 0, 40) - 0.5) * 0.3, hold = 0.4 + 0.4 * hash(j, 0, 41), pause = 0.5 + 0.2 * hash(j, 0, 42);
-  return { s, tE: 0.06 + s / 9, hold, P: 0.19 + hold + pause };
+  const s = 0.45 + j * 0.45 + (hash(j, 0, 40) - 0.5) * 0.2, hold = 1.1 + 0.3 * hash(j, 0, 41), pause = 0.55 + 0.1 * hash(j, 0, 42);
+  return { s, tE: 0.03 + s / 16, hold, P: 0.19 + hold + pause };
 };
 
 class ColdParts implements BeamParts {
@@ -399,7 +410,7 @@ class ColdParts implements BeamParts {
       const j = Math.floor(i / 3), k = i % 3, R = rootOf(j);
       const thR = hash(j, c, 3) * Math.PI * 2;
       this.tmp.copy(this.nn).multiplyScalar(Math.cos(thR)).addScaledVector(this.up, Math.sin(thR));
-      const L0 = (0.38 + 0.2 * hash(j, c, 4)) * sz * size, th0 = (0.1 + 0.04 * hash(j, c, 5)) * sz * size;
+      const L0 = (0.36 + 0.14 * hash(j, c, 4)) * sz * size, th0 = (0.1 + 0.03 * hash(j, c, 5)) * sz * size;
       this.ax.copy(this.tmp).multiplyScalar(0.75).addScaledVector(this.dir, 0.65).normalize();
       this.p.copy(f.a).addScaledVector(this.dir, R.s).addScaledVector(this.tmp, 0.02);
       if (k === 0) this.s.set(th0 / 0.4, L0, th0 / 0.4);
@@ -415,9 +426,9 @@ class ColdParts implements BeamParts {
     } else if (i < N_ROD + N_STAFF) {
       const k = i - N_ROD, th2 = (k / N_STAFF) * Math.PI * 2 + 0.3 * hash(i, 0, 9);
       this.tmp.copy(this.nn).multiplyScalar(Math.cos(th2)).addScaledVector(this.up, Math.sin(th2));
-      this.p.copy(f.a).addScaledVector(this.dir, 0.03).addScaledVector(this.tmp, 0.08);
+      this.p.copy(f.a).addScaledVector(this.dir, 0.03).addScaledVector(this.tmp, 0.07);
       this.ax.copy(this.tmp).multiplyScalar(0.8).addScaledVector(this.dir, 0.6).normalize();
-      this.s.setScalar((0.36 + 0.1 * hash(i, 0, 10)) * sz * size);
+      this.s.setScalar((0.34 + 0.1 * hash(i, 0, 10)) * sz * size);
     } else {
       if (!f.hit) return false;
       // over what it holds: rooted round the end, pointing back at the caster and out
@@ -453,7 +464,7 @@ class ColdParts implements BeamParts {
         if (age < tBreak) {
           if (this.place(i, c, f, 1)) {
             // grows: the staff's crown bursts open past its size at the launch, then settles; the others grow in
-            const g = staff ? smooth(0, 0.07, age - tb) * (1 + 1.4 * Math.exp(-Math.max(0, age - tb - 0.05) / 0.07)) : R ? smooth(tb, tb + 0.14, age) : Math.pow(smooth(tb, tb + 0.25, age), 0.7);
+            const g = staff ? smooth(0, 0.07, age - tb) * (1 + 1.4 * Math.exp(-Math.max(0, age - tb - 0.05) / 0.07)) : R ? smooth(tb, tb + 0.1, age) : Math.pow(smooth(tb, tb + 0.25, age), 0.7);
             this.s.multiplyScalar(g);
             this.s.x *= 1.1; this.s.z *= 1.1;
             this.q.setFromUnitVectors(this.up, this.ax);

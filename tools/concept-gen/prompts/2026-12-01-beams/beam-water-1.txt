@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as beam-water-1.png in the current directory. Reply with just the file name.
+
+Three images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right. The flat green bar between them is only a placeholder for a held beam spell. The second is the approved concept sheet for Water, for how Water looks in this game. The third is the approved Arcane beam, for the beam's shape: a straight held beam from the staff to the target, about 8 to 10 metres long, with strong pulses travelling along it.
+
+This spell is Arcane and Water cast together: a pressure beam that shoves what it holds back. The beam is Arcane's shape, but Water dominates its look. It should read first as a jet of water, not as a pink Arcane beam with Water added. Arcane may lend a little: the pulses travelling down the beam, a thin violet line at its core, a bulge at the staff. Where it holds a goblin, the goblin is pushed back, water bursting off it.
+
+Water in this game: liquid, never gas, never purple, never glowing. White foam, pale aqua, deep teal in the body, a darker wet floor. One translucent sheet with a dense blue middle, streaks along the flow, white breakup and beads on its edges; splashes thrown back from what it hits.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins at the right being hit.
+
+Top row: three ideas for the beam:
+1. Fire hose: a straight, hard, narrow jet of water, a dense teal core with white streaks racing along it, a fan of spray where it hits, a wet line on the floor.
+2. Pulsed jet: water fired in surges along a straight line, each surge a thick slug of water.
+3. Your own idea: a held water beam that reads instantly as pressure.
+
+Bottom row: the same beam with different amounts of each element, using idea 1:
+4. More Arcane than Water: still mostly Water, but Arcane's magenta pulses and violet core clearly show through.
+5. Even: the plain beam.
+6. All Water: no Arcane colour left, only the beam's straight held shape.
+
+Paint with restraint: readable shapes, the element's own palette, the pale floor. No text, no labels, no numbers, no UI, no arrows.

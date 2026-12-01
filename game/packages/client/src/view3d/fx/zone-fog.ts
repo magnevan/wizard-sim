@@ -5,6 +5,10 @@
  * half second. Built 2026-11-28 in the Cold pass, as the same ray-marched gas as Fire's (body-burn.ts's set-up: one
  * instanced box per zone, the march stopping at the scene's depth), in mist instead of flame.
  *
+ * The Steam cloud (Fire + Water, Place: ZONE.steam; 2026-11-30, the Steam pass) is the same fog turned over: taller,
+ * thick through its middle, its noise rising instead of sinking, warm white with grey in its rolls (the spray's), a
+ * faint warm light, and damp stone under it instead of rime (the card's line: steam rises where Cold's mist sinks).
+ *
  * Its inputs are the sim's zones and a note of when each was first seen (sim time), so a frozen frame or a rewind draws
  * the same; a zone found after a gap (the view's first frame, a jump) is drawn already rolled in.
  */
@@ -23,17 +27,22 @@ const STEPS = 18;
 /** Seconds a fog takes to roll in. */
 const ROLL_IN = 0.5;
 
-const HEAD = /* glsl */ `
+const head = (steam: boolean): string => /* glsl */ `
+#define STEAM ${steam ? 1 : 0}
 ${HASH}
 ${NOISE}
 uniform vec4 uZ[${MAX}];    // x, floor y, z (sim y), radius
 uniform vec4 uZ2[${MAX}];   // how much of it there is (0..1), seed, age (s), -
 uniform float uClock, uN;
+#if STEAM
+float topOf(int i) { return 1.5 + 0.18 * uZ[i].w; }
+#else
 float topOf(int i) { return 0.75 + 0.12 * uZ[i].w; }
+#endif
 `;
 
-const VERT = /* glsl */ `
-${HEAD}
+const vert = (steam: boolean): string => /* glsl */ `
+${head(steam)}
 out vec3 vWorld; flat out int vI;
 void main() {
   vI = gl_InstanceID;
@@ -44,9 +53,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
 
-const FRAG = /* glsl */ `
+const frag = (steam: boolean): string => /* glsl */ `
 #include <packing>
-${HEAD}
+${head(steam)}
 uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
 in vec3 vWorld; flat in int vI;
 out vec4 fxColor;
@@ -62,12 +71,24 @@ vec2 fog(vec3 p, int i) {
   float reach = mix(0.35, 1.0, smoothstep(0.0, ${ROLL_IN.toFixed(2)}, Z2.z));
   // drifting, curling noise (slow: a fog, not a flame), and a ragged edge
   vec2 drift = vec2(0.22, 0.13) * uClock;
+#if STEAM
+  // steam wells up: the noise climbs (faster than frost's sinks), in soft columns that merge overhead
+  vec3 q = vec3(p.xz * 1.1 + drift * 0.6 + Z2.y, y * 1.3 - uClock * 0.75);
+#else
   vec3 q = vec3(p.xz * 1.3 + drift + Z2.y, y * 1.8 - uClock * 0.2);
+#endif
   q.xy += (vec2(vnoise3(q * 0.5 + 3.1), vnoise3(q * 0.5 + 7.7)) - 0.5) * 1.4;
   float n = fbm3(q);
   float edge = 1.0 - smoothstep(0.55 * reach, 1.05 * reach, rr + (fbm3(vec3(o * 1.3, Z2.y + 4.0)) - 0.5) * 0.45);
+#if STEAM
+  // thick through its middle height, thinning to wisps at the top; columns where a second noise is high
+  float hs = y / H, cols = smoothstep(0.35, 0.75, fbm3(vec3(p.xz * 0.9 + Z2.y, uClock * 0.15)));
+  // thinner than frost's (the first take read as one opaque white lump): mostly the columns and rolls the noise makes
+  float body = edge * (0.45 + 0.35 * sin(3.14159 * min(hs * 1.15, 1.0))) * (1.0 - smoothstep(0.45, 1.0, hs) * (1.0 - cols)) - 0.53;
+#else
   // thick low, thinning upward; lumps of it rising higher where the noise is high
   float body = edge * (1.0 - y / H) * 1.0 - 0.42;
+#endif
   float d = (body + (n - 0.5) * 1.9) * Z2.x;
   return vec2(max(d, 0.0), y / H);
 }
@@ -91,7 +112,12 @@ void main() {
       float a = (1.0 - exp(-g.x * 4.0 * dt)) * smoothstep(0.0, 0.25, g.x);
       // white and lit where it is thick and high, cyan in its shade and low (covering: light added over the pale stone
       // goes cream)
+#if STEAM
+      // warm white lit, grey in its rolls (the spray's colours)
+      vec3 fc = mix(vec3(0.4, 0.41, 0.46), vec3(1.2, 1.13, 1.03), smoothstep(0.1, 0.7, g.x * 1.2 + g.y * 0.25));
+#else
       vec3 fc = mix(vec3(0.14, 0.42, 0.95), vec3(1.35, 1.5, 1.62), smoothstep(0.15, 0.75, g.x * 1.2 + g.y * 0.35));
+#endif
       col += (1.0 - acc) * a * fc;
       acc += (1.0 - acc) * a;
       if (acc > 0.97) break;
@@ -99,11 +125,16 @@ void main() {
     t += dt;
   }
   if (acc < 0.004) discard;
+#if STEAM
+  fxColor = vec4(col * 0.82, acc * 0.82);
+#else
   fxColor = vec4(col * 0.9, acc * 0.9);
+#endif
 }`;
 
-/** The frosted stone under every fog (one decal over all of them). */
-const RIME = /* glsl */ `
+/** The frosted stone under every fog (one decal over all of them); under steam, damp darkened stone instead. */
+const rime = (steam: boolean): string => /* glsl */ `
+#define STEAM ${steam ? 1 : 0}
 uniform vec4 uZ[${MAX}];
 uniform vec4 uZ2[${MAX}];
 uniform float uN;
@@ -118,6 +149,10 @@ vec4 decal(vec3 wp) {
   }
   if (k <= 0.0) return vec4(0.0);
   float patchN = fbm3(vec3(wp.xz * 0.8, 11.0)), grain = vnoise3(vec3(wp.xz * 9.0, 3.0));
+#if STEAM
+  float damp = smoothstep(0.3, 0.6, patchN) * 0.5 + 0.5;
+  return vec4(vec3(0.03, 0.028, 0.025) * k, 0.3 * damp * k);
+#endif
   float v = 1.0 - abs(vnoise3(vec3(wp.xz * 1.6, 2.0)) * 2.0 - 1.0);
   float veins = smoothstep(0.955, 0.99, v) * smoothstep(0.35, 0.6, vnoise3(vec3(wp.xz * 0.9, 9.0)));
   float cov = smoothstep(0.35, 0.6, patchN + grain * 0.15);
@@ -138,19 +173,20 @@ export class ZoneFogs {
   private seen = new Map<number, { t0: number; x: number; y: number }>();
   private lastT = -Infinity;
 
-  constructor(heightAt: HeightAt) {
+  /** `steam`: the Steam cloud (ZONE.steam) instead of Freezing fog (ZONE.frost). */
+  constructor(heightAt: HeightAt, readonly steam = false) {
     this.geo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(2, 2, 2) as unknown as THREE.InstancedBufferGeometry);
     this.geo.instanceCount = 0;
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...this.U, ...FX_U }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide }));
+    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...this.U, ...FX_U }, vertexShader: vert(steam), fragmentShader: frag(steam), side: THREE.BackSide }));
     m.depthTest = false;
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
-    this.mesh.name = 'fog.mist';   // ?fxoff= (view3d/fx-off.ts)
-    this.rime = new GroundDecal({ look: RIME, uniforms: this.U, order: -1 }, heightAt);
-    this.rime.mesh.name = 'fog.rime';
+    this.mesh.name = steam ? 'steamcloud.mist' : 'fog.mist';   // ?fxoff= (view3d/fx-off.ts)
+    this.rime = new GroundDecal({ look: rime(steam), uniforms: this.U, order: -1 }, heightAt);
+    this.rime.mesh.name = steam ? 'steamcloud.damp' : 'fog.rime';
     this.group.add(this.rime.mesh, this.mesh);
-    this.group.name = 'fog';
+    this.group.name = steam ? 'steamcloud' : 'fog';
   }
 
   /** Forget when each fog appeared (a lab drawing another world). */
@@ -162,7 +198,7 @@ export class ZoneFogs {
     this.lastT = t;
     let n = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let k = 0; k < MAX_ZONES && n < MAX; k++) {
-      if (z.type[k] !== ZONE.frost) { this.seen.delete(k); continue; }
+      if (z.type[k] !== (this.steam ? ZONE.steam : ZONE.frost)) { this.seen.delete(k); continue; }
       const x = z.x[k], y = z.y[k], r = z.r[k];
       let s = this.seen.get(k);
       if (!s || s.x !== x || s.y !== y || s.t0 > t) { s = { t0: watching ? t : t - 9, x, y }; this.seen.set(k, s); }
@@ -170,7 +206,7 @@ export class ZoneFogs {
       this.P[n].set(x, heightAt(x, y), y, r);
       this.P2[n].set(amount, (k * 37.7) % 23, age, 0);
       x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);
-      if (lights) lights.add(x, heightAt(x, y) + 0.6, y, 0xbfe8ff, 0.7 * amount, r + 1.5);
+      if (lights) lights.add(x, heightAt(x, y) + 0.6, y, this.steam ? 0xffe2c4 : 0xbfe8ff, (this.steam ? 0.35 : 0.7) * amount, r + 1.5);
       n++;
     }
     this.U.uN.value = n; this.U.uClock.value = t;

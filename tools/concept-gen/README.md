@@ -194,6 +194,7 @@ Two sheets for the Scalding spray (Fire + Water), phase 2 of the 3D spell effect
 - Saying how it must differ from a neighbour ("hot steam is buoyant... clearly different from cold frost mist, which sinks and is blue-white") gave warm whites with grey rolls, not a cold fog.
 - A row of the same idea at three mixes ("using idea 2") kept one design and changed only density, droplets, heat and embers: a clean way to show what an extra element does.
 - The parts sheet's puff life came back as eight frames that break up from the inside, like Fire's burn-out flipbook.
+- Round 2, Steam's other casts (two sheets: ring and burst; cloud, self and a scalded body), with the approved spray sheet as the second reference: the steam kept the spray's look across both. Asking for the burst as "the same thing thrown forward once in a quarter-circle fan" gave bursts that pair with the rings.
 
 ## From tools/CLAUDE.md
 

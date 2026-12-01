@@ -72,23 +72,23 @@ vec4 look(float along, float across, float len) {
   // --- the core: white and straight, wider and whiter with each pulse, a white ball where it leaves the staff --------
   // the card's ramp across the rail: a crisp white line, a lavender sheath round it, then the violet air (the volume);
   // a wide soft white core read as a milky band on the pale stone
-  float cw = uCore * 0.9 * (1.0 + 0.25 * T.pulse + 0.5 * T.bulge) + 0.008;
+  float cw = uCore * 0.9 * (1.0 + 0.5 * T.pulse + 1.0 * T.bulge) + 0.008;
   float cz = across / cw;
   // the rail's own ends: sharp, so it's joined to the staff and the body (Arcane's ends fade over 0.35 u)
   float railEnds = smoothstep(-0.04, 0.06, along) * smoothstep(len + 0.12, len - 0.08, along) * uOnL;
   // a thin white line, a narrow violet sheath and rim round it; the sheath is charged in stretches that change on each
   // beat (never one even strip): some lengths glow, some fall back to the bare white line
-  // the hero (the coordinator on r7): a steady, bright white line with a dark violet outline that reads from the game
-  // camera at all times; held, not flickering (the bolts do the flashing); the pulses only brighten it a touch
-  float core = exp(-pow(cz / 0.72, 4.0)) * railEnds;
-  float sheath = exp(-pow(cz / 0.85, 4.0)) * railEnds;
-  float rim = exp(-pow(cz / 1.9, 4.0)) * railEnds;
-  vec3 white = vec3(1.2, 1.17, 1.25), lav = vec3(0.72, 0.62, 1.0);
+  float core = exp(-pow(cz / 0.45, 4.0)) * railEnds;
+  float seg = floor(along * 1.8 + rnd(beat, 9.0) * 3.0), charge = 0.35 + 0.65 * step(0.4, rnd(seg + beat * 17.0, 11.0));
+  float sheath = exp(-pow(cz / 0.8, 4.0)) * railEnds * charge;
+  // a dark violet rim round the sheath (the ramp's #4a2aa0 end), so the white reads on pale stone
+  float rim = exp(-pow(cz / (0.6 + 0.6 * charge), 4.0)) * railEnds;
+  vec3 white = vec3(1.15, 1.12, 1.2), lav = vec3(0.72, 0.62, 1.0);
   vec3 c = vol * (1.0 - rim);
   float a = va * (1.0 - rim);
-  c = mix(c, vec3(0.04, 0.01, 0.22) * 0.9, rim * 0.9); a = max(a, rim * 0.9);
-  c = mix(c, vec3(0.65, 0.56, 0.9) * 0.9, sheath * 0.9); a = max(a, sheath * 0.92);
-  c = mix(c, white, core * (1.0 + 0.1 * T.pulse)); a = max(a, core * 0.99);
+  c += vec3(0.07, 0.025, 0.33) * rim * 0.6; a = max(a, rim * 0.6);
+  c = mix(c, vec3(0.36, 0.24, 0.85) * 0.8, sheath * 0.75); a = max(a, sheath * 0.78);
+  c = mix(c, white, core * min(1.0, flick * (1.0 + 0.15 * T.pulse))); a = max(a, core * 0.98);
   // the hit: a small white-lavender knot where it lands (Arcane's hit cloud is far too wide for a bolt's end)
   float dh = length(vec2(along - len, across)), knot = exp(-dh * dh / 0.012) * uHitL * uOnL * step(0.3, len);
   c += mix(lav, white, knot) * knot * 0.25 * flick; a = max(a, knot * 0.4);
@@ -135,11 +135,11 @@ function jag(a: V3, b: V3, seed: number, rough: number, step = 0.16): V3[] {
  * Bolts fired on a jittered beat: one every 1/rate s (some beats skipped), each a still frame alive `life` s: full for
  * a flash, then a faint afterimage dying fast. Calls draw(n, k) for every one showing at t (s since the beam started).
  */
-function beats(t: number, rate: number, life: number, salt: number, gap: number, draw: (n: number, k: number) => void, holdMax = 0.04): void {
+function beats(t: number, rate: number, life: number, salt: number, gap: number, draw: (n: number, k: number) => void): void {
   for (let n = Math.floor((t - life) * rate) - 1; n <= Math.floor(t * rate) + 1; n++) {
     const born = (n + 0.85 * (hash(n * 1.31 + salt) - 0.5)) / rate, a = t - born;
     if (born < 0 || a < 0 || a >= life || hash(n * 2.17 + salt * 0.37 + 0.5) < gap) continue;
-    const hold = Math.min(holdMax, life * 0.4);
+    const hold = Math.min(0.04, life * 0.4);
     const k = a < hold ? 1 : 0.45 * Math.exp(-(a - hold) / (life * 0.3)) * (1 - a / life);
     if (k > 0.01) draw(n * 13 + salt * 1000, k * (1 - 0.3 * hash(n * 3.7 + salt)));
   }
@@ -172,12 +172,11 @@ void main() {
   float s = length(vec2(vAcross, o)) / vHalf;
   float core = exp(-s * s * 1.4), glow = max(0.0, (exp(-s * s * 0.22) - 0.03) / 0.97);
   // a dark violet rim, a lavender glow, a white core: covering, so the bolt reads on pale stone
-  // outside in: a faint violet halo, a dark violet edge, the white-hot core
-  float rim = exp(-s * s * 0.5);
-  vec3 c = vec3(0.4, 0.26, 0.95) * glow * 0.3;
-  float a = glow * 0.3;
-  c = mix(c, vec3(0.05, 0.015, 0.26) * 0.85, rim * 0.85); a = max(a, rim * 0.85);
-  c = mix(c, vec3(1.2, 1.17, 1.25), core); a = max(a, core * 0.99);
+  float rim = exp(-s * s * 0.45);
+  vec3 c = vec3(0.07, 0.025, 0.33) * rim * 0.75;
+  float a = rim * 0.75;
+  c = mix(c, vec3(0.36, 0.22, 0.95) * 0.85, glow * 0.6); a = max(a, glow * 0.7);
+  c = mix(c, vec3(1.15, 1.12, 1.2), core); a = max(a, core * 0.98);
   c *= vI; a *= vI;
   if (a < 0.004) discard;
   float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
@@ -241,57 +240,56 @@ class LightningParts implements BeamParts {
     const at = (s: number): V3 => add(A, d, s);
     const radial = (th: number): V3 => [u[0] * Math.cos(th) + v[0] * Math.sin(th), u[1] * Math.cos(th) + v[1] * Math.sin(th), u[2] * Math.cos(th) + v[2] * Math.sin(th)];
     const W = 0.015 + 0.002 * n;
-    // Hierarchy over quantity (the coordinator on r7: "a pale tangle of equally thin, equally bright lavender
-    // scribbles"): the core is the hero and holds steady; on each strike (a jittered beat, some skipped, so the core is
-    // alone between them) one main bolt, thick and white-hot, splits off the core and rejoins it; a few thin dim
-    // filaments, a floor bolt now and then and the hit's arcs fire on the same beat, so the strike lands as one moment.
-    const gy = f.groundY;
-    const bend = (s0: number, l: number, th: number, r: number, sd: number, kinks: number): V3[] => {
-      const segs = Math.max(5, Math.round(l * kinks)), pts: V3[] = [];
-      for (let i = 0; i <= segs; i++) {
-        const s = i / segs, h = sd * 3.1 + i * 7.7, mid = i > 0 && i < segs;
-        const bow = r * Math.sin(Math.PI * s) * (mid ? 0.45 + 1.1 * hash(h) : 0);
-        const ang = th + (mid ? (hash(h + 1) - 0.5) * 1.2 : 0);
-        pts.push(add(at(s0 + l * (s + (mid ? (hash(h + 2) - 0.5) * 0.5 / segs : 0))), radial(ang), bow));
-      }
-      return pts;
-    };
-    beats(t, 5.5 + 0.5 * n, 0.2, 1, 0.22, (sd, k) => {
-      // the main bolt: thick, white-hot, a dark violet edge (the bolt shader's rim), one fork ending in the air
-      const l = Math.min(len, 2.4 + 1.2 * hash(sd + 1)), s0 = hash(sd + 2) * Math.max(0, len - l), th = hash(sd + 3) * 6.2832;
-      const main = bend(s0, l, th, (0.48 + 0.18 * hash(sd + 4)) * (0.85 + 0.04 * n), sd, 4);
-      B.line(main, W * 2.4, k * on);
-      {
-        const p = main[1 + Math.floor(hash(sd + 8) * (main.length - 3))], dir = norm(add(d, radial(th + 0.6 + hash(sd + 9) * 1.2), 1.1));
-        B.line(jag(p, add(p, dir, 0.45 + 0.5 * hash(sd + 10)), sd + 70, 0.5, 0.08), W * 1.1, k * on * 0.8);
-      }
-      // a few thin, dim filaments round the core
-      for (let c = 0; c < 3 + Math.floor(n / 2); c++) {
-        const q = sd * 1.7 + c * 23.0, lq = Math.min(len, 0.6 + 1.2 * hash(q + 1));
-        B.line(bend(hash(q + 2) * Math.max(0, len - lq), lq, hash(q + 3) * 6.2832, 0.08 + 0.14 * hash(q + 4), q, 9), W * 0.55, k * on * 0.4);
-      }
-      // now and then a bolt down to the floor, with a splay where it lands
-      if (hash(sd + 11) < 0.45) {
-        const s = (0.25 + 0.65 * hash(sd + 12)) * len, P = at(s), side = (hash(sd + 13) - 0.5) * 2.4, fw = (hash(sd + 14) - 0.3) * 0.8;
-        const Q: V3 = [P[0] + u[0] * side + d[0] * fw, gy + 0.02, P[2] + u[2] * side + d[2] * fw];
-        B.line(jag(P, Q, sd + 15, 0.32), W * 1.4, k * on);
-        for (let c = 0; c < 3; c++) {
-          const a = hash(sd + 20 + c) * 6.2832, rr = 0.15 + 0.25 * hash(sd + 30 + c);
-          B.line(jag(Q, [Q[0] + Math.cos(a) * rr, gy + 0.02, Q[2] + Math.sin(a) * rr], sd + 40 + c, 0.5), W * 0.7, k * on * 0.8);
+    // filaments: split off the core, bow out round it (any side, so the beam has depth) and rejoin it further on
+    const slots = 6 + n;
+    for (let j = 0; j < slots; j++) {
+      beats(t, 7 + 1.2 * n, 0.12, j + 1, 0.1, (sd, k) => {
+        const l = Math.min(len, 1.3 + 2.2 * hash(sd + 1)), s0 = hash(sd + 2) < 0.3 ? 0 : hash(sd + 6) * Math.max(0, len - l), th = hash(sd + 3) * 6.2832;
+        const r = (0.18 + 0.24 * hash(sd + 4)) * (0.8 + 0.08 * n), segs = Math.max(6, Math.round(l * 9));
+        const pts: V3[] = [];
+        for (let i = 0; i <= segs; i++) {
+          const s = i / segs, h = sd * 3.1 + i * 7.7, mid = i > 0 && i < segs;
+          const bow = r * Math.sin(Math.PI * s) * (mid ? 0.35 + 1.3 * hash(h) : 0);
+          const ang = th + (mid ? (hash(h + 1) - 0.5) * 1.8 : 0);
+          pts.push(add(at(s0 + l * (s + (mid ? (hash(h + 2) - 0.5) * 0.5 / segs : 0))), radial(ang), bow));
         }
-        if (k > 0.9 && f.lights) f.lights.add(Q[0], gy + 0.3, Q[2], 0xc8b8ff, 1.2 * on, 2.5);
-      }
-      // at the staff: a short crackle on the strike
+        B.line(pts, W, k * on);
+        // a fork off it, ending in the air (same beat: still, never wriggling)
+        if (hash(sd + 7) < 0.9 && pts.length > 4) {
+          const p = pts[1 + Math.floor(hash(sd + 8) * (pts.length - 3))], dir = norm(add(d, radial(th + 0.8 + hash(sd + 9) * 1.4), 1.2));
+          B.line(jag(p, add(p, dir, 0.55 + 0.65 * hash(sd + 10)), sd + 70, 0.5, 0.08), W * 0.8, k * on * 0.8);
+        }
+        // and a second, shorter one on half of them
+        if (hash(sd + 12) < 0.5 && pts.length > 6) {
+          const p = pts[2 + Math.floor(hash(sd + 13) * (pts.length - 4))], dir = norm(add(d, radial(th - 1.0 - hash(sd + 14)), 1.6));
+          B.line(jag(p, add(p, dir, 0.3 + 0.4 * hash(sd + 15)), sd + 90, 0.55, 0.06), W * 0.65, k * on * 0.75);
+        }
+        // now and then a twin streak running beside it
+        if (hash(sd + 5) < 0.3 + 0.03 * n) { const off = radial(th + 1.4); B.line(pts.map((p) => add(p, off, 0.035)), W * 0.7, k * on * 0.6); }
+      });
+    }
+    // small bolts from the beam down to the floor, a branch off each, a splay of crawlers where they land
+    const gy = f.groundY;
+    beats(t, 3.5 + 0.6 * n, 0.18, 11, 0.1, (sd, k) => {
+      const s = (0.25 + 0.65 * hash(sd + 1)) * len, P = at(s), side = (hash(sd + 2) - 0.5) * 2.4, fw = (hash(sd + 3) - 0.3) * 0.8;
+      const Q: V3 = [P[0] + u[0] * side + d[0] * fw, gy + 0.02, P[2] + u[2] * side + d[2] * fw];
+      const pts = jag(P, Q, sd, 0.32);
+      B.line(pts, W * 1.1, k * on);
+      const m = pts[Math.floor(pts.length * (0.35 + 0.3 * hash(sd + 4)))];
+      B.line(jag(m, [Q[0] + (hash(sd + 5) - 0.5) * 0.9, gy + 0.02, Q[2] + (hash(sd + 6) - 0.5) * 0.9], sd + 9, 0.4), W * 0.7, k * on * 0.7);
       for (let c = 0; c < 3; c++) {
-        const q = sd * 2.9 + c * 31.0, dir = norm(add(d, radial(hash(q + 1) * 6.2832), 0.4 + 0.5 * hash(q + 2)));
-        B.line(jag(A, add(A, dir, 0.24 + 0.22 * hash(q + 4)), q, 0.5, 0.05), W * 0.9, k * on * 0.7);
+        const a = hash(sd + 10 + c) * 6.2832, rr = 0.15 + 0.25 * hash(sd + 20 + c);
+        B.line(jag(Q, [Q[0] + Math.cos(a) * rr, gy + 0.02, Q[2] + Math.sin(a) * rr], sd + 30 + c, 0.5), W * 0.55, k * on * 0.8);
       }
-    }, 0.09);
-    // the staff between strikes: one dim spark of an arc now and then, so the origin never looks dead
-    beats(t, 6, 0.08, 21, 0.4, (sd, k) => {
-      const dir = norm(add(d, radial(hash(sd + 1) * 6.2832), 0.35 + 0.45 * hash(sd + 2)));
-      B.line(jag(A, add(A, dir, 0.12 + 0.14 * hash(sd + 4)), sd, 0.5, 0.05), W * 0.6, k * on * 0.5);
+      if (k > 0.9 && f.lights) f.lights.add(Q[0], gy + 0.3, Q[2], 0xc8b8ff, 1.2 * on, 2.5);
     });
+    // the staff while it runs: short arcs crackling off the tip, every way
+    for (let j = 0; j < 5; j++) {
+      beats(t, 15, 0.12, 21 + j, 0.05, (sd, k) => {
+        const dir = norm(add(d, radial(hash(sd + 1) * 6.2832), 0.35 + 0.45 * hash(sd + 2)));
+        B.line(jag(A, add(A, dir, 0.2 + 0.22 * hash(sd + 4)), sd, 0.5, 0.05), W * 0.8, k * on);
+      });
+    }
     // the launch: a starburst of forked bolts off the staff in the first quarter second
     if (t < 0.4) {
       for (let j = 0; j < 4; j++) {
@@ -308,26 +306,32 @@ class LightningParts implements BeamParts {
         }
       }
     }
-    // the hit, on each strike: a few strong arcs from the contact spreading over the body, half of them on down to the
-    // floor; a couple of short forks thrown back toward the caster
+    // the hit: filaments crawling over the body, a few thrown back toward the caster, and one grounding to the floor
     if (f.hit && f.hitOn > 0) {
       const ho = f.hitOn, C: V3 = add(E, d, BODY.inset), base = Math.atan2(-d[2], -d[0]);
       const onBody = (th: number, h: number, out = 0): V3 => [C[0] + Math.cos(th) * (BODY.r + out), gy + h, C[2] + Math.sin(th) * (BODY.r + out)];
-      beats(t, 5.5 + 0.5 * n, 0.22, 1, 0.22, (sd, k) => {
-        for (let j = 0; j < 2 + Math.ceil(n / 2); j++) {
-          const q = sd * 1.3 + j * 41.0;
-          const th1 = base + (hash(q + 1) - 0.5) * 3.2, th2 = th1 + (hash(q + 2) - 0.5) * 3.0;
-          const h1 = BODY.lo + (BODY.hi - BODY.lo) * hash(q + 3), h2 = Math.max(BODY.lo, Math.min(BODY.hi, h1 + (hash(q + 4) - 0.5) * 1.6));
-          const pts: V3[] = jag(E, onBody(th1, h1, 0.04), q + 100, 0.22, 0.08);
-          for (let i = 1; i <= 8; i++) { const s = i / 8, h = q * 2.3 + i * 5.1; pts.push(onBody(th1 + (th2 - th1) * s + (hash(h + 2) - 0.5) * 0.18, h1 + (h2 - h1) * s + (hash(h) - 0.5) * 0.16, 0.03 + 0.06 * hash(h + 1))); }
-          if (j === 0) { const p = pts[pts.length - 1]; pts.push(...jag(p, [p[0], gy + 0.02, p[2]], q + 200, 0.25, 0.1).slice(1)); }
-          B.line(pts, W * 1.0, k * ho * (j === 0 ? 1 : 0.75));
-        }
+      for (let j = 0; j < 12 + n; j++) {
+        beats(t, 10, 0.16, 31 + j, 0.1, (sd, k) => {
+          const th1 = base + (hash(sd + 1) - 0.5) * 3.6, th2 = th1 + (hash(sd + 2) - 0.5) * 3.6;
+          const h1 = BODY.lo + (BODY.hi - BODY.lo) * hash(sd + 3), h2 = Math.max(BODY.lo, Math.min(BODY.hi, h1 + (hash(sd + 4) - 0.5) * 1.6));
+          // spread over the body (every third one joined to the contact); every other one runs on down to the floor
+          const pts: V3[] = [];
+          for (let i = 0; i <= 10; i++) { const s = i / 10, h = sd * 2.3 + i * 5.1; pts.push(onBody(th1 + (th2 - th1) * s + (hash(h + 2) - 0.5) * 0.18, h1 + (h2 - h1) * s + (hash(h) - 0.5) * 0.16, 0.03 + 0.06 * hash(h + 1))); }
+          if (j % 3 === 0) pts.unshift(E);
+          if (j % 2 === 0) { const p = pts[pts.length - 1]; pts.push(...jag(p, [p[0], gy + 0.02, p[2]], sd + 200, 0.25, 0.1).slice(1)); }
+          B.line(pts, W * 0.55, k * ho);
+        });
+      }
+      beats(t, 9, 0.1, 41, 0.2, (sd, k) => {
         for (let c = 0; c < 2; c++) {
-          const a = base + (hash(sd + 50 + c) - 0.5) * 2.4, el = (hash(sd + 55 + c) - 0.4) * 0.8;
-          B.line(jag(E, add(E, norm([Math.cos(a), el, Math.sin(a)]), 0.3 + 0.35 * hash(sd + 59 + c)), sd + 60 + c * 7, 0.5, 0.06), W * 0.9, k * ho * 0.8);
+          const a = base + (hash(sd + c) - 0.5) * 2.4, el = (hash(sd + 5 + c) - 0.4) * 0.8;
+          B.line(jag(E, add(E, norm([Math.cos(a), el, Math.sin(a)]), 0.3 + 0.35 * hash(sd + 9 + c)), sd + c * 7, 0.5, 0.06), W * 0.8, k * ho);
         }
-      }, 0.09);
+      });
+      beats(t, 6, 0.13, 51, 0.2, (sd, k) => {
+        const th = base + (hash(sd) - 0.5) * 2.5, P = onBody(th, BODY.lo + 0.5 * hash(sd + 1), 0.05);
+        B.line(jag(P, [P[0] + Math.cos(th) * 0.5, gy + 0.02, P[2] + Math.sin(th) * 0.5], sd, 0.4), W * 0.8, k * ho);
+      });
     }
     B.end();
   }

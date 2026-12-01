@@ -34,10 +34,12 @@ Particle particle(float k, float age, float ts) {
   if (L < 0.8) return P0();
   float u0 = 0.45 + 0.6 * rnd(k, 61.0), d = uLev.x + min(u0, 1.0) * L;
   vec2 dir = vec2(cos(A.z), sin(A.z)), nn = vec2(-dir.y, dir.x);
-  float sd = (rnd(k, 62.0) * 2.0 - 1.0) * 0.25 * uFlameW;
+  // kept to about the jet's own width (the user: "the smoke at the end is 10x wider than the beam was"): small, barely
+  // drifting sideways, rising only a little (from the top-down camera, rising reads as spreading)
+  float sd = (rnd(k, 62.0) * 2.0 - 1.0) * 0.08 * uFlameW;
   Particle p = P0(); p.alive = true;
-  p.pos = beamPt(A, d) + vec3(nn.x, 0.0, nn.y) * sd * (1.0 + 2.0 * age) + vec3(0.0, 0.25 + age * 1.6 + age * age * 0.6, 0.0);
-  p.size = (0.3 + 0.25 * rnd(k, 63.0)) * (0.6 + 1.6 * age) * uFlameW;
+  p.pos = beamPt(A, d) + vec3(nn.x, 0.0, nn.y) * sd * (1.0 + 0.5 * age) + vec3(0.0, 0.15 + age * 0.45, 0.0);
+  p.size = (0.12 + 0.07 * rnd(k, 63.0)) * (0.7 + 0.6 * age) * uFlameW;
   p.rot = rnd(k, 64.0) * 6.2832 + age * 0.6;
   p.col = vec4(age, 0.0, 0.0, smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.55, 1.0, age)));
   p.data = vec4(rnd(k, 65.0), rnd(k, 66.0), 0.0, 0.0);

@@ -35,6 +35,7 @@ import type { HeightAt } from './decal';
 import { ParticleBatch, streamMotion } from './particles';
 import { ARCANE_PAL, BEAM_EL, LINE_HEAD, PART_HEAD as HEAD, v3, type BeamFrame, type BeamParts } from './beam-core';
 import { BEAM_LOOKS } from './beam-looks';
+import { MixParts, mixOf } from './beam-mix';
 import type { SpellLights } from './lights';
 
 /** The impact's two variants (cast3d.html ?impact=a|b): a restrained splash, or the concept's fuller burst. */
@@ -57,6 +58,22 @@ export interface BeamIn {
   hit: boolean;
   /** Whose look it wears (BEAM_EL): Arcane alone, or the element it carries, which dominates (combo-3). */
   el: number;
+  /** The lesser carried element (BEAM_EL, or -1), its runes, and its share of the carried runes (beam-mix.ts). */
+  el2: number; n2: number; share2: number;
+}
+
+/** The carried elements a beam can show, as [sim element, BEAM_EL]. */
+const CARRIED: [number, number][] = [[EL.fire, BEAM_EL.fire], [EL.cold, BEAM_EL.cold], [EL.water, BEAM_EL.water], [EL.lightning, BEAM_EL.lightning]];
+/** A beam's lesser carried element: the most numerous one besides the one wearing the look (none for Steam, whose look is both). */
+function lesserOf(spec: SpellSpec, el: number): { el2: number; n2: number; share2: number } {
+  if (spec.scald) return { el2: -1, n2: 0, share2: 0 };
+  let el2 = -1, n2 = 0, total = 0;
+  for (const [s, be] of CARRIED) {
+    const c = spec.counts[s - 1] ?? 0;
+    total += c;
+    if (be !== el && c > n2) { el2 = be; n2 = c; }
+  }
+  return { el2, n2, share2: total > 0 ? n2 / total : 0 };
 }
 
 
@@ -76,11 +93,11 @@ export function arcaneBeams(w: World): BeamIn[] {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
     const spec = specOf(w, i), el = beamLook(spec);
     if (el < 0) continue;
-    const n = Math.max(1, Math.min(5, spec.power || 1)), age = s.chanTicks[i] / 60, d = s.double[i];
+    const n = Math.max(1, Math.min(5, spec.power || 1)), age = s.chanTicks[i] / 60, d = s.double[i], lesser = lesserOf(spec, el);
     const one = (slot: number, x: number, y: number, ex: number, ey: number, aim: number) => {
       // the channel's end isn't set before its first tick (it reads as the room's origin): nothing yet
       const fresh = s.chanTicks[i] < 1, reach = fresh ? 0 : Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
-      out.push({ slot, n, age, x, z: y, ang: fresh || reach < 0.05 ? aim : Math.atan2(ey - y, ex - x), reach, hit: !fresh && reach < SHAPES.beamRange - 0.05, el });
+      out.push({ slot, n, age, x, z: y, ang: fresh || reach < 0.05 ? aim : Math.atan2(ey - y, ex - x), reach, hit: !fresh && reach < SHAPES.beamRange - 0.05, el, ...lesser });
     };
     one(i * 2, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
     if (d >= 0 && b.kind[d] === KIND.double) one(i * 2 + 1, b.x[d], b.y[d], s.dblEndX[i], s.dblEndY[i], Math.atan2(s.dblEndY[i] - b.y[d], s.dblEndX[i] - b.x[d]));
@@ -270,7 +287,9 @@ export class ArcaneBeam {
   readonly group = new THREE.Group();
   private trail = new AimTrail();
   /** The channel as seen (effect clock), the caster's floor height, and its runes; null when nothing is drawn. */
-  private rec: { t0: number; end: number; last: number; n: number; groundY: number; el: number } | null = null;
+  private rec: { t0: number; end: number; last: number; n: number; groundY: number; el: number; el2: number; n2: number; share2: number } | null = null;
+  /** The lesser carried element's own drawing (beam-mix.ts). */
+  private mixParts: MixParts;
   /** Forget the channel being drawn. */
   reset(): void { this.rec = null; this.trail.clear(); }
   private line: BeamStrip;
@@ -314,7 +333,10 @@ export class ArcaneBeam {
     this.shed = new ParticleBatch({ motion: SHED, look: LOOK_SPARK, cap: Math.ceil(shedCap) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, ...this.P, uRate: { value: 1 }, uLife: { value: 1 } } });
     this.shed.u.uSeed.value = seed + 2;
     this.group.add(this.floor.mesh, this.line.mesh, this.sparks.mesh, this.shed.mesh, this.flare.mesh);
-    this.frame = { t: 0, age: 0, n: 1, hit: false, hitOn: 0, on: 0, grow: 0, after: 0, len: 0, a: this.a, b: this.b, groundY: 0, lights: null, U: this.U, L: this.L };
+    this.frame = { t: 0, age: 0, n: 1, hit: false, hitOn: 0, on: 0, grow: 0, after: 0, len: 0, a: this.a, b: this.b, groundY: 0, lights: null, U: this.U, L: this.L, el2: -1, n2: 0, share2: 0, mix: 0 };
+    this.mixParts = new MixParts(seed + 90);
+    this.mixParts.group.visible = false;
+    this.group.add(this.mixParts.group);
     // each look built so far: its own line (a shader error in one look then breaks only that look) and its parts
     for (const [el, def] of Object.entries(BEAM_LOOKS)) {
       if (!def.built) continue;
@@ -336,8 +358,8 @@ export class ArcaneBeam {
     if (r && t < r.t0) { r = this.rec = null; this.trail.clear(); }
     if (beam) {
       const t0 = t - beam.age;
-      if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: beam.n, groundY, el: beam.el }; this.trail.clear(); }
-      r.last = t; r.n = beam.n; r.groundY = groundY; r.el = beam.el;
+      if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: beam.n, groundY, el: beam.el, el2: beam.el2, n2: beam.n2, share2: beam.share2 }; this.trail.clear(); }
+      r.last = t; r.n = beam.n; r.groundY = groundY; r.el = beam.el; r.el2 = beam.el2; r.n2 = beam.n2; r.share2 = beam.share2;
       this.trail.record(t, { x: beam.x, z: beam.z, ang: beam.ang, reach: beam.hit ? beam.reach : -beam.reach });
     } else if (r && r.end === Infinity) r.end = r.last;
     if (r && t > r.end + Math.max(RATE.hitLife(1), LIFE.linger) + 0.05) r = this.rec = null;
@@ -381,11 +403,12 @@ export class ArcaneBeam {
     this.shed.u.uRate.value = Math.max(1e-3, RATE.shed(n) * this.pal.shedK); this.shed.u.uLife.value = this.pal.shedLife;
     // the worn look's own parts
     this.F.uLaunch.value = this.pal.launch * Math.exp(-(t - r.t0) / 0.09);
-    if (own?.parts) {
-      const f = this.frame;
-      f.t = t; f.age = t - r.t0; f.n = n; f.hit = hit; f.hitOn = hitOn; f.on = wide; f.grow = grow; f.after = after; f.len = len; f.groundY = gy; f.lights = lights;
-      own.parts.update(f);
-    }
+    const f = this.frame;
+    f.t = t; f.age = t - r.t0; f.n = n; f.hit = hit; f.hitOn = hitOn; f.on = wide; f.grow = grow; f.after = after; f.len = len; f.groundY = gy; f.lights = lights;
+    f.el2 = r.el2; f.n2 = r.n2; f.share2 = r.share2; f.mix = mixOf(r.el, r.el2);
+    if (own?.parts) own.parts.update(f);
+    // the lesser carried element, if this pair is built (beam-mix.ts)
+    this.mixParts.update(f);
     // light: small, at the staff and where it lands
     if (lights && wide > 0) {
       const flick = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 11.7);
@@ -404,7 +427,7 @@ export class ArcaneBeam {
     this.G.uFC.value.set(...p.floor);
   }
 
-  dispose(): void { for (const lk of this.looks.values()) { lk.line?.dispose(); lk.parts?.dispose(); } this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
+  dispose(): void { for (const lk of this.looks.values()) { lk.line?.dispose(); lk.parts?.dispose(); } this.mixParts.dispose(); this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
 }
 
 /** Every seat's Arcane beam and its Double's echo: a fixed pool of slots, each drawn while its beam runs. */

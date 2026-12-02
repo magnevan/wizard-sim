@@ -84,21 +84,22 @@ vec4 look(float along, float across, float len) {
 
 // ---- the bolts: Lightning's own (lightning.ts), as camera-facing pieces written on the CPU each frame -----------------
 
-type V3 = [number, number, number];
+// (exported for beam-mix.ts: Lightning as the lesser extra on another element's beam draws with the same bolts)
+export type V3 = [number, number, number];
 const MAX_SEGS = 2400;
-const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
-const add = (p: V3, q: V3, k = 1): V3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k];
-const norm = (p: V3): V3 => { const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
+export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+export const add = (p: V3, q: V3, k = 1): V3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k];
+export const norm = (p: V3): V3 => { const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
 const cross = (p: V3, q: V3): V3 => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
 /** Two unit directions across d: u level (on the floor's plane), v up-ish. */
-const across = (d: V3): [V3, V3] => { const u = norm(Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [1, 0, 0]); return [u, cross(d, u)]; };
+export const across = (d: V3): [V3, V3] => { const u = norm(Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [1, 0, 0]); return [u, cross(d, u)]; };
 
 /**
  * A bolt's channel from a to b (lightning.ts's channel()): `segs` straight pieces, each joint pushed sideways by its own
  * amount, most in the middle and none at the ends, so it runs forward with sharp kinks. `amp` is the largest push in u.
  * `flat` keeps the push mostly level (seen from above, sideways pushes read; up-down ones vanish).
  */
-function channel(a: V3, b: V3, seed: number, segs: number, amp: number, flat = 0.5): V3[] {
+export function channel(a: V3, b: V3, seed: number, segs: number, amp: number, flat = 0.5): V3[] {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const d: V3 = L > 1e-4 ? [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L] : [1, 0, 0];
   const [u, v] = across(d);
@@ -113,7 +114,7 @@ function channel(a: V3, b: V3, seed: number, segs: number, amp: number, flat = 0
 }
 
 /** A bolt's brightness `a` s after it fired: full for `hold`, then an afterimage from `tail` dying over `decay`, gone at `life`. */
-function fadeOf(a: number, life: number, hold: number, tail: number, decay: number): number {
+export function fadeOf(a: number, life: number, hold: number, tail: number, decay: number): number {
   if (a < 0 || a >= life) return 0;
   if (a < hold) return 1;
   return tail * Math.exp(-(a - hold) / decay) * (1 - a / life);
@@ -123,7 +124,7 @@ function fadeOf(a: number, life: number, hold: number, tail: number, decay: numb
 const bornOf = (n: number, rate: number, salt: number): number => (n + 0.8 * (hash(n * 1.31 + salt) - 0.5)) / rate;
 const firesAt = (n: number, salt: number, gaps: number): boolean => hash(n * 2.17 + salt * 0.37 + 0.5) >= gaps;
 /** The newest bolt fired at or before t (and before `end`, the release), or null. */
-function latest(t: number, rate: number, salt: number, gaps: number, end: number, from = 0): { n: number; born: number } | null {
+export function latest(t: number, rate: number, salt: number, gaps: number, end: number, from = 0): { n: number; born: number } | null {
   for (let n = Math.floor(t * rate) + 1; n >= Math.floor(t * rate) - 8; n--) {
     const born = bornOf(n, rate, salt);
     if (born > t || born >= end || !firesAt(n, salt, gaps)) continue;
@@ -188,7 +189,7 @@ void main() {
   fxColor = col * clamp((scene + vViewZ) / 0.2, 0.0, 1.0);
 }`;
 
-class Bolts {
+export class Bolts {
   readonly mesh: THREE.Mesh;
   readonly hazeT = { value: 0 };
   private a = new Float32Array(MAX_SEGS * 12); private b = new Float32Array(MAX_SEGS * 12);
@@ -231,7 +232,7 @@ class Bolts {
 }
 
 /** The body the hit's arcs crawl over (a goblin, about): its centre sits this far past the beam's end, radius, height. */
-const BODY = { past: 0.47, r: 0.34, h: 1.1 };
+export const BODY = { past: 0.47, r: 0.34, h: 1.1 };
 
 class LightningParts implements BeamParts {
   readonly group = new THREE.Group();

@@ -1,14 +1,11 @@
 /**
  * Cold carried on Arcane's beam (Arcane + Cold: a freezing beam; it chills what it holds, and a frozen body shatters).
- * Round combo-5 (docs/reference/spell-critiques/2026-12-01-codex-beam-cold-2.md). Concept
- * docs/reference/spell-concepts/beams/beam-cold-1.jpg, idea 1 (a narrow pale-cyan beam with a white core, frost forming
- * along its edges and torn off as glittering flakes, cold mist sinking to the floor) with a rime line on the paving;
- * Cold's card in docs/systems/spell-look.md.
+ * Concept docs/reference/spell-concepts/beams/beam-cold-1.jpg, idea 1 (a narrow pale-cyan beam with a white core, frost
+ * forming along its edges and torn off as glittering flakes, cold mist sinking to the floor) with a rime line on the
+ * paving; Cold's card in docs/systems/spell-look.md.
  *
- * The user on the combo-4 build (a hairline of light with frost feathers on fixed roots): "static ice crystals looks
- * ridiculous on a beam. Center just looks solid instead of any sort of interesting dynamic effect"; on the rod before
- * it: "a solid ice sword". So nothing on the beam is static and nothing is an ice object: the beam is freezing cold in
- * motion.
+ * Nothing on the beam is static and nothing is an ice object: the beam is freezing cold in motion.
+ * why: code/2026-12-02-carried-beams
  *
  * - **The stream** (ColdVolume, ray-marched like the Fire beam's gas): one continuous jet of freezing vapour, white and
  *   pale cyan thinning to steel blue at its torn edges, its noise streaming out along it in helical streaks; crests of
@@ -384,7 +381,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4((c + vec3(0.4) * star) * a, a);
 }`;
 
-/** Cold mist sinking off the beam to the floor; it stays near the beam's width (the user on Fire's smoke: "10x wider"). */
+/** Cold mist sinking off the beam to the floor; it stays near the beam's width (why: code/2026-12-02-carried-beams). */
 const MIST = streamMotion(/* glsl */ `${PART_HEAD}
 Particle particle(float k, float age, float ts) {
   vec4 A = aimAt(uTime - ts);

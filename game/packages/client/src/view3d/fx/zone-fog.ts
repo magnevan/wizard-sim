@@ -5,7 +5,7 @@
  * half second. The same ray-marched gas as Fire's (body-burn.ts's set-up: one
  * instanced box per zone, the march stopping at the scene's depth), in mist instead of flame.
  *
- * The Steam cloud (Fire + Water, Place: ZONE.steam; 2026-11-30, the Steam pass) is the same fog turned over: taller,
+ * The Steam cloud (Fire + Water, Place: ZONE.steam) is the same fog turned over (why: code/2026-11-30-steam-casts): taller,
  * thick through its middle, its noise rising instead of sinking, warm white with grey in its rolls (the spray's), a
  * faint warm light, and damp stone under it instead of rime (the card's line: steam rises where Cold's mist sinks).
  *

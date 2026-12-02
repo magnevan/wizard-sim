@@ -1,10 +1,8 @@
 /**
- * Fire carried on Arcane's beam (Arcane + Fire, round combo-3): a fire beam, not an Arcane beam with fire on it. Concept
+ * Fire carried on Arcane's beam (Arcane + Fire): a fire beam, not an Arcane beam with fire on it. Concept
  * docs/reference/spell-concepts/beams/beam-fire-1.jpg, ideas 1 and 3: a welding jet of flame with Arcane's pulses kept as
- * white-hot surges. Take 2 after the user's notes on the first draft ("both the initial launch and hit look very
- * uninspired. The flame ray looks too 2d and it's a bit too wide") put painted flame sprites round a flat band; the user:
- * "the small flames you added just look bad... beam still looks like a flat stretched texture. Maybe try shaderskills?"
- * Take 3: the jet is a ray-marched volume of burning gas (FireVolume), Fire's own material, with dark smoke rising off it.
+ * white-hot surges. The jet is a ray-marched volume of burning gas (FireVolume), Fire's own material, with dark smoke
+ * rising off it. why: code/2026-12-02-carried-beams
  *
  * The model for the other carried elements (beam-steam.ts, beam-water.ts, beam-cold.ts, beam-lightning.ts): a BeamLookDef
  * with its colours (pal), its own line shader (LINE_HEAD + look()) and its parts.
@@ -18,12 +16,11 @@ import { FX_U } from './stage';
 
 // ---- the line -----------------------------------------------------------------------------------------------------
 
-/** No line: the jet is the gas volume below (take 3). Takes 1 and 2 drew a flat flame band here. */
+/** No line: the jet is the gas volume below. */
 const LINE = /* glsl */ `${LINE_HEAD}
 vec4 look(float along, float across, float len) { return vec4(0.0); }`;
 
-// ---- Fire's parts (combo-3, the user on the first draft: "both the initial launch and hit look very uninspired. The
-// flame ray looks too 2d and it's a bit too wide") --------------------------------------------------------------------
+// ---- Fire's parts -------------------------------------------------------------------------------------------------
 
 /** Dark smoke rising off the far half of the jet and off the hit, slow, swelling, the contrast the flames sit against. */
 const FLAME_SMOKE = streamMotion(/* glsl */ `${PART_HEAD}
@@ -34,7 +31,7 @@ Particle particle(float k, float age, float ts) {
   if (L < 0.8) return P0();
   float u0 = 0.45 + 0.6 * rnd(k, 61.0), d = uLev.x + min(u0, 1.0) * L;
   vec2 dir = vec2(cos(A.z), sin(A.z)), nn = vec2(-dir.y, dir.x);
-  // kept to about the jet's own width (the user: "the smoke at the end is 10x wider than the beam was"): small, barely
+  // kept to about the jet's own width (why: code/2026-12-02-carried-beams): small, barely
   // drifting sideways, rising only a little (from the top-down camera, rising reads as spreading)
   float sd = (rnd(k, 62.0) * 2.0 - 1.0) * 0.08 * uFlameW;
   Particle p = P0(); p.alive = true;
@@ -73,8 +70,7 @@ const FRONT_V = 26;
 const CORE_K = 17;
 
 /**
- * The jet as burning gas, ray-marched (take 3; the user on take 2: "the small flames you added just look bad. start point
- * of flame looks bad in steady state, beam still looks like a flat stretched texture"). The same gas and colour ramp as
+ * The jet as burning gas, ray-marched. The same gas and colour ramp as
  * Fire's ring, patch and burning bodies (fire-wave.ts), so Fire stays one material.
  *
  * A box lies along the beam from the staff to past the hit and up into the air; each pixel marches its ray through it

@@ -1,14 +1,11 @@
 /**
- * The second extra on a beam (phase 2, beams with two carried elements; 2026-12-02). Under rule set C the most numerous
- * carried element sets the beam's look (beam-<el>.ts, kept as built); this draws the lesser one. The approach the user
- * approved on combo-10 ("This approach looks good"): **the lesser element draws its own beam's signature parts, scaled by
- * its share of the runes** (the user: "the balance between elements in the spell should feel like it roughly matches the
- * rune, though in a 50/50 split it's ok that one side dominates a bit").
+ * The second extra on a beam (beams with two carried elements). Under rule set C the most numerous carried element sets
+ * the beam's look (beam-<el>.ts); this draws the lesser one: **the lesser element draws its own beam's signature parts,
+ * scaled by its share of the runes**. why: code/2026-12-02-beam-second-extra
  *
  * - **Lightning lesser** (on Fire's or Cold's beam): the Lightning beam's near-parallel filaments beside the core, arches
  *   of struck bolts bowing out from the jet and travelling toward the target, leaps to the floor, a crown of arcs over
- *   the held body (combo-7 to combo-10: a faint accent and a blend were rejected; records
- *   docs/reference/spell-critiques/2026-12-02-codex-beam-fire-lightning.md). The sim's beam doesn't chain (#51).
+ *   the held body. The sim's beam doesn't chain (#51).
  * - **Fire lesser** (on Lightning's beam): the Fire beam's burning gas (beam-fire.ts FireVolume) as a thinner, fainter
  *   sheath of flame round the rail, without its own white core (the rail is the core).
  * - **Cold lesser** (on Lightning's beam): the Cold beam's freezing vapour (beam-cold.ts ColdVolume) the same way.
@@ -78,20 +75,15 @@ export class MixParts {
 
 
     if (mode === 1) {
-      // the live wire (combo-8; the user on combo-7's faint filaments: "arcs traveling along the flame, maybe arcing to the
-      // floor and air sounds good"; then "the balance between elements in the spell should feel like it roughly matches the
-      // rune"). After the concept (docs/reference/spell-concepts/beams/beam-fire-lightning-2.jpg) and three Codex judges
-      // (a glow round the jet read as "a continuous parallel luminous rail"; hops hugging the flame as "an attached lower
-      // rail"; then twice "Lightning lacks a sufficiently large, branching silhouette outside the flame"), the structure:
-      // runs of ARCHES. Each arch leaves the flame, bows well out above, below or beside it and lands back on it 1.2 to 2.5 u
+      // the live wire (concept docs/reference/spell-concepts/beams/beam-fire-lightning-2.jpg; why:
+      // code/2026-12-02-beam-second-extra): runs of ARCHES. Each arch leaves the flame, bows well out above, below or beside it and lands back on it 1.2 to 2.5 u
       // along, with forks off its crown; the arches of a run strike one after another toward the target (the travel), each
       // struck in place and fading (Lightning's motion). Some forks leap to the floor, with a strike point there. How many
       // runs follows the runes: Lightning's over Fire's, so an even split has twice two to one's.
       const ratio = Math.min(1.2, f.share2 / Math.max(0.2, 1 - f.share2));
       const rate = 1.5 + 9 * ratio, arcLife = 0.26, gap = 0.07, perRun = 3, life = perRun * gap + arcLife + 0.05;
       const gy = f.groundY, core = 0.02 + 0.006 * amt;
-      // the filaments (the user on combo-9: "the pure lightning beam has near parallel lightning rays to accent the core,
-      // but the fire/lightning ray is not utilizing that at all"): the Lightning beam's own sheath filaments
+      // the filaments: the Lightning beam's own sheath filaments
       // (beam-lightning.ts sheath()), each running most of the jet's length near-parallel to its core at about the flame's
       // radius, struck anew several times a second as still frames; more with more Lightning
       const fils = 1 + Math.round(3 * Math.min(1, ratio));

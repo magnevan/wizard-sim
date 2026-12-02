@@ -1,16 +1,13 @@
 /**
- * Steam carried on Arcane's beam (Arcane + Fire + Water: a scalding beam), round combo-5. Concept
- * docs/reference/spell-concepts/beams/beam-steam-1.jpg. The user: "the key is that it should be a pretty concentrated jet
- * of steam, where the arcane power is keeping it shaped until it lands"; on combo-4: "it looks too slow, a cloud drifting
- * insted of a scalding spray"; "Steam looks kinda cool, but not like a beam, it's moving 10x too slow." Steam's card
+ * Steam carried on Arcane's beam (Arcane + Fire + Water: a scalding beam). Concept
+ * docs/reference/spell-concepts/beams/beam-steam-1.jpg: a pretty concentrated jet of steam, the arcane power keeping it
+ * shaped until it lands, moving at beam speed (why: code/2026-12-02-carried-beams). Steam's card
  * (docs/systems/spell-look.md): cream and pale peach lit, cool grey in its rolls, buoyant, never blue, never Water.
  *
  * The body is a ray-marched volume in a box along the beam (as beam-fire.ts's is), lit from beyond the beam so the
  * rolls shade grey on the sides that face the camera. Its features race out at beam speed (uV, near the Fire beam's),
- * its front travels out like Fire's, and it forks round the body it hits. Phase 1 of combo-5 built three structures
- * (record: docs/reference/spell-critiques/2026-12-01-codex-beam-steam-2.md); the knob `3d.beam.steam.mode` keeps the
- * pick, 2 (a hot core jet with billows shearing off it), and the runner-up, 1 (a pressurised volume: combo-4's billows,
- * narrowed, streaked and sped up). The third, Arcane's containment (a channel pinched by travelling rings), was dropped.
+ * its front travels out like Fire's, and it forks round the body it hits. The knob `3d.beam.steam.mode` picks the structure: 2
+ * (a hot core jet with billows shearing off it, the default) or 1 (a pressurised volume of narrowed, streaked billows).
  */
 import * as THREE from 'three';
 import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';

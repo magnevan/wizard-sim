@@ -1,13 +1,13 @@
 /**
- * Steam's casts in 3D (Fire + Water, the sim's `scald`), the Steam pass of phase 2 (2026-11-30), built from the
+ * Steam's casts in 3D (Fire + Water, the sim's `scald`), built from the
  * Scalding spray's parts (fire.ts, element 'steam'; kept on round combo-1) and the Codex sheets in
  * docs/reference/spell-concepts/steam/. The spray is fire.ts's and the Steam cloud (Place) is zone-fog.ts's; this file
  * draws the rest:
  *
  * - **The Steam ring** (Area; ring sheet 1, the kettle burst): a low wall of steam rolling out from you on the ring's
  *   front, its top boiling up into billows that are left behind as it passes and keep rising and swelling.
- * - **The Steam burst** (Shift+LMB; burst sheet 6, the wall of vapour): the same cut to the aimed fan (the user: the
- *   ring and the burst share largely one animation).
+ * - **The Steam burst** (Shift+LMB; burst sheet 6, the wall of vapour): the same cut to the aimed fan (the ring and the
+ *   burst share largely one animation; why: code/2026-11-30-steam-casts).
  * - **Scald** (Fire + Water on yourself, which burns you): a burst of scalding steam out of your robes, climbing past the
  *   hat and thinning to wisps (cloud sheet 4 and 5); the burning that follows is body-burn.ts's.
  * - **Scalded bodies** (cloud sheet 6): thin curls of steam rising off anyone the steam last hit (the sim's lastMix 1,

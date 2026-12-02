@@ -131,17 +131,18 @@ vec2 steamSegment(vec3 p, vec3 a, vec3 b, vec2 radii, float start) {
 vec2 steamFork(vec3 q) {
   vec3 p = vec3(q.x - gL, q.y, abs(q.z));
   if (uHit <= 0.0 || p.x < -0.4 || p.x > 0.9) return vec2(-3.0, 0.0);
-  vec3 nose = vec3(-0.09, 0.06, 0.0), cheek = vec3(0.13, 0.08, 0.29), shoulder = vec3(0.47, 0.17, 0.42), tip = vec3(0.68, 0.72, 0.32);
+  // (finishing round 4, the critic) a bigger, earlier split and a longer rising curl, so the fork reads at the game camera
+  vec3 nose = vec3(-0.12, 0.04, 0.0), cheek = vec3(0.02, 0.08, 0.38), shoulder = vec3(0.38, 0.26, 0.56), tip = vec3(0.56, 0.94, 0.46);
   float s1 = length(cheek - nose), s2 = s1 + length(shoulder - cheek);
-  vec2 lane = steamSegment(p, nose, cheek, vec2(0.16, 0.14), 0.0);
-  vec2 flank = steamSegment(p, cheek, shoulder, vec2(0.14, 0.15), s1);
-  vec2 curl = steamSegment(p, shoulder, tip, vec2(0.15, 0.085), s2);
+  vec2 lane = steamSegment(p, nose, cheek, vec2(0.22, 0.21), 0.0);
+  vec2 flank = steamSegment(p, cheek, shoulder, vec2(0.21, 0.21), s1);
+  vec2 curl = steamSegment(p, shoulder, tip, vec2(0.21, 0.13), s2);
   if (flank.x > lane.x) lane = flank;
   if (curl.x > lane.x) lane = curl;
   // on first contact the fork fills from the nose out to the shoulders
   float front = 8.0 * max(uIgn, 0.0);
   lane.x -= 2.5 * smoothstep(front, front + 0.16, lane.y);
-  lane.x = mix(-3.0, lane.x - 1.8 * gAf, uHit);
+  lane.x = mix(-3.0, 1.35 * lane.x + 0.18 - 2.2 * gAf, uHit);
   return lane;
 }
 float dens2(vec3 q, out float heat, out float em) {
@@ -151,7 +152,7 @@ float dens2(vec3 q, out float heat, out float em) {
   float am = alongMask(x);
   // while the front travels out its tip tapers to a point, so the launch reads as a jet thrown, not a blunt puff
   float launching = 1.0 - step(gL - 0.01, uFront);
-  float tip = mix(1.0, mix(0.22, 1.0, smoothstep(0.0, 0.65, uFront - x)), launching);
+  float tip = mix(1.0, mix(0.55, 1.0, smoothstep(0.0, 0.45, uFront - x)), launching);
   // the core: a narrow pressurised thread
   float Rk = uW * 0.46 * (1.0 + 0.5 * gAf) * tip;
   float rk = length(vec2(dy, q.z)) / Rk;
@@ -159,9 +160,9 @@ float dens2(vec3 q, out float heat, out float em) {
   // the throat: a compact knot of hot steam where it leaves the staff, kicked wider as the beam starts (the advisor,
   // combo-5: its peach surface and a density floor below, so a trough in the racing noise never erases the source)
   float kick = 1.0 - smoothstep(0.04, 0.16, uAge);
-  float mouthR = uW * (0.65 + 0.16 * kick);
-  float throatR = length(vec3((x - 0.19) / 0.18, dy / mouthR, q.z / mouthR));
-  core = max(core, 1.3 * (1.0 - throatR) - 1.8 * (1.0 - am));
+  float mouthR = uW * (0.72 + 0.16 * kick);
+  float throatR = length(vec3((x - 0.38) / 0.32, dy / mouthR, q.z / mouthR));
+  core = max(core, 1.45 * (1.0 - throatR) - 1.8 * (1.0 - am));
   // the billows: two rows of cells carried out at 0.7 of the core's speed, each swelling and lifting off the core the
   // further it has gone, to one side or the other, as if sheared off it
   // (spaced wider than twice a 30 fps frame's travel, so the rows never strobe backward)
@@ -221,7 +222,7 @@ float dens2(vec3 q, out float heat, out float em) {
   d += 0.38 * pulse * shaft * (1.0 - smoothstep(0.7, 1.5, rk));
   heat = (1.0 - smoothstep(0.35, 1.25, rk)) * (1.0 - smoothstep(0.2, 0.9, x));
   float throat = (1.0 - smoothstep(0.72, 1.12, throatR)) * am * feed * (1.0 - smoothstep(0.0, 0.1, gAf));
-  d = max(d, 1.15 * throat);
+  d = max(d, 1.35 * throat);
   heat = max(heat, throat);
   return max(d, 0.0);
 }
@@ -248,7 +249,7 @@ void main() {
     float torsoDist = length(surface.xz - vec2(gL + 0.46, 0.0));
     bodyPx = uHit * (1.0 - smoothstep(0.48, 0.8, torsoDist)) * smoothstep(0.08, 0.28, surface.y - uFloorY);
   }
-  tOut = min(tOut, sceneT + 0.42 * bodyPx);
+  tOut = min(tOut, sceneT + 0.58 * bodyPx);
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${VOL_STEPS}.0;
   float t = tIn + dt * fxH3(vec3(gl_FragCoord.xy, 7.0 + floor(fract(uClock * 7.0) * 8.0)));

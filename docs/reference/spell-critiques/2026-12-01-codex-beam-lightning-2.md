@@ -75,9 +75,54 @@ Evidence: `game/shots/fx/cb5l-p1c{0,1,2}-{hold14,hold9,launch,release}.png` (c0 
 | r1 | The spindle looked fat at the staff and thin at the goblin; the rail's glow as wide as the sheath near the ends (a debug render showed the spindle itself symmetric) | The rail's glow narrowed (1.9 × the core, alpha 0.6); the outline's wobble smaller and finer (0.85 to 1.15, 2.2 a unit); the rail a little wider; the sheath deeper | Kept |
 | r2 | The veins still whitened the violet | Vein strength 0.85 → 0.6, base violet (0.10, 0.04, 0.55) | Kept (final) |
 
+## Closing the round with Codex (2026-12-02)
+
+Codex was back in the morning. Every judge below is `gpt-6.2-astra`, a fresh call with no history, the Fire reference (`REF-`), the concept and the prompt head `tmp/lt5/judge-head.txt`; the critic is `gpt-6.1-terra` (`tmp/lt5/critic-head.txt` plus a tail per round, `tmp/lt5/c1-tail.txt`, `c2-tail.txt`). Phase 1's folder (`j1`) was skipped: its strikes candidate is deleted.
+
+**The final judge on phase 1's outcome** (`tmp/lt5/jfinal`, A = the sheath r2, B = the arc runner-up), verbatim:
+
+> **A — ok.** At the game camera, the white spine and tapered violet sheath read as a held lightning beam. I'd show it as a first pass. The hit has more electrical life than the shaft.
+>
+> **B — weak.** The goblin looks convincingly shocked, but the beam feeding it reads as a soft zigzag. Its brightest flash makes it wider without giving it the concept's straight, pressurised shape.
+>
+> | Checklist | A | B |
+> |---|---|---|
+> | 1. Chosen concept at game camera | **Pass.** The sheath widens in the middle and tapers toward both ends around a straight core. | **Fail.** The glow follows each kink. There's little sense of a spindle enclosing the bolt. |
+> | 2. Traceable line and distinct forks | **Pass.** The eye can follow one bright spine from hand to goblin. A few finer forks break its outline. | **Fail.** The main zigzag is traceable, but its forks mostly disappear into the soft glow at view 14. |
+> | 3. Electric re-strike motion | **Fail.** The low fork at 0.600 s gives way to an upturned fork near the hit by 0.765 s. At game scale, those changes barely register against the steady bright shaft. | **Pass.** The dim strike at 0.600–0.633 s gives way to a bright forked flash at 0.666–0.699 s, then drops back by 0.732 s. The shapes hold still between beats. |
+> | 4. Lightning colour | **Pass.** White core, pale lavender filaments and a deeper violet edge. | **Pass.** The white-lavender flash reads as Lightning, even where the glow gets washed out. |
+> | 5. Hit and target visibility | **Pass.** Arcs change shape down the goblin's legs and reach the floor. Its silhouette stays clear. | **Pass.** The foot-level arcs remain legible even during the dim beats. |
+> | 6. Width, release, launch and staff end | **Fail on launch.** Held width is close to Fire's and the release stays narrow. At 0.15 s a broad white bloom spills back over the caster and obscures the source. | **Fail on launch.** The shaft nearly vanishes at 0.10 s while the goblin is already sparking, then blooms over the caster at 0.15 s. The release stays narrow. |
+>
+> **A's biggest problem** is that the shaft looks continuously lit. At view 14, the goblin's feet are the easiest place to see a fresh strike. That energy needs to read along the beam itself.
+>
+> **B's biggest problem** is its silhouette. The core and glow bend together into one thick zigzag, so even a well-timed flash does little to sell the held-beam shape.
+>
+> **Rank: 1. A · 2. B.**
+
+So the sheath stays the default; the arc stays behind its knob as the fallback. Two finishing rounds followed (the brief allowed two):
+
+| Round | What the critic said, in a line | Built | Kept? | Judge |
+|---|---|---|---|---|
+| f1 | "Make the straight rail itself flash and decay on jittered strikes" (about 9 a second, a short flash then an afterimage, fixed stretches brighter per strike); "Constrain the return stroke at the source" (no 0.24 dot at the staff, a narrower stroke and haze, the rail no longer widened at the stroke, a smaller leader dot) | All, except I raised the strike's floor from 0.12 to 0.25 and its decay from 0.035 to 0.05 s (0.12 left the rail nearly gone most frames) | **Kept (final)** | weak beside r2 (also weak in that call), then **ok** beside f2 |
+| f2 | Keep the core the brightest thing every frame and strike only its extra light; a deeper, uneven violet spindle with restrained veins; three short faint filaments, fainter forks | All but the fainter forks (the checklist wants distinct forks) | **Reverted** | weak: "a smooth lavender bar" |
+
+**The judge on f1** (`tmp/lt5/jf1`, A = f1, B = r2), verbatim: "**A — weak.** At view 14, the goblin looks convincingly shocked. The held beam reads as a pale lavender ribbon, and most of the visible electricity is at the far end." / "**B — weak.** The violet taper gives the beam a clear silhouette, but the white core gets lost inside it. The launch has a distinct flash at 0.15 s that washes out the forks from the caster's hand to the hit." f1: 1 fail ("The spindle shape is there, but the core and sheath blend together"), 2 fail ("several pale, nearly parallel lines compete for the eye"), 3 pass narrowly ("The downward fork at 0.600 s fades in place, and a fresh fork appears near the hit at 0.765 s. The shaft changes much less"), 4 pass, 5 pass, 6 fail ("At 0.05 s the goblin is already flashing while the blunt leading tip is visibly short of it"). Biggest problem: "the lack of a dominant white core. The branches flicker, but the broad pale shape holds the eye for all seven frames." "**Rank — 1. A · 2. B.** The holds are effectively tied at game distance. A edges ahead because its launch preserves more of the bolt's shape." The same r2 build that was "ok" an hour earlier was "weak" here: the judge's variance is again about a grade.
+
+**The judge on f2** (`tmp/lt5/jf2`, A = f1, B = f2), verbatim:
+
+> | **A** | **Ok.** At view 14, the tapered violet sheath, white center and branching hit read as a held lightning beam. I'd show it as a first pass. | The bright outer filaments hold nearly the same outline across the strip. Small forks flash and die, but a fresh strike barely changes the look of the shaft. |
+> | **B** | **Weak.** The goblin looks electrocuted, but the stretch from the staff to the goblin reads as a smooth lavender bar. | The straight glow overwhelms the forks. Cover the target and most of the spell's lightning character disappears. |
+>
+> A: 1 pass ("The sheath widens in the middle and closes toward the hit"); 2 pass narrowly ("The center is traceable, though the bright edges compete with it"); 3 fail ("The mid-beam fork fades in place and another appears near the hit. At game scale, the shaft still looks steadily lit through both beats"); 4 pass; 5 pass ("Arcs break around the goblin and run down its legs toward the floor. Its silhouette stays clear"); 6 fail ("At 0.05 s the goblin already flashes while the bolt tip is visibly short of it. The staff end has little flare of its own"). B: fails 1, 2, 3, 6. **Ranking: 1. A · 2. B.** "A carries the electrical detail along the beam far enough to read at the game camera. B relies on the hit to identify the element."
+
+So f2 was reverted and f1 is the final. **Final verdict: ok** (once weak, once ok); items 1, 2, 4, 5 pass, **3 and 6 fail**. On 6, the part every judge names, the goblin flashing at 0.05 s, is the game's own Shocked look starting when the sim's beam lands at once while the view's line grows over 0.1 s: outside this file (the Cold beam's judges named the same thing). The 0.15 s bloom over the caster, which this file did cause, is gone in f1: no judge mentioned it after.
+
+**Where I disagreed.** f1: the critic's strike floor of 0.12 would have left the rail almost invisible between strikes; I used 0.25. f2: I kept the forks' brightness (the checklist asks for distinct forks). Judging f2 settled the critic's "dominant core" against the earlier "continuously lit" complaint: a rail that's always bright reads as a bar; the shaft's life has to come from things that come and go on it.
+
 ## Final build and numbers
 
-The final is the sheath (r2), `3d.beam.lightning.arc` = 0. Evidence: `game/shots/fx/cb5-lightning-final-pack/`, `game/shots/fx/cb5-lightning-final.mp4` (with `-clip.png`), strips `game/shots/fx/cb5l-r2-{hold14,hold9,launch,release}.png`.
+The final is the sheath with finishing round f1, `3d.beam.lightning.arc` = 0. Evidence: `game/shots/fx/cb5-lightning-final-pack/`, `game/shots/fx/cb5-lightning-final.mp4` (with `-clip.png`), re-rendered from f1; strips `game/shots/fx/cb5l-f1-{hold14,hold9,launch,release}.png` (r2's are `cb5l-r2-*`). The numbers below are r2's; f1 changed only the rail's strike rhythm (9 a second, jittered, 0.05 s afterimage, floor 0.25) and the return stroke.
 
 | | Fire (reference) | Final (the sheath) |
 |---|---|---|
@@ -102,4 +147,4 @@ The final is the sheath (r2), `3d.beam.lightning.arc` = 0. Evidence: `game/shots
 
 ## The prompts
 
-None were sent this round (see "No Codex this round"). The judge's prompt head is in the job's `tmp/lt5/judge-head.txt` (the Cold round's absolute-judge prompt with Lightning's spell, panel 2, the card, the user's words and this checklist), and the critic's in `tmp/lt5/critic-head.txt`.
+None were sent overnight (see "No Codex this round"); the morning's judges and critics are under "Closing the round with Codex". The judge's prompt head is in the job's `tmp/lt5/judge-head.txt` (the Cold round's absolute-judge prompt with Lightning's spell, panel 2, the card, the user's words and this checklist), and the critic's in `tmp/lt5/critic-head.txt`.

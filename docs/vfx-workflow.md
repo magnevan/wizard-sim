@@ -76,6 +76,21 @@ Agreed with the user on 2026-11-29 ([VFX tooling](threads/vfx-tooling.md)): chec
 
 Each round makes the one change with the biggest effect, then shows it. When a note comes back, it's clear which change it is about. Variants go side by side, about three at a time, same seed. For a change made with knobs, pin the values before it as A in the lab's Knobs section (Pin as A), make the change (B), and show A and B: side by side, or flipped in place with X when the difference is small.
 
+## 5. Iterating without the user: the judged loop
+
+Settled on the beams (round `combo-5`, 2026-12-02; the user: "the initial 3 versions helped a lot... Overall the process is working"). Use it whenever an effect is iterated with agents before the user sees it. Records of it in practice: `docs/reference/spell-critiques/2026-12-01-codex-beam-*-2.md`.
+
+1. **Brief:** the user's words verbatim, the concept panel they picked (check which panel: Lightning's beam was built from the wrong one twice), the element's card and its already-approved casts as the starting point, a "must never" list, a checklist of about six pass/fail items written from the user's notes, and an accepted effect as the reference.
+2. **Spec** (section 1), naming what made the rejected build fail.
+3. **Three structurally different candidates first** (different techniques or silhouettes, not settings), behind a switch so one render shows them all. This did the most: even the first candidates were mostly good.
+4. **Absolute judge, fresh every call:** terrible / weak / ok / good, pass or fail per checklist item, the single biggest problem; never "better than before?". Pass = ok or good, every item passing, and the agent agrees on its own look.
+5. **Refine the winner:** a critic suggests up to three changes (structural ones welcome); keep a change only if the verdict holds or improves. **Stall rule:** the same biggest problem twice, or no gain, means switch to the runner-up or ask an advisor for a different approach (once), never more tuning.
+6. **Show the user** each beam's final clip and every judged version with the judge's words and an agree / partly / disagree box, so misalignment shows. **Every version needs a clip**: the user can't judge from strips alone.
+
+**Evidence for motion.** Judges read stills, and they sometimes call fast, convincing motion still (the user, on the beams). So each judgement gets consecutive frames 1/30 s apart (hold, launch, release), measured speed along the effect and width against the reference, and should get motion made visible in a single image: difference frames (planned in the [tooling plan](explorations/2026-11-29-vfx-tooling-plan.md), built only for the pixel lab) and, for anything travelling along a line, a time-slice strip (the pixels along the beam's axis stacked frame by frame, so travelling features draw slanted streaks whose slope is their speed).
+
+**Which model does what** (the user, 2026-12-02: a bigger Claude subscription, but Codex for balance and a differently trained view): Claude for the frequent calls (the critic and the per-round judge); Codex for the few calls where an outside view matters most (the phase-1 judge of the three candidates, the advisor, and the final check before the user sees it). When either is out of quota, the other stands in, noted in the record. Verdicts are only comparable within one judge's call: the two models graded nearly the same Water build "ok" and "weak", and one model's grade swings by a step between calls.
+
 ## The rubric
 
 Run it at gameplay scale, never only zoomed in. Most checks come from the user's own notes on past effects (collected 2026-11-21 from the gallery's ratings, the explorations and the issues). They are the mistakes we have already made once.

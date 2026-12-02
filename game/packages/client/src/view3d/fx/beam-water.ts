@@ -25,7 +25,7 @@ import { FX_U } from './stage';
 
 const K = knobUniforms('3d.beam.water', {
   uKSlugs: [0, { min: 0, max: 1, step: 1, help: "1: combo-5's runner-up structure, the slugs, in place of the breaking jet" }],
-  uKLaunch: [0, { min: 0, max: 1, step: 0.1, help: "the launch's moment: 0 the kept combo-5 start (a thin throat growing); 1 a fat first gush and a burst at the staff (combo-6, on trial)" }],
+  uKLaunch: [1, { min: 0, max: 1, step: 0.1, help: "the launch's moment: 1 a fat first gush and a burst at the staff (combo-6, on by the user's word, to review); 0 the combo-5 start (a thin throat growing)" }],
 });
 
 /** How fast the water's front travels out (u/s), as the Fire beam's: it lands about a fifth of a second in. */

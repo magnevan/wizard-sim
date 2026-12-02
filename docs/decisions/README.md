@@ -32,6 +32,7 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
 
 ### Menus, UI and onboarding

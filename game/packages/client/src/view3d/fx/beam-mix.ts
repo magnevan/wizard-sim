@@ -51,45 +51,60 @@ export class MixParts {
     const at = (s: number): V3 => add(A, d, s);
     // the Fire jet's radius about here (beam-fire.ts radiusAt: 0.2 + 0.025n, narrower at the nozzle)
     const R = (0.2 + 0.025 * f.n) * 0.9;
-    const k2 = 0.6 + 0.4 * Math.min(1, f.share2 * 2);   // more Lightning runes, a little more of it
+    // its amount by its share of the carried runes (the user: "the balance between elements in the spell should feel like it
+    // roughly matches the rune, though in a 50/50 split it's ok that one side dominates a bit"): 1 at an even split, 0.67 at
+    // two to one, 0.5 at three to one
+    const amt = Math.min(1, f.share2 * 2), k2 = 0.6 + 0.4 * amt;
     const on = f.on * (f.grow >= 1 ? 1 : f.grow), end = Infinity;
     const from = 0.12;   // after the fire has landed
 
     if (mode === 1) {
       // the live wire (combo-8; the user on combo-7's faint filaments: "arcs traveling along the flame, maybe arcing to the
-      // floor and air sounds good"): crawls of short bolts hopping along the jet's surface from the staff out, each hop
-      // struck in place and fading (Lightning's motion), stepping round the jet as they go (a loose wind, not a coil);
-      // now and then a fork leaps off a hop to the floor or into the air
-      const V = 12, hopL = 0.55, rate = 3.2 + 1.0 * f.n2, life = len / V + 0.25, hopLife = 0.2;
-      const gy = f.groundY;
+      // floor and air sounds good"; then "the balance between elements in the spell should feel like it roughly matches the
+      // rune"). After the concept (docs/reference/spell-concepts/beams/beam-fire-lightning-2.jpg) and three Codex judges
+      // (a glow round the jet read as "a continuous parallel luminous rail"; hops hugging the flame as "an attached lower
+      // rail"; then twice "Lightning lacks a sufficiently large, branching silhouette outside the flame"), the structure:
+      // runs of ARCHES. Each arch leaves the flame, bows well out above, below or beside it and lands back on it 1.2 to 2.5 u
+      // along, with forks off its crown; the arches of a run strike one after another toward the target (the travel), each
+      // struck in place and fading (Lightning's motion). Some forks leap to the floor, with a strike point there. How many
+      // runs follows the runes: Lightning's over Fire's, so an even split has twice two to one's.
+      const ratio = Math.min(1.2, f.share2 / Math.max(0.2, 1 - f.share2));
+      const rate = 2 + 14 * ratio, arcLife = 0.26, gap = 0.07, perRun = 3, life = perRun * gap + arcLife + 0.05;
+      const gy = f.groundY, core = 0.02 + 0.006 * amt;
       for (let c = Math.floor((t - life) * rate) - 1; c <= Math.floor(t * rate) + 1; c++) {
         const cs = c * 3.71 + this.seed, born = (c + 0.7 * (hash(cs) - 0.5)) / rate;
         if (born > t || born < from || born <= t - life || f.on <= 0) continue;
-        const th0 = hash(cs + 1) * 6.2832, turn = (hash(cs + 2) < 0.5 ? -1 : 1) * (0.5 + 0.6 * hash(cs + 3));
-        const s0 = 0.2 + 0.5 * hash(cs + 4);
-        // the joints: each a point on the jet's surface; hop i runs joint i to i+1 and is struck as the crawl reaches it
-        const joint = (i: number): V3 => {
-          const w = th0 + turn * i + (hash(cs + 20 + i) - 0.5) * 0.5, r = R * (1.05 + 0.25 * hash(cs + 40 + i));
-          return add(add(at(Math.min(len, s0 + i * hopL)), u, Math.cos(w) * r), v, Math.sin(w) * r * 0.85 + 0.03);
-        };
-        const hops = Math.ceil((len - s0) / hopL);
-        for (let i = 0; i < hops; i++) {
-          const hb = born + (i * hopL) / V, a = t - hb;
-          if (a < 0 || a >= hopLife) continue;
-          const k = fadeOf(a, hopLife, 0.04, 0.5, 0.05) * on * k2, hs = cs * 7.3 + i * 31;
-          const p = joint(i), q = joint(i + 1);
-          B.line(channel(p, q, hs, 3, 0.07, 1), 0.02, 1.0 * k);
-          if (a < 0.04) B.dot(q, 0.035, 0.9 * k);
-          // a leap: to the floor (a strike point there) or out into the air
-          const lp = hash(hs + 5);
-          if (lp < 0.22) {
-            const ang = th0 + turn * i, out: V3 = [Math.cos(ang) * u[0], 0, Math.cos(ang) * u[2]];
-            const fl: V3 = add([q[0], gy + 0.02, q[2]], norm(add(out, d, 0.4 * (hash(hs + 6) - 0.5))), 0.25 + 0.5 * hash(hs + 7));
-            B.line(channel(q, fl, hs + 9, 4, 0.12, 1), 0.016, 0.95 * k);
-            if (a < 0.05) B.dot(fl, 0.05, 0.8 * k);
-          } else if (lp < 0.36) {
-            const ang = th0 + turn * i, dir = norm(add(add(add([0, 0, 0], u, Math.cos(ang)), v, Math.sin(ang) + 0.4), d, 0.3));
-            B.line(channel(q, add(q, dir, 0.35 + 0.4 * hash(hs + 8)), hs + 11, 3, 0.1, 1), 0.012, 0.8 * k);
+        let s = 0.15 + Math.max(0, len - 2.5) * hash(cs + 4);
+        for (let i = 0; i < perRun && s < len - 0.4; i++) {
+          const hs = cs * 7.3 + i * 31, span = Math.min(len - s, 1.2 + 1.3 * hash(hs + 1));
+          const a = t - (born + i * gap), s1 = s + span;
+          s = s1;
+          if (a < 0 || a >= arcLife) continue;
+          const k = fadeOf(a, arcLife, 0.05, 0.55, 0.06) * on;
+          // which way it bows: mostly above or below the flame (what reads from the game camera), sometimes beside it
+          const side = hash(hs + 2), ang = side < 0.4 ? 1.57 : side < 0.8 ? -1.2 : (hash(hs + 3) < 0.5 ? 0 : 3.14);
+          const out = add(add([0, 0, 0], u, Math.cos(ang)), v, Math.sin(ang));
+          const h = 0.35 + 0.45 * hash(hs + 4) * (0.6 + 0.4 * amt);
+          const p0 = add(at(s1 - span), out, R * 0.9), p2 = add(at(s1), out, R * 0.9);
+          const mid = add(at(s1 - span * (0.4 + 0.2 * hash(hs + 5))), out, R + h);
+          const arch = [...channel(p0, mid, hs + 6, 6, 0.16, 1), ...channel(mid, p2, hs + 7, 6, 0.16, 1).slice(1)];
+          B.line(arch, core, 1.3 * k);
+          B.haze(arch, 0.09 + 0.06 * amt, (0.2 + 0.25 * amt) * k);
+          if (a < 0.05) { B.dot(p0, 0.04, 0.9 * k); B.dot(p2, 0.04, 0.9 * k); }
+          // forks off the crown, ending in the air
+          const forks = 1 + (hash(hs + 8) < 0.4 + 0.4 * amt ? 1 : 0);
+          for (let w = 0; w < forks; w++) {
+            const m = arch[2 + Math.floor(hash(hs + 50 + w) * (arch.length - 4))];
+            const tdir = norm(add(add(out, d, (hash(hs + 52 + w) - 0.5) * 1.6), u, (hash(hs + 54 + w) - 0.5) * 0.8));
+            const fp = channel(m, add(m, tdir, 0.25 + 0.35 * hash(hs + 56 + w)), hs + 58 + w, 3, 0.07, 1);
+            B.line(fp, core * 0.6, 0.85 * k);
+          }
+          // a leap to the floor from the crown, with a strike point
+          if (hash(hs + 9) < 0.18 + 0.2 * amt) {
+            const fl: V3 = add([mid[0], gy + 0.02, mid[2]], u, (hash(hs + 10) - 0.5) * 0.8);
+            B.line(channel(mid, fl, hs + 11, 4, 0.12, 1), core, 1.05 * k);
+            if (a < 0.06) B.dot(fl, 0.08, 1.0 * k);
+            B.dot(fl, -0.22, 0.4 * k);
           }
         }
       }
@@ -108,14 +123,18 @@ export class MixParts {
       const ho = f.hitOn, gy = f.groundY, C: V3 = [E[0] + d[0] * BODY.past, gy, E[2] + d[2] * BODY.past];
       const base = Math.atan2(-d[2], -d[0]);
       const onBody = (th: number, y: number, out = 1): V3 => [C[0] + Math.cos(th) * BODY.r * out, gy + y, C[2] + Math.sin(th) * BODY.r * out];
-      const arcs = 3;
+      const arcs = mode === 1 ? 3 + Math.round(4 * amt) : 3;
       for (let j = 0; j < arcs; j++) {
         const L = latest(t, 5, 161 + j * 3, 0.2, end, from);
         if (!L) continue;
         const sd = L.n * 17 + j * 113 + this.seed, k = fadeOf(t - L.born, 0.3, 0.05, 0.5, 0.1);
         const th = base + (hash(sd + 1) - 0.5) * 3.2, p = onBody(th, BODY.h * (0.35 + 0.55 * hash(sd + 2)), 1.08);
-        const q = j === 2 ? onBody(th + (hash(sd + 3) - 0.5) * 1.2, 0.02, 1.5) : onBody(th + (hash(sd + 3) - 0.5) * 2.4, BODY.h * (0.2 + 0.7 * hash(sd + 5)), 1.08);
-        B.line(channel(p, q, sd, 5, 0.08, 1), mode === 1 ? 0.02 : 0.017, (mode === 1 ? 1.0 : 0.85) * k * ho * k2);
+        // (the live wire: a crown, some arcs reaching up over the head, the judge's "branching crown over the held goblin")
+        const crown = mode === 1 && j % 3 === 1;
+        const q = j % 3 === 2 ? onBody(th + (hash(sd + 3) - 0.5) * 1.2, 0.02, 1.5)
+          : crown ? onBody(th + (hash(sd + 3) - 0.5) * 1.6, BODY.h * (1.2 + 0.35 * hash(sd + 5)), 0.6 + 0.8 * hash(sd + 6))
+          : onBody(th + (hash(sd + 3) - 0.5) * 2.4, BODY.h * (0.2 + 0.7 * hash(sd + 5)), 1.08);
+        B.line(channel(p, q, sd, 5, 0.08, 1), mode === 1 ? 0.024 : 0.017, (mode === 1 ? 1.05 : 0.85) * k * ho * k2);
       }
     }
     B.end();

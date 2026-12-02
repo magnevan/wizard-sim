@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { botInput, createWorld, hashWorld, newBotMemory, NO_INPUT } from '@wizard-sim/sim';
+import { botInput, createWorld, devWavesFromStart, hashWorld, newBotMemory, NO_INPUT, type World } from '@wizard-sim/sim';
+
+/** Waves on the Sanctum's open floor (no dummies), wave 1's lull first. */
+const waves = (seed: number, players: number): World => { const w = createWorld(seed, players, { room: 'sanctum', dummies: false }); devWavesFromStart(w); return w; };
 import { LoopbackHub, RollbackSession } from '../src';
 
 const WINDOW = 60;
@@ -12,7 +15,7 @@ const WINDOW = 60;
 function run(opts: { quitAt: number; rejoinAt?: number; end: number }) {
   const hub = new LoopbackHub(3, { latency: 6, jitter: 4, loss: 0.1, seed: 9 });
   const seats = [0, 1, 2];
-  const make = (s: number) => new RollbackSession(createWorld(21, 3, { room: 'arena' }), hub.endpoint(s), seats, 2, false, WINDOW);
+  const make = (s: number) => new RollbackSession(waves(21, 3), hub.endpoint(s), seats, 2, false, WINDOW);
   const peers: (RollbackSession | null)[] = seats.map(make);
   const mems = seats.map(() => newBotMemory());
   let dropped = false;

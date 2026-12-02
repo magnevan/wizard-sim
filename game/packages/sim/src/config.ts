@@ -1,18 +1,11 @@
 /**
  * Every gameplay number in one place, in seconds and world units (converted to ticks where
- * used). Placeholder balance: the point of milestone 1 is that each spell does the right
- * kind of thing, not that the numbers are right.
+ * used).
  */
 import type { Element } from '@wizard-sim/rules';
 
 export const T = (seconds: number): number => Math.round(seconds * 60);
 
-/**
- * Rune pools, from the Pixel Battlefield mock-up: about 4 per element. Regen is one shared budget
- * (docs/decisions 2026-11-05, "The rune economy"; reworked 2026-11-11): `regen` runes a second in
- * total, shared equally among the pools that aren't full, an empty one taking emptyShare shares
- * (world.ts regenRate).
- */
 /**
  * The battery's well failing (docs/campaign/01-opening, beats 5 to 7; sim/src/battery-waves.ts). After the lesson its flow
  * falls from full to nothing over `fail` seconds, and a defence's pool refills at that share of R, in plain sight on
@@ -26,19 +19,20 @@ export const T = (seconds: number): number => Math.round(seconds * 60);
 export const WELL = { fail: 75, grace: 6, gutter: 1.4, surge: 3.6, own: 1, through: 2, repairReach: 4, relit: 4.6 } as const;
 
 /**
- * The campaign's early going (the user, 2026-11-14, after replaying the battery). `regen`: your own pools' R in a
- * campaign area, far under the arenas' (one Fire rune refilling every second made a single element spammy; the
- * opening's brief already says "low regen"). `hardy`: wizards there have this many times BODY.wizardHp, unshown (the
- * bar is a share), so the first fights from your own hands, with no healing yet, aren't brutal.
+ * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a
+ * single element is spammy). `hardy`: wizards there have this many times BODY.wizardHp, unshown (the bar is a share), so
+ * the first fights from your own hands, with no healing yet, aren't brutal. `life`: the Life you bring from the
+ * infirmary (stop 1), a small pool of your own from then on.
  */
-/** The campaign's early going: R, hardier wizards, and the Life you bring from the infirmary (stop 1), a small pool of
- * your own from then on (the user, 2026-11-22: the battery's Life circle was a stand-in from before the infirmary came first). */
 export const CAMPAIGN = { regen: 0.25, hardy: 2, life: 2 } as const;
 
-
+/**
+ * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among
+ * the pools that aren't full, an empty one taking emptyShare shares (world.ts regenRate).
+ */
 export const RUNES = {
   // Ice (Water + Cold combined) has no pool of its own: its runes come from Water's and Cold's.
-  // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold; the user, 2026-11-22: "I can't go to 5 runes with ice, it caps at 4")
+  // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold)
   max: { water: 5, life: 4, shield: 4, cold: 5, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0 } as Record<Element, number>,
   /** R: runes per second in total, shared among the pools that aren't full. */
   regen: 1.0,
@@ -48,9 +42,8 @@ export const RUNES = {
   surviveStart: 2,
   surviveSigil: 1,
   /**
-   * Attune (Arcane on yourself, spell audit 2026-11-11): regen x attuneMult for attuneTime s a rune of Arcane, a sting of
-   * attuneSting HP a rune, and while it lasts you take attuneVuln x the damage. One Arcane nets about 2 runes for 16 HP and
-   * 3 s of vulnerability; it was 2.5x for 6 s and 3 HP, about 9 runes for one: the best spell in the game.
+   * Attune (Arcane on yourself): regen x attuneMult for attuneTime s a rune of Arcane, a sting of attuneSting HP a rune,
+   * and while it lasts you take attuneVuln x the damage.
    */
   attuneMult: 2,
   attuneTime: 3,
@@ -62,8 +55,7 @@ export const RUNES = {
 export const RHYTHM = {
   /** Two Sigil presses with no free Sigil rune within this many seconds are a double-tap: dismiss what's under the cursor, or recall your oldest. */
   dryTap: 0.4,
-  // seconds, plus windupPerRune for each rune in the spell (cut from 0.12 + 0.04 on 2026-11-26: the user felt a delay
-  // from release to cast; the 3D view now draws the windup too, fx/windup.ts)
+  // seconds, plus windupPerRune for each rune in the spell (the 3D view draws the windup, view3d/fx/windup.ts)
   windup: 0.08,
   windupPerRune: 0.03,
   recovery: 0.18,
@@ -81,7 +73,7 @@ export const RHYTHM = {
 /** Damage per rune of an element, for one hit. Channels deal this per second times `channelRate`. */
 export const DAMAGE: Record<Element, number> = {
   water: 4, life: 0, shield: 0, cold: 5, lightning: 10, arcane: 16, sigil: 0, fire: 6, earth: 28,
-  ice: 16, // Water and Cold shaped into a sharp one (its identity is damage, quick flight, spikiness): one Ice is two runes, so it hits like two (spell audit, 2026-11-11; was 9)
+  ice: 16, // Water and Cold shaped into a sharp one (its identity is damage, quick flight, spikiness): one Ice is two runes, so it hits like two
 };
 export const COMBAT = {
   healPerLife: 14,
@@ -95,16 +87,16 @@ export const COMBAT = {
   formScaling: 0.7,
   /** Sprays grow with n^sprayExp (0.5 = square root, as Magicka's); rocks with n^rockExp (above 1: going all-in pays). */
   sprayExp: 0.5,
-  rockExp: 1.3, // with earth 28 (spell audit, 2026-11-11: was 22 on n^1.5): a 1-rune rock is worth casting, the top end about the same
+  rockExp: 1.3, // with DAMAGE.earth: a 1-rune rock is worth casting
 };
 
 /** How long floor surfaces last, in seconds. */
 export const SURFACE = { water: 20, ice: 16, fire: 12, /** frost damage a second that ice does to whoever stands on it (chill only) */ iceChill: 8 };
 
 export const STATUS = {
-  // Longer than our first pass, toward Magicka's (it burns 5 s per stack, chills 10 s, freezes 4 s).
+  // Durations lean toward Magicka's (it burns 5 s per stack, chills 10 s, freezes 4 s).
   /**
-   * Soak (spell audit, 2026-11-11): how wet a body is, 0..1, filled by Water runes like chill by Cold. The pool holds
+   * Soak: how wet a body is, 0..1, filled by Water runes like chill by Cold. The pool holds
    * soakPool x sqrt(max HP); each Water rune in a hit adds soakPerRune times the hit's scale; it drains soakDecay of the
    * pool a second. Lightning's bonus, its chains' reach and a freeze's length scale with it; each Fire rune dries
    * dryPerRune of it. A puddle or rain soaks you through.
@@ -112,13 +104,13 @@ export const STATUS = {
   soakPool: 2.5, soakPerRune: 12, soakDecay: 0.04, dryPerRune: 12,
   /**
    * Burning is a pool of damage on the body, spent evenly over `burn` seconds (refreshed by each new hit), up to burnCap.
-   * It grows with the Fire in what lit it (spell audit, 2026-11-11: more Fire burns hotter; any touch of Fire is no
-   * longer worth a flat 12): a small base to light, most of a hit's Fire damage, a little of the rest.
+   * It grows with the Fire in what lit it (more Fire burns hotter): a small base to light, most of a hit's Fire damage,
+   * a little of the rest.
    */
   burn: 4, burnBase: 4, burnShareFire: 1.5, burnShareRest: 0.15, burnCap: 80,
   /**
    * Burn-only sources, per Fire rune in them. A fire floor lights you for burnFloorTouch on contact, then adds burnFloorRate
-   * a second while you stand in it (the user, 2026-11-11: a brush is forgivable, standing in fire isn't). A fire aura adds
+   * a second while you stand in it (a brush is forgivable, standing in fire isn't). A fire aura adds
    * burnAura each half second. A thorn's contact is flat.
    */
   burnFloorTouch: 6, burnFloorRate: 4, burnAura: 3, burnContact: 30,
@@ -126,7 +118,7 @@ export const STATUS = {
    * Chill is how full a body's frost pool is, 0..1. The pool holds chillPool x sqrt(max HP) frost damage, so big
    * bodies take more but never become unfreezable. It drains chillDecay of the whole pool a second, even under fire,
    * so a weak source plateaus or fails on a tough body. Full chill slows by chillSlow.
-   * It fills by rune, not by damage (spell audit, 2026-11-11: a frost-heavy spell is a slow-heavy spell): each Cold rune
+   * It fills by rune, not by damage (a frost-heavy spell is a slow-heavy spell): each Cold rune
    * in a hit adds chillPerRune frost, times the hit's scale (a channel's per-tick share, a shard's 0.75).
    */
   chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.6,
@@ -135,7 +127,7 @@ export const STATUS = {
   /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full. */
   freezeMin: 0.3, freezeShort: 1.5, freeze: 4,
   /**
-   * Shock is a chance, not a meter (the user, 2026-11-11: electricity is instant). Each hit with Lightning stuns for
+   * Shock is a chance, not a meter (electricity is instant). Each hit with Lightning stuns for
    * stunTime with chance x / (1 + x), x = shockRate x Lightning runes x the hit's scale x sqrt(shockRef / max HP). So one
    * Lightning stuns a goblin most times and a brute less than half; a channel's ticks add up to about shockRate
    * stuns a second per rune on a wizard-sized body, rather than a lock.
@@ -154,26 +146,25 @@ export const STATUS = {
 export const SHAPES = {
   beamRange: 30, beamWidth: 0.35, // past the edge of the view: a beam runs until it hits something
   /**
-   * A spray is a raindrop (geom.ts inDrop; the user, 2026-11-26: narrower and longer like Magicka's, "raindrop-esque"):
-   * it reaches sprayRange + sprayPerRune a rune past the first, ending in a round bulb of sprayBulb (+ sprayBulbPerRune a
-   * rune) of that reach; its straight edges run from the hands tangent to the bulb. Three runes: 7.5 u, a 3.6 u bulb,
-   * edges about 18 degrees either side (the old cone: 5.5 u at 49 degrees, about the same area).
+   * A spray is a raindrop (geom.ts inDrop), narrow and long like Magicka's: it reaches sprayRange + sprayPerRune a rune
+   * past the first, ending in a round bulb of sprayBulb (+ sprayBulbPerRune a rune) of that reach; its straight edges
+   * run from the hands tangent to the bulb.
    */
   sprayRange: 6, sprayPerRune: 0.75, sprayBulb: 0.2, sprayBulbPerRune: 0.02,
   /**
-   * Spell audit, 2026-11-11. Each zap of a held arc (it aims itself and chains, so it gives up damage to the aimed beam),
+   * Each zap of a held arc (it aims itself and chains, so it gives up damage to the aimed beam),
    * a Discharge's zap and a Strike's hit, as shares of the payload; and the close casts' edge over the placed ones
    * (Earthquake over Geyser, Arcane nova over blast).
    */
   arcPower: 0.35, dischargePower: 1.6, strikePower: 1.9, closePower: 1.3,
-  /** The Geyser's eruption: below the Earthquake's closePower, as it's at range, but its delay and small aimed circle earn some back (the user chose B, 2026-11-11). */
+  /** The Geyser's eruption: below the Earthquake's closePower, as it's at range, but its delay and small aimed circle earn some back. */
   geyserPower: 1.15,
-  /** Heals (spell audit, 2026-11-11, judged by effective healing): the Life beam (hard to aim at allies, blockable) 1.5x; the Healing ring 1.8x (about 25 a Life); the Healing palm 2.1x (about 30: strictly close, so above the self-heal's 21); each Chain heal zap 0.25 (the easy, auto-aimed version, halved). */
+  /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
   lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, chainHealPower: 0.25,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)
   /**
-   * Every missile flies at this speed (a quick rock at 60 % of it): the user, 2026-11-10, found 12 and then 16 sluggish
-   * and asked for one speed for all projectiles unless one has a reason to differ. Ice shards keep their short reach.
+   * Every missile flies at this speed (a quick rock at 60 % of it), unless one has a reason to differ. Ice shards keep
+   * their short reach.
    */
   missileSpeed: 20, missileLife: 1.4, missileRadius: 0.3,
   /** How far an ice shard flies before it melts, u: the shotgun's reach. */
@@ -188,56 +179,52 @@ export const SHAPES = {
   frostPuff: 1.4,
   shardCount: 5, shardSpread: 0.035, // turns between shards
   /**
-   * Healing shards (Life + Ice) seek hurt allies (spell audit, 2026-11-11: their text promised it; the user agreed). Each
+   * Healing shards (Life + Ice) seek hurt allies. Each
    * shard turns toward the hurt ally nearest its heading, within healSeekCone turns of it and healSeekRange u, at up to
    * healTurn turns a second. They reach farther than Ice's shards (healShardRange u), and heal at healShardPower each.
    */
   healShardRange: 10, healSeekCone: 0.16, healSeekRange: 10, healTurn: 1.2, healShardPower: 0.75,
   /**
-   * Caltrops (Ice Place, spell audit 2026-11-11): ice spikes on the ground for caltropLife s (+ lingerPerRune a rune), no hit
+   * Caltrops (Ice Place): ice spikes on the ground for caltropLife s (+ lingerPerRune a rune), no hit
    * when they land. Whoever walks through is stabbed by the distance walked: caltropPerU of the payload a unit, so crossing
    * a 4 u field is about one Ice hit, and standing still is safe.
    */
   caltropLife: 10, caltropPerU: 0.25,
   /** Ice shards fly this much faster than other missiles (Ice: damage and quick flight). */
   iceFlight: 1.5,
-  /** Each ice shard's share of the payload: 0.75, so a full 6-shard volley lands the 4.5x it did before every shard hit alike. */
+  /** Each ice shard's share of the payload. */
   shardPower: 0.75,
   /**
-   * The Shard stream (Ice Force, the user, 2026-11-22, issue #9: "a machine gun of shards", Ice's other beam): a channel
-   * that looses streamRate shards a second along your aim at one Ice; every extra Ice fires faster instead of harder
-   * (the rate grows on Ice's form curve, +70 % a rune, and each shard's share shrinks to match, the user, 2026-11-22).
-   * Its damage a second is streamPower x a beam's for the same payload (1.7: an Ice is two runes of regen, so it deals what a two-rune beam does; the first build had 2, then 1.3).
+   * The Shard stream (Ice Force, Ice's other beam; docs/explorations/2026-11-22-ice-rework.md): a channel that looses
+   * streamRate shards a second along your aim at one Ice; every extra Ice fires faster instead of harder (the rate grows
+   * on Ice's form curve, and each shard's share shrinks to match). Its damage a second is streamPower x a beam's for the
+   * same payload (an Ice is two runes of regen, so it deals what a two-rune beam does).
    * The aim starts loose (streamSpread turns either side) and settles to streamSettled over streamSettle s of holding.
-   * Shards reach streamRange u, a beam's reach (the user, 2026-11-22: "probably unbounded, similar to beams"; it was 10),
-   * and stop at the first body: you sweep a crowd, you don't pierce it.
+   * streamRange u, a beam's reach, is the farthest you can aim. A shard stops at the first body: you sweep a crowd, you
+   * don't pierce it.
    */
   streamRate: 7, streamPower: 1.7, streamSpread: 0.03, streamSettled: 0.006, streamSettle: 0.6, streamRange: 30,
   /**
-   * Where stream shards come down (the user, 2026-11-30: "roughly collide with the ground where you're [aiming] rather
-   * than continue on"): each lands just past the aim point, scattered up to streamLandAlong u further along the aim (never short, so what you aim at is hit) and streamLandAcross
-   * u across it, and ends there; a body in the way is still hit first. streamRange is now only the farthest you can aim.
+   * Where stream shards come down: each lands just past the aim point, scattered up to streamLandAlong u further along
+   * the aim (never short, so what you aim at is hit) and streamLandAcross u across it, and ends there; a body in the way
+   * is still hit first.
    */
   streamLandAlong: 0.8, streamLandAcross: 0.45,
   /**
-   * The stream's arc (the user, 2026-11-22: "the ice arches out before racing to the target"; "more spread out around
-   * your body", the outer lanes "out behind you, then a big arc out and towards the target"; "float out on the arc, and
-   * then rapidly accelerate"; "I want some sort of minimum radius"): with streamArc 1 each shard leaves your side in its
-   * lane's direction, floats straight on at streamArcStart of its speed, then turns at that speed on a circle of at
-   * least streamArcRadius u until it faces the cursor where it left, then races up to full speed over streamArcBoost s.
+   * The stream's arc: with streamArc 1 each shard leaves your side in its lane's direction, floats straight on at
+   * streamArcStart of its speed, then turns at that speed on a circle of at least streamArcRadius u until it faces the
+   * cursor where it left, then races up to full speed over streamArcBoost s.
    * The lanes take turns, a pair a tier: 2 at one Ice, 4 from streamLanes4At Ice, 6 from streamLanes6At, 8 from
-   * streamLanes8At, 10 from streamLanes10At (the user: "continue that pattern for 4 and 5 ... a super end game thing",
-   * filling in "1 4 2 5 3"). Tiers 1, 2, 3 leave at a third, two thirds and all of streamArcSpread turns off your aim
-   * (0.4: the outer pair behind you); tier 4 between 1 and 2 (a half), tier 5 between 2 and 3 (five sixths). A lane at
-   * share f of the spread floats f x streamArcOut u and turns on (0.7 + 0.9 f) x streamArcRadius (1, 1.3 and 1.6 for
-   * tiers 1 to 3). Only where the cursor would sit inside that circle (a very close aim) does the radius shrink, just
-   * enough to land. The user's tuning, 2026-11-22: radius 1.5, no float (the radius does its work), float speed 0.5.
+   * streamLanes8At, 10 from streamLanes10At, the tiers spread in the order 1 4 2 5 3. Tiers 1, 2, 3 leave at a third,
+   * two thirds and all of streamArcSpread turns off your aim (the outer pair behind you); tier 4 between 1 and 2 (a
+   * half), tier 5 between 2 and 3 (five sixths). A lane at share f of the spread floats f x streamArcOut u and turns on
+   * (0.7 + 0.9 f) x streamArcRadius (1, 1.3 and 1.6 times for tiers 1 to 3). Only where the cursor would sit inside that
+   * circle (a very close aim) does the radius shrink, just enough to land.
    */
   streamArc: 1, streamArcSpread: 0.4, streamArcOut: 0, streamArcRadius: 1.5, streamArcStart: 0.5, streamArcBoost: 0.12,
   streamLanes4At: 2, streamLanes6At: 3, streamLanes8At: 4, streamLanes10At: 5,
   /**
-   * Jitter, so the stream doesn't repeat on a visible beat (the user, 2026-11-22: "it repeats very obviously ... some
-   * slight jitter in spawn timing?"): each shot leaves up to half of streamJitter of the gap between shots early or late
+   * Jitter, so the stream doesn't repeat on a visible beat: each shot leaves up to half of streamJitter of the gap between shots early or late
    * (at most 0.9), and each shard's lane direction is nudged up to streamArcJitter turns either way. Both from a hash
    * of the shot's number, so the same every run.
    */
@@ -246,7 +233,7 @@ export const SHAPES = {
   streamShuffle: 1,
   novaRadius: 3, novaPerRune: 0.6,
   placeRange: 9,
-  patchRadius: 2, patchLife: 8, // were 1.6 and 6: the user asked for bigger, longer Place effects (2026-11-11)
+  patchRadius: 2, patchLife: 8,
   /** Each extra rune of a Place patch's lead: steam and the floors it leaves last this share of their life longer. */
   lingerPerRune: 0.2,
   /** Rain (Water Place): it keeps falling this long, plus rainPerRune per extra Water, soaking and dousing whoever is under it. */
@@ -254,21 +241,20 @@ export const SHAPES = {
   delayedBlast: 0.6, // geyser rumble / arcane blast fuse
   swingRange: 1.6, swingHalfAngle: 0.15,
   /** The imbued burst (Weapon cast with elements, no Sigil or Shield): a cone in front of you, a little longer per extra rune. */
-  imbueRange: 2.5, imbuePerRune: 0.6, imbueHalf: 0.17, // per rune was 0.25: the user wanted it to grow like the nova (2026-11-11)
+  imbueRange: 2.5, imbuePerRune: 0.6, imbueHalf: 0.17, // it grows a rune like the nova
   /**
-   * An Earth-led burst is a line, a tremor through the ground (the user, 2026-11-11: "very small radius, longer range"),
-   * whatever else is infused: whoever stands within lineHalf of it (u, plus their own radius) is hit.
+   * An Earth-led burst is a line, a tremor through the ground (narrow and long), whatever else is infused: whoever stands within lineHalf of it (u, plus their own radius) is hit.
    */
   imbueLineRange: 4.5, imbueLinePerRune: 0.9, imbueLineHalf: 0.45,
   /**
    * A Lightning-led burst forks: bolts from the staff to the nearest targets in the cone, each jumping on to one more.
-   * Against the channelled arc it is all up front (the user: more damage at once, a little less rune-efficient, no channel).
+   * Against the channelled arc it is all up front: more damage at once, a little less rune-efficient, no channel.
    */
   forkRange: 4, forkTargets: 3, forkPower: 1.6, forkJump: 0.6,
   /** The burst's power against the ring's. It's 1 because the cone already earns its place: it spares allies beside and behind you. */
   imbuePower: 1,
   /**
-   * The ring is the burst aimed at yourself (the ring merged into the burst, 2026-11-22): a Weapon cast released with the
+   * The ring is the burst aimed at yourself: a Weapon cast released with the
    * cursor within selfAim (u) of you is the element's ring, and a Place there lands on you (Shield's ring, Sigil's orbitals
    * and motes). Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
    * and its half-angle shrinks to farHalf times, smoothly. Power per target stays.
@@ -276,9 +262,9 @@ export const SHAPES = {
   selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 2, imbueFarHalf: 0.3,
   /** A Fire ring's or burst's direct hit, times Fire's table damage (which is set for a spray's per-second rate). */
   fireBlast: 2,
-  /** Ice's ring and burst, so the close cast beats the shards (spell audit, 2026-11-11: it was 16 for its two runes). */
+  /** Ice's ring and burst, so the close cast beats the shards. */
   iceBlast: 2,
-  /** Arcane's one-shot casts (nova, blast, burst): a flat bonus, as its table damage is the beam's per-second rate (the cross-cut, 2026-11-11). */
+  /** Arcane's one-shot casts (nova, blast, burst): a flat bonus, as its table damage is the beam's per-second rate. */
   arcaneBlast: 1.6,
   /** The same for Cold, kept below Fire's: Cold's job is the slow, and it has no burn on top. */
   coldBlast: 1.6,
@@ -332,7 +318,7 @@ export const STRUCT = {
   /** The quick Shield arc (Place, no drag) stands where the cursor is, centred on you: arcLen u long at any distance (so far
    * off it's nearly straight), never nearer than arcMin. A Shield Place pressed within arcZone of you is the arc (or the
    * ring) to the end; pressed further out, a first move within arcRadial (the sine of its angle off straight toward or
-   * away from you: 0.5 is 30°) is the arc, any other a line (the user, 2026-11-22; cast.ts tickSeat). */
+   * away from you: 0.5 is 30°) is the arc, any other a line (cast.ts tickSeat). */
   arcLen: 3.9, arcMin: 1.5, arcZone: 3, arcRadial: 0.5, arcSegs: 5, ringRadius: 1.5, ringSegs: 8, drawnSeg: 1.2,
   /** Rock walls stand this long (s), plus rockLifePerEarth per extra Earth, crumbling over the last rockCrumble s. */
   rockLife: 25, rockLifePerEarth: 5, rockCrumble: 3,
@@ -340,17 +326,17 @@ export const STRUCT = {
    * (spikeScale of its payload each half second). Fire melts it: iceMelt times the damage. */
   iceHp: 70, iceHpPerRune: 25, iceLife: 15, iceLifePerRune: 3, iceMeltAway: 2, spikeScale: 0.6, iceMelt: 2.5,
   /** The Spike aura (Sigil + Ice on yourself): each half second, an Ice hit at this scale per Ice rune on enemies close by. */
-  spikeAura: 0.2, // was 0.4, twice the Fire aura's damage (spell audit, 2026-11-11)
+  spikeAura: 0.2,
   wallThickness: 0.25,
   /** Enemies path through a barrier as if it were this many units of extra walking a cell (nav.ts), so a pack breaks through when going round is longer. */
   barrierDetour: 4,
-  /** A coated force field bites the enemies pressing on it or battering it with its elements, each half second, at this scale (the old curtain's 0.4: on the strong side, the user likes defence strong). */
+  /** A coated force field bites the enemies pressing on it or battering it with its elements, each half second, at this scale (on the strong side: defensive spells are strong). */
   fieldBite: 0.5,
   waveSpeed: 7, waveRange: 6, waveHalf: 1.6, waveHalfPerRune: 0.4, shove: 8,
   /** Model A: energy structures drain the Shield pool; at the reserve floor the oldest breaks. */
   idleDrain: 0.03, wardDrainMult: 2, absorbPerHp: 0.01, reserve: 0.5,
   /**
-   * Wards (spell audit, 2026-11-11, the user: "the shield rune should be a battery that can wear out if overloaded"). An
+   * Wards (the Shield rune is a battery that can wear out if overloaded). An
    * elemental ward gives wardPerRune resistance points a rune of each element, on the guards' and the imbue's hyperbolic
    * scale and added to them (1 / 2 / 3 runes: 40 / 57 / 67 % less), and never decays. It has no HP of its own: what it
    * absorbs drains its caster's Shield pool, wardAbsorb a point, on top of the idle drain, and at the reserve floor it
@@ -360,7 +346,7 @@ export const STRUCT = {
   turretInterval: 1.0, turretRange: 8,
   /** A turret shot costs this share of its payload's runes, and fires uncharged, as your tap cast does. */
   turretShotCost: 0.5,
-  /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). 0.13 keeps the pace they had under the flat 0.22/s regen (60% of it). */
+  /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). */
   turretShare: 0.13,
   glyphArm: 0.8, glyphRadius: 0.8,
   /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Sigil rune it binds until then. */
@@ -368,16 +354,16 @@ export const STRUCT = {
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 1.6 u, so a foe is struck as it closes to about 3 u of you, not when it walks into the orb. */
   orbitRadius: 1.3, orbitSpeed: 0.5, orbitStrike: 1.6,
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and binds one Sigil rune. */
-  orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could (8 let the quiet before a wave bank twice a full cast)
+  orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   /** The lens: its radius; what passes through it is multiplied by lensMult, and a shot through it grows lensGrow times wider. */
   lensRadius: 0.9, lensMult: 1.5, lensGrow: 1.3,
   auraTime: 12, auraRadius: 2.5,
-  /** Regeneration (Sigil + Life on yourself): health each half second a Life rune (4 a second; was 6). */
+  /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
   regenAura: 2, hasteMult: 1.4, glassMult: 1.3,
   weaponUses: 30, motes: 3, moteRefund: 0.5,
   /** The Double: its health, its power and rune share per repeat, and how much more enemies want it. */
   doubleHp: 60, doubleShare: 0.5, doubleTaunt: 6,
-  /** Blink goes to the cursor, up to this far (the user: start generous, nerf from there). */
+  /** Blink goes to the cursor, up to this far. */
   blinkRange: 30,
   /** A Shield + elements Blink leaves the elements' Area spell where you stood, at this share of its power (the blink is the rest of its worth). */
   partingPower: 0.8,
@@ -386,9 +372,8 @@ export const STRUCT = {
 };
 
 /**
- * Weapons and guards, round 2 (docs/explorations/2026-11-05-guards.md): the weapon-specific Heavies
- * and Specials, the Arcane wand, and the eight guards' Defend, Retreat and passives. Built on the
- * doc's recommendations, revised by the user's round-2 ratings. Distances in world units.
+ * Weapons and guards (docs/explorations/2026-11-05-guards.md): the weapon-specific Heavies and
+ * Specials, the Arcane wand, and the guards' Defend, Retreat and passives. Distances in world units.
  */
 export const ARMS = {
   /** Your hands (hands.ts): a Heavy's power and reach against a Strike, a Sweep's power, the Retreat hop without a guard. */
@@ -400,14 +385,14 @@ export const ARMS = {
    * multiple of the weapon's (STRUCT.reach). The hands heal, so they deal no physical hit.
    */
   blowDmg: { staff: 4, water: 5, life: 0, cold: 4, lightning: 3, fire: 2, earth: 2 }, // the maul's Earth is already the weight: 2 on top of its 11
+  /** The share of a Strike's or Sweep's recovery that's committed: after it, a spell or a Retreat may cut the rest short (responsiveness over a full follow-through); another Strike still waits. */
+  strikeCommit: 0.4,
   /**
    * Strike rhythm (s): the recovery after a Strike or a Sweep with each weapon, drawn as the weapon's
    * follow-through (pillar 4: a visible rhythm, not a hidden cooldown). It keeps a spammed Strike near
    * half the DPS of the same element's committed spell (docs/explorations/2026-11-05-weapon-dps.md):
    * a weapon is the cheap, always-ready option, not the strongest. Light weapons recover fast, the maul slowly.
    */
-  /** The share of a Strike's or Sweep's recovery that's committed: after it, a spell or a Retreat may cut the rest short (the user, 2026-11-20: "Responsiveness and fluidity is more important"); another Strike still waits. */
-  strikeCommit: 0.4,
   strikeRecovery: { staff: 0.6, water: 0.65, life: 0.35, cold: 0.9, lightning: 0.9, fire: 0.8, earth: 1.4, arcane: 0.62, ice: 0.45 }, // the bow nocks fastest
   blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9 },
   blowHalf: { staff: 0.15, water: 0.11, life: 0.12, cold: 0.07, lightning: 0.1, fire: 0.15, earth: 0.15 },
@@ -434,13 +419,13 @@ export const ARMS = {
   /** Arcane wand: the Strike bolt's power; Siphon (held Special, rooted) multiplies your rune regen, for siphonUses a second. */
   boltScale: 0.3, siphonMult: 4, siphonUses: 1,
   /** Ice bow: the Strike icicle's power, speed (u/s, the wand's bolt flies 14) and life (s); the Heavy's lance, one big
-   * icicle that pierces everyone in its line (the user, 2026-11-22, issue #8: a fan of three was just three clicks),
+   * icicle that pierces everyone in its line,
    * lanceScale at a full draw (0.6 of it untouched), lanceRadius u wide at a full draw, flying lanceLife s; the
    * Special's splinter shot. */
   arrowScale: 0.45, arrowSpeed: 22, arrowLife: 0.8, lanceScale: 1.5, lanceRadius: 0.35, lanceLife: 1.1, splinterScale: 0.8,
   /** Mend (Healing hands' held Special): heals allies within auraRange (not you) auraHeal hp/s, auraUses a second; you walk at auraWalk. */
   auraRange: 3.5, auraHeal: 7, auraUses: 1, auraWalk: 0.5,
-  /** Carrying a guard, or a weapon, costs this much walking speed each (the user: carrying should slow you a little). */
+  /** Carrying a guard, or a weapon, costs this much walking speed each. */
   carryWalk: 0.95,
   // ---- Guards ----
   /** Retreat and Defend share this fixed recovery after a Retreat (pillar 4: a rhythm, not a hidden cooldown). */
@@ -509,9 +494,7 @@ export const ARMS = {
   specialRune: 0.25, siphonFocus: 1,
   /**
    * The imbue: each non-Life rune in a heal adds blessRate resistance (times the hit's scale: a second of a heal channel
-   * adds it once) to its guard's strengths, and it decays blessDecay of itself a second (half-life ~7 s: it lingers).
-   * Measured (tools/probe-imbue.txt): against 10 damage a second, one Fire in a ring beats a second Life from about 40 %
-   * fire damage up, and is worth ~2.7 Life runes against all-fire; under heavy pressure from ~25 %, light from ~65 %.
+   * adds it once) to its guard's strengths, and it decays blessDecay of itself a second (it lingers).
    */
   blessRate: 0.75, blessDecay: 0.1,
   /** ...and fades by this much flat a second as well, so it ends (about 20 s after a strong heal) without a floor. */

@@ -20,7 +20,6 @@ import { expect, it } from 'vitest';
 import { ringBtn } from './ring';
 import { rules, type Element } from '@wizard-sim/rules';
 import { BTN, KIND, N_EL, NO_INPUT, RHYTHM, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../packages/sim/src';
-import { scaleLine, spellNumbers } from '../packages/client/src/help-model';
 
 type Cast = 'force' | 'area' | 'place';
 const CASTS: Cast[] = ['force', 'area', 'place'];
@@ -87,13 +86,11 @@ function build(presses: Element[]): Element[] | null {
 interface Step {
   n: number; title: string; shape: string; value: number; crowd: number; runes: number; seconds: number;
   perRune: number; perSecond: number; gain: number | null;
-  /** From the help panel (spellNumbers, scaleLine): the reach it states, and what it says the next rune adds. */
-  reach: number | null; help: string;
 }
 
 /**
  * Damage, or healing for Life. Water deals neither and the dummies are fixed bodies (knockback can't
- * show), so its ladder is read from the reach column; its second-rune table shows what a mix adds.
+ * show), so its ladder shows nothing; its second-rune table shows what a mix adds.
  */
 const valueOf = (heals: boolean, r: Run) => (heals ? r.heal : r.damage);
 
@@ -107,11 +104,9 @@ function ladder(form: Element, cast: Cast) {
     const one = run(q, cast, 1);
     const crowd = spec.heal ? null : run(q, cast, 5);
     const value = valueOf(spec.heal, one);
-    const reach = spellNumbers(q, cast, spec).metrics.find((m) => m.key === 'reach');
     steps.push({
       n, title: spec.title, shape: spec.shape, value: r1(value), crowd: r1(crowd ? crowd.damage : 0), runes: r2(one.runes), seconds: r2(one.seconds),
       perRune: r1(value / Math.max(0.5, one.runes)), perSecond: r1(value / Math.max(0.1, one.seconds)), gain: n === 1 || last <= 0 ? null : r2(value / last),
-      reach: reach ? r1(reach.v) : null, help: scaleLine(q, cast),
     });
     last = value;
   }

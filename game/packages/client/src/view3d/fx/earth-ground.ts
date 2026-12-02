@@ -1,10 +1,9 @@
 /**
  * Earth moving the ground itself: the Earthquake (the Area on yourself), the Stone burst (Shift+LMB: a tremor in a
  * straight line), the Geyser (the Place: the ground warns, then erupts) and Bruise (Earth on yourself: it hits you like a
- * thrown rock). Take 2 (round earth-3), built to the user's picks on Codex's sheets (docs/reference/spell-concepts/earth/
+ * thrown rock). Built to Codex's sheets (docs/reference/spell-concepts/earth/
  * earth-quake-1.jpg, earth-geyser-1.jpg, earth-line-bruise-1.jpg): the quake's rolling heave (1), the geyser's bulge and
- * column (1 and 3), the burst's rising spines (2: "itll work better on more surfaces and with more elements"), Bruise's
- * stone fist (4: "lets not overthink the bruise"). Every sheet broke the floor as floor-coloured paving with dark earth in
+ * column (1 and 3), the burst's rising spines (2), Bruise's stone fist (4). Every sheet broke the floor as floor-coloured paving with dark earth in
  * its seams and sandy dust, so that's what this draws; the stone that's conjured (spines, the fist, thrown rocks) is the
  * Rock's own toon stone.
  *
@@ -106,7 +105,7 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
 }`;
 
 /**
- * The quake's kicked-up dust (the user, 2026-11-29: "There should be some dust that gets kicked up too"): a low veil over
+ * The quake's kicked-up dust: a low veil over
  * the broken ground, each point billowing up from the floor as the crest passes it (the crest's own timing, frontAt
  * inverted), lumpy with noise, thinning into wisps and settling as it ages.
  */
@@ -140,8 +139,7 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
 }`;
 
 /**
- * The geyser's eruption: a billow of dust (the user, 2026-11-29, on the first column, a see-through funnel: "looks bad. If
- * you make a better one you can replace that"). A lumpy ball, its surface pushed out in cauliflower lobes by noise,
+ * The geyser's eruption: a billow of dust, not a see-through funnel. A lumpy ball, its surface pushed out in cauliflower lobes by noise,
  * thrown up (and out by uOff) fast and slowing, swelling as it goes, sinking a little at the end, eroding into wisps;
  * three of them per eruption, a tall one in the middle and two lower to the sides.
  */

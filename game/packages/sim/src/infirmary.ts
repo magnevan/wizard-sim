@@ -3,8 +3,8 @@
  * outside the academy's main gate on the battery road, where the wounded wait under tents round a well choked by vines.
  *
  *   ARRIVE   you come in with no runes; the well and the glyph lines it feeds are choked and dark
- *   CUT      vine knots round the well's cage and along the first stretch of each line: blows cut them (the blade; the
- *            user agreed 2026-11-29). A knot's thorns scratch whoever hits it, lightly at the well, harder on the lines.
+ *   CUT      vine knots round the well's cage and along the first stretch of each line: blows cut them (the blade).
+ *            A knot's thorns scratch whoever hits it, lightly at the well, harder on the lines.
  *   LIFE     the well's last knot frees it: it relights faintly and Life spills into everyone (the party learns Life,
  *            CAMPAIGN.life runes, and carries it on to the battery). Your first cast: heal yourself.
  *   RELIGHT  each line relights once the well is free and its own knots are cut (the client draws it: vineLevel).
@@ -13,8 +13,6 @@
  * `well`, or a glyph line's scene id without its `glyph-` (the client's overgrowth and glyph ids are the scene ids).
  * Everything is state in w.inf and runs inside step(), so it rolls back and replays like the rest. Nobody dies here: no
  * encounter runs, so a wizard at 0 hp gets up whole (effects.ts tickHealth).
- *
- * Still to come (tasks on the review page): the wounded on the cots, the nurses, the soft block on the road out.
  */
 import { ARCH } from './archetypes';
 import { CAMPAIGN } from './config';
@@ -30,7 +28,7 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, unlock, type Infirmary, type World } f
 export const infirmaryLeaveTo = gatesLeaveTo([['gate-court', 'court'], ['gate-battery', 'battery']]);
 
 export const INF = {
-  /** A knot's hp: three bare-staff Strikes (HANDS.blowDmg.staff 4), two Heavies. */
+  /** A knot's hp: three bare-staff Strikes (ARMS.blowDmg.staff), two Heavies. */
   knotHp: 12,
   knotR: 0.45,
   /** What a knot's thorns do to whoever hits it: a scratch at the well (no Life yet to heal it), more on the lines. */

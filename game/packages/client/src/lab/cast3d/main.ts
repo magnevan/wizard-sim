@@ -117,7 +117,7 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // the same places, in the spells' reach, so the two labs compare like for like
   crowd: { gob: PIXEL_SCENES.crowd.enemies!.map((e) => [e.at[0] + AT[0] - PIXEL_SCENES.crowd.wizards[0].at[0], e.at[1], ARCH[e.arch]] as [number, number, number]), hold: true },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
-  // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist (the user: "more distance")
+  // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist
   far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },
   attack: { gob: [[-2.4, 1.3, ARCH.swarmer], [-4.6, -3.4, ARCH.brute], [0.6, -1.8, ARCH.grabber]], hold: false },
 };
@@ -193,9 +193,8 @@ async function setFloor(name: string): Promise<void> {
   if (floorNow !== name) return;
   floorMat.map = t; floorMat.color.setHex(0xffffff); floorMat.needsUpdate = true;
 }
-// the light (?mood=, the Studio's Mood row): day as the kit lights it, or dusk or night, to judge effects in the dark
-// (the user: "make the studio also allow you to set the time of day, so we can test night scene"). Lab only: the 3D
-// game has no time of day yet. Moves the stage's sun, sky light, environment, background and exposure.
+// the light (?mood=, the Studio's Mood row): day as the kit lights it, or dusk or night, to judge effects in the dark.
+// Lab only: the 3D game has no time of day yet. Moves the stage's sun, sky light, environment, background and exposure.
 const hemi = scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight) ?? null;
 interface Mood3D { sun: number; sunCol: number; sunPos: [number, number, number]; sky: number; ground: number; hemi: number; env: number; bg: number; exposure: number }
 const DAY_POS: [number, number, number] = [sun.position.x, sun.position.y, sun.position.z];
@@ -260,8 +259,8 @@ let sweepFrom = 0;
 function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   // Lab only (never the sim's rules): a held channel past its free 2.5 s pays upkeep from each rune's pool and ends when
   // one runs dry (sim cast.ts, RHYTHM.naturalChannel/upkeep); 5 Ice empties Water's and Cold's 5-rune pools at the cast,
-  // so its stream stopped at 2.5 s. Topping the caster's runes up while it channels lets the Studio show a steady
-  // stream at any rune count (the user, on ice-2: "Hold forever with 5 ice seems to stop").
+  // so its stream would stop at 2.5 s. Topping the caster's runes up while it channels lets the Studio show a steady
+  // stream at any rune count (round ice-2).
   if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   step(w, inputs(w, k, d, walkFrom));
   if (UNDYING || BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];

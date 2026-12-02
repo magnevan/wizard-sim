@@ -1,5 +1,5 @@
 /**
- * Conjured guards (docs/explorations/2026-11-05-guards.md, revised by the user's round-2 ratings in
+ * Conjured guards (docs/explorations/2026-11-05-guards.md, and its round 2,
  * 2026-11-05-guards-round-2.md). A guard is Shield + a lead element, conjured once; it lasts until its
  * HP runs out. It owns two gestures and two always-on traits:
  *
@@ -23,7 +23,7 @@
  *                                                                               Searing: melee attackers that hit you catch fire
  *   Rime kite (S+C)        chills melee attackers / freezes them  Ice slide     Skater: glides on ice
  *   Spike kite (S+Ice)     stops melee and stabs / a spike burst  Spike step    Bristling: melee attackers that hit you are stabbed
- *                          and caltrops in front                  (caltrops)    (the defensive one of the two that hurt; 2026-11-17)
+ *                          and caltrops in front                  (caltrops)    (the defensive one of the two that hurt)
  *   Spark ring (S+L)       weakest / chain discharge              Blink         Grounded: chain lightning skips you
  *   Tide shield (S+W)      shoves and soaks / a shoving wave      Surge         Quenched: can't burn
  *   Prism (S+A)            stores what it blocks as charge /      Phase         Clear: allies' beams and sprays don't hurt you
@@ -133,7 +133,7 @@ export function taken(w: World, t: number, col: number): number {
 }
 
 /**
- * The imbue (spell audit, 2026-11-11): a heal carrying elements besides Life builds up resistance in whoever it heals,
+ * The imbue: a heal carrying elements besides Life builds up resistance in whoever it heals,
  * like frost builds chill, and it decays (tickStatuses). Each other element's rune adds blessRate x the hit's scale to
  * its guard's strengths, weighted by the row (its strongest column in full, the others by their share of it; never its
  * weaknesses: Life preserves). Resistance is hyperbolic (taken), so there's no cap, but the decay is proportional, so a
@@ -227,7 +227,7 @@ export const clear = (w: World, i: number): boolean => i < MAX_SEATS && hasPassi
 export const phased = (w: World, i: number): boolean => i < MAX_SEATS && ((guardOf(w, i) === GUARD.prism && w.seats.retreatT[i] > 0) || w.seats.dashT[i] > 0);
 /**
  * The two-handed weapons, the ice bow and the earth maul: while one is out a carried guard rides on the back, keeping its
- * passive and its Retreat but not its block (decisions 2026-11-20, "Two-handed weapons").
+ * passive and its Retreat but not its block (docs/explorations/2026-11-20-weapon-motion-flow.md).
  */
 export const twoHanded = (weapon: number): boolean => weapon === EL.ice || weapon === EL.earth;
 export const blocking = (w: World, i: number): boolean => guardOf(w, i) !== 0 && w.seats.guardT[i] > 0;
@@ -441,8 +441,8 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
 }
 
 /**
- * The two guards that hurt whoever lands a melee blow on you, from any side, blocking or not (the user, 2026-11-17:
- * Fire the damage-heavy one, Ice the defensive one): Searing (Ember) sets the attacker alight; Bristling (Spike kite)
+ * The two guards that hurt whoever lands a melee blow on you, from any side, blocking or not
+ * (Fire the damage-heavy one, Ice the defensive one): Searing (Ember) sets the attacker alight; Bristling (Spike kite)
  * stabs it. A mixed-in Fire or Ice brings its passive, as every passive does.
  */
 function passiveBite(w: World, t: number, src: number, foe: boolean, dx: number, dy: number): void {

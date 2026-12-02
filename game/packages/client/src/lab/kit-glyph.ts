@@ -1,8 +1,7 @@
 /**
  * Glyph paths for the kit renderer (kit-render.ts): the compiler's `glyph.run` (tools/kit/compile.py, from a scene's
  * `glyph` object), drawn to size along its route, never a model. Lines of runes carved flush into the ground that carry
- * a well's power, as the battery's were in the pixel era (art/glyph-path.ts, feed-lines.ts; the user on the infirmary,
- * 2026-11-27: "rune carvings on the ground", "it should look like you can walk over it"; the look:
+ * a well's power, carvings you can walk over (docs/campaign/01-opening/infirmary-read.md; the look:
  * tools/infirmary-review/img/purif-2.jpg):
  * - a groove in the floor, its edges carved darker, two thin lines of light inside it and runes between them (the
  *   Codex-painted Life runes, textures/glyph-runes.png, sixteen in a 4 x 4 sheet, white on black, tinted here);
@@ -50,8 +49,6 @@ export function setGlyphState(id: string, state: GlyphState | number, fade = GLY
   if (fade <= 0) LEVEL[i] = TARGET[i];
   return true;
 }
-/** A run's brightness now (0 to 1), or undefined. */
-export const glyphLevel = (id: string): number | undefined => { const i = IDS.get(id); return i === undefined ? undefined : LEVEL[i]; };
 /** Advance the glyphs to time t (seconds): the pulse, and each run's brightness toward its target. Called by spinKit. */
 export function stepGlyphs(t: number) {
   U.uTime.value = t;

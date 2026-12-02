@@ -1,8 +1,8 @@
 /**
- * The Arena's wave director, ported from the skeleton (rooms/waves.ts). Pillar 7: downtime is
- * for preparing, so every wave is announced.
+ * The wave director (Survive's, and the Sanctum's when the dev panel starts waves), ported from the
+ * skeleton (rooms/waves.ts). Pillar 7: downtime is for preparing, so every wave is announced.
  *
- *   LULL      portals open at the arena's edge, as far from the wizards as possible, each with
+ *   LULL      portals open at the room's edge, as far from the wizards as possible, each with
  *             its archetype, count and a countdown (8 s before the first wave, 10 s after).
  *   WAVE      the portals spill one enemy every 0.45 s. Downed wizards are out until it ends;
  *             if everyone is down, the wave is wiped and retried after a lull.
@@ -13,7 +13,7 @@ import { ARCH } from './archetypes';
 import { T } from './config';
 import { len } from './geom';
 import type { RoomDef } from './room';
-import { EV, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, ROOMS, type World } from './world';
+import { EV, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, type World } from './world';
 import { spawnEnemy } from './spawn';
 
 const WAVES: readonly (readonly [number, number])[][] = [
@@ -27,11 +27,21 @@ const WAVES: readonly (readonly [number, number])[][] = [
 export const WAVE_TIMES = { firstLull: 8, lull: 10, breather: 3, spawnEvery: 0.45 };
 
 /**
- * Candidate portal spots, in a fixed order: the room's Portal entities (the Arena's ring round the
- * edge, from game/content/maps). A room with none (the Sanctum, when the tuning panel starts waves)
- * borrows the Arena's.
+ * Where a room with no Portal entities (the Sanctum or practice, when the dev panel starts waves)
+ * opens its portals: a ring round the edge of a 24 x 16 floor. Change a digit and every wave run's hash trail moves.
+ * why: code/2026-11-30-default-wave-portals
  */
-const spotsOf = (w: World): RoomDef['portals'] => (w.def.portals.length ? w.def.portals : ROOMS.arena.portals);
+const DEFAULT_PORTALS: RoomDef['portals'] = [
+  [-10.083333333333334, -7.2], [-10.083333333333334, 7.2], [-8.25, -7.2], [-8.25, 7.2], [-6.416666666666666, -7.2], [-6.416666666666666, 7.2],
+  [-4.583333333333333, -7.2], [-4.583333333333333, 7.2], [-2.75, -7.2], [-2.75, 7.2], [-0.9166666666666679, -7.2], [-0.9166666666666679, 7.2],
+  [0.9166666666666661, -7.2], [0.9166666666666661, 7.2], [2.75, -7.2], [2.75, 7.2], [4.583333333333334, -7.2], [4.583333333333334, 7.2],
+  [6.416666666666664, -7.2], [6.416666666666664, 7.2], [8.25, -7.2], [8.25, 7.2], [10.083333333333336, -7.2], [10.083333333333336, 7.2],
+  [-11.2, -5.833333333333334], [11.2, -5.833333333333334], [-11.2, -3.5], [11.2, -3.5], [-11.2, -1.166666666666666], [11.2, -1.166666666666666],
+  [-11.2, 1.1666666666666679], [11.2, 1.1666666666666679], [-11.2, 3.5], [11.2, 3.5], [-11.2, 5.833333333333332], [11.2, 5.833333333333332],
+];
+
+/** Candidate portal spots, in a fixed order: the room's Portal entities, or DEFAULT_PORTALS when it has none. */
+const spotsOf = (w: World): RoomDef['portals'] => (w.def.portals.length ? w.def.portals : DEFAULT_PORTALS);
 
 export function wavePlan(n: number): { groups: [number, number][]; loop: number } {
   const i = Math.max(0, n - 1), loop = Math.floor(i / WAVES.length);

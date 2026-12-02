@@ -16,9 +16,7 @@
      "seconds": 2.93,
      "perRune": 42.2,
      "perSecond": 14.4,
-     "gain": null,
-     "reach": 6,
-     "help": "+1 FIRE: DMG ×1.41, RANGE +0.8U, WIDTH +24%, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -30,9 +28,7 @@
      "seconds": 2.95,
      "perRune": 28.9,
      "perSecond": 19.6,
-     "gain": 1.37,
-     "reach": 6.8,
-     "help": "+1 FIRE: DMG ×1.22, RANGE +0.8U, WIDTH +26%, WIND-UP +0.03S"
+     "gain": 1.37
     },
     {
      "n": 3,
@@ -44,9 +40,7 @@
      "seconds": 2.97,
      "perRune": 23,
      "perSecond": 23.2,
-     "gain": 1.19,
-     "reach": 7.5,
-     "help": "+1 FIRE: DMG ×1.15, RANGE +0.8U, WIDTH +29%, WIND-UP +0.03S"
+     "gain": 1.19
     },
     {
      "n": 4,
@@ -58,9 +52,7 @@
      "seconds": 2.98,
      "perRune": 19.5,
      "perSecond": 26.1,
-     "gain": 1.13,
-     "reach": 8.3,
-     "help": "+1 FIRE: DMG ×1.12, RANGE +0.8U, WIDTH +31%, WIND-UP +0.03S"
+     "gain": 1.13
     },
     {
      "n": 5,
@@ -72,9 +64,7 @@
      "seconds": 3,
      "perRune": 17.1,
      "perSecond": 28.5,
-     "gain": 1.1,
-     "reach": 9,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.1
     }
    ]
   },
@@ -93,9 +83,7 @@
      "seconds": 0.4,
      "perRune": 34,
      "perSecond": 85,
-     "gain": null,
-     "reach": 3,
-     "help": "+1 FIRE: DMG ×1.41, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -107,9 +95,7 @@
      "seconds": 0.43,
      "perRune": 27.5,
      "perSecond": 126.9,
-     "gain": 1.62,
-     "reach": 3.6,
-     "help": "+1 FIRE: DMG ×1.22, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.62
     },
     {
      "n": 3,
@@ -121,9 +107,7 @@
      "seconds": 0.48,
      "perRune": 25.3,
      "perSecond": 157.2,
-     "gain": 1.38,
-     "reach": 4.2,
-     "help": "+1 FIRE: DMG ×1.15, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.38
     },
     {
      "n": 4,
@@ -135,9 +119,7 @@
      "seconds": 0.53,
      "perRune": 24.2,
      "perSecond": 181.9,
-     "gain": 1.28,
-     "reach": 4.8,
-     "help": "+1 FIRE: DMG ×1.12, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.28
     },
     {
      "n": 5,
@@ -149,9 +131,7 @@
      "seconds": 0.58,
      "perRune": 23.6,
      "perSecond": 202.3,
-     "gain": 1.22,
-     "reach": 5.4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.22
     }
    ]
   },
@@ -170,9 +150,7 @@
      "seconds": 0.87,
      "perRune": 55.1,
      "perSecond": 63.6,
-     "gain": null,
-     "reach": 2,
-     "help": "+1 FIRE: DMG ×1.41, RADIUS +0.4U, LASTS +2.4S, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -184,9 +162,7 @@
      "seconds": 0.9,
      "perRune": 51,
      "perSecond": 113.4,
-     "gain": 1.85,
-     "reach": 2.4,
-     "help": "+1 FIRE: DMG ×1.22, RADIUS +0.4U, LASTS +2.4S, WIND-UP +0.03S"
+     "gain": 1.85
     },
     {
      "n": 3,
@@ -198,9 +174,7 @@
      "seconds": 0.95,
      "perRune": 49.3,
      "perSecond": 155.7,
-     "gain": 1.45,
-     "reach": 2.8,
-     "help": "+1 FIRE: DMG ×1.15, RADIUS +0.4U, LASTS +2.4S, WIND-UP +0.03S"
+     "gain": 1.45
     },
     {
      "n": 4,
@@ -212,9 +186,7 @@
      "seconds": 1,
      "perRune": 48.3,
      "perSecond": 193,
-     "gain": 1.31,
-     "reach": 3.2,
-     "help": "+1 FIRE: DMG ×1.12, RADIUS +0.4U, LASTS +2.4S, WIND-UP +0.03S"
+     "gain": 1.31
     },
     {
      "n": 5,
@@ -226,9 +198,7 @@
      "seconds": 1.05,
      "perRune": 47.5,
      "perSecond": 226.4,
-     "gain": 1.23,
-     "reach": 3.6,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.23
     }
    ]
   },
@@ -247,9 +217,7 @@
      "seconds": 2.93,
      "perRune": 12.8,
      "perSecond": 4.3,
-     "gain": null,
-     "reach": 6,
-     "help": "+1 COLD: DMG ×1.41, FROST +8, RANGE +0.8U, WIDTH +24%, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -261,9 +229,7 @@
      "seconds": 2.95,
      "perRune": 9,
      "perSecond": 6.1,
-     "gain": 1.4,
-     "reach": 6.8,
-     "help": "+1 COLD: DMG ×1.22, FROST +8, RANGE +0.8U, WIDTH +26%, WIND-UP +0.03S"
+     "gain": 1.4
     },
     {
      "n": 3,
@@ -275,9 +241,7 @@
      "seconds": 2.97,
      "perRune": 7.2,
      "perSecond": 7.3,
-     "gain": 1.21,
-     "reach": 7.5,
-     "help": "+1 COLD: DMG ×1.15, FROST +8, RANGE +0.8U, WIDTH +29%, WIND-UP +0.03S"
+     "gain": 1.21
     },
     {
      "n": 4,
@@ -289,9 +253,7 @@
      "seconds": 2.98,
      "perRune": 6.2,
      "perSecond": 8.3,
-     "gain": 1.14,
-     "reach": 8.3,
-     "help": "+1 COLD: DMG ×1.12, FROST +8, RANGE +0.8U, WIDTH +31%, WIND-UP +0.03S"
+     "gain": 1.14
     },
     {
      "n": 5,
@@ -303,9 +265,7 @@
      "seconds": 3,
      "perRune": 5.4,
      "perSecond": 9.1,
-     "gain": 1.1,
-     "reach": 9,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.1
     }
    ]
   },
@@ -324,9 +284,7 @@
      "seconds": 0.4,
      "perRune": 8,
      "perSecond": 20,
-     "gain": null,
-     "reach": 3,
-     "help": "+1 COLD: DMG ×1.41, FROST +8, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -338,9 +296,7 @@
      "seconds": 0.43,
      "perRune": 6.8,
      "perSecond": 31.4,
-     "gain": 1.7,
-     "reach": 3.6,
-     "help": "+1 COLD: DMG ×1.22, FROST +8, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -352,9 +308,7 @@
      "seconds": 0.48,
      "perRune": 6.4,
      "perSecond": 39.7,
-     "gain": 1.41,
-     "reach": 4.2,
-     "help": "+1 COLD: DMG ×1.15, FROST +8, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -366,9 +320,7 @@
      "seconds": 0.53,
      "perRune": 6.2,
      "perSecond": 46.5,
-     "gain": 1.29,
-     "reach": 4.8,
-     "help": "+1 COLD: DMG ×1.12, FROST +8, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -380,9 +332,7 @@
      "seconds": 0.58,
      "perRune": 6.1,
      "perSecond": 52.1,
-     "gain": 1.23,
-     "reach": 5.4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.23
     }
    ]
   },
@@ -401,9 +351,7 @@
      "seconds": 0.87,
      "perRune": 22.5,
      "perSecond": 26,
-     "gain": null,
-     "reach": 2,
-     "help": "+1 COLD: DMG ×1.41, FROST +8, RADIUS +0.4U, LASTS +3.2S, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -415,9 +363,7 @@
      "seconds": 0.9,
      "perRune": 18.6,
      "perSecond": 41.2,
-     "gain": 1.65,
-     "reach": 2.4,
-     "help": "+1 COLD: DMG ×1.22, FROST +8, RADIUS +0.4U, LASTS +3.2S, WIND-UP +0.03S"
+     "gain": 1.65
     },
     {
      "n": 3,
@@ -429,9 +375,7 @@
      "seconds": 0.95,
      "perRune": 17.3,
      "perSecond": 54.7,
-     "gain": 1.4,
-     "reach": 2.8,
-     "help": "+1 COLD: DMG ×1.15, FROST +8, RADIUS +0.4U, LASTS +3.2S, WIND-UP +0.03S"
+     "gain": 1.4
     },
     {
      "n": 4,
@@ -443,9 +387,7 @@
      "seconds": 1,
      "perRune": 16.9,
      "perSecond": 67.5,
-     "gain": 1.3,
-     "reach": 3.2,
-     "help": "+1 COLD: DMG ×1.12, FROST +8, RADIUS +0.4U, LASTS +3.2S, WIND-UP +0.03S"
+     "gain": 1.3
     },
     {
      "n": 5,
@@ -457,9 +399,7 @@
      "seconds": 1.05,
      "perRune": 16.8,
      "perSecond": 79.9,
-     "gain": 1.24,
-     "reach": 3.6,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.24
     }
    ]
   },
@@ -478,9 +418,7 @@
      "seconds": 2.93,
      "perRune": 7,
      "perSecond": 2.4,
-     "gain": null,
-     "reach": 6,
-     "help": "+1 WATER: DMG ×1.41, PUSH +18U/S A SECOND, RANGE +0.8U, WIDTH +24%, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -492,9 +430,7 @@
      "seconds": 2.95,
      "perRune": 3.1,
      "perSecond": 2.1,
-     "gain": 0.89,
-     "reach": 6.8,
-     "help": "+1 WATER: DMG ×1.22, PUSH +18U/S A SECOND, RANGE +0.8U, WIDTH +26%, WIND-UP +0.03S"
+     "gain": 0.89
     },
     {
      "n": 3,
@@ -506,9 +442,7 @@
      "seconds": 2.97,
      "perRune": 2,
      "perSecond": 2.1,
-     "gain": 0.98,
-     "reach": 7.5,
-     "help": "+1 WATER: DMG ×1.15, PUSH +18U/S A SECOND, RANGE +0.8U, WIDTH +29%, WIND-UP +0.03S"
+     "gain": 0.98
     },
     {
      "n": 4,
@@ -520,9 +454,7 @@
      "seconds": 2.98,
      "perRune": 1.6,
      "perSecond": 2.1,
-     "gain": 1.02,
-     "reach": 8.3,
-     "help": "+1 WATER: DMG ×1.12, PUSH +18U/S A SECOND, RANGE +0.8U, WIDTH +31%, WIND-UP +0.03S"
+     "gain": 1.02
     },
     {
      "n": 5,
@@ -534,9 +466,7 @@
      "seconds": 3,
      "perRune": 1.3,
      "perSecond": 2.1,
-     "gain": 1.02,
-     "reach": 9,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.02
     }
    ]
   },
@@ -555,9 +485,7 @@
      "seconds": 0.4,
      "perRune": 4,
      "perSecond": 10,
-     "gain": null,
-     "reach": 3,
-     "help": "+1 WATER: DMG ×1.41, PUSH +6U/S, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -569,9 +497,7 @@
      "seconds": 0.43,
      "perRune": 2.8,
      "perSecond": 13.1,
-     "gain": 1.41,
-     "reach": 3.6,
-     "help": "+1 WATER: DMG ×1.22, PUSH +6U/S, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 3,
@@ -583,9 +509,7 @@
      "seconds": 0.48,
      "perRune": 2.3,
      "perSecond": 14.3,
-     "gain": 1.22,
-     "reach": 4.2,
-     "help": "+1 WATER: DMG ×1.15, PUSH +6U/S, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.22
     },
     {
      "n": 4,
@@ -597,9 +521,7 @@
      "seconds": 0.53,
      "perRune": 2,
      "perSecond": 15,
-     "gain": 1.15,
-     "reach": 4.8,
-     "help": "+1 WATER: DMG ×1.12, PUSH +6U/S, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.15
     },
     {
      "n": 5,
@@ -611,9 +533,7 @@
      "seconds": 0.58,
      "perRune": 1.8,
      "perSecond": 15.3,
-     "gain": 1.12,
-     "reach": 5.4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.12
     }
    ]
   },
@@ -632,9 +552,7 @@
      "seconds": 0.87,
      "perRune": 2,
      "perSecond": 2.3,
-     "gain": null,
-     "reach": 2,
-     "help": "+1 WATER: DMG ×1.41, RADIUS +0.4U, LASTS +1S, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -646,9 +564,7 @@
      "seconds": 0.9,
      "perRune": 1.4,
      "perSecond": 3.1,
-     "gain": 1.41,
-     "reach": 2.4,
-     "help": "+1 WATER: DMG ×1.22, RADIUS +0.4U, LASTS +1S, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 3,
@@ -660,9 +576,7 @@
      "seconds": 0.95,
      "perRune": 1.2,
      "perSecond": 3.6,
-     "gain": 1.22,
-     "reach": 2.8,
-     "help": "+1 WATER: DMG ×1.15, RADIUS +0.4U, LASTS +1S, WIND-UP +0.03S"
+     "gain": 1.22
     },
     {
      "n": 4,
@@ -674,9 +588,7 @@
      "seconds": 1,
      "perRune": 1,
      "perSecond": 4,
-     "gain": 1.15,
-     "reach": 3.2,
-     "help": "+1 WATER: DMG ×1.12, RADIUS +0.4U, LASTS +1S, WIND-UP +0.03S"
+     "gain": 1.15
     },
     {
      "n": 5,
@@ -688,9 +600,7 @@
      "seconds": 1.05,
      "perRune": 0.9,
      "perSecond": 4.3,
-     "gain": 1.12,
-     "reach": 3.6,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1.12
     }
    ]
   },
@@ -709,9 +619,7 @@
      "seconds": 2.93,
      "perRune": 42,
      "perSecond": 14.3,
-     "gain": null,
-     "reach": 6,
-     "help": "+1 LIGHTNING: DMG ×1.7, STUN CHANCE +17%, JUMPS +1, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -723,9 +631,7 @@
      "seconds": 2.95,
      "perRune": 35.7,
      "perSecond": 24.2,
-     "gain": 1.7,
-     "reach": 6,
-     "help": "+1 LIGHTNING: DMG ×1.41, STUN CHANCE +9%, JUMPS +1, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -737,9 +643,7 @@
      "seconds": 2.97,
      "perRune": 33.6,
      "perSecond": 34,
-     "gain": 1.41,
-     "reach": 6,
-     "help": "+1 LIGHTNING: DMG ×1.29, STUN CHANCE +5%, JUMPS +1, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -751,9 +655,7 @@
      "seconds": 2.98,
      "perRune": 32.5,
      "perSecond": 43.6,
-     "gain": 1.29,
-     "reach": 6,
-     "help": "+1 LIGHTNING: DMG ×1.23, STUN CHANCE +4%, JUMPS +1, WIND-UP +0.03S (A LIGHTNING POOL HOLDS 4)"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -765,9 +667,7 @@
      "seconds": 3,
      "perRune": 26,
      "perSecond": 43.4,
-     "gain": 1,
-     "reach": 6,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -786,9 +686,7 @@
      "seconds": 0.4,
      "perRune": 16,
      "perSecond": 40,
-     "gain": null,
-     "reach": 5,
-     "help": "+1 LIGHTNING: DMG ×1.7, STUN CHANCE +17%, RADIUS +1U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -800,9 +698,7 @@
      "seconds": 0.43,
      "perRune": 13.6,
      "perSecond": 62.8,
-     "gain": 1.7,
-     "reach": 6,
-     "help": "+1 LIGHTNING: DMG ×1.41, STUN CHANCE +9%, RADIUS +1U, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -814,9 +710,7 @@
      "seconds": 0.48,
      "perRune": 12.8,
      "perSecond": 79.4,
-     "gain": 1.41,
-     "reach": 7,
-     "help": "+1 LIGHTNING: DMG ×1.29, STUN CHANCE +5%, RADIUS +1U, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -828,9 +722,7 @@
      "seconds": 0.53,
      "perRune": 12.4,
      "perSecond": 93,
-     "gain": 1.29,
-     "reach": 8,
-     "help": "+1 LIGHTNING: DMG ×1.23, STUN CHANCE +4%, RADIUS +1U, WIND-UP +0.03S (A LIGHTNING POOL HOLDS 4)"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -842,9 +734,7 @@
      "seconds": 0.55,
      "perRune": 9.9,
      "perSecond": 90.2,
-     "gain": 1,
-     "reach": 9,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -863,9 +753,7 @@
      "seconds": 0.87,
      "perRune": 19,
      "perSecond": 21.9,
-     "gain": null,
-     "reach": 0.9,
-     "help": "+1 LIGHTNING: DMG ×1.7, STUN CHANCE +17%, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -877,9 +765,7 @@
      "seconds": 0.9,
      "perRune": 16.2,
      "perSecond": 35.9,
-     "gain": 1.7,
-     "reach": 0.9,
-     "help": "+1 LIGHTNING: DMG ×1.41, STUN CHANCE +9%, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -891,9 +777,7 @@
      "seconds": 0.95,
      "perRune": 15.2,
      "perSecond": 48,
-     "gain": 1.41,
-     "reach": 0.9,
-     "help": "+1 LIGHTNING: DMG ×1.29, STUN CHANCE +5%, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -905,9 +789,7 @@
      "seconds": 1,
      "perRune": 14.7,
      "perSecond": 58.9,
-     "gain": 1.29,
-     "reach": 0.9,
-     "help": "+1 LIGHTNING: DMG ×1.23, STUN CHANCE +4%, WIND-UP +0.03S (A LIGHTNING POOL HOLDS 4)"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -919,9 +801,7 @@
      "seconds": 1.02,
      "perRune": 11.8,
      "perSecond": 57.9,
-     "gain": 1,
-     "reach": 0.9,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -940,9 +820,7 @@
      "seconds": 2.93,
      "perRune": 40.8,
      "perSecond": 13.9,
-     "gain": null,
-     "reach": 30,
-     "help": "+1 ARCANE: DMG ×1.7, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -954,9 +832,7 @@
      "seconds": 5.45,
      "perRune": 68.5,
      "perSecond": 25.1,
-     "gain": 3.36,
-     "reach": 30,
-     "help": "+1 ARCANE: DMG ×1.41, WIND-UP +0.03S"
+     "gain": 3.36
     },
     {
      "n": 3,
@@ -968,9 +844,7 @@
      "seconds": 7.97,
      "perRune": 96,
      "perSecond": 36.2,
-     "gain": 2.1,
-     "reach": 30,
-     "help": "+1 ARCANE: DMG ×1.29, WIND-UP +0.03S"
+     "gain": 2.1
     },
     {
      "n": 4,
@@ -982,9 +856,7 @@
      "seconds": 10.28,
      "perRune": 87,
      "perSecond": 33.8,
-     "gain": 1.21,
-     "reach": 30,
-     "help": "+1 ARCANE: DMG ×1.23, WIND-UP +0.03S (A ARCANE POOL HOLDS 4)"
+     "gain": 1.21
     },
     {
      "n": 5,
@@ -996,9 +868,7 @@
      "seconds": 12.8,
      "perRune": 69.6,
      "perSecond": 27.2,
-     "gain": 1,
-     "reach": 30,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1017,9 +887,7 @@
      "seconds": 0.4,
      "perRune": 33.3,
      "perSecond": 83.2,
-     "gain": null,
-     "reach": 3,
-     "help": "+1 ARCANE: DMG ×1.7, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1031,9 +899,7 @@
      "seconds": 0.43,
      "perRune": 28.3,
      "perSecond": 130.6,
-     "gain": 1.7,
-     "reach": 3.6,
-     "help": "+1 ARCANE: DMG ×1.41, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -1045,9 +911,7 @@
      "seconds": 0.48,
      "perRune": 26.6,
      "perSecond": 165.3,
-     "gain": 1.41,
-     "reach": 4.2,
-     "help": "+1 ARCANE: DMG ×1.29, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -1059,9 +923,7 @@
      "seconds": 0.53,
      "perRune": 25.8,
      "perSecond": 193.4,
-     "gain": 1.29,
-     "reach": 4.8,
-     "help": "+1 ARCANE: DMG ×1.23, RADIUS +0.6U, WIND-UP +0.03S (A ARCANE POOL HOLDS 4)"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -1073,9 +935,7 @@
      "seconds": 0.55,
      "perRune": 20.6,
      "perSecond": 187.6,
-     "gain": 1,
-     "reach": 5.4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1094,9 +954,7 @@
      "seconds": 0.87,
      "perRune": 25.6,
      "perSecond": 29.5,
-     "gain": null,
-     "reach": 2.4,
-     "help": "+1 ARCANE: DMG ×1.7, RADIUS +0.4U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1108,9 +966,7 @@
      "seconds": 0.9,
      "perRune": 21.8,
      "perSecond": 48.4,
-     "gain": 1.7,
-     "reach": 2.8,
-     "help": "+1 ARCANE: DMG ×1.41, RADIUS +0.4U, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -1122,9 +978,7 @@
      "seconds": 0.95,
      "perRune": 20.5,
      "perSecond": 64.7,
-     "gain": 1.41,
-     "reach": 3.2,
-     "help": "+1 ARCANE: DMG ×1.29, RADIUS +0.4U, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -1136,9 +990,7 @@
      "seconds": 1,
      "perRune": 19.8,
      "perSecond": 79.4,
-     "gain": 1.29,
-     "reach": 3.6,
-     "help": "+1 ARCANE: DMG ×1.23, RADIUS +0.4U, WIND-UP +0.03S (A ARCANE POOL HOLDS 4)"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -1150,9 +1002,7 @@
      "seconds": 1.02,
      "perRune": 15.9,
      "perSecond": 78.1,
-     "gain": 1,
-     "reach": 4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1171,9 +1021,7 @@
      "seconds": 1.4,
      "perRune": 28,
      "perSecond": 20,
-     "gain": null,
-     "reach": null,
-     "help": "+1 EARTH: DMG ×2.5, SIZE +0.08U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1185,9 +1033,7 @@
      "seconds": 1.42,
      "perRune": 35,
      "perSecond": 49.4,
-     "gain": 2.5,
-     "reach": null,
-     "help": "+1 EARTH: DMG ×1.73, SIZE +0.08U, WIND-UP +0.03S"
+     "gain": 2.5
     },
     {
      "n": 3,
@@ -1199,9 +1045,7 @@
      "seconds": 1.43,
      "perRune": 39.6,
      "perSecond": 82.9,
-     "gain": 1.7,
-     "reach": null,
-     "help": "+1 EARTH: DMG ×1.48, SIZE +0.08U, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 4,
@@ -1213,9 +1057,7 @@
      "seconds": 1.45,
      "perRune": 43.3,
      "perSecond": 119.5,
-     "gain": 1.46,
-     "reach": null,
-     "help": "+1 EARTH: DMG ×1.36, SIZE +0.08U, WIND-UP +0.03S (A EARTH POOL HOLDS 4)"
+     "gain": 1.46
     },
     {
      "n": 5,
@@ -1227,9 +1069,7 @@
      "seconds": 1.47,
      "perRune": 34.6,
      "perSecond": 118.1,
-     "gain": 1,
-     "reach": null,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1248,9 +1088,7 @@
      "seconds": 0.4,
      "perRune": 36.4,
      "perSecond": 91,
-     "gain": null,
-     "reach": 4,
-     "help": "+1 EARTH: DMG ×2.5, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1262,9 +1100,7 @@
      "seconds": 0.43,
      "perRune": 30.9,
      "perSecond": 142.8,
-     "gain": 1.7,
-     "reach": 4.6,
-     "help": "+1 EARTH: DMG ×1.73, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -1276,9 +1112,7 @@
      "seconds": 0.48,
      "perRune": 29.1,
      "perSecond": 180.7,
-     "gain": 1.41,
-     "reach": 5.2,
-     "help": "+1 EARTH: DMG ×1.48, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -1290,9 +1124,7 @@
      "seconds": 0.53,
      "perRune": 28.2,
      "perSecond": 211.6,
-     "gain": 1.29,
-     "reach": 5.8,
-     "help": "+1 EARTH: DMG ×1.36, RADIUS +0.6U, WIND-UP +0.03S (A EARTH POOL HOLDS 4)"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -1304,9 +1136,7 @@
      "seconds": 0.55,
      "perRune": 22.6,
      "perSecond": 205.2,
-     "gain": 1,
-     "reach": 6.4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1325,9 +1155,7 @@
      "seconds": 0.87,
      "perRune": 32.2,
      "perSecond": 37.2,
-     "gain": null,
-     "reach": 1.3,
-     "help": "+1 EARTH: DMG ×2.5, RADIUS +0.4U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1339,9 +1167,7 @@
      "seconds": 0.9,
      "perRune": 27.4,
      "perSecond": 60.8,
-     "gain": 1.7,
-     "reach": 1.7,
-     "help": "+1 EARTH: DMG ×1.73, RADIUS +0.4U, WIND-UP +0.03S"
+     "gain": 1.7
     },
     {
      "n": 3,
@@ -1353,9 +1179,7 @@
      "seconds": 0.95,
      "perRune": 25.8,
      "perSecond": 81.3,
-     "gain": 1.41,
-     "reach": 2.1,
-     "help": "+1 EARTH: DMG ×1.48, RADIUS +0.4U, WIND-UP +0.03S"
+     "gain": 1.41
     },
     {
      "n": 4,
@@ -1367,9 +1191,7 @@
      "seconds": 1,
      "perRune": 25,
      "perSecond": 99.8,
-     "gain": 1.29,
-     "reach": 2.5,
-     "help": "+1 EARTH: DMG ×1.36, RADIUS +0.4U, WIND-UP +0.03S (A EARTH POOL HOLDS 4)"
+     "gain": 1.29
     },
     {
      "n": 5,
@@ -1381,9 +1203,7 @@
      "seconds": 1.02,
      "perRune": 20,
      "perSecond": 98.2,
-     "gain": 1,
-     "reach": 2.9,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1402,9 +1222,7 @@
      "seconds": 2.93,
      "perRune": 53.6,
      "perSecond": 18.3,
-     "gain": null,
-     "reach": 30,
-     "help": "+1 LIFE: HEAL ×2, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1416,9 +1234,7 @@
      "seconds": 5.45,
      "perRune": 105.7,
      "perSecond": 38.8,
-     "gain": 3.95,
-     "reach": 30,
-     "help": "+1 LIFE: HEAL ×1.5, WIND-UP +0.03S"
+     "gain": 3.95
     },
     {
      "n": 3,
@@ -1430,9 +1246,7 @@
      "seconds": 7.97,
      "perRune": 157.5,
      "perSecond": 59.3,
-     "gain": 2.24,
-     "reach": 30,
-     "help": "+1 LIFE: HEAL ×1.33, WIND-UP +0.03S"
+     "gain": 2.24
     },
     {
      "n": 4,
@@ -1444,9 +1258,7 @@
      "seconds": 10.28,
      "perRune": 147.3,
      "perSecond": 57.3,
-     "gain": 1.25,
-     "reach": 30,
-     "help": "+1 LIFE: HEAL ×1.25, WIND-UP +0.03S (A LIFE POOL HOLDS 4)"
+     "gain": 1.25
     },
     {
      "n": 5,
@@ -1458,9 +1270,7 @@
      "seconds": 12.8,
      "perRune": 117.9,
      "perSecond": 46,
-     "gain": 1,
-     "reach": 30,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1479,9 +1289,7 @@
      "seconds": 0.4,
      "perRune": 25.2,
      "perSecond": 63,
-     "gain": null,
-     "reach": 3,
-     "help": "+1 LIFE: HEAL ×2, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1493,9 +1301,7 @@
      "seconds": 0.43,
      "perRune": 25.2,
      "perSecond": 116.3,
-     "gain": 2,
-     "reach": 3.6,
-     "help": "+1 LIFE: HEAL ×1.5, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 2
     },
     {
      "n": 3,
@@ -1507,9 +1313,7 @@
      "seconds": 0.48,
      "perRune": 25.2,
      "perSecond": 156.4,
-     "gain": 1.5,
-     "reach": 4.2,
-     "help": "+1 LIFE: HEAL ×1.33, RADIUS +0.6U, WIND-UP +0.03S"
+     "gain": 1.5
     },
     {
      "n": 4,
@@ -1521,9 +1325,7 @@
      "seconds": 0.53,
      "perRune": 25.2,
      "perSecond": 189,
-     "gain": 1.33,
-     "reach": 4.8,
-     "help": "+1 LIFE: HEAL ×1.25, RADIUS +0.6U, WIND-UP +0.03S (A LIFE POOL HOLDS 4)"
+     "gain": 1.33
     },
     {
      "n": 5,
@@ -1535,9 +1337,7 @@
      "seconds": 0.55,
      "perRune": 20.2,
      "perSecond": 183.3,
-     "gain": 1,
-     "reach": 5.4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   },
@@ -1556,9 +1356,7 @@
      "seconds": 0.87,
      "perRune": 78.4,
      "perSecond": 90.5,
-     "gain": null,
-     "reach": 1.8,
-     "help": "+1 LIFE: HEAL ×2, RADIUS +0.4U, LASTS +2S, WIND-UP +0.03S"
+     "gain": null
     },
     {
      "n": 2,
@@ -1570,9 +1368,7 @@
      "seconds": 0.9,
      "perRune": 98,
      "perSecond": 217.8,
-     "gain": 2.5,
-     "reach": 2.2,
-     "help": "+1 LIFE: HEAL ×1.5, RADIUS +0.4U, LASTS +2S, WIND-UP +0.03S"
+     "gain": 2.5
     },
     {
      "n": 3,
@@ -1584,9 +1380,7 @@
      "seconds": 0.95,
      "perRune": 117.6,
      "perSecond": 371.4,
-     "gain": 1.8,
-     "reach": 2.6,
-     "help": "+1 LIFE: HEAL ×1.33, RADIUS +0.4U, LASTS +2S, WIND-UP +0.03S"
+     "gain": 1.8
     },
     {
      "n": 4,
@@ -1598,9 +1392,7 @@
      "seconds": 1,
      "perRune": 137.2,
      "perSecond": 548.8,
-     "gain": 1.56,
-     "reach": 3,
-     "help": "+1 LIFE: HEAL ×1.25, RADIUS +0.4U, LASTS +2S, WIND-UP +0.03S (A LIFE POOL HOLDS 4)"
+     "gain": 1.56
     },
     {
      "n": 5,
@@ -1612,9 +1404,7 @@
      "seconds": 1.02,
      "perRune": 109.8,
      "perSecond": 539.8,
-     "gain": 1,
-     "reach": 3.4,
-     "help": "QUEUE FULL: 5 RUNES IS THE MOST"
+     "gain": 1
     }
    ]
   }

@@ -1,4 +1,4 @@
-// The Terrain IntGrid as text rows, for reading and diffs, and text rows written back into a level.
+// A level's IntGrid layers (Terrain, Ground, Height) as text rows, for reading and diffs, and text rows written back.
 import { readFileSync } from 'node:fs';
 import { FLOOR, GROUND_CHARS, HEIGHT_CHARS, ROCK, VOID, terrainLegend, terrainRows } from './compile.mjs';
 import { CELL, GRID_PX, PX_PER_UNIT, layerOf, saveJson, toWorldX, toWorldY } from './ldtk.mjs';
@@ -12,7 +12,7 @@ const header = (level, layer, legend) => [
 ];
 const terrainName = (ch) => (ch === ROCK ? 'rock' : ch === VOID ? 'void' : ch === FLOOR ? 'floor' : '?');
 
-/** A level's terrain as text. With `entities`, entity cells are marked (S start, D dummy, P portal, A altar, + free rock). */
+/** A level's terrain as text. With `entities`, entity cells are marked (MARKS). */
 export function printGrid(project, level, { entities = false } = {}) {
   const layer = layerOf(level, 'Terrain');
   if (!layer) throw new Error(`${level.identifier} has no Terrain layer`);
@@ -118,6 +118,3 @@ export function writeLayer(loaded, entry, text, name) {
   saveJson(path ?? loaded.path, path ? level : loaded.project);
   return changed;
 }
-
-export const printGround = (project, level) => printLayer(project, level, 'Ground');
-export const writeGround = (loaded, entry, text) => writeLayer(loaded, entry, text, 'Ground');

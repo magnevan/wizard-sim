@@ -218,7 +218,7 @@ async function loadTextures() {
   // one smooth stone serves treads, kerbs and copings, unless each has its own
   if (TEX['smooth-stone']) { TEX.tread ??= TEX['smooth-stone']; TEX.kerb ??= TEX['smooth-stone']; }
   // weathered paving frays out into the lawn's own texture (kit-stones.ts WEATHERED)
-  // (the meadow where there is one: the infirmary's lawns since 2026-11-27)
+  // (the meadow where there is one: the infirmary's lawns)
   const lawn = RAW.meadow ? 'meadow' : 'lawn';
   STONE_U.stLawn.value = RAW[lawn] ?? RAW.weathered ?? null; STONE_U.stLawnS.value = TILE[lawn] ?? 4; STONE_U.stLawnV.value = VARY.has(lawn) ? 1 : 0;
   // (the earth: the painted trodden-earth tile, else the weathered paving's own)
@@ -949,8 +949,8 @@ const PLANT_PARTS: Record<string, Recipe> = {
 };
 /**
  * A field's bare earth (w by d m) lying flat on the ground at y0, its outline ragged: the lawn creeps in and the
- * worked earth spills out in an uneven line, round corners, never a ruler edge (t-fields 2026-11-27: the soil was a
- * raised slab with "straight hard borders"). Seeded, so a field keeps its shape.
+ * worked earth spills out in an uneven line, round corners, never a ruler edge or a raised slab
+ * (t-fields). Seeded, so a field keeps its shape.
  */
 function soilPatch(w: number, d: number, seed: number, y0: number): THREE.Mesh {
   const r = seeded(seed, w, d, 7), W = yOf(w) / 2, D = yOf(d) / 2, edge = yOf(0.35), round = Math.min(W, D) * 0.35, pts: THREE.Vector2[] = [];
@@ -971,7 +971,7 @@ function soilPatch(w: number, d: number, seed: number, y0: number): THREE.Mesh {
   m.position.y = y0 + yOf(0.01); m.receiveShadow = true;
   return m;
 }
-/** Turned earth: darker and browner than a path's packed dirt (rv-4 2026-11-27: "it doesn't look like the ground they're sitting in is worked at all"). */
+/** Turned earth: darker and browner than a path's packed dirt, so a field's ground reads as worked (rv-4). */
 function soilMaterial(ridged: boolean): THREE.MeshStandardMaterial {
   const base = (TEX.dirt ?? FLOOR.dirt) as THREE.MeshStandardMaterial;
   const m = base.clone();

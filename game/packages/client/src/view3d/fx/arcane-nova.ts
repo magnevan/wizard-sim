@@ -1,23 +1,19 @@
 /**
- * The Arcane shockwave (the user, 2026-11-28, on the plasma wave: "its not bad, but i want to try out a less organic and
- * more discrete magical shockwave"; on Codex's six ideas, docs/reference/spell-concepts/arcane/arcane-shockwave-1.jpg:
- * "something like 1 or 5 on the floor. maybe 3 on top"). Drawn for the Arcane nova (the Area on yourself), the burst
+ * The Arcane shockwave: discrete and magical rather than organic (docs/reference/spell-concepts/arcane/
+ * arcane-shockwave-1.jpg: ideas 1 and 5 on the floor, 3 on top). Drawn for the Arcane nova (the Area on yourself), the burst
  * (cut to the aimed fan), the delayed blast going off (a whole ring where it was placed) and the Arcane self cast, under
  * rule set D (tools/spell-atlas/rules-d.js): the nova and burst are held, then released; the self cast is a dispel.
  *
- * - **The release**, an explosion of compressed magic (arcane-4: "like a tank of compressed magic exploded"; arcane-6: "a
- *   rapid movement that suddenly stops just looks off"): nothing races to an edge and halts. A flash and a pop at the
+ * - **The release**, an explosion of compressed magic: nothing races to an edge and halts. A flash and a pop at the
  *   centre; the magic circle (outer ring, turning glyphs, spokes) flashed there as a sigil that swells a little and goes
  *   out; a shock on the floor and a low shell wall thrown out under drag, fading as they slow; the charge's runes,
  *   sparks and soft clouds of the released magic flung out the same way.
- * - **The charge** (D; the user's picks on arcane-5: orbiting runes, idea 3, with pulled sparks, idea 6, and "a subtle
- *   version of 4... only visible to the player themselves at their feet"): runes fade in round the caster and spiral in
+ * - **The charge** (rule set D): runes fade in round the caster and spiral in
  *   on a tightening, quickening orbit; streaks of light are drawn in off the floor to the staff, where a core gathers; the
  *   caster alone sees a small gauge at their feet, a ring of segments filling round. A fuller charge releases bigger and
  *   flashes harder. The sim doesn't hold an Area cast yet, so the lab previews it with `?archold=<s>` (the drawn effect
  *   holds that long after the sim's cast, then releases) and `?archarge=<0..1>`; with no hold the release plays alone.
- * - **The dispel** (arcane-4: "I like the circle moving up, the little nova at the feet doesn't look so good"; arcane-5:
- *   the shatter): a thin shell of light round the caster cracks into shards that spin away and fall, a ring of light
+ * - **The dispel**: a thin shell of light round the caster cracks into shards that spin away and fall, a ring of light
  *   lifts off them up past their head, and if they held magic (a ward, an aura) it sheds as motes in its own colours that
  *   fall to the floor and go out.
  *
@@ -207,7 +203,7 @@ Particle emitParticle(float k, float back) {
   // the dispel
   if (k < 20.0) {
     // a shard of the shell, only when there was magic to strip: in place on a sphere round the body, then flung off,
-    // spinning, falling (the user: "the shatter is only there if it dispelled something")
+    // spinning, falling
     if (uShed < 0.5) return o;
     float z = mix(-0.35, 1.0, rnd(k, 2.0)), rx = sqrt(1.0 - z * z);
     vec3 dir = vec3(cos(ang) * rx, z, sin(ang) * rx), base = uC + vec3(0.0, 0.9, 0.0) + dir * 0.72;
@@ -312,8 +308,7 @@ class Slot {
     if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
     age -= hold;
     const rr = w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1), n = runesOf(w.rec.r), L = hold > 0 ? ch : 1;
-    // An explosion of compressed magic (the user on arcane-6: "a rapid movement that suddenly stops just looks off... It
-    // should just be a bursty explosion of magic"): nothing races to an edge and halts. The shock is thrown out under
+    // An explosion of compressed magic: nothing races to an edge and halts. The shock is thrown out under
     // drag and fades out as it slows; the circle is a sigil flashed at the centre that swells a little and goes out.
     const T = ARC.burst, drag = 7, sh = (s: number) => RING.r0 + (rr * 1.05 - RING.r0) * (1 - Math.exp(-drag * s)) / (1 - Math.exp(-drag * T));
     const shock = Math.pow(Math.max(0, 1 - age / (T * 0.85)), 1.3) * (0.6 + 0.6 * L);
@@ -381,7 +376,7 @@ class Slot {
     const r = w.rec, fade = 1 - Math.min(1, age / DISPEL.life);
     const [cx, cy] = w.ring ? centerAt(r, age) : [r.x, r.y];
     this.F.uFace.value = 0; this.F.uHalf.value = Math.PI;
-    this.circle.mesh.visible = false;   // "the little nova at the feet doesn't look so good"
+    this.circle.mesh.visible = false;   // no circle at the feet
     // the ring: a thin band rising from the feet up past the head, thinning away
     const lift = age / DISPEL.lift, band = 0.4;
     this.S.uFade.value = Math.max(0, 1 - lift) * Math.min(1, age / 0.05) * 1.8; this.S.uClock.value = age; this.S.uGrow.value = 1;
@@ -437,7 +432,7 @@ export class ArcaneNovas {
       if (e.kind === 'burst' && e.look === EL.arcane && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
       }
-      // the self cast: D's dispel round the caster (today's sim still runs it as Attune)
+      // the self cast: D's dispel round the caster (the sim runs it as Attune)
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who);
         if (sp.shape !== 'self' || !(sp.counts[EL.arcane - 1] > 0) || sp.counts[EL.fire - 1] > 0 || sp.counts[EL.cold - 1] > 0) continue;

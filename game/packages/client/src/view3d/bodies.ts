@@ -1,8 +1,8 @@
 /**
  * The characters in the 3D view (the port to 3D, decision 2: docs/explorations/2026-11-25-port-3d-plan.md): every live
  * body is a pooled copy of its model standing in the scene, lit by the scene's sun, with no pixel pass. Posed by
- * art/model-pose.ts from the pose art/live-pose.ts picks for the body's rig state (bodies-track.ts), the same choices
- * the pixel view makes: facing, walk and run by the distance walked, turn steps, blows on their move sets, casts,
+ * art/model-pose.ts from the pose art/live-pose.ts picks for the body's rig state (bodies-track.ts):
+ * facing, walk and run by the distance walked, turn steps, blows on their move sets, casts,
  * blocking, attacks with their contact frame on the game's hit, a downed wizard lying in the knock-down. The seat's
  * colours, the status tint and the white hit flash are material settings (model-pose.ts litLook). A warband body that
  * dies plays the knock-down where it fell, its weapon dropped beside it, lies still, then sinks into the ground.
@@ -16,7 +16,7 @@
  */
 import * as THREE from 'three';
 import { ARCH, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
-import type { RigKind, RigState } from '../art/rigs';
+import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
@@ -30,7 +30,7 @@ import type { BodyFx } from './fx/infusion';
 export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
-/** A Double: its owner's wizard, tinted violet (the pixel view also makes it see-through). */
+/** A Double: its owner's wizard, tinted violet. */
 const DOUBLE_TINT = 0xd8b4ff;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
@@ -43,13 +43,12 @@ interface Fall extends Fallen { slug: string; t0: number; shown: Shown }
 
 /**
  * How white a hit flashes a body (bodies-track.ts sets the level): a fresh hit 16 then 9 over its first 0.1 s, a hit
- * landing again within 0.35 s (a beam or spray held on it) 4 for 0.08 s. The pixel game flashes every one of them, so
- * a held channel flickers its target; the models used to flash only the first.
+ * landing again within 0.35 s (a beam or spray held on it) 4 for 0.08 s. Every one of them flashes, so
+ * a held channel flickers its target.
  */
-// a falling fade, not a solid white blink (the user on the rock, round 2: "blinks in and out in too much of a static manner")
+// a falling fade, not a solid white blink
 // a held spray or beam re-hits every few ticks: those repeat hits (level 4) only glimmer, or the rim never goes out
-// softer since the recoil carries the hit (the user, 2026-11-26: "It's nice to have somewhat of an omph to acknowledge the
-// hit, but flashing can be too loud")
+// soft, since the recoil carries the hit
 const flashLevel = (f: number): number => (f >= 16 ? 0.5 : f >= 9 ? 0.26 : f >= 4 ? 0.06 : 0);
 
 const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3();
@@ -133,8 +132,8 @@ export class Bodies3D {
   }
 
   /**
-   * Where body i's spells leave its hands as drawn this frame (art/model-pose.ts castPoint, between the palms: the
-   * user, 2026-11-17, spells leave the hands, not the staff's tip), in world space; null when it isn't drawn as a model.
+   * Where body i's spells leave its hands as drawn this frame (art/model-pose.ts castPoint, between the palms:
+   * spells leave the hands, not the staff's tip), in world space; null when it isn't drawn as a model.
    * Call after update().
    */
   castAt(i: number, out = new THREE.Vector3()): THREE.Vector3 | null {

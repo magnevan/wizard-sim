@@ -5,7 +5,7 @@
  * texture is the resolved copy). Last, three's OutputPass tone-maps the target to the screen with the renderer's own
  * tone mapping (the kit's ACES), so a flame's HDR core rolls off into white the way the sun's highlights do.
  *
- * A host (the lab today, the 3D game view later) owns the renderer, the world scene and the camera, and calls
+ * A host (a lab, the 3D game view) owns the renderer, the world scene and the camera, and calls
  * `render()` once a frame instead of `renderer.render()`.
  */
 import * as THREE from 'three';
@@ -22,7 +22,7 @@ export const FX_U = {
 
 /**
  * The haze pass: each pixel of the frame read from a little way off, by the offset (in pixels, xy) the distortion
- * meshes drew there; light bending round something hot (the user, on the Arcane beam, 2026-11-25).
+ * meshes drew there; light bending round something hot.
  */
 const HAZE = new THREE.ShaderMaterial({
   uniforms: { tColor: { value: null }, tOff: { value: null }, uRes: { value: new THREE.Vector2(1, 1) } },
@@ -48,8 +48,8 @@ export class FxStage {
 
   /**
    * Compile every effect's shaders now, hidden ones too (the first frame, with the effects' own target bound, so the
-   * programs match the ones drawn later), instead of each one the first time it shows: a cast's first appearance was a
-   * hitch (the user, 2026-11-26: "maybe a little lagspike on the first cast?"). Asynchronous where the GPU allows.
+   * programs match the ones drawn later), instead of each one the first time it shows: a cast's first appearance would
+   * hitch. Asynchronous where the GPU allows.
    */
   private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
     for (const scene of [this.scene, this.distort]) {

@@ -26,13 +26,13 @@ One more element key, T, above Earth, so the keyboard becomes five clean pairs o
 
 ## Open questions
 The `air-*` questions in the draft, none answered yet:
-- A (full Air), B (no Air) or C (replace an element)? Claude's recommendation was A, but not until the `f-*` drafts landed; those were reviewed on 2026-11-04 ([the overnight drafts, reviewed](../decisions/README.md#2026-11-04-the-overnight-drafts-reviewed-see-explorations2026-11-04-overnight-draftsmd)), so the "not yet" condition is met.
+- A (full Air), B (no Air) or C (replace an element)? Claude's recommendation was A, but not until the `f-*` drafts landed; those were reviewed on 2026-11-04 ([the overnight drafts, reviewed](../decisions/log.md#2026-11-04-the-overnight-drafts-reviewed-see-explorations2026-11-04-overnight-draftsmd)), so the "not yet" condition is met.
 - Air's trait, its place in the form priority, Earth ⟷ Lightning, Water's shove, the Shield wave, the colour, and a Gust step dodge.
 - Two pieces can be decided without Air: drop the Earth ⟷ Lightning cancel, and take the shove off Water's payload.
 
 ## History
-- 2026-11-03: deferred, with the T key reserved ([Seal becomes an element](../decisions/README.md#2026-11-03-seal-becomes-an-element-steam-and-ice-dropped-see-explorations2026-11-03-structures-review-and-elementsmd)).
-- 2026-11-04: Claude's full draft, proposed and waiting on the user ([Overnight proposals](../decisions/README.md#2026-11-04-overnight-proposals-nothing-decided)).
+- 2026-11-03: deferred, with the T key reserved ([Seal becomes an element](../decisions/log.md#2026-11-03-seal-becomes-an-element-steam-and-ice-dropped-see-explorations2026-11-03-structures-review-and-elementsmd)).
+- 2026-11-04: Claude's full draft, proposed and waiting on the user ([Overnight proposals](../decisions/log.md#2026-11-04-overnight-proposals-nothing-decided)).
 
 ## Smallest test
 One corridor, a fire patch and a steam cloud already on the floor, a pack of melee enemies. Does a player with Air find "blow their fire onto them" and "shove them into the wall" without being told, and can a partner read gust streaks apart from frost in the same frame?

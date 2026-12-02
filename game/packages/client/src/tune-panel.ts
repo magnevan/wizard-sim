@@ -231,7 +231,7 @@ export class TunePanel extends DebugPanel {
       rows.push(this.optRow(o, body));
     }
     this.opts = { det, count, reload, rows, heads, wasOpen: false };
-    // set from elsewhere too (the Esc menu, the Academy's O and I keys): show it
+    // set from elsewhere too (the Esc menu, F6's Fire spray flames): show it
     for (const r of rows) onOption(r.o.key as OptionKey, () => this.renderOptions());
     this.renderOptions();
   }

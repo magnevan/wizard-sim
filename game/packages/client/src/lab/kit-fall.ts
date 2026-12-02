@@ -1,8 +1,8 @@
 /**
  * A waterfall for the kit renderer (kit-render.ts): the compiler's `fall.curtain`, wherever water meets lower water
  * across an edge. Built to size from the lip's line and the two water heights, all in code like the water it joins
- * (kit-water.ts), in the look the user chose (2026-11-24, concept A, docs/reference/waterfall/falls-a-ribbon.jpg).
- * Redone 2026-11-29 with the shader-art-coding skill (its noise and optics, bundled in kit-water-lib.glsl):
+ * (kit-water.ts), in the chosen look (concept A, docs/reference/waterfall/falls-a-ribbon.jpg), with the
+ * shader-art-coding skill's noise and optics (bundled in kit-water-lib.glsl):
  * - the curtain: one ribbon that leaves the upper water level, bends over the lip on a quarter round and drops to the
  *   lower water. Everything on it rides the water in free fall, so the streaks start short at the lip and stretch as
  *   it speeds up; its body is coloured by how thick it is (Beer-Lambert: thin and bright at its ragged, see-through

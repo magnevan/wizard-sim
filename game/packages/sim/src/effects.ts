@@ -41,7 +41,7 @@ export function stored(els: Uint8Array, at: number, flags: number, mod: number, 
 
 /**
  * How wide a placed spell lands, world units, by its shape and its lead's runes (and Survive's Lingering). The client's
- * Place marker draws this same size (the user, 2026-11-14: the marker should match what's placed).
+ * Place marker draws this same size.
  */
 export function placeRadius(w: World, src: number, spec: SpellSpec): number {
   const n = spec.formN;
@@ -49,7 +49,7 @@ export function placeRadius(w: World, src: number, spec: SpellSpec): number {
     case 'patch': return (SHAPES.patchRadius + 0.4 * (n - 1)) * lingerSize(w, src);
     case 'blast': return 2 + 0.4 * n;
     case 'geyser': return 0.9 + 0.4 * n;
-    case 'spring': return (1.8 + 0.4 * n) * lingerSize(w, src); // were 1.4 and 4: bigger, longer (2026-11-11)
+    case 'spring': return (1.8 + 0.4 * n) * lingerSize(w, src);
     case 'strike': return 0.9;
     default: return 1.4;
   }
@@ -111,7 +111,7 @@ export function tickSurfaces(w: World): void {
     if (!alive(w, i)) continue;
     const k = surfAt(w, b.x[i], b.y[i]);
     if (k === SURF.water) { drench(w, i); b.burn[i] = 0; } // standing in water soaks you through
-    // ice bites at the feet: it chills, and a wet body standing on it freezes (it used to make bodies slide instead)
+    // ice bites at the feet: it chills, and a wet body standing on it freezes
     if (k === SURF.ice && !(i < MAX_SEATS && warm(w, i))) { b.burn[i] = 0; addChill(w, i, SURFACE.iceChill / 60); if (b.wet[i]) tryFreeze(w, i); }
     // a fire floor: a touch lights you, and standing in it keeps feeding the burn, both by the Fire that made it
     if (k === SURF.fire && !(b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].burnImmune)) {
@@ -164,7 +164,7 @@ export interface FireExtra {
 /** A spray element's one-shot multiplier (Fire, Cold, Ice, Steam): its table damage is a per-second rate, so a single hit needs it; 1 for the rest. */
 export function oneShotBlast(spec: SpellSpec): number {
   const n = spec.formN;
-  // Arcane's table damage is its beam's per-second rate too, but it grows linearly already: a flat bonus (the cross-cut, 2026-11-11: its nova and blast were the weakest damage casts)
+  // Arcane's table damage is its beam's per-second rate too, but it grows linearly already: a flat bonus
   if (spec.form === EL.arcane && !spec.heal) return SHAPES.arcaneBlast;
   const blastBase = spec.form === EL.fire || spec.scald ? SHAPES.fireBlast : spec.form === EL.cold && !spec.freeze ? SHAPES.coldBlast : spec.form === EL.ice ? SHAPES.iceBlast : 0;
   return blastBase ? (blastBase * (1 + COMBAT.formScaling * (n - 1))) / Math.sqrt(n) : 1;
@@ -187,7 +187,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
         if (along < -b.r[i] || along > reach + b.r[i] || side > SHAPES.imbueLineHalf + b.r[i]) continue;
       } else if (!inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
       const ho = hitOpts(p, src, power * SHAPES.imbuePower, dx, dy);
-      if (spec.form === EL.water) ho.push *= SHAPES.ringPush; // the Water burst shoves as hard as the Splash ring (it pushed nothing: no Push mod on Weapon casts)
+      if (spec.form === EL.water) ho.push *= SHAPES.ringPush; // the Water burst shoves as hard as the Splash ring (Weapon casts carry no Push mod)
       hit(w, i, p, ho);
     }
   }
@@ -205,7 +205,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
   // single blast needs its own multiplier, and it pays +70 % a rune like Arcane's nova rather than sqrt(n).
   // (Steam, Water + Fire, takes Fire's blast whichever of the two leads: its hits are scaled down in hit.ts instead)
   const blast = oneShotBlast(spec);
-  // close beats placed (spell audit, 2026-11-11): Earth's and Arcane's close casts (the Earthquake, the Arcane nova, their
+  // close beats placed: Earth's and Arcane's close casts (the Earthquake, the Arcane nova, their
   // imbued bursts) hit harder than the Geyser and the Arcane blast
   const close = !spec.heal && (spec.form === EL.earth || spec.form === EL.arcane) ? SHAPES.closePower : 1;
   switch (spec.shape) {
@@ -213,7 +213,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       if (spec.heal) { spawnMissile(w, src, p, dx, dy, 3, (0.7 + 0.3 * charge) * k, tx, ty, ex.ox, ex.oy); break; }
       if (p.freeze) {
         // Earth + Water + Cold: three ice shards launched one after another, fanned a little, much faster than other
-        // missiles for their shape (the user, 2026-11-11). Together they hit iceShardShare x 3 of the rock: the third
+        // missiles for their shape. Together they hit iceShardShare x 3 of the rock: the third
         // rune pays like any other. They don't split again where they hit.
         const sp = SHAPES.iceShardSpeed * (0.6 + 0.4 * charge);
         for (let q = 0; q < 3; q++) {
@@ -239,8 +239,8 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     }
     case 'shards': {
       const count = SHAPES.shardCount + spec.sizeN; // for a Life spell, more Cold lends more shards
-      // every shard at the same power; extra shards pack the same fan denser rather than widening it (spell audit,
-      // 2026-11-11: a second Ice used to miss more at range), so it's a shotgun: up close every shard lands
+      // every shard at the same power; extra shards pack the same fan denser rather than widening it,
+      // so it's a shotgun: up close every shard lands
       const spread = (SHAPES.shardSpread * SHAPES.shardCount) / count;
       for (let j = 0; j < count; j++) {
         const a = face + (j - (count - 1) / 2) * spread;
@@ -251,13 +251,13 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       break;
     }
     case 'imbue': case 'nova': case 'quake': {
-      // a fixture has one close-range blast: the Weapon's burst and the Area ring both make its half-ring (the battery's defences, the user, 2026-11-10)
+      // a fixture has one close-range blast: the Weapon's burst and the Area ring both make its half-ring (the battery's defences)
       const fixed = possessed(w, src);
       if (spec.shape === 'imbue' && !fixed) { imbue(w, src, p, spec, x, y, face, dx, dy, k, k * blast * close); break; }
       const r = (fixed ? possession(w).ring : spec.shape === 'quake' ? SHAPES.novaRadius + 1 : SHAPES.novaRadius) + SHAPES.novaPerRune * (n - 1);
       // Leaves the floor alone: a floor laid round you soaks or burns you, the caster (Place is for floors).
-      // Area is the close, risky cast, so a spray element's ring is its strongest instant hit on its own axis (spell audit,
-      // 2026-11-11): the Frost ring chills harder, the Splash ring pushes further. The Fire ring's burst is already that.
+      // Area is the close, risky cast, so a spray element's ring is its strongest instant hit on its own axis:
+      // the Frost ring chills harder, the Splash ring pushes further. The Fire ring's burst is already that.
       // (chill goes by rune, so the Frost ring's chill leaves out the blast factor that turns Cold's per-second damage into one hit)
       const axis = spec.heal || spec.scald || spec.freeze ? 1 : spec.form === EL.cold ? SHAPES.ringChill / blast : spec.form === EL.water ? SHAPES.ringPush : 1;
       disc(w, p, src, x, y, r, k * blast * close * (spec.heal ? SHAPES.healRingPower : 1), spec.heal ? -1 : src, fixed ? y : undefined, axis); // the Healing ring heals you too; a fixture's covers only the side it faces
@@ -273,10 +273,10 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // each extra rune of the lead: +0.4 u, and what lingers lasts SHAPES.lingerPerRune longer (steam, the floors it leaves)
       // Lingering (Survive) makes the whole patch wider and what it leaves last longer
       const r = placeRadius(w, src, spec), longer = (1 + SHAPES.lingerPerRune * (n - 1)) * lingerLife(w, src);
-      // Cold without Water is a freezing fog, not ice (the user, 2026-11-11: "like opening a deep freezer"): it chills
+      // Cold without Water is a freezing fog, not ice: it chills
       // whoever stands in it and leaves the floor alone. Water + Cold is still the ice sheet.
       const fog = !spec.scald && !spec.freeze && spec.counts[EL.cold - 1] > 0;
-      // Ice is caltrops: a trap of spikes, with no hit when it lands (the user, 2026-11-11)
+      // Ice is caltrops: a trap of spikes, with no hit when it lands
       if (spec.form === EL.ice) {
         spawnZone(w, ZONE.caltrops, src, p, tx, ty, r, T(SHAPES.caltropLife * longer), 0);
         burstEvent(w, src, tx, ty, r, spec.look);
@@ -292,7 +292,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         }
       }
       else for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, longer, spec.counts[EL.fire - 1]); // a fire floor burns by its Fire
-      // Rain: Water Place keeps falling for a while (the user: a rain that lasts 1 s felt far too short).
+      // Rain: Water Place keeps falling for a while.
       if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lingerLife(w, src)), 0);
       disc(w, p, src, tx, ty, r, 0.5 * k, -1);
       burstEvent(w, src, tx, ty, r, spec.look);
@@ -300,7 +300,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     }
     case 'blast': { const z = spawnZone(w, ZONE.blast, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; } // the delayed blast keeps its cast's scale (a glyph's power, the one-shot blast)
     case 'geyser': { const z = spawnZone(w, ZONE.geyser, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; }
-    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src)), 0); break; // were 1.4 and 4: bigger, longer (2026-11-11)
+    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src)), 0); break;
     case 'strike':
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
       disc(w, p, src, tx, ty, placeRadius(w, src, spec), SHAPES.strikePower * k, -1);
@@ -330,7 +330,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       w.events.push({ tick: w.clock[0], kind: 'blink', who: src, x, y, x2: nx, y2: ny });
       b.x[src] = nx; b.y[src] = ny;
       // Shield + elements: the parting gift, the elements' own Area spell on the spot you left, for whoever chased you there.
-      // Cast after you've gone, so it never catches you. Life lands with you instead (the user, 2026-11-11): a rescue blink,
+      // Cast after you've gone, so it never catches you. Life lands with you instead: a rescue blink,
       // its Healing ring heals the partners you blink to, and you.
       if (spec.form === EL.shield) {
         const rest = spec.counts.slice(); rest[EL.shield - 1] = 0;
@@ -430,7 +430,7 @@ export function selfHit(w: World, i: number, spec: SpellSpec): void {
   const b = w.bodies, c = spec.counts;
   const life = c[EL.life - 1], arcane = c[EL.arcane - 1];
   // With Life in it, it's a heal: the other elements imbue you (resist), as any heal's do, rather than hurt you. The
-  // mistake elements hurt only in a cast without Life (the user, 2026-11-11: "the mistake is pure element").
+  // mistake elements hurt only in a cast without Life.
   if (life) { hitEvent(w, i, applyHit(w, i, c, 0, { scale: 1.5, heal: true, scald: false, freeze: false, source: i, dirX: 0, dirY: 0, push: 0 }), EL.life); return; }
   if (arcane) { // Attune: it stings, and your runes regenerate faster for a while
     if (i < w.seats.active.length) w.seats.attune[i] = T(RUNES.attuneTime * arcane); // longer with more Arcane
@@ -597,8 +597,8 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       const dealt = hit(w, i, q, hitOpts(q, src, rate * share, dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, i, dealt * 12, spec.look, src);
     });
-    // Sprays leave the floor alone (the user: walking forward into your own spray's puddle or fire
-    // was awkward). Floors come from Place patches.
+    // Sprays leave the floor alone (walking forward into your own spray's puddle or fire
+    // is awkward). Floors come from Place patches.
     return;
   }
   if (spec.shape === 'stream') {
@@ -606,7 +606,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     // shard lighter to match, timed by the channel's own clock (the Double, a turret and the Echo keep their own cadence).
     // The aim wanders over a spread that settles as you hold: a low-discrepancy walk, no rng. Each shot leaves off the
     // beat by up to half of streamJitter of the gap between shots (a hash of its number), so the beat doesn't show
-    // (the user, 2026-11-22: "it repeats very obviously"); the first leaves at once.
+    // (the first leaves at once).
     setEnd(x + dx * SHAPES.streamRange, y + dy * SHAPES.streamRange);
     const grow = formCurve(EL.ice, Math.max(1, spec.formN), COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling), rate = SHAPES.streamRate * grow;
     const fire = (shot: number): void => {
@@ -615,9 +615,9 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const a = face + spread * (2 * ((shot * 0.618034) % 1) - 1);
     const scale = (COMBAT.channelRate * SHAPES.streamPower * (follow ? follow.scale : 1)) / rate;
     const full = SHAPES.missileSpeed * SHAPES.iceFlight;
-    // Each shard comes down on the ground round the aim point and ends there (the user, 2026-11-30: "make the crystals
-    // roughly collide with the ground where you're [aiming] rather than continue on... it looks weird when they cross over
-    // each other"): its landing point is the aim, scattered up to streamLandAlong u past it and streamLandAcross u across
+    // Each shard comes down on the ground round the aim point and ends there, rather than
+    // flying on and crossing over
+    // each other: its landing point is the aim, scattered up to streamLandAlong u past it and streamLandAcross u across
     // it by a hash of the shot (pure, no rng; never short of the aim, so what you aim at is hit), and it steers onto that point (tickMissiles: PF.land ends it there).
     const aimD = !from && !follow && src < MAX_SEATS ? streamAimD(w, src) : 6; // a turret, the Double or the Echo: a mid-range bow
     const ax = cosTurns(a), ay = sinTurns(a);
@@ -718,9 +718,6 @@ export function tickMissiles(w: World): void {
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {
       const mirror = wk !== TERRAIN_HIT && w.walls.type[wk] === WALL.barrier && m.owner[j] !== w.walls.owner[wk];
-      if (wk !== TERRAIN_HIT && w.walls.owner[wk] >= 0 && w.walls.owner[wk] < MAX_SEATS && b.kind[m.owner[j]] === KIND.enemy) {
-        w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.shotWalled, who: w.walls.owner[wk], x: m.x[j], y: m.y[j] }); // the tutorial's Shield beat counts these
-      }
       damageWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]) * (mirror ? 0.5 : 1), m.els[j * N_EL + EL.fire - 1]);
       if (mirror) { m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = w.walls.owner[wk]; m.lastHit[j] = -1; continue; }
       dead = true;
@@ -807,8 +804,7 @@ function shotHash(shot: number, k: number): number {
 /**
  * Which lane the Shard stream's `shot`-th shard takes. With streamShuffle on, each round of the lanes goes in its
  * own order (a shuffle from a hash of the round's number: pure, no rng); every lane still fires once a round. In order,
- * the lanes' paths (short at the front, long loops at the back) brought the shards in as the same waves every round
- * (the user, 2026-11-23: "ice shards arrive in these distinct waves").
+ * the lanes' paths (short at the front, long loops at the back) bring the shards in as the same waves every round.
  */
 export function streamLaneOf(formN: number, shot: number): number {
   const lanes = streamLanes(formN), k = shot % lanes;
@@ -911,7 +907,7 @@ function frostPuff(w: World, j: number): void {
   const counts = new Uint8Array(N_EL);
   counts[EL.cold - 1] = cold;
   const p: Payload = { counts, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.cold, formN: 1 };
-  // it carries on the way the missile was going (the user: a cloud sitting on the impact broke its momentum)
+  // it carries on the way the missile was going (a cloud sitting on the impact would break its momentum)
   const sp = len(m.vx[j], m.vy[j]) || 1, R = SHAPES.frostPuff + 0.3 * (cold - 1), ahead = R * 0.5;
   disc(w, p, m.owner[j], m.x[j] + (m.vx[j] / sp) * ahead, m.y[j] + (m.vy[j] / sp) * ahead, R, m.scale[j] / 3, -1);
 }
@@ -978,7 +974,7 @@ export function tickZones(w: World): void {
 /** Ice under foot: it chills you (tickSurfaces); the Rime kite skates on it. */
 export const onIce = (w: World, i: number): boolean => surfAt(w, w.bodies.x[i], w.bodies.y[i]) === SURF.ice;
 
-/** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (the tutorial's brambles). */
+/** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (brambles, vine knots). */
 export const fixedBody = (w: World, i: number): boolean => possessed(w, i) || w.bodies.kind[i] === KIND.dummy || (w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].rooted);
 
 /** Bodies push apart, and everyone stays in the arena. Dummies are rooted. */
@@ -1013,16 +1009,15 @@ export function tickDoubles(w: World): void {
   }
 }
 
-/** Dummies heal back to full after a quiet spell; downed wizards get straight back up (placeholder for revival). */
+/** Dummies heal back to full after a quiet spell; outside an encounter, downed wizards get straight back up. */
 export function tickHealth(w: World): void {
   const b = w.bodies;
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.dummy) {
-      // (the tutorial's wounded dummy stays wounded until someone heals it)
-      if (b.hp[i] < b.maxHp[i] && w.clock[0] - b.lastHit[i] > T(BODY.dummyResetAfter) && !w.tut?.tag[i]) b.hp[i] = b.maxHp[i];
+      if (b.hp[i] < b.maxHp[i] && w.clock[0] - b.lastHit[i] > T(BODY.dummyResetAfter)) b.hp[i] = b.maxHp[i];
       if (b.hp[i] < 1) b.hp[i] = 1;
     } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && w.enc.state[0] && !b.downed[i]) {
-      // In the Arena a downed wizard is out until the wave ends.
+      // In waves a downed wizard is out until the wave ends.
       b.downed[i] = 1; b.hp[i] = 0; b.burn[i] = 0;
       if (b.heldBy[i] >= 0) b.heldBy[i] = -1;
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.downed, text: 'downed' });

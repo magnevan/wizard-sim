@@ -44,4 +44,4 @@ About 16 minutes for the spin, two for the fall. The spin is exported as a grid,
 - `swatch.py`: the band's pattern laid flat.
 - `straighten.py`: the bought front bands sheared level, pixel for pixel.
 - `unwrap.py`: a rough map of the bought engraving through the fit.
-- `game/scripts/well-frames.mjs` paints each state directly. In the game, `?at=well-failing#battery` (or `?fail=1#battery`) reaches the overload's end and the fall in seconds, and `?fail=2#battery` the repair (game/README.md).
+- `game/scripts/well-frames.mjs` painted each state directly (deleted with the pixel game on 2026-11-30). (The battery could be opened part-way with `?at=well-failing#battery` in the pixel game, retired on 2026-11-30; it is sim only until it has a 3D scene.)

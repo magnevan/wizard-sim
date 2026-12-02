@@ -1,7 +1,6 @@
 /**
  * Water for the kit renderer (kit-render.ts): a floor of mat 'water' drawn as stylised, moving water, all in code
- * (the user, 2026-11-24: the painted texture sliding read as "just two textures sliding"; a code-only, cartoony
- * approach is fine). Redone 2026-11-29 with the shader-art-coding skill (.claude/skills/shader-art-coding): its
+ * (no painted texture: a code-only, cartoony approach), with the shader-art-coding skill (.claude/skills/shader-art-coding): its
  * integer hashes, noise and water functions are bundled in kit-water-lib.glsl. Stylised, but built on the real thing:
  * - colour by depth: the bed (turquoise, or sand on a sandy shore) seen through Beer-Lambert water, red absorbed first,
  *   the deep water's own colour scattered in (no depth buffer here: the distance to the shore stands in for depth,
@@ -94,7 +93,7 @@ export const WATER = { shallow: 0x4fc3c0, deep: 0x13607e, lines: 0xa8ecef, foam:
 /** u per metre (kit-render.ts's M; not imported, as kit-render imports this file). */
 export const U_PER_M = 1 / 0.6;
 
-/** How the water looks (the user, 2026-11-29: "stylised but richer"; the shader-art-coding skill's water guide). */
+/** How the water looks: stylised but rich (the shader-art-coding skill's water guide). */
 export const WATER_LOOK = {
   extinction: [1.2, 0.44, 0.38] as const,   // Beer-Lambert per metre (red goes first): the shallows' hue shift
   slope: 1.3,                                // the shore's fall, metres of depth per metre out (the shore's distance stands in for depth)

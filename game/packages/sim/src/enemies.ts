@@ -98,7 +98,7 @@ export function tickEnemies(w: World): void {
     if (b.kind[i] !== KIND.enemy) continue;
     const a = ARCHETYPES[b.arch[i]];
     b.vx[i] = 0; b.vy[i] = 0;
-    if (a.passive) continue; // the tutorial's straw targets and brambles
+    if (a.passive) continue; // straw targets, brambles, vine knots
     if (!canAct(w, i)) {
       if (b.ai[i] === AI.grab) release(w, i);
       if (b.ai[i] !== AI.approach) setAi(w, i, AI.approach);
@@ -288,7 +288,7 @@ function slamWave(w: World, i: number): void {
   if (front >= dc + r) {
     let hit = 0;
     for (let s = 0; s < b.kind.length; s++) if (b.slamBy[s] === i && b.slamAt[s] === at) hit = 1;
-    w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.slamDone, who: i, x: lx, y: ly, amount: hit }); // the tutorial's Retreat beat counts slams that hit nobody
+    w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.slamDone, who: i, x: lx, y: ly, amount: hit });
   }
 }
 

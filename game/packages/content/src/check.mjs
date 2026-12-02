@@ -12,9 +12,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { compileProject, emitGrounds, emitModule, isBlocked } from './compile.mjs';
+import { compileProject, emitModule, isBlocked } from './compile.mjs';
 import { senseLintAll } from './sense.mjs';
-import { CELL, GAME, GEN_OUT, GROUND_OUT, LDTK_VERSION, SCHEMA, loadProject, loadProps } from './ldtk.mjs';
+import { CELL, GAME, GEN_OUT, LDTK_VERSION, SCHEMA, loadProject, loadProps } from './ldtk.mjs';
 import { agreementAll } from './scene.mjs';
 
 const require = createRequire(import.meta.url);
@@ -30,7 +30,7 @@ export const SIM = {
   /** N_ALTARS */
   altars: 3,
   /** The rooms the sim's code names (createWorld, the scenarios). */
-  rooms: ['sanctum', 'arena', 'survive', 'tutorial', 'academy', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice'],
+  rooms: ['sanctum', 'survive', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice'],
 };
 
 let validators = null;
@@ -124,7 +124,7 @@ function checkRoom(room, errors) {
   const R = room.id, hw = room.w / 2, hh = room.h / 2;
   if (room.altars.length !== 0 && room.altars.length !== SIM.altars) errors.push(`${R}: ${room.altars.length} altars; a room has none or exactly ${SIM.altars}`);
   if (room.id === 'survive' && room.altars.length !== SIM.altars) errors.push(`${R}: Survive needs ${SIM.altars} altars`);
-  if ((room.id === 'survive' || room.id === 'arena') && room.portals.length < 4) errors.push(`${R}: needs at least 4 portal spots (a wave opens up to 4)`);
+  if (room.id === 'survive' && room.portals.length < 4) errors.push(`${R}: needs at least 4 portal spots (a wave opens up to 4)`);
   const walls = [...room.rock, ...room.propRock];
   const gw = Math.round(room.w / CELL), gh = Math.round(room.h / CELL);
   const rockCell = (cx, cy) => isBlocked(room.terrain[cy]?.[cx]);
@@ -215,10 +215,6 @@ export function runCheck({ project = undefined, genOut = GEN_OUT } = {}) {
   const source = emitModule(rooms);
   const current = existsSync(genOut) ? readFileSync(genOut, 'utf8').replace(/\r\n/g, '\n') : '';
   if (current !== source) errors.push(`${genOut} is stale: run \`npm run content:build\``);
-  try {
-    const grounds = existsSync(GROUND_OUT) ? readFileSync(GROUND_OUT, 'utf8').replace(/\r\n/g, '\n') : '';
-    if (grounds !== emitGrounds(loaded)) errors.push(`${GROUND_OUT} is stale: run \`npm run content:build\``);
-  } catch (e) { errors.push(e.message); }
   const warnings = errors.length ? [] : senseLintAll(loaded, rooms, sceneIds);
   // a scene-made room is its scene's own: there is no second map for it to disagree with
   if (!errors.length) { const ag = agreementAll(rooms.filter((r) => !sceneIds.has(r.id))); errors.push(...ag.errors); warnings.push(...ag.warnings); }

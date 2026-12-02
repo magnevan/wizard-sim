@@ -1,5 +1,5 @@
 /**
- * Straight strips for beams (the Arcane beam today, the Life beam later): a beam is a straight line, so it needs no
+ * Straight strips for beams (the Arcane beam, the Life beam): a beam is a straight line, so it needs no
  * ribbon, only a quad stretched from its start to its end that turns about that line to face the camera, coloured by
  * a look function across its width and along its length. Its twin on the floor, `GroundStrip`, is the narrow strip of
  * light under a beam, draped over the floor's height so it follows steps and terraces.

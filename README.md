@@ -49,7 +49,7 @@ The live game is public. The rest are private claude.ai pages where the design w
 ## Docs
 - `docs/vision.md`: pillars and the big open questions
 - `docs/current-state.md`: what's true now, each line linked to its decision, and the live open questions
-- `docs/decisions/README.md`: what was decided and why (append-only, with a topic index at the top)
+- `docs/decisions/README.md`: what was decided and why: one record per decision in `design/` and `code/`, with a generated index; `log.md` holds everything up to 2026-11-30
 - `docs/ideas/`: one file per mechanic (index and statuses in `docs/ideas/README.md`)
 - `docs/explorations/`: dated thinking sessions (index in `docs/explorations/README.md`)
 - `docs/world/`: living pages about the setting (`elements.md`: each element's essence)

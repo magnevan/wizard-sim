@@ -1,4 +1,4 @@
-// Sim timing in node: step() over long bot-played runs (the Arena, and Survive held at a late wave).
+// Sim timing in node: step() over long bot-played runs (waves on the Sanctum's open floor, and Survive held at a late wave).
 // Imported by perf.mjs; also runs alone: node scripts/perf-sim.mjs [--ticks 6000]
 import { createServer } from 'vite';
 import { dirname, join } from 'node:path';
@@ -12,7 +12,7 @@ export async function simPerf({ ticks = 6000 } = {}) {
     const sim = await server.ssrLoadModule('/packages/sim/src/index.ts');
     const out = [];
     const run = (name, setup) => {
-      const w = sim.createWorld(7, 2, { room: setup.room });
+      const w = sim.createWorld(7, 2, { room: setup.room, dummies: setup.dummies });
       setup.before?.(w);
       const bots = [sim.newBotMemory(), sim.newBotMemory()];
       const times = new Float64Array(ticks);
@@ -40,10 +40,11 @@ export async function simPerf({ ticks = 6000 } = {}) {
       });
     };
     const god = (w) => { for (let s = 0; s < 2; s++) sim.devHeal(w, s); sim.devRefillRunes(w, 0); sim.devRefillRunes(w, 1); };
-    run('warmup', { room: 'arena' });
+    const open = { room: 'sanctum', dummies: false }; // the Sanctum without its dummies: waves on an open 24 x 16 floor
+    run('warmup', { ...open, before: sim.devWavesFromStart });
     out.length = 0;
-    run('arena autoplay', { room: 'arena' });
-    run('arena wave 8, god', { room: 'arena', before: (w) => sim.devStartWave(w, 8, 1), each: god });
+    run('waves autoplay', { ...open, before: sim.devWavesFromStart });
+    run('waves wave 8, god', { ...open, before: (w) => sim.devStartWave(w, 8, 1), each: god });
     run('survive wave 12, god', { room: 'survive', before: (w) => sim.devStartWave(w, 12, 1), each: (w) => { god(w); sim.devSkipLull(w); } });
     // the golden replay, timed whole (what check:browser runs)
     const g0 = performance.now();

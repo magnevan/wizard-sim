@@ -1,14 +1,14 @@
 /**
- * Life's casts in 3D, first pass (round life-2), from the user's picks on Codex's sheets (docs/reference/spell-concepts/
- * life/, round life-1). Life is what grows: it heals whatever it touches, friend or foe, the mirror of Fire. Palette:
+ * Life's casts in 3D, a first pass built to Codex's sheets (docs/reference/spell-concepts/life/; the picks below are
+ * their panels). Life is what grows: it heals whatever it touches, friend or foe, the mirror of Fire. Palette:
  * warm spring green and gold-white light (Life #5fe07a), never Arcane's pink, Earth's brown or a flat neon green.
  *
- * - **The Life beam** (Force, a channel; the user: "I like 3. My suspicion is that 2 wouldn't animate well"): a river of
+ * - **The Life beam** (Force, a channel; pick 3): a river of
  *   warm glowing motes like pollen or fireflies streaming from the staff to what it heals, denser at the core, drifting
  *   in loose waves, over a soft green-gold glow; more motes and a wider river with runes; the target lit warmly.
- * - **The Healing ring** (Area; "I think 2 for the ring"): a soft rolling wave of green-gold air going out from the
+ * - **The Healing ring** (Area; pick 2): a soft rolling wave of green-gold air going out from the
  *   caster, swirling, with leaves of light and motes riding it up and out.
- * - **The Healing palm** (the burst; "burst is just an arc of 2"): the same wave cut to the aimed fan, as Water's and
+ * - **The Healing palm** (the burst; an arc of the ring): the same wave cut to the aimed fan, as Water's and
  *   Cold's bursts cut their rings.
  * - **The Healing spring** (Place, a lingering zone; pick 1): a meadow of glowing grass and small flowers of light
  *   growing up through the paving, swaying, motes rising, wilting as the zone ends (Fire's burning ground, reversed).
@@ -129,8 +129,8 @@ Particle emitParticle(float slot, float back) {
   float s = a / T;
   vec3 d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
   // the river: denser at its core (two randoms summed), drifting in loose waves, gathered in at both ends
-  // tight round the core (life-3: "There's pollen at the core and leafs moving outside")
-  float env = pow(sin(3.14159 * s), 0.6), w = (0.13 + 0.03 * n) * uKWidth;   // across the core's river (critics r1, r2; the user wants it at the core)
+  // tight round the core
+  float env = pow(sin(3.14159 * s), 0.6), w = (0.13 + 0.03 * n) * uKWidth;   // across the core's river
   float g1 = rnd(kk, 1.0) + rnd(kk, 2.0) - 1.0, g2 = rnd(kk, 3.0) + rnd(kk, 4.0) - 1.0;
   float wave = sin(s * 8.0 - t * 2.5 + rnd(kk, 5.0) * 2.0);
   vec3 p = A + d * s + side * (g1 * w * 1.7 + wave * w * 0.5) * env + vec3(0.0, (g2 * w * 1.1 + 0.12 * sin(s * 6.0 + t * 1.7 + kk)) * env, 0.0);
@@ -198,7 +198,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 }`;
 
 /**
- * Leaves of light (life-3: "leafs moving outside"): small leaves drifting toward the target in the outer band among the
+ * Leaves of light: small leaves drifting toward the target in the outer band among the
  * cords, tumbling, never at the core.
  */
 const LEAF_PER = 40;
@@ -264,7 +264,7 @@ vec4 look(float along, float across, float len) {
   // the core (critic r1): a covering green-to-gold bed, widest mid-way, so the gold survives the bright sand (added
   // light alone tone-maps to cream), with a restrained gold glint down the middle
   float s = clamp(along / max(len, 0.1), 0.0, 1.0), shape = 0.35 + 0.65 * pow(max(sin(3.14159 * s), 0.0), 0.6);
-  // a broader gold river (critic r2), kept narrower than it asked so the pollen stays at the core (the user)
+  // a broad gold river, but narrow enough that the pollen stays at the core
   float cw = uW * uKCoreWidth * 0.75 * shape;
   float bed = exp(-pow(across / max(cw, 0.001), 2.0) * 2.0), core = exp(-pow(across / max(cw * 0.55, 0.001), 2.0));
   float on = ends * uOn, cover = clamp(bed * on * uKGlow * 0.8, 0.0, 0.85);

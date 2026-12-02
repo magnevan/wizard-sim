@@ -5,7 +5,7 @@ cssclasses:
 
 # Vision (draft)
 
-Distilled from the first conversation (2026-11-02) and revised since. Record pillar revisions in the [decision log](decisions/README.md). See [Current state](current-state.md) for the playable build.
+Distilled from the first conversation (2026-11-02) and revised since. Record pillar revisions as [decision records](decisions/README.md). See [Current state](current-state.md) for the playable build.
 
 ## Pillars
 

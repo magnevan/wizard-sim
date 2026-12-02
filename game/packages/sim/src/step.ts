@@ -42,7 +42,7 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP) speed *= BODY.castWalk; // a Heavy charges like a spell
     if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
-    const grip = BODY.friction; // nobody slips on ice any more (the user, 2026-11-11: sliding wasn't a helpful mechanic)
+    const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
     b.vx[i] += (mx * speed - b.vx[i]) * grip;
     b.vy[i] += (my * speed - b.vy[i]) * grip;
   }
@@ -55,7 +55,7 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;
     if (b.frozen[i]) { b.kx[i] = b.ky[i] = 0; continue; }
-    const rooted = fixedBody(w, i); // dummies, and the tutorial's brambles
+    const rooted = fixedBody(w, i); // dummies, brambles and vine knots
     const pinned = b.root[i] > 0; // pinned by the spear's javelin: no walking, but blows still move it
     if (!rooted) { b.x[i] += ((pinned ? 0 : b.vx[i]) + b.kx[i]) * DT; b.y[i] += ((pinned ? 0 : b.vy[i]) + b.ky[i]) * DT; }
     const decay = onIce(w, i) && sureFooted(w, i) ? 0.985 : 0.86; // only the Rime kite skates on ice (its Ice slide)

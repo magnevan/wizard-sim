@@ -1,5 +1,5 @@
 /**
- * Procedural foliage (2026-11-24, docs/explorations/2026-11-24-procedural-foliage.md): plants grown in code as
+ * Procedural foliage (docs/explorations/2026-11-24-procedural-foliage.md): plants grown in code as
  * volumes of small camera-facing cards. A plant is a few overlapping lobes (ellipsoids, cones, hanging strands); cards
  * sit on the lobes' outer surface and take the lobe's normal, so a bush lights like one soft mass, not like flat
  * leaves. A card's sprite is a grey value map (leaf clusters, blossoms, spikes: SPRITES below, drawn once to a canvas)
@@ -44,12 +44,12 @@ export const PALETTES = {
   yellow:   ['#946a14', '#b8881a', '#d6a622', '#eac02e', '#f6d444', '#fbe264', '#fdec8c', '#fff6ba'],
   rose:     ['#7c1c3c', '#a42c4c', '#c8405e', '#e05c76', '#ee7c90', '#f69eac', '#fbc0c8', '#fee2e4'],
   bark:     ['#2a1c18', '#3c2a20', '#503828', '#664832', '#7c5a3e', '#94704e', '#ac8862', '#c4a27c'],
-  // (2026-11-27, the infirmary's greenery) lavender deeper than lilac, so it reads purple in full sun; ripe wheat; and
+  // lavender deeper than lilac, so it reads purple in full sun; ripe wheat; and
   // a sage green matched to the meadow lawn, so long grass on it is texture, not spots
   lavender: ['#24164e', '#34206a', '#462c88', '#5a3ca2', '#7052ba', '#8868cc', '#a084da', '#baa2e6'],
   straw:    ['#5a4218', '#74581e', '#8e6e26', '#a88630', '#bea03e', '#d0b44e', '#e0c868', '#eedc8e'],
   sage:     ['#1c3020', '#2a4428', '#3a5830', '#4c6c38', '#608040', '#76944c', '#8ea85c', '#a8bc72'],
-  // (2026-11-27, grass round 4) the meadow lawn's own olive and gold, for flower patches that grow out of it, not on it
+  // the meadow lawn's own olive and gold, for flower patches that grow out of it, not on it
   lawn:     ['#1e2a12', '#2c3c16', '#3e521c', '#546a22', '#6c822a', '#869834', '#a2ae44', '#bec45e'],
 } as const;
 export type Pal = keyof typeof PALETTES;
@@ -298,7 +298,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
   return (cardMats[over ? 1 : 0] = m);
 }
 const barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 });
-// a birch's bark (t-birch, 2026-11-27: "plain pale sticks"): chalk white, dark horizontal marks scattered up it and
+// a birch's bark (t-birch): chalk white, dark horizontal marks scattered up it and
 // thickening into a dark rough foot; painted once into a canvas wrapped round the stem (u round it, v up it)
 let birchTex: THREE.CanvasTexture | null = null;
 function birchBark(): THREE.CanvasTexture {
@@ -491,7 +491,7 @@ export function blossom(F: Foliage, p: V3, n: V3, s: number, pal: Pal, ao: numbe
 // ---------------------------------------------------------------------------------------------------------------
 export type BushOpt = { r?: number; h?: number; pal?: Pal | Pal[]; sprites?: Sprite[]; leaf?: number; bloom?: Bloom; lobes?: number; at?: [number, number]; y?: number; density?: number;
   /** 0 to 1: loose sprigs standing out past the skin, and lobes less even, so the outline breaks up instead of
-   *  reading as round lobes (t-shrubs 2026-11-27: "the bushes read as clusters of round lobes") */
+   *  reading as clusters of round lobes (t-shrubs) */
   sprigs?: number };
 /** A shrub: a main mass with smaller ones crowding its foot. r: half its width, h: its height (m). */
 export function bush(F: Foliage, o: BushOpt = {}) {
@@ -619,8 +619,8 @@ export type TreeOpt = { h?: number; r?: number; pal?: Pal | Pal[]; bloom?: Bloom
   /** how far the crown's masses spread out (1: as round as it is tall) and how flat they are (1: round); a wisteria's
    *  crown is wide and low */
   spread?: number; squash?: number;
-  /** long flower bunches hanging from the crown's underside (a wisteria, t-wisteria 2026-11-27: "it should hang in
-   *  long drooping clusters"): n of them, len [min, max] m long */
+  /** long flower bunches hanging from the crown's underside (a wisteria's long drooping clusters,
+   *  t-wisteria): n of them, len [min, max] m long */
   hang?: { pal: Pal | Pal[]; n?: number; len?: [number, number]; size?: number } };
 /** A small round-headed tree (a flowering cherry, a clipped standard): a bare stem and a crown of several masses. */
 export function tree(F: Foliage, o: TreeOpt = {}) {
@@ -667,7 +667,7 @@ export type PatchOpt = { r?: number; h?: number; pal?: Pal[]; n?: number; spikes
   /** 0 to 1: how much of the dark core shows through (default 0.35; long grass less, so it lightens the lawn, not spots it) */
   core?: number };
 /**
- * Ground cover where a lawn grows long (2026-11-27, the infirmary's lawns): a loose drift of grass tufts and low leaf
+ * Ground cover where a lawn grows long (the infirmary's lawns): a loose drift of grass tufts and low leaf
  * over a disc r across (m), a few tufts taller than the rest, with flowers through it if `blooms` (small faces) or
  * `spikes` (lavender, lupins) are given. Low (h, about 0.3 m), so nobody is stopped by it.
  */
@@ -690,13 +690,13 @@ export function patch(F: Foliage, o: PatchOpt = {}) {
 
 export type FieldOpt = { w: number; d: number; crop?: 'wheat' | 'greens' | 'beans'; row?: number };
 /**
- * A worked field (the infirmary's farmland, 2026-11-27), w along x and d along z (m): straight rows of one crop with
+ * A worked field (the infirmary's farmland), w along x and d along z (m): straight rows of one crop with
  * bare earth between. Wheat stands knee high in gold; greens are low round heads; beans a taller leafy row with white
  * flowers. Each row is a chain of overlapping masses, so it reads as a row, not a hedge.
  */
 export function field(F: Foliage, o: FieldOpt) {
   const r = F.r, crop = o.crop ?? 'wheat', gap = o.row ?? (crop === 'greens' ? 0.8 : 1.0), greens = crop === 'greens';
-  // (t-fields 2026-11-27, "bright with hard edges") the wheat ripening unevenly into the lawn's olive, the rows'
+  // (t-fields) the wheat ripening unevenly into the lawn's olive, the rows'
   // ends ragged so a field frays at its edges instead of stopping on a line
   const H = crop === 'wheat' ? 0.7 : crop === 'beans' ? 0.85 : 0.3, pal: Pal[] = crop === 'wheat' ? ['straw', 'lawn', 'straw', 'gold'] : crop === 'beans' ? ['green', 'deep', 'sage'] : ['green', 'sage', 'sage'];
   for (let z = -o.d / 2 + gap / 2; z <= o.d / 2 - gap / 3; z += gap) {

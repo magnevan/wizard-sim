@@ -7,7 +7,7 @@
  *
  * - **Motion.** `Particle particle(float k, float age, float ts)` for a steady stream (`streamMotion`): particle k is
  *   born at ts = k / uRate seconds after the emitter started and lives uLife seconds (age 0..1), as art/util.ts emit()
- *   does for the pixel effects. Births stop after uEnd (the channel ended); the ones in flight finish their lives.
+ *   does. Births stop after uEnd (the channel ended); the ones in flight finish their lives.
  *   Or `Particle emitParticle(float slot, float back)` for anything else (the fire floor: flames per burning cell).
  *   `back` asks for the same particle `back` seconds earlier; the kit uses it to stretch a quad along its motion.
  * - **Look.** `vec4 look(vec2 uv, vec4 col, vec4 data)`: the quad's colour as premultiplied linear RGBA (alpha 0 adds

@@ -72,7 +72,7 @@ function gradient(): THREE.DataTexture {
 
 /**
  * The toon stone: per-facet colours, three light steps, and a dark rim where a facet faces away from the camera
- * (`rim`: how dark, 0..1). `tint` multiplies the stone (a coat's colour later: a meteor's char, a frost comet's ice).
+ * (`rim`: how dark, 0..1). `tint` multiplies the stone (a coat's colour: a meteor's char, a frost comet's ice).
  */
 export function stoneMaterial(rim = 0.6, tint: THREE.ColorRepresentation = 0xffffff): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ color: tint, vertexColors: true, gradientMap: gradient() });

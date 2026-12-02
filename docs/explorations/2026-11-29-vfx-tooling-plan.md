@@ -103,3 +103,10 @@ The user picked the recommendation on all four, and asked for the plan committed
 2. **Draft and promote:** skip the full checks, clips and commits until you keep an effect? *Recommended: yes.*
 3. **Judging:** blind pairwise judging by a fresh panel, calibrated on your past verdicts, replacing the Codex score loop (Codex stays as the one who suggests)? *Recommended: yes.*
 4. **The pilot:** the Water spray as the first effect on knobs and the first eval case? *Recommended: yes.*
+
+## The Studio in use: the user's asks
+
+Requests the user made while tuning in the Studio, each built as asked (moved here from the code's comments on 2026-11-30):
+- **Knobs follow the spell** (2026-11-29): "I tried changing from a force cast of water to area cast and I see the same knobs. Are they only wired for some effects?" The knob panel now shows only the groups for what the spell draws (`game/packages/client/src/lab/cast3d/studio.ts`, `knobScope`).
+- **An aim point** (2026-11-30): "can we make it so that I can pick a targeting position? Default aim is a bit close". A recipe takes `@x,y`, with an aim menu; the rune and cast buttons keep it.
+- **A Mood row** (2026-11-30): "make the studio also allow you to set the time of day, so we can test night scene". Day, dusk or night (`?mood=`), lab only (`game/packages/client/src/lab/cast3d/main.ts`).

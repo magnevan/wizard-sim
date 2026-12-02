@@ -1,6 +1,5 @@
 /**
- * A cast's windup, drawn (the user, 2026-11-26: "I still see a delay when casting... a 20 frame delay before a spell
- * effect comes"; asked for a shorter windup and a tell both). From the moment a cast is released until it goes off (the
+ * A cast's windup, drawn, so a cast is answered at once. From the moment a cast is released until it goes off (the
  * sim's PHASE.windup: RHYTHM.windup plus windupPerRune a rune), motes of the spell's element are drawn in to the
  * caster's hand, curling, and a glow gathers there, brightest just as the spell goes off: the press is answered at once,
  * and a bigger spell visibly gathers longer. Every element and cast; colours from the stand-ins' palettes.

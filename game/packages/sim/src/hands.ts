@@ -1,7 +1,7 @@
 /**
  * Your hands: with no runes queued, the cast gestures are weapon moves (grammar v2,
- * docs/explorations/2026-11-05-weapons-review-1.md; the round-2 weapons in 2026-11-05-guards.md, revised
- * by the user's ratings in 2026-11-05-guards-round-2.md). Runes queued = magic, none = your hands.
+ * docs/explorations/2026-11-05-weapons-review-1.md; the weapons in 2026-11-05-guards.md and
+ * 2026-11-05-guards-round-2.md). Runes queued = magic, none = your hands.
  *
  *   RMB tap     Strike   your weapon's swing, or the staff's shove                     1 use
  *   RMB hold    Heavy    charge, then the weapon's own big move                        2 uses

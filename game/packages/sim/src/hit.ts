@@ -32,7 +32,7 @@ export interface HitOpts {
   axis?: number;
   /** A shot, beam or spray arriving along (dirX, dirY): a shieldbearer's guard can block it from the front. */
   frontal?: boolean;
-  /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself: the user, 2026-11-29, "Lets not have it knock you down, just do some dmg"). */
+  /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
   down?: boolean;
 }
 
@@ -105,7 +105,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     const n = c(els, at, id);
     // The form element grows on its curve (elements.ts formCurve); a beam's counts once. The rest add a rune's worth each.
     // Earth's steep curve is Rock's alone, the hard-to-land single missile; its quake, geyser and burst hit a crowd, so they grow
-    // like the other forms (the cross-cut, 2026-11-11: two Earth in an Earthquake did 91 against a Fire ring's 55)
+    // like the other forms
     const curveForm = form === EL.earth && hitKind !== HIT_KIND.missile ? 0 : form;
     let d = DAMAGE[elementName(id)] * (id === form && n > 1 ? formCurve(curveForm, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : n);
     if (arch && id === EL.fire && arch.fireMult !== undefined) d *= arch.fireMult;
@@ -176,7 +176,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // Shock is a chance (STATUS.shockRate): more Lightning, a bigger hit and a smaller body all make a stun likelier.
     // x / (1 + x) rather than 1 - e^-x: the same shape with exact ops only (an exponential may round differently across engines).
     // A stunned body can't be shocked again until it recovers: the stun never renews, so the share of time stunned is
-    // a / (1 + a) with a linear in Lightning, like resistance (the user, 2026-11-11): each rune stretches the time a body
+    // a / (1 + a) with a linear in Lightning, like resistance: each rune stretches the time a body
     // needs to act by the same amount, and nothing locks.
     if (lr < ARMS.resStatus && !b.stun[t]) {
       const x = STATUS.shockRate * lightning * o.scale * Math.sqrt(STATUS.shockRef / Math.max(1, b.maxHp[t])) * (guard ? taken(w, tSeat, col) : 1);
@@ -285,7 +285,7 @@ export function tickStatuses(w: World): void {
     // the imbue decays by a share of itself, so a steady heal settles and it fades soon after (guards.ts bless)
     if (b.blessT[i] > 0) {
       let any = false;
-      for (let col = 0; col < 5; col++) { const v = b.bless[i * 5 + col] * (1 - ARMS.blessDecay / 60) - ARMS.blessFade / 60; b.bless[i * 5 + col] = v > 0 ? v : 0; if (v > 0) any = true; } // a share of itself and a little flat, so it ends (a floor that cut it at 0.05 wiped a spray's small per-tick build-up every tick)
+      for (let col = 0; col < 5; col++) { const v = b.bless[i * 5 + col] * (1 - ARMS.blessDecay / 60) - ARMS.blessFade / 60; b.bless[i * 5 + col] = v > 0 ? v : 0; if (v > 0) any = true; } // a share of itself and a little flat, so it ends (a cut-off floor would wipe a spray's small per-tick build-up every tick)
       if (!any) b.blessT[i] = 0;
     }
     if (b.down[i] > 0) b.down[i]--;

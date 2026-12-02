@@ -12,7 +12,6 @@ import { createRng, type RngState } from './rng';
 import { roomHash, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
 import { ROOM_DEFS } from './rooms.gen';
-import { TS_LEN, TUT_ORDER } from './tutorial-data';
 import type { Mode, WorldOpts } from './mode';
 
 export const SIM_HZ = 60;
@@ -48,7 +47,7 @@ export const ROOM_HASH: Readonly<Record<Room, number>> = Object.fromEntries(ROOM
 /** One hash for every room (FNV-1a over the rooms' hashes, by id): the lobby compares it. */
 export const CONTENT_HASH: number = ROOM_IDS.reduce((h, id) => Math.imul(h ^ ROOM_HASH[id], 0x01000193), 0x811c9dc5) >>> 0;
 /**
- * Survive's arena: over four times the Arena's floor, too big to fit on screen at any scale the
+ * Survive's arena: over four times the Sanctum's floor, too big to fit on screen at any scale the
  * camera picks for a 1280 x 800 window or larger (at 2x such a window shows 40 x 31 u of play area;
  * the camera follows).
  */
@@ -156,7 +155,7 @@ export interface Seats {
   /** Rune motes circling you. */
   motes: Uint8Array;
   /**
-   * The stored spell (Sigil alone on Force, spell audit 2026-11-11): storeArm 1 while the staff waits for the next spell; then
+   * The stored spell (Sigil alone on Force): storeArm 1 while the staff waits for the next spell; then
    * that spell's queue (storeQ, storeLen) and cast (storeCast, a CAST_ID) are held until an empty-queue Force releases them
    * with no wind-up. It binds a Sigil rune from arming to release; storeBorn is when it was armed (for recalling the oldest).
    */
@@ -190,7 +189,7 @@ export interface Seats {
  * (docs/explorations/2026-11-05-guards.md). `buckler` is the Mirror's old name.
  */
 export const GUARD = { none: 0, bulwark: 1, mirror: 2, buckler: 2, ember: 3, rime: 4, spark: 5, tide: 6, prism: 7, leaf: 8, spike: 9 } as const;
-/** Guard id -> its name in ARMS.hp (and the view). The Spike kite (Ice) split from the Rime kite (Cold) on 2026-11-17. */
+/** Guard id -> its name in ARMS.hp (and the view). */
 export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'ember', 'rime', 'spark', 'tide', 'prism', 'leaf', 'spike'];
 
 export const WARD = { none: 0, ward: 1, mirror: 2, stone: 3 } as const;
@@ -254,7 +253,7 @@ export const EV = {
   none: 0,
   /** A body died (fizzle); a wizard went down (fizzle). */
   death: 1, downed: 2,
-  /** Banners (who -1): a wave starts, is cleared, everyone fell (the Arena), a Survive run ends or starts again. */
+  /** Banners (who -1): a wave starts, is cleared, everyone fell (waves outside Survive), a Survive run ends or starts again. */
   waveStart: 3, waveClear: 4, wiped: 5, runOver: 6, newRun: 7,
   /** A Sigil device, ward or weapon was let go (burst). */
   dismiss: 8,
@@ -266,8 +265,8 @@ export const EV = {
   orbital: 15,
   /** The battery: the well runs dry (burst, who -1), a defence gutters out (burst), a wizard is infused (burst). */
   wellDry: 16, gutter: 17, infuse: 18,
-  /** Notes (kind 'note', never drawn): an enemy's shot met a wall a wizard made; an enemy's slam finished (amount 1: it hit someone). */
-  shotWalled: 19, slamDone: 20,
+  /** A note (kind 'note', never drawn): an enemy's slam finished (amount 1: it hit someone). */
+  slamDone: 20,
 } as const;
 
 export interface SimEvent {
@@ -275,7 +274,7 @@ export interface SimEvent {
   kind: 'queue' | 'cancel' | 'dry' | 'cast' | 'hit' | 'heal' | 'fizzle' | 'burst' | 'zap' | 'surge' | 'blink' | 'shatter' | 'freeze' | 'todo'
     /** A weapon or guard move (hands.ts, guards.ts): `text` names it (dash, link, retreat kinds, block, parry...). */
     | 'move'
-    /** Facts for the modes (EV.shotWalled, EV.slamDone): no picture, no sound. */
+    /** Facts for the modes (EV.slamDone): no picture, no sound. */
     | 'note';
   /** What it means (EV), when the kind alone doesn't say. */
   ev?: number;
@@ -303,11 +302,11 @@ export interface SimEvent {
 }
 
 /**
- * The walls that come and go: what players cast (rock, barriers, curtains) and the tutorial's per-beat rock.
+ * The walls that come and go: what players cast (rock, barriers, curtains) and the room's own (the battery gate's curtain).
  * Segments x1,y1 -> x2,y2. A room's own rock lives in world.terrain, read by the same rules (walls.ts).
  */
 export interface Walls {
-  type: Uint8Array; // WALL (compile.ts): 0 none, 1 rock, 2 barrier, 3 curtain
+  type: Uint8Array; // WALL (compile.ts): 0 none, 1 rock, 2 barrier, 3 curtain, 4 ice
   x1: Float64Array; y1: Float64Array; x2: Float64Array; y2: Float64Array;
   hp: Float64Array; maxHp: Float64Array;
   owner: Int16Array;
@@ -419,9 +418,6 @@ export interface Battery {
   wellT: Int32Array;
 }
 
-/** Has the repair begun (X at the well once the fight is over, battery-waves.ts)? */
-export const wellRepaired = (w: World): boolean => !!w.battery && w.battery.wellT[2] > 0;
-
 /** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */
 export const wellDry = (w: World): boolean => !!w.battery && w.battery.wellT[1] > 0;
 /** Has the infusion come (WELL.surge after the well ran dry)? Then every wizard has a Fire pool of its own. */
@@ -471,10 +467,6 @@ export interface Run {
 }
 
 /**
- * The tutorial's state (tutorial.ts; docs/explorations/2026-11-06-tutorial.md). Only a tutorial world
- * has one. `state` slots are TS in tutorial-data.ts.
- */
-/**
  * What the party carries from one campaign area to the next (and what a save keeps): for now, the elements unlocked
  * and how many runes each holds, the same for every wizard (the battery's infusion gives everyone Fire). Only a
  * campaign world has one (null elsewhere, so the other rooms' layout and hashes are untouched). Outside the world it
@@ -522,16 +514,6 @@ export function unlock(w: World, id: number, max: number): void {
   if (w.party && id >= 1 && id <= KEYED_EL) w.party.pools[id - 1] = Math.max(w.party.pools[id - 1], max);
 }
 
-export interface Tutorial {
-  state: Int32Array;
-  /** Personal done-bits, per seat (the prototype completes a personal beat when any one player does it). */
-  done: Uint8Array;
-  /** Ticks each seat stays fainted (you can't die in the tutorial: you faint and get up). */
-  faint: Int32Array;
-  /** What each body is to the tutorial (TAG). */
-  tag: Uint8Array;
-}
-
 export interface World {
   /** The play area (not state: fixed by the room, see Dims). */
   dims: Dims;
@@ -557,8 +539,6 @@ export interface World {
   /** Survive only (null elsewhere, so the other rooms' state, and the golden hash, are untouched). */
   run: Run | null;
   battery: Battery | null;
-  /** Tutorial only (null elsewhere, like run). */
-  tut: Tutorial | null;
   /** The drill yard only (yard.ts). */
   yard: Yard | null;
   /** The infirmary only (infirmary.ts). */
@@ -623,15 +603,7 @@ export function newRun(): Run {
   };
 }
 
-/** The tutorial's state for a new world, starting at `beat` (modes.ts). */
-export function newTutorial(beat: number): Tutorial {
-  const t: Tutorial = { state: i32(TS_LEN), done: u8(MAX_SEATS), faint: i32(MAX_SEATS), tag: u8(MAX_BODIES) };
-  t.state[0] = TUT_ORDER.includes(beat) ? beat : TUT_ORDER[0];
-  t.state[4] = -1; // the beat is laid out on the first step (tutorial.ts; world.ts can't import it)
-  return t;
-}
-
-/** The owner of rock in the wall pool that belongs to no one (the tutorial's chamber): it never times out or breaks. */
+/** The owner of rock in the wall pool that belongs to no one (the battery gate's fire curtain): it never times out or breaks. */
 export const TERRAIN = -2;
 
 /**
@@ -656,7 +628,7 @@ export const SURVIVE_ROCK: readonly Seg[] = ROOMS.survive.rock;
 export const SURVIVE_GATES: readonly (readonly [number, number])[] = ROOMS.survive.portals;
 export const ALTAR_SPOTS: readonly (readonly [number, number])[] = ROOMS.survive.altars;
 
-/** Max runes of element `id` for seat `i`: the mode's (the tutorial's beat, Survive's weak start and power-ups, a defence's Fire), else the config's. */
+/** Max runes of element `id` for seat `i`: the mode's (Survive's weak start and power-ups, a defence's Fire), else the config's. */
 export const runeMax = (w: World, i: number, id: number): number =>
   id > KEYED_EL ? 0 : // Ice has no pool: it is made from Water's and Cold's
   w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : RUNES.max[elementName(id)];
@@ -674,10 +646,9 @@ export const regenOf = (w: World, i: number): number => w.mode.regen?.(w, i) ?? 
 
 /**
  * The shared regen budget: seat `i`'s runes per second into element `id`, given `full`, a bitmask (1 << id) of the pools
- * that are full. The rune rework (2026-11-11, the user chose it): R is shared equally among the pools that aren't full, and
- * an empty one (under a whole rune: nothing to cast with) takes RUNES.emptyShare shares. A small pool refills as fast as a
- * big one (the old split by max made a 1-rune pool wait on an empty 5-rune one), and none of R is lost to full pools (the
- * old floor's share was). Attune and Siphon multiply the result.
+ * that are full. R is shared equally among the pools that aren't full, and an empty one (under a whole rune: nothing to
+ * cast with) takes RUNES.emptyShare shares. A small pool refills as fast as a big one (a 1-rune pool never waits on an
+ * empty 5-rune one), and none of R is lost to full pools. Attune and Siphon multiply the result.
  */
 export function regenRate(w: World, i: number, id: number, full: number): number {
   if (full & (1 << id) || runeMax(w, i, id) <= 0) return 0;
@@ -738,7 +709,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, tut: null, yard: null, inf: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);
@@ -767,7 +738,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   b.wet[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.expose[i] = b.down[i] = b.blessT[i] = 0; b.bless.fill(0, i * 5, i * 5 + 5); b.chill[i] = 0; b.lastHit[i] = 0;
   b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy[i] = -1;
   b.dmgMult[i] = 1; b.speedMult[i] = 1; b.downed[i] = 0; b.root[i] = 0;
-  w.mode.onSpawn?.(w, i); // a reused slot drops what the mode knew of its last body (a tutorial tag, a battery lane)
+  w.mode.onSpawn?.(w, i); // a reused slot drops what the mode knew of its last body (a yard tag, a battery lane)
   return i;
 }
 

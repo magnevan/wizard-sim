@@ -48,7 +48,7 @@ The flamethrower concept looked cool and didn't work as a moving image. A painte
 
 ## 8. Impacts: oomph is motion and timing, not brightness
 
-The hit flash was too loud: a white body over the effect read as a cloud, and repeat hits strobed. The rim flash, soft repeat hits and soft flashes on burning bodies fixed the noise but leave little oomph. What gives a hit weight without light:
+The hit flash was too loud (the user: "It's nice to have somewhat of an omph to acknowledge the hit, but flashing can be too loud"): a white body over the effect read as a cloud, and repeat hits strobed. The rim flash, soft repeat hits and soft flashes on burning bodies fixed the noise but leave little oomph. What gives a hit weight without light:
 
 - **Motion away from the contact**: chips, sparks or splashes flung along the surface's reflection, fast out, slow to settle (the rock's chips and directional cracks worked).
 - **The body reacting**: a recoil or stagger pose, a knockdown for the big goblin (#25). The pixel study found half the old effect was on the bodies hit.

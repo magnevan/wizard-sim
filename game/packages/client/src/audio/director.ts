@@ -2,7 +2,7 @@
  * Sim -> sound. The director reads sim events and state and asks a Sink (the engine, or a fake in the
  * tests) to play recipes. It never writes to the sim. No Web Audio here, so all of it runs in node.
  *
- * Rollback, the same deal the effects have (art/vfx.ts, "late remote spells"):
+ * Rollback, the same deal the effects have (game-view.ts replayStep, "late remote spells"):
  * - One-shots come from shown steps only: the replay skips afterStep, so nothing plays twice.
  * - A replay can bring out events we never showed (a remote cast that arrived late). replayStep sees
  *   every replayed event and keeps the ones nothing has played yet, and postRewind plays them. A
@@ -142,7 +142,7 @@ export class SoundDirector {
   /** When each sustained sound started, real time: a charge let go at once still gets heard. */
   private started = new Map<string, number>();
 
-  /** A charge let go within CHARGE_MIN_S still sounds that long, as a one-shot of its start (the user: "on fast clicks, can we still play a fraction of the charge up?"). */
+  /** A charge let go within CHARGE_MIN_S still sounds that long, as a one-shot of its start, so fast clicks still hear a fraction of it. */
   private chargeTail(id: string, lead: ElementName): Plan | null {
     const age = this.frameNow - (this.started.get(id) ?? -1e9);
     this.started.delete(id);
@@ -236,7 +236,7 @@ export class SoundDirector {
         if (e.ev === EV.doused) { this.ask('interaction', x, y, () => composeInteraction('douse', r), 1, false, 'douse'); return; }
         if (e.ev === EV.parry) { this.ask('move', x, y, () => composeMove('parry', null, r)); return; }
         if (e.ev === EV.grabbed) { this.ask('attack', x, y, () => composeHit(null, 20, r)); return; }
-        // a burn's tick is silent: the burning loop already says so (the user, 2026-11-12: "too many pops, not needed")
+        // a burn's tick is silent: the burning loop already says so
         if (e.dot) return;
         const amount = e.amount ?? 0;
         if (amount > 0) this.ask(`hit`, x, y, () => composeHit(el, amount, r, this.punches));
@@ -411,8 +411,8 @@ export class SoundDirector {
       }
     }
     const dv = w.devices;
-    // circling orbitals are silent: they can sit on you for a long time (the user, 2026-11-11)
-    // a turret's spray or beam is held, as a wizard's is (structures.ts)
+    // circling orbitals are silent: they can sit on you for a long time
+    // a turret's spray or beam is held, as a wizard's is (sim structures.ts)
     for (let k = 0; k < MAX_DEVICES; k++) {
       if (dv.type[k] !== DEVICE.turret || dv.chan[k] <= 0) continue;
       const snd = spellSoundOf(compile(queueFromCounts(dv.els, k), 'force'));

@@ -31,7 +31,7 @@ export const BATTERY = {
   placeClear: 1,
   /** A defence's ring: a half-ring on the enemy's side. The wall hides about 4 units of ground behind it, so it has to reach past that. */
   ringRadius: 7,
-  /** The head swings this far either way of straight out, in turns: 70 degrees. Further round, the barrel's line stays inside the wall (the user, 2026-11-10). */
+  /** The head swings this far either way of straight out, in turns: 70 degrees. Further round, the barrel's line stays inside the wall. */
   swing: 0.194,
   /** The flamethrower lands at least this far outside the wall's line, where enemies batter it. */
   landClear: 1.2,
@@ -41,7 +41,7 @@ export const BATTERY = {
 
 /** Straight out from the wall, north, as a facing in turns. */
 const STRAIGHT_OUT = 0.75;
-/** You possess a defence from the glyph circle at its foot (the user, 2026-11-12: magic, not knobs and levers). */
+/** You possess a defence from the glyph circle at its foot (magic, not knobs and levers). */
 const TOWER = 'tower', PEDESTAL = 'circle';
 const at = (w: World, tag: string) => propsTagged(w.def, tag);
 
@@ -110,8 +110,8 @@ export function driveButtons(w: World, i: number, buttons: number): number {
  * The way a driven defence's head points, as a ground direction from its tower (not normalized): at the ground under
  * the cursor. The aim is measured from the body at the muzzle, about 4 units further out, so it's moved back onto the
  * tower. The stream lands where you aim (driveSpray), so what you point at is what burns; the barrel, high over the
- * ground, points down at it rather than through the cursor on the screen (the user, 2026-11-11: aiming through the
- * cursor left a dead zone at the wall's foot, where the head swung away instead of down).
+ * ground, points down at it rather than through the cursor on the screen (aiming through the
+ * cursor leaves a dead zone at the wall's foot, where the head swings away instead of down).
  */
 export function aimFromTower(w: World, i: number): [number, number] {
   const s = w.seats, b = w.bodies, tower = at(w, TOWER)[w.battery!.drive[i]];
@@ -130,7 +130,7 @@ export function driveFace(w: World, i: number): number {
  * A driven defence's flamethrower: the way it goes from the muzzle (your body) and how far.
  *
  * It's drawn from the head as a jet along the barrel, so it does its work along that line too. It lands where you aim
- * along it (the user, 2026-11-11: the flame couldn't reach what was close to the wall), never short of the ground
+ * along it (so it reaches what's close to the wall), never short of the ground
  * just outside the wall and never past its reach (measured from the tower, plus the muzzle's distance out along the
  * barrel); the spray runs from the muzzle to there, and splashes round where it lands (effects.ts). The muzzle is
  * outside the wall, so a jet aimed far enough round that its line stays inside the wall runs from the muzzle back

@@ -90,7 +90,7 @@ On the page, with answer boxes next to each.
 
 ## The user's answers (2026-11-22)
 
-On the Opening Segment page. Logged as [a decision](../decisions/README.md#2026-11-22-the-openings-yard-teaches-the-moves-and-one-conjured-weapon-walks-have-a-shape-and-small-fights-explorations2026-11-22-weapons-yard-and-walksmd).
+On the Opening Segment page. Logged as [a decision](../decisions/log.md#2026-11-22-the-openings-yard-teaches-the-moves-and-one-conjured-weapon-walks-have-a-shape-and-small-fights-explorations2026-11-22-weapons-yard-and-walksmd).
 
 | Id | Answer |
 |---|---|

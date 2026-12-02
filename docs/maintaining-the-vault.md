@@ -27,7 +27,7 @@ In **Settings → Appearance → CSS snippets**, reload the list and enable `wiz
 ## When a decision changes
 
 1. Edit the owning note in place. State the current rule in one sentence or a short list. Include an exception when it changes what a reader should expect in play.
-2. Record the old choice and the reason for the change in the [decision log](decisions/README.md) or the dated exploration. Link that entry under **Context** on the owning note when the reason is worth revisiting.
+2. Record the old choice and the reason for the change in a [decision record](decisions/README.md) (`supersedes:` the record it replaces; an entry in the closed log gets an italic pointer) or the dated exploration. Link that entry under **Context** on the owning note when the reason is worth revisiting.
 3. Change other notes that repeat the rule into links to its owner as you encounter them. Keep only the detail each index needs for navigation.
 
 For example, a short rule about regional rune regen belongs with progression. The alternatives and the review that settled it can stay in [World and Progression](explorations/2026-11-07-world-and-progression.md).

@@ -25,7 +25,7 @@ const module = { exports: {} };
     earth: { name: 'Earth', key: 'G', color: '#b5895a' },
     fire: { name: 'Fire', key: 'F', color: '#ff7b39' },
     sigil: { name: 'Sigil', key: 'D', color: '#d400ff' }, // working name: Shield's offensive opposite, under it on the keys like the other opposites
-    // A combined element (back on 2026-11-11): Water + Cold pressed into one rune. It has no key and no pool of its own.
+    // A combined element: Water + Cold pressed into one rune. It has no key and no pool of its own.
     ice: { name: 'Ice', key: 'Q+R', color: '#cdf3ff', combined: true, of: ['water', 'cold'] },
   };
   const BASE = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth']; // key order: QWER / ASDFG
@@ -60,7 +60,7 @@ const module = { exports: {} };
   // 1. Which element is the form. Magicka's priority, made explicit.
   // Shield / Sigil > Life > Earth > Arcane > Ice > Lightning > the spray elements.
   // Among the spray elements the most numerous wins; ties go Water, Fire, Cold.
-  // Life leads (decided 2026-11-04, direction L3): a spell with Life in it is a support
+  // Life leads (direction L3): a spell with Life in it is a support
   // spell, and the other elements lend it their shape, never their harm.
   // Ice is a missile form like Earth (shards), so it outranks Lightning: Ice + Lightning are
   // shards that chain. Earth and Arcane outrank it and take its look: an ice boulder, an ice beam.
@@ -76,7 +76,7 @@ const module = { exports: {} };
   // 2. What each element adds when it is NOT the form: one status (what it leaves on
   // whatever it hits) and, for four elements, a shape change. One spell has at most one
   // shape change: the leading shape element (most runes; ties in SHAPE order) bends it, the
-  // others only add their status (S2, decided 2026-11-04). Fire and Life are status elements.
+  // others only add their status (S2). Fire and Life are status elements.
   const PAYLOAD = {
     water: { trait: 'Soak', hit: 'is soaked, put out if burning, and frozen if it was already cold enough', why: 'Wet targets take more from lightning, and it jumps further through them. With fire in the spell it scalds; with cold it becomes Ice.' },
     fire: { trait: 'Burn', hit: 'is set alight, and dried or thawed', why: 'Burning spreads to grass and oil. Fire dries the wet and thaws the chilled and frozen.' },
@@ -109,7 +109,7 @@ const module = { exports: {} };
     ice: ['Shatter', 'splits into ice shards on impact, and they fly on'],
   };
   const SHAPE_ORDER = ['arcane', 'lightning', 'ice', 'cold', 'water'];
-  // Steam is vapour (spell audit, 2026-11-11): with Fire in the spell, Water lends no Push, as it lends no soak.
+  // Steam is vapour: with Fire in the spell, Water lends no Push, as it lends no soak.
   function leadShape(restQ, steam = false) {
     let best = null, n = 0;
     for (const e of SHAPE_ORDER) { if (steam && e === 'water') continue; const c = count(restQ, e); if (c > n) { best = e; n = c; } }
@@ -182,7 +182,7 @@ const module = { exports: {} };
     life: ['Heal', 'heals {w} at once, in one burst'],
     cold: ['Chill', 'chills {w} and puts out burning'],
     lightning: ['Shock', 'shocks {w} (worse if wet)'],
-    // the user's call (2026-11-04): raw magic run through yourself refills your runes
+    // raw magic run through yourself refills your runes
     arcane: ['Attune', 'stings hard: {s} runes regenerate twice as fast for a moment, but {w} take more damage meanwhile'],
     earth: ['Bruise', 'hits {w} like a thrown rock, without knocking {w} down'],
     fire: ['Burn', 'sets {w} alight and dries {w} off'],
@@ -204,7 +204,7 @@ const module = { exports: {} };
     fire: ['Flame sword', 'A blade that sets alight. Its Heavy is a rolling crescent of flame; its Special a Sweep round you.'],
     cold: ['Frost spear', 'A long spear with a chilling thrust. Its Heavy is an impaling dash (frozen targets on the way shatter); its Special throws a javelin that pins and frosts.'],
   };
-  // Ice conjures a bow: the second ranged weapon after the Arcane wand (the user: "another ranged design"). Ice's guard is Cold's Rime kite.
+  // Ice conjures a bow: the second ranged weapon after the Arcane wand. Ice's guard is Cold's Rime kite.
   WEAPON.ice = ['Ice bow', 'A bow of ice that looses quick icicles, the fastest shot in hand. Hold to draw a lance: one big icicle that pierces everyone in its line, bigger and harder the longer you draw. Its Special is a splinter shot at the cursor that bursts into flying shards.'];
   // What Shield conjures, picked by its leading other element as a spell's form is (Life, Earth,
   // Arcane, Lightning, then the most of Water, Fire and Cold): the game's eight guards (its guards.ts),
@@ -222,7 +222,7 @@ const module = { exports: {} };
   GUARD.ice = GUARD.cold;
   const SWING = { earth: 'Stone burst', arcane: 'Arcane burst', life: 'Healing burst', lightning: 'Shock burst', water: 'Water burst', fire: 'Fire burst', cold: 'Frost burst', ice: 'Ice burst' };
   // the imbued burst: the staff imbued with the queue and released, as in Magicka
-  // Earth's is a line through the ground, and Lightning's forks (the user, 2026-11-11); the others are a cone
+  // Earth's is a line through the ground, and Lightning's forks; the others are a cone
   const SWING_TEXT = {
     earth: 'A tremor runs through the ground in a straight line toward the cursor, carrying every queued element at full power to whoever stands on it, whatever else you infuse. Nothing stays in your hand. The line reaches about 4.5 units, almost one more per extra rune, and up to twice as far the further out you aim; aim at yourself for the Earthquake',
     lightning: 'Bolts fork from your staff to the three nearest targets in front of you, one more per extra Lightning, each hitting hard at once and jumping on to one more. Unlike the arc, it all lands up front: no channel. Nothing stays in your hand. It reaches about 4 units, a little more per extra rune, and further and narrower the further out you aim; aim at yourself for the Discharge',
@@ -233,7 +233,7 @@ const module = { exports: {} };
   const CELLS = {
     shield: {
       // Force: a wave that sweeps forward. Area: a closed ring. Place: an arc around you, or a wall you draw.
-      // Force: Blink (the user, 2026-11-11, moved from Sigil). With elements it leaves their Area spell where you stood.
+      // Force: Blink. With elements it leaves their Area spell where you stood.
       force: (p, o) => {
         const how = 'You blink to the cursor, instantly: an escape or a gap-closer. It costs the Shield rune you cast it with, so your Shield pool is how many blinks you can chain, and every blink spends what keeps your walls and wards up.';
         if (!p.size) return ['Blink', how];
@@ -257,10 +257,9 @@ const module = { exports: {} };
     },
     sigil: {
       // Sigil makes things in the world: Force plants a turret, Area raises orbitals, Place writes a glyph.
-      // Alone, it shapes your own magic (Shield alone turns theirs around): a lens, rune motes, a waypoint, a wand.
+      // Alone, it shapes your own magic (Shield alone turns theirs around): a stored spell, rune motes, a lens, a wand.
       force: (p, o) => {
-        // (swapped with Place on the user's note: placing the lens is more intuitive, and a teleport needn't be a glyph)
-        // Blink moved to Shield; Sigil alone stores a spell (the user chose it, 2026-11-11: the stored spell of ideas/spell-preparation)
+        // alone, it stores a spell (docs/ideas/spell-preparation.md)
         if (!o.sub) return ['Stored spell', 'A sigil lights on your staff: the next spell you cast is not cast but stored in it, paid and woven, binding a Sigil rune. Sigil and Force again release it at once, with no wind-up, as the cast you stored it with (the Sigil rune comes back): prepare the big one before the fight. Sigil and Force with nothing stored yet disarms the staff.'];
         const shot = o.subTitle.force, target = o.sub === 'life' ? 'the nearest hurt ally' : 'the nearest enemy';
         return [`${shot} turret`, `Hold Force to aim it: a device planted at the cursor when you let go. It casts the ${shot.toLowerCase()} by itself at ${target}, carrying all its elements. It never runs out on its own: each shot draws its elements from your rune pool, so it only stalls when you run dry of them, and picks up again as you regenerate. Release fires one big shot, drawing a full queue from your pool.`];
@@ -312,7 +311,7 @@ const module = { exports: {} };
       area: () => ['Healing ring', 'Heals everyone around you, enemies included (hold the sculpting wand to spare them).'],
       place: () => ['Healing spring', 'A lingering patch at the cursor that heals whoever stands in it (if you hold the sculpting wand when you place it, it spares enemies). Hold longer to make it last.'],
       // A one-off with some reach (the conjured Healing hands are the long-lasting, short-reach one).
-      // Earth lends its line (the user, 2026-11-11: "some sort of healing thunder wave")
+      // Earth lends its line: a healing tremor
       conjure: (p, o = {}) => o.lend === 'earth' ? ['Healing tremor', 'A wave of healing runs through the ground in a line in front of you, 4.5 units and more per extra rune: green light breaks from the crack and heals whoever stands on it, enemies too (the sculpting wand spares them).'] : ['Healing palm', 'Push your open hand forward: a pulse of healing reaches the ally a few steps in front of you. One cast, no weapon stays in your hand. For a long-lasting healer\'s touch, add Sigil (Healing hands).'],
     },
     lightning: {
@@ -339,7 +338,7 @@ const module = { exports: {} };
       place: () => ['Freezing fog', 'A low fog of bitter cold at the cursor for about 8 seconds: it chills whoever stands in it, and freezes puddles under it into ice. With Water, it freezes the ground into ice instead.'],
       conjure: swing('cold'),
     },
-    // Ice: a missile form, fast and spiky. A freezing spray was too strong, so Ice throws shards, not a cone: a channelled stream of them (2026-11-22, issue #9).
+    // Ice: a missile form, fast and spiky. Ice throws shards, not a cone (a freezing spray is too strong): a channelled stream of them (issue #9).
     ice: {
       force: () => ['Shard stream', 'Hold Force: a stream of jagged ice shards pours out as long as you channel, the beam of Ice. Each shard bows out to one side, curves onto the cursor and comes down there on the ground, faster than any other missile; every extra Ice fires them faster, in more lanes (two, four, six, then eight and ten). Each shard stops at the first body it meets, so sweep it across a crowd; walls and shields stop it. A little chill comes with each; enough of them freeze a wet target, and a frozen target shatters from a heavy hit.'],
       area: () => ['Ice ring', 'A ring of ice spikes bursts from you: it hurts, chills a little, and freezes whoever was already wet.'],
@@ -351,7 +350,7 @@ const module = { exports: {} };
   const FORM_NAME = { shield: 'Barrier', sigil: 'Device', earth: 'Heavy missile', arcane: 'Beam', life: 'Heal', ice: 'Shard stream', lightning: 'Arc', water: 'Spray', fire: 'Spray', cold: 'Spray' };
   const CASTS = [
     ['force', 'Force', 'RMB', 'from you, along your aim'],
-    // The ring merged into the burst (2026-11-22): no button of its own. It's the Weapon cast released with the cursor on
+    // The ring is part of the burst, with no button of its own. It's the Weapon cast released with the cursor on
     // you; for Shield and Sigil (whose Weapon cast conjures) a Place released on you.
     ['area', 'Ring', 'Shift+LMB on you', 'around you (Shield, Sigil: Shift+RMB on you)'],
     ['place', 'Place', 'Shift+RMB', 'at the cursor (or drag to draw)'],
@@ -421,7 +420,7 @@ const module = { exports: {} };
   // endurance, Sigil is count). Glyphs and orbitals are paid once; a turret draws each shot from the pool.
   const COST = {
     stuff: ['Stuff', 'Paid once from your queue. It lasts until it breaks or times out (rock, ice), and you can only keep so much standing.'],
-    // Model A (decided 2026-11-04), with a low idle drain (the user's note)
+    // Model A, with a low idle drain
     energy: ['Energy', 'Drains your Shield pool while it stands: a low trickle when idle, more for every hit it absorbs. The elements in it are paid once at cast. All your shields fade as the pool runs down; drain stops at a reserve floor, and there your oldest shield breaks first. A ward drains twice a wall\'s idle rate, plus what it holds off, and each wizard wears one ward at a time.'],
     bind: ['Bind', 'Binds one Sigil rune until it goes off, breaks or is dismissed. Your Sigil pool is how many devices you can keep. One-shot devices (glyphs, orbitals) are paid once at cast. A turret draws each shot\'s elements from your pool, so it only stalls when you run dry.'],
     sustain: ['Sustain', 'Free for its natural duration (about 5 s). Keep holding and it costs upkeep from that element\'s regen.'],
@@ -519,7 +518,7 @@ const module = { exports: {} };
       return;
     }
     out.id = 'elements/self'; out.form = null; out.formName = 'On yourself';
-    // With Life it's a heal: the other elements lend their resistance (the imbue) instead of hitting (2026-11-11)
+    // With Life it's a heal: the other elements lend their resistance (the imbue) instead of hitting
     const healing = uniq.includes('life');
     out.payload = uniq.map((e) => ({ el: e, n: count(queue, e), trait: SELF_HIT[e][0], text: healing && e !== 'life' ? 'Resist it for a while (the imbue), as any heal lends.' : `${cap(who(SELF_HIT[e][1], ally))}.` }));
     out.mix = mixes.map((m) => ({ els: m.els, trait: m.trait, text: who(m.self, ally) }));

@@ -1,6 +1,6 @@
 # Ice rework: the stream, the lance, and Ice higher in the form order
 
-2026-11-22. From issues [#9](https://github.com/magnevan/wizard-sim/issues/9) (the basic Ice cast isn't fun) and [#8](https://github.com/magnevan/wizard-sim/issues/8) (the Ice bow's Heavy is just three clicks). The user's direction: try a machine gun of shards, "an alternate version of beam", and make the bow's Heavy a large piercing shard. Moving Ice up the form order is an exploration only. Built on branch `worktree-ice-rework`; see "As built" below. Decision: [Ice Force is the Shard stream; the bow's Heavy is a lance](../decisions/README.md#2026-11-22-ice-force-is-the-shard-stream-the-ice-bows-heavy-is-a-lance-explorations2026-11-22-ice-reworkmd).
+2026-11-22. From issues [#9](https://github.com/magnevan/wizard-sim/issues/9) (the basic Ice cast isn't fun) and [#8](https://github.com/magnevan/wizard-sim/issues/8) (the Ice bow's Heavy is just three clicks). The user's direction: try a machine gun of shards, "an alternate version of beam", and make the bow's Heavy a large piercing shard. Moving Ice up the form order is an exploration only. Built on branch `worktree-ice-rework`; see "As built" below. Decision: [Ice Force is the Shard stream; the bow's Heavy is a lance](../decisions/log.md#2026-11-22-ice-force-is-the-shard-stream-the-ice-bows-heavy-is-a-lance-explorations2026-11-22-ice-reworkmd).
 
 ## What was wrong
 

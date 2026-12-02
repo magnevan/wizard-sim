@@ -1,5 +1,5 @@
 /**
- * Kerbs as blocks (2026-11-24, docs/explorations/2026-11-24-road-stones.md): a scene's kerb pieces are joined into
+ * Kerbs as blocks (docs/explorations/2026-11-24-road-stones.md): a scene's kerb pieces are joined into
  * lines and each line is laid as one row of near-equal blocks, so the blocks run on across pieces.
  *
  * Joints cross the line square to it, and on the bisector where it turns, so a block on a bend is a wedge and the two

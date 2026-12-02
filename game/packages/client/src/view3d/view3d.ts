@@ -1,11 +1,11 @@
 /**
  * The 3D view (the port to 3D, docs/explorations/2026-11-25-port-3d-plan.md): implements GameView with a three.js
  * renderer on its own canvas, hosting the kit scene (kit-scene.ts), the game camera (camera3d.ts), the characters
- * (bodies.ts), the spell effects (spells3d.ts: Fire's spray and floor, stand-ins for the rest) and holes for hidden wizards (fade.ts).
- * A transparent 2D canvas sits over the 3D one for the HUD (hud3d.ts: the pixel HUD's look, in whole art pixels).
+ * (bodies.ts), the spell effects (spells3d.ts) and holes for hidden wizards (fade.ts).
+ * A transparent 2D canvas sits over the 3D one for the HUD (hud3d.ts, in whole art pixels).
  *
- * The camera follows the local wizards with rollback corrections eased; the bodies themselves don't take that easing
- * yet (Bodies3D interpolates on its own), which matters once two players are online (step 3).
+ * The camera, the HUD and the effects place bodies with rollback corrections eased (drawnAt).
+ * hack: #45 Bodies3D interpolates on its own, without that easing.
  */
 import * as THREE from 'three';
 import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-sim/sim';

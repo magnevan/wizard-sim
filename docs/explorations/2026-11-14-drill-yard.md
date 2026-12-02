@@ -1,6 +1,6 @@
 # The drill yard, built (2026-11-14)
 
-The opening's beats 2 and 3 (the crash course in fighting, and the charged focus), built from the yard's settled notes on the [Opening Segment](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) page. The user asked to "go back to the start and build out the initial tutorial segment where you learn movement and basic fighting... and get assets". Midway they added: "Ideally the map should also let you explore a little bit of the academy. It's not meant to be a large map, but not so restrictive either, you should see the world around a bit." Decision: [The drill yard](../decisions/README.md#2026-11-14-the-drill-yard-built-in-a-corner-of-the-academy).
+The opening's beats 2 and 3 (the crash course in fighting, and the charged focus), built from the yard's settled notes on the [Opening Segment](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) page. The user asked to "go back to the start and build out the initial tutorial segment where you learn movement and basic fighting... and get assets". Midway they added: "Ideally the map should also let you explore a little bit of the academy. It's not meant to be a large map, but not so restrictive either, you should see the world around a bit." Decision: [The drill yard](../decisions/log.md#2026-11-14-the-drill-yard-built-in-a-corner-of-the-academy).
 
 Play it: `#yard`, key 7, or the Esc menu's Campaign list. `npm run check:yard` drives it and takes shots in `game/shots/yard/`.
 

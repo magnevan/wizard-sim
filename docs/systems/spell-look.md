@@ -114,7 +114,7 @@ Fire + Water: Water's gas state carrying Fire's heat (under rule set C a mix, `s
 
 ## For combinations
 
-**The second element dominates** (the user, 2026-12-01; [decision](../decisions/README.md#2026-12-01-in-a-combined-spell-the-second-element-dominates-the-look)). The carrier gives the spell its **shape**, path and timing (the sim's); the extra element gives it most of its **look**: palette, material, motion and residue. Arcane + Fire is a fire beam, not an Arcane beam infused with fire; Earth + Fire is a fireball, not a rock on fire. The carrier's rendering can still lend parts (Arcane's pulses along the beam, the rock's trail and impact grit), but the extra is free to take over. The reason: visual diversity, so not every beam reads Arcane.
+**The second element dominates** (the user, 2026-12-01; [decision](../decisions/design/2026-12-01-second-element-dominates.md)). The carrier gives the spell its **shape**, path and timing (the sim's); the extra element gives it most of its **look**: palette, material, motion and residue. Arcane + Fire is a fire beam, not an Arcane beam infused with fire; Earth + Fire is a fireball, not a rock on fire. The carrier's rendering can still lend parts (Arcane's pulses along the beam, the rock's trail and impact grit), but the extra is free to take over. The reason: visual diversity, so not every beam reads Arcane.
 
 - **One extra:** draw the extra element's card in the carrier's shape, then borrow what keeps the shape readable from the carrier's card.
 - **Two or more extras:** worked through case by case (the user: "it gets more tricky, we have to work through it"). Each round records what it chose here.

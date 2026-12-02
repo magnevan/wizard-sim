@@ -49,29 +49,29 @@ describe('URL options', () => {
     expect(optOn('ally')).toBe(false);
     setOpt('ally', '1', false);
     expect(optOn('ally')).toBe(true);
-    expect(optOn('lights')).toBe(true);
-    setOpt('lights', '0', false);
-    expect(optOn('lights')).toBe(false);
+    expect(optOn('fade')).toBe(true);
+    setOpt('fade', '0', false);
+    expect(optOn('fade')).toBe(false);
   });
 
   it('numbers fall back when absent or not numbers', () => {
-    expect(optNum('beat')).toBe(0);
-    expect(optNum('face', 0.06)).toBe(0.06);
-    setOpt('face', 'abc', false);
-    expect(optNum('face', 0.06)).toBe(0.06);
-    setOpt('face', '0.25', false);
-    expect(optNum('face', 0.06)).toBe(0.25);
+    expect(optNum('ticks')).toBe(0);
+    expect(optNum('cam', 30)).toBe(30);
+    setOpt('cam', 'abc', false);
+    expect(optNum('cam', 30)).toBe(30);
+    setOpt('cam', '26', false);
+    expect(optNum('cam', 30)).toBe(26);
   });
 
   it('a boot-time option set later asks for a reload; one seeded at boot does not', () => {
-    const k: OptionKey = 'massing';
+    const k: OptionKey = 'kitart';
     expect(changedSinceBoot(k)).toBe(false);
     setOpt(k, 'off', false);
     expect(changedSinceBoot(k)).toBe(true);
     setOpt(k, null, false);
     expect(changedSinceBoot(k)).toBe(false);
-    seedOpt('beat', '7');
-    expect(opt('beat')).toBe('7');
-    expect(changedSinceBoot('beat')).toBe(false);
+    seedOpt('at', 'free');
+    expect(opt('at')).toBe('free');
+    expect(changedSinceBoot('at')).toBe(false);
   });
 });

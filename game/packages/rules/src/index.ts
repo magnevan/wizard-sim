@@ -1,12 +1,12 @@
 /**
  * Spell grammar C, as the game sees it.
  *
- * `rules-c.gen.js` is generated from tools/spell-atlas/rules-c.js, which stays the source of truth
- * while the user reviews rules in the Atlas (`npm run sync-rules` refreshes it; a test fails when
- * they drift). This wrapper hands the untyped API out typed.
+ * `rules-c.gen.js` is generated from tools/spell-atlas/rules-c.js, the source of truth
+ * (`npm run sync-rules` refreshes it; a test fails when they drift). This wrapper hands the
+ * untyped API out typed.
  *
  * The rules are pure data and string logic with no maths, so they are safe inside the
- * deterministic sim. Porting them to TypeScript is part of milestone 1.
+ * deterministic sim.
  */
 import SpellTreeC from './rules-c.gen.js';
 

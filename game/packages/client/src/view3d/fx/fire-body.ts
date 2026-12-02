@@ -1,7 +1,6 @@
 /**
  * The Fire spray's body as one volume (the standard stylised-VFX way: a mesh with a scrolling-noise toon shader, not a
- * pile of sprites; the user on the sprite build: "a very obvious cluster of opaque sprites, not at all similar to the
- * concept", docs/reference/spell-concepts/fire/toon-spray-2.jpg).
+ * pile of sprites; docs/reference/spell-concepts/fire/toon-spray-2.jpg). Off by default (fire.ts BODY_MESH).
  *
  * The mesh is a closed tube from the staff's tip to where the sim's channel stops: a grid of (along, around) whose every
  * vertex is placed in the vertex shader. Along its length it widens with the sim's cone (fanW), flattened over the

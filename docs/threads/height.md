@@ -19,7 +19,7 @@ Phases 1, 2, 4 (minimal), 6 and 7 are on main. Plans now reach the level through
 **Checks and the test room.**
 - `content:check` rejects a tier with no height and a stair that touches only one height. Void counts as blocked when placing starts and portals.
 - `npm run content -- height <level> [--write <file|->]` prints or writes a level's heights.
-- The test room is Terraces (`#terraces`, key 9, written by `content/src/terraces-level.mjs`): a floor, a 3 m terrace up a wide stair, a 6 m balcony up a narrow one, a pillar and a void corner.
+- The test room is Terraces (sim only since 2026-11-30, no 3D view; written by `content/src/terraces-level.mjs`): a floor, a 3 m terrace up a wide stair, a 6 m balcony up a narrow one, a pillar and a void corner.
 
 **Limits for now.**
 - Cliffs render as stone walls, since nothing is drawn at height yet.

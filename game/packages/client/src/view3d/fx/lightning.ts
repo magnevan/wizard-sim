@@ -1,17 +1,15 @@
 /**
- * Lightning's casts in 3D, first pass (round lightning-2), from the user's picks on Codex's sheets (docs/reference/
- * spell-concepts/lightning/, round lightning-1). Kept shallow on purpose (the user: "we don't go hyper deep on this first
- * pass"). Every bolt is the sim's own zap event (a hop from one point to another), drawn as a jagged line:
+ * Lightning's casts in 3D, a first pass kept shallow on purpose, built to Codex's sheets (docs/reference/spell-concepts/
+ * lightning/; the picks below are their panels). Every bolt is the sim's own zap event (a hop from one point to another), drawn as a jagged line:
  *
- * - **The arc** (Force, held; pick 3, "but realistically we have to tune it based on the number of runes so you can see a
- *   difference in power, so maybe 1 rune ends up looking more like 1"): one rune is a thin chain of bolts hopping body to
+ * - **The arc** (Force, held; pick 3, tuned by runes so the power shows): one rune is a thin chain of bolts hopping body to
  *   body (pick 1); each more rune thickens it and adds branches, and from three runes tendrils reach down to the floor
  *   (pick 3's heavy current). It fires a new, still bolt `rate` times a second, each fading as an afterimage.
  * - **Discharge** (Area; picks 1 and 5): a starburst of bolts to everything in reach plus short ones crackling on the
  *   floor, a white flash at the caster, and a scorch star left on the paving.
- * - **The Shock burst** (the fork): the user, "shock burst should utilize segment of discharge's animation ideally", so
+ * - **The Shock burst** (the fork): a piece of Discharge's animation, so
  *   its bolts are Discharge's (fired once, still, fading), with a small flash at the staff.
- * - **The strike** (Place; pick 1, "the strike is instant and doesn't need a warning"): a thick bolt from the sky with
+ * - **The strike** (Place; pick 1, instant, no warning): a thick bolt from the sky with
  *   branches, a flash where it lands and a scorch star.
  * - **Shock** (Self; pick 4): bolts crackling over the caster.
  * - **Stunned** (pick 1): small arcs crawling over the body and down to the floor.
@@ -47,7 +45,7 @@ type V3 = [number, number, number];
  * A jagged line from a to b: midpoint displacement, each level pushing the middle of every piece sideways by up to
  * `rough` of its length, seeded so the same seed gives the same bolt. The push is always across the whole bolt's line
  * (a to b), never across the piece's own: every point keeps its place along the bolt, so it can wander but never turn
- * back and curl into itself (the user: "sometimes they curl into themselves in a way that seems unnatural").
+ * back and curl into itself.
  */
 function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
   let pts: V3[] = [a, b];
@@ -74,10 +72,8 @@ function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
 }
 
 /**
- * The Studio's knobs. Every bolt is fired whole and then never moves: it fades as an afterimage (the user, on
- * lightning-2's first knobs: "It looks like a rope wiggling... What if we try to have bolts be static when you fire them
- * and then they fade, like an after image. We can have knobs for how often new bolts come out and how quickly they
- * fade"). A held cast (the arc, Stunned, Shock) fires fresh bolts `rate` times a second, each with its own shape.
+ * The Studio's knobs. Every bolt is fired whole and then never moves: it fades as an afterimage (a bolt that moves
+ * reads as a rope wiggling). A held cast (the arc, Stunned, Shock) fires fresh bolts `rate` times a second, each with its own shape.
  */
 const K = knobUniforms('3d.lightning.bolts', {
   uKRate: [4, { min: 1, max: 40, step: 0.5, help: 'held arc: new bolts a second (was 10; the user: "bolts disappear too fast and happen too fast")' }],
@@ -122,8 +118,8 @@ const KS = knobUniforms('3d.lightning.scorch', {
 
 /**
  * A bolt's brightness `a` seconds after it fired, gone at `fade`: full for `hold` (the strike), then dropping at once to a
- * faint afterimage (`tail`) that dies away, so only the newest bolt reads and the older ones are ghosts (Codex, round 1:
- * with MAX blending the hierarchy has to be in each bolt's own brightness).
+ * faint afterimage (`tail`) that dies away, so only the newest bolt reads and the older ones are ghosts (with MAX
+ * blending the hierarchy has to be in each bolt's own brightness).
  */
 function fadeOf(a: number, fade: number, hold = K.k.uKHold.v): number {
   if (a < 0 || a >= fade) return 0;
@@ -134,7 +130,7 @@ function fadeOf(a: number, fade: number, hold = K.k.uKHold.v): number {
 /**
  * A bolt's main channel from a to b: `segs` straight pieces, each joint pushed sideways by an independent amount (most in
  * the middle, none at the ends), so it moves forward the whole way with sharp kinks and never bends into a noodle or a
- * loop (Codex, round 1). `amp` is the largest push as a share of the length.
+ * loop. `amp` is the largest push as a share of the length.
  */
 function channel(a: V3, b: V3, seed: number, segs: number, amp: number): V3[] {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -165,7 +161,7 @@ function volley(t: number, from: number, to: number, rate: number, fade: number,
   const bornOf = (n: number): number => (n + K.k.uKJitter.v * (hash(n * 1.31) - 0.5)) / rate;
   const fires = (n: number): boolean => hash(n * 2.17 + 0.5) >= K.k.uKGaps.v;
   if (latestOnly) {
-    // one bolt per connection at a time: the newest fired so far replaces the one before (Codex, round 2: overlapping
+    // one bolt per connection at a time: the newest fired so far replaces the one before (overlapping
     // afterimages of different shapes read as a moving rope); after the cast ends the last one fades its full length
     for (let n = Math.floor(t * rate) + 1; n >= Math.floor((t - fade) * rate) - 1; n--) {
       const born = bornOf(n);
@@ -223,8 +219,7 @@ ${HASH}
 ${NOISE}
 in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
 in vec3 vWp, vDir;
-// the ionised air's texture (the user: "it's a very smooth gradient now, and it would be interesting to try a different
-// texture"): in world space, so it doesn't seam where the path's pieces meet; drifting slowly
+// the ionised air's texture, not a smooth gradient: in world space, so it doesn't seam where the path's pieces meet; drifting slowly
 float hazeTex(float m) {
   vec3 q = vWp * uKHazeScale;
   float n = 1.0;
@@ -290,7 +285,7 @@ class BoltBatch {
     const m = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...K.u, uSeed: { value: 0 }, uHazeT: { value: 0 }, uGlow: { value: new THREE.Vector3(0.3, 0.22, 1.5) } }, vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
-      // added light, so the blue-violet halo lifts the bright sand (MAX hid it wherever the floor was brighter; Codex, round 2)
+      // added light, so the blue-violet halo lifts the bright sand (MAX hid it wherever the floor was brighter)
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     });
     this.mesh = new THREE.Mesh(g, m);
@@ -404,7 +399,7 @@ export class LightningFx {
         const a: V3 = [ax, g(r.x, r.y) + (r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
         // each bolt leaves the staff and lands on the body at its own spot; a chain hop meets each body at one steady point,
-        // so the links join up (Codex, round 3)
+        // so the links join up
         const ends = (seed: number): [V3, V3] => {
           const sp = K.k.uKSpot.v, j = (o: number): number => (hash(seed + o) - 0.5) * sp, s1 = r.fromStaff ? 1 : 0;
           return [[a[0] + j(1) * 0.16 * s1, a[1] + j(2) * 0.16 * s1, a[2] + j(3) * 0.16 * s1], [b[0] + j(4) * 0.5 * s1, b[1] + j(5) * 0.7 * s1, b[2] + j(6) * 0.5 * s1]];
@@ -412,7 +407,7 @@ export class LightningFx {
         const hazeLife = K.k.uKHazeLife.v;
         const one = (seed: number, k: number): void => {
           const [a1, b1] = ends(seed);
-          // a hop between bodies is plainer than the bolt from the staff (the user: "very busy between creatures where there is a chain")
+          // a hop between bodies is plainer than the bolt from the staff
           if (r.fromStaff) {
             this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan');
             const hit = surface(b1, a1);
@@ -425,7 +420,7 @@ export class LightningFx {
         };
         // a held arc fires a new bolt along this hop `rate` times a second until the next zap takes over; a snap fires one
         if (r.kind === 'chan') {
-          // this connection's next zap takes over once it has come (Codex, round 3: after release, the last bolt fades its full length)
+          // this connection's next zap takes over once it has come (after release, the last bolt fades its full length)
           const later = this.recs.some((q) => q.kind === 'chan' && q.seed === r.seed && q.tick > r.tick && t >= firstBorn(q.tick / 60, rate));
           if (!later) volley(t, t0, t0 + L.hop, rate, fade, (_b, n, k) => one(r.seed * 1.7 + n * 7.31, k), true);
           // the ionised air every recent bolt left along its own path, outliving it
@@ -471,7 +466,7 @@ export class LightningFx {
         // the flash at the caster and short bolts crackling out over the floor round them (the bolts to bodies are zaps)
         const k = fadeOf(age, snapFade), gy = g(r.x, r.y);
         if (k > 0) {
-          // restrained: the bolts to bodies are the event; a small flash and a few short floor bolts (Codex, round 3)
+          // restrained: the bolts to bodies are the event; a small flash and a few short floor bolts
           if (age < 0.14) B.dot([r.x, gy + 0.9, r.y], 0.45 * (1 - age / 0.14) + 0.15, 1.3);
           const m = 4 + r.n;
           for (let j = 0; j < m; j++) {
@@ -506,9 +501,7 @@ export class LightningFx {
   }
 
   /**
-   * One bolt from a to b (round lightning-4, the user's picks on lightning-3: channel 1 or 4, Codex's 2 or 5, "The super
-   * uniform braids is not good... I was looking more for something where like occasionally the lightning was or split
-   * into two and recombine or there'd be like two parallel streaks of lightning sometimes"):
+   * One bolt from a to b (lightning-3's channels 1 and 4, Codex's 2 and 5; never a uniform braid):
    * - the main channel, a little wider with runes;
    * - by chance, a **split**: the channel parts into two strands for a stretch (15 to 50 % of it) that rejoin, the second
    *   nearly as bold as the first, each on its own kinks (`split`; likelier and sometimes twice with runes);
@@ -525,7 +518,7 @@ export class LightningFx {
     // the strike: brighter and wider while at full strength, then the afterimage at its own width
     const strike = k >= 1 ? 1 + 0.6 * K.k.uKImpact.v : 1;
     B.line(pts, half * (k >= 1 ? 1 + 0.4 * K.k.uKImpact.v : 1), 1.1 * k * strike);
-    if (!held) return;   // a snapped bolt (the fork, Discharge) is one clean hit per target (Codex, round 3)
+    if (!held) return;   // a snapped bolt (the fork, Discharge) is one clean hit per target
     const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, px = -dz / l, pz = dx / l, runes = Math.min(n, 4);
     const at = (s: number): V3 => {   // the channel's point a share s along it
       const f = s * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i, p = pts[i], q = pts[i + 1];
@@ -580,7 +573,7 @@ export class LightningFx {
   }
 
   /**
-   * Ionised air where a bolt has been (the user's pick, lightning-3 ionised 1, 5 and 6): a soft violet haze along the
+   * Ionised air where a bolt has been (lightning-3's ionised 1, 5 and 6): a soft violet haze along the
    * bolt's path that outlives the bolt (`haze`, `hazeLife`), and after some hits a few hair-thin filaments hanging in the
    * air round what was hit, drifting up and fading. `age` is seconds since the bolt fired.
    */
@@ -605,14 +598,13 @@ export class LightningFx {
 
   /**
    * A chain hop (goblin to goblin): one plain link of four pieces, thinner and dimmer than the bolt from the staff, no
-   * forks or sparks, so the chain reads as a line of connections and the main bolt stays the focus (the user: "very busy
-   * between creatures where there is a chain"; Codex, round 1).
+   * forks or sparks, so the chain reads as a line of connections and the main bolt stays the focus.
    */
   private link(a: V3, b: V3, n: number, seed: number, k: number, down: number): void {
     // thinner and dimmer the further down the chain, a small impact star on each body it reaches
     const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
     this.bolts.line(channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, 1.1 * k * f);
-    this.bolts.dot(surface(b, a), 0.08, 1.5 * k * Math.sqrt(f));   // a crisp white spark where it meets the body (the blind reviewer, round 4)
+    this.bolts.dot(surface(b, a), 0.08, 1.5 * k * Math.sqrt(f));   // a crisp white spark where it meets the body
   }
 
   /** The star of short sparks where a bolt lands (fired with it, still, fading with it). */

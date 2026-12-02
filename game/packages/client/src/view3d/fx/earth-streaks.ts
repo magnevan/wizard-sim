@@ -1,8 +1,7 @@
 /**
- * The Earth rock's speed and its moment of contact, from the pixel rock (art/vfx.ts, the plain rock): white air streaks
- * trailing the rock, their lengths re-rolled 30 times a second, and a white flash where it hits for the first frames.
- * The study (docs/explorations/2026-11-25-spell-effects-study.md) found the 3D rock had neither: its wake was a long
- * dust tube, and its impact had no moment of contact.
+ * The Earth rock's speed and its moment of contact (docs/explorations/2026-11-25-spell-effects-study.md): white air
+ * streaks trailing the rock, their lengths re-rolled 30 times a second, and a white flash where it hits for the first
+ * frames.
  *
  * Both read their rocks and impacts from small uniform arrays filled each frame; everything else is a function of the
  * clock, so frozen frames and rollback draw them exactly.
@@ -67,8 +66,7 @@ Particle emitParticle(float slot, float back) {
 
 const LOOK_FLASH = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
-  // uv.x runs along the rock's travel. An evolving burst (the user: the white impact "blinks in and out in too much of
-  // a static manner"): a solid white wedge at contact (age < 0.18), opening into jagged rays splaying forward, which
+  // uv.x runs along the rock's travel. An evolving burst, not a static blink: a solid white wedge at contact (age < 0.18), opening into jagged rays splaying forward, which
   // break up from the middle outward and cool from white to dust as it ends (col.x: age 0..1 over 0.2 s)
   float age = col.x;
   vec2 o = vec2(uv.x + 1.0, uv.y);
@@ -81,7 +79,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   // eaten from the middle outward: the burst leaves the point it struck
   float keep = smoothstep(age * 0.9 - 0.05, age * 0.9 + 0.05, r + 0.15 * rnd(ray + col.y, 6.0));
   float m = clamp(max(solid, rays * keep), 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, age));
-  // grit, not light (2026-11-26: "flashing can be too loud"): a warm pale contact for a moment, rays already dust
+  // grit, not light (a flash is too loud): a warm pale contact for a moment, rays already dust
   vec3 c = mix(vec3(1.15, 1.0, 0.78), vec3(0.42, 0.32, 0.21), smoothstep(0.04, 0.3, age));
   return vec4(c * m * 0.8, m * 0.7);
 }`;

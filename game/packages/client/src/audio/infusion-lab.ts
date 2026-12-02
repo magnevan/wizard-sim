@@ -2,7 +2,7 @@
  * The Sound Lab's Infusion tab (dev server only: /index.html?lab=infusion&at=free#infirmary, its tab in the Lab's row). The
  * infusion is 3D only, so this lab runs on the 3D page, at the freed well, where you see the effect as you hear it.
  *
- * Each beat (rise, spiral, charge, release, land, rune) lists its generated takes (tools/sfx/infusion-1.json): play any
+ * Each beat (rise, spiral, core, land, rune) lists its generated takes (tools/sfx/infusion-1.json, infusion-2.json): play any
  * take on its own, as often as you like, and choose one per beat. Play the whole infusion once or on a loop, the picture
  * and its sound together, at the chosen takes. Each take has its own mark and note, saved like the Lab's in
  * content/audio/lab-notes.json (`infusion/<beat>/take<n>`, and `infusion/overall`), where Claude reads them.

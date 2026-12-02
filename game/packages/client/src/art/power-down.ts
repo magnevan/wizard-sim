@@ -1,7 +1,6 @@
 /**
  * The battery's power going down, as one timeline from the moment the well runs dry (sim battery.wellT[1]). Nothing
- * switches: the far ends die first and it runs back into the well (the user, 2026-11-12: "the power down should be an
- * animation").
+ * switches: the far ends die first and it runs back into the well.
  *
  *   0    to 0.8 s   the defences sputter and go dark: towers fade to their burnt-out art, pilot flames choke
  *   0    to 1.4 s   the gate's fire gutters down (WELL.gutter: the sim puts it out at the end)
@@ -10,7 +9,7 @@
  *   3.6 s           the infusion (WELL.surge), after a quiet beat
  *
  * Until it's dry the well is overloaded (`unstable` 1): it has been from the start, holding four defences up under
- * siege (the user, 2026-11-13; the opening's repair: "Unstable, then Drained, then Stable").
+ * siege: the well goes Unstable, then Drained, then Stable.
  *
  * And the repair, from the press of X at the well (sim battery.wellT[2], battery-waves.ts repairPress), as `REPAIR`:
  *
@@ -18,7 +17,7 @@
  *   0.6  to 1.4 s   black: the work done unseen
  *   1.4  to 2.2 s   back from black, on the drained well
  *   2.0  to 5.0 s   the well rises: the rings lift off the drum as the fall played back, the light returns, then the
- *                   steady spin (art/well-anim.ts `repair`)
+ *                   steady spin
  *   3.0  to 4.2 s   the light runs back out along the paths
  *   3.8  to 4.6 s   the defences relight as it reaches them (WELL.relit: from then they can be possessed again)
  */
@@ -68,8 +67,8 @@ export function wellPower(w: World): number {
 
 /**
  * How much the well's overload shows, 0 to 1, before it bursts: how far its flow has fallen. It's what the glyph paths
- * crackle with and the overload's sound climbs with (the user, 2026-11-14: from most defences the crystal is out of
- * sight, so the overload has to show and sound where you are).
+ * crackle with and the overload's sound climbs with: from most defences the crystal is out of sight, so the overload
+ * has to show and sound where you are.
  */
 export const overload = (w: World): number => (!w.battery || dryTime(w) > 0 || repairTime(w) > 0 ? 0 : clamp(1 - w.battery.flow[0], 0, 1));
 

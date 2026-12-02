@@ -1663,4 +1663,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Ice on bodies (still to come: Impale tossing you or freezing you solid when wet, a crunch when Caltrops stab a walker)',
   },
+  {
+    id: 'ice-12',
+    group: 'Ice',
+    topic: 'Bodies',
+    tab: 'second pass',
+    el: 'ice',
+    date: '2026-12-02',
+    title: 'Ice on bodies: the shards burst, the body itself frozen, dust under Caltrops',
+    lead: 'Your notes on ice-11: “pierced is not a status. Shards can just explode on impact like they do on the ground”, and the frozen look “looks placeholder since it doesn’t follow the body”; in the chat, “Caltrops can just have a little bit of a dust impact when people walk over it, we’ll work on sound later”. Impale tossing you is dropped: it came from a concept picture, not the rules (Impale only stabs you, puts out burning and freezes you if you were wet). Try it live: cast3d.html?studio=1&spell=earth,earth/force&scene=sparse&frozen=1, and ice,ice/place&scene=attack&aim=-3.8,0&look=-3.6,0.4 for the dust.',
+    items: [
+      { id: 'burst', title: 'Shards on bodies: the Shard stream, 3 Ice, on goblins', text: 'Nothing sticks in a body any more: a shard that hits one bursts there into glitter and a puff, exactly as it does where it lands on the ground. The stuck shards and their knobs are gone.', vid: ['i12-stream.mp4'], ask: 'Shards bursting on bodies?' },
+      { id: 'frozen', title: 'Frozen: the body itself turned to ice, then Earth shatters one', text: 'A frozen body is now its own model in glassy ice: its colours washed to a pale blue as if seen through clear ice, a bright cold rim, small facets that catch the light (a glint where one faces you), and it holds the pose it froze in (nothing moves in ice). The column of crust is gone; a low faceted rime stays round the feet. The shatter is ice-11’s, which you liked.', vid: ['i12-frozen.mp4'], ask: 'The frozen body?' },
+      { id: 'dust', title: 'Caltrops: a little dust where someone walks through', text: 'Each stab as a goblin walks through Caltrops kicks up a small low puff of the paving’s own dust at its feet, rolling out and back along its walk, and two or three ice chips hopping off the spikes. Kept small on purpose; knob 3d.ice.bodies dust (0 is none). Sound comes later.', vid: ['i12-caltrops-self.mp4'], ask: 'The dust?' },
+    ],
+    general: 'Anything else about Ice on bodies (after this, Ice’s card, then Ice’s pass closes)',
+  },
 ];

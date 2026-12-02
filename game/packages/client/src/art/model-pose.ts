@@ -205,10 +205,10 @@ export const SEAT_FRAG = `
 
 /**
  * A body's shader inputs, shared by all of its materials: the hit flash (0..1), the seat's colours, its weapon's
- * infusion (LivePose.infuse), a status tint multiplied in and how
- * wet it is (0..1, the 3D view's sheen; litLook).
+ * infusion (LivePose.infuse), a status tint multiplied in, how wet it is (0..1, the 3D view's sheen; litLook) and
+ * how frozen (0..1: the body itself turned to glassy ice; litLook).
  */
-export interface BodyUniforms { flash: { value: number }; seat: Seat; infuse: { value: number }; tint: { value: THREE.Color }; wet: { value: number } }
+export interface BodyUniforms { flash: { value: number }; seat: Seat; infuse: { value: number }; tint: { value: THREE.Color }; wet: { value: number }; frozen: { value: number } }
 /** A body material's source: the model's own, or a plain one made for the archer's string and arrow. */
 export type SourceMat = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
 /**
@@ -223,6 +223,8 @@ const FLASH_WHITE = 2.5;
 const GLOW = 0.6;
 /** A wet body's runnels (litLook): lanes per model unit across it, and their repeat up it. */
 const WET_GLSL = '#define WET_LANES 9.0\n#define WET_RUN 1.2\n';
+/** A frozen body's facets (litLook): cells per model unit, each a flat piece of ice catching the light its own way. */
+const FROST_GLSL = '#define FROST_CELLS 7.0\n';
 /**
  * The 3D view's look (view3d/bodies.ts): the model's own material, lit by the scene, with the seat's colours, the guards'
  * shells and an infusion worked into its albedo, then the status tint and the hit flash on the lit result.
@@ -238,13 +240,13 @@ export const litLook: Look = (src, u, fxMode, infused) => {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       fxMode: { value: fxMode }, infMode: infused ? u.infuse : { value: 0 }, infHead: { value: infused ? 1 : 0 }, fxTime,
-      flash: u.flash, seatOn: u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet,
+      flash: u.flash, seatOn: u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen,
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFx;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFx = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; uniform int infMode; uniform float infHead;\n' + WET_GLSL + TONE_GLSL + FX_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; uniform int infMode; uniform float infHead;\n' + WET_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 albedo = toSrgb(diffuseColor.rgb);
         float ratio = 1.0, fxAlpha = 1.0;
@@ -252,10 +254,13 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         ${fx}
         // wet: soaked cloth and skin go darker and bluer
         albedo = mix(albedo, albedo * vec3(0.5, 0.6, 0.78), wet);
+        // frozen: the body seen through clear ice, its colours washed to a pale glassy blue
+        albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(0.6, 0.8, 0.95) + vec3(0.1, 0.17, 0.22), frozen * 0.85);
         diffuseColor.rgb = pow(albedo, vec3(2.2)) * tint;
         diffuseColor.a *= fxAlpha;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.45, wet * 0.7);`)
+        roughnessFactor = mix(roughnessFactor, 0.45, wet * 0.7);
+        roughnessFactor = mix(roughnessFactor, 0.12, frozen);`)
       .replace('#include <opaque_fragment>', `
         // a shell's or an infusion's light against the scene's; fire and lightning (and the Ember's flame) glow of themselves
         float glow = fxMode == 2 || (infHead > 0.5 && (infMode == 1 || infMode == 5)) ? ${GLOW.toFixed(2)} : 0.0;
@@ -267,6 +272,16 @@ export const litLook: Look = (src, u, fxMode, infused) => {
           float run = fract(vFx.y * WET_RUN + fxTime * (0.35 + 0.4 * lh) + lh * 7.0);
           float streak = smoothstep(0.42, 0.0, abs(fract(lu) - 0.5)) * smoothstep(0.0, 0.08, run) * smoothstep(0.35, 0.1, run) * step(0.45, lh);
           outgoingLight += wet * (vec3(0.25, 0.4, 0.6) * fr * 0.35 + vec3(0.8, 0.95, 1.1) * streak * 0.6);
+        }
+        if (frozen > 0.0) {
+          // ice is still: facets in model space, a cool depth inside, a bright rim and a glint where a facet faces the eye
+          vec3 vv = normalize(vViewPosition), cell = floor(vFx * FROST_CELLS);
+          float h1 = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453), h2 = fract(h1 * 7.13 + 0.31), h3 = fract(h1 * 3.71 + 0.57);
+          vec3 tilt = normalize(normalize(normal) + (vec3(h1, h2, h3) - 0.5) * 1.6);
+          float fr = pow(1.0 - clamp(dot(normalize(normal), vv), 0.0, 1.0), 2.5);
+          float glint = pow(max(0.0, dot(tilt, vv)), 18.0) * step(0.55, h2);
+          outgoingLight = mix(outgoingLight, outgoingLight * 0.65 + vec3(0.12, 0.26, 0.36) * (0.6 + 0.5 * h1), frozen * 0.6)
+            + frozen * (vec3(0.5, 0.78, 1.0) * fr * 0.85 + vec3(1.1, 1.25, 1.35) * glint * 0.55);
         }
         #include <opaque_fragment>
         // the hit flash as a rim of light round the silhouette and a light wash inside, not a solid white body (on a big
@@ -300,6 +315,8 @@ export interface Inst {
   tint: { value: THREE.Color };
   /** How wet the body is, 0..1 (BodyUniforms.wet). */
   wet: { value: number };
+  /** How frozen the body is, 0..1 (BodyUniforms.frozen). */
+  frozen: { value: number };
   seat: Seat; soft: Soft[]; drops: Drop[]; carriers: Carrier[]; bowOf: THREE.Object3D | null; hands: [THREE.Object3D, THREE.Object3D] | null;
   root: THREE.Group; shift: THREE.Group; turn: THREE.Group; body: THREE.Object3D; mixer: THREE.AnimationMixer;
   actions: Map<string, THREE.AnimationAction>; hips: THREE.Object3D | null; rest: THREE.Vector3; flash: { value: number };
@@ -355,8 +372,8 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const seat: Seat = { on: { value: 0 }, main: { value: new THREE.Vector3() }, trim: { value: new THREE.Vector3() } };
   const body = SkeletonUtils.clone(m.scene);
   const infuse = { value: 0 }, hideOnSteam: THREE.Object3D[] = [];
-  const wet = { value: 0 };
-  const u: BodyUniforms = { flash, seat, infuse, tint, wet };
+  const wet = { value: 0 }, frozen = { value: 0 };
+  const u: BodyUniforms = { flash, seat, infuse, tint, wet, frozen };
   const dress = (src: SourceMat, fx = 0, infused = false): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, infused));
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -436,7 +453,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   body.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
   const rawQ = new Float32Array(bones.length * 4), rawP = new Float32Array(bones.length * 3);
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
-  return { tint, wet, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  return { tint, wet, frozen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------

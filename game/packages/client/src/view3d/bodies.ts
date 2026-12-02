@@ -61,6 +61,8 @@ export class Bodies3D {
   /** Spare copies of each model, by slug, to give the next body that needs one. */
   private spare = new Map<string, Inst[]>();
   private falls: Fall[] = [];
+  /** The pose each frozen body froze in: ice is still, so it holds that pose until it thaws. */
+  private frozenPose = new Map<number, LivePose>();
   private standGeo = new THREE.CapsuleGeometry(0.5, 1, 4, 12);
   private standMats = new Set<THREE.MeshStandardMaterial>();
   private scale: number;
@@ -108,7 +110,9 @@ export class Bodies3D {
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
-        this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet);
+        if (s.frozen > 0) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
+        else this.frozenPose.delete(i);
+        this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
       else this.poseStand(sh, s, statusTint(s), tint);
@@ -161,6 +165,7 @@ export class Bodies3D {
   /** Body i is gone: its model copy goes back to the spares. */
   private release(i: number): void {
     const sh = this.shown[i];
+    this.frozenPose.delete(i);
     if (!sh) return;
     this.free(sh);
     this.shown[i] = null;
@@ -205,14 +210,15 @@ export class Bodies3D {
     return mesh;
   }
 
-  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0): void {
+  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0, frozen = 0): void {
     const inst = sh.inst!;
     sh.holder.scale.setScalar(this.scale);
     sh.holder.updateMatrixWorld(true);
     pose(inst, m, p, key);
     inst.flash.value = flashLevel(flash);
-    inst.tint.value.setHex(status === WET_TINT ? 0xffffff : status).multiply(new THREE.Color(tint));   // wet shows as the sheen instead
-    inst.wet.value = wet;
+    // wet and frozen show in the body's own shader (litLook) instead of a tint
+    inst.tint.value.setHex(status === WET_TINT || frozen > 0 ? 0xffffff : status).multiply(new THREE.Color(tint));
+    inst.wet.value = wet; inst.frozen.value = frozen;
     if (inst.bow) stringOf(inst, m, p, sh.holder);
   }
 
@@ -245,7 +251,7 @@ export class Bodies3D {
       const at = toScene(d.x, d.y);
       d.shown.holder.position.set(at.x, at.y - sink * sink * 1.2 * this.scale, at.z);
       d.shown.holder.updateMatrixWorld(true);
-      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet);
+      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0);
     }
   }
 }

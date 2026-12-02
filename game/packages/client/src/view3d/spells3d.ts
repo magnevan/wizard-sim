@@ -305,7 +305,7 @@ export class Spells3D {
     this.iceSpikes.meshes.visible = this.iceSpikes.group.visible = !this.standins.drawIce;
     if (this.iceSpikes.group.visible) this.iceSpikes.update(w, t, this.lights);
     else this.iceSpikes.haze.visible = false;
-    if (!this.standins.drawIce && this.iceBodies.busy) this.iceBodies.update(w, t, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights);
+    if (!this.standins.drawIce && this.iceBodies.busy) this.iceBodies.update(w, t, this.lights);
     else { this.iceBodies.group.visible = false; this.iceBodies.meshes.visible = false; }
     if (this.lightning.group.visible) this.lightning.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]);
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;

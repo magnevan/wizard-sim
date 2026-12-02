@@ -76,6 +76,14 @@ main { display: grid; gap: 18px; padding-block: 16px 56px; }
 .item h2 { font: 700 20px/1.15 var(--display); margin: 0 0 6px; text-wrap: balance; }
 .item p, .item li { max-width: 68ch; }
 .item ol, .item ul { padding-left: 20px; margin: 0; display: grid; gap: 8px; }
+.clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.clips figure { margin: 0; display: grid; gap: 6px; }
+.clips video { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; background: #000; }
+.clips figcaption { font: 500 12px/1.2 var(--mono); color: var(--muted); }
+dl.card { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; margin: 0; }
+dl.card dt { font-weight: 700; color: var(--el); }
+dl.card dd { margin: 0; max-width: 72ch; }
+.sw { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 3px; margin-right: 4px; vertical-align: -0.05em; border: 1px solid var(--line); }
 .media { display: grid; gap: 10px; min-width: 0; }
 .media img, .media video { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; background: #000; }
 .side { display: grid; align-content: start; gap: 14px; min-width: 0; }
@@ -113,9 +121,11 @@ dialog img, dialog video { max-width: 96vw; max-height: 94vh; display: block; bo
 </div>
 <dialog id="zoom"></dialog>
 
+<script src="cards.js"></script>
 <script src="rounds.js"></script>
 <script>
-const ROUNDS = window.ROUNDS || [];
+// the element cards (cards.js, generated from docs/systems/spell-look.md) come first: the Cards tab leads the row
+const ROUNDS = [...(window.CARDS || []), ...(window.ROUNDS || [])];
 const state = {};            // answers by doc id
 let col = null;              // db collection, once it loads
 let dbState = 'loading';     // loading | ready | none | failed
@@ -144,7 +154,7 @@ function tabs(cur) {
   const nav = $('#tabs'); nav.replaceChildren();
   for (const g of groups) {
     const rs = ROUNDS.filter((r) => groupOf(r) === g);
-    nav.append(link(rs[rs.length - 1], g, g === groupOf(cur), rs.some(isOpen)));
+    nav.append(link(rs.find((r) => r.home) || rs[rs.length - 1], g, g === groupOf(cur), rs.some(isOpen)));
   }
   const mine = ROUNDS.filter((r) => groupOf(r) === groupOf(cur));
   const topics = [...new Set(mine.map(topicOf))];
@@ -246,7 +256,7 @@ function wire() {
     ta.addEventListener('input', () => { box.dataset.dirty = '1'; clearTimeout(timer); setStatus(box, 'Typing…'); timer = setTimeout(flush, 900); });
     ta.addEventListener('blur', flush);
   }
-  for (const m of document.querySelectorAll('.media img, .media video')) m.addEventListener('click', () => {
+  for (const m of document.querySelectorAll('.media img, .media video, .clips video')) m.addEventListener('click', () => {
     const z = $('#zoom'), c = m.tagName === 'IMG' ? Object.assign(document.createElement('img'), { src: m.src, alt: m.alt })
       : Object.assign(document.createElement('video'), { src: m.src, muted: true, loop: true, autoplay: true, playsInline: true, controls: true });
     z.replaceChildren(c); z.showModal();

@@ -1,7 +1,9 @@
 /**
  * The Frost arc (Lightning's held arc carrying Cold): Cold's look on Lightning's path, beat and chain (the second element
  * dominates). Concept: docs/reference/spell-concepts/arcs/arc-frost-1.jpg, panel 2 (rime lightning) with panel 1's mist
- * as its trail and the bottom row's floor veins. Each bolt is Lightning's own channel (same seed, same kinks), drawn as:
+ * as its trail and the bottom row's floor veins. Each bolt is every line Lightning would draw for it (`ArcHop.strands()`:
+ * the main channel, splits that part and rejoin, near-parallel streaks, forks toward the goblin; same seed, same kinks),
+ * each at its own width and brightness as a share of the main channel's, so the hierarchy is the approved arc's:
  *
  * - **The body** (knob `mode`): by default (2) Cold's freezing vapour sheathing the path (`arc-frost-vapour.ts`), dense
  *   and white near it, steel blue at its lumpy torn edges, hanging a little below the bolt; it is there from the strike
@@ -9,10 +11,11 @@
  *   the strips and ferns alone, bolder (the runner-up).
  * - **The strike** (while the bolt holds, h.k = 1): a white core in a pale cyan glow over a dark steel line (contrast on
  *   the pale stone), a pale ice-blue light at the hit (`0xd8f4ff`), and a burst of small frost ferns on the body.
- * - **Ferns**: feathery frost branching off the channel's kinks, two levels fine below each stem (one on a chain hop),
- *   growing out in the first `grow` s and then never moving; the stems at a staff bolt's two sharpest kinks are longer
+ * - **Ferns**: feathery frost branching off the kinks of the main channel and its splits, two levels fine below each stem
+ *   (one on a chain hop), growing out in the first `grow` s and then never moving; streaks and forks carry fewer,
+ *   shorter ones (`FERNS_BY`), so the bundle stays readable. The stems at a staff bolt's two sharpest kinks are longer
  *   and bolder. More Cold runes, more ferns.
- * - **The ghost**: after the strike the bolt and its ferns stay as a dark steel line with a pale spine and frost, fading
+ * - **The ghost**: after the strike every strand and its ferns stay as a dark steel line with a pale spine and frost, fading
  *   with Lightning's afterimage until the next bolt strikes; a replaced bolt's ghost lingers `ghost` s more under the
  *   new one, its ferns fainter than its spine.
  * - **Mist**: a ragged cool grey-blue veil along each bolt's path (and a pocket round the body it hit) that hangs a
@@ -28,7 +31,7 @@
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import { channel, hash, segsFor, surface, type ArcHop, type ArcLook, type V3 } from './lightning';
+import { channel, hash, surface, type ArcHop, type ArcLook, type Strand, type V3 } from './lightning';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { NOISE } from './glsl';
@@ -56,7 +59,7 @@ const K = knobUniforms('3d.arc.frost', {
   uKVeinLife: [2.4, { min: 0.3, max: 5, step: 0.1, help: 'seconds the floor veins last' }],
   uKLight: [1, { min: 0, max: 3, help: 'the pale ice-blue light at the hit' }],
   uKMode: [2, { min: 1, max: 2, step: 1, help: 'the body of the bolt: 2 freezing vapour sheathing the path with the ferns on top, 1 bold strips and ferns alone' }],
-  uKVapour: [1.3, { min: 0, max: 2.5, help: 'mode 2: how dense the freezing vapour round the bolt is' }],
+  uKVapour: [0.75, { min: 0, max: 2.5, help: 'mode 2: how dense the freezing vapour round the bolt is' }],
   uKVapourLife: [0.35, { min: 0.05, max: 1.5, step: 0.05, help: 'mode 2: seconds the vapour takes to thin after the strike' }],
 });
 
@@ -111,7 +114,7 @@ void main() {
     vec3 cc = mix(vec3(2.4, 2.6, 2.8), vec3(0.42, 0.56, 0.74), vTone);
     float ca = mix(0.92, 0.85, vTone);
     vec3 gc = vec3(0.1, 0.75, 1.7);
-    c = vec4(cc * core * ca + gc * glow * 0.6 * vGlow, core * ca + glow * 0.2 * vGlow) * vI;
+    c = vec4(cc * core * ca + gc * glow * 0.8 * vGlow, core * ca + glow * 0.2 * vGlow) * vI;
   } else if (vStyle == 1) {
     // a dark line: deep steel (tone 0) or the rime's grey-blue film (tone 1), soft-edged
     float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
@@ -126,7 +129,7 @@ void main() {
     float r = mix(0.4, 1.0, smoothstep(0.32, 0.72, n * 0.85 + n2 * 0.3 + 0.25 * m - 0.1));
     float a = m * r * vI;
     // a cool grey-blue, not white: on the pale sand white only washes it out, the tint is what reads as cold
-    c = vec4(mix(vec3(0.52, 0.76, 1.04), vec3(0.4, 0.57, 0.84), vTone) * a, a);
+    c = vec4(mix(vec3(0.45, 0.67, 0.98), vec3(0.33, 0.49, 0.76), vTone) * a, a);
   }
   if (c.a < 0.002 && c.r + c.g + c.b < 0.004) discard;
   if (vFlat == 0) {
@@ -196,6 +199,9 @@ const turn = (d: V3, w: V3, th: number): V3 => { const c = Math.cos(th), s = Mat
 const levelSide = (d: V3): V3 => { const l = Math.hypot(d[0], d[2]); return l > 1e-4 ? [-d[2] / l, 0, d[0] / l] : [1, 0, 0]; };
 
 /** How a fern is drawn: its tone (0 white .. 1 ghost), brightness, glow share, root darkness, and whether it lies flat. */
+/** Ferns by strand kind: chance and length as shares of the main channel's, and their levels. */
+const FERNS_BY: Record<Strand['kind'], [number, number, number]> = { main: [1, 1, 2], split: [0.85, 0.85, 2], twin: [0.15, 0.5, 1], fork: [0.4, 0.5, 1], tendril: [0, 0, 0] };
+
 interface FernPaint { tone: number; i: number; glow: number; dark: number; flat: boolean; floorY?: (x: number, z: number) => number; film?: boolean }
 
 export class FrostArc implements ArcLook {
@@ -220,11 +226,8 @@ export class FrostArc implements ArcLook {
 
   begin(t: number, lights: SpellLights | null): void { this.lights = lights; for (const b of [this.F, this.M, this.B]) b.begin(); this.uT.value = t; this.hits.clear(); this.vap = []; }
 
-  /** Lightning's channel for this hop, kink for kink (a chain hop is its plainer four-piece link). */
-  private path(h: ArcHop): V3[] {
-    const len = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1], h.b[2] - h.a[2]), jag = lk('jag', 1.4);
-    return h.fromStaff ? channel(h.a, h.b, h.seed, segsFor(len), 0.08 * jag) : channel(h.a, h.b, h.seed, 4, 0.05 * jag);
-  }
+  /** Lightning's main channel for this hop, kink for kink (a chain hop is its plainer four-piece link). */
+  private path(h: ArcHop): V3[] { return h.strands()[0].pts; }
 
   /** The bolt's width: Lightning's, a little wider with its runes, thinner down the chain. */
   private half(h: ArcHop): number {
@@ -270,22 +273,27 @@ export class FrostArc implements ArcLook {
     }
   }
 
-  /** The ferns along a channel: off its kinks, a stem to one side or both, swept forward along the bolt. */
-  private ferns(h: ArcHop, pts: V3[], g: number, half: number, P: FernPaint): void {
+  /**
+   * The ferns along a strand: off its kinks, a stem to one side or both, swept forward along the bolt. The main channel
+   * and its splits carry the frost; streaks and forks fewer, shorter ferns, so the bundle stays readable.
+   */
+  private ferns(h: ArcHop, pts: V3[], g: number, half: number, P: FernPaint, kind: Strand['kind'] = 'main', salt = 0): void {
+    const [pk, lenShare, lv] = FERNS_BY[kind];
+    if (pk <= 0) return;
     const d = norm([h.b[0] - h.a[0], h.b[1] - h.a[1], h.b[2] - h.a[2]]), u = levelSide(d);
-    const chain = !h.fromStaff, levels = chain ? 1 : 2;
-    const p = clamp01((chain ? 0.3 : 0.35) + 0.12 * (h.carry - 1)) * K.k.uKFerns.v * (this.mode === 1 ? 1.35 : 1);
-    const lenK = K.k.uKFernLen.v * (chain ? 0.6 : 1) * (1 + 0.12 * Math.min(h.carry - 1, 3)) * (this.mode === 1 ? 1.15 : 1);
+    const chain = !h.fromStaff, levels = chain ? 1 : lv;
+    const p = clamp01((chain ? 0.3 : 0.35) + 0.12 * (h.carry - 1)) * K.k.uKFerns.v * (this.mode === 1 ? 1.35 : 1) * pk;
+    const lenK = K.k.uKFernLen.v * (chain ? 0.6 : 1) * (1 + 0.12 * Math.min(h.carry - 1, 3)) * (this.mode === 1 ? 1.15 : 1) * lenShare;
     // the stems at a staff bolt's two sharpest kinks are its hero fronds: longer and bolder, so the frost still reads at
     // the game camera
     const turn = (i: number): number => {
       const a = norm([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]]), b = norm([pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], pts[i + 1][2] - pts[i][2]]);
       return 1 - (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
     };
-    const sharp = chain ? [] : Array.from({ length: Math.max(0, pts.length - 2) }, (_, k) => k + 1).sort((x, y) => turn(y) - turn(x)).slice(0, 2);
+    const sharp = chain || kind !== 'main' ? [] : Array.from({ length: Math.max(0, pts.length - 2) }, (_, k) => k + 1).sort((x, y) => turn(y) - turn(x)).slice(0, 2);
     for (let i = 1; i < pts.length - 1; i++) {
       for (let side = -1; side <= 1; side += 2) {
-        const hs = h.seed * 0.73 + i * 11.3 + side * 5.1;
+        const hs = h.seed * 0.73 + i * 11.3 + side * 5.1 + salt * 101.7;
         if (hash(hs) >= p && !(sharp.includes(i) && side === (hash(h.seed + i) < 0.5 ? -1 : 1))) continue;
         const hero = sharp.includes(i);
         // a stem swept forward (toward the goblin, sometimes back), a little up or down
@@ -306,10 +314,17 @@ export class FrostArc implements ArcLook {
     if (strike) {
       // the strike: dark steel under, a white core in pale cyan over it, ferns growing out
       const mode = this.mode;
-      B.line(pts, half * (mode === 2 ? 3.6 : 3.0), 0.9 * K.k.uKDark.v, DARK, 0);
-      // the core: thinner in the vapour (the vapour is the body), the glow wider when the strips are the whole body
-      B.line(pts, half * (mode === 2 ? 1.0 : 1.1), 1.4 * K.k.uKCore.v * chainK, LIGHT, 0, K.k.uKGlow.v * (mode === 1 ? 1.4 : 1));
-      this.ferns(h, pts, g, half, { tone: 0, i: 1.3 * chainK, glow: 0.6 * K.k.uKGlow.v, dark: 0.7 * K.k.uKDark.v, flat: false });
+      // every line Lightning would draw (main channel, splits, parallel streaks, forks), each at its own width and
+      // brightness relative to the main channel, so the hierarchy is the approved arc's
+      this.eachStrand(h, (st, pts, wk, ik, j) => {
+        const sw = (m: number): number => half * wk * (st.taper ? 1 - m / (pts.length - 1) : 1) + (st.taper ? 0.004 : 0);
+        // the steel under the other strands is narrow, so a sliver of stone shows between the threads of the bundle
+        const main = st.kind === 'main', par = st.kind === 'split' || st.kind === 'twin', dw = main ? (mode === 2 ? 3.4 : 2.6) : 2.2, ci = par ? Math.max(ik, 0.9) : ik;
+        for (let m = 0; m < pts.length - 1; m++) B.seg(pts[m], pts[m + 1], sw(m) * dw, 0.9 * K.k.uKDark.v * Math.min(1, ik + 0.2), DARK, 0);
+        // the core: thinner in the vapour (the vapour is the body), the glow wider when the strips are the whole body
+        for (let m = 0; m < pts.length - 1; m++) B.seg(pts[m], pts[m + 1], sw(m) * (mode === 2 ? 1.0 : 1.1) * (par ? 1.2 : 1), 1.4 * K.k.uKCore.v * chainK * ci, LIGHT, 0, K.k.uKGlow.v * (mode === 1 ? 1.4 : 1) * (main ? 1 : 1.2));
+        this.ferns(h, pts, g, half * Math.max(0.6, wk), { tone: 0, i: 1.3 * chainK * Math.min(1, ik + 0.2), glow: 0.6 * K.k.uKGlow.v, dark: 0.7 * K.k.uKDark.v, flat: false }, st.kind, j);
+      });
       // the burst of frost on the body: small ferns all round the contact, growing as fast
       const hit = surface(h.b, h.a, h.fromStaff ? 0.35 : 0.3), bk = K.k.uKBurst.v * (h.fromStaff ? 1 : 0.6);
       if (bk > 0) {
@@ -333,14 +348,29 @@ export class FrostArc implements ArcLook {
     }
   }
 
-  /** A bolt's ghost: its path and ferns frozen as a dark steel line with pale frost, at strength gk (0..1). */
-  private ghost(h: ArcHop, pts: V3[], half: number, gk: number, fernK = 1, newest = false): void {
+  /**
+   * Each strand of the bolt, with its width and brightness as shares of the main channel's (`wk`, `ik`); a fork's
+   * brightness is squared as it fades (it dies before the channel, as Lightning's do), at fade k.
+   */
+  private eachStrand(h: ArcHop, f: (st: Strand, pts: V3[], wk: number, ik: number, j: number) => void, k = 1): void {
+    const ss = h.strands(), m = ss[0];
+    ss.forEach((st, j) => f(st, st.pts, st.half / m.half, (st.i / m.i) * (st.squared ? k : 1), j));
+  }
+
+  /** A bolt's ghost: its strands and ferns frozen as dark steel lines with pale frost, at strength gk (0..1). */
+  private ghost(h: ArcHop, _pts: V3[], half: number, gk: number, fernK = 1, newest = false): void {
     gk *= K.k.uKGhostTone.v;
     if (gk <= 0.01) return;
-    this.B.line(pts, half * (newest ? 4.0 : 2.3), 0.9 * gk, DARK, 0);
-    // the spine stays easier to follow than its ferns, so the eye keeps the line from staff to target between strikes
-    this.B.line(pts, half * (newest ? 1.4 : 1.15), (newest ? 0.85 : 0.65) * gk, LIGHT, newest ? 0.65 : 0.6, 0.1);
-    this.ferns(h, pts, 1, half, { tone: 0.3, i: 0.8 * gk * fernK, glow: 0.1, dark: 0.6 * gk * fernK, flat: false });
+    this.eachStrand(h, (st, pts, wk, ik, j) => {
+      let gi = gk * ik; const sw = (m: number): number => half * wk * (st.taper ? 1 - m / (pts.length - 1) : 1) + (st.taper ? 0.004 : 0);
+      if (gi <= 0.01) return;
+      const main = st.kind === 'main';
+      if (st.kind === 'split' || st.kind === 'twin') gi = Math.max(gi, 0.8 * gk);
+      for (let m = 0; m < pts.length - 1; m++) this.B.seg(pts[m], pts[m + 1], sw(m) * (main ? (newest ? 3.0 : 2.3) : 1.6), 0.9 * Math.min(gk, gi + 0.2), DARK, 0);
+      // the spine stays easier to follow than its ferns, so the eye keeps the line from staff to target between strikes
+      for (let m = 0; m < pts.length - 1; m++) this.B.seg(pts[m], pts[m + 1], sw(m) * (newest ? 1.4 : 1.15), (newest ? 1.0 : 0.65) * gi, LIGHT, newest ? 0.5 : 0.6, 0.1);
+      this.ferns(h, pts, 1, half * Math.max(0.6, wk), { tone: 0.3, i: 0.8 * gi * fernK, glow: 0.1, dark: 0.6 * gi * fernK, flat: false }, st.kind, j);
+    }, gk);
   }
 
   trail(h: ArcHop): void {
@@ -351,7 +381,7 @@ export class FrostArc implements ArcLook {
       const s = clamp01(age / 0.04) * (age < hold ? 1 : Math.exp(-(age - hold) / K.k.uKVapourLife.v));
       // the sheath draws back from the bends just after the flash, so the ferns' roots on the ghost show
       const shrink = 1 - 0.25 * clamp01((age - hold) / 0.12);
-      if (s > 0.01) this.vap.push({ pts, s, r: (0.3 + 0.04 * Math.min(h.carry, 4) + 0.03 * Math.min(h.n - 1, 3)) * shrink });
+      if (s > 0.01) this.vap.push({ pts, s, r: (0.16 + 0.03 * Math.min(h.carry, 4) + 0.02 * Math.min(h.n - 1, 3)) * shrink });
       this.floorY = this.heightAt(h.b[0], h.b[2]);
     }
     // the ghost: the bolt and its ferns, frozen, a dark steel / grey-blue trace fading

@@ -98,6 +98,30 @@ The judges' biggest problems, verbatim:
 
 **Stopped at six rounds** with the verdict at ok: every polish judge fails item 2 for the same beat (0.60 to 0.67 s, the trough before the next strike), and item 5 flips between rounds without the veins changing. Round 6's suggestions (not built): the newest ghost's spine in tone 0.5 with a 0.35 glow share, hero fronds 1.7x wide and 1.45x long, the floor veins' roots sharing one noise-edged patch with barbs at 0.22.
 
+## Combo-14: Lightning's strands
+
+The user, on the combo-13 build: "On frost, I really like the rime effect, its inspired to connect that with a lightning effect. However I miss the multiple parallel lightning strands thats present in the regular lightning effect. This feels like its building on an old rejected version of lightning? Maybe the first draft or something."
+
+The cause: the Frost arc drew only Lightning's main channel. `ArcHop.strands()` in `lightning.ts` now gives every line Lightning draws (main channel, splits, twins, forks, tendrils), and the Frost arc draws all of them. Each strand gets the strike core and steel, and the ghost, at its own `half` and `i` as shares of the main channel's. Taper strands narrow along their length, and squared strands fade as k². Ferns grow on the main channel and the splits; twins and forks get fewer, shorter ones, and tendrils none (`FERNS_BY`). The vapour stays on the main channel. Mode 1 (the strips build) still applies and stays behind the knob. The rime, the vapour, the floor frost, the ghost and the mist are unchanged in kind.
+
+Checklist item 8 was added: "has Lightning's parallel strands, splits and forks, as the reference arc does". The refs now include `lightning,lightning,lightning/force` as well. Codex hit its usage limit on round 1, so all three rounds were judged by fresh Claude subagents, each given the same prompt and images (`js1.txt` to `js3.txt`).
+
+| Round | Verdict | Fails | What was built after it |
+|---|---|---|---|
+| s1 (all strands drawn) | ok | 7 contrast, 8 strands | Narrower steel under the side strands (main 2.6 to 3.0, others 1.6), a core floor of 0.75 for splits and twins with 1.2x glow, twin ferns cut to 0.15, the newest ghost's spine at 1.0 in tone 0.5, the LIGHT glow 0.6 to 0.8, vapour 1.3 to 1.0 with radius base 0.25 |
+| s2 | ok | 7, 8 | Vapour 0.75 with radius base 0.16, the steel under the side strands at 2.2 and the main at 3.4, a 0.9 core floor and 1.2x width on splits and twins, a ghost spine floor of 0.8 for them, mist a shade more steel-blue |
+| s3 (delivered) | ok | 2 presence, 7, 8 | Not built: side steel 1.3, main 2.4, vapour radius 0.10, ghost spine tone 0.2 at 1.3x, `uKDark` 1.4, `uKGlow` 1.3, ferns biased forward (0.92) |
+
+**Stopped at three rounds, verdict ok, and item 8 still fails.** Every judge saw the forks. Every judge also said the splits and twins merge with the main channel under the steel and the vapour, so no stone shows between the threads.
+
+The judges disagree on the steel. Round 1 asked for it narrower, round 2 wider, round 3 narrower again. I read that as the parallel lines being too close together at view 14 for any underlay to separate them.
+
+With one Lightning rune (the even recipe), `boltStrands()` gives few side strands. The reference at two runes has many more, and the diff from the combo-13 build at view 7 is small (about 6,600 px).
+
+So the real lever is probably the strands' spacing in `lightning.ts`, or extra parallel rime threads of the Frost arc's own, rather than more tuning of widths here. That is for the user to decide.
+
+Delivered: `tools/spell-fx-review/vid/cb14-frost-{even-14,close,heavy-14}.mp4` and `img/cb14-frost-strip.jpg`.
+
 ## Where I disagreed or held back
 
 - The phase-1 judge called the same build "good" with presence passing ("as easy to follow as the reference, including between flashes"); six fresh judges after it called it ok with presence failing, on renders that changed far less than the phase-1 builds differed. Part of that is judge variance; part is that each round's evidence showed only one candidate, where phase 1 showed three side by side. The final has more definition between strikes than the phase-1 build, not less (the rime thread, the wider steel ghost, the receding sheath).

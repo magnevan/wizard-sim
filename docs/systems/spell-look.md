@@ -4,7 +4,7 @@ What each element looks like in the 3D game, one card per element, written when 
 
 The general rules every effect follows (a life of start, run, end and aftermath; narrow and strong over wide and soft; no hard edges; a dark layer on pale stone; impacts by motion and timing; concepts as breakdowns) are in [lessons from the first four](../explorations/2026-11-26-spell-effects-lessons.md). What each element *is* comes from [elements](../world/elements.md); this page is only how it looks. Exact values live in the code under `game/packages/client/src/view3d/fx/`; the numbers below are there to orient, so check the file before quoting one.
 
-Status: first-pass cards for the seven closed elements and Steam (2026-11-30). They show on the [Spell Effects Review](https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT)'s Cards tab with each element's clips (`tools/spell-fx-review/cards.mjs` builds it from this page). Ice gets its card when its pass closes. The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".
+Status: first-pass cards for all eight elements and Steam (2026-11-30; Ice 2026-12-02). They show on the [Spell Effects Review](https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT)'s Cards tab with each element's clips (`tools/spell-fx-review/cards.mjs` builds it from this page). The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".
 
 ## Keeping them apart
 
@@ -111,6 +111,18 @@ Fire + Water: Water's gas state carrying Fire's heat (under rule set C a mix, `s
 - **The mix:** more Water, denser and wetter (more puffs and droplets, a darker floor); more Fire, thinner and clearer, peach heat, a few embers, a drier floor (the spray; `SprayIn.heat`).
 - **Verdicts:** the spray, its concepts and its mix "Build from it" (`combo-1`); "these all look pretty reasonable".
 - **Open:** heat shimmer; the cloud hides nobody yet (the sim's open question), so it doesn't need to look like cover.
+
+## Ice
+
+Water's solid state: hard, sharp matter that hits, kept apart from Cold's mist and frost. Files: `ice-stream.ts` (the Shard stream), `ice-spikes.ts` (the Ice ring, Ice burst, Caltrops, Impale), `ice-bodies.ts` (the shatter, Caltrops dust, melting chunks), `art/model-pose.ts` `frozen` (a frozen body), `body-frost.ts` (the rime at a frozen body's feet).
+
+- **Palette:** clear ice, deep teal in its body to white at its edges (`#0f5a70` → `#2a93b0` → `#78cde2` → `#e9fbff`), `#cdf3ff` as its one colour; a bright cold rim. Lights pale ice blue (`0xbff4ff`), only on a shatter and on a frozen body.
+- **Material:** flat-shaded glassy shards (roughness 0.12) with a fresnel rim; the stream's shards as painted sprites stretched by their speed; a breath-like mist left by the shards, with small crystals in it; broken paving under spikes, never stamped marks.
+- **Motion:** quick, chaotic flight like hail: shards crystallise out of the air, arc out in lanes and race onto the aim, ending on the ground where you aim with a burst of glitter and a puff. Spikes shoot up behind a fast front in rows, stand, and shatter inside-out. Ice itself never moves: a frozen body holds the pose it froze in.
+- **Residue:** glitter drifting on in the shards' direction; frost on the floor turning damp and drying (about 1.6 s after the spikes go); fallen chunks resting, shrinking as they melt and leaving a wet patch that dries from its edge.
+- **On bodies:** a shard that hits bursts as on the ground (nothing sticks in a body: pierced is not a status). Frozen is the body itself turned to glassy ice, a pale blue with facets and glints, a rime round its feet. Shattered (Earth on the frozen): clear chunks thrown away from the blow, tumbling, sliding and melting. Walking through Caltrops kicks up a little paving dust and ice chips.
+- **Verdicts:** the stream "it's not beams of ice, its individual shards flying... Its little bit like hail hitting - chaotic", its mist "a result of the shards", then "Ok, that's great. I think we can close on shards now"; the ring "looks pretty good" once its outer spikes grew; Caltrops and Impale "these look good"; bodies "looks great" (`ice-12`).
+- **Open:** sound for the Caltrops stab (later, the user: "we'll work on sound later").
 
 ## For combinations
 

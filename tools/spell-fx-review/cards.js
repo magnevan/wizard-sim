@@ -9,7 +9,7 @@ window.CARDS = [
   "date": "2026-11-30",
   "home": true,
   "title": "The element cards",
-  "lead": "What each element looks like in the 3D game, one card per element, written when its first effects pass closed. Combinations read from these: the carrier gives the shape, the extra element most of the look. Generated from docs/systems/spell-look.md (its one home); Ice gets its card when its pass closes.",
+  "lead": "What each element looks like in the 3D game, one card per element, written when its first effects pass closed. Combinations read from these: the carrier gives the shape, the extra element most of the look. Generated from docs/systems/spell-look.md (its one home).",
   "sections": [
    {
     "title": "Keeping them apart",
@@ -189,5 +189,26 @@ window.CARDS = [
    }
   ],
   "general": "Anything to change on Steam's card"
+ },
+ {
+  "id": "card-ice",
+  "group": "Cards",
+  "topic": "Ice",
+  "tab": "card",
+  "el": "ice",
+  "date": "2026-11-30",
+  "title": "Ice: the card",
+  "lead": "Water's solid state: hard, sharp matter that hits, kept apart from Cold's mist and frost. Files: ice-stream.ts (the Shard stream), ice-spikes.ts (the Ice ring, Ice burst, Caltrops, Impale), ice-bodies.ts (the shatter, Caltrops dust, melting chunks), art/model-pose.ts frozen (a frozen body), body-frost.ts (the rime at a frozen body's feet).",
+  "sections": [
+   {
+    "title": "Its casts",
+    "html": "<div class=\"clips\"><figure><video src=\"vid/i5-stream3-18.mp4\" muted loop autoplay playsinline></video><figcaption>Shard stream</figcaption></figure><figure><video src=\"vid/i9-ring5-16.mp4\" muted loop autoplay playsinline></video><figcaption>Ice ring</figcaption></figure><figure><video src=\"vid/i8-burst-10.mp4\" muted loop autoplay playsinline></video><figcaption>Ice burst</figcaption></figure><figure><video src=\"vid/i10-caltrops-14.mp4\" muted loop autoplay playsinline></video><figcaption>Caltrops</figcaption></figure><figure><video src=\"vid/i10-impale-6.mp4\" muted loop autoplay playsinline></video><figcaption>Impale</figcaption></figure><figure><video src=\"vid/i12-frozen.mp4\" muted loop autoplay playsinline></video><figcaption>Frozen, then shattered</figcaption></figure><figure><video src=\"vid/i12-stream.mp4\" muted loop autoplay playsinline></video><figcaption>Shards on bodies</figcaption></figure><figure><video src=\"vid/i12-caltrops-self.mp4\" muted loop autoplay playsinline></video><figcaption>Caltrops dust</figcaption></figure></div>"
+   },
+   {
+    "title": "The card",
+    "html": "<dl class=\"card\"><dt>Palette</dt><dd>clear ice, deep teal in its body to white at its edges (<code><span class=\"sw\" style=\"background:#0f5a70\"></span>#0f5a70</code> → <code><span class=\"sw\" style=\"background:#2a93b0\"></span>#2a93b0</code> → <code><span class=\"sw\" style=\"background:#78cde2\"></span>#78cde2</code> → <code><span class=\"sw\" style=\"background:#e9fbff\"></span>#e9fbff</code>), <code><span class=\"sw\" style=\"background:#cdf3ff\"></span>#cdf3ff</code> as its one colour; a bright cold rim. Lights pale ice blue (<code><span class=\"sw\" style=\"background:#bff4ff\"></span>0xbff4ff</code>), only on a shatter and on a frozen body.</dd><dt>Material</dt><dd>flat-shaded glassy shards (roughness 0.12) with a fresnel rim; the stream's shards as painted sprites stretched by their speed; a breath-like mist left by the shards, with small crystals in it; broken paving under spikes, never stamped marks.</dd><dt>Motion</dt><dd>quick, chaotic flight like hail: shards crystallise out of the air, arc out in lanes and race onto the aim, ending on the ground where you aim with a burst of glitter and a puff. Spikes shoot up behind a fast front in rows, stand, and shatter inside-out. Ice itself never moves: a frozen body holds the pose it froze in.</dd><dt>Residue</dt><dd>glitter drifting on in the shards' direction; frost on the floor turning damp and drying (about 1.6 s after the spikes go); fallen chunks resting, shrinking as they melt and leaving a wet patch that dries from its edge.</dd><dt>On bodies</dt><dd>a shard that hits bursts as on the ground (nothing sticks in a body: pierced is not a status). Frozen is the body itself turned to glassy ice, a pale blue with facets and glints, a rime round its feet. Shattered (Earth on the frozen): clear chunks thrown away from the blow, tumbling, sliding and melting. Walking through Caltrops kicks up a little paving dust and ice chips.</dd><dt>Verdicts</dt><dd>the stream \"it's not beams of ice, its individual shards flying... Its little bit like hail hitting - chaotic\", its mist \"a result of the shards\", then \"Ok, that's great. I think we can close on shards now\"; the ring \"looks pretty good\" once its outer spikes grew; Caltrops and Impale \"these look good\"; bodies \"looks great\" (<code>ice-12</code>).</dd><dt>Open</dt><dd>sound for the Caltrops stab (later, the user: \"we'll work on sound later\").</dd></dl>"
+   }
+  ],
+  "general": "Anything to change on Ice's card"
  }
 ];

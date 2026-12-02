@@ -21,6 +21,12 @@ Before any code, write a short spec for the effect. For a new or reworked effect
 | **Budget** | Rough particle count at five runes, and what gets cut first in a crowd. |
 | **Not** | What it must not be confused with (e.g. a heal must not look like a fire spray). |
 
+**Before the spec** (from the [Flame arc retro](explorations/2026-12-02-flame-arc-retro.md); the user accepted these on 2026-12-02):
+- **Search for the user's earlier words.** Grep the repo for the effect's name, its pieces and its materials (for an arc: "flame arc", "arc", "molten"), and quote every hit in the spec with its source. The Flame arc's "molten steel flying" sat on three pages while three rounds built flames.
+- **Gather references.** Ask the user for a picture or clip they like when the effect is about feel (they can share one sometimes), and search for similar spell effects in other games (screenshots, videos, VFX breakdowns). Write in the spec what each reference shows. A reference is something to learn from, never the goal: don't copy another game's effect (as with Magicka: learn from it, never copy it).
+- **Write a motion line for each concept pick.** When the user approves a concept picture, each side writes one line on what it does in motion. If the lines differ, talk before any build. Concept pictures settle colour and material; motion comes from the motion line and the references. The user: "what works in motion is very different than what works in a still image."
+- **Check the carrier.** For a combination, compare the carrier's structure with its approved look line by line (strands, branches, timing) before the carried element dresses it. A missing part is a bug in the hook, not a look.
+
 When working from a reference image or clip, take it apart into these fields first. What Claude guesses about how a reference was made is a hypothesis to test, not a recipe.
 
 ## 2. Build it in the effects lab
@@ -64,10 +70,10 @@ Each round makes the one change with the biggest effect, then shows it. When a n
 
 Settled on the beams (round `combo-5`, 2026-12-02; the user: "the initial 3 versions helped a lot... Overall the process is working"). Use it whenever an effect is iterated with agents before the user sees it. Records of it in practice: `docs/reference/spell-critiques/2026-12-01-codex-beam-*-2.md`.
 
-1. **Brief:** the user's words verbatim, the concept panel they picked (check which panel: Lightning's beam was built from the wrong one twice), the element's card and its already-approved casts as the starting point, a "must never" list, a checklist of about six pass/fail items written from the user's notes, and an accepted effect as the reference.
+1. **Brief:** the user's words verbatim (including the earlier ones the repo search found, see section 1), the references, the concept panel they picked (check which panel: Lightning's beam was built from the wrong one twice), the element's card and its already-approved casts as the starting point, a "must never" list, a checklist of about six pass/fail items written from the user's notes, and an accepted effect as the reference.
 2. **Spec** (section 1), naming what made the rejected build fail.
 3. **Three structurally different candidates first** (different techniques or silhouettes, not settings), behind a switch so one render shows them all. This did the most: even the first candidates were mostly good.
-4. **Absolute judge, fresh every call:** terrible / weak / ok / good, pass or fail per checklist item, the single biggest problem; never "better than before?". Pass = ok or good, every item passing, and the agent agrees on its own look.
+4. **Absolute judge, fresh every call:** terrible / weak / ok / good, pass or fail per checklist item, plus one question on the user's own quotes and references ("does this match what the user described?"), the single biggest problem; never "better than before?". Pass = ok or good, every item passing, and the agent agrees on its own look.
 5. **Refine the winner:** a critic suggests up to three changes (structural ones welcome); keep a change only if the verdict holds or improves. **Stall rule:** the same biggest problem twice, or no gain, means switch to the runner-up or ask an advisor for a different approach (once), never more tuning.
 6. **Show the user** each beam's final clip and every judged version with the judge's words and an agree / partly / disagree box, so misalignment shows. **Every version needs a clip**: the user can't judge from strips alone.
 

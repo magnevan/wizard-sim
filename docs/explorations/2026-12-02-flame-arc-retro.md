@@ -39,6 +39,6 @@ These change how effects are made, so they go on the veto list ([making-a-place]
 4. **Build on the approved parent's structure.** A combination's carrier (here Lightning's arc) is checked line for line against its approved look before the carried element dresses it. A structural gap like the single channel is a bug in the hook, not a look.
 5. **One judge item checks the user's own words.** Besides the spec's checklist, the judge sees the user's quotes and the reference, and answers "does this match what the user described?"
 
-## Open
+## Outcome
 
-- The user to accept, change or veto each proposed change. Accepted ones go into [the VFX workflow](../vfx-workflow.md) (the loop's brief step and the concept step).
+The user accepted all five: "Sounds reasonable. I don't know how widely I'm able to share reference pictures, but maybe some times. We could maybe search for potentially similar spell effects in other games". So change 3 also searches other games for similar spell effects, to learn from rather than copy. All five are in [the VFX workflow](../vfx-workflow.md): "Before the spec" in section 1, plus the brief and the judge in the loop.

@@ -1,0 +1,22 @@
+Generate one image with your image generation tool, then save it as stream-extras-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Ice shard stream: a held spell. Individual clear ice shards (deep teal in their body to white at their edges, a bright cold rim) crystallise out of the air at the staff and race in a few lanes onto where the wizard aims, chaotic like hail, each shard stopping at the first goblin and bursting into glitter and a breath-like puff where it lands. Nothing sticks in a body. The mist the shards leave hangs along their path.
+2. Our approved Arcane release: compressed magic, magenta to white-hot with a dark violet rim, thrown out under drag.
+3. Our approved Lightning arc: jagged white bolts in a pale lavender glow, struck in place, flashing and fading.
+
+This sheet is the SHARD STREAM CARRYING AN EXTRA ELEMENT. In this game, when ice leads, the shards keep their own look and flight, and the extra element changes what each shard does where it lands. The stream stays a stream of clear ice shards in every panel; the extra shows mostly at each landing, plus a small touch on the shards in flight.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) holding the stream toward three green goblins at the right, spread out.
+
+Top row:
+1. With Arcane: each shard bursts in a small explosion of compressed magenta magic where it lands, catching what is near it. Many small bursts, quick and snappy, not one big one.
+2. With Lightning: each shard that hits a goblin sends a short jagged white-lavender bolt jumping on to the next goblin.
+3. With Cold: each shard bursts into a small puff of white frost that washes on in the flight direction and sinks, chilling what is near.
+
+Bottom row:
+4. With Water: each shard hits with a heavy wet slap and shoves the goblin back, water drops thrown on past it.
+5. Your own idea for how the Arcane burst could look on many small shards at once, readable but not a mess.
+6. The aftermath of the Arcane version, half a second after the wizard stops: what hangs in the air and what is left on the floor.
+
+Paint with restraint: readable shapes on the pale floor, ice always the main material. No text, no labels, no numbers, no UI, no arrows.

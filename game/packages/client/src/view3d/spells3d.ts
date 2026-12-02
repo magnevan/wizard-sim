@@ -153,6 +153,8 @@ export class Spells3D {
     this.iceStream.heightAt = (x, y) => this.simHeight(x, y);
     this.iceStream.group.name = 'ice';
     this.standins.iceShard = (w, j) => this.iceStream.has(w, j);
+    this.standins.carriedRock = (w, j) => this.earth.drawsCarried(w, j);
+    this.standins.carriedCharge = (spec) => this.earth.chargesCarried(spec);
     this.stage.scene.add(this.iceStream.group);
     this.iceSpikes.heightAt = (x, y) => this.simHeight(x, y);
     this.iceSpikes.group.name = 'ice.ring'; this.iceSpikes.meshes.name = 'ice.spikes';
@@ -313,7 +315,7 @@ export class Spells3D {
     else { this.iceBodies.group.visible = false; this.iceBodies.meshes.visible = false; }
     if (this.lightning.group.visible) this.lightning.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]);
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
-    if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }
+    if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights); this.shakeAt = t + (o.alpha ?? 0) / 60; }
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
     // (below 0): its frost bursts out round the caster
     const now = w.clock[0] + (o.alpha ?? 0);

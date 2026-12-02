@@ -239,7 +239,7 @@ These are proposed starting values based on the supplied sheets and code; they n
 
 ### Critic, round 3
 
-1. **Give the rail a narrow, darker violet volume.** In [beam-lightning.ts](game/packages/client/src/view3d/fx/beam-lightning.ts), keep the ray-marched veins, but make the unlit charged air carry enough opacity to darken the sandstone. In `LINE`, change `R` and the two accumulation lines to:
+1. **Give the rail a narrow, darker violet volume.** In [beam-lightning.ts](../../../game/packages/client/src/view3d/fx/beam-lightning.ts), keep the ray-marched veins, but make the unlit charged air carry enough opacity to darken the sandstone. In `LINE`, change `R` and the two accumulation lines to:
 
    ```glsl
    float R = (uCore * 3.0 + 0.035) * (1.0 + 0.35 * T.bulge) * (1.0 + 1.2 * uAfter);
@@ -289,7 +289,7 @@ These are proposed starting values based on the supplied sheets and code; they n
 
 ### Critic, round 4
 
-The game-camera sheet is the deciding view: the beam reads as a pale bundle of lines, while the concept reads as a bright, straight rail surrounded by distinct electrical strikes. I’d make these changes in [beam-lightning.ts](game/packages/client/src/view3d/fx/beam-lightning.ts), in this order.
+The game-camera sheet is the deciding view: the beam reads as a pale bundle of lines, while the concept reads as a bright, straight rail surrounded by distinct electrical strikes. I’d make these changes in [beam-lightning.ts](../../../game/packages/client/src/view3d/fx/beam-lightning.ts), in this order.
 
 1. **Give the rail and bolts a dark violet surround with real opacity.** In `LINE`, keep the veined volume, but replace the core, sheath and glow compositing block—from `vec3 white` through the core addition—with:
 
@@ -396,7 +396,7 @@ These are proposed starting values based on the stills and code; they need an in
 
 ### Critic, round 6
 
-The strongest opportunity is to make the electrical geometry carry more of the image. At game-camera scale, the held effect reads mainly as a pale line surrounded by a few large, angular loops. These are my three recommended changes in [beam-lightning.ts](game/packages/client/src/view3d/fx/beam-lightning.ts), ranked:
+The strongest opportunity is to make the electrical geometry carry more of the image. At game-camera scale, the held effect reads mainly as a pale line surrounded by a few large, angular loops. These are my three recommended changes in [beam-lightning.ts](../../../game/packages/client/src/view3d/fx/beam-lightning.ts), ranked:
 
 1. **Replace the regular bowed loops with finer, more branched bolts.** In the filament loop, change:
 

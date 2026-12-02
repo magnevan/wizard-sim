@@ -169,11 +169,7 @@ vec3 gas(vec3 l) {
   float dM = mist;
   // (finishing round 7, the critic) the jet's own edge torn harder by the streaming noise, so each swell is ragged
   float rough = n - 0.5;
-  // (the user on combo-5: the haze "spawns" above the ray, unnatural) the noise only erodes past the column's edge, so
-  // no detached blob of vapour pops into being away from the jet; the torn edge stays attached to it
-  float env = 1.0 - smoothstep(0.85, 1.3, r / max(mix(R, Rg, uMode), 0.02));
-  float roughC = rough * mix(1.0, env, step(0.0, rough));
-  float dMain = max(col + roughC * (tear + 0.7 * uMode), max(impact, max(burst, pop)) + rough * tear);
+  float dMain = max(col + rough * (tear + 0.7 * uMode), max(impact, max(burst, pop)) + rough * tear);
   gMist = step(dMain, dM);
   float d = max(dMain, dM);
   if (d <= 0.0) return vec3(0.0, 1.0, n);

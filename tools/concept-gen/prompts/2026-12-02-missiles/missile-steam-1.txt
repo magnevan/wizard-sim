@@ -1,0 +1,24 @@
+Generate one image with your image generation tool, then save it as missile-steam-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Earth rock: a held-then-released missile. A toon-shaded low-poly boulder with a dark rim flies dead straight at about staff height, tumbling, a short dust wake hanging where it passed; on a hit, grit and chips spray off and dust settles.
+2. Our approved Steam spray: warm-white billowing vapour (cream, pale peach), cool grey in its rolls so it reads as a body, a peach heat only where it is born, a few scalding droplets. Never blue. It rises.
+3. Our approved Fire spray, for comparison only.
+
+This spell is the STEAM BOULDER: Earth's missile carrying Fire and Water, which mix into scalding steam. The rule in this game: the carried element sets the look and the carrier gives the shape. So it must read first as STEAM, in the SHAPE and FLIGHT of the rock: one compact projectile flying dead straight and fast. Not a rock with smoke on it, and not a fireball.
+
+What it does: it scalds what it hits and leaves a little mist that blocks sight. Steam is buoyant: its puffs swell and rise, where cold mist sinks. On a hit the steam bursts on in the direction the ball was flying and then billows up.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the steam boulder in flight, halfway to the goblins:
+1. A kettle shot: a dense ball of boiling white vapour with a hot peach core, a tapering trail of puffs that swell and rise behind it.
+2. A boiling water ball: a ball of boiling water wrapped in steam, scalding droplets flung off it, vapour streaming back.
+3. Your own idea for scalding steam in the shape of a heavy thrown missile.
+
+Bottom row, the look you think works best:
+4. The charge: the ball gathering at the tip of the staff while the wizard holds, before the throw.
+5. The hit: it bursts on a goblin, the steam washing on past it and billowing up round it.
+6. The aftermath, half a second later: what hangs in the air and what is left on the floor.
+
+Paint with restraint: readable shapes, Steam's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

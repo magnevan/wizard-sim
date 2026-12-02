@@ -124,6 +124,10 @@ export class Standins {
   drawIce = false;
   /** Set by the host: is missile j a Shard stream shard drawn by fx/ice-stream.ts? */
   iceShard: ((w: World, j: number) => boolean) | null = null;
+  /** Whether missile j is an Earth rock carrying an element that a look draws (earth.ts carry, missile-look.ts). */
+  carriedRock: ((w: World, j: number) => boolean) | null = null;
+  /** Whether a charging spell's rock is drawn by such a look. */
+  carriedCharge: ((spec: SpellSpec) => boolean) | null = null;
 
   get group(): THREE.Group { return this.batch.group; }
 
@@ -430,6 +434,7 @@ export class Standins {
         // Earth's Force charging: a rock growing at the staff (plain Earth's is fx/earth.ts's)
         const cs = specOf(w, i);
         if (!this.drawEarth && cs.form === EL.earth && cs.shape === 'missile' && !cs.heal && (!cs.look || cs.look === EL.earth) && !Array.from(cs.counts).some((c, e) => c > 0 && e !== EL.earth - 1)) continue;
+        if (!this.drawEarth && this.carriedCharge?.(cs)) continue;
         const [x, y] = at(i), a = Math.atan2(s.aimY[i], s.aimX[i]), k = Math.min(1, s.chanTicks[i] / 60), px = x + Math.cos(a) * 0.7, py = y + Math.sin(a) * 0.7;
         B.ball(px, this.ground(x, y) + STAFF_H, py, 0.15 + 0.3 * k, ROCK_COL, true, undefined, 1, t * 3);
         B.ring(B.tintBuf, px, py, 0, 0.3 + 0.4 * k, palOf(EL.earth).deep, 0.4);
@@ -481,6 +486,7 @@ export class Standins {
       if (!m.alive[j] || m.wait[j]) continue;
       if (!this.drawEarth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.drawIce && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
+      if (!this.drawEarth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)
       const x = m.x[j] + m.vx[j] * f.alpha / 60, y = m.y[j] + m.vy[j] * f.alpha / 60, ty = m.type[j], r = m.r[j], g = this.ground(x, y), h = g + MISSILE_H;
       const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
       const lead = m.look[j] || leadOf(m.els, j), coat = leadOf(m.els, j, EL.earth, ty === 2 ? EL.ice : 0, ty === 2 ? EL.water : 0, ty === 2 ? EL.cold : 0);

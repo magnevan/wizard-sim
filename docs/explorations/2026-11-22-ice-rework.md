@@ -263,3 +263,5 @@ The order checks presence, not counts. So after the swap, four Arcane and one Ic
 
 **Claude's pick:** swap it uniformly (Earth > Ice > Arcane), as the 11-22 study recommended once the stream had been played, which it now has. Accept the bow and the Ice guard taking over from the wand and the Prism, and give the per-shard burst a share. In code it's three `PRIORITY` lines (`rules-c.js`, `rules-d.js` and the sim's `elements.ts` `formOf`), then `npm run sync-rules`, the golden and mode hashes if a replay casts both elements, and a new atlas audit.
 
+**Decided the same day:** swapped everywhere (the user: "the ice and earth both being matter and being closer together makes sense to me"); [decision](../decisions/design/2026-12-02-ice-above-arcane.md). No extra share for the burst was needed: a shard's scale is already its share of the channel.
+

@@ -101,6 +101,9 @@ ${NOISE}
 uniform vec3 uA, uDir, uSide, uLo, uHi;
 uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
 uniform float uClock, uAge, uLen, uOn, uAfter, uHit, uW, uV, uFloorY, uFront, uIgn, uPV, uHitAge, uMode, uGV, uGS;
+// Cold as the lesser element on another's beam (beam-mix.ts): how dense the vapour is (1 the kept Cold beam), and 1 to drop
+// its own core and staff star (the lead's rail is the core)
+uniform float uFaint, uNoCore;
 in vec3 vWorld;
 out vec4 fxColor;
 // Cold's ramp: 0 dense (white) .. 1 thinnest (deep steel)
@@ -232,11 +235,11 @@ void main() {
       float star = exp(-dot(sp, sp) / (sR * sR)) * max(uOn, boom * step(uAfter, 1e-4));
       // (the core's light is seen through the vapour, only a little dimmed by it)
       // (finishing round 7) the star has its own light budget, so the first swell can't swallow the nozzle
-      glow += (1.0 - 0.3 * acc) * core * dt * 18.0;
-      starGlow += (1.0 - 0.3 * acc) * star * mix(25.2, 24.0, uMode) * dt;
+      glow += (1.0 - 0.3 * acc) * core * dt * 18.0 * (1.0 - uNoCore);
+      starGlow += (1.0 - 0.3 * acc) * star * mix(25.2, 24.0, uMode) * dt * (1.0 - uNoCore);
       if (g.x > 0.0) {
         float k = mix(mix(9.0, 4.0, gMist), 6.0, gBody);
-        float a = 1.0 - exp(-g.x * k * dt);
+        float a = 1.0 - exp(-g.x * k * uFaint * dt);
         // the thinnest vapour only darkens a little (steel); denser vapour is pale and white
         vec3 em = coldRamp(g.y) * mix(0.35, 1.0, smoothstep(0.05, 0.4, g.x));
         colr += (1.0 - acc) * a * em;
@@ -259,7 +262,7 @@ void main() {
 }`;
 
 /** The vapour's volume: one draw (a box's back faces, placed along the beam by uniforms). */
-class ColdVolume {
+export class ColdVolume {
   readonly mesh: THREE.Mesh;
   readonly u = {
     ...FX_U,
@@ -267,7 +270,7 @@ class ColdVolume {
     uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
     uClock: { value: 0 }, uAge: { value: 0 }, uLen: { value: 0 }, uOn: { value: 0 }, uAfter: { value: 0 }, uHit: { value: 0 },
     uW: { value: 0.2 }, uV: { value: 14 }, uFloorY: { value: 0 }, uFront: { value: 0 }, uIgn: { value: -1 }, uPV: { value: 16 }, uHitAge: { value: 0 },
-    uMode: { value: 1 }, uGV: { value: 14 }, uGS: { value: 1.7 },
+    uMode: { value: 1 }, uGV: { value: 14 }, uGS: { value: 1.7 }, uFaint: { value: 1 }, uNoCore: { value: 0 },
   };
   constructor() {
     const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VOL_VERT, fragmentShader: VOL_FRAG, side: THREE.BackSide }));

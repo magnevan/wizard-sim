@@ -113,8 +113,9 @@ ${NOISE}
 uniform vec3 uA, uDir, uSide, uLo, uHi;
 uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
 uniform float uClock, uAge, uLen, uOn, uAfter, uHit, uW, uV, uSurgeSp, uFloorY, uFront, uIgn;
-// the blend with a lesser Lightning (beam-mix.ts, knob 3d.beam.mix = 2): 0 the kept Fire beam exactly
-uniform float uBlend;
+// Fire as the lesser element on another's beam (beam-mix.ts): how dense the gas is (1 the kept Fire beam), and 1 to drop
+// its own white core and staff star (the lead's rail is the core)
+uniform float uFaint, uNoCore;
 in vec3 vWorld;
 out vec4 fxColor;
 // Fire's gas ramp (fire-wave.ts): 0 hottest .. 1 going out; saturated, so after the tone map the core stays yellow
@@ -229,23 +230,18 @@ void main() {
       float pls = smoothstep(0.65, 0.79, ph) * (1.0 - smoothstep(0.87, 0.98, ph));
       float alongC = smoothstep(0.05, 0.35, l.x) * (1.0 - smoothstep(uFront - 0.1, uFront + 0.2, l.x)) * uOn;
       float core = (1.0 - smoothstep(0.0, mix(0.20, 0.42, pls), radial)) * alongC * (0.8 + 1.2 * pls);
-      // (the blend: the white-hot thread gives way to the lightning rail beam-mix.ts strikes through the core)
-      core *= 1.0 - 0.55 * uBlend;
       // the ignition point at the staff: a white-hot star the jet pours out of, flickering, swelling at the launch
       float lAge = max(uAge, 0.0), boom = 1.0 - smoothstep(0.04, 0.3, lAge);
       float sR = 0.11 * (1.0 + 0.18 * sin(uClock * 37.0) * sin(uClock * 13.3)) * (1.0 + 1.0 * boom);
       vec3 sp = l - vec3(0.1, 0.0, 0.0);
       float star = exp(-dot(sp, sp) / (sR * sR)) * max(uOn, boom * step(uAfter, 1e-4)) * (1.0 + 0.5 * boom);
-      glow += (1.0 - 0.5 * acc) * (core + star * 1.6) * dt * ${CORE_K}.0;
+      glow += (1.0 - 0.5 * acc) * (core + star * 1.6) * dt * ${CORE_K}.0 * (1.0 - uNoCore);
       vec2 g = gas(l);
       if (g.x > 0.0) {
         // (the fire on the body is thinner, a glowing veil the body shows through)
-        float a = 1.0 - exp(-g.x * mix(15.0, 6.0, gOnHit) * dt);
+        float a = 1.0 - exp(-g.x * mix(15.0, 6.0, gOnHit) * uFaint * dt);
         // the thinnest gas only darkens (soot red to black at the edges); denser gas glows
         vec3 em = gasRamp(g.y) * smoothstep(0.12, 0.48, g.x);
-        // (the blend: the flames violet at their roots, near the core, before they burn orange)
-        float vio = uBlend * (1.0 - smoothstep(0.15, 0.45, radial)) * (1.0 - gOnHit);
-        em = mix(em, vec3(0.85, 0.55, 2.0) * dot(em, vec3(0.3, 0.45, 0.25)), 0.45 * vio);
         colr += (1.0 - acc) * a * em;
         acc += (1.0 - acc) * a;
         if (acc > 0.98) break;
@@ -254,7 +250,7 @@ void main() {
     t += dt;
   }
   glow = min(glow, 1.2);
-  colr += glow * mix(vec3(1.8, 1.4, 0.75), vec3(1.6, 1.4, 1.9), 0.6 * uBlend);
+  colr += glow * vec3(1.8, 1.4, 0.75);
   acc = max(acc, min(glow, 1.0));
   float cap = mix(1.0, 0.4, onBody);
   if (acc > cap) { colr *= cap / acc; acc = cap; }
@@ -263,7 +259,7 @@ void main() {
 }`;
 
 /** The jet's volume: one draw (a box's back faces, placed along the beam by uniforms). */
-class FireVolume {
+export class FireVolume {
   readonly mesh: THREE.Mesh;
   readonly u = {
     ...FX_U,
@@ -271,7 +267,7 @@ class FireVolume {
     uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
     uClock: { value: 0 }, uAge: { value: 0 }, uLen: { value: 0 }, uOn: { value: 0 }, uAfter: { value: 0 }, uHit: { value: 0 },
     uW: { value: 0.25 }, uV: { value: 12 }, uSurgeSp: { value: 1.6 }, uFloorY: { value: 0 }, uFront: { value: 0 }, uIgn: { value: -1 },
-    uBlend: { value: 0 },
+    uFaint: { value: 1 }, uNoCore: { value: 0 },
   };
   constructor() {
     const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VOL_VERT, fragmentShader: VOL_FRAG, side: THREE.BackSide }));
@@ -295,9 +291,7 @@ class FireVolume {
     u.uHit.value = f.hit && front >= f.len - 1e-3 ? Math.min(1, f.hitOn * 1.5 + f.after) : 0; u.uV.value = 12 + 1.5 * f.n; u.uFloorY.value = f.groundY + 0.02;
     // the box: from behind the staff to past the end, from the floor to well over the beam, a body's width across
     const below = f.a.y - f.groundY;
-    u.uLo.value.set(-0.6, -below, -1.1); u.uHi.value.set(f.len + 0.9, 2.2, 1.1);
-    u.uBlend.value = f.mix === 2 ? Math.min(1, f.share2 * 2) : 0;
-    this.mesh.visible = f.len > 0.01 && (f.on > 0 || f.after < 1);
+    u.uLo.value.set(-0.6, -below, -1.1); u.uHi.value.set(f.len + 0.9, 2.2, 1.1);    this.mesh.visible = f.len > 0.01 && (f.on > 0 || f.after < 1);
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

@@ -1,14 +1,12 @@
 /**
- * Water carried on Arcane's beam (Arcane + Water: a pressure jet that shoves), round combo-5. Concept
- * docs/reference/spell-concepts/beams/beam-water-1.jpg, idea 1 (the user: "1 looks most right"): a fire-hose jet of
+ * Water carried on Arcane's beam (Arcane + Water: a pressure jet that shoves). Concept
+ * docs/reference/spell-concepts/beams/beam-water-1.jpg, idea 1: a fire-hose jet of
  * translucent aqua water with a white caustic network over it, white breakup on its edges, a big splash thrown back
  * off what it hits, a wet shine under it. Water's card (docs/systems/spell-look.md): liquid, never gas, never purple,
  * never glowing; one continuous translucent sheet, dense blue middle, streaks along the flow, torn white breakup and
  * beads on its edges; the core faster than the edges; splashes thrown back from what it hits.
  *
- * The user on combo-4 (a shaded tube in the line strip): "center looks too much like an aqua rod". Combo-5 (record:
- * docs/reference/spell-critiques/2026-12-01-codex-beam-water-2.md) tried a sheet in the line strip, a ray-marched hose
- * and "the slugs", then settled on the breaking jet: a ray-marched volume (beam-fire.ts's technique) that widens and
+ * The beam is the breaking jet (why: code/2026-12-02-carried-beams): a ray-marched volume (beam-fire.ts's technique) that widens and
  * tears as it travels, from a glassy throat at the staff to a ragged, half-white plume at the target, each edge its own
  * travelling swell, a teal middle, white glint dashes on the throat, a hollow white crown at the hit. The runner-up,
  * the slugs (slugs of water racing down a thin stream, each with a foaming front), stays behind the knob
@@ -124,7 +122,7 @@ vec2 water(vec3 q) {
     bu = clamp(bu + 0.3 * ev, 0.0, 1.0);
     float R0 = uW * mix(0.32, 1.05, pow(s, 0.75)) * (1.0 + 0.25 * ev);
     // the launch: a taut thin throat behind a ragged white head that mushrooms as it flies
-    // (the user on combo-5: "launch has no moment") uKLaunch: no thin start, and the first gush a fat white slug
+    // uKLaunch: no thin start, and the first gush a fat white slug (why: code/2026-12-02-carried-beams)
     R0 *= mix(0.45, 1.0, max(smoothstep(0.0, 0.15, uAge), uKLaunch));
     head = smoothstep(uFront - 0.5 - 0.5 * uKLaunch, uFront - 0.05, x) * (1.0 - step(uLen - 0.05, uFront));
     // (the swell a bell just behind the front, so the gush has a rounded nose and not a flat disc cut off by the mask)

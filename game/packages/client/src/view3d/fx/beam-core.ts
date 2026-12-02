@@ -1,8 +1,8 @@
 /**
- * The beam's shared shape for every look it wears (phase 2, round combo-3): Arcane's beam carrying an element draws as
- * that element (the user, 2026-12-01: "arcane+fire is a fire beam, not a an arcane beam infused with fire"), on Arcane's
+ * The beam's shared shape for every look it wears: Arcane's beam carrying an element draws as that element, on Arcane's
  * line, timing and pulses. arcane.ts hosts every beam; each carried element's look lives in its own beam-<el>.ts (a
  * BeamLookDef: its colours, its own line shader, its own particle parts), registered in beam-looks.ts.
+ * why: code/2026-12-02-carried-beams
  */
 import * as THREE from 'three';
 import { AIM_GLSL } from './aim-trail';
@@ -10,9 +10,8 @@ import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 
 /**
- * The beam's look by the element it carries (phase 2, round combo-3). The user, 2026-12-01: "the secondary element should
- * have a large impact on the spell. I.e arcane+fire is a fire beam, not a an arcane beam infused with fire" (decision
- * "In a combined spell, the second element dominates the look"). Arcane keeps the shape: the line, its timing, its pulses.
+ * The beam's look by the element it carries. Arcane keeps the shape: the line, its timing, its pulses.
+ * why: design/2026-12-01-second-element-dominates
  */
 export const BEAM_EL = { arcane: 0, fire: 1, cold: 2, water: 3, lightning: 4, steam: 5 } as const;
 
@@ -41,9 +40,9 @@ export const v3 = (c: V3) => new THREE.Vector3(...c);
 export const LINE_HEAD = /* glsl */ `
 uniform float uClock, uBody, uCore, uHalo, uHaloK, uWide, uWhite, uSurgeSp, uSurgeV, uSurgeL, uHitL, uOnL, uAfter;
 struct BeamT { float side, ends, pulse, px, bulge, core, body, smoke, wisp, haze, lit, pulseCloud, hitCloud, n, n2; };
-// Round 6, the user's pick: plasma core take 2. A white-hot core with no border, falling off sharply into magenta;
-// around it a wispy violet plasma cloud peeling off the beam and drifting outward, thicker toward what it hits; pulses
-// racing down the beam that brighten the core and light up the plasma round them (the user's Disintegrate description).
+// The plasma core: a white-hot core with no border, falling off sharply into magenta; around it a wispy violet plasma
+// cloud peeling off the beam and drifting outward, thicker toward what it hits; pulses racing down the beam that
+// brighten the core and light up the plasma round them (why: code/2026-12-02-carried-beams).
 BeamT beamTerms(float along, float across, float len) {
   float ax = along < 0.0 ? -along : max(along - len, 0.0);
   float ends = smoothstep(-0.05, 0.35, along) * smoothstep(len + 0.3, len - 0.1, along);
@@ -52,7 +51,6 @@ BeamT beamTerms(float along, float across, float len) {
   float ph = (along - uClock * uSurgeV) / uSurgeSp, f = fract(ph), L = min(uSurgeL / uSurgeSp, 0.9);
   // a long, soft pulse: a bright head and a long tail of light behind it
   // soft at both ends: it rises along its tail and fades over its front 40 %, so no sharp line runs through the wisps
-  // (the user, round 11: "a very sharp starting line in the whisps for the traveling glows")
   float px = clamp((f - (1.0 - L)) / L, 0.0, 1.0);
   float pulse = pow(smoothstep(0.0, 0.6, px), 1.3) * (1.0 - smoothstep(0.6, 1.0, px)) * step(1.0 - L, f) * step(0.14, rnd(floor(ph) + 4096.0, 5.0)) * ends * uOnL;
   // the core and the body: gaussian falloffs, no edge to read as a border
@@ -68,11 +66,10 @@ BeamT beamTerms(float along, float across, float len) {
   float n = fbm3(pq), n2 = fbm3(pq * 2.2 + vec3(5.0, 1.0, uClock * 0.8));
   float ridge = 1.0 - abs(n * 2.0 - 1.0), ridge2 = 1.0 - abs(n2 * 2.0 - 1.0);
   float env = exp(-(side * side) / (reachW * reachW) * 1.4);
-  // once the beam stops, the wisps linger as a parting effect (the user, round 14: "I wanted the whisps to persist for a
-  // little bit after the spell ends"): they keep curling, spread outward and thin away, the far ones first
+  // once the beam stops, the wisps linger as a parting effect: they keep curling, spread outward and thin away, the far
+  // ones first
   float stay = uAfter <= 0.0 ? 1.0 : pow(1.0 - uAfter, 1.1) * (1.0 - smoothstep(0.6, 1.0, uAfter + 0.3 * along / max(len, 1.0)));
-  // and the core itself turns to smoke, like a candle going out (the user, round 14: "the core of the beam after it ends
-  // should become the same kind of whispy material that then dissolves"): a band where the beam was, solid at first,
+  // and the core itself turns to smoke, like a candle going out: a band where the beam was, solid at first,
   // widening and curling apart into strands, white-violet cooling to violet as it thins away
   // the band meanders as it spreads (a candle's smoke curls), so the strands wander off the beam's old line
   float mea = (fbm3(vec3(along * 0.7, uClock * 0.35, 2.0)) - 0.5) * 0.7 * uAfter;
@@ -89,8 +86,7 @@ BeamT beamTerms(float along, float across, float len) {
   float wisp = (smoothstep(0.78, 0.97, ridge) + 0.6 * smoothstep(0.82, 0.98, ridge2)) * env * ends * stay;
   float haze = env * env * 0.18 * ends * mix(uOnL, stay, 0.5);
   float lit = (0.55 + 1.1 * pulse + 0.8 * bulge) * mix(0.75, 1.0, uOnL);
-  // each pulse's own glow: narrow and strong, about the body's width, so the wisps stay visible round it (the user, round
-  // 13: "The new glows are way way way too wide, I want narrow but strong pulses"; round 13's cloud was 1.6x the plasma)
+  // each pulse's own glow: narrow and strong, about the body's width, so the wisps stay visible round it
   float cloudW = uBody * uWide * (1.25 + 0.25 * px) + 0.02, around = exp(-(side * side) / (cloudW * cloudW) * 1.4);
   float pulseCloud = pulse * around * (0.85 + 0.3 * n);
   float dHit = length(vec2(along - len, across)), hitR = uHalo * uWide * 1.6;

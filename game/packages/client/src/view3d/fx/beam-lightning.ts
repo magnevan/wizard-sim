@@ -1,9 +1,7 @@
 /**
- * Lightning carried on Arcane's beam (Arcane + Lightning), round combo-5. Concept
- * docs/reference/spell-concepts/beams/beam-lightning-1.jpg, idea 2 (top-middle; the user: "2 looks the best"): the rail
- * in a sheath of ionised haze. Combo-3 and combo-4 built idea 1 and the user found both "pretty bad, not like the
- * concept". Built from Lightning's own approved casts (lightning.ts: the Arc, Stunned; the user closed that pass with
- * "looks good. Lets move on"): bolts are still frames that flash and die, fired anew on jittered beats; white cores in a
+ * Lightning carried on Arcane's beam (Arcane + Lightning). Concept
+ * docs/reference/spell-concepts/beams/beam-lightning-1.jpg, idea 2 (top-middle): the rail in a sheath of ionised haze
+ * (why: code/2026-12-02-carried-beams). Built from Lightning's own approved casts (lightning.ts: the Arc, Stunned): bolts are still frames that flash and die, fired anew on jittered beats; white cores in a
  * pale lavender glow; ionised air as veined haze along recent paths; arcs crawling over what is hit.
  *
  * Phase 1 built three structures (record: docs/reference/spell-critiques/2026-12-01-codex-beam-lightning-2.md); this is

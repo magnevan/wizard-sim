@@ -165,10 +165,13 @@ function tabs(cur) {
   $('#prev').disabled = k <= 0; $('#next').disabled = k >= ROUNDS.length - 1;
 }
 
-function answerBox(id, q, withChoices) {
+// the default choices; an item may bring its own as `choices: [[value, label], ...]` (e.g. agreeing with a judge)
+const CHOICES = [['keep', 'Build from it'], ['tune', 'Tune first'], ['redo', 'Redo']];
+function answerBox(id, q, withChoices, choices = CHOICES) {
   const box = document.createElement('div');
   box.className = 'answer'; box.dataset.id = id;
-  box.innerHTML = `<div class="q"></div>${withChoices ? '<div class="choices"><button data-v="keep">Build from it</button><button data-v="tune">Tune first</button><button data-v="redo">Redo</button></div>' : ''}<textarea placeholder="Notes"></textarea><div class="status"></div>`;
+  box.innerHTML = `<div class="q"></div>${withChoices ? '<div class="choices"></div>' : ''}<textarea placeholder="Notes"></textarea><div class="status"></div>`;
+  if (withChoices) for (const [v, label] of choices) { const b = document.createElement('button'); b.dataset.v = v; b.textContent = label; $('.choices', box).append(b); }
   $('.q', box).textContent = q;
   const ta = $('textarea', box); ta.id = 'note-' + id; ta.setAttribute('aria-label', q + ' (notes)');
   return box;
@@ -198,7 +201,7 @@ function render() {
     side.innerHTML = '<div><h2></h2><p></p></div>';
     $('h2', side).textContent = it.title; $('p', side).textContent = it.text;
     if (it.note) { const n = document.createElement('p'); n.className = 'note'; n.textContent = it.note; side.append(n); }
-    if (it.ask) side.append(answerBox(`${r.id}-${it.id}`, it.ask, true));
+    if (it.ask) side.append(answerBox(`${r.id}-${it.id}`, it.ask, true, it.choices));
     el.append(media, side); main.append(el);
   }
   if (r.general) {

@@ -2,7 +2,7 @@
 // A terminal view of the local game servers: which worktree, which port, who is connected. See README.md.
 import {
   FIRST_PORT, buildRows, formatAge, formatBehind, killServer, openUrl, pruneRegistry, readLogTail, readNetstat,
-  readProcesses, readWorktrees, startBuild, startServer, summarizeClients,
+  readProcesses, readWorktrees, startBuild, startServer, summarizeClients, urlFor,
 } from './core.mjs';
 
 const POLL_MS = 2000, SLOW_MS = 15000, START_TIMEOUT_MS = 60000;
@@ -11,6 +11,7 @@ const MODES = [
   { id: 'lan', label: 'dev + LAN', hint: 'hot reload, reachable from other machines' },
   { id: 'fresh', label: 'preview, rebuilt on save', hint: 'a build that follows your edits; refresh the page to see them' },
   { id: 'preview', label: 'preview', hint: 'serves the last build as it is' },
+  { id: 'studio', label: 'VFX Studio', hint: 'dev with HMR off, as npm run studio; reload after a code change (5199 is fx-sheet\'s)' },
 ];
 const BUILT = new Set(['preview', 'fresh']);
 const out = process.stdout, input = process.stdin;
@@ -68,7 +69,7 @@ async function refresh({ fresh = false } = {}) {
 
 function checkPending() {
   state.pending = state.pending.filter((p) => {
-    if (state.net.listen.some((l) => l.pid === p.pid && l.port === p.port)) { say(`Running at http://localhost:${p.port}/`, 'green'); return false; }
+    if (state.net.listen.some((l) => l.pid === p.pid && l.port === p.port)) { say(`Running at ${urlFor(p.mode, p.port)}`, 'green'); return false; }
     if (!state.procs.has(p.pid)) { say(`Server on ${p.port} exited: ${readLogTail(p.log, 1)[0] ?? 'no output'}`, 'red'); return false; }
     if (Date.now() - p.at > START_TIMEOUT_MS) { say(`Server on ${p.port} has not opened its port after 30s. Log: ${p.log}`, 'yellow'); return false; }
     return true;
@@ -121,7 +122,7 @@ function details(width) {
   const r = state.rows[state.sel];
   if (!r) return [];
   const lines = [
-    `${c.dim('url    ')}${c.cyan(`http://localhost:${r.ports[0]}/`)}   ${c.dim('branch')} ${r.branch}`,
+    `${c.dim('url    ')}${c.cyan(urlFor(r.kind, r.ports[0]))}   ${c.dim('branch')} ${r.branch}`,
     `${c.dim('kill   ')}pid ${r.rootPid}${r.rootPid === r.pid ? '' : ` (the npm launcher, and the server under it)`}`,
     `${c.dim('command')} ${fit(r.cmd, width - 9)}`,
   ];
@@ -150,8 +151,9 @@ const worktreeItems = () => state.worktrees.filter((w) => w.isGame).map((w) => {
   };
 });
 const modeItems = () => MODES.map((m) => {
+  if (m.id === 'studio' && !state.pickWorktree.hasStudio) return { ...m, label: m.label.padEnd(26), disabled: true, hint: 'this worktree has no VFX Studio (cast3d.html)' };
   const missing = m.id === 'preview' && !state.pickWorktree.hasBuild;
-  const hint = m.id === 'preview' ? (missing ? 'no build yet: pick "rebuilt on save", or b on a server here' : `${m.hint} (${describeBuild(state.pickWorktree.build)})`) : m.hint;
+  const hint = m.id === 'preview' ?(missing ? 'no build yet: pick "rebuilt on save", or b on a server here' : `${m.hint} (${describeBuild(state.pickWorktree.build)})`) : m.hint;
   return { ...m, label: m.label.padEnd(26), disabled: missing, hint };
 });
 
@@ -216,7 +218,7 @@ function start() {
   if (state.net.listen.some((l) => l.port === port)) { say(`Port ${port} is already in use.`, 'red'); return; }
   try {
     const { pid, log } = startServer(state.pickWorktree, state.pickMode, port);
-    state.pending.push({ pid, port, log, at: Date.now() });
+    state.pending.push({ pid, port, log, mode: state.pickMode, at: Date.now() });
     say(`Starting ${state.pickMode} for ${state.pickWorktree.name} on ${port}...`);
     state.view = 'list';
     refresh({ fresh: true });
@@ -285,7 +287,7 @@ function onKey(k) {
   else if (k === 'b') rebuild();
   else if (k === 'x') requestKill();
   else if (k === 'X') requestKillOrphans();
-  else if (k === 'o' && r) { openUrl(`http://localhost:${r.ports[0]}/`); say(`Opened port ${r.ports[0]}.`); }
+  else if (k === 'o' && r) { openUrl(urlFor(r.kind, r.ports[0])); say(`Opened ${urlFor(r.kind, r.ports[0])}`); }
   else if (k === 'a') { state.showAll = !state.showAll; refresh(); }
   else if (k === 'r') refresh({ fresh: true });
 }

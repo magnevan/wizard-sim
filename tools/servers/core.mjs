@@ -13,7 +13,12 @@ export const HOME = join(homedir(), '.wizard-sim-servers');
 const REGISTRY = join(HOME, 'registry.json');
 
 // Port 4187 is left free: the browser check scripts refuse to run if something else holds it.
-export const FIRST_PORT = { dev: 5187, lan: 5187, preview: 4188, fresh: 4188 };
+// The studio starts at 5199, the port fx-sheet's batch runs look for first.
+export const FIRST_PORT = { dev: 5187, lan: 5187, preview: 4188, fresh: 4188, studio: 5199 };
+const OWN_MODES = new Set(['preview', 'fresh', 'studio']);
+
+/** The page a server opens on: a studio server opens the VFX Studio, the rest open at the root. */
+export const urlFor = (kind, port) => `http://localhost:${port}/${kind === 'studio' ? 'cast3d.html?studio=1' : ''}`;
 
 const norm = (s) => String(s ?? '').replace(/\\/g, '/').replace(/\/{2,}/g, '/').toLowerCase();
 const endpoint = (s) => { const i = s.lastIndexOf(':'); return { addr: s.slice(0, i).replace(/[[\]]/g, ''), port: Number(s.slice(i + 1)) }; };
@@ -91,6 +96,7 @@ export function launchRoot(proc, chain) {
 
 const kindOf = (cmd) => {
   if (/fresh\.mjs/i.test(cmd)) return 'fresh';
+  if (/studio\.mjs|fx-sheet\.mjs["']?\s.*--serve\b/i.test(cmd)) return 'studio';
   if (/vite(\.js)?["']?\s+preview\b/i.test(cmd)) return 'preview';
   if (/vite/i.test(cmd)) return 'dev';
   if (/http[.-]server/i.test(cmd)) return 'static';
@@ -111,13 +117,14 @@ export function buildRows({ listen, established, procs, worktrees, registry = []
     const proc = procs.get(pid), reg = registry.find((r) => r.pid === pid);
     if (!proc || !RUNTIME.test(proc.name)) continue;
     const cmd = proc.cmd ?? '', chain = ancestors(proc, procs);
-    // fresh.mjs runs from the servers tool's own checkout, so its command line names two; the argument is the one served.
-    const served = /fresh\.mjs["']?\s+"?([^"]+?)"?\s+\d+\s*$/i.exec(cmd)?.[1];
+    // fresh.mjs and studio.mjs run from the servers tool's own checkout, so their command line names two; the argument is the one served.
+    const served = /(?:fresh|studio)\.mjs["']?\s+"?([^"]+?)"?\s+\d+\s*$/i.exec(cmd)?.[1];
     let worktree = findWorktree(served ? `${served}/` : cmd, worktrees);
     for (const p of chain) worktree ??= findWorktree(p.cmd, worktrees);
     if (reg) worktree ??= findWorktree(`${reg.path}/`, worktrees) ?? { name: basename(reg.path), branch: '?', deleted: true };
-    const looksLikeServer = /vite|http[.-]server|\bserve\b|fresh\.mjs/i.test(cmd);
-    const project = !!reg || (looksLikeServer && (!!worktree || /vite|fresh\.mjs/i.test(cmd)));
+    const looksLikeServer = /vite|http[.-]server|\bserve\b|fresh\.mjs|studio\.mjs/i.test(cmd);
+    // `npm run studio` names fx-sheet.mjs by a relative path, so its worktree is unknown, but it is still ours.
+    const project = !!reg || (looksLikeServer && (!!worktree || /vite|fresh\.mjs|studio\.mjs|fx-sheet\.mjs/i.test(cmd)));
     if (!project && !showAll) continue;
 
     const clients = [];
@@ -134,7 +141,7 @@ export function buildRows({ listen, established, procs, worktrees, registry = []
     rows.push({
       pid, rootPid: root.pid, created: proc.created, cmd, project, owner,
       orphan: owner === 'orphan', ports: [...ports].sort((a, b) => a - b),
-      lan: [...addrs].some((a) => !isLoopback(a)), kind: reg?.mode === 'preview' || reg?.mode === 'fresh' ? reg.mode : kindOf(cmd),
+      lan: [...addrs].some((a) => !isLoopback(a)), kind: OWN_MODES.has(reg?.mode) ? reg.mode : kindOf(cmd),
       worktreePath: worktree?.path,
       worktree: worktree?.name ?? '?', branch: worktree?.branch ?? '?', deleted: !!worktree?.deleted, sub,
       clients, log: reg?.log,
@@ -196,7 +203,8 @@ export async function readWorktrees() {
   const { stdout } = await run('git', ['worktree', 'list', '--porcelain'], { cwd: here, windowsHide: true });
   return Promise.all(parseWorktrees(stdout).filter((w) => existsSync(w.path)).map(async (w) => {
     const isGame = existsSync(join(w.path, 'game/package.json')), build = isGame ? await readBuildState(w.path) : null;
-    return { ...w, isGame, build, hasBuild: !!build, hasVite: existsSync(join(w.path, 'game/node_modules/vite/bin/vite.js')) };
+    return { ...w, isGame, build, hasBuild: !!build, hasVite: existsSync(join(w.path, 'game/node_modules/vite/bin/vite.js')),
+      hasStudio: existsSync(join(w.path, 'game/packages/client/cast3d.html')) };
   }));
 }
 
@@ -244,7 +252,7 @@ export function pruneRegistry(procs) {
 /** Starts vite in its own background process, logging to a file. It keeps running after this tool quits. */
 export function startServer(worktree, mode, port) {
   let args;
-  if (mode === 'fresh') args = [join(here, 'fresh.mjs'), worktree.path, String(port)];
+  if (mode === 'fresh' || mode === 'studio') args = [join(here, `${mode}.mjs`), worktree.path, String(port)];
   else {
     args = [join(worktree.path, 'game/node_modules/vite/bin/vite.js')];
     if (mode === 'preview') args.push('preview');
@@ -292,6 +300,7 @@ export function readLogTail(path, lines = 3) {
   } catch { return []; }
 }
 
+// explorer.exe takes the URL as it is, where cmd's start would split it at a & in the query.
 export function openUrl(url) {
-  spawn('cmd.exe', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  spawn('explorer.exe', [url],{ detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }

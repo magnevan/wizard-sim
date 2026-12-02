@@ -6,15 +6,13 @@
  * "looks good. Lets move on"): bolts are still frames that flash and die, fired anew on jittered beats; white cores in a
  * pale lavender glow; ionised air as veined haze along recent paths; arcs crawling over what is hit.
  *
- * Three structures for phase 1, switched by the knob `3d.beam.lightning.cand` (record:
- * docs/reference/spell-critiques/2026-12-01-codex-beam-lightning-2.md):
- * - **0, the arc on the line:** the approved Arc's bolt driven from the staff to the target, one at a time (the newest
- *   replaces the last), a few distinct forks per bolt, veined haze along the recent paths. No straight line at all.
- * - **1, channel and strikes:** a thin hot white straight channel (the ionised path), its brightness stepping on beats;
- *   discrete bolts striking along stretches of it on their own beats, each its own shape, their afterimages fading.
- * - **2, the sheath (panel 2 as drawn):** a straight white core inside a spindle of veined violet haze (widest mid-beam,
- *   tapering to both ends, its veins struck anew on each beat), hair-thin filaments running lengthwise through it,
- *   re-struck as still frames, and a fork or two leaving it.
+ * Phase 1 built three structures (record: docs/reference/spell-critiques/2026-12-01-codex-beam-lightning-2.md); this is
+ * the winner, **the sheath** (panel 2 as drawn): a straight white rail inside a spindle of veined violet haze (widest
+ * mid-beam, tapering to both ends, its veins struck anew on each beat), hair-thin filaments running lengthwise through it,
+ * re-struck as still frames, and a fork or two leaving it. The runner-up stays behind the knob `3d.beam.lightning.arc`
+ * (1): **the arc on the line**, the approved Arc's bolt driven from the staff to the target, one at a time, a few distinct
+ * forks per bolt, veined haze along the recent paths. (The third, a straight channel with bolts striking along stretches
+ * of it, is deleted.)
  * Shared: a stepped leader at the launch then a return stroke; a crackle at the staff; on hit, arcs crawling over the body
  * and to the floor in a small pocket of charged air; on release the last bolt dies as an afterimage and the haze thins.
  *
@@ -29,17 +27,17 @@ import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
 const K = knobUniforms('3d.beam.lightning', {
-  uKCand: [2, { min: 0, max: 2, step: 1, help: 'phase-1 structure: 0 the arc on the line, 1 channel and strikes, 2 the sheath (panel 2)' }],
+  uKArc: [0, { min: 0, max: 1, step: 1, help: '0: the sheath (panel 2, round combo-5); 1: the runner-up, the approved Arc\'s bolt on the line' }],
 });
 
 /** Arcane's own line is replaced: everything is drawn by the parts below. */
 const LINE = /* glsl */ `${LINE_HEAD}
 vec4 look(float along, float across, float len) { return vec4(0.0); }`;
 
-// ---- the straight core and the sheath (candidates 1 and 2), its own strip --------------------------------------------
+// ---- the rail and the sheath, its own strip ---------------------------------------------------------------------------
 
 const CORE = /* glsl */ `
-uniform float uKCand, uT, uOnC, uAfterC, uN, uWmax, uStroke;
+uniform float uKArc, uT, uOnC, uAfterC, uN, uWmax, uStroke;
 // thin bright veins: ridges of a noise field where it crosses its middle, struck anew on each beat k (never drifting)
 float veins(vec2 q, float k) {
   vec3 o = vec3(rnd(k, 71.0), rnd(k, 72.0), rnd(k, 73.0)) * 40.0;
@@ -47,10 +45,10 @@ float veins(vec2 q, float k) {
   return r * r;
 }
 vec4 look(float along, float across, float len) {
-  if (uKCand < 0.5) return vec4(0.0);
+  if (uKArc > 0.5) return vec4(0.0);
   float s = along / max(len, 1e-3);
   float ends = smoothstep(-0.03, 0.05, along) * smoothstep(len + 0.06, len - 0.04, along);
-  // the beat: a still frame each 1/14 s (the core's brightness steps, never slides)
+  // the beat: a still frame each 1/14 s (the rail's brightness steps in stretches, never slides)
   float beat = floor(uT * 14.0);
   float seg = floor(along * 2.2 + rnd(beat, 9.0) * 3.0);
   float flick = 0.75 + 0.35 * rnd(beat, 3.0);
@@ -58,34 +56,24 @@ vec4 look(float along, float across, float len) {
   float side = abs(across);
   vec3 c = vec3(0.0); float a = 0.0;
   float on = uOnC;
-  // the core: a crisp white line and a narrow lavender glow (the card's #ffffff -> #c7a8ff)
-  float cw = 0.018 + 0.003 * uN;
-  cw *= 1.0 + 0.8 * uStroke;
-  float core = exp(-pow(side / cw, 2.0) * 1.4) * ends * on;
-  float glow = exp(-pow(side / (cw * 4.5), 2.0) * 1.2) * ends * on;
   float br = flick * stretch * (1.0 + 0.6 * uStroke);
-  if (uKCand < 1.5) {
-    c += vec3(1.6, 1.55, 1.7) * core * br + vec3(0.42, 0.30, 1.25) * glow * 0.6 * br;
-    a += min(1.0, core * 0.9 + glow * 0.45);
-    return vec4(c, clamp(a, 0.0, 0.9));
-  }
-  // candidate 2: the spindle of ionised haze round the core, widest mid-beam, its outline re-rolled on each beat
+  // the spindle of ionised haze round the rail, widest mid-beam, its outline re-rolled on each beat
   float sb = floor(uT * 12.0);
   float prof = pow(clamp(sin(3.14159 * clamp(s, 0.0, 1.0)), 0.0, 1.0), 0.9);
-  float wob = 0.8 + 0.4 * vnoise3(vec3(along * 1.3, sb * 3.1, 1.0));
+  float wob = 0.85 + 0.3 * vnoise3(vec3(along * 2.2, sb * 3.1, 1.0));
   float w = uWmax * prof * wob + 0.03;
   float aftK = uAfterC > 0.0 ? pow(max(0.0, 1.0 - uAfterC * 2.0), 2.0) : 1.0;
   float env = exp(-pow(side / w, 4.0) * 1.5) * ends * max(on, aftK * step(1e-4, uAfterC) * 0.4);
   float v = veins(vec2(along * 2.4, across / w * 1.5), sb) + 0.35 * veins(vec2(along * 4.0, across / w * 2.6), sb + 50.0);
-  vec3 haze = vec3(0.10, 0.05, 0.58) + vec3(0.75, 0.7, 1.5) * v * 0.85;
+  vec3 haze = vec3(0.10, 0.04, 0.55) + vec3(0.75, 0.7, 1.5) * v * 0.6;
   c += haze * env;
   a += env * 0.9;
   // the rail: a white core in its own pale lavender glow, over the haze
-  float cw2 = (0.038 + 0.005 * uN) * (1.0 + 0.8 * uStroke);
-  float core2 = exp(-pow(side / cw2, 2.0) * 1.2) * ends * on, glow2 = exp(-pow(side / (cw2 * 2.6), 2.0)) * ends * on;
-  c = c * (1.0 - glow2 * 0.6) + vec3(0.75, 0.62, 1.4) * glow2 * 0.7 * br;
+  float cw2 = (0.032 + 0.004 * uN) * (1.0 + 0.8 * uStroke);
+  float core2 = exp(-pow(side / cw2, 2.0) * 1.2) * ends * on, glow2 = exp(-pow(side / (cw2 * 1.9), 2.0)) * ends * on;
+  c = c * (1.0 - glow2 * 0.5) + vec3(0.75, 0.62, 1.4) * glow2 * 0.55 * br;
   c = c * (1.0 - core2) + vec3(1.7, 1.65, 1.8) * core2 * br;
-  a = max(a, max(core2 * 0.95, glow2 * 0.85));
+  a = max(a, max(core2 * 0.95, glow2 * 0.6));
   return vec4(c, clamp(a, 0.0, 0.9));
 }`;
 
@@ -253,7 +241,7 @@ class LightningParts implements BeamParts {
   }
 
   update(f: BeamFrame): void {
-    const B = this.B, t = f.age, n = f.n, len = f.len, cand = Math.round(K.k.uKCand.v);
+    const B = this.B, t = f.age, n = f.n, len = f.len, arc = Math.round(K.k.uKArc.v) === 1;
     if (t < this.lastAge - 0.02) this.endAge = Infinity;
     this.lastAge = t;
     if (f.on < 1 && this.endAge === Infinity) this.endAge = t - (1 - f.on) * 0.14;
@@ -261,10 +249,10 @@ class LightningParts implements BeamParts {
     const end = this.endAge;
     B.begin();
     B.hazeT.value = t;
-    // the straight core's strip (candidates 1 and 2)
+    // the rail and sheath's strip
     const CU = this.CU;
     CU.uT.value = f.t; CU.uOnC.value = f.on * (f.grow >= 1 ? 1 : 0); CU.uAfterC.value = f.after; CU.uN.value = n; CU.uWmax.value = 0.18 + 0.015 * n;
-    this.core.mesh.visible = cand > 0 && len > 0.05 && (f.on > 0 || f.after < 1);
+    this.core.mesh.visible = !arc && len > 0.05 && (f.on > 0 || f.after < 1);
     if (this.core.mesh.visible) this.core.set(f.a, f.b, 0.5, 0.15);
     if (len < 0.05) { B.end(); return; }
 
@@ -308,8 +296,7 @@ class LightningParts implements BeamParts {
     const hold = f.grow >= 1 ? t1 + 0.12 : Infinity;   // the regular strikes start after the return stroke
 
     // ---- the held beam --------------------------------------------------------------------------------------------
-    if (cand === 0) this.arc(f, A, E, d, u, radial, half, hold, end, land);
-    else if (cand === 1) this.strikes(f, A, d, u, radial, half, hold, end, at);
+    if (arc) this.arc(f, A, E, d, u, radial, half, hold, end, land);
     else this.sheath(f, A, d, u, v, radial, half, hold, end, at, land);
 
     // ---- the staff: a white point and short arcs crackling off the tip -----------------------------------------------
@@ -346,7 +333,7 @@ class LightningParts implements BeamParts {
     B.end();
   }
 
-  /** Candidate 0: the approved Arc's bolt from the staff to the target, one at a time, a few distinct forks each. */
+  /** The runner-up (knob `arc`): the approved Arc's bolt from the staff to the target, one at a time, a few distinct forks each. */
   private arc(f: BeamFrame, A: V3, _E: V3, d: V3, u: V3, _radial: (th: number) => V3, half: number, from: number, end: number, land: (sd: number) => V3): void {
     const B = this.B, t = f.age, len = f.len, rate = 6.5;
     const path = (n: number): V3[] => { const sd = n * 7.31 + 500; return channel(A, land(sd), sd, Math.max(7, Math.round(len * 2.6)), 0.22 + 0.02 * f.n); };
@@ -368,26 +355,7 @@ class LightningParts implements BeamParts {
     if (k >= 1 && f.lights) f.lights.add((A[0] + pts[pts.length - 1][0]) / 2, A[1], (A[2] + pts[pts.length - 1][2]) / 2, 0x9078ff, 2.5, 4);
   }
 
-  /** Candidate 1: discrete bolts striking along stretches of the straight channel, each its own shape, fading. */
-  private strikes(f: BeamFrame, _A: V3, d: V3, u: V3, _radial: (th: number) => V3, half: number, from: number, end: number, at: (s: number) => V3): void {
-    const B = this.B, t = f.age, len = f.len;
-    for (let j = 0; j < 3; j++) {
-      const main = j === 0;
-      recent(t, main ? 5 : 3.5, 11 + j * 5, 0.1, 0.4, end, from, (n, born) => {
-        const sd = n * 9.7 + j * 333, k = fadeOf(t - born, 0.4, 0.05, 0.45, 0.1);
-        const l = Math.min(len, main ? 1.4 + 1.4 * hash(sd) : 0.6 + 0.9 * hash(sd)), s0 = hash(sd + 1) * Math.max(0, len - l);
-        const pts = channel(at(s0), at(s0 + l), sd, Math.max(4, Math.round(l * 4)), main ? 0.2 : 0.13);
-        B.line(pts, half * (main ? 1.3 : 0.75), (main ? 1.2 : 0.8) * k);
-        B.haze(pts, 0.13, 0.5 * Math.max(0, 1 - (t - born) / 0.5));
-        if (hash(sd + 3) < 0.5) {
-          const p = pts[1 + Math.floor(hash(sd + 4) * (pts.length - 2))], side = hash(sd + 5) < 0.5 ? -1 : 1;
-          B.line(channel(p, add(p, norm(add(d, u, side * (0.7 + 0.7 * hash(sd + 6)))), 0.3 + 0.4 * hash(sd + 7)), sd + 8, 3, 0.06, 1), half * 0.4, 0.6 * k);
-        }
-      });
-    }
-  }
-
-  /** Candidate 2: filaments running lengthwise through the sheath (still frames, re-struck), and a fork or two leaving it. */
+  /** The sheath: filaments running lengthwise through the sheath (still frames, re-struck), and a fork or two leaving it. */
   private sheath(f: BeamFrame, A: V3, d: V3, u: V3, v: V3, _radial: (th: number) => V3, half: number, from: number, end: number, at: (s: number) => V3, land: (sd: number) => V3): void {
     const B = this.B, t = f.age, len = f.len, W = this.CU.uWmax.value;
     const prof = (s: number): number => Math.pow(Math.max(0, Math.sin(Math.PI * s)), 0.9);

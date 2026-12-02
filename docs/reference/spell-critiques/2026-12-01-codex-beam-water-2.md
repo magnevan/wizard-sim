@@ -38,3 +38,21 @@ All three share the particles and the floor: beads and torn foam flecks shed off
 - **0, the sheet** (in the line strip): the approved spray's sheet (`water-sheet.ts`) narrowed into a held jet: a translucent body (pale aqua at the sides, teal toward the middle, a deep blue core near the staff), the concept's caustic network as ridged noise carried with the water, foam clumps (more at the edges, on the surges, at the hit), moving holes where the floor shows through, torn sides whose width wobbles on each side by its own noise, spray flecks off the sides.
 - **1, the hose** (a ray-marched volume, `beam-fire.ts`'s technique): a column of water whose surface ripples (noise in its round coordinates racing at 0.8 uV) and swells with each surge, narrow at the staff; absorbing, so the colour deepens from pale aqua to teal to deep blue with the path through it; white where the surface breaks and on the noise's ridges (the caustic network); a shell of spray flecks just outside it; at the hit the water fans back and up off the body's front and wraps both flanks, the water over the body capped see-through.
 - **2, the slugs** (the same volume, another field): a thin continuous stream with slugs of water racing down it every 2.2 u at uV, each a fat blunt-fronted body tapering back into the stream with a foaming collar at its front; the same hit.
+
+Before the evidence the splash's foam particles read as a white cloud in front of the goblin (gas, not liquid), in all three: fewer and smaller foam films (22 + 4n a second, size 0.15, was 50 + 10n at 0.24), more drops (90 + 15n). The hose also got the caustic network (the ridges of its own flow noise, white on the surface).
+
+Evidence: `game/shots/fx/cb5w-P{0,1,2}-{hold14,hold9,launch,release}.png` and `cb5w-P{0,1,2}-pack/`; the Fire reference `cb5-fireref-*` and `cb5-ref-fire-pack/`; combo-4 for comparison `cb5w-R0-*`.
+
+| | Feature speed along the beam (u/s) | Width at the game camera (px, median) | Motion in the middle (`--metrics`, inner) |
+|---|---|---|---|
+| Fire beam (reference) | 16.5 (gas), pulses 14.9 | 10 (6 to 22; under-counts thin gas) | 0.434 (0.415) |
+| combo-4 Water | 15 to 19 (streaks), but the silhouette and shading stood still | 16 | |
+| 0 the sheet | core 18.5, edges 13.3, surges 17.6 | 14 | 0.656 (0.608) |
+| 1 the hose | core 21.3, edges 13.9, ripples 14.8, surges 17.6 | 22 | 0.548 (0.482) |
+| 2 the slugs | slugs 18.5, core noise 21.3 | 12 | 0.689 (0.715) |
+
+(Width: `width.py` from the Steam round, the longest run of pixels departing from the floor in columns a third of the way along.)
+
+**My own read (no judge yet):** the sheet reads most like the concept: translucent aqua with a moving caustic network, holes where the stone shows through, torn edges and flecks; at the game camera it's pale and thin. The hose is the most forceful, but its white surface foam is heavy enough to tip toward whitewater or frost, and it's the widest. The slugs read as blobs on a thread (Cold's "separate shots on a thread" lesson), as feared. All three move faster than the Fire beam by the motion metric. The hit still reads more as a white burst in front of the goblin than as water wrapping it.
+
+**Status: not judged.** Codex was out of quota until 4:36 AM (a test call at 1:00 AM said so); the clock wait was then stopped by the session for low memory at 2:38 AM, before the quota returned. The judge prompt is ready: `tmp/water5/j1.txt` with `j1.imgs` (A = slugs, B = sheet, C = hose, then the Fire reference and the concept); run `bash tmp/water5/ask.sh judge <abs path>/j1` from the job folder.

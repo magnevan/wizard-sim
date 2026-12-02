@@ -1648,4 +1648,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about these',
   },
+  {
+    id: 'ice-11',
+    group: 'Ice',
+    topic: 'Bodies',
+    tab: 'first pass',
+    el: 'ice',
+    date: '2026-12-02',
+    title: 'Ice on bodies: shards stuck in them, a frozen body shattering, the ice melting',
+    lead: 'You: “work on ice”. Ice’s casts are all kept, so this is what Ice does to the bodies it hits, built from my unrated ice-1 picks 4 to 6 (the bottom row of the caltrops and shatter sheet), in the same clear ice as the spikes. Try it live: cast3d.html?studio=1&spell=ice,ice,ice/force&scene=sparse&undying=1, and for the shatter cast3d.html?studio=1&spell=earth,earth/force&scene=sparse&frozen=1 (frozen=1 freezes the goblins until the cast). Knobs, 3d.ice.bodies: stuck (the stuck shards’ size), hold (how long they stay in), chunks (the shatter’s chunk size), melt (how slowly fallen ice melts), puddle (how wet the patch it leaves looks).',
+    items: [
+      { id: 'pierced', title: 'Pierced: the Shard stream, 5 Ice held 3 s, then 3 Ice close up', text: 'Each shard that hits a goblin sticks in it on the side it came from, tip buried, angled along its flight, quivering a moment. A body holds five at most (the oldest drops as more arrive); each loosens after about 1.4 s and falls to lie on the floor pointing back along the stream, then melts into a faint wet patch that dries. At the game camera they’re small white flecks in the mist; the close-up shows them as clear ice.', vid: ['i11-pierce-14.mp4', 'i11-pierce-close-5.mp4'], img: ['ice-caltrops-shatter-1.jpg'], ask: 'Does it read as pierced? Bigger?' },
+      { id: 'shatter', title: 'Shattered: Earth on frozen goblins, then close up', text: 'The frozen crust bursts into clear chunks of ice (a few big ones), thrown away from the blow and up, tumbling, landing and sliding to a stop, with glassy chips, glitter, a cold puff and a pale flash. They rest a moment, shrink as they melt and leave the same faint wet patch. Until now a shatter drew as a ring of blue balls. The white bodies before the hit are the Cold pass’s frozen crust.', vid: ['i11-shatter-14.mp4', 'i11-shatter-close-5.mp4'], ask: 'Build from it?' },
+    ],
+    general: 'Anything else about Ice on bodies (still to come: Impale tossing you or freezing you solid when wet, a crunch when Caltrops stab a walker)',
+  },
 ];

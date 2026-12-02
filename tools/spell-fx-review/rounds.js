@@ -1571,4 +1571,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the beams',
   },
+  {
+    id: 'combo-7',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'Two extras, combo-7',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'Beams with two extras: Fire leading, Lightning lesser',
+    lead: `A beam can carry two elements, e.g. Arcane, Fire, Fire, Lightning. The rules say the more numerous one sets the look, so this is the kept Fire beam; until now the Lightning showed nothing at all. You asked to compare an accent with a real blend on one combo first. Both are behind one setting, Knobs › 3d.beam.mix (0 nothing, 1 accent, 2 blend); it’s at 1 for now. The game’s beam doesn’t chain, though the rules say it should (filed as #51), so Lightning’s part is its stun. Close clips are about twice as near as the game camera. A Codex concept sheet for these is still to come (its quota ran out); these were built from the ideas written for it.`,
+    items: [
+      { id: 'none', title: 'Before: the Fire beam alone', text: `What this spell drew until now: the kept Fire beam, nothing of the Lightning.`, vid: ['cb7-fl-none-close.mp4'] },
+      { id: 'accent', title: 'Accent: static crawling over the fire', text: `The Fire beam exactly as kept, with hair-thin violet-white filaments crawling short stretches over the jet’s surface. Each is struck at once and fades, Lightning’s own motion (its bolts never move once fired). Small arcs cross the goblin it holds, its stun. More Lightning runes, a little more of it.`, vid: ['cb7-fl-accent-close.mp4', 'cb7-fl-accent-far.mp4'] },
+      { id: 'blend', title: 'Blend: a lightning rail inside the fire', text: `One material that is both, still fire first: a jagged white-violet rail struck through the jet’s core in place of Fire’s white-hot thread, re-struck several times a second; the flames violet at their roots near the core before they burn orange; the same arcs over the goblin.`, vid: ['cb7-fl-blend-close.mp4', 'cb7-fl-blend-far.mp4'] },
+      { id: 'pick', title: 'Which way for every two-extra beam?', text: `Whichever you pick sets the pattern for the rest: Lightning leading with Fire lesser, and Cold with Lightning either way round. (The Ice beams wait for Ice’s pass.)`, ask: 'Which should two-extra beams use?', choices: [['accent', 'Accent'], ['blend', 'Blend'], ['neither', 'Neither yet (say why)']] },
+    ],
+    general: 'Anything else about these',
+  },
 ];

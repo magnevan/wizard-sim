@@ -152,6 +152,10 @@ export interface BeamFrame {
   len: number; a: THREE.Vector3; b: THREE.Vector3; groundY: number;
   lights: SpellLights | null;
   U: BeamUniforms; L: BeamUniforms;
+  /** The lesser carried element (BEAM_EL, -1 for none) and its runes: the second extra, which doesn't set the look (beam-mix.ts). */
+  el2: number; n2: number;
+  /** Its share of the carried runes (0..1), and the mix mode drawn (beam-mix.ts: 0 none, 1 accent, 2 blend). */
+  share2: number; mix: number;
 }
 
 /** A look's own drawing beside the line, once per slot: shown only while the beam wears it. */

@@ -1711,4 +1711,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the arcs (the violet crackle on hit goblins is Lightning’s Stunned; it can be dropped on these casts if you’d rather)',
   },
+  {
+    id: 'combo-14',
+    group: 'Combinations',
+    topic: 'Arcs',
+    tab: 'whole bolt',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'The arcs on Lightning’s whole bolt; Flame rebuilt as molten golden lightning',
+    lead: 'You on combo-13: Frost “I really like the rime effect… However I miss the multiple parallel lightning strands”; Fire “only has the single bolt… The flame licks also look really bad… I’m expecting something more like this vibe” (golden lightning over a molten sea) “…spraying off something resembling molten metal or… the sparks that fly off when you’re grinding metal”. The single bolt was my hook’s fault: the looks only got Lightning’s main channel. Now they get every line the approved bolt draws (splits, parallel streaks, forks), and the pure Lightning arc is pixel-identical. Codex hit its usage limit, so this round’s judges were fresh blind Claude subagents (harsher, less steady); both arcs ended at “ok”.',
+    items: [
+      { id: 'flame', title: 'Flame arc: molten golden lightning with grinding sparks', text: 'Rebuilt, no flame shapes in mid-air. Every strand drawn in molten gold: a white-hot core, gold going to amber and burnt orange; the main channel struck wider and leading, the lesser strands cooling to red at once. A veined band of amber heated air holds the path between strikes (it no longer goes empty, as combo-13 did). Grinding-metal sparks fly off the hit, the fork tips and some kinks on real arcs, some bouncing once, cooling to red; a molten glow and red-hot cracks where a fork meets the floor. Phase 1, judged blind against your picture: build 1 (golden strands, haze, sparks) beat 2 (molten ropes that sag and drip) and 3 (bundles of hair-fine filaments over a molten pool), all three “weak” as “pale yellow on pale sand”; four polish rounds, the first the best. Clips: final even, close, four runes; then builds 1, 2, 3 as judged. Open: the judges see the sparks as straight needles (they arc in motion: judge in the clips) and the gold as pale against the sand (a heat stain darkening the sand under the path would be a new layer: your call).', vid: ['cb14-flame-even-14.mp4', 'cb14-flame-close.mp4', 'cb14-flame-heavy-14.mp4', 'cb14-flame-mode1-14.mp4', 'cb14-flame-mode2-14.mp4', 'cb14-flame-mode3-14.mp4'], img: ['cb14-flame-strip.jpg'], ask: 'Closer to your picture?' },
+      { id: 'frost', title: 'Frost arc: the whole bolt in rime', text: 'Everything you liked stays (rime ferns, freezing vapour, floor frost, mist); now every strand of Lightning’s bolt is rime lightning: the splits and the parallel streak get the strike core and the ghost, ferns full on the main channel and splits, fewer and shorter on streaks and forks. The vapour is thinner so the strands show. Up close (the second clip) the streak and splits read at the strike; at the game camera they still merge into one frosty bundle, and every judge failed “has Lightning’s parallel strands”. With one Lightning rune Lightning itself draws few side strands; the four-rune clip has more. Next would be wider strand spacing for carried arcs, or extra rime threads of Frost’s own running beside the bolt: which?', vid: ['cb14-frost-even-14.mp4', 'cb14-frost-close.mp4', 'cb14-frost-heavy-14.mp4'], img: ['cb14-frost-strip.jpg'], ask: 'Keep, and which way for the strands?' },
+    ],
+    general: 'Anything else about the arcs',
+  },
 ];

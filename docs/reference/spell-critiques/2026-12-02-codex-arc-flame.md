@@ -1,4 +1,4 @@
-# Codex on the Flame arc, round combo-13 (2026-12-02)
+# Codex on the Flame arc, rounds combo-13 and combo-14 (2026-12-02)
 
 Recipe `lightning,fire/force` (and `lightning,lightning,fire,fire/force` for four runes); file `game/packages/client/src/view3d/fx/arc-flame.ts`. The protocol as in [the Steam beam's record](2026-12-01-codex-beam-steam-2.md): an absolute judge on consecutive-frame strips each round, critics' changes weighed against the spec. Midway the coordinator restructured the round (after a machine restart): three structures behind a mode knob, judged blind, then polish rounds on the winner.
 
@@ -132,4 +132,109 @@ My read of the stills the user saw (round 4 at four runes, and the mode-2 test):
 
 ## The prompts
 
-In the job folder `tmp/flame-loop/`: `judge-head.txt` (the spec, the cards, the checklist, how to read the strips), `mkjudge.sh` (one candidate, with its own ranked changes as the critic), `mkjudge3.sh` (part 2's blind three-way, told not to read code), `jobs.mjs` (the evidence: hold strips at view 14 and 9, eight frames 1/30 s apart from 0.6 s; launch; release 1.2 to 2.6 s; four runes at view 14), `met.cjs` (the numbers), `ed-*.json` (each round's edits for `scripts/edit-replace.mjs`).
+In the job folder `tmp/flame-loop/`: `judge-head.txt` (the spec, the cards, the checklist, how to read the strips), `mkjudge.sh` (one candidate, with its own ranked changes as the critic), `mkjudge3.sh` (part 2's blind three-way, told not to read code), `jobs.mjs` (the evidence: hold strips at view 14 and 9, eight frames 1/30 s apart from 0.6 s; launch; release 1.2 to 2.6 s; four runes at view 14), `met.cjs` (the numbers), `ed-*.json` (each round's edits for `scripts/edit-replace.mjs`). Round combo-14 adds `judge-head2.txt` (the new spec and checklist) and `mkjudge3g.sh` (one candidate or a blind side-by-side, with the golden reference first).
+
+# Round combo-14: molten golden lightning (a rebuild)
+
+## The user's words on combo-13
+
+"With fire, I have the same critisism that it only has the single bolt which is not as visually interesting. The flame licks also look really bad. Visually it just feels off for this application, just weird single flames appearing in mid air. I'm expecting something more like this vibe [https://thumbs.dreamstime.com/z/golden-lightning-strikes-fiery-landscape-digital-rendering-depicts-dramatic-scene-striking-resembling-molten-ocean-364334846.jpg] as an accent you could imagine it spraying off something resembling molten metal or thinking about something like the sparks that fly off when you're grinding metal with a blade."
+
+The reference: golden-white lightning branching into many fine filaments inside a glowing amber haze, over molten glowing ground. The judges saw a local copy; it is a watermarked stock image and is not kept in the repo.
+
+"The single bolt" was the hook's fault: carried looks got only the main channel. Since this round, `ArcHop.strands()` in `lightning.ts` hands over every line Lightning draws (main, splits, parallel twins, forks, tendrils).
+
+## The spec and checklist
+
+- **The bolt:** Lightning's whole strand set in molten gold, following each strand's width and brightness. White-hot cores, golden glow going amber and orange at the edges. Struck and re-struck on Lightning's beat.
+- **Presence between strikes:** a warm amber haze of heated air along the path, veined like Lightning's violet ionised air.
+- **The accent:** grinding-metal sparks off the hit, the fork tips and some kinks. Fast, short, stretched by speed, arcing down, some bouncing once, cooling to orange and red. Optionally molten droplets. Never repeated dark dots.
+- **Floor:** a molten glow where strikes land, cooling. The red-hot cracks stay.
+- **Removed:** every flame shape in mid-air (the licks, the tongue chain, the gas sheath). No violet of its own. Everything stays a pure function of seed and age; a spark's flight is a closed form from its birth.
+
+The checklist:
+
+1. Reads as molten golden lightning with sparks, not as flames.
+2. Has Lightning's parallel strands, splits and forks, with the main channel leading.
+3. Presence comparable to the Lightning arc (L), including between strikes.
+4. Strikes and re-strikes like lightning.
+5. Grinding-metal sparks you can follow.
+6. Contrast on the pale sand: gold, amber and white-hot, not pale yellow.
+7. Floor and residue: a molten glow where strikes land; no violet; no dark dots.
+
+## The judge changed
+
+Codex hit its usage limit at the first judge of this round (until 00:49), so each round's judge was a fresh Claude subagent instead. Each judge was given the brief, the images and the golden reference, and was told not to read code. These judges were harsher than Codex had been, and less steady from run to run. That is why the end of the round has a blind A/B between two builds rather than a single verdict.
+
+## Phase 1: three structures, judged blind
+
+The body of `arc-flame.ts` was rebuilt, and the old knobs went with it. Behind `3d.arc.flame.mode`:
+
+1. **Golden strands:** every strand a white-hot core in a wide golden glow, the amber haze, and spark showers off the hit, the fork tips and some kinks.
+2. **Molten ropes:** thicker, oranger strands that sag as they cool and drip glowing droplets, which splat on the floor as small cooling spots. Sparks only at the hit.
+3. **Filament bundles (my own):** each strand a bundle of hair-fine filaments in a denser haze, over a molten pool under the hit that throws the sparks. This was meant to be the reference's "many fine filaments".
+
+Before the judge, two fixes:
+
+- The first renders washed to near white on the sand. Added light alone turns gold into pale yellow there, so the glow now mostly replaces the sand (alpha) with saturated gold.
+- Each piece's start cap laid its glow over the previous piece's core, cutting the cores into dashes. A piece's start now reaches back only a wedge.
+
+The judge (A = mode 2, B = mode 3, C = mode 1): all three weak. "At the game camera (view 14) the arc is a pale butter-yellow fuzzy ribbon on pale sand." The ranking was **C > A > B**:
+
+- C was "the closest of the three to ok", with "the crispest white main channel ... and the most visible straight spark streaks".
+- A and C were "near twins at view 14".
+- B's "wavy, curly yellow lines" read "like frizzy plasma or noodles, not forked lightning".
+
+**Winner: mode 1** (now the default). Clips as judged: `tools/spell-fx-review/vid/cb14-flame-mode{1,2,3}-14.mp4`. These are phase 1's code, at view 14.
+
+## Polish rounds on mode 1
+
+| Round | Built | Judge |
+|---|---|---|
+| g1 | Deeper ramp: white core, deep gold, amber, then burnt orange outward. The haze became a deep amber tint. Bigger floor glow. Sparks wider, with longer streaks, cooling faster. Darker crack seams lightened (they read as dirt). | **ok**; passes 1–4; fails 5, 6, 7 |
+| g2 | The judge's ask: haze mostly added light, narrower. Edges orange-red, never brown. Sparks fewer and longer, thrown up first, the tail cooling to red. Lesser strands fade first. A molten splash under every hit. | **weak**; fails 3, 5, 6 |
+| g3 | A dense deep-amber haze band again. Half the sparks thrown back toward the caster, clear of the goblins' Burning flames. Floor glow deeper orange. | **weak**; fails 1, 3, 5, 6 |
+| g4 | Gold only hugs the core. Lesser strands gone almost at once after the strike (k⁴), so the main channel leads. Sparks off one or two kinks only. Smaller, hotter splash. | **weak**; fails 1, 5, 6, 7 |
+| A/B, blind | g4 (A) against g1 (B) | **B (g1) ok, A (g4) weak.** "B, then A." B should take "A's hierarchy: a clean, smooth glow hugging the main channel so the lead bolt dominates". |
+| **final** | g1 plus A's hierarchy (the lesser strands' fast fade) | not judged again: no rounds left |
+
+Judge verdicts, verbatim:
+
+- g1: "**ok.** When a strike lands ... it reads as golden lightning: a white-hot channel with kinks, plus a fork running down to the floor. Between strikes, at the game camera, it reads as a fuzzy ochre rope smeared across sand of nearly the same colour, and the grinding sparks don't show at all."
+- g2: "**weak.** ... a pale yellow, frizzy band on pale yellow sand." Biggest problem: "value and hue ... the darker, saturated amber layer is missing."
+- g3: "**weak.** ... a pale yellow, fuzzy band smeared over sand of the same colour." Biggest problem: "Everything except the white core is pale gold on pale gold sand."
+- g4: "**weak.** ... a thin pale-yellow wire inside an orange-tan smear." Biggest problem: "the effect is the same colour and lightness as the floor."
+- The A/B on g1: "**Ok.** The haze is a crackling amber band full of fine filaments, the closest of the two to the golden reference. It holds its presence on the sand, but it's busy."
+
+## Measured numbers (view 14, over 0.3 to 1.2 s)
+
+| Build | Coverage mean (min, peak) | Motion | Contrast (signed) |
+|---|---|---|---|
+| REFERENCE L, Lightning arc | 8.57 % (6.06, 10.54) | 0.12 | +0.101 |
+| combo-13 final (painted licks) | 6.01 % (2.60, 8.36) | 0.396 | +0.010 |
+| phase 1, mode 1 | 8.23 % (4.60, 10.89) | 0.294 | +0.059 |
+| phase 1, mode 2 | 7.94 % (4.36, 10.45) | 0.300 | +0.060 |
+| phase 1, mode 3 | 8.87 % (5.90, 10.93) | 0.222 | +0.048 |
+| g1 | 8.81 % (5.34, 11.42) | 0.335 | +0.010 |
+| g2 | 8.29 % (4.41, 11.46) | 0.340 | +0.040 |
+| g3 | 8.68 % (5.19, 11.38) | 0.326 | +0.037 |
+| g4 | 8.77 % (5.29, 11.43) | 0.326 | +0.013 |
+| final | 8.77 % (5.26, 11.42) | 0.339 | +0.011 |
+| final, four runes | 10.11 % (6.17, 13.54) | 0.346 | +0.010 |
+
+- **Coverage:** the rebuild reaches L's coverage, and its minimum (the gap between strikes) rose from 2.6 % to about 5.3 %, against L's 6.1 %.
+- **Motion:** above L's because the haze's veins drift and the goblins burn.
+
+## Where I disagreed or held back
+
+- **g2's additive haze.** The judge asked for a haze that glows by added light. Added light on this sand is exactly what washes to pale yellow, and g2's verdict fell. g3 and g4 went back to a tinting band, but deeper than g1's. They didn't win either, so the final keeps g1's haze.
+- **The pale-yellow verdict.** All four judges said "pale yellow on sand". The renders I see read amber to burnt orange at view 14, and pale only where the white cores and their bloom sit. The judges may be weighting the strike frames. I didn't chase it further than g4: the next step would be darkening the sand under the path, a heat stain. That is a new layer, so it is the user's call.
+- **The final build was not judged as a whole.** It is the A/B's winner plus the one change the A/B asked for (the lesser strands' fast fade), checked by eye at both cameras.
+
+## Open
+
+- **Sparks** (item 5, every round). The judges see straight orange needles round the hit, not arcs. At 3 s clip speed they do arc and bounce, but in 1/30 s strips a 0.13 s streak looks straight. Next would be fewer, longer-lived sparks thrown higher, so the curve shows within a streak.
+- **Value against the sand** (item 6). Options:
+  - a heat stain darkening the sand under the path;
+  - a fatter white core on every strike, not just the first frames.
+- **Floor glow** (item 7). It reads as pale bloom where the fork tip lands. The molten splash under every hit (g2 to g4) was dropped with them; it could come back on its own.

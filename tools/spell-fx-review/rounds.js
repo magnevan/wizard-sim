@@ -1632,4 +1632,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about it',
   },
+  {
+    id: 'combo-11',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'The other pairs, combo-11',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'The other two-extra beams, the same way',
+    lead: `You on combo-10: “This approach looks good”. As a rule: the lesser element draws its own beam’s signature parts, scaled by its share of the runes. These are the three other pairs that can share a beam (the Ice ones wait for Ice). The blend from combo-7 is removed, so Knobs › 3d.beam.mix is now just off (0) or on (1). Lightning can only lead at two to one or three to one (ties go to Fire or Cold), so with Lightning leading the lesser part is at most about a third.`,
+    items: [
+      { id: 'cold-lightning', title: 'Cold leading, Lightning lesser', text: `Exactly the combo-10 Lightning (filaments beside the core, arches, floor strikes, a crown over the goblin) round the Cold beam’s freezing vapour. Clips: two to one close, even close, two to one at the game camera.`, vid: ['cb11-cl-close.mp4', 'cb11-cl11-close.mp4', 'cb11-cl-far.mp4'], ask: 'Build from it?' },
+      { id: 'lightning-fire', title: 'Lightning leading, Fire lesser', text: `The Fire beam’s own burning gas as a sheath of flame round the lightning rail: full width (a narrower jet tears itself apart), thinner and with less of its own hot core the less Fire there is; the rail stays the brightest line. Fire on the goblin as it holds. Clips: two to one close, then at the game camera.`, vid: ['cb11-lf-close.mp4', 'cb11-lf-far.mp4'], ask: 'Build from it?' },
+      { id: 'lightning-cold', title: 'Lightning leading, Cold lesser', text: `The same with the Cold beam’s freezing vapour: a pale sheath round the rail, frost at the goblin. Subtle on pale stone, as Cold’s white is. Clips: two to one close, then at the game camera.`, vid: ['cb11-lc-close.mp4', 'cb11-lc-far.mp4'], ask: 'Build from it?' },
+    ],
+    general: 'Anything else about these',
+  },
 ];

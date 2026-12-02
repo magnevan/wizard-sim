@@ -408,7 +408,7 @@ export class ArcaneBeam {
     f.el2 = r.el2; f.n2 = r.n2; f.share2 = r.share2; f.mix = mixOf(r.el, r.el2);
     if (own?.parts) own.parts.update(f);
     // the lesser carried element, if this pair is built (beam-mix.ts)
-    this.mixParts.update(f);
+    this.mixParts.update(f, r.el);
     // light: small, at the staff and where it lands
     if (lights && wide > 0) {
       const flick = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 11.7);

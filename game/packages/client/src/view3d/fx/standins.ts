@@ -738,6 +738,7 @@ export class Standins {
           break;
         }
         case 'freeze': case 'shatter': {
+          if (r.kind === 'shatter' && !this.drawIce) break;   // ice-bodies.ts
           const Q = palOf(EL.ice), rr = r.kind === 'shatter' ? 0.4 + 1.4 * k : 0.9;
           B.circle(B.tintBuf, r.x, r.y, rr, 0.15, Q.deep, fade);
           B.ring(B.tintBuf, r.x, r.y, 0, rr, Q.mid, 0.35 * fade);

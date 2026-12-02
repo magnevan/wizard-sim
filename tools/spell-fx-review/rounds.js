@@ -1696,4 +1696,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the arcs',
   },
+  {
+    id: 'combo-13',
+    group: 'Combinations',
+    topic: 'Arcs',
+    tab: 'polished',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'The arcs after the loop: three builds each, then polish',
+    lead: 'You on the drafts: “Conceptually the direction feels good, definitely needs a lot of polish”, and “I’m a little hesitant that we skipped the first step”. So each arc kept its concept and went through the beams’ loop with phase 1: three structurally different builds of its body, judged blind side by side by a fresh Codex judge at the game camera, the winner made the default, then polish rounds with a fresh judge each time. Both phase-1 winners were rated “good”; every polish judge after rated them “ok”, always for the same thing: presence in the gap between strikes, where the pure Lightning arc keeps a glowing haze. The records are docs/reference/spell-critiques/2026-12-02-codex-arc-flame.md and -frost.md. Each item shows the final clips, then the three builds as they were judged.',
+    items: [
+      { id: 'flame', title: 'Flame arc: painted flame licks (build 3)', text: 'The winner: Fire’s own painted flame licks (the spray’s and the patch’s material) flaring off each corner of Lightning’s jagged path, over a lean spine of burning gas with a white-yellow core; two or three corners throw a big lick out and up. They burn out in under a tenth of a second and the path cools as an ember-red trace for 0.4 s (it was a thin brown thread, likely the “strange” you saw in the stills, with the ragged torn band at the strike). Red-hot floor cracks, embers with hot heads, smoke threads that lean as they climb. Clips: the final, even, at the game camera; close up; four runes; then build 1 (the draft’s gas sheath), 2 (a chain of tongues), 3 (as judged). Open: between strikes there’s nothing like Lightning’s haze (a heat shimmer or a thin smoke line along the path would be a new layer: your call); embers and smoke read up close, not at the game camera. Knob 3d.arc.flame.mode switches the builds.', vid: ['cb13-flame-even-14.mp4', 'cb13-flame-close.mp4', 'cb13-flame-heavy-14.mp4', 'cb13-flame-mode1-14.mp4', 'cb13-flame-mode2-14.mp4', 'cb13-flame-mode3-14.mp4'], img: ['cb13-flame-strip.jpg'], ask: 'Build from it?' },
+      { id: 'frost', title: 'Frost arc: freezing vapour round the bolt (build 2)', text: 'The winner (the judge: “the steel-blue body keeps the whole path as easy to follow as the reference, including between flashes”): Cold’s freezing vapour hanging just below the jagged path, swelling and thinning in lumps with a steel edge, a dense white thread inside it so the bends show between strikes; the white strike and its frost ferns on top (bigger ones at the two sharpest kinks), the vapour drawing back a little after each strike so the fern roots show. Floor frost now creeps out from where a fork lands, over about half a second, with a patch of frozen paving. Clips: the final, even, at the game camera; close up; four runes; then build 1 (the strips pushed hard), 2 (as judged), 3 (a crust of frost needles, since removed). Open: the balance between the vapour and the bolt (more vapour hides the bolt). Knob 3d.arc.frost.mode: 2 vapour, 1 strips.', vid: ['cb13-frost-even-14.mp4', 'cb13-frost-close.mp4', 'cb13-frost-heavy-14.mp4', 'cb13-frost-mode1-14.mp4', 'cb13-frost-mode2-14.mp4', 'cb13-frost-mode3-14.mp4'], img: ['cb13-frost-strip.jpg'], ask: 'Build from it?' },
+    ],
+    general: 'Anything else about the arcs (the violet crackle on hit goblins is Lightning’s Stunned; it can be dropped on these casts if you’d rather)',
+  },
 ];

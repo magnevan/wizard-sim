@@ -26,6 +26,10 @@ Nothing proposed.
 
 - 2026-11-30 · [Decisions are one file each, split into design and code by who decides](design/2026-11-30-decision-records-split-by-owner.md)
 
+### Spell grammar and elements
+
+- 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
+
 ### Visuals and deaths
 
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)

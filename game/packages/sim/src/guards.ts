@@ -71,7 +71,7 @@ export const GUARD_EL: readonly number[] = [0, EL.earth, EL.shield, EL.fire, EL.
 export const guardOf = (w: World, i: number): number => (i >= 0 && i < MAX_SEATS ? w.seats.guard[i] : 0);
 /**
  * The guard's lead element, as in spells: formOf on guardEls, which hold no Shield or Sigil, so the
- * strongest element present leads (Life, then Earth, then Arcane, then Lightning); without one, the
+ * strongest element present leads (Life, then Earth, Ice, Arcane, Lightning); without one, the
  * most runes of Water, Fire or Cold (ties in that order). 0 for none (Shield alone: the Mirror buckler).
  */
 export const guardLead = (w: World, i: number): number => formOf(w.seats.guardEls, i);

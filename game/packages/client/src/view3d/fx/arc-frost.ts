@@ -1,20 +1,393 @@
 /**
  * The Frost arc (Lightning's held arc carrying Cold): Cold's look on Lightning's path, beat and chain (the second element
- * dominates). Concept: docs/reference/spell-concepts/arcs/arc-frost-1.jpg, pick 2 with 1's mist and the bottom row. A stub: draws nothing yet.
+ * dominates). Concept: docs/reference/spell-concepts/arcs/arc-frost-1.jpg, panel 2 (rime lightning) with panel 1's mist
+ * as its trail and the bottom row's floor veins. Each bolt is Lightning's own channel (same seed, same kinks), drawn as:
+ *
+ * - **The strike** (while the bolt holds, h.k = 1): a white core in a pale cyan glow over a dark steel line (contrast on
+ *   the pale stone), a pale ice-blue light at the hit (`0xd8f4ff`), and a burst of small frost ferns on the body.
+ * - **Ferns**: feathery frost branching off the channel's kinks, two levels fine below each stem (one on a chain hop),
+ *   growing out in the first `grow` s and then never moving. More Cold runes, more ferns.
+ * - **The ghost**: after the strike the bolt and its ferns stay as a dark steel line with pale frost, fading with
+ *   Lightning's afterimage until the next bolt strikes; a replaced bolt's ghost lingers `ghost` s more under the new one.
+ * - **Mist**: a ragged pale veil along each bolt's path that hangs a moment, then sinks and spreads as it thins
+ *   (`mistLife`), and a little snow powder drifting down out of it.
+ * - **Floor veins**: some bolts fork down to the paving (often from two Lightning runes, sometimes at one) and leave a
+ *   rime of branching veins there, a grey-blue film with white veins, fading within `veinLife` s.
+ *
+ * Everything is a pure function of the bolt's seed and age (no state kept from frame to frame), so rollback and frozen
+ * frames draw the same. All of it is one draw call of segment quads (camera-facing in the air, flat on the floor),
+ * premultiplied so the steel darks can darken the stone. Knobs: `3d.arc.frost.*`.
  */
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import type { ArcHop, ArcLook } from './lightning';
+import { channel, hash, segsFor, surface, type ArcHop, type ArcLook, type V3 } from './lightning';
+import { FX_U } from './stage';
+import { knobUniforms } from './knobs3d';
+import { NOISE } from './glsl';
+import { getKnob } from '../../art/fx-knobs';
+
+const MAX_SEGS = 14000;
+
+const K = knobUniforms('3d.arc.frost', {
+  uKCore: [1, { min: 0, max: 2, help: 'the strike: white core brightness' }],
+  uKGlow: [1, { min: 0, max: 2, help: 'the strike: pale cyan glow round the core' }],
+  uKWidth: [1, { min: 0.3, max: 3, help: 'bolt width' }],
+  uKDark: [1, { min: 0, max: 2, help: 'the dark steel line under the bolt and at the ferns\' roots (contrast on the pale stone)' }],
+  uKFerns: [1, { min: 0, max: 3, help: 'how many frost ferns branch off the kinks (by Cold runes)' }],
+  uKFernLen: [1, { min: 0.3, max: 2.5, help: 'how long the ferns are' }],
+  uKGrow: [0.1, { min: 0.01, max: 0.4, step: 0.01, help: 'seconds the ferns take to grow out (then they hold still)' }],
+  uKGhost: [0.45, { min: 0.05, max: 2, step: 0.05, help: 'seconds the grey-blue ghost of a bolt and its ferns lasts after the strike' }],
+  uKGhostTone: [1, { min: 0, max: 2, help: 'how dark and strong the ghost is' }],
+  uKBurst: [1, { min: 0, max: 2.5, help: 'the burst of frost on the body it hits' }],
+  uKMist: [1, { min: 0, max: 2.5, help: 'the mist veil left along the path' }],
+  uKMistLife: [2, { min: 0.2, max: 4, step: 0.05, help: 'seconds the mist lasts' }],
+  uKSink: [1, { min: 0, max: 2.5, help: 'how far the mist sinks and spreads' }],
+  uKPowder: [1, { min: 0, max: 3, help: 'snow powder drifting down from the mist' }],
+  uKVeins: [1, { min: 0, max: 2.5, help: 'chance a bolt forks to the floor and leaves frost veins (likelier with Lightning runes)' }],
+  uKVeinLife: [2.4, { min: 0.3, max: 5, step: 0.1, help: 'seconds the floor veins last' }],
+  uKLight: [1, { min: 0, max: 3, help: 'the pale ice-blue light at the hit' }],
+});
+
+/** Lightning's own knobs, read so the path matches its bolts exactly (they live in lightning.ts). */
+const lk = (name: string, d: number): number => getKnob(`3d.lightning.bolts.${name}`)?.v ?? d;
+
+/**
+ * Segment styles (aS.z): 0 light (core and glow), 1 dark line, 2 mist; +4 lies flat on the floor instead of facing the
+ * camera. aS.w is the tone (0 the strike's white, 1 the grey-blue ghost / the film's grey-blue), aX the glow's share.
+ */
+const LIGHT = 0, DARK = 1, MIST = 2, FLAT = 4;
+
+const VERT = /* glsl */ `
+in vec3 aA, aB; in vec2 aC; in vec4 aS; in float aX;
+out float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vTone, vGlow;
+flat out int vStyle; flat out int vFlat;
+out vec3 vWp;
+void main() {
+  vec3 d = aB - aA; float len = length(d); vec3 dir = len > 1e-5 ? d / len : vec3(1.0, 0.0, 0.0);
+  int st = int(aS.z + 0.5); bool flat_ = st >= 4; st = st - (flat_ ? 4 : 0);
+  float half_ = aS.x, H = st == 0 ? half_ * 3.0 : half_;
+  float along = mix(-H, len + H, aC.x);
+  vec3 p = aA + dir * along;
+  vec3 side;
+  if (flat_) { side = cross(dir, vec3(0.0, 1.0, 0.0)); float l = length(side); side = l > 1e-4 ? side / l : vec3(1.0, 0.0, 0.0); }
+  else { side = cross(dir, normalize(cameraPosition - p)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0); }
+  vec4 mv = viewMatrix * vec4(p + side * aC.y * H, 1.0);
+  vAlong = along; vAcross = aC.y * H; vLen = len; vHalf = half_; vI = aS.y; vViewZ = mv.z; vTone = aS.w; vGlow = aX;
+  vStyle = st; vFlat = flat_ ? 1 : 0; vWp = p + side * aC.y * H;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const FRAG = /* glsl */ `
+#include <packing>
+uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uT;
+uint fxPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+${NOISE}
+in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vTone, vGlow;
+flat in int vStyle; flat in int vFlat;
+in vec3 vWp;
+out vec4 fxColor;
+void main() {
+  // lines are rounded at both ends, so a kink shows no notch (their cores are nearly opaque, so the overlap at a joint
+  // doesn't bead); the mist's end is cut square under the next piece's start, so its joints aren't drawn twice
+  if (vStyle == 2 && vLen > 1e-4 && vAlong > vLen) discard;
+  float o = vAlong < 0.0 ? -vAlong : max(vAlong - vLen, 0.0);
+  float s = length(vec2(vAcross, o)) / vHalf;
+  vec4 c;
+  if (vStyle == 0) {
+    // light: a crisp core (white, or the ghost's grey-blue) and a pale cyan glow reaching three half-widths
+    float core = smoothstep(1.0, 0.55, s), glow = max(0.0, (exp(-s * s * 0.32) - 0.056) / 0.944);
+    vec3 cc = mix(vec3(2.4, 2.6, 2.8), vec3(0.42, 0.56, 0.74), vTone);
+    float ca = mix(0.92, 0.85, vTone);
+    vec3 gc = vec3(0.2, 0.85, 1.7);
+    c = vec4(cc * core * ca + gc * glow * 0.5 * vGlow, core * ca + glow * 0.12 * vGlow) * vI;
+  } else if (vStyle == 1) {
+    // a dark line: deep steel (tone 0) or the rime's grey-blue film (tone 1), soft-edged
+    float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
+    vec3 dc = mix(vec3(0.03, 0.09, 0.2), vec3(0.36, 0.52, 0.72), vTone);
+    c = vec4(dc, 1.0) * m * vI;
+  } else {
+    // mist: a soft band, ragged by noise in world space drifting slowly down (cold mist sinks), pale blue-white
+    float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
+    vec3 q = vWp * 1.6 + vec3(0.0, uT * 0.25, 0.0);
+    float n = fbm3(q), n2 = vnoise3(q * 2.7 + 5.0);
+    float r = smoothstep(0.32, 0.72, n * 0.85 + n2 * 0.3 + 0.25 * m - 0.1);
+    float a = m * r * vI;
+    c = vec4(mix(vec3(0.85, 1.02, 1.2), vec3(0.5, 0.68, 0.92), vTone) * a, a * 0.8);
+  }
+  if (c.a < 0.002 && c.r + c.g + c.b < 0.004) discard;
+  if (vFlat == 0) {
+    float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+    c *= clamp((scene + vViewZ) / (vStyle == 2 ? 0.5 : 0.2), 0.0, 1.0);
+  }
+  fxColor = c;
+}`;
+
+/** Every segment of the frame in one draw: quads written on the CPU each frame. */
+class SegBatch {
+  readonly mesh: THREE.Mesh;
+  private a = new Float32Array(MAX_SEGS * 4 * 3); private b = new Float32Array(MAX_SEGS * 4 * 3);
+  private s = new Float32Array(MAX_SEGS * 4 * 4); private x = new Float32Array(MAX_SEGS * 4);
+  private n = 0;
+  constructor(order: number, name: string, readonly uT: THREE.IUniform<number>) {
+    const g = new THREE.BufferGeometry(), c = new Float32Array(MAX_SEGS * 4 * 2), idx = new Uint32Array(MAX_SEGS * 6);
+    for (let i = 0; i < MAX_SEGS; i++) {
+      c.set([0, -1, 1, -1, 1, 1, 0, 1], i * 8);
+      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_SEGS * 4 * 3), 3));
+    g.setAttribute('aA', new THREE.BufferAttribute(this.a, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aB', new THREE.BufferAttribute(this.b, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aC', new THREE.BufferAttribute(c, 2));
+    g.setAttribute('aS', new THREE.BufferAttribute(this.s, 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aX', new THREE.BufferAttribute(this.x, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const m = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, uT: this.uT }, vertexShader: VERT, fragmentShader: FRAG,
+      transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+      // premultiplied: rgb adds light, alpha darkens what's under it (the steel lines and the ghost need to darken the sand)
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.mesh = new THREE.Mesh(g, m);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = order;
+    this.mesh.name = name;   // ?fxoff= (view3d/fx-off.ts)
+  }
+  begin(): void { this.n = 0; }
+  seg(p: V3, q: V3, half: number, i: number, style: number, tone = 0, glow = 1): void {
+    if (this.n >= MAX_SEGS || i <= 0.004 || half <= 0) return;
+    for (let k = 0; k < 4; k++) {
+      const o = this.n * 4 + k;
+      this.a.set(p, o * 3); this.b.set(q, o * 3);
+      this.s[o * 4] = half; this.s[o * 4 + 1] = i; this.s[o * 4 + 2] = style; this.s[o * 4 + 3] = tone; this.x[o] = glow;
+    }
+    this.n++;
+  }
+  line(pts: V3[], half: number, i: number, style: number, tone = 0, glow = 1): void { for (let k = 0; k < pts.length - 1; k++) this.seg(pts[k], pts[k + 1], half, i, style, tone, glow); }
+  end(): void {
+    const g = this.mesh.geometry;
+    for (const k of ['aA', 'aB', 'aS', 'aX']) g.attributes[k].needsUpdate = true;
+    g.setDrawRange(0, this.n * 6);
+    this.mesh.visible = this.n > 0;
+  }
+  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
+const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
+const norm = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const add = (p: V3, d: V3, s: number): V3 => [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
+/** Rotate unit vector d by angle th toward unit vector w (both in one plane, w at right angles to d). */
+const turn = (d: V3, w: V3, th: number): V3 => { const c = Math.cos(th), s = Math.sin(th); return norm([d[0] * c + w[0] * s, d[1] * c + w[1] * s, d[2] * c + w[2] * s]); };
+/** A unit vector at right angles to d, lying level (in the floor's plane), or x when d is vertical. */
+const levelSide = (d: V3): V3 => { const l = Math.hypot(d[0], d[2]); return l > 1e-4 ? [-d[2] / l, 0, d[0] / l] : [1, 0, 0]; };
+
+/** How a fern is drawn: its tone (0 white .. 1 ghost), brightness, glow share, root darkness, and whether it lies flat. */
+interface FernPaint { tone: number; i: number; glow: number; dark: number; flat: boolean; floorY?: (x: number, z: number) => number; film?: boolean }
 
 export class FrostArc implements ArcLook {
   readonly group = new THREE.Group();
-  readonly trailLife = 2;
-  constructor(readonly heightAt: HeightAt) {}
-  begin(_t: number, _lights: SpellLights | null): void {}
-  bolt(_h: ArcHop): void {}
-  trail(_h: ArcHop): void {}
-  end(): void {}
-  reset(): void {}
-  dispose(): void {}
+  private uT = { value: 0 };
+  /** Three layers, drawn in this order: the floor's veins, the mist, then the bolts and ferns over both. */
+  private F = new SegBatch(4, 'arc.frost.floor', this.uT);
+  private M = new SegBatch(5, 'arc.frost.mist', this.uT);
+  private B = new SegBatch(6, 'arc.frost.bolts', this.uT);
+  private lights: SpellLights | null = null;
+  private hits = new Map<string, number>();
+  constructor(readonly heightAt: HeightAt) { this.group.add(this.F.mesh, this.M.mesh, this.B.mesh); }
+
+  /** The longest any part of a bolt lasts: the mist, the veins or the ghost. */
+  get trailLife(): number { return Math.max(K.k.uKMistLife.v, K.k.uKVeinLife.v + 0.3, K.k.uKGhost.v + 0.2); }
+
+  begin(t: number, lights: SpellLights | null): void { this.lights = lights; for (const b of [this.F, this.M, this.B]) b.begin(); this.uT.value = t; this.hits.clear(); }
+
+  /** Lightning's channel for this hop, kink for kink (a chain hop is its plainer four-piece link). */
+  private path(h: ArcHop): V3[] {
+    const len = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1], h.b[2] - h.a[2]), jag = lk('jag', 1.4);
+    return h.fromStaff ? channel(h.a, h.b, h.seed, segsFor(len), 0.08 * jag) : channel(h.a, h.b, h.seed, 4, 0.05 * jag);
+  }
+
+  /** The bolt's width: Lightning's, a little wider with its runes, thinner down the chain. */
+  private half(h: ArcHop): number {
+    const down = h.fromStaff ? 1 : 0.6 * Math.pow(0.75, Math.max(0, h.link - 1));
+    return (0.04 + 0.012 * Math.min(h.n - 1, 4)) * K.k.uKWidth.v * down;
+  }
+
+  /**
+   * One fern: a stem from p along d (len u) with side branches alternating along it, angled forward like frost on a
+   * window, each with its own smaller branches for `levels` more levels. `g` (0..1) is how far it has grown: a branch
+   * starts once the stem's tip has passed its root. `w` is the plane's other direction (at right angles to d).
+   */
+  private fern(p: V3, d: V3, w: V3, len: number, levels: number, seed: number, g: number, half: number, P: FernPaint): void {
+    if (g <= 0 || len < 0.03) return;
+    const B = P.flat ? this.F : this.B, pieces = 3, gl = len * g;
+    // the stem: a few short pieces, kinked a little, tapering
+    const pts: V3[] = [p];
+    for (let i = 1; i <= pieces; i++) {
+      const s = i / pieces, h = seed * 3.1 + i * 7.7, kink = (hash(h) - 0.5) * 0.18 * len / pieces;
+      pts.push(add(add(p, d, len * s), w, i < pieces ? kink : 0));
+    }
+    if (P.floorY) for (const q of pts) q[1] = P.floorY(q[0], q[2]);
+    for (let i = 0; i < pieces; i++) {
+      const s0 = i / pieces, s1 = (i + 1) / pieces;
+      if (s0 * len >= gl) break;
+      const f = Math.min(1, (gl - s0 * len) / ((s1 - s0) * len)), q = f < 1 ? [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f, pts[i][2] + (pts[i + 1][2] - pts[i][2]) * f] as V3 : pts[i + 1];
+      const hw = half * (1 - 0.6 * s0);
+      // a dark steel line at the root for contrast on the pale stone, under the light
+      if (P.dark > 0 && s0 < 0.5) B.seg(pts[i], q, hw * 2.4, P.dark * (1 - s0 * 1.6), DARK + (P.flat ? FLAT : 0), 0);
+      B.seg(pts[i], q, hw, P.i, (P.film ? DARK : LIGHT) + (P.flat ? FLAT : 0), P.tone, P.glow);
+    }
+    if (levels <= 0) return;
+    // side branches: alternating, angled 50 to 65 degrees forward, shorter toward the tip
+    const m = 3 + Math.floor(hash(seed + 5) * 3);
+    for (let j = 0; j < m; j++) {
+      const s = 0.2 + 0.72 * (j + 0.3 * hash(seed + j * 2.3)) / m;
+      if (gl <= s * len) break;
+      const side = (j + Math.floor(hash(seed + 1) * 2)) % 2 === 0 ? 1 : -1, th = side * (0.85 + 0.25 * hash(seed + j * 4.1));
+      const bd = turn(d, w, th), bw = norm([w[0] * Math.cos(th) - d[0] * Math.sin(th), w[1] * Math.cos(th) - d[1] * Math.sin(th), w[2] * Math.cos(th) - d[2] * Math.sin(th)]);
+      const bl = len * (0.5 - 0.3 * s) * (0.8 + 0.4 * hash(seed + j * 6.7));
+      const at = add(p, d, len * s), bg = clamp01((gl - s * len) / Math.max(0.01, (1 - s) * len));
+      this.fern(at, bd, bw, bl, levels - 1, seed * 1.37 + j * 19.1 + 3, bg, half * 0.62, { ...P, dark: P.dark * 0.6 });
+    }
+  }
+
+  /** The ferns along a channel: off its kinks, a stem to one side or both, swept forward along the bolt. */
+  private ferns(h: ArcHop, pts: V3[], g: number, half: number, P: FernPaint): void {
+    const d = norm([h.b[0] - h.a[0], h.b[1] - h.a[1], h.b[2] - h.a[2]]), u = levelSide(d);
+    const chain = !h.fromStaff, levels = chain ? 1 : 2;
+    const p = clamp01((chain ? 0.3 : 0.55) + 0.12 * (h.carry - 1)) * K.k.uKFerns.v;
+    const lenK = K.k.uKFernLen.v * (chain ? 0.6 : 1) * (1 + 0.12 * Math.min(h.carry - 1, 3));
+    for (let i = 1; i < pts.length - 1; i++) {
+      for (let side = -1; side <= 1; side += 2) {
+        const hs = h.seed * 0.73 + i * 11.3 + side * 5.1;
+        if (hash(hs) >= p) continue;
+        // a stem swept forward (toward the goblin, sometimes back), a little up or down
+        const fwd = hash(hs + 1) < 0.75 ? 1 : -1, th = 0.6 + 0.45 * hash(hs + 2);
+        let sd = norm([d[0] * Math.cos(th) * fwd + u[0] * Math.sin(th) * side, d[1] * Math.cos(th) * fwd + (hash(hs + 3) - 0.45) * 0.5, d[2] * Math.cos(th) * fwd + u[2] * Math.sin(th) * side]);
+        if (P.flat) sd = norm([sd[0], 0, sd[2]]);
+        const w = levelSide(sd), len = (0.4 + 0.5 * hash(hs + 4)) * lenK;
+        this.fern(pts[i], sd, w, len, levels, hs + 9, g, Math.max(0.016, half * 0.5), P);
+      }
+    }
+  }
+
+  bolt(h: ArcHop): void {
+    if (h.k <= 0) return;
+    const B = this.B, pts = this.path(h), half = this.half(h), g = clamp01(h.age / K.k.uKGrow.v);
+    // the strike is the hold (h.k then is 1 less Lightning's per-bolt variation, so it isn't always exactly 1)
+    const strike = h.age < lk('hold', 0.14), chainK = (h.fromStaff ? 1 : lk('chain', 0.8)) * (strike ? 0.7 + 0.3 * h.k : 1);
+    if (strike) {
+      // the strike: dark steel under, a white core in pale cyan over it, ferns growing out
+      B.line(pts, half * 2.2, 0.9 * K.k.uKDark.v, DARK, 0);
+      B.line(pts, half * 1.1, 1.4 * K.k.uKCore.v * chainK, LIGHT, 0, K.k.uKGlow.v);
+      this.ferns(h, pts, g, half, { tone: 0, i: 1.3 * chainK, glow: 0.6 * K.k.uKGlow.v, dark: 0.7 * K.k.uKDark.v, flat: false });
+      // the burst of frost on the body: small ferns all round the contact, growing as fast
+      const hit = surface(h.b, h.a, h.fromStaff ? 0.35 : 0.3), bk = K.k.uKBurst.v * (h.fromStaff ? 1 : 0.6);
+      if (bk > 0) {
+        const m = Math.round((h.fromStaff ? 6 : 4) + Math.min(h.carry, 4));
+        for (let j = 0; j < m; j++) {
+          const hs = h.seed * 1.9 + j * 13.7, th = (j / m) * Math.PI * 2 + hash(hs) * 0.8, ph = (hash(hs + 1) - 0.3) * 1.4;
+          const dd = norm([Math.cos(th) * Math.cos(ph), Math.sin(ph), Math.sin(th) * Math.cos(ph)]);
+          this.fern(hit, dd, levelSide(dd), (0.18 + 0.16 * hash(hs + 2)) * bk, 1, hs, g, half * 0.4, { tone: 0, i: 1.0, glow: 0.6, dark: 0.35 * K.k.uKDark.v, flat: false });
+        }
+        B.seg(hit, hit, (0.09 + 0.02 * Math.min(h.n, 4)) * bk, 1.4, LIGHT, 0, 1);
+      }
+      const key = `${h.b[0].toFixed(1)},${h.b[2].toFixed(1)}`;
+      if (!this.hits.has(key)) {
+        this.hits.set(key, 1);
+        this.lights?.add(hit[0], hit[1] + 0.2, hit[2], 0xd8f4ff, (h.fromStaff ? 5 : 2.5) * K.k.uKLight.v, 5);
+      }
+    } else {
+      // after the strike the newest bolt stays as its ghost until the next one strikes (older ghosts: trail())
+      this.ghost(h, pts, half, Math.min(1, h.k / lk('tail', 0.55)) * chainK);
+      this.lights?.add(h.b[0], h.b[1] + 0.2, h.b[2], 0xd8f4ff, 2 * h.k * K.k.uKLight.v * (h.fromStaff ? 1 : 0.5), 4);
+    }
+  }
+
+  /** A bolt's ghost: its path and ferns frozen as a dark steel line with pale frost, at strength gk (0..1). */
+  private ghost(h: ArcHop, pts: V3[], half: number, gk: number): void {
+    gk *= K.k.uKGhostTone.v;
+    if (gk <= 0.01) return;
+    this.B.line(pts, half * 1.8, 0.9 * gk, DARK, 0);
+    this.B.line(pts, half * 0.45, 0.5 * gk, LIGHT, 0.6, 0.1);
+    this.ferns(h, pts, 1, half, { tone: 0.3, i: 0.8 * gk, glow: 0.1, dark: 0.6 * gk, flat: false });
+  }
+
+  trail(h: ArcHop): void {
+    const B = this.B, age = h.age, pts = this.path(h), half = this.half(h), hold = lk('hold', 0.14);
+    const chainK = h.fromStaff ? 1 : 0.7;
+    // the ghost: the bolt and its ferns, frozen, a dark steel / grey-blue trace fading
+    const gl = K.k.uKGhost.v;
+    if (age >= hold && age < hold + gl) {
+      const f = 1 - (age - hold) / gl;
+      this.ghost(h, pts, half, f * f * chainK);
+    }
+    // the mist: hangs a moment, then sinks and spreads as it thins
+    const ml = K.k.uKMistLife.v;
+    if (age < ml && K.k.uKMist.v > 0) {
+      const q = age / ml, sinkT = Math.max(0, age - 0.25), sink = K.k.uKSink.v * 0.55 * (1 - Math.exp(-sinkT / 0.9));
+      const a = clamp01(age / 0.1) * (1 - q) * (1 - q * 0.4) * K.k.uKMist.v * (0.22 + 0.05 * Math.min(h.carry, 4)) * chainK;
+      const wd = (0.22 + 0.05 * Math.min(h.carry, 4) + 0.3 * K.k.uKSink.v * (1 - Math.exp(-age / 0.8))) * (h.fromStaff ? 1 : 0.7);
+      const mp = pts.map((p, i) => {
+        const fl = this.heightAt(p[0], p[2]) + 0.15;
+        // each stretch sinks at its own pace, so the veil sags unevenly
+        const s = sink * (0.7 + 0.6 * hash(h.seed + i * 3.3));
+        return [p[0], Math.max(fl, p[1] - s), p[2]] as V3;
+      });
+      this.M.line(mp, wd, a, MIST, q * 0.6);
+      // snow powder: a few motes falling slowly out of the veil, swaying
+      const motes = Math.round((2 + 1.5 * Math.min(h.carry, 4)) * K.k.uKPowder.v * (h.fromStaff ? 1 : 0.5));
+      for (let j = 0; j < motes; j++) {
+        const hs = h.seed * 2.3 + j * 17.9, s = 0.1 + 0.8 * hash(hs), born = 0.05 + 0.3 * hash(hs + 1), life = 1.1 + 0.7 * hash(hs + 2), ma = age - born;
+        if (ma < 0 || ma > life) continue;
+        const i = Math.min(pts.length - 2, Math.floor(s * (pts.length - 1))), r = s * (pts.length - 1) - i, p0 = pts[i], p1 = pts[i + 1];
+        const x = p0[0] + (p1[0] - p0[0]) * r + (hash(hs + 3) - 0.5) * 0.3 + Math.sin(ma * 2.2 + j) * 0.06;
+        const z = p0[2] + (p1[2] - p0[2]) * r + (hash(hs + 4) - 0.5) * 0.3 + Math.cos(ma * 1.9 + j) * 0.06;
+        const y = Math.max(this.heightAt(x, z) + 0.05, p0[1] + (p1[1] - p0[1]) * r + (hash(hs + 5) - 0.6) * 0.25 - ma * (0.32 + 0.2 * hash(hs + 6)));
+        const ml2 = ma / life, mk = clamp01(ma / 0.15) * (1 - ml2 * ml2);
+        const pt: V3 = [x, y, z];
+        B.seg(pt, pt, 0.022 + 0.012 * hash(hs + 7), 0.75 * mk, LIGHT, 0.3, 0.4);
+      }
+    }
+    // floor veins: some bolts fork to the paving and leave branching rime there
+    this.veins(h, pts, half, age, hold);
+  }
+
+  /** A fork from the bolt down to the floor (while it strikes), and the rime veins it leaves on the paving. */
+  private veins(h: ArcHop, pts: V3[], half: number, age: number, hold: number): void {
+    const vl = K.k.uKVeinLife.v;
+    if (age >= vl || !h.fromStaff) return;
+    const chance = K.k.uKVeins.v * (h.n >= 2 ? 0.55 + 0.15 * Math.min(h.n - 2, 3) : 0.22);
+    const hs = h.seed * 3.7 + 71;
+    if (hash(hs) >= chance) return;
+    const B = this.B, s = 0.3 + 0.55 * hash(hs + 1), i = Math.min(pts.length - 2, Math.floor(s * (pts.length - 1))), p = pts[i];
+    const d = norm([h.b[0] - h.a[0], 0, h.b[2] - h.a[2]]), u = levelSide(d), side = hash(hs + 2) < 0.5 ? -1 : 1, off = 0.4 + 0.7 * hash(hs + 3);
+    const fx = p[0] + u[0] * side * off + d[0] * (hash(hs + 4) - 0.3) * 0.6, fz = p[2] + u[2] * side * off + d[2] * (hash(hs + 4) - 0.3) * 0.6;
+    const foot: V3 = [fx, this.heightAt(fx, fz) + 0.03, fz];
+    // the fork itself: drawn only with the strike
+    if (age < hold) {
+      const fp = channel(p, foot, hs + 5, 4, 0.12);
+      B.line(fp, half * 1.6, 0.6 * K.k.uKDark.v, DARK, 0);
+      B.line(fp, half * 0.7, 1.0, LIGHT, 0, 0.8);
+      B.seg(foot, foot, 0.07, 1.2, LIGHT, 0, 1);
+    }
+    // the veins: grow out from the foot with the strike, hold, then fade unevenly
+    const g = clamp01(age / (K.k.uKGrow.v * 1.6)), q = age / vl, f = q < 0.35 ? 1 : 1 - (q - 0.35) / 0.65;
+    const hot = clamp01(1 - age / 0.35);
+    const floorY = (x: number, z: number): number => this.heightAt(x, z) + 0.025;
+    const m = 3 + Math.floor(hash(hs + 6) * 2) + (h.n >= 3 ? 1 : 0), runes = 1 + 0.1 * Math.min(h.carry - 1, 3);
+    for (let j = 0; j < m; j++) {
+      const vs = hs + j * 23.1, th = (j / m) * Math.PI * 2 + hash(vs) * 1.1;
+      const vd: V3 = [Math.cos(th), 0, Math.sin(th)], vw = levelSide(vd), len = (0.55 + 0.6 * hash(vs + 1)) * runes;
+      const fk = f * (0.75 + 0.25 * hash(vs + 2));
+      // the film under it: a grey-blue rime, wide and soft
+      this.fern(foot, vd, vw, len, 1, vs + 3, g, 0.07, { tone: 1, i: 0.4 * fk, glow: 0, dark: 0, flat: true, floorY, film: true });
+      // white veins over it, a little glow while fresh
+      this.fern(foot, vd, vw, len, 2, vs + 3, g, 0.016, { tone: 0.15, i: 0.85 * fk, glow: 0.4 * hot, dark: 0.35 * fk * K.k.uKDark.v, flat: true, floorY });
+    }
+  }
+
+  end(): void { for (const b of [this.F, this.M, this.B]) b.end(); }
+  reset(): void { for (const b of [this.F, this.M, this.B]) { b.begin(); b.end(); } }
+  dispose(): void { for (const b of [this.F, this.M, this.B]) b.dispose(); }
 }

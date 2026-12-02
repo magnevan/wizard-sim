@@ -1588,4 +1588,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about these',
   },
+  {
+    id: 'combo-8',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'Live wire, combo-8',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'Fire leading, Lightning lesser: the live wire',
+    lead: `You on combo-7: “neither of these quite hit the spot... the accent version is too faint, but the blend doesn’t feel like the right way of mixing”, and then: “arcs traveling along the flame, maybe arcing to the floor and air sounds good”. So the faint accent is replaced by this, on the same setting (Knobs › 3d.beam.mix = 1, the default now); the blend stays on 2 for comparison.`,
+    items: [
+      { id: 'wire', title: 'The live wire', text: `The Fire beam exactly as kept. Crawls of short lightning bolts hop along the jet’s surface from the staff outward at about 12 units a second; each hop is struck in place and fades (Lightning’s own motion: its bolts never move once fired), and each steps a little round the jet, so a crawl winds loosely without being a regular coil. Now and then a fork leaps off to the floor, with a small strike point there, or out into the air. Bolder arcs cross the goblin it holds, its stun. More Lightning runes, more crawls.`, vid: ['cb8-fl-wire-close.mp4', 'cb8-fl-wire-far.mp4'], ask: 'Build from it?' },
+    ],
+    general: 'Anything else about it',
+  },
 ];

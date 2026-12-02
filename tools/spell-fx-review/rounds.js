@@ -1618,4 +1618,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about it',
   },
+  {
+    id: 'combo-10',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'Filaments, combo-10',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'Fire leading, Lightning lesser: the Lightning beam’s filaments along the flame',
+    lead: `You on combo-9: “the pure lightning beam has near parallel lightning rays to accent the core, but the fire/lightning ray is not utilizing that at all”. So the Lightning beam’s own filaments now run along the fire. Still Knobs › 3d.beam.mix = 1.`,
+    items: [
+      { id: 'filaments', title: 'Filaments beside the core, arches on top', text: `The Lightning beam’s sheath filaments (the same code): long lines running most of the jet’s length, nearly parallel to the fire’s white-hot core at about the flame’s radius, on both sides, struck anew several times a second as still frames. More with more Lightning: three at two to one, four at an even split, two at three to one. The arches from combo-9 stay, a little sparser, so the balance holds; the crown over the goblin and the floor strikes too. Clips: two to one close, even close, two to one at the game camera, and the pure Lightning beam close for comparison.`, vid: ['cb10-fl-21-close.mp4', 'cb10-fl-11-close.mp4', 'cb10-fl-21-far.mp4', 'cb10-fl-pure-close.mp4'], ask: 'Build from it?' },
+    ],
+    general: 'Anything else about it',
+  },
 ];

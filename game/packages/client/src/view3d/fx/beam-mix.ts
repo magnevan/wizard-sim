@@ -69,8 +69,27 @@ export class MixParts {
       // struck in place and fading (Lightning's motion). Some forks leap to the floor, with a strike point there. How many
       // runs follows the runes: Lightning's over Fire's, so an even split has twice two to one's.
       const ratio = Math.min(1.2, f.share2 / Math.max(0.2, 1 - f.share2));
-      const rate = 2 + 14 * ratio, arcLife = 0.26, gap = 0.07, perRun = 3, life = perRun * gap + arcLife + 0.05;
+      const rate = 1.5 + 9 * ratio, arcLife = 0.26, gap = 0.07, perRun = 3, life = perRun * gap + arcLife + 0.05;
       const gy = f.groundY, core = 0.02 + 0.006 * amt;
+      // the filaments (the user on combo-9: "the pure lightning beam has near parallel lightning rays to accent the core,
+      // but the fire/lightning ray is not utilizing that at all"): the Lightning beam's own sheath filaments
+      // (beam-lightning.ts sheath()), each running most of the jet's length near-parallel to its core at about the flame's
+      // radius, struck anew several times a second as still frames; more with more Lightning
+      const fils = 1 + Math.round(3 * Math.min(1, ratio));
+      const prof = (s: number): number => Math.pow(Math.max(0, Math.sin(Math.PI * s)), 0.6);
+      for (let j = 0; j < fils; j++) {
+        const L = latest(t, 7, 261 + j * 7, 0.05, end, from);
+        if (!L || f.on <= 0) continue;
+        const sd = L.n * 11.3 + j * 211 + this.seed, k = fadeOf(t - L.born, 0.35, 0.05, 0.5, 0.1) * on;
+        const s0 = 0.03 + 0.12 * hash(sd), s1 = 0.84 + 0.14 * hash(sd + 1);
+        const sideK = (j % 2 === 0 ? 1 : -1) * (0.75 + 0.45 * hash(sd + 2)), up = (hash(sd + 3) - 0.5) * 0.9;
+        const segs = Math.max(8, Math.round(len * 5)), pts: V3[] = [];
+        for (let i = 0; i <= segs; i++) {
+          const s = s0 + (s1 - s0) * (i / segs), w = R * prof(s), h = sd * 3.1 + i * 7.7, mid = i > 0 && i < segs;
+          pts.push(add(add(at(s * len), u, sideK * w * (mid ? 0.8 + 0.45 * hash(h) : 0.3)), v, up * w * (mid ? 1 : 0)));
+        }
+        B.line(pts, 0.013 + 0.004 * amt, 1.0 * k);
+      }
       for (let c = Math.floor((t - life) * rate) - 1; c <= Math.floor(t * rate) + 1; c++) {
         const cs = c * 3.71 + this.seed, born = (c + 0.7 * (hash(cs) - 0.5)) / rate;
         if (born > t || born < from || born <= t - life || f.on <= 0) continue;

@@ -117,6 +117,7 @@ export class Standins {
   drawSteam = false;
   /** True: Lightning's bolts, strike and Discharge draw as stand-ins. False: as fx/lightning.ts draws them. */
   drawLightning = false;
+  private arcShape = '';
   /** True: Life's beam, ring, burst, spring and Heal draw as stand-ins. False: as fx/life.ts draws them. */
   drawLife = false;
   /** True: the Shard stream's shards draw as stand-ins. False: as fx/ice-stream.ts draws them (shards, their breath mist). */
@@ -171,6 +172,8 @@ export class Standins {
       case 'zap': {
         const sp = seatSpec(), x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
+        if (sp) this.arcShape = sp.shape;   // a chain hop has no caster: it follows the zap before it
+        if ((e.look === EL.fire || e.look === EL.cold) && this.arcShape === 'arc' && !this.drawLightning) return;   // arc-flame.ts, arc-frost.ts (via lightning.ts)
         add('zap', { look: e.look ?? EL.lightning, heal: !!sp?.heal || e.look === EL.life });
         return;
       }

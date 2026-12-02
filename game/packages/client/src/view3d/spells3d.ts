@@ -30,6 +30,8 @@ import { ArcaneNovas } from './fx/arcane-nova';
 import { WaterFx } from './fx/water';
 import { SteamFx } from './fx/steam';
 import { LightningFx } from './fx/lightning';
+import { FlameArc } from './fx/arc-flame';
+import { FrostArc } from './fx/arc-frost';
 import { LifeFx } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
 import { IceSpikesFx } from './fx/ice-spikes';
@@ -141,6 +143,8 @@ export class Spells3D {
     this.steam.heightAt = (x, y) => this.simHeight(x, y);
     this.stage.scene.add(this.steam.group);
     this.lightning.heightAt = (x, y) => this.simHeight(x, y);
+    this.lightning.carry(EL.fire, new FlameArc((x, z) => this.simHeight(x, z)));
+    this.lightning.carry(EL.cold, new FrostArc((x, z) => this.simHeight(x, z)));
     this.lightning.group.name = 'lightning';
     this.stage.scene.add(this.lightning.group);
     this.life.heightAt = (x, y) => this.simHeight(x, y);

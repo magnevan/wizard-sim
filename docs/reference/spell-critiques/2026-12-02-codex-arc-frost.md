@@ -122,6 +122,48 @@ So the real lever is probably the strands' spacing in `lightning.ts`, or extra p
 
 Delivered: `tools/spell-fx-review/vid/cb14-frost-{even-14,close,heavy-14}.mp4` and `img/cb14-frost-strip.jpg`.
 
+## Combo-15: a snappier cycle, thinner cores, more strands, snowflakes
+
+The user, on the combo-14 build: "it's pretty good, but I have a few concerns. 1. The update cycle is slow, I guess because the rime needs to grow. 2. The core beam looks very thick and there's mostly just this singular beam. We need to look into ways to resolve this. At a base, it seems we could reduce the time to grow the rime (or do it instantly) and increase the strands. I'm wondering if we could break off the rime into snowflakes to help amplify the effect, but I'm not sure if it will look good or not."
+
+**What made it slow.** The growing ferns were only part of it. The rest:
+- A replaced bolt's ghost (0.45 s) and the vapour (0.35 s) hung over the next strike.
+- The newest ghost's spine was nearly as bright as a strike, so a new strike didn't read as new.
+
+The fix came in three steps:
+1. The ferns grow almost at once (`grow` 0.1 → 0.03 s).
+2. The vapour thins faster (`vapourLife` 0.35 → 0.12 s) and is lighter (`vapour` 0.75 → 0.35).
+3. The older ghosts go sooner (`ghost` 0.45 → 0.2 s, their ferns at 0.35). The newest bolt's ghost stays lit like Lightning's tail, with its spine at 1.1 in tone 0.2 and a 0.45 glow, over a narrower steel line.
+
+**Thinner cores and more strands.** `lightning.ts` is untouched, so the pure Lightning arc is unchanged and no PSNR check was needed. Everything is in `arc-frost.ts`:
+- `coreW` 0.6: the main channel's core and steel are 0.6 of their old width.
+- `spread` 2: Lightning's splits and streaks are pushed further off the channel.
+- `threads` 1.5: rime threads of the Frost arc's own, near-parallel strands beside the channel, more with each Lightning or Cold rune.
+
+**Snowflakes** (`flakes`) are small pale six-armed stars shed from the rime's reach as a bolt fades, tumbling down. They lie near flat, because upright stars read as vertical ticks from the high camera. All three judges recommended the default 0, so they are off by default and stay behind the knob.
+
+Codex was still at its usage limit, so the judges were fresh Claude subagents again. Each got the same prompt, plus focus items A to E: a snappy cycle, several strands at view 14, thin cores, the rime kept, and flakes on against off. They also got a strip from 0.6 to 1.6 s for the candidate and the pure Lightning arc side by side.
+
+| Round | Verdict | A cycle | B strands | C thin | D rime | Flakes default | What was built after it |
+|---|---|---|---|---|---|---|---|
+| f1 | good | pass | partial | pass | pass | 0 ("practically identical") | vapour 0.5 and life 0.12, mist 0.8, ghost tone 1.3 for 0.35 s, dark 1.2, spread 2, threads 1.5, flakes bigger and laid flat |
+| f2 | ok | fail ("flash, dead, flash") | partial | pass | pass | 0 ("stamped asterisk stickers") | the newest ghost lit (spine 1.1, tone 0.2, glow 0.45, steel 2.2), older ghosts 0.2 s with ferns at 0.35, vapour 0.35, flakes 0 |
+| f3 (delivered) | ok | pass, caveat | pass, just | pass | pass | 0 | not built: ghost tone 1.8 for 0.3 s, dark 1.6, fern length 1.3 |
+
+**Stopped at three rounds.** The user's two concerns are met. Each strike lands whole and at once, and the core is thin with two or three strands at the game camera.
+
+Two problems remain, named by every judge:
+- Between strikes the arc is weaker than the Lightning arc, which keeps a bright line in every frame.
+- The steel contrast at view 14 is weak.
+
+Round 3's untried knobs (`ghostTone` 1.8, `ghost` 0.3, `dark` 1.6) are the next step, but a longer ghost works against the snappier cycle the user asked for. Item 8 (strands), which failed in every round of combo-14, passed in f3.
+
+Delivered:
+- `tools/spell-fx-review/vid/cb15-frost-even-14.mp4`, `cb15-frost-close.mp4`, `cb15-frost-heavy-14.mp4`
+- `cb15-frost-noflakes-14.mp4`, flakes at 0, the default, so the same render as even
+- `cb15-frost-flakes-14.mp4`, flakes at 1, for comparison
+- `img/cb15-frost-strip.jpg`
+
 ## Where I disagreed or held back
 
 - The phase-1 judge called the same build "good" with presence passing ("as easy to follow as the reference, including between flashes"); six fresh judges after it called it ok with presence failing, on renders that changed far less than the phase-1 builds differed. Part of that is judge variance; part is that each round's evidence showed only one candidate, where phase 1 showed three side by side. The final has more definition between strikes than the phase-1 build, not less (the rime thread, the wider steel ghost, the receding sheath).

@@ -1726,4 +1726,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the arcs',
   },
+  {
+    id: 'combo-15',
+    group: 'Combinations',
+    topic: 'Arcs',
+    tab: 'frost snappier',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'The Frost arc: a snappier cycle, thin cores, more strands',
+    lead: 'You on combo-14 Frost: “The update cycle is slow, I guess because the rime needs to grow. The core beam looks very thick and there’s mostly just this singular beam… reduce the time to grow the rime (or do it instantly) and increase the strands. I’m wondering if we could break off the rime into snowflakes”. The Flame arc is kept as it was. Judged by fresh blind Claude subagents (Codex still at its limit), three rounds; final “ok”, with the strands item passing for the first time.',
+    items: [
+      { id: 'frost', title: 'Frost arc: snappier, thinner, more strands', text: 'The slowness was more than the rime: old ghosts and the vapour hung over the next strike, and the newest ghost was nearly as bright as a strike, so a new one didn’t read as new. Now the rime grows almost at once (0.03 s), the vapour clears in about a tenth of a second, older ghosts go sooner, and the newest ghost stays lit like Lightning’s own tail. The core and its steel line are 0.6 as wide; Lightning’s splits and streaks stand twice as far off the channel; and Frost adds near-parallel rime threads of its own, more with each Lightning or Cold rune (knobs 3d.arc.frost.coreW, spread, threads). Lightning’s own arc is untouched. Clips: even at the game camera, close up, four runes. Open: between strikes it’s fainter than the Lightning arc; holding the ghost longer would fix that, but works against the snappier cycle.', vid: ['cb15-frost-even-14.mp4', 'cb15-frost-close.mp4', 'cb15-frost-heavy-14.mp4'], img: ['cb15-frost-strip.jpg'], ask: 'Keep?' },
+      { id: 'flakes', title: 'Snowflakes off the rime (off by default)', text: 'Small pale six-armed flakes shed from the rime as a bolt fades and tumble down (knob 3d.arc.frost.flakes). All three judges wanted them off: invisible at the game camera, and up close “stamped asterisk stickers”. Clip with them on, at the game camera; compare with the first clip above.', vid: ['cb15-frost-flakes-14.mp4'], ask: 'On or off?' },
+    ],
+    general: 'Anything else about the arcs',
+  },
 ];

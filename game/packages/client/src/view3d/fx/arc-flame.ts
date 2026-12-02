@@ -5,23 +5,31 @@
  * Every bolt Lightning fires is drawn as a jagged bolt made of flame, on the very path Lightning's bolt would take
  * (`channel()` with the same seed and pieces). Each bolt is still: its shape is its seed's alone, only its heat changes.
  *
- * - **The strike** (`bolt()`, the newest bolt on a hop while it holds): a white-yellow core along the path in a sheath of
- *   burning gas, orange to deep red outward with soot at its thin edges, its edges torn into spikes; short tongues of
- *   flame flaring off the kinks that burn out within the hold; forks toward the body (more with Lightning's runes); a
- *   burst of flame on the body and a flare at the staff; warm light at both.
- * - **What it leaves** (`trail()`, every bolt fired within trailLife): the sheath burning out in a blink, then a dim red
- *   afterimage of the path cooling; molten embers spat off the kinks and the hit, falling (the only moving part);
- *   forks to the floor (a quarter of bolts at two runes in all, nearly every bolt at four) that leave ember-lit cracks on
- *   the paving, glowing, then a dim red that outlasts it, gone over `crackLife`; now and then a thin thread of smoke rising
- *   off a crack or the hit.
- * - The sheath gathers at the kinks (each piece's ends) and runs lean between, so the silhouette stays a bolt's.
- * - **Chain hops** (body to body) are thinner and plainer: no forks, fewer tongues, a smaller burst.
+ * - **The strike** (`bolt()`, the newest bolt on a hop while it holds), by `mode` (default 3):
+ *   - **3, painted licks:** a lean spine of burning gas with a white-yellow core carries the zigzag's straight runs; off
+ *     each corner a painted flame lick (Fire's own `licks` sheet, the spray's and floor's material) flares along the first
+ *     part of the next run; two or three corners throw a big lick out to the side and up. The bolt's angles read through
+ *     the flame (licks laid along whole runs read as a row of curls, a ribbon).
+ *   - **1, gas sheath:** the spine is a full sheath of burning gas, orange to deep red outward, its edges torn into spikes
+ *     and broken soot accents; short tongues off the kinks and fat ones at two or three.
+ *   - **2, tongue chain:** two procedural tongues to a run, licking forward to alternate sides (reads as loose flakes).
+ *   In all: forks toward the body (more with Lightning's runes; mode 3 gives them licks too); a burst of flame on the
+ *   body and a flare at the staff; warm light at both.
+ * - **What it leaves** (`trail()`, every bolt fired within trailLife): the licks (or sheath) shrinking, reddening and
+ *   going out in about 0.1 s; an ember-red afterimage of the path in a deep red band (never brown: a dark band read as a
+ *   thin brown thread), cooling over `afterLife`; molten embers (a hot head in a deep red rim, so they show on sand) spat
+ *   off the kinks, the hit and where a fork met the floor, falling (the only moving part); forks to the floor (a quarter of
+ *   bolts at two runes in all, nearly every bolt at four), orange-red where they land, leaving red-hot cracks with no halo,
+ *   cooling to a dim red, gone over `crackLife`; now and then a thread of smoke off a crack or the hit, leaning as it
+ *   climbs so the camera above sees its length, thin at its root.
+ * - **Chain hops** (body to body) are thinner and plainer: no forks or big licks, a smaller burst.
  *
- * More Lightning (n) thickens the core and adds forks; more Fire (carry) adds flame volume, tongues and embers. Colours
- * are Fire's ramp (white-yellow to deep red) and near-black soot; no violet. Everything is a pure function of the bolt's
- * seed and age, so rollback and frozen frames draw the same. All parts are camera-facing (cracks: flat) quads in one
- * draw, blended premultiplied (light added, soot darkening), drawn in layers: cracks, smoke, afterimages, flame, embers.
- * Knobs: `3d.arc.flame.*` (below).
+ * More Lightning (n) thickens the core and adds forks; more Fire (carry) adds flame volume, licks and embers. Colours
+ * are Fire's ramp (white-yellow to deep red) and near-black soot; no violet. Contrast on pale sand comes from the deep
+ * red rims and soot accents, not from brightness. Everything is a pure function of the bolt's seed and age, so rollback
+ * and frozen frames draw the same. All parts are camera-facing (cracks: flat) quads in one draw, blended premultiplied
+ * (light added, soot darkening), drawn in layers: cracks, smoke, afterimages, flame, embers. Knobs: `3d.arc.flame.*`
+ * (below). Round combo-13's record: docs/reference/spell-critiques/2026-12-02-codex-arc-flame.md.
  */
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
@@ -32,17 +40,20 @@ import { getKnob } from '../../art/fx-knobs';
 import { HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 
 const K = knobUniforms('3d.arc.flame', {
+  uKMode: [3, { min: 1, max: 3, step: 1, help: 'the flame\'s structure: 1 a sheath of burning gas round the path, 2 a chain of tongues, 3 painted flame licks along it' }],
   uKCore: [1, { min: 0, max: 2, help: 'the white-yellow core along the bolt' }],
-  uKFlame: [1, { min: 0.3, max: 2.5, help: 'how wide the sheath of flame round the core is' }],
+  uKFlame: [1, { min: 0.3, max: 2.5, help: 'how wide the flame round the core is (the sheath, the spine and the licks)' }],
   uKSpikes: [1, { min: 0, max: 2, help: 'how far the sheath\'s edges tear into spikes' }],
   uKSoot: [1, { min: 0, max: 2, help: 'the dark soot at the flame\'s thin edges' }],
-  uKTongues: [1, { min: 0, max: 2.5, help: 'tongues of flame off the kinks as a bolt strikes (chance and length)' }],
+  uKTongues: [1, { min: 0, max: 2.5, help: 'mode 1: tongues of flame off the kinks as a bolt strikes (chance and length)' }],
+  uKFlare: [1, { min: 0, max: 2, help: 'the big tongues or licks of flame at two or three of the kinks (size)' }],
   uKBranches: [1, { min: 0, max: 3, help: 'forks off the bolt toward the body (by Lightning runes)' }],
   uKBurst: [1, { min: 0, max: 2.5, help: 'the burst of flame on the body and the flare at the staff' }],
   uKAfter: [1, { min: 0, max: 2.5, help: 'the dim red afterimage of the path, cooling' }],
-  uKAfterLife: [0.2, { min: 0.05, max: 1, step: 0.01, help: 'seconds the afterimage takes to fall to about a third' }],
+  uKAfterLife: [0.4, { min: 0.05, max: 1, step: 0.01, help: 'seconds the afterimage takes to fall to about a third' }],
   uKEmbers: [1, { min: 0, max: 3, help: 'molten embers spat off the kinks and the hit (by Fire runes)' }],
   uKCracks: [1, { min: 0, max: 3, help: 'chance of a fork to the floor, leaving ember-lit cracks (by runes)' }],
   uKCrackLife: [2, { min: 0.3, max: 6, step: 0.1, help: 'seconds the cracks take to cool and go' }],
@@ -54,7 +65,7 @@ const K = knobUniforms('3d.arc.flame', {
 const lk = (id: string, d: number): number => getKnob(`3d.lightning.bolts.${id}`)?.v ?? d;
 
 /** Kinds of piece, as the shader tells them apart (aX.x). */
-const M = { flame: 0, tongue: 1, ember: 2, after: 3, smoke: 4, crack: 5 } as const;
+const M = { flame: 0, tongue: 1, ember: 2, after: 3, smoke: 4, crack: 5, lick: 6 } as const;
 /** Layers, drawn in this order (premultiplied blending is order-dependent). */
 const LAYERS = 5;
 const L_CRACK = 0, L_SMOKE = 1, L_AFTER = 2, L_FLAME = 3, L_EMBER = 4;
@@ -70,7 +81,7 @@ void main() {
   float H = aW.x;
   float along = mix(-H, len + H, aC.x);
   vec3 p = aA + dir * along, side;
-  if (aX.x > 4.5) side = normalize(vec3(-dir.z, 0.0, dir.x));   // a crack lies flat on the floor
+  if (aX.x > 4.5 && aX.x < 5.5) side = normalize(vec3(-dir.z, 0.0, dir.x));   // a crack lies flat on the floor
   else { side = cross(dir, normalize(cameraPosition - p)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0); }
   vec3 wp = p + side * aC.y * H;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
@@ -80,10 +91,11 @@ void main() {
 
 const FRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+uniform sampler2D uDepth, uLicks; uniform vec2 uRes; uniform float uNear, uFar;
 ${K.glsl}
 ${HASH}
 ${NOISE}
+${SHEET_GLSL}
 in float vAlong, vAcross, vLen, vHalf, vViewZ;
 in vec4 vW, vX; in vec3 vWp;
 out vec4 fxColor;
@@ -97,6 +109,26 @@ vec3 gasRamp(float h) {
   return mix(c3, c4, (h - 0.7) / 0.3);
 }
 void main() {
+  if (vX.x > 5.5) {
+    // a painted lick (the licks sheet, 4 x 4 flames on black): its base at the piece's start, its tip at the end; a broken
+    // soot-dark rim round it (the lick drawn a little larger, darkened) for its edge on a pale floor
+    float v = vAlong / max(vLen, 1e-3), u = 0.5 + 0.5 * vAcross / vHalf;
+    if (v < 0.0 || v > 1.0) discard;
+    float age = vX.y, k = vW.y, seed = vW.w, pick = vX.w;
+    u += 0.025 * sin(age * 31.0 + seed * 3.7 + v * 6.0) * v;   // the tip flickers, the base holds
+    vec2 q = vec2(u, mix(0.06, 0.97, v));
+    vec3 t = sheetCell(uLicks, q, pick, step(0.5, fract(seed * 0.37)), 4.0, 4.0);
+    vec3 to = sheetCell(uLicks, vec2(0.5, 0.5) + (q - vec2(0.5, 0.5)) * vec2(0.82, 0.93), pick, step(0.5, fract(seed * 0.37)), 4.0, 4.0);
+    float lum = max(t.r, max(t.g, t.b)), a = smoothstep(0.04, 0.32, lum);
+    float ao = smoothstep(0.04, 0.32, max(to.r, max(to.g, to.b)));
+    float rim = max(0.0, ao - a) * min(uKSoot, 1.5) * (0.45 + 0.55 * vnoise3(vec3(u * 9.0, v * 7.0, seed)));
+    t *= mix(vec3(1.0), vec3(0.95, 0.42, 0.22), vX.z);   // burning out: reddening
+    vec4 c = vec4(t * 1.5 * a + vec3(0.08, 0.012, 0.004) * rim, max(a, rim * 0.8)) * k;
+    if (c.a < 0.003) discard;
+    float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+    fxColor = c * clamp((scene + vViewZ) / 0.2, 0.0, 1.0);
+    return;
+  }
   if (vLen > 1e-4 && vAlong > vLen) discard;
   float o = vAlong < 0.0 ? -vAlong : max(vAlong - vLen, 0.0);
   float r = length(vec2(vAcross, o)), s = r / vHalf;
@@ -123,16 +155,32 @@ void main() {
     if (mode > 0.5) {   // a tongue: narrowing to its tip
       float q = clamp(vAlong / max(vLen, 1e-3), 0.0, 1.0);
       rf = (0.6 + 0.7 * (fine - 0.5)) * (1.0 - 0.85 * q);
-    } else rf = 0.2 * (0.5 + 0.8 * env) + 0.75 * sp * uKSpikes + 0.45 * (fine - 0.5);
+    } else rf = 0.3 * (0.5 + 0.8 * env) + 0.55 * sp * uKSpikes + 0.4 * (fine - 0.5);
     rf = min(max(rf, 0.02), 1.0);
     float d = 1.0 - s / rf;
-    if (d > 0.0) {
-      // yellow-orange in the dense middle, deep red outward; the white-hot part is the core's own
-      float h = 0.08 + (1.0 - d) * 0.62 + heat;
-      vec3 em = gasRamp(h) * smoothstep(0.03, 0.3, d);
-      // the thinnest gas only darkens (soot)
-      float a = smoothstep(0.0, 0.16, d) * k * mix(0.35, 0.95, smoothstep(0.0, 0.4, d)) * mix(1.0, 0.75, smoothstep(0.25, 0.0, d) * (1.0 - min(uKSoot, 1.0)));
-      c = vec4(em * a * 1.5, a);
+    if (d > 0.0 && mode > 0.5) {
+      // a tongue: the hottest yellow-orange on one lip (which side is the seed's), a deeper orange pocket inside it, the
+      // other lip dimmer, going red to soot only at its torn tip
+      float q = clamp(vAlong / max(vLen, 1e-3), 0.0, 1.0);
+      float hot = (vAcross >= 0.0) == (fract(seed * 0.618) < 0.5) ? 1.0 : 0.0;
+      float lip = smoothstep(0.04, 0.14, d) * (1.0 - smoothstep(0.3, 0.55, d));
+      float tip = smoothstep(0.45, 0.95, q);
+      float h = mix(mix(0.36, 0.42, fine), mix(0.3, 0.06, hot), lip) + heat + tip * 0.55;
+      float a = smoothstep(0.0, 0.05, d) * k * mix(0.9, 1.0, lip);
+      vec3 em = gasRamp(h) * mix(1.25, 1.8, lip * hot);
+      vec3 soot = vec3(0.07, 0.01, 0.004) * (1.0 - smoothstep(0.04, 0.14, d)) * tip;
+      c = vec4((em * smoothstep(0.03, 0.12, d) * (1.0 - 0.6 * tip * (1.0 - lip)) + soot) * a, a);
+    } else if (d > 0.0) {
+      // dense burning gas: yellow-orange inside going deep red outward, licked through with darker red where the gas
+      // thins (it boils); outside it a band of soot-dark red, broken by noise into accents, that gives it its edge on a
+      // pale floor (a see-through interior washed out at the game camera); the white-hot spine is the core's own
+      float sootN = smoothstep(0.3, 0.6, vnoise3(vec3(A * 4.0, side * 2.3 + seed * 0.17, age * 5.0)));
+      float glowIn = smoothstep(0.1, 0.36, d);
+      float h = 0.05 + (1.0 - d) * 0.7 + heat + 0.22 * smoothstep(0.45, 0.75, fine) * glowIn;
+      vec3 em = gasRamp(h) * glowIn;
+      vec3 soot = vec3(0.09, 0.012, 0.004) * (1.0 - glowIn);
+      float a = smoothstep(0.0, 0.06, d) * k * mix(mix(0.25, 0.8, sootN) * min(uKSoot, 1.5), 1.0, glowIn);
+      c = vec4((em * 1.6 + soot) * a, a);
     }
     // the white-yellow core (its half-width ex, u)
     if (ex > 0.0) {
@@ -141,20 +189,25 @@ void main() {
     }
   } else if (mode < 2.5) {
     // an ember: a molten spark, yellow-white going red as it cools
-    float g = exp(-s * s * 5.0);
+    // a hot point in a deep red rim, so it shows on the pale sand as well as on dark ground
+    float g = exp(-s * s * 9.0), rim = exp(-s * s * 3.5);
     vec3 col = mix(vec3(3.4, 2.1, 0.6), vec3(1.3, 0.2, 0.03), heat);
-    c = vec4(col * g * k, g * k * 0.5);
+    c = vec4((col * g + vec3(0.35, 0.03, 0.005) * (rim - g)) * k, rim * k * 0.85);
   } else if (mode < 3.5) {
-    // the afterimage: a dim red thread of the path, cooling unevenly
-    float line = exp(-s * s * 10.0), glow = exp(-s * s * 2.5) * 0.3;
+    // the afterimage: a red-hot thread of the path in a band of soot, cooling unevenly (the soot gives it its contrast
+    // on pale ground)
+    float line = exp(-s * s * 7.0), band = exp(-s * s * 2.2);
     float un = 0.55 + 0.45 * vnoise3(vec3(A * 1.7, seed * 0.31, 0.5));
-    vec3 col = mix(vec3(2.0, 0.55, 0.08), vec3(0.9, 0.08, 0.02), heat);
-    c = vec4(col * (line + glow) * k * un, line * k * 0.55);
+    vec3 col = mix(vec3(1.6, 0.2, 0.03), vec3(0.85, 0.05, 0.012), heat);   // ember red from the first frame, never sandy
+    // the band round it is a deep red, not a brown (a dark band read as a thin brown thread)
+    // (no band round the glow left on the body: a dark disc there read as a blot)
+    float bA = vLen < 1e-4 ? 0.0 : 0.3;
+    c = vec4((col * line * un + vec3(0.3, 0.035, 0.008) * band * bA / 0.3) * k, (line * 0.8 * un + band * bA) * k);
   } else if (mode < 4.5) {
     // smoke: a thin dark thread
-    float g = exp(-s * s * 3.0) * (0.55 + 0.45 * fbm3(vWp * 5.0 + vec3(0.0, -age * 1.5, seed)));
-    float a = 0.5 * g * k;
-    c = vec4(vec3(0.03, 0.026, 0.022) * a, a);
+    float g = exp(-s * s * 2.0) * (0.55 + 0.45 * fbm3(vWp * 4.0 + vec3(0.0, -age * 1.5, seed)));
+    float a = min(0.9, 1.5 * g) * k;
+    c = vec4(vec3(0.04, 0.032, 0.027) * a, a);
   } else {
     // a crack in the paving: a dark line glowing orange inside, cooling; broken along its length
     float brk = smoothstep(0.22, 0.42, vnoise3(vec3(A * 3.2, seed * 0.29, 1.5)));
@@ -162,13 +215,12 @@ void main() {
     // one dark line with a thinner ember-lit thread down its middle (never two lines side by side)
     float dark = (1.0 - smoothstep(w * 0.3, w, s)) * brk;
     float hw = w * mix(0.6, 0.32, min(1.0, heat * 2.0)), hot = exp(-(s / hw) * (s / hw)) * brk;   // fresh: the glow fills the crack
-    float halo = max(0.0, exp(-s * s * 4.0) - 0.02) * brk;
     float glowK = pow(1.0 - heat, 3.0);
-    vec3 col = mix(vec3(3.0, 0.9, 0.1), vec3(1.4, 0.12, 0.02), heat);
+    vec3 col = mix(vec3(2.2, 0.5, 0.06), vec3(1.4, 0.12, 0.02), heat);   // red-hot, never a pale hairline
     float a = dark * 0.9 * k;
     // the embers left in it: a dim red glow that outlasts the bright one
     float emb = 0.45 * (1.0 - smoothstep(0.35, 1.0, heat)) * hot;
-    c = vec4(vec3(0.03, 0.018, 0.012) * a + vec3(1.4, 0.12, 0.02) * emb * k + col * hot * glowK * k + vec3(0.8, 0.18, 0.03) * halo * glowK * glowK * k * 0.2, a);
+    c = vec4(vec3(0.03, 0.018, 0.012) * a + vec3(1.4, 0.12, 0.02) * emb * k + col * hot * glowK * k, a);
     fxColor = c; return;
   }
   if (c.a < 0.003 && c.r + c.g + c.b < 0.003) discard;
@@ -196,7 +248,7 @@ class FlameBatch {
     g.setAttribute('aW', new THREE.BufferAttribute(this.w, 4).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aX', new THREE.BufferAttribute(this.x, 4).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...K.u, uSeed: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }));
+    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...K.u, uSeed: { value: 0 }, uLicks: { value: FIRE_TEX.licks } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }));
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
@@ -303,6 +355,56 @@ export class FlameArc implements ArcLook {
     this.B.seg(L_FLAME, m, q, R * 0.7, 1, 0, seed + 3, M.tongue, age, heat + 0.1, 0);
   }
 
+  /**
+   * Structure 2: the bolt's flame as a chain of tongues, two to a stretch, each licking forward along the bolt and out to
+   * alternate sides, overlapping into one jagged line of flame round the lean spine.
+   */
+  private tongueChain(pts: V3[], R: number, seed: number, age: number, hold: number, c: number, f: number): void {
+    const grow = Math.min(1, 0.6 + age / 0.03) * (1 - 0.4 * smooth(0.07, hold, age));
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], sl = dist(a, b);
+      if (sl < 0.05) continue;
+      const d = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), px = -d[2], pz = d[0];
+      for (let j = 0; j < 2; j++) {
+        const sd = seed * 1.7 + i * 7.3 + j * 3.1, s0 = j === 0 ? 0.05 + 0.15 * hash(sd) : 0.45 + 0.2 * hash(sd);
+        const side = ((i + j) % 2 === 0 ? 1 : -1) * (0.35 + 0.45 * hash(sd + 1));
+        const dir = norm([d[0] + px * side, d[1] + 0.35, d[2] + pz * side]);
+        const L = sl * (0.55 + 0.35 * hash(sd + 2)) * (1 + 0.12 * (c - 1)) * grow;
+        this.tongue(lerp3(a, b, s0), dir, L, R * (0.75 + 0.3 * hash(sd + 3)) * Math.sqrt(f), sd, age, 0.06);
+      }
+    }
+  }
+
+  /**
+   * Structure 3: Fire's own painted flame licks (the `licks` sheet) laid along the bolt, one to a stretch, its base at a
+   * kink and its tip toward the next, and a bigger one standing out from two or three of the kinks.
+   */
+  private lickChain(pts: V3[], R: number, seed: number, age: number, grow: number, c: number, f: number, staff: boolean, k = 1, heat = 0): void {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], sl = dist(a, b);
+      if (sl < 0.05) continue;
+      // a lick flares off each corner along the first part of the stretch after it; the rest of the stretch is the spine's
+      // straight run, so the eye follows sharp changes of direction through the flame rather than a row of curls
+      const sd = seed * 1.9 + i * 6.7, L = Math.min(sl * (0.62 + 0.2 * hash(sd)), 1.1) * grow;
+      const d = norm([b[0] - a[0], b[1] - a[1] + 0.25 * sl, b[2] - a[2]]);
+      const tip: V3 = [a[0] + d[0] * L, a[1] + d[1] * L, a[2] + d[2] * L];
+      this.B.seg(L_FLAME, a, tip, Math.max(R * 0.8, L * 0.5) * (0.8 + 0.4 * hash(sd + 2)) * Math.sqrt(f), k, 0, sd, M.lick, age, heat, hash(sd + 1));
+    }
+    if (!staff) return;
+    const nk = pts.length - 2, want = Math.min(nk, 2 + (hash(seed + 91) < 0.4 + 0.15 * c ? 1 : 0));
+    for (let i = 1; i <= nk; i++) {
+      const sd = seed * 2.1 + i * 5.3;
+      if (hash(sd) >= want / nk) continue;
+      const mid = lerp3(pts[i - 1], pts[i + 1], 0.5);
+      let o: V3 = [pts[i][0] - mid[0], 0, pts[i][2] - mid[2]];
+      if (Math.hypot(...o) < 0.03) o = [hash(sd + 1) - 0.5, 0, hash(sd + 2) - 0.5];
+      o = norm(o); const dir = norm([o[0], 0.6, o[2]]);
+      const L = (0.95 + 0.5 * hash(sd + 3)) * (1 + 0.15 * (c - 1)) * K.k.uKFlare.v * grow;
+      const tip: V3 = [pts[i][0] + dir[0] * L, pts[i][1] + dir[1] * L, pts[i][2] + dir[2] * L];
+      this.B.seg(L_FLAME, pts[i], tip, L * 0.58, k, 0, sd + 7, M.lick, age, heat, hash(sd + 4));
+    }
+  }
+
   /** The strike: the newest bolt on a hop while it holds at full strength. */
   bolt(h: ArcHop): void {
     const hold = lk('hold', 0.14);
@@ -310,12 +412,16 @@ export class FlameArc implements ArcLook {
     const S = this.shape(h), { pts, f, n, c } = S, age = h.age, q = age / Math.max(hold, 1e-3);
     // struck in wide and white-hot, settling over the hold
     const flare = 1 + 0.35 * (1 - Math.min(1, age / 0.04));
-    const R = (0.3 + 0.06 * n + 0.1 * c) * K.k.uKFlame.v * f * flare;
-    const core = (0.022 + 0.008 * (n - 1)) * (h.fromStaff ? 1 : 0.8) * flare;
-    this.flameLine(pts, R, core, 1, h.seed, age, 0.05 + 0.15 * q);
+    const R = (0.36 + 0.06 * n + 0.1 * c) * K.k.uKFlame.v * f * flare;
+    const core = (0.034 + 0.01 * (n - 1)) * (h.fromStaff ? 1 : 0.8) * flare;
+    const mode = Math.round(K.k.uKMode.v);
+    // 1: a sheath of burning gas round the path; 2 and 3: a lean spine, the flame being the tongues or licks along it
+    this.flameLine(pts, mode === 1 ? R : R * 0.8, mode === 1 ? core : core * 1.25, 1, h.seed, age, 0.05 + 0.15 * q);
+    if (mode === 2) this.tongueChain(pts, R, h.seed, age, hold, c, f);
+    if (mode === 3) this.lickChain(pts, R, h.seed, age, Math.min(1, 0.6 + age / 0.03) * (1 - 0.25 * smooth(0.07, hold, age)), c, f, h.fromStaff);
     // tongues off the kinks, flaring and burning out within the hold
     const grow = Math.min(1, age / 0.03) * (1 - smooth(0.06, hold, age));
-    const pT = Math.min(1, (0.4 + 0.12 * c) * K.k.uKTongues.v * (h.fromStaff ? 1 : 0.5));
+    const pT = mode === 1 ? Math.min(1, (0.4 + 0.12 * c) * K.k.uKTongues.v * (h.fromStaff ? 1 : 0.5)) : 0;
     for (let i = 1; i < pts.length - 1; i++) {
       const sd = h.seed * 1.3 + i * 3.1;
       if (hash(sd) >= pT) continue;
@@ -327,8 +433,28 @@ export class FlameArc implements ArcLook {
       const L = (0.18 + 0.28 * hash(sd + 3)) * (1 + 0.2 * (c - 1)) * f * K.k.uKTongues.v * grow;
       this.tongue(pts[i], dir, L, R * 0.85, sd, age, 0.1);
     }
-    for (const fk of S.forks) this.flameLine(channel(fk.p, fk.q, fk.seed, 3, 0.18 * lk('jag', 1.4)), R * 0.55, core * 0.55, 1 - 0.4 * q, fk.seed, age, 0.2);
-    for (const fl of S.floor) this.flameLine(channel(fl.p, fl.q, fl.seed, 3, 0.2 * lk('jag', 1.4)), R * 0.5, core * 0.6, 1, fl.seed, age, 0.15);
+    // two or three of the kinks flare into a fat tongue of flame, the lean stretches between them: the chunky flame that
+    // gives the bolt its material at the game camera
+    if (h.fromStaff && mode !== 3) {
+      const nk = pts.length - 2, want = Math.min(nk, 2 + (hash(h.seed + 91) < 0.4 + 0.15 * c ? 1 : 0));
+      for (let i = 1; i <= nk; i++) {
+        const sd = h.seed * 2.1 + i * 5.3;
+        if (hash(sd) >= want / nk) continue;
+        const mid = lerp3(pts[i - 1], pts[i + 1], 0.5);
+        let o: V3 = [pts[i][0] - mid[0], 0, pts[i][2] - mid[2]];
+        if (Math.hypot(...o) < 0.03) o = [hash(sd + 1) - 0.5, 0, hash(sd + 2) - 0.5];
+        o = norm(o); const dir = norm([o[0], 0.5, o[2]]);   // out to the side more than up, so the camera above sees its length
+        const L = (0.45 + 0.35 * hash(sd + 3)) * (1 + 0.15 * (c - 1)) * K.k.uKFlare.v * Math.min(1, 0.6 + age / 0.03) * (1 - 0.5 * smooth(0.07, hold, age));
+        this.tongue(pts[i], dir, L, R * 1.5 * K.k.uKFlare.v, sd + 7, age, 0.04);
+      }
+    }
+    for (const fk of S.forks) {
+      const fp = channel(fk.p, fk.q, fk.seed, 3, 0.18 * lk('jag', 1.4));
+      this.flameLine(fp, R * 0.55, core * 0.55, 1 - 0.4 * q, fk.seed, age, 0.2);
+      if (mode === 3) this.lickChain(fp, R * 0.6, fk.seed, age, Math.min(1, 0.6 + age / 0.03) * 0.8, c, f, false, 1 - 0.4 * q, 0.1);
+    }
+    // forks to the floor: orange-red, not pale, so where they land reads as heat on the paving
+    for (const fl of S.floor) this.flameLine(channel(fl.p, fl.q, fl.seed, 3, 0.2 * lk('jag', 1.4)), R * 0.45, 0, 1, fl.seed, age, 0.45);
     // the burst of flame on the body, and a flare at the staff
     const bR = (0.3 + 0.08 * c) * K.k.uKBurst.v * (h.fromStaff ? 1 : 0.65) * (0.7 + 0.5 * Math.min(1, age / 0.05));
     this.B.seg(L_FLAME, S.hit, S.hit, bR, 1, 0, h.seed + 17, M.flame, age, 0.05 + 0.2 * q, 0.1 * K.k.uKBurst.v * (1 - 0.5 * q));
@@ -347,17 +473,21 @@ export class FlameArc implements ArcLook {
     const hold = lk('hold', 0.14), age = h.age;
     const S = this.shape(h), { pts, f, n, c } = S;
     // the sheath burning out in a blink after the hold
-    const BURN = 0.08;
-    if (age >= hold && age < hold + BURN) {
-      const q = (age - hold) / BURN, R = (0.3 + 0.06 * n + 0.1 * c) * K.k.uKFlame.v * f * (1 - 0.55 * q);
+    const mode = Math.round(K.k.uKMode.v), BURN = mode === 3 ? 0.09 : 0.1;
+    if (mode === 3 && age >= hold && age < hold + BURN) {
+      // the licks shrink, redden and go out
+      const q = (age - hold) / BURN, R = (0.36 + 0.06 * n + 0.1 * c) * K.k.uKFlame.v * f;
+      this.lickChain(pts, R, h.seed, age, 0.75 * (1 - 0.45 * q), c, f, h.fromStaff, 1 - q * q, 0.5 + 0.5 * q);
+    } else if (age >= hold && age < hold + BURN) {
+      const q = (age - hold) / BURN, R = (0.36 + 0.06 * n + 0.1 * c) * K.k.uKFlame.v * f * (1 - 0.55 * q) * (mode === 1 ? 1 : 0.6);
       this.flameLine(pts, R, 0, 1 - q, h.seed, age, 0.25 + 0.45 * q);
     }
     // the afterimage: the path's dim red ghost, cooling
     if (age >= hold) {
-      const ai = K.k.uKAfter.v * 0.9 * Math.exp(-(age - hold) / K.k.uKAfterLife.v) * Math.min(1, (age - hold) / 0.03 + 0.4);
+      const ai = K.k.uKAfter.v * Math.exp(-(age - hold) / K.k.uKAfterLife.v) * Math.min(1, (age - hold) / 0.02 + 0.7);
       if (ai > 0.01) {
         const heat = Math.min(1, (age - hold) / 0.5);
-        this.flameLine(pts, 0.09 * Math.sqrt(f) * (1 + 0.1 * (n - 1)), 0, ai, h.seed, age, heat, L_AFTER, M.after);
+        this.flameLine(pts, 0.2 * Math.sqrt(f) * (1 + 0.1 * (n - 1)), 0, ai, h.seed, age, heat, L_AFTER, M.after);
         this.B.seg(L_AFTER, S.hit, S.hit, 0.3 * Math.sqrt(f), ai * 0.8, 0, h.seed + 17, M.after, age, heat, 0);
         if (h.fromStaff && ai > 0.05) this.lights?.add(S.hit[0], S.hit[1] + 0.3, S.hit[2], 0xff5a20, 3 * ai * K.k.uKLight.v, 4);
       }
@@ -367,19 +497,22 @@ export class FlameArc implements ArcLook {
     const life = K.k.uKCrackLife.v;
     for (const fl of S.floor) {
       if (age < life) this.cracks(fl.q, fl.p, fl.seed, age / life, n + c);
-      this.smoke(fl.q, fl.seed, age);
+      this.smoke(fl.q, fl.seed, age, 0.7);
     }
-    if (h.fromStaff) this.smoke([S.hit[0], S.hit[1] + 0.2, S.hit[2]], h.seed + 61, age, 0.25);
+    // off the hit too (a thread rising off a kink in mid-air read, from above, as a dark blot where it started)
+    if (h.fromStaff) this.smoke([S.hit[0], S.hit[1] + 0.2, S.hit[2]], h.seed + 61, age, 0.4);
   }
 
   /** Molten embers spat off the kinks and the hit as the bolt strikes, arcing down and dying on the floor. */
   private embers(h: ArcHop, S: Shape): void {
-    const m = Math.round((2 + 2.5 * S.c) * K.k.uKEmbers.v * (h.fromStaff ? 1 : 0.5));
+    const m = Math.round((3 + 3 * S.c) * K.k.uKEmbers.v * (h.fromStaff ? 1 : 0.5));
     const G = 7;
     for (let j = 0; j < m; j++) {
       const sd = h.seed * 0.77 + j * 19.3, life = 0.45 + 0.5 * hash(sd);
       if (h.age >= life) continue;
-      const from = hash(sd + 1) < 0.4 ? S.hit : S.pts[1 + Math.floor(hash(sd + 2) * (S.pts.length - 2))];
+      // off the kinks mostly, some off the hit, and where a fork met the floor (sparks thrown up off the paving)
+      const fl = S.floor.length && hash(sd + 6) < 0.35 ? S.floor[Math.floor(hash(sd + 7) * S.floor.length)].q : null;
+      const from: V3 = fl ? [fl[0], fl[1] + 0.05, fl[2]] : hash(sd + 1) < 0.2 ? S.hit : S.pts[1 + Math.floor(hash(sd + 2) * (S.pts.length - 2))];
       const th = hash(sd + 3) * Math.PI * 2, sp = 0.6 + 1.6 * hash(sd + 4), vy = 0.6 + 2.2 * hash(sd + 5);
       const fy = this.heightAt(from[0], from[2]) + 0.03;
       const tHit = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0, from[1] - fy))) / G;
@@ -388,8 +521,8 @@ export class FlameArc implements ArcLook {
         return [from[0] + Math.cos(th) * sp * tt, Math.max(fy, from[1] + vy * tt - 0.5 * G * tt * tt), from[2] + Math.sin(th) * sp * tt];
       };
       const a = h.age, k = 1 - a / life, heat = a / life;
-      if (a < tHit) this.B.seg(L_EMBER, pos(Math.max(0, a - 0.04)), pos(a), 0.055, k, 0, sd, M.ember, a, heat, 0);
-      else if (a < tHit + 0.18) this.B.seg(L_EMBER, pos(a), pos(a), 0.045, k * (1 - (a - tHit) / 0.18), 0, sd, M.ember, a, Math.min(1, heat + 0.3), 0);
+      if (a < tHit) this.B.seg(L_EMBER, pos(Math.max(0, a - 0.1)), pos(a), j < 2 ? 0.26 : 0.12, k, 0, sd, M.ember, a, heat, 0);
+      else if (a < tHit + 0.18) this.B.seg(L_EMBER, pos(a), pos(a), 0.065, k * (1 - (a - tHit) / 0.18), 0, sd, M.ember, a, Math.min(1, heat + 0.3), 0);
     }
   }
 
@@ -406,7 +539,7 @@ export class FlameArc implements ArcLook {
       const len = (0.45 + 0.6 * hash(sd + 1)) * (0.85 + 0.08 * runes);
       const start = 0.04 + 0.12 * hash(sd + 2);
       let px = at[0] + Math.cos(ang) * start, pz = at[2] + Math.sin(ang) * start, a2 = ang, along = 0;
-      const steps = 4 + Math.floor(hash(sd + 3) * 2), w = 0.05 + 0.02 * hash(sd + 4);
+      const steps = 4 + Math.floor(hash(sd + 3) * 2), w = 0.065 + 0.025 * hash(sd + 4);
       let prev = g(px, pz);
       for (let s = 0; s < steps; s++) {
         a2 += (hash(sd + 10 + s) - 0.5) * 1.1;
@@ -434,8 +567,11 @@ export class FlameArc implements ArcLook {
     let prev: V3 = at;
     for (let i = 1; i <= N; i++) {
       const y = (i / N) * top, sw = 0.05 + 0.12 * (y / 1.6);
-      const p: V3 = [at[0] + Math.sin(y * 3.2 + ph + a * 1.4) * sw, at[1] + y, at[2] + Math.cos(y * 2.3 + ph) * sw * 0.6];
-      this.B.seg(L_SMOKE, prev, p, 0.08 + 0.07 * (y / 1.6), k * (1 - 0.6 * (i / N)), y, seed, M.smoke, a, 0, 0);
+      // leaning as it climbs (a draught), so from the camera above it shows its length, not a dot
+      const lean = 0.9 * (y / 1.6), lx = Math.cos(ph * 1.7), lz = Math.sin(ph * 1.7);
+      const p: V3 = [at[0] + Math.sin(y * 3.2 + ph + a * 1.4) * sw + lx * lean, at[1] + y, at[2] + Math.cos(y * 2.3 + ph) * sw * 0.6 + lz * lean];
+      // thin at its root (no dark blot where it starts), densest a little way up, thinning toward the top
+      this.B.seg(L_SMOKE, prev, p, 0.22 + 0.28 * (y / 1.6), k * Math.min(1, (i - 0.5) / 2) * (1 - 0.55 * (i / N)), y, seed, M.smoke, a, 0, 0);
       prev = p;
     }
   }

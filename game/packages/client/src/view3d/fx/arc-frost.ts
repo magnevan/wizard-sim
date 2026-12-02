@@ -3,20 +3,27 @@
  * dominates). Concept: docs/reference/spell-concepts/arcs/arc-frost-1.jpg, panel 2 (rime lightning) with panel 1's mist
  * as its trail and the bottom row's floor veins. Each bolt is Lightning's own channel (same seed, same kinks), drawn as:
  *
+ * - **The body** (knob `mode`): by default (2) Cold's freezing vapour sheathing the path (`arc-frost-vapour.ts`), dense
+ *   and white near it, steel blue at its lumpy torn edges, hanging a little below the bolt; it is there from the strike
+ *   and thins over `vapourLife` s, so the line from staff to target holds between strikes on the pale sand. Mode 1 keeps
+ *   the strips and ferns alone, bolder (the runner-up).
  * - **The strike** (while the bolt holds, h.k = 1): a white core in a pale cyan glow over a dark steel line (contrast on
  *   the pale stone), a pale ice-blue light at the hit (`0xd8f4ff`), and a burst of small frost ferns on the body.
  * - **Ferns**: feathery frost branching off the channel's kinks, two levels fine below each stem (one on a chain hop),
- *   growing out in the first `grow` s and then never moving. More Cold runes, more ferns.
- * - **The ghost**: after the strike the bolt and its ferns stay as a dark steel line with pale frost, fading with
- *   Lightning's afterimage until the next bolt strikes; a replaced bolt's ghost lingers `ghost` s more under the new one.
- * - **Mist**: a ragged pale veil along each bolt's path that hangs a moment, then sinks and spreads as it thins
- *   (`mistLife`), and a little snow powder drifting down out of it.
- * - **Floor veins**: some bolts fork down to the paving (often from two Lightning runes, sometimes at one) and leave a
- *   rime of branching veins there, a grey-blue film with white veins, fading within `veinLife` s.
+ *   growing out in the first `grow` s and then never moving; the stems at a staff bolt's two sharpest kinks are longer
+ *   and bolder. More Cold runes, more ferns.
+ * - **The ghost**: after the strike the bolt and its ferns stay as a dark steel line with a pale spine and frost, fading
+ *   with Lightning's afterimage until the next bolt strikes; a replaced bolt's ghost lingers `ghost` s more under the
+ *   new one, its ferns fainter than its spine.
+ * - **Mist**: a ragged cool grey-blue veil along each bolt's path (and a pocket round the body it hit) that hangs a
+ *   moment, then sinks and spreads as it thins (`mistLife`), and a little snow powder drifting down out of it.
+ * - **Floor veins**: some bolts fork down to the paving (often from two Lightning runes, sometimes at one) and leave
+ *   frost spreading from where the fork landed: a few wandering veins fanned away from the bolt, a ragged rime film
+ *   under each, feathery barbs off them, melting unevenly tips first within `veinLife` s.
  *
  * Everything is a pure function of the bolt's seed and age (no state kept from frame to frame), so rollback and frozen
- * frames draw the same. All of it is one draw call of segment quads (camera-facing in the air, flat on the floor),
- * premultiplied so the steel darks can darken the stone. Knobs: `3d.arc.frost.*`.
+ * frames draw the same. The strips are one draw call of segment quads (camera-facing in the air, flat on the floor),
+ * premultiplied so the steel darks can darken the stone; the vapour is one ray-marched draw. Knobs: `3d.arc.frost.*`.
  */
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
@@ -26,6 +33,7 @@ import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { NOISE } from './glsl';
 import { getKnob } from '../../art/fx-knobs';
+import { FrostVapour, type VapourPath } from './arc-frost-vapour';
 
 const MAX_SEGS = 14000;
 
@@ -47,6 +55,9 @@ const K = knobUniforms('3d.arc.frost', {
   uKVeins: [1, { min: 0, max: 2.5, help: 'chance a bolt forks to the floor and leaves frost veins (likelier with Lightning runes)' }],
   uKVeinLife: [2.4, { min: 0.3, max: 5, step: 0.1, help: 'seconds the floor veins last' }],
   uKLight: [1, { min: 0, max: 3, help: 'the pale ice-blue light at the hit' }],
+  uKMode: [2, { min: 1, max: 2, step: 1, help: 'the body of the bolt: 2 freezing vapour sheathing the path with the ferns on top, 1 bold strips and ferns alone' }],
+  uKVapour: [1.3, { min: 0, max: 2.5, help: 'mode 2: how dense the freezing vapour round the bolt is' }],
+  uKVapourLife: [0.35, { min: 0.05, max: 1.5, step: 0.05, help: 'mode 2: seconds the vapour takes to thin after the strike' }],
 });
 
 /** Lightning's own knobs, read so the path matches its bolts exactly (they live in lightning.ts). */
@@ -66,7 +77,7 @@ out vec3 vWp;
 void main() {
   vec3 d = aB - aA; float len = length(d); vec3 dir = len > 1e-5 ? d / len : vec3(1.0, 0.0, 0.0);
   int st = int(aS.z + 0.5); bool flat_ = st >= 4; st = st - (flat_ ? 4 : 0);
-  float half_ = aS.x, H = st == 0 ? half_ * 3.0 : half_;
+  float half_ = aS.x, H = st == 0 ? half_ * 4.0 : half_;
   float along = mix(-H, len + H, aC.x);
   vec3 p = aA + dir * along;
   vec3 side;
@@ -95,12 +106,12 @@ void main() {
   float s = length(vec2(vAcross, o)) / vHalf;
   vec4 c;
   if (vStyle == 0) {
-    // light: a crisp core (white, or the ghost's grey-blue) and a pale cyan glow reaching three half-widths
-    float core = smoothstep(1.0, 0.55, s), glow = max(0.0, (exp(-s * s * 0.32) - 0.056) / 0.944);
+    // light: a crisp core (white, or the ghost's grey-blue) and a pale cyan glow reaching four half-widths
+    float core = smoothstep(1.0, 0.55, s), glow = max(0.0, (exp(-s * s * 0.2) - 0.041) / 0.959);
     vec3 cc = mix(vec3(2.4, 2.6, 2.8), vec3(0.42, 0.56, 0.74), vTone);
     float ca = mix(0.92, 0.85, vTone);
-    vec3 gc = vec3(0.2, 0.85, 1.7);
-    c = vec4(cc * core * ca + gc * glow * 0.5 * vGlow, core * ca + glow * 0.12 * vGlow) * vI;
+    vec3 gc = vec3(0.1, 0.75, 1.7);
+    c = vec4(cc * core * ca + gc * glow * 0.6 * vGlow, core * ca + glow * 0.2 * vGlow) * vI;
   } else if (vStyle == 1) {
     // a dark line: deep steel (tone 0) or the rime's grey-blue film (tone 1), soft-edged
     float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
@@ -111,9 +122,11 @@ void main() {
     float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
     vec3 q = vWp * 1.6 + vec3(0.0, uT * 0.25, 0.0);
     float n = fbm3(q), n2 = vnoise3(q * 2.7 + 5.0);
-    float r = smoothstep(0.32, 0.72, n * 0.85 + n2 * 0.3 + 0.25 * m - 0.1);
+    // a thin veil everywhere on the path with ragged denser clumps in it, so it carries between strikes
+    float r = mix(0.4, 1.0, smoothstep(0.32, 0.72, n * 0.85 + n2 * 0.3 + 0.25 * m - 0.1));
     float a = m * r * vI;
-    c = vec4(mix(vec3(0.85, 1.02, 1.2), vec3(0.5, 0.68, 0.92), vTone) * a, a * 0.8);
+    // a cool grey-blue, not white: on the pale sand white only washes it out, the tint is what reads as cold
+    c = vec4(mix(vec3(0.52, 0.76, 1.04), vec3(0.4, 0.57, 0.84), vTone) * a, a);
   }
   if (c.a < 0.002 && c.r + c.g + c.b < 0.004) discard;
   if (vFlat == 0) {
@@ -194,12 +207,18 @@ export class FrostArc implements ArcLook {
   private B = new SegBatch(6, 'arc.frost.bolts', this.uT);
   private lights: SpellLights | null = null;
   private hits = new Map<string, number>();
-  constructor(readonly heightAt: HeightAt) { this.group.add(this.F.mesh, this.M.mesh, this.B.mesh); }
+  private V = new FrostVapour();
+  private vap: VapourPath[] = [];
+  private floorY = 0;
+  constructor(readonly heightAt: HeightAt) { this.group.add(this.F.mesh, this.M.mesh, this.V.mesh, this.B.mesh); }
+
+  /** The body's build (knob mode): 2 freezing vapour round the path (the default), 1 bold strips and ferns. */
+  private get mode(): number { return Math.round(K.k.uKMode.v); }
 
   /** The longest any part of a bolt lasts: the mist, the veins or the ghost. */
   get trailLife(): number { return Math.max(K.k.uKMistLife.v, K.k.uKVeinLife.v + 0.3, K.k.uKGhost.v + 0.2); }
 
-  begin(t: number, lights: SpellLights | null): void { this.lights = lights; for (const b of [this.F, this.M, this.B]) b.begin(); this.uT.value = t; this.hits.clear(); }
+  begin(t: number, lights: SpellLights | null): void { this.lights = lights; for (const b of [this.F, this.M, this.B]) b.begin(); this.uT.value = t; this.hits.clear(); this.vap = []; }
 
   /** Lightning's channel for this hop, kink for kink (a chain hop is its plainer four-piece link). */
   private path(h: ArcHop): V3[] {
@@ -209,8 +228,8 @@ export class FrostArc implements ArcLook {
 
   /** The bolt's width: Lightning's, a little wider with its runes, thinner down the chain. */
   private half(h: ArcHop): number {
-    const down = h.fromStaff ? 1 : 0.6 * Math.pow(0.75, Math.max(0, h.link - 1));
-    return (0.04 + 0.012 * Math.min(h.n - 1, 4)) * K.k.uKWidth.v * down;
+    const down = h.fromStaff ? 1 : 0.72 * Math.pow(0.85, Math.max(0, h.link - 1));
+    return (0.04 + 0.012 * Math.min(h.n - 1, 4)) * K.k.uKWidth.v * down * (this.mode === 1 ? 1.25 : 1);
   }
 
   /**
@@ -255,18 +274,26 @@ export class FrostArc implements ArcLook {
   private ferns(h: ArcHop, pts: V3[], g: number, half: number, P: FernPaint): void {
     const d = norm([h.b[0] - h.a[0], h.b[1] - h.a[1], h.b[2] - h.a[2]]), u = levelSide(d);
     const chain = !h.fromStaff, levels = chain ? 1 : 2;
-    const p = clamp01((chain ? 0.3 : 0.55) + 0.12 * (h.carry - 1)) * K.k.uKFerns.v;
-    const lenK = K.k.uKFernLen.v * (chain ? 0.6 : 1) * (1 + 0.12 * Math.min(h.carry - 1, 3));
+    const p = clamp01((chain ? 0.3 : 0.35) + 0.12 * (h.carry - 1)) * K.k.uKFerns.v * (this.mode === 1 ? 1.35 : 1);
+    const lenK = K.k.uKFernLen.v * (chain ? 0.6 : 1) * (1 + 0.12 * Math.min(h.carry - 1, 3)) * (this.mode === 1 ? 1.15 : 1);
+    // the stems at a staff bolt's two sharpest kinks are its hero fronds: longer and bolder, so the frost still reads at
+    // the game camera
+    const turn = (i: number): number => {
+      const a = norm([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]]), b = norm([pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], pts[i + 1][2] - pts[i][2]]);
+      return 1 - (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+    };
+    const sharp = chain ? [] : Array.from({ length: Math.max(0, pts.length - 2) }, (_, k) => k + 1).sort((x, y) => turn(y) - turn(x)).slice(0, 2);
     for (let i = 1; i < pts.length - 1; i++) {
       for (let side = -1; side <= 1; side += 2) {
         const hs = h.seed * 0.73 + i * 11.3 + side * 5.1;
-        if (hash(hs) >= p) continue;
+        if (hash(hs) >= p && !(sharp.includes(i) && side === (hash(h.seed + i) < 0.5 ? -1 : 1))) continue;
+        const hero = sharp.includes(i);
         // a stem swept forward (toward the goblin, sometimes back), a little up or down
         const fwd = hash(hs + 1) < 0.75 ? 1 : -1, th = 0.6 + 0.45 * hash(hs + 2);
         let sd = norm([d[0] * Math.cos(th) * fwd + u[0] * Math.sin(th) * side, d[1] * Math.cos(th) * fwd + (hash(hs + 3) - 0.45) * 0.5, d[2] * Math.cos(th) * fwd + u[2] * Math.sin(th) * side]);
         if (P.flat) sd = norm([sd[0], 0, sd[2]]);
-        const w = levelSide(sd), len = (0.4 + 0.5 * hash(hs + 4)) * lenK;
-        this.fern(pts[i], sd, w, len, levels, hs + 9, g, Math.max(0.016, half * 0.5), P);
+        const w = levelSide(sd), len = (0.4 + 0.5 * hash(hs + 4)) * lenK * (hero ? 1.3 : 1);
+        this.fern(pts[i], sd, w, len, levels, hs + 9, g, Math.max(0.024, half * 0.7) * (hero ? 1.4 : 1), P);
       }
     }
   }
@@ -278,8 +305,10 @@ export class FrostArc implements ArcLook {
     const strike = h.age < lk('hold', 0.14), chainK = (h.fromStaff ? 1 : lk('chain', 0.8)) * (strike ? 0.7 + 0.3 * h.k : 1);
     if (strike) {
       // the strike: dark steel under, a white core in pale cyan over it, ferns growing out
-      B.line(pts, half * 2.2, 0.9 * K.k.uKDark.v, DARK, 0);
-      B.line(pts, half * 1.1, 1.4 * K.k.uKCore.v * chainK, LIGHT, 0, K.k.uKGlow.v);
+      const mode = this.mode;
+      B.line(pts, half * (mode === 2 ? 3.6 : 3.0), 0.9 * K.k.uKDark.v, DARK, 0);
+      // the core: thinner in the vapour (the vapour is the body), the glow wider when the strips are the whole body
+      B.line(pts, half * (mode === 2 ? 1.0 : 1.1), 1.4 * K.k.uKCore.v * chainK, LIGHT, 0, K.k.uKGlow.v * (mode === 1 ? 1.4 : 1));
       this.ferns(h, pts, g, half, { tone: 0, i: 1.3 * chainK, glow: 0.6 * K.k.uKGlow.v, dark: 0.7 * K.k.uKDark.v, flat: false });
       // the burst of frost on the body: small ferns all round the contact, growing as fast
       const hit = surface(h.b, h.a, h.fromStaff ? 0.35 : 0.3), bk = K.k.uKBurst.v * (h.fromStaff ? 1 : 0.6);
@@ -299,35 +328,45 @@ export class FrostArc implements ArcLook {
       }
     } else {
       // after the strike the newest bolt stays as its ghost until the next one strikes (older ghosts: trail())
-      this.ghost(h, pts, half, Math.min(1, h.k / lk('tail', 0.55)) * chainK);
+      this.ghost(h, pts, half, Math.min(1, h.k / lk('tail', 0.55)) * chainK, 1, true);
       this.lights?.add(h.b[0], h.b[1] + 0.2, h.b[2], 0xd8f4ff, 2 * h.k * K.k.uKLight.v * (h.fromStaff ? 1 : 0.5), 4);
     }
   }
 
   /** A bolt's ghost: its path and ferns frozen as a dark steel line with pale frost, at strength gk (0..1). */
-  private ghost(h: ArcHop, pts: V3[], half: number, gk: number): void {
+  private ghost(h: ArcHop, pts: V3[], half: number, gk: number, fernK = 1, newest = false): void {
     gk *= K.k.uKGhostTone.v;
     if (gk <= 0.01) return;
-    this.B.line(pts, half * 1.8, 0.9 * gk, DARK, 0);
-    this.B.line(pts, half * 0.45, 0.5 * gk, LIGHT, 0.6, 0.1);
-    this.ferns(h, pts, 1, half, { tone: 0.3, i: 0.8 * gk, glow: 0.1, dark: 0.6 * gk, flat: false });
+    this.B.line(pts, half * (newest ? 4.0 : 2.3), 0.9 * gk, DARK, 0);
+    // the spine stays easier to follow than its ferns, so the eye keeps the line from staff to target between strikes
+    this.B.line(pts, half * (newest ? 1.4 : 1.15), (newest ? 0.85 : 0.65) * gk, LIGHT, newest ? 0.65 : 0.6, 0.1);
+    this.ferns(h, pts, 1, half, { tone: 0.3, i: 0.8 * gk * fernK, glow: 0.1, dark: 0.6 * gk * fernK, flat: false });
   }
 
   trail(h: ArcHop): void {
     const B = this.B, age = h.age, pts = this.path(h), half = this.half(h), hold = lk('hold', 0.14);
     const chainK = h.fromStaff ? 1 : 0.7;
+    // mode 2: the freezing vapour round the path, there from the strike, thinning after it
+    if (this.mode === 2 && h.fromStaff) {
+      const s = clamp01(age / 0.04) * (age < hold ? 1 : Math.exp(-(age - hold) / K.k.uKVapourLife.v));
+      // the sheath draws back from the bends just after the flash, so the ferns' roots on the ghost show
+      const shrink = 1 - 0.25 * clamp01((age - hold) / 0.12);
+      if (s > 0.01) this.vap.push({ pts, s, r: (0.3 + 0.04 * Math.min(h.carry, 4) + 0.03 * Math.min(h.n - 1, 3)) * shrink });
+      this.floorY = this.heightAt(h.b[0], h.b[2]);
+    }
     // the ghost: the bolt and its ferns, frozen, a dark steel / grey-blue trace fading
     const gl = K.k.uKGhost.v;
     if (age >= hold && age < hold + gl) {
       const f = 1 - (age - hold) / gl;
-      this.ghost(h, pts, half, f * f * chainK);
+      // an older bolt's ferns fade faster than its spine, so the newest ferns are the ones that read
+      this.ghost(h, pts, half, f * f * chainK, 0.5);
     }
     // the mist: hangs a moment, then sinks and spreads as it thins
     const ml = K.k.uKMistLife.v;
     if (age < ml && K.k.uKMist.v > 0) {
       const q = age / ml, sinkT = Math.max(0, age - 0.25), sink = K.k.uKSink.v * 0.55 * (1 - Math.exp(-sinkT / 0.9));
-      const a = clamp01(age / 0.1) * (1 - q) * (1 - q * 0.4) * K.k.uKMist.v * (0.22 + 0.05 * Math.min(h.carry, 4)) * chainK;
-      const wd = (0.22 + 0.05 * Math.min(h.carry, 4) + 0.3 * K.k.uKSink.v * (1 - Math.exp(-age / 0.8))) * (h.fromStaff ? 1 : 0.7);
+      const a = clamp01(age / 0.06) * (1 - q) * (1 - q * 0.4) * K.k.uKMist.v * (0.62 + 0.08 * Math.min(h.carry, 4)) * chainK;
+      const wd = 1.4 * (0.22 + 0.05 * Math.min(h.carry, 4) + 0.3 * K.k.uKSink.v * (1 - Math.exp(-age / 0.8))) * (h.fromStaff ? 1 : 0.7);
       const mp = pts.map((p, i) => {
         const fl = this.heightAt(p[0], p[2]) + 0.15;
         // each stretch sinks at its own pace, so the veil sags unevenly
@@ -335,6 +374,9 @@ export class FrostArc implements ArcLook {
         return [p[0], Math.max(fl, p[1] - s), p[2]] as V3;
       });
       this.M.line(mp, wd, a, MIST, q * 0.6);
+      // a pocket of cold air round the body it hit, settling to its feet as it thins
+      const b = h.b, fl = this.heightAt(b[0], b[2]) + 0.2, pk: V3 = [b[0], Math.max(fl, b[1] - sink * 0.8), b[2]];
+      this.M.seg(pk, pk, (0.42 + 0.06 * Math.min(h.carry, 4) + 0.25 * (1 - Math.exp(-age / 0.6))) * (h.fromStaff ? 1 : 0.8), a * 1.1, MIST, q * 0.6);
       // snow powder: a few motes falling slowly out of the veil, swaying
       const motes = Math.round((2 + 1.5 * Math.min(h.carry, 4)) * K.k.uKPowder.v * (h.fromStaff ? 1 : 0.5));
       for (let j = 0; j < motes; j++) {
@@ -371,23 +413,84 @@ export class FrostArc implements ArcLook {
       B.line(fp, half * 0.7, 1.0, LIGHT, 0, 0.8);
       B.seg(foot, foot, 0.07, 1.2, LIGHT, 0, 1);
     }
-    // the veins: grow out from the foot with the strike, hold, then fade unevenly
-    const g = clamp01(age / (K.k.uKGrow.v * 1.6)), q = age / vl, f = q < 0.35 ? 1 : 1 - (q - 0.35) / 0.65;
+    // the veins: a frost front spreading out from the foot (fast, then slowing), holding, then melting unevenly
+    // the frost front creeps out over about half a second, nearly evenly, so the eye can follow it from the contact
+    const gx = clamp01(age / (K.k.uKGrow.v * 5.5)), g = gx * (1.3 - 0.3 * gx), q = age / vl, f = q < 0.3 ? 1 : 1 - (q - 0.3) / 0.7;
     const hot = clamp01(1 - age / 0.35);
     const floorY = (x: number, z: number): number => this.heightAt(x, z) + 0.025;
-    const m = 3 + Math.floor(hash(hs + 6) * 2) + (h.n >= 3 ? 1 : 0), runes = 1 + 0.1 * Math.min(h.carry - 1, 3);
+    // a few veins, all running away from the bolt in a fan swept forward (frost creeping from where the fork landed),
+    // never a full ring (that reads as a stamped snowflake)
+    const base = Math.atan2(u[2] * side * 0.8 + d[2] * 0.6, u[0] * side * 0.8 + d[0] * 0.6);
+    const m = 1 + (hash(hs + 6) < 0.6 ? 1 : 0) + (h.n >= 3 ? 1 : 0), runes = 1 + 0.12 * Math.min(h.carry - 1, 3);
+    // a broken patch of frozen paving round the contact, spreading with the front
+    const pr = (0.22 + 0.18 * Math.min(h.n - 1, 3) * 0.5) * g, pa = Math.cos(base), pb = Math.sin(base);
+    for (let k = 0; k < 3; k++) {
+      const off = (k - 1) * pr * 0.7, c: V3 = [foot[0] + pa * off + pb * (hash(hs + k) - 0.5) * pr * 0.5, 0, foot[2] + pb * off - pa * (hash(hs + k + 3) - 0.5) * pr * 0.5];
+      c[1] = floorY(c[0], c[2]);
+      this.F.seg(c, c, pr * (0.8 + 0.4 * hash(hs + k + 7)), 0.8 * f, MIST + FLAT, 0.5);
+    }
     for (let j = 0; j < m; j++) {
-      const vs = hs + j * 23.1, th = (j / m) * Math.PI * 2 + hash(vs) * 1.1;
-      const vd: V3 = [Math.cos(th), 0, Math.sin(th)], vw = levelSide(vd), len = (0.55 + 0.6 * hash(vs + 1)) * runes;
-      const fk = f * (0.75 + 0.25 * hash(vs + 2));
-      // the film under it: a grey-blue rime, wide and soft
-      this.fern(foot, vd, vw, len, 1, vs + 3, g, 0.07, { tone: 1, i: 0.4 * fk, glow: 0, dark: 0, flat: true, floorY, film: true });
-      // white veins over it, a little glow while fresh
-      this.fern(foot, vd, vw, len, 2, vs + 3, g, 0.016, { tone: 0.15, i: 0.85 * fk, glow: 0.4 * hot, dark: 0.35 * fk * K.k.uKDark.v, flat: true, floorY });
+      const vs = hs + j * 23.1, th = base + (j - (m - 1) / 2) * 0.95 + (hash(vs) - 0.5) * 0.6;
+      // the first is the runner, long and bold enough to follow out from under the mist
+      this.vein(foot, th, (0.85 + 0.65 * hash(vs + 1)) * runes * (j === 0 ? 1.5 : 1), 2, vs + 3, g, j === 0 ? 0.032 : 0.02, f, hot, floorY);
     }
   }
 
-  end(): void { for (const b of [this.F, this.M, this.B]) b.end(); }
-  reset(): void { for (const b of [this.F, this.M, this.B]) { b.begin(); b.end(); } }
-  dispose(): void { for (const b of [this.F, this.M, this.B]) b.dispose(); }
+  /**
+   * One frost vein on the floor: a wandering stem from p heading `th` (radians, level), `len` long, side veins forking
+   * off it for `levels` more levels. `g` (0..1) is how far the frost front has spread along it, `f` (1..0) its life:
+   * each piece melts on its own, the tips first. A grey-blue film under a white vein with a steel edge.
+   */
+  private vein(p: V3, th: number, len: number, levels: number, seed: number, g: number, half: number, f: number, hot: number, floorY: (x: number, z: number) => number): void {
+    if (g <= 0 || len < 0.05 || f <= 0) return;
+    const pieces = levels >= 2 ? 6 : 4, step = len / pieces, gl = len * g;
+    let x = p[0], z = p[2], a = th;
+    const pts: V3[] = [[x, floorY(x, z), z]], dirs: number[] = [];
+    for (let i = 1; i <= pieces; i++) {
+      a += (hash(seed + i * 3.7) - 0.5) * 0.75; dirs.push(a);
+      x += Math.cos(a) * step; z += Math.sin(a) * step; pts.push([x, floorY(x, z), z]);
+    }
+    const dk = K.k.uKDark.v;
+    for (let i = 0; i < pieces; i++) {
+      const s0 = i / pieces;
+      if (s0 * len >= gl) break;
+      const fr = Math.min(1, (gl - s0 * len) / step), p0 = pts[i], p1 = pts[i + 1];
+      const q: V3 = [p0[0] + (p1[0] - p0[0]) * fr, p0[1] + (p1[1] - p0[1]) * fr, p0[2] + (p1[2] - p0[2]) * fr];
+      const fk = clamp01((f - 0.3 * hash(seed + i * 5.3) - 0.25 * s0) / 0.45), hw = half * (1 - 0.55 * s0);
+      // the rime film: a ragged frosted band (the mist's texture, lying flat), and a steel edge right under the vein
+      // (the film is at the root; the fine veins run out over bare stone)
+      this.F.seg(p0, q, (0.03 + hw * 6) * (1.4 - 0.8 * s0), fk * (levels === 2 ? 0.75 : 0.35) * (1 - 0.6 * s0), MIST + FLAT, 0.35);
+      this.F.seg(p0, q, hw * 2.2, 0.45 * fk * dk, DARK + FLAT, 0);
+      // the white vein over both, in the film's layer so the settling mist veils it: frosted paving, not a lit crack
+      this.F.seg(p0, q, hw, 0.35 * fk, LIGHT + FLAT, 0.2, 0.08 + 0.2 * hot);
+      // feathery barbs off the vein, alternating and swept forward (frost on glass, not a glowing crack)
+      const dx = (p1[0] - p0[0]) / step, dz = (p1[2] - p0[2]) / step;
+      for (let k = 0; k < 3; k++) {
+        const s1 = (k + 0.5) / 3;
+        if (s1 > fr) break;
+        if (hash(seed + i * 4.3 + k * 1.7) < 0.33) continue;
+        const sd = (k + i) % 2 === 0 ? 1 : -1, bl = (0.06 + 0.08 * hash(seed + i * 9.1 + k)) * (1 - 0.4 * s0);
+        const at: V3 = [p0[0] + (p1[0] - p0[0]) * s1, p0[1] + (p1[1] - p0[1]) * s1, p0[2] + (p1[2] - p0[2]) * s1];
+        const bx = dx * 0.6 - dz * sd * 0.8, bz = dz * 0.6 + dx * sd * 0.8, tip: V3 = [at[0] + bx * bl, 0, at[2] + bz * bl];
+        tip[1] = floorY(tip[0], tip[2]);
+        this.F.seg(at, tip, hw * 0.6, 0.35 * fk, LIGHT + FLAT, 0.2, 0.05);
+      }
+    }
+    if (levels <= 0) return;
+    // side veins: forking off alternately, angled forward, shorter toward the tip
+    const m = 2 + Math.floor(hash(seed + 5) * 2) + (levels >= 2 ? 1 : 0);
+    for (let j = 0; j < m; j++) {
+      const s = 0.12 + 0.75 * (j + 0.5 * hash(seed + j * 2.3)) / m;
+      if (gl <= s * len) break;
+      const i = Math.min(pieces - 1, Math.floor(s * pieces)), r = s * pieces - i, p0 = pts[i], p1 = pts[i + 1];
+      const at: V3 = [p0[0] + (p1[0] - p0[0]) * r, p0[1] + (p1[1] - p0[1]) * r, p0[2] + (p1[2] - p0[2]) * r];
+      const sd = (j + Math.floor(hash(seed + 1) * 2)) % 2 === 0 ? 1 : -1, bth = dirs[i] + sd * (0.55 + 0.45 * hash(seed + j * 4.1));
+      const bl = len * (0.3 + 0.25 * hash(seed + j * 6.7)) * (1 - 0.45 * s);
+      this.vein(at, bth, bl, levels - 1, seed * 1.37 + j * 19.1 + 3, clamp01((gl - s * len) / Math.max(0.01, bl * 1.6)), half * 0.65, f, hot, floorY);
+    }
+  }
+
+  end(): void { for (const b of [this.F, this.M, this.B]) b.end(); this.V.set(this.mode === 2 ? this.vap : [], this.uT.value, this.floorY + 0.02, K.k.uKVapour.v); }
+  reset(): void { for (const b of [this.F, this.M, this.B]) { b.begin(); b.end(); } this.V.set([], 0, 0, 1); }
+  dispose(): void { for (const b of [this.F, this.M, this.B]) b.dispose(); this.V.dispose(); }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees } from './core.mjs';
+import { buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
 
 const worktrees = parseWorktrees([
   'worktree C:/Code/toy', 'HEAD a', 'branch refs/heads/main', '',
@@ -21,6 +21,24 @@ test('a fresh server is its own kind and keeps its worktree path', () => {
   assert.equal(main.kind, 'fresh');
   assert.equal(main.worktree, 'main');
   assert.equal(main.deleted, false);
+});
+
+test('a studio server: started here keeps its worktree; npm run studio is still ours', () => {
+  const procs = new Map([
+    P(40, 99, 'node.exe', String.raw`"node" C:\Code\toy\tools\servers\studio.mjs C:\Code\toy\.claude\worktrees\fire 5199`, 'e'),
+    P(41, 99, 'node.exe', String.raw`"node" scripts/fx-sheet.mjs --serve --open`, 'e'),
+    P(42, 99, 'node.exe', String.raw`"node" scripts/fx-sheet.mjs fire,fire --t 0.5`, 'e'),
+  ]);
+  const listen = [{ addr: '::1', port: 5199, pid: 40 }, { addr: '::1', port: 5200, pid: 41 }, { addr: '::1', port: 5201, pid: 42 }];
+  const rows = buildRows({ listen, established: [], procs, worktrees });
+  assert.equal(rows.length, 2); // a batch run's own short-lived server is not listed
+  const [ours, npm] = rows;
+  assert.equal(ours.kind, 'studio');
+  assert.equal(ours.worktree, 'fire');
+  assert.equal(npm.kind, 'studio');
+  assert.equal(npm.project, true);
+  assert.equal(urlFor('studio', 5199), 'http://localhost:5199/cast3d.html?studio=1');
+  assert.equal(urlFor('dev', 5187), 'http://localhost:5187/');
 });
 
 test('status paths: plain, renamed, quoted, untracked', () => {

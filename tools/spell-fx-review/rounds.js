@@ -1602,4 +1602,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about it',
   },
+  {
+    id: 'combo-9',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'Arches, combo-9',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'Fire leading, Lightning lesser: arches, in proportion to the runes',
+    lead: `You on combo-8: “It's better, though it needs more polish for sure. I think conceptually the balance between elements in the spell should feel like it roughly matches the rune, though in a 50/50 split it's ok that one side dominates a bit.” So: a Codex concept sheet of the live wire at three balances, then polishing judged by fresh Codex judges on frames 1/30 s apart at the game camera, with a goblin that doesn’t die so the fire keeps its body. Still Knobs › 3d.beam.mix = 1 (the default).`,
+    items: [
+      { id: 'concept', title: 'The concept: polished takes on top, one take at three balances below', text: `Bottom row, left to right: four Fire to one Lightning, two to one, even. Its bolts are longer and branching, bowing out from the flame with strike points on the floor, and the Lightning grows clearly from one balance to the next.`, img: ['beam-fire-lightning-2.jpg'] },
+      { id: 'arches', title: 'The build: runs of arches along the flame', text: `What the judges drove it to. Hops hugging the flame read as “an attached lower rail”, and a glow round the jet as “a continuous parallel luminous rail”, so the structure changed: each strike is an arch that leaves the flame, bows well out above or below it and lands back on it 1.2 to 2.5 units along, sharply kinked, with forks off its crown and sometimes a leap to the floor with a strike point. Each run is three arches struck one after another toward the target (the travel), each flashing and fading where it is. How many runs follows the runes, Lightning’s over Fire’s, so an even split has twice what two to one has. Clips: two to one close, even close, then both at the game camera.`, vid: ['cb9-fl-21-close.mp4', 'cb9-fl-11-close.mp4', 'cb9-fl-21-far.mp4', 'cb9-fl-11-far.mp4'], note: `Codex judge on the step before this one’s last tuning: two to one weak (“Lightning reads as an occasional accent, well short of roughly one third”; Fire first, travel and game camera pass narrowly), even ok (balance fails: “Fire still dominates by substantially more than the permitted slight lead”). I then added more bolts at once, sharper kinks and brighter cores, its three asks. My read: two to one is about right to my eye; even could carry more.`, ask: 'Build from it?' },
+      { id: 'balance', title: 'Is the balance right?', text: `Your rule asks for about a third Lightning at two to one, and nearly half at an even split. The judge thinks it’s short at both.`, ask: 'The amount of Lightning', choices: [['less', 'Less'], ['right', 'About right'], ['more', 'More']] },
+    ],
+    general: 'Anything else about it',
+  },
 ];

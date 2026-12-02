@@ -25,6 +25,7 @@ import { FX_U } from './stage';
 
 const K = knobUniforms('3d.beam.water', {
   uKSlugs: [0, { min: 0, max: 1, step: 1, help: "1: combo-5's runner-up structure, the slugs, in place of the breaking jet" }],
+  uKLaunch: [1, { min: 0, max: 1, step: 0.1, help: "the launch's moment: 0 the combo-5 start (a thin throat growing); 1 a fat first gush and a burst at the staff" }],
 });
 
 /** How fast the water's front travels out (u/s), as the Fire beam's: it lands about a fifth of a second in. */
@@ -123,16 +124,21 @@ vec2 water(vec3 q) {
     bu = clamp(bu + 0.3 * ev, 0.0, 1.0);
     float R0 = uW * mix(0.32, 1.05, pow(s, 0.75)) * (1.0 + 0.25 * ev);
     // the launch: a taut thin throat behind a ragged white head that mushrooms as it flies
-    R0 *= mix(0.45, 1.0, smoothstep(0.0, 0.15, uAge));
-    head = smoothstep(uFront - 0.5, uFront - 0.05, x) * (1.0 - step(uLen - 0.05, uFront));
-    R0 *= 1.0 + 0.6 * head;
+    // (the user on combo-5: "launch has no moment") uKLaunch: no thin start, and the first gush a fat white slug
+    R0 *= mix(0.45, 1.0, max(smoothstep(0.0, 0.15, uAge), uKLaunch));
+    head = smoothstep(uFront - 0.5 - 0.5 * uKLaunch, uFront - 0.05, x) * (1.0 - step(uLen - 0.05, uFront));
+    // (the swell a bell just behind the front, so the gush has a rounded nose and not a flat disc cut off by the mask)
+    float bulge = exp(-pow((x - (uFront - 0.75)) / 0.42, 2.0)) * (1.0 - step(uLen - 0.05, uFront));
+    R0 *= 1.0 + mix(0.6 * head, 1.4 * bulge, uKLaunch);
     float sw = vnoise3(vec3((x - uClock * uV * 0.9) * 0.9, (q.z < 0.0 ? -7.3 : 7.3), uClock * 1.7));
     am *= mix(1.0, smoothstep(uFront + 0.05 + 0.2 * sw, uFront - 0.15, x), head > 0.0 ? 1.0 : 0.0);
     R = R0 * (1.0 + (sw - 0.5) * mix(0.15, 0.7, bu)) * (1.0 - 0.25 * hitZ);
     rr = length(vec2(dy / 0.8, q.z));   // a little flatter than round, so it isn't a tube from the side
     body = 1.0 - rr / R;
     // the kick: a white puff at the staff in the first moment, pressure breaking free
-    float kick = (1.0 - length(vec3(x, dy, q.z)) / 0.25) * (1.0 - smoothstep(0.0, 0.1, uAge));
+    // (uKLaunch: bigger, blown outward from the staff, lasting a little longer)
+    float kickR = mix(0.25, 0.3 + 3.0 * min(max(uAge, 0.0), 0.12), uKLaunch);
+    float kick = (1.0 - length(vec3(x - 0.6 * uKLaunch * kickR, dy, q.z)) / kickR) * (1.0 - smoothstep(0.0, 0.1 + 0.08 * uKLaunch, uAge));
     if (kick > 0.0 && kick > body) { body = kick; head = 1.0; }
     // the glint: broken racing dashes of white on the throat's upper side (Water's answer to Fire's white-hot core)
     if (dy > 0.0 && q.z < -0.1 * R && q.z > -0.4 * R && s < 0.6)
@@ -177,7 +183,7 @@ vec2 water(vec3 q) {
   else n = mix(fbm3(pc), fbm3(pe), (radial - 0.45) / 0.2);
   float tear = mix(0.5, 1.6, smoothstep(0.4, 1.1, radial)) + 1.2 * hitZ + 0.8 * step(body, splash);
   // the breaking jet tears with its breakup: glassy at the hands, chunks and holes far out, churning in the head
-  if (isJ > 0.5) tear = mix(0.25, 1.8, bu) * mix(0.6, 1.3, smoothstep(0.4, 1.1, radial)) + 1.2 * hitZ + 0.8 * step(body, splash) + 1.5 * head + 3.0 * uAfterS + 1.2 * smoothstep(6.0, 9.5, x);
+  if (isJ > 0.5) tear = mix(0.25, 1.8, bu) * mix(0.6, 1.3, smoothstep(0.4, 1.1, radial)) + 1.2 * hitZ + 0.8 * step(body, splash) + (1.5 + 1.3 * uKLaunch) * head + 3.0 * uAfterS + 1.2 * smoothstep(6.0, 9.5, x);
   float d = base + (n - 0.5) * tear;
   // spray: high-frequency flecks in a shell outside the surface, racing with the edges (the breaking jet: further out
   // and denser where it has broken up, so torn beads sit beside the far half, not the throat)
@@ -349,20 +355,21 @@ Particle particle(float k, float age, float ts) {
  * kicking on; after it, a little torn spray always breaking off round the staff while the jet runs.
  */
 const NOZZLE = streamMotion(/* glsl */ `${PART_HEAD}
-uniform float uFoamK;
+uniform float uFoamK, uKLaunch;
 Particle particle(float k, float age, float ts) {
   float burst = step(ts, 0.12);
+  float bk = 1.0 + 0.8 * uKLaunch * burst;   // (the launch's moment: a harder, bigger burst)
   if (burst < 0.5 && rnd(k, 21.0) > 0.06) return P0();
   vec4 A = aimAt(uTime - ts);
   float tt = age * uLife;
   float an = A.z + (rnd(k, 22.0) * 2.0 - 1.0) * mix(0.25, 0.4, burst), el = (rnd(k, 23.0) - 0.35) * mix(0.6, 0.9, burst);
-  float v = mix(1.0 + 1.5 * rnd(k, 24.0), 3.0 + 5.0 * rnd(k, 24.0), burst);
+  float v = mix(1.0 + 1.5 * rnd(k, 24.0), 3.0 + 5.0 * rnd(k, 24.0), burst) * bk;
   vec3 pos = beamPt(A, uLev.x + 0.05) + vec3(cos(an), el, sin(an)) * v * tt - vec3(0.0, 5.0 * tt * tt, 0.0);
   if (pos.y < uLev.z + 0.02) return P0();
   Particle p = P0(); p.alive = true;
   p.pos = pos;
   if (uFoamK > 0.5) {
-    p.size = mix(0.08, 0.13, burst) * (0.7 + 0.8 * age);
+    p.size = mix(0.08, 0.13, burst) * (0.7 + 0.8 * age) * (1.0 + 0.3 * uKLaunch * burst);
     p.rot = (rnd(k, 25.0) - 0.5) * 3.0;
     p.col = vec4(age, 1.0, 0.0, 1.0);
     p.data = vec4(rnd(k, 26.0), rnd(k, 27.0), 0.0, 0.0);
@@ -454,8 +461,8 @@ class WaterParts implements BeamParts {
     this.group.add(this.vol);
     this.foam = batch(SPLASH_FOAM, LOOK_FOAM, RATE.foam(5), RATE.foamLife, 5, 1);
     this.drops = batch(SPLASH_DROPS, LOOK_DROP, RATE.drops(5), RATE.dropsLife, 5, 2);
-    this.nozFoam = batch(NOZZLE, LOOK_FOAM, RATE.nozzle, RATE.nozzleLife, 5, 3, { uFoamK: { value: 1 } });
-    this.nozDrops = batch(NOZZLE, LOOK_DROP, RATE.nozzle, RATE.nozzleLife, 5, 4, { uFoamK: { value: 0 } });
+    this.nozFoam = batch(NOZZLE, LOOK_FOAM, RATE.nozzle, RATE.nozzleLife, 5, 3, { ...K.u, uFoamK: { value: 1 } });
+    this.nozDrops = batch(NOZZLE, LOOK_DROP, RATE.nozzle, RATE.nozzleLife, 5, 4, { ...K.u, uFoamK: { value: 0 } });
   }
 
   update(f: BeamFrame): void {

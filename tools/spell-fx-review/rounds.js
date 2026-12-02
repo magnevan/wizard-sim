@@ -1556,4 +1556,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about this beam, or about how the judge reads it',
   },
+  {
+    id: 'combo-6',
+    group: 'Combinations',
+    topic: 'Beams',
+    tab: 'Fixes, combo-6',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'Beams, combo-6: your notes on combo-5 built',
+    lead: `Your combo-5 answers kept all four beams. This round builds the two notes you agreed needed work, the Cold haze and the Water launch, and asks one question about Steam. The clips are larger than combo-5’s: “close” is about twice as near as the game camera, “far” is the game camera.`,
+    items: [
+      { id: 'cold', title: 'Cold: the haze no longer spawns above the beam', text: `You: “the haze ‘spawns’ above the ray that looks unnatural.” The cause was the vapour itself: the noise that tears the jet’s edge was also making detached blobs of steel-blue vapour up to twice the jet’s radius out, mostly showing above it, popping in and out as the noise streamed. Now the noise only erodes past the jet’s edge, so the torn edge stays attached and nothing appears away from it. Nothing else changed. Before: combo-5’s final clip.`, vid: ['cb6-cold-close.mp4', 'cb6-cold-far.mp4', 'cb5-cold-final.mp4'], ask: 'Build from it?' },
+      { id: 'water', title: 'Water: a launch with a moment', text: `You agreed with the judge that the launch had no moment. Before, nothing showed for the first 0.05 s and the jet came out at under half its width, a trickle that grew. Now there’s a burst at the staff from the first frame, and the first gush leads out as a fat, torn mushroom of white water that lands on the goblin; then the jet settles to its combo-5 look. It’s one setting, Knobs › 3d.beam.water.launch (0 is combo-5, 1 the new launch). Clips: close after, close before, game camera after.`, vid: ['cb6-water-close.mp4', 'cb6-water-close-before.mp4', 'cb6-water-far.mp4'], ask: 'Build from it?' },
+      { id: 'steam', title: 'Steam: m1 or the final?', text: `You on m1: “I do like this one quite a lot, I probably would've picked over m2. The speed is convincing to me.” The final (r4) grew from m2: the narrow core, the fork round the goblin, the puffs lifting off. m1 is still in the game behind Knobs › 3d.beam.steam.mode = 1, but as the raw first candidate: none of the refinement rounds touched it (no fork at the hit, and the judge failed its staff end: “the jet gathers width immediately, leaving little sense of pressure”). If you pick m1, I’d make it the default and bring the fork and a stronger start over to it.`, vid: ['cb5-steam-m1.mp4', 'cb5-steam-final.mp4'], ask: 'Which should the Steam beam build from?', choices: [['m1', 'm1, with the fork added'], ['final', 'The final (r4)'], ['mix', 'Something of each (say which)']] },
+    ],
+    general: 'Anything else about the beams',
+  },
 ];

@@ -6,16 +6,14 @@
  * never glowing; one continuous translucent sheet, dense blue middle, streaks along the flow, torn white breakup and
  * beads on its edges; the core faster than the edges; splashes thrown back from what it hits.
  *
- * The user on combo-4 (a shaded tube in the line strip): "center looks too much like an aqua rod". So combo-5 starts
- * from three different structures (record: docs/reference/spell-critiques/2026-12-01-codex-beam-water-2.md), chosen by
- * the knob `3d.beam.water.cand`:
- * - 0, the sheet: the approved spray's sheet (water-sheet.ts) narrowed into a held jet, drawn in the line strip:
- *   translucent, its patterns carried with the water, holes and torn edges, foam clumps, spray flecks off its sides.
- * - 1, the hose: a ray-marched volume of water (beam-fire.ts's technique) whose surface ripples and surges, with a
- *   white caustic network racing over it, torn white water at its surface, the core faster than the edges.
- * - 2, the slugs: Arcane's surges made visible: slugs of water racing down a thin continuous stream, each with a
- *   foaming front, bursting into spray where they land.
- * All three share the particles (beads and spray torn off the sides, the splash at the hit, the nozzle) and the wet floor.
+ * The user on combo-4 (a shaded tube in the line strip): "center looks too much like an aqua rod". Combo-5 (record:
+ * docs/reference/spell-critiques/2026-12-01-codex-beam-water-2.md) tried a sheet in the line strip, a ray-marched hose
+ * and "the slugs", then settled on the breaking jet: a ray-marched volume (beam-fire.ts's technique) that widens and
+ * tears as it travels, from a glassy throat at the staff to a ragged, half-white plume at the target, each edge its own
+ * travelling swell, a teal middle, white glint dashes on the throat, a hollow white crown at the hit. The runner-up,
+ * the slugs (slugs of water racing down a thin stream, each with a foaming front), stays behind the knob
+ * `3d.beam.water.slugs`, off by default. Both share the particles (beads and spray torn off the sides, the splash at the
+ * hit, the nozzle) and the wet floor.
  */
 import * as THREE from 'three';
 import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
@@ -26,7 +24,7 @@ import { ParticleBatch, premulMaterial, streamMotion } from './particles';
 import { FX_U } from './stage';
 
 const K = knobUniforms('3d.beam.water', {
-  uKCand: [1, { min: 0, max: 2, step: 1, help: 'structure: 0 the sheet (strip), 1 the hose (volume), 2 the slugs (volume)' }],
+  uKSlugs: [0, { min: 0, max: 1, step: 1, help: "1: combo-5's runner-up structure, the slugs, in place of the breaking jet" }],
 });
 
 /** How fast the water's front travels out (u/s), as the Fire beam's: it lands about a fifth of a second in. */
@@ -36,64 +34,12 @@ const flowV = (n: number) => 14 + 1.5 * n;
 /** The jet's radius (u) at n runes: the Fire beam's. */
 const widthW = (n: number) => 0.2 + 0.025 * n;
 
-// ---- candidate 0: the sheet, in the line strip ----------------------------------------------------------------------
+// ---- the line: empty (the jet is the volume below) ---------------------------------------------------------------------
 
 const LINE = /* glsl */ `${LINE_HEAD}
-uniform float uKCand, uWHit, uWFront, uWAfterS, uWW, uWV;
-vec4 look(float along, float across, float len) {
-  if (uKCand > 0.5) return vec4(0.0);
-  float V = uWV, side = abs(across), sg = across < 0.0 ? -1.0 : 1.0;
-  // every pattern is carried with the water: the core at full speed, the edges slower
-  float e = along - uClock * V, eE = along - uClock * V * 0.72;
-  // the surges: a swell racing down the jet every 2 u (more than twice a frame's travel, so it never strobes backward)
-  float sph = fract((along - uClock * V * 0.95) / 2.0);
-  float surge = smoothstep(0.55, 0.85, sph) * (1.0 - smoothstep(0.85, 1.0, sph)) * smoothstep(0.4, 1.0, along);
-  float hitZ = smoothstep(len - 0.5, len + 0.05, along) * uWHit;
-  // the width: a narrow throat at the staff, the edges wobbling on their own (each side its own noise), opening at the hit
-  float wob = vnoise3(vec3(eE * 1.7, sg * 5.0, uClock * 2.5));
-  float hw = uWW * mix(0.45, 1.0, smoothstep(0.0, 0.7, along)) * (1.0 + 0.28 * (wob - 0.5) + 0.3 * surge + 0.8 * hitZ);
-  float v = across / hw, av = abs(v);
-  // on from the staff to its travelling front; after a release the back flies on out at the water's speed
-  float front = smoothstep(uWFront + 0.15, uWFront - 0.1, along);
-  float back = smoothstep(uWAfterS * V - 0.1, uWAfterS * V + 0.4, along) * (1.0 - smoothstep(0.25, 0.45, uWAfterS));
-  float ends = smoothstep(-0.05, 0.12, along) * front * back * smoothstep(len + 0.35, len + 0.05, along);
-  if (ends <= 0.001 || av > 1.9) return vec4(0.0);
-  float f1 = vnoise3(vec3(e * 1.3, v * 2.2, 1.0)), f2 = vnoise3(vec3(e * 3.2, v * 5.0, 7.0));
-  float flow = 0.65 * f1 + 0.35 * f2;
-  vec3 c = vec3(0.0); float a = 0.0;
-  if (av < 1.0) {
-    float thick = 1.0 - v * v;
-    // a translucent body: pale aqua at the sides, teal toward the middle, a deep blue core near the staff
-    c = mix(vec3(0.36, 0.76, 0.88), vec3(0.06, 0.45, 0.6), smoothstep(0.1, 0.9, thick) * (0.6 + 0.5 * flow));
-    c = mix(c, vec3(0.02, 0.24, 0.5), exp(-v * v * 6.0) * 0.55 * (1.0 - smoothstep(0.5, 3.0, along)));
-    // the concept's caustic network: ridged noise carried with the water, white lines with clear gaps
-    float rq = fbm3(vec3(e * 2.2, across * 6.0, uClock * 0.7));
-    float net = smoothstep(0.9, 0.97, 1.0 - abs(rq * 2.0 - 1.0));
-    // foam clumps, more at the edges, on the surges and at the hit
-    float clump = vnoise3(vec3(eE * 2.6, v * 3.0 + f1, 13.0)) * 0.6 + vnoise3(vec3(eE * 6.0, v * 7.0, 17.0)) * 0.4;
-    float foamAmt = 0.25 + 0.35 * smoothstep(0.5, 1.0, av) + 0.35 * surge + 0.6 * hitZ;
-    float foam = smoothstep(1.0 - foamAmt, 1.08 - foamAmt, clump);
-    c = mix(c, vec3(0.92, 0.98, 1.0), clamp(foam + net * 0.7, 0.0, 1.0));
-    float alpha = mix(0.4, 0.88, smoothstep(0.0, 0.7, thick));
-    alpha = mix(alpha, 0.95, foam);
-    // holes where the floor shows through, more toward the edges, moving with the water
-    float hole = vnoise3(vec3(eE * 3.5, v * 4.0, uClock * 1.5 + 83.0));
-    float holeAmt = 0.15 + 0.35 * smoothstep(0.3, 1.0, av);
-    alpha *= smoothstep(holeAmt - 0.05, holeAmt + 0.1, hole + foam * 0.4);
-    // torn sides
-    alpha *= 1.0 - smoothstep(0.62 + 0.3 * f1, 1.0, av);
-    c *= alpha; a = alpha;
-  }
-  // spray flecks torn off the sides, racing along with the edges
-  float fn = vnoise3(vec3(eE * 5.0, side * 12.0 - uClock * 4.0, uClock * 3.0 + sg * 3.0));
-  float out1 = smoothstep(0.85, 1.0, av) * (1.0 - smoothstep(1.4 + 0.3 * hitZ, 1.85, av));
-  float fleck = smoothstep(0.72 - 0.1 * (hitZ + surge), 0.84, fn) * out1;
-  c += vec3(0.92, 0.98, 1.0) * fleck * 0.85 * (1.0 - a);
-  a += fleck * 0.85 * (1.0 - a);
-  return vec4(c, a) * ends;
-}`;
+vec4 look(float along, float across, float len) { return vec4(0.0); }`;
 
-// ---- candidates 1 and 2: the volume -----------------------------------------------------------------------------------
+// ---- the volume -------------------------------------------------------------------------------------------------------
 
 const VOL_STEPS = 30;
 
@@ -123,26 +69,24 @@ uniform float uLen, uClock, uAge, uOn, uAfterS, uHit, uW, uV, uFront, uIgn, uFlo
 in vec3 vWorld;
 out vec4 fxColor;
 bool behindSurface = false;
+float gThroat = 0.0;   // the breaking jet: how much of this pixel is its glassy throat (kept see-through)
 // on from the staff to the travelling front; once released the back flies on out at the water's speed
 float alongMask(float x) {
   float m = smoothstep(-0.05, 0.1, x) * smoothstep(uFront + 0.2, uFront - 0.05, x);
   float cut = uAfterS * uV;
   return m * smoothstep(cut - 0.05, cut + 0.35, x) * (1.0 - smoothstep(0.25, 0.45, uAfterS));
 }
-// the surges (Arcane's pulses): 0..1 at x, one every 2 u racing at 0.95 of the flow
-float surgeAt(float x) {
-  float ph = fract((x - uClock * uV * 0.95) / 2.0);
-  return smoothstep(0.5, 0.85, ph) * (1.0 - smoothstep(0.85, 1.0, ph));
-}
 // the splash where it hits: gL is the near edge of the body's collision circle (its centre about 0.47 u past it). The
 // water smashes on the body's front and is thrown back toward the caster, up and round both flanks.
 float splashField(vec3 q, float land) {
-  vec3 h = q - vec3(uLen, 0.0, 0.0);
+  vec3 h = q - vec3(uLen + 0.12, 0.0, 0.0);
   float az = abs(h.z);
   // a sheet thrown back and up off the contact, wider as it goes back
   float back = clamp(-h.x, 0.0, 0.7);
   vec3 sp = vec3((h.x + 0.12) / (0.34 + 0.12 * land), (h.y - 0.1 - 0.5 * back) / (0.3 + 0.3 * back + 0.15 * land), az / (0.25 + 0.4 * back + 0.12 * land));
-  float fan = (1.0 - length(sp)) * 1.2;
+  // the breaking jet: a hollow crown thrown back and up, dense in a shell and open in the middle, so the body shows through
+  float lsp = length(sp);
+  float fan = uKSlugs < 0.5 ?min(1.0 - lsp, (lsp - 0.45) * 1.4) * 2.4 : (1.0 - lsp) * 1.2;
   // water wrapping round both flanks of the body and climbing them
   vec3 a0 = vec3(-0.02, 0.05, 0.12), b0 = vec3(0.42, 0.3, 0.5);
   vec3 p = vec3(h.x, h.y, az), ab = b0 - a0;
@@ -154,7 +98,7 @@ float splashField(vec3 q, float land) {
 vec2 water(vec3 q) {
   float x = q.x, am = alongMask(x);
   // what's in the air after a release falls
-  float dy = q.y + 3.0 * uAfterS * uAfterS;
+  float dy = q.y + mix(7.0, 3.0, step(0.5, uKSlugs)) * uAfterS * uAfterS;
   vec2 c = vec2(dy, q.z);
   float rr = length(c), ang = atan(c.x, c.y);
   float hitZ = smoothstep(uLen - 0.6, uLen, x) * uHit;
@@ -163,55 +107,95 @@ vec2 water(vec3 q) {
   float land = 0.0;
   { float fe = fract((uLen - uClock * uV * 0.95) / 2.0); land = smoothstep(0.55, 0.85, fe) * (1.0 - smoothstep(0.85, 1.0, fe)); }
   float body, R;
-  float surge = surgeAt(x) * smoothstep(0.3, 1.0, x);
-  if (uKCand < 1.5) {
-    // the hose: a column whose surface ripples and surges, narrow at the staff
-    R = uW * mix(0.45, 1.0, smoothstep(0.0, 0.7, x));
-    float rip = vnoise3(vec3((x - uClock * uV * 0.8) * 2.2, ang * 1.3, uClock * 3.0));
-    R *= 1.0 + 0.3 * (rip - 0.5) + 0.28 * surge + 0.35 * hitZ;
+  float surge = 0.0;
+  float isJ = 1.0 - step(0.5, uKSlugs), bu = 0.0, head = 0.0, glint = 0.0;
+  if (isJ > 0.5) {
+    // the breaking jet: one jet that widens and tears as it travels, from a glassy throat at the staff to a ragged,
+    // half-white plume at the target (a real jet's breakup); each side its own slow travelling swell, so the two edges
+    // are never parallel; Arcane's surges as irregular tearing events, not round bodies
+    // (fully broken up by about 6 u, so a long beam with nothing to hit doesn't stretch into a thin even line)
+    float s = clamp(x / clamp(uLen, 4.0, 6.0), 0.0, 1.0);
+    bu = smoothstep(0.1, 0.85, s);
+    float trv = (x - uClock * uV * 0.95) / 3.5;
+    float hs = fxH3(vec3(floor(trv), 5.0, 11.0)), lx = (fract(trv) - 0.8) * 3.5;   // u from the event's front
+    float ev = step(0.4, hs) * smoothstep(-0.7, -0.1, lx) * (1.0 - smoothstep(0.1, 0.35, lx)) * smoothstep(0.3, 1.0, x);
+    surge = ev;
+    bu = clamp(bu + 0.3 * ev, 0.0, 1.0);
+    float R0 = uW * mix(0.32, 1.05, pow(s, 0.75)) * (1.0 + 0.25 * ev);
+    // the launch: a taut thin throat behind a ragged white head that mushrooms as it flies
+    R0 *= mix(0.45, 1.0, smoothstep(0.0, 0.15, uAge));
+    head = smoothstep(uFront - 0.5, uFront - 0.05, x) * (1.0 - step(uLen - 0.05, uFront));
+    R0 *= 1.0 + 0.6 * head;
+    float sw = vnoise3(vec3((x - uClock * uV * 0.9) * 0.9, (q.z < 0.0 ? -7.3 : 7.3), uClock * 1.7));
+    am *= mix(1.0, smoothstep(uFront + 0.05 + 0.2 * sw, uFront - 0.15, x), head > 0.0 ? 1.0 : 0.0);
+    R = R0 * (1.0 + (sw - 0.5) * mix(0.15, 0.7, bu)) * (1.0 - 0.25 * hitZ);
+    rr = length(vec2(dy / 0.8, q.z));   // a little flatter than round, so it isn't a tube from the side
     body = 1.0 - rr / R;
+    // the kick: a white puff at the staff in the first moment, pressure breaking free
+    float kick = (1.0 - length(vec3(x, dy, q.z)) / 0.25) * (1.0 - smoothstep(0.0, 0.1, uAge));
+    if (kick > 0.0 && kick > body) { body = kick; head = 1.0; }
+    // the glint: broken racing dashes of white on the throat's upper side (Water's answer to Fire's white-hot core)
+    if (dy > 0.0 && q.z < -0.1 * R && q.z > -0.4 * R && s < 0.6)
+      glint = step(0.55, vnoise3(vec3((x - uClock * uV * 1.25) * 0.6, 3.0, 0.0))) * (1.0 - smoothstep(0.4, 0.6, s));
   } else {
     // the slugs: a thin continuous stream with slugs of water racing down it, each a fat blunt-fronted body tapering
     // back into the stream, with a foaming collar at its front
     float Rs = uW * mix(0.35, 0.5, smoothstep(0.0, 0.7, x));
-    float ph = fract((x - uClock * uV) / 2.2), lx = (ph - 0.62) * 2.2;   // u from the slug's middle (its front at +0.45)
-    float slugOn = step(0.12, fxH3(vec3(floor((x - uClock * uV) / 2.2), 3.0, 7.0))) * smoothstep(0.2, 0.9, x);
-    float prof = lx > 0.0 ? sqrt(max(0.0, 1.0 - pow(lx / 0.45, 2.0))) : exp(-lx * lx / 0.25);
-    R = max(Rs, uW * 1.15 * prof * slugOn) * (1.0 + 0.3 * hitZ);
+    float travel = (x - uClock * uV) / 2.2;
+    float ph = fract(travel), lx = (ph - 0.62) * 2.2;   // u from the slug's middle (its front at +0.45)
+    float hs = fxH3(vec3(floor(travel), 3.0, 7.0));
+    float slugOn = step(0.12, hs) * smoothstep(0.2, 0.9, x);
+    // each slug its own size and tail length, so they don't read as beads on a line
+    float amp = mix(0.7, 1.15, fract(hs * 7.31)), tail = mix(0.18, 0.6, fract(hs * 13.7));
+    float prof = lx > 0.0 ? sqrt(max(0.0, 1.0 - pow(lx / 0.45, 2.0))) : exp(-lx * lx / tail);
+    R = max(Rs, uW * amp * prof * slugOn) * (1.0 + 0.3 * hitZ);
     float rip = vnoise3(vec3((x - uClock * uV) * 3.0, ang * 1.3, uClock * 3.0));
     R *= 1.0 + 0.22 * (rip - 0.5);
     body = 1.0 - rr / R;
     surge = slugOn * smoothstep(0.15, 0.4, lx) * (1.0 - smoothstep(0.42, 0.5, lx));   // the foaming front
   }
   body = body * 1.3 - (1.0 - am) * 3.0 - 4.0 * (1.0 - feed);
+  // the breaking jet: once released it thins into falling torn clumps instead of sliding away whole; with nothing to
+  // hit, past its breakup length it falls apart into spray rather than running on as an even band
+  if (isJ > 0.5) body -= 2.0 * uAfterS + 0.9 * smoothstep(6.0, 9.5, x) * (1.0 - uHit);
   float splash = splashField(q, land);
   float base = max(body, splash);
   // spray torn off the surface: a shell just outside it
   if (base < -0.8) return vec2(0.0);
   float radial = clamp(rr / max(R, 1e-3), 0.0, 2.0);
   // the noise carried with the water: the core faster than the edges (two frames, blended across the middle)
-  vec3 pc = vec3((x - uClock * uV * 1.15) * 1.6, dy * 6.0, q.z * 6.0);
-  vec3 pe = vec3((x - uClock * uV * 0.75) * 2.2, dy * 6.0, q.z * 6.0);
+  // (the breaking jet: streaks along the flow, about 1 u long, so they never strobe at 20 u/s)
+  float ka = mix(0.9, 1.0, isJ), ke = mix(1.2, 1.0, isJ), kc = mix(6.0, 7.0, isJ);
+  vec3 pc = vec3((x - uClock * uV * 1.15) * ka, dy * kc, q.z * kc);
+  vec3 pe = vec3((x - uClock * uV * mix(0.75, 0.7, isJ)) * ke, dy * kc, q.z * kc);
   float n;
   if (splash > body) {
-    vec3 h = q - vec3(uLen, 0.0, 0.0);
+    vec3 h = q - vec3(uLen + 0.12, 0.0, 0.0);
     n = fbm3(vec3(h.x * 5.0 + uClock * 6.0, h.y * 5.0 - uClock * 7.0, h.z * 5.0 + sign(h.z) * uClock * 5.0));
   } else if (radial < 0.45) n = fbm3(pc);
   else if (radial > 0.65) n = fbm3(pe);
   else n = mix(fbm3(pc), fbm3(pe), (radial - 0.45) / 0.2);
   float tear = mix(0.5, 1.6, smoothstep(0.4, 1.1, radial)) + 1.2 * hitZ + 0.8 * step(body, splash);
+  // the breaking jet tears with its breakup: glassy at the hands, chunks and holes far out, churning in the head
+  if (isJ > 0.5) tear = mix(0.25, 1.8, bu) * mix(0.6, 1.3, smoothstep(0.4, 1.1, radial)) + 1.2 * hitZ + 0.8 * step(body, splash) + 1.5 * head + 3.0 * uAfterS + 1.2 * smoothstep(6.0, 9.5, x);
   float d = base + (n - 0.5) * tear;
-  // spray: high-frequency flecks in a shell outside the surface, racing with the edges
-  float shell = smoothstep(-0.8, -0.15, body) * (1.0 - smoothstep(0.0, 0.1, body)) * am * feed;
+  // spray: high-frequency flecks in a shell outside the surface, racing with the edges (the breaking jet: further out
+  // and denser where it has broken up, so torn beads sit beside the far half, not the throat)
+  float shell = smoothstep(-0.8 - 0.8 * bu, -0.15, body) * (1.0 - smoothstep(0.0, 0.1, body)) * am * feed;
   float fl = vnoise3(vec3((x - uClock * uV * 0.8) * 6.0, dy * 13.0, q.z * 13.0 + uClock * 2.0));
-  float spray = smoothstep(0.74 - 0.12 * surge - 0.15 * hitZ, 0.86, fl) * shell;
+  float spray = isJ > 0.5 ? smoothstep(0.80 - 0.14 * bu - 0.12 * surge - 0.15 * hitZ, 0.9, fl) * shell
+                          : smoothstep(0.74 - 0.12 * surge - 0.15 * hitZ, 0.86, fl) * shell;
   if (d <= 0.0 && spray <= 0.0) return vec2(0.0);
   // white where the surface breaks: near the surface where the noise is high, on the surges' fronts, at the hit
   float surf = 1.0 - smoothstep(0.0, 0.35, d);
   // the concept's caustic network: the ridges of the same noise, white lines with clear gaps on the surface
-  float net = smoothstep(0.88, 0.96, 1.0 - abs(n * 2.0 - 1.0)) * surf;
-  float foam = clamp(surf * smoothstep(0.58, 0.75, n) * (0.5 + 0.6 * smoothstep(0.5, 1.0, radial)) + 0.75 * net + 0.8 * surge * surf + 0.7 * hitZ * surf, 0.0, 1.0);
-  if (splash > body) foam = max(foam, 0.55 + 0.45 * smoothstep(0.4, 0.7, n));
+  float net = smoothstep(0.88, 0.96, 1.0 - abs(n * 2.0 - 1.0)) * surf * (1.0 - 0.5 * bu);
+  float brokenSurge = surge * smoothstep(0.48, 0.68, n);
+  float foam = clamp(surf * smoothstep(0.58, 0.75, n) * (0.5 + 0.6 * smoothstep(0.5, 1.0, radial)) + 0.9 * net + 0.6 * brokenSurge * surf + 0.45 * hitZ * surf, 0.0, 1.0);
+  // the breaking jet: the far part half white torn water running into the splash; the head and the kick white; the glint
+  if (isJ > 0.5) foam = clamp(max(foam + 0.55 * bu * smoothstep(0.5, 0.7, n) * smoothstep(0.35, 0.85, radial) + head * smoothstep(0.35, 0.6, n) + 0.7 * surge * surf * smoothstep(0.4, 0.6, n), 0.9 * glint), 0.0, 1.0);
+  gThroat = max(gThroat, isJ * (1.0 - smoothstep(0.2, 0.4, bu)) * (1.0 - foam));
+  if (splash > body) foam = max(foam, 0.35 + 0.45 * smoothstep(0.4, 0.7, n));
   if (d <= 0.0) return vec2(spray * 1.2, 1.0);
   return vec2(max(d, spray * 1.2), max(foam, step(d, spray * 1.2)));
 }
@@ -236,6 +220,7 @@ void main() {
   float t = tIn + dt * fxH3(vec3(gl_FragCoord.xy, 7.0 + floor(fract(uClock * 7.0) * 8.0)));
   vec3 col = vec3(0.0); float acc = 0.0, depth = 0.0;
   vec3 pale = vec3(0.4, 0.8, 0.9), teal = vec3(0.04, 0.42, 0.56), deep = vec3(0.01, 0.2, 0.36), white = vec3(0.93, 0.99, 1.02);
+  if (uKSlugs < 0.5) { pale = vec3(0.5, 0.86, 0.9); teal = vec3(0.05, 0.43, 0.54); deep = vec3(0.02, 0.22, 0.33); }
   for (int i = 0; i < ${VOL_STEPS}; i++) {
     vec3 q = lro + lrd * t;
     behindSurface = t > sceneT;
@@ -244,8 +229,8 @@ void main() {
       if (w.x > 0.0) {
         // water absorbs: the further into it, the deeper the teal; foam scatters white and is opaque
         float a = 1.0 - exp(-w.x * mix(9.0, 22.0, w.y) * dt);
-        depth += w.x * dt * (1.0 - w.y);
-        vec3 c = mix(pale, teal, smoothstep(0.0, 0.12, depth));
+        depth += w.x * dt * (1.0 - w.y) * (uKSlugs < 0.5 ? 2.0 : 1.0);
+        vec3 c = mix(pale, teal, smoothstep(0.0, 0.08, depth));
         c = mix(c, deep, smoothstep(0.1, 0.3, depth));
         c = mix(c, white, w.y);
         col += (1.0 - acc) * a * c;
@@ -255,7 +240,7 @@ void main() {
     }
     t += dt;
   }
-  float cap = mix(1.0, 0.5, bodyPx);
+  float cap = min(mix(1.0, uKSlugs < 0.5 ? 0.35 : 0.5, bodyPx), mix(1.0, 0.8, gThroat));
   if (acc > cap) { col *= cap / acc; acc = cap; }
   if (acc < 0.004) discard;
   fxColor = vec4(col, acc);
@@ -268,14 +253,15 @@ const WET = /* glsl */ `
 uniform float uWet, uClock, uWetHit;
 vec4 look(float along, float across, float len) {
   float n = vnoise3(vec3(along * 1.8, across * 3.0, 1.7)) * 0.6 + vnoise3(vec3(along * 5.0, across * 7.0, 4.1)) * 0.4;
-  float w = 0.26 + 0.1 * vnoise3(vec3(along * 0.9, 2.0, 5.0));
+  // widening with the jet, so it backs up its fan shape
+  float w = 0.12 + 0.3 * clamp(along / max(len, 4.0), 0.0, 1.0) + 0.08 * vnoise3(vec3(along * 0.9, 2.0, 5.0));
   float band = exp(-across * across / (w * w)) * smoothstep(0.1, 0.6, along) * smoothstep(len + 0.6, len - 0.2, along);
   float dl = along - len, pool = uWetHit * exp(-(dl * dl * 1.2 + across * across) / 0.45);
   float wetShape = (band * 0.8 + pool * 1.3) * (0.35 + 1.0 * n);
   float m = smoothstep(0.3 + (1.0 - uWet) * 0.7, 0.42 + (1.0 - uWet) * 0.7, wetShape);
   float glint = smoothstep(0.72, 0.84, vnoise3(vec3(along * 9.0, across * 9.0, 2.0))) * m;
-  float a = m * 0.4;
-  return vec4(vec3(0.2, 0.17, 0.13) * a + vec3(0.28, 0.38, 0.4) * glint * 0.28 * a, a);
+  float a = m * 0.45;
+  return vec4(vec3(0.16, 0.17, 0.16) * a + vec3(0.28, 0.38, 0.4) * glint * 0.28 * a, a);
 }`;
 
 // ---- particles ------------------------------------------------------------------------------------------------------
@@ -290,7 +276,7 @@ Particle particle(float k, float age, float ts) {
   vec4 A = aimAt(uTime - ts);
   float L = abs(A.w) - uLev.x;
   if (L < 0.6) return P0();
-  float d0 = 0.3 + rnd(k, 1.0) * (L - 0.3);
+  float d0 = 0.3 + sqrt(rnd(k, 1.0)) * (L - 0.3);   // more toward the far part, where the jet breaks up
   if (ts * ${FRONT_V}.0 < d0) return P0();   // the water hasn't got there yet
   float tt = age * uLife, sd = rnd(k, 2.0) < 0.5 ? -1.0 : 1.0;
   vec2 dir = vec2(cos(A.z), sin(A.z)), nn = vec2(-dir.y, dir.x) * sd;
@@ -326,7 +312,7 @@ Particle particle(float k, float age, float ts) {
   float an = 3.14159265 + (rnd(k, 1.0) * 2.0 - 1.0) * 1.2;
   vec2 dir = d * cos(an) + nn * sin(an);
   float sp = (1.0 + 1.8 * rnd(k, 2.0)) * (0.85 + 0.05 * uN), up = 1.6 + 2.6 * rnd(k, 3.0);
-  vec3 pos = beamPt(A, A.w + 0.05) + vec3(nn.x, 0.0, nn.y) * (rnd(k, 4.0) * 2.0 - 1.0) * 0.35 + vec3(0.0, (rnd(k, 5.0) - 0.3) * 0.35, 0.0)
+  vec3 pos = beamPt(A, A.w + 0.15) + vec3(nn.x, 0.0, nn.y) * (rnd(k, 4.0) * 2.0 - 1.0) * 0.35 + vec3(0.0, (rnd(k, 5.0) - 0.3) * 0.35, 0.0)
            + vec3(dir.x * sp, up, dir.y * sp) * tt - vec3(0.0, 5.0 * tt * tt, 0.0);
   if (pos.y < uLev.z + 0.02) return P0();
   Particle p = P0(); p.alive = true;
@@ -348,7 +334,7 @@ Particle particle(float k, float age, float ts) {
   float an = 3.14159265 + (rnd(k, 11.0) * 2.0 - 1.0) * 2.0;
   vec2 dir = d * cos(an) + nn * sin(an);
   float sp = (2.0 + 3.2 * rnd(k, 12.0)) * (0.85 + 0.06 * uN), up = 1.2 + 3.0 * rnd(k, 13.0);
-  vec3 pos = beamPt(A, A.w + 0.05) + vec3(nn.x, 0.0, nn.y) * (rnd(k, 14.0) * 2.0 - 1.0) * 0.25 + vec3(dir.x * sp, up, dir.y * sp) * tt - vec3(0.0, 8.0 * tt * tt, 0.0);
+  vec3 pos = beamPt(A, A.w + 0.15) + vec3(nn.x, 0.0, nn.y) * (rnd(k, 14.0) * 2.0 - 1.0) * 0.25 + vec3(dir.x * sp, up, dir.y * sp) * tt - vec3(0.0, 8.0 * tt * tt, 0.0);
   if (pos.y < uLev.z + 0.02) return P0();
   Particle p = P0(); p.alive = true;
   p.pos = pos;
@@ -419,7 +405,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 
 /** Water's layers: births a second at n runes and life (s). */
 const RATE = {
-  foam: (n: number) => 22 + 4 * n, foamLife: 0.45,
+  foam: (n: number) => 14 + 3 * n, foamLife: 0.45,
   drops: (n: number) => 90 + 15 * n, dropsLife: 0.55,
   nozzle: 200, nozzleLife: 0.35,
   shedDrops: (n: number) => 110 + 15 * n, shedFoam: (n: number) => 40 + 6 * n, shedLife: 0.3,
@@ -436,9 +422,6 @@ class WaterParts implements BeamParts {
   private wet: GroundStrip;
   private W = { uWet: { value: 0 }, uWetHit: { value: 0 }, uClock: { value: 0 } };
   private S = { uFlowV: { value: 18 }, uJetW: { value: 0.27 } };
-  /** The line's own uniforms (not in the shared L), hooked onto this look's line material. */
-  private LW = { uWHit: { value: 0 }, uWFront: { value: 0 }, uWAfterS: { value: 0 }, uWW: { value: 0.27 }, uWV: { value: 18 } };
-  private hooked = false;
   private vol: THREE.Mesh;
   private volMat: THREE.ShaderMaterial;
   private V: Record<string, THREE.IUniform>;
@@ -481,15 +464,7 @@ class WaterParts implements BeamParts {
     // the water's front travels out behind the sim's line (which reaches in 0.1 s), so the launch reads as water thrown
     const front = Math.min(f.len, Math.max(0, f.age) * FRONT_V), arrive = f.len / FRONT_V, landed = front >= f.len - 1e-3;
     const hit = f.hit && landed ? Math.min(1, f.hitOn * 1.5 + f.after) : 0;
-    // the line (candidate 0): hand it our uniforms; it's a sibling mesh the host built just before these parts
-    if (!this.hooked) {
-      const line = this.group.parent?.getObjectByName('arcane.water.line') as THREE.Mesh | undefined;
-      const mat = line?.material as THREE.ShaderMaterial | undefined;
-      if (mat?.uniforms) { Object.assign(mat.uniforms, this.LW, K.u); mat.needsUpdate = true; this.hooked = true; }
-    }
-    const LW = this.LW;
-    LW.uWHit.value = hit; LW.uWFront.value = f.after > 0 ? f.len : front; LW.uWAfterS.value = afterS; LW.uWW.value = w; LW.uWV.value = flow;
-    // the volume (candidates 1 and 2)
+    // the volume
     const dir = (V.uDir.value as THREE.Vector3).subVectors(f.b, f.a);
     if (dir.lengthSq() > 1e-8) dir.y = 0;
     if (dir.lengthSq() > 1e-8) dir.normalize(); else dir.set(1, 0, 0);
@@ -502,7 +477,7 @@ class WaterParts implements BeamParts {
     V.uFront.value = f.after > 0 ? f.len : front;
     V.uIgn.value = f.hit && landed ? f.age - arrive : -1;
     V.uHit.value = hit;
-    this.vol.visible = K.k.uKCand.v > 0.5 && f.len > 0.01 && afterS < 0.5;
+    this.vol.visible = f.len > 0.01 && afterS < 0.5;
     // the particles (kept running after the release: streamMotion rebuilds birth times from the rate, so dropping it
     // would erase the living particles; uEnd stops new births)
     this.S.uFlowV.value = flow; this.S.uJetW.value = w;

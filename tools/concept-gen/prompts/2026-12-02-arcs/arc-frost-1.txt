@@ -1,0 +1,25 @@
+Generate one image with your image generation tool, then save it as arc-frost-1.png in the current directory. Reply with just the file name.
+
+Four images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Lightning arc: a held spell that leaps from the staff to the nearest goblin and chains on to the next ones. Jagged white bolts in a pale lavender glow of ionised air; bolts never move once struck, they flash and fade, and new ones strike about four times a second in slightly different paths.
+2. Our approved Fire beam (for comparison only, not used here).
+3. Our approved Cold beam: a held beam of freezing vapour, white to pale cyan to steel blue, swells of frost mist travelling along it.
+4. Our approved Lightning beam carrying a little Cold: a straight white-violet rail with Cold's vapour as a sheath round it.
+
+This spell is the FROST ARC: Lightning's arc carrying Cold. The rule in this game: the carried element sets the look and the carrier gives the shape. So it must read first as COLD, in the SHAPE and RHYTHM of the lightning arc: a jagged path that leaps from the staff to a goblin and jumps on from goblin to goblin, struck in place, flashing and re-striking, never a smooth straight beam. Lightning may lend parts (its jagged path, its flash-and-fade beat, forks) but its violet should stay small.
+
+Cold in this game: white and pale cyan to a deep steel blue, a dark steel line for contrast on the pale floor; snow powder, a ragged mist veil, a grey-blue rime with white veins; thin glassy frost teeth. Cold is not Ice: no big clear crystals or shards flying.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the held arc hitting one goblin:
+1. A frost bolt: a jagged white-cyan bolt whose path freezes the air as it strikes, leaving a trail of snow powder and mist that hangs and sinks after the flash.
+2. Rime lightning: the bolt as fern-like frost branching out from its jagged path, like frost spreading across a window, struck in a flash and fading to a grey-blue ghost.
+3. Your own idea for cold in the shape of lightning.
+
+Bottom row, the look you think works best:
+4. The chain: the arc leaping from the first goblin to the second and third, each jump a shorter, thinner frost bolt.
+5. The hit on a body: a goblin caught by the arc, frosted and stiff with shock, frost veins struck on the floor where forks landed.
+6. The aftermath, half a second after the wizard stops: what hangs in the air and on the floor.
+
+Paint with restraint: readable shapes, Cold's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

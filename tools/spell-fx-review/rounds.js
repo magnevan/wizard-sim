@@ -1679,4 +1679,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Ice on bodies (after this, Ice’s card, then Ice’s pass closes)',
   },
+  {
+    id: 'combo-12',
+    group: 'Combinations',
+    topic: 'Arcs',
+    tab: 'concepts',
+    el: 'neutral',
+    date: '2026-12-02',
+    title: 'The arcs: Lightning’s held arc carrying Fire or Cold',
+    lead: 'The last channels. Lightning’s own Force (no Arcane) can carry Fire (the rules call it the Flame arc) or Cold (the Frost arc); Water cancels Lightning, Earth and Ice take the form over, Life makes the Chain heal. By your rule the carried element sets the look and the carrier gives the shape, so these must read as Fire and as Cold first, in the arc’s shape and rhythm: a jagged path leaping staff to goblin and on down the chain, struck in place and re-struck about four times a second, never a smooth jet. Today both draw as plain stand-ins. Each sheet: three looks for the held arc on top, then the chain, the hit and the aftermath in the look Codex liked best. I’m building my picks while you look.',
+    items: [
+      { id: 'flame', title: 'Flame arc (Lightning + Fire)', text: '1 a white-hot plasma arc spraying molten sparks; 2 a bolt made of flame, tongues flaring off its kinks, the old path a dim red afterimage; 3 a bolt with flame spikes thrown off its kinks. Bottom row in 2: the chain as thinner flame hops, forks cracking the floor into ember-lit scorch, and the aftermath a few glowing crack lines and a thread of smoke. I’m building 2 with the bottom row, made from Fire’s own burning gas and embers on Lightning’s bolts and beat; violet only in the flash where it strikes.', img: ['arc-flame-1.jpg'], ask: 'Right pick?' },
+      { id: 'frost', title: 'Frost arc (Lightning + Cold)', text: '1 a white-cyan bolt leaving mist and snow powder that hang and sink; 2 rime lightning, fern-like frost branching off the jagged path and fading to a dark steel ghost; 3 a dark steel bolt edged with frost teeth. Bottom row: the chain, frost veins struck on the floor, a body frosted, the mist sinking after. I’m building 2 (the fern branches are what keeps it from reading as pale Lightning) with 1’s mist as its trail and the bottom row’s floor veins as rime.', img: ['arc-frost-1.jpg'], ask: 'Right pick?' },
+    ],
+    general: 'Anything else about the arcs',
+  },
 ];

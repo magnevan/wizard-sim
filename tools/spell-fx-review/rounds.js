@@ -1780,4 +1780,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else',
   },
+  {
+    id: 'combo-18',
+    group: 'Combinations',
+    topic: 'Missiles',
+    tab: 'blast',
+    el: 'neutral',
+    date: '2026-12-03',
+    title: 'The blast: the full hit at the impact, damage further out, the element alone furthest, grown by the charge',
+    lead: 'You: “a much larger blast on a 5 rune ball, particularly fully charged. Maybe radius should be 3 tiered. Full impact/damage / Reduced damage & effect / Just element effect”, the rings a rule and not a drawing, with a visible outer border, not necessarily sharp, and “enemies shouldn’t be affected if it clearly doesn’t look like they should be”. The rule: the rock’s full hit within 0.5 u + 0.25 u an Earth rune; 0.4 of the damage and status a ring further (0.6 u + 0.35 u a carried rune); the status alone out to 0.6 u a carried rune further; all of it times 0.6 on a quick throw, 1 fully charged, the outer rings a little on along the flight. Five runes fully charged: 0.75, 2.75 and 5.15 u (the single splash was 2.3 u). The looks: one blast thinning out from the impact, its soft edge drawn on the outer ring. Both judged “ok”.',
+    items: [
+      { id: 'fireball', title: 'Fireball', text: 'A dense blast at the impact, one sheet of heat thinning to the edge, streaks and licks of flame and embers dying at the outer ring, light and shake growing with it. Open: some flame cards read as petals; at the far camera the five-rune blast lacks awe; the impact itself is weaker than take 2’s.', vid: [['cb18-fb-2-tap.mp4', '2 runes: Earth + Fire, quick throw, into the goblins'], ['cb18-fb-5-tap.mp4', '5 runes: Earth + 4 Fire, quick throw, into the goblins'], ['cb18-fb-2-force.mp4', '2 runes: Earth + Fire, fully charged: through the goblins, bursting where its flight ends'], ['cb18-fb-5-force.mp4', '5 runes: Earth + 4 Fire, fully charged: through the goblins, bursting where its flight ends'], ['cb18-fb-5-force-miss.mp4', '5 runes: Earth + 4 Fire, fully charged, no enemies, far camera']], ask: 'Closer?' },
+      { id: 'frost', title: 'Frost boulder', text: 'A billowing burst, the wash on ahead, haze out to the edge, frost on the ground heaviest in the middle with a broken edge at the outer ring, chunks thrown low, a bluer white. Open: still too white; the chunks read as popcorn; the far-camera blast lacks awe; the floor frost crackles.', vid: [['cb18-fz-2-tap.mp4', '2 runes: Earth + Cold, quick throw, into the goblins'], ['cb18-fz-5-tap.mp4', '5 runes: Earth + 4 Cold, quick throw, into the goblins'], ['cb18-fz-2-force.mp4', '2 runes: Earth + Cold, fully charged: through the goblins, bursting where its flight ends'], ['cb18-fz-5-force.mp4', '5 runes: Earth + 4 Cold, fully charged: through the goblins, bursting where its flight ends'], ['cb18-fz-5-force-miss.mp4', '5 runes: Earth + 4 Cold, fully charged, no enemies, far camera']], ask: 'Closer?' },
+      { id: 'pierce', title: 'A full charge pierces, so its blast lands behind the enemies', text: 'Fully charged, the rock goes through the bodies in its way (a rule from before) and bursts where its flight ends, about 15–28 u on: in the clips its big blast lands on empty ground behind the goblins. That works against a big blast for a full charge. Options: (a) a carried rock no longer pierces: a full charge bursts on the first body it hits, the biggest blast where you aimed (plain Earth keeps the pierce); (b) it pierces and bursts on each body it goes through, smaller each time; (c) as now: pierce for the line, the blast at the end of the flight, which you aim long. I’d pick (a).', ask: 'Which?' },
+    ],
+    general: 'Anything else',
+  },
 ];

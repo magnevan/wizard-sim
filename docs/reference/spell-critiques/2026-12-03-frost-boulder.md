@@ -310,3 +310,94 @@ Judge, verbatim:
   3. **The trail at 5 runes on a short throw** is still a wide band from staff to ball (strip5); it tapers only over a long flight (fly5). A tail that tapers within the distance flown would be shorter on long throws: the user's "longer" and "the classic tail" pull against each other at 25 u/s.
   4. The warm glow on the floor ahead of the ball before it lands is not this look's (it has no light in flight); likely the lab's.
 - **Clips** (view 14, 3 s): `game/shots/fx/fz2-2-hit.mp4`, `fz2-5-hit.mp4` (on the goblins), `fz2-2-miss.mp4`, `fz2-5-miss.mp4` (empty floor, to the end of the range).
+
+## Take 3 (three rings, 2026-12-03)
+
+The user's words, the sim's rings, the correction to one blast with a truthful outer border, the checklist and the evidence's names are as in the [Fireball's take 3](2026-12-02-fireball.md#take-3-three-rings-2026-12-03) (here `fzJ<round>-*`, the knob `3d.missile.frost.rings`). Item 8 here: Cold as material (packed snow and powder with blue-grey shading; the standing complaints: the wash "a little flat and white", a flat opaque disc, and a burst of chunks weaker than the draft's). The take-2 open items stood: the wash a flat opaque white disc, the chunk burst weak.
+
+### Round 1
+Changed: mode 3's hit volume holds the three zones blended into one: a dense burst of powder over r1 on the end, gone in a quarter second; the wash over r2 (centred 0.3 on) with a modest body, so the noise tears real thin parts in it, thinning smoothly outward (no edge of its own), its crest a low bank, no more than about 0.6 opaque; a thinner, lower haze over r3 racing out faster all round, its edge steep on r3, no more than about 0.35 opaque, the two met with a smooth max; rime on the floor over r3 behind the outer front (faint, patchy, crystalline lines, densest in a band at the edge, fading over two seconds); flakes over the whole of r3; more and bigger chunks; a white flash on r1 then a cold light over r3; the shake scaled by r3.
+
+Judge, verbatim:
+
+> Grade: ok. The sizes are right and the outer border is in the right place, but the splash reads as a flat, even ground disc stamped on the floor, not one blast that is dense at the centre and thins outward.
+>
+> 1. One continuous blast: **fail.** There are no ring steps between zones, which is good. But from t = 0.7 on (tap5, force5, force5-26) the frost disc is about equally bright everywhere, and its edge is slightly brighter than its middle. The dense centre lasts only about t = 0.3–0.4 (the chunk pile and white cone). After that nothing thins outward.
+> 2. Outer border at r3: **pass.** In tap5-rings at t = 0.7–1.2 and force5-26-rings at t = 0.9–1.4, the edge of the frost sits on the largest circle, just inside or right at it. It is readable as a pale, crackled edge. It is a fairly crisp line rather than a soft fade, though.
+> 3. Truth on bodies: **pass (mostly).** In tap5 all four goblins stand inside the frost by t = 0.7, which is correct. In tap2 the small disc covers G1 and fades near G2 and G3; I can't tell which side of the line G3 falls at this scale. In the force throws the goblins are untouched and the splash is far past them, which is correct.
+> 4. Washes forward: **partly.** The disc is shifted forward of the end point, and force5 at t = 1.4 has streaks along the flight line. Still, the shape is a symmetric ellipse that reads as a round stamp, not a wash with a leading edge.
+> 5. Huge on a 5-rune full charge: **partly.** In force5 view 14 at t = 0.9 the disc fills about half the frame, so the size is there. But it is a faint ground decal with a small handful of snow chunks and almost no airborne powder or height. At view 26 (t = 0.9–1.4) it reads as a large pale puddle, not awe.
+> 6. Quick 2-rune throw stays modest: **pass.** In tap2 at t = 0.7–1.2 the disc is small and goes away quietly.
+> 7. Nothing got worse than PREV: **pass, with one doubt.** The flight and tail match PREV or are better, and the opaque white blob is gone. The impact burst is about as weak as before: a few snowballs at force t = 0.75–0.9, and a small pile at tap5 t = 0.3–0.4.
+> 8. Cold as material: **partly.** It is no longer an opaque white disc, and the crackle reads as rime. But it is almost pure white with no blue-grey shading. There is no powder or haze drifting thin at the edge, and the impact chunks still don't read as a strong burst of packed snow.
+>
+> **Does it match what the user described? Partly.** The outer border is there and truthful, and nobody is wrongly caught. But it is not "much larger blast ... full impact, reduced, just element": there is no visible falloff from a heavy centre to a light element-only fringe, and the edge is the brightest part.
+>
+> **Biggest problem:** the splash is an even, flat ground stamp. The centre is no denser than the reach, so the player can't feel full impact versus element-only, and the full charge has no volume.
+>
+> **Changes that would most raise the grade:**
+> 1. Make density follow the zones: heavy packed snow and a bright opaque core within r1/r2, fading through powder to thin rime and haze near r3. Drop the bright rim line, or make it a soft, broken front of drifting powder.
+> 2. Add airborne volume on big splashes: a billowing powder cloud thrown forward along the flight, plus more and larger packed-snow chunks on force5, so it has height and awe at view 26.
+> 3. Give the snow blue-grey shading in the folds and on the rime cracks, and stretch the disc forward into a teardrop or fan with a leading edge, so it reads as a wash rather than a circle.
+
+
+### Round 2
+Changed (round 1's asks): the rime heavier toward the middle and thinning outward, its edge broken by the patches about r3 (no bright band); bluer rime; the wash taller toward the end and on a big splash (a billow with height, lowering outward), up to about 0.78 opaque in the middle; the burst out to r1 or 0.3 r2; the haze shaded a step bluer; more chunks on a big splash.
+
+Judge, verbatim:
+
+> Grade: ok
+>
+> 1. One continuous blast: pass. force5-26 at t=0.9 and 1.4 shows dense powder at the impact thinning to a light rime haze, with no ring steps. tap5 at t=0.4 and 0.7 also shows one sheet. The faint denser streak in the middle at force5 t=1.4 reads as the core, not as a step.
+> 2. Outer border readable and truthful: pass. force5-26-rings at t=0.9 and 1.4: the haze edge sits right on the largest circle on all sides (frame x about 805 to 985), with a soft rime edge. tap5-rings at t=0.4 and 0.7: the frost disc fills the outer circle and stops at it. At t=0.68 to 0.75 it is still growing and well short of the circle, which is fine as a growth phase.
+> 3. Truth on bodies: partly pass. In tap5 all four goblins stand in the rime (t=0.4 to 1.2), which is correct. In tap2 G4 is clearly untouched and G1 and G2 are frosted. G3 (the lower goblin) has white powder around its feet at t=0.4 to 0.7, but it should be just outside the reach. That is borderline and probably acceptable, since the edge is soft. In the force throws nothing frosts the goblins, which is correct.
+> 4. Washes forward: pass. In force5 at t=0.75 and 0.9 the haze reaches well past the end point and the chunks fly forward. In tap5 the disc sits ahead of the impact.
+> 5. A 5-rune full charge feels huge: partly. At view 14 (t=0.9) it fills half the frame and reads as big. At view 26 it is a pale oval, about a goblin group's width across. It is large but flat: no height, no billowing powder cloud, and the chunk burst is a small cluster.
+> 6. A quick 2-rune throw stays modest: pass. tap2 is a small puff at the goblins' feet, and force2 is a small oval.
+> 7. Nothing got worse than PREV: pass, with a caveat. The flight and tail are as good or better. The opaque white disc PREV left behind (5-miss t=0.9 to 1.5) is gone, replaced by translucent rime. The caveat: at force5 t=0.645 to 0.75 the impact shows a curved white curtain with a hard straight bottom edge, which looks like a flat card.
+> 8. Cold as material: partly. The outer rime crackle and thin haze are good (force5 t=1.4 to 2.3). The core and chunks are still near-pure white with almost no blue-grey shading. The chunks look like a clump of popcorn floating above and to the right of the impact (force5 t=0.75 to 0.9) rather than packed snow bursting outward and landing.
+>
+> Does it match what the user described? Partly. It is one blast with a soft, honest outer border that washes forward and scales with runes, which is what the user asked for. But the "a little flat and white" complaint and the weak chunk burst are only half fixed.
+>
+> Single biggest problem: the impact moment. A flat white curtain card plus a small, floating, unshaded clump of chunks gives the fully charged 5-rune blast no punch or volume.
+>
+> Changes that would most raise the grade:
+> 1. Replace the curtain card with a radial burst of packed-snow chunks. Give them blue-grey shaded undersides, throw them outward and forward along the floor, and have them bounce and settle, so the chunks don't hang in mid-air.
+> 2. Add a short-lived, low billowing powder cloud with real height over the inner zone, shaded blue-grey on its lower side, so the view-26 force5 reads as a big event rather than a decal.
+> 3. Tint the wash's core toward cool grey-blue, with white only on the highlights, and pull the G3 side of tap2's soft edge slightly inward so a goblin outside the reach stays clean.
+
+
+### Round 3
+Changed (round 2's asks): the front's crest (the upright white "curtain card") nearly gone; the impact a billow of powder that drops to sit on the floor, swells, rolls on a little and rises as it thins over 0.8 s, bigger with the splash; the chunks thrown out low and hard round the front half, landing and skidding; the haze and burst a step bluer; the rime's edge pulled a little in (its fade from 0.91 to 1.02 of r3).
+
+Judge, verbatim:
+
+> Grade: ok (close to good; the shape and reach are right, the material is still the weak part)
+>
+> 1. One continuous blast: PASS. force5 at t=0.9 (view 14 and 26) has a bright core that thins into crackled rime with no ring steps. tap5 at t=0.4 to 0.7 is one soft field. The chunk cluster sits forward of the core rather than on it, which works.
+> 2. Outer border readable and truthful: PASS. On force5-26-rings at t=0.9 the drawn rime edge ends on the largest circle on both sides, perhaps a hair inside it. By t=1.4 the faint crackle fills right out to it. On tap5-rings at t=0.4 the haze edge lies on r3 on the left and right. The border is soft (a thin crackle and haze edge), but you can read it.
+> 3. Truth on bodies: PASS, mostly. In tap5 all four goblins sit in the frost, which matches all four being caught. In tap2 G4 (far right) stays clean, and the frost hugs G1 and G2. The goblin on the r3 edge gets only a few wisps, so "just outside" versus "just inside" can't be told apart. That is acceptable at that margin. On the force throws the goblins are untouched.
+> 4. Washes forward: PASS. force5 at t=0.68 already spreads well ahead of the ball, and the field at t=0.9 lies mostly past the end point. tap5's field leans toward +x past G4.
+> 5. Five-rune full charge feels huge: PARTIAL. At view 14 (t=0.9) it fills a quarter of the frame and has real weight. At view 26 it is a pale oval about two goblin-group widths across. It is big, but it is not awe. There is no height, no burst moment and no plume above the ground.
+> 6. Quick two-rune throw stays modest: PASS. At tap2 t=0.4 to 0.7 it is a small puff and some wisps around the bodies.
+> 7. Nothing worse than PREV: PASS. Flight and tail are the same or better: force5 at t=0.6 has a long, soft powder tail. The impact chunks are clearer than PREV, where the miss read as an opaque white blob. The flat opaque disc from PREV (fz2-5-miss, t=1.1 to 1.5) is gone.
+> 8. Cold as material: FAIL. Everything is still near-pure white. I see almost no blue-grey shading on the snow chunks, the core smear or the haze, and the core at force5 t=0.9 and t=1.4 is still a flat white wash lying on the floor. The rime crackle helps, but it is white too and reads as faint scratch lines. Powder drifting thin in the air is barely there. The impact chunk burst is better than PREV but still small next to a full-charge blast.
+>
+> Does it match what the user described? Partly. It has the shape the user described: one blast, dense to thin, a soft but honest outer edge, carried forward, and big for 5 runes with little for 2. It does not yet have the look: it stays a white, flat, ground-level wash rather than packed snow with powder and blue-grey frost, and at the game's own camera (view 26) the full charge is not huge.
+>
+> Single biggest problem: the material is flat and white. There is no blue-grey shading or volume, so the user's standing complaint ("a little flat and white") still applies.
+>
+> Changes that would most raise the grade:
+> 1. Shade everything cold. Give the chunks and powder blue-grey undersides and shadowed sides. Tint the outer rime and haze pale blue so the edge reads as frost and not as a white smear.
+> 2. Give the impact height. Add a rising and settling powder plume and a larger, longer-lived burst of packed chunks that scales with runes, so the 5-rune force reads at view 26.
+> 3. Make the rime denser and brighter near the r3 edge (frost feathers, a glint), and make the core a packed-snow mound with relief rather than a flat bright decal.
+
+
+### Where take 3 ends
+- **Kept** (round 3, ok, close to good): one blast, dense to thin, no ring steps; the outer border truthful on r3 (the rime and haze end on the outer circle), soft but readable; the bodies honest; it washes forward; big at five runes, small at two; nothing worse than take 2 (the flat opaque disc is gone).
+- **Open:**
+  1. **Still white:** the snow, the core and the rime read near-pure white, with too little blue-grey (every round). The volume's tones are shared with the flight's powder, which judges liked; a colder palette for the hit only is the next step.
+  2. **Awe at view 26:** a full charge is a big pale oval with too little height; the billow helps at view 14 but not at the game camera.
+  3. **The chunks:** better than take 2, but white and read as "popcorn" in a clump; they need shading and a wider, landing scatter.
+  4. The rime's crackle can read as scratch lines; a judge asked for frost feathers and a glint at the edge.
+- **Clips** (`game/shots/fx/`, 3 s from -0.1 s, 30 fps; recipes in the report): `fz3-2-tap.mp4`, `fz3-5-tap.mp4`, `fz3-2-force.mp4`, `fz3-5-force.mp4` (view 14, into the goblins), `fz3-5-force-miss.mp4` (view 26, empty floor, to the end of the range).

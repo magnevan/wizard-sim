@@ -130,3 +130,33 @@ Judge (fresh Sonnet, an item per note, on `stR6-*` and `stR6-motion`): **ok**.
 - Biggest problem: still the head's heat, which reads as "a pale, translucent bubble with a faint pink centre".
 
 The three final clips were re-rendered on round 6's code, under the same names.
+
+## The user's second review (2026-12-03), and round 7
+
+The user, verbatim: "Steam looks good, except the steam moves in an unexpected way. First it bursts into a cloud, and then it moves rapidly up and to the left."
+
+At the game camera (from the south, pitched 46°, the throw going right), "up and to the left" is up in the air and back toward the caster. The cause was found in the code first, and then measured in the clip frames.
+
+**Three causes, all in mode 0's blast** (`missile-steam.ts`):
+- **The noise blend swept the pattern.** The blast's noise moved between two coordinate frames (`mix(a, b, roll)`, where `roll` rises from 0.2 to 0.8 s after the hit). Each frame scrolled with the absolute clock (`-uClock * 0.8` along the line, `-uClock * 0.6` up). Blending two frames by a weight that changes with time moves the pattern at clock × d(roll)/dt. In the lab (clock about 0.7 s) that was about 0.7 u/s back toward the caster and 0.8 u/s up. In the game, where the clock is the match time, it grows without limit, so minutes into a match it is a flicker.
+- **The whole blast lifted as a block.** It rose `gLift = 0.6 smoothstep(0.25, 1.6, i)(0.5 + i)`: 1.3 u in all, at up to 1.3 u/s around 1 s after the hit. The jet also grew 1.8 times taller and the billow 1.6 times bigger, so its top climbed as well.
+- **The fade ate the cloud from its thin edge.** The fade subtracted from the density, so the thin, low, forward parts (the outer sheet, gone by 1.1 s, and the low layer) vanished first. That left the dense plume, which sits higher and further back. Over about 0.1 s around 0.75 s, the cloud's weight jumped back and up.
+
+**Measured** on the frames of `cb19-steam-5-hit` and `-5-long`: the centroid of the steam, weighted by how much it whitens each pixel (`game/shots/tmp/st-centroid2.py`). At view 14, about 40 px are one unit across and about 28 px are one unit of height.
+- **Before:** at view 14, between 0.7 and 0.8 s the centroid moved 12 px left and 13 px up. That is about 3 u/s back toward the caster and, read as height, up to 4.7 u/s up. From 0.5 to 1.0 s it moved 0.4 u back and about 1.1 u up. At the far camera (long throw), between 1.1 and 1.3 s, it moved about 3 u/s back and 4.7 u/s up. The cloud's top edge climbed about 2.7 u/s.
+- **After:** at the far camera, the centroid holds still from 0.9 to 1.3 s and the cloud just thins. At view 14 it drifts 0.2 u back and at most about 0.5 u up over 0.7 s. Most of that drift is the thin edge dropping out of view as the cloud fades. The motion built into the shader is now under 0.5 u/s.
+
+**The fix** (only these lines):
+- The blast's noise now has one frame. It moves only with the time since the hit: a 0.25 u drift on along the line that dies out in about 0.1 s, then a slow climb of about 0.12 u/s.
+- The lift is `0.22 i smoothstep(0.2, 1.0, i)`, at most about 0.35 u/s.
+- The jet's growth in height went from 1.8 to 1.35 times, and the billow's growth from 1.6 to 1.35 times. The jet's width growth went from 1.3 to 1.45 times, so the cloud spreads instead of climbing.
+- The fade now multiplies the density, so the whole cloud thins at once. The top and back of the plume start thinning a little sooner than the low forward skirt. Only a small part of the fade is still subtracted, to tear the edge. The outer sheet now fades with the body: it is no longer gone by 1.1 s.
+- The cloud now lasts about 0.15 s longer: it is gone by about 1.45 s, where before it was gone by about 1.3 s on the 5-rune tap.
+
+**Judge** (fresh Sonnet, given NEW and PREV crops side by side, the dense frames and the numbers): **pass**.
+- "The cloud stays put and billows after the burst": marginal pass. "the cloud sits on the goblins and billows in place... thins over the same spot, with no leftward lurch"; PREV "visibly shifts up and left between 0.73 and 1.0... That is the sweep the user complained about"; on the long throw NEW "stays centred and only thins", where PREV "lifts into a column".
+- "The look is otherwise unchanged": pass. "Colour, the burst, the coverage of the goblins, and the ball and tail... match PREV." It "lingers slightly longer" and looks "a touch denser and more uniform in the middle frames".
+- New faults: "No pop, no hard edge, no abrupt vanish."
+- Biggest remaining problem: "a residual drift of about 0.5-0.8 units/s up and left in hit5 between 0.9 and 1.2 s", which it calls subtle in the frames. It is mostly the thin edge dropping out of view as the cloud fades, so it was left alone, to avoid changing more than the user asked for.
+
+Evidence: `game/shots/fx/stR9-hit5-crops.png`, `stR9-hit3-crops.png` and `stR9-long-crops.png` (NEW above PREV), and `stR7-dense5.png` (frames 1/20 s apart, from 0.2 to 2 s). The PREV clips are kept as `game/shots/fx/prev-cb19-steam-*`. The three final clips were re-rendered on round 7's code, under the same names.

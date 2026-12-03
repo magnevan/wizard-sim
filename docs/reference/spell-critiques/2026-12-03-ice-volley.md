@@ -273,3 +273,35 @@ The final clips were re-rendered on this build under the same names in `tools/sp
 3. With three hits on near goblins the end puffs overlap for about 0.3 s.
 4. Five runes add no awe beyond the charge: the stream's shards don't grow with runes, and neither do the volley's.
 
+
+## The user's second review (2026-12-03): a burst, not one shard
+
+The user, verbatim: "Ice looks good except it looks like its just one shard now instead of a burst of shards."
+
+**Cause.** The view drew each of the sim's missiles as one stream shard, and the sim's volley is three missiles in single file. In `effects.ts` `fireSpell`, the three leave 4 ticks apart (`iceShardGap`) at 32 u/s, with a fan of only ±0.006 turns (about 2°). That makes them 2.13 u apart on nearly one line, so at any moment the game camera sees one small stream shard every 2 u, one after another. On a near goblin, about 4 u away, the first one hits at about 0.12 s, before the third has left, so at most one or two are in flight at once. The sim's hit radius is 0.16 + 0.04 a rune (0.24 u at 2 runes, 0.36 u at 5). The sim was not changed.
+
+**The fix (in the view, `fx/ice-stream.ts`):**
+- Each volley missile is drawn as a small burst of stream shards. There are 3 at 2 runes, 4 at 3 runes and 5 at 4 or 5 runes (`volleyShards`).
+- `volleyOffset` places each shard:
+  - The lead shard sits on the missile.
+  - The others are spread across the line inside the hit radius (one band each, jittered), so nobody looks hit who isn't.
+  - Back along the line they sit 0.25 to 1.45 u behind (one band each, in an order rotated per missile, so the burst never forms a diagonal row).
+  - Up and down they spread about ±0.3 u. This is free, because the sim decides hits on the floor plane.
+  - Each shard is turned up to about ±6°.
+- Every shard is the stream's sprite at the stream's size, at full size from launch, as before.
+- Where a missile ends, each other shard in its burst adds the stream's splinter burst at its own spot.
+- The trail is unchanged: the same breath puffs and diamond dust per missile.
+- The pure Shard stream is untouched: only `alsoDraws` missiles, which are not type 2, take the new path.
+- A first try that kept the shards within 0.7 u along and ±0.15 r up overlapped into one jagged shard per missile (`iv5-*`). Spreading them further back and higher made them separate.
+
+**Judge** (fresh Sonnet, on `iv6-*` beside PREV `iv3c-*` and the stream `iv6-stream-ref`): **good**.
+1. Burst, not one: pass. "iv6-strip3 (0.2-0.4 s)... show 5-7 separate shards spread over the line"; at view 26 "the shards are tiny specks, readable only as a loose cluster in a mist streak. Still reads as a group, not one shard."
+2. Irregular: pass. "uneven offsets across the line, uneven spacing and varied angles... No grid or row."
+3. Same as the stream: pass, with a caveat. "The sprite looks the same, and the mist plus twinkling dust appear"; "the hit splinters and puff match". The volley shards look "slightly smaller and thinner than the stream's".
+4. Runes: pass. "Strip2 has about 4-5 shards, strip3 about 5-7, strip5 about 8-9."
+5. Honest hits: pass. "the shards stop at the front goblin and burst there... No shard passes beside or through the other goblins."
+6. Versus PREV: "mostly unchanged... The splinter burst now looks a little bigger and busier, because every shard bursts."
+
+Biggest remaining problem: "scale. The shards are tiny and thin... the far camera view is faint" (as before, and as with the stream itself). It also noted a white wedge near the staff at 0.05 s (the first shard leaving, seen end-on).
+
+Evidence (`game/shots/fx/`): `iv6-strip2`, `-strip3` and `-strip5` (with `-zoom`, the 0.4 s frame doubled), `iv6-hit2-nochill`, `iv6-hit5-nochill`, `iv6-long5` and `iv6-stream-ref`. The PREV clips are kept as `prev-cb19-ice-final-*`. The four final clips were re-rendered on this build, under the same names.

@@ -101,15 +101,16 @@ float blastB(vec3 l, float yF) {
   float brk = vnoise3(vec3(l.z * 1.3, yF * 1.3, uSalt + 3.0)) - 0.5;
   float fx = l.x - gF + 0.35 * abs(l.z) + 0.2 * max(yF, 0.0) + 0.45 * Rs * brk;
   float laid = smoothstep(0.3 * Rs + 0.2, -0.2 * Rs, fx);
-  gLift = 0.6 * smoothstep(0.25, 1.6, i) * (0.5 + i);
+  // the cloud stays where it burst and rises gently (at most about 0.35 u/s)
+  gLift = 0.22 * i * smoothstep(0.2, 1.0, i);
   // the jet: a plume thrown on along the line from the end, widening forward like a fan, tallest at its running head
   float xr = clamp((l.x + 0.3 * Rs) / (1.6 * Rs), 0.0, 1.0);
-  float rj = Rs * (0.15 + 0.33 * xr) * (1.0 + 0.3 * smoothstep(0.2, 1.2, i));
-  float Hj = 1.4 * (0.5 + 0.17 * Rs) * (0.7 + 0.6 * xr) * (1.0 + 0.8 * smoothstep(0.1, 1.2, i));
+  float rj = Rs * (0.15 + 0.33 * xr) * (1.0 + 0.45 * smoothstep(0.2, 1.2, i));
+  float Hj = 1.4 * (0.5 + 0.17 * Rs) * (0.7 + 0.6 * xr) * (1.0 + 0.35 * smoothstep(0.1, 1.2, i));
   float yc = 0.55 * Hj + gLift;
   float jet = 1.0 - length(vec2(l.z / rj, (yF - yc) / Hj));
   // its head: a rolling billow at the front while it runs, climbing as it slows
-  float bh = 1.3 * (0.4 + 0.13 * Rs) * (1.0 + 0.6 * smoothstep(0.1, 0.8, i));
+  float bh = 1.3 * (0.4 + 0.13 * Rs) * (1.0 + 0.35 * smoothstep(0.1, 0.8, i));
   vec3 hc = vec3(gF - 0.6 * bh, 1.05 * bh + gLift, 0.0);
   float bill = (1.0 - length((vec3(l.x, yF, l.z) - hc) / vec3(bh * 1.1, bh, bh * 1.5))) * (1.0 - 0.6 * smoothstep(0.3, 0.9, i));
   // the low layer over the whole disc: thin, thinning outward, streaked on along the line
@@ -118,10 +119,10 @@ float blastB(vec3 l, float yF) {
   float d = max(max(jet * 1.6 * pulse, bill * 1.5), low * pulse) + 0.25 * clamp(l.x / Rs, -0.5, 1.0) - 0.35 * (1.0 - exp(-max(age, 0.0) / 0.3));
   // nothing past the reduced ring's edge but a soft fringe (the outer sheet carries on from there)
   d -= 2.5 * smoothstep(0.95, 1.25, rr);
-  return d - 3.0 * (1.0 - laid) - 2.8 * smoothstep(0.8, 1.8, i);
+  return d - 3.0 * (1.0 - laid) - 1.0 * smoothstep(0.8, 1.8, i);
 }
 // the outer ring (radius uR3, centred 0.3 of it on): a thin low sheet of steam racing out behind a faster front, its
-// edge on the ring's, gone by about a second
+// edge on the ring's, thinning away with the body, not before it
 float outerB(vec3 l, float yF) {
   if (uImp < 0.0 || uR3 <= uR2 + 0.05) return -3.0;
   float i = uImp, R3 = uR3;
@@ -136,7 +137,7 @@ float outerB(vec3 l, float yF) {
   float laid = smoothstep(0.14, -0.1, rE / max(far, 0.01) - 1.02 * (1.0 - exp(-i / tc)) + 0.16 * brk), pulse = (0.5 + 0.8 * exp(-max(age, 0.0) / 0.18)) * (0.65 + 0.35 * fwdK);
   float H = 0.25 + 0.04 * R3 + 0.3 * smoothstep(0.2, 1.0, i);
   // mostly torn wisps (the noise breaks it), thinnest at the ring's edge
-  return min(min((1.0 - rr) * 6.0, 0.1 + 0.6 * (1.0 - rr)), (1.0 - (yF - 0.3 * gLift) / H) * 1.2) * 0.75 * pulse - 0.38 + 0.2 * clamp(l.x / R3, -0.5, 1.0) - 3.0 * (1.0 - laid) - 2.5 * smoothstep(0.5, 1.1, i);
+  return min(min((1.0 - rr) * 6.0, 0.1 + 0.6 * (1.0 - rr)), (1.0 - (yF - 0.3 * gLift) / H) * 1.2) * 0.75 * pulse - 0.38 + 0.2 * clamp(l.x / R3, -0.5, 1.0) - 3.0 * (1.0 - laid) - 1.0 * smoothstep(0.55, 1.5, i);
 }
 // density and heat at l (the ball's frame: x along its flight from the head, y up, z across); w the world point
 float gBlast = 0.0, gN = 0.5, wH = 0.0;
@@ -177,11 +178,9 @@ vec2 gas(vec3 l, vec3 w) {
     // the tail's noise is fixed in the world (steam shed in the air stays where it was let go); the head's rides with
     // the ball and roils slowly, so nothing on the ball scrolls back at its speed
     if (gBlast > 0.5) {
-      // drifting on along the line while the blast runs, then rolling and climbing as the steam billows
-      float roll = smoothstep(0.2, 0.8, imp);
-      vec3 a = vec3(l.x * 1.2 - uClock * 0.8, (l.y - gLift) * 1.6, l.z * 1.4);
-      vec3 b = vec3(l.x * 1.6, (l.y - gLift) * 1.8 - uClock * 0.6, l.z * 1.6);
-      np = mix(a, b, roll) + uSalt;
+      // one noise frame, moved only by time since the hit (never the absolute clock, and never a time-varying blend of
+      // two frames: either sweeps the pattern): a short drift on along the line that dies out, then a slow climb
+      np = vec3(l.x * 1.4 - 0.25 * (1.0 - exp(-imp / 0.12)), (l.y - gLift) * 1.7 - 0.2 * imp, l.z * 1.5) + uSalt;
     } else {
       np = vec3((l.x + uFlown) * 0.9, l.y * 3.6, l.z * 3.6) + vec3(0.0, 0.0, -uClock * 0.3) + uSalt;
       wH = uChg >= 0.0 ? 0.0 : smoothstep(-1.6 * R, -0.4 * R, l.x) * (1.0 - hit);
@@ -194,6 +193,10 @@ vec2 gas(vec3 l, vec3 w) {
   gN = n;
   float d = base + (n - 0.5) * tear;
   if (d <= 0.0) return vec2(0.0, 1.0);
+  // the blast thins away all over at once: a fade taken off the density would eat its thin low and forward fringe
+  // first and leave the dense plume, so the cloud would seem to sweep back and up as it went; the plume's top and back
+  // thin a little sooner than its low forward skirt, which the eye otherwise loses first
+  if (gBlast > 0.5) d *= 1.0 - smoothstep(0.6, 1.6, imp + 0.15 * (w.y - uFloorY) - 0.05 * l.x);
   // heat: white-hot in the head's heart, peach round it, cream down the tail; the blast hot at first, cooling to cream
   float heat = uChg >= 0.0 ? 0.2 + 0.3 * (1.0 - clamp(d * 1.5, 0.0, 1.0)) : 0.12 + 0.28 * (1.0 - clamp(d * 1.2, 0.0, 1.0)) + 1.2 * smoothstep(0.0, 0.25, s);
   if (gBlast > 0.5) heat = 0.1 + 0.5 * (1.0 - clamp(d * 2.0, 0.0, 1.0)) + 2.0 * smoothstep(0.03, 0.35, imp);

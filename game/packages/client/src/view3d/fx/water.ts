@@ -40,7 +40,7 @@ const easeDrag = (a: number, T: number, k: number): number => (1 - Math.exp(-k *
 
 /** The fan mask (cold.ts's): uHalf over 3.1 is a whole ring. */
 const FAN = /* glsl */ `
-uniform float uFace, uHalf;
+uniform float uFace, uHalf, uLead;
 float fanK(float th) {
   if (uHalf > 3.1) return 1.0;
   float d = abs(atan(sin(th - uFace), cos(th - uFace)));
@@ -52,7 +52,8 @@ const FOAM = /* glsl */ `
 uniform float uFade, uClock, uMist;
 ${FAN}
 vec4 look(vec2 p) {
-  float y = p.y / max(uHeight, 1e-3);
+  // uLead (0 for Water's own casts): taller toward uFace, lower behind; the mesh then stands (1 + |uLead|) times as tall
+  float y = p.y * (1.0 + abs(uLead)) / max(uHeight * (1.0 + uLead * cos(p.x - uFace)), 1e-3);
   float fan = fanK(p.x);
   if (uFade <= 0.0 || fan <= 0.0) return vec4(0.0);
   if (uMist > 0.5) {
@@ -71,7 +72,7 @@ vec4 look(vec2 p) {
 
 /** The wet floor: darker stone with an aqua sheen, drying from its ragged edge; ripple rings where rain lands (uRain). */
 const WET = /* glsl */ `
-uniform vec2 uC; uniform float uR, uWet, uClock, uRain;
+uniform vec2 uC; uniform float uR, uWet, uClock, uRain, uSheen;
 ${FAN}
 vec4 decal(vec3 wp) {
   vec2 d = wp.xz - uC; float rr = length(d);
@@ -82,7 +83,7 @@ vec4 decal(vec3 wp) {
   float m = (1.0 - smoothstep(edge - 0.35, edge, rr)) * fan;
   if (m <= 0.0) return vec4(0.0);
   // the sheen: a soft pale streak that drifts, as a wet floor catches the sky
-  float sheen = smoothstep(0.62, 0.9, vnoise3(vec3(wp.xz * 0.7, 9.0))) * 0.5;
+  float sheen = smoothstep(0.62, 0.9, vnoise3(vec3(wp.xz * 0.7, 9.0))) * 0.5 * uSheen;
   // rain's ripples: rings spreading from drops on a jittered grid, each on its own clock
   float rip = 0.0;
   if (uRain > 0.0) {
@@ -139,6 +140,7 @@ Particle emitParticle(float k, float back) {
     float T = 0.45 + 0.25 * rnd(k, 2.0), q = a / T;
     if (q >= 1.0) return o;
     float d0 = uMode < 0.5 ? uR * (0.3 + 0.4 * rnd(k, 3.0)) : 0.2, sp = uMode < 0.5 ? uR * (0.9 + 0.8 * rnd(k, 4.0)) : 1.5 + 1.5 * rnd(k, 4.0);
+    sp *= 1.0 + uLead * cos(ang - uFace);
     float d = d0 + sp * a * (1.0 - 0.35 * q), y0 = uMode < 0.5 ? 0.2 + 0.5 * rnd(k, 5.0) : 1.9, vy = 2.0 + 3.5 * rnd(k, 6.0);
     float y = y0 + vy * a - 6.5 * a * a;
     if (y < 0.02) return o;
@@ -187,14 +189,15 @@ void main() {
 type Kind = 'ring' | 'burst' | 'douse';
 interface Rec { kind: Kind; rec: RingRec; face: number; half: number }
 
-class Slot {
+/** One splash's parts (the foam wall, its beads, the wet floor); the Mud ball's pop draws with them too (drawWaterSplash). */
+export class Slot {
   readonly group = new THREE.Group();
   readonly foam: NovaRing;
   readonly wet: GroundDecal;
   readonly drops: ParticleBatch;
-  readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
+  readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI }, uLead: { value: 0 } };
   readonly S = { uFade: { value: 0 }, uClock: { value: 0 }, uMist: { value: 0 }, ...this.F };
-  readonly D = { uC: { value: new THREE.Vector2() }, uR: { value: 1 }, uWet: { value: 0 }, uClock: { value: 0 }, uRain: { value: 0 }, ...this.F };
+  readonly D = { uC: { value: new THREE.Vector2() }, uR: { value: 1 }, uWet: { value: 0 }, uClock: { value: 0 }, uRain: { value: 0 }, uSheen: { value: 1 }, ...this.F };
   readonly P = { uMode: { value: 0 }, uAge: { value: 0 }, uR: { value: 1 }, uN: { value: 3 }, uH: { value: 3 }, uC: { value: new THREE.Vector3() }, ...this.F };
   private covered = '';
 
@@ -215,6 +218,52 @@ class Slot {
 
   hide(): void { this.group.visible = false; }
   dispose(): void { this.foam.dispose(); this.wet.dispose(); this.drops.dispose(); }
+}
+
+/** One splash to draw: Water's ring, burst or douse, or another look's (the Mud ball's pop) with Water's own splash. */
+export interface SplashIn {
+  /** Which splash (the wet floor's cover is laid once per key). */
+  key: string;
+  /** s since the foam started (negative: not yet); `clock` the noise's clock. */
+  a: number; clock: number;
+  /** The splash's radius (u): the foam runs out to 1.05 of it. */
+  R: number; douse: boolean;
+  /** The foam wall's centre now; where the beads leave from; the wet floor's centre now, and the centre it was laid round. */
+  cx: number; cy: number; beadX: number; beadY: number; wetX: number; wetY: number; coverX?: number; coverY?: number;
+  /** The fan (Water's burst; π a whole ring), and how much taller and farther it throws toward `face` (0: even). */
+  face: number; half: number; lead: number;
+  /** The wet floor's drifting pale sheen (default 1). */
+  sheen?: number;
+}
+
+/** Water's splash at its age: the foam wall thrown out under drag and fading as it slows, its beads, the wet floor drying. */
+export function drawWaterSplash(s: Slot, p: SplashIn, heightAt: HeightAt, lights: SpellLights | null): void {
+  const { R, douse, a: b, cx, cy } = p;
+  const g = heightAt(cx, cy);
+  s.group.visible = true;
+  s.F.uFace.value = p.face; s.F.uHalf.value = p.half; s.F.uLead.value = p.lead;
+  const T = W.throw * (douse ? 0.6 : 1) * Math.max(0.8, Math.sqrt(R / 3));
+  const front = b < 0 ? 0 : RING.r0 + (R * 1.05 - RING.r0) * easeDrag(b, T, W.drag);
+  const fade = b < 0 ? 0 : Math.pow(Math.max(0, 1 - b / W.foamLife), 1.3);
+  s.S.uFade.value = fade; s.S.uClock.value = p.clock; s.S.uMist.value = 0;
+  s.foam.mesh.visible = fade > 0 && front > 0.2;
+  if (s.foam.mesh.visible) s.foam.place(cx, cy, front, (douse ? 0.6 : 1.1 + 0.15 * R) * (0.5 + 0.5 * fade) * (1 + Math.abs(p.lead)), 0.25 * (1 - fade), heightAt);
+  // the beads
+  s.drops.mesh.visible = b >= 0 && b < 1;
+  s.P.uMode.value = douse ? 1 : 0; s.P.uAge.value = Math.max(0, b); s.P.uR.value = R; s.P.uN.value = Math.min(5, Math.max(1, R - 1));
+  s.P.uC.value.set(p.beadX, heightAt(p.beadX, p.beadY), p.beadY);
+  // the wet floor behind the front, drying from its edge
+  const wet = b < 0 ? 0 : Math.min(1, front / Math.max(R, 0.1)) * (1 - Math.max(0, Math.min(1, (b - W.wetHold) / W.wetDry)));
+  s.cover(p.key, p.coverX ?? p.wetX, p.coverY ?? p.wetY, R);
+  s.D.uC.value.set(p.wetX, p.wetY); s.D.uR.value = Math.max(0.3, Math.min(front, R)); s.D.uWet.value = wet; s.D.uClock.value = p.clock; s.D.uRain.value = 0; s.D.uSheen.value = p.sheen ?? 1;
+  s.wet.mesh.visible = wet > 0;
+  if (lights && fade > 0.3) lights.add(cx, g + 0.5, cy, 0x9fdcff, 0.6 * fade, R + 1);
+}
+
+/** Water's splash's front (u from its centre) at age b: drawWaterSplash's, for a look that moves its centre with it. */
+export function waterSplashFront(R: number, b: number): number {
+  const T = W.throw * Math.max(0.8, Math.sqrt(R / 3));
+  return b < 0 ? 0 : RING.r0 + (R * 1.05 - RING.r0) * easeDrag(b, T, W.drag);
 }
 
 export class WaterFx {
@@ -283,12 +332,9 @@ export class WaterFx {
 
   /** A splash (ring, burst or douse) at age a: the foam thrown out, its beads, the wet floor drying. */
   private drawSplash(s: Slot, r: Rec, a: number, bi: number, lights: SpellLights | null): number {
-    const R = r.rec.r, douse = r.kind === 'douse';
-    const t0 = douse ? W.ballDrop : 0, b = a - t0;
+    const douse = r.kind === 'douse', t0 = douse ? W.ballDrop : 0;
     const [cx, cy] = r.kind === 'ring' ? centerAt(r.rec, a) : [r.rec.x, r.rec.y];
     const g = this.heightAt(cx, cy);
-    s.group.visible = true;
-    s.F.uFace.value = r.face; s.F.uHalf.value = r.half;
     // the bubble over the head, dropping
     if (douse && a < t0 + 0.02 && bi < this.balls.length) {
       const m = this.balls[bi++], q = Math.min(1, a / t0);
@@ -296,23 +342,10 @@ export class WaterFx {
       m.position.set(cx, g + 3.3 - 0.75 * q * q, cy); m.scale.set(0.5, 0.5 * (1 - 0.2 * q), 0.5); m.visible = true;
       this.ballU.uFade.value = Math.min(1, a / 0.05);
     }
-    // the foam: thrown out under drag, fading as it slows
-    const T = W.throw * (douse ? 0.6 : 1) * Math.max(0.8, Math.sqrt(R / 3));
-    const front = b < 0 ? 0 : RING.r0 + (R * 1.05 - RING.r0) * easeDrag(b, T, W.drag);
-    const fade = b < 0 ? 0 : Math.pow(Math.max(0, 1 - b / W.foamLife), 1.3);
-    s.S.uFade.value = fade; s.S.uClock.value = a; s.S.uMist.value = 0;
-    s.foam.mesh.visible = fade > 0 && front > 0.2;
-    if (s.foam.mesh.visible) s.foam.place(cx, cy, front, (douse ? 0.6 : 1.1 + 0.15 * R) * (0.5 + 0.5 * fade), 0.25 * (1 - fade), this.heightAt);
-    // the beads
-    s.drops.mesh.visible = b >= 0 && b < 1;
-    s.P.uMode.value = douse ? 1 : 0; s.P.uAge.value = Math.max(0, b); s.P.uR.value = R; s.P.uN.value = Math.min(5, Math.max(1, R - 1));
-    s.P.uC.value.set(cx, g, cy);
-    // the wet floor behind the front, drying from its edge
-    const wet = b < 0 ? 0 : Math.min(1, front / Math.max(R, 0.1)) * (1 - Math.max(0, Math.min(1, (b - W.wetHold) / W.wetDry)));
-    s.cover(`${r.rec.tick}:${r.rec.who}:${r.kind}`, r.rec.x, r.rec.y, R);
-    s.D.uC.value.set(r.rec.x, r.rec.y); s.D.uR.value = Math.max(0.3, Math.min(front, R)); s.D.uWet.value = wet; s.D.uClock.value = a; s.D.uRain.value = 0;
-    s.wet.mesh.visible = wet > 0;
-    if (lights && fade > 0.3) lights.add(cx, g + 0.5, cy, 0x9fdcff, 0.6 * fade, R + 1);
+    drawWaterSplash(s, {
+      key: `${r.rec.tick}:${r.rec.who}:${r.kind}`, a: a - t0, clock: a, R: r.rec.r, douse, cx, cy, beadX: cx, beadY: cy,
+      wetX: r.rec.x, wetY: r.rec.y, face: r.face, half: r.half, lead: 0,
+    }, this.heightAt, lights);
     return bi;
   }
 

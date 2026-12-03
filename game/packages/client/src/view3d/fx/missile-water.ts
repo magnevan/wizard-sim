@@ -24,9 +24,15 @@
  * 4. mode 0's liquid ball and tail; the landing one travelling crest (a sheet: a thin film back to the break, a
  *    shoulder, a lip curling forward and over the target, one side first), as wide as the outer ring where it is, running
  *    on as the wet patch's front does and collapsing into a film; streamers and a few unequal drops torn off its lip;
- * 5. (the default) a water balloon: a solid ball mesh (a murky teal body, a pale rim, a dark outline, so it reads on the sand) with a
+ * 5. a water balloon: a solid ball mesh (a murky teal body, a pale rim, a dark outline, so it reads on the sand) with a
  *    tail of drips; on the hit its skin bursts in a flash of foam and the water is flung out at once (petals of sheet,
- *    streamers, blobs of uneven sizes), radial but farther on along the flight, splattering onto the floor.
+ *    streamers, blobs of uneven sizes), radial but farther on along the flight, splattering onto the floor;
+ * 6. (the default) mode 5's balloon and its one-frame burst, then the Water nova's own splash (water.ts
+ *    drawWaterSplash: the foam wall, its beads, the bluish wet floor) as one splash to the outer ring, its centre sliding
+ *    on along the flight and its wall taller and beads farther toward the way the ball flew; no drop meshes;
+ * 7. mode 5's balloon and burst, then a splash sheet drawn on the floor by a shader (a signed distance field: a film, a
+ *    raised rim, fingers tearing into droplets that skid to a stop, lit from the thickness's normals);
+ * 8. mode 5's balloon and burst, then the Water spray's sheet (water-sheet.ts) on a radial head, released at once.
  *
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
@@ -40,9 +46,14 @@ import { ringsOf } from './missile-fire';
 import { HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { Slot as WaterSlot, drawWaterSplash, waterSplashFront } from './water';
+import { WaterSheet } from './water-sheet';
 
 const K = knobUniforms('3d.missile.water', {
-  uKMode: [5, { min: 0, max: 5, step: 1, help: 'the structure: 0 one ray-marched liquid surface (ball, tail and slosh melted together), 1 a ball mesh shedding streamers and beads, the slosh a fan of streaks, 2 a ball mesh with a sheet of water as its tail and a fan-shaped sheet as the slosh, 3 mode 0\'s liquid ball and tail, the slosh a thin liquid sheet under streamers and droplets flung on, 4 mode 0\'s ball and tail, the landing one travelling crest whose lip curls over and on, 5 a solid water balloon that pops: petals of sheet, streamers and blobs flung out, splattering' }],
+  uKMode: [6, { min: 0, max: 8, step: 1, help: 'the structure: 0 one ray-marched liquid surface (ball, tail and slosh melted together), 1 a ball mesh shedding streamers and beads, the slosh a fan of streaks, 2 a ball mesh with a sheet of water as its tail and a fan-shaped sheet as the slosh, 3 mode 0\'s liquid ball and tail, the slosh a thin liquid sheet under streamers and droplets flung on, 4 mode 0\'s ball and tail, the landing one travelling crest whose lip curls over and on, 5 a solid water balloon that pops: petals of sheet, streamers and blobs flung out, splattering; 6..8 mode 5\'s balloon and burst, then: 6 the Water nova\'s own splash pushed on along the flight, 7 a splash sheet drawn on the floor in a shader (fingers breaking into droplets), 8 the Water spray\'s sheet thrown out all round' }],
+  uKLead: [0.6, { min: 0, max: 1, help: 'mode 6: how much taller and farther the nova\'s splash throws on along the flight (and lower behind)' }],
+  uKCrown: [0, { min: 0, max: 1, step: 1, help: 'mode 6: also throw mode 5\'s crown of torn sheets after the flash (they read as ice shards)' }],
+  uKAhead: [0.2, { min: 0, max: 0.4, help: 'mode 6: how far on along the flight the nova\'s centre slides as it spreads, of the outer ring\'s radius (the sim\'s: 0.3)' }],
   uKSize: [1, { min: 0.5, max: 1.6, help: 'the ball against the sim rock\'s radius' }],
   uKTail: [1, { min: 0.3, max: 2.5, help: 'the tail\'s length' }],
   uKSlosh: [1, { min: 0.4, max: 1.6, help: 'how far the slosh throws on, of the sim\'s outer ring' }],
@@ -592,6 +603,137 @@ class Wet {
   }
 }
 
+// ---- mode 7: the splash sheet on the floor (a shader) -----------------------------------------------------------------
+
+/**
+ * The balloon's water landing as one sheet on the floor, drawn as a signed distance field in flight-local polar terms:
+ * a film spreading out to a ragged front (the outer ring's reach, farther on along the flight), a raised rim at the
+ * front, fingers of water running out past the rim (one per sector, some sectors without), each tearing into one to
+ * three droplets that skid on and stop. Every shape is radial and fixed in its sector, so nothing turns; a droplet is
+ * stretched along its radius only while it moves. Lit with normals from the thickness: a deep teal-blue body, lighter
+ * where thin, a thin dark contact edge, the sun's glint on the rim and the drops; the film soaks away in about a second.
+ */
+const SPLASH = /* glsl */ `
+${WATER_GLSL}
+uniform vec2 uC, uDir; uniform float uR3, uAge, uSalt, uK;
+float farOf(float ang, float r3) { float s = sin(ang); return 0.3 * r3 * cos(ang) + sqrt(max(0.0, r3 * r3 * (1.0 - 0.09 * s * s))); }
+float frontAt(float ang, float t) {
+  float rag = 0.84 + 0.3 * vnoise3(vec3(cos(ang) * 2.2 + 5.0, sin(ang) * 2.2 + 5.0, uSalt));
+  return farOf(ang, uR3) * 0.7 * rag * (1.0 - exp(-t / 0.08));
+}
+float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+// x: the distance to the water's edge (u, negative inside); y: its thickness (0 a thin film .. 1 the rim, a finger, a drop)
+vec2 field(vec2 q, float t) {
+  float rr = length(q), ang = atan(q.y, q.x + 1e-5);
+  float fr = frontAt(ang, t);
+  float dSheet = rr - fr;
+  float rimW = 0.05 + 0.025 * uR3;
+  float dP = abs(rr - fr + rimW) - rimW;
+  float NF = floor(9.0 + 2.5 * uR3), sec = 6.2831853 / NF, id0 = floor((ang + 3.14159265) / sec);
+  for (int k = -1; k <= 1; k++) {
+    float id = mod(id0 + float(k), NF);
+    if (rnd(id, uSalt) < 0.4) continue;
+    float a0 = (id + 0.05 + 0.9 * rnd(id, uSalt + 1.0)) * sec - 3.14159265;
+    vec2 u = vec2(cos(a0), sin(a0)), n = vec2(-u.y, u.x);
+    float al = dot(q, u), ac = dot(q, n);
+    float far = farOf(a0, uR3), f0 = frontAt(a0, t), grow = 1.0 - exp(-t / 0.12);
+    // lengths spread wide (a few long, most short), longer on along the flight
+    float L = far * (0.03 + 0.32 * pow(rnd(id, uSalt + 2.0), 1.8)) * (0.7 + 0.6 * max(u.x, 0.0)) * grow;
+    float w = far * (0.025 + 0.035 * rnd(id, uSalt + 3.0)) + 0.025;
+    float s = clamp((al - f0 * 0.8) / max(f0 * 0.2 + L, 1e-3), 0.0, 1.0);
+    float dF = length(vec2(al - clamp(al, f0 * 0.8, f0 + L), ac)) - w * (1.5 - 1.1 * s);
+    dP = smin(dP, dF, 0.06);
+    // droplets torn off its tip: thrown on, slowing to a stop (stretched along their radius only while they move)
+    float nd = 1.0 + floor(2.99 * rnd(id, uSalt + 4.0));
+    for (int j = 0; j < 3; j++) {
+      if (float(j) >= nd) break;
+      float hj = rnd(id * 3.0 + float(j), uSalt + 5.0), tj = 0.15 + 0.06 * float(j) + 0.05 * hj;
+      float go = 1.0 - exp(-t / tj), vel = exp(-t / tj);
+      float dr = f0 + L + far * (0.06 + 0.1 * float(j) + 0.1 * hj) * go;
+      float rad = w * (1.3 - 0.3 * float(j)) * (0.6 + 0.7 * hj);
+      float st = 1.0 + 2.2 * vel;
+      vec2 dq = vec2((al - dr) / st, ac - w * 2.0 * (hj - 0.5) * float(j));
+      dP = min(dP, length(dq) - rad);
+    }
+  }
+  float film = mix(0.55, 0.15, smoothstep(0.06, 0.45, t)) * (1.0 - smoothstep(-0.02, 0.01, dSheet));
+  float thick = max(film, clamp(-dP / (0.06 + 0.02 * uR3), 0.0, 1.0));
+  return vec2(min(dSheet, dP), thick);
+}
+vec4 decal(vec3 wp) {
+  float t = uAge - 0.03;
+  if (t <= 0.0) return vec4(0.0);
+  vec2 d = wp.xz - uC, side = vec2(-uDir.y, uDir.x);
+  vec2 q = vec2(dot(d, uDir), dot(d, side));
+  if (length(q) > uR3 * 1.9 + 0.5) return vec4(0.0);
+  vec2 f = field(q, t);
+  float m = 1.0 - smoothstep(-0.012, 0.012, f.x);
+  if (m <= 0.0) return vec4(0.0);
+  // normals from the thickness (a raised rim, fingers and drops)
+  float e = 0.035;
+  float hx = field(q + vec2(e, 0.0), t).y, hz = field(q + vec2(0.0, e), t).y;
+  vec2 gl = vec2(hx - f.y, hz - f.y) / e * 0.09;
+  vec2 gw = gl.x * uDir + gl.y * side;
+  vec3 N = normalize(vec3(-gw.x, 1.0, -gw.y)), L = ${SUN_GLSL}, V = normalize(cameraPosition - wp);
+  // lit as the balloon's water: a saturated deep teal-blue, lighter where thin, a thin dark contact edge
+  // (one body colour, denser where thick; a darker rim read as a drawn outline)
+  vec3 c = mix(vec3(0.08, 0.38, 0.54), vec3(0.04, 0.3, 0.48), smoothstep(0.1, 0.8, f.y));
+  c = mix(c, W_SILT * 0.5, smoothstep(0.6, 0.78, vnoise3(vec3(q.x * 1.2, q.y * 3.0, uSalt + 7.0))) * 0.3 * (1.0 - f.y));
+  c *= 0.75 + 0.35 * max(dot(N, L), 0.0);
+  c = mix(c, vec3(0.02, 0.12, 0.2), smoothstep(-0.025, -0.006, f.x) * 0.5);
+  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 36.0) * smoothstep(0.15, 0.6, f.y);
+  // foam at the rim only while it runs out
+  float foam = smoothstep(0.62, 0.8, vnoise3(vec3(q * 5.0, uSalt + 3.0))) * smoothstep(0.5, 0.9, f.y) * (1.0 - smoothstep(0.08, 0.3, t));
+  c = mix(c, vec3(0.85, 0.94, 0.97), foam * 0.6);
+  float soak = 1.0 - smoothstep(0.5, 1.4, t + 0.25 * (1.0 - f.y));
+  float a = m * mix(0.55, 0.95, f.y) * soak * uK;
+  return vec4(c * a + vec3(1.3, 1.4, 1.45) * spec * 0.8 * soak * m, a);
+}`;
+
+class SplashSheet {
+  readonly decal: GroundDecal;
+  readonly u = { uC: { value: new THREE.Vector2() }, uDir: { value: new THREE.Vector2(1, 0) }, uR3: { value: 1 }, uAge: { value: -1 }, uSalt: { value: 0 }, uK: { value: 1 } };
+  constructor(heightAt: HeightAt) {
+    this.decal = new GroundDecal({ look: SPLASH, uniforms: this.u, order: 0, step: 0.15 }, heightAt);
+    this.decal.mesh.name = 'missile.water.splash';
+  }
+}
+
+// ---- mode 8: the Water spray's sheet thrown out all round ---------------------------------------------------------------
+
+/**
+ * The head the Water spray's sheet (water-sheet.ts) is drawn on, made radial: its columns, instead of a fan from the
+ * hands, are strands leaving the break all the way round (the middle column on along the flight, the edges back toward
+ * the thrower), each flying straight to the sim's outer ring's reach in its direction, arcing from the ball's height down
+ * to the floor. Released at once (a burst, not a held spray), so the sheet's own release falls, scatters and ends it.
+ */
+const RADIAL_HEAD = /* glsl */ `
+uniform float uKSpeed, uKStraight, uKDrop, uHalf, uR3, uH0, uFloor, uLift;
+uniform vec2 uO, uDir2;
+vec4 aimAt(float ago) { return vec4(uDir2, 0.0, 1.0); }
+float fanW(vec4 A, float s) { return 0.6; }
+float axisH(float s) { return uH0 * (1.0 - s) + uLift * 4.0 * s * (1.0 - s); }
+float farR(float ang) { float s = sin(ang); return 0.3 * uR3 * cos(ang) + sqrt(max(0.0, uR3 * uR3 * (1.0 - 0.09 * s * s))); }
+vec3 jetAt(vec4 A, float s, float a, float l, float h) {
+  float c = cos(a), sn = sin(a);
+  vec2 u = vec2(A.x * c - A.y * sn, A.x * sn + A.y * c);
+  vec2 p = uO + u * s * farR(a) * 0.95;
+  return vec3(p.x, uFloor + h, p.y);
+}`;
+
+class RadialSheet {
+  readonly sheet: WaterSheet;
+  readonly u = {
+    uTime: { value: 0 }, uEnd: { value: 0.12 }, uKSpeed: { value: 2.4 }, uKStraight: { value: 1 }, uKDrop: { value: 0.6 }, uHalf: { value: Math.PI },
+    uR3: { value: 1 }, uH0: { value: 0.6 }, uFloor: { value: 0 }, uLift: { value: 0.4 }, uO: { value: new THREE.Vector2() }, uDir2: { value: new THREE.Vector2(1, 0) },
+  };
+  constructor(seed: number) {
+    this.sheet = new WaterSheet(RADIAL_HEAD, this.u, seed);
+    this.sheet.mesh.name = 'missile.water.spraysheet';
+    this.sheet.mesh.visible = false;
+  }
+}
+
 // ---- the look ---------------------------------------------------------------------------------------------------------
 
 /** A ball's frame and timing at one moment. */
@@ -613,6 +755,12 @@ export class MudBall implements MissileLook {
   private S = new Sheets();
   private vols: LiquidVol[] = [];
   private wets: Wet[] = [];
+  /** Water's own splash parts, one per popped ball (mode 6). */
+  private novas: WaterSlot[] = [];
+  /** The splash sheets on the floor (mode 7). */
+  private splashes: SplashSheet[] = [];
+  /** The Water spray's sheet made radial (mode 8). */
+  private radials: RadialSheet[] = [];
   private balls: THREE.InstancedMesh;
   private ballW: Float32Array;
   private jolt = new THREE.Vector3();
@@ -627,6 +775,8 @@ export class MudBall implements MissileLook {
     this.group.add(this.B.mesh, this.S.mesh, this.balls);
     for (let i = 0; i < MAX_VOL; i++) { const v = new LiquidVol(); this.vols.push(v); this.group.add(v.mesh); }
     for (let i = 0; i < MAX_WET; i++) { const w = new Wet(heightAt); this.wets.push(w); this.group.add(w.decal.mesh); }
+    for (let i = 0; i < MAX_WET; i++) { const s = new SplashSheet(heightAt); this.splashes.push(s); this.group.add(s.decal.mesh); }
+    for (let i = 0; i < MAX_WET; i++) { const s = new RadialSheet(401 + i * 13); this.radials.push(s); this.group.add(s.sheet.mesh); }
   }
 
   /** Where rock r's centre is at s into its flight. */
@@ -641,7 +791,7 @@ export class MudBall implements MissileLook {
     const bu = (this.balls.material as THREE.ShaderMaterial).uniforms;
     bu.uClock.value = td; bu.uSolid.value = mode === 5 ? 1 : 0;
     this.S.u.uClock.value = td;
-    let vi = 0, wi = 0;
+    let vi = 0, wi = 0, ni = 0, si = 0, ri = 0;
     for (const r of rocks) {
       const tau = td - r.t0;
       if (tau < 0) continue;
@@ -653,19 +803,24 @@ export class MudBall implements MissileLook {
       const tail = Math.min(sp * fl, (1.6 + 0.55 * n) * K.k.uKTail.v);
       const b: Ball = { r, n, R, sp, dir, side, tau, fl, imp, head, tail, floor: this.heightAt(head[0], head[2]), rg };
       if (imp >= 0) this.hits.push({ t: r.end, n: rg[2], ux: dir[0], uz: dir[2] });
+      // modes 6 and up: mode 5's balloon in flight and its burst, then another of Water's own looks carries the water out
+      const balloon = mode >= 5;
       if (mode === 0 || mode === 3 || mode === 4) { if (vi < MAX_VOL) this.liquid(this.vols[vi++], b, td, mode === 3, mode === 4); }
-      else if (mode === 5) { if (imp < 0) this.ball(b, true); }
+      else if (balloon) { if (imp < 0) this.ball(b, true); }
       else if (imp < 0.06) this.ball(b);
       if (mode === 1) this.streamTail(b);
       if (mode === 2) this.sheetTail(b);
-      this.drips(b, mode === 5);
+      this.drips(b, balloon);
       if (imp >= 0) {
         if (mode === 1 || mode === 3) this.sloshPieces(b, mode === 3);
         if (mode === 2) this.sloshSheet(b);
         if (mode === 5) this.pop(b);
+        else if (mode === 6) { this.pop(b, false, K.k.uKCrown.v > 0.5); if (ni < MAX_WET) this.nova(this.waterSlot(ni++), b, td, lights); }
+        else if (mode === 7) { this.pop(b, false); if (si < MAX_WET) this.sheetSplash(this.splashes[si++], b); }
+        else if (mode === 8) { this.pop(b, false); if (ri < MAX_WET) this.spraySheet(this.radials[ri++], b); }
         else if (mode === 4) { this.crest(b); this.crestSpray(b); } else this.sloshEdge(b, mode);
-        if (wi < MAX_WET) this.wet(this.wets[wi++], b);
-        if (imp < 0.6) {
+        if (mode !== 6 && wi < MAX_WET) this.wet(this.wets[wi++], b);
+        if (imp < 0.6 && mode !== 6) {
           const c = add(head, dir, 0.3 * rg[1]);
           lights?.add(c[0], b.floor + 0.6, c[2], 0x9fdcff, (0.6 + 0.25 * rg[2]) * Math.exp(-imp / 0.2), rg[2] + 1);
         }
@@ -675,6 +830,9 @@ export class MudBall implements MissileLook {
     for (const c of charges) this.charge(c, td);
     for (let i = vi; i < MAX_VOL; i++) this.vols[i].mesh.visible = false;
     for (let i = wi; i < MAX_WET; i++) this.wets[i].decal.mesh.visible = false;
+    for (let i = ni; i < this.novas.length; i++) this.novas[i].hide();
+    for (let i = si; i < MAX_WET; i++) this.splashes[i].decal.mesh.visible = false;
+    for (let i = ri; i < MAX_WET; i++) this.radials[i].sheet.mesh.visible = false;
     this.balls.count = Math.min(this.nb, MAX_BALLS); this.balls.instanceMatrix.needsUpdate = true;
     (this.balls.geometry.attributes.aW as THREE.BufferAttribute).needsUpdate = true;
     this.B.end(); this.S.end();
@@ -973,7 +1131,7 @@ export class MudBall implements MissileLook {
    * petals of sheet, streamers and blobs of uneven sizes, radial but thrown farther on along the flight (the sim's outer
    * ring's reach), falling and splattering onto the floor into the wet patch. More runes: a bigger, more violent pop.
    */
-  private pop(b: Ball): void {
+  private pop(b: Ball, pieces = true, crown = true): void {
     const { r, R, imp, rg, head } = b, R3 = rg[2], Rb = R * 1.25;
     const g = Math.min(1, Math.max(0, (b.n - 2) / 3)), slosh = K.k.uKSlosh.v;
     // the rupture: the skin blown out white for an instant
@@ -985,7 +1143,7 @@ export class MudBall implements MissileLook {
     const heavy = g > 0.3 ? 2 : 0;
     // petals: the burst skin and the water behind it thrown out as sheets, a crown opening and falling flat
     // (short-lived and torn: they tear into the streamers, which carry the water out to the reach)
-    if (imp < 0.4) {
+    if (imp < 0.4 && crown) {
       // a few wide, torn sheets rooted round the burst skin (not at one centre point, which reads as an umbrella's ribs),
       // their outer edges ragged
       const np = 4 + Math.round(2 * g), fade = 1 - smooth(0.12, 0.4, imp);
@@ -1003,6 +1161,7 @@ export class MudBall implements MissileLook {
         }, (i) => fade * smooth(0, 0.025, imp) * (1 - 0.25 * (i / (NR - 1))), imp * 2.5, 0.12, sd);
       }
     }
+    if (!pieces) return;
     // streamers and blobs, uneven, thrown out in every direction and more of them on along the flight
     // (few and big, sizes spread wide: a few heavy gouts, some medium, a handful small; never a field of equal chips)
     const m = Math.round(8 + 8 * g + R3);
@@ -1051,6 +1210,49 @@ export class MudBall implements MissileLook {
     const sp = smooth(0, 0.06, a), slide = half * 0.5 * (1 - Math.exp(-a / 0.05)), gone = 1 - smooth(0.12, 0.5, a);
     // (head and tail about the middle, so it lies round, not as a cone)
     this.B.seg(add(p, u, slide + half * 0.15), add(p, u, slide - half * 0.15), half * (1.3 + 0.6 * sp), 0.95 * gone, sd, P.splat, a / 0.5);
+  }
+
+  // ---- mode 6 ----
+
+  private waterSlot(i: number): WaterSlot {
+    while (this.novas.length <= i) { const s = new WaterSlot(733 + this.novas.length * 19, this.heightAt); this.novas.push(s); this.group.add(s.group); }
+    return this.novas[i];
+  }
+
+  /**
+   * After the pop, the Water nova's own splash (water.ts: the foam wall thrown out under drag, its beads, the bluish wet
+   * floor) carries the water out, as one splash whose reach is the sim's outer ring: its centre slides on along the flight
+   * to the outer ring's as it spreads (so it runs on farther than back), its wall taller and its beads thrown farther
+   * toward the way the ball flew.
+   */
+  private nova(s: WaterSlot, b: Ball, td: number, lights: SpellLights | null): void {
+    const { head, dir, rg, r, imp } = b, R3 = rg[2], on = K.k.uKAhead.v;
+    const k = Math.min(1, waterSplashFront(R3, imp) / (R3 * 1.05));
+    const cx = head[0] + dir[0] * on * R3 * k, cz = head[2] + dir[2] * on * R3 * k;
+    drawWaterSplash(s, {
+      key: `mud:${r.slot}:${r.t0}`, a: imp, clock: td, R: R3 * K.k.uKSlosh.v, douse: false, cx, cy: cz, beadX: head[0], beadY: head[2],
+      wetX: cx, wetY: cz, coverX: head[0] + dir[0] * on * R3, coverY: head[2] + dir[2] * on * R3,
+      face: Math.atan2(dir[2], dir[0]), half: Math.PI, lead: K.k.uKLead.v, sheen: 0.2,
+    }, this.heightAt, lights);
+  }
+
+  // ---- mode 7 ----
+
+  private sheetSplash(s: SplashSheet, b: Ball): void {
+    const { head, dir, rg, r, imp } = b, R3 = rg[2] * K.k.uKSlosh.v;
+    const cx = head[0] + dir[0] * 0.3 * R3, cz = head[2] + dir[2] * 0.3 * R3, p = R3 * 1.6 + 0.6;
+    s.decal.cover({ x0: cx - p, z0: cz - p, x1: cx + p, z1: cz + p });
+    s.u.uC.value.set(head[0], head[2]); s.u.uDir.value.set(dir[0], dir[2]); s.u.uR3.value = R3;
+    s.u.uAge.value = imp; s.u.uSalt.value = Math.floor(r.seed % 997); s.u.uK.value = 1;
+  }
+
+  // ---- mode 8 ----
+
+  private spraySheet(s: RadialSheet, b: Ball): void {
+    const { head, dir, rg, imp } = b, u = s.u;
+    s.sheet.mesh.visible = imp < 0.8;
+    u.uTime.value = imp; u.uR3.value = rg[2] * K.k.uKSlosh.v; u.uO.value.set(head[0], head[2]); u.uDir2.value.set(dir[0], dir[2]);
+    u.uFloor.value = b.floor; u.uH0.value = Math.max(0.1, head[1] - b.floor); u.uLift.value = 0.25 + 0.12 * rg[2];
   }
 
   // ---- every mode ----
@@ -1158,10 +1360,16 @@ export class MudBall implements MissileLook {
     this.B.begin(); this.B.end(); this.S.n = 0; this.S.end();
     for (const v of this.vols) v.mesh.visible = false;
     for (const w of this.wets) w.decal.mesh.visible = false;
+    for (const s of this.novas) s.hide();
+    for (const s of this.splashes) s.decal.mesh.visible = false;
+    for (const s of this.radials) s.sheet.mesh.visible = false;
     this.balls.count = 0; this.hits.length = 0;
   }
   dispose(): void {
+    for (const s of this.radials) s.sheet.dispose();
     this.B.dispose(); this.S.dispose(); for (const v of this.vols) v.dispose(); for (const w of this.wets) w.decal.dispose();
+    for (const s of this.splashes) s.decal.dispose();
+    for (const s of this.novas) s.dispose();
     this.balls.geometry.dispose(); (this.balls.material as THREE.Material).dispose();
   }
 }

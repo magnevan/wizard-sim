@@ -234,9 +234,8 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         w.missiles.vx[m] = dx * sp; w.missiles.vy[m] = dy * sp;
         w.missiles.life[m] = T(SHAPES.rockRange / sp);
         w.missiles.r[m] = 0.22 + 0.08 * n;
-        // a full charge pierces only a plain rock: a carried one stops on the first body so its splash lands on them
-        // (why: design/2026-12-03-carried-rocks-stop)
-        w.missiles.pierce[m] = charge >= 1 && !splashes(w, m) ? 1 : 0;
+        // no rock pierces, however charged: piercing is Ice's (why: design/2026-12-03-carried-rocks-stop)
+        w.missiles.pierce[m] = 0;
       }
       break;
     }

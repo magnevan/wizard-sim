@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { prof } from '../../profiler';
 
 /** Uniforms every effect reads, shared by reference: the world's resolved depth, the target's size and the camera's range. */
 export const FX_U = {
@@ -80,15 +81,21 @@ export class FxStage {
     FX_U.uDepth.value = this.rt.depthTexture; FX_U.uRes.value.copy(size); FX_U.uNear.value = camera.near; FX_U.uFar.value = camera.far;
     const auto = renderer.autoClear;
     renderer.setRenderTarget(this.rt);
+    // the world pass includes the sun's shadow map
+    prof.begin('world'); prof.gpuBegin('world + shadows');
     renderer.clear();
     renderer.render(world, camera);
+    prof.gpuEnd(); prof.end();
     renderer.autoClear = false;
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;
     if (!this.warmed) { this.warmed = true; this.warm(renderer, fxCamera); }
+    prof.begin('effects'); prof.gpuBegin('effects');
     renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
+    prof.gpuEnd(); prof.end();
     this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
     let src = this.rt;
     if (this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
+      prof.begin('haze'); prof.gpuBegin('haze');
       if (!this.rtOff || this.rtOff.width !== size.x || this.rtOff.height !== size.y) {
         this.rtOff?.dispose(); this.rtBent?.dispose();
         this.rtOff = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -101,11 +108,14 @@ export class FxStage {
       HAZE.uniforms.tColor.value = this.rt.texture; HAZE.uniforms.tOff.value = this.rtOff.texture; HAZE.uniforms.uRes.value.copy(size);
       renderer.setRenderTarget(this.rtBent); this.quad.render(renderer);
       src = this.rtBent!;
+      prof.gpuEnd(); prof.end();
     }
     renderer.autoClear = auto;
     renderer.setRenderTarget(null);
     if (box) { renderer.setViewport(box.x, box.y, box.w, box.h); renderer.setScissor(box.x, box.y, box.w, box.h); renderer.setScissorTest(true); }
+    prof.begin('output'); prof.gpuBegin('output');
     this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
+    prof.gpuEnd(); prof.end();
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
   }
 

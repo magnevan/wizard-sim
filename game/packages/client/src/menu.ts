@@ -78,6 +78,7 @@ const CONTROLS: [string, string][] = [
   ['', 'Other'],
   ['1 8', 'Practice ground, courtyard'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
+  ['F7', 'Frame profiler (where the time goes)'],
   ['F8', 'Report an issue (opens GitHub)'],
   ['Hold Alt', 'Inspect what is under the cursor'],
 ];

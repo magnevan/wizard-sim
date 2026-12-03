@@ -25,6 +25,7 @@ import { Spells3D } from './spells3d';
 import { Hud3D } from './hud3d';
 import { optNum, optOn } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
+import { prof } from '../profiler';
 
 export interface View3DOptions {
   /** Draw the kit's fitted models and textures (false: its greybox placeholders, quick to load). */
@@ -144,10 +145,10 @@ export class View3D implements GameView {
     const b = w.bodies;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
-    this.bodies.afterStep(w);
-    this.spells.afterStep(w);
-    this.hud.afterStep(w);
-    this.sound?.afterStep(w, this.isLocal);
+    prof.begin('bodies'); this.bodies.afterStep(w); prof.end();
+    prof.begin('spells'); this.spells.afterStep(w); prof.end();
+    prof.begin('hud'); this.hud.afterStep(w); prof.end();
+    prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
   replayStep(w: World): void { this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
@@ -184,6 +185,7 @@ export class View3D implements GameView {
     // rollback corrections ease out over ~100 ms
     const ease = Math.exp(-Math.max(0, dt) / 0.1);
     for (let i = 0; i < MAX_BODIES; i++) { this.smoothX[i] *= ease; this.smoothY[i] *= ease; }
+    prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
       if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
@@ -192,6 +194,7 @@ export class View3D implements GameView {
       if (this.isLocal(s)) (b.downed[s] ? down : up).push(p);
     }
     this.camera.follow(up.length ? up : down.length ? down : all, dt);
+    prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
       const X = sceneX(x), Z = sceneZ(y), g = this.kit.heightAt(X, Z);
       return out.set(X, Number.isNaN(g) ? this.camera.target.y : g, Z);
@@ -203,13 +206,16 @@ export class View3D implements GameView {
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
     this.hud.caption = this.spells.infusion.demo && this.spells.infusion.bodyFx(Math.max(0, this.localSeat), infT, lx, ly) && lastInfusionTakes() ? `TAKES: ${lastInfusionTakes().toUpperCase()}` : null;
-    this.bodies.update(w, alpha, now, (x, y) => ground(x, y));
+    prof.begin('bodies'); this.bodies.update(w, alpha, now, (x, y) => ground(x, y)); prof.end();
+    prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
       alpha, localSeat: this.localSeat, cam: this.camera.cam, bodyAt: (i) => this.drawnAt(w, i, alpha),
       castAt: (i) => { const p = this.bodies.castAt(i, hand); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
+    prof.end();
+    prof.begin('fader');
     // hidden wizards: a hole through what stands between the camera and each local one (fade.ts)
     const targets: { x: number; y: number; z: number; h: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
@@ -219,6 +225,8 @@ export class View3D implements GameView {
     }
     if (targets[0]) this.camera.fallbackY = targets[0].y;
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
+    prof.end();
+    prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
     this.sun.position.set(t.x - 30, t.y + 40, t.z + 22); this.sun.target.position.copy(t);
@@ -230,14 +238,24 @@ export class View3D implements GameView {
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
+    prof.end();
+    prof.begin('kit');
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
     spinKit(now / 1000);
-    this.bakeGround();
-    this.render();
-    this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
+    prof.end();
+    prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
+    prof.begin('render'); this.render(); prof.end();
+    prof.begin('hud'); this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     const me = this.localSeat;
+    prof.begin('sound');
     this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, now / 1000);
+    prof.end();
+    if (prof.on) {
+      const ri = this.renderer.info;
+      prof.count('draw calls', this.info.calls); prof.count('triangles k', this.info.triangles / 1000);
+      prof.count('programs', ri.programs?.length ?? 0); prof.count('geometries', ri.memory.geometries); prof.count('textures', ri.memory.textures);
+    }
   }
 
   /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */

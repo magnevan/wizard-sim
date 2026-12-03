@@ -35,6 +35,7 @@ import { IceSpikesFx } from './fx/ice-spikes';
 import { WindupTells } from './fx/windup';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
+import { prof } from '../profiler';
 
 const fxUrls = import.meta.glob<string>('../../../../content/generated/fx/fire-*.png', { eager: true, query: '?url', import: 'default' });
 
@@ -240,43 +241,48 @@ export class Spells3D {
     if (this.floor) this.floor.group.visible &&= fireB;
     if (this.grid && this.floor && fireB) {
       const all = sprays(w);
+      prof.begin('sprays');
       for (let s = 0; s < MAX_SEATS; s++) {
         this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
         this.coldSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'cold') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
         this.waterSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'water') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
       }
-      this.grid.update(w);
-      this.floor.update(t, this.lights);
+      prof.end();
+      prof.begin('fire floor'); this.grid.update(w); this.floor.update(t, this.lights); prof.end();
     }
     // the Arcane beam as its stand-in too: the lab's ?standins=all
     this.arcane.group.visible = this.arcane.haze.visible = !this.standins.drawArcane;
-    if (this.arcane.group.visible) this.arcane.update(w, t, this.lights);
+    prof.begin('arcane beam'); if (this.arcane.group.visible) this.arcane.update(w, t, this.lights); prof.end();
     this.cold.group.visible = !this.standins.drawCold;
-    if (this.cold.group.visible) this.cold.update(t, this.lights);
+    prof.begin('cold'); if (this.cold.group.visible) this.cold.update(t, this.lights); prof.end();
     this.fogs.group.visible = !this.standins.drawCold;
-    if (this.fogs.group.visible) this.fogs.update(w, t, (x, z) => this.simHeight(x, z), this.lights);
+    prof.begin('fogs'); if (this.fogs.group.visible) this.fogs.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     this.sigils.group.visible = !this.standins.drawArcane;
-    if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights);
+    prof.begin('sigils'); if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     this.fireWaves.group.visible = fireB;
-    if (fireB) this.fireWaves.update(t, this.lights);
+    prof.begin('fire waves'); if (fireB) this.fireWaves.update(t, this.lights); prof.end();
     const arcWave = opt('arcnova') === 'wave';
     this.arcWaves.group.visible = !this.standins.drawArcane && arcWave;
     if (this.arcWaves.group.visible) this.arcWaves.update(t, this.lights);
     this.arcNovas.group.visible = !this.standins.drawArcane && !arcWave;
-    if (this.arcNovas.group.visible) this.arcNovas.update(t, this.lights, o.localSeat ?? -1, o.castAt);
+    prof.begin('arcane novas'); if (this.arcNovas.group.visible) this.arcNovas.update(t, this.lights, o.localSeat ?? -1, o.castAt); prof.end();
     this.water.group.visible = !this.standins.drawWater;
-    if (this.water.group.visible) this.water.update(w, t, this.lights, this.grid ?? null);
+    prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights, this.grid ?? null); prof.end();
     this.lightning.group.visible = !this.standins.drawLightning;
     this.life.group.visible = !this.standins.drawLife;
-    if (this.life.group.visible) this.life.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]);
+    prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); prof.end();
+    prof.begin('ice');
     if (this.standins.drawIce) this.iceStream.group.visible = false;
     else this.iceStream.update(w, t, o.alpha ?? 0);
     this.iceSpikes.meshes.visible = this.iceSpikes.group.visible = !this.standins.drawIce;
     if (this.iceSpikes.group.visible) this.iceSpikes.update(w, t, this.lights);
     else this.iceSpikes.haze.visible = false;
-    if (this.lightning.group.visible) this.lightning.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]);
+    prof.end();
+    prof.begin('lightning'); if (this.lightning.group.visible) this.lightning.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); prof.end();
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
+    prof.begin('earth');
     if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }
+    prof.end();
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
     // (below 0): its frost bursts out round the caster
     const now = w.clock[0] + (o.alpha ?? 0);
@@ -286,11 +292,11 @@ export class Spells3D {
       const f = pulse(this.standins.selfAge(i, now, EL.fire), 0.3);
       return f > 0 ? f : -pulse(this.standins.selfAge(i, now, EL.cold), 0.5);
     };
-    this.statuses.update(w, t, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights, flare);
-    this.windups.update(w, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], (x, y) => this.simHeight(x, y));
+    prof.begin('statuses'); this.statuses.update(w, t, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights, flare); prof.end();
+    prof.begin('windups'); this.windups.update(w, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], (x, y) => this.simHeight(x, y)); prof.end();
     this.infAt = t + (o.alpha ?? 0) / 60; this.infSeat = o.localSeat ?? -1;
-    this.infusion.update(w, this.infAt, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights, this.fxCam);
-    this.standins.draw(w, { t, alpha: o.alpha ?? 0, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, bodyAt: o.bodyAt });
+    prof.begin('infusion'); this.infusion.update(w, this.infAt, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights, this.fxCam); prof.end();
+    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha: o.alpha ?? 0, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, bodyAt: o.bodyAt }); prof.end();
     if (fxOff('lights')) this.lights.begin();
     this.lights.end();
     applyFxOff([this.stage.scene, this.stage.distort, this.lightRoot]);

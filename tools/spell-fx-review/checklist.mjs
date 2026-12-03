@@ -48,9 +48,9 @@ function status(r) {
   const { cast, form, look } = r;
   if (cast === 'self') {
     if (r.els.size === 2 && r.els.has('fire') && r.els.has('water')) return ['kept', 'Scald, round combo-2'];
-    if (r.els.has('life')) return ['built', 'a heal: Heal alone, the others only ward you (self-mix.ts), 2026-12-03'];
-    if (r.els.has('fire') && r.els.has('water')) return ['built', 'Scald with the others’ own Selfs on top (self-mix.ts), 2026-12-03'];
-    return ['built', 'each element’s own Self at once (self-mix.ts), 2026-12-03'];
+    if (r.els.has('life')) return ['kept', 'a heal: Heal alone, the others only ward you (self-mix.ts), kept 2026-12-03'];
+    if (r.els.has('fire') && r.els.has('water')) return ['kept', 'Scald with the others’ own Selfs on top (self-mix.ts), kept 2026-12-03'];
+    return ['kept', 'each element’s own Self at once (self-mix.ts), kept 2026-12-03'];
   }
   if (look === 'scald' && (form === 'water' || form === 'fire')) return ['kept', 'Steam, rounds combo-1 and combo-2'];
   if (form === 'life') return ['standin', 'Life’s effects only claim a heal of Life alone; a lent shape or a carried extra falls to the stand-ins'];
@@ -112,7 +112,7 @@ const overview = {
 <p><small>${chip('kept')} built and kept on this page. ${chip('built')} built, not yet seen by you. ${chip('carried')} drawn as the carried element’s own cast, the carrier adds nothing. ${chip('other')} drawn as some other kept effect, which is wrong for it. ${chip('leader')} the leading element’s own cast, its extras invisible. ${chip('standin')} the flat stand-in. ${chip('check')} unclear from the code.</small></p>` },
     { title: 'Gaps I found (outside the thread’s order)', html: `<ol>
 <li><strong>Life leading with others.</strong> The order’s phase 2 never names them: the lent shapes (Healing spray, Cooling spray, Chain heal, Healing shards, Heal-stone, Rescue spray, the Healing tremor) and the Healing ring, spring and palm carrying an extra. All ${all.filter((r) => r.form === 'life').length} are stand-ins.</li>
-<li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); Built 2026-12-03, waiting on you: each element’s own Self at once; with Life in it, Heal alone (the sim makes it a heal, the others only ward you); Fire with Water stays Scald.</li>
+<li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); Kept 2026-12-03: each element’s own Self at once; with Life in it, Heal alone (the sim makes it a heal, the others only ward you); Fire with Water stays Scald.</li>
 <li><strong>Bursts with extras.</strong> Every burst effect claims only its element alone, so any extra turns the whole burst back into a stand-in (an Arcane burst with Fire in it loses its look).</li>
 <li><strong>Places borrowing the wrong effect.</strong> The Frost blast, Frost geyser and Frost strike all draw as Freezing fog, and the discharges carrying Fire or Cold as the plain Lightning discharge.</li>
 <li><strong>The lesser extra.</strong> With three elements, how the smaller extra shows is settled only for beams (the filaments rule). Missiles with a second extra (a Fireball with Arcane), the Shard stream with two extras, and every ring, Place and burst are untouched.</li>

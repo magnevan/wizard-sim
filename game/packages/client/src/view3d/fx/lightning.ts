@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import type { SpellLights } from './lights';
+import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { HASH, NOISE } from './glsl';
@@ -474,9 +475,8 @@ export class LightningFx {
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
-        const onlyL = nl > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.lightning - 1);
         if (sp.shape === 'discharge') this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: nl, seed: tick, look: EL.lightning, carry: 0 });
-        else if (sp.shape === 'self' && onlyL) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
+        else if (selfDraws(sp, EL.lightning)) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
       }
     }
     for (const e of w.events) {

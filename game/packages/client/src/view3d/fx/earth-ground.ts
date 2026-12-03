@@ -27,6 +27,7 @@ import { GroundDecal, type HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
+import { selfDraws } from './self-mix';
 
 /** Plain Earth's ring (the Earthquake): Earth alone, on yourself. */
 export const isEarthQuake = (s: SpellSpec | null | undefined): boolean =>
@@ -296,9 +297,8 @@ export class EarthGround {
       }
       if (e.kind === 'cast' && seat) {
         const sp = specOf(w, e.who);
-        const onlyEarth = sp.counts[EL.earth - 1] > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.earth - 1);
         const f = w.bodies.face[e.who] * Math.PI * 2;
-        if (sp.shape === 'self' && onlyEarth) this.add({ kind: 'bruise', key: `b${tick}:${e.who}`, t, x: w.bodies.x[e.who], z: w.bodies.y[e.who], r: 0.8, n: sp.counts[EL.earth - 1], seed: (tick * 19 + e.who) % 9973, ux: Math.cos(f), uz: Math.sin(f), len: 0, go: 0 });
+        if (selfDraws(sp, EL.earth)) this.add({ kind: 'bruise', key: `b${tick}:${e.who}`, t, x: w.bodies.x[e.who], z: w.bodies.y[e.who], r: 0.8, n: sp.counts[EL.earth - 1], seed: (tick * 19 + e.who) % 9973, ux: Math.cos(f), uz: Math.sin(f), len: 0, go: 0 });
       }
     }
     // a geyser seen in the world: when it was placed (its fuse counts down from the full delay) and when it goes off

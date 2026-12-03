@@ -31,6 +31,7 @@ import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
 import { RING, RingTracker, stretchOf, type RingRec } from './ring-shape';
+import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 
 /** Plain Ice's ring (any Ice-led nova that doesn't heal). */
@@ -40,9 +41,8 @@ export const isIceNova = (s: SpellSpec | null | undefined): boolean =>
 export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.ice;
 /** Ice's Place (Caltrops): its cast's ring stand-in steps aside; the field itself follows the sim's caltrops zones. */
 export const isIcePatch = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'patch' && (s.look || s.form) === EL.ice;
-/** Impale: a self cast of Ice alone. */
-export const isImpale = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'self' && s.counts[EL.ice - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.ice - 1);
+/** Impale: a self cast with Ice in it (self-mix.ts). */
+export const isImpale = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.ice);
 
 /**
  * Timing (s) and layout (u). front: the ring's front reaches the radius in `front` × stretchOf(R) (the burst's in

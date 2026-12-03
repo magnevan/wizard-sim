@@ -24,14 +24,15 @@ import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
 import { RING, RingTracker, centerAt, type RingRec } from './ring-shape';
+import { selfDraws } from './self-mix';
 
 /** Plain Water's ring (the Splash ring). */
 export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.shape === 'nova' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
 /** Plain Water's burst. */
 export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.water;
-/** A self cast of Water alone (Douse). */
-export const isDouse = (s: SpellSpec): boolean => s.shape === 'self' && s.counts[EL.water - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.water - 1);
+/** A self cast with Water in it draws Douse (unless it's a heal or Scald: self-mix.ts). */
+export const isDouse = (s: SpellSpec): boolean => selfDraws(s, EL.water);
 
 /** Timing (s): the splash thrown out, the wet floor drying. */
 const W = { throw: 0.3, drag: 6, foamLife: 0.75, wetHold: 1.2, wetDry: 2.2, ballDrop: 0.2 };

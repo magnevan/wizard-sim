@@ -28,6 +28,7 @@ import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
 import { RING, RingTracker, centerAt, type RingRec } from './ring-shape';
+import { selfDraws } from './self-mix';
 import { bodyHeight } from '../hud-marks';
 
 /** A heal of Life alone (no other element lending its shape or payload). */
@@ -40,8 +41,9 @@ export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s
 export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && pureLife(s);
 /** Life's burst as an imbue (the old event path; kept so the stand-ins' imbue record still steps aside). */
 export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.life;
-/** A self cast of Life alone (Heal; the sim compiles it without the heal flag: form 0, look 0). */
-export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'self' && s.counts[EL.life - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.life - 1);
+/** A self cast with Life in it: Heal, alone, whatever else it holds (self-mix.ts). The sim compiles Life alone without
+ * the heal flag (form 0, look 0), so this reads the counts. */
+export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.life);
 /** A spring zone of Life alone (the Healing spring). */
 export const isLifeSpring = (w: World, k: number): boolean => {
   const z = w.zones;

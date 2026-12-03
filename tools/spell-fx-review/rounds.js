@@ -1813,4 +1813,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else',
   },
+  {
+    id: 'combo-20',
+    group: 'Combinations',
+    topic: 'Missiles',
+    tab: 'stream extras',
+    el: 'neutral',
+    date: '2026-12-03',
+    title: 'The Shard stream carrying an extra: Arcane, Cold, Lightning and Water',
+    lead: 'Ice leads, so the shards keep their own look and flight; the extra changes what happens where each one lands (my picks from the concept sheet, which had no verdict yet: Arcane 5, Lightning 2, Cold 3, Water 4). What the rules do, checked in the sim: Arcane’s burst (1.4 u) and Lightning’s chain (a hop of up to 3.5 u) go off only when a shard hits a body, never on the ground; Water shoves the body hit; Cold only adds chill to each hit, no area. Before this, Arcane drew nothing extra and the chain barely showed. Each was built through the judged loop. Also done today, from your note on Steam: a coated force field now cancels like the queue (a Steam field takes the Ice out of a shard), so Steam never travels with Ice or Cold.',
+    items: [
+      { id: 'arcane', title: 'Arcane (Ice + Arcane): a small burst on each goblin hit', text: 'On a goblin hit: a white-hot point, a broken rune-ring flickering open, a few low blades and a thin floor ring thrown out to exactly the burst’s 1.4 u reach, all gone in about a fifth of a second; then two or three faint violet threads. On the ground a tiny glint, no ring (nobody is hit there). In flight a thin magenta tracer behind each shard. Judged ok (Codex). Open: with four Ice the rings on one goblin stack into a bullseye (an option: one floor ring per goblin per 0.2 s); the runes read as notches at speed.', vid: [['cb20-arcane-two.mp4', '2 Ice + Arcane'], ['cb20-arcane-four.mp4', '4 Ice + Arcane']], img: ['cb20-arcane-sheet.jpg'] },
+      { id: 'cold', title: 'Cold (Ice + Cold): frost puffs, no area', text: 'Where each shard lands, a small white frost puff (about a goblin’s width) washing on a little and sinking, gone within a second, a few flakes falling; a short frosty wake behind each shard in flight. Kept small on purpose: Cold adds no area to a shard. Judged ok (Codex). Open: ground landings puff too, though they chill nobody (I could puff only on goblins hit); it may read weak at the game camera.', vid: [['cb20-cold-two.mp4', '2 Ice + Cold'], ['cb20-cold-four.mp4', '4 Ice + Cold']], img: ['cb20-cold-sheet.jpg'] },
+      { id: 'lightning', title: 'Lightning (Ice + Lightning): the chain hop', text: 'Each hop from a goblin hit to the next is now drawn by our Lightning’s own chain hop (its strands and forks), plus a small crackle where the shard went in and a tiny spark on the ground. The first take drew its own bolt and judged weak three times (a violet smear on the pale paving, invisible at the game camera: the “first take” clip); this one I judged myself from frames, no judge loop. The hops are short because the goblins stand close, so it stays modest.', vid: [['cb20-lightning-two.mp4', '2 Ice + Lightning, game camera'], ['cb20-lightning-first.mp4', 'first take (weak), close']], img: ['cb20-lightning-sheet.jpg'] },
+      { id: 'water', title: 'Water (Ice + Water): stuck, your direction please', text: 'Six judged rounds, all weak. The first used the Water nova’s splash and read as a white veil and confetti; the second has lit drops thrown on past the goblin and a crown of water tongues, but judges read “pearly beads” and “petals”, not a wet hit, and it’s slight at the game camera. Which way should it go?', vid: [['cb20-water-game.mp4', 'round 2, game camera'], ['cb20-water-close.mp4', 'round 2, close']], img: ['cb20-water-sheet.jpg'], choices: [['crown', 'One connected crown of water off the hit, breaking up only at its tips'], ['spray', 'A short burst of the Water spray itself along the shard’s path'], ['minimal', 'Keep it minimal: the shove is the feedback, a few drops at most'], ['other', 'Something else (note)']] },
+    ],
+    general: 'Anything else',
+  },
 ];

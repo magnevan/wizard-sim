@@ -71,9 +71,9 @@ function status(r) {
   if (cast === 'place') {
     if (form === 'ice') return ['leader', 'drawn as plain Caltrops (ice-spikes.ts claims any Ice-led patch); the extras show nothing'];
     if (form === 'lightning') return ['kept', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on the strike’s own bolt (lightning.ts strikeStrands), kept 2026-12-03`];
-    if (form === 'earth') return ['built', look === 'ice' ? 'Earth’s bulge, then Ice’s spikes bursting up out of the patch (geyser.ts), draft 2026-12-03'
-      : look === 'arcane' ? 'Earth’s bulge carrying Arcane’s sigil on the same fuse, then both go off on one tick (geyser.ts), draft 2026-12-03'
-      : 'Earth’s bulge, then the element’s own ring bursting out of the patch (geyser.ts), draft 2026-12-03'];
+    if (form === 'earth') return ['kept', look === 'ice' ? 'Earth’s bulge, then Ice’s spikes bursting up out of the patch (geyser.ts), kept 2026-12-03'
+      : look === 'arcane' ? 'Earth’s bulge carrying Arcane’s sigil on the same fuse, then both go off on one tick (geyser.ts), kept 2026-12-03'
+      : 'Earth’s bulge, then the element’s own ring bursting out of the patch (geyser.ts), kept 2026-12-03'];
     if (look === 'cold') return ['other', 'drawn as Freezing fog: cold.ts claims every Place with Cold’s look, whatever its shape'];
     if (look === 'water') return ['check', 'a Water Place may be claimed by water.ts’s Rain or fall to the stand-ins: confirm in the lab'];
     return ['standin', form === 'earth' ? 'earth-ground.ts claims only a geyser of Earth alone' : 'Arcane’s blast is claimed only in Arcane’s own look'];

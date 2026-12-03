@@ -41,6 +41,10 @@ import { ICE_VOLLEY, rockKey, STEAM } from './fx/missile-look';
 import { SteamBoulder } from './fx/missile-steam';
 import { LifeFx } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
+import { StreamArcane } from './fx/stream-arcane';
+import { StreamCold } from './fx/stream-cold';
+import { StreamLightning } from './fx/stream-lightning';
+import { StreamWater } from './fx/stream-water';
 import { IceSpikesFx } from './fx/ice-spikes';
 import { IceBodiesFx } from './fx/ice-bodies';
 import { WindupTells } from './fx/windup';
@@ -161,6 +165,7 @@ export class Spells3D {
     this.iceStream.heightAt = (x, y) => this.simHeight(x, y);
     this.iceStream.group.name = 'ice';
     this.standins.iceShard = (w, j) => this.iceStream.has(w, j);
+    this.standins.streamChain = () => this.iceStream.drawsChain();
     this.standins.carriedRock = (w, j) => this.earth.drawsCarried(w, j);
     this.standins.carriedCharge = (spec) => this.earth.chargesCarried(spec);
     this.stage.scene.add(this.iceStream.group);
@@ -185,6 +190,11 @@ export class Spells3D {
     const volley = new IceVolley((x, z) => this.simHeight(x, z));
     this.earth.carry(ICE_VOLLEY, volley);
     this.iceStream.alsoDraws = (w, j) => volley.byStream && rockKey(w, j) === ICE_VOLLEY;   // the volley's shards are the stream's
+    // the Shard stream's extras (stream-extra.ts): each draws what its element changes where a shard lands
+    this.iceStream.carry(EL.arcane, new StreamArcane((x, z) => this.simHeight(x, z)));
+    this.iceStream.carry(EL.lightning, new StreamLightning((x, z) => this.simHeight(x, z)));
+    this.iceStream.carry(EL.cold, new StreamCold((x, z) => this.simHeight(x, z)));
+    this.iceStream.carry(EL.water, new StreamWater((x, z) => this.simHeight(x, z)));
     this.lightRoot.add(this.earth.meshes);
     this.stage.scene.add(this.earth.group);
     this.statuses = new BodyStatuses((x, z) => this.simHeight(x, z));
@@ -325,7 +335,7 @@ export class Spells3D {
     prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); prof.end();
     prof.begin('ice');
     if (this.standins.drawIce) this.iceStream.group.visible = false;
-    else this.iceStream.update(w, t, o.alpha ?? 0);
+    else this.iceStream.update(w, t, o.alpha ?? 0, this.lights);
     this.iceSpikes.meshes.visible = this.iceSpikes.group.visible = !this.standins.drawIce;
     if (this.iceSpikes.group.visible) this.iceSpikes.update(w, t, this.lights);
     else this.iceSpikes.haze.visible = false;

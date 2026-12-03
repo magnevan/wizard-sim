@@ -31,10 +31,9 @@
  *                          the only block that stops beams and sprays; lowered with charge, it fires the Lance
  *   Leaf aegis (S+Li)      heals allies around you / burst heal   Seed step     Regrowth: slow healing
  */
-import { rules } from '@wizard-sim/rules';
 import { ARCHETYPES } from './archetypes';
 import { ARMS, STATUS, STRUCT, T } from './config';
-import { EL, N_EL, formOf } from './elements';
+import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, hit, hitOpts, spawnZone, touchFloor, zap, type Payload } from './effects';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite } from './hit';
@@ -173,18 +172,12 @@ function biteBack(w: World, i: number, j: number, ux: number, uy: number): void 
   applyHit(w, j, c, 0, { scale: ARMS.coatScale, heal: false, scald: false, freeze: false, source: i, dirX: ux, dirY: uy, push: 0 });
   w.events.push({ tick: w.clock[0], kind: 'move', who: i, x: w.bodies.x[j], y: w.bodies.y[j], text: 'coat', look: guardCoatLook(w, i) });
 }
-/** Opposites that cancel rune for rune, as in the queue (the rules' CANCEL pairs, without Shield and Sigil's). */
-const OPPOSED: readonly (readonly [number, number])[] = rules.CANCEL
-  .filter(([a, o]) => ![a, o].some((e) => e === 'shield' || e === 'sigil'))
-  .map(([a, o]) => [EL[a], EL[o]] as const);
 const MIX = new Uint8Array(N_EL);
 /** A payload (els at `at`) plus seat i's coat, opposites cancelled; null when nothing is left. */
 function mixCoat(w: World, i: number, els: Uint8Array, at: number): Uint8Array | null {
   const c = coatOf(w, i);
   for (let k = 0; k < N_EL; k++) MIX[k] = els[at * N_EL + k] + (c ? c[k] : 0);
-  for (const [a, o] of OPPOSED) { const m = Math.min(MIX[a - 1], MIX[o - 1]); MIX[a - 1] -= m; MIX[o - 1] -= m; }
-  for (let k = 0; k < N_EL; k++) if (MIX[k]) return MIX;
-  return null;
+  return cancelOpposed(MIX) ? MIX : null;
 }
 /** Runes in seat i's guard (Shield aside), at least 1. */
 const guardRunes = (w: World, i: number): number => {

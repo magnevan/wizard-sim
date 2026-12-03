@@ -282,7 +282,7 @@
       },
     },
     earth: {
-      force: () => ['Rock', 'Hold to charge, release to throw. A full charge pierces and carries the first body.'],
+      force: () => ['Rock', 'Hold to charge, release to throw. A full charge hits hardest and carries the body it hits back; it stops there (no rock pierces).'],
       area: () => ['Earthquake', 'A shockwave ring that knocks everything around you down.'],
       place: () => ['Geyser', 'The ground at the cursor rumbles, then erupts.'],
       conjure: swing('earth'),
@@ -398,7 +398,7 @@
         title = LOOK_SPECIAL[`${form}/${cast}/${out.look}`] || `${LOOK[out.look]} ${LOOK_NOUN[form][cast]}`;
         text += ` It takes the shape of ${ELEMENTS[form].name.toLowerCase()} but is made of what it carries.`;
         // the sim's splash (effects.ts splash): not the Ice volley, whose three shards spread the hit already
-        if (form === 'earth' && cast === 'force' && !queue.includes('ice')) text += ' Where it ends, on a body or at the end of its flight, it bursts in three rings, all wider for a full charge: the full blow round the impact (wider with more Earth), then a share of the damage and the element, then the element alone out to a wide ring that grows with each carried rune, washing on ahead.';
+        if (form === 'earth' && cast === 'force' && !queue.includes('ice')) text += ' Where it ends, on a body or at the end of its flight, it bursts in three rings, all wider for a full charge: the full blow round the impact (wider with more Earth), then a share of the damage and the element, then the element alone out to a wide ring that grows with each carried rune, washing on ahead. Even a full charge stops on the first body, so the blast lands on it.';
       }
       Object.assign(out, { form, formName: FORM_NAME[form], title, text, id: `${form}/${cast}`, sub: o.sub || null, drag: o.drag });
       out.payload = rest.map((e) => ({ el: e, n: count(queue, e), trait: PAYLOAD[e].trait, text: payloadLine(form, cast, e, o) }));

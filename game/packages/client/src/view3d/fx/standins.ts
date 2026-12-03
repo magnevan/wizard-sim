@@ -124,6 +124,8 @@ export class Standins {
   drawIce = false;
   /** Set by the host: is missile j a Shard stream shard drawn by fx/ice-stream.ts? */
   iceShard: ((w: World, j: number) => boolean) | null = null;
+  /** Whether ice-stream.ts draws the Shard stream's chain hops (zaps in the Ice look): stream-extra.ts. */
+  streamChain: (() => boolean) | null = null;
   /** Whether missile j is an Earth rock carrying an element that a look draws (earth.ts carry, missile-look.ts). */
   carriedRock: ((w: World, j: number) => boolean) | null = null;
   /** Whether a charging spell's rock is drawn by such a look. */
@@ -178,6 +180,7 @@ export class Standins {
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
         if (sp) this.arcShape = sp.shape;   // a chain hop has no caster: it follows the zap before it
         if ((e.look === EL.fire || e.look === EL.cold) && this.arcShape === 'arc' && !this.drawLightning) return;   // arc-flame.ts, arc-frost.ts (via lightning.ts)
+        if (e.look === EL.ice && !this.drawIce && this.streamChain?.()) return;   // the Shard stream's chain (ice-stream.ts, stream-extra.ts)
         add('zap', { look: e.look ?? EL.lightning, heal: !!sp?.heal || e.look === EL.life });
         return;
       }

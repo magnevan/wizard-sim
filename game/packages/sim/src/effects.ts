@@ -8,7 +8,7 @@
 import { possessed, possession } from './possess';
 import type { Mod, SpellSpec } from './compile';
 import { ARMS, BODY, CELL, COMBAT, PERKS, RUNES, SHAPES, STATUS, STRUCT, SURFACE, T, sprayShape } from './config';
-import { EL, N_EL, elementName, formCurve, queueFromCounts } from './elements';
+import { EL, N_EL, cancelOpposed, elementName, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, addChill, addKnock, applyHit, drench, ignite, setHitKind, soakOf, tryFreeze, type HitOpts } from './hit';
 import { cosTurns, sinTurns } from './trig';
@@ -234,7 +234,8 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         w.missiles.vx[m] = dx * sp; w.missiles.vy[m] = dy * sp;
         w.missiles.life[m] = T(SHAPES.rockRange / sp);
         w.missiles.r[m] = 0.22 + 0.08 * n;
-        w.missiles.pierce[m] = charge >= 1 ? 1 : 0;
+        // no rock pierces, however charged: piercing is Ice's (why: design/2026-12-03-carried-rocks-stop)
+        w.missiles.pierce[m] = 0;
       }
       break;
     }
@@ -726,7 +727,7 @@ export function tickMissiles(w: World): void {
     // Passing out through your team's coated force field, a shot picks up its elements, once (not a heal's, and never Life or Shield)
     if (!dead && !(m.flags[j] & (PF.coated | PF.heal)) && m.owner[j] >= 0) {
       const fk = fieldAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
-      if (fk >= 0) { m.flags[j] |= PF.coated; for (let e = 0; e < N_EL; e++) if (e !== EL.shield - 1 && e !== EL.life - 1) m.els[j * N_EL + e] = Math.min(9, m.els[j * N_EL + e] + w.walls.els[fk * N_EL + e]); }
+      if (fk >= 0 && !coatMissile(w, j, fk)) dead = true;
     }
     if (!dead) {
       const sp = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
@@ -893,12 +894,31 @@ function steerArc(w: World, j: number): void {
   m.vx[j] = nx * float; m.vy[j] = ny * float;
 }
 
-/** A payload with coated field k's elements added (not Shield or Life), or the same payload without one. */
+/**
+ * A payload with coated field k's elements added (not Shield or Life), opposites cancelled rune for rune as in the queue
+ * (Fire against Cold and Ice, Water against Lightning...), or the same payload without one. Steam and Ice lose what
+ * cancels them.
+ */
 function withCoat(w: World, p: Payload, k: number): Payload {
   if (k < 0) return p;
   const c = p.counts.slice(p.at * N_EL, p.at * N_EL + N_EL);
   for (let e = 0; e < N_EL; e++) if (e !== EL.shield - 1 && e !== EL.life - 1) c[e] = Math.min(9, c[e] + w.walls.els[k * N_EL + e]);
-  return { ...p, counts: c, at: 0 };
+  cancelOpposed(c);
+  return { ...p, counts: c, at: 0, scald: p.scald && c[EL.fire - 1] > 0 && c[EL.water - 1] > 0, freeze: p.freeze && c[EL.ice - 1] > 0 };
+}
+
+/**
+ * Missile j picks up coated field k's elements (not Shield or Life), opposites cancelled rune for rune as in the queue.
+ * Returns false when nothing is left: the shot is spent at the field, as an emptied queue casts nothing.
+ */
+function coatMissile(w: World, j: number, k: number): boolean {
+  const m = w.missiles, o = j * N_EL;
+  m.flags[j] |= PF.coated;
+  for (let e = 0; e < N_EL; e++) if (e !== EL.shield - 1 && e !== EL.life - 1) m.els[o + e] = Math.min(9, m.els[o + e] + w.walls.els[k * N_EL + e]);
+  const left = cancelOpposed(m.els, j);
+  if (!(m.els[o + EL.fire - 1] && m.els[o + EL.water - 1])) m.flags[j] &= ~PF.scald;
+  if (!m.els[o + EL.ice - 1]) m.flags[j] &= ~PF.freeze;
+  return left;
 }
 
 /** A missile's frost puff: its Cold alone, over a small disc, at a third of its strength (more Cold, a wider puff). */

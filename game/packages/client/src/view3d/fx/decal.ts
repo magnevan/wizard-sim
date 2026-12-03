@@ -59,7 +59,10 @@ export class GroundDecal {
     this.u = { uSeed: { value: 0 }, uOpacity: { value: 1 }, ...spec.uniforms };
     this.material = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: spec.vertex ?? VERT, fragmentShader: FRAG(spec.look) }));
     Object.assign(this.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
+    // empty but with positions: the shader warm-up (FxStage) then compiles the program the filled mesh will use
+    const empty = new THREE.BufferGeometry();
+    empty.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
+    this.mesh = new THREE.Mesh(empty, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = spec.order ?? -1;
     this.mesh.visible = false;

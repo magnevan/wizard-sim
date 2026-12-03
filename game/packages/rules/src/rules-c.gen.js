@@ -400,6 +400,8 @@ const module = { exports: {} };
         out.look = lookOf(restQ);
         title = LOOK_SPECIAL[`${form}/${cast}/${out.look}`] || `${LOOK[out.look]} ${LOOK_NOUN[form][cast]}`;
         text += ` It takes the shape of ${ELEMENTS[form].name.toLowerCase()} but is made of what it carries.`;
+        // the sim's splash (effects.ts splash): not the Ice volley, whose three shards spread the hit already
+        if (form === 'earth' && cast === 'force' && !queue.includes('ice')) text += ' Where it ends, on a body or at the end of its flight, it splashes what it carries over the ground around and on ahead, wider with each carried rune.';
       }
       Object.assign(out, { form, formName: FORM_NAME[form], title, text, id: `${form}/${cast}`, sub: o.sub || null, drag: o.drag });
       out.payload = rest.map((e) => ({ el: e, n: count(queue, e), trait: PAYLOAD[e].trait, text: payloadLine(form, cast, e, o) }));

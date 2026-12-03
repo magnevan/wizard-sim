@@ -175,8 +175,14 @@ export const SHAPES = {
   iceShardShare: 0.57,
   /** Ticks between the ice shards leaving, and how far apart they fan, turns. */
   iceShardGap: 4, iceShardFan: 0.006,
-  /** Radius of the frost puff a Cold-carrying missile leaves where it ends, u (+0.3 a Cold rune past the first). */
-  frostPuff: 1.4,
+  /** Earth's missiles (the rock and every rock carrying an element) fly this fast whatever the charge, u/s, this far, u. */
+  rockSpeed: 25, rockRange: 28,
+  /**
+   * An Earth missile carrying an element splashes it where it ends (on a body or at the end of its flight): this radius, u,
+   * + splashPerRune for each carried rune past the first, centred half its radius on along the flight; splashPower of the
+   * rock's hit to everything in it but the body it struck.
+   */
+  splashRadius: 1.4, splashPerRune: 0.3, splashPower: 0.35,
   shardCount: 5, shardSpread: 0.035, // turns between shards
   /**
    * Healing shards (Life + Ice) seek hurt allies. Each

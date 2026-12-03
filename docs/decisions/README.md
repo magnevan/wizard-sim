@@ -28,6 +28,7 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
 ### Visuals and deaths

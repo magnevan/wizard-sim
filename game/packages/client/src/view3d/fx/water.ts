@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
@@ -271,6 +272,7 @@ export class WaterFx {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isWaterNova, lifeOf);
   private bursts: Rec[] = [];
+  private readonly geysers = new GeyserWatch();
   private slots: Slot[] = [];
   /** One slot per rain zone (by zone index), and the douse's bubbles (one mesh each, shared material per frame). */
   private rain: Slot[] = [];
@@ -295,6 +297,10 @@ export class WaterFx {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
+    // a Water geyser going off: a whole ring standing where it was placed (geyser.ts)
+    for (const g of this.geysers.afterStep(w)) {
+      if (g.extra === EL.water && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
+    }
     for (const e of w.events) {
       if (e.kind === 'move' && isWaterBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);

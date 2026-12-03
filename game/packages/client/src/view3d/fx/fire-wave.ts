@@ -26,6 +26,7 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
+import { GeyserWatch } from './geyser';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
@@ -566,6 +567,7 @@ export class FireWaves {
   private readonly rings: RingTracker;
   /** Bursts don't follow anyone: kept as plain records with their face and half-angle. */
   private bursts: Wave[] = [];
+  private readonly geysers = new GeyserWatch();
   private ringWaves = new Map<RingRec, Wave>();
   private slots: Slot[] = [];
   /** The floor's height (u) under sim point (x, y). */
@@ -584,6 +586,11 @@ export class FireWaves {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0];
+    // a Fire geyser going off: a whole ring of the wave standing where it was placed (geyser.ts)
+    for (const g of this.geysers.afterStep(w)) {
+      if (g.extra !== EL.fire || this.element !== EL.fire || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
+      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+    }
     for (const e of w.events) {
       if (e.kind !== 'move' || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e)) || e.who < 0 || e.who >= MAX_SEATS) continue;
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;

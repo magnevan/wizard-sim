@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
@@ -49,7 +50,7 @@ export const isImpale = (s: SpellSpec | null | undefined): boolean => selfDraws(
  * `burstFront` × reach / 2.5); grow: a spike shoots up; hold + spread × f: it stands (f its distance out, 0..1); shatter:
  * it breaks; melt: the frost turns damp, then dries.
  */
-const Q = { front: 0.3, burstFront: 0.2, grow: 0.07, hold: 0.5, spread: 0.32, shatter: 0.16, frostHold: 0.5, melt: 1.6, r0: 0.75, row: 0.42, ringRow: 0.85 };
+const Q = { front: 0.3, burstFront: 0.2, geyserFront: 0.12, grow: 0.07, hold: 0.5, spread: 0.32, shatter: 0.16, frostHold: 0.5, melt: 1.6, r0: 0.75, row: 0.42, ringRow: 0.85 };
 const lifeOf = (): number => Q.hold + Q.spread + Q.shatter + Q.frostHold + Q.melt + 0.3;
 /** Caltrops (C) and Impale (I): C's field spreads out in `front` s and its spikes melt away over `melt` s at the zone's
  * end; I's crown stabs up in `front` s, stands `hold` s and shatters like the ring's. */
@@ -560,6 +561,7 @@ export class IceSpikesFx {
   readonly haze = new THREE.Group();
   private readonly rings = new RingTracker(isIceNova, lifeOf);
   private bursts: Rec[] = [];
+  private readonly geysers = new GeyserWatch();
   /** Layouts kept per ring (by tick and caster), so they're built once. */
   private ringRecs = new Map<string, Rec>();
   /** Caltrops fields, by their zone. */
@@ -601,6 +603,12 @@ export class IceSpikesFx {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (who: number, kind: Kind) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.kind === kind);
+    // an Ice geyser going off: the ring's spikes bursting up out of the ground where it was placed, quicker than a cast
+    // ring's, as the whole patch erupts at once (geyser.ts)
+    for (const g of this.geysers.afterStep(w)) {
+      if (g.extra !== EL.ice || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
+      this.bursts.push({ kind: 'ring', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, T: Q.geyserFront, spikes: null, density: 1, ver: 0, end: ENDS.ring });
+    }
     for (const e of w.events) {
       if (e.who < 0 || e.who >= MAX_SEATS) continue;
       if (e.kind === 'move' && isIceBurst(e) && !has(e.who, 'burst')) {

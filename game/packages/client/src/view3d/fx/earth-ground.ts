@@ -26,6 +26,8 @@ import { EL, MAX_SEATS, N_EL, SHAPES, T, ZONE, specOf, type SpellSpec, type Worl
 import { GroundDecal, type HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
+import { geyserExtra } from './geyser';
+import { SIGIL_GLSL } from './zone-sigil';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import { selfDraws } from './self-mix';
 
@@ -34,13 +36,11 @@ export const isEarthQuake = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.shape === 'quake' && (s.look || s.form) === EL.earth && !s.heal && Array.from(s.counts).every((c, e) => c === 0 || e === EL.earth - 1);
 /** Plain Earth's burst (the Stone burst's line). */
 export const isEarthLine = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.earth;
-/** Zone k is a plain Earth geyser (a Water one is the water family's). */
-export const isEarthGeyser = (w: World, k: number): boolean => {
-  const z = w.zones;
-  if (z.type[k] !== ZONE.geyser) return false;
-  for (let e = 1; e <= N_EL; e++) if (e !== EL.earth && z.els[k * N_EL + e - 1] > 0) return false;
-  return true;
-};
+/**
+ * Zone k is a geyser this draws: every one, whatever it carries. Its warning is Earth's; when it goes off, an extra's
+ * own effect bursts out of it instead of the dust column (geyser.ts).
+ */
+export const isEarthGeyser = (w: World, k: number): boolean => w.zones.type[k] === ZONE.geyser;
 
 /** Each pool's next free slot this frame. */
 type Slots = Record<'tile' | 'spine' | 'chip' | 'fist' | 'ring' | 'rib' | 'col' | 'mark' | 'jet' | 'glyph' | 'veil', number>;
@@ -52,6 +52,8 @@ interface Rec {
   x: number; z: number; r: number; n: number; seed: number;
   /** The line's direction and length; the bruise's facing; the geyser's eruption time. */
   ux: number; uz: number; len: number; go: number;
+  /** A geyser's extra (geyser.ts: an element, STEAM, or 0 for Earth alone). */
+  extra?: number;
 }
 
 /** Timing (s) and sizes (u). */
@@ -255,6 +257,9 @@ export class EarthGround {
 
   /** The geysers warning now, for the tiles' cracks: (x, z, radius, how far the cracks have spread); radius 0 unused. */
   private glyphs = Array.from({ length: 4 }, () => new THREE.Vector4());
+  /** The Arcane geysers warning now, for the sigil on the tiles: (x, z, radius, charge 0..1); radius 0 unused. */
+  private sigils = Array.from({ length: 4 }, () => new THREE.Vector4());
+  private sigClock = { value: 0 };
 
   /**
    * The paving tiles: the court's pale warm stone (Lambert, lit by the scene), carrying a warning geyser's cracks where
@@ -262,17 +267,25 @@ export class EarthGround {
    */
   private tileMaterial(): THREE.MeshLambertMaterial {
     const m = new THREE.MeshLambertMaterial({ color: 0xd9a46a });
-    const u = { uGlyph: { value: this.glyphs }, uQuake: { value: EARTH_TEX.quake }, uHasQuake: { value: EARTH_TEX.quake ? 1 : 0 } };
+    const u = { uGlyph: { value: this.glyphs }, uSig: { value: this.sigils }, uSigClock: this.sigClock, uQuake: { value: EARTH_TEX.quake }, uHasQuake: { value: EARTH_TEX.quake ? 1 : 0 } };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = `varying vec3 vGW;\nuniform vec4 uGlyph[4]; uniform sampler2D uQuake; uniform float uHasQuake;\n${CRACK_GLSL}\n` + sh.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+      sh.fragmentShader = `varying vec3 vGW;\nuniform vec4 uGlyph[4]; uniform vec4 uSig[4]; uniform float uSigClock; uniform sampler2D uQuake; uniform float uHasQuake;\n${CRACK_GLSL}\n${SIGIL_GLSL}\n` + sh.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
   for (int i = 0; i < 4; i++) {
     vec4 g = uGlyph[i];
     if (g.z <= 0.0 || uHasQuake < 0.5) continue;
     vec2 d = vGW.xz - g.xy;
     float c = crackCell(uQuake, d / g.z, ${GEYSER_CELL.toFixed(1)}) * step(length(d), g.w);
     diffuseColor.rgb *= 1.0 - 0.92 * c;
+  }`).replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+  // an Arcane geyser's sigil burning on the bulge, as zone-sigil.ts draws it on the floor
+  for (int i = 0; i < 4; i++) {
+    vec4 s = uSig[i];
+    if (s.z <= 0.0) continue;
+    float cov = sigilCover(vGW.xz - s.xy, s.z, s.w, uSigClock);
+    diffuseColor.rgb *= 1.0 - 0.6 * cov;
+    totalEmissiveRadiance += vec3(0.95, 0.06, 0.85) * (1.0 + 0.5 * s.w) * cov;
   }`);
     };
     m.customProgramCacheKey = () => 'earth-tile-glyph';
@@ -307,7 +320,7 @@ export class EarthGround {
       if (!isEarthGeyser(w, k) || z.timer[k] <= 0) continue;
       const t0 = Math.round((t - (full - z.timer[k] / 60)) * 60) / 60;
       const n = Math.max(1, Math.min(5, z.els[k * N_EL + EL.earth - 1] || 1));
-      this.add({ kind: 'geyser', key: `g${k}:${Math.round(t0 * 60)}`, t: t0, x: z.x[k], z: z.y[k], r: z.r[k], n, seed: (Math.round(t0 * 60) * 23 + k) % 9973, ux: 0, uz: 0, len: 0, go: t0 + full });
+      this.add({ kind: 'geyser', key: `g${k}:${Math.round(t0 * 60)}`, t: t0, x: z.x[k], z: z.y[k], r: z.r[k], n, seed: (Math.round(t0 * 60) * 23 + k) % 9973, ux: 0, uz: 0, len: 0, go: t0 + full, extra: geyserExtra(w, k) });
     }
   }
 
@@ -332,6 +345,8 @@ export class EarthGround {
     this.recs = this.recs.filter((r) => t - (r.kind === 'geyser' ? r.go : r.t) < LIFE && r.t <= t + 1e-6);
     const k = { tile: 0, spine: 0, chip: 0, fist: 0, ring: 0, rib: 0, col: 0, mark: 0, jet: 0, glyph: 0, veil: 0 };
     for (const g of this.glyphs) g.set(0, 0, 0, 0);
+    for (const g of this.sigils) g.set(0, 0, 0, 0);
+    this.sigClock.value = t;
     for (const r of this.recs) {
       const a = t - r.t, g = this.heightAt(r.x, r.z);
       if (r.kind === 'quake') this.quake(r, a, g, k);
@@ -508,8 +523,14 @@ export class EarthGround {
       const sd = r.seed + i * 17, ang = h01(sd, 44) * 6.28, rr = r.r * 0.45 * Math.sqrt(h01(sd, 45)), sp = 0.8 + 2.2 * h01(sd, 46);
       this.chip(k, r.x + Math.cos(ang) * rr, g + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, 8 + 5 * h01(sd, 47), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
     }
-    // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs
-    if (since < 0 && k.glyph < this.glyphs.length) this.glyphs[k.glyph++].set(r.x, r.z, r.r, r.r * (0.15 + 0.85 * f));
+    // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs; an Arcane geyser's sigil charging on
+    // them too, on the same fuse (zone-sigil.ts draws it on the floor round the rim)
+    if (since < 0 && k.glyph < this.glyphs.length) {
+      if (r.extra === EL.arcane) this.sigils[k.glyph].set(r.x, r.z, r.r, f);
+      this.glyphs[k.glyph++].set(r.x, r.z, r.r, r.r * (0.15 + 0.85 * f));
+    }
+    // carrying an element, the element's own burst is the eruption (geyser.ts): no dust column or dust ring
+    const plain = !r.extra;
     // the last moments: jets of dust puffing out of the seams round the rim
     const jet = since < 0 && f > 0.5 ? this.dust(this.jets, k, 'jet', r, a, g) : null;
     if (jet) { jet.u.uR.value = r.r * 0.92; jet.u.uK.value = (f - 0.5) / 0.5; }
@@ -517,10 +538,10 @@ export class EarthGround {
     const rd = this.dust(this.rings, k, 'ring', r, a, g);
     // the haze round the rim while it warns; once it goes, a ring of dust rolling out over the floor from the patch
     if (rd && since < 0) { rd.u.uFront.value = r.r * 0.95; rd.u.uT.value = 0.2 + 0.4 * f; rd.u.uLife.value = 1.2; rd.u.uTube.value = 0.06 + 0.12 * f; }
-    else if (rd && since < 1.5) { rd.u.uFront.value = r.r * (0.8 + 0.9 * (1 - Math.exp(-since * 4))); rd.u.uT.value = since; rd.u.uLife.value = 1.5; rd.u.uTube.value = 0.22 + 0.04 * r.n; }
+    else if (rd && plain && since < 1.5) { rd.u.uFront.value = r.r * (0.8 + 0.9 * (1 - Math.exp(-since * 4))); rd.u.uT.value = since; rd.u.uLife.value = 1.5; rd.u.uTube.value = 0.22 + 0.04 * r.n; }
     else if (rd) rd.mesh.visible = false;
     // the eruption: three billows of dust thrown up, one tall in the middle and two lower to the sides
-    for (let b = 0; b < 3 && since >= 0 && since < 2; b++) {
+    for (let b = 0; b < 3 && plain && since >= 0 && since < 2; b++) {
       const c = this.dust(this.columns, k, 'col', r, since, g);
       if (!c) break;
       const side = b === 0 ? 0 : b === 1 ? 1 : -1, ang = h01(r.seed, 70 + b) * 6.28;

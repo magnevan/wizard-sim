@@ -167,7 +167,7 @@
    "seconds": 1.4,
    "damage": 51,
    "heal": 0,
-   "crowd": 676,
+   "crowd": 132,
    "dps": 36,
    "perRune": 25
   },
@@ -203,7 +203,7 @@
    "seconds": 1.4,
    "damage": 44,
    "heal": 0,
-   "crowd": 616,
+   "crowd": 107,
    "dps": 31,
    "perRune": 22
   },
@@ -215,7 +215,7 @@
    "seconds": 1.4,
    "damage": 33,
    "heal": 0,
-   "crowd": 462,
+   "crowd": 72,
    "dps": 24,
    "perRune": 17
   },

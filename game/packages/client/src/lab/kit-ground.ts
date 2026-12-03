@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER } from './weather';
+import { CACHE_GLSL, CACHE_U } from './ground-cache';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
@@ -31,6 +32,8 @@ type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => numb
 const CELL = 0.5;
 /** Shared by every ground material: the map, where it lies, and the wind's time. */
 export const GROUND_U = {
+  /** the ground's three per-cell maps in one texture (buildGround), so its shaders spend one texture unit on them: rows
+   * 0..ny the map (R worn, G long grass, B contact shade, A distance from hard ground), then the dirt map, then the flowers' spill */
   grOn: { value: 0 }, grMap: { value: null as THREE.Texture | null },
   grO: { value: new THREE.Vector2() }, grS: { value: new THREE.Vector2(1, 1) }, grTime: FOLIAGE_TIME,
   /** the weather's wind strength and the sheen's (weather.ts) */
@@ -38,19 +41,21 @@ export const GROUND_U = {
   /** The painted tufts (textures/foliage-tufts.png: a 4 x 4 sheet of grey tufts, rows short, clumps, long, sparse) and
    * the bare earth worn paths show (the weathered paving's own tile, and its size in u); kit-render sets them. */
   grTuft: { value: null as THREE.Texture | null }, grTuftOn: { value: 0 },
+  /** how far the stamped tufts lean in the wind (0 while the ground cache is on: the baked ones stand still, and live ones must match them) */
+  grTuftWind: { value: 1 },
   grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 },
   /** the lawn's own tile and its size (u), so a margin tuft takes the colour of the ground at its root */
   grLawn: { value: null as THREE.Texture | null }, grLawnS: { value: 5 },
   /** flowers: the blossom sheet (foliage-blossoms.png) and a second map per cell: how much a flowering plant spills
    * its blossoms into the grass round it (A) and their colour (RGB) */
-  grBloom: { value: null as THREE.Texture | null }, grBloomOn: { value: 0 }, grFlw: { value: null as THREE.Texture | null },
-  /** the spill's colours: R of grFlw is how much, G which of these eight (i / 7) */
+  grBloom: { value: null as THREE.Texture | null }, grBloomOn: { value: 0 },
+  /** the spill's colours: R of the spill band is how much, G which of these eight (i / 7) */
   grFlwPal: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },
   /** who's walking through the grass (setGrassPushers): world x, z, radius (u), strength (0: none) */
   grPush: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) },
   /** bare ground (docs/explorations/2026-11-29-dirt.md): a third map per cell, R worked soil (fields), G distance to
    * water (u / 8), B distance to the foot of a higher floor (u / 4; in water, to a sandy shore; on the lawn, 1 - how much a
-   * tree overhangs it), A bare patches and scuffs */
+   * tree overhangs it), A bare patches and scuffs (on its own for the water, kit-water.ts; the ground reads grMap's band) */
   grDirt: { value: null as THREE.Texture | null },
   /** the fields' turned soil: a painted tile and its size (u); without it the earth is darkened instead */
   grSoil: { value: null as THREE.Texture | null }, grSoilS: { value: 2.5 }, grSoilOn: { value: 0 },
@@ -342,18 +347,11 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   });
   const fpx = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 3] = 255; }
-  const ft = new THREE.DataTexture(fpx, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
-  ft.magFilter = ft.minFilter = THREE.NearestFilter; ft.generateMipmaps = false; ft.needsUpdate = true;
-  GROUND_U.grFlw.value?.dispose(); GROUND_U.grFlw.value = ft;
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {
     px[q * 4] = Math.round(R[q] * 255); px[q * 4 + 1] = Math.round(Math.min(1, G[q]) * 255);
     px[q * 4 + 2] = Math.round(Math.min(1, B[q]) * 255); px[q * 4 + 3] = Math.round(Math.min(1, dHard[q] / 8) * 255);
   }
-  const t = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
-  t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
-  GROUND_U.grMap.value?.dispose();
-  GROUND_U.grMap.value = t; GROUND_U.grO.value.set(x0, y0); GROUND_U.grS.value.set(nx * CELL, ny * CELL); GROUND_U.grOn.value = 1;
   // every plant standing on the lawn gets a hem of grass round its foot (marginGrass), so it grows out of the lawn
   const hems: Hem[] = [...standing, ...patches].filter((s) => s.k.grow && s.it.p !== 'setpiece.grass-long')
     .map((s) => ({ x: s.it.x, y: s.it.y, r: s.r, sd: s.sd, tall: Math.min(1, (s.k.height ?? 1) / 2) }));
@@ -367,6 +365,12 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
   GROUND_U.grDirt.value?.dispose(); GROUND_U.grDirt.value = dt;
+  const all = new Uint8Array(N * 12);
+  all.set(px, 0); all.set(dp, N * 4); all.set(fpx, N * 8);
+  const t = new THREE.DataTexture(all, nx, ny * 3, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  GROUND_U.grMap.value?.dispose();
+  GROUND_U.grMap.value = t; GROUND_U.grO.value.set(x0, y0); GROUND_U.grS.value.set(nx * CELL, ny * CELL); GROUND_U.grOn.value = 1;
   FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch };
 }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
@@ -377,9 +381,9 @@ export function soilMaterial(): THREE.MeshStandardMaterial {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vTpPos;\n${GROUND_GLSL}`)
-      .replace('#include <map_fragment>', 'diffuseColor.rgb *= grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, vTpPos.xz, 1.0, 0.1) : vec3(0.3, 0.22, 0.16);');
+      .replace('#include <map_fragment>', 'grDx = dFdx(vTpPos.xz); grDy = dFdy(vTpPos.xz);\ndiffuseColor.rgb *= grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, vTpPos.xz, 1.0, 0.1) : vec3(0.3, 0.22, 0.16);');
   };
-  m.customProgramCacheKey = () => `soil-ridge-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `soil-ridge-d-${GROUND_VER}`;
   return m;
 }
 /** How much of a field's soil (kit.json grow.soil, m) is turned earth, in u: inset so a headland of grass shows between neighbours. */
@@ -414,7 +418,23 @@ vec3 grPushAt(vec2 p) {
 `;
 export const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grOn, grTime, grWind, grSheen, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grFlw, grDirt, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8];
+uniform float grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8];
+// for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
+float grSheenK = 0.0, grTuftK = 1.0;
+// the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
+// (ANGLE) can't skip a branch that takes derivatives inside it, so nothing below derives (textureGrad / textureLod only)
+// why: code/2026-12-03-ground-cache
+vec2 grDx = vec2(0.0), grDy = vec2(0.0);
+// grMap's bands at p: 0 the map, 1 the dirt map (filtered and clamped to the band's edge, as when each had a texture of
+// its own), and the flowers' spill (nearest)
+vec4 grBand(vec2 p, float b) {
+  vec2 n = vec2(textureSize(grMap, 0)) / vec2(1.0, 3.0), t = clamp((p - grO) / grS * n, vec2(0.5), n - 0.5);
+  return textureLod(grMap, vec2(t.x / n.x, (t.y + b * n.y) / (3.0 * n.y)), 0.0);
+}
+vec4 grSpillAt(vec2 p) {
+  ivec2 n = textureSize(grMap, 0) / ivec2(1, 3), c = clamp(ivec2(floor((p - grO) / grS * vec2(n))), ivec2(0), n - 1);
+  return texelFetch(grMap, c + ivec2(0, 2 * n.y), 0);
+}
 float lwH(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 lwH2(vec2 q) { return fract(sin(vec2(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3)))) * 43758.5453); }
 float lwN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -430,8 +450,7 @@ vec3 lawnVary(vec3 c, vec2 p) {
 }
 // hex tiling (Mikkelsen 2022, simplified): three samples at random offsets on a triangle lattice, blended by sharpened
 // weights, so a tile's repeat never shows as a grid. Gradients from the unbroken uv, so the mips don't seam.
-vec3 grHex(sampler2D t, vec2 uv) {
-  vec2 gx = dFdx(uv), gy = dFdy(uv);
+vec3 grHex(sampler2D t, vec2 uv, vec2 gx, vec2 gy) {
   vec2 s = uv * 2.2;
   vec2 sk = vec2(s.x - 0.57735027 * s.y, 1.15470054 * s.y);
   vec2 b = floor(sk), f = fract(sk); float z = 1.0 - f.x - f.y;
@@ -473,8 +492,9 @@ float grGust(vec2 p, float t) {
 // 46-degree camera foreshortens it), flipped at random. Cells are visited far to near, so a nearer tuft is painted over
 // a farther one. Returns (grey value, coverage).
 vec2 grBomb(vec2 p, float cell, float row0, float rows, float size, float dens, float seed, vec3 pu) {
-  vec2 i = floor(p / cell), gx = dFdx(p), gy = dFdy(p);
+  vec2 i = floor(p / cell), gx = grDx, gy = grDy;
   vec2 acc = vec2(0.5, 0.0);
+  if (dens <= 0.0) return acc;
   for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
     vec2 c = i + vec2(float(dx), float(dy));
     float h3 = lwH(c + seed + 9.1);
@@ -486,7 +506,7 @@ vec2 grBomb(vec2 p, float cell, float row0, float rows, float size, float dens, 
     // the wind: the tuft leans downwind (+x on screen) with the gust at its foot, more toward its tips, and flutters a little
     vec2 foot = (c + 0.15 + 0.7 * h) * cell;
     float tip = max(0.1 - d.y * 0.72 - 0.1, 0.0);
-    d.x -= grWind * (0.22 * grGust(foot, grTime) + 0.03 * sin(grTime * 3.1 + h.y * 40.0)) * tip * tip;
+    d.x -= grWind * grTuftWind * (0.22 * grGust(foot, grTime) + 0.03 * sin(grTime * 3.1 + h.y * 40.0)) * tip * tip;
     // someone walking through: the blades lean away from them and lie flatter (shorter on screen) the nearer they are
     d.x -= pu.x * 0.45 * tip * tip;
     vec2 uv = vec2(0.5 + d.x * fl, 0.1 + (-d.y * 0.72) / max(0.35, 1.0 - 0.6 * pu.z + 0.25 * pu.y));   // its foot at the cell's point, the blades rising over the ground behind it
@@ -499,14 +519,15 @@ vec2 grBomb(vec2 p, float cell, float row0, float rows, float size, float dens, 
   return acc;
 }
 // ---- bare ground (docs/explorations/2026-11-29-dirt.md) ----
-// The dirt map (grDirt) at p: R worked soil, G distance to water (u / 8), B to the foot of a wall (u / 4), A bare patches.
-vec4 grDirtAt(vec2 p) { return grOn > 0.5 ? texture2D(grDirt, (p - grO) / grS) : vec4(0.0, 1.0, 1.0, 0.0); }
+// The dirt map (grMap's band 1) at p: R worked soil, G distance to water (u / 8), B to the foot of a wall (u / 4), A bare patches.
+vec4 grDirtAt(vec2 p) { return grOn > 0.5 ? grBand(p, 1.0) : vec4(0.0, 1.0, 1.0, 0.0); }
 // Stones and clods lying on bare ground: a jittered grid of cell u, one in a cell with chance dens, about size u across,
 // each a low dome lit by the kit's sun (from the left and the camera's side, -x +z) with its shadow falling away
 // from it (+x -z, right and up the screen). This is the boot-sized scale of relief that makes earth read as ground,
 // not a coloured plane. Returns (shade on the ground round it, coverage, light across the stone).
 vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shade) {
   vec2 i = floor(p / cell); vec3 acc = vec3(1.0, 0.0, 0.0);
+  if (dens <= 0.0) return acc;
   vec2 L = normalize(vec2(-0.8, 0.6));
   for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
     vec2 c = i + vec2(float(dx), float(dy));
@@ -530,7 +551,7 @@ vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shad
 // damp 0 to 1 darkens and enriches it. Broad swells of value over a few metres, pebbles and grit (clods on soil) at
 // boot scale, the tile's fine grain under them: three scales, as the Codex targets paint it.
 vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
-  vec3 e = grHex(t, p / tile);
+  vec3 e = grHex(t, p / tile, grDx / tile, grDy / tile);
   e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.88) * vec3(1.3, 1.2, 0.8);     // packed earth: a sunlit ochre tan, lighter than the grass
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
   e *= 0.86 + 0.28 * sw;                                                              // the ground's swells and dips
@@ -539,8 +560,8 @@ vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
 #ifdef GR_NO_SOIL
   vec3 so = e * vec3(0.5, 0.4, 0.33);   // (a shader near its texture-unit limit, the paving's: no soil tile, so no sampler)
 #else
-  vec3 so = grSoilOn > 0.5 ? grHex(grSoil, p / grSoilS) : e * vec3(0.5, 0.4, 0.33);
-  if (grSoilOn > 0.5) so = mix(texture(grSoil, vec2(0.5), 12.0).rgb, so, 0.6);
+  vec3 so = grSoilOn > 0.5 ? grHex(grSoil, p / grSoilS, grDx / grSoilS, grDy / grSoilS) : e * vec3(0.5, 0.4, 0.33);
+  if (grSoilOn > 0.5) so = mix(textureLod(grSoil, vec2(0.5), 12.0).rgb, so, 0.6);
 #endif
   so = mix(vec3(dot(so, vec3(0.3, 0.59, 0.11))), so, 0.5) * vec3(1.0, 0.88, 0.68) * 1.88;
   e = mix(e, so, soil);
@@ -559,7 +580,7 @@ vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
 // above it, damp sand and banked pebbles at the foot of cliffs and walls. grWetOut: how wet (the material's gloss).
 float grWetOut = 0.0;
 vec3 groundSand(sampler2D t, float tile, vec2 p) {
-  vec3 c = grHex(t, p / tile);
+  vec3 c = grHex(t, p / tile, grDx / tile, grDy / tile);
   vec4 dt = grDirtAt(p);
   float dW = dt.g * 8.0, dF = dt.b * 4.0;
   c *= 0.9 + 0.2 * (lwN(p * 0.18 + 2.0) * 0.6 + lwN(p * 0.5) * 0.4);
@@ -611,8 +632,9 @@ vec4 grLeaves(vec2 p, float dens) {
 // Wild flowers stamped over the grass: a jittered grid of cell u, a blossom (the painted sheet's front faces, row 0) in a
 // cell with chance dens, size u across, coloured col with its golden eye kept. Returns (colour, coverage).
 vec4 grFlowers(vec2 p, float cell, float size, float dens, vec3 col, float seed) {
-  vec2 i = floor(p / cell), gx = dFdx(p), gy = dFdy(p);
+  vec2 i = floor(p / cell), gx = grDx, gy = grDy;
   vec4 acc = vec4(0.0);
+  if (dens <= 0.0) return acc;
   for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
     vec2 c = i + vec2(float(dx), float(dy));
     if (lwH(c + seed + 9.1) > dens) continue;
@@ -633,8 +655,8 @@ vec4 grFlowers(vec2 p, float cell, float size, float dens, vec3 col, float seed)
 // all of it: the lawn's colour at p (u) from its tile t (tile u across). The tile is painted in perspective, its
 // blades rising up the image, so its v runs against world z: the picture's top lies away from the camera (-z).
 vec3 groundLawn(sampler2D t, float tile, vec2 p) {
-  vec3 c = lawnVary(grHex(t, vec2(p.x, -p.y) / tile), p);
-  vec4 s = grOn > 0.5 ? texture2D(grMap, (p - grO) / grS) : vec4(0.0, 0.0, 0.0, 1.0);
+  vec3 c = lawnVary(grHex(t, vec2(p.x, -p.y) / tile, vec2(grDx.x, -grDx.y) / tile, vec2(grDy.x, -grDy.y) / tile), p);
+  vec4 s = grOn > 0.5 ? grBand(p, 0.0) : vec4(0.0, 0.0, 0.0, 1.0);
   float n1 = lwN(p * 0.45 + 4.0);
   float lg = smoothstep(0.15, 0.85, s.g + (n1 - 0.5) * 0.6 * s.g);
   // the concept's grass: olive and warm yellow-green, not lime
@@ -690,7 +712,8 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     b = vec2(mix(b.x, b2.x, b2.y), b.y + b2.y * (1.0 - b.y));
     b = vec2(mix(b.x, b3.x, b3.y), b.y + b3.y * (1.0 - b.y));
     // between tufts the ground is the darker underside of the lawn; a tuft takes the lawn's colour at its own value
-    c *= mix(0.82, mix(0.7, 1.4, b.x), b.y);
+    grTuftK = mix(0.82, mix(0.7, 1.4, b.x), b.y);
+    c *= grTuftK;
   }
   #endif
   // long grass: paler and warmer toward straw, and a sheen rolling across it in the gusts
@@ -701,6 +724,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   c = mix(c, c * vec3(1.18, 1.1, 0.74), lg * 0.3 * (1.0 - lush));
   c = mix(c, c * vec3(0.72, 0.86, 0.62), lg * lush * 0.8);
   float comb = sweep;
+  grSheenK = lg * smoothstep(0.35, 0.8, comb);
   c += grSheen * vec3(0.1, 0.085, 0.025) * lg * (0.45 + 0.55 * min(1.0, grWind) * grGust(p, grTime)) * smoothstep(0.35, 0.8, comb);
   // wild flowers: drifts of one kind each (daisies, buttercups, clover pink, a little lilac) wandering over the lawn,
   // a few strays anywhere, and each flowering plant's own blossoms spilling into the grass round it; fewer in long grass
@@ -715,7 +739,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     open = 0.0;
     #endif
     vec4 fw = grFlowers(p, 0.45, 0.3, (drift * 0.5 + 0.022) * open, wc, 23.0);
-    vec4 fs = grOn > 0.5 ? texture2D(grFlw, (p - grO) / grS) : vec4(0.0);
+    vec4 fs = grOn > 0.5 ? grSpillAt(p) : vec4(0.0);
     vec4 sp = grFlowers(p, 0.3, 0.3, fs.r * 0.35 * (1.0 - bare) * GR_SPILL, grFlwPal[int(fs.g * 7.0 + 0.5)], 37.0);
     // grass in front of the blossoms in longer grass, so they read as in it, not stuck on it
     float flowerCover = mix(1.0, 0.55, lg * smoothstep(0.45, 0.8, tA.x));
@@ -730,7 +754,8 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // under a tree (the first ground type, vocabulary swatch 6): mossier, darker grass, damp dark earth, fallen leaves
   float canopy = (1.0 - dt.b) * (1.0 - soilB);
   c = mix(c, c * vec3(0.8, 0.9, 0.72), canopy * 0.55);
-  vec3 earth = grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, p, max(soilB, mole), 0.12 * s.b + 0.18 * fringe + 0.1 * soilB + 0.45 * canopy)
+  // (on unbroken lawn the earth is mixed in at nothing: skip it, it's the costliest part)
+  vec3 earth = grEarthOn > 0.5 && bare > 0.004 ? groundEarthT(grEarth, grEarthS, p, max(soilB, mole), 0.12 * s.b + 0.18 * fringe + 0.1 * soilB + 0.45 * canopy)
                                : vec3(0.32, 0.27, 0.18);
   earth *= 1.0 + 0.25 * mole * clamp(dot(p - (mc + 0.2 + 0.6 * mh2) * 6.5, vec2(-0.8, 0.6)) * 2.0, -1.0, 1.0);   // the mound lit on its sunny side
   c *= 1.0 - 0.09 * fringe;
@@ -759,6 +784,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   #endif
   // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
+  grSheenK *= (1.0 - bare) * (1.0 - 0.42 * s.b);
   return c;
 }
 `;
@@ -825,7 +851,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   if (have) return have;
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, GROUND_U);
+    Object.assign(sh.uniforms, GROUND_U, CACHE_U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner; uniform float grTime, grWind;
       ${PUSH_GLSL}
@@ -859,6 +885,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       #define GR_NO_FLOWERS
       #define GR_CARD
       ${GROUND_GLSL}
+      ${CACHE_GLSL}
       uniform sampler2D grLawn; uniform float grLawnS;
       varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;`)
       .replace('#include <map_fragment>', `{
@@ -867,14 +894,21 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vec2 suv = vec2(vMgUv.x, 0.1 + vMgUv.y * 0.85);
         vec4 tx = texture2D(grTuft, (vec2(col, 3.0 - row) + clamp(suv, 0.01, 0.99)) / 4.0);
         diffuseColor.a = clamp((tx.a - 0.45) / max(fwidth(tx.a), 0.0001) + 0.5, 0.0, 1.0);
+        grDx = dFdx(vMgRoot); grDy = dFdy(vMgRoot);
         if (diffuseColor.a < 0.02) discard;
-        vec3 g = groundLawn(grLawn, grLawnS, vMgRoot);
+        // the lawn's colour at its root: from the ground cache where it holds the meadow there (aux G 0, A 1), without the
+        // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
+        vec3 g; vec2 mgUv = grBkUv(vMgRoot); vec4 mgX = mgUv.x >= 0.0 ? grBkAuxAt(mgUv) : vec4(0.0);
+        if (mgUv.x >= 0.0 && mgX.g < 0.1 && mgX.a > 0.9) {
+          g = grBkColAt(mgUv).rgb / max(mgX.r * 2.0, 0.3) * 0.97;
+          g += grSheen * vec3(0.1, 0.085, 0.025) * mgX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vMgRoot, grTime));
+        } else g = groundLawn(grLawn, grLawnS, vMgRoot);
         // the ground's colour at its root, lifted toward the tips as the painted blades catch the light
         diffuseColor.rgb = g * mix(0.82, 1.5, tx.r) * mix(0.95, 1.08, vMgUv.y);
         diffuseColor.rgb = mix(g * 0.95, diffuseColor.rgb, vMgFade * vMgFade);   // a foot tuft growing in starts as the ground's own colour
       }`);
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-4' : 'margin-grass-8'}-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-4' : 'margin-grass-8'}-bk-${GROUND_VER}`;
   return (marginMats[feet ? 1 : 0] = m);
 }
 /** Raised grass fans along the margins of the last ground map (buildGround first); null where there are none. */

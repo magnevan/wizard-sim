@@ -42,6 +42,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-03 · [The floors' painted colour is baked into a cache round the camera, and the ground shaders take no derivatives in branches](code/2026-12-03-ground-cache.md)
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
 
 ### Tools, checks and tests

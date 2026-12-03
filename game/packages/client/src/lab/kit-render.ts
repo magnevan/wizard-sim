@@ -21,6 +21,7 @@ import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WEATHERED, stoneDecl, stoneFrag } from './kit-stones';
 import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
+import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 
 export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
@@ -226,37 +227,71 @@ async function loadTextures() {
   setSoilArt(RAW.soil, TILE.soil ?? 2.5);   // the fields' turned soil
 }
 /**
+ * GLSL, opening a cached floor's colour: from the ground cache when its tile is baked at this floor's height and nobody
+ * is parting the grass here (then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
+ * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand.
+ */
+const cacheRead = (lawn: boolean, stone: boolean, sand: boolean) => `
+  vec4 grBakeA = vec4(0.0), grBakeX = vec4(0.5, 0.5, 0.0, 0.0);
+  vec2 grUv = tpW.y > 0.6 ? grBkUv(vTpPos.xz) : vec2(-1.0);
+  ${lawn ? 'if (grUv.x >= 0.0) { vec3 grPu = grPushAt(vTpPos.xz); if (grPu.z > 0.002 || dot(grPu.xy, grPu.xy) > 4e-6) grUv = vec2(-1.0); }' : ''}
+  vec4 grA = grUv.x >= 0.0 ? grBkColAt(grUv) : vec4(0.0);
+  if (grUv.x >= 0.0 && grBkAt(grA.w, vTpPos.y)) {
+    diffuseColor.rgb = grA.rgb;
+    vec4 grX = grBkAuxAt(grUv);
+    ${stone ? 'vec2 grN = grX.rg * 2.0 - 1.0; if (dot(grN, grN) > 1e-4) { stLaid = 1.0; stNrm = vec3(grN.x, sqrt(max(0.0, 1.0 - dot(grN, grN))), grN.y); }' : ''}
+    ${lawn ? 'diffuseColor.rgb += grSheen * vec3(0.1, 0.085, 0.025) * grX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vTpPos.xz, grTime));' : ''}
+    ${sand ? 'grWetOut = grX.a;' : ''}
+  } else {`;
+/**
+ * GLSL, closing cacheRead: what the floor's own code made, for the bake to write. Aux: RG a laid stone's bevel normal
+ * (xz), or on the meadow R the stamped tufts' factor / 2 and G 0; B the sheen's strength; A wet sand, or 1 on the meadow.
+ */
+const cacheWrite = (lawn: boolean, stone: boolean, sand: boolean) => `
+  grBakeA = diffuseColor;
+  grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : '0.0'}, ${sand ? 'grWetOut' : lawn ? '1.0' : '0.0'});
+  }`;
+/**
  * A material that samples tex by world position, blended over the three axes by the surface's facing. stone: the
  * floor's place in STONE_MATS when it is laid stone by stone once a scene's stones are loaded (kit-stones.ts), else -1.
  */
 function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: flow[0] || flow[1] ? 0.35 : 0.92 });
   const weath = stone >= 0 && WEATHERED.has(STONE_MATS[stone]);
+  // the costly floors draw from the ground cache (ground-cache.ts) where it's baked, and bake into it
+  const bake = vary || weath || !!natural || stone >= 0;
+  m.userData.grBake = bake;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tpMap = { value: tex }; sh.uniforms.tpScale = { value: 1 / tile };
     sh.uniforms.tpFlow = { value: new THREE.Vector2(...flow) }; sh.uniforms.tpTime = TP_TIME;
     if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean }); }
     if (vary || weath || natural) Object.assign(sh.uniforms, GROUND_U);
+    if (bake) Object.assign(sh.uniforms, CACHE_U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpNrm = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : '') + (bake ? CACHE_GLSL : ''))
       .replace('#include <map_fragment>', `vec3 tpW = pow(abs(normalize(vTpNrm)), vec3(4.0)); tpW /= (tpW.x + tpW.y + tpW.z);
+        ${vary || weath || natural ? 'grDx = dFdx(vTpPos.xz); grDy = dFdy(vTpPos.xz);' : ''}
+        ${stone >= 0 ? 'stDx = dFdx(vTpPos.xz); stDy = dFdy(vTpPos.xz);' : ''}
         vec4 tpC = texture2D(tpMap, vTpPos.zy * tpScale) * tpW.x + texture2D(tpMap, vTpPos.xz * tpScale + tpFlow * tpTime) * tpW.y + texture2D(tpMap, vTpPos.xy * tpScale) * tpW.z;
         ${macro ? `vec3 tpFar = texture2D(tpMap, mat2(0.8, -0.6, 0.6, 0.8) * vTpPos.xz * tpScale * 0.137, 5.0).rgb, tpMean = texture2D(tpMap, vec2(0.5), 20.0).rgb;
         tpC.rgb *= clamp(1.0 + (dot(tpFar, vec3(0.333)) / max(dot(tpMean, vec3(0.333)), 0.02) - 1.0) * ${macro.toFixed(2)}, 0.8, 1.2);` : ''}
+        ${bake ? cacheRead(vary, stone >= 0, natural === 'sand') : ''}
         ${vary ? 'tpC.rgb = tpW.y > 0.6 ? groundLawn(tpMap, 1.0 / tpScale, vTpPos.xz) : lawnVary(tpC.rgb, vTpPos.xz);' : ''}
         ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
         ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
         diffuseColor *= tpC;
         ${stone >= 0 ? stoneFrag(stone) : ''}
+        ${bake ? cacheWrite(vary, stone >= 0, natural === 'sand') : ''}
 `);
+    if (bake) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (grBkMode > 0.5) gl_FragColor = grBkMode < 1.5 ? grBkEnc(grBakeA.rgb, vTpPos.y) : grBakeX;');
     if (vary) softLawnShadow(sh);   // the lawn breaks shadows' edges up (kit-ground.ts)
     // wet sand at the waterline shines
     if (natural === 'sand') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.32, grWetOut);');
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 2 : 0}n${natural ?? ''}-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 2 : 0}n${natural ?? ''}b${bake ? 1 : 0}d-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */
@@ -1193,6 +1228,7 @@ export function buildKit(data: KitData): THREE.Group {
     const m = new THREE.Mesh(new THREE.ShapeGeometry(s), floorMat(f.mat));
     m.rotation.x = -Math.PI / 2; m.position.y = yOf(f.h); m.receiveShadow = true;
     m.userData.floor = f;
+    if ((m.material as THREE.Material).userData.grBake) m.layers.enable(BAKE_LAYER);   // drawn into the ground cache too
     root.add(m);
     // water: stylised and moving, all in code (kit-water.ts); the flat floor stays, hidden, for picking and painting
     if (f.mat === 'water') {

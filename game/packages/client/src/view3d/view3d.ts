@@ -12,7 +12,9 @@ import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-s
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { setupStage, spinKit } from '../lab/kit-render';
-import { setGrassPushers } from '../lab/kit-ground';
+import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
+import { GroundCache } from '../lab/ground-cache';
+import { WEATHER } from '../lab/weather';
 import { syncInfirmary } from './infirmary';
 import { Camera3D } from './camera3d';
 import { Fader } from './fade';
@@ -21,7 +23,7 @@ import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
 import { Hud3D } from './hud3d';
-import { optNum } from '../dev-options';
+import { optNum, optOn } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 
 export interface View3DOptions {
@@ -47,6 +49,8 @@ export class View3D implements GameView {
   readonly spells: Spells3D;
   /** The rune HUD and the marks over the world, on hudCanvas. */
   readonly hud: Hud3D;
+  /** The floors' colour baked round the camera (lab/ground-cache.ts); ?groundbake=0 turns it off. */
+  readonly ground = new GroundCache();
   sound: SoundDirector | null = null;
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;
@@ -100,6 +104,7 @@ export class View3D implements GameView {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
+    this.ground.invalidate();
     this.fader.enabled = enabled;
   }
 
@@ -213,11 +218,24 @@ export class View3D implements GameView {
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
     spinKit(now / 1000);
+    this.bakeGround();
     this.render();
     this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
     this.ready = true;
     const me = this.localSeat;
     this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, now / 1000);
+  }
+
+  /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */
+  bakeGround(): void {
+    this.ground.enabled = optOn('groundbake');
+    GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
+    const t = this.camera.target;
+    this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.viewH, () => {
+      const sheen = WEATHER.sheen.value, push = GROUND_U.grPush.value.map((p) => p.w);
+      WEATHER.sheen.value = 0; for (const p of GROUND_U.grPush.value) p.w = 0;
+      return () => { WEATHER.sheen.value = sheen; GROUND_U.grPush.value.forEach((p, i) => { p.w = push[i]; }); };
+    });
   }
 
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
@@ -230,6 +248,6 @@ export class View3D implements GameView {
   }
 
   debug(): string {
-    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  faded ${this.fader.count}  viewH ${this.camera.viewH}`;
+    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  baked ${this.ground.baked}  faded ${this.fader.count}  viewH ${this.camera.viewH}`;
   }
 }

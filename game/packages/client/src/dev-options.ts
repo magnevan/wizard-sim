@@ -64,6 +64,7 @@ export const OPTIONS = [
   { key: 'cam', group: 'View', label: '3D view distance', kind: 'number', live: true, help: 'The 3D page (index.html): u of ground the view shows top to bottom (default 30).' },
   { key: 'fade', group: 'View', label: '3D fading walls', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: whatever stands between the camera and your wizard gets a dithered hole round it. Off to compare.' },
   { key: 'kitart', group: 'View', label: '3D kit art', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s made models and textures. Off: its greybox placeholders (quick to load).' },
+  { key: 'groundbake', group: 'View', label: 'Ground cache', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: the floors\' painted colour (lawn, earth, sand, laid stones) baked into a texture round the camera and read from it, instead of the ground\'s shader running on every pixel (lab/ground-cache.ts). Off to compare: the stamped tufts then lean in the wind again.' },
   { key: 'kitbatch', group: 'View', label: '3D kit batching', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s static pieces drawn in batches, a few hundred draws instead of thousands (view3d/kit-batch.ts). Off to compare.' },
   { key: 'kitall', group: 'View', label: '3D kit: all art', kind: 'flag', help: 'The 3D page: load every kit model and texture at the first load (dev server only), not just what the room uses, to compare.', devOnly: true },
 

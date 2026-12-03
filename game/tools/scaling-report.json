@@ -1844,33 +1844,33 @@
      "add": "water",
      "title": "Mud ball",
      "value": 32,
-     "crowd": 2048,
+     "crowd": 68.8,
      "gain": 1.14,
-     "crowdGain": 5.22
+     "crowdGain": 0.18
     },
     {
      "add": "cold",
      "title": "Frost boulder",
      "value": 33,
-     "crowd": 462,
+     "crowd": 72,
      "gain": 1.18,
-     "crowdGain": 1.18
+     "crowdGain": 0.18
     },
     {
      "add": "arcane",
      "title": "Arcane boulder",
      "value": 44,
-     "crowd": 616,
+     "crowd": 107.2,
      "gain": 1.57,
-     "crowdGain": 1.57
+     "crowdGain": 0.27
     },
     {
      "add": "fire",
      "title": "Fireball",
      "value": 51.2,
-     "crowd": 680.8,
+     "crowd": 132.4,
      "gain": 1.83,
-     "crowdGain": 1.74
+     "crowdGain": 0.34
     },
     {
      "add": "earth",

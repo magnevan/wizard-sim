@@ -401,10 +401,10 @@ export class IceStreamFx {
         }
       }
     }
-    // the chain's hops: a struck body's zap carries the stream's Ice look (effects.ts zap, p.look)
+    // the chain's hops: a struck body's zap carries the stream's Ice look (effects.ts zap, p.look); an event bears the tick before the step ended (step.ts bumps the clock last)
     if (this.extras.has(EL.lightning)) {
       for (const e of w.events) {
-        if (e.kind !== 'zap' || e.look !== EL.ice || e.tick !== tick || e.x2 === undefined || e.y2 === undefined) continue;
+        if (e.kind !== 'zap' || e.look !== EL.ice || e.tick !== tick - 1 || e.x2 === undefined || e.y2 === undefined) continue;
         if (this.zaps.some((z) => z.tick === tick && z.from === e.who && z.x2 === e.x2 && z.z2 === e.y2)) continue;
         this.zaps.push({ tick, t, seed: tick * 0.37 + e.who * 3.1, x: e.x, z: e.y, x2: e.x2, z2: e.y2, from: e.who });
       }

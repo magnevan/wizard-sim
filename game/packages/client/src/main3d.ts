@@ -36,6 +36,7 @@ import { setInfusionTakes } from './audio/recipes';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
 import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, worldFor, type Scenario } from './scenarios';
 import { View3D } from './view3d/view3d';
+import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
 import { hasScene } from './view3d/kit-scene';
@@ -118,6 +119,10 @@ async function boot(): Promise<void> {
   const host = document.getElementById('app')!;
 
   const view = new View3D(host, { art: optOn('kitart'), preserve: headless });
+  const display = loadDisplay();
+  applyDisplay(view, display);
+  const fps = new FpsMeter(host);
+  fps.shown = display.fps && !headless;
   hud.style.display = '';
   hud.textContent = `loading ${scenario.name}...`;
   const camOpt = () => { view.camera.viewH = optNum('cam', VIEW_H); };
@@ -289,7 +294,7 @@ async function boot(): Promise<void> {
     if (s && !e.repeat && net?.state !== 'playing') switchScenario(s);
   });
 
-  const settings: Setting[] = [...volumeSettings(audio, setOpt)];
+  const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   const report = headless ? null : new ReportBox({
     where: () => ({ name: `${scenario.name} (3D)`, id: scenario.id }),
     checkpoint: () => world.mode.reached?.(world),
@@ -366,6 +371,7 @@ async function boot(): Promise<void> {
     try {
       view.draw(world, acc / DT, now);
       perf.frame.push(performance.now() - now); perf.render.push(view.renderMs);
+      fps.frame(now, performance.now() - now);
       if (perf.frame.length > 600) { perf.frame.shift(); perf.render.shift(); }
       // a shot draws a few frames (the fading settles), then stops, so a slow software renderer leaves the page free to be read
       if (headless && ++frames >= SHOT_FRAMES) { (window as unknown as { __ready: boolean }).__ready = true; return; }

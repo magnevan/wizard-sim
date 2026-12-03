@@ -79,3 +79,19 @@ export function formOf(flat: Uint8Array, at = 0): number {
   for (const id of SPRAY) { const c = flat[at * N_EL + id - 1]; if (c > n) { best = id; n = c; } }
   return best;
 }
+
+/** Opposites that cancel rune for rune, as in the queue (the rules' CANCEL pairs, without Shield and Sigil's). */
+const OPPOSED: readonly (readonly [number, number])[] = rules.CANCEL
+  .filter(([a, o]) => ![a, o].some((e) => e === 'shield' || e === 'sigil'))
+  .map(([a, o]) => [EL[a as Element], EL[o as Element]] as const);
+
+/**
+ * Cancels opposites in counts c (9 counts at `at`) rune for rune, as the queue would: what mixes in after the queue (a
+ * coat) obeys the same cancels. Returns whether anything is left.
+ */
+export function cancelOpposed(c: Uint8Array, at = 0): boolean {
+  const o = at * N_EL;
+  for (const [a, b] of OPPOSED) { const m = Math.min(c[o + a - 1], c[o + b - 1]); c[o + a - 1] -= m; c[o + b - 1] -= m; }
+  for (let k = 0; k < N_EL; k++) if (c[o + k]) return true;
+  return false;
+}

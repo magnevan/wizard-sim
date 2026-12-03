@@ -1,0 +1,223 @@
+# The Frost boulder, round combo-16 phase 1 (2026-12-03)
+
+Recipe `earth,cold/force` (also `earth,cold,cold/force` and `earth,cold,cold,cold,cold/force`): Earth's missile carrying Cold. Under rule set C the carried element sets the look and the carrier gives the shape: a packed snowball, not a rock with frost on it ([second element dominates](../../decisions/design/2026-12-01-second-element-dominates.md)). File `game/packages/client/src/view3d/fx/missile-frost.ts` (class `FrostBoulder`, registered with `EarthFx.carry(EL.cold, …)` in `view3d/spells3d.ts`; the hook is `fx/missile-look.ts`). The structure knob is `3d.missile.frost.mode` (0, 1, 2). Built the same way as [the Fireball](2026-12-02-fireball.md).
+
+The loop is [the judged loop](../../vfx-workflow.md#5-iterating-without-the-user-the-judged-loop): Codex (`gpt-6.2-astra`, text only, the frames attached) for the phase-1 judge of the three candidates and the final check, a fresh Claude subagent for each round's judge.
+
+## The concept and the motion line
+
+The pick (by Claude, pending the user's look): [`missile-frost-1.jpg`](../spell-concepts/missiles/missile-frost-1.jpg), panel 1: a packed snowball, white with blue-grey shading, shedding powder snow that streams back into a tapering trail low over the floor; the bottom row's charge (a small snowball forming at the staff), hit (the ball bursting into chunks of packed snow on the first goblin while the frost puff washes on past it) and aftermath (a low sinking frost haze). Runners-up: panel 2 (a swirling cyan mist orb) and panel 3 (a shaded snow ball with streaks).
+
+Motion line: a heavy packed snowball flying dead straight and fast, tumbling slowly, shedding fine powder that hangs and sinks behind it in a tapering trail; on the hit the ball breaks into chunks and powder and the puff rolls on along the flight line for about its radius, sinking and spreading low, then thins over about a second.
+
+## The user's words
+
+- 2D era: "The snowball is good"; its impact threw shards where a frost puff that slows was expected ("shards only with Water"); its frost cloud sat on the impact, which broke its momentum: it should wash on the way the ball went. ([spray-vfx](../../explorations/2026-11-10-spray-vfx.md))
+- On missiles (the Fireball's list): the trail should start large and shrink ("the classic tail"); "it moves but doesn't feel like it's flying... needs a trail"; "the trajectory should be straighter".
+- The Cold ring: "I'm imagining something more like a blast wave eminating from the character, but the contents is in frost… like how you'd imagine a blast wave in a snowly landscape"; "There's too little effect happening". Frost: "the vibe is good", "a bit intense". The spray and fog read "a little flat and white" (open).
+- Ice is a different element: no clear glassy shards here (that's Ice), no rising steam.
+- On materials: "each flame particle looked too round and distinct"; not "a very obvious cluster of opaque sprites". On the process: "what works in motion is very different than what works in a still image".
+
+## The spec
+
+- **Job:** a heavy cold projectile you can dodge: who threw it, where it's going, and where the chilling puff will lie.
+- **Silhouette:** a white packed ball with a powder trail as wide as the ball where it leaves it, tapering to nothing behind, low and dead straight.
+- **Leading element:** Earth's missile gives the shape (a straight, fast, heavy ball the size of the sim's rock, `rockRadius(n)`); Cold gives all of the material. No stone, no glassy ice.
+- **Movement:** fast and straight (12 to 20 u/s), the ball tumbling slowly; the powder hangs where the ball passed and sinks, never rises. On the hit the puff rolls ON along the flight line, sinks to the floor and spreads low.
+- **Colour:** Cold's card (`spell-look.md` ## Cold): white lit, pale blue mid, blue-grey shade, a dark steel line at the ball's silhouette for contrast on the pale warm floor. Light pale ice blue (`0x8fd4ff`), only on the hit.
+- **Timing:** charge (a snowball forming at the staff, powder drawn in), flight, impact (the ball breaks into chunks thrown on, about 0.5 s), the puff rolling on over about 0.3 s, then thinning over about a second; flakes settling.
+- **Size from the sim:** the puff covers the sim's disc (`effects.ts` `frostPuff`: radius `SHAPES.frostPuff` 1.4 u + 0.3 per extra Cold rune, centred half its radius ahead of where the flight ended).
+- **Runes:** 2 a fist-sized snowball and a short trail; 5 a big boulder of snow, a longer, thicker trail, a puff 2.3 u in radius, a small jolt on the hit.
+- **Not:** a rock with frost on it; ice shards; a round stamp on the impact; a flat white blob; rising steam; the Chilled status (body-frost.ts draws it).
+
+**The checklist** (pass/fail per version):
+
+1. Reads as COLD (snow, frost, freezing powder) first, not stone, not ice, at view 14 and 26.
+2. Powder trail starts at the ball's width and tapers, sinks, never rises.
+3. Dead straight, fast, flying (1/30 s strip).
+4. The puff washes on along the flight line, sized and placed like the sim's disc, low and sinking; no round stamp at the impact.
+5. More runes look like an upgrade (a bigger ball, a bigger puff); 5 gives awe.
+6. Material, not objects; reads on the pale warm floor (a dark steel line or blue-grey shading for contrast, not a flat white blob).
+
+## The candidates
+
+All three share the record hook, the sizes (the ball at the sim rock's radius; the trail `(1.3 + 0.4 n)` u at 16 u/s, scaled by speed and cut to the distance flown; the puff the sim's disc), chunks of packed snow on the hit (7 + 2n toon meshes thrown on the way it flew in a ±0.8 rad cone, arcing down, sliding to a stop, crumbling away in 0.45 to 0.8 s; 4 + n knocked off a body a charged ball goes through), a few flakes settling over the puff, a pale light on the puff and a small jolt from three runes.
+
+- **Mode 0, toon snowball in ray-marched powder:** the ball is a lumpy icosphere (its lumps from noise in the vertex shader) in flat facets of three stepped tones (white, pale blue, blue-grey by the sun) with a dark steel line at its silhouette, tumbling forward about a turn per five of its widths. Behind it one ray-marched volume per ball (as the Fireball's gas comet, in snow): the trail as wide as the ball where it leaves it, tapering, its noise fixed in the world so it hangs where the ball passed, sinking with the time since; after the hit the puff, an ellipsoid that rolls on along the line (to half the disc's radius ahead), sinks to the floor, spreads over the disc and thins into wisps; a burst carried on past a body a charged ball pierces. The mist is shaded by a probe toward the sun (more of it sunward: blue-grey shade) and its noise, in the same three tones. Charging: the ball grows at the staff inside a ring of powder spiralling in.
+- **Mode 1, all ray-marched snow:** no mesh: the head is the densest part of the same volume, a packed core (opaque, lit as a ball, with lumps turning with the tumble and the steel line) in a teardrop shell of powder streaking back round it into the trail, so ball, trail and puff are one material.
+- **Mode 2, toon snowball shedding painted mist:** mode 0's ball, with the Frost spray's painted mist (the smoke flipbook `fire-smokeburn.png` in cold tones, white where thick, blue-grey in its shade) as the trail: puffs born on the ball, keeping a tenth of its speed, sinking, as wide as the ball and shrinking; the puff 18 + 6 × Cold puffs thrown on down the line, slowing, sinking and settling over the disc (more toward its front); a burst of them carried on past a pierced body.
+
+Before judging, after a first look: the ball first drew in the opaque pass, before the volume, which then painted over half of it (it now draws among the effects by its order, writing its own depth); the mist's shading was turned down from nearly all white (its light level centred lower, its noise weighted more, the mid tone darker); mode 1's head was first a hard ball like mode 0's mesh (it got its teardrop shell so the structure differs in the frame); mode 2's trail first reached back to the staff (its puffs' life cut to `0.16 + 0.03 n` s).
+
+Evidence (`game/shots/fx/`): `fz<m>-strip`, `-hit`, `-pierce`, `-miss`, `-five`, `-five26`, `-one26`, `-close` (PNG), and a clip per candidate `fz<m>-cand.mp4` (a quick three-rune throw on a goblin).
+
+## Phase 1: the three candidates judged (Codex `gpt-6.2-astra`; blind as X = mode 2, Y = mode 0, Z = mode 1)
+
+Given the frames above, the concept, the Frost spray and Frost ring as the accepted references, the sim facts, the user's words and the checklist. Verbatim:
+
+> | Checklist | X — **ok** | Y — **weak** | Z — **weak** |
+> |---|---|---|---|
+> | 1. Cold first at 14 and 26 | **Pass.** The blue-grey powder makes the whole projectile read as snow at both distances, though the ball itself looks stony up close. (*strip* 0.267 s, *five26* 0.7 s) | **Fail.** The broad, angular faces suggest a white rock. At game distance the smooth white tail gives little indication of powder. (*strip* 0.267 s, *five26* 0.7 s) | **Fail.** The soft head and tail merge into a white cloud. At game distance the packed center disappears. (*strip* 0.267 s, *five26* 0.7 s) |
+> | 2. Full-width, tapering, sinking powder trail | **Pass.** The wake fills the back of the ball and breaks into a narrower, slightly lower fringe. The settling is subtle. (*close* 0.183–0.25 s) | **Fail.** The tail pinches to a point, but it starts well inside the ball’s width and stays at staff height. (*close* 0.183–0.25 s) | **Fail.** The whole silhouette tapers, but the powder hugs the head. Little hangs or settles behind it. (*close* 0.183–0.25 s) |
+> | 3. Straight, fast flight | **Pass.** The leading edge advances evenly along one line every 1/30 s, with enough wake to sell speed. (*strip* 0.1–0.333 s) | **Pass.** The crisp nose is easy to track as it covers even gaps on a straight path. (*strip* 0.1–0.333 s) | **Pass.** The rounded front advances evenly on a straight line. The soft silhouette weakens the sense of weight. (*strip* 0.1–0.333 s) |
+> | 4. Low puff washing forward over the disc | **Fail.** The center does move ahead and the haze fades low over the floor. The dense phase expands into a round mound, so the forward wash is hard to see. (*miss* 1.3–2.2 s) | **Fail.** The puff spreads ahead of the endpoint, but its bright center balloons in place visually. There’s little sense of a low leading edge rolling onward. (*miss* 1.3–1.8 s) | **Fail.** The chunks mark the endpoint, but the powder gathers around them in a bright, roughly circular patch before fading. (*miss* 1.3–2.2 s) |
+> | 5. Rune upgrade and five-rune awe | **Fail.** The five-rune ball is clearly bigger, but its puff still looks modest beside the goblin group. (*one26* 0.2/0.6 s, *five26* 0.2/0.45 s) | **Fail.** Five gives the charge and ball more presence. The larger impact mostly adds white coverage, with little extra sense of force. (*one26* 0.2/0.6 s, *five26* −0.4/0.2/0.45 s) | **Fail.** Five makes a bigger moving cloud, but the head loses definition as it crosses the group. The impact has little more weight. (*one26* 0.2/0.6 s, *five26* 0.2–0.45 s) |
+> | 6. Convincing material and floor contrast | **Fail.** Blue-grey shadow separates the powder from sandstone, but the ball has large planar facets and the thick wake resolves into overlapping round puffs. (*close* 0.217/0.55 s) | **Fail.** The ball has hard polygonal patches, while the trail and burst have broad areas of nearly featureless white. (*close* 0.217/0.8 s) | **Fail.** The cool underside gives some contrast, but the broad white face has too little texture to suggest compressed snow. (*close* 0.15–0.25 s) |
+> 
+> **X — Partly matches.** The flight conveys a heavy projectile shedding snow. Its biggest problem is the faceted head. The wake does most of the work of identifying the material.
+> 
+> **Y — Partly matches.** The forming ball and straight throw are clear. Its biggest problem is the smooth white tail, which makes the ball look propelled by a jet.
+> 
+> **Z — No.** The speed and direction are right, but its biggest problem is that the powder hides the ball. A passing cloud is the dominant impression even before impact.
+> 
+> **Refine X.** Its attached wake, loose trailing powder and blue-grey aftermath carry the concept through flight and impact. Start with the head: give it an uneven packed-snow surface while preserving a firm leading edge. Then put the densest impact powder in a low front that travels beyond the breakup point.
+> 
+> **Y is the runner-up.** Its charge is easier to read at the game camera. At *five26*, −0.4 s, the curl draws the eye to the forming ball at the staff. X could borrow that gathering motion with a thinner, broken ribbon of powder.
+**Winner: mode 2** (the knob's default). Runner-up for the stall rule: mode 0 (its ray-marched powder and puff, and its charge curl).
+
+## Refining mode 2
+
+### Round 1
+
+Changed (the phase-1 judge's asks): the ball's surface uneven packed snow (a finer icosphere, 720 faces, with a third, finer octave of lumps, so the flat facets break into clods instead of reading as a cut stone); the puff front-loaded: most of its puffs settle in a low front over the disc's far half and keep drifting on slowly after they spread, a thin tail behind, narrower across toward the back, so it reads as a wash, not a mound; the charge borrows mode 0's curl (the volume's ring of powder spiralling in to the ball forming at the staff) in every mode. Evidence `fz2r1-*`.
+
+Judge (fresh Claude), verbatim:
+
+> **Grade: weak**
+>
+> **Checklist**
+> 1. **Cold first: partial pass.** At view 7 (close, t 0.15–0.25) it reads as a packed snowball with faceted chunks, not stone or ice. At 14 and 26 (strip, one26) it shrinks to a flat white capsule that could be a cloud or a soap bubble. It has almost none of the blue-grey shading or powder sparkle in the concept.
+> 2. **Trail tapers and sinks: fail.** In close t 0.15–0.25 the trail is a tube as wide as the ball, running from the staff, then fading. It doesn't start large and shrink, and there's no loose powder hanging or sinking. In strip t 0.267–0.333 the tail thins only at its very end. It's attached to the staff like a hose rather than shed by the ball.
+> 3. **Straight, fast, flying: pass.** In strip it moves an even step each frame on a dead-straight line at staff height, and the pierce run (t 0.45–1.0) carries on cleanly.
+> 4. **Puff washes on along the flight line: fail.** In hit t 0.46–0.8 the puff is a white mound centred on the first goblin, and by 0.8 it spreads back toward the caster, not forward. In miss t 1.5 it is a round heap stamped at the end point, and at 1.8 a round blue patch. Nothing rolls on for about its radius.
+> 5. **More runes look like an upgrade: fail.** five t 0.2 is only slightly bigger than the 3-rune ball. The five hit (t 0.45–0.7) is a modest haze, and at five26 it's barely visible: no awe. The 5-rune charge (t −0.4) is a flat white disc on the floor, which reads as a decal, not a snowball forming. one26 is a tiny streak with a puff you can hardly see.
+> 6. **Material and contrast: fail.** It's flat opaque white on pale sand with no dark rim or blue-grey core, so it reads as a white blob. The hit chunks (close t 0.55) are small, distinct, round bits.
+>
+> **Does it match what the user described?** Partly. The ball's shape and the straight, fast flight are right. The tapering powder tail, the forward-washing puff and the scaling with runes all miss what the user asked for.
+>
+> **Single biggest problem:** The impact puff is a round stamp centred on the body (and drifts back toward the caster), which is the exact 2D-era complaint: "its frost cloud sat on the impact" and broke the momentum.
+>
+> **Changes that would most raise the grade**
+> 1. **Rebuild the puff as a moving front.** Spawn it at the impact with the ball's velocity, push it forward along the flight line about one radius (it should end centred half a radius ahead, like the sim's disc), and keep it low, spreading and sinking, fading over about a second. Let the ball break into a few larger packed-snow chunks, plus powder that keeps forward momentum. Borrow the dragged, streaked edge of the accepted Frost ring so it reads as "a blast wave in a snowy landscape".
+> 2. **Replace the hose trail with powder shed by the ball.** Emit it from the ball's surface: widest right behind the ball, tapering, each puff slowing, sinking toward the floor and thinning over about 0.3–0.5 s. Use soft, uneven, semi-transparent wisps, not a solid tube, and detach the trail from the staff.
+> 3. **Add contrast, and scale with runes properly.** Give the ball blue-grey shading and a darker rim or outline so it holds up at view 26. Make the 5-rune version clearly bigger, with a denser and longer trail and a puff that is visibly larger and reaches further. Replace the flat floor disc at the 5-rune charge with a snowball packing together at the staff.
+
+(A different judge and model from phase 1's, so "weak" here against "ok" there is not a regression measure. The judge read the hit's back half as drifting toward the caster: round 1's puff did spread to -0.35 of its radius behind the break.)
+
+### Round 2
+
+Changed (round 1's asks): the puff's puffs all leave the break with the ball's momentum and run on down the line (none behind the break; they end over the disc, its far half densest, and keep drifting on at 0.4 u/s, low), drawn out along the line while moving fast (streaked, up to 2.6 times as long) and rounder as they settle; the trail shed off the ball's surface, drifting out from the line as it slows, sinking faster, shrinking harder (`0.95 (1 - q)^1.2 + 0.08` of R) and thinning; the ball's shading darker (lit only facing the sun closely, a deeper mid tone, a wider, darker steel rim); the charge's ring a thin broken spiral standing a little, not a flat disc.
+
+Verdict (a fresh Claude judge, same prompt as round 1):
+
+> **Grade: weak.** The flight is close to right. The impact and the upgrade are not.
+>
+> **Checklist**
+> 1. **Reads as Cold first: PASS (barely).** At view 14 the ball reads as a white snowball (strip t=0.1–0.333). At view 7 (close t=0.15–0.25) it is a hard, faceted, low-poly white-blue shell. That reads as an ice or quartz rock more than packed snow. At view 26 (one26 t=0.1–0.3) it is only a tiny white dash.
+> 2. **Powder trail starts at ball width, tapers, sinks: FAIL.** The trail starts at about ball width (close t=0.183), then runs back as an even soft tube and simply fades. It does not taper the way the concept tail does. It is short at 3 runes (about 2 ball-lengths), and there is no hanging or sinking powder left behind. In one26 it is almost invisible.
+> 3. **Dead straight, fast, flying: PASS.** Spacing in strip is even and the path is dead straight. Pierce t=0.45–0.7 carries on cleanly.
+> 4. **Puff washes on along the flight line: FAIL.** In miss t=1.5–1.8 the puff is a compact round mound at the end point, with a few cube chunks popping up. That is exactly the "stamp" the user rejected. In hit t=0.46–0.8 the haze clings to the goblins and hardly moves past them. Nowhere does the haze roll forward about one radius and spread low.
+> 5. **More runes look like an upgrade, 5 gives awe: FAIL.** At 5 runes the ball is bigger and the charge ring is nice (five t=-0.4). But the puff at five t=0.45 is about the same small haze, and it is gone by t=1.0. five26 t=0.45 reads as a smudge. There is no awe.
+> 6. **Material, not objects; reads on the floor: FAIL.** The impact chunks are separate opaque white cubes (close t=0.4–0.55, miss t=1.5): objects, not material. The trail and the puff are flat white on pale sand, with almost no blue-grey body or dark edge. The ball's faceting gives contrast but the wrong material.
+>
+> **Matches what the user described? Partly.** The thrown, straight, fast snowball is there. The washing frost puff, the classic large-to-small tail and "enough effect happening" are not.
+>
+> **Biggest problem:** the impact is a small round puff stamped at the hit point that fades out fast. The user explicitly asked for a frost cloud that keeps the ball's momentum and washes on along the flight line, like the concept's hit and aftermath panels.
+>
+> **Changes that would most raise the grade**
+> 1. **Rebuild the impact as a directional wash.** Spawn the haze as a forward-moving low sheet, an elongated teardrop along the flight direction. Give it an initial velocity of about the ball's speed that decays over about 0.3 s, so it travels roughly one puff radius past the hit and settles onto the disc the sim places half a radius ahead. Then spread it flat, add blue-grey density in the core, and thin it over about 1 s. Scale its size and duration clearly with Cold runes; at 5 runes it should swallow the goblin group the way the concept's hit panel does.
+> 2. **Make the trail a true tapering tail.** Make it full ball width at the ball and narrowing to a point over 4–6 ball-lengths. Leave the fine powder behind in world space so it hangs and sinks to the floor and visibly lags the ball. Give it blue-grey shading so it shows on the sand at view 26.
+> 3. **Soften the ball and the chunks into packed snow.** Use a rounded, lumpy snow surface with soft blue-grey ambient shading instead of hard facets. Make the burst irregular clumps that crumble into powder within about 0.2 s, rather than lasting cubes.
+
+**Stall rule.** Round 2's biggest problem is round 1's again (the puff a round stamp at the hit), so mode 2 gets no more tuning: the structure switches. The runner-up, mode 0, owns the ray-marched puff the switch needs; its own ball and trail were weaker than mode 2's (phase 1). So the new structure, mode 3, keeps mode 2's toon ball, its shed mist trail and its chunks, and draws the hit with mode 0's ray-marched volume, rebuilt as a different shape: not a cloud that grows from the break, but a front.
+
+### Round 3 (mode 3: a new structure)
+
+The hit as a rolling front of powder, like a blast wave seen in a snowy landscape: a crescent wall across the flight line (only its forward arc, never a ring round the break), billowing, leaning forward at the top, rushing on from the break (fast, then slowing: its reach `1.4 Rp (1 - e^(-i/0.2)) + 0.25 i`, so it ends past the disc's far edge, the disc's whole width across) and sinking as it slows, with a low haze laid behind it over the ground it passed (an oval from just behind the break to the front) and a quarter-second burst of powder at the break itself, carried on. The noise inside it rides along with the front. Everything thins out by 1.35 s. The painted mist puffs are the trail only (shorter lives, 0.3–0.6 s); a charged ball's pierce bursts are the volume's. The ball, chunks and charge are mode 2's. The knob now runs 0..3, default 3.
+
+Verdict (a fresh Claude judge, same prompt):
+
+> **Grade: ok** (good ball and trail in flight; weak puff and 5-rune scaling)
+>
+> **Checklist**
+> 1. Cold first: PASS. close t=0.15-0.25 and pierce t=0.1 read as a white-blue packed snowball with powder. At view 26 (five26, one26) it is small but still reads as snow.
+> 2. Trail: PASS, with a caveat. The trail sinks and doesn't rise. In close and strip it starts at about the ball's width and tapers. In strip t=0.1 to 0.333 it is short and stubby, and at view 14 it is a thin smear with no hanging powder. The concept's long, streaming tail is missing.
+> 3. Straight and fast: PASS. strip shows a clean straight line at constant spacing, and miss and pierce are straight too. The ball reads as flying, though it barely tumbles at this scale.
+> 4. Puff washes on: FAIL (partly). In hit t=0.38-0.6 and close t=0.4-0.55 the puff is a compact, roundish cloud sitting on the goblins, not a wash rolling past along the flight line. In miss t=1.5-1.8 it is a small blob that looks stamped. It also thins to almost nothing by about 1.35 s, and the concept's long low haze is never there.
+> 5. Rune scaling: FAIL (partly). five and five26 show a bigger ball, but the puff barely grows (five t=0.45). Nothing gives awe at 5. one26 shows the 3-rune hit as a tiny puff.
+> 6. Material: PASS. The blue-grey facets give the ball contrast on the warm floor. The puff is a soft white blob with weak edges and little contrast (miss t=1.8 looks faint and flat). The ball itself is a bit lumpy and faceted, close to a rock or ice chunk.
+>
+> **Match to the user's words: partly.** The flying ball, the trail and the straight line match. The hit does not match "puff washes on past the goblin". It also lacks the concept's burst of snow chunks, and the user's "too little effect" complaint still applies at the game camera.
+>
+> **Biggest problem:** the impact. It is a short-lived round cloud centred on the target. It doesn't read as a wide, low frost wash travelling along the flight line.
+>
+> **Changes**
+> 1. Rebuild the puff as an elongated wash. Spawn mist sheets low (about 0.2-0.5 u) and stretch them along the flight direction over the sim's disc, centred half a radius ahead. Let them roll forward and sink over about 1 s, with a long soft fade, reusing the accepted frost-spray and ring mist look.
+> 2. Add a visible impact burst of 6-10 packed-snow chunks with blue-grey shading. They fly out and drop, and the ball breaks on the first body.
+> 3. Make the trail start at the ball's width and lengthen it (about 3-4 ball widths). Add powder flecks that hang and sink, and a faint streak so it holds up at view 26. Scale puff opacity, size and trail with runes, and give 5 runes a bigger ball, a thicker trail and a broader wash.
+
+A gain (weak to ok) on a new structure: not a stall, though the biggest problem is still the puff.
+
+### Round 4 (mode 3)
+
+Changed (round 3's asks 1 and 3): the wash made long and lasting. The front runs further (`1.8 Rp (1 - e^(-i/0.22)) + 0.3 i`, past the disc's far edge) and the low haze behind it is an oval long along the line and narrower across (half-width `Rp (0.5 + 0.25 s)`, widening as it settles), from half a radius behind the break to the front, taller and thicker with more Cold runes. Its edge is soft and torn by noise streaked along the line (wash lines), and it thins out over 0.7–2.3 s (the wall is gone by 1.2 s; the effect lives 2.4 s). The trail lives 50% longer (`0.24 + 0.05 n` s). A new evidence sheet, fivetap (5 runes, a quick throw at view 14), shows the 5-rune wash: the charged five pierces and its wash lands out of frame. (Ask 2, chunks: mode 3 already throws `7 + 2n` blue-grey packed-snow chunks at the hit.)
+
+Verdict (a fresh Claude judge, same prompt):
+
+> **Grade: ok** (upper end of ok, not yet good)
+>
+> Checklist
+> 1. Cold first: PASS. White, blue-grey faceted ball plus white powder reads as snow at view 14 (strip) and view 26 (five26 t=0.1-0.7). Slightly faceted or ice-like up close (close t=0.15-0.25 looks low-poly, a bit crystalline).
+> 2. Trail: PASS, with a caveat. close t=0.25 and strip t=0.3 show a trail starting at the ball's width, tapering toward the staff, low and not rising. It is short and faint at view 26 (one26), and it has a brownish gap near the staff (close t=0.25, strip t=0.267).
+> 3. Straight, fast, flying: PASS. strip frames are collinear and evenly spaced. Charged throws (pierce t=0.2-0.7, five26 t=0.7-1.0) look fast.
+> 4. Puff washes on along the flight line: PARTIAL FAIL. hit t=0.38-0.6 and fivetap t=0.35-0.6 show a bright white mass hugging the goblins, more a stamp at the impact than a wash rolling forward. It is also spiky or streaky in places. It does not read as a soft low disc spreading about 1.4 u, and it thins away quickly (hit t=1.05 onward). miss t=1.3-1.8 is the worst: a vertical white slab and a horizontal slab at right angles, with small stray chunks. It reads as glitchy cards, not a low sinking haze. It also lacks the concept's soft, sinking, blue-grey haze.
+> 5. Rune upgrade: PARTIAL. The 5-rune ball in five and five26 is clearly larger, and the 5-rune puff in fivetap t=0.9 is wider. It does not give awe. The ball is not much more spectacular, the trail is not dramatically bigger, and the aftermath is the same small white patch. one26 versus five26 is barely different at the game camera.
+> 6. Material, not objects: PARTIAL. The ball has blue-grey shading and reads on the warm floor. The puff is flat, opaque white with hard edges, like the accepted references' "a little flat and white" complaint. The miss slabs read as flat planes. The blast wave and soft volume of the cold-cold-cold-area reference are missing.
+>
+> Matches what the user described? Partly. The flight and ball match panel 1. The hit and wash do not match the concept's bursting chunks with a soft puff rolling on past the target.
+>
+> Biggest problem: the puff is opaque, flat, plane-like white (hard-edged cards in miss, a clump on the goblins in hit) instead of a soft, low, sinking, translucent blue-grey haze that rolls on along the flight line.
+>
+> Changes that would most raise the grade
+> 1. Rebuild the puff as many soft, low, additive-and-alpha particles (like the Frost spray reference). Give them varied sizes and blue-grey to white shading, and have them roll forward half a radius from the impact while sinking and spreading over about 1 s. Use no vertical card planes; keep everything flat or volumetric on the floor.
+> 2. Make the hit burst read: add more visible packed-snow chunks (blue-grey, tumbling, with gravity) and a quick bright flash of powder at t=0 to 0.15. The chunks currently barely show, and the miss shows a few tiny stray bits.
+> 3. Scale the upgrade: at 5 runes use a larger, denser powder trail that starts at ball width and sheds more, plus a larger puff with a visible leading edge. Also lengthen the trail at the game camera (one26 and five26 are faint), and fill the brown gap near the staff by starting the trail at the ball position from frame one.
+
+The same grade, but the biggest problem moved: from where the puff is (a stamp) to what it is made of (opaque, flat, hard-edged). Not the same problem twice, so the structure stays and round 5 works on the material.
+
+### Round 5 (mode 3, the last critic round)
+
+Changed (round 4's asks 1 and 2, kept in the volume rather than rebuilt as particles: the painted puffs were mode 2's, the structure that stalled): the hit's haze thinner and softer: lower extinction (3.6 against the trail's 5.5), a wider soft edge (density 0 to 0.5 fades in, not 0 to 0.25), shaded a step bluer in its body; the front lower (its wall 0.6 + 0.08 Rp tall at the break, 0.28 settled, settling by 0.7 s), so it no longer stands as a slab seen from the side at view 16; more and bigger chunks (`10 + 3n`, R × 0.18–0.42). A first try at extinction 2.3 and a 0.75 edge made the 5-rune wash too faint to read, so it was set halfway back.
+
+The final check judged round 5 (Codex, below), so there was no separate fifth Claude verdict.
+
+### Final check (Codex gpt-6.2-astra on round 5, frames attached)
+
+> **Grade — ok.** The throw sells speed and weight. The snow is most convincing in silhouette and least convincing when the ball breaks apart.
+>
+> 1. **Cold first — Pass.** At view 14 the white ball, blue-grey underside and powder wake read as a snowball. At view 26 the wake carries much of that read, especially on the small throw (five, 0.1 s, five26, 0.1 s, one26, 0.2 s).
+> 2. **Tapering, sinking trail — Fail.** The wake starts about as wide as the ball and frays to a narrow tail, but its dense middle stays at flight height. The oldest powder fades with little visible settling (close, 0.217–0.25 s, strip, 0.233–0.333 s).
+> 3. **Straight, fast flight — Pass.** The head advances nearly equal distances at the same height every 1/30 s. The wake marks the ground it has already crossed (strip, 0.1–0.333 s).
+> 4. **Forward frost wash — Fail.** The empty-scene miss shows some forward travel. By 1.8 s the leading crescent has separated from the oval beneath the breakup, and at 2.2 s that oval is the clearest shape left. The disc never reads as one low, spreading wash (miss, 1.3–2.2 s).
+> 5. **Rune upgrade and awe — Fail.** The larger ball is obvious at game scale (one26 and five26, 0.2 s). The five-rune tap still breaks into a small handful of chunks, and its wash gains too little visible breadth or weight to sell the upgrade (hit and fivetap, 0.6–0.9 s).
+> 6. **Material and contrast — Fail.** The blue-grey shading holds the head against sandstone, but the hard-edged patches look like plates. At breakup the pieces resemble miniature copies of the ball (close, 0.183 and 0.55 s).
+>
+> **Does it match? Partly.** The packed-ball silhouette and flight are there. The powder loses the ball’s momentum at impact.
+>
+> **Biggest problem —** The terminal puff splits into two white marks just when the player should see where the chill travels.
+>
+> **Highest-impact changes**
+>
+> - Carry one ground-hugging powder front forward from contact. Let it widen into the disc centred half a radius ahead, then settle and thin across that footprint. Scale its breadth with Cold count.
+> - Give the ball a continuous blue-grey underside, an uneven packed-snow rim and a few irregular, crumbling clods on breakup.
+> - Keep the full-width wake at the head. Make older powder finer, narrower and visibly lower.
+
+## Final state
+
+**Mode 3, ok** (the critics' grades: phase-1 winner mode 2 ok → round 1 weak → round 2 weak, stalled → round 3, mode 3, ok → round 4 ok → final check ok). Knobs: `3d.missile.frost.mode` 3 (0..3, every candidate still reachable), `size` 1, `trail` 1, `wash` 1, `light` 1.
+
+- The ball: a toon packed snowball (lumpy icosphere, three bands with blue-grey shade and a steel rim), tumbling, dead straight, shedding painted cold-mist puffs off its surface into a tapering trail that drifts out and sinks (rate `60 + 12n`, life `0.24 + 0.05n` s).
+- The charge: the ball packing at the staff inside a thin broken spiral of powder.
+- The hit: a ray-marched front of powder: a crescent wall across the line that rushes on from the break to past the disc's far edge (`1.8 Rp (1 - e^(-i/0.22)) + 0.3 i`), billowing, leaning forward and sinking as it slows (gone by 1.2 s), a long low haze behind it over the disc (long along the line, narrower across, its noise streaked along the line, thinning over 0.7–2.3 s), a quarter-second burst at the break, `10 + 3n` packed-snow chunks thrown on the way it flew, crumbling, and a cold light. Charged throws: the volume's burst at each pierced body, carried on.
+
+Open (the final check's three, all agreed by earlier judges): the trail's dense middle stays at flight height (more sinking, older powder finer); the hit's front and haze separate into two marks by 1.8 s on a miss, where one spreading wash was wanted; the 5-rune hit gains too little breadth and weight for awe, and the chunks read as small copies of the ball (faceted, not crumbling clods).

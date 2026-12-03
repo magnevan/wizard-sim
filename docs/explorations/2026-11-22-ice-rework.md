@@ -220,3 +220,48 @@ The jitter alone barely moved either number, which is why it was hard to see. On
 
 If it still reads as waves, the next step is to time the arrivals rather than the launches. Each lane would launch early by its own path time, so the shards reach the cursor evenly spaced whatever their lane. That needs a little per-lane state in the sim (the path times change as the cursor moves).
 
+## Revisited 2026-12-02: Ice above Arcane, before the Ice beam is drawn
+
+The user, with the Ice beam next on the [spell effects](../threads/spell-effects-3d.md) thread: "I'm considering a bit if arcane+ice should be a beam or use the shard shape from ice... explore for me the ramifications if we made it into a shard shape instead? Like the ripple effects of defining strength like that". Nothing decided.
+
+**Scope, re-audited** (a throwaway script loads `rules-c.js` and `rules-d.js` with `PRIORITY` swapped and diffs every queue with both an Ice and an Arcane over the five casts). It changes 294 (queue, cast) pairs, the same 294 under C and D. The section above counted only the spell casts. Each of the Sigil and Shield sub-leads uses the same order, so they move too:
+
+| Cast | Today | With Ice > Arcane | Queues |
+|---|---|---|---|
+| Force / Area / Place | Ice beam, Ice nova, Ice blast | Shard stream, Ice ring, Caltrops (carrying Arcane) | 34 each |
+| Force / Area / Place, Ice outnumbered | Frost, Lightning, Water beam, nova or blast with one Ice | the same Ice cells | 11 each |
+| Weapon burst | Arcane burst | Ice burst | 45 |
+| Sigil + Weapon | Arcane wand | Ice bow | 19 |
+| Shield + Weapon | Prism | the Ice guard | 19 |
+| Sigil turret, orbitals, glyph | Arcane beam turret, Arcane orbitals and glyph | Shard stream turret, Ice orbitals and glyph | 19 each |
+| Shield + Force | Arcane blink (leaves a nova) | Ice blink (leaves an Ice ring) | 19 |
+
+The order checks presence, not counts. So after the swap, four Arcane and one Ice make a stream, just as one Arcane and four Ice make a beam today.
+
+**What changes since 11-22:**
+- *The reach argument is gone.* The stream reaches 30 u like a beam (round 4). The difference that's left is where it ends. A beam hits the first body along 30 u. A stream shard lands at the aim point ([decision](../decisions/log.md#2026-11-30-stream-shards-land-at-the-aim-point)) and travels, so you lead runners.
+- *Rule set D gives the swap a reason.* "Ice is matter, like stone, out of Arcane's reach", and Earth (matter) already outranks Arcane. Earth > Ice > Arcane > Lightning > sprays reads as one rule, "matter carries magic". Today's order needs a special case ("Ice is a missile form like Earth, but Arcane outranks it").
+- *The effects side.* The Frost beam (Arcane + Cold) spent nine critic rounds getting away from "a solid ice sword held at the goblin" ([critique](../reference/spell-critiques/2026-12-01-codex-beam-cold.md)), and ended as a beam of freezing cold with frost feathers. An Ice beam has to be ice, so it walks back into that object read, or it ends up as a second Frost beam. A bursting shard stream reuses the kept stream, ring and caltrops and adds one Arcane accent.
+
+**Gains:** one held ice-damage channel instead of two; Arcane's Burst becomes a new verb on Ice (exploding shards, a bursting ring, caltrops that blow up when stepped through); less new effects work.
+
+**Losses:**
+- Hitscan Ice damage (the easy-aim option for Ice).
+- The Prism whenever an Ice is in the guard. It's the only guard that blocks beams, and it would be replaced by a guard every beam passes. (The sim picks a guard's lead with the spells' `formOf`, so this row is real.)
+- The Arcane wand with an ice orb.
+- Arcane nova and blast shapes whenever Ice is in the spell.
+
+**Costs to check before building:**
+- Burst on every shard is an explosion about 10 times a second. It likely needs a share per shard (or a burst every Nth shard), or it beats packs by far.
+- An Arcane + Ice stream pays upkeep from three pools (Water, Cold, Arcane), so it runs out sooner than either alone.
+- Shards are blocked one by one by walls, guards and raised blocks, and only the Prism stopped the beam, so the spell's counters change.
+
+**Ways to split the difference** (each adds a rule to remember):
+1. Swap the order for the spell casts only and keep today's sub-lead order for weapons, guards and devices.
+2. Keep the order, but draw the Ice beam as a hitscan line of shards (the look only).
+3. Let whichever element has more runes lead between the two. This breaks the presence rule every other element follows.
+
+**Claude's pick:** swap it uniformly (Earth > Ice > Arcane), as the 11-22 study recommended once the stream had been played, which it now has. Accept the bow and the Ice guard taking over from the wand and the Prism, and give the per-shard burst a share. In code it's three `PRIORITY` lines (`rules-c.js`, `rules-d.js` and the sim's `elements.ts` `formOf`), then `npm run sync-rules`, the golden and mode hashes if a replay casts both elements, and a new atlas audit.
+
+**Decided the same day:** swapped everywhere (the user: "the ice and earth both being matter and being closer together makes sense to me"); [decision](../decisions/design/2026-12-02-ice-above-arcane.md). No extra share for the burst was needed: a shard's scale is already its share of the channel.
+

@@ -58,13 +58,14 @@ const module = { exports: {} };
 
   // ---------------------------------------------------------------------------
   // 1. Which element is the form. Magicka's priority, made explicit.
-  // Shield / Sigil > Life > Earth > Arcane > Ice > Lightning > the spray elements.
+  // Shield / Sigil > Life > Earth > Ice > Arcane > Lightning > the spray elements.
   // Among the spray elements the most numerous wins; ties go Water, Fire, Cold.
   // Life leads (direction L3): a spell with Life in it is a support
   // spell, and the other elements lend it their shape, never their harm.
-  // Ice is a missile form like Earth (shards), so it outranks Lightning: Ice + Lightning are
-  // shards that chain. Earth and Arcane outrank it and take its look: an ice boulder, an ice beam.
-  const PRIORITY = ['shield', 'sigil', 'life', 'earth', 'arcane', 'ice', 'lightning'];
+  // Ice is matter like Earth (shards), so the two sit together above the magic forms: Ice +
+  // Arcane is a stream of bursting shards, Ice + Lightning shards that chain. Earth outranks it
+  // and takes its look: an ice boulder (2026-12-02, Ice above Arcane; there is no Ice beam).
+  const PRIORITY = ['shield', 'sigil', 'life', 'earth', 'ice', 'arcane', 'lightning'];
   const SPRAY = ['water', 'fire', 'cold'];
   function dominant(queue) {
     for (const e of PRIORITY) if (queue.includes(e)) return e;
@@ -207,7 +208,7 @@ const module = { exports: {} };
   // Ice conjures a bow: the second ranged weapon after the Arcane wand. Ice's guard is Cold's Rime kite.
   WEAPON.ice = ['Ice bow', 'A bow of ice that looses quick icicles, the fastest shot in hand. Hold to draw a lance: one big icicle that pierces everyone in its line, bigger and harder the longer you draw. Its Special is a splinter shot at the cursor that bursts into flying shards.'];
   // What Shield conjures, picked by its leading other element as a spell's form is (Life, Earth,
-  // Arcane, Lightning, then the most of Water, Fire and Cold): the game's eight guards (its guards.ts),
+  // Ice, Arcane, Lightning, then the most of Water, Fire and Cold): the game's eight guards (its guards.ts),
   // used with nothing queued: hold Space to block, tap it as a hit lands to parry, Shift+LMB to Retreat.
   const GUARD = {
     none: ['Mirror buckler', 'A light conjured shield: hold Space to block a narrow arc, where shots glance off, and tap it as a shot lands to reflect it. Its Retreat is a quick backstep, and you block at full speed.'],
@@ -399,6 +400,8 @@ const module = { exports: {} };
         out.look = lookOf(restQ);
         title = LOOK_SPECIAL[`${form}/${cast}/${out.look}`] || `${LOOK[out.look]} ${LOOK_NOUN[form][cast]}`;
         text += ` It takes the shape of ${ELEMENTS[form].name.toLowerCase()} but is made of what it carries.`;
+        // the sim's splash (effects.ts splash): not the Ice volley, whose three shards spread the hit already
+        if (form === 'earth' && cast === 'force' && !queue.includes('ice')) text += ' Where it ends, on a body or at the end of its flight, it bursts in three rings, all wider for a full charge: the full blow round the impact (wider with more Earth), then a share of the damage and the element, then the element alone out to a wide ring that grows with each carried rune, washing on ahead.';
       }
       Object.assign(out, { form, formName: FORM_NAME[form], title, text, id: `${form}/${cast}`, sub: o.sub || null, drag: o.drag });
       out.payload = rest.map((e) => ({ el: e, n: count(queue, e), trait: PAYLOAD[e].trait, text: payloadLine(form, cast, e, o) }));

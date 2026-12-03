@@ -28,10 +28,21 @@ import { ZoneFogs } from './fx/zone-fog';
 import { ZoneSigils } from './fx/zone-sigil';
 import { ArcaneNovas } from './fx/arcane-nova';
 import { WaterFx } from './fx/water';
+import { SteamFx } from './fx/steam';
 import { LightningFx } from './fx/lightning';
+import { FlameArc } from './fx/arc-flame';
+import { FrostArc } from './fx/arc-frost';
+import { ArcaneBoulder } from './fx/missile-arcane';
+import { Fireball } from './fx/missile-fire';
+import { FrostBoulder } from './fx/missile-frost';
+import { IceVolley } from './fx/missile-ice';
+import { MudBall } from './fx/missile-water';
+import { ICE_VOLLEY, rockKey, STEAM } from './fx/missile-look';
+import { SteamBoulder } from './fx/missile-steam';
 import { LifeFx } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
 import { IceSpikesFx } from './fx/ice-spikes';
+import { IceBodiesFx } from './fx/ice-bodies';
 import { WindupTells } from './fx/windup';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
@@ -66,6 +77,8 @@ export class Spells3D {
   readonly cold = new ColdNovas();
   /** Freezing fog (Cold's Place, the sim's frost zones: fx/zone-fog.ts). */
   readonly fogs: ZoneFogs;
+  /** The Steam cloud (Fire + Water, Place): zone-fog.ts turned over, rising and warm. */
+  readonly steamClouds: ZoneFogs;
   /** The Arcane blast's fuse (Arcane's Place: fx/zone-sigil.ts). */
   readonly sigils: ZoneSigils;
   /** The Fire ring and the Fire burst, one travelling wave (fx/fire-wave.ts), unless the stand-ins draw Fire (standins.drawFire). */
@@ -81,8 +94,12 @@ export class Spells3D {
   private coldSprays: FireSpray[] = [];
   /** The Water spray (FireSpray with element 'water'). */
   private waterSprays: FireSpray[] = [];
+  /** The Scalding spray, Fire + Water (FireSpray with element 'steam'). */
+  private steamSprays: FireSpray[] = [];
   /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
   readonly water = new WaterFx();
+  /** Steam's ring, burst, Scald and scalded bodies (fx/steam.ts); its spray is fire.ts's, its cloud zone-fog.ts's. */
+  readonly steam = new SteamFx();
   /** Lightning's casts, Stunned and the scorch (fx/lightning.ts). */
   readonly lightning = new LightningFx();
   /** Life's beam, ring, burst, spring, Heal and healed bodies (fx/life.ts). */
@@ -91,6 +108,8 @@ export class Spells3D {
   readonly iceStream = new IceStreamFx();
   /** Ice's ring and burst: spikes out of the floor, the frost and chips they leave (fx/ice-spikes.ts). */
   readonly iceSpikes = new IceSpikesFx();
+  /** Ice on bodies: shards stuck in them, a frozen body shattering, the ice melting where it falls. */
+  readonly iceBodies = new IceBodiesFx();
   /** The effect time of the last frame (s), for the impact's jolt at render. */
   private shakeAt = 0;
   private grid: SurfGrid | null = null;
@@ -129,7 +148,11 @@ export class Spells3D {
     this.water.heightAt = (x, y) => this.simHeight(x, y);
     this.water.group.name = 'water';
     this.stage.scene.add(this.water.group);
+    this.steam.heightAt = (x, y) => this.simHeight(x, y);
+    this.stage.scene.add(this.steam.group);
     this.lightning.heightAt = (x, y) => this.simHeight(x, y);
+    this.lightning.carry(EL.fire, new FlameArc((x, z) => this.simHeight(x, z)));
+    this.lightning.carry(EL.cold, new FrostArc((x, z) => this.simHeight(x, z)));
     this.lightning.group.name = 'lightning';
     this.stage.scene.add(this.lightning.group);
     this.life.heightAt = (x, y) => this.simHeight(x, y);
@@ -138,6 +161,8 @@ export class Spells3D {
     this.iceStream.heightAt = (x, y) => this.simHeight(x, y);
     this.iceStream.group.name = 'ice';
     this.standins.iceShard = (w, j) => this.iceStream.has(w, j);
+    this.standins.carriedRock = (w, j) => this.earth.drawsCarried(w, j);
+    this.standins.carriedCharge = (spec) => this.earth.chargesCarried(spec);
     this.stage.scene.add(this.iceStream.group);
     this.iceSpikes.heightAt = (x, y) => this.simHeight(x, y);
     this.iceSpikes.group.name = 'ice.ring'; this.iceSpikes.meshes.name = 'ice.spikes';
@@ -145,9 +170,21 @@ export class Spells3D {
     this.lightRoot.add(this.iceSpikes.meshes);
     this.iceSpikes.haze.name = 'ice.refract';
     this.stage.distort.add(this.iceSpikes.haze);
+    this.iceBodies.heightAt = (x, y) => this.simHeight(x, y);
+    this.iceBodies.group.name = 'ice.bodies'; this.iceBodies.meshes.name = 'ice.bodies.meshes';
+    this.stage.scene.add(this.iceBodies.group);
+    this.lightRoot.add(this.iceBodies.meshes);
     this.arcNovas.group.name = 'arcnova';
     this.stage.scene.add(this.windups.group);
     this.earth = new EarthFx((x, z) => this.simHeight(x, z));
+    this.earth.carry(EL.fire, new Fireball((x, z) => this.simHeight(x, z)));
+    this.earth.carry(EL.cold, new FrostBoulder((x, z) => this.simHeight(x, z)));
+    this.earth.carry(EL.arcane, new ArcaneBoulder((x, z) => this.simHeight(x, z)));
+    this.earth.carry(EL.water, new MudBall((x, z) => this.simHeight(x, z)));
+    this.earth.carry(STEAM, new SteamBoulder((x, z) => this.simHeight(x, z)));
+    const volley = new IceVolley((x, z) => this.simHeight(x, z));
+    this.earth.carry(ICE_VOLLEY, volley);
+    this.iceStream.alsoDraws = (w, j) => volley.byStream && rockKey(w, j) === ICE_VOLLEY;   // the volley's shards are the stream's
     this.lightRoot.add(this.earth.meshes);
     this.stage.scene.add(this.earth.group);
     this.statuses = new BodyStatuses((x, z) => this.simHeight(x, z));
@@ -156,6 +193,8 @@ export class Spells3D {
     this.stage.scene.add(this.infusion.group);
     this.fogs = new ZoneFogs((x, z) => this.simHeight(x, z));
     this.stage.scene.add(this.fogs.group);
+    this.steamClouds = new ZoneFogs((x, z) => this.simHeight(x, z), true);
+    this.stage.scene.add(this.steamClouds.group);
     this.sigils = new ZoneSigils((x, z) => this.simHeight(x, z));
     this.stage.scene.add(this.sigils.group);
     // the whole effects' names for ?fxoff= (view3d/fx-off.ts)
@@ -190,6 +229,10 @@ export class Spells3D {
       wt.group.name = 'spray.water';
       wt.fan.heightAt = simHeight;
       this.waterSprays.push(wt); this.stage.scene.add(wt.group);
+      const st = new FireSpray('b', sheets, 19 + s * 29, 'steam');
+      st.group.name = 'spray.steam';
+      st.fan.heightAt = simHeight;
+      this.steamSprays.push(st); this.stage.scene.add(st.group);
     }
     this.grid = new SurfGrid(simHeight);
     this.floor = new FireFloor('b', sheets, this.grid, 23);
@@ -209,24 +252,27 @@ export class Spells3D {
     this.earth.afterStep(w);
     this.infusion.afterStep(w);
     this.water.afterStep(w);
+    this.steam.afterStep(w);
     this.lightning.afterStep(w);
     this.life.afterStep(w);
     this.iceStream.afterStep(w);
     this.iceSpikes.afterStep(w);
+    this.iceBodies.afterStep(w);
     if (!this.spraysBy.length) return;
     const t = w.clock[0] / 60, all = sprays(w);
     for (let s = 0; s < MAX_SEATS; s++) {
       this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), null);
       this.coldSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'cold') ?? null, this.groundUnder(w, s), null);
       this.waterSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'water') ?? null, this.groundUnder(w, s), null);
+      this.steamSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'scald') ?? null, this.groundUnder(w, s), null);
     }
   }
 
   /** After a replayed step (rollback): its events, once each. */
-  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.fireWaves.afterStep(w); this.arcWaves.afterStep(w); this.arcNovas.afterStep(w); this.earth.afterStep(w); this.water.afterStep(w); this.lightning.afterStep(w); this.life.afterStep(w); this.iceStream.afterStep(w); this.iceSpikes.afterStep(w); this.infusion.afterStep(w); }
+  replayStep(w: World): void { this.standins.afterStep(w); this.cold.afterStep(w); this.fireWaves.afterStep(w); this.arcWaves.afterStep(w); this.arcNovas.afterStep(w); this.earth.afterStep(w); this.water.afterStep(w); this.steam.afterStep(w); this.lightning.afterStep(w); this.life.afterStep(w); this.iceStream.afterStep(w); this.iceSpikes.afterStep(w); this.iceBodies.afterStep(w); this.infusion.afterStep(w); }
 
   /** A rewind put the world back to its tick: what came after is dropped (the replay brings it back). */
-  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.fireWaves.rewind(w.clock[0]); this.arcWaves.rewind(w.clock[0]); this.arcNovas.rewind(w.clock[0]); this.earth.rewind(w); this.water.rewind(w.clock[0]); this.lightning.rewind(w.clock[0]); this.life.rewind(w.clock[0]); this.iceStream.rewind(w.clock[0]); this.iceSpikes.rewind(w.clock[0]); this.infusion.rewind(w.clock[0]); }
+  rewind(w: World): void { this.standins.rewind(w.clock[0]); this.cold.rewind(w.clock[0]); this.fireWaves.rewind(w.clock[0]); this.arcWaves.rewind(w.clock[0]); this.arcNovas.rewind(w.clock[0]); this.earth.rewind(w); this.water.rewind(w.clock[0]); this.steam.rewind(w.clock[0]); this.lightning.rewind(w.clock[0]); this.life.rewind(w.clock[0]); this.iceStream.rewind(w.clock[0]); this.iceSpikes.rewind(w.clock[0]); this.iceBodies.rewind(w.clock[0]); this.infusion.rewind(w.clock[0]); }
 
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
@@ -238,6 +284,7 @@ export class Spells3D {
     for (const f of this.spraysBy) f.group.visible &&= fireB;
     for (const c of this.coldSprays) c.group.visible &&= !this.standins.drawCold;
     for (const c of this.waterSprays) c.group.visible &&= !this.standins.drawWater;
+    for (const c of this.steamSprays) c.group.visible &&= !this.standins.drawSteam;
     if (this.floor) this.floor.group.visible &&= fireB;
     if (this.grid && this.floor && fireB) {
       const all = sprays(w);
@@ -246,6 +293,7 @@ export class Spells3D {
         this.spraysBy[s].update(t, all.find((p) => p.seat === s && p.kind === 'fire') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
         this.coldSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'cold') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
         this.waterSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'water') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
+        this.steamSprays[s].update(t, all.find((p) => p.seat === s && p.kind === 'scald') ?? null, this.groundUnder(w, s), this.lights, o.castAt?.(s) ?? null);
       }
       prof.end();
       prof.begin('fire floor'); this.grid.update(w); this.floor.update(t, this.lights); prof.end();
@@ -257,6 +305,8 @@ export class Spells3D {
     prof.begin('cold'); if (this.cold.group.visible) this.cold.update(t, this.lights); prof.end();
     this.fogs.group.visible = !this.standins.drawCold;
     prof.begin('fogs'); if (this.fogs.group.visible) this.fogs.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
+    this.steamClouds.group.visible = !this.standins.drawSteam;
+    prof.begin('steam clouds'); if (this.steamClouds.group.visible) this.steamClouds.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     this.sigils.group.visible = !this.standins.drawArcane;
     prof.begin('sigils'); if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     this.fireWaves.group.visible = fireB;
@@ -268,6 +318,8 @@ export class Spells3D {
     prof.begin('arcane novas'); if (this.arcNovas.group.visible) this.arcNovas.update(t, this.lights, o.localSeat ?? -1, o.castAt); prof.end();
     this.water.group.visible = !this.standins.drawWater;
     prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights, this.grid ?? null); prof.end();
+    this.steam.group.visible = !this.standins.drawSteam;
+    prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); prof.end();
     this.lightning.group.visible = !this.standins.drawLightning;
     this.life.group.visible = !this.standins.drawLife;
     prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); prof.end();
@@ -277,11 +329,13 @@ export class Spells3D {
     this.iceSpikes.meshes.visible = this.iceSpikes.group.visible = !this.standins.drawIce;
     if (this.iceSpikes.group.visible) this.iceSpikes.update(w, t, this.lights);
     else this.iceSpikes.haze.visible = false;
+    if (!this.standins.drawIce && this.iceBodies.busy) this.iceBodies.update(w, t, this.lights);
+    else { this.iceBodies.group.visible = false; this.iceBodies.meshes.visible = false; }
     prof.end();
     prof.begin('lightning'); if (this.lightning.group.visible) this.lightning.update(w, t, this.lights, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); prof.end();
     this.earth.meshes.visible = this.earth.group.visible = !this.standins.drawEarth;
     prof.begin('earth');
-    if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]]); this.shakeAt = t + (o.alpha ?? 0) / 60; }
+    if (!this.standins.drawEarth) { this.earth.update(w, t, o.alpha ?? 0, (i) => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]], this.lights); this.shakeAt = t + (o.alpha ?? 0) / 60; }
     prof.end();
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
     // (below 0): its frost bursts out round the caster
@@ -322,8 +376,8 @@ export class Spells3D {
   }
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
-  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.lightning.reset(); this.life.reset(); this.iceStream.reset(); this.iceSpikes.reset(); this.infusion.reset(); this.floor?.reset();
-    for (const f of [...this.spraysBy, ...this.coldSprays, ...this.waterSprays]) f.reset();
+  reset(): void { this.standins.rewind(-1); this.cold.reset(); this.fogs.reset(); this.steamClouds.reset(); this.fireWaves.reset(); this.arcWaves.reset(); this.arcNovas.reset(); this.earth.reset(); this.water.reset(); this.steam.reset(); this.lightning.reset(); this.life.reset(); this.iceStream.reset(); this.iceSpikes.reset(); this.iceBodies.reset(); this.infusion.reset(); this.floor?.reset();
+    for (const f of [...this.spraysBy, ...this.coldSprays, ...this.waterSprays, ...this.steamSprays]) f.reset();
     this.arcane.reset();
   }
 

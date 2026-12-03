@@ -71,7 +71,7 @@ function powSmall(n: number, e: number): number {
 }
 
 /** The form element of a payload: the rules' dominant() on counts (order never matters). 0 for none. */
-const PRIORITY = [EL.shield, EL.sigil, EL.life, EL.earth, EL.arcane, EL.ice, EL.lightning];
+const PRIORITY = [EL.shield, EL.sigil, EL.life, EL.earth, EL.ice, EL.arcane, EL.lightning];
 const SPRAY = [EL.water, EL.fire, EL.cold];
 export function formOf(flat: Uint8Array, at = 0): number {
   for (const id of PRIORITY) if (flat[at * N_EL + id - 1]) return id;

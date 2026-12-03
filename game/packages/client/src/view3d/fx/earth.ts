@@ -24,7 +24,7 @@
  * stone) can be built on them.
  */
 import * as THREE from 'three';
-import { EL, MAX_MISSILES, MAX_SEATS, PHASE, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashRings, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EarthGround } from './earth-ground';
@@ -32,6 +32,8 @@ import { missileRunes, plainRock, rockRadius } from './earth-sheets';
 import { EarthImpacts } from './earth-impact';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
+import type { SpellLights } from './lights';
+import { rockKey, specKey, type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
 
 /** A rock's flight height over the floor at its middle (u): the staff's (standins.ts MISSILE_H). */
 export const ROCK_H = 1.25;
@@ -40,8 +42,8 @@ const MAX_ROCKS = 8;
 /** Rock shapes to pick from by seed. */
 const SHAPES_N = 6;
 
-/** What was seen of one rock: where and when it left, its velocity, its size, and when it ended. */
-interface RockRec { slot: number; owner: number; t0: number; x0: number; z0: number; vx: number; vz: number; n: number; r: number; seed: number; end: number }
+/** What was seen of one rock: where and when it left, its velocity, its size, when and where it ended, and its look. */
+type RockRec = MissileRec;
 
 /** How long (s) the wake hangs where the rock passed, at n runes. */
 const WAKE_LIFE = (n: number): number => 0.6 + 0.09 * n;
@@ -76,6 +78,8 @@ export class EarthFx {
   readonly ground: EarthGround;
   private recs: RockRec[] = [];
   private bySlot = new Map<number, RockRec>();
+  /** The carried looks (missile-look.ts), by look key. */
+  private carried = new Map<number, MissileLook>();
   private rocks: THREE.Mesh[] = [];
   private shapes: THREE.BufferGeometry[];
   private grit: THREE.InstancedMesh;
@@ -126,7 +130,8 @@ export class EarthFx {
         if (d < bd) { bd = d; best = r; }
       }
       if (!best) continue;
-      best.end = t;
+      best.end = t; best.endX = e.x; best.endZ = e.y;
+      if (best.key) continue;   // a carried look draws its own impact
       const sp = Math.hypot(best.vx, best.vz) || 1;
       this.impacts.add({ t, x: e.x, z: e.y, y: this.flightY(e.x, e.y, best.r), ux: best.vx / sp, uz: best.vz / sp, n: best.n, r: best.r, seed: best.seed, key: `${tick}:${best.slot}` });
     }
@@ -137,13 +142,15 @@ export class EarthFx {
         if (r.end !== Infinity || e.who === r.owner) continue;
         const x = r.x0 + r.vx * (t - r.t0), z = r.z0 + r.vz * (t - r.t0);
         if (Math.hypot(x - e.x, z - e.y) > 1.3) continue;
+        if (r.key) { if (!r.through.some((h) => h.who === e.who)) r.through.push({ t, x, z, who: e.who }); continue; }
         const sp = Math.hypot(r.vx, r.vz) || 1;
         this.impacts.add({ t, x, z, y: this.flightY(x, z, r.r), ux: r.vx / sp, uz: r.vz / sp, n: r.n, r: r.r, seed: r.seed + e.who * 17, key: `${tick}:${r.slot}:${e.who}`, pass: true });
       }
     }
     for (let j = 0; j < MAX_MISSILES; j++) {
       const r = this.bySlot.get(j);
-      const live = m.alive[j] && !m.wait[j] && plainRock(w, j);
+      const key = m.alive[j] ? rockKey(w, j) : 0;
+      const live = m.alive[j] && !m.wait[j] && (plainRock(w, j) || (key && this.carried.has(key)));
       if (!live) {
         if (r) { if (r.end === Infinity) r.end = t; this.bySlot.delete(j); }
         continue;
@@ -151,8 +158,10 @@ export class EarthFx {
       // the same rock if it's on the line seen (a mirror ward turning it back starts a new one)
       if (r && r.end === Infinity && r.owner === m.owner[j] && Math.hypot(r.x0 + r.vx * (t - r.t0) - m.x[j], r.z0 + r.vz * (t - r.t0) - m.y[j]) < 0.3) continue;
       if (r && r.end === Infinity) r.end = t;
-      const n = missileRunes(w, j);
-      const rec: RockRec = { slot: j, owner: m.owner[j], t0: t, x0: m.x[j], z0: m.y[j], vx: m.vx[j], vz: m.vy[j], n, r: rockRadius(n, m.scale[j]), seed: (tick * 7 + j * 31) % 100003, end: Infinity };
+      const n = missileRunes(w, j), rr = rockRadius(n, m.scale[j]);
+      const share = new Float32Array(N_EL);
+      for (let e = 0; e < N_EL; e++) share[e] = m.els[j * N_EL + e] / n;
+      const rec: RockRec = { slot: j, owner: m.owner[j], t0: t, x0: m.x[j], z0: m.y[j], vx: m.vx[j], vz: m.vy[j], n, r: rr, seed: (tick * 7 + j * 31) % 100003, end: Infinity, endX: 0, endZ: 0, y: this.flightY(m.x[j], m.y[j], rr) - this.heightAt(m.x[j], m.y[j]), key, share, splash: splashes(w, j) ? splashRadius(w, j) : 0, rings: splashes(w, j) ? splashRings(w, j) : [0, 0, 0], through: [] };
       this.recs.push(rec); this.bySlot.set(j, rec);
     }
   }
@@ -161,7 +170,7 @@ export class EarthFx {
   rewind(w: World): void {
     const t = w.clock[0] / 60;
     this.recs = this.recs.filter((r) => r.t0 <= t + 1e-6);
-    for (const r of this.recs) if (r.end > t + 1e-6) r.end = Infinity;
+    for (const r of this.recs) { if (r.end > t + 1e-6) r.end = Infinity; r.through = r.through.filter((h) => h.t <= t + 1e-6); }
     this.bySlot.clear();
     for (const r of this.recs) if (r.end === Infinity) this.bySlot.set(r.slot, r);
     this.impacts.rewind(t);
@@ -169,16 +178,29 @@ export class EarthFx {
   }
 
   /** Forget everything (a lab drawing another world). */
-  reset(): void { this.recs = []; this.bySlot.clear(); this.impacts.rewind(-1); this.ground.rewind(-1); }
+  reset(): void { this.recs = []; this.bySlot.clear(); this.impacts.rewind(-1); this.ground.rewind(-1); for (const l of this.carried.values()) l.reset(); }
+
+  /** Draw Earth missiles carrying look `key` (an EL id or STEAM) with `look` instead of leaving them to the stand-ins. */
+  carry(key: number, look: MissileLook): void { this.carried.set(key, look); this.group.add(look.group); if (look.meshes) this.meshes.add(look.meshes); }
+
+  /** Whether missile j is a carried rock a registered look draws (the stand-ins step aside). */
+  drawsCarried(w: World, j: number): boolean { const k = rockKey(w, j); return !!k && this.carried.has(k); }
+
+  /** Whether a charging spell's rock is drawn by a registered look. */
+  chargesCarried(spec: SpellSpec): boolean { const k = specKey(spec); return !!k && this.carried.has(k); }
 
   /** The view's jolt at time t (u). */
-  shake(t: number): THREE.Vector3 { return this.impacts.shake(t).add(this.ground.shake(t)); }
+  shake(t: number): THREE.Vector3 {
+    const v = this.impacts.shake(t).add(this.ground.shake(t));
+    for (const l of this.carried.values()) { const s = l.shake?.(t); if (s) v.add(s); }
+    return v;
+  }
 
   /** Draw at effect time t (s; the sim's clock), `alpha` of the way to the next step. */
-  update(w: World, t: number, alpha: number, at: (i: number) => [number, number]): void {
+  update(w: World, t: number, alpha: number, at: (i: number) => [number, number], lights: SpellLights | null = null): void {
     const td = t + alpha / 60;
-    this.recs = this.recs.filter((r) => r.end === Infinity || td - r.end < WAKE_LIFE(5) + 0.1);
-    const shown = this.recs.slice(-MAX_ROCKS);
+    this.recs = this.recs.filter((r) => r.end === Infinity || td - r.end < (r.key ? (this.carried.get(r.key)?.after ?? 0) : WAKE_LIFE(5)) + 0.1);
+    const shown = this.recs.filter((r) => !r.key).slice(-MAX_ROCKS);
     let ri = 0, gi = 0;
     for (let s = 0; s < MAX_ROCKS; s++) {
       const r = shown[s], wk = this.wakes[s];
@@ -190,10 +212,19 @@ export class EarthFx {
       gi = this.drawGrit(r, td - r.t0, gi);
     }
     // a plain Earth Force charging: the rock growing at the staff
-    const ss = w.seats;
+    const ss = w.seats, charges: ChargeRec[] = [];
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!ss.active[i] || !w.bodies.kind[i] || ss.phase[i] !== PHASE.charge) continue;
       const spec = specOf(w, i);
+      const key = specKey(spec);
+      if (key && this.carried.has(key)) {
+        // a carried Earth Force charging: its look grows it at the staff
+        const [x, z] = at(i), a = Math.atan2(ss.aimY[i], ss.aimX[i]), k = Math.min(1, ss.chanTicks[i] / 60);
+        const n = Math.max(1, Math.min(5, spec.power || 1)), R = rockRadius(n, 0.5 + 0.5 * k);
+        const px = x + Math.cos(a) * (0.55 + R), pz = z + Math.sin(a) * (0.55 + R);
+        charges.push({ seat: i, x: px, y: this.flightY(px, pz, R), z: pz, ax: Math.cos(a), az: Math.sin(a), k, n, r: R, key });
+        continue;
+      }
       if (spec.form !== EL.earth || (spec.look && spec.look !== EL.earth) || spec.heal || spec.shape !== 'missile' || Array.from(spec.counts).some((c, e) => c > 0 && e !== EL.earth - 1)) continue;
       const [x, z] = at(i), a = Math.atan2(ss.aimY[i], ss.aimX[i]), k = Math.min(1, ss.chanTicks[i] / 60);
       const n = Math.max(1, Math.min(5, spec.formN || 1)), R = rockRadius(n, 0.5 + 0.5 * k);
@@ -207,6 +238,7 @@ export class EarthFx {
     this.grit.count = gi; this.grit.instanceMatrix.needsUpdate = true;
     this.impacts.update(td);
     this.ground.update(td);
+    for (const [key, look] of this.carried) look.update(td, this.recs.filter((r) => r.key === key), charges.filter((c) => c.key === key), lights);
     const flying: StreakRock[] = [];
     for (const r of shown) if (r && td < r.end + 0.02) { const y = this.flightY(r.x0, r.z0, r.r); flying.push({ x0: r.x0, y, z0: r.z0, t0: r.t0, vx: r.vx, vz: r.vz, r: r.r, end: r.end === Infinity ? 1e9 : r.end }); }
     this.streaks.update(td, flying, this.impacts.recent(td, 0.12).map((i) => ({ x: i.x, y: i.y, z: i.z, t: i.t, r: i.r, ux: i.ux, uz: i.uz })));

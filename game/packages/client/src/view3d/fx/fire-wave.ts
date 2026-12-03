@@ -26,6 +26,7 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
+import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
 
@@ -595,7 +596,7 @@ export class FireWaves {
     if (this.element === EL.arcane) for (const e of w.events) {
       if (e.kind !== 'cast' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
       const sp = specOf(w, e.who);
-      if (sp.shape !== 'self' || !(sp.counts[EL.arcane - 1] > 0) || sp.counts[EL.fire - 1] > 0 || sp.counts[EL.cold - 1] > 0) continue;
+      if (!selfDraws(sp, EL.arcane)) continue;
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;
       const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
       this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.6, seed: (tick * 43 + e.who * 5) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });

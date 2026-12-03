@@ -33,10 +33,11 @@ import * as X from '../../art/px';
 import { isColdBurst, isColdFog, isColdNova } from './cold';
 import { isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast } from './fire-wave';
 import { isEarthGeyser, isEarthLine, isEarthQuake } from './earth-ground';
-import { isDouse, isWaterBurst, isWaterNova } from './water';
+import { isWaterBurst, isWaterNova } from './water';
+import { selfDraws } from './self-mix';
 import { isScaldSelf, isSteamBurst, isSteamNova } from './steam';
-import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSelf, isLifeSpring } from './life';
-import { isIceBurst, isIceNova, isIcePatch, isImpale } from './ice-spikes';
+import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSpring } from './life';
+import { isIceBurst, isIceNova, isIcePatch } from './ice-spikes';
 import { plainRock } from './earth-sheets';
 import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
@@ -79,7 +80,7 @@ const specPal = (s: SpellSpec): Pal => (s.scald ? STEAM : s.heal ? palOf(EL.life
 const hash = (a: number, b = 0, c = 0): number => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 /** A remembered event: what it was, when (tick), and what it needs to be drawn. */
-interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; coldNova?: boolean; fireWave?: boolean; arcWave?: boolean; earthGround?: boolean; water?: boolean; lifeFx?: boolean; steam?: boolean; iceFx?: boolean }
+interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; coldNova?: boolean; fireWave?: boolean; arcWave?: boolean; earthGround?: boolean; water?: boolean; lifeFx?: boolean; steam?: boolean; iceFx?: boolean; selfs?: number }
 
 /** What the host passes each frame. */
 export interface StandinFrame {
@@ -148,7 +149,7 @@ export class Standins {
    * Infinity: its flare is drawn on the caster's own body (fx/body-burn.ts, body-frost.ts), not by a stand-in. */
   selfAge(who: number, now: number, el: number): number {
     let age = Infinity;
-    for (const r of this.recs) if (r.kind === 'self' && r.who === who && r.look === el && r.tick <= now) age = Math.min(age, (now - r.tick) / 60);
+    for (const r of this.recs) if (r.kind === 'self' && r.who === who && ((r.selfs ?? 0) & (1 << el)) && r.tick <= now) age = Math.min(age, (now - r.tick) / 60);
     return age;
   }
 
@@ -189,9 +190,13 @@ export class Standins {
       case 'shatter': add('shatter', {}); return;
       case 'cast': {
         const sp = seatSpec();
-        // (a self-cast has no form or look: with Fire in it, it is Burn, drawn by the caster's own flames; with Cold, Chill,
-        // its frost: selfAge)
-        if (sp?.shape === 'self') add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.counts[EL.lightning - 1] > 0 && !sp.heal ? EL.lightning : sp.look || sp.form, heal: sp.heal, earthGround: sp.counts[EL.earth - 1] > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.earth - 1), water: isDouse(sp), lifeFx: isLifeSelf(sp), steam: isScaldSelf(sp), iceFx: isImpale(sp) });
+        // A self-cast has no form or look. `selfs` holds a bit per element whose own Self draws it (self-mix.ts), bit 0
+        // Scald; Burn and Chill are drawn on the caster's own body (selfAge), the rest by their own effects.
+        if (sp?.shape === 'self') {
+          let selfs = isScaldSelf(sp) ? 1 : 0;
+          for (let el = 1; el <= N_EL; el++) if (selfDraws(sp, el)) selfs |= 1 << el;
+          add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.counts[EL.lightning - 1] > 0 && !sp.heal ? EL.lightning : sp.look || sp.form, heal: sp.heal, selfs });
+        }
         // a Discharge's reach (effects.ts: 4 u and one a rune), shown even when it finds nobody to zap
         if (sp?.shape === 'discharge' && this.drawLightning) add('burst', { r: 4 + Math.max(1, sp.sizeN), look: EL.lightning });   // else lightning.ts
         return;
@@ -758,15 +763,17 @@ export class Standins {
           break;
         }
         case 'self': {
-          if (r.look === EL.fire) break;   // Burn: the caster's own flames flare up instead (selfAge)
-          if (r.look === EL.cold && !this.drawCold) break;   // Chill: the caster's frost bursts out instead (body-frost.ts)
-          if (r.look === EL.lightning && !this.drawLightning) break;   // Shock: bolts over the caster (lightning.ts)
-          if (r.lifeFx && !this.drawLife) break;   // Heal: the blossom (life.ts)
-          if (r.look === EL.arcane && !this.drawArcane) break;   // the dispel (arcane-nova.ts)
-          if (r.earthGround && !this.drawEarth) break;   // Bruise (earth-ground.ts)
-          if (r.water && !this.drawWater) break;   // Douse (water.ts)
-          if (r.steam && !this.drawSteam) break;   // Scald (steam.ts)
-          if (r.iceFx && !this.drawIce) break;   // Impale (ice-spikes.ts)
+          // drawn by their own effects; the stand-in shows only while one of its parts is switched off
+          const s = r.selfs ?? 0, on = (el: number): boolean => (s & (1 << el)) !== 0;
+          const missing = (on(EL.cold) && this.drawCold)   // Chill: the caster's frost bursts out (body-frost.ts); Burn always on the body
+            || (on(EL.lightning) && this.drawLightning)   // Shock (lightning.ts)
+            || (on(EL.life) && this.drawLife)   // Heal (life.ts)
+            || (on(EL.arcane) && this.drawArcane)   // the dispel (arcane-nova.ts)
+            || (on(EL.earth) && this.drawEarth)   // Bruise (earth-ground.ts)
+            || (on(EL.water) && this.drawWater)   // Douse (water.ts)
+            || ((s & 1) !== 0 && this.drawSteam)   // Scald (steam.ts)
+            || (on(EL.ice) && this.drawIce);   // Impale (ice-spikes.ts)
+          if (!missing && s) break;
           const g = this.ground(r.x, r.y);
           B.band(B.glowBuf, r.x, g + 2.4 * k, r.y, 0.8, g + 2.4 * k + 0.5, P.light, 0.8 * fade, 0);
           B.circle(B.tintBuf, r.x, r.y, 0.9, 0.12, P.deep, fade);

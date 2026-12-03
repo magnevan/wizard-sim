@@ -27,6 +27,7 @@ import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
 import { RING, RingTracker, centerAt, runesOf, type RingRec } from './ring-shape';
+import { selfDraws } from './self-mix';
 import { isArcaneBurst, isArcaneNova, isZoneBlast } from './fire-wave';
 import { palOf } from './standins';
 import { optNum } from '../../dev-options';
@@ -435,7 +436,7 @@ export class ArcaneNovas {
       // the self cast: D's dispel round the caster (the sim runs it as Attune)
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who);
-        if (sp.shape !== 'self' || !(sp.counts[EL.arcane - 1] > 0) || sp.counts[EL.fire - 1] > 0 || sp.counts[EL.cold - 1] > 0) continue;
+        if (!selfDraws(sp, EL.arcane)) continue;
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
         if (!has(bx, by, e.who)) this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.4, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false, dispel: true, shed: heldColour(w, e.who) });
       }

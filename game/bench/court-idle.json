@@ -1,0 +1,10 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "court-idle",
+  "note": "The court's plaza, two wizards standing: the scene's own cost, the baseline the fights add to.",
+  "room": "court",
+  "players": 2,
+  "ticks": 600,
+  "setup": ["place 0 91.5 95.5", "place 1 98.5 95.5"]
+}

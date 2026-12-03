@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { prof } from '../../profiler';
 
 /** Uniforms every effect reads, shared by reference: the world's resolved depth, the target's size and the camera's range. */
 export const FX_U = {
@@ -31,6 +32,9 @@ const HAZE = new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
 });
 
+/** The longest a warm-up holds the picture (ms). */
+const WARM_CAP_MS = 15_000;
+
 export class FxStage {
   /**
    * Distortion: meshes here draw a screen offset in pixels (rg, added together; b only keeps a fragment from being
@@ -43,21 +47,60 @@ export class FxStage {
   /** The effects: particle batches and ground decals go here, never in the world scene. */
   readonly scene = new THREE.Scene();
   private rt: THREE.WebGLRenderTarget | null = null;
+  /** MSAA samples on the world's picture (0, 2 or 4; the game's Edge smoothing setting). */
+  samples = 4;
   private out = new OutputPass();
-  private warmed = false;
+  /** Shaders to compile at the next render (the first one, and after rewarm()). */
+  private pending = true;
+  /** The compile under way, while `hold` keeps the picture back. */
+  private warming: Promise<void> | null = null;
+  /**
+   * Hold the picture while shaders compile: at the next render the world's and the effects' shaders start compiling
+   * (asynchronously where the GPU allows) and nothing is drawn until they're done, so the first frames and casts
+   * don't hitch (the game's loading screen covers the wait: `busy`). Off (labs, shots, the bench), the effects'
+   * shaders compile on the first frame without waiting and the world's as it draws.
+   */
+  hold = false;   // why: code/2026-12-03-loading-screen
 
   /**
-   * Compile every effect's shaders now, hidden ones too (the first frame, with the effects' own target bound, so the
-   * programs match the ones drawn later), instead of each one the first time it shows: a cast's first appearance would
-   * hitch. Asynchronous where the GPU allows.
+   * Frames still to draw behind the screen after a warm-up: what compileAsync doesn't reach (the shadow map's depth
+   * programs, the passes after the effects) compiles as they draw.
    */
-  private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+  private settle = 0;
+
+  /** Shaders are compiling and the picture is held back, or the first frames after are drawing (only with `hold`). */
+  get busy(): boolean { return this.hold && (this.pending || this.warming !== null || this.settle > 0); }
+
+  /** Compile again at the next render: a new scene brought its own materials. */
+  rewarm(): void { this.pending = true; }
+
+  /**
+   * Compile shaders now, with the effects' own target bound so the programs match the ones drawn later: the world's
+   * (`world`, as drawn), and every effect's, hidden ones too, instead of each one the first time it shows.
+   */
+  private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world?: THREE.Scene, worldCam?: THREE.Camera): Promise<void> {
+    const jobs: Promise<unknown>[] = [];
+    const compile = (scene: THREE.Scene, cam: THREE.Camera) => {
+      try { jobs.push(renderer.compileAsync(scene, cam).catch(() => {})); } catch { /* a failed warm-up only costs the hitch */ }
+    };
+    if (world && worldCam) compile(world, worldCam);
     for (const scene of [this.scene, this.distort]) {
       const hidden: THREE.Object3D[] = [];
       scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-      try { void renderer.compileAsync(scene, camera).catch(() => {}); } catch { /* a failed warm-up only costs the hitch */ }
+      compile(scene, camera);
       for (const o of hidden) o.visible = false;
+      // and upload their textures (sprite sheets, noise), which three otherwise does at their first draw
+      scene.traverse((o) => {
+        for (const m of [o as THREE.Mesh].flatMap((x) => x.material ?? [])) {
+          for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) if ((u.value as THREE.Texture)?.isTexture) renderer.initTexture(u.value as THREE.Texture);
+          const map = (m as THREE.MeshBasicMaterial).map;
+          if (map) renderer.initTexture(map);
+        }
+      });
     }
+    // a program that never reports ready (a lost context) mustn't hold the picture for good: past this, draw anyway
+    const cap = new Promise<void>((ok) => setTimeout(ok, WARM_CAP_MS));
+    return Promise.race([Promise.all(jobs).then(() => {}), cap]);
   }
   /** Draw calls and triangles of the effects alone in the last frame (renderer.info, for the lab's stats). */
   readonly stats = { calls: 0, triangles: 0 };
@@ -71,22 +114,37 @@ export class FxStage {
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, camera: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }, fxCamera: THREE.Camera = camera): void {
     const pr = renderer.getPixelRatio();
     const size = box ? new THREE.Vector2(Math.round(box.w * pr), Math.round(box.h * pr)) : renderer.getDrawingBufferSize(new THREE.Vector2());
-    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y) {
+    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y || this.rt.samples !== this.samples) {
       this.rt?.dispose();
-      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) });
+      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: new THREE.DepthTexture(size.x, size.y) });
     }
     FX_U.uDepth.value = this.rt.depthTexture; FX_U.uRes.value.copy(size); FX_U.uNear.value = camera.near; FX_U.uFar.value = camera.far;
+    if (this.hold && this.pending) {
+      this.pending = false;
+      renderer.setRenderTarget(this.rt);
+      const job = this.warm(renderer, fxCamera, world, camera).finally(() => { if (this.warming === job) { this.warming = null; this.settle = 2; } });
+      this.warming = job;
+      renderer.setRenderTarget(null);
+    }
+    // the canvas keeps the last frame drawn (or the page's background) meanwhile
+    if (this.hold && this.warming) return;
     const auto = renderer.autoClear;
     renderer.setRenderTarget(this.rt);
+    // the world pass includes the sun's shadow map
+    prof.begin('world'); prof.gpuBegin('world + shadows');
     renderer.clear();
     renderer.render(world, camera);
+    prof.gpuEnd(); prof.end();
     renderer.autoClear = false;
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;
-    if (!this.warmed) { this.warmed = true; this.warm(renderer, fxCamera); }
+    if (this.pending) { this.pending = false; void this.warm(renderer, fxCamera); }
+    prof.begin('effects'); prof.gpuBegin('effects');
     renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
+    prof.gpuEnd(); prof.end();
     this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
     let src = this.rt;
     if (this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
+      prof.begin('haze'); prof.gpuBegin('haze');
       if (!this.rtOff || this.rtOff.width !== size.x || this.rtOff.height !== size.y) {
         this.rtOff?.dispose(); this.rtBent?.dispose();
         this.rtOff = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -99,12 +157,16 @@ export class FxStage {
       HAZE.uniforms.tColor.value = this.rt.texture; HAZE.uniforms.tOff.value = this.rtOff.texture; HAZE.uniforms.uRes.value.copy(size);
       renderer.setRenderTarget(this.rtBent); this.quad.render(renderer);
       src = this.rtBent!;
+      prof.gpuEnd(); prof.end();
     }
     renderer.autoClear = auto;
     renderer.setRenderTarget(null);
     if (box) { renderer.setViewport(box.x, box.y, box.w, box.h); renderer.setScissor(box.x, box.y, box.w, box.h); renderer.setScissorTest(true); }
+    prof.begin('output'); prof.gpuBegin('output');
     this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
+    prof.gpuEnd(); prof.end();
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
+    if (this.settle > 0) this.settle--;
   }
 
   dispose(): void { this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); }

@@ -1,0 +1,16 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "practice-brawl",
+  "note": "The practice ground: two wizards cycling Fire spray, Arcane beam, Lightning and a Frost ring at 16 goblins and 4 brutes held by the middle dummy, topped up as they die; everyone healed and refilled each tick.",
+  "room": "practice",
+  "players": 2,
+  "runes": true,
+  "ticks": 1800,
+  "setup": ["place 0 23 25.5", "place 1 31 25.5", "hold", "spawn swarmer 16 27 19 5", "spawn brute 4 27 19 6"],
+  "each": ["god", "keep swarmer 16 27 19 5", "keep brute 4 27 19 6"],
+  "casts": [
+    "fire+fire+fire/force@27,19;lightning+lightning/force@25,19",
+    "arcane+arcane+arcane/force@27,19;cold+cold+cold/area"
+  ]
+}

@@ -33,6 +33,7 @@ import { LightningFx } from './fx/lightning';
 import { FlameArc } from './fx/arc-flame';
 import { FrostArc } from './fx/arc-frost';
 import { Fireball } from './fx/missile-fire';
+import { FrostBoulder } from './fx/missile-frost';
 import { LifeFx } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
 import { IceSpikesFx } from './fx/ice-spikes';
@@ -171,6 +172,7 @@ export class Spells3D {
     this.stage.scene.add(this.windups.group);
     this.earth = new EarthFx((x, z) => this.simHeight(x, z));
     this.earth.carry(EL.fire, new Fireball((x, z) => this.simHeight(x, z)));
+    this.earth.carry(EL.cold, new FrostBoulder((x, z) => this.simHeight(x, z)));
     this.lightRoot.add(this.earth.meshes);
     this.stage.scene.add(this.earth.group);
     this.statuses = new BodyStatuses((x, z) => this.simHeight(x, z));

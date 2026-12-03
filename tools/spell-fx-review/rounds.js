@@ -1800,7 +1800,7 @@ window.ROUNDS = [
     id: 'combo-19',
     group: 'Combinations',
     topic: 'Missiles',
-    tab: 'boulders (in progress)',
+    tab: 'boulders (kept)',
     el: 'neutral',
     date: '2026-12-03',
     title: 'The other boulders, in progress: the Mud ball, the Arcane boulder, then Steam and the Ice volley',

@@ -39,7 +39,9 @@ export const yOf = (m: number) => m * M;
 /** Lights, environment and the sun (move the sun with its target to follow the camera). */
 export function setupStage(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.DirectionalLight {
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // three dropped PCFSoft and swaps it for PCF at the first shadow render, which changes every program's key: any
+  // shader compiled before then (the warm-up) would compile again
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   scene.background = new THREE.Color(0x1d2027);
   const pmrem = new THREE.PMREMGenerator(renderer);

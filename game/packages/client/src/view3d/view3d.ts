@@ -32,6 +32,8 @@ export interface View3DOptions {
   art?: boolean;
   /** Keep the frame after it's shown (headless screenshots read the canvas). */
   preserve?: boolean;
+  /** Hold the picture back while a new scene's shaders compile (FxStage.hold; the game, behind its loading screen). */
+  hold?: boolean;
 }
 
 /** A wizard's drawn height (u): bodies.ts, 17/16 of the model's 2.54 u. */
@@ -88,6 +90,7 @@ export class View3D implements GameView {
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
+    this.spells.stage.hold = !!opts.hold;
     this.hud = new Hud3D(this.hudCanvas);
   }
 
@@ -107,7 +110,11 @@ export class View3D implements GameView {
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
     this.fader.enabled = enabled;
+    this.spells.stage.rewarm();
   }
+
+  /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
+  get busy(): boolean { return this.loading !== '' || this.spells.stage.busy; }
 
   /** The scene being loaded now ('' when none). */
   private loading = '';

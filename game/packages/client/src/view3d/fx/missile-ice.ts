@@ -13,7 +13,9 @@
  *    it and glints shed along its line (no mesh, no mist);
  * 2. a broad flat arrowhead mesh (the concept's panel 3) trailing one continuous vapour ribbon, fixed in the world,
  *    thin at the head and widening and tearing behind.
- * Every mode: the burst on the end (the kept shatter's look, ice-bodies.ts, made small and thrown on: lit clear chunks,
+ * 3. (the default) the Shard stream's own shards: ice-stream.ts draws each volley shard as one of its shards, with the
+ *    same breath trail, diamond dust and end burst (`IceStreamFx.alsoDraws`); this look draws only the charge.
+ * Modes 0 to 2: the burst on the end (the kept shatter's look, ice-bodies.ts, made small and thrown on: lit clear chunks,
  * glassy chips, a little glitter, a two-frame glint; no cloud), a smaller one
  * past each body a charged shard goes through, and the charge: three small javelins growing at the staff.
  *
@@ -41,7 +43,7 @@ if (typeof document !== 'undefined') {
 }
 
 const K = knobUniforms('3d.missile.ice', {
-  uKMode: [1, { min: 0, max: 2, step: 1, help: 'the structure: 0 a faceted javelin mesh leaving a breath of mist, 1 the painted shard javelin-long with a motion streak and glints, 2 a flat arrowhead mesh trailing a continuous vapour ribbon' }],
+  uKMode: [3, { min: 0, max: 3, step: 1, help: 'the structure: 3 the Shard stream\'s own shards, breath trail and end bursts (ice-stream.ts draws them); 0 a faceted javelin mesh leaving a breath of mist, 1 the painted shard javelin-long with a motion streak and glints, 2 a flat arrowhead mesh trailing a continuous vapour ribbon' }],
   uKSize: [1.25, { min: 0.5, max: 1.8, help: 'the javelin\'s length and thickness' }],
   uKTrail: [1, { min: 0, max: 2.5, help: 'the trail\'s length and strength' }],
   uKBurst: [1, { min: 0, max: 2, help: 'the burst where a shard ends: chunks and glitter' }],
@@ -314,6 +316,8 @@ interface Shard {
 export class IceVolley implements MissileLook {
   readonly group = new THREE.Group();
   readonly after = 2.2;
+  /** Mode 3: the Shard stream (IceStreamFx.alsoDraws) draws the volley's shards, trail and hits; this look only its charge. */
+  get byStream(): boolean { return Math.round(K.k.uKMode.v) === 3; }
   private P = new Pieces();
   private jav: THREE.InstancedMesh;
   private arrow: THREE.InstancedMesh;
@@ -346,7 +350,7 @@ export class IceVolley implements MissileLook {
   update(td: number, rocks: readonly MissileRec[], charges: readonly ChargeRec[], lights: SpellLights | null): void {
     const mode = Math.round(K.k.uKMode.v);
     this.P.begin(td); this.nj = 0; this.na = 0; this.nl[0] = 0; this.nl[1] = 0;
-    for (const r of rocks) {
+    for (const r of mode === 3 ? [] : rocks) {
       const tau = td - r.t0;
       if (tau < 0) continue;
       const tEnd = r.end - r.t0, fl = Math.min(tau, tEnd), imp = r.end === Infinity ? -1 : td - r.end;
@@ -520,7 +524,8 @@ export class IceVolley implements MissileLook {
 
   /** A volley charging: three small javelins crystallising at the staff, fanned, with glints drawn in to them. */
   private charge(c: ChargeRec, td: number): void {
-    const n = c.n, L = javLen(n) * (0.45 + 0.5 * c.k), R = javRad(n) * (0.7 + 0.5 * c.k);
+    const sc = this.byStream ? 0.4 : 1;   // in mode 3 the shards it throws are the stream's small ones
+    const n = c.n, L = javLen(n) * (0.45 + 0.5 * c.k) * sc, R = javRad(n) * (0.7 + 0.5 * c.k) * sc;
     for (let q = 0; q < 3; q++) {
       const a = Math.atan2(c.az, c.ax) + (q - 1) * 0.38;
       const dir: V3 = [Math.cos(a), 0, Math.sin(a)];

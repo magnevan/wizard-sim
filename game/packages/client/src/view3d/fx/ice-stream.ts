@@ -273,6 +273,8 @@ export class IceStreamFx {
   private readonly clock = { value: 0 };
   // per missile slot: the tick it was born (−1: not tracked) and where it was last
   private born = new Int32Array(MAX_MISSILES).fill(-1);
+  /** Other missiles drawn as stream shards, with the same trail and end burst (the Ice volley's, spells3d.ts). */
+  alsoDraws: (w: World, j: number) => boolean = () => false;
   private last = new Float32Array(MAX_MISSILES * 3);
 
   constructor() {
@@ -305,7 +307,7 @@ export class IceStreamFx {
   afterStep(w: World): void {
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      const live = m.alive[j] && !m.wait[j] && m.type[j] === 2 && (this.born[j] >= 0 || bornStreamShard(w, j));
+      const live = m.alive[j] && !m.wait[j] && (m.type[j] === 2 ? this.born[j] >= 0 || bornStreamShard(w, j) : this.alsoDraws(w, j));
       if (!live) {
         if (this.born[j] >= 0) {   // it ended here: a burst of glitter and a puff where it was
           const x = this.last[j * 3], h = this.last[j * 3 + 1], z = this.last[j * 3 + 2], s = j * 131 + this.born[j] * 7.3;
@@ -326,6 +328,12 @@ export class IceStreamFx {
         const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
         this.push({ t, seed: s, kind: 0, x, h, z, g, size: 1, tick, dx: m.vx[j] / sp, dz: m.vy[j] / sp });
         this.push({ t, seed: s + 0.25, kind: 1, x: x + (hash(s) - 0.5) * 0.5, h: h + (hash(s + 1) - 0.5) * 0.4, z: z + (hash(s + 2) - 0.5) * 0.5, g, size: 1, tick, dx: m.vx[j], dz: m.vy[j] });
+        if (m.type[j] !== 2) {   // a volley's few fast shards (alsoDraws): a second footstep half a tick back, so three of them still leave a trail
+          const xb = x - m.vx[j] / 120, zb = z - m.vy[j] / 120;
+          this.push({ t, seed: s + 0.5, kind: 0, x: xb, h, z: zb, g, size: 1, tick, dx: m.vx[j] / sp, dz: m.vy[j] / sp });
+          this.push({ t, seed: s + 0.9, kind: 1, x: x + (hash(s + 6) - 0.5) * 0.7, h: h + (hash(s + 7) - 0.5) * 0.5, z: z + (hash(s + 8) - 0.5) * 0.7, g, size: 1, tick, dx: m.vx[j], dz: m.vy[j] });
+          this.push({ t, seed: s + 0.75, kind: 1, x: xb + (hash(s + 3) - 0.5) * 0.5, h: h + (hash(s + 4) - 0.5) * 0.4, z: zb + (hash(s + 5) - 0.5) * 0.5, g, size: 1, tick, dx: m.vx[j], dz: m.vy[j] });
+        }
       }
     }
     const cut = t - MAX_LIFE;
@@ -345,7 +353,7 @@ export class IceStreamFx {
   }
 
   /** Is missile j a stream shard being drawn here? (the stand-ins step aside for it) */
-  has(w: World, j: number): boolean { return this.born[j] >= 0 && w.missiles.type[j] === 2; }
+  has(w: World, j: number): boolean { return this.born[j] >= 0 && (w.missiles.type[j] === 2 || this.alsoDraws(w, j)); }
 
   reset(): void { this.recs = []; this.born.fill(-1); this.dirty = true; this.shards.count = 0; this.sGeo.instanceCount = 0; }
 
@@ -374,7 +382,8 @@ export class IceStreamFx {
       const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H * landDrop(m, j, x, z);
       const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0];
       D.set([x, h, z, 1], n * 4);
-      D.set([m.vx[j], m.vy[j], j * 131 + b0 * 7.3, t - b0 / 60], row + n * 4);
+      // a volley's shard (alsoDraws) leaves at full size: it may hit within the stream's 0.1 s grow
+      D.set([m.vx[j], m.vy[j], j * 131 + b0 * 7.3, t - b0 / 60 + (m.type[j] === 2 ? 0 : 0.1)], row + n * 4);
       n++;
     }
     this.shardTex.needsUpdate = true;

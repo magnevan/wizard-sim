@@ -314,6 +314,8 @@ void main() {
   float foam = fan * (smoothstep(max(0.22 * fan, 0.05), 0.0, along) + 0.6 * smoothstep(0.7, 0.95, ax)) * smoothstep(0.35, 0.7, tear + 0.2);
   foam += (1.0 - fan) * smoothstep(0.12, 0.0, along) * 0.8;
   c = mix(c, W_FOAM, clamp(foam, 0.0, 1.0));
+  // mode 5's crown (fan 0.12): the saturated deep teal-blue of its drops, not pale (pale sheets read as cloud)
+  if (fan > 0.05 && fan < 0.2) c = mix(c, vec3(0.03, 0.24, 0.4), 0.55);
   float glint = smoothstep(0.82, 0.95, vnoise3(vec3(along * 18.0 - uClock * 6.0, across * 4.0, sd + 9.0)));
   c += vec3(1.2, 1.3, 1.3) * glint * 0.5;
   float a = k * body * clamp(mix(0.82, 0.55, ax) + foam, 0.0, 1.0);
@@ -371,7 +373,7 @@ class Sheets {
 
 // ---- pieces: beads, streamers, foam and silt (every mode) -------------------------------------------------------------
 
-const P = { bead: 0, streamer: 1, foam: 2, silt: 3 } as const;
+const P = { bead: 0, streamer: 1, foam: 2, silt: 3, drop: 4, splat: 5 } as const;
 const CAP = 1400;
 const FLOATS = 14;
 
@@ -385,6 +387,8 @@ void main() {
   float along = mix(-H, len + H, aC.x);
   vec3 p = aA + dir * along;
   vec3 side = cross(dir, normalize(cameraPosition - p)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0);
+  // a splat (kind 5) lies flat on the floor instead of facing the camera
+  if (aX.x > 4.5) { vec3 fs = cross(dir, vec3(0.0, 1.0, 0.0)); float fl = length(fs); side = fl > 1e-4 ? fs / fl : vec3(1.0, 0.0, 0.0); }
   vec3 wp = p + side * aC.y * H;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vAlong = along; vAcross = aC.y * H; vLen = len; vHalf = H; vViewZ = mv.z; vW = aW; vX = aX;
@@ -431,6 +435,43 @@ void main() {
     if (m <= 0.0) discard;
     vec3 col = mix(vec3(0.55, 0.75, 0.8), W_FOAM, smoothstep(0.35, 0.65, n));
     float a = m * 0.85;
+    c = vec4(col * a, a) * k;
+  } else if (kind > 4.5) {
+    // a splat lying on the floor: a round body of wet water with a few short soft fingers thrown on, a glossy rim,
+    // thinning as it soaks in (age 0..1)
+    vec2 q = vec2(vAlong - vLen * 0.5, vAcross) / H;
+    float r = length(q), ang = atan(q.y, q.x);
+    float fing = pow(max(0.0, sin(ang * 3.0 + seed * 1.7)), 6.0) * 0.35 + pow(max(0.0, sin(ang * 5.0 + seed * 3.1)), 8.0) * 0.25;
+    float edge = 0.55 + 0.75 * fing * smoothstep(-0.2, 1.0, cos(ang)) + 0.08 * (vnoise3(vec3(q * 2.0, seed)) - 0.5);
+    float m = smoothstep(edge, edge - 0.12, r);
+    if (m <= 0.0) discard;
+    vec3 col = mix(vec3(0.02, 0.17, 0.25), vec3(0.08, 0.36, 0.46), smoothstep(0.3, 1.0, r / edge));
+    float rim = smoothstep(0.7, 0.95, r / edge) * smoothstep(0.35, 0.65, vnoise3(vec3(q * 3.0, seed + 2.0)));
+    col = mix(col, vec3(0.5, 0.72, 0.8), rim * 0.4);
+    float a = m * 0.85 * (1.0 - 0.5 * age);
+    c = vec4(col * a, a) * k;
+  } else if (kind > 3.5) {
+    // a wet drop or ribbon (mode 5, as Water's own drops and rope are lit): a solid saturated body, deep through its
+    // middle and lighter at its edge, a bright highlight running along one side, a crisp edge barely torn
+    float n = vnoise3(vec3(vAlong * 2.5 / H, vAcross * 2.0 / H, seed));
+    // a round head; a short soft tail (no point: a hard taper reads as an ice shard)
+    float w = 1.0 - 0.25 * f;
+    float m = smoothstep(w, w * 0.8, s + (n - 0.5) * 0.15) * (1.0 - 0.75 * smoothstep(0.35, 1.0, f));
+    if (m <= 0.0) discard;
+    float ax = vAcross / H;
+    // lit as the Water spray's rope: a saturated deep teal-blue body, darker through its thickness, a thin darker contact
+    // edge (never a pale or white rim: those read as glass beads or ice), one sharp highlight along one side
+    vec3 col = mix(vec3(0.02, 0.2, 0.36), vec3(0.05, 0.33, 0.52), smoothstep(0.2, 0.8, s / w));
+    col = mix(col, vec3(0.01, 0.08, 0.14), smoothstep(0.86, 1.0, s / w));
+    col = mix(col, W_SILT * 0.55, smoothstep(0.62, 0.75, vnoise3(vec3(vAlong * 1.2 / H, ax, seed + 5.0))) * 0.35);
+    // the glint: a short crescent on the head's round shoulder (a band along the length read as a candy stripe)
+    vec2 hq = vec2(vAlong, vAcross) / H;
+    float hr = length(hq), ha = atan(hq.y, -hq.x);
+    float hl = exp(-pow(hr - 0.6, 2.0) * 90.0) * exp(-pow(ha - 0.9, 2.0) * 3.0);
+    col = mix(col, vec3(1.3, 1.45, 1.5), hl * 0.7);
+    // the front, where it's thrown, a touch of foam
+    col = mix(col, vec3(0.75, 0.88, 0.92), smoothstep(0.2, 0.0, f) * smoothstep(0.6, 0.85, n) * 0.3);
+    float a = m * (0.97 - 0.15 * f);
     c = vec4(col * a, a) * k;
   } else {
     // a clod of silt: dark wet mud, a pale wet glint
@@ -964,7 +1005,7 @@ export class MudBall implements MissileLook {
     }
     // streamers and blobs, uneven, thrown out in every direction and more of them on along the flight
     // (few and big, sizes spread wide: a few heavy gouts, some medium, a handful small; never a field of equal chips)
-    const m = Math.round(12 + 10 * g + 2 * R3);
+    const m = Math.round(8 + 8 * g + R3);
     for (let j = 0; j < m; j++) {
       const sd = r.seed * 0.71 + j * 3.37;
       const th = hash(sd) < 0.45 ? (hash(sd + 1) - 0.5) * 1.5 : (hash(sd + 1) - 0.5) * Math.PI * 2;
@@ -972,7 +1013,7 @@ export class MudBall implements MissileLook {
       // the first few are gouts: heavy chunks of the balloon's own water (its solid body), arcing down and flattening
       // into splats; even a small pop has three
       const ng = 3 + Math.round(5 * g), gout = j < ng;
-      const sz = gout ? R * (0.22 + 0.38 * hash(sd + 4)) * (1 + 0.2 * g) : R * (0.12 + 0.6 * hash(sd + 4) ** 1.6) * (1 + 0.3 * g), kd = gout ? 1 : hash(sd + 5);
+      const sz = gout ? R * (0.22 + 0.38 * hash(sd + 4)) * (1 + 0.2 * g) : R * (0.18 + 0.75 * hash(sd + 4) ** 1.3) * (1 + 0.3 * g), kd = gout ? 1 : hash(sd + 5);
       // (the gouts carry the ball's momentum: thrown on and to the sides, low, landing within about 0.35 s)
       // (spread evenly across the forward arc, jittered: never all to one side)
       const tg = ((j + 0.2 + 0.6 * hash(sd + 9)) / ng - 0.5) * 2.6;
@@ -982,30 +1023,34 @@ export class MudBall implements MissileLook {
         // no two read alike; never a disc with a rim
         const a = imp - f.tl;
         if (a < 0) {
-          const len = sz * (1.2 + 0.35 * Math.min(vl, 8));
-          this.B.seg(f.p, add(f.p, f.v, -len / vl), sz * 1.1, 1, sd, P.streamer, imp);
+          const len = sz * 0.9 * Math.min(vl, 8) / 8;
+          this.B.seg(f.p, add(f.p, f.v, -len / vl), sz * 1.05, 1, sd, P.drop, imp);
           const off: V3 = [f.v[2] / vl * sz * 0.35, 0, -f.v[0] / vl * sz * 0.35];
-          this.B.seg(add(f.p, off, 1), add(add(f.p, off, 1), f.v, -0.6 * len / vl), sz * (0.5 + 0.4 * hash(sd + 10)), 0.9, sd + 1, P.streamer, imp);
-        } else if (a < 0.55) {
-          // the splat: it slaps flat on the floor, smears on along its flight, widens and soaks away
-          const sp = smooth(0, 0.08, a), gone = 1 - smooth(0.15, 0.55, a);
-          const q = add(f.p, f.u, sz * (0.8 + 2.2 * sp));
-          this.B.seg(q, add(f.p, f.u, -sz * 0.3), sz * (1.1 + 0.7 * sp), 0.95 * gone, sd, P.streamer, a);
-        }
+          this.B.seg(add(f.p, off, 1), add(add(f.p, off, 1), f.v, -0.6 * len / vl), sz * (0.35 + 0.3 * hash(sd + 10)), 0.9, sd + 1, P.drop, imp);
+        } else if (a < 0.55) this.splat(f.p, f.u, sz * 1.05, a, sd);
         continue;
       }
       if (imp < f.tl) {
         // a blob is a short fat streamer (water, not a ball with an outline); the rest long streamers and a few drops
-        const len = kd < 0.35 ? sz * (0.6 + 0.8 * Math.min(vl, 6) / 6) : (0.07 + 0.06 * hash(sd + 6)) * Math.min(vl, 9);
-        this.B.seg(f.p, add(f.p, f.v, -len / vl), kd < 0.35 ? sz * 1.3 : sz * 0.8, smooth(0, 0.02, imp), sd, P.streamer, imp);
-      } else {
-        // the splat: it lands, smears on along its flight and soaks into the wet patch
-        const a = imp - f.tl;
-        if (a > 0.6) continue;
-        const q = add(f.p, f.u, (0.15 + 2.2 * sz) * smooth(0, 0.08, a));
-        this.B.seg(q, f.p, sz * (1.1 + 0.5 * smooth(0, 0.1, a)), 0.9 * (1 - smooth(0.15, 0.6, a)), sd, P.streamer, a);
-      }
+        const len = sz * (0.3 + 0.9 * Math.min(vl, 8) / 8);
+        this.B.seg(f.p, add(f.p, f.v, -len / vl), kd < 0.35 ? sz * 1.2 : sz * 0.7, smooth(0, 0.02, imp), sd, P.drop, imp);
+        // a big one is two lobes still joined (a gout tearing in two), not a single bead or a long smear
+        if (sz > R * 0.5) {
+          const off: V3 = [f.v[2] / vl * sz * 0.6, 0.15 * sz, -f.v[0] / vl * sz * 0.6];
+          this.B.seg(add(f.p, off, 1), add(add(f.p, off, 1), f.v, -0.7 * len / vl), sz * (0.5 + 0.3 * hash(sd + 11)), smooth(0, 0.02, imp), sd + 2, P.drop, imp);
+        }
+      } else if (imp - f.tl < 0.5 && sz > R * 0.3) this.splat(f.p, f.u, kd < 0.35 ? sz * 1.2 : sz * 0.7, imp - f.tl, sd);
     }
+  }
+
+  /**
+   * A drop landed `a` s ago at p, flying along u: it slaps flat where it lands and spreads a little, sliding on only a
+   * short way against the floor's friction (never shooting on), then soaks away into the wet patch.
+   */
+  private splat(p: V3, u: V3, half: number, a: number, sd: number): void {
+    const sp = smooth(0, 0.06, a), slide = half * 0.5 * (1 - Math.exp(-a / 0.05)), gone = 1 - smooth(0.12, 0.5, a);
+    // (head and tail about the middle, so it lies round, not as a cone)
+    this.B.seg(add(p, u, slide + half * 0.15), add(p, u, slide - half * 0.15), half * (1.3 + 0.6 * sp), 0.95 * gone, sd, P.splat, a / 0.5);
   }
 
   // ---- every mode ----
@@ -1020,8 +1065,10 @@ export class MudBall implements MissileLook {
       const ts = k / rate, a = tau - ts;
       if (a < 0 || a > life || ts > fl) continue;
       const sd = r.seed * 0.29 + k * 3.91;
-      // uneven: some skipped, the rest shed at jittered moments (never an evenly spaced row of beads)
-      if (hash(sd + 7) < 0.45) continue;
+      // uneven: some skipped, the rest shed at jittered moments (never an evenly spaced row of beads); mode 5 sheds in
+      // clusters with gaps between them (a run of 3 moments on or off together), fewer of them
+      if (hash(sd + 7) < (big ? 0.3 : 0.45)) continue;
+      if (big && hash(r.seed * 0.13 + Math.floor(k / 3) * 7.7) < 0.35) continue;
       const p0 = this.at(r, ts - hash(sd + 8) * 0.8 / rate);
       const off = (hash(sd) - 0.5) * R * 1.2;
       const y = p0[1] - R * 0.5 - 0.5 * G * a * a, fy = this.heightAt(p0[0], p0[2]);
@@ -1029,8 +1076,10 @@ export class MudBall implements MissileLook {
       const p: V3 = [p0[0] + side[0] * off, y, p0[2] + side[2] * off];
       const kk = 1 - smooth(0.7, 1, a / life);
       if (big) {
-        const sz = (0.07 + 0.13 * hash(sd + 2) ** 1.5) * (0.8 + 0.15 * n);
-        this.B.seg(p, [p[0] - b.dir[0] * sz * 1.5, p[1] + sz + G * a * 0.04, p[2] - b.dir[2] * sz * 1.5], sz, kk, sd, P.streamer, 0);
+        // sizes spread wide, a few long dribbles, fading quickly
+        const sz = (0.05 + 0.16 * hash(sd + 2) ** 2) * (0.8 + 0.15 * n), dl = hash(sd + 3) < 0.2 ? 4 : 1.2;
+        const kq = 1 - smooth(0.35, 0.7, a / life);
+        this.B.seg(p, [p[0] - b.dir[0] * sz * dl, p[1] + sz * (0.5 + 0.4 * dl) + G * a * 0.04, p[2] - b.dir[2] * sz * dl], sz, kq, sd, P.drop, 0);
       } else this.B.seg(p, [p[0], p[1] + 0.05 + G * a * 0.02, p[2]], (0.045 + 0.04 * hash(sd + 2)) * (0.8 + 0.15 * n), kk, sd, P.bead, 0);
     }
   }

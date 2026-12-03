@@ -221,3 +221,55 @@ Took its first suggestion, the only change after it: the painted javelin is draw
 2. **Five runes lack awe at view 26:** the charge (three crystals at the staff) is small, and the end of a long flight is a small scatter. A bigger charge fan and a bigger end burst at five would help.
 3. **The middle shard rides slightly off the line** (the sim's 2° fan and its flight height); left as the sim gives it.
 4. The concept (panel 1) is Claude's pick; the user has not confirmed it (db `answers/combo-16-ice-concept` doesn't exist yet).
+## The user's review (2026-12-03): the Shard stream's own shards
+
+The user, verbatim (relayed by the coordinator): "Seems good. But lets reuse the shards from the pure ice version? I guess this could be a version that's a single burst of ice that travels in a straight line. But they should have the same trail and effects as the pure version."
+
+**Built (mode 3, the new default of `3d.missile.ice.mode`):** the volley is drawn by the Shard stream's own code, not by a copy of it:
+- `IceStreamFx` (`fx/ice-stream.ts`) has a new `alsoDraws(w, j)`: other missiles it draws as stream shards.
+- `spells3d.ts` sets `alsoDraws` to "the volley look is in mode 3 and `rockKey(w, j) === ICE_VOLLEY`". So each of the volley's three shards gets the stream's painted shard, its breath puffs and diamond dust, and its end burst of splinters and a puff, all at the stream's size and with the stream's knobs (`3d.ice.stream`, `3d.ice.mist`).
+- `IceVolley` in mode 3 draws only the charge: its three crystals at the staff, shrunk to 0.4 of the javelin size to match the small shards.
+- Modes 0 to 2 (the javelins and the shatter-chunk hit) stay behind the knob; that costs nothing.
+
+The pure stream is unchanged: `alsoDraws` only adds missiles of type 1, and type-2 shards take the same path as before.
+
+Evidence: `iv3-*`, next to `iv3-stream-ref` (`ice,ice/force`).
+
+### Judging the stream version (fresh Claude judges, Sonnet, checklist "same shards, trail and hit as the Shard stream", next to `iv3-stream-ref`)
+
+**First build (`iv3-*`):** graded ok.
+- Same shards and same hit: pass.
+- The straight single burst: pass.
+- The trail and the shards' visibility: partial.
+- Biggest problem: "the trail and breath mist are much weaker than the stream's at game-camera scale … the shards fly through almost nothing."
+
+The cause: the stream's corridor of mist comes from 2 to 10 lanes of shards, while the volley has three that live about 0.1 s.
+
+**Change:** a volley shard leaves a second footstep (a puff and a crystal) half a tick back, at 32 u/s about 0.53 u per tick.
+
+**Second build (`iv3b-*`):** graded weak.
+- Biggest problem: "legibility. The shards are too small and thin to see for their ~0.1 s flight. The trail is a smeared band, not discrete puffs with twinkling dust."
+- The cause of the small shards: the stream grows each shard out of the air over 0.1 s, and a volley shard hits a near goblin at about 0.1 s, so it was drawn small for most of its flight.
+
+**Changes:**
+- A volley shard leaves at full size: its age is offset by the grow time in `IceStreamFx.update`. The stream's own shards are untouched.
+- The fill puff is back at the stream's size (1, not 1.15), so the trail is less of a band.
+- A second diamond-dust crystal per tick, spread a little wider.
+
+Evidence `iv3c-*`.
+
+**Third build (`iv3c-*`), the final one:**
+- The shards are the stream's own size from the moment they leave.
+- The breath trail lingers along the straight line, with diamond dust in it.
+- Each shard's end is the stream's burst of splinters and a puff.
+
+It was not judged again after these last changes.
+
+The final clips were re-rendered on this build under the same names in `tools/spell-fx-review/vid/`: `cb19-ice-final-2-tap.mp4`, `cb19-ice-final-5-tap.mp4`, `cb19-ice-final-4-far.mp4` and `cb19-ice-final-5-long.mp4`.
+
+**Open issues (the stream version):**
+1. At view 26 the stream-sized shards are small specks. That is also true of the stream itself, so it was left as it is.
+2. A straight line of puffs merges into one band more than the stream's lanes do, because the stream has many crossing lanes and the volley has one line.
+3. With three hits on near goblins the end puffs overlap for about 0.3 s.
+4. Five runes add no awe beyond the charge: the stream's shards don't grow with runes, and neither do the volley's.
+

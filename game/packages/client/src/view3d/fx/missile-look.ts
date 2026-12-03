@@ -23,8 +23,14 @@ export interface MissileRec {
   y: number;
   /** Its look key (an EL id or STEAM) and the share of each element in what it carries (EL id - 1 → 0..1). */
   key: number; share: Float32Array;
-  /** The radius of the splash it makes where it ends (sim effects.ts splash: centred half of it on along the flight), u. */
+  /** The outer radius of the splash it makes where it ends (sim effects.ts splash), u: rings[2]. */
   splash: number;
+  /**
+   * The splash's three rings (sim effects.ts splashRings), each its outer radius, u: the impact (the full hit) centred where
+   * it ended; the reduced ring and the status-only ring each centred SHAPES.splashAhead of its own radius on along the flight.
+   * All 0 for a rock that doesn't splash.
+   */
+  rings: [number, number, number];
   /** The bodies it went through without stopping (a charged rock), each when and where. */
   through: { t: number; x: number; z: number; who: number }[];
 }

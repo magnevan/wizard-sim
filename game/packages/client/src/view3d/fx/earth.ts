@@ -24,7 +24,7 @@
  * stone) can be built on them.
  */
 import * as THREE from 'three';
-import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashRings, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EarthGround } from './earth-ground';
@@ -161,7 +161,7 @@ export class EarthFx {
       const n = missileRunes(w, j), rr = rockRadius(n, m.scale[j]);
       const share = new Float32Array(N_EL);
       for (let e = 0; e < N_EL; e++) share[e] = m.els[j * N_EL + e] / n;
-      const rec: RockRec = { slot: j, owner: m.owner[j], t0: t, x0: m.x[j], z0: m.y[j], vx: m.vx[j], vz: m.vy[j], n, r: rr, seed: (tick * 7 + j * 31) % 100003, end: Infinity, endX: 0, endZ: 0, y: this.flightY(m.x[j], m.y[j], rr) - this.heightAt(m.x[j], m.y[j]), key, share, splash: splashes(w, j) ? splashRadius(w, j) : 0, through: [] };
+      const rec: RockRec = { slot: j, owner: m.owner[j], t0: t, x0: m.x[j], z0: m.y[j], vx: m.vx[j], vz: m.vy[j], n, r: rr, seed: (tick * 7 + j * 31) % 100003, end: Infinity, endX: 0, endZ: 0, y: this.flightY(m.x[j], m.y[j], rr) - this.heightAt(m.x[j], m.y[j]), key, share, splash: splashes(w, j) ? splashRadius(w, j) : 0, rings: splashes(w, j) ? splashRings(w, j) : [0, 0, 0], through: [] };
       this.recs.push(rec); this.bySlot.set(j, rec);
     }
   }

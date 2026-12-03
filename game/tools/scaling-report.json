@@ -1844,9 +1844,9 @@
      "add": "water",
      "title": "Mud ball",
      "value": 32,
-     "crowd": 1925.6,
+     "crowd": 2048,
      "gain": 1.14,
-     "crowdGain": 4.91
+     "crowdGain": 5.22
     },
     {
      "add": "cold",

@@ -14,3 +14,14 @@ topic: Spell grammar and elements
 **Costs accepted.** Carried rocks gain area damage, so they hit crowds harder (the balance reports moved with this change). A quick throw is no longer slower than a charged one, so charging buys only size and pierce. The 25 u/s is Claude's pick between the charged 20 and the +50 % offered; it is one number to tune.
 
 **Record.** Round `combo-16` on the [Spell Effects Review](../../../tools/spell-fx-review/README.md); [thread](../../threads/spell-effects-3d.md). Code: `effects.ts` (`fireSpell`'s missile case, `splash`, `splashes`, `splashRadius`), `rules-c.js` (the boulders' text).
+
+## Amended the same day: three rings, grown by the charge
+
+The user on round combo-17: "we likely need a much larger blast on a 5 rune ball, particularly fully charged. Maybe radius should be 3 tiered. Full impact/damage, Reduced damage & effect, Just element effect. Added earth would add damage on the impact, but adding a lot of element would apply the elemental effect to a wide radius."
+
+So the splash is three rings, each times a charge factor (0.2 + 0.8 x the hit's scale: about 0.6 on a quick throw, 1 fully charged):
+- **Impact:** 0.5 u + 0.25 u an Earth rune, centred where it ended: the rock's full hit (Earth's weight and knockdown included).
+- **Reduced:** 0.6 u + 0.35 u a carried rune further: 0.4 of the hit's damage and status of what it carries (no Earth).
+- **Element only:** 0.6 u a carried rune further: the status without damage (`HitOpts.noDamage`).
+
+The outer two sit 0.3 of their radius on along the flight, so it washes on. Earth + four Fire fully charged: 0.75, 2.75 and 5.15 u (the single disc was 2.3 u). All numbers are `SHAPES.splash*` in `game/packages/sim/src/config.ts`, Claude's picks to tune in play.

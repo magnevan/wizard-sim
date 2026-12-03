@@ -86,6 +86,8 @@ dl.card dd { margin: 0; max-width: 72ch; }
 .sw { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 3px; margin-right: 4px; vertical-align: -0.05em; border: 1px solid var(--line); }
 .media { display: grid; gap: 10px; min-width: 0; }
 .media img, .media video { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; background: #000; }
+.media figure { margin: 0; display: grid; gap: 4px; }
+.media figcaption { font-size: 13px; color: var(--muted, #888); }
 .side { display: grid; align-content: start; gap: 14px; min-width: 0; }
 .side p { margin: 0; color: var(--fg); }
 .side p.note { color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; font-size: 14px; }
@@ -205,7 +207,13 @@ function render() {
   for (const it of r.items || []) {
     const el = document.createElement('section'); el.className = 'item';
     const media = document.createElement('div'); media.className = 'media';
-    for (const src of it.vid || []) { const v = document.createElement('video'); Object.assign(v, { src: 'vid/' + src, muted: true, loop: true, autoplay: true, playsInline: true }); media.append(v); }
+    // a clip is a file name, or [file, label] for a caption under it (e.g. the runes in it)
+    for (const c of it.vid || []) {
+      const [src, label] = Array.isArray(c) ? c : [c, ''];
+      const v = document.createElement('video'); Object.assign(v, { src: 'vid/' + src, muted: true, loop: true, autoplay: true, playsInline: true });
+      if (!label) { media.append(v); continue; }
+      const f = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = label; f.append(v, cap); media.append(f);
+    }
     for (const src of it.img || []) { const im = document.createElement('img'); im.src = 'img/' + src; im.alt = it.title; im.loading = 'lazy'; media.append(im); }
     const side = document.createElement('div'); side.className = 'side';
     side.innerHTML = '<div><h2></h2><p></p></div>';

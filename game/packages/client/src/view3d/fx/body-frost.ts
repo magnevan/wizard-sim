@@ -4,8 +4,8 @@
  *
  * - **Chilled:** a thin cold mist clinging to the body and sinking down it (cold air falls), pooling round the feet;
  *   more of it as the chill builds.
- * - **Frozen:** a crust of ice over the body: dense, faceted, glassy blue with white facets, still (nothing moves in
- *   ice).
+ * - **Frozen:** the body itself turns to ice (model-pose.ts `frozen`); here only a low faceted rime round its feet,
+ *   still (nothing moves in ice).
  * - **Chill going off** (uS2.w below 0: BodyStatuses packs Burn's flare above 0, Chill's below): the mist bursts out and
  *   up round the caster for a moment.
  *
@@ -59,10 +59,10 @@ vec2 frost(vec3 p, int i) {
   if (y < 0.0 || y > top + 0.3) return vec2(0.0);
   vec2 o = p.xz - P.xz; float r = length(o);
   if (frozen > 0.5) {
-    // the ice: a crust hugging the body, faceted (stepped noise), still
-    float sheath = 1.0 - smoothstep(rad * 0.85, rad * 1.2, r);
+    // a rime round the feet, faceted (stepped noise), still: the body above it is ice of its own (model-pose.ts)
+    float sheath = 1.0 - smoothstep(rad * 0.9, rad * 1.5, r);
     float cells = floor(vnoise3(vec3(o * 3.0, y * 2.2) + seed) * 5.0) / 5.0;
-    float d = sheath * (1.0 - smoothstep(top * 0.8, top * 1.02, y)) * 1.2 - 0.3 + (cells - 0.5) * 0.6;
+    float d = sheath * (1.0 - smoothstep(0.08, 0.32, y)) * 1.2 - 0.3 + (cells - 0.5) * 0.6;
     return vec2(max(d, 0.0), 1.0);
   }
   // the mist: sinking down the body (cold air falls), thick round the feet; bursting out and up as Chill goes off

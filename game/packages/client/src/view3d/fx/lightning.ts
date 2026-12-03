@@ -36,10 +36,48 @@ const STAFF_H = 1.35, HIT_H = 1.0, SKY = 14;
 const MAX_SEGS = 4000;
 
 type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock';
-interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number }
+interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number }
 
-const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
-type V3 = [number, number, number];
+export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+export type V3 = [number, number, number];
+
+/**
+ * One bolt of a held arc that carries another element (the Flame arc, the Frost arc): Lightning gives the path, the beat
+ * and the chain, the carried element's look draws it (the second element dominates). Same seed, same shape.
+ */
+export interface ArcHop {
+  /** The bolt's ends: from the staff (or the body before it in the chain) to the body hit, at its middle. */
+  a: V3; b: V3;
+  /** Lightning's runes (at least 1) and the carried element's. */
+  n: number; carry: number;
+  seed: number;
+  /** Brightness: 1 while it strikes (the hold), then the afterimage falling to 0 (fadeOf). */
+  k: number;
+  /** Seconds since it fired. */
+  age: number;
+  fromStaff: boolean;
+  /** How far down the chain: 0 from the staff, 1 the first body-to-body hop. */
+  link: number;
+  /**
+   * Every line of the bolt Lightning would draw on this hop (its main channel, splits, parallel streaks and forks from the
+   * staff; one plain link down the chain), computed when asked. strands()[0] is the main channel.
+   */
+  strands: () => Strand[];
+}
+/** A carried element's look for the held arc, registered with LightningFx.carry(). */
+export interface ArcLook {
+  readonly group: THREE.Object3D;
+  /** Seconds a bolt's trail (what it leaves in the air and on the floor) is asked for after it fired. */
+  readonly trailLife: number;
+  begin(t: number, lights: SpellLights | null): void;
+  /** Each bolt still showing (k > 0); a held hop shows only its newest. */
+  bolt(h: ArcHop): void;
+  /** Each bolt fired within trailLife, for what it leaves (h.k is 0 once the bolt itself has gone). */
+  trail(h: ArcHop): void;
+  end(): void;
+  reset(): void;
+  dispose(): void;
+}
 
 /**
  * A jagged line from a to b: midpoint displacement, each level pushing the middle of every piece sideways by up to
@@ -47,7 +85,7 @@ type V3 = [number, number, number];
  * (a to b), never across the piece's own: every point keeps its place along the bolt, so it can wander but never turn
  * back and curl into itself.
  */
-function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
+export function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] {
   let pts: V3[] = [a, b];
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const levels = Math.max(1, Math.min(7, Math.ceil(Math.log2(Math.max(len, 1e-3) / step))));
@@ -121,7 +159,7 @@ const KS = knobUniforms('3d.lightning.scorch', {
  * faint afterimage (`tail`) that dies away, so only the newest bolt reads and the older ones are ghosts (with MAX
  * blending the hierarchy has to be in each bolt's own brightness).
  */
-function fadeOf(a: number, fade: number, hold = K.k.uKHold.v): number {
+export function fadeOf(a: number, fade: number, hold = K.k.uKHold.v): number {
   if (a < 0 || a >= fade) return 0;
   if (a < hold) return 1;
   return K.k.uKTail.v * Math.exp(-(a - hold) / K.k.uKDecay.v) * (1 - a / fade);
@@ -132,7 +170,7 @@ function fadeOf(a: number, fade: number, hold = K.k.uKHold.v): number {
  * the middle, none at the ends), so it moves forward the whole way with sharp kinks and never bends into a noodle or a
  * loop. `amp` is the largest push as a share of the length.
  */
-function channel(a: V3, b: V3, seed: number, segs: number, amp: number): V3[] {
+export function channel(a: V3, b: V3, seed: number, segs: number, amp: number): V3[] {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const d: V3 = L > 1e-4 ? [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L] : [1, 0, 0];
   let u: V3 = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [1, 0, 0];
@@ -148,9 +186,9 @@ function channel(a: V3, b: V3, seed: number, segs: number, amp: number): V3[] {
   return pts;
 }
 /** The number of pieces for a channel `len` u long. */
-const segsFor = (len: number, min = 4, max = 14): number => Math.max(min, Math.min(max, Math.round(len * K.k.uKKinks.v)));
+export const segsFor = (len: number, min = 4, max = 14): number => Math.max(min, Math.min(max, Math.round(len * K.k.uKKinks.v)));
 /** jag() with the knob's jaggedness. */
-const jt = (a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] => jag(a, b, seed, rough * K.k.uKJag.v, step);
+export const jt = (a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[] => jag(a, b, seed, rough * K.k.uKJag.v, step);
 
 /**
  * The bolts a held cast fires: one every 1/rate s on the world clock, each alive `fade` s; calls `draw(born, seed, k)`
@@ -180,7 +218,7 @@ function volley(t: number, from: number, to: number, rate: number, fade: number,
   }
 }
 /** Where a bolt from `from` meets a body centred at `at`: on its surface, toward the bolt, so the model doesn't hide the spark. */
-function surface(at: V3, from: V3, r = 0.35): V3 {
+export function surface(at: V3, from: V3, r = 0.35): V3 {
   const dx = from[0] - at[0], dz = from[2] - at[2], l = Math.hypot(dx, dz) || 1;
   return [at[0] + (dx / l) * r, at[1], at[2] + (dz / l) * r];
 }
@@ -192,6 +230,82 @@ function firstBorn(from: number, rate: number): number {
   }
   return Infinity;
 }
+/**
+ * One line of a bolt: its points, its half-width and its brightness at full strength (×k as it fades, ×k² if `squared`).
+ * `taper`: narrowing piece by piece to its tip (a fork). The main channel also widens and brightens on the strike.
+ */
+export interface Strand { kind: 'main' | 'split' | 'twin' | 'fork' | 'tendril'; pts: V3[]; half: number; i: number; squared?: boolean; taper?: boolean }
+
+/**
+ * Every line of one bolt from a to b, as LightningFx.bolt() draws it (see there): the main channel, then for a held arc
+ * its splits, parallel streaks, forks and tendrils. A pure function of its seed and ends, so the carried looks draw the
+ * very bolt Lightning would.
+ */
+export function boltStrands(a: V3, b: V3, n: number, seed: number, held: boolean, heightAt: HeightAt): Strand[] {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
+  const half = 0.035 + 0.012 * Math.min(n - 1, 4);   // a little wider with runes; the splits and streaks carry the rest
+  const out: Strand[] = [{ kind: 'main', pts, half, i: 1.1 }];
+  if (!held) return out;   // a snapped bolt (the fork, Discharge) is one clean hit per target
+  const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, px = -dz / l, pz = dx / l, runes = Math.min(n, 4);
+  const at = (s: number): V3 => {   // the channel's point a share s along it
+    const f = s * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i, p = pts[i], q = pts[i + 1];
+    return [p[0] + (q[0] - p[0]) * r, p[1] + (q[1] - p[1]) * r, p[2] + (q[2] - p[2]) * r];
+  };
+  // a strand from share s0 to s1 of the channel, bowed `off` u to one side in the middle (its own kinks on top)
+  const strand = (s0: number, s1: number, off: number, h: number): V3[] => {
+    const A = at(s0), Bp = at(s1), sl = Math.hypot(Bp[0] - A[0], Bp[1] - A[1], Bp[2] - A[2]);
+    const sp = channel(A, Bp, h, Math.max(3, segsFor(sl, 3, 10)), 0.1 * K.k.uKJag.v);
+    return sp.map((p, i) => { const e = Math.sin(Math.PI * i / (sp.length - 1)) * off; return [p[0] + px * e, p[1], p[2] + pz * e] as V3; });
+  };
+  // splits
+  const pSplit = K.k.uKSplit.v * (0.45 + 0.15 * runes);
+  const splits = hash(seed + 31) < pSplit ? (hash(seed + 32) < pSplit * 0.35 * (runes - 1) ? 2 : 1) : 0;
+  for (let j = 0; j < splits; j++) {
+    const h = seed + j * 21.7 + 300, s0 = 0.08 + 0.55 * hash(h), s1 = Math.min(0.95, s0 + 0.15 + 0.35 * hash(h + 1));
+    const off = (hash(h + 2) < 0.5 ? -1 : 1) * (0.1 + 0.25 * hash(h + 3)) * Math.min(1, len * (s1 - s0) / 1.5);
+    out.push({ kind: 'split', pts: strand(s0, s1, off, h), half: half * (0.65 + 0.3 * hash(h + 4)), i: 0.75 + 0.25 * hash(h + 5) });
+  }
+  // parallel streaks
+  const tries = 1 + Math.max(0, runes - 2);
+  for (let j = 0; j < tries; j++) {
+    const h = seed + j * 17.3 + 700;
+    if (hash(h) >= K.k.uKTwin.v * (0.3 + 0.15 * runes)) continue;
+    const s0 = 0.03 + 0.25 * hash(h + 1), s1 = 0.75 + 0.22 * hash(h + 2), off = (hash(h + 3) < 0.5 ? -1 : 1) * (0.15 + 0.3 * hash(h + 4));
+    const sp = strand(s0, s1, off, h);
+    // it runs beside the channel the whole way, not bowed: the offset holds steady between its ends' first and last tenth
+    const flat = sp.map((p, i) => { const s = i / (sp.length - 1), e = (Math.min(1, s / 0.15, (1 - s) / 0.15) - Math.sin(Math.PI * s)) * off; return [p[0] + px * e, p[1], p[2] + pz * e] as V3; });
+    out.push({ kind: 'twin', pts: flat, half: half * (0.55 + 0.3 * hash(h + 5)), i: 0.55 + 0.35 * hash(h + 6) });
+  }
+  // forks, gathered toward the goblin, the longer ones forking again; forks fade before the channel (k²)
+  const forks = Math.round((1 + (runes >= 3 ? 1 : 0) + (runes >= 4 ? 1 : 0)) * K.k.uKBranches.v);
+  for (let j = 0; j < forks; j++) {
+    const h = seed + j * 9.1 + 500, s = 0.45 + 0.45 * hash(seed + j * 4.7), p = at(s);
+    const side = hash(h) < 0.5 ? -1 : 1, turn = side * (0.35 + 0.55 * hash(h + 1)), fl = Math.min(1.4, len * (0.12 + 0.15 * hash(h + 2)));
+    const c = Math.cos(turn), sn = Math.sin(turn), ux = dx / l, uz = dz / l;
+    const q: V3 = [p[0] + (ux * c - uz * sn) * fl, p[1] - fl * (0.15 + 0.3 * hash(h + 3)), p[2] + (ux * sn + uz * c) * fl];
+    const fp = channel(p, q, h, 2 + Math.floor(hash(h + 4) * 2), 0.18 * K.k.uKJag.v);
+    out.push({ kind: 'fork', pts: fp, half: half * 0.5, i: 0.6, squared: true, taper: true });
+    if (runes >= 2 && fl > 0.6 && fp.length > 2) {
+      const m0 = fp[1], t2 = turn - side * (0.6 + 0.4 * hash(h + 6)), f2 = fl * 0.5, c2 = Math.cos(t2), s2 = Math.sin(t2);
+      const q2: V3 = [m0[0] + (ux * c2 - uz * s2) * f2, m0[1] - f2 * 0.3, m0[2] + (ux * s2 + uz * c2) * f2];
+      out.push({ kind: 'fork', pts: channel(m0, q2, h + 13, 2, 0.2 * K.k.uKJag.v), half: half * 0.25, i: 0.45, squared: true });
+    }
+  }
+  const tendrils = n >= 3 ? Math.round((n - 1) * K.k.uKTendrils.v) : 0;
+  for (let j = 0; j < tendrils; j++) {   // tendrils to the floor
+    const i = 1 + Math.floor((pts.length - 2) * hash(seed + j * 6.3 + 50)), p = pts[i], h = seed + j * 13.7 + 50;
+    const q: V3 = [p[0] + (hash(h) - 0.5) * 1.6, heightAt(p[0], p[2]) + 0.02, p[2] + (hash(h + 1) - 0.5) * 1.6];
+    out.push({ kind: 'tendril', pts: jt(p, q, h, 0.28), half: half * 0.35, i: 0.7 });
+  }
+  return out;
+}
+
+/** A chain hop's one plain link (as LightningFx.link() draws it), thinner and dimmer down the chain. */
+export function linkStrands(a: V3, b: V3, n: number, seed: number, down: number): Strand[] {
+  const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
+  return [{ kind: 'main', pts: channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, i: 1.1 * f }];
+}
+
 const VERT = /* glsl */ `
 ${K.glsl}
 in vec3 aA, aB; in vec2 aC, aS;
@@ -337,6 +451,7 @@ export class LightningFx {
   private recs: Rec[] = [];
   private bolts = new BoltBatch();
   private scorch: GroundDecal[] = [];
+  private carried = new Map<number, ArcLook>();
 
   constructor() {
     this.group.add(this.bolts.mesh);
@@ -348,28 +463,34 @@ export class LightningFx {
   }
 
   /** After each sim step: its Lightning events become records. */
+  /** Draw held arcs carrying element `el` (an EL id) with `look` instead of leaving them to the stand-ins. */
+  carry(el: number, look: ArcLook): void { this.carried.set(el, look); this.group.add(look.group); }
+
   afterStep(w: World): void {
     const tick = w.clock[0];
-    let n = 1, shape = '', hop = 0, link = 0;
+    let n = 1, carry = 0, shape = '', hop = 0, link = 0;
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
         const onlyL = nl > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.lightning - 1);
-        if (sp.shape === 'discharge') this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: nl, seed: tick });
-        else if (sp.shape === 'self' && onlyL) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick });
+        if (sp.shape === 'discharge') this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: nl, seed: tick, look: EL.lightning, carry: 0 });
+        else if (sp.shape === 'self' && onlyL) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
       }
     }
     for (const e of w.events) {
-      if (e.kind !== 'zap' || (e.look ?? EL.lightning) !== EL.lightning) continue;
+      if (e.kind !== 'zap') continue;
+      const look = e.look ?? EL.lightning;
+      if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
       const sp = seat ? specOf(w, e.who) : null;
       if (sp?.heal) continue;
-      if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); shape = sp.shape; }
+      if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
+      if (look !== EL.lightning && shape !== 'arc') continue;   // only the held arc has a carried look so far
       const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
-      if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13 }); continue; }
+      if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
-      this.add({ tick, kind, x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      this.add({ tick, kind, x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs = this.recs.filter((r) => (tick - r.tick) / 60 < Math.max(L.scorch * 3, L.shock) + 0.1);   // the scorch's life knob goes to ×3
   }
@@ -380,7 +501,7 @@ export class LightningFx {
   }
 
   rewind(tick: number): void { this.recs = this.recs.filter((r) => r.tick <= tick); }
-  reset(): void { this.recs = []; for (const s of this.scorch) s.mesh.visible = false; this.bolts.begin(); this.bolts.end(); }
+  reset(): void { this.recs = []; for (const s of this.scorch) s.mesh.visible = false; this.bolts.begin(); this.bolts.end(); for (const c of this.carried.values()) c.reset(); }
 
   /** Each frame at effect time t (s): bolts, sparks, flashes, Stunned on bodies, scorch. */
   update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {
@@ -388,6 +509,7 @@ export class LightningFx {
     const rate = K.k.uKRate.v, fade = K.k.uKFade.v, snapFade = K.k.uKSnapFade.v, stunRate = K.k.uKStun.v, stunFade = K.k.uKStunFade.v;
     const scorchLife = L.scorch * KS.k.uKLife.v;
     B.begin();
+    for (const c of this.carried.values()) c.begin(t, lights);
     ((B.mesh.material as THREE.ShaderMaterial).uniforms.uHazeT as THREE.IUniform<number>).value = t;   // the haze texture drifts on the effect clock (frozen frames and rollback draw it the same)
     let sc = 0;
     for (const r of this.recs) {
@@ -404,6 +526,20 @@ export class LightningFx {
           const sp = K.k.uKSpot.v, j = (o: number): number => (hash(seed + o) - 0.5) * sp, s1 = r.fromStaff ? 1 : 0;
           return [[a[0] + j(1) * 0.16 * s1, a[1] + j(2) * 0.16 * s1, a[2] + j(3) * 0.16 * s1], [b[0] + j(4) * 0.5 * s1, b[1] + j(5) * 0.7 * s1, b[2] + j(6) * 0.5 * s1]];
         };
+        const C = this.carried.get(r.look);
+        if (C && r.kind === 'chan') {
+          // a carried look: Lightning's beat and ends, the look's bolt and what it leaves
+          const hopAt = (seed: number, k: number, age: number): ArcHop => {
+            const [a1, b1] = ends(seed), down = r.link ?? 0;
+            let s: Strand[] | null = null;
+            const strands = (): Strand[] => (s ??= r.fromStaff ? boltStrands(a1, b1, r.n, seed, true, this.heightAt) : linkStrands(a1, b1, r.n, seed, down || 1));
+            return { a: a1, b: b1, n: r.n, carry: r.carry, seed, k, age, fromStaff: r.fromStaff, link: down, strands };
+          };
+          const later = this.recs.some((q) => q.kind === 'chan' && q.seed === r.seed && q.look === r.look && q.tick > r.tick && t >= firstBorn(q.tick / 60, rate));
+          if (!later) volley(t, t0, t0 + L.hop, rate, fade, (born, n, k) => C.bolt(hopAt(r.seed * 1.7 + n * 7.31, k, t - born)), true);
+          volley(t, t0, t0 + L.hop, rate, C.trailLife, (born, n) => C.trail(hopAt(r.seed * 1.7 + n * 7.31, fadeOf(t - born, fade), t - born)));
+          continue;
+        }
         const hazeLife = K.k.uKHazeLife.v;
         const one = (seed: number, k: number): void => {
           const [a1, b1] = ends(seed);
@@ -498,6 +634,7 @@ export class LightningFx {
     }
     for (let i = sc; i < this.scorch.length; i++) this.scorch[i].mesh.visible = false;
     B.end();
+    for (const c of this.carried.values()) c.end();
   }
 
   /**
@@ -513,62 +650,14 @@ export class LightningFx {
    * is braided. Its shape is its seed's alone: it never moves.
    */
   private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
-    const B = this.bolts, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
-    const half = 0.035 + 0.012 * Math.min(n - 1, 4);   // a little wider with runes; the splits and streaks carry the rest
+    const B = this.bolts, imp = K.k.uKImpact.v;
     // the strike: brighter and wider while at full strength, then the afterimage at its own width
-    const strike = k >= 1 ? 1 + 0.6 * K.k.uKImpact.v : 1;
-    B.line(pts, half * (k >= 1 ? 1 + 0.4 * K.k.uKImpact.v : 1), 1.1 * k * strike);
-    if (!held) return;   // a snapped bolt (the fork, Discharge) is one clean hit per target
-    const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, px = -dz / l, pz = dx / l, runes = Math.min(n, 4);
-    const at = (s: number): V3 => {   // the channel's point a share s along it
-      const f = s * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i, p = pts[i], q = pts[i + 1];
-      return [p[0] + (q[0] - p[0]) * r, p[1] + (q[1] - p[1]) * r, p[2] + (q[2] - p[2]) * r];
-    };
-    // a strand from share s0 to s1 of the channel, bowed `off` u to one side in the middle (its own kinks on top)
-    const strand = (s0: number, s1: number, off: number, h: number): V3[] => {
-      const A = at(s0), Bp = at(s1), sl = Math.hypot(Bp[0] - A[0], Bp[1] - A[1], Bp[2] - A[2]);
-      const sp = channel(A, Bp, h, Math.max(3, segsFor(sl, 3, 10)), 0.1 * K.k.uKJag.v);
-      return sp.map((p, i) => { const e = Math.sin(Math.PI * i / (sp.length - 1)) * off; return [p[0] + px * e, p[1], p[2] + pz * e] as V3; });
-    };
-    // splits
-    const pSplit = K.k.uKSplit.v * (0.45 + 0.15 * runes);
-    const splits = hash(seed + 31) < pSplit ? (hash(seed + 32) < pSplit * 0.35 * (runes - 1) ? 2 : 1) : 0;
-    for (let j = 0; j < splits; j++) {
-      const h = seed + j * 21.7 + 300, s0 = 0.08 + 0.55 * hash(h), s1 = Math.min(0.95, s0 + 0.15 + 0.35 * hash(h + 1));
-      const off = (hash(h + 2) < 0.5 ? -1 : 1) * (0.1 + 0.25 * hash(h + 3)) * Math.min(1, len * (s1 - s0) / 1.5);
-      B.line(strand(s0, s1, off, h), half * (0.65 + 0.3 * hash(h + 4)), (0.75 + 0.25 * hash(h + 5)) * k);
-    }
-    // parallel streaks
-    const tries = 1 + Math.max(0, runes - 2);
-    for (let j = 0; j < tries; j++) {
-      const h = seed + j * 17.3 + 700;
-      if (hash(h) >= K.k.uKTwin.v * (0.3 + 0.15 * runes)) continue;
-      const s0 = 0.03 + 0.25 * hash(h + 1), s1 = 0.75 + 0.22 * hash(h + 2), off = (hash(h + 3) < 0.5 ? -1 : 1) * (0.15 + 0.3 * hash(h + 4));
-      const sp = strand(s0, s1, off, h);
-      // it runs beside the channel the whole way, not bowed: the offset holds steady between its ends' first and last tenth
-      const flat = sp.map((p, i) => { const s = i / (sp.length - 1), e = (Math.min(1, s / 0.15, (1 - s) / 0.15) - Math.sin(Math.PI * s)) * off; return [p[0] + px * e, p[1], p[2] + pz * e] as V3; });
-      B.line(flat, half * (0.55 + 0.3 * hash(h + 5)), (0.55 + 0.35 * hash(h + 6)) * k);
-    }
-    // forks, gathered toward the goblin, the longer ones forking again
-    const forks = Math.round((1 + (runes >= 3 ? 1 : 0) + (runes >= 4 ? 1 : 0)) * K.k.uKBranches.v);
-    for (let j = 0; j < forks; j++) {
-      const h = seed + j * 9.1 + 500, s = 0.45 + 0.45 * hash(seed + j * 4.7), p = at(s);
-      const side = hash(h) < 0.5 ? -1 : 1, turn = side * (0.35 + 0.55 * hash(h + 1)), fl = Math.min(1.4, len * (0.12 + 0.15 * hash(h + 2)));
-      const c = Math.cos(turn), sn = Math.sin(turn), ux = dx / l, uz = dz / l;
-      const q: V3 = [p[0] + (ux * c - uz * sn) * fl, p[1] - fl * (0.15 + 0.3 * hash(h + 3)), p[2] + (ux * sn + uz * c) * fl];
-      const fp = channel(p, q, h, 2 + Math.floor(hash(h + 4) * 2), 0.18 * K.k.uKJag.v);
-      for (let m = 0; m < fp.length - 1; m++) B.seg(fp[m], fp[m + 1], half * 0.5 * (1 - m / (fp.length - 1)) + 0.004, 0.6 * k * k);   // forks fade before the channel
-      if (runes >= 2 && fl > 0.6 && fp.length > 2) {
-        const m0 = fp[1], t2 = turn - side * (0.6 + 0.4 * hash(h + 6)), f2 = fl * 0.5, c2 = Math.cos(t2), s2 = Math.sin(t2);
-        const q2: V3 = [m0[0] + (ux * c2 - uz * s2) * f2, m0[1] - f2 * 0.3, m0[2] + (ux * s2 + uz * c2) * f2];
-        B.line(channel(m0, q2, h + 13, 2, 0.2 * K.k.uKJag.v), half * 0.25, 0.45 * k * k);
-      }
-    }
-    const tendrils = n >= 3 ? Math.round((n - 1) * K.k.uKTendrils.v) : 0;
-    for (let j = 0; j < tendrils; j++) {   // tendrils to the floor
-      const i = 1 + Math.floor((pts.length - 2) * hash(seed + j * 6.3 + 50)), p = pts[i], h = seed + j * 13.7 + 50;
-      const q: V3 = [p[0] + (hash(h) - 0.5) * 1.6, this.heightAt(p[0], p[2]) + 0.02, p[2] + (hash(h + 1) - 0.5) * 1.6];
-      B.line(jt(p, q, h, 0.28), half * 0.35, 0.7 * k);
+    const strike = k >= 1 ? 1 + 0.6 * imp : 1;
+    for (const s of boltStrands(a, b, n, seed, held, this.heightAt)) {
+      if (s.kind === 'main') { B.line(s.pts, s.half * (k >= 1 ? 1 + 0.4 * imp : 1), s.i * k * strike); continue; }
+      const ik = s.squared ? k * k : k;
+      if (s.taper) for (let m = 0; m < s.pts.length - 1; m++) B.seg(s.pts[m], s.pts[m + 1], s.half * (1 - m / (s.pts.length - 1)) + 0.004, s.i * ik);
+      else B.line(s.pts, s.half, s.i * ik);
     }
   }
 
@@ -602,8 +691,8 @@ export class LightningFx {
    */
   private link(a: V3, b: V3, n: number, seed: number, k: number, down: number): void {
     // thinner and dimmer the further down the chain, a small impact star on each body it reaches
-    const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
-    this.bolts.line(channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, 1.1 * k * f);
+    const f = Math.pow(0.7, Math.max(0, down - 1));
+    for (const s of linkStrands(a, b, n, seed, down)) this.bolts.line(s.pts, s.half, s.i * k);
     this.bolts.dot(surface(b, a), 0.08, 1.5 * k * Math.sqrt(f));   // a crisp white spark where it meets the body
   }
 
@@ -635,5 +724,5 @@ export class LightningFx {
     if (s.mesh.userData.at !== key) { s.mesh.userData.at = key; s.cover({ x0: x - r * 1.25, z0: y - r * 1.25, x1: x + r * 1.25, z1: y + r * 1.25 }); }
   }
 
-  dispose(): void { this.bolts.dispose(); for (const s of this.scorch) { s.mesh.geometry.dispose(); s.material.dispose(); } }
+  dispose(): void { this.bolts.dispose(); for (const s of this.scorch) { s.mesh.geometry.dispose(); s.material.dispose(); } for (const c of this.carried.values()) c.dispose(); }
 }

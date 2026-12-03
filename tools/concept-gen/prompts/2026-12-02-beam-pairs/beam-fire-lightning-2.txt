@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as beam-fire-lightning-2.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right. The first shows our approved Fire beam: a held jet of fire from the staff to the goblin, a white-hot core with bright pulses racing along it, torn orange-to-dark-red flames streaming off its sides. The second shows our approved Lightning beam: a straight white rail in a tapering violet haze of ionised air, hair-thin veins and filaments struck as still flashes, short forks. The third is our current first try at a beam carrying both: the Fire beam with thin violet lightning bolts hopping along the outside of the flame and forking to the floor.
+
+The art director liked the direction of the third ("arcs traveling along the flame, maybe arcing to the floor and air") but it needs polish, and one rule: the balance between the two elements should roughly match the runes in the spell. With two Fire runes and one Lightning, about a third of what you see should be Lightning. With an even split, one element may dominate a little, but the other must be nearly as present.
+
+Lightning in this game: white cores in a pale lavender glow, charged air a deeper violet, veined haze. Bolts never move once fired: they flash and fade, and new ones strike elsewhere. Fire in this game: saturated orange to deep red flame, near-black soot at the thin edges, white-hot only at the core.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins at the right, one being hit.
+
+Top row, three polished takes on lightning travelling along the fire, all at two Fire to one Lightning (about a third Lightning):
+1. Live wire: bright white-violet bolts crawling along the outside of the flame in short hops, forks leaping to the floor with small strike flashes, and into the air.
+2. Charged flame: the same crawling bolts, plus the flame's outer edge lit with a thin violet haze of charged air where the bolts pass, so the Lightning has some area, not only lines.
+3. Your own idea for lightning travelling along a fire beam and arcing off it.
+
+Bottom row, the take you think works best, at three balances:
+4. Four Fire to one Lightning: mostly fire, a little lightning.
+5. Two Fire to one Lightning: about a third lightning.
+6. Even, one Fire to one Lightning: fire still leads a little, but the lightning is nearly as strong.
+
+Paint with restraint: readable shapes, the elements' own palettes, the pale floor. No text, no labels, no numbers, no UI, no arrows.

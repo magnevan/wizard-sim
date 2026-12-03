@@ -215,7 +215,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         // Earth + Water + Cold: three ice shards launched one after another, fanned a little, much faster than other
         // missiles for their shape. Together they hit iceShardShare x 3 of the rock: the third
         // rune pays like any other. They don't split again where they hit.
-        const sp = SHAPES.iceShardSpeed * (0.6 + 0.4 * charge);
+        const sp = SHAPES.iceShardSpeed;
         for (let q = 0; q < 3; q++) {
           const a = face + (q === 0 ? 0 : q === 1 ? -SHAPES.iceShardFan : SHAPES.iceShardFan), ddx = cosTurns(a), ddy = sinTurns(a);
           const m = spawnMissile(w, src, p, ddx, ddy, 1, (0.5 + 0.5 * charge) * k * SHAPES.iceShardShare, 0, 0, ex.ox, ex.oy);
@@ -230,8 +230,9 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       }
       const m = spawnMissile(w, src, p, dx, dy, 1, (0.5 + 0.5 * charge) * k, 0, 0, ex.ox, ex.oy);
       if (m >= 0) {
-        const sp = SHAPES.missileSpeed * (0.6 + 0.4 * charge);
+        const sp = SHAPES.rockSpeed;
         w.missiles.vx[m] = dx * sp; w.missiles.vy[m] = dy * sp;
+        w.missiles.life[m] = T(SHAPES.rockRange / sp);
         w.missiles.r[m] = 0.22 + 0.08 * n;
         w.missiles.pierce[m] = charge >= 1 ? 1 : 0;
       }
@@ -752,15 +753,15 @@ export function tickMissiles(w: World): void {
         m.lastHit[j] = i;
         // The spear's javelin pins what it hits and frosts the ground there.
         if (m.flags[j] & PF.pin) { b.root[i] = Math.max(b.root[i], T(ARMS.pin)); floorDisc(w, m.x[j], m.y[j], ARMS.frostRadius, EL.cold); }
-        if (p.mod === 'burst') disc(w, p, m.owner[j], m.x[j], m.y[j], SHAPES.burstRadius, 0.4 * m.scale[j], i);
+        if (p.mod === 'burst' && !splashes(w, j)) disc(w, p, m.owner[j], m.x[j], m.y[j], SHAPES.burstRadius, 0.4 * m.scale[j], i);
         if (p.mod === 'chain') { const n2 = nearest(w, b.x[i], b.y[i], SHAPES.arcJump, [i, m.owner[j]], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * m.scale[j]); }
         if (!m.pierce[j]) dead = true;
       }
     }
     if (dead) {
       m.alive[j] = 0;
-      // Cold's shape change: a puff of frost wherever it ends, chilling what's near (ice shards need Water: fireSpell)
-      if (p.mod === 'shatter' && m.type[j] !== 2) frostPuff(w, j);
+      // a carried rock splashes what it carries wherever it ends (Cold's frost puff, Arcane's burst and the rest)
+      if (splashes(w, j)) splash(w, j, p);
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: m.owner[j], x: m.x[j], y: m.y[j], look: m.look[j] });
     }
   }
@@ -901,15 +902,60 @@ function withCoat(w: World, p: Payload, k: number): Payload {
 }
 
 /** A missile's frost puff: its Cold alone, over a small disc, at a third of its strength (more Cold, a wider puff). */
-function frostPuff(w: World, j: number): void {
-  const m = w.missiles, cold = m.els[j * N_EL + EL.cold - 1];
-  if (!cold) return;
+/** The runes besides Earth that missile j carries: its splash grows with them. */
+export function carriedRunes(w: World, j: number): number {
+  const m = w.missiles;
+  let n = 0;
+  for (let e = 0; e < N_EL; e++) if (e !== EL.earth - 1) n += m.els[j * N_EL + e];
+  return n;
+}
+
+/** Whether missile j is an Earth rock carrying an element, which splashes where it ends (not a heal-stone, not the Ice volley's shards). */
+export function splashes(w: World, j: number): boolean {
+  const m = w.missiles;
+  return m.type[j] === 1 && !(m.flags[j] & (PF.heal | PF.freeze)) && m.els[j * N_EL + EL.earth - 1] > 0 && carriedRunes(w, j) > 0;
+}
+
+/**
+ * Missile j's splash rings, u: [the impact (the full hit), the reduced ring, the status-only ring], each its outer radius,
+ * grown by the charge (the hit's scale). The impact is centred where it ended, the outer two splashAhead of their radius on.
+ */
+export function splashRings(w: World, j: number): [number, number, number] {
+  const m = w.missiles, S = SHAPES;
+  const f = Math.max(0.4, Math.min(1.6, S.splashCharge0 + S.splashChargeK * m.scale[j]));
+  const earth = m.els[j * N_EL + EL.earth - 1], c = carriedRunes(w, j);
+  const r1 = (S.splashCore + S.splashCoreEarth * earth) * f;
+  const r2 = r1 + (S.splashMid + S.splashMidRune * c) * f;
+  return [r1, r2, r2 + S.splashOuterRune * c * f];
+}
+
+/** The outer radius of missile j's splash, u (splashRings' last). */
+export function splashRadius(w: World, j: number): number { return splashRings(w, j)[2]; }
+
+/**
+ * A carried rock's splash where it ends, in three rings (splashRings): the full hit at the impact, then what it carries
+ * (no Earth, so no weight or knockdown) at splashPower of the hit's damage and status, then the status alone. The outer two
+ * wash on along the flight (a cloud sitting on the impact would break its momentum). Water keeps its push. The body it
+ * struck has had its hit.
+ */
+function splash(w: World, j: number, p: Payload): void {
+  const m = w.missiles, b = w.bodies, src = m.owner[j];
   const counts = new Uint8Array(N_EL);
-  counts[EL.cold - 1] = cold;
-  const p: Payload = { counts, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.cold, formN: 1 };
-  // it carries on the way the missile was going (a cloud sitting on the impact would break its momentum)
-  const sp = len(m.vx[j], m.vy[j]) || 1, R = SHAPES.frostPuff + 0.3 * (cold - 1), ahead = R * 0.5;
-  disc(w, p, m.owner[j], m.x[j] + (m.vx[j] / sp) * ahead, m.y[j] + (m.vy[j] / sp) * ahead, R, m.scale[j] / 3, -1);
+  counts.set(p.counts.subarray(p.at * N_EL, p.at * N_EL + N_EL));
+  counts[EL.earth - 1] = 0;
+  const q: Payload = { ...p, counts, at: 0, mod: p.mod === 'push' ? 'push' : null };
+  const [r1, r2, r3] = splashRings(w, j);
+  const sp = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp, x0 = m.x[j], y0 = m.y[j];
+  const a2 = r2 * SHAPES.splashAhead, a3 = r3 * SHAPES.splashAhead;
+  setHitKind(HIT_KIND.burst);
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i) || i === m.lastHit[j] || i === src) continue;
+    const dx = b.x[i] - x0, dy = b.y[i] - y0, d = len(dx, dy), br = b.r[i];
+    const nx = d > 1e-6 ? dx / d : ux, ny = d > 1e-6 ? dy / d : uy;
+    if (d <= r1 + br) { hit(w, i, p, hitOpts(p, src, m.scale[j], nx, ny)); continue; }
+    if (len(b.x[i] - (x0 + ux * a2), b.y[i] - (y0 + uy * a2)) <= r2 + br) { hit(w, i, q, hitOpts(q, src, SHAPES.splashPower * m.scale[j], nx, ny)); continue; }
+    if (len(b.x[i] - (x0 + ux * a3), b.y[i] - (y0 + uy * a3)) <= r3 + br) hit(w, i, q, { ...hitOpts(q, src, SHAPES.splashPower * m.scale[j], nx, ny), noDamage: true });
+  }
 }
 
 export function spawnZone(w: World, type: number, src: number, p: Payload, x: number, y: number, r: number, life: number, timer: number): number {

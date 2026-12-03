@@ -1,0 +1,24 @@
+Generate one image with your image generation tool, then save it as missile-water-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Earth rock: a held-then-released missile. A toon-shaded low-poly boulder with a dark rim flies dead straight at about staff height, tumbling, a short dust wake hanging where it passed; on a hit, grit and chips spray off and dust settles.
+2. Our approved Water spray: liquid, not gas. One continuous translucent sheet with a dense deep-teal middle, white foam and beads torn off its edges, a darker wet floor. Never purple, never glowing.
+3. Our approved Steam spray, for comparison only (not used here).
+
+This spell is the MUD BALL: Earth's missile carrying Water. The rule in this game: the carried element sets the look and the carrier gives the shape. So it must read first as WATER, in the SHAPE and FLIGHT of the rock: one compact projectile flying dead straight and fast. Earth lends more here than in other mixes (the name is mud ball), but it should still read as a heavy wet slug of water, never a brown rock. More runes make it bigger.
+
+What it does: it shoves back whatever it hits and soaks it. The splash on a hit is thrown ON in the direction the ball was flying, keeping its momentum, and the goblin is shoved back with it. Water's own rule: it ends where the water ends, drops fall and the floor darkens where it landed and dries from the edge.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the mud ball in flight, halfway to the goblins:
+1. A water slug: a wobbling translucent blob of deep teal water with a foamy leading face, streaming drops and a thin spray behind it.
+2. Muddy water: a churning ball of murky water with silt swirling inside it, slinging wet clods and drops behind it that spatter the floor.
+3. Your own idea for water in the shape of a heavy thrown missile.
+
+Bottom row, the look you think works best:
+4. The charge: the ball gathering at the tip of the staff while the wizard holds, before the throw.
+5. The hit: it bursts on a goblin, the splash thrown on past it, the goblin shoved back and drenched.
+6. The aftermath, half a second later: drops falling, and what is left on the floor.
+
+Paint with restraint: readable shapes, Water's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

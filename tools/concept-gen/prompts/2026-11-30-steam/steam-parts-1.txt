@@ -1,0 +1,23 @@
+Generate one image with your image generation tool, then save it as steam-parts-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard casting a spray at green goblins; the spray is only a placeholder shape. The second is the concept sheet we used for Water, for the painting style: chunky, toon-shaded, readable.
+
+We are designing the Scalding spray: Water and Fire cast together, a held stream of scalding steam from the wizard's hands, long and narrow like a raindrop lying on its side. Hot steam is buoyant: it billows and curls upward and thins into wisps that rise and drift away. Its whites are warm (cream, pale peach) with cooler grey shadows. It must look clearly different from cold frost mist, which sinks and is blue-white.
+
+Draw a visual-effects artist's breakdown sheet, two parts.
+
+Top half, on a plain near-black background, the building blocks of the effect, each one alone in a row, left to right:
+1. One steam puff's whole life as a strip of eight small frames: born small, dense and bright white, swelling and rolling as it rises, breaking up from the inside into ragged wisps, thinning to nothing.
+2. A thin rising wisp of steam, curling as it goes up.
+3. Scalding droplets: a few boiling water drops, each trailing a tiny puff of vapour.
+4. The scalding core at the hands: a small, bright, slightly orange heat glow with boiling droplets flashing to vapour.
+5. Heat shimmer: a patch of air with a wavy distortion, shown over a simple checker so the warping can be seen.
+6. Condensation on stone: a darkened damp patch of paving, beaded with tiny drops.
+
+Bottom half: a storyboard strip of four panels of the same spray, the game camera (46 degrees down), the pale paving floor, the small red wizard at the left (about 1.6 metres tall) and two green goblins at the right:
+A. Start: the first burst leaves the hands, short and dense.
+B. Running: the full stream, narrow at the hands and billowing outward and upward to a round end about 5 metres out; the goblins in it flinch, wisps of steam coming off them.
+C. End: the wizard lets go; the stream stops at the hands at once while the last steam drifts on, rising.
+D. Aftermath, about two seconds later: thin wisps still rising and fading, a damp, darkened patch on the paving where the steam lay, the goblins still steaming faintly.
+
+Paint with restraint: flat, readable shapes, few of them, warm whites and cool grey shadows. No text, no labels, no numbers, no UI, no arrows.

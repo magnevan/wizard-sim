@@ -8,6 +8,9 @@
  * - **Charge:** the ball growing and churning at the staff (ChargeRec).
  * - **Impact:** the ball's mass washes ON the way it flew (a body, the floor at max range, or a body a charged ball goes
  *   through), never a round stamp; then smoke and embers carried on, gone in about 1.5 s (no scorch: see aftermath()).
+ *   The splash (MissileRec.rings, the sim's three zones) is drawn as ONE blast, not three rings: dense and white-hot on
+ *   the end, thinning outward through the reduced zone into a thin sheet of heat, licks and embers that die about the
+ *   outer ring's edge, so its visible reach is the sim's (knob `rings` draws the zones for checking).
  *
  * By `mode` (the structure, knob `3d.missile.fire.mode`):
  * 0. a ray-marched burning gas volume (Fire's gas, as fire-wave.ts and beam-fire.ts) shaped as a comet head and a
@@ -36,6 +39,7 @@ const K = knobUniforms('3d.missile.fire', {
   uKTail: [1, { min: 0.3, max: 2.5, help: 'the tail\'s length' }],
   uKWash: [1, { min: 0.3, max: 2.5, help: 'how far the impact washes on the way the ball flew' }],
   uKLight: [1, { min: 0, max: 3, help: 'the warm light of the ball and its hit' }],
+  uKRings: [0, { min: 0, max: 1, step: 1, help: 'debug: draw the sim\'s three splash rings on the floor after the hit' }],
 });
 
 const G = 9.8;
@@ -63,7 +67,8 @@ ${NOISE}
 uniform vec3 uP, uDir, uSide, uLo, uHi;
 uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
 // uImp: s since it ended (-1 in flight); uChg: the charge 0..1 (-1 not charging); uWash: how far the hit washes on (u)
-uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uWash, uSalt, uFlown, uSmokeK, uSpl;
+// uSpl: the reduced ring's radius (the gas splash, centred 0.3 of it on); uR1: the impact ring's (the blast core, on the end)
+uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uWash, uSalt, uFlown, uSmokeK, uSpl, uR1, uR3;
 // the head's half-lengths against its radius: in front, behind, across (stretched in flight, squashed at launch and hit)
 uniform vec3 uHS;
 // bursts where a charged ball went through a body: (u along the frame, z across, s since, 1 if set)
@@ -78,8 +83,8 @@ vec3 gasRamp(float h) {
   if (h < 0.7) return mix(c2, c3, (h - 0.45) / 0.25);
   return mix(c3, c4, (h - 0.7) / 0.3);
 }
-// where the head's mass is (frame units) at impact time i: carried on the way it flew, slowing
-vec3 headC(float i) { return vec3(uWash * (1.0 - exp(-i / 0.16)), 0.25 * i * i, 0.0); }
+// where the head's mass is (frame units) at impact time i: the blast core stays on the end, pushed on only a little
+vec3 headC(float i) { return vec3(0.4 * max(uR1, 0.3 * uSpl) * (1.0 - exp(-i / 0.08)), 0.25 * i * i, 0.0); }
 float burst(vec3 l, vec4 T, float R) {
   if (T.w < 0.5 || T.z > 0.6) return -3.0;
   float s = T.z;
@@ -87,26 +92,42 @@ float burst(vec3 l, vec4 T, float R) {
   float Rb = R * (0.7 + 2.2 * min(s, 0.3));
   return (1.0 - length((l - c) / vec3(Rb * 1.6, Rb, Rb * 1.25))) * 1.2 - 2.6 * smoothstep(0.1, 0.5, s);
 }
-// the splash (the sim's disc: radius uSpl, centred half of it on along the line): fire laid low over the whole disc behind
+// the splash's reduced ring (radius uSpl, centred 0.3 of it on along the line): fire laid low over the whole disc behind
 // a front that runs on from the end to its far edge, its leading edge a taller jet, the whole gone to soot by 0.75 s
-float gSpl = 0.0, gF = 0.0;
+float gSpl = 0.0, gF = 0.0, gRr = 9.0;
 float splashB(vec3 l, float yF) {
   if (uImp < 0.0 || uSpl <= 0.0) return -3.0;
   float i = uImp, Rs = uSpl;
-  float rr = length(vec2(l.x - 0.5 * Rs, l.z)) / Rs;
-  gF = Rs * (-0.4 + 2.0 * (1.0 - exp(-i / 0.09)));
+  float rr = length(vec2(l.x - 0.3 * Rs, l.z)) / Rs;
+  gF = Rs * (-0.5 + 1.9 * (1.0 - exp(-i / 0.09)));
   // the front is an arc, its middle (on the line) leading
   float zq = l.z / Rs, dx = l.x - gF + 0.45 * Rs * zq * zq;
   float laid = smoothstep(0.25 * Rs, -0.2 * Rs, dx);
   float crest = exp(-dx * dx / (0.06 * Rs * Rs)) * (1.0 - smoothstep(0.12, 0.4, i));
   float H = (0.28 + 0.1 * Rs) + (0.4 + 0.12 * Rs) * crest;
-  // a steep edge just inside the disc, so with the noise's tearing the fire's edge lies on the disc's
-  return (1.0 - max(rr, yF / H)) * 3.0 + 0.3 * crest + 0.5 * clamp(l.x / Rs, -0.5, 1.0) - 0.4 - 3.0 * (1.0 - laid) - 2.6 * smoothstep(0.2, 0.62, i);
+  gRr = rr;
+  // densest on the end, thinning smoothly outward into the outer ring's heat (no edge of its own: one blast, its only
+  // edge the outer ring's)
+  return min((1.0 - rr) * 1.3, (1.0 - yF / H) * 3.0) + 0.3 * crest + 0.5 * clamp(l.x / Rs, -0.5, 1.0) - 0.4 - 3.0 * (1.0 - laid) - 2.6 * smoothstep(0.2, 0.62, i);
+}
+// the outer ring (radius uR3, centred 0.3 of it on; Burning only): a thin, low sheet of heat racing out behind a front
+// faster than the reduced ring's, stopping hard on the ring's edge, gone by half a second
+float gOut = 0.0;
+float outerB(vec3 l, float yF) {
+  if (uImp < 0.0 || uR3 <= uSpl + 0.05) return -3.0;
+  float i = uImp, R3 = uR3;
+  float rr = length(vec2(l.x - 0.3 * R3, l.z)) / R3;
+  // the front runs out from the end all round (it reaches the near edge as the far one), its middle leading a little
+  float ang = atan(l.z, l.x), reach = 1.0 - exp(-i / 0.08);
+  float rE = length(l.xz), far = 0.3 * R3 * cos(ang) + sqrt(max(0.0, R3 * R3 - 0.09 * R3 * R3 * sin(ang) * sin(ang)));
+  float laid = smoothstep(0.08, -0.05, rE / max(far, 0.01) - reach * 1.05);
+  // thinning outward to the edge, where the noise tears it ragged about the ring
+  return min(min((1.0 - rr) * 9.0, 0.3 + 0.8 * (1.0 - rr)), (1.0 - yF / (0.18 + 0.03 * R3)) * 1.2) * 0.75 - 0.05 - 3.0 * (1.0 - laid) - 2.5 * smoothstep(0.3, 0.65, i);
 }
 // density (0..) and heat (0 hottest .. 1 out) at l (the ball's frame: x along its flight from the head, y up, z across)
 float gSoot = 0.0;
 vec2 gas(vec3 l, vec3 w) {
-  gSoot = 0.0; gSpl = 0.0;
+  gSoot = 0.0; gSpl = 0.0; gOut = 0.0; gRr = 9.0;
   float R = uR, base, s = 0.0, imp = max(uImp, 0.0), hit = step(0.0, uImp), tear;
   vec3 np;
   if (uChg >= 0.0) {
@@ -118,11 +139,12 @@ vec2 gas(vec3 l, vec3 w) {
     np = q * (3.2 / max(Rc, 0.2)) * 0.6 + vec3(0.0, 0.0, uClock * 1.5);
     tear = 1.4;
   } else {
-    // the head: a ball, blunt in front, the mass carried on and spread on the hit
-    float k = smoothstep(0.035, 0.14, imp) * hit;
-    float Ri = R * (1.0 + 1.7 * min(imp, 0.35));
-    vec3 hl = (l - headC(imp)) / vec3(Ri * mix(l.x > 0.0 ? uHS.x : uHS.y, 2.4, k), Ri * mix(uHS.z, 0.85, k), Ri * mix(uHS.z, 1.3, k));
-    float head = (1.0 - length(hl)) * 1.05 - 2.6 * smoothstep(0.14, 0.6, imp);
+    // the head: a ball, blunt in front; on the hit it blasts out over the impact ring and a little past (a dense mass of
+    // fire, white-hot at first, bigger with the splash), swelling as it burns out
+    float k = smoothstep(0.0, 0.05, imp) * hit;
+    float Ri = mix(R, max(max(uR1, R), 0.3 * uSpl), k) * (1.0 + 1.2 * min(imp, 0.3));
+    vec3 hl = (l - headC(imp)) / vec3(Ri * mix(l.x > 0.0 ? uHS.x : uHS.y, 1.15, k), Ri * mix(uHS.z, 0.75, k), Ri * mix(uHS.z, 1.05, k));
+    float head = (1.0 - length(hl)) * mix(1.05, 1.5, k) - 2.8 * smoothstep(0.2, 0.5, imp);
     // the tail: as wide as the head where it leaves it, tapering to nothing, wearing away once the ball has hit
     s = clamp(-l.x / max(uTail, 0.05), 0.0, 1.0);
     float rt = R * (1.05 * pow(1.0 - s, 1.2) + 0.03);
@@ -131,8 +153,10 @@ vec2 gas(vec3 l, vec3 w) {
     float ss = -l.x / max(uTail, 0.05);
     float smoke = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / (R * (0.3 + 0.25 * ss))) * 0.55 - 2.5 * (1.0 - smoothstep(0.5, 0.95, ss)) - 2.5 * smoothstep(1.2, 1.7, ss) - 3.0 * step(uFlown, -l.x) - 3.0 * smoothstep(0.0, 0.5, imp) - 4.0 * (1.0 - uSmokeK);
     base = max(max(head, tail), max(burst(l, uT0, R), burst(l, uT1, R)));
-    float spl = splashB(l, w.y - uFloorY);
-    if (spl > base) { base = spl; gSpl = 1.0; }
+    // the splash: the body and the outer reach met softly (a smooth max); gOut 0 in the body .. 1 out in the reach
+    float spl = splashB(l, w.y - uFloorY), outr = outerB(l, w.y - uFloorY);
+    float sb = max(spl, outr) + 0.12 * exp(-abs(spl - outr) * 8.0);
+    if (sb > base) { base = sb; gSpl = 1.0; gOut = max(smoothstep(0.55, 1.15, gRr), smoothstep(-0.15, 0.15, outr - spl)); }
     gSoot = smoothstep(-0.1, 0.15, smoke - base);
     base = max(base, smoke);
     // the noise is fixed in the world (the head churns through it, the tail tears where the ball passed), turning slowly
@@ -151,10 +175,13 @@ vec2 gas(vec3 l, vec3 w) {
   float n = fbm3(np * 1.4);
   float d = base + (n - 0.5) * tear;
   if (d <= 0.0) return vec2(0.0, 1.0);
-  float heat = 1.0 - 0.85 * clamp(d * 1.6, 0.0, 1.0) + (uChg >= 0.0 ? 0.1 : 0.0) + 0.55 * s + 1.1 * smoothstep(0.08, 0.55, imp) + 1.2 * gSoot;
+  float heat = 1.0 - 0.85 * clamp(d * 1.6, 0.0, 1.0) + (uChg >= 0.0 ? 0.1 : 0.0) + 0.55 * s + 1.1 * smoothstep(0.1, 0.4, imp) + 1.2 * gSoot;
   // the splash: hottest at its running front, cooling behind it and with time to a smear of soot
   // (kept off the near-black end of the ramp until it dies, so its thin edges never read as a brown fringe)
-  if (gSpl > 0.5) heat = min(1.0 - 0.85 * clamp(d * 1.6, 0.0, 1.0) + 0.6 * smoothstep(0.05, 0.6, imp) + 0.35 * clamp((gF - l.x) / (1.6 * uSpl), 0.0, 1.0), 0.5 + 0.25 * smoothstep(0.3, 0.6, imp));
+  if (gSpl > 0.5) {
+    float hb = min(1.0 - 0.85 * clamp(d * 1.6, 0.0, 1.0) + 0.6 * smoothstep(0.05, 0.6, imp) + 0.35 * clamp((gF - l.x) / (1.6 * uSpl), 0.0, 1.0), 0.5 + 0.25 * smoothstep(0.3, 0.6, imp));
+    heat = mix(hb, 0.32 + 0.3 * smoothstep(0.05, 0.45, imp) + 0.15 * (1.0 - clamp(d * 3.0, 0.0, 1.0)), gOut);
+  }
   // the gas peaks at orange: the white-hot is the heart's own glow, so it stays saturated on pale sand
   return vec2(d, max(heat, 0.2));
 }
@@ -174,7 +201,9 @@ void main() {
   vec3 colr = vec3(0.0); float acc = 0.0, glow = 0.0;
   float imp = max(uImp, 0.0);
   vec3 hc = uChg >= 0.0 ? vec3(0.0) : headC(imp);
-  float coreR = uR * (uChg >= 0.0 ? 0.2 + 0.15 * uChg : 0.32), coreK = uChg >= 0.0 ? 0.6 + 0.4 * uChg : exp(-imp / 0.07);
+  // on the hit the white-hot heart flashes out over the impact ring and is gone in a tenth of a second
+  float coreR = uChg >= 0.0 ? uR * (0.2 + 0.15 * uChg) : mix(uR * 0.32, max(uR1, uR) * 0.6, smoothstep(0.0, 0.04, imp));
+  float coreK = uChg >= 0.0 ? 0.6 + 0.4 * uChg : exp(-imp / 0.06);
   for (int i = 0; i < ${STEPS}; i++) {
     vec3 l = lo + ld * t, w = ro + rd * t;
     if (w.y > uFloorY) {
@@ -184,7 +213,8 @@ void main() {
       vec2 g = gas(l, w);
       if (g.x > 0.0) {
         // (smoke is thin: it darkens the sand, never blocks it)
-        float a = 1.0 - exp(-g.x * mix(mix(14.0, 5.0, gSpl), 4.0, gSoot) * dt);
+        // (the outer ring's heat is thinnest: the sand shows through it)
+        float a = 1.0 - exp(-g.x * mix(mix(mix(14.0, 8.0, gSpl), 3.5, gOut), 4.0, gSoot) * dt);
         vec3 em = gasRamp(g.y) * smoothstep(0.1, 0.45, g.x);
         colr += (1.0 - acc) * a * em;
         acc += (1.0 - acc) * a;
@@ -207,7 +237,7 @@ class GasBall {
     uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uSide: { value: new THREE.Vector3(0, 0, 1) },
     uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorY: { value: 0 }, uWash: { value: 1 }, uSalt: { value: 0 }, uFlown: { value: 0 }, uSmokeK: { value: 1 },
-    uSpl: { value: 0 }, uHS: { value: new THREE.Vector3(1, 1, 1) },
+    uSpl: { value: 0 }, uR1: { value: 0.5 }, uR3: { value: 0 }, uHS: { value: new THREE.Vector3(1, 1, 1) },
     uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() }, uSeed: { value: 0 },
   };
   constructor() {
@@ -396,6 +426,15 @@ interface Ball {
   /** s since it left; s it flew (to the end, or now); s since it ended (-1 in flight). */
   tau: number; fl: number; imp: number;
   head: V3; end: V3; tail: number;
+  /** The splash's rings (outer radii, u): the impact on the end; the reduced and the element-only centred 0.3 of their own on. */
+  rg: [number, number, number];
+}
+
+/** Rock r's three splash rings (the sim's, MissileRec.rings), or rings made from its outer radius if the record has none. */
+export function ringsOf(r: MissileRec): [number, number, number] {
+  if (r.rings && r.rings[2] > 0) return r.rings;
+  const o = r.splash > 0 ? r.splash : 1.4 + 0.3 * Math.max(0, r.n - 2);
+  return [Math.min(0.5, 0.4 * o), 0.7 * o, o];
 }
 
 export class Fireball implements MissileLook {
@@ -432,20 +471,23 @@ export class Fireball implements MissileLook {
       const head = this.at(r, fl);
       // the classic tail, long (every rock flies at the sim's one speed, so its length is set here, not by the speed)
       const tail = Math.min(sp * fl, (2.0 + 1.0 * n) * K.k.uKTail.v);
-      const b: Ball = { r, n, R, sp, dir, side, tau, fl, imp, head, end: head, tail };
-      if (imp >= 0) this.hits.push({ t: r.end, n, ux: dir[0], uz: dir[2] });
+      const rg = ringsOf(r);
+      const b: Ball = { r, n, R, sp, dir, side, tau, fl, imp, head, end: head, tail, rg };
+      if (imp >= 0) this.hits.push({ t: r.end, n: rg[2], ux: dir[0], uz: dir[2] });
       if (mode === 0) { if (vi < MAX_VOL) this.gasBall(this.vols[vi++], b, td); this.flightSparks(b, 0.9); }
       else if (mode === 1) this.sheetBall(b, true);
       else if (mode === 3) { if (vi < MAX_VOL) this.gasBall(this.vols[vi++], b, td); this.sheetBall(b, false); }
       else this.strandBall(b, td);
       if (imp >= 0) this.aftermath(b, mode);
+      if (imp >= 0 && K.k.uKRings.v > 0.5) this.ringLines(b);
       // warm light riding with the ball, and a flash on the hit
       const Lk = K.k.uKLight.v;
       if (imp < 0) lights?.add(head[0], head[1], head[2], 0xff7a2a, (2 + 3 * n) * Lk, 3 + 0.9 * n);
       else if (imp < 0.8) {
-        // over the splash's disc
-        const Rs = this.splashR(r), f = add(head, dir, 0.5 * Rs * K.k.uKWash.v);
-        lights?.add(f[0], f[1], f[2], 0xff9a40, (14 + 6 * n) * Math.exp(-imp / 0.2) * Lk, Rs + 2.5 + 0.5 * n);
+        // the blast's white flash on the impact ring, then the warm light of the splash over the outer ring
+        const [r1, r2, r3] = rg, f = add(head, dir, 0.3 * r2);
+        if (imp < 0.3) lights?.add(head[0], head[1], head[2], 0xffd08a, (10 + 14 * r1) * Math.exp(-imp / 0.06) * Lk, r1 + 2);
+        lights?.add(f[0], f[1], f[2], 0xff9a40, (6 + 3 * r3) * Math.exp(-imp / 0.25) * Lk, r3 + 1.5);
       }
     }
     for (const c of charges) {
@@ -458,8 +500,17 @@ export class Fireball implements MissileLook {
     this.B.end();
   }
 
-  /** The radius of rock r's splash (the sim's, from every carried rune), or the sim's rule from its runes if unset. */
-  private splashR(r: MissileRec): number { return r.splash > 0 ? r.splash : 1.4 + 0.3 * Math.max(0, r.n - 2); }
+  /** Debug (knob rings): the sim's three rings as lines on the floor, white, orange, red. */
+  private ringLines(b: Ball): void {
+    const { r, head, dir } = b, fy = this.heightAt(head[0], head[2]) + 0.04;
+    b.rg.forEach((rad, i) => {
+      const c = add(head, dir, i === 0 ? 0 : 0.3 * rad), M = 64;
+      for (let s = 0; s < M; s++) {
+        const a0 = (s / M) * 6.2832, a1 = ((s + 1) / M) * 6.2832;
+        this.B.seg(L_SPARK, [c[0] + Math.cos(a0) * rad, fy, c[2] + Math.sin(a0) * rad], [c[0] + Math.cos(a1) * rad, fy, c[2] + Math.sin(a1) * rad], 0.07, 1, r.seed + i * 100 + s, P.spark, 0, 0, 0);
+      }
+    });
+  }
 
   // ---- mode 0 ----
 
@@ -467,8 +518,8 @@ export class Fireball implements MissileLook {
   private gasBall(v: GasBall, b: Ball, td: number, tailK = 1): void {
     const u = v.u, { R, imp, head, dir, side, r } = b;
     u.uSmokeK.value = tailK < 1 ? 0 : 1;
-    const Rs = this.splashR(r) * K.k.uKWash.v, wash = 1.1 * Rs;
-    u.uSpl.value = Rs;
+    const [r1, Rs, r3] = b.rg, wash = 0.8 * Rs * K.k.uKWash.v;
+    u.uSpl.value = Rs; u.uR1.value = r1; u.uR3.value = r3;
     // squash and stretch (front, back, across against the radius): squashed as it leaves the charge, drawn out in flight,
     // flattened against what it hits for the moment before it breaks
     if (imp >= 0) u.uHS.value.set(0.55, 0.85, 1.3);
@@ -489,10 +540,12 @@ export class Fireball implements MissileLook {
       lox = Math.min(lox, ua - R * 2);
     }
     const hit = imp >= 0;
-    if (hit) lox = Math.min(lox, -0.6 * Rs - R);
-    const zw = hit ? Math.max(R * 3.6, Rs * 1.15) : R * 2.2;
+    // on the hit the box holds every ring (until the outer ring's heat is gone)
+    const Ro = imp < 0.6 ? Math.max(Rs, r3) : Rs;
+    if (hit) lox = Math.min(lox, -0.75 * Ro - R, -1.2 * r1 - R);
+    const zw = hit ? Math.max(R * 3.6, Ro * 1.06, r1 * 1.3) : R * 2.2;
     u.uLo.value.set(lox, fy - head[1], -zw);
-    u.uHi.value.set(hit ? Math.max(wash + R * 4.5, 2.3 * Rs + R) : R * 2.0, R * 2.2 + (hit ? 0.8 : 0), zw);
+    u.uHi.value.set(hit ? Math.max(1.4 * Ro + R, 1.6 * r1 + R) : R * 2.0, R * 2.2 + (hit ? 0.8 + r1 : 0), zw);
     v.mesh.visible = imp < 1.1;
   }
 
@@ -569,35 +622,71 @@ export class Fireball implements MissileLook {
   }
 
   /**
-   * Mode 3's hit: a jet of long torn flame streaks carried on from the ball's last stretch of flight over the whole of
-   * the sim's splash disc (radius Rs, centred half of it on), each running on to its own spot in the disc, low, and
-   * burning out; so the fire washes on and covers what the splash caught.
+   * Mode 3's hit around the gas head's blast: long torn flame streaks thrown from the end out over the splash, crowded
+   * forward and near the end, fewer, thinner and fainter further out (one blast thinning outward, never steps at the
+   * sim's inner rings), each running on to its own spot, low, and burning out; then the element's reach (reach()), which
+   * draws the outer ring's edge.
    */
   private splashSheets(b: Ball): void {
-    const { r, n, R, dir, side, imp, head } = b, Rs = this.splashR(r) * K.k.uKWash.v;
+    const { r, R, dir, imp, head } = b, [r1, Rs, r3] = b.rg;
     const fy = this.heightAt(head[0], head[2]);
-    const m = 16 + 8 * n;
+    const m = Math.round(6 + 3 * Rs + 1.5 * r3);
     for (let j = 0; j < m; j++) {
       const sd = r.seed * 0.71 + j * 13.1, t = imp - hash(sd) * 0.1, life = 0.4 + 0.3 * hash(sd + 1);
       if (t < 0 || t > life) continue;
       const q = t / life;
-      // its spot in the disc's forward part (a wedge opening from the end to the far edge, as wide as the disc there),
-      // and where it starts: at the end; so the streaks shoot on, the brightest out front
-      const f = Math.pow(hash(sd + 3), 0.7), ua = (0.25 + 1.2 * f) * Rs;
-      const half0 = Math.sqrt(Math.max(0, Rs * Rs - (ua - 0.5 * Rs) * (ua - 0.5 * Rs)));
-      const za = (hash(sd + 2) - 0.5) * 2 * Math.min(half0, (0.3 + 0.8 * f) * Rs) * 0.9;
-      const tgt: V3 = [head[0] + dir[0] * ua + side[0] * za, fy + 0.15 + 0.35 * hash(sd + 5), head[2] + dir[2] * ua + side[2] * za];
+      // its spot: a direction crowded forward, and a share of the way to the outer edge, crowded near the end
+      const u0 = hash(sd + 3) * 2 - 1, { ud, far } = this.ringRay(b, Math.sign(u0) * Math.pow(Math.abs(u0), 1.4), r3);
+      const f = 0.12 + 0.8 * Math.pow(hash(sd + 2), 1.3), out = f * far, fo = smooth(0.35, 0.95, f);
+      const tgt: V3 = [head[0] + ud[0] * out, fy + 0.15 + 0.35 * hash(sd + 5) * (1 - fo), head[2] + ud[2] * out];
       const src: V3 = add(head, dir, -0.15 * Rs * hash(sd + 4));
       const dx = tgt[0] - src[0], dy = tgt[1] - src[1], dz = tgt[2] - src[2], dl = Math.hypot(dx, dy, dz) || 1;
       const vd: V3 = [dx / dl, dy / dl, dz / dl];
       // still running on slowly once there
-      const e = 1 - Math.exp(-t / 0.1), p = add(add(src, vd, dl * e), dir, 0.8 * t);
-      const len = Math.min(R * (1.4 + 1.0 * hash(sd + 6)), 0.9 * dl * e + R * 0.3) * (1 - 0.5 * q), half = R * (0.45 * (1 - q) + 0.1);
-      this.B.seg(L_FLAME, add(p, vd, R * 0.2), add(p, vd, -len), half, 1 - smooth(0.5, 0.85, q), sd, P.sheet, q, 0.15 + 0.75 * q, 0);
+      // (never past the outer edge: the far ones don't drift)
+      const e = 1 - Math.exp(-t / 0.1), p = add(add(src, vd, dl * e), dir, 0.5 * t * (1 - fo));
+      // drawn out along their run (speed streaks, not petals)
+      const len = Math.min(R * (2.2 + 1.6 * hash(sd + 6)), 0.6 * dl * e + R * 0.3) * (1 - 0.5 * q), half = R * (0.36 * (1 - q) + 0.08) * (1 - 0.5 * fo);
+      this.B.seg(L_FLAME, add(p, vd, R * 0.2), add(p, vd, -len), half, (1 - smooth(0.5, 0.85, q)) * (1 - 0.45 * fo), sd, P.sheet, q, 0.15 + 0.75 * q + 0.15 * fo, 0);
     }
-    if (imp < 0.3) {
-      const g = add(head, dir, 0.5 * Rs * (1 - Math.exp(-imp / 0.08)));
-      this.B.seg(L_GLOW, g, g, R * (1.6 + 2 * imp), 0.35 * Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.3, 0.2);
+    // the blast's flash over the impact ring
+    if (imp < 0.25) {
+      const g = add(head, dir, 0.3 * r1 * (1 - Math.exp(-imp / 0.08)));
+      this.B.seg(L_GLOW, g, g, Math.max(R * 1.6, r1 * 1.5) * (1 + 1.5 * imp), 0.6 * Math.exp(-imp / 0.07), r.seed, P.glow, 0, 0.1, 0.25);
+    }
+    this.reach(b, r3, fy);
+  }
+
+  /** The direction `phi` off the flight (round the end, crowded forward: u in -1..1), and how far the outer ring is that way. */
+  private ringRay(b: Ball, u: number, r3: number): { ud: V3; far: number } {
+    const { dir, side } = b, phi = Math.sign(u) * Math.pow(Math.abs(u), 1.5) * Math.PI, c = Math.cos(phi), s = Math.sin(phi);
+    const a = 0.3 * r3;
+    return { ud: [dir[0] * c + side[0] * s, 0, dir[2] * c + side[2] * s], far: a * c + Math.sqrt(Math.max(0, r3 * r3 - a * a * s * s)) };
+  }
+
+  /**
+   * The element's reach (Burning, no damage) out to the outer ring: thin, quick licks of flame racing out low from the
+   * blast's core all round (crowded forward, as the ring is centred on), each dying at its own distance between just
+   * inside and just past the ring's edge, so the edge is soft and ragged but centred on the ring.
+   */
+  private reach(b: Ball, r3: number, fy: number): void {
+    const { r, R, imp, head } = b;
+    if (r3 <= 0.05 || imp > 1.0) return;
+    const m = Math.round(8 + 7 * r3), h0 = head[1];
+    for (let j = 0; j < m; j++) {
+      const sd = r.seed * 0.53 + j * 11.7, { ud, far: f0 } = this.ringRay(b, hash(sd) * 2 - 1, r3);
+      const far = f0 * (0.88 + 0.16 * hash(sd + 4));
+      const t = imp - 0.03 * hash(sd + 1);
+      if (t < 0) continue;
+      // races out (faster the further it goes), reaching its end in 0.12 to 0.3 s, thinning and dying as it gets there
+      const tArr = 0.1 + 0.025 * far + 0.06 * hash(sd + 2), e = 1 - Math.pow(1 - Math.min(1, t / tArr), 2);
+      const life = tArr + 0.1;
+      if (t >= life) continue;
+      const d0 = 0.7 * b.rg[0], d = d0 + (far - d0) * e, y = fy + 0.1 + (h0 - fy - 0.1) * Math.exp(-t / 0.04);
+      const p: V3 = [head[0] + ud[0] * d, y, head[2] + ud[2] * d];
+      const len = Math.min(0.5 * (d - d0) + 0.15, 1.6) * (1 - 0.5 * smooth(0.7, 1, e));
+      const q = t / life;
+      this.B.seg(L_FLAME, add(p, ud, R * 0.08), add(p, ud, -len), (R * 0.1 + 0.03 + 0.03 * hash(sd + 3)) * (1 - 0.5 * e), 0.9 * (1 - smooth(0.55, 1, q)), sd, P.sheet, q, 0.3 + 0.4 * q, 0);
     }
   }
 
@@ -709,8 +798,9 @@ export class Fireball implements MissileLook {
   /** After the hit, every mode: embers thrown on, smoke carried on (modes 1 and 2; the gas of modes 0 and 3 smokes itself). */
   private aftermath(b: Ball, mode: number): void {
     const { r, n, R, dir, side, imp, head } = b, wash = (1.0 + 0.2 * n) * K.k.uKWash.v;
+    if (mode === 3) { this.embers(b); return; }
     // embers: thrown on the way it flew, arcing down, some bouncing, cooling
-    const m = mode === 3 ? 8 + 3 * n : 16 + 6 * n;
+    const m = 16 + 6 * n;
     for (let j = 0; j < m; j++) {
       const sd = r.seed * 0.63 + j * 7.9, t = imp - hash(sd) * 0.08, life = 0.5 + 0.6 * hash(sd + 1);
       if (t < 0 || t > life) continue;
@@ -744,6 +834,31 @@ export class Fireball implements MissileLook {
     // no scorch: the hook can't tell a body hit from the end of the range, and on the end of the range a scorch read as a
     // ground stamp; the body's own Burning is the residue
     void L_FLOOR;
+  }
+
+  /**
+   * Mode 3's embers: thrown low from the end over the outer ring (most past the reduced ring, none past the outer
+   * edge), landing and glowing on the floor as they cool: the element's reach, scattered.
+   */
+  private embers(b: Ball): void {
+    const { r, imp, head } = b, [, r2, r3] = b.rg, fy = this.heightAt(head[0], head[2]) + 0.03;
+    const m = Math.round(8 + 8 * r3);
+    for (let j = 0; j < m; j++) {
+      const sd = r.seed * 0.63 + j * 7.9, t = imp - 0.04 * hash(sd);
+      const tf = 0.14 + 0.16 * hash(sd + 1), life = tf + 0.35 + 0.5 * hash(sd + 2);
+      if (t < 0 || t > life) continue;
+      const { ud, far } = this.ringRay(b, hash(sd + 3) * 2 - 1, r3);
+      const inner = Math.min(0.9, (0.5 * r2) / Math.max(far, 0.01));
+      // half of them land in a ragged band about the edge (just inside to just past it), the rest inside
+      const dist = far * (hash(sd + 7) < 0.5 ? 0.86 + 0.17 * hash(sd + 4) : inner + (0.86 - inner) * Math.sqrt(hash(sd + 4))), peak = 0.25 + 0.45 * hash(sd + 5);
+      const pos = (s: number): V3 => {
+        const k = Math.min(1, s / tf);
+        return [head[0] + ud[0] * dist * k, fy + (head[1] - fy) * (1 - k) + 4 * peak * k * (1 - k), head[2] + ud[2] * dist * k];
+      };
+      const q = t / life;
+      if (t < tf) this.B.seg(L_SPARK, pos(Math.max(0, t - 0.035)), pos(t), 0.04 + 0.02 * hash(sd + 6), 1, sd, P.spark, q, 0.32, 0);
+      else { const p = pos(tf); this.B.seg(L_SPARK, p, p, 0.05 + 0.02 * hash(sd + 6), 1 - smooth(0.5, 1, q), sd, P.spark, q, 0.25 + 0.6 * q, 0); }
+    }
   }
 
   /** Modes 1 and 2 charging: the ball growing at the staff, churning. */
@@ -788,8 +903,9 @@ export class Fireball implements MissileLook {
     this.jolt.set(0, 0, 0);
     for (const h of this.hits) {
       const s = t - h.t;
-      if (s < 0 || s > 0.3 || h.n < 3) continue;
-      const a = 0.025 * (h.n - 2) * Math.exp(-s / 0.07) * Math.cos(s * 70);
+      // (n: the outer ring's radius; a quick small throw doesn't shake)
+      if (s < 0 || s > 0.3 || h.n < 2) continue;
+      const a = Math.min(0.07, 0.016 * (h.n - 1.6)) * Math.exp(-s / 0.07) * Math.cos(s * 70);
       this.jolt.x += h.ux * a; this.jolt.z += h.uz * a;
     }
     return this.jolt;

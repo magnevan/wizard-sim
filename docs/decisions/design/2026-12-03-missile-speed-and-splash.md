@@ -25,3 +25,5 @@ So the splash is three rings, each times a charge factor (0.2 + 0.8 x the hit's 
 - **Element only:** 0.6 u a carried rune further: the status without damage (`HitOpts.noDamage`).
 
 The outer two sit 0.3 of their radius on along the flight, so it washes on. Earth + four Fire fully charged: 0.75, 2.75 and 5.15 u (the single disc was 2.3 u). All numbers are `SHAPES.splash*` in `game/packages/sim/src/config.ts`, Claude's picks to tune in play.
+
+The rings are rules, not drawing. The user: "When I say 3 rings btw, I don't mean that there should be 3 rings visually. The transition doesn't have to be clearly visible, I'm talking about from a spell effect perspective. But we would need some visual that can illustrate the outer border". So the look is one blast that thins smoothly from the impact, with a readable edge at the outer ring.

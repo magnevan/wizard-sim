@@ -8,8 +8,9 @@
  *   ball passed and sinks (never rises).
  * - **Charge:** a small snowball forming at the staff, powder drawn in to it (ChargeRec).
  * - **Impact:** the ball breaks into chunks of packed snow thrown on the way it flew, and the frost puff rolls ON along
- *   the flight line, sinking and spreading low over the sim's disc (effects.ts frostPuff: radius SHAPES.frostPuff +
- *   0.3 an extra Cold rune, centred half its radius ahead of where the flight ended), then thins over about a second.
+ *   the flight line, sinking and spreading low over the sim's splash disc (MissileRec.splash, effects.ts splash: radius
+ *   SHAPES.splashRadius + splashPerRune a carried rune past the first, centred half its radius ahead of where the flight
+ *   ended), then thins over about two seconds.
  *   The bodies' Chilled is drawn by body-frost.ts.
  *
  * By `mode` (the structure, knob `3d.missile.frost.mode`):
@@ -44,7 +45,7 @@ const K = knobUniforms('3d.missile.frost', {
 });
 
 const G = 9.8;
-/** The sim's frost puff (config.ts SHAPES.frostPuff) and its growth per extra Cold rune (effects.ts frostPuff). */
+/** The splash's radius when a record has none (config.ts SHAPES.splashRadius) and its growth per extra Cold rune. */
 const PUFF_R = 1.4, PUFF_PER = 0.3;
 /** Volumes (modes 0 and 1): one per ball in flight, ending or charging. */
 const MAX_VOL = 8;
@@ -89,35 +90,28 @@ void puffAt(float i, out vec3 c, out vec3 rad) {
   c = vec3(uWash * uRp * 0.55 * e2, mix(0.0, uFloorL + 0.1, e1), 0.0);
   rad = vec3(mix(uR * 1.2, uRp, e2), mix(uR * 1.15, 0.5 + 0.06 * uRp, e1), mix(uR * 1.2, uRp * 0.88, e2));
 }
-// the front's reach ahead of the break at impact time i (u): fast, then slowing, to the disc's far edge
-float frontAt(float i) { return uRp * 1.8 * uWash * (1.0 - exp(-i / 0.22)) + 0.3 * i; }
-// mode 3's puff: a wall of powder rolling on down the line from the break (a blast wave in a snowy landscape, a
-// crescent across the flight, billowing, leaning forward, sinking as it slows), and a low haze laid behind it over the
-// disc, thinning; a burst of powder at the break for its first moments
+// the front's place along the line at impact time i (u from the break): from just behind the break, fast, then slowing,
+// to the far edge of the sim's disc (centred half its radius on, so its far edge is 1.5 radii on)
+float frontAt(float i) { return uRp * (-0.5 + 2.1 * uWash * (1.0 - exp(-i / 0.15))) + 0.12 * i; }
+// mode 3's puff: ONE low wash of powder over the sim's whole disc, laid down behind a front that rolls on along the line
+// from the break (a blast wave in a snowy landscape); the front is the wash's own leading edge, billowing taller while
+// it runs and settling into it, so it never parts from the haze behind; it all thins over two seconds. A burst of
+// powder at the break for its first moments.
 float frontB(vec3 l) {
   float i = uImp, yF = l.y - uFloorL;
-  float c0 = -0.45 * uRp, Rf = frontAt(i) - c0;
-  vec2 o = vec2(l.x - c0, l.z);
-  float rr = length(o);
-  // across: no wider than the disc
-  float across = 1.0 - smoothstep(0.65, 1.0, abs(l.z) / (uRp * 0.95));
-  float H = mix(0.6 + 0.08 * uRp, 0.28, smoothstep(0.1, 0.7, i));
-  // the wall leans forward: its top is further on than its foot
-  float lean = 0.35 * clamp(yF / H, 0.0, 1.0);
-  float w = 0.35 + 0.35 * smoothstep(0.0, 0.8, i) + 0.06 * uRp;
-  // only its forward arc (a crescent across the line, never a ring round the break)
-  float arc = smoothstep(0.1, 0.5, o.x / max(rr, 1e-3));
-  float wall = (1.0 - abs(rr - Rf - lean * (1.0 - smoothstep(0.2, 0.8, i))) / w - yF / H) * 1.3 - 3.0 * (1.0 - arc);
-  // the haze behind it, low, over the ground it has passed: an oval from just behind the break to the front
-  // long along the line, narrower across: a wash, not a round cloud
-  float front = Rf + c0, ax = max(0.5 * (front + 0.5 * uRp), 0.1);
-  float hq = length(vec2((l.x - (front - ax)) / ax, l.z / (uRp * (0.5 + 0.25 * smoothstep(0.0, 1.2, i)))));
-  // the haze stays: a long low blanket over the disc, thinning over two seconds (the wall has gone by 1.2 s)
-  float haze = (0.75 + 0.04 * uRp - yF / (0.4 + 0.05 * uRp)) - 1.4 * smoothstep(0.25, 1.05, hq) - 3.0 * step(1.05, hq) - 1.6 * smoothstep(0.7, 2.3, i);
-  wall -= 1.8 * smoothstep(0.4, 1.2, i);
-  float d = max(wall, haze) - 3.0 * (1.0 - across);
+  // the disc: radius uRp, centred half of it on along the line
+  float rr = length(vec2(l.x - 0.5 * uRp, l.z)) / uRp;
+  // the front is an arc, its middle (on the line) leading
+  float zq = l.z / uRp, f = frontAt(i), dx = l.x - f + 0.5 * uRp * zq * zq;
+  // laid down behind the front
+  float laid = smoothstep(0.2 * uRp, -0.15 * uRp, dx);
+  // the leading edge billows up while it runs, then sinks into the wash
+  float crest = exp(-dx * dx / (0.08 * uRp * uRp)) * (1.0 - smoothstep(0.25, 0.9, i));
+  float H = (0.32 + 0.07 * uRp) * (1.0 - 0.3 * smoothstep(0.3, 1.5, i)) + (0.18 + 0.05 * uRp) * crest;
+  // a steep edge just inside the disc, so with the noise's tearing the wash's edge lies on the disc's
+  float d = (1.08 - max(rr, yF / H)) * 2.2 + 0.35 * crest - 3.0 * (1.0 - laid) - 2.2 * smoothstep(0.7, 2.3, i);
   // the break: a burst at the ball, carried on and gone in a quarter second
-  vec3 bq = (l - vec3(frontAt(i) * 0.5, -0.5 * smoothstep(0.0, 0.2, i), 0.0)) / vec3(uR * (1.2 + 3.0 * i), uR * (1.1 + 1.0 * i), uR * (1.2 + 2.0 * i));
+  vec3 bq = (l - vec3(max(frontAt(i), 0.0) * 0.5, -0.5 * smoothstep(0.0, 0.2, i), 0.0)) / vec3(uR * (1.2 + 3.0 * i), uR * (1.1 + 1.0 * i), uR * (1.2 + 2.0 * i));
   return max(d, (1.0 - length(bq)) * 1.3 - 3.0 * smoothstep(0.08, 0.28, i));
 }
 float puffB(vec3 l) {
@@ -178,10 +172,10 @@ float snow(vec3 l) {
     float i = max(uImp, 0.0);
     vec3 c, rad; puffAt(i, c, rad);
     // the puff's own rolls move on with it; the trail's stay put
-    float carry = uImp < 0.0 ? 0.0 : uFront > 0.5 ? frontAt(i) * 0.85 : c.x * 0.8;
+    float carry = uImp < 0.0 ? 0.0 : uFront > 0.5 ? (frontAt(i) + 0.5 * uRp) * 0.7 : c.x * 0.8;
     // the front's noise streaked along the line (wash lines); the trail's round
     np = vec3((l.x + uFlown - carry) * (uFront > 0.5 && uImp >= 0.0 ? 0.6 : 1.7), (l.y - uFloorL) * 2.6 + i * 1.3, l.z * 2.6) + uSalt;
-    tear = 1.4 + 1.6 * smoothstep(0.15, 1.1, i);
+    tear = uFront > 0.5 && uImp >= 0.0 ? 1.2 + 0.8 * smoothstep(0.15, 1.1, i) : 1.4 + 1.6 * smoothstep(0.15, 1.1, i);
   }
   vec3 wq = np * 0.5 + vec3(3.1, 7.7, 1.3) + uClock * vec3(0.4, -0.5, 0.3);
   np += (vec3(vnoise3(wq), vnoise3(wq + 4.7), vnoise3(wq + 9.1)) - 0.5) * 1.3;
@@ -249,8 +243,8 @@ void main() {
         float sh = shape(l + SUNL * probe) - shape(l);
         // mode 3's hit: thinner and softer (see-through haze, blue-grey in its body), the edges a long fade
         float fr = uFront * step(0.0, uImp);
-        lv = 0.38 - sh * 3.0 + (l.y - uFloorL) * 0.35 + (gN - 0.5) * 1.6 - 0.1 * fr;
-        float a = (1.0 - exp(-d * mix(5.5, 3.6, fr) * dt)) * smoothstep(0.0, mix(0.25, 0.5, fr), d);
+        lv = 0.38 - sh * 3.0 + (l.y - uFloorL) * 0.35 + (gN - 0.5) * 1.6 - 0.32 * fr;
+        float a = (1.0 - exp(-d * mix(5.5, 3.4, fr) * dt)) * smoothstep(0.0, mix(0.25, 0.55, fr), d);
         colr += (1.0 - acc) * a * snowCol(lv);
         acc += (1.0 - acc) * a;
         if (acc > 0.97) break;
@@ -289,28 +283,37 @@ const SNOW_VERT = /* glsl */ `
 ${HASH}
 ${NOISE}
 uniform float uLump;
-out vec3 vW;
+out vec3 vW, vN, vO;
 void main() {
   vec3 d = normalize(position);
   // packed snow: a few broad lumps, finer clods on them, and a grain of small ones (uneven, never a smooth ball)
   float r = length(position) * (1.0 + uLump * ((vnoise3(d * 2.2 + 3.0) - 0.5) * 0.3 + (vnoise3(d * 5.5 + 9.0) - 0.5) * 0.16 + (vnoise3(d * 12.0 + 4.0) - 0.5) * 0.07));
   vec4 w = modelMatrix * instanceMatrix * vec4(d * r, 1.0);
-  vW = w.xyz;
+  vW = w.xyz; vO = d;
+  vN = normalize(mat3(modelMatrix * instanceMatrix) * d);
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-/** Packed snow: flat facets in three stepped tones (white, pale blue, blue-grey), a dark steel line at the silhouette. */
+/**
+ * Packed snow: soft rounded light (the sphere's own normal, with only a little of the lumps' facets, so it never reads
+ * as cut ice) in three tones blended softly (white, pale blue, blue-grey), a fine packed grain, and a dark steel line at
+ * the silhouette.
+ */
 const SNOW_FRAG = /* glsl */ `
-in vec3 vW;
+${HASH}
+${NOISE}
+in vec3 vW, vN, vO;
 out vec4 fxColor;
 void main() {
-  vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+  vec3 nf = normalize(cross(dFdx(vW), dFdy(vW)));
   vec3 v = normalize(cameraPosition - vW);
-  if (dot(n, v) < 0.0) n = -n;
-  float d = dot(n, normalize(vec3(${SUN.join(', ')})));
-  vec3 c = d > 0.8 ? vec3(1.45, 1.55, 1.68) : d > 0.4 ? vec3(0.62, 0.8, 1.1) : vec3(0.24, 0.37, 0.66);
-  float facing = abs(dot(n, v));
-  c = mix(c, vec3(0.05, 0.1, 0.22), smoothstep(0.5, 0.2, facing) * 0.9);
+  if (dot(nf, v) < 0.0) nf = -nf;
+  vec3 n = normalize(mix(normalize(vN), nf, 0.5));
+  float grain = vnoise3(vO * 9.0) - 0.5;
+  float d = dot(n, normalize(vec3(${SUN.join(', ')}))) + grain * 0.22;
+  vec3 c = mix(vec3(0.27, 0.4, 0.68), mix(vec3(0.66, 0.83, 1.12), vec3(1.42, 1.52, 1.66), smoothstep(0.6, 0.85, d)), smoothstep(0.15, 0.45, d));
+  float facing = abs(dot(normalize(vN), v));
+  c = mix(c, vec3(0.06, 0.11, 0.24), smoothstep(0.42, 0.12, facing) * 0.5);
   fxColor = vec4(c, 1.0);
 }`;
 
@@ -451,7 +454,7 @@ export class FrostBoulder implements MissileLook {
   private chunks: THREE.InstancedMesh;
   private jolt = new THREE.Vector3();
   private hits: { t: number; n: number; ux: number; uz: number }[] = [];
-  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion();
+  private m = new THREE.Matrix4(); private m2 = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion();
   private ax = new THREE.Vector3(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   private nb = 0; private nc = 0;
 
@@ -482,12 +485,13 @@ export class FrostBoulder implements MissileLook {
       if (imp > this.after) continue;
       const sp = Math.hypot(r.vx, r.vz) || 1, dir: V3 = [r.vx / sp, 0, r.vz / sp], side: V3 = [-dir[2], 0, dir[0]];
       const n = r.n, cold = Math.max(1, Math.round(r.share[EL.cold - 1] * n));
-      const R = r.r * K.k.uKSize.v, Rp = PUFF_R + PUFF_PER * (cold - 1);
+      // the sim's splash (every carried rune widens it); the old Cold-only rule if the record has none
+      const R = r.r * K.k.uKSize.v, Rp = r.splash > 0 ? r.splash : PUFF_R + PUFF_PER * (cold - 1);
       const head = this.at(r, fl);
       const tail = Math.min(sp * fl, (1.3 + 0.4 * n) * K.k.uKTrail.v * Math.max(0.7, sp / 16));
       const b: Ball = { r, n, cold, R, Rp, sp, dir, side, tau, fl, imp, head, tail, floor: this.heightAt(head[0], head[2]) };
       if (imp >= 0) this.hits.push({ t: r.end, n, ux: dir[0], uz: dir[2] });
-      if (mode !== 1 && imp < 0) this.ball(b);
+      if (mode !== 1 && imp < 0.034) this.ball(b);
       if (mode >= 2) this.sheets(b, mode === 2);
       // mode 3: the volume draws only the hit's rolling front (the painted puffs are the trail)
       if (mode !== 2 && vi < MAX_VOL) this.snowVol(this.vols[vi++], b, td, mode === 1, mode === 3);
@@ -523,10 +527,30 @@ export class FrostBoulder implements MissileLook {
     im.setMatrixAt(i, this.m);
   }
 
-  /** The snowball in flight: tumbling forward slowly (a turn about every five of its widths). */
+  /**
+   * The snowball in flight: tumbling forward slowly (a turn about every five of its widths), stretched along its flight
+   * (in the world, not with the tumble) to sell its speed; squashed as it leaves the charge, and flattened against what
+   * it hits for the moment before it breaks.
+   */
   private ball(b: Ball): void {
-    const d = b.fl * b.sp;
-    this.place(this.balls, this.nb++, b.head, b.R, -d / (b.R * 5) - (b.r.seed % 10) * 0.6, b.dir, [1, 1, 1], b.r.seed);
+    const d = b.fl * b.sp, i = this.nb++;
+    if (i >= MAX_BALLS) return;
+    this.place(this.balls, i, b.head, b.R, -d / (b.R * 5) - (b.r.seed % 10) * 0.6, b.dir, [1, 1, 1], b.r.seed);
+    let along: number, across: number;
+    if (b.imp >= 0) { along = 0.84; across = 1.1; }
+    else {
+      const k = smooth(0, 0.07, b.tau);
+      along = 0.85 + (1.4 - 0.85) * k; across = 1.1 + (0.88 - 1.1) * k;
+    }
+    // the stretch, applied in the world after the tumble: S = across I + (along - across) dir dirᵀ
+    const [x, , z] = b.dir, s = along - across, M = this.m2;
+    M.set(across + s * x * x, 0, s * x * z, 0, 0, across, 0, 0, s * x * z, 0, across + s * z * z, 0, 0, 0, 0, 1);
+    this.balls.getMatrixAt(i, this.m);
+    const p = this.v.setFromMatrixPosition(this.m).clone();
+    this.m.setPosition(0, 0, 0).premultiply(M).setPosition(p);
+    // flattened against the hit: its centre a little back, so its front stays where it struck
+    if (b.imp >= 0) this.m.setPosition(p.x - b.dir[0] * b.R * 0.2, p.y, p.z - b.dir[2] * b.R * 0.2);
+    this.balls.setMatrixAt(i, this.m);
   }
 
   // ---- modes 0 and 1 ----
@@ -551,8 +575,9 @@ export class FrostBoulder implements MissileLook {
       lox = Math.min(lox, ua - R * 2);
     }
     const hit = imp >= 0;
+    if (hit) lox = Math.min(lox, -Rp * 0.75);
     u.uLo.value.set(lox, b.floor - head[1], -(hit ? Rp * 1.3 : R * 2.4));
-    u.uHi.value.set(hit ? wash * Rp * 2.1 + R : R * 1.6, R * 1.8 + 0.2, hit ? Rp * 1.3 : R * 2.4);
+    u.uHi.value.set(hit ? wash * Rp * 2.5 + R : R * 1.6, R * 1.8 + 0.3, hit ? Rp * 1.3 : R * 2.4);
     // mode 3 draws nothing in it before the hit unless a pierce burst is on
     v.mesh.visible = imp < this.after && (!front || imp >= 0 || r.through.length > 0);
   }
@@ -575,18 +600,22 @@ export class FrostBoulder implements MissileLook {
   private sheets(b: Ball, puff: boolean): void {
     const { r, n, R, Rp, sp, dir, side, tau, fl, imp } = b, up: V3 = [0, 1, 0];
     // shed off the ball: born on it, keeping a tenth of its speed, sinking, as wide as the ball and shrinking
-    const rate = 60 + 12 * n, life = (0.24 + 0.05 * n) * K.k.uKTrail.v;
+    // the classic tail: as wide as the ball where it leaves it, narrowing to nothing, and sinking to the floor behind
+    const rate = 70 + 16 * n, life = (0.38 + 0.09 * n) * K.k.uKTrail.v;
     const k0 = Math.max(0, Math.floor((tau - life) * rate)), k1 = Math.floor(fl * rate);
     for (let k = k0; k <= k1; k++) {
       const ts = k / rate, a = tau - ts;
       if (a < 0 || a > life || ts > fl) continue;
       const q = a / life, sd = r.seed * 0.13 + k * 7.77;
       // shed off the ball's surface, drifting out a little from the line as it slows, sinking, shrinking and thinning
-      const ang = hash(sd) * 6.2832, rad = R * (0.3 + 0.4 * hash(sd + 1)) * (0.6 + 1.2 * q);
+      const ang = hash(sd) * 6.2832, rad = R * (0.25 + 0.35 * hash(sd + 1)) * (0.6 + 0.8 * q);
       let p = this.at(r, ts);
-      p = add(add(add(p, side, Math.cos(ang) * rad), up, Math.sin(ang) * rad * 0.5 - 0.5 * a - 2.0 * a * a), dir, sp * 0.1 * a - R * 0.5);
-      const half = R * (0.95 * Math.pow(1 - q, 1.2) + 0.08) * (0.75 + 0.5 * hash(sd + 2));
-      this.B.seg(add(p, dir, half * 0.3), add(p, dir, -half * 0.8), half, (imp < 0 ? 1 : Math.exp(-imp / 0.3)) * (1 - 0.5 * q), sd, P.sheet, q, 0.3 + 0.4 * q);
+      const fy = this.heightAt(p[0], p[2]) + 0.12 + 0.1 * hash(sd + 3);
+      p = add(add(add(p, side, Math.cos(ang) * rad), up, Math.sin(ang) * rad * 0.4), dir, sp * 0.1 * a - R * 0.5);
+      // sinking: settling toward the floor, faster the older it is
+      p[1] += (fy - p[1]) * (1 - Math.exp(-a / (0.07 + 0.02 * n)));
+      const half = R * (1.25 * Math.pow(1 - q, 3.0) + 0.02) * (0.8 + 0.4 * hash(sd + 2));
+      this.B.seg(add(p, dir, half * 0.3), add(p, dir, -half * 0.8), half, (imp < 0 ? 1 : Math.exp(-imp / 0.3)) * Math.pow(1 - q, 0.6), sd, P.sheet, q * 0.8, 0.3 + 0.5 * q);
     }
     // a charged ball going through a body: a burst of mist carried on past it, sinking (mode 3: the volume's burst)
     for (const h of puff ? r.through : []) {
@@ -671,7 +700,7 @@ export class FrostBoulder implements MissileLook {
     for (let j = 0; j < 8 + 3 * b.cold; j++) {
       const sd = r.seed * 0.47 + j * 6.3, born = 0.1 + 0.4 * hash(sd), life = 0.7 + 0.5 * hash(sd + 1), a = imp - born;
       if (a < 0 || a > life) continue;
-      const ua = (hash(sd + 2) - 0.2) * Rp * 1.4 * K.k.uKWash.v, za = (hash(sd + 3) - 0.5) * Rp * 1.5;
+      const ua = (0.5 + (hash(sd + 2) - 0.5) * 1.5) * Rp * K.k.uKWash.v, za = (hash(sd + 3) - 0.5) * Rp * 1.5;
       const y = floor + (0.4 + 0.9 * hash(sd + 4)) * (1 - a / life) + 0.04;
       const p: V3 = [head[0] + dir[0] * ua + side[0] * za + Math.sin(a * 4 + j) * 0.1, y, head[2] + dir[2] * ua + side[2] * za];
       const tw = hash(sd * 3 + Math.floor(imp * 10));

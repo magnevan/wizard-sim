@@ -1764,4 +1764,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the missiles',
   },
+  {
+    id: 'combo-17',
+    group: 'Combinations',
+    topic: 'Missiles',
+    tab: 'faster + splash',
+    el: 'neutral',
+    date: '2026-12-03',
+    title: 'Fireball and Frost boulder, take 2: faster, longer tails, squash, a splash',
+    lead: 'You on the drafts: “the ball should be faster and the tail should get longer. Maybe the shape of the ball squishes a bit too to convey motion. I think there should be some AOE at the end, probably scaled by the elements added”; then “No speed difference by charge”, and every carried missile splashes. In the sim: every Earth missile flies at 25 u/s whatever the charge (it was 12 on a quick throw, 20 charged), about the same reach; a carried rock splashes what it carries where it ends, on a body or at range, 1.4 u + 0.3 u a carried rune past the first, centred half its radius on along the flight (Cold’s frost puff and Arcane’s burst are now this splash). The looks: longer tails, the ball stretched in flight and squashed on the hit, the impact covering the splash’s real area. Judged by fresh Claude judges; both end at “ok”.',
+    items: [
+      { id: 'fireball', title: 'Fireball', text: 'The tail is 4 u at two runes and 7 u at five, the torn tongues living as long as it is; the gas head squashes out of the charge, draws out in flight and flattens on the hit; the splash is a low layer of burning gas over the sim’s disc behind a front running to its far edge, going to soot by 0.75 s, with streaks thrown on. Five runes now engulf a group and leave them all burning. Open: the judges read the splash as round rather than washing on; the squash is about one frame at this speed, so it barely shows; a few red flecks inside the tail. Clips: 2 and 5 runes on the goblins, then 2 and 5 runes to the end of the range.', vid: ['cb16-fb2-2-hit.mp4', 'cb16-fb2-5-hit.mp4', 'cb16-fb2-2-miss.mp4', 'cb16-fb2-5-miss.mp4'], ask: 'Closer?' },
+      { id: 'frost', title: 'Frost boulder', text: 'A longer trail that tapers and sinks; the ball smoother (packed snow, not faceted ice), stretched about 1.4 times along its flight, squashed on the hit; the wash is the sim’s disc as one low wash behind a running front (no longer two marks on a miss). Open: the wash is a flat opaque white disc where it should be powder and haze (the next change is its material, not its shape); the chunk burst weaker than the draft’s; at five runes on a short throw the trail is still a band from staff to ball. Clips as for the Fireball.', vid: ['cb16-fz2-2-hit.mp4', 'cb16-fz2-5-hit.mp4', 'cb16-fz2-2-miss.mp4', 'cb16-fz2-5-miss.mp4'], ask: 'Closer?' },
+      { id: 'rules', title: 'The speed and the splash in the rules', text: 'One speed for every charge at 25 u/s (my pick between the charged 20 and +50 %; one number, SHAPES.rockSpeed), so charging buys only the hit’s size and the pierce. The splash deals 0.35 of the hit to everything in it but the body struck; Water keeps its push; the Ice volley (Earth with Ice: three shards) doesn’t splash. Decision record: docs/decisions/design/2026-12-03-missile-speed-and-splash.md. Try it in the game for feel.', ask: 'Right speed and size?' },
+    ],
+    general: 'Anything else',
+  },
 ];

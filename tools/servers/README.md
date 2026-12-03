@@ -7,11 +7,11 @@ Run it from `game/` in any worktree with `npm run servers`, or use `node tools/s
 | Key | Action |
 |---|---|
 | up/down, j/k | Select |
-| n | Start a server: worktree, then kind (dev, dev + LAN, preview rebuilt on save, preview), then port |
+| n | Start a server: worktree, then kind (dev, dev + LAN, preview rebuilt on save, preview, VFX Studio), then port |
 | b | Build the selected server's worktree once; a preview server on it serves the new build on the next refresh |
 | x | Kill the selected server and its npm launcher, after asking |
 | X | Kill every idle orphan, after listing them |
-| o | Open in the browser |
+| o | Open in the browser (a studio server opens the VFX Studio page) |
 | a | Also show other local node and python listeners |
 | r | Refresh now |
 | q | Quit. Servers keep running |
@@ -21,6 +21,7 @@ Run it from `game/` in any worktree with `npm run servers`, or use `node tools/s
 - **dev** and **dev + LAN**: Vite's dev server. Every save hot-reloads the open page; LAN also listens on the network.
 - **preview, rebuilt on save** (`fresh` in the table): `fresh.mjs` runs `vite build --watch` and `vite preview` as one process. A save rebuilds `dist/` in about 2 s, and the page shows it when you refresh it; nothing reloads by itself. This is the production build, so it runs at real speed and shows build-only bugs. While a rebuild runs, a refresh can catch a half-written `dist/`; refresh again. The commit shown in bug reports is the one from when the server started.
 - **preview**: `vite preview` on whatever is in `dist/` already. Press `b` to rebuild it.
+- **VFX Studio** (`studio` in the table): `studio.mjs` runs the lab server that `npm run studio` (`game/scripts/fx-sheet.mjs --serve`) starts, a Vite dev server with HMR off, so reload the page after a code change. Unlike `npm run studio` it can serve any worktree on any port. It starts at 5199, the port `fx-sheet.mjs` batch runs use when something answers there; on another port, point a batch at it with `--url`. Studio servers started with `npm run studio` show up too, with worktree `?`, because their command line has no path in it.
 
 ## Reading the table
 

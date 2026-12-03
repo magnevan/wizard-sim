@@ -43,6 +43,8 @@ export class FxStage {
   /** The effects: particle batches and ground decals go here, never in the world scene. */
   readonly scene = new THREE.Scene();
   private rt: THREE.WebGLRenderTarget | null = null;
+  /** MSAA samples on the world's picture (0, 2 or 4; the game's Edge smoothing setting). */
+  samples = 4;
   private out = new OutputPass();
   private warmed = false;
 
@@ -71,9 +73,9 @@ export class FxStage {
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, camera: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }, fxCamera: THREE.Camera = camera): void {
     const pr = renderer.getPixelRatio();
     const size = box ? new THREE.Vector2(Math.round(box.w * pr), Math.round(box.h * pr)) : renderer.getDrawingBufferSize(new THREE.Vector2());
-    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y) {
+    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y || this.rt.samples !== this.samples) {
       this.rt?.dispose();
-      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) });
+      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: new THREE.DepthTexture(size.x, size.y) });
     }
     FX_U.uDepth.value = this.rt.depthTexture; FX_U.uRes.value.copy(size); FX_U.uNear.value = camera.near; FX_U.uFar.value = camera.far;
     const auto = renderer.autoClear;

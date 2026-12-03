@@ -18,6 +18,13 @@ export const FOLIAGE_TIME = { value: 0 };
 /** 1 draws the raw light on each card as grey, 2 its depth in the plant: for tuning the ramp. */
 export const FOLIAGE_DEBUG = { value: 0 };
 
+/**
+ * The share of cards drawn (the Foliage display setting): the rest shrink to nothing in the vertex stage, picked by
+ * their own random phase, and the kept ones grow by density^-1/4, so a thinned bush keeps most of its mass and outline
+ * while drawing fewer, overlapping pixels (its cost is fill).
+ */
+export const FOLIAGE_DENSITY = { value: 1 };
+
 /** Overgrowth groups a scene can hold (lab/overgrowth.ts), and each group's level now (0 cut back, 1 fully grown): what the shaders read. */
 export const OVER_MAX = 32;
 export const OVERGROWTH = { value: new Float32Array(OVER_MAX).fill(1) };
@@ -210,12 +217,12 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
   if (have) return have;
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.fTime = FOLIAGE_TIME; sh.uniforms.fWind = WEATHER.wind; sh.uniforms.fDebug = FOLIAGE_DEBUG; sh.uniforms.fMap = { value: atlasTexture() }; sh.uniforms.fPal = { value: paletteTexture() };
+    sh.uniforms.fTime = FOLIAGE_TIME; sh.uniforms.fDens = FOLIAGE_DENSITY; sh.uniforms.fWind = WEATHER.wind; sh.uniforms.fDebug = FOLIAGE_DEBUG; sh.uniforms.fMap = { value: atlasTexture() }; sh.uniforms.fPal = { value: paletteTexture() };
     if (over) sh.uniforms.uOver = OVERGROWTH;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aCorner; attribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec2 aC;
-        uniform float fTime, fWind; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw;
+        uniform float fTime, fWind, fDens; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw;
         const vec2 FWIND = vec2(0.93, 0.37);   // the wind's heading over the ground (x, z)
         ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}];` : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -232,7 +239,8 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
           transformed.y = max(aRest, transformed.y - oQ * oQ * 2.4);
           transformed.xz += FWIND * oQ * 0.5;
           oK = 1.0 - smoothstep(0.5, 1.0, oQ);
-        }` : ''}`)
+        }` : ''}
+        if (fDens < 0.999) oK *= aB.y * 0.159155 < fDens ? pow(fDens, -0.25) : 0.0;   // thinned (FOLIAGE_DENSITY)`)
       .replace('#include <project_vertex>', `
         vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
         // The wind. One direction for the whole scene; its strength is a field of gusts drifting downwind across the
@@ -294,7 +302,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => (over ? 'foliage-cards-over' : 'foliage-cards-3');
+  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-d' : 'foliage-cards-4');
   return (cardMats[over ? 1 : 0] = m);
 }
 const barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 });

@@ -112,6 +112,20 @@ export class View3D implements GameView {
   private loading = '';
   private spellsLoaded: Promise<void> | null = null;
 
+  /** Draw the 3D picture at this share of the screen's resolution (the canvas stretches it to fit). */
+  setRenderScale(s: number): void {
+    const pr = Math.min(devicePixelRatio, 2) * s;
+    if (this.renderer.getPixelRatio() !== pr) this.renderer.setPixelRatio(pr);
+  }
+
+  /** The sun's shadow map, n texels square (over the same box: smaller is softer). */
+  setShadowSize(n: number): void {
+    const sh = this.sun.shadow;
+    if (sh.mapSize.x === n) return;
+    sh.mapSize.set(n, n);
+    sh.map?.dispose(); sh.map = null;
+  }
+
   resize(screenW: number, screenH: number): void {
     this.renderer.setSize(screenW, screenH, false);
     this.hudCanvas.width = screenW; this.hudCanvas.height = screenH;

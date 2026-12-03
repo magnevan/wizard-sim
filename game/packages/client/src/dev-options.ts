@@ -65,6 +65,11 @@ export const OPTIONS = [
   { key: 'fade', group: 'View', label: '3D fading walls', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: whatever stands between the camera and your wizard gets a dithered hole round it. Off to compare.' },
   { key: 'kitart', group: 'View', label: '3D kit art', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s made models and textures. Off: its greybox placeholders (quick to load).' },
   { key: 'groundbake', group: 'View', label: 'Ground cache', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: the floors\' painted colour (lawn, earth, sand, laid stones) baked into a texture round the camera and read from it, instead of the ground\'s shader running on every pixel (lab/ground-cache.ts). Off to compare: the stamped tufts then lean in the wind again.' },
+  { key: 'scale', group: 'View', label: 'Resolution', kind: 'choice', choices: () => ['1', '0.85', '0.7', '0.5'], help: 'The 3D page: the picture drawn at this share of the screen\'s resolution, stretched to fit (the Esc menu\'s Settings write these display options; view3d/display.ts).' },
+  { key: 'msaa', group: 'View', label: 'Edge smoothing', kind: 'choice', choices: () => ['4', '2', '0'], help: 'The 3D page: MSAA samples on the world\'s picture (default 4).' },
+  { key: 'shadows', group: 'View', label: 'Shadows', kind: 'choice', choices: () => ['high', 'medium', 'low'], help: 'The 3D page: the sun\'s shadow map, 4096, 2048 or 1024 texels square over the same box (default high).' },
+  { key: 'foliage', group: 'View', label: 'Foliage', kind: 'choice', choices: () => ['1', '0.75', '0.5'], help: 'The 3D page: the share of the bushes\' and vines\' leaf cards drawn (lab/foliage.ts FOLIAGE_DENSITY).' },
+  { key: 'fps', group: 'View', label: 'Frame rate counter', kind: 'flag', help: 'The 3D page: frames a second and ms a frame, top right.' },
   { key: 'kitbatch', group: 'View', label: '3D kit batching', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s static pieces drawn in batches, a few hundred draws instead of thousands (view3d/kit-batch.ts). Off to compare.' },
   { key: 'kitall', group: 'View', label: '3D kit: all art', kind: 'flag', help: 'The 3D page: load every kit model and texture at the first load (dev server only), not just what the room uses, to compare.', devOnly: true },
 

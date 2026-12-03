@@ -45,6 +45,7 @@ import { prof } from './profiler';
 import { ProfilePanel } from './profile-panel';
 import { BenchRecorder, downloadBench, runBench, type BenchFile, type BenchOptions } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
+import { LoadingScreen } from './loading-screen';
 
 const start = fromLocation(location.search, location.hash);
 if (start.ally) seedOpt('ally', '1');
@@ -124,20 +125,24 @@ async function boot(): Promise<void> {
   const players = shot ? Math.max(2, shot.wiz.length) : benchMode || ally ? 2 : 1;
   const host = document.getElementById('app')!;
 
-  const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot });
+  const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless });
+  // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
+  const loading = headless ? null : new LoadingScreen();
   prof.attachGl(view.renderer.getContext());
   const display = loadDisplay();
   applyDisplay(view, display);
   const fps = new FpsMeter(host);
   fps.shown = display.fps && !headless;
-  hud.style.display = '';
-  hud.textContent = `loading ${scenario.name}...`;
+  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); loading.step('Fetching the scene and its art', 0.8); }
+  else { hud.style.display = ''; hud.textContent = `loading ${scenario.name}...`; }
   const camOpt = () => { view.camera.viewH = optNum('cam', VIEW_H); };
   camOpt(); onOption('cam', camOpt);
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
   await view.load(hasScene(room) ? room : 'court');
+  // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
+  loading?.step('Preparing the spells', 0.97);
   fadeOpt(); onOption('fade', fadeOpt);
   hud.style.display = 'none';
   if (ally && !headless) view.isLocal = (s) => s !== 1;
@@ -397,9 +402,12 @@ async function boot(): Promise<void> {
     lastFrame = now;
     prof.frameStart(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
+    const busy = view.busy;
+    loading?.frame(now, busy, () => scenario.name);
     prof.begin('sim');
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
+    else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
     else if (report?.open || menu!.pausing) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {

@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as beam-fire-lightning-1.png in the current directory. Reply with just the file name.
+
+Two images are attached, both frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right. The first shows our approved Fire beam: a held jet of fire from the staff to the goblin, a white-hot core with bright pulses racing along it, torn orange-to-dark-red flames streaming off its sides, rising embers. The second shows our approved Lightning beam: a straight white rail inside a tapering violet haze of ionised air, hair-thin veins and filaments re-struck as still flashes, short forks, arcs breaking over the goblin.
+
+This spell carries both: two runes of Fire and one of Lightning on the beam. Fire has more runes, so it must still read first as the Fire beam above. Lightning is the lesser partner: it shocks and stuns what it holds. The question is how the lesser element should show.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins at the right, one being hit.
+
+Top row, the ACCENT: the Fire beam exactly as approved, with a light touch of Lightning added on top, never more than a fifth of what you see:
+1. A few hair-thin violet-white filaments flicking on and off along the fire jet, like static crawling over it.
+2. Lightning only where it lands: the fire beam unchanged until the goblin, where small white-violet arcs crackle over its body and down to the floor, and the goblin stiffens, stunned.
+3. Your own idea for a light accent.
+
+Bottom row, the BLEND: one new material that is both at once, still a fire beam first:
+4. A fire jet whose core is a white-violet lightning rail instead of a white-hot one, the flames round it flickering violet at their roots before burning orange.
+5. Fire that moves like lightning: the flames along the jet break into short jagged, flash-and-fade tongues, still orange and red, struck into place rather than flowing.
+6. Your own idea for a true blend.
+
+Paint with restraint: readable shapes, the elements' own palettes, the pale floor. No text, no labels, no numbers, no UI, no arrows.

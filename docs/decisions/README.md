@@ -26,6 +26,16 @@ Nothing proposed.
 
 - 2026-11-30 · [Decisions are one file each, split into design and code by who decides](design/2026-11-30-decision-records-split-by-owner.md)
 
+### Spell grammar and elements
+
+- 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
+- 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
+
+### Visuals and deaths
+
+- 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
+- 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
+
 ### Menus, UI and onboarding
 
 - 2026-11-12 · [Lesson prompts are keys drawn as pictures, with a few words over them](design/2026-11-12-key-prompts-as-pictures.md)
@@ -46,7 +56,10 @@ Nothing proposed.
 - 2026-12-03 · [Display settings in the Esc menu, each a frame-time cut the player judges by eye](code/2026-12-03-display-settings.md)
 - 2026-12-03 · [The floors' painted colour is baked into a cache round the camera, and the ground shaders take no derivatives in branches](code/2026-12-03-ground-cache.md)
 - 2026-12-03 · [A loading screen that holds the picture until the shaders are compiled](code/2026-12-03-loading-screen.md)
+- 2026-12-02 · [A beam's lesser carried element draws its own beam's parts, scaled by its share of the runes](code/2026-12-02-beam-second-extra.md)
+- 2026-12-02 · [Arcane's beam carrying an element is drawn as that element's own look, one module per element](code/2026-12-02-carried-beams.md)
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
+- 2026-11-30 · [Steam's casts are drawn from the Scalding spray's parts, with the cloud as the fog turned over](code/2026-11-30-steam-casts.md)
 
 ### Tools, checks and tests
 

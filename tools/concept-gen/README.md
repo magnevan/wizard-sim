@@ -187,6 +187,23 @@ Nine images for [the dirt dive](../../docs/explorations/2026-11-29-dirt.md), wri
 - The repaints moved things to make the ground work: the fields pulled apart with headlands between them, a cart track invented off the road. Read them as what the ground wants, then decide what the scene should change.
 - "A seamless tiling texture ... evenly lit with no single strong feature that would show as a repeat" gave two tiles (trodden earth, turned soil) that tile with no visible seam; the soil came out redder than asked and is browned in the shader.
 
+### 2026-11-30, steam
+
+Two sheets for the Scalding spray (Fire + Water), phase 2 of the 3D spell effects: six spray ideas with a Fire-to-Water mix row, and a parts sheet with a four-panel storyboard. References: the water batch's stand-in frame and the approved Water concept sheet. Both ran together in about five minutes, both usable (`docs/reference/spell-concepts/steam/`).
+
+- Saying how it must differ from a neighbour ("hot steam is buoyant... clearly different from cold frost mist, which sinks and is blue-white") gave warm whites with grey rolls, not a cold fog.
+- A row of the same idea at three mixes ("using idea 2") kept one design and changed only density, droplets, heat and embers: a clean way to show what an extra element does.
+- The parts sheet's puff life came back as eight frames that break up from the inside, like Fire's burn-out flipbook.
+- Round 2, Steam's other casts (two sheets: ring and burst; cloud, self and a scalded body), with the approved spray sheet as the second reference: the steam kept the spray's look across both. Asking for the burst as "the same thing thrown forward once in a quarter-circle fan" gave bursts that pair with the rings.
+
+### 2026-12-01, beams
+
+Five sheets for beams carrying an element (phase 2 of the 3D spell effects, round `combo-3`), under the user's rule that the second element dominates: Fire, Cold, Water, Lightning and Steam on Arcane's beam. Each: three ideas, then the mix with idea 1 (more Arcane, even, all the extra). References: Life's stand-in frame, the extra element's approved sheet, and `arcane/crisp-beam-1.jpg` for the shape. Two at a time, about five minutes in all (`docs/reference/spell-concepts/beams/`).
+
+- "The beam is Arcane's shape, but Fire dominates its look... not a pink Arcane beam with Fire added" gave real fire beams, Arcane left as a thin violet core in the mix row.
+- With three references, two sheets lost our scene: Cold came back realistic on other paving, Water on other paving. The element's sheet (a ring for Cold, a spray for Water) pulls the scene toward itself; put the game frame last, or say "paint over the first image" as the Life batch did.
+- Lightning's lavender beside Arcane's magenta makes the mix row barely change.
+
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.

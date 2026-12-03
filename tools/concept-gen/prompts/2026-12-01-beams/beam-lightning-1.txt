@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as beam-lightning-1.png in the current directory. Reply with just the file name.
+
+Three images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right. The flat green bar between them is only a placeholder for a held beam spell. The second is the approved concept sheet for Lightning, for how Lightning looks in this game. The third is the approved Arcane beam, for the beam's shape: a straight held beam from the staff to the target, about 8 to 10 metres long, with strong pulses travelling along it.
+
+This spell is Arcane and Lightning cast together: a charged beam that arcs on from what it holds to the nearest other enemy. The beam is Arcane's shape, but Lightning dominates its look. It should read first as a beam of lightning, not as a pink Arcane beam with Lightning added. Arcane may lend a little: the pulses travelling down the beam, a thin violet line at its core, a bulge at the staff. Where it holds a goblin, lightning jumps on from it to the next goblin. It must still read differently from Lightning's own arc spell, which is a jagged bolt that flashes and dies: this one is a steady, straight, held beam.
+
+Lightning in this game: white cores in a pale lavender glow, charged air a deeper violet. Jagged bolts that split and rejoin, ionised air as a veined haze, hair-thin filaments. Bolts never move once fired: they flash and fade.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins at the right being hit.
+
+Top row: three ideas for the beam:
+1. Charged rail: a straight white-hot beam wrapped in crackling filaments that flick on and off around it, small bolts jumping from it to the floor.
+2. Plasma conduit: a straight lavender beam inside a sheath of ionised veined haze, a chain bolt leaping from the struck goblin to the next.
+3. Your own idea: a held lightning beam, straight and steady, unlike a jagged arc.
+
+Bottom row: the same beam with different amounts of each element, using idea 1:
+4. More Arcane than Lightning: still mostly Lightning, but Arcane's magenta pulses and violet core clearly show through.
+5. Even: the plain beam.
+6. All Lightning: no Arcane colour left, only the beam's straight held shape.
+
+Paint with restraint: readable shapes, the element's own palette, the pale floor. No text, no labels, no numbers, no UI, no arrows.

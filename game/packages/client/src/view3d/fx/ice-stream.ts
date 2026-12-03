@@ -87,7 +87,25 @@ const bornStreamShard = (w: World, j: number): boolean => {
   return m.type[j] === 2 && (m.flags[j] & PF.arc) !== 0 && (m.flags[j] & PF.heal) === 0;
 };
 
+/** How many stream shards draw one Ice volley shard: 3 to 5 by runes (the sim's hit radius is 0.16 + 0.04 a rune). */
+const volleyShards = (r: number): number => Math.min(5, Math.max(3, Math.round((r - 0.16) / 0.04) + 1));
+
 const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+
+/**
+ * Where shard i of a volley shard's k sits (s0 the missile's seed, r its hit radius): across the line (u), back along it
+ * (u, the lead shard 0 at the front), up (u) and its turn (rad). Across and back each take one band per shard,
+ * jittered in it, the back bands in an order rotated per missile, so the burst is irregular and never one row; across
+ * stays inside the hit radius, so nobody looks hit who isn't.
+ */
+function volleyOffset(s0: number, i: number, k: number, r: number): [number, number, number, number] {
+  const si = s0 + i * 17.13, turn = (hash(si + 3) - 0.5) * 0.2;
+  if (i === 0) return [(hash(si) - 0.5) * 0.3 * r, 0, (hash(si + 2) - 0.5) * 0.4 * r, turn];
+  const m = k - 1, o = (i - 1 + Math.floor(hash(s0 + 0.31) * m)) % m;
+  const lat = ((i - 1 + hash(si)) / m * 2 - 1) * 0.95 * r, back = 0.25 + 1.2 * (o + 0.2 + 0.6 * hash(si + 1)) / m;
+  // up and down is free (the hit is decided on the floor plane), so the burst spreads most that way
+  return [lat, back, (hash(si + 2) - 0.5) * (0.5 + 0.8 * r), turn];
+}
 
 // ---- shards ---------------------------------------------------------------------------------------------------------
 
@@ -273,7 +291,13 @@ export class IceStreamFx {
   private readonly clock = { value: 0 };
   // per missile slot: the tick it was born (−1: not tracked) and where it was last
   private born = new Int32Array(MAX_MISSILES).fill(-1);
+  /** Other missiles drawn as stream shards, with the same trail and end burst (the Ice volley's, spells3d.ts). */
+  alsoDraws: (w: World, j: number) => boolean = () => false;
   private last = new Float32Array(MAX_MISSILES * 3);
+  // a volley shard's last direction, hit radius and how many stream shards draw it (0: not a volley shard)
+  private lastD = new Float32Array(MAX_MISSILES * 2);
+  private lastR = new Float32Array(MAX_MISSILES);
+  private cluster = new Uint8Array(MAX_MISSILES);
 
   constructor() {
     // the live shards: row 0 where, row 1 velocity, seed and age (SHARD_MOTION)
@@ -305,12 +329,20 @@ export class IceStreamFx {
   afterStep(w: World): void {
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      const live = m.alive[j] && !m.wait[j] && m.type[j] === 2 && (this.born[j] >= 0 || bornStreamShard(w, j));
+      const live = m.alive[j] && !m.wait[j] && (m.type[j] === 2 ? this.born[j] >= 0 || bornStreamShard(w, j) : this.alsoDraws(w, j));
       if (!live) {
         if (this.born[j] >= 0) {   // it ended here: a burst of glitter and a puff where it was
           const x = this.last[j * 3], h = this.last[j * 3 + 1], z = this.last[j * 3 + 2], s = j * 131 + this.born[j] * 7.3;
           this.push({ t, seed: s, kind: 2, x, h, z, g: this.heightAt(x, z), size: 1, tick });
           this.push({ t, seed: s + 0.5, kind: 0, x, h, z, g: this.heightAt(x, z), size: 1.1, tick });
+          // a volley's burst of shards ends as a burst of their splinters: a smaller one for each other shard in it
+          const k = this.cluster[j];
+          for (let i = 1; i < k; i++) {
+            const [lat, back] = volleyOffset(s, i, k, this.lastR[j]), ux = this.lastD[j * 2], uz = this.lastD[j * 2 + 1];
+            const bx = x - ux * back - uz * lat, bz = z - uz * back + ux * lat;
+            this.push({ t, seed: s + i * 17.13, kind: 2, x: bx, h, z: bz, g: this.heightAt(bx, bz), size: 0.75, tick });
+          }
+          this.cluster[j] = 0;
           this.born[j] = -1;
         }
         continue;
@@ -318,6 +350,11 @@ export class IceStreamFx {
       if (this.born[j] < 0) this.born[j] = tick;
       const x = m.x[j], z = m.y[j], g = this.heightAt(x, z), h = g + MISSILE_H * landDrop(m, j, x, z);
       this.last[j * 3] = x; this.last[j * 3 + 1] = h; this.last[j * 3 + 2] = z;
+      if (m.type[j] !== 2) {
+        const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
+        this.lastD[j * 2] = m.vx[j] / sp; this.lastD[j * 2 + 1] = m.vy[j] / sp; this.lastR[j] = m.r[j];
+        this.cluster[j] = volleyShards(m.r[j]);
+      } else this.cluster[j] = 0;
       // a footstep of breath every tick (the rate knob draws a share of them), now and then a crystal in it
       const s = j * 131 + this.born[j] * 7.3 + (tick - this.born[j]) * 0.731;
       // a footstep every tick: at a shard's speed that's one every 0.25 to 0.5 u of its path: puffs by the
@@ -326,6 +363,12 @@ export class IceStreamFx {
         const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
         this.push({ t, seed: s, kind: 0, x, h, z, g, size: 1, tick, dx: m.vx[j] / sp, dz: m.vy[j] / sp });
         this.push({ t, seed: s + 0.25, kind: 1, x: x + (hash(s) - 0.5) * 0.5, h: h + (hash(s + 1) - 0.5) * 0.4, z: z + (hash(s + 2) - 0.5) * 0.5, g, size: 1, tick, dx: m.vx[j], dz: m.vy[j] });
+        if (m.type[j] !== 2) {   // a volley's few fast shards (alsoDraws): a second footstep half a tick back, so three of them still leave a trail
+          const xb = x - m.vx[j] / 120, zb = z - m.vy[j] / 120;
+          this.push({ t, seed: s + 0.5, kind: 0, x: xb, h, z: zb, g, size: 1, tick, dx: m.vx[j] / sp, dz: m.vy[j] / sp });
+          this.push({ t, seed: s + 0.9, kind: 1, x: x + (hash(s + 6) - 0.5) * 0.7, h: h + (hash(s + 7) - 0.5) * 0.5, z: z + (hash(s + 8) - 0.5) * 0.7, g, size: 1, tick, dx: m.vx[j], dz: m.vy[j] });
+          this.push({ t, seed: s + 0.75, kind: 1, x: xb + (hash(s + 3) - 0.5) * 0.5, h: h + (hash(s + 4) - 0.5) * 0.4, z: zb + (hash(s + 5) - 0.5) * 0.5, g, size: 1, tick, dx: m.vx[j], dz: m.vy[j] });
+        }
       }
     }
     const cut = t - MAX_LIFE;
@@ -345,9 +388,9 @@ export class IceStreamFx {
   }
 
   /** Is missile j a stream shard being drawn here? (the stand-ins step aside for it) */
-  has(w: World, j: number): boolean { return this.born[j] >= 0 && w.missiles.type[j] === 2; }
+  has(w: World, j: number): boolean { return this.born[j] >= 0 && (w.missiles.type[j] === 2 || this.alsoDraws(w, j)); }
 
-  reset(): void { this.recs = []; this.born.fill(-1); this.dirty = true; this.shards.count = 0; this.sGeo.instanceCount = 0; }
+  reset(): void { this.recs = []; this.born.fill(-1); this.cluster.fill(0); this.dirty = true; this.shards.count = 0; this.sGeo.instanceCount = 0; }
 
   /** Each frame at effect time t (s), alpha the share of a tick since the last step. */
   update(w: World, t: number, alpha: number): void {
@@ -370,12 +413,28 @@ export class IceStreamFx {
     const m = w.missiles, D = this.shardTex.image.data as Float32Array, row = MAX_MISSILES * 4;
     let n = 0;
     for (let j = 0; j < MAX_MISSILES; j++) {
+      if (n >= MAX_MISSILES) break;
       if (!m.alive[j] || m.wait[j] || !this.has(w, j)) continue;
       const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H * landDrop(m, j, x, z);
-      const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0];
-      D.set([x, h, z, 1], n * 4);
-      D.set([m.vx[j], m.vy[j], j * 131 + b0 * 7.3, t - b0 / 60], row + n * 4);
-      n++;
+      const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0], s0 = j * 131 + b0 * 7.3;
+      if (m.type[j] === 2) {
+        D.set([x, h, z, 1], n * 4);
+        D.set([m.vx[j], m.vy[j], s0, t - b0 / 60], row + n * 4);
+        n++;
+        continue;
+      }
+      // a volley's shard (alsoDraws) is a small burst of stream shards flying together, 3 to 5 by runes: offset across
+      // and back along the line and a little up or down, each turned a few degrees, all inside the missile's hit radius
+      // (so nobody looks hit who isn't); they leave at full size, as they may hit within the stream's 0.1 s grow
+      const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uz = m.vy[j] / sp, rr = m.r[j];
+      const k = volleyShards(rr);
+      for (let i = 0; i < k && n < MAX_MISSILES; i++) {
+        const si = s0 + i * 17.13, [lat, back, up, turn] = volleyOffset(s0, i, k, rr), c = Math.cos(turn), s = Math.sin(turn);
+        const px = x - ux * back - uz * lat, pz = z - uz * back + ux * lat;
+        D.set([px, h + up, pz, 1], n * 4);
+        D.set([m.vx[j] * c - m.vy[j] * s, m.vx[j] * s + m.vy[j] * c, si, t - b0 / 60 + 0.1], row + n * 4);
+        n++;
+      }
     }
     this.shardTex.needsUpdate = true;
     this.shards.u.uSN.value = n;

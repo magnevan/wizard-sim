@@ -1,0 +1,24 @@
+Generate one image with your image generation tool, then save it as missile-arcane-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Earth rock: a held-then-released missile. A toon-shaded low-poly boulder with a dark rim flies dead straight at about staff height, tumbling, a short dust wake hanging where it passed; on a hit, grit and chips spray off and dust settles.
+2. Our approved Arcane release: a burst of compressed magic, magenta to white-hot with a dark violet rim line so it reads on stone, thrown out under drag ("like a tank of compressed magic exploded").
+3. Our approved Arcane beam, for Arcane's material: a borderless white-hot plasma core with ridged magenta tendrils and wisps.
+
+This spell is the ARCANE BOULDER: Earth's missile carrying Arcane. The rule in this game: the carried element sets the look and the carrier gives the shape. So it must read first as ARCANE (raw concentrated magic, magenta and white-hot, discrete magic circles and runes), in the SHAPE and FLIGHT of the rock: one compact projectile flying dead straight and fast. Not a grey rock with a purple glow. More runes make it bigger.
+
+What it does: where it lands, on a goblin or on the floor, it bursts in a small explosion that hurts everything near it, and leaves what it hit exposed. The burst should feel like compressed magic exploding outward and slowing under drag, never a fast motion that suddenly stops, and not a round stamp on the floor. The tail starts large at the projectile and shrinks behind it.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the arcane boulder in flight, halfway to the goblins:
+1. Charged orb: a white-hot plasma ball under pressure inside a thin magenta shell, tendrils whipping back into a tapering trail.
+2. Bound shard: a faceted translucent magenta crystal spinning in a ring of runes that trails afterimage rings behind it.
+3. Your own idea for raw magic in the shape of a heavy thrown missile.
+
+Bottom row, the look you think works best:
+4. The charge: the missile gathering at the tip of the staff while the wizard holds, before the throw.
+5. The burst: it explodes on a goblin, the compressed magic thrown out and catching the goblins near it.
+6. The aftermath, half a second later: what hangs in the air and what is left on the floor.
+
+Paint with restraint: readable shapes, Arcane's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

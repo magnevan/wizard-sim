@@ -21,6 +21,7 @@
  *   &impact=b                the Arcane beam's impact variant: a (restrained, the default) or b (the fuller burst)
  *   &undying=1               the goblins take hits but never die (a held beam stays on its target)
  *   &burn=1                  every goblin kept burning (and alive), whatever is cast: to judge Burning on bodies
+ *   &frozen=1                every goblin frozen until the cast goes off, then left to thaw: to judge a shatter (Earth on the frozen)
  *   &look=x,y                the camera centred on that point (sim u; default between the caster and the goblins)
  *   &sweep=1                 the aim swings either way of its target after the cast (a beam following a turning caster)
  *   &move=1                  the caster walks east from 0.2 s before the spell goes off (a nova follows its caster)
@@ -77,6 +78,8 @@ const ALL_FIRE = q.get('standins') === 'all';
 const IMPACT = q.get('impact') === 'b' ? 'b' : 'a';
 let SWEEP = q.get('sweep') === '1', UNDYING = q.get('undying') === '1';
 const BURN = q.get('burn') === '1';
+/** ?frozen=1: every goblin frozen up to the cast (then left to thaw or shatter): to judge a shatter. */
+const ICED = q.get('frozen') === '1';
 /** ?sweep=1: the aim swings this far either way (rad), this fast (rad/s of the sine), from the cast on. */
 const SWEEP_AMP = 0.55, SWEEP_RATE = 2.4;
 let MOVE = q.get('move') === '1';
@@ -227,6 +230,7 @@ spells.standins.drawArcane = ALL_FIRE;
 spells.arcane.impact = IMPACT;
 spells.standins.drawCold = ALL_FIRE;
 spells.standins.drawWater = ALL_FIRE;
+spells.standins.drawSteam = ALL_FIRE;
 spells.standins.drawLightning = ALL_FIRE;
 spells.standins.drawLife = ALL_FIRE;
 spells.standins.drawIce = ALL_FIRE;
@@ -263,6 +267,7 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   step(w, inputs(w, k, d, walkFrom));
   if (UNDYING || BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];
+  if (ICED && k <= sweepFrom) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.frozen[i] = Math.max(w.bodies.frozen[i], 240);
   if (BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) { w.bodies.burn[i] = Math.max(w.bodies.burn[i], 60); w.bodies.burnPool[i] = Math.max(w.bodies.burnPool[i], 40); }
 }
 /** Every seat's input at tick k: seat 0's demo, swung by ?sweep after the cast, walking east by ?move from `walkFrom`. */

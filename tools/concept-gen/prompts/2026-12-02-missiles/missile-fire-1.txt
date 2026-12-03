@@ -1,0 +1,24 @@
+Generate one image with your image generation tool, then save it as missile-fire-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Earth rock: a held-then-released missile. A toon-shaded low-poly boulder with a dark rim flies dead straight at about staff height, tumbling, a short dust wake hanging where it passed; on a hit, grit and chips spray off and dust settles.
+2. Our approved Fire spray: white-yellow at the source, saturated orange to deep red going out, near-black soot at the thin edges, rapid raging motion, never drifting.
+3. Our approved Fire beam, for Fire's material.
+
+This spell is the FIREBALL: Earth's missile carrying Fire. The rule in this game: the carried element sets the look and the carrier gives the shape. So it must read first as FIRE, in the SHAPE and FLIGHT of the rock: one compact projectile flying dead straight and fast, never a rock with flames stuck on. Earth may lend small parts (a dark molten core, grit), but it should not read as stone. More runes make it bigger and heavier.
+
+What we already know we want: the flames stream BACK from the ball, never rise off it; the tail starts large at the ball and shrinks to nothing behind it (the classic comet tail); the path is straight; where it hits, its burst washes ON in the direction it was flying instead of stopping dead in a round splash. It sets what it hits alight.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the fireball in flight, halfway to the goblins:
+1. Meteor: a dark cracked molten core glowing orange through its seams, wrapped in torn flame streaming back into a tapering tail, sparks and soot shed behind.
+2. Pure fire: a ball of white-hot fire with no solid core, its flame licking backward into a long tapering orange-to-red tail and a thin dark smoke line.
+3. Your own idea for fire in the shape of a heavy thrown missile.
+
+Bottom row, the look you think works best:
+4. The charge: the ball growing at the tip of the staff while the wizard holds, before the throw.
+5. The hit on a body: the fireball striking a goblin, the flame washing on past it in the flight direction, the goblin set alight.
+6. The aftermath, half a second later: what hangs in the air and what is left on the floor.
+
+Paint with restraint: readable shapes, Fire's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

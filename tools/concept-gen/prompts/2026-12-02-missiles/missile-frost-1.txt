@@ -1,0 +1,24 @@
+Generate one image with your image generation tool, then save it as missile-frost-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Earth rock: a held-then-released missile. A toon-shaded low-poly boulder with a dark rim flies dead straight at about staff height, tumbling, a short dust wake hanging where it passed; on a hit, grit and chips spray off and dust settles.
+2. Our approved Frost spray: white and pale cyan to a deep steel blue, snow powder, a ragged sinking mist, thin glassy frost; a dark steel line for contrast on the pale floor.
+3. Our approved Cold ring: a snow blast wave with glassy serrated ice teeth.
+
+This spell is the FROST BOULDER (a snowball comet): Earth's missile carrying Cold. The rule in this game: the carried element sets the look and the carrier gives the shape. So it must read first as COLD (snow, frost, freezing mist), in the SHAPE and FLIGHT of the rock: one compact projectile flying dead straight and fast. It must not read as ice (clear glassy shards are a different element in this game) and not as a grey rock with frost on it. More runes make it bigger.
+
+What it does: where its flight ends, on a goblin or on the floor, it bursts into a puff of frost that chills everything near it. What we already know we want: the tail starts large at the ball and shrinks behind it; the end puff washes ON in the direction the ball was flying, keeping its momentum, instead of sitting on the impact point; cold mist sinks (it never rises like steam).
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the frost boulder in flight, halfway to the goblins:
+1. Snowball comet: a packed snow ball, white with blue-grey shading, shedding powder snow that streams back into a tapering sinking trail.
+2. Frozen air: a ball of swirling white-cyan freezing mist with a bright cold core, frost crystals forming and falling out of its trail onto the floor.
+3. Your own idea for cold in the shape of a heavy thrown missile.
+
+Bottom row, the look you think works best:
+4. The charge: the ball forming at the tip of the staff while the wizard holds, before the throw.
+5. The hit: the ball bursting on a goblin, the frost puff washing on past it in the flight direction and chilling the goblins near it.
+6. The aftermath, half a second later: what hangs in the air and what is left on the floor.
+
+Paint with restraint: readable shapes, Cold's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

@@ -33,6 +33,7 @@ import * as X from '../../art/px';
 import { isColdBurst, isColdFog, isColdNova } from './cold';
 import { isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast } from './fire-wave';
 import { isEarthGeyser, isEarthLine, isEarthQuake } from './earth-ground';
+import { GeyserWatch, STEAM as GEYSER_STEAM, type GeyserGo } from './geyser';
 import { isWaterBurst, isWaterNova } from './water';
 import { selfDraws } from './self-mix';
 import { isScaldSelf, isSteamBurst, isSteamNova } from './steam';
@@ -101,6 +102,9 @@ export class Standins {
   ground: (x: number, y: number) => number = () => 0;
   private recs: Rec[] = [];
   private keys = new Set<string>();
+  /** The geysers that went off on the last step (geyser.ts), so their bursts can step aside. */
+  private readonly geysers = new GeyserWatch();
+  private goneOff: GeyserGo[] = [];
   /**
    * True: Fire's spray and floor draw as stand-ins like every other spell. False: as fire.ts draws them (the toon
    * volume look).
@@ -137,6 +141,7 @@ export class Standins {
   /** After each sim step (shown or replayed): its events become records. */
   afterStep(w: World): void {
     const tick = w.clock[0];
+    this.goneOff = this.geysers.afterStep(w);
     for (const e of w.events) this.note(w, e, tick);
     // forget what's long gone
     if (this.recs.length > 256 || (tick % 30 === 0 && this.recs.length)) {
@@ -171,6 +176,13 @@ export class Standins {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
         const sp = seatSpec();
+        // a geyser going off bursts with its extra, drawn by that element's own effect (geyser.ts)
+        const gx = this.goneOff.find((g) => g.x === e.x && g.y === e.y)?.extra;
+        if (gx !== undefined) {
+          const standin = gx === EL.fire ? this.drawFire : gx === EL.cold ? this.drawCold : gx === EL.water ? this.drawWater : gx === GEYSER_STEAM ? this.drawSteam
+            : gx === EL.ice ? this.drawIce : gx === EL.arcane ? this.drawArcane : gx === 0 ? this.drawEarth : true;
+          if (!standin) return;
+        }
         add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp)), iceFx: e.who < MAX_SEATS && (isIceNova(sp) || isIcePatch(sp)),
           // Steam's ring (steam.ts), and its cloud's landing (the cloud is zone-fog.ts's)
           steam: e.who < MAX_SEATS && (isSteamNova(sp) || (!!sp && sp.scald && !sp.heal && sp.shape === 'patch')) });

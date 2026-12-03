@@ -34,6 +34,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
+import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
@@ -459,6 +460,7 @@ export class ColdNovas {
   private readonly rings = new RingTracker(isColdNova, lifeOf);
   /** Frost bursts: the ring cut to the aimed fan; they don't follow anyone (fire-wave.ts's bursts). */
   private bursts: { rec: RingRec; face: number; half: number }[] = [];
+  private readonly geysers = new GeyserWatch();
   private slots: Slot[] = [];
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
@@ -467,6 +469,11 @@ export class ColdNovas {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0];
+    // a Frost geyser going off: a whole ring standing where it was placed (geyser.ts)
+    for (const g of this.geysers.afterStep(w)) {
+      if (g.extra !== EL.cold || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
+      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI });
+    }
     for (const e of w.events) {
       if (e.kind !== 'move' || !isColdBurst(e) || e.who < 0 || e.who >= MAX_SEATS) continue;
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;

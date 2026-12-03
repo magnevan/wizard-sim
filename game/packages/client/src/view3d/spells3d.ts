@@ -37,7 +37,7 @@ import { Fireball } from './fx/missile-fire';
 import { FrostBoulder } from './fx/missile-frost';
 import { IceVolley } from './fx/missile-ice';
 import { MudBall } from './fx/missile-water';
-import { ICE_VOLLEY, STEAM } from './fx/missile-look';
+import { ICE_VOLLEY, rockKey, STEAM } from './fx/missile-look';
 import { SteamBoulder } from './fx/missile-steam';
 import { LifeFx } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
@@ -181,7 +181,9 @@ export class Spells3D {
     this.earth.carry(EL.arcane, new ArcaneBoulder((x, z) => this.simHeight(x, z)));
     this.earth.carry(EL.water, new MudBall((x, z) => this.simHeight(x, z)));
     this.earth.carry(STEAM, new SteamBoulder((x, z) => this.simHeight(x, z)));
-    this.earth.carry(ICE_VOLLEY, new IceVolley((x, z) => this.simHeight(x, z)));
+    const volley = new IceVolley((x, z) => this.simHeight(x, z));
+    this.earth.carry(ICE_VOLLEY, volley);
+    this.iceStream.alsoDraws = (w, j) => volley.byStream && rockKey(w, j) === ICE_VOLLEY;   // the volley's shards are the stream's
     this.lightRoot.add(this.earth.meshes);
     this.stage.scene.add(this.earth.group);
     this.statuses = new BodyStatuses((x, z) => this.simHeight(x, z));

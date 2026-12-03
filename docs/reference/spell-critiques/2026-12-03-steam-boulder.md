@@ -114,3 +114,19 @@ After it: the jet's end made soft (reaching furthest on its axis and low down) a
 - **A straight vertical edge on the impact plume in the close shot** (view 7, 0.35-1 s, on the goblins). It is neither the jet's end nor the box's face (both changed with no effect); suspect the depth march past a goblin's surface.
 - **Droplets are invisible at views 14 and 26.**
 - Cost: two gas calls a step in the volume, about 1.3 s a frame on a big hit on this machine; the damp floor patch exists only in mode 0.
+
+## The user's review (2026-12-03), and round 6
+
+The user, on the page, verbatim: "Looks pretty cool. The steam whirl has some sharp edges, and it moves super quickly (in the reverse direction of the ball) which seems a little weird".
+
+So the look stays, and round 6 changes only those two things:
+- **The sharp edges.** The straight vertical cut on the impact plume came from the blast's front. It was laid by arrival time, and where the front slows, that fade is only a few centimetres wide. It is now a broad fade in distance, broken by noise and swept back off the axis and with height. The outer wash's front works the same way, with the hard step past its edge gone. The tail's cut at the launch point is a fade too, and the ball piece's outline is softer.
+- **The fast backward churn.** The ball piece's surface noise scrolled back about nine ball-widths a second. The volume's head took its noise from the world, so at 25 u/s the noise raced back over it. Its domain warp also churned fast. Now the head's noise rides with the ball and roils slowly (a separate noise, blended into the tail's world-fixed noise over about one ball length behind it). The tail's noise stays fixed in the world. The warp is slow, and the blast drifts on gently.
+
+Judge (fresh Sonnet, an item per note, on `stR6-*` and `stR6-motion`): **ok**.
+- Sharp edges: **pass.** "I found no straight cut on the impact plume... BUILD's plume is a ragged, rounded cloud with soft edges." Its nits: the head's outline is still "a fairly crisp round disc edge" up close, and the tail "ends cleanly rather than fading out fully".
+- Fast churn: "CANNOT CONFIRM, leaning PASS... Stills cannot show rotation speed, so a clip is needed to confirm."
+- The look kept: "Mostly yes... The cost is a softer, glossier-looking head."
+- Biggest problem: still the head's heat, which reads as "a pale, translucent bubble with a faint pink centre".
+
+The three final clips were re-rendered on round 6's code, under the same names.

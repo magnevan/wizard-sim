@@ -94,11 +94,13 @@ float blastB(vec3 l, float yF) {
   // a pulse, not a fill: each point is densest as the front reaches it and thins behind it (a moving back edge as well
   // as a moving nose), so the eye follows the throw rather than the footprint
   float xa = clamp((l.x / Rs + 0.3) / 1.6, 0.0, 0.995);
-  // the jet's soft end: it reaches furthest on its axis and low down, so no straight cut edge stands up at its front
-  float endR = 1.58 - 0.4 * abs(l.z) / Rs - 0.25 * max(yF, 0.0) / Rs;
-  float age = i + 0.08 * log(1.0 - xa) - 2.0 * smoothstep(endR - 0.3, endR, l.x / Rs + 0.3);
-  float laid = smoothstep(-0.02, 0.03, age);
+  float age = i + 0.08 * log(1.0 - xa);
   float pulse = 0.4 + 1.0 * exp(-max(age, 0.0) / 0.16);
+  // its front: a broad fade in distance, broken by noise and swept back off the axis and with height, so no straight
+  // cut edge stands up across the throw (a fade in arrival time is a few cm wide where the front slows)
+  float brk = vnoise3(vec3(l.z * 1.3, yF * 1.3, uSalt + 3.0)) - 0.5;
+  float fx = l.x - gF + 0.35 * abs(l.z) + 0.2 * max(yF, 0.0) + 0.45 * Rs * brk;
+  float laid = smoothstep(0.3 * Rs + 0.2, -0.2 * Rs, fx);
   gLift = 0.6 * smoothstep(0.25, 1.6, i) * (0.5 + i);
   // the jet: a plume thrown on along the line from the end, widening forward like a fan, tallest at its running head
   float xr = clamp((l.x + 0.3 * Rs) / (1.6 * Rs), 0.0, 1.0);
@@ -130,16 +132,23 @@ float outerB(vec3 l, float yF) {
   // the edge is never traced all at once; each point densest as the wash reaches it, thinning behind
   float fwdK = 0.5 + 0.5 * cos(ang), tc = 0.09 * (1.25 - 0.5 * fwdK) * (1.0 + 0.5 * (vnoise3(vec3(ang * 2.2, uSalt, 1.0)) - 0.5));
   float q = clamp(rE / max(far, 0.01) / 1.02, 0.0, 0.995);
-  float age = i + tc * log(1.0 - q) - step(1.0, rE / max(far, 0.01) / 1.02);
-  float laid = smoothstep(-0.02, 0.03, age), pulse = (0.5 + 0.8 * exp(-max(age, 0.0) / 0.18)) * (0.65 + 0.35 * fwdK);
+  float age = i + tc * log(1.0 - q), brk = vnoise3(vec3(l.xz / max(rE, 0.01) * 1.5, yF * 1.5 + uSalt + 5.0)) - 0.5;
+  float laid = smoothstep(0.14, -0.1, rE / max(far, 0.01) - 1.02 * (1.0 - exp(-i / tc)) + 0.16 * brk), pulse = (0.5 + 0.8 * exp(-max(age, 0.0) / 0.18)) * (0.65 + 0.35 * fwdK);
   float H = 0.25 + 0.04 * R3 + 0.3 * smoothstep(0.2, 1.0, i);
   // mostly torn wisps (the noise breaks it), thinnest at the ring's edge
   return min(min((1.0 - rr) * 6.0, 0.1 + 0.6 * (1.0 - rr)), (1.0 - (yF - 0.3 * gLift) / H) * 1.2) * 0.75 * pulse - 0.38 + 0.2 * clamp(l.x / R3, -0.5, 1.0) - 3.0 * (1.0 - laid) - 2.5 * smoothstep(0.5, 1.1, i);
 }
 // density and heat at l (the ball's frame: x along its flight from the head, y up, z across); w the world point
-float gBlast = 0.0, gN = 0.5;
+float gBlast = 0.0, gN = 0.5, wH = 0.0;
+vec3 npH = vec3(0.0);
+// the steam's noise at p, its domain gently warped (slow: a fast warp reads as a whirl racing over it)
+float steamN(vec3 p) {
+  vec3 wq = p * 0.55 + 2.3 + vec3(0.7, 0.5, -0.6) * uClock;
+  p += (vec3(vnoise3(wq), vnoise3(wq + 4.7), vnoise3(wq + 9.1)) - 0.5) * 1.6;
+  return fbm3(p * 1.3);
+}
 vec2 gas(vec3 l, vec3 w) {
-  gBlast = 0.0;
+  gBlast = 0.0; wH = 0.0;
   float R = uR, base, s = 0.0, imp = max(uImp, 0.0), hit = step(0.0, uImp), tear, k = 0.0;
   vec3 np;
   if (uChg >= 0.0) {
@@ -160,26 +169,29 @@ vec2 gas(vec3 l, vec3 w) {
     // little where it is oldest; worn away once the ball has hit
     s = clamp(-l.x / max(uTail, 0.05), 0.0, 1.0);
     float rt = R * (1.0 * pow(1.0 - s, 1.1) + 0.05 + 0.25 * s * (1.0 - s));
-    float tail = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / rt) - 1.3 * smoothstep(0.6, 1.0, s) - 3.0 * step(uTail, -l.x) - 3.0 * step(uFlown, -l.x) - 3.0 * smoothstep(0.0, 0.35, imp);
+    float tail = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / rt) - 1.3 * smoothstep(0.6, 1.0, s) - 3.0 * step(uTail, -l.x) - 3.0 * smoothstep(uFlown - 0.8 * R, uFlown + 0.1, -l.x) - 3.0 * smoothstep(0.0, 0.35, imp);
     base = max(max(head, tail), max(burst(l, uT0, R), burst(l, uT1, R)));
     float bl = blastB(l, w.y - uFloorY), ou = outerB(l, w.y - uFloorY);
     float sb = max(bl, ou) + 0.12 * exp(-abs(bl - ou) * 8.0);
     if (sb > base) { base = sb; gBlast = 1.0; }
-    // the noise is fixed in the world (the head churns through it, the tail streams where the ball passed), drawn out
-    // along the line so the steam tears into streaks pointing back
+    // the tail's noise is fixed in the world (steam shed in the air stays where it was let go); the head's rides with
+    // the ball and roils slowly, so nothing on the ball scrolls back at its speed
     if (gBlast > 0.5) {
-      // flowing on along the line while the blast runs, then rolling and climbing as the steam billows
+      // drifting on along the line while the blast runs, then rolling and climbing as the steam billows
       float roll = smoothstep(0.2, 0.8, imp);
-      vec3 a = vec3(l.x * 1.2 - uClock * 2.6, (l.y - gLift) * 1.6, l.z * 1.4);
-      vec3 b = vec3(l.x * 1.6, (l.y - gLift) * 1.8 - uClock * 1.1, l.z * 1.6);
+      vec3 a = vec3(l.x * 1.2 - uClock * 0.8, (l.y - gLift) * 1.6, l.z * 1.4);
+      vec3 b = vec3(l.x * 1.6, (l.y - gLift) * 1.8 - uClock * 0.6, l.z * 1.6);
       np = mix(a, b, roll) + uSalt;
-    } else np = vec3((l.x + uFlown) * 0.9, l.y * 3.6, l.z * 3.6) + vec3(0.0, 0.0, -uClock * 0.5) + uSalt;
+    } else {
+      np = vec3((l.x + uFlown) * 0.9, l.y * 3.6, l.z * 3.6) + vec3(0.0, 0.0, -uClock * 0.3) + uSalt;
+      wH = uChg >= 0.0 ? 0.0 : smoothstep(-1.6 * R, -0.4 * R, l.x) * (1.0 - hit);
+      npH = vec3(l.x * 1.6, l.y * 2.6, l.z * 2.6) + vec3(-uClock * 0.4, 0.0, uClock * 0.3) + uSalt + 7.0;
+    }
     tear = gBlast > 0.5 ? 2.5 : mix(0.8, 2.4, s) + 0.8 * k;
   }
   if (base < -0.7) return vec2(0.0, 1.0);
-  vec3 wq = np * 0.55 + 2.3 + vec3(uClock * 4.0, uClock * 2.6, -uClock * 3.4);
-  np += (vec3(vnoise3(wq), vnoise3(wq + 4.7), vnoise3(wq + 9.1)) - 0.5) * 1.6;
-  float n = fbm3(np * 1.3); gN = n;
+  float n = wH > 0.99 ? steamN(npH) : wH < 0.01 ? steamN(np) : mix(steamN(np), steamN(npH), wH);
+  gN = n;
   float d = base + (n - 0.5) * tear;
   if (d <= 0.0) return vec2(0.0, 1.0);
   // heat: white-hot in the head's heart, peach round it, cream down the tail; the blast hot at first, cooling to cream
@@ -371,8 +383,8 @@ void main() {
       // orange-pink with a smaller warm-white patch overlapping it, big enough to read at the far camera
       float z = sqrt(max(0.0, 1.0 - s * s));
       vec2 pq = vec2((vAlong - 0.5 * vLen) / (0.5 * vLen + H), vAcross / H);
-      float roil = fbm3(vec3(pq * 2.2 + vec2(uT * 9.0, 0.0), uT * 4.0 + seed));
-      float edge = 1.0 - smoothstep(0.86 + 0.2 * (roil - 0.5), 1.0, s);
+      float roil = fbm3(vec3(pq * 2.2 + vec2(uT * 0.5, 0.0), uT * 0.9 + seed));
+      float edge = 1.0 - smoothstep(0.7 + 0.25 * (roil - 0.5), 1.0, s);
       float lum = clamp(0.1 + 0.8 * z + 0.6 * (roil - 0.5) - 0.35 * pq.y, 0.0, 1.0);
       vec3 steam = mix(vec3(0.17, 0.18, 0.21), vec3(1.04, 0.98, 0.9), lum);
       // the heat glows from within: a soft pink-white core toward the nose, seen most where the roiling steam is thinnest

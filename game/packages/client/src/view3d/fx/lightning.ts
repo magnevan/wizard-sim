@@ -302,6 +302,27 @@ export function boltStrands(a: V3, b: V3, n: number, seed: number, held: boolean
 }
 
 /** A chain hop's one plain link (as LightningFx.link() draws it), thinner and dimmer down the chain. */
+/**
+ * Every line of a strike from the sky (top) to the floor (foot): the main channel, sometimes a twin beside it, branches off
+ * its lower half. A pure function of its seed and ends, so a carried look (the Fire and Frost strikes) draws the very
+ * bolt Lightning would.
+ */
+export function strikeStrands(top: V3, foot: V3, n: number, seed: number): Strand[] {
+  const gy = foot[1], pts = channel(top, foot, seed, 14, 0.05 * K.k.uKJag.v);
+  const out: Strand[] = [{ kind: 'main', pts, half: 0.11 + 0.025 * n, i: 1.1 }];
+  // sometimes a second streak beside it, as the arc's twin (likelier with runes)
+  if (hash(seed + 41) < K.k.uKTwin.v * (0.35 + 0.12 * n)) {
+    const ox = (hash(seed + 42) - 0.5) * 1.2, oz = (hash(seed + 43) - 0.5) * 0.8;
+    out.push({ kind: 'twin', pts: channel([top[0] + ox, top[1], top[2] + oz], [foot[0] + ox * 0.15, foot[1] + 1.5, foot[2] + oz * 0.15], seed + 44, 12, 0.06 * K.k.uKJag.v), half: 0.06 + 0.015 * n, i: 0.75 });
+  }
+  for (let j = 0; j < Math.round((3 + n) * K.k.uKBranches.v); j++) {   // branches off its lower half
+    const i = Math.floor(pts.length * (0.35 + 0.55 * hash(seed + j * 5.1))), p = pts[i], h = seed + j * 11.3;
+    const q: V3 = [p[0] + (hash(h) - 0.5) * 3, Math.max(gy, p[1] - 1 - 2 * hash(h + 1)), p[2] + (hash(h + 2) - 0.5) * 3];
+    out.push({ kind: 'fork', pts: channel(p, q, h, 3, 0.2 * K.k.uKJag.v), half: 0.04, i: 0.7 });
+  }
+  return out;
+}
+
 export function linkStrands(a: V3, b: V3, n: number, seed: number, down: number): Strand[] {
   const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
   return [{ kind: 'main', pts: channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, i: 1.1 * f }];
@@ -493,7 +514,7 @@ export class LightningFx {
       const sp = seat ? specOf(w, e.who) : null;
       if (sp?.heal) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
-      if (look !== EL.lightning && shape !== 'arc') continue;   // only the held arc has a carried look so far
+      if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike') continue;   // the held arc and the strike have carried looks
       const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
@@ -584,20 +605,22 @@ export class LightningFx {
         }
       } else if (r.kind === 'strike') {
         const k = fadeOf(age, snapFade * 1.4, K.k.uKHold.v * 2), gy = g(r.x, r.y);
+        const top: V3 = [r.x + 0.3 * (hash(r.seed) - 0.5), gy + SKY, r.y - 0.3], foot: V3 = [r.x, gy, r.y];
+        const C = this.carried.get(r.look);
+        if (C) {
+          // a carried look (the Fire and Frost strikes): Lightning's bolt and beat, the look draws it and what it leaves
+          let s: Strand[] | null = null;
+          const hop: ArcHop = { a: top, b: foot, n: r.n, carry: r.carry, seed: r.seed, k, age, fromStaff: true, link: 0, strands: () => (s ??= strikeStrands(top, foot, r.n, r.seed)) };
+          if (k > 0) C.bolt(hop);
+          if (age < C.trailLife) C.trail(hop);
+          continue;
+        }
         if (k > 0) {
-          const top: V3 = [r.x + 0.3 * (hash(r.seed) - 0.5), gy + SKY, r.y - 0.3], foot: V3 = [r.x, gy, r.y];
-          const pts = channel(top, foot, r.seed, 14, 0.05 * K.k.uKJag.v), imp = K.k.uKImpact.v, full = k >= 1;
+          const imp = K.k.uKImpact.v, full = k >= 1;
           // the strike: wider and brighter while it lands (impact), like the arc's
-          B.line(pts, (0.11 + 0.025 * r.n) * (full ? 1 + 0.4 * imp : 1), 1.1 * k * (full ? 1 + 0.6 * imp : 1));
-          // sometimes a second streak beside it, as the arc's twin (likelier with runes)
-          if (hash(r.seed + 41) < K.k.uKTwin.v * (0.35 + 0.12 * r.n)) {
-            const ox = (hash(r.seed + 42) - 0.5) * 1.2, oz = (hash(r.seed + 43) - 0.5) * 0.8;
-            B.line(channel([top[0] + ox, top[1], top[2] + oz], [foot[0] + ox * 0.15, foot[1] + 1.5, foot[2] + oz * 0.15], r.seed + 44, 12, 0.06 * K.k.uKJag.v), 0.06 + 0.015 * r.n, 0.75 * k);
-          }
-          for (let j = 0; j < Math.round((3 + r.n) * K.k.uKBranches.v); j++) {   // branches off its lower half
-            const i = Math.floor(pts.length * (0.35 + 0.55 * hash(r.seed + j * 5.1))), p = pts[i], h = r.seed + j * 11.3;
-            const q: V3 = [p[0] + (hash(h) - 0.5) * 3, Math.max(gy, p[1] - 1 - 2 * hash(h + 1)), p[2] + (hash(h + 2) - 0.5) * 3];
-            B.line(channel(p, q, h, 3, 0.2 * K.k.uKJag.v), 0.04, 0.7 * k);
+          for (const s of strikeStrands(top, foot, r.n, r.seed)) {
+            if (s.kind === 'main') B.line(s.pts, s.half * (full ? 1 + 0.4 * imp : 1), s.i * k * (full ? 1 + 0.6 * imp : 1));
+            else B.line(s.pts, s.half, s.i * k);
           }
           if (full) B.dot([r.x, gy + 0.3, r.y], (0.3 + 0.05 * r.n) * imp, 1.6);   // (its glow reaches four times this)
           this.sparks([r.x, gy + 0.1, r.y], r.seed, k, 8, 1.1);

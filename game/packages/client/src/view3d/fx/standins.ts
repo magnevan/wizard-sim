@@ -607,12 +607,12 @@ export class Standins {
     if (!held && !aiming) return;
     const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]), lim = dd > SHAPES.placeRange ? SHAPES.placeRange / dd : 1;
     const cx = w.bodies.x[i] + s.aimX[i] * lim, cy = w.bodies.y[i] + s.aimY[i] * lim, team = lin(X.TEAMS[i % 4].main);
-    const reticle = () => { B.circle(B.tintBuf, cx, cy, 0.35, 0.08, team, 0.9); B.ring(B.glowBuf, cx, cy, 0, 0.12, team, 0.8); };
+    const reticle = () => { B.circle(B.aimBuf, cx, cy, 0.28, 0.06, team, 0.75); B.ring(B.aimBuf, cx, cy, 0, 0.07, team, 0.7); };
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }
       if (spec.shape !== 'turret') return;
-      B.circle(B.tintBuf, cx, cy, 0.65, 0.1, palOf(EL.sigil).deep, 0.6);
+      B.circle(B.aimBuf, cx, cy, 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
       reticle();
       return;
     }
@@ -624,13 +624,13 @@ export class Standins {
     const P = specPal(spec), mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? palOf(EL.shield).mid : P.mid;
     const ghostWall = (pts: [number, number][]) => {
       for (let k = 0; k + 1 < pts.length; k++) {
-        B.strip(B.tintBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 0.4, mat, 0.6);
-        B.sheet(B.tintBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.85 + 0.15 * Math.sin(t * 6)), mat, 0.25, mat, 0.0);
+        B.strip(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 0.4, mat, 0.6);
+        B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.85 + 0.15 * Math.sin(t * 6)), mat, 0.25, mat, 0.0);
       }
     };
     if (spec.shape === 'ring' || spec.shape === 'orbitals' || spec.shape === 'motes') {
       const r = spec.shape === 'ring' ? STRUCT.ringRadius : STRUCT.orbitRadius;
-      B.circle(B.tintBuf, bx, by, r, 0.12, mat, 0.8); B.circle(B.tintBuf, bx, by, r * 1.12, 0.06, mat, 0.35);
+      B.circle(B.aimBuf, bx, by, r, 0.12, mat, 0.8); B.circle(B.aimBuf, bx, by, r * 1.12, 0.06, mat, 0.35);
       return;
     }
     if (spec.shape === 'arcwall') {
@@ -640,14 +640,14 @@ export class Standins {
       return;
     }
     if (spec.shape === 'drawnwall') { ghostWall([[s.holdX[i], s.holdY[i]], [cx, cy]]); reticle(); return; }
-    if (spec.shape === 'lineglyph') { B.strip(B.tintBuf, s.holdX[i], s.holdY[i], cx, cy, 0.5, palOf(EL.sigil).mid, 0.5); reticle(); return; }
-    if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.tintBuf, cx, cy, r, 0.1, palOf(EL.sigil).deep, 0.8); B.ring(B.tintBuf, cx, cy, 0, r, P.mid, 0.25); reticle(); return; }
-    if (spec.shape === 'lens') { B.circle(B.tintBuf, cx, cy, STRUCT.lensRadius, 0.1, palOf(EL.sigil).deep, 0.8); reticle(); return; }
+    if (spec.shape === 'lineglyph') { B.strip(B.aimBuf, s.holdX[i], s.holdY[i], cx, cy, 0.5, palOf(EL.sigil).mid, 0.5); reticle(); return; }
+    if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.aimBuf, cx, cy, r, 0.07, palOf(EL.sigil).deep, 0.6); B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14); reticle(); return; }
+    if (spec.shape === 'lens') { B.circle(B.aimBuf, cx, cy, STRUCT.lensRadius, 0.07, palOf(EL.sigil).deep, 0.6); reticle(); return; }
     const r = placeRadius(w, i, spec);
-    B.circle(B.tintBuf, cx, cy, r, 0.12, P.deep, 0.9);
-    B.ring(B.tintBuf, cx, cy, 0, r, P.mid, 0.25);
+    B.circle(B.aimBuf, cx, cy, r, 0.08, P.deep, 0.6);
+    B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14);
     reticle();
-    B.strip(B.tintBuf, bx, by, cx, cy, 0.06, team, 0.5);
+    B.strip(B.aimBuf, bx, by, cx, cy, 0.04, team, 0, team, 0.3);
   }
 
   // ---- events ---------------------------------------------------------------------------------------------------------

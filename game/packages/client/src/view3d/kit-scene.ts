@@ -21,8 +21,8 @@ import { optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
 
-/** Pieces a body stands on besides the floors: flights and steps. */
-const WALKABLE_PIECE = /^(connector\.flight|edge\.steps|sweep\.steps)/;
+/** Pieces a body stands on besides the floors: flights, steps, and the plaza's disc and inlay (raised a little over the floor). */
+const WALKABLE_PIECE = /^(connector\.flight|edge\.steps|sweep\.steps|setpiece\.plaza-(disc|inlay))/;
 /** Pieces never faded: lying on the ground (kerbs, decals, inlays) or too low to hide anyone. */
 const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.)/;
 /** Height (u) under which a piece can't hide a standing wizard and isn't worth testing. */

@@ -379,7 +379,7 @@ void main() {
 }`;
 
 /** Every bolt of the frame in one draw: camera-facing quads per segment, written on the CPU each frame. */
-class BoltBatch {
+export class BoltBatch {
   readonly mesh: THREE.Mesh;
   private a = new Float32Array(MAX_SEGS * 4 * 3); private b = new Float32Array(MAX_SEGS * 4 * 3);
   private s = new Float32Array(MAX_SEGS * 4 * 2);

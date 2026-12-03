@@ -178,11 +178,15 @@ export const SHAPES = {
   /** Earth's missiles (the rock and every rock carrying an element) fly this fast whatever the charge, u/s, this far, u. */
   rockSpeed: 25, rockRange: 28,
   /**
-   * An Earth missile carrying an element splashes it where it ends (on a body or at the end of its flight): this radius, u,
-   * + splashPerRune for each carried rune past the first, centred half its radius on along the flight; splashPower of the
-   * rock's hit to everything in it but the body it struck.
+   * An Earth missile carrying an element splashes where it ends (on a body or at the end of its flight), in three rings, each
+   * radius times the charge factor (splashCharge0 + splashChargeK x the hit's scale: 0.6 on a quick throw, 1 fully charged):
+   * the impact, splashCore + splashCoreEarth an Earth rune, the rock's full hit (Earth's weight included) round where it
+   * ended; then out to splashMid + splashMidRune a carried rune further, splashPower of the hit's damage and status; then
+   * splashOuterRune a carried rune further, the status alone. The outer two are centred splashAhead of their radius on along
+   * the flight, so it washes on. The body it struck has had its hit.
    */
-  splashRadius: 1.4, splashPerRune: 0.3, splashPower: 0.35,
+  splashCore: 0.5, splashCoreEarth: 0.25, splashMid: 0.6, splashMidRune: 0.35, splashOuterRune: 0.6, splashPower: 0.4,
+  splashAhead: 0.3, splashCharge0: 0.2, splashChargeK: 0.8,
   shardCount: 5, shardSpread: 0.035, // turns between shards
   /**
    * Healing shards (Life + Ice) seek hurt allies. Each

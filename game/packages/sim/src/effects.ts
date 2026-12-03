@@ -916,24 +916,46 @@ export function splashes(w: World, j: number): boolean {
   return m.type[j] === 1 && !(m.flags[j] & (PF.heal | PF.freeze)) && m.els[j * N_EL + EL.earth - 1] > 0 && carriedRunes(w, j) > 0;
 }
 
-/** The radius of missile j's splash, u. */
-export function splashRadius(w: World, j: number): number {
-  return SHAPES.splashRadius + SHAPES.splashPerRune * Math.max(0, carriedRunes(w, j) - 1);
+/**
+ * Missile j's splash rings, u: [the impact (the full hit), the reduced ring, the status-only ring], each its outer radius,
+ * grown by the charge (the hit's scale). The impact is centred where it ended, the outer two splashAhead of their radius on.
+ */
+export function splashRings(w: World, j: number): [number, number, number] {
+  const m = w.missiles, S = SHAPES;
+  const f = Math.max(0.4, Math.min(1.6, S.splashCharge0 + S.splashChargeK * m.scale[j]));
+  const earth = m.els[j * N_EL + EL.earth - 1], c = carriedRunes(w, j);
+  const r1 = (S.splashCore + S.splashCoreEarth * earth) * f;
+  const r2 = r1 + (S.splashMid + S.splashMidRune * c) * f;
+  return [r1, r2, r2 + S.splashOuterRune * c * f];
 }
 
+/** The outer radius of missile j's splash, u (splashRings' last). */
+export function splashRadius(w: World, j: number): number { return splashRings(w, j)[2]; }
+
 /**
- * A carried rock's splash where it ends: what it carries (no Earth, so no weight or knockdown) over a disc centred half its
- * radius on along the flight, to everything but the body it struck. Water keeps its push.
+ * A carried rock's splash where it ends, in three rings (splashRings): the full hit at the impact, then what it carries
+ * (no Earth, so no weight or knockdown) at splashPower of the hit's damage and status, then the status alone. The outer two
+ * wash on along the flight (a cloud sitting on the impact would break its momentum). Water keeps its push. The body it
+ * struck has had its hit.
  */
 function splash(w: World, j: number, p: Payload): void {
-  const m = w.missiles;
+  const m = w.missiles, b = w.bodies, src = m.owner[j];
   const counts = new Uint8Array(N_EL);
   counts.set(p.counts.subarray(p.at * N_EL, p.at * N_EL + N_EL));
   counts[EL.earth - 1] = 0;
   const q: Payload = { ...p, counts, at: 0, mod: p.mod === 'push' ? 'push' : null };
-  // it carries on the way the missile was going (a cloud sitting on the impact would break its momentum)
-  const sp = len(m.vx[j], m.vy[j]) || 1, R = splashRadius(w, j), ahead = R * 0.5;
-  disc(w, q, m.owner[j], m.x[j] + (m.vx[j] / sp) * ahead, m.y[j] + (m.vy[j] / sp) * ahead, R, SHAPES.splashPower * m.scale[j], m.lastHit[j]);
+  const [r1, r2, r3] = splashRings(w, j);
+  const sp = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp, x0 = m.x[j], y0 = m.y[j];
+  const a2 = r2 * SHAPES.splashAhead, a3 = r3 * SHAPES.splashAhead;
+  setHitKind(HIT_KIND.burst);
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i) || i === m.lastHit[j] || i === src) continue;
+    const dx = b.x[i] - x0, dy = b.y[i] - y0, d = len(dx, dy), br = b.r[i];
+    const nx = d > 1e-6 ? dx / d : ux, ny = d > 1e-6 ? dy / d : uy;
+    if (d <= r1 + br) { hit(w, i, p, hitOpts(p, src, m.scale[j], nx, ny)); continue; }
+    if (len(b.x[i] - (x0 + ux * a2), b.y[i] - (y0 + uy * a2)) <= r2 + br) { hit(w, i, q, hitOpts(q, src, SHAPES.splashPower * m.scale[j], nx, ny)); continue; }
+    if (len(b.x[i] - (x0 + ux * a3), b.y[i] - (y0 + uy * a3)) <= r3 + br) hit(w, i, q, { ...hitOpts(q, src, SHAPES.splashPower * m.scale[j], nx, ny), noDamage: true });
+  }
 }
 
 export function spawnZone(w: World, type: number, src: number, p: Payload, x: number, y: number, r: number, life: number, timer: number): number {

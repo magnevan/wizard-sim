@@ -221,3 +221,92 @@ The final check judged round 5 (Codex, below), so there was no separate fifth Cl
 - The hit: a ray-marched front of powder: a crescent wall across the line that rushes on from the break to past the disc's far edge (`1.8 Rp (1 - e^(-i/0.22)) + 0.3 i`), billowing, leaning forward and sinking as it slows (gone by 1.2 s), a long low haze behind it over the disc (long along the line, narrower across, its noise streaked along the line, thinning over 0.7–2.3 s), a quarter-second burst at the break, `10 + 3n` packed-snow chunks thrown on the way it flew, crumbling, and a cold light. Charged throws: the volume's burst at each pierced body, carried on.
 
 Open (the final check's three, all agreed by earlier judges): the trail's dense middle stays at flight height (more sinking, older powder finer); the hit's front and haze separate into two marks by 1.8 s on a miss, where one spreading wash was wanted; the 5-rune hit gains too little breadth and weight for awe, and the chunks read as small copies of the ball (faceted, not crumbling clods).
+
+## Take 2 (the user's notes, 2026-12-03)
+
+The user, on the draft (verbatim, on both missiles): "I didn't review everything yet. It looks like a good start. I think likely the ball should be faster and the tail should get longer. Maybe the shape of the ball squishes a bit too to convey motion. I think there should be some AOE at the end, probably scaled by the elements added".
+
+Done in the sim first ([decision](../../decisions/design/2026-12-03-missile-speed-and-splash.md)): every Earth missile flies at 25 u/s whatever the charge, and a carried rock splashes what it carries where it ends (Cold's frost puff is now this splash): a disc of radius `rec.splash` (1.4 u + 0.3 u per carried rune past the first) centred half its radius on along the flight. The look changed only in `missile-frost.ts` (mode 3, the default; modes 0 to 2 still on the knob).
+
+Evidence (`game/shots/fx/`): `fz2base-*` (the draft at the new speed, before any change; its `miss` sheets were timed for the old speed and show only the late aftermath), then `fz2r1-*`, `fz2r3-*`, `fz2r4-*`, `fz2r5-*`: `strip2`/`strip5` (view 14, 1/30 s), `hit2`/`hit5`, `miss2`/`miss5` (view 16, the end of the range), `fly2`/`fly5` (view 18, the whole flight; from r2), `g26-2`/`g26-5`, `crowd5`, `close` (view 7). Each judge was a fresh Claude subagent given the frames, the sim's numbers, the user's words, the judges' open items, the concept (`missile-frost-1.jpg`, panel 1 and the bottom row) and the draft's frames for "nothing got worse".
+
+### Rounds 1 and 2 (not judged) and round 3
+
+Changed:
+- **The wash is the sim's disc** (from `rec.splash`, every carried rune; the Cold-only rule is the fallback), rebuilt as ONE low wash: the disc laid down behind a front that runs from half a radius behind the break to the far edge (`Rp (-0.5 + 2.1 (1 - e^(-i/0.15))) + 0.12 i`), the front an arc with its middle leading, billowing taller while it runs and settling into the wash (so it can't part from the haze: the "two marks"), thinning over 0.7 to 2.3 s; a steep edge on the disc's radius so the noise's tearing doesn't spread it past the disc. Flakes settle over the disc.
+- **The trail tapers and sinks:** the shed mist puffs live longer (`0.34 + 0.08n` s, a longer trail), shrink as `(1 - q)^1.6` and settle toward the floor (to about 0.15 u, time constant `0.1 + 0.03n` s).
+- **The ball:** stretched along its flight in the world (not with the tumble), 1.22 along and 0.92 across, eased in from a squash out of the charge (0.85 along, 1.1 across) over 0.07 s; flattened against what it hits for the frame it breaks; shaded with the sphere's own normal and only a third of the lumps' facets, soft tone bands and a fine packed grain (packed snow, not cut ice).
+- The volume's box made long enough for the front (a straight edge in round 1 was the box cutting it).
+
+Judge, verbatim:
+
+> **Grade: ok**
+>
+> 1. **Trail: FAIL.** The trail is long and grows with runes (fly2 vs fly5 at t=0.5, strip5 t=0.167). But for most of its length it is an even band at flight height (fly5 t=0.2–0.3, strip5 t=0.167–0.2). It only thins at the far tail. At 2 runes it starts about half the ball's width (fly2, close t=0.117), so it never begins as wide as the ball. It never rises, but it hardly sinks either.
+> 2. **Ball: PASS (weak).** It now reads as a lumpy packed snowball with blue-grey shading, not faceted ice (close t=0.083–0.15). The stretch is barely there. It is slightly oval at most, so it doesn't read as motion. At impact it squashes into a hard, edge-on white disc or plate (close t=0.183–0.25, miss2/miss5 t=0.6), which reads as a coin, not a snow squash.
+> 3. **Splash: FAIL.** It is one mark now and washes forward on a miss (miss5 t=0.8–1.5), so the split is fixed. But the wash opens as a hard-edged, opaque white crescent wall (miss5 t=0.73–0.8, strip5 t=0.233). It ends up a stretched oval about 5.7 u long but only about 3 u across at 5 runes (miss5 t=1.1), so it is too narrow for the 4.6 u disc. A warm glow patch also appears ahead of the ball before it lands (miss2/miss5 t=0.6–0.67).
+> 4. **Scaling: PASS.** The 5-rune trail and splash are clearly bigger (hit5 t=0.45, g26-5 t=0.45). In crowd5 the goblins stay readable at t=0.267–0.8. It is solid but not awe: the burst is a white smear, not a blast wave.
+> 5. **Cold material: FAIL (borderline).** The ball and trail have some blue-grey. The wash and impact are flat opaque white with no shading or powder grain (hit5 t=0.45–0.9, miss5 t=1.1). That is exactly the "flat and white" read the user flagged.
+> 6. **Nothing worse: FAIL.** The impact got worse. PREV burst into puffy powder (PREV-close t=0.183). BUILD shows a hard, flat white sheet (close t=0.25, strip2 t=0.233). The 5-rune aftermath is also a denser, more opaque white blob than PREV's lighter haze (hit5 t=0.6 vs PREV-hit5 t=0.6).
+>
+> **Does it match what the user described?** Partly. It is faster, has a longer tail and has an area splash that scales with runes. But the squash reads as a flat plate, the trail is a band rather than the classic tail, and the splash is a flat white stamp rather than a snowy blast wave.
+>
+> **Single biggest problem:** The impact and splash are flat, opaque, hard-edged white geometry (the crescent wall and the plate). They are not soft snow powder bursting and rolling outward.
+>
+> **Three changes:** 1. Replace the crescent and plate impact with a burst of packed-snow chunks plus soft powder puffs. Make the wash a translucent, blue-grey-shaded haze with a soft, noisy edge that rolls out across the full disc: 4.6 u across at 5 runes and centred ahead. Drop the pre-impact glow patch. 2. Shape the trail: start it at the full ball width, then taper it to nothing and sink it toward the floor over its length. 3. Make the flight stretch visible: about 1.3 to 1.5 times longer along the flight, rounder at the front. Keep the squash brief and three-dimensional (a flattened snowball), not an edge-on disc.
+
+(The "3 u across" is the camera's foreshortening of the disc across the line as much as the wash; the warm glow ahead of the ball is not this look's: it has no light in flight, and the Fireball's judges saw it too, so it is the lab's.)
+
+### Round 4
+
+Changed: the front's crest lower (`0.18 + 0.05 Rp` over the wash, from `0.4 + 0.1 Rp`), the wash thinner (extinction 2.4 against 3.6), a wider soft edge and a step bluer; the hit squash milder (0.84 along, 1.1 across); the flight stretch stronger (1.4 along, 0.88 across); the trail puffs as wide as the ball at birth, tapering `(1 - q)^2`, sinking faster (`0.07 + 0.02n` s); the trail's life `0.45 + 0.1n` s.
+
+Judge, verbatim:
+
+> Grade: weak
+>
+> 1. **Trail: FAIL.** It is long and grows with runes, but it is an even band all the way back to the staff. It doesn't taper to nothing, and at the 1.4-u flight height you can't see it sink (strip5 t=0.133–0.2, close t=0.117–0.15). At 5 runes it reads as a thick white slab, not "the classic tail". Only fly5 t=0.5 thins at the old end.
+> 2. **Ball: FAIL.** It is stretched into an oval, which is good, and there is a slight squash at the end (miss2 t=0.6). But the hard dark-blue outline and smooth or angular faces make it read as a porcelain egg or faceted rock. At hit5 t=0.2 and g26-5 t=0.167 it is a see-through glassy shell, close to Ice. The packed-snow lumpiness of the PREV ball (PREV-close t=0.083) is gone.
+> 3. **Splash: FAIL.** The miss now gives one wash pushed ahead of the end point, so the two-mark problem is fixed (miss5 t=0.73–0.9). But it is far too small. At 5 runes it is about 1.5–2 u across against the 4.6 u disc, roughly 3 ball-widths where it should be about 7; miss2 is also about half size. It looks like a flat opaque blob stamped at the impact, not a low spreading wash. On hits it is barely visible under the goblins (hit2 t=0.3–0.6, g26-2 t=0.45), so a player can't see what got caught. A stray warm glow sits ahead of the ball at miss t=0.6–0.67.
+> 4. **Rune scaling: FAIL.** The 5-rune trail and ball are bigger, but the splash isn't much bigger and gives no sense of awe. In crowd5 the splash can't be told apart from the Chilled frost. The goblins stay readable.
+> 5. **Reads as cold: FAIL, barely.** The trail powder reads as snow. The wash is flat pure white with no blue-grey shading, and the burst chunks are small blue bead clusters (miss t=0.73–0.9), close to the "opaque sprite cluster" the user rejected.
+> 6. **Nothing worse than PREV: FAIL.** The ball material got worse (glassy or outlined instead of lumpy snow), and the trail lost the wispy tapered tail PREV had (PREV-close t=0.15–0.183). The hit burst onto the goblins is weaker at 2 runes (PREV-hit2 t=0.2 against BUILD-hit2 t=0.2).
+>
+> Does it match what the user described? **Partly.** It is faster, the tail is longer and the ball stretches, as asked. But the area effect at the end is too small to read as scaled by the runes, and the ball has drifted from "the snowball is good".
+>
+> Biggest problem: the splash is a small white blob, about half the sim's disc or less, and invisible on hits. The area of effect the user asked for doesn't read.
+>
+> Changes that would raise the grade most: 1. Build the splash to the sim's disc: 2.8 u / 4.6 u across, centred half a radius ahead of the end point. Make it a low, uneven powder sheet with blue-grey shading that rolls outward in the flight direction over about 0.3 s, then thins. Keep it visible on the floor around and past the goblins. 2. Taper the trail: as wide as the ball at the ball, shrinking to nothing within its length, sinking toward the floor and breaking into wisps at the old end. No continuous band back to the staff. 3. Restore the packed-snow ball: lumpy silhouette, soft blue-grey shading, no dark outline and no see-through shell. Keep the stretch, rounder at the front.
+
+(Round 4's thinner wash lost its thin parts entirely, so it shrank to half the disc: a step back.)
+
+### Round 5 (the last)
+
+Changed: the wash's edge back out to the disc's radius (`(1.08 - max(rr, yF/H)) 2.2`), extinction 3.4, a step bluer again; the ball lumpier (half the lumps' facets) with a lighter steel rim (0.5 against 0.85); the trail's puffs `1.25 (1 - q)^3` of R wide, its life `0.38 + 0.09n` s, so it narrows within a short throw too.
+
+Judge, verbatim:
+
+> **Grade: ok**
+>
+> 1. **Trail: PASS (just).** In fly2 and fly5 (t=0.3 to 0.5) the trail is long, longer at 5 runes, starts about as wide as the ball, then thins, sinks a little and fades out. It never rises. Up close at 5 runes it reads as a tube, not a taper: strip5 t=0.1 to 0.133 shows an even, wide white band running all the way from the staff to the ball.
+> 2. **Ball: PASS.** close t=0.083 to 0.15 and fly2: a lumpy ball, slightly egg-shaped and rounder at the front, white with blue-grey shading. It reads as packed snow, not ice. The stretch is very slight, and the impact shows no squash. At strip5/hit5 t=0.167 to 0.2 the ball shows as a see-through shell with a seam, more like a bubble than snow.
+> 3. **Splash: FAIL.** It is now one mark, roughly the size of the sim's disc, and it covers both goblins (hit5 t=0.45 to 0.9). The two-mark problem is fixed. But it doesn't arrive as a low wash. In miss2 and miss5 at t=0.67 to 0.8 it shows up as an upright white crescent wall with a hard curved front edge. By t=1.1 to 1.5 it has become a solid round white blob, which is exactly the round stamp to avoid. There is also a warm yellow glow on the floor ahead of the end point (miss2/miss5 t=0.6 to 0.67).
+> 4. **More runes: PASS.** hit5 and g26-5 give a clearly bigger trail and a big disc. In crowd5 (t=0.367 to 0.8) every goblin stays readable inside it.
+> 5. **Reads as cold: FAIL.** The ball and trail pass. The splash, the largest and longest-lasting part, is flat, opaque, solid white with almost no blue-grey and no change in thickness (hit5 t=0.6, miss5 t=1.1). That is exactly the user's "flat and white" complaint, and it reads as a cut-out shape, not as frost.
+> 6. **Nothing worse than PREV: FAIL.** One regression: at impact, PREV showed packed-snow chunks bursting off the first goblin (PREV-close t=0.25, PREV-hit5 t=0.233 to 0.3). In BUILD, a see-through sphere and a white blade-shaped sheet mostly replace them (BUILD-close t=0.183 to 0.25, strip5 t=0.167 to 0.2). The settled splash is also much more opaque than PREV's haze.
+>
+> **Does it match what the user described?** Partly. It is faster, has a long tail and now has an area splash that scales with runes. But the splash is a white stamp rather than a frost haze washing on, and the burst into snow chunks is weaker than before.
+>
+> **Biggest problem:** the splash is a flat, opaque white cut-out. It arrives as an upright crescent wall and settles into a uniform round disc, with no blue-grey shading, no thin areas and no low rolling haze.
+>
+> **Changes that would most raise the grade:** 1. Rebuild the splash as a low, see-through haze: peak opacity around 0.5 to 0.6, blue-grey shading with denser and thinner patches, and a soft broken edge that drifts on in the flight direction. Replace the upright crescent with a rolling bank no higher than a goblin's knees. 2. Bring back the burst of packed-snow chunks at impact, add a short squash of the ball as it hits, and remove the see-through shell or bubble look at t=0.167 to 0.2. 3. Taper the 5-rune trail from the ball outward (strip5 t=0.1 to 0.133), with powder breaking up near the staff, and remove the warm glow ahead of the end point on a miss.
+
+### Where take 2 ends
+
+- **Fixed:** the miss's two marks (one wash now, every judge from round 3 on); the ball reads as packed snow, not ice (round 3 and 5); the splash is the sim's disc and scales with runes (round 5; round 4's was too thin to show its size); the trail is long and grows with runes.
+- **Open:**
+  1. **The wash is flat opaque white and settles into a round disc** (rounds 3 and 5's biggest problem, the same as the draft's "a little flat and white"). The thickness that makes it show its true size is what makes it a flat white cut-out; a thinner haze (round 4) lost its size. The next try is the material, not the shape: a see-through haze with blue-grey patches and real thin areas (a density from the noise, not a slab with a noisy edge), its crest a low rolling bank.
+  2. **The burst:** the chunks of packed snow at impact read weaker than the draft's (round 5), and the flattened ball for the frame it breaks reads as a plate or a see-through shell; to look at in the clips, perhaps drop the hit squash.
+  3. **The trail at 5 runes on a short throw** is still a wide band from staff to ball (strip5); it tapers only over a long flight (fly5). A tail that tapers within the distance flown would be shorter on long throws: the user's "longer" and "the classic tail" pull against each other at 25 u/s.
+  4. The warm glow on the floor ahead of the ball before it lands is not this look's (it has no light in flight); likely the lab's.
+- **Clips** (view 14, 3 s): `game/shots/fx/fz2-2-hit.mp4`, `fz2-5-hit.mp4` (on the goblins), `fz2-2-miss.mp4`, `fz2-5-miss.mp4` (empty floor, to the end of the range).

@@ -63,7 +63,9 @@ ${NOISE}
 uniform vec3 uP, uDir, uSide, uLo, uHi;
 uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
 // uImp: s since it ended (-1 in flight); uChg: the charge 0..1 (-1 not charging); uWash: how far the hit washes on (u)
-uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uWash, uSalt, uFlown, uSmokeK;
+uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uWash, uSalt, uFlown, uSmokeK, uSpl;
+// the head's half-lengths against its radius: in front, behind, across (stretched in flight, squashed at launch and hit)
+uniform vec3 uHS;
 // bursts where a charged ball went through a body: (u along the frame, z across, s since, 1 if set)
 uniform vec4 uT0, uT1;
 in vec3 vWorld;
@@ -85,10 +87,26 @@ float burst(vec3 l, vec4 T, float R) {
   float Rb = R * (0.7 + 2.2 * min(s, 0.3));
   return (1.0 - length((l - c) / vec3(Rb * 1.6, Rb, Rb * 1.25))) * 1.2 - 2.6 * smoothstep(0.1, 0.5, s);
 }
+// the splash (the sim's disc: radius uSpl, centred half of it on along the line): fire laid low over the whole disc behind
+// a front that runs on from the end to its far edge, its leading edge a taller jet, the whole gone to soot by 0.75 s
+float gSpl = 0.0, gF = 0.0;
+float splashB(vec3 l, float yF) {
+  if (uImp < 0.0 || uSpl <= 0.0) return -3.0;
+  float i = uImp, Rs = uSpl;
+  float rr = length(vec2(l.x - 0.5 * Rs, l.z)) / Rs;
+  gF = Rs * (-0.4 + 2.0 * (1.0 - exp(-i / 0.09)));
+  // the front is an arc, its middle (on the line) leading
+  float zq = l.z / Rs, dx = l.x - gF + 0.45 * Rs * zq * zq;
+  float laid = smoothstep(0.25 * Rs, -0.2 * Rs, dx);
+  float crest = exp(-dx * dx / (0.06 * Rs * Rs)) * (1.0 - smoothstep(0.12, 0.4, i));
+  float H = (0.28 + 0.1 * Rs) + (0.4 + 0.12 * Rs) * crest;
+  // a steep edge just inside the disc, so with the noise's tearing the fire's edge lies on the disc's
+  return (1.0 - max(rr, yF / H)) * 3.0 + 0.3 * crest + 0.5 * clamp(l.x / Rs, -0.5, 1.0) - 0.4 - 3.0 * (1.0 - laid) - 2.6 * smoothstep(0.2, 0.62, i);
+}
 // density (0..) and heat (0 hottest .. 1 out) at l (the ball's frame: x along its flight from the head, y up, z across)
 float gSoot = 0.0;
 vec2 gas(vec3 l, vec3 w) {
-  gSoot = 0.0;
+  gSoot = 0.0; gSpl = 0.0;
   float R = uR, base, s = 0.0, imp = max(uImp, 0.0), hit = step(0.0, uImp), tear;
   vec3 np;
   if (uChg >= 0.0) {
@@ -101,25 +119,30 @@ vec2 gas(vec3 l, vec3 w) {
     tear = 1.4;
   } else {
     // the head: a ball, blunt in front, the mass carried on and spread on the hit
-    float k = smoothstep(0.0, 0.12, imp) * hit;
+    float k = smoothstep(0.035, 0.14, imp) * hit;
     float Ri = R * (1.0 + 1.7 * min(imp, 0.35));
-    vec3 hl = (l - headC(imp)) / vec3(Ri * mix(l.x > 0.0 ? 0.85 : 1.1, 2.4, k), Ri * mix(1.0, 0.85, k), Ri * mix(1.0, 1.3, k));
+    vec3 hl = (l - headC(imp)) / vec3(Ri * mix(l.x > 0.0 ? uHS.x : uHS.y, 2.4, k), Ri * mix(uHS.z, 0.85, k), Ri * mix(uHS.z, 1.3, k));
     float head = (1.0 - length(hl)) * 1.05 - 2.6 * smoothstep(0.14, 0.6, imp);
     // the tail: as wide as the head where it leaves it, tapering to nothing, wearing away once the ball has hit
     s = clamp(-l.x / max(uTail, 0.05), 0.0, 1.0);
-    float rt = R * (0.95 * pow(1.0 - s, 0.8) + 0.03);
+    float rt = R * (1.05 * pow(1.0 - s, 1.2) + 0.03);
     float tail = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / rt) - 1.4 * smoothstep(0.55, 1.0, s) - 3.0 * step(uTail, -l.x) - 3.2 * smoothstep(0.0, 0.3, imp);
     // a thin ribbon of smoke peeling off the tail's back half, dark against the sand, never further back than the staff
     float ss = -l.x / max(uTail, 0.05);
     float smoke = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / (R * (0.3 + 0.25 * ss))) * 0.55 - 2.5 * (1.0 - smoothstep(0.5, 0.95, ss)) - 2.5 * smoothstep(1.2, 1.7, ss) - 3.0 * step(uFlown, -l.x) - 3.0 * smoothstep(0.0, 0.5, imp) - 4.0 * (1.0 - uSmokeK);
     base = max(max(head, tail), max(burst(l, uT0, R), burst(l, uT1, R)));
+    float spl = splashB(l, w.y - uFloorY);
+    if (spl > base) { base = spl; gSpl = 1.0; }
     gSoot = smoothstep(-0.1, 0.15, smoke - base);
     base = max(base, smoke);
     // the noise is fixed in the world (the head churns through it, the tail tears where the ball passed), turning slowly
     // sideways, never up
     // stretched along the line, so the gas tears into tongues pointing back
-    np = vec3((l.x + uFlown) * 1.4, l.y * 3.4, l.z * 3.4) + vec3(0.0, 0.0, -uClock * 0.7) + uSalt;
-    tear = mix(1.3, 2.6, s) + 1.0 * k + 0.6 * gSoot;
+    np = gSpl > 0.5
+      // the splash: streaks drawn out along the line, flowing on
+      ? vec3((l.x + uFlown) * 0.5 - uClock * 2.5, l.y * 3.0, l.z * 5.0) + uSalt
+      : vec3((l.x + uFlown) * 1.4, l.y * 3.4, l.z * 3.4) + vec3(0.0, 0.0, -uClock * 0.7) + uSalt;
+    tear = gSpl > 0.5 ? 2.2 : mix(1.0, 2.6, s) + 1.0 * k + 0.6 * gSoot;
   }
   if (base < -0.7) return vec2(0.0, 1.0);
   // the warp boils fast (the head churns frame to frame) while the gas it moves stays where the ball passed
@@ -129,6 +152,9 @@ vec2 gas(vec3 l, vec3 w) {
   float d = base + (n - 0.5) * tear;
   if (d <= 0.0) return vec2(0.0, 1.0);
   float heat = 1.0 - 0.85 * clamp(d * 1.6, 0.0, 1.0) + (uChg >= 0.0 ? 0.1 : 0.0) + 0.55 * s + 1.1 * smoothstep(0.08, 0.55, imp) + 1.2 * gSoot;
+  // the splash: hottest at its running front, cooling behind it and with time to a smear of soot
+  // (kept off the near-black end of the ramp until it dies, so its thin edges never read as a brown fringe)
+  if (gSpl > 0.5) heat = min(1.0 - 0.85 * clamp(d * 1.6, 0.0, 1.0) + 0.6 * smoothstep(0.05, 0.6, imp) + 0.35 * clamp((gF - l.x) / (1.6 * uSpl), 0.0, 1.0), 0.5 + 0.25 * smoothstep(0.3, 0.6, imp));
   // the gas peaks at orange: the white-hot is the heart's own glow, so it stays saturated on pale sand
   return vec2(d, max(heat, 0.2));
 }
@@ -153,12 +179,12 @@ void main() {
     vec3 l = lo + ld * t, w = ro + rd * t;
     if (w.y > uFloorY) {
       // the white-hot heart, its own glow seen through the flame round it
-      vec3 cq = l - hc; cq.x *= l.x > hc.x ? 1.3 : 0.75;
+      vec3 cq = l - hc; cq.x *= l.x > hc.x ? 1.25 / uHS.x : 0.8 / uHS.y; cq.yz /= uHS.z;
       glow += (1.0 - 0.5 * acc) * exp(-dot(cq, cq) / (coreR * coreR)) * coreK * dt * 9.0;
       vec2 g = gas(l, w);
       if (g.x > 0.0) {
         // (smoke is thin: it darkens the sand, never blocks it)
-        float a = 1.0 - exp(-g.x * mix(14.0, 4.0, gSoot) * dt);
+        float a = 1.0 - exp(-g.x * mix(mix(14.0, 5.0, gSpl), 4.0, gSoot) * dt);
         vec3 em = gasRamp(g.y) * smoothstep(0.1, 0.45, g.x);
         colr += (1.0 - acc) * a * em;
         acc += (1.0 - acc) * a;
@@ -181,6 +207,7 @@ class GasBall {
     uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uSide: { value: new THREE.Vector3(0, 0, 1) },
     uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorY: { value: 0 }, uWash: { value: 1 }, uSalt: { value: 0 }, uFlown: { value: 0 }, uSmokeK: { value: 1 },
+    uSpl: { value: 0 }, uHS: { value: new THREE.Vector3(1, 1, 1) },
     uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() }, uSeed: { value: 0 },
   };
   constructor() {
@@ -403,7 +430,8 @@ export class Fireball implements MissileLook {
       const sp = Math.hypot(r.vx, r.vz) || 1, dir: V3 = [r.vx / sp, 0, r.vz / sp], side: V3 = [-dir[2], 0, dir[0]];
       const n = r.n, R = r.r * 0.9 * K.k.uKSize.v;
       const head = this.at(r, fl);
-      const tail = Math.min(sp * fl, (1.1 + 0.4 * n) * K.k.uKTail.v * Math.max(0.7, sp / 16));
+      // the classic tail, long (every rock flies at the sim's one speed, so its length is set here, not by the speed)
+      const tail = Math.min(sp * fl, (2.0 + 1.0 * n) * K.k.uKTail.v);
       const b: Ball = { r, n, R, sp, dir, side, tau, fl, imp, head, end: head, tail };
       if (imp >= 0) this.hits.push({ t: r.end, n, ux: dir[0], uz: dir[2] });
       if (mode === 0) { if (vi < MAX_VOL) this.gasBall(this.vols[vi++], b, td); this.flightSparks(b, 0.9); }
@@ -414,7 +442,11 @@ export class Fireball implements MissileLook {
       // warm light riding with the ball, and a flash on the hit
       const Lk = K.k.uKLight.v;
       if (imp < 0) lights?.add(head[0], head[1], head[2], 0xff7a2a, (2 + 3 * n) * Lk, 3 + 0.9 * n);
-      else if (imp < 0.6) { const f = add(head, dir, 0.6 * K.k.uKWash.v); lights?.add(f[0], f[1], f[2], 0xff9a40, (14 + 5 * n) * Math.exp(-imp / 0.14) * Lk, 4 + 0.7 * n); }
+      else if (imp < 0.8) {
+        // over the splash's disc
+        const Rs = this.splashR(r), f = add(head, dir, 0.5 * Rs * K.k.uKWash.v);
+        lights?.add(f[0], f[1], f[2], 0xff9a40, (14 + 6 * n) * Math.exp(-imp / 0.2) * Lk, Rs + 2.5 + 0.5 * n);
+      }
     }
     for (const c of charges) {
       const dir: V3 = [c.ax, 0, c.az], R = c.r * 0.9 * K.k.uKSize.v, p: V3 = [c.x, c.y, c.z];
@@ -426,13 +458,21 @@ export class Fireball implements MissileLook {
     this.B.end();
   }
 
+  /** The radius of rock r's splash (the sim's, from every carried rune), or the sim's rule from its runes if unset. */
+  private splashR(r: MissileRec): number { return r.splash > 0 ? r.splash : 1.4 + 0.3 * Math.max(0, r.n - 2); }
+
   // ---- mode 0 ----
 
   /** The gas comet; `tailK` < 1 keeps only a stub of its tail and no smoke (mode 3: the flipbooks are the tail). */
   private gasBall(v: GasBall, b: Ball, td: number, tailK = 1): void {
     const u = v.u, { R, imp, head, dir, side, r } = b;
     u.uSmokeK.value = tailK < 1 ? 0 : 1;
-    const wash = (1.2 + 0.3 * b.n) * K.k.uKWash.v;
+    const Rs = this.splashR(r) * K.k.uKWash.v, wash = 1.1 * Rs;
+    u.uSpl.value = Rs;
+    // squash and stretch (front, back, across against the radius): squashed as it leaves the charge, drawn out in flight,
+    // flattened against what it hits for the moment before it breaks
+    if (imp >= 0) u.uHS.value.set(0.55, 0.85, 1.3);
+    else { const k = smooth(0, 0.07, b.tau); u.uHS.value.set(0.8 + 0.15 * k, 0.8 + 0.9 * k, 1.18 - 0.3 * k); }
     u.uFlown.value = b.fl * b.sp;
     u.uP.value.set(head[0], head[1], head[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(side[0], 0, side[2]);
     u.uR.value = R; u.uTail.value = Math.max(0.05, b.tail * tailK); u.uImp.value = imp; u.uChg.value = -1; u.uClock.value = td; u.uWash.value = wash;
@@ -449,8 +489,10 @@ export class Fireball implements MissileLook {
       lox = Math.min(lox, ua - R * 2);
     }
     const hit = imp >= 0;
-    u.uLo.value.set(lox, fy - head[1], -R * (hit ? 3.6 : 2.2));
-    u.uHi.value.set(hit ? wash + R * 4.5 : R * 1.6, R * 2.2 + (hit ? 0.8 : 0), R * (hit ? 3.6 : 2.2));
+    if (hit) lox = Math.min(lox, -0.6 * Rs - R);
+    const zw = hit ? Math.max(R * 3.6, Rs * 1.15) : R * 2.2;
+    u.uLo.value.set(lox, fy - head[1], -zw);
+    u.uHi.value.set(hit ? Math.max(wash + R * 4.5, 2.3 * Rs + R) : R * 2.0, R * 2.2 + (hit ? 0.8 : 0), zw);
     v.mesh.visible = imp < 1.1;
   }
 
@@ -458,6 +500,7 @@ export class Fireball implements MissileLook {
     const u = v.u;
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
+    u.uSpl.value = 0; u.uHS.value.set(1, 1, 1);
     u.uT0.value.set(0, 0, 0, 0); u.uT1.value.set(0, 0, 0, 0);
     const fy = this.heightAt(p[0], p[2]);
     u.uFloorY.value = fy + 0.02;
@@ -473,7 +516,8 @@ export class Fireball implements MissileLook {
     // flames torn off the head: born on it, falling behind (they keep a quarter of its speed), large at birth and
     // shrinking; their painted tips trail back
     // mode 3: fewer, smaller, see-through tongues torn off the gas comet, not the tail itself
-    const rate = (70 + 16 * n) * (core ? 1 : 0.5), life = 0.18 + 0.035 * n * K.k.uKTail.v, fk = core ? 1 : 0.5;
+    // mode 3: they live as long as the gas tail is long (they fall behind at three quarters of its speed)
+    const rate = (70 + 16 * n) * (core ? 1 : 0.9), life = core ? 0.18 + 0.035 * n * K.k.uKTail.v : (0.85 * b.tail) / (0.75 * sp) + 0.02, fk = core ? 1 : 0.75;
     const k0 = Math.max(0, Math.floor((tau - life) * rate)), k1 = Math.floor(fl * rate);
     for (let k = k0; k <= k1; k++) {
       const ts = k / rate, a = tau - ts;
@@ -482,7 +526,7 @@ export class Fireball implements MissileLook {
       const ang = hash(sd) * 6.2832, rad = R * 0.5 * hash(sd + 1) * (1 + 1.5 * q);
       let p = this.at(r, ts);
       p = add(add(add(p, side, Math.cos(ang) * rad), up, Math.sin(ang) * rad * 0.7), dir, sp * 0.25 * a);
-      const len = R * (1.6 - 0.7 * q) * (0.8 + 0.4 * hash(sd + 2)), half = core ? R * (0.95 * Math.pow(1 - q, 0.8) + 0.12) : R * 0.6 * (0.9 * Math.pow(1 - q, 1.3) + 0.06);
+      const len = R * (1.6 - 0.7 * q) * (0.8 + 0.4 * hash(sd + 2)), half = core ? R * (0.95 * Math.pow(1 - q, 0.8) + 0.12) : R * (0.9 * Math.pow(1 - q, 1.2) + 0.05);
       this.B.seg(L_FLAME, add(p, dir, core ? R * 0.45 : 0), add(p, dir, -len * (core ? 1 : 0.7)), half, fk * (imp < 0 ? 1 : Math.exp(-imp / 0.15)), sd, P.sheet, q, q * 0.9, 0);
     }
     // smoke peeling off the tail's end
@@ -508,6 +552,7 @@ export class Fireball implements MissileLook {
 
   /** The hit: the ball's flames carried on the way it flew, fanning out and slowing, burning out. */
   private washSheets(b: Ball, core: boolean): void {
+    if (!core) { this.splashSheets(b); return; }
     const { r, n, R, dir, side, imp, head } = b, wash = (1.0 + 0.2 * n) * K.k.uKWash.v;
     const m = 14 + 5 * n;
     for (let j = 0; j < m; j++) {
@@ -521,6 +566,39 @@ export class Fireball implements MissileLook {
       this.B.seg(L_FLAME, add(p, vd, R * (core ? 0.3 : 0.2)), add(p, vd, -R * (core ? 1.4 - 0.5 * q : 2.8 - 1.2 * q)), half, core ? 1 : 1 - smooth(0.45, 0.8, q), sd, P.sheet, q, 0.2 + 0.7 * q, 0);
     }
     if (imp < 0.3) this.B.seg(L_GLOW, add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), R * (1.6 + 2 * imp), (core ? 0.6 : 0.35) * Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.3, 0.2);
+  }
+
+  /**
+   * Mode 3's hit: a jet of long torn flame streaks carried on from the ball's last stretch of flight over the whole of
+   * the sim's splash disc (radius Rs, centred half of it on), each running on to its own spot in the disc, low, and
+   * burning out; so the fire washes on and covers what the splash caught.
+   */
+  private splashSheets(b: Ball): void {
+    const { r, n, R, dir, side, imp, head } = b, Rs = this.splashR(r) * K.k.uKWash.v;
+    const fy = this.heightAt(head[0], head[2]);
+    const m = 16 + 8 * n;
+    for (let j = 0; j < m; j++) {
+      const sd = r.seed * 0.71 + j * 13.1, t = imp - hash(sd) * 0.1, life = 0.4 + 0.3 * hash(sd + 1);
+      if (t < 0 || t > life) continue;
+      const q = t / life;
+      // its spot in the disc's forward part (a wedge opening from the end to the far edge, as wide as the disc there),
+      // and where it starts: at the end; so the streaks shoot on, the brightest out front
+      const f = Math.pow(hash(sd + 3), 0.7), ua = (0.25 + 1.2 * f) * Rs;
+      const half0 = Math.sqrt(Math.max(0, Rs * Rs - (ua - 0.5 * Rs) * (ua - 0.5 * Rs)));
+      const za = (hash(sd + 2) - 0.5) * 2 * Math.min(half0, (0.3 + 0.8 * f) * Rs) * 0.9;
+      const tgt: V3 = [head[0] + dir[0] * ua + side[0] * za, fy + 0.15 + 0.35 * hash(sd + 5), head[2] + dir[2] * ua + side[2] * za];
+      const src: V3 = add(head, dir, -0.15 * Rs * hash(sd + 4));
+      const dx = tgt[0] - src[0], dy = tgt[1] - src[1], dz = tgt[2] - src[2], dl = Math.hypot(dx, dy, dz) || 1;
+      const vd: V3 = [dx / dl, dy / dl, dz / dl];
+      // still running on slowly once there
+      const e = 1 - Math.exp(-t / 0.1), p = add(add(src, vd, dl * e), dir, 0.8 * t);
+      const len = Math.min(R * (1.4 + 1.0 * hash(sd + 6)), 0.9 * dl * e + R * 0.3) * (1 - 0.5 * q), half = R * (0.45 * (1 - q) + 0.1);
+      this.B.seg(L_FLAME, add(p, vd, R * 0.2), add(p, vd, -len), half, 1 - smooth(0.5, 0.85, q), sd, P.sheet, q, 0.15 + 0.75 * q, 0);
+    }
+    if (imp < 0.3) {
+      const g = add(head, dir, 0.5 * Rs * (1 - Math.exp(-imp / 0.08)));
+      this.B.seg(L_GLOW, g, g, R * (1.6 + 2 * imp), 0.35 * Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.3, 0.2);
+    }
   }
 
   /** A charged ball going through a body: its flames torn forward round it. */
@@ -632,7 +710,7 @@ export class Fireball implements MissileLook {
   private aftermath(b: Ball, mode: number): void {
     const { r, n, R, dir, side, imp, head } = b, wash = (1.0 + 0.2 * n) * K.k.uKWash.v;
     // embers: thrown on the way it flew, arcing down, some bouncing, cooling
-    const m = 16 + 6 * n;
+    const m = mode === 3 ? 8 + 3 * n : 16 + 6 * n;
     for (let j = 0; j < m; j++) {
       const sd = r.seed * 0.63 + j * 7.9, t = imp - hash(sd) * 0.08, life = 0.5 + 0.6 * hash(sd + 1);
       if (t < 0 || t > life) continue;

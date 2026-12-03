@@ -1016,7 +1016,7 @@
      "title": "Rock",
      "shape": "missile",
      "value": 28,
-     "crowd": 392,
+     "crowd": 28,
      "runes": 1,
      "seconds": 1.4,
      "perRune": 28,
@@ -1028,7 +1028,7 @@
      "title": "Rock",
      "shape": "missile",
      "value": 69.9,
-     "crowd": 3915.4,
+     "crowd": 69.9,
      "runes": 2,
      "seconds": 1.42,
      "perRune": 35,
@@ -1838,47 +1838,47 @@
    "cast": "force",
    "heals": false,
    "base": 28,
-   "baseCrowd": 392,
+   "baseCrowd": 28,
    "rows": [
     {
      "add": "water",
      "title": "Mud ball",
      "value": 32,
-     "crowd": 2048,
+     "crowd": 68.8,
      "gain": 1.14,
-     "crowdGain": 5.22
+     "crowdGain": 2.46
     },
     {
      "add": "cold",
      "title": "Frost boulder",
      "value": 33,
-     "crowd": 462,
+     "crowd": 72,
      "gain": 1.18,
-     "crowdGain": 1.18
+     "crowdGain": 2.57
     },
     {
      "add": "arcane",
      "title": "Arcane boulder",
      "value": 44,
-     "crowd": 616,
+     "crowd": 107.2,
      "gain": 1.57,
-     "crowdGain": 1.57
+     "crowdGain": 3.83
     },
     {
      "add": "fire",
      "title": "Fireball",
      "value": 51.2,
-     "crowd": 680.8,
+     "crowd": 132.4,
      "gain": 1.83,
-     "crowdGain": 1.74
+     "crowdGain": 4.73
     },
     {
      "add": "earth",
      "title": "Rock",
      "value": 69.9,
-     "crowd": 3915.4,
+     "crowd": 69.9,
      "gain": 2.5,
-     "crowdGain": 9.99
+     "crowdGain": 2.5
     }
    ]
   },

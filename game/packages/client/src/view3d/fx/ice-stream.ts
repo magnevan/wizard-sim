@@ -32,7 +32,9 @@ async function loadTex(name: 'shards' | 'glitter'): Promise<void> {
   } catch { /* drawn without it */ }
 }
 if (typeof document !== 'undefined') await Promise.all([loadTex('shards'), loadTex('glitter')]);
-import { MAX_MISSILES, PF, type World } from '@wizard-sim/sim';
+import { EL, MAX_MISSILES, PF, type World } from '@wizard-sim/sim';
+import { streamExtraOf, type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
+import type { SpellLights } from './lights';
 import { HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
@@ -298,6 +300,23 @@ export class IceStreamFx {
   private lastD = new Float32Array(MAX_MISSILES * 2);
   private lastR = new Float32Array(MAX_MISSILES);
   private cluster = new Uint8Array(MAX_MISSILES);
+  // the extra element each live shard carries (stream-extra.ts), its runes, heading and speed, kept for where it ends
+  private extraEl = new Uint8Array(MAX_MISSILES);
+  private extraN = new Uint8Array(MAX_MISSILES);
+  private lastV = new Float32Array(MAX_MISSILES * 3);
+  private extras = new Map<number, StreamExtra>();
+  private lands = new Map<number, StreamLand[]>();
+  private zaps: StreamZap[] = [];
+
+  /** Hand the shards carrying `el` (Arcane, Lightning, Cold or Water) to its look: their landings, hops and flight. */
+  carry(el: number, look: StreamExtra): void {
+    this.extras.set(el, look);
+    this.lands.set(el, []);
+    this.group.add(look.group);
+  }
+
+  /** Whether the chain's hops (zaps with the stream's Ice look) are drawn here, so the stand-ins step aside. */
+  drawsChain(): boolean { return this.extras.has(EL.lightning); }
 
   constructor() {
     // the live shards: row 0 where, row 1 velocity, seed and age (SHARD_MOTION)
@@ -343,6 +362,12 @@ export class IceStreamFx {
             this.push({ t, seed: s + i * 17.13, kind: 2, x: bx, h, z: bz, g: this.heightAt(bx, bz), size: 0.75, tick });
           }
           this.cluster[j] = 0;
+          const el = this.extraEl[j], list = el ? this.lands.get(el) : undefined;
+          if (list) {
+            const hit = m.lastHit[j], o = m.owner[j];
+            list.push({ tick, t, seed: s, x, h, z, g: this.heightAt(x, z), dx: this.lastV[j * 3], dz: this.lastV[j * 3 + 1], speed: this.lastV[j * 3 + 2], hit: hit >= 0 && hit !== o ? hit : -1, n: this.extraN[j], scale: m.scale[j] });
+          }
+          this.extraEl[j] = 0;
           this.born[j] = -1;
         }
         continue;
@@ -350,6 +375,11 @@ export class IceStreamFx {
       if (this.born[j] < 0) this.born[j] = tick;
       const x = m.x[j], z = m.y[j], g = this.heightAt(x, z), h = g + MISSILE_H * landDrop(m, j, x, z);
       this.last[j * 3] = x; this.last[j * 3 + 1] = h; this.last[j * 3 + 2] = z;
+      {
+        const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, [el, n] = this.extras.size ? streamExtraOf(w, j) : [0, 0];
+        this.lastV[j * 3] = m.vx[j] / sp; this.lastV[j * 3 + 1] = m.vy[j] / sp; this.lastV[j * 3 + 2] = sp;
+        this.extraEl[j] = this.extras.has(el) ? el : 0; this.extraN[j] = n;
+      }
       if (m.type[j] !== 2) {
         const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
         this.lastD[j * 2] = m.vx[j] / sp; this.lastD[j * 2 + 1] = m.vy[j] / sp; this.lastR[j] = m.r[j];
@@ -371,6 +401,20 @@ export class IceStreamFx {
         }
       }
     }
+    // the chain's hops: a struck body's zap carries the stream's Ice look (effects.ts zap, p.look); an event bears the tick before the step ended (step.ts bumps the clock last)
+    if (this.extras.has(EL.lightning)) {
+      for (const e of w.events) {
+        if (e.kind !== 'zap' || e.look !== EL.ice || e.tick !== tick - 1 || e.x2 === undefined || e.y2 === undefined) continue;
+        if (this.zaps.some((z) => z.tick === tick && z.from === e.who && z.x2 === e.x2 && z.z2 === e.y2)) continue;
+        this.zaps.push({ tick, t, seed: tick * 0.37 + e.who * 3.1, x: e.x, z: e.y, x2: e.x2, z2: e.y2, from: e.who });
+      }
+    }
+    for (const [el, list] of this.lands) {
+      const keep = t - (this.extras.get(el)?.after ?? 0);
+      if (list.length && list[0].t < keep) this.lands.set(el, list.filter((r) => r.t >= keep));
+    }
+    const zKeep = t - (this.extras.get(EL.lightning)?.after ?? 0);
+    if (this.zaps.length && this.zaps[0].t < zKeep) this.zaps = this.zaps.filter((z) => z.t >= zKeep);
     const cut = t - MAX_LIFE;
     if (this.recs.length && this.recs[0].t < cut) this.recs = this.recs.filter((r) => r.t >= cut);
     if (this.recs.length > MAX_REC) this.recs = this.recs.slice(this.recs.length - MAX_REC);
@@ -383,17 +427,24 @@ export class IceStreamFx {
 
   rewind(tick: number): void {
     this.recs = this.recs.filter((r) => r.tick <= tick);
-    for (let j = 0; j < MAX_MISSILES; j++) if (this.born[j] > tick) this.born[j] = -1;
+    for (const [el, list] of this.lands) this.lands.set(el, list.filter((r) => r.tick <= tick));
+    this.zaps = this.zaps.filter((z) => z.tick <= tick);
+    for (let j = 0; j < MAX_MISSILES; j++) if (this.born[j] > tick) { this.born[j] = -1; this.extraEl[j] = 0; }
     this.dirty = true;
   }
 
   /** Is missile j a stream shard being drawn here? (the stand-ins step aside for it) */
   has(w: World, j: number): boolean { return this.born[j] >= 0 && (w.missiles.type[j] === 2 || this.alsoDraws(w, j)); }
 
-  reset(): void { this.recs = []; this.born.fill(-1); this.cluster.fill(0); this.dirty = true; this.shards.count = 0; this.sGeo.instanceCount = 0; }
+  reset(): void {
+    this.recs = []; this.born.fill(-1); this.cluster.fill(0); this.extraEl.fill(0); this.dirty = true; this.shards.count = 0; this.sGeo.instanceCount = 0;
+    for (const el of this.lands.keys()) this.lands.set(el, []);
+    this.zaps = [];
+    for (const x of this.extras.values()) x.reset();
+  }
 
   /** Each frame at effect time t (s), alpha the share of a tick since the last step. */
-  update(w: World, t: number, alpha: number): void {
+  update(w: World, t: number, alpha: number, lights: SpellLights | null = null): void {
     this.clock.value = t;
     if (this.dirty) {
       const P = this.aP.array as Float32Array, R = this.aR.array as Float32Array;
@@ -411,6 +462,7 @@ export class IceStreamFx {
     }
     // the shards, posed from the sim
     const m = w.missiles, D = this.shardTex.image.data as Float32Array, row = MAX_MISSILES * 4;
+    const flying = new Map<number, StreamShard[]>();
     let n = 0;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (n >= MAX_MISSILES) break;
@@ -418,6 +470,8 @@ export class IceStreamFx {
       const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H * landDrop(m, j, x, z);
       const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0], s0 = j * 131 + b0 * 7.3;
       if (m.type[j] === 2) {
+        const el = this.extraEl[j];
+        if (el) (flying.get(el) ?? flying.set(el, []).get(el)!).push({ slot: j, x, h, z, vx: m.vx[j], vz: m.vy[j], age: t - b0 / 60, seed: s0, n: this.extraN[j] });
         D.set([x, h, z, 1], n * 4);
         D.set([m.vx[j], m.vy[j], s0, t - b0 / 60], row + n * 4);
         n++;
@@ -439,7 +493,13 @@ export class IceStreamFx {
     this.shardTex.needsUpdate = true;
     this.shards.u.uSN.value = n;
     this.shards.count = n;
-    this.group.visible = n > 0 || this.recs.length > 0;
+    let extraLive = false;
+    for (const [el, look] of this.extras) {
+      const lands = this.lands.get(el) ?? [], zaps = el === EL.lightning ? this.zaps : [], fl = flying.get(el) ?? [];
+      look.update(t, lands, zaps, fl, lights);
+      extraLive ||= lands.length > 0 || zaps.length > 0 || fl.length > 0;
+    }
+    this.group.visible = n > 0 || this.recs.length > 0 || extraLive;
   }
 
   dispose(): void { this.shards.dispose(); this.shardTex.dispose(); this.sGeo.dispose(); (this.sprites.material as THREE.Material).dispose(); }

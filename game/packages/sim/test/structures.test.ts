@@ -308,6 +308,31 @@ describe('Shield', () => {
     expect(coated).toBe(true);
   });
 
+  it('a coat cancels opposites rune for rune, as the queue does: Ice shot out through a Fire field is spent there', async () => {
+    const { N_EL, cancelOpposed } = await import('../src/elements');
+    // the helper: Fire against Cold and Ice, Water against Lightning, one for one
+    const c = new Uint8Array(N_EL); c[EL.fire - 1] = 1; c[EL.water - 1] = 1; c[EL.ice - 1] = 1; c[EL.lightning - 1] = 1;
+    expect(cancelOpposed(c)).toBe(false);
+    expect(Array.from(c).every((n) => n === 0)).toBe(true);
+    // a Shield + Fire field: an ally's Shard stream fired out through it leaves no Ice shard beyond it
+    const a = arena(2);
+    a.d.aimAt(4, 0).queue('shield', 'fire').cast(BTN.area, 20, 20);
+    a.w.bodies.x[1] = 0.5; a.w.bodies.y[1] = 0;
+    const ally = new Driver(a.w, 1).aimAt(8, 0);
+    ally.queue('water', 'cold');
+    let fired = 0, past = 0;
+    for (let t = 0; t < 90; t++) {
+      ally.tick({ buttons: BTN.force });
+      for (let j = 0; j < a.w.missiles.alive.length; j++) {
+        if (!a.w.missiles.alive[j] || a.w.missiles.type[j] !== 2) continue;
+        fired++;
+        if (a.w.missiles.x[j] > 3.5 && a.w.missiles.els[j * N_EL + EL.ice - 1] > 0) past++;
+      }
+    }
+    expect(fired).toBeGreaterThan(0);
+    expect(past).toBe(0);
+  });
+
   it('a barrier is a force field: your team walks and shoots through it, the other team is stopped', () => {
     const { w, d } = arena(2);
     d.aimAt(4, 0).queue('shield').cast(BTN.area, 20, 20);

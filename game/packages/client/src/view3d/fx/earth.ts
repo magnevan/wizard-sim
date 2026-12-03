@@ -181,7 +181,7 @@ export class EarthFx {
   reset(): void { this.recs = []; this.bySlot.clear(); this.impacts.rewind(-1); this.ground.rewind(-1); for (const l of this.carried.values()) l.reset(); }
 
   /** Draw Earth missiles carrying look `key` (an EL id or STEAM) with `look` instead of leaving them to the stand-ins. */
-  carry(key: number, look: MissileLook): void { this.carried.set(key, look); this.group.add(look.group); }
+  carry(key: number, look: MissileLook): void { this.carried.set(key, look); this.group.add(look.group); if (look.meshes) this.meshes.add(look.meshes); }
 
   /** Whether missile j is a carried rock a registered look draws (the stand-ins step aside). */
   drawsCarried(w: World, j: number): boolean { const k = rockKey(w, j); return !!k && this.carried.has(k); }

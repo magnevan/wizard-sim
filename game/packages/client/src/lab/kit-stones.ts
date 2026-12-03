@@ -200,6 +200,8 @@ export const stoneDecl = (matId: number) => `${WEATHERED.has(STONE_MATS[matId]) 
 uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WEATHERED.has(STONE_MATS[matId]) ? ', stWear, stLawn; uniform float stLawnS, stLawnV' : ''}; uniform vec2 stGridO, stGridN;
 uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;
 vec3 stNrm = vec3(0.0, 1.0, 0.0); float stLaid = 0.0;
+// the floor point's screen derivatives, set by the host at its top, outside any branch (as grDx in kit-ground.ts)
+vec2 stDx = vec2(0.0), stDy = vec2(0.0);
 float stHash(float n) { return fract(sin(n * 12.9898 + 78.233) * 43758.5453); }
 // soft value noise for broad change over the ground (as the proof's patches)
 float stNoise(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -245,9 +247,9 @@ export const stoneFrag = (matId: number) => {
       }
     }${weath ? `
     // the ground between and round the stones: the tile's trodden earth, going over to the lawn where the paving frays out
-    float wf = texture2D(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN)).r;
+    float wf = textureLod(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN), 0.0).r;
     float gN = stNoise(p * 1.1) * 0.45 + stNoise(p * 3.7 + 11.0) * 0.35 + stNoise(p * 9.0 + 5.0) * 0.2;
-    vec3 lawnC = stLawnV > 0.5 ? groundLawn(stLawn, stLawnS, p) : texture2D(stLawn, vec2(p.x, -p.y) / stLawnS).rgb;   // (painted blades up the image: its top away from the camera)
+    vec3 lawnC = stLawnV > 0.5 ? groundLawn(stLawn, stLawnS, p) : textureGrad(stLawn, vec2(p.x, -p.y) / stLawnS, vec2(stDx.x, -stDx.y) / stLawnS, vec2(stDy.x, -stDy.y) / stLawnS).rgb;   // (painted blades up the image: its top away from the camera)
     // the trodden earth with its relief (kit-ground.ts groundEarthT: swells, pebbles, grit), damper where the lawn creeps in
     vec3 earth = grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, p, 0.0, 0.15 + 0.25 * wf) * 0.96
                                  : mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.75) * vec3(0.9, 0.86, 0.82);
@@ -275,12 +277,14 @@ export const stoneFrag = (matId: number) => {
       if (fl > 1.5) uv.y = 1.0 - uv.y;
       int cellN = int(stHash(bestI + 61.0) * ${SHEET.n}.0 - 0.001);
       vec2 suv = (vec2(float(cellN % ${SHEET.cols}), float(cellN / ${SHEET.cols})) + uv) / vec2(${SHEET.cols}.0, ${SHEET.rows}.0);
-      vec3 tex = texture2D(stSheet, vec2(suv.x, 1.0 - suv.y)).rgb;
+      vec2 sg = 0.42 / vec2(${SHEET.cols}.0, ${SHEET.rows}.0);
+      vec2 sgx = vec2(dot(stDx, h0.zw) / h1.x, dot(stDx, vec2(-h0.w, h0.z)) / h1.y) * sg, sgy = vec2(dot(stDy, h0.zw) / h1.x, dot(stDy, vec2(-h0.w, h0.z)) / h1.y) * sg;
+      vec3 tex = textureGrad(stSheet, vec2(suv.x, 1.0 - suv.y), sgx, sgy).rgb;
       col *= 1.0 + (tex / max(stMean[cellN], vec3(0.01)) - 1.0) * stK.z;
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
-      float depth = -bestE - ${MORTAR.toFixed(3)}, aa = fwidth(bestE) * 1.2 + 0.002, wb = stK.y * 1.8;
+      float depth = -bestE - ${MORTAR.toFixed(3)}, aa = (abs(dot(bestDir, stDx)) + abs(dot(bestDir, stDy))) * 1.2 + 0.002, wb = stK.y * 1.8;
       float k = smoothstep(-aa, aa, depth);
       float ao = 0.84 + 0.16 * clamp(depth / (wb * 1.6), 0.0, 1.0);${weath ? `
       // stains, then moss creeping in over the rim in patches (more on worn stones and toward the lawn)

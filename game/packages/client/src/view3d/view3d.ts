@@ -12,7 +12,9 @@ import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-s
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { setupStage, spinKit } from '../lab/kit-render';
-import { setGrassPushers } from '../lab/kit-ground';
+import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
+import { GroundCache } from '../lab/ground-cache';
+import { WEATHER } from '../lab/weather';
 import { syncInfirmary } from './infirmary';
 import { Camera3D } from './camera3d';
 import { Fader } from './fade';
@@ -21,14 +23,17 @@ import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
 import { Hud3D } from './hud3d';
-import { optNum } from '../dev-options';
+import { optNum, optOn } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
+import { prof } from '../profiler';
 
 export interface View3DOptions {
   /** Draw the kit's fitted models and textures (false: its greybox placeholders, quick to load). */
   art?: boolean;
   /** Keep the frame after it's shown (headless screenshots read the canvas). */
   preserve?: boolean;
+  /** Hold the picture back while a new scene's shaders compile (FxStage.hold; the game, behind its loading screen). */
+  hold?: boolean;
 }
 
 /** A wizard's drawn height (u): bodies.ts, 17/16 of the model's 2.54 u. */
@@ -47,6 +52,8 @@ export class View3D implements GameView {
   readonly spells: Spells3D;
   /** The rune HUD and the marks over the world, on hudCanvas. */
   readonly hud: Hud3D;
+  /** The floors' colour baked round the camera (lab/ground-cache.ts); ?groundbake=0 turns it off. */
+  readonly ground = new GroundCache();
   sound: SoundDirector | null = null;
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;
@@ -83,6 +90,7 @@ export class View3D implements GameView {
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
+    this.spells.stage.hold = !!opts.hold;
     this.hud = new Hud3D(this.hudCanvas);
   }
 
@@ -100,12 +108,31 @@ export class View3D implements GameView {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
+    this.ground.invalidate();
     this.fader.enabled = enabled;
+    this.spells.stage.rewarm();
   }
+
+  /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
+  get busy(): boolean { return this.loading !== '' || this.spells.stage.busy; }
 
   /** The scene being loaded now ('' when none). */
   private loading = '';
   private spellsLoaded: Promise<void> | null = null;
+
+  /** Draw the 3D picture at this share of the screen's resolution (the canvas stretches it to fit). */
+  setRenderScale(s: number): void {
+    const pr = Math.min(devicePixelRatio, 2) * s;
+    if (this.renderer.getPixelRatio() !== pr) this.renderer.setPixelRatio(pr);
+  }
+
+  /** The sun's shadow map, n texels square (over the same box: smaller is softer). */
+  setShadowSize(n: number): void {
+    const sh = this.sun.shadow;
+    if (sh.mapSize.x === n) return;
+    sh.mapSize.set(n, n);
+    sh.map?.dispose(); sh.map = null;
+  }
 
   resize(screenW: number, screenH: number): void {
     this.renderer.setSize(screenW, screenH, false);
@@ -125,10 +152,10 @@ export class View3D implements GameView {
     const b = w.bodies;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
-    this.bodies.afterStep(w);
-    this.spells.afterStep(w);
-    this.hud.afterStep(w);
-    this.sound?.afterStep(w, this.isLocal);
+    prof.begin('bodies'); this.bodies.afterStep(w); prof.end();
+    prof.begin('spells'); this.spells.afterStep(w); prof.end();
+    prof.begin('hud'); this.hud.afterStep(w); prof.end();
+    prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
   replayStep(w: World): void { this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
@@ -165,6 +192,7 @@ export class View3D implements GameView {
     // rollback corrections ease out over ~100 ms
     const ease = Math.exp(-Math.max(0, dt) / 0.1);
     for (let i = 0; i < MAX_BODIES; i++) { this.smoothX[i] *= ease; this.smoothY[i] *= ease; }
+    prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
       if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
@@ -173,6 +201,7 @@ export class View3D implements GameView {
       if (this.isLocal(s)) (b.downed[s] ? down : up).push(p);
     }
     this.camera.follow(up.length ? up : down.length ? down : all, dt);
+    prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
       const X = sceneX(x), Z = sceneZ(y), g = this.kit.heightAt(X, Z);
       return out.set(X, Number.isNaN(g) ? this.camera.target.y : g, Z);
@@ -184,13 +213,16 @@ export class View3D implements GameView {
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
     this.hud.caption = this.spells.infusion.demo && this.spells.infusion.bodyFx(Math.max(0, this.localSeat), infT, lx, ly) && lastInfusionTakes() ? `TAKES: ${lastInfusionTakes().toUpperCase()}` : null;
-    this.bodies.update(w, alpha, now, (x, y) => ground(x, y));
+    prof.begin('bodies'); this.bodies.update(w, alpha, now, (x, y) => ground(x, y)); prof.end();
+    prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
       alpha, localSeat: this.localSeat, cam: this.camera.cam, bodyAt: (i) => this.drawnAt(w, i, alpha),
       castAt: (i) => { const p = this.bodies.castAt(i, hand); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
+    prof.end();
+    prof.begin('fader');
     // hidden wizards: a hole through what stands between the camera and each local one (fade.ts)
     const targets: { x: number; y: number; z: number; h: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
@@ -200,6 +232,8 @@ export class View3D implements GameView {
     }
     if (targets[0]) this.camera.fallbackY = targets[0].y;
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
+    prof.end();
+    prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
     this.sun.position.set(t.x - 30, t.y + 40, t.z + 22); this.sun.target.position.copy(t);
@@ -211,13 +245,36 @@ export class View3D implements GameView {
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
+    prof.end();
+    prof.begin('kit');
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
     spinKit(now / 1000);
-    this.render();
-    this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
+    prof.end();
+    prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
+    prof.begin('render'); this.render(); prof.end();
+    prof.begin('hud'); this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     const me = this.localSeat;
+    prof.begin('sound');
     this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, now / 1000);
+    prof.end();
+    if (prof.on) {
+      const ri = this.renderer.info;
+      prof.count('draw calls', this.info.calls); prof.count('triangles k', this.info.triangles / 1000);
+      prof.count('programs', ri.programs?.length ?? 0); prof.count('geometries', ri.memory.geometries); prof.count('textures', ri.memory.textures);
+    }
+  }
+
+  /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */
+  bakeGround(): void {
+    this.ground.enabled = optOn('groundbake');
+    GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
+    const t = this.camera.target;
+    this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.viewH, () => {
+      const sheen = WEATHER.sheen.value, push = GROUND_U.grPush.value.map((p) => p.w);
+      WEATHER.sheen.value = 0; for (const p of GROUND_U.grPush.value) p.w = 0;
+      return () => { WEATHER.sheen.value = sheen; GROUND_U.grPush.value.forEach((p, i) => { p.w = push[i]; }); };
+    });
   }
 
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
@@ -230,6 +287,6 @@ export class View3D implements GameView {
   }
 
   debug(): string {
-    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  faded ${this.fader.count}  viewH ${this.camera.viewH}`;
+    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  baked ${this.ground.baked}  faded ${this.fader.count}  viewH ${this.camera.viewH}`;
   }
 }

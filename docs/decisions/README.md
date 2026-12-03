@@ -52,6 +52,9 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-03 · [Display settings in the Esc menu, each a frame-time cut the player judges by eye](code/2026-12-03-display-settings.md)
+- 2026-12-03 · [The floors' painted colour is baked into a cache round the camera, and the ground shaders take no derivatives in branches](code/2026-12-03-ground-cache.md)
+- 2026-12-03 · [A loading screen that holds the picture until the shaders are compiled](code/2026-12-03-loading-screen.md)
 - 2026-12-02 · [A beam's lesser carried element draws its own beam's parts, scaled by its share of the runes](code/2026-12-02-beam-second-extra.md)
 - 2026-12-02 · [Arcane's beam carrying an element is drawn as that element's own look, one module per element](code/2026-12-02-carried-beams.md)
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
@@ -59,4 +62,5 @@ Nothing proposed.
 
 ### Tools, checks and tests
 
+- 2026-12-03 · [A frame profiler built on marks in the code, and benchmarks made from recordings and scripts](code/2026-12-03-frame-profiler.md)
 - 2026-11-30 · [The browser golden check runs on the 3D page, without the view](code/2026-11-30-golden-selftest-on-3d-page.md)

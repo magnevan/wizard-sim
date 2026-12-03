@@ -1,0 +1,18 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "court-horde",
+  "note": "The court's plaza: four wizards cycling spells (Fire spray, Lightning, Arcane beam, Water+Cold, Earth rock, Frost ring, a rock wall) at 20 goblins held round one spot and topped up as they die; everyone healed and refilled each tick.",
+  "room": "court",
+  "players": 4,
+  "runes": true,
+  "ticks": 1800,
+  "setup": ["place 0 87 97", "place 1 93 98.5", "place 2 99 98.5", "place 3 105 97", "hold", "spawn swarmer 20 95 88 5"],
+  "each": ["god", "keep swarmer 20 95 88 5"],
+  "casts": [
+    "fire+fire+fire/force@95,88;fire+fire/force@92,88",
+    "lightning+lightning/force@95,88;arcane+arcane+arcane/force@97,88",
+    "water+cold+water+cold/force@95,88;cold+cold+cold/area",
+    "earth+earth+earth/strike@95,88;shield+earth/drag@95,92"
+  ]
+}

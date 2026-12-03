@@ -57,7 +57,7 @@ The user wants Claude to actively maintain the docs and keep the process on trac
 These came out of the 2026-11-12 repo audit; each one is a mess that audit had to clean up.
 - **Indexes in the same commit.** A new exploration gets its row in `docs/explorations/README.md` (one table, date order, no blank lines or bullets inside it). A new decision record is indexed by running `node tools/docs-check/decisions.mjs`.
 - **One home per fact.** Update the owning source when rooms, keys, commands or rules change. Update any affected summary in the same change or link it to the owning source. Add a superseded pointer to related ideas when a decision changes their status.
-- **Check before you write a key or number in a doc.** Panels: F2 Tune, F3 Tools, F4 Stats, F8 report (no help panel yet). Numbers come from `game/packages/sim/src/config.ts`, not from memory or an older doc.
+- **Check before you write a key or number in a doc.** Panels: F2 Tune, F3 Tools, F4 Stats, F7 Profile, F8 report (no help panel yet). Numbers come from `game/packages/sim/src/config.ts`, not from memory or an older doc.
 - **Links:** `node tools/docs-check/check-links.mjs` must report 0 broken links before a docs commit.
 - **Snapshots:** after changing a source, re-sync its copies or record the drift in the copy's README: `tools/survive-review/copy.js` (Survive's numbers), `tools/sound-gallery/engine.js` and `bank.js` (`npm run sound-gallery`). The review pages also copy small helpers between them (`core.js`, `fx.js`, `pixel.js`, `stage.js`): before editing one, find its other copies and change them together.
 - **Finished lists move out.** An overnight list whose items are all done is `git mv`ed to `docs/archive/`.

@@ -50,6 +50,7 @@ export const OPTIONS = [
   { key: 'tune', group: 'Panels', label: 'Open Tune', kind: 'flag', help: 'Open this panel at boot (F2).' },
   { key: 'tools', group: 'Panels', label: 'Open Tools', kind: 'flag', help: 'Open the tools panel at boot (F3: cheats, time, spawning).' },
   { key: 'stats', group: 'Panels', label: 'Open Stats', kind: 'flag', help: 'Open the stats panel at boot (F4: tick, hash, fps, meters).' },
+  { key: 'prof', group: 'Panels', label: 'Open Profile', kind: 'flag', help: 'Open the profile panel at boot (F7: where each frame\'s milliseconds go, live) and keep the profiler on while it is shut.' },
   { key: 'menu', group: 'Panels', label: 'Open Esc menu on', kind: 'choice', choices: () => MENU_SECTIONS, help: 'Open the Esc menu at boot on that section.' },
 
   // ---- View ----
@@ -64,6 +65,12 @@ export const OPTIONS = [
   { key: 'cam', group: 'View', label: '3D view distance', kind: 'number', live: true, help: 'The 3D page (index.html): u of ground the view shows top to bottom (default 30).' },
   { key: 'fade', group: 'View', label: '3D fading walls', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: whatever stands between the camera and your wizard gets a dithered hole round it. Off to compare.' },
   { key: 'kitart', group: 'View', label: '3D kit art', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s made models and textures. Off: its greybox placeholders (quick to load).' },
+  { key: 'groundbake', group: 'View', label: 'Ground cache', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: the floors\' painted colour (lawn, earth, sand, laid stones) baked into a texture round the camera and read from it, instead of the ground\'s shader running on every pixel (lab/ground-cache.ts). Off to compare: the stamped tufts then lean in the wind again.' },
+  { key: 'scale', group: 'View', label: 'Resolution', kind: 'choice', choices: () => ['1', '0.85', '0.7', '0.5'], help: 'The 3D page: the picture drawn at this share of the screen\'s resolution, stretched to fit (the Esc menu\'s Settings write these display options; view3d/display.ts).' },
+  { key: 'msaa', group: 'View', label: 'Edge smoothing', kind: 'choice', choices: () => ['4', '2', '0'], help: 'The 3D page: MSAA samples on the world\'s picture (default 4).' },
+  { key: 'shadows', group: 'View', label: 'Shadows', kind: 'choice', choices: () => ['high', 'medium', 'low'], help: 'The 3D page: the sun\'s shadow map, 4096, 2048 or 1024 texels square over the same box (default high).' },
+  { key: 'foliage', group: 'View', label: 'Foliage', kind: 'choice', choices: () => ['1', '0.75', '0.5'], help: 'The 3D page: the share of the bushes\' and vines\' leaf cards drawn (lab/foliage.ts FOLIAGE_DENSITY).' },
+  { key: 'fps', group: 'View', label: 'Frame rate counter', kind: 'flag', help: 'The 3D page: frames a second and ms a frame, top right.' },
   { key: 'kitbatch', group: 'View', label: '3D kit batching', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s static pieces drawn in batches, a few hundred draws instead of thousands (view3d/kit-batch.ts). Off to compare.' },
   { key: 'kitall', group: 'View', label: '3D kit: all art', kind: 'flag', help: 'The 3D page: load every kit model and texture at the first load (dev server only), not just what the room uses, to compare.', devOnly: true },
 
@@ -85,6 +92,7 @@ export const OPTIONS = [
   { key: 'selftest', group: 'Test runs', label: 'Selftest', kind: 'flag', help: 'No 3D view, no assets: run the golden replay (Sanctum, sim test/golden.json) and publish its hash on <html data-hash>, for npm run check:browser.' },
   { key: 'ticks', group: 'Test runs', label: 'Selftest ticks', kind: 'number', help: 'How long the selftest replay runs (default 1800). With ?shot on the 3D page: how many ticks the shot\'s casts run before it (its own by default), for a clip made of shots.' },
   { key: 'perf', group: 'Test runs', label: 'Record frame times', kind: 'flag', help: 'With ?shot=: 240 frames before the shot instead of 10, so window.__perf\'s frame times are past the first shader compiles (scripts/play3d-shot.mjs).' },
+  { key: 'bench', group: 'Test runs', label: 'Benchmark page', kind: 'flag', help: 'The 3D page waits for window.__bench.run(file) and plays a benchmark (bench.ts: a recording or a scripted scene), profiled, one tick a frame (scripts/profile.mjs, npm run profile).' },
   { key: 'timerloop', group: 'Test runs', label: 'Timer loop', kind: 'flag', help: 'Timers instead of animation frames, so a background tab keeps running.' },
 ] as const satisfies readonly DevOption[];
 

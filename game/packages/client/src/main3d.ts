@@ -36,10 +36,16 @@ import { setInfusionTakes } from './audio/recipes';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
 import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, worldFor, type Scenario } from './scenarios';
 import { View3D } from './view3d/view3d';
+import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
 import { hasScene } from './view3d/kit-scene';
 import { weatherControls } from './lab/weather';
+import { prof } from './profiler';
+import { ProfilePanel } from './profile-panel';
+import { BenchRecorder, downloadBench, runBench, type BenchFile, type BenchOptions } from './bench';
+import { BUILD_COMMIT, SIM_BUILD } from './build-id';
+import { LoadingScreen } from './loading-screen';
 
 const start = fromLocation(location.search, location.hash);
 if (start.ally) seedOpt('ally', '1');
@@ -109,23 +115,34 @@ function hudShot(w: World, gob: [number, number][]): void {
 async function boot(): Promise<void> {
   const shotName = opt('shot');
   const shot = shotName ? SHOTS[shotName] : undefined;
-  const headless = !!shot;
+  // ?bench=1: a page for scripts/profile.mjs, drawn like a shot (no sound, no network, no keys) until window.__bench.run
+  const benchMode = !shot && optOn('bench');
+  const headless = !!shot || benchMode;
   // the court unless a room was asked for (?room=, #anchor; scenarios.ts's default on this page), or the shot's room
   let scenario: Scenario = shot ? scenarioById(shot.room ?? 'court')! : start.scenario;
   const room = scenario.room as Room;
   const ally = optOn('ally');
-  const players = headless ? Math.max(2, shot.wiz.length) : ally ? 2 : 1;
+  const players = shot ? Math.max(2, shot.wiz.length) : benchMode || ally ? 2 : 1;
   const host = document.getElementById('app')!;
 
-  const view = new View3D(host, { art: optOn('kitart'), preserve: headless });
-  hud.style.display = '';
-  hud.textContent = `loading ${scenario.name}...`;
+  const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless });
+  // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
+  const loading = headless ? null : new LoadingScreen();
+  prof.attachGl(view.renderer.getContext());
+  const display = loadDisplay();
+  applyDisplay(view, display);
+  const fps = new FpsMeter(host);
+  fps.shown = display.fps && !headless;
+  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); loading.step('Fetching the scene and its art', 0.8); }
+  else { hud.style.display = ''; hud.textContent = `loading ${scenario.name}...`; }
   const camOpt = () => { view.camera.viewH = optNum('cam', VIEW_H); };
   camOpt(); onOption('cam', camOpt);
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
   await view.load(hasScene(room) ? room : 'court');
+  // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
+  loading?.step('Preparing the spells', 0.97);
   fadeOpt(); onOption('fade', fadeOpt);
   hud.style.display = 'none';
   if (ally && !headless) view.isLocal = (s) => s !== 1;
@@ -153,8 +170,9 @@ async function boot(): Promise<void> {
    * world's mode is replaced (a room switch). Client-side: without it the sim is untouched; online, every peer needs it.
    */
   let runesMode: Mode | null = null;
+  let benchRunes = false;
   const grantRunes = () => {
-    if (!optOn('runes') || world.mode === runesMode) return;
+    if (!(optOn('runes') || benchRunes) || world.mode === runesMode) return;
     runesMode = { ...world.mode, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : RUNES.max[elementName(id)]) };
     world.mode = runesMode;
     for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) devRefillRunes(world, s);
@@ -213,6 +231,27 @@ async function boot(): Promise<void> {
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (lab/weather.ts), to see they're there
   const stats = new StatsPanel(world, optOn('stats'));
   const inspect = new Inspect(world, view.camera);
+  /** The F7 panel's recording (bench.ts), while one runs. */
+  let benchRec: BenchRecorder | null = null;
+  const stopRecording = (): BenchFile | null => {
+    const r = benchRec;
+    benchRec = null;
+    return r && r.ticks ? r.finish() : null;
+  };
+  const profile = headless ? null : new ProfilePanel({
+    startRecording: () => {
+      if (net?.state === 'playing') { flashNote('Recording works offline only'); return; }
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      benchRec = new BenchRecorder(world, {
+        name: `${scenario.id}-${stamp}`, room: scenario.room, checkpoint: world.mode.reached?.(world) ?? undefined,
+        players, runes: optOn('runes'), build: `${BUILD_COMMIT} ${SIM_BUILD}`, cam: optNum('cam', VIEW_H),
+      });
+      flashNote('Recording: play, then Stop and save (F7)');
+    },
+    stopRecording,
+    recording: () => benchRec?.ticks ?? null,
+  });
+  if (profile && optOn('prof')) { profile.always = true; profile.toggle(); }
 
   const inputsFor = (): PlayerInput[] => {
     const out: PlayerInput[] = [];
@@ -262,6 +301,9 @@ async function boot(): Promise<void> {
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
     leaving = false;
+    // a recording is of one room: leaving it saves what there is
+    const rec = stopRecording();
+    if (rec) downloadBench(rec);
     const party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined;
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
     replaceWorld(world, worldFor(world, players, s.room as Room, checkpoint, party));
@@ -289,7 +331,7 @@ async function boot(): Promise<void> {
     if (s && !e.repeat && net?.state !== 'playing') switchScenario(s);
   });
 
-  const settings: Setting[] = [...volumeSettings(audio, setOpt)];
+  const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   const report = headless ? null : new ReportBox({
     where: () => ({ name: `${scenario.name} (3D)`, id: scenario.id }),
     checkpoint: () => world.mode.reached?.(world),
@@ -313,16 +355,23 @@ async function boot(): Promise<void> {
   if (menuAsk) menu.show(menuSection ?? 'Resume');
 
   const runStep = () => {
+    prof.begin('input');
     const inputs = inputsFor();
     recorder.record(inputs);
     grantRunes();
+    prof.end();
+    if (benchRec) { prof.begin('recording'); benchRec.beforeStep(world, inputs); prof.end(); }
     view.beforeStep(world);
-    step(world, inputs);
-    view.afterStep(world);
+    prof.begin('step'); step(world, inputs); prof.end();
+    if (benchRec) { prof.begin('recording'); benchRec.afterStep(world); prof.end(); }
+    prof.begin('view'); view.afterStep(world); prof.end();
+    prof.begin('panels');
     stats.afterStep();
     tools.afterStep();
     if (!headless) saves.update(world.mode.reached?.(world), partyOf(world));
+    prof.end();
     checkLeave();
+    prof.count('sim steps', 1, true);
   };
 
   let acc = 0;
@@ -351,21 +400,40 @@ async function boot(): Promise<void> {
   const frame = () => {
     const now = performance.now();
     lastFrame = now;
-    menu!.frame(now);
+    prof.frameStart(now, world.clock[0]);
+    prof.begin('menu'); menu!.frame(now); prof.end();
+    const busy = view.busy;
+    loading?.frame(now, busy, () => scenario.name);
+    prof.begin('sim');
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
+    else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
     else if (report?.open || menu!.pausing) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
       while (acc >= DT) { runStep(); acc -= DT; }
     }
+    prof.end();
     last = now;
+    prof.begin('panels');
     stats.frame(now);
     inspect.frame();
+    prof.end();
     try {
-      view.draw(world, acc / DT, now);
+      prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
+      if (prof.on) {
+        const k = world.bodies.kind;
+        let bodies = 0, enemies = 0;
+        for (let i = 0; i < k.length; i++) if (k[i]) { bodies++; if (k[i] === KIND.enemy) enemies++; }
+        prof.count('bodies', bodies); prof.count('enemies', enemies); prof.count('events', world.events.length);
+        const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+        if (mem) prof.count('heap MB', mem.usedJSHeapSize / 1048576);
+      }
+      prof.frameEnd();
+      profile?.frame(now);
       perf.frame.push(performance.now() - now); perf.render.push(view.renderMs);
+      fps.frame(now, performance.now() - now);
       if (perf.frame.length > 600) { perf.frame.shift(); perf.render.shift(); }
       // a shot draws a few frames (the fading settles), then stops, so a slow software renderer leaves the page free to be read
       if (headless && ++frames >= SHOT_FRAMES) { (window as unknown as { __ready: boolean }).__ready = true; return; }
@@ -409,6 +477,28 @@ async function boot(): Promise<void> {
     info: () => ({ ...view.info, programs: view.renderer.info.programs?.length ?? 0, geometries: view.renderer.info.memory.geometries, textures: view.renderer.info.memory.textures }),
     loadMs: view.kit.loadMs, loadBytes: view.kit.loadBytes, occluders: view.kit.occluders.length, faded: () => view.fader.count,
   };
+  if (benchMode) {
+    const benchHost = {
+      world, view,
+      load: async (f: BenchFile) => {
+        benchRunes = !!f.runes; runesMode = null;
+        replaceWorld(world, createWorld(7, f.players, { room: f.room as Room, checkpoint: f.checkpoint }));
+        grantRunes();
+        const scene = hasScene(f.room) ? f.room : 'court';
+        if (view.kit.name !== scene) await view.load(scene);
+        view.spells.reset();
+        view.camera.viewH = f.cam ?? optNum('cam', VIEW_H);
+        view.camera.reset();
+      },
+    };
+    (window as unknown as { __bench: unknown }).__bench = {
+      run: (f: BenchFile, o?: BenchOptions) => runBench(benchHost, f, o),
+      gpu: () => {
+        const gl = view.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+        return { renderer: ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown', timerQueries: prof.gpuTimer, size: [view.canvas.width, view.canvas.height] };
+      },
+    };
+  }
   (window as unknown as { wizardSim: unknown }).wizardSim = {
     world, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
   };

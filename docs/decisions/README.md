@@ -42,6 +42,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-03 · [The aim preview gets its own batch, with a faint pass through what covers it](code/2026-12-03-aim-preview-overlay.md)
 - 2026-12-03 · [Display settings in the Esc menu, each a frame-time cut the player judges by eye](code/2026-12-03-display-settings.md)
 - 2026-12-03 · [The floors' painted colour is baked into a cache round the camera, and the ground shaders take no derivatives in branches](code/2026-12-03-ground-cache.md)
 - 2026-12-03 · [A loading screen that holds the picture until the shaders are compiled](code/2026-12-03-loading-screen.md)

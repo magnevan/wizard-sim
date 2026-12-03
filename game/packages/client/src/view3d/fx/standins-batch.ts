@@ -25,6 +25,8 @@ const STEP = 0.5;
 const TINT_K = 1.35;
 /** The solid batch's light: from the south-west and above, as the kit's sun. */
 const LIGHT = new THREE.Vector3(-0.55, 0.75, 0.4).normalize();
+/** How much of the aim shows through what covers it. */
+const AIM_GHOST = 0.6;
 
 class Buf {
   pos = new Float32Array(3 * 4096);
@@ -90,6 +92,9 @@ export class Batch {
   readonly glowBuf: Buf;
   readonly tintBuf: Buf;
   readonly solidBuf: Buf;
+  /** The local player's aim (the Place reticle and its preview): never lost under raised floor (see the constructor). */
+  readonly aimBuf: Buf;
+  private readonly aimGhost: THREE.Mesh;
   /** The camera's position and its screen right and up (fx space), for camera-facing pieces. */
   readonly eye = new THREE.Vector3();
   readonly right = new THREE.Vector3(1, 0, 0);
@@ -104,23 +109,31 @@ export class Batch {
     this.tintBuf.alphaK = TINT_K;
     const glow = new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     this.glowBuf = new Buf(glow, 6);
-    this.group.add(this.solidBuf.mesh, this.tintBuf.mesh, this.glowBuf.mesh);
+    // the aim: drawn where it can be seen, and faintly through whatever stands over it (the floor's height comes from
+    // a coarse raycast, so raised floor pieces, steps and slopes may cover a point lifted only LIFT off it)
+    // why: code/2026-12-03-aim-preview-overlay
+    const aim = new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    this.aimBuf = new Buf(aim, 8);
+    this.aimGhost = new THREE.Mesh(this.aimBuf.geo, new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, opacity: AIM_GHOST }));
+    this.aimGhost.frustumCulled = false;
+    this.aimGhost.renderOrder = 7;
+    this.group.add(this.solidBuf.mesh, this.tintBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
     this.group.name = 'standins';
   }
 
   /** Starts a frame: `cam` is the effects' camera (fx space). */
   begin(cam: THREE.Camera): void {
-    this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = 0;
+    this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.aimBuf.n = 0;
     cam.updateMatrixWorld();
     this.eye.setFromMatrixPosition(cam.matrixWorld);
     const e = cam.matrixWorld.elements;
     this.right.set(e[0], e[1], e[2]).normalize(); this.up.set(e[4], e[5], e[6]).normalize();
   }
 
-  end(): void { this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); }
+  end(): void { this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
 
   /** Triangles drawn this frame, by batch. */
-  get counts(): { glow: number; tint: number; solid: number } { return { glow: this.glowBuf.n / 3, tint: this.tintBuf.n / 3, solid: this.solidBuf.n / 3 }; }
+  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: this.glowBuf.n / 3, tint: this.tintBuf.n / 3, solid: this.solidBuf.n / 3, aim: this.aimBuf.n / 3 }; }
 
   /** The floor's height at sim (x, y), plus the lift. */
   gy(x: number, y: number): number { return this.ground(x, y) + LIFT; }

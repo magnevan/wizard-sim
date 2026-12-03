@@ -42,7 +42,7 @@ describe('3D stand-ins', () => {
           if (k % 5) continue;
           s.draw(w, { t: w.clock[0] / 60, alpha: 0.5, localSeat: 0, cam });
           const c = s.batch.counts;
-          most = Math.max(most, c.glow + c.tint + c.solid);
+          most = Math.max(most, c.glow + c.tint + c.solid + c.aim);
         }
       } catch (e) { thrown.push(`${r}: ${(e as Error).message}`); }
       if (!most) blank.push(r);

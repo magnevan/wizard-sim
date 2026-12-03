@@ -43,6 +43,8 @@ export class StreamLightning implements StreamExtra {
   readonly group = new THREE.Group();
   readonly after = 1;
   private bolts = new BoltBatch();
+  /** Draw the hops here (the first take); off: lightning.ts draws them as its own chain hops (streamHops), this file the rest. */
+  ownHops = false;
 
   constructor(readonly heightAt: HeightAt) {
     this.group.name = 'stream.lightning';
@@ -71,7 +73,7 @@ export class StreamLightning implements StreamExtra {
       const o = newest.get(key);
       if (!o || z.t >= o.t) newest.set(key, z);
     }
-    for (const z of newest.values()) {
+    for (const z of this.ownHops ? newest.values() : []) {
       const age = t - z.t;
       const k = fadeOf(age, fade, hold), seed = z.seed * 1.7 + 11;
       // the runes of the shard that struck (the zap's tick, a body hit)

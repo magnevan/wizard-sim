@@ -193,6 +193,7 @@ export class Spells3D {
     // the Shard stream's extras (stream-extra.ts): each draws what its element changes where a shard lands
     this.iceStream.carry(EL.arcane, new StreamArcane((x, z) => this.simHeight(x, z)));
     this.iceStream.carry(EL.lightning, new StreamLightning((x, z) => this.simHeight(x, z)));
+    this.lightning.streamHops = true;   // the chain's hops as Lightning's own
     this.iceStream.carry(EL.cold, new StreamCold((x, z) => this.simHeight(x, z)));
     this.iceStream.carry(EL.water, new StreamWater((x, z) => this.simHeight(x, z)));
     this.lightRoot.add(this.earth.meshes);

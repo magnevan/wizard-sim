@@ -451,13 +451,13 @@ describe('Force casts', () => {
     expect(w.bodies.hp[dummy]).toBe(400);
   });
 
-  it('a fully charged rock pierces', () => {
+  it('even a fully charged rock stops on the first body (piercing is Ice\'s)', () => {
     const { w, d, dummy } = range(3);
     const b = w.bodies;
     b.kind[5] = KIND.dummy; b.team[5] = 2; b.x[5] = 6; b.y[5] = 0; b.r[5] = 0.5; b.hp[5] = b.maxHp[5] = 400;
     d.queue('earth').cast(BTN.force, 75, 60);
     expect(b.hp[dummy]).toBeLessThan(400);
-    expect(b.hp[5]).toBeLessThan(400);
+    expect(b.hp[5]).toBe(400);
   });
 
   it('the look rule: arcane + fire is a fire beam that burns', () => {

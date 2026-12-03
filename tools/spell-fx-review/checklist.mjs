@@ -1,0 +1,153 @@
+// The combinations checklist: every spell with more than one element under rule set C, one row per spell
+// (cast + leading form + look), with the extras it can also carry, and how the 3D game draws it today.
+// Run: node tools/spell-fx-review/checklist.mjs [--print]   (writes checklist.js, the review page's Checklist tab)
+// The rows come from the atlas's resolver (tools/spell-atlas/rules-c.js), so they are complete by construction.
+// The statuses are read off the thread (docs/threads/spell-effects-3d.md) and the 3D client's draw predicates
+// (game/packages/client/src/view3d/fx/*.ts, the is<Element><Cast>() functions); update status() as work closes.
+import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const R = createRequire(import.meta.url)(join(here, '../spell-atlas/rules-c.js'));
+const ELS = ['water', 'life', 'cold', 'lightning', 'arcane', 'earth', 'fire'];
+const CASTS = ['force', 'area', 'place', 'self', 'conjure'];
+const DATE = '2026-12-03';
+
+// every reachable queue (cancels and Water + Cold = Ice applied), Shield and Sigil left to phase 3
+const sets = new Map();
+const walk = (q, d) => {
+  const k = [...q].sort().join('+');
+  if (new Set(q).size >= 2 && !sets.has(k)) sets.set(k, q.slice());
+  if (d === R.MAX) return;
+  for (const e of ELS) { const r = R.addElement(q, e).queue; if (r.join() !== q.join()) walk(r, d + 1); }
+};
+walk([], 0);
+
+const name = (e) => (e === 'scald' ? 'Steam' : R.ELEMENTS[e].name);
+const rows = new Map();
+for (const q of [...sets.values()].sort((a, b) => a.length - b.length)) for (const cast of CASTS) {
+  const s = R.resolve(q, cast);
+  const steam = q.includes('fire') && q.includes('water');
+  const look = s.look || (steam && (s.form === 'water' || s.form === 'fire') ? 'scald' : null);
+  const self = cast === 'self' ? [...new Set(q)].sort().join('+') : '';
+  const key = cast === 'self' ? `self|${self}` : `${cast}|${s.title}|${look || ''}`;
+  if (!rows.has(key)) rows.set(key, { cast, form: s.form === 'fire' && look === 'scald' ? 'water' : s.form, look, title: s.title, extras: new Set(), example: q.slice(), els: new Set(q) });
+  const lead = [s.form, look].filter(Boolean);
+  const rest = [...new Set(q)].filter((e) => !lead.includes(e) && !(look === 'scald' && (e === 'fire' || e === 'water')) && !(look === 'ice' && e === 'ice'));
+  if (cast !== 'self' && rest.length) rows.get(key).extras.add(rest.sort().map(name).join(' + '));
+}
+
+// How the 3D game draws a row today. kind: kept | carried | other | leader | standin | check
+const K = {
+  kept: 'Kept', carried: 'The carried element’s own cast', other: 'Borrows another effect',
+  leader: 'Leader only', standin: 'Stand-in', check: 'To check',
+};
+function status(r) {
+  const { cast, form, look } = r;
+  if (cast === 'self') {
+    if (r.els.size === 2 && r.els.has('fire') && r.els.has('water')) return ['kept', 'Scald, round combo-2'];
+    return ['standin', 'each element’s Self is drawn only when it is alone; a mix gets one stand-in in one element’s colour'];
+  }
+  if (look === 'scald' && (form === 'water' || form === 'fire')) return ['kept', 'Steam, rounds combo-1 and combo-2'];
+  if (form === 'life') return ['standin', 'Life’s effects only claim a heal of Life alone; a lent shape or a carried extra falls to the stand-ins'];
+  if (cast === 'force') {
+    if (form === 'ice') return ['kept', 'one extra at a time kept on combo-20; two or three together not looked at'];
+    if (form === 'arcane') return ['kept', 'beams, combo-4 to combo-11 (a lesser extra as the filaments rule)'];
+    if (form === 'lightning') return ['kept', 'arcs, combo-14 and combo-15'];
+    if (form === 'earth') return ['kept', 'missiles, combo-17 to combo-19'];
+  }
+  if (cast === 'area') {
+    if (form === 'ice') return ['leader', 'drawn as the plain Ice ring (ice-spikes.ts claims any Ice-led ring); the extras show nothing'];
+    if (form === 'arcane' && look === 'scald') return ['carried', 'drawn as Steam’s own ring (steam.ts claims any scalding ring)'];
+    if (form === 'arcane' && look === 'lightning') return ['standin', 'Lightning has no ring of its own (its Area is the discharge)'];
+    if (form === 'arcane') return ['carried', `drawn exactly as the plain ${name(look)} ring; Arcane adds nothing`];
+    if (form === 'earth') return ['standin', 'earth-ground.ts claims only a quake of Earth alone'];
+    if (form === 'lightning') return ['other', 'lightning.ts draws every discharge as the plain Lightning discharge; the carried element doesn’t show (from the code, to confirm in the lab)'];
+  }
+  if (cast === 'place') {
+    if (form === 'ice') return ['leader', 'drawn as plain Caltrops (ice-spikes.ts claims any Ice-led patch); the extras show nothing'];
+    if (look === 'cold') return ['other', 'drawn as Freezing fog: cold.ts claims every Place with Cold’s look, whatever its shape'];
+    if (look === 'water') return ['check', 'a Water Place may be claimed by water.ts’s Rain or fall to the stand-ins: confirm in the lab'];
+    if (form === 'lightning') return ['check', 'lightning.ts hands carried looks only the held arc; the strike may draw nothing or a stand-in'];
+    return ['standin', form === 'earth' ? 'earth-ground.ts claims only a geyser of Earth alone' : 'Arcane’s blast is claimed only in Arcane’s own look'];
+  }
+  if (cast === 'conjure') return ['standin', 'every burst effect claims only its element alone (the burst’s element mask), so any extra falls to the stand-ins'];
+  return ['check', ''];
+}
+
+const all = [...rows.values()].map((r) => { const [kind, why] = status(r); return { ...r, kind, why }; });
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const chip = (k) => `<span class="ck ck-${k}">${K[k]}</span>`;
+const runes = (q) => q.map(name).join(' + ');
+const LEAD = { arcane: 'Arcane carries (novas, blasts)', earth: 'Earth carries (quakes, geysers, missiles)', lightning: 'Lightning carries (arcs, discharges, strikes)', ice: 'Ice leads, extras on top', life: 'Life leads, the others lend a shape or add a payload', water: 'Steam (Fire + Water)' };
+const leadOf = (r) => (r.look === 'scald' && r.form !== 'arcane' && r.form !== 'earth' ? 'water' : r.form);
+
+function table(list) {
+  const body = list.map((r) => `<tr><td><strong>${esc(r.title)}</strong><br><small>${esc(runes(r.example))}</small></td><td>${chip(r.kind)}<br><small>${esc(r.why)}</small></td><td><small>${r.extras.size ? esc([...r.extras].join(' · ')) : '—'}</small></td></tr>`).join('');
+  return `<table class="cl"><thead><tr><th>Spell (runes, e.g.)</th><th>Draws today</th><th>Extras it can also carry</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+function counts(list) {
+  const c = {}; for (const r of list) c[r.kind] = (c[r.kind] || 0) + 1;
+  return Object.keys(K).filter((k) => c[k]).map((k) => `${chip(k)} ${c[k]}`).join(' ');
+}
+function sections(cast) {
+  const list = all.filter((r) => r.cast === cast);
+  const order = ['arcane', 'earth', 'lightning', 'ice', 'water', 'life'];
+  return order.map((f) => [f, list.filter((r) => leadOf(r) === f)]).filter(([, l]) => l.length)
+    .map(([f, l]) => ({ title: `${LEAD[f]} (${l.length})`, html: `<p>${counts(l)}</p>${table(l)}` }));
+}
+
+const CAST_NAME = { force: 'Force', area: 'Rings', place: 'Places', self: 'Selfs', conjure: 'Bursts' };
+const tot = (cast) => all.filter((r) => r.cast === cast);
+const overview = {
+  id: 'checklist', group: 'Checklist', topic: 'Overview', tab: 'overview', el: 'neutral', date: DATE, home: true,
+  title: 'Every combination, and what draws today',
+  lead: `Every spell with more than one element under rule set C (${sets.size} rune sets up to five runes, after cancels and Water + Cold making Ice), one row per spell: its cast, the element that leads and the one it is made of. Shield and Sigil are left for phase 3. Generated by tools/spell-fx-review/checklist.mjs from the atlas’s resolver, so nothing is missing from the list; the statuses are read off the thread and the 3D client’s code, and the ones marked “to check” need a look in the lab.`,
+  sections: [
+    { title: 'At a glance', html: `<table class="cl"><thead><tr><th>Cast</th><th>Spells</th><th>Draws today</th></tr></thead><tbody>${CASTS.map((c) => `<tr><td><strong>${CAST_NAME[c]}</strong></td><td>${tot(c).length}</td><td>${counts(tot(c))}</td></tr>`).join('')}</tbody></table>
+<p><small>${chip('kept')} built and kept on this page. ${chip('carried')} drawn as the carried element’s own cast, the carrier adds nothing. ${chip('other')} drawn as some other kept effect, which is wrong for it. ${chip('leader')} the leading element’s own cast, its extras invisible. ${chip('standin')} the flat stand-in. ${chip('check')} unclear from the code.</small></p>` },
+    { title: 'Gaps I found (outside the thread’s order)', html: `<ol>
+<li><strong>Life leading with others.</strong> The order’s phase 2 never names them: the lent shapes (Healing spray, Cooling spray, Chain heal, Healing shards, Heal-stone, Rescue spray, the Healing tremor) and the Healing ring, spring and palm carrying an extra. All ${all.filter((r) => r.form === 'life').length} are stand-ins.</li>
+<li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); only Scald is built. Each element’s Self is drawn only alone, so a mix shows one stand-in in one colour. Probably cheap: draw each element’s own Self together, and check they don’t fight.</li>
+<li><strong>Bursts with extras.</strong> Every burst effect claims only its element alone, so any extra turns the whole burst back into a stand-in (an Arcane burst with Fire in it loses its look).</li>
+<li><strong>Places borrowing the wrong effect.</strong> The Frost blast, Frost geyser and Frost strike all draw as Freezing fog, and the discharges carrying Fire or Cold as the plain Lightning discharge.</li>
+<li><strong>The lesser extra.</strong> With three elements, how the smaller extra shows is settled only for beams (the filaments rule). Missiles with a second extra (a Fireball with Arcane), the Shard stream with two extras, and every ring, Place and burst are untouched.</li>
+<li><strong>Steam through a carrier.</strong> The Steam quake, Steam blast and Steam geyser are stand-ins; the Steam nova draws as Steam’s own ring.</li>
+<li><strong>Not on this list:</strong> two statuses on one body at once (wet and shocked, burning and bruised), and Shield and Sigil with elements (phase 3).</li></ol>` },
+    { title: 'Waiting on you', html: '<p>Once you’ve looked for gaps: how much should the carrier show on rings and Places? A Fire nova draws today exactly as the plain Fire ring. My recommendation: keep the carried element’s ring and lend one part of the carrier (Arcane’s discrete shockwave, Earth’s heave and cracks, Lightning’s forks), as Arcane’s pulses did on the beams.</p>' },
+  ],
+  general: 'Gaps you see, or anything to add or drop',
+};
+const casts = CASTS.map((c) => ({
+  id: `checklist-${c}`, group: 'Checklist', topic: CAST_NAME[c], tab: CAST_NAME[c].toLowerCase(), el: 'neutral', date: DATE,
+  title: `${CAST_NAME[c]}: ${tot(c).length} spells`,
+  lead: {
+    force: 'The Force casts: beams, arcs, missiles and the Shard stream are done; Life’s lent shapes are not.',
+    area: 'The rings: each carrier’s Area in the carried element’s material (novas, quakes, discharges), plus Ice and Life leading with extras.',
+    place: 'The Places: blasts, geysers and strikes in the carried element’s material, plus Caltrops and the Healing spring with extras.',
+    self: 'Self casts with more than one element: each element’s own Self at once (no carrier here). Pairs first, then the stacks of three and four.',
+    conjure: 'The bursts (Shift+LMB): the leading element keeps its burst, the others add payload. No carried look here, so these read against each element’s card.',
+  }[c],
+  sections: c === 'self' ? selfSections() : sections(c),
+  general: `Gaps or notes on the ${CAST_NAME[c].toLowerCase()}`,
+}));
+function selfSections() {
+  const list = tot('self');
+  const pairs = list.filter((r) => r.els.size === 2), stacks = list.filter((r) => r.els.size > 2);
+  const t = (l) => table(l.map((r) => ({ ...r, title: r.title })));
+  return [{ title: `Pairs (${pairs.length})`, html: `<p>${counts(pairs)}</p>${t(pairs)}` },
+    { title: `Stacks of three or four (${stacks.length})`, html: `<p>${counts(stacks)}</p><details><summary>Show all ${stacks.length}</summary>${t(stacks)}</details>` }];
+}
+
+const out = [overview, ...casts];
+writeFileSync(join(here, 'checklist.js'), `// Generated by checklist.mjs from tools/spell-atlas/rules-c.js: don't edit by hand.\nwindow.CHECKLIST = ${JSON.stringify(out, null, 1)};\n`);
+
+if (process.argv.includes('--print')) {
+  console.log('queues', sets.size, 'rows', all.length);
+  for (const c of CASTS) {
+    console.log(`\n== ${c} ${tot(c).length}`);
+    for (const r of tot(c)) console.log(`${r.kind.padEnd(8)} ${r.title.padEnd(32)} ${runes(r.example).padEnd(28)} extras: ${[...r.extras].join(' | ') || '-'}`);
+  }
+}

@@ -45,6 +45,7 @@
     "scaling": "vitest run --config vitest.balance.config.ts tools/scaling.balance.ts",
     "artifact": "npm run build && node scripts/make-artifact.mjs",
     "perf:3d": "npm run build && node scripts/perf3d.mjs",
+    "profile": "node scripts/profile.mjs",
     "fx-sheet": "node scripts/fx-sheet.mjs",
     "fx-serve": "node scripts/fx-sheet.mjs --serve",
     "studio": "node scripts/fx-sheet.mjs --serve --open",

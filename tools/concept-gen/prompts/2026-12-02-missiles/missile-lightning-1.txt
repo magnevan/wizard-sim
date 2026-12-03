@@ -1,0 +1,24 @@
+Generate one image with your image generation tool, then save it as missile-lightning-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Earth rock: a held-then-released missile. A toon-shaded low-poly boulder with a dark rim flies dead straight at about staff height, tumbling, a short dust wake hanging where it passed; on a hit, grit and chips spray off and dust settles.
+2. Our approved Lightning arc: jagged white bolts in a pale lavender glow of ionised air. Bolts never move once struck: each flashes and fades as an afterimage, and new ones strike on a quick jittered beat.
+3. Our approved Arcane beam, for comparison only (not used here).
+
+This spell is the LIGHTNING BOULDER: Earth's missile carrying Lightning. The rule in this game: the carried element sets the look and the carrier gives the shape. So it must read first as LIGHTNING (white cores, pale lavender glow, jagged struck bolts that flash and fade), in the SHAPE and FLIGHT of the rock: one compact projectile flying dead straight and fast. Not a grey rock with sparks on it, and not a smooth glowing orb. More runes make it bigger and more branched.
+
+What it does: it shocks and briefly stuns what it hits, and the shock jumps on from that goblin to a neighbour. Lightning's own rule: a bolt never moves, it is struck in place, flashes and fades. So in flight the missile is alive with bolts struck around it and left behind along its path as afterimages, rather than a trail that flows.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the lightning boulder in flight, halfway to the goblins:
+1. Ball lightning: a white-hot crackling sphere in a lavender halo, short bolts striking out of it in every direction, fading afterimages of them left along its path.
+2. A storm caught in a stone: a dark core webbed with white cracks of lightning, bolts leaping from it to the floor below as it passes, leaving small scorch stars.
+3. Your own idea for lightning in the shape of a heavy thrown missile.
+
+Bottom row, the look you think works best:
+4. The charge: the missile gathering at the tip of the staff while the wizard holds, before the throw.
+5. The hit: it strikes a goblin, which jolts stiff with shock, and a bolt jumps on to the next goblin.
+6. The aftermath, half a second later: what hangs in the air and what is left on the floor.
+
+Paint with restraint: readable shapes, Lightning's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

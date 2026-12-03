@@ -87,7 +87,7 @@ const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) *
 const FACETS = [0x0f5a70, 0x2a93b0, 0x78cde2, 0xe9fbff].map((h) => new THREE.Color(h));
 
 /** Rings of points round the axis, joined into facets; unit radius at the foot and unit height. */
-function facetGeometry(rnd: () => number, n: number, rings: [number, number, number][], tip: THREE.Vector3): THREE.BufferGeometry {
+export function facetGeometry(rnd: () => number, n: number, rings: [number, number, number][], tip: THREE.Vector3): THREE.BufferGeometry {
   const rs = rings.map(([y, r, j]) => Array.from({ length: n }, (_, i) => {
     const a = (i + (rnd() - 0.5) * 0.5) / n * Math.PI * 2, rr = r * (1 - j + 2 * j * rnd());
     return new THREE.Vector3(Math.cos(a) * rr + tip.x * y * 0.5, y, Math.sin(a) * rr + tip.z * y * 0.5);
@@ -119,7 +119,7 @@ function stakeGeometry(seed: number): THREE.BufferGeometry {
 }
 
 /** A shard: a wide foot, then it narrows fast to a long, sharp point, its facets uneven. */
-function shardGeometry(seed: number): THREE.BufferGeometry {
+export function shardGeometry(seed: number): THREE.BufferGeometry {
   const rnd = prng(seed), n = 4 + Math.floor(rnd() * 3);
   const tip = new THREE.Vector3((rnd() - 0.5) * 0.3, 1, (rnd() - 0.5) * 0.3);
   return facetGeometry(rnd, n, [[-0.25, 1, 0.15], [0.12 + rnd() * 0.1, 0.8, 0.2], [0.5 + rnd() * 0.12, 0.38, 0.3]], tip);
@@ -152,7 +152,7 @@ function chunkGeometry(seed: number): THREE.BufferGeometry {
  * shading kept for form, thin bright fracture planes inside (three per shard, at angles set by where it stands), and the
  * sun's glint on top.
  */
-function iceMaterial(): THREE.MeshStandardMaterial {
+export function iceMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0, flatShading: true, transparent: true, depthWrite: true });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, KS.u);

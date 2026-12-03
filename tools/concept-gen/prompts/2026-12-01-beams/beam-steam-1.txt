@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as beam-steam-1.png in the current directory. Reply with just the file name.
+
+Three images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right. The flat green bar between them is only a placeholder for a held beam spell. The second is the approved concept sheet for Steam, for how Steam looks in this game. The third is the approved Arcane beam, for the beam's shape: a straight held beam from the staff to the target, about 8 to 10 metres long, with strong pulses travelling along it.
+
+This spell is Arcane and Steam cast together: Arcane, Fire and Water together: a scalding beam. The beam is Arcane's shape, but Steam dominates its look. It should read first as a beam of scalding steam, not as a pink Arcane beam with Steam added. Arcane may lend a little: the pulses travelling down the beam, a thin violet line at its core, a bulge at the staff. Where it holds a goblin, the goblin flinches and reddens, steam curling off it.
+
+Steam in this game: Water's gas state carrying Fire's heat. Warm whites (cream, pale peach) with cooler grey shadows in its rolls; buoyant, it billows and curls upward and thins to wisps; clearly different from cold frost mist, which sinks and is blue-white. A small peach heat at the source, scalding droplets.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and green goblins at the right being hit.
+
+Top row: three ideas for the beam:
+1. Steam lance: a narrow, nearly clear jet of superheated vapour, billows boiling up off its top edge along its whole length and rising away.
+2. Kettle beam: a straight white beam of dense steam, rolling and swelling as it goes, a peach heat glow in its core.
+3. Your own idea: a held steam beam, straight, that reads instantly as hot.
+
+Bottom row: the same beam with different amounts of each element, using idea 1:
+4. More Arcane than Steam: still mostly Steam, but Arcane's magenta pulses and violet core clearly show through.
+5. Even: the plain beam.
+6. All Steam: no Arcane colour left, only the beam's straight held shape.
+
+Paint with restraint: readable shapes, the element's own palette, the pale floor. No text, no labels, no numbers, no UI, no arrows.

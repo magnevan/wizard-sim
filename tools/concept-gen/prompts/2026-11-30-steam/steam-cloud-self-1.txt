@@ -1,0 +1,19 @@
+Generate one image with your image generation tool, then save it as steam-cloud-self-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game as it is now: a stylised 3D action game seen from a steep camera about 46 degrees down, a warm, pale sandstone paving floor, a small red wizard and green goblins, with a placeholder disc on the floor. The second is the approved concept sheet for this element's spray, for the painting style and the look of the steam: chunky, toon-shaded, readable.
+
+The element is Steam: Water and Fire cast together. Scalding vapour: warm whites (cream, pale peach) with cooler grey shadows in its rolls, thick where it is born, thinning into wisps. Hot steam is buoyant: it billows, rolls and rises. It must read clearly apart from cold frost mist, which sinks, hugs the floor and is blue-white.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing) on the same pale paving floor.
+
+Top row: three ideas for the Steam cloud, placed on the ground a few metres in front of the small red wizard (about 1.6 metres tall): a patch about 4 metres across that keeps scalding whoever stands in it for eight seconds. Two green goblins stand in it, flinching and reddened.
+1. Hot spring: steam welling up out of the cracks between the paving stones, rising in soft columns that merge overhead into a low canopy of vapour.
+2. Boiling pool: a shallow film of boiling water on the paving, bubbling, with a thick blanket of steam rolling up off it.
+3. Steam bath: one dense, softly lit dome of rolling vapour that churns slowly in place, wisps spilling from its top and drifting away.
+
+Bottom row:
+4. Steam cast on yourself: the small red wizard alone, a sudden burst of scalding steam erupting around them from their robes and rising past their hat, the wizard flinching.
+5. The same on yourself, a moment later: the steam thinning into wisps rising off the wizard, their robe darkened damp, a few small flames on it.
+6. A scalded goblin, close: steam rising in thin curls off its reddened skin and clothes, a few small flames, its outline softened by vapour.
+
+Paint with restraint: readable billowing shapes, warm whites, cool grey shadows, the pale floor. No text, no labels, no numbers, no UI, no arrows.

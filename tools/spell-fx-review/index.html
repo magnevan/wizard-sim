@@ -76,8 +76,18 @@ main { display: grid; gap: 18px; padding-block: 16px 56px; }
 .item h2 { font: 700 20px/1.15 var(--display); margin: 0 0 6px; text-wrap: balance; }
 .item p, .item li { max-width: 68ch; }
 .item ol, .item ul { padding-left: 20px; margin: 0; display: grid; gap: 8px; }
+.clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.clips figure { margin: 0; display: grid; gap: 6px; }
+.clips video { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; background: #000; }
+.clips figcaption { font: 500 12px/1.2 var(--mono); color: var(--muted); }
+dl.card { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; margin: 0; }
+dl.card dt { font-weight: 700; color: var(--el); }
+dl.card dd { margin: 0; max-width: 72ch; }
+.sw { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 3px; margin-right: 4px; vertical-align: -0.05em; border: 1px solid var(--line); }
 .media { display: grid; gap: 10px; min-width: 0; }
 .media img, .media video { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; background: #000; }
+.media figure { margin: 0; display: grid; gap: 4px; }
+.media figcaption { font-size: 13px; color: var(--muted, #888); }
 .side { display: grid; align-content: start; gap: 14px; min-width: 0; }
 .side p { margin: 0; color: var(--fg); }
 .side p.note { color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; font-size: 14px; }
@@ -113,9 +123,11 @@ dialog img, dialog video { max-width: 96vw; max-height: 94vh; display: block; bo
 </div>
 <dialog id="zoom"></dialog>
 
+<script src="cards.js"></script>
 <script src="rounds.js"></script>
 <script>
-const ROUNDS = window.ROUNDS || [];
+// the element cards (cards.js, generated from docs/systems/spell-look.md) come first: the Cards tab leads the row
+const ROUNDS = [...(window.CARDS || []), ...(window.ROUNDS || [])];
 const state = {};            // answers by doc id
 let col = null;              // db collection, once it loads
 let dbState = 'loading';     // loading | ready | none | failed
@@ -144,7 +156,7 @@ function tabs(cur) {
   const nav = $('#tabs'); nav.replaceChildren();
   for (const g of groups) {
     const rs = ROUNDS.filter((r) => groupOf(r) === g);
-    nav.append(link(rs[rs.length - 1], g, g === groupOf(cur), rs.some(isOpen)));
+    nav.append(link(rs.find((r) => r.home) || rs[rs.length - 1], g, g === groupOf(cur), rs.some(isOpen)));
   }
   const mine = ROUNDS.filter((r) => groupOf(r) === groupOf(cur));
   const topics = [...new Set(mine.map(topicOf))];
@@ -165,10 +177,13 @@ function tabs(cur) {
   $('#prev').disabled = k <= 0; $('#next').disabled = k >= ROUNDS.length - 1;
 }
 
-function answerBox(id, q, withChoices) {
+// the default choices; an item may bring its own as `choices: [[value, label], ...]` (e.g. agreeing with a judge)
+const CHOICES = [['keep', 'Build from it'], ['tune', 'Tune first'], ['redo', 'Redo']];
+function answerBox(id, q, withChoices, choices = CHOICES) {
   const box = document.createElement('div');
   box.className = 'answer'; box.dataset.id = id;
-  box.innerHTML = `<div class="q"></div>${withChoices ? '<div class="choices"><button data-v="keep">Build from it</button><button data-v="tune">Tune first</button><button data-v="redo">Redo</button></div>' : ''}<textarea placeholder="Notes"></textarea><div class="status"></div>`;
+  box.innerHTML = `<div class="q"></div>${withChoices ? '<div class="choices"></div>' : ''}<textarea placeholder="Notes"></textarea><div class="status"></div>`;
+  if (withChoices) for (const [v, label] of choices) { const b = document.createElement('button'); b.dataset.v = v; b.textContent = label; $('.choices', box).append(b); }
   $('.q', box).textContent = q;
   const ta = $('textarea', box); ta.id = 'note-' + id; ta.setAttribute('aria-label', q + ' (notes)');
   return box;
@@ -192,13 +207,19 @@ function render() {
   for (const it of r.items || []) {
     const el = document.createElement('section'); el.className = 'item';
     const media = document.createElement('div'); media.className = 'media';
-    for (const src of it.vid || []) { const v = document.createElement('video'); Object.assign(v, { src: 'vid/' + src, muted: true, loop: true, autoplay: true, playsInline: true }); media.append(v); }
+    // a clip is a file name, or [file, label] for a caption under it (e.g. the runes in it)
+    for (const c of it.vid || []) {
+      const [src, label] = Array.isArray(c) ? c : [c, ''];
+      const v = document.createElement('video'); Object.assign(v, { src: 'vid/' + src, muted: true, loop: true, autoplay: true, playsInline: true });
+      if (!label) { media.append(v); continue; }
+      const f = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = label; f.append(v, cap); media.append(f);
+    }
     for (const src of it.img || []) { const im = document.createElement('img'); im.src = 'img/' + src; im.alt = it.title; im.loading = 'lazy'; media.append(im); }
     const side = document.createElement('div'); side.className = 'side';
     side.innerHTML = '<div><h2></h2><p></p></div>';
     $('h2', side).textContent = it.title; $('p', side).textContent = it.text;
     if (it.note) { const n = document.createElement('p'); n.className = 'note'; n.textContent = it.note; side.append(n); }
-    if (it.ask) side.append(answerBox(`${r.id}-${it.id}`, it.ask, true));
+    if (it.ask) side.append(answerBox(`${r.id}-${it.id}`, it.ask, true, it.choices));
     el.append(media, side); main.append(el);
   }
   if (r.general) {
@@ -243,7 +264,7 @@ function wire() {
     ta.addEventListener('input', () => { box.dataset.dirty = '1'; clearTimeout(timer); setStatus(box, 'Typing…'); timer = setTimeout(flush, 900); });
     ta.addEventListener('blur', flush);
   }
-  for (const m of document.querySelectorAll('.media img, .media video')) m.addEventListener('click', () => {
+  for (const m of document.querySelectorAll('.media img, .media video, .clips video')) m.addEventListener('click', () => {
     const z = $('#zoom'), c = m.tagName === 'IMG' ? Object.assign(document.createElement('img'), { src: m.src, alt: m.alt })
       : Object.assign(document.createElement('video'), { src: m.src, muted: true, loop: true, autoplay: true, playsInline: true, controls: true });
     z.replaceChildren(c); z.showModal();

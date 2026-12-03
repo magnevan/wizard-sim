@@ -30,6 +30,8 @@ export interface HitOpts {
   statusScale?: number;
   /** Multiplies the element's own axis only (chill, push): the Frost and Splash rings (effects.ts disc). */
   axis?: number;
+  /** Statuses only, no damage: the outer ring of a carried rock's splash (effects.ts splash). */
+  noDamage?: boolean;
   /** A shot, beam or spray arriving along (dirX, dirY): a shieldbearer's guard can block it from the front. */
   frontal?: boolean;
   /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
@@ -192,6 +194,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (b.expose[t] && !arcane) dmg *= STATUS.exposeMult;
   if (arch?.onlyFire && !fire) dmg = 0; // nor do the mixes' bonuses without fire in them
 
+  if (o.noDamage) dmg = 0;
   b.hp[t] -= dmg;
   if (dmg > 0) { b.lastHit[t] = tick; b.lastEl[t] = form || EL.earth; b.lastDX[t] = o.dirX; b.lastDY[t] = o.dirY; b.lastMix[t] = o.scald ? 1 : o.freeze ? 2 : 0; b.lastKind[t] = hitKind; }
   if (life) b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + COMBAT.healPerLife * life * o.scale); // Life inside a Shield/Sigil spell

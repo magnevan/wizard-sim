@@ -73,14 +73,15 @@
 
   // ---------------------------------------------------------------------------
   // 1. Which element is the form. Magicka's priority, made explicit.
-  // Shield / Sigil > Life > Earth > Arcane > Ice > Lightning > the spray elements.
+  // Shield / Sigil > Life > Earth > Ice > Arcane > Lightning > the spray elements.
   // Among the spray elements the most numerous wins; ties go Water, Fire, Cold.
   // Life leads (decided 2026-11-04, direction L3): a spell with Life in it is a support
   // spell, and the other elements lend it their shape, never their harm.
-  // Ice is a missile form like Earth (shards), so it outranks Lightning: Ice + Lightning are
-  // shards that chain. Earth and Arcane outrank it and take its look: an ice boulder, an ice beam.
+  // Ice is matter like Earth (shards), so the two sit together above the magic forms: Ice +
+  // Arcane is a stream of bursting shards, Ice + Lightning shards that chain. Earth outranks it
+  // and takes its look: an ice boulder (2026-12-02, Ice above Arcane; there is no Ice beam).
   // D: Steam leads the sprays it's in (Steam + Fire is a hotter scalding spray), below Lightning.
-  const PRIORITY = ['shield', 'sigil', 'life', 'earth', 'arcane', 'ice', 'lightning', 'steam'];
+  const PRIORITY = ['shield', 'sigil', 'life', 'earth', 'ice', 'arcane', 'lightning', 'steam'];
   const SPRAY = ['water', 'fire', 'cold'];
   function dominant(queue) {
     for (const e of PRIORITY) if (queue.includes(e)) return e;
@@ -239,7 +240,7 @@
   // unlocked in the campaign, outside the spell grid.
   const PLAIN_BLADE = ['Plain blade', 'A conjured sword with no element: a Strike, a Heavy and a Sweep, physical hits only. The basic weapon, to learn the Weapon cast with.'];
   // What Shield conjures, picked by its leading other element as a spell's form is (Life, Earth,
-  // Arcane, Lightning, then the most of Water, Fire and Cold): the game's eight guards (its guards.ts),
+  // Ice, Arcane, Lightning, then the most of Water, Fire and Cold): the game's eight guards (its guards.ts),
   // used with nothing queued: hold Space to block, tap it as a hit lands to parry, Shift+LMB to Retreat.
   const GUARD = {
     // D: the plain guard, to learn the guard with (the user, 2026-11-28). Turning a shot back is the parry's timing skill.

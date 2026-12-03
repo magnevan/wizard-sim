@@ -1,0 +1,24 @@
+Generate one image with your image generation tool, then save it as missile-ice-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left holding a staff toward green goblins on the right.
+1. Our approved Earth rock: a held-then-released missile. A toon-shaded low-poly boulder with a dark rim flies dead straight at about staff height, tumbling, a short dust wake hanging where it passed; on a hit, grit and chips spray off and dust settles.
+2. Our approved Ice shard stream: individual clear ice shards flying like hail, deep teal in their body to white at their edges with a bright cold rim, bursting into glitter and a breath-like puff where they land; nothing sticks in a body.
+3. Our approved Frost spray, for comparison only (cold mist and snow are a different element in this game).
+
+This spell is the ICE VOLLEY: Earth's missile carrying Ice. The rule in this game: the carried element sets the look and the carrier gives the shape. Here the rock's throw becomes THREE big ice shards launched one after another a moment apart, fanned a little, much faster than the rock, each flying dead straight and hitting on its own. It must read as ICE (hard, clear, glassy, teal to white): not snow or frost mist (that is Cold), and not grey rocks with ice on them. Each is much bigger and heavier than one shard of the Ice shard stream (image 2), which is a held spray of many small ones. More runes make the three bigger.
+
+What it does: each shard strikes hard and chills a little; a fully charged throw goes through the first goblin. Nothing sticks in a body: a shard that hits bursts into clear chunks and glitter, as the stream's shards do on the ground. Ice itself never bends or flows: it is rigid, it cracks and shatters.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three looks for the volley in flight, the three shards strung out halfway to the goblins:
+1. Javelins: three long faceted spears of clear teal ice, points forward, a bright cold rim, each leaving a thin breath-like mist trail with glitter in it.
+2. Tumbling blocks: three chunky jagged ice blocks, spinning as they fly, flinging frost crystals behind.
+3. Your own idea for a heavy volley of three ice shards.
+
+Bottom row, the look you think works best:
+4. The charge: the three shards forming round the tip of the staff while the wizard holds, before the throw.
+5. The hits: the three shards striking a goblin one after another, each bursting into clear chunks and glitter.
+6. The aftermath, half a second later: what hangs in the air and what is left on the floor.
+
+Paint with restraint: readable shapes, Ice's own palette on the pale floor. No text, no labels, no numbers, no UI, no arrows.

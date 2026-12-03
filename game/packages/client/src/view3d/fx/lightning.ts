@@ -452,6 +452,8 @@ export class LightningFx {
   private bolts = new BoltBatch();
   private scorch: GroundDecal[] = [];
   private carried = new Map<number, ArcLook>();
+  /** Draw the Shard stream's chain hops (zaps in the Ice look) as this file's chain hops (stream-lightning.ts draws the rest). */
+  streamHops = false;
 
   constructor() {
     this.group.add(this.bolts.mesh);
@@ -480,6 +482,12 @@ export class LightningFx {
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
       const look = e.look ?? EL.lightning;
+      // the Shard stream's chain (Ice + Lightning): a struck body's hop on to the next, drawn as Lightning's own chain hop
+      if (look === EL.ice && this.streamHops) {
+        const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
+        this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: false, n: 1, link: 1, look: EL.lightning, carry: 0, seed: tick * 3 + Math.round(x2 * 7 + y2 * 13) });
+        continue;
+      }
       if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
       const sp = seat ? specOf(w, e.who) : null;

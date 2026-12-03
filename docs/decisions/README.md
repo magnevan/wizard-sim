@@ -52,6 +52,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-03 · [The aiming previews are drawn in fine lines by their own kit, and their widths follow the camera](code/2026-12-03-aim-preview-hairlines.md)
 - 2026-12-02 · [A beam's lesser carried element draws its own beam's parts, scaled by its share of the runes](code/2026-12-02-beam-second-extra.md)
 - 2026-12-02 · [Arcane's beam carrying an element is drawn as that element's own look, one module per element](code/2026-12-02-carried-beams.md)
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)

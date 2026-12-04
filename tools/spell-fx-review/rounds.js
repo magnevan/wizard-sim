@@ -1867,4 +1867,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Arcane novas',
   },
+  {
+    id: 'combo-23',
+    group: 'Combinations',
+    topic: 'Rings',
+    tab: 'glyph circles',
+    el: 'neutral',
+    date: '2026-12-04',
+    title: 'Arcane novas carrying an element: the layered glyph circles (kept)',
+    lead: 'Kept in the chat (“lets commit to this version now”), for the record. Each element’s circle is five painted Codex layers (haze, rings, spokes, fine detail, sigils) moving on their own over a soft bed: at full size for the whole charge, igniting from the centre as it starts, burning out centre-outward behind the blast. Fire came first (“This seems good. Let’s build the rest with similar techniques”); Cold, Water, Steam and Lightning each had a fresh-critic round. Arcane’s own marks: stave runes spiralling in while charging, and whole magenta diamonds between the element’s sigils (they were half-drawn and read as triangles). Held 1.2 s, released at 1.2.',
+    items: [
+      { id: 'fire', title: 'Fire', text: 'A dark scorch bed, ember-orange rings and rays, the fire sigils.', vid: [['cb23-fire.mp4', 'Arcane + Fire, held 1.2 s']] },
+      { id: 'cold', title: 'Cold', text: 'A pale frost glaze with white strokes, mist drifting at the rim while charging.', vid: [['cb23-cold.mp4', 'Arcane + Cold, held 1.2 s']] },
+      { id: 'water', title: 'Water', text: 'A dark wet-stone bed, churning teal foam rings, its haze while charging.', vid: [['cb23-water.mp4', 'Arcane + Water, held 1.2 s']] },
+      { id: 'steam', title: 'Steam', text: 'A soft mauve bed, a cloud rim drifting while charging, pale pink strokes.', vid: [['cb23-steam.mp4', 'Arcane + Water + Fire, held 1.2 s']] },
+      { id: 'lightning', title: 'Lightning', text: 'A violet bed, branching bolts with white-hot cores, flickering.', vid: [['cb23-lightning.mp4', 'Arcane + Lightning, held 1.2 s']] },
+    ],
+    general: 'Anything else about the glyph circles',
+  },
 ];

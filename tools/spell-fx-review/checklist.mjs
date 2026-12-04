@@ -63,9 +63,7 @@ function status(r) {
   }
   if (cast === 'area') {
     if (form === 'ice') return ['leader', 'drawn as the plain Ice ring (ice-spikes.ts claims any Ice-led ring); the extras show nothing'];
-    if (form === 'arcane' && look === 'scald') return ['carried', 'drawn as Steam’s own ring (steam.ts claims any scalding ring)'];
-    if (form === 'arcane' && look === 'lightning') return ['standin', 'Lightning has no ring of its own (its Area is the discharge)'];
-    if (form === 'arcane') return ['carried', `drawn exactly as the plain ${name(look)} ring; Arcane adds nothing`];
+    if (form === 'arcane') return ['kept', `the nova's layered ${name(look)} glyph circle under the element's own blast, combo-23`];
     if (form === 'earth') return ['standin', 'earth-ground.ts claims only a quake of Earth alone'];
     if (form === 'lightning') return ['other', 'lightning.ts draws every discharge as the plain Lightning discharge; the carried element doesn’t show (from the code, to confirm in the lab)'];
   }

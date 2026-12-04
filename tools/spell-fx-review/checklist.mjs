@@ -53,7 +53,7 @@ function status(r) {
     return ['kept', 'each element’s own Self at once (self-mix.ts), kept 2026-12-03'];
   }
   if (look === 'scald' && (form === 'water' || form === 'fire')) return ['kept', 'Steam, rounds combo-1 and combo-2'];
-  if (form === 'life' && cast === 'place') return ['built', 'Life’s meadow, a share of its blades, flowers and motes in the extras’ colours (the extras’ runes over all the runes; life.ts), draft 2026-12-04'];
+  if (form === 'life' && cast === 'place') return ['kept', 'Life’s meadow, a share of its blades, flowers and motes in the extras’ colours (the extras’ runes over all the runes; life.ts), kept 2026-12-04'];
   if (form === 'life') return ['standin', 'Life’s effects only claim a heal of Life alone; a lent shape or a carried extra falls to the stand-ins'];
   if (cast === 'force') {
     if (form === 'ice') return ['kept', 'one extra at a time kept on combo-20; two or three together not looked at'];
@@ -65,10 +65,10 @@ function status(r) {
     if (form === 'ice') return ['leader', 'drawn as the plain Ice ring (ice-spikes.ts claims any Ice-led ring); the extras show nothing'];
     if (form === 'arcane') return ['kept', `the nova's layered ${name(look)} glyph circle under the element's own blast, combo-23`];
     if (form === 'earth') return ['standin', 'earth-ground.ts claims only a quake of Earth alone'];
-    if (form === 'lightning') return ['built', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on Discharge’s own bolts to bodies and its floor crackles (lightning.ts), draft 2026-12-04`];
+    if (form === 'lightning') return ['kept', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on Discharge’s own bolts to bodies and its floor crackles (lightning.ts), kept 2026-12-04`];
   }
   if (cast === 'place') {
-    if (form === 'ice') return ['built', 'the field with real Rain over it (Water), real Freezing fog (Cold) (effects.ts), violet shards with a small shockwave only on a stab (Arcane), Lightning crackles popping over it and on each stab (caltrops-extra.ts), draft 2026-12-04'];
+    if (form === 'ice') return ['kept', 'the field with real Rain over it (Water), real Freezing fog (Cold) (effects.ts), violet shards with a small shockwave only on a stab (Arcane), Lightning crackles popping over it and on each stab (caltrops-extra.ts), kept 2026-12-04'];
     if (form === 'lightning') return ['kept', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on the strike’s own bolt (lightning.ts strikeStrands), kept 2026-12-03`];
     if (form === 'earth') return ['kept', look === 'ice' ? 'Earth’s bulge, then Ice’s spikes bursting up out of the patch (geyser.ts), kept 2026-12-03'
       : look === 'arcane' ? 'Earth’s bulge carrying Arcane’s sigil on the same fuse, then both go off on one tick (geyser.ts), kept 2026-12-03'
@@ -115,7 +115,7 @@ const overview = {
     { title: 'At a glance', html: `<table class="cl"><thead><tr><th>Cast</th><th>Spells</th><th>Draws today</th></tr></thead><tbody>${CASTS.map((c) => `<tr><td><strong>${CAST_NAME[c]}</strong></td><td>${tot(c).length}</td><td>${counts(tot(c))}</td></tr>`).join('')}</tbody></table>
 <p><small>${chip('kept')} built and kept on this page. ${chip('built')} built, not yet seen by you. ${chip('carried')} drawn as the carried element’s own cast, the carrier adds nothing. ${chip('other')} drawn as some other kept effect, which is wrong for it. ${chip('leader')} the leading element’s own cast, its extras invisible. ${chip('standin')} the flat stand-in. ${chip('check')} unclear from the code.</small></p>` },
     { title: 'Gaps I found (outside the thread’s order)', html: `<ol>
-<li><strong>Life leading with others.</strong> The order’s phase 2 never names them: the lent shapes (Healing spray, Cooling spray, Chain heal, Healing shards, Heal-stone, Rescue spray, the Healing tremor) and the Healing ring, spring and palm carrying an extra. ${all.filter((r) => r.form === 'life' && r.kind === 'standin').length} of ${all.filter((r) => r.form === 'life').length} are stand-ins; the spring with extras is built (2026-12-04).</li>
+<li><strong>Life leading with others.</strong> The order’s phase 2 never names them: the lent shapes (Healing spray, Cooling spray, Chain heal, Healing shards, Heal-stone, Rescue spray, the Healing tremor) and the Healing ring, spring and palm carrying an extra. ${all.filter((r) => r.form === 'life' && r.kind === 'standin').length} of ${all.filter((r) => r.form === 'life').length} are stand-ins; the spring with extras is kept (2026-12-04).</li>
 <li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); Kept 2026-12-03: each element’s own Self at once; with Life in it, Heal alone (the sim makes it a heal, the others only ward you); Fire with Water stays Scald.</li>
 <li><strong>Bursts with extras.</strong> Every burst effect claims only its element alone, so any extra turns the whole burst back into a stand-in (an Arcane burst with Fire in it loses its look).</li>
 <li><strong>Places borrowing the wrong effect.</strong> Fixed for the strikes, geysers and blasts (2026-12-03 and 12-04); left: the discharges carrying Fire or Cold as the plain Lightning discharge.</li>

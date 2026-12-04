@@ -65,7 +65,7 @@ function status(r) {
     if (form === 'ice') return ['leader', 'drawn as the plain Ice ring (ice-spikes.ts claims any Ice-led ring); the extras show nothing'];
     if (form === 'arcane') return ['kept', `the nova's layered ${name(look)} glyph circle under the element's own blast, combo-23`];
     if (form === 'earth') return ['standin', 'earth-ground.ts claims only a quake of Earth alone'];
-    if (form === 'lightning') return ['other', 'lightning.ts draws every discharge as the plain Lightning discharge; the carried element doesn’t show (from the code, to confirm in the lab)'];
+    if (form === 'lightning') return ['built', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on Discharge’s own bolts to bodies and its floor crackles (lightning.ts), draft 2026-12-04`];
   }
   if (cast === 'place') {
     if (form === 'ice') return ['built', 'the field with real Rain over it (Water), real Freezing fog (Cold) (effects.ts), violet shards with a small shockwave only on a stab (Arcane), Lightning crackles popping over it and on each stab (caltrops-extra.ts), draft 2026-12-04'];

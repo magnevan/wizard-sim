@@ -520,7 +520,11 @@ export class LightningFx {
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
-        if (sp.shape === 'discharge') this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: nl, seed: tick, look: EL.lightning, carry: 0 });
+        if (sp.shape === 'discharge') {
+          // the Fire and Frost discharges: the carried look draws it, as the arcs and strikes
+          const lk = sp.look && sp.look !== EL.lightning && this.carried.has(sp.look) ? sp.look : EL.lightning;
+          this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: Math.max(1, nl), seed: tick, look: lk, carry: lk === EL.lightning ? 0 : sp.counts[lk - 1] });
+        }
         else if (selfDraws(sp, EL.lightning)) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
       }
     }
@@ -538,7 +542,7 @@ export class LightningFx {
       const sp = seat ? specOf(w, e.who) : null;
       if (sp?.heal) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
-      if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike') continue;   // the held arc and the strike have carried looks
+      if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike' && shape !== 'discharge') continue;   // the held arc, the strike and Discharge have carried looks
       const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
@@ -591,6 +595,16 @@ export class LightningFx {
           const later = this.recs.some((q) => q.kind === 'chan' && q.seed === r.seed && q.look === r.look && q.tick > r.tick && t >= firstBorn(q.tick / 60, rate));
           if (!later) volley(t, t0, t0 + L.hop, rate, fade, (born, n, k) => C.bolt(hopAt(r.seed * 1.7 + n * 7.31, k, t - born)), true);
           volley(t, t0, t0 + L.hop, rate, C.trailLife, (born, n) => C.trail(hopAt(r.seed * 1.7 + n * 7.31, fadeOf(t - born, fade), t - born)));
+          continue;
+        }
+        if (C && r.kind === 'snap') {
+          // a carried Discharge's bolt to a body: one clean hit, a little apart from the others, as Lightning's own
+          const lag = K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), sd = r.seed * 1.7, [a1, b1] = ends(sd), down = r.link ?? 0;
+          const k = fadeOf(age - lag, snapFade) * (1 - K.k.uKVary.v * hash(r.seed * 3.7));
+          let s: Strand[] | null = null;
+          const hop: ArcHop = { a: a1, b: b1, n: r.n, carry: r.carry, seed: sd, k, age: Math.max(0, age - lag), fromStaff: r.fromStaff, link: down, strands: () => (s ??= r.fromStaff ? boltStrands(a1, b1, r.n, sd, false, this.heightAt) : linkStrands(a1, b1, r.n, sd, down || 1)) };
+          if (age >= lag && k > 0) C.bolt(hop);
+          if (age >= lag && age - lag < C.trailLife) C.trail(hop);
           continue;
         }
         const hazeLife = K.k.uKHazeLife.v;
@@ -656,6 +670,20 @@ export class LightningFx {
       } else if (r.kind === 'discharge') {
         // the flash at the caster and short bolts crackling out over the floor round them (the bolts to bodies are zaps)
         const k = fadeOf(age, snapFade), gy = g(r.x, r.y);
+        const C = this.carried.get(r.look);
+        if (C) {
+          // a carried look: the same short floor bolts as chain links in the look, which draws what they leave
+          const m = 4 + r.n;
+          for (let j = 0; j < m; j++) {
+            const an = (j / m) * Math.PI * 2 + hash(r.seed + j) * 0.6, d = 0.6 + 0.9 * hash(r.seed + j * 3.3);
+            const a1: V3 = [r.x, gy + 0.9, r.y], b1: V3 = [r.x + Math.cos(an) * d, g(r.x + Math.cos(an) * d, r.y + Math.sin(an) * d) + 0.05, r.y + Math.sin(an) * d], sd = r.seed + j * 7;
+            let s: Strand[] | null = null;
+            const hop: ArcHop = { a: a1, b: b1, n: r.n, carry: r.carry, seed: sd, k, age, fromStaff: false, link: 1, strands: () => (s ??= linkStrands(a1, b1, r.n, sd, 1)) };
+            if (k > 0) C.bolt(hop);
+            if (age < C.trailLife) C.trail(hop);
+          }
+          continue;
+        }
         if (k > 0) {
           // restrained: the bolts to bodies are the event; a small flash and a few short floor bolts
           if (age < 0.14) B.dot([r.x, gy + 0.9, r.y], 0.45 * (1 - age / 0.14) + 0.15, 1.3);

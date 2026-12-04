@@ -425,9 +425,9 @@ export class ArcaneNovas {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     const gone = this.blasts.afterStep(w);   // a blast carrying an element goes off in its extra's look (geyser.ts)
-    // Caltrops carrying Arcane: small shockwaves popping over the field, a bigger one on a stab (caltrops-extra.ts)
-    for (const p of caltropPops(w, EL.arcane)) {
-      const r = p.who >= 0 ? 0.75 + 0.1 * p.n : 0.4 + 0.05 * p.n;
+    // Caltrops carrying Arcane: a small shockwave where a body is stabbed, none on their own (caltrops-extra.ts)
+    for (const p of caltropPops(w, EL.arcane, false)) {
+      const r = 0.75 + 0.1 * p.n;
       this.bursts.push({ rec: { tick, who: -1, x: p.x, y: p.y, r, seed: p.seed, path: [] }, face: 0, half: Math.PI, ring: false });   // who -1: no caster's hand
     }
     for (const r of this.rings.recs) { const k = `${r.tick}:${r.who}`; if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2); }

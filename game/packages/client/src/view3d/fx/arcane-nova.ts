@@ -114,7 +114,7 @@ const GLYPHS = /* glsl */ `
 uniform vec2 uC; uniform float uR, uFade, uFlash, uSpin, uStyle, uBurn, uClock, uL, uHasTex;
 uniform vec3 uCol, uHot;
 uniform sampler2D uTex, uLHaze, uLRings, uLRays, uLCracks, uLSigil;
-uniform float uHasLayers;
+uniform float uHasLayers, uIgnite;
 ${FAN}
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(float x) { float i = floor(x), f = fract(x); return mix(gh(vec2(i, 3.1)), gh(vec2(i + 1.0, 3.1)), f * f * (3.0 - 2.0 * f)); }
@@ -230,74 +230,90 @@ vec4 fireGlyph(vec2 d, float R) {
 }
 // Fire's circle as layers (each painted glowing on black: its brightness is its alpha), stacked and moved on their own.
 vec2 rot2(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+// How far the strokes have burnt down (0 whole, 1 gone): they thin to their cores and vanish rather than fade.
+float gErode = 0.0;
 vec4 layerAt(sampler2D t, vec2 d, float R, float a, float sc, float gain, float op, float halo) {
   vec2 q = rot2(d, a) / (R * sc) * 0.47 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || op <= 0.0) return vec4(0.0);
   vec3 c = texture(t, q).rgb;
-  float l = max(c.r, max(c.g, c.b)), m = smoothstep(0.03, 0.35, l);
+  float l = max(c.r, max(c.g, c.b)), lo = 0.03 + 0.75 * gErode, m = smoothstep(lo, lo + 0.32, l);
   // emission: the fire ramp's colour (never white), covering the floor only a little, so layers add up as light
-  vec3 h = glyphFireRamp(l * l * 0.62 * gain) * m;   // only the brightest cores reach gold; the rest stays orange
+  vec3 h = glyphFireRamp(l * l * 0.62 * gain) * m;
   vec3 gl = textureLod(t, q, 2.5).rgb;
-  float g = max(gl.r, gl.g) * halo;
+  float g = max(gl.r, gl.g) * halo * (1.0 - gErode);
   return vec4((h + vec3(0.85, 0.2, 0.02) * g * 1.6) * op, min(1.0, m * 0.55 + g * 0.35) * op);
 }
 void over(inout vec4 acc, vec4 l) { acc.rgb = l.rgb + acc.rgb * (1.0 - l.a); acc.a = l.a + acc.a * (1.0 - l.a); }
 float fadeOut(float t, float a, float b) { return 1.0 - smoothstep(a, b, t); }
 vec4 fireLayers(vec2 d, float R) {
+  // t: seconds from the release (negative while charging); uIgnite: 0..1, the strokes lighting from the centre out
   float t = uClock, rr = length(d) / R, ang = atan(d.y, d.x), L = 0.85 + 0.15 * uL;
+  // ignition: the whole footprint glows faintly at once (it never grows), and a ragged hot front runs out through it
+  float front = uIgnite * 1.3, fr = rr + 0.15 * (vn(vec2(cos(ang), sin(ang)) * 3.0) - 0.5);
+  float lit = max(0.2 * smoothstep(0.0, 0.15, uIgnite), 1.0 - smoothstep(front - 0.3, front, fr));
+  float edge = exp(-pow((rr - front + 0.04) / 0.05, 2.0)) * (1.0 - smoothstep(0.85, 1.0, uIgnite));
+  // burning out behind the blast: the strokes cool and erode from the centre outward, following the wave
+  float out_ = smoothstep(0.08, 0.45, t - 0.25 * rr);
+  float cool = smoothstep(0.0, 0.3, t - 0.25 * rr);
   vec4 acc = vec4(0.0);
-  // the floor scorched dark red under the whole circle, so the glow reads against the pale stone
-  // a soft scorch, not a disc: darkest under the circle, its ragged edge fading out past the rim, unevenly burnt
+  // the scorch: spreads just ahead of the ignition, darkest under the circle, a ragged soft edge past the rim; lingers last
   float sr = rr * (1.0 + 0.12 * (vn(vec2(cos(ang), sin(ang)) * 2.5 + 11.0) - 0.5));
-  float shade = 1.05 * (1.0 - smoothstep(0.55, 1.3, sr)) * (0.85 + 0.25 * vn(d / R * 2.2 + 5.0)) * fadeOut(t, 1.1, 1.45);
-  over(acc, vec4(vec3(0.09, 0.012, 0.0) * min(0.95, shade), min(0.95, shade)));
-  // the haze: churning heat (sampled through a slow warp), added as light, fading first
+  float spread = 1.0 - smoothstep(front - 0.05, front + 0.3, rr);
+  float shade = 1.05 * (1.0 - smoothstep(0.45, 1.35, sr)) * (0.85 + 0.25 * vn(d / R * 2.2 + 5.0)) * spread * smoothstep(0.0, 0.5, uIgnite);
+  shade *= fadeOut(t - 0.2 * rr, 0.2, 0.65) * mix(1.0, 0.5, smoothstep(0.0, 0.3, t));   // never left alone at full darkness
+  over(acc, vec4(vec3(0.09, 0.014, 0.0) * min(0.95, shade), min(0.95, shade)));
+  // the haze: churning heat (sampled through a slow warp), glowing clouds brighter toward the rim, after the release
   vec2 warp = vec2(vn(d * 1.3 + vec2(t * 0.7, 0.0)), vn(d * 1.3 + vec2(0.0, -t * 0.6) + 7.0)) - 0.5;
-  vec4 hz = layerAt(uLHaze, d + warp * 0.35, R, t * 0.25, 1.0, 0.8 * L, 0.6 * smoothstep(0.0, 0.06, t) * fadeOut(t, 0.85, 1.3), 0.0);
-  hz.a *= 0.12; hz.rgb *= 0.75 * (0.45 + 0.55 * smoothstep(0.45, 1.0, rr));   // glowing clouds of heat over the dark bed, brighter toward the rim
+  vec4 hz = layerAt(uLHaze, d + warp * 0.35, R, t * 0.25, 1.0, 0.8 * L, 0.6 * smoothstep(0.0, 0.06, t) * fadeOut(t, 0.25, 0.6), 0.0);
+  hz.a *= 0.12; hz.rgb *= 0.75 * (0.45 + 0.55 * smoothstep(0.45, 1.0, rr));
   over(acc, hz);
-  // the rim's glow, spilling outward past the edge
+  // the rim's glow, spilling outward past the edge, one wispy flow all round
   float e = rr - 0.97;
-  float rim = exp(-pow(max(e, 0.0) / 0.14, 2.0)) * exp(-pow(min(e, 0.0) / 0.05, 2.0)) * 0.8 * fadeOut(t, 1.05, 1.45);
-  rim *= 0.55 + 0.9 * vn(vec2(cos(ang), sin(ang)) * 7.0 + vec2(rr * 6.0 - t * 1.5, t * 0.8));   // one wispy flow all round the edge
+  float rim = exp(-pow(max(e, 0.0) / 0.14, 2.0)) * exp(-pow(min(e, 0.0) / 0.05, 2.0)) * 0.8 * lit * fadeOut(t, 0.3, 0.65);
+  rim *= 0.55 + 0.9 * vn(vec2(cos(ang), sin(ang)) * 7.0 + vec2(rr * 6.0 - t * 1.5, t * 0.8));
   over(acc, vec4(vec3(0.95, 0.3, 0.03) * rim, rim * 0.5));
-  // the cracks: fixed in the floor, ripping out from the caster, glowing, then cooling to a dark-red scorch
+  // the cracks: fixed in the floor, ripping out from the caster at the release, then cooling to a dark-red scorch
   float reveal = smoothstep(0.0, 0.18, t) * 1.1;
+  gErode = smoothstep(0.45, 0.9, t);
   vec4 ck = layerAt(uLCracks, d, R, 0.0, 1.0, 1.6 * L, (1.0 - smoothstep(reveal - 0.12, reveal, rr)), 1.4);
-  float cool = smoothstep(0.95, 1.35, t);
-  ck.rgb = mix(ck.rgb, vec3(0.25, 0.06, 0.02) * ck.a, cool);
-  ck *= fadeOut(t, 1.15, 1.45) * mix(1.0, 0.35, cool);
+  float ckc = smoothstep(0.3, 0.7, t);
+  ck.rgb = mix(ck.rgb, vec3(0.25, 0.06, 0.02) * ck.a, ckc);
+  ck *= fadeOut(t, 0.45, 0.7) * mix(1.0, 0.35, ckc);
   over(acc, ck);
-  // the rays: turning slowly backward
+  // the rays and the hot centre: brightest at the release, gone first
   float flash = exp(-max(t, 0.0) * 14.0);
-  over(acc, layerAt(uLRays, d, R, -t * 0.2, 1.0, (1.2 + 0.15 * flash) * L, fadeOut(t, 1.0, 1.35), 1.2));
-  // the hot centre
-  float c0 = exp(-pow(rr / 0.14, 2.0)) * fadeOut(t, 0.85, 1.25);
+  gErode = out_;
+  over(acc, layerAt(uLRays, d, R, -t * 0.2, 1.0, (1.2 + 0.15 * flash) * L * (1.0 + 1.2 * edge), lit * fadeOut(t, 0.05, 0.3), 1.2));
+  float c0 = exp(-pow(rr / 0.14, 2.0)) * lit * fadeOut(t, 0.1, 0.45);
   over(acc, vec4(vec3(1.0, 0.7, 0.2) * c0, c0 * 0.6));
   // the rings: outer, middle and inner bands turning at their own speeds, ember crackle running round them
   float band = rr > 0.83 ? 0.55 : rr > 0.5 ? -0.4 : 0.9;
   float crackle = 0.75 + 0.5 * vn(vec2(cos(ang - t * 2.0), sin(ang - t * 2.0)) * 9.0 + rr * 20.0);
-  vec4 rg = layerAt(uLRings, d, R, t * band, 1.0, crackle * L, fadeOut(t, 1.05, 1.42), 1.6);
-  rg.rgb = mix(rg.rgb, rg.rgb * vec3(1.0, 0.35, 0.15), smoothstep(0.9, 1.3, t));   // cooling to red
+  // the outer ring traces itself round in a sweep as the circle ignites
+  float ringLit = rr > 0.83 ? smoothstep(0.0, 0.05, uIgnite * 1.4 - fract(ang / 6.2832 + 0.25)) : lit;
+  vec4 rg = layerAt(uLRings, d, R, t * band, 1.0, crackle * L * (1.0 + 1.2 * edge), ringLit, 1.6);
+  rg.rgb = mix(rg.rgb, rg.rgb * vec3(1.0, 0.35, 0.15), cool);   // cooling to red
   over(acc, rg);
-  // the four sigils on the middle band, turning with it, burning last
+  // the four sigils on the middle band, turning with it, kindling as the front passes them
   float sa = -t * 0.4, k = floor((ang - sa) / 1.5707963 + 0.5), ca = k * 1.5707963 + sa;
   vec2 outD = vec2(cos(ca), sin(ca)), tanD = vec2(-outD.y, outD.x), lp = d - outD * R * 0.72;
-  float size = R * 0.19;
+  float size = R * 0.19, sLit = smoothstep(0.72, 0.9, front);
   vec2 sq = vec2(dot(lp, tanD), dot(lp, outD)) / size * 0.5 + 0.5;
-  if (sq.x > 0.0 && sq.y > 0.0 && sq.x < 1.0 && sq.y < 1.0) {
+  if (sq.x > 0.0 && sq.y > 0.0 && sq.x < 1.0 && sq.y < 1.0 && sLit > 0.0) {
     vec3 sc = texture(uLSigil, sq).rgb;
-    float sl = max(sc.r, max(sc.g, sc.b)), sop = fadeOut(t, 1.1, 1.45), sm = smoothstep(0.02, 0.5, sl);
+    float sl = max(sc.r, max(sc.g, sc.b)), lo = 0.02 + 0.7 * out_, sm = smoothstep(lo, lo + 0.45, sl);
     vec3 sg = textureLod(uLSigil, sq, 2.5).rgb;
-    float sh = max(sg.r, sg.g) * 0.8;
-    over(acc, vec4((glyphFireRamp(sl * sl * 0.65 * L) * sm + vec3(0.85, 0.2, 0.02) * sh * 1.2) * sop, min(1.0, sm * 0.85 + sh * 0.3) * sop));
+    float sh = max(sg.r, sg.g) * 0.8 * (1.0 - out_);
+    vec3 col = mix(glyphFireRamp(sl * sl * 0.65 * L * (1.0 + 0.6 * (1.0 - sLit))), glyphFireRamp(sl * sl * 0.4), cool);
+    float sGo = sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4);
+    over(acc, vec4((col * sm + vec3(0.85, 0.2, 0.02) * sh * 1.2) * sGo, min(1.0, sm * 0.85 + sh * 0.3) * sGo));
   }
   // Arcane's small magenta diamonds between them
   float ma = ca + 0.7853982;
   vec2 md = d - vec2(cos(ma), sin(ma)) * R * 0.72;
   float dm = abs(dot(md, vec2(cos(ma), sin(ma)))) + abs(dot(md, vec2(-sin(ma), cos(ma))));
-  float dia = (1.0 - smoothstep(R * 0.035, R * 0.045, dm)) * fadeOut(t, 1.05, 1.4);
-  float diaG = exp(-pow(dm / (R * 0.07), 2.0)) * 0.5 * fadeOut(t, 1.05, 1.4);
+  float dia = (1.0 - smoothstep(R * 0.035, R * 0.045, dm)) * sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4);
+  float diaG = exp(-pow(dm / (R * 0.07), 2.0)) * 0.5 * sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4);
   over(acc, vec4(vec3(0.95, 0.1, 0.8) * (dia + diaG), min(0.95, dia + diaG * 0.4)));
   return vec4(acc.rgb, min(0.95, acc.a));
 }
@@ -366,7 +382,7 @@ async function loadLayer(n: (typeof LAYER_NAMES)[number]): Promise<void> {
 if (typeof document !== 'undefined') await Promise.all([...(['fire', 'cold', 'water', 'steam', 'lightning'] as const).map(loadGlyph), ...LAYER_NAMES.map(loadLayer)]);
 
 /** The glyph circle's size against the nova's reach, and when it burns out (s after the release). */
-const GLYPH = { r: 0.95, hold: 0.4, burn: 1.3 };
+const GLYPH = { r: 0.95, hold: 0.35, burn: 0.55 };
 
 /** The shell: a translucent wall, a crisp bright rim on top, bands of light running up it; uLift raises it off the floor. */
 const SHELL = /* glsl */ `
@@ -583,7 +599,7 @@ class Slot {
   readonly G = {
     uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uSpin: { value: 0 }, uStyle: { value: 1 }, uBurn: { value: 0 },
     uClock: { value: 0 }, uL: { value: 1 }, uCol: { value: new THREE.Vector3() }, uHot: { value: new THREE.Vector3() }, ...this.F,
-    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 }, uHasLayers: { value: 0 },
+    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 }, uHasLayers: { value: 0 }, uIgnite: { value: 1 },
     uLHaze: { value: null as THREE.Texture | null }, uLRings: { value: null as THREE.Texture | null }, uLRays: { value: null as THREE.Texture | null },
     uLCracks: { value: null as THREE.Texture | null }, uLSigil: { value: null as THREE.Texture | null },
   };
@@ -670,8 +686,9 @@ class Slot {
     if (car) {
       this.D.uFade.value = 0;
       const burn = Math.min(1, Math.max(0, (age - GLYPH.hold) / GLYPH.burn));
-      // the glyph circle at its full size (after a charge it's been there all along; a quick cast fades it in at once)
-      this.setGlyphs(car, cx, cy, rr * GLYPH.r, burn < 1 ? (hold > 0 ? 1 : Math.min(1, age / 0.08)) : 0, Math.max(0, 1 - age / 0.15), burn, L, age);
+      // the glyph circle at its full size (after a charge it's been there all along; a quick cast ignites it at once)
+      this.setGlyphs(car, cx, cy, rr * GLYPH.r, burn < 1 ? 1 : 0, Math.max(0, 1 - age / 0.15), burn, L, age);
+      this.G.uIgnite.value = hold > 0 ? 1 : Math.min(1, age / 0.15);
     } else this.glyphs.mesh.visible = false;
     this.shell.mesh.visible = shock > 0 && R > RING.r0 && (!car || K.k.uKShell.v > 0.5);
     if (this.shell.mesh.visible) this.shell.place(cx, cy, R, H, 0.25 * q, heightAt);
@@ -709,10 +726,10 @@ class Slot {
     this.D.uC.value.set(cx, cy); this.D.uR.value = 1.0; this.D.uPrev.value = 0; this.D.uPrev2.value = 0; this.D.uShock.value = 0; this.D.uFade.value = Math.min(1, age / 0.08);
     this.D.uGauge.value = 1; this.D.uFill.value = L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
     this.shell.mesh.visible = false;
-    // a carried nova's glyph circle: at its full size from the start (it never grows), fading in, then brightening with
-    // the charge to the release's strength; its clock is time from the release (negative now), so it runs on unbroken
+    // a carried nova's glyph circle: at its full size from the start (it never grows), igniting from the centre out as
+    // the charge begins, brightening with it; its clock is time from the release (negative now), so it runs on unbroken
     const Rg = r.r * (0.45 + 0.55 * ch) * GLYPH.r;
-    if (w.carried) this.setGlyphs(w.carried, cx, cy, Rg, Math.min(1, age / 0.4) * (0.55 + 0.45 * p), 0, 0, L, age - hold);
+    if (w.carried) { this.setGlyphs(w.carried, cx, cy, Rg, 0.8 + 0.2 * p, 0, 0, L, age - hold); const u = Math.min(1, age / 0.4); this.G.uIgnite.value = 1 - (1 - u) ** 3; }
     else this.glyphs.mesh.visible = false;
     // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s
     const spin = 2 * age + (3.5 * ch * age * age) / hold;

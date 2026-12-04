@@ -1885,4 +1885,23 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the glyph circles',
   },
+  {
+    id: 'combo-24',
+    group: 'Combinations',
+    topic: 'Rings',
+    tab: 'quakes',
+    el: 'neutral',
+    date: '2026-12-04',
+    title: 'Earthquakes carrying an element (draft)',
+    lead: 'Earth’s ring carrying an element: before, all six were flat stand-ins. The direction you agreed: Earth’s rolling quake stays, and the element bursts out through it as the crest passes. Built: Earth’s heave, cracks and dust for every one, with the element’s own kept ring riding out over it (its own timing, following the caster). Frame sheets at the game camera (view 10), the sparse scene, two Earth runes and one of the element; the t = 6 s frame is the lab casting again.',
+    items: [
+      { id: 'fire', title: 'Fire quake', text: 'Fire’s wave rolls out over the lifting tiles; Earth’s cracks stay behind.', img: ['cb24-quake-fire.jpg'] },
+      { id: 'cold', title: 'Frost quake', text: 'The frost blast wave over the heave; frost streaks over the cracks after.', img: ['cb24-quake-cold.jpg'] },
+      { id: 'water', title: 'Water quake', text: 'The white foam ring; a dark wet patch left over the cracked ground.', img: ['cb24-quake-water.jpg'] },
+      { id: 'steam', title: 'Steam quake', text: 'Steam fills the heaved ring, then thins to the cracks.', img: ['cb24-quake-steam.jpg'] },
+      { id: 'arcane', title: 'Arcane quake', text: 'Arcane’s nova alone was a pink flash gone by 0.6 s, lost under the heave, so Arcane’s magenta sigil also burns on the tiles the crest lifts (as on the Arcane geyser’s bulge). It reads as a glowing rim more than crisp glyphs: the weakest of the six.', img: ['cb24-quake-arcane.jpg'] },
+      { id: 'ice', title: 'Ice quake', text: 'Ice’s ring of spikes bursts up through the quake. It builds on the Ice ring you were unsure of.', img: ['cb24-quake-ice.jpg'] },
+    ],
+    general: 'Anything else about the quakes',
+  },
 ];

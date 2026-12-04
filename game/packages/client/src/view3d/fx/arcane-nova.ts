@@ -247,8 +247,10 @@ vec4 fireLayers(vec2 d, float R) {
   float t = uClock, rr = length(d) / R, ang = atan(d.y, d.x), L = 0.85 + 0.15 * uL;
   vec4 acc = vec4(0.0);
   // the floor scorched dark red under the whole circle, so the glow reads against the pale stone
-  float shade = 0.92 * (1.0 - smoothstep(0.9, 1.1, rr)) * fadeOut(t, 1.1, 1.45);
-  over(acc, vec4(vec3(0.06, 0.008, 0.0) * shade, shade));
+  // a soft scorch, not a disc: darkest under the circle, its ragged edge fading out past the rim, unevenly burnt
+  float sr = rr * (1.0 + 0.12 * (vn(vec2(cos(ang), sin(ang)) * 2.5 + 11.0) - 0.5));
+  float shade = 1.05 * (1.0 - smoothstep(0.55, 1.3, sr)) * (0.85 + 0.25 * vn(d / R * 2.2 + 5.0)) * fadeOut(t, 1.1, 1.45);
+  over(acc, vec4(vec3(0.09, 0.012, 0.0) * min(0.95, shade), min(0.95, shade)));
   // the haze: churning heat (sampled through a slow warp), added as light, fading first
   vec2 warp = vec2(vn(d * 1.3 + vec2(t * 0.7, 0.0)), vn(d * 1.3 + vec2(0.0, -t * 0.6) + 7.0)) - 0.5;
   vec4 hz = layerAt(uLHaze, d + warp * 0.35, R, t * 0.25, 1.0, 0.8 * L, 0.6 * smoothstep(0.0, 0.06, t) * fadeOut(t, 0.85, 1.3), 0.0);
@@ -267,7 +269,7 @@ vec4 fireLayers(vec2 d, float R) {
   ck *= fadeOut(t, 1.15, 1.45) * mix(1.0, 0.35, cool);
   over(acc, ck);
   // the rays: turning slowly backward
-  float flash = exp(-t * 14.0);
+  float flash = exp(-max(t, 0.0) * 14.0);
   over(acc, layerAt(uLRays, d, R, -t * 0.2, 1.0, (1.2 + 0.15 * flash) * L, fadeOut(t, 1.0, 1.35), 1.2));
   // the hot centre
   float c0 = exp(-pow(rr / 0.14, 2.0)) * fadeOut(t, 0.85, 1.25);
@@ -303,7 +305,7 @@ vec4 fireLayers(vec2 d, float R) {
 vec4 decal(vec3 wp) {
   if (uHasTex < 0.5) return decalProc(wp);
   vec2 d = wp.xz - uC; float rr = length(d), R = max(uR, 0.05);
-  if (uFade <= 0.0 || rr > R * 1.2) return vec4(0.0);
+  if (uFade <= 0.0 || rr > R * 1.32) return vec4(0.0);
   float fan = fanK(atan(d.y, d.x));
   if (fan <= 0.0) return vec4(0.0);
   if (uStyle < 1.5 && uHasLayers > 0.5) return fireLayers(d, R) * uFade * fan;
@@ -668,8 +670,8 @@ class Slot {
     if (car) {
       this.D.uFade.value = 0;
       const burn = Math.min(1, Math.max(0, (age - GLYPH.hold) / GLYPH.burn));
-      // the glyph circle appears at its full size when the nova goes off, never before (nothing grows or pops into it)
-      this.setGlyphs(car, cx, cy, rr * GLYPH.r, burn < 1 ? 1 : 0, Math.max(0, 1 - age / 0.15), burn, L, age);
+      // the glyph circle at its full size (after a charge it's been there all along; a quick cast fades it in at once)
+      this.setGlyphs(car, cx, cy, rr * GLYPH.r, burn < 1 ? (hold > 0 ? 1 : Math.min(1, age / 0.08)) : 0, Math.max(0, 1 - age / 0.15), burn, L, age);
     } else this.glyphs.mesh.visible = false;
     this.shell.mesh.visible = shock > 0 && R > RING.r0 && (!car || K.k.uKShell.v > 0.5);
     if (this.shell.mesh.visible) this.shell.place(cx, cy, R, H, 0.25 * q, heightAt);
@@ -682,7 +684,7 @@ class Slot {
   /** The decal covers the floor round the wave's spot once per wave (the release's full reach). */
   private cover(r: RingRec, heightAt: (x: number, y: number) => number): void {
     const key = `${r.tick}:${r.who}:${r.x}`;
-    if (this.covered !== key) { this.covered = key; this.circle.heightAt = heightAt; const p = r.r + 1, box = { x0: r.x - p, z0: r.y - p, x1: r.x + p, z1: r.y + p }; this.circle.cover(box); this.glyphs.heightAt = heightAt; this.glyphs.cover(box); }
+    if (this.covered !== key) { this.covered = key; this.circle.heightAt = heightAt; const p = r.r + 1.6, box = { x0: r.x - p, z0: r.y - p, x1: r.x + p, z1: r.y + p }; this.circle.cover(box); this.glyphs.heightAt = heightAt; this.glyphs.cover(box); }
   }
 
   /** Fill the particle batch's uniforms for mode `mode` (see MOTION). */
@@ -707,7 +709,11 @@ class Slot {
     this.D.uC.value.set(cx, cy); this.D.uR.value = 1.0; this.D.uPrev.value = 0; this.D.uPrev2.value = 0; this.D.uShock.value = 0; this.D.uFade.value = Math.min(1, age / 0.08);
     this.D.uGauge.value = 1; this.D.uFill.value = L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
     this.shell.mesh.visible = false;
-    this.glyphs.mesh.visible = false;   // a carried nova's glyph circle waits for the release
+    // a carried nova's glyph circle: at its full size from the start (it never grows), fading in, then brightening with
+    // the charge to the release's strength; its clock is time from the release (negative now), so it runs on unbroken
+    const Rg = r.r * (0.45 + 0.55 * ch) * GLYPH.r;
+    if (w.carried) this.setGlyphs(w.carried, cx, cy, Rg, Math.min(1, age / 0.4) * (0.55 + 0.45 * p), 0, 0, L, age - hold);
+    else this.glyphs.mesh.visible = false;
     // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s
     const spin = 2 * age + (3.5 * ch * age * age) / hold;
     this.parts.mesh.visible = true;

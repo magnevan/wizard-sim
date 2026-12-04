@@ -13,7 +13,8 @@
  * the same; a zone found after a gap (the view's first frame, a jump) is drawn already rolled in.
  */
 import * as THREE from 'three';
-import { MAX_ZONES, ZONE, type World } from '@wizard-sim/sim';
+import { EL, MAX_ZONES, ZONE, type World } from '@wizard-sim/sim';
+import { caltropCount } from './caltrops-extra';
 import { HASH, NOISE } from './glsl';
 import { GroundDecal, type HeightAt } from './decal';
 import { premulMaterial } from './particles';
@@ -198,11 +199,14 @@ export class ZoneFogs {
     this.lastT = t;
     let n = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let k = 0; k < MAX_ZONES && n < MAX; k++) {
-      if (z.type[k] !== (this.steam ? ZONE.steam : ZONE.frost)) { this.seen.delete(k); continue; }
+      // Freezing fog also lies over Caltrops carrying Cold (caltrops-extra.ts)
+      const mine = z.type[k] === (this.steam ? ZONE.steam : ZONE.frost) || (!this.steam && caltropCount(w, k, EL.cold) > 0);
+      if (!mine) { this.seen.delete(k); continue; }
       const x = z.x[k], y = z.y[k], r = z.r[k];
       let s = this.seen.get(k);
       if (!s || s.x !== x || s.y !== y || s.t0 > t) { s = { t0: watching ? t : t - 9, x, y }; this.seen.set(k, s); }
-      const age = t - s.t0, amount = Math.min(1, z.life[k] / 30) * Math.min(1, age / 0.2 + 0.2);
+      // thinner over caltrops, so the shards show through it
+      const age = t - s.t0, amount = Math.min(1, z.life[k] / 30) * Math.min(1, age / 0.2 + 0.2) * (z.type[k] === ZONE.caltrops ? 0.55 : 1);
       this.P[n].set(x, heightAt(x, y), y, r);
       this.P2[n].set(amount, (k * 37.7) % 23, age, 0);
       x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);

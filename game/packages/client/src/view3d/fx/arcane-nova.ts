@@ -322,13 +322,18 @@ vec4 glyphLayers(vec2 d, float R) {
     float sGo = sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4) * flick;
     over(acc, vec4((col * sm + uGlowC * sh * 1.2) * sGo, min(1.0, sm * 0.85 + sh * 0.3) * sGo));
   }
-  // Arcane's small magenta diamonds between them
-  float ma = ca + 0.7853982;
+  // Arcane's mark between them: a hollow diamond round a small solid one, long along the ring, big enough to read at
+  // the game's camera (a small solid diamond with a wide glow read as a triangle there)
+  float ma = floor((ang - sa - 0.7853982) / 1.5707963 + 0.5) * 1.5707963 + sa + 0.7853982;   // the nearest midpoint (snapping to ca, the nearest sigil, cut each mark in half)
   vec2 md = d - vec2(cos(ma), sin(ma)) * R * 0.72;
-  float dm = abs(dot(md, vec2(cos(ma), sin(ma)))) + abs(dot(md, vec2(-sin(ma), cos(ma))));
-  float dia = (1.0 - smoothstep(R * 0.035, R * 0.045, dm)) * sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4);
-  float diaG = exp(-pow(dm / (R * 0.07), 2.0)) * 0.5 * sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4);
-  over(acc, vec4(vec3(0.95, 0.1, 0.8) * (dia + diaG), min(0.95, dia + diaG * 0.4)));
+  vec2 mq = vec2(dot(md, vec2(-sin(ma), cos(ma))), dot(md, vec2(cos(ma), sin(ma))));
+  float dm = abs(mq.x) / (R * 0.1) + abs(mq.y) / (R * 0.065);
+  float mGo = sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4) * flick;
+  float mLine = 1.0 - smoothstep(0.07, 0.13, abs(dm - 0.85));
+  float mCore = 1.0 - smoothstep(0.3, 0.38, dm);
+  float mHalo = exp(-pow(dm / 1.1, 2.0)) * 0.25;
+  vec3 mCol = vec3(0.95, 0.1, 0.8) * (mLine + mHalo) + vec3(1.0, 0.75, 0.95) * mCore;
+  over(acc, vec4(mCol * mGo, min(0.95, mLine * 0.9 + mCore * 0.95 + mHalo * 0.3) * mGo));
   return vec4(acc.rgb, min(0.95, acc.a));
 }
 // The painted glyph circle (uTex: the element's circle glowing on black, edge to edge): its brightness is its mask.
@@ -456,8 +461,9 @@ Particle emitParticle(float k, float back) {
       float rr = mix(max(1.5, uOut * (0.8 + 0.45 * rnd(k, 3.0))), 0.5, q * q * (3.0 - 2.0 * q)), th = ang + uSpin * (1.0 + 0.3 * rnd(k, 4.0));
       o.alive = true;
       o.pos = uC + vec3(cos(th) * rr, 0.75 + 0.45 * rnd(k, 5.0) + 0.12 * sin(a * 5.0 + k), sin(th) * rr);
-      o.size = 0.15 + 0.06 * rnd(k, 6.0); o.rot = th;
-      o.col = vec4(0.0, 0.0, 0.0, min(1.0, (p - s) * uHold / 0.12) * (0.8 + 0.4 * uL));
+      // upright, rocking a little, so its rune reads; col.y picks which rune
+      o.size = 0.24 + 0.06 * rnd(k, 6.0); o.rot = 0.25 * sin(a * 2.0 + k);
+      o.col = vec4(0.0, rnd(k, 10.0), 0.0, min(1.0, (p - s) * uHold / 0.12) * (0.8 + 0.4 * uL));
       return o;
     }
     if (k < 28.0) {
@@ -555,13 +561,25 @@ Particle emitParticle(float k, float back) {
 
 const LOOK = /* glsl */ `
 uniform vec3 uMag, uHot;
+float runeSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+// one of six invented stave runes: a stave and one or two straight branches
+float runeD(vec2 p, float id) {
+  float d = runeSeg(p, vec2(0.0, -0.7), vec2(0.0, 0.7)), v = floor(id * 6.0);
+  if (v < 1.0) { d = min(d, runeSeg(p, vec2(0.0, 0.35), vec2(0.42, 0.7))); d = min(d, runeSeg(p, vec2(0.0, -0.05), vec2(0.42, 0.3))); }
+  else if (v < 2.0) { d = min(d, runeSeg(p, vec2(0.0, 0.5), vec2(0.4, 0.15))); d = min(d, runeSeg(p, vec2(0.4, 0.15), vec2(0.0, -0.2))); }
+  else if (v < 3.0) { d = min(d, runeSeg(p, vec2(-0.4, 0.3), vec2(0.4, -0.3))); }
+  else if (v < 4.0) { d = min(d, runeSeg(p, vec2(0.0, 0.05), vec2(0.42, 0.55))); d = min(d, runeSeg(p, vec2(0.0, 0.05), vec2(-0.42, 0.55))); }
+  else if (v < 5.0) { d = min(d, runeSeg(p, vec2(0.0, 0.7), vec2(0.42, 0.35))); d = min(d, runeSeg(p, vec2(0.0, -0.7), vec2(0.42, -0.35))); }
+  else { d = min(d, runeSeg(p, vec2(0.0, 0.3), vec2(-0.4, 0.0))); d = min(d, runeSeg(p, vec2(-0.4, 0.0), vec2(0.0, -0.3))); d = min(d, runeSeg(p, vec2(0.0, 0.3), vec2(0.4, 0.0))); d = min(d, runeSeg(p, vec2(0.4, 0.0), vec2(0.0, -0.3))); }
+  return d;
+}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float kind = col.x, s = col.w;
   vec3 mag = uMag, hot = uHot;
   if (kind < 0.5) {
-    // a rune: a crisp diamond, white-pink at the middle
-    float d = abs(uv.x) + abs(uv.y), fill = 1.0 - smoothstep(0.78, 0.95, d), c = 1.0 - smoothstep(0.0, 0.5, d);
-    return vec4(mix(mag * 1.4, hot, c) * fill * s, fill * 0.85 * s);
+    // a rune: a glowing stroke, white-hot at its core
+    float d = runeD(uv, col.y), core = 1.0 - smoothstep(0.05, 0.1, d), line = 1.0 - smoothstep(0.1, 0.17, d), halo = exp(-pow(d / 0.28, 2.0)) * 0.55;
+    return vec4((hot * core + mag * 1.3 * (line - core) + mag * halo) * s, min(1.0, line * 0.9 + halo * 0.35) * s);
   }
   if (kind < 1.5) {
     // a streak or spark: a thin bright line, glowing

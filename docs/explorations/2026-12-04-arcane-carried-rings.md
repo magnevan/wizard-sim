@@ -26,6 +26,10 @@
 
 Five Codex sheets (`docs/reference/spell-concepts/arcane-rings/`), three blends of the release and the charge each. Codex's own blend won on all five: Arcane's circle built of the element, magenta only at the glyph nodes. The user: "These look quite good. A few notes: 1. We introduce glyphs on the ground to the arcane nova. Then when we add elements those elements can be represented in the glyph design 2. The pictures show the nova not centered on the character which is wrong. 3. The pictures may be showing the arc view as being a circle, just not on the character. This is wrong, it should be an arc of the ring". The "arc" is the burst (Shift+LMB aimed away: a fan of the ring's power toward the cursor, `docs/current-state.md`). So round 2: a sheet of floor glyphs for Arcane's own nova, and the five element sheets again with the element in the glyph design, the nova centred on the caster and the burst as an arc of the ring.
 
+## Concept sheets, round 2 (`combo-22`)
+
+Six sheets: Arcane's own floor glyphs, and the five elements with the element in the glyph design. All six centre the nova on the caster and draw the burst as an arc of the ring. Codex's pick for Arcane: a ring of chunky diamond cartouches between two rings (each glyph a separate shape an element can redraw). Elements: Fire as flame sigils in diamonds on the geometric circle, Cold as a great snowflake in rime rings, Water as foam crescents, Steam as steam curls (faint on pale paving), Lightning as forked spokes, right in shape but drawn magenta-pink instead of lavender. The element sheets were made alongside Arcane's, so they follow round 1's geometric circle; they get redrawn on Arcane's chosen glyphs if those differ.
+
 ## Where it goes
 
 Recorded as a [design decision](../decisions/design/2026-12-04-arcane-carried-rings.md). The release (directions 1 and 2) can be built now on the blasts' code; the charge (3, 6) is built for the lab preview and plays in the game once the sim holds an Area cast.

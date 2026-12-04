@@ -211,6 +211,7 @@ Five sheets for Arcane's nova carrying Fire, Cold, Water, Steam and Lightning, u
 - Codex's own idea came out the same on all five and was the strongest: Arcane's circle geometry (ring, spokes, glyph nodes) built of the element, with only small magenta diamonds at the nodes.
 - Three of five kept our scene; Water and Steam drifted to another paving, camera and goblins (both lab frames show a wide ring that fills the frame). Same lesson as the beams.
 - "The charge raises the intensity, never the mix" held: every bottom row grows the same blend.
+- Round 2 (`*-2.txt`, after the user's notes: floor glyphs, centred, the burst an arc): a block spelling out both shapes ("the wizard stands exactly at the centre"; "a fan about a third of the circle wide, its point at the wizard") fixed the layout on all six. A lab frame of the real burst (`fx-sheet` recipe `arcane,arcane,arcane/weapon@4,0`) went in as a reference. Giving round 1's sheet as a reference with "take its look, NOT its layout" worked. Lightning still came out magenta: naming "never Arcane's magenta" next to an Arcane reference wasn't enough.
 
 ## From tools/CLAUDE.md
 

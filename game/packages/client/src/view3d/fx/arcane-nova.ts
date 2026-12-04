@@ -114,7 +114,7 @@ const GLYPHS = /* glsl */ `
 uniform vec2 uC; uniform float uR, uFade, uFlash, uSpin, uStyle, uBurn, uClock, uL, uHasTex;
 uniform vec3 uCol, uHot;
 uniform sampler2D uTex, uLHaze, uLRings, uLRays, uLCracks, uLSigil;
-uniform float uHasLayers, uIgnite, uBedK, uWarpK, uHazeHold;
+uniform float uHasLayers, uIgnite, uBedK, uWarpK, uHazeHold, uPlasma;
 uniform vec3 uRa, uRb, uRc, uRd, uRe, uGlowC, uRimC, uCoreC, uCoolC, uCrackC, uBedC;
 uniform vec4 uMot;
 ${FAN}
@@ -255,6 +255,36 @@ vec4 layerAt(sampler2D t, vec2 d, float R, float a, float sc, float gain, float 
 }
 void over(inout vec4 acc, vec4 l) { acc.rgb = l.rgb + acc.rgb * (1.0 - l.a); acc.a = l.a + acc.a * (1.0 - l.a); }
 float fadeOut(float t, float a, float b) { return 1.0 - smoothstep(a, b, t); }
+// Lightning's field as a plasma globe, drawn live (a painted picture turned round can't wander): thin strands from a
+// glowing electrode out to the rim, each curling on slow noise, fading in and out on its own cycle, some forking,
+// blooming where they touch the rim.
+vec4 plasmaGlobe(vec2 d, float R, float t, float lit) {
+  float rr = length(d) / R, ang = atan(d.y, d.x);
+  if (rr > 1.1) return vec4(0.0);
+  vec3 col = vec3(0.0); float a = 0.0;
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    float life = smoothstep(-0.3, 0.5, sin(t * 0.5 + fi * 2.39));
+    if (life <= 0.0) continue;
+    float base = fi * 0.6981 + 0.4 * sin(t * 0.27 + fi * 1.7) + t * 0.1;
+    float th = base + 0.7 * (vn(vec2(rr * 2.0 - t * 0.5, fi * 7.3)) - 0.5) * rr + 0.18 * (vn(vec2(rr * 6.5 - t * 1.2, fi * 3.1 + 40.0)) - 0.5) * rr;
+    float lat = abs(mod(ang - th + 3.14159, 6.28318) - 3.14159) * max(rr, 0.02) * R;
+    float th2 = th + max(rr - 0.45, 0.0) * 1.1 * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0);
+    float lat2 = abs(mod(ang - th2 + 3.14159, 6.28318) - 3.14159) * max(rr, 0.02) * R;
+    float along = smoothstep(0.08, 0.22, rr) * (1.0 - smoothstep(0.93, 0.99, rr)) * (0.4 + 0.6 * rr);
+    float core = exp(-pow(lat / (0.011 * R), 2.0)) + 0.6 * step(0.45, rr) * exp(-pow(lat2 / (0.008 * R), 2.0));
+    float glow = (exp(-pow(lat / (0.04 * R), 2.0)) + 0.5 * step(0.45, rr) * exp(-pow(lat2 / (0.035 * R), 2.0))) * 0.65;
+    float tip = exp(-pow((rr - 0.95) / 0.05, 2.0)) * exp(-pow(lat / (0.07 * R), 2.0)) * 1.8;
+    float k = life * along;
+    col += (uCoreC * core + uGlowC * glow) * k + uRimC * tip * life;
+    a += (core * 0.9 + glow * 0.45) * k + tip * life * 0.6;
+  }
+  // the electrode, breathing
+  float c = exp(-pow(rr / 0.15, 2.0)) * (0.85 + 0.15 * sin(t * 2.5));
+  col += mix(uGlowC, uCoreC, c) * c; a += c * 0.8;
+  float go = lit * fadeOut(t - 0.25 * rr, 0.1, 0.45);
+  return vec4(min(col, vec3(1.0)) * go, min(0.95, a) * go);
+}
 vec4 glyphLayers(vec2 d, float R) {
   // t: seconds from the release (negative while charging); uIgnite: 0..1, the strokes lighting from the centre out
   float t = uClock, rr = length(d) / R, ang = atan(d.y, d.x), L = 0.85 + 0.15 * uL;
@@ -293,11 +323,12 @@ vec4 glyphLayers(vec2 d, float R) {
   float ckc = smoothstep(0.3, 0.7, t);
   ck.rgb = mix(ck.rgb, uCrackC * ck.a, ckc);
   ck *= fadeOut(t, 0.45, 0.7) * mix(1.0, 0.35, ckc);
-  over(acc, ck);
+  if (uPlasma < 0.5) over(acc, ck);
   // the spokes and the hot centre: brightest at the release, gone first
   float flash = exp(-max(t, 0.0) * 14.0);
   gErode = out_;
-  over(acc, layerAt(uLRays, d, R, -t * uMot.y + jolt, 1.0, (1.2 + 0.15 * flash) * L * flick * (1.0 + 1.2 * edge), lit * fadeOut(t, 0.05, 0.3), 1.2));
+  if (uPlasma > 0.5) over(acc, plasmaGlobe(d, R, t, lit));
+  else over(acc, layerAt(uLRays, d, R, -t * uMot.y + jolt, 1.0, (1.2 + 0.15 * flash) * L * flick * (1.0 + 1.2 * edge), lit * fadeOut(t, 0.05, 0.3), 1.2));
   float c0 = exp(-pow(rr / 0.14, 2.0)) * lit * fadeOut(t, 0.1, 0.45) * flick;
   over(acc, vec4(uCoreC * c0, c0 * 0.6));
   // the rings: outer, middle and inner bands turning at their own speeds, a crackle running round them
@@ -405,12 +436,12 @@ type V3 = [number, number, number];
  * tone-maps them to white), the halo, rim, centre and cooling colours, the bed under it (colour, strength), and its
  * motion: uMot (haze spin, spokes spin, ring speed, flicker) and how much the haze churns (warp).
  */
-const LAYERED: Record<Carried, { ramp: [V3, V3, V3, V3, V3]; glow: V3; rim: V3; core: V3; cool: V3; crack: V3; bed: V3; bedK: number; mot: [number, number, number, number]; warp: number; hazeHold?: number }> = {
+const LAYERED: Record<Carried, { ramp: [V3, V3, V3, V3, V3]; glow: V3; rim: V3; core: V3; cool: V3; crack: V3; bed: V3; bedK: number; mot: [number, number, number, number]; warp: number; hazeHold?: number; plasma?: boolean }> = {
   fire: { ramp: [[0.4, 0.03, 0.01], [0.85, 0.13, 0.01], [1.0, 0.42, 0.03], [1.0, 0.72, 0.2], [1.0, 0.92, 0.7]], glow: [0.85, 0.2, 0.02], rim: [0.95, 0.3, 0.03], core: [1.0, 0.7, 0.2], cool: [1.0, 0.35, 0.15], crack: [0.25, 0.06, 0.02], bed: [0.09, 0.014, 0.0], bedK: 1.05, mot: [0.25, 0.2, 1, 0], warp: 1 },
   cold: { ramp: [[0.06, 0.16, 0.38], [0.3, 0.55, 0.9], [0.68, 0.86, 1.0], [0.88, 0.96, 1.0], [0.95, 0.98, 1.0]], glow: [0.3, 0.62, 1.0], rim: [0.65, 0.88, 1.0], core: [0.9, 0.96, 1.0], cool: [0.6, 0.75, 1.0], crack: [0.08, 0.12, 0.2], bed: [0.26, 0.38, 0.52], bedK: 0.7, mot: [0.2, 0, 0.5, 0], warp: 0.9, hazeHold: 0.5 },
   water: { ramp: [[0.0, 0.1, 0.12], [0.02, 0.3, 0.35], [0.15, 0.6, 0.62], [0.55, 0.88, 0.85], [0.9, 1.0, 0.97]], glow: [0.05, 0.45, 0.5], rim: [0.3, 0.8, 0.8], core: [0.7, 0.95, 0.95], cool: [0.5, 0.8, 0.9], crack: [0.2, 0.45, 0.5], bed: [0.0, 0.12, 0.15], bedK: 0.95, mot: [0.4, 0.5, 0.8, 0], warp: 1.2, hazeHold: 0.6 },
   steam: { ramp: [[0.3, 0.08, 0.2], [0.7, 0.35, 0.55], [0.92, 0.72, 0.85], [0.97, 0.92, 0.94], [1.0, 0.98, 0.98]], glow: [0.9, 0.55, 0.7], rim: [1.0, 0.8, 0.88], core: [1.0, 0.95, 0.95], cool: [0.85, 0.8, 0.85], crack: [0.2, 0.16, 0.18], bed: [0.13, 0.09, 0.11], bedK: 0.8, mot: [0.25, 0.1, 0.7, 0], warp: 1.8, hazeHold: 1.0 },
-  lightning: { ramp: [[0.12, 0.0, 0.25], [0.38, 0.05, 0.7], [0.8, 0.45, 1.0], [0.97, 0.88, 1.0], [1.0, 0.95, 1.0]], glow: [0.55, 0.1, 0.9], rim: [0.75, 0.3, 1.0], core: [1.0, 0.95, 1.0], cool: [0.6, 0.4, 0.9], crack: [0.12, 0.04, 0.2], bed: [0.1, 0.02, 0.16], bedK: 0.8, mot: [0.15, 0, 0.8, 1], warp: 0.6 },
+  lightning: { ramp: [[0.12, 0.0, 0.25], [0.38, 0.05, 0.7], [0.8, 0.45, 1.0], [0.97, 0.88, 1.0], [1.0, 0.95, 1.0]], glow: [0.55, 0.1, 0.9], rim: [0.75, 0.3, 1.0], core: [1.0, 0.95, 1.0], cool: [0.6, 0.4, 0.9], crack: [0.12, 0.04, 0.2], bed: [0.07, 0.01, 0.14], bedK: 1.0, mot: [0.15, 0, 0.5, 0], warp: 0.6, plasma: true },
 };
 const ELEMENTS = ['fire', 'cold', 'water', 'steam', 'lightning'] as const;
 if (typeof document !== 'undefined') await Promise.all([...ELEMENTS.map(loadGlyph), ...ELEMENTS.flatMap((c) => LAYER_NAMES.map((n) => loadLayer(c, n)))]);
@@ -646,7 +677,7 @@ class Slot {
   readonly G = {
     uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uSpin: { value: 0 }, uStyle: { value: 1 }, uBurn: { value: 0 },
     uClock: { value: 0 }, uL: { value: 1 }, uCol: { value: new THREE.Vector3() }, uHot: { value: new THREE.Vector3() }, ...this.F,
-    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 }, uHasLayers: { value: 0 }, uIgnite: { value: 1 }, uBedK: { value: 1 }, uWarpK: { value: 1 }, uHazeHold: { value: 0 }, uMot: { value: new THREE.Vector4() },
+    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 }, uHasLayers: { value: 0 }, uIgnite: { value: 1 }, uBedK: { value: 1 }, uWarpK: { value: 1 }, uHazeHold: { value: 0 }, uPlasma: { value: 0 }, uMot: { value: new THREE.Vector4() },
     uRa: { value: new THREE.Vector3() }, uRb: { value: new THREE.Vector3() }, uRc: { value: new THREE.Vector3() }, uRd: { value: new THREE.Vector3() }, uRe: { value: new THREE.Vector3() },
     uGlowC: { value: new THREE.Vector3() }, uRimC: { value: new THREE.Vector3() }, uCoreC: { value: new THREE.Vector3() }, uCoolC: { value: new THREE.Vector3() }, uCrackC: { value: new THREE.Vector3() }, uBedC: { value: new THREE.Vector3() },
     uLHaze: { value: null as THREE.Texture | null }, uLRings: { value: null as THREE.Texture | null }, uLRays: { value: null as THREE.Texture | null },
@@ -700,7 +731,7 @@ class Slot {
       const s = LAYERED[c];
       [G.uRa, G.uRb, G.uRc, G.uRd, G.uRe].forEach((u, i) => u.value.set(...s.ramp[i]));
       G.uGlowC.value.set(...s.glow); G.uRimC.value.set(...s.rim); G.uCoreC.value.set(...s.core); G.uCoolC.value.set(...s.cool);
-      G.uCrackC.value.set(...s.crack); G.uBedC.value.set(...s.bed); G.uBedK.value = s.bedK; G.uWarpK.value = s.warp; G.uMot.value.set(...s.mot); G.uHazeHold.value = s.hazeHold ?? 0;
+      G.uCrackC.value.set(...s.crack); G.uBedC.value.set(...s.bed); G.uBedK.value = s.bedK; G.uWarpK.value = s.warp; G.uMot.value.set(...s.mot); G.uHazeHold.value = s.hazeHold ?? 0; G.uPlasma.value = s.plasma ? 1 : 0;
     }
   }
 

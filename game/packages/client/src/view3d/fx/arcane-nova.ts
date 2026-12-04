@@ -114,7 +114,9 @@ const GLYPHS = /* glsl */ `
 uniform vec2 uC; uniform float uR, uFade, uFlash, uSpin, uStyle, uBurn, uClock, uL, uHasTex;
 uniform vec3 uCol, uHot;
 uniform sampler2D uTex, uLHaze, uLRings, uLRays, uLCracks, uLSigil;
-uniform float uHasLayers, uIgnite;
+uniform float uHasLayers, uIgnite, uBedK, uWarpK;
+uniform vec3 uRa, uRb, uRc, uRd, uRe, uGlowC, uRimC, uCoreC, uCoolC, uCrackC, uBedC;
+uniform vec4 uMot;
 ${FAN}
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(float x) { float i = floor(x), f = fract(x); return mix(gh(vec2(i, 3.1)), gh(vec2(i + 1.0, 3.1)), f * f * (3.0 - 2.0 * f)); }
@@ -228,8 +230,16 @@ vec4 fireGlyph(vec2 d, float R) {
   float a = max(aLit * 0.95, scorch) + aHalo * 0.3;
   return vec4(rgb, min(0.97, a));
 }
-// Fire's circle as layers (each painted glowing on black: its brightness is its alpha), stacked and moved on their own.
+// An element's circle as layers (each painted glowing on black: its brightness is its alpha), stacked and moved on their
+// own over a darkened bed; its colours and motion are the element's (LAYERED, below).
 vec2 rot2(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+vec3 layerRamp(float T) {
+  vec3 c = mix(uRa, uRb, smoothstep(0.0, 0.35, T));
+  c = mix(c, uRc, smoothstep(0.35, 0.7, T));
+  c = mix(c, uRd, smoothstep(0.7, 0.92, T));
+  return mix(c, uRe, smoothstep(0.92, 1.1, T));
+}
+float hash1(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
 // How far the strokes have burnt down (0 whole, 1 gone): they thin to their cores and vanish rather than fade.
 float gErode = 0.0;
 vec4 layerAt(sampler2D t, vec2 d, float R, float a, float sc, float gain, float op, float halo) {
@@ -237,17 +247,19 @@ vec4 layerAt(sampler2D t, vec2 d, float R, float a, float sc, float gain, float 
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || op <= 0.0) return vec4(0.0);
   vec3 c = texture(t, q).rgb;
   float l = max(c.r, max(c.g, c.b)), lo = 0.03 + 0.75 * gErode, m = smoothstep(lo, lo + 0.32, l);
-  // emission: the fire ramp's colour (never white), covering the floor only a little, so layers add up as light
-  vec3 h = glyphFireRamp(l * l * 0.62 * gain) * m;
+  // emission: the element's ramp (never white), covering the floor only a little, so layers add up as light
+  vec3 h = layerRamp(l * l * 0.62 * gain) * m;
   vec3 gl = textureLod(t, q, 2.5).rgb;
-  float g = max(gl.r, gl.g) * halo * (1.0 - gErode);
-  return vec4((h + vec3(0.85, 0.2, 0.02) * g * 1.6) * op, min(1.0, m * 0.55 + g * 0.35) * op);
+  float g = max(gl.r, max(gl.g, gl.b)) * halo * (1.0 - gErode);
+  return vec4((h + uGlowC * g * 1.6) * op, min(1.0, m * 0.55 + g * 0.35) * op);
 }
 void over(inout vec4 acc, vec4 l) { acc.rgb = l.rgb + acc.rgb * (1.0 - l.a); acc.a = l.a + acc.a * (1.0 - l.a); }
 float fadeOut(float t, float a, float b) { return 1.0 - smoothstep(a, b, t); }
-vec4 fireLayers(vec2 d, float R) {
+vec4 glyphLayers(vec2 d, float R) {
   // t: seconds from the release (negative while charging); uIgnite: 0..1, the strokes lighting from the centre out
   float t = uClock, rr = length(d) / R, ang = atan(d.y, d.x), L = 0.85 + 0.15 * uL;
+  // a flicker for Lightning (uMot.w): the light stutters and the bolts jump between frames of their own
+  float fk = floor(t * 16.0), flick = 1.0 - uMot.w * 0.45 * step(0.6, hash1(fk)), jolt = uMot.w * (hash1(fk + 3.1) - 0.5) * 0.35;
   // ignition: the whole footprint glows faintly at once (it never grows), and a ragged hot front runs out through it
   float front = uIgnite * 1.3, fr = rr + 0.15 * (vn(vec2(cos(ang), sin(ang)) * 3.0) - 0.5);
   float lit = max(0.2 * smoothstep(0.0, 0.15, uIgnite), 1.0 - smoothstep(front - 0.3, front, fr));
@@ -256,46 +268,46 @@ vec4 fireLayers(vec2 d, float R) {
   float out_ = smoothstep(0.08, 0.45, t - 0.25 * rr);
   float cool = smoothstep(0.0, 0.3, t - 0.25 * rr);
   vec4 acc = vec4(0.0);
-  // the scorch: spreads just ahead of the ignition, darkest under the circle, a ragged soft edge past the rim; lingers last
+  // the bed: spreads just ahead of the ignition, darkest under the circle, a ragged soft edge past the rim
   float sr = rr * (1.0 + 0.12 * (vn(vec2(cos(ang), sin(ang)) * 2.5 + 11.0) - 0.5));
   float spread = 1.0 - smoothstep(front - 0.05, front + 0.3, rr);
-  float shade = 1.05 * (1.0 - smoothstep(0.45, 1.35, sr)) * (0.85 + 0.25 * vn(d / R * 2.2 + 5.0)) * spread * smoothstep(0.0, 0.5, uIgnite);
+  float shade = uBedK * (1.0 - smoothstep(0.45, 1.35, sr)) * (0.85 + 0.25 * vn(d / R * 2.2 + 5.0)) * spread * smoothstep(0.0, 0.5, uIgnite);
   shade *= fadeOut(t - 0.2 * rr, 0.2, 0.65) * mix(1.0, 0.5, smoothstep(0.0, 0.3, t));   // never left alone at full darkness
-  over(acc, vec4(vec3(0.09, 0.014, 0.0) * min(0.95, shade), min(0.95, shade)));
-  // the haze: churning heat (sampled through a slow warp), glowing clouds brighter toward the rim, after the release
+  over(acc, vec4(uBedC * min(0.95, shade), min(0.95, shade)));
+  // the haze: the element's field (sampled through a slow warp), clouds brighter toward the rim, after the release
   vec2 warp = vec2(vn(d * 1.3 + vec2(t * 0.7, 0.0)), vn(d * 1.3 + vec2(0.0, -t * 0.6) + 7.0)) - 0.5;
-  vec4 hz = layerAt(uLHaze, d + warp * 0.35, R, t * 0.25, 1.0, 0.8 * L, 0.6 * smoothstep(0.0, 0.06, t) * fadeOut(t, 0.25, 0.6), 0.0);
+  vec4 hz = layerAt(uLHaze, d + warp * 0.35 * uWarpK, R, t * uMot.x, 1.0, 0.8 * L, 0.6 * smoothstep(0.0, 0.06, t) * fadeOut(t, 0.25, 0.6), 0.0);
   hz.a *= 0.12; hz.rgb *= 0.75 * (0.45 + 0.55 * smoothstep(0.45, 1.0, rr));
   over(acc, hz);
   // the rim's glow, spilling outward past the edge, one wispy flow all round
   float e = rr - 0.97;
-  float rim = exp(-pow(max(e, 0.0) / 0.14, 2.0)) * exp(-pow(min(e, 0.0) / 0.05, 2.0)) * 0.8 * lit * fadeOut(t, 0.3, 0.65);
+  float rim = exp(-pow(max(e, 0.0) / 0.14, 2.0)) * exp(-pow(min(e, 0.0) / 0.05, 2.0)) * 0.8 * lit * fadeOut(t, 0.3, 0.65) * flick;
   rim *= 0.55 + 0.9 * vn(vec2(cos(ang), sin(ang)) * 7.0 + vec2(rr * 6.0 - t * 1.5, t * 0.8));
-  over(acc, vec4(vec3(0.95, 0.3, 0.03) * rim, rim * 0.5));
-  // the cracks: fixed in the floor, ripping out from the caster at the release, then cooling to a dark-red scorch
+  over(acc, vec4(uRimC * rim, rim * 0.5));
+  // the fine detail (cracks, frost, caustics, wisps, arcs): fixed in the floor, ripping out at the release, then cooling
   float reveal = smoothstep(0.0, 0.18, t) * 1.1;
   gErode = smoothstep(0.45, 0.9, t);
-  vec4 ck = layerAt(uLCracks, d, R, 0.0, 1.0, 1.6 * L, (1.0 - smoothstep(reveal - 0.12, reveal, rr)), 1.4);
+  vec4 ck = layerAt(uLCracks, d + warp * 0.12 * max(0.0, uWarpK - 1.0), R, jolt, 1.0, 1.6 * L * flick, (1.0 - smoothstep(reveal - 0.12, reveal, rr)), 1.4);
   float ckc = smoothstep(0.3, 0.7, t);
-  ck.rgb = mix(ck.rgb, vec3(0.25, 0.06, 0.02) * ck.a, ckc);
+  ck.rgb = mix(ck.rgb, uCrackC * ck.a, ckc);
   ck *= fadeOut(t, 0.45, 0.7) * mix(1.0, 0.35, ckc);
   over(acc, ck);
-  // the rays and the hot centre: brightest at the release, gone first
+  // the spokes and the hot centre: brightest at the release, gone first
   float flash = exp(-max(t, 0.0) * 14.0);
   gErode = out_;
-  over(acc, layerAt(uLRays, d, R, -t * 0.2, 1.0, (1.2 + 0.15 * flash) * L * (1.0 + 1.2 * edge), lit * fadeOut(t, 0.05, 0.3), 1.2));
-  float c0 = exp(-pow(rr / 0.14, 2.0)) * lit * fadeOut(t, 0.1, 0.45);
-  over(acc, vec4(vec3(1.0, 0.7, 0.2) * c0, c0 * 0.6));
-  // the rings: outer, middle and inner bands turning at their own speeds, ember crackle running round them
-  float band = rr > 0.83 ? 0.55 : rr > 0.5 ? -0.4 : 0.9;
+  over(acc, layerAt(uLRays, d, R, -t * uMot.y + jolt, 1.0, (1.2 + 0.15 * flash) * L * flick * (1.0 + 1.2 * edge), lit * fadeOut(t, 0.05, 0.3), 1.2));
+  float c0 = exp(-pow(rr / 0.14, 2.0)) * lit * fadeOut(t, 0.1, 0.45) * flick;
+  over(acc, vec4(uCoreC * c0, c0 * 0.6));
+  // the rings: outer, middle and inner bands turning at their own speeds, a crackle running round them
+  float band = (rr > 0.83 ? 0.55 : rr > 0.5 ? -0.4 : 0.9) * uMot.z;
   float crackle = 0.75 + 0.5 * vn(vec2(cos(ang - t * 2.0), sin(ang - t * 2.0)) * 9.0 + rr * 20.0);
   // the outer ring traces itself round in a sweep as the circle ignites
   float ringLit = rr > 0.83 ? smoothstep(0.0, 0.05, uIgnite * 1.4 - fract(ang / 6.2832 + 0.25)) : lit;
-  vec4 rg = layerAt(uLRings, d, R, t * band, 1.0, crackle * L * (1.0 + 1.2 * edge), ringLit, 1.6);
-  rg.rgb = mix(rg.rgb, rg.rgb * vec3(1.0, 0.35, 0.15), cool);   // cooling to red
+  vec4 rg = layerAt(uLRings, d, R, t * band, 1.0, crackle * L * flick * (1.0 + 1.2 * edge), ringLit, 1.6);
+  rg.rgb = mix(rg.rgb, rg.rgb * uCoolC, cool);   // cooling
   over(acc, rg);
   // the four sigils on the middle band, turning with it, kindling as the front passes them
-  float sa = -t * 0.4, k = floor((ang - sa) / 1.5707963 + 0.5), ca = k * 1.5707963 + sa;
+  float sa = -t * 0.4 * uMot.z, k = floor((ang - sa) / 1.5707963 + 0.5), ca = k * 1.5707963 + sa;
   vec2 outD = vec2(cos(ca), sin(ca)), tanD = vec2(-outD.y, outD.x), lp = d - outD * R * 0.72;
   float size = R * 0.19, sLit = smoothstep(0.72, 0.9, front);
   vec2 sq = vec2(dot(lp, tanD), dot(lp, outD)) / size * 0.5 + 0.5;
@@ -303,10 +315,10 @@ vec4 fireLayers(vec2 d, float R) {
     vec3 sc = texture(uLSigil, sq).rgb;
     float sl = max(sc.r, max(sc.g, sc.b)), lo = 0.02 + 0.7 * out_, sm = smoothstep(lo, lo + 0.45, sl);
     vec3 sg = textureLod(uLSigil, sq, 2.5).rgb;
-    float sh = max(sg.r, sg.g) * 0.8 * (1.0 - out_);
-    vec3 col = mix(glyphFireRamp(sl * sl * 0.65 * L * (1.0 + 0.6 * (1.0 - sLit))), glyphFireRamp(sl * sl * 0.4), cool);
-    float sGo = sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4);
-    over(acc, vec4((col * sm + vec3(0.85, 0.2, 0.02) * sh * 1.2) * sGo, min(1.0, sm * 0.85 + sh * 0.3) * sGo));
+    float sh = max(sg.r, max(sg.g, sg.b)) * 0.8 * (1.0 - out_);
+    vec3 col = mix(layerRamp(sl * sl * 0.65 * L * (1.0 + 0.6 * (1.0 - sLit))), layerRamp(sl * sl * 0.4), cool);
+    float sGo = sLit * fadeOut(t - 0.15 * rr, 0.15, 0.4) * flick;
+    over(acc, vec4((col * sm + uGlowC * sh * 1.2) * sGo, min(1.0, sm * 0.85 + sh * 0.3) * sGo));
   }
   // Arcane's small magenta diamonds between them
   float ma = ca + 0.7853982;
@@ -324,7 +336,7 @@ vec4 decal(vec3 wp) {
   if (uFade <= 0.0 || rr > R * 1.32) return vec4(0.0);
   float fan = fanK(atan(d.y, d.x));
   if (fan <= 0.0) return vec4(0.0);
-  if (uStyle < 1.5 && uHasLayers > 0.5) return fireLayers(d, R) * uFade * fan;
+  if (uHasLayers > 0.5) return glyphLayers(d, R) * uFade * fan;
   if (uStyle < 1.5) return fireGlyph(d, R) * uFade * fan;
   float cs = cos(uSpin), sn = sin(uSpin);
   vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) / R * 0.47 + 0.5;   // the painted circle's rim is 0.47 of the image out
@@ -367,19 +379,34 @@ async function loadGlyph(c: Carried): Promise<void> {
     GLYPH_TEX[c] = t;
   } catch { /* drawn without it */ }
 }
-/** Fire's circle as separate layers (content/generated/fx/glyph-fire-<layer>.jpg), stacked and moved on their own. */
+/** An element's circle as separate layers (content/generated/fx/glyph-<element>-<layer>.jpg), stacked and moved on their own. */
 const LAYER_NAMES = ['haze', 'rings', 'rays', 'cracks', 'sigil'] as const;
-const FIRE_LAYERS: Partial<Record<(typeof LAYER_NAMES)[number], THREE.Texture>> = {};
-async function loadLayer(n: (typeof LAYER_NAMES)[number]): Promise<void> {
-  const url = Object.entries(GLYPH_URLS).find(([p]) => p.endsWith(`/glyph-fire-${n}.jpg`))?.[1];
+type LayerName = (typeof LAYER_NAMES)[number];
+const LAYERS: Partial<Record<Carried, Partial<Record<LayerName, THREE.Texture>>>> = {};
+async function loadLayer(c: Carried, n: LayerName): Promise<void> {
+  const url = Object.entries(GLYPH_URLS).find(([p]) => p.endsWith(`/glyph-${c}-${n}.jpg`))?.[1];
   if (!url) return;
   try {
     const t = await new THREE.TextureLoader().loadAsync(url);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    FIRE_LAYERS[n] = t;
+    (LAYERS[c] ??= {})[n] = t;
   } catch { /* drawn without it */ }
 }
-if (typeof document !== 'undefined') await Promise.all([...(['fire', 'cold', 'water', 'steam', 'lightning'] as const).map(loadGlyph), ...LAYER_NAMES.map(loadLayer)]);
+type V3 = [number, number, number];
+/**
+ * Each element's layered circle: its ramp (five stops, dark to hottest; colours stay at or under 1, or the pale floor
+ * tone-maps them to white), the halo, rim, centre and cooling colours, the bed under it (colour, strength), and its
+ * motion: uMot (haze spin, spokes spin, ring speed, flicker) and how much the haze churns (warp).
+ */
+const LAYERED: Record<Carried, { ramp: [V3, V3, V3, V3, V3]; glow: V3; rim: V3; core: V3; cool: V3; crack: V3; bed: V3; bedK: number; mot: [number, number, number, number]; warp: number }> = {
+  fire: { ramp: [[0.4, 0.03, 0.01], [0.85, 0.13, 0.01], [1.0, 0.42, 0.03], [1.0, 0.72, 0.2], [1.0, 0.92, 0.7]], glow: [0.85, 0.2, 0.02], rim: [0.95, 0.3, 0.03], core: [1.0, 0.7, 0.2], cool: [1.0, 0.35, 0.15], crack: [0.25, 0.06, 0.02], bed: [0.09, 0.014, 0.0], bedK: 1.05, mot: [0.25, 0.2, 1, 0], warp: 1 },
+  cold: { ramp: [[0.02, 0.08, 0.25], [0.1, 0.3, 0.7], [0.35, 0.65, 0.95], [0.7, 0.88, 1.0], [0.92, 0.97, 1.0]], glow: [0.15, 0.45, 0.95], rim: [0.4, 0.7, 1.0], core: [0.8, 0.92, 1.0], cool: [0.6, 0.75, 1.0], crack: [0.08, 0.12, 0.2], bed: [0.04, 0.13, 0.32], bedK: 1.0, mot: [0.12, 0, 0.5, 0], warp: 0.5 },
+  water: { ramp: [[0.0, 0.1, 0.12], [0.02, 0.3, 0.35], [0.15, 0.6, 0.62], [0.55, 0.88, 0.85], [0.9, 1.0, 0.97]], glow: [0.05, 0.45, 0.5], rim: [0.3, 0.8, 0.8], core: [0.7, 0.95, 0.95], cool: [0.5, 0.8, 0.9], crack: [0.04, 0.1, 0.1], bed: [0.02, 0.06, 0.06], bedK: 0.85, mot: [0.6, 0.9, 1.6, 0], warp: 1.6 },
+  steam: { ramp: [[0.25, 0.15, 0.18], [0.55, 0.42, 0.48], [0.85, 0.75, 0.8], [0.97, 0.92, 0.94], [1.0, 0.98, 0.98]], glow: [0.75, 0.5, 0.6], rim: [0.9, 0.75, 0.8], core: [1.0, 0.95, 0.95], cool: [0.85, 0.8, 0.85], crack: [0.2, 0.16, 0.18], bed: [0.1, 0.07, 0.08], bedK: 0.6, mot: [0.4, 0.1, 0.7, 0], warp: 1.8 },
+  lightning: { ramp: [[0.12, 0.0, 0.25], [0.38, 0.05, 0.7], [0.7, 0.3, 1.0], [0.9, 0.7, 1.0], [1.0, 0.95, 1.0]], glow: [0.55, 0.1, 0.9], rim: [0.75, 0.3, 1.0], core: [0.95, 0.85, 1.0], cool: [0.6, 0.4, 0.9], crack: [0.12, 0.04, 0.2], bed: [0.04, 0.0, 0.07], bedK: 1.0, mot: [0.15, 0, 0.8, 1], warp: 0.6 },
+};
+const ELEMENTS = ['fire', 'cold', 'water', 'steam', 'lightning'] as const;
+if (typeof document !== 'undefined') await Promise.all([...ELEMENTS.map(loadGlyph), ...ELEMENTS.flatMap((c) => LAYER_NAMES.map((n) => loadLayer(c, n)))]);
 
 /** The glyph circle's size against the nova's reach, and when it burns out (s after the release). */
 const GLYPH = { r: 0.95, hold: 0.35, burn: 0.55 };
@@ -599,7 +626,9 @@ class Slot {
   readonly G = {
     uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uSpin: { value: 0 }, uStyle: { value: 1 }, uBurn: { value: 0 },
     uClock: { value: 0 }, uL: { value: 1 }, uCol: { value: new THREE.Vector3() }, uHot: { value: new THREE.Vector3() }, ...this.F,
-    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 }, uHasLayers: { value: 0 }, uIgnite: { value: 1 },
+    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 }, uHasLayers: { value: 0 }, uIgnite: { value: 1 }, uBedK: { value: 1 }, uWarpK: { value: 1 }, uMot: { value: new THREE.Vector4() },
+    uRa: { value: new THREE.Vector3() }, uRb: { value: new THREE.Vector3() }, uRc: { value: new THREE.Vector3() }, uRd: { value: new THREE.Vector3() }, uRe: { value: new THREE.Vector3() },
+    uGlowC: { value: new THREE.Vector3() }, uRimC: { value: new THREE.Vector3() }, uCoreC: { value: new THREE.Vector3() }, uCoolC: { value: new THREE.Vector3() }, uCrackC: { value: new THREE.Vector3() }, uBedC: { value: new THREE.Vector3() },
     uLHaze: { value: null as THREE.Texture | null }, uLRings: { value: null as THREE.Texture | null }, uLRays: { value: null as THREE.Texture | null },
     uLCracks: { value: null as THREE.Texture | null }, uLSigil: { value: null as THREE.Texture | null },
   };
@@ -644,9 +673,15 @@ class Slot {
     G.uCol.value.set(...p.col); G.uHot.value.set(...p.hot);
     const tex = GLYPH_TEX[c] ?? null;
     G.uTex.value = tex; G.uHasTex.value = tex ? 1 : 0;
-    const ly = c === 'fire' ? FIRE_LAYERS : null, all = !!ly && LAYER_NAMES.every((n) => ly[n]);
+    const ly = LAYERS[c], all = !!ly && LAYER_NAMES.every((n) => ly[n]);
     G.uHasLayers.value = all ? 1 : 0;
-    if (all && ly) { G.uLHaze.value = ly.haze!; G.uLRings.value = ly.rings!; G.uLRays.value = ly.rays!; G.uLCracks.value = ly.cracks!; G.uLSigil.value = ly.sigil!; }
+    if (all && ly) {
+      G.uLHaze.value = ly.haze!; G.uLRings.value = ly.rings!; G.uLRays.value = ly.rays!; G.uLCracks.value = ly.cracks!; G.uLSigil.value = ly.sigil!;
+      const s = LAYERED[c];
+      [G.uRa, G.uRb, G.uRc, G.uRd, G.uRe].forEach((u, i) => u.value.set(...s.ramp[i]));
+      G.uGlowC.value.set(...s.glow); G.uRimC.value.set(...s.rim); G.uCoreC.value.set(...s.core); G.uCoolC.value.set(...s.cool);
+      G.uCrackC.value.set(...s.crack); G.uBedC.value.set(...s.bed); G.uBedK.value = s.bedK; G.uWarpK.value = s.warp; G.uMot.value.set(...s.mot);
+    }
   }
 
   /**

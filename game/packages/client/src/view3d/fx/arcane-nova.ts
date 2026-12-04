@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
+import { caltropPops } from './caltrops-extra';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
@@ -424,6 +425,11 @@ export class ArcaneNovas {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     const gone = this.blasts.afterStep(w);   // a blast carrying an element goes off in its extra's look (geyser.ts)
+    // Caltrops carrying Arcane: small shockwaves popping over the field, a bigger one on a stab (caltrops-extra.ts)
+    for (const p of caltropPops(w, EL.arcane)) {
+      const r = p.who >= 0 ? 0.75 + 0.1 * p.n : 0.4 + 0.05 * p.n;
+      this.bursts.push({ rec: { tick, who: -1, x: p.x, y: p.y, r, seed: p.seed, path: [] }, face: 0, half: Math.PI, ring: false });   // who -1: no caster's hand
+    }
     for (const r of this.rings.recs) { const k = `${r.tick}:${r.who}`; if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2); }
     for (const e of w.events) {
       // the burst (Shift+LMB): cut to the aimed fan

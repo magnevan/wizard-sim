@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
+import { caltropPops } from './caltrops-extra';
 import type { SpellLights } from './lights';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
@@ -37,8 +38,11 @@ const L = { hop: 0.2, shock: 0.75, scorch: 3.2 };
 const STAFF_H = 1.35, HIT_H = 1.0, SKY = 14;
 const MAX_SEGS = 4000;
 
-/** `crawl`: a Lightning blast going off (x, y its middle, x2 its radius; geyser.ts). */
-type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl';
+/**
+ * `crawl`: a Lightning blast going off (x, y its middle, x2 its radius; geyser.ts). `zing`: a charged caltrop going off
+ * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
+ */
+type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
 interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number }
 
 export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -512,6 +516,7 @@ export class LightningFx {
     for (const g of this.blasts.afterStep(w)) {
       if (g.blast && g.extra === EL.lightning) this.add({ tick, kind: 'crawl', x: g.x, y: g.y, x2: g.r, y2: 0, who: g.owner, fromStaff: false, n: g.en, seed: (tick * 7 + Math.round(g.x * 13 + g.y * 29)) % 9973, look: EL.lightning, carry: 0 });
     }
+    for (const p of caltropPops(w, EL.lightning)) this.add({ tick, kind: 'zing', x: p.x, y: p.y, x2: p.x, y2: p.y, who: p.who, fromStaff: false, n: p.n, seed: p.seed, look: EL.lightning, carry: 0 });
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
@@ -665,6 +670,8 @@ export class LightningFx {
       } else if (r.kind === 'crawl') {
         this.groundCrawl(r, age, lights);
         if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, r.x2 * 0.85, age / scorchLife, r.seed, 0.6);
+      } else if (r.kind === 'zing') {
+        this.zing(w, r, age, lights, bodyAt);
       } else if (r.kind === 'shock' && age < L.shock + stunFade) {
         // Shock on yourself: arcs fired over the caster for a moment, each still, fading
         const [bx, by] = bodyAt(r.who), gy = g(bx, by), h = bodyHeight(w, r.who), rad = Math.max(0.3, w.bodies.r[r.who]);
@@ -823,6 +830,35 @@ export class LightningFx {
     }
     // the floor's light flickers with the steps
     if (lit > 0) lights?.add(r.x, gy + 0.6, r.y, 0xb8a8ff, (age < 0.12 ? 12 : 5) * lit * (0.6 + 0.4 * hash(r.seed + Math.floor(age * rate))), R + 2);
+  }
+
+  /**
+   * A charged caltrop going off. On its own: a short crackle hopping over the floor from shard to shard and a spark
+   * where it lands. At a stabbed body: a bolt from the shards up into its legs, a few short arcs over the floor round its
+   * feet and a flash. Fired whole, still, fading (as Discharge's bolts).
+   */
+  private zing(w: World, r: Rec, age: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number]): void {
+    const B = this.bolts, stab = r.who >= 0, k = fadeOf(age, stab ? 0.35 : 0.25);
+    if (k <= 0) return;
+    const fl = (x: number, y: number, up = 0.05): V3 => [x, this.heightAt(x, y) + up, y];
+    const hops = stab ? 3 + Math.min(r.n, 3) : 2 + (hash(r.seed) < 0.5 ? 1 : 0);
+    const [cx, cy] = stab ? bodyAt(r.who) : [r.x, r.y];
+    for (let j = 0; j < hops; j++) {
+      const hh = r.seed * 1.7 + j * 9.3, a = hash(hh) * Math.PI * 2, d0 = stab ? 0.2 + 0.3 * hash(hh + 1) : 0.1 * hash(hh + 1), d1 = d0 + 0.45 + 0.5 * hash(hh + 2);
+      const p = fl(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0, 0.12), q = fl(cx + Math.cos(a) * d1, cy + Math.sin(a) * d1, 0.06);
+      // an arc lifting off the floor between shards, not lying flat
+      const mid: V3 = [(p[0] + q[0]) / 2, Math.max(p[1], q[1]) + 0.12 + 0.1 * hash(hh + 3), (p[2] + q[2]) / 2];
+      B.line([...jt(p, mid, hh, 0.35, 0.08), ...jt(mid, q, hh + 5, 0.35, 0.08).slice(1)], 0.034 * (stab ? 1.3 : 1), (stab ? 1.6 : 1.4) * k);
+      if (k >= 1) B.dot(q, 0.07, 1.5);
+    }
+    if (!stab && k >= 1) B.dot(fl(cx, cy, 0.12), 0.1, 1.4);   // the shard it leapt from
+    if (stab) {
+      const h = bodyHeight(w, r.who), gy = this.heightAt(cx, cy), foot = fl(cx + 0.15, cy - 0.1, 0.1), leg: V3 = [cx, gy + h * 0.35, cy];
+      B.line(jt(foot, leg, r.seed + 3, 0.4, 0.08), 0.03, 1.3 * k);
+      if (k >= 1) B.dot(leg, 0.12 * K.k.uKImpact.v, 1.5);
+      this.sparks(foot, r.seed, k, 4, 0.35);
+    }
+    lights?.add(cx, this.heightAt(cx, cy) + 0.4, cy, 0xb8a8ff, (stab ? 6 : 2.5) * k, stab ? 4 : 2.5);
   }
 
   private scorchAt(i: number, x: number, y: number, r: number, age: number, seed: number, strength = 1): void {

@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
+import { caltropCount } from './caltrops-extra';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
@@ -361,10 +362,14 @@ export class WaterFx {
     const z = w.zones;
     let n = 0;
     for (let k = 0; k < z.type.length; k++) {
-      if (z.type[k] !== ZONE.rain || z.life[k] <= 0) continue;
-      let pure = true;
-      for (let e = 1; e <= N_EL; e++) if (e !== EL.water && z.els[k * N_EL + e - 1] > 0) pure = false;
-      if (!pure) continue;
+      // and over Caltrops carrying Water (caltrops-extra.ts)
+      if (z.type[k] === ZONE.caltrops) { if (!caltropCount(w, k, EL.water)) continue; }
+      else {
+        if (z.type[k] !== ZONE.rain || z.life[k] <= 0) continue;
+        let pure = true;
+        for (let e = 1; e <= N_EL; e++) if (e !== EL.water && z.els[k * N_EL + e - 1] > 0) pure = false;
+        if (!pure) continue;
+      }
       const s = this.slot(this.rain, n++), x = z.x[k], y = z.y[k], r = z.r[k], g = this.heightAt(x, y);
       const fade = Math.min(1, z.life[k] / 30);
       s.group.visible = true;

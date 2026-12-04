@@ -15,7 +15,8 @@
  * the lab's frozen moments draw the same thing.
  */
 import * as THREE from 'three';
-import { MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { optNum } from '../../dev-options';
 
 export const RING = {
   /** Where the front starts (u from the centre). */
@@ -51,7 +52,25 @@ float frontR(float a) { float q = clamp(a / uTr, 0.0, 1.0); return mix(uR0, uR, 
 export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N }, () => new THREE.Vector2());
 
 /** A ring as the sim cast it, and the caster's path since (sim x, y per tick). */
-export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[] }
+/**
+ * `tick` is when the ring is drawn going off; `cast`, if set, the sim tick it was cast on (the lab's held Arcane charge
+ * draws it later: see heldTicks).
+ */
+export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number }
+
+/** The lab's preview of rule set D's held Arcane cast (`?archold=<s>`): seconds held after the sim's cast, else 0. */
+export const arcHoldS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));
+/**
+ * Ticks an element's ring or burst waits when Arcane carries it (counts, or an imbue's element mask): its blast goes off
+ * when the drawn charge is released, not when the sim cast it. 0 in the game (no hold before rule set D).
+ */
+export function heldTicks(arg: { counts: ArrayLike<number>; look?: number; form?: number } | number | undefined): number {
+  if (arg === undefined) return 0;
+  const carried = typeof arg === 'number'
+    ? (arg & (1 << EL.arcane)) !== 0 && (arg & ~(1 << EL.arcane)) !== 0
+    : (arg.counts[EL.arcane - 1] ?? 0) > 0 && (arg.look || arg.form) !== EL.arcane;
+  return carried ? Math.round(arcHoldS() * 60) : 0;
+}
 
 /** The front's centre at `age` s: the cast point dragged most of the way toward where the caster was then. */
 export function centerAt(r: RingRec, age: number): [number, number] {
@@ -84,9 +103,11 @@ export class RingTracker {
     const tick = w.clock[0];
     for (const e of w.events) {
       if (e.kind !== 'burst' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
-      if (!this.match(specOf(w, e.who))) continue;
-      if (this.recs.some((r) => r.tick === tick && r.who === e.who)) continue;
-      this.recs.push({ tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? SHAPES.novaRadius, seed: (tick * 31 + e.who * 7) % 9973, path: [] });
+      const sp = specOf(w, e.who);
+      if (!this.match(sp)) continue;
+      if (this.recs.some((r) => (r.cast ?? r.tick) === tick && r.who === e.who)) continue;
+      const t0 = tick + (sp ? heldTicks(sp) : 0);
+      this.recs.push({ tick: t0, cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? SHAPES.novaRadius, seed: (tick * 31 + e.who * 7) % 9973, path: [] });
     }
     for (const r of this.recs) {
       const k = tick - r.tick;
@@ -102,8 +123,8 @@ export class RingTracker {
 
   /** A rewind put the world back to `tick`: rings cast after it go, and every path is cut back to it. */
   rewind(tick: number): void {
-    this.recs = this.recs.filter((r) => r.tick <= tick);
-    for (const r of this.recs) r.path.length = Math.min(r.path.length, (tick - r.tick + 1) * 2);
+    this.recs = this.recs.filter((r) => (r.cast ?? r.tick) <= tick);
+    for (const r of this.recs) r.path.length = Math.max(0, Math.min(r.path.length, (tick - r.tick + 1) * 2));
   }
 
   /** The rings drawn at time t (s, the sim clock). */

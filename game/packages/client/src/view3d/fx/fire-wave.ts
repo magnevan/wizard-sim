@@ -29,7 +29,7 @@ import { ParticleBatch, premulMaterial } from './particles';
 import { GeyserWatch } from './geyser';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
 
 const TAU = Math.PI * 2;
 
@@ -594,9 +594,9 @@ export class FireWaves {
     }
     for (const e of w.events) {
       if (e.kind !== 'move' || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e)) || e.who < 0 || e.who >= MAX_SEATS) continue;
-      if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;
+      if (this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who)) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-      this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false });
+      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false });
     }
     // Arcane: a delayed blast going off (the sim's ZONE.blast: a burst event at the zone, not at the caster) is a whole
     // ring of the wave standing where it was placed (zone-sigil.ts draws its fuse)

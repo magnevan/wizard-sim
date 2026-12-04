@@ -24,7 +24,7 @@ import { GeyserWatch, STEAM } from './geyser';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, type RingRec } from './ring-shape';
+import { RING, RingTracker, centerAt, heldTicks, type RingRec } from './ring-shape';
 
 /** Steam's ring (Fire + Water, Area). */
 export const isSteamNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && s.scald && !s.heal;
@@ -210,7 +210,7 @@ export class SteamFx {
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
-    const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
+    const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     // a Steam geyser going off: a whole ring standing where it was placed (geyser.ts)
     for (const g of this.geysers.afterStep(w)) {
       if (g.extra === STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
@@ -218,7 +218,7 @@ export class SteamFx {
     for (const e of w.events) {
       if (e.kind === 'move' && isSteamBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-        this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 3, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
+        this.bursts.push({ kind: 'burst', rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 3, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isScaldSelf(specOf(w, e.who))) {
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];

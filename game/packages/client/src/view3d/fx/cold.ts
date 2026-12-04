@@ -38,7 +38,7 @@ import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
 
 /** Is this spell the Frost ring (drawn here; the stand-ins skip its burst)? Ice's ring and the mixed rings aren't, yet. */
 export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
@@ -476,9 +476,9 @@ export class ColdNovas {
     }
     for (const e of w.events) {
       if (e.kind !== 'move' || !isColdBurst(e) || e.who < 0 || e.who >= MAX_SEATS) continue;
-      if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;
+      if (this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who)) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-      this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
+      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
     }
     this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf(b.rec.r) + 0.1);
   }

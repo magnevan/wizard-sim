@@ -1,0 +1,10 @@
+Generate one image with your image generation tool, then save it as glyph-water-sigil.png in the current directory. Reply with just the file name.
+
+The attached image is concept art for a spell in our stylised 3D wizard game: a churning water magic circle on the floor round a wizard, seen from a steep camera. We are rebuilding that circle in the game as SEPARATE LAYERS that move independently and are stacked with transparency. This image is ONE of those layers.
+
+Paint it as a GAME TEXTURE:
+- Centred in the square image, filling about 90% of it, seen flat from straight above.
+- PURE BLACK background (#000000); only the sigil glows.
+- Square image, 1024 by 1024. No text, letters or numbers.
+
+THIS LAYER: ONE of the big symbols on the circle, alone: a curling wave crest. A bold, stylised breaking wave curling over into a spiral, white foam at its core with a sea-green and teal glow, its crest pointing to the top of the image, inside a crisp double-lined diamond frame. Readable at a small size: bold shapes, clean edges.

@@ -9,6 +9,11 @@ topic: Spell grammar and elements
 
 **Why.** The user, 2026-12-04: "Generally I want to blend the effects, with the color of the added element. Arcanes special thing is that it can charge, so we need some way of increasing the intensity of the other elements." On the brainstorm ([exploration](../../explorations/2026-12-04-arcane-carried-rings.md)): "I don't feel like the blend should change. the player decided the blend when they picked runes. 1,2, 3 seem fine. 6 could be ok flair, but it probably should only creep near you".
 
+**On the first concept sheets** (round `combo-21`; the user, 2026-12-04: "These look quite good"):
+- Arcane's own nova gets **glyphs on the ground**; an element it carries shows in the **glyph design**.
+- The nova is **centred on the caster** (the sheets drew it off to one side).
+- The burst (Shift+LMB aimed away) is **an arc of the same ring** in front of the caster, toward the cursor, never a whole circle set down somewhere else.
+
 **Rejected.** Charge sliding the look from Arcane toward the element: the runes already chose the blend. The floor leak as a telegraph of the ring's full reach.
 
 **Open.** Whether charge climbs the element's own rune ramp (Fire to blue-white), stepped or smooth charge, and what charge does in the rules (rule set D).

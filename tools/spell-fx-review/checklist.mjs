@@ -64,7 +64,7 @@ function status(r) {
   if (cast === 'area') {
     if (form === 'ice') return ['leader', 'drawn as the plain Ice ring (ice-spikes.ts claims any Ice-led ring); the extras show nothing'];
     if (form === 'arcane') return ['kept', `the nova's layered ${name(look)} glyph circle under the element's own blast, combo-23`];
-    if (form === 'earth') return ['built', look === 'arcane' ? 'Earth’s heave with Arcane’s nova at the start and its sigil burning on the tiles the crest lifts (earth-ground.ts), draft 2026-12-04' : `Earth’s heave with the ${name(look)} ring riding out over it (ring-shape.ts novaOrQuake), draft 2026-12-04`];
+    if (form === 'earth') return ['kept', look === 'arcane' ? 'Earth’s heave with Arcane’s nova at the start and its sigil burning on the tiles the crest lifts (earth-ground.ts), kept 2026-12-04 (combo-24)' : `Earth’s heave with the ${name(look)} ring riding out over it (ring-shape.ts novaOrQuake), kept 2026-12-04 (combo-24)`];
     if (form === 'lightning') return ['kept', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on Discharge’s own bolts to bodies and its floor crackles (lightning.ts), kept 2026-12-04`];
   }
   if (cast === 'place') {

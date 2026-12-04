@@ -22,6 +22,10 @@
 - **6:** "could be ok flair, but it probably should only creep near you", so a small creep at the caster's feet, not a telegraph of the ring's full reach.
 - Not answered yet: 5 (the rune ramp as the dial), 7 (stepped or smooth charge), 8 and what charge does in the rules (radius, damage, the element's status). 5 fits the frame (more of the element, the blend unchanged); 7 and 8 wait on rule set D.
 
+## Concept sheets, round 1 (`combo-21`)
+
+Five Codex sheets (`docs/reference/spell-concepts/arcane-rings/`), three blends of the release and the charge each. Codex's own blend won on all five: Arcane's circle built of the element, magenta only at the glyph nodes. The user: "These look quite good. A few notes: 1. We introduce glyphs on the ground to the arcane nova. Then when we add elements those elements can be represented in the glyph design 2. The pictures show the nova not centered on the character which is wrong. 3. The pictures may be showing the arc view as being a circle, just not on the character. This is wrong, it should be an arc of the ring". The "arc" is the burst (Shift+LMB aimed away: a fan of the ring's power toward the cursor, `docs/current-state.md`). So round 2: a sheet of floor glyphs for Arcane's own nova, and the five element sheets again with the element in the glyph design, the nova centred on the caster and the burst as an arc of the ring.
+
 ## Where it goes
 
 Recorded as a [design decision](../decisions/design/2026-12-04-arcane-carried-rings.md). The release (directions 1 and 2) can be built now on the blasts' code; the charge (3, 6) is built for the lab preview and plays in the game once the sim holds an Area cast.

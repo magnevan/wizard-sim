@@ -65,10 +65,13 @@ export class ZoneSigils {
     this.group.name = 'sigil';
   }
 
-  /** Is zone k an Arcane blast on its fuse, or an Arcane geyser (its fuse the same, under Earth's bulge: geyser.ts)? */
+  /**
+   * Is zone k an Arcane blast on its fuse (whatever it carries: its extra bursts out as it goes off, geyser.ts), or an
+   * Arcane geyser (its fuse the same, under Earth's bulge)?
+   */
   static isArcaneBlast(w: World, k: number): boolean {
     const ty = w.zones.type[k];
-    return (ty === ZONE.blast && w.zones.look[k] === EL.arcane) || (ty === ZONE.geyser && geyserExtra(w, k) === EL.arcane);
+    return ty === ZONE.blast || (ty === ZONE.geyser && geyserExtra(w, k) === EL.arcane);
   }
 
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {

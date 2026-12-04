@@ -24,6 +24,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
@@ -36,7 +37,8 @@ const L = { hop: 0.2, shock: 0.75, scorch: 3.2 };
 const STAFF_H = 1.35, HIT_H = 1.0, SKY = 14;
 const MAX_SEGS = 4000;
 
-type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock';
+/** `crawl`: a Lightning blast going off (x, y its middle, x2 its radius; geyser.ts). */
+type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl';
 interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number }
 
 export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -153,6 +155,19 @@ const KS = knobUniforms('3d.lightning.scorch', {
   uKLife: [1, { min: 0.2, max: 3, help: 'how long the scorch star stays (×3.2 s)' }],
   uKDark: [1, { min: 0, max: 2, help: 'how dark the scorch is' }],
   uKHot: [1, { min: 0, max: 3, help: 'its glow at first' }],
+});
+/** The Lightning blast going off: strands of lightning crawling out over the floor in jerks. */
+const KC = knobUniforms('3d.lightning.crawl', {
+  uKRate: [16, { min: 4, max: 40, step: 0.5, help: 'steps a second: how often each strand\'s tip jumps on (and its kinks change)' }],
+  uKCount: [1, { min: 0.3, max: 3, help: 'how many strands (4 + 2 a rune at 1)' }],
+  uKStride: [1.3, { min: 0.3, max: 3, help: 'how far a tip jumps each step (×0.11 of the radius)' }],
+  uKTurn: [1, { min: 0, max: 2.5, help: 'how hard a strand turns at each step' }],
+  uKStall: [0.18, { min: 0, max: 0.7, help: 'share of steps a tip holds still' }],
+  uKTail: [7, { min: 1, max: 12, step: 1, help: 'steps of trail behind each tip' }],
+  uKLife: [1.2, { min: 0.3, max: 3, step: 0.05, help: 'seconds until the last strands are gone' }],
+  uKBright: [2, { min: 0.2, max: 3, help: 'brightness' }],
+  uKWidth: [2, { min: 0.3, max: 3, help: 'strand width' }],
+  uKHaze: [0.5, { min: 0, max: 2.5, help: 'the violet glow of charged air under each strand\'s newest steps' }],
 });
 
 /**
@@ -476,6 +491,7 @@ export class LightningFx {
   private carried = new Map<number, ArcLook>();
   /** Draw the Shard stream's chain hops (zaps in the Ice look) as this file's chain hops (stream-lightning.ts draws the rest). */
   streamHops = false;
+  private readonly blasts = new GeyserWatch();
 
   constructor() {
     this.group.add(this.bolts.mesh);
@@ -493,6 +509,9 @@ export class LightningFx {
   afterStep(w: World): void {
     const tick = w.clock[0];
     let n = 1, carry = 0, shape = '', hop = 0, link = 0;
+    for (const g of this.blasts.afterStep(w)) {
+      if (g.blast && g.extra === EL.lightning) this.add({ tick, kind: 'crawl', x: g.x, y: g.y, x2: g.r, y2: 0, who: g.owner, fromStaff: false, n: g.en, seed: (tick * 7 + Math.round(g.x * 13 + g.y * 29)) % 9973, look: EL.lightning, carry: 0 });
+    }
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
@@ -643,6 +662,9 @@ export class LightningFx {
           lights?.add(r.x, gy + 1.2, r.y, 0xc8b8ff, 12 * k, 9);
         }
         if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, 1.0 + 0.1 * r.n, age / scorchLife, r.seed, 0.5);
+      } else if (r.kind === 'crawl') {
+        this.groundCrawl(r, age, lights);
+        if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, r.x2 * 0.85, age / scorchLife, r.seed, 0.6);
       } else if (r.kind === 'shock' && age < L.shock + stunFade) {
         // Shock on yourself: arcs fired over the caster for a moment, each still, fading
         const [bx, by] = bodyAt(r.who), gy = g(bx, by), h = bodyHeight(w, r.who), rad = Math.max(0.3, w.bodies.r[r.who]);
@@ -744,6 +766,63 @@ export class LightningFx {
     const q = toFloor ? at(seed + 5, 0.02, 1.4 + 0.6 * hash(seed + 6)) : at(seed + 9, h * (0.2 + 0.6 * hash(seed + 2)), 0.8);
     this.bolts.line(jt(p, q, seed, 0.3, 0.1), 0.022 * bold, 0.85 * k);
     if (k >= 1) this.bolts.dot(q, 0.05 * bold, 1.2);   // a spark where it lands, as it fires
+  }
+
+  /**
+   * A Lightning blast going off: a flash at its middle, then strands of lightning crawling out over the floor. Each
+   * strand's tip jumps on at its own beat (`rate` steps a second), sometimes holding a step, turning hard at random but
+   * leaning outward; only the last few steps show behind it, and their kinks are new every step, so the strand jerks
+   * and twitches rather than gliding. A pure function of the seed and the age, like every bolt here.
+   */
+  private groundCrawl(r: Rec, age: number, lights: SpellLights | null): void {
+    const B = this.bolts, R = r.x2, c = KC.k, rate = c.uKRate.v, life = c.uKLife.v, TAU = Math.PI * 2;
+    if (age >= life) return;
+    const floor = (x: number, y: number): V3 => [x, this.heightAt(x, y) + 0.04, y];
+    const gy = this.heightAt(r.x, r.y), end = Math.min(1, (life - age) / 0.3), bright = c.uKBright.v;
+    if (age < 0.12) B.dot([r.x, gy + 0.5, r.y], 0.5 * (1 - age / 0.12) + 0.15, 1.4);
+    const m = Math.max(1, Math.round(c.uKCount.v * (4 + 2 * Math.min(r.n, 4)))), stride = R * 0.11 * c.uKStride.v, tail = Math.round(c.uKTail.v);
+    let lit = 0;
+    for (let j = 0; j < m; j++) {
+      const h = r.seed * 3.1 + j * 17.7, a = age - 0.2 * hash(h + 1);
+      if (a < 0) continue;
+      const beat = rate * (0.8 + 0.4 * hash(h + 3)), sf = a * beat, s = Math.floor(sf), steps = 6 + Math.floor(10 * hash(h + 2));
+      if (s > steps + tail) continue;
+      // the walk, from near the middle outward
+      const out = (j / m) * TAU + (hash(h + 4) - 0.5) * 0.8, r0 = R * (0.12 + 0.25 * hash(h + 5));
+      let th = out, px = r.x + Math.cos(out) * r0, py = r.y + Math.sin(out) * r0;
+      const pts: [number, number][] = [[px, py]], last = Math.min(s, steps);
+      for (let i = 1; i <= last; i++) {
+        const hi = h * 1.37 + i * 7.13;
+        if (hash(hi) < c.uKStall.v) { pts.push([px, py]); continue; }
+        const d = Math.atan2(Math.sin(th - out), Math.cos(th - out));
+        th += (hash(hi + 1) - 0.5) * 2.2 * c.uKTurn.v - d * 0.35;
+        const l = stride * (0.6 + 0.8 * hash(hi + 2));
+        px += Math.cos(th) * l; py += Math.sin(th) * l;
+        pts.push([px, py]);
+      }
+      // full while it crawls, its trail going out a step at a time once it stops; now and then a step blinks dim
+      const gone = s > steps ? s - steps : 0, flick = hash(h + s * 3.3) < 0.15 ? 0.35 : 1;
+      const k = end * flick * bright;
+      for (let q = Math.max(1, last - tail + 1 + gone); q <= last; q++) {
+        const [ax, ay] = pts[q - 1], [bx, by] = pts[q];
+        if (ax === bx && ay === by) continue;
+        const f = Math.pow(0.55, last - q), seg = jt(floor(ax, ay), floor(bx, by), h + q * 5.1 + s * 11.3, 0.35, 0.08);
+        B.line(seg, 0.02 * c.uKWidth.v * (1 + 0.12 * Math.min(r.n, 4)) * (0.6 + 0.4 * f), 0.95 * k * f);
+        // charged air under it (a negative width draws haze), so the strand reads on pale paving
+        if (c.uKHaze.v > 0 && f > 0.3) B.line([floor(ax, ay), floor(bx, by)], -0.22 * c.uKWidth.v, 0.6 * c.uKHaze.v * k * f);
+      }
+      if (gone || !last) continue;
+      const tip = floor(px, py);
+      // a spark at the tip just after it jumps, and now and then a short fork off it
+      if (sf - s < 0.4) B.dot(tip, 0.06, 1.3 * k);
+      if (hash(h + s * 1.9) < 0.3) {
+        const fa = th + (hash(h + s * 2.7) < 0.5 ? -1 : 1) * (0.6 + 0.6 * hash(h + s * 4.1)), fl = stride * (0.4 + 0.5 * hash(h + s * 5.3));
+        B.line(jt(tip, floor(px + Math.cos(fa) * fl, py + Math.sin(fa) * fl), h + s * 9.7, 0.4, 0.06), 0.014, 0.7 * k);
+      }
+      lit = Math.max(lit, k);
+    }
+    // the floor's light flickers with the steps
+    if (lit > 0) lights?.add(r.x, gy + 0.6, r.y, 0xb8a8ff, (age < 0.12 ? 12 : 5) * lit * (0.6 + 0.4 * hash(r.seed + Math.floor(age * rate))), R + 2);
   }
 
   private scorchAt(i: number, x: number, y: number, r: number, age: number, seed: number, strength = 1): void {

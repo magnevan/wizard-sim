@@ -587,7 +587,8 @@ export class FireWaves {
     this.rings.afterStep(w);
     const tick = w.clock[0];
     // a Fire geyser going off: a whole ring of the wave standing where it was placed (geyser.ts)
-    for (const g of this.geysers.afterStep(w)) {
+    const gone = this.geysers.afterStep(w);
+    for (const g of gone) {
       if (g.extra !== EL.fire || this.element !== EL.fire || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
       this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }
@@ -609,7 +610,8 @@ export class FireWaves {
       this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.6, seed: (tick * 43 + e.who * 5) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }
     if (this.element === EL.arcane) for (const e of w.events) {
-      if (e.kind !== 'burst' || e.look !== EL.arcane || !isZoneBlast(w, e)) continue;
+      // (a blast carrying an element too: the Arcane wave, with its extra's own burst beside it, geyser.ts)
+      if (e.kind !== 'burst' || !(e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) || !isZoneBlast(w, e)) continue;
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) continue;
       this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: (tick * 41 + Math.round(e.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }

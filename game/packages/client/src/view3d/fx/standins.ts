@@ -177,11 +177,13 @@ export class Standins {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
         const sp = seatSpec();
         // a geyser going off bursts with its extra, drawn by that element's own effect (geyser.ts)
-        const gx = this.goneOff.find((g) => g.x === e.x && g.y === e.y)?.extra;
-        if (gx !== undefined) {
+        const go = this.goneOff.find((g) => g.x === e.x && g.y === e.y);
+        if (go) {
+          const gx = go.extra;
           const standin = gx === EL.fire ? this.drawFire : gx === EL.cold ? this.drawCold : gx === EL.water ? this.drawWater : gx === GEYSER_STEAM ? this.drawSteam
-            : gx === EL.ice ? this.drawIce : gx === EL.arcane ? this.drawArcane : gx === 0 ? this.drawEarth : true;
-          if (!standin) return;
+            : gx === EL.ice ? this.drawIce : gx === EL.lightning ? this.drawLightning : gx === EL.arcane ? this.drawArcane : gx === 0 ? (go.blast ? this.drawArcane : this.drawEarth) : true;
+          // a blast's Arcane wave goes off beside its extra's burst
+          if (!standin && !(go.blast && this.drawArcane)) return;
         }
         add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp)), iceFx: e.who < MAX_SEATS && (isIceNova(sp) || isIcePatch(sp)),
           // Steam's ring (steam.ts), and its cloud's landing (the cloud is zone-fog.ts's)
@@ -273,7 +275,7 @@ export class Standins {
       const x = z.x[k], y = z.y[k], r = z.r[k], P = palOf(z.look[k] || leadOf(z.els, k)), fadeOut = Math.min(1, z.life[k] / 30);
       switch (ty) {
         case ZONE.blast: case ZONE.geyser: {
-          if (ty === ZONE.blast && z.look[k] === EL.arcane && !this.drawArcane) break;   // zone-sigil.ts
+          if (ty === ZONE.blast && !this.drawArcane) break;   // zone-sigil.ts, whatever it carries
           if (ty === ZONE.geyser && isEarthGeyser(w, k) && !this.drawEarth) break;   // earth-ground.ts
           // the fuse: the disc fills toward its rim until it goes off
           const f = 1 - z.timer[k] / Math.max(1, T(SHAPES.delayedBlast)), Q = ty === ZONE.geyser ? palOf(has(z.els, k, EL.water) ? EL.water : EL.earth) : P;

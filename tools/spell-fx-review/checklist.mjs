@@ -69,7 +69,7 @@ function status(r) {
     if (form === 'lightning') return ['other', 'lightning.ts draws every discharge as the plain Lightning discharge; the carried element doesn’t show (from the code, to confirm in the lab)'];
   }
   if (cast === 'place') {
-    if (form === 'ice') return ['built', 'the field with Rain over it (Water), Freezing fog (Cold), small Arcane shockwaves or Lightning crackles popping over it and on each stab (caltrops-extra.ts), draft 2026-12-04'];
+    if (form === 'ice') return ['built', 'the field with real Rain over it (Water), real Freezing fog (Cold) (effects.ts), small Arcane shockwaves or Lightning crackles popping over it and on each stab (caltrops-extra.ts), draft 2026-12-04'];
     if (form === 'lightning') return ['kept', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on the strike’s own bolt (lightning.ts strikeStrands), kept 2026-12-03`];
     if (form === 'earth') return ['kept', look === 'ice' ? 'Earth’s bulge, then Ice’s spikes bursting up out of the patch (geyser.ts), kept 2026-12-03'
       : look === 'arcane' ? 'Earth’s bulge carrying Arcane’s sigil on the same fuse, then both go off on one tick (geyser.ts), kept 2026-12-03'

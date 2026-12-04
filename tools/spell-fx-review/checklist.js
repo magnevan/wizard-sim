@@ -124,7 +124,7 @@ window.CHECKLIST = [
    },
    {
     "title": "Ice leads, extras on top (1)",
-    "html": "<p><span class=\"ck ck-built\">Built, waiting</span> 1</p><table class=\"cl\"><thead><tr><th>Spell (runes, e.g.)</th><th>Draws today</th><th>Extras it can also carry</th></tr></thead><tbody><tr><td><strong>Caltrops</strong><br><small>Water + Ice</small></td><td><span class=\"ck ck-built\">Built, waiting</span><br><small>the field with Rain over it (Water), Freezing fog (Cold), small Arcane shockwaves or Lightning crackles popping over it and on each stab (caltrops-extra.ts), draft 2026-12-04</small></td><td><small>Water · Cold · Lightning · Arcane · Arcane + Water · Cold + Lightning · Arcane + Cold · Arcane + Lightning · Arcane + Cold + Lightning</small></td></tr></tbody></table>"
+    "html": "<p><span class=\"ck ck-built\">Built, waiting</span> 1</p><table class=\"cl\"><thead><tr><th>Spell (runes, e.g.)</th><th>Draws today</th><th>Extras it can also carry</th></tr></thead><tbody><tr><td><strong>Caltrops</strong><br><small>Water + Ice</small></td><td><span class=\"ck ck-built\">Built, waiting</span><br><small>the field with real Rain over it (Water), real Freezing fog (Cold) (effects.ts), small Arcane shockwaves or Lightning crackles popping over it and on each stab (caltrops-extra.ts), draft 2026-12-04</small></td><td><small>Water · Cold · Lightning · Arcane · Arcane + Water · Cold + Lightning · Arcane + Cold · Arcane + Lightning · Arcane + Cold + Lightning</small></td></tr></tbody></table>"
    },
    {
     "title": "Steam (Fire + Water) (1)",

@@ -28,6 +28,7 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-04 · [Caltrops with extra Water or Cold also place real Rain or Freezing fog over the field](design/2026-12-04-caltrops-rain-fog.md)
 - 2026-12-03 · [No rock pierces: even a full charge stops on the first body](design/2026-12-03-carried-rocks-stop.md)
 - 2026-12-03 · [A coat obeys the queue's cancels](design/2026-12-03-coats-cancel.md)
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)

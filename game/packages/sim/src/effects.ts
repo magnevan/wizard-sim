@@ -281,6 +281,21 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // Ice is caltrops: a trap of spikes, with no hit when it lands
       if (spec.form === EL.ice) {
         spawnZone(w, ZONE.caltrops, src, p, tx, ty, r, T(SHAPES.caltropLife * longer), 0);
+        // extra Water and Cold also place their own Place over the field, as if cast alone with those runes: Rain, Freezing fog
+        // why: design/2026-12-04-caltrops-rain-fog
+        const only = (el: number, n: number): Payload => {
+          const c = new Uint8Array(N_EL); c[el - 1] = n;
+          return { counts: c, at: 0, heal: false, scald: false, freeze: false, mod: spec.mod, look: el, formN: n };
+        };
+        const nw = spec.counts[EL.water - 1], nc = spec.counts[EL.cold - 1];
+        if (nw) spawnZone(w, ZONE.rain, src, only(EL.water, nw), tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (nw - 1)) * lingerLife(w, src)), 0);
+        if (nc) {
+          spawnZone(w, ZONE.frost, src, only(EL.cold, nc), tx, ty, r, T(SHAPES.patchLife * (1 + SHAPES.lingerPerRune * (nc - 1)) * lingerLife(w, src)), 0);
+          for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
+            const c = gx * gx + gy * gy <= r * r ? cellAt(w, tx + gx, ty + gy) : -1;
+            if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, 1 + SHAPES.lingerPerRune * (nc - 1));
+          }
+        }
         burstEvent(w, src, tx, ty, r, spec.look);
         break;
       }

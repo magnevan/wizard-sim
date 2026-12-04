@@ -1881,7 +1881,7 @@ window.ROUNDS = [
       { id: 'cold', title: 'Cold', text: 'A pale frost glaze with white strokes, mist drifting at the rim while charging.', vid: [['cb23-cold.mp4', 'Arcane + Cold, held 1.2 s']] },
       { id: 'water', title: 'Water', text: 'A dark wet-stone bed, churning teal foam rings, its haze while charging.', vid: [['cb23-water.mp4', 'Arcane + Water, held 1.2 s']] },
       { id: 'steam', title: 'Steam', text: 'A soft mauve bed, a cloud rim drifting while charging, pale pink strokes.', vid: [['cb23-steam.mp4', 'Arcane + Water + Fire, held 1.2 s']] },
-      { id: 'lightning', title: 'Lightning', text: 'A violet bed, branching bolts with white-hot cores, flickering.', vid: [['cb23-lightning.mp4', 'Arcane + Lightning, held 1.2 s']] },
+      { id: 'lightning', title: 'Lightning', text: 'A plasma globe, drawn live (the painted bolts jittered and were far too thick): thin strands from a glowing core to the rim, curling slowly, coming and going, blooming where they touch the rim, over a dark violet bed. Kept in the chat (“yeah, this works”).', vid: [['cb23-lightning.mp4', 'Arcane + Lightning, held 1.2 s']] },
     ],
     general: 'Anything else about the glyph circles',
   },

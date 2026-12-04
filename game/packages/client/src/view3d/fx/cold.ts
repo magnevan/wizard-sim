@@ -45,7 +45,7 @@ export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.shape === 'nova' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
 /** Is this spell Freezing fog (Cold's Place)? zone-fog.ts draws it; the stand-ins skip its landing ring. */
 export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.cast === 'place' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
+  !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
 /** Is this imbue event (a `move` with text 'imbue') a pure Frost burst? Its element mask holds Cold alone. */
 export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.cold;
 

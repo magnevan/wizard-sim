@@ -74,6 +74,8 @@ function status(r) {
     if (form === 'earth') return ['kept', look === 'ice' ? 'Earth’s bulge, then Ice’s spikes bursting up out of the patch (geyser.ts), kept 2026-12-03'
       : look === 'arcane' ? 'Earth’s bulge carrying Arcane’s sigil on the same fuse, then both go off on one tick (geyser.ts), kept 2026-12-03'
       : 'Earth’s bulge, then the element’s own ring bursting out of the patch (geyser.ts), kept 2026-12-03'];
+    if (form === 'arcane') return ['built', look === 'lightning' ? 'Arcane’s sigil over the fuse, then its wave and strands of lightning crawling out over the floor in jerks (lightning.ts groundCrawl), draft 2026-12-04'
+      : 'Arcane’s sigil over the fuse, then its wave and the element’s own ring bursting out together (geyser.ts), draft 2026-12-04'];
     if (look === 'cold') return ['other', 'drawn as Freezing fog: cold.ts claims every Place with Cold’s look, whatever its shape'];
     if (look === 'water') return ['check', 'a Water Place may be claimed by water.ts’s Rain or fall to the stand-ins: confirm in the lab'];
     return ['standin', form === 'earth' ? 'earth-ground.ts claims only a geyser of Earth alone' : 'Arcane’s blast is claimed only in Arcane’s own look'];
@@ -117,9 +119,9 @@ const overview = {
 <li><strong>Life leading with others.</strong> The order’s phase 2 never names them: the lent shapes (Healing spray, Cooling spray, Chain heal, Healing shards, Heal-stone, Rescue spray, the Healing tremor) and the Healing ring, spring and palm carrying an extra. All ${all.filter((r) => r.form === 'life').length} are stand-ins.</li>
 <li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); Kept 2026-12-03: each element’s own Self at once; with Life in it, Heal alone (the sim makes it a heal, the others only ward you); Fire with Water stays Scald.</li>
 <li><strong>Bursts with extras.</strong> Every burst effect claims only its element alone, so any extra turns the whole burst back into a stand-in (an Arcane burst with Fire in it loses its look).</li>
-<li><strong>Places borrowing the wrong effect.</strong> The Frost blast and Frost geyser draw as Freezing fog (the Fire and Frost strikes kept 2026-12-03), and the discharges carrying Fire or Cold as the plain Lightning discharge.</li>
+<li><strong>Places borrowing the wrong effect.</strong> Fixed for the strikes, geysers and blasts (2026-12-03 and 12-04); left: the discharges carrying Fire or Cold as the plain Lightning discharge.</li>
 <li><strong>The lesser extra.</strong> With three elements, how the smaller extra shows is settled only for beams (the filaments rule). Missiles with a second extra (a Fireball with Arcane), the Shard stream with two extras, and every ring, Place and burst are untouched.</li>
-<li><strong>Steam through a carrier.</strong> The Steam quake, Steam blast and Steam geyser are stand-ins; the Steam nova draws as Steam’s own ring.</li>
+<li><strong>Steam through a carrier.</strong> The Steam quake is a stand-in (the Steam geyser and blast burst with Steam’s ring); the Steam nova draws as Steam’s own ring.</li>
 <li><strong>Not on this list:</strong> two statuses on one body at once (wet and shocked, burning and bruised), and Shield and Sigil with elements (phase 3).</li></ol>` },
     { title: 'Waiting on you', html: '<p>Once you’ve looked for gaps: how much should the carrier show on rings and Places? A Fire nova draws today exactly as the plain Fire ring. My recommendation: keep the carried element’s ring and lend one part of the carrier (Arcane’s discrete shockwave, Earth’s heave and cracks, Lightning’s forks), as Arcane’s pulses did on the beams.</p>' },
   ],

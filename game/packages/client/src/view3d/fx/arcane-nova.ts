@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
+import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
@@ -410,6 +411,7 @@ export class ArcaneNovas {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isArcaneNova, lifeOf);
   private bursts: Wave[] = [];
+  private readonly blasts = new GeyserWatch();
   private slots: Slot[] = [];
   /** Each nova's caster's facing when it went off (by its record's tick and caster), for the hand and the gauge. */
   private faces = new Map<string, number>();
@@ -421,6 +423,7 @@ export class ArcaneNovas {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
+    const gone = this.blasts.afterStep(w);   // a blast carrying an element goes off in its extra's look (geyser.ts)
     for (const r of this.rings.recs) { const k = `${r.tick}:${r.who}`; if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2); }
     for (const e of w.events) {
       // the burst (Shift+LMB): cut to the aimed fan
@@ -430,7 +433,7 @@ export class ArcaneNovas {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: chargeOf() });
       }
       // a delayed blast going off: a whole one where it was placed
-      if (e.kind === 'burst' && e.look === EL.arcane && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
+      if (e.kind === 'burst' && (e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
       }
       // the self cast: D's dispel round the caster (the sim runs it as Attune)

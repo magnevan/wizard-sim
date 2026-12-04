@@ -51,7 +51,7 @@ export const isFirePatch = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.shape === 'patch' && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
 
 /** Is this imbue event (a `move` with text 'imbue') a pure Fire burst? Its element mask holds Fire alone. */
-export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.fire;
+export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.fire;
 
 /** Is this burst event a placed blast going off (away from its caster), not the caster's own ring? */
 export const isZoneBlast = (w: World, e: { who: number; x: number; y: number }): boolean =>

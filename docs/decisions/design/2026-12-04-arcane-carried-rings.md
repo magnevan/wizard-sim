@@ -14,7 +14,7 @@ topic: Spell grammar and elements
 - The nova is **centred on the caster** (the sheets drew it off to one side).
 - The burst (Shift+LMB aimed away) is **an arc of the same ring** in front of the caster, toward the cursor, never a whole circle set down somewhere else.
 
-**On the second sheets** (round `combo-22`; the user, 2026-12-04): "Looks good. There should also be a blast of the element, but the ring part looks good. I don't know if we have to generate new concepts for this, just base it on the existing elemental blast." So the nova is the glyph circle in the element's design plus the element's own built ring (or burst, for the arc) as the blast, scaled by charge; no new concepts for the blast.
+**On the second sheets** (round `combo-22`; the user, 2026-12-04): "Looks good. There should also be a blast of the element, but the ring part looks good. I don't know if we have to generate new concepts for this, just base it on the existing elemental blast." So the nova is the glyph circle in the element's design plus the element's own built ring (or burst, for the arc) as the blast, scaled by charge; no new concepts for the blast. Then: "lets tint the shell like you suggested, and stamp glyphs on the same frame": Arcane's afterimage rings in the element's colour, the element's blast as the front instead of Arcane's shell (a tinted shell stays behind the knob `3d.arcane.carried.shell`), and the glyph circle stamped on the release frame. Built as a first draft ([code record](../code/2026-12-04-arcane-carried-glyphs.md)).
 
 **Rejected.** Charge sliding the look from Arcane toward the element: the runes already chose the blend. The floor leak as a telegraph of the ring's full reach.
 

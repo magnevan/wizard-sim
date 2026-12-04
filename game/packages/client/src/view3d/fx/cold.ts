@@ -47,7 +47,7 @@ export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
 export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
 /** Is this imbue event (a `move` with text 'imbue') a pure Frost burst? Its element mask holds Cold alone. */
-export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.cold;
+export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.cold;
 
 /** How the front moves, in seconds and u. */
 export const COLD = {

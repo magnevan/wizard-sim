@@ -57,6 +57,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-04 · [Carried Arcane novas: the glyphs in arcane-nova.ts, the blast left to the element's own ring](code/2026-12-04-arcane-carried-glyphs.md)
 - 2026-12-04 · [Arcane blasts carrying an element: Arcane's sigil and wave, the element's own burst beside it](code/2026-12-04-blast-extras.md)
 - 2026-12-04 · [Caltrops carrying an element: Rain or fog stacked on the field, Arcane and Lightning as charged shards](code/2026-12-04-caltrops-extras.md)
 - 2026-12-03 · [The aim preview gets its own batch, with a faint pass through what covers it](code/2026-12-03-aim-preview-overlay.md)

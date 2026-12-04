@@ -21,7 +21,7 @@
  * kept per tick and cut back on a rewind, as cold.ts and fire-wave.ts.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -33,6 +33,7 @@ import { selfDraws } from './self-mix';
 import { isArcaneBurst, isArcaneNova, isZoneBlast } from './fire-wave';
 import { palOf } from './standins';
 import { optNum } from '../../dev-options';
+import { knobUniforms } from './knobs3d';
 
 /** The release: seconds the shock is thrown out for (it's gone by then); the shell's height. */
 const ARC = { burst: 0.5, shellH: 0.75, shellPerRune: 0.12 };
@@ -43,7 +44,9 @@ const HAND = { forward: 0.45, height: 1.35 };
 /** The lab's preview of D's charge (seconds held after the sim's cast, and how full). */
 const holdS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));
 const chargeOf = (): number => Math.max(0.05, Math.min(1, optNum('archarge', 1)));
-const lifeOf = (): number => Math.max(ARC.burst + 0.4 + holdS(), DISPEL.life);
+const lifeOf = (): number => Math.max(ARC.burst + 0.4 + holdS(), DISPEL.life, GLYPH.hold + GLYPH.burn + holdS());
+/** Arcane's own colours for the bits in the air (a carried nova swaps in its element's). */
+const MAGENTA: [number, number, number] = [0.95, 0.08, 0.85], MAG_HOT: [number, number, number] = [1.9, 1.2, 2.0];
 const easeOut = (q: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, q)), 3);
 
 /** The fan mask (cold.ts's): uHalf over 3.1 is a whole ring. */
@@ -59,6 +62,7 @@ float fanK(float th) {
 /** The magic circle on the floor, or (uGauge) the caster's charge gauge. */
 const CIRCLE = /* glsl */ `
 uniform vec2 uC; uniform float uR, uPrev, uPrev2, uFlash, uFade, uClock, uSpin, uCore, uGauge, uFill, uShock;
+uniform vec3 uTint; uniform float uTintK;
 ${FAN}
 float band(float x, float c, float w) { return 1.0 - smoothstep(w * 0.5, w * 0.5 + 0.04, abs(x - c)); }
 vec4 decal(vec3 wp) {
@@ -94,13 +98,115 @@ vec4 decal(vec3 wp) {
   float sig = min(outer + glyph * 0.9 + ring2 + ring3 * 0.8 + spokes * 0.7, 1.0) * uFade;
   // covering, saturated magenta (light added over the pale stone washed it to pale pink), white-pink at the flash
   vec3 c = mix(vec3(0.95, 0.06, 0.85), vec3(1.9, 1.2, 2.0), max(uFlash, core) * 0.7) * (1.0 + 0.6 * uFlash);
+  // a nova carrying an element: its afterimages and pop in the element's colour
+  c = mix(c, uTint * (1.0 + 0.6 * uFlash) + vec3(0.4) * max(uFlash, core), uTintK);
   float a = min(0.95, sig * 0.9 + glowO * (0.12 + 0.3 * uFlash) * uFade + ghost + core) * fan;
   return vec4(c * a, a);
 }`;
 
+/**
+ * The glyph circle of a nova carrying an element, stamped on the floor at full size the frame it goes off: an outer ring,
+ * an inner glyph ring with the element's own signs at four nodes and small magenta diamonds between them, spokes, all
+ * drawn the element's way (uStyle 1 Fire, 2 Cold, 3 Water, 4 Steam, 5 Lightning). uBurn 0..1 is its burning out, each
+ * element's way: Fire chars to scorch, Cold rimes over, Water drains dark, Steam softens, Lightning flickers off.
+ */
+const GLYPHS = /* glsl */ `
+uniform vec2 uC; uniform float uR, uFade, uFlash, uSpin, uStyle, uBurn, uClock, uL;
+uniform vec3 uCol, uHot;
+${FAN}
+float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gn(float x) { float i = floor(x), f = fract(x); return mix(gh(vec2(i, 3.1)), gh(vec2(i + 1.0, 3.1)), f * f * (3.0 - 2.0 * f)); }
+float ln(float x, float w) { return 1.0 - smoothstep(w * 0.5, w * 0.5 + 0.035, abs(x)); }
+// the element's sign at a node, in the node's frame: q.x outward, q.y along the ring, both about -1..1
+float sign_(vec2 q, float st) {
+  float d = abs(q.x) + abs(q.y);
+  float frame = ln(d - 0.95, 0.14);
+  if (st < 1.5) {   // Fire: a flame, its tip outward, in a diamond frame
+    float t = q.x * 1.25 + 0.15, wdt = 0.5 * sqrt(max(0.0, 1.0 - t * t)) * (1.0 - 0.55 * clamp(t * 0.5 + 0.5, 0.0, 1.0));
+    float fl = 1.0 - smoothstep(wdt - 0.06, wdt, abs(q.y + 0.12 * sin(t * 3.0)));
+    return max(fl * step(-0.85, t) * step(t, 0.95), frame);
+  }
+  if (st < 2.5) {   // Cold: a small six-armed flake
+    float a = atan(q.y, q.x), r = length(q), arm = abs(sin(a * 3.0)) * r;
+    return (1.0 - smoothstep(0.05, 0.11, arm)) * step(r, 0.85) + ln(r - 0.18, 0.1) * 0.6;
+  }
+  if (st < 3.5) {   // Water: a foam crescent opening outward
+    float c = 1.0 - smoothstep(0.6, 0.7, length(q)), cut = 1.0 - smoothstep(0.5, 0.6, length(q - vec2(0.32, 0.0)));
+    return c * (1.0 - cut);
+  }
+  if (st < 4.5) {   // Steam: an S-curl of vapour
+    vec2 a = q - vec2(0.0, 0.3), b = q + vec2(0.0, 0.3);
+    return max(ln(length(a) - 0.32, 0.13) * step(0.0, q.x), ln(length(b) - 0.32, 0.13) * step(q.x, 0.0));
+  }
+  // Lightning: a forked bolt, outward, in a diamond frame
+  float z = q.y - 0.25 * (abs(fract(q.x * 1.5 + 0.25) * 2.0 - 1.0) - 0.5);
+  float bolt = ln(z, 0.16) * step(abs(q.x), 0.85);
+  return max(bolt, frame * 0.8);
+}
+vec4 decal(vec3 wp) {
+  vec2 d = wp.xz - uC; float rr = length(d), th = atan(d.y, d.x), R = max(uR, 0.05);
+  if (uFade <= 0.0 || rr > R + 0.5) return vec4(0.0);
+  float fan = fanK(th);
+  if (fan <= 0.0) return vec4(0.0);
+  float st = uStyle, wob = 0.0;
+  if (st > 2.5 && st < 3.5) wob = 0.04 * sin(th * 9.0 + uClock * 4.0);            // Water's lines run like water
+  if (st > 4.5) wob = 0.06 * (gn(th * 14.0 + floor(uClock * 18.0) * 7.0) - 0.5) * R * 0.3;   // Lightning's crackle
+  float rw = rr + wob;
+  float outer = ln(rw - R, 0.12), ring2 = ln(rw - R * 0.68, 0.06) * 0.8, inner = ln(rw - R * 0.3, 0.06) * 0.7;
+  // eight spokes from the inner ring to the glyph ring; Cold grows them into a snowflake, Lightning forks them
+  float ang = th - uSpin * 0.2, sec = 6.2831853 / 8.0, k = floor(ang / sec + 0.5), da = ang - k * sec;
+  float u = rr, v = sin(da) * rr;
+  if (st > 4.5) v += 0.12 * (gn(u * 5.0 + k * 9.0 + floor(uClock * 18.0)) - 0.5);
+  float spoke = ln(v, 0.07) * step(R * 0.3, u) * step(u, R * 0.68);
+  if (st > 1.5 && st < 2.5) {
+    float s = 0.22 * R, f = fract(u / s) * s, br = ln(abs(v) - f * 0.9, 0.05) * step(R * 0.3, u) * step(u, R * 0.98) * step(abs(v), s * 0.9);
+    spoke = max(spoke * 1.0, br) + ln(v, 0.07) * step(R * 0.68, u) * step(u, R);
+  }
+  // the nodes on the glyph ring: the element's sign at the four quarters, a magenta diamond at the four between
+  float g = 0.2 * R, nk = floor(ang / (sec) + 0.5), na = nk * sec, isSign = 1.0 - mod(nk, 2.0);
+  vec2 nd = vec2(cos(na + uSpin * 0.2), sin(na + uSpin * 0.2));
+  vec2 lp = d - nd * R * 0.84, q = vec2(dot(lp, nd), dot(lp, vec2(-nd.y, nd.x))) / g;
+  float node = sign_(q * (1.0 + 0.4 * (1.0 - isSign)), st) * isSign;
+  float dia = (1.0 - smoothstep(0.32, 0.42, abs(q.x) + abs(q.y))) * (1.0 - isSign);
+  float lines = min(1.0, outer + ring2 + inner + spoke * 0.85);
+  float sig = max(lines, node);
+  // burning out: Fire chars, Cold whitens to rime, Water darkens and drains, Steam softens, Lightning flickers
+  float b = uBurn, keep = 1.0 - b;
+  vec3 col = mix(uCol, uHot, 0.1 + 0.5 * uFlash);
+  vec3 cOut = st < 1.5 ? vec3(0.06, 0.04, 0.03) : st < 2.5 ? vec3(1.5, 1.7, 1.8) : st < 3.5 ? vec3(0.08, 0.12, 0.13) : st < 4.5 ? vec3(1.3) : uCol;
+  col = mix(col, cOut, smoothstep(0.0, 0.6, b));
+  float flick = st > 4.5 ? step(0.35 * b, gh(vec2(floor(uClock * 24.0), k))) : 1.0;
+  float soft = st > 3.5 && st < 4.5 ? 1.0 - 0.6 * b : 1.0;
+  float bright = (0.7 + 0.35 * uL) * (1.0 + 0.4 * uFlash);
+  float aSig = sig * soft * flick;
+  float aDia = dia * keep;
+  float a = min(0.95, aSig * (st < 1.5 ? mix(0.95, 0.6, b) : 0.9) * (st < 1.5 ? 1.0 : keep) * uFade + aDia * 0.95 * uFade) * fan;
+  if (a <= 0.0) return vec4(0.0);
+  vec3 c = col * (st > 2.5 && st < 3.5 || st < 1.5 && b > 0.5 ? 1.0 : bright);
+  vec3 mag = vec3(0.95, 0.06, 0.85) * (1.0 + 1.2 * uFlash);
+  c = mix(c, mag, aDia / max(a, 1e-3));
+  // Fire's scorch is dark stone (not light added); everything else glows
+  return st < 1.5 && b > 0.5 ? vec4(c * a * 0.3, a) : vec4(c * a, a);
+}`;
+
+/**
+ * Each element a carried nova shows: its glyph style, its colour and its hot colour (the afterimages, runes, sparks,
+ * light). Kept at or under about 1: the tone mapping bleaches brighter colours to white on the pale floor.
+ */
+const CARRIED: Record<Carried, { style: number; col: [number, number, number]; hot: [number, number, number]; light: number }> = {
+  fire: { style: 1, col: [0.95, 0.16, 0.02], hot: [1.2, 0.55, 0.08], light: 0xff8030 },
+  cold: { style: 2, col: [0.45, 0.75, 1.1], hot: [0.95, 1.15, 1.3], light: 0x9fd8ff },
+  water: { style: 3, col: [0.18, 0.52, 0.68], hot: [0.85, 1.0, 1.05], light: 0x70c8e0 },
+  steam: { style: 4, col: [0.95, 0.92, 0.88], hot: [1.15, 1.08, 1.0], light: 0xfff0e0 },
+  lightning: { style: 5, col: [0.6, 0.45, 1.15], hot: [1.15, 1.1, 1.35], light: 0xc8b8ff },
+};
+/** The glyph circle's size against the nova's reach, and when it burns out (s after the release). */
+const GLYPH = { r: 0.95, hold: 0.4, burn: 0.8 };
+
 /** The shell: a translucent wall, a crisp bright rim on top, bands of light running up it; uLift raises it off the floor. */
 const SHELL = /* glsl */ `
-uniform float uFade, uClock, uGrow, uLift, uBand, uBody;
+uniform float uFade, uClock, uGrow, uLift, uBand, uBody, uTintK;
+uniform vec3 uTint, uTintHot;
 ${FAN}
 vec4 look(vec2 p) {
   float H = max((uHeight / (1.0 + uLift)) * uGrow, 1e-3), y = (p.y - uLift * H) / H;
@@ -111,7 +217,7 @@ vec4 look(vec2 p) {
   float body = (0.22 + 0.25 * (1.0 - y)) * uBody;
   float foot = uLift > 0.0 ? smoothstep(0.0, 0.35, y) : smoothstep(0.0, 0.05, y);
   float a = (body + bands * 0.35 + rim * 0.9) * uFade * fan * foot;
-  vec3 c = mix(vec3(0.85, 0.08, 0.8), vec3(1.8, 1.0, 1.9), rim);
+  vec3 c = mix(mix(vec3(0.85, 0.08, 0.8), vec3(1.8, 1.0, 1.9), rim), mix(uTint, uTintHot, rim), uTintK);
   return vec4(c * a, min(a, 0.95));
 }`;
 
@@ -238,9 +344,10 @@ Particle emitParticle(float k, float back) {
 }`;
 
 const LOOK = /* glsl */ `
+uniform vec3 uMag, uHot;
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float kind = col.x, s = col.w;
-  vec3 mag = vec3(0.95, 0.08, 0.85), hot = vec3(1.9, 1.2, 2.0);
+  vec3 mag = uMag, hot = uHot;
   if (kind < 0.5) {
     // a rune: a crisp diamond, white-pink at the middle
     float d = abs(uv.x) + abs(uv.y), fill = 1.0 - smoothstep(0.78, 0.95, d), c = 1.0 - smoothstep(0.0, 0.5, d);
@@ -272,32 +379,84 @@ interface Wave {
   dispel?: boolean; hold?: number; charge?: number;
   /** The dispel: the colour of the magic the caster held when it went off, or null if they held none. */
   shed?: [number, number, number] | null;
+  /** A nova or burst carrying an element: which (its glyph circle, its colours); the element's own ring or burst is the blast. */
+  carried?: Carried;
 }
+
+type Carried = 'fire' | 'cold' | 'water' | 'steam' | 'lightning';
+
+/** The element a spell's Arcane carries, if it is an Arcane nova carrying one (Steam: Fire and Water together). */
+function carriedOf(counts: ArrayLike<number>): Carried | null {
+  const n = (e: number): number => counts[e - 1] ?? 0;
+  if (!n(EL.arcane)) return null;
+  if (n(EL.fire) && n(EL.water)) return 'steam';
+  return n(EL.fire) ? 'fire' : n(EL.cold) ? 'cold' : n(EL.water) ? 'water' : n(EL.lightning) ? 'lightning' : null;
+}
+/** Is this an Arcane ring carrying an element (the Fire, Frost, Water, Steam or Lightning nova)? why: code/2026-12-04-arcane-carried-glyphs */
+export const isArcaneCarried = (s: SpellSpec | null | undefined): boolean =>
+  !!s && (s.shape === 'nova' || s.shape === 'discharge') && !s.heal && !s.freeze && carriedOf(s.counts) !== null && (s.look || s.form) !== EL.arcane;
+/** The burst's element mask as counts. */
+const maskCounts = (els: number): number[] => Array.from({ length: N_EL }, (_, i) => (els >> (i + 1)) & 1);
+
+const K = knobUniforms('3d.arcane.carried', {
+  uKShell: [0, { min: 0, max: 1, step: 1, help: 'a nova carrying an element: 1 also throws Arcane\'s shell, in the element\'s colour (0: the element\'s own blast is the front)' }],
+  uKGlyph: [1, { min: 0, max: 2, help: 'how bright the glyph circle is' }],
+});
 
 class Slot {
   readonly group = new THREE.Group();
   readonly circle: GroundDecal;
+  readonly glyphs: GroundDecal;
   readonly shell: NovaRing;
   readonly parts: ParticleBatch;
   readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
   readonly D = {
     uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uPrev: { value: 0 }, uPrev2: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 0 },
     uClock: { value: 0 }, uSpin: { value: 0 }, uCore: { value: 0 }, uGauge: { value: 0 }, uFill: { value: 0 }, uShock: { value: 0 }, ...this.F,
+    uTint: { value: new THREE.Vector3() }, uTintK: { value: 0 },
   };
-  readonly S = { uFade: { value: 0 }, uClock: { value: 0 }, uGrow: { value: 0 }, uLift: { value: 0 }, uBand: { value: 2.5 }, uBody: { value: 1 }, ...this.F };
+  readonly G = {
+    uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uSpin: { value: 0 }, uStyle: { value: 1 }, uBurn: { value: 0 },
+    uClock: { value: 0 }, uL: { value: 1 }, uCol: { value: new THREE.Vector3() }, uHot: { value: new THREE.Vector3() }, ...this.F,
+  };
+  readonly S = {
+    uFade: { value: 0 }, uClock: { value: 0 }, uGrow: { value: 0 }, uLift: { value: 0 }, uBand: { value: 2.5 }, uBody: { value: 1 }, ...this.F,
+    uTint: { value: new THREE.Vector3() }, uTintHot: { value: new THREE.Vector3() }, uTintK: { value: 0 },
+  };
   readonly P = {
     uMode: { value: 0 }, uAge: { value: 0 }, uHold: { value: 1 }, uL: { value: 1 }, uOut: { value: 1 }, uSpin: { value: 0 }, uShed: { value: 0 },
     uC: { value: new THREE.Vector3() }, uHand: { value: new THREE.Vector3() }, uShedCol: { value: new THREE.Vector3(1, 1, 1) }, ...this.F,
+    uMag: { value: new THREE.Vector3(...MAGENTA) }, uHot: { value: new THREE.Vector3(...MAG_HOT) },
   };
   private covered = '';
 
   constructor(seed: number) {
     this.circle = new GroundDecal({ look: CIRCLE, uniforms: this.D, order: -1, step: 0.2 });
+    this.glyphs = new GroundDecal({ look: GLYPHS, uniforms: this.G, order: -1, step: 0.15 });
+    this.glyphs.mesh.name = 'arcnova.glyphs';
     this.shell = new NovaRing({ look: SHELL, uniforms: this.S, columns: 256, soft: 0.1, order: 2 });
     this.parts = new ParticleBatch({ motion: MOTION, look: LOOK, cap: N_PARTS, uniforms: this.P, order: 5, soft: 0.15 });
     this.parts.u.uSeed.value = seed; this.parts.count = N_PARTS;
     this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';   // ?fxoff= (view3d/fx-off.ts)
-    this.group.add(this.circle.mesh, this.shell.mesh, this.parts.mesh);
+    this.group.add(this.circle.mesh, this.glyphs.mesh, this.shell.mesh, this.parts.mesh);
+  }
+
+  /** Colour the wave's afterimages, shell and bits in the element it carries (or Arcane's own). */
+  private tint(c: Carried | undefined): void {
+    const p = c ? CARRIED[c] : null;
+    this.D.uTintK.value = p ? 1 : 0; this.S.uTintK.value = p ? 1 : 0;
+    if (p) { this.D.uTint.value.set(...p.col); this.S.uTint.value.set(...p.col); this.S.uTintHot.value.set(...p.hot); }
+    this.P.uMag.value.set(...(p ? p.col : MAGENTA)); this.P.uHot.value.set(...(p ? p.hot : MAG_HOT));
+  }
+
+  /** The glyph circle of a carried nova: at `R`, `L` full, `flash` 0..1, burning out by `burn` 0..1; hidden at 0 fade. */
+  private setGlyphs(c: Carried | undefined, cx: number, cy: number, R: number, fade: number, flash: number, burn: number, L: number, age: number): void {
+    this.glyphs.mesh.visible = !!c && fade > 0;
+    if (!c) return;
+    const p = CARRIED[c], G = this.G;
+    G.uC.value.set(cx, cy); G.uR.value = R; G.uFade.value = fade * K.k.uKGlyph.v; G.uFlash.value = flash; G.uBurn.value = burn; G.uL.value = L;
+    G.uStyle.value = p.style; G.uClock.value = age; G.uSpin.value = age * 0.6;
+    G.uCol.value.set(...p.col); G.uHot.value.set(...p.hot);
   }
 
   /**
@@ -306,7 +465,8 @@ class Slot {
    */
   draw(w: Wave, age: number, heightAt: (x: number, y: number) => number, hand: [number, number, number] | null, mine: boolean): number {
     this.cover(w.rec, heightAt);
-    if (w.dispel) return this.drawDispel(w, age, heightAt);
+    this.tint(w.carried);
+    if (w.dispel) { this.glyphs.mesh.visible = false; return this.drawDispel(w, age, heightAt); }
     const hold = w.hold ?? 0, ch = w.charge ?? 1;
     if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
     age -= hold;
@@ -330,18 +490,26 @@ class Slot {
     this.S.uFade.value = shock * 0.9; this.S.uClock.value = age; this.S.uGrow.value = 1;
     this.S.uLift.value = 0; this.S.uBand.value = 6; this.S.uBody.value = 0.8;
     const H = (ARC.shellH + ARC.shellPerRune * (n - 1)) * Math.max(0.2, 1 - 0.8 * q);
-    this.shell.mesh.visible = shock > 0 && R > RING.r0;
+    // a nova carrying an element: its glyph circle stamped at full size this frame, the element's own blast its front
+    // (Arcane's sigil and shell give way to it; the shell comes back, tinted, at 3d.arcane.carried.shell 1)
+    const car = w.carried;
+    if (car) {
+      this.D.uFade.value = 0;
+      const burn = Math.min(1, Math.max(0, (age - GLYPH.hold) / GLYPH.burn));
+      this.setGlyphs(car, cx, cy, rr * GLYPH.r, burn < 1 ? 1 : 0, Math.max(0, 1 - age / 0.15), burn, L, age);
+    } else this.glyphs.mesh.visible = false;
+    this.shell.mesh.visible = shock > 0 && R > RING.r0 && (!car || K.k.uKShell.v > 0.5);
     if (this.shell.mesh.visible) this.shell.place(cx, cy, R, H, 0.25 * q, heightAt);
     this.parts.mesh.visible = age < 0.65;
     this.setParts(2, age, cx, cy, heightAt, rr, L, 1, 0, hand);
-    this.group.visible = fade > 0 || age < 0.65;
+    this.group.visible = fade > 0 || age < 0.65 || this.glyphs.mesh.visible;
     return Math.max(0, 1 - age / 0.4) * (1.2 + 1.2 * L);
   }
 
   /** The decal covers the floor round the wave's spot once per wave (the release's full reach). */
   private cover(r: RingRec, heightAt: (x: number, y: number) => number): void {
     const key = `${r.tick}:${r.who}:${r.x}`;
-    if (this.covered !== key) { this.covered = key; this.circle.heightAt = heightAt; const p = r.r + 1; this.circle.cover({ x0: r.x - p, z0: r.y - p, x1: r.x + p, z1: r.y + p }); }
+    if (this.covered !== key) { this.covered = key; this.circle.heightAt = heightAt; const p = r.r + 1, box = { x0: r.x - p, z0: r.y - p, x1: r.x + p, z1: r.y + p }; this.circle.cover(box); this.glyphs.heightAt = heightAt; this.glyphs.cover(box); }
   }
 
   /** Fill the particle batch's uniforms for mode `mode` (see MOTION). */
@@ -366,6 +534,8 @@ class Slot {
     this.D.uC.value.set(cx, cy); this.D.uR.value = 1.0; this.D.uPrev.value = 0; this.D.uPrev2.value = 0; this.D.uShock.value = 0; this.D.uFade.value = Math.min(1, age / 0.08);
     this.D.uGauge.value = 1; this.D.uFill.value = L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
     this.shell.mesh.visible = false;
+    // a nova carrying an element: its glyph circle forming small and dim at the feet, brighter as the charge fills
+    this.setGlyphs(w.carried, cx, cy, 1.3 + 0.9 * L, (0.25 + 0.55 * L) * Math.min(1, age / 0.15), 0, 0, L, age);
     // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s
     const spin = 2 * age + (3.5 * ch * age * age) / hold;
     this.parts.mesh.visible = true;
@@ -395,7 +565,7 @@ class Slot {
   }
 
   hide(): void { this.group.visible = false; }
-  dispose(): void { this.circle.dispose(); this.shell.dispose(); this.parts.dispose(); }
+  dispose(): void { this.circle.dispose(); this.glyphs.dispose(); this.shell.dispose(); this.parts.dispose(); }
 }
 
 /** The colour of the magic seat `i` holds (its ward's lead element, else its aura's), or null if it holds none. */
@@ -411,6 +581,10 @@ function heldColour(w: World, i: number): [number, number, number] | null {
 export class ArcaneNovas {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isArcaneNova, lifeOf);
+  /** Arcane novas carrying an element (the element's own ring draws the blast; this the glyphs, afterimages and charge). */
+  private readonly carriedRings = new RingTracker(isArcaneCarried, lifeOf);
+  /** What each carried nova carries, by its record's tick and caster. */
+  private carries = new Map<string, Carried>();
   private bursts: Wave[] = [];
   private readonly blasts = new GeyserWatch();
   private slots: Slot[] = [];
@@ -423,6 +597,14 @@ export class ArcaneNovas {
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
+    this.carriedRings.afterStep(w);
+    for (const r of this.carriedRings.recs) {
+      const k = `${r.tick}:${r.who}`;
+      if (this.carries.has(k)) continue;
+      const c = carriedOf(specOf(w, r.who)?.counts ?? []);
+      if (c) this.carries.set(k, c);
+      if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2);
+    }
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     const gone = this.blasts.afterStep(w);   // a blast carrying an element goes off in its extra's look (geyser.ts)
     // Caltrops carrying Arcane: a small shockwave where a body is stabbed, none on their own (caltrops-extra.ts)
@@ -438,6 +620,14 @@ export class ArcaneNovas {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: chargeOf() });
       }
+      // a burst carrying an element: its glyphs as an arc of the ring (the element's own burst is the blast)
+      if (e.kind === 'move' && e.text === 'imbue' && e.els && !isArcaneBurst(e) && e.who >= 0 && e.who < MAX_SEATS) {
+        const car = carriedOf(maskCounts(e.els));
+        if (car && !has(e.x, e.y, e.who)) {
+          const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
+          this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: chargeOf(), carried: car });
+        }
+      }
       // a delayed blast going off: a whole one where it was placed
       if (e.kind === 'burst' && (e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
@@ -451,10 +641,12 @@ export class ArcaneNovas {
       }
     }
     this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
-    for (const k of this.faces.keys()) if (!this.rings.recs.some((r) => `${r.tick}:${r.who}` === k)) this.faces.delete(k);
+    const liveKey = (k: string): boolean => this.rings.recs.some((r) => `${r.tick}:${r.who}` === k) || this.carriedRings.recs.some((r) => `${r.tick}:${r.who}` === k);
+    for (const k of this.faces.keys()) if (!liveKey(k)) this.faces.delete(k);
+    for (const k of this.carries.keys()) if (!liveKey(k)) this.carries.delete(k);
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.carriedRings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
 
   /**
    * Draw every live wave at time t (s, the sim clock). `localSeat` sees its own charge gauge; `castAt` (optional) is
@@ -462,6 +654,10 @@ export class ArcaneNovas {
    */
   update(t: number, lights: SpellLights | null, localSeat = -1, castAt?: (i: number) => [number, number, number] | null): void {
     const live: Wave[] = this.rings.live(t).map((rec) => ({ rec, face: this.faces.get(`${rec.tick}:${rec.who}`) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf() }));
+    for (const rec of this.carriedRings.live(t)) {
+      const k = `${rec.tick}:${rec.who}`, c = this.carries.get(k);
+      if (c) live.push({ rec, face: this.faces.get(k) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf(), carried: c });
+    }
     for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
     while (this.slots.length < live.length && this.slots.length < 8) this.slot();
     this.slots.forEach((s, i) => {
@@ -470,10 +666,10 @@ export class ArcaneNovas {
       const who = wv.rec.who, age = t - wv.rec.tick / 60;
       const hand = who >= 0 && castAt ? castAt(who) : null;
       const k = s.draw(wv, age, this.heightAt, hand, who >= 0 && who === localSeat);
-      if (lights && k > 0) { const [cx, cy] = wv.ring ? centerAt(wv.rec, age) : [wv.rec.x, wv.rec.y]; lights.add(cx, this.heightAt(cx, cy) + 0.6, cy, 0xe070ff, 2.5 * k, wv.rec.r + 2); }
+      if (lights && k > 0) { const [cx, cy] = wv.ring ? centerAt(wv.rec, age) : [wv.rec.x, wv.rec.y]; lights.add(cx, this.heightAt(cx, cy) + 0.6, cy, wv.carried ? CARRIED[wv.carried].light : 0xe070ff, 2.5 * k, wv.rec.r + 2); }
     });
   }
 
-  reset(): void { this.rings.reset(); this.bursts = []; this.faces.clear(); for (const s of this.slots) s.hide(); }
+  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts = []; this.faces.clear(); for (const s of this.slots) s.hide(); }
   dispose(): void { for (const s of this.slots) s.dispose(); }
 }

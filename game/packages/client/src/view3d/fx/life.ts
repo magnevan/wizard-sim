@@ -44,13 +44,16 @@ export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.te
 /** A self cast with Life in it: Heal, alone, whatever else it holds (self-mix.ts). The sim compiles Life alone without
  * the heal flag (form 0, look 0), so this reads the counts. */
 export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.life);
-/** A spring zone of Life alone (the Healing spring). */
-export const isLifeSpring = (w: World, k: number): boolean => {
-  const z = w.zones;
-  if (z.type[k] !== ZONE.spring) return false;
-  for (let e = 1; e <= N_EL; e++) if (e !== EL.life && z.els[k * N_EL + e - 1] > 0) return false;
-  return true;
+/** A spring zone with Life in it (the Healing spring, alone or carrying extras: their colours on some of its blades,
+ * flowers and motes, drawSprings). */
+export const isLifeSpring = (w: World, k: number): boolean => w.zones.type[k] === ZONE.spring && w.zones.els[k * N_EL + EL.life - 1] > 0;
+
+/** Each extra element's colour in the meadow (linear, glowing; after docs/systems/spell-look.md's palettes). */
+const EXTRA_COL: Partial<Record<number, [number, number, number]>> = {
+  [EL.fire]: [1.9, 0.32, 0.06], [EL.cold]: [0.75, 1.15, 1.6], [EL.arcane]: [1.5, 0.25, 1.3], [EL.earth]: [0.85, 0.55, 0.25],
+  [EL.water]: [0.25, 0.75, 1.4], [EL.lightning]: [1.0, 0.8, 1.7], [EL.ice]: [0.7, 1.35, 1.6],
 };
+const MAX_EXTRAS = 4;
 
 const KB = knobUniforms('3d.life.beam', {
   uKDensity: [1.6, { min: 0.2, max: 3, help: 'motes a second in the river (more with runes)' }],
@@ -417,8 +420,18 @@ class RingSlot {
 // ---- the spring ---------------------------------------------------------------------------------------------------
 
 const N_GRASS = 700, N_SPRING_MOTES = 60;
+/** The extras in the meadow: uShare of the blades, flowers and motes (the extras' runes over all the spring's runes)
+ * each take one extra's colour, chosen by its share of the extras' runes (uECum, cumulative). */
+const EXTRAS = /* glsl */ `
+uniform vec3 uEC[${MAX_EXTRAS}]; uniform vec4 uECum; uniform float uShare;
+vec4 extraOf(float k, float salt) {
+  if (rnd(k, salt) >= uShare) return vec4(0.0);
+  float q = rnd(k, salt + 1.0);
+  return vec4(q < uECum.x ? uEC[0] : q < uECum.y ? uEC[1] : q < uECum.z ? uEC[2] : uEC[3], 1.0);
+}`;
 const GRASS_MOTION = /* glsl */ `
 ${KS.glsl}
+${EXTRAS}
 uniform vec3 uC; uniform float uR, uGrow, uFade, uTime, uN;
 Particle emitParticle(float k, float back) {
   Particle o = P0();
@@ -436,6 +449,7 @@ Particle emitParticle(float k, float back) {
   o.aspect = flower ? 0.6 : 0.22 + 0.1 * rnd(k, 6.0);
   o.rot = (sin(uTime * 1.6 + o.pos.x * 1.3 + o.pos.z * 0.9) * 0.22 + (rnd(k, 7.0) - 0.5) * 0.3) * uKSway;
   o.col = vec4(flower ? 1.0 : 0.0, gk * uFade, rnd(k, 8.0), 0.0);
+  o.data = extraOf(k, 11.0);
   return o;
 }`;
 
@@ -448,20 +462,24 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
     vec2 q = vec2(uv.x, (uv.y - 0.78) * 3.2);
     float r = length(q), th = atan(q.y, q.x), pet = 0.55 + 0.45 * cos(th * 5.0);
     float head = 1.0 - smoothstep(0.45 * pet, 0.62 * pet + 0.12, r), stem = step(uv.y, 0.72) * (1.0 - smoothstep(0.06, 0.16, abs(uv.x)));
-    vec3 c = head > 0.01 ? mix(vec3(1.7, 1.65, 1.2), vec3(1.6, 1.3, 0.55), smoothstep(0.0, 0.5, r)) : vec3(0.3, 0.7, 0.2);
+    vec3 petal = data.w > 0.5 ? data.xyz : vec3(1.6, 1.3, 0.55);
+    vec3 c = head > 0.01 ? mix(vec3(1.7, 1.65, 1.2), petal, smoothstep(0.0, data.w > 0.5 ? 0.25 : 0.5, r)) : vec3(0.3, 0.7, 0.2);
     float m = max(head, stem * 0.8);
     float a = m * col.y;
     return vec4(c * a * uKGlow, a * 0.75);
   }
   // a blade: tapered to the tip, dark green at the root to glowing gold-green at the tip
   float w = 1.0 - uv.y, m = (1.0 - smoothstep(w * 0.4, w + 0.001, abs(uv.x))) * smoothstep(0.0, 0.05, uv.y);
-  vec3 c = mix(vec3(0.12, 0.42, 0.1), mix(vec3(0.6, 1.25, 0.35), vec3(1.35, 1.35, 0.6), col.z), smoothstep(0.1, 0.95, uv.y));
+  // a blade carrying an extra: green at the root, the extra's colour glowing up to the tip
+  vec3 tip = data.w > 0.5 ? data.xyz * (1.0 + 0.35 * col.z) : mix(vec3(0.6, 1.25, 0.35), vec3(1.35, 1.35, 0.6), col.z);
+  vec3 c = mix(vec3(0.12, 0.42, 0.1), tip, data.w > 0.5 ? smoothstep(0.0, 0.7, uv.y) : smoothstep(0.1, 0.95, uv.y));
   float a = m * col.y;
   return vec4(c * a * (0.6 + 0.4 * uKGlow), a * 0.8);
 }`;
 
 const SPRING_MOTES = /* glsl */ `
 ${KS.glsl}
+${EXTRAS}
 uniform vec3 uC; uniform float uR, uGrow, uFade, uTime;
 Particle emitParticle(float k, float back) {
   Particle o = P0();
@@ -472,13 +490,19 @@ Particle emitParticle(float k, float back) {
   o.pos = uC + vec3(cos(a) * rr + sin(ph * 4.0 + k) * 0.08, 0.1 + ph * 1.5, sin(a) * rr);
   o.size = 0.035 + 0.03 * rnd(k, 5.0);
   o.col = vec4(rnd(k, 6.0), sin(3.14159 * ph) * uFade * min(1.0, uGrow * 1.5), 0.0, 0.0);
+  o.data = extraOf(k + cyc * 13.0, 14.0);
   return o;
 }`;
 
 const MOTES_LOOK = (K: { glsl: string }) => /* glsl */ `
 ${K.glsl}
 ${MOTE}
-vec4 look(vec2 uv, vec4 col, vec4 data) { return mote(uv, col.x, col.y * uKGlow); }`;
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  if (data.w < 0.5) return mote(uv, col.x, col.y * uKGlow);
+  // a mote in an extra's colour, white at its core
+  float r2 = dot(uv, uv), core = exp(-r2 * 14.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502), k = col.y * uKGlow;
+  return vec4(mix(data.xyz, vec3(1.6, 1.55, 1.3), core * 0.4) * (halo * 0.95 + core * 0.6) * k, halo * 0.35 * k);
+}`;
 
 /** The meadow's ground: the paving tinted green under the grass, patchy, its edge broken. */
 const MEADOW = /* glsl */ `
@@ -498,7 +522,11 @@ class SpringSlot {
   readonly grass: ParticleBatch;
   readonly motes: ParticleBatch;
   readonly ground: GroundDecal;
-  readonly P = { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uGrow: { value: 0 }, uFade: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 }, ...KS.u };
+  readonly P = {
+    uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uGrow: { value: 0 }, uFade: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 },
+    uEC: { value: Array.from({ length: MAX_EXTRAS }, () => new THREE.Vector3()) }, uECum: { value: new THREE.Vector4(1, 1, 1, 1) }, uShare: { value: 0 },
+    ...KS.u,
+  };
   readonly D = { uMC: { value: new THREE.Vector2() }, uMR: { value: 1 }, uMFade: { value: 0 }, uMGrow: { value: 0 }, ...KS.u };
   private covered = '';
   constructor(seed: number, heightAt: HeightAt) {
@@ -775,6 +803,23 @@ export class LifeFx {
     for (let i = live.length; i < this.ringSlots.length; i++) this.ringSlots[i].hide();
   }
 
+  /** The spring's extras (spring zone k): their colours and shares (EXTRAS). */
+  private extras(s: SpringSlot, w: World, k: number): void {
+    const els = w.zones.els, list: [number, number][] = [];
+    let all = 0, ex = 0;
+    for (let e = 1; e <= N_EL; e++) {
+      const n = els[k * N_EL + e - 1];
+      all += n;
+      if (e !== EL.life && n > 0 && EXTRA_COL[e]) { list.push([e, n]); ex += n; }
+    }
+    list.sort((a, b) => b[1] - a[1]);
+    const shown = list.slice(0, MAX_EXTRAS), sum = shown.reduce((a, [, n]) => a + n, 0), cum = [1, 1, 1, 1];
+    let acc = 0;
+    shown.forEach(([e, n], i) => { const c = EXTRA_COL[e]!; s.P.uEC.value[i].set(c[0], c[1], c[2]); acc += n / sum; cum[i] = i === shown.length - 1 ? 1 : acc; });
+    s.P.uECum.value.set(cum[0], cum[1], cum[2], cum[3]);
+    s.P.uShare.value = all > 0 ? ex / all : 0;
+  }
+
   private drawSprings(w: World, t: number, lights: SpellLights | null): void {
     const z = w.zones;
     let n = 0;
@@ -787,6 +832,7 @@ export class LifeFx {
       s.group.visible = true;
       s.P.uC.value.set(x, gy, y); s.P.uR.value = r; s.P.uGrow.value = Math.min(1, grow); s.P.uFade.value = fade; s.P.uTime.value = t;
       s.P.uN.value = Math.min(N_GRASS, Math.round(Math.PI * r * r * 28 * KS.k.uKDensity.v));
+      this.extras(s, w, k);
       s.cover(key, x, y, r);
       s.D.uMC.value.set(x, y); s.D.uMR.value = r; s.D.uMFade.value = fade; s.D.uMGrow.value = Math.min(1, grow);
       s.ground.mesh.visible = true;

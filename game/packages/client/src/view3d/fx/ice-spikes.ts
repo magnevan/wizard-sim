@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { caltropCount } from './caltrops-extra';
 import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
@@ -158,21 +159,21 @@ export function iceMaterial(): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, KS.u);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', 'varying vec3 vObj; varying float vSeed;\nvoid main() {')
+      .replace('void main() {', 'attribute float aTint;\nvarying vec3 vObj; varying float vSeed; varying float vTint;\nvoid main() {')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-  vObj = position;
+  vObj = position; vTint = aTint;
   #ifdef USE_INSTANCING
   vSeed = fract(dot(instanceMatrix[3].xz, vec2(0.7548, 0.5698)) * 13.17);
   #else
   vSeed = 0.5;
   #endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', `${KS.glsl}\nvarying vec3 vObj; varying float vSeed;\nvoid main() {`)
+      .replace('void main() {', `${KS.glsl}\nvarying vec3 vObj; varying float vSeed; varying float vTint;\nvoid main() {`)
       .replace('#include <opaque_fragment>', /* glsl */ `
   float facing = abs(dot(normalize(normal), normalize(vViewPosition)));
   float fres = pow(1.0 - facing, 2.0);
   if (uKLook < 0.5) {
-    outgoingLight = outgoingLight * 0.85 + diffuseColor.rgb * vec3(0.08, 0.18, 0.22) + vec3(0.85, 0.97, 1.0) * fres * 0.5 * uKRim;
+    outgoingLight = outgoingLight * 0.85 + diffuseColor.rgb * mix(vec3(0.08, 0.18, 0.22), vec3(0.2, 0.06, 0.24), vTint) + mix(vec3(0.85, 0.97, 1.0), vec3(0.95, 0.8, 1.0), vTint) * fres * 0.5 * uKRim;
     diffuseColor.a = 1.0;
   } else {
     float y = clamp(vObj.y, 0.0, 1.0);
@@ -188,16 +189,17 @@ export function iceMaterial(): THREE.MeshStandardMaterial {
     float frost = (1.0 - smoothstep(0.0, 0.2 * uKFrostBase, y - 0.04 + 0.1 * (grain - 0.5))) * step(0.01, uKFrostBase);
     float shade = dot(outgoingLight, vec3(0.333)), tone = 0.75 + 0.5 * dot(vColor.rgb, vec3(0.333));
     // a deep saturated teal body (pale ice washed out to white straw on the sand), white kept for edges and glints
-    vec3 col = vec3(0.06, 0.36, 0.52) * (0.55 + 0.8 * shade) * tone;
-    col += vec3(0.6, 0.88, 1.0) * (fres * 0.45 * uKRim + cr * 0.45);
-    col = mix(col, vec3(0.72, 0.88, 0.97) * (0.7 + 0.4 * shade), frost * 0.85);
+    // vTint (0..1, per instance; geometry without aTint reads 0): Arcane's violet through the body, its rim and frost
+    vec3 col = mix(vec3(0.06, 0.36, 0.52), vec3(0.34, 0.1, 0.5), vTint) * (0.55 + 0.8 * shade) * tone;
+    col += mix(vec3(0.6, 0.88, 1.0), vec3(0.92, 0.66, 1.0), vTint) * (fres * 0.45 * uKRim + cr * 0.45);
+    col = mix(col, mix(vec3(0.72, 0.88, 0.97), vec3(0.88, 0.76, 0.98), vTint) * (0.7 + 0.4 * shade), frost * 0.85);
     col += vec3(1.0) * pow(clamp(shade - 0.6, 0.0, 1.0), 2.0) * 1.5;
     diffuseColor.a = mix(1.0 - 0.6 * uKClarity, 1.0, clamp(max(max(fres * 0.9, frost), cr * 0.5), 0.0, 1.0));
     outgoingLight = col;
   }
   #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'ice-spike-2';
+  m.customProgramCacheKey = () => 'ice-spike-3';
   return m;
 }
 
@@ -229,7 +231,9 @@ type Kind = 'ring' | 'burst' | 'caltrops' | 'impale';
  * A cast's record. end: the age (s) its spikes are all gone and the frost starts to melt (a caltrops zone's moves with the
  * zone, read each step); a caltrops spike's tB is its offset from end. zone: the caltrops zone it follows.
  */
-interface Rec { kind: Kind; rec: RingRec; face: number; half: number; T: number; spikes: Spike[] | null; density: number; ver: number; end: number; zone?: string }
+interface Rec { kind: Kind; rec: RingRec; face: number; half: number; T: number; spikes: Spike[] | null; density: number; ver: number; end: number; zone?: string;
+  /** Arcane's violet on the shards (0..1): caltrops carrying Arcane. */
+  tint?: number }
 const recLife = (r: Rec): number => r.end + Q.frostHold + Q.melt + 0.3;
 const ENDS: Record<'ring' | 'burst' | 'impale', number> = { ring: Q.hold + Q.spread + Q.shatter + 0.1, burst: Q.hold + Q.spread + Q.shatter + 0.1, impale: I.hold + Q.shatter + 0.15 };
 
@@ -571,6 +575,8 @@ export class IceSpikesFx {
   private shards: THREE.InstancedMesh[] = [];
   private bent: THREE.InstancedMesh[] = [];
   private slabs: THREE.InstancedMesh[] = [];
+  /** The shards' per-instance tint (their refraction twins share the geometry and ignore it). */
+  private tints: THREE.InstancedBufferAttribute[] = [];
   private ver = 0;
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion();
   private p = new THREE.Vector3(); private s = new THREE.Vector3(); private ax = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
@@ -582,6 +588,8 @@ export class IceSpikesFx {
     for (let v = 0; v < VARIANTS; v++) {
       const st = new THREE.InstancedMesh(stakeGeometry(907 + v * 311), mat, CAP);
       const sg = shardGeometry(1291 + v * 577), sh = new THREE.InstancedMesh(sg, mat, CAP), bn = new THREE.InstancedMesh(sg, bend, CAP);
+      const tint = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
+      sg.setAttribute('aTint', tint); this.tints.push(tint);
       for (const im of [st, sh]) { im.castShadow = true; im.frustumCulled = false; im.count = 0; im.name = 'ice.spikes'; this.meshes.add(im); }
       bn.frustumCulled = false; bn.count = 0; bn.name = 'ice.refract'; this.haze.add(bn);
       this.stakes.push(st); this.shards.push(sh); this.bent.push(bn);
@@ -629,8 +637,9 @@ export class IceSpikesFx {
       const key = `${k}:${z.x[k].toFixed(2)}:${z.y[k].toFixed(2)}`;
       seen.add(key);
       const r = this.fields.get(key);
-      if (r) { r.end = (tick - r.rec.tick + z.life[k]) / 60 - C.melt; continue; }
-      this.fields.set(key, { kind: 'caltrops', rec: { tick, who: z.owner[k], x: z.x[k], y: z.y[k], r: z.r[k], seed: (tick * 13 + k * 7) % 9973, path: [] }, face: 0, half: Math.PI, T: C.front, spikes: null, density: 1, ver: 0, end: z.life[k] / 60 - C.melt, zone: key });
+      const nA = caltropCount(w, k, EL.arcane), tint = nA ? Math.min(0.8, 0.5 + 0.1 * nA) : 0;
+      if (r) { r.end = (tick - r.rec.tick + z.life[k]) / 60 - C.melt; r.tint = tint; continue; }
+      this.fields.set(key, { tint,  kind: 'caltrops', rec: { tick, who: z.owner[k], x: z.x[k], y: z.y[k], r: z.r[k], seed: (tick * 13 + k * 7) % 9973, path: [] }, face: 0, half: Math.PI, T: C.front, spikes: null, density: 1, ver: 0, end: z.life[k] / 60 - C.melt, zone: key });
     }
     for (const [key, r] of this.fields) {
       const a = (tick - r.rec.tick) / 60;
@@ -664,7 +673,7 @@ export class IceSpikesFx {
     for (let v = 0; v < VARIANTS; v++) {
       for (const im of [this.stakes[v], this.shards[v], this.bent[v]]) im.count = 0;
       set[v].count = counts[v]; set[v].instanceMatrix.needsUpdate = true;
-      if (ice) { this.bent[v].count = KS.k.uKRefract.v > 0 ? counts[v] : 0; this.bent[v].instanceMatrix.needsUpdate = true; }
+      if (ice) { this.bent[v].count = KS.k.uKRefract.v > 0 ? counts[v] : 0; this.bent[v].instanceMatrix.needsUpdate = true; this.tints[v].needsUpdate = true; }
     }
     this.slabs.forEach((im, v) => { im.count = slabs.n[v]; im.instanceMatrix.needsUpdate = true; });
     // the distortion pass runs whenever anything in it shows: only while shards stand
@@ -691,7 +700,7 @@ export class IceSpikesFx {
           this.s.set(w, h, w);
           this.m.compose(this.p, this.q, this.s);
           set[sp.v].setMatrixAt(counts[sp.v], this.m);
-          if (ice) this.bent[sp.v].setMatrixAt(counts[sp.v], this.m);
+          if (ice) { this.bent[sp.v].setMatrixAt(counts[sp.v], this.m); this.tints[sp.v].setX(counts[sp.v], r.tint ?? 0); }
           counts[sp.v]++;
         }
       }
@@ -737,7 +746,7 @@ export class IceSpikesFx {
     // a cold flash as they burst up, another as they break
     if (lights) {
       const k = Math.max(0, 1 - a / 0.35) * (cal ? 0.5 : 1) + (cal ? 0 : 0.6 * Math.max(0, 1 - Math.abs(a - hold - spread * 0.5) / 0.2));
-      if (k > 0.05) lights.add(cx + (burst ? Math.cos(r.face) * R * 0.5 : 0), g + 0.8, cz + (burst ? Math.sin(r.face) * R * 0.5 : 0), 0xaee8ff, 1.2 * k, R + 1.5);
+      if (k > 0.05) lights.add(cx + (burst ? Math.cos(r.face) * R * 0.5 : 0), g + 0.8, cz + (burst ? Math.sin(r.face) * R * 0.5 : 0), (r.tint ?? 0) > 0 ? 0xc8a8ff : 0xaee8ff, 1.2 * k, R + 1.5);
     }
   }
 

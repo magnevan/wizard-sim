@@ -1,0 +1,22 @@
+Generate one image with your image generation tool, then save it as arcane-ring-fire-1.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard on the left with a staff, green goblins on the right.
+1. Our approved Arcane charge: the wizard holds the cast; small magenta runes fade in and spiral in round them on a tightening orbit, streaks of light drawn in off the floor to the staff, a small gauge of segments filling round the feet.
+2. Our approved Arcane release: a burst of compressed magic, not a wave that races out and stops. A flash at the centre, a discrete magic circle (outer ring, turning glyphs, spokes) flashed as a sigil that swells and goes out, a shock on the floor and a low translucent shell thrown out under drag, afterimage rings, everything saturated magenta.
+3. Our approved Fire ring: a wave of burning gas rolling out from the caster over a full circle, white-yellow at its hot front through saturated orange to deep red, near-black soot at the thin edges, embers and a scorched floor behind it.
+
+This spell is the FIRE NOVA: Arcane's ring (the Area cast round the caster) carrying Fire. In this spell the two BLEND: Arcane gives the ring its shape, its discrete magic circle and its compressed-magic release; Fire gives its colour and its material. The blend is decided by the runes the player picked and NEVER changes while charging. Arcane's special power is that it can be CHARGED by holding the cast: the charge raises the INTENSITY of the Fire (bigger, denser, brighter, more of it), never the mix.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel is the same game camera (46 degrees down, same framing as the frames), the same pale paving floor, the small red wizard at the left (about 1.6 metres tall) and three green goblins at the right, spread out.
+
+Top row, three ways to blend the release, each at a moderate charge, the moment it goes off:
+1. Recoloured: Arcane's own release (the discrete magic circle, glyphs, spokes, shock and shell) drawn entirely in Fire's own palette (white-yellow, orange, deep red, soot), made of embers, licks of flame, glowing coals, heat shimmer.
+2. Together: Arcane's magic circle and shell in its own magenta, with the Fire's own ring bursting out with it on the same beat, the two overlapping.
+3. Your own idea for a blend of the two that reads at a glance as both Arcane and Fire.
+
+Bottom row, the blend you think works best, showing the charge:
+4. A short hold: the charge drawn in embers, licks of flame, glowing coals, heat shimmer instead of magenta runes, small and sparse, and a few licks of flame and scorch at the caster's feet.
+5. A full hold: the same charge, much more intense: dense, bright, tight orbit, a strong core at the staff, and the creep a little larger but still only right round the caster's feet.
+6. The full-charge release: the same blend as the top-row pick, but clearly bigger, denser and brighter than a moderate release, reaching the goblins.
+
+Paint with restraint: readable shapes, the palettes as described, on the pale floor. No text, no labels, no numbers, no UI, no arrows.

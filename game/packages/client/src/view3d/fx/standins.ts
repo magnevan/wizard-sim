@@ -194,7 +194,7 @@ export class Standins {
         const sp = seatSpec(), x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
         if (sp) this.arcShape = sp.shape;   // a chain hop has no caster: it follows the zap before it
-        if ((e.look === EL.fire || e.look === EL.cold) && this.arcShape === 'arc' && !this.drawLightning) return;   // arc-flame.ts, arc-frost.ts (via lightning.ts)
+        if ((e.look === EL.fire || e.look === EL.cold) && (this.arcShape === 'arc' || this.arcShape === 'discharge') && !this.drawLightning) return;   // arc-flame.ts, arc-frost.ts (via lightning.ts)
         if (e.look === EL.ice && !this.drawIce && this.streamChain?.()) return;   // the Shard stream's chain (ice-stream.ts, stream-extra.ts)
         add('zap', { look: e.look ?? EL.lightning, heal: !!sp?.heal || e.look === EL.life });
         return;

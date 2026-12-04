@@ -29,6 +29,7 @@ Nothing proposed.
 ### Spell grammar and elements
 
 - 2026-12-04 · [Arcane rings carrying an element: a fixed blend in the element's colour; charge raises intensity only](design/2026-12-04-arcane-carried-rings.md)
+- 2026-12-04 · [Area rings start bigger: 4.2 u at one rune](design/2026-12-04-bigger-rings.md)
 - 2026-12-04 · [Caltrops with extra Water or Cold also place real Rain or Freezing fog over the field](design/2026-12-04-caltrops-rain-fog.md)
 - 2026-12-04 · [Arcane caltrops turn violet and pop only on a stab; a Healing spring with extras wears their colours](design/2026-12-04-place-extras-arcane-caltrops-spring.md)
 - 2026-12-03 · [No rock pierces: even a full charge stops on the first body](design/2026-12-03-carried-rocks-stop.md)

@@ -1,7 +1,7 @@
 /**
  * Caltrops carrying an element (Ice's Place with an extra: the sim's ZONE.caltrops, its zone's els holding the extras).
- * Ice's field (ice-spikes.ts) is drawn for all of them; on top:
- * - Water: Rain falling over the field (water.ts), Cold: Freezing fog lying over it (zone-fog.ts), for the field's life;
+ * Ice's field (ice-spikes.ts) is drawn for all of them. Extra Water and Cold make the sim place real Rain and Freezing
+ * fog zones over the field (effects.ts), drawn as their own (water.ts, zone-fog.ts). Here:
  * - Arcane, Lightning: the shards are charged. Small pops go off over the field on their own now and then (so the trap
  *   reads before anyone steps in), and a stronger one where a body is stabbed: Arcane's small shockwaves
  *   (arcane-nova.ts), Lightning's shocks (lightning.ts).

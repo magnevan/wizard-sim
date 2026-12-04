@@ -74,8 +74,8 @@ function status(r) {
     if (form === 'earth') return ['kept', look === 'ice' ? 'Earth’s bulge, then Ice’s spikes bursting up out of the patch (geyser.ts), kept 2026-12-03'
       : look === 'arcane' ? 'Earth’s bulge carrying Arcane’s sigil on the same fuse, then both go off on one tick (geyser.ts), kept 2026-12-03'
       : 'Earth’s bulge, then the element’s own ring bursting out of the patch (geyser.ts), kept 2026-12-03'];
-    if (form === 'arcane') return ['built', look === 'lightning' ? 'Arcane’s sigil over the fuse, then its wave and strands of lightning crawling out over the floor in jerks (lightning.ts groundCrawl), draft 2026-12-04'
-      : 'Arcane’s sigil over the fuse, then its wave and the element’s own ring bursting out together (geyser.ts), draft 2026-12-04'];
+    if (form === 'arcane') return ['kept', look === 'lightning' ? 'Arcane’s sigil over the fuse, then its wave and strands of lightning crawling out over the floor in jerks (lightning.ts groundCrawl), kept 2026-12-04'
+      : 'Arcane’s sigil over the fuse, then its wave and the element’s own ring bursting out together (geyser.ts), kept 2026-12-04'];
     if (look === 'cold') return ['other', 'drawn as Freezing fog: cold.ts claims every Place with Cold’s look, whatever its shape'];
     if (look === 'water') return ['check', 'a Water Place may be claimed by water.ts’s Rain or fall to the stand-ins: confirm in the lab'];
     return ['standin', form === 'earth' ? 'earth-ground.ts claims only a geyser of Earth alone' : 'Arcane’s blast is claimed only in Arcane’s own look'];

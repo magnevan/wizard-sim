@@ -1830,4 +1830,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else',
   },
+  {
+    id: 'combo-21',
+    group: 'Combinations',
+    topic: 'Rings',
+    tab: 'Arcane novas: concepts',
+    el: 'neutral',
+    date: '2026-12-04',
+    title: 'Arcane novas carrying an element: five concept sheets',
+    lead: 'Arcane’s ring carrying Fire, Cold, Water, Steam or Lightning. Your rule (2026-12-04): the two blend, in the added element’s colour; the blend is set by the runes and never changes while charging; charging raises only the element’s intensity, with at most a little of it creeping at the caster’s feet. Each sheet: on top three blends of the release at a moderate charge (1 Arcane’s release redrawn in the element, 2 Arcane’s magenta circle with the element’s ring bursting out with it, 3 Codex’s own idea); below, the blend Codex liked, as a short hold, a full hold and a full-charge release. Codex’s own idea came out the same on all five and is my pick everywhere: Arcane’s circle (ring, spokes, glyph nodes) built of the element, with only small magenta diamonds at the nodes. The concepts are still pictures of a flat circle; the build keeps the kept Arcane release’s motion (a burst thrown out under drag, never a wave that races out and stops), dressed in the element.',
+    items: [
+      { id: 'fire', title: 'Fire nova (Arcane + Fire)', text: 'My pick: panel 3, a burning magic circle with the glyph nodes as hot sigils. The bottom row is the clearest charge of the five: ember runes orbiting, a flame swirl, a gauge of glowing coals, and a full release that swallows the goblins. Panel 2 reads as two spells on top of each other.', img: ['arcane-ring-fire-1.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'cold', title: 'Frost nova (Arcane + Cold)', text: 'My pick: panel 3, the circle’s spokes grown into a great snowflake with pink diamonds at its points. Charging: snowflakes and frost shards orbiting, a frost gauge; the full release a sheet of frost ferns over the whole ring.', img: ['arcane-ring-cold-1.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'water', title: 'Water nova (Arcane + Water)', text: 'My pick: panel 1 or 3 (nearly the same), Arcane’s runes drawn in white foam on a disc of water. Charging: a vortex growing at the feet; the full release splashes into every goblin. Panel 2’s hot-pink circle breaks Water’s “never purple”. The scene drifted (other paving, camera and goblins), so judge the effect, not the setting.', img: ['arcane-ring-water-1.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'steam', title: 'Steam nova (Arcane + Fire + Water)', text: 'My pick: panel 3, steam billowing round a pale pink-white glyph ring; the weakest sheet, with a far camera and a charge that doesn’t read. Worth a redo with our scene kept, if you agree.', img: ['arcane-ring-steam-1.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'lightning', title: 'Lightning nova (Arcane + Lightning)', text: 'My pick: panel 3, lavender forks with small magenta diamonds; at full charge the forks leap out to the goblins, matching what Lightning’s Area really does (zaps at the nearest bodies). Panel 2’s bright magenta circle swamps Lightning’s lavender.', img: ['arcane-ring-lightning-1.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+    ],
+    general: 'Anything else about the Arcane novas',
+  },
 ];

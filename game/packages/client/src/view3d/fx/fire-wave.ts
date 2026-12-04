@@ -29,7 +29,7 @@ import { ParticleBatch, premulMaterial } from './particles';
 import { GeyserWatch } from './geyser';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
 
 const TAU = Math.PI * 2;
 
@@ -44,7 +44,7 @@ vec3 pal(vec3 a, vec3 b) { return mix(a, b, uArc); }
 
 /** Is this spell the Fire ring (drawn here; the stand-ins skip it)? Mixed rings (steam, a healing ring) aren't, yet. */
 export const isFireNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
 
 /** Is this spell the Fire patch (a Place)? fire-floor.ts draws it, ignition included; the stand-ins skip its burst. */
 export const isFirePatch = (s: SpellSpec | null | undefined): boolean =>
@@ -59,7 +59,7 @@ export const isZoneBlast = (w: World, e: { who: number; x: number; y: number }):
 
 /** The Arcane ring and burst: the same wave in Arcane's colours (FireWaves with element EL.arcane). */
 export const isArcaneNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.arcane && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.arcane && !s.heal && !s.scald && !s.freeze;
 export const isArcaneBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.arcane;
 
 export const FIRE_WAVE = {

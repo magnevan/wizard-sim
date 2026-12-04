@@ -32,13 +32,13 @@ import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, stretchOf, type RingRec } from './ring-shape';
+import { RING, RingTracker, novaOrQuake, stretchOf, type RingRec } from './ring-shape';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 
 /** Plain Ice's ring (any Ice-led nova that doesn't heal). */
 export const isIceNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.ice && !s.heal;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.ice && !s.heal;
 /** Plain Ice's burst. */
 export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.ice;
 /** Ice's Place (Caltrops): its cast's ring stand-in steps aside; the field itself follows the sim's caltrops zones. */

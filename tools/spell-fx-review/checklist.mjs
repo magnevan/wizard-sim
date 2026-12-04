@@ -64,7 +64,7 @@ function status(r) {
   if (cast === 'area') {
     if (form === 'ice') return ['leader', 'drawn as the plain Ice ring (ice-spikes.ts claims any Ice-led ring); the extras show nothing'];
     if (form === 'arcane') return ['kept', `the nova's layered ${name(look)} glyph circle under the element's own blast, combo-23`];
-    if (form === 'earth') return ['standin', 'earth-ground.ts claims only a quake of Earth alone'];
+    if (form === 'earth') return ['built', look === 'arcane' ? 'Earth’s heave with Arcane’s nova at the start and its sigil burning on the tiles the crest lifts (earth-ground.ts), draft 2026-12-04' : `Earth’s heave with the ${name(look)} ring riding out over it (ring-shape.ts novaOrQuake), draft 2026-12-04`];
     if (form === 'lightning') return ['kept', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on Discharge’s own bolts to bodies and its floor crackles (lightning.ts), kept 2026-12-04`];
   }
   if (cast === 'place') {
@@ -120,7 +120,7 @@ const overview = {
 <li><strong>Bursts with extras.</strong> Every burst effect claims only its element alone, so any extra turns the whole burst back into a stand-in (an Arcane burst with Fire in it loses its look).</li>
 <li><strong>Places borrowing the wrong effect.</strong> Fixed for the strikes, geysers and blasts (2026-12-03 and 12-04); left: the discharges carrying Fire or Cold as the plain Lightning discharge.</li>
 <li><strong>The lesser extra.</strong> With three elements, how the smaller extra shows is settled only for beams (the filaments rule). Missiles with a second extra (a Fireball with Arcane), the Shard stream with two extras, and every ring, Place and burst are untouched.</li>
-<li><strong>Steam through a carrier.</strong> The Steam quake is a stand-in (the Steam geyser and blast burst with Steam’s ring); the Steam nova draws as Steam’s own ring.</li>
+<li><strong>Steam through a carrier.</strong> The Steam quake rides Steam’s ring over Earth’s heave, and the Steam geyser and blast burst with Steam’s ring; the Steam nova draws as Steam’s own ring.</li>
 <li><strong>Not on this list:</strong> two statuses on one body at once (wet and shocked, burning and bruised), and Shield and Sigil with elements (phase 3).</li></ol>` },
     { title: 'How the carrier shows', html: '<p>Decided 2026-12-04: spell by spell, not one rule for every ring and Place (“What makes sense is going to vary spell to spell”). Arcane caltrops: violet shards, a shockwave only on a stab. The Healing spring: the extras’ colours in a share of its blades, flowers and motes, larger with more extra runes.</p>' },
   ],

@@ -38,11 +38,11 @@ import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
 
 /** Is this spell the Frost ring (drawn here; the stand-ins skip its burst)? Ice's ring and the mixed rings aren't, yet. */
 export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
 /** Is this spell Freezing fog (Cold's Place)? zone-fog.ts draws it; the stand-ins skip its landing ring. */
 export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;

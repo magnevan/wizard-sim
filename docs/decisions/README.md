@@ -62,6 +62,7 @@ Nothing proposed.
 - 2026-12-04 · [Arcane blasts carrying an element: Arcane's sigil and wave, the element's own burst beside it](code/2026-12-04-blast-extras.md)
 - 2026-12-04 · [Caltrops carrying an element: Rain or fog stacked on the field, Arcane and Lightning as charged shards](code/2026-12-04-caltrops-extras.md)
 - 2026-12-04 · [The Fire and Frost discharges: Discharge's bolts drawn in the Flame and Frost arcs' looks](code/2026-12-04-carried-discharge.md)
+- 2026-12-04 · [Earthquakes carrying an element: Earth's heave with the element's own ring riding over it](code/2026-12-04-carried-quakes.md)
 - 2026-12-03 · [The aim preview gets its own batch, with a faint pass through what covers it](code/2026-12-03-aim-preview-overlay.md)
 - 2026-12-03 · [Display settings in the Esc menu, each a frame-time cut the player judges by eye](code/2026-12-03-display-settings.md)
 - 2026-12-03 · [Geysers carrying an element: Earth's warning, the element's own burst, found by where the geyser stood](code/2026-12-03-geyser-extras.md)

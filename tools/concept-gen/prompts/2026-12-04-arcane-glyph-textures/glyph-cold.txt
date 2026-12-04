@@ -1,0 +1,11 @@
+Generate one image with your image generation tool, then save it as glyph-cold.png in the current directory. Reply with just the file name.
+
+The attached image is a concept sheet for a spell in our stylised 3D wizard game. Look at panel 5 (the panels run left to right, top row 1-3, bottom row 4-6): the full nova, a great snowflake of frost inside rime rings with pink diamonds at its nodes.
+
+Paint that glyph circle again as a GAME TEXTURE, to be laid flat on the floor by the game:
+- Seen exactly from straight above (orthographic, no perspective): a perfect circle, centred, filling the square image edge to edge with a small margin.
+- On a PURE BLACK background (#000000): only the glyph circle itself glows, everything else is black. No floor, no wizard, no characters, no smoke or sparks outside the circle, no shadows.
+- Keep its design and richness: a six- or eight-armed snowflake with branching frost ferns filling the circle, rime rings around it, crystal nodes.
+- Rich and luminous: thick bright strokes with a glowing core and soft bloom around them, fine secondary detail between the main shapes (small runes, ticks, dotted rings, filigree), as in a polished game's magic circle.
+- Cold's palette: white cores, pale cyan, steel blue; only the small diamonds at the nodes magenta.
+- Symmetric around the centre, so it can spin. Square image, 1024 by 1024. No text, letters or numbers.

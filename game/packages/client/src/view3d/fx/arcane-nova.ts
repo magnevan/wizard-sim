@@ -111,8 +111,9 @@ vec4 decal(vec3 wp) {
  * element's way: Fire chars to scorch, Cold rimes over, Water drains dark, Steam softens, Lightning flickers off.
  */
 const GLYPHS = /* glsl */ `
-uniform vec2 uC; uniform float uR, uFade, uFlash, uSpin, uStyle, uBurn, uClock, uL;
+uniform vec2 uC; uniform float uR, uFade, uFlash, uSpin, uStyle, uBurn, uClock, uL, uHasTex;
 uniform vec3 uCol, uHot;
+uniform sampler2D uTex;
 ${FAN}
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(float x) { float i = floor(x), f = fract(x); return mix(gh(vec2(i, 3.1)), gh(vec2(i + 1.0, 3.1)), f * f * (3.0 - 2.0 * f)); }
@@ -143,7 +144,7 @@ float sign_(vec2 q, float st) {
   float bolt = ln(z, 0.16) * step(abs(q.x), 0.85);
   return max(bolt, frame * 0.8);
 }
-vec4 decal(vec3 wp) {
+vec4 decalProc(vec3 wp) {
   vec2 d = wp.xz - uC; float rr = length(d), th = atan(d.y, d.x), R = max(uR, 0.05);
   if (uFade <= 0.0 || rr > R + 0.5) return vec4(0.0);
   float fan = fanK(th);
@@ -187,6 +188,42 @@ vec4 decal(vec3 wp) {
   c = mix(c, mag, aDia / max(a, 1e-3));
   // Fire's scorch is dark stone (not light added); everything else glows
   return st < 1.5 && b > 0.5 ? vec4(c * a * 0.3, a) : vec4(c * a, a);
+}
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y);
+}
+// The painted glyph circle (uTex: the element's circle glowing on black, edge to edge): its brightness is its mask.
+vec4 decal(vec3 wp) {
+  if (uHasTex < 0.5) return decalProc(wp);
+  vec2 d = wp.xz - uC; float rr = length(d), R = max(uR, 0.05);
+  if (uFade <= 0.0 || rr > R * 1.08) return vec4(0.0);
+  float fan = fanK(atan(d.y, d.x));
+  if (fan <= 0.0) return vec4(0.0);
+  float cs = cos(uSpin), sn = sin(uSpin);
+  vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) / R * 0.47 + 0.5;   // the painted circle's rim is 0.47 of the image out
+  float st = uStyle, b = uBurn;
+  // Steam blurs as it thins
+  vec3 t = st > 3.5 && st < 4.5 ? textureLod(uTex, q, 3.5 * b).rgb : texture(uTex, q).rgb;
+  float lum = max(t.r, max(t.g, t.b)), m = smoothstep(0.05, 0.5, lum);
+  if (m <= 0.0) return vec4(0.0);
+  float n = vn(q * 22.0) * 0.65 + vn(q * 61.0) * 0.35;
+  vec3 c = t * (0.85 + 0.2 * uL) * (1.0 + 0.35 * uFlash) + vec3(0.15) * uFlash * m;
+  float a = m;
+  if (st < 1.5) {
+    // Fire: the strokes burn away through ember edges, leaving scorch
+    float gone = smoothstep(b * 1.15 - 0.08, b * 1.15, n), edge = (1.0 - gone) * smoothstep(b * 1.15 - 0.2, b * 1.15 - 0.08, n);
+    vec3 scorch = vec3(0.05, 0.035, 0.025);
+    vec3 lit = mix(scorch, c, gone) + vec3(1.0, 0.35, 0.05) * edge * 1.4;
+    float aS = m * (1.0 - smoothstep(0.75, 1.0, b)) * 0.75;
+    return vec4(lit * mix(aS * 0.4, m, gone) * uFade * fan, mix(aS, m * 0.85, gone) * uFade * fan);
+  }
+  if (st < 2.5) { c = mix(c, vec3(0.95, 1.0, 1.05) * (0.7 + 0.3 * lum), smoothstep(0.0, 0.5, b)); a = m * (1.0 - smoothstep(0.5, 1.0, b)); }
+  else if (st < 3.5) { c = mix(c, vec3(0.04, 0.08, 0.09), smoothstep(0.0, 0.6, b)); a = m * (1.0 - smoothstep(0.4, 1.0, b)) * (1.0 - 0.3 * step(n, b)); }
+  else if (st < 4.5) { a = m * (1.0 - b); }
+  else { float seg = floor(atan(q.y - 0.5, q.x - 0.5) * 3.0); a = m * (1.0 - b) * step(0.45 * b, gh(vec2(floor(uClock * 24.0), seg))); }
+  a *= uFade * fan;
+  return vec4(c * a, min(0.9, a * 0.8));
 }`;
 
 /**
@@ -200,6 +237,20 @@ const CARRIED: Record<Carried, { style: number; col: [number, number, number]; h
   steam: { style: 4, col: [0.95, 0.92, 0.88], hot: [1.15, 1.08, 1.0], light: 0xfff0e0 },
   lightning: { style: 5, col: [0.6, 0.45, 1.15], hot: [1.15, 1.1, 1.35], light: 0xc8b8ff },
 };
+/** The painted glyph circles (content/generated/fx/glyph-<element>.jpg, glowing on black), once loaded; the procedural circle draws without one. */
+const GLYPH_URLS = import.meta.glob<string>('../../../../../content/generated/fx/glyph-*.jpg', { eager: true, query: '?url', import: 'default' });
+const GLYPH_TEX: Partial<Record<Carried, THREE.Texture>> = {};
+async function loadGlyph(c: Carried): Promise<void> {
+  const url = Object.entries(GLYPH_URLS).find(([p]) => p.endsWith(`/glyph-${c}.jpg`))?.[1];
+  if (!url) return;
+  try {
+    const t = await new THREE.TextureLoader().loadAsync(url);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+    GLYPH_TEX[c] = t;
+  } catch { /* drawn without it */ }
+}
+if (typeof document !== 'undefined') await Promise.all((['fire', 'cold', 'water', 'steam', 'lightning'] as const).map(loadGlyph));
+
 /** The glyph circle's size against the nova's reach, and when it burns out (s after the release). */
 const GLYPH = { r: 0.95, hold: 0.4, burn: 0.8 };
 
@@ -418,6 +469,7 @@ class Slot {
   readonly G = {
     uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uSpin: { value: 0 }, uStyle: { value: 1 }, uBurn: { value: 0 },
     uClock: { value: 0 }, uL: { value: 1 }, uCol: { value: new THREE.Vector3() }, uHot: { value: new THREE.Vector3() }, ...this.F,
+    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 },
   };
   readonly S = {
     uFade: { value: 0 }, uClock: { value: 0 }, uGrow: { value: 0 }, uLift: { value: 0 }, uBand: { value: 2.5 }, uBody: { value: 1 }, ...this.F,
@@ -457,6 +509,8 @@ class Slot {
     G.uC.value.set(cx, cy); G.uR.value = R; G.uFade.value = fade * K.k.uKGlyph.v; G.uFlash.value = flash; G.uBurn.value = burn; G.uL.value = L;
     G.uStyle.value = p.style; G.uClock.value = age; G.uSpin.value = age * 0.6;
     G.uCol.value.set(...p.col); G.uHot.value.set(...p.hot);
+    const tex = GLYPH_TEX[c] ?? null;
+    G.uTex.value = tex; G.uHasTex.value = tex ? 1 : 0;
   }
 
   /**

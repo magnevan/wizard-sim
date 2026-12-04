@@ -212,6 +212,7 @@ Five sheets for Arcane's nova carrying Fire, Cold, Water, Steam and Lightning, u
 - Three of five kept our scene; Water and Steam drifted to another paving, camera and goblins (both lab frames show a wide ring that fills the frame). Same lesson as the beams.
 - "The charge raises the intensity, never the mix" held: every bottom row grows the same blend.
 - Round 2 (`*-2.txt`, after the user's notes: floor glyphs, centred, the burst an arc): a block spelling out both shapes ("the wizard stands exactly at the centre"; "a fan about a third of the circle wide, its point at the wizard") fixed the layout on all six. A lab frame of the real burst (`fx-sheet` recipe `arcane,arcane,arcane/weapon@4,0`) went in as a reference. Giving round 1's sheet as a reference with "take its look, NOT its layout" worked. Lightning still came out magenta: naming "never Arcane's magenta" next to an Arcane reference wasn't enough.
+- Glyph textures (`prompts/2026-12-04-arcane-glyph-textures/`, originals `docs/reference/spell-concepts/arcane-rings/glyph-*.png`, the game's copies `game/content/generated/fx/glyph-*.jpg`): each element's chosen panel redrawn as a top-down circle glowing on pure black, for the game to lay on the floor. All six came back clean, centred and edge to edge on the first try, far richer than the procedural glyphs the user called "amateurish". Lightning came out blue-violet this time: the sheet alone as reference (no Arcane frames) plus "NOT the pink of the sheet" worked.
 
 ## From tools/CLAUDE.md
 

@@ -28,7 +28,7 @@ import { caltropPops } from './caltrops-extra';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, runesOf, type RingRec } from './ring-shape';
+import { RING, RingTracker, arcHoldS, centerAt, runesOf, type RingRec } from './ring-shape';
 import { selfDraws } from './self-mix';
 import { isArcaneBurst, isArcaneNova, isZoneBlast } from './fire-wave';
 import { palOf } from './standins';
@@ -42,7 +42,7 @@ const DISPEL = { crack: 0.07, lift: 0.5, life: 1.1, r: 0.6 };
 /** Where the staff's head is when the view gives no hand: up and a little ahead of the body. */
 const HAND = { forward: 0.45, height: 1.35 };
 /** The lab's preview of D's charge (seconds held after the sim's cast, and how full). */
-const holdS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));
+const holdS = arcHoldS;
 const chargeOf = (): number => Math.max(0.05, Math.min(1, optNum('archarge', 1)));
 const lifeOf = (): number => Math.max(ARC.burst + 0.4 + holdS(), DISPEL.life, GLYPH.hold + GLYPH.burn + holdS());
 /** Arcane's own colours for the bits in the air (a carried nova swaps in its element's). */
@@ -654,9 +654,10 @@ export class ArcaneNovas {
    */
   update(t: number, lights: SpellLights | null, localSeat = -1, castAt?: (i: number) => [number, number, number] | null): void {
     const live: Wave[] = this.rings.live(t).map((rec) => ({ rec, face: this.faces.get(`${rec.tick}:${rec.who}`) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf() }));
-    for (const rec of this.carriedRings.live(t)) {
-      const k = `${rec.tick}:${rec.who}`, c = this.carries.get(k);
-      if (c) live.push({ rec, face: this.faces.get(k) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf(), carried: c });
+    // a carried nova's charge starts at the sim's cast (its tracker dates the element's blast to the release)
+    for (const r of this.carriedRings.recs) {
+      const k = `${r.tick}:${r.who}`, c = this.carries.get(k), rec = { ...r, tick: r.cast ?? r.tick }, a = t - rec.tick / 60;
+      if (c && a >= 0 && a <= lifeOf()) live.push({ rec, face: this.faces.get(k) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf(), carried: c });
     }
     for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
     while (this.slots.length < live.length && this.slots.length < 8) this.slot();

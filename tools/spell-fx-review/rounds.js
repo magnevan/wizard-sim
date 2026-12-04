@@ -1848,4 +1848,23 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Arcane novas',
   },
+  {
+    id: 'combo-22',
+    group: 'Combinations',
+    topic: 'Rings',
+    tab: 'Arcane novas: glyphs',
+    el: 'neutral',
+    date: '2026-12-04',
+    title: 'Arcane novas, take 2: glyphs on the ground, centred, the burst as an arc',
+    lead: 'Your notes on round combo-21: “We introduce glyphs on the ground to the arcane nova. Then when we add elements those elements can be represented in the glyph design”; the nova must be centred on the caster; the burst (Shift+LMB aimed away) is an arc of the ring, not a circle somewhere else. Six sheets: Arcane’s own floor glyphs first, then the five elements with the element in the glyph design. Each sheet: three glyph designs on top at the moment the nova goes off; the one Codex liked below, as the charge, the full nova and the burst’s arc. All six now have the nova centred on the wizard and the burst as a fan of the ring from the wizard toward the goblins. The element sheets were made alongside Arcane’s, so they follow round 1’s geometric circle, not Arcane’s new pick; once you choose Arcane’s glyphs, the elements are redrawn on them if they differ.',
+    items: [
+      { id: 'arcane', title: 'Arcane’s own glyphs', text: 'My pick: panel 3 and its bottom row, a ring of diamond cartouches between two rings: each glyph a separate, chunky shape, so each element can redraw it (a flame, a snowflake, a foam curl, a spark) and it reads at the game camera. Panel 1 (geometric spokes and diamonds) is the cleaner circle; panel 2 (script) is the most magical but the letters turn to noise at this size. The charge: cartouches gathering at the feet with the segment gauge; the burst: three cartouches on an arc.', img: ['arcane-glyphs-2.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'fire', title: 'Fire nova', text: 'My pick: panel 1 and its bottom row, the geometric circle with each node a flame sigil in a diamond, the lines scorching the paving, magenta only at four small corner diamonds. The charge is a small hot circle at the feet; the burst an arc of the circle with two flame sigils. Panel 3 (blocks round the ring) would sit best on Arcane’s cartouches.', img: ['arcane-ring-fire-2.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'cold', title: 'Frost nova', text: 'My pick: panel 3 and its bottom row, the spokes grown into a great snowflake inside rime rings, pink diamonds at the nodes. Clear and very Cold; the full charge fills the ring with frost ferns out to the goblins. The arc keeps the snowflake’s branches.', img: ['arcane-ring-cold-2.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'water', title: 'Water nova', text: 'My pick: panel 2 and its bottom row, white foam crescents round a ring of water, splashing into the goblins at full charge; it keeps Water’s “never purple” (the magenta is pinpricks). Panel 1 is closer to Arcane’s geometry but reads as glass, not water. The charge (a small segmented ring) is the weakest of the bottom panels.', img: ['arcane-ring-water-2.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'steam', title: 'Steam nova', text: 'My pick: panel 2 and its bottom row, steam curls as the glyphs, billowing at the rim. Much better than round 1 (our scene and camera kept), but soft: on pale paving the white glyphs are faint. In the game I’d give the strokes a little warm glow so they read.', img: ['arcane-ring-steam-2.jpg'], choices: [['agree', 'Agree'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+      { id: 'lightning', title: 'Lightning nova', text: 'The shapes are right (panel 3: spokes of forked lightning, diamonds at the nodes; at full charge forks leap to the goblins, as Lightning’s Area really zaps the nearest bodies), but the colour came out magenta-pink, Arcane’s, not Lightning’s pale lavender with white cores. The build would use Lightning’s own colours; a redo of the sheet in lavender if you want to see it first.', img: ['arcane-ring-lightning-2.jpg'], choices: [['agree', 'Agree (in lavender)'], ['other', 'Another panel'], ['redo', 'Redo']], ask: 'My pick?' },
+    ],
+    general: 'Anything else about the Arcane novas',
+  },
 ];

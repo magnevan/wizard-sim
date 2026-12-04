@@ -113,7 +113,8 @@ vec4 decal(vec3 wp) {
 const GLYPHS = /* glsl */ `
 uniform vec2 uC; uniform float uR, uFade, uFlash, uSpin, uStyle, uBurn, uClock, uL, uHasTex;
 uniform vec3 uCol, uHot;
-uniform sampler2D uTex;
+uniform sampler2D uTex, uLHaze, uLRings, uLRays, uLCracks, uLSigil;
+uniform float uHasLayers;
 ${FAN}
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(float x) { float i = floor(x), f = fract(x); return mix(gh(vec2(i, 3.1)), gh(vec2(i + 1.0, 3.1)), f * f * (3.0 - 2.0 * f)); }
@@ -227,13 +228,85 @@ vec4 fireGlyph(vec2 d, float R) {
   float a = max(aLit * 0.95, scorch) + aHalo * 0.3;
   return vec4(rgb, min(0.97, a));
 }
+// Fire's circle as layers (each painted glowing on black: its brightness is its alpha), stacked and moved on their own.
+vec2 rot2(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+vec4 layerAt(sampler2D t, vec2 d, float R, float a, float sc, float gain, float op, float halo) {
+  vec2 q = rot2(d, a) / (R * sc) * 0.47 + 0.5;
+  if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || op <= 0.0) return vec4(0.0);
+  vec3 c = texture(t, q).rgb;
+  float l = max(c.r, max(c.g, c.b)), m = smoothstep(0.03, 0.35, l);
+  // emission: the fire ramp's colour (never white), covering the floor only a little, so layers add up as light
+  vec3 h = glyphFireRamp(l * l * 0.62 * gain) * m;   // only the brightest cores reach gold; the rest stays orange
+  vec3 gl = textureLod(t, q, 2.5).rgb;
+  float g = max(gl.r, gl.g) * halo;
+  return vec4((h + vec3(0.85, 0.2, 0.02) * g * 1.6) * op, min(1.0, m * 0.55 + g * 0.35) * op);
+}
+void over(inout vec4 acc, vec4 l) { acc.rgb = l.rgb + acc.rgb * (1.0 - l.a); acc.a = l.a + acc.a * (1.0 - l.a); }
+float fadeOut(float t, float a, float b) { return 1.0 - smoothstep(a, b, t); }
+vec4 fireLayers(vec2 d, float R) {
+  float t = uClock, rr = length(d) / R, ang = atan(d.y, d.x), L = 0.85 + 0.15 * uL;
+  vec4 acc = vec4(0.0);
+  // the floor scorched dark red under the whole circle, so the glow reads against the pale stone
+  float shade = 0.92 * (1.0 - smoothstep(0.9, 1.1, rr)) * fadeOut(t, 1.1, 1.45);
+  over(acc, vec4(vec3(0.06, 0.008, 0.0) * shade, shade));
+  // the haze: churning heat (sampled through a slow warp), added as light, fading first
+  vec2 warp = vec2(vn(d * 1.3 + vec2(t * 0.7, 0.0)), vn(d * 1.3 + vec2(0.0, -t * 0.6) + 7.0)) - 0.5;
+  vec4 hz = layerAt(uLHaze, d + warp * 0.35, R, t * 0.25, 1.0, 0.8 * L, 0.6 * smoothstep(0.0, 0.06, t) * fadeOut(t, 0.85, 1.3), 0.0);
+  hz.a *= 0.12; hz.rgb *= 0.75 * (0.45 + 0.55 * smoothstep(0.45, 1.0, rr));   // glowing clouds of heat over the dark bed, brighter toward the rim
+  over(acc, hz);
+  // the rim's glow, spilling outward past the edge
+  float e = rr - 0.97;
+  float rim = exp(-pow(max(e, 0.0) / 0.14, 2.0)) * exp(-pow(min(e, 0.0) / 0.05, 2.0)) * 0.8 * fadeOut(t, 1.05, 1.45);
+  rim *= 0.55 + 0.9 * vn(vec2(cos(ang), sin(ang)) * 7.0 + vec2(rr * 6.0 - t * 1.5, t * 0.8));   // one wispy flow all round the edge
+  over(acc, vec4(vec3(0.95, 0.3, 0.03) * rim, rim * 0.5));
+  // the cracks: fixed in the floor, ripping out from the caster, glowing, then cooling to a dark-red scorch
+  float reveal = smoothstep(0.0, 0.18, t) * 1.1;
+  vec4 ck = layerAt(uLCracks, d, R, 0.0, 1.0, 1.6 * L, (1.0 - smoothstep(reveal - 0.12, reveal, rr)), 1.4);
+  float cool = smoothstep(0.95, 1.35, t);
+  ck.rgb = mix(ck.rgb, vec3(0.25, 0.06, 0.02) * ck.a, cool);
+  ck *= fadeOut(t, 1.15, 1.45) * mix(1.0, 0.35, cool);
+  over(acc, ck);
+  // the rays: turning slowly backward
+  float flash = exp(-t * 14.0);
+  over(acc, layerAt(uLRays, d, R, -t * 0.2, 1.0, (1.2 + 0.15 * flash) * L, fadeOut(t, 1.0, 1.35), 1.2));
+  // the hot centre
+  float c0 = exp(-pow(rr / 0.14, 2.0)) * fadeOut(t, 0.85, 1.25);
+  over(acc, vec4(vec3(1.0, 0.7, 0.2) * c0, c0 * 0.6));
+  // the rings: outer, middle and inner bands turning at their own speeds, ember crackle running round them
+  float band = rr > 0.83 ? 0.55 : rr > 0.5 ? -0.4 : 0.9;
+  float crackle = 0.75 + 0.5 * vn(vec2(cos(ang - t * 2.0), sin(ang - t * 2.0)) * 9.0 + rr * 20.0);
+  vec4 rg = layerAt(uLRings, d, R, t * band, 1.0, crackle * L, fadeOut(t, 1.05, 1.42), 1.6);
+  rg.rgb = mix(rg.rgb, rg.rgb * vec3(1.0, 0.35, 0.15), smoothstep(0.9, 1.3, t));   // cooling to red
+  over(acc, rg);
+  // the four sigils on the middle band, turning with it, burning last
+  float sa = -t * 0.4, k = floor((ang - sa) / 1.5707963 + 0.5), ca = k * 1.5707963 + sa;
+  vec2 outD = vec2(cos(ca), sin(ca)), tanD = vec2(-outD.y, outD.x), lp = d - outD * R * 0.72;
+  float size = R * 0.19;
+  vec2 sq = vec2(dot(lp, tanD), dot(lp, outD)) / size * 0.5 + 0.5;
+  if (sq.x > 0.0 && sq.y > 0.0 && sq.x < 1.0 && sq.y < 1.0) {
+    vec3 sc = texture(uLSigil, sq).rgb;
+    float sl = max(sc.r, max(sc.g, sc.b)), sop = fadeOut(t, 1.1, 1.45), sm = smoothstep(0.02, 0.5, sl);
+    vec3 sg = textureLod(uLSigil, sq, 2.5).rgb;
+    float sh = max(sg.r, sg.g) * 0.8;
+    over(acc, vec4((glyphFireRamp(sl * sl * 0.65 * L) * sm + vec3(0.85, 0.2, 0.02) * sh * 1.2) * sop, min(1.0, sm * 0.85 + sh * 0.3) * sop));
+  }
+  // Arcane's small magenta diamonds between them
+  float ma = ca + 0.7853982;
+  vec2 md = d - vec2(cos(ma), sin(ma)) * R * 0.72;
+  float dm = abs(dot(md, vec2(cos(ma), sin(ma)))) + abs(dot(md, vec2(-sin(ma), cos(ma))));
+  float dia = (1.0 - smoothstep(R * 0.035, R * 0.045, dm)) * fadeOut(t, 1.05, 1.4);
+  float diaG = exp(-pow(dm / (R * 0.07), 2.0)) * 0.5 * fadeOut(t, 1.05, 1.4);
+  over(acc, vec4(vec3(0.95, 0.1, 0.8) * (dia + diaG), min(0.95, dia + diaG * 0.4)));
+  return vec4(acc.rgb, min(0.95, acc.a));
+}
 // The painted glyph circle (uTex: the element's circle glowing on black, edge to edge): its brightness is its mask.
 vec4 decal(vec3 wp) {
   if (uHasTex < 0.5) return decalProc(wp);
   vec2 d = wp.xz - uC; float rr = length(d), R = max(uR, 0.05);
-  if (uFade <= 0.0 || rr > R * 1.08) return vec4(0.0);
+  if (uFade <= 0.0 || rr > R * 1.2) return vec4(0.0);
   float fan = fanK(atan(d.y, d.x));
   if (fan <= 0.0) return vec4(0.0);
+  if (uStyle < 1.5 && uHasLayers > 0.5) return fireLayers(d, R) * uFade * fan;
   if (uStyle < 1.5) return fireGlyph(d, R) * uFade * fan;
   float cs = cos(uSpin), sn = sin(uSpin);
   vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) / R * 0.47 + 0.5;   // the painted circle's rim is 0.47 of the image out
@@ -276,12 +349,22 @@ async function loadGlyph(c: Carried): Promise<void> {
     GLYPH_TEX[c] = t;
   } catch { /* drawn without it */ }
 }
-if (typeof document !== 'undefined') await Promise.all((['fire', 'cold', 'water', 'steam', 'lightning'] as const).map(loadGlyph));
+/** Fire's circle as separate layers (content/generated/fx/glyph-fire-<layer>.jpg), stacked and moved on their own. */
+const LAYER_NAMES = ['haze', 'rings', 'rays', 'cracks', 'sigil'] as const;
+const FIRE_LAYERS: Partial<Record<(typeof LAYER_NAMES)[number], THREE.Texture>> = {};
+async function loadLayer(n: (typeof LAYER_NAMES)[number]): Promise<void> {
+  const url = Object.entries(GLYPH_URLS).find(([p]) => p.endsWith(`/glyph-fire-${n}.jpg`))?.[1];
+  if (!url) return;
+  try {
+    const t = await new THREE.TextureLoader().loadAsync(url);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    FIRE_LAYERS[n] = t;
+  } catch { /* drawn without it */ }
+}
+if (typeof document !== 'undefined') await Promise.all([...(['fire', 'cold', 'water', 'steam', 'lightning'] as const).map(loadGlyph), ...LAYER_NAMES.map(loadLayer)]);
 
 /** The glyph circle's size against the nova's reach, and when it burns out (s after the release). */
-const GLYPH = { r: 0.95, hold: 0.4, burn: 0.8 };
-/** The glyph circle's radius at the caster's feet while charging, `L` full. */
-const glyphChargeR = (L: number): number => 1.3 + 0.9 * L;
+const GLYPH = { r: 0.95, hold: 0.4, burn: 1.3 };
 
 /** The shell: a translucent wall, a crisp bright rim on top, bands of light running up it; uLift raises it off the floor. */
 const SHELL = /* glsl */ `
@@ -498,7 +581,9 @@ class Slot {
   readonly G = {
     uC: { value: new THREE.Vector2() }, uR: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uSpin: { value: 0 }, uStyle: { value: 1 }, uBurn: { value: 0 },
     uClock: { value: 0 }, uL: { value: 1 }, uCol: { value: new THREE.Vector3() }, uHot: { value: new THREE.Vector3() }, ...this.F,
-    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 },
+    uTex: { value: null as THREE.Texture | null }, uHasTex: { value: 0 }, uHasLayers: { value: 0 },
+    uLHaze: { value: null as THREE.Texture | null }, uLRings: { value: null as THREE.Texture | null }, uLRays: { value: null as THREE.Texture | null },
+    uLCracks: { value: null as THREE.Texture | null }, uLSigil: { value: null as THREE.Texture | null },
   };
   readonly S = {
     uFade: { value: 0 }, uClock: { value: 0 }, uGrow: { value: 0 }, uLift: { value: 0 }, uBand: { value: 2.5 }, uBody: { value: 1 }, ...this.F,
@@ -520,6 +605,7 @@ class Slot {
     this.parts.u.uSeed.value = seed; this.parts.count = N_PARTS;
     this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';   // ?fxoff= (view3d/fx-off.ts)
     this.group.add(this.circle.mesh, this.glyphs.mesh, this.shell.mesh, this.parts.mesh);
+    this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';
   }
 
   /** Colour the wave's afterimages, shell and bits in the element it carries (or Arcane's own). */
@@ -540,6 +626,9 @@ class Slot {
     G.uCol.value.set(...p.col); G.uHot.value.set(...p.hot);
     const tex = GLYPH_TEX[c] ?? null;
     G.uTex.value = tex; G.uHasTex.value = tex ? 1 : 0;
+    const ly = c === 'fire' ? FIRE_LAYERS : null, all = !!ly && LAYER_NAMES.every((n) => ly[n]);
+    G.uHasLayers.value = all ? 1 : 0;
+    if (all && ly) { G.uLHaze.value = ly.haze!; G.uLRings.value = ly.rings!; G.uLRays.value = ly.rays!; G.uLCracks.value = ly.cracks!; G.uLSigil.value = ly.sigil!; }
   }
 
   /**
@@ -579,11 +668,8 @@ class Slot {
     if (car) {
       this.D.uFade.value = 0;
       const burn = Math.min(1, Math.max(0, (age - GLYPH.hold) / GLYPH.burn));
-      // after a hold the circle is thrown out from its charge size to its full size in a tenth of a second; its turning
-      // and its flow carry on from the charge (one clock from the cast), so nothing jumps at the release
-      const full = rr * GLYPH.r, R0 = glyphChargeR(ch);
-      const Rg = hold > 0 ? R0 + (full - R0) * easeOut(age / 0.1) : full;
-      this.setGlyphs(car, cx, cy, Rg, burn < 1 ? 1 : 0, Math.max(0, 1 - age / 0.15), burn, L, age + hold);
+      // the glyph circle appears at its full size when the nova goes off, never before (nothing grows or pops into it)
+      this.setGlyphs(car, cx, cy, rr * GLYPH.r, burn < 1 ? 1 : 0, Math.max(0, 1 - age / 0.15), burn, L, age);
     } else this.glyphs.mesh.visible = false;
     this.shell.mesh.visible = shock > 0 && R > RING.r0 && (!car || K.k.uKShell.v > 0.5);
     if (this.shell.mesh.visible) this.shell.place(cx, cy, R, H, 0.25 * q, heightAt);
@@ -621,8 +707,7 @@ class Slot {
     this.D.uC.value.set(cx, cy); this.D.uR.value = 1.0; this.D.uPrev.value = 0; this.D.uPrev2.value = 0; this.D.uShock.value = 0; this.D.uFade.value = Math.min(1, age / 0.08);
     this.D.uGauge.value = 1; this.D.uFill.value = L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
     this.shell.mesh.visible = false;
-    // a nova carrying an element: its glyph circle forming small and dim at the feet, brighter as the charge fills
-    this.setGlyphs(w.carried, cx, cy, glyphChargeR(L), (0.25 + 0.55 * L) * Math.min(1, age / 0.15), 0, 0, L, age);
+    this.glyphs.mesh.visible = false;   // a carried nova's glyph circle waits for the release
     // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s
     const spin = 2 * age + (3.5 * ch * age * age) / hold;
     this.parts.mesh.visible = true;

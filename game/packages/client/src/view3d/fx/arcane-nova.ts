@@ -193,6 +193,40 @@ float vn(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y);
 }
+// Fire's circle: the painted strokes are channels of burning heat. Heat flows round the circle through them (one
+// coherent flow, no separate flames), the outer band and the inner pattern turn against each other, a deep glow of the
+// same pattern lies under it, and it cools from the rim inward to a faint scorch along the stroke cores (uBurn).
+vec3 glyphFireRamp(float T) {
+  vec3 c = mix(vec3(0.4, 0.03, 0.01), vec3(0.85, 0.13, 0.01), smoothstep(0.0, 0.35, T));
+  c = mix(c, vec3(1.0, 0.42, 0.03), smoothstep(0.35, 0.7, T));
+  c = mix(c, vec3(1.0, 0.72, 0.2), smoothstep(0.7, 0.92, T));
+  return mix(c, vec3(1.0, 0.92, 0.7), smoothstep(0.92, 1.1, T));
+}
+vec4 fireGlyph(vec2 d, float R) {
+  float rr = length(d) / R, ang = atan(d.y, d.x);
+  float outer = smoothstep(0.64, 0.7, rr), spin = mix(-0.7 * uSpin, uSpin, outer);
+  float cs = cos(spin), sn = sin(spin);
+  vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) / R * 0.47 + 0.5;
+  vec3 t = texture(uTex, q).rgb;
+  float lum = max(t.r, max(t.g, t.b)), m = smoothstep(0.08, 0.45, lum);
+  float halo = max(textureLod(uTex, q, 4.5).r, textureLod(uTex, q, 4.5).g);
+  // heat flowing round the circle (sampled on rings, so it has no seam), two speeds
+  vec2 p1 = vec2(cos(ang - uClock * 1.1), sin(ang - uClock * 1.1)) * (2.2 + 3.0 * rr) + vec2(rr * 4.0 - uClock * 0.9, 0.0);
+  vec2 p2 = vec2(cos(ang + uClock * 1.7), sin(ang + uClock * 1.7)) * (5.0 + 7.0 * rr);
+  float heat = smoothstep(0.2, 0.85, vn(p1) * 0.65 + vn(p2 + 9.0) * 0.35);
+  // the rim cools first, the cooling running inward
+  float cool = smoothstep(-0.12, 0.12, uBurn * 1.4 - (1.0 - rr) - 0.15);
+  float T = (smoothstep(0.2, 0.95, lum) * 0.4 + heat * 0.55 + 0.08 * uL + 0.15 * uFlash) * (1.0 - cool);
+  // Arcane's diamonds keep their magenta
+  float mag = smoothstep(0.15, 0.35, min(t.r, t.b) - t.g) * (1.0 - cool);
+  vec3 col = mix(glyphFireRamp(T), vec3(0.95, 0.1, 0.8) * (1.0 + 0.5 * uFlash), mag);
+  float aLit = m * smoothstep(0.03, 0.25, T + mag);
+  float aHalo = halo * 0.35 * (1.0 - cool) * (0.7 + 0.3 * heat);
+  float scorch = smoothstep(0.5, 0.9, lum) * cool * 0.3 * (1.0 - smoothstep(0.6, 1.0, uBurn));
+  vec3 rgb = col * aLit + vec3(0.9, 0.18, 0.02) * aHalo;
+  float a = max(aLit * 0.95, scorch) + aHalo * 0.3;
+  return vec4(rgb, min(0.97, a));
+}
 // The painted glyph circle (uTex: the element's circle glowing on black, edge to edge): its brightness is its mask.
 vec4 decal(vec3 wp) {
   if (uHasTex < 0.5) return decalProc(wp);
@@ -200,6 +234,7 @@ vec4 decal(vec3 wp) {
   if (uFade <= 0.0 || rr > R * 1.08) return vec4(0.0);
   float fan = fanK(atan(d.y, d.x));
   if (fan <= 0.0) return vec4(0.0);
+  if (uStyle < 1.5) return fireGlyph(d, R) * uFade * fan;
   float cs = cos(uSpin), sn = sin(uSpin);
   vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) / R * 0.47 + 0.5;   // the painted circle's rim is 0.47 of the image out
   float st = uStyle, b = uBurn;
@@ -210,14 +245,6 @@ vec4 decal(vec3 wp) {
   float n = vn(q * 22.0) * 0.65 + vn(q * 61.0) * 0.35;
   vec3 c = t * (0.85 + 0.2 * uL) * (1.0 + 0.35 * uFlash) + vec3(0.15) * uFlash * m;
   float a = m;
-  if (st < 1.5) {
-    // Fire: the strokes burn away through ember edges, leaving scorch
-    float gone = smoothstep(b * 1.15 - 0.08, b * 1.15, n), edge = (1.0 - gone) * smoothstep(b * 1.15 - 0.2, b * 1.15 - 0.08, n);
-    vec3 scorch = vec3(0.05, 0.035, 0.025);
-    vec3 lit = mix(scorch, c, gone) + vec3(1.0, 0.35, 0.05) * edge * 1.4;
-    float aS = m * (1.0 - smoothstep(0.75, 1.0, b)) * 0.75;
-    return vec4(lit * mix(aS * 0.4, m, gone) * uFade * fan, mix(aS, m * 0.85, gone) * uFade * fan);
-  }
   if (st < 2.5) { c = mix(c, vec3(0.95, 1.0, 1.05) * (0.7 + 0.3 * lum), smoothstep(0.0, 0.5, b)); a = m * (1.0 - smoothstep(0.5, 1.0, b)); }
   else if (st < 3.5) { c = mix(c, vec3(0.04, 0.08, 0.09), smoothstep(0.0, 0.6, b)); a = m * (1.0 - smoothstep(0.4, 1.0, b)) * (1.0 - 0.3 * step(n, b)); }
   else if (st < 4.5) { a = m * (1.0 - b); }
@@ -253,6 +280,8 @@ if (typeof document !== 'undefined') await Promise.all((['fire', 'cold', 'water'
 
 /** The glyph circle's size against the nova's reach, and when it burns out (s after the release). */
 const GLYPH = { r: 0.95, hold: 0.4, burn: 0.8 };
+/** The glyph circle's radius at the caster's feet while charging, `L` full. */
+const glyphChargeR = (L: number): number => 1.3 + 0.9 * L;
 
 /** The shell: a translucent wall, a crisp bright rim on top, bands of light running up it; uLift raises it off the floor. */
 const SHELL = /* glsl */ `
@@ -550,7 +579,11 @@ class Slot {
     if (car) {
       this.D.uFade.value = 0;
       const burn = Math.min(1, Math.max(0, (age - GLYPH.hold) / GLYPH.burn));
-      this.setGlyphs(car, cx, cy, rr * GLYPH.r, burn < 1 ? 1 : 0, Math.max(0, 1 - age / 0.15), burn, L, age);
+      // after a hold the circle is thrown out from its charge size to its full size in a tenth of a second; its turning
+      // and its flow carry on from the charge (one clock from the cast), so nothing jumps at the release
+      const full = rr * GLYPH.r, R0 = glyphChargeR(ch);
+      const Rg = hold > 0 ? R0 + (full - R0) * easeOut(age / 0.1) : full;
+      this.setGlyphs(car, cx, cy, Rg, burn < 1 ? 1 : 0, Math.max(0, 1 - age / 0.15), burn, L, age + hold);
     } else this.glyphs.mesh.visible = false;
     this.shell.mesh.visible = shock > 0 && R > RING.r0 && (!car || K.k.uKShell.v > 0.5);
     if (this.shell.mesh.visible) this.shell.place(cx, cy, R, H, 0.25 * q, heightAt);
@@ -589,7 +622,7 @@ class Slot {
     this.D.uGauge.value = 1; this.D.uFill.value = L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
     this.shell.mesh.visible = false;
     // a nova carrying an element: its glyph circle forming small and dim at the feet, brighter as the charge fills
-    this.setGlyphs(w.carried, cx, cy, 1.3 + 0.9 * L, (0.25 + 0.55 * L) * Math.min(1, age / 0.15), 0, 0, L, age);
+    this.setGlyphs(w.carried, cx, cy, glyphChargeR(L), (0.25 + 0.55 * L) * Math.min(1, age / 0.15), 0, 0, L, age);
     // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s
     const spin = 2 * age + (3.5 * ch * age * age) / hold;
     this.parts.mesh.visible = true;

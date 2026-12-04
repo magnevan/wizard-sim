@@ -24,12 +24,12 @@ import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, heldTicks, type RingRec } from './ring-shape';
+import { RING, RingTracker, centerAt, heldTicks, novaOrQuake, type RingRec } from './ring-shape';
 import { selfDraws } from './self-mix';
 
 /** Plain Water's ring (the Splash ring). */
 export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
 /** Plain Water's burst. */
 export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
 /** A self cast with Water in it draws Douse (unless it's a heal or Scald: self-mix.ts). */

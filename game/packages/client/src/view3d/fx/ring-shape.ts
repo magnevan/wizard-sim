@@ -27,6 +27,13 @@ export const RING = {
   ease: 1.3,
 };
 
+/**
+ * Is this ring a nova or an Earthquake? Each element's ring predicate checks its own look on top, so a quake carrying
+ * an element (the Fire, Frost, Water, Steam, Arcane and Ice quakes) plays Earth's heave (earth-ground.ts) with the
+ * element's own ring riding out over it. why: code/2026-12-04-carried-quakes
+ */
+export const novaOrQuake = (s: SpellSpec): boolean => s.shape === 'nova' || (s.shape === 'quake' && s.form === EL.earth);
+
 /** How much slower than the tuned timing a ring of radius r plays. */
 export const stretchOf = (r: number): number => Math.min(3, Math.max(0.7, r / SHAPES.novaRadius));
 /** The runes behind a ring of radius r (the sim's radius ladder, read back). */

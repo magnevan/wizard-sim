@@ -24,10 +24,10 @@ import { GeyserWatch, STEAM } from './geyser';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, heldTicks, type RingRec } from './ring-shape';
+import { RING, RingTracker, centerAt, heldTicks, novaOrQuake, type RingRec } from './ring-shape';
 
 /** Steam's ring (Fire + Water, Area). */
-export const isSteamNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && s.scald && !s.heal;
+export const isSteamNova = (s: SpellSpec | null | undefined): boolean => !!s && novaOrQuake(s) && s.scald && !s.heal;
 /** Steam's burst: an imbue carrying both Fire and Water. */
 const STEAM_ELS = (1 << EL.fire) | (1 << EL.water);
 export const isSteamBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & STEAM_ELS) === STEAM_ELS;

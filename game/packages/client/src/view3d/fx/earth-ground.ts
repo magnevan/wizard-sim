@@ -31,9 +31,11 @@ import { SIGIL_GLSL } from './zone-sigil';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import { selfDraws } from './self-mix';
 
-/** Plain Earth's ring (the Earthquake): Earth alone, on yourself. */
-export const isEarthQuake = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'quake' && (s.look || s.form) === EL.earth && !s.heal && Array.from(s.counts).every((c, e) => c === 0 || e === EL.earth - 1);
+/**
+ * Earth's ring (the Earthquake), whatever it carries: a carried element's own ring rides out over the heave (ring-shape.ts
+ * novaOrQuake). why: code/2026-12-04-carried-quakes
+ */
+export const isEarthQuake = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'quake' && s.form === EL.earth && !s.heal;
 /** Plain Earth's burst (the Stone burst's line). */
 export const isEarthLine = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.earth;
 /**
@@ -301,7 +303,7 @@ export class EarthGround {
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
       if (e.kind === 'burst' && seat && isEarthQuake(specOf(w, e.who))) {
         const sp = specOf(w, e.who);
-        this.add({ kind: 'quake', key: `q${tick}:${e.who}`, t, x: e.x, z: e.y, r: e.amount ?? 3, n: Math.max(1, Math.min(5, sp.sizeN || sp.formN || 1)), seed: (tick * 13 + e.who * 7) % 9973, ux: 0, uz: 0, len: 0, go: 0 });
+        this.add({ kind: 'quake', key: `q${tick}:${e.who}`, t, x: e.x, z: e.y, r: e.amount ?? 3, n: Math.max(1, Math.min(5, sp.sizeN || sp.formN || 1)), seed: (tick * 13 + e.who * 7) % 9973, ux: 0, uz: 0, len: 0, go: 0, extra: sp.look !== EL.earth ? sp.look : 0 });
       }
       if (e.kind === 'move' && seat && isEarthLine(e)) {
         const dx = (e.x2 ?? e.x) - e.x, dz = (e.y2 ?? e.y) - e.y, L = Math.hypot(dx, dz) || 1;
@@ -424,6 +426,8 @@ export class EarthGround {
     // the crest dies out as it slows past the reach, by distance and by time, so no ring of tiles is left standing
     const crest = crestAt(r.r, a), amp = Math.exp(-Math.max(0, crest - r.r) / 0.45) * Math.max(0, 1 - Math.max(0, a - Q.front) / 0.3) * (a < 0 ? 0 : 1);
     const H = (0.2 + 0.05 * r.n) * amp, W = Q.crest, reach = r.r + 1.2, S = Q.tile;
+    // the Arcane quake: Arcane's sigil burning on the tiles the crest lifts, as on an Arcane geyser's bulge
+    if (r.extra === EL.arcane && amp > 0.02 && k.glyph < this.sigils.length) this.sigils[k.glyph++].set(r.x, r.z, r.r, Math.min(1, a / 0.2) * amp);
     if (amp > 0.02) {
       const i0 = Math.floor((r.x - reach) / S), i1 = Math.ceil((r.x + reach) / S), j0 = Math.floor((r.z - reach) / S), j1 = Math.ceil((r.z + reach) / S);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {

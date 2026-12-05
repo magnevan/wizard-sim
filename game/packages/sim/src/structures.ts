@@ -436,8 +436,15 @@ export function tickStructures(w: World): void {
     if (s.runes[i * N_EL + EL.shield - 1] <= STRUCT.reserve) {
       let oldest = -1;
       for (let k = 0; k < MAX_WALLS; k++) if ((wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) && wl.owner[k] === i && (oldest < 0 || wl.born[k] < wl.born[oldest])) oldest = k;
-      if (oldest >= 0) wl.type[oldest] = WALL.none;
-      else for (let j = 0; j < s.ward.length; j++) if (s.wardBy[j] === i && s.ward[j] !== WARD.stone) s.ward[j] = WARD.none;
+      // the oldest field gives way whole: every segment of its cast at once, each bursting (the view shatters it)
+      if (oldest >= 0) {
+        const born = wl.born[oldest];
+        for (let k = 0; k < MAX_WALLS; k++) {
+          if (!(wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) || wl.owner[k] !== i || wl.born[k] !== born) continue;
+          w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield });
+          wl.type[k] = WALL.none;
+        }
+      } else for (let j = 0; j < s.ward.length; j++) if (s.wardBy[j] === i && s.ward[j] !== WARD.stone) s.ward[j] = WARD.none;
     }
     // Mending ward: heals you slowly while it holds.
     if (s.ward[i] && s.wardEls[i * N_EL + EL.life - 1]) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + STRUCT.mendPerSec / 60);

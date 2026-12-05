@@ -17,23 +17,36 @@
  * why: code/2026-12-05-force-field
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_WALLS, WALL, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, STRUCT, WALL, runeMax, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { premulMaterial } from './particles';
 
 /** The pane's height (u): the stand-in's, a wizard is 2.7. */
-export const FIELD_H = 2.5;
+export const FIELD_H = 4.5;
 const SEC = 1 / 60;
 const MAX_HITS = 16, MAX_SCARS = 24;
+/** The seam band's half-width on the floor (u), its light spilling to the edge. */
+const SEAM_W = 1.1;
 /** Seconds: the seam drawing, the pane rising after it, a dissolve, the seam's linger, a shard's fall. */
 const SEAM_IN = 0.14, RISE = 0.32, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, CRACKLE = 0.09;
 /** A held beam or spray: one record per spot while it touches, a new ring this often (s). */
 const HOLD_GAP = 0.28;
 
-interface Seg { k: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean }
+interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean }
 interface Hit { tick: number; last: number; k: number; born: number; x: number; y: number; h: number; amp: number; turned: boolean }
 interface End { tick: number; seg: Seg; broke: boolean; hpK: number }
+
+/**
+ * How firmly a field is held: its caster's concentration (the Shield pool) above the reserve, 0..1. A field has no hp of
+ * its own; it weakens as that drains and gives way whole at the reserve (the sim's structures.ts).
+ */
+const holdOf = (w: World, owner: number): number => {
+  if (owner < 0 || owner >= MAX_SEATS) return 1;
+  const max = runeMax(w, owner, EL.shield);
+  if (max <= STRUCT.reserve) return 1;
+  return Math.max(0, Math.min(1, (w.seats.runes[owner * N_EL + EL.shield - 1] - STRUCT.reserve) / (max - STRUCT.reserve)));
+};
 
 const hash = (a: number, b = 0, c = 0): number => {
   let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
@@ -185,18 +198,23 @@ void main() {
   // the seam is drawn from its middle outward
   float hl = vUV.z * 0.5, from = abs(vUV.x - hl);
   if (from > hl * drawn + 0.001) discard;
-  float x = abs(vUV.y);
+  float x = abs(vUV.y) * ${SEAM_W.toFixed(2)};   // u from the seam's line
   vec3 gold = vec3(1.0, 0.6, 0.14), white = vec3(1.0, 0.94, 0.8);
-  // inked as the pane's lines: an amber band darkening the stone, a hot gold core, a soft glow round it
-  float ink = exp(-x / 0.3), core = exp(-x / 0.07), glow = exp(-x / 0.6) * 0.5;
-  // short ticks across it every so often, as an inscription
-  float tick = step(0.86, fract(vUV.x * 1.6 + vUV.w)) * (1.0 - smoothstep(0.32, 0.4, x));
+  // a ruled band etched in the floor: a hot core line, a thin rule each side, glyph dashes between them on an amber
+  // underlay that darkens the stone, and the field's light spilling out over the floor round it
+  float core = exp(-x / 0.05);
+  float rule = exp(-abs(x - 0.3) / 0.014);
+  float band = 1.0 - smoothstep(0.26, 0.3, x);
+  float u = vUV.x;
+  float glyph = step(0.45, fract(u * 2.6 + vUV.w)) * step(0.3, fract(u * 7.3 + vUV.w * 3.0)) * smoothstep(0.08, 0.1, x) * (1.0 - smoothstep(0.2, 0.22, x));
+  float spill = exp(-x / 0.55);
   float tip = exp(-(hl * drawn - from) / 0.12) * (1.0 - drawn) * 2.0;   // the bright pen as it draws
-  float shimmer = 0.85 + 0.15 * sin(uTime * 3.0 + vUV.x * 2.0);
-  vec3 amber = vec3(0.42, 0.22, 0.03);
-  float a = max(ink * 0.55, tick * 0.6);
-  vec3 col = amber * 0.5 * a + (gold * (core * 2.4 + glow + tick * 0.9 + tip) + white * core * core * 0.5) * shimmer;
-  a = min(1.0, max(a, core));
+  float run = 0.75 + 0.25 * smoothstep(0.7, 1.0, sin(u * 1.3 - uTime * 2.2));   // a slow pulse running along it
+  vec3 amber = vec3(0.42, 0.2, 0.02);
+  float a = band * 0.45 + spill * 0.12;
+  vec3 col = amber * 0.4 * band;
+  col += (gold * (core * 2.6 + rule * 1.4 + glyph * 0.9 + spill * 0.55 + tip) + white * core * core * 0.6) * run;
+  a = min(1.0, max(a, max(core, max(rule, glyph * 0.8))));
   col *= live; a *= live;
   gl_FragColor = vec4(col, a);
 }`;
@@ -287,7 +305,7 @@ export class ForceFields {
     const wl = w.walls, out: Seg[] = [];
     for (let k = 0; k < MAX_WALLS; k++) {
       if (!ForceFields.draws(w, k)) continue;
-      out.push({ k, born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true });
+      out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true });
     }
     // a chain's inner joins aren't edges: an end shared with another segment of the same cast
     const near = (x0: number, y0: number, x1: number, y1: number) => Math.abs(x0 - x1) + Math.abs(y0 - y1) < 0.05;
@@ -315,7 +333,7 @@ export class ForceFields {
     }
     // what went since the last step: broken (the sim's burst at its middle) or let go
     const now = new Map<number, { seg: Seg; hpK: number }>();
-    for (const s of this.segments(w)) now.set(s.k, { seg: s, hpK: wl.maxHp[s.k] > 0 ? Math.max(0, Math.min(1, wl.hp[s.k] / wl.maxHp[s.k])) : 1 });
+    for (const s of this.segments(w)) now.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
     for (const [k, p] of this.prev) {
       const still = now.get(k);
       if (still && still.seg.born === p.seg.born) continue;
@@ -336,8 +354,7 @@ export class ForceFields {
     for (const h of this.hits) h.last = Math.min(h.last, tick);
     this.ends = this.ends.filter((e) => e.tick <= tick);
     this.prev.clear();
-    const wl = w.walls;
-    for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: wl.maxHp[s.k] > 0 ? Math.max(0, Math.min(1, wl.hp[s.k] / wl.maxHp[s.k])) : 1 });
+    for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
   }
 
   reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.group.visible = false; }
@@ -363,7 +380,7 @@ export class ForceFields {
         }
       }
       if (seam > 0 && seamLive > 0) {
-        const wd = 0.45, n = Math.max(2, Math.ceil(L / 0.5));
+        const wd = SEAM_W, n = Math.max(2, Math.ceil(L / 0.5));
         for (let i = 0; i < n; i++) {
           const f0 = i / n, f1 = (i + 1) / n;
           const c = [[f0, -1], [f1, -1], [f1, 1], [f0, -1], [f1, 1], [f0, 1]];
@@ -375,7 +392,7 @@ export class ForceFields {
       }
     };
     for (const s of segs) {
-      const age = t - s.born * SEC, hpK = wl.maxHp[s.k] > 0 ? Math.max(0, Math.min(1, wl.hp[s.k] / wl.maxHp[s.k])) : 1;
+      const age = t - s.born * SEC, hpK = holdOf(w, s.owner);
       const seam = Math.min(1, age / SEAM_IN), r = Math.max(0, Math.min(1, (age - SEAM_IN * 0.6) / RISE));
       add(s, hpK, 1 - (1 - r) * (1 - r) * (1 - r), 1, seam, 1);
     }
@@ -391,6 +408,20 @@ export class ForceFields {
         add(e.seg, 0, 1, age < CRACKLE ? 1 : 0, 1, seamLive);
         this.shatter(e, age, heightAt, SH, SB, SA);
         if (lights && age < 0.25) lights.add((e.seg.ax + e.seg.bx) / 2, heightAt(e.seg.ax, e.seg.ay) + 1.2, (e.seg.ay + e.seg.by) / 2, 0xffd890, 2.5 * (1 - age / 0.25), 4);
+      }
+    }
+    // motes of the field's light rising off the seam along its foot, fewer as its hold weakens
+    for (const s of segs) {
+      const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L;
+      const on = Math.min(1, Math.max(0, (t - s.born * SEC - SEAM_IN) / RISE)), n = Math.round(L * 5 * (0.4 + 0.6 * holdOf(w, s.owner)));
+      for (let i = 0; i < n; i++) {
+        const r = (c: number) => hash(s.born, s.k * 97 + i, c);
+        const ph = (t * (0.35 + r(1) * 0.3) + r(2)) % 1, f = r(3), side = (r(4) - 0.5) * 0.5;
+        const x = s.ax + dx * f + nx * side, y = s.ay + dy * f + ny * side, g = heightAt(x, y) + ph * 1.8;
+        const a = Math.sin(ph * Math.PI) * 0.9 * on, sz = 0.035 + r(5) * 0.04;
+        if (a <= 0.02) continue;
+        SH.push(x - (dx / L) * sz, g, y - (dy / L) * sz, x + (dx / L) * sz, g, y + (dy / L) * sz, x, g + sz * 2.2, y);
+        SB.push(1, 0, 0, 0, 1, 0, 0, 0, 1); SA.push(a, a, a);
       }
     }
     // the hits drawn now: the newest on walls still standing (or ending)

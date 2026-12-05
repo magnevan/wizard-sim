@@ -49,7 +49,7 @@
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, BTN, KIND, KEYED_EL, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, EL, KIND, KEYED_EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WALL, runeMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
@@ -86,8 +86,14 @@ let MOVE = q.get('move') === '1';
 /** ?once=1: after the cast goes off, seat 0 does nothing more (the demo would cast again), so a floor can burn out. */
 const ONCE = q.get('once') === '1';
 const WALL_HP = q.has('wallhp') ? Number(q.get('wallhp')) : 1;
-/** Walls ?wallhp= has scaled (slot:born), once each; a new run starts it again. */
+/**
+ * Walls ?wallhp= has scaled (slot:born), once each; a new run starts it again. A rock or ice wall gets that share of its
+ * hp; a field has none, so its caster's concentration starts at that share above the reserve and isn't refilled while
+ * it stands (regen would otherwise outpace the blows).
+ */
 const wallScaled = new Set<string>();
+/** Each seat's concentration as ?wallhp= last left it: it may fall, never rise, while a field stands. */
+const heldPool = new Map<number, number>();
 const CLIP = q.get('clip') === '1';
 /** ?studio=1: the VFX Studio's panel beside the live cast (studio.ts). */
 const STUDIO = q.get('studio') === '1';
@@ -314,7 +320,7 @@ function runTo(r: Recipe): Run {
   const t0 = findCast(r.demo), end = Math.max(0, t0 + Math.round(r.t * 60));
   sweepFrom = t0;
   spells.reset();
-  wallScaled.clear();
+  wallScaled.clear(); heldPool.clear();
   const run: Run = { w, bodies, bursts, t0, next: 0 };
   stepTo(run, r.demo, end);
   return run;
@@ -326,10 +332,18 @@ function stepTo(run: Run, d: Demo, end: number): void {
   for (; run.next < end; run.next++) {
     bodies.beforeStep(w);
     stepLab(w, run.next, d, run.t0 - 12);
-    // ?wallhp=0.2: walls raised this step get that share of their hp, so a break comes within a clip's length
+    // ?wallhp=0.2: so a break comes within a clip's length
     if (WALL_HP !== 1) for (let k = 0; k < w.walls.type.length; k++) {
-      const id = `${k}:${w.walls.born[k]}`;
-      if (w.walls.type[k] && !wallScaled.has(id)) { wallScaled.add(id); w.walls.hp[k] = w.walls.maxHp[k] *= WALL_HP; }
+      const id = `${k}:${w.walls.born[k]}`, ty = w.walls.type[k], o = w.walls.owner[k];
+      if (!ty) continue;
+      const field = (ty === WALL.barrier || ty === WALL.curtain) && o >= 0 && o < MAX_SEATS;
+      if (wallScaled.has(id) && !field) continue;
+      wallScaled.add(id);
+      if (field) {
+        const r = STRUCT.reserve, max = runeMax(w, o, EL.shield), at = o * N_EL + EL.shield - 1;
+        w.seats.runes[at] = Math.min(w.seats.runes[at], heldPool.get(o) ?? r + (max - r) * WALL_HP);
+        heldPool.set(o, w.seats.runes[at]);
+      } else w.walls.hp[k] = w.walls.maxHp[k] *= WALL_HP;
     }
     bodies.afterStep(w);
     spells.afterStep(w);

@@ -56,7 +56,7 @@ const brokenBarrierAt = (w: World, x: number, y: number): boolean => {
 /** Heights (u over the floor): a staff's tip, a missile's flight, a beam, a wizard's chest. */
 const STAFF_H = 1.35, MISSILE_H = 1.25, BEAM_H = 1.35;
 /** Wall heights (u) when whole: a wizard is 2.7. */
-const WALL_H: Record<number, number> = { [WALL.rock]: 1.9, [WALL.ice]: 2.0, [WALL.barrier]: 2.5, [WALL.curtain]: 2.5 };
+const WALL_H: Record<number, number> = { [WALL.rock]: 1.9, [WALL.ice]: 2.0, [WALL.barrier]: 4.5, [WALL.curtain]: 4.5 };
 /** How long (s) an event's stand-in stays. */
 const LIFE = { burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
 

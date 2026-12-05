@@ -416,18 +416,38 @@ def bay_widths(n):
     return [2] * ((n - 3) // 2) + [3]
 
 
-def bays(allsegs, bld, T, edge_objs, err, gid):
+def building_groups(rows, bld):
+    """Building levels painted side by side are parts of one building: each part's glyph -> its building's (the first
+    glyph, in order, of the parts that touch)."""
+    root = {g: g for g in bld}
+    def find(g):
+        while root[g] != g: g = root[g]
+        return g
+    for i, r in enumerate(rows):
+        for j, a in enumerate(r):
+            for b in (r[j + 1] if j + 1 < len(r) else None, rows[i + 1][j] if i + 1 < len(rows) else None):
+                if a in bld and b in bld and find(a) != find(b):
+                    x, y = sorted((find(a), find(b))); root[y] = x
+    return {g: find(g) for g in bld}
+
+
+def bays(allsegs, bld, T, edge_objs, err, gid, lowg, group):
     """Every building's straight walls cut into bays. Returns bay_of (a segment's id -> its bay: w cells wide, i its place
     in it, v the bay's ground storey: door, window or plain, from the edge overrides on its sections), bay_lines (the
-    (vertex, level) pairs where a pilaster stands: bay lines and corners) and each building's storeys (its eaves over
-    the highest ground at its foot, in STOREY steps)."""
+    (vertex, level) pairs where a pilaster stands: bay lines and corners), each part's storeys (its eaves over the
+    highest ground at its building's foot, in STOREY steps, so a tower counts its storeys from the ground and not from
+    the roof beside it) and inner (the ids of the wall sections that stand on a lower part of the same building)."""
     key = lambda p: (round(p[0], 4), round(p[1], 4))
     over = {key(o['at']): o.get('v', 'plain') for o in edge_objs}
     bay_of, lines, storeys = {}, set(), {}
+    inner = {id(s) for s in allsegs if s[2] in bld and lowg(s) in bld and group[lowg(s)] == group[s[2]]}
+    ground = {}
+    for s in allsegs:
+        if s[2] in bld and id(s) not in inner: ground[group[s[2]]] = max(ground.get(group[s[2]], -1e9), s[3])
     for g in sorted(bld):
         mine = [s for s in allsegs if s[2] == g and s[4] == 'wall']
         if not mine: storeys[g] = 1; continue
-        rise = T[g]['h'] - max(s[3] for s in mine)
+        rise = T[g]['h'] - ground.get(group[g], max(s[3] for s in mine))
         storeys[g] = max(1, round(rise / STOREY))
         if abs(rise - storeys[g] * STOREY) > 0.5:
             err('building-storey', f"{T[g].get('name', g)}: its eaves stand {rise:.1f} m over the ground, not a whole number of {STOREY:g} m storeys",
@@ -437,7 +457,8 @@ def bays(allsegs, bld, T, edge_objs, err, gid):
         for s in mine:
             if s not in halves: lines.add((key(s[0]), g)); lines.add((key(s[1]), g))      # taken off again inside each bay, below
         for s in halves: lines.discard((key(s[0]), g)); lines.discard((key(s[1]), g))      # a square corner is its own pier
-        d = lambda s: (round(s[1][0] - s[0][0]), round(s[1][1] - s[0][1]))
+        # a run goes on while the wall keeps its direction and stands on the same thing (the ground, or one lower part)
+        d = lambda s: (round(s[1][0] - s[0][0]), round(s[1][1] - s[0][1]), lowg(s) if id(s) in inner else None)
         start = {(key(s[0]), d(s)): s for s in straight}; ends = {(key(s[1]), d(s)) for s in straight}
         for h0 in straight:
             if (key(h0[0]), d(h0)) in ends: continue                                 # not a run's first section
@@ -451,56 +472,69 @@ def bays(allsegs, bld, T, edge_objs, err, gid):
                 for i, s in enumerate(part):
                     bay_of[id(s)] = dict(w=w, i=i, v=v)
                     if i: lines.discard((key(s[0]), g))
-    return bay_of, lines, storeys
+    return bay_of, lines, storeys, inner
 
 
-def roofs(floors, bld, T, G, gid, err):
-    """Each building's roof, worked out from its outline, as one building.roof per building (verts: x u, y u, z m over the
-    eaves; tris). A hip roof's height is its distance in from the walls, so its contour rings are the outline drawn
-    inward with square corners; a gable roof (a plain rectangle only) rises from its two long walls. `roof: flat` is none."""
+def roofs(floors, allsegs, bld, T, G, gid, err):
+    """Each building part's roof, worked out from its outline, as one building.roof per part (verts: x u, y u, z m over
+    the eaves; tris), and each part's roof height (m). A roof rises from the part's open edges, the walls that stand over
+    the ground or a lower part, and runs into any taller part beside it: its height at a point is the distance in from
+    the nearest open edge. `hip` rises from every open edge; `gable` only from those along its ridge (`ridge`: x or y,
+    by default the part's long side), leaving a gable wall at the others, so against a taller wall it is a lean-to.
+    `flat` is none."""
     from shapely import delaunay_triangles
-    from shapely.geometry import MultiPoint
-    out = []
+    from shapely.geometry import MultiPoint, box
+    out, tops = [], {}
     for g in sorted(bld):
         t = T[g]; kind_ = t.get('roof', 'hip')
         if kind_ == 'flat' or not floors[g]: continue
         rise = math.tan(math.radians(t.get('pitch', ROOF_PITCH))) * G * 0.6      # m up per cell in from the wall
+        opens = [LineString([s[0], s[1]]) for s in allsegs if s[2] == g]
         u = unary_union(floors[g]).buffer(0)
         for poly in getattr(u, 'geoms', [u]):
             if poly.area < 1: continue
             x0, y0, x1, y1 = poly.bounds
-            rect = abs(poly.area - (x1 - x0) * (y1 - y0)) < 1e-6
-            if kind_ == 'gable' and not rect:
-                err('roof-gable', f"{t.get('name', g)}: a gable roof needs a plain rectangle; a hip roof is drawn", (poly.centroid.x, poly.centroid.y), [gid[g]], 'warning')
-            gable = kind_ == 'gable' and rect
-            if gable:
-                along_x = (x1 - x0) >= (y1 - y0)
-                dist = (lambda x, y: min(y - y0, y1 - y)) if along_x else (lambda x, y: min(x - x0, x1 - x))
-                mid = (y0 + y1) / 2 if along_x else (x0 + x1) / 2
-                pts = [(x, y) for x in (x0, x1) for y in (y0, mid, y1)] if along_x else [(x, y) for y in (y0, y1) for x in (x0, mid, x1)]
+            mine = [l for l in opens if poly.boundary.distance(l) < 1e-6]
+            axis = t.get('ridge') or ('x' if (x1 - x0) >= (y1 - y0) else 'y')
+            along = [l for l in mine if (abs(l.coords[1][1] - l.coords[0][1]) < 1e-6 if axis == 'x' else abs(l.coords[1][0] - l.coords[0][0]) < 1e-6)]
+            gable = kind_ == 'gable' and bool(along)
+            if kind_ == 'gable' and not along:
+                err('roof-gable', f"{t.get('name', g)}: no open wall runs along its ridge ({axis}); a hip roof is drawn", (poly.centroid.x, poly.centroid.y), [gid[g]], 'warning')
+            if not mine: continue                           # shut in by taller parts on every side: a flat top
+            edge = unary_union(along if gable else mine)
+            if gable:                                       # planes off the lines of its open long walls, whatever their ends
+                cs = sorted({round(l.coords[0][1 if axis == 'x' else 0], 4) for l in along})
+                dist = lambda x, y: min(abs((y if axis == 'x' else x) - c) for c in cs)
+                cut = lambda d: unary_union([box(x0 - 1, c - d, x1 + 1, c + d) if axis == 'x' else box(c - d, y0 - 1, c + d, y1 + 1) for c in cs])
+                shrink = lambda d: poly.difference(cut(d))
+            elif poly.boundary.difference(edge.buffer(0.75)).length < 1e-6:   # open all round: square-cornered rings, so the hips run straight
+                rim = poly.boundary; dist = lambda x, y: rim.distance(Point(x, y))
+                shrink = lambda d: poly.buffer(-d, join_style=2)
             else:
-                edge = poly.boundary; dist = lambda x, y: edge.distance(Point(x, y))
-                pts = []
-                def rings(part):                           # the outline's contour rings, square-cornered: their corners trace the hips
-                    for line in [part.exterior] + list(part.interiors):
-                        n = max(1, int(line.length / 1.0))
-                        pts.extend([line.interpolate(i / n, normalized=True).coords[0] for i in range(n)] + list(line.coords))
-                    inner = part.buffer(-ROOF_STEP, join_style=2)
-                    if inner.is_empty:                     # this part closes within a step: its last sliver is the ridge
-                        lo, hi = 0.0, ROOF_STEP
-                        while hi - lo > 2e-3:
-                            m = (lo + hi) / 2
-                            if part.buffer(-m, join_style=2).is_empty: hi = m
-                            else: lo = m
-                        last = part.buffer(-lo, join_style=2) if lo else part
-                        for r in getattr(last, 'geoms', [last]):
-                            if r.geom_type != 'Polygon': continue
-                            n = max(1, int(r.exterior.length / ROOF_STEP))    # close-set along the ridge, so no triangle cuts across it
-                            pts.extend([r.exterior.interpolate(i / n, normalized=True).coords[0] for i in range(n)] + list(r.exterior.coords))
-                        return
-                    for r in getattr(inner, 'geoms', [inner]):
-                        if r.geom_type == 'Polygon': rings(r)
-                rings(poly)
+                dist = lambda x, y: edge.distance(Point(x, y))
+                shrink = lambda d: poly.difference(edge.buffer(d, quad_segs=4))
+            within = lambda part, d: (part.intersection(shrink(d)) if d > 0 else part)
+            pts = []
+            def rings(part, d0):                           # the roof's contour rings: what lies d0 or more in from the open edges
+                for line in [part.exterior] + list(part.interiors):
+                    n = max(1, int(line.length / 1.0))
+                    pts.extend([line.interpolate(i / n, normalized=True).coords[0] for i in range(n)] + list(line.coords))
+                inner = within(part, d0 + ROOF_STEP)
+                if inner.is_empty or inner.area < 1e-9:    # this part closes within a step: its last sliver is the ridge
+                    lo, hi = d0, d0 + ROOF_STEP
+                    while hi - lo > 2e-3:
+                        m = (lo + hi) / 2
+                        if within(part, m).area < 1e-9: hi = m
+                        else: lo = m
+                    last = within(part, lo) if lo > d0 else part
+                    for r in getattr(last, 'geoms', [last]):
+                        if r.geom_type != 'Polygon': continue
+                        n = max(1, int(r.exterior.length / ROOF_STEP))    # close-set along the ridge, so no triangle cuts across it
+                        pts.extend([r.exterior.interpolate(i / n, normalized=True).coords[0] for i in range(n)] + list(r.exterior.coords))
+                    return
+                for r in getattr(inner, 'geoms', [inner]):
+                    if r.geom_type == 'Polygon' and r.area > 1e-9: rings(r, d0 + ROOF_STEP)
+            rings(poly, 0.0)
             pts = sorted({(round(x, 3), round(y, 3)) for x, y in pts})
             index = {p: i for i, p in enumerate(pts)}
             inside = poly.buffer(1e-6); tris = []
@@ -509,10 +543,11 @@ def roofs(floors, bld, T, G, gid, err):
                 ids = [index.get((round(x, 3), round(y, 3))) for x, y in tri.exterior.coords[:3]]
                 if None not in ids: tris += ids
             verts = [v for x, y in pts for v in (round(x * G, 3), round(y * G, 3), round(max(0.0, dist(x, y)) * rise, 3))]
-            c = poly.centroid
+            c = poly.centroid; top = round(max(verts[2::3]), 3)
+            tops[g] = max(tops.get(g, 0), top)
             out.append(dict(p='building.roof', x=round(c.x * G, 3), y=round(c.y * G, 3), h=t['h'], rot=0, src=gid[g],
-                            roof='gable' if gable else 'hip', top=round(max(verts[2::3]), 3), verts=verts, tris=tris))
-    return out
+                            roof='gable' if gable else 'hip', top=top, verts=verts, tris=tris))
+    return out, tops
 
 
 def compile_scene(sc):
@@ -780,7 +815,9 @@ def compile_scene(sc):
         return up.get('edge', 'retain')
     allsegs = segs + sweeps
     for s in allsegs: s.insert(4, treat(s))   # s = [a, b, terrace, lower, treatment, (('sweep', curve id))]
-    bay_of, bay_lines, storeys = bays(allsegs, bld, T, kind('edge'), err, gid)
+    lowg = lambda s: low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)))
+    bay_of, bay_lines, storeys, inner = bays(allsegs, bld, T, kind('edge'), err, gid, lowg, building_groups(rows, bld))
+    roof_inst, roof_top = roofs(floors, allsegs, bld, T, G, gid, err)
 
     # ---- runs and joints ----
     key = lambda p: (round(p[0], 4), round(p[1], 4))
@@ -983,11 +1020,12 @@ def compile_scene(sc):
         b = bay_of.get(id(s))
         if b: it['bay'] = [b['w'], b['i'], storeys[ter], b['v']]     # its bay's width (cells), its place in it, the storeys, the bay's ground storey
         elif ter in bld: it['bay'] = [1, 0, storeys[ter], 'plain']; it.pop('v', None)   # a chamfer or a curve: plain wall
+        if id(s) in inner: it['clear'] = round(lower + roof_top.get(lowg(s), 0), 2)   # it stands on a lower part: what its roof hides (m)
         inst.append(it)
     for o in kind('edge'):
         if o['id'] not in used_over: err('edge-missing', f"{label(o)}: no edge section at {o['at']}", o['at'], [o['id']], 'warning')
     inst += arches(allsegs, inst)
-    inst += roofs(floors, bld, T, G, gid, err)
+    inst += roof_inst
 
     # ---- falls: water pouring over an edge into lower water, drawn to size by the renderer (kit-fall.ts), never a model ----
     def falls(allsegs):

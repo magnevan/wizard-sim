@@ -21,6 +21,7 @@ import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, runeMax, specO
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { premulMaterial } from './particles';
+import { FX_U } from './stage';
 
 /** The pane's height (u): the stand-in's, a wizard is 2.7. */
 /** The pane's geometry height (u); its crest stands CREST_DROP below, with the haze above it. */
@@ -28,6 +29,8 @@ export const FIELD_H = 4.9;
 const CREST_DROP = 0.45;
 const SEC = 1 / 60;
 const MAX_HITS = 16, MAX_SCARS = 24;
+/** An ally's spell through the glass: the tent's radius and depth (u), and pixels of bend a unit of the normal's lean gives. */
+const PASS_R = 1.25, PASS_DEPTH = 0.55, PASS_REFRACT = 60;
 /** The seam mesh's half-width (u): room for the raise's shockwave to run out over the floor. */
 const SEAM_GEO = 2.6;
 /** Seconds: the seam drawing, the pane rising after it, a dissolve, the seam's linger, a shard's fall. */
@@ -103,25 +106,19 @@ const hash = (a: number, b = 0, c = 0): number => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-const PANE_VERT = /* glsl */ `
+/**
+ * The glass's shape, shared by the pane and its refraction (so what's behind bends exactly where the glass does):
+ * where it stands, how far each hit or pass pushes it along its normal, and the normal it ends up with.
+ */
+const DISP = /* glsl */ `
 uniform float uTime;
 uniform vec4 uHitA[${MAX_HITS}];   // x, y (height), z, t0
 uniform vec4 uHitB[${MAX_HITS}];   // amp (signed: a pass's way through), t last touched, mode (Hit.mode), barrier
 uniform float uNHits;
 attribute vec3 aNormal;  // the pane's normal in x, z; y carries the raise's flare (1 as it erupts, 0 settled)
-attribute vec4 aWall;    // hp 0..1, rise 0..1, live 0..1, wall slot
-varying float vIntro;
+attribute vec4 aWall;    // hp 0..1, rise 0..1, live 0..1, barrier
 attribute vec4 aUV;      // along the chain (u), up (0..1), to a chain end (u), seed
-varying vec3 vWorld;
-varying vec4 vWall;
-varying vec4 vUV;
-void main() {
-  vec3 p = position;
-  // the pane rises out of the seam: its top follows the rise
-  p.y = mix(position.y - aUV.y * ${FIELD_H.toFixed(2)}, position.y, aWall.y);
-  // a long slow wave along the top: the field is held, not cut
-  p.y += sin(aUV.x * 0.7 - uTime * 1.3) * 0.12 * aUV.y * aUV.y * aUV.y * aWall.y;
-  // hits flex it: a dent at the point, then a ring of waves running out
+float pushAt(vec3 p) {
   float push = 0.0;
   for (int i = 0; i < ${MAX_HITS}; i++) {
     if (float(i) >= uNHits) break;
@@ -130,22 +127,75 @@ void main() {
     if (age < 0.0 || age > 1.2) continue;
     float mode = uHitB[i].z, sgn = sign(uHitB[i].x), a = abs(uHitB[i].x), held = uTime - uHitB[i].y;
     if (mode < 1.5) {
+      // a hit: a dent at the point, then a ring of waves running out
       push -= a * 0.16 * exp(-d * d * 3.0) * exp(-age * 9.0);
       float front = age * 3.2;
       push += a * 0.07 * sin((d - front) * 9.0) * exp(-abs(d - front) * 2.5) * exp(-age * 3.5) * smoothstep(0.0, 0.3, d);
     } else if (mode < 2.5) {
-      // an ally's shot through: the glass bows the way it travels, then springs back with a wobble
-      push += sgn * a * (0.26 * exp(-d * d * 3.5) * exp(-age * 6.0) - 0.08 * sin(age * 16.0) * exp(-age * 4.0) * exp(-d * d * 1.5));
+      // an ally's shot: the glass is dragged along with it into a tent, let go, springs back past flat, wobbles out
+      float tent = 1.0 - smoothstep(0.0, ${PASS_R.toFixed(2)}, d); tent *= tent;
+      float env = age < 0.07 ? age / 0.07 : cos((age - 0.07) * 24.0) * exp(-(age - 0.07) * 7.0);
+      push += sgn * a * ${PASS_DEPTH.toFixed(2)} * tent * env;
     } else {
-      // an ally's beam through: bowed while it holds, slow waves running out
-      float on = held < 0.08 ? 1.0 : exp(-(held - 0.08) * 6.0), front = age * 1.6;
-      push += sgn * a * 0.12 * exp(-d * d * 4.0) * on;
-      push += a * 0.04 * sin((d - front) * 7.0) * exp(-abs(d - front) * 2.5) * exp(-age * 2.5) * smoothstep(0.2, 0.5, d);
+      // an ally's beam: a steady dip round it like a lens while it holds, shimmering
+      float on = held < 0.08 ? 1.0 : exp(-(held - 0.08) * 6.0);
+      float tent = 1.0 - smoothstep(0.0, ${(PASS_R * 0.8).toFixed(2)}, d); tent *= tent;
+      push += sgn * a * (${(PASS_DEPTH * 0.6).toFixed(2)} + 0.04 * sin(uTime * 11.0 + d * 7.0)) * tent * on;
     }
   }
-  p += vec3(aNormal.x, 0.0, aNormal.z) * push;
+  return push;
+}
+// the glass where it stands, before any push: risen out of the seam, the top in its slow wave
+vec3 baseAt() {
+  vec3 p = position;
+  p.y = mix(position.y - aUV.y * ${FIELD_H.toFixed(2)}, position.y, aWall.y);
+  p.y += sin(aUV.x * 0.7 - uTime * 1.3) * 0.12 * aUV.y * aUV.y * aUV.y * aWall.y;
+  return p;
+}
+// pushed, with the normal it bends to (from the push's slope along the pane and up it)
+void bent(out vec3 p, out vec3 n0, out vec3 n) {
+  vec3 b = baseAt();
+  n0 = vec3(aNormal.x, 0.0, aNormal.z);
+  vec3 t = vec3(-n0.z, 0.0, n0.x), up = vec3(0.0, 1.0, 0.0);
+  float e = 0.12, k = pushAt(b);
+  p = b + n0 * k;
+  n = k == 0.0 ? n0 : normalize(n0 - t * (pushAt(b + t * e) - k) / e - up * (pushAt(b + up * e) - k) / e);
+}`;
+
+const PANE_VERT = /* glsl */ `
+${DISP}
+varying float vIntro;
+varying vec3 vWorld;
+varying vec4 vWall;
+varying vec4 vUV;
+varying vec3 vN, vN0;   // the bent normal and the flat one (world): the glass's glints as it flexes
+void main() {
+  vec3 p, n0, n;
+  bent(p, n0, n);
   vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y;
+  vN = n; vN0 = n0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+
+/** The refraction: the pane drawn into the stage's distortion pass, bending the frame by how far its normal leans. */
+const BEND_VERT = /* glsl */ `
+${DISP}
+varying vec2 vOff; varying float vViewZ; varying float vLive;
+void main() {
+  vec3 p, n0, n;
+  bent(p, n0, n);
+  vOff = (viewMatrix * vec4(n - n0, 0.0)).xy; vLive = aWall.z;
+  vec4 mv = viewMatrix * vec4(p, 1.0); vViewZ = mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const BEND_FRAG = /* glsl */ `
+#include <packing>
+uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+varying vec2 vOff; varying float vViewZ; varying float vLive;
+void main() {
+  float scene = -perspectiveDepthToViewZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  if (-vViewZ > scene + 0.12 || dot(vOff, vOff) < 1e-5) discard;   // behind something nearer, or flat
+  gl_FragColor = vec4(vOff * ${PASS_REFRACT.toFixed(1)} * vLive, 1.0, 1.0);
 }`;
 
 const NOISE = /* glsl */ `
@@ -178,7 +228,13 @@ varying vec3 vWorld;
 varying vec4 vWall;
 varying vec4 vUV;
 varying float vIntro;
+varying vec3 vN, vN0;
 ${NOISE}
+// a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
+float glintOf(vec3 n, vec3 view) {
+  vec3 L = normalize(vec3(-0.4, 0.8, 0.45));
+  return pow(max(abs(dot(reflect(-view, n), L)), 0.0), 40.0);
+}
 void main() {
   float hp = vWall.x, live = vWall.z, v = vUV.y, u = vUV.x;
   float top = 1.0;   // the pane is stretched up out of the seam as it rises (the vertex shader), so its top is always v = 1
@@ -226,9 +282,8 @@ void main() {
     float f = fl * (0.3 + streak * 1.8 * (0.4 + 0.6 * v)) * (dC > 0.0 ? exp(-above / 0.3) : 1.0);
     col += (gold * 0.9 + white * 0.35) * f; a += f * 0.35;
   }
-  // hits: a flash at the point, a bright ring running out, a glow while a beam holds on it. An ally's shot or beam
-  // passing through is gentler and different: the glass parts round it (clearK) with a soft gold rim, no flash
-  vec3 hitCol = vec3(0.0); float hitA = 0.0, clearK = 0.0, hitInk = 0.0;
+  // hits: a flash at the point, a bright ring running out, a glow while a beam holds on it
+  vec3 hitCol = vec3(0.0); float hitA = 0.0;
   for (int i = 0; i < ${MAX_HITS}; i++) {
     if (float(i) >= uNHits) break;
     if (abs(uHitB[i].w - vWall.w) > 0.5) continue;
@@ -242,28 +297,15 @@ void main() {
       float ring = exp(-abs(d - front) / 0.05) * exp(-age * 3.2) * smoothstep(0.05, 0.25, d);
       float halo = exp(-d * 2.2) * exp(-age * 5.0) * 0.35;
       k = amp * (flash * 2.2 + ring * 1.1 + halo);
-    } else if (mode < 2.5) {
-      // a shot: an iris opens round it and closes, a softer wake ring swirls out after
-      float r = 0.32 + age * 1.1;
-      float iris = exp(-abs(d - r) / 0.05) * exp(-age * 5.0);
-      float wake = exp(-abs(d - age * 2.0) / 0.09) * exp(-age * 3.0) * smoothstep(0.2, 0.5, d) * 0.5;
-      clearK = max(clearK, (1.0 - smoothstep(r * 0.55, r, d)) * exp(-age * 6.0));
-      hitInk = max(hitInk, exp(-abs(d - r) / 0.12) * exp(-age * 5.0) * 0.7);
-      k = aa * (iris * 1.6 + wake);
-    } else {
-      // a beam: a ring of gold hugging it like a grommet while it holds, slow waves out
-      float on = held < 0.08 ? 1.0 : exp(-(held - 0.08) * 8.0);
-      float grom = exp(-abs(d - 0.3) / 0.04) * on, glow = exp(-d * 2.5) * on * 0.3;
-      float wave = exp(-abs(d - age * 1.6) / 0.06) * exp(-age * 2.5) * smoothstep(0.3, 0.6, d) * 0.6;
-      clearK = max(clearK, (1.0 - smoothstep(0.18, 0.28, d)) * on);
-      hitInk = max(hitInk, exp(-abs(d - 0.3) / 0.12) * on * 0.75);
-      k = aa * (grom * 2.6 + glow + wave);
-    }
+    }   // an ally's spell through draws nothing of its own: the glass bends (vBend, below) and what's behind it refracts
     hitCol += mix(gold, white, 0.35) * k; hitA += min(1.0, k) * 0.6;
   }
-  // a pass's rim is inked like the pane's own lines (an amber band under the gold), so it reads over a bright beam
-  col = mix(col * (1.0 - clearK * 0.85), amber * 0.5, hitInk) + hitCol;
-  a = mix(a * (1.0 - clearK * 0.85), 0.85, hitInk) + hitA;
+  col += hitCol; a += hitA;
+  // as the glass flexes it catches the light: only the glint the bending adds (bent minus flat), so a flat pane shows
+  // none, and it slides over the curve as it moves
+  vec3 view = normalize(cameraPosition - vWorld);
+  float glint2 = max(0.0, glintOf(normalize(vN), view) - glintOf(vN0, view));
+  col += (white * 0.8 + gold * 0.6) * glint2 * clear; a += glint2 * 0.4 * clear;
   // cracks: fine bright fractures round where it was hit, spreading as its hp falls
   float hurt = 1.0 - hp;
   if (hurt > 0.15) {
@@ -379,6 +421,8 @@ class Dyn {
 
 export class ForceFields {
   readonly group = new THREE.Group();
+  /** The glass's refraction where hits and allies' spells flex it: the host adds it to the stage's distortion scene (FxStage.distort). */
+  readonly haze = new THREE.Group();
   private readonly U = {
     uTime: { value: 0 }, uNHits: { value: 0 }, uNScars: { value: 0 },
     uHitA: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
@@ -410,6 +454,11 @@ export class ForceFields {
       this.group.add(mesh);
     }
     this.group.name = 'force-field';
+    // the refraction: the same glass, drawn into the stage's distortion pass while something flexes it
+    const bendM = new THREE.ShaderMaterial({ uniforms: { ...this.U, ...FX_U }, vertexShader: BEND_VERT, fragmentShader: BEND_FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    const bendMesh = new THREE.Mesh(this.pane.geometry, bendM);
+    bendMesh.name = 'field.refract'; bendMesh.frustumCulled = false;
+    this.haze.add(bendMesh); this.haze.visible = false;
   }
 
   /** Does this module draw wall k (so the stand-ins don't)? */
@@ -525,7 +574,7 @@ export class ForceFields {
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, ly = lays.get(s)!, seed = ly.seed;
       // the normal at f: shared with the neighbour at a joint, its own between
       const nAt = (f: number): [number, number] => (f <= 0 ? [ly.nAx, ly.nAy] : f >= 1 ? [ly.nBx, ly.nBy] : [nx, ny]);
-      const cols = Math.max(2, Math.ceil(L / 0.25)), rows = 8;
+      const cols = Math.max(2, Math.ceil(L / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
       if (live > 0 && rise > 0) {
         for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
           const quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
@@ -608,6 +657,7 @@ export class ForceFields {
       this.U.uScar.value[ns++].set(h.x, heightAt(h.x, h.y) + h.h, h.y, groups.get(groupKey(h.owner, h.born))!);
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
+    this.haze.visible = nh > 0 && P.length > 0;   // the distortion pass runs only while something flexes the glass
     this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.draw(P.length / 3);
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);

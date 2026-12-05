@@ -506,15 +506,19 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
     from shapely import delaunay_triangles
     from shapely.geometry import MultiPoint, box
     out, tops = [], {}
+    shape = {n: unary_union(floors[n]).buffer(0) for n in bld if floors[n]}
     for g in sorted(bld):
         t = T[g]; kind_ = t.get('roof', 'hip')
         if kind_ == 'flat' or not floors[g]: continue
-        rise = math.tan(math.radians(t.get('pitch', ROOF_PITCH))) * G * 0.6      # m up per cell in from the wall
+        rise0 = math.tan(math.radians(t.get('pitch', ROOF_PITCH))) * G * 0.6     # m up per cell in from the wall
         opens = [LineString([s[0], s[1]]) for s in allsegs if s[2] == g]
+        def beside(line):                                   # the tallest other part along this stretch of the outline (m), or None
+            hs = [T[n]['h'] for n, p in shape.items() if n != g and p.buffer(0.02).intersection(line).length > 0.4]
+            return max(hs) if hs else None
         u = unary_union(floors[g]).buffer(0)
         for poly in getattr(u, 'geoms', [u]):
             if poly.area < 1: continue
-            x0, y0, x1, y1 = poly.bounds
+            x0, y0, x1, y1 = poly.bounds; rise = rise0; ends = []
             mine = [l for l in opens if poly.boundary.distance(l) < 1e-6]
             axis = t.get('ridge') or ('x' if (x1 - x0) >= (y1 - y0) else 'y')
             along = [l for l in mine if (abs(l.coords[1][1] - l.coords[0][1]) < 1e-6 if axis == 'x' else abs(l.coords[1][0] - l.coords[0][0]) < 1e-6)]
@@ -524,7 +528,21 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
             if not mine: continue                           # shut in by taller parts on every side: a flat top
             edge = unary_union(along if gable else mine)
             if gable:                                       # planes off the lines of its open long walls, whatever their ends
-                cs = sorted({round(l.coords[0][1 if axis == 'x' else 0], 4) for l in along})
+                cs = {round(l.coords[0][1 if axis == 'x' else 0], 4) for l in along}
+                c0, c1 = (y0, y1) if axis == 'x' else (x0, x1); e0, e1 = (x0, x1) if axis == 'x' else (y0, y1)
+                across = lambda c: LineString([(e0, c), (e1, c)] if axis == 'x' else [(c, e0), (c, e1)])
+                endline = lambda e: LineString([(e, c0), (e, c1)] if axis == 'x' else [(c0, e), (c1, e)])
+                tall = None
+                for c in (c0, c1):                          # a long side with no wall of its own: a part as high (the roofs meet in a valley) or taller (a lean-to)
+                    if round(c, 4) in cs: continue
+                    hb = beside(across(c))
+                    if hb is not None and hb > t['h'] + 0.5: tall = hb if tall is None else min(tall, hb)
+                    else: cs.add(round(c, 4))
+                cs = sorted(cs)
+                if len(cs) == 1 and tall is not None:       # a lean-to tops out under the taller part's eaves
+                    rise = min(rise, max(0.05, (tall - t['h'] - 0.4) / (c1 - c0)))
+                if len(cs) == 2:                            # a ridge end: against a part as high or higher it runs on into that roof, else it is a gable wall
+                    ends = [(e, s, (beside(endline(e)) or -1e9) >= t['h'] - 0.5) for e, s in ((e0, -1), (e1, 1))]
                 dist = lambda x, y: min(abs((y if axis == 'x' else x) - c) for c in cs)
                 cut = lambda d: unary_union([box(x0 - 1, c - d, x1 + 1, c + d) if axis == 'x' else box(c - d, y0 - 1, c + d, y1 + 1) for c in cs])
                 shrink = lambda d: poly.difference(cut(d))
@@ -565,6 +583,17 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
                 if None not in ids: tris += ids
             verts = [v for x, y in pts for v in (round(x * G, 3), round(y * G, 3), round(max(0.0, dist(x, y)) * rise, 3))]
             c = poly.centroid; top = round(max(verts[2::3]), 3)
+            for e, s, joined in ends:
+                mid, half = (c0 + c1) / 2, (c1 - c0) / 2
+                xy = (lambda a, b: (a, b)) if axis == 'x' else (lambda a, b: (b, a))
+                if joined:                                  # two triangles carry the ridge half its width into the roof beside it: the valleys
+                    k = len(verts) // 3
+                    for (px, py), z in ((xy(e, c0), 0), (xy(e, c1), 0), (xy(e, mid), top), (xy(e + s * half, mid), top)):
+                        verts += [round(px * G, 3), round(py * G, 3), z]
+                    tris += [k, k + 2, k + 3, k + 1, k + 2, k + 3]
+                else:
+                    px, py = xy(e, mid)
+                    out.append(dict(p='building.finial', x=round(px * G, 3), y=round(py * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
             tops[g] = max(tops.get(g, 0), top)
             # roof furniture, by rule: a dormer over each bay of a wall the roof rises from, chimneys spaced along the
             # ridge, a finial where the roof comes to a point
@@ -660,7 +689,7 @@ def compile_scene(sc):
         k2 = lambda p: (round(p[0], 4), round(p[1], 4))
         axis = lambda s: abs(s[1][0] - s[0][0]) < 1e-6 or abs(s[1][1] - s[0][1]) < 1e-6
         by_start = {(k2(s[0]), s[2]): s for s in segs}; by_end = {(k2(s[1]), s[2]): s for s in segs}
-        for s in [s for s in segs if s[2] in bld and not axis(s)]:
+        for s in [s for s in segs if s[2] in bld and not axis(s) and T[s[2]].get('corners') != 'cut']:   # (`corners: cut` keeps them: an eight-sided tower)
             a, b, g, lower = s
             before, after = by_end.get((k2(a), g)), by_start.get((k2(b), g))
             if not (before and after and axis(before) and axis(after)): continue
@@ -1020,7 +1049,7 @@ def compile_scene(sc):
     # ---- instances ----
     inst = []
     overrides = {key(o['at']): o for o in kind('edge')}
-    used_over = set()
+    used_over = set(); gates = []; gate_secs = {}
     for s in allsegs:
         (ax, ay), (bx, by), ter, lower, tr = s[:5]
         if tr == 'open': continue
@@ -1058,12 +1087,26 @@ def compile_scene(sc):
         if b: it['bay'] = [b['w'], b['i'], storeys[ter], b['v']]     # its bay's width (cells), its place in it, the storeys, the bay's ground storey
         elif ter in bld: it['bay'] = [1, 0, storeys[ter], 'plain']; it.pop('v', None)   # a chamfer or a curve: plain wall
         if ter in bld and stack.get(ter): it['st'] = stack[ter]   # its storeys from the ground: [kind, floor m, ceiling m]
+        if b and b['v'] == 'gate' and stack.get(ter):       # a gate bay: its arch's crown (m), two storeys up but under the eaves
+            it['gate'] = round(min(stack[ter][0][1] + 7, T[ter]['h'] - 1.5), 2)
+            line = (ter, (round(bx - ax), round(by - ay)), round(ay if abs(by - ay) < 1e-6 else ax, 4)); gate_secs.setdefault(line, []).append(it)
+            if b['i'] == 0: gates.append((ter, b['w'], (ax, ay), (round(bx - ax), round(by - ay)), it['gate'], stack[ter][0][1]))
         if id(s) in inner: it['clear'] = round(lower + roof_top.get(lowg(s), 0), 2)   # it stands on a lower part: what its roof hides (m)
         inst.append(it)
     for o in kind('edge'):
         if o['id'] not in used_over: err('edge-missing', f"{label(o)}: no edge section at {o['at']}", o['at'], [o['id']], 'warning')
     inst += arches(allsegs, inst)
     inst += roof_inst
+    # a gateway: two gate bays of one part, the same width, facing each other across it, are joined by a passage
+    for n, (ter, w, (ax, ay), (dx, dy), crown, floor) in enumerate(gates):
+        for ter2, w2, (bx, by), (ex, ey), _, _ in gates[n + 1:]:
+            if ter2 != ter or w2 != w or (ex, ey) != (-dx, -dy): continue
+            ca = (ax + dx * w / 2, ay + dy * w / 2); cb = (bx + ex * w / 2, by + ey * w / 2)
+            if abs((cb[0] - ca[0]) * dx + (cb[1] - ca[1]) * dy) > 1e-6: continue      # not straight across
+            for (px, py), d in (((ax, ay), (dx, dy)), ((bx, by), (ex, ey))):          # both arches stand open
+                for it in gate_secs.get((ter, d, round(py if d[1] == 0 else px, 4)), []): it['open'] = it['gate']
+            inst.append(dict(p='building.passage', x=round((ca[0] + cb[0]) / 2 * G, 3), y=round((ca[1] + cb[1]) / 2 * G, 3), h=crown, low=floor, rot=0,
+                             src=gid[ter], dir=[abs(dy), abs(dx)], len=round(math.hypot(cb[0] - ca[0], cb[1] - ca[1]) * G, 3), w=round(w * G * 0.84, 3)))
 
     # ---- falls: water pouring over an edge into lower water, drawn to size by the renderer (kit-fall.ts), never a model ----
     def falls(allsegs):

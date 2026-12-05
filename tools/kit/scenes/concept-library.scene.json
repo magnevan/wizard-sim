@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "concept-library",
+  "G": 2,
+  "notes": "The library concept (docs/reference/buildings/concept-library.jpg) rebuilt with the building tool (docs/threads/modular-buildings.md).",
+  "terraces": [
+    {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
+    {"id": "b-m", "glyph": "m", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the long gallery", "h": 12, "roof": "gable", "ridge": "x", "storeys": ["room", "tall:8"], "dormers": true},
+    {"id": "b-r", "glyph": "r", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the reading room", "h": 12, "roof": "gable", "ridge": "y", "storeys": ["room", "tall:8"]},
+    {"id": "b-b", "glyph": "b", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the reading room's bay", "h": 12, "roof": "hip", "corners": "cut", "storeys": ["room", "tall:8"]},
+    {"id": "b-t", "glyph": "t", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the observatory tower", "h": 20, "roof": "hip", "corners": "cut", "storeys": ["room", "room", "room", "room", "room"]},
+    {"id": "b-p", "glyph": "p", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the portico", "h": 6, "roof": "gable", "ridge": "y", "storeys": ["arcade:6"]},
+    {"id": "b-s", "glyph": "s", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the book stacks", "h": 15, "roof": "gable", "ridge": "y", "storeys": ["low", "low", "low", "low", "low"], "chimneys": 1}
+  ],
+  "corners": [
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPtttPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPtttttPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPtttttttPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPtttttttPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssPPPP",
+    "PPPtttttttrrrrPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssPPPP",
+    "PPPPtttttrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPtttrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssssssPPPP",
+    "PPPPPrrrrrrrrrPPPPPPPPPpppppppPPPPPPPPPPPssssssssssPPPP",
+    "PPPPPrrrrrrrrrPPPPPPPPPpppppppPPPPPPPPPPPssssssssssPPPP",
+    "PPPPPrrrrrrrrrPPPPPPPPPpppppppPPPPPPPPPPPssssssssssPPPP",
+    "PPPPPrrrrrrrrrPPPPPPPPPpppppppPPPPPPPPPPPssssssssssPPPP",
+    "PPPPPPbbbbbbbPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPbbbbbbbPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPbbbbbPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  "objects": [
+    {"id": "e1", "kind": "edge", "at": [48.5, 18.5], "v": "door", "name": "the stacks' door"},
+    {"id": "m0", "kind": "marker", "at": [26, 21]}
+  ]
+}

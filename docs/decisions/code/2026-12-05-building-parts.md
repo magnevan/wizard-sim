@@ -23,4 +23,11 @@ Added the same day, from the hall rebuild:
 - A gate is an edge override (`v: gate`), and gate overrides side by side are one bay as wide as marked: the one place a designer sets a bay's width, because an arch's width is the design. It is drawn only; walking through it waits for the gateway work in the thread.
 - Roof furniture is placed by rule, not by hand: `dormers: true` (one over each bay of every wall the roof rises from), `chimneys: n` (spaced along the ridge), and a finial wherever a roof comes to a point. Placed by hand they would be the same repetitive busywork the bays removed; the rule can take a pattern later if the concepts ask for one.
 
-Not done: a lower part's roof is not cut around a turret that stands in it; valleys between two parts of the same height (a cross gable) are not joined.
+Added from the other four rebuilds:
+
+- A gable looks at what stands along each side it has no wall on. A long side against a part of its own height counts as a wall to rise from, so the two roofs meet in a valley; against a taller part it stays a lean-to, and its pitch is lowered until it tops out 0.4 m under that part's eaves (before, a deep lean-to rose past them as a sheet). A ridge end against a part as high or higher runs on into that roof by half the gable's width (two triangles: the valleys of a cross gable); an open ridge end is a gable wall and gets a finial.
+- `corners: cut` on a part keeps the chamfers, so a stepped footprint draws an eight-sided tower or bay. This is the cheap answer to round and eight-sided plans: no new geometry, and the diagonals stay kit pieces (`edge.wall.chamfer`).
+
+- A gateway is two gate bays of one part, the same width, straight across from each other: the compiler joins them with a `building.passage` and marks both arches' sections `open`; the drawing then cuts the arch out of the wall, leaves out the floor's rock side behind it (the list blind arches already use) and draws the tunnel. A gate with no partner stays a dark arch. The walk grid doesn't know the passage yet.
+
+Not done: a lower part's roof is not cut around a turret that stands in it; a hip part beside a gable of the same height still meets it at a seam; nothing overhangs (an oriel), and a portico is an arcade, not columns.

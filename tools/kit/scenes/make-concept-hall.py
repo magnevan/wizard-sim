@@ -30,6 +30,7 @@ sc = dict(schema=1, name='concept-hall', G=2,
           objects=[dict(id='e1', kind='edge', name="the hall's door", at=[17.5, 13.5], v='door'),
                    dict(id='e2', kind='edge', name="the kitchens' door", at=[41.5, 12.5], v='door'),
                    *[dict(id=f'e{3 + n}', kind='edge', name='the gate', at=[9.5 + n, 12.5], v='gate') for n in range(5)],
+                   *[dict(id=f'n{n}', kind='edge', name='the gate, north', at=[9.5 + n, 2.5], v='gate') for n in range(5)],
                    dict(id='m0', kind='marker', at=[20, 16])])
 open(os.path.join(HERE, 'concept-hall.scene.json'), 'w', encoding='utf-8', newline='\n').write(S.dump(sc))
 print('wrote concept-hall')

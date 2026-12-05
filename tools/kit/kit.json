@@ -28,6 +28,7 @@
     "building.dormer": {"class": "building", "note": "a dormer over a bay, placed by the compiler on a part with dormers: true; x, y on the wall line, dir the way it faces, len its depth (u)"},
     "building.chimney": {"class": "building", "note": "a chimney on a ridge, placed by the compiler (chimneys: n on the part); h is the ridge"},
     "building.finial": {"class": "building", "note": "a finial where a roof comes to a point, placed by the compiler; h is the point"},
+    "building.passage": {"class": "building", "note": "the way through between two gate bays facing each other across a part: x, y its middle, dir the way it runs, len its length and w its width (u), low its floor and h its crown (m). Drawn only: the walk grid doesn't know it yet"},
     "building.roof": {"class": "building", "note": "a building's roof, worked out by the compiler from its outline (hip, or gable on a plain rectangle): verts [x u, y u, z m over the eaves], tris. Drawn as a grey box until the art test (docs/explorations/2026-12-05-modular-buildings.md)"},
     "joint.pier": {"class": "joint", "footprint": [0.55, 0.55], "rot": "any", "note": "between two parapet sections; turned to the bisector of the two", "sockets": {"cap": {"up": 1.3}}},
     "joint.newel": {"class": "joint", "footprint": [0.7, 0.7], "rot": "any", "note": "where a parapet run ends: at a flight's head or a building", "sockets": {"cap": {"up": 1.45}}},

@@ -29,6 +29,13 @@ def stone(c):
     return px[(px.max(1) > 150) & (px[:, 0] > px[:, 2] + 30)].mean(0)
 
 
+def rich(card):
+    """deeper joints and shade: the paintings' stone has a wider range than the piece pictures' even cream"""
+    c = np.asarray(card, float); c[..., :3] = 255 * (c[..., :3] / 255) ** 1.3 * 1.06
+    grey = c[..., :3].mean(2, keepdims=True); c[..., :3] = (grey + (c[..., :3] - grey) * 0.7) * np.array([1.03, 0.98, 1.05])   # the curve also deepens the colour: back to pink-tan
+    return Image.fromarray(c.clip(0, 255).astype('uint8'), card.mode)
+
+
 TONE = None                                                # the plain card's stone: every card is toned to it, so pieces painted on different days join
 
 for name, (pic, high, hole) in CARDS.items():
@@ -51,6 +58,8 @@ for name, (pic, high, hole) in CARDS.items():
         for k in range(1, n + 1):                          # panes, not specks of shadow
             if (lab == k).sum() > 60: keep |= lab == k
         keep = ndimage.binary_erosion(keep, iterations=2)   # fatter lead between the panes, so it survives at a distance
+        c[ndimage.binary_dilation(keep, iterations=4)] = (58, 38, 26)     # oak under the cut, so no pale glass bleeds into the cut's edge
+        card = Image.fromarray(c.astype('uint8'), 'RGB')
         card = card.convert('RGBA'); card.putalpha(Image.fromarray((~keep * 255).astype('uint8')))
     elif hole:
         g = ndimage.binary_opening(grey[box[1]:box[3], box[0]:box[2]], iterations=2)
@@ -72,6 +81,7 @@ for name, (pic, high, hole) in CARDS.items():
         gain = np.where(ndimage.gaussian_filter(m, 45) > 0.25, (TONE.mean() / np.maximum(broad, 1)).clip(0.85, 1.2), 1.0)
         c[..., :3] = (rgb * (1 + (gain - 1)[..., None] * m[..., None])).clip(0, 255)
         card = Image.fromarray(c.astype('uint8'), card.mode)
+    card = rich(card)
     card.save(os.path.join(OUT, f'bay-{name}.png'))
     if name in GLOW:                                       # the glass: dark and nearly hueless; the lead between the panes stays unlit
         c = np.asarray(card.convert('RGB'), float)

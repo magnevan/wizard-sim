@@ -1,0 +1,11 @@
+Generate one image with your image generation tool, then save it as sheet.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.
+
+Paint a kit sheet for building this workshops building out of a small set of repeated modular pieces, on a plain solid light grey background, with no text or labels.
+
+Top row, each piece alone, front-on, evenly spaced, all at the same scale (each wall piece is one storey, 4 metres tall, cut with straight square edges): (1) an open archway bay between two stone piers, 2.4 metres wide; (2) a wall bay with one leaded window, 2.4 metres wide; (3) a narrow plain wall piece, 1.2 metres wide; (4) a wall bay with a plank door, 2.4 metres wide; (5) a wide bay with a pair of big workshop doors under a low arch, 3.6 metres wide; (6) a small bell turret for a roof ridge; (7) a stone chimney stack; (8) a square of blue slate roofing.
+
+Bottom row, wide across the sheet: the workshops building assembled from exactly those pieces and nothing else, seen from high up and a little to one side: a long two-storey range with a row of the archway bays along the ground floor and a row of the window bays above, a blue slate roof with a long glazed strip, the bell turret on the ridge; at its right end a taller three-storey block with its gable to the front; at its left end a low smithy with its gable to the front, the big doors and the chimney. A small wizard in a red robe, 1.8 metres tall, stands at the door for scale.
+
+The repeats should be visible and still look good: this picture is to judge whether a building made of repeated bays reads as one handsome building. Clean solid structure, nothing growing on it, no smoke.

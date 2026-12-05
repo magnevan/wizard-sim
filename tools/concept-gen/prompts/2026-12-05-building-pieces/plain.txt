@@ -1,0 +1,11 @@
+Generate one image with your image generation tool, then save it as plain.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.
+
+Isolate and generate a single modular game asset: one bay of one storey of this building's wall.
+
+It is a modular game asset: a slab of the building's outer wall, 1.2 metres wide, 4 metres tall and 0.6 metres thick, cut out of the building with perfectly straight, square edges on all four sides, so that copies can stand side by side and be stacked into taller walls with no gaps. The stonework runs right to the left and right edges in level courses of even height. A plain moulded stone band, 0.3 metres high, runs along the very top edge from side to side. The picture's subject is three tenths as wide as it is tall.
+
+It is plain wall with no opening at all: only the dressed sandstone blocks, a little varied in tone, and the band at the top.
+
+Show this single piece alone: a standalone, straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. Clean solid structure only, with real depth in its openings: nothing growing on it, nothing hanging on it, no ground, no people, no text.

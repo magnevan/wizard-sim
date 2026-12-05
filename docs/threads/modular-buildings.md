@@ -64,6 +64,8 @@ Then, as the tally orders them:
 
 ## Done
 
+- 2026-12-05: first made pieces (Meshy, 45 credits, the user's OK): `bay-window` and `bellcote` fitted (`fit.py`, piece `bay`: two cells wide, one 4 m storey) and drawn by the renderer wherever a two-cell `room` storey stands; sources in `game/content/generated/meshy/kit-src/buildings/`. The arcade bay came back with its arch head filled (the picture's black opening read as stone); its picture is redone see-through and waits for an OK to model again. Still grey: three-cell bays, corner piers, plain walls, gables, roofs.
+
 - 2026-12-05: art goes on as kit pieces (the user: "of course kit"): one storey of one bay per piece, assembled by the compiler. First piece pictures for the workshops from Codex: [the kit sheet](../reference/buildings/pieces/sheet.jpg) and [seven pieces](../reference/buildings/pieces/all-pieces.jpg). Meshy waits for the user's OK on them.
 
 - 2026-12-05: second blind match, 5 of 5 again (confidence 5, 5, 5, 5, 4; massing 4 of 5 on four, 3 on the academy's front). From it: gateways drawn open with a shaded tunnel, ground arcades and colonnades drawn hollow, rounder arches, proportions fixed in three scenes. Left over from it: a gabled portico front, conical turret caps, a walk under an arcade the player can enter.

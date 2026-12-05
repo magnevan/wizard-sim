@@ -18,7 +18,8 @@ VIEW = ("Show this single piece alone: a standalone, straight front-on orthograp
 
 PIECES = {
     'arcade': (2.4, 'three fifths', "It holds one open round-headed archway that fills most of the slab: a stone pier at each side, 0.35 metres wide, a simple moulded impost where the arch springs, "
-               "and an arch of wedge-shaped stones with a slightly larger keystone. Through the arch is deep shadow: the archway is open, with nothing in it."),
+               "and an arch of wedge-shaped stones with a slightly larger keystone. The archway is a real hole right through the slab, open all the way up to the underside of the arch: "
+               "through it you see only the same plain light grey background as around the piece, and the stone reveal of the opening, 0.6 metres deep, is visible on one side and under the arch."),
     'window': (2.4, 'three fifths', "In its middle is one upright rectangular window, 1.1 metres wide and 2 metres tall, its sill 1.1 metres above the bottom edge: a stone surround standing a little proud of the wall, "
                "a projecting stone sill, a flat stone lintel, and inside it a dark oak frame with small leaded panes of dark glass, divided by one mullion and one transom."),
     'plain': (1.2, 'three tenths', "It is plain wall with no opening at all: only the dressed sandstone blocks, a little varied in tone, and the band at the top."),

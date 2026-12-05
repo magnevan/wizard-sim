@@ -1,0 +1,161 @@
+/**
+ * What other pages may send us, and the checks that hold them to it. The game is public and a room is
+ * a four-letter code, so anyone can join one and send anything: every lobby and control message is
+ * checked for its shape (and its sizes) here before netplay.ts acts on it, and a rejoin's snapshot
+ * is unpacked with a cap, so a gzip bomb stops at MAX_SNAP_BYTES instead of filling the page's memory.
+ */
+import type { Gone } from '@wizard-sim/net';
+import { INPUT_BYTES, type PartyState, type Snapshot } from '@wizard-sim/sim';
+import { fromB64, toB64 } from './bus';
+
+export interface HostMsg { t: 'host'; match: string; name: string; version: number; build?: string; maps: number; tuning: number; room: string; players: string[]; rejoin?: boolean }
+export interface JoinMsg { t: 'join'; match: string; version: number; build?: string; maps: number; tuning: number }
+/**
+ * A match begins: in `room`, from its mode's `checkpoint` when one is named (the host's chapter jump, or a save).
+ * prev: the match this one replaces (the host moved everyone to another scenario); its players follow without joining.
+ */
+export interface StartMsg { t: 'start'; match: string; seed: number; room: string; checkpoint?: string; party?: PartyState; delay: number; players: string[]; tuning: Record<string, number>; prev?: string }
+/** A tuning in force from tick `at` (the whole map of overrides, so applying one never depends on the last). */
+export interface TuneAt { n: number; at: number; map: Record<string, number> }
+export type LobbyMsg = HostMsg | JoinMsg | StartMsg;
+
+export interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at: number; players: string[]; room: string; delay: number; tick: number; snap: string; inputs: string; gone: (Gone | null)[]; tunes: TuneAt[] }
+export type Control =
+  | { t: 'bye'; m: string; f: number }
+  | { t: 'lost'; m: string; f: number; seat: number; have: number; tail: string }
+  | { t: 'drop'; m: string; seat: number; end: number; tail: string }
+  | { t: 'rejoin'; m: string; peer: string; version: number; build?: string; maps: number; tuning: number }
+  | { t: 'resume'; m: string; seat: number; at: number; since: number; peer: string }
+  | ({ t: 'tune'; m: string } & TuneAt)
+  | Welcome;
+
+/** A match has at most this many seats. */
+export const MAX_SEATS = 4;
+/** The unpacked snapshot's cap: today's worlds are about 88 KB. */
+export const MAX_SNAP_BYTES = 8 << 20;
+/** Base64 caps: a packed snapshot (a few KB today), a handover's inputs, a dropped seat's last inputs. */
+const MAX_SNAP_B64 = 4 << 20;
+const MAX_INPUTS_B64 = 1 << 20;
+const MAX_TAIL_B64 = 64 << 10;
+/** Ids, names and room words. */
+const MAX_STR = 128;
+const MAX_TUNING_KEYS = 1024;
+const MAX_TUNES = 256;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_STR;
+const optStr = (v: unknown) => v === undefined || str(v);
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const int = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+const seat = (v: unknown) => int(v, 0, MAX_SEATS - 1);
+/** A tick, or -1 (nothing held yet). */
+const tick = (v: unknown) => int(v, -1, 0x7fffffff);
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const b64 = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max && v.length % 4 === 0 && B64.test(v);
+const players = (v: unknown): v is string[] => Array.isArray(v) && v.length >= 1 && v.length <= MAX_SEATS && v.every(str);
+
+function tuningMap(v: unknown): v is Record<string, number> {
+  if (!isObj(v)) return false;
+  const keys = Object.keys(v);
+  return keys.length <= MAX_TUNING_KEYS && keys.every((k) => k.length <= MAX_STR && num(v[k]));
+}
+function party(v: unknown): v is PartyState {
+  if (!isObj(v) || v.v !== 1 || !isObj(v.pools)) return false;
+  const pools = v.pools;
+  const keys = Object.keys(pools);
+  return keys.length <= 32 && keys.every((k) => k.length <= MAX_STR && int(pools[k], 0, 255));
+}
+/** `until` may be Infinity (gone for good): both buses carry it. */
+const gone = (v: unknown): v is (Gone | null)[] =>
+  Array.isArray(v) && v.length <= MAX_SEATS && v.every((g) => g === null || (isObj(g) && tick(g.from) && typeof g.until === 'number' && !Number.isNaN(g.until)));
+const tuneAt = (v: Obj) => int(v.n, 0, 0x7fffffff) && tick(v.at) && tuningMap(v.map);
+const tunes = (v: unknown): v is TuneAt[] => Array.isArray(v) && v.length <= MAX_TUNES && v.every((x) => isObj(x) && tuneAt(x));
+const versions = (v: Obj) => num(v.version) && optStr(v.build) && num(v.maps) && num(v.tuning);
+
+/** A lobby message, or null when it isn't one of ours. */
+export function parseLobby(raw: unknown): LobbyMsg | null {
+  if (!isObj(raw) || !str(raw.match)) return null;
+  const m = raw;
+  switch (m.t) {
+    case 'host':
+      return str(m.name) && versions(m) && str(m.room) && players(m.players) && (m.rejoin === undefined || typeof m.rejoin === 'boolean') ? (m as unknown as HostMsg) : null;
+    case 'join':
+      return versions(m) ? (m as unknown as JoinMsg) : null;
+    case 'start':
+      return int(m.seed, 0, 0xffffffff) && str(m.room) && optStr(m.checkpoint) && (m.party === undefined || party(m.party)) && int(m.delay, 0, 30)
+        && players(m.players) && tuningMap(m.tuning) && optStr(m.prev) ? (m as unknown as StartMsg) : null;
+    default:
+      return null;
+  }
+}
+
+/** A drop-out, rejoin or tuning message, or null when it isn't one of ours. */
+export function parseControl(raw: unknown): Control | null {
+  if (!isObj(raw) || !str(raw.m)) return null;
+  const m = raw;
+  let ok: boolean;
+  switch (m.t) {
+    case 'bye': ok = seat(m.f); break;
+    case 'lost': ok = seat(m.f) && seat(m.seat) && tick(m.have) && b64(m.tail, MAX_TAIL_B64); break;
+    case 'drop': ok = seat(m.seat) && tick(m.end) && b64(m.tail, MAX_TAIL_B64); break;
+    case 'rejoin': ok = str(m.peer) && versions(m); break;
+    case 'resume': ok = seat(m.seat) && tick(m.at) && tick(m.since) && str(m.peer); break;
+    case 'tune': ok = tuneAt(m); break;
+    case 'welcome':
+      ok = str(m.to) && seat(m.seat) && players(m.players) && (m.seat as number) < m.players.length && tick(m.at) && str(m.room) && int(m.delay, 0, 30)
+        && tick(m.tick) && b64(m.snap, MAX_SNAP_B64) && b64(m.inputs, MAX_INPUTS_B64) && gone(m.gone) && m.gone.length <= m.players.length && tunes(m.tunes);
+      break;
+    default: ok = false;
+  }
+  return ok ? (m as unknown as Control) : null;
+}
+
+/** Are these bytes an inputs packet (rollback.ts encodeInputs) of the length its header promises, for at most `seats` seats? */
+export function inputsFit(b: Uint8Array, seats: number): boolean {
+  if (b.length < 7) return false;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const n = v.getUint16(4, true), s = v.getUint8(6);
+  return s <= seats && b.length === 7 + n * s * (1 + INPUT_BYTES);
+}
+
+/** A snapshot as one gzipped blob (88 KB of mostly zeros becomes a few KB), and back. */
+export async function packSnap(s: Snapshot): Promise<string> {
+  const head = new Uint32Array(1 + s.length);
+  head[0] = s.length; s.forEach((b, i) => { head[1 + i] = b.byteLength; });
+  const blob = new Blob([head, ...s] as BlobPart[]).stream().pipeThrough(new CompressionStream('gzip'));
+  return toB64(new Uint8Array(await new Response(blob).arrayBuffer()));
+}
+
+/** Throws when the blob unpacks past `cap` bytes, or isn't a snapshot (its lengths don't add up). */
+export async function unpackSnap(b64: string, cap = MAX_SNAP_BYTES): Promise<Snapshot> {
+  const reader = new Blob([fromB64(b64)] as BlobPart[]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > cap) { void reader.cancel(); throw new Error('snapshot too large'); }
+    parts.push(value);
+  }
+  const raw = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { raw.set(p, at); at += p.byteLength; }
+  const v = new DataView(raw.buffer);
+  if (size < 4) throw new Error('not a snapshot');
+  const n = v.getUint32(0, true);
+  let o = 4 + n * 4;
+  if (o > size) throw new Error('not a snapshot');
+  const out: Snapshot = [];
+  for (let i = 0; i < n; i++) {
+    const len = v.getUint32(4 + i * 4, true);
+    if (o + len > size) throw new Error('not a snapshot');
+    out.push(raw.slice(o, o + len)); o += len;
+  }
+  if (o !== size) throw new Error('not a snapshot');
+  return out;
+}
+
+/** Does a snapshot fit a world whose own snapshot is `like` (same buffers, same sizes)? */
+export const snapFits = (s: Snapshot, like: Snapshot): boolean => s.length === like.length && s.every((b, i) => b.byteLength === like[i].byteLength);

@@ -58,6 +58,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-04 · [Carried Arcane novas: the glyphs in arcane-nova.ts, the blast left to the element's own ring](code/2026-12-04-arcane-carried-glyphs.md)
 - 2026-12-04 · [Arcane blasts carrying an element: Arcane's sigil and wave, the element's own burst beside it](code/2026-12-04-blast-extras.md)
 - 2026-12-04 · [Caltrops carrying an element: Rain or fog stacked on the field, Arcane and Lightning as charged shards](code/2026-12-04-caltrops-extras.md)

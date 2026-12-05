@@ -28,6 +28,7 @@ import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
 import { geyserExtra } from './geyser';
 import { SIGIL_GLSL } from './zone-sigil';
+import { burstLead } from './ring-shape';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import { selfDraws } from './self-mix';
 
@@ -36,8 +37,8 @@ import { selfDraws } from './self-mix';
  * novaOrQuake). why: code/2026-12-04-carried-quakes
  */
 export const isEarthQuake = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'quake' && s.form === EL.earth && !s.heal;
-/** Plain Earth's burst (the Stone burst's line). */
-export const isEarthLine = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.earth;
+/** Earth's burst (the Stone burst's line), whatever extras it holds: a burst keeps its leader's look (ring-shape.ts burstLead). */
+export const isEarthLine = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.earth;
 /**
  * Zone k is a geyser this draws: every one, whatever it carries. Its warning is Earth's; when it goes off, an extra's
  * own effect bursts out of it instead of the dust column (geyser.ts).

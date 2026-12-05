@@ -32,15 +32,15 @@ import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, novaOrQuake, stretchOf, type RingRec } from './ring-shape';
+import { RING, RingTracker, burstLead, novaOrQuake, stretchOf, type RingRec } from './ring-shape';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 
 /** Plain Ice's ring (any Ice-led nova that doesn't heal). */
 export const isIceNova = (s: SpellSpec | null | undefined): boolean =>
   !!s && novaOrQuake(s) && (s.look || s.form) === EL.ice && !s.heal;
-/** Plain Ice's burst. */
-export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.ice;
+/** Ice's burst, whatever extras it holds: a burst keeps its leader's look (ring-shape.ts burstLead). */
+export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.ice;
 /** Ice's Place (Caltrops): its cast's ring stand-in steps aside; the field itself follows the sim's caltrops zones. */
 export const isIcePatch = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'patch' && (s.look || s.form) === EL.ice;
 /** Impale: a self cast with Ice in it (self-mix.ts). */

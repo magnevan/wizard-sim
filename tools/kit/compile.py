@@ -34,7 +34,7 @@ OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
 STOREY_KINDS = {'room': 4.0, 'tall': 8.0, 'arcade': 4.0, 'colonnade': 4.0, 'low': 3.0, 'gallery': 4.0, 'belfry': 4.0}   # a storey's kind -> its usual height (m)
 VARIANTS = {'wall': ('plain', 'window', 'door', 'gate'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
 STOREY = 4.0                     # m: a building's storey (why: docs/explorations/2026-12-05-modular-buildings.md)
-ROOF_PITCH = 45.0                # degrees: a building's roof, unless its level says `pitch`
+ROOF_PITCH = 38.0                # degrees: a building's roof, unless its level says `pitch`
 ROOF_STEP = 0.25                 # cells between a roof's contour rings
 
 

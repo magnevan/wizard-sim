@@ -24,7 +24,11 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { GeyserWatch } from './geyser';
+import { caltropPops } from './caltrops-extra';
+import { iceZapWait } from './ice-spikes';
 import type { SpellLights } from './lights';
+import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { HASH, NOISE } from './glsl';
@@ -35,8 +39,14 @@ const L = { hop: 0.2, shock: 0.75, scorch: 3.2 };
 const STAFF_H = 1.35, HIT_H = 1.0, SKY = 14;
 const MAX_SEGS = 4000;
 
-type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock';
-interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number }
+/**
+ * `crawl`: a Lightning blast going off (x, y its middle, x2 its radius; geyser.ts). `zing`: a charged caltrop going off
+ * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
+ */
+type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
+interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
+  /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
+  wait?: number }
 
 export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 export type V3 = [number, number, number];
@@ -152,6 +162,19 @@ const KS = knobUniforms('3d.lightning.scorch', {
   uKLife: [1, { min: 0.2, max: 3, help: 'how long the scorch star stays (×3.2 s)' }],
   uKDark: [1, { min: 0, max: 2, help: 'how dark the scorch is' }],
   uKHot: [1, { min: 0, max: 3, help: 'its glow at first' }],
+});
+/** The Lightning blast going off: strands of lightning crawling out over the floor in jerks. */
+const KC = knobUniforms('3d.lightning.crawl', {
+  uKRate: [16, { min: 4, max: 40, step: 0.5, help: 'steps a second: how often each strand\'s tip jumps on (and its kinks change)' }],
+  uKCount: [1, { min: 0.3, max: 3, help: 'how many strands (4 + 2 a rune at 1)' }],
+  uKStride: [1.3, { min: 0.3, max: 3, help: 'how far a tip jumps each step (×0.11 of the radius)' }],
+  uKTurn: [1, { min: 0, max: 2.5, help: 'how hard a strand turns at each step' }],
+  uKStall: [0.18, { min: 0, max: 0.7, help: 'share of steps a tip holds still' }],
+  uKTail: [7, { min: 1, max: 12, step: 1, help: 'steps of trail behind each tip' }],
+  uKLife: [1.2, { min: 0.3, max: 3, step: 0.05, help: 'seconds until the last strands are gone' }],
+  uKBright: [2, { min: 0.2, max: 3, help: 'brightness' }],
+  uKWidth: [2, { min: 0.3, max: 3, help: 'strand width' }],
+  uKHaze: [0.5, { min: 0, max: 2.5, help: 'the violet glow of charged air under each strand\'s newest steps' }],
 });
 
 /**
@@ -301,6 +324,27 @@ export function boltStrands(a: V3, b: V3, n: number, seed: number, held: boolean
 }
 
 /** A chain hop's one plain link (as LightningFx.link() draws it), thinner and dimmer down the chain. */
+/**
+ * Every line of a strike from the sky (top) to the floor (foot): the main channel, sometimes a twin beside it, branches off
+ * its lower half. A pure function of its seed and ends, so a carried look (the Fire and Frost strikes) draws the very
+ * bolt Lightning would.
+ */
+export function strikeStrands(top: V3, foot: V3, n: number, seed: number): Strand[] {
+  const gy = foot[1], pts = channel(top, foot, seed, 14, 0.05 * K.k.uKJag.v);
+  const out: Strand[] = [{ kind: 'main', pts, half: 0.11 + 0.025 * n, i: 1.1 }];
+  // sometimes a second streak beside it, as the arc's twin (likelier with runes)
+  if (hash(seed + 41) < K.k.uKTwin.v * (0.35 + 0.12 * n)) {
+    const ox = (hash(seed + 42) - 0.5) * 1.2, oz = (hash(seed + 43) - 0.5) * 0.8;
+    out.push({ kind: 'twin', pts: channel([top[0] + ox, top[1], top[2] + oz], [foot[0] + ox * 0.15, foot[1] + 1.5, foot[2] + oz * 0.15], seed + 44, 12, 0.06 * K.k.uKJag.v), half: 0.06 + 0.015 * n, i: 0.75 });
+  }
+  for (let j = 0; j < Math.round((3 + n) * K.k.uKBranches.v); j++) {   // branches off its lower half
+    const i = Math.floor(pts.length * (0.35 + 0.55 * hash(seed + j * 5.1))), p = pts[i], h = seed + j * 11.3;
+    const q: V3 = [p[0] + (hash(h) - 0.5) * 3, Math.max(gy, p[1] - 1 - 2 * hash(h + 1)), p[2] + (hash(h + 2) - 0.5) * 3];
+    out.push({ kind: 'fork', pts: channel(p, q, h, 3, 0.2 * K.k.uKJag.v), half: 0.04, i: 0.7 });
+  }
+  return out;
+}
+
 export function linkStrands(a: V3, b: V3, n: number, seed: number, down: number): Strand[] {
   const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
   return [{ kind: 'main', pts: channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, i: 1.1 * f }];
@@ -454,6 +498,7 @@ export class LightningFx {
   private carried = new Map<number, ArcLook>();
   /** Draw the Shard stream's chain hops (zaps in the Ice look) as this file's chain hops (stream-lightning.ts draws the rest). */
   streamHops = false;
+  private readonly blasts = new GeyserWatch();
 
   constructor() {
     this.group.add(this.bolts.mesh);
@@ -470,30 +515,45 @@ export class LightningFx {
 
   afterStep(w: World): void {
     const tick = w.clock[0];
-    let n = 1, carry = 0, shape = '', hop = 0, link = 0;
+    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false, forkLook = 0;
+    for (const g of this.blasts.afterStep(w)) {
+      if (g.blast && g.extra === EL.lightning) this.add({ tick, kind: 'crawl', x: g.x, y: g.y, x2: g.r, y2: 0, who: g.owner, fromStaff: false, n: g.en, seed: (tick * 7 + Math.round(g.x * 13 + g.y * 29)) % 9973, look: EL.lightning, carry: 0 });
+    }
+    for (const p of caltropPops(w, EL.lightning)) this.add({ tick, kind: 'zing', x: p.x, y: p.y, x2: p.x, y2: p.y, who: p.who, fromStaff: false, n: p.n, seed: p.seed, look: EL.lightning, carry: 0 });
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
-        const onlyL = nl > 0 && Array.from(sp.counts).every((c, i) => c === 0 || i === EL.lightning - 1);
-        if (sp.shape === 'discharge') this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: nl, seed: tick, look: EL.lightning, carry: 0 });
-        else if (sp.shape === 'self' && onlyL) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
+        if (sp.shape === 'discharge') {
+          // the Fire and Frost discharges: the carried look draws it, as the arcs and strikes
+          const lk = sp.look && sp.look !== EL.lightning && this.carried.has(sp.look) ? sp.look : EL.lightning;
+          this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: Math.max(1, nl), seed: tick, look: lk, carry: lk === EL.lightning ? 0 : sp.counts[lk - 1] });
+        }
+        else if (selfDraws(sp, EL.lightning)) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
       }
     }
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
-      const look = e.look ?? EL.lightning;
+      const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = seat0 ? specOf(w, e.who) : null;
+      // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
+      const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && sp0.shape === 'arc' : lifeChain;
+      if (seat0) lifeChain = lifeArc;
+      let look = lifeArc ? EL.life : e.look ?? EL.lightning;
+      // the Shock burst carrying Fire or Cold (the fork keeps Lightning's look in the sim): its bolts in the Flame or Frost
+      // arc's look, as the discharges and strikes; a chained hop comes from the struck body, so it keeps its burst's look
+      if (look === EL.lightning && seat0) forkLook = sp0?.shape === 'imbue' ? [EL.fire, EL.cold].find((el) => sp0.counts[el - 1] > 0 && this.carried.has(el)) ?? 0 : 0;
+      if (look === EL.lightning && forkLook) look = forkLook;
       // the Shard stream's chain (Ice + Lightning): a struck body's hop on to the next, drawn as Lightning's own chain hop
       if (look === EL.ice && this.streamHops) {
         const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
-        this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: false, n: 1, link: 1, look: EL.lightning, carry: 0, seed: tick * 3 + Math.round(x2 * 7 + y2 * 13) });
+        this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: false, n: 1, link: 1, look: EL.lightning, carry: 0, seed: tick * 3 + Math.round(x2 * 7 + y2 * 13), wait: iceZapWait(w, e) });
         continue;
       }
       if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
       const sp = seat ? specOf(w, e.who) : null;
-      if (sp?.heal) continue;
+      if (sp?.heal && !lifeArc) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
-      if (look !== EL.lightning && shape !== 'arc') continue;   // only the held arc has a carried look so far
+      if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike' && shape !== 'discharge' && shape !== 'imbue') continue;   // the held arc, the strike, Discharge and the fork have carried looks
       const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
@@ -521,7 +581,7 @@ export class LightningFx {
     ((B.mesh.material as THREE.ShaderMaterial).uniforms.uHazeT as THREE.IUniform<number>).value = t;   // the haze texture drifts on the effect clock (frozen frames and rollback draw it the same)
     let sc = 0;
     for (const r of this.recs) {
-      const t0 = r.tick / 60, age = t - t0;
+      const t0 = r.tick / 60 + (r.wait ?? 0), age = t - t0;
       if (age < 0) continue;
       if (r.kind === 'chan' || r.kind === 'snap') {
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);
@@ -546,6 +606,16 @@ export class LightningFx {
           const later = this.recs.some((q) => q.kind === 'chan' && q.seed === r.seed && q.look === r.look && q.tick > r.tick && t >= firstBorn(q.tick / 60, rate));
           if (!later) volley(t, t0, t0 + L.hop, rate, fade, (born, n, k) => C.bolt(hopAt(r.seed * 1.7 + n * 7.31, k, t - born)), true);
           volley(t, t0, t0 + L.hop, rate, C.trailLife, (born, n) => C.trail(hopAt(r.seed * 1.7 + n * 7.31, fadeOf(t - born, fade), t - born)));
+          continue;
+        }
+        if (C && r.kind === 'snap') {
+          // a carried Discharge's bolt to a body: one clean hit, a little apart from the others, as Lightning's own
+          const lag = K.k.uKJitter.v * 0.07 * hash(r.seed * 0.37), sd = r.seed * 1.7, [a1, b1] = ends(sd), down = r.link ?? 0;
+          const k = fadeOf(age - lag, snapFade) * (1 - K.k.uKVary.v * hash(r.seed * 3.7));
+          let s: Strand[] | null = null;
+          const hop: ArcHop = { a: a1, b: b1, n: r.n, carry: r.carry, seed: sd, k, age: Math.max(0, age - lag), fromStaff: r.fromStaff, link: down, strands: () => (s ??= r.fromStaff ? boltStrands(a1, b1, r.n, sd, false, this.heightAt) : linkStrands(a1, b1, r.n, sd, down || 1)) };
+          if (age >= lag && k > 0) C.bolt(hop);
+          if (age >= lag && age - lag < C.trailLife) C.trail(hop);
           continue;
         }
         const hazeLife = K.k.uKHazeLife.v;
@@ -584,20 +654,22 @@ export class LightningFx {
         }
       } else if (r.kind === 'strike') {
         const k = fadeOf(age, snapFade * 1.4, K.k.uKHold.v * 2), gy = g(r.x, r.y);
+        const top: V3 = [r.x + 0.3 * (hash(r.seed) - 0.5), gy + SKY, r.y - 0.3], foot: V3 = [r.x, gy, r.y];
+        const C = this.carried.get(r.look);
+        if (C) {
+          // a carried look (the Fire and Frost strikes): Lightning's bolt and beat, the look draws it and what it leaves
+          let s: Strand[] | null = null;
+          const hop: ArcHop = { a: top, b: foot, n: r.n, carry: r.carry, seed: r.seed, k, age, fromStaff: true, link: 0, strands: () => (s ??= strikeStrands(top, foot, r.n, r.seed)) };
+          if (k > 0) C.bolt(hop);
+          if (age < C.trailLife) C.trail(hop);
+          continue;
+        }
         if (k > 0) {
-          const top: V3 = [r.x + 0.3 * (hash(r.seed) - 0.5), gy + SKY, r.y - 0.3], foot: V3 = [r.x, gy, r.y];
-          const pts = channel(top, foot, r.seed, 14, 0.05 * K.k.uKJag.v), imp = K.k.uKImpact.v, full = k >= 1;
+          const imp = K.k.uKImpact.v, full = k >= 1;
           // the strike: wider and brighter while it lands (impact), like the arc's
-          B.line(pts, (0.11 + 0.025 * r.n) * (full ? 1 + 0.4 * imp : 1), 1.1 * k * (full ? 1 + 0.6 * imp : 1));
-          // sometimes a second streak beside it, as the arc's twin (likelier with runes)
-          if (hash(r.seed + 41) < K.k.uKTwin.v * (0.35 + 0.12 * r.n)) {
-            const ox = (hash(r.seed + 42) - 0.5) * 1.2, oz = (hash(r.seed + 43) - 0.5) * 0.8;
-            B.line(channel([top[0] + ox, top[1], top[2] + oz], [foot[0] + ox * 0.15, foot[1] + 1.5, foot[2] + oz * 0.15], r.seed + 44, 12, 0.06 * K.k.uKJag.v), 0.06 + 0.015 * r.n, 0.75 * k);
-          }
-          for (let j = 0; j < Math.round((3 + r.n) * K.k.uKBranches.v); j++) {   // branches off its lower half
-            const i = Math.floor(pts.length * (0.35 + 0.55 * hash(r.seed + j * 5.1))), p = pts[i], h = r.seed + j * 11.3;
-            const q: V3 = [p[0] + (hash(h) - 0.5) * 3, Math.max(gy, p[1] - 1 - 2 * hash(h + 1)), p[2] + (hash(h + 2) - 0.5) * 3];
-            B.line(channel(p, q, h, 3, 0.2 * K.k.uKJag.v), 0.04, 0.7 * k);
+          for (const s of strikeStrands(top, foot, r.n, r.seed)) {
+            if (s.kind === 'main') B.line(s.pts, s.half * (full ? 1 + 0.4 * imp : 1), s.i * k * (full ? 1 + 0.6 * imp : 1));
+            else B.line(s.pts, s.half, s.i * k);
           }
           if (full) B.dot([r.x, gy + 0.3, r.y], (0.3 + 0.05 * r.n) * imp, 1.6);   // (its glow reaches four times this)
           this.sparks([r.x, gy + 0.1, r.y], r.seed, k, 8, 1.1);
@@ -609,6 +681,20 @@ export class LightningFx {
       } else if (r.kind === 'discharge') {
         // the flash at the caster and short bolts crackling out over the floor round them (the bolts to bodies are zaps)
         const k = fadeOf(age, snapFade), gy = g(r.x, r.y);
+        const C = this.carried.get(r.look);
+        if (C) {
+          // a carried look: the same short floor bolts as chain links in the look, which draws what they leave
+          const m = 4 + r.n;
+          for (let j = 0; j < m; j++) {
+            const an = (j / m) * Math.PI * 2 + hash(r.seed + j) * 0.6, d = 0.6 + 0.9 * hash(r.seed + j * 3.3);
+            const a1: V3 = [r.x, gy + 0.9, r.y], b1: V3 = [r.x + Math.cos(an) * d, g(r.x + Math.cos(an) * d, r.y + Math.sin(an) * d) + 0.05, r.y + Math.sin(an) * d], sd = r.seed + j * 7;
+            let s: Strand[] | null = null;
+            const hop: ArcHop = { a: a1, b: b1, n: r.n, carry: r.carry, seed: sd, k, age, fromStaff: false, link: 1, strands: () => (s ??= linkStrands(a1, b1, r.n, sd, 1)) };
+            if (k > 0) C.bolt(hop);
+            if (age < C.trailLife) C.trail(hop);
+          }
+          continue;
+        }
         if (k > 0) {
           // restrained: the bolts to bodies are the event; a small flash and a few short floor bolts
           if (age < 0.14) B.dot([r.x, gy + 0.9, r.y], 0.45 * (1 - age / 0.14) + 0.15, 1.3);
@@ -620,6 +706,11 @@ export class LightningFx {
           lights?.add(r.x, gy + 1.2, r.y, 0xc8b8ff, 12 * k, 9);
         }
         if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, 1.0 + 0.1 * r.n, age / scorchLife, r.seed, 0.5);
+      } else if (r.kind === 'crawl') {
+        this.groundCrawl(r, age, lights);
+        if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, r.x2 * 0.85, age / scorchLife, r.seed, 0.6);
+      } else if (r.kind === 'zing') {
+        this.zing(w, r, age, lights, bodyAt);
       } else if (r.kind === 'shock' && age < L.shock + stunFade) {
         // Shock on yourself: arcs fired over the caster for a moment, each still, fading
         const [bx, by] = bodyAt(r.who), gy = g(bx, by), h = bodyHeight(w, r.who), rad = Math.max(0.3, w.bodies.r[r.who]);
@@ -721,6 +812,92 @@ export class LightningFx {
     const q = toFloor ? at(seed + 5, 0.02, 1.4 + 0.6 * hash(seed + 6)) : at(seed + 9, h * (0.2 + 0.6 * hash(seed + 2)), 0.8);
     this.bolts.line(jt(p, q, seed, 0.3, 0.1), 0.022 * bold, 0.85 * k);
     if (k >= 1) this.bolts.dot(q, 0.05 * bold, 1.2);   // a spark where it lands, as it fires
+  }
+
+  /**
+   * A Lightning blast going off: a flash at its middle, then strands of lightning crawling out over the floor. Each
+   * strand's tip jumps on at its own beat (`rate` steps a second), sometimes holding a step, turning hard at random but
+   * leaning outward; only the last few steps show behind it, and their kinks are new every step, so the strand jerks
+   * and twitches rather than gliding. A pure function of the seed and the age, like every bolt here.
+   */
+  private groundCrawl(r: Rec, age: number, lights: SpellLights | null): void {
+    const B = this.bolts, R = r.x2, c = KC.k, rate = c.uKRate.v, life = c.uKLife.v, TAU = Math.PI * 2;
+    if (age >= life) return;
+    const floor = (x: number, y: number): V3 => [x, this.heightAt(x, y) + 0.04, y];
+    const gy = this.heightAt(r.x, r.y), end = Math.min(1, (life - age) / 0.3), bright = c.uKBright.v;
+    if (age < 0.12) B.dot([r.x, gy + 0.5, r.y], 0.5 * (1 - age / 0.12) + 0.15, 1.4);
+    const m = Math.max(1, Math.round(c.uKCount.v * (4 + 2 * Math.min(r.n, 4)))), stride = R * 0.11 * c.uKStride.v, tail = Math.round(c.uKTail.v);
+    let lit = 0;
+    for (let j = 0; j < m; j++) {
+      const h = r.seed * 3.1 + j * 17.7, a = age - 0.2 * hash(h + 1);
+      if (a < 0) continue;
+      const beat = rate * (0.8 + 0.4 * hash(h + 3)), sf = a * beat, s = Math.floor(sf), steps = 6 + Math.floor(10 * hash(h + 2));
+      if (s > steps + tail) continue;
+      // the walk, from near the middle outward
+      const out = (j / m) * TAU + (hash(h + 4) - 0.5) * 0.8, r0 = R * (0.12 + 0.25 * hash(h + 5));
+      let th = out, px = r.x + Math.cos(out) * r0, py = r.y + Math.sin(out) * r0;
+      const pts: [number, number][] = [[px, py]], last = Math.min(s, steps);
+      for (let i = 1; i <= last; i++) {
+        const hi = h * 1.37 + i * 7.13;
+        if (hash(hi) < c.uKStall.v) { pts.push([px, py]); continue; }
+        const d = Math.atan2(Math.sin(th - out), Math.cos(th - out));
+        th += (hash(hi + 1) - 0.5) * 2.2 * c.uKTurn.v - d * 0.35;
+        const l = stride * (0.6 + 0.8 * hash(hi + 2));
+        px += Math.cos(th) * l; py += Math.sin(th) * l;
+        pts.push([px, py]);
+      }
+      // full while it crawls, its trail going out a step at a time once it stops; now and then a step blinks dim
+      const gone = s > steps ? s - steps : 0, flick = hash(h + s * 3.3) < 0.15 ? 0.35 : 1;
+      const k = end * flick * bright;
+      for (let q = Math.max(1, last - tail + 1 + gone); q <= last; q++) {
+        const [ax, ay] = pts[q - 1], [bx, by] = pts[q];
+        if (ax === bx && ay === by) continue;
+        const f = Math.pow(0.55, last - q), seg = jt(floor(ax, ay), floor(bx, by), h + q * 5.1 + s * 11.3, 0.35, 0.08);
+        B.line(seg, 0.02 * c.uKWidth.v * (1 + 0.12 * Math.min(r.n, 4)) * (0.6 + 0.4 * f), 0.95 * k * f);
+        // charged air under it (a negative width draws haze), so the strand reads on pale paving
+        if (c.uKHaze.v > 0 && f > 0.3) B.line([floor(ax, ay), floor(bx, by)], -0.22 * c.uKWidth.v, 0.6 * c.uKHaze.v * k * f);
+      }
+      if (gone || !last) continue;
+      const tip = floor(px, py);
+      // a spark at the tip just after it jumps, and now and then a short fork off it
+      if (sf - s < 0.4) B.dot(tip, 0.06, 1.3 * k);
+      if (hash(h + s * 1.9) < 0.3) {
+        const fa = th + (hash(h + s * 2.7) < 0.5 ? -1 : 1) * (0.6 + 0.6 * hash(h + s * 4.1)), fl = stride * (0.4 + 0.5 * hash(h + s * 5.3));
+        B.line(jt(tip, floor(px + Math.cos(fa) * fl, py + Math.sin(fa) * fl), h + s * 9.7, 0.4, 0.06), 0.014, 0.7 * k);
+      }
+      lit = Math.max(lit, k);
+    }
+    // the floor's light flickers with the steps
+    if (lit > 0) lights?.add(r.x, gy + 0.6, r.y, 0xb8a8ff, (age < 0.12 ? 12 : 5) * lit * (0.6 + 0.4 * hash(r.seed + Math.floor(age * rate))), R + 2);
+  }
+
+  /**
+   * A charged caltrop going off. On its own: a short crackle hopping over the floor from shard to shard and a spark
+   * where it lands. At a stabbed body: a bolt from the shards up into its legs, a few short arcs over the floor round its
+   * feet and a flash. Fired whole, still, fading (as Discharge's bolts).
+   */
+  private zing(w: World, r: Rec, age: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number]): void {
+    const B = this.bolts, stab = r.who >= 0, k = fadeOf(age, stab ? 0.35 : 0.25);
+    if (k <= 0) return;
+    const fl = (x: number, y: number, up = 0.05): V3 => [x, this.heightAt(x, y) + up, y];
+    const hops = stab ? 3 + Math.min(r.n, 3) : 2 + (hash(r.seed) < 0.5 ? 1 : 0);
+    const [cx, cy] = stab ? bodyAt(r.who) : [r.x, r.y];
+    for (let j = 0; j < hops; j++) {
+      const hh = r.seed * 1.7 + j * 9.3, a = hash(hh) * Math.PI * 2, d0 = stab ? 0.2 + 0.3 * hash(hh + 1) : 0.1 * hash(hh + 1), d1 = d0 + 0.45 + 0.5 * hash(hh + 2);
+      const p = fl(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0, 0.12), q = fl(cx + Math.cos(a) * d1, cy + Math.sin(a) * d1, 0.06);
+      // an arc lifting off the floor between shards, not lying flat
+      const mid: V3 = [(p[0] + q[0]) / 2, Math.max(p[1], q[1]) + 0.12 + 0.1 * hash(hh + 3), (p[2] + q[2]) / 2];
+      B.line([...jt(p, mid, hh, 0.35, 0.08), ...jt(mid, q, hh + 5, 0.35, 0.08).slice(1)], 0.034 * (stab ? 1.3 : 1), (stab ? 1.6 : 1.4) * k);
+      if (k >= 1) B.dot(q, 0.07, 1.5);
+    }
+    if (!stab && k >= 1) B.dot(fl(cx, cy, 0.12), 0.1, 1.4);   // the shard it leapt from
+    if (stab) {
+      const h = bodyHeight(w, r.who), gy = this.heightAt(cx, cy), foot = fl(cx + 0.15, cy - 0.1, 0.1), leg: V3 = [cx, gy + h * 0.35, cy];
+      B.line(jt(foot, leg, r.seed + 3, 0.4, 0.08), 0.03, 1.3 * k);
+      if (k >= 1) B.dot(leg, 0.12 * K.k.uKImpact.v, 1.5);
+      this.sparks(foot, r.seed, k, 4, 0.35);
+    }
+    lights?.add(cx, this.heightAt(cx, cy) + 0.4, cy, 0xb8a8ff, (stab ? 6 : 2.5) * k, stab ? 4 : 2.5);
   }
 
   private scorchAt(i: number, x: number, y: number, r: number, age: number, seed: number, strength = 1): void {

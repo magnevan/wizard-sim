@@ -1,0 +1,27 @@
+Generate one image with your image generation tool, then save it as arcane-ring-water-2.png in the current directory. Reply with just the file name.
+
+Four images are attached. The first three are frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard with a staff, green goblins on the right. Keep this exact scene, camera, floor and characters in every panel.
+1. Our approved Arcane nova, the moment it goes off: a burst of compressed magic round the caster, a discrete magic circle flashed as a sigil, a shock on the floor and a low shell thrown out under drag.
+2. Our approved Arcane burst: the same power cut to a fan thrown toward the cursor, starting at the wizard.
+3. Our approved Water Area cast, for Water's own look.
+4. An earlier concept sheet for this spell, which we liked: its third panel, Arcane's circle built of Water with small magenta diamonds at the glyph nodes. Take its look, NOT its layout: it put the circle beside the wizard, which is wrong.
+
+This spell is the WATER NOVA: Arcane's nova carrying Water. Arcane's nova draws a magic circle of GLYPHS ON THE GROUND when it goes off; when it carries an element, the ELEMENT IS SHOWN IN THE GLYPH DESIGN: the glyphs themselves become Water's, in Water's own palette (white foam, pale aqua, deep teal; never purple, never glowing), made of glyphs written in running water and white foam, droplets beading along the strokes, with only small touches of Arcane's magenta. The blend is set by the runes and never changes while charging; charging only makes the Water more intense (bigger, denser, brighter).
+
+THE SHAPES, which every panel must get right:
+- The NOVA is a full ring CENTRED ON THE CASTER: the wizard stands exactly at the centre of the circle, the ring all round them. Never a circle set down beside or in front of the wizard.
+- The BURST is an ARC OF THAT SAME RING: a fan about a third of the circle wide, its point at the wizard, opening toward the goblins, as if the ring were cut to the side the wizard aims at. Never a whole circle placed somewhere else.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel the same game camera and scene as the frames.
+
+Top row, three glyph designs for the WATER NOVA, each the nova at the moment it goes off, centred on the wizard:
+1. Arcane's geometric glyph circle (rings, spokes, diamond nodes) with each glyph redrawn as a Water sign.
+2. A glyph circle drawn the way Water itself would write it.
+3. Your own idea.
+
+Bottom row, the design you think works best:
+4. The charge, fully held: the glyph circle forming at the wizard's feet in Water, dense and bright, a little Water creeping on the paving right round the feet.
+5. The full nova, fully charged: the glyph circle at full size round the wizard, blazing, reaching the goblins.
+6. The burst: the same glyphs as an arc of the ring, a fan in front of the wizard toward the goblins.
+
+Paint with restraint: readable shapes, the palettes as described, on the pale floor. No text, no labels, no numbers, no UI, no arrows.

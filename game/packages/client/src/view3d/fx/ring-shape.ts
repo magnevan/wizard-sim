@@ -15,7 +15,8 @@
  * the lab's frozen moments draw the same thing.
  */
 import * as THREE from 'three';
-import { MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { optNum } from '../../dev-options';
 
 export const RING = {
   /** Where the front starts (u from the centre). */
@@ -25,6 +26,47 @@ export const RING = {
   /** The ease of the front out to the radius: 1 - (1 - q)^ease. */
   ease: 1.3,
 };
+
+/**
+ * Is this ring a nova or an Earthquake? Each element's ring predicate checks its own look on top, so a quake carrying
+ * an element (the Fire, Frost, Water, Steam, Arcane and Ice quakes) plays Earth's heave (earth-ground.ts) with the
+ * element's own ring riding out over it. why: code/2026-12-04-carried-quakes
+ */
+export const novaOrQuake = (s: SpellSpec): boolean => s.shape === 'nova' || (s.shape === 'quake' && s.form === EL.earth);
+
+/**
+ * The element leading a burst with this element mask (the burst event's `els`, a bit per element id), in the order the
+ * sim's compile picks a burst's form: Life, Earth, Ice, Arcane, Lightning, Water, Fire, Cold (Ice outranks Arcane, unlike
+ * rules-c.js FORMS; Water with Fire is Steam's, drawn apart). A burst keeps its leader's look whatever else it holds;
+ * the extras change what the hit does. why: code/2026-12-05-burst-leaders
+ */
+const BURST_LEADS = [EL.life, EL.earth, EL.ice, EL.arcane, EL.lightning, EL.water, EL.fire, EL.cold];
+export const burstLead = (els: number): number => BURST_LEADS.find((e) => (els & (1 << e)) !== 0) ?? 0;
+
+/** Steam, as a Stone burst's extra (Fire with Water), the geysers' STEAM (geyser.ts). */
+export const STONE_STEAM = -1;
+/**
+ * The element a Stone burst (Earth's line, a `move` event with text `imbue`) carries, from the event's element mask
+ * (the caster's queue is spent by then): the first in the order below, STONE_STEAM for Fire with Water, or 0 for plain
+ * Earth or any other burst. Its own burst plays along the line, as a geyser's extra bursts out of the bulge.
+ * why: code/2026-12-05-stone-burst-extras
+ */
+export function stoneExtra(e: { text?: string; els?: number }): number {
+  const els = e.els ?? 0, has = (el: number): boolean => (els & (1 << el)) !== 0;
+  if (e.text !== 'imbue' || burstLead(els) !== EL.earth) return 0;
+  if (has(EL.fire) && has(EL.water)) return STONE_STEAM;
+  return [EL.ice, EL.arcane, EL.fire, EL.cold, EL.water].find(has) ?? 0;
+}
+/** Where along a Stone burst's line its extra bursts out: small whole rings of the element's own burst, each `wait`
+ * ticks after the cast, as Earth's spines reach it (they run the line in LINE_T s: earth-ground.ts Q.line). */
+export interface StonePop { x: number; y: number; r: number; wait: number }
+const LINE_T = 0.4, POP_STEP = 1.3, POP_R = 0.75;
+export function stonePops(e: { x: number; y: number; x2?: number; y2?: number }): StonePop[] {
+  const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, len = Math.hypot(dx, dy), out: StonePop[] = [];
+  if (len < 0.5) return out;
+  for (let s = 0.9; s <= len + 1e-3; s += POP_STEP) out.push({ x: e.x + (dx / len) * s, y: e.y + (dy / len) * s, r: POP_R, wait: Math.round(60 * LINE_T * s / len) });
+  return out;
+}
 
 /** How much slower than the tuned timing a ring of radius r plays. */
 export const stretchOf = (r: number): number => Math.min(3, Math.max(0.7, r / SHAPES.novaRadius));
@@ -51,7 +93,25 @@ float frontR(float a) { float q = clamp(a / uTr, 0.0, 1.0); return mix(uR0, uR, 
 export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N }, () => new THREE.Vector2());
 
 /** A ring as the sim cast it, and the caster's path since (sim x, y per tick). */
-export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[] }
+/**
+ * `tick` is when the ring is drawn going off; `cast`, if set, the sim tick it was cast on (the lab's held Arcane charge
+ * draws it later: see heldTicks).
+ */
+export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number }
+
+/** The lab's preview of rule set D's held Arcane cast (`?archold=<s>`): seconds held after the sim's cast, else 0. */
+export const arcHoldS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));
+/**
+ * Ticks an element's ring or burst waits when Arcane carries it (counts, or an imbue's element mask): its blast goes off
+ * when the drawn charge is released, not when the sim cast it. 0 in the game (no hold before rule set D).
+ */
+export function heldTicks(arg: { counts: ArrayLike<number>; look?: number; form?: number } | number | undefined): number {
+  if (arg === undefined) return 0;
+  const carried = typeof arg === 'number'
+    ? (arg & (1 << EL.arcane)) !== 0 && (arg & ~(1 << EL.arcane)) !== 0
+    : (arg.counts[EL.arcane - 1] ?? 0) > 0 && (arg.look || arg.form) !== EL.arcane;
+  return carried ? Math.round(arcHoldS() * 60) : 0;
+}
 
 /** The front's centre at `age` s: the cast point dragged most of the way toward where the caster was then. */
 export function centerAt(r: RingRec, age: number): [number, number] {
@@ -84,9 +144,11 @@ export class RingTracker {
     const tick = w.clock[0];
     for (const e of w.events) {
       if (e.kind !== 'burst' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
-      if (!this.match(specOf(w, e.who))) continue;
-      if (this.recs.some((r) => r.tick === tick && r.who === e.who)) continue;
-      this.recs.push({ tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? SHAPES.novaRadius, seed: (tick * 31 + e.who * 7) % 9973, path: [] });
+      const sp = specOf(w, e.who);
+      if (!this.match(sp)) continue;
+      if (this.recs.some((r) => (r.cast ?? r.tick) === tick && r.who === e.who)) continue;
+      const t0 = tick + (sp ? heldTicks(sp) : 0);
+      this.recs.push({ tick: t0, cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? SHAPES.novaRadius, seed: (tick * 31 + e.who * 7) % 9973, path: [] });
     }
     for (const r of this.recs) {
       const k = tick - r.tick;
@@ -102,8 +164,8 @@ export class RingTracker {
 
   /** A rewind put the world back to `tick`: rings cast after it go, and every path is cut back to it. */
   rewind(tick: number): void {
-    this.recs = this.recs.filter((r) => r.tick <= tick);
-    for (const r of this.recs) r.path.length = Math.min(r.path.length, (tick - r.tick + 1) * 2);
+    this.recs = this.recs.filter((r) => (r.cast ?? r.tick) <= tick);
+    for (const r of this.recs) r.path.length = Math.max(0, Math.min(r.path.length, (tick - r.tick + 1) * 2));
   }
 
   /** The rings drawn at time t (s, the sim clock). */

@@ -204,6 +204,16 @@ Five sheets for beams carrying an element (phase 2 of the 3D spell effects, roun
 - With three references, two sheets lost our scene: Cold came back realistic on other paving, Water on other paving. The element's sheet (a ring for Cold, a spray for Water) pulls the scene toward itself; put the game frame last, or say "paint over the first image" as the Life batch did.
 - Lightning's lavender beside Arcane's magenta makes the mix row barely change.
 
+### 2026-12-04, Arcane rings
+
+Five sheets for Arcane's nova carrying Fire, Cold, Water, Steam and Lightning, under the user's rule that the blend is fixed by the runes and charge raises only the element's intensity ([decision](../../docs/decisions/design/2026-12-04-arcane-carried-rings.md)). Top row three blends of the release (recoloured, Arcane's magenta circle with the element's ring, Codex's own), bottom row the charge (short hold, full hold, full release). References: lab frames of the Arcane charge, the Arcane release and the element's ring (`.reference/arcane-rings/`). All five in parallel, about eight minutes (`docs/reference/spell-concepts/arcane-rings/`).
+
+- Codex's own idea came out the same on all five and was the strongest: Arcane's circle geometry (ring, spokes, glyph nodes) built of the element, with only small magenta diamonds at the nodes.
+- Three of five kept our scene; Water and Steam drifted to another paving, camera and goblins (both lab frames show a wide ring that fills the frame). Same lesson as the beams.
+- "The charge raises the intensity, never the mix" held: every bottom row grows the same blend.
+- Round 2 (`*-2.txt`, after the user's notes: floor glyphs, centred, the burst an arc): a block spelling out both shapes ("the wizard stands exactly at the centre"; "a fan about a third of the circle wide, its point at the wizard") fixed the layout on all six. A lab frame of the real burst (`fx-sheet` recipe `arcane,arcane,arcane/weapon@4,0`) went in as a reference. Giving round 1's sheet as a reference with "take its look, NOT its layout" worked. Lightning still came out magenta: naming "never Arcane's magenta" next to an Arcane reference wasn't enough.
+- Glyph textures (`prompts/2026-12-04-arcane-glyph-textures/`, originals `docs/reference/spell-concepts/arcane-rings/glyph-*.png`, the game's copies `game/content/generated/fx/glyph-*.jpg`): each element's chosen panel redrawn as a top-down circle glowing on pure black, for the game to lay on the floor. All six came back clean, centred and edge to edge on the first try, far richer than the procedural glyphs the user called "amateurish". Lightning came out blue-violet this time: the sheet alone as reference (no Arcane frames) plus "NOT the pink of the sheet" worked.
+
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.

@@ -28,6 +28,11 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-05 · [An Ice ring or burst carrying an element hits like the Shard stream's shards](design/2026-12-05-ice-area-carries.md)
+- 2026-12-04 · [Arcane rings carrying an element: a fixed blend in the element's colour; charge raises intensity only](design/2026-12-04-arcane-carried-rings.md)
+- 2026-12-04 · [Area rings start bigger: 4.2 u at one rune](design/2026-12-04-bigger-rings.md)
+- 2026-12-04 · [Caltrops with extra Water or Cold also place real Rain or Freezing fog over the field](design/2026-12-04-caltrops-rain-fog.md)
+- 2026-12-04 · [Arcane caltrops turn violet and pop only on a stab; a Healing spring with extras wears their colours](design/2026-12-04-place-extras-arcane-caltrops-spring.md)
 - 2026-12-03 · [No rock pierces: even a full charge stops on the first body](design/2026-12-03-carried-rocks-stop.md)
 - 2026-12-03 · [A coat obeys the queue's cancels](design/2026-12-03-coats-cancel.md)
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
@@ -54,8 +59,17 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
+- 2026-12-05 · [Life-led spells draw in Life's look, wearing their extras' colours](code/2026-12-05-life-led-looks.md)
+- 2026-12-05 · [A Stone burst carrying an element: the element's small rings burst out of the line](code/2026-12-05-stone-burst-extras.md)
+- 2026-12-04 · [Carried Arcane novas: the glyphs in arcane-nova.ts, the blast left to the element's own ring](code/2026-12-04-arcane-carried-glyphs.md)
+- 2026-12-04 · [Arcane blasts carrying an element: Arcane's sigil and wave, the element's own burst beside it](code/2026-12-04-blast-extras.md)
+- 2026-12-04 · [Caltrops carrying an element: Rain or fog stacked on the field, Arcane and Lightning as charged shards](code/2026-12-04-caltrops-extras.md)
+- 2026-12-04 · [The Fire and Frost discharges: Discharge's bolts drawn in the Flame and Frost arcs' looks](code/2026-12-04-carried-discharge.md)
+- 2026-12-04 · [Earthquakes carrying an element: Earth's heave with the element's own ring riding over it](code/2026-12-04-carried-quakes.md)
 - 2026-12-03 · [The aim preview gets its own batch, with a faint pass through what covers it](code/2026-12-03-aim-preview-overlay.md)
 - 2026-12-03 · [Display settings in the Esc menu, each a frame-time cut the player judges by eye](code/2026-12-03-display-settings.md)
+- 2026-12-03 · [Geysers carrying an element: Earth's warning, the element's own burst, found by where the geyser stood](code/2026-12-03-geyser-extras.md)
 - 2026-12-03 · [The floors' painted colour is baked into a cache round the camera, and the ground shaders take no derivatives in branches](code/2026-12-03-ground-cache.md)
 - 2026-12-03 · [A loading screen that holds the picture until the shaders are compiled](code/2026-12-03-loading-screen.md)
 - 2026-12-02 · [A beam's lesser carried element draws its own beam's parts, scaled by its share of the runes](code/2026-12-02-beam-second-extra.md)

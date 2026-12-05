@@ -1,0 +1,11 @@
+Generate one image with your image generation tool, then save it as glyph-steam.png in the current directory. Reply with just the file name.
+
+The attached image is a concept sheet for a spell in our stylised 3D wizard game. Look at panel 5 (the panels run left to right, top row 1-3, bottom row 4-6): the full nova, steam-curl glyphs round a pale glyph ring.
+
+Paint that glyph circle again as a GAME TEXTURE, to be laid flat on the floor by the game:
+- Seen exactly from straight above (orthographic, no perspective): a perfect circle, centred, filling the square image edge to edge with a small margin.
+- On a PURE BLACK background (#000000): only the glyph circle itself glows, everything else is black. No floor, no wizard, no characters, no smoke or sparks outside the circle, no shadows.
+- Keep its design and richness: S-shaped steam curls as the glyphs round a ring, wisps of vapour as the lines between, a faint warm glow in the strokes.
+- Rich and luminous: thick bright strokes with a glowing core and soft bloom around them, fine secondary detail between the main shapes (small runes, ticks, dotted rings, filigree), as in a polished game's magic circle.
+- Steam's palette: white and warm pale grey with a faint warm orange glow inside the strokes; only tiny magenta points.
+- Symmetric around the centre, so it can spin. Square image, 1024 by 1024. No text, letters or numbers.

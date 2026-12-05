@@ -241,7 +241,7 @@ export const SHAPES = {
   streamJitter: 0.6, streamArcJitter: 0.015,
   /** 1: each round of the lanes fires in its own shuffled order (effects.ts streamLaneOf), so the shards don't arrive in the same waves every round; 0: in order. */
   streamShuffle: 1,
-  novaRadius: 3, novaPerRune: 0.6,
+  novaRadius: 4.2, novaPerRune: 0.6,
   placeRange: 9,
   patchRadius: 2, patchLife: 8,
   /** Each extra rune of a Place patch's lead: steam and the floors it leaves last this share of their life longer. */

@@ -6,7 +6,7 @@
  * pure function of the paths, their strengths and the clock. One draw: a world box's back faces round both paths.
  */
 import * as THREE from 'three';
-import { HASH, NOISE } from './glsl';
+import { COLD_RAMP, DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 import type { V3 } from './lightning';
@@ -29,31 +29,22 @@ const FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 uniform vec3 uLo, uHi;
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 uniform vec3 uP0[${VAPOUR_PTS}], uP1[${VAPOUR_PTS}];
 uniform int uN0, uN1;
 uniform float uS0, uS1, uR0, uR1, uT, uFloorY, uDense;
 in vec3 vWorld;
 out vec4 fxColor;
-vec3 coldRamp(float h) {
-  h = clamp(h, 0.0, 1.0);
-  vec3 c0 = vec3(1.0, 1.03, 1.06), c1 = vec3(0.6, 0.86, 1.0), c2 = vec3(0.24, 0.5, 0.78), c3 = vec3(0.07, 0.18, 0.38), c4 = vec3(0.02, 0.05, 0.13);
-  if (h < 0.25) return mix(c0, c1, h / 0.25);
-  if (h < 0.5) return mix(c1, c2, (h - 0.25) / 0.25);
-  if (h < 0.75) return mix(c2, c3, (h - 0.5) / 0.25);
-  return mix(c3, c4, (h - 0.75) / 0.25);
-}
+${COLD_RAMP}
 float segD(vec3 p, vec3 a, vec3 b) { vec3 ab = b - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0); return length(p - a - ab * t); }
 // distances from p (x) and from pc, p a little raised (y), to a path, in one pass over its pieces
 vec2 dist0(vec3 p, vec3 pc) { vec2 d = vec2(1e3); for (int i = 0; i < ${VAPOUR_PTS} - 1; i++) { if (i >= uN0 - 1) break; d = min(d, vec2(segD(p, uP0[i], uP0[i + 1]), segD(pc, uP0[i], uP0[i + 1]))); } return d; }
 vec2 dist1(vec3 p, vec3 pc) { vec2 d = vec2(1e3); for (int i = 0; i < ${VAPOUR_PTS} - 1; i++) { if (i >= uN1 - 1) break; d = min(d, vec2(segD(p, uP1[i], uP1[i + 1]), segD(pc, uP1[i], uP1[i + 1]))); } return d; }
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  vec3 inv = 1.0 / rd, t0 = (uLo - ro) * inv, t1 = (uHi - ro) * inv, tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  float tIn = boxEntry(ro, rd, uLo, uHi), tOut = length(vWorld - ro);
+  tOut = min(tOut, sceneDist(rd));
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0;
   float t = tIn + dt * rnd(dot(floor(gl_FragCoord.xy), vec2(1.0, 517.0)), 3.0);

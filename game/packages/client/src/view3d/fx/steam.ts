@@ -18,21 +18,15 @@
  * from its move event). Every record is a pure function of the clock, kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { FAN_K } from './glsl';
+import { MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
-import { GeyserWatch, STEAM } from './geyser';
+import { GeyserWatch } from './geyser';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, STONE_STEAM, centerAt, heldTicks, novaOrQuake, stoneExtra, stonePops, type RingRec } from './ring-shape';
-
-/** Steam's ring (Fire + Water, Area). */
-export const isSteamNova = (s: SpellSpec | null | undefined): boolean => !!s && novaOrQuake(s) && s.scald && !s.heal;
-/** Steam's burst: an imbue carrying both Fire and Water. */
-const STEAM_ELS = (1 << EL.fire) | (1 << EL.water);
-export const isSteamBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & STEAM_ELS) === STEAM_ELS;
-/** Fire + Water cast on yourself (it scalds you). */
-export const isScaldSelf = (s: SpellSpec): boolean => s.shape === 'self' && s.scald && !s.heal;
+import { BurstList, RING, RingTracker, SlotPool, centerAt, heldTicks, stonePops, type RingRec } from './ring-shape';
+import { STONE_STEAM, stoneExtra, GEYSER_STEAM, isSteamNova, isSteamBurst, isScaldSelf } from './from-sim';
 
 /** Timing (s): the front thrown out under drag, each puff's life, the damp floor drying. */
 const S = { throw: 0.34, drag: 5, life: 1.5, dampHold: 1.0, dampDry: 2.0 };
@@ -41,11 +35,7 @@ const lifeOf = (): number => S.throw + S.life + S.dampHold + S.dampDry;
 /** The fan mask (water.ts's): uHalf over 3.1 is a whole ring. */
 const FAN = /* glsl */ `
 uniform float uFace, uHalf;
-float fanK(float th) {
-  if (uHalf > 3.1) return 1.0;
-  float d = abs(atan(sin(th - uFace), cos(th - uFace)));
-  return 1.0 - smoothstep(uHalf * 0.85, uHalf * 1.08, d);
-}`;
+${FAN_K}`;
 
 /**
  * The puffs. uMode 0, the ring or the burst: each puff is born on the front at its own moment of the throw, so the
@@ -183,9 +173,9 @@ class Slot {
 export class SteamFx {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isSteamNova, lifeOf);
-  private bursts: Rec[] = [];
+  private readonly bursts = new BurstList<Rec>(lifeOf);
   private readonly geysers = new GeyserWatch();
-  private slots: Slot[] = [];
+  private readonly slots = new SlotPool(this.group, (i) => new Slot(307 + i * 19, this.heightAt));
   /** The curls off scalded bodies (CURL_MOTION). */
   private readonly curls: ParticleBatch;
   private readonly CU = {
@@ -203,17 +193,12 @@ export class SteamFx {
     this.group.add(this.curls.mesh);
   }
 
-  private slot(i: number): Slot {
-    while (this.slots.length <= i) { const s = new Slot(307 + this.slots.length * 19, this.heightAt); this.slots.push(s); this.group.add(s.group); }
-    return this.slots[i];
-  }
-
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     // a Steam geyser going off: a whole ring standing where it was placed (geyser.ts)
     for (const g of this.geysers.afterStep(w)) {
-      if (g.extra === STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
+      if (g.extra === GEYSER_STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
     }
     for (const e of w.events) {
       // a Stone burst carrying Fire and Water: small Steam rings bursting out of the line as the spines reach them
@@ -229,18 +214,18 @@ export class SteamFx {
         if (!has(bx, by, e.who)) this.bursts.push({ kind: 'self', rec: { tick, who: e.who, x: bx, y: by, r: 0.9, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
       }
     }
-    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
+    this.bursts.prune(tick);
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts.rewind(tick); }
 
   /** Draw at time t (s, the sim clock); `bodyAt` is where each body is drawn (sim u). */
   update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {
     this.drawCurls(w, t, bodyAt);
     const live: Rec[] = this.rings.live(t).map((rec) => ({ kind: 'ring' as Kind, rec, face: 0, half: Math.PI }));
-    for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
-    live.forEach((r, i) => this.draw(this.slot(i), r, t - r.rec.tick / 60, lights));
-    for (let i = live.length; i < this.slots.length; i++) this.slots[i].hide();
+    this.bursts.live(t, live);
+    live.forEach((r, i) => this.draw(this.slots.at(i), r, t - r.rec.tick / 60, lights));
+    this.slots.hideFrom(live.length);
   }
 
   /** One cast at age a: the puffs, the damp floor drying behind them, a faint warm light while it's young. */
@@ -282,6 +267,6 @@ export class SteamFx {
     this.curls.mesh.visible = n > 0;
   }
 
-  reset(): void { this.rings.reset(); this.bursts = []; for (const s of this.slots) s.hide(); }
-  dispose(): void { for (const s of this.slots) s.dispose(); this.curls.dispose(); }
+  reset(): void { this.rings.reset(); this.bursts.reset(); this.slots.hideFrom(0); }
+  dispose(): void { this.slots.dispose(); this.curls.dispose(); }
 }

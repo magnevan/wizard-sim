@@ -47,6 +47,8 @@ class Buf {
     this.mesh.renderOrder = order;
   }
 
+  dispose(): void { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+
   vert(x: number, y: number, z: number, r: number, g: number, b: number, a: number): void {
     if (this.n * 3 + 3 > this.pos.length) this.grow();
     const i = this.n++;
@@ -120,6 +122,8 @@ export class Batch {
     this.group.add(this.solidBuf.mesh, this.tintBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
     this.group.name = 'standins';
   }
+
+  dispose(): void { for (const b of [this.solidBuf, this.tintBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
 
   /** Starts a frame: `cam` is the effects' camera (fx space). */
   begin(cam: THREE.Camera): void {

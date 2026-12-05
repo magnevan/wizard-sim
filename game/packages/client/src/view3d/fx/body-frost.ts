@@ -13,7 +13,7 @@
  * scene's depth, so the model hides what is behind it. A pure function of BodyStatuses' arrays and the clock.
  */
 import * as THREE from 'three';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -49,7 +49,8 @@ void main() {
 const FRAG = (max: number) => /* glsl */ `
 #include <packing>
 ${HEAD(max)}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 in vec3 vWorld; flat in int vI;
 out vec4 fxColor;
 // (density, ice 0/1)
@@ -78,15 +79,11 @@ vec2 frost(vec3 p, int i) {
 void main() {
   vec3 c, h; boxOf(vI, c, h);
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  vec3 inv = 1.0 / rd, t0 = (c - h - ro) * inv, t1 = (c + h - ro) * inv;
-  vec3 tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  float tIn = boxEntry(ro, rd, c - h, c + h), tOut = length(vWorld - ro);
+  tOut = min(tOut, sceneDist(rd));
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0;
-  float t = tIn + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
   for (int s = 0; s < ${STEPS}; s++) {
     vec2 g = frost(ro + rd * t, vI);

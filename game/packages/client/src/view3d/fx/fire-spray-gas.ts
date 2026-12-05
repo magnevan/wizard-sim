@@ -14,7 +14,7 @@
  * Stateless: a function of the spray's uniforms (fire.ts SPRAY_HEAD's aim trail, nozzle, drop) and the clock.
  */
 import * as THREE from 'three';
-import { HASH, NOISE } from './glsl';
+import { BOX_VERT, DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -24,12 +24,7 @@ const STEPS = 30;
 const VERT = (head: string) => /* glsl */ `
 ${head}
 uniform vec3 uBoxC, uBoxH;
-out vec3 vWorld;
-void main() {
-  vec3 wp = uBoxC + position * uBoxH;
-  vWorld = wp;
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
+${BOX_VERT}`;
 
 const FRAG = (head: string) => /* glsl */ `
 #include <packing>
@@ -37,19 +32,12 @@ ${HASH}
 ${NOISE}
 ${head}
 uniform vec3 uBoxC, uBoxH;
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 uniform float uTime, uEnd, uTravel, uOn, uGasTo;   // uGasTo: ?spray=mix, the gas only this far out (the puffs after)
 in vec3 vWorld;
 out vec4 fxColor;
-// the patch's and the wave's ramp: 0 hottest .. 1 going out
-vec3 gasRamp(float h) {
-  h = clamp(h, 0.0, 1.0);
-  vec3 c0 = vec3(3.2, 1.6, 0.08), c1 = vec3(2.5, 0.8, 0.03), c2 = vec3(1.6, 0.3, 0.012), c3 = vec3(0.7, 0.08, 0.01), c4 = vec3(0.12, 0.02, 0.01);
-  if (h < 0.2) return mix(c0, c1, h / 0.2);
-  if (h < 0.45) return mix(c1, c2, (h - 0.2) / 0.25);
-  if (h < 0.7) return mix(c2, c3, (h - 0.45) / 0.25);
-  return mix(c3, c4, (h - 0.7) / 0.3);
-}
+${FLOOR_GAS_RAMP}
 // a slice s of the way out left the hands this long ago (the puffs' drag curve: fast out, slowing toward the end)
 // (past the end, in the bulb, it keeps ageing so it can burn out there)
 float ageOf(float s) { return s <= 1.0 ? 1.0 - pow(max(1.0 - max(s, 0.0), 0.0), 0.714) : 1.0 + (s - 1.0) * 0.8; }
@@ -110,15 +98,11 @@ vec2 gas(vec3 p) {
 }
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  vec3 inv = 1.0 / rd, t0 = (uBoxC - uBoxH - ro) * inv, t1 = (uBoxC + uBoxH - ro) * inv;
-  vec3 tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  float tIn = boxEntry(ro, rd, uBoxC - uBoxH, uBoxC + uBoxH), tOut = length(vWorld - ro);
+  tOut = min(tOut, sceneDist(rd));
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0;
-  float t = tIn + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
   for (int i = 0; i < ${STEPS}; i++) {
     vec2 g = gas(ro + rd * t);

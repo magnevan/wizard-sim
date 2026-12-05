@@ -22,28 +22,13 @@
  * a frozen moment and a rollback draw the same; records seen after a rewind's tick are dropped and seen again.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, SHAPES, T, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, SHAPES, T, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
-import { geyserExtra } from './geyser';
 import { SIGIL_GLSL } from './zone-sigil';
-import { burstLead } from './ring-shape';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
-import { selfDraws } from './self-mix';
-
-/**
- * Earth's ring (the Earthquake), whatever it carries: a carried element's own ring rides out over the heave (ring-shape.ts
- * novaOrQuake). why: code/2026-12-04-carried-quakes
- */
-export const isEarthQuake = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'quake' && s.form === EL.earth && !s.heal;
-/** Earth's burst (the Stone burst's line), whatever extras it holds: a burst keeps its leader's look (ring-shape.ts burstLead). */
-export const isEarthLine = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.earth;
-/**
- * Zone k is a geyser this draws: every one, whatever it carries. Its warning is Earth's; when it goes off, an extra's
- * own effect bursts out of it instead of the dust column (geyser.ts).
- */
-export const isEarthGeyser = (w: World, k: number): boolean => w.zones.type[k] === ZONE.geyser;
+import { selfDraws, geyserExtra, isEarthQuake, isEarthLine, isEarthGeyser } from './from-sim';
 
 /** Each pool's next free slot this frame. */
 type Slots = Record<'tile' | 'spine' | 'chip' | 'fist' | 'ring' | 'rib' | 'col' | 'mark' | 'jet' | 'glyph' | 'veil', number>;
@@ -55,7 +40,7 @@ interface Rec {
   x: number; z: number; r: number; n: number; seed: number;
   /** The line's direction and length; the bruise's facing; the geyser's eruption time. */
   ux: number; uz: number; len: number; go: number;
-  /** A geyser's extra (geyser.ts: an element, STEAM, or 0 for Earth alone). */
+  /** A geyser's extra (from-sim.ts placeExtra: an element, GEYSER_STEAM, or 0 for Earth alone). */
   extra?: number;
 }
 

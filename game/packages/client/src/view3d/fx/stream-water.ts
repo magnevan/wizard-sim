@@ -221,7 +221,7 @@ interface Sheet { mesh: THREE.Mesh; u: { uC: { value: THREE.Vector4 }; uD: { val
 
 export class StreamWater implements StreamExtra {
   readonly group = new THREE.Group();
-  readonly after = 0.7;
+  readonly linger = 0.7;
   private batch: ParticleBatch;
   private U = {
     uTime: { value: 0 },

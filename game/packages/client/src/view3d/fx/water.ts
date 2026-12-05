@@ -18,22 +18,15 @@
  * the rain from its zone). Every record is a pure function of the clock, kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { FAN_K } from './glsl';
+import { EL, MAX_SEATS, N_EL, ZONE, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, heldTicks, novaOrQuake, stoneExtra, stonePops, type RingRec } from './ring-shape';
-import { selfDraws } from './self-mix';
-
-/** Plain Water's ring (the Splash ring). */
-export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && novaOrQuake(s) && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
-/** Plain Water's burst. */
-export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
-/** A self cast with Water in it draws Douse (unless it's a heal or Scald: self-mix.ts). */
-export const isDouse = (s: SpellSpec): boolean => selfDraws(s, EL.water);
+import { BurstList, RING, RingTracker, SlotPool, centerAt, heldTicks, stonePops, type RingRec } from './ring-shape';
+import { isDouse, stoneExtra, isWaterNova, isWaterBurst } from './from-sim';
 
 /** Timing (s): the splash thrown out, the wet floor drying. */
 const W = { throw: 0.3, drag: 6, foamLife: 0.75, wetHold: 1.2, wetDry: 2.2, ballDrop: 0.2 };
@@ -43,11 +36,7 @@ const easeDrag = (a: number, T: number, k: number): number => (1 - Math.exp(-k *
 /** The fan mask (cold.ts's): uHalf over 3.1 is a whole ring. */
 const FAN = /* glsl */ `
 uniform float uFace, uHalf, uLead;
-float fanK(float th) {
-  if (uHalf > 3.1) return 1.0;
-  float d = abs(atan(sin(th - uFace), cos(th - uFace)));
-  return 1.0 - smoothstep(uHalf * 0.85, uHalf * 1.08, d);
-}`;
+${FAN_K}`;
 
 /** The foam wall: white foam over a translucent aqua body, its top torn into spray by rolling noise. */
 const FOAM = /* glsl */ `
@@ -271,11 +260,11 @@ export function waterSplashFront(R: number, b: number): number {
 export class WaterFx {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isWaterNova, lifeOf);
-  private bursts: Rec[] = [];
+  private readonly bursts = new BurstList<Rec>(lifeOf);
   private readonly geysers = new GeyserWatch();
-  private slots: Slot[] = [];
+  private readonly slots = new SlotPool(this.group, (i) => new Slot(211 + i * 17, this.heightAt));
   /** One slot per rain zone (by zone index), and the douse's bubbles (one mesh each, shared material per frame). */
-  private rain: Slot[] = [];
+  private readonly rain = new SlotPool(this.group, (i) => new Slot(211 + i * 17 + 500, this.heightAt));
   private balls: THREE.Mesh[] = [];
   private ballU = { uFade: { value: 1 } };
   /** The puddles over the whole floor, once a grid is given. */
@@ -287,11 +276,6 @@ export class WaterFx {
     const ballMat = new THREE.ShaderMaterial({ uniforms: this.ballU, vertexShader: BALL_VERT, fragmentShader: BALL_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     const ballGeo = new THREE.SphereGeometry(1, 24, 16);
     for (let i = 0; i < MAX_SEATS; i++) { const m = new THREE.Mesh(ballGeo, ballMat); m.visible = false; m.renderOrder = 4; m.frustumCulled = false; this.balls.push(m); this.group.add(m); }
-  }
-
-  private slot(list: Slot[], i: number): Slot {
-    while (list.length <= i) { const s = new Slot(211 + list.length * 17 + (list === this.rain ? 500 : 0), this.heightAt); list.push(s); this.group.add(s.group); }
-    return list[i];
   }
 
   afterStep(w: World): void {
@@ -315,10 +299,10 @@ export class WaterFx {
         if (!has(bx, by, e.who)) this.bursts.push({ kind: 'douse', rec: { tick, who: e.who, x: bx, y: by, r: 1.1, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
       }
     }
-    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
+    this.bursts.prune(tick);
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts.rewind(tick); }
 
   /** Draw at time t (s, the sim clock); rain is read live from the world's zones, puddles from `grid` (the floor's cells). */
   update(w: World, t: number, lights: SpellLights | null, grid: { grid: THREE.DataTexture | null; dims: THREE.Vector4; gridSize: THREE.Vector2 } | null = null): void {
@@ -333,11 +317,11 @@ export class WaterFx {
       this.puddles.cover({ x0: d.x, z0: d.y, x1: d.x + W2, z1: d.y + H2 });
     }
     const live: Rec[] = this.rings.live(t).map((rec) => ({ kind: 'ring' as Kind, rec, face: 0, half: Math.PI }));
-    for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
+    this.bursts.live(t, live);
     for (const b of this.balls) b.visible = false;
     let bi = 0;
-    live.forEach((r, i) => { const s = this.slot(this.slots, i); bi = this.drawSplash(s, r, t - r.rec.tick / 60, bi, lights); });
-    for (let i = live.length; i < this.slots.length; i++) this.slots[i].hide();
+    live.forEach((r, i) => { bi = this.drawSplash(this.slots.at(i), r, t - r.rec.tick / 60, bi, lights); });
+    this.slots.hideFrom(live.length);
     this.drawRain(w, t);
   }
 
@@ -369,7 +353,7 @@ export class WaterFx {
       let pure = true;
       for (let e = 1; e <= N_EL; e++) if (e !== EL.water && z.els[k * N_EL + e - 1] > 0) pure = false;
       if (!pure) continue;
-      const s = this.slot(this.rain, n++), x = z.x[k], y = z.y[k], r = z.r[k], g = this.heightAt(x, y);
+      const s = this.rain.at(n++), x = z.x[k], y = z.y[k], r = z.r[k], g = this.heightAt(x, y);
       const fade = Math.min(1, z.life[k] / 30);
       s.group.visible = true;
       s.F.uFace.value = 0; s.F.uHalf.value = Math.PI;
@@ -383,9 +367,9 @@ export class WaterFx {
       s.D.uC.value.set(x, y); s.D.uR.value = r; s.D.uWet.value = 0.9 * fade; s.D.uClock.value = t; s.D.uRain.value = 1;
       s.wet.mesh.visible = true;
     }
-    for (let i = n; i < this.rain.length; i++) this.rain[i].hide();
+    this.rain.hideFrom(n);
   }
 
-  reset(): void { this.rings.reset(); this.bursts = []; for (const s of this.slots) s.hide(); for (const s of this.rain) s.hide(); }
-  dispose(): void { for (const s of [...this.slots, ...this.rain]) s.dispose(); this.puddles?.dispose(); }
+  reset(): void { this.rings.reset(); this.bursts.reset(); this.slots.hideFrom(0); this.rain.hideFrom(0); }
+  dispose(): void { this.slots.dispose(); this.rain.dispose(); this.puddles?.dispose(); }
 }

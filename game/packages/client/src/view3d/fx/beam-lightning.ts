@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { LINE_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { BeamStrip } from './beam-strip';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { knobUniforms } from './knobs3d';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
@@ -160,7 +160,8 @@ void main() {
 /** lightning.ts's bolt: a white core in a blue-violet glow that fades to nothing at the quad's edge; covering a touch so it holds on pale stone. */
 const FRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uHazeT;
+${DEPTH}
+uniform float uHazeT;
 ${HASH}
 ${NOISE}
 in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
@@ -183,7 +184,7 @@ void main() {
     col = vec4(c, min(1.0, core * 0.9 + glow * 0.5) * vI);
   }
   if (col.r + col.g + col.b < 0.004) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = col * clamp((scene + vViewZ) / 0.2, 0.0, 1.0);
 }`;
 

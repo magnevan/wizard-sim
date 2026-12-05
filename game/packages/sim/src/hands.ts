@@ -24,7 +24,10 @@
 import { compile, type SpellSpec } from './compile';
 import { ARMS, RHYTHM, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, queueFromCounts } from './elements';
-import { heldBlow, hit, hitOpts, nearest, payloadOf, spawnMissile, zap } from './effects';
+import { heldBlow } from './blows';
+import { hit, hitOpts, payloadOf } from './payload';
+import { nearest, zap } from './effects';
+import { spawnMissile } from './missiles';
 import { inCone, len } from './geom';
 import { addKnock, soakOf } from './hit';
 import { grounded, guardRetreat } from './guards';

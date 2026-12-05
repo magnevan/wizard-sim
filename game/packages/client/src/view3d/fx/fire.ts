@@ -37,7 +37,6 @@ import type { Knob } from '../../art/fx-knobs';
 import { opt } from '../../dev-options';
 import type { SpellLights } from './lights';
 
-export { FireFloor } from './fire-floor';
 
 /** The spike's two looks: FireSpray ignores it. hack: #43 the hosts still pass it. */
 export type FxLook = 'a' | 'b';

@@ -34,13 +34,15 @@ async function loadTex(name: 'shards' | 'glitter'): Promise<void> {
 if (typeof document !== 'undefined') await Promise.all([loadTex('shards'), loadTex('glitter')]);
 import { EL, MAX_MISSILES, MAX_SEATS, PF, specOf, type World } from '@wizard-sim/sim';
 import { iceHitWait, iceZapWait } from './ice-spikes';
-import { STREAM_EXTRAS, streamExtraOf, type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
+import { type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
 import type { SpellLights } from './lights';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
+import { hash } from './math';
 import type { HeightAt } from './decal';
+import { STREAM_EXTRAS, inFlight, streamExtraOf } from './from-sim';
 
 const MISSILE_H = 1.25;
 /**
@@ -93,7 +95,6 @@ const bornStreamShard = (w: World, j: number): boolean => {
 /** How many stream shards draw one Ice volley shard: 3 to 5 by runes (the sim's hit radius is 0.16 + 0.04 a rune). */
 const volleyShards = (r: number): number => Math.min(5, Math.max(3, Math.round((r - 0.16) / 0.04) + 1));
 
-const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
 /**
  * Where shard i of a volley shard's k sits (s0 the missile's seed, r its hit radius): across the line (u), back along it
@@ -226,7 +227,9 @@ ${HASH}
 ${NOISE}
 ${KM.glsl}
 ${KS.glsl}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uClock, uHasGlitter; uniform sampler2D uGlitterTex;
+${DEPTH}
+uniform float uClock, uHasGlitter;
+uniform sampler2D uGlitterTex;
 in vec2 vUv; in float vAge, vKind, vSeed, vLife, vViewZ, vSize;
 out vec4 fxColor;
 void main() {
@@ -259,7 +262,7 @@ void main() {
       vec3 g = texture(uGlitterTex, tuv).rgb;
       c = vec4(g * 1.8 * (1.0 - k) * uKBurst, 0.0);
       if (c.r + c.g + c.b <= 0.004) discard;
-      float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+      float sc = sceneZ();
       fxColor = c * clamp((sc + vViewZ) / 0.35, 0.0, 1.0);
       return;
     }
@@ -274,7 +277,7 @@ void main() {
     c = vec4(vec3(1.3, 1.6, 1.85) * b, 0.0);
   }
   if (c.a <= 0.002 && c.r + c.g + c.b <= 0.004) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / 0.35, 0.0, 1.0);
 }`;
 
@@ -349,7 +352,7 @@ export class IceStreamFx {
   afterStep(w: World): void {
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      const live = m.alive[j] && !m.wait[j] && (m.type[j] === 2 ? this.born[j] >= 0 || bornStreamShard(w, j) : this.alsoDraws(w, j));
+      const live = inFlight(w, j) && (m.type[j] === 2 ? this.born[j] >= 0 || bornStreamShard(w, j) : this.alsoDraws(w, j));
       if (!live) {
         if (this.born[j] >= 0) {   // it ended here: a burst of glitter and a puff where it was
           const x = this.last[j * 3], h = this.last[j * 3 + 1], z = this.last[j * 3 + 2], s = j * 131 + this.born[j] * 7.3;
@@ -421,10 +424,10 @@ export class IceStreamFx {
       list.push({ tick, t: t + wait, seed: tick * 0.53 + e.src * 7.7, x: e.x, h: g + MISSILE_H, z: e.y, g, dx: e.x2 ?? 1, dz: e.y2 ?? 0, speed: 0, hit: e.src, n: counts[el - 1], scale: 1 });
     }
     for (const [el, list] of this.lands) {
-      const keep = t - (this.extras.get(el)?.after ?? 0);
+      const keep = t - (this.extras.get(el)?.linger ?? 0);
       if (list.length && list[0].t < keep) this.lands.set(el, list.filter((r) => r.t >= keep));
     }
-    const zKeep = t - (this.extras.get(EL.lightning)?.after ?? 0);
+    const zKeep = t - (this.extras.get(EL.lightning)?.linger ?? 0);
     if (this.zaps.length && this.zaps[0].t < zKeep) this.zaps = this.zaps.filter((z) => z.t >= zKeep);
     const cut = t - MAX_LIFE;
     if (this.recs.length && this.recs[0].t < cut) this.recs = this.recs.filter((r) => r.t >= cut);
@@ -477,7 +480,7 @@ export class IceStreamFx {
     let n = 0;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (n >= MAX_MISSILES) break;
-      if (!m.alive[j] || m.wait[j] || !this.has(w, j)) continue;
+      if (!inFlight(w, j) || !this.has(w, j)) continue;
       const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H * landDrop(m, j, x, z);
       const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0], s0 = j * 131 + b0 * 7.3;
       if (m.type[j] === 2) {
@@ -513,5 +516,5 @@ export class IceStreamFx {
     this.group.visible = n > 0 || this.recs.length > 0 || extraLive;
   }
 
-  dispose(): void { this.shards.dispose(); this.shardTex.dispose(); this.sGeo.dispose(); (this.sprites.material as THREE.Material).dispose(); }
+  dispose(): void { this.shards.dispose(); this.shardTex.dispose(); this.sGeo.dispose(); (this.sprites.material as THREE.Material).dispose(); for (const x of this.extras.values()) x.dispose(); }
 }

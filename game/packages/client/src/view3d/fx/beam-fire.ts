@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial, streamMotion } from './particles';
 import { FX_U } from './stage';
 
@@ -107,22 +107,15 @@ const VOL_FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 uniform vec3 uA, uDir, uSide, uLo, uHi;
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 uniform float uClock, uAge, uLen, uOn, uAfter, uHit, uW, uV, uSurgeSp, uFloorY, uFront, uIgn;
 // Fire as the lesser element on another's beam (beam-mix.ts): how dense the gas is (1 the kept Fire beam), and 1 to drop
 // its own white core and staff star (the lead's rail is the core)
 uniform float uFaint, uNoCore;
 in vec3 vWorld;
 out vec4 fxColor;
-// Fire's gas ramp (fire-wave.ts): 0 hottest .. 1 going out; saturated, so after the tone map the core stays yellow
-vec3 gasRamp(float h) {
-  h = clamp(h, 0.0, 1.0);
-  vec3 c0 = vec3(2.1, 1.35, 0.35), c1 = vec3(1.7, 0.62, 0.05), c2 = vec3(1.1, 0.22, 0.015), c3 = vec3(0.35, 0.025, 0.004), c4 = vec3(0.025, 0.004, 0.002);
-  if (h < 0.2) return mix(c0, c1, h / 0.2);
-  if (h < 0.45) return mix(c1, c2, (h - 0.2) / 0.25);
-  if (h < 0.7) return mix(c2, c3, (h - 0.45) / 0.25);
-  return mix(c3, c4, (h - 0.7) / 0.3);
-}
+${JET_GAS_RAMP}
 // the column's radius at u: the nozzle, flaring, a little wider toward the end
 float radiusAt(float u) {
   float q = clamp(u / max(uLen, 0.5), 0.0, 1.0);
@@ -199,12 +192,9 @@ void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   // into the beam's frame (it lies level, so only a turn about the vertical)
   vec3 lo = vec3(dot(ro - uA, uDir), ro.y - uA.y, dot(ro - uA, uSide)), ld = vec3(dot(rd, uDir), rd.y, dot(rd, uSide));
-  vec3 inv = 1.0 / ld, t0 = (uLo - lo) * inv, t1 = (uHi - lo) * inv, tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float tIn = boxEntry(lo, ld, uLo, uHi), tOut = length(vWorld - ro);
   // stop at the world's depth; but by the hit look a little past it, so the fire on the body wraps round it
-  float sceneT = scene / max(dot(rd, fwd), 1e-3);
+  float sceneT = sceneDist(rd);
   vec3 hitW = uA + uDir * uLen, ps = ro + rd * sceneT;
   float nearHit = (1.0 - smoothstep(0.5, 0.95, length((ps - hitW).xz))) * uHit;
   float wrap = 0.45 * nearHit;

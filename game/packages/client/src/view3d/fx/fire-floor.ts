@@ -24,7 +24,7 @@ import { GroundDecal } from './decal';
 import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
-import { HASH, NOISE } from './glsl';
+import { BOX_VERT, DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE } from './glsl';
 import type { SpellLights } from './lights';
 
 /** Embers rising off a burning cell at once. */
@@ -73,28 +73,16 @@ uniform vec3 uBoxC, uBoxH;
 
 const GAS_VERT = /* glsl */ `
 ${GAS_COMMON}
-out vec3 vWorld;
-void main() {
-  vec3 wp = uBoxC + position * uBoxH;
-  vWorld = wp;
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
+${BOX_VERT}`;
 
 const GAS_FRAG = /* glsl */ `
 #include <packing>
 ${GAS_COMMON}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 in vec3 vWorld;
 out vec4 fxColor;
-// 0 hottest .. 1 going out: saturated, as the wave's (fire-wave.ts gasRamp)
-vec3 gasRamp(float h) {
-  h = clamp(h, 0.0, 1.0);
-  vec3 c0 = vec3(3.2, 1.6, 0.08), c1 = vec3(2.5, 0.8, 0.03), c2 = vec3(1.6, 0.3, 0.012), c3 = vec3(0.7, 0.08, 0.01), c4 = vec3(0.12, 0.02, 0.01);
-  if (h < 0.2) return mix(c0, c1, h / 0.2);
-  if (h < 0.45) return mix(c1, c2, (h - 0.2) / 0.25);
-  if (h < 0.7) return mix(c2, c3, (h - 0.45) / 0.25);
-  return mix(c3, c4, (h - 0.7) / 0.3);
-}
+${FLOOR_GAS_RAMP}
 // how hard the patch burns at ground point xz (0..1): its cells' fire, roughened so it never follows the grid
 float burnAt(vec2 xz) {
   vec2 guv = (xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
@@ -180,15 +168,11 @@ vec2 gas(vec3 p) {
 }
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  vec3 inv = 1.0 / rd, t0 = (uBoxC - uBoxH - ro) * inv, t1 = (uBoxC + uBoxH - ro) * inv;
-  vec3 tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  float tIn = boxEntry(ro, rd, uBoxC - uBoxH, uBoxC + uBoxH), tOut = length(vWorld - ro);
+  tOut = min(tOut, sceneDist(rd));
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${GAS_STEPS}.0;
-  float t = tIn + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
   for (int i = 0; i < ${GAS_STEPS}; i++) {
     vec2 g = gas(ro + rd * t);

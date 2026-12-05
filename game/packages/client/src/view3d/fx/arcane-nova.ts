@@ -21,19 +21,19 @@
  * kept per tick and cut back on a rewind, as cold.ts and fire-wave.ts.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { FAN_K } from './glsl';
+import { EL, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, arcHoldS, burstLead, centerAt, runesOf, stoneExtra, stonePops, type RingRec } from './ring-shape';
-import { selfDraws } from './self-mix';
-import { isArcaneBurst, isArcaneNova, isZoneBlast } from './fire-wave';
+import { BurstList, RING, RingTracker, SlotPool, arcHoldS, centerAt, runesOf, stonePops, type RingRec } from './ring-shape';
 import { palOf } from './standins';
 import { optNum } from '../../dev-options';
 import { knobUniforms } from './knobs3d';
+import { selfDraws, burstLead, stoneExtra, isArcaneBurst, isArcaneNova, isZoneBlast, type Carried, carriedOf, isArcaneCarried } from './from-sim';
 
 /** The release: seconds the shock is thrown out for (it's gone by then); the shell's height. */
 const ARC = { burst: 0.5, shellH: 0.75, shellPerRune: 0.12 };
@@ -52,11 +52,7 @@ const easeOut = (q: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, 
 /** The fan mask (cold.ts's): uHalf over 3.1 is a whole ring. */
 const FAN = /* glsl */ `
 uniform float uFace, uHalf;
-float fanK(float th) {
-  if (uHalf > 3.1) return 1.0;
-  float d = abs(atan(sin(th - uFace), cos(th - uFace)));
-  return 1.0 - smoothstep(uHalf * 0.85, uHalf * 1.08, d);
-}
+${FAN_K}
 `;
 
 /** The magic circle on the floor, or (uGauge) the caster's charge gauge. */
@@ -641,19 +637,6 @@ interface Wave {
   /** A nova or burst carrying an element: which (its glyph circle, its colours); the element's own ring or burst is the blast. */
   carried?: Carried;
 }
-
-type Carried = 'fire' | 'cold' | 'water' | 'steam' | 'lightning';
-
-/** The element a spell's Arcane carries, if it is an Arcane nova carrying one (Steam: Fire and Water together). */
-function carriedOf(counts: ArrayLike<number>): Carried | null {
-  const n = (e: number): number => counts[e - 1] ?? 0;
-  if (!n(EL.arcane)) return null;
-  if (n(EL.fire) && n(EL.water)) return 'steam';
-  return n(EL.fire) ? 'fire' : n(EL.cold) ? 'cold' : n(EL.water) ? 'water' : n(EL.lightning) ? 'lightning' : null;
-}
-/** Is this an Arcane ring carrying an element (the Fire, Frost, Water, Steam or Lightning nova)? why: code/2026-12-04-arcane-carried-glyphs */
-export const isArcaneCarried = (s: SpellSpec | null | undefined): boolean =>
-  !!s && (s.shape === 'nova' || s.shape === 'discharge') && !s.heal && !s.freeze && carriedOf(s.counts) !== null && (s.look || s.form) !== EL.arcane;
 /** The burst's element mask as counts. */
 const maskCounts = (els: number): number[] => Array.from({ length: N_EL }, (_, i) => (els >> (i + 1)) & 1);
 
@@ -866,15 +849,14 @@ export class ArcaneNovas {
   private readonly carriedRings = new RingTracker(isArcaneCarried, lifeOf);
   /** What each carried nova carries, by its record's tick and caster. */
   private carries = new Map<string, Carried>();
-  private bursts: Wave[] = [];
+  private readonly bursts = new BurstList<Wave>(lifeOf);
   private readonly blasts = new GeyserWatch();
-  private slots: Slot[] = [];
+  private readonly slots = new SlotPool(this.group, (i) => new Slot(97 + i * 13), 8);
   /** Each nova's caster's facing when it went off (by its record's tick and caster), for the hand and the gauge. */
   private faces = new Map<string, number>();
   heightAt: (x: number, y: number) => number = () => 0;
 
-  constructor() { const s = this.slot(); s.hide(); }
-  private slot(): Slot { const s = new Slot(97 + this.slots.length * 13); this.slots.push(s); this.group.add(s.group); return s; }
+  constructor() { this.slots.at(0).hide(); }
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
@@ -925,13 +907,13 @@ export class ArcaneNovas {
         if (!has(bx, by, e.who)) this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.4, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false, dispel: true, shed: heldColour(w, e.who) });
       }
     }
-    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
+    this.bursts.prune(tick);
     const liveKey = (k: string): boolean => this.rings.recs.some((r) => `${r.tick}:${r.who}` === k) || this.carriedRings.recs.some((r) => `${r.tick}:${r.who}` === k);
     for (const k of this.faces.keys()) if (!liveKey(k)) this.faces.delete(k);
     for (const k of this.carries.keys()) if (!liveKey(k)) this.carries.delete(k);
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.carriedRings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.carriedRings.rewind(tick); this.bursts.rewind(tick); }
 
   /**
    * Draw every live wave at time t (s, the sim clock). `localSeat` sees its own charge gauge; `castAt` (optional) is
@@ -944,11 +926,9 @@ export class ArcaneNovas {
       const k = `${r.tick}:${r.who}`, c = this.carries.get(k), rec = { ...r, tick: r.cast ?? r.tick }, a = t - rec.tick / 60;
       if (c && a >= 0 && a <= lifeOf()) live.push({ rec, face: this.faces.get(k) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf(), carried: c });
     }
-    for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
-    while (this.slots.length < live.length && this.slots.length < 8) this.slot();
-    this.slots.forEach((s, i) => {
+    this.bursts.live(t, live);
+    this.slots.each(live.length, (s, i) => {
       const wv = live[i];
-      if (!wv) { s.hide(); return; }
       const who = wv.rec.who, age = t - wv.rec.tick / 60;
       const hand = who >= 0 && castAt ? castAt(who) : null;
       const k = s.draw(wv, age, this.heightAt, hand, who >= 0 && who === localSeat);
@@ -956,6 +936,6 @@ export class ArcaneNovas {
     });
   }
 
-  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts = []; this.faces.clear(); for (const s of this.slots) s.hide(); }
-  dispose(): void { for (const s of this.slots) s.dispose(); }
+  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.slots.hideFrom(0); }
+  dispose(): void { this.slots.dispose(); }
 }

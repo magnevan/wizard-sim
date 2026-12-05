@@ -49,11 +49,13 @@
  "props": [
   {
    "node": "spear carrier",
+   "name": "spear",
    "bone": "RightHand",
    "drop": true
   },
   {
    "node": "shield carrier",
+   "name": "shield",
    "bone": "LeftForeArm",
    "drop": false
   }

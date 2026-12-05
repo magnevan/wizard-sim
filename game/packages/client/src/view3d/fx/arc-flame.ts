@@ -8,7 +8,7 @@
  *   core in a golden glow going amber and orange at its edge, with the strand's own width and brightness (so the main
  *   channel leads, the splits, streaks and forks follow, as in the Lightning arc); the main channel struck wider and
  *   brighter for the first instant; warm light at the hit and the staff.
- * - **What it leaves** (`trail()`, every bolt fired within trailLife): the strands cooling like a molten thread, gold to
+ * - **What it leaves** (`trail()`, every bolt fired within linger): the strands cooling like a molten thread, gold to
  *   orange to deep red, thinning, gone over `afterLife`, the lesser strands almost at once so the main channel leads; a
  *   dense band of deep amber heated air along the path and round what was hit, veined with fine gold filaments,
  *   outliving the bolt (`haze`, `hazeLife`) so the path holds between strikes, as Lightning's violet ionised air does;
@@ -32,12 +32,13 @@
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import { channel, hash, surface, type ArcHop, type ArcLook, type Strand, type V3 } from './lightning';
+import { channel, surface, type ArcHop, type ArcLook, type Strand } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { getKnob } from '../../art/fx-knobs';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.arc.flame', {
   uKMode: [1, { min: 1, max: 3, step: 1, help: 'the structure: 1 golden strands with spark showers, 2 molten strands that sag and drip, 3 bundles of fine filaments over a molten pool' }],
@@ -92,7 +93,8 @@ void main() {
 
 const FRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uT;
+${DEPTH}
+uniform float uT;
 ${K.glsl}
 ${HASH}
 ${NOISE}
@@ -171,7 +173,7 @@ void main() {
     fxColor = c; return;
   }
   if (c.a < 0.003 && c.r + c.g + c.b < 0.003) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / (mode > 0.5 && mode < 1.5 ? 0.4 : 0.2), 0.0, 1.0);
 }`;
 
@@ -268,7 +270,7 @@ export class FlameArc implements ArcLook {
   constructor(readonly heightAt: HeightAt) { this.group.add(this.B.mesh); }
 
   /** Long enough for the floor glow to cool and the haze to go. */
-  get trailLife(): number { return Math.max(1.2, K.k.uKCrackLife.v + 0.1, K.k.uKHazeLife.v + 0.05); }
+  get linger(): number { return Math.max(1.2, K.k.uKCrackLife.v + 0.1, K.k.uKHazeLife.v + 0.05); }
 
   begin(t: number, lights: SpellLights | null): void { this.lights = lights; this.B.begin(); this.B.u.uT.value = t; }
   end(): void { this.B.end(); }

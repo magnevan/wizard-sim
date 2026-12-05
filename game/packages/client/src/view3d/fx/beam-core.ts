@@ -5,6 +5,7 @@
  * why: code/2026-12-02-carried-beams
  */
 import * as THREE from 'three';
+import type { V3 } from './math';
 import { AIM_GLSL } from './aim-trail';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
@@ -15,7 +16,6 @@ import type { SpellLights } from './lights';
  */
 export const BEAM_EL = { arcane: 0, fire: 1, cold: 2, water: 3, lightning: 4, steam: 5 } as const;
 
-export type V3 = [number, number, number];
 /**
  * Each look's colours for the parts arcane.ts draws round the line: the sparks (hot, cooled), the flares (rim, mid,
  * bright, white, glow), the floor strip, the four-point star (1 drawn, 0 not: it's Arcane's own mark), the shed sparks'

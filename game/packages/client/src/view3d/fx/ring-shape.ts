@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { optNum } from '../../dev-options';
+import { TickList } from './tick-list';
 
 export const RING = {
   /** Where the front starts (u from the centre). */
@@ -26,37 +27,6 @@ export const RING = {
   /** The ease of the front out to the radius: 1 - (1 - q)^ease. */
   ease: 1.3,
 };
-
-/**
- * Is this ring a nova or an Earthquake? Each element's ring predicate checks its own look on top, so a quake carrying
- * an element (the Fire, Frost, Water, Steam, Arcane and Ice quakes) plays Earth's heave (earth-ground.ts) with the
- * element's own ring riding out over it. why: code/2026-12-04-carried-quakes
- */
-export const novaOrQuake = (s: SpellSpec): boolean => s.shape === 'nova' || (s.shape === 'quake' && s.form === EL.earth);
-
-/**
- * The element leading a burst with this element mask (the burst event's `els`, a bit per element id), in the order the
- * sim's compile picks a burst's form: Life, Earth, Ice, Arcane, Lightning, Water, Fire, Cold (Ice outranks Arcane, unlike
- * rules-c.js FORMS; Water with Fire is Steam's, drawn apart). A burst keeps its leader's look whatever else it holds;
- * the extras change what the hit does. why: code/2026-12-05-burst-leaders
- */
-const BURST_LEADS = [EL.life, EL.earth, EL.ice, EL.arcane, EL.lightning, EL.water, EL.fire, EL.cold];
-export const burstLead = (els: number): number => BURST_LEADS.find((e) => (els & (1 << e)) !== 0) ?? 0;
-
-/** Steam, as a Stone burst's extra (Fire with Water), the geysers' STEAM (geyser.ts). */
-export const STONE_STEAM = -1;
-/**
- * The element a Stone burst (Earth's line, a `move` event with text `imbue`) carries, from the event's element mask
- * (the caster's queue is spent by then): the first in the order below, STONE_STEAM for Fire with Water, or 0 for plain
- * Earth or any other burst. Its own burst plays along the line, as a geyser's extra bursts out of the bulge.
- * why: code/2026-12-05-stone-burst-extras
- */
-export function stoneExtra(e: { text?: string; els?: number }): number {
-  const els = e.els ?? 0, has = (el: number): boolean => (els & (1 << el)) !== 0;
-  if (e.text !== 'imbue' || burstLead(els) !== EL.earth) return 0;
-  if (has(EL.fire) && has(EL.water)) return STONE_STEAM;
-  return [EL.ice, EL.arcane, EL.fire, EL.cold, EL.water].find(has) ?? 0;
-}
 /** Where along a Stone burst's line its extra bursts out: small whole rings of the element's own burst, each `wait`
  * ticks after the cast, as Earth's spines reach it (they run the line in LINE_T s: earth-ground.ts Q.line). */
 export interface StonePop { x: number; y: number; r: number; wait: number }
@@ -132,12 +102,15 @@ export function fillPath(out: THREE.Vector2[], r: RingRec): void {
  * per tick, cut back on a rewind, and forgotten `lifeOf(r)` seconds after the cast.
  */
 export class RingTracker {
-  recs: RingRec[] = [];
+  private readonly list: TickList<RingRec>;
 
   constructor(
     private readonly match: (s: SpellSpec | null | undefined) => boolean,
     private readonly lifeOf: (r: number) => number,
-  ) {}
+  ) { this.list = new TickList<RingRec>((r) => r, (r) => lifeOf(r.r) + 0.1); }
+
+  /** The rings kept, oldest first. */
+  get recs(): RingRec[] { return this.list.items; }
 
   /** After each sim step (shown or replayed): new rings, and every live ring's caster's spot this tick. */
   afterStep(w: World): void {
@@ -159,12 +132,12 @@ export class RingTracker {
       r.path.length = k * 2;
       r.path.push(on ? b.x[r.who] : last[0], on ? b.y[r.who] : last[1]);
     }
-    this.recs = this.recs.filter((r) => (tick - r.tick) / 60 < this.lifeOf(r.r) + 0.1);
+    this.list.prune(tick);
   }
 
   /** A rewind put the world back to `tick`: rings cast after it go, and every path is cut back to it. */
   rewind(tick: number): void {
-    this.recs = this.recs.filter((r) => (r.cast ?? r.tick) <= tick);
+    this.list.rewind(tick);
     for (const r of this.recs) r.path.length = Math.max(0, Math.min(r.path.length, (tick - r.tick + 1) * 2));
   }
 
@@ -173,5 +146,45 @@ export class RingTracker {
     return this.recs.filter((r) => { const a = t - r.tick / 60; return a >= 0 && a <= this.lifeOf(r.r); });
   }
 
-  reset(): void { this.recs = []; }
+  reset(): void { this.list.reset(); }
+}
+
+/**
+ * The one-off rings a ring family keeps beside its RingTracker (bursts, geysers, Stone pops, self casts): they stand
+ * where they went off rather than following anyone, and are forgotten `lifeOf(b)` seconds after their tick. A record
+ * with a `cast` tick (one that waits, as a pop does) is dropped by a rewind to before that cast.
+ */
+export class BurstList<B extends { rec: RingRec }> extends TickList<B> {
+  constructor(private readonly lifeOf: (b: B) => number) { super((b) => b.rec, (b) => lifeOf(b) + 0.1); }
+
+  /** The ones drawn at time t (s, the sim clock), added to `out`. */
+  live(t: number, out: B[] = []): B[] {
+    for (const b of this.items) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= this.lifeOf(b)) out.push(b); }
+    return out;
+  }
+}
+
+/** A ring family's drawing slots: made as they're first needed (in index order, each added to `parent`), then reused. */
+export class SlotPool<S extends { readonly group: THREE.Object3D; hide(): void; dispose(): void }> {
+  readonly all: S[] = [];
+
+  /** `make(i)` builds slot i; at most `cap` are ever made. */
+  constructor(private readonly parent: THREE.Object3D, private readonly make: (i: number) => S, private readonly cap = Infinity) {}
+
+  /** Slot i, made (with every slot before it) if it isn't yet. */
+  at(i: number): S {
+    while (this.all.length <= i) { const s = this.make(this.all.length); this.all.push(s); this.parent.add(s.group); }
+    return this.all[i];
+  }
+
+  /** Make slots up to n (at most `cap`) first, then `draw` slot i for each i below n and hide the rest. */
+  each(n: number, draw: (s: S, i: number) => void): void {
+    if (n > 0) this.at(Math.min(n, this.cap) - 1);
+    this.all.forEach((s, i) => { if (i < n) draw(s, i); else s.hide(); });
+  }
+
+  /** Hide every slot from index n on. */
+  hideFrom(n: number): void { for (let i = n; i < this.all.length; i++) this.all[i].hide(); }
+
+  dispose(): void { for (const s of this.all) s.dispose(); }
 }

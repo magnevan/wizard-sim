@@ -60,11 +60,12 @@
  "props": [
   {
    "node": "blade carrier",
+   "name": "blade",
    "bone": "RightHand",
    "drop": true
   }
  ],
- "tris": 5000,
+ "tris": 4999,
  "bones": [
   "Hips",
   "Spine02",

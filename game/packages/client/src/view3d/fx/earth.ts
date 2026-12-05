@@ -28,12 +28,13 @@ import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashR
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EarthGround } from './earth-ground';
-import { missileRunes, plainRock, rockRadius } from './earth-sheets';
+import { missileRunes, rockRadius } from './earth-sheets';
 import { EarthImpacts } from './earth-impact';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import type { SpellLights } from './lights';
-import { rockKey, specKey, type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
+import { type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
+import { inFlight, plainRock, rockKey, specKey } from './from-sim';
 
 /** A rock's flight height over the floor at its middle (u): the staff's (standins.ts MISSILE_H). */
 export const ROCK_H = 1.25;
@@ -150,7 +151,7 @@ export class EarthFx {
     for (let j = 0; j < MAX_MISSILES; j++) {
       const r = this.bySlot.get(j);
       const key = m.alive[j] ? rockKey(w, j) : 0;
-      const live = m.alive[j] && !m.wait[j] && (plainRock(w, j) || (key && this.carried.has(key)));
+      const live = inFlight(w, j) && (plainRock(w, j) || (key && this.carried.has(key)));
       if (!live) {
         if (r) { if (r.end === Infinity) r.end = t; this.bySlot.delete(j); }
         continue;
@@ -166,9 +167,9 @@ export class EarthFx {
     }
   }
 
-  /** A rewind to w's tick: what was seen after it goes (the replay sees it again). */
-  rewind(w: World): void {
-    const t = w.clock[0] / 60;
+  /** A rewind to `tick`: what was seen after it goes (the replay sees it again). */
+  rewind(tick: number): void {
+    const t = tick / 60;
     this.recs = this.recs.filter((r) => r.t0 <= t + 1e-6);
     for (const r of this.recs) { if (r.end > t + 1e-6) r.end = Infinity; r.through = r.through.filter((h) => h.t <= t + 1e-6); }
     this.bySlot.clear();
@@ -180,7 +181,7 @@ export class EarthFx {
   /** Forget everything (a lab drawing another world). */
   reset(): void { this.recs = []; this.bySlot.clear(); this.impacts.rewind(-1); this.ground.rewind(-1); for (const l of this.carried.values()) l.reset(); }
 
-  /** Draw Earth missiles carrying look `key` (an EL id or STEAM) with `look` instead of leaving them to the stand-ins. */
+  /** Draw Earth missiles carrying look `key` (an EL id or ROCK_STEAM) with `look` instead of leaving them to the stand-ins. */
   carry(key: number, look: MissileLook): void { this.carried.set(key, look); this.group.add(look.group); if (look.meshes) this.meshes.add(look.meshes); }
 
   /** Whether missile j is a carried rock a registered look draws (the stand-ins step aside). */
@@ -199,7 +200,7 @@ export class EarthFx {
   /** Draw at effect time t (s; the sim's clock), `alpha` of the way to the next step. */
   update(w: World, t: number, alpha: number, at: (i: number) => [number, number], lights: SpellLights | null = null): void {
     const td = t + alpha / 60;
-    this.recs = this.recs.filter((r) => r.end === Infinity || td - r.end < (r.key ? (this.carried.get(r.key)?.after ?? 0) : WAKE_LIFE(5)) + 0.1);
+    this.recs = this.recs.filter((r) => r.end === Infinity || td - r.end < (r.key ? (this.carried.get(r.key)?.linger ?? 0) : WAKE_LIFE(5)) + 0.1);
     const shown = this.recs.filter((r) => !r.key).slice(-MAX_ROCKS);
     let ri = 0, gi = 0;
     for (let s = 0; s < MAX_ROCKS; s++) {
@@ -299,5 +300,6 @@ export class EarthFx {
     (this.rocks[0].material as THREE.Material).dispose();
     this.grit.geometry.dispose(); (this.grit.material as THREE.Material).dispose();
     for (const w of this.wakes) w.dispose(); this.impacts.dispose(); this.streaks.dispose();
+    for (const l of this.carried.values()) l.dispose();
   }
 }

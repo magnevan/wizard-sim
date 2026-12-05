@@ -9,7 +9,10 @@
 import { canAct, tickSeat } from './cast';
 import { BODY, STATUS } from './config';
 import { TAP } from './hands';
-import { collide, fixedBody, onIce, tickDoubles, tickHealth, tickMissiles, tickSurfaces, tickZones } from './effects';
+import { collide, fixedBody, tickDoubles, tickHealth } from './body-ticks';
+import { onIce, tickSurfaces } from './surfaces';
+import { tickMissiles } from './missiles';
+import { tickZones } from './zones';
 import { tickDeaths, tickEnemies } from './enemies';
 import { tickNav } from './nav';
 import { hasteOf, tickStructures } from './structures';

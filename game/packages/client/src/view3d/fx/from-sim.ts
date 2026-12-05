@@ -1,14 +1,20 @@
 /**
- * What the effects read from the sim, in three's space. The sim's ground point (x, y) is three's (x, z), height is y
+ * What the effects read from the sim, in three's space: every effect and the stand-ins (standins.ts) read the sim through
+ * here rather than deciding for themselves what a cast is. The sim's ground point (x, y) is three's (x, z), height is y
  * (lab/kit-render.ts's convention, which the kit scene and the sim share once the scene feeds the sim).
  *
  * - `sprays()`: every channelling spray, with the sim's own shape (effects.ts channelTick: range and half-angle both grow
  *   per extra rune of its size; the channel's far end, cut short by a wall).
  * - `SurfGrid`: the sim's floor grid (w.surf) as textures: the whole grid for decals, and a list of the burning cells
  *   for the flames standing on them.
+ * - The classifiers: which effect draws a cast, a burst, a zone or a missile (`isFireNova`, `isLifeSeed`, `rockKey`, ...),
+ *   and what a mix carries (`selfDraws`, `burstLead`, `stoneExtra`, `placeExtra`, `carriedOf`, `streamExtraOf`).
+ *   why: code/2026-12-05-fx-sim-reads
+ * - The shared walks: `inFlight` (a missile slot drawn this step), `liveZone` (a zone slot of a type with life left),
+ *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_SEATS, PHASE, SURF, alive, specOf, type World } from '@wizard-sim/sim';
+import { CELL, EL, MAX_MISSILES, MAX_SEATS, N_EL, PF, PHASE, SURF, ZONE, alive, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { inDropXY, sprayDrop } from '../../spray-drop';
 
@@ -127,6 +133,8 @@ export class SurfGrid {
     this.count = m;
     this.box = m ? { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5 } : null;
   }
+
+  dispose(): void { this.grid?.dispose(); this.burning.dispose(); }
 }
 
 /** GLSL for a burning cell's middle, from its index: `vec3 cellAt(float c, float groundY)` (needs uSurfDims, uSurfSize). */
@@ -140,3 +148,265 @@ vec3 cellAt(float c, float gy) {
 uniform sampler2D uSurf;
 vec4 surfAt(vec2 xz) { return texture(uSurf, (xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize)); }
 `;
+
+// ---- which effect draws a cast: the classifiers every effect and the stand-ins share --------------------------------
+
+/**
+ * Which element's own Self a self cast draws. A mixed Self is each element's Self at once (Burn + Shock is Burn's flare
+ * and Shock's bolts together), following the sim's selfHit (effects.ts):
+ * - with Life in it, it's a heal and the other elements only ward the target, so Heal alone draws;
+ * - Fire with Water is Scald (steam.ts), which takes Douse's place; Burn's flare stays, as it was when Scald was kept;
+ * - Arcane is Attune on top of whatever else lands.
+ */
+export function selfDraws(s: SpellSpec | null | undefined, el: number): boolean {
+  if (!s || s.shape !== 'self' || !(s.counts[el - 1] > 0)) return false;
+  if (s.counts[EL.life - 1] > 0) return el === EL.life;
+  if (el === EL.water && s.scald) return false;
+  return true;
+}
+
+/**
+ * Is this ring a nova or an Earthquake? Each element's ring predicate checks its own look on top, so a quake carrying
+ * an element (the Fire, Frost, Water, Steam, Arcane and Ice quakes) plays Earth's heave (earth-ground.ts) with the
+ * element's own ring riding out over it. why: code/2026-12-04-carried-quakes
+ */
+export const novaOrQuake = (s: SpellSpec): boolean => s.shape === 'nova' || (s.shape === 'quake' && s.form === EL.earth);
+
+/**
+ * The element leading a burst with this element mask (the burst event's `els`, a bit per element id), in the order the
+ * sim's compile picks a burst's form: Life, Earth, Ice, Arcane, Lightning, Water, Fire, Cold (Ice outranks Arcane, unlike
+ * rules-c.js FORMS; Water with Fire is Steam's, drawn apart). A burst keeps its leader's look whatever else it holds;
+ * the extras change what the hit does. why: code/2026-12-05-burst-leaders
+ */
+const BURST_LEADS = [EL.life, EL.earth, EL.ice, EL.arcane, EL.lightning, EL.water, EL.fire, EL.cold];
+
+export const burstLead = (els: number): number => BURST_LEADS.find((e) => (els & (1 << e)) !== 0) ?? 0;
+
+/** Steam, as a Stone burst's extra (Fire with Water), the geysers' ROCK_STEAM (geyser.ts). */
+export const STONE_STEAM = -1;
+
+/**
+ * The element a Stone burst (Earth's line, a `move` event with text `imbue`) carries, from the event's element mask
+ * (the caster's queue is spent by then): the first in the order below, STONE_STEAM for Fire with Water, or 0 for plain
+ * Earth or any other burst. Its own burst plays along the line, as a geyser's extra bursts out of the bulge.
+ * why: code/2026-12-05-stone-burst-extras
+ */
+export function stoneExtra(e: { text?: string; els?: number }): number {
+  const els = e.els ?? 0, has = (el: number): boolean => (els & (1 << el)) !== 0;
+  if (e.text !== 'imbue' || burstLead(els) !== EL.earth) return 0;
+  if (has(EL.fire) && has(EL.water)) return STONE_STEAM;
+  return [EL.ice, EL.arcane, EL.fire, EL.cold, EL.water].find(has) ?? 0;
+}
+
+/** What a geyser or blast bursts with: an element id, GEYSER_STEAM for Fire with Water, or 0 for its carrier alone. */
+export const GEYSER_STEAM = -1;
+
+export function placeExtra(w: World, k: number, carrier: number): number {
+  const z = w.zones, c = (e: number): number => z.els[k * N_EL + e - 1];
+  if (c(EL.fire) > 0 && c(EL.water) > 0) return GEYSER_STEAM;
+  let best = 0, n = 0;
+  for (let e = 1; e <= N_EL; e++) if (e !== carrier && c(e) > n) { best = e; n = c(e); }
+  return best;
+}
+
+export const geyserExtra = (w: World, k: number): number => placeExtra(w, k, EL.earth);
+
+/** Plain Water's ring (the Splash ring). */
+export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
+
+/** Plain Water's burst. */
+export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
+/** A self cast with Water in it draws Douse (unless it's a heal or Scald: selfDraws). */
+export const isDouse = (s: SpellSpec): boolean => selfDraws(s, EL.water);
+
+/** Is this spell the Frost ring (drawn here; the stand-ins skip its burst)? Ice's ring and the mixed rings aren't, yet. */
+export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
+
+/** Is this spell Freezing fog (Cold's Place)? zone-fog.ts draws it; the stand-ins skip its landing ring. */
+export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
+  !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
+
+/** Is this imbue event (a `move` with text 'imbue') a pure Frost burst? Its element mask holds Cold alone. */
+export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.cold;
+
+/** Steam's ring (Fire + Water, Area). */
+export const isSteamNova = (s: SpellSpec | null | undefined): boolean => !!s && novaOrQuake(s) && s.scald && !s.heal;
+
+/** Steam's burst: an imbue carrying both Fire and Water. */
+const STEAM_ELS = (1 << EL.fire) | (1 << EL.water);
+
+export const isSteamBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & STEAM_ELS) === STEAM_ELS;
+
+/** Fire + Water cast on yourself (it scalds you). */
+export const isScaldSelf = (s: SpellSpec): boolean => s.shape === 'self' && s.scald && !s.heal;
+
+/** Is this spell the Fire ring (drawn here; the stand-ins skip it)? Mixed rings (steam, a healing ring) aren't, yet. */
+export const isFireNova = (s: SpellSpec | null | undefined): boolean =>
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
+
+/** Is this spell the Fire patch (a Place)? fire-floor.ts draws it, ignition included; the stand-ins skip its burst. */
+export const isFirePatch = (s: SpellSpec | null | undefined): boolean =>
+  !!s && s.shape === 'patch' && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
+
+/** Is this imbue event (a `move` with text 'imbue') a pure Fire burst? Its element mask holds Fire alone. */
+export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.fire;
+
+/** Is this burst event a placed blast going off (away from its caster), not the caster's own ring? */
+export const isZoneBlast = (w: World, e: { who: number; x: number; y: number }): boolean =>
+  e.who < 0 || e.who >= MAX_SEATS || Math.hypot(e.x - w.bodies.x[e.who], e.y - w.bodies.y[e.who]) > 0.8;
+
+/** The Arcane ring and burst: the same wave in Arcane's colours (FireWaves with element EL.arcane). */
+export const isArcaneNova = (s: SpellSpec | null | undefined): boolean =>
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.arcane && !s.heal && !s.scald && !s.freeze;
+
+export const isArcaneBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.arcane;
+
+/** Plain Ice's ring (any Ice-led nova that doesn't heal). */
+export const isIceNova = (s: SpellSpec | null | undefined): boolean =>
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.ice && !s.heal;
+
+/** Ice's burst, whatever extras it holds: a burst keeps its leader's look (ring-shape.ts burstLead). */
+export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.ice;
+
+/** Ice's Place (Caltrops): its cast's ring stand-in steps aside; the field itself follows the sim's caltrops zones. */
+export const isIcePatch = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'patch' && (s.look || s.form) === EL.ice;
+
+/** Impale: a self cast with Ice in it (from-sim.ts selfDraws). */
+export const isImpale = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.ice);
+
+/**
+ * Earth's ring (the Earthquake), whatever it carries: a carried element's own ring rides out over the heave (ring-shape.ts
+ * novaOrQuake). why: code/2026-12-04-carried-quakes
+ */
+export const isEarthQuake = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'quake' && s.form === EL.earth && !s.heal;
+
+/** Earth's burst (the Stone burst's line), whatever extras it holds: a burst keeps its leader's look (ring-shape.ts burstLead). */
+export const isEarthLine = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.earth;
+
+/**
+ * Zone k is a geyser this draws: every one, whatever it carries. Its warning is Earth's; when it goes off, an extra's
+ * own effect bursts out of it instead of the dust column (geyser.ts).
+ */
+export const isEarthGeyser = (w: World, k: number): boolean => w.zones.type[k] === ZONE.geyser;
+
+/**
+ * Whether missile j is a plain Earth rock (Earth alone: no carried element, no coat, not a heal-stone or an ice
+ * shard), which earth.ts draws. A rock carrying something (a meteor, a frost comet, a charged stone) is still a stand-in.
+ */
+export function plainRock(w: World, j: number): boolean {
+  const m = w.missiles;
+  if (j < 0 || j >= MAX_MISSILES || !m.alive[j] || m.type[j] !== 1 || m.flags[j] & (PF.heal | PF.freeze | PF.coated)) return false;
+  if (m.look[j] && m.look[j] !== EL.earth) return false;
+  for (let e = 1; e <= N_EL; e++) if (e !== EL.earth && m.els[j * N_EL + e - 1]) return false;
+  return true;
+}
+
+/** What a carried rock is made of: an EL id, or ROCK_STEAM for Fire and Water together. */
+export const ROCK_STEAM = 100;
+
+/** The Ice volley's look key: Earth's missile with Ice in it, three shards instead of one rock (effects.ts p.freeze). */
+export const ICE_VOLLEY = 101;
+
+/** The look key of missile j (an Earth rock carrying something, or a shard of the Ice volley), or 0 for a plain rock or a heal-stone. */
+export function rockKey(w: World, j: number): number {
+  const m = w.missiles;
+  if (m.type[j] !== 1 || m.flags[j] & (PF.heal | PF.coated)) return 0;
+  if (m.flags[j] & PF.freeze) return ICE_VOLLEY;
+  if (m.flags[j] & PF.scald) return ROCK_STEAM;
+  const look = m.look[j];
+  return look && look !== EL.earth ? look : 0;
+}
+
+/** The look key of a spell being charged, as rockKey gives it for the rock it will throw. */
+export function specKey(spec: SpellSpec): number {
+  if (spec.form !== EL.earth || spec.shape !== 'missile' || spec.heal) return 0;
+  if (spec.freeze) return ICE_VOLLEY;
+  if (spec.scald) return ROCK_STEAM;
+  return spec.look && spec.look !== EL.earth ? spec.look : 0;
+}
+
+/** The extras in the order the rules rank their shape (rules-c.js SHAPE_ORDER, Ice outranking Cold and Water). */
+export const STREAM_EXTRAS = [EL.arcane, EL.lightning, EL.cold, EL.water] as const;
+
+/** The extra element a Shard stream shard carries (an EL id), with its runes, or [0, 0] for plain Ice or a healing shard. */
+export function streamExtraOf(w: World, j: number): [number, number] {
+  const m = w.missiles;
+  if (m.type[j] !== 2 || m.flags[j] & (PF.heal | PF.coated)) return [0, 0];
+  for (const el of STREAM_EXTRAS) {
+    const n = m.els[j * N_EL + el - 1];
+    if (n > 0) return [el, n];
+  }
+  return [0, 0];
+}
+
+/** A heal of Life alone (no other element lending its shape or payload). */
+const pureLife = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.counts[EL.life - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.life - 1);
+
+/** Plain Life's beam (the Life beam). */
+export const isLifeBeam = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'beam' && pureLife(s);
+
+/** A heal Life leads, whatever extras it carries (their colours on some of its leaves and motes: EXTRAS). */
+const lifeLed = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life;
+
+/** Life's ring (the Healing ring), with or without extras. */
+export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && lifeLed(s);
+
+/** Life's burst (the Healing palm, with or without extras: shape 'palm', a narrow cone 3 u long; the sim marks it with a burst event 1.5 u ahead). */
+export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && lifeLed(s);
+
+/** A burst Life leads (the Healing tremor: Earth lends it the line; life.ts draws it as Healing rings sprouting along it). */
+export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.life;
+
+/** A self cast with Life in it: Heal, alone, whatever else it holds (from-sim.ts selfDraws). The sim compiles Life alone without
+ * the heal flag (form 0, look 0), so this reads the counts. */
+export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.life);
+
+/** A spring zone with Life in it (the Healing spring, alone or carrying extras: their colours on some of its blades,
+ * flowers and motes, drawSprings). */
+export const isLifeSpring = (w: World, k: number): boolean => w.zones.type[k] === ZONE.spring && w.zones.els[k * N_EL + EL.life - 1] > 0;
+
+/** Missile slot j is a missile in flight: alive and not waiting to be thrown (the slots every missile effect draws from). */
+export const inFlight = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j];
+
+/** Zone slot k is a zone of type `type` with life left. */
+export const liveZone = (w: World, k: number, type: number): boolean => w.zones.type[k] === type && w.zones.life[k] > 0;
+
+/** A key for the zone in slot k that changes when the slot is reused for another zone (another spot). */
+export const zoneKey = (w: World, k: number): string => `${k}:${w.zones.x[k]}:${w.zones.y[k]}`;
+
+/** Life-led sprays (the stand-ins step aside for them). */
+export const isLifeSpray = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'spray' && !!s.heal && s.form === EL.life;
+
+/** A missile carrying Life's heal (PF.heal: the healing missile, the healing shards). */
+export const isLifeSeed = (w: World, j: number): boolean => inFlight(w, j) && (w.missiles.flags[j] & 1) !== 0 && w.missiles.els[j * N_EL + EL.life - 1] > 0;
+
+/** A Life heal Earth or Ice throws (its burst on landing is the Healing ring's, drawn here). */
+export const isLifeThrown = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && (s.shape === 'missile' || s.shape === 'shards');
+
+/** A healing missile being wound up (Earth lends Life its charged throw). */
+export const isLifeCharge = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && s.shape === 'missile';
+
+export type Carried = 'fire' | 'cold' | 'water' | 'steam' | 'lightning';
+
+/** The element a spell's Arcane carries, if it is an Arcane nova carrying one (Steam: Fire and Water together). */
+export function carriedOf(counts: ArrayLike<number>): Carried | null {
+  const n = (e: number): number => counts[e - 1] ?? 0;
+  if (!n(EL.arcane)) return null;
+  if (n(EL.fire) && n(EL.water)) return 'steam';
+  return n(EL.fire) ? 'fire' : n(EL.cold) ? 'cold' : n(EL.water) ? 'water' : n(EL.lightning) ? 'lightning' : null;
+}
+
+/** Is this an Arcane ring carrying an element (the Fire, Frost, Water, Steam or Lightning nova)? why: code/2026-12-04-arcane-carried-glyphs */
+export const isArcaneCarried = (s: SpellSpec | null | undefined): boolean =>
+  !!s && (s.shape === 'nova' || s.shape === 'discharge') && !s.heal && !s.freeze && carriedOf(s.counts) !== null && (s.look || s.form) !== EL.arcane;
+
+/**
+ * Is zone k an Arcane blast on its fuse (whatever it carries: its extra bursts out as it goes off, geyser.ts), or an
+ * Arcane geyser (its fuse the same, under Earth's bulge)?
+ */
+export function isArcaneBlast(w: World, k: number): boolean {
+  const ty = w.zones.type[k];
+  return ty === ZONE.blast || (ty === ZONE.geyser && geyserExtra(w, k) === EL.arcane);
+}

@@ -8,10 +8,10 @@
  * and rewinds draw the same.
  */
 import * as THREE from 'three';
-import { EL, MAX_ZONES, SHAPES, T, ZONE, type World } from '@wizard-sim/sim';
+import { MAX_ZONES, SHAPES, T, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
-import { geyserExtra } from './geyser';
 import type { SpellLights } from './lights';
+import { isArcaneBlast } from './from-sim';
 
 const MAX = 8;
 
@@ -65,20 +65,11 @@ export class ZoneSigils {
     this.group.name = 'sigil';
   }
 
-  /**
-   * Is zone k an Arcane blast on its fuse (whatever it carries: its extra bursts out as it goes off, geyser.ts), or an
-   * Arcane geyser (its fuse the same, under Earth's bulge)?
-   */
-  static isArcaneBlast(w: World, k: number): boolean {
-    const ty = w.zones.type[k];
-    return ty === ZONE.blast || (ty === ZONE.geyser && geyserExtra(w, k) === EL.arcane);
-  }
-
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
     const z = w.zones, fuse = Math.max(1, T(SHAPES.delayedBlast));
     let n = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let k = 0; k < MAX_ZONES && n < MAX; k++) {
-      if (!ZoneSigils.isArcaneBlast(w, k)) continue;
+      if (!isArcaneBlast(w, k)) continue;
       const x = z.x[k], y = z.y[k], r = z.r[k], charge = 1 - z.timer[k] / fuse;
       this.B[n].set(x, y, r, charge);
       x0 = Math.min(x0, x - r - 0.5); x1 = Math.max(x1, x + r + 0.5); z0 = Math.min(z0, y - r - 0.5); z1 = Math.max(z1, y + r + 0.5);

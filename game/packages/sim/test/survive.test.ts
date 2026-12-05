@@ -5,7 +5,7 @@ import {
   botInput, buffers, createWorld, elementId, grant, hashWorld, raiseAltars, newBotMemory, quantize, replaceWorld, restore, runeMax, snapshot, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
-import { cellAt, floorDisc } from '../src/effects';
+import { cellAt, floorDisc } from '../src/surfaces';
 import { glyphRadiusOf, hasteOf } from '../src/structures';
 import { keyWave } from '../src/survive';
 import { applyHit } from '../src/hit';

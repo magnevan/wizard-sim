@@ -12,7 +12,7 @@
  * Everything is a function of the uniforms (time, where, size), so frozen moments and rollback draw the same.
  */
 import * as THREE from 'three';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -38,7 +38,8 @@ const FRAG = /* glsl */ `
 #include <packing>
 ${HASH}
 ${NOISE}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uSoft, uOpacity;
+${DEPTH}
+uniform float uSoft, uOpacity;
 uniform vec3 uLit, uMid, uShade, uSun; uniform float uFreq, uClock, uSalt, uBody;
 in vec3 vWp; in vec3 vN; in float vAge; in float vViewZ; in vec3 vView;
 out vec4 fxColor;
@@ -67,7 +68,7 @@ void main() {
   c = mix(c, uLit, smoothstep(0.85, 1.05, l));
   // the family's darker rim, soft: the silhouette goes toward the shade
   c = mix(c, uShade, smoothstep(0.6, 0.85, rim) * 0.7);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   a *= clamp((scene + vViewZ) / uSoft, 0.0, 1.0) * uOpacity;
   fxColor = vec4(c * a, a);
 }`;

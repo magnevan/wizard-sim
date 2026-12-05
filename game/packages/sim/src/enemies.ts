@@ -14,7 +14,9 @@
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
-import { burstEvent, disc, spawnMissile, stored, type Payload } from './effects';
+import { burstEvent, disc } from './effects';
+import { spawnMissile } from './missiles';
+import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import { HIT_KIND, addKnock, applyHit, ignite, setHitKind } from './hit';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';

@@ -4,7 +4,7 @@ import {
   BTN, DAMAGE, EL, KEYED_EL, KIND, N_EL, NO_INPUT, PHASE, RHYTHM, RUNES, SHAPES, STATUS, SURF, T, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
   type PlayerInput, type World,
 } from '../src';
-import { cellAt } from '../src/effects';
+import { cellAt } from '../src/surfaces';
 import { applyHit } from '../src/hit';
 import { RES, taken } from '../src/guards';
 

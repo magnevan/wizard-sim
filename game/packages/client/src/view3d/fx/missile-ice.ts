@@ -25,12 +25,13 @@ import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
+import { SegBatch } from './missile-core';
 import { facetGeometry, iceMaterial } from './ice-spikes';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 // the Shard stream's painted shards and glitter (content/generated/fx, made by prep-ice.py)
 const urls = import.meta.glob<string>(['../../../../../content/generated/fx/ice-shards.png'], { eager: true, query: '?url', import: 'default' });
@@ -134,7 +135,6 @@ function chunkGeometry(seed: number): THREE.BufferGeometry {
 
 const PK = { mist: 0, glint: 1, streak: 2, sprite: 3, flash: 4, vapour: 5, chip: 6 } as const;
 const CAP = 1600;
-const FLOATS = 14;
 
 const PVERT = /* glsl */ `
 in vec3 aA, aB; in vec2 aC; in vec4 aW, aX;
@@ -157,7 +157,8 @@ const PFRAG = /* glsl */ `
 #include <packing>
 ${HASH}
 ${NOISE}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uClock, uHasTex;
+${DEPTH}
+uniform float uClock, uHasTex;
 uniform sampler2D uShardTex;
 in float vAlong, vAcross, vLen, vHalf, vViewZ;
 in vec4 vW, vX;
@@ -244,61 +245,21 @@ void main() {
     c = vec4(col * a, a);
   }
   if (c.a < 0.003 && c.r + c.g + c.b < 0.004) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / 0.3, 0.0, 1.0);
 }`;
 
-class Pieces {
-  readonly mesh: THREE.Mesh;
-  private a = new Float32Array(CAP * 4 * 3); private b = new Float32Array(CAP * 4 * 3);
-  private w = new Float32Array(CAP * 4 * 4); private x = new Float32Array(CAP * 4 * 4);
-  private buf = new Float32Array(CAP * FLOATS);
-  private n = 0;
-  constructor() {
-    const g = new THREE.BufferGeometry(), c = new Float32Array(CAP * 4 * 2), idx = new Uint32Array(CAP * 6);
-    for (let i = 0; i < CAP; i++) {
-      c.set([0, -1, 1, -1, 1, 1, 0, 1], i * 8);
-      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CAP * 4 * 3), 3));
-    g.setAttribute('aA', new THREE.BufferAttribute(this.a, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aB', new THREE.BufferAttribute(this.b, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aC', new THREE.BufferAttribute(c, 2));
-    g.setAttribute('aW', new THREE.BufferAttribute(this.w, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aX', new THREE.BufferAttribute(this.x, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...FX_U, uClock: { value: 0 }, uHasTex: { value: 0 }, uShardTex: { value: null } }, vertexShader: PVERT, fragmentShader: PFRAG, side: THREE.DoubleSide }));
-    this.mesh = new THREE.Mesh(g, m);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 6;
-    this.mesh.name = 'missile.ice.pieces';
-  }
+class Pieces extends SegBatch {
+  constructor() { super({ vert: PVERT, frag: PFRAG, uniforms: { ...FX_U, uClock: { value: 0 }, uHasTex: { value: 0 }, uShardTex: { value: null } }, cap: CAP, renderOrder: 6, name: 'missile.ice.pieces' }); }
   begin(td: number): void {
-    this.n = 0;
-    const u = (this.mesh.material as THREE.ShaderMaterial).uniforms;
+    this.clear();
+    const u = this.uniforms;
     u.uClock.value = td; u.uShardTex.value = TEX.shards; u.uHasTex.value = TEX.shards ? 1 : 0;
   }
   /** One piece from p to q (a dot if they meet), `half` its half-width, `k` its strength; sp, s0 and aux as the kind reads them. */
   seg(p: V3, q: V3, half: number, k: number, seed: number, kind: number, age: number, sp = 0, aux = 0, s0 = 0): void {
-    if (this.n >= CAP || k <= 0.003 || half <= 0) return;
-    this.buf.set([p[0], p[1], p[2], q[0], q[1], q[2], half, k, sp, seed % 1000, kind, age, aux, s0], this.n * FLOATS);
-    this.n++;
+    this.put(0, p, q, half, k, sp, seed, kind, age, aux, s0);
   }
-  end(): void {
-    for (let i = 0; i < this.n; i++) {
-      const f = i * FLOATS;
-      for (let v = 0; v < 4; v++) {
-        const j = i * 4 + v;
-        this.a.set(this.buf.subarray(f, f + 3), j * 3); this.b.set(this.buf.subarray(f + 3, f + 6), j * 3);
-        this.w.set(this.buf.subarray(f + 6, f + 10), j * 4); this.x.set(this.buf.subarray(f + 10, f + 14), j * 4);
-      }
-    }
-    const g = this.mesh.geometry;
-    for (const k of ['aA', 'aB', 'aW', 'aX']) g.attributes[k].needsUpdate = true;
-    g.setDrawRange(0, this.n * 6);
-    this.mesh.visible = this.n > 0;
-  }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
 const add = (p: V3, d: V3, s: number): V3 => [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
@@ -315,7 +276,7 @@ interface Shard {
 
 export class IceVolley implements MissileLook {
   readonly group = new THREE.Group();
-  readonly after = 2.2;
+  readonly linger = 2.2;
   /** Mode 3: the Shard stream (IceStreamFx.alsoDraws) draws the volley's shards, trail and hits; this look only its charge. */
   get byStream(): boolean { return Math.round(K.k.uKMode.v) === 3; }
   private P = new Pieces();
@@ -354,7 +315,7 @@ export class IceVolley implements MissileLook {
       const tau = td - r.t0;
       if (tau < 0) continue;
       const tEnd = r.end - r.t0, fl = Math.min(tau, tEnd), imp = r.end === Infinity ? -1 : td - r.end;
-      if (imp > this.after) continue;
+      if (imp > this.linger) continue;
       const sp = Math.hypot(r.vx, r.vz) || 1, dir: V3 = [r.vx / sp, 0, r.vz / sp], side: V3 = [-dir[2], 0, dir[0]];
       const n = r.n, L = javLen(n), R = javRad(n);
       const head = this.at(r, fl), tip = add(head, dir, 0.3);

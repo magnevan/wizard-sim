@@ -21,7 +21,9 @@
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { BODY, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, poolCost, queueFromCounts } from './elements';
-import { burstEvent, channelTick, fireSpell, heldBlow, hit, hitOpts, nearest, oneShotBlast, payloadOf, stored } from './effects';
+import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
+import { heldBlow } from './blows';
+import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';

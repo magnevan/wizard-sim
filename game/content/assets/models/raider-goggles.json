@@ -60,6 +60,7 @@
  "props": [
   {
    "node": "knife carrier",
+   "name": "knife",
    "bone": "RightHand",
    "drop": true
   }

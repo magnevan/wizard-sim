@@ -124,8 +124,10 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: turned ? 1 : 0 });
+  // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
+  // way whole when that runs out (structures.ts)
+  if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], STRUCT.absorbPerHp * dmg); return; }
   wl.hp[k] -= wl.type[k] === WALL.ice && fire > 0 ? dmg * STRUCT.iceMelt : dmg;
-  if (!solidWall(wl.type[k])) drainShield(w, wl.owner[k], STRUCT.absorbPerHp * dmg);
   if (wl.hp[k] <= 0) {
     w.events.push({ tick: w.clock[0], kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: wl.type[k] === WALL.rock ? EL.earth : wl.type[k] === WALL.ice ? EL.ice : EL.shield });
     wl.type[k] = WALL.none;

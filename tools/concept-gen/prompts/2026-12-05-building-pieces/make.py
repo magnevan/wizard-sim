@@ -1,0 +1,60 @@
+"""Write the prompts for the building kit's first piece pictures (the workshops; docs/threads/modular-buildings.md, step 2).
+
+One overview sheet, then one picture per piece: the input for Meshy's image to 3D. Each piece is one storey of one bay
+(4 m high), cut square at its edges so copies stand side by side and stack.
+"""
+import os
+here = os.path.dirname(os.path.abspath(__file__))
+
+STYLE = ("The attached painting is our wizard academy's workshops building. Take the style and the materials from it: "
+         "stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. "
+         "The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, "
+         "exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.")
+MODULE = ("It is a modular game asset: a slab of the building's outer wall, {w} metres wide, 4 metres tall and 0.6 metres thick, cut out of the building with perfectly straight, "
+          "square edges on all four sides, so that copies can stand side by side and be stacked into taller walls with no gaps. The stonework runs right to the left and right edges in level courses "
+          "of even height. A plain moulded stone band, 0.3 metres high, runs along the very top edge from side to side. The picture's subject is {ratio} as wide as it is tall.")
+VIEW = ("Show this single piece alone: a standalone, straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. "
+        "Clean solid structure only, with real depth in its openings: nothing growing on it, nothing hanging on it, no ground, no people, no text.")
+
+PIECES = {
+    'arcade': (2.4, 'three fifths', "It holds one open round-headed archway that fills most of the slab: a stone pier at each side, 0.35 metres wide, a simple moulded impost where the arch springs, "
+               "and an arch of wedge-shaped stones with a slightly larger keystone. Through the arch is deep shadow: the archway is open, with nothing in it."),
+    'window': (2.4, 'three fifths', "In its middle is one upright rectangular window, 1.1 metres wide and 2 metres tall, its sill 1.1 metres above the bottom edge: a stone surround standing a little proud of the wall, "
+               "a projecting stone sill, a flat stone lintel, and inside it a dark oak frame with small leaded panes of dark glass, divided by one mullion and one transom."),
+    'plain': (1.2, 'three tenths', "It is plain wall with no opening at all: only the dressed sandstone blocks, a little varied in tone, and the band at the top."),
+    'door': (2.4, 'three fifths', "In its middle is one doorway, 1.3 metres wide and 2.6 metres tall, standing on the bottom edge: a stone surround with a shallow pointed head, one stone step, "
+             "and a closed door of dark oak planks with iron strap hinges and a brass ring handle."),
+    'gate': (3.6, 'nine tenths', "It holds one wide workshop doorway, 2.8 metres wide and 3.2 metres tall, standing on the bottom edge: a low segmental stone arch over it, heavy stone jambs with rounded lower corners where carts have worn them, "
+             "and a pair of closed doors of dark oak planks with long iron strap hinges and a brass bar."),
+    'bellcote': (None, None, None),
+    'chimney': (None, None, None),
+}
+PROPS = {
+    'bellcote': "a small bell turret that stands on a roof ridge: a square stone base 1.4 metres wide, four slim stone posts with a round arch between each pair, one brass bell hanging inside, "
+                "and a steep little pyramid roof of blue slate with a brass finial; about 4.5 metres tall in all. Its base is cut flat and square where it would sit on the roof",
+    'chimney': "a workshop chimney stack that stands on a roof: a square shaft of dressed sandstone 1 metre wide and 3.5 metres tall, a projecting stone band near the top, and two short clay pots; "
+               "its base is cut flat and square where it would meet the roof. No smoke",
+}
+
+def save(name, text):
+    open(os.path.join(here, f'{name}.txt'), 'w', encoding='utf-8', newline='\n').write(text + '\n')
+
+head = lambda name: f"Generate one image with your image generation tool, then save it as {name}.png in the current directory. Reply with just the file name."
+for name, (w, ratio, what) in PIECES.items():
+    if name in PROPS:
+        save(name, f"{head(name)}\n\n{STYLE}\n\nIsolate and generate a single modular game asset: {PROPS[name]}.\n\n{VIEW}")
+    else:
+        save(name, f"{head(name)}\n\n{STYLE}\n\nIsolate and generate a single modular game asset: one bay of one storey of this building's wall.\n\n{MODULE.format(w=w, ratio=ratio)}\n\n{what}\n\n{VIEW}")
+
+save('sheet', f"""{head('sheet')}
+
+{STYLE}
+
+Paint a kit sheet for building this workshops building out of a small set of repeated modular pieces, on a plain solid light grey background, with no text or labels.
+
+Top row, each piece alone, front-on, evenly spaced, all at the same scale (each wall piece is one storey, 4 metres tall, cut with straight square edges): (1) an open archway bay between two stone piers, 2.4 metres wide; (2) a wall bay with one leaded window, 2.4 metres wide; (3) a narrow plain wall piece, 1.2 metres wide; (4) a wall bay with a plank door, 2.4 metres wide; (5) a wide bay with a pair of big workshop doors under a low arch, 3.6 metres wide; (6) a small bell turret for a roof ridge; (7) a stone chimney stack; (8) a square of blue slate roofing.
+
+Bottom row, wide across the sheet: the workshops building assembled from exactly those pieces and nothing else, seen from high up and a little to one side: a long two-storey range with a row of the archway bays along the ground floor and a row of the window bays above, a blue slate roof with a long glazed strip, the bell turret on the ridge; at its right end a taller three-storey block with its gable to the front; at its left end a low smithy with its gable to the front, the big doors and the chimney. A small wizard in a red robe, 1.8 metres tall, stands at the door for scale.
+
+The repeats should be visible and still look good: this picture is to judge whether a building made of repeated bays reads as one handsome building. Clean solid structure, nothing growing on it, no smoke.""")
+print('wrote', len(PIECES) + 1, 'prompts')

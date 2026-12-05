@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as chimney.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.
+
+Isolate and generate a single modular game asset: a workshop chimney stack that stands on a roof: a square shaft of dressed sandstone 1 metre wide and 3.5 metres tall, a projecting stone band near the top, and two short clay pots; its base is cut flat and square where it would meet the roof. No smoke.
+
+Show this single piece alone: a standalone, straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. Clean solid structure only, with real depth in its openings: nothing growing on it, nothing hanging on it, no ground, no people, no text.

@@ -227,3 +227,11 @@ Five building concepts for [the modular-buildings thread](../../docs/threads/mod
 - A 1.8 m wizard "at the main door so the size is clear" gave a usable scale figure in all five.
 - All five runs in parallel painted their picture but failed to save it (the stalled file tool again); the pictures were in `~/.codex/generated_images/`, one session folder each.
 
+### 2026-12-05, building pieces
+
+The building kit's first piece pictures, for the workshops (`prompts/2026-12-05-building-pieces/make.py`; results in `docs/reference/buildings/pieces/`): a kit sheet (pieces above, the building assembled from them below) and seven single pieces as Meshy inputs (arcade bay, window bay, plain wall, door, workshop doors, bell turret, chimney). Reference: the workshops concept, then a finished piece. Two at a time, about five minutes each; none saved where asked, all collected by session id.
+
+- "A slab of the building's outer wall, 2.4 metres wide, 4 metres tall and 0.6 metres thick, cut out of the building with perfectly straight, square edges on all four sides" gave clean, square-cut modules with the opening where asked.
+- The kit sheet's assembled building added what the pieces don't cover: timber gable trusses, eaves, brass gutters and ridge, lamps, the skylight's frame. Read it as the list of trim the kit still needs.
+- With a finished piece attached but not mentioned, two of four drifted to rougher, more saturated stone (`door-1`, `plain-1`). Saying "the second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top" fixed both on the next try. Tones still differ a little between pieces.
+

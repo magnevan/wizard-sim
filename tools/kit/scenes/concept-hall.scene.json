@@ -6,11 +6,11 @@
   "terraces": [
     {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
     {"id": "b-lodge", "glyph": "a", "name": "the porter's lodge", "h": 4, "roof": "gable", "ridge": "y", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
-    {"id": "b-gate", "glyph": "g", "name": "the gatehouse", "h": 20, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
-    {"id": "b-hall", "glyph": "h", "name": "the dining hall", "h": 12, "roof": "gable", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
-    {"id": "b-turret", "glyph": "t", "name": "the stair turret", "h": 16, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
-    {"id": "b-porch", "glyph": "p", "name": "the covered walk", "h": 4, "roof": "gable", "ridge": "x", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
-    {"id": "b-kitchen", "glyph": "k", "name": "the kitchens", "h": 8, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-gate", "glyph": "g", "name": "the gatehouse", "h": 16, "roof": "hip", "dormers": true, "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-hall", "glyph": "h", "name": "the dining hall", "h": 12, "roof": "gable", "storeys": ["tall:12"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-turret", "glyph": "t", "name": "the stair turret", "h": 14, "roof": "hip", "storeys": ["low:3.5", "low:3.5", "low:3.5", "low:3.5"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-porch", "glyph": "p", "name": "the covered walk", "h": 4, "roof": "gable", "ridge": "x", "storeys": ["arcade"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-kitchen", "glyph": "k", "name": "the kitchens", "h": 8, "roof": "gable", "ridge": "x", "chimneys": 2, "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
     {"id": "b-kitchen-front", "glyph": "f", "name": "the kitchens' front", "h": 4, "roof": "gable", "ridge": "x", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"}
   ],
   "corners": [
@@ -37,6 +37,11 @@
   "objects": [
     {"id": "e1", "kind": "edge", "name": "the hall's door", "at": [17.5, 13.5], "v": "door"},
     {"id": "e2", "kind": "edge", "name": "the kitchens' door", "at": [41.5, 12.5], "v": "door"},
+    {"id": "e3", "kind": "edge", "name": "the gate", "at": [9.5, 12.5], "v": "gate"},
+    {"id": "e4", "kind": "edge", "name": "the gate", "at": [10.5, 12.5], "v": "gate"},
+    {"id": "e5", "kind": "edge", "name": "the gate", "at": [11.5, 12.5], "v": "gate"},
+    {"id": "e6", "kind": "edge", "name": "the gate", "at": [12.5, 12.5], "v": "gate"},
+    {"id": "e7", "kind": "edge", "name": "the gate", "at": [13.5, 12.5], "v": "gate"},
     {"id": "m0", "kind": "marker", "at": [20, 16]}
   ]
 }

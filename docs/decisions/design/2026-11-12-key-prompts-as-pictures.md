@@ -11,4 +11,6 @@ topic: Menus, UI and onboarding
 
 **Rejected.** The lesson's sentences (the first battery HUD): too much to read at the start of a fight. Pictures with no words at all: no context for what each cast is for.
 
+**Scope (the user, 2026-12-05).** "No sentences" covers the lesson's key prompts only, the tutorial text boxes this feedback was about. It was over-extrapolated: it says nothing against characters speaking, so NPC lines and speech are open.
+
 **Record.** Built in `game/packages/client/src/key-caps.ts` and `battery-text.ts` (commits "Battery: the user's round of notes" and "a few words over each key prompt", 2026-11-12). Backfilled 2026-11-30 from `game/packages/client/src/key-caps.ts` and `battery-text.ts`.

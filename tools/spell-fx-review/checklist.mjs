@@ -13,15 +13,18 @@ const here = dirname(fileURLToPath(import.meta.url));
 const R = createRequire(import.meta.url)(join(here, '../spell-atlas/rules-c.js'));
 const ELS = ['water', 'life', 'cold', 'lightning', 'arcane', 'earth', 'fire'];
 const CASTS = ['force', 'area', 'place', 'self', 'conjure'];
-const DATE = '2026-12-03';
+const DATE = '2026-12-05';
 
-// every reachable queue (cancels and Water + Cold = Ice applied), Shield and Sigil left to phase 3
-const sets = new Map();
+// every reachable queue (cancels and Water + Cold = Ice applied); those holding Shield or Sigil go to phase 3's pages
+const sets = new Map(), p3sets = new Map();
+const ALL = [...ELS, 'shield', 'sigil'];
 const walk = (q, d) => {
   const k = [...q].sort().join('+');
-  if (new Set(q).size >= 2 && !sets.has(k)) sets.set(k, q.slice());
+  const ss = q.includes('shield') || q.includes('sigil');
+  if (ss) { if (!p3sets.has(k)) p3sets.set(k, q.slice()); }
+  else if (new Set(q).size >= 2 && !sets.has(k)) sets.set(k, q.slice());
   if (d === R.MAX) return;
-  for (const e of ELS) { const r = R.addElement(q, e).queue; if (r.join() !== q.join()) walk(r, d + 1); }
+  for (const e of ALL) { const r = R.addElement(q, e).queue; if (r.join() !== q.join()) walk(r, d + 1); }
 };
 walk([], 0);
 
@@ -42,8 +45,81 @@ for (const q of [...sets.values()].sort((a, b) => a.length - b.length)) for (con
 // How the 3D game draws a row today. kind: kept | built | carried | other | leader | standin | check
 const K = {
   kept: 'Kept', built: 'Built, waiting', carried: 'The carried element’s own cast', other: 'Borrows another effect',
-  leader: 'Leader only', standin: 'Stand-in', check: 'To check',
+  leader: 'Leader only', lesser: 'Second extra not shown', prop: 'Prop, effects stand-in', standin: 'Stand-in', check: 'To check',
 };
+
+// The versions carrying more than one extra (three or more elements in all). With a look (rings, Places and Force of
+// Earth, Arcane and Lightning) the look is the first extra, so every listed extra is a second one; otherwise (Ice, Life,
+// the bursts) a second extra is an extras set of two or more.
+const isPair = (x) => x.includes(' + ');
+function lesserSets(r) {
+  if (r.cast === 'self') return [];
+  return [...r.extras].filter((x) => (r.look ? true : isPair(x)));
+}
+function multiStatus(r) {
+  const { cast, form } = r;
+  if (form === 'life') return ['kept', 'each extra takes its own share of the motes and leaves, by its runes (life.ts EXTRAS)'];
+  if (cast === 'force') {
+    if (form === 'arcane') return ['kept', 'the lesser extra as filaments along the beam (beam-mix.ts), combo-7 to combo-11'];
+    if (form === 'ice') return ['lesser', 'only the first extra is drawn: stream-extra.ts streamExtraOf returns the first it finds (Arcane, Lightning, Cold, Water)'];
+    if (form === 'earth') return ['lesser', 'a rock wears one look (missile-look.ts rockKey); the second extra shows nowhere, flight or blast'];
+  }
+  if (cast === 'area') {
+    if (form === 'ice') return ['lesser', 'the sim carries one look onto each body struck (effects.ts carryOnHit, p.look), so only that extra’s landing draws'];
+    if (form === 'arcane') return ['lesser', 'the glyph circle and blast of the look element only (arcane-nova.ts)'];
+    if (form === 'earth') return ['lesser', 'one ring rides out over the heave, the look’s (ring-shape.ts novaOrQuake)'];
+  }
+  if (cast === 'place') {
+    if (form === 'ice') return ['built', 'each extra draws its own effect at once (caltrops-extra.ts, Rain, Freezing fog); never looked at together'];
+    if (form === 'earth' || form === 'arcane') return ['lesser', 'one extra bursts out (geyser.ts placeExtra)'];
+  }
+  if (cast === 'conjure') {
+    if (form === 'ice') return ['lesser', 'the sim carries one look onto each body struck (effects.ts carryOnHit), so only that extra’s landing draws'];
+    if (form === 'earth') return ['lesser', 'one extra pops along the line, the first in Ice, Arcane, Fire, Cold, Water (ring-shape.ts stoneExtra)'];
+    if (form === 'arcane') return ['lesser', 'one element’s burst under the glyph arc (arcane-nova.ts)'];
+    if (form === 'lightning') return ['lesser', 'one arc look on the fork (lightning.ts)'];
+  }
+  return ['check', ''];
+}
+
+// Phase 3: Shield and Sigil. Every one runs in the sim; the 3D view draws them as the flat stand-ins
+// (view3d/fx/standins.ts), checked 2026-12-05. The conjured weapons alone have 3D props (art/live-pose.ts WEAPON_PROP).
+function p3status(r) {
+  const { cast, form, title } = r;
+  const SI = 'standins.ts';
+  if (form === 'shield') {
+    if (cast === 'force') return title === 'Blink' ? ['standin', `the blink stand-in (${SI})`] : ['standin', `the blink stand-in, then the element’s own ring where you stood, as drawn on the Rings page (effects.ts blink)`];
+    if (cast === 'area' || cast === 'place') return ['standin', /stone|rock/i.test(title) ? `a plain slab (${SI} walls)` : /ice/i.test(title) ? `a slab with a glow sheet (${SI} walls)` : `a tinted sheet with rails and posts, thinning as it weakens, in the lead element’s colour (${SI} walls); the coating not drawn`];
+    if (cast === 'conjure') return ['standin', `a flat arc in front of the wizard while raised, plus the block pose (${SI}, live-pose.ts): every guard looks alike`];
+    if (cast === 'self') return ['standin', `a ring on the body in the ward’s colour (${SI}); the coat on stone armour not drawn`];
+  }
+  if (cast === 'force') return ['standin', title === 'Stored spell' ? `a Sigil glyph on the staff (${SI})` : `the device stand-in (${SI} devices); its shots draw as the element’s own spell`];
+  if (cast === 'area') return ['standin', title === 'Rune motes' ? `motes circling the body (${SI})` : `orbs on a ring in the element’s colour (${SI})`];
+  if (cast === 'place') return ['standin', title === 'Lens' ? `a disc and ring (${SI})` : `drawn over its arming, then pulsing (${SI}); going off draws as the element’s own Place`];
+  if (cast === 'conjure') {
+    if (title === 'Sculpting wand' || title === 'Arcane wand' || /^Healing hands/.test(title)) return ['standin', `no prop; blows are the blow stand-in (${SI})`];
+    return ['prop', 'a 3D prop in the extras’ material (live-pose.ts, infuse.ts); its blows, Heavy and Special are swing and thrust stand-ins'];
+  }
+  if (cast === 'self') return ['standin', title.startsWith('Double') ? `a wizard-shaped body over a Sigil ring (${SI})`
+    : title === 'Stacked auras' ? `one pulsing ring in the lead element’s colour (${SI}); the other auras not drawn`
+    : title === 'Bulldoze, coated' ? `one pulsing ring (${SI}); the coats on the shove not drawn`
+    : `one pulsing ring in the element’s colour (${SI}); every aura alike`];
+  return ['check', ''];
+}
+const p3rows = new Map();
+for (const q of [...p3sets.values()].sort((a, b) => a.length - b.length)) {
+  for (const [cast, drag] of [['force'], ['area'], ['place'], ['place', true], ['self'], ['conjure']]) {
+    const s = R.resolve(q, cast, { drag });
+    if (!s.form || (drag && !s.drag)) continue;
+    // one row per kind of Self: the coated armours, coated bulldozes and stacked auras each fold into one
+    let title = s.title.replace(/^Stone armour coated in .*/, 'Stone armour, coated').replace(/ \(.*\)$/, '');
+    if (cast === 'self' && s.form === 'sigil') title = / bulldoze$/.test(title) ? 'Bulldoze, coated' : title.includes(' + ') ? 'Stacked auras' : title;
+    const key = `${s.form}|${cast}|${title}`;
+    if (!p3rows.has(key)) p3rows.set(key, { cast, form: s.form, title, extras: new Set(), example: q.slice(), els: new Set(q) });
+    const rest = [...new Set(q)].filter((e) => e !== s.form).sort();
+    if (rest.length) p3rows.get(key).extras.add(rest.map(name).join(' + '));
+  }
+}
 function status(r) {
   const { cast, form, look } = r;
   if (cast === 'self') {
@@ -89,46 +165,65 @@ function status(r) {
   return ['check', ''];
 }
 
-const all = [...rows.values()].map((r) => { const [kind, why] = status(r); return { ...r, kind, why }; });
+
+const all = [...rows.values()].map((r) => {
+  const [kind, why] = status(r);
+  const multi = lesserSets(r);
+  const [mkind, mwhy] = multi.length ? multiStatus(r) : [null, ''];
+  return { ...r, kind, why, multi, mkind, mwhy };
+});
+const p3 = [...p3rows.values()].map((r) => { const [kind, why] = p3status(r); return { ...r, kind, why, multi: [], mkind: null, mwhy: '' }; });
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const chip = (k) => `<span class="ck ck-${k}">${K[k]}</span>`;
 const runes = (q) => q.map(name).join(' + ');
 const LEAD = { arcane: 'Arcane carries (novas, blasts)', earth: 'Earth carries (quakes, geysers, missiles)', lightning: 'Lightning carries (arcs, discharges, strikes)', ice: 'Ice leads, extras on top', life: 'Life leads, the others lend a shape or add a payload', water: 'Steam (Fire + Water)' };
 const leadOf = (r) => (r.look === 'scald' && r.form !== 'arcane' && r.form !== 'earth' ? 'water' : r.form);
 
-function table(list) {
-  const body = list.map((r) => `<tr><td><strong>${esc(r.title)}</strong><br><small>${esc(runes(r.example))}</small></td><td>${chip(r.kind)}<br><small>${esc(r.why)}</small></td><td><small>${r.extras.size ? esc([...r.extras].join(' · ')) : '—'}</small></td></tr>`).join('');
-  return `<table class="cl"><thead><tr><th>Spell (runes, e.g.)</th><th>Draws today</th><th>Extras it can also carry</th></tr></thead><tbody>${body}</tbody></table>`;
+function table(list, { multi = true } = {}) {
+  const body = list.map((r) => {
+    const one = r.extras.size ? [...r.extras].filter((x) => !r.multi.includes(x)) : [];
+    const m = r.multi.length ? `${chip(r.mkind)}<br><small>${esc(r.multi.join(' · '))}</small><br><small><em>${esc(r.mwhy)}</em></small>` : '—';
+    return `<tr><td><strong>${esc(r.title)}</strong><br><small>${esc(runes(r.example))}</small></td><td>${chip(r.kind)}<br><small>${esc(r.why)}</small></td>`
+      + (multi ? `<td><small>${one.length ? esc(one.join(' · ')) : '—'}</small></td><td>${m}</td>` : `<td><small>${r.extras.size ? esc([...r.extras].join(' · ')) : '—'}</small></td>`) + '</tr>';
+  }).join('');
+  const head = multi ? '<th>Spell (runes, e.g.)</th><th>Draws today</th><th>One extra (covered by “Draws today”)</th><th>With a second extra (3+ elements)</th>'
+    : '<th>Spell (runes, e.g.)</th><th>Draws today</th><th>Elements it can carry</th>';
+  return `<table class="cl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
-function counts(list) {
-  const c = {}; for (const r of list) c[r.kind] = (c[r.kind] || 0) + 1;
-  return Object.keys(K).filter((k) => c[k]).map((k) => `${chip(k)} ${c[k]}`).join(' ');
+function counts(list, key = 'kind') {
+  const c = {}; for (const r of list) if (r[key]) c[r[key]] = (c[r[key]] || 0) + 1;
+  return Object.keys(K).filter((k) => c[k]).map((k) => `${chip(k)} ${c[k]}`).join(' ') || '—';
 }
 function sections(cast) {
   const list = all.filter((r) => r.cast === cast);
   const order = ['arcane', 'earth', 'lightning', 'ice', 'water', 'life'];
   return order.map((f) => [f, list.filter((r) => leadOf(r) === f)]).filter(([, l]) => l.length)
-    .map(([f, l]) => ({ title: `${LEAD[f]} (${l.length})`, html: `<p>${counts(l)}</p>${table(l)}` }));
+    .map(([f, l]) => ({ title: `${LEAD[f]} (${l.length})`, html: `<p>${counts(l)}${l.some((r) => r.mkind) ? ` · with a second extra: ${counts(l, 'mkind')}` : ''}</p>${table(l)}` }));
 }
 
 const CAST_NAME = { force: 'Force', area: 'Rings', place: 'Places', self: 'Selfs', conjure: 'Bursts' };
+const P3_CAST = { force: 'Force', area: 'Ring (Shift+RMB on you)', place: 'Place', self: 'Self', conjure: 'Weapon' };
 const tot = (cast) => all.filter((r) => r.cast === cast);
+const p3of = (form) => p3.filter((r) => r.form === form);
+const lesserRows = all.filter((r) => r.mkind === 'lesser');
+const lesserSum = lesserRows.reduce((n, r) => n + r.multi.length, 0);
+const byForm = (f, c) => lesserRows.filter((r) => r.form === f && (!c || r.cast === c)).map((r) => r.title).join(', ');
 const overview = {
   id: 'checklist', group: 'Checklist', topic: 'Overview', tab: 'overview', el: 'neutral', date: DATE, home: true,
-  title: 'Every combination, and what draws today',
-  lead: `Every spell with more than one element under rule set C (${sets.size} rune sets up to five runes, after cancels and Water + Cold making Ice), one row per spell: its cast, the element that leads and the one it is made of. Shield and Sigil are left for phase 3. Generated by tools/spell-fx-review/checklist.mjs from the atlas’s resolver, so nothing is missing from the list; the statuses are read off the thread and the 3D client’s code, and the ones marked “to check” need a look in the lab.`,
+  title: 'Every spell, and what draws today',
+  lead: `Every spell with more than one element under rule set C (${sets.size} rune sets up to five runes, after cancels and Water + Cold making Ice), one row per spell, and since 2026-12-05 every Shield and Sigil spell (phase 3, ${p3sets.size} rune sets). A row’s status covers it with one extra; the last column says whether a second extra (three or more elements) shows too. Generated by tools/spell-fx-review/checklist.mjs from the atlas’s resolver, so nothing is missing from the list; the statuses are read off the thread and the 3D client’s code.`,
   sections: [
-    { title: 'At a glance', html: `<table class="cl"><thead><tr><th>Cast</th><th>Spells</th><th>Draws today</th></tr></thead><tbody>${CASTS.map((c) => `<tr><td><strong>${CAST_NAME[c]}</strong></td><td>${tot(c).length}</td><td>${counts(tot(c))}</td></tr>`).join('')}</tbody></table>
-<p><small>${chip('kept')} built and kept on this page. ${chip('built')} built, not yet seen by you. ${chip('carried')} drawn as the carried element’s own cast, the carrier adds nothing. ${chip('other')} drawn as some other kept effect, which is wrong for it. ${chip('leader')} the leading element’s own cast, its extras invisible. ${chip('standin')} the flat stand-in. ${chip('check')} unclear from the code.</small></p>` },
-    { title: 'Gaps I found (outside the thread’s order)', html: `<ol>
-<li><strong>Life leading with others.</strong> The user, 2026-12-05: like the Healing spring, accent colours in the effect to say it also gives resistance. Drafted the same day: the Healing ring and palm carry extras, and the lent shapes draw in Life’s look (the Healing spray, the Life arc, the healing missile and shards, the Healing tremor).</li>
-<li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); Kept 2026-12-03: each element’s own Self at once; with Life in it, Heal alone (the sim makes it a heal, the others only ward you); Fire with Water stays Scald.</li>
-<li><strong>Bursts with extras.</strong> A burst keeps its leader’s look (the rules: the extras change what the hit does). Since 2026-12-05 the Stone, Ice and Shock bursts draw their own burst whatever they carry, the extras showing only on what they hit; the Arcane bursts carry the element’s own burst (combo-23). How the extras should show on the others is open.</li>
-<li><strong>Places borrowing the wrong effect.</strong> Fixed for the strikes, geysers and blasts (2026-12-03 and 12-04); left: the discharges carrying Fire or Cold as the plain Lightning discharge.</li>
-<li><strong>The lesser extra.</strong> With three elements, how the smaller extra shows is settled only for beams (the filaments rule). Missiles with a second extra (a Fireball with Arcane), the Shard stream with two extras, and every ring, Place and burst are untouched.</li>
-<li><strong>Steam through a carrier.</strong> The Steam quake rides Steam’s ring over Earth’s heave, and the Steam geyser and blast burst with Steam’s ring; the Steam nova draws as Steam’s own ring.</li>
-<li><strong>Not on this list:</strong> two statuses on one body at once (wet and shocked, burning and bruised), and Shield and Sigil with elements (phase 3).</li></ol>` },
-    { title: 'How the carrier shows', html: '<p>Decided 2026-12-04: spell by spell, not one rule for every ring and Place (“What makes sense is going to vary spell to spell”). Arcane caltrops: violet shards, a shockwave only on a stab. The Healing spring: the extras’ colours in a share of its blades, flowers and motes, larger with more extra runes.</p>' },
+    { title: 'At a glance', html: `<table class="cl"><thead><tr><th>Cast</th><th>Spells</th><th>Draws today (one extra)</th><th>With a second extra</th></tr></thead><tbody>${CASTS.map((c) => `<tr><td><strong>${CAST_NAME[c]}</strong></td><td>${tot(c).length}</td><td>${counts(tot(c))}</td><td>${c === 'self' ? '— (each Self stacks)' : counts(tot(c), 'mkind')}</td></tr>`).join('')}
+${['shield', 'sigil'].map((f) => `<tr><td><strong>${name(f)}</strong> (phase 3)</td><td>${p3of(f).length}</td><td>${counts(p3of(f))}</td><td>—</td></tr>`).join('')}</tbody></table>
+<p><small>${chip('kept')} built and kept on this page. ${chip('built')} built, not yet seen by you. ${chip('lesser')} the spell draws, but the second extra shows nowhere. ${chip('prop')} a 3D prop, its effects stand-ins. ${chip('leader')} the leading element’s own cast, its extras invisible. ${chip('standin')} the flat stand-in. ${chip('check')} unclear from the code.</small></p>` },
+    { title: 'What’s left, in order', html: `<ol>
+<li><strong>Round combo-26, waiting on you.</strong> The Ice ring, Ice burst, Stone burst and Shock burst carrying an extra (built 2026-12-05).</li>
+<li><strong>The second extra (${lesserRows.length} spells, ${lesserSum} rune sets).</strong> With three or more elements, only beams (the filaments rule) and Life (a share per extra) show every extra. Everything else draws the first extra and drops the rest: the Shard stream, missiles (${byForm('earth', 'force')}), quakes (${byForm('earth', 'area')}), novas (${byForm('arcane', 'area')}), geysers and blasts (${[byForm('earth', 'place'), byForm('arcane', 'place')].filter(Boolean).join(', ')}), the Ice ring and burst, and the Stone, Arcane and Shock bursts. Each is one look today (rockKey, placeExtra, stoneExtra, streamExtraOf, the sim’s single p.look on Ice’s hits), so this needs a rule per shape, as beams got one.</li>
+<li><strong>Caltrops with two or three extras.</strong> Each extra draws its own effect at once (Rain, fog, violet shards, crackles); never looked at together.</li>
+<li><strong>Phase 3: Shield (${p3of('shield').length} spells).</strong> Blink and the element blinks, the rings and arcs of barriers, coated fields, stone and ice, the drawn walls, the eight guards, the wards and stone armour. All run in the sim; all are flat stand-ins in 3D (standins.ts).</li>
+<li><strong>Phase 3: Sigil (${p3of('sigil').length} spells).</strong> The stored spell, turrets, rune motes, orbitals, the Lens, glyphs and line glyphs, the sculpting wand, the conjured weapons (3D props, stand-in blows), the auras and Bulldoze’s coats, the Double. All stand-ins but the weapon props.</li>
+<li><strong>Not on this list:</strong> two statuses on one body at once (wet and shocked, burning and bruised); after the three phases, enemy attacks, deaths and cast previews.</li></ol>` },
+    { title: 'Settled so far', html: `<p>Beams, arcs, missiles and the Shard stream with one extra; the Arcane novas, bursts and blasts, the quakes, geysers, discharges and strikes carrying an element; Caltrops with one extra; the Healing spring and every Life-led spell (combo-25); the mixed Selfs (each element’s own Self at once, kept 2026-12-03); Steam everywhere. How the carrier shows is decided spell by spell (2026-12-04: “What makes sense is going to vary spell to spell”).</p>` },
   ],
   general: 'Gaps you see, or anything to add or drop',
 };
@@ -136,10 +231,10 @@ const casts = CASTS.map((c) => ({
   id: `checklist-${c}`, group: 'Checklist', topic: CAST_NAME[c], tab: CAST_NAME[c].toLowerCase(), el: 'neutral', date: DATE,
   title: `${CAST_NAME[c]}: ${tot(c).length} spells`,
   lead: {
-    force: 'The Force casts: beams, arcs, missiles and the Shard stream are done; Life’s lent shapes are not.',
-    area: 'The rings: each carrier’s Area in the carried element’s material (novas, quakes, discharges), plus Ice and Life leading with extras.',
+    force: 'The Force casts: beams, arcs, missiles, the Shard stream and Life’s lent shapes are done with one extra. A second extra shows on beams and Life only.',
+    area: 'The rings: each carrier’s Area in the carried element’s material (novas, quakes, discharges), plus Ice and Life leading with extras. A second extra shows on Life only.',
     place: 'The Places: blasts, geysers and strikes in the carried element’s material, plus Caltrops and the Healing spring with extras.',
-    self: 'Self casts with more than one element: each element’s own Self at once (no carrier here). Pairs first, then the stacks of three and four.',
+    self: 'Self casts with more than one element: each element’s own Self at once (no carrier here), so three and four elements stack the same way. Pairs first, then the stacks.',
     conjure: 'The bursts (Shift+LMB): the leading element keeps its burst, the others add payload. No carried look here, so these read against each element’s card.',
   }[c],
   sections: c === 'self' ? selfSections() : sections(c),
@@ -148,18 +243,32 @@ const casts = CASTS.map((c) => ({
 function selfSections() {
   const list = tot('self');
   const pairs = list.filter((r) => r.els.size === 2), stacks = list.filter((r) => r.els.size > 2);
-  const t = (l) => table(l.map((r) => ({ ...r, title: r.title })));
+  const t = (l) => table(l, { multi: false });
   return [{ title: `Pairs (${pairs.length})`, html: `<p>${counts(pairs)}</p>${t(pairs)}` },
     { title: `Stacks of three or four (${stacks.length})`, html: `<p>${counts(stacks)}</p><details><summary>Show all ${stacks.length}</summary>${t(stacks)}</details>` }];
 }
+const p3pages = ['shield', 'sigil'].map((f) => ({
+  id: `checklist-${f}`, group: 'Checklist', topic: name(f), tab: f, el: 'neutral', date: DATE,
+  title: `${name(f)}: ${p3of(f).length} spells (phase 3)`,
+  lead: f === 'shield'
+    ? 'Shield takes the form of every spell it is in and is never a payload: a barrier, a wall, a guard or a ward, coated by the other elements. Phase 3 of the thread; nothing here has its own 3D effect yet.'
+    : 'Sigil makes devices and shapes your own magic: turrets, orbitals, glyphs, auras, the Double and the conjured weapons, picked by its leading other element. Phase 3 of the thread; only the weapons have 3D props.',
+  sections: ['force', 'area', 'place', 'conjure', 'self'].map((c) => [c, p3of(f).filter((r) => r.cast === c)]).filter(([, l]) => l.length)
+    .map(([c, l]) => ({ title: `${P3_CAST[c]} (${l.length})`, html: `<p>${counts(l)}</p>${table(l, { multi: false })}` })),
+  general: `Gaps or notes on ${name(f)}`,
+}));
 
-const out = [overview, ...casts];
+const out = [overview, ...casts, ...p3pages];
 writeFileSync(join(here, 'checklist.js'), `// Generated by checklist.mjs from tools/spell-atlas/rules-c.js: don't edit by hand.\nwindow.CHECKLIST = ${JSON.stringify(out, null, 1)};\n`);
 
 if (process.argv.includes('--print')) {
-  console.log('queues', sets.size, 'rows', all.length);
+  console.log('queues', sets.size, 'rows', all.length, 'phase 3 queues', p3sets.size, 'rows', p3.length);
   for (const c of CASTS) {
     console.log(`\n== ${c} ${tot(c).length}`);
-    for (const r of tot(c)) console.log(`${r.kind.padEnd(8)} ${r.title.padEnd(32)} ${runes(r.example).padEnd(28)} extras: ${[...r.extras].join(' | ') || '-'}`);
+    for (const r of tot(c)) console.log(`${r.kind.padEnd(8)} ${(r.mkind || '').padEnd(8)} ${r.title.padEnd(32)} ${runes(r.example).padEnd(28)} 2nd: ${r.multi.join(' | ') || '-'}`);
+  }
+  for (const f of ['shield', 'sigil']) {
+    console.log(`\n== ${f} ${p3of(f).length}`);
+    for (const r of p3of(f)) console.log(`${r.kind.padEnd(8)} ${r.cast.padEnd(8)} ${r.title.padEnd(34)} ${runes(r.example).padEnd(28)} els: ${[...r.extras].join(' | ') || '-'}`);
   }
 }

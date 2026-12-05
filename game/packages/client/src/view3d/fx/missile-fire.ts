@@ -28,9 +28,9 @@ import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
+import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { HASH, NOISE, RAMPS } from './glsl';
-import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
 const K = knobUniforms('3d.missile.fire', {
@@ -47,16 +47,6 @@ const G = 9.8;
 const MAX_VOL = 8;
 
 // ---- mode 0: the gas volume ------------------------------------------------------------------------------------------
-
-const VOL_VERT = /* glsl */ `
-uniform vec3 uP, uDir, uSide, uLo, uHi;
-out vec3 vWorld;
-void main() {
-  vec3 l = mix(uLo, uHi, position * 0.5 + 0.5);
-  vec3 wp = uP + uDir * l.x + vec3(0.0, l.y, 0.0) + uSide * l.z;
-  vWorld = wp;
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
 
 const STEPS = 40;
 
@@ -234,20 +224,13 @@ class GasBall {
   readonly mesh: THREE.Mesh;
   readonly u = {
     ...FX_U,
-    uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uSide: { value: new THREE.Vector3(0, 0, 1) },
-    uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
+    ...volFrame(),
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorY: { value: 0 }, uWash: { value: 1 }, uSalt: { value: 0 }, uFlown: { value: 0 }, uSmokeK: { value: 1 },
     uSpl: { value: 0 }, uR1: { value: 0.5 }, uR3: { value: 0 }, uHS: { value: new THREE.Vector3(1, 1, 1) },
     uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() }, uSeed: { value: 0 },
   };
-  constructor() {
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VOL_VERT, fragmentShader: VOL_FRAG, side: THREE.BackSide }));
-    m.depthTest = false;
-    this.mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false;
-    this.mesh.name = 'missile.fire.gas';
-  }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.fire.gas'); }
+  dispose(): void { disposeMesh(this.mesh); }
 }
 
 // ---- the pieces (modes 1 and 2, and every mode's embers; the floor scorch kind is unused) ----------------------------------------------------
@@ -257,7 +240,6 @@ const P = { glow: 0, strand: 1, sheet: 2, smoke: 3, crust: 4, scorch: 5, spark: 
 const LAYERS = 6;
 const L_FLOOR = 0, L_SMOKE = 1, L_FLAME = 2, L_CORE = 3, L_GLOW = 4, L_SPARK = 5;
 const CAP = 1500;
-const FLOATS = 14;
 
 const PVERT = /* glsl */ `
 in vec3 aA, aB; in vec2 aC; in vec4 aW, aX;
@@ -361,64 +343,20 @@ void main() {
   fxColor = c * clamp((scene + vViewZ) / 0.25, 0.0, 1.0);
 }`;
 
-class Pieces {
-  readonly mesh: THREE.Mesh;
+class Pieces extends SegBatch {
   readonly u: { uT: THREE.IUniform<number> };
-  private a = new Float32Array(CAP * LAYERS * 4 * 3); private b = new Float32Array(CAP * LAYERS * 4 * 3);
-  private w = new Float32Array(CAP * LAYERS * 4 * 4); private x = new Float32Array(CAP * LAYERS * 4 * 4);
-  private lay = Array.from({ length: LAYERS }, () => new Float32Array(CAP * FLOATS));
-  private cnt = new Array<number>(LAYERS).fill(0);
   constructor() {
-    const N = CAP * LAYERS, g = new THREE.BufferGeometry(), c = new Float32Array(N * 4 * 2), idx = new Uint32Array(N * 6);
-    for (let i = 0; i < N; i++) {
-      c.set([0, -1, 1, -1, 1, 1, 0, 1], i * 8);
-      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 4 * 3), 3));
-    g.setAttribute('aA', new THREE.BufferAttribute(this.a, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aB', new THREE.BufferAttribute(this.b, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aC', new THREE.BufferAttribute(c, 2));
-    g.setAttribute('aW', new THREE.BufferAttribute(this.w, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aX', new THREE.BufferAttribute(this.x, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.u = { uT: { value: 0 } };
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...this.u, uSeed: { value: 0 }, uBurn: { value: FIRE_TEX.burn }, uSmoke: { value: FIRE_TEX.smokeburn } }, vertexShader: PVERT, fragmentShader: PFRAG, side: THREE.DoubleSide }));
-    this.mesh = new THREE.Mesh(g, m);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 6;
-    this.mesh.name = 'missile.fire';
+    const u = { uT: { value: 0 } };
+    super({ vert: PVERT, frag: PFRAG, uniforms: { ...FX_U, ...u, uSeed: { value: 0 }, uBurn: { value: FIRE_TEX.burn }, uSmoke: { value: FIRE_TEX.smokeburn } }, cap: CAP, layers: LAYERS, renderOrder: 6, name: 'missile.fire' });
+    this.u = u;
   }
-  begin(): void { this.cnt.fill(0); }
+  begin(): void { this.clear(); }
   /** One piece: p to q (a dot if they meet), `half` its half-width, `k` its strength. */
   seg(layer: number, p: V3, q: V3, half: number, k: number, seed: number, kind: number, age: number, heat: number, ex: number): void {
-    const n = this.cnt[layer];
-    if (n >= CAP || k <= 0.003 || half <= 0) return;
-    this.lay[layer].set([p[0], p[1], p[2], q[0], q[1], q[2], half, k, 0, seed % 1000, kind, age, heat, ex], n * FLOATS);
-    this.cnt[layer] = n + 1;
+    this.put(layer, p, q, half, k, 0, seed, kind, age, heat, ex);
   }
-  end(): void {
-    let o = 0;
-    for (let l = 0; l < LAYERS; l++) {
-      const src = this.lay[l];
-      for (let i = 0; i < this.cnt[l]; i++, o++) {
-        const f = i * FLOATS;
-        for (let v = 0; v < 4; v++) {
-          const j = o * 4 + v;
-          this.a.set(src.subarray(f, f + 3), j * 3); this.b.set(src.subarray(f + 3, f + 6), j * 3);
-          this.w.set(src.subarray(f + 6, f + 10), j * 4); this.x.set(src.subarray(f + 10, f + 14), j * 4);
-        }
-      }
-    }
-    const g = this.mesh.geometry;
-    for (const k of ['aA', 'aB', 'aW', 'aX']) g.attributes[k].needsUpdate = true;
-    g.setDrawRange(0, o * 6);
-    this.mesh.visible = o > 0;
-  }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
-const smooth = (e0: number, e1: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-const add = (p: V3, d: V3, s: number): V3 => [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
 
 /** A ball's frame and timing at one moment. */
 interface Ball {

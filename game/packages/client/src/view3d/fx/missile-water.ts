@@ -42,6 +42,7 @@ import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
+import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
 import { HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
@@ -74,8 +75,6 @@ const vec3 W_FOAM = vec3(1.25, 1.36, 1.4), W_SILT = vec3(0.55, 0.32, 0.08), W_MU
 
 /** How far the sim's outer ring reaches from the break in direction th off the flight line (centred 0.3 of it on). */
 const farR = (r3: number, th: number): number => 0.3 * r3 * Math.cos(th) + Math.sqrt(Math.max(0, r3 * r3 * (1 - 0.09 * Math.sin(th) ** 2)));
-const smooth = (e0: number, e1: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-const add = (p: V3, d: V3, s: number): V3 => [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
 
 // ---- the ball (modes 1 and 2, and every charge) ----------------------------------------------------------------------
 
@@ -169,16 +168,6 @@ function ballMesh(cap: number, name: string): { mesh: THREE.InstancedMesh; w: Fl
 const NB = 48;
 const STEPS = 56;
 
-const VOL_VERT = /* glsl */ `
-uniform vec3 uP, uDir, uSide, uLo, uHi;
-out vec3 vWorld;
-void main() {
-  vec3 l = mix(uLo, uHi, position * 0.5 + 0.5);
-  vec3 wp = uP + uDir * l.x + vec3(0.0, l.y, 0.0) + uSide * l.z;
-  vWorld = wp;
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
-
 const VOL_FRAG = /* glsl */ `
 #include <packing>
 ${HASH}
@@ -257,25 +246,18 @@ class LiquidVol {
   readonly mesh: THREE.Mesh;
   readonly u = {
     ...FX_U,
-    uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uSide: { value: new THREE.Vector3(0, 0, 1) },
-    uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
+    ...volFrame(),
     uB: { value: Array.from({ length: NB }, () => new THREE.Vector4()) }, uS: { value: Array.from({ length: NB }, () => new THREE.Vector4()) },
     uNB: { value: 0 }, uK: { value: 0.2 }, uFloorL: { value: -1 }, uClock: { value: 0 }, uSalt: { value: 0 }, uSeed: { value: 0 },
   };
   n = 0;
-  constructor() {
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VOL_VERT, fragmentShader: VOL_FRAG, side: THREE.BackSide }));
-    m.depthTest = false;
-    this.mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.visible = false;
-    this.mesh.name = 'missile.water.liquid';
-  }
+  constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.water.liquid', 4); }
   /** A blob at l (the frame: along, up, across), radius rad, stretched by st, its foam f. */
   blob(l: V3, rad: number, st: V3, f: number): void {
     if (this.n >= NB || rad <= 0.005) return;
     this.u.uB.value[this.n].set(l[0], l[1], l[2], rad); this.u.uS.value[this.n].set(st[0], st[1], st[2], f); this.n++;
   }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  dispose(): void { disposeMesh(this.mesh); }
 }
 
 // ---- mode 2: sheets of water ------------------------------------------------------------------------------------------
@@ -379,14 +361,13 @@ class Sheets {
     g.setDrawRange(0, this.n * (NR - 1) * (NC - 1) * 6);
     this.mesh.visible = this.n > 0;
   }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  dispose(): void { disposeMesh(this.mesh); }
 }
 
 // ---- pieces: beads, streamers, foam and silt (every mode) -------------------------------------------------------------
 
 const P = { bead: 0, streamer: 1, foam: 2, silt: 3, drop: 4, splat: 5 } as const;
 const CAP = 1400;
-const FLOATS = 14;
 
 const PVERT = /* glsl */ `
 in vec3 aA, aB; in vec2 aC; in vec4 aW, aX;
@@ -496,51 +477,13 @@ void main() {
   fxColor = c * clamp((scene + vViewZ) / 0.2, 0.0, 1.0);
 }`;
 
-class Pieces {
-  readonly mesh: THREE.Mesh;
-  private a = new Float32Array(CAP * 4 * 3); private b = new Float32Array(CAP * 4 * 3);
-  private w = new Float32Array(CAP * 4 * 4); private x = new Float32Array(CAP * 4 * 4);
-  private buf = new Float32Array(CAP * FLOATS);
-  private n = 0;
-  constructor() {
-    const g = new THREE.BufferGeometry(), c = new Float32Array(CAP * 4 * 2), idx = new Uint32Array(CAP * 6);
-    for (let i = 0; i < CAP; i++) {
-      c.set([0, -1, 1, -1, 1, 1, 0, 1], i * 8);
-      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CAP * 4 * 3), 3));
-    g.setAttribute('aA', new THREE.BufferAttribute(this.a, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aB', new THREE.BufferAttribute(this.b, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aC', new THREE.BufferAttribute(c, 2));
-    g.setAttribute('aW', new THREE.BufferAttribute(this.w, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aX', new THREE.BufferAttribute(this.x, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...FX_U, uSeed: { value: 0 } }, vertexShader: PVERT, fragmentShader: PFRAG, side: THREE.DoubleSide }));
-    this.mesh = new THREE.Mesh(g, m);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.name = 'missile.water.drops';
-  }
-  begin(): void { this.n = 0; }
+class Pieces extends SegBatch {
+  constructor() { super({ vert: PVERT, frag: PFRAG, uniforms: { ...FX_U, uSeed: { value: 0 } }, cap: CAP, renderOrder: 6, name: 'missile.water.drops', minHalf: 0.004 }); }
+  begin(): void { this.clear(); }
   /** One piece from p (its head) to q (its tail; a dot if they meet), `half` its half-width, `k` its strength. */
   seg(p: V3, q: V3, half: number, k: number, seed: number, kind: number, age: number): void {
-    if (this.n >= CAP || k <= 0.003 || half <= 0.004) return;
-    this.buf.set([p[0], p[1], p[2], q[0], q[1], q[2], half, k, 0, seed % 1000, kind, age, 0, 0], this.n * FLOATS);
-    this.n++;
+    this.put(0, p, q, half, k, 0, seed, kind, age, 0, 0);
   }
-  end(): void {
-    for (let i = 0; i < this.n; i++) {
-      const f = i * FLOATS;
-      for (let v = 0; v < 4; v++) {
-        const j = i * 4 + v;
-        this.a.set(this.buf.subarray(f, f + 3), j * 3); this.b.set(this.buf.subarray(f + 3, f + 6), j * 3);
-        this.w.set(this.buf.subarray(f + 6, f + 10), j * 4); this.x.set(this.buf.subarray(f + 10, f + 14), j * 4);
-      }
-    }
-    const g = this.mesh.geometry;
-    for (const k of ['aA', 'aB', 'aW', 'aX']) g.attributes[k].needsUpdate = true;
-    g.setDrawRange(0, this.n * 6);
-    this.mesh.visible = this.n > 0;
-  }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
 // ---- the wet patch (every mode) ---------------------------------------------------------------------------------------

@@ -715,17 +715,36 @@ const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0x2f3550, roughness: 0.6
 /** u a ridge or hip cap laps down each slope. */
 const CAP = 0.32;
 /** A building's roof from the compiler's mesh (a grey box), with a wall under every edge that stands above the eaves (a gable). */
+/** The scene's building parts (their roof floors: id, eaves height m, outlines in u), for a roof to know where it runs into a taller part. Set by buildKit. */
+let PARTS: { id: string; h: number; polys: number[][][][] }[] = [];
+const inOutline = (ring: number[][], x: number, y: number) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if ((ring[i][1] > y) !== (ring[j][1] > y) && x < (ring[j][0] - ring[i][0]) * (y - ring[i][1]) / (ring[j][1] - ring[i][1]) + ring[i][0]) inside = !inside;
+  return inside;
+};
 function roofMesh(it: Inst, glass = false): THREE.Group | null {
   const v = it.verts, t = it.tris;
   if (!v || !t) return null;
   const g = new THREE.Group(), P = (n: number) => [v[n * 3], yOf(it.h + v[n * 3 + 2]), v[n * 3 + 1]];
   const pos: number[] = [], uv: number[] = [], once = new Map<string, [number, number]>(), third = new Map<string, number>();
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), n = new THREE.Vector3(), tu = new THREE.Vector3(), tv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  // the roof's slopes, biggest triangles first: a sliver where a wall cuts the roof has a noisy tilt of its own, and lays its slates by its slope's
+  const tilts: { n: THREE.Vector3; a: number }[] = [];
+  for (let k = 0; k < t.length; k += 3) {
+    va.fromArray(P(t[k])); vb.fromArray(P(t[k + 1])); vc.fromArray(P(t[k + 2]));
+    const c = new THREE.Vector3().subVectors(vb, va).cross(tv.subVectors(vc, va)), a = c.length();
+    if (a > 1e-9) tilts.push({ n: c.y < 0 ? c.divideScalar(-a) : c.divideScalar(a), a });
+  }
+  tilts.sort((p, q) => q.a - p.a);
+  const slopes: THREE.Vector3[] = [];
+  for (const { n: m, a } of tilts) { if (a < 0.5 || slopes.length >= 48) break; if (!slopes.some(s => s.dot(m) > 0.999)) slopes.push(m); }
   for (let k = 0; k < t.length; k += 3) {
     pos.push(...P(t[k]), ...P(t[k + 1]), ...P(t[k + 2]));
     // slates run in level courses up each slope: u along the slope's level line, v up the slope
     va.fromArray(P(t[k])); vb.fromArray(P(t[k + 1])); vc.fromArray(P(t[k + 2]));
     n.subVectors(vb, va).cross(tv.subVectors(vc, va)).normalize(); if (n.y < 0) n.negate();
+    let best = 0.94; const own = n.clone();
+    for (const s of slopes) { const d = s.dot(own); if (d > best) { best = d; n.copy(s); } }
     tu.crossVectors(UP, n); if (tu.lengthSq() < 1e-6) tu.set(1, 0, 0); tu.normalize(); tv.crossVectors(n, tu);
     for (const p of [va, vb, vc]) uv.push(p.dot(tu) / SLATE_U, p.dot(tv) / SLATE_U);
     for (const [a, b] of [[t[k], t[k + 1]], [t[k + 1], t[k + 2]], [t[k + 2], t[k]]]) {
@@ -777,6 +796,8 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
       if (l < 1e-6 || n.y < 0.05) continue;
       if (Math.abs(A[1] - B[1]) < 0.02 && C[1] < A[1] - 0.05) continue;   // a slope's top edge: it ends against a wall
       ox /= l; oz /= l; if (ox * (C[0] - A[0]) + oz * (C[2] - A[2]) > 0) { ox = -ox; oz = -oz; }
+      const mx = (A[0] + B[0]) / 2 + ox * 0.9, mz = (A[2] + B[2]) / 2 + oz * 0.9, src = (it as Inst & { src?: string }).src;
+      if (PARTS.some(f => f.id !== src && f.h >= it.h && f.polys.some(([outer]) => inOutline(outer, mx, mz)))) continue;   // it runs into a part as tall or taller: no overhang into its wall
       const o = [ox * OVERHANG, -(n.x * ox + n.z * oz) * OVERHANG / n.y, oz * OVERHANG], A2 = add(A, o), B2 = add(B, o);
       quad([A, B, B2, A2]); board(A2, B2);
       for (const i of [a, b]) outs.set(i, [...(outs.get(i) ?? []), [...o, n.x, n.y, n.z]]);
@@ -912,7 +933,7 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
   const cut = Math.max(low, clear ?? -Infinity);
   if (fl < cut - 0.1) {                                    // starts below the wall's foot or behind a lower part: only what shows above it
     const vis = top - cut;
-    if (cut > Math.max(fl, low) + 0.05) box(g, STONE_MAT, 0, L, yOf(Math.max(fl, low)), yOf(cut), -0.6, 0);   // the wall behind the lower part's roof, where its slope leaves it bare
+    if (cut > Math.max(fl, low) + 0.05) box(g, STONE_MAT, 0, L, yOf(Math.max(fl, low)), yOf(Math.min(cut, top)), -0.6, 0);   // the wall behind the lower part's roof, where its slope leaves it bare
     return vis >= 0.8 && madeStorey(g, L, [w, i, 0, 'window'], vis < 2.8 ? 'blank' : kind === 'tall' && vis >= 6 ? 'tall' : 'room', cut, top, 1, false, false, undefined, cut);
   }
   const ht = top - fl, tall = kind === 'tall' && ht >= 6 && ht <= 15;
@@ -1629,6 +1650,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
 
 /** The floors and pieces of a compiled scene, as one group. */
 export function buildKit(data: KitData): THREE.Group {
+  PARTS = (data.floors as unknown as { id: string; h: number; mat: string; polys: number[][][][] }[]).filter(f => f.mat === 'roof');
   const root = new THREE.Group();
   JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side' || it.open != null || it.base != null || hollowWall(it)) && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);   // (an open gate arch too)

@@ -192,6 +192,14 @@ def run(g):
     for o in [o for o in bpy.data.objects if o.name.startswith('whip lash')]:
         bpy.data.objects.remove(o, do_unlink=True)
 
+    # welded first: Meshy's glTF comes split at every UV seam, and decimating split islands pulls each border in on its
+    # own, tearing holes between them (why: code/2026-12-05-weld-before-decimate). UVs and normals are per corner, so
+    # welding keeps them; the seams' weights already match.
+    import bmesh
+    for m in meshes:
+        bm = bmesh.new(); bm.from_mesh(m.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bm.to_mesh(m.data); bm.free()
     # thinned for 32 px: the shape survives at a fraction of Meshy's triangles, and skinning keeps its vertex groups
     total = sum(sum(len(p.vertices) - 2 for p in m.data.polygons) for m in meshes)
     ratio = min(1.0, tris_goal / max(1, total))

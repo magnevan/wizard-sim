@@ -5,6 +5,7 @@ Each tool's README holds what it is and where its feedback lives (artifact db co
 - `tools/segments/`: Campaign segments, one working document per campaign segment (the opening is `01-opening/`). README.
 - `tools/port-3d-review/`: The Court in 3D, step 0 of the port to 3D (camera, bodies, fire, walk grid), published at https://claude.ai/artifact/3dWPYc5ZxZqgrYfpksnegu. README.
 - `tools/spell-fx-review/`: Spell Effects Review, the 3D spell effects, one round per page, published at https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT. README.
+- `tools/vfx-loop/`: VFX loop, the prompts (brief, judge, critic, advisor) for agents iterating a spell effect. README.
 - `tools/magicka-study/`: Magicka study, sheets read from the installed Magicka 1 effect files. README.
 - `tools/place-review/`: Place review template v2, one page every place review publishes with its own `place.json` and `img/`; follow the loop in its README. README.
 - `tools/infirmary-review/`: The Infirmary on the Kit, published at https://claude.ai/artifact/9xpg4f5Ye54kgLyGKrMEvA from `tools/place-review/`. README.

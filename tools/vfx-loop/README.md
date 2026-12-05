@@ -4,7 +4,7 @@ The prompts for the agents that iterate a spell effect before the user sees it. 
 
 **Keep briefs short.** Give an agent what the user wants, what already works, and what was rejected. Then let it work as an artist. A long list of rules dilutes the user's own words, and an agent follows rules to the letter even where they don't fit. Add a line to a brief only when this effect needs it.
 
-**Who does what.** The builder is one agent per effect. The judge is a fresh agent for every call, and it never sees earlier verdicts. The critic suggests changes. The advisor is called once, at a stall. Claude does the builder, critic and per-round judge. Codex gives the outside view: the judge of the first three candidates, the advisor, and the final check before the user. When either model is out of quota, the other stands in; note that in the record.
+**Who does what.** The builder is one agent per effect. The judge is a fresh agent for every call, and it never sees earlier verdicts. The critic suggests changes. The advisor is called once, at a stall. Claude does the builder, critic and per-round judge. The advisor is a Claude subagent on Fable (`model: "fable"`), the strongest model for a new approach. Codex gives the outside view, on a cheap model, because its credits are limited: the judge of the first three candidates and the final check before the user. When either model is out of quota, the other stands in; note that in the record.
 
 **Calling Codex:**
 
@@ -12,7 +12,7 @@ The prompts for the agents that iterate a spell effect before the user sees it. 
 tools/vfx-loop/codex.sh [-m model] [-e effort] <prompt.txt> <answer.md> [images...]
 ```
 
-It runs read-only from the repo root, so a prompt can name code paths for Codex to read. It adds the "text only, don't edit" line itself, writes the answer to `<answer.md>` with a log beside it, and stops after 15 minutes. It exits 3 when Codex is out of quota: use a fresh Claude subagent instead. Codex credits are limited, so the default is the cheaper `gpt-6.1-terra` at medium effort ("efficient... excels at visual understanding"): judging is easier than inventing. Only the advisor, called once at a stall to propose a new approach, uses the most capable model: `-m gpt-6.2-astra -e high`. Models are listed in `~/.codex/models_cache.json`. A short test answer took 15 s. Claude judges need no script: give a fresh subagent the judge prompt and the frame paths.
+It runs read-only from the repo root, so a prompt can name code paths for Codex to read. It adds the "text only, don't edit" line itself, writes the answer to `<answer.md>` with a log beside it, and stops after 15 minutes. It exits 3 when Codex is out of quota: use a fresh Claude subagent instead. Codex credits are limited, so the default is the cheaper `gpt-6.1-terra` at medium effort ("efficient... excels at visual understanding"): judging is easier than inventing. Pass `-m` and `-e` to try another model or effort. Models are listed in `~/.codex/models_cache.json`. A short test answer took 15 s. Claude judges need no script: give a fresh subagent the judge prompt and the frame paths.
 
 **The evidence** a judge gets comes from `fx-sheet` (`game/CLAUDE.md`): `--pack` for the game view, the close view and a clip; `--clip` or several `t=` moments 1/30 s apart for a motion strip.
 
@@ -58,7 +58,7 @@ Compare consecutive frames before saying something doesn't move. If you can't te
 As an expert real-time VFX artist, read the judge's verdict, look at the frames and read the code (<paths>). Name up to three changes, ranked, that would bring this closest to what the user wants. Structural changes are welcome. For each, say what to change in the code and what it fixes on screen. Don't grade it.
 ```
 
-## The advisor (once, at a stall)
+## The advisor (once, at a stall; a Fable subagent)
 
 ```text
 As an expert real-time VFX artist: this effect has stalled. Its biggest problem has come back: <the judge's words>. Tried so far: <each approach and its verdict>. Propose ONE different approach, not tweaks: how you would build it (layers, silhouette, motion and timing, colours on the pale floor) and its main risks.

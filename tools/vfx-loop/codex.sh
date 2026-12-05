@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ask Codex for a text answer about images: a VFX judge, critic or advisor call.
+# Ask Codex for a text answer about images: a VFX judge call.
 #
 # usage: tools/vfx-loop/codex.sh [-m model] [-e effort] <prompt.txt> <answer.md> [images...]
 #
@@ -8,7 +8,7 @@
 # Exit 0 on an answer, 3 when Codex is out of quota (use a fresh Claude subagent instead),
 # anything else on a failure (see the log). Gives up after 15 minutes.
 set -u
-# The default suits judging (cheap, good with pictures); the advisor passes -m gpt-6.2-astra -e high.
+# Codex credits are limited: the default is cheap and good with pictures.
 model="gpt-6.1-terra"; effort="medium"
 while [ "${1:-}" = "-m" ] || [ "${1:-}" = "-e" ]; do
   if [ "$1" = "-m" ]; then model="$2"; else effort="$2"; fi; shift 2

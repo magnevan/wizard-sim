@@ -360,6 +360,14 @@ const floorMat = (mat: string): THREE.Material => TEX[mat] ?? FLOOR[mat] ?? MAT.
 function box(g: THREE.Group, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
   if (x1 - x0 <= 1e-4 || y1 - y0 <= 1e-4 || z1 - z0 <= 1e-4) return;
   const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
+  if (m === STONE_MAT) {                                   // dressed stone in level courses at one scale, whatever the box's size
+    if (!STONE_MAT.map) {
+      const url = urlOf('textures/honey.png', texUrls);
+      if (url) { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; STONE_MAT.map = t; STONE_MAT.color.set(STONE_TINT); STONE_MAT.needsUpdate = true; }
+    }
+    const uv = b.geometry.attributes.uv, dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, dims = [[dz, dy], [dz, dy], [dx, dz], [dx, dz], [dx, dy], [dx, dy]];
+    for (let f = 0; f < 6; f++) for (let k = f * 4; k < f * 4 + 4; k++) uv.setXY(k, (uv.getX(k) * dims[f][0] + x0) / HONEY_U, (uv.getY(k) * dims[f][1] + (f === 2 || f === 3 ? 0 : y0)) / HONEY_U);
+  }
   b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   b.castShadow = b.receiveShadow = true;
   g.add(b);
@@ -702,7 +710,9 @@ function buildingTex(name: string, plain: THREE.Material): THREE.Material {
   const url = carded() ? urlOf(`textures/${name}.png`, texUrls) : undefined;
   if (!url) return plain;
   const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  return (BUILDING_TEX[name] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side: THREE.DoubleSide }));
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: name === 'skylight' ? 0.35 : 0.88, side: THREE.DoubleSide });
+  if (name === 'skylight') { m.emissiveMap = t; m.emissive.set(0xffffff); m.emissiveIntensity = 0.55; }   // lit from the workshop below
+  return (BUILDING_TEX[name] = m);
 }
 /** u a roof's edge board hangs below the slates, so the roof reads as a thick thing with an edge. */
 const FASCIA = 0.28;
@@ -836,7 +846,7 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
   }
-  for (const [list, m] of [[pos, glass ? GLASS_MAT : buildingTex('slate', ROOF_MAT)], [skirt, buildingTex('honey', kitStone(GABLE_MAT))]] as const) {
+  for (const [list, m] of [[pos, glass ? buildingTex('skylight', GLASS_MAT) : buildingTex('slate', ROOF_MAT)], [skirt, buildingTex('honey', kitStone(GABLE_MAT))]] as const) {
     if (!list.length) continue;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); geo.computeVertexNormals();
@@ -902,7 +912,7 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
 }
 
 /** u each bay card is wide (tools/kit/bay_cards.py cuts them from the piece pictures); a card is one 4 m storey high, `tall` 8 m. */
-const CARD_W: Record<string, number> = { window: 4, lancet: 4, door: 4, arcade: 4, gate: 6, plain: 2, tall: 4 };
+const CARD_W: Record<string, number> = { window: 4, lancet: 4, gallery: 4, door: 4, arcade: 4, gate: 6, plain: 2, tall: 4 };
 const CARD_MAT: Record<string, THREE.Material | null> = {};
 const CARD_GEO = new THREE.PlaneGeometry(1, 1);
 /** Multiplied into every stone picture: the piece pictures are a yellower honey than the concept paintings' pink-honey. */
@@ -915,10 +925,29 @@ function cardMat(name: string): THREE.Material | null {
   if (!url) return (CARD_MAT[name] = null);
   const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (name === 'plain-body') t.repeat.set(1, 0.88);
-  const m = new THREE.MeshStandardMaterial({ map: t, color: STONE_TINT, roughness: 0.9, alphaTest: name === 'arcade' ? 0.5 : 0 });
+  const m = new THREE.MeshStandardMaterial({ map: t, color: STONE_TINT, roughness: 0.9, alphaTest: name === 'arcade' || name === 'gallery' ? 0.5 : 0 });
   const glow = urlOf(`textures/bay-${name}-glow.png`, texUrls);   // lamplight behind the glass
   if (glow) { const e = new THREE.TextureLoader().load(glow); e.colorSpace = THREE.SRGBColorSpace; m.emissiveMap = e; m.emissive.set(0xffffff); m.emissiveIntensity = 0.9; }
   return (CARD_MAT[name] = m);
+}
+/** u a glazed gallery's lit room stands back behind its glass: the parallax that makes the glass read as glass. */
+const GALLERY_DEEP = 1.6;
+const BACKDROP: Record<string, THREE.Material | null> = {};
+/** A wall seen through an opening, set back for parallax (content/generated/textures/<name>.png, 3:2, tiling sideways): unlit, as painted. Without the picture, `plain`. */
+function backdrop(name: string, plain: number | null): THREE.Material | null {
+  if (name in BACKDROP) return BACKDROP[name];
+  const url = urlOf(`textures/${name}.png`, texUrls);
+  if (!url) return (BACKDROP[name] = plain == null ? null : new THREE.MeshBasicMaterial({ color: plain }));
+  const t = new THREE.TextureLoader().load(url); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (BACKDROP[name] = new THREE.MeshBasicMaterial({ map: t }));
+}
+let BACK_U = 0;
+/** Lays a backdrop W wide and H high at depth z, its picture at its own 3:2: each bay carries on where the last one built left off, so a run of bays shows the wall going by, not one door per arch. */
+function backWall(g: THREE.Group, m: THREE.Material, W: number, y: number, H: number, z: number) {
+  const geo = new THREE.PlaneGeometry(W, H), uv = geo.attributes.uv, span = W / (H * 1.5);
+  for (let q = 0; q < uv.count; q++) uv.setX(q, BACK_U + uv.getX(q) * span);
+  BACK_U += span;
+  const o = new THREE.Mesh(geo, m); o.position.set(W / 2, y + H / 2, z); g.add(o);
 }
 /** Whether the bay cards are there: buildings then wear them, and their code-drawn trim (pilasters, string courses) stays off. */
 const carded = () => !!cardMat('plain');
@@ -955,12 +984,23 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
     card(name, side, mw); return true;
   };
   const blank = () => { body(); plain(0, L); return true; };
+  if (kind === 'gallery' && cardMat('gallery')) {          // a glazed gallery: the frame's card with its panes cut out, and a lit room set back behind them
+    box(g, STONE_MAT, 0, L, y, y + H * 0.22, -0.6, 0); box(g, STONE_MAT, 0, L, y + H * 0.9, y + H, -0.6, 0);
+    box(g, TUNNEL_MAT, 0, L, y, y + 0.05, -GALLERY_DEEP, 0); box(g, TUNNEL_MAT, 0, L, y + H - 0.05, y + H, -GALLERY_DEEP, 0);
+    if (i !== 0) return true;
+    const n = Math.max(1, Math.round(W / CARD_W.gallery));
+    for (let j = 0; j < n; j++) card('gallery', W * j / n, W / n);
+    backWall(g, backdrop('gallery-room', 0xd9903c)!, W, y, H, -GALLERY_DEEP);
+    return true;
+  }
   if (w === 1 || (k === 0 && ground === 'plain')) return blank();
   if (k === 0 && hollow) {
     if (kind !== 'arcade' || ground === 'gate' || !cardMat('arcade')) return false;
     const crown = yOf(top - 0.6);
     box(g, TUNNEL_MAT, 0, L, y - 0.3, y + 0.02, -2.4, 0); box(g, TUNNEL_MAT, 0, L, y, crown, -2.5, -2.4); box(g, TUNNEL_MAT, 0, L, crown, crown + 0.15, -2.4, -0.6);
     if (i === 0) {                                         // the card, and stone behind its piers and its head so they have depth
+      const back = backdrop('arcade-back', null);          // the walk's back wall: a door, a lantern, a bench
+      if (back) backWall(g, back, W, y, crown - y, -2.38);
       card('arcade', 0, W);
       box(g, STONE_MAT, 0, W * 0.17, y, y + H * 0.62, -0.6, 0.02); box(g, STONE_MAT, W * 0.83, W, y, y + H * 0.62, -0.6, 0.02); box(g, STONE_MAT, 0, W, y + H * 0.84, y + H, -0.6, 0.02);
     }

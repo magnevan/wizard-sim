@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as tex-skylight.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Paint the long glass roof light that runs along its main roof as a texture.
+
+A square, seamless tiling texture of a glazed roof light seen straight on, flat, with no perspective: a grid of four columns and four rows of upright rectangular glass panes held in slim dark oak glazing bars with a thin brass cap along each bar. The glass is clear and lit warmly from the workshop below: a soft amber glow, brighter towards the middle of each pane, with a faint cool sky reflection across one corner. Stylised 3D game look, the same oak, brass and warm light as the attached painting. Evenly lit, every pane alike enough that no single one shows as a repeat, and the bars meeting exactly across the left-right and top-bottom edges so the texture tiles. No slates, no stone, no text.

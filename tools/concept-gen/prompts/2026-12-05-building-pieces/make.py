@@ -27,6 +27,10 @@ PIECES = {
              "and a closed door of dark oak planks with iron strap hinges and a brass ring handle."),
     'gate': (3.6, 'nine tenths', "It holds one wide workshop doorway, 2.8 metres wide and 3.2 metres tall, standing on the bottom edge: a low segmental stone arch over it, heavy stone jambs with rounded lower corners where carts have worn them, "
              "and a pair of closed doors of dark oak planks with long iron strap hinges and a brass bar."),
+    'gallery': (2.4, 'three fifths', "This bay is a glazed timber gallery, not a stone wall with a window: below the top band the whole bay is a dark oak frame filled with glass. "
+                "A stout dark oak post stands at each side edge, 0.2 metres wide. Across the bottom is a panel 0.9 metres high of honey stone under a moulded oak sill rail. "
+                "Above the sill the whole width between the posts is one great window of small square leaded panes of plain, flat, dark grey glass, divided by two slim oak mullions and one oak transom, "
+                "with a curved oak brace in each top corner and an oak beam along its head."),
     'lancet': (2.4, 'three fifths', "In its middle is a pair of narrow pointed-arched lancet windows side by side under one moulded stone hood, together 1.3 metres wide and 2.2 metres tall, their sill 1 metre above the bottom edge: "
                "a slim stone mullion between them, a small pierced quatrefoil in the stone above where their heads meet, a projecting stone sill, and small diamond leaded panes of dark glass."),
     'bellcote': (None, None, None),

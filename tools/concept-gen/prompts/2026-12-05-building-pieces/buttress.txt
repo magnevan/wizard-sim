@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as buttress.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.
+
+Isolate and generate a single modular game asset: one stepped stone buttress that stands against a hall wall between two windows: 0.9 metres wide, 7 metres tall, 1.2 metres deep at its foot and stepping back in two sloped stone offsets to 0.4 metres deep at its top, a moulded plinth at its foot, a sloped stone weathering on each offset, and a small gabled stone cap at its head. Shown from the front with a slight turn so its stepping depth can be seen. Its back is cut flat where it joins the wall, and its base is cut flat and level..
+
+Show this single piece alone: a standalone, straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. Clean solid structure only, with real depth in its openings: nothing growing on it, nothing hanging on it, no ground, no people, no text.

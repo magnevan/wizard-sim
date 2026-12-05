@@ -19,7 +19,10 @@ OUT = os.path.join(ROOT, 'game', 'content', 'generated', 'textures')
 CARDS = {'plain': ('plain', 1024, False), 'window': ('window', 1024, False), 'door': ('door', 1024, False),
          'gate': ('gate', 1024, False), 'arcade': ('arcade', 1024, True), 'tall': ('tall2', 2048, False), 'lancet': ('lancet', 1024, False),
          'gallery': ('gallery', 1024, 'glass'),
-         'dormer': ('dormerfront', 512, True)}    # a dormer's stone front, the grey beside its gable cut away   # 'glass': its panes are cut out, to show a lit room set back behind them
+         'dormer': ('dormerfront', 512, True),
+         'belfry': ('belfry', 1024, False),
+         'pediment': ('pediment', 512, True),
+         'telescope': ('telescope', 512, True)}     # a portico's gable front, the grey beside it cut away    # a dormer's stone front, the grey beside its gable cut away   # 'glass': its panes are cut out, to show a lit room set back behind them
 GLOW = {'window', 'tall', 'lancet', 'dormer'}      # cards whose dark glass is lit from inside: bay-<name>-glow.png, the renderer's emissive map
 AMBER = np.array([255, 170, 70], float)
 
@@ -46,7 +49,7 @@ for name, (pic, high, hole) in CARDS.items():
     bg = np.median(np.concatenate([a[:8].reshape(-1, 3), a[-8:].reshape(-1, 3)]), 0)
     grey = (np.abs(a - bg).max(2) < 26) & ((a.max(2) - a.min(2)) < 22)        # the backdrop: its colour, and no hue
     solid = ndimage.binary_opening(~grey, iterations=3)
-    least = 0.02 if name == 'dormer' else 0.2              # a gable runs to a point: keep its thin top rows
+    least = 0.02 if name in ('dormer', 'pediment', 'telescope') else 0.2              # a gable runs to a point: keep its thin top rows
     rows, cols = np.where(solid.sum(1) > solid.shape[1] * least)[0], np.where(solid.sum(0) > solid.shape[0] * least)[0]
     y0, y1, x0, x1 = rows[0], rows[-1] + 1, cols[0], cols[-1] + 1
     inset = 3                                              # past the soft edge where the piece meets the grey

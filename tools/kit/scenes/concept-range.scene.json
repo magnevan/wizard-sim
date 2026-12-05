@@ -6,7 +6,7 @@
   "terraces": [
     {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
     {"id": "b-b", "glyph": "b", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the back range", "h": 14, "roof": "gable", "ridge": "x", "storeys": ["room", "room", "room:6"], "dormers": "s"},
-    {"id": "b-T", "glyph": "T", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the great tower", "h": 36, "roof": "hip", "pitch": 60, "storeys": ["room", "room", "room", "room", "room", "room", "room", "room", "room"], "crown": "lantern"},
+    {"id": "b-T", "glyph": "T", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the great tower", "h": 36, "roof": "hip", "pitch": 60, "storeys": ["room", "room", "room", "room", "room", "room", "room", "belfry", "belfry"], "crown": "orrery"},
     {"id": "b-w", "glyph": "w", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the west end", "h": 12, "roof": "gable", "ridge": "y", "storeys": ["room", "room", "room"], "crown": "spire"},
     {"id": "b-l", "glyph": "l", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the lodgings", "h": 12, "roof": "gable", "ridge": "x", "storeys": ["arcade", "room", "room"], "dormers": "s", "chimneys": 2},
     {"id": "b-c", "glyph": "c", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the chapel", "h": 14, "roof": "gable", "ridge": "y", "storeys": ["tall:14"]},

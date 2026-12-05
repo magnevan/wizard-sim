@@ -16,6 +16,7 @@ import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
 import { syncInfirmary } from './infirmary';
+import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
 import { Fader } from './fade';
 import { KitScene, hasScene } from './kit-scene';
@@ -49,6 +50,8 @@ export class View3D implements GameView {
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
+  /** The scenery people (townsfolk.ts): client only, by the clock. */
+  readonly folk: Townsfolk;
   readonly spells: Spells3D;
   /** The rune HUD and the marks over the world, on hudCanvas. */
   readonly hud: Hud3D;
@@ -87,6 +90,7 @@ export class View3D implements GameView {
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
+    this.folk = new Townsfolk(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
@@ -262,6 +266,8 @@ export class View3D implements GameView {
     prof.end();
     prof.begin('kit');
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+    if (this.kit.name === w.def.id) this.folk.sync(w.def.id, this.kit.data, (x, z) => this.kit.heightAt(x, z));
+    this.folk.update(now / 1000);
     spinKit(now / 1000);
     prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();

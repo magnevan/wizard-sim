@@ -849,6 +849,42 @@
      "v": "changes",
      "label": "Changes (in the note)"
     }
+   ],
+   "closed": "in the scene first (rv-8)"
+  },
+  {
+   "id": "rv-8",
+   "area": "people",
+   "title": "Have a look: the people in the scene",
+   "html": "<ol><li><b>The wounded on the cots</b>: do they read as patients at the game camera, lying right on the beds (head on the pillow, feet under the folded blanket)?</li><li><b>How many</b>: 13 of the 24 cots are taken. More, fewer, or about right?</li><li><b>The staff</b>: a nurse kneeling at a bed, one at the triage stool, one looking over the east ward; the groundskeeper weeding; the guard waving by the last lamp. Anyone in the wrong place or doing the wrong thing?</li><li><b>What next</b>: my picks are hair and skin recolours for the wounded (free) and a sheet over the lying ones. Anything you'd put first?</li></ol>",
+   "figures": [
+    {
+     "src": "img/pn-scene-cots.jpg",
+     "cap": "The west ward, close"
+    },
+    {
+     "src": "img/pn-scene-ward.jpg",
+     "cap": "The west ward"
+    },
+    {
+     "src": "img/pn-scene-field.jpg",
+     "cap": "The groundskeeper"
+    },
+    {
+     "src": "img/pn-scene-road.jpg",
+     "cap": "The guard"
+    }
+   ],
+   "rec": "My view: the patients read clearly as wounded in their beds. The guard waving at nobody is the weakest one; a plain idle may suit him better until the road-out block gives him a reason to wave.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
+    }
    ]
   }
  ],
@@ -1799,7 +1835,7 @@
    "id": "npc-nurse",
    "name": "The field nurse",
    "area": "people",
-   "status": "modelled, rigged and animated; not in the game yet",
+   "status": "in the scene; your look in rv-8",
    "steps": [
     {
      "kind": "picture",
@@ -1870,6 +1906,17 @@
      "files": [
       "tools/sprites-3d/output/nurse/clips.glb"
      ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-ward.jpg",
+       "cap": "In the game"
+      }
+     ]
     }
    ]
   },
@@ -1877,7 +1924,7 @@
    "id": "npc-wounded",
    "name": "The wounded soldier (the six on the cots)",
    "area": "people",
-   "status": "modelled, rigged and animated; not in the game yet",
+   "status": "in the scene; your look in rv-8",
    "steps": [
     {
      "kind": "picture",
@@ -1970,6 +2017,17 @@
      "files": [
       "tools/sprites-3d/output/wounded/clips.glb"
      ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-cots.jpg",
+       "cap": "In the game"
+      }
+     ]
     }
    ]
   },
@@ -2007,7 +2065,7 @@
    "id": "npc-guard",
    "name": "The guard at the road out",
    "area": "people",
-   "status": "modelled, rigged and animated; not in the game yet",
+   "status": "in the scene; your look in rv-8",
    "steps": [
     {
      "kind": "picture",
@@ -2078,6 +2136,17 @@
      "files": [
       "tools/sprites-3d/output/guard/clips.glb"
      ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-road.jpg",
+       "cap": "In the game"
+      }
+     ]
     }
    ]
   },
@@ -2085,7 +2154,7 @@
    "id": "npc-groundskeeper",
    "name": "The groundskeeper",
    "area": "people",
-   "status": "modelled, rigged and animated; not in the game yet",
+   "status": "in the scene; your look in rv-8",
    "steps": [
     {
      "kind": "picture",
@@ -2156,6 +2225,17 @@
      "files": [
       "tools/sprites-3d/output/groundskeeper/clips.glb"
      ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-field.jpg",
+       "cap": "In the game"
+      }
+     ]
     }
    ]
   },
@@ -2163,7 +2243,7 @@
    "id": "npc-wounded2",
    "name": "The second wounded soldier",
    "area": "people",
-   "status": "modelled, rigged and animated; not in the game yet",
+   "status": "in the scene; your look in rv-8",
    "steps": [
     {
      "kind": "picture",
@@ -2234,6 +2314,17 @@
      "files": [
       "tools/sprites-3d/output/wounded2/clips.glb"
      ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-cots.jpg",
+       "cap": "In the game"
+      }
+     ]
     }
    ]
   }
@@ -2243,6 +2334,17 @@
    "id": "people",
    "label": "People",
    "subs": [
+    {
+     "id": "scene",
+     "label": "In the scene",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "The people in the infirmary",
+       "file": "rounds/people-scene.html"
+      }
+     ]
+    },
     {
      "id": "wounded3d",
      "label": "The wounded in 3D",
@@ -2528,6 +2630,11 @@
    "at": "2026-12-05",
    "title": "Round 21: the wounded in 3D",
    "html": "<p>Wounded b and wounded2 b modelled, rigged and given the bed clips (76 credits; the cast 163 in all). Review in <code>rv-7</code>.</p><figure><img src=\"img/pn-models-wounded.jpg\" alt=\"The two wounded\"><figcaption>The wounded man and woman</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 22: the people in the scene",
+   "html": "<p>All five exported as live models and placed in the infirmary by the client (<code>view3d/townsfolk.ts</code>): 13 wounded on the cots, three nurses, the groundskeeper, the guard. Review in <code>rv-8</code>.</p><figure><img src=\"img/pn-scene-cots.jpg\" alt=\"The ward\"><figcaption>The west ward, close</figcaption></figure>"
   }
  ],
  "board": {
@@ -2738,8 +2845,8 @@
     "cells": {
      "pieces": [
       "review",
-      "all five modelled; the game next",
-      "#decision-rv-7"
+      "all five in the scene",
+      "#decision-rv-8"
      ],
      "surfaces": [
       "na"

@@ -72,6 +72,7 @@ export const OPTIONS = [
   { key: 'foliage', group: 'View', label: 'Foliage', kind: 'choice', choices: () => ['1', '0.75', '0.5'], help: 'The 3D page: the share of the bushes\' and vines\' leaf cards drawn (lab/foliage.ts FOLIAGE_DENSITY).' },
   { key: 'fps', group: 'View', label: 'Frame rate counter', kind: 'flag', help: 'The 3D page: frames a second and ms a frame, top right.' },
   { key: 'kitbatch', group: 'View', label: '3D kit batching', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s static pieces drawn in batches, a few hundred draws instead of thousands (view3d/kit-batch.ts). Off to compare.' },
+  { key: 'folk', group: 'View', label: 'Townsfolk', kind: 'flag', defaultOn: true, help: 'The 3D page: the scenery people (the infirmary\'s wounded, nurses, guard and groundskeeper; view3d/townsfolk.ts). Off to leave them out. Applies at the next room load.' },
   { key: 'kitall', group: 'View', label: '3D kit: all art', kind: 'flag', help: 'The 3D page: load every kit model and texture at the first load (dev server only), not just what the room uses, to compare.', devOnly: true },
 
   // ---- Sound ----

@@ -94,6 +94,12 @@ const SHOTS: Record<string, { room?: string; wiz: [number, number][]; gob: [numb
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
   // the infirmary's well and its lines (the fix: sim infirmary.ts; &at=free or &at=lit for after), two wizards south of it
   'infirmary-well': { room: 'infirmary', wiz: [[67, 44], [73, 44.5]], gob: [], face: 0.75 },
+  // the infirmary's people (view3d/townsfolk.ts): the west ward, the north tent and triage, the field, the road out
+  'folk-ward': { room: 'infirmary', wiz: [[42, 42], [44, 43]], gob: [], face: 0.75 },
+  'folk-cots': { room: 'infirmary', wiz: [[34, 37], [50, 35]], gob: [], face: 0.75 },
+  'folk-north': { room: 'infirmary', wiz: [[56, 30], [59, 30.5]], gob: [], face: 0.75 },
+  'folk-field': { room: 'infirmary', wiz: [[32, 40], [34, 41]], gob: [], face: 0.75 },
+  'folk-road': { room: 'infirmary', wiz: [[156, 75], [158, 75.5]], gob: [], face: 0.75 },
   // a three-rune Frost ring among goblins on the plaza, just after it went off (with ?clip=1, a film: scripts/cold3d-clips.mjs)
   cold: { wiz: [[95, 95], [106, 99]], gob: [[90.5, 91], [95, 90], [99.5, 91.5], [92, 98.5], [99, 98]], face: 0.75, spell: 'cold+cold+cold/area', at: [95, 95], ticks: 36 },
 };

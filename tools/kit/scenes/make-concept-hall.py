@@ -11,16 +11,16 @@ def paint(g, c0, c1, r0, r1):
         for c in range(c0, c1 + 1): rows[r][c] = g
 B = dict(kind='building', edge='wall', walk=False, mat='roof')
 parts = [
-    ('a', 'b-lodge', "the porter's lodge", 4, 'gable:y', (3, 6, 8, 12)),
+    ('a', 'b-lodge', "the porter's lodge", 4, 'lean:y', (3, 6, 8, 12)),
     ('g', 'b-gate', 'the gatehouse', 16, 'hip', (7, 15, 3, 12)),
     ('h', 'b-hall', 'the dining hall', 12, 'gable', (16, 36, 3, 11), ['tall:12']),
     ('t', 'b-turret', 'the stair turret', 14, 'hip', (16, 18, 10, 13), ['low:3.5', 'low:3.5', 'low:3.5', 'low:3.5']),
-    ('p', 'b-porch', 'the covered walk', 4, 'gable:x', (19, 27, 12, 14), ['arcade']),
+    ('p', 'b-porch', 'the covered walk', 4, 'lean:x', (19, 27, 12, 14), ['arcade']),
     ('k', 'b-kitchen', 'the kitchens', 8, 'gable:x', (37, 43, 4, 10)),
-    ('f', 'b-kitchen-front', "the kitchens' front", 4, 'gable:x', (38, 43, 11, 12)),
+    ('f', 'b-kitchen-front', "the kitchens' front", 4, 'lean:x', (38, 43, 11, 12)),
 ]
 terr = [dict(id='t-ground', glyph='P', name='the paving', h=0, mat='cobble', edge='parapet')]
-extra = dict(g=dict(dormers=True), k=dict(chimneys=2))
+extra = dict(g=dict(dormers='sew'), k=dict(chimneys=2), t=dict(pitch=62, corners='cut'))
 for g, id_, name, h, roof, box, *st in parts:
     kind, _, ridge = roof.partition(':')
     terr.append(dict(id=id_, glyph=g, name=name, h=h, roof=kind, **(dict(ridge=ridge) if ridge else {}), **(dict(storeys=st[0]) if st else {}), **extra.get(g, {}), **B)); paint(g, *box)

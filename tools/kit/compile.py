@@ -31,7 +31,7 @@ CLIFF_MIN = 2.0                  # m: an open edge this far over the sea (water,
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
-STOREY_KINDS = {'room': 4.0, 'tall': 8.0, 'arcade': 4.0, 'low': 3.0}   # a storey's kind -> its usual height (m)
+STOREY_KINDS = {'room': 4.0, 'tall': 8.0, 'arcade': 4.0, 'colonnade': 4.0, 'low': 3.0}   # a storey's kind -> its usual height (m)
 VARIANTS = {'wall': ('plain', 'window', 'door', 'gate'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
 STOREY = 4.0                     # m: a building's storey (why: docs/explorations/2026-12-05-modular-buildings.md)
 ROOF_PITCH = 45.0                # degrees: a building's roof, unless its level says `pitch`
@@ -449,7 +449,7 @@ def bays(allsegs, bld, T, edge_objs, err, gid, lowg, group):
         mine = [s for s in allsegs if s[2] == g and s[4] == 'wall']
         stack[g] = []
         if not mine: storeys[g] = 1; continue
-        rise = T[g]['h'] - ground.get(group[g], max(s[3] for s in mine))
+        rise = T[g]['h'] - ground.get(group[g], max(s[3] for s in mine)) - T[g].get('from', 0)   # (`from`: it hangs, its walls start that far up)
         said = T[g].get('storeys')
         if said:                                            # named from the ground up: 'kind' or 'kind:height in m'
             hs = [(k.partition(':')[0], float(k.partition(':')[2] or STOREY_KINDS.get(k.partition(':')[0], STOREY))) for k in said]
@@ -522,21 +522,24 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
             mine = [l for l in opens if poly.boundary.distance(l) < 1e-6]
             axis = t.get('ridge') or ('x' if (x1 - x0) >= (y1 - y0) else 'y')
             along = [l for l in mine if (abs(l.coords[1][1] - l.coords[0][1]) < 1e-6 if axis == 'x' else abs(l.coords[1][0] - l.coords[0][0]) < 1e-6)]
-            gable = kind_ == 'gable' and bool(along)
-            if kind_ == 'gable' and not along:
+            gable = kind_ in ('gable', 'lean') and bool(along)
+            if kind_ in ('gable', 'lean') and not along:
                 err('roof-gable', f"{t.get('name', g)}: no open wall runs along its ridge ({axis}); a hip roof is drawn", (poly.centroid.x, poly.centroid.y), [gid[g]], 'warning')
             if not mine: continue                           # shut in by taller parts on every side: a flat top
             edge = unary_union(along if gable else mine)
             if gable:                                       # planes off the lines of its open long walls, whatever their ends
-                cs = {round(l.coords[0][1 if axis == 'x' else 0], 4) for l in along}
                 c0, c1 = (y0, y1) if axis == 'x' else (x0, x1); e0, e1 = (x0, x1) if axis == 'x' else (y0, y1)
+                cs = {round(l.coords[0][1 if axis == 'x' else 0], 4) for l in along}
+                # (where parts meet, the outline can run half a cell past the wall line: the wall line is the side)
+                c0, c1 = min((c for c in cs if abs(c - c0) <= 0.6), default=c0), max((c for c in cs if abs(c - c1) <= 0.6), default=c1)
+                cs = {c for c in cs if c0 - 1e-6 <= c <= c1 + 1e-6}
                 across = lambda c: LineString([(e0, c), (e1, c)] if axis == 'x' else [(c, e0), (c, e1)])
                 endline = lambda e: LineString([(e, c0), (e, c1)] if axis == 'x' else [(c0, e), (c1, e)])
                 tall = None
-                for c in (c0, c1):                          # a long side with no wall of its own: a part as high (the roofs meet in a valley) or taller (a lean-to)
+                for c in (c0, c1):                          # a long side with no wall of its own: the roof still rises from it (a valley), unless it is a `lean` against a taller part
                     if round(c, 4) in cs: continue
                     hb = beside(across(c))
-                    if hb is not None and hb > t['h'] + 0.5: tall = hb if tall is None else min(tall, hb)
+                    if kind_ == 'lean' and hb is not None and hb > t['h'] + 0.5: tall = hb if tall is None else min(tall, hb)
                     else: cs.add(round(c, 4))
                 cs = sorted(cs)
                 if len(cs) == 1 and tall is not None:       # a lean-to tops out under the taller part's eaves
@@ -600,15 +603,26 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
             if t.get('dormers') and top / rise >= 1.4:
                 for (cx, cy), (ex, ey) in centres.get(g, []):
                     for nx, ny in ((-ey, ex), (ey, -ex)):
+                        side = 'e' if nx < 0 else 'w' if nx > 0 else 's' if ny < 0 else 'n'      # the way the wall faces (south is down the grid)
+                        if t['dormers'] is not True and side not in t['dormers']: continue
                         if poly.contains(Point(cx + nx * 0.75, cy + ny * 0.75)) and dist(cx, cy) < 0.05 and dist(cx + nx * 0.75, cy + ny * 0.75) > 0.7:
-                            out.append(dict(p='building.dormer', x=round(cx * G, 3), y=round(cy * G, 3), h=t['h'], rot=0, src=gid[g], dir=[-nx, -ny], len=round(0.75 * G, 3)))
+                            out.append(dict(p='building.dormer', x=round(cx * G, 3), y=round(cy * G, 3), h=t['h'], rot=0, src=gid[g], dir=[-nx, -ny], len=round(0.75 * G, 3),
+                                            **(dict(v=t['dormer']) if t.get('dormer') else {})))
             hi = [p for p in pts if dist(*p) * rise >= top - 0.03]
             rx0, ry0, rx1, ry1 = min(p[0] for p in hi), min(p[1] for p in hi), max(p[0] for p in hi), max(p[1] for p in hi)
             n = int(t.get('chimneys', 0))
             for k in range(n):
                 f = (k + 0.5) / n
                 out.append(dict(p='building.chimney', x=round((rx0 + (rx1 - rx0) * f) * G, 3), y=round((ry0 + (ry1 - ry0) * f) * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
-            if not n and max(rx1 - rx0, ry1 - ry0) < 0.6:
+            if t.get('crown'):                              # one thing standing on the roof's top: a lantern, a bell cote, a spire
+                out.append(dict(p='building.crown', v=t['crown'], x=round((rx0 + rx1) / 2 * G, 3), y=round((ry0 + ry1) / 2 * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
+            sky = t.get('skylight')
+            if sky and gable and len(cs) == 2 and sky in ('ns' if axis == 'x' else 'ew'):   # a glazed strip in one slope of a gable roof
+                half = (c1 - c0) / 2; far = sky in 'se'; a, b = e0 + (e1 - e0) * 0.12, e1 - (e1 - e0) * 0.12
+                at = lambda e, d: ((e, c1 - d) if far else (e, c0 + d)) if axis == 'x' else ((c1 - d, e) if far else (c0 + d, e))
+                sv = [v for e, d in ((a, 0.25), (b, 0.25), (b, 0.8), (a, 0.8)) for v in (round(at(e, d * half)[0] * G, 3), round(at(e, d * half)[1] * G, 3), round(d * half * rise + 0.12, 3))]
+                out.append(dict(p='building.skylight', x=round(c.x * G, 3), y=round(c.y * G, 3), h=t['h'], rot=0, src=gid[g], verts=sv, tris=[0, 1, 2, 0, 2, 3]))
+            if not n and not t.get('crown') and max(rx1 - rx0, ry1 - ry0) < 0.6:
                 out.append(dict(p='building.finial', x=round((rx0 + rx1) / 2 * G, 3), y=round((ry0 + ry1) / 2 * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
             out.append(dict(p='building.roof', x=round(c.x * G, 3), y=round(c.y * G, 3), h=t['h'], rot=0, src=gid[g],
                             roof='gable' if gable else 'hip', top=top, verts=verts, tris=tris))
@@ -1087,6 +1101,7 @@ def compile_scene(sc):
         if b: it['bay'] = [b['w'], b['i'], storeys[ter], b['v']]     # its bay's width (cells), its place in it, the storeys, the bay's ground storey
         elif ter in bld: it['bay'] = [1, 0, storeys[ter], 'plain']; it.pop('v', None)   # a chamfer or a curve: plain wall
         if ter in bld and stack.get(ter): it['st'] = stack[ter]   # its storeys from the ground: [kind, floor m, ceiling m]
+        if ter in bld and T[ter].get('from') and stack.get(ter): it['base'] = stack[ter][0][1]   # an overhanging part: where its walls start (m)
         if b and b['v'] == 'gate' and stack.get(ter):       # a gate bay: its arch's crown (m), two storeys up but under the eaves
             it['gate'] = round(min(stack[ter][0][1] + 7, T[ter]['h'] - 1.5), 2)
             line = (ter, (round(bx - ax), round(by - ay)), round(ay if abs(by - ay) < 1e-6 else ax, 4)); gate_secs.setdefault(line, []).append(it)

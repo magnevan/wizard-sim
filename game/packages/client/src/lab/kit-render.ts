@@ -39,6 +39,8 @@ export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; 
   st?: [string, number, number][];
   /** A dormer: the way it faces, in grid steps. */
   dir?: [number, number];
+  /** A wall of an overhanging part: where it starts (m). */
+  base?: number;
   /** A gate bay's wall section whose arch is open (a passage runs through the part): the arch's crown (m). */
   open?: number;
   /** a building's roof (building.roof): x u, y u, z m over the eaves; triangles */
@@ -610,13 +612,22 @@ function steps(g: THREE.Group, L: number, h: number, low: number) {
   box(g, TEX.tread ?? MAT.face, 0, L, yOf(low) - 0.1, yOf(h), -0.06, 0);                         // the top riser, under the upper floor's edge
   for (let k = 1; k < n; k++) box(g, TEX.tread ?? (k % 2 ? MAT.stone : MAT.coping), 0, L, yOf(low) - 0.1, yOf(h - k * rise), (k - 1) * 0.5, k * 0.5);
 }
-/** A grey-box opening from y0 to y1 (m): a dark recess, round-headed in three steps when `arch`. */
+/** How far an arch's opening reaches from its middle at f (0 at the springing, 1 at the crown): half its width hw, its corners rounded at r. */
+const archHalf = (hw: number, r: number, f: number) => hw - r + r * Math.sqrt(Math.max(0, 1 - f * f));
+const ARCH_STEPS = 7;
+/** Whether a building's wall section has an open ground storey behind it (an arcade or a colonnade at the ground): drawn hollow, with depth. */
+const hollowWall = (it: Inst) => !!it.bay && it.bay[0] >= 2 && it.clear == null && it.base == null && it.open == null && !!it.st?.[0]
+  && (it.st[0][0] === 'arcade' || it.st[0][0] === 'colonnade') && (it.bay[3] === 'window' || it.bay[3] === 'gate');
+const TUNNEL_MAT = new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 1 });
+/** A grey-box opening from y0 to y1 (m): a dark recess, round-headed in steps when `arch`. */
 function opening(g: THREE.Group, x0: number, x1: number, y0: number, y1: number, arch: boolean, deep = 0.08) {
   if (!arch) { box(g, MAT.dark, x0, x1, yOf(y0), yOf(y1), -deep, 0.02); return; }
   const r = Math.min((x1 - x0) / 2, yOf(y1 - y0) * 0.6), top = yOf(y1), spring = top - r, m = (x0 + x1) / 2, hw = (x1 - x0) / 2;
   box(g, MAT.dark, x0, x1, yOf(y0), spring, -deep, 0.02);
-  box(g, MAT.dark, m - hw * 0.87, m + hw * 0.87, spring, spring + r * 0.5, -deep, 0.02);
-  box(g, MAT.dark, m - hw * 0.5, m + hw * 0.5, spring + r * 0.5, top - r * 0.13, -deep, 0.02);
+  for (let j = 0; j < ARCH_STEPS; j++) {
+    const a = archHalf(hw, r, (j + 0.5) / ARCH_STEPS);
+    box(g, MAT.dark, m - a, m + a, spring + r * j / ARCH_STEPS, spring + r * (j + 1) / ARCH_STEPS, -deep, 0.02);
+  }
 }
 /**
  * A building's wall section as a grey box (no art yet: docs/explorations/2026-12-05-modular-buildings.md). The first
@@ -624,7 +635,7 @@ function opening(g: THREE.Group, x0: number, x1: number, y0: number, y1: number,
  * by its kind: a room has a window, a low storey a small one, a tall room one long arched window between buttresses, an
  * arcade an open arch. The bay's ground storey can instead be plain, a door, or a gate arch two storeys high.
  */
-function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, , ground]: NonNullable<Inst['bay']>, clear?: number, st: NonNullable<Inst['st']> = [], open = false) {
+function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, , ground]: NonNullable<Inst['bay']>, clear?: number, st: NonNullable<Inst['st']> = [], open = false, hollow = false) {
   const gate = ground === 'gate' && st.length ? Math.min(st[0][1] + 7, h - 1.5) : -Infinity;   // a gate arch's crown (m)
   for (const [, , top] of st) if (top < h - 0.3 && top > low + 0.3 && top > gate) box(g, MAT.coping, 0, L, yOf(top - 0.12), yOf(top + 0.12), -0.6, 0.1);   // a string course
   for (const [kind, fl, top] of st) {                       // a tall room's buttresses, at its bay's two ends
@@ -636,12 +647,19 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
       if (ym > y0) box(g, MAT.coping, x - 0.22, x + 0.22, yOf(y0), yOf(ym), -0.1, 0.7);
     }
   }
+  for (const [kind, fl, top] of st) {                       // an arcade's piers and a colonnade's columns, standing proud of the dark behind
+    if ((kind !== 'arcade' && kind !== 'colonnade') || (clear != null && fl + 0.9 < clear)) continue;
+    const xs = kind === 'colonnade' ? [0, L] : [i === 0 ? 0 : null, i === w - 1 ? L : null], r = kind === 'colonnade' ? 0.2 : 0.26;
+    for (const x of xs) if (x != null) box(g, MAT.coping, x - r, x + r, yOf(Math.max(fl, low)), yOf(top - 0.8), -0.1, kind === 'colonnade' ? 0.42 : 0.3);
+    if (kind === 'colonnade') box(g, MAT.coping, 0, L, yOf(top - 0.8), yOf(top), -0.1, 0.45);   // the entablature
+  }
   if (i !== 0 || w < 2) return;
   const W = w * L, mid = W / 2;
   st.forEach(([kind, fl, top], k) => {
     if (clear != null && (kind === 'tall' ? top - 2.5 : fl + 0.9) < clear) return;   // behind the lower part or its roof
     if (k > 0 && fl < gate) return;                        // behind the gate arch
     if (k === 0 && ground === 'plain') return;
+    if (k === 0 && hollow) return;                         // open: the wall itself is cut (wall())
     if (k === 0 && ground === 'gate') {
       if (!open) opening(g, mid - W * 0.42, mid + W * 0.42, low, gate, true, 0.55);
       return;
@@ -653,6 +671,7 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
       return;
     }
     if (kind === 'arcade') { opening(g, mid - W * 0.4, mid + W * 0.4, Math.max(fl, low), top - 0.7, true, 0.55); return; }
+    if (kind === 'colonnade') { box(g, MAT.dark, 0.1, W - 0.1, yOf(Math.max(fl, low)), yOf(top - 0.8), -0.5, 0.02); return; }
     const half = Math.min(W * (kind === 'tall' ? 0.3 : kind === 'low' ? 0.16 : 0.22), kind === 'tall' ? 2.2 : 1.4);
     const sill = Math.max(fl + (kind === 'tall' ? 1.8 : 1.1), (clear ?? -Infinity) + 0.4), head = top - (kind === 'low' ? 0.6 : 0.9);
     opening(g, mid - half, mid + half, sill, head, kind === 'tall');
@@ -661,9 +680,10 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
 }
 
 const ROOF_MAT = new THREE.MeshStandardMaterial({ color: 0x6d7489, roughness: 0.9, side: THREE.DoubleSide, flatShading: true });
+const GLASS_MAT = new THREE.MeshStandardMaterial({ color: 0x2c3442, roughness: 0.3, side: THREE.DoubleSide });
 const GABLE_MAT = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.9, side: THREE.DoubleSide });
 /** A building's roof from the compiler's mesh (a grey box), with a wall under every edge that stands above the eaves (a gable). */
-function roofMesh(it: Inst): THREE.Group | null {
+function roofMesh(it: Inst, glass = false): THREE.Group | null {
   const v = it.verts, t = it.tris;
   if (!v || !t) return null;
   const g = new THREE.Group(), P = (n: number) => [v[n * 3], yOf(it.h + v[n * 3 + 2]), v[n * 3 + 1]];
@@ -677,11 +697,11 @@ function roofMesh(it: Inst): THREE.Group | null {
   }
   const skirt: number[] = [], eaves = yOf(it.h);
   for (const [a, b] of once.values()) {
-    if (v[a * 3 + 2] < 0.01 && v[b * 3 + 2] < 0.01) continue;
+    if (glass || (v[a * 3 + 2] < 0.01 && v[b * 3 + 2] < 0.01)) continue;
     const A = P(a), B = P(b);
     skirt.push(...A, ...B, B[0], eaves, B[2], ...A, B[0], eaves, B[2], A[0], eaves, A[2]);
   }
-  for (const [list, m] of [[pos, ROOF_MAT], [skirt, GABLE_MAT]] as const) {
+  for (const [list, m] of [[pos, glass ? GLASS_MAT : ROOF_MAT], [skirt, GABLE_MAT]] as const) {
     if (!list.length) continue;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); geo.computeVertexNormals();
@@ -698,17 +718,29 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
   };
   if (kind === 'passage') {                                // a tunnel through the part: two side walls and a vault, between its two open arches
     const [dx, dz] = it.dir ?? [0, 1], len = it.len ?? 2, w = it.w ?? 2, y0 = yOf(it.low ?? 0), t = 0.3;
-    for (const s of [-1, 1]) put(MAT.wall, it.x + dz * s * (w / 2 + t / 2), it.y + dx * s * (w / 2 + t / 2), y0, y + t, dx ? len : t, dx ? t : len);
-    put(MAT.wall, it.x, it.y, y, y + t, dx ? len : w + 2 * t, dx ? w + 2 * t : len);
-    put(MAT.coping, it.x, it.y, y0 - 0.3, y0, dx ? len : w, dx ? w : len);   // its floor
+    for (const s of [-1, 1]) put(TUNNEL_MAT, it.x + dz * s * (w / 2 + t / 2), it.y + dx * s * (w / 2 + t / 2), y0, y + t, dx ? len : t, dx ? t : len);
+    put(TUNNEL_MAT, it.x, it.y, y, y + t, dx ? len : w + 2 * t, dx ? w + 2 * t : len);
+    put(TUNNEL_MAT, it.x, it.y, y0 - 0.3, y0 + 0.02, dx ? len : w, dx ? w : len);   // its floor, in shade
+    return g;
+  }
+  if (kind === 'crown') {                                  // a lantern (a glazed drum under a cap), a bell cote (an open frame under a cap) or a spire
+    if (it.v === 'spire') { for (let k = 0; k < 6; k++) put(ROOF_MAT, it.x, it.y, y - yOf(0.3) + yOf(k * 1.1), y + yOf((k + 1) * 1.1), 1.5 - k * 0.24, 1.5 - k * 0.24); put(MAT.coping, it.x, it.y, y + yOf(6.3), y + yOf(7.6), 0.12, 0.12); return g; }
+    const s = it.v === 'lantern' ? 2.6 : 1.4, hh = it.v === 'lantern' ? 3.0 : 2.2;
+    put(GABLE_MAT, it.x, it.y, y - yOf(1.2), y + yOf(0.5), s, s);
+    if (it.v === 'lantern') put(GLASS_MAT, it.x, it.y, y + yOf(0.5), y + yOf(hh), s - 0.2, s - 0.2);
+    for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(GABLE_MAT, it.x + ax * (s / 2 - 0.1), it.y + az * (s / 2 - 0.1), y + yOf(0.5), y + yOf(hh), 0.2, 0.2);
+    put(ROOF_MAT, it.x, it.y, y + yOf(hh), y + yOf(hh + 0.5), s + 0.3, s + 0.3); put(ROOF_MAT, it.x, it.y, y + yOf(hh + 0.5), y + yOf(hh + 1.1), s * 0.6, s * 0.6);
+    put(MAT.coping, it.x, it.y, y + yOf(hh + 1.1), y + yOf(hh + 2.2), 0.12, 0.12);
     return g;
   }
   if (kind === 'dormer') {
-    const [ox, oz] = it.dir ?? [0, 1], d = it.len ?? 1.5, w = 1.5, along = (a: number, b: number) => [Math.abs(oz) * a + Math.abs(ox) * b, Math.abs(ox) * a + Math.abs(oz) * b] as const;
+    const big = it.v === 'big', [ox, oz] = it.dir ?? [0, 1], d = (it.len ?? 1.5) * (big ? 1.5 : 1), w = big ? 2.4 : 1.5, along = (a: number, b: number) => [Math.abs(oz) * a + Math.abs(ox) * b, Math.abs(ox) * a + Math.abs(oz) * b] as const;
     const cx = it.x - ox * d / 2, cz = it.y - oz * d / 2, [sx, sz] = along(w, d), [rx, rz] = along(w + 0.3, d + 0.2), [wx, wz] = along(w * 0.55, 0.06);
-    put(GABLE_MAT, cx, cz, y, y + yOf(1.9), sx, sz);
-    put(ROOF_MAT, cx, cz, y + yOf(1.9), y + yOf(2.2), rx, rz);
-    put(MAT.dark, it.x + ox * 0.02, it.y + oz * 0.02, y + yOf(0.5), y + yOf(1.6), wx, wz);
+    const up = big ? 2.9 : 1.9;
+    put(GABLE_MAT, cx, cz, y, y + yOf(up), sx, sz);
+    put(ROOF_MAT, cx, cz, y + yOf(up), y + yOf(up + 0.3), rx, rz);
+    if (big) { const [px, pz] = along(w * 0.6, d + 0.1); put(ROOF_MAT, cx, cz, y + yOf(up + 0.3), y + yOf(up + 0.9), px, pz); }
+    put(MAT.dark, it.x + ox * 0.02, it.y + oz * 0.02, y + yOf(0.5), y + yOf(up - 0.3), wx, wz);
   } else if (kind === 'chimney') {
     put(GABLE_MAT, it.x, it.y, y - yOf(1.2), y + yOf(2.2), 1.0, 1.0);
     put(MAT.coping, it.x, it.y, y + yOf(2.2), y + yOf(2.5), 1.25, 1.25);
@@ -719,18 +751,24 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
   return g;
 }
 
-function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false, clear?: number, st?: Inst['st'], open?: number) {
-  if (open != null && bay) {                               // an open gate arch: the wall over its crown, the jambs and the arch's shoulders
-    const [w, i] = bay, W = w * L, x0 = W * 0.08, x1 = W * 0.92, sh = (x1 - x0) * 0.16;
+function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false, clear?: number, st?: Inst['st'], open?: number, hollow = false) {
+  if ((open != null || hollow) && bay) {                   // an open arch (a gate, an arcade) or a colonnade: the wall over it, the jambs and the arch's shoulders
+    const [w, i] = bay, W = w * L, flat = hollow && st![0][0] === 'colonnade', crown = open != null ? yOf(open) : yOf(st![0][2] - (flat ? 0.8 : 0.6));
+    const x0 = flat ? 0 : hollow ? W * 0.1 : W * 0.08, x1 = W - x0, hw = (x1 - x0) / 2, m = W / 2, r = Math.min(hw, (crown - yOf(low)) * 0.6);
     const part = (a: number, b: number, y0: number, y1: number) => { const p = Math.max(0, a - i * L), q = Math.min(L, b - i * L); if (q > p) box(g, MAT.wall, p, q, y0, y1, -0.6, 0); };
-    part(0, W, yOf(open), yOf(h)); part(0, x0, yOf(low) - 0.4, yOf(open)); part(x1, W, yOf(low) - 0.4, yOf(open));
-    part(x0, x0 + sh, yOf(open - 1.4), yOf(open)); part(x1 - sh, x1, yOf(open - 1.4), yOf(open));
-    part(x0, x0 + sh * 2.2, yOf(open - 0.6), yOf(open)); part(x1 - sh * 2.2, x1, yOf(open - 0.6), yOf(open));
+    part(0, W, crown, yOf(h)); part(0, x0, yOf(low) - 0.4, crown); part(x1, W, yOf(low) - 0.4, crown);
+    if (!flat) for (let j = 0; j < ARCH_STEPS; j++) {
+      const a = archHalf(hw, r, (j + 0.5) / ARCH_STEPS), ya = crown - r + r * j / ARCH_STEPS, yb = crown - r + r * (j + 1) / ARCH_STEPS;
+      part(x0, m - a, ya, yb); part(m + a, x1, ya, yb);
+    }
+    if (hollow) {                                          // the walk behind it: its floor, its back wall in shade, its ceiling
+      box(g, TUNNEL_MAT, 0, L, yOf(low) - 0.3, yOf(low) + 0.02, -2.4, 0); box(g, TUNNEL_MAT, 0, L, yOf(low), crown, -2.5, -2.4); box(g, TUNNEL_MAT, 0, L, crown, crown + 0.15, -2.4, -0.6);
+    }
   } else box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
-  if (clear == null && open == null) box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);   // a plinth course
+  if (clear == null && open == null && !hollow) box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);   // a plinth course
   box(g, MAT.coping, 0, L, yOf(h) - yOf(0.35), yOf(h), -0.6, 0.15);                         // the cornice
   if (half) { box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0.18); return; }      // half of a building's corner pier
-  if (bay) { buildingBay(g, L, h, low, bay, clear, st, open != null); return; }
+  if (bay) { buildingBay(g, L, h, low, bay, clear, st, open != null, hollow); return; }
   const mid = L / 2;
   if (door) { box(g, MAT.dark, mid - 0.7, mid + 0.7, yOf(low), yOf(low + 2.7), -0.1, 0.02); box(g, MAT.coping, mid - 0.9, mid + 0.9, yOf(low + 2.7), yOf(low + 3.0), -0.1, 0.1); }
   if (v === 'window') for (const fl of [low + 1.6, low + 4.6]) {
@@ -743,7 +781,7 @@ function piece(it: Inst): THREE.Group | null {
   const [cls, kind, shape] = it.p.split('.');
   if (isDecal(it.p)) return null;   // a decal draws as a picture on the ground (setDecal), not as a piece
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
-  if (cls === 'building') return kind === 'roof' ? roofMesh(it) : roofFurniture(it, kind);
+  if (cls === 'building') return kind === 'roof' || kind === 'skylight' ? roofMesh(it, kind === 'skylight') : roofFurniture(it, kind);
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
   if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low) : null;   // a sea cliff laid from the cliff kit
@@ -779,7 +817,12 @@ function piece(it: Inst): THREE.Group | null {
       if (kerbMat()) box(g, JOINT, 0, L, yOf(low) - 0.1, yOf(it.h) - 0.02, -KIT_OPTS.kerbW + 0.04, 0.01);
       else if (TEX.kerb || !art(g, 'kerb', 0, yOf(it.h), L / 2)) box(g, TEX.kerb ?? MAT.kerb, 0, L, yOf(low) - 0.1, yOf(it.h), -KERB_W, 0);
     }
-    else if (kind === 'wall') wall(g, L, it.h, low, it.v, shape === 'door', it.bay, shape === 'half', it.clear, it.st, it.open);
+    else if (kind === 'wall' && it.base != null) {          // an overhanging part: its wall from where it starts, corbelled out over the shade below
+      box(g, MAT.dark, 0, L, yOf(low), yOf(it.base - 1.5), -0.72, -0.55);
+      box(g, MAT.coping, 0, L, yOf(it.base - 1.5), yOf(it.base - 0.8), -0.6, -0.3); box(g, MAT.coping, 0, L, yOf(it.base - 0.8), yOf(it.base), -0.6, 0.05);
+      wall(g, L, it.h, it.base, it.v, false, it.bay, shape === 'half', it.base, it.st);
+    }
+    else if (kind === 'wall') wall(g, L, it.h, low, it.v, shape === 'door', it.bay, shape === 'half', it.clear, it.st, it.open, hollowWall(it));
     else if (kind === 'steps') steps(g, L, it.h, low);   // edge.steps.straight / .chamfer and sweep.steps
     return g;
   }
@@ -1357,7 +1400,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
 export function buildKit(data: KitData): THREE.Group {
   const root = new THREE.Group();
   JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
-  for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side' || it.open != null) && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);   // (an open gate arch too)
+  for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side' || it.open != null || it.base != null || hollowWall(it)) && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);   // (an open gate arch too)
   findBays(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));

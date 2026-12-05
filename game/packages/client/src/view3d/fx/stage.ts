@@ -28,7 +28,7 @@ export const FX_U = {
 const HAZE = new THREE.ShaderMaterial({
   uniforms: { tColor: { value: null }, tOff: { value: null }, uRes: { value: new THREE.Vector2(1, 1) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: 'uniform sampler2D tColor, tOff; uniform vec2 uRes; varying vec2 vUv; void main() { vec2 o = clamp(texture2D(tOff, vUv).xy, -3.0, 3.0); gl_FragColor = texture2D(tColor, vUv + o / uRes); }',
+  fragmentShader: 'uniform sampler2D tColor, tOff; uniform vec2 uRes; varying vec2 vUv; void main() { vec2 o = clamp(texture2D(tOff, vUv).xy, -16.0, 16.0); gl_FragColor = texture2D(tColor, vUv + o / uRes); }',
   depthTest: false, depthWrite: false,
 });
 

@@ -180,6 +180,7 @@ export class Spells3D {
     this.lightRoot.add(this.iceSpikes.meshes);
     this.iceSpikes.haze.name = 'ice.refract';
     this.stage.distort.add(this.iceSpikes.haze);
+    this.stage.distort.add(this.fields.haze);
     this.iceBodies.heightAt = (x, y) => this.simHeight(x, y);
     this.iceBodies.group.name = 'ice.bodies'; this.iceBodies.meshes.name = 'ice.bodies.meshes';
     this.stage.scene.add(this.iceBodies.group);
@@ -327,7 +328,7 @@ export class Spells3D {
     prof.begin('steam clouds'); if (this.steamClouds.group.visible) this.steamClouds.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     this.sigils.group.visible = !this.standins.drawArcane;
     prof.begin('sigils'); if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
-    prof.begin('fields'); if (!this.standins.drawShield) this.fields.update(w, t, (x, z) => this.simHeight(x, z), this.lights); else this.fields.group.visible = false; prof.end();
+    prof.begin('fields'); if (!this.standins.drawShield) this.fields.update(w, t, (x, z) => this.simHeight(x, z), this.lights); else this.fields.group.visible = this.fields.haze.visible = false; prof.end();
     this.fireWaves.group.visible = fireB;
     prof.begin('fire waves'); if (fireB) this.fireWaves.update(t, this.lights); prof.end();
     const arcWave = opt('arcnova') === 'wave';

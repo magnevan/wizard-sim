@@ -512,7 +512,7 @@ export class LightningFx {
 
   afterStep(w: World): void {
     const tick = w.clock[0];
-    let n = 1, carry = 0, shape = '', hop = 0, link = 0;
+    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false;
     for (const g of this.blasts.afterStep(w)) {
       if (g.blast && g.extra === EL.lightning) this.add({ tick, kind: 'crawl', x: g.x, y: g.y, x2: g.r, y2: 0, who: g.owner, fromStaff: false, n: g.en, seed: (tick * 7 + Math.round(g.x * 13 + g.y * 29)) % 9973, look: EL.lightning, carry: 0 });
     }
@@ -530,7 +530,11 @@ export class LightningFx {
     }
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
-      const look = e.look ?? EL.lightning;
+      const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = seat0 ? specOf(w, e.who) : null;
+      // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
+      const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && sp0.shape === 'arc' : lifeChain;
+      if (seat0) lifeChain = lifeArc;
+      const look = lifeArc ? EL.life : e.look ?? EL.lightning;
       // the Shard stream's chain (Ice + Lightning): a struck body's hop on to the next, drawn as Lightning's own chain hop
       if (look === EL.ice && this.streamHops) {
         const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
@@ -540,7 +544,7 @@ export class LightningFx {
       if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
       const sp = seat ? specOf(w, e.who) : null;
-      if (sp?.heal) continue;
+      if (sp?.heal && !lifeArc) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
       if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike' && shape !== 'discharge') continue;   // the held arc, the strike and Discharge have carried looks
       const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;

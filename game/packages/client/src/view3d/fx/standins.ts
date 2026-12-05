@@ -37,12 +37,13 @@ import { GeyserWatch, STEAM as GEYSER_STEAM, type GeyserGo } from './geyser';
 import { isWaterBurst, isWaterNova } from './water';
 import { selfDraws } from './self-mix';
 import { isScaldSelf, isSteamBurst, isSteamNova } from './steam';
-import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSpring } from './life';
+import { isLifeBeam, isLifeBurst, isLifeNova, isLifePalm, isLifeSpray, isLifeSpring } from './life';
 import { isIceBurst, isIceNova, isIcePatch } from './ice-spikes';
 import { plainRock } from './earth-sheets';
 import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
-import { Batch, type RGB } from './standins-batch';import { sprayDrop } from '../../spray-drop';
+import { Batch, type RGB } from './standins-batch';
+import { sprayDrop } from '../../spray-drop';
 
 
 const TAU = Math.PI * 2;
@@ -123,6 +124,8 @@ export class Standins {
   /** True: Lightning's bolts, strike and Discharge draw as stand-ins. False: as fx/lightning.ts draws them. */
   drawLightning = false;
   private arcShape = '';
+  /** Whether the zaps being read are a Life arc's (a chain hop follows the zap before it). */
+  private arcLife = false;
   /** True: Life's beam, ring, burst, spring and Heal draw as stand-ins. False: as fx/life.ts draws them. */
   drawLife = false;
   /** True: the Shard stream's shards draw as stand-ins. False: as fx/ice-stream.ts draws them (shards, their breath mist). */
@@ -193,7 +196,8 @@ export class Standins {
       case 'zap': {
         const sp = seatSpec(), x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
-        if (sp) this.arcShape = sp.shape;   // a chain hop has no caster: it follows the zap before it
+        if (sp) { this.arcShape = sp.shape; this.arcLife = !!sp.heal && sp.form === EL.life && sp.shape === 'arc'; }   // a chain hop has no caster: it follows the zap before it
+        if (this.arcLife && !this.drawLightning) return;   // the Life arc (arc-life.ts, via lightning.ts)
         if ((e.look === EL.fire || e.look === EL.cold) && (this.arcShape === 'arc' || this.arcShape === 'discharge') && !this.drawLightning) return;   // arc-flame.ts, arc-frost.ts (via lightning.ts)
         if (e.look === EL.ice && !this.drawIce && this.streamChain?.()) return;   // the Shard stream's chain (ice-stream.ts, stream-extra.ts)
         add('zap', { look: e.look ?? EL.lightning, heal: !!sp?.heal || e.look === EL.life });
@@ -475,6 +479,7 @@ export class Standins {
           if (look === EL.cold && !spec.scald && !spec.heal && !this.drawCold) continue;   // the Frost spray (fire.ts, element 'cold')
           if (look === EL.water && !spec.scald && !spec.heal && !spec.freeze && !this.drawWater) continue;   // the Water spray (fire.ts, element 'water')
           if (spec.scald && !spec.heal && !this.drawSteam) continue;   // the Scalding spray (fire.ts, element 'steam')
+          if (isLifeSpray(spec) && !this.drawLife) continue;   // the Healing spray (life.ts)
           const n = Math.max(1, Math.min(5, spec.sizeN || 1)), { half, range } = sprayDrop(n);
           const face = Math.atan2(s.aimY[i], s.aimX[i]), reach = Math.min(range, Math.hypot(ex - x, ey - y));
           B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.55, P.deep, 0.35, face - half, face + half);

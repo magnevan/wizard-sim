@@ -650,8 +650,13 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
   for (const [kind, fl, top] of st) {                       // an arcade's piers and a colonnade's columns, standing proud of the dark behind
     if ((kind !== 'arcade' && kind !== 'colonnade') || (clear != null && fl + 0.9 < clear)) continue;
     const xs = kind === 'colonnade' ? [0, L] : [i === 0 ? 0 : null, i === w - 1 ? L : null], r = kind === 'colonnade' ? 0.2 : 0.26;
-    for (const x of xs) if (x != null) box(g, MAT.coping, x - r, x + r, yOf(Math.max(fl, low)), yOf(top - 0.8), -0.1, kind === 'colonnade' ? 0.42 : 0.3);
-    if (kind === 'colonnade') box(g, MAT.coping, 0, L, yOf(top - 0.8), yOf(top), -0.1, 0.45);   // the entablature
+    for (const x of xs) if (x != null) {
+      if (kind === 'colonnade' && ART.column) {            // the made column (3.2 m tall), stretched to the storey
+        const y0 = Math.max(fl, low), s = (top - 0.8 - y0) / 3.2, o = ART.column.clone();
+        o.position.set(x, yOf(y0), 0.16); o.scale.set(Math.min(1.4, Math.max(1, s)), s, Math.min(1.4, Math.max(1, s))); g.add(o);
+      } else box(g, MAT.coping, x - r, x + r, yOf(Math.max(fl, low)), yOf(top - 0.8), -0.1, kind === 'colonnade' ? 0.42 : 0.3);
+    }
+    if (kind === 'colonnade') box(g, kitStone(MAT.coping), 0, L, yOf(top - 0.8), yOf(top), -0.1, 0.45);   // the entablature
   }
   if (i !== 0 || w < 2) return;
   const W = w * L, mid = W / 2;
@@ -719,6 +724,26 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
     }
   }
   const skirt: number[] = [], suv: number[] = [], eaves = yOf(it.h);
+  if (it.v === 'timber' && ART.truss && !glass) {         // timber gable ends: the made truss (10 u wide, 5.964 u high) over each gable's stone, scaled to it
+    // a gable is the roof's open edges (the rakes, in many short pieces) that stand in one upright plane along x or z, their top over the middle
+    const ends = new Map<string, { ax: 0 | 2; at: number; lo: number; hi: number; top: number; mid: number }>(); let mx = 0, mz = 0;
+    for (let k = 0; k < v.length / 3; k++) { mx += v[k * 3]; mz += v[k * 3 + 1]; }
+    mx /= v.length / 3; mz /= v.length / 3;
+    for (const [a, b] of once.values()) {
+      if (v[a * 3 + 2] < 0.01 && v[b * 3 + 2] < 0.01) continue;
+      const A = P(a), B = P(b), ax = Math.abs(A[0] - B[0]) < 0.01 ? 0 : Math.abs(A[2] - B[2]) < 0.01 ? 2 : null;
+      if (ax == null) continue;
+      const key = `${ax}:${A[ax].toFixed(1)}`, e = ends.get(key) ?? { ax, at: A[ax], lo: Infinity, hi: -Infinity, top: -Infinity, mid: 0 };
+      for (const p of [A, B]) { const c = p[2 - ax]; e.lo = Math.min(e.lo, c); e.hi = Math.max(e.hi, c); if (p[1] > e.top) { e.top = p[1]; e.mid = c; } }
+      ends.set(key, e);
+    }
+    for (const e of ends.values()) {
+      const c = e.mid, wd = 2 * Math.max(e.hi - c, c - e.lo);   // (a neighbour may cut one foot short: the truss keeps the gable's whole shape)
+      if (wd < 2 || Math.abs(c - (e.lo + e.hi) / 2) > 0.2 * wd) continue;
+      const cx = e.ax === 0 ? e.at : c, cz = e.ax === 0 ? c : e.at, nx = e.ax === 0 ? Math.sign(cx - mx) || 1 : 0, nz = e.ax === 2 ? Math.sign(cz - mz) || 1 : 0;
+      const o = ART.truss.clone(); o.position.set(cx + nx * 0.25, eaves, cz + nz * 0.25); o.rotation.y = Math.atan2(nx, nz); o.scale.set(wd / 10, (e.top - eaves) / 5.964, 1); g.add(o);
+    }
+  }
   for (const [a, b] of once.values()) {
     if (glass || (v[a * 3 + 2] < 0.01 && v[b * 3 + 2] < 0.01)) continue;
     const A = P(a), B = P(b);
@@ -752,6 +777,7 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
   if (kind === 'crown') {                                  // a lantern (a glazed drum under a cap), a bell cote (an open frame under a cap) or a spire
     if (it.v === 'spire') { for (let k = 0; k < 6; k++) put(ROOF_MAT, it.x, it.y, y - yOf(0.3) + yOf(k * 1.1), y + yOf((k + 1) * 1.1), 1.5 - k * 0.24, 1.5 - k * 0.24); put(MAT.coping, it.x, it.y, y + yOf(6.3), y + yOf(7.6), 0.12, 0.12); return g; }
     if (it.v === 'bellcote' && ART.bellcote) { const o = ART.bellcote.clone(); o.position.set(it.x, y - yOf(0.9), it.y); g.add(o); return g; }
+    if (it.v === 'lantern' && ART.lantern) { const o = ART.lantern.clone(); o.position.set(it.x, y - yOf(1.0), it.y); g.add(o); return g; }
     const s = it.v === 'lantern' ? 2.6 : 1.4, hh = it.v === 'lantern' ? 3.0 : 2.2;
     put(GABLE_MAT, it.x, it.y, y - yOf(1.2), y + yOf(0.5), s, s);
     if (it.v === 'lantern') put(GLASS_MAT, it.x, it.y, y + yOf(0.5), y + yOf(hh), s - 0.2, s - 0.2);
@@ -764,6 +790,10 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
     const big = it.v === 'big', [ox, oz] = it.dir ?? [0, 1], d = (it.len ?? 1.5) * (big ? 1.5 : 1), w = big ? 2.4 : 1.5, along = (a: number, b: number) => [Math.abs(oz) * a + Math.abs(ox) * b, Math.abs(ox) * a + Math.abs(oz) * b] as const;
     const cx = it.x - ox * d / 2, cz = it.y - oz * d / 2, [sx, sz] = along(w, d), [rx, rz] = along(w + 0.3, d + 0.2), [wx, wz] = along(w * 0.55, 0.06);
     const up = big ? 2.9 : 1.9;
+    if (ART.dormer) {                                       // the made dormer (2 u square, its window to local +z), its face on the wall line
+      const s = (big ? 1.5 : 1) * 0.9, o = ART.dormer.clone();
+      o.position.set(it.x - ox * (s - 0.1), y - yOf(0.15), it.y - oz * (s - 0.1)); o.rotation.y = Math.atan2(ox, oz); o.scale.setScalar(s); g.add(o); return g;
+    }
     put(GABLE_MAT, cx, cz, y, y + yOf(up), sx, sz);
     put(ROOF_MAT, cx, cz, y + yOf(up), y + yOf(up + 0.3), rx, rz);
     if (big) { const [px, pz] = along(w * 0.6, d + 0.1); put(ROOF_MAT, cx, cz, y + yOf(up + 0.3), y + yOf(up + 0.9), px, pz); }
@@ -820,7 +850,13 @@ function madeStorey(g: THREE.Group, L: number, [w, i, , ground]: NonNullable<Ins
 }
 
 function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false, clear?: number, st?: Inst['st'], open?: number, hollow = false) {
-  const made = bay && st ? st.map(([kind, fl, top], k) => madeStorey(g, L, bay, kind, fl, top, k, hollow, open != null, clear, low)) : null;
+  // an open gateway in the made gate arch (10 u wide, 11.974 u high, 2.1 u deep): it stands for every storey up to the first that clears the opening
+  const arch = open != null && bay && st && ART.gatearch && ART['bay-strip'] ? (st.find(s => s[2] >= open + 0.3)?.[2] ?? h) : null;
+  if (arch != null && bay![1] === 0) {
+    const W = bay![0] * L, o = ART.gatearch.clone();
+    o.position.set(W / 2, yOf(low), -0.3); o.scale.set(W / 10, yOf(arch - low) / 11.974, 0.6); g.add(o);
+  }
+  const made = bay && st ? st.map(([kind, fl, top], k) => (arch != null && top <= arch + 0.01) || madeStorey(g, L, bay, kind, fl, top, k, hollow, open != null, clear, low)) : null;
   const first = made ? made.indexOf(true) : -1, full = h;
   if (first >= 0) {                                        // the grey wall stops under the first made storey; above it, a model or grey per storey
     h = st![first][1];

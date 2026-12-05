@@ -625,7 +625,7 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
             if not n and not t.get('crown') and max(rx1 - rx0, ry1 - ry0) < 0.6:
                 out.append(dict(p='building.finial', x=round((rx0 + rx1) / 2 * G, 3), y=round((ry0 + ry1) / 2 * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
             out.append(dict(p='building.roof', x=round(c.x * G, 3), y=round(c.y * G, 3), h=t['h'], rot=0, src=gid[g],
-                            roof='gable' if gable else 'hip', top=top, verts=verts, tris=tris))
+                            roof='gable' if gable else 'hip', top=top, verts=verts, tris=tris, **({'v': t['gables']} if t.get('gables') else {})))
     return out, tops
 
 

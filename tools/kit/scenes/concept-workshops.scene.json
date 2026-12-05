@@ -5,9 +5,9 @@
   "notes": "The workshops concept (docs/reference/buildings/concept-workshops.jpg) rebuilt with the building tool (docs/threads/modular-buildings.md).",
   "terraces": [
     {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
-    {"id": "b-a", "glyph": "a", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the smithy", "h": 4, "roof": "gable", "ridge": "y", "storeys": ["room"], "chimneys": 1},
+    {"id": "b-a", "glyph": "a", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the smithy", "h": 4, "roof": "gable", "ridge": "y", "storeys": ["room"], "chimneys": 1, "gables": "timber"},
     {"id": "b-m", "glyph": "m", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the workshop range", "h": 8, "roof": "gable", "ridge": "x", "storeys": ["arcade", "room"], "skylight": "s", "crown": "bellcote"},
-    {"id": "b-r", "glyph": "r", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the store loft", "h": 12, "roof": "gable", "ridge": "y", "pitch": 52, "storeys": ["room", "room", "room"]},
+    {"id": "b-r", "glyph": "r", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the store loft", "h": 12, "roof": "gable", "ridge": "y", "pitch": 52, "storeys": ["room", "room", "room"], "gables": "timber"},
     {"id": "b-t", "glyph": "t", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the tank stand", "h": 4, "roof": "flat", "storeys": ["arcade"]}
   ],
   "corners": [

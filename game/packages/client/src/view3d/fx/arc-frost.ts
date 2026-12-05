@@ -39,7 +39,7 @@ import type { SpellLights } from './lights';
 import { channel, hash, surface, type ArcHop, type ArcLook, type Strand, type V3 } from './lightning';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
-import { NOISE } from './glsl';
+import { DEPTH, NOISE } from './glsl';
 import { getKnob } from '../../art/fx-knobs';
 import { FrostVapour, type VapourPath } from './arc-frost-vapour';
 
@@ -105,7 +105,8 @@ void main() {
 
 const FRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uT;
+${DEPTH}
+uniform float uT;
 uint fxPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 ${NOISE}
 in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vTone, vGlow;
@@ -144,7 +145,7 @@ void main() {
   }
   if (c.a < 0.002 && c.r + c.g + c.b < 0.004) discard;
   if (vFlat == 0) {
-    float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+    float scene = sceneZ();
     c *= clamp((scene + vViewZ) / (vStyle == 2 ? 0.5 : 0.2), 0.0, 1.0);
   }
   fxColor = c;
@@ -233,7 +234,7 @@ export class FrostArc implements ArcLook {
   private get mode(): number { return Math.round(K.k.uKMode.v); }
 
   /** The longest any part of a bolt lasts: the mist, the veins or the ghost. */
-  get trailLife(): number { return Math.max(K.k.uKMistLife.v, K.k.uKVeinLife.v + 0.3, K.k.uKGhost.v + 0.2); }
+  get linger(): number { return Math.max(K.k.uKMistLife.v, K.k.uKVeinLife.v + 0.3, K.k.uKGhost.v + 0.2); }
 
   begin(t: number, lights: SpellLights | null): void { this.lights = lights; for (const b of [this.F, this.M, this.B]) b.begin(); this.uT.value = t; this.hits.clear(); this.vap = []; }
 

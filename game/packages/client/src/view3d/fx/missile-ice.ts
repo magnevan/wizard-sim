@@ -29,7 +29,7 @@ import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { SegBatch } from './missile-core';
 import { facetGeometry, iceMaterial } from './ice-spikes';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -157,7 +157,8 @@ const PFRAG = /* glsl */ `
 #include <packing>
 ${HASH}
 ${NOISE}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uClock, uHasTex;
+${DEPTH}
+uniform float uClock, uHasTex;
 uniform sampler2D uShardTex;
 in float vAlong, vAcross, vLen, vHalf, vViewZ;
 in vec4 vW, vX;
@@ -244,7 +245,7 @@ void main() {
     c = vec4(col * a, a);
   }
   if (c.a < 0.003 && c.r + c.g + c.b < 0.004) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / 0.3, 0.0, 1.0);
 }`;
 
@@ -275,7 +276,7 @@ interface Shard {
 
 export class IceVolley implements MissileLook {
   readonly group = new THREE.Group();
-  readonly after = 2.2;
+  readonly linger = 2.2;
   /** Mode 3: the Shard stream (IceStreamFx.alsoDraws) draws the volley's shards, trail and hits; this look only its charge. */
   get byStream(): boolean { return Math.round(K.k.uKMode.v) === 3; }
   private P = new Pieces();
@@ -314,7 +315,7 @@ export class IceVolley implements MissileLook {
       const tau = td - r.t0;
       if (tau < 0) continue;
       const tEnd = r.end - r.t0, fl = Math.min(tau, tEnd), imp = r.end === Infinity ? -1 : td - r.end;
-      if (imp > this.after) continue;
+      if (imp > this.linger) continue;
       const sp = Math.hypot(r.vx, r.vz) || 1, dir: V3 = [r.vx / sp, 0, r.vz / sp], side: V3 = [-dir[2], 0, dir[0]];
       const n = r.n, L = javLen(n), R = javRad(n);
       const head = this.at(r, fl), tip = add(head, dir, 0.3);

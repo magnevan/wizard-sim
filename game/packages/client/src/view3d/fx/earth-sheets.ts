@@ -11,7 +11,7 @@
  * a frozen shot never draws the cracks without it. Outside a browser (tests) it stays null and the cracks are drawn in code.
  */
 import * as THREE from 'three';
-import { COMBAT, EL, MAX_MISSILES, N_EL, PF, type World } from '@wizard-sim/sim';
+import { COMBAT, N_EL, type World } from '@wizard-sim/sim';
 
 const urls = import.meta.glob<string>(['../../../../../content/generated/fx/earth-cracks.png', '../../../../../content/generated/fx/earth-quake.png'], { eager: true, query: '?url', import: 'default' });
 
@@ -48,16 +48,4 @@ export function missileRunes(w: World, j: number): number {
   let s = 0;
   for (let k = 0; k < N_EL; k++) s += w.missiles.els[j * N_EL + k];
   return Math.max(1, Math.min(5, s));
-}
-
-/**
- * Whether missile j is a plain Earth rock (Earth alone: no carried element, no coat, not a heal-stone or an ice
- * shard), which earth.ts draws. A rock carrying something (a meteor, a frost comet, a charged stone) is still a stand-in.
- */
-export function plainRock(w: World, j: number): boolean {
-  const m = w.missiles;
-  if (j < 0 || j >= MAX_MISSILES || !m.alive[j] || m.type[j] !== 1 || m.flags[j] & (PF.heal | PF.freeze | PF.coated)) return false;
-  if (m.look[j] && m.look[j] !== EL.earth) return false;
-  for (let e = 1; e <= N_EL; e++) if (e !== EL.earth && m.els[j * N_EL + e - 1]) return false;
-  return true;
 }

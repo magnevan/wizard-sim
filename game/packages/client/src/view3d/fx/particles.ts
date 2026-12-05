@@ -19,7 +19,7 @@
  * line where they meet the floor or a body.
  */
 import * as THREE from 'three';
-import { HASH, NOISE, RAMPS } from './glsl';
+import { DEPTH, HASH, NOISE, RAMPS } from './glsl';
 import { FX_U } from './stage';
 
 export interface BatchSpec {
@@ -99,14 +99,15 @@ const FRAG = (look: string) => /* glsl */ `
 ${HASH}
 ${NOISE}
 ${RAMPS}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uSoft, uOpacity;
+${DEPTH}
+uniform float uSoft, uOpacity;
 in vec2 vUv; in vec4 vCol; in vec4 vData; in float vViewZ;
 out vec4 fxColor;
 ${look}
 void main() {
   vec4 c = look(vUv, vCol, vData);
   if (c.a <= 0.0 && c.r + c.g + c.b <= 0.0) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / uSoft, 0.0, 1.0) * uOpacity;
 }
 `;

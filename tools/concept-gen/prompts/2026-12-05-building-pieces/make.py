@@ -31,6 +31,8 @@ PIECES = {
                 "A stout dark oak post stands at each side edge, 0.2 metres wide. Across the bottom is a panel 0.9 metres high of honey stone under a moulded oak sill rail. "
                 "Above the sill the whole width between the posts is one great window of small square leaded panes of plain, flat, dark grey glass, divided by two slim oak mullions and one oak transom, "
                 "with a curved oak brace in each top corner and an oak beam along its head."),
+    'belfry': (2.4, 'three fifths', "In its middle is a pair of tall pointed belfry openings side by side, together 1.5 metres wide and 2.7 metres tall, their sill 0.7 metres above the bottom edge: "
+               "each filled with level dark oak louvre boards, a slim stone pier between them, a moulded stone hood over each, and a projecting stone sill under both."),
     'lancet': (2.4, 'three fifths', "In its middle is a pair of narrow pointed-arched lancet windows side by side under one moulded stone hood, together 1.3 metres wide and 2.2 metres tall, their sill 1 metre above the bottom edge: "
                "a slim stone mullion between them, a small pierced quatrefoil in the stone above where their heads meet, a projecting stone sill, and small diamond leaded panes of dark glass."),
     'bellcote': (None, None, None),
@@ -41,6 +43,9 @@ PIECES = {
     'truss': (None, None, None),
     'chimney': (None, None, None),
     'towercrown': (None, None, None),
+    'pinnacle': (None, None, None),
+    'buttress': (None, None, None),
+    'column2': (None, None, None),
     'octbay': (None, None, None),
     'observatory': (None, None, None),
     'portico': (None, None, None),
@@ -58,6 +63,11 @@ PROPS = {
                 "4.4 metres wide and 6 metres high standing on the bottom edge, with heavy moulded stone jambs, two orders of wedge-shaped arch stones and a carved keystone. "
                 "The archway is a real hole right through the slab, open all the way up to the underside of the arch: through it you see only the same plain light grey background as around the piece. "
                 "The piers either side are thick and solid, at least 0.8 metres wide",
+    'pinnacle': "one small stone pinnacle of the kind that stands on a buttress top, a gable end or a tower corner: a square stone base block 0.5 metres wide with a moulded cap, a slim four-sided stone spirelet rising from it with small carved crockets up its edges, "
+                "and a brass ball finial with a spike at its tip; about 2.2 metres tall in all. Its base is cut flat and level.",
+    'buttress': "one stepped stone buttress that stands against a hall wall between two windows: 0.9 metres wide, 7 metres tall, 1.2 metres deep at its foot and stepping back in two sloped stone offsets to 0.4 metres deep at its top, "
+                "a moulded plinth at its foot, a sloped stone weathering on each offset, and a small gabled stone cap at its head. Shown from the front with a slight turn so its stepping depth can be seen. Its back is cut flat where it joins the wall, and its base is cut flat and level.",
+    'column2': "one stout round stone column of a classical portico: a square stone plinth block 0.9 metres wide, a moulded round base, a plain smooth shaft 0.7 metres thick with a gentle taper, and a carved capital of curling acanthus leaves under a square abacus; 4.5 metres tall in all. Its base and its top are cut flat and level.",
     'towercrown': "the crown of a great square clock tower, the piece that stands on top of the plain square tower shaft: a square belfry stage of honey stone 4.8 metres wide and 5 metres tall with a pair of tall pointed louvred openings in each face and a moulded cornice, "
                   "a slim stone pinnacle with a brass finial rising from each of its four corners, and on top, set in from the edges, an eight-sided stone lantern 3 metres wide with a narrow pointed window in each side, "
                   "roofed by a small ribbed dome of blue slate with brass ribs, crowned by a brass armillary sphere on a short post; about 11 metres tall in all. Its base is cut flat and level.",

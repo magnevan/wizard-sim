@@ -5,8 +5,8 @@ parts = [
     dict(g='m', name='the long gallery', h=12, box=(12, 40, 6, 14), roof='gable', ridge='x', storeys=['room', 'tall:8'], dormers='s', dormer='big'),
     dict(g='r', name='the reading room', h=12, box=(5, 13, 5, 18), roof='gable', ridge='y', storeys=['room', 'tall:8']),
     dict(g='b', name="the reading room's bay", h=12, cells=[(6, 12, 19, 20), (7, 11, 19, 21)], roof='hip', corners='cut', storeys=['room', 'tall:8']),
-    dict(g='t', name='the observatory tower', h=16, cells=[(4, 7, 2, 5), (5, 6, 1, 6), (3, 8, 3, 4)], roof='hip', corners='cut', storeys=['room'] * 4, crown='lantern'),
-    dict(g='p', name='the portico', h=6, box=(23, 29, 15, 18), roof='gable', ridge='y', storeys=['colonnade:6']),
+    dict(g='t', name='the observatory tower', h=16, cells=[(4, 7, 2, 5), (5, 6, 1, 6), (3, 8, 3, 4)], roof='hip', corners='cut', storeys=['room'] * 4, crown='observatory'),
+    dict(g='p', name='the portico', h=6, box=(23, 29, 15, 18), roof='gable', ridge='y', pitch=32, storeys=['colonnade:6'], gables='pediment'),
     dict(g='s', name='the book stacks', h=15, box=(41, 50, 4, 18), roof='gable', ridge='y', storeys=['low'] * 5, chimneys=1),
 ]
 objects = [edge('e1', 48.5, 18.5, 'door', "the stacks' door"), dict(id='m0', kind='marker', at=[26, 21])]

@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as pediment.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's library. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, a little brass, soft warm daylight. The second attached image is a finished piece of this same kit: use exactly the same smooth, pale honey stone, block sizes and flat even lighting.
+
+Paint the front of the library portico's pediment, alone, as a flat cut-out: one wide low triangle of dressed honey stone, 7 metres wide at its base and 2.6 metres tall at its peak, with a moulded stone cornice along its base and along both sloping edges. In the middle of the triangle is a carved brass emblem: an open book in a wreath of two laurel branches. Only this stone triangle: no roof, no slates, no columns below.
+
+A straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole triangle in frame with a small margin, its bottom edge straight and level. Nothing growing on it, no people, no text.

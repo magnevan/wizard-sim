@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as telescope.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's library; at the top of its tower is a glazed observatory with a brass telescope inside. Paint that telescope alone, as a flat cut-out.
+
+One large brass refracting telescope on a brass pillar stand with a small oak plinth under it, seen exactly from the side, its tube tilted up to the right at about thirty degrees, with a small finder scope along the tube and a brass setting circle at the pivot. Stylised 3D game look, warm polished brass as in the attached painting, soft even light. It fills most of a square picture.
+
+A straight side-on orthographic view on a plain solid light grey background, perfectly centred, the whole object in frame with a small margin. No room, no glass, no floor, no people, no text.

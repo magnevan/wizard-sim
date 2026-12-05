@@ -79,7 +79,10 @@ function status(r) {
     if (look === 'water') return ['check', 'a Water Place may be claimed by water.ts’s Rain or fall to the stand-ins: confirm in the lab'];
     return ['standin', form === 'earth' ? 'earth-ground.ts claims only a geyser of Earth alone' : 'Arcane’s blast is claimed only in Arcane’s own look'];
   }
-  if (cast === 'conjure') return ['standin', 'every burst effect claims only its element alone (the burst’s element mask), so any extra falls to the stand-ins'];
+  if (cast === 'conjure') {
+    if (form === 'arcane') return ['kept', 'the element’s own burst with Arcane’s glyph arc (arcane-nova.ts), combo-23'];
+    return ['leader', `${name(form)}’s own burst; the extras show only on what it hits (a burst keeps its leader’s look: ring-shape.ts burstLead, 2026-12-05). How the extras should show is open`];
+  }
   return ['check', ''];
 }
 
@@ -117,7 +120,7 @@ const overview = {
     { title: 'Gaps I found (outside the thread’s order)', html: `<ol>
 <li><strong>Life leading with others.</strong> The order’s phase 2 never names them: the lent shapes (Healing spray, Cooling spray, Chain heal, Healing shards, Heal-stone, Rescue spray, the Healing tremor) and the Healing ring, spring and palm carrying an extra. ${all.filter((r) => r.form === 'life' && r.kind === 'standin').length} of ${all.filter((r) => r.form === 'life').length} are stand-ins; the spring with extras is kept (2026-12-04).</li>
 <li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); Kept 2026-12-03: each element’s own Self at once; with Life in it, Heal alone (the sim makes it a heal, the others only ward you); Fire with Water stays Scald.</li>
-<li><strong>Bursts with extras.</strong> Every burst effect claims only its element alone, so any extra turns the whole burst back into a stand-in (an Arcane burst with Fire in it loses its look).</li>
+<li><strong>Bursts with extras.</strong> A burst keeps its leader’s look (the rules: the extras change what the hit does). Since 2026-12-05 the Stone, Ice and Shock bursts draw their own burst whatever they carry, the extras showing only on what they hit; the Arcane bursts carry the element’s own burst (combo-23). How the extras should show on the others is open.</li>
 <li><strong>Places borrowing the wrong effect.</strong> Fixed for the strikes, geysers and blasts (2026-12-03 and 12-04); left: the discharges carrying Fire or Cold as the plain Lightning discharge.</li>
 <li><strong>The lesser extra.</strong> With three elements, how the smaller extra shows is settled only for beams (the filaments rule). Missiles with a second extra (a Fireball with Arcane), the Shard stream with two extras, and every ring, Place and burst are untouched.</li>
 <li><strong>Steam through a carrier.</strong> The Steam quake rides Steam’s ring over Earth’s heave, and the Steam geyser and blast burst with Steam’s ring; the Steam nova draws as Steam’s own ring.</li>

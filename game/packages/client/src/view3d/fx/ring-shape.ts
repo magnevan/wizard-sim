@@ -34,6 +34,14 @@ export const RING = {
  */
 export const novaOrQuake = (s: SpellSpec): boolean => s.shape === 'nova' || (s.shape === 'quake' && s.form === EL.earth);
 
+/**
+ * The element leading a burst with this element mask (the burst event's `els`, a bit per element id), in the rules'
+ * order of forms (rules-c.js FORMS: Life, Earth, Arcane, Ice, Lightning, Water, Fire, Cold). A burst keeps its leader's
+ * look whatever else it holds; the extras change what the hit does. why: code/2026-12-05-burst-leaders
+ */
+const BURST_LEADS = [EL.life, EL.earth, EL.arcane, EL.ice, EL.lightning, EL.water, EL.fire, EL.cold];
+export const burstLead = (els: number): number => BURST_LEADS.find((e) => (els & (1 << e)) !== 0) ?? 0;
+
 /** How much slower than the tuned timing a ring of radius r plays. */
 export const stretchOf = (r: number): number => Math.min(3, Math.max(0.7, r / SHAPES.novaRadius));
 /** The runes behind a ring of radius r (the sim's radius ladder, read back). */

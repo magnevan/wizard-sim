@@ -617,6 +617,11 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
                 out.append(dict(p='building.chimney', x=round((rx0 + (rx1 - rx0) * f) * G, 3), y=round((ry0 + (ry1 - ry0) * f) * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
             if t.get('crown'):                              # one thing standing on the roof's top: a lantern, a bell cote, a spire
                 out.append(dict(p='building.crown', v=t['crown'], x=round((rx0 + rx1) / 2 * G, 3), y=round((ry0 + ry1) / 2 * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
+            if t.get('pinnacles'):                          # a pinnacle on each corner of the part's box, at the eaves
+                bx0, by0, bx1, by1 = poly.bounds
+                bx0, by0, bx1, by1 = bx0 + 0.2, by0 + 0.2, bx1 - 0.2, by1 - 0.2      # standing on the wall head, not off its corner
+                for px, py in ((bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)):
+                    out.append(dict(p='building.pinnacle', x=round(px * G, 3), y=round(py * G, 3), h=t['h'], rot=0, src=gid[g]))
             sky = t.get('skylight')
             if sky and gable and len(cs) == 2 and sky in ('ns' if axis == 'x' else 'ew'):   # a glazed strip in one slope of a gable roof
                 half = (c1 - c0) / 2; far = sky in 'se'; a, b = e0 + (e1 - e0) * 0.12, e1 - (e1 - e0) * 0.12

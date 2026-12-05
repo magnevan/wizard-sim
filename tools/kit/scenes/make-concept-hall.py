@@ -20,7 +20,7 @@ parts = [
     ('f', 'b-kitchen-front', "the kitchens' front", 4, 'lean:x', (38, 43, 11, 12)),
 ]
 terr = [dict(id='t-ground', glyph='P', name='the paving', h=0, mat='cobble', edge='parapet')]
-extra = dict(g=dict(dormers='sew'), k=dict(chimneys=2), t=dict(pitch=62, corners='cut'))
+extra = dict(g=dict(dormers='sew', pinnacles=True), k=dict(chimneys=2), t=dict(pitch=62, corners='cut'))
 for g, id_, name, h, roof, box, *st in parts:
     kind, _, ridge = roof.partition(':')
     terr.append(dict(id=id_, glyph=g, name=name, h=h, roof=kind, **(dict(ridge=ridge) if ridge else {}), **(dict(storeys=st[0]) if st else {}), **extra.get(g, {}), **B)); paint(g, *box)

@@ -3,7 +3,7 @@ from concept_build import build, edge
 
 parts = [
     dict(g='b', name='the back range', h=14, box=(20, 60, 4, 9), roof='gable', ridge='x', storeys=['room', 'room', 'room:6'], dormers='s'),
-    dict(g='T', name='the great tower', h=36, box=(45, 49, 4, 8), roof='hip', pitch=60, storeys=['room'] * 7 + ['belfry'] * 2, crown='orrery'),
+    dict(g='T', name='the great tower', h=36, box=(45, 49, 4, 8), roof='hip', pitch=60, storeys=['room'] * 7 + ['belfry'] * 2, crown='orrery', pinnacles=True),
     dict(g='w', name='the west end', h=12, box=(2, 6, 12, 23), roof='gable', ridge='y', storeys=['room'] * 3, crown='spire'),
     dict(g='l', name='the lodgings', h=12, box=(7, 24, 14, 21), roof='gable', ridge='x', storeys=['arcade', 'room', 'room'], dormers='s', chimneys=2),
     dict(g='c', name='the chapel', h=14, box=(25, 31, 11, 23), roof='gable', ridge='y', storeys=['tall:14']),

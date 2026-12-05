@@ -40,6 +40,7 @@ import { isIceBurst, isIceNova, isIcePatch, isImpale } from './ice-spikes';
 import { plainRock } from './earth-sheets';
 import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
+import { FOV, PITCH } from '../camera3d';
 import { Batch, type RGB } from './standins-batch';import { sprayDrop } from '../../spray-drop';
 
 
@@ -50,6 +51,8 @@ const STAFF_H = 1.35, MISSILE_H = 1.25, BEAM_H = 1.35;
 const WALL_H: Record<number, number> = { [WALL.rock]: 1.9, [WALL.ice]: 2.0, [WALL.barrier]: 2.5, [WALL.curtain]: 2.5 };
 /** How long (s) an event's stand-in stays. */
 const LIFE = { burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
+/** The eye's distance (u) from what it looks at in a 12 u view (camera3d.ts): the aiming previews' widths are set there. */
+const NEAR_EYE = (12 * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV) / 2));
 
 /** An element's colours: light (core, edges), mid (fills), deep (dark fills that read on bright stone). Linear RGB. */
 export interface Pal { light: RGB; mid: RGB; deep: RGB }
@@ -599,6 +602,49 @@ export class Standins {
 
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const s = w.seats, B = this.batch, t = f.t;
+    // Line widths (and the reticle) are in screen terms: as at a 12 u view, thickened as the camera pulls back
+    const me = f.localSeat >= 0 && f.localSeat < MAX_SEATS ? f.localSeat : 0, [mx, my] = at(me);
+    const lw = Math.min(2.2, Math.max(1, Math.hypot(B.eye.x - mx, B.eye.y - B.gy(mx, my), B.eye.z - my) / NEAR_EYE));
+    // The previews are drawn in fine lines: a dark halo, a saturated core and a pale hairline down its middle (pale alone
+    // vanishes on the bright court stone), over a faint fill, with slow dashes. Nothing here is wider than 0.16 u.
+    // H takes the halos and fills, G the cores; the local seat's Place and turret previews switch both to the aim batch.
+    let H = B.tintBuf, G = B.glowBuf;
+    const rim = (x: number, y: number, r: number, Q: Pal, a: number, a0 = 0, a1 = TAU) => {
+      B.arc(H, x, y, r, 0.16 * lw, Q.deep, 0.3 * a, a0, a1);
+      B.arc(G, x, y, r, 0.065 * lw, Q.mid, a, a0, a1);
+      B.arc(G, x, y, r, 0.022 * lw, Q.light, 0.8 * a, a0, a1);
+    };
+    const edge = (ax: number, ay: number, bx: number, by: number, Q: Pal, a0: number, a1: number) => {
+      B.line(H, ax, ay, bx, by, 0.14 * lw, Q.deep, 0.25 * a0, 0.25 * a1);
+      B.line(G, ax, ay, bx, by, 0.055 * lw, Q.mid, a0, a1);
+      B.line(G, ax, ay, bx, by, 0.02 * lw, Q.light, 0.7 * a0, 0.7 * a1);
+    };
+    // a disc on the floor: a fill that gathers toward the rim, the rim, and a ring of dashes turning just outside it
+    const footprint = (x: number, y: number, r: number, Q: Pal, a: number) => {
+      B.ring(H, x, y, 0, r, Q.mid, 0.02 * a, Q.mid, 0.14 * a);
+      rim(x, y, r, Q, a);
+      if (r > 0.6) B.dashArc(G, x, y, r + 0.18, 0.045 * lw, Q.mid, 0.6 * a, Math.max(8, Math.round(r * 5)), 0.45, t * 0.35);
+    };
+    // the aim point: four arcs turning round a pip, breathing a little, in the seat's colour
+    const reticle = (cx: number, cy: number, team: Pal) => {
+      const r = 0.28 * lw * (1 + 0.04 * Math.sin(t * 4)), spin = t * 1.1;
+      for (let q = 0; q < 4; q++) {
+        const a0 = spin + q * (TAU / 4) + 0.24, a1 = a0 + TAU / 4 - 0.48;
+        B.arc(H, cx, cy, r, 0.16 * lw, team.deep, 0.4, a0, a1);
+        B.arc(G, cx, cy, r, 0.065 * lw, team.mid, 0.85, a0, a1);
+        B.arc(G, cx, cy, r, 0.022 * lw, team.light, 0.8, a0, a1);
+      }
+      B.ring(H, cx, cy, 0, 0.08 * lw, team.deep, 0.4);
+      B.ring(G, cx, cy, 0, 0.04 * lw, team.mid, 0.85);
+    };
+    // caster to aim point: dashes marching outward, fading in from the wizard toward the reticle
+    const tether = (bx: number, by: number, cx: number, cy: number, team: Pal) => {
+      const L = Math.hypot(cx - bx, cy - by);
+      if (L < 1.2) return;
+      const ux = (cx - bx) / L, uy = (cy - by) / L, ax = bx + ux * 0.6, ay = by + uy * 0.6, ex = cx - ux * 0.55, ey = cy - uy * 0.55;
+      B.dashLine(H, ax, ay, ex, ey, 0.12 * lw, team.deep, 0, 0.22, 0.26, 0.2, t * 1.4);
+      B.dashLine(G, ax, ay, ex, ey, 0.05 * lw, team.mid, 0, 0.7, 0.26, 0.2, t * 1.4);
+    };
     // every seat's held imbued burst (Shift+LMB held): its ring on yourself, else its cone or line toward the aim
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
@@ -606,19 +652,22 @@ export class Standins {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), onMe ? 'area' : 'conjure'); } catch { continue; }
       if (spec.shape === 'todo') continue;
-      const P = specPal(spec), [x, y] = at(i), a = i === f.localSeat ? 0.8 : 0.5;
-      if (onMe) { const r = SHAPES.novaRadius + (spec.shape === 'quake' ? 1 : 0) + SHAPES.novaPerRune * Math.max(0, spec.power - 1); B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a); continue; }
+      const P = specPal(spec), [x, y] = at(i), a = i === f.localSeat ? 1 : 0.55;
+      if (onMe) { footprint(x, y, SHAPES.novaRadius + (spec.shape === 'quake' ? 1 : 0) + SHAPES.novaPerRune * Math.max(0, spec.power - 1), P, a); continue; }
       const st = imbueStretch(d), reach = imbueReach(spec, st), face = Math.atan2(s.aimY[i], s.aimX[i]);
+      const cs = Math.cos(face), sn = Math.sin(face);
       if (imbueLine(spec)) {
-        const ex = x + Math.cos(face) * reach, ey = y + Math.sin(face) * reach, nx = -Math.sin(face) * SHAPES.imbueLineHalf, ny = Math.cos(face) * SHAPES.imbueLineHalf;
-        B.strip(B.tintBuf, x, y, ex, ey, SHAPES.imbueLineHalf * 2, P.mid, 0.2 * a);
-        B.strip(B.tintBuf, x + nx, y + ny, ex + nx, ey + ny, 0.1, P.deep, a);
-        B.strip(B.tintBuf, x - nx, y - ny, ex - nx, ey - ny, 0.1, P.deep, a);
+        const hw = SHAPES.imbueLineHalf, ex = x + cs * reach, ey = y + sn * reach, nx = -sn * hw, ny = cs * hw;
+        B.strip(B.tintBuf, x, y, ex, ey, hw * 2, P.mid, 0.02 * a, P.mid, 0.1 * a);
+        edge(x + nx, y + ny, ex + nx, ey + ny, P, 0.15 * a, a);
+        edge(x - nx, y - ny, ex - nx, ey - ny, P, 0.15 * a, a);
+        edge(ex + nx, ey + ny, ex - nx, ey - ny, P, a, a);
         continue;
       }
-      const half = imbueHalf(st) * TAU;
-      B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.12 * a, P.mid, 0.3 * a, face - half, face + half);
-      B.circle(B.tintBuf, x, y, reach, 0.08, P.deep, a, face - half, face + half);
+      const half = imbueHalf(st) * TAU, r0 = 0.45;
+      B.ring(B.tintBuf, x, y, r0, reach, P.mid, 0.015 * a, P.mid, 0.11 * a, face - half, face + half);
+      rim(x, y, reach, P, a, face - half, face + half);
+      for (const sd of [-half, half]) { const c2 = Math.cos(face + sd), s2 = Math.sin(face + sd); edge(x + c2 * r0, y + s2 * r0, x + c2 * reach, y + s2 * reach, P, 0.1 * a, 0.8 * a); }
     }
     // the local seat's Place (Area held) or turret (Force held) preview
     const i = f.localSeat;
@@ -626,14 +675,16 @@ export class Standins {
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
     if (!held && !aiming) return;
     const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]), lim = dd > SHAPES.placeRange ? SHAPES.placeRange / dd : 1;
-    const cx = w.bodies.x[i] + s.aimX[i] * lim, cy = w.bodies.y[i] + s.aimY[i] * lim, team = lin(X.TEAMS[i % 4].main);
-    const reticle = () => { B.circle(B.aimBuf, cx, cy, 0.28, 0.06, team, 0.75); B.ring(B.aimBuf, cx, cy, 0, 0.07, team, 0.7); };
+    const cx = w.bodies.x[i] + s.aimX[i] * lim, cy = w.bodies.y[i] + s.aimY[i] * lim;
+    const tp = X.TEAMS[i % 4], team: Pal = { light: lin(tp.light, 1.15), mid: lin(tp.main), deep: lin(tp.deep) }, SG = palOf(EL.sigil);
+    const aim = () => reticle(cx, cy, team);
+    H = G = B.aimBuf;   // why: code/2026-12-03-aim-preview-overlay
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }
       if (spec.shape !== 'turret') return;
-      B.circle(B.aimBuf, cx, cy, 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
-      reticle();
+      rim(cx, cy, 0.65, SG, 0.7);
+      aim(); tether(bx, by, cx, cy, team);
       return;
     }
     const drag = s.dragged[i] === 1, onMe = !drag && dd <= SHAPES.selfAim;
@@ -642,15 +693,20 @@ export class Standins {
     if (onMe && (spec.form === EL.shield || spec.form === EL.sigil)) { try { spec = compile(queueOf(w, i), 'area'); } catch { return; } }
     if (spec.shape === 'todo') return;
     const P = specPal(spec), mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? palOf(EL.shield).mid : P.mid;
+    const M: Pal = { light: [mat[0] * 1.7 + 0.15, mat[1] * 1.7 + 0.15, mat[2] * 1.7 + 0.15], mid: mat, deep: [mat[0] * 0.35, mat[1] * 0.35, mat[2] * 0.35] };
+    // a wall to be: its footprint faint with a lit line down the middle, and a thin sheet of where it will stand
     const ghostWall = (pts: [number, number][]) => {
       for (let k = 0; k + 1 < pts.length; k++) {
-        B.strip(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 0.4, mat, 0.6);
-        B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.85 + 0.15 * Math.sin(t * 6)), mat, 0.25, mat, 0.0);
+        const [ax, ay] = pts[k], [qx, qy] = pts[k + 1];
+        B.strip(H, ax, ay, qx, qy, 0.4, M.mid, 0.12);
+        edge(ax, ay, qx, qy, M, 0.9, 0.9);
+        B.sheet(H, ax, ay, qx, qy, 1.6 * (0.9 + 0.1 * Math.sin(t * 3)), M.mid, 0.14, M.mid, 0.0);
       }
     };
     if (spec.shape === 'ring' || spec.shape === 'orbitals' || spec.shape === 'motes') {
       const r = spec.shape === 'ring' ? STRUCT.ringRadius : STRUCT.orbitRadius;
-      B.circle(B.aimBuf, bx, by, r, 0.12, mat, 0.8); B.circle(B.aimBuf, bx, by, r * 1.12, 0.06, mat, 0.35);
+      rim(bx, by, r, M, 0.9);
+      B.dashArc(G, bx, by, r * 1.1, 0.035, M.light, 0.4, Math.max(10, Math.round(r * 5)), 0.45, -t * 0.35);
       return;
     }
     if (spec.shape === 'arcwall') {
@@ -659,15 +715,17 @@ export class Standins {
       ghostWall(pts);
       return;
     }
-    if (spec.shape === 'drawnwall') { ghostWall([[s.holdX[i], s.holdY[i]], [cx, cy]]); reticle(); return; }
-    if (spec.shape === 'lineglyph') { B.strip(B.aimBuf, s.holdX[i], s.holdY[i], cx, cy, 0.5, palOf(EL.sigil).mid, 0.5); reticle(); return; }
-    if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.aimBuf, cx, cy, r, 0.07, palOf(EL.sigil).deep, 0.6); B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14); reticle(); return; }
-    if (spec.shape === 'lens') { B.circle(B.aimBuf, cx, cy, STRUCT.lensRadius, 0.07, palOf(EL.sigil).deep, 0.6); reticle(); return; }
-    const r = placeRadius(w, i, spec);
-    B.circle(B.aimBuf, cx, cy, r, 0.08, P.deep, 0.6);
-    B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14);
-    reticle();
-    B.strip(B.aimBuf, bx, by, cx, cy, 0.04, team, 0, team, 0.3);
+    if (spec.shape === 'drawnwall') { ghostWall([[s.holdX[i], s.holdY[i]], [cx, cy]]); aim(); return; }
+    if (spec.shape === 'lineglyph') {
+      B.strip(H, s.holdX[i], s.holdY[i], cx, cy, 0.5, SG.mid, 0.08);
+      B.dashLine(G, s.holdX[i], s.holdY[i], cx, cy, 0.05 * lw, SG.light, 0.85, 0.85, 0.4, 0.18, t * 0.8);
+      aim(); return;
+    }
+    if (spec.shape === 'glyph') { footprint(cx, cy, glyphRadiusOf(w, i), { ...SG, mid: P.mid }, 0.9); aim(); tether(bx, by, cx, cy, team); return; }
+    if (spec.shape === 'lens') { footprint(cx, cy, STRUCT.lensRadius, SG, 0.9); aim(); tether(bx, by, cx, cy, team); return; }
+    footprint(cx, cy, placeRadius(w, i, spec), P, 1);
+    aim();
+    tether(bx, by, cx, cy, team);
   }
 
   // ---- events ---------------------------------------------------------------------------------------------------------

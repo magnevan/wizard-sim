@@ -40,6 +40,16 @@ ROLES = {
                # the guard clips (round 3): Meshy text-to-motion, a buckler held across the chest (output/wizard/guard-block.glb) and a
                # crouch braced behind a tower shield (guard-brace.glb); the library's boxing guards held it under the hat brim
                'loops': {'gather': 'mage_soell_cast_8', 'block': 'guard_block', 'brace': 'guard_brace'}},
+    # the infirmary's people (2026-12-05): scenery, no attacks and no death; each clip a loop the scene picks by name
+    'nurse': {'walk': 'walking', 'run': 'running', 'attack': [],
+              'loops': {'idle': 'idle', 'kneel': 'kneel_on_one_knee', 'fetch': 'crouch_pick_up', 'look': 'long_breathe'}},
+    'guard': {'walk': 'walking', 'run': 'running', 'attack': [], 'loops': {'idle': 'idle', 'wave': 'wave_for_help'}},
+    'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
+                      'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe'}},
+    # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)
+    **{w: {'walk': 'walking', 'run': 'running', 'attack': [],
+           'loops': {'sleep': 'sleep_normally', 'groan': 'groan_holding', 'toss': 'toss_and_turn', 'sitlie': 'sit_lie_bed',
+                     'standup': 'stand_up', 'idle': 'idle'}} for w in ('wounded', 'wounded2')},
 }
 LEAD = 1.2   # seconds of clip kept before an attack's hit: the longest game wind-up (the brute's 1.1)
 

@@ -10,6 +10,8 @@ declare -A OPTS=(
   [hooker]="--prop=$P:hook@RightHand"
   [chieftain]="--prop=$P:maul@RightHand --canvas=96 --height=1.8"
   [wizard]="--prop=$P:staff~0.1@RightHand --firm=sword_slash --canvas=64 --height=1.28"   # 1.4x the code wizard (the user: 1.7 too big)
+  # the infirmary's people, about the wizard's height (export.sh only: no baked sheets)
+  [nurse]="--height=1.2" [guard]="--height=1.3" [groundskeeper]="--height=1.2" [wounded]="--height=1.28" [wounded2]="--height=1.22"
 )
 # the wizard also carries every conjured weapon and guard (wizprops.py), hidden: the game shows the one the seat holds
 # (--show: the props shown when the game names none; baked renders take only the staff)

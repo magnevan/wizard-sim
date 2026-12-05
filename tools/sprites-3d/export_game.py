@@ -70,7 +70,7 @@ def run(g):
         return hit[0]
     moves = {'walk': find(role['walk']), 'run': find(role['run'])}
     for k, key in enumerate(role['attack']): moves[f'attack{k}'] = find(key)
-    moves['death'] = find(role['death'])
+    if 'death' in role: moves['death'] = find(role['death'])   # scenery people (the infirmary's) have none
     for name, key in {**role.get('casts', {}), **role.get('loops', {})}.items(): moves[name] = find(key)   # the wizard's spell moves
 
     # each attack's timing, from the weapon hand's path at 24 fps (as render.py's track.json, as pack.py reads it)

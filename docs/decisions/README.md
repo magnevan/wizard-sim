@@ -64,6 +64,7 @@ Nothing proposed.
 - 2026-12-05 · [Spell effects share their shells and their event bookkeeping, not their shaders](code/2026-12-05-fx-shared-shells.md)
 - 2026-12-05 · [Life-led spells draw in Life's look, wearing their extras' colours](code/2026-12-05-life-led-looks.md)
 - 2026-12-05 · [A Stone burst carrying an element: the element's small rings burst out of the line](code/2026-12-05-stone-burst-extras.md)
+- 2026-12-05 · [Scenery people are drawn by the client, not the sim](code/2026-12-05-townsfolk-client-only.md)
 - 2026-12-04 · [Carried Arcane novas: the glyphs in arcane-nova.ts, the blast left to the element's own ring](code/2026-12-04-arcane-carried-glyphs.md)
 - 2026-12-04 · [Arcane blasts carrying an element: Arcane's sigil and wave, the element's own burst beside it](code/2026-12-04-blast-extras.md)
 - 2026-12-04 · [Caltrops carrying an element: Rain or fog stacked on the field, Arcane and Lightning as charged shards](code/2026-12-04-caltrops-extras.md)

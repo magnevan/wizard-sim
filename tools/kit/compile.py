@@ -31,7 +31,8 @@ CLIFF_MIN = 2.0                  # m: an open edge this far over the sea (water,
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
-VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
+STOREY_KINDS = {'room': 4.0, 'tall': 8.0, 'arcade': 4.0, 'low': 3.0}   # a storey's kind -> its usual height (m)
+VARIANTS = {'wall': ('plain', 'window', 'door', 'gate'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
 STOREY = 4.0                     # m: a building's storey (why: docs/explorations/2026-12-05-modular-buildings.md)
 ROOF_PITCH = 45.0                # degrees: a building's roof, unless its level says `pitch`
 ROOF_STEP = 0.25                 # cells between a roof's contour rings
@@ -439,19 +440,32 @@ def bays(allsegs, bld, T, edge_objs, err, gid, lowg, group):
     the roof beside it) and inner (the ids of the wall sections that stand on a lower part of the same building)."""
     key = lambda p: (round(p[0], 4), round(p[1], 4))
     over = {key(o['at']): o.get('v', 'plain') for o in edge_objs}
-    bay_of, lines, storeys = {}, set(), {}
+    bay_of, lines, storeys, stack, centres = {}, set(), {}, {}, {}
     inner = {id(s) for s in allsegs if s[2] in bld and lowg(s) in bld and group[lowg(s)] == group[s[2]]}
     ground = {}
     for s in allsegs:
         if s[2] in bld and id(s) not in inner: ground[group[s[2]]] = max(ground.get(group[s[2]], -1e9), s[3])
     for g in sorted(bld):
         mine = [s for s in allsegs if s[2] == g and s[4] == 'wall']
+        stack[g] = []
         if not mine: storeys[g] = 1; continue
         rise = T[g]['h'] - ground.get(group[g], max(s[3] for s in mine))
-        storeys[g] = max(1, round(rise / STOREY))
-        if abs(rise - storeys[g] * STOREY) > 0.5:
-            err('building-storey', f"{T[g].get('name', g)}: its eaves stand {rise:.1f} m over the ground, not a whole number of {STOREY:g} m storeys",
-                mine[0][0], [gid[g]], 'warning')
+        said = T[g].get('storeys')
+        if said:                                            # named from the ground up: 'kind' or 'kind:height in m'
+            hs = [(k.partition(':')[0], float(k.partition(':')[2] or STOREY_KINDS.get(k.partition(':')[0], STOREY))) for k in said]
+            for k, _ in hs:
+                if k not in STOREY_KINDS: err('building-storey', f"{T[g].get('name', g)}: no storey kind {k!r} (there are {', '.join(STOREY_KINDS)})", mine[0][0], [gid[g]], 'warning')
+            if abs(rise - sum(h for _, h in hs)) > 0.5:
+                err('building-storey', f"{T[g].get('name', g)}: its storeys add up to {sum(h for _, h in hs):g} m but its eaves stand {rise:.1f} m over the ground", mine[0][0], [gid[g]], 'warning')
+            storeys[g] = len(hs)
+        else:
+            storeys[g] = max(1, round(rise / STOREY)); hs = [('room', STOREY)] * storeys[g]
+            if abs(rise - storeys[g] * STOREY) > 0.5:
+                err('building-storey', f"{T[g].get('name', g)}: its eaves stand {rise:.1f} m over the ground, not a whole number of {STOREY:g} m storeys",
+                    mine[0][0], [gid[g]], 'warning')
+        z = T[g]['h'] - rise
+        for n, (k, h) in enumerate(hs):                     # [kind, floor, ceiling] in m; the top storey ends at the eaves
+            stack[g].append([k if k in STOREY_KINDS else 'room', round(z, 2), round(T[g]['h'] if n == len(hs) - 1 else z + h, 2)]); z += h
         straight = [s for s in mine if len(s) == 5 and abs(math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) - 1) < 1e-6]
         halves = [s for s in mine if abs(math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) - 0.5) < 1e-6]
         for s in mine:
@@ -464,18 +478,25 @@ def bays(allsegs, bld, T, edge_objs, err, gid, lowg, group):
             if (key(h0[0]), d(h0)) in ends: continue                                 # not a run's first section
             run, s = [], h0
             while s is not None: run.append(s); s = start.get((key(s[1]), d(s)))
+            ov = lambda s: over.get(key(((s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2)))
+            cuts, k = [], 0                                 # sections marked gate side by side are one bay, as wide as marked
+            while k < len(run):
+                n = k
+                while n < len(run) and (ov(run[n]) == 'gate') == (ov(run[k]) == 'gate'): n += 1
+                cuts += [n - k] if ov(run[k]) == 'gate' else bay_widths(n - k); k = n
             k = 0
-            for w in bay_widths(len(run)):
+            for w in cuts:
                 part = run[k:k + w]; k += w
-                vs = [over.get(key(((s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2))) for s in part]
-                v = 'door' if 'door' in vs else 'plain' if 'plain' in vs or (w < 2 and 'window' not in vs) else 'window'
+                vs = [ov(s) for s in part]
+                v = 'gate' if 'gate' in vs else 'door' if 'door' in vs else 'plain' if 'plain' in vs or (w < 2 and 'window' not in vs) else 'window'   # a gate one cell wide draws nothing: mark two or more
+                centres.setdefault(g, []).append((((part[0][0][0] + part[-1][1][0]) / 2, (part[0][0][1] + part[-1][1][1]) / 2), d(h0)[:2]))
                 for i, s in enumerate(part):
                     bay_of[id(s)] = dict(w=w, i=i, v=v)
                     if i: lines.discard((key(s[0]), g))
-    return bay_of, lines, storeys, inner
+    return bay_of, lines, storeys, inner, stack, centres
 
 
-def roofs(floors, allsegs, bld, T, G, gid, err):
+def roofs(floors, allsegs, bld, T, G, gid, err, centres):
     """Each building part's roof, worked out from its outline, as one building.roof per part (verts: x u, y u, z m over
     the eaves; tris), and each part's roof height (m). A roof rises from the part's open edges, the walls that stand over
     the ground or a lower part, and runs into any taller part beside it: its height at a point is the distance in from
@@ -545,6 +566,21 @@ def roofs(floors, allsegs, bld, T, G, gid, err):
             verts = [v for x, y in pts for v in (round(x * G, 3), round(y * G, 3), round(max(0.0, dist(x, y)) * rise, 3))]
             c = poly.centroid; top = round(max(verts[2::3]), 3)
             tops[g] = max(tops.get(g, 0), top)
+            # roof furniture, by rule: a dormer over each bay of a wall the roof rises from, chimneys spaced along the
+            # ridge, a finial where the roof comes to a point
+            if t.get('dormers') and top / rise >= 1.4:
+                for (cx, cy), (ex, ey) in centres.get(g, []):
+                    for nx, ny in ((-ey, ex), (ey, -ex)):
+                        if poly.contains(Point(cx + nx * 0.75, cy + ny * 0.75)) and dist(cx, cy) < 0.05 and dist(cx + nx * 0.75, cy + ny * 0.75) > 0.7:
+                            out.append(dict(p='building.dormer', x=round(cx * G, 3), y=round(cy * G, 3), h=t['h'], rot=0, src=gid[g], dir=[-nx, -ny], len=round(0.75 * G, 3)))
+            hi = [p for p in pts if dist(*p) * rise >= top - 0.03]
+            rx0, ry0, rx1, ry1 = min(p[0] for p in hi), min(p[1] for p in hi), max(p[0] for p in hi), max(p[1] for p in hi)
+            n = int(t.get('chimneys', 0))
+            for k in range(n):
+                f = (k + 0.5) / n
+                out.append(dict(p='building.chimney', x=round((rx0 + (rx1 - rx0) * f) * G, 3), y=round((ry0 + (ry1 - ry0) * f) * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
+            if not n and max(rx1 - rx0, ry1 - ry0) < 0.6:
+                out.append(dict(p='building.finial', x=round((rx0 + rx1) / 2 * G, 3), y=round((ry0 + ry1) / 2 * G, 3), h=round(t['h'] + top, 2), rot=0, src=gid[g]))
             out.append(dict(p='building.roof', x=round(c.x * G, 3), y=round(c.y * G, 3), h=t['h'], rot=0, src=gid[g],
                             roof='gable' if gable else 'hip', top=top, verts=verts, tris=tris))
     return out, tops
@@ -816,8 +852,8 @@ def compile_scene(sc):
     allsegs = segs + sweeps
     for s in allsegs: s.insert(4, treat(s))   # s = [a, b, terrace, lower, treatment, (('sweep', curve id))]
     lowg = lambda s: low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)))
-    bay_of, bay_lines, storeys, inner = bays(allsegs, bld, T, kind('edge'), err, gid, lowg, building_groups(rows, bld))
-    roof_inst, roof_top = roofs(floors, allsegs, bld, T, G, gid, err)
+    bay_of, bay_lines, storeys, inner, stack, bay_centres = bays(allsegs, bld, T, kind('edge'), err, gid, lowg, building_groups(rows, bld))
+    roof_inst, roof_top = roofs(floors, allsegs, bld, T, G, gid, err, bay_centres)
 
     # ---- runs and joints ----
     key = lambda p: (round(p[0], 4), round(p[1], 4))
@@ -1009,6 +1045,7 @@ def compile_scene(sc):
             v = over.get('v', 'plain')
             if piece.startswith('edge.') and piece.endswith('.straight') and v in VARIANTS.get(tr, ()):
                 if v == 'door': piece, var = 'edge.wall.door', None
+                elif v == 'gate': var = None                # a bay's whole ground storey, drawn from its bay
                 else: var = v
             else:
                 err('edge-variant', f"{label(over)}: a {tr} section here can't be {v!r} (it can be {', '.join(VARIANTS.get(tr, ())) or 'nothing else'})",
@@ -1020,6 +1057,7 @@ def compile_scene(sc):
         b = bay_of.get(id(s))
         if b: it['bay'] = [b['w'], b['i'], storeys[ter], b['v']]     # its bay's width (cells), its place in it, the storeys, the bay's ground storey
         elif ter in bld: it['bay'] = [1, 0, storeys[ter], 'plain']; it.pop('v', None)   # a chamfer or a curve: plain wall
+        if ter in bld and stack.get(ter): it['st'] = stack[ter]   # its storeys from the ground: [kind, floor m, ceiling m]
         if id(s) in inner: it['clear'] = round(lower + roof_top.get(lowg(s), 0), 2)   # it stands on a lower part: what its roof hides (m)
         inst.append(it)
     for o in kind('edge'):

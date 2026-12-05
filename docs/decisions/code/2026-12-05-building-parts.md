@@ -17,4 +17,10 @@ Decided (`tools/kit/compile.py`: `building_groups`, `bays`, `roofs`):
 
 Rejected: an explicit `part of` field on the level (more to keep right in the editor, and touching already says it); roofs solved across the whole building as one straight skeleton (much more code, and the concepts' roofs are per part anyway).
 
+Added the same day, from the hall rebuild:
+
+- A part names its storeys from the ground up (`storeys`: `room`, `low`, `tall`, `arcade`, each optionally `kind:height`); unnamed, they are 4 m rooms as before. The compiler turns them into `st` on each wall instance (`[kind, floor m, ceiling m]`), so the drawing never works out heights itself.
+- A gate is an edge override (`v: gate`), and gate overrides side by side are one bay as wide as marked: the one place a designer sets a bay's width, because an arch's width is the design. It is drawn only; walking through it waits for the gateway work in the thread.
+- Roof furniture is placed by rule, not by hand: `dormers: true` (one over each bay of every wall the roof rises from), `chimneys: n` (spaced along the ridge), and a finial wherever a roof comes to a point. Placed by hand they would be the same repetitive busywork the bays removed; the rule can take a pattern later if the concepts ask for one.
+
 Not done: a lower part's roof is not cut around a turret that stands in it; valleys between two parts of the same height (a cross gable) are not joined.

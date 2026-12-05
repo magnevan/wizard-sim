@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as truss.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.
+
+Isolate and generate a single modular game asset: the timber gable end of a roof, to stand on top of a stone wall: an upright triangle 6 metres wide at its base and 3.6 metres tall, of dark oak framing (two sloping bargeboards along its upper edges, a horizontal tie beam along its base, a king post up the middle and two curved braces), the panels between the timbers filled with pale cream plaster, and a small brass finial at the apex. It is 0.4 metres thick and flat, seen straight from the front; its base is perfectly straight and level.
+
+Show this single piece alone: a standalone, straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. Clean solid structure only, with real depth in its openings: nothing growing on it, nothing hanging on it, no ground, no people, no text.

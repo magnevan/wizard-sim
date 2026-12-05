@@ -28,9 +28,32 @@ PIECES = {
     'gate': (3.6, 'nine tenths', "It holds one wide workshop doorway, 2.8 metres wide and 3.2 metres tall, standing on the bottom edge: a low segmental stone arch over it, heavy stone jambs with rounded lower corners where carts have worn them, "
              "and a pair of closed doors of dark oak planks with long iron strap hinges and a brass bar."),
     'bellcote': (None, None, None),
+    'dormer': (None, None, None),
+    'column': (None, None, None),
+    'gatearch': (None, None, None),
+    'lantern': (None, None, None),
+    'truss': (None, None, None),
     'chimney': (None, None, None),
 }
+TALL = ("It is a modular game asset: a slab of the outer wall of a great hall, 2.4 metres wide, 8 metres tall and 0.6 metres thick, cut out of the building with perfectly straight, "
+        "square edges on all four sides, so that copies can stand side by side with no gaps. The stonework runs right to the left and right edges in level courses of even height. "
+        "The same plain moulded stone band as in the second image runs along the very top edge from side to side. The picture's subject is three tenths as wide as it is tall.\n\n"
+        "In its middle is one tall hall window, 1.3 metres wide and 5.5 metres tall, its sill 1.5 metres above the bottom edge: a moulded stone surround with a pointed arched head, "
+        "one slim stone mullion up the middle and one stone transom across at half height, simple stone tracery in the head, and small leaded panes of dark glass.")
 PROPS = {
+    'column': "one free-standing stone column for a portico: a square plinth, a round smooth shaft 0.4 metres thick that tapers very slightly, and a simple moulded capital with a square top; "
+              "3.2 metres tall in all, of the same honey sandstone as the second image. Its top and bottom are flat and level",
+    'gatearch': "a great gateway arch for a gatehouse, a slab of wall 6 metres wide, 7 metres tall and 0.9 metres thick with perfectly straight, square outer edges: it holds one tall round-headed archway "
+                "4.4 metres wide and 6 metres high standing on the bottom edge, with heavy moulded stone jambs, two orders of wedge-shaped arch stones and a carved keystone. "
+                "The archway is a real hole right through the slab, open all the way up to the underside of the arch: through it you see only the same plain light grey background as around the piece. "
+                "The piers either side are thick and solid, at least 0.8 metres wide",
+    'lantern': "a roof lantern that stands on the top of a tower roof: an eight-sided stone drum 2.4 metres wide with a tall narrow leaded window of dark glass in each side between slim stone piers, "
+               "a moulded stone cornice, and a steep eight-sided cap of blue slate with a brass finial; about 5 metres tall in all. Its base is cut flat and level",
+    'dormer': "a roof dormer that stands on a slate roof slope: a small stone-fronted window house 1.5 metres wide and 2.2 metres tall with one leaded window of dark glass in a stone surround, "
+              "its own little gabled roof of blue slate with a brass finial, and plain stone cheeks; seen straight from the front. Its back and base are cut flat where it would meet the roof",
+    'truss': "the timber gable end of a roof, to stand on top of a stone wall: an upright triangle 6 metres wide at its base and 3.6 metres tall, of dark oak framing "
+             "(two sloping bargeboards along its upper edges, a horizontal tie beam along its base, a king post up the middle and two curved braces), the panels between the timbers filled with pale cream plaster, "
+             "and a small brass finial at the apex. It is 0.4 metres thick and flat, seen straight from the front; its base is perfectly straight and level",
     'bellcote': "a small bell turret that stands on a roof ridge: a square stone base 1.4 metres wide, four slim stone posts with a round arch between each pair, one brass bell hanging inside, "
                 "and a steep little pyramid roof of blue slate with a brass finial; about 4.5 metres tall in all. Its base is cut flat and square where it would sit on the roof",
     'chimney': "a workshop chimney stack that stands on a roof: a square shaft of dressed sandstone 1 metre wide and 3.5 metres tall, a projecting stone band near the top, and two short clay pots; "
@@ -58,4 +81,5 @@ Top row, each piece alone, front-on, evenly spaced, all at the same scale (each 
 Bottom row, wide across the sheet: the workshops building assembled from exactly those pieces and nothing else, seen from high up and a little to one side: a long two-storey range with a row of the archway bays along the ground floor and a row of the window bays above, a blue slate roof with a long glazed strip, the bell turret on the ridge; at its right end a taller three-storey block with its gable to the front; at its left end a low smithy with its gable to the front, the big doors and the chimney. A small wizard in a red robe, 1.8 metres tall, stands at the door for scale.
 
 The repeats should be visible and still look good: this picture is to judge whether a building made of repeated bays reads as one handsome building. Clean solid structure, nothing growing on it, no smoke.""")
-print('wrote', len(PIECES) + 1, 'prompts')
+save('tall', f"{head('tall')}\n\n{STYLE}\n\nIsolate and generate a single modular game asset: one bay of a great hall's wall.\n\n{TALL}\n\n{VIEW}")
+print('wrote', len(PIECES) + 2, 'prompts')

@@ -190,7 +190,7 @@ export async function loadKitArt(): Promise<void> {
 const texUrls = import.meta.glob<string>('../../../../content/generated/textures/*.png', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(slate|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
+const NOT_FLOOR = /^(slate|honey|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -643,8 +643,8 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
     const y0 = Math.max(fl, clear ?? low), ym = fl + (top - fl) * 0.55;
     for (const x of [i === 0 ? 0 : null, i === w - 1 ? L : null]) {
       if (x == null) continue;
-      box(g, MAT.coping, x - 0.22, x + 0.22, yOf(y0), yOf(top - 0.9), -0.1, 0.42);
-      if (ym > y0) box(g, MAT.coping, x - 0.22, x + 0.22, yOf(y0), yOf(ym), -0.1, 0.7);
+      box(g, kitStone(MAT.coping), x - 0.22, x + 0.22, yOf(y0), yOf(top - 0.9), -0.1, 0.42);
+      if (ym > y0) box(g, kitStone(MAT.coping), x - 0.22, x + 0.22, yOf(y0), yOf(ym), -0.1, 0.7);
     }
   }
   for (const [kind, fl, top] of st) {                       // an arcade's piers and a colonnade's columns, standing proud of the dark behind
@@ -688,16 +688,16 @@ const STONE_MAT = new THREE.MeshStandardMaterial({ color: 0xcfa468, roughness: 0
 const kitStone = (plain: THREE.Material) => (ART['bay-strip'] ? STONE_MAT : plain);
 /** u per repeat of the slate texture (twelve courses). */
 const SLATE_U = 4.5;
-let SLATE: THREE.Material | null | undefined;
-/** The roofs' slate (content/generated/textures/slate.png), or the grey-box roof tone without it. */
-function slateMat(): THREE.Material {
-  if (SLATE === undefined) {
-    const url = ART['bay-strip'] ? urlOf('textures/slate.png', texUrls) : undefined;
-    if (!url) return ROOF_MAT;
-    const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-    SLATE = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, side: THREE.DoubleSide });
-  }
-  return SLATE ?? ROOF_MAT;
+/** u per repeat of the gables' stone texture (eight courses). */
+const HONEY_U = 4;
+const BUILDING_TEX: Record<string, THREE.Material> = {};
+/** A building's tiling texture by name (content/generated/textures/<name>.png: slate for roofs, honey for gable walls), or `plain` without the made bays or the texture. */
+function buildingTex(name: string, plain: THREE.Material): THREE.Material {
+  if (BUILDING_TEX[name]) return BUILDING_TEX[name];
+  const url = ART['bay-strip'] ? urlOf(`textures/${name}.png`, texUrls) : undefined;
+  if (!url) return plain;
+  const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return (BUILDING_TEX[name] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side: THREE.DoubleSide }));
 }
 /** A building's roof from the compiler's mesh (a grey box), with a wall under every edge that stands above the eaves (a gable). */
 function roofMesh(it: Inst, glass = false): THREE.Group | null {
@@ -718,17 +718,19 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
       if (once.has(key)) once.delete(key); else once.set(key, [a, b]);
     }
   }
-  const skirt: number[] = [], eaves = yOf(it.h);
+  const skirt: number[] = [], suv: number[] = [], eaves = yOf(it.h);
   for (const [a, b] of once.values()) {
     if (glass || (v[a * 3 + 2] < 0.01 && v[b * 3 + 2] < 0.01)) continue;
     const A = P(a), B = P(b);
     skirt.push(...A, ...B, B[0], eaves, B[2], ...A, B[0], eaves, B[2], A[0], eaves, A[2]);
+    const ua = (A[0] + A[2]) / HONEY_U, ub = (B[0] + B[2]) / HONEY_U, ve = eaves / HONEY_U;   // courses level, running on round a corner
+    suv.push(ua, A[1] / HONEY_U, ub, B[1] / HONEY_U, ub, ve, ua, A[1] / HONEY_U, ub, ve, ua, ve);
   }
-  for (const [list, m] of [[pos, glass ? GLASS_MAT : slateMat()], [skirt, kitStone(GABLE_MAT)]] as const) {
+  for (const [list, m] of [[pos, glass ? GLASS_MAT : buildingTex('slate', ROOF_MAT)], [skirt, buildingTex('honey', kitStone(GABLE_MAT))]] as const) {
     if (!list.length) continue;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); geo.computeVertexNormals();
-    if (list === pos) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(list === pos ? uv : suv, 2));
     const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
   }
   return g;
@@ -787,11 +789,11 @@ const ARCADE_CUT = 3.7;
  * stretched to it.
  */
 function madeStorey(g: THREE.Group, L: number, [w, i, , ground]: NonNullable<Inst['bay']>, kind: string, fl: number, top: number, k: number, hollow: boolean, open: boolean, clear: number | undefined, low: number): boolean {
-  const S = ART['bay-strip'], ht = top - fl;
-  if (!S || ht < 3 || ht > 5.5 || fl < low - 0.1 || (clear != null && fl < clear - 0.1) || (k === 0 && open)) return false;
+  const S = ART['bay-strip'], ht = top - fl, T = kind === 'tall' && ht >= 6 && ht <= 15 ? ART['bay-tall'] : undefined;   // (the tall bay is an 8 m piece)
+  if (!S || (!T && (ht < 2.8 || ht > 6.5)) || fl < low - 0.1 || (clear != null && fl < clear - 0.1) || (k === 0 && open)) return false;
   const y = yOf(fl), sy = ht / 4, W = w * L;
   const put = (m: THREE.Object3D, x: number, sx = 1, dy = 0, s = sy) => { const o = m.clone(); o.position.set(x, y + dy, 0); o.scale.set(sx, s, 1); g.add(o); };
-  const strips = (x0: number, x1: number, s = sy) => { const n = Math.max(1, Math.round(x1 - x0)); for (let j = 0; j < n; j++) put(S, x0 + (x1 - x0) * j / n, (x1 - x0) / n, 0, s); };
+  const strips = (x0: number, x1: number, s = sy, dy = 0) => { const n = Math.max(1, Math.round(x1 - x0)); for (let j = 0; j < n; j++) put(S, x0 + (x1 - x0) * j / n, (x1 - x0) / n, dy, s); };
   const centred = (m: THREE.Object3D, mw: number) => {
     if (i !== 0) return true;
     const side = (W - mw) / 2;
@@ -809,7 +811,12 @@ function madeStorey(g: THREE.Group, L: number, [w, i, , ground]: NonNullable<Ins
   }
   if (k === 0 && ground === 'door') return !!ART['bay-door'] && kind === 'room' && W >= 4 && centred(ART['bay-door'], 4);
   if (k === 0 && ground === 'gate') return !!ART['bay-gate'] && W >= 6 && centred(ART['bay-gate'], 6);
-  return kind === 'room' && !!ART['bay-window'] && W >= 4 && centred(ART['bay-window'], 4);
+  if (T) {                                                  // a tall room: its strips are stretched to its height too
+    if (W < 4) return false;
+    if (i === 0) { const side = (W - 4) / 2; if (side > 0.05) for (const dy of [0, yOf(ht / 2)]) { strips(0, side, sy / 2, dy); strips(W - side, W, sy / 2, dy); } put(T, side, 1, 0, ht / 8); }
+    return true;
+  }
+  return (kind === 'room' || kind === 'low') && !!ART['bay-window'] && W >= 4 && centred(ART['bay-window'], 4);
 }
 
 function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false, clear?: number, st?: Inst['st'], open?: number, hollow = false) {

@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as dormer.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.
+
+Isolate and generate a single modular game asset: a roof dormer that stands on a slate roof slope: a small stone-fronted window house 1.5 metres wide and 2.2 metres tall with one leaded window of dark glass in a stone surround, its own little gabled roof of blue slate with a brass finial, and plain stone cheeks; seen straight from the front. Its back and base are cut flat where it would meet the roof.
+
+Show this single piece alone: a standalone, straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. Clean solid structure only, with real depth in its openings: nothing growing on it, nothing hanging on it, no ground, no people, no text.

@@ -142,11 +142,13 @@ export const WATER_GLSL = `${LIB}
 ${NOISE}`;
 
 /** A body of water: a grid over its box (for the swell), cut to its outline in the shader. `toward`: the way it must flow (water above a fall runs to the lip), whatever its shape. */
-export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number], lip?: (ax: number, ay: number, bx: number, by: number) => boolean): THREE.Mesh {
+export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number], lip?: (ax: number, ay: number, bx: number, by: number) => boolean, baked?: { data: Uint8Array; W: number; H: number }): THREE.Mesh {
   const xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]);
   const box = { x0: Math.min(...xs) - 0.5, y0: Math.min(...ys) - 0.5, x1: Math.max(...xs) + 0.5, y1: Math.max(...ys) + 0.5 };
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
-  const f = shoreField(rings, box, 0.5, size, open, lip);
+  // the scene's bake (kit-bake.ts) when its grid is this one's, else computed here (the map editor's live compiles)
+  const W = Math.max(2, Math.ceil(bw / 0.5) + 1), H = Math.max(2, Math.ceil(bh / 0.5) + 1);
+  const f = baked && baked.W === W && baked.H === H ? baked : shoreField(rings, box, 0.5, size, open, lip);
   const sdf = new THREE.DataTexture(f.data, f.W, f.H, THREE.RGFormat, THREE.UnsignedByteType);
   sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
   const geo = new THREE.PlaneGeometry(bw, bh, Math.min(256, Math.ceil(bw)), Math.min(256, Math.ceil(bh))).rotateX(-Math.PI / 2);

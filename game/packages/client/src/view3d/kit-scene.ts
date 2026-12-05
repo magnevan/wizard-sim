@@ -16,7 +16,8 @@
 import * as THREE from 'three';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../lab/kit-stones';
-import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, type KitData, type KitPiece } from '../lab/kit-render';
+import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../lab/kit-render';
+import { heightGrid, heightIn } from '../lab/kit-bake';
 import { optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
@@ -62,6 +63,10 @@ export class KitScene {
   /** The scene built now ('' before the first load). */
   name = '';
   private heights = new Map<number, number>();
+  /** The floors' baked heights (lab/kit-bake.ts), or null (a compile without a bake: everything is raycast). */
+  private floorGrid: ReturnType<typeof heightGrid> | null = null;
+  /** The walkable pieces (flights, steps, the plaza's disc), with their boxes: raycast where the floor grid can't tell. */
+  private walkPieces: { obj: THREE.Object3D; box: THREE.Box3 }[] = [];
   private ray = new THREE.Raycaster();
   /** The art loads so far, in order (each loads only what the ones before didn't). */
   private art: Promise<void> = Promise.resolve();
@@ -111,16 +116,17 @@ export class KitScene {
     this.batch?.dispose();
     this.batch = null;
     for (const o of [...this.root.children]) { this.root.remove(o); disposeKit(o); }
-    this.walkable.length = 0; this.occluders.length = 0; this.heights.clear();
+    this.walkable.length = 0; this.occluders.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.floorGrid = null;
   }
 
   private index(kit: THREE.Group): void {
     kit.updateMatrixWorld(true);
+    this.floorGrid = this.data.bake ? heightGrid(this.data.bake.heights, yOf) : null;
     for (const o of kit.children) {
       if (o.userData.floor) { this.walkable.push(o); continue; }
       if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
-      if (inst && WALKABLE_PIECE.test(inst.p)) { this.walkable.push(o); continue; }
+      if (inst && WALKABLE_PIECE.test(inst.p)) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
       if (inst && NEVER_FADE.test(inst.p)) continue;
       if (!o.visible) continue;
       const box = new THREE.Box3().setFromObject(o);
@@ -129,13 +135,25 @@ export class KitScene {
     }
   }
 
-  /** The ground's height (u) under scene point (x, z): the highest floor or flight there; NaN off everything. Cached per 1/4 u. */
+  /**
+   * The ground's height (u) under scene point (x, z), rounded to 1/4 u: the highest floor or flight there; NaN off
+   * everything. The floors come from the scene's bake; only the walkable pieces whose box covers the point are raycast
+   * (cached). Without a bake, everything walkable is raycast.
+   */
   heightAt(x: number, z: number): number {
+    const X = Math.round(x * 4) / 4, Z = Math.round(z * 4) / 4;
+    const g = this.floorGrid, floor = g ? heightIn(g, X, Z) : NaN;
+    let near: THREE.Object3D[] | null = null;
+    if (g) {
+      for (const p of this.walkPieces) if (X >= p.box.min.x && X <= p.box.max.x && Z >= p.box.min.z && Z <= p.box.max.z) (near ??= []).push(p.obj);
+      if (!near) return floor;
+    }
     const k = Math.round(x * 4) * 8192 + Math.round(z * 4);
     let h = this.heights.get(k);
     if (h === undefined) {
-      this.ray.set(new THREE.Vector3(Math.round(x * 4) / 4, 500, Math.round(z * 4) / 4), new THREE.Vector3(0, -1, 0));
-      h = this.ray.intersectObjects(this.walkable, true)[0]?.point.y ?? NaN;
+      this.ray.set(new THREE.Vector3(X, 500, Z), new THREE.Vector3(0, -1, 0));
+      h = this.ray.intersectObjects(near ?? this.walkable, true)[0]?.point.y ?? NaN;
+      if (near && !(h >= floor)) h = floor;   // the floor over the piece there, or no piece under the ray
       if (this.heights.size > 200_000) this.heights.clear();
       this.heights.set(k, h);
     }

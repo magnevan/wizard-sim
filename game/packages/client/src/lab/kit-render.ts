@@ -711,7 +711,7 @@ function buildingTex(name: string, plain: THREE.Material): THREE.Material {
   if (!url) return plain;
   const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.MeshStandardMaterial({ map: t, roughness: name === 'skylight' ? 0.35 : 0.88, side: THREE.DoubleSide });
-  if (name === 'skylight') { m.emissiveMap = t; m.emissive.set(0xffffff); m.emissiveIntensity = 0.55; }   // lit from the workshop below
+  if (name === 'skylight') { m.emissiveMap = t; m.emissive.set(0xffffff); m.emissiveIntensity = 0.25; m.color.set(0xb8b0a8); }   // lit from the workshop below, a glow and not a lamp
   return (BUILDING_TEX[name] = m);
 }
 /** u a roof's edge board hangs below the slates, so the roof reads as a thick thing with an edge. */
@@ -722,6 +722,9 @@ const FASCIA_MAT = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 
 const GUTTER_MAT = new THREE.MeshStandardMaterial({ color: 0x7a5c34, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
 const BRASS_MAT = new THREE.MeshStandardMaterial({ color: 0xd4a544, roughness: 0.4, metalness: 0.7 });
 const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0x2f3550, roughness: 0.6, side: THREE.DoubleSide });
+const CREST_MAT = new THREE.MeshStandardMaterial({ color: 0xd9a63e, roughness: 0.4, metalness: 0.65, side: THREE.DoubleSide });
+/** u a level ridge's brass cresting stands above its cap. */
+const CREST = 0.22;
 /** u a ridge or hip cap laps down each slope. */
 const CAP = 0.32;
 /** A building's roof from the compiler's mesh (a grey box), with a wall under every edge that stands above the eaves (a gable). */
@@ -818,6 +821,8 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
       n.set(os[0][3], os[0][4], os[0][5]); quad([V, p1, p12, p2]); board(p1, p12); board(p12, p2);
     }
   }
+  const crest: number[] = [], rim = new Set<number>();
+  for (const [a, b] of once.values()) { rim.add(a); rim.add(b); }
   if (!glass && carded()) {                                // a cap over every ridge and hip: where two slopes meet in a crest
     const faces = new Map<string, number[]>();
     for (let k = 0; k < t.length; k += 3) for (const [a, b, c] of [[t[k], t[k + 1], t[k + 2]], [t[k + 1], t[k + 2], t[k]], [t[k + 2], t[k], t[k + 1]]]) {
@@ -833,15 +838,18 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
       if (len < 0.4 || n1.y < 0.15 || n2.y < 0.15 || C1[1] > top || C2[1] > top || deep(C1) < 0.3 || deep(C2) < 0.3) continue;   // a sliver where a roof is cut by a wall is no crest
       const mid = new THREE.Vector3((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2), e = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]).normalize();
       if (n1.clone().add(n2).dot(new THREE.Vector3(...C1).sub(mid)) > -0.01) continue;   // a valley
-      const up = n1.clone().add(n2).normalize().multiplyScalar(0.07), a0 = [A[0] + up.x, A[1] + up.y, A[2] + up.z], b0 = [B[0] + up.x, B[1] + up.y, B[2] + up.z];
+      const back = Math.min(CAP, len * 0.9);                 // a cap stops short of the roof's edge: its square end would poke out past the eaves
+      const Ac = rim.has(f[0]) ? [A[0] + e.x * back, A[1] + e.y * back, A[2] + e.z * back] : A, Bc = rim.has(f[1]) ? [B[0] - e.x * back, B[1] - e.y * back, B[2] - e.z * back] : B;
+      const up = n1.clone().add(n2).normalize().multiplyScalar(0.07), a0 = [Ac[0] + up.x, Ac[1] + up.y, Ac[2] + up.z], b0 = [Bc[0] + up.x, Bc[1] + up.y, Bc[2] + up.z];
+      if (Math.abs(A[1] - B[1]) < 0.02) crest.push(...a0, ...b0, b0[0], b0[1] + CREST, b0[2], ...a0, b0[0], b0[1] + CREST, b0[2], a0[0], a0[1] + CREST, a0[2]);   // a level ridge: its brass cresting
       for (const [nn, C] of [[n1, C1], [n2, C2]] as const) {
         const d = new THREE.Vector3().crossVectors(nn, e); if (d.dot(new THREE.Vector3(...C).sub(mid)) < 0) d.negate();
         d.multiplyScalar(CAP).addScaledVector(nn, 0.04);
-        cap.push(...a0, ...b0, B[0] + d.x, B[1] + d.y, B[2] + d.z, ...a0, B[0] + d.x, B[1] + d.y, B[2] + d.z, A[0] + d.x, A[1] + d.y, A[2] + d.z);
+        cap.push(...a0, ...b0, Bc[0] + d.x, Bc[1] + d.y, Bc[2] + d.z, ...a0, Bc[0] + d.x, Bc[1] + d.y, Bc[2] + d.z, Ac[0] + d.x, Ac[1] + d.y, Ac[2] + d.z);
       }
     }
   }
-  for (const [list, m] of [[edge, FASCIA_MAT], [gutter, GUTTER_MAT], [cap, CAP_MAT]] as const) {
+  for (const [list, m] of [[edge, FASCIA_MAT], [gutter, GUTTER_MAT], [cap, CAP_MAT], [crest, CREST_MAT]] as const) {
     if (!list.length) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
@@ -916,7 +924,17 @@ const CARD_W: Record<string, number> = { window: 4, lancet: 4, gallery: 4, door:
 const CARD_MAT: Record<string, THREE.Material | null> = {};
 const CARD_GEO = new THREE.PlaneGeometry(1, 1);
 /** Multiplied into every stone picture: the piece pictures are a yellower honey than the concept paintings' pink-honey. */
-const STONE_TINT = 0xf6ecff;
+const STONE_TINT = 0xfff4f0;
+let EAVE_SHADE: THREE.Material | null = null;
+/** The soft shade a roof's overhang leaves along the top of a wall: dark at the eaves, gone 0.8 m down. Painted on, because the stage's light is the whole kit's and flat on a wall. */
+function eaveShade(): THREE.Material {
+  if (EAVE_SHADE) return EAVE_SHADE;
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64;
+  const x = c.getContext('2d')!, gr = x.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+  return (EAVE_SHADE = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x2a1c34, transparent: true, depthWrite: false }));
+}
 const PLINTH_MAT = new THREE.MeshStandardMaterial({ color: 0xb98f68, roughness: 0.95 });
 /** A bay card's material (content/generated/textures/bay-<name>.png), or null without it. `plain-body` is the plain card under its top band, for wall that has more wall above it. */
 function cardMat(name: string): THREE.Material | null {
@@ -938,8 +956,9 @@ function backdrop(name: string, plain: number | null): THREE.Material | null {
   if (name in BACKDROP) return BACKDROP[name];
   const url = urlOf(`textures/${name}.png`, texUrls);
   if (!url) return (BACKDROP[name] = plain == null ? null : new THREE.MeshBasicMaterial({ color: plain }));
+  const shade = name === 'arcade-back' ? 0xb4b0b8 : 0xffffff;   // a walk's back wall sits in its ceiling's shade
   const t = new THREE.TextureLoader().load(url); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return (BACKDROP[name] = new THREE.MeshBasicMaterial({ map: t }));
+  return (BACKDROP[name] = new THREE.MeshBasicMaterial({ map: t, color: shade }));
 }
 let BACK_U = 0;
 /** Lays a backdrop W wide and H high at depth z, its picture at its own 3:2: each bay carries on where the last one built left off, so a run of bays shows the wall going by, not one door per arch. */
@@ -974,7 +993,10 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
     const n = Math.max(1, Math.round((x1 - x0) / CARD_W.plain)), rows = Math.max(1, Math.round(ht / 4));
     for (let j = 0; j < n; j++) for (let r = 0; r < rows; r++) card(r === rows - 1 ? 'plain' : 'plain-body', x0 + (x1 - x0) * j / n, (x1 - x0) / n, y + H * r / rows, H / rows);
   };
-  const body = () => box(g, STONE_MAT, 0, L, y, y + H, -0.6, 0);   // the wall behind the cards
+  const body = () => {                                     // the wall behind the cards, and the eaves' shade along a top storey
+    box(g, STONE_MAT, 0, L, y, y + H, -0.6, 0);
+    if (storeys > 0 && k === storeys - 1) { const o = new THREE.Mesh(CARD_GEO, eaveShade()); o.position.set(L / 2, y + H - 0.7, 0.045); o.scale.set(L, 1.4, 1); o.renderOrder = 2; g.add(o); }
+  };
   const centred = (name: string) => {
     if (!cardMat(name)) return false;
     body();
@@ -1108,6 +1130,7 @@ function piece(it: Inst): THREE.Group | null {
     }
     else if (kind === 'wall' && it.base != null) {          // an overhanging part: its wall from where it starts, corbelled out over the shade below
       if (carded()) for (const [a, b, z] of [[1.5, 1.0, -0.38], [1.0, 0.5, -0.16], [0.5, 0, 0.06]]) box(g, STONE_MAT, 0, L, yOf(it.base - a), yOf(it.base - b), -0.6, z);   // three corbel courses, stepping out
+      if (carded()) box(g, STONE_MAT, 0, L, yOf(it.base - 0.5), yOf(it.base - 0.3), -2.6, -0.6);   // and its soffit
       else {
         box(g, MAT.dark, 0, L, yOf(low), yOf(it.base - 1.5), -0.72, -0.55);
         box(g, MAT.coping, 0, L, yOf(it.base - 1.5), yOf(it.base - 0.8), -0.6, -0.3); box(g, MAT.coping, 0, L, yOf(it.base - 0.8), yOf(it.base), -0.6, 0.05);

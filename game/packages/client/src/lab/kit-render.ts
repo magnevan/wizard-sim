@@ -742,7 +742,7 @@ const GUTTER_MAT = new THREE.MeshStandardMaterial({ color: 0xd6a53e, roughness: 
 const BRASS_MAT = new THREE.MeshStandardMaterial({ color: 0xd4a544, roughness: 0.4, metalness: 0.7 });
 const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0xcf9f3c, roughness: 0.45, metalness: 0.35, emissive: 0x33240a, side: THREE.DoubleSide });   // gilded hip and ridge rolls
 let COLUMN_TONED = false;
-const MADE_BUTTRESS = false;   // off: the Meshy buttress is lumpier and paler than the stone-built one (2026-12-05)
+const MADE_BUTTRESS = false;   // why: code/2026-12-05-buttress-built-from-stone
 const OBS_GLASS = new THREE.MeshStandardMaterial({ color: 0xcfe2ee, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
 const CREST_MAT = new THREE.MeshStandardMaterial({ color: 0xd9a63e, roughness: 0.4, metalness: 0.65, side: THREE.DoubleSide });
 /** u a level ridge's brass cresting stands above its cap. */

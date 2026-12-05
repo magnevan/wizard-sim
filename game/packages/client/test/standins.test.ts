@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { ARCH, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, createWorld, devRefillRunes, devSpawnEnemy, devStage, step } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from '../src/demo';
 import { Standins } from '../src/view3d/fx/standins';
+import { FAMILIES } from '../src/view3d/fx/standins-notes';
 
 /** A representative of every form × lead element (the 3D lab's sheets), each with the ticks it runs. */
 const RECIPES = [
@@ -33,7 +34,7 @@ describe('3D stand-ins', () => {
       for (const [x, y] of [[1.5, 0], [2, 1.6], [2, -1.7]]) devSpawnEnemy(w, ARCH.swarmer, x, y);
       devStage(w, { hold: true, puppet: -1, goal: null, aim: 0 });   // held: no wind-up telegraphs to count
       const d = parseDemo(`${r}@1.5,0`)!, s = new Standins();
-      s.drawFire = true; s.drawArcane = true; s.drawEarth = true; s.drawCold = true; s.drawLightning = true; s.drawLife = true;   // each 3D effect off: the stand-ins draw everything
+      for (const f of FAMILIES) s.standin[f] = true;   // each 3D effect off: the stand-ins draw everything
       let most = 0;
       try {
         for (let k = 0; k < 150; k++) {
@@ -63,7 +64,7 @@ describe('3D stand-ins', () => {
       if (w.events.some((e) => e.kind === 'burst')) burstTick = w.clock[0];
     }
     expect(burstTick).toBeGreaterThan(0);
-    const recs = () => (s as unknown as { recs: unknown[] }).recs.length;
+    const recs = () => (s as unknown as { notes: { recs: unknown[] } }).notes.recs.length;
     const n = recs();
     s.afterStep(w);   // the same step again, as a replay would
     expect(recs()).toBe(n);

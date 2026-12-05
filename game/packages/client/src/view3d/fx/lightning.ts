@@ -28,11 +28,12 @@ import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
 import { iceZapWait } from './ice-spikes';
 import type { SpellLights } from './lights';
-import { selfDraws } from './self-mix';
+import type { CarriedLook } from './carried';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
+import { selfDraws } from './from-sim';
 
 /** Times (s): a held arc's hop (the sim zaps every SHAPES.arcInterval, 0.2 s), Shock on yourself, the scorch. */
 const L = { hop: 0.2, shock: 0.75, scorch: 3.2 };
@@ -75,18 +76,13 @@ export interface ArcHop {
   strands: () => Strand[];
 }
 /** A carried element's look for the held arc, registered with LightningFx.carry(). */
-export interface ArcLook {
-  readonly group: THREE.Object3D;
-  /** Seconds a bolt's trail (what it leaves in the air and on the floor) is asked for after it fired. */
-  readonly trailLife: number;
+export interface ArcLook extends CarriedLook {
   begin(t: number, lights: SpellLights | null): void;
   /** Each bolt still showing (k > 0); a held hop shows only its newest. */
   bolt(h: ArcHop): void;
-  /** Each bolt fired within trailLife, for what it leaves (h.k is 0 once the bolt itself has gone). */
+  /** Each bolt fired within `linger`, for what it leaves (h.k is 0 once the bolt itself has gone). */
   trail(h: ArcHop): void;
   end(): void;
-  reset(): void;
-  dispose(): void;
 }
 
 /**
@@ -371,7 +367,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar; uniform vec3 uGlow; uniform float uHazeT;
+${DEPTH} uniform vec3 uGlow; uniform float uHazeT;
 ${K.glsl}
 ${HASH}
 ${NOISE}
@@ -404,7 +400,7 @@ void main() {
     float m = max(0.0, 1.0 - s); m = m * m * (3.0 - 2.0 * m);
     vec3 hc = vec3(0.32, 0.18, 1.35) * hazeTex(m) * vI;   // a deeper violet than the bolts' glow, so it reads as charged air on the sand
     if (hc.r + hc.g + hc.b < 0.003) discard;
-    float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+    float sc = sceneZ();
     fxColor = vec4(hc * clamp((sc + vViewZ) / 0.4, 0.0, 1.0), 0.0);
     return;
   }
@@ -418,7 +414,7 @@ void main() {
   float core = exp(-s * s * 1.6), glow = max(0.0, (exp(-s * s * 0.14 / (uKSpread * uKSpread)) - 0.1065) / 0.8935);
   vec3 c = (vec3(2.2) * core * uKCore + uGlow * glow * 0.85 * uKGlow) * vI;
   if (c.r + c.g + c.b < 0.004) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = vec4(c * clamp((scene + vViewZ) / 0.2, 0.0, 1.0), 0.0);
 }`;
 
@@ -605,7 +601,7 @@ export class LightningFx {
           };
           const later = this.recs.some((q) => q.kind === 'chan' && q.seed === r.seed && q.look === r.look && q.tick > r.tick && t >= firstBorn(q.tick / 60, rate));
           if (!later) volley(t, t0, t0 + L.hop, rate, fade, (born, n, k) => C.bolt(hopAt(r.seed * 1.7 + n * 7.31, k, t - born)), true);
-          volley(t, t0, t0 + L.hop, rate, C.trailLife, (born, n) => C.trail(hopAt(r.seed * 1.7 + n * 7.31, fadeOf(t - born, fade), t - born)));
+          volley(t, t0, t0 + L.hop, rate, C.linger, (born, n) => C.trail(hopAt(r.seed * 1.7 + n * 7.31, fadeOf(t - born, fade), t - born)));
           continue;
         }
         if (C && r.kind === 'snap') {
@@ -615,7 +611,7 @@ export class LightningFx {
           let s: Strand[] | null = null;
           const hop: ArcHop = { a: a1, b: b1, n: r.n, carry: r.carry, seed: sd, k, age: Math.max(0, age - lag), fromStaff: r.fromStaff, link: down, strands: () => (s ??= r.fromStaff ? boltStrands(a1, b1, r.n, sd, false, this.heightAt) : linkStrands(a1, b1, r.n, sd, down || 1)) };
           if (age >= lag && k > 0) C.bolt(hop);
-          if (age >= lag && age - lag < C.trailLife) C.trail(hop);
+          if (age >= lag && age - lag < C.linger) C.trail(hop);
           continue;
         }
         const hazeLife = K.k.uKHazeLife.v;
@@ -661,7 +657,7 @@ export class LightningFx {
           let s: Strand[] | null = null;
           const hop: ArcHop = { a: top, b: foot, n: r.n, carry: r.carry, seed: r.seed, k, age, fromStaff: true, link: 0, strands: () => (s ??= strikeStrands(top, foot, r.n, r.seed)) };
           if (k > 0) C.bolt(hop);
-          if (age < C.trailLife) C.trail(hop);
+          if (age < C.linger) C.trail(hop);
           continue;
         }
         if (k > 0) {
@@ -691,7 +687,7 @@ export class LightningFx {
             let s: Strand[] | null = null;
             const hop: ArcHop = { a: a1, b: b1, n: r.n, carry: r.carry, seed: sd, k, age, fromStaff: false, link: 1, strands: () => (s ??= linkStrands(a1, b1, r.n, sd, 1)) };
             if (k > 0) C.bolt(hop);
-            if (age < C.trailLife) C.trail(hop);
+            if (age < C.linger) C.trail(hop);
           }
           continue;
         }

@@ -20,7 +20,7 @@
  */
 import * as THREE from 'three';
 import { FIRE_TEX } from './fire-sheets';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -80,7 +80,7 @@ const FRAG = /* glsl */ `
 #include <packing>
 ${HASH}
 ${NOISE}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
 uniform float uTime, uEnd, uHot, uRim, uOn, uHasFlow;
 uniform vec4 uLobe;
 uniform sampler2D uFlow;
@@ -111,7 +111,7 @@ void main() {
   float hole = fbm3(vec3(vWp.x * 1.25 + uTime * 0.9, vWp.z * 1.25 - uTime * 0.6, uTime * 1.4 + 2.0));
   a *= smoothstep(0.4, 0.5, hole + 0.3 * (1.0 - smoothstep(0.25, 0.75, vS)));
   if (a <= 0.0) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   float vz = (viewMatrix * vec4(vWp, 1.0)).z;
   float soft = clamp((scene + vz) / 0.5, 0.0, 1.0);
   vec4 o;

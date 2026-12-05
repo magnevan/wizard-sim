@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { GroundStrip } from './beam-strip';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { knobUniforms } from './knobs3d';
 import { ParticleBatch, premulMaterial, streamMotion } from './particles';
 import { FX_U } from './stage';
@@ -55,7 +55,8 @@ ${HASH}
 ${NOISE}
 ${VOL_COMMON}
 ${K.glsl}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 uniform float uLen, uClock, uAge, uOn, uAfter, uHit, uN, uW, uV, uFront, uIgn, uFloorY;
 in vec3 vWorld;
 out vec4 fxColor;
@@ -232,14 +233,10 @@ void main() {
   gL = uLen; gAf = uAfter;
   vec3 sd = sideOf(uDir), o = ro - uA;
   vec3 lro = vec3(dot(o, uDir), o.y, dot(o, sd)), lrd = vec3(dot(rd, uDir), rd.y, dot(rd, sd));
-  vec3 inv = 1.0 / lrd, t0 = (uLo - lro) * inv, t1 = (uHi - lro) * inv;
-  vec3 tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float tIn = boxEntry(lro, lrd, uLo, uHi), tOut = length(vWorld - ro);
   // stop at the world's depth; by the hit (mode 2) look a little past the body, so the fork wraps round it, and keep the
   // steam over the body see-through (as beam-fire.ts does)
-  float sceneT = scene / max(dot(rd, fwd), 1e-3);
+  float sceneT = sceneDist(rd);
   vec3 surface = lro + lrd * sceneT;
   float bodyPx = 0.0;
   if (uKMode >= 1.5) {

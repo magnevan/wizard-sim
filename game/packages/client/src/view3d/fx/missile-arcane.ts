@@ -36,7 +36,7 @@ import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { FX_U } from './stage';
 
 const K = knobUniforms('3d.missile.arcane', {
@@ -72,7 +72,8 @@ ${HASH}
 ${NOISE}
 ${ARC_RAMP}
 uniform vec3 uP, uDir, uSide, uLo, uHi;
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 // uImp: s since it ended (-1 in flight); uChg: the charge 0..1 (-1 not charging); uFloorL: the floor in the frame (u)
 // uR1, uR2, uR3: the splash's rings (the impact on the end, the reduced and the outer ring centred 0.3 of theirs on)
 uniform float uClock, uR, uTail, uImp, uChg, uFloorL, uFlown, uSalt, uR1, uR2, uR3, uWash;
@@ -171,11 +172,8 @@ vec2 plasma(vec3 l) {
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   vec3 lo = vec3(dot(ro - uP, uDir), ro.y - uP.y, dot(ro - uP, uSide)), ld = vec3(dot(rd, uDir), rd.y, dot(rd, uSide));
-  vec3 inv = 1.0 / ld, t0 = (uLo - lo) * inv, t1 = (uHi - lo) * inv, tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  float sceneT = scene / max(dot(rd, fwd), 1e-3);
+  float tIn = boxEntry(lo, ld, uLo, uHi), tOut = length(vWorld - ro);
+  float sceneT = sceneDist(rd);
   // on the hit, look a little past the body, so the blast wraps round it
   tOut = min(tOut, sceneT + 0.4 * step(0.0, uImp));
   if (tOut <= tIn) discard;
@@ -270,7 +268,8 @@ void main() {
 
 const PFRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uT;
+${DEPTH}
+uniform float uT;
 ${HASH}
 ${NOISE}
 ${ARC_RAMP}
@@ -310,7 +309,7 @@ void main() {
       float a = (0.85 + 0.15 * core) * k;
       c = vec4(col * a, a);
     }
-    float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+    float sc = sceneZ();
     fxColor = c * clamp((sc + vViewZ) / 0.12, 0.0, 1.0); return;
   }
   if (kind > 3.5 && kind < 4.5) {
@@ -391,7 +390,7 @@ void main() {
     c.a = rim * k;
   }
   if (c.a < 0.003 && c.r + c.g + c.b < 0.003) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / 0.25, 0.0, 1.0);
 }`;
 
@@ -425,7 +424,7 @@ interface Ball {
 
 export class ArcaneBoulder implements MissileLook {
   readonly group = new THREE.Group();
-  readonly after = 2.0;
+  readonly linger = 2.0;
   private B = new Pieces();
   private vols: PlasmaVol[] = [];
   private jolt = new THREE.Vector3();
@@ -451,7 +450,7 @@ export class ArcaneBoulder implements MissileLook {
       const tau = td - r.t0;
       if (tau < 0) continue;
       const tEnd = r.end - r.t0, fl = Math.min(tau, tEnd), imp = r.end === Infinity ? -1 : td - r.end;
-      if (imp > this.after) continue;
+      if (imp > this.linger) continue;
       const sp = Math.hypot(r.vx, r.vz) || 1, dir: V3 = [r.vx / sp, 0, r.vz / sp], side: V3 = [-dir[2], 0, dir[0]];
       const n = r.n, R = r.r * 0.95 * K.k.uKSize.v;
       const head = this.at(r, fl);

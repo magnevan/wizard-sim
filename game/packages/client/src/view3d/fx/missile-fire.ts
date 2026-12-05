@@ -30,7 +30,7 @@ import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
-import { HASH, NOISE, RAMPS } from './glsl';
+import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE, RAMPS } from './glsl';
 import { FX_U } from './stage';
 
 const K = knobUniforms('3d.missile.fire', {
@@ -55,7 +55,8 @@ const VOL_FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 uniform vec3 uP, uDir, uSide, uLo, uHi;
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 // uImp: s since it ended (-1 in flight); uChg: the charge 0..1 (-1 not charging); uWash: how far the hit washes on (u)
 // uSpl: the reduced ring's radius (the gas splash, centred 0.3 of it on); uR1: the impact ring's (the blast core, on the end)
 uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uWash, uSalt, uFlown, uSmokeK, uSpl, uR1, uR3;
@@ -65,14 +66,7 @@ uniform vec3 uHS;
 uniform vec4 uT0, uT1;
 in vec3 vWorld;
 out vec4 fxColor;
-vec3 gasRamp(float h) {
-  h = clamp(h, 0.0, 1.0);
-  vec3 c0 = vec3(2.1, 1.35, 0.35), c1 = vec3(1.7, 0.62, 0.05), c2 = vec3(1.1, 0.22, 0.015), c3 = vec3(0.35, 0.025, 0.004), c4 = vec3(0.025, 0.004, 0.002);
-  if (h < 0.2) return mix(c0, c1, h / 0.2);
-  if (h < 0.45) return mix(c1, c2, (h - 0.2) / 0.25);
-  if (h < 0.7) return mix(c2, c3, (h - 0.45) / 0.25);
-  return mix(c3, c4, (h - 0.7) / 0.3);
-}
+${JET_GAS_RAMP}
 // where the head's mass is (frame units) at impact time i: the blast core stays on the end, pushed on only a little
 vec3 headC(float i) { return vec3(0.4 * max(uR1, 0.3 * uSpl) * (1.0 - exp(-i / 0.08)), 0.25 * i * i, 0.0); }
 float burst(vec3 l, vec4 T, float R) {
@@ -178,11 +172,8 @@ vec2 gas(vec3 l, vec3 w) {
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   vec3 lo = vec3(dot(ro - uP, uDir), ro.y - uP.y, dot(ro - uP, uSide)), ld = vec3(dot(rd, uDir), rd.y, dot(rd, uSide));
-  vec3 inv = 1.0 / ld, t0 = (uLo - lo) * inv, t1 = (uHi - lo) * inv, tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  float sceneT = scene / max(dot(rd, fwd), 1e-3);
+  float tIn = boxEntry(lo, ld, uLo, uHi), tOut = length(vWorld - ro);
+  float sceneT = sceneDist(rd);
   // on the hit, look a little past the body, so the wash wraps round it
   tOut = min(tOut, sceneT + 0.4 * step(0.0, uImp));
   if (tOut <= tIn) discard;
@@ -260,7 +251,8 @@ void main() {
 
 const PFRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uT;
+${DEPTH}
+uniform float uT;
 uniform sampler2D uBurn, uSmoke;
 ${HASH}
 ${NOISE}
@@ -339,7 +331,7 @@ void main() {
     }
   }
   if (c.a < 0.003 && c.r + c.g + c.b < 0.003) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / 0.25, 0.0, 1.0);
 }`;
 
@@ -377,7 +369,7 @@ export function ringsOf(r: MissileRec): [number, number, number] {
 
 export class Fireball implements MissileLook {
   readonly group = new THREE.Group();
-  readonly after = 1.8;
+  readonly linger = 1.8;
   private B = new Pieces();
   private vols: GasBall[] = [];
   private jolt = new THREE.Vector3();
@@ -403,7 +395,7 @@ export class Fireball implements MissileLook {
       const tau = td - r.t0;
       if (tau < 0) continue;
       const tEnd = r.end - r.t0, fl = Math.min(tau, tEnd), imp = r.end === Infinity ? -1 : td - r.end;
-      if (imp > this.after) continue;
+      if (imp > this.linger) continue;
       const sp = Math.hypot(r.vx, r.vz) || 1, dir: V3 = [r.vx / sp, 0, r.vz / sp], side: V3 = [-dir[2], 0, dir[0]];
       const n = r.n, R = r.r * 0.9 * K.k.uKSize.v;
       const head = this.at(r, fl);

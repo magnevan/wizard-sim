@@ -13,9 +13,8 @@
  * live shards each frame. It draws from them alone (a pure function of the clock and the records), so rollback is
  * ice-stream.ts's rewind of those records.
  */
-import * as THREE from 'three';
-import { EL, N_EL, PF, type World } from '@wizard-sim/sim';
 import type { SpellLights } from './lights';
+import type { CarriedLook } from './carried';
 
 /** Where a shard ended. Positions are sim (x, z); h is the shard's height there, g the floor's. */
 export interface StreamLand {
@@ -36,26 +35,7 @@ export interface StreamZap { tick: number; t: number; seed: number; x: number; z
 export interface StreamShard { slot: number; x: number; h: number; z: number; vx: number; vz: number; age: number; seed: number; n: number }
 
 /** An extra element's look for the Shard stream, registered with IceStreamFx.carry(). */
-export interface StreamExtra {
-  readonly group: THREE.Object3D;
-  /** Seconds after a landing (or a hop) that it still asks to be drawn. */
-  readonly after: number;
-  /** Draw at effect time t (s): the landings and hops of the last `after` seconds, and the live shards of this extra. */
+export interface StreamExtra extends CarriedLook {
+  /** Draw at effect time t (s): the landings and hops of the last `linger` seconds, and the live shards of this extra. */
   update(t: number, lands: readonly StreamLand[], zaps: readonly StreamZap[], shards: readonly StreamShard[], lights: SpellLights | null): void;
-  reset(): void;
-  dispose(): void;
-}
-
-/** The extras in the order the rules rank their shape (rules-c.js SHAPE_ORDER, Ice outranking Cold and Water). */
-export const STREAM_EXTRAS = [EL.arcane, EL.lightning, EL.cold, EL.water] as const;
-
-/** The extra element a Shard stream shard carries (an EL id), with its runes, or [0, 0] for plain Ice or a healing shard. */
-export function streamExtraOf(w: World, j: number): [number, number] {
-  const m = w.missiles;
-  if (m.type[j] !== 2 || m.flags[j] & (PF.heal | PF.coated)) return [0, 0];
-  for (const el of STREAM_EXTRAS) {
-    const n = m.els[j * N_EL + el - 1];
-    if (n > 0) return [el, n];
-  }
-  return [0, 0];
 }

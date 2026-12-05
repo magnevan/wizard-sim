@@ -4,7 +4,7 @@
  * bolt shader recoloured: a white core in a warm green-gold glow where Lightning's is violet.
  *
  * - **Pollen**: after each strike, gold motes drift up and out of the path, as the Life beam's pollen does, fading over
- *   `trailLife` s; more of them with more Life runes.
+ *   `linger` s; more of them with more Life runes.
  * - **The extras**: Lightning is in the heal, so a share of the motes (Lightning's runes over all the runes: EXTRAS in
  *   life.ts) glow Lightning's violet instead, as the Healing spring's blades take their extras' colours.
  * - **The hit**: a warm green light on the body healed.
@@ -29,7 +29,7 @@ function along(pts: V3[], s: number): V3 {
 
 export class LifeArc implements ArcLook {
   readonly group = new THREE.Group();
-  readonly trailLife = POLLEN.life;
+  readonly linger = POLLEN.life;
   /** The bolts (green-gold), Life's pollen (gold) and the extras' motes (Lightning's violet). */
   private B = new BoltBatch();
   private P = new BoltBatch();

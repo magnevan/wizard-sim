@@ -1,0 +1,58 @@
+{
+ "slug": "guard",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "Armature|walking_man|baselayer",
+   "duration": 1.0333,
+   "stride": 1.378
+  },
+  "run": {
+   "source": "Armature|running|baselayer",
+   "duration": 0.6333,
+   "stride": 1.6914
+  },
+  "idle": {
+   "source": "Idle",
+   "duration": 4.0
+  },
+  "wave": {
+   "source": "Wave_for_Help",
+   "duration": 5.0333
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.574,
+ "props": [],
+ "tris": 4999,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

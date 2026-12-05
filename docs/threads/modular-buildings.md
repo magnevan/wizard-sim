@@ -47,6 +47,14 @@ The first rebuild, with the tool as it stands: [the hall concept over its rebuil
 
 A fresh Sonnet agent, given the five grey-box renders under the names A to E and the five concepts, paired all five correctly: hall, library and lodgings at confidence 5 of 5, workshops 4, the academy's front 3 ("mostly by elimination"). So the tool can now say enough to tell these buildings apart; it cannot yet say what makes the weakest two themselves. What it named as missing in shape, most repeated first: a real open archway you can see and walk through (hall, front); depth in arcades, buttresses and porticos (hall, lodgings, library); an overhanging oriel (lodgings); things standing on roofs (a lantern, a bell cote, bigger dormers, a skylight); stepped gables and turret caps other than a plain cone; a second row of roofs behind the front (front). Least convincing as a building: the workshops ("a plain two-storey school block").
 
+### Rounds 14 to 16 (2026-12-05)
+
+Opus critic, out of 10, hall / library / lodgings / workshops / range: round 14 gave 5 / 4 / 4 / 6 / 4, round 15 gave 5 / 4 / 4 / 5 / 4. Round 16 is not scored. The scores have stayed flat since round 12; the critic puts the ceiling at 5 while the wall cards read flat and evenly beige.
+
+What changed: a gable roof is trimmed to its wall lines (no wings where a porch meets a taller part); paving under carded buildings (it shows under an overhang and behind an arcade); hip caps skip edges under 1.5 u; no eaves overhang into a part within 3 m of the same height; chimney stacks carry two flues; tall buttresses end in a pinnacle; gatehouses have a 7 m ground storey and an 8 u gate card; the observatory is nearly the tower's width; the library's stacks are gabled; the range's spire stands on a stone base; a `loft` storey kind (loft doors under a hoist beam, from `loftdoor.png`).
+
+Still open from the critic: the gate passages have no vault and no view through; the lodgings' oriel is a recessed bay under a pyramid cap, not a corbelled octagon; the library tower's walls are blank; the hall's west lean-to roof overhangs its wall; the workshops have no water tank (the picture is `pieces/tank.png`, waiting for the user's OK before Meshy) and a small forge chimney; no banners or steps anywhere; wall cards flat.
+
 ## Next
 
 The concept challenge above decides the order.

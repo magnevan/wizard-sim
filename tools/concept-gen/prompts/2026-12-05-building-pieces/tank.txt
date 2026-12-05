@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as tank.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, polished copper and brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit: use exactly the same smooth, pale honey stone and block sizes.
+
+Isolate and generate a single modular game asset: the workshops' water tank on its stand. A round riveted copper tank 2.2 metres across and 2.2 metres tall with a low domed copper lid and a brass ball finial, three brass hoops around its body, standing on a square honey stone stand 2.6 metres wide and 2.4 metres tall. The stand is four square stone piers with a round stone arch between each pair and a moulded stone slab on top. One short copper pipe elbow comes out of the tank's side near its top. The whole piece is about 5 metres tall and its base is cut flat and level.
+
+Show this single piece alone: a three-quarter view from slightly above, so the front and one side of the stand and the roundness of the tank both read clearly, on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. Clean solid structure only: nothing growing on it, no ground, no people, no text.

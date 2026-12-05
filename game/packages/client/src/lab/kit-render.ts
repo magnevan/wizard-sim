@@ -837,7 +837,7 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
       if (Math.abs(A[1] - B[1]) < 0.02 && C[1] < A[1] - 0.05) continue;   // a slope's top edge: it ends against a wall
       ox /= l; oz /= l; if (ox * (C[0] - A[0]) + oz * (C[2] - A[2]) > 0) { ox = -ox; oz = -oz; }
       const mx = (A[0] + B[0]) / 2 + ox * 0.9, mz = (A[2] + B[2]) / 2 + oz * 0.9, src = (it as Inst & { src?: string }).src;
-      if (PARTS.some(f => f.id !== src && f.h >= it.h && f.polys.some(([outer]) => inOutline(outer, mx, mz)))) continue;   // it runs into a part as tall or taller: no overhang into its wall
+      if (PARTS.some(f => f.id !== src && f.h >= it.h - 3 && f.polys.some(([outer]) => inOutline(outer, mx, mz)))) continue;   // it runs into a part as tall or taller: no overhang into its wall
       const o = [ox * OVERHANG, -(n.x * ox + n.z * oz) * OVERHANG / n.y, oz * OVERHANG], A2 = add(A, o), B2 = add(B, o);
       quad([A, B, B2, A2]); board(A2, B2);
       for (const i of [a, b]) outs.set(i, [...(outs.get(i) ?? []), [...o, n.x, n.y, n.z]]);
@@ -913,7 +913,7 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
     return g;
   }
   if (kind === 'crown') {                                  // a lantern (a glazed drum under a cap), a bell cote (an open frame under a cap) or a spire
-    if (it.v === 'spire') { for (let k = 0; k < 6; k++) put(ROOF_MAT, it.x, it.y, y - yOf(0.3) + yOf(k * 1.1), y + yOf((k + 1) * 1.1), 1.5 - k * 0.24, 1.5 - k * 0.24); put(MAT.coping, it.x, it.y, y + yOf(6.3), y + yOf(7.6), 0.12, 0.12); return g; }
+    if (it.v === 'spire') { put(STONE_MAT, it.x, it.y, y - yOf(1.6), y + yOf(1.0), 2.4, 2.4); put(PLINTH_MAT, it.x, it.y, y + yOf(1.0), y + yOf(1.2), 2.7, 2.7); for (let k = 0; k < 8; k++) put(ROOF_MAT, it.x, it.y, y + yOf(1.2 + k * 1.1), y + yOf(1.2 + (k + 1) * 1.1), 2.4 - k * 0.29, 2.4 - k * 0.29); put(BRASS_MAT, it.x, it.y, y + yOf(10.0), y + yOf(11.2), 0.12, 0.12); return g; }
     if (it.v === 'bellcote' && ART.bellcote) { const o = ART.bellcote.clone(); o.position.set(it.x, y - yOf(0.9), it.y); g.add(o); return g; }
     if (it.v === 'orrery' && ART.lantern) {                // the lantern with a brass armillary sphere on its cap
       const o = ART.lantern.clone(); o.position.set(it.x, y - yOf(1.0), it.y); g.add(o);
@@ -1002,7 +1002,7 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
 }
 
 /** u each bay card is wide (tools/kit/bay_cards.py cuts them from the piece pictures); a card is one 4 m storey high, `tall` 8 m. */
-const CARD_W: Record<string, number> = { window: 4, lancet: 4, gallery: 4, belfry: 4, door: 4, arcade: 4, gate: 8, plain: 2, tall: 4 };
+const CARD_W: Record<string, number> = { window: 4, lancet: 4, gallery: 4, belfry: 4, loft: 4, door: 4, arcade: 4, gate: 8, plain: 2, tall: 4 };
 const CARD_MAT: Record<string, THREE.Material | null> = {};
 const CARD_GEO = new THREE.PlaneGeometry(1, 1);
 /** Multiplied into every stone picture: the piece pictures are a yellower honey than the concept paintings' pink-honey. */
@@ -1126,6 +1126,7 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
   if (tall) return W >= 4 ? centred('tall') : blank();
   if (W < 4 || kind === 'tall') return blank();
   if (kind === 'belfry' && cardMat('belfry')) return centred('belfry');
+  if (kind === 'loft' && cardMat('loft')) return W >= 4 ? centred('loft') : blank();   // loft doors under a hoist beam
   // variety by rule: a low storey (a stair turret's) and the top storey of a part of three or more take the lancet pair
   return centred((kind === 'low' || (storeys >= 3 && k === storeys - 1)) && cardMat('lancet') ? 'lancet' : 'window');
 }

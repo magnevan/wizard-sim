@@ -10,7 +10,7 @@
     {"id": "b-b", "glyph": "b", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the reading room's bay", "h": 10, "roof": "hip", "corners": "cut", "pitch": 30, "storeys": ["tall:10"]},
     {"id": "b-t", "glyph": "t", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the observatory tower", "h": 17, "roof": "hip", "corners": "cut", "pitch": 22, "storeys": ["room", "room", "room", "room:5"], "crown": "observatory"},
     {"id": "b-p", "glyph": "p", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the portico", "h": 6, "roof": "gable", "ridge": "y", "pitch": 32, "storeys": ["colonnade:6"], "gables": "pediment"},
-    {"id": "b-s", "glyph": "s", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the book stacks", "h": 15, "roof": "hip", "storeys": ["low", "low", "low", "low", "low"], "chimneys": 1}
+    {"id": "b-s", "glyph": "s", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the book stacks", "h": 15, "roof": "gable", "ridge": "y", "pitch": 30, "storeys": ["low", "low", "low", "low", "low"], "chimneys": 1}
   ],
   "corners": [
     "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",

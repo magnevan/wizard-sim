@@ -11,9 +11,48 @@ Step 1, first slice, no credits: a level with `"kind": "building"` compiles into
 
 To look: in `game/`, `npm run dev`, then `http://localhost:5187/kit3d.html?layout=court-b&x=95&y=34&view=90` or `?layout=patch-buildings&x=42&y=22&view=90`, or open the scene in the editor (`editor.html?scene=court-b`).
 
+## The concept challenge (the user, 2026-12-05)
+
+On the first grey boxes: "a reasonable first step", but "if we took something like this and just textured it, it would be very visually uninteresting. The roof line is very simple, the windows are repetitive". "To be usable, these tools need to allow for enough diversity to create interesting buildings, and agents need to be challenged to build interesting buildings." Their idea: have Codex paint concept art with "enough creative freedom such that it will generate interesting/realistic architecture, and then use that as a challenge to improve the tools such that we can roughly re-create it". The failure to avoid: "giving it grey boxes that it just painted over".
+
+So the tool's features are now driven by concepts, in a loop:
+
+1. **Concepts from a written brief, never a grey box.** What the building is for, its rooms, its real size, the camera, and an approved picture for style only. Prompts: `tools/concept-gen/prompts/2026-12-05-buildings/`.
+2. **Take each picture apart** into its architectural moves (a projecting block, wings of different heights, cross gables, a stair turret, an arcade, tall windows, dormers, chimneys) and tally them across the pictures. The commonest moves the tool can't say are the backlog, in that order.
+3. **Rebuild each concept with the tool**, render it at the same angle, and compare side by side. The gaps are the next features.
+4. **Enough is a blind match:** a fresh agent given the grey-box rebuilds and the concepts shuffled can pair them.
+
+Two rules for whoever designs a building, agent or person (proposed by Claude, not yet agreed): design from the inside out (the brief is a list of rooms, and each room shows on the outside), and judge at two scales (the ground storey at play height, the roofline in wide views). Agents make three takes that share no footprint or silhouette.
+
+### Round 1 (2026-12-05)
+
+Five concepts in `docs/reference/buildings/` (originals in `.reference/buildings-2026-12-05/`): [the great hall](../reference/buildings/concept-hall.jpg), [the academy's front](../reference/buildings/concept-range.jpg), [the library](../reference/buildings/concept-library.jpg), [the lodgings](../reference/buildings/concept-lodgings.jpg), [the workshops](../reference/buildings/concept-workshops.jpg). All five came out as believable buildings and differ from each other; briefing by rooms worked (every room asked for shows on the outside).
+
+The moves they use, by how many of the five use each, and what the tool has today:
+
+| Move | In | The tool today |
+|---|---|---|
+| One building made of parts of different heights and depths (a gatehouse, a hall, a kitchen wing; end blocks stepping forward) | 5 | Parts can be painted side by side, but each is its own building: storeys are counted from the neighbour's roof, and walls are drawn between them |
+| A roof per part that meets its neighbours: a lower roof leaning on a taller wall, cross gables, a pyramid or cone on a tower, a lean-to over a porch or cloister | 5 | Hip or one gable, each sloping away from every wall, taller neighbours included |
+| Roof furniture: dormers, chimneys, finials and ridge cresting, a bell cote or lantern | 5 | None |
+| Storeys of different kinds: a tall room (windows two storeys high, buttresses between), an open arcade at the ground, low storeys (the book stacks), attics | 4 | Every storey is 4 m with one window |
+| Towers and bays that aren't square: a round or eight-sided stair turret, a bay window, an oriel | 4 | Square only (an eight-sided footprint can be painted with chamfers, untested) |
+| Doors with a porch, a gablet or steps | 4 | A dark opening |
+| A gateway through a part | 2 | None (next on the old list) |
+| What only art can do: tracery, banners, lanterns, a change of material (the workshops' timber gables) | 5 | For the art test |
+
+The first rebuild, with the tool as it stands: [the hall concept over its rebuild](../reference/buildings/rebuild-hall-r0.jpg) (scene `concept-hall`). The parts are recognisable (gatehouse, turret, hall, porch, kitchens), which says painting parts is the right base. What's wrong is the table's top rows: the turret's door runs its whole height and the upper parts have windows only at the top (storeys counted from the neighbour's roof), every roof slopes away from the taller wall beside it, the hall is a row of small windows, and there is no arch.
+
 ## Next
 
-In this order:
+The concept challenge above decides the order.
+- [ ] A building of several parts: storeys from the real ground, no walls where parts touch below the lower eaves, a lower roof running into a taller wall.
+- [ ] Roof kinds per part: a gable with its ridge direction, cross gables, a lean-to, a pyramid; then roof furniture by rule (dormers, chimneys, finials).
+- [ ] Storey kinds per part: a tall room with buttresses, an open arcade, low storeys.
+- [ ] Rebuild all five concepts after each of these, and run the blind match.
+- [ ] Windows sit a little off centre in their bays in the grey box (the user, 2026-12-05: "not a big issue at this stage").
+
+Then, as the tally orders them:
 - [ ] A gateway through a mass (`v: gate`), replacing `PASSAGES` in `tools/kit/room.py`.
 - [ ] Towers as stacked sections on a building's corner.
 - [ ] A building tool in the map editor: paint a footprint, storeys buttons that set `h`, the roof kind.

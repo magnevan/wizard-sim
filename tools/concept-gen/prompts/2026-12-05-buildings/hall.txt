@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as hall.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard. Take only its style from it: stylised 3D, warm sandstone, gold trim, deep blue slate roofs, warm morning light. The architecture in your picture should be new.
+
+Design one building as a real architect would, and paint it standing alone on plain pale paving, seen from high up and a little to one side (a three-quarter view from the south, like a strategy game), the whole building in frame with its roofs fully visible. A small wizard in a red robe, 1.8 metres tall, stands at the main door so the size is clear.
+
+The building is the academy's great hall range, about 45 metres long and three storeys at its tallest. It is planned from the inside out, and each room shows on the outside:
+- the dining hall itself, one very tall room with great windows two storeys high and a steep roof of its own;
+- a gatehouse where a road passes straight through the range under a wide arch, taller than the rest, with the porter's lodge beside the arch;
+- a stair turret where the hall meets the gatehouse;
+- the kitchens at the far end, lower, with big chimneys and a small service yard door;
+- a covered walk or porch along part of the ground floor where students wait out the rain.
+
+Make it one believable building that grew over time: parts of different heights and depths, some stepping forward and some back, a varied roofline, and a ground floor that is interesting to walk past. Everything is solid stone and slate with real thickness, buildable, with clean structure and no plants, smoke or people other than the one wizard. No text.

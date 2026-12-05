@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as range.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard. Take only its style from it: stylised 3D, warm sandstone, gold trim, deep blue slate roofs, warm morning light. The architecture in your picture should be new.
+
+Design, as a real architect would, the long south front of a wizard academy where it faces its forecourt, and paint it seen from high up and a little to one side (a three-quarter view from the south, like a strategy game), the whole front in frame with its roofs fully visible, on plain pale paving. A small wizard in a red robe, 1.8 metres tall, stands in the forecourt so the size is clear.
+
+The front is about 90 metres long and is made of several different buildings joined into one continuous wall, as old colleges are. From left to right: students' lodgings, a chapel with tall pointed windows and a small spire, a gatehouse tower where the academy's main road passes through a wide arch, the great hall with huge windows, and a lower kitchen wing. The academy clearly continues behind them, with more roofs and a tall tower showing beyond.
+
+Show how different buildings meet: where a taller roof meets a lower one, where one building stands forward of its neighbour, a turret or a buttress filling a corner, a passage or a small link block between two of them. Each building has its own height, depth, window pattern and roof, and together they make one skyline with a clear high point. The ground floor is interesting to walk along from end to end. Everything is solid stone and slate with real thickness, buildable, with clean structure and no plants, smoke or people other than the one wizard. No text.

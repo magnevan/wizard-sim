@@ -217,3 +217,13 @@ Five sheets for Arcane's nova carrying Fire, Cold, Water, Steam and Lightning, u
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.
+
+### 2026-12-05, buildings
+
+Five building concepts for [the modular-buildings thread](../../docs/threads/modular-buildings.md) (`prompts/2026-12-05-buildings/`; results in `docs/reference/buildings/`). Reference: the court's whole paint-over, for style only.
+
+- Briefing a building as a list of rooms, "planned from the inside out, and each room shows on the outside", gave varied, believable architecture: every room asked for can be found on the outside.
+- "Take only its style from it... The architecture in your picture should be new" kept the style and stopped it copying the reference's buildings.
+- A 1.8 m wizard "at the main door so the size is clear" gave a usable scale figure in all five.
+- All five runs in parallel painted their picture but failed to save it (the stalled file tool again); the pictures were in `~/.codex/generated_images/`, one session folder each.
+

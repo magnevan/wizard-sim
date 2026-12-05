@@ -17,7 +17,8 @@ SRC = os.path.join(ROOT, '.reference', 'buildings-2026-12-05', 'pieces')
 OUT = os.path.join(ROOT, 'game', 'content', 'generated', 'textures')
 # name -> (picture, px high, see-through); a picture not made yet is skipped
 CARDS = {'plain': ('plain', 1024, False), 'window': ('window', 1024, False), 'door': ('door', 1024, False),
-         'gate': ('gate', 1024, False), 'arcade': ('arcade', 1024, True), 'tall': ('tall2', 2048, False), 'lancet': ('lancet', 1024, False)}
+         'gate': ('gate', 1024, False), 'arcade': ('arcade', 1024, True), 'tall': ('tall2', 2048, False), 'lancet': ('lancet', 1024, False),
+         'gallery': ('gallery', 1024, 'glass')}   # 'glass': its panes are cut out, to show a lit room set back behind them
 GLOW = {'window', 'tall', 'lancet'}      # cards whose dark glass is lit from inside: bay-<name>-glow.png, the renderer's emissive map
 AMBER = np.array([255, 170, 70], float)
 
@@ -42,7 +43,16 @@ for name, (pic, high, hole) in CARDS.items():
     inset = 3                                              # past the soft edge where the piece meets the grey
     box = (x0 + inset, y0 + inset, x1 - inset, y1 - inset)
     card = im.crop(box)
-    if hole:
+    if hole == 'glass':
+        c = np.asarray(card, float)
+        glass = ndimage.binary_opening((c.max(2) < 110) & ((c.max(2) - c.min(2)) < 50), iterations=1)
+        lab, n = ndimage.label(glass)
+        keep = np.zeros_like(glass)
+        for k in range(1, n + 1):                          # panes, not specks of shadow
+            if (lab == k).sum() > 60: keep |= lab == k
+        keep = ndimage.binary_erosion(keep, iterations=2)   # fatter lead between the panes, so it survives at a distance
+        card = card.convert('RGBA'); card.putalpha(Image.fromarray((~keep * 255).astype('uint8')))
+    elif hole:
         g = ndimage.binary_opening(grey[box[1]:box[3], box[0]:box[2]], iterations=2)
         lab, n = ndimage.label(g)
         keep = np.zeros_like(g)
@@ -56,6 +66,11 @@ for name, (pic, high, hole) in CARDS.items():
     if TONE is None: TONE = stone(c)
     else:
         c[..., :3] = (c[..., :3] * (TONE / stone(c))).clip(0, 255)
+        # even out the stone's broad blotches (a window picture is painted more weathered than the plain wall), keeping its joints and mouldings
+        rgb = c[..., :3]; m = ((rgb.max(2) > 150) & (rgb[..., 0] > rgb[..., 2] + 30)).astype(float); lum = rgb.mean(2)
+        broad = ndimage.gaussian_filter(lum * m, 45) / np.maximum(ndimage.gaussian_filter(m, 45), 1e-3)
+        gain = np.where(ndimage.gaussian_filter(m, 45) > 0.25, (TONE.mean() / np.maximum(broad, 1)).clip(0.85, 1.2), 1.0)
+        c[..., :3] = (rgb * (1 + (gain - 1)[..., None] * m[..., None])).clip(0, 255)
         card = Image.fromarray(c.astype('uint8'), card.mode)
     card.save(os.path.join(OUT, f'bay-{name}.png'))
     if name in GLOW:                                       # the glass: dark and nearly hueless; the lead between the panes stays unlit

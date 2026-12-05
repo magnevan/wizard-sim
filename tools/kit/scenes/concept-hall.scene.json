@@ -42,6 +42,11 @@
     {"id": "e5", "kind": "edge", "name": "the gate", "at": [11.5, 12.5], "v": "gate"},
     {"id": "e6", "kind": "edge", "name": "the gate", "at": [12.5, 12.5], "v": "gate"},
     {"id": "e7", "kind": "edge", "name": "the gate", "at": [13.5, 12.5], "v": "gate"},
+    {"id": "n0", "kind": "edge", "name": "the gate, north", "at": [9.5, 2.5], "v": "gate"},
+    {"id": "n1", "kind": "edge", "name": "the gate, north", "at": [10.5, 2.5], "v": "gate"},
+    {"id": "n2", "kind": "edge", "name": "the gate, north", "at": [11.5, 2.5], "v": "gate"},
+    {"id": "n3", "kind": "edge", "name": "the gate, north", "at": [12.5, 2.5], "v": "gate"},
+    {"id": "n4", "kind": "edge", "name": "the gate, north", "at": [13.5, 2.5], "v": "gate"},
     {"id": "m0", "kind": "marker", "at": [20, 16]}
   ]
 }

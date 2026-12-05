@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "name": "concept-workshops",
+  "G": 2,
+  "notes": "The workshops concept (docs/reference/buildings/concept-workshops.jpg) rebuilt with the building tool, to show what the tool can't say yet.",
+  "terraces": [
+    {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
+    {"id": "b-smithy", "glyph": "g", "name": "the smithy end", "h": 4, "roof": "hip", "storeys": ["room"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-shop", "glyph": "w", "name": "the open workshop", "h": 8, "roof": "gable", "ridge": "x", "storeys": ["arcade", "room"], "chimneys": 1, "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-barn", "glyph": "b", "name": "the hoist barn", "h": 12, "roof": "gable", "ridge": "y", "storeys": ["room", "room", "room"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-tank", "glyph": "s", "name": "the tank stand", "h": 4, "roof": "flat", "storeys": ["arcade"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"}
+  ],
+  "corners": [
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPbbbbbbbbbbPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPbbbbbbbbbbPPPPPP",
+    "PPPPPPPPPPwwwwwwwwwwwwwwwwwwwwwwwwbbbbbbbbbbPPPPPP",
+    "PPPPPPPPPPwwwwwwwwwwwwwwwwwwwwwwwwbbbbbbbbbbPPPPPP",
+    "PPPPggggggwwwwwwwwwwwwwwwwwwwwwwwwbbbbbbbbbbPPPPPP",
+    "PPPPggggggwwwwwwwwwwwwwwwwwwwwwwwwbbbbbbbbbbPPPPPP",
+    "PPPPggggggwwwwwwwwwwwwwwwwwwwwwwwwbbbbbbbbbbsssPPP",
+    "PPPPggggggwwwwwwwwwwwwwwwwwwwwwwwwbbbbbbbbbbsssPPP",
+    "PPPPggggggwwwwwwwwwwwwwwwwwwwwwwwwbbbbbbbbbbsssPPP",
+    "PPPPggggggPPPPPPPPPPPPPPPPPPPPPPPPbbbbbbbbbbPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  "objects": [
+    {"id": "e1", "kind": "edge", "name": "the barn door", "at": [36.5, 13.5], "v": "door"},
+    {"id": "e2", "kind": "edge", "name": "the smithy gate", "at": [6.5, 13.5], "v": "gate"},
+    {"id": "e3", "kind": "edge", "name": "the smithy gate", "at": [7.5, 13.5], "v": "gate"},
+    {"id": "m0", "kind": "marker", "at": [22, 16]}
+  ]
+}

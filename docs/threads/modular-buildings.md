@@ -43,15 +43,21 @@ The moves they use, by how many of the five use each, and what the tool has toda
 
 The first rebuild, with the tool as it stands: [the hall concept over its rebuild](../reference/buildings/rebuild-hall-r0.jpg) (scene `concept-hall`). The parts are recognisable (gatehouse, turret, hall, porch, kitchens), which says painting parts is the right base. What's wrong is the table's top rows: the turret's door runs its whole height and the upper parts have windows only at the top (storeys counted from the neighbour's roof), every roof slopes away from the taller wall beside it, the hall is a row of small windows, and there is no arch.
 
+### The first blind match (2026-12-05)
+
+A fresh Sonnet agent, given the five grey-box renders under the names A to E and the five concepts, paired all five correctly: hall, library and lodgings at confidence 5 of 5, workshops 4, the academy's front 3 ("mostly by elimination"). So the tool can now say enough to tell these buildings apart; it cannot yet say what makes the weakest two themselves. What it named as missing in shape, most repeated first: a real open archway you can see and walk through (hall, front); depth in arcades, buttresses and porticos (hall, lodgings, library); an overhanging oriel (lodgings); things standing on roofs (a lantern, a bell cote, bigger dormers, a skylight); stepped gables and turret caps other than a plain cone; a second row of roofs behind the front (front). Least convincing as a building: the workshops ("a plain two-storey school block").
+
 ## Next
 
 The concept challenge above decides the order.
-- [ ] Roof kinds per part, the rest: cross gables (a valley between two parts of one height), a lower roof cut round a turret standing in it.
-- [ ] Rebuild all five concepts after each of these, and run the blind match.
+- [ ] Roof joins still wrong: a lower roof is not cut round a turret standing in it; a hip part beside a gable of the same height meets it at a seam.
+- [ ] Overhangs and columns: an oriel over an open ground storey (lodgings), a portico on columns (library), a bell cote or lantern on a roof (workshops, library).
+- [ ] Dormers per side or per pattern (now every bay of every eaves wall, which reads as battlements from behind).
+- [ ] Redo the workshops and range rebuilds by hand (they are the subagent's first pass).
 - [ ] Windows sit a little off centre in their bays in the grey box (the user, 2026-12-05: "not a big issue at this stage").
 
 Then, as the tally orders them:
-- [ ] A gateway through a mass (`v: gate`), replacing `PASSAGES` in `tools/kit/room.py`.
+- [ ] Walking through a gateway: the walk grid from `building.passage`, replacing `PASSAGES` in `tools/kit/room.py` (the gateway itself is drawn, see Done).
 - [ ] Towers as stacked sections on a building's corner.
 - [ ] A building tool in the map editor: paint a footprint, storeys buttons that set `h`, the roof kind.
 - [ ] The joining checks: `facade-hides-play`, `building-size`, a door needs walkable ground.
@@ -61,6 +67,8 @@ Then, as the tally orders them:
 
 ## Done
 
+- 2026-12-05: a gateway you can see through (two facing gate bays, a passage between them): [the hall, fourth rebuild](../reference/buildings/rebuild-hall-r3.jpg).
+- 2026-12-05: all five concepts rebuilt: [library](../reference/buildings/rebuild-library-r2.jpg), [lodgings](../reference/buildings/rebuild-lodgings-r2.jpg), [workshops](../reference/buildings/rebuild-workshops-r2.jpg), [the academy's front](../reference/buildings/rebuild-range-r2.jpg) (the first pass of all four by a Sonnet subagent, whose gap list drove this step; library and lodgings then redone by hand). From their gaps: gables that join (valleys, capped lean-tos, cross gables), finials on gable ends, eight-sided parts (`corners: cut`).
 - 2026-12-05: storey kinds (`room`, `low`, `tall` with buttresses, `arcade`), a gate arch (drawn only), and roof furniture by rule (dormers, chimneys, finials). [The hall concept over its third rebuild](../reference/buildings/rebuild-hall-r2.jpg).
 - 2026-12-05: a building of several parts ([record](../decisions/code/2026-12-05-building-parts.md)): storeys from the real ground, inner walls that show only above the lower part's roof, roofs that run into a taller wall, gables with a ridge direction, lean-tos. [The hall concept over its second rebuild](../reference/buildings/rebuild-hall-r1.jpg).
 - 2026-12-05: step 1, first slice: `kind: building` in the scene format, bays, storeys, square corners, roof meshes, grey-box drawing, and the scenes `patch-buildings` and `court-b`; pictures in [the plan](../explorations/2026-12-05-modular-buildings.md#step-1-first-slice).

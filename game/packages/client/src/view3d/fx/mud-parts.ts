@@ -5,13 +5,13 @@
  */
 import * as THREE from 'three';
 import { GroundDecal, type HeightAt } from './decal';
-import { type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { disposeMesh, SegBatch, volFrame, volMesh } from './missile-core';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { WaterSheet } from './water-sheet';
+import { type V3 } from './math';
 
 // ---- the look ---------------------------------------------------------------------------------------------------------
 export const K = knobUniforms('3d.missile.water', {

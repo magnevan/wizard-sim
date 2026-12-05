@@ -40,8 +40,9 @@ import { DEPTH, HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
+import { hash } from './math';
 import type { HeightAt } from './decal';
-import { STREAM_EXTRAS, streamExtraOf } from './from-sim';
+import { STREAM_EXTRAS, inFlight, streamExtraOf } from './from-sim';
 
 const MISSILE_H = 1.25;
 /**
@@ -94,7 +95,6 @@ const bornStreamShard = (w: World, j: number): boolean => {
 /** How many stream shards draw one Ice volley shard: 3 to 5 by runes (the sim's hit radius is 0.16 + 0.04 a rune). */
 const volleyShards = (r: number): number => Math.min(5, Math.max(3, Math.round((r - 0.16) / 0.04) + 1));
 
-const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
 /**
  * Where shard i of a volley shard's k sits (s0 the missile's seed, r its hit radius): across the line (u), back along it
@@ -352,7 +352,7 @@ export class IceStreamFx {
   afterStep(w: World): void {
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      const live = m.alive[j] && !m.wait[j] && (m.type[j] === 2 ? this.born[j] >= 0 || bornStreamShard(w, j) : this.alsoDraws(w, j));
+      const live = inFlight(w, j) && (m.type[j] === 2 ? this.born[j] >= 0 || bornStreamShard(w, j) : this.alsoDraws(w, j));
       if (!live) {
         if (this.born[j] >= 0) {   // it ended here: a burst of glitter and a puff where it was
           const x = this.last[j * 3], h = this.last[j * 3 + 1], z = this.last[j * 3 + 2], s = j * 131 + this.born[j] * 7.3;
@@ -480,7 +480,7 @@ export class IceStreamFx {
     let n = 0;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (n >= MAX_MISSILES) break;
-      if (!m.alive[j] || m.wait[j] || !this.has(w, j)) continue;
+      if (!inFlight(w, j) || !this.has(w, j)) continue;
       const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H * landDrop(m, j, x, z);
       const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0], s0 = j * 131 + b0 * 7.3;
       if (m.type[j] === 2) {

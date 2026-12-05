@@ -32,12 +32,12 @@ import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.missile.arcane', {
   uKMode: [3, { min: 0, max: 3, step: 1, help: 'the structure: 0 all ray-marched plasma (orb, tendril tail, blast), 1 a drawn orb trailing ribbon tendrils and afterimage rings with a blast of blades, 2 a drawn orb shedding a comet of sparks with a blast of discrete rings, 3 mode 1\'s drawn orb with mode 0\'s plasma tail and a burst of discrete magic (flash, shell, strands, sparks, circle, wall and rings)' }],

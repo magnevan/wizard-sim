@@ -4,8 +4,8 @@
  * its own piece layout; this holds only the shells. (Beams have theirs in beam-core.ts.)
  */
 import * as THREE from 'three';
-import type { V3 } from './lightning';
 import { premulMaterial } from './particles';
+import { type V3 } from './math';
 
 /** smoothstep, in TS: 0 below e0, 1 above e1. */
 export const smooth = (e0: number, e1: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };

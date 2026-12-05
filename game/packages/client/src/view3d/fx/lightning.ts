@@ -34,6 +34,8 @@ import { knobUniforms } from './knobs3d';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
 import { selfDraws } from './from-sim';
+import { TickList } from './tick-list';
+import { hash, type V3 } from './math';
 
 /** Times (s): a held arc's hop (the sim zaps every SHAPES.arcInterval, 0.2 s), Shock on yourself, the scorch. */
 const L = { hop: 0.2, shock: 0.75, scorch: 3.2 };
@@ -48,9 +50,6 @@ type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing
 interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
   /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
   wait?: number }
-
-export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
-export type V3 = [number, number, number];
 
 /**
  * One bolt of a held arc that carries another element (the Flame arc, the Frost arc): Lightning gives the path, the beat
@@ -488,7 +487,7 @@ vec4 decal(vec3 wp) {
 export class LightningFx {
   readonly group = new THREE.Group();
   heightAt: HeightAt = () => 0;
-  private recs: Rec[] = [];
+  private recs = new TickList<Rec>((r) => r, () => Math.max(L.scorch * 3, L.shock) + 0.1);   // the scorch's life knob goes to ×3
   private bolts = new BoltBatch();
   private scorch: GroundDecal[] = [];
   private carried = new Map<number, ArcLook>();
@@ -556,7 +555,7 @@ export class LightningFx {
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
       this.add({ tick, kind, x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
-    this.recs = this.recs.filter((r) => (tick - r.tick) / 60 < Math.max(L.scorch * 3, L.shock) + 0.1);   // the scorch's life knob goes to ×3
+    this.recs.prune(tick);
   }
 
   private add(r: Rec): void {
@@ -564,8 +563,8 @@ export class LightningFx {
     this.recs.push(r);
   }
 
-  rewind(tick: number): void { this.recs = this.recs.filter((r) => r.tick <= tick); }
-  reset(): void { this.recs = []; for (const s of this.scorch) s.mesh.visible = false; this.bolts.begin(); this.bolts.end(); for (const c of this.carried.values()) c.reset(); }
+  rewind(tick: number): void { this.recs.rewind(tick); }
+  reset(): void { this.recs.reset(); for (const s of this.scorch) s.mesh.visible = false; this.bolts.begin(); this.bolts.end(); for (const c of this.carried.values()) c.reset(); }
 
   /** Each frame at effect time t (s): bolts, sparks, flashes, Stunned on bodies, scorch. */
   update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {
@@ -576,7 +575,7 @@ export class LightningFx {
     for (const c of this.carried.values()) c.begin(t, lights);
     ((B.mesh.material as THREE.ShaderMaterial).uniforms.uHazeT as THREE.IUniform<number>).value = t;   // the haze texture drifts on the effect clock (frozen frames and rollback draw it the same)
     let sc = 0;
-    for (const r of this.recs) {
+    for (const r of this.recs.items) {
       const t0 = r.tick / 60 + (r.wait ?? 0), age = t - t0;
       if (age < 0) continue;
       if (r.kind === 'chan' || r.kind === 'snap') {

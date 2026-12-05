@@ -94,6 +94,20 @@ export class View3D implements GameView {
     this.hud = new Hud3D(this.hudCanvas);
   }
 
+  /**
+   * Free the view for good: the spell effects, the bodies, the scene, the ground bake and the renderer, and take its
+   * canvases off the page. Room switches and leaving a match keep the view and reset it. why: code/2026-12-05-fx-follow-ups-2
+   */
+  dispose(): void {
+    this.spells.dispose();
+    this.bodies.dispose();
+    this.kit.dispose();
+    this.ground.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+    this.hudCanvas.remove();
+  }
+
   /** The 3D canvas (input listens on it). */
   get canvas(): HTMLCanvasElement { return this.renderer.domElement; }
 

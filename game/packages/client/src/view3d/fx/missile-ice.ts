@@ -25,13 +25,13 @@ import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { SegBatch } from './missile-core';
 import { facetGeometry, iceMaterial } from './ice-spikes';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 // the Shard stream's painted shards and glitter (content/generated/fx, made by prep-ice.py)
 const urls = import.meta.glob<string>(['../../../../../content/generated/fx/ice-shards.png'], { eager: true, query: '?url', import: 'default' });

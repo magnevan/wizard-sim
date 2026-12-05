@@ -17,9 +17,10 @@ import * as THREE from 'three';
 import { SHAPES } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import { BoltBatch, boltStrands, channel, fadeOf, hash, jt, surface, type V3 } from './lightning';
+import { BoltBatch, boltStrands, channel, fadeOf, jt, surface } from './lightning';
 import { knobUniforms } from './knobs3d';
 import type { StreamExtra, StreamLand, StreamShard, StreamZap } from './stream-extra';
+import { hash, type V3 } from './math';
 
 /** A body's middle, where a hop leaves and lands (lightning.ts HIT_H). */
 const HIT_H = 1.15;

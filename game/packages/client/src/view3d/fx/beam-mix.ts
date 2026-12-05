@@ -15,7 +15,8 @@ import * as THREE from 'three';
 import { BEAM_EL, type BeamFrame } from './beam-core';
 import { ColdVolume } from './beam-cold';
 import { FireVolume } from './beam-fire';
-import { BODY, Bolts, across, add, channel, fadeOf, hash, latest, norm, type V3 } from './beam-lightning';
+import { BODY, Bolts, across, add, channel, fadeOf, latest, norm } from './beam-lightning';
+import { hash, type V3 } from './math';
 import { knobUniforms } from './knobs3d';
 
 const K = knobUniforms('3d.beam', {

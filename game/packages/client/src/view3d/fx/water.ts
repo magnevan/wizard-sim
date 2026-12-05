@@ -26,7 +26,7 @@ import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
 import { BurstList, RING, RingTracker, SlotPool, centerAt, heldTicks, stonePops, type RingRec } from './ring-shape';
-import { isDouse, stoneExtra, isWaterNova, isWaterBurst } from './from-sim';
+import { isDouse, liveZone, stoneExtra, isWaterNova, isWaterBurst } from './from-sim';
 
 /** Timing (s): the splash thrown out, the wet floor drying. */
 const W = { throw: 0.3, drag: 6, foamLife: 0.75, wetHold: 1.2, wetDry: 2.2, ballDrop: 0.2 };
@@ -349,7 +349,7 @@ export class WaterFx {
     const z = w.zones;
     let n = 0;
     for (let k = 0; k < z.type.length; k++) {
-      if (z.type[k] !== ZONE.rain || z.life[k] <= 0) continue;
+      if (!liveZone(w, k, ZONE.rain)) continue;
       let pure = true;
       for (let e = 1; e <= N_EL; e++) if (e !== EL.water && z.els[k * N_EL + e - 1] > 0) pure = false;
       if (!pure) continue;

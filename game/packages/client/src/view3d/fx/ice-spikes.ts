@@ -31,11 +31,12 @@ import { GroundDecal, type HeightAt } from './decal';
 import { caltropCount } from './caltrops-extra';
 import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
+import { hash } from './math';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
 import { BurstList, RING, RingTracker, SlotPool, stonePops, stretchOf, type RingRec } from './ring-shape';
 import { FX_U } from './stage';
-import { stoneExtra, isIceNova, isIceBurst, isImpale } from './from-sim';
+import { liveZone, stoneExtra, isIceNova, isIceBurst, isImpale } from './from-sim';
 
 /**
  * Timing (s) and layout (u). front: the ring's front reaches the radius in `front` × stretchOf(R) (the burst's in
@@ -97,7 +98,6 @@ const KS = knobUniforms('3d.ice.spikes', {
 
 const VARIANTS = 3, CAP = 1400, HEAVE_CAP = 2400, RIME_PER = 4, RIME_CAP = 2400;
 const prng = (seed: number) => { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
-const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 // the facets: deep teal, pale aqua and near white, as the concept's spikes catch the light
 const FACETS = [0x0f5a70, 0x2a93b0, 0x78cde2, 0xe9fbff].map((h) => new THREE.Color(h));
 
@@ -646,7 +646,7 @@ export class IceSpikesFx {
     // melt from the zone's end, which moves if the zone ends early
     const z = w.zones, seen = new Set<string>();
     for (let k = 0; k < z.type.length; k++) {
-      if (z.type[k] !== ZONE.caltrops || z.life[k] <= 0) continue;
+      if (!liveZone(w, k, ZONE.caltrops)) continue;
       const key = `${k}:${z.x[k].toFixed(2)}:${z.y[k].toFixed(2)}`;
       seen.add(key);
       const r = this.fields.get(key);

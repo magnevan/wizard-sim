@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { COLD_RAMP, DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
-import type { V3 } from './lightning';
+import { type V3 } from './math';
 
 /** Points per path (a staff bolt's channel has at most this many; longer ones are thinned). */
 export const VAPOUR_PTS = 20;

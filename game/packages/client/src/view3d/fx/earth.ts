@@ -34,7 +34,7 @@ import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import type { SpellLights } from './lights';
 import { type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
-import { plainRock, rockKey, specKey } from './from-sim';
+import { inFlight, plainRock, rockKey, specKey } from './from-sim';
 
 /** A rock's flight height over the floor at its middle (u): the staff's (standins.ts MISSILE_H). */
 export const ROCK_H = 1.25;
@@ -151,7 +151,7 @@ export class EarthFx {
     for (let j = 0; j < MAX_MISSILES; j++) {
       const r = this.bySlot.get(j);
       const key = m.alive[j] ? rockKey(w, j) : 0;
-      const live = m.alive[j] && !m.wait[j] && (plainRock(w, j) || (key && this.carried.has(key)));
+      const live = inFlight(w, j) && (plainRock(w, j) || (key && this.carried.has(key)));
       if (!live) {
         if (r) { if (r.end === Infinity) r.end = t; this.bySlot.delete(j); }
         continue;

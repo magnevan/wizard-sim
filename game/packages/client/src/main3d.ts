@@ -126,6 +126,8 @@ async function boot(): Promise<void> {
   const host = document.getElementById('app')!;
 
   const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless });
+  // the one view lives as long as the page (a room switch or leaving a match resets it): freed when the page goes for good
+  addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });
   // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
   const loading = headless ? null : new LoadingScreen();
   prof.attachGl(view.renderer.getContext());

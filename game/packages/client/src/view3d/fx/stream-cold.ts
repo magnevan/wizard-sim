@@ -14,9 +14,9 @@ import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { StreamExtra, StreamLand, StreamShard, StreamZap } from './stream-extra';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { StreamBits } from './stream-bits';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.stream.cold', {
   uKPuff: [1, { min: 0, max: 3, help: 'puff: how big the frost puff where each shard ends grows — higher = wider (out to about one goblin radius at 1)' }],

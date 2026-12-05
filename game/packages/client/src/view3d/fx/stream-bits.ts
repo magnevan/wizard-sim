@@ -8,10 +8,10 @@
  * meets the scene.
  */
 import * as THREE from 'three';
-import type { V3 } from './lightning';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { type V3 } from './math';
 
 const FLOATS = 14;
 

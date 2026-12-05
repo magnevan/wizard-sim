@@ -26,12 +26,12 @@ import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE, RAMPS } from './glsl';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.missile.fire', {
   uKMode: [3, { min: 0, max: 3, step: 1, help: 'the structure: 0 a ray-marched gas comet, 1 a molten core in streaming flipbook flames, 2 a white-hot head trailing molten strands, 3 a gas head trailing streaming flipbook flames' }],

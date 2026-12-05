@@ -131,6 +131,10 @@ if FIT.get('uniform'):
     bm.to_mesh(ob.data); bm.free(); ob.data.update()
     for m in ob.data.materials:
         if m: m.use_backface_culling = False
+# 7. hard edges stay hard. Welding (step 5) throws away the model's split normals, and one smooth normal per vertex
+# shades a flat wall's big triangles as light and dark wedges; edges sharper than 35 degrees are split again on export.
+for p in ob.data.polygons: p.use_smooth = True
+ob.data.set_sharp_from_angle(angle=math.radians(35))
 lo, hi = bbox()
 print(f'fit {piece}: {sum(len(p.vertices) - 2 for p in ob.data.polygons)} tris, box x {lo.x:.3f}..{hi.x:.3f} front..back y {lo.y:.3f}..{hi.y:.3f} z {lo.z:.3f}..{hi.z:.3f}')
 bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=False)

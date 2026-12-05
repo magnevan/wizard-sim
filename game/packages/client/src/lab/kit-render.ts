@@ -637,7 +637,7 @@ function opening(g: THREE.Group, x0: number, x1: number, y0: number, y1: number,
  */
 function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, , ground]: NonNullable<Inst['bay']>, clear?: number, st: NonNullable<Inst['st']> = [], open = false, hollow = false, made?: boolean[] | null) {
   const gate = ground === 'gate' && st.length ? Math.min(st[0][1] + 7, h - 1.5) : -Infinity;   // a gate arch's crown (m)
-  for (const [, , top] of st) if (top < h - 0.3 && top > low + 0.3 && top > gate) box(g, kitStone(MAT.coping), 0, L, yOf(top - 0.12), yOf(top + 0.12), -0.6, 0.1);   // a string course
+  if (!carded()) for (const [, , top] of st) if (top < h - 0.3 && top > low + 0.3 && top > gate) box(g, kitStone(MAT.coping), 0, L, yOf(top - 0.12), yOf(top + 0.12), -0.6, 0.1);   // a string course
   for (const [kind, fl, top] of st) {                       // a tall room's buttresses, at its bay's two ends
     if (kind !== 'tall' || w < 2 || top < (clear ?? low)) continue;
     const y0 = Math.max(fl, clear ?? low), ym = fl + (top - fl) * 0.55;
@@ -648,7 +648,7 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
     }
   }
   for (const [kind, fl, top] of st) {                       // an arcade's piers and a colonnade's columns, standing proud of the dark behind
-    if ((kind !== 'arcade' && kind !== 'colonnade') || (clear != null && fl + 0.9 < clear)) continue;
+    if ((kind !== 'arcade' && kind !== 'colonnade') || (clear != null && fl + 0.9 < clear) || (kind === 'arcade' && carded())) continue;
     const xs = kind === 'colonnade' ? [0, L] : [i === 0 ? 0 : null, i === w - 1 ? L : null], r = kind === 'colonnade' ? 0.2 : 0.26;
     for (const x of xs) if (x != null) {
       if (kind === 'colonnade' && ART.column) {            // the made column (3.2 m tall), stretched to the storey
@@ -689,8 +689,8 @@ const ROOF_MAT = new THREE.MeshStandardMaterial({ color: 0x6d7489, roughness: 0.
 const GLASS_MAT = new THREE.MeshStandardMaterial({ color: 0x2c3442, roughness: 0.3, side: THREE.DoubleSide });
 const GABLE_MAT = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.9, side: THREE.DoubleSide });
 /** The made bays' stone as a flat tone, for what stands between them while it has no model of its own: pilasters, string courses, gable walls. */
-const STONE_MAT = new THREE.MeshStandardMaterial({ color: 0xcfa468, roughness: 0.9, side: THREE.DoubleSide });
-const kitStone = (plain: THREE.Material) => (ART['bay-strip'] ? STONE_MAT : plain);
+const STONE_MAT = new THREE.MeshStandardMaterial({ color: 0xe5b778, roughness: 0.9, side: THREE.DoubleSide });
+const kitStone = (plain: THREE.Material) => (carded() ? STONE_MAT : plain);
 /** u per repeat of the slate texture (twelve courses). */
 const SLATE_U = 4.5;
 /** u per repeat of the gables' stone texture (eight courses). */
@@ -699,17 +699,22 @@ const BUILDING_TEX: Record<string, THREE.Material> = {};
 /** A building's tiling texture by name (content/generated/textures/<name>.png: slate for roofs, honey for gable walls), or `plain` without the made bays or the texture. */
 function buildingTex(name: string, plain: THREE.Material): THREE.Material {
   if (BUILDING_TEX[name]) return BUILDING_TEX[name];
-  const url = ART['bay-strip'] ? urlOf(`textures/${name}.png`, texUrls) : undefined;
+  const url = carded() ? urlOf(`textures/${name}.png`, texUrls) : undefined;
   if (!url) return plain;
   const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   return (BUILDING_TEX[name] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side: THREE.DoubleSide }));
 }
+/** u a roof's edge board hangs below the slates, so the roof reads as a thick thing with an edge. */
+const FASCIA = 0.4;
+/** u a roof stands out past its walls, at the eaves and at the gables' rakes. */
+const OVERHANG = 0.7;
+const FASCIA_MAT = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.8, side: THREE.DoubleSide });
 /** A building's roof from the compiler's mesh (a grey box), with a wall under every edge that stands above the eaves (a gable). */
 function roofMesh(it: Inst, glass = false): THREE.Group | null {
   const v = it.verts, t = it.tris;
   if (!v || !t) return null;
   const g = new THREE.Group(), P = (n: number) => [v[n * 3], yOf(it.h + v[n * 3 + 2]), v[n * 3 + 1]];
-  const pos: number[] = [], uv: number[] = [], once = new Map<string, [number, number]>();
+  const pos: number[] = [], uv: number[] = [], once = new Map<string, [number, number]>(), third = new Map<string, number>();
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), n = new THREE.Vector3(), tu = new THREE.Vector3(), tv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   for (let k = 0; k < t.length; k += 3) {
     pos.push(...P(t[k]), ...P(t[k + 1]), ...P(t[k + 2]));
@@ -720,7 +725,7 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
     for (const p of [va, vb, vc]) uv.push(p.dot(tu) / SLATE_U, p.dot(tv) / SLATE_U);
     for (const [a, b] of [[t[k], t[k + 1]], [t[k + 1], t[k + 2]], [t[k + 2], t[k]]]) {
       const key = a < b ? `${a}:${b}` : `${b}:${a}`;
-      if (once.has(key)) once.delete(key); else once.set(key, [a, b]);
+      if (once.has(key)) once.delete(key); else { once.set(key, [a, b]); third.set(key, t[k] + t[k + 1] + t[k + 2] - a - b); }
     }
   }
   const skirt: number[] = [], suv: number[] = [], eaves = yOf(it.h);
@@ -750,6 +755,35 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
     skirt.push(...A, ...B, B[0], eaves, B[2], ...A, B[0], eaves, B[2], A[0], eaves, A[2]);
     const ua = (A[0] + A[2]) / HONEY_U, ub = (B[0] + B[2]) / HONEY_U, ve = eaves / HONEY_U;   // courses level, running on round a corner
     suv.push(ua, A[1] / HONEY_U, ub, B[1] / HONEY_U, ub, ve, ua, A[1] / HONEY_U, ub, ve, ua, ve);
+  }
+  const edge: number[] = [];
+  if (!glass && carded()) {                        // the overhang: each open edge's slope carried on outward, with an edge board under its outer edge
+    const outs = new Map<number, number[][]>(), add = (p: number[], o: number[]) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
+    const board = (A: number[], B: number[]) => edge.push(...A, ...B, B[0], B[1] - FASCIA, B[2], ...A, B[0], B[1] - FASCIA, B[2], A[0], A[1] - FASCIA, A[2]);
+    const quad = (q: number[][]) => {                      // slates on it, in the slope's own courses (n is set by the caller)
+      tu.crossVectors(UP, n); if (tu.lengthSq() < 1e-6) tu.set(1, 0, 0); tu.normalize(); tv.crossVectors(n, tu);
+      for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(...q[j]); va.fromArray(q[j]); uv.push(va.dot(tu) / SLATE_U, va.dot(tv) / SLATE_U); }
+    };
+    for (const [key, [a, b]] of once) {
+      const A = P(a), B = P(b), C = P(third.get(key)!);
+      va.fromArray(A); vb.fromArray(B); vc.fromArray(C);
+      n.subVectors(vb, va).cross(tv.subVectors(vc, va)).normalize(); if (n.y < 0) n.negate();
+      let ox = -(B[2] - A[2]), oz = B[0] - A[0]; const l = Math.hypot(ox, oz);
+      if (l < 1e-6 || n.y < 0.05) continue;
+      ox /= l; oz /= l; if (ox * (C[0] - A[0]) + oz * (C[2] - A[2]) > 0) { ox = -ox; oz = -oz; }
+      const o = [ox * OVERHANG, -(n.x * ox + n.z * oz) * OVERHANG / n.y, oz * OVERHANG], A2 = add(A, o), B2 = add(B, o);
+      quad([A, B, B2, A2]); board(A2, B2);
+      for (const i of [a, b]) outs.set(i, [...(outs.get(i) ?? []), [...o, n.x, n.y, n.z]]);
+    }
+    for (const [i, os] of outs) {                           // a corner: the square between its two edges' overhangs
+      if (os.length !== 2 || Math.abs(os[0][0] * os[1][2] - os[0][2] * os[1][0]) < 0.3 * OVERHANG * OVERHANG) continue;
+      const V = P(i), p1 = add(V, os[0]), p2 = add(V, os[1]), p12 = add(p1, os[1]);
+      n.set(os[0][3], os[0][4], os[0][5]); quad([V, p1, p12, p2]); board(p1, p12); board(p12, p2);
+    }
+  }
+  if (edge.length) {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3)); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, FASCIA_MAT); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
   }
   for (const [list, m] of [[pos, glass ? GLASS_MAT : buildingTex('slate', ROOF_MAT)], [skirt, buildingTex('honey', kitStone(GABLE_MAT))]] as const) {
     if (!list.length) continue;
@@ -810,48 +844,64 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
   return g;
 }
 
-/** u above a storey's floor where the made arcade's upper half starts (tools/kit/bay_parts.py CUT); its piers are strips below. */
-const ARCADE_CUT = 3.7;
+/** u each bay card is wide (tools/kit/bay_cards.py cuts them from the piece pictures); a card is one 4 m storey high, `tall` 8 m. */
+const CARD_W: Record<string, number> = { window: 4, door: 4, arcade: 4, gate: 6, plain: 2, tall: 4 };
+const CARD_MAT: Record<string, THREE.Material | null> = {};
+const CARD_GEO = new THREE.PlaneGeometry(1, 1);
+/** A bay card's material (content/generated/textures/bay-<name>.png), or null without it. `plain-body` is the plain card under its top band, for wall that has more wall above it. */
+function cardMat(name: string): THREE.Material | null {
+  if (name in CARD_MAT) return CARD_MAT[name];
+  const url = urlOf(`textures/bay-${name === 'plain-body' ? 'plain' : name}.png`, texUrls);
+  if (!url) return (CARD_MAT[name] = null);
+  const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (name === 'plain-body') t.repeat.set(1, 0.88);
+  return (CARD_MAT[name] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, alphaTest: name === 'arcade' ? 0.5 : 0 }));
+}
+/** Whether the bay cards are there: buildings then wear them, and their code-drawn trim (pilasters, string courses) stays off. */
+const carded = () => !!cardMat('plain');
 /**
- * One storey of a building's wall section from the made kit parts (fitted by tools/kit/fit.py as piece `bay`, 4 u wide and
- * one 4 m storey; `bay-strip` is 1 u of plain wall), or false when the parts can't make it and it stays a grey box. A bay's
- * first section draws the bay's whole opening piece, centred, with strips filling its sides; a storey of another height is
- * stretched to it.
+ * One storey of a building's wall section as painted cards: each bay's piece picture laid flat on the wall, or false when
+ * no card can make it and it stays a grey box. A bay's first section lays the bay's opening card, centred and never
+ * stretched sideways, with plain cards filling its sides; a storey of another height stretches the card up to it. An open
+ * arcade's card has a real hole, over the shaded walk behind.
  */
 function madeStorey(g: THREE.Group, L: number, [w, i, , ground]: NonNullable<Inst['bay']>, kind: string, fl: number, top: number, k: number, hollow: boolean, open: boolean, clear: number | undefined, low: number): boolean {
-  const S = ART['bay-strip'], ht = top - fl, T = kind === 'tall' && ht >= 6 && ht <= 15 ? ART['bay-tall'] : undefined;   // (the tall bay is an 8 m piece)
-  if (!S || (!T && (ht < 2.8 || ht > 6.5)) || fl < low - 0.1 || (clear != null && fl < clear - 0.1) || (k === 0 && open)) return false;
-  const y = yOf(fl), sy = ht / 4, W = w * L;
-  const put = (m: THREE.Object3D, x: number, sx = 1, dy = 0, s = sy) => { const o = m.clone(); o.position.set(x, y + dy, 0); o.scale.set(sx, s, 1); g.add(o); };
-  const strips = (x0: number, x1: number, s = sy, dy = 0) => { const n = Math.max(1, Math.round(x1 - x0)); for (let j = 0; j < n; j++) put(S, x0 + (x1 - x0) * j / n, (x1 - x0) / n, dy, s); };
-  const centred = (m: THREE.Object3D, mw: number) => {
-    if (i !== 0) return true;
-    const side = (W - mw) / 2;
-    if (side > 0.05) { strips(0, side); strips(W - side, W); }
-    put(m, side); return true;
+  const ht = top - fl, tall = kind === 'tall' && ht >= 6 && ht <= 15;
+  if (!carded() || (!tall && (ht < 2.8 || ht > 6.5)) || fl < low - 0.1 || (clear != null && fl < clear - 0.1) || (k === 0 && open)) return false;
+  const y = yOf(fl), H = yOf(ht), W = w * L;
+  const card = (name: string, x: number, wd: number, y0 = y, h = H) => {
+    const o = new THREE.Mesh(CARD_GEO, cardMat(name)!); o.position.set(x + wd / 2, y0 + h / 2, 0.03); o.scale.set(wd, h, 1); o.castShadow = o.receiveShadow = true; g.add(o);
   };
-  if (w === 1 || (k === 0 && ground === 'plain')) { strips(0, L); return true; }
-  if (k === 0 && hollow) {                                  // an open arcade: the made arch on two strip piers, the shaded walk behind
-    const A = ART['bay-arcade-top'];
-    if (!A || kind !== 'arcade' || ground === 'gate') return false;
+  const plain = (x0: number, x1: number) => {              // plain wall: cards side by side, and one over another in a tall storey
+    const n = Math.max(1, Math.round((x1 - x0) / CARD_W.plain)), rows = Math.max(1, Math.round(ht / 4));
+    for (let j = 0; j < n; j++) for (let r = 0; r < rows; r++) card(r === rows - 1 ? 'plain' : 'plain-body', x0 + (x1 - x0) * j / n, (x1 - x0) / n, y + H * r / rows, H / rows);
+  };
+  const body = () => box(g, STONE_MAT, 0, L, y, y + H, -0.6, 0);   // the wall behind the cards
+  const centred = (name: string) => {
+    if (!cardMat(name)) return false;
+    body();
+    if (i !== 0) return true;
+    const mw = Math.min(W, CARD_W[name]), side = (W - mw) / 2;
+    if (side > 0.05) { plain(0, side); plain(W - side, W); }
+    card(name, side, mw); return true;
+  };
+  if (w === 1 || (k === 0 && ground === 'plain')) { body(); plain(0, L); return true; }
+  if (k === 0 && hollow) {
+    if (kind !== 'arcade' || ground === 'gate' || !cardMat('arcade')) return false;
     const crown = yOf(top - 0.6);
     box(g, TUNNEL_MAT, 0, L, y - 0.3, y + 0.02, -2.4, 0); box(g, TUNNEL_MAT, 0, L, y, crown, -2.5, -2.4); box(g, TUNNEL_MAT, 0, L, crown, crown + 0.15, -2.4, -0.6);
-    if (i === 0) { const sx = W / 4, pier = 0.72 * sx, s = sy * ARCADE_CUT / yOf(4); put(A, 0, sx, ARCADE_CUT * sy); strips(0, pier, s); strips(W - pier, W, s); }
+    if (i === 0) card('arcade', 0, W);
     return true;
   }
-  if (k === 0 && ground === 'door') return !!ART['bay-door'] && kind === 'room' && W >= 4 && centred(ART['bay-door'], 4);
-  if (k === 0 && ground === 'gate') return !!ART['bay-gate'] && W >= 6 && centred(ART['bay-gate'], 6);
-  if (T) {                                                  // a tall room: its strips are stretched to its height too
-    if (W < 4) return false;
-    if (i === 0) { const side = (W - 4) / 2; if (side > 0.05) for (const dy of [0, yOf(ht / 2)]) { strips(0, side, sy / 2, dy); strips(W - side, W, sy / 2, dy); } put(T, side, 1, 0, ht / 8); }
-    return true;
-  }
-  return (kind === 'room' || kind === 'low') && !!ART['bay-window'] && W >= 4 && centred(ART['bay-window'], 4);
+  if (k === 0 && ground === 'door') return kind === 'room' && W >= 4 && centred('door');
+  if (k === 0 && ground === 'gate') return W >= 6 && centred('gate');
+  if (tall) return W >= 4 && centred('tall');
+  return (kind === 'room' || kind === 'low') && W >= 4 && centred('window');
 }
 
 function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false, clear?: number, st?: Inst['st'], open?: number, hollow = false) {
   // an open gateway in the made gate arch (10 u wide, 11.974 u high, 2.1 u deep): it stands for every storey up to the first that clears the opening
-  const arch = open != null && bay && st && ART.gatearch && ART['bay-strip'] ? (st.find(s => s[2] >= open + 0.3)?.[2] ?? h) : null;
+  const arch = open != null && bay && st && ART.gatearch && carded() ? (st.find(s => s[2] >= open + 0.3)?.[2] ?? h) : null;
   if (arch != null && bay![1] === 0) {
     const W = bay![0] * L, o = ART.gatearch.clone();
     o.position.set(W / 2, yOf(low), -0.3); o.scale.set(W / 10, yOf(arch - low) / 11.974, 0.6); g.add(o);
@@ -878,7 +928,7 @@ function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, doo
       box(g, TUNNEL_MAT, 0, L, yOf(low) - 0.3, yOf(low) + 0.02, -2.4, 0); box(g, TUNNEL_MAT, 0, L, yOf(low), crown, -2.5, -2.4); box(g, TUNNEL_MAT, 0, L, crown, crown + 0.15, -2.4, -0.6);
     }
   } else box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
-  if (first === 0) box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(low), -0.6, 0);               // made from the ground up: only the footing is grey
+  if (first === 0) box(g, kitStone(MAT.wall), 0, L, yOf(low) - 0.4, yOf(low), -0.6, 0);               // made from the ground up: only the footing is grey
   else if (clear == null && open == null && !hollow) box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);   // a plinth course
   h = full;
   if (first < 0) box(g, MAT.coping, 0, L, yOf(h) - yOf(0.35), yOf(h), -0.6, 0.15);          // the cornice (a made bay brings its own)
@@ -952,7 +1002,7 @@ function piece(it: Inst): THREE.Group | null {
     }
     if (kind === 'corner' && art(g, 'corner', 0, y + yOf(PROUD))) return g;
     if (kind === 'corner') box(g, MAT.coping, -0.36, 0.36, y - yOf(COP), y + yOf(PROUD + 0.04), -0.36, 0.36);
-    if (kind === 'pilaster') box(g, kitStone(MAT.coping), -0.3, 0.3, yOf(it.low ?? it.h - 7) - 0.4, y - yOf(0.35), -0.3, 0.3);
+    if (kind === 'pilaster' && !carded()) box(g, kitStone(MAT.coping), -0.3, 0.3, yOf(it.low ?? it.h - 7) - 0.4, y - yOf(0.35), -0.3, 0.3);
     return g;
   }
   if (cls === 'connector') {

@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as shield-crest-1.png in the current directory. Reply with just the file name.
+
+The attached image is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. A red wizard (bottom) has raised Shield's barrier: a curved pane of faintly gold glass, about one and a half wizards tall, standing on a gold band etched into the floor. Its top edge is a hard, straight, ruled line, which makes it look like a sheet of glass cut by a glazier. Shield is the caster's will held by concentration: it should look alive and held, not manufactured.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters. Every panel uses the same composition as the attached frame (same camera, same paving, the barrier broadside across the middle, the red wizard on the near side, goblins beyond), seen close enough that the top edge is large and clear. The body of the glass stays the same in every panel; only its top edge changes. Each top edge stays gold and bright enough to read on the pale paving, but is soft rather than ruled, and looks like it moves.
+
+1. A soft glowing crest that slowly undulates in a long gentle wave along its length, like the surface of water seen side on.
+2. A feathered top: the glass fades out upward into a haze of gold light, brightest a little below the very top, with a faint shimmer.
+3. Heat shimmer: a bright line that wavers and breaks up into small flickering wisps, like air over hot stone, never like flame.
+4. A crest of drifting motes: the top dissolves into small gold sparks rising off it and fading.
+5. A doubled crest: two thin soft lines that wobble against each other out of phase, a faint glow between them.
+6. A rippled top: small ripples run along the top edge from end to end continuously, the edge itself slightly blurred.
+
+No text, no labels, no numbers, no UI, no arrows.

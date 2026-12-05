@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as shield-raise-1.png in the current directory. Reply with just the file name.
+
+The attached image is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. A red wizard (bottom) has raised Shield's barrier: a curved pane of faintly gold glass, about one and a half wizards tall, standing on a gold band etched into the floor. Shield is a casting style, the caster's will to refuse, held by concentration: light and will, not matter.
+
+Today the barrier simply rises: a gold line is drawn on the floor and the glass slides up out of it in a third of a second. We want the moment it's raised to feel more exciting: quick (about half a second in all), readable to a co-op partner, and it must end as the same calm glass pane.
+
+Draw a concept sheet of four rows, one idea per row. Each row is a strip of three panels left to right showing the start, the middle and the end of the raise, in the same composition as the attached frame (same camera, same paving, the barrier broadside across the middle, the red wizard on the near side). Thin dark gutters between panels.
+
+1. Slam: the wizard's staff strikes the floor; a bright crack of gold races out along the line, then the pane erupts upward in one burst with a shockwave ring of dust and light on the paving, and settles with a wobble.
+2. Unfurl: the pane unrolls from the wizard's side to the far end like a banner of light thrown sideways, its leading edge a bright vertical seam.
+3. Crystallise: glowing shards of glass leap up out of the floor band and fit together edge to edge into the pane, the joins flaring then vanishing.
+4. Pour upward: light pours up out of the floor band like an upside-down waterfall, the top edge rising as a bright, wavering, fuzzy crest that overshoots, then sinks to its height while the glass clears below it.
+
+No text, no labels, no numbers, no UI, no arrows.

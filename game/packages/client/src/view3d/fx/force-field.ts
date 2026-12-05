@@ -17,24 +17,30 @@
  * why: code/2026-12-05-force-field
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, STRUCT, WALL, runeMax, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, runeMax, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { premulMaterial } from './particles';
 
 /** The pane's height (u): the stand-in's, a wizard is 2.7. */
-export const FIELD_H = 4.5;
+/** The pane's geometry height (u); its crest stands CREST_DROP below, with the haze above it. */
+export const FIELD_H = 4.9;
+const CREST_DROP = 0.45;
 const SEC = 1 / 60;
 const MAX_HITS = 16, MAX_SCARS = 24;
-/** The seam band's half-width on the floor (u), its light spilling to the edge. */
-const SEAM_W = 1.1;
+/** The seam mesh's half-width (u): room for the raise's shockwave to run out over the floor. */
+const SEAM_GEO = 2.6;
 /** Seconds: the seam drawing, the pane rising after it, a dissolve, the seam's linger, a shard's fall. */
-const SEAM_IN = 0.14, RISE = 0.32, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, CRACKLE = 0.09;
+const SEAM_IN = 0.14, RISE = 0.24, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, CRACKLE = 0.09;
 /** A held beam or spray: one record per spot while it touches, a new ring this often (s). */
 const HOLD_GAP = 0.28;
 
 interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean }
-interface Hit { tick: number; last: number; k: number; owner: number; born: number; x: number; y: number; h: number; amp: number; turned: boolean }
+/**
+ * A blow on a barrier, or an ally's spell passing through it. `mode`: 0 a hit, 1 a shot turned back, 2 an ally's shot
+ * through, 3 an ally's beam or spray through; `sign` which way a pass travels along the barrier's normal.
+ */
+interface Hit { tick: number; last: number; k: number; owner: number; born: number; x: number; y: number; h: number; amp: number; mode: number; sign: number }
 interface End { tick: number; seg: Seg; broke: boolean; hpK: number }
 /**
  * A segment's place in its barrier, so the barrier draws as one surface: `gid` the barrier's index this frame (hits and
@@ -100,10 +106,11 @@ const hash = (a: number, b = 0, c = 0): number => {
 const PANE_VERT = /* glsl */ `
 uniform float uTime;
 uniform vec4 uHitA[${MAX_HITS}];   // x, y (height), z, t0
-uniform vec4 uHitB[${MAX_HITS}];   // amp, t last touched, turned, wall
+uniform vec4 uHitB[${MAX_HITS}];   // amp (signed: a pass's way through), t last touched, mode (Hit.mode), barrier
 uniform float uNHits;
-attribute vec3 aNormal;
+attribute vec3 aNormal;  // the pane's normal in x, z; y carries the raise's flare (1 as it erupts, 0 settled)
 attribute vec4 aWall;    // hp 0..1, rise 0..1, live 0..1, wall slot
+varying float vIntro;
 attribute vec4 aUV;      // along the chain (u), up (0..1), to a chain end (u), seed
 varying vec3 vWorld;
 varying vec4 vWall;
@@ -112,6 +119,8 @@ void main() {
   vec3 p = position;
   // the pane rises out of the seam: its top follows the rise
   p.y = mix(position.y - aUV.y * ${FIELD_H.toFixed(2)}, position.y, aWall.y);
+  // a long slow wave along the top: the field is held, not cut
+  p.y += sin(aUV.x * 0.7 - uTime * 1.3) * 0.12 * aUV.y * aUV.y * aUV.y * aWall.y;
   // hits flex it: a dent at the point, then a ring of waves running out
   float push = 0.0;
   for (int i = 0; i < ${MAX_HITS}; i++) {
@@ -119,13 +128,23 @@ void main() {
     if (abs(uHitB[i].w - aWall.w) > 0.5) continue;
     float age = uTime - uHitA[i].w, d = distance(p, uHitA[i].xyz);
     if (age < 0.0 || age > 1.2) continue;
-    float a = uHitB[i].x;
-    push -= a * 0.16 * exp(-d * d * 3.0) * exp(-age * 9.0);
-    float front = age * 3.2;
-    push += a * 0.07 * sin((d - front) * 9.0) * exp(-abs(d - front) * 2.5) * exp(-age * 3.5) * smoothstep(0.0, 0.3, d);
+    float mode = uHitB[i].z, sgn = sign(uHitB[i].x), a = abs(uHitB[i].x), held = uTime - uHitB[i].y;
+    if (mode < 1.5) {
+      push -= a * 0.16 * exp(-d * d * 3.0) * exp(-age * 9.0);
+      float front = age * 3.2;
+      push += a * 0.07 * sin((d - front) * 9.0) * exp(-abs(d - front) * 2.5) * exp(-age * 3.5) * smoothstep(0.0, 0.3, d);
+    } else if (mode < 2.5) {
+      // an ally's shot through: the glass bows the way it travels, then springs back with a wobble
+      push += sgn * a * (0.26 * exp(-d * d * 3.5) * exp(-age * 6.0) - 0.08 * sin(age * 16.0) * exp(-age * 4.0) * exp(-d * d * 1.5));
+    } else {
+      // an ally's beam through: bowed while it holds, slow waves running out
+      float on = held < 0.08 ? 1.0 : exp(-(held - 0.08) * 6.0), front = age * 1.6;
+      push += sgn * a * 0.12 * exp(-d * d * 4.0) * on;
+      push += a * 0.04 * sin((d - front) * 7.0) * exp(-abs(d - front) * 2.5) * exp(-age * 2.5) * smoothstep(0.2, 0.5, d);
+    }
   }
-  p += aNormal * push;
-  vWorld = p; vWall = aWall; vUV = aUV;
+  p += vec3(aNormal.x, 0.0, aNormal.z) * push;
+  vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
@@ -158,6 +177,7 @@ uniform float uNScars;
 varying vec3 vWorld;
 varying vec4 vWall;
 varying vec4 vUV;
+varying float vIntro;
 ${NOISE}
 void main() {
   float hp = vWall.x, live = vWall.z, v = vUV.y, u = vUV.x;
@@ -174,11 +194,23 @@ void main() {
   // the crest along the top, the foot, the edges where a chain of segments ends
   // each line is inked: a wider amber band that darkens the stone, a hot gold core inside it (light alone washes out on
   // the bright stone, and gold brighter than the sand can only be white)
-  float dTop = max(0.0, top - v) * H, dFoot = v * H, dEdge = vUV.z;
-  float ink = max(max(exp(-dTop / 0.11), exp(-dFoot / 0.08) * 0.8), exp(-dEdge / 0.09));
-  float hot = exp(-dTop / 0.035) + exp(-dFoot / 0.03) * 0.7 + exp(-dEdge / 0.03) * 0.9;
-  float halo = exp(-dTop / 0.22) + exp(-dEdge / 0.18) * 0.6;   // the glow a bloom would give
-  float sheen = exp(-dTop / 0.5) * 0.5 + exp(-dEdge / 0.4) * 0.3;   // the glass brighter near its rim
+  // the crest isn't the geometry's top: it's a wavering line CREST_DROP below it, and above it the glass gives way to a
+  // haze of gold wisps that fades out, so the top edge is soft and alive rather than cut
+  float y = v * H;
+  float wob = (vnoise(vec2(u * 0.9 - uTime * 0.8, uTime * 0.35)) - 0.5) * 0.16 + sin(u * 2.3 - uTime * 2.1) * 0.03;
+  float dC = y - (H - ${CREST_DROP.toFixed(2)} + wob);   // above the crest > 0
+  float above = max(0.0, dC), dTop = max(0.0, -dC), dFoot = y, dEdge = vUV.z;
+  float clear = dC > 0.0 ? 0.0 : 1.0;   // the glass body stops at the crest
+  float edgeK = exp(-above / 0.14);      // the side edges soften into the haze too
+  float ink = max(max(exp(-dTop / 0.09) * 0.55 * clear, exp(-dFoot / 0.08) * 0.8), exp(-dEdge / 0.09) * edgeK);
+  float flick = 0.8 + 0.2 * vnoise(vec2(u * 3.1, uTime * 3.0));
+  float hot = exp(-abs(dC) / 0.045) * flick + exp(-dFoot / 0.03) * 0.7 + exp(-dEdge / 0.03) * 0.9 * edgeK;
+  // the haze: wisps drifting up off the crest, broken by noise, gone by the geometry's top
+  float wisp = smoothstep(0.35, 0.85, vnoise(vec2(u * 2.6, y * 3.2 - uTime * 1.6))) * 0.7 + 0.3;
+  float haze = exp(-above / 0.16) * wisp * (1.0 - smoothstep(${(CREST_DROP - 0.1).toFixed(2)}, ${CREST_DROP.toFixed(2)}, above)) * (dC > 0.0 ? 1.0 : 0.0);
+  float halo = exp(-abs(dC) / 0.22) + exp(-dEdge / 0.18) * 0.6 * edgeK;   // the glow a bloom would give
+  float sheen = (exp(-dTop / 0.5) * 0.5 + exp(-dEdge / 0.4) * 0.3) * clear;   // the glass brighter near its rim
+  body *= clear; glint *= clear;
   vec3 amber = vec3(0.5, 0.22, 0.0);
   gold = vec3(1.0, 0.7, 0.16);
   // the body darkens what's behind it a little towards amber
@@ -186,21 +218,52 @@ void main() {
   float a = body * 1.7 + sheen * 0.25;
   col += mix(gold, white, 0.5) * glint * 0.7; a += glint * 0.25;
   col = mix(col, amber * 0.55, ink * 0.85); a = mix(a, 0.92, ink * 0.85);
-  col += gold * (hot * 2.4 + halo * 0.55) + white * hot * hot * 0.7; a = max(a, min(1.0, hot));
-  // hits: a flash at the point, a bright ring running out, a glow while a beam holds on it
+  col += gold * (hot * 2.0 + halo * 0.5 + haze * 0.9) + white * hot * hot * 0.5; a = max(a, min(1.0, hot * 0.9)); a += haze * 0.35;
+  // the raise: the whole pane flares as it erupts, streaks of light shooting up it
+  float fl = vIntro * vIntro;
+  if (fl > 0.0) {
+    float streak = smoothstep(0.6, 0.95, vnoise(vec2(u * 3.5, vUV.w * 7.0))) * smoothstep(0.2, 0.9, fract(v * 0.8 - uTime * 2.4 + vnoise(vec2(u * 3.5, 1.0))));
+    float f = fl * (0.3 + streak * 1.8 * (0.4 + 0.6 * v)) * (dC > 0.0 ? exp(-above / 0.3) : 1.0);
+    col += (gold * 0.9 + white * 0.35) * f; a += f * 0.35;
+  }
+  // hits: a flash at the point, a bright ring running out, a glow while a beam holds on it. An ally's shot or beam
+  // passing through is gentler and different: the glass parts round it (clearK) with a soft gold rim, no flash
+  vec3 hitCol = vec3(0.0); float hitA = 0.0, clearK = 0.0, hitInk = 0.0;
   for (int i = 0; i < ${MAX_HITS}; i++) {
     if (float(i) >= uNHits) break;
     if (abs(uHitB[i].w - vWall.w) > 0.5) continue;
     float age = uTime - uHitA[i].w, held = uTime - uHitB[i].y, d = distance(vWorld, uHitA[i].xyz);
     if (age < 0.0) continue;
-    float amp = uHitB[i].x * (1.0 + uHitB[i].z);
-    float flash = exp(-d * d * 10.0) * (exp(-age * 9.0) + (held < 0.08 ? 0.7 : 0.0));
-    float front = age * 3.2;
-    float ring = exp(-abs(d - front) / 0.05) * exp(-age * 3.2) * smoothstep(0.05, 0.25, d);
-    float halo = exp(-d * 2.2) * exp(-age * 5.0) * 0.35;
-    float k = amp * (flash * 2.2 + ring * 1.1 + halo);
-    col += mix(gold, white, 0.35) * k; a += min(1.0, k) * 0.6;
+    float mode = uHitB[i].z, aa = abs(uHitB[i].x), k = 0.0;
+    if (mode < 1.5) {
+      float amp = aa * (1.0 + mode);
+      float flash = exp(-d * d * 10.0) * (exp(-age * 9.0) + (held < 0.08 ? 0.7 : 0.0));
+      float front = age * 3.2;
+      float ring = exp(-abs(d - front) / 0.05) * exp(-age * 3.2) * smoothstep(0.05, 0.25, d);
+      float halo = exp(-d * 2.2) * exp(-age * 5.0) * 0.35;
+      k = amp * (flash * 2.2 + ring * 1.1 + halo);
+    } else if (mode < 2.5) {
+      // a shot: an iris opens round it and closes, a softer wake ring swirls out after
+      float r = 0.32 + age * 1.1;
+      float iris = exp(-abs(d - r) / 0.05) * exp(-age * 5.0);
+      float wake = exp(-abs(d - age * 2.0) / 0.09) * exp(-age * 3.0) * smoothstep(0.2, 0.5, d) * 0.5;
+      clearK = max(clearK, (1.0 - smoothstep(r * 0.55, r, d)) * exp(-age * 6.0));
+      hitInk = max(hitInk, exp(-abs(d - r) / 0.12) * exp(-age * 5.0) * 0.7);
+      k = aa * (iris * 1.6 + wake);
+    } else {
+      // a beam: a ring of gold hugging it like a grommet while it holds, slow waves out
+      float on = held < 0.08 ? 1.0 : exp(-(held - 0.08) * 8.0);
+      float grom = exp(-abs(d - 0.3) / 0.04) * on, glow = exp(-d * 2.5) * on * 0.3;
+      float wave = exp(-abs(d - age * 1.6) / 0.06) * exp(-age * 2.5) * smoothstep(0.3, 0.6, d) * 0.6;
+      clearK = max(clearK, (1.0 - smoothstep(0.18, 0.28, d)) * on);
+      hitInk = max(hitInk, exp(-abs(d - 0.3) / 0.12) * on * 0.75);
+      k = aa * (grom * 2.6 + glow + wave);
+    }
+    hitCol += mix(gold, white, 0.35) * k; hitA += min(1.0, k) * 0.6;
   }
+  // a pass's rim is inked like the pane's own lines (an amber band under the gold), so it reads over a bright beam
+  col = mix(col * (1.0 - clearK * 0.85), amber * 0.5, hitInk) + hitCol;
+  a = mix(a * (1.0 - clearK * 0.85), 0.85, hitInk) + hitA;
   // cracks: fine bright fractures round where it was hit, spreading as its hp falls
   float hurt = 1.0 - hp;
   if (hurt > 0.15) {
@@ -233,7 +296,7 @@ void main() {
 const SEAM_FRAG = /* glsl */ `
 uniform float uTime;
 varying vec3 vWorld;
-varying vec4 vWall;   // drawn 0..1, live (fades in the aftermath), -, -
+varying vec4 vWall;   // drawn 0..1, live (fades in the aftermath), age (s, for the raise's shockwave), -
 varying vec4 vUV;     // along (u, 0..len), across (-1..1), length, seed
 ${NOISE}
 void main() {
@@ -241,21 +304,27 @@ void main() {
   // the seam is drawn from its middle outward
   float hl = vUV.z * 0.5, from = abs(vUV.x - hl);
   if (from > hl * drawn + 0.001) discard;
-  float x = abs(vUV.y) * ${SEAM_W.toFixed(2)};   // u from the seam's line
+  float x = abs(vUV.y) * ${SEAM_GEO.toFixed(2)};   // u from the seam's line
+  float rim = 1.0 - smoothstep(${(SEAM_GEO - 0.5).toFixed(2)}, ${SEAM_GEO.toFixed(2)}, x);
+  float age = vWall.z - 0.08;   // the pane erupts just after the seam is drawn
   vec3 gold = vec3(1.0, 0.6, 0.14), white = vec3(1.0, 0.94, 0.8);
   // a ruled band etched in the floor: a hot core line, a thin rule each side, glyph dashes between them on an amber
   // underlay that darkens the stone, and the field's light spilling out over the floor round it
-  float core = exp(-x / 0.05);
+  float core = exp(-x / 0.05) * (1.0 + 2.0 * exp(-max(age, 0.0) * 6.0));   // it flares as the pane erupts
   float rule = exp(-abs(x - 0.3) / 0.014);
   float band = 1.0 - smoothstep(0.26, 0.3, x);
   float u = vUV.x;
   float glyph = step(0.45, fract(u * 2.6 + vUV.w)) * step(0.3, fract(u * 7.3 + vUV.w * 3.0)) * smoothstep(0.08, 0.1, x) * (1.0 - smoothstep(0.2, 0.22, x));
-  float spill = exp(-x / 0.55);
+  float spill = exp(-x / 0.55) * rim;
+  // the raise's shockwave: a ring of light running out over the floor from the seam
+  // inked like every line here: a dark amber band with a hot gold core, so it reads on the pale stone
+  float sd = abs(x - 0.2 - age * 6.0), sf = age > 0.0 ? exp(-age * 4.0) * rim : 0.0;
+  float shock = exp(-sd / 0.07) * sf, shockInk = exp(-sd / 0.28) * sf;
   float tip = exp(-(hl * drawn - from) / 0.12) * (1.0 - drawn) * 2.0;   // the bright pen as it draws
   float run = 0.75 + 0.25 * smoothstep(0.7, 1.0, sin(u * 1.3 - uTime * 2.2));   // a slow pulse running along it
   vec3 amber = vec3(0.42, 0.2, 0.02);
-  float a = band * 0.45 + spill * 0.12;
-  vec3 col = amber * 0.4 * band;
+  float a = band * 0.45 + spill * 0.12 + shockInk * 0.45 + shock * 0.3;
+  vec3 col = amber * 0.4 * band + amber * 0.3 * shockInk + (gold * 2.4 + white * 0.5) * shock;
   col += (gold * (core * 2.6 + rule * 1.4 + glyph * 0.9 + spill * 0.55 + tip) + white * core * core * 0.6) * run;
   a = min(1.0, max(a, max(core, max(rule, glyph * 0.8))));
   col *= live; a *= live;
@@ -320,6 +389,8 @@ export class ForceFields {
   private readonly seam = new Dyn();
   private readonly shards = new Dyn();
   private hits: Hit[] = [];
+  /** Where each missile was after the last step, to find the ones that crossed a barrier since. */
+  private shots = new Map<number, { x: number; y: number }>();
   private ends: End[] = [];
   /** What stood after the last step: slot -> its segment and hp, to know what went and how. */
   private prev = new Map<number, { seg: Seg; hpK: number }>();
@@ -368,11 +439,12 @@ export class ForceFields {
       const born = wl.born[k], owner = wl.owner[k], ex = e.x ?? 0, ey = e.y ?? 0, amt = e.amount ?? 0;
       if (this.hits.some((h) => h.last === e.tick && h.k === k && Math.abs(h.x - ex) < 1e-6 && Math.abs(h.y - ey) < 1e-6)) continue;
       // a beam or spray holding on the same spot: keep one record glowing, a new ring now and then
-      const held = this.hits.find((h) => h.owner === owner && h.born === born && e.tick - h.last <= 3 && Math.hypot(h.x - ex, h.y - ey) < 0.6);
+      const held = this.hits.find((h) => h.mode < 2 && h.owner === owner && h.born === born && e.tick - h.last <= 3 && Math.hypot(h.x - ex, h.y - ey) < 0.6);
       if (held && (e.tick - held.tick) * SEC < HOLD_GAP) { held.last = e.tick; held.x = ex; held.y = ey; continue; }
       const amp = Math.min(1.4, 0.45 + Math.sqrt(Math.max(0, amt)) * 0.12);
-      this.hits.push({ tick: e.tick, last: e.tick, k, owner, born, x: ex, y: ey, h: 0.95 + hash(e.tick, k, 7) * 0.5, amp: held ? amp * 0.6 : amp, turned: e.src === 1 });
+      this.hits.push({ tick: e.tick, last: e.tick, k, owner, born, x: ex, y: ey, h: 0.95 + hash(e.tick, k, 7) * 0.5, amp: held ? amp * 0.6 : amp, mode: e.src === 1 ? 1 : 0, sign: 1 });
     }
+    this.passes(w, tick);
     // what went since the last step: broken (the sim's burst at its middle) or let go
     const now = new Map<number, { seg: Seg; hpK: number }>();
     for (const s of this.segments(w)) now.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
@@ -390,8 +462,50 @@ export class ForceFields {
     this.ends = this.ends.filter((e) => (tick - e.tick) * SEC < LINGER + 0.5);
   }
 
+  /**
+   * Allies' spells crossing a barrier this step (a field lets its own team's shots and beams through, the sim's
+   * walls.ts): each missile's move since the last step, and each beam or spray from its caster to its end.
+   */
+  private passes(w: World, tick: number): void {
+    const segs = this.segments(w), m = w.missiles, b = w.bodies, s = w.seats;
+    if (segs.length) {
+      for (let j = 0; j < m.alive.length; j++) {
+        const p = this.shots.get(j);
+        if (!m.alive[j] || !p || Math.hypot(m.x[j] - p.x, m.y[j] - p.y) > 3) continue;
+        this.cross(w, segs, p.x, p.y, m.x[j], m.y[j], m.owner[j], tick, 2);
+      }
+      for (let i = 0; i < MAX_SEATS; i++) {
+        if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
+        const shape = specOf(w, i).shape;
+        if (shape === 'beam' || shape === 'spray') this.cross(w, segs, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], i, tick, 3);
+      }
+    }
+    this.shots.clear();
+    for (let j = 0; j < m.alive.length; j++) if (m.alive[j]) this.shots.set(j, { x: m.x[j], y: m.y[j] });
+  }
+
+  /** A pass record where the path (ax, ay)..(bx, by) of body `src`'s spell crosses a barrier of its own team. */
+  private cross(w: World, segs: Seg[], ax: number, ay: number, bx: number, by: number, src: number, tick: number, mode: number): void {
+    const team = w.bodies.team, rx = bx - ax, ry = by - ay;
+    for (const sg of segs) {
+      if (src < 0 || sg.owner < 0 || team[src] !== team[sg.owner]) continue;
+      const sx = sg.bx - sg.ax, sy = sg.by - sg.ay, den = rx * sy - ry * sx;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((sg.ax - ax) * sy - (sg.ay - ay) * sx) / den, f = ((sg.ax - ax) * ry - (sg.ay - ay) * rx) / den;
+      if (t < 0 || t > 1 || f < 0 || f > 1) continue;
+      const x = ax + rx * t, y = ay + ry * t, L = Math.hypot(sx, sy) || 1e-3;
+      const sign = rx * (-sy / L) + ry * (sx / L) >= 0 ? 1 : -1;
+      // a beam holding: one record glowing, a new wave now and then; a replayed step changes nothing
+      const held = this.hits.find((h) => h.mode === mode && h.owner === sg.owner && h.born === sg.born && tick - h.last <= 3 && Math.hypot(h.x - x, h.y - y) < 0.8);
+      if (held && (mode === 2 ? held.tick === tick : (tick - held.tick) * SEC < HOLD_GAP)) { held.last = tick; held.x = x; held.y = y; continue; }
+      this.hits.push({ tick, last: tick, k: sg.k, owner: sg.owner, born: sg.born, x, y, h: 1.0, amp: mode === 2 ? 1 : held ? 0.5 : 0.8, mode, sign });
+    }
+  }
+
   rewind(w: World): void {
     const tick = w.clock[0];
+    this.shots.clear();
+    for (let j = 0; j < w.missiles.alive.length; j++) if (w.missiles.alive[j]) this.shots.set(j, { x: w.missiles.x[j], y: w.missiles.y[j] });
     this.hits = this.hits.filter((h) => h.tick <= tick);
     for (const h of this.hits) h.last = Math.min(h.last, tick);
     this.ends = this.ends.filter((e) => e.tick <= tick);
@@ -399,7 +513,7 @@ export class ForceFields {
     for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
   }
 
-  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.group.visible = false; }
+  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; }
 
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
@@ -407,7 +521,7 @@ export class ForceFields {
     const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
-    const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number) => {
+    const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number, intro = 0, seamAge = 9) => {
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, ly = lays.get(s)!, seed = ly.seed;
       // the normal at f: shared with the neighbour at a joint, its own between
       const nAt = (f: number): [number, number] => (f <= 0 ? [ly.nAx, ly.nAy] : f >= 1 ? [ly.nBx, ly.nBy] : [nx, ny]);
@@ -418,7 +532,7 @@ export class ForceFields {
           for (const [ci, rj] of quad) {
             const f = ci / cols, v = rj / rows, x = s.ax + dx * f, y = s.ay + dy * f, g = heightAt(x, y);
             const n = nAt(f);
-            P.push(x, g + v * FIELD_H, y); N.push(n[0], 0, n[1]);
+            P.push(x, g + v * FIELD_H, y); N.push(n[0], intro, n[1]);
             W.push(hpK, rise, live, ly.gid);
             const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
@@ -426,7 +540,7 @@ export class ForceFields {
         }
       }
       if (seam > 0 && seamLive > 0) {
-        const wd = SEAM_W, n = Math.max(2, Math.ceil(L / 0.5));
+        const wd = SEAM_GEO, n = Math.max(2, Math.ceil(L / 0.5));
         for (let i = 0; i < n; i++) {
           const f0 = i / n, f1 = (i + 1) / n;
           const c = [[f0, -1], [f1, -1], [f1, 1], [f0, -1], [f1, 1], [f0, 1]];
@@ -434,15 +548,18 @@ export class ForceFields {
             // mitred at a joint (the shared normal, stretched to keep the band's width), so neighbours meet edge to edge
             const n = nAt(f), m = wd * side / Math.max(0.5, n[0] * nx + n[1] * ny);
             const x = s.ax + dx * f + n[0] * m, y = s.ay + dy * f + n[1] * m;
-            SP.push(x, heightAt(x, y) + 0.02, y); SW.push(seam, seamLive, 0, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
+            SP.push(x, heightAt(x, y) + 0.02, y); SW.push(seam, seamLive, seamAge, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
           }
         }
       }
     };
     for (const s of segs) {
       const age = t - s.born * SEC, hpK = holdOf(w, s.owner);
-      const seam = Math.min(1, age / SEAM_IN), r = Math.max(0, Math.min(1, (age - SEAM_IN * 0.6) / RISE));
-      add(s, hpK, 1 - (1 - r) * (1 - r) * (1 - r), 1, seam, 1);
+      // it erupts out of the seam, overshoots its height and settles with a wobble
+      const up = age - SEAM_IN * 0.6, r = Math.max(0, Math.min(1, up / RISE)), q = r - 1;
+      const settle = up > RISE ? 0.05 * Math.sin((up - RISE) * 20) * Math.exp(-(up - RISE) * 5) : 0;
+      const seam = Math.min(1, age / SEAM_IN), intro = Math.max(0, Math.min(1, 1 - up / 0.55));
+      add(s, hpK, r > 0 ? 1 + 2.7 * q * q * q + 1.7 * q * q + settle : 0, 1, seam, 1, up > 0 ? intro : 0, age);
     }
     // the ends: a let-go wall sinks into its seam; a broken one is shards; the seam lingers after both
     const SH: number[] = [], SB: number[] = [], SA: number[] = [];
@@ -479,7 +596,7 @@ export class ForceFields {
       if (t - h.last * SEC > 1.3 || nh >= MAX_HITS) continue;
       const g = heightAt(h.x, h.y);
       this.U.uHitA.value[nh].set(h.x, g + h.h, h.y, h.tick * SEC);
-      this.U.uHitB.value[nh].set(h.amp, h.last * SEC, h.turned ? 1 : 0, groups.get(groupKey(h.owner, h.born))!);
+      this.U.uHitB.value[nh].set(h.amp * h.sign, h.last * SEC, h.mode, groups.get(groupKey(h.owner, h.born))!);
       if (lights && t - h.tick * SEC < 0.2) lights.add(h.x, g + h.h, h.y, 0xffd890, 1.4 * h.amp, 3);
       nh++;
     }
@@ -487,6 +604,7 @@ export class ForceFields {
     let ns = 0;
     for (const h of shown) {
       if (ns >= MAX_SCARS) break;
+      if (h.mode >= 2) continue;   // a pass leaves no scar
       this.U.uScar.value[ns++].set(h.x, heightAt(h.x, h.y) + h.h, h.y, groups.get(groupKey(h.owner, h.born))!);
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
@@ -496,7 +614,8 @@ export class ForceFields {
     this.group.visible = P.length + SP.length + SH.length > 0;
     if (lights) for (const s of segs) {
       const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
-      lights.add(mx, heightAt(mx, my) + 0.4, my, 0xffd38a, 0.5, 2.5);
+      const age = t - s.born * SEC;   // a flash as it erupts
+      lights.add(mx, heightAt(mx, my) + 0.4 + (age < 0.6 ? 0.8 : 0), my, 0xffd38a, 0.5 + 3 * Math.exp(-Math.max(0, age - 0.08) * 6), 2.5 + (age < 0.6 ? 2 : 0));
     }
   }
 
@@ -511,7 +630,7 @@ export class ForceFields {
       const x0 = s.ax + dx * f, y0 = s.ay + dy * f, g = heightAt(x0, y0);
       const out = (0.6 + r(4) * 1.6) * side, along = (r(5) - 0.5) * 1.2, up = 0.4 + r(6) * 1.4;
       const cx = x0 + nx * out * age + (dx / L) * along * age, cz = y0 + ny * out * age + (dy / L) * along * age;
-      const cy = g + v * FIELD_H + up * age - 2.6 * age * age;
+      const cy = g + v * (FIELD_H - CREST_DROP) + up * age - 2.6 * age * age;
       const life = SHARD_LIFE * (0.55 + r(7) * 0.45);
       // dissolve as they fall, before the floor
       const a = Math.max(0, 1 - age / life) * Math.min(1, Math.max(0, (cy - g) / 0.5));

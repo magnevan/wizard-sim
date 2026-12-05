@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as shield-pass-1.png in the current directory. Reply with just the file name.
+
+The attached image is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. A red wizard (bottom) has raised Shield's barrier: a curved pane of faintly gold glass, about one and a half wizards tall, standing on a gold band etched into the floor, with goblins on its far side. The barrier stops enemies and their shots, but the wizard's own spells and those of allied wizards pass straight through it.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters. Every panel uses the same composition as the attached frame (same camera, same paving, the barrier broadside across the middle, the red wizard on the near side, goblins beyond), and shows one idea for what the glass does at the moment an allied spell passes through it. The point is that a co-op partner can see at a glance "that's ours, it went through" and that it feels very different from an enemy blow landing on it, which is a hard bright flash with a ring.
+
+1. A fireball passing through: the glass parts in a soft round iris around it, a ripple bowing outward in the direction of travel, the fireball picking up a thin gold rim as it leaves.
+2. A blue arcane beam held through it: where the beam crosses, a glowing gold ring hugs the beam like a grommet, slow ripples spreading out from it across the pane.
+3. A spray of water passing through: the glass goes soft like a soap film where the spray crosses, many tiny gentle ripples, droplets gaining gold glints.
+4. An ice shard passing through: a quick bright needle-thin slit that seals behind it, a short trail of gold sparkle left floating in the glass.
+5. A lightning bolt passing through: the glass lights up along the bolt's path in a gold vein that fades, no ring.
+6. A fireball passing through: the pane bends towards the fireball like a membrane, a dimple that springs back with a wobble after it's through.
+
+No text, no labels, no numbers, no UI, no arrows.

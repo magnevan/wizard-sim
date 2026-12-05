@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Ask Codex for a text answer about images: a VFX judge, critic or advisor call.
 #
-# usage: tools/vfx-loop/codex.sh [-m model] <prompt.txt> <answer.md> [images...]
+# usage: tools/vfx-loop/codex.sh [-m model] [-e effort] <prompt.txt> <answer.md> [images...]
 #
 # Codex runs read-only from the repo root, so a prompt may name code paths for it to read.
 # The answer (Codex's last message) goes to <answer.md>, its log beside it as <answer>.log.
 # Exit 0 on an answer, 3 when Codex is out of quota (use a fresh Claude subagent instead),
 # anything else on a failure (see the log). Gives up after 15 minutes.
 set -u
-model="gpt-6.2-astra"
-if [ "${1:-}" = "-m" ]; then model="$2"; shift 2; fi
+# The default suits judging (cheap, good with pictures); the advisor passes -m gpt-6.2-astra -e high.
+model="gpt-6.1-terra"; effort="medium"
+while [ "${1:-}" = "-m" ] || [ "${1:-}" = "-e" ]; do
+  if [ "$1" = "-m" ]; then model="$2"; else effort="$2"; fi; shift 2
+done
 if [ $# -lt 2 ]; then sed -n '4p' "$0"; exit 2; fi
 abs() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
 prompt="$(abs "$1")"
@@ -31,7 +34,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 
 # notify=[]: skip the app's turn-ended hook; --ephemeral: don't keep the session.
 { echo "Do not generate images. Do not edit files. Answer in text only."; echo; cat "$prompt"; } |
-  timeout 900 "$CODEX_EXE" exec -c 'notify=[]' -c model_reasoning_effort=xhigh -m "$model" \
+  timeout 900 "$CODEX_EXE" exec -c 'notify=[]' -c model_reasoning_effort=$effort -m "$model" \
     --ephemeral --skip-git-repo-check -s read-only -C "$root" -o "$out" \
     "${imgs[@]}" - > "$log" 2>&1
 code=$?

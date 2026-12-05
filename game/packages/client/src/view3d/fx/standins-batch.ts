@@ -194,6 +194,56 @@ export class Batch {
     }
   }
 
+  // ---- hairlines (the aiming previews) ----------------------------------------------------------------------------------
+  /**
+   * A fine line round (x, y) at radius r, `w` wide with feathered edges, between angles a0 and a1. Unlike circle() it is
+   * cut every few degrees and every 0.15 u, so a small reticle stays round; ring() stays coarse for the effects.
+   */
+  arc(buf: Buf, x: number, y: number, r: number, w: number, c: RGB, a: number, a0 = 0, a1 = Math.PI * 2): void {
+    if (r <= 0 || a1 <= a0 || a <= 0) return;
+    const n = Math.max(4, Math.ceil((a1 - a0) / 0.07), Math.ceil(((a1 - a0) * r) / 0.15)), h = w / 2;
+    const stops = [Math.max(0, r - h), Math.max(0, r - h * 0.35), r + h * 0.35, r + h], al = [0, a, a, 0];
+    const p = (rr: number, t: number): V3 => { const px = x + Math.cos(t) * rr, py = y + Math.sin(t) * rr; return [px, this.gy(px, py), py]; };
+    for (let k = 0; k < n; k++) {
+      const t0 = a0 + ((a1 - a0) * k) / n, t1 = a0 + ((a1 - a0) * (k + 1)) / n;
+      for (let j = 0; j < 3; j++) this.quad(buf, p(stops[j], t0), p(stops[j], t1), p(stops[j + 1], t1), p(stops[j + 1], t0), c, al[j], c, al[j + 1]);
+    }
+  }
+
+  /** `count` evenly spaced dashes round a circle, each `fill` (0..1) of its slot, turned by `phase` (rad). */
+  dashArc(buf: Buf, x: number, y: number, r: number, w: number, c: RGB, a: number, count: number, fill: number, phase: number): void {
+    const slot = (Math.PI * 2) / count;
+    for (let k = 0; k < count; k++) { const s = phase + k * slot; this.arc(buf, x, y, r, w, c, a, s, s + slot * fill); }
+  }
+
+  /** A fine line on the floor from a to b, `w` wide with feathered sides, its alpha running from a0 to a1. */
+  line(buf: Buf, ax: number, ay: number, bx: number, by: number, w: number, c: RGB, a0: number, a1 = a0): void {
+    const L = Math.hypot(bx - ax, by - ay);
+    if (L < 1e-4) return;
+    const nx = -(by - ay) / L, ny = (bx - ax) / L, n = Math.max(1, Math.ceil(L / STEP)), h = w / 2;
+    const off = [-h, -h * 0.35, h * 0.35, h], k4 = [0, 1, 1, 0];
+    for (let k = 0; k < n; k++) {
+      const f0 = k / n, f1 = (k + 1) / n, aA = a0 + (a1 - a0) * f0, aB = a0 + (a1 - a0) * f1;
+      const P = (f: number, o: number): V3 => { const px = ax + (bx - ax) * f + nx * o, py = ay + (by - ay) * f + ny * o; return [px, this.gy(px, py), py]; };
+      for (let j = 0; j < 3; j++) {
+        this.tri(buf, P(f0, off[j]), P(f0, off[j + 1]), P(f1, off[j + 1]), c, aA * k4[j], c, aA * k4[j + 1], c, aB * k4[j + 1]);
+        this.tri(buf, P(f0, off[j]), P(f1, off[j + 1]), P(f1, off[j]), c, aA * k4[j], c, aB * k4[j + 1], c, aB * k4[j]);
+      }
+    }
+  }
+
+  /** A dashed fine line from a to b: dashes `dash` long with `gap` between, slid along by `phase` (u); alpha a0 to a1. */
+  dashLine(buf: Buf, ax: number, ay: number, bx: number, by: number, w: number, c: RGB, a0: number, a1: number, dash: number, gap: number, phase: number): void {
+    const L = Math.hypot(bx - ax, by - ay), per = dash + gap;
+    if (L < 1e-4) return;
+    const ux = (bx - ax) / L, uy = (by - ay) / L;
+    for (let s = (phase % per) - per; s < L; s += per) {
+      const s0 = Math.max(0, s), s1 = Math.min(L, s + dash);
+      if (s1 <= s0) continue;
+      this.line(buf, ax + ux * s0, ay + uy * s0, ax + ux * s1, ay + uy * s1, w, c, a0 + (a1 - a0) * (s0 / L), a0 + (a1 - a0) * (s1 / L));
+    }
+  }
+
   /** A filled cell-sized square on the floor (a surface's cell), corners at their own heights. */
   cell(buf: Buf, x0: number, y0: number, s: number, c: RGB, a: number): void {
     const P = (px: number, py: number): V3 => [px, this.gy(px, py), py];

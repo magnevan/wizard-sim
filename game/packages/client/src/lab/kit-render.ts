@@ -675,7 +675,7 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
       if (kind === 'colonnade' && ART.column2 && carded()) {   // the stout made column (6.126 u tall, 1.5 u plinth) at every other cell line
         if (!(x === 0 ? i % 2 === 0 : i === w - 1)) continue;
         const y0 = Math.max(fl, low), s = (yOf(top - 0.8) - yOf(y0)) / 6.126, xz = Math.min(1.15, Math.max(0.8, s)), o = ART.column2.clone();
-        if (!COLUMN_TONED) { COLUMN_TONED = true; ART.column2.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.color) m.color.setHex(0xf2cdb6); }); }   // the model's yellow stone toned to the walls' pink-tan
+        if (!COLUMN_TONED) { COLUMN_TONED = true; ART.column2.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.color) m.color.setHex(0xf6ecf0); }); }   // the model's yellow stone toned to the walls' pink-tan
         o.position.set(x, yOf(y0), 0.55); o.scale.set(xz, s, xz); g.add(o);
       } else if (kind === 'colonnade' && ART.column) {            // the made column (3.2 m tall), stretched to the storey
         const y0 = Math.max(fl, low), s = (top - 0.8 - y0) / 3.2, o = ART.column.clone();

@@ -100,6 +100,9 @@ The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` 
 | hooker | `01a1e720-6589-77ef-bb6f-59ef63569bb7` | `01a1e721-8666-7439-a4ac-32c2623a0de9` | `01a1e723-0be1-72b7-9299-f66613ebe0bd` |
 | chieftain | `01a1e720-6d9b-73cf-8363-dbefe537101f` | `01a1e721-94ad-7048-9783-ccd9d07375a8` | `01a1e723-0e13-7124-8893-23f1811e01d3` |
 | wizard | `01a1e8a6-014d-71db-a48f-3a79516f85a1` | `01a1e8a6-cef9-7556-8eb0-2a3fa41b20c8` | `01a1e8a7-508f-7681-9bf5-acf5a21a970d` |
+| nurse (infirmary) | `01a246e4-be43-7369-9a52-2732d28149ea` | `01a246e7-82ca-7146-8d97-15865a74aca9` | `01a246e8-850c-7697-9945-a23ce23fb348` |
+| guard (infirmary) | `01a246e4-c9e7-70a9-8b5e-f3a3d0f05831` | `01a246e7-9491-74fe-b551-f83859e906d6` | `01a246e8-872b-75d3-af5c-30cd27ac3cfa` |
+| groundskeeper (infirmary) | `01a246e4-d5dd-7439-9a0b-85d9a5981fd6` | `01a246e7-ae52-7283-9bd2-91225c18e4d7` | `01a246e8-893f-70b1-9c23-3db213e72287` |
 
 The hooded raider's are listed above under `--anim`. Credits spent: 40 on the hooded raider, 142 on the five (75 models, 25 rigs, 42 clips).
 

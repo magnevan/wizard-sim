@@ -54,7 +54,7 @@ function status(r) {
   }
   if (look === 'scald' && (form === 'water' || form === 'fire')) return ['kept', 'Steam, rounds combo-1 and combo-2'];
   if (form === 'life' && cast === 'place') return ['kept', 'Life’s meadow, a share of its blades, flowers and motes in the extras’ colours (the extras’ runes over all the runes; life.ts), kept 2026-12-04'];
-  if (form === 'life') return ['standin', 'Life’s effects only claim a heal of Life alone; a lent shape or a carried extra falls to the stand-ins'];
+  if (form === 'life') return ['built', 'Life’s own look in the lent shape (Healing spray, Life arc, healing missile and shards, Healing tremor) or Life’s ring and palm, a share of its motes and leaves in the extras’ colours as on the spring (life.ts, arc-life.ts), draft 2026-12-05'];
   if (cast === 'force') {
     if (form === 'ice') return ['kept', 'one extra at a time kept on combo-20; two or three together not looked at'];
     if (form === 'arcane') return ['kept', 'beams, combo-4 to combo-11 (a lesser extra as the filaments rule)'];
@@ -118,7 +118,7 @@ const overview = {
     { title: 'At a glance', html: `<table class="cl"><thead><tr><th>Cast</th><th>Spells</th><th>Draws today</th></tr></thead><tbody>${CASTS.map((c) => `<tr><td><strong>${CAST_NAME[c]}</strong></td><td>${tot(c).length}</td><td>${counts(tot(c))}</td></tr>`).join('')}</tbody></table>
 <p><small>${chip('kept')} built and kept on this page. ${chip('built')} built, not yet seen by you. ${chip('carried')} drawn as the carried element’s own cast, the carrier adds nothing. ${chip('other')} drawn as some other kept effect, which is wrong for it. ${chip('leader')} the leading element’s own cast, its extras invisible. ${chip('standin')} the flat stand-in. ${chip('check')} unclear from the code.</small></p>` },
     { title: 'Gaps I found (outside the thread’s order)', html: `<ol>
-<li><strong>Life leading with others.</strong> The order’s phase 2 never names them: the lent shapes (Healing spray, Cooling spray, Chain heal, Healing shards, Heal-stone, Rescue spray, the Healing tremor) and the Healing ring, spring and palm carrying an extra. ${all.filter((r) => r.form === 'life' && r.kind === 'standin').length} of ${all.filter((r) => r.form === 'life').length} are stand-ins; the spring with extras is kept (2026-12-04).</li>
+<li><strong>Life leading with others.</strong> The user, 2026-12-05: like the Healing spring, accent colours in the effect to say it also gives resistance. Drafted the same day: the Healing ring and palm carry extras, and the lent shapes draw in Life’s look (the Healing spray, the Life arc, the healing missile and shards, the Healing tremor).</li>
 <li><strong>Mixed Selfs.</strong> ${tot('self').length} stacks (Burn + Shock, Heal + Chill + Bruise…); Kept 2026-12-03: each element’s own Self at once; with Life in it, Heal alone (the sim makes it a heal, the others only ward you); Fire with Water stays Scald.</li>
 <li><strong>Bursts with extras.</strong> A burst keeps its leader’s look (the rules: the extras change what the hit does). Since 2026-12-05 the Stone, Ice and Shock bursts draw their own burst whatever they carry, the extras showing only on what they hit; the Arcane bursts carry the element’s own burst (combo-23). How the extras should show on the others is open.</li>
 <li><strong>Places borrowing the wrong effect.</strong> Fixed for the strikes, geysers and blasts (2026-12-03 and 12-04); left: the discharges carrying Fire or Cold as the plain Lightning discharge.</li>

@@ -10,10 +10,11 @@ topic: Visuals and deaths
 **Decision.** Panel 2, the glass pane: a clear, faintly gold sheet with a crisp bright rim (the user: "2 looks pretty good. I think how it looks in motion will be key though, and that it responds to things like hits well."). So the field is judged in motion first: how it rises, takes hits, weakens and breaks. The bright parts carry it, since gold is faint on the warm paving: a crest, a seam on the floor, the edges.
 
 **After the first clips** (round `shield-2`; the user: "Break looks wrong. Shield doesn't break in sections. The render looks ok otherwise. I think maybe there should be a bit more of a ground effect though. And the barrier is much taller"):
-- A barrier has no health of its own; it's tied to its caster's concentration (the user's words). Every blow drains the Shield pool, the field weakens as the pool falls, and at the reserve the barrier gives way whole: every segment of the cast shatters together. Before, each segment had its own HP and the middle could fall while the ends stood.
+- A barrier has no health of its own; it's tied to its caster's concentration (the user's words). That was always the rule (Shield's Model A); the per-segment HP that let the middle fall while the ends stood was a bug in the old code, now fixed. Every blow drains the Shield pool, the field weakens as the pool falls, and at the reserve the barrier gives way whole: every segment of the cast shatters together.
+- It is one surface: a hit's flash, ring and cracks cross the joins between its segments (the user, on the second clips: "the flashes clearly stop at boundaries between segments, that doesn't look right").
 - It stands 4.5 u, well over the wizard (the user asked for 4 to 5; it was 2.5).
 - More on the ground: the seam is a wide ruled band etched in the floor (a hot core line, a rule each side, glyph dashes, the field's light spilling over the stone) with motes rising off it.
 
-**Open.** With per-segment HP gone, a barrier lasts as long as its caster can pay: at the arenas' regen (1 rune a second) a few goblins' blows (0.01 runes per HP) never wear it down. How hard a blow drains (`STRUCT.absorbPerHp`) is a balance call for the user.
+**Later.** How hard a blow drains the pool (`STRUCT.absorbPerHp`) waits for the casters' regen to be balanced; the user: a goblin's blow is meant to be small.
 
 **Rejected.** The aurora curtain (my first pick): face on, its gold folds read as flame, too close to a Fire-coated field. The scales: the most shield-like, kept as an idea for how a field could lose plates as it weakens. Threads, runes and bands: busy, or decoration more than a wall.

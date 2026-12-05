@@ -65,6 +65,7 @@ Nothing proposed.
 
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [Buildings are terrace levels; the compiler derives storeys, bays, square corners and the roof mesh](code/2026-12-05-building-bays-and-roofs.md)
+- 2026-12-05 · [Building levels that touch are parts of one building](code/2026-12-05-building-parts.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-05 · [Spell effects share their shells and their event bookkeeping, not their shaders](code/2026-12-05-fx-shared-shells.md)
 - 2026-12-05 · [Life-led spells draw in Life's look, wearing their extras' colours](code/2026-12-05-life-led-looks.md)

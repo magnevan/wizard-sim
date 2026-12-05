@@ -22,7 +22,7 @@ So the tool's features are now driven by concepts, in a loop:
 3. **Rebuild each concept with the tool**, render it at the same angle, and compare side by side. The gaps are the next features.
 4. **Enough is a blind match:** a fresh agent given the grey-box rebuilds and the concepts shuffled can pair them.
 
-Two rules for whoever designs a building, agent or person (proposed by Claude, not yet agreed): design from the inside out (the brief is a list of rooms, and each room shows on the outside), and judge at two scales (the ground storey at play height, the roofline in wide views). Agents make three takes that share no footprint or silhouette.
+Two rules for whoever designs a building, agent or person (agreed by the user, 2026-12-05): design from the inside out (the brief is a list of rooms, and each room shows on the outside), and judge at two scales (the ground storey at play height, the roofline in wide views). The user's caveat on the second: the play area matters most, but no tunnel vision, "it may be harder to just create realistic first floors without envisioning the full building". So a building is always designed whole; play height is where it is judged hardest, never the only thing designed. Agents make three takes that share no footprint or silhouette.
 
 ### Round 1 (2026-12-05)
 
@@ -46,8 +46,7 @@ The first rebuild, with the tool as it stands: [the hall concept over its rebuil
 ## Next
 
 The concept challenge above decides the order.
-- [ ] A building of several parts: storeys from the real ground, no walls where parts touch below the lower eaves, a lower roof running into a taller wall.
-- [ ] Roof kinds per part: a gable with its ridge direction, cross gables, a lean-to, a pyramid; then roof furniture by rule (dormers, chimneys, finials).
+- [ ] Roof kinds per part, the rest: cross gables (a valley between two parts of one height), a lower roof cut round a turret standing in it; then roof furniture by rule (dormers, chimneys, finials).
 - [ ] Storey kinds per part: a tall room with buttresses, an open arcade, low storeys.
 - [ ] Rebuild all five concepts after each of these, and run the blind match.
 - [ ] Windows sit a little off centre in their bays in the grey box (the user, 2026-12-05: "not a big issue at this stage").
@@ -63,5 +62,6 @@ Then, as the tally orders them:
 
 ## Done
 
+- 2026-12-05: a building of several parts ([record](../decisions/code/2026-12-05-building-parts.md)): storeys from the real ground, inner walls that show only above the lower part's roof, roofs that run into a taller wall, gables with a ridge direction, lean-tos. [The hall concept over its second rebuild](../reference/buildings/rebuild-hall-r1.jpg).
 - 2026-12-05: step 1, first slice: `kind: building` in the scene format, bays, storeys, square corners, roof meshes, grey-box drawing, and the scenes `patch-buildings` and `court-b`; pictures in [the plan](../explorations/2026-12-05-modular-buildings.md#step-1-first-slice).
 - 2026-12-05: the plan, and the user's answers to its questions (design record above).

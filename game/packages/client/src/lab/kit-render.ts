@@ -33,6 +33,8 @@ export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; 
   w?: number;
   /** a building's wall section: its bay's width (cells), its place in the bay, the building's storeys, the bay's ground storey (door, window, plain) */
   bay?: [number, number, number, string];
+  /** A building wall standing on a lower part of the same building: the height (m) that part's roof hides. */
+  clear?: number;
   /** a building's roof (building.roof): x u, y u, z m over the eaves; triangles */
   verts?: number[]; tris?: number[] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
@@ -608,12 +610,13 @@ const STOREY = 4;   // m, as tools/kit/compile.py
  * section of a bay draws the whole bay's openings, a door or a window on the ground storey and a window on each above,
  * so they sit in the bay's middle whatever its width; storeys are counted down from the eaves.
  */
-function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, storeys, ground]: NonNullable<Inst['bay']>) {
-  for (let k = 1; k < storeys; k++) box(g, MAT.coping, 0, L, yOf(h - k * STOREY - 0.12), yOf(h - k * STOREY + 0.12), -0.6, 0.1);   // a string course
+function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, storeys, ground]: NonNullable<Inst['bay']>, clear?: number) {
+  for (let k = 1; k < storeys; k++) if (h - k * STOREY > low + 0.3) box(g, MAT.coping, 0, L, yOf(h - k * STOREY - 0.12), yOf(h - k * STOREY + 0.12), -0.6, 0.1);   // a string course
   if (i !== 0 || w < 2) return;
   const W = w * L, mid = W / 2, half = W * 0.22;
   for (let k = 0; k < storeys; k++) {
     const fl = h - (storeys - k) * STOREY;
+    if (clear != null && fl + 0.9 < clear) continue;   // behind the lower part or its roof
     if (k === 0 && ground === 'plain') continue;
     if (k === 0 && ground === 'door') {
       const dw = Math.min(W / 2 - 0.5, yOf(1.1));
@@ -655,12 +658,12 @@ function roofMesh(it: Inst): THREE.Group | null {
   return g;
 }
 
-function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false) {
+function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false, clear?: number) {
   box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
-  box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);              // a plinth course
+  if (clear == null) box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);   // a plinth course
   box(g, MAT.coping, 0, L, yOf(h) - yOf(0.35), yOf(h), -0.6, 0.15);                         // the cornice
   if (half) { box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0.18); return; }      // half of a building's corner pier
-  if (bay) { buildingBay(g, L, h, low, bay); return; }
+  if (bay) { buildingBay(g, L, h, low, bay, clear); return; }
   const mid = L / 2;
   if (door) { box(g, MAT.dark, mid - 0.7, mid + 0.7, yOf(low), yOf(low + 2.7), -0.1, 0.02); box(g, MAT.coping, mid - 0.9, mid + 0.9, yOf(low + 2.7), yOf(low + 3.0), -0.1, 0.1); }
   if (v === 'window') for (const fl of [low + 1.6, low + 4.6]) {
@@ -709,7 +712,7 @@ function piece(it: Inst): THREE.Group | null {
       if (kerbMat()) box(g, JOINT, 0, L, yOf(low) - 0.1, yOf(it.h) - 0.02, -KIT_OPTS.kerbW + 0.04, 0.01);
       else if (TEX.kerb || !art(g, 'kerb', 0, yOf(it.h), L / 2)) box(g, TEX.kerb ?? MAT.kerb, 0, L, yOf(low) - 0.1, yOf(it.h), -KERB_W, 0);
     }
-    else if (kind === 'wall') wall(g, L, it.h, low, it.v, shape === 'door', it.bay, shape === 'half');
+    else if (kind === 'wall') wall(g, L, it.h, low, it.v, shape === 'door', it.bay, shape === 'half', it.clear);
     else if (kind === 'steps') steps(g, L, it.h, low);   // edge.steps.straight / .chamfer and sweep.steps
     return g;
   }

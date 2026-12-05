@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as tex-honey.png in the current directory. Reply with just the file name.
+
+The attached image is a wall piece from our wizard academy's building kit. Paint its plain stonework as a texture.
+
+A square, seamless tiling texture of a dressed sandstone wall seen straight on, flat, with no perspective: exactly eight level courses of equal height, the blocks in each course two to three times as wide as they are tall and offset from the course above like brickwork, with thin slightly darker joints. The same smooth, pale honey sandstone as the wall in the attached image, each block a little different in tone, calm and even, with only faint surface texture. Evenly lit from the front with no shadows and no single strong feature that would show as a repeat; the courses and joints meet exactly across the left-right and top-bottom edges so the texture tiles. Stone only: no window, no mouldings, no plants, no text.

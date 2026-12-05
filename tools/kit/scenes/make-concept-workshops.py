@@ -2,9 +2,9 @@
 from concept_build import build, edge
 
 parts = [
-    dict(g='a', name='the smithy', h=4, box=(3, 9, 6, 13), roof='gable', ridge='y', storeys=['room'], chimneys=1),
+    dict(g='a', name='the smithy', h=4, box=(3, 9, 6, 13), roof='gable', ridge='y', storeys=['room'], chimneys=1, gables='timber'),
     dict(g='m', name='the workshop range', h=8, box=(10, 35, 5, 12), roof='gable', ridge='x', storeys=['arcade', 'room'], skylight='s', crown='bellcote'),
-    dict(g='r', name='the store loft', h=12, box=(36, 43, 3, 14), roof='gable', ridge='y', pitch=52, storeys=['room'] * 3),
+    dict(g='r', name='the store loft', h=12, box=(36, 43, 3, 14), roof='gable', ridge='y', pitch=52, storeys=['room'] * 3, gables='timber'),
     dict(g='t', name='the tank stand', h=4, box=(44, 46, 9, 12), roof='flat', storeys=['arcade']),
 ]
 objects = [*[edge(f'g{n}', 5.5 + n, 13.5, 'gate', "the smithy's doors") for n in range(3)],

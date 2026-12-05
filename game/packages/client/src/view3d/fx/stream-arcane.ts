@@ -93,7 +93,7 @@ const TAU = Math.PI * 2;
 
 export class StreamArcane implements StreamExtra {
   readonly group = new THREE.Group();
-  readonly after = 0.9;
+  readonly linger = 0.9;
   private B = new StreamBits(6000, FRAG, 'stream.arcane', { ...K.u }, 6, 0.15);
 
   constructor(readonly heightAt: HeightAt) { this.group.name = 'stream.arcane'; this.group.add(this.B.mesh); }

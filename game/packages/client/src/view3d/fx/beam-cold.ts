@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { GroundStrip } from './beam-strip';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
-import { HASH, NOISE } from './glsl';
+import { COLD_RAMP, DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { knobUniforms } from './knobs3d';
 import { ParticleBatch, premulMaterial, streamMotion } from './particles';
 import { FX_U } from './stage';
@@ -96,22 +96,15 @@ const VOL_FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 uniform vec3 uA, uDir, uSide, uLo, uHi;
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 uniform float uClock, uAge, uLen, uOn, uAfter, uHit, uW, uV, uFloorY, uFront, uIgn, uPV, uHitAge, uMode, uGV, uGS;
 // Cold as the lesser element on another's beam (beam-mix.ts): how dense the vapour is (1 the kept Cold beam), and 1 to drop
 // its own core and staff star (the lead's rail is the core)
 uniform float uFaint, uNoCore;
 in vec3 vWorld;
 out vec4 fxColor;
-// Cold's ramp: 0 dense (white) .. 1 thinnest (deep steel)
-vec3 coldRamp(float h) {
-  h = clamp(h, 0.0, 1.0);
-  vec3 c0 = vec3(1.0, 1.03, 1.06), c1 = vec3(0.6, 0.86, 1.0), c2 = vec3(0.24, 0.5, 0.78), c3 = vec3(0.07, 0.18, 0.38), c4 = vec3(0.02, 0.05, 0.13);
-  if (h < 0.25) return mix(c0, c1, h / 0.25);
-  if (h < 0.5) return mix(c1, c2, (h - 0.25) / 0.25);
-  if (h < 0.75) return mix(c2, c3, (h - 0.5) / 0.25);
-  return mix(c3, c4, (h - 0.75) / 0.25);
-}
+${COLD_RAMP}
 float radiusAt(float u) { return uW * (0.3 + 0.7 * smoothstep(0.0, 0.9, u)); }
 float gMist = 0.0, gBody = 0.0;
 vec3 gas(vec3 l) {
@@ -183,11 +176,8 @@ vec3 gas(vec3 l) {
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   vec3 lo = vec3(dot(ro - uA, uDir), ro.y - uA.y, dot(ro - uA, uSide)), ld = vec3(dot(rd, uDir), rd.y, dot(rd, uSide));
-  vec3 inv = 1.0 / ld, t0 = (uLo - lo) * inv, t1 = (uHi - lo) * inv, tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  float sceneT = scene / max(dot(rd, fwd), 1e-3);
+  float tIn = boxEntry(lo, ld, uLo, uHi), tOut = length(vWorld - ro);
+  float sceneT = sceneDist(rd);
   vec3 hitW = uA + uDir * uLen, ps = ro + rd * sceneT;
   float nearHit = (1.0 - smoothstep(0.5, 0.95, length((ps - hitW).xz))) * uHit;
   float onBody = nearHit * smoothstep(uFloorY + 0.05, uFloorY + 0.2, ps.y);

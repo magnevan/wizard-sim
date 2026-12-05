@@ -32,6 +32,7 @@ npm run fx-sheet -- "fire,fire,fire,fire,fire/place" --t 0.1,1.5,4   # a 3D effe
 npm run fx-serve       # keep its lab server up (port 5199, HMR off), so each fx-sheet run takes seconds
 npm run probe -- tools/example.probe.ts   # a quick sim probe with console.log shown (any *.probe.ts; vitest.probe.config.ts)
 npm run edit-replace -- edits.json        # exact old -> new edits from a JSON list, all or none (scripts/edit-replace.mjs)
+npm run move-decls -- a.ts b.ts X,Y       # move top-level declarations between modules, fixing every import (scripts/move-decls.mjs)
 npm run fps:lab -- 10  # a lab page's frame rate on the real GPU, headed Chrome (--page, --query); the page must animate and walk on WASD
 npm run preview        # serve the last build (vite preview)
 npm run artifact       # build + package artifact/ for a claude.ai link

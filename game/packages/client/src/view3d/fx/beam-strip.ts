@@ -12,7 +12,7 @@
  * - **Depth.** Tested against the scene and softened near it with the scene's depth (fx/stage.ts), as particles are.
  */
 import * as THREE from 'three';
-import { HASH, NOISE, RAMPS } from './glsl';
+import { DEPTH, HASH, NOISE, RAMPS } from './glsl';
 import { premulMaterial } from './particles';
 import type { HeightAt } from './decal';
 import { FX_U } from './stage';
@@ -47,14 +47,15 @@ const STRIP_FRAG = (look: string) => /* glsl */ `
 ${HASH}
 ${NOISE}
 ${RAMPS}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uSoft, uOpacity, uLen;
+${DEPTH}
+uniform float uSoft, uOpacity, uLen;
 in float vAlong, vAcross, vViewZ;
 out vec4 fxColor;
 ${look}
 void main() {
   vec4 c = look(vAlong, vAcross, uLen);
   if (c.a <= 0.0 && c.r + c.g + c.b <= 0.0) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / uSoft, 0.0, 1.0) * uOpacity;
 }
 `;

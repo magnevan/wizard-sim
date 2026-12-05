@@ -28,12 +28,13 @@ import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashR
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EarthGround } from './earth-ground';
-import { missileRunes, plainRock, rockRadius } from './earth-sheets';
+import { missileRunes, rockRadius } from './earth-sheets';
 import { EarthImpacts } from './earth-impact';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import type { SpellLights } from './lights';
-import { rockKey, specKey, type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
+import { type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
+import { plainRock, rockKey, specKey } from './from-sim';
 
 /** A rock's flight height over the floor at its middle (u): the staff's (standins.ts MISSILE_H). */
 export const ROCK_H = 1.25;
@@ -180,7 +181,7 @@ export class EarthFx {
   /** Forget everything (a lab drawing another world). */
   reset(): void { this.recs = []; this.bySlot.clear(); this.impacts.rewind(-1); this.ground.rewind(-1); for (const l of this.carried.values()) l.reset(); }
 
-  /** Draw Earth missiles carrying look `key` (an EL id or STEAM) with `look` instead of leaving them to the stand-ins. */
+  /** Draw Earth missiles carrying look `key` (an EL id or ROCK_STEAM) with `look` instead of leaving them to the stand-ins. */
   carry(key: number, look: MissileLook): void { this.carried.set(key, look); this.group.add(look.group); if (look.meshes) this.meshes.add(look.meshes); }
 
   /** Whether missile j is a carried rock a registered look draws (the stand-ins step aside). */
@@ -199,7 +200,7 @@ export class EarthFx {
   /** Draw at effect time t (s; the sim's clock), `alpha` of the way to the next step. */
   update(w: World, t: number, alpha: number, at: (i: number) => [number, number], lights: SpellLights | null = null): void {
     const td = t + alpha / 60;
-    this.recs = this.recs.filter((r) => r.end === Infinity || td - r.end < (r.key ? (this.carried.get(r.key)?.after ?? 0) : WAKE_LIFE(5)) + 0.1);
+    this.recs = this.recs.filter((r) => r.end === Infinity || td - r.end < (r.key ? (this.carried.get(r.key)?.linger ?? 0) : WAKE_LIFE(5)) + 0.1);
     const shown = this.recs.filter((r) => !r.key).slice(-MAX_ROCKS);
     let ri = 0, gi = 0;
     for (let s = 0; s < MAX_ROCKS; s++) {

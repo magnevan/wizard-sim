@@ -66,7 +66,7 @@ const TAU = Math.PI * 2;
 
 export class StreamCold implements StreamExtra {
   readonly group = new THREE.Group();
-  readonly after = 1.6;
+  readonly linger = 1.6;
   private B = new StreamBits(5000, FRAG, 'stream.cold', { ...K.u }, 5, 0.3);
 
   constructor(readonly heightAt: HeightAt) { this.group.name = 'stream.cold'; this.group.add(this.B.mesh); }

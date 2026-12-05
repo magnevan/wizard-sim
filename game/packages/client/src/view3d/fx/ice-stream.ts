@@ -34,13 +34,14 @@ async function loadTex(name: 'shards' | 'glitter'): Promise<void> {
 if (typeof document !== 'undefined') await Promise.all([loadTex('shards'), loadTex('glitter')]);
 import { EL, MAX_MISSILES, MAX_SEATS, PF, specOf, type World } from '@wizard-sim/sim';
 import { iceHitWait, iceZapWait } from './ice-spikes';
-import { STREAM_EXTRAS, streamExtraOf, type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
+import { type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
 import type { SpellLights } from './lights';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import type { HeightAt } from './decal';
+import { STREAM_EXTRAS, streamExtraOf } from './from-sim';
 
 const MISSILE_H = 1.25;
 /**
@@ -226,7 +227,9 @@ ${HASH}
 ${NOISE}
 ${KM.glsl}
 ${KS.glsl}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uClock, uHasGlitter; uniform sampler2D uGlitterTex;
+${DEPTH}
+uniform float uClock, uHasGlitter;
+uniform sampler2D uGlitterTex;
 in vec2 vUv; in float vAge, vKind, vSeed, vLife, vViewZ, vSize;
 out vec4 fxColor;
 void main() {
@@ -259,7 +262,7 @@ void main() {
       vec3 g = texture(uGlitterTex, tuv).rgb;
       c = vec4(g * 1.8 * (1.0 - k) * uKBurst, 0.0);
       if (c.r + c.g + c.b <= 0.004) discard;
-      float sc = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+      float sc = sceneZ();
       fxColor = c * clamp((sc + vViewZ) / 0.35, 0.0, 1.0);
       return;
     }
@@ -274,7 +277,7 @@ void main() {
     c = vec4(vec3(1.3, 1.6, 1.85) * b, 0.0);
   }
   if (c.a <= 0.002 && c.r + c.g + c.b <= 0.004) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / 0.35, 0.0, 1.0);
 }`;
 
@@ -421,10 +424,10 @@ export class IceStreamFx {
       list.push({ tick, t: t + wait, seed: tick * 0.53 + e.src * 7.7, x: e.x, h: g + MISSILE_H, z: e.y, g, dx: e.x2 ?? 1, dz: e.y2 ?? 0, speed: 0, hit: e.src, n: counts[el - 1], scale: 1 });
     }
     for (const [el, list] of this.lands) {
-      const keep = t - (this.extras.get(el)?.after ?? 0);
+      const keep = t - (this.extras.get(el)?.linger ?? 0);
       if (list.length && list[0].t < keep) this.lands.set(el, list.filter((r) => r.t >= keep));
     }
-    const zKeep = t - (this.extras.get(EL.lightning)?.after ?? 0);
+    const zKeep = t - (this.extras.get(EL.lightning)?.linger ?? 0);
     if (this.zaps.length && this.zaps[0].t < zKeep) this.zaps = this.zaps.filter((z) => z.t >= zKeep);
     const cut = t - MAX_LIFE;
     if (this.recs.length && this.recs[0].t < cut) this.recs = this.recs.filter((r) => r.t >= cut);

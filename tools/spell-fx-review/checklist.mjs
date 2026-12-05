@@ -124,9 +124,9 @@ function status(r) {
   const { cast, form, look } = r;
   if (cast === 'self') {
     if (r.els.size === 2 && r.els.has('fire') && r.els.has('water')) return ['kept', 'Scald, round combo-2'];
-    if (r.els.has('life')) return ['kept', 'a heal: Heal alone, the others only ward you (self-mix.ts), kept 2026-12-03'];
-    if (r.els.has('fire') && r.els.has('water')) return ['kept', 'Scald with the others’ own Selfs on top (self-mix.ts), kept 2026-12-03'];
-    return ['kept', 'each element’s own Self at once (self-mix.ts), kept 2026-12-03'];
+    if (r.els.has('life')) return ['kept', 'a heal: Heal alone, the others only ward you (from-sim.ts selfDraws), kept 2026-12-03'];
+    if (r.els.has('fire') && r.els.has('water')) return ['kept', 'Scald with the others’ own Selfs on top (from-sim.ts selfDraws), kept 2026-12-03'];
+    return ['kept', 'each element’s own Self at once (from-sim.ts selfDraws), kept 2026-12-03'];
   }
   if (look === 'scald' && (form === 'water' || form === 'fire')) return ['kept', 'Steam, rounds combo-1 and combo-2'];
   if (form === 'life' && cast === 'place') return ['kept', 'Life’s meadow, a share of its blades, flowers and motes in the extras’ colours (the extras’ runes over all the runes; life.ts), kept 2026-12-04'];

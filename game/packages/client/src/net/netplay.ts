@@ -29,13 +29,14 @@
  * and the match keeps the schedule, so every tick, replays included, runs with the tuning it had
  * (beforeTick). A change heard after its tick rewinds to it.
  */
-import { RollbackSession, type AimPrediction, type Gone, type Handover, type Transport } from '@wizard-sim/net';
+import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, createWorld, overrides, replaceWorld, tuningHash, type PartyState, type Snapshot, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, createWorld, overrides, replaceWorld, snapshot, tuningHash, type PartyState, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
 import { LinkSim, PRESETS } from './linksim';
+import { inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
 import type { RtcBus } from './webrtc';
 
 /** Bump when the sim or the protocol changes in a way that breaks lockstep between builds. */
@@ -61,47 +62,11 @@ const DECIDE_MS = 1000;
 /** A newcomer's seat starts this many ticks after the coordinator's present, so the news reaches everyone first. */
 const RESUME_AHEAD = 45;
 
-interface HostMsg { t: 'host'; match: string; name: string; version: number; build?: string; maps: number; tuning: number; room: string; players: string[]; rejoin?: boolean }
-interface JoinMsg { t: 'join'; match: string; version: number; build?: string; maps: number; tuning: number }
-/** prev: the match this one replaces (the host moved everyone to another scenario); its players follow without joining. */
-/** A match begins: in `room`, from its mode's `checkpoint` when one is named (the host's chapter jump, or a save). */
-interface StartMsg { t: 'start'; match: string; seed: number; room: string; checkpoint?: string; party?: PartyState; delay: number; players: string[]; tuning: Record<string, number>; prev?: string }
-/** A tuning in force from tick `at` (the whole map of overrides, so applying one never depends on the last). */
-interface TuneAt { n: number; at: number; map: Record<string, number> }
-type LobbyMsg = HostMsg | JoinMsg | StartMsg;
-
-interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at: number; players: string[]; room: string; delay: number; tick: number; snap: string; inputs: string; gone: (Gone | null)[]; tunes: TuneAt[] }
-type Control =
-  | { t: 'bye'; m: string; f: number }
-  | { t: 'lost'; m: string; f: number; seat: number; have: number; tail: string }
-  | { t: 'drop'; m: string; seat: number; end: number; tail: string }
-  | { t: 'rejoin'; m: string; peer: string; version: number; build?: string; maps: number; tuning: number }
-  | { t: 'resume'; m: string; seat: number; at: number; since: number; peer: string }
-  | ({ t: 'tune'; m: string } & TuneAt)
-  | Welcome;
-
 /** A transport whose seat is set once it's known (a rejoining page learns it from the welcome). */
 type SeatTransport = Omit<Transport, 'self'> & { self: number };
 
 /** Text from other pages goes into HTML: escape it. */
 const esc = (v: unknown): string => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-
-/** A snapshot as one gzipped blob (88 KB of mostly zeros becomes a few KB), and back. */
-async function packSnap(s: Snapshot): Promise<string> {
-  const head = new Uint32Array(1 + s.length);
-  head[0] = s.length; s.forEach((b, i) => { head[1 + i] = b.byteLength; });
-  const blob = new Blob([head, ...s] as BlobPart[]).stream().pipeThrough(new CompressionStream('gzip'));
-  return toB64(new Uint8Array(await new Response(blob).arrayBuffer()));
-}
-async function unpackSnap(b64: string): Promise<Snapshot> {
-  const stream = new Blob([fromB64(b64)] as BlobPart[]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const raw = new Uint8Array(await new Response(stream).arrayBuffer());
-  const n = new DataView(raw.buffer).getUint32(0, true);
-  const out: Snapshot = [];
-  let o = 4 + n * 4;
-  for (let i = 0; i < n; i++) { const len = new DataView(raw.buffer).getUint32(4 + i * 4, true); out.push(raw.slice(o, o + len)); o += len; }
-  return out;
-}
 
 /**
  * The transport the session sees: seats instead of peers, base64 over the bus, through the link simulator.
@@ -193,7 +158,7 @@ export class NetPlay {
   readonly stat = { at: 0, replayed: 0, rewindsPerS: 0, checked: 0, wrong: 0, wrongPct: 0 };
 
   constructor(private bus: Bus, private world: World, private room: string, private onStart: () => void) {
-    bus.on('lobby', (raw, from) => this.lobby(raw as LobbyMsg, from));
+    bus.on('lobby', (raw, from) => { const m = parseLobby(raw); if (m) this.lobby(m, from); });
     // Ping / pong between seats in a match: the round trip shown in the panel.
     bus.on('np', (raw) => {
       const m = raw as { m?: string; t?: string; f?: number; to?: number; at?: number };
@@ -203,7 +168,7 @@ export class NetPlay {
         else if (m.t === 'pong' && m.to === this.seat) this.onRtt(this.now - m.at!);
       });
     });
-    bus.on('nc', (raw) => { const m = raw as Control; if (m && typeof m === 'object' && typeof m.t === 'string') this.link.pass(() => void this.control(m), false); });
+    bus.on('nc', (raw) => { const m = parseControl(raw); if (m) this.link.pass(() => void this.control(m), false); });
     // Closing the tab: tell the others at once, rather than leaving them to notice the silence.
     window.addEventListener('pagehide', () => this.sayBye());
     this.el = this.buildPanel();
@@ -339,8 +304,7 @@ export class NetPlay {
   }
 
   private lobby(m: LobbyMsg, from: string): void {
-    if (!m || typeof m !== 'object') return;
-    if (m.t === 'host' && typeof m.match === 'string') {
+    if (m.t === 'host') {
       if (m.match === this.match && this.state === 'playing') return; // our own match's rejoin call
       this.open.set(m.match, { ...m, seen: Date.now() });
       // A joiner waiting on this host sees itself in the list once accepted.
@@ -426,6 +390,9 @@ export class NetPlay {
     const s = this.session;
     if (m.t === 'welcome') { if (m.to === this.bus.self && this.rejoin) await this.welcomed(m); return; }
     if (!s || this.state !== 'playing') return;
+    // Seats beyond this match's, and inputs that don't decode, are a stranger's (peer-msg.ts checked only the shape).
+    if (('f' in m && m.f >= this.players) || ('seat' in m && m.seat >= this.players)) return;
+    if ((m.t === 'lost' || m.t === 'drop') && !inputsFit(fromB64(m.tail), this.players)) return;
     if (m.t === 'bye' && m.f !== this.seat && !s.isOut(m.f)) this.lose(m.f);
     else if (m.t === 'lost' && m.seat !== this.seat) {
       if (!s.isOut(m.seat)) this.lose(m.seat); // someone else noticed first: agree
@@ -520,19 +487,23 @@ export class NetPlay {
   /** Newcomer: the coordinator's handover arrived; start inside the match. */
   private async welcomed(m: Welcome): Promise<void> {
     const r = this.rejoin!;
+    // A welcome that doesn't unpack, or doesn't fit the room's world, is ignored: the rejoin request keeps repeating.
+    const snap = await unpackSnap(m.snap).catch(() => null);
+    // Cancelled (Leave), or another welcome already taken, while the snapshot unpacked: stay out of the match.
+    if (!snap || this.rejoin !== r || this.state !== 'joining') return;
+    const inputs = fromB64(m.inputs);
+    const fresh = createWorld(0, m.players.length, { room: roomOf(m.room) }); // the snapshot's layout
+    if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) return;
     this.rejoin = null;
     this.match = m.m; this.seat = m.seat; this.players = m.players.length; this.joinedPlayers = m.players.slice();
     this.room = m.room;
     const seats = m.players.map((_, i) => i);
     r.transport.self = m.seat;
     this.transport = r.transport;
-    this.tunes = (m.tunes ?? []).slice(); this.tuneOn = -1;
-    const snap = await unpackSnap(m.snap);
-    // Cancelled (Leave) while the snapshot unpacked: stay out of the match.
-    if (this.state !== 'joining' || this.match !== m.m || this.transport !== r.transport) return;
-    replaceWorld(this.world, createWorld(0, this.players, { room: roomOf(m.room) })); // the snapshot's layout
+    this.tunes = m.tunes.slice(); this.tuneOn = -1;
+    replaceWorld(this.world, fresh);
     this.session = new RollbackSession(this.world, r.transport, seats, m.delay, false, ROLLBACK_WINDOW);
-    this.session.startMidway({ tick: m.tick, snap, inputs: fromB64(m.inputs), gone: m.gone }, m.at);
+    this.session.startMidway({ tick: m.tick, snap, inputs, gone: m.gone }, m.at);
     this.applyTuning(m.tick);
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;

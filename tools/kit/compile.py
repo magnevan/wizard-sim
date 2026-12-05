@@ -601,7 +601,8 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
             # roof furniture, by rule: a dormer over each bay of a wall the roof rises from, chimneys spaced along the
             # ridge, a finial where the roof comes to a point
             if t.get('dormers') and top / rise >= 1.4:
-                for (cx, cy), (ex, ey) in centres.get(g, []):
+                for nth, ((cx, cy), (ex, ey)) in enumerate(centres.get(g, [])):
+                    if nth % 2: continue                        # every other bay: a dormer is a bay and a half wide with its cheeks
                     for nx, ny in ((-ey, ex), (ey, -ex)):
                         side = 'e' if nx < 0 else 'w' if nx > 0 else 's' if ny < 0 else 'n'      # the way the wall faces (south is down the grid)
                         if t['dormers'] is not True and side not in t['dormers']: continue

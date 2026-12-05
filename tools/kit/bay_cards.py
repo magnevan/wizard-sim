@@ -15,11 +15,23 @@ from scipy import ndimage
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SRC = os.path.join(ROOT, '.reference', 'buildings-2026-12-05', 'pieces')
 OUT = os.path.join(ROOT, 'game', 'content', 'generated', 'textures')
-# name -> (picture, px high, see-through)
-CARDS = {'window': ('window', 1024, False), 'plain': ('plain', 1024, False), 'door': ('door', 1024, False),
-         'gate': ('gate', 1024, False), 'arcade': ('arcade', 1024, True), 'tall': ('tall', 2048, False)}
+# name -> (picture, px high, see-through); a picture not made yet is skipped
+CARDS = {'plain': ('plain', 1024, False), 'window': ('window', 1024, False), 'door': ('door', 1024, False),
+         'gate': ('gate', 1024, False), 'arcade': ('arcade', 1024, True), 'tall': ('tall2', 2048, False), 'lancet': ('lancet', 1024, False)}
+GLOW = {'window', 'tall', 'lancet'}      # cards whose dark glass is lit from inside: bay-<name>-glow.png, the renderer's emissive map
+AMBER = np.array([255, 170, 70], float)
+
+
+def stone(c):
+    """the mean colour of a card's stone: its bright, warm pixels (not glass, oak or iron)"""
+    px = c[..., :3].reshape(-1, 3)
+    return px[(px.max(1) > 150) & (px[:, 0] > px[:, 2] + 30)].mean(0)
+
+
+TONE = None                                                # the plain card's stone: every card is toned to it, so pieces painted on different days join
 
 for name, (pic, high, hole) in CARDS.items():
+    if not os.path.exists(os.path.join(SRC, f'{pic}.png')): print(f'bay-{name}: no picture {pic}.png yet'); continue
     im = Image.open(os.path.join(SRC, f'{pic}.png')).convert('RGB')
     a = np.asarray(im, float)
     bg = np.median(np.concatenate([a[:8].reshape(-1, 3), a[-8:].reshape(-1, 3)]), 0)
@@ -40,5 +52,16 @@ for name, (pic, high, hole) in CARDS.items():
         card = card.convert('RGBA'); card.putalpha(alpha)
     w = round(card.width * high / card.height)
     card = card.resize((w, high), Image.LANCZOS)
+    c = np.asarray(card, float)
+    if TONE is None: TONE = stone(c)
+    else:
+        c[..., :3] = (c[..., :3] * (TONE / stone(c))).clip(0, 255)
+        card = Image.fromarray(c.astype('uint8'), card.mode)
     card.save(os.path.join(OUT, f'bay-{name}.png'))
+    if name in GLOW:                                       # the glass: dark and nearly hueless; the lead between the panes stays unlit
+        c = np.asarray(card.convert('RGB'), float)
+        glass = ndimage.binary_erosion(ndimage.binary_opening((c.max(2) < 100) & ((c.max(2) - c.min(2)) < 45), iterations=1), iterations=1)   # in from the frame's shaded reveal
+        lum = ndimage.gaussian_filter(glass.astype(float), 1.2)[..., None]
+        yy = np.linspace(1.0, 0.55, c.shape[0])[:, None, None]      # brighter towards the top, as lamplight on a ceiling
+        Image.fromarray((AMBER * lum * yy).clip(0, 255).astype('uint8')).resize((card.width // 2, card.height // 2), Image.LANCZOS).save(os.path.join(OUT, f'bay-{name}-glow.png'))
     print(f'bay-{name}: {card.size}, {card.width / card.height:.3f} wide per high' + (', see-through' if hole else ''))

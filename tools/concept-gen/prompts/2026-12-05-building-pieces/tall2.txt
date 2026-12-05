@@ -1,0 +1,11 @@
+Generate one image with your image generation tool, then save it as tall2.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, deep blue slate, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, exactly the same moulded band along the top, the same flat even lighting, the same scale and the same margin of grey around it.
+
+Isolate and generate a single modular game asset: one bay of a great hall's wall.
+
+It is a modular game asset: a slab of the outer wall of a great hall, 2.4 metres wide, 8 metres tall and 0.6 metres thick, cut out of the building with perfectly straight, square edges on all four sides, so that copies can stand side by side with no gaps. The stonework runs right to the left and right edges in level courses of even height. The same plain moulded stone band as in the second image runs along the very top edge from side to side. The picture's subject is three tenths as wide as it is tall.
+
+It holds one great hall window that fills the bay, 1.8 metres wide and 6.2 metres tall, its sill 1.2 metres above the bottom edge: a deep moulded stone surround with a pointed arched head, two slim stone mullions making three lights, one stone transom across at half height, rich stone tracery in the head, and small diamond leaded panes of dark glass. The plain wall left at each side of the window is narrow, only 0.3 metres.
+
+Show this single piece alone: a standalone, straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin. Clean solid structure only, with real depth in its openings: nothing growing on it, nothing hanging on it, no ground, no people, no text.

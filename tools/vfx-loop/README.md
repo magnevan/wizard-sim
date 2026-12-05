@@ -9,10 +9,10 @@ The prompts for the agents that iterate a spell effect before the user sees it. 
 **Calling Codex:**
 
 ```bash
-tools/vfx-loop/codex.sh [-m model] <prompt.txt> <answer.md> [images...]
+tools/vfx-loop/codex.sh [-m model] [-e effort] <prompt.txt> <answer.md> [images...]
 ```
 
-It runs read-only from the repo root, so a prompt can name code paths for Codex to read. It adds the "text only, don't edit" line itself, writes the answer to `<answer.md>` with a log beside it, and stops after 15 minutes. It exits 3 when Codex is out of quota: use a fresh Claude subagent instead. The default model is `gpt-6.2-astra`, the most capable; `gpt-6.1-terra` is strong on pictures (both from `~/.codex/models_cache.json`). A short test answer took 15 s. Claude judges need no script: give a fresh subagent the judge prompt and the frame paths.
+It runs read-only from the repo root, so a prompt can name code paths for Codex to read. It adds the "text only, don't edit" line itself, writes the answer to `<answer.md>` with a log beside it, and stops after 15 minutes. It exits 3 when Codex is out of quota: use a fresh Claude subagent instead. Codex credits are limited, so the default is the cheaper `gpt-6.1-terra` at medium effort ("efficient... excels at visual understanding"): judging is easier than inventing. Only the advisor, called once at a stall to propose a new approach, uses the most capable model: `-m gpt-6.2-astra -e high`. Models are listed in `~/.codex/models_cache.json`. A short test answer took 15 s. Claude judges need no script: give a fresh subagent the judge prompt and the frame paths.
 
 **The evidence** a judge gets comes from `fx-sheet` (`game/CLAUDE.md`): `--pack` for the game view, the close view and a clip; `--clip` or several `t=` moments 1/30 s apart for a motion strip.
 

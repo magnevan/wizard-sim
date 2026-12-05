@@ -223,6 +223,7 @@ Phase 3's first sheets (`prompts/2026-12-05-shield/`, kept in `docs/reference/sp
 - The parts sheet chose one material on its own (an aurora curtain with a diamond keystone at the crest) and kept it through every row.
 - The storyboard, given each beat as a sentence, drew all six in one scene, including the friendly bolt taking the field's skin.
 - A surface can't be judged edge on: the first materials sheet copied the reference's wall, curving away from the camera, and the user couldn't judge it. `shield-looks-2.txt` gives a broadside reference (`shield/place` with `q=aim=0,-5`), spells out the composition (wall across the middle, wizard near, goblins seen through it), and passes the first sheet with "take its six ideas, NOT its layout". All six came out face on, larger than game scale.
+- The second batch (`shield-pass-1`, `shield-raise-1`, `shield-crest-1`) used a frame of the built pane as its only reference. Every panel kept the game's camera, wizard and goblins, so each sheet compared one thing at a time. A four-row storyboard (three beats per row) worked as well as a 2x3 grid. Three runs started together: one stopped without an image and gave one on a plain retry.
 
 ## From tools/CLAUDE.md
 

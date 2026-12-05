@@ -134,6 +134,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   attack: { gob: [[-2.4, 1.3, ARCH.swarmer], [-4.6, -3.4, ARCH.brute], [0.6, -1.8, ARCH.grabber]], hold: false },
   // goblins up the screen beyond a barrier placed between them and the caster (aim -4,-2.5, so it stands broadside to the
   // camera): they come at it, the brute last, a caster shooting
+  // goblins held well beyond a barrier at the wall scene's spot, so shots cross it in the open
+  pass: { gob: [[-4, -10, ARCH.swarmer], [-5.6, -10.6, ARCH.swarmer], [-2.4, -10.6, ARCH.swarmer]], hold: true },
   wall: { gob: [[-5.2, -5.5, ARCH.swarmer], [-2.8, -5.5, ARCH.swarmer], [-4, -6.6, ARCH.swarmer], [-4.5, -9.5, ARCH.brute], [-1, -9, ARCH.caster]], hold: false },
 };
 

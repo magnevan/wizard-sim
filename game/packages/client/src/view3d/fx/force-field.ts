@@ -137,10 +137,11 @@ float pushAt(vec3 p) {
       float env = age < 0.07 ? age / 0.07 : cos((age - 0.07) * 24.0) * exp(-(age - 0.07) * 7.0);
       push += sgn * a * ${PASS_DEPTH.toFixed(2)} * tent * env;
     } else {
-      // an ally's beam: a steady dip round it like a lens while it holds, shimmering
+      // an ally's beam: a steady dip round it like a lens while it holds, shimmering; wider than the beam's own glow,
+      // which would hide a narrower one
       float on = held < 0.08 ? 1.0 : exp(-(held - 0.08) * 6.0);
-      float tent = 1.0 - smoothstep(0.0, ${(PASS_R * 0.8).toFixed(2)}, d); tent *= tent;
-      push += sgn * a * (${(PASS_DEPTH * 0.6).toFixed(2)} + 0.04 * sin(uTime * 11.0 + d * 7.0)) * tent * on;
+      float tent = 1.0 - smoothstep(0.0, ${(PASS_R * 1.5).toFixed(2)}, d); tent *= tent;
+      push += sgn * a * (${(PASS_DEPTH * 1.1).toFixed(2)} + 0.04 * sin(uTime * 11.0 + d * 7.0)) * tent * on;
     }
   }
   return push;

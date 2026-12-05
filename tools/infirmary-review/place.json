@@ -606,7 +606,8 @@
      "v": "redo",
      "label": "Redo (say what in the note)"
     }
-   ]
+   ],
+   "closed": "b"
   },
   {
    "id": "pn-wounded",
@@ -638,7 +639,8 @@
      "v": "redo",
      "label": "Redo (say what in the note)"
     }
-   ]
+   ],
+   "closed": "redo: the jacket too modern and dressed up; round 2 in plain under-armour linen"
   },
   {
    "id": "pn-patient",
@@ -670,7 +672,8 @@
      "v": "redo",
      "label": "Redo (say what in the note)"
     }
-   ]
+   ],
+   "closed": "dropped: both should be wounded soldiers; round 2 has a second one (pn2-wounded2)"
   },
   {
    "id": "pn-guard",
@@ -702,7 +705,8 @@
      "v": "redo",
      "label": "Redo (say what in the note)"
     }
-   ]
+   ],
+   "closed": "b"
   },
   {
    "id": "pn-groundskeeper",
@@ -721,6 +725,71 @@
     }
    ],
    "rec": "My pick: <b>b</b>. The gold star on the hat band ties him to the academy like everyone else.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "b"
+  },
+  {
+   "id": "pn2-wounded",
+   "title": "The wounded soldier, round 2: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-wounded",
+   "html": "<p>Redrawn from your note: out of armour, in what is worn under it (a rough undyed linen shirt, wool trousers on a cord), bandaged, nothing tailored or modern.</p>",
+   "figures": [
+    {
+     "src": "img/pn2-wounded-a.jpg",
+     "cap": "a: torn at the shoulder, arm and thigh bandaged"
+    },
+    {
+     "src": "img/pn2-wounded-b.jpg",
+     "cap": "b: the same, arms level"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. Arms level for the rig, and all three bandages (head, arm, thigh) read.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ]
+  },
+  {
+   "id": "pn2-wounded2",
+   "title": "The second wounded soldier, round 2: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-wounded2",
+   "html": "<p>Redrawn from your note: out of armour, in what is worn under it (a rough undyed linen shirt, wool trousers on a cord), bandaged, nothing tailored or modern.</p>",
+   "figures": [
+    {
+     "src": "img/pn2-wounded2-a.jpg",
+     "cap": "a: ribs and calf bandaged, one boot"
+    },
+    {
+     "src": "img/pn2-wounded2-b.jpg",
+     "cap": "b: ribs, shoulder and calf bandaged"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. The rib wrap through the torn shirt and the shoulder wrap both read, and the arms are level.",
    "choices": [
     {
      "v": "a",
@@ -1684,7 +1753,7 @@
    "id": "npc-nurse",
    "name": "The field nurse",
    "area": "people",
-   "status": "picture, your pick",
+   "status": "picked, waiting on the credit OK",
    "steps": [
     {
      "kind": "picture",
@@ -1701,6 +1770,11 @@
       }
      ],
      "note": "Sources: <code>docs/reference/infirmary-npcs/nurse-a.png</code>, <code>-b.png</code>; prompt <code>prompts/nurse.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
     }
    ]
   },
@@ -1708,7 +1782,7 @@
    "id": "npc-wounded",
    "name": "The wounded soldier (the six on the cots)",
    "area": "people",
-   "status": "picture, your pick",
+   "status": "round 2, your pick",
    "steps": [
     {
      "kind": "picture",
@@ -1725,6 +1799,28 @@
       }
      ],
      "note": "Sources: <code>docs/reference/infirmary-npcs/wounded-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "note",
+     "at": "2026-12-05",
+     "title": "Redo",
+     "note": "Your note: the jacket looks too modern, and someone being treated would not be so dressed up."
+    },
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 2 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn2-wounded-a.jpg",
+       "cap": "a"
+      },
+      {
+       "src": "img/pn2-wounded-b.jpg",
+       "cap": "b"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/wounded-r2-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded-r2.txt</code>."
     }
    ]
   },
@@ -1732,7 +1828,7 @@
    "id": "npc-patient",
    "name": "The tended patient (resting on the other cots)",
    "area": "people",
-   "status": "picture, your pick",
+   "status": "dropped",
    "steps": [
     {
      "kind": "picture",
@@ -1749,6 +1845,12 @@
       }
      ],
      "note": "Sources: <code>docs/reference/infirmary-npcs/patient-a.png</code>, <code>-b.png</code>; prompt <code>prompts/patient.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "note",
+     "at": "2026-12-05",
+     "title": "Dropped",
+     "note": "Your note: both should be wounded soldiers. Replaced by the second wounded soldier."
     }
    ]
   },
@@ -1756,7 +1858,7 @@
    "id": "npc-guard",
    "name": "The guard at the road out",
    "area": "people",
-   "status": "picture, your pick",
+   "status": "picked, waiting on the credit OK",
    "steps": [
     {
      "kind": "picture",
@@ -1773,6 +1875,11 @@
       }
      ],
      "note": "Sources: <code>docs/reference/infirmary-npcs/guard-a.png</code>, <code>-b.png</code>; prompt <code>prompts/guard.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
     }
    ]
   },
@@ -1780,7 +1887,7 @@
    "id": "npc-groundskeeper",
    "name": "The groundskeeper",
    "area": "people",
-   "status": "picture, your pick",
+   "status": "picked, waiting on the credit OK",
    "steps": [
     {
      "kind": "picture",
@@ -1797,6 +1904,35 @@
       }
      ],
      "note": "Sources: <code>docs/reference/infirmary-npcs/groundskeeper-a.png</code>, <code>-b.png</code>; prompt <code>prompts/groundskeeper.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    }
+   ]
+  },
+  {
+   "id": "npc-wounded2",
+   "name": "The second wounded soldier",
+   "area": "people",
+   "status": "round 2, your pick",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 2 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn2-wounded2-a.jpg",
+       "cap": "a"
+      },
+      {
+       "src": "img/pn2-wounded2-b.jpg",
+       "cap": "b"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/wounded2-r2-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded2-r2.txt</code>."
     }
    ]
   }
@@ -1806,6 +1942,17 @@
    "id": "people",
    "label": "People",
    "subs": [
+    {
+     "id": "cast2",
+     "label": "The wounded, round 2",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "The wounded, redrawn",
+       "file": "rounds/people-cast2.html"
+      }
+     ]
+    },
     {
      "id": "cast",
      "label": "The cast, round 1",
@@ -2043,6 +2190,11 @@
    "at": "2026-12-05",
    "title": "Round 18: the cast, pictures",
    "html": "<p>Five characters drawn by Codex as Meshy model references, two takes each: the field nurse, the wounded soldier, the tended patient, the guard, the groundskeeper. Your pick per character (<code>pn-*</code>), then Meshy.</p><figure><img src=\"img/pn-cast-sheet.jpg\" alt=\"All ten takes\"><figcaption>All ten takes</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 19: the wounded, redrawn",
+   "html": "<p>Nurse b, guard b and groundskeeper b picked. The wounded redrawn in plain under-armour linen (no jacket), and the tended patient dropped for a second wounded soldier. Picks in <code>pn2-*</code>.</p><figure><img src=\"img/pn2-sheet.jpg\" alt=\"Round 2\"><figcaption>The two wounded soldiers, two takes each</figcaption></figure>"
   }
  ],
  "board": {
@@ -2253,8 +2405,8 @@
     "cells": {
      "pieces": [
       "review",
-      "five picks",
-      "#people-cast"
+      "nurse, guard, keeper picked; the wounded round 2",
+      "#people-cast2"
      ],
      "surfaces": [
       "na"

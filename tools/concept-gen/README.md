@@ -222,6 +222,7 @@ Phase 3's first sheets (`prompts/2026-12-05-shield/`, kept in `docs/reference/sp
 - Warm gold on the warm sandstone is faint: only the edges read. Ask for a bright rim, crest and seam whenever the field matters.
 - The parts sheet chose one material on its own (an aurora curtain with a diamond keystone at the crest) and kept it through every row.
 - The storyboard, given each beat as a sentence, drew all six in one scene, including the friendly bolt taking the field's skin.
+- A surface can't be judged edge on: the first materials sheet copied the reference's wall, curving away from the camera, and the user couldn't judge it. `shield-looks-2.txt` gives a broadside reference (`shield/place` with `q=aim=0,-5`), spells out the composition (wall across the middle, wizard near, goblins seen through it), and passes the first sheet with "take its six ideas, NOT its layout". All six came out face on, larger than game scale.
 
 ## From tools/CLAUDE.md
 

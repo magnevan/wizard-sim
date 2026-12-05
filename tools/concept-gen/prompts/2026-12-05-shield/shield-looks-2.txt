@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as shield-looks-2.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. In its upper right stands today's placeholder for a Shield barrier, a flat gold sheet, seen face on. The second is an earlier concept sheet with six ideas for the barrier's material; it showed each barrier almost edge on, so the material could not be judged. Take its six ideas, NOT its layout.
+
+Draw a new concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel has the same composition, built so the barrier's surface is seen face on and large:
+- The barrier is a gently curved wall of force running left to right across the middle of the panel, broadside to the camera, about two thirds of the panel wide and about a wizard and a half tall. Its whole face is visible, bowed slightly towards the camera.
+- On the near side (bottom of the panel) a small red wizard with a staff, seen from behind, holding the barrier.
+- On the far side (top of the panel) three green goblins, one a big brute with a hammer, seen THROUGH the barrier, so we judge how see-through it is.
+- The same camera as the game frame, the same sandstone paving.
+
+Shield is a casting style, not an element: the caster's will to refuse, held by concentration. The barrier must read as will and light rather than matter, stay translucent enough that the goblins behind are readable, and carry Shield's warm gold. Because gold is faint on the warm sandstone, give every barrier a bright crest along its top and a glowing gold seam where it meets the floor. Never solid gold metal, never a sci-fi hexagon bubble.
+
+The six materials, one per panel in this order:
+1. Woven light: fine vertical threads of pale gold light, like a loom's warp, shimmering, denser near the seam.
+2. Glass pane of will: a clear, faintly gold-tinted sheet with a crisp bright rim and soft glints.
+3. Inscribed ward: a translucent curtain with faint golden runes and ruled lines drifting upward across it.
+4. Aurora curtain: soft vertical folds of gold-white light hanging from a bright crest, gently rippling, fading towards the floor.
+5. Overlapping scales: translucent leaf-shaped plates of light overlapping like a phalanx of shields, each with a gold edge.
+6. Nested arcs: several thin parallel bands of light stacked one above another, mostly bright edges with clear air between.
+
+No text, no labels, no numbers, no UI, no arrows.

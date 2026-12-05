@@ -893,6 +893,20 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
     const big = it.v === 'big', [ox, oz] = it.dir ?? [0, 1], d = (it.len ?? 1.5) * (big ? 1.5 : 1), w = big ? 2.4 : 1.5, along = (a: number, b: number) => [Math.abs(oz) * a + Math.abs(ox) * b, Math.abs(ox) * a + Math.abs(oz) * b] as const;
     const cx = it.x - ox * d / 2, cz = it.y - oz * d / 2, [sx, sz] = along(w, d), [rx, rz] = along(w + 0.3, d + 0.2), [wx, wz] = along(w * 0.55, 0.06);
     const up = big ? 2.9 : 1.9;
+    if (carded() && cardMat('dormer')) {                    // a painted stone front under its own little slate roof, stone cheeks behind it
+      const W = big ? 3.4 : 2.6, Hc = W / DORMER_ASPECT, eave = Hc * 0.56, D = big ? 4.2 : 3.2, sub = new THREE.Group();
+      sub.position.set(it.x - ox * 0.1, y - yOf(0.15), it.y - oz * 0.1); sub.rotation.y = Math.atan2(ox, oz);
+      const front = new THREE.Mesh(CARD_GEO, cardMat('dormer')!); front.position.set(0, Hc / 2, 0); front.scale.set(W, Hc, 1); front.castShadow = true; sub.add(front);
+      for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.16, eave, D), STONE_MAT); c.position.set(sx * (W / 2 - 0.1), eave / 2, -D / 2 - 0.02); c.castShadow = true; sub.add(c); }
+      const pos: number[] = [], uv: number[] = [], hw = W / 2 + 0.22, ey = eave - 0.22 * (Hc - eave) / (W / 2), z0 = 0.28, z1 = -D, sl = Math.hypot(hw, Hc - ey);
+      for (const sx of [-1, 1]) {                          // each slope: ridge to eaves, a little out past the front
+        const q = [[0, Hc + 0.03, z0], [sx * hw, ey, z0], [sx * hw, ey, z1], [0, Hc + 0.03, z1]], t = [[0, sl], [0, 0], [z0 - z1, 0], [z0 - z1, sl]];
+        for (const j of sx > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...q[j]); uv.push(t[j][0] / SLATE_U, t[j][1] / SLATE_U); }
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+      const roof = new THREE.Mesh(geo, buildingTex('slate', ROOF_MAT)); roof.castShadow = roof.receiveShadow = true; sub.add(roof);
+      g.add(sub); return g;
+    }
     if (ART.dormer) {                                       // the made dormer (2 u square, its window to local +z), its face on the wall line
       const s = big ? 2.1 : 1.6, o = ART.dormer.clone();
       o.position.set(it.x - ox * (s - 0.1), y - yOf(0.15), it.y - oz * (s - 0.1)); o.rotation.y = Math.atan2(ox, oz); o.scale.setScalar(s); g.add(o); return g;
@@ -943,11 +957,13 @@ function cardMat(name: string): THREE.Material | null {
   if (!url) return (CARD_MAT[name] = null);
   const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (name === 'plain-body') t.repeat.set(1, 0.88);
-  const m = new THREE.MeshStandardMaterial({ map: t, color: STONE_TINT, roughness: 0.9, alphaTest: name === 'arcade' || name === 'gallery' ? 0.5 : 0 });
+  const m = new THREE.MeshStandardMaterial({ map: t, color: STONE_TINT, roughness: 0.9, alphaTest: name === 'arcade' || name === 'gallery' || name === 'dormer' ? 0.5 : 0 });
   const glow = urlOf(`textures/bay-${name}-glow.png`, texUrls);   // lamplight behind the glass
   if (glow) { const e = new THREE.TextureLoader().load(glow); e.colorSpace = THREE.SRGBColorSpace; m.emissiveMap = e; m.emissive.set(0xffffff); m.emissiveIntensity = 0.9; }
   return (CARD_MAT[name] = m);
 }
+/** The dormer front card's width over its height. */
+const DORMER_ASPECT = 0.627;
 /** u a glazed gallery's lit room stands back behind its glass: the parallax that makes the glass read as glass. */
 const GALLERY_DEEP = 1.6;
 const BACKDROP: Record<string, THREE.Material | null> = {};

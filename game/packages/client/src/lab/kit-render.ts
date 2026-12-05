@@ -675,6 +675,7 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
       if (kind === 'colonnade' && ART.column2 && carded()) {   // the stout made column (6.126 u tall, 1.5 u plinth) at every other cell line
         if (!(x === 0 ? i % 2 === 0 : i === w - 1)) continue;
         const y0 = Math.max(fl, low), s = (yOf(top - 0.8) - yOf(y0)) / 6.126, xz = Math.min(1.15, Math.max(0.8, s)), o = ART.column2.clone();
+        if (!COLUMN_TONED) { COLUMN_TONED = true; ART.column2.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.color) m.color.setHex(0xf2cdb6); }); }   // the model's yellow stone toned to the walls' pink-tan
         o.position.set(x, yOf(y0), 0.55); o.scale.set(xz, s, xz); g.add(o);
       } else if (kind === 'colonnade' && ART.column) {            // the made column (3.2 m tall), stretched to the storey
         const y0 = Math.max(fl, low), s = (top - 0.8 - y0) / 3.2, o = ART.column.clone();
@@ -739,6 +740,7 @@ const FASCIA_MAT = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 
 const GUTTER_MAT = new THREE.MeshStandardMaterial({ color: 0x7a5c34, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
 const BRASS_MAT = new THREE.MeshStandardMaterial({ color: 0xd4a544, roughness: 0.4, metalness: 0.7 });
 const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0x2f3550, roughness: 0.6, side: THREE.DoubleSide });
+let COLUMN_TONED = false;
 const MADE_BUTTRESS = false;   // off: the Meshy buttress is lumpier and paler than the stone-built one (2026-12-05)
 const OBS_GLASS = new THREE.MeshStandardMaterial({ color: 0xcfe2ee, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
 const CREST_MAT = new THREE.MeshStandardMaterial({ color: 0xd9a63e, roughness: 0.4, metalness: 0.65, side: THREE.DoubleSide });
@@ -877,6 +879,14 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
     if (!list.length) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+  }
+  if (glass && carded() && v.length >= 12) {               // a skylight's frame: a brass curb round the glass, glazing bars up the slope, one purlin across
+    const c = [0, 1, 2, 3].map((k) => new THREE.Vector3(...P(k)).add(new THREE.Vector3(0, 0.07, 0)));
+    const bar = (A: THREE.Vector3, B: THREE.Vector3, t: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(t, t, A.distanceTo(B) + t), CREST_MAT); m.position.copy(A).add(B).multiplyScalar(0.5); m.lookAt(B); m.castShadow = true; g.add(m); };
+    for (let k = 0; k < 4; k++) bar(c[k], c[(k + 1) % 4], 0.26);
+    const n = Math.max(2, Math.round(c[0].distanceTo(c[1]) / 2.4));
+    for (let k = 1; k < n; k++) bar(c[0].clone().lerp(c[1], k / n), c[3].clone().lerp(c[2], k / n), 0.12);
+    bar(c[0].clone().lerp(c[3], 0.5), c[1].clone().lerp(c[2], 0.5), 0.12);
   }
   for (const [list, m] of [[pos, glass ? buildingTex('skylight', GLASS_MAT) : buildingTex('slate', ROOF_MAT)], [skirt, buildingTex('honey', kitStone(GABLE_MAT))]] as const) {
     if (!list.length) continue;

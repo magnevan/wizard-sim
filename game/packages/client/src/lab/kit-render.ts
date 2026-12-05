@@ -13,6 +13,7 @@ import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
+import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
@@ -31,7 +32,8 @@ export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; 
   /** a worn path's width (u) */
   w?: number };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
-export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[] };
+/** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
+export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; bake?: KitBake };
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
@@ -530,8 +532,23 @@ const BLIND_SEGS: number[][] = [];
 const onArchFace = (ax: number, ay: number, bx: number, by: number) => onSegs(ARCH_FACES, ax, ay, bx, by);
 /** The lips of the falls being built: [ax, ay, bx, by, the upper water's height (m)]. The upper water is open there (it runs on over the lip) and flows toward it. */
 const FALL_LIPS: number[][] = [];
+/** The faces of a scene's arches, in world u: [ax, ay, bx, by], two per arch. */
+export function archFacesOf(instances: Inst[]): number[][] {
+  const out: number[][] = [];
+  for (const it of instances) if (it.p.startsWith('arch.')) {
+    const a = it as Inst & { nx?: number; ny?: number; depth?: number }, ex = (a.nx ?? 0) * (a.depth ?? 0), ey = (a.ny ?? 0) * (a.depth ?? 0);
+    out.push([a.x, a.y, a.x2!, a.y2!], [a.x + ex, a.y + ey, a.x2! + ex, a.y2! + ey]);
+  }
+  return out;
+}
+/** The lips of a scene's falls: [ax, ay, bx, by, the upper water's height (m)] per section. */
+export function fallLipsOf(instances: Inst[]): number[][] {
+  const out: number[][] = [];
+  for (const it of instances) if (it.p.startsWith('fall.') && it.pts) for (let i = 0; i + 1 < it.pts.length; i++) out.push([...it.pts[i], ...it.pts[i + 1], it.h]);
+  return out;
+}
 /** Whether segment a-b lies along one of these (within a hair), as a floor's outline does along a face it bounds. */
-function onSegs(list: number[][], ax: number, ay: number, bx: number, by: number): boolean {
+export function onSegs(list: number[][], ax: number, ay: number, bx: number, by: number): boolean {
   for (const [px, py, qx, qy] of list) {
     const L = Math.hypot(qx - px, qy - py), ux = (qx - px) / L, uy = (qy - py) / L;
     const off = (x: number, y: number) => Math.abs((x - px) * uy - (y - py) * ux), at = (x: number, y: number) => (x - px) * ux + (y - py) * uy;
@@ -1212,18 +1229,15 @@ export function buildKit(data: KitData): THREE.Group {
   JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances);
-  for (const it of data.instances) if (it.p.startsWith('arch.')) {   // an arch's two faces, before the floors and water are built
-    const a = it as Inst & { nx?: number; ny?: number; depth?: number }, ex = (a.nx ?? 0) * (a.depth ?? 0), ey = (a.ny ?? 0) * (a.depth ?? 0);
-    ARCH_FACES.push([a.x, a.y, a.x2!, a.y2!], [a.x + ex, a.y + ey, a.x2! + ex, a.y2! + ey]);
-  }
-  for (const it of data.instances) if (it.p.startsWith('fall.') && it.pts) for (let i = 0; i + 1 < it.pts.length; i++) FALL_LIPS.push([...it.pts[i], ...it.pts[i + 1], it.h]);
+  ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
+  FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   buildGround(data.floors, data.instances, kitPiece);   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
   for (const it of data.instances) if (it.p.startsWith('joint.')) JOINTS.set(jkey(it.x, it.y), it);
   const bottom = yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4);
   const waters = data.floors.filter((f) => f.mat === 'water');
   for (const f of data.floors) if (f.mat === 'deck') { const q = quay(f, waters.filter((w) => w.h < f.h), bottom); if (q) root.add(q); }
-  for (const f of data.floors) for (const [outer, ...holes] of f.polys) {
+  data.floors.forEach((f, fi) => f.polys.forEach(([outer, ...holes], pi) => {
     const sd = f.mat === 'deck' && waters.length ? null : sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(sd);
     const s = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, -y)));
     for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, -y))));
@@ -1242,9 +1256,10 @@ export function buildKit(data: KitData): THREE.Group {
       }
       // (an arch's mouth: the water runs on under it; a lip: no foam, and the water stops there for the fall's curtain)
       const lip = (ax: number, ay: number, bx: number, by: number) => onSegs(lips, ax, ay, bx, by);
-      m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip));
+      const baked = data.bake?.shore[`${fi}:${pi}`];
+      m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)));
     }
-  }
+  }));
   // the kerbs' stones, laid along each whole kerb so they run on across its pieces and are cut to its turns
   if (kerbMat()) {
     const kerbs = data.instances.filter((it) => /^(edge|sweep)\.kerb/.test(it.p) && it.x2 != null && it.low != null) as KerbSeg[];

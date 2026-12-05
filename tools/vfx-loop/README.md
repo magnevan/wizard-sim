@@ -4,7 +4,17 @@ The prompts for the agents that iterate a spell effect before the user sees it. 
 
 **Keep briefs short.** Give an agent what the user wants, what already works, and what was rejected. Then let it work as an artist. A long list of rules dilutes the user's own words, and an agent follows rules to the letter even where they don't fit. Add a line to a brief only when this effect needs it.
 
-**Who does what.** The builder is one agent per effect. The judge is a fresh agent for every call, and it never sees earlier verdicts. The critic suggests changes. The advisor is called once, at a stall. Claude does the builder, critic and per-round judge. Codex gives the outside view: the judge of the first three candidates, the advisor, and the final check before the user. Call Codex through `tools/concept-gen/gen.sh` (its README) with a prompt that begins "Do not generate images. Answer in text only.". When either model is out of quota, the other stands in; note that in the record.
+**Who does what.** The builder is one agent per effect. The judge is a fresh agent for every call, and it never sees earlier verdicts. The critic suggests changes. The advisor is called once, at a stall. Claude does the builder, critic and per-round judge. Codex gives the outside view: the judge of the first three candidates, the advisor, and the final check before the user. When either model is out of quota, the other stands in; note that in the record.
+
+**Calling Codex:**
+
+```bash
+tools/vfx-loop/codex.sh [-m model] <prompt.txt> <answer.md> [images...]
+```
+
+It runs read-only from the repo root, so a prompt can name code paths for Codex to read. It adds the "text only, don't edit" line itself, writes the answer to `<answer.md>` with a log beside it, and stops after 15 minutes. It exits 3 when Codex is out of quota: use a fresh Claude subagent instead. The default model is `gpt-6.2-astra`, the most capable; `gpt-6.1-terra` is strong on pictures (both from `~/.codex/models_cache.json`). A short test answer took 15 s. Claude judges need no script: give a fresh subagent the judge prompt and the frame paths.
+
+**The evidence** a judge gets comes from `fx-sheet` (`game/CLAUDE.md`): `--pack` for the game view, the close view and a clip; `--clip` or several `t=` moments 1/30 s apart for a motion strip.
 
 ## The brief (builder)
 

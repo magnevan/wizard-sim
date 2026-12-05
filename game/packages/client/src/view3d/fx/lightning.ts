@@ -512,7 +512,7 @@ export class LightningFx {
 
   afterStep(w: World): void {
     const tick = w.clock[0];
-    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false;
+    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false, forkLook = 0;
     for (const g of this.blasts.afterStep(w)) {
       if (g.blast && g.extra === EL.lightning) this.add({ tick, kind: 'crawl', x: g.x, y: g.y, x2: g.r, y2: 0, who: g.owner, fromStaff: false, n: g.en, seed: (tick * 7 + Math.round(g.x * 13 + g.y * 29)) % 9973, look: EL.lightning, carry: 0 });
     }
@@ -534,7 +534,11 @@ export class LightningFx {
       // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
       const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && sp0.shape === 'arc' : lifeChain;
       if (seat0) lifeChain = lifeArc;
-      const look = lifeArc ? EL.life : e.look ?? EL.lightning;
+      let look = lifeArc ? EL.life : e.look ?? EL.lightning;
+      // the Shock burst carrying Fire or Cold (the fork keeps Lightning's look in the sim): its bolts in the Flame or Frost
+      // arc's look, as the discharges and strikes; a chained hop comes from the struck body, so it keeps its burst's look
+      if (look === EL.lightning && seat0) forkLook = sp0?.shape === 'imbue' ? [EL.fire, EL.cold].find((el) => sp0.counts[el - 1] > 0 && this.carried.has(el)) ?? 0 : 0;
+      if (look === EL.lightning && forkLook) look = forkLook;
       // the Shard stream's chain (Ice + Lightning): a struck body's hop on to the next, drawn as Lightning's own chain hop
       if (look === EL.ice && this.streamHops) {
         const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
@@ -546,7 +550,7 @@ export class LightningFx {
       const sp = seat ? specOf(w, e.who) : null;
       if (sp?.heal && !lifeArc) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
-      if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike' && shape !== 'discharge') continue;   // the held arc, the strike and Discharge have carried looks
+      if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike' && shape !== 'discharge' && shape !== 'imbue') continue;   // the held arc, the strike, Discharge and the fork have carried looks
       const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';

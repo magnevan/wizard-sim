@@ -653,6 +653,10 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
       if (x == null) continue;
       if (carded()) {                                      // a stepped buttress: three stone stages, each standing less proud, on a plinth
         const yt = top - 1.1, ya = y0 + (yt - y0) * 0.45, yb = y0 + (yt - y0) * 0.75;
+        if (ART.buttress && MADE_BUTTRESS) {               // the made buttress (1.5 u wide, 1.19 u deep, 7.682 u tall), stretched to the wall
+          const o = ART.buttress.clone(); o.position.set(x, yOf(y0), 0.45); o.scale.set(0.7, (yOf(yt) + 0.5 - yOf(y0)) / 7.682, 1); g.add(o);
+          continue;
+        }
         box(g, STONE_MAT, x - 0.5, x + 0.5, yOf(y0), yOf(y0 + 0.5), -0.1, 1.45);
         box(g, STONE_MAT, x - 0.42, x + 0.42, yOf(y0), yOf(ya), -0.1, 1.3);
         box(g, STONE_MAT, x - 0.38, x + 0.38, yOf(ya), yOf(yb), -0.1, 0.9);
@@ -668,12 +672,16 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
     if ((kind !== 'arcade' && kind !== 'colonnade') || (clear != null && fl + 0.9 < clear) || (kind === 'arcade' && carded())) continue;
     const xs = kind === 'colonnade' ? [0, L] : [i === 0 ? 0 : null, i === w - 1 ? L : null], r = kind === 'colonnade' ? 0.2 : 0.26;
     for (const x of xs) if (x != null) {
-      if (kind === 'colonnade' && ART.column) {            // the made column (3.2 m tall), stretched to the storey
+      if (kind === 'colonnade' && ART.column2 && carded()) {   // the stout made column (6.126 u tall, 1.5 u plinth) at every other cell line
+        if (!(x === 0 ? i % 2 === 0 : i === w - 1)) continue;
+        const y0 = Math.max(fl, low), s = (yOf(top - 0.8) - yOf(y0)) / 6.126, xz = Math.min(1.15, Math.max(0.8, s)), o = ART.column2.clone();
+        o.position.set(x, yOf(y0), 0.55); o.scale.set(xz, s, xz); g.add(o);
+      } else if (kind === 'colonnade' && ART.column) {            // the made column (3.2 m tall), stretched to the storey
         const y0 = Math.max(fl, low), s = (top - 0.8 - y0) / 3.2, o = ART.column.clone();
         o.position.set(x, yOf(y0), 0.16); o.scale.set(Math.min(1.4, Math.max(1, s)), s, Math.min(1.4, Math.max(1, s))); g.add(o);
       } else box(g, MAT.coping, x - r, x + r, yOf(Math.max(fl, low)), yOf(top - 0.8), -0.1, kind === 'colonnade' ? 0.42 : 0.3);
     }
-    if (kind === 'colonnade') box(g, kitStone(MAT.coping), 0, L, yOf(top - 0.8), yOf(top), -0.1, 0.45);   // the entablature
+    if (kind === 'colonnade') box(g, carded() ? STONE_MAT : kitStone(MAT.coping), 0, L, yOf(top - 0.8), yOf(top), -0.1, carded() ? 1.2 : 0.45);   // the entablature
   }
   if (i !== 0 || w < 2) return;
   const W = w * L, mid = W / 2;
@@ -731,6 +739,7 @@ const FASCIA_MAT = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 
 const GUTTER_MAT = new THREE.MeshStandardMaterial({ color: 0x7a5c34, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
 const BRASS_MAT = new THREE.MeshStandardMaterial({ color: 0xd4a544, roughness: 0.4, metalness: 0.7 });
 const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0x2f3550, roughness: 0.6, side: THREE.DoubleSide });
+const MADE_BUTTRESS = false;   // off: the Meshy buttress is lumpier and paler than the stone-built one (2026-12-05)
 const OBS_GLASS = new THREE.MeshStandardMaterial({ color: 0xcfe2ee, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
 const CREST_MAT = new THREE.MeshStandardMaterial({ color: 0xd9a63e, roughness: 0.4, metalness: 0.65, side: THREE.DoubleSide });
 /** u a level ridge's brass cresting stands above its cap. */
@@ -953,6 +962,10 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
     put(ROOF_MAT, cx, cz, y + yOf(up), y + yOf(up + 0.3), rx, rz);
     if (big) { const [px, pz] = along(w * 0.6, d + 0.1); put(ROOF_MAT, cx, cz, y + yOf(up + 0.3), y + yOf(up + 0.9), px, pz); }
     put(MAT.dark, it.x + ox * 0.02, it.y + oz * 0.02, y + yOf(0.5), y + yOf(up - 0.3), wx, wz);
+  } else if (kind === 'pinnacle') {                        // the made pinnacle (3.67 u tall) on a short stone block at the corner
+    if (!ART.pinnacle) return g;
+    put(STONE_MAT, it.x, it.y, y - 0.3, y + 0.9, 1.3, 1.3);
+    const o = ART.pinnacle.clone(); o.scale.setScalar(1.7); o.position.set(it.x, y + 0.9, it.y); g.add(o);
   } else if (kind === 'chimney' && ART.chimney) {
     const o = ART.chimney.clone();
     if (carded()) {                                        // a broad stone stack with a cap course, the made pots standing on it

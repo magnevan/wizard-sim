@@ -6,7 +6,7 @@
   "terraces": [
     {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
     {"id": "b-lodge", "glyph": "a", "name": "the porter's lodge", "h": 4, "roof": "lean", "ridge": "y", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
-    {"id": "b-gate", "glyph": "g", "name": "the gatehouse", "h": 16, "roof": "hip", "dormers": "sew", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-gate", "glyph": "g", "name": "the gatehouse", "h": 16, "roof": "hip", "dormers": "sew", "pinnacles": true, "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
     {"id": "b-hall", "glyph": "h", "name": "the dining hall", "h": 12, "roof": "gable", "storeys": ["tall:12"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
     {"id": "b-turret", "glyph": "t", "name": "the stair turret", "h": 14, "roof": "hip", "storeys": ["low:3.5", "low:3.5", "low:3.5", "low:3.5"], "pitch": 62, "corners": "cut", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
     {"id": "b-porch", "glyph": "p", "name": "the covered walk", "h": 4, "roof": "lean", "ridge": "x", "storeys": ["arcade"], "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},

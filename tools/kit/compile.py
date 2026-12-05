@@ -516,6 +516,14 @@ def roofs(floors, allsegs, bld, T, G, gid, err, centres):
             hs = [T[n]['h'] for n, p in shape.items() if n != g and p.buffer(0.02).intersection(line).length > 0.4]
             return max(hs) if hs else None
         u = unary_union(floors[g]).buffer(0)
+        taller = [p for n, p in shape.items() if n != g and T[n]['h'] > t['h']]
+        if taller:                                          # what lies inside a taller part is no part of this roof: the fillets there made small winged hips
+            cut = u.difference(unary_union(taller)).buffer(0)
+            if cut.geom_type == 'Polygon' and not cut.interiors and cut.area >= 1: u = cut
+        if kind_ in ('gable', 'lean') and t.get('corners') != 'cut':   # a gable's planes stop at its wall lines: the fillets where it meets another part flared out as wings
+            for r in (0.55, 1.05):
+                trimmed = u.buffer(-r, join_style=2).buffer(r, join_style=2)
+                if trimmed.geom_type == 'Polygon' and trimmed.area > 0.8 * u.area: u = trimmed
         for poly in getattr(u, 'geoms', [u]):
             if poly.area < 1: continue
             x0, y0, x1, y1 = poly.bounds; rise = rise0; ends = []

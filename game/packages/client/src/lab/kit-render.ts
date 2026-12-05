@@ -662,6 +662,7 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
         box(g, STONE_MAT, x - 0.38, x + 0.38, yOf(ya), yOf(yb), -0.1, 0.9);
         box(g, STONE_MAT, x - 0.34, x + 0.34, yOf(yb), yOf(yt), -0.1, 0.5);
         for (const [yy, z] of [[ya, 1.3], [yb, 0.9], [yt, 0.5]]) box(g, PLINTH_MAT, x - 0.46, x + 0.46, yOf(yy) - 0.08, yOf(yy) + 0.06, -0.1, z + 0.06);   // a weathering course on each offset
+        if (ART.pinnacle && yt - y0 > 5) { const o = ART.pinnacle.clone(); o.scale.setScalar(0.85); o.position.set(x, yOf(yt) + 0.06, 0.2); g.add(o); }   // a tall buttress ends in a pinnacle
         continue;
       }
       box(g, kitStone(MAT.coping), x - 0.22, x + 0.22, yOf(y0), yOf(top - 0.9), -0.1, 0.42);
@@ -747,7 +748,7 @@ const CREST_MAT = new THREE.MeshStandardMaterial({ color: 0xd9a63e, roughness: 0
 /** u a level ridge's brass cresting stands above its cap. */
 const CREST = 0.22;
 /** u a ridge or hip cap laps down each slope. */
-const CAP = 0.32;
+const CAP = 0.22;
 /** A building's roof from the compiler's mesh (a grey box), with a wall under every edge that stands above the eaves (a gable). */
 /** The scene's building parts (their roof floors: id, eaves height m, outlines in u), for a roof to know where it runs into a taller part. Set by buildKit. */
 let PARTS: { id: string; h: number; polys: number[][][][] }[] = [];
@@ -861,7 +862,7 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
       if (n1.dot(n2) > 0.97) continue;                       // one slope
       const len = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), top = Math.max(A[1], B[1]) + 0.02;
       const deep = (C: number[]) => new THREE.Vector3(C[0] - A[0], C[1] - A[1], C[2] - A[2]).cross(new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2])).length() / len;
-      if (len < 0.4 || n1.y < 0.15 || n2.y < 0.15 || C1[1] > top || C2[1] > top || deep(C1) < 0.3 || deep(C2) < 0.3) continue;   // a sliver where a roof is cut by a wall is no crest
+      if (len < 1.5 || n1.y < 0.15 || n2.y < 0.15 || C1[1] > top || C2[1] > top || deep(C1) < 0.3 || deep(C2) < 0.3) continue;   // a sliver where a roof is cut by a wall is no crest
       const mid = new THREE.Vector3((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2), e = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]).normalize();
       if (n1.clone().add(n2).dot(new THREE.Vector3(...C1).sub(mid)) > -0.01) continue;   // a valley
       const back = Math.min(CAP, len * 0.9);                 // a cap stops short of the roof's edge: its square end would poke out past the eaves
@@ -979,8 +980,9 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
   } else if (kind === 'chimney' && ART.chimney) {
     const o = ART.chimney.clone();
     if (carded()) {                                        // a broad stone stack with a cap course, the made pots standing on it
-      put(STONE_MAT, it.x, it.y, y - yOf(1.5), y + yOf(1.6), 1.9, 1.5); put(PLINTH_MAT, it.x, it.y, y + yOf(1.6), y + yOf(1.8), 2.15, 1.75);
-      o.scale.setScalar(1.25); o.position.set(it.x, y + yOf(0.4), it.y);
+      put(STONE_MAT, it.x, it.y, y - yOf(1.5), y + yOf(1.3), 2.6, 1.7); put(PLINTH_MAT, it.x, it.y, y + yOf(1.3), y + yOf(1.5), 2.9, 2.0);   // a broad stack carrying two flues side by side
+      const o2 = ART.chimney.clone(); o2.position.set(it.x + 0.62, y + yOf(0.3), it.y); g.add(o2);
+      o.position.set(it.x - 0.62, y + yOf(0.3), it.y);
     } else o.position.set(it.x, y - yOf(1.2), it.y);
     g.add(o);
   } else if (kind === 'chimney') {
@@ -1819,6 +1821,9 @@ export function buildKit(data: KitData): THREE.Group {
     const m = new THREE.Mesh(new THREE.ShapeGeometry(s), floorMat(f.mat));
     m.rotation.x = -Math.PI / 2; m.position.y = yOf(f.h); m.receiveShadow = true;
     m.userData.floor = f;
+    if (f.mat === 'roof' && carded()) {                    // paving under a building too: it shows through an arcade and under an overhanging part
+      const p = new THREE.Mesh(m.geometry, floorMat('cobble')); p.rotation.x = -Math.PI / 2; p.position.y = 0.01; p.receiveShadow = true; root.add(p);
+    }
     if ((m.material as THREE.Material).userData.grBake) m.layers.enable(BAKE_LAYER);   // drawn into the ground cache too
     root.add(m);
     // water: stylised and moving, all in code (kit-water.ts); the flat floor stays, hidden, for picking and painting

@@ -4,7 +4,7 @@ from concept_build import build, edge
 R3 = ['room', 'room', 'room']
 parts = [
     dict(g='r', name='the long range', h=12, box=(8, 46, 4, 11), roof='gable', ridge='x', storeys=['arcade', 'room', 'room'], dormers='s', chimneys=5),
-    dict(g='o', name='the oriel', h=12, cells=[(37, 40, 12, 13), (38, 39, 12, 14)], roof='hip', corners='cut', storeys=['tall:8'], **{'from': 4}),
+    dict(g='o', name='the oriel', h=13, cells=[(36, 41, 12, 13), (37, 40, 12, 14)], roof='hip', corners='cut', pitch=50, storeys=['tall:9'], **{'from': 4}),
     dict(g='w', name='the west wing', h=12, box=(3, 9, 3, 14), roof='gable', ridge='y', storeys=R3, chimneys=1),
     dict(g='1', name='the west porch', h=5, box=(12, 14, 12, 13), roof='gable', ridge='y', pitch=48, storeys=['room:5']),
     dict(g='2', name='the middle porch', h=5, box=(21, 23, 12, 13), roof='gable', ridge='y', pitch=48, storeys=['room:5']),

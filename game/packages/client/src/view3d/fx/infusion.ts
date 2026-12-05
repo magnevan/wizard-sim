@@ -17,6 +17,7 @@ import { INF, REAL_END, beatOf } from '../../infusion-beats';
 import { HASH, NOISE } from './glsl';
 import type { SpellLights } from './lights';
 import { ParticleBatch, premulMaterial } from './particles';
+import { TickList } from './tick-list';
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const span = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
@@ -319,7 +320,7 @@ export interface RuneFlight { x: number; y: number; h: number; u: number; look: 
 
 export class Infusion {
   readonly group = new THREE.Group();
-  private recs: Rec[] = [];
+  private recs = new TickList<Rec>((r) => r, () => REAL_END + INF.stagger * MAX_SEATS + 1);
   private sets: SeatSet[] = [];
   private col = new THREE.Color();
   private v = new THREE.Vector3();
@@ -349,14 +350,13 @@ export class Infusion {
       if (this.recs.some((r) => r.key === key)) continue;
       this.recs.push({ key, tick: e.tick, x: e.x ?? 0, y: e.y ?? 0, look: e.look ?? EL.life, seats: this.seatsOf(w) });
     }
-    const t = w.clock[0] / 60;
-    this.recs = this.recs.filter((r) => t - r.tick / 60 < REAL_END + INF.stagger * MAX_SEATS + 1);
+    this.recs.prune(w.clock[0]);
   }
 
   /** A rewind to `tick`: what came after is dropped (the replay brings it back). */
-  rewind(tick: number): void { this.recs = this.recs.filter((r) => r.tick <= tick); }
+  rewind(tick: number): void { this.recs.rewind(tick); }
 
-  reset(): void { this.recs = []; }
+  reset(): void { this.recs.reset(); }
 
   private seatsOf(w: World): number[] {
     const out: number[] = [];
@@ -367,7 +367,7 @@ export class Infusion {
   /** The record playing for seat s at time t, and the seat's real time into it (s). */
   private playing(seat: number, t: number): { rec: Rec; real: number } | null {
     for (let i = this.recs.length - 1; i >= 0; i--) {
-      const rec = this.recs[i], k = rec.seats.indexOf(seat);
+      const rec = this.recs.items[i], k = rec.seats.indexOf(seat);
       if (k < 0) continue;
       const real = t - rec.tick / 60 - k * INF.stagger;
       if (real >= 0 && real < REAL_END) return { rec, real };
@@ -378,7 +378,7 @@ export class Infusion {
   /** For the demo: a record at the well now and then, in client time. */
   private demoTick(w: World, t: number): void {
     if ((!this.demo && !this.force) || !w.inf) return;
-    const last = this.recs.at(-1), every = Math.max(this.demo, REAL_END + INF.stagger * 3);
+    const last = this.recs.items.at(-1), every = Math.max(this.demo, REAL_END + INF.stagger * 3);
     if (!this.force && last && t - last.tick / 60 < every) return;
     const m = w.def.markers.find((k) => k.id === 'well');
     if (!m) return;

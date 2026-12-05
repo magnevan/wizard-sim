@@ -36,12 +36,13 @@
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import { channel, hash, surface, type ArcHop, type ArcLook, type Strand, type V3 } from './lightning';
+import { channel, surface, type ArcHop, type ArcLook, type Strand } from './lightning';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { DEPTH, NOISE } from './glsl';
 import { getKnob } from '../../art/fx-knobs';
 import { FrostVapour, type VapourPath } from './arc-frost-vapour';
+import { hash, type V3 } from './math';
 
 const MAX_SEGS = 14000;
 

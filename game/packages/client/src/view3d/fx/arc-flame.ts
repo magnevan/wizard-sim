@@ -32,12 +32,13 @@
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import { channel, hash, surface, type ArcHop, type ArcLook, type Strand, type V3 } from './lightning';
+import { channel, surface, type ArcHop, type ArcLook, type Strand } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { getKnob } from '../../art/fx-knobs';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.arc.flame', {
   uKMode: [1, { min: 1, max: 3, step: 1, help: 'the structure: 1 golden strands with spark showers, 2 molten strands that sag and drip, 3 bundles of fine filaments over a molten pool' }],

@@ -111,6 +111,9 @@ export class KitScene {
     this.loadBytes = performance.getEntriesByType('resource').reduce((a, e) => a + ((e as PerformanceResourceTiming).transferSize || (e as PerformanceResourceTiming).encodedBodySize || 0), 0);
   }
 
+  /** Take the built scene down for good (load builds another). */
+  dispose(): void { this.clear(); }
+
   /** Take the built scene down, disposing its own geometry (the fitted models' shared geometry is kept). */
   private clear(): void {
     this.batch?.dispose();

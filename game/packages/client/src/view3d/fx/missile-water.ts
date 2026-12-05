@@ -40,11 +40,11 @@ import * as THREE from 'three';
 import { type HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
-import { hash, type V3 } from './lightning';
 import { add, smooth } from './missile-core';
 import { ringsOf } from './missile-fire';
 import { ballMesh, farR, G, K, LiquidVol, NC, NR, P, Pieces, RadialSheet, Sheets, SplashSheet, Wet } from './mud-parts';
 import { Slot as WaterSlot, drawWaterSplash, waterSplashFront } from './water';
+import { hash, type V3 } from './math';
 
 // ---- the ball, drawn --------------------------------------------------------------------------------------------------
 

@@ -9,11 +9,11 @@
  * why: code/2026-12-04-caltrops-extras
  */
 import { N_EL, ZONE, type World } from '@wizard-sim/sim';
+import { liveZone } from './from-sim';
 
 /** Runes of element `el` in caltrops zone k (0 when k isn't a live caltrops zone). */
 export function caltropCount(w: World, k: number, el: number): number {
-  const z = w.zones;
-  return z.type[k] === ZONE.caltrops && z.life[k] > 0 ? z.els[k * N_EL + el - 1] : 0;
+  return liveZone(w, k, ZONE.caltrops) ? w.zones.els[k * N_EL + el - 1] : 0;
 }
 
 export interface CaltropPop {

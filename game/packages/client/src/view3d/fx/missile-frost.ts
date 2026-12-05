@@ -30,7 +30,6 @@ import { EL } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
@@ -38,6 +37,7 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.missile.frost', {
   uKMode: [3, { min: 0, max: 3, step: 1, help: 'the structure: 0 a toon snowball in ray-marched powder, 1 all ray-marched snow (the head the densest part), 2 a toon snowball shedding painted mist puffs, 3 mode 2\'s ball and trail with a ray-marched rolling front of powder as the hit' }],

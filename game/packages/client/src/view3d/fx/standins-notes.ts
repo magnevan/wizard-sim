@@ -6,6 +6,7 @@
 import { EL, EV, MAX_SEATS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
 import { selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
+import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
 /** How long (s) an event's stand-in stays. */
@@ -26,8 +27,9 @@ const GEYSER_FAMILY: Partial<Record<number, Family>> = { [EL.fire]: 'fire', [EL.
 
 
 export class StandinNotes {
+  private readonly list = new TickList<Rec>((r) => r, (r) => r.life + 0.1);
   /** The records, oldest first. */
-  recs: Rec[] = [];
+  get recs(): Rec[] { return this.list.items; }
   private keys = new Set<string>();
   /** The geysers that went off on the last step (geyser.ts), so their bursts can step aside. */
   private readonly geysers = new GeyserWatch();
@@ -49,7 +51,7 @@ export class StandinNotes {
     for (const e of w.events) this.note(w, e, tick);
     // forget what's long gone
     if (this.recs.length > 256 || (tick % 30 === 0 && this.recs.length)) {
-      this.recs = this.recs.filter((r) => (tick - r.tick) / 60 < r.life + 0.1 && r.tick <= tick + 1);
+      this.list.prune(tick);
       this.keys = new Set(this.recs.map((r) => r.key));
     }
   }
@@ -64,7 +66,7 @@ export class StandinNotes {
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
   rewind(tick: number): void {
-    this.recs = this.recs.filter((r) => r.tick <= tick);
+    this.list.rewind(tick);
     this.keys = new Set(this.recs.map((r) => r.key));
   }
 

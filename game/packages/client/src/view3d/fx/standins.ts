@@ -36,7 +36,7 @@ import type { SpellLights } from './lights';
 import { Batch, type RGB } from './standins-batch';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
-import { isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
+import { inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
 
 
 const TAU = Math.PI * 2;
@@ -400,7 +400,7 @@ export class Standins {
   private missiles(w: World, f: StandinFrame): void {
     const m = w.missiles, B = this.batch, t = f.t;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      if (!m.alive[j] || m.wait[j]) continue;
+      if (!inFlight(w, j)) continue;
       if (!this.standin.earth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)

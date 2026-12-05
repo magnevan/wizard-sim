@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { optNum } from '../../dev-options';
+import { TickList } from './tick-list';
 
 export const RING = {
   /** Where the front starts (u from the centre). */
@@ -101,12 +102,15 @@ export function fillPath(out: THREE.Vector2[], r: RingRec): void {
  * per tick, cut back on a rewind, and forgotten `lifeOf(r)` seconds after the cast.
  */
 export class RingTracker {
-  recs: RingRec[] = [];
+  private readonly list: TickList<RingRec>;
 
   constructor(
     private readonly match: (s: SpellSpec | null | undefined) => boolean,
     private readonly lifeOf: (r: number) => number,
-  ) {}
+  ) { this.list = new TickList<RingRec>((r) => r, (r) => lifeOf(r.r) + 0.1); }
+
+  /** The rings kept, oldest first. */
+  get recs(): RingRec[] { return this.list.items; }
 
   /** After each sim step (shown or replayed): new rings, and every live ring's caster's spot this tick. */
   afterStep(w: World): void {
@@ -128,12 +132,12 @@ export class RingTracker {
       r.path.length = k * 2;
       r.path.push(on ? b.x[r.who] : last[0], on ? b.y[r.who] : last[1]);
     }
-    this.recs = this.recs.filter((r) => (tick - r.tick) / 60 < this.lifeOf(r.r) + 0.1);
+    this.list.prune(tick);
   }
 
   /** A rewind put the world back to `tick`: rings cast after it go, and every path is cut back to it. */
   rewind(tick: number): void {
-    this.recs = this.recs.filter((r) => (r.cast ?? r.tick) <= tick);
+    this.list.rewind(tick);
     for (const r of this.recs) r.path.length = Math.max(0, Math.min(r.path.length, (tick - r.tick + 1) * 2));
   }
 
@@ -142,7 +146,7 @@ export class RingTracker {
     return this.recs.filter((r) => { const a = t - r.tick / 60; return a >= 0 && a <= this.lifeOf(r.r); });
   }
 
-  reset(): void { this.recs = []; }
+  reset(): void { this.list.reset(); }
 }
 
 /**
@@ -150,28 +154,14 @@ export class RingTracker {
  * where they went off rather than following anyone, and are forgotten `lifeOf(b)` seconds after their tick. A record
  * with a `cast` tick (one that waits, as a pop does) is dropped by a rewind to before that cast.
  */
-export class BurstList<B extends { rec: RingRec }> {
-  items: B[] = [];
-
-  constructor(private readonly lifeOf: (b: B) => number) {}
-
-  push(b: B): void { this.items.push(b); }
-
-  some(pred: (b: B) => boolean): boolean { return this.items.some(pred); }
-
-  /** After each sim step: forget the ones past their life. */
-  prune(tick: number): void { this.items = this.items.filter((b) => (tick - b.rec.tick) / 60 < this.lifeOf(b) + 0.1); }
-
-  /** A rewind put the world back to `tick`: ones cast after it go. */
-  rewind(tick: number): void { this.items = this.items.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
+export class BurstList<B extends { rec: RingRec }> extends TickList<B> {
+  constructor(private readonly lifeOf: (b: B) => number) { super((b) => b.rec, (b) => lifeOf(b) + 0.1); }
 
   /** The ones drawn at time t (s, the sim clock), added to `out`. */
   live(t: number, out: B[] = []): B[] {
     for (const b of this.items) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= this.lifeOf(b)) out.push(b); }
     return out;
   }
-
-  reset(): void { this.items = []; }
 }
 
 /** A ring family's drawing slots: made as they're first needed (in index order, each added to `parent`), then reused. */

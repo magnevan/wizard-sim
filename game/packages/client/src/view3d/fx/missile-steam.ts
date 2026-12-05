@@ -24,12 +24,12 @@ import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { ringsOf } from './missile-fire';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.missile.steam', {
   uKMode: [0, { min: 0, max: 2, step: 1, help: 'the structure: 0 a ray-marched steam volume, 1 painted puffs streaked along the line, 2 a white-hot head trailing vapour threads' }],

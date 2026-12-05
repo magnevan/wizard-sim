@@ -10,6 +10,8 @@
  * - The classifiers: which effect draws a cast, a burst, a zone or a missile (`isFireNova`, `isLifeSeed`, `rockKey`, ...),
  *   and what a mix carries (`selfDraws`, `burstLead`, `stoneExtra`, `placeExtra`, `carriedOf`, `streamExtraOf`).
  *   why: code/2026-12-05-fx-sim-reads
+ * - The shared walks: `inFlight` (a missile slot drawn this step), `liveZone` (a zone slot of a type with life left),
+ *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
 import { CELL, EL, MAX_MISSILES, MAX_SEATS, N_EL, PF, PHASE, SURF, ZONE, alive, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
@@ -365,11 +367,20 @@ export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => selfDraw
  * flowers and motes, drawSprings). */
 export const isLifeSpring = (w: World, k: number): boolean => w.zones.type[k] === ZONE.spring && w.zones.els[k * N_EL + EL.life - 1] > 0;
 
+/** Missile slot j is a missile in flight: alive and not waiting to be thrown (the slots every missile effect draws from). */
+export const inFlight = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j];
+
+/** Zone slot k is a zone of type `type` with life left. */
+export const liveZone = (w: World, k: number, type: number): boolean => w.zones.type[k] === type && w.zones.life[k] > 0;
+
+/** A key for the zone in slot k that changes when the slot is reused for another zone (another spot). */
+export const zoneKey = (w: World, k: number): string => `${k}:${w.zones.x[k]}:${w.zones.y[k]}`;
+
 /** Life-led sprays (the stand-ins step aside for them). */
 export const isLifeSpray = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'spray' && !!s.heal && s.form === EL.life;
 
 /** A missile carrying Life's heal (PF.heal: the healing missile, the healing shards). */
-export const isLifeSeed = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j] && (w.missiles.flags[j] & 1) !== 0 && w.missiles.els[j * N_EL + EL.life - 1] > 0;
+export const isLifeSeed = (w: World, j: number): boolean => inFlight(w, j) && (w.missiles.flags[j] & 1) !== 0 && w.missiles.els[j * N_EL + EL.life - 1] > 0;
 
 /** A Life heal Earth or Ice throws (its burst on landing is the Healing ring's, drawn here). */
 export const isLifeThrown = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && (s.shape === 'missile' || s.shape === 'shards');

@@ -18,6 +18,7 @@ import { EL, HIT_KIND, ZONE, type World } from '@wizard-sim/sim';
 import { type HeightAt } from './decal';
 import { facetGeometry, iceMaterial } from './ice-spikes';
 import { knobUniforms } from './knobs3d';
+import { hash } from './math';
 import type { SpellLights } from './lights';
 import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
@@ -38,7 +39,6 @@ const X = { n: 11, big: 3, rest: 1.4 };
 const D = { life: 0.9 };
 const CAP_CHUNKS = 160, CAP_PUDDLES = 300, MAX_BURSTS = 8, PER_BURST = 80, MAX_STEPS = 16, PER_STEP = 18;
 const G = 9.5;
-const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
 /** One Caltrops stab on a walker: where its feet were and which way it was walking (unit; 0 if standing). */
 interface Step { who: number; tick: number; seed: number; x: number; z: number; dx: number; dz: number }

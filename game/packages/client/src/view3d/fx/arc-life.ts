@@ -14,7 +14,8 @@
 import * as THREE from 'three';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import { BoltBatch, hash, type ArcHop, type ArcLook, type V3 } from './lightning';
+import { BoltBatch, type ArcHop, type ArcLook } from './lightning';
+import { hash, type V3 } from './math';
 
 /** The motes' life (s) and how many a bolt sheds per Life rune. */
 const POLLEN = { life: 1.2, perRune: 14 };

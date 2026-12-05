@@ -29,7 +29,7 @@ import { ParticleBatch } from './particles';
 import { BurstList, RING, RingTracker, SlotPool, centerAt, type RingRec } from './ring-shape';
 import { sprayDrop } from '../../spray-drop';
 import { bodyHeight } from '../hud-marks';
-import { isLifeBeam, isLifeNova, isLifePalm, isLifeBurst, isLifeSelf, isLifeSpring, isLifeSeed, isLifeThrown, isLifeCharge } from './from-sim';
+import { isLifeBeam, isLifeNova, isLifePalm, isLifeBurst, isLifeSelf, isLifeSpring, isLifeSeed, zoneKey, isLifeThrown, isLifeCharge } from './from-sim';
 import { EXTRA_COL } from './life-kit';
 import { setExtras } from './life-kit';
 import { KB } from './life-kit';
@@ -561,7 +561,7 @@ export class LifeFx {
     const z = w.zones;
     for (let k = 0; k < z.type.length; k++) {
       if (!isLifeSpring(w, k) || z.life[k] <= 0) continue;
-      const key = `${k}:${z.x[k]}:${z.y[k]}`;
+      const key = zoneKey(w, k);
       if (!this.springBorn.has(key)) this.springBorn.set(key, tick);
     }
     this.bursts.prune(tick);
@@ -692,7 +692,7 @@ export class LifeFx {
     let n = 0;
     for (let k = 0; k < z.type.length; k++) {
       if (!isLifeSpring(w, k) || z.life[k] <= 0) continue;
-      const key = `${k}:${z.x[k]}:${z.y[k]}`, born = this.springBorn.get(key) ?? w.clock[0];
+      const key = zoneKey(w, k), born = this.springBorn.get(key) ?? w.clock[0];
       const s = this.springSlots.at(n++), x = z.x[k], y = z.y[k], r = z.r[k], gy = this.heightAt(x, y);
       const grow = Math.max(0, (t - born / 60) / 0.8), fade = Math.min(1, z.life[k] / 45);
       s.group.visible = true;

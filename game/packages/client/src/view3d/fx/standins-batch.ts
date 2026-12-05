@@ -12,10 +12,10 @@
  * (the stage is HDR and tone-maps at the end).
  */
 import * as THREE from 'three';
+import type { V3 } from './math';
 
 export type RGB = readonly [number, number, number];
 export type Ground = (x: number, y: number) => number;
-type V3 = [number, number, number];
 
 /** Lift (u) of what lies on the floor, so it never fights the stone (the decals also pull toward the camera). */
 const LIFT = 0.05;

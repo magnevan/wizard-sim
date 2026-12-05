@@ -27,6 +27,8 @@ PIECES = {
              "and a closed door of dark oak planks with iron strap hinges and a brass ring handle."),
     'gate': (3.6, 'nine tenths', "It holds one wide workshop doorway, 2.8 metres wide and 3.2 metres tall, standing on the bottom edge: a low segmental stone arch over it, heavy stone jambs with rounded lower corners where carts have worn them, "
              "and a pair of closed doors of dark oak planks with long iron strap hinges and a brass bar."),
+    'lancet': (2.4, 'three fifths', "In its middle is a pair of narrow pointed-arched lancet windows side by side under one moulded stone hood, together 1.3 metres wide and 2.2 metres tall, their sill 1 metre above the bottom edge: "
+               "a slim stone mullion between them, a small pierced quatrefoil in the stone above where their heads meet, a projecting stone sill, and small diamond leaded panes of dark glass."),
     'bellcote': (None, None, None),
     'dormer': (None, None, None),
     'column': (None, None, None),
@@ -38,8 +40,9 @@ PIECES = {
 TALL = ("It is a modular game asset: a slab of the outer wall of a great hall, 2.4 metres wide, 8 metres tall and 0.6 metres thick, cut out of the building with perfectly straight, "
         "square edges on all four sides, so that copies can stand side by side with no gaps. The stonework runs right to the left and right edges in level courses of even height. "
         "The same plain moulded stone band as in the second image runs along the very top edge from side to side. The picture's subject is three tenths as wide as it is tall.\n\n"
-        "In its middle is one tall hall window, 1.3 metres wide and 5.5 metres tall, its sill 1.5 metres above the bottom edge: a moulded stone surround with a pointed arched head, "
-        "one slim stone mullion up the middle and one stone transom across at half height, simple stone tracery in the head, and small leaded panes of dark glass.")
+        "It holds one great hall window that fills the bay, 1.8 metres wide and 6.2 metres tall, its sill 1.2 metres above the bottom edge: a deep moulded stone surround with a pointed arched head, "
+        "two slim stone mullions making three lights, one stone transom across at half height, rich stone tracery in the head, and small diamond leaded panes of dark glass. "
+        "The plain wall left at each side of the window is narrow, only 0.3 metres.")
 PROPS = {
     'column': "one free-standing stone column for a portico: a square plinth, a round smooth shaft 0.4 metres thick that tapers very slightly, and a simple moulded capital with a square top; "
               "3.2 metres tall in all, of the same honey sandstone as the second image. Its top and bottom are flat and level",

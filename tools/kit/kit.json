@@ -24,6 +24,8 @@
     "sweep.steps": {"class": "sweep", "length": [1.4, 2.6], "stack": "drop", "note": "steps along a curve"},
     "sweep.kerb": {"class": "sweep", "length": [1.4, 2.6], "stack": "fixed", "note": "a kerb along a curve (a road a step below its pavement)"},
     "sweep.wall": {"class": "sweep", "length": [1.4, 2.6], "stack": "height", "note": "a building's wall along a curve (the great hall's front)"},
+    "edge.wall.half": {"class": "edge", "length": 1.0, "stack": "height", "note": "half of a building's square corner: two meet at the corner cell's centre and make its corner pier (compile.py squares a building's corners)"},
+    "building.roof": {"class": "building", "note": "a building's roof, worked out by the compiler from its outline (hip, or gable on a plain rectangle): verts [x u, y u, z m over the eaves], tris. Drawn as a grey box until the art test (docs/explorations/2026-12-05-modular-buildings.md)"},
     "joint.pier": {"class": "joint", "footprint": [0.55, 0.55], "rot": "any", "note": "between two parapet sections; turned to the bisector of the two", "sockets": {"cap": {"up": 1.3}}},
     "joint.newel": {"class": "joint", "footprint": [0.7, 0.7], "rot": "any", "note": "where a parapet run ends: at a flight's head or a building", "sockets": {"cap": {"up": 1.45}}},
     "joint.corner": {"class": "joint", "footprint": [0.7, 0.7], "rot": "any", "note": "a coping block where a retaining run turns; the two copings butt under it"},

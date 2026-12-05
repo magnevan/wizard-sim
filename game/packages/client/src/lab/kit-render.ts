@@ -30,7 +30,11 @@ export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; 
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
   scale?: number; tint?: string; up?: number; parts?: Record<string, string>;
   /** a worn path's width (u) */
-  w?: number };
+  w?: number;
+  /** a building's wall section: its bay's width (cells), its place in the bay, the building's storeys, the bay's ground storey (door, window, plain) */
+  bay?: [number, number, number, string];
+  /** a building's roof (building.roof): x u, y u, z m over the eaves; triangles */
+  verts?: number[]; tris?: number[] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
 /** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
 export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; bake?: KitBake };
@@ -598,10 +602,65 @@ function steps(g: THREE.Group, L: number, h: number, low: number) {
   box(g, TEX.tread ?? MAT.face, 0, L, yOf(low) - 0.1, yOf(h), -0.06, 0);                         // the top riser, under the upper floor's edge
   for (let k = 1; k < n; k++) box(g, TEX.tread ?? (k % 2 ? MAT.stone : MAT.coping), 0, L, yOf(low) - 0.1, yOf(h - k * rise), (k - 1) * 0.5, k * 0.5);
 }
-function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false) {
+const STOREY = 4;   // m, as tools/kit/compile.py
+/**
+ * A building's wall section as a grey box (no art yet: docs/explorations/2026-12-05-modular-buildings.md). The first
+ * section of a bay draws the whole bay's openings, a door or a window on the ground storey and a window on each above,
+ * so they sit in the bay's middle whatever its width; storeys are counted down from the eaves.
+ */
+function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, storeys, ground]: NonNullable<Inst['bay']>) {
+  for (let k = 1; k < storeys; k++) box(g, MAT.coping, 0, L, yOf(h - k * STOREY - 0.12), yOf(h - k * STOREY + 0.12), -0.6, 0.1);   // a string course
+  if (i !== 0 || w < 2) return;
+  const W = w * L, mid = W / 2, half = W * 0.22;
+  for (let k = 0; k < storeys; k++) {
+    const fl = h - (storeys - k) * STOREY;
+    if (k === 0 && ground === 'plain') continue;
+    if (k === 0 && ground === 'door') {
+      const dw = Math.min(W / 2 - 0.5, yOf(1.1));
+      box(g, MAT.dark, mid - dw, mid + dw, yOf(low), yOf(fl + 3.1), -0.1, 0.02); box(g, MAT.coping, mid - dw - 0.2, mid + dw + 0.2, yOf(fl + 3.1), yOf(fl + 3.4), -0.1, 0.12);
+      continue;
+    }
+    box(g, MAT.dark, mid - half, mid + half, yOf(fl + 1.1), yOf(fl + 3.1), -0.08, 0.02);
+    box(g, MAT.coping, mid - half - 0.15, mid + half + 0.15, yOf(fl + 0.98), yOf(fl + 1.1), -0.1, 0.12);
+  }
+}
+
+const ROOF_MAT = new THREE.MeshStandardMaterial({ color: 0x6d7489, roughness: 0.9, side: THREE.DoubleSide, flatShading: true });
+const GABLE_MAT = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.9, side: THREE.DoubleSide });
+/** A building's roof from the compiler's mesh (a grey box), with a wall under every edge that stands above the eaves (a gable). */
+function roofMesh(it: Inst): THREE.Group | null {
+  const v = it.verts, t = it.tris;
+  if (!v || !t) return null;
+  const g = new THREE.Group(), P = (n: number) => [v[n * 3], yOf(it.h + v[n * 3 + 2]), v[n * 3 + 1]];
+  const pos: number[] = [], once = new Map<string, [number, number]>();
+  for (let k = 0; k < t.length; k += 3) {
+    pos.push(...P(t[k]), ...P(t[k + 1]), ...P(t[k + 2]));
+    for (const [a, b] of [[t[k], t[k + 1]], [t[k + 1], t[k + 2]], [t[k + 2], t[k]]]) {
+      const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+      if (once.has(key)) once.delete(key); else once.set(key, [a, b]);
+    }
+  }
+  const skirt: number[] = [], eaves = yOf(it.h);
+  for (const [a, b] of once.values()) {
+    if (v[a * 3 + 2] < 0.01 && v[b * 3 + 2] < 0.01) continue;
+    const A = P(a), B = P(b);
+    skirt.push(...A, ...B, B[0], eaves, B[2], ...A, B[0], eaves, B[2], A[0], eaves, A[2]);
+  }
+  for (const [list, m] of [[pos, ROOF_MAT], [skirt, GABLE_MAT]] as const) {
+    if (!list.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+  }
+  return g;
+}
+
+function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false) {
   box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
   box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);              // a plinth course
   box(g, MAT.coping, 0, L, yOf(h) - yOf(0.35), yOf(h), -0.6, 0.15);                         // the cornice
+  if (half) { box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0.18); return; }      // half of a building's corner pier
+  if (bay) { buildingBay(g, L, h, low, bay); return; }
   const mid = L / 2;
   if (door) { box(g, MAT.dark, mid - 0.7, mid + 0.7, yOf(low), yOf(low + 2.7), -0.1, 0.02); box(g, MAT.coping, mid - 0.9, mid + 0.9, yOf(low + 2.7), yOf(low + 3.0), -0.1, 0.1); }
   if (v === 'window') for (const fl of [low + 1.6, low + 4.6]) {
@@ -614,6 +673,7 @@ function piece(it: Inst): THREE.Group | null {
   const [cls, kind, shape] = it.p.split('.');
   if (isDecal(it.p)) return null;   // a decal draws as a picture on the ground (setDecal), not as a piece
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
+  if (cls === 'building') return roofMesh(it);
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
   if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low) : null;   // a sea cliff laid from the cliff kit
@@ -649,7 +709,7 @@ function piece(it: Inst): THREE.Group | null {
       if (kerbMat()) box(g, JOINT, 0, L, yOf(low) - 0.1, yOf(it.h) - 0.02, -KIT_OPTS.kerbW + 0.04, 0.01);
       else if (TEX.kerb || !art(g, 'kerb', 0, yOf(it.h), L / 2)) box(g, TEX.kerb ?? MAT.kerb, 0, L, yOf(low) - 0.1, yOf(it.h), -KERB_W, 0);
     }
-    else if (kind === 'wall') wall(g, L, it.h, low, it.v, shape === 'door');
+    else if (kind === 'wall') wall(g, L, it.h, low, it.v, shape === 'door', it.bay, shape === 'half');
     else if (kind === 'steps') steps(g, L, it.h, low);   // edge.steps.straight / .chamfer and sweep.steps
     return g;
   }

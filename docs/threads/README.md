@@ -9,6 +9,7 @@ One file per line of work that runs across sessions. How they work: [tasks.md](.
 | [A map editor the user and an LLM share](map-editor.md) | active | slice A works (`editor.html` on the dev server); next: drawing curves by hand |
 | [Outdoor foliage](foliage.md) | active | paused: plants grown in code approved by the user; branch `foliage` ready to merge into `court-kit` |
 | [The courtyard on the kit](kit-courtyard.md) | parked | built and merged; its leftovers wait for a polish pass |
+| [Modular buildings on the kit](modular-buildings.md) | active | step 1's first slice is built (grey boxes); next: a gateway through a mass, towers, the editor tool, the north side's redesign, then the art test |
 | [The infirmary on the kit](infirmary-kit.md) | active | the five gameplay questions on its review page, then the gameplay build |
 | [Dirt and earth, and their edges](dirt-look.md) | not started | a fresh session: the brief is written |
 | [The place review page and its loop](place-review.md) | active | the user's first look at v2 on the infirmary page |

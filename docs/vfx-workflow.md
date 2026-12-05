@@ -1,114 +1,81 @@
-# Making particle VFX
+# Making spell effects
 
-How a spell effect gets designed, built and reviewed. Decided 2026-11-21 ([exploration](explorations/2026-11-21-vfx-workflow.md)); the line of work is the [VFX thread](threads/vfx.md).
+How a spell effect is designed, built and reviewed. The line of work is the [spell effects thread](threads/spell-effects-3d.md); the tooling is in [VFX tooling](threads/vfx-tooling.md). First set up 2026-11-21 ([exploration](explorations/2026-11-21-vfx-workflow.md)); simplified 2026-12-05.
 
-The short version: **spec first, build with the game's code, check it yourself, one change per round.**
+The short version: **start from the user's words, think like an expert VFX artist, build in the game's code, judge in motion at the game camera, and show the user clips.**
 
-## 1. Write the spec
+## 1. Before building
 
-Before any code, write a short spec for the effect. For a new or reworked effect the user approves it first. For a tweak it is Claude's working note, kept with the effect's record.
-
-| Field | What it answers |
-|---|---|
-| **Job** | What must a player understand from it, in one line? (Who cast it, where it hits, how dangerous it is.) |
-| **Silhouette** | The one shape that identifies it at a glance, at game scale. |
-| **Leading element** | In a mix, which element gives the shape and which adds character. The look rule: shape from the form, material from the look element (`art/vfx.ts`). Essences in [elements.md](world/elements.md). |
-| **Movement** | Speed and character: snapping, flowing, rolling, settling. What stays put in the world and what follows the caster. |
-| **Colour** | Core to edge, and how it cools or fades. Which palette ramps (`art/px.ts`). |
-| **Timing** | Anticipation, impact and decay, in ms. For channels: start, sustain, stop. |
-| **Layers** | What reads first, second and third (e.g. the arc, then embers, then light on the ground). |
-| **Runes** | What changes from 1 to 5 runes: density, size, heat, speed, and the features only the top tiers add. Five should give some awe. |
-| **Budget** | Rough particle count at five runes, and what gets cut first in a crowd. |
-| **Not** | What it must not be confused with (e.g. a heal must not look like a fire spray). |
-
-**Before the spec** (from the [Flame arc retro](explorations/2026-12-02-flame-arc-retro.md); the user accepted these on 2026-12-02):
-- **Search for the user's earlier words.** Grep the repo for the effect's name, its pieces and its materials (for an arc: "flame arc", "arc", "molten"), and quote every hit in the spec with its source. The Flame arc's "molten steel flying" sat on three pages while three rounds built flames.
-- **Gather references.** Ask the user for a picture or clip they like when the effect is about feel (they can share one sometimes), and search for similar spell effects in other games (screenshots, videos, VFX breakdowns). Write in the spec what each reference shows. A reference is something to learn from, never the goal: don't copy another game's effect (as with Magicka: learn from it, never copy it).
-- **Write a motion line for each concept pick.** When the user approves a concept picture, each side writes one line on what it does in motion. If the lines differ, talk before any build. Concept pictures settle colour and material; motion comes from the motion line and the references. The user: "what works in motion is very different than what works in a still image."
-- **Check the carrier.** For a combination, compare the carrier's structure with its approved look line by line (strands, branches, timing) before the carried element dresses it. A missing part is a bug in the hook, not a look.
-
-When working from a reference image or clip, take it apart into these fields first. What Claude guesses about how a reference was made is a hypothesis to test, not a recipe.
+- **Find the user's words.** Search the repo for the effect's name, its parts and its materials, and quote every hit with its source. The Flame arc's "molten steel flying" sat on three pages while three rounds built flames ([retro](explorations/2026-12-02-flame-arc-retro.md)).
+- **References.** When the effect is about feel, ask the user for a picture or clip they like, and look at how other games do similar spells. Learn from them; never copy them.
+- **Concepts** (Codex, free: `tools/concept-gen/`): a storyboard (start, run, end, aftermath at the game camera) and a parts sheet. A still image settles colour and material, not motion. For each concept the user picks, write one line on what it does in motion, and check the user reads it the same way. "What works in motion is very different than what works in a still image."
+- **Start from what's kept.** Use the element's card ([spell look](systems/spell-look.md)) and its kept casts. Reusing a kept effect often beats building a new one: the Mud ball stalled for six rounds until its splash became the Water nova's. For a combination, check the carrier's whole structure against its approved look first; a missing part is a bug in the hook.
+- **The sim decides size, shape and timing.** A look that needs a different hit shape is a design question for the user.
+- **The plan.** Think like an expert real-time VFX artist and write how you'd make it: what sells the material, the layers in the order they read, the motion and timing, what changes from 1 to 5 runes, and what it must not be confused with. A few lines. For a new effect, show the plan to the user with the concepts.
 
 ## 2. Build it in the effects lab
 
-Build with the game's own code, not in a separate copy. **The 3D effects lab** (`cast3d.html`) casts any spell through the real sim and the 3D view, and has the **VFX Studio** (2026-11-29, [VFX tooling](threads/vfx-tooling.md)): `npm run studio` in `game/` starts the lab server (if it isn't up) and opens `http://localhost:5199/cast3d.html?studio=1&spell=water,water,water/force` in the browser. `npm run fx-serve` does the same without opening it, and prints the address. The server runs without live reload, so reload the page after a code change. The cast loops on the left. The panel on the right has:
-- **Cast:** pick the spell with rune buttons (a rune chip "fire ×" removes it) and cast buttons (force, tap, area, place, self, weapon, drag), or from the presets. The recipe text shows the result and can be edited. Scene, view, sweep, move, hit shapes and undying are here too. Every change applies live, with no reload.
-- **Time:** play or pause (Space), speed down to 0.1×, a frame at a time (← →), a scrubber, jump buttons, loop. The spell is cast once per loop. "Hold" sets how long a held cast's button stays down: as the demo, 0.5 to 5 s, or forever for a channel's steady state (no loop end: the clock runs on, kept as `?hold=forever`). Otherwise the loop is the hold plus 2.5 s.
-- **Floor:** the game's grounds (paving, cobble, plaza, road, lawn, dirt, sand, rock, deck) or a flat grey, dark or light, switched live. It's kept as `?floor=`, which works on any `cast3d.html` page and as `--floor` / `;floor=` on `fx-sheet`.
-- **Layers:** the named parts this spell has actually drawn ("list all" shows every part there is), each with a box to hide it and S to solo it (kept in `?fxoff=`). A mesh that draws every frame lists even when it shows nothing (`water.puddles`).
-- **Knobs:** the 3D knobs as sliders, with Save to `fx-knobs.json`. Only the knobs of what the spell has drawn show (a knob group `3d.<part>` follows the layer `<part>`, e.g. `3d.spray.water.sheet`); an effect without knobs says so, and "list all" under Layers shows every knob. Only the Water spray has knobs so far.
-- **A/B:** Pin A, then side by side or flip with X.
-- **Check:** grayscale, squint (blurred), and the draw counts.
-- **Send to Claude:** a note with the frame, the knobs, the layers and the moment, written to `game/shots/studio/<time>.json` and `.png`. Claude reads the newest when told "read my studio note".
+Build with the game's own code. `cast3d.html` casts any spell through the real sim and the 3D view. Its **Studio** opens with `npm run studio` in `game/` (`npm run fx-serve` starts the server without opening the page; there's no live reload, so reload after a code change). Its panel has:
+- **Cast:** runes, cast buttons and presets, scene, view, hit shapes, undying; every change applies live.
+- **Time:** play and pause (Space), slow motion, frame steps (← →), a scrubber, Hold (up to forever, for a channel's steady state).
+- **Floor:** the game's grounds or a flat tone (`?floor=`).
+- **Layers:** each named part the spell drew, to hide or solo (`?fxoff=`).
+- **Knobs:** sliders for `3d.` knobs, with Save to `fx-knobs.json`; A/B with Pin A, then side by side or flip with X.
+- **Send to Claude:** writes the frame, knobs and moment to `game/shots/studio/`. "Read my studio note" means the newest one.
 
-The pixel game's VFX Lab (`vfx-lab.html`) was retired with it on 2026-11-30; the crowd scenes `cast3d` borrows still live in `src/lab/vfx-lab/scenes.ts`, and its knob panel in `lab/vfx-lab/knob-panel.ts`.
+Look at it with a crowd, and with co-op allies for anything that fills the screen.
 
-Judge it in more than an empty scene: with a crowd, and with co-op allies for anything that fills the screen.
+## 3. Check it
 
-## 3. Check it before the user sees it
+`fx-sheet` renders frames from the warm `fx-serve` server (how to use it: `game/CLAUDE.md`). From PowerShell, run `node scripts/fx-sheet.mjs …`, because `npm run fx-sheet --` drops the flags.
+- `--pack`: the game view, a close view, a motion strip and an mp4, all in one folder. A review starts from it.
+- `--metrics`: coverage, ground marks, contrast, the colour the effect adds, the silhouette, motion, timing. What each means is at the top of `scripts/fx-measure.mjs`.
+- `--sweep` and `--knobs`: variants without code edits; `--compare` puts their numbers side by side.
 
-**For a 3D effect** (2026-11-29), measure as well as look, with `fx-sheet` on the warm `npm run fx-serve` server:
-- **The evidence pack:** `npm run fx-sheet -- "water,water,water/force" --pack`. It writes `shots/fx/<name>-pack/`: the game-distance view with its measurements, a close view, a motion strip and mp4, and a README. A review, an agent's or the user's, starts from it.
-- **Numbers on any job:** `--metrics`. Body coverage, ground marks, value and contrast, the colour the effect adds, the silhouette, motion in the middle, timing and pops, cost. Their meanings are at the top of `scripts/fx-measure.mjs`.
-- **Variants:** `--sweep "3d.spray.water.sheet.foam=0:2:3"`, or several jobs with their own `;knobs=` and `--compare`. You get the variants in one sheet and their numbers side by side.
-
-The numbers point at changes; the frames decide. Read the frames across the effect's life at one, three and five runes, then go through the rubric below and write down the single biggest problem. (The pixel game's `vfx-sheet` contact sheets went with it on 2026-11-30.)
+The numbers point at changes; the frames decide. Read the effect across its life at the game camera (view 14), at low and high runes.
 
 ## Draft and promote
 
 Agreed with the user on 2026-11-29 ([VFX tooling](threads/vfx-tooling.md)): checks wait until an effect is kept.
 
-- **Draft:** while an effect is being iterated, its rounds change only the effects and the labs (`packages/client/src/view3d/fx/`, `lab/`, knob values). After a code edit, run `npx tsc -p packages/client` (seconds) and look at `fx-sheet` frames. Skip `npm run check`, `check:browser`, mp4 clips and per-round commits. Many rounds can share one commit, or none until the user keeps the effect.
-- **Promote,** once the user keeps it: `npm run check` and `npm run check:browser`, the clips for the record, one commit naming the round, and the review page updated. Only promoted work merges to `main` (it deploys).
-- **Not a draft:** any change to the sim, the rules, netcode, input or shared client code outside the effects. Those get the full checks every time, as `game/CLAUDE.md` says. So does tooling code (the labs' own machinery, scripts).
+- **Draft:** while an effect is iterated, its rounds change only the effects and the labs (`packages/client/src/view3d/fx/`, `lab/`, knob values). After a code edit run `npx tsc -p packages/client` and look at `fx-sheet` frames. Skip `npm run check`, `check:browser`, mp4 clips and per-round commits.
+- **Promote,** once the user keeps it: `npm run check` and `npm run check:browser`, the clips for the record, one commit naming the round, the review page and the Checklist tab updated. Only promoted work merges to `main` (it deploys).
+- **Not a draft:** any change to the sim, the rules, netcode, input, shared client code outside the effects, or tooling. Those get the full checks every time (`game/CLAUDE.md`).
 
-## 4. One change per round
+## 4. Showing the user
 
-Each round makes the one change with the biggest effect, then shows it. When a note comes back, it's clear which change it is about. Variants go side by side, about three at a time, same seed. For a change made with knobs, pin the values before it as A in the lab's Knobs section (Pin as A), make the change (B), and show A and B: side by side, or flipped in place with X when the difference is small.
+- **Share frames while you work.** Send one or two frames to the chat at each step (yours and subagents'), with a line on what changed and what still looks wrong. These let the user catch a wrong direction early; they aren't asks for a verdict.
+- **A round on the [review page](../tools/spell-fx-review/README.md)** comes with the end of a draft: a clip for every version shown (the user can't judge from stills), and the judge's words with an agree box when the loop made them.
+- **One change per round,** so a note is clearly about one thing. Show variants side by side (about three), or as A/B for small differences.
+- **Kept means hands off.** Once the user keeps an effect, its default look stays. A later idea goes behind a knob that's off, with before and after clips. Check which version a note is about before acting on it.
 
 ## 5. Iterating without the user: the judged loop
 
-Settled on the beams (round `combo-5`, 2026-12-02; the user: "the initial 3 versions helped a lot... Overall the process is working"). Use it whenever an effect is iterated with agents before the user sees it. Records of it in practice: `docs/reference/spell-critiques/2026-12-01-codex-beam-*-2.md`.
+Use it when agents iterate an effect before the user sees it (settled on the beams, round `combo-5`, 2026-12-02: "the initial 3 versions helped a lot"). For a small change, or one tuned live with the user, skip it. The prompts are in [`tools/vfx-loop/`](../tools/vfx-loop/README.md).
 
-1. **Brief:** the user's words verbatim (including the earlier ones the repo search found, see section 1), the references, the concept panel they picked (check which panel: Lightning's beam was built from the wrong one twice), the element's card and its already-approved casts as the starting point, a "must never" list, a checklist of about six pass/fail items written from the user's notes, and an accepted effect as the reference.
-2. **Spec** (section 1), naming what made the rejected build fail.
-3. **Three structurally different candidates first** (different techniques or silhouettes, not settings), behind a switch so one render shows them all. This did the most: even the first candidates were mostly good.
-4. **Absolute judge, fresh every call:** terrible / weak / ok / good, pass or fail per checklist item, plus one question on the user's own quotes and references ("does this match what the user described?"), the single biggest problem; never "better than before?". Pass = ok or good, every item passing, and the agent agrees on its own look.
-5. **Refine the winner:** a critic suggests up to three changes (structural ones welcome); keep a change only if the verdict holds or improves. **Stall rule:** the same biggest problem twice, or no gain, means switch to the runner-up or ask an advisor for a different approach (once), never more tuning.
-6. **Show the user** each beam's final clip and every judged version with the judge's words and an agree / partly / disagree box, so misalignment shows. **Every version needs a clip**: the user can't judge from strips alone.
+1. **Brief** the builder: the user's words, what to start from, what was rejected. Keep it short.
+2. **Three structurally different candidates** (different techniques or silhouettes, not settings), behind a mode knob. This step did the most.
+3. **A fresh, absolute judge:** terrible / weak / ok / good, whether it matches what the user described, three to five checks from the user's quotes, and the single biggest problem. Never ask "better than before?".
+4. **Refine the winner** with the critic. Keep a change only if the verdict holds or improves. **Stall rule:** the same biggest problem twice means switch to the runner-up or ask the advisor once; never more tuning. If it stalls again, reuse a kept effect or ask the user.
+5. **Before showing it, look yourself** against the user's words, and say plainly which versions you wouldn't show. A judge passing a build doesn't mean the user will.
 
-**Evidence for motion.** Judges read stills, and they sometimes call fast, convincing motion still (the user, on the beams). So each judgement gets consecutive frames 1/30 s apart (hold, launch, release), measured speed along the effect and width against the reference, and should get motion made visible in a single image: difference frames (planned in the [tooling plan](explorations/2026-11-29-vfx-tooling-plan.md), built only for the pixel lab) and, for anything travelling along a line, a time-slice strip (the pixels along the beam's axis stacked frame by frame, so travelling features draw slanted streaks whose slope is their speed).
+Judges misread motion from stills, calling fast, convincing motion still. So give them strips of consecutive frames 1/30 s apart and a clip. Time slices and difference frames are planned ([VFX tooling](threads/vfx-tooling.md), step 7).
 
-**Which model does what** (the user, 2026-12-02: a bigger Claude subscription, but Codex for balance and a differently trained view): Claude for the frequent calls (the critic and the per-round judge); Codex for the few calls where an outside view matters most (the phase-1 judge of the three candidates, the advisor, and the final check before the user sees it). When either is out of quota, the other stands in, noted in the record. Verdicts are only comparable within one judge's call: the two models graded nearly the same Water build "ok" and "weak", and one model's grade swings by a step between calls.
+## What we've learned
 
-## The rubric
+Each lesson came from a build the user turned down.
 
-Run it at gameplay scale, never only zoomed in. Most checks come from the user's own notes on past effects (collected 2026-11-21 from the gallery's ratings, the explorations and the issues). They are the mistakes we have already made once.
-
-| Check | The question | From the user's notes |
-|---|---|---|
-| **Readable** | Can a player tell what the spell does without a caption? | the gallery's question; "particles just read as noise" (#4) |
-| **Silhouette** | Is there one clear shape, or a cloud of bits? | |
-| **A material, not objects** | Does it read as one flame, sheet or spray, or as separate blobs? | "each flame particle looked too round and distinct"; "very clearly N fire patches"; the fireballs "looked like odd spheres bubbling up" |
-| **Alive** | Does the middle move? Nothing should look like a picture laid over the floor. | "the middle of the spray looks static"; the rainbow "looked like a static sprite hanging in the air" |
-| **Belongs to the body** | Does a status or death follow the body's own shape, or is it stamped on top? | the combustion flame "looks stamped on, it doesn't fit the body"; "I don't really like the square ice cube" |
-| **Grounded** | Does what lands stay where it fell instead of swinging round with the aim? | the frost patch was "dragged around as you turn" |
-| **True motion** | Does it move the way its material would? | the flame arc should be "sparks, molten steel flying, glowing… more of a plasma-ish thing than a rope burning"; the steam death "good, except the vibration" |
-| **Element** | Does fire look like fire, not orange energy? In a mix, does the form give the shape and the carried element the look, with nothing stuck on? | the look rule replaced "a rock with flames stuck on"; "a better way to imagine lightning and fire than just orange lightning" |
-| **Follows the delivery** | Does the shape fit how it arrived (boulder vs quake, shards vs beam), not only its element? | "very cool for a boulder, but I think it wouldn't work for earthquake" |
-| **Runes** | Does each extra rune look like an upgrade? Does five give some awe? | "adding Water barely changes it"; "more runes don't look impressive" |
-| **Snappy** | Is the timing as quick as the action feels? Is there an impact and a decay, without dragging? | Blink: "this should be super snappy"; arcane v2 "feels a bit too dramatic" |
-| **No extra signals** | Is every warning, symbol and flourish needed? Prefer what the body or the projectile already shows. | "No warning needed. The travel time is your warning"; "skip the fire symbol"; "we don't need extra puddle effects" |
-| **Pixel style** | Does it belong to the Pixel Battlefield look: one pixel size, crisp, the game's palettes? | (finer pixels held: #12) |
-| **Clarity** | In `crowd` and `coop`, can you still see enemies, hazards and allies? | the open question "awe or clutter?" on five-rune fire |
-| **Restraint** | Would removing particles make it better? | |
-
-What has worked, to keep: the frost spray after its redesign ("perfect, no notes"), the 65° fan, the floor glyphs ("look great"), the jet falling from the raised barrel ("reads right"), and every enemy attack and bespoke death card (all rated keep).
+- **Enough happening.** One shape doing one thing reads dead. Effects need fast secondary motion (sparks, licks, things flung off), and a still middle reads as a picture laid on the floor.
+- **A material, not objects.** Fire, frost and water read as one flame, sheet or spray: no clusters of opaque sprites, no smooth solid meshes ("an orange cloth").
+- **Impacts answer what was hit,** shaped by the direction of travel and the surface. Half the effect is on the bodies hit.
+- **Physical over drawn.** A surface reacting sells it by bending, refraction and real glints. Rings or decals drawn on it read flat (the Shield pane, 2026-12-05).
+- **Shape from the delivery, look from the element.** In a combination the second element dominates ([decision](decisions/design/2026-12-01-second-element-dominates.md)); nothing is stuck on.
+- **Runes.** Each extra rune looks like an upgrade, and five give some awe.
+- **Snappy, no extra signals.** Quick impact and decay; no warning or symbol the body or projectile doesn't already show.
+- **Readable in a fight.** At the game camera, in a crowd and in co-op, enemies, hazards and allies stay visible.
 
 ## Where things live
 
-- The effect code: `game/packages/client/src/view3d/fx/` (`view3d/spells3d.ts` routes each spell to its effect).
-- Knobs: `art/fx-knobs.ts` declares live-tunable look parameters; the knob panel (`lab/vfx-lab/knob-panel.ts`, in the Studio's Knobs section) has a slider for each, and its Save writes `art/fx-knobs.json` through the dev server. Commit that file to keep the values; defaults in the code draw the look as it was.
-- Knobs in 3D (2026-11-29, [VFX tooling](threads/vfx-tooling.md)): `view3d/fx/knobs3d.ts` binds knobs to shader uniforms (`knobUniforms('3d.spray.water.sheet', { uKFoam: [1, {...}] })`), so a change redraws without a recompile; ids start with `3d.`. Draw a variant without touching the code: `npm run fx-sheet -- "<recipe>" --knobs 3d.spray.water.sheet.foam=1.4` (or `;knobs=` per job, `?knobs=id:v` on `cast3d.html`); in the page, `window.__knobs.list()` names them and `__setKnobs({ id: v })` redraws a frozen frame. The Water spray is the first effect with them.
-- The pixel game's emitter, `emit()` in `art/util.ts` (stateless: the same time and seed always give the same particles), is still there; the 3D particles are `view3d/fx/particles.ts`.
-- The old gallery (retired 2026-11-22): `docs/archive/spell-vfx-gallery.md`; its ratings stay in its artifact db.
+- Effects: `game/packages/client/src/view3d/fx/` (`view3d/spells3d.ts` routes each spell to its effect); stand-ins in `fx/standins.ts`.
+- Knobs: `art/fx-knobs.ts` (the registry) and `fx-knobs.json` (saved values); `view3d/fx/knobs3d.ts` binds `3d.` knobs to shader uniforms, so a change redraws without a recompile. In the page: `?knobs=id:v`, `window.__knobs.list()`, `__setKnobs({ id: v })`.
+- Element cards: [spell look](systems/spell-look.md). Loop records: `docs/reference/spell-critiques/`.

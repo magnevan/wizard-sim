@@ -7,6 +7,8 @@ Record: [flexible building](../explorations/2026-11-23-flexible-building.md) (th
 
 The kit grows by building a real map: the courtyard, the opening's hub, traced from court plan D (rev 17, passed flow and sense at 8/10) into `tools/kit/scenes/court.scene.json`. Since the trace the scene is the source: edits go through the editor (`cli.mjs`), not a re-run of `trace_plan.py`. The user reviews it in the editor and pins faults; each one becomes a scene fix, a compiler rule or a piece. Work on this branch (`court-kit`, its own worktree); the editor is built on `kit-clean` by a separate session and merged in freely.
 
+Buildings: the user agreed on 2026-12-05 to replace the set-piece buildings with painted masses at real size; that work, and the north side's redesign, are in [modular buildings](modular-buildings.md).
+
 How things are made: pictures in Codex (free), models through the Meshy API (standard 7.1 for anything seen all round: smart topology left holes; the website only for a piece that fails twice), fitted in Blender (`fit.py`, which welds, fills holes and keeps proportions), the armillary assembled by `armillary.py` (five rings on spin nodes the editor turns).
 
 ## Next

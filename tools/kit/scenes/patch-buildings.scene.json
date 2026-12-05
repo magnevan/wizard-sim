@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "name": "patch-buildings",
+  "G": 2,
+  "notes": "Test patch for buildings as painted levels (docs/explorations/2026-12-05-modular-buildings.md): a hall with a gable roof and a door, an L-shaped range with a hip roof, a one-storey lodge with a diagonal front, and a wing standing over a drop.",
+  "terraces": [
+    {"id": "t-low", "glyph": "L", "name": "the lower garden", "h": 0, "mat": "lawn", "edge": "open", "walk": false},
+    {"id": "t-yard", "glyph": "Y", "name": "the yard", "h": 3, "mat": "cobble", "edge": "parapet"},
+    {"id": "b-hall", "glyph": "h", "name": "the hall", "kind": "building", "h": 15, "roof": "gable", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-range", "glyph": "r", "name": "the range", "kind": "building", "h": 11, "roof": "hip", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-lodge", "glyph": "l", "name": "the lodge", "kind": "building", "h": 7, "roof": "hip", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-wing", "glyph": "w", "name": "the wing over the drop", "kind": "building", "h": 11, "roof": "hip", "edge": "wall", "walk": false, "mat": "roof"}
+  ],
+  "corners": [
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYrrrrrrrrrrrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYrrrrrrrrrrrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYrrrrrrrrrrrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYrrrrrrrrrrrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYrrrrrrrrrrrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYrrrrrrrrrrrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYYYYYYYYYYYrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYYYYYYYYYYYrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYYYYYYYYYYYrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYYYYYYYYYYYrrrrrrYYY",
+    "YYhhhhhhhhhhhhhhhhhhYYYYYYYYYYYYYYYrrrrrrYYY",
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYrrrrrrYYY",
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+    "YYYYlllllllYYYYYYYYYYYYYYYYYwwwwwwwwwwYYYYYY",
+    "YYYYllllllllYYYYYYYYYYYYYYYYwwwwwwwwwwYYYYYY",
+    "YYYYlllllllllYYYYYYYYYYYYYYYwwwwwwwwwwYYYYYY",
+    "YYYYlllllllllYYYYYYYYYYYYYYYwwwwwwwwwwYYYYYY",
+    "YYYYlllllllllYYYYYYYYYYYYYYYwwwwwwwwwwYYYYYY",
+    "YYYYYYYYYYYYYYYYYYYYYYYYLLLLwwwwwwwwwwLLLLLL",
+    "YYYYYYYYYYYYYYYYYYYYYYYYLLLLwwwwwwwwwwLLLLLL",
+    "YYYYYYYYYYYYYYYYYYYYYYYYLLLLLLLLLLLLLLLLLLLL",
+    "YYYYYYYYYYYYYYYYYYYYYYYYLLLLLLLLLLLLLLLLLLLL",
+    "YYYYYYYYYYYYYYYYYYYYYYYYLLLLLLLLLLLLLLLLLLLL"
+  ],
+  "objects": [
+    {"id": "e1", "kind": "edge", "name": "the hall's door", "at": [10.5, 12.5], "v": "door"},
+    {"id": "e2", "kind": "edge", "name": "the range's door", "at": [29.5, 7.5], "v": "door"},
+    {"id": "e3", "kind": "edge", "name": "a blank bay on the range", "at": [26.5, 7.5], "v": "plain"},
+    {"id": "e4", "kind": "edge", "name": "the lodge's door", "at": [8.5, 22.5], "v": "door"},
+    {"id": "m0", "kind": "marker", "at": [14, 16]}
+  ]
+}

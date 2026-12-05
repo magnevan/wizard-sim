@@ -38,6 +38,10 @@ Nothing proposed.
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### Maps and content
+
+- 2026-12-05 · [Buildings are painted masses at real size; set pieces stay for one-offs](design/2026-12-05-buildings-are-painted-masses.md)
+
 ### Visuals and deaths
 
 - 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
@@ -60,6 +64,7 @@ Nothing proposed.
 ### 3D view
 
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
+- 2026-12-05 · [Buildings are terrace levels; the compiler derives storeys, bays, square corners and the roof mesh](code/2026-12-05-building-bays-and-roofs.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-05 · [Spell effects share their shells and their event bookkeeping, not their shaders](code/2026-12-05-fx-shared-shells.md)
 - 2026-12-05 · [Life-led spells draw in Life's look, wearing their extras' colours](code/2026-12-05-life-led-looks.md)

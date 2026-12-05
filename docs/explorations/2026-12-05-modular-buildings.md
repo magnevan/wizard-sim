@@ -1,6 +1,6 @@
 # Modular buildings: a plan (2026-12-05)
 
-**Status:** proposal, nothing decided. Five questions for the user are [at the end](#questions-for-the-user). No thread yet; one starts when the direction is agreed.
+**Status:** direction agreed 2026-12-05 ([design record](../decisions/design/2026-12-05-buildings-are-painted-masses.md); [the user's answers](#the-users-answers-2026-12-05)); only the wall art (A or B) is open, until the art test. Step 1's first slice is built: [step 1, first slice](#step-1-first-slice). Thread: [modular buildings](../threads/modular-buildings.md).
 
 The user, looking over the courtyard: the terrain is made of pieces that fit, "so that we never generate impossible terrain", but "buildings are just these fixed meshes that we plop in". Large buildings "are very awkward to generate (the buildings on the north side look very weird and have awkward transitions), and it's going to be expensive to generate variations".
 
@@ -99,13 +99,28 @@ Each step ends with pictures for the user; nothing is bought before step 2.
 3. **The first full style and the courtyard.** The rest of the academy style's pieces, a hero insert for the hall's gatehouse, the hall, library and workshops rebuilt as masses, the gate towers as tower stacks, the joining rules above as checks. The old set pieces stay in git and in `kit.json` until the user approves the replacement.
 4. **Proving variation.** A second place built from the same style without new credits (the yard's ranges, per the academy concept), then a second style. The kit README and `making-a-place.md` updated, with the new rules on the veto list.
 
-## Questions for the user
+## The user's answers (2026-12-05)
 
-1. **Buildings become painted masses at real size; set pieces are kept for one-offs.** Pick: yes.
-2. **Wall art: A (whole made bays) or B (painted wall, made features)?** Pick: test both in step 2, expecting B.
-3. **The courtyard's north side is redesigned at real size in a copy (`court-b`), which changes its layout.** Pick: yes, judged in massing before any art.
-4. **Interiors stay out of scope for now.** Pick: yes.
-5. **The library and workshops: masses on the grid (losing their 70° turn) or kept as set pieces for now?** Pick: masses, with chamfered fronts toward the armillary, tried in the massing step.
+1. **Masses at real size, set pieces for one-offs:** "yes that sounds correct".
+2. **Wall art, A or B:** not answered; the user asked what a "bay" is (one vertical slice of a facade between two buttresses, usually one window or door, 2.4 m or 3.6 m wide). Open until the art test (step 2) shows both.
+3. **The north side:** "Yes, the north side needs to be re-designed overall. This map is very much in a prototyping stage. Right now the design has some awkward elements like how its not clear how it's connected to a larger school. My sense is that this is like the southern outcrop, and the overall academy is to the north." (The user wrote "southern outcropping".) So `court-b` is a first massing, and a real redesign (three plans) comes after.
+4. **Interiors out of scope for now:** yes.
+5. **Library and workshops:** "Yes they should be" masses.
+
+On what a mass is: "in my head this becomes a bit more like how you'd build in the sims or something like that, you can draw walls, place windows, doors, roofline". Agreed reading: painting a footprint is The Sims' room tool (walls appear round the floor), then you click a wall section to make it a door, window or plain, and pick the roof. The difference is that windows, pilasters and roof fill in by rule, so a building looks finished when painted and only overrides are placed by hand.
+
+## Step 1, first slice
+
+Grey boxes only, no credits. A level with `kind: building` gets square corners, bays of 2 or 3 cells, a door or window per bay, a roof and its storeys from its eaves height ([code record](../decisions/code/2026-12-05-building-bays-and-roofs.md), [scene format](../../tools/kit/README.md#the-scene-format)). Not built yet: the gateway, towers, the editor tool, the joining checks, the library and workshops as masses, the north side's redesign; see the [thread](../threads/modular-buildings.md).
+
+![The north side of court-b, wide](../reference/court-kit/court-b-north-2026-12-05.jpg)
+The north side of `court-b`: the great hall's two ranges and the west lodgings at real size, where the set-piece hall stood.
+
+![court-b at play height](../reference/court-kit/court-b-play-2026-12-05.jpg)
+The same side at play height, the wizard by the west range, to judge how much of the court the mass hides.
+
+![The test patch](../reference/court-kit/patch-buildings-2026-12-05.jpg)
+The test patch: a gabled hall with a door, an L-shaped range, a lodge with a diagonal front and a wing standing over a drop.
 
 ## Related
 

@@ -737,9 +737,9 @@ const FASCIA = 0.28;
 /** u a roof stands out past its walls, at the eaves and at the gables' rakes. */
 const OVERHANG = 0.7;
 const FASCIA_MAT = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.8, side: THREE.DoubleSide });
-const GUTTER_MAT = new THREE.MeshStandardMaterial({ color: 0x7a5c34, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
+const GUTTER_MAT = new THREE.MeshStandardMaterial({ color: 0xd6a53e, roughness: 0.45, metalness: 0.35, emissive: 0x3a2806, side: THREE.DoubleSide });   // gilded eaves, as the paintings have them
 const BRASS_MAT = new THREE.MeshStandardMaterial({ color: 0xd4a544, roughness: 0.4, metalness: 0.7 });
-const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0x2f3550, roughness: 0.6, side: THREE.DoubleSide });
+const CAP_MAT = new THREE.MeshStandardMaterial({ color: 0xcf9f3c, roughness: 0.45, metalness: 0.35, emissive: 0x33240a, side: THREE.DoubleSide });   // gilded hip and ridge rolls
 let COLUMN_TONED = false;
 const MADE_BUTTRESS = false;   // off: the Meshy buttress is lumpier and paler than the stone-built one (2026-12-05)
 const OBS_GLASS = new THREE.MeshStandardMaterial({ color: 0xcfe2ee, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });

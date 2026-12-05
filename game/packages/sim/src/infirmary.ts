@@ -17,7 +17,7 @@
 import { ARCH } from './archetypes';
 import { CAMPAIGN } from './config';
 import { gatesLeaveTo } from './court';
-import { hitEvent } from './effects';
+import { hitEvent } from './payload';
 import { EL, N_EL } from './elements';
 import type { Checkpoint } from './mode';
 import type { RoomDef } from './room';

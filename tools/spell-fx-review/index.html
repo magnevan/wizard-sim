@@ -160,7 +160,8 @@ const RAW = [...(window.CARDS || []), ...(window.CHECKLIST || []), ...(window.RO
 // The navigation tree, four rows: section (Guide, Elements, Combinations: the thread's phases) > page (a guide, an
 // element, a combination's shape) > topic (a cast, concepts, bodies; hidden when a page has one) > take (a round).
 // It's a view over the data: round ids, and so every answer in the db, stay as they are.
-const SECTIONS = ['Guide', 'Elements', 'Combinations'];
+const SECTIONS = ['Guide', 'Elements', 'Combinations', 'Shield and Sigil'];
+const STYLES = ['Shield', 'Sigil'];   // phase 3: the casting styles
 const GUIDES = ['Cards', 'Checklist', 'Plan'];
 const ELEMENTS = ['Fire', 'Cold', 'Arcane', 'Earth', 'Water', 'Lightning', 'Life', 'Ice'];   // the thread's order
 const SHAPES = ['Steam', 'Beams', 'Arcs', 'Missiles', 'Streams', 'Rings', 'Places', 'Selfs', 'Bursts'];
@@ -168,7 +169,7 @@ const SHAPES = ['Steam', 'Beams', 'Arcs', 'Missiles', 'Streams', 'Rings', 'Place
 // Self), then bodies, then the reference study
 const TOPICS = ['Concepts', 'All casts', 'Flamethrower', 'Spray', 'Stream', 'Ring and burst', 'Patch', 'Caltrops and Impale', 'Burn', 'Burning', 'Wet', 'Bodies', 'Magicka study'];
 const TOPIC_NAME = { 'First pass': 'All casts', Magicka: 'Magicka study' };
-const sectionOf = (r) => { const g = r.group || r.tab; return GUIDES.includes(g) ? 'Guide' : g === 'Combinations' ? 'Combinations' : 'Elements'; };
+const sectionOf = (r) => { const g = r.group || r.tab; return GUIDES.includes(g) ? 'Guide' : g === 'Combinations' ? 'Combinations' : STYLES.includes(g) ? 'Shield and Sigil' : 'Elements'; };
 const pageOf = (r) => {
   if (sectionOf(r) !== 'Combinations') return r.group || r.tab;
   if (r.id === 'combo-20') return 'Streams';   // the Shard stream's extras, filed under Missiles when built
@@ -176,7 +177,7 @@ const pageOf = (r) => {
 };
 const topicOf = (r) => (sectionOf(r) === 'Combinations' ? '' : TOPIC_NAME[r.topic] || r.topic || '');
 const rank = (list, v) => { const i = list.indexOf(v); return i < 0 ? list.length : i; };
-const pageRank = (r) => rank({ Guide: GUIDES, Elements: ELEMENTS, Combinations: SHAPES }[sectionOf(r)], pageOf(r));
+const pageRank = (r) => rank({ Guide: GUIDES, Elements: ELEMENTS, Combinations: SHAPES, 'Shield and Sigil': STYLES }[sectionOf(r)], pageOf(r));
 // the cards and the checklist keep their own topic order (the generators'); elements follow TOPICS
 const topicRank = (r) => (sectionOf(r) === 'Guide' ? 0 : rank(TOPICS, topicOf(r)));
 const ROUNDS = RAW.map((r, i) => [r, i]).sort(([a, i], [b, j]) =>

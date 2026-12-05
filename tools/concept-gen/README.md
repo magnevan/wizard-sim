@@ -214,6 +214,15 @@ Five sheets for Arcane's nova carrying Fire, Cold, Water, Steam and Lightning, u
 - Round 2 (`*-2.txt`, after the user's notes: floor glyphs, centred, the burst an arc): a block spelling out both shapes ("the wizard stands exactly at the centre"; "a fan about a third of the circle wide, its point at the wizard") fixed the layout on all six. A lab frame of the real burst (`fx-sheet` recipe `arcane,arcane,arcane/weapon@4,0`) went in as a reference. Giving round 1's sheet as a reference with "take its look, NOT its layout" worked. Lightning still came out magenta: naming "never Arcane's magenta" next to an Arcane reference wasn't enough.
 - Glyph textures (`prompts/2026-12-04-arcane-glyph-textures/`, originals `docs/reference/spell-concepts/arcane-rings/glyph-*.png`, the game's copies `game/content/generated/fx/glyph-*.jpg`): each element's chosen panel redrawn as a top-down circle glowing on pure black, for the game to lay on the floor. All six came back clean, centred and edge to edge on the first try, far richer than the procedural glyphs the user called "amateurish". Lightning came out blue-violet this time: the sheet alone as reference (no Arcane frames) plus "NOT the pink of the sheet" worked.
 
+### 2026-12-05, Shield's force field
+
+Phase 3's first sheets (`prompts/2026-12-05-shield/`, kept in `docs/reference/spell-concepts/shield/`): a parts sheet on black, a six-panel storyboard of one barrier's life, and six materials for the field. Reference: a lab frame of the barrier arc's stand-in (`fx-sheet` recipe `shield/place`, scene attack). All three in parallel, about three minutes.
+
+- "Made of will and light, not matter … never solid gold metal, never a sci-fi hexagon bubble" kept all eighteen panels on brief.
+- Warm gold on the warm sandstone is faint: only the edges read. Ask for a bright rim, crest and seam whenever the field matters.
+- The parts sheet chose one material on its own (an aurora curtain with a diamond keystone at the crest) and kept it through every row.
+- The storyboard, given each beat as a sentence, drew all six in one scene, including the friendly bolt taking the field's skin.
+
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.

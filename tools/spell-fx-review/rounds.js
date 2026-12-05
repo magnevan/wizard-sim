@@ -1943,4 +1943,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about these four',
   },
+  {
+    id: 'shield-1',
+    group: 'Shield',
+    topic: 'Concepts',
+    tab: 'The force field',
+    el: 'neutral',
+    date: '2026-12-05',
+    title: 'Shield’s identity: the force field (concepts)',
+    lead: 'Phase 3, step 0: what Shield’s force field is made of, before any barrier, ward or guard is built. Shield is a casting style, not an element: the caster’s will to refuse, held by concentration. So its field should read as will and light, not matter; calm; see-through enough that the fight behind stays readable; Shield’s gold at its seams and edges. Most Shield spells share this one material, and a coat (Fire, Frost…) lies on it. Today every Shield spell is a flat stand-in (first picture: the gold sheet on the right). Three Codex sheets follow.',
+    items: [
+      { id: 'standin', title: 'Today: the stand-in', text: 'The barrier arc as the 3D game draws it now: a flat gold sheet. For reference only.', img: ['shield-standins.jpg'] },
+      { id: 'looks', title: 'Six materials for the field', text: 'The same scene, six ideas: 1 woven threads of light, 2 a glass pane with a bright rim, 3 a curtain inscribed with drifting runes, 4 an aurora curtain hanging from a bright crest, 5 overlapping scales of light, 6 Codex’s own (nested arcs, mostly edges). What they all show: warm gold on warm sandstone is faint, and only the bright edges carry the shape. So the rim, crest and seam must do the reading, and the face stays quiet (which also suits coats). My pick: 4, the aurora curtain (soft folds, a bright crest), with 2’s crisp rim; 1’s threads are a close second and would suit coats (each thread can carry an element’s colour).', img: ['shield-looks-1.jpg'], ask: 'Which material?', choices: [['p4','4 (my pick)'],['p1','1'],['p2','2'],['p3','3'],['p5','5'],['p6','6']] },
+      { id: 'story', title: 'A barrier’s life (storyboard)', text: 'Raise: a gold seam draws across the paving and the field pulls up out of it like a curtain. Stand: a friendly fire bolt passes through and takes on the field’s skin. Hit: a spear stops dead, a ripple spreads from the point. Weaken: as concentration drains, cracks spread and the crest flickers. Break: a brute smashes through, the field bursts into flakes of light. Aftermath: the flakes dissolve before landing and the seam lingers on the floor, fading. My read: build this sequence as drawn. The cracks may be too busy on a coated field, so a coat might show weakening by thinning instead (the parts sheet’s last row).', img: ['shield-story-1.jpg'], ask: 'Build the barrier’s life from this?' },
+      { id: 'parts', title: 'The parts sheet', text: 'Each part alone, on black, as frames: rows are the rise, the gold seam (with a diamond keystone at the crest’s middle and small ticks), a hit ripple, a crack, the break into shards, and thinning as concentration drains. Codex drew it as the aurora curtain on its own, which is a point for panel 4. The keystone diamond is a nice Shield mark that could repeat on wards and guards.', img: ['shield-parts-1.jpg'], ask: 'Are these the parts the field is made of?' },
+    ],
+    general: 'Anything else about Shield’s force field',
+  },
 ];

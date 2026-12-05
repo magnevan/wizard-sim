@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as shield-parts-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard fighting goblins. On the right stands today's placeholder for a Shield barrier: a flat gold sheet. Ignore its look; only its size matters (a curved wall about a wizard and a half tall, about five wizards long).
+
+Shield in this game is not an element but a casting style: the caster's will to refuse, held by concentration. Its spells raise force fields: barriers standing on the ground, and thin wards worn on the body. A force field must read as made of will and light, not matter: clean, calm, disciplined, faintly translucent so the fight behind it stays visible, with Shield's warm gold as its signature (seams, edges, ground marks), never a wall of solid gold metal and never a sci-fi hexagon bubble. Other elements can coat the field (fire, frost, water...), so the bare field should be a quiet, neutral base that takes a coat well.
+
+Paint a VFX artist's parts sheet for the Shield force field: each building block shown alone on a plain black background, in rows, so a developer can rebuild each one as a game particle, mesh or texture. Each row is a short life strip of four to six frames left to right (born, living, dying), small and clean. The rows:
+1. The field's surface: a short section of the barrier face seen straight on, from empty air to fully raised, with its faint inner texture (pale gold-white light, subtle vertical flow or weave) and a brighter rim along its top edge.
+2. The gold seam: the line where the field meets the ground, a glowing gold inscription or stitched seam on the paving that is drawn as the wall rises and fades after it falls.
+3. A hit ripple: an enemy shot striking the face, a bright point spreading into rings or a flexing bulge across the surface, settling back.
+4. A crack: the surface straining under hits, fine bright fractures spreading from a point, the light inside them flickering.
+5. The break: a section of field shattering into flakes or shards of light that fall and dissolve before reaching the floor.
+6. Thinning: the same section weakening as the caster's concentration drains, going from solid to gappy and see-through, flickering at the edges.
+
+Paint with restraint: flat, readable shapes, few of them, clean edges against the black. No text, no labels, no numbers, no UI, no arrows.

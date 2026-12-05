@@ -34,8 +34,51 @@ const SEAM_IN = 0.14, RISE = 0.32, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, C
 const HOLD_GAP = 0.28;
 
 interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean }
-interface Hit { tick: number; last: number; k: number; born: number; x: number; y: number; h: number; amp: number; turned: boolean }
+interface Hit { tick: number; last: number; k: number; owner: number; born: number; x: number; y: number; h: number; amp: number; turned: boolean }
 interface End { tick: number; seg: Seg; broke: boolean; hpK: number }
+/**
+ * A segment's place in its barrier, so the barrier draws as one surface: `gid` the barrier's index this frame (hits and
+ * cracks reach every segment with it), `u0` its start along the whole chain, `len` the chain's length, one `seed` for
+ * the chain, and at each end the normal it shares with its neighbour (`nA`, `nB`), so a flexed joint doesn't split.
+ */
+interface Lay { gid: number; u0: number; len: number; seed: number; nAx: number; nAy: number; nBx: number; nBy: number }
+const groupKey = (owner: number, born: number) => `${owner}:${born}`;
+const near = (x0: number, y0: number, x1: number, y1: number) => Math.abs(x0 - x1) + Math.abs(y0 - y1) < 0.05;
+
+/** Lay the segments out as chains, one per cast (owner, born); `groups` gets each cast's gid. */
+function layout(segs: Seg[], groups: Map<string, number>): Map<Seg, Lay> {
+  const out = new Map<Seg, Lay>(), byGroup = new Map<string, Seg[]>();
+  for (const s of segs) {
+    const key = groupKey(s.owner, s.born);
+    if (!byGroup.has(key)) { byGroup.set(key, []); groups.set(key, groups.size); }
+    byGroup.get(key)!.push(s);
+  }
+  const normal = (s: Seg): [number, number] => { const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3; return [-dy / L, dx / L]; };
+  const avg = (a: [number, number], b: [number, number]): [number, number] => { const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); return l > 1e-3 ? [x / l, y / l] : a; };
+  for (const [key, list] of byGroup) {
+    const gid = groups.get(key)!, seed = hash(list[0].born, list[0].owner, 11);
+    const left = new Set(list), order: Seg[] = [];
+    while (left.size) {
+      // start a run where nothing joins its A end, or anywhere if it's a closed ring
+      let cur: Seg | undefined = [...left].find((s) => !list.some((o) => o !== s && near(o.bx, o.by, s.ax, s.ay))) ?? [...left][0];
+      while (cur) {
+        left.delete(cur); order.push(cur);
+        const c: Seg = cur;
+        cur = [...left].find((o) => near(o.ax, o.ay, c.bx, c.by));
+      }
+    }
+    let u = 0;
+    const starts: number[] = [];
+    for (const s of order) { starts.push(u); u += Math.hypot(s.bx - s.ax, s.by - s.ay); }
+    order.forEach((s, i) => {
+      const n = normal(s);
+      const prev = list.find((o) => o !== s && near(o.bx, o.by, s.ax, s.ay)), next = list.find((o) => o !== s && near(o.ax, o.ay, s.bx, s.by));
+      const nA = prev ? avg(normal(prev), n) : n, nB = next ? avg(n, normal(next)) : n;
+      out.set(s, { gid, u0: starts[i], len: u, seed, nAx: nA[0], nAy: nA[1], nBx: nB[0], nBy: nB[1] });
+    });
+  }
+  return out;
+}
 
 /**
  * How firmly a field is held: its caster's concentration (the Shield pool) above the reserve, 0..1. A field has no hp of
@@ -308,9 +351,8 @@ export class ForceFields {
       out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true });
     }
     // a chain's inner joins aren't edges: an end shared with another segment of the same cast
-    const near = (x0: number, y0: number, x1: number, y1: number) => Math.abs(x0 - x1) + Math.abs(y0 - y1) < 0.05;
     for (const s of out) for (const o of out) {
-      if (o === s || o.born !== s.born) continue;
+      if (o === s || o.born !== s.born || o.owner !== s.owner) continue;
       if (near(s.ax, s.ay, o.ax, o.ay) || near(s.ax, s.ay, o.bx, o.by)) s.endA = false;
       if (near(s.bx, s.by, o.ax, o.ay) || near(s.bx, s.by, o.bx, o.by)) s.endB = false;
     }
@@ -323,13 +365,13 @@ export class ForceFields {
       if (e.kind !== 'note' || e.ev !== EV.wallHit) continue;
       const k = e.who;
       if (k < 0 || k >= MAX_WALLS || !(this.prev.has(k) || wl.type[k] === WALL.barrier)) continue;
-      const born = wl.born[k], ex = e.x ?? 0, ey = e.y ?? 0, amt = e.amount ?? 0;
+      const born = wl.born[k], owner = wl.owner[k], ex = e.x ?? 0, ey = e.y ?? 0, amt = e.amount ?? 0;
       if (this.hits.some((h) => h.last === e.tick && h.k === k && Math.abs(h.x - ex) < 1e-6 && Math.abs(h.y - ey) < 1e-6)) continue;
       // a beam or spray holding on the same spot: keep one record glowing, a new ring now and then
-      const held = this.hits.find((h) => h.k === k && h.born === born && e.tick - h.last <= 3 && Math.hypot(h.x - ex, h.y - ey) < 0.6);
+      const held = this.hits.find((h) => h.owner === owner && h.born === born && e.tick - h.last <= 3 && Math.hypot(h.x - ex, h.y - ey) < 0.6);
       if (held && (e.tick - held.tick) * SEC < HOLD_GAP) { held.last = e.tick; held.x = ex; held.y = ey; continue; }
       const amp = Math.min(1.4, 0.45 + Math.sqrt(Math.max(0, amt)) * 0.12);
-      this.hits.push({ tick: e.tick, last: e.tick, k, born, x: ex, y: ey, h: 0.95 + hash(e.tick, k, 7) * 0.5, amp: held ? amp * 0.6 : amp, turned: e.src === 1 });
+      this.hits.push({ tick: e.tick, last: e.tick, k, owner, born, x: ex, y: ey, h: 0.95 + hash(e.tick, k, 7) * 0.5, amp: held ? amp * 0.6 : amp, turned: e.src === 1 });
     }
     // what went since the last step: broken (the sim's burst at its middle) or let go
     const now = new Map<number, { seg: Seg; hpK: number }>();
@@ -361,21 +403,25 @@ export class ForceFields {
 
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
-    const wl = w.walls, segs = this.segments(w);
+    const segs = this.segments(w);
     const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
+    const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
     const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number) => {
-      const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, seed = hash(s.born, s.k);
+      const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, ly = lays.get(s)!, seed = ly.seed;
+      // the normal at f: shared with the neighbour at a joint, its own between
+      const nAt = (f: number): [number, number] => (f <= 0 ? [ly.nAx, ly.nAy] : f >= 1 ? [ly.nBx, ly.nBy] : [nx, ny]);
       const cols = Math.max(2, Math.ceil(L / 0.25)), rows = 8;
       if (live > 0 && rise > 0) {
         for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
           const quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
           for (const [ci, rj] of quad) {
             const f = ci / cols, v = rj / rows, x = s.ax + dx * f, y = s.ay + dy * f, g = heightAt(x, y);
-            P.push(x, g + v * FIELD_H, y); N.push(nx, 0, ny);
-            W.push(hpK, rise, live, s.k);
+            const n = nAt(f);
+            P.push(x, g + v * FIELD_H, y); N.push(n[0], 0, n[1]);
+            W.push(hpK, rise, live, ly.gid);
             const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
-            UV.push(s.ax * 0.7 + s.ay * 0.3 + f * L, v, toEnd, seed);
+            UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
           }
         }
       }
@@ -385,8 +431,10 @@ export class ForceFields {
           const f0 = i / n, f1 = (i + 1) / n;
           const c = [[f0, -1], [f1, -1], [f1, 1], [f0, -1], [f1, 1], [f0, 1]];
           for (const [f, side] of c) {
-            const x = s.ax + dx * f + nx * wd * side, y = s.ay + dy * f + ny * wd * side;
-            SP.push(x, heightAt(x, y) + 0.02, y); SW.push(seam, seamLive, 0, 0); SUV.push(f * L, side, L, seed);
+            // mitred at a joint (the shared normal, stretched to keep the band's width), so neighbours meet edge to edge
+            const n = nAt(f), m = wd * side / Math.max(0.5, n[0] * nx + n[1] * ny);
+            const x = s.ax + dx * f + n[0] * m, y = s.ay + dy * f + n[1] * m;
+            SP.push(x, heightAt(x, y) + 0.02, y); SW.push(seam, seamLive, 0, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
           }
         }
       }
@@ -425,22 +473,21 @@ export class ForceFields {
       }
     }
     // the hits drawn now: the newest on walls still standing (or ending)
-    const standing = new Set(segs.map((s) => s.k)), ending = new Set(this.ends.map((e) => e.seg.k));
-    const shown = this.hits.filter((h) => (standing.has(h.k) || ending.has(h.k)) && t - h.tick * SEC >= 0).sort((a, b) => b.last - a.last);
+    const shown = this.hits.filter((h) => groups.has(groupKey(h.owner, h.born)) && t - h.tick * SEC >= 0).sort((a, b) => b.last - a.last);
     let nh = 0;
     for (const h of shown) {
       if (t - h.last * SEC > 1.3 || nh >= MAX_HITS) continue;
       const g = heightAt(h.x, h.y);
       this.U.uHitA.value[nh].set(h.x, g + h.h, h.y, h.tick * SEC);
-      this.U.uHitB.value[nh].set(h.amp, h.last * SEC, h.turned ? 1 : 0, h.k);
+      this.U.uHitB.value[nh].set(h.amp, h.last * SEC, h.turned ? 1 : 0, groups.get(groupKey(h.owner, h.born))!);
       if (lights && t - h.tick * SEC < 0.2) lights.add(h.x, g + h.h, h.y, 0xffd890, 1.4 * h.amp, 3);
       nh++;
     }
     // scars for the cracks: every hit this wall took, newest first
     let ns = 0;
     for (const h of shown) {
-      if (ns >= MAX_SCARS || !(standing.has(h.k) || ending.has(h.k)) || h.born !== wl.born[h.k]) continue;
-      this.U.uScar.value[ns++].set(h.x, heightAt(h.x, h.y) + h.h, h.y, h.k);
+      if (ns >= MAX_SCARS) break;
+      this.U.uScar.value[ns++].set(h.x, heightAt(h.x, h.y) + h.h, h.y, groups.get(groupKey(h.owner, h.born))!);
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
     this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.draw(P.length / 3);

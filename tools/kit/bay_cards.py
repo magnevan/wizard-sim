@@ -78,6 +78,7 @@ for name, (pic, high, hole) in CARDS.items():
     card = card.resize((w, high), Image.LANCZOS)
     c = np.asarray(card, float)
     if TONE is None: TONE = stone(c)
+    elif name == 'telescope': pass                         # brass, not stone: kept as painted
     else:
         c[..., :3] = (c[..., :3] * (TONE / stone(c))).clip(0, 255)
         # even out the stone's broad blotches (a window picture is painted more weathered than the plain wall), keeping its joints and mouldings
@@ -86,7 +87,7 @@ for name, (pic, high, hole) in CARDS.items():
         gain = np.where(ndimage.gaussian_filter(m, 45) > 0.25, (TONE.mean() / np.maximum(broad, 1)).clip(0.85, 1.2), 1.0)
         c[..., :3] = (rgb * (1 + (gain - 1)[..., None] * m[..., None])).clip(0, 255)
         card = Image.fromarray(c.astype('uint8'), card.mode)
-    card = rich(card)
+    if name != 'telescope': card = rich(card)
     card.save(os.path.join(OUT, f'bay-{name}.png'))
     if name in GLOW:                                       # the glass: dark and nearly hueless; the lead between the panes stays unlit
         c = np.asarray(card.convert('RGB'), float)

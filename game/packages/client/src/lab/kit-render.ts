@@ -903,13 +903,16 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
     }
     if (it.v === 'observatory' && carded()) {              // a glazed room on a stone ring under a slate cap: brass posts, clear panes
       const R = 2.3, base = yOf(0.9), glassH = yOf(2.4), y0 = y - yOf(0.6);
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.15, R + 0.15, base, 8), STONE_MAT); ring.position.set(it.x, y0 + base / 2, it.y); ring.rotation.y = Math.PI / 8; ring.castShadow = true; g.add(ring);
+      const ringGeo = new THREE.CylinderGeometry(R + 0.15, R + 0.15, base, 8), ruv = ringGeo.attributes.uv;
+      for (let k = 0; k < ruv.count; k++) ruv.setXY(k, ruv.getX(k) * (2 * Math.PI * R) / HONEY_U, ruv.getY(k) * base / HONEY_U);   // the stone's courses at the walls' scale
+      const ring = new THREE.Mesh(ringGeo, STONE_MAT); ring.position.set(it.x, y0 + base / 2, it.y); ring.rotation.y = Math.PI / 8; ring.castShadow = true; g.add(ring);
+      const lip = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.28, R + 0.28, 0.14, 8), PLINTH_MAT); lip.position.set(it.x, y0 + base, it.y); lip.rotation.y = Math.PI / 8; g.add(lip);
       const pane = new THREE.Mesh(new THREE.CylinderGeometry(R, R, glassH, 8, 1, true), OBS_GLASS); pane.position.set(it.x, y0 + base + glassH / 2, it.y); pane.rotation.y = Math.PI / 8; g.add(pane);
       for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4, p = new THREE.Mesh(new THREE.BoxGeometry(0.12, glassH, 0.12), BRASS_MAT); p.position.set(it.x + Math.sin(a) * R, y0 + base + glassH / 2, it.y + Math.cos(a) * R); p.rotation.y = a; p.castShadow = true; g.add(p); }
       for (const yy of [y0 + base + 0.05, y0 + base + glassH - 0.05]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.06, R + 0.06, 0.12, 8, 1, true), CREST_MAT); r.position.set(it.x, yy, it.y); r.rotation.y = Math.PI / 8; g.add(r); }
       const floor = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.05, 8), TUNNEL_MAT); floor.position.set(it.x, y0 + base + 0.03, it.y); floor.rotation.y = Math.PI / 8; g.add(floor);
       const scope = cardMat('telescope');                  // the telescope inside: two crossed painted cards, so it shows from any side
-      if (scope) for (const ry of [0, Math.PI / 2]) { const s = new THREE.Mesh(CARD_GEO, scope); s.position.set(it.x, y0 + base + glassH * 0.45, it.y); s.rotation.y = ry + Math.PI / 4; s.scale.set(R * 1.3, glassH * 0.85, 1); g.add(s); }
+      if (scope) for (const ry of [0, Math.PI / 2]) { const s = new THREE.Mesh(CARD_GEO, scope); s.position.set(it.x, y0 + base + glassH * 0.45, it.y); s.rotation.y = ry + Math.PI / 4; s.scale.set(glassH * 0.8, glassH * 0.8, 1); g.add(s); }
       const cap = new THREE.Mesh(new THREE.ConeGeometry(R + 0.55, yOf(1.5), 8), buildingTex('slate', ROOF_MAT)); cap.position.set(it.x, y0 + base + glassH + yOf(0.75), it.y); cap.rotation.y = Math.PI / 8; cap.castShadow = true; g.add(cap);
       const fin = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.9, 8), BRASS_MAT), ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), BRASS_MAT), ty = y0 + base + glassH + yOf(1.5);
       ball.position.set(it.x, ty + 0.1, it.y); fin.position.set(it.x, ty + 0.65, it.y); g.add(ball, fin);
@@ -951,7 +954,12 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
     if (big) { const [px, pz] = along(w * 0.6, d + 0.1); put(ROOF_MAT, cx, cz, y + yOf(up + 0.3), y + yOf(up + 0.9), px, pz); }
     put(MAT.dark, it.x + ox * 0.02, it.y + oz * 0.02, y + yOf(0.5), y + yOf(up - 0.3), wx, wz);
   } else if (kind === 'chimney' && ART.chimney) {
-    const o = ART.chimney.clone(); o.position.set(it.x, y - yOf(1.2), it.y); g.add(o);
+    const o = ART.chimney.clone();
+    if (carded()) {                                        // a broad stone stack with a cap course, the made pots standing on it
+      put(STONE_MAT, it.x, it.y, y - yOf(1.5), y + yOf(1.6), 1.9, 1.5); put(PLINTH_MAT, it.x, it.y, y + yOf(1.6), y + yOf(1.8), 2.15, 1.75);
+      o.scale.setScalar(1.25); o.position.set(it.x, y + yOf(0.4), it.y);
+    } else o.position.set(it.x, y - yOf(1.2), it.y);
+    g.add(o);
   } else if (kind === 'chimney') {
     put(GABLE_MAT, it.x, it.y, y - yOf(1.2), y + yOf(2.2), 1.0, 1.0);
     put(MAT.coping, it.x, it.y, y + yOf(2.2), y + yOf(2.5), 1.25, 1.25);

@@ -81,6 +81,7 @@ function status(r) {
   }
   if (cast === 'conjure') {
     if (form === 'arcane') return ['kept', 'the element’s own burst with Arcane’s glyph arc (arcane-nova.ts), combo-23'];
+    if (form === 'lightning') return ['built', 'the Flame or Frost arc’s look (whichever it carries) on the fork’s own bolts and their chain hops, as the discharges (lightning.ts), draft 2026-12-05'];
     return ['leader', `${name(form)}’s own burst; the extras show only on what it hits (a burst keeps its leader’s look: ring-shape.ts burstLead, 2026-12-05). How the extras should show is open`];
   }
   return ['check', ''];

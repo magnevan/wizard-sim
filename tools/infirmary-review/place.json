@@ -575,6 +575,166 @@
    "closed": "plan H, with more open ground (built)",
    "choices": [],
    "area": "layout"
+  },
+  {
+   "id": "pn-nurse",
+   "title": "The field nurse: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-nurse",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-nurse-a.jpg",
+     "cap": "a: bandage roll in the waistband, satchel in front"
+    },
+    {
+     "src": "img/pn-nurse-b.jpg",
+     "cap": "b: sleeves rolled higher, bandage roll at the hip"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. Her arms are dead level, the cleanest start for the rig; a's right arm drops a little and the apron is smudged.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ]
+  },
+  {
+   "id": "pn-wounded",
+   "title": "The wounded soldier (the six on the cots): which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-wounded",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-wounded-a.jpg",
+     "cap": "a: tired, head and arm bandaged"
+    },
+    {
+     "src": "img/pn-wounded-b.jpg",
+     "cap": "b: in pain, a bruise on the cheek"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. The pained face and the bruise read as hurt from the high camera; a just looks tired.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ]
+  },
+  {
+   "id": "pn-patient",
+   "title": "The tended patient (resting on the other cots): which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-patient",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-patient-a.jpg",
+     "cap": "a: braid over the shoulder, half-smile"
+    },
+    {
+     "src": "img/pn-patient-b.jpg",
+     "cap": "b: the same, more upright"
+    }
+   ],
+   "rec": "My pick: <b>a</b>. The relaxed half-smile says already tended; the two are near twins.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ]
+  },
+  {
+   "id": "pn-guard",
+   "title": "The guard at the road out: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-guard",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-guard-a.jpg",
+     "cap": "a"
+    },
+    {
+     "src": "img/pn-guard-b.jpg",
+     "cap": "b"
+    }
+   ],
+   "rec": "My pick: <b>a</b>. A hair crisper in the mail and the moustache; a coin toss.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ]
+  },
+  {
+   "id": "pn-groundskeeper",
+   "title": "The groundskeeper: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-groundskeeper",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-groundskeeper-a.jpg",
+     "cap": "a: a gold hat band with a sprig"
+    },
+    {
+     "src": "img/pn-groundskeeper-b.jpg",
+     "cap": "b: a navy band with the academy star"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. The gold star on the hat band ties him to the academy like everyone else.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ]
   }
  ],
  "pieces": [
@@ -1519,9 +1679,146 @@
      ]
     }
    ]
+  },
+  {
+   "id": "npc-nurse",
+   "name": "The field nurse",
+   "area": "people",
+   "status": "picture, your pick",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-nurse-a.jpg",
+       "cap": "a: bandage roll in the waistband, satchel in front"
+      },
+      {
+       "src": "img/pn-nurse-b.jpg",
+       "cap": "b: sleeves rolled higher, bandage roll at the hip"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/nurse-a.png</code>, <code>-b.png</code>; prompt <code>prompts/nurse.txt</code> with <code>_style.txt</code>."
+    }
+   ]
+  },
+  {
+   "id": "npc-wounded",
+   "name": "The wounded soldier (the six on the cots)",
+   "area": "people",
+   "status": "picture, your pick",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-wounded-a.jpg",
+       "cap": "a: tired, head and arm bandaged"
+      },
+      {
+       "src": "img/pn-wounded-b.jpg",
+       "cap": "b: in pain, a bruise on the cheek"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/wounded-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded.txt</code> with <code>_style.txt</code>."
+    }
+   ]
+  },
+  {
+   "id": "npc-patient",
+   "name": "The tended patient (resting on the other cots)",
+   "area": "people",
+   "status": "picture, your pick",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-patient-a.jpg",
+       "cap": "a: braid over the shoulder, half-smile"
+      },
+      {
+       "src": "img/pn-patient-b.jpg",
+       "cap": "b: the same, more upright"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/patient-a.png</code>, <code>-b.png</code>; prompt <code>prompts/patient.txt</code> with <code>_style.txt</code>."
+    }
+   ]
+  },
+  {
+   "id": "npc-guard",
+   "name": "The guard at the road out",
+   "area": "people",
+   "status": "picture, your pick",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-guard-a.jpg",
+       "cap": "a"
+      },
+      {
+       "src": "img/pn-guard-b.jpg",
+       "cap": "b"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/guard-a.png</code>, <code>-b.png</code>; prompt <code>prompts/guard.txt</code> with <code>_style.txt</code>."
+    }
+   ]
+  },
+  {
+   "id": "npc-groundskeeper",
+   "name": "The groundskeeper",
+   "area": "people",
+   "status": "picture, your pick",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-groundskeeper-a.jpg",
+       "cap": "a: a gold hat band with a sprig"
+      },
+      {
+       "src": "img/pn-groundskeeper-b.jpg",
+       "cap": "b: a navy band with the academy star"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/groundskeeper-a.png</code>, <code>-b.png</code>; prompt <code>prompts/groundskeeper.txt</code> with <code>_style.txt</code>."
+    }
+   ]
   }
  ],
  "areas": [
+  {
+   "id": "people",
+   "label": "People",
+   "subs": [
+    {
+     "id": "cast",
+     "label": "The cast, round 1",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "Five characters for the infirmary",
+       "file": "rounds/people-cast.html"
+      }
+     ]
+    }
+   ]
+  },
   {
    "id": "layout",
    "label": "Layout",
@@ -1741,6 +2038,11 @@
    "at": "2026-11-29",
    "title": "Round 17: the first playable loop",
    "html": "<p>Cut the vines off the well and its lines with the blade; the thorns bite; the well's last cut brings Life to everyone and the party carries it on; the lines relight outward. Sim <code>infirmary.ts</code>, client <code>view3d/infirmary.ts</code>, prompts <code>infirmary-text.ts</code>. Asked in rv-6.</p><figure><img src=\"img/play-well-states.jpg\" alt=\"The three states\"><figcaption>Arriving, the well free, all lit</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 18: the cast, pictures",
+   "html": "<p>Five characters drawn by Codex as Meshy model references, two takes each: the field nurse, the wounded soldier, the tended patient, the guard, the groundskeeper. Your pick per character (<code>pn-*</code>), then Meshy.</p><figure><img src=\"img/pn-cast-sheet.jpg\" alt=\"All ten takes\"><figcaption>All ten takes</figcaption></figure>"
   }
  ],
  "board": {
@@ -1938,6 +2240,28 @@
      "dressing": [
       "done",
       "lamps on the far side"
+     ],
+     "beauty": [
+      "later"
+     ]
+    }
+   },
+   {
+    "id": "people",
+    "name": "The people",
+    "sub": "nurses, wounded, guard, groundskeeper",
+    "cells": {
+     "pieces": [
+      "review",
+      "five picks",
+      "#people-cast"
+     ],
+     "surfaces": [
+      "na"
+     ],
+     "dressing": [
+      "later",
+      "placed on markers"
      ],
      "beauty": [
       "later"

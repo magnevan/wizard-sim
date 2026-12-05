@@ -1,0 +1,11 @@
+Generate one image with your image generation tool, then save it as glyph-cold-rays.png in the current directory. Reply with just the file name.
+
+The attached image is concept art for a spell in our stylised 3D wizard game: a frost magic circle on the floor round a wizard, seen from a steep camera. We are rebuilding that circle in the game as SEPARATE LAYERS that move independently and are stacked with transparency. This image is ONE of those layers.
+
+Paint it as a GAME TEXTURE:
+- Seen exactly from straight above (orthographic, no perspective), centred in the square image.
+- The circle's outer rim sits at 94% of the image width (a small black margin all round), so every layer of the set lines up.
+- PURE BLACK background (#000000). Only this layer's own content glows; everything else is black. No floor, no wizard, no other layer's content.
+- Square image, 1024 by 1024. No text, letters or numbers.
+
+THIS LAYER: only a six-armed snowflake from the centre, and nothing else: six straight arms of ice from the exact centre to the rim (at 0, 60, 120 degrees and so on), each arm branching into fern-like side branches of frost like a real snowflake, a bright white star at the centre. White cores, cyan-blue glow. NO rings, NO symbols, NO fill.

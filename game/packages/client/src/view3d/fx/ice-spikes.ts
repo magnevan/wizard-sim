@@ -27,36 +27,60 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { caltropCount } from './caltrops-extra';
+import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, stretchOf, type RingRec } from './ring-shape';
+import { RING, RingTracker, burstLead, novaOrQuake, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
+import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 
 /** Plain Ice's ring (any Ice-led nova that doesn't heal). */
 export const isIceNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.ice && !s.heal;
-/** Plain Ice's burst. */
-export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.ice;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.ice && !s.heal;
+/** Ice's burst, whatever extras it holds: a burst keeps its leader's look (ring-shape.ts burstLead). */
+export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.ice;
 /** Ice's Place (Caltrops): its cast's ring stand-in steps aside; the field itself follows the sim's caltrops zones. */
 export const isIcePatch = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'patch' && (s.look || s.form) === EL.ice;
-/** Impale: a self cast of Ice alone. */
-export const isImpale = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'self' && s.counts[EL.ice - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.ice - 1);
+/** Impale: a self cast with Ice in it (self-mix.ts). */
+export const isImpale = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.ice);
 
 /**
  * Timing (s) and layout (u). front: the ring's front reaches the radius in `front` × stretchOf(R) (the burst's in
  * `burstFront` × reach / 2.5); grow: a spike shoots up; hold + spread × f: it stands (f its distance out, 0..1); shatter:
  * it breaks; melt: the frost turns damp, then dries.
  */
-const Q = { front: 0.3, burstFront: 0.2, grow: 0.07, hold: 0.5, spread: 0.32, shatter: 0.16, frostHold: 0.5, melt: 1.6, r0: 0.75, row: 0.42, ringRow: 0.85 };
+const Q = { front: 0.3, burstFront: 0.2, geyserFront: 0.12, grow: 0.07, hold: 0.5, spread: 0.32, shatter: 0.16, frostHold: 0.5, melt: 1.6, r0: 0.75, row: 0.42, ringRow: 0.85 };
 const lifeOf = (): number => Q.hold + Q.spread + Q.shatter + Q.frostHold + Q.melt + 0.3;
 /** Caltrops (C) and Impale (I): C's field spreads out in `front` s and its spikes melt away over `melt` s at the zone's
  * end; I's crown stabs up in `front` s, stands `hold` s and shatters like the ring's. */
 const C = { front: 0.3, melt: 0.7, cell: 0.34 }, I = { front: 0.08, hold: 0.4, r: 0.95 };
+/** A Stone burst carrying Ice: the smallest of the rings bursting out of its line (stonePops). */
+const ICE_POP_R = 1.2;
 /** The time a front with ease RING.ease reaching the edge in T s takes to reach f of the way out. */
 const eruptAt = (f: number, T: number): number => T * (1 - Math.pow(1 - Math.min(1, Math.max(0, f)), 1 / RING.ease));
 const breakAt = (f: number): number => Q.hold + Q.spread * f;
+/** Seconds after the cast that the spikes at d u out stand up through a body there: the ring of radius R, or the burst
+ * reaching R. The sim hits the whole area on the cast; what a hit carries is drawn when the spikes get there. */
+export const iceSpikeArrival = (d: number, R: number, burst: boolean): number => {
+  const r0 = burst ? 0.55 : Q.r0, T = burst ? Q.burstFront * Math.max(0.8, R / 2.5) : Q.front * stretchOf(R);
+  return eruptAt(Math.max(0, (d - r0) / Math.max(0.1, R - r0)), T) + Q.grow;
+};
+/** How long after caster `who`'s Ice ring or burst on event tick `tick` its spikes reach (x, y); 0 for none. */
+export function iceHitWait(w: World, who: number, x: number, y: number, tick: number): number {
+  for (const e of w.events) {
+    if (e.who !== who || e.tick !== tick) continue;
+    const ring = e.kind === 'burst' && e.look === EL.ice, burst = e.kind === 'move' && isIceBurst(e);
+    if (ring || burst) return iceSpikeArrival(Math.hypot(x - e.x, y - e.y), e.amount ?? 0, burst);
+  }
+  return 0;
+}
+/** The same for a chain hop off a body an Ice ring or burst struck (its `pop` names the caster); 0 for any other zap. */
+export function iceZapWait(w: World, e: { who: number; x: number; y: number; tick: number }): number {
+  const pop = w.events.find((p) => p.kind === 'move' && p.text === 'pop' && p.src === e.who && p.tick === e.tick);
+  return pop ? iceHitWait(w, pop.who, e.x, e.y, e.tick) : 0;
+}
 /** A spike's height (u) at f of the way out: the ring's tallest by the caster, the burst's at the far end. */
 const heightAt = (f: number, burst: boolean): number => burst ? 0.5 + 1.0 * f : 1.7 - 0.95 * Math.pow(f, 0.8);   // the ring's edge about 0.75 u: smaller ones don't read as able to hurt
 
@@ -157,21 +181,21 @@ export function iceMaterial(): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, KS.u);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', 'varying vec3 vObj; varying float vSeed;\nvoid main() {')
+      .replace('void main() {', 'attribute float aTint;\nvarying vec3 vObj; varying float vSeed; varying float vTint;\nvoid main() {')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-  vObj = position;
+  vObj = position; vTint = aTint;
   #ifdef USE_INSTANCING
   vSeed = fract(dot(instanceMatrix[3].xz, vec2(0.7548, 0.5698)) * 13.17);
   #else
   vSeed = 0.5;
   #endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', `${KS.glsl}\nvarying vec3 vObj; varying float vSeed;\nvoid main() {`)
+      .replace('void main() {', `${KS.glsl}\nvarying vec3 vObj; varying float vSeed; varying float vTint;\nvoid main() {`)
       .replace('#include <opaque_fragment>', /* glsl */ `
   float facing = abs(dot(normalize(normal), normalize(vViewPosition)));
   float fres = pow(1.0 - facing, 2.0);
   if (uKLook < 0.5) {
-    outgoingLight = outgoingLight * 0.85 + diffuseColor.rgb * vec3(0.08, 0.18, 0.22) + vec3(0.85, 0.97, 1.0) * fres * 0.5 * uKRim;
+    outgoingLight = outgoingLight * 0.85 + diffuseColor.rgb * mix(vec3(0.08, 0.18, 0.22), vec3(0.2, 0.06, 0.24), vTint) + mix(vec3(0.85, 0.97, 1.0), vec3(0.95, 0.8, 1.0), vTint) * fres * 0.5 * uKRim;
     diffuseColor.a = 1.0;
   } else {
     float y = clamp(vObj.y, 0.0, 1.0);
@@ -187,16 +211,17 @@ export function iceMaterial(): THREE.MeshStandardMaterial {
     float frost = (1.0 - smoothstep(0.0, 0.2 * uKFrostBase, y - 0.04 + 0.1 * (grain - 0.5))) * step(0.01, uKFrostBase);
     float shade = dot(outgoingLight, vec3(0.333)), tone = 0.75 + 0.5 * dot(vColor.rgb, vec3(0.333));
     // a deep saturated teal body (pale ice washed out to white straw on the sand), white kept for edges and glints
-    vec3 col = vec3(0.06, 0.36, 0.52) * (0.55 + 0.8 * shade) * tone;
-    col += vec3(0.6, 0.88, 1.0) * (fres * 0.45 * uKRim + cr * 0.45);
-    col = mix(col, vec3(0.72, 0.88, 0.97) * (0.7 + 0.4 * shade), frost * 0.85);
+    // vTint (0..1, per instance; geometry without aTint reads 0): Arcane's violet through the body, its rim and frost
+    vec3 col = mix(vec3(0.06, 0.36, 0.52), vec3(0.34, 0.1, 0.5), vTint) * (0.55 + 0.8 * shade) * tone;
+    col += mix(vec3(0.6, 0.88, 1.0), vec3(0.92, 0.66, 1.0), vTint) * (fres * 0.45 * uKRim + cr * 0.45);
+    col = mix(col, mix(vec3(0.72, 0.88, 0.97), vec3(0.88, 0.76, 0.98), vTint) * (0.7 + 0.4 * shade), frost * 0.85);
     col += vec3(1.0) * pow(clamp(shade - 0.6, 0.0, 1.0), 2.0) * 1.5;
     diffuseColor.a = mix(1.0 - 0.6 * uKClarity, 1.0, clamp(max(max(fres * 0.9, frost), cr * 0.5), 0.0, 1.0));
     outgoingLight = col;
   }
   #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'ice-spike-2';
+  m.customProgramCacheKey = () => 'ice-spike-3';
   return m;
 }
 
@@ -228,7 +253,9 @@ type Kind = 'ring' | 'burst' | 'caltrops' | 'impale';
  * A cast's record. end: the age (s) its spikes are all gone and the frost starts to melt (a caltrops zone's moves with the
  * zone, read each step); a caltrops spike's tB is its offset from end. zone: the caltrops zone it follows.
  */
-interface Rec { kind: Kind; rec: RingRec; face: number; half: number; T: number; spikes: Spike[] | null; density: number; ver: number; end: number; zone?: string }
+interface Rec { kind: Kind; rec: RingRec; face: number; half: number; T: number; spikes: Spike[] | null; density: number; ver: number; end: number; zone?: string;
+  /** Arcane's violet on the shards (0..1): caltrops carrying Arcane. */
+  tint?: number }
 const recLife = (r: Rec): number => r.end + Q.frostHold + Q.melt + 0.3;
 const ENDS: Record<'ring' | 'burst' | 'impale', number> = { ring: Q.hold + Q.spread + Q.shatter + 0.1, burst: Q.hold + Q.spread + Q.shatter + 0.1, impale: I.hold + Q.shatter + 0.15 };
 
@@ -560,6 +587,7 @@ export class IceSpikesFx {
   readonly haze = new THREE.Group();
   private readonly rings = new RingTracker(isIceNova, lifeOf);
   private bursts: Rec[] = [];
+  private readonly geysers = new GeyserWatch();
   /** Layouts kept per ring (by tick and caster), so they're built once. */
   private ringRecs = new Map<string, Rec>();
   /** Caltrops fields, by their zone. */
@@ -569,6 +597,8 @@ export class IceSpikesFx {
   private shards: THREE.InstancedMesh[] = [];
   private bent: THREE.InstancedMesh[] = [];
   private slabs: THREE.InstancedMesh[] = [];
+  /** The shards' per-instance tint (their refraction twins share the geometry and ignore it). */
+  private tints: THREE.InstancedBufferAttribute[] = [];
   private ver = 0;
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion();
   private p = new THREE.Vector3(); private s = new THREE.Vector3(); private ax = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
@@ -580,6 +610,8 @@ export class IceSpikesFx {
     for (let v = 0; v < VARIANTS; v++) {
       const st = new THREE.InstancedMesh(stakeGeometry(907 + v * 311), mat, CAP);
       const sg = shardGeometry(1291 + v * 577), sh = new THREE.InstancedMesh(sg, mat, CAP), bn = new THREE.InstancedMesh(sg, bend, CAP);
+      const tint = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
+      sg.setAttribute('aTint', tint); this.tints.push(tint);
       for (const im of [st, sh]) { im.castShadow = true; im.frustumCulled = false; im.count = 0; im.name = 'ice.spikes'; this.meshes.add(im); }
       bn.frustumCulled = false; bn.count = 0; bn.name = 'ice.refract'; this.haze.add(bn);
       this.stakes.push(st); this.shards.push(sh); this.bent.push(bn);
@@ -601,8 +633,19 @@ export class IceSpikesFx {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (who: number, kind: Kind) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.kind === kind);
+    // an Ice geyser going off: the ring's spikes bursting up out of the ground where it was placed, quicker than a cast
+    // ring's, as the whole patch erupts at once (geyser.ts)
+    for (const g of this.geysers.afterStep(w)) {
+      if (g.extra !== EL.ice || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
+      this.bursts.push({ kind: 'ring', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, T: Q.geyserFront, spikes: null, density: 1, ver: 0, end: ENDS.ring });
+    }
     for (const e of w.events) {
       if (e.who < 0 || e.who >= MAX_SEATS) continue;
+      // a Stone burst carrying Ice: small rings of Ice's spikes bursting up out of the line as Earth's spines reach them,
+      // quick as a geyser's (a ring smaller than ICE_POP_R would be one tight clump)
+      if (e.kind === 'move' && stoneExtra(e) === EL.ice && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+        for (const p of stonePops(e)) this.bursts.push({ kind: 'ring', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: Math.max(p.r, ICE_POP_R), seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, T: Q.geyserFront, spikes: null, density: 1, ver: 0, end: ENDS.ring });
+      }
       if (e.kind === 'move' && isIceBurst(e) && !has(e.who, 'burst')) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), r = e.amount ?? 2.5;
         this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, T: Q.burstFront * Math.max(0.8, r / 2.5), spikes: null, density: 1, ver: 0, end: ENDS.burst });
@@ -621,8 +664,9 @@ export class IceSpikesFx {
       const key = `${k}:${z.x[k].toFixed(2)}:${z.y[k].toFixed(2)}`;
       seen.add(key);
       const r = this.fields.get(key);
-      if (r) { r.end = (tick - r.rec.tick + z.life[k]) / 60 - C.melt; continue; }
-      this.fields.set(key, { kind: 'caltrops', rec: { tick, who: z.owner[k], x: z.x[k], y: z.y[k], r: z.r[k], seed: (tick * 13 + k * 7) % 9973, path: [] }, face: 0, half: Math.PI, T: C.front, spikes: null, density: 1, ver: 0, end: z.life[k] / 60 - C.melt, zone: key });
+      const nA = caltropCount(w, k, EL.arcane), tint = nA ? Math.min(0.8, 0.5 + 0.1 * nA) : 0;
+      if (r) { r.end = (tick - r.rec.tick + z.life[k]) / 60 - C.melt; r.tint = tint; continue; }
+      this.fields.set(key, { tint,  kind: 'caltrops', rec: { tick, who: z.owner[k], x: z.x[k], y: z.y[k], r: z.r[k], seed: (tick * 13 + k * 7) % 9973, path: [] }, face: 0, half: Math.PI, T: C.front, spikes: null, density: 1, ver: 0, end: z.life[k] / 60 - C.melt, zone: key });
     }
     for (const [key, r] of this.fields) {
       const a = (tick - r.rec.tick) / 60;
@@ -632,7 +676,7 @@ export class IceSpikesFx {
   }
 
   rewind(tick: number): void {
-    this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick);
+    this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
     for (const [key, r] of this.fields) if (r.rec.tick > tick) this.fields.delete(key);
   }
 
@@ -656,7 +700,7 @@ export class IceSpikesFx {
     for (let v = 0; v < VARIANTS; v++) {
       for (const im of [this.stakes[v], this.shards[v], this.bent[v]]) im.count = 0;
       set[v].count = counts[v]; set[v].instanceMatrix.needsUpdate = true;
-      if (ice) { this.bent[v].count = KS.k.uKRefract.v > 0 ? counts[v] : 0; this.bent[v].instanceMatrix.needsUpdate = true; }
+      if (ice) { this.bent[v].count = KS.k.uKRefract.v > 0 ? counts[v] : 0; this.bent[v].instanceMatrix.needsUpdate = true; this.tints[v].needsUpdate = true; }
     }
     this.slabs.forEach((im, v) => { im.count = slabs.n[v]; im.instanceMatrix.needsUpdate = true; });
     // the distortion pass runs whenever anything in it shows: only while shards stand
@@ -683,7 +727,7 @@ export class IceSpikesFx {
           this.s.set(w, h, w);
           this.m.compose(this.p, this.q, this.s);
           set[sp.v].setMatrixAt(counts[sp.v], this.m);
-          if (ice) this.bent[sp.v].setMatrixAt(counts[sp.v], this.m);
+          if (ice) { this.bent[sp.v].setMatrixAt(counts[sp.v], this.m); this.tints[sp.v].setX(counts[sp.v], r.tint ?? 0); }
           counts[sp.v]++;
         }
       }
@@ -729,7 +773,7 @@ export class IceSpikesFx {
     // a cold flash as they burst up, another as they break
     if (lights) {
       const k = Math.max(0, 1 - a / 0.35) * (cal ? 0.5 : 1) + (cal ? 0 : 0.6 * Math.max(0, 1 - Math.abs(a - hold - spread * 0.5) / 0.2));
-      if (k > 0.05) lights.add(cx + (burst ? Math.cos(r.face) * R * 0.5 : 0), g + 0.8, cz + (burst ? Math.sin(r.face) * R * 0.5 : 0), 0xaee8ff, 1.2 * k, R + 1.5);
+      if (k > 0.05) lights.add(cx + (burst ? Math.cos(r.face) * R * 0.5 : 0), g + 0.8, cz + (burst ? Math.sin(r.face) * R * 0.5 : 0), (r.tint ?? 0) > 0 ? 0xc8a8ff : 0xaee8ff, 1.2 * k, R + 1.5);
     }
   }
 

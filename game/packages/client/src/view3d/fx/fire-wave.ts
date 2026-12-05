@@ -26,8 +26,10 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
+import { GeyserWatch } from './geyser';
+import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
 
 const TAU = Math.PI * 2;
 
@@ -42,14 +44,14 @@ vec3 pal(vec3 a, vec3 b) { return mix(a, b, uArc); }
 
 /** Is this spell the Fire ring (drawn here; the stand-ins skip it)? Mixed rings (steam, a healing ring) aren't, yet. */
 export const isFireNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
 
 /** Is this spell the Fire patch (a Place)? fire-floor.ts draws it, ignition included; the stand-ins skip its burst. */
 export const isFirePatch = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.shape === 'patch' && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
 
 /** Is this imbue event (a `move` with text 'imbue') a pure Fire burst? Its element mask holds Fire alone. */
-export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.fire;
+export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.fire;
 
 /** Is this burst event a placed blast going off (away from its caster), not the caster's own ring? */
 export const isZoneBlast = (w: World, e: { who: number; x: number; y: number }): boolean =>
@@ -57,7 +59,7 @@ export const isZoneBlast = (w: World, e: { who: number; x: number; y: number }):
 
 /** The Arcane ring and burst: the same wave in Arcane's colours (FireWaves with element EL.arcane). */
 export const isArcaneNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.arcane && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.arcane && !s.heal && !s.scald && !s.freeze;
 export const isArcaneBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.arcane;
 
 export const FIRE_WAVE = {
@@ -565,6 +567,7 @@ export class FireWaves {
   private readonly rings: RingTracker;
   /** Bursts don't follow anyone: kept as plain records with their face and half-angle. */
   private bursts: Wave[] = [];
+  private readonly geysers = new GeyserWatch();
   private ringWaves = new Map<RingRec, Wave>();
   private slots: Slot[] = [];
   /** The floor's height (u) under sim point (x, y). */
@@ -583,11 +586,23 @@ export class FireWaves {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0];
+    // a Fire geyser going off: a whole ring of the wave standing where it was placed (geyser.ts)
+    const gone = this.geysers.afterStep(w);
+    for (const g of gone) {
+      if (g.extra !== EL.fire || this.element !== EL.fire || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
+      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+    }
     for (const e of w.events) {
-      if (e.kind !== 'move' || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e)) || e.who < 0 || e.who >= MAX_SEATS) continue;
-      if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;
+      if (e.kind !== 'move' || e.who < 0 || e.who >= MAX_SEATS) continue;
+      const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
+      // a Stone burst carrying this element: small whole rings of it bursting out of the line as the spines reach them
+      if (this.element === EL.fire && stoneExtra(e) === EL.fire) {   // Arcane's are arcane-nova.ts's
+        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+        continue;
+      }
+      if (dup || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e))) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-      this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false });
+      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false });
     }
     // Arcane: a delayed blast going off (the sim's ZONE.blast: a burst event at the zone, not at the caster) is a whole
     // ring of the wave standing where it was placed (zone-sigil.ts draws its fuse)
@@ -595,13 +610,14 @@ export class FireWaves {
     if (this.element === EL.arcane) for (const e of w.events) {
       if (e.kind !== 'cast' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
       const sp = specOf(w, e.who);
-      if (sp.shape !== 'self' || !(sp.counts[EL.arcane - 1] > 0) || sp.counts[EL.fire - 1] > 0 || sp.counts[EL.cold - 1] > 0) continue;
+      if (!selfDraws(sp, EL.arcane)) continue;
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;
       const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
       this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.6, seed: (tick * 43 + e.who * 5) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }
     if (this.element === EL.arcane) for (const e of w.events) {
-      if (e.kind !== 'burst' || e.look !== EL.arcane || !isZoneBlast(w, e)) continue;
+      // (a blast carrying an element too: the Arcane wave, with its extra's own burst beside it, geyser.ts)
+      if (e.kind !== 'burst' || !(e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) || !isZoneBlast(w, e)) continue;
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) continue;
       this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: (tick * 41 + Math.round(e.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }
@@ -611,7 +627,7 @@ export class FireWaves {
   /** A rewind put the world back to `tick`: waves cast after it go. */
   rewind(tick: number): void {
     this.rings.rewind(tick);
-    this.bursts = this.bursts.filter((b) => b.rec.tick <= tick);
+    this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
   }
 
   /** Draw every live wave at time t (s, the sim clock). */

@@ -272,7 +272,8 @@ export const EV = {
 export interface SimEvent {
   tick: number;
   kind: 'queue' | 'cancel' | 'dry' | 'cast' | 'hit' | 'heal' | 'fizzle' | 'burst' | 'zap' | 'surge' | 'blink' | 'shatter' | 'freeze' | 'todo'
-    /** A weapon or guard move (hands.ts, guards.ts): `text` names it (dash, link, retreat kinds, block, parry...). */
+    /** A weapon or guard move (hands.ts, guards.ts): `text` names it (dash, link, retreat kinds, block, parry...).
+     * Also `imbue` (a burst's sweep) and `pop` (an Ice ring or burst carrying an extra striking the body `src`). */
     | 'move'
     /** Facts for the modes (EV.slamDone): no picture, no sound. */
     | 'note';

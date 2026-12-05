@@ -20,18 +20,20 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, type RingRec } from './ring-shape';
+import { RING, RingTracker, centerAt, heldTicks, novaOrQuake, stoneExtra, stonePops, type RingRec } from './ring-shape';
+import { selfDraws } from './self-mix';
 
 /** Plain Water's ring (the Splash ring). */
 export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
 /** Plain Water's burst. */
-export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.water;
-/** A self cast of Water alone (Douse). */
-export const isDouse = (s: SpellSpec): boolean => s.shape === 'self' && s.counts[EL.water - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.water - 1);
+export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
+/** A self cast with Water in it draws Douse (unless it's a heal or Scald: self-mix.ts). */
+export const isDouse = (s: SpellSpec): boolean => selfDraws(s, EL.water);
 
 /** Timing (s): the splash thrown out, the wet floor drying. */
 const W = { throw: 0.3, drag: 6, foamLife: 0.75, wetHold: 1.2, wetDry: 2.2, ballDrop: 0.2 };
@@ -270,6 +272,7 @@ export class WaterFx {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isWaterNova, lifeOf);
   private bursts: Rec[] = [];
+  private readonly geysers = new GeyserWatch();
   private slots: Slot[] = [];
   /** One slot per rain zone (by zone index), and the douse's bubbles (one mesh each, shared material per frame). */
   private rain: Slot[] = [];
@@ -293,11 +296,19 @@ export class WaterFx {
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
-    const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
+    const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
+    // a Water geyser going off: a whole ring standing where it was placed (geyser.ts)
+    for (const g of this.geysers.afterStep(w)) {
+      if (g.extra === EL.water && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
+    }
     for (const e of w.events) {
+      // a Stone burst carrying Water: small Water rings bursting out of the line as the spines reach them
+      if (e.kind === 'move' && stoneExtra(e) === EL.water && e.who >= 0 && e.who < MAX_SEATS && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+      }
       if (e.kind === 'move' && isWaterBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-        this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
+        this.bursts.push({ kind: 'burst', rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isDouse(specOf(w, e.who))) {
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
@@ -307,7 +318,7 @@ export class WaterFx {
     this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
 
   /** Draw at time t (s, the sim clock); rain is read live from the world's zones, puddles from `grid` (the floor's cells). */
   update(w: World, t: number, lights: SpellLights | null, grid: { grid: THREE.DataTexture | null; dims: THREE.Vector4; gridSize: THREE.Vector2 } | null = null): void {

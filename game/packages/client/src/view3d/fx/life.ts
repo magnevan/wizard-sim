@@ -27,28 +27,67 @@ import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, type RingRec } from './ring-shape';
+import { RING, RingTracker, burstLead, centerAt, type RingRec } from './ring-shape';
+import { selfDraws } from './self-mix';
+import { sprayDrop } from '../../spray-drop';
 import { bodyHeight } from '../hud-marks';
 
 /** A heal of Life alone (no other element lending its shape or payload). */
 const pureLife = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.counts[EL.life - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.life - 1);
 /** Plain Life's beam (the Life beam). */
 export const isLifeBeam = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'beam' && pureLife(s);
-/** Plain Life's ring (the Healing ring). */
-export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && pureLife(s);
-/** Plain Life's burst (the Healing palm: shape 'palm', a narrow cone 3 u long; the sim marks it with a burst event 1.5 u ahead). */
-export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && pureLife(s);
-/** Life's burst as an imbue (the old event path; kept so the stand-ins' imbue record still steps aside). */
-export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.life;
-/** A self cast of Life alone (Heal; the sim compiles it without the heal flag: form 0, look 0). */
-export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'self' && s.counts[EL.life - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.life - 1);
-/** A spring zone of Life alone (the Healing spring). */
-export const isLifeSpring = (w: World, k: number): boolean => {
-  const z = w.zones;
-  if (z.type[k] !== ZONE.spring) return false;
-  for (let e = 1; e <= N_EL; e++) if (e !== EL.life && z.els[k * N_EL + e - 1] > 0) return false;
-  return true;
+/** A heal Life leads, whatever extras it carries (their colours on some of its leaves and motes: EXTRAS). */
+const lifeLed = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life;
+/** Life's ring (the Healing ring), with or without extras. */
+export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && lifeLed(s);
+/** Life's burst (the Healing palm, with or without extras: shape 'palm', a narrow cone 3 u long; the sim marks it with a burst event 1.5 u ahead). */
+export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && lifeLed(s);
+/** A burst Life leads (the Healing tremor: Earth lends it the line; life.ts draws it as Healing rings sprouting along it). */
+export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.life;
+/** A self cast with Life in it: Heal, alone, whatever else it holds (self-mix.ts). The sim compiles Life alone without
+ * the heal flag (form 0, look 0), so this reads the counts. */
+export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.life);
+/** A spring zone with Life in it (the Healing spring, alone or carrying extras: their colours on some of its blades,
+ * flowers and motes, drawSprings). */
+export const isLifeSpring = (w: World, k: number): boolean => w.zones.type[k] === ZONE.spring && w.zones.els[k * N_EL + EL.life - 1] > 0;
+
+/** Each extra element's colour in the meadow (linear, glowing; after docs/systems/spell-look.md's palettes). */
+const EXTRA_COL: Partial<Record<number, [number, number, number]>> = {
+  [EL.fire]: [1.9, 0.32, 0.06], [EL.cold]: [0.75, 1.15, 1.6], [EL.arcane]: [1.5, 0.25, 1.3], [EL.earth]: [0.85, 0.55, 0.25],
+  [EL.water]: [0.25, 0.75, 1.4], [EL.lightning]: [1.0, 0.8, 1.7], [EL.ice]: [0.7, 1.35, 1.6],
 };
+const MAX_EXTRAS = 4;
+/**
+ * A Life cast carrying extras (the spring's meadow, the ring's and palm's riders): uShare of its parts (the extras' runes
+ * over all its runes) each take one extra's colour, chosen by its share of the extras' runes (uECum, cumulative). The
+ * colours say what the heal also wards against. why: design/2026-12-04-place-extras-arcane-caltrops-spring
+ */
+const EXTRAS = /* glsl */ `
+uniform vec3 uEC[${MAX_EXTRAS}]; uniform vec4 uECum; uniform float uShare;
+vec4 extraOf(float k, float salt) {
+  if (rnd(k, salt) >= uShare) return vec4(0.0);
+  float q = rnd(k, salt + 1.0);
+  return vec4(q < uECum.x ? uEC[0] : q < uECum.y ? uEC[1] : q < uECum.z ? uEC[2] : uEC[3], 1.0);
+}`;
+/** EXTRAS' uniforms, one set per drawn cast. */
+const extrasUniforms = () => ({ uEC: { value: Array.from({ length: MAX_EXTRAS }, () => new THREE.Vector3()) }, uECum: { value: new THREE.Vector4(1, 1, 1, 1) }, uShare: { value: 0 } });
+type ExtrasU = ReturnType<typeof extrasUniforms>;
+/** Set EXTRAS' uniforms from a cast's rune counts (`n(e)`: the runes of element id e). */
+function setExtras(P: ExtrasU, n: (e: number) => number): void {
+  const list: [number, number][] = [];
+  let all = 0, ex = 0;
+  for (let e = 1; e <= N_EL; e++) {
+    const c = n(e);
+    all += c;
+    if (e !== EL.life && c > 0 && EXTRA_COL[e]) { list.push([e, c]); ex += c; }
+  }
+  list.sort((a, b) => b[1] - a[1]);
+  const shown = list.slice(0, MAX_EXTRAS), sum = shown.reduce((a, [, c]) => a + c, 0), cum = [1, 1, 1, 1];
+  let acc = 0;
+  shown.forEach(([e, c], i) => { const col = EXTRA_COL[e]!; P.uEC.value[i].set(col[0], col[1], col[2]); acc += c / sum; cum[i] = i === shown.length - 1 ? 1 : acc; });
+  P.uECum.value.set(cum[0], cum[1], cum[2], cum[3]);
+  P.uShare.value = all > 0 ? ex / all : 0;
+}
 
 const KB = knobUniforms('3d.life.beam', {
   uKDensity: [1.6, { min: 0.2, max: 3, help: 'motes a second in the river (more with runes)' }],
@@ -110,13 +149,44 @@ vec4 mote(vec2 uv, float warm, float k) {
 const MAX_BEAMS = 8, BEAM_PER = 320;
 /** Where the beam leaves the caster (as Arcane's: arcane.ts BEAM_FROM). */
 const FROM = { forward: 0.4, height: 1.35 }, HIT_H = 1.0;
+/** Where a Healing spray's river ends: low over the ground at its reach. */
+const SPRAY_END_H = 0.35;
+/**
+ * A channel's extras (uBX: share, extra 1's id, extra 2's id, extra 1's part): a share of its motes and leaves each take
+ * one extra's colour, as the spring's blades do (EXTRAS). Colours from EXTRA_COL.
+ */
+const EX_COL = /* glsl */ `
+vec3 exCol(float e) {
+${Object.entries(EXTRA_COL).map(([e, c]) => `  if (abs(e - ${e}.0) < 0.5) return vec3(${c!.map((v) => v.toFixed(2)).join(', ')});`).join('\n')}
+  return vec3(1.0);
+}`;
+const BEAM_EXTRAS = /* glsl */ `
+uniform vec4 uBX[${MAX_BEAMS}];
+${EX_COL}
+vec4 beamExtra(int i, float k, float salt) {
+  vec4 x = uBX[i];
+  if (rnd(k, salt) >= x.x) return vec4(0.0);
+  return vec4(exCol(rnd(k, salt + 1.0) < x.w ? x.y : x.z), 1.0);
+}`;
+/** A spray's fan (uBE.z, its half-angle; 0 for the beam): how far across at s, and the beam's own river otherwise. */
+const SPRAY_FAN = /* glsl */ `
+vec3 fanned(vec3 A, vec3 B, float s, float spread, float u, float h) {
+  vec3 d = B - A, dir = normalize(vec3(d.x, 0.0, d.z)), side = vec3(-dir.z, 0.0, dir.x);
+  float len = length(vec2(d.x, d.z)), across = sin(spread) * len * pow(s, 0.8);
+  // falling in a soft arc from the hands toward the ground at its reach
+  vec3 p = A + d * s + side * u * across;
+  p.y = mix(A.y, B.y, s * s) + h * (1.0 - s);
+  return p;
+}`;
 
 const BEAM_MOTION = /* glsl */ `
 ${KB.glsl}
 uniform vec4 uBA[${MAX_BEAMS}];   // start xyz, runes
 uniform vec4 uBB[${MAX_BEAMS}];   // end xyz, the time the channel began (s)
-uniform vec4 uBE[${MAX_BEAMS}];   // the time it ended (or now), length (u)
+uniform vec4 uBE[${MAX_BEAMS}];   // the time it ended (or now), length (u), a spray's half-angle (0: the beam)
 uniform float uTime, uNB;
+${BEAM_EXTRAS}
+${SPRAY_FAN}
 Particle emitParticle(float slot, float back) {
   float bi = floor(slot / ${BEAM_PER}.0), j = slot - bi * ${BEAM_PER}.0;
   if (bi >= uNB) return P0();
@@ -134,10 +204,13 @@ Particle emitParticle(float slot, float back) {
   float g1 = rnd(kk, 1.0) + rnd(kk, 2.0) - 1.0, g2 = rnd(kk, 3.0) + rnd(kk, 4.0) - 1.0;
   float wave = sin(s * 8.0 - t * 2.5 + rnd(kk, 5.0) * 2.0);
   vec3 p = A + d * s + side * (g1 * w * 1.7 + wave * w * 0.5) * env + vec3(0.0, (g2 * w * 1.1 + 0.12 * sin(s * 6.0 + t * 1.7 + kk)) * env, 0.0);
+  // a spray: the motes spread evenly across its fan, a little wave in each
+  if (uBE[i].z > 0.0) p = fanned(A, B, s, uBE[i].z, clamp((rnd(kk, 1.0) * 2.0 - 1.0) * 0.95 + wave * 0.05, -1.0, 1.0), g2 * 0.35);
   Particle o = P0(); o.alive = true; o.pos = p;
+  o.data = beamExtra(i, kk, 31.0);
   // sizes: many small sharp motes, a few much larger soft ones (life-2: "different sized particles")
   float big = rnd(kk, 6.0), sz = pow(big, mix(1.0, 6.0, clamp(uKSpread, 0.0, 2.0) * 0.5));
-  o.size = (0.035 + 0.2 * uKSpread * sz) * uKSize;
+  o.size = (0.035 + 0.2 * uKSpread * sz) * uKSize * (uBE[i].z > 0.0 ? 1.7 : 1.0);   // a spray's motes are bigger: fewer of them cover its fan
   big = sz;
   o.stretch = 0.025 * sz;   // the larger motes trail a short glint (critic r3)
   float tw = 0.65 + 0.35 * sin(t * 11.0 + kk * 1.7);
@@ -172,7 +245,7 @@ Particle emitParticle(float slot, float back) {
   if (bi >= uNB) return P0();
   int i = int(bi);
   float c = floor(j / 64.0), m = j - c * 64.0, n = uBA[i].w, t0 = uBB[i].w, t1 = uBE[i].x, t = uTime - back;
-  if (c >= uKCords || t < t0 || t > t1 + 0.3) return P0();
+  if (c >= uKCords || t < t0 || t > t1 + 0.3 || uBE[i].z > 0.0) return P0();   // a spray has no cords
   float s = (m + 0.5) / 64.0, ds = 1.0 / 64.0;
   vec3 p = cordAt(i, c + bi * 7.0, s, t, n), q = cordAt(i, c + bi * 7.0, s + ds, t, n);
   // the light flowing along it: brighter bands drifting toward the target; fading in and out along its length
@@ -208,6 +281,8 @@ uniform vec4 uBA[${MAX_BEAMS}];
 uniform vec4 uBB[${MAX_BEAMS}];
 uniform vec4 uBE[${MAX_BEAMS}];
 uniform float uTime, uNB;
+${BEAM_EXTRAS}
+${SPRAY_FAN}
 Particle emitParticle(float slot, float back) {
   float bi = floor(slot / ${LEAF_PER}.0), j = slot - bi * ${LEAF_PER}.0;
   if (bi >= uNB) return P0();
@@ -224,7 +299,9 @@ Particle emitParticle(float slot, float back) {
   float env = pow(sin(3.14159 * s), 0.8), R = (0.22 + 0.32 * rnd(kk, 1.0)) * (0.42 + 0.06 * n) * uKReach / 0.42 * 0.9;
   float th = rnd(kk, 2.0) * 6.2831853 + a * (rnd(kk, 3.0) - 0.5) * 2.0;
   vec3 p = A + d * s + (side * cos(th) + vec3(0.0, sin(th) * 0.8, 0.0)) * R * env;
+  if (uBE[i].z > 0.0) p = fanned(A, B, s, uBE[i].z, rnd(kk, 1.0) * 2.0 - 1.0, sin(th) * 0.3);
   Particle o = P0(); o.alive = true; o.pos = p;
+  o.data = beamExtra(i, kk, 37.0);
   o.size = (0.1 + 0.07 * rnd(kk, 4.0)) * uKLeafSize; o.aspect = 0.55;
   o.rot = rnd(kk, 5.0) * 6.28 + a * (rnd(kk, 6.0) - 0.5) * 8.0;
   float flip = abs(sin(a * (3.0 + 4.0 * rnd(kk, 7.0)) + rnd(kk, 8.0) * 6.28));   // tumbling: its face turning toward and away
@@ -239,7 +316,9 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   vec2 q = vec2(uv.x / max(col.x, 0.15), uv.y);
   float e = q.x * q.x + q.y * q.y * 0.55 + abs(q.y) * 0.2, m = 1.0 - smoothstep(0.75, 1.0, e);
   float rim = smoothstep(0.45, 0.85, e) * m, rib = exp(-q.x * q.x * 50.0) * m;
-  vec3 c = mix(vec3(0.16, 0.5, 0.04), vec3(1.25, 0.85, 0.12), max(rim, rib * 0.7)) * (0.7 + 0.3 * col.x);
+  // carrying an extra: the leaf's body in its colour, the gold edges kept
+  vec3 body = data.w > 0.5 ? data.xyz * 0.55 : vec3(0.16, 0.5, 0.04);
+  vec3 c = mix(body, vec3(1.25, 0.85, 0.12), max(rim, rib * 0.7)) * (0.7 + 0.3 * col.x);
   float a = m * col.y * uKGlow;
   return vec4(c * a, a * 0.92);
 }`;
@@ -250,16 +329,24 @@ ${MOTE}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   // the beam's pollen: gold sparks, a white-gold core in a warm gold halo (the concept is gold, the green is in the air)
   float r2 = dot(uv, uv), core = exp(-r2 * 16.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502);
-  vec3 c = vec3(0.9, 0.5, 0.03) * halo * 0.7 + vec3(1.5, 1.2, 0.45) * core;
+  // carrying an extra: its colour in the halo round the white-gold core
+  vec3 c = (data.w > 0.5 ? data.xyz * 0.6 : vec3(0.9, 0.5, 0.03)) * halo * 0.7 + vec3(1.5, 1.2, 0.45) * core;
   float k = col.y * uKGlow;
   return vec4(c * k, (halo * 0.45 + core * 0.3) * k);
 }`;
 
 const BEAM_GLOW = /* glsl */ `
 ${KB.glsl}
-uniform float uW, uOn;
+uniform float uW, uOn, uFan;
 vec4 look(float along, float across, float len) {
   float ends = smoothstep(-0.1, 0.5, along) * (1.0 - smoothstep(len - 0.4, len + 0.2, along));
+  if (uFan > 0.5) {
+    // a spray's bed: a soft green-gold mist widening with the fan, no glint
+    float s = clamp(along / max(len, 0.1), 0.0, 1.0), fw = uW * (0.12 + 0.88 * pow(s, 0.8));
+    float bed = exp(-pow(across / max(fw, 0.001), 2.0) * 2.0) * ends * uOn * uKGlow;
+    float cover = clamp(bed * 0.6, 0.0, 0.6);
+    return vec4(mix(vec3(0.18, 0.4, 0.04), vec3(0.7, 0.5, 0.06), 0.35 + 0.3 * (1.0 - s)) * cover + vec3(0.35, 0.6, 0.1) * bed * 0.25, cover);
+  }
   float m = max(0.0, (exp(-pow(across / uW, 2.0) * 2.0) - 0.0059) / 0.9941) * ends * uOn * uKGlow;
   // the core (critic r1): a covering green-to-gold bed, widest mid-way, so the gold survives the bright sand (added
   // light alone tone-maps to cream), with a restrained gold glint down the middle
@@ -275,25 +362,121 @@ vec4 look(float along, float across, float len) {
   return vec4(tint * cover + emit, cover);
 }`;
 
-interface BeamRec { a: THREE.Vector3; b: THREE.Vector3; n: number; t0: number; t1: number; len: number; live: boolean }
+/** A channel's extras for BEAM_EXTRAS: (share, extra 1's id, extra 2's id, extra 1's part of the two). */
+function channelExtras(counts: ArrayLike<number>): [number, number, number, number] {
+  const list: [number, number][] = [];
+  let all = 0;
+  for (let e = 1; e <= N_EL; e++) { const c = counts[e - 1] ?? 0; all += c; if (e !== EL.life && c > 0 && EXTRA_COL[e]) list.push([e, c]); }
+  list.sort((a, b) => b[1] - a[1]);
+  const [x1, x2] = list, ex = list.reduce((a, [, c]) => a + c, 0);
+  if (!x1 || all <= 0) return [0, 0, 0, 1];
+  return [ex / all, x1[0], x2 ? x2[0] : x1[0], x2 ? x1[1] / (x1[1] + x2[1]) : 1];
+}
 
-/** Every plain Life beam the sim is channelling, by slot (seat × 2, + 1 for its Double's echo), as arcane.ts reads its own. */
-function lifeBeams(w: World): { slot: number; n: number; age: number; x: number; y: number; ex: number; ey: number; hit: boolean }[] {
-  const s = w.seats, b = w.bodies, out: { slot: number; n: number; age: number; x: number; y: number; ex: number; ey: number; hit: boolean }[] = [];
+interface BeamRec { a: THREE.Vector3; b: THREE.Vector3; n: number; t0: number; t1: number; len: number; live: boolean; spread: number; extras: [number, number, number, number] }
+interface LifeChannel { slot: number; n: number; age: number; x: number; y: number; ex: number; ey: number; hit: boolean; spread: number; extras: [number, number, number, number] }
+
+/** A Life channel: the Life beam, or the Healing spray (Water, Fire or Cold lending Life its spray), with any extras. */
+const isLifeChannel = (s: SpellSpec | null | undefined): boolean => isLifeBeam(s) || (!!s && s.shape === 'spray' && !!s.heal && s.form === EL.life);
+/** Life-led sprays (the stand-ins step aside for them). */
+export const isLifeSpray = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'spray' && !!s.heal && s.form === EL.life;
+
+/**
+ * Every Life channel the sim is channelling, by slot (seat × 2, + 1 for its Double's echo), as arcane.ts reads its own.
+ * A spray is the beam's river fanned out to the spray's teardrop (`spread`: its half-angle), ending at its reach.
+ */
+function lifeBeams(w: World): LifeChannel[] {
+  const s = w.seats, b = w.bodies, out: LifeChannel[] = [];
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel || s.chanTicks[i] < 1) continue;
     const spec = specOf(w, i);
-    if (!isLifeBeam(spec)) continue;
-    const n = Math.max(1, Math.min(5, spec.power || 1)), age = s.chanTicks[i] / 60, d = s.double[i];
+    if (!isLifeChannel(spec)) continue;
+    const spray = spec.shape === 'spray', n = Math.max(1, Math.min(5, (spray ? spec.sizeN : spec.power) || 1)), age = s.chanTicks[i] / 60, d = s.double[i];
+    const drop = spray ? sprayDrop(n) : null, extras = channelExtras(spec.counts);
     const one = (slot: number, x: number, y: number, ex: number, ey: number) => {
+      if (drop) {
+        // the spray: from the hands to its reach along the aim (the sim's end mark is where it stops)
+        const face = Math.atan2(ey - y, ex - x), reach = Math.min(drop.range, Math.hypot(ex - x, ey - y));
+        out.push({ slot, n, age, x, y, ex: x + Math.cos(face) * reach, ey: y + Math.sin(face) * reach, hit: true, spread: drop.half, extras });
+        return;
+      }
       const reach = Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
-      out.push({ slot, n, age, x, y, ex, ey, hit: reach < SHAPES.beamRange - 0.05 });
+      out.push({ slot, n, age, x, y, ex, ey, hit: reach < SHAPES.beamRange - 0.05, spread: 0, extras });
     };
     one(i * 2, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i]);
     if (d >= 0 && b.kind[d] === KIND.double) one(i * 2 + 1, b.x[d], b.y[d], s.dblEndX[i], s.dblEndY[i]);
   }
   return out;
 }
+
+// ---- the healing missiles ---------------------------------------------------------------------------------------------
+
+/**
+ * Life's heal thrown as a missile (Earth lends it the rock: the healing missile) or as shards (Ice lends it the Shard
+ * stream): a seed of gold-white light with a soft green halo, shedding a stream of pollen and the odd leaf behind it, a
+ * share of them in the extras' colours (uMx). Where it lands, the Healing ring plays at its burst's radius.
+ */
+const MAX_SEEDS = 48, SEED_PER = 36, SEED_H = 1.25;   // as the stand-ins' missiles fly
+const SEED_MOTION = /* glsl */ `
+${KB.glsl}
+uniform vec4 uMp[${MAX_SEEDS}];   // where it is (x, y, z), its radius
+uniform vec4 uMv[${MAX_SEEDS}];   // its heading (x, z, unit), its extras' share, extra's id
+uniform float uTime, uNM;
+${EX_COL}
+Particle emitParticle(float slot, float back) {
+  float mi = floor(slot / ${SEED_PER}.0), j = slot - mi * ${SEED_PER}.0;
+  if (mi >= uNM) return P0();
+  int i = int(mi);
+  vec3 p = uMp[i].xyz, v = vec3(uMv[i].x, 0.0, uMv[i].y), side = vec3(-v.z, 0.0, v.x);
+  // small shards still read as seeds of light; a charging seed (no heading) sheds its motes round itself
+  float r = max(uMp[i].w, 0.16), t = uTime - back;
+  if (dot(v, v) < 0.01) { float th = rnd(j + mi * 41.0, 11.0) * 6.2831853; v = -vec3(cos(th), 0.0, sin(th)); side = vec3(-v.z, 0.0, v.x); }
+  Particle o = P0(); o.alive = true;
+  if (j < 1.5) {
+    // the seed: a bright core, then a soft green halo round it
+    o.pos = p; o.size = (j < 0.5 ? 0.6 : 1.6) * r * (0.9 + 0.1 * sin(t * 14.0));
+    o.col = vec4(j < 0.5 ? 2.0 : 3.0, 1.0, 0.0, 0.0);
+    return o;
+  }
+  // the trail: each mote leaves the seed in turn and drifts back, out and up, fading
+  float ph = fract(t * 1.6 + rnd(j + mi * 41.0, 1.0)), d = ph * (0.8 + 2.5 * r);
+  o.pos = p - v * d + side * (rnd(j + mi * 41.0, 2.0) - 0.5) * (0.1 + 0.6 * ph) * (0.5 + r) + vec3(0.0, ph * 0.35 * (rnd(j, 3.0) + 0.3), 0.0);
+  bool leaf = rnd(j + mi * 41.0, 4.0) < 0.2;
+  o.size = (leaf ? 0.09 + 0.05 * rnd(j, 5.0) : 0.03 + 0.04 * rnd(j, 5.0)) * (0.7 + r);
+  o.aspect = leaf ? 0.5 : 1.0;
+  o.rot = rnd(j, 6.0) * 6.28 + t * (rnd(j, 7.0) - 0.5) * 6.0;
+  o.col = vec4(leaf ? 1.0 : 0.0, (1.0 - ph) * (1.0 - ph), rnd(j, 8.0), 0.0);
+  if (rnd(j + mi * 41.0, 9.0) < uMv[i].z) o.data = vec4(exCol(uMv[i].w), 1.0);
+  return o;
+}`;
+const SEED_LOOK = /* glsl */ `
+${KB.glsl}
+${MOTE}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float r2 = dot(uv, uv), core = exp(-r2 * 10.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502);
+  if (col.x > 2.5) return vec4(vec3(0.3, 0.9, 0.12) * halo * 0.8 * uKGlow, halo * 0.3);   // the halo, covering a little so it greens the sand
+  if (col.x > 1.5) return vec4(vec3(1.8, 1.7, 1.1) * core * uKGlow, core * 0.2);           // the core
+  vec3 tone = data.w > 0.5 ? data.xyz : vec3(0.0);
+  if (col.x > 0.5) {
+    // a leaf of light, or in an extra's colour
+    float e = uv.x * uv.x + uv.y * uv.y * 0.55 + abs(uv.y) * 0.25, m = 1.0 - smoothstep(0.75, 1.0, e), rib = exp(-uv.x * uv.x * 60.0) * m;
+    vec3 c = data.w > 0.5 ? mix(tone * 0.6, vec3(1.5, 1.45, 0.9), rib * 0.6) : mix(vec3(0.14, 0.7, 0.08), vec3(1.3, 1.35, 0.6), 0.25 * col.z + rib * 0.8);
+    float a = m * col.y * uKGlow;
+    return vec4(c * a, a * 0.6);
+  }
+  if (data.w > 0.5) { float k = col.y * uKGlow; return vec4(mix(tone, vec3(1.6, 1.55, 1.3), core * 0.4) * (halo * 0.95 + core * 0.6) * k, halo * 0.35 * k); }
+  return mote(uv, col.z, col.y * uKGlow);
+}`;
+
+/** A missile carrying Life's heal (PF.heal: the healing missile, the healing shards). */
+export const isLifeSeed = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j] && (w.missiles.flags[j] & 1) !== 0 && w.missiles.els[j * N_EL + EL.life - 1] > 0;
+/** A Life heal Earth or Ice throws (its burst on landing is the Healing ring's, drawn here). */
+export const isLifeThrown = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && (s.shape === 'missile' || s.shape === 'shards');
+
+/** The Healing tremor's sprouts: spacing (u), seconds per u along the line, each ring's radius. */
+const TREMOR = { step: 1.1, delay: 0.07, r: 1.1 };
+/** A healing missile being wound up (Earth lends Life its charged throw). */
+export const isLifeCharge = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && s.shape === 'missile';
 
 // ---- the ring and the burst ---------------------------------------------------------------------------------------------
 
@@ -327,6 +510,7 @@ vec4 look(vec2 p) {
 const N_RIDE = 220;
 const RIDE_MOTION = /* glsl */ `
 ${KR.glsl}
+${EXTRAS}
 uniform vec3 uC; uniform float uFront, uFade, uAge, uN, uLife;
 ${FAN}
 Particle emitParticle(float k, float back) {
@@ -347,6 +531,7 @@ Particle emitParticle(float k, float back) {
   o.aspect = leaf ? 0.5 : 1.0;
   o.rot = rnd(k, 8.0) * 6.28 + a * (rnd(k, 9.0) - 0.5) * 9.0;
   o.col = vec4(leaf ? 1.0 : 0.0, uFade * (1.0 - smoothstep(0.65, 1.0, a / uLife)), rnd(k, 10.0), 0.0);
+  o.data = extraOf(k, 21.0);
   return o;
 }`;
 
@@ -355,12 +540,18 @@ ${KR.glsl}
 ${MOTE}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   if (col.x > 0.5) {
-    // a leaf of light: pointed at both ends, a bright midrib, green to gold
+    // a leaf of light: pointed at both ends, a bright midrib, green to gold; carrying an extra, in its colour round a
+    // gold-white midrib
     float e = uv.x * uv.x * 1.0 + uv.y * uv.y * 0.55 + abs(uv.y) * 0.25;
     float m = 1.0 - smoothstep(0.75, 1.0, e), rib = exp(-uv.x * uv.x * 60.0) * m;
-    vec3 c = mix(vec3(0.14, 0.7, 0.08), vec3(1.3, 1.35, 0.6), 0.25 * col.z + rib * 0.8);
+    vec3 c = data.w > 0.5 ? mix(data.xyz, vec3(1.5, 1.45, 0.9), rib * 0.6) : mix(vec3(0.14, 0.7, 0.08), vec3(1.3, 1.35, 0.6), 0.25 * col.z + rib * 0.8);
     float a = m * col.y * uKGlow;
     return vec4(c * a, a * 0.6);
+  }
+  if (data.w > 0.5) {
+    // a mote in an extra's colour, white at its core
+    float r2 = dot(uv, uv), core = exp(-r2 * 14.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502), k = col.y * uKGlow;
+    return vec4(mix(data.xyz, vec3(1.6, 1.55, 1.3), core * 0.4) * (halo * 0.95 + core * 0.6) * k, halo * 0.35 * k);
   }
   return mote(uv, col.z, col.y * uKGlow);
 }`;
@@ -391,7 +582,7 @@ class RingSlot {
   readonly ride: ParticleBatch;
   readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
   readonly A = { uFade: { value: 0 }, uClock: { value: 0 }, ...this.F, ...KR.u };
-  readonly P = { uC: { value: new THREE.Vector3() }, uFront: { value: 0 }, uFade: { value: 0 }, uAge: { value: 0 }, uN: { value: 3 }, uLife: { value: 1 }, ...this.F, ...KR.u };
+  readonly P = { uC: { value: new THREE.Vector3() }, uFront: { value: 0 }, uFade: { value: 0 }, uAge: { value: 0 }, uN: { value: 3 }, uLife: { value: 1 }, ...extrasUniforms(), ...this.F, ...KR.u };
   readonly G = { uGC: { value: new THREE.Vector2() }, uGR: { value: 1 }, uGF: { value: 0 }, uGFace: { value: 0 }, uGHalf: { value: Math.PI }, ...KR.u };
   readonly ground: GroundDecal;
   private covered = '';
@@ -417,6 +608,7 @@ class RingSlot {
 const N_GRASS = 700, N_SPRING_MOTES = 60;
 const GRASS_MOTION = /* glsl */ `
 ${KS.glsl}
+${EXTRAS}
 uniform vec3 uC; uniform float uR, uGrow, uFade, uTime, uN;
 Particle emitParticle(float k, float back) {
   Particle o = P0();
@@ -434,6 +626,7 @@ Particle emitParticle(float k, float back) {
   o.aspect = flower ? 0.6 : 0.22 + 0.1 * rnd(k, 6.0);
   o.rot = (sin(uTime * 1.6 + o.pos.x * 1.3 + o.pos.z * 0.9) * 0.22 + (rnd(k, 7.0) - 0.5) * 0.3) * uKSway;
   o.col = vec4(flower ? 1.0 : 0.0, gk * uFade, rnd(k, 8.0), 0.0);
+  o.data = extraOf(k, 11.0);
   return o;
 }`;
 
@@ -446,20 +639,24 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
     vec2 q = vec2(uv.x, (uv.y - 0.78) * 3.2);
     float r = length(q), th = atan(q.y, q.x), pet = 0.55 + 0.45 * cos(th * 5.0);
     float head = 1.0 - smoothstep(0.45 * pet, 0.62 * pet + 0.12, r), stem = step(uv.y, 0.72) * (1.0 - smoothstep(0.06, 0.16, abs(uv.x)));
-    vec3 c = head > 0.01 ? mix(vec3(1.7, 1.65, 1.2), vec3(1.6, 1.3, 0.55), smoothstep(0.0, 0.5, r)) : vec3(0.3, 0.7, 0.2);
+    vec3 petal = data.w > 0.5 ? data.xyz : vec3(1.6, 1.3, 0.55);
+    vec3 c = head > 0.01 ? mix(vec3(1.7, 1.65, 1.2), petal, smoothstep(0.0, data.w > 0.5 ? 0.25 : 0.5, r)) : vec3(0.3, 0.7, 0.2);
     float m = max(head, stem * 0.8);
     float a = m * col.y;
     return vec4(c * a * uKGlow, a * 0.75);
   }
   // a blade: tapered to the tip, dark green at the root to glowing gold-green at the tip
   float w = 1.0 - uv.y, m = (1.0 - smoothstep(w * 0.4, w + 0.001, abs(uv.x))) * smoothstep(0.0, 0.05, uv.y);
-  vec3 c = mix(vec3(0.12, 0.42, 0.1), mix(vec3(0.6, 1.25, 0.35), vec3(1.35, 1.35, 0.6), col.z), smoothstep(0.1, 0.95, uv.y));
+  // a blade carrying an extra: green at the root, the extra's colour glowing up to the tip
+  vec3 tip = data.w > 0.5 ? data.xyz * (1.0 + 0.35 * col.z) : mix(vec3(0.6, 1.25, 0.35), vec3(1.35, 1.35, 0.6), col.z);
+  vec3 c = mix(vec3(0.12, 0.42, 0.1), tip, data.w > 0.5 ? smoothstep(0.0, 0.7, uv.y) : smoothstep(0.1, 0.95, uv.y));
   float a = m * col.y;
   return vec4(c * a * (0.6 + 0.4 * uKGlow), a * 0.8);
 }`;
 
 const SPRING_MOTES = /* glsl */ `
 ${KS.glsl}
+${EXTRAS}
 uniform vec3 uC; uniform float uR, uGrow, uFade, uTime;
 Particle emitParticle(float k, float back) {
   Particle o = P0();
@@ -470,13 +667,19 @@ Particle emitParticle(float k, float back) {
   o.pos = uC + vec3(cos(a) * rr + sin(ph * 4.0 + k) * 0.08, 0.1 + ph * 1.5, sin(a) * rr);
   o.size = 0.035 + 0.03 * rnd(k, 5.0);
   o.col = vec4(rnd(k, 6.0), sin(3.14159 * ph) * uFade * min(1.0, uGrow * 1.5), 0.0, 0.0);
+  o.data = extraOf(k + cyc * 13.0, 14.0);
   return o;
 }`;
 
 const MOTES_LOOK = (K: { glsl: string }) => /* glsl */ `
 ${K.glsl}
 ${MOTE}
-vec4 look(vec2 uv, vec4 col, vec4 data) { return mote(uv, col.x, col.y * uKGlow); }`;
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  if (data.w < 0.5) return mote(uv, col.x, col.y * uKGlow);
+  // a mote in an extra's colour, white at its core
+  float r2 = dot(uv, uv), core = exp(-r2 * 14.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502), k = col.y * uKGlow;
+  return vec4(mix(data.xyz, vec3(1.6, 1.55, 1.3), core * 0.4) * (halo * 0.95 + core * 0.6) * k, halo * 0.35 * k);
+}`;
 
 /** The meadow's ground: the paving tinted green under the grass, patchy, its edge broken. */
 const MEADOW = /* glsl */ `
@@ -496,7 +699,11 @@ class SpringSlot {
   readonly grass: ParticleBatch;
   readonly motes: ParticleBatch;
   readonly ground: GroundDecal;
-  readonly P = { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uGrow: { value: 0 }, uFade: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 }, ...KS.u };
+  readonly P = {
+    uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uGrow: { value: 0 }, uFade: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 },
+    ...extrasUniforms(),
+    ...KS.u,
+  };
   readonly D = { uMC: { value: new THREE.Vector2() }, uMR: { value: 1 }, uMFade: { value: 0 }, uMGrow: { value: 0 }, ...KS.u };
   private covered = '';
   constructor(seed: number, heightAt: HeightAt) {
@@ -618,7 +825,8 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 
 // ---- the host ------------------------------------------------------------------------------------------------------
 
-interface Burst { rec: RingRec; face: number; half: number }
+/** A ring or palm drawn; `runes`: the cast's rune counts (EXTRAS' colours), read when the sim cast it. */
+interface Burst { rec: RingRec; face: number; half: number; runes?: number[] }
 
 /** Life's casts and healing on bodies (see the head of this file). */
 export class LifeFx {
@@ -630,10 +838,10 @@ export class LifeFx {
   private springSlots: SpringSlot[] = [];
   private beams = new Map<number, BeamRec>();
   private beamBatch: ParticleBatch;
-  private glows: { strip: BeamStrip; u: { uW: { value: number }; uOn: { value: number } } }[] = [];
+  private glows: { strip: BeamStrip; u: { uW: { value: number }; uOn: { value: number }; uFan: { value: number } } }[] = [];
   private cordBatch: ParticleBatch;
   private leafBatch: ParticleBatch;
-  private BU = { uBA: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBB: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBE: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNB: { value: 0 }, ...KB.u };
+  private BU = { uBA: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBB: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBE: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBX: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNB: { value: 0 }, ...KB.u };
   /** Heal (self) casts by tick, and when each spring zone was first seen (its age, for the grass's growth). */
   private selfs: { tick: number; who: number }[] = [];
   private springBorn = new Map<string, number>();
@@ -641,6 +849,11 @@ export class LifeFx {
   private SU = { uS: { value: Array.from({ length: MAX_SELF }, () => new THREE.Vector4()) }, uSH: { value: new Array(MAX_SELF).fill(2) }, uNS: { value: 0 }, ...KF.u };
   /** The last tick each body was healed by Life. */
   private healedAt = new Map<number, number>();
+  /** Each live ring's rune counts (by `cast tick:who`), read when the sim cast it. */
+  private ringRunes = new Map<string, number[]>();
+  /** The healing missiles and shards in flight. */
+  private seedBatch: ParticleBatch;
+  private MU = { uMp: { value: Array.from({ length: MAX_SEEDS }, () => new THREE.Vector4()) }, uMv: { value: Array.from({ length: MAX_SEEDS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNM: { value: 0 }, ...KB.u };
   private healedBatch: ParticleBatch;
   private HU = { uHB: { value: Array.from({ length: MAX_HEALED }, () => new THREE.Vector4()) }, uHK: { value: Array.from({ length: MAX_HEALED }, () => new THREE.Vector4()) }, uNH: { value: 0 }, uTime: { value: 0 }, ...KH.u };
 
@@ -658,8 +871,11 @@ export class LifeFx {
     this.leafBatch = new ParticleBatch({ motion: LEAF_MOTION, look: LEAF_LOOK, cap: MAX_BEAMS * LEAF_PER, uniforms: this.BU, order: 5, soft: 0.1 });
     this.leafBatch.u.uSeed.value = 421; this.leafBatch.mesh.name = 'life.beam.leaves';
     this.group.add(this.leafBatch.mesh);
+    this.seedBatch = new ParticleBatch({ motion: SEED_MOTION, look: SEED_LOOK, cap: MAX_SEEDS * SEED_PER, uniforms: this.MU, order: 5, soft: 0.1 });
+    this.seedBatch.u.uSeed.value = 467; this.seedBatch.mesh.name = 'life.seeds';
+    this.group.add(this.seedBatch.mesh);
     for (let i = 0; i < MAX_BEAMS; i++) {
-      const u = { uW: { value: 0.3 }, uOn: { value: 0 } };
+      const u = { uW: { value: 0.3 }, uOn: { value: 0 }, uFan: { value: 0 } };
       const strip = new BeamStrip({ look: BEAM_GLOW, uniforms: { ...u, ...KB.u }, order: 4, soft: 0.2 });
       strip.mesh.name = 'life.beam.glow'; strip.mesh.visible = false;
       this.glows.push({ strip, u }); this.group.add(strip.mesh);
@@ -668,12 +884,30 @@ export class LifeFx {
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
-    const tick = w.clock[0];
+    const tick = w.clock[0], ringKey = (r: RingRec): string => `${r.cast ?? r.tick}:${r.who}`;
+    for (const r of this.rings.recs) {
+      const sp = specOf(w, r.who);
+      if (sp && !this.ringRunes.has(ringKey(r))) this.ringRunes.set(ringKey(r), Array.from(sp.counts));
+    }
+    for (const key of [...this.ringRunes.keys()]) if (!this.rings.recs.some((r) => ringKey(r) === key)) this.ringRunes.delete(key);
     for (const e of w.events) {
+      if (e.kind === 'move' && isLifeBurst(e) && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+        // the Healing tremor: small Healing rings sprouting one after another along Earth's line, out to its reach
+        const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, L = e.amount ?? Math.hypot(dx, dy), d = Math.hypot(dx, dy) || 1;
+        const runes = Array.from(specOf(w, e.who)?.counts ?? []), k = Math.max(2, Math.round(L / TREMOR.step));
+        for (let q = 0; q < k; q++) {
+          const s = (q + 0.5) / k * L, x = e.x + dx / d * s, y = e.y + dy / d * s;
+          this.bursts.push({ rec: { tick: tick + Math.round(s * TREMOR.delay * 60), cast: tick, who: e.who, x, y, r: TREMOR.r, seed: (tick + q * 13) % 9973, path: [] }, face: 0, half: Math.PI, runes });
+        }
+      }
+      if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeThrown(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) {
+        // a healing missile or shard landing: the Healing ring at its burst's radius, where it landed
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: Math.max(1, e.amount ?? 1.5), seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+      }
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the palm: the sim's cone (effects.ts 'palm': half a turn of 0.08, 3 u), from the caster toward the event's mark
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
-        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 3, seed: tick % 9973, path: [] }, face, half: 0.08 * Math.PI * 2 * 1.25 });
+        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 3, seed: tick % 9973, path: [] }, face, half: 0.08 * Math.PI * 2 * 1.25, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
       if (e.kind === 'heal' && e.look === EL.life && e.who >= 0) this.healedAt.set(e.who, tick);
@@ -690,20 +924,21 @@ export class LifeFx {
 
   rewind(tick: number): void {
     this.rings.rewind(tick);
-    this.bursts = this.bursts.filter((b) => b.rec.tick <= tick);
+    this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
     this.selfs = this.selfs.filter((s) => s.tick <= tick);
     for (const [k, v] of this.springBorn) if (v > tick) this.springBorn.delete(k);
     for (const [k, v] of this.healedAt) if (v > tick) this.healedAt.delete(k);
   }
 
   reset(): void {
-    this.rings.reset(); this.bursts = []; this.selfs = []; this.springBorn.clear(); this.healedAt.clear(); this.beams.clear();
+    this.rings.reset(); this.ringRunes.clear(); this.bursts = []; this.selfs = []; this.springBorn.clear(); this.healedAt.clear(); this.beams.clear();
     for (const s of [...this.ringSlots, ...this.springSlots]) s.hide();
   }
 
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {
     this.drawBeams(w, t, lights);
+    this.drawSeeds(w, t, lights);
     this.drawRings(t, lights);
     this.drawSprings(w, t, lights);
     this.drawSelf(w, t, bodyAt, lights);
@@ -716,10 +951,11 @@ export class LifeFx {
       seen.add(bm.slot);
       const ang = Math.atan2(bm.ey - bm.y, bm.ex - bm.x);
       const ax = bm.x + Math.cos(ang) * FROM.forward, ay = bm.y + Math.sin(ang) * FROM.forward;
-      const a = new THREE.Vector3(ax, g(bm.x, bm.y) + FROM.height, ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.hit ? HIT_H : FROM.height), bm.ey);
+      // a spray falls from the hands toward the ground at its reach
+      const a = new THREE.Vector3(ax, g(bm.x, bm.y) + FROM.height, ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.spread > 0 ? SPRAY_END_H : bm.hit ? HIT_H : FROM.height), bm.ey);
       const r = this.beams.get(bm.slot), t0 = t - bm.age;
-      if (r && Math.abs(r.t0 - t0) < 0.05) { r.a.copy(a); r.b.copy(b); r.n = bm.n; r.t1 = t; r.len = a.distanceTo(b); r.live = true; }
-      else this.beams.set(bm.slot, { a, b, n: bm.n, t0, t1: t, len: a.distanceTo(b), live: true });
+      if (r && Math.abs(r.t0 - t0) < 0.05) { r.a.copy(a); r.b.copy(b); r.n = bm.n; r.t1 = t; r.len = a.distanceTo(b); r.live = true; r.spread = bm.spread; r.extras = bm.extras; }
+      else this.beams.set(bm.slot, { a, b, n: bm.n, t0, t1: t, len: a.distanceTo(b), live: true, spread: bm.spread, extras: bm.extras });
     }
     // a beam that stopped keeps its motes in flight until they arrive; one from a later time (a rewind) goes
     for (const [slot, r] of this.beams) {
@@ -731,10 +967,14 @@ export class LifeFx {
       if (n >= MAX_BEAMS) break;
       this.BU.uBA.value[n].set(r.a.x, r.a.y, r.a.z, r.n);
       this.BU.uBB.value[n].set(r.b.x, r.b.y, r.b.z, r.t0);
-      this.BU.uBE.value[n].set(r.live ? t + 1 : r.t1, r.len, 0, 0);
+      this.BU.uBE.value[n].set(r.live ? t + 1 : r.t1, r.len, r.spread, 0);
+      this.BU.uBX.value[n].set(...r.extras);
       const gl = this.glows[n], on = r.live ? Math.min(1, (t - r.t0) / 0.15) : Math.max(0, 1 - (t - r.t1) / 0.3);
-      gl.u.uW.value = (0.32 + 0.07 * r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on;
-      gl.strip.set(r.a, r.b, gl.u.uW.value * Math.max(1.6, KB.k.uKCoreWidth.v * 1.5), 0.3); gl.strip.mesh.visible = on > 0;
+      // a spray's bed fans out with it: its width at the far end is the teardrop's
+      const fan = r.spread > 0 ? Math.sin(r.spread) * r.len : 0;
+      gl.u.uW.value = r.spread > 0 ? fan * 0.55 : (0.32 + 0.07 * r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on; gl.u.uFan.value = r.spread > 0 ? 1 : 0;
+      gl.strip.set(r.a, r.b, r.spread > 0 ? fan * 1.3 : gl.u.uW.value * Math.max(1.6, KB.k.uKCoreWidth.v * 1.5), 0.3);
+      gl.strip.mesh.visible = on > 0;
       // the target lit warmly
       if (on > 0) lights?.add(r.b.x, r.b.y + 0.3, r.b.z, 0xc8f0a0, 3 * on * KB.k.uKGlow.v, 4);
       n++;
@@ -746,8 +986,36 @@ export class LifeFx {
     this.beamBatch.count = n * BEAM_PER; this.beamBatch.mesh.visible = n > 0;
   }
 
+  /** The healing missiles and shards in flight, between sim ticks by their speed. */
+  private drawSeeds(w: World, t: number, lights: SpellLights | null): void {
+    const m = w.missiles, dt = Math.max(0, Math.min(1 / 60, t - w.clock[0] / 60));
+    let n = 0;
+    for (let j = 0; j < m.alive.length && n < MAX_SEEDS; j++) {
+      if (!isLifeSeed(w, j)) continue;
+      const x = m.x[j] + m.vx[j] * dt, y = m.y[j] + m.vy[j] * dt, sp = Math.hypot(m.vx[j], m.vy[j]) || 1, h = this.heightAt(x, y) + SEED_H;
+      const [share, e1] = channelExtras(m.els.subarray(j * N_EL, j * N_EL + N_EL));
+      this.MU.uMp.value[n].set(x, h, y, Math.min(0.5, m.r[j]));
+      this.MU.uMv.value[n].set(m.vx[j] / sp, m.vy[j] / sp, share, e1);
+      if (n < 6) lights?.add(x, h, y, 0xb8f090, 1.2, 2.5);
+      n++;
+    }
+    // a healing missile being wound up: its seed growing at the staff (the Earth rock's charge, in Life's look)
+    const s = w.seats;
+    for (let i = 0; i < MAX_SEATS && n < MAX_SEEDS; i++) {
+      if (!s.active[i] || s.phase[i] !== PHASE.charge || !isLifeCharge(specOf(w, i))) continue;
+      const a = Math.atan2(s.aimY[i], s.aimX[i]), k = Math.min(1, s.chanTicks[i] / 60), x = w.bodies.x[i] + Math.cos(a) * 0.7, y = w.bodies.y[i] + Math.sin(a) * 0.7;
+      const [share, e1] = channelExtras(specOf(w, i).counts);
+      this.MU.uMp.value[n].set(x, this.heightAt(x, y) + SEED_H + 0.1, y, 0.12 + 0.25 * k);
+      this.MU.uMv.value[n].set(0, 0, share, e1);
+      lights?.add(x, this.heightAt(x, y) + SEED_H, y, 0xb8f090, 0.8 + 1.2 * k, 2.5);
+      n++;
+    }
+    this.MU.uNM.value = n; this.MU.uTime.value = t;
+    this.seedBatch.count = n * SEED_PER; this.seedBatch.mesh.visible = n > 0;
+  }
+
   private drawRings(t: number, lights: SpellLights | null): void {
-    const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI }));
+    const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, runes: this.ringRunes.get(`${rec.cast ?? rec.tick}:${rec.who}`) }));
     for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= ringLife()) live.push(b); }
     live.forEach((b, i) => {
       while (this.ringSlots.length <= i) { const s = new RingSlot(503 + this.ringSlots.length * 19, (x, y) => this.heightAt(x, y)); this.ringSlots.push(s); this.group.add(s.group); }
@@ -764,6 +1032,7 @@ export class LifeFx {
       s.P.uC.value.set(cx, gy, cy); s.P.uFront.value = front; s.P.uFade.value = Math.min(1, fade * 1.3); s.P.uAge.value = a;
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;
       s.ride.mesh.visible = a < L;
+      setExtras(s.P, (e) => b.runes?.[e - 1] ?? 0);
       if (lights && fade > 0.2) lights.add(cx, gy + 0.6, cy, 0xb8f090, 1.5 * fade * KR.k.uKGlow.v, Rr + 1);
       // a brief green glow on the ground under the front
       s.G.uGC.value.set(cx, cy); s.G.uGR.value = front; s.G.uGF.value = fade * Math.min(1, a / 0.05); s.G.uGFace.value = b.face; s.G.uGHalf.value = b.half;
@@ -785,6 +1054,7 @@ export class LifeFx {
       s.group.visible = true;
       s.P.uC.value.set(x, gy, y); s.P.uR.value = r; s.P.uGrow.value = Math.min(1, grow); s.P.uFade.value = fade; s.P.uTime.value = t;
       s.P.uN.value = Math.min(N_GRASS, Math.round(Math.PI * r * r * 28 * KS.k.uKDensity.v));
+      setExtras(s.P, (e) => z.els[k * N_EL + e - 1]);
       s.cover(key, x, y, r);
       s.D.uMC.value.set(x, y); s.D.uMR.value = r; s.D.uMFade.value = fade; s.D.uMGrow.value = Math.min(1, grow);
       s.ground.mesh.visible = true;

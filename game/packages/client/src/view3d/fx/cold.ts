@@ -34,19 +34,20 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
+import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
 
 /** Is this spell the Frost ring (drawn here; the stand-ins skip its burst)? Ice's ring and the mixed rings aren't, yet. */
 export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'nova' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
+  !!s && novaOrQuake(s) && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
 /** Is this spell Freezing fog (Cold's Place)? zone-fog.ts draws it; the stand-ins skip its landing ring. */
 export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.cast === 'place' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
+  !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
 /** Is this imbue event (a `move` with text 'imbue') a pure Frost burst? Its element mask holds Cold alone. */
-export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.cold;
+export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.cold;
 
 /** How the front moves, in seconds and u. */
 export const COLD = {
@@ -459,6 +460,7 @@ export class ColdNovas {
   private readonly rings = new RingTracker(isColdNova, lifeOf);
   /** Frost bursts: the ring cut to the aimed fan; they don't follow anyone (fire-wave.ts's bursts). */
   private bursts: { rec: RingRec; face: number; half: number }[] = [];
+  private readonly geysers = new GeyserWatch();
   private slots: Slot[] = [];
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
@@ -467,17 +469,28 @@ export class ColdNovas {
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0];
+    // a Frost geyser going off: a whole ring standing where it was placed (geyser.ts)
+    for (const g of this.geysers.afterStep(w)) {
+      if (g.extra !== EL.cold || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
+      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI });
+    }
     for (const e of w.events) {
-      if (e.kind !== 'move' || !isColdBurst(e) || e.who < 0 || e.who >= MAX_SEATS) continue;
-      if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;
+      if (e.kind !== 'move' || e.who < 0 || e.who >= MAX_SEATS) continue;
+      const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
+      // a Stone burst carrying Cold: small Frost rings bursting out of the line as the spines reach them
+      if (stoneExtra(e) === EL.cold) {
+        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        continue;
+      }
+      if (dup || !isColdBurst(e)) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-      this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
+      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
     }
     this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf(b.rec.r) + 0.1);
   }
 
   /** A rewind put the world back to `tick`: rings cast after it go, and every path is cut back to it. */
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
 
   /** Draw every live ring and burst at time t (s, the sim clock), asking `lights` for each front's cold light. */
   update(t: number, lights: SpellLights | null): void {

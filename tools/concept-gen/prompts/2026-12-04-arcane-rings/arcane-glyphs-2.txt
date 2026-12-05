@@ -1,0 +1,26 @@
+Generate one image with your image generation tool, then save it as arcane-glyphs-2.png in the current directory. Reply with just the file name.
+
+Three images are attached, all frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard with a staff, green goblins on the right. Keep this exact scene, camera, floor and characters in every panel.
+1. Our approved Arcane nova, the moment it goes off: a burst of compressed magic round the caster, saturated magenta, a discrete magic circle flashed as a sigil, a shock on the floor and a low translucent shell thrown out under drag, afterimage rings.
+2. Our approved Arcane burst: the same power cut to a fan thrown toward the cursor, starting at the wizard.
+3. Our approved Arcane charge: runes spiralling in round the held wizard, a small gauge of segments round the feet.
+
+We are adding GLYPHS ON THE GROUND to Arcane's nova: when it goes off, a magic circle of glyphs is drawn on the paving under it, part of the blast, and it fades as the shock passes. Later, every element Arcane can carry (Fire, Cold, Water, Steam, Lightning) will be shown by changing the glyph design, so the design needs clear, separate glyph shapes that can each be redrawn in an element's style.
+
+THE SHAPES, which every panel must get right:
+- The NOVA is a full ring CENTRED ON THE CASTER: the wizard stands exactly at the centre of the circle, the ring all round them. Never a circle set down beside or in front of the wizard.
+- The BURST is an ARC OF THAT SAME RING: a fan about a third of the circle wide, its point at the wizard, opening toward the goblins, as if the ring were cut to the side the wizard aims at. Never a whole circle placed somewhere else.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Every panel the same game camera and scene as the frames.
+
+Top row, three different glyph-circle designs for Arcane's nova, each shown on the floor at the moment it goes off, centred on the wizard, saturated magenta with white-hot lines:
+1. Geometric: concentric rings, straight spokes and diamond nodes, crisp and mechanical.
+2. Script: a ring of flowing arcane letters between two rings, with a few larger sigils.
+3. Your own idea for floor glyphs that fit a burst of compressed magic.
+
+Bottom row, the design you think works best:
+4. The charge: the glyph circle faintly forming on the floor round the wizard's feet while they hold, small and dim.
+5. The full nova, fully charged: the glyph circle at full size round the wizard, blazing, with the shock and shell.
+6. The burst: the same glyphs as an arc of the ring, a fan in front of the wizard toward the goblins.
+
+Paint with restraint: readable shapes, Arcane's magenta and white on the pale floor. No text, no labels, no numbers, no UI, no arrows.

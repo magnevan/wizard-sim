@@ -15,6 +15,8 @@ topic: Visuals and deaths
 - It stands 4.5 u, well over the wizard (the user asked for 4 to 5; it was 2.5).
 - More on the ground: the seam is a wide ruled band etched in the floor (a hot core line, a rule each side, glyph dashes, the field's light spilling over the stone) with motes rising off it.
 
+**Allies' spells passing through** (the user asked for it, then for "a cool solution, or keep it simple?"): a friendly pass is quiet and physical, an enemy hit stays loud, because allies shoot through a barrier all the time. A pass draws nothing on the glass. It bends: a shot drags it into a tent that springs back, a held beam dips it like a lens, and what's behind warps through the bend. A drawn iris and a ring round the beam came first; the user found them flat ("a circular image rendered on top of the wall"). The user on the bending version, seen with a beam and an Ice shard stream: "this looks beautiful". The raise (erupts, overshoots, a shock ring over the floor) and the soft wavering crest were kept in the same round ("Clip 2 - this looks good").
+
 **Later.** How hard a blow drains the pool (`STRUCT.absorbPerHp`) waits for the casters' regen to be balanced; the user: a goblin's blow is meant to be small.
 
 **Rejected.** The aurora curtain (my first pick): face on, its gold folds read as flame, too close to a Fire-coated field. The scales: the most shield-like, kept as an idea for how a field could lose plates as it weakens. Threads, runes and bands: busy, or decoration more than a wall.

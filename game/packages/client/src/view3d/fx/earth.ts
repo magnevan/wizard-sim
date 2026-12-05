@@ -166,9 +166,9 @@ export class EarthFx {
     }
   }
 
-  /** A rewind to w's tick: what was seen after it goes (the replay sees it again). */
-  rewind(w: World): void {
-    const t = w.clock[0] / 60;
+  /** A rewind to `tick`: what was seen after it goes (the replay sees it again). */
+  rewind(tick: number): void {
+    const t = tick / 60;
     this.recs = this.recs.filter((r) => r.t0 <= t + 1e-6);
     for (const r of this.recs) { if (r.end > t + 1e-6) r.end = Infinity; r.through = r.through.filter((h) => h.t <= t + 1e-6); }
     this.bySlot.clear();
@@ -299,5 +299,6 @@ export class EarthFx {
     (this.rocks[0].material as THREE.Material).dispose();
     this.grit.geometry.dispose(); (this.grit.material as THREE.Material).dispose();
     for (const w of this.wakes) w.dispose(); this.impacts.dispose(); this.streaks.dispose();
+    for (const l of this.carried.values()) l.dispose();
   }
 }

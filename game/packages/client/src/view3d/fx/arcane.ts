@@ -458,4 +458,3 @@ export class ArcaneBeams {
   dispose(): void { for (const s of this.slots) s.dispose(); }
 }
 
-export { BEAM_EL };

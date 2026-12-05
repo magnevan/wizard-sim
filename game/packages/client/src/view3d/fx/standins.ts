@@ -167,6 +167,9 @@ export class Standins {
     this.keys = new Set(this.recs.map((r) => r.key));
   }
 
+  /** Forget every record (a lab drawing another world). */
+  reset(): void { this.rewind(-1); }
+
   private note(w: World, e: SimEvent, tick: number): void {
     const add = (kind: keyof typeof LIFE, o: Partial<Rec>): void => {
       const key = `${tick}:${kind}:${e.who}:${Math.round(e.x * 20)}:${Math.round(e.y * 20)}:${Math.round((e.x2 ?? 0) * 20)}`;

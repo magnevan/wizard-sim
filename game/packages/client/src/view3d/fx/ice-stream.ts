@@ -513,5 +513,5 @@ export class IceStreamFx {
     this.group.visible = n > 0 || this.recs.length > 0 || extraLive;
   }
 
-  dispose(): void { this.shards.dispose(); this.shardTex.dispose(); this.sGeo.dispose(); (this.sprites.material as THREE.Material).dispose(); }
+  dispose(): void { this.shards.dispose(); this.shardTex.dispose(); this.sGeo.dispose(); (this.sprites.material as THREE.Material).dispose(); for (const x of this.extras.values()) x.dispose(); }
 }

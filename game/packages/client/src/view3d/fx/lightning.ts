@@ -509,10 +509,10 @@ export class LightningFx {
     }
   }
 
-  /** After each sim step: its Lightning events become records. */
   /** Draw held arcs carrying element `el` (an EL id) with `look` instead of leaving them to the stand-ins. */
   carry(el: number, look: ArcLook): void { this.carried.set(el, look); this.group.add(look.group); }
 
+  /** After each sim step: its Lightning events become records. */
   afterStep(w: World): void {
     const tick = w.clock[0];
     let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false, forkLook = 0;

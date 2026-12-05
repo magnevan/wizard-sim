@@ -115,29 +115,6 @@
  ],
  "decisions": [
   {
-   "id": "rv-6",
-   "area": "play",
-   "title": "Have a look: cutting the well free",
-   "html": "<p>The first playable loop is in the game (<code>index.html</code>, the infirmary; <code>?at=free</code> and <code>?at=lit</code> jump ahead). Left to right: you arrive, the well cut free, every line cleared.</p><ol><li><b>Cutting</b>: vine knots on the well and along five lines, three Strikes each with the bare staff; the knots have no body of their own, you cut the vines you see. Does hitting the vines read, or should a knot show itself (a swelling, a flash on hit)?</li><li><b>Thorns</b>: 2 hp a hit at the well (you can't heal yet), 8 on the lines. Clearing every line without healing knocks you down once. Too harsh, or right?</li><li><b>Life</b>: the well's last cut gives everyone two Life runes at once, the crystal lights and a prompt says heal yourself. No moment of its own yet. Does it want one (a pulse from the well, the camera easing in), or is the quiet right for now?</li><li><b>The lines</b> light from the well as each is cleared, and the lines they meet light with them. Right order?</li></ol><p>Also fixed on the way: the dirt work had made the paving vanish on Windows graphics (the forecourt drew as a dark void in the game); it draws again.</p>",
-   "figures": [
-    {
-     "src": "img/play-well-states.jpg",
-     "cap": "Arriving (left), the well cut free (middle), every line relit (right): the game, at 20 u"
-    }
-   ],
-   "rec": "My view: it works end to end; the weak point is the Life moment, which passes too quietly for the stop's whole point.",
-   "choices": [
-    {
-     "v": "good",
-     "label": "Looks good"
-    },
-    {
-     "v": "changes",
-     "label": "Changes (in the note)"
-    }
-   ]
-  },
-  {
    "id": "rv-5",
    "area": "ground",
    "title": "Have a look: the fields' worked earth, and the gameplay list",
@@ -802,6 +779,41 @@
     {
      "v": "redo",
      "label": "Redo (say what in the note)"
+    }
+   ]
+  },
+  {
+   "id": "rv-6",
+   "area": "people",
+   "title": "Have a look: the nurse, guard and groundskeeper in 3D",
+   "html": "<ol><li><b>The models</b>: do they match the pictures you picked (nurse b, guard b, groundskeeper b)? I see nothing lost; the groundskeeper's hat brim came out a touch thicker.</li><li><b>The clips</b>: the nurse kneels, fetches and looks around; the groundskeeper weeds; the guard waves. The guard's Wave for Help stoops forward midway. Keep it, or swap it for Wave One Hand (3 credits)?</li><li><b>What next</b>: my plan is to wait for your wounded picks (<code>pn2-*</code>), model those two with the bed clips (about 70 credits), and only then put all five in the game.</li></ol>",
+   "figures": [
+    {
+     "src": "img/pn-models-3.jpg",
+     "cap": "The three models"
+    },
+    {
+     "src": "img/pn-clips-nurse.jpg",
+     "cap": "The nurse's clips"
+    },
+    {
+     "src": "img/pn-clips-guard.jpg",
+     "cap": "The guard's clips"
+    },
+    {
+     "src": "img/pn-clips-groundskeeper.jpg",
+     "cap": "The groundskeeper's clips"
+    }
+   ],
+   "rec": "My view: all three hold up as models. The guard's stoop is the one thing I'd change, but only if it bothers you in the game.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
     }
    ]
   }
@@ -1753,7 +1765,7 @@
    "id": "npc-nurse",
    "name": "The field nurse",
    "area": "people",
-   "status": "picked, waiting on the credit OK",
+   "status": "modelled, rigged and animated; not in the game yet",
    "steps": [
     {
      "kind": "picture",
@@ -1775,6 +1787,55 @@
      "kind": "pick",
      "at": "2026-12-05",
      "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246e4-be43-7369-9a52-2732d28149ea",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "The three models, side by side"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/nurse/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246e7-82ca-7146-8d97-15865a74aca9",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/nurse/walking.glb",
+      "tools/sprites-3d/output/nurse/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Idle, Kneel on One Knee and Stand, Crouch Pick Up and Place, Long Breathe and Look Around",
+     "credits": 12,
+     "task": "01a246e8-850c-7697-9945-a23ce23fb348",
+     "imgs": [
+      {
+       "src": "img/pn-clips-nurse.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/nurse/clips.glb"
+     ]
     }
    ]
   },
@@ -1858,7 +1919,7 @@
    "id": "npc-guard",
    "name": "The guard at the road out",
    "area": "people",
-   "status": "picked, waiting on the credit OK",
+   "status": "modelled, rigged and animated; not in the game yet",
    "steps": [
     {
      "kind": "picture",
@@ -1880,6 +1941,55 @@
      "kind": "pick",
      "at": "2026-12-05",
      "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246e4-c9e7-70a9-8b5e-f3a3d0f05831",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "The three models, side by side"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/guard/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246e7-9491-74fe-b551-f83859e906d6",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/guard/walking.glb",
+      "tools/sprites-3d/output/guard/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Idle, Wave for Help",
+     "credits": 6,
+     "task": "01a246e8-872b-75d3-af5c-30cd27ac3cfa",
+     "imgs": [
+      {
+       "src": "img/pn-clips-guard.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/guard/clips.glb"
+     ]
     }
    ]
   },
@@ -1887,7 +1997,7 @@
    "id": "npc-groundskeeper",
    "name": "The groundskeeper",
    "area": "people",
-   "status": "picked, waiting on the credit OK",
+   "status": "modelled, rigged and animated; not in the game yet",
    "steps": [
     {
      "kind": "picture",
@@ -1909,6 +2019,55 @@
      "kind": "pick",
      "at": "2026-12-05",
      "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246e4-d5dd-7439-9a0b-85d9a5981fd6",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "The three models, side by side"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/groundskeeper/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246e7-ae52-7283-9bd2-91225c18e4d7",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/groundskeeper/walking.glb",
+      "tools/sprites-3d/output/groundskeeper/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Idle, Pull Radish, Long Breathe and Look Around",
+     "credits": 9,
+     "task": "01a246e8-893f-70b1-9c23-3db213e72287",
+     "imgs": [
+      {
+       "src": "img/pn-clips-groundskeeper.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/groundskeeper/clips.glb"
+     ]
     }
    ]
   },
@@ -1942,6 +2101,17 @@
    "id": "people",
    "label": "People",
    "subs": [
+    {
+     "id": "models",
+     "label": "Three in 3D",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "Nurse, guard and groundskeeper in Meshy",
+       "file": "rounds/people-models.html"
+      }
+     ]
+    },
     {
      "id": "cast2",
      "label": "The wounded, round 2",
@@ -2195,6 +2365,11 @@
    "at": "2026-12-05",
    "title": "Round 19: the wounded, redrawn",
    "html": "<p>Nurse b, guard b and groundskeeper b picked. The wounded redrawn in plain under-armour linen (no jacket), and the tended patient dropped for a second wounded soldier. Picks in <code>pn2-*</code>.</p><figure><img src=\"img/pn2-sheet.jpg\" alt=\"Round 2\"><figcaption>The two wounded soldiers, two takes each</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 20: three people in 3D",
+   "html": "<p>Nurse, guard and groundskeeper modelled, rigged and given their clips in Meshy (87 credits). Review in <code>rv-6</code>; the wounded still wait on <code>pn2-*</code>.</p><figure><img src=\"img/pn-models-3.jpg\" alt=\"The three models\"><figcaption>The nurse, the guard and the groundskeeper</figcaption></figure>"
   }
  ],
  "board": {
@@ -2405,8 +2580,8 @@
     "cells": {
      "pieces": [
       "review",
-      "nurse, guard, keeper picked; the wounded round 2",
-      "#people-cast2"
+      "three modelled; the wounded wait on your pick",
+      "#decision-rv-6"
      ],
      "surfaces": [
       "na"

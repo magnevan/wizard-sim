@@ -35,10 +35,12 @@ import { bodyHeight } from '../hud-marks';
 const pureLife = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.counts[EL.life - 1] > 0 && Array.from(s.counts).every((c, i) => c === 0 || i === EL.life - 1);
 /** Plain Life's beam (the Life beam). */
 export const isLifeBeam = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'beam' && pureLife(s);
-/** Plain Life's ring (the Healing ring). */
-export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && pureLife(s);
-/** Plain Life's burst (the Healing palm: shape 'palm', a narrow cone 3 u long; the sim marks it with a burst event 1.5 u ahead). */
-export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && pureLife(s);
+/** A heal Life leads, whatever extras it carries (their colours on some of its leaves and motes: EXTRAS). */
+const lifeLed = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life;
+/** Life's ring (the Healing ring), with or without extras. */
+export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && lifeLed(s);
+/** Life's burst (the Healing palm, with or without extras: shape 'palm', a narrow cone 3 u long; the sim marks it with a burst event 1.5 u ahead). */
+export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && lifeLed(s);
 /** Life's burst as an imbue (the old event path; kept so the stand-ins' imbue record still steps aside). */
 export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.life;
 /** A self cast with Life in it: Heal, alone, whatever else it holds (self-mix.ts). The sim compiles Life alone without
@@ -54,6 +56,37 @@ const EXTRA_COL: Partial<Record<number, [number, number, number]>> = {
   [EL.water]: [0.25, 0.75, 1.4], [EL.lightning]: [1.0, 0.8, 1.7], [EL.ice]: [0.7, 1.35, 1.6],
 };
 const MAX_EXTRAS = 4;
+/**
+ * A Life cast carrying extras (the spring's meadow, the ring's and palm's riders): uShare of its parts (the extras' runes
+ * over all its runes) each take one extra's colour, chosen by its share of the extras' runes (uECum, cumulative). The
+ * colours say what the heal also wards against. why: design/2026-12-04-place-extras-arcane-caltrops-spring
+ */
+const EXTRAS = /* glsl */ `
+uniform vec3 uEC[${MAX_EXTRAS}]; uniform vec4 uECum; uniform float uShare;
+vec4 extraOf(float k, float salt) {
+  if (rnd(k, salt) >= uShare) return vec4(0.0);
+  float q = rnd(k, salt + 1.0);
+  return vec4(q < uECum.x ? uEC[0] : q < uECum.y ? uEC[1] : q < uECum.z ? uEC[2] : uEC[3], 1.0);
+}`;
+/** EXTRAS' uniforms, one set per drawn cast. */
+const extrasUniforms = () => ({ uEC: { value: Array.from({ length: MAX_EXTRAS }, () => new THREE.Vector3()) }, uECum: { value: new THREE.Vector4(1, 1, 1, 1) }, uShare: { value: 0 } });
+type ExtrasU = ReturnType<typeof extrasUniforms>;
+/** Set EXTRAS' uniforms from a cast's rune counts (`n(e)`: the runes of element id e). */
+function setExtras(P: ExtrasU, n: (e: number) => number): void {
+  const list: [number, number][] = [];
+  let all = 0, ex = 0;
+  for (let e = 1; e <= N_EL; e++) {
+    const c = n(e);
+    all += c;
+    if (e !== EL.life && c > 0 && EXTRA_COL[e]) { list.push([e, c]); ex += c; }
+  }
+  list.sort((a, b) => b[1] - a[1]);
+  const shown = list.slice(0, MAX_EXTRAS), sum = shown.reduce((a, [, c]) => a + c, 0), cum = [1, 1, 1, 1];
+  let acc = 0;
+  shown.forEach(([e, c], i) => { const col = EXTRA_COL[e]!; P.uEC.value[i].set(col[0], col[1], col[2]); acc += c / sum; cum[i] = i === shown.length - 1 ? 1 : acc; });
+  P.uECum.value.set(cum[0], cum[1], cum[2], cum[3]);
+  P.uShare.value = all > 0 ? ex / all : 0;
+}
 
 const KB = knobUniforms('3d.life.beam', {
   uKDensity: [1.6, { min: 0.2, max: 3, help: 'motes a second in the river (more with runes)' }],
@@ -332,6 +365,7 @@ vec4 look(vec2 p) {
 const N_RIDE = 220;
 const RIDE_MOTION = /* glsl */ `
 ${KR.glsl}
+${EXTRAS}
 uniform vec3 uC; uniform float uFront, uFade, uAge, uN, uLife;
 ${FAN}
 Particle emitParticle(float k, float back) {
@@ -352,6 +386,7 @@ Particle emitParticle(float k, float back) {
   o.aspect = leaf ? 0.5 : 1.0;
   o.rot = rnd(k, 8.0) * 6.28 + a * (rnd(k, 9.0) - 0.5) * 9.0;
   o.col = vec4(leaf ? 1.0 : 0.0, uFade * (1.0 - smoothstep(0.65, 1.0, a / uLife)), rnd(k, 10.0), 0.0);
+  o.data = extraOf(k, 21.0);
   return o;
 }`;
 
@@ -360,12 +395,18 @@ ${KR.glsl}
 ${MOTE}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   if (col.x > 0.5) {
-    // a leaf of light: pointed at both ends, a bright midrib, green to gold
+    // a leaf of light: pointed at both ends, a bright midrib, green to gold; carrying an extra, in its colour round a
+    // gold-white midrib
     float e = uv.x * uv.x * 1.0 + uv.y * uv.y * 0.55 + abs(uv.y) * 0.25;
     float m = 1.0 - smoothstep(0.75, 1.0, e), rib = exp(-uv.x * uv.x * 60.0) * m;
-    vec3 c = mix(vec3(0.14, 0.7, 0.08), vec3(1.3, 1.35, 0.6), 0.25 * col.z + rib * 0.8);
+    vec3 c = data.w > 0.5 ? mix(data.xyz, vec3(1.5, 1.45, 0.9), rib * 0.6) : mix(vec3(0.14, 0.7, 0.08), vec3(1.3, 1.35, 0.6), 0.25 * col.z + rib * 0.8);
     float a = m * col.y * uKGlow;
     return vec4(c * a, a * 0.6);
+  }
+  if (data.w > 0.5) {
+    // a mote in an extra's colour, white at its core
+    float r2 = dot(uv, uv), core = exp(-r2 * 14.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502), k = col.y * uKGlow;
+    return vec4(mix(data.xyz, vec3(1.6, 1.55, 1.3), core * 0.4) * (halo * 0.95 + core * 0.6) * k, halo * 0.35 * k);
   }
   return mote(uv, col.z, col.y * uKGlow);
 }`;
@@ -396,7 +437,7 @@ class RingSlot {
   readonly ride: ParticleBatch;
   readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
   readonly A = { uFade: { value: 0 }, uClock: { value: 0 }, ...this.F, ...KR.u };
-  readonly P = { uC: { value: new THREE.Vector3() }, uFront: { value: 0 }, uFade: { value: 0 }, uAge: { value: 0 }, uN: { value: 3 }, uLife: { value: 1 }, ...this.F, ...KR.u };
+  readonly P = { uC: { value: new THREE.Vector3() }, uFront: { value: 0 }, uFade: { value: 0 }, uAge: { value: 0 }, uN: { value: 3 }, uLife: { value: 1 }, ...extrasUniforms(), ...this.F, ...KR.u };
   readonly G = { uGC: { value: new THREE.Vector2() }, uGR: { value: 1 }, uGF: { value: 0 }, uGFace: { value: 0 }, uGHalf: { value: Math.PI }, ...KR.u };
   readonly ground: GroundDecal;
   private covered = '';
@@ -420,15 +461,6 @@ class RingSlot {
 // ---- the spring ---------------------------------------------------------------------------------------------------
 
 const N_GRASS = 700, N_SPRING_MOTES = 60;
-/** The extras in the meadow: uShare of the blades, flowers and motes (the extras' runes over all the spring's runes)
- * each take one extra's colour, chosen by its share of the extras' runes (uECum, cumulative). */
-const EXTRAS = /* glsl */ `
-uniform vec3 uEC[${MAX_EXTRAS}]; uniform vec4 uECum; uniform float uShare;
-vec4 extraOf(float k, float salt) {
-  if (rnd(k, salt) >= uShare) return vec4(0.0);
-  float q = rnd(k, salt + 1.0);
-  return vec4(q < uECum.x ? uEC[0] : q < uECum.y ? uEC[1] : q < uECum.z ? uEC[2] : uEC[3], 1.0);
-}`;
 const GRASS_MOTION = /* glsl */ `
 ${KS.glsl}
 ${EXTRAS}
@@ -524,7 +556,7 @@ class SpringSlot {
   readonly ground: GroundDecal;
   readonly P = {
     uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uGrow: { value: 0 }, uFade: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 },
-    uEC: { value: Array.from({ length: MAX_EXTRAS }, () => new THREE.Vector3()) }, uECum: { value: new THREE.Vector4(1, 1, 1, 1) }, uShare: { value: 0 },
+    ...extrasUniforms(),
     ...KS.u,
   };
   readonly D = { uMC: { value: new THREE.Vector2() }, uMR: { value: 1 }, uMFade: { value: 0 }, uMGrow: { value: 0 }, ...KS.u };
@@ -648,7 +680,8 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 
 // ---- the host ------------------------------------------------------------------------------------------------------
 
-interface Burst { rec: RingRec; face: number; half: number }
+/** A ring or palm drawn; `runes`: the cast's rune counts (EXTRAS' colours), read when the sim cast it. */
+interface Burst { rec: RingRec; face: number; half: number; runes?: number[] }
 
 /** Life's casts and healing on bodies (see the head of this file). */
 export class LifeFx {
@@ -671,6 +704,8 @@ export class LifeFx {
   private SU = { uS: { value: Array.from({ length: MAX_SELF }, () => new THREE.Vector4()) }, uSH: { value: new Array(MAX_SELF).fill(2) }, uNS: { value: 0 }, ...KF.u };
   /** The last tick each body was healed by Life. */
   private healedAt = new Map<number, number>();
+  /** Each live ring's rune counts (by `cast tick:who`), read when the sim cast it. */
+  private ringRunes = new Map<string, number[]>();
   private healedBatch: ParticleBatch;
   private HU = { uHB: { value: Array.from({ length: MAX_HEALED }, () => new THREE.Vector4()) }, uHK: { value: Array.from({ length: MAX_HEALED }, () => new THREE.Vector4()) }, uNH: { value: 0 }, uTime: { value: 0 }, ...KH.u };
 
@@ -698,12 +733,17 @@ export class LifeFx {
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
-    const tick = w.clock[0];
+    const tick = w.clock[0], ringKey = (r: RingRec): string => `${r.cast ?? r.tick}:${r.who}`;
+    for (const r of this.rings.recs) {
+      const sp = specOf(w, r.who);
+      if (sp && !this.ringRunes.has(ringKey(r))) this.ringRunes.set(ringKey(r), Array.from(sp.counts));
+    }
+    for (const key of [...this.ringRunes.keys()]) if (!this.rings.recs.some((r) => ringKey(r) === key)) this.ringRunes.delete(key);
     for (const e of w.events) {
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the palm: the sim's cone (effects.ts 'palm': half a turn of 0.08, 3 u), from the caster toward the event's mark
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
-        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 3, seed: tick % 9973, path: [] }, face, half: 0.08 * Math.PI * 2 * 1.25 });
+        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 3, seed: tick % 9973, path: [] }, face, half: 0.08 * Math.PI * 2 * 1.25, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
       if (e.kind === 'heal' && e.look === EL.life && e.who >= 0) this.healedAt.set(e.who, tick);
@@ -727,7 +767,7 @@ export class LifeFx {
   }
 
   reset(): void {
-    this.rings.reset(); this.bursts = []; this.selfs = []; this.springBorn.clear(); this.healedAt.clear(); this.beams.clear();
+    this.rings.reset(); this.ringRunes.clear(); this.bursts = []; this.selfs = []; this.springBorn.clear(); this.healedAt.clear(); this.beams.clear();
     for (const s of [...this.ringSlots, ...this.springSlots]) s.hide();
   }
 
@@ -777,7 +817,7 @@ export class LifeFx {
   }
 
   private drawRings(t: number, lights: SpellLights | null): void {
-    const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI }));
+    const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, runes: this.ringRunes.get(`${rec.cast ?? rec.tick}:${rec.who}`) }));
     for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= ringLife()) live.push(b); }
     live.forEach((b, i) => {
       while (this.ringSlots.length <= i) { const s = new RingSlot(503 + this.ringSlots.length * 19, (x, y) => this.heightAt(x, y)); this.ringSlots.push(s); this.group.add(s.group); }
@@ -794,6 +834,7 @@ export class LifeFx {
       s.P.uC.value.set(cx, gy, cy); s.P.uFront.value = front; s.P.uFade.value = Math.min(1, fade * 1.3); s.P.uAge.value = a;
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;
       s.ride.mesh.visible = a < L;
+      setExtras(s.P, (e) => b.runes?.[e - 1] ?? 0);
       if (lights && fade > 0.2) lights.add(cx, gy + 0.6, cy, 0xb8f090, 1.5 * fade * KR.k.uKGlow.v, Rr + 1);
       // a brief green glow on the ground under the front
       s.G.uGC.value.set(cx, cy); s.G.uGR.value = front; s.G.uGF.value = fade * Math.min(1, a / 0.05); s.G.uGFace.value = b.face; s.G.uGHalf.value = b.half;
@@ -801,23 +842,6 @@ export class LifeFx {
       s.ground.mesh.visible = fade > 0;
     });
     for (let i = live.length; i < this.ringSlots.length; i++) this.ringSlots[i].hide();
-  }
-
-  /** The spring's extras (spring zone k): their colours and shares (EXTRAS). */
-  private extras(s: SpringSlot, w: World, k: number): void {
-    const els = w.zones.els, list: [number, number][] = [];
-    let all = 0, ex = 0;
-    for (let e = 1; e <= N_EL; e++) {
-      const n = els[k * N_EL + e - 1];
-      all += n;
-      if (e !== EL.life && n > 0 && EXTRA_COL[e]) { list.push([e, n]); ex += n; }
-    }
-    list.sort((a, b) => b[1] - a[1]);
-    const shown = list.slice(0, MAX_EXTRAS), sum = shown.reduce((a, [, n]) => a + n, 0), cum = [1, 1, 1, 1];
-    let acc = 0;
-    shown.forEach(([e, n], i) => { const c = EXTRA_COL[e]!; s.P.uEC.value[i].set(c[0], c[1], c[2]); acc += n / sum; cum[i] = i === shown.length - 1 ? 1 : acc; });
-    s.P.uECum.value.set(cum[0], cum[1], cum[2], cum[3]);
-    s.P.uShare.value = all > 0 ? ex / all : 0;
   }
 
   private drawSprings(w: World, t: number, lights: SpellLights | null): void {
@@ -832,7 +856,7 @@ export class LifeFx {
       s.group.visible = true;
       s.P.uC.value.set(x, gy, y); s.P.uR.value = r; s.P.uGrow.value = Math.min(1, grow); s.P.uFade.value = fade; s.P.uTime.value = t;
       s.P.uN.value = Math.min(N_GRASS, Math.round(Math.PI * r * r * 28 * KS.k.uKDensity.v));
-      this.extras(s, w, k);
+      setExtras(s.P, (e) => z.els[k * N_EL + e - 1]);
       s.cover(key, x, y, r);
       s.D.uMC.value.set(x, y); s.D.uMR.value = r; s.D.uMFade.value = fade; s.D.uMGrow.value = Math.min(1, grow);
       s.ground.mesh.visible = true;

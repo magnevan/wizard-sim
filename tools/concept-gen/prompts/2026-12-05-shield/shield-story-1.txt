@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as shield-story-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard and green goblins. On the right stands today's placeholder for a Shield barrier: a flat gold sheet. Keep the camera, the floor and the scale; replace the placeholder with a real force field.
+
+Shield in this game is a casting style, not an element: the caster's will to refuse, held by concentration. Its barrier is a curved wall of force about a wizard and a half tall: made of will and light, not matter; calm and disciplined; faintly translucent so the fight behind it stays readable; Shield's warm gold in a seam along its foot and along its top edge. Never solid gold metal, never a sci-fi hexagon bubble.
+
+Paint a storyboard: a grid of six panels, two rows of three, thin dark gutters between them, the same scene in each, showing one barrier's life:
+1. Raise: the red wizard thrusts his staff; a gold seam draws itself across the paving in an arc and the field rises out of it like a curtain of light pulled upward.
+2. Stand: the field holds, quiet and calm. A blue allied wizard on the near side fires a fire bolt through it: friendly shots pass through, and the bolt picks up a thin skin of the field's light as it crosses.
+3. Take a hit: a goblin's thrown spear strikes the far side and stops dead on the face; a bright ripple spreads from the point of impact.
+4. Weaken: several hits later, the wizard's concentration is draining: the field is thinner and gappy, fine bright cracks spread from the impacts, its top edge flickers.
+5. Break: a brute goblin smashes through; the field shatters into flakes of light around him.
+6. Aftermath: the flakes dissolve as they fall; only the gold seam remains glowing on the paving, fading.
+
+Make it rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

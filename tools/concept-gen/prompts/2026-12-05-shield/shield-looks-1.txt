@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as shield-looks-1.png in the current directory. Reply with just the file name.
+
+One image is attached: a frame of our game, a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard fighting goblins. On the right stands today's placeholder for a Shield barrier: a flat gold sheet. Keep the camera, floor and scale; replace the placeholder.
+
+Shield in this game is a casting style, not an element: the caster's will to refuse, held by concentration. Its barrier is a curved wall of force about a wizard and a half tall, five wizards long. It must read as will and light rather than matter, stay faintly translucent so the fight behind it is readable, and carry Shield's warm gold. Other elements will later coat it (fire, frost, water), so the bare field should be a quiet base that a coat can lie on. Never solid gold metal, never a sci-fi hexagon bubble.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them, the same scene in each with a different idea for the force field's material:
+1. Woven light: fine vertical threads of pale gold light, like a loom's warp, shimmering, denser near the gold seam at its foot.
+2. Glass pane of will: a clear, faintly gold-tinted sheet with a crisp bright rim and soft caustic glints, like a pane of light.
+3. Inscribed ward: a translucent curtain with faint golden runes and ruled lines drifting slowly upward across it.
+4. Aurora curtain: soft folds of gold-white light hanging from a bright crest, gently rippling like an aurora.
+5. Overlapping scales: translucent leaf-shaped plates of light overlapping like a pangolin's scales or a phalanx of shields, each with a gold edge.
+6. Your own idea.
+
+Make each one rich and striking but readable at this distance. No text, no labels, no numbers, no UI, no arrows.

@@ -1926,4 +1926,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Life-led spells',
   },
+  {
+    id: 'combo-26',
+    group: 'Combinations',
+    topic: 'Bursts',
+    tab: 'last-four',
+    el: 'neutral',
+    date: '2026-12-05',
+    title: 'The last four: Ice ring, Ice burst, Stone burst, Shock burst (draft)',
+    lead: 'Your direction: the Ice ring and burst carry their extra like the Shard stream; the Stone and Shock bursts follow their siblings. Before, all four drew only their leading element. The Ice ring and burst now also hit like the stream in the sim (your call): each goblin struck sets off an Arcane burst round it, or a Lightning zap on to the nearest other goblin. Frame sheets at view 14, one row per cast.',
+    items: [
+      { id: 'ice-ring', title: 'Ice ring + Arcane, Lightning, Cold, Water', text: 'Ice’s ring; each struck goblin gets the stream’s landing for the extra as the spikes reach it (Arcane’s violet burst, Lightning’s sparks and hop, Cold’s frost, Water’s splash). Cold and Water are faint at this distance.', img: ['cb26-ice-ring.jpg'] },
+      { id: 'ice-burst', title: 'Ice burst + Arcane, Lightning', text: 'The same on the wedge. The Ice + Arcane burst used to draw as Arcane’s (a wrong ranking in the view, fixed).', img: ['cb26-ice-burst.jpg'] },
+      { id: 'stone-burst', title: 'Stone burst + Fire, Ice, Arcane, Cold, Water, Steam', text: 'Earth’s line, and the extra’s own small rings bursting out of it as the spines reach them, as a geyser’s extra bursts out of the bulge. Steam leaves a wall of cloud by 1.1 s: maybe too much.', img: ['cb26-stone-burst.jpg'] },
+      { id: 'shock-burst', title: 'Shock burst: plain, + Fire, + Cold', text: 'The fork’s bolts and chain hops in the Flame or Frost arc’s look, as the discharges and strikes. The violet wedge is the fork’s own sweep (in the plain one too).', img: ['cb26-shock-burst.jpg'] },
+    ],
+    general: 'Anything else about these four',
+  },
 ];

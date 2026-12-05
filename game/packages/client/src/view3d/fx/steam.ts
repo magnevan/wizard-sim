@@ -24,7 +24,7 @@ import { GeyserWatch, STEAM } from './geyser';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, heldTicks, novaOrQuake, type RingRec } from './ring-shape';
+import { RING, RingTracker, STONE_STEAM, centerAt, heldTicks, novaOrQuake, stoneExtra, stonePops, type RingRec } from './ring-shape';
 
 /** Steam's ring (Fire + Water, Area). */
 export const isSteamNova = (s: SpellSpec | null | undefined): boolean => !!s && novaOrQuake(s) && s.scald && !s.heal;
@@ -216,6 +216,10 @@ export class SteamFx {
       if (g.extra === STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
     }
     for (const e of w.events) {
+      // a Stone burst carrying Fire and Water: small Steam rings bursting out of the line as the spines reach them
+      if (e.kind === 'move' && stoneExtra(e) === STONE_STEAM && e.who >= 0 && e.who < MAX_SEATS && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+      }
       if (e.kind === 'move' && isSteamBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
         this.bursts.push({ kind: 'burst', rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 3, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
@@ -228,7 +232,7 @@ export class SteamFx {
     this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
 
   /** Draw at time t (s, the sim clock); `bodyAt` is where each body is drawn (sim u). */
   update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {

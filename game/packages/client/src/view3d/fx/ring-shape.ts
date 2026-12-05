@@ -35,12 +35,38 @@ export const RING = {
 export const novaOrQuake = (s: SpellSpec): boolean => s.shape === 'nova' || (s.shape === 'quake' && s.form === EL.earth);
 
 /**
- * The element leading a burst with this element mask (the burst event's `els`, a bit per element id), in the rules'
- * order of forms (rules-c.js FORMS: Life, Earth, Arcane, Ice, Lightning, Water, Fire, Cold). A burst keeps its leader's
- * look whatever else it holds; the extras change what the hit does. why: code/2026-12-05-burst-leaders
+ * The element leading a burst with this element mask (the burst event's `els`, a bit per element id), in the order the
+ * sim's compile picks a burst's form: Life, Earth, Ice, Arcane, Lightning, Water, Fire, Cold (Ice outranks Arcane, unlike
+ * rules-c.js FORMS; Water with Fire is Steam's, drawn apart). A burst keeps its leader's look whatever else it holds;
+ * the extras change what the hit does. why: code/2026-12-05-burst-leaders
  */
-const BURST_LEADS = [EL.life, EL.earth, EL.arcane, EL.ice, EL.lightning, EL.water, EL.fire, EL.cold];
+const BURST_LEADS = [EL.life, EL.earth, EL.ice, EL.arcane, EL.lightning, EL.water, EL.fire, EL.cold];
 export const burstLead = (els: number): number => BURST_LEADS.find((e) => (els & (1 << e)) !== 0) ?? 0;
+
+/** Steam, as a Stone burst's extra (Fire with Water), the geysers' STEAM (geyser.ts). */
+export const STONE_STEAM = -1;
+/**
+ * The element a Stone burst (Earth's line, a `move` event with text `imbue`) carries, from the event's element mask
+ * (the caster's queue is spent by then): the first in the order below, STONE_STEAM for Fire with Water, or 0 for plain
+ * Earth or any other burst. Its own burst plays along the line, as a geyser's extra bursts out of the bulge.
+ * why: code/2026-12-05-stone-burst-extras
+ */
+export function stoneExtra(e: { text?: string; els?: number }): number {
+  const els = e.els ?? 0, has = (el: number): boolean => (els & (1 << el)) !== 0;
+  if (e.text !== 'imbue' || burstLead(els) !== EL.earth) return 0;
+  if (has(EL.fire) && has(EL.water)) return STONE_STEAM;
+  return [EL.ice, EL.arcane, EL.fire, EL.cold, EL.water].find(has) ?? 0;
+}
+/** Where along a Stone burst's line its extra bursts out: small whole rings of the element's own burst, each `wait`
+ * ticks after the cast, as Earth's spines reach it (they run the line in LINE_T s: earth-ground.ts Q.line). */
+export interface StonePop { x: number; y: number; r: number; wait: number }
+const LINE_T = 0.4, POP_STEP = 1.3, POP_R = 0.75;
+export function stonePops(e: { x: number; y: number; x2?: number; y2?: number }): StonePop[] {
+  const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, len = Math.hypot(dx, dy), out: StonePop[] = [];
+  if (len < 0.5) return out;
+  for (let s = 0.9; s <= len + 1e-3; s += POP_STEP) out.push({ x: e.x + (dx / len) * s, y: e.y + (dy / len) * s, r: POP_R, wait: Math.round(60 * LINE_T * s / len) });
+  return out;
+}
 
 /** How much slower than the tuned timing a ring of radius r plays. */
 export const stretchOf = (r: number): number => Math.min(3, Math.max(0.7, r / SHAPES.novaRadius));

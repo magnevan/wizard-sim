@@ -28,6 +28,7 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-05 · [An Ice ring or burst carrying an element hits like the Shard stream's shards](design/2026-12-05-ice-area-carries.md)
 - 2026-12-04 · [Arcane rings carrying an element: a fixed blend in the element's colour; charge raises intensity only](design/2026-12-04-arcane-carried-rings.md)
 - 2026-12-04 · [Area rings start bigger: 4.2 u at one rune](design/2026-12-04-bigger-rings.md)
 - 2026-12-04 · [Caltrops with extra Water or Cold also place real Rain or Freezing fog over the field](design/2026-12-04-caltrops-rain-fog.md)
@@ -60,6 +61,7 @@ Nothing proposed.
 
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-05 · [Life-led spells draw in Life's look, wearing their extras' colours](code/2026-12-05-life-led-looks.md)
+- 2026-12-05 · [A Stone burst carrying an element: the element's small rings burst out of the line](code/2026-12-05-stone-burst-extras.md)
 - 2026-12-04 · [Carried Arcane novas: the glyphs in arcane-nova.ts, the blast left to the element's own ring](code/2026-12-04-arcane-carried-glyphs.md)
 - 2026-12-04 · [Arcane blasts carrying an element: Arcane's sigil and wave, the element's own burst beside it](code/2026-12-04-blast-extras.md)
 - 2026-12-04 · [Caltrops carrying an element: Rain or fog stacked on the field, Arcane and Lightning as charged shards](code/2026-12-04-caltrops-extras.md)

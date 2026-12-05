@@ -28,7 +28,7 @@ import { caltropPops } from './caltrops-extra';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, arcHoldS, centerAt, runesOf, type RingRec } from './ring-shape';
+import { RING, RingTracker, arcHoldS, burstLead, centerAt, runesOf, stoneExtra, stonePops, type RingRec } from './ring-shape';
 import { selfDraws } from './self-mix';
 import { isArcaneBurst, isArcaneNova, isZoneBlast } from './fire-wave';
 import { palOf } from './standins';
@@ -902,12 +902,16 @@ export class ArcaneNovas {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: chargeOf() });
       }
       // a burst carrying an element: its glyphs as an arc of the ring (the element's own burst is the blast)
-      if (e.kind === 'move' && e.text === 'imbue' && e.els && !isArcaneBurst(e) && e.who >= 0 && e.who < MAX_SEATS) {
+      if (e.kind === 'move' && e.text === 'imbue' && e.els && !isArcaneBurst(e) && burstLead(e.els) === EL.arcane && e.who >= 0 && e.who < MAX_SEATS) {
         const car = carriedOf(maskCounts(e.els));
         if (car && !has(e.x, e.y, e.who)) {
           const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
           this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: chargeOf(), carried: car });
         }
+      }
+      // a Stone burst carrying Arcane: small whole blasts bursting out of the line as Earth's spines reach them
+      if (e.kind === 'move' && stoneExtra(e) === EL.arcane && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+        for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
       }
       // a delayed blast going off: a whole one where it was placed
       if (e.kind === 'burst' && (e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
@@ -927,7 +931,7 @@ export class ArcaneNovas {
     for (const k of this.carries.keys()) if (!liveKey(k)) this.carries.delete(k);
   }
 
-  rewind(tick: number): void { this.rings.rewind(tick); this.carriedRings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.carriedRings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
 
   /**
    * Draw every live wave at time t (s, the sim clock). `localSeat` sees its own charge gauge; `castAt` (optional) is

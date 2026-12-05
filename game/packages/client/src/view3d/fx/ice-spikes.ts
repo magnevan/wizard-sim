@@ -32,7 +32,7 @@ import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, burstLead, novaOrQuake, stretchOf, type RingRec } from './ring-shape';
+import { RING, RingTracker, burstLead, novaOrQuake, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
 
@@ -56,9 +56,31 @@ const lifeOf = (): number => Q.hold + Q.spread + Q.shatter + Q.frostHold + Q.mel
 /** Caltrops (C) and Impale (I): C's field spreads out in `front` s and its spikes melt away over `melt` s at the zone's
  * end; I's crown stabs up in `front` s, stands `hold` s and shatters like the ring's. */
 const C = { front: 0.3, melt: 0.7, cell: 0.34 }, I = { front: 0.08, hold: 0.4, r: 0.95 };
+/** A Stone burst carrying Ice: the smallest of the rings bursting out of its line (stonePops). */
+const ICE_POP_R = 1.2;
 /** The time a front with ease RING.ease reaching the edge in T s takes to reach f of the way out. */
 const eruptAt = (f: number, T: number): number => T * (1 - Math.pow(1 - Math.min(1, Math.max(0, f)), 1 / RING.ease));
 const breakAt = (f: number): number => Q.hold + Q.spread * f;
+/** Seconds after the cast that the spikes at d u out stand up through a body there: the ring of radius R, or the burst
+ * reaching R. The sim hits the whole area on the cast; what a hit carries is drawn when the spikes get there. */
+export const iceSpikeArrival = (d: number, R: number, burst: boolean): number => {
+  const r0 = burst ? 0.55 : Q.r0, T = burst ? Q.burstFront * Math.max(0.8, R / 2.5) : Q.front * stretchOf(R);
+  return eruptAt(Math.max(0, (d - r0) / Math.max(0.1, R - r0)), T) + Q.grow;
+};
+/** How long after caster `who`'s Ice ring or burst on event tick `tick` its spikes reach (x, y); 0 for none. */
+export function iceHitWait(w: World, who: number, x: number, y: number, tick: number): number {
+  for (const e of w.events) {
+    if (e.who !== who || e.tick !== tick) continue;
+    const ring = e.kind === 'burst' && e.look === EL.ice, burst = e.kind === 'move' && isIceBurst(e);
+    if (ring || burst) return iceSpikeArrival(Math.hypot(x - e.x, y - e.y), e.amount ?? 0, burst);
+  }
+  return 0;
+}
+/** The same for a chain hop off a body an Ice ring or burst struck (its `pop` names the caster); 0 for any other zap. */
+export function iceZapWait(w: World, e: { who: number; x: number; y: number; tick: number }): number {
+  const pop = w.events.find((p) => p.kind === 'move' && p.text === 'pop' && p.src === e.who && p.tick === e.tick);
+  return pop ? iceHitWait(w, pop.who, e.x, e.y, e.tick) : 0;
+}
 /** A spike's height (u) at f of the way out: the ring's tallest by the caster, the burst's at the far end. */
 const heightAt = (f: number, burst: boolean): number => burst ? 0.5 + 1.0 * f : 1.7 - 0.95 * Math.pow(f, 0.8);   // the ring's edge about 0.75 u: smaller ones don't read as able to hurt
 
@@ -619,6 +641,11 @@ export class IceSpikesFx {
     }
     for (const e of w.events) {
       if (e.who < 0 || e.who >= MAX_SEATS) continue;
+      // a Stone burst carrying Ice: small rings of Ice's spikes bursting up out of the line as Earth's spines reach them,
+      // quick as a geyser's (a ring smaller than ICE_POP_R would be one tight clump)
+      if (e.kind === 'move' && stoneExtra(e) === EL.ice && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+        for (const p of stonePops(e)) this.bursts.push({ kind: 'ring', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: Math.max(p.r, ICE_POP_R), seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, T: Q.geyserFront, spikes: null, density: 1, ver: 0, end: ENDS.ring });
+      }
       if (e.kind === 'move' && isIceBurst(e) && !has(e.who, 'burst')) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), r = e.amount ?? 2.5;
         this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, T: Q.burstFront * Math.max(0.8, r / 2.5), spikes: null, density: 1, ver: 0, end: ENDS.burst });
@@ -649,7 +676,7 @@ export class IceSpikesFx {
   }
 
   rewind(tick: number): void {
-    this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick);
+    this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
     for (const [key, r] of this.fields) if (r.rec.tick > tick) this.fields.delete(key);
   }
 

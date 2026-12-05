@@ -54,7 +54,7 @@ function status(r) {
   }
   if (look === 'scald' && (form === 'water' || form === 'fire')) return ['kept', 'Steam, rounds combo-1 and combo-2'];
   if (form === 'life' && cast === 'place') return ['kept', 'Life’s meadow, a share of its blades, flowers and motes in the extras’ colours (the extras’ runes over all the runes; life.ts), kept 2026-12-04'];
-  if (form === 'life') return ['built', 'Life’s own look in the lent shape (Healing spray, Life arc, healing missile and shards, Healing tremor) or Life’s ring and palm, a share of its motes and leaves in the extras’ colours as on the spring (life.ts, arc-life.ts), draft 2026-12-05'];
+  if (form === 'life') return ['kept', 'Life’s own look in the lent shape (Healing spray, Life arc, healing missile and shards, Healing tremor) or Life’s ring and palm, a share of its motes and leaves in the extras’ colours as on the spring (life.ts, arc-life.ts), kept 2026-12-05 (combo-25)'];
   if (cast === 'force') {
     if (form === 'ice') return ['kept', 'one extra at a time kept on combo-20; two or three together not looked at'];
     if (form === 'arcane') return ['kept', 'beams, combo-4 to combo-11 (a lesser extra as the filaments rule)'];

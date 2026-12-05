@@ -32,6 +32,8 @@ FIT = {
     'kerb': dict(len=2.0, dep=(-0.32, 0.0), hgt=(-0.6, 0.05), cut=True, budget=2500),
     'corner': dict(len=None, box=(0.72, 0.72), hgt=(-0.25, 0.14), cut=False, budget=2000),
     'niche': dict(len=2.0, dep=(-0.55, 0.12), hgt=(-2.0, 0.05 * M), cut=True, budget=8000),
+    # a building's bay: one storey (4 m) of a bay two cells wide, its face on the wall line, its mouldings proud of it
+    'bay': dict(len=4.0, dep=(-0.6, 0.15), hgt=(0.0, 4.0 * M), cut=True, budget=6000),
 }
 if piece.startswith(('setpiece.', 'dress.', 'part:')):
     # a set piece or dressing: its footprint (u) and height (m) from kit.json, or for a part of a stacked piece given as

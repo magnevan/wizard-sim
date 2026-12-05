@@ -635,7 +635,7 @@ function opening(g: THREE.Group, x0: number, x1: number, y0: number, y1: number,
  * by its kind: a room has a window, a low storey a small one, a tall room one long arched window between buttresses, an
  * arcade an open arch. The bay's ground storey can instead be plain, a door, or a gate arch two storeys high.
  */
-function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, , ground]: NonNullable<Inst['bay']>, clear?: number, st: NonNullable<Inst['st']> = [], open = false, hollow = false) {
+function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, , ground]: NonNullable<Inst['bay']>, clear?: number, st: NonNullable<Inst['st']> = [], open = false, hollow = false, made?: (THREE.Object3D | null)[] | null) {
   const gate = ground === 'gate' && st.length ? Math.min(st[0][1] + 7, h - 1.5) : -Infinity;   // a gate arch's crown (m)
   for (const [, , top] of st) if (top < h - 0.3 && top > low + 0.3 && top > gate) box(g, MAT.coping, 0, L, yOf(top - 0.12), yOf(top + 0.12), -0.6, 0.1);   // a string course
   for (const [kind, fl, top] of st) {                       // a tall room's buttresses, at its bay's two ends
@@ -658,6 +658,7 @@ function buildingBay(g: THREE.Group, L: number, h: number, low: number, [w, i, ,
   st.forEach(([kind, fl, top], k) => {
     if (clear != null && (kind === 'tall' ? top - 2.5 : fl + 0.9) < clear) return;   // behind the lower part or its roof
     if (k > 0 && fl < gate) return;                        // behind the gate arch
+    if (made?.[k]) return;                                  // a made bay model stands here (wall())
     if (k === 0 && ground === 'plain') return;
     if (k === 0 && hollow) return;                         // open: the wall itself is cut (wall())
     if (k === 0 && ground === 'gate') {
@@ -725,6 +726,7 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
   }
   if (kind === 'crown') {                                  // a lantern (a glazed drum under a cap), a bell cote (an open frame under a cap) or a spire
     if (it.v === 'spire') { for (let k = 0; k < 6; k++) put(ROOF_MAT, it.x, it.y, y - yOf(0.3) + yOf(k * 1.1), y + yOf((k + 1) * 1.1), 1.5 - k * 0.24, 1.5 - k * 0.24); put(MAT.coping, it.x, it.y, y + yOf(6.3), y + yOf(7.6), 0.12, 0.12); return g; }
+    if (it.v === 'bellcote' && ART.bellcote) { const o = ART.bellcote.clone(); o.position.set(it.x, y - yOf(0.9), it.y); g.add(o); return g; }
     const s = it.v === 'lantern' ? 2.6 : 1.4, hh = it.v === 'lantern' ? 3.0 : 2.2;
     put(GABLE_MAT, it.x, it.y, y - yOf(1.2), y + yOf(0.5), s, s);
     if (it.v === 'lantern') put(GLASS_MAT, it.x, it.y, y + yOf(0.5), y + yOf(hh), s - 0.2, s - 0.2);
@@ -752,7 +754,19 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
 }
 
 function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false, bay?: Inst['bay'], half = false, clear?: number, st?: Inst['st'], open?: number, hollow = false) {
-  if ((open != null || hollow) && bay) {                   // an open arch (a gate, an arcade) or a colonnade: the wall over it, the jambs and the arch's shoulders
+  // a made bay model (tools/kit/fit.py, piece `bay`: two cells wide, one 4 m storey) stands in for each storey it fits
+  const made = bay && bay[0] === 2 && !half && open == null && st && ART['bay-window']
+    ? st.map(([kind, fl, top], k) => (kind === 'room' && Math.abs(top - fl - 4) < 0.7 && (k > 0 || (bay[3] === 'window' && !hollow)) && (clear == null || fl >= clear - 0.1) ? ART['bay-window'] : null)) : null;
+  const first = made ? made.findIndex(Boolean) : -1, full = h;
+  if (first >= 0) {                                        // the grey wall stops under the first made storey; above it, a model or grey per storey
+    h = st![first][1];
+    st!.forEach(([, fl, top], k) => {
+      if (k < first) return;
+      if (!made![k]) box(g, MAT.wall, 0, L, yOf(fl), yOf(top), -0.6, 0);
+      else if (bay![1] === 0) { const o = made![k]!.clone(); o.position.set(0, yOf(fl), 0); o.scale.set(1, (top - fl) / 4, 1); g.add(o); }
+    });
+  }
+  if (h <= low + 0.05) { /* made from the ground up */ } else if ((open != null || hollow) && bay) {                   // an open arch (a gate, an arcade) or a colonnade: the wall over it, the jambs and the arch's shoulders
     const [w, i] = bay, W = w * L, flat = hollow && st![0][0] === 'colonnade', crown = open != null ? yOf(open) : yOf(st![0][2] - (flat ? 0.8 : 0.6));
     const x0 = flat ? 0 : hollow ? W * 0.1 : W * 0.08, x1 = W - x0, hw = (x1 - x0) / 2, m = W / 2, r = Math.min(hw, (crown - yOf(low)) * 0.6);
     const part = (a: number, b: number, y0: number, y1: number) => { const p = Math.max(0, a - i * L), q = Math.min(L, b - i * L); if (q > p) box(g, MAT.wall, p, q, y0, y1, -0.6, 0); };
@@ -766,9 +780,10 @@ function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, doo
     }
   } else box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
   if (clear == null && open == null && !hollow) box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);   // a plinth course
-  box(g, MAT.coping, 0, L, yOf(h) - yOf(0.35), yOf(h), -0.6, 0.15);                         // the cornice
+  h = full;
+  if (first < 0) box(g, MAT.coping, 0, L, yOf(h) - yOf(0.35), yOf(h), -0.6, 0.15);          // the cornice (a made bay brings its own)
   if (half) { box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0.18); return; }      // half of a building's corner pier
-  if (bay) { buildingBay(g, L, h, low, bay, clear, st, open != null, hollow); return; }
+  if (bay) { buildingBay(g, L, h, low, bay, clear, st, open != null, hollow, made); return; }
   const mid = L / 2;
   if (door) { box(g, MAT.dark, mid - 0.7, mid + 0.7, yOf(low), yOf(low + 2.7), -0.1, 0.02); box(g, MAT.coping, mid - 0.9, mid + 0.9, yOf(low + 2.7), yOf(low + 3.0), -0.1, 0.1); }
   if (v === 'window') for (const fl of [low + 1.6, low + 4.6]) {

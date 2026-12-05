@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as workshops.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard. Take only its style from it: stylised 3D, warm sandstone, gold trim, deep blue slate roofs, warm morning light. The architecture in your picture should be new.
+
+Design one building as a real architect would, and paint it standing alone on plain pale paving, seen from high up and a little to one side (a three-quarter view from the south, like a strategy game), the whole building in frame with its roofs fully visible. A small wizard in a red robe, 1.8 metres tall, stands at the main door so the size is clear.
+
+The building is the academy's workshops, where students build and repair magical instruments, about 35 metres long and two storeys. It is planned from the inside out, and each room shows on the outside:
+- the forge, with a broad chimney and a wide doorway;
+- a row of open-fronted work bays under arches along the ground floor, each one a place a cart could back into;
+- the glass studio upstairs, with a long band of tall windows and a section of glazed roof;
+- a hoist beam and loading door in a gable, for lifting crates to the upper floor;
+- a small clock or bell turret over the stair;
+- a brass water tank on a stone stand at one end.
+
+Make it one believable working building: parts of different heights and depths, some stepping forward and some back, a varied roofline, and a ground floor that is interesting to walk past. Everything is solid stone, slate, timber and brass with real thickness, buildable, with clean structure and no plants, smoke or people other than the one wizard. No text.

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "name": "concept-hall",
+  "G": 2,
+  "notes": "The great hall concept (docs/reference/buildings/concept-hall.jpg) rebuilt with the building tool, to show what the tool can't say yet (docs/threads/modular-buildings.md).",
+  "terraces": [
+    {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
+    {"id": "b-lodge", "glyph": "a", "name": "the porter's lodge", "h": 4, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-gate", "glyph": "g", "name": "the gatehouse", "h": 20, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-hall", "glyph": "h", "name": "the dining hall", "h": 12, "roof": "gable", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-turret", "glyph": "t", "name": "the stair turret", "h": 16, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-porch", "glyph": "p", "name": "the covered walk", "h": 4, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-kitchen", "glyph": "k", "name": "the kitchens", "h": 8, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"},
+    {"id": "b-kitchen-front", "glyph": "f", "name": "the kitchens' front", "h": 4, "roof": "hip", "kind": "building", "edge": "wall", "walk": false, "mat": "roof"}
+  ],
+  "corners": [
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPggggggggghhhhhhhhhhhhhhhhhhhhhPPPPPPPPPPP",
+    "PPPPPPPggggggggghhhhhhhhhhhhhhhhhhhhhkkkkkkkPPPP",
+    "PPPPPPPggggggggghhhhhhhhhhhhhhhhhhhhhkkkkkkkPPPP",
+    "PPPPPPPggggggggghhhhhhhhhhhhhhhhhhhhhkkkkkkkPPPP",
+    "PPPPPPPggggggggghhhhhhhhhhhhhhhhhhhhhkkkkkkkPPPP",
+    "PPPaaaaggggggggghhhhhhhhhhhhhhhhhhhhhkkkkkkkPPPP",
+    "PPPaaaaggggggggghhhhhhhhhhhhhhhhhhhhhkkkkkkkPPPP",
+    "PPPaaaagggggggggttthhhhhhhhhhhhhhhhhhkkkkkkkPPPP",
+    "PPPaaaagggggggggttthhhhhhhhhhhhhhhhhhPffffffPPPP",
+    "PPPaaaagggggggggtttpppppppppPPPPPPPPPPffffffPPPP",
+    "PPPPPPPPPPPPPPPPtttpppppppppPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPpppppppppPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  "objects": [
+    {"id": "e1", "kind": "edge", "name": "the hall's door", "at": [17.5, 13.5], "v": "door"},
+    {"id": "e2", "kind": "edge", "name": "the kitchens' door", "at": [41.5, 12.5], "v": "door"},
+    {"id": "m0", "kind": "marker", "at": [20, 16]}
+  ]
+}

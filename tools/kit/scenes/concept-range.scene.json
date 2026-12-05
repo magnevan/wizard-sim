@@ -11,7 +11,7 @@
     {"id": "b-l", "glyph": "l", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the lodgings", "h": 12, "roof": "gable", "ridge": "x", "storeys": ["arcade", "room", "room"], "dormers": "s", "chimneys": 2},
     {"id": "b-c", "glyph": "c", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the chapel", "h": 14, "roof": "gable", "ridge": "y", "storeys": ["tall:14"]},
     {"id": "b-k", "glyph": "k", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the link", "h": 8, "roof": "gable", "ridge": "x", "storeys": ["room", "room"]},
-    {"id": "b-g", "glyph": "g", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the gatehouse", "h": 16, "roof": "hip", "storeys": ["room", "room", "room", "room"], "dormers": "s", "dormer": "big"},
+    {"id": "b-g", "glyph": "g", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the gatehouse", "h": 16, "roof": "hip", "storeys": ["room:7", "room:4.5", "room:4.5"], "dormers": "s", "dormer": "big"},
     {"id": "b-t", "glyph": "t", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the stair turret", "h": 18, "roof": "hip", "corners": "cut", "pitch": 62, "storeys": ["low:4.5", "low:4.5", "low:4.5", "low:4.5"]},
     {"id": "b-h", "glyph": "h", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the great hall", "h": 14, "roof": "gable", "ridge": "x", "storeys": ["tall:14"], "dormers": "s"},
     {"id": "b-e", "glyph": "e", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the east wing", "h": 8, "roof": "gable", "ridge": "x", "storeys": ["room", "room"], "chimneys": 2}

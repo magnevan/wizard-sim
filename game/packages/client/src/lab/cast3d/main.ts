@@ -85,6 +85,9 @@ const SWEEP_AMP = 0.55, SWEEP_RATE = 2.4;
 let MOVE = q.get('move') === '1';
 /** ?once=1: after the cast goes off, seat 0 does nothing more (the demo would cast again), so a floor can burn out. */
 const ONCE = q.get('once') === '1';
+const WALL_HP = q.has('wallhp') ? Number(q.get('wallhp')) : 1;
+/** Walls ?wallhp= has scaled (slot:born), once each; a new run starts it again. */
+const wallScaled = new Set<string>();
 const CLIP = q.get('clip') === '1';
 /** ?studio=1: the VFX Studio's panel beside the live cast (studio.ts). */
 const STUDIO = q.get('studio') === '1';
@@ -123,6 +126,9 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist
   far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },
   attack: { gob: [[-2.4, 1.3, ARCH.swarmer], [-4.6, -3.4, ARCH.brute], [0.6, -1.8, ARCH.grabber]], hold: false },
+  // goblins up the screen beyond a barrier placed between them and the caster (aim -4,-2.5, so it stands broadside to the
+  // camera): they come at it, the brute last, a caster shooting
+  wall: { gob: [[-5.2, -5.5, ARCH.swarmer], [-2.8, -5.5, ARCH.swarmer], [-4, -6.6, ARCH.swarmer], [-4.5, -9.5, ARCH.brute], [-1, -9, ARCH.caster]], hold: false },
 };
 
 /** One recipe parsed: the demo, and its moment. */
@@ -234,6 +240,7 @@ spells.standins.drawSteam = ALL_FIRE;
 spells.standins.drawLightning = ALL_FIRE;
 spells.standins.drawLife = ALL_FIRE;
 spells.standins.drawIce = ALL_FIRE;
+spells.standins.drawShield = ALL_FIRE;
 pending.push(spells.load());
 
 // ?hit=1: the sim's own shapes, as white dots on the floor
@@ -307,6 +314,7 @@ function runTo(r: Recipe): Run {
   const t0 = findCast(r.demo), end = Math.max(0, t0 + Math.round(r.t * 60));
   sweepFrom = t0;
   spells.reset();
+  wallScaled.clear();
   const run: Run = { w, bodies, bursts, t0, next: 0 };
   stepTo(run, r.demo, end);
   return run;
@@ -318,6 +326,11 @@ function stepTo(run: Run, d: Demo, end: number): void {
   for (; run.next < end; run.next++) {
     bodies.beforeStep(w);
     stepLab(w, run.next, d, run.t0 - 12);
+    // ?wallhp=0.2: walls raised this step get that share of their hp, so a break comes within a clip's length
+    if (WALL_HP !== 1) for (let k = 0; k < w.walls.type.length; k++) {
+      const id = `${k}:${w.walls.born[k]}`;
+      if (w.walls.type[k] && !wallScaled.has(id)) { wallScaled.add(id); w.walls.hp[k] = w.walls.maxHp[k] *= WALL_HP; }
+    }
     bodies.afterStep(w);
     spells.afterStep(w);
     // every step, not only the frame drawn: each floor cell then shows its true age (Spells3D.watchFloor)

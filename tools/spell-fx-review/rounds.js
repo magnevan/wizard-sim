@@ -1960,4 +1960,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about Shield’s force field',
   },
+  {
+    id: 'shield-2',
+    group: 'Shield',
+    topic: 'Barrier',
+    tab: 'The glass pane in motion',
+    el: 'neutral',
+    date: '2026-12-05',
+    title: 'The barrier as a glass pane, in motion (draft)',
+    lead: 'Your pick from shield-1, built in the game (fx/force-field.ts), with the focus you asked for: motion and how it answers hits. The sim now tells the view where each hit lands. Both clips: a Barrier arc raised between the caster and goblins coming at it, at view 8.',
+    items: [
+      { id: 'barrier', title: 'Raise, hits, weakening', text: 'A gold seam is drawn on the floor and the pane rises out of it. Each hit flashes at the point, sends a ring out over the glass and flexes it; a shot turned back flashes brighter. Fine cracks spread from where it was hit as it weakens, and below a third of its health it flickers and opens gaps. The edges are inked (a dark amber band with a hot gold core), because bright gold on the pale paving washes to white.', vid: [['sf1-barrier.mp4', 'Normal health: hits, cracks, gaps']], ask: 'How does it look and answer hits?' },
+      { id: 'break', title: 'The break', text: 'The same wall at low health (lab only, so it breaks in time). A broken section shows fully cracked for a beat, then bursts into shards of glass that tumble and dissolve before they land; the seam lingers a moment. A dismissed or drained wall sinks back into its seam instead.', vid: [['sf1-break.mp4', 'Low health: a section breaks']], ask: 'How is the break?' },
+    ],
+    general: 'Anything else about the barrier',
+  },
 ];

@@ -47,6 +47,12 @@ import { sprayDrop } from '../../spray-drop';
 
 
 const TAU = Math.PI * 2;
+/** Is (x, y) the middle of a wall slot that has just gone (its ends are kept until the slot is reused)? */
+const brokenBarrierAt = (w: World, x: number, y: number): boolean => {
+  const wl = w.walls;
+  for (let k = 0; k < MAX_WALLS; k++) if (!wl.type[k] && Math.abs((wl.x1[k] + wl.x2[k]) / 2 - x) < 1e-6 && Math.abs((wl.y1[k] + wl.y2[k]) / 2 - y) < 1e-6) return true;
+  return false;
+};
 /** Heights (u over the floor): a staff's tip, a missile's flight, a beam, a wizard's chest. */
 const STAFF_H = 1.35, MISSILE_H = 1.25, BEAM_H = 1.35;
 /** Wall heights (u) when whole: a wizard is 2.7. */
@@ -130,6 +136,8 @@ export class Standins {
   drawLife = false;
   /** True: the Shard stream's shards draw as stand-ins. False: as fx/ice-stream.ts draws them (shards, their breath mist). */
   drawIce = false;
+  /** Draw the barriers of Shield alone as stand-ins (else force-field.ts). */
+  drawShield = false;
   /** Set by the host: is missile j a Shard stream shard drawn by fx/ice-stream.ts? */
   iceShard: ((w: World, j: number) => boolean) | null = null;
   /** Whether ice-stream.ts draws the Shard stream's chain hops (zaps in the Ice look): stream-extra.ts. */
@@ -188,6 +196,8 @@ export class Standins {
           // a blast's Arcane wave goes off beside its extra's burst
           if (!standin && !(go.blast && this.drawArcane)) return;
         }
+        // a barrier breaking: force-field.ts shatters it (the burst sits at the gone wall's middle)
+        if (e.look === EL.shield && !this.drawShield && brokenBarrierAt(w, e.x ?? 0, e.y ?? 0)) return;
         add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, coldNova: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)), fireWave: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)), arcWave: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)), earthGround: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)), water: e.who < MAX_SEATS && isWaterNova(sp), lifeFx: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp) || isLifeThrown(sp)), iceFx: e.who < MAX_SEATS && (isIceNova(sp) || isIcePatch(sp)),
           // Steam's ring (steam.ts), and its cloud's landing (the cloud is zone-fog.ts's)
           steam: e.who < MAX_SEATS && (isSteamNova(sp) || (!!sp && sp.scald && !sp.heal && sp.shape === 'patch')) });
@@ -348,6 +358,7 @@ export class Standins {
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
       if (ty === WALL.ice) { B.slab(ax, ay, bx, by, 0.45, h, ICE_COL, ICE_TOP); B.sheet(B.glowBuf, ax, ay, bx, by, h, palOf(EL.ice).light, 0.0, palOf(EL.ice).light, 0.25); continue; }
+      if (ty === WALL.barrier && !this.drawShield) continue;   // force-field.ts
       // a barrier (Shield alone) or a curtain (a coated field), thinning as it weakens
       const lead = ty === WALL.barrier ? EL.shield : leadOf(wl.els, k, EL.shield) || EL.shield, P = palOf(lead);
       const shim = 0.8 + 0.2 * Math.sin(t * 6 + k);

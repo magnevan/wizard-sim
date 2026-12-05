@@ -29,7 +29,7 @@ import { ParticleBatch, premulMaterial } from './particles';
 import { GeyserWatch } from './geyser';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
 
 const TAU = Math.PI * 2;
 
@@ -593,8 +593,14 @@ export class FireWaves {
       this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }
     for (const e of w.events) {
-      if (e.kind !== 'move' || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e)) || e.who < 0 || e.who >= MAX_SEATS) continue;
-      if (this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who)) continue;
+      if (e.kind !== 'move' || e.who < 0 || e.who >= MAX_SEATS) continue;
+      const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
+      // a Stone burst carrying this element: small whole rings of it bursting out of the line as the spines reach them
+      if (this.element === EL.fire && stoneExtra(e) === EL.fire) {   // Arcane's are arcane-nova.ts's
+        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+        continue;
+      }
+      if (dup || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e))) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
       this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false });
     }
@@ -621,7 +627,7 @@ export class FireWaves {
   /** A rewind put the world back to `tick`: waves cast after it go. */
   rewind(tick: number): void {
     this.rings.rewind(tick);
-    this.bursts = this.bursts.filter((b) => b.rec.tick <= tick);
+    this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
   }
 
   /** Draw every live wave at time t (s, the sim clock). */

@@ -38,7 +38,7 @@ import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stretchOf, type RingRec } from './ring-shape';
+import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
 
 /** Is this spell the Frost ring (drawn here; the stand-ins skip its burst)? Ice's ring and the mixed rings aren't, yet. */
 export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
@@ -475,8 +475,14 @@ export class ColdNovas {
       this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI });
     }
     for (const e of w.events) {
-      if (e.kind !== 'move' || !isColdBurst(e) || e.who < 0 || e.who >= MAX_SEATS) continue;
-      if (this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who)) continue;
+      if (e.kind !== 'move' || e.who < 0 || e.who >= MAX_SEATS) continue;
+      const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
+      // a Stone burst carrying Cold: small Frost rings bursting out of the line as the spines reach them
+      if (stoneExtra(e) === EL.cold) {
+        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        continue;
+      }
+      if (dup || !isColdBurst(e)) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
       this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
     }
@@ -484,7 +490,7 @@ export class ColdNovas {
   }
 
   /** A rewind put the world back to `tick`: rings cast after it go, and every path is cut back to it. */
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => b.rec.tick <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
 
   /** Draw every live ring and burst at time t (s, the sim clock), asking `lights` for each front's cold light. */
   update(t: number, lights: SpellLights | null): void {

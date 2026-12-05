@@ -62,7 +62,7 @@ function status(r) {
     if (form === 'earth') return ['kept', 'missiles, combo-17 to combo-19'];
   }
   if (cast === 'area') {
-    if (form === 'ice') return ['leader', 'drawn as the plain Ice ring (ice-spikes.ts claims any Ice-led ring); the extras show nothing'];
+    if (form === 'ice') return ['built', 'Ice’s ring, and each body it strikes gets the Shard stream’s landing for the extra when the spikes reach it (Arcane bursts round it and Lightning chains on, in the sim too: effects.ts carryOnHit; stream-*.ts), draft 2026-12-05'];
     if (form === 'arcane') return ['kept', `the nova's layered ${name(look)} glyph circle under the element's own blast, combo-23`];
     if (form === 'earth') return ['kept', look === 'arcane' ? 'Earth’s heave with Arcane’s nova at the start and its sigil burning on the tiles the crest lifts (earth-ground.ts), kept 2026-12-04 (combo-24)' : `Earth’s heave with the ${name(look)} ring riding out over it (ring-shape.ts novaOrQuake), kept 2026-12-04 (combo-24)`];
     if (form === 'lightning') return ['kept', `the ${look === 'fire' ? 'Flame' : 'Frost'} arc’s look on Discharge’s own bolts to bodies and its floor crackles (lightning.ts), kept 2026-12-04`];
@@ -81,6 +81,8 @@ function status(r) {
   }
   if (cast === 'conjure') {
     if (form === 'arcane') return ['kept', 'the element’s own burst with Arcane’s glyph arc (arcane-nova.ts), combo-23'];
+    if (form === 'ice') return ['built', 'Ice’s burst, and each body it strikes gets the Shard stream’s landing for the extra when the spikes reach it (Arcane bursts round it and Lightning chains on, in the sim too), draft 2026-12-05'];
+    if (form === 'earth') return ['built', 'Earth’s line, and the extra’s own small rings bursting out of it as the spines reach them (ring-shape.ts stonePops), draft 2026-12-05'];
     if (form === 'lightning') return ['built', 'the Flame or Frost arc’s look (whichever it carries) on the fork’s own bolts and their chain hops, as the discharges (lightning.ts), draft 2026-12-05'];
     return ['leader', `${name(form)}’s own burst; the extras show only on what it hits (a burst keeps its leader’s look: ring-shape.ts burstLead, 2026-12-05). How the extras should show is open`];
   }

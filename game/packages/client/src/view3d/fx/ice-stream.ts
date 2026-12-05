@@ -32,8 +32,9 @@ async function loadTex(name: 'shards' | 'glitter'): Promise<void> {
   } catch { /* drawn without it */ }
 }
 if (typeof document !== 'undefined') await Promise.all([loadTex('shards'), loadTex('glitter')]);
-import { EL, MAX_MISSILES, PF, type World } from '@wizard-sim/sim';
-import { streamExtraOf, type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
+import { EL, MAX_MISSILES, MAX_SEATS, PF, specOf, type World } from '@wizard-sim/sim';
+import { iceHitWait, iceZapWait } from './ice-spikes';
+import { STREAM_EXTRAS, streamExtraOf, type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
 import type { SpellLights } from './lights';
 import { HASH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
@@ -406,8 +407,18 @@ export class IceStreamFx {
       for (const e of w.events) {
         if (e.kind !== 'zap' || e.look !== EL.ice || e.tick !== tick - 1 || e.x2 === undefined || e.y2 === undefined) continue;
         if (this.zaps.some((z) => z.tick === tick && z.from === e.who && z.x2 === e.x2 && z.z2 === e.y2)) continue;
-        this.zaps.push({ tick, t, seed: tick * 0.37 + e.who * 3.1, x: e.x, z: e.y, x2: e.x2, z2: e.y2, from: e.who });
+        this.zaps.push({ tick, t: t + iceZapWait(w, e), seed: tick * 0.37 + e.who * 3.1, x: e.x, z: e.y, x2: e.x2, z2: e.y2, from: e.who });
       }
+    }
+    // an Ice ring or burst carrying an extra: each body it struck gets the extra's landing, as a shard's that stood still
+    // there (effects.ts carryOnHit); the extra is the caster's first in the stream's order (streamExtraOf)
+    for (const e of w.events) {
+      if (e.kind !== 'move' || e.text !== 'pop' || e.look !== EL.ice || e.tick !== tick - 1 || e.src === undefined) continue;
+      const counts = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] ? specOf(w, e.who).counts : null;
+      const el = counts ? STREAM_EXTRAS.find((x) => counts[x - 1] > 0) : undefined, list = el ? this.lands.get(el) : undefined;
+      if (!el || !counts || !list || list.some((r) => r.tick === tick && r.hit === e.src)) continue;
+      const g = this.heightAt(e.x, e.y), wait = iceHitWait(w, e.who, e.x, e.y, tick - 1);
+      list.push({ tick, t: t + wait, seed: tick * 0.53 + e.src * 7.7, x: e.x, h: g + MISSILE_H, z: e.y, g, dx: e.x2 ?? 1, dz: e.y2 ?? 0, speed: 0, hit: e.src, n: counts[el - 1], scale: 1 });
     }
     for (const [el, list] of this.lands) {
       const keep = t - (this.extras.get(el)?.after ?? 0);
@@ -495,9 +506,9 @@ export class IceStreamFx {
     this.shards.count = n;
     let extraLive = false;
     for (const [el, look] of this.extras) {
-      const lands = this.lands.get(el) ?? [], zaps = el === EL.lightning ? this.zaps : [], fl = flying.get(el) ?? [];
+      const all = this.lands.get(el) ?? [], lands = all.some((L) => L.t > t) ? all.filter((L) => L.t <= t) : all, zaps = el !== EL.lightning ? [] : this.zaps.some((z) => z.t > t) ? this.zaps.filter((z) => z.t <= t) : this.zaps, fl = flying.get(el) ?? [];
       look.update(t, lands, zaps, fl, lights);
-      extraLive ||= lands.length > 0 || zaps.length > 0 || fl.length > 0;
+      extraLive ||= all.length > 0 || zaps.length > 0 || fl.length > 0;
     }
     this.group.visible = n > 0 || this.recs.length > 0 || extraLive;
   }

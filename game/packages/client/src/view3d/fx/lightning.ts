@@ -26,6 +26,7 @@ import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
+import { iceZapWait } from './ice-spikes';
 import type { SpellLights } from './lights';
 import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
@@ -43,7 +44,9 @@ const MAX_SEGS = 4000;
  * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
  */
 type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
-interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number }
+interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
+  /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
+  wait?: number }
 
 export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 export type V3 = [number, number, number];
@@ -542,7 +545,7 @@ export class LightningFx {
       // the Shard stream's chain (Ice + Lightning): a struck body's hop on to the next, drawn as Lightning's own chain hop
       if (look === EL.ice && this.streamHops) {
         const x2 = e.x2 ?? e.x, y2 = e.y2 ?? e.y;
-        this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: false, n: 1, link: 1, look: EL.lightning, carry: 0, seed: tick * 3 + Math.round(x2 * 7 + y2 * 13) });
+        this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: false, n: 1, link: 1, look: EL.lightning, carry: 0, seed: tick * 3 + Math.round(x2 * 7 + y2 * 13), wait: iceZapWait(w, e) });
         continue;
       }
       if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
@@ -578,7 +581,7 @@ export class LightningFx {
     ((B.mesh.material as THREE.ShaderMaterial).uniforms.uHazeT as THREE.IUniform<number>).value = t;   // the haze texture drifts on the effect clock (frozen frames and rollback draw it the same)
     let sc = 0;
     for (const r of this.recs) {
-      const t0 = r.tick / 60, age = t - t0;
+      const t0 = r.tick / 60 + (r.wait ?? 0), age = t - t0;
       if (age < 0) continue;
       if (r.kind === 'chan' || r.kind === 'snap') {
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);

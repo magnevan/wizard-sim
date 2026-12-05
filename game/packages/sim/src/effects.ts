@@ -136,8 +136,9 @@ function surge(w: World, x: number, y: number, p: Payload, src: number): void {
 
 /**
  * Every body within `r` of (x, y), except `skip`, gets the payload, pushed away from the centre.
- * `axis` multiplies only the element's own axis (chill, push): the Frost and Splash rings' instant strength. */
-export function disc(w: World, p: Payload, src: number, x: number, y: number, r: number, scale: number, skip: number, northOf?: number, axis = 1): void {
+ * `axis` multiplies only the element's own axis (chill, push): the Frost and Splash rings' instant strength.
+ * `struck`, when given, collects the bodies hit, in body order. */
+export function disc(w: World, p: Payload, src: number, x: number, y: number, r: number, scale: number, skip: number, northOf?: number, axis = 1, struck?: number[]): void {
   const b = w.bodies;
   setHitKind(HIT_KIND.burst);
   for (let i = 0; i < b.kind.length; i++) {
@@ -147,6 +148,22 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
     const o = hitOpts(p, src, scale, d > 1e-6 ? dx / d : 1, d > 1e-6 ? dy / d : 0);
     if (axis !== 1) o.axis = axis;
     hit(w, i, p, o);
+    struck?.push(i);
+  }
+}
+
+/** An Ice-led ring or burst carrying an extra hits each body as a shard of the Shard stream would: Arcane bursts round
+ * it, Lightning chains on to the nearest other body (tickMissiles); Cold and Water add nothing past the hit itself.
+ * why: design/2026-12-05-ice-area-carries */
+const carriesOnHit = (spec: SpellSpec): boolean => spec.form === EL.ice && !spec.heal && spec.mod !== null;
+function carryOnHit(w: World, p: Payload, src: number, struck: readonly number[], scale: number): void {
+  const b = w.bodies;
+  for (const i of struck) {
+    // for the view, which draws the extra's own landing there as a shard's: src the body struck, x2/y2 the heading from the caster
+    const dx = b.x[i] - b.x[src], dy = b.y[i] - b.y[src], d = len(dx, dy);
+    w.events.push({ tick: w.clock[0], kind: 'move', who: src, src: i, x: b.x[i], y: b.y[i], x2: d > 1e-6 ? dx / d : 1, y2: d > 1e-6 ? dy / d : 0, text: 'pop', look: p.look });
+    if (p.mod === 'burst') disc(w, p, src, b.x[i], b.y[i], SHAPES.burstRadius, 0.4 * scale, i);
+    else if (p.mod === 'chain') { const n2 = nearest(w, b.x[i], b.y[i], SHAPES.arcJump, [i, src], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * scale); }
   }
 }
 
@@ -178,7 +195,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
   if (spec.form === EL.lightning) fork(w, src, spec, face, reach, k, half);
   else {
     setHitKind(HIT_KIND.burst);
-    const line = imbueLine(spec);
+    const line = imbueLine(spec), struck: number[] = [];
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || i === src) continue;
       if (line) {
@@ -189,7 +206,9 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       const ho = hitOpts(p, src, power * SHAPES.imbuePower, dx, dy);
       if (spec.form === EL.water) ho.push *= SHAPES.ringPush; // the Water burst shoves as hard as the Splash ring (Weapon casts carry no Push mod)
       hit(w, i, p, ho);
+      struck.push(i);
     }
+    if (carriesOnHit(spec)) carryOnHit(w, p, src, struck, power * SHAPES.imbuePower);
   }
   let mask = 0;
   for (let e = 1; e <= N_EL; e++) if (spec.counts[e - 1]) mask |= 1 << e;
@@ -262,7 +281,9 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // the Frost ring chills harder, the Splash ring pushes further. The Fire ring's burst is already that.
       // (chill goes by rune, so the Frost ring's chill leaves out the blast factor that turns Cold's per-second damage into one hit)
       const axis = spec.heal || spec.scald || spec.freeze ? 1 : spec.form === EL.cold ? SHAPES.ringChill / blast : spec.form === EL.water ? SHAPES.ringPush : 1;
-      disc(w, p, src, x, y, r, k * blast * close * (spec.heal ? SHAPES.healRingPower : 1), spec.heal ? -1 : src, fixed ? y : undefined, axis); // the Healing ring heals you too; a fixture's covers only the side it faces
+      const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * (spec.heal ? SHAPES.healRingPower : 1);
+      disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed ? y : undefined, axis, struck); // the Healing ring heals you too; a fixture's covers only the side it faces
+      if (struck) carryOnHit(w, p, src, struck, scale);
       burstEvent(w, src, x, y, r, spec.look);
       break;
     }

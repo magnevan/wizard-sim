@@ -44,7 +44,9 @@ try {
     // page that stalls past the game's 2.5 s silence limit is dropped by design, and this says so.
     await p.evaluateOnNewDocument(() => { const g = (window.__gap = { max: 0, last: performance.now() }); setInterval(() => { const n = performance.now(); g.max = Math.max(g.max, n - g.last); g.last = n; }, 50); });
   }
-  await Promise.all([a.goto(url), b.goto(url)]);
+  // the page's load event waits on its loading screen's blocking work (see loaded): navigations end at the DOM, loaded() does the rest
+  const nav = { waitUntil: 'domcontentloaded', timeout: 180000 };
+  await Promise.all([a.goto(url, nav), b.goto(url, nav)]);
   const net = (p) => p.evaluate(() => {
     const n = window.wizardSim?.net, s = n?.session, stall = Math.round(window.__gap?.max ?? 0);
     if (window.__gap) window.__gap.max = 0;
@@ -58,7 +60,9 @@ try {
       .catch(async (e) => { console.log('panel:', await p.evaluate(() => document.getElementById('netplay')?.outerHTML.slice(0, 300) ?? 'none')); throw e; });
     await p.evaluate((a) => document.querySelector(`#netplay [data-act="${a}"]`).click(), act);
   };
-  const loaded = (p) => p.waitForFunction(() => !!window.wizardSim?.net, { timeout: 20000, polling: 100 });
+  // Loaded means past the loading screen (view.busy, loading-screen.ts): the shader warm-up blocks the page for tens
+  // of seconds with two pages on one GPU, and the Co-op panel stays empty until it ends.
+  const loaded = (p) => p.waitForFunction(() => !!window.wizardSim?.net && !window.wizardSim.view.busy, { timeout: 180000, polling: 100 });
   await Promise.all([loaded(a), loaded(b)]);
 
   console.log('pages loaded');
@@ -140,7 +144,7 @@ try {
   await a.evaluate(() => { const l = window.wizardSim.net.link; l.lag = 0; l.jitter = 0; l.loss = 0; });
 
   // 3. B reloads mid-match: A drops it (the seat shows as gone), then B rejoins its seat.
-  await b.reload();
+  await b.reload(nav);
   await loaded(b);
   await a.waitForFunction(() => { const s = window.wizardSim.net.session; return s.isGone(s.tick, 1); }, { timeout: 15000, polling: 100 });
   const ta = (await net(a)).tick;

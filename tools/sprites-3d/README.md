@@ -103,8 +103,12 @@ The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` 
 | nurse (infirmary) | `01a246e4-be43-7369-9a52-2732d28149ea` | `01a246e7-82ca-7146-8d97-15865a74aca9` | `01a246e8-850c-7697-9945-a23ce23fb348` |
 | guard (infirmary) | `01a246e4-c9e7-70a9-8b5e-f3a3d0f05831` | `01a246e7-9491-74fe-b551-f83859e906d6` | `01a246e8-872b-75d3-af5c-30cd27ac3cfa` |
 | groundskeeper (infirmary) | `01a246e4-d5dd-7439-9a0b-85d9a5981fd6` | `01a246e7-ae52-7283-9bd2-91225c18e4d7` | `01a246e8-893f-70b1-9c23-3db213e72287` |
+| wounded (infirmary) | `01a246f2-e42a-734b-923a-07624f58b013` | `01a246f4-3a2a-77b3-bbcd-a5dc0565c8f3` | `01a246f4-a17f-72f7-8e89-cc6a1c9fd474` |
+| wounded2 (infirmary) | `01a246f2-eee3-74ad-91a0-6d0a797e7e1a` | `01a246f4-4c05-7143-8d10-8b397a2cb20b` | `01a246f4-a330-70ef-98ea-7d78d493d762` |
 
 The hooded raider's are listed above under `--anim`. Credits spent: 40 on the hooded raider, 142 on the five (75 models, 25 rigs, 42 clips).
+
+The infirmary's people (2026-12-05, 163 credits for five) are scenery characters, not yet in the game. The two wounded soldiers' bed clips don't all lie the same way. Sleep Normally, Groan Holding Stomach, Sit Lie Bed and Stand Up lie with the head 0.6 m behind the hips (−forward). Toss and Turn lies the other way (head 0.5 m forward), so it needs a 180° yaw on the cot; don't edit the clip. Stand Up ends 0.5 m forward of where it starts, stepping off the cot's foot. The hips stay within 5 cm in the lying clips.
 
 ## The wizard
 

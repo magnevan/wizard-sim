@@ -748,7 +748,8 @@
      "v": "redo",
      "label": "Redo (say what in the note)"
     }
-   ]
+   ],
+   "closed": "b"
   },
   {
    "id": "pn2-wounded2",
@@ -780,7 +781,8 @@
      "v": "redo",
      "label": "Redo (say what in the note)"
     }
-   ]
+   ],
+   "closed": "b"
   },
   {
    "id": "rv-6",
@@ -806,6 +808,38 @@
     }
    ],
    "rec": "My view: all three hold up as models. The guard's stoop is the one thing I'd change, but only if it bothers you in the game.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
+    }
+   ],
+   "closed": "good"
+  },
+  {
+   "id": "rv-7",
+   "area": "people",
+   "title": "Have a look: the two wounded soldiers in 3D",
+   "html": "<ol><li><b>The models</b>: wounded b and wounded2 b. The man's arm wrap came out only as a torn patch at the shoulder; the rest held. Good enough, or worth a redo (15 credits plus the rig and clips again)?</li><li><b>The bed clips</b>: sleeping, groaning, tossing, sitting up and lying down, and standing up for when they're healed. Is that the right set for the cots?</li><li><b>What next</b>: my plan is to put all five in the game as scenery people (export, a scenery-person kind, placed on the cots and at their posts), with hair and skin recolours so the cots don't look cloned. OK to start that?</li></ol>",
+   "figures": [
+    {
+     "src": "img/pn-models-wounded.jpg",
+     "cap": "The two wounded models"
+    },
+    {
+     "src": "img/pn-clips-wounded.jpg",
+     "cap": "The man's clips"
+    },
+    {
+     "src": "img/pn-clips-wounded2.jpg",
+     "cap": "The woman's clips"
+    }
+   ],
+   "rec": "My view: both hold up. The missing arm wrap won't show on a cot under a sheet, so I'd keep them and move on to the game.",
    "choices": [
     {
      "v": "good",
@@ -1843,7 +1877,7 @@
    "id": "npc-wounded",
    "name": "The wounded soldier (the six on the cots)",
    "area": "people",
-   "status": "round 2, your pick",
+   "status": "modelled, rigged and animated; not in the game yet",
    "steps": [
     {
      "kind": "picture",
@@ -1882,6 +1916,60 @@
       }
      ],
      "note": "Sources: <code>docs/reference/infirmary-npcs/wounded-r2-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded-r2.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246f2-e42a-734b-923a-07624f58b013",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "The two wounded models"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246f4-3a2a-77b3-bbcd-a5dc0565c8f3",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded/walking.glb",
+      "tools/sprites-3d/output/wounded/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Sleep Normally, Groan Holding Stomach in Sleep, Toss and Turn, Sit Lie Bed, Stand Up, Idle",
+     "credits": 18,
+     "task": "01a246f4-a17f-72f7-8e89-cc6a1c9fd474",
+     "imgs": [
+      {
+       "src": "img/pn-clips-wounded.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded/clips.glb"
+     ]
     }
    ]
   },
@@ -2075,7 +2163,7 @@
    "id": "npc-wounded2",
    "name": "The second wounded soldier",
    "area": "people",
-   "status": "round 2, your pick",
+   "status": "modelled, rigged and animated; not in the game yet",
    "steps": [
     {
      "kind": "picture",
@@ -2092,6 +2180,60 @@
       }
      ],
      "note": "Sources: <code>docs/reference/infirmary-npcs/wounded2-r2-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded2-r2.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246f2-eee3-74ad-91a0-6d0a797e7e1a",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "The two wounded models"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded2/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246f4-4c05-7143-8d10-8b397a2cb20b",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded2/walking.glb",
+      "tools/sprites-3d/output/wounded2/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Sleep Normally, Groan Holding Stomach in Sleep, Toss and Turn, Sit Lie Bed, Stand Up, Idle",
+     "credits": 18,
+     "task": "01a246f4-a330-70ef-98ea-7d78d493d762",
+     "imgs": [
+      {
+       "src": "img/pn-clips-wounded2.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded2/clips.glb"
+     ]
     }
    ]
   }
@@ -2101,6 +2243,17 @@
    "id": "people",
    "label": "People",
    "subs": [
+    {
+     "id": "wounded3d",
+     "label": "The wounded in 3D",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "The two wounded soldiers in Meshy",
+       "file": "rounds/people-wounded.html"
+      }
+     ]
+    },
     {
      "id": "models",
      "label": "Three in 3D",
@@ -2370,6 +2523,11 @@
    "at": "2026-12-05",
    "title": "Round 20: three people in 3D",
    "html": "<p>Nurse, guard and groundskeeper modelled, rigged and given their clips in Meshy (87 credits). Review in <code>rv-6</code>; the wounded still wait on <code>pn2-*</code>.</p><figure><img src=\"img/pn-models-3.jpg\" alt=\"The three models\"><figcaption>The nurse, the guard and the groundskeeper</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 21: the wounded in 3D",
+   "html": "<p>Wounded b and wounded2 b modelled, rigged and given the bed clips (76 credits; the cast 163 in all). Review in <code>rv-7</code>.</p><figure><img src=\"img/pn-models-wounded.jpg\" alt=\"The two wounded\"><figcaption>The wounded man and woman</figcaption></figure>"
   }
  ],
  "board": {
@@ -2580,8 +2738,8 @@
     "cells": {
      "pieces": [
       "review",
-      "three modelled; the wounded wait on your pick",
-      "#decision-rv-6"
+      "all five modelled; the game next",
+      "#decision-rv-7"
      ],
      "surfaces": [
       "na"

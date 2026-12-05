@@ -121,7 +121,9 @@ packages/
     replay.ts  record and run replays; script.ts is the scripted two-player golden run
     rng.ts     sfc32, state in a Uint32Array; trig.ts  sin / cos / atan2 from exact ops only
     compile.ts rules descriptor -> a mechanical shape (beam, spray, wall, turret...); config.ts all the numbers
-    cast.ts    runes, the queue and the cast state machine; effects.ts the shapes in the world, missiles, zones, surfaces
+    cast.ts    runes, the queue and the cast state machine; effects.ts the shapes in the world (fireSpell, channelTick)
+    payload.ts, missiles.ts, stream-lanes.ts, zones.ts, surfaces.ts, blows.ts, body-ticks.ts   what a hit carries,
+               missiles in flight (and the Shard stream's lanes), zones, floor surfaces, weapon blows, bodies' upkeep
     hit.ts     what a hit does (damage, healing, statuses, wards, the wand, guards); walls.ts + structures.ts Shield and Sigil
     archetypes.ts, enemies.ts, nav.ts, waves.ts   enemies, their steering and the Tune panel's wave director
     survive.ts the Survive mode: its waves, the altar pick, the run's end; power-ups are per-seat stacks in world.run

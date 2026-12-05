@@ -1,0 +1,61 @@
+/**
+ * The floor's surfaces (water, ice, fire): the grid cell under a point, laying a surface, and their per-tick update.
+ */
+import { CELL, STATUS, SURFACE, T } from './config';
+import { EL } from './elements';
+import { addChill, drench, ignite, tryFreeze } from './hit';
+import { ARCHETYPES } from './archetypes';
+import { warm } from './guards';
+import { KIND, MAX_SEATS, SURF, alive, type World } from './world';
+
+/** The surface cell under (x, y) in this world's grid, or -1 off the floor. */
+export const cellAt = (w: World, x: number, y: number): number => {
+  const d = w.dims, cx = Math.floor((x + d.w / 2) / CELL), cy = Math.floor((y + d.h / 2) / CELL);
+  return cx < 0 || cy < 0 || cx >= d.gw || cy >= d.gh ? -1 : cy * d.gw + cx;
+};
+
+const surfLife = (k: number): number => T(k === SURF.water ? SURFACE.water : k === SURF.ice ? SURFACE.ice : SURFACE.fire);
+
+/**
+ * An element reaching the floor. Water floods, cold freezes water (or frosts the ground), fire burns or melts.
+ * `mult` stretches the floor's life (a Place patch with more of its lead element lasts longer). */
+export function touchFloor(w: World, cell: number, el: number, mult = 1, heat = 1): void {
+  if (cell < 0) return;
+  const s = w.surf, k = s.kind[cell];
+  let next: number = k;
+  if (el === EL.water) next = k === SURF.fire ? SURF.none : k === SURF.ice ? SURF.ice : SURF.water;
+  else if (el === EL.cold) next = k === SURF.fire ? SURF.none : SURF.ice;
+  else if (el === EL.fire) next = k === SURF.ice ? SURF.water : k === SURF.water ? SURF.none : SURF.fire;
+  else return;
+  s.kind[cell] = next;
+  s.life[cell] = next ? Math.round(surfLife(next) * mult) : 0;
+  s.heat[cell] = next === SURF.fire ? Math.max(1, Math.min(255, heat)) : 0;
+}
+
+export function floorDisc(w: World, x: number, y: number, r: number, el: number, mult = 1, heat = 1): void {
+  for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
+    if (gx * gx + gy * gy <= r * r) touchFloor(w, cellAt(w, x + gx, y + gy), el, mult, heat);
+  }
+}
+
+export const surfAt = (w: World, x: number, y: number): number => { const c = cellAt(w, x, y); return c < 0 ? 0 : w.surf.kind[c]; };
+
+export function tickSurfaces(w: World): void {
+  const s = w.surf, b = w.bodies;
+  for (let c = 0; c < s.kind.length; c++) if (s.kind[c] && --s.life[c] <= 0) s.kind[c] = SURF.none;
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i)) continue;
+    const k = surfAt(w, b.x[i], b.y[i]);
+    if (k === SURF.water) { drench(w, i); b.burn[i] = 0; } // standing in water soaks you through
+    // ice bites at the feet: it chills, and a wet body standing on it freezes
+    if (k === SURF.ice && !(i < MAX_SEATS && warm(w, i))) { b.burn[i] = 0; addChill(w, i, SURFACE.iceChill / 60); if (b.wet[i]) tryFreeze(w, i); }
+    // a fire floor: a touch lights you, and standing in it keeps feeding the burn, both by the Fire that made it
+    if (k === SURF.fire && !(b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].burnImmune)) {
+      const heat = Math.max(1, w.surf.heat[cellAt(w, b.x[i], b.y[i])]);
+      ignite(w, i, heat * (b.burn[i] ? STATUS.burnFloorRate / 60 : STATUS.burnFloorTouch), b.burn[i] ? b.burnSrc[i] : -1);
+    }
+  }
+}
+
+/** Ice under foot: it chills you (tickSurfaces); the Rime kite skates on it. */
+export const onIce = (w: World, i: number): boolean => surfAt(w, w.bodies.x[i], w.bodies.y[i]) === SURF.ice;

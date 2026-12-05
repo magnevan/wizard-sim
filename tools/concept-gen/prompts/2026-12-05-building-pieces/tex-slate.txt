@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as tex-slate.png in the current directory. Reply with just the file name.
+
+The attached image is a bell turret from our wizard academy's building kit. Paint the roofing of its little roof as a texture: deep blue slate.
+
+A square, seamless tiling texture of a slate roof seen straight on, flat, with no perspective: about twelve even horizontal courses of rectangular slates, each course overlapping the one below with a thin dark shadow line under its lower edge, the slates in a course a little varied in width and offset from the course above like brickwork. Stylised 3D game look, the same deep blue as the attached roof with small variations of tone from slate to slate (some a little greyer, some a little more violet), slightly worn edges. Evenly lit, with no single strong feature that would show as a repeat, and the courses meeting exactly across the left-right and top-bottom edges so the texture tiles. No ridge, no gutter, no moss, no text.

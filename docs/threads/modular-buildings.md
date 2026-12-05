@@ -64,6 +64,8 @@ Then, as the tally orders them:
 
 ## Done
 
+- 2026-12-05: the workshops stand in made parts ([beside the concept](../reference/buildings/side-workshops-r5.jpg)). Five more Meshy models (75 credits, the user's OK): door, workshop doors and chimney came back good; the plain wall came back as a hollow frame and the arcade with broken piers. Both are made from the good models (`tools/kit/bay_parts.py`): `bay-strip`, 1 u of plain wall cut from the window bay, and `bay-arcade-top`, the arcade from its imposts up, standing on strips. The renderer builds each storey from these (`madeStorey` in `kit-render.ts`): an opening piece centred in its bay, strips at its sides, stretched to the storey's height. Roofs carry a Codex slate texture. Still a flat tone: gables, pilasters, string courses. Still grey: `tall`, `low` outside 3 to 5.5 m, colonnades, dormers, finials, the skylight's frame.
+
 - 2026-12-05: first made pieces (Meshy, 45 credits, the user's OK): `bay-window` and `bellcote` fitted (`fit.py`, piece `bay`: two cells wide, one 4 m storey) and drawn by the renderer wherever a two-cell `room` storey stands; sources in `game/content/generated/meshy/kit-src/buildings/`. The arcade bay came back with its arch head filled (the picture's black opening read as stone); its picture is redone see-through and waits for an OK to model again. Still grey: three-cell bays, corner piers, plain walls, gables, roofs.
 
 - 2026-12-05: art goes on as kit pieces (the user: "of course kit"): one storey of one bay per piece, assembled by the compiler. First piece pictures for the workshops from Codex: [the kit sheet](../reference/buildings/pieces/sheet.jpg) and [seven pieces](../reference/buildings/pieces/all-pieces.jpg). Meshy waits for the user's OK on them.

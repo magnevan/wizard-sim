@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as dormerfront.png in the current directory. Reply with just the file name.
+
+The attached painting is one of our wizard academy's buildings. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, a little brass, soft warm daylight. The second attached image is a finished piece of this same kit: use exactly the same smooth, pale honey stone, block sizes and flat even lighting.
+
+Paint the stone front face of one roof dormer, alone, as a flat cut-out: a small gabled wall 1.6 metres wide and 2.3 metres tall in all, its two side edges straight and upright for the lower 1.3 metres and then meeting in a steep pointed gable. A moulded stone coping runs up both sloping edges of the gable to a small stone knob at the peak. In its middle is one window of two narrow pointed lights with a slim stone mullion, in a moulded stone surround with a projecting sill, glazed with small diamond leaded panes of plain flat dark grey glass. Only this stone front: no roof, no slates, no side walls.
+
+A straight front-on orthographic view on a plain solid light grey background, perfectly centred, the whole piece in frame with a small margin, its bottom edge cut straight and level. Nothing growing on it, no ground, no people, no text.

@@ -40,6 +40,10 @@ PIECES = {
     'lantern': (None, None, None),
     'truss': (None, None, None),
     'chimney': (None, None, None),
+    'towercrown': (None, None, None),
+    'octbay': (None, None, None),
+    'observatory': (None, None, None),
+    'portico': (None, None, None),
 }
 TALL = ("It is a modular game asset: a slab of the outer wall of a great hall, 2.4 metres wide, 8 metres tall and 0.6 metres thick, cut out of the building with perfectly straight, "
         "square edges on all four sides, so that copies can stand side by side with no gaps. The stonework runs right to the left and right edges in level courses of even height. "
@@ -54,6 +58,16 @@ PROPS = {
                 "4.4 metres wide and 6 metres high standing on the bottom edge, with heavy moulded stone jambs, two orders of wedge-shaped arch stones and a carved keystone. "
                 "The archway is a real hole right through the slab, open all the way up to the underside of the arch: through it you see only the same plain light grey background as around the piece. "
                 "The piers either side are thick and solid, at least 0.8 metres wide",
+    'towercrown': "the crown of a great square clock tower, the piece that stands on top of the plain square tower shaft: a square belfry stage of honey stone 4.8 metres wide and 5 metres tall with a pair of tall pointed louvred openings in each face and a moulded cornice, "
+                  "a slim stone pinnacle with a brass finial rising from each of its four corners, and on top, set in from the edges, an eight-sided stone lantern 3 metres wide with a narrow pointed window in each side, "
+                  "roofed by a small ribbed dome of blue slate with brass ribs, crowned by a brass armillary sphere on a short post; about 11 metres tall in all. Its base is cut flat and level.",
+    'octbay': "a great bay window that stands against a library wall, three sides of an octagon in plan, 6 metres wide and 9 metres tall to its eaves: a stone plinth, a low ground storey with one small round-headed window in each of its three faces, "
+              "a carved stone band, then one very tall pointed traceried window of dark leaded glass filling each of the three faces between slim stone corner piers, a moulded cornice, "
+              "and a steep three-sided hipped roof of blue slate with brass ribs on its hips and a brass finial at its peak. Its back is cut flat where it joins the wall, and its base is cut flat and level.",
+    'observatory': "a glazed observatory lantern that stands on the top of a tower: an eight-sided stone base ring 4 metres wide and 0.8 metres high with a moulded cornice, on it an eight-sided room of tall clear glass panes in a slim brass frame, 2.6 metres high, "
+                   "with a brass telescope on a stand visible inside, and over it a shallow eight-sided roof of blue slate with brass ribs and a brass finial; about 6 metres tall in all. Its base is cut flat and level.",
+    'portico': "a classical entrance portico that stands against a library wall, 7 metres wide, 3.5 metres deep and 8 metres tall: three broad stone steps across its whole front, four stout round stone columns with carved leafy capitals in a row along the front, "
+               "a plain stone entablature, and a triangular stone pediment carrying a carved brass emblem of an open book in a laurel wreath, under a low gabled roof of blue slate with a brass finial. Behind the columns is open shade. Its back is cut flat where it joins the wall, and its base is cut flat and level.",
     'lantern': "a roof lantern that stands on the top of a tower roof: an eight-sided stone drum 2.4 metres wide with a tall narrow leaded window of dark glass in each side between slim stone piers, "
                "a moulded stone cornice, and a steep eight-sided cap of blue slate with a brass finial; about 5 metres tall in all. Its base is cut flat and level",
     'dormer': "a roof dormer that stands on a slate roof slope: a small stone-fronted window house 1.5 metres wide and 2.2 metres tall with one leaded window of dark glass in a stone surround, "

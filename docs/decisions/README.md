@@ -77,6 +77,10 @@ Nothing proposed.
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
 - 2026-11-30 · [Steam's casts are drawn from the Scalding spray's parts, with the cloud as the fog turned over](code/2026-11-30-steam-casts.md)
 
+### Content pipeline
+
+- 2026-12-05 · [Weld the character mesh before thinning it](code/2026-12-05-weld-before-decimate.md)
+
 ### Tools, checks and tests
 
 - 2026-12-03 · [A frame profiler built on marks in the code, and benchmarks made from recordings and scripts](code/2026-12-03-frame-profiler.md)

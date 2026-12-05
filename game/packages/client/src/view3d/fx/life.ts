@@ -27,7 +27,7 @@ import { knobUniforms } from './knobs3d';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, centerAt, type RingRec } from './ring-shape';
+import { RING, RingTracker, burstLead, centerAt, type RingRec } from './ring-shape';
 import { selfDraws } from './self-mix';
 import { sprayDrop } from '../../spray-drop';
 import { bodyHeight } from '../hud-marks';
@@ -42,8 +42,8 @@ const lifeLed = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal &&
 export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && lifeLed(s);
 /** Life's burst (the Healing palm, with or without extras: shape 'palm', a narrow cone 3 u long; the sim marks it with a burst event 1.5 u ahead). */
 export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && lifeLed(s);
-/** Life's burst as an imbue (the old event path; kept so the stand-ins' imbue record still steps aside). */
-export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.life;
+/** A burst Life leads (the Healing tremor: Earth lends it the line; life.ts draws it as Healing rings sprouting along it). */
+export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.life;
 /** A self cast with Life in it: Heal, alone, whatever else it holds (self-mix.ts). The sim compiles Life alone without
  * the heal flag (form 0, look 0), so this reads the counts. */
 export const isLifeSelf = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.life);
@@ -155,12 +155,14 @@ const SPRAY_END_H = 0.35;
  * A channel's extras (uBX: share, extra 1's id, extra 2's id, extra 1's part): a share of its motes and leaves each take
  * one extra's colour, as the spring's blades do (EXTRAS). Colours from EXTRA_COL.
  */
-const BEAM_EXTRAS = /* glsl */ `
-uniform vec4 uBX[${MAX_BEAMS}];
+const EX_COL = /* glsl */ `
 vec3 exCol(float e) {
 ${Object.entries(EXTRA_COL).map(([e, c]) => `  if (abs(e - ${e}.0) < 0.5) return vec3(${c!.map((v) => v.toFixed(2)).join(', ')});`).join('\n')}
   return vec3(1.0);
-}
+}`;
+const BEAM_EXTRAS = /* glsl */ `
+uniform vec4 uBX[${MAX_BEAMS}];
+${EX_COL}
 vec4 beamExtra(int i, float k, float salt) {
   vec4 x = uBX[i];
   if (rnd(k, salt) >= x.x) return vec4(0.0);
@@ -406,6 +408,75 @@ function lifeBeams(w: World): LifeChannel[] {
   }
   return out;
 }
+
+// ---- the healing missiles ---------------------------------------------------------------------------------------------
+
+/**
+ * Life's heal thrown as a missile (Earth lends it the rock: the healing missile) or as shards (Ice lends it the Shard
+ * stream): a seed of gold-white light with a soft green halo, shedding a stream of pollen and the odd leaf behind it, a
+ * share of them in the extras' colours (uMx). Where it lands, the Healing ring plays at its burst's radius.
+ */
+const MAX_SEEDS = 48, SEED_PER = 36, SEED_H = 1.25;   // as the stand-ins' missiles fly
+const SEED_MOTION = /* glsl */ `
+${KB.glsl}
+uniform vec4 uMp[${MAX_SEEDS}];   // where it is (x, y, z), its radius
+uniform vec4 uMv[${MAX_SEEDS}];   // its heading (x, z, unit), its extras' share, extra's id
+uniform float uTime, uNM;
+${EX_COL}
+Particle emitParticle(float slot, float back) {
+  float mi = floor(slot / ${SEED_PER}.0), j = slot - mi * ${SEED_PER}.0;
+  if (mi >= uNM) return P0();
+  int i = int(mi);
+  vec3 p = uMp[i].xyz, v = vec3(uMv[i].x, 0.0, uMv[i].y), side = vec3(-v.z, 0.0, v.x);
+  // small shards still read as seeds of light; a charging seed (no heading) sheds its motes round itself
+  float r = max(uMp[i].w, 0.16), t = uTime - back;
+  if (dot(v, v) < 0.01) { float th = rnd(j + mi * 41.0, 11.0) * 6.2831853; v = -vec3(cos(th), 0.0, sin(th)); side = vec3(-v.z, 0.0, v.x); }
+  Particle o = P0(); o.alive = true;
+  if (j < 1.5) {
+    // the seed: a bright core, then a soft green halo round it
+    o.pos = p; o.size = (j < 0.5 ? 0.6 : 1.6) * r * (0.9 + 0.1 * sin(t * 14.0));
+    o.col = vec4(j < 0.5 ? 2.0 : 3.0, 1.0, 0.0, 0.0);
+    return o;
+  }
+  // the trail: each mote leaves the seed in turn and drifts back, out and up, fading
+  float ph = fract(t * 1.6 + rnd(j + mi * 41.0, 1.0)), d = ph * (0.8 + 2.5 * r);
+  o.pos = p - v * d + side * (rnd(j + mi * 41.0, 2.0) - 0.5) * (0.1 + 0.6 * ph) * (0.5 + r) + vec3(0.0, ph * 0.35 * (rnd(j, 3.0) + 0.3), 0.0);
+  bool leaf = rnd(j + mi * 41.0, 4.0) < 0.2;
+  o.size = (leaf ? 0.09 + 0.05 * rnd(j, 5.0) : 0.03 + 0.04 * rnd(j, 5.0)) * (0.7 + r);
+  o.aspect = leaf ? 0.5 : 1.0;
+  o.rot = rnd(j, 6.0) * 6.28 + t * (rnd(j, 7.0) - 0.5) * 6.0;
+  o.col = vec4(leaf ? 1.0 : 0.0, (1.0 - ph) * (1.0 - ph), rnd(j, 8.0), 0.0);
+  if (rnd(j + mi * 41.0, 9.0) < uMv[i].z) o.data = vec4(exCol(uMv[i].w), 1.0);
+  return o;
+}`;
+const SEED_LOOK = /* glsl */ `
+${KB.glsl}
+${MOTE}
+vec4 look(vec2 uv, vec4 col, vec4 data) {
+  float r2 = dot(uv, uv), core = exp(-r2 * 10.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502);
+  if (col.x > 2.5) return vec4(vec3(0.3, 0.9, 0.12) * halo * 0.8 * uKGlow, halo * 0.3);   // the halo, covering a little so it greens the sand
+  if (col.x > 1.5) return vec4(vec3(1.8, 1.7, 1.1) * core * uKGlow, core * 0.2);           // the core
+  vec3 tone = data.w > 0.5 ? data.xyz : vec3(0.0);
+  if (col.x > 0.5) {
+    // a leaf of light, or in an extra's colour
+    float e = uv.x * uv.x + uv.y * uv.y * 0.55 + abs(uv.y) * 0.25, m = 1.0 - smoothstep(0.75, 1.0, e), rib = exp(-uv.x * uv.x * 60.0) * m;
+    vec3 c = data.w > 0.5 ? mix(tone * 0.6, vec3(1.5, 1.45, 0.9), rib * 0.6) : mix(vec3(0.14, 0.7, 0.08), vec3(1.3, 1.35, 0.6), 0.25 * col.z + rib * 0.8);
+    float a = m * col.y * uKGlow;
+    return vec4(c * a, a * 0.6);
+  }
+  if (data.w > 0.5) { float k = col.y * uKGlow; return vec4(mix(tone, vec3(1.6, 1.55, 1.3), core * 0.4) * (halo * 0.95 + core * 0.6) * k, halo * 0.35 * k); }
+  return mote(uv, col.z, col.y * uKGlow);
+}`;
+
+/** A missile carrying Life's heal (PF.heal: the healing missile, the healing shards). */
+export const isLifeSeed = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j] && (w.missiles.flags[j] & 1) !== 0 && w.missiles.els[j * N_EL + EL.life - 1] > 0;
+/** A Life heal Earth or Ice throws (its burst on landing is the Healing ring's, drawn here). */
+export const isLifeThrown = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && (s.shape === 'missile' || s.shape === 'shards');
+
+/** The Healing tremor's sprouts: spacing (u), seconds per u along the line, each ring's radius. */
+const TREMOR = { step: 1.1, delay: 0.07, r: 1.1 };
+/** A healing missile being wound up (Earth lends Life its charged throw). */
+export const isLifeCharge = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && s.shape === 'missile';
 
 // ---- the ring and the burst ---------------------------------------------------------------------------------------------
 
@@ -780,6 +851,9 @@ export class LifeFx {
   private healedAt = new Map<number, number>();
   /** Each live ring's rune counts (by `cast tick:who`), read when the sim cast it. */
   private ringRunes = new Map<string, number[]>();
+  /** The healing missiles and shards in flight. */
+  private seedBatch: ParticleBatch;
+  private MU = { uMp: { value: Array.from({ length: MAX_SEEDS }, () => new THREE.Vector4()) }, uMv: { value: Array.from({ length: MAX_SEEDS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNM: { value: 0 }, ...KB.u };
   private healedBatch: ParticleBatch;
   private HU = { uHB: { value: Array.from({ length: MAX_HEALED }, () => new THREE.Vector4()) }, uHK: { value: Array.from({ length: MAX_HEALED }, () => new THREE.Vector4()) }, uNH: { value: 0 }, uTime: { value: 0 }, ...KH.u };
 
@@ -797,6 +871,9 @@ export class LifeFx {
     this.leafBatch = new ParticleBatch({ motion: LEAF_MOTION, look: LEAF_LOOK, cap: MAX_BEAMS * LEAF_PER, uniforms: this.BU, order: 5, soft: 0.1 });
     this.leafBatch.u.uSeed.value = 421; this.leafBatch.mesh.name = 'life.beam.leaves';
     this.group.add(this.leafBatch.mesh);
+    this.seedBatch = new ParticleBatch({ motion: SEED_MOTION, look: SEED_LOOK, cap: MAX_SEEDS * SEED_PER, uniforms: this.MU, order: 5, soft: 0.1 });
+    this.seedBatch.u.uSeed.value = 467; this.seedBatch.mesh.name = 'life.seeds';
+    this.group.add(this.seedBatch.mesh);
     for (let i = 0; i < MAX_BEAMS; i++) {
       const u = { uW: { value: 0.3 }, uOn: { value: 0 }, uFan: { value: 0 } };
       const strip = new BeamStrip({ look: BEAM_GLOW, uniforms: { ...u, ...KB.u }, order: 4, soft: 0.2 });
@@ -814,6 +891,19 @@ export class LifeFx {
     }
     for (const key of [...this.ringRunes.keys()]) if (!this.rings.recs.some((r) => ringKey(r) === key)) this.ringRunes.delete(key);
     for (const e of w.events) {
+      if (e.kind === 'move' && isLifeBurst(e) && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+        // the Healing tremor: small Healing rings sprouting one after another along Earth's line, out to its reach
+        const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, L = e.amount ?? Math.hypot(dx, dy), d = Math.hypot(dx, dy) || 1;
+        const runes = Array.from(specOf(w, e.who)?.counts ?? []), k = Math.max(2, Math.round(L / TREMOR.step));
+        for (let q = 0; q < k; q++) {
+          const s = (q + 0.5) / k * L, x = e.x + dx / d * s, y = e.y + dy / d * s;
+          this.bursts.push({ rec: { tick: tick + Math.round(s * TREMOR.delay * 60), cast: tick, who: e.who, x, y, r: TREMOR.r, seed: (tick + q * 13) % 9973, path: [] }, face: 0, half: Math.PI, runes });
+        }
+      }
+      if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeThrown(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) {
+        // a healing missile or shard landing: the Healing ring at its burst's radius, where it landed
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: Math.max(1, e.amount ?? 1.5), seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+      }
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the palm: the sim's cone (effects.ts 'palm': half a turn of 0.08, 3 u), from the caster toward the event's mark
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
@@ -834,7 +924,7 @@ export class LifeFx {
 
   rewind(tick: number): void {
     this.rings.rewind(tick);
-    this.bursts = this.bursts.filter((b) => b.rec.tick <= tick);
+    this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
     this.selfs = this.selfs.filter((s) => s.tick <= tick);
     for (const [k, v] of this.springBorn) if (v > tick) this.springBorn.delete(k);
     for (const [k, v] of this.healedAt) if (v > tick) this.healedAt.delete(k);
@@ -848,6 +938,7 @@ export class LifeFx {
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {
     this.drawBeams(w, t, lights);
+    this.drawSeeds(w, t, lights);
     this.drawRings(t, lights);
     this.drawSprings(w, t, lights);
     this.drawSelf(w, t, bodyAt, lights);
@@ -893,6 +984,34 @@ export class LifeFx {
     this.leafBatch.count = n * LEAF_PER; this.leafBatch.mesh.visible = n > 0;
     this.BU.uNB.value = n; this.BU.uTime.value = t;
     this.beamBatch.count = n * BEAM_PER; this.beamBatch.mesh.visible = n > 0;
+  }
+
+  /** The healing missiles and shards in flight, between sim ticks by their speed. */
+  private drawSeeds(w: World, t: number, lights: SpellLights | null): void {
+    const m = w.missiles, dt = Math.max(0, Math.min(1 / 60, t - w.clock[0] / 60));
+    let n = 0;
+    for (let j = 0; j < m.alive.length && n < MAX_SEEDS; j++) {
+      if (!isLifeSeed(w, j)) continue;
+      const x = m.x[j] + m.vx[j] * dt, y = m.y[j] + m.vy[j] * dt, sp = Math.hypot(m.vx[j], m.vy[j]) || 1, h = this.heightAt(x, y) + SEED_H;
+      const [share, e1] = channelExtras(m.els.subarray(j * N_EL, j * N_EL + N_EL));
+      this.MU.uMp.value[n].set(x, h, y, Math.min(0.5, m.r[j]));
+      this.MU.uMv.value[n].set(m.vx[j] / sp, m.vy[j] / sp, share, e1);
+      if (n < 6) lights?.add(x, h, y, 0xb8f090, 1.2, 2.5);
+      n++;
+    }
+    // a healing missile being wound up: its seed growing at the staff (the Earth rock's charge, in Life's look)
+    const s = w.seats;
+    for (let i = 0; i < MAX_SEATS && n < MAX_SEEDS; i++) {
+      if (!s.active[i] || s.phase[i] !== PHASE.charge || !isLifeCharge(specOf(w, i))) continue;
+      const a = Math.atan2(s.aimY[i], s.aimX[i]), k = Math.min(1, s.chanTicks[i] / 60), x = w.bodies.x[i] + Math.cos(a) * 0.7, y = w.bodies.y[i] + Math.sin(a) * 0.7;
+      const [share, e1] = channelExtras(specOf(w, i).counts);
+      this.MU.uMp.value[n].set(x, this.heightAt(x, y) + SEED_H + 0.1, y, 0.12 + 0.25 * k);
+      this.MU.uMv.value[n].set(0, 0, share, e1);
+      lights?.add(x, this.heightAt(x, y) + SEED_H, y, 0xb8f090, 0.8 + 1.2 * k, 2.5);
+      n++;
+    }
+    this.MU.uNM.value = n; this.MU.uTime.value = t;
+    this.seedBatch.count = n * SEED_PER; this.seedBatch.mesh.visible = n > 0;
   }
 
   private drawRings(t: number, lights: SpellLights | null): void {

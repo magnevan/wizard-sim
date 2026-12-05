@@ -40,6 +40,7 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
 - 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
 
@@ -60,6 +61,7 @@ Nothing proposed.
 ### 3D view
 
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
+- 2026-12-05 · [Shield's force field: a wall-hit note from the sim, the glass pane in the view](code/2026-12-05-force-field.md)
 - 2026-12-05 · [Life-led spells draw in Life's look, wearing their extras' colours](code/2026-12-05-life-led-looks.md)
 - 2026-12-05 · [A Stone burst carrying an element: the element's small rings burst out of the line](code/2026-12-05-stone-burst-extras.md)
 - 2026-12-04 · [Carried Arcane novas: the glyphs in arcane-nova.ts, the blast left to the element's own ring](code/2026-12-04-arcane-carried-glyphs.md)

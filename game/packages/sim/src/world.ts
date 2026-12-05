@@ -267,6 +267,8 @@ export const EV = {
   wellDry: 16, gutter: 17, infuse: 18,
   /** A note (kind 'note', never drawn): an enemy's slam finished (amount 1: it hit someone). */
   slamDone: 20,
+  /** A note for the view: wall `who` (a slot) took `amount` damage at (x, y), on the segment; `src` 1 when the shot was turned back. */
+  wallHit: 21,
 } as const;
 
 export interface SimEvent {

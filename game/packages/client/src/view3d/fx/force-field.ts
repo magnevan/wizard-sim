@@ -1,0 +1,456 @@
+/**
+ * Shield's force field, a pane of glass: every barrier of Shield alone
+ * (WALL.barrier) as a pane of faintly gold glass standing on a gold seam etched in the floor. Gold is faint on the
+ * warm stone, so the bright parts carry it: the crest along its top, the seam at its foot, the edges where a chain of
+ * segments ends, slow diagonal glints.
+ *
+ * Its life, from the sim:
+ *   - raise: the seam is drawn first, then the pane rises out of it (the wall's `born` tick);
+ *   - hits (EV.wallHit notes): a flash at the point, a ring running out over the glass and the surface flexing; a beam
+ *     or spray held on it glows where it touches and sends a ring every so often; a shot turned back flashes brighter;
+ *   - weakening: cracks spread from where it was hit as its hp falls; below a third it flickers and opens gaps;
+ *   - the end: broken (the sim's burst at its middle) it shatters into shards that fall and dissolve before landing;
+ *     dismissed or given way it sinks back into the seam. The seam lingers a moment after either.
+ *
+ * Coated fields (WALL.curtain) stay stand-ins until their coats are built on this material.
+ * Hits and endings are records keyed by tick, so a replayed step adds nothing twice and a rewind drops what's undone.
+ * why: code/2026-12-05-force-field
+ */
+import * as THREE from 'three';
+import { EL, EV, MAX_WALLS, WALL, type World } from '@wizard-sim/sim';
+import type { HeightAt } from './decal';
+import type { SpellLights } from './lights';
+import { premulMaterial } from './particles';
+
+/** The pane's height (u): the stand-in's, a wizard is 2.7. */
+export const FIELD_H = 2.5;
+const SEC = 1 / 60;
+const MAX_HITS = 16, MAX_SCARS = 24;
+/** Seconds: the seam drawing, the pane rising after it, a dissolve, the seam's linger, a shard's fall. */
+const SEAM_IN = 0.14, RISE = 0.32, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, CRACKLE = 0.09;
+/** A held beam or spray: one record per spot while it touches, a new ring this often (s). */
+const HOLD_GAP = 0.28;
+
+interface Seg { k: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean }
+interface Hit { tick: number; last: number; k: number; born: number; x: number; y: number; h: number; amp: number; turned: boolean }
+interface End { tick: number; seg: Seg; broke: boolean; hpK: number }
+
+const hash = (a: number, b = 0, c = 0): number => {
+  let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+const PANE_VERT = /* glsl */ `
+uniform float uTime;
+uniform vec4 uHitA[${MAX_HITS}];   // x, y (height), z, t0
+uniform vec4 uHitB[${MAX_HITS}];   // amp, t last touched, turned, wall
+uniform float uNHits;
+attribute vec3 aNormal;
+attribute vec4 aWall;    // hp 0..1, rise 0..1, live 0..1, wall slot
+attribute vec4 aUV;      // along the chain (u), up (0..1), to a chain end (u), seed
+varying vec3 vWorld;
+varying vec4 vWall;
+varying vec4 vUV;
+void main() {
+  vec3 p = position;
+  // the pane rises out of the seam: its top follows the rise
+  p.y = mix(position.y - aUV.y * ${FIELD_H.toFixed(2)}, position.y, aWall.y);
+  // hits flex it: a dent at the point, then a ring of waves running out
+  float push = 0.0;
+  for (int i = 0; i < ${MAX_HITS}; i++) {
+    if (float(i) >= uNHits) break;
+    if (abs(uHitB[i].w - aWall.w) > 0.5) continue;
+    float age = uTime - uHitA[i].w, d = distance(p, uHitA[i].xyz);
+    if (age < 0.0 || age > 1.2) continue;
+    float a = uHitB[i].x;
+    push -= a * 0.16 * exp(-d * d * 3.0) * exp(-age * 9.0);
+    float front = age * 3.2;
+    push += a * 0.07 * sin((d - front) * 9.0) * exp(-abs(d - front) * 2.5) * exp(-age * 3.5) * smoothstep(0.0, 0.3, d);
+  }
+  p += aNormal * push;
+  vWorld = p; vWall = aWall; vUV = aUV;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+
+const NOISE = /* glsl */ `
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 h22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+// distance to the nearest edge of a Voronoi cell: thin lines where it is small
+float cellEdge(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(x, y), o = h22(i + g), r = g + o - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return sqrt(d2) - sqrt(d1);
+}`;
+
+const PANE_FRAG = /* glsl */ `
+uniform float uTime;
+uniform vec4 uHitA[${MAX_HITS}];
+uniform vec4 uHitB[${MAX_HITS}];
+uniform float uNHits;
+uniform vec4 uScar[${MAX_SCARS}];   // x, y, z, wall slot
+uniform float uNScars;
+varying vec3 vWorld;
+varying vec4 vWall;
+varying vec4 vUV;
+${NOISE}
+void main() {
+  float hp = vWall.x, live = vWall.z, v = vUV.y, u = vUV.x;
+  float top = 1.0;   // the pane is stretched up out of the seam as it rises (the vertex shader), so its top is always v = 1
+  vec3 gold = vec3(1.0, 0.78, 0.36), white = vec3(1.0, 0.95, 0.82);
+  float H = ${FIELD_H.toFixed(2)};
+  // the glass: a faint gold body, a little stronger towards the crest and the foot
+  float body = 0.09 + 0.10 * smoothstep(0.55, 1.0, v / max(top, 0.01)) + 0.08 * (1.0 - smoothstep(0.0, 0.18, v));
+  // slow diagonal glints across it, as on a pane of glass
+  float g = fract(u * 0.16 + vWorld.y * 0.22 - uTime * 0.05 + vUV.w * 3.0);
+  float glint = smoothstep(0.0, 0.015, g) * (1.0 - smoothstep(0.015, 0.05, g)) * 0.55;
+  float g2 = fract(u * 0.16 + vWorld.y * 0.22 - uTime * 0.05 + 0.37 + vUV.w * 3.0);
+  glint += smoothstep(0.0, 0.006, g2) * (1.0 - smoothstep(0.006, 0.02, g2)) * 0.35;
+  // the crest along the top, the foot, the edges where a chain of segments ends
+  // each line is inked: a wider amber band that darkens the stone, a hot gold core inside it (light alone washes out on
+  // the bright stone, and gold brighter than the sand can only be white)
+  float dTop = max(0.0, top - v) * H, dFoot = v * H, dEdge = vUV.z;
+  float ink = max(max(exp(-dTop / 0.11), exp(-dFoot / 0.08) * 0.8), exp(-dEdge / 0.09));
+  float hot = exp(-dTop / 0.035) + exp(-dFoot / 0.03) * 0.7 + exp(-dEdge / 0.03) * 0.9;
+  float halo = exp(-dTop / 0.22) + exp(-dEdge / 0.18) * 0.6;   // the glow a bloom would give
+  float sheen = exp(-dTop / 0.5) * 0.5 + exp(-dEdge / 0.4) * 0.3;   // the glass brighter near its rim
+  vec3 amber = vec3(0.5, 0.22, 0.0);
+  gold = vec3(1.0, 0.7, 0.16);
+  // the body darkens what's behind it a little towards amber
+  vec3 col = amber * body * 0.6 + gold * sheen * 0.35;
+  float a = body * 1.7 + sheen * 0.25;
+  col += mix(gold, white, 0.5) * glint * 0.7; a += glint * 0.25;
+  col = mix(col, amber * 0.55, ink * 0.85); a = mix(a, 0.92, ink * 0.85);
+  col += gold * (hot * 2.4 + halo * 0.55) + white * hot * hot * 0.7; a = max(a, min(1.0, hot));
+  // hits: a flash at the point, a bright ring running out, a glow while a beam holds on it
+  for (int i = 0; i < ${MAX_HITS}; i++) {
+    if (float(i) >= uNHits) break;
+    if (abs(uHitB[i].w - vWall.w) > 0.5) continue;
+    float age = uTime - uHitA[i].w, held = uTime - uHitB[i].y, d = distance(vWorld, uHitA[i].xyz);
+    if (age < 0.0) continue;
+    float amp = uHitB[i].x * (1.0 + uHitB[i].z);
+    float flash = exp(-d * d * 10.0) * (exp(-age * 9.0) + (held < 0.08 ? 0.7 : 0.0));
+    float front = age * 3.2;
+    float ring = exp(-abs(d - front) / 0.05) * exp(-age * 3.2) * smoothstep(0.05, 0.25, d);
+    float halo = exp(-d * 2.2) * exp(-age * 5.0) * 0.35;
+    float k = amp * (flash * 2.2 + ring * 1.1 + halo);
+    col += mix(gold, white, 0.35) * k; a += min(1.0, k) * 0.6;
+  }
+  // cracks: fine bright fractures round where it was hit, spreading as its hp falls
+  float hurt = 1.0 - hp;
+  if (hurt > 0.15) {
+    float crack = 0.0;
+    vec2 q = vec2(u, vWorld.y) * 2.3;
+    float e = cellEdge(q + vec2(vUV.w * 17.0, 0.0)), e2 = cellEdge(q * 2.1 + 5.3);
+    float lines2 = (1.0 - smoothstep(0.0, 0.05, e)) + 0.6 * (1.0 - smoothstep(0.0, 0.035, e2));
+    for (int i = 0; i < ${MAX_SCARS}; i++) {
+      if (float(i) >= uNScars) break;
+      if (abs(uScar[i].w - vWall.w) > 0.5) continue;
+      float R = 0.15 + 1.7 * smoothstep(0.15, 0.9, hurt);
+      float d = distance(vWorld, uScar[i].xyz) + vnoise(vec2(u, vWorld.y) * 3.0) * 0.35;
+      crack = max(crack, 1.0 - smoothstep(R * 0.6, R, d));
+    }
+    float flick = 0.75 + 0.25 * sin(uTime * 23.0 + u * 3.0);
+    float c = crack * lines2 * flick;
+    col += mix(gold, white, 0.4) * c * 1.4; a += c * 0.6;
+  }
+  // weak: it flickers and opens gaps
+  if (hp < 0.35) {
+    float w = 1.0 - hp / 0.35;
+    float fl = 0.65 + 0.35 * step(0.35, vnoise(vec2(uTime * 14.0, vUV.w * 9.0)));
+    float gaps = smoothstep(0.62 - 0.35 * w, 0.7 - 0.35 * w, vnoise(vec2(u * 1.6, vWorld.y * 1.6) + uTime * 0.4));
+    col *= mix(1.0, fl * (1.0 - gaps * 0.85), w); a *= mix(1.0, fl * (1.0 - gaps * 0.85), w);
+  }
+  col *= live; a *= live;
+  gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+}`;
+
+const SEAM_FRAG = /* glsl */ `
+uniform float uTime;
+varying vec3 vWorld;
+varying vec4 vWall;   // drawn 0..1, live (fades in the aftermath), -, -
+varying vec4 vUV;     // along (u, 0..len), across (-1..1), length, seed
+${NOISE}
+void main() {
+  float drawn = vWall.x, live = vWall.y;
+  // the seam is drawn from its middle outward
+  float hl = vUV.z * 0.5, from = abs(vUV.x - hl);
+  if (from > hl * drawn + 0.001) discard;
+  float x = abs(vUV.y);
+  vec3 gold = vec3(1.0, 0.6, 0.14), white = vec3(1.0, 0.94, 0.8);
+  // inked as the pane's lines: an amber band darkening the stone, a hot gold core, a soft glow round it
+  float ink = exp(-x / 0.3), core = exp(-x / 0.07), glow = exp(-x / 0.6) * 0.5;
+  // short ticks across it every so often, as an inscription
+  float tick = step(0.86, fract(vUV.x * 1.6 + vUV.w)) * (1.0 - smoothstep(0.32, 0.4, x));
+  float tip = exp(-(hl * drawn - from) / 0.12) * (1.0 - drawn) * 2.0;   // the bright pen as it draws
+  float shimmer = 0.85 + 0.15 * sin(uTime * 3.0 + vUV.x * 2.0);
+  vec3 amber = vec3(0.42, 0.22, 0.03);
+  float a = max(ink * 0.55, tick * 0.6);
+  vec3 col = amber * 0.5 * a + (gold * (core * 2.4 + glow + tick * 0.9 + tip) + white * core * core * 0.5) * shimmer;
+  a = min(1.0, max(a, core));
+  col *= live; a *= live;
+  gl_FragColor = vec4(col, a);
+}`;
+
+const SEAM_VERT = /* glsl */ `
+attribute vec4 aWall;
+attribute vec4 aUV;
+varying vec3 vWorld;
+varying vec4 vWall;
+varying vec4 vUV;
+void main() { vWorld = position; vWall = aWall; vUV = aUV; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+
+const SHARD_VERT = /* glsl */ `
+attribute vec3 aBary;
+attribute float aAlpha;
+varying vec3 vBary;
+varying float vAlpha;
+void main() { vBary = aBary; vAlpha = aAlpha; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+
+const SHARD_FRAG = /* glsl */ `
+varying vec3 vBary;
+varying float vAlpha;
+void main() {
+  float e = min(vBary.x, min(vBary.y, vBary.z));
+  float rim = exp(-e / 0.08), ink = exp(-e / 0.2);
+  vec3 col = vec3(0.5, 0.25, 0.02) * 0.4 + vec3(1.0, 0.7, 0.16) * rim * 2.2 + vec3(1.0, 0.95, 0.82) * rim * rim * 0.8;
+  float a = 0.3 + ink * 0.35 + rim * 0.4;
+  gl_FragColor = vec4(col * vAlpha, a * vAlpha);
+}`;
+
+/** A growable buffer geometry rebuilt each frame from plain arrays. */
+class Dyn {
+  readonly geometry = new THREE.BufferGeometry();
+  private caps = new Map<string, number>();
+  set(name: string, data: number[], size: number): void {
+    const n = data.length / size, cap = this.caps.get(name) ?? 0;
+    let attr = this.geometry.getAttribute(name) as THREE.BufferAttribute | undefined;
+    if (!attr || n > cap) {
+      const c = Math.max(64, 1 << Math.ceil(Math.log2(Math.max(1, n))));
+      attr = new THREE.BufferAttribute(new Float32Array(c * size), size);
+      attr.setUsage(THREE.DynamicDrawUsage);
+      this.geometry.setAttribute(name, attr);
+      this.caps.set(name, c);
+    }
+    (attr.array as Float32Array).set(data);
+    attr.needsUpdate = true;
+  }
+  draw(n: number): void { this.geometry.setDrawRange(0, n); }
+}
+
+export class ForceFields {
+  readonly group = new THREE.Group();
+  private readonly U = {
+    uTime: { value: 0 }, uNHits: { value: 0 }, uNScars: { value: 0 },
+    uHitA: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
+    uHitB: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
+    uScar: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) },
+  };
+  private readonly pane = new Dyn();
+  private readonly seam = new Dyn();
+  private readonly shards = new Dyn();
+  private hits: Hit[] = [];
+  private ends: End[] = [];
+  /** What stood after the last step: slot -> its segment and hp, to know what went and how. */
+  private prev = new Map<number, { seg: Seg; hpK: number }>();
+
+  constructor() {
+    const mk = (vert: string, frag: string, u: object) => premulMaterial(new THREE.ShaderMaterial({ uniforms: u as Record<string, THREE.IUniform>, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide }));
+    const seamM = mk(SEAM_VERT, SEAM_FRAG, { uTime: this.U.uTime });
+    seamM.polygonOffset = true; seamM.polygonOffsetFactor = -2; seamM.polygonOffsetUnits = -2;
+    const meshes: [Dyn, THREE.ShaderMaterial, string, number][] = [
+      [this.seam, seamM, 'field.seam', 1],
+      [this.pane, mk(PANE_VERT, PANE_FRAG, this.U), 'field.pane', 3],
+      [this.shards, mk(SHARD_VERT, SHARD_FRAG, {}), 'field.shards', 4],
+    ];
+    for (const [d, m, name, order] of meshes) {
+      const mesh = new THREE.Mesh(d.geometry, m);
+      mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order;   // ?fxoff= (view3d/fx-off.ts)
+      this.group.add(mesh);
+    }
+    this.group.name = 'force-field';
+  }
+
+  /** Does this module draw wall k (so the stand-ins don't)? */
+  static draws(w: World, k: number): boolean { return w.walls.type[k] === WALL.barrier; }
+
+  private segments(w: World): Seg[] {
+    const wl = w.walls, out: Seg[] = [];
+    for (let k = 0; k < MAX_WALLS; k++) {
+      if (!ForceFields.draws(w, k)) continue;
+      out.push({ k, born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true });
+    }
+    // a chain's inner joins aren't edges: an end shared with another segment of the same cast
+    const near = (x0: number, y0: number, x1: number, y1: number) => Math.abs(x0 - x1) + Math.abs(y0 - y1) < 0.05;
+    for (const s of out) for (const o of out) {
+      if (o === s || o.born !== s.born) continue;
+      if (near(s.ax, s.ay, o.ax, o.ay) || near(s.ax, s.ay, o.bx, o.by)) s.endA = false;
+      if (near(s.bx, s.by, o.ax, o.ay) || near(s.bx, s.by, o.bx, o.by)) s.endB = false;
+    }
+    return out;
+  }
+
+  afterStep(w: World): void {
+    const tick = w.clock[0], wl = w.walls;
+    for (const e of w.events) {
+      if (e.kind !== 'note' || e.ev !== EV.wallHit) continue;
+      const k = e.who;
+      if (k < 0 || k >= MAX_WALLS || !(this.prev.has(k) || wl.type[k] === WALL.barrier)) continue;
+      const born = wl.born[k], ex = e.x ?? 0, ey = e.y ?? 0, amt = e.amount ?? 0;
+      if (this.hits.some((h) => h.last === e.tick && h.k === k && Math.abs(h.x - ex) < 1e-6 && Math.abs(h.y - ey) < 1e-6)) continue;
+      // a beam or spray holding on the same spot: keep one record glowing, a new ring now and then
+      const held = this.hits.find((h) => h.k === k && h.born === born && e.tick - h.last <= 3 && Math.hypot(h.x - ex, h.y - ey) < 0.6);
+      if (held && (e.tick - held.tick) * SEC < HOLD_GAP) { held.last = e.tick; held.x = ex; held.y = ey; continue; }
+      const amp = Math.min(1.4, 0.45 + Math.sqrt(Math.max(0, amt)) * 0.12);
+      this.hits.push({ tick: e.tick, last: e.tick, k, born, x: ex, y: ey, h: 0.95 + hash(e.tick, k, 7) * 0.5, amp: held ? amp * 0.6 : amp, turned: e.src === 1 });
+    }
+    // what went since the last step: broken (the sim's burst at its middle) or let go
+    const now = new Map<number, { seg: Seg; hpK: number }>();
+    for (const s of this.segments(w)) now.set(s.k, { seg: s, hpK: wl.maxHp[s.k] > 0 ? Math.max(0, Math.min(1, wl.hp[s.k] / wl.maxHp[s.k])) : 1 });
+    for (const [k, p] of this.prev) {
+      const still = now.get(k);
+      if (still && still.seg.born === p.seg.born) continue;
+      if (this.ends.some((e) => e.tick === tick && e.seg.k === k)) continue;
+      const mx = (p.seg.ax + p.seg.bx) / 2, my = (p.seg.ay + p.seg.by) / 2;
+      const broke = w.events.some((e) => e.kind === 'burst' && e.look === EL.shield && e.ev !== EV.dismiss && Math.abs((e.x ?? 0) - mx) < 1e-6 && Math.abs((e.y ?? 0) - my) < 1e-6);
+      this.ends.push({ tick, seg: p.seg, broke, hpK: p.hpK });
+    }
+    this.prev = now;
+    // forget what's long over
+    this.hits = this.hits.filter((h) => tick - h.last < 60 * 30);
+    this.ends = this.ends.filter((e) => (tick - e.tick) * SEC < LINGER + 0.5);
+  }
+
+  rewind(w: World): void {
+    const tick = w.clock[0];
+    this.hits = this.hits.filter((h) => h.tick <= tick);
+    for (const h of this.hits) h.last = Math.min(h.last, tick);
+    this.ends = this.ends.filter((e) => e.tick <= tick);
+    this.prev.clear();
+    const wl = w.walls;
+    for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: wl.maxHp[s.k] > 0 ? Math.max(0, Math.min(1, wl.hp[s.k] / wl.maxHp[s.k])) : 1 });
+  }
+
+  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.group.visible = false; }
+
+  /** Draw at time t (s, the sim clock). */
+  update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
+    const wl = w.walls, segs = this.segments(w);
+    const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [];
+    const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
+    const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number) => {
+      const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, seed = hash(s.born, s.k);
+      const cols = Math.max(2, Math.ceil(L / 0.25)), rows = 8;
+      if (live > 0 && rise > 0) {
+        for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+          const quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
+          for (const [ci, rj] of quad) {
+            const f = ci / cols, v = rj / rows, x = s.ax + dx * f, y = s.ay + dy * f, g = heightAt(x, y);
+            P.push(x, g + v * FIELD_H, y); N.push(nx, 0, ny);
+            W.push(hpK, rise, live, s.k);
+            const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
+            UV.push(s.ax * 0.7 + s.ay * 0.3 + f * L, v, toEnd, seed);
+          }
+        }
+      }
+      if (seam > 0 && seamLive > 0) {
+        const wd = 0.45, n = Math.max(2, Math.ceil(L / 0.5));
+        for (let i = 0; i < n; i++) {
+          const f0 = i / n, f1 = (i + 1) / n;
+          const c = [[f0, -1], [f1, -1], [f1, 1], [f0, -1], [f1, 1], [f0, 1]];
+          for (const [f, side] of c) {
+            const x = s.ax + dx * f + nx * wd * side, y = s.ay + dy * f + ny * wd * side;
+            SP.push(x, heightAt(x, y) + 0.02, y); SW.push(seam, seamLive, 0, 0); SUV.push(f * L, side, L, seed);
+          }
+        }
+      }
+    };
+    for (const s of segs) {
+      const age = t - s.born * SEC, hpK = wl.maxHp[s.k] > 0 ? Math.max(0, Math.min(1, wl.hp[s.k] / wl.maxHp[s.k])) : 1;
+      const seam = Math.min(1, age / SEAM_IN), r = Math.max(0, Math.min(1, (age - SEAM_IN * 0.6) / RISE));
+      add(s, hpK, 1 - (1 - r) * (1 - r) * (1 - r), 1, seam, 1);
+    }
+    // the ends: a let-go wall sinks into its seam; a broken one is shards; the seam lingers after both
+    const SH: number[] = [], SB: number[] = [], SA: number[] = [];
+    for (const e of this.ends) {
+      const age = t - e.tick * SEC;
+      if (age < 0) continue;
+      const seamLive = Math.max(0, 1 - age / LINGER) * 0.8;
+      if (!e.broke) add(e.seg, e.hpK, Math.max(0, 1 - age / SINK), Math.max(0, 1 - age / SINK) ** 0.5, 1, seamLive);
+      else {
+        // a beat fully cracked and bright before it goes, then shards
+        add(e.seg, 0, 1, age < CRACKLE ? 1 : 0, 1, seamLive);
+        this.shatter(e, age, heightAt, SH, SB, SA);
+        if (lights && age < 0.25) lights.add((e.seg.ax + e.seg.bx) / 2, heightAt(e.seg.ax, e.seg.ay) + 1.2, (e.seg.ay + e.seg.by) / 2, 0xffd890, 2.5 * (1 - age / 0.25), 4);
+      }
+    }
+    // the hits drawn now: the newest on walls still standing (or ending)
+    const standing = new Set(segs.map((s) => s.k)), ending = new Set(this.ends.map((e) => e.seg.k));
+    const shown = this.hits.filter((h) => (standing.has(h.k) || ending.has(h.k)) && t - h.tick * SEC >= 0).sort((a, b) => b.last - a.last);
+    let nh = 0;
+    for (const h of shown) {
+      if (t - h.last * SEC > 1.3 || nh >= MAX_HITS) continue;
+      const g = heightAt(h.x, h.y);
+      this.U.uHitA.value[nh].set(h.x, g + h.h, h.y, h.tick * SEC);
+      this.U.uHitB.value[nh].set(h.amp, h.last * SEC, h.turned ? 1 : 0, h.k);
+      if (lights && t - h.tick * SEC < 0.2) lights.add(h.x, g + h.h, h.y, 0xffd890, 1.4 * h.amp, 3);
+      nh++;
+    }
+    // scars for the cracks: every hit this wall took, newest first
+    let ns = 0;
+    for (const h of shown) {
+      if (ns >= MAX_SCARS || !(standing.has(h.k) || ending.has(h.k)) || h.born !== wl.born[h.k]) continue;
+      this.U.uScar.value[ns++].set(h.x, heightAt(h.x, h.y) + h.h, h.y, h.k);
+    }
+    this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
+    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.draw(P.length / 3);
+    this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
+    this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);
+    this.group.visible = P.length + SP.length + SH.length > 0;
+    if (lights) for (const s of segs) {
+      const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
+      lights.add(mx, heightAt(mx, my) + 0.4, my, 0xffd38a, 0.5, 2.5);
+    }
+  }
+
+  /** A broken segment's shards at `age` s: thrown off the face, tumbling, dissolving before they land. */
+  private shatter(e: End, age: number, heightAt: HeightAt, P: number[], B: number[], A: number[]): void {
+    if (age > SHARD_LIFE) return;
+    const s = e.seg, dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L;
+    const n = Math.round(L * 14);
+    for (let i = 0; i < n; i++) {
+      const r = (c: number) => hash(e.tick, s.k * 131 + i, c);
+      const f = r(1), v = 0.08 + r(2) * 0.9, side = r(3) < 0.5 ? -1 : 1;
+      const x0 = s.ax + dx * f, y0 = s.ay + dy * f, g = heightAt(x0, y0);
+      const out = (0.6 + r(4) * 1.6) * side, along = (r(5) - 0.5) * 1.2, up = 0.4 + r(6) * 1.4;
+      const cx = x0 + nx * out * age + (dx / L) * along * age, cz = y0 + ny * out * age + (dy / L) * along * age;
+      const cy = g + v * FIELD_H + up * age - 2.6 * age * age;
+      const life = SHARD_LIFE * (0.55 + r(7) * 0.45);
+      // dissolve as they fall, before the floor
+      const a = Math.max(0, 1 - age / life) * Math.min(1, Math.max(0, (cy - g) / 0.5));
+      if (a <= 0.01) continue;
+      const size = 0.14 + r(8) * 0.3, spin = (r(9) - 0.5) * 14 * age, tilt = r(10) * Math.PI;
+      // three corners round the centre, turned in the pane's plane and tumbling about it
+      for (let c = 0; c < 3; c++) {
+        const th = tilt + spin + c * 2.1 + (r(11 + c) - 0.5) * 0.9, rr = size * (0.6 + r(14 + c) * 0.6);
+        const ca = Math.cos(th) * rr, sa = Math.sin(th) * rr, tumble = Math.cos(spin * 0.7);
+        P.push(cx + (dx / L) * ca * tumble + nx * ca * (1 - Math.abs(tumble)), cy + sa, cz + (dy / L) * ca * tumble + ny * ca * (1 - Math.abs(tumble)));
+        B.push(c === 0 ? 1 : 0, c === 1 ? 1 : 0, c === 2 ? 1 : 0);
+        A.push(a);
+      }
+    }
+  }
+
+  dispose(): void {
+    for (const c of this.group.children) { const m = c as THREE.Mesh; m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+  }
+}

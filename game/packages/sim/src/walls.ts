@@ -15,7 +15,7 @@ import { DAMAGE, STRUCT } from './config';
 import { EL, N_EL, elementName } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
-import { DEVICE, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TERRAIN, WARD, freeDevice, type Bodies, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TERRAIN, WARD, freeDevice, type Bodies, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -114,10 +114,16 @@ export function payloadDamage(els: Uint8Array, at: number, scale: number): numbe
   return Math.max(4, d) * scale;
 }
 
-/** Damages wall k. `fire`: Fire runes in what hit it; Fire melts an ice wall (STRUCT.iceMelt). */
-export function damageWall(w: World, k: number, dmg: number, fire = 0): void {
+/**
+ * Damages wall k. `fire`: Fire runes in what hit it; Fire melts an ice wall (STRUCT.iceMelt). (px, py): where the blow
+ * came from, for the view's note (EV.wallHit) at the nearest point of the wall; the wall's middle when not given.
+ * `turned`: the shot was turned back.
+ */
+export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, turned = false): void {
   const wl = w.walls;
   if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
+  const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: turned ? 1 : 0 });
   wl.hp[k] -= wl.type[k] === WALL.ice && fire > 0 ? dmg * STRUCT.iceMelt : dmg;
   if (!solidWall(wl.type[k])) drainShield(w, wl.owner[k], STRUCT.absorbPerHp * dmg);
   if (wl.hp[k] <= 0) {

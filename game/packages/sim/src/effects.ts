@@ -601,7 +601,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     }
     // Rock and the other team's barriers stop the beam first if they're closer.
     const [wallD, wk] = clipRay(w, x, y, dx, dy, reach, b.team[src]);
-    if (wk >= 0) { reach = wallD; target = -1; damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1]); }
+    if (wk >= 0) { reach = wallD; target = -1; damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD); }
     setEnd(x + dx * reach, y + dy * reach);
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
     const lensed = rayThroughLens(w, x, y, dx, dy, reach) ? STRUCT.lensMult : 1;
@@ -616,7 +616,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const { range, rb } = sprayShape(spec.sizeN, possessed(w, src) ? possession(w).spray(w, src).range : SHAPES.sprayRange);
     // Rock and barriers stop a spray like a beam: it ends at the wall and wears it down (healing doesn't).
     const [wallD, wk] = clipRay(w, x, y, dx, dy, range, b.team[src]);
-    if (wk >= 0 && !spec.heal) damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1]);
+    if (wk >= 0 && !spec.heal) damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD);
     setEnd(x + dx * wallD, y + dy * wallD);
     const [fd, fk] = spec.heal ? [0, -1] : fieldAlong(w, x, y, dx, dy, wallD, b.team[src]), pc = withCoat(w, p, fk); // beyond your coated field, the spray carries its elements
     // Falloff (combat.sprayFalloff): the nearest body takes it all, each one behind takes a share less.
@@ -756,7 +756,7 @@ export function tickMissiles(w: World): void {
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {
       const mirror = wk !== TERRAIN_HIT && w.walls.type[wk] === WALL.barrier && m.owner[j] !== w.walls.owner[wk];
-      damageWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]) * (mirror ? 0.5 : 1), m.els[j * N_EL + EL.fire - 1]);
+      damageWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]) * (mirror ? 0.5 : 1), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], mirror);
       if (mirror) { m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = w.walls.owner[wk]; m.lastHit[j] = -1; continue; }
       dead = true;
     }

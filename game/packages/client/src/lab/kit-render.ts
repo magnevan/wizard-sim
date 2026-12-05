@@ -922,10 +922,10 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
       return g;
     }
     if (it.v === 'observatory' && carded()) {              // a glazed room on a stone ring under a slate cap: brass posts, clear panes
-      const R = 2.3, base = yOf(0.9), glassH = yOf(2.4), y0 = y - yOf(0.6);
-      const ringGeo = new THREE.CylinderGeometry(R + 0.15, R + 0.15, base, 8), ruv = ringGeo.attributes.uv;
-      for (let k = 0; k < ruv.count; k++) ruv.setXY(k, ruv.getX(k) * (2 * Math.PI * R) / HONEY_U, ruv.getY(k) * base / HONEY_U);   // the stone's courses at the walls' scale
-      const ring = new THREE.Mesh(ringGeo, STONE_MAT); ring.position.set(it.x, y0 + base / 2, it.y); ring.rotation.y = Math.PI / 8; ring.castShadow = true; g.add(ring);
+      const R = 3.5, base = yOf(1.0), glassH = yOf(3.4), y0 = y - yOf(0.4), sink = R * 0.55;   // (the ring runs down into the roof it stands on)
+      const ringGeo = new THREE.CylinderGeometry(R + 0.15, R + 0.15, base + sink, 8), ruv = ringGeo.attributes.uv;
+      for (let k = 0; k < ruv.count; k++) ruv.setXY(k, ruv.getX(k) * (2 * Math.PI * R) / HONEY_U, ruv.getY(k) * (base + sink) / HONEY_U);   // the stone's courses at the walls' scale
+      const ring = new THREE.Mesh(ringGeo, STONE_MAT); ring.position.set(it.x, y0 + (base - sink) / 2, it.y); ring.rotation.y = Math.PI / 8; ring.castShadow = true; g.add(ring);
       const lip = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.28, R + 0.28, 0.14, 8), PLINTH_MAT); lip.position.set(it.x, y0 + base, it.y); lip.rotation.y = Math.PI / 8; g.add(lip);
       const pane = new THREE.Mesh(new THREE.CylinderGeometry(R, R, glassH, 8, 1, true), OBS_GLASS); pane.position.set(it.x, y0 + base + glassH / 2, it.y); pane.rotation.y = Math.PI / 8; g.add(pane);
       for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4, p = new THREE.Mesh(new THREE.BoxGeometry(0.12, glassH, 0.12), BRASS_MAT); p.position.set(it.x + Math.sin(a) * R, y0 + base + glassH / 2, it.y + Math.cos(a) * R); p.rotation.y = a; p.castShadow = true; g.add(p); }
@@ -933,8 +933,8 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
       const floor = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.05, 8), TUNNEL_MAT); floor.position.set(it.x, y0 + base + 0.03, it.y); floor.rotation.y = Math.PI / 8; g.add(floor);
       const scope = cardMat('telescope');                  // the telescope inside: two crossed painted cards, so it shows from any side
       if (scope) for (const ry of [0, Math.PI / 2]) { const s = new THREE.Mesh(CARD_GEO, scope); s.position.set(it.x, y0 + base + glassH * 0.45, it.y); s.rotation.y = ry + Math.PI / 4; s.scale.set(glassH * 0.8, glassH * 0.8, 1); g.add(s); }
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(R + 0.55, yOf(1.5), 8), buildingTex('slate', ROOF_MAT)); cap.position.set(it.x, y0 + base + glassH + yOf(0.75), it.y); cap.rotation.y = Math.PI / 8; cap.castShadow = true; g.add(cap);
-      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.9, 8), BRASS_MAT), ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), BRASS_MAT), ty = y0 + base + glassH + yOf(1.5);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(R + 0.55, yOf(2.2), 8), buildingTex('slate', ROOF_MAT)); cap.position.set(it.x, y0 + base + glassH + yOf(1.1), it.y); cap.rotation.y = Math.PI / 8; cap.castShadow = true; g.add(cap);
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.9, 8), BRASS_MAT), ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), BRASS_MAT), ty = y0 + base + glassH + yOf(2.2);
       ball.position.set(it.x, ty + 0.1, it.y); fin.position.set(it.x, ty + 0.65, it.y); g.add(ball, fin);
       return g;
     }
@@ -1002,7 +1002,7 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
 }
 
 /** u each bay card is wide (tools/kit/bay_cards.py cuts them from the piece pictures); a card is one 4 m storey high, `tall` 8 m. */
-const CARD_W: Record<string, number> = { window: 4, lancet: 4, gallery: 4, belfry: 4, door: 4, arcade: 4, gate: 6, plain: 2, tall: 4 };
+const CARD_W: Record<string, number> = { window: 4, lancet: 4, gallery: 4, belfry: 4, door: 4, arcade: 4, gate: 8, plain: 2, tall: 4 };
 const CARD_MAT: Record<string, THREE.Material | null> = {};
 const CARD_GEO = new THREE.PlaneGeometry(1, 1);
 /** Multiplied into every stone picture: the piece pictures are a yellower honey than the concept paintings' pink-honey. */

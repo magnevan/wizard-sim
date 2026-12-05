@@ -8,7 +8,7 @@ parts = [
     dict(g='l', name='the lodgings', h=12, box=(7, 24, 14, 21), roof='gable', ridge='x', storeys=['arcade', 'room', 'room'], dormers='s', chimneys=2),
     dict(g='c', name='the chapel', h=14, box=(25, 31, 11, 23), roof='gable', ridge='y', storeys=['tall:14']),
     dict(g='k', name='the link', h=8, box=(32, 33, 14, 21), roof='gable', ridge='x', storeys=['room', 'room']),
-    dict(g='g', name='the gatehouse', h=16, box=(34, 42, 12, 22), roof='hip', storeys=['room'] * 4, dormers='s', dormer='big'),
+    dict(g='g', name='the gatehouse', h=16, box=(34, 42, 12, 22), roof='hip', storeys=['room:7', 'room:4.5', 'room:4.5'], dormers='s', dormer='big'),
     dict(g='t', name='the stair turret', h=18, cells=[(43, 45, 19, 23), (42, 46, 20, 22)], roof='hip', corners='cut', pitch=62, storeys=['low:4.5'] * 4),
     dict(g='h', name='the great hall', h=14, box=(46, 64, 13, 21), roof='gable', ridge='x', storeys=['tall:14'], dormers='s'),
     dict(g='e', name='the east wing', h=8, box=(65, 74, 15, 21), roof='gable', ridge='x', storeys=['room', 'room'], chimneys=2),

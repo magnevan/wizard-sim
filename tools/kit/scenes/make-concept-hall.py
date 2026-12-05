@@ -12,7 +12,7 @@ def paint(g, c0, c1, r0, r1):
 B = dict(kind='building', edge='wall', walk=False, mat='roof')
 parts = [
     ('a', 'b-lodge', "the porter's lodge", 4, 'lean:y', (4, 7, 9, 12)),
-    ('g', 'b-gate', 'the gatehouse', 16, 'hip', (8, 15, 5, 12)),
+    ('g', 'b-gate', 'the gatehouse', 16, 'hip', (8, 15, 5, 12), ['room:7', 'room:4.5', 'room:4.5']),
     ('h', 'b-hall', 'the dining hall', 12, 'gable', (16, 36, 3, 11), ['tall:12']),
     ('t', 'b-turret', 'the stair turret', 14, 'hip', (16, 18, 10, 13), ['low:3.5', 'low:3.5', 'low:3.5', 'low:3.5']),
     ('p', 'b-porch', 'the covered walk', 4, 'lean:x', (19, 27, 12, 14), ['arcade']),

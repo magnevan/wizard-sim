@@ -13,7 +13,8 @@ scene that would show a broken join:
   flight's landing, ground no flight reaches, an instance that doesn't fit its piece in kit.json.
 A scene with errors still compiles as far as it can (the map editor shows the result with the errors on it).
 
-Output (x, y and lengths in u, heights in metres): {G, size, floors, instances, findings, errors, warnings, pieces}.
+Output (x, y and lengths in u, heights in metres): {G, size, floors, instances, findings, errors, warnings, pieces}, and
+  in the written file (main(), not the map editor's worker) bake: the static ground data bake.py derives from it.
   findings: [{code, severity, msg, at: [x, y] in corners or None, refs: [ids]}]; errors/warnings are their messages.
   instances: each names its source: src (the terrace, flight, curve or vignette id) and, for an edge section, e (its
   midpoint, in corners) and o (the id of an edge override on it, if any).
@@ -1235,6 +1236,7 @@ def main():
     r = compile_layout(name)
     if r['errors']:
         print(f'{name}: {len(r["errors"])} problem(s):'); [print('  -', e) for e in r['errors']]; sys.exit(1)
+    import bake; r['bake'] = bake.bake(r)   # the floors' heights and the water's shore fields, so the game doesn't compute them at load
     json.dump(r, open(out, 'w', encoding='utf-8'), separators=(',', ':'))
     if len(sys.argv) <= 2:   # (the scene's own file: lay its road and paving stone by stone, when they changed)
         import tess_layout; tess_layout.lay_scene(name, r)

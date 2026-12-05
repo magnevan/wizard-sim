@@ -18,9 +18,9 @@ import { SHAPES } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { StreamExtra, StreamLand, StreamShard, StreamZap } from './stream-extra';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
 import { StreamBits } from './stream-bits';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.stream.arcane', {
   uKPoint: [1, { min: 0, max: 3, help: 'point: the white-hot flash where a shard strikes a body — higher = bigger, brighter' }],
@@ -93,7 +93,7 @@ const TAU = Math.PI * 2;
 
 export class StreamArcane implements StreamExtra {
   readonly group = new THREE.Group();
-  readonly after = 0.9;
+  readonly linger = 0.9;
   private B = new StreamBits(6000, FRAG, 'stream.arcane', { ...K.u }, 6, 0.15);
 
   constructor(readonly heightAt: HeightAt) { this.group.name = 'stream.arcane'; this.group.add(this.B.mesh); }

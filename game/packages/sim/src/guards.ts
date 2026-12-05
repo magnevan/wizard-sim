@@ -34,7 +34,10 @@
 import { ARCHETYPES } from './archetypes';
 import { ARMS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
-import { cellAt, floorDisc, hit, hitOpts, spawnZone, touchFloor, zap, type Payload } from './effects';
+import { cellAt, floorDisc, touchFloor } from './surfaces';
+import { hit, hitOpts, type Payload } from './payload';
+import { spawnZone } from './zones';
+import { zap } from './effects';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';

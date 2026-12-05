@@ -51,6 +51,7 @@
  "props": [
   {
    "node": "bow carrier",
+   "name": "bow",
    "bone": "LeftHand",
    "drop": true
   }

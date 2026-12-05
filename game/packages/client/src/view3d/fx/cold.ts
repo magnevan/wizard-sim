@@ -32,22 +32,14 @@
  * kept per sim tick and cut back on a rewind, so rollback and the lab's frozen moments draw the same thing.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
-
-/** Is this spell the Frost ring (drawn here; the stand-ins skip its burst)? Ice's ring and the mixed rings aren't, yet. */
-export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && novaOrQuake(s) && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
-/** Is this spell Freezing fog (Cold's Place)? zone-fog.ts draws it; the stand-ins skip its landing ring. */
-export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
-/** Is this imbue event (a `move` with text 'imbue') a pure Frost burst? Its element mask holds Cold alone. */
-export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.cold;
+import { BurstList, PATH_GLSL, RING, RingTracker, SlotPool, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stonePops, stretchOf, type RingRec } from './ring-shape';
+import { stoneExtra, isColdNova, isColdBurst } from './from-sim';
 
 /** How the front moves, in seconds and u. */
 export const COLD = {
@@ -459,9 +451,9 @@ export class ColdNovas {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isColdNova, lifeOf);
   /** Frost bursts: the ring cut to the aimed fan; they don't follow anyone (fire-wave.ts's bursts). */
-  private bursts: { rec: RingRec; face: number; half: number }[] = [];
+  private readonly bursts = new BurstList<{ rec: RingRec; face: number; half: number }>((b) => lifeOf(b.rec.r));
   private readonly geysers = new GeyserWatch();
-  private slots: Slot[] = [];
+  private readonly slots = new SlotPool(this.group, () => new Slot(), 8);
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
 
@@ -486,20 +478,18 @@ export class ColdNovas {
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
       this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
     }
-    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf(b.rec.r) + 0.1);
+    this.bursts.prune(tick);
   }
 
   /** A rewind put the world back to `tick`: rings cast after it go, and every path is cut back to it. */
-  rewind(tick: number): void { this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick); }
+  rewind(tick: number): void { this.rings.rewind(tick); this.bursts.rewind(tick); }
 
   /** Draw every live ring and burst at time t (s, the sim clock), asking `lights` for each front's cold light. */
   update(t: number, lights: SpellLights | null): void {
     const live: { rec: RingRec; face: number; half: number }[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI }));
-    for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf(b.rec.r)) live.push(b); }
-    while (this.slots.length < live.length && this.slots.length < 8) { const s = new Slot(); this.slots.push(s); this.group.add(s.group); }
-    this.slots.forEach((s, i) => {
+    this.bursts.live(t, live);
+    this.slots.each(live.length, (s, i) => {
       const wv = live[i];
-      if (!wv) { s.hide(); return; }
       const r = wv.rec, age = t - r.tick / 60, front = s.draw(r, age, this.heightAt, wv.face, wv.half);
       if (lights && age < 0.12) { const [fx, fy] = centerAt(r, 0); lights.add(fx, this.heightAt(fx, fy) + 1.0, fy, 0xd8f4ff, age < 0.05 ? 6 : 3, r.r + 3); }
       if (lights && front > 0) {
@@ -510,7 +500,7 @@ export class ColdNovas {
   }
 
   /** Forget every ring (a lab drawing another world). */
-  reset(): void { this.rings.reset(); this.bursts = []; for (const s of this.slots) s.hide(); }
+  reset(): void { this.rings.reset(); this.bursts.reset(); this.slots.hideFrom(0); }
 
-  dispose(): void { for (const s of this.slots) s.dispose(); }
+  dispose(): void { this.slots.dispose(); }
 }

@@ -30,13 +30,14 @@ import { EL } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
-import { hash, type V3 } from './lightning';
 import { knobUniforms } from './knobs3d';
+import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { hash, type V3 } from './math';
 
 const K = knobUniforms('3d.missile.frost', {
   uKMode: [3, { min: 0, max: 3, step: 1, help: 'the structure: 0 a toon snowball in ray-marched powder, 1 all ray-marched snow (the head the densest part), 2 a toon snowball shedding painted mist puffs, 3 mode 2\'s ball and trail with a ray-marched rolling front of powder as the hit' }],
@@ -57,16 +58,6 @@ const SUN: V3 = [-0.53, 0.71, 0.39];
 
 // ---- the snow volume (modes 0 and 1) -----------------------------------------------------------------------------------
 
-const VOL_VERT = /* glsl */ `
-uniform vec3 uP, uDir, uSide, uLo, uHi;
-out vec3 vWorld;
-void main() {
-  vec3 l = mix(uLo, uHi, position * 0.5 + 0.5);
-  vec3 wp = uP + uDir * l.x + vec3(0.0, l.y, 0.0) + uSide * l.z;
-  vWorld = wp;
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
-
 const STEPS = 40;
 
 const VOL_FRAG = /* glsl */ `
@@ -74,7 +65,8 @@ const VOL_FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 uniform vec3 uP, uDir, uSide, uLo, uHi;
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 // uImp: s since it ended (-1 in flight); uChg: the charge 0..1 (-1 not charging); uFloorL: the floor in the frame (u)
 // uRp: the splash's reduced ring (mode 3) or the puff's radius; uR1, uR3: the impact ring and the outer ring (mode 3)
 uniform float uClock, uR, uTail, uImp, uChg, uFloorL, uFlown, uSalt, uSpeed, uRp, uWash, uHead, uTumble, uLife, uR1, uR3;
@@ -234,12 +226,9 @@ void main() {
   SUNL = vec3(dot(SUNW, uDir), SUNW.y, dot(SUNW, uSide));
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   vec3 lo = vec3(dot(ro - uP, uDir), ro.y - uP.y, dot(ro - uP, uSide)), ld = vec3(dot(rd, uDir), rd.y, dot(rd, uSide));
-  vec3 inv = 1.0 / ld, t0 = (uLo - lo) * inv, t1 = (uHi - lo) * inv, tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float tIn = boxEntry(lo, ld, uLo, uHi), tOut = length(vWorld - ro);
   // on the hit, look a little past what's behind, so the puff wraps round a body's feet
-  float sceneT = scene / max(dot(rd, fwd), 1e-3);
+  float sceneT = sceneDist(rd);
   tOut = min(tOut, sceneT + 0.3 * step(0.0, uImp));
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0;
@@ -314,21 +303,14 @@ class SnowVol {
   readonly mesh: THREE.Mesh;
   readonly u = {
     ...FX_U,
-    uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uSide: { value: new THREE.Vector3(0, 0, 1) },
-    uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
+    ...volFrame(),
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorL: { value: -1.25 },
     uFlown: { value: 0 }, uSalt: { value: 0 }, uSpeed: { value: 16 }, uRp: { value: 1.4 }, uWash: { value: 1 }, uHead: { value: 0 },
     uTumble: { value: 0 }, uLife: { value: 0.6 }, uFront: { value: 0 }, uTrailOn: { value: 1 }, uR1: { value: 0.5 }, uR3: { value: 0 },
     uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() }, uSeed: { value: 0 },
   };
-  constructor() {
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VOL_VERT, fragmentShader: VOL_FRAG, side: THREE.BackSide }));
-    m.depthTest = false;
-    this.mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false;
-    this.mesh.name = 'missile.frost.snow';
-  }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.frost.snow'); }
+  dispose(): void { disposeMesh(this.mesh); }
 }
 
 // ---- packed snow: the ball and its chunks (toon meshes) ---------------------------------------------------------------
@@ -384,7 +366,6 @@ function snowMesh(geo: THREE.BufferGeometry, cap: number, lump: number, name: st
 
 const P = { sheet: 0, flake: 1 } as const;
 const CAP = 900;
-const FLOATS = 14;
 
 const PVERT = /* glsl */ `
 in vec3 aA, aB; in vec2 aC; in vec4 aW, aX;
@@ -404,7 +385,7 @@ void main() {
 
 const PFRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
 uniform sampler2D uSmoke;
 ${SHEET_GLSL}
 in float vAlong, vAcross, vLen, vHalf, vViewZ;
@@ -433,61 +414,19 @@ void main() {
     c = vec4(vec3(1.6, 1.7, 1.8) * g, g * 0.8) * k;
   }
   if (c.a < 0.003) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / 0.3, 0.0, 1.0);
 }`;
 
-class Pieces {
-  readonly mesh: THREE.Mesh;
-  private a = new Float32Array(CAP * 4 * 3); private b = new Float32Array(CAP * 4 * 3);
-  private w = new Float32Array(CAP * 4 * 4); private x = new Float32Array(CAP * 4 * 4);
-  private buf = new Float32Array(CAP * FLOATS);
-  private n = 0;
-  constructor() {
-    const g = new THREE.BufferGeometry(), c = new Float32Array(CAP * 4 * 2), idx = new Uint32Array(CAP * 6);
-    for (let i = 0; i < CAP; i++) {
-      c.set([0, -1, 1, -1, 1, 1, 0, 1], i * 8);
-      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CAP * 4 * 3), 3));
-    g.setAttribute('aA', new THREE.BufferAttribute(this.a, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aB', new THREE.BufferAttribute(this.b, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aC', new THREE.BufferAttribute(c, 2));
-    g.setAttribute('aW', new THREE.BufferAttribute(this.w, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aX', new THREE.BufferAttribute(this.x, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...FX_U, uSmoke: { value: FIRE_TEX.smokeburn } }, vertexShader: PVERT, fragmentShader: PFRAG, side: THREE.DoubleSide }));
-    this.mesh = new THREE.Mesh(g, m);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 4;
-    this.mesh.name = 'missile.frost.mist';
-  }
-  begin(): void { this.n = 0; (this.mesh.material as THREE.ShaderMaterial).uniforms.uSmoke.value = FIRE_TEX.smokeburn; }
+class Pieces extends SegBatch {
+  constructor() { super({ vert: PVERT, frag: PFRAG, uniforms: { ...FX_U, uSmoke: { value: FIRE_TEX.smokeburn } }, cap: CAP, renderOrder: 4, name: 'missile.frost.mist' }); }
+  begin(): void { this.clear(); this.uniforms.uSmoke.value = FIRE_TEX.smokeburn; }
   /** One piece: p to q (a dot if they meet), `half` its half-width, `k` its strength, `shade` 0 lit .. 1 in shade. */
   seg(p: V3, q: V3, half: number, k: number, seed: number, kind: number, age: number, shade: number): void {
-    if (this.n >= CAP || k <= 0.003 || half <= 0) return;
-    this.buf.set([p[0], p[1], p[2], q[0], q[1], q[2], half, k, 0, seed % 1000, kind, age, shade, 0], this.n * FLOATS);
-    this.n++;
+    this.put(0, p, q, half, k, 0, seed, kind, age, shade, 0);
   }
-  end(): void {
-    for (let i = 0; i < this.n; i++) {
-      const f = i * FLOATS;
-      for (let v = 0; v < 4; v++) {
-        const j = i * 4 + v;
-        this.a.set(this.buf.subarray(f, f + 3), j * 3); this.b.set(this.buf.subarray(f + 3, f + 6), j * 3);
-        this.w.set(this.buf.subarray(f + 6, f + 10), j * 4); this.x.set(this.buf.subarray(f + 10, f + 14), j * 4);
-      }
-    }
-    const g = this.mesh.geometry;
-    for (const k of ['aA', 'aB', 'aW', 'aX']) g.attributes[k].needsUpdate = true;
-    g.setDrawRange(0, this.n * 6);
-    this.mesh.visible = this.n > 0;
-  }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
-const smooth = (e0: number, e1: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-const add = (p: V3, d: V3, s: number): V3 => [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
 
 /** A ball's frame and timing at one moment. */
 interface Ball {
@@ -503,7 +442,7 @@ const MAX_BALLS = 12, MAX_CHUNKS = 160;
 
 export class FrostBoulder implements MissileLook {
   readonly group = new THREE.Group();
-  readonly after = 2.4;
+  readonly linger = 2.4;
   private B = new Pieces();
   private vols: SnowVol[] = [];
   private balls: THREE.InstancedMesh;
@@ -538,7 +477,7 @@ export class FrostBoulder implements MissileLook {
       const tau = td - r.t0;
       if (tau < 0) continue;
       const tEnd = r.end - r.t0, fl = Math.min(tau, tEnd), imp = r.end === Infinity ? -1 : td - r.end;
-      if (imp > this.after) continue;
+      if (imp > this.linger) continue;
       const sp = Math.hypot(r.vx, r.vz) || 1, dir: V3 = [r.vx / sp, 0, r.vz / sp], side: V3 = [-dir[2], 0, dir[0]];
       const n = r.n, cold = Math.max(1, Math.round(r.share[EL.cold - 1] * n));
       // the sim's splash (every carried rune widens it); the old Cold-only rule if the record has none
@@ -639,7 +578,7 @@ export class FrostBoulder implements MissileLook {
     u.uLo.value.set(lox, b.floor - head[1], -(hit ? (front ? Ro * 1.06 : Rp * 1.3) : R * 2.4));
     u.uHi.value.set(hit ? (front ? Math.max(1.35 * Ro, wash * Rp * 1.45) + R : wash * Rp * 2.5 + R) : R * 1.6, R * 1.8 + 0.3, hit ? (front ? Ro * 1.06 : Rp * 1.3) : R * 2.4);
     // mode 3 draws nothing in it before the hit unless a pierce burst is on
-    v.mesh.visible = imp < this.after && (!front || imp >= 0 || r.through.length > 0);
+    v.mesh.visible = imp < this.linger && (!front || imp >= 0 || r.through.length > 0);
   }
 
   private chargeVol(v: SnowVol, p: V3, dir: V3, R: number, c: ChargeRec, td: number, headInVol: boolean): void {

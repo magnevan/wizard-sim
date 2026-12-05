@@ -8,10 +8,10 @@
  * meets the scene.
  */
 import * as THREE from 'three';
-import type { V3 } from './lightning';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { type V3 } from './math';
 
 const FLOATS = 14;
 
@@ -36,7 +36,8 @@ void main() {
 
 const FRAG = (body: string, soft: number) => /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uT;
+${DEPTH}
+uniform float uT;
 ${HASH}
 ${NOISE}
 in float vAlong, vAcross, vLen, vHalf, vViewZ;
@@ -55,7 +56,7 @@ void main() {
   if (c.a < 0.003 && c.r + c.g + c.b < 0.003) discard;
   // a flat piece lies just over the floor: no soft fade (it would fade it out), the depth test alone
   if (vW.z > 0.5) { fxColor = c; return; }
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = c * clamp((scene + vViewZ) / ${soft.toFixed(3)}, 0.0, 1.0);
 }`;
 

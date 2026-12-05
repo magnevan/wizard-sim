@@ -19,8 +19,9 @@
 import * as THREE from 'three';
 import { LINE_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { BeamStrip } from './beam-strip';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, NOISE } from './glsl';
 import { knobUniforms } from './knobs3d';
+import { hash, type V3 } from './math';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -82,10 +83,8 @@ vec4 look(float along, float across, float len) {
 
 // ---- the bolts: Lightning's own (lightning.ts), as camera-facing pieces written on the CPU each frame -----------------
 
-// (exported for beam-mix.ts: Lightning as the lesser extra on another element's beam draws with the same bolts)
-export type V3 = [number, number, number];
 const MAX_SEGS = 2400;
-export const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+// (exported for beam-mix.ts: Lightning as the lesser extra on another element's beam draws with the same bolts)
 export const add = (p: V3, q: V3, k = 1): V3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k];
 export const norm = (p: V3): V3 => { const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
 const cross = (p: V3, q: V3): V3 => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
@@ -160,7 +159,8 @@ void main() {
 /** lightning.ts's bolt: a white core in a blue-violet glow that fades to nothing at the quad's edge; covering a touch so it holds on pale stone. */
 const FRAG = /* glsl */ `
 #include <packing>
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uHazeT;
+${DEPTH}
+uniform float uHazeT;
 ${HASH}
 ${NOISE}
 in float vAlong, vAcross, vLen, vHalf, vI, vViewZ, vHz;
@@ -183,7 +183,7 @@ void main() {
     col = vec4(c, min(1.0, core * 0.9 + glow * 0.5) * vI);
   }
   if (col.r + col.g + col.b < 0.004) discard;
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   fxColor = col * clamp((scene + vViewZ) / 0.2, 0.0, 1.0);
 }`;
 

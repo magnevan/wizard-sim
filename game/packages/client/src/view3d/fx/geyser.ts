@@ -10,17 +10,7 @@
  * why: code/2026-12-03-geyser-extras, code/2026-12-04-blast-extras
  */
 import { EL, N_EL, ZONE, type World } from '@wizard-sim/sim';
-
-/** What a geyser or blast bursts with: an element id, STEAM for Fire with Water, or 0 for its carrier alone. */
-export const STEAM = -1;
-export function placeExtra(w: World, k: number, carrier: number): number {
-  const z = w.zones, c = (e: number): number => z.els[k * N_EL + e - 1];
-  if (c(EL.fire) > 0 && c(EL.water) > 0) return STEAM;
-  let best = 0, n = 0;
-  for (let e = 1; e <= N_EL; e++) if (e !== carrier && c(e) > n) { best = e; n = c(e); }
-  return best;
-}
-export const geyserExtra = (w: World, k: number): number => placeExtra(w, k, EL.earth);
+import { GEYSER_STEAM, placeExtra } from './from-sim';
 
 /**
  * A geyser or blast that went off. `n`: the carrier's runes (Earth's or Arcane's, 1..5); `en`: the extra's (1..5).
@@ -46,7 +36,7 @@ export class GeyserWatch {
       if (ty !== ZONE.geyser && ty !== ZONE.blast) continue;
       const blast = ty === ZONE.blast, carrier = blast ? EL.arcane : EL.earth, extra = placeExtra(w, k, carrier);
       const runes = (e: number): number => Math.max(1, Math.min(5, z.els[k * N_EL + e - 1] || 1));
-      const en = extra === STEAM ? Math.max(runes(EL.fire), runes(EL.water)) : extra > 0 ? runes(extra) : 1;
+      const en = extra === GEYSER_STEAM ? Math.max(runes(EL.fire), runes(EL.water)) : extra > 0 ? runes(extra) : 1;
       this.seen.set(key(z.x[k], z.y[k]), { tick, x: z.x[k], y: z.y[k], r: z.r[k], extra, owner: z.owner[k], n: runes(carrier), en, blast });
     }
     return out;

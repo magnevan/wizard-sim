@@ -56,6 +56,7 @@ import { rules, type Element } from '@wizard-sim/rules';
 import { PERIOD, demoInput, parseDemo, type Demo } from '../../demo';
 import { setupStage } from '../kit-render';
 import { Spells3D } from '../../view3d/spells3d';
+import { FAMILIES } from '../../view3d/fx/standins-notes';
 import { Bodies3D } from '../../view3d/bodies';
 import { setSceneOrigin } from '../../view3d/scene-map';
 import { dropOutline } from '../../spray-drop';
@@ -74,7 +75,7 @@ const T_AT = q.has('t') ? Number(q.get('t')) : null;
 let HIT = q.get('hit') === '1';
 let VIEW_H = Number(q.get('view') ?? 16);
 let SCENE = q.get('scene') ?? 'crowd';
-const ALL_FIRE = q.get('standins') === 'all';
+const ALL_STANDINS = q.get('standins') === 'all';
 const IMPACT = q.get('impact') === 'b' ? 'b' : 'a';
 let SWEEP = q.get('sweep') === '1', UNDYING = q.get('undying') === '1';
 const BURN = q.get('burn') === '1';
@@ -239,16 +240,8 @@ pending.push(...liveSlugs().map((s) => liveModel(s).catch(() => null)));
 // the effects: the game's own, on a flat floor whose sim origin is the scene's
 setSceneOrigin({ w: 0, h: 0 });
 const spells = new Spells3D(scene, () => 0);
-spells.standins.drawFire = ALL_FIRE;
-spells.standins.drawArcane = ALL_FIRE;
+for (const f of FAMILIES) spells.standins.standin[f] = ALL_STANDINS;
 spells.arcane.impact = IMPACT;
-spells.standins.drawCold = ALL_FIRE;
-spells.standins.drawWater = ALL_FIRE;
-spells.standins.drawSteam = ALL_FIRE;
-spells.standins.drawLightning = ALL_FIRE;
-spells.standins.drawLife = ALL_FIRE;
-spells.standins.drawIce = ALL_FIRE;
-spells.standins.drawShield = ALL_FIRE;
 pending.push(spells.load());
 
 // ?hit=1: the sim's own shapes, as white dots on the floor

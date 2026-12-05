@@ -25,26 +25,18 @@
  * same thing.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, ZONE, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { DEPTH } from './glsl';
+import { EL, MAX_SEATS, ZONE, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { caltropCount } from './caltrops-extra';
 import { GeyserWatch } from './geyser';
 import { knobUniforms } from './knobs3d';
+import { hash } from './math';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { RING, RingTracker, burstLead, novaOrQuake, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
-import { selfDraws } from './self-mix';
+import { BurstList, RING, RingTracker, SlotPool, stonePops, stretchOf, type RingRec } from './ring-shape';
 import { FX_U } from './stage';
-
-/** Plain Ice's ring (any Ice-led nova that doesn't heal). */
-export const isIceNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && novaOrQuake(s) && (s.look || s.form) === EL.ice && !s.heal;
-/** Ice's burst, whatever extras it holds: a burst keeps its leader's look (ring-shape.ts burstLead). */
-export const isIceBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.ice;
-/** Ice's Place (Caltrops): its cast's ring stand-in steps aside; the field itself follows the sim's caltrops zones. */
-export const isIcePatch = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'patch' && (s.look || s.form) === EL.ice;
-/** Impale: a self cast with Ice in it (self-mix.ts). */
-export const isImpale = (s: SpellSpec | null | undefined): boolean => selfDraws(s, EL.ice);
+import { liveZone, stoneExtra, isIceNova, isIceBurst, isImpale } from './from-sim';
 
 /**
  * Timing (s) and layout (u). front: the ring's front reaches the radius in `front` × stretchOf(R) (the burst's in
@@ -106,7 +98,6 @@ const KS = knobUniforms('3d.ice.spikes', {
 
 const VARIANTS = 3, CAP = 1400, HEAVE_CAP = 2400, RIME_PER = 4, RIME_CAP = 2400;
 const prng = (seed: number) => { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
-const hash = (n: number): number => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 // the facets: deep teal, pale aqua and near white, as the concept's spikes catch the light
 const FACETS = [0x0f5a70, 0x2a93b0, 0x78cde2, 0xe9fbff].map((h) => new THREE.Color(h));
 
@@ -237,10 +228,10 @@ void main() {
 const REFRACT_FRAG = /* glsl */ `
 #include <packing>
 ${KS.glsl}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
 varying vec3 vN; varying float vViewZ;
 void main() {
-  float scene = -perspectiveDepthToViewZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
+  float scene = sceneZ();
   if (-vViewZ > scene + 0.12 || uKLook < 0.5) discard;   // hidden behind something nearer
   gl_FragColor = vec4(vN.xy * 2.5 * uKRefract, 1.0, 1.0);
 }`;
@@ -586,13 +577,13 @@ export class IceSpikesFx {
   /** The shards' refraction: the host adds it to the stage's distortion scene (FxStage.distort). */
   readonly haze = new THREE.Group();
   private readonly rings = new RingTracker(isIceNova, lifeOf);
-  private bursts: Rec[] = [];
+  private readonly bursts = new BurstList<Rec>(recLife);
   private readonly geysers = new GeyserWatch();
   /** Layouts kept per ring (by tick and caster), so they're built once. */
   private ringRecs = new Map<string, Rec>();
   /** Caltrops fields, by their zone. */
   private fields = new Map<string, Rec>();
-  private slots: Slot[] = [];
+  private readonly slots = new SlotPool(this.group, (i) => new Slot(613 + i * 29, this.heightAt));
   private stakes: THREE.InstancedMesh[] = [];
   private shards: THREE.InstancedMesh[] = [];
   private bent: THREE.InstancedMesh[] = [];
@@ -625,11 +616,6 @@ export class IceSpikesFx {
     }
   }
 
-  private slot(i: number): Slot {
-    while (this.slots.length <= i) { const s = new Slot(613 + this.slots.length * 29, this.heightAt); this.slots.push(s); this.group.add(s.group); }
-    return this.slots[i];
-  }
-
   afterStep(w: World): void {
     this.rings.afterStep(w);
     const tick = w.clock[0], has = (who: number, kind: Kind) => this.bursts.some((b) => b.rec.tick === tick && b.rec.who === who && b.kind === kind);
@@ -655,12 +641,12 @@ export class IceSpikesFx {
         this.bursts.push({ kind: 'impale', rec: { tick, who: e.who, x, y, r: I.r, seed: (tick * 7 + e.who) % 9973, path: [] }, face: 0, half: Math.PI, T: I.front, spikes: null, density: 1, ver: 0, end: ENDS.impale });
       }
     }
-    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < recLife(b) + 0.1);
+    this.bursts.prune(tick);
     // Caltrops: every caltrops zone (Ice's Place, and the Ice bow's guards), followed from the step it appears; its spikes
     // melt from the zone's end, which moves if the zone ends early
     const z = w.zones, seen = new Set<string>();
     for (let k = 0; k < z.type.length; k++) {
-      if (z.type[k] !== ZONE.caltrops || z.life[k] <= 0) continue;
+      if (!liveZone(w, k, ZONE.caltrops)) continue;
       const key = `${k}:${z.x[k].toFixed(2)}:${z.y[k].toFixed(2)}`;
       seen.add(key);
       const r = this.fields.get(key);
@@ -676,7 +662,7 @@ export class IceSpikesFx {
   }
 
   rewind(tick: number): void {
-    this.rings.rewind(tick); this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
+    this.rings.rewind(tick); this.bursts.rewind(tick);
     for (const [key, r] of this.fields) if (r.rec.tick > tick) this.fields.delete(key);
   }
 
@@ -692,11 +678,12 @@ export class IceSpikesFx {
       live.push(r);
     }
     for (const k of [...this.ringRecs.keys()]) if (!keep.has(k)) this.ringRecs.delete(k);
-    for (const b of [...this.bursts, ...this.fields.values()]) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= recLife(b)) live.push(b); }
+    this.bursts.live(t, live);
+    for (const b of this.fields.values()) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= recLife(b)) live.push(b); }
     const ice = KS.k.uKLook.v > 0.5, set = ice ? this.shards : this.stakes;
     const counts = new Array(VARIANTS).fill(0), slabs = { n: new Array(VARIANTS).fill(0) as number[] };
-    live.forEach((r, i) => this.draw(this.slot(i), r, t - r.rec.tick / 60, set, ice, counts, slabs, lights));
-    for (let i = live.length; i < this.slots.length; i++) this.slots[i].hide();
+    live.forEach((r, i) => this.draw(this.slots.at(i), r, t - r.rec.tick / 60, set, ice, counts, slabs, lights));
+    this.slots.hideFrom(live.length);
     for (let v = 0; v < VARIANTS; v++) {
       for (const im of [this.stakes[v], this.shards[v], this.bent[v]]) im.count = 0;
       set[v].count = counts[v]; set[v].instanceMatrix.needsUpdate = true;
@@ -778,12 +765,12 @@ export class IceSpikesFx {
   }
 
   reset(): void {
-    this.rings.reset(); this.bursts = []; this.ringRecs.clear(); this.fields.clear();
-    for (const s of this.slots) s.hide();
+    this.rings.reset(); this.bursts.reset(); this.ringRecs.clear(); this.fields.clear();
+    this.slots.hideFrom(0);
     for (const im of [...this.stakes, ...this.shards, ...this.bent, ...this.slabs]) im.count = 0;
   }
   dispose(): void {
-    for (const s of this.slots) s.dispose();
+    this.slots.dispose();
     for (const im of [...this.stakes, ...this.shards]) im.geometry.dispose();
     (this.stakes[0].material as THREE.Material).dispose(); (this.bent[0].material as THREE.Material).dispose();
     for (const im of this.slabs) im.geometry.dispose();

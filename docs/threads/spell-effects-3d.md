@@ -15,7 +15,8 @@ To set the tone, four pieces were taken from Codex concept art the user picked t
 - Fire's ring and burst: `fire-wave.ts` (one travelling wave over a full circle or the aimed fan), a ray-marched volume of burning gas (take 4);
 - primitives: `beam-strip.ts` (a camera-facing strip), `nova-ring.ts` (a ring wall on the floor), `rock-mesh.ts`, `dust-mesh.ts` (noise-eroded meshes);
 - the four pieces: `fire-body.ts` / `fire.ts` / `fire-floor.ts`, `arcane.ts`, `earth.ts` / `earth-impact.ts`, `cold.ts`;
-- a `draw<Element>` switch per piece in `standins.ts` puts the stand-in back.
+- the family's entry in `Standins.standin` (`FAMILIES`, `standins-notes.ts`) puts the stand-in back;
+- what effects ask the sim (`isWaterNova`, `carriedOf`, `selfDraws`, ...) lives in `from-sim.ts`, and shared GLSL (depth, ray-march start, ramps) in `glsl.ts`.
 
 **The tools.**
 - `cast3d.html` is the 3D VFX Lab: the real sim at the game camera, with `spell=`, `form=`, `n=`, `t=`, `view=`, `hit=1`, `sweep=1`, `move=1`, `undying=1`, `impact=`, `clip=1` and `standins=all`. (The older fire lab `fx3d.html` and `compare:fx`, the pixel-against-3D comparison, were deleted with the pixel game on 2026-11-30.)

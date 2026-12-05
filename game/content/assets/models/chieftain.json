@@ -38,11 +38,12 @@
  "props": [
   {
    "node": "maul carrier",
+   "name": "maul",
    "bone": "RightHand",
    "drop": true
   }
  ],
- "tris": 5000,
+ "tris": 4999,
  "bones": [
   "Hips",
   "Spine02",

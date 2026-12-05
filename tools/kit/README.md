@@ -7,6 +7,7 @@ Places are built from made pieces on a square grid ([flexible building](../../do
 | `kit.json` | The asset contract: each piece's class, size, pivot and front |
 | `scenes/<name>.scene.json` | The scenes: the source of truth (beside each, the editor's `.pins.json`, and its undo history `.history.jsonl`, not in git) |
 | `compile.py` | Scene → pieces and findings. `python tools/kit/compile.py patch-b` writes `game/packages/client/src/lab/kit-patch-b.json` for the greybox page (`kit3d.html`) |
+| `bake.py` | The static ground data a compiled scene carries, so the game doesn't compute it at load: the floors' height grid and the water's shore fields (`bake` in `kit-<scene>.json`, read by `lab/kit-bake.ts`). `compile.py` runs it on every file it writes; `python tools/kit/bake.py court` re-bakes a compiled file in place, `--check` compares. Why: [code/2026-12-05-baked-ground](../../docs/decisions/code/2026-12-05-baked-ground.md) |
 | `room.py` | Scene → the room the sim walks on: `python tools/kit/room.py court` writes `game/content/generated/rooms/court.room.json` (or `compile.py court --room`); `--check` exports twice and compares with the committed file. What it derives and how: `game/content/README.md`, "Rooms from kit scenes" |
 | `room_shot.py` | `python tools/kit/room_shot.py court` draws that room's walk grid over the scene's plan (`game/shots/port-3d/map/court-walk.png`; `--scale`, `--crop` in sim units) |
 | `scene.py` | `convert <layout>` turns an old Python layout into a scene; `check <scene>` prints its findings with their places |

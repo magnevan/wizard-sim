@@ -60,8 +60,14 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-05 · [Shield's force field: a wall-hit note from the sim, the glass pane in the view](code/2026-12-05-force-field.md)
+- 2026-12-05 · [Shared effect math, one tick-record list, sim-walk helpers and a View3D teardown](code/2026-12-05-fx-follow-ups-2.md)
+- 2026-12-05 · [A GLSL kit for the effects' ray marches, depth reads and shared ramps](code/2026-12-05-fx-glsl-kit.md)
+- 2026-12-05 · [Spell effects share their shells and their event bookkeeping, not their shaders](code/2026-12-05-fx-shared-shells.md)
+- 2026-12-05 · [The effects' questions about the sim live in one module](code/2026-12-05-fx-sim-reads.md)
+- 2026-12-05 · [Ring bookkeeping, carried looks, the stand-in table and three file splits](code/2026-12-05-fx-structure-follow-ups.md)
 - 2026-12-05 · [Life-led spells draw in Life's look, wearing their extras' colours](code/2026-12-05-life-led-looks.md)
 - 2026-12-05 · [A Stone burst carrying an element: the element's small rings burst out of the line](code/2026-12-05-stone-burst-extras.md)
 - 2026-12-04 · [Carried Arcane novas: the glyphs in arcane-nova.ts, the blast left to the element's own ring](code/2026-12-04-arcane-carried-glyphs.md)
@@ -78,6 +84,10 @@ Nothing proposed.
 - 2026-12-02 · [Arcane's beam carrying an element is drawn as that element's own look, one module per element](code/2026-12-02-carried-beams.md)
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
 - 2026-11-30 · [Steam's casts are drawn from the Scalding spray's parts, with the cloud as the fog turned over](code/2026-11-30-steam-casts.md)
+
+### Content pipeline
+
+- 2026-12-05 · [Weld the character mesh before thinning it](code/2026-12-05-weld-before-decimate.md)
 
 ### Tools, checks and tests
 

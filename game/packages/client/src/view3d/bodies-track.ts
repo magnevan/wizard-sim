@@ -218,7 +218,9 @@ export class BodyTrack {
   /** A warband body died: its last rig state goes to onFall (a wizard's Double ends with its own effect, not a fall). */
   private fall(w: World, i: number, tick: number, t: number): void {
     if (!this.onFall || w.bodies.arch[i] === ARCH.vine) return; // a cut vine knot draws back with its vines, it doesn't fall
-    const s = this.rigState(w, i, t, performance.now() / 1000);
+    // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
+    // phase would make a frozen lab frame depend on when the step ran
+    const s = this.rigState(w, i, t, t);
     if (s.kind === 'wizard') return;
     this.onFall({ who: i, tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s } });
   }

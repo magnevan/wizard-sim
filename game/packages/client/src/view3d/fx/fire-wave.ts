@@ -20,16 +20,16 @@
  * Stateless in the kit's sense: every frame is a function of the clock, the event and the kept path.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
-import { HASH, NOISE } from './glsl';
+import { BOX_VERT, DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
 import { GeyserWatch } from './geyser';
-import { selfDraws } from './self-mix';
 import { FX_U } from './stage';
-import { PATH_GLSL, RING, RingTracker, centerAt, fillPath, frontR, heldTicks, novaOrQuake, pathUniform, runesOf, stoneExtra, stonePops, stretchOf, type RingRec } from './ring-shape';
+import { BurstList, PATH_GLSL, RING, RingTracker, SlotPool, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stonePops, stretchOf, type RingRec } from './ring-shape';
+import { selfDraws, stoneExtra, isFireNova, isFireBurst, isZoneBlast, isArcaneNova, isArcaneBurst } from './from-sim';
 
 const TAU = Math.PI * 2;
 
@@ -41,26 +41,6 @@ const PAL = /* glsl */ `
 uniform float uArc;
 vec3 pal(vec3 a, vec3 b) { return mix(a, b, uArc); }
 `;
-
-/** Is this spell the Fire ring (drawn here; the stand-ins skip it)? Mixed rings (steam, a healing ring) aren't, yet. */
-export const isFireNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && novaOrQuake(s) && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
-
-/** Is this spell the Fire patch (a Place)? fire-floor.ts draws it, ignition included; the stand-ins skip its burst. */
-export const isFirePatch = (s: SpellSpec | null | undefined): boolean =>
-  !!s && s.shape === 'patch' && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
-
-/** Is this imbue event (a `move` with text 'imbue') a pure Fire burst? Its element mask holds Fire alone. */
-export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.fire;
-
-/** Is this burst event a placed blast going off (away from its caster), not the caster's own ring? */
-export const isZoneBlast = (w: World, e: { who: number; x: number; y: number }): boolean =>
-  e.who < 0 || e.who >= MAX_SEATS || Math.hypot(e.x - w.bodies.x[e.who], e.y - w.bodies.y[e.who]) > 0.8;
-
-/** The Arcane ring and burst: the same wave in Arcane's colours (FireWaves with element EL.arcane). */
-export const isArcaneNova = (s: SpellSpec | null | undefined): boolean =>
-  !!s && novaOrQuake(s) && (s.look || s.form) === EL.arcane && !s.heal && !s.scald && !s.freeze;
-export const isArcaneBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && e.els === 1 << EL.arcane;
 
 export const FIRE_WAVE = {
   /** Seconds the front takes to reach a three-unit ring (the Frost ring's 0.32, a touch slower: fire rolls). */
@@ -136,18 +116,14 @@ float bandW(float age, float Rf) { float q = age / uTr; return min(Rf * 0.42, uW
 
 const VOL_VERT = /* glsl */ `
 ${VOL_COMMON}
-out vec3 vWorld;
-void main() {
-  vec3 wp = uBoxC + position * uBoxH;
-  vWorld = wp;
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
+${BOX_VERT}`;
 
 const VOL_FRAG = /* glsl */ `
 #include <packing>
 ${VOL_COMMON}
 ${PAL}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 in vec3 vWorld;
 out vec4 fxColor;
 // 0 hottest .. 1 going out: saturated (almost no blue), so after the tone map the core stays yellow and the body orange
@@ -245,20 +221,16 @@ vec2 gas(vec3 p) {
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   // entry into the box (slab test); the exit is this back face
-  vec3 inv = 1.0 / rd, t0 = (uBoxC - uBoxH - ro) * inv, t1 = (uBoxC + uBoxH - ro) * inv;
-  vec3 tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
+  float tIn = boxEntry(ro, rd, uBoxC - uBoxH, uBoxC + uBoxH), tOut = length(vWorld - ro);
   // stop at the floor or whatever stands in the way (the world's depth along this ray)
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  tOut = min(tOut, sceneDist(rd));
   if (tOut <= tIn) discard;
   float q = uAge / uTr;
   gC = centerAt(uAge); gRf = frontAt(uAge); gW = bandW(uAge, gRf); gH = uLift * tallAt(uAge); gQ = q;
   gSpin = -uAge * uRoll; gHot = 0.3 * smoothstep(0.6, 1.5, q);
   float dt = (tOut - tIn) / ${VOL_STEPS}.0;
   // a per-pixel offset along the ray, so the steps don't show as bands
-  float t = tIn + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
   for (int i = 0; i < ${VOL_STEPS}; i++) {
     vec2 g = gas(ro + rd * t);
@@ -566,21 +538,22 @@ export class FireWaves {
   readonly group = new THREE.Group();
   private readonly rings: RingTracker;
   /** Bursts don't follow anyone: kept as plain records with their face and half-angle. */
-  private bursts: Wave[] = [];
+  private readonly bursts = new BurstList<Wave>(lifeOf);
   private readonly geysers = new GeyserWatch();
   private ringWaves = new Map<RingRec, Wave>();
-  private slots: Slot[] = [];
+  private readonly slots: SlotPool<Slot>;
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
 
-  /** One slot made up front (hidden), so its shaders compile with the stage's warm-up instead of on the first cast. */
-  /** `element`: EL.fire (the Fire ring and burst) or EL.arcane (the same wave in Arcane's colours). */
+  /**
+   * `element`: EL.fire (the Fire ring and burst) or EL.arcane (the same wave in Arcane's colours). One slot is made up
+   * front (hidden), so its shaders compile with the stage's warm-up instead of on the first cast.
+   */
   constructor(readonly element: number = EL.fire) {
     this.rings = new RingTracker(element === EL.arcane ? isArcaneNova : isFireNova, lifeOf);
-    const s = this.slot(); s.hide();
+    this.slots = new SlotPool(this.group, () => { const s = new Slot(); s.P.uArc.value = element === EL.arcane ? 1 : 0; return s; }, 8);
+    this.slots.at(0).hide();
   }
-
-  private slot(): Slot { const s = new Slot(); s.P.uArc.value = this.element === EL.arcane ? 1 : 0; this.slots.push(s); this.group.add(s.group); return s; }
 
   /** After each sim step (shown or replayed): new rings and bursts, and every ring's caster's spot this tick. */
   afterStep(w: World): void {
@@ -621,13 +594,13 @@ export class FireWaves {
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) continue;
       this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: (tick * 41 + Math.round(e.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }
-    this.bursts = this.bursts.filter((b) => (tick - b.rec.tick) / 60 < lifeOf() + 0.1);
+    this.bursts.prune(tick);
   }
 
   /** A rewind put the world back to `tick`: waves cast after it go. */
   rewind(tick: number): void {
     this.rings.rewind(tick);
-    this.bursts = this.bursts.filter((b) => (b.rec.cast ?? b.rec.tick) <= tick);
+    this.bursts.rewind(tick);
   }
 
   /** Draw every live wave at time t (s, the sim clock). */
@@ -639,12 +612,10 @@ export class FireWaves {
       live.push(wv);
     }
     for (const k of this.ringWaves.keys()) if (!this.rings.recs.includes(k)) this.ringWaves.delete(k);
-    for (const b of this.bursts) { const a = t - b.rec.tick / 60; if (a >= 0 && a <= lifeOf()) live.push(b); }
+    this.bursts.live(t, live);
     live.sort((a, b) => b.rec.tick - a.rec.tick);
-    while (this.slots.length < live.length && this.slots.length < 8) this.slot();
-    this.slots.forEach((s, i) => {
+    this.slots.each(live.length, (s, i) => {
       const wv = live[i];
-      if (!wv) { s.hide(); return; }
       const age = t - wv.rec.tick / 60, front = s.draw(wv, age, this.heightAt);
       if (!lights) return;
       const r = wv.rec, [cx, cy] = wv.ring ? centerAt(r, age) : [r.x, r.y];
@@ -658,7 +629,7 @@ export class FireWaves {
   }
 
   /** Forget every wave (a lab drawing another world). */
-  reset(): void { this.rings.reset(); this.bursts = []; this.ringWaves.clear(); for (const s of this.slots) s.hide(); }
+  reset(): void { this.rings.reset(); this.bursts.reset(); this.ringWaves.clear(); this.slots.hideFrom(0); }
 
-  dispose(): void { for (const s of this.slots) s.dispose(); }
+  dispose(): void { this.slots.dispose(); }
 }

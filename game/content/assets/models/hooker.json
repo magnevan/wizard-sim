@@ -38,6 +38,7 @@
  "props": [
   {
    "node": "hook carrier",
+   "name": "hook",
    "bone": "RightHand",
    "drop": true
   }

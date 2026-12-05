@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 import { MAX_ZONES, ZONE, type World } from '@wizard-sim/sim';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { GroundDecal, type HeightAt } from './decal';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
@@ -56,7 +56,8 @@ void main() {
 const frag = (steam: boolean): string => /* glsl */ `
 #include <packing>
 ${head(steam)}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 in vec3 vWorld; flat in int vI;
 out vec4 fxColor;
 // the mist at p: (density, height share)
@@ -96,15 +97,11 @@ void main() {
   vec4 Z = uZ[vI];
   vec3 c = vec3(Z.x, Z.y + topOf(vI) * 0.5 + 0.1, Z.z), h = vec3(Z.w + 0.8, topOf(vI) * 0.5 + 0.3, Z.w + 0.8);
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  vec3 inv = 1.0 / rd, t0 = (c - h - ro) * inv, t1 = (c + h - ro) * inv;
-  vec3 tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  float tIn = boxEntry(ro, rd, c - h, c + h), tOut = length(vWorld - ro);
+  tOut = min(tOut, sceneDist(rd));
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0;
-  float t = tIn + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
   for (int s = 0; s < ${STEPS}; s++) {
     vec2 g = fog(ro + rd * t, vI);

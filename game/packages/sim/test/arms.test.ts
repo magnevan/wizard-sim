@@ -11,7 +11,7 @@ import {
 } from '../src';
 import { anchored, damageGuard, guardBeam, resist, RES, taken, walkMult } from '../src/guards';
 import { N_EL } from '../src/elements';
-import { cellAt } from '../src/effects';
+import { cellAt } from '../src/surfaces';
 import { measure } from '../../../tools/weapon-dps';
 
 class Driver {

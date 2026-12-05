@@ -11,7 +11,7 @@
  * pure function of them and the clock: frozen frames and rollback draw it exactly.
  */
 import * as THREE from 'three';
-import { HASH, NOISE } from './glsl';
+import { DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -50,18 +50,11 @@ void main() {
 const FRAG = (max: number) => /* glsl */ `
 #include <packing>
 ${HEAD(max)}
-uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar;
+${DEPTH}
+${MARCH}
 in vec3 vWorld; flat in int vI;
 out vec4 fxColor;
-// the patch's and the wave's ramp (fire-floor.ts gasRamp): 0 hottest .. 1 going out
-vec3 gasRamp(float h) {
-  h = clamp(h, 0.0, 1.0);
-  vec3 c0 = vec3(3.2, 1.6, 0.08), c1 = vec3(2.5, 0.8, 0.03), c2 = vec3(1.6, 0.3, 0.012), c3 = vec3(0.7, 0.08, 0.01), c4 = vec3(0.12, 0.02, 0.01);
-  if (h < 0.2) return mix(c0, c1, h / 0.2);
-  if (h < 0.45) return mix(c1, c2, (h - 0.2) / 0.25);
-  if (h < 0.7) return mix(c2, c3, (h - 0.45) / 0.25);
-  return mix(c3, c4, (h - 0.7) / 0.3);
-}
+${FLOOR_GAS_RAMP}
 vec2 gas(vec3 p, int i) {
   // a flare (Burn going off) swells the sheath, thickens it and lifts its tongues
   vec4 P = uP[i]; float fl = max(uS2[i].w, 0.0), k = min(1.0, uS[i].x + fl), rad = uS2[i].y * (1.0 + 0.1 * fl), seed = uS2[i].z;
@@ -89,15 +82,11 @@ vec2 gas(vec3 p, int i) {
 void main() {
   vec3 c, h; boxOf(vI, c, h);
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  vec3 inv = 1.0 / rd, t0 = (c - h - ro) * inv, t1 = (c + h - ro) * inv;
-  vec3 tn = min(t0, t1);
-  float tIn = max(max(max(tn.x, tn.y), tn.z), 0.0), tOut = length(vWorld - ro);
-  vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  float scene = -perspectiveDepthToViewZ(texture(uDepth, gl_FragCoord.xy / uRes).r, uNear, uFar);
-  tOut = min(tOut, scene / max(dot(rd, fwd), 1e-3));
+  float tIn = boxEntry(ro, rd, c - h, c + h), tOut = length(vWorld - ro);
+  tOut = min(tOut, sceneDist(rd));
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0;
-  float t = tIn + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
   for (int s = 0; s < ${STEPS}; s++) {
     vec2 g = gas(ro + rd * t, vI);

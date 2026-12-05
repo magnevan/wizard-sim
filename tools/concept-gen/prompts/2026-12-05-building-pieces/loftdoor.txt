@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as loftdoor.png in the current directory. Reply with just the file name.
+
+The attached painting is our wizard academy's workshops building. Take the style and the materials from it: stylised 3D, warm honey sandstone in large dressed blocks, dark oak timber, a little brass, soft warm daylight from the upper left. The second attached image is a finished piece of this same kit. Your piece must look cut from the same wall: exactly the same smooth, pale honey stone and block sizes, the same flat even lighting, the same scale.
+
+Paint one wall section of the store loft's upper storey, 2.4 metres wide and 5 metres tall, filling the whole picture edge to edge: dressed honey stone wall with a pair of tall dark oak loft doors in its middle, each door braced with a diagonal plank and hung on black iron strap hinges, set in a stone frame under a heavy oak lintel. Above the doors a stout oak hoist beam juts straight out towards the viewer on two curved oak brackets, with a brass pulley wheel hanging under its end. Below the doors a narrow oak loading sill on three carved stone corbels.
+
+A straight front-on orthographic view. The stone wall runs to all four edges of the picture with its block courses level. Nothing growing on it, no rope, no people, no text.

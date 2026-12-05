@@ -21,6 +21,7 @@ CARDS = {'plain': ('plain', 1024, False), 'window': ('window', 1024, False), 'do
          'gallery': ('gallery', 1024, 'glass'),
          'dormer': ('dormerfront', 512, True),
          'belfry': ('belfry', 1024, False),
+         'loft': ('loftdoor', 1024, False),
          'pediment': ('pediment', 512, True),
          'telescope': ('telescope', 512, True)}     # a portico's gable front, the grey beside it cut away    # a dormer's stone front, the grey beside its gable cut away   # 'glass': its panes are cut out, to show a lit room set back behind them
 GLOW = {'window', 'tall', 'lancet', 'dormer'}      # cards whose dark glass is lit from inside: bay-<name>-glow.png, the renderer's emissive map

@@ -32,6 +32,7 @@ import { SteamFx } from './fx/steam';
 import { LightningFx } from './fx/lightning';
 import { FlameArc } from './fx/arc-flame';
 import { FrostArc } from './fx/arc-frost';
+import { LifeArc } from './fx/arc-life';
 import { ArcaneBoulder } from './fx/missile-arcane';
 import { Fireball } from './fx/missile-fire';
 import { FrostBoulder } from './fx/missile-frost';
@@ -157,6 +158,7 @@ export class Spells3D {
     this.lightning.heightAt = (x, y) => this.simHeight(x, y);
     this.lightning.carry(EL.fire, new FlameArc((x, z) => this.simHeight(x, z)));
     this.lightning.carry(EL.cold, new FrostArc((x, z) => this.simHeight(x, z)));
+    this.lightning.carry(EL.life, new LifeArc((x, z) => this.simHeight(x, z)));
     this.lightning.group.name = 'lightning';
     this.stage.scene.add(this.lightning.group);
     this.life.heightAt = (x, y) => this.simHeight(x, y);

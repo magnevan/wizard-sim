@@ -1,6 +1,6 @@
 # How we make particle VFX (2026-11-21)
 
-The user asked for ways to improve how we make particle VFX, to go back and forth on before building. Claude proposed a list, the user brought a second list from Codex for a fresh view, and the two were merged. The working guide that came out of it is [vfx-workflow.md](../vfx-workflow.md); the line of work is the [VFX thread](../threads/vfx.md).
+The user asked for ways to improve how we make particle VFX, to go back and forth on before building. Claude proposed a list, the user brought a second list from Codex for a fresh view, and the two were merged. The working guide that came out of it is [vfx-workflow.md](../vfx-workflow.md); the line of work is the [VFX thread](../archive/vfx.md).
 
 ## How it worked before
 

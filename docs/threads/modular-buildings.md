@@ -51,9 +51,6 @@ A fresh Sonnet agent, given the five grey-box renders under the names A to E and
 
 The concept challenge above decides the order.
 - [ ] Roof joins still wrong: a lower roof is not cut round a turret standing in it; a hip part beside a gable of the same height meets it at a seam.
-- [ ] Overhangs and columns: an oriel over an open ground storey (lodgings), a portico on columns (library), a bell cote or lantern on a roof (workshops, library).
-- [ ] Dormers per side or per pattern (now every bay of every eaves wall, which reads as battlements from behind).
-- [ ] Redo the workshops and range rebuilds by hand (they are the subagent's first pass).
 - [ ] Windows sit a little off centre in their bays in the grey box (the user, 2026-12-05: "not a big issue at this stage").
 
 Then, as the tally orders them:
@@ -67,6 +64,8 @@ Then, as the tally orders them:
 
 ## Done
 
+- 2026-12-05: second blind match, 5 of 5 again (confidence 5, 5, 5, 5, 4; massing 4 of 5 on four, 3 on the academy's front). From it: gateways drawn open with a shaded tunnel, ground arcades and colonnades drawn hollow, rounder arches, proportions fixed in three scenes. Left over from it: a gabled portico front, conical turret caps, a walk under an arcade the player can enter.
+- 2026-12-05: from the first blind match: `roof: lean`, the `colonnade` storey, a hanging part (`from`, the oriel), dormers per side and `dormer: big`, `crown` (lantern, bell cote, spire), `skylight`; the workshops and the academy's front redone by hand. All five, round 4: [hall](../reference/buildings/rebuild-hall-r4.jpg), [library](../reference/buildings/rebuild-library-r4.jpg), [lodgings](../reference/buildings/rebuild-lodgings-r4.jpg), [workshops](../reference/buildings/rebuild-workshops-r4.jpg), [the academy's front](../reference/buildings/rebuild-range-r4.jpg).
 - 2026-12-05: a gateway you can see through (two facing gate bays, a passage between them): [the hall, fourth rebuild](../reference/buildings/rebuild-hall-r3.jpg).
 - 2026-12-05: all five concepts rebuilt: [library](../reference/buildings/rebuild-library-r2.jpg), [lodgings](../reference/buildings/rebuild-lodgings-r2.jpg), [workshops](../reference/buildings/rebuild-workshops-r2.jpg), [the academy's front](../reference/buildings/rebuild-range-r2.jpg) (the first pass of all four by a Sonnet subagent, whose gap list drove this step; library and lodgings then redone by hand). From their gaps: gables that join (valleys, capped lean-tos, cross gables), finials on gable ends, eight-sided parts (`corners: cut`).
 - 2026-12-05: storey kinds (`room`, `low`, `tall` with buttresses, `arcade`), a gate arch (drawn only), and roof furniture by rule (dormers, chimneys, finials). [The hall concept over its third rebuild](../reference/buildings/rebuild-hall-r2.jpg).

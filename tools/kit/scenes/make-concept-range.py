@@ -1,35 +1,21 @@
-"""The range concept (docs/reference/buildings/concept-range.jpg), its front row only, rebuilt with the building tool. Writes concept-range.scene.json beside itself."""
-import os, sys
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-import scene as S
+"""The academy's front (docs/reference/buildings/concept-range.jpg) rebuilt with the building tool: the front row, and a back range with the tower."""
+from concept_build import build, edge
 
-W, H = 76, 24
-rows = [['P'] * W for _ in range(H)]
-def paint(g, c0, c1, r0, r1):
-    for r in range(r0, r1 + 1):
-        for c in range(c0, c1 + 1): rows[r][c] = g
-B = dict(kind='building', edge='wall', walk=False, mat='roof')
 parts = [
-    ('l', 'b-left', 'the cloister range', 12, 'gable:x', (4, 23, 10, 18), ['arcade', 'room', 'room']),
-    ('c', 'b-chapel', 'the chapel front', 12, 'gable:y', (24, 29, 12, 20), ['room', 'room', 'room']),
-    ('g', 'b-gate', 'the gatehouse', 16, 'hip', (30, 41, 10, 19), ['room', 'room', 'room', 'room']),
-    ('k', 'b-keep', 'the back tower', 24, 'hip', (35, 40, 3, 9), ['tall:8', 'tall:8', 'tall:8']),
-    ('h', 'b-hall', 'the great hall front', 12, 'gable:x', (42, 62, 8, 17), ['tall:12']),
-    ('r', 'b-right', 'the east range', 8, 'gable:x', (63, 72, 11, 17), ['room', 'room']),
+    dict(g='b', name='the back range', h=14, box=(20, 60, 4, 9), roof='gable', ridge='x', storeys=['room', 'room', 'room:6'], dormers='s'),
+    dict(g='T', name='the great tower', h=36, box=(45, 49, 4, 8), roof='hip', pitch=60, storeys=['room'] * 9, crown='lantern'),
+    dict(g='w', name='the west end', h=12, box=(2, 6, 12, 23), roof='gable', ridge='y', storeys=['room'] * 3, crown='spire'),
+    dict(g='l', name='the lodgings', h=12, box=(7, 24, 14, 21), roof='gable', ridge='x', storeys=['arcade', 'room', 'room'], dormers='s', chimneys=2),
+    dict(g='c', name='the chapel', h=14, box=(25, 31, 11, 23), roof='gable', ridge='y', storeys=['tall:14']),
+    dict(g='k', name='the link', h=8, box=(32, 33, 14, 21), roof='gable', ridge='x', storeys=['room', 'room']),
+    dict(g='g', name='the gatehouse', h=16, box=(34, 42, 12, 22), roof='hip', storeys=['room'] * 4, dormers='s', dormer='big'),
+    dict(g='t', name='the stair turret', h=18, cells=[(43, 45, 19, 23), (42, 46, 20, 22)], roof='hip', corners='cut', pitch=62, storeys=['low:4.5'] * 4),
+    dict(g='h', name='the great hall', h=14, box=(46, 64, 13, 21), roof='gable', ridge='x', storeys=['tall:14'], dormers='s'),
+    dict(g='e', name='the east wing', h=8, box=(65, 74, 15, 21), roof='gable', ridge='x', storeys=['room', 'room'], chimneys=2),
 ]
-terr = [dict(id='t-ground', glyph='P', name='the paving', h=0, mat='cobble', edge='parapet')]
-extra = dict(l=dict(dormers=True, chimneys=2), g=dict(dormers=True), c=dict(chimneys=1), r=dict(chimneys=2), h=dict(chimneys=1))
-for g, id_, name, h, roof, box, *st in parts:
-    kind, _, ridge = roof.partition(':')
-    terr.append(dict(id=id_, glyph=g, name=name, h=h, roof=kind, **(dict(ridge=ridge) if ridge else {}), **(dict(storeys=st[0]) if st else {}), **extra.get(g, {}), **B)); paint(g, *box)
-sc = dict(schema=1, name='concept-range', G=2,
-          notes="The range concept (docs/reference/buildings/concept-range.jpg), front row only, rebuilt with the building tool, to show what the tool can't say yet.",
-          terraces=terr, corners=[''.join(r) for r in rows],
-          objects=[dict(id='e1', kind='edge', name='the chapel door', at=[26.5, 20.5], v='door'),
-                   dict(id='e2', kind='edge', name="the hall's door", at=[50.5, 17.5], v='door'),
-                   dict(id='e3', kind='edge', name='the east door', at=[68.5, 17.5], v='door'),
-                   *[dict(id=f'e{4 + n}', kind='edge', name='the great gate', at=[33.5 + n, 19.5], v='gate') for n in range(5)],
-                   dict(id='m0', kind='marker', at=[36, 22])])
-open(os.path.join(HERE, 'concept-range.scene.json'), 'w', encoding='utf-8', newline='\n').write(S.dump(sc))
-print('wrote concept-range')
+objects = [*[edge(f's{n}', 36.5 + n, 22.5, 'gate', 'the gate') for n in range(5)],
+           *[edge(f'n{n}', 36.5 + n, 11.5, 'gate', 'the gate, north') for n in range(5)],
+           edge('e1', 28.5, 23.5, 'door', "the chapel's door"), edge('e2', 55.5, 21.5, 'door', "the hall's door"),
+           edge('e3', 70.5, 21.5, 'door', "the east wing's door"), dict(id='m0', kind='marker', at=[50, 26])]
+build('range', 78, 30, parts, objects,
+      "The academy's front (docs/reference/buildings/concept-range.jpg) rebuilt with the building tool (docs/threads/modular-buildings.md).")

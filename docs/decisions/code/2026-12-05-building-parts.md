@@ -30,4 +30,13 @@ Added from the other four rebuilds:
 
 - A gateway is two gate bays of one part, the same width, straight across from each other: the compiler joins them with a `building.passage` and marks both arches' sections `open`; the drawing then cuts the arch out of the wall, leaves out the floor's rock side behind it (the list blind arches already use) and draws the tunnel. A gate with no partner stays a dark arch. The walk grid doesn't know the passage yet.
 
+Added from the first blind match:
+
+- `roof: lean` is its own kind. A `gable` now always rises from both long sides, wall or not; a `lean` leaves out a side that stands against a taller part. Inferring it failed: a porch against a range wants a lean-to, a smithy with its gable to the front beside a taller range wants a gable, and the two look the same to the compiler.
+- A gable's sides are its wall lines, not its outline's bounds: where parts meet, the floor outline runs half a cell past the wall, which put a second, wrong eaves line into the roof.
+- Storey kind `colonnade` (columns and an entablature before an open front). `from: m` makes a part hang: its walls start that far up, corbelled, over shade (an oriel); its cells still belong to it, so nothing else can stand under it. `dormers` takes the sides they face (`'s'`, `'ew'`; `true` is all) and `dormer: big` a larger one. `crown: lantern | bellcote | spire` stands one thing on the roof's top; `skylight: n | s | e | w` glazes a strip of one slope of a gable.
+- A ground storey that is an `arcade` or a `colonnade` is drawn hollow: the wall is cut to the arches, with a shaded walk 2.4 m deep behind (floor, back wall, ceiling). It is a drawing only; the walk grid still treats the cells as building. A gateway's tunnel is drawn in the same shade, and arches are rounded in seven steps instead of three.
+
+Second blind match (a fresh agent, pictures only): 5 of 5 paired again, four at confidence 5 and the academy's front at 4; massing scores 4, 4, 4, 4 and 3 of 5. What it flagged and was then fixed: the gateway read as a plug (now open, shaded), arcades read as walls with holes (now hollow), the library's tower too big, the workshops' loft too close in height to the range, the front's tower squat.
+
 Not done: a lower part's roof is not cut around a turret that stands in it; a hip part beside a gable of the same height still meets it at a seam; nothing overhangs (an oriel), and a portico is an arcade, not columns.

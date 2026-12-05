@@ -5,10 +5,9 @@
   "notes": "The lodgings concept (docs/reference/buildings/concept-lodgings.jpg) rebuilt with the building tool (docs/threads/modular-buildings.md).",
   "terraces": [
     {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
-    {"id": "b-r", "glyph": "r", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the long range", "h": 12, "roof": "gable", "ridge": "x", "storeys": ["room", "room", "room"], "dormers": "s", "chimneys": 5},
+    {"id": "b-r", "glyph": "r", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the long range", "h": 12, "roof": "gable", "ridge": "x", "storeys": ["arcade", "room", "room"], "dormers": "s", "chimneys": 5},
     {"id": "b-o", "glyph": "o", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the oriel", "h": 12, "roof": "hip", "corners": "cut", "storeys": ["tall:8"], "from": 4},
     {"id": "b-w", "glyph": "w", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the west wing", "h": 12, "roof": "gable", "ridge": "y", "storeys": ["room", "room", "room"], "chimneys": 1},
-    {"id": "b-c", "glyph": "c", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the cloister", "h": 4, "roof": "lean", "ridge": "x", "pitch": 22, "storeys": ["arcade"]},
     {"id": "b-1", "glyph": "1", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the west porch", "h": 5, "roof": "gable", "ridge": "y", "pitch": 48, "storeys": ["room:5"]},
     {"id": "b-2", "glyph": "2", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the middle porch", "h": 5, "roof": "gable", "ridge": "y", "pitch": 48, "storeys": ["room:5"]},
     {"id": "b-3", "glyph": "3", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the east porch", "h": 5, "roof": "gable", "ridge": "y", "pitch": 48, "storeys": ["room:5"]},
@@ -27,10 +26,10 @@
     "PPPwwwwwwwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrreeeeeeeeeeeePPP",
     "PPPwwwwwwwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrreeeeeeeeeeeePPP",
     "PPPwwwwwwwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrreeeeeeeeeeeePPP",
-    "PPPwwwwwwwcccccccccccccccccccccccccccoooocccttteeeeeeeeeeeePPP",
-    "PPPwwwwwwwcc111cccccc222cccccccc333ccoooocctttteeeeeeeeeeeePPP",
-    "PPPwwwwwwwcc111cccccc222cccccccc333ccoooocctttteeeeeeeeeeeePPP",
-    "PPPwwwwwwwPP111PPPPPP222PPPPPPPP333PPPooPPPtttteeeeeeeeeeeePPP",
+    "PPPwwwwwwwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrttteeeeeeeeeeeePPP",
+    "PPPwwwwwwwPP111PPPPPP222PPPPPPPP333PPooooPPtttteeeeeeeeeeeePPP",
+    "PPPwwwwwwwPP111PPPPPP222PPPPPPPP333PPooooPPtttteeeeeeeeeeeePPP",
+    "PPPwwwwwwwPPPPPPPPPPPPPPPPPPPPPPPPPPPPooPPPtttteeeeeeeeeeeePPP",
     "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPttteeeeeeeeeeeePPP",
     "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPeeeeeeeeeeeePPP",
     "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
@@ -40,9 +39,9 @@
     "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
   ],
   "objects": [
-    {"id": "e1", "kind": "edge", "at": [13.5, 14.5], "v": "door"},
-    {"id": "e2", "kind": "edge", "at": [22.5, 14.5], "v": "door"},
-    {"id": "e3", "kind": "edge", "at": [33.5, 14.5], "v": "door"},
+    {"id": "e1", "kind": "edge", "at": [13.5, 13.5], "v": "door"},
+    {"id": "e2", "kind": "edge", "at": [22.5, 13.5], "v": "door"},
+    {"id": "e3", "kind": "edge", "at": [33.5, 13.5], "v": "door"},
     {"id": "e4", "kind": "edge", "at": [52.5, 16.5], "v": "door", "name": "the master's door"},
     {"id": "m0", "kind": "marker", "at": [50, 19]}
   ]

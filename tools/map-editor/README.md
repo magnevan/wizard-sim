@@ -39,6 +39,8 @@ A second mode of the same page for building one building from volumes ([why](../
 | Box | B | Drag a rectangle on the floor for a new volume |
 | Outline | P | Click corner by corner; click the first corner again or press Enter to close |
 
+**Groups:** Ctrl+G groups the selected volumes (a porch's landing, pediment and columns), Ctrl+Shift+G ungroups. A click on any of a group selects all of it, so it moves, nudges, duplicates and deletes as one; Alt+click or a double-click reaches one volume, to change its shape. A group has a name (the inspector renames it) and its own heading in the volume list. In the file a group is the `group` name on each of its volumes.
+
 While something is dragged every volume turns see-through with its edges drawn (the dragged ones orange) and a cross at its middle. A yellow line shows where a dragged wall falls in line with another volume's wall, a blue one where two middles share an east–west or north–south line.
 
 Other keys: arrows nudge half a cell, **PgUp/PgDn** raise or lower the top half a metre, **Delete** removes the selected corner or volume, **Ctrl+D** duplicates, **Ctrl+Z / Ctrl+Y** undo and redo, **Y** clay on or off, **O** ambient occlusion, **L** the grid, **K** the concept picture (beside, over, hidden), **H** the concept's camera, **G** the game's camera, **T** straight down, **F** low from the front, **W** a wizard for scale, **?** lists the keys. The inspector sets a volume's base, top and roof (flat, hip, gable or shed; pitch, ridge axis, shed's low edge, eave, verge, thickness).

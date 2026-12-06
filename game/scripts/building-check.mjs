@@ -1,5 +1,5 @@
 // usage: node scripts/building-check.mjs [--url http://localhost:5187] [--shot out.png] [--drag-shot mid-drag.png]
-// Checks the map editor's building mode by hand, as a user would: on a scratch copy of the library building it selects
+// Checks the map editor's building mode by hand, as a user would: on a scratch building of its own it selects
 // a volume by clicking it, raises its top by the blue handle, drags a corner, draws a box, and undoes. Needs a running
 // dev server (npm run dev). The scratch file (tools/kit/buildings/zz-check.building.json) is removed at the end.
 import { existsSync, rmSync } from 'node:fs';
@@ -17,7 +17,15 @@ const ok = (cond, what) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`); i
 const post = (path, body) => fetch(`${url}/__map/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 if (existsSync(scratch)) rmSync(scratch);
-const made = await post('building-new', { name: 'zz-check', from: 'library' });
+const roof = (kind, axis) => ({ kind, pitch: 45, axis, edge: 0, eave: 0.4, verge: 0.2, thick: 0.25 });
+const FIXTURE = { schema: 1, name: 'zz-check', cell: 1.2, notes: '', volumes: [
+  { id: 'v1', name: 'hall', poly: [[-14, -5], [8, -5], [8, 3], [-14, 3]], base: 0, top: 9, roof: roof('gable', 'x') },
+  { id: 'v2', name: 'right wing', poly: [[8, -6], [17, -6], [17, 5], [8, 5]], base: 0, top: 12.5, roof: roof('gable', 'y') },
+  { id: 'v3', name: 'landing', group: 'porch', poly: [[-6.5, 3], [1.5, 3], [1.5, 7.5], [-6.5, 7.5]], base: 0, top: 0.6, roof: roof('flat', 'x') },
+  { id: 'v4', name: 'pediment', group: 'porch', poly: [[-5.5, 3], [0.5, 3], [0.5, 6.5], [-5.5, 6.5]], base: 5, top: 5.6, roof: roof('gable', 'y') },
+] };
+const made = await post('building-new', { name: 'zz-check' });
+if (made.ok) await post('building', { name: 'zz-check', doc: FIXTURE });
 if (!made.ok) { console.error(`could not make the scratch building: ${await made.text()}`); process.exit(1); }
 const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
@@ -33,7 +41,7 @@ try {
   const volume = (id) => B(`b.doc().volumes.find((v) => v.id === ${JSON.stringify(id)})`);
 
   const count = await B('b.state().volumes');
-  ok(count >= 3, `the copy opens with its volumes (${count})`);
+  ok(count === 4, `the scratch building opens with its volumes (${count})`);
 
   // the right wing's front wall, half way up
   await page.mouse.click(...await B('b.screen(12.5, 5, 6)')); await settle();
@@ -60,7 +68,7 @@ try {
   // Shift+click the hall's front wall as well, then drag it: both go
   const hall = await B('b.screen(-8, 3, 4)'), h0 = (await volume('v1')).poly[0], w0 = (await volume('v2')).poly[1];
   await page.keyboard.down('Shift'); await page.mouse.click(...hall); await page.keyboard.up('Shift'); await settle();
-  ok(JSON.stringify(await B('b.state().sel')) === '["v2","v1"]', 'Shift+click adds the hall to the selection');
+  ok(JSON.stringify(await B('b.state().sel')) === '["v2","v1"]', `Shift+click adds the hall to the selection (${JSON.stringify(await B('b.state().sel'))})`);
   await page.mouse.move(...hall); await page.mouse.down(); await page.mouse.move(hall[0] + 45, hall[1], { steps: 4 }); await page.mouse.move(hall[0] + 90, hall[1], { steps: 4 });
   await settle();
   ok((await B('b.state().aligning')) === true, 'while dragging, the volumes turn see-through with their edges and middles drawn');
@@ -71,6 +79,26 @@ try {
   ok(h1[0] - h0[0] > 0 && h1[0] - h0[0] === w1[0] - w0[0] && h1[1] - h0[1] === w1[1] - w0[1], `dragging one moves both (${h1[0] - h0[0]}, ${h1[1] - h0[1]} cells)`);
   await page.keyboard.down('Shift'); await page.mouse.click(...await B('b.screen(-8, 3, 4)')); await page.keyboard.up('Shift'); await settle();
   ok(JSON.stringify(await B('b.state().sel')) === '["v2"]', 'Shift+click again takes it out');
+
+  // groups: the two grouped, then a click on one selects both, Alt+click the one, and ungrouping parts them
+  const hallAt = async () => B('b.screen(-8, 3, 4)'), chord = async (keys, k) => { for (const m of keys) await page.keyboard.down(m); await page.keyboard.press(k); for (const m of keys) await page.keyboard.up(m); await settle(); };
+  await page.keyboard.down('Shift'); await page.mouse.click(...await hallAt()); await page.keyboard.up('Shift'); await settle();
+  await chord(['Control'], 'g');
+  const gname = (await volume('v1')).group;
+  ok(!!gname && (await volume('v2')).group === gname, `Ctrl+G groups the selection (${gname})`);
+  await page.keyboard.press('Escape'); await settle();
+  await page.mouse.click(...await hallAt()); await settle();
+  ok(JSON.stringify((await B('b.state().sel')).sort()) === '["v1","v2"]', 'a click on one of a group selects the group');
+  await page.keyboard.down('Alt'); await page.mouse.click(...await hallAt()); await page.keyboard.up('Alt'); await settle();
+  ok(JSON.stringify(await B('b.state().sel')) === '["v1"]', 'Alt+click reaches the one volume');
+  await page.keyboard.press('Escape'); await settle();
+  await page.mouse.click(...await hallAt()); await settle();
+  await chord(['Control', 'Shift'], 'g');
+  ok(!(await volume('v1')).group && !(await volume('v2')).group, 'Ctrl+Shift+G ungroups');
+  await page.mouse.click(...await B('b.screen(-2.5, 7.2, 0.6)')); await settle();
+  ok((await B('b.state().sel')).length === 2, `a group read from the file holds: a click on the porch's landing selects both its volumes (${(await B('b.state().sel')).length})`);
+  await page.keyboard.press('Escape'); await settle();
+  await page.mouse.click(...await B('b.screen(12.5, 5, 6)')); await settle();
 
   await page.keyboard.press('b');
   await drag(await B('b.screen(-8, 10)'), await B('b.screen(-4, 13)'));

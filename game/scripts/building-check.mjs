@@ -1,4 +1,4 @@
-// usage: node scripts/building-check.mjs [--url http://localhost:5187] [--shot out.png]
+// usage: node scripts/building-check.mjs [--url http://localhost:5187] [--shot out.png] [--drag-shot mid-drag.png]
 // Checks the map editor's building mode by hand, as a user would: on a scratch copy of the library building it selects
 // a volume by clicking it, raises its top by the blue handle, drags a corner, draws a box, and undoes. Needs a running
 // dev server (npm run dev). The scratch file (tools/kit/buildings/zz-check.building.json) is removed at the end.
@@ -10,7 +10,7 @@ import { findChrome } from './serve.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
-const url = opt('url', process.env.MAP_EDITOR_URL ?? 'http://localhost:5187'), shot = opt('shot', null);
+const url = opt('url', process.env.MAP_EDITOR_URL ?? 'http://localhost:5187'), shot = opt('shot', null), dragShot = opt('drag-shot', null);
 const scratch = join(dirname(fileURLToPath(import.meta.url)), '../../tools/kit/buildings/zz-check.building.json');
 const fails = [];
 const ok = (cond, what) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`); if (!cond) fails.push(what); };
@@ -37,7 +37,13 @@ try {
 
   // the right wing's front wall, half way up
   await page.mouse.click(...await B('b.screen(12.5, 5, 6)')); await settle();
-  ok((await B('b.state().sel')) === 'v2', 'a click on the right wing selects it');
+  ok(JSON.stringify(await B('b.state().sel')) === '["v2"]', 'a click on the right wing selects it');
+
+  // its east wall (corner 1 to corner 2), pulled out by its green block: both corners go, the same way
+  const wall = (await B('b.handles()')).find((h) => h.h.type === 'f' && h.h.i === 1), p0 = (await volume('v2')).poly;
+  await drag(wall.s, [wall.s[0] + 70, wall.s[1]]);
+  const p1 = (await volume('v2')).poly, dx = p1[1][0] - p0[1][0];
+  ok(dx > 0 && p1[2][0] - p0[2][0] === dx && p1[1][1] === p0[1][1] && p1[0][0] === p0[0][0], `dragging a wall's block moves the whole wall (${dx} cells out, the other walls stay)`);
 
   const top0 = (await volume('v2')).top;
   const blue = (await B('b.handles()')).find((h) => h.h.type === 'top');
@@ -50,6 +56,21 @@ try {
   const after = (await volume('v2')).poly[0];
   ok(after[0] !== before[0] || after[1] !== before[1], `dragging a corner moves it (${before} -> ${after})`);
   ok(after.every((n) => Number.isInteger(n * 2)), 'and it lands on a half cell');
+
+  // Shift+click the hall's front wall as well, then drag it: both go
+  const hall = await B('b.screen(-8, 3, 4)'), h0 = (await volume('v1')).poly[0], w0 = (await volume('v2')).poly[1];
+  await page.keyboard.down('Shift'); await page.mouse.click(...hall); await page.keyboard.up('Shift'); await settle();
+  ok(JSON.stringify(await B('b.state().sel')) === '["v2","v1"]', 'Shift+click adds the hall to the selection');
+  await page.mouse.move(...hall); await page.mouse.down(); await page.mouse.move(hall[0] + 45, hall[1], { steps: 4 }); await page.mouse.move(hall[0] + 90, hall[1], { steps: 4 });
+  await settle();
+  ok((await B('b.state().aligning')) === true, 'while dragging, the volumes turn see-through with their edges and middles drawn');
+  if (dragShot) { await page.screenshot({ path: resolve(dragShot) }); console.log(`shot -> ${resolve(dragShot)}`); }
+  await page.mouse.up(); await settle();
+  ok((await B('b.state().aligning')) === false, 'and solid again on release');
+  const h1 = (await volume('v1')).poly[0], w1 = (await volume('v2')).poly[1];
+  ok(h1[0] - h0[0] > 0 && h1[0] - h0[0] === w1[0] - w0[0] && h1[1] - h0[1] === w1[1] - w0[1], `dragging one moves both (${h1[0] - h0[0]}, ${h1[1] - h0[1]} cells)`);
+  await page.keyboard.down('Shift'); await page.mouse.click(...await B('b.screen(-8, 3, 4)')); await page.keyboard.up('Shift'); await settle();
+  ok(JSON.stringify(await B('b.state().sel')) === '["v2"]', 'Shift+click again takes it out');
 
   await page.keyboard.press('b');
   await drag(await B('b.screen(-8, 10)'), await B('b.screen(-4, 13)'));

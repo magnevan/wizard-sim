@@ -13,7 +13,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, ridge, type Building, type Pt, type RoofKind } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -62,28 +62,44 @@ type Tool = 'select' | 'box' | 'poly';
 let doc: Building = blank(name), committed = JSON.stringify(doc), hasConcept = false;
 let names: string[] = [];
 const undo: string[] = [], redo: string[] = [];
-let sel: string | null = null, selVertex: number | null = null, tool: Tool = 'select';
+/** the selected volumes' ids: one shows its handles, several move together */
+let sel: string[] = [];
+let selVertex: number | null = null, tool: Tool = 'select';
 let clay = q.get('clay') !== '0', ao = q.get('ao') !== '0', gridOn = true;
 let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
 const U = () => doc.cell * M;                     // units per cell
 const std = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
+const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
+/** The volume whose handles show: the only one selected. */
+const one = () => (sel.length === 1 ? vol(sel[0]) : undefined);
 
 const built = new THREE.Group(); world.add(built);
 const overlay = new THREE.Group(); world.add(overlay);     // the selection's outline and handles, and a shape being drawn
-const handleGeo = new THREE.SphereGeometry(1, 16, 12);
+const handleGeo = new THREE.SphereGeometry(1, 16, 12), faceGeo = new THREE.BoxGeometry(1.7, 1.7, 1.7);
 const HMAT = {
+  f: new THREE.MeshBasicMaterial({ color: 0x3fbf8f, depthTest: false }),
   v: new THREE.MeshBasicMaterial({ color: 0xff8a3d, depthTest: false }), vsel: new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }),
   m: new THREE.MeshBasicMaterial({ color: 0xffd9b8, depthTest: false, transparent: true, opacity: 0.85 }),
   top: new THREE.MeshBasicMaterial({ color: 0x4aa3ff, depthTest: false }),
 };
 const lineMat = new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true });
-type Handle = { type: 'v' | 'm'; i: number } | { type: 'top' };
+type Handle = { type: 'v' | 'm' | 'f'; i: number } | { type: 'top' };
 
+const ghostOf = (m: THREE.MeshStandardMaterial) => { const g = m.clone(); g.transparent = true; g.opacity = 0.5; return g; };
+const GHOST = { wall: ghostOf(MATS.wall), roof: ghostOf(MATS.roof), clay: ghostOf(MATS.clay) };
+const EDGE = {
+  hot: new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }),
+  cold: new THREE.LineBasicMaterial({ color: 0x2b2f3a, depthTest: false, transparent: true, opacity: 0.55 }),
+  centre: new THREE.LineBasicMaterial({ color: 0x00d5ff, depthTest: false, transparent: true }),
+  edge: new THREE.LineBasicMaterial({ color: 0xfff04a, depthTest: false, transparent: true }),
+};
+/** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
+let aligning = false;
 function rebuild() {
   disposeGroup(built); built.clear();
-  const mats = clay ? { wall: MATS.clay, roof: MATS.clay } : MATS;
+  const set = aligning ? GHOST : MATS, mats = clay ? { wall: set.clay, roof: set.clay } : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc.cell, mats));
   rebuildOverlay();
 }
@@ -94,24 +110,71 @@ function outline(pts: Pt[], h: number, closed: boolean) {
   return l;
 }
 function rebuildOverlay() {
-  disposeGroup(overlay); overlay.clear();
-  const v = vol(sel);
+  for (const o of overlay.children) if (!o.userData.h) (o as THREE.Line).geometry.dispose();   // the handles share their shapes
+  overlay.clear();
+  if (!viewer) for (const p of picked()) overlay.add(outline(p.poly, p.top, true), outline(p.poly, p.base, true));
+  const v = one();
   if (v && !viewer) {
-    overlay.add(outline(v.poly, v.top, true), outline(v.poly, v.base, true));
     const add = (pos: THREE.Vector3, mat: THREE.Material, h: Handle, size: number) => {
-      const m = new THREE.Mesh(handleGeo, mat); m.position.copy(pos); m.renderOrder = 12; m.userData.h = h; m.userData.size = size;
+      const m = new THREE.Mesh(h.type === 'f' ? faceGeo : handleGeo, mat); m.position.copy(pos); m.renderOrder = 12; m.userData.h = h; m.userData.size = size;
       overlay.add(m);
+      return m;
     };
     v.poly.forEach((p, i) => {
       add(at(p, v.top), selVertex === i ? HMAT.vsel : HMAT.v, { type: 'v', i }, 1);
-      const n = v.poly[(i + 1) % v.poly.length];
-      add(at([(p[0] + n[0]) / 2, (p[1] + n[1]) / 2], v.top), HMAT.m, { type: 'm', i }, 0.6);
+      const n = v.poly[(i + 1) % v.poly.length], mid: Pt = [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2];
+      add(at(mid, v.top), HMAT.m, { type: 'm', i }, 0.6);
+      // the wall's own handle, in the middle of its face and turned square to it
+      add(at(mid, (v.base + v.top) / 2), HMAT.f, { type: 'f', i }, 0.8).rotation.y = -Math.atan2(n[1] - p[1], n[0] - p[0]);
     });
     add(at(centroid(v.poly), v.top).add(new THREE.Vector3(0, 0.01, 0)), HMAT.top, { type: 'top' }, 1.25);
   }
   if (drawing) {
     if (drawing.kind === 'box') { const [a, b] = [drawing.a, drawing.b]; overlay.add(outline([a, [b[0], a[1]], b, [a[0], b[1]]], 0.05, true)); }
     else overlay.add(outline([...drawing.pts, drawing.hover], 0.05, false));
+  }
+  if (aligning) alignGuides();
+}
+/** The middle of a volume's footprint (of its bounding box: what "centred on" means for a porch on a wall). */
+function middle(v: { poly: Pt[] }): Pt {
+  const xs = v.poly.map((p) => p[0]), ys = v.poly.map((p) => p[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+/**
+ * While dragging: every volume's edges (the dragged ones orange), a cross at every volume's middle, and a bright line
+ * wherever a dragged volume lines up with another: yellow along walls that fall in one line, blue between middles that
+ * share an east–west or north–south line.
+ */
+function alignGuides() {
+  const line = (pts: THREE.Vector3[], mat: THREE.Material) => {
+    const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat); l.renderOrder = 11; l.frustumCulled = false;
+    overlay.add(l);
+  };
+  for (const g of built.children) for (const m of g.children as THREE.Mesh[]) {
+    const l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), sel.includes(g.userData.vol as string) ? EDGE.hot : EDGE.cold);
+    l.renderOrder = 10; l.frustumCulled = false; overlay.add(l);
+  }
+  const moving = picked(), rest = doc.volumes.filter((v) => !sel.includes(v.id)), near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  for (const v of doc.volumes) {
+    const c = middle(v), hot = sel.includes(v.id), r = hot ? 0.75 : 0.4;
+    line([at([c[0] - r, c[1]], v.top), at([c[0] + r, c[1]], v.top), at([c[0], c[1] - r], v.top), at([c[0], c[1] + r], v.top), at(c, v.base), at(c, v.top)], hot ? EDGE.hot : EDGE.cold);
+  }
+  for (const m of moving) for (const o of rest) {
+    const cm = middle(m), co = middle(o);
+    if (near(cm[0], co[0]) || near(cm[1], co[1])) {
+      // the shared line, drawn on the floor and at both tops, with the two middles joined
+      const far = 3, dx = near(cm[0], co[0]) ? 0 : 1, dy = 1 - dx, lo = Math.min(cm[0] * dx + cm[1] * dy, co[0] * dx + co[1] * dy) - far, hi = Math.max(cm[0] * dx + cm[1] * dy, co[0] * dx + co[1] * dy) + far;
+      const along = (t: number): Pt => (dx ? [t, cm[1]] : [cm[0], t]);
+      for (const h of [0.03, m.top, o.top]) line([at(along(lo), h), at(along(hi), h)], EDGE.centre);
+    }
+    for (let i = 0; i < m.poly.length; i++) for (let j = 0; j < o.poly.length; j++) {
+      const a = m.poly[i], b = m.poly[(i + 1) % m.poly.length], c = o.poly[j], d = o.poly[(j + 1) % o.poly.length];
+      const ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy) || 1;
+      if (Math.abs(ux * (d[1] - c[1]) - uy * (d[0] - c[0])) > 1e-6 || Math.abs(ux * (c[1] - a[1]) - uy * (c[0] - a[0])) > 1e-6) continue;
+      const ts = [a, b, c, d].map((p) => ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / l), t0 = Math.min(...ts) - 1, t1 = Math.max(...ts) + 1;
+      const pt = (t: number): Pt => [a[0] + (ux / l) * t, a[1] + (uy / l) * t];
+      for (const h of [Math.max(m.base, 0.03), m.top]) line([at(pt(t0), h), at(pt(t1), h)], EDGE.edge);
+    }
   }
 }
 
@@ -138,13 +201,13 @@ function commit() {
 function step(from: string[], to: string[]) {
   const s = from.pop(); if (!s) return;
   to.push(committed); committed = s; doc = JSON.parse(s);
-  if (!vol(sel)) sel = null;
+  sel = sel.filter((id) => vol(id));
   selVertex = null; scheduleSave(); rebuild(); renderUI();
 }
 async function open(n: string) {
   const r = await call(`building?name=${n}`);
   if (!r) return;
-  name = n; doc = r.doc; hasConcept = r.concept; committed = JSON.stringify(doc); undo.length = redo.length = 0; sel = null; selVertex = null;
+  name = n; doc = r.doc; hasConcept = r.concept; committed = JSON.stringify(doc); undo.length = redo.length = 0; sel = []; selVertex = null;
   history.replaceState(null, '', `?building=${n}${viewer ? '&viewer=1' : ''}`);
   ($('bc-img') as HTMLImageElement).src = hasConcept ? `/__map/building-image?name=${n}&t=${Date.now()}` : '';
   rebuild(); renderUI(); renderConcept();
@@ -153,7 +216,7 @@ async function open(n: string) {
 hot.on('building:update', (d: { name: string; doc: Building }) => {
   if (d.name !== name || JSON.stringify(d.doc) === committed) return;
   undo.push(committed); committed = JSON.stringify(d.doc); doc = d.doc;
-  if (!vol(sel)) sel = null;
+  sel = sel.filter((id) => vol(id));
   selVertex = null; rebuild(); renderUI(); toast('The building file changed: Ctrl+Z goes back');
 });
 
@@ -225,13 +288,14 @@ const snap = (n: number) => Math.round(n * 2) / 2;      // half a cell
 const cellAt = (p: THREE.Vector3): Pt => [snap(p.x / U()), snap(p.z / U())];
 type Drawing = { kind: 'box'; a: Pt; b: Pt } | { kind: 'poly'; pts: Pt[]; hover: Pt };
 let drawing: Drawing | null = null;
-type Drag = { kind: 'move'; from: THREE.Vector3; orig: Pt[]; y: number } | { kind: 'vertex'; i: number } | { kind: 'top'; plane: THREE.Plane } | null;
+type Drag = { kind: 'move'; from: THREE.Vector3; orig: Map<string, Pt[]>; y: number } | { kind: 'vertex'; i: number } | { kind: 'top'; plane: THREE.Plane }
+  | { kind: 'face'; i: number; from: THREE.Vector3; orig: Pt[]; out: Pt; y: number } | null;
 let drag: Drag = null, lastGround: THREE.Vector3 | null = null;
 
 function finishPoly() {
   if (drawing?.kind !== 'poly') return;
   const pts = drawing.pts; drawing = null;
-  if (pts.length >= 3) { const v = newVolume(doc, pts); doc.volumes.push(v); sel = v.id; selVertex = null; setTool('select'); if (!isConvex(pts)) toast('That outline bends inward: its roof will be wrong. Build it from two volumes instead', true); }
+  if (pts.length >= 3) { const v = newVolume(doc, pts); doc.volumes.push(v); sel = [v.id]; selVertex = null; setTool('select'); if (!isConvex(pts)) toast('That outline bends inward: its roof will be wrong. Build it from two volumes instead', true); }
   commit();
 }
 const cv = renderer.domElement;
@@ -248,12 +312,18 @@ cv.addEventListener('pointerdown', (ev) => {
     rebuildOverlay(); return;
   }
   aim(ev);
-  const v = vol(sel);
-  const hit = v ? ray.intersectObjects(overlay.children.filter((o) => o.userData.h), false)[0] : undefined;
+  const v = one();
+  const hit = v && !ev.shiftKey ? ray.intersectObjects(overlay.children.filter((o) => o.userData.h), false)[0] : undefined;
   if (v && hit) {
     const h = hit.object.userData.h as Handle;
     controls.enabled = false; cv.setPointerCapture(ev.pointerId);
-    if (h.type === 'top') {
+    if (h.type === 'f') {
+      // the whole wall, pushed in or pulled out along the way it faces
+      const w = wound(v.poly), flip = w !== v.poly, a = v.poly[h.i], b = v.poly[(h.i + 1) % v.poly.length];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = flip ? -1 : 1;
+      selVertex = null;
+      drag = { kind: 'face', i: h.i, from: hit.object.position.clone(), orig: v.poly.map((p): Pt => [p[0], p[1]]), out: [(s * (b[1] - a[1])) / l, (-s * (b[0] - a[0])) / l], y: hit.object.position.y };
+    } else if (h.type === 'top') {
       // a plane through the handle, upright and facing the camera: the pointer's height on it is the new top
       const n = cam.position.clone().sub(hit.object.position).setY(0).normalize();
       drag = { kind: 'top', plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, hit.object.position) };
@@ -268,12 +338,19 @@ cv.addEventListener('pointerdown', (ev) => {
   if (body) {
     let o: THREE.Object3D | null = body.object;
     while (o && !o.userData.vol) o = o.parent;
-    sel = (o?.userData.vol as string) ?? null; selVertex = null;
-    const sv = vol(sel);
-    if (sv) { controls.enabled = false; cv.setPointerCapture(ev.pointerId); drag = { kind: 'move', from: body.point.clone(), orig: sv.poly.map((p): Pt => [p[0], p[1]]), y: body.point.y }; }
+    const id = o?.userData.vol as string | undefined;
+    if (!id) return;
+    selVertex = null;
+    // Shift adds a volume to the selection or takes it out; a plain click on one of several keeps them, to drag them together
+    if (ev.shiftKey) sel = sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id];
+    else if (!sel.includes(id)) sel = [id];
+    if (sel.includes(id)) {
+      controls.enabled = false; cv.setPointerCapture(ev.pointerId);
+      drag = { kind: 'move', from: body.point.clone(), orig: new Map(picked().map((p) => [p.id, p.poly.map((c): Pt => [c[0], c[1]])])), y: body.point.y };
+    }
     rebuildOverlay(); renderUI(); return;
   }
-  if (sel) { sel = null; selVertex = null; rebuildOverlay(); renderUI(); }
+  if (sel.length && !ev.shiftKey) { sel = []; selVertex = null; rebuildOverlay(); renderUI(); }
 }, true);
 cv.addEventListener('pointermove', (ev) => {
   lastGround = onLevel(ev);
@@ -282,12 +359,22 @@ cv.addEventListener('pointermove', (ev) => {
     if (drawing.kind === 'box') { if (ev.buttons & 1) drawing.b = p; } else drawing.hover = p;
     rebuildOverlay(); return;
   }
-  const v = vol(sel);
-  if (!drag || !v) return;
+  if (!drag) return;
+  aligning = drag.kind !== 'top';
   if (drag.kind === 'move') {
     const p = onLevel(ev, drag.y); if (!p) return;
     const dx = snap((p.x - drag.from.x) / U()), dy = snap((p.z - drag.from.z) / U());
-    v.poly = drag.orig.map((o): Pt => [o[0] + dx, o[1] + dy]);
+    for (const m of picked()) { const o = drag.orig.get(m.id); if (o) m.poly = o.map((c): Pt => [c[0] + dx, c[1] + dy]); }
+    rebuild(); renderInspect(); return;
+  }
+  const v = one();
+  if (!v) return;
+  if (drag.kind === 'face') {
+    const p = onLevel(ev, drag.y); if (!p) return;
+    // how far along the wall's facing, in steps that keep its corners on half cells (a 45-degree wall steps both ways at once)
+    const d = ((p.x - drag.from.x) * drag.out[0] + (p.z - drag.from.z) * drag.out[1]) / U();
+    const next = pushEdge(drag.orig, drag.i, [snap(d * drag.out[0]), snap(d * drag.out[1])]);
+    if (next) v.poly = next;
   } else if (drag.kind === 'vertex') {
     const p = onLevel(ev, v.top * M); if (!p) return;
     v.poly[drag.i] = cellAt(p);
@@ -304,33 +391,37 @@ cv.addEventListener('pointerup', (ev) => {
   if (drawing?.kind === 'box') {
     const { a, b } = drawing; drawing = null;
     const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
-    if (x1 - x0 >= 0.5 && y1 - y0 >= 0.5) { const v = newVolume(doc, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); doc.volumes.push(v); sel = v.id; selVertex = null; setTool('select'); }
+    if (x1 - x0 >= 0.5 && y1 - y0 >= 0.5) { const v = newVolume(doc, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); doc.volumes.push(v); sel = [v.id]; selVertex = null; setTool('select'); }
     commit(); return;
   }
   if (drag) {
-    const v = vol(sel);
+    const v = one();
     // a corner dropped on its neighbour, or in line with both, is one corner too many
     if (v && drag.kind === 'vertex' && v.poly.length > 3) {
       const i = drag.i, n = v.poly.length, p = v.poly[i];
       if ([v.poly[(i + 1) % n], v.poly[(i - 1 + n) % n]].some((o) => o[0] === p[0] && o[1] === p[1])) { v.poly.splice(i, 1); selVertex = null; }
     }
-    drag = null; commit();
+    drag = null; aligning = false; commit();
   }
 });
 
 // ---- keys ----
-function nudge(dx: number, dy: number) { const v = vol(sel); if (!v) return; v.poly = v.poly.map((p): Pt => [p[0] + dx, p[1] + dy]); commit(); }
+function nudge(dx: number, dy: number) { if (!sel.length) return; for (const v of picked()) v.poly = v.poly.map((p): Pt => [p[0] + dx, p[1] + dy]); commit(); }
 function remove() {
-  const v = vol(sel); if (!v) return;
-  if (selVertex != null && v.poly.length > 3) { v.poly.splice(selVertex, 1); selVertex = null; }
-  else { doc.volumes = doc.volumes.filter((o) => o !== v); sel = null; }
+  const v = one();
+  if (!sel.length) return;
+  if (v && selVertex != null && v.poly.length > 3) { v.poly.splice(selVertex, 1); selVertex = null; }
+  else { doc.volumes = doc.volumes.filter((o) => !sel.includes(o.id)); sel = []; }
   commit();
 }
 function duplicate() {
-  const v = vol(sel); if (!v) return;
-  const c = newVolume(doc, v.poly.map((p): Pt => [p[0] + 1, p[1] + 1]), `${v.name} copy`);
-  Object.assign(c, { base: v.base, top: v.top, roof: { ...v.roof } });
-  doc.volumes.push(c); sel = c.id; selVertex = null; commit();
+  const made: string[] = [];
+  for (const v of picked()) {
+    const c = newVolume(doc, v.poly.map((p): Pt => [p[0] + 1, p[1] + 1]), `${v.name} copy`);
+    Object.assign(c, { base: v.base, top: v.top, roof: { ...v.roof } });
+    doc.volumes.push(c); made.push(c.id);
+  }
+  if (made.length) { sel = made; selVertex = null; commit(); }
 }
 function setTool(t: Tool) { tool = t; drawing = null; cv.style.cursor = t === 'select' ? '' : 'crosshair'; rebuildOverlay(); renderTools(); renderHelp(); }
 addEventListener('keydown', (e) => {
@@ -339,6 +430,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
     if (k === 'z') { e.preventDefault(); step(undo, redo); } else if (k === 'y') { e.preventDefault(); step(redo, undo); } else if (k === 'd') { e.preventDefault(); duplicate(); }
+    else if (k === 'a') { e.preventDefault(); sel = doc.volumes.map((v) => v.id); selVertex = null; rebuildOverlay(); renderUI(); }
     return;
   }
   const arrows: Record<string, [number, number]> = { arrowleft: [-0.5, 0], arrowright: [0.5, 0], arrowup: [0, -0.5], arrowdown: [0, 0.5] };
@@ -346,7 +438,7 @@ addEventListener('keydown', (e) => {
   switch (k) {
     case 'v': setTool('select'); break; case 'b': setTool('box'); break; case 'p': setTool('poly'); break;
     case 'enter': finishPoly(); break;
-    case 'escape': if (drawing) { drawing = null; rebuildOverlay(); } else if ($('keys').style.display === 'block') $('keys').style.display = 'none'; else { sel = null; selVertex = null; rebuildOverlay(); renderUI(); } break;
+    case 'escape': if (drawing) { drawing = null; rebuildOverlay(); } else if ($('keys').style.display === 'block') $('keys').style.display = 'none'; else { sel = []; selVertex = null; rebuildOverlay(); renderUI(); } break;
     case 'delete': case 'backspace': remove(); break;
     case 'y': clay = !clay; rebuild(); renderTop(); break;
     case 'o': ao = !ao; renderTop(); break;
@@ -355,7 +447,7 @@ addEventListener('keydown', (e) => {
     case 'h': view('concept'); break; case 'g': setFov(28); view('game'); break; case 't': view('top'); break; case 'f': view('front'); break;
     case 'w': showFigure(!figure.visible, lastGround ?? undefined); break;
     case '?': $('keys').style.display = $('keys').style.display === 'block' ? 'none' : 'block'; break;
-    case 'pageup': case 'pagedown': { const v = vol(sel); if (v) { v.top = Math.max(v.base + 0.25, v.top + (k === 'pageup' ? 0.5 : -0.5)); commit(); } break; }
+    case 'pageup': case 'pagedown': { for (const v of picked()) v.top = Math.max(v.base + 0.25, v.top + (k === 'pageup' ? 0.5 : -0.5)); commit(); break; }
   }
 });
 
@@ -393,7 +485,7 @@ function renderTop() {
   $('b-keys').onclick = () => { $('keys').style.display = $('keys').style.display === 'block' ? 'none' : 'block'; };
   $('top').querySelectorAll<HTMLElement>('[data-v]').forEach((b) => { b.onclick = () => { if (b.dataset.v === 'game') setFov(28); view(b.dataset.v!); }; });
 }
-const TOOLS: [Tool, string, string, string][] = [['select', 'V', '➤', 'Select: click a volume, drag it, drag its corners and its top'], ['box', 'B', '▭', 'Box: drag a rectangle on the floor'], ['poly', 'P', '⬠', 'Outline: click corner by corner; click the first again (or Enter) to close']];
+const TOOLS: [Tool, string, string, string][] = [['select', 'V', '➤', 'Select: click a volume (Shift+click for several), drag it, its walls, its corners and its top'], ['box', 'B', '▭', 'Box: drag a rectangle on the floor'], ['poly', 'P', '⬠', 'Outline: click corner by corner; click the first again (or Enter) to close']];
 function renderTools() {
   $('tools').innerHTML = TOOLS.map(([t, k, g, tip]) => `<button data-t="${t}" class="${t === tool ? 'on' : ''}" title="${tip}"><span>${g}</span><kbd>${k}</kbd></button>`).join('');
   $('tools').querySelectorAll<HTMLElement>('button').forEach((b) => { b.onclick = () => setTool(b.dataset.t as Tool); });
@@ -401,11 +493,19 @@ function renderTools() {
 function renderHelp() {
   $('help').textContent = tool === 'box' ? 'Drag a rectangle on the floor. It snaps to half cells.'
     : tool === 'poly' ? 'Click each corner; click the first corner again or press Enter to close. Esc cancels. Keep it convex (no inward bends).'
-    : 'Click a volume. Drag it to move · orange dots: corners · pale dots: add a corner · blue dot: height. Right-drag orbits, middle-drag pans, wheel zooms. ? for keys.';
+    : 'Click a volume (Shift+click for several). Drag to move · green blocks: push or pull a wall · orange dots: corners · pale dots: add a corner · blue dot: height. Right-drag orbits. ? for keys.';
 }
 const num = (label: string, k: string, val: number, stepBy: number, unit = 'm', tip = '') => `<div class="row" title="${tip}"><label>${label}</label><input type="number" data-k="${k}" value="${+val.toFixed(2)}" step="${stepBy}" style="width:70px"> <span class="meta">${unit}</span></div>`;
 function renderInspect() {
-  const v = vol(sel), box = $('inspect');
+  const v = one(), box = $('inspect');
+  if (sel.length > 1) {
+    box.innerHTML = `<h3>${sel.length} volumes</h3>
+      <p class="meta">${picked().map((p) => esc(p.name)).join(', ')}</p>
+      <p class="meta">Drag any of them to move them together; the arrows nudge them. Shift+click adds or takes one out.</p>
+      <div class="row"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><button class="btn danger" id="v-del">Delete</button></div>`;
+    $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
+    return;
+  }
   if (!v) {
     box.innerHTML = `<h3>${esc(name)}</h3>
       <div class="row"><textarea id="b-notes" placeholder="Notes" style="width:100%;height:54px;font:inherit;border:1px solid var(--line);border-radius:6px;padding:5px;box-sizing:border-box">${esc(doc.notes)}</textarea></div>
@@ -463,8 +563,8 @@ function renderInspect() {
   $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
 }
 function renderLists() {
-  $('lists').innerHTML = `<h3>Volumes (${doc.volumes.length})</h3>${doc.volumes.map((v) => `<div class="item ${v.id === sel ? 'pin' : ''}" data-id="${v.id}"><b>${esc(v.name)}</b> <span class="meta">${v.base ? `${v.base}–` : ''}${v.top} m · ${v.roof.kind}</span></div>`).join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
-  $('lists').querySelectorAll<HTMLElement>('.item').forEach((el) => { el.onclick = () => { sel = el.dataset.id!; selVertex = null; rebuildOverlay(); renderUI(); }; });
+  $('lists').innerHTML = `<h3>Volumes (${doc.volumes.length})</h3>${doc.volumes.map((v) => `<div class="item ${sel.includes(v.id) ? 'pin' : ''}" data-id="${v.id}"><b>${esc(v.name)}</b> <span class="meta">${v.base ? `${v.base}–` : ''}${v.top} m · ${v.roof.kind}</span></div>`).join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
+  $('lists').querySelectorAll<HTMLElement>('.item').forEach((el) => { el.onclick = (e) => { const id = el.dataset.id!; sel = e.shiftKey ? (sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id]) : [id]; selVertex = null; rebuildOverlay(); renderUI(); }; });
 }
 function renderConcept() {
   const c = $('bconcept');
@@ -474,7 +574,8 @@ function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists()
 
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>
   <tr><td>V B P</td><td>Select, box, outline</td></tr>
-  <tr><td>Drag (Select)</td><td>A volume: move · orange dot: a corner · pale dot: a new corner · blue dot: the height</td></tr>
+  <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height</td></tr>
+  <tr><td>Shift+click · Ctrl+A</td><td>Add a volume to the selection or take it out, then drag any to move them together · select all</td></tr>
   <tr><td>Arrows · PgUp/PgDn</td><td>Nudge half a cell · raise or lower the top half a metre</td></tr>
   <tr><td>Delete · Ctrl+D</td><td>Remove the selected corner or volume · duplicate</td></tr>
   <tr><td>Ctrl+Z · Ctrl+Y</td><td>Undo · redo</td></tr>
@@ -514,7 +615,7 @@ setTool('select');
 await open(name);
 loop();
 (window as unknown as { __building: unknown }).__building = {
-  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, ao, undo: undo.length }), view, lookFrom, doc: () => doc,
+  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, ao, aligning, undo: undo.length }), view, lookFrom, doc: () => doc,
   /** Where plan point (x, y) cells at height h (m) is on screen, and the selected volume's handles. */
   screen: (x: number, y: number, h = 0) => { const v = at([x, y], h).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   handles: () => overlay.children.filter((o) => o.userData.h).map((o) => { const v = o.position.clone().project(cam); return { h: o.userData.h as Handle, s: [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] }; }),

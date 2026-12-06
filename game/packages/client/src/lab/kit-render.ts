@@ -1025,7 +1025,7 @@ function cardMat(name: string): THREE.Material | null {
   if (!url) return (CARD_MAT[name] = null);
   const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (name === 'plain-body') t.repeat.set(1, 0.88);
-  const m = new THREE.MeshStandardMaterial({ map: t, color: STONE_TINT, roughness: 0.9, alphaTest: name === 'arcade' || name === 'gallery' || name === 'dormer' || name === 'pediment' || name === 'telescope' ? 0.5 : 0 });
+  const m = new THREE.MeshStandardMaterial({ map: t, color: STONE_TINT, roughness: 0.9, alphaTest: name === 'arcade' || name === 'gallery' || name === 'dormer' || name === 'pediment' || name === 'telescope' || name in RECESS ? 0.5 : 0 });
   const glow = urlOf(`textures/bay-${name}-glow.png`, texUrls);   // lamplight behind the glass
   if (glow) { const e = new THREE.TextureLoader().load(glow); e.colorSpace = THREE.SRGBColorSpace; m.emissiveMap = e; m.emissive.set(0xffffff); m.emissiveIntensity = 0.9; }
   return (CARD_MAT[name] = m);
@@ -1036,6 +1036,9 @@ const DORMER_ASPECT = 0.627;
 const GALLERY_DEEP = 1.6;
 /** Whether carded walls get real stone trim (string courses, a corbelled cornice, pilaster strips). */
 const RELIEF = true;
+/** Window cards whose panes are cut out: how far back (u) their lit glass sits behind the frame. */
+const RECESS: Record<string, number> = { window: 0.3, lancet: 0.3, tall: 0.4 };
+const PANE_MAT = new THREE.MeshStandardMaterial({ color: 0x7a4a1c, emissive: 0xf08c2c, emissiveIntensity: 0.42, roughness: 0.35 });
 const BACKDROP: Record<string, THREE.Material | null> = {};
 /** A wall seen through an opening, set back for parallax (content/generated/textures/<name>.png, 3:2, tiling sideways): unlit, as painted. Without the picture, `plain`. */
 function backdrop(name: string, plain: number | null): THREE.Material | null {
@@ -1079,8 +1082,10 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
     const n = Math.max(1, Math.round((x1 - x0) / CARD_W.plain)), rows = Math.max(1, Math.round(ht / 4));
     for (let j = 0; j < n; j++) for (let r = 0; r < rows; r++) card(r === rows - 1 ? 'plain' : 'plain-body', x0 + (x1 - x0) * j / n, (x1 - x0) / n, y + H * r / rows, H / rows);
   };
-  const body = () => {                                     // the wall behind the cards, and the eaves' shade along a top storey
-    box(g, STONE_MAT, 0, L, y, y + H, -0.6, 0);
+  const body = (r0 = 0, r1 = 0, deep = 0) => {             // the wall behind the cards (set back by `deep` between r0 and r1 along the bay, behind a window), and the eaves' shade along a top storey
+    const a = Math.max(0, Math.min(L, r0 - i * L)), b = Math.max(0, Math.min(L, r1 - i * L));
+    if (deep > 0 && b - a > 0.01) { if (a > 0.01) box(g, STONE_MAT, 0, a, y, y + H, -0.6, 0); box(g, PANE_MAT, a, b, y, y + H, -0.6, -deep); if (b < L - 0.01) box(g, STONE_MAT, b, L, y, y + H, -0.6, 0); }
+    else box(g, STONE_MAT, 0, L, y, y + H, -0.6, 0);
     if (storeys > 0 && RELIEF) {                           // real relief over the flat cards: what stands proud of the wall catches light and throws shade
       if (k < storeys - 1) { box(g, PLINTH_MAT, 0, L, y + H - 0.2, y + H + 0.06, -0.1, 0.34); box(g, STONE_MAT, 0, L, y + H - 0.36, y + H - 0.2, -0.1, 0.18); }   // a string course at each floor
       else {                                               // under the eaves: a cornice on a row of corbels
@@ -1093,9 +1098,9 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
   };
   const centred = (name: string) => {
     if (!cardMat(name)) return false;
-    body();
-    if (i !== 0) return true;
     const mw = Math.min(W, CARD_W[name]), side = (W - mw) / 2;
+    body(side + mw * 0.12, side + mw * 0.88, RECESS[name] ?? 0);
+    if (i !== 0) return true;
     if (side > 0.05) { plain(0, side); plain(W - side, W); }
     card(name, side, mw); return true;
   };

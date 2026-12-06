@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "name": "concept-workshops-wk",
+  "G": 2,
+  "notes": "The workshops concept built by the building tool in panels cut from its generated model (docs/threads/modular-buildings.md).",
+  "skin": "wk",
+  "terraces": [
+    {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
+    {"id": "b-a", "glyph": "a", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the smithy", "h": 4, "roof": "gable", "ridge": "y", "pitch": 48, "storeys": ["room"], "chimneys": 1, "gables": "timber"},
+    {"id": "b-m", "glyph": "m", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the workshop range", "h": 7, "roof": "gable", "ridge": "x", "storeys": ["arcade", "gallery:3"], "skylight": "s", "crown": "bellcote"},
+    {"id": "b-r", "glyph": "r", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the store loft", "h": 9, "roof": "gable", "ridge": "y", "pitch": 50, "storeys": ["room", "loft"], "gables": "timber"}
+  ],
+  "corners": [
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPmmmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaammmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaammmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaammmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaammmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaammmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaammmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaammmmmmmmmmmmrrrrrrPPPPPPPPPP",
+    "PPPaaaaaaPPPPPPPPPPPPrrrrrrPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPrrrrrrPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  "objects": [
+    {"id": "g0", "kind": "edge", "at": [4.5, 13.5], "v": "gate", "name": "the smithy's doors"},
+    {"id": "g1", "kind": "edge", "at": [5.5, 13.5], "v": "gate", "name": "the smithy's doors"},
+    {"id": "g2", "kind": "edge", "at": [6.5, 13.5], "v": "gate", "name": "the smithy's doors"},
+    {"id": "g3", "kind": "edge", "at": [7.5, 13.5], "v": "gate", "name": "the smithy's doors"},
+    {"id": "e1", "kind": "edge", "at": [22.5, 14.5], "v": "door", "name": "the loft's door"},
+    {"id": "t0", "kind": "setpiece", "name": "the water tank", "piece": "setpiece.wk-tank", "at": [27.7, 9.5], "front": "S"},
+    {"id": "m0", "kind": "marker", "at": [22, 16]}
+  ]
+}

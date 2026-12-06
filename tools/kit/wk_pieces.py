@@ -1,34 +1,46 @@
-"""The kit pieces cut from the generated workshops (kit-full/workshops-hi.glb): shared by cut_set.py, which cuts them,
-and the scene makers, which lay them in a row.
+"""The kit pieces cut from the generated workshops (kit-full/workshops-hi.glb), read by cut_set.py.
 
-Each piece is the model between two planes across its length (x, u, in the fitted model's own coordinates), so a piece
-is a whole cross-section of the building: both walls, the floor between and the roof over. The cuts sit on pier centres
-and at the faces where one block meets the next. S scales the model so the repeating bay is three cells (6 u) long.
+Coordinates are read off straight-on pictures of the fitted model at 40 px a u (PX), one per side:
+  front: x = px / 40 - 28          back: x = 28 - px / 40
+  left (seen from -x): y = 14 - px / 40      right: y = px / 40 - 14
+  height z = (1000 - py) / 40 - 1  (the ground is py 960)
+
+PANELS are slabs of one wall, one storey high: (name, side, px0, px1, py top, py bottom, proud, deep). The cutter finds
+the wall's own plane inside that rectangle and keeps what lies from `proud` u in front of it to `deep` u behind, so a
+panel carries its mouldings, piers and reveals but none of the room behind. A negative `deep` keeps only what stands
+clear of the wall (a lamp on its bracket).
+
+PARTS are whole volumes: (name, x0, x1, y0, y1, z0, z1) in the model's u, None for open.
 """
-S = 6.0 / 5.17
-PIECES = [                      # name, x0, x1 (None: to the model's end)
-    ('wk-smithy', None, -17.27),    # the smithy with its chimney, and the end of the range's roof behind it
-    ('wk-bay-l', -17.27, -13.17),   # the range's first, narrower arch, with the skylight's left end
-    ('wk-bay', -7.67, -2.5),        # the repeating bay: one arch, the gallery over it, a skylight panel
-    ('wk-bay-r', 2.83, 8.0),        # the last arch, with the skylight's right end
-    ('wk-tower', 8.0, 13.3),        # the stair tower with the door and the bell cote
-    ('wk-loft', 13.3, 24.2),        # the gabled store loft with its hoist
-    ('wk-tank', 24.2, None),        # the water tank on its stand
+PX = 40
+PANELS = [
+    # the range's front: one arch between pier centres, and the glazed gallery over it
+    ('wk-arcade', 'front', 813, 1020, 690, 960, 1.4, 0.9),
+    ('wk-gallery', 'front', 806, 1031, 532, 690, 0.5, 0.5),
+    # the smithy's front: the workshop doors between two lamps
+    ('wk-gate', 'front', 85, 440, 752, 960, 0.9, 0.7),
+    # the smithy's side: a plank door, and two arched windows (the third has a lump over it)
+    ('wk-door', 'left', 525, 710, 735, 960, 0.6, 0.7),
+    ('wk-window', 'left', 848, 1000, 735, 960, 0.6, 0.7),
+    ('wk-window-u', 'left', 848, 1000, 735, 905, 0.6, 0.7),      # the same windows without the plinth, for an upper storey
+    # the loft: the hoist doors on their jetty beam (front); an arched door and an arched shutter (back)
+    ('wk-loft', 'front', 1785, 1940, 440, 725, 0.75, 0.7),
+    ('wk-door2', 'back', 285, 495, 680, 960, 0.6, 0.7),
+    ('wk-shutter', 'back', 285, 495, 475, 680, 0.6, 0.7),
+    # plain wall from the loft's side: a ground storey on its plinth, and an upper storey
+    ('wk-plain-g', 'right', 640, 800, 690, 960, 0.6, 0.6),
+    ('wk-plain', 'right', 660, 820, 525, 795, 0.6, 0.6),
+    ('wk-plain-g2', 'right', 800, 880, 690, 960, 0.6, 0.6),
+    ('wk-plain2', 'right', 800, 880, 525, 795, 0.6, 0.6),
+    # one cell of the same wall, for the half cells at a building's corners
+    ('wk-quoin-g', 'right', 800, 840, 690, 960, 0.6, 0.6),
+    ('wk-quoin', 'right', 800, 840, 525, 795, 0.6, 0.6),
+    # a gable end with its barge boards and finial: the smithy's timber truss
+    ('wk-gable', 'front', 38, 472, 415, 692, 1.2, 2.4),
 ]
-ENDS = (-27.0, 27.0)
-
-
-def length(name):
-    """A piece's length along the building, u, as it stands in a scene."""
-    _, a, b = next(p for p in PIECES if p[0] == name)
-    return ((ENDS[1] if b is None else b) - (ENDS[0] if a is None else a)) * S
-
-
-def row(names, x, y, tag):
-    """Scene objects for the pieces in order, the first starting at x (u), all on the centre line y (cells)."""
-    out = []
-    for n, name in enumerate(names):
-        L = length(name)
-        out.append(dict(id=f'{tag}{n}', kind='setpiece', name=name, piece=f'setpiece.{name}', at=[round((x + L / 2) / 2, 3), y], front='S'))
-        x += L
-    return out
+NO_SLATES = {'wk-gable'}      # panels that lose their upward faces away from the middle (the finial stays)
+PARTS = [
+    ('wk-chimney', -23.0, -19.3, -7.9, -4.0, 11.0, None),
+    ('wk-bellcote', 8.5, 12.25, -5.25, -1.1, 16.5, None),
+    ('wk-tank', 23.1, None, -2.9, 1.9, None, 10.8),
+]

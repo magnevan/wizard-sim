@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import scene as S
 
 
-def build(name, W, H, parts, objects, notes):
+def build(name, W, H, parts, objects, notes, skin=None):
     rows = [['P'] * W for _ in range(H)]
     terr = [dict(id='t-ground', glyph='P', name='the paving', h=0, mat='cobble', edge='parapet')]
     for n, p in enumerate(parts):
@@ -18,7 +18,7 @@ def build(name, W, H, parts, objects, notes):
             for r in range(r0, r1 + 1):
                 for c in range(c0, c1 + 1): rows[r][c] = g
         terr.append(dict(id=f'b-{g}', glyph=g, kind='building', edge='wall', walk=False, mat='roof', **p))
-    sc = dict(schema=1, name=f'concept-{name}', G=2, notes=notes, terraces=terr, corners=[''.join(r) for r in rows], objects=objects)
+    sc = dict(schema=1, name=f'concept-{name}', G=2, notes=notes, terraces=terr, corners=[''.join(r) for r in rows], objects=objects, **(dict(skin=skin) if skin else {}))
     open(os.path.join(HERE, f'concept-{name}.scene.json'), 'w', encoding='utf-8', newline='\n').write(S.dump(sc))
     print(f'wrote concept-{name}')
 

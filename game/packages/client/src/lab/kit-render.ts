@@ -47,7 +47,7 @@ export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; 
   verts?: number[]; tris?: number[] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
 /** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
-export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; bake?: KitBake };
+export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; bake?: KitBake; skin?: string };
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
@@ -178,7 +178,10 @@ export async function loadKitArt(): Promise<void> {
     g.scene.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = c.receiveShadow = true; });
     const name = p.split('/').pop()!.replace('.glb', '');
     out[name] = g.scene;
-    if (name.endsWith('-set')) for (const c of [...g.scene.children]) out[c.name] = c;   // a set: each object is a piece by its own name, all sharing one texture
+    if (name.endsWith('-set')) {                           // a set: each object is a piece by its own name, all sharing one texture
+      for (const c of [...g.scene.children]) out[c.name] = c;
+      g.scene.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.isMeshStandardMaterial) { m.color.setRGB(1, 0.93, 0.84, THREE.SRGBColorSpace); m.side = THREE.DoubleSide; } });   // the model's cream stone warmed to the kit's honey; cut slabs are open behind
+    }
   })));
   ART = GIVEN ? { ...ART, ...out } : out;
   // the made ground pieces take a decal too (their materials are theirs alone)
@@ -791,7 +794,8 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
   }
   const skirt: number[] = [], suv: number[] = [], eaves = yOf(it.h);
   const pediment = it.v === 'pediment' && !glass ? cardMat('pediment') : null;
-  if (((it.v === 'timber' && ART.truss) || pediment) && !glass) {         // timber gable ends: the made truss (10 u wide, 5.964 u high) over each gable's stone, scaled to it
+  const skinGable = SKIN && it.v === 'timber' ? ART[`${SKIN}-gable`] : null;   // a cut gable end: timber truss, barge boards and finial in one
+  if (((it.v === 'timber' && (ART.truss || skinGable)) || pediment) && !glass) {         // timber gable ends: the made truss (10 u wide, 5.964 u high) over each gable's stone, scaled to it
     // a gable is the roof's open edges (the rakes, in many short pieces) that stand in one upright plane along x or z, their top over the middle
     const ends = new Map<string, { ax: 0 | 2; at: number; lo: number; hi: number; top: number; mid: number }>(); let mx = 0, mz = 0;
     for (let k = 0; k < v.length / 3; k++) { mx += v[k * 3]; mz += v[k * 3 + 1]; }
@@ -810,6 +814,12 @@ function roofMesh(it: Inst, glass = false): THREE.Group | null {
       const cx = e.ax === 0 ? e.at : c, cz = e.ax === 0 ? c : e.at, nx = e.ax === 0 ? Math.sign(cx - mx) || 1 : 0, nz = e.ax === 2 ? Math.sign(cz - mz) || 1 : 0;
       if (pediment) {                                      // a painted pediment over the gable's stone, with its cornice a little past the gable's edges
         const hh = (e.top - eaves) * 1.08, o = new THREE.Mesh(CARD_GEO, pediment); o.position.set(cx + nx * 0.5, eaves + hh / 2 - 0.1, cz + nz * 0.5); o.rotation.y = Math.atan2(nx, nz); o.scale.set(wd * 1.1, hh, 1); o.castShadow = true; g.add(o);
+        continue;
+      }
+      if (skinGable) {                                     // its wall is about 0.82 of its width (the barge boards stand out past it) and its apex 0.87 of its height (the finial over it); a little small, so its own slates tuck under the roof's
+        const s = new THREE.Group(), o = skinGable.clone(), pw = skinGable.userData.w as number, ph = skinGable.userData.h as number;
+        o.position.set(-pw / 2, 0, 0); s.add(o);
+        s.position.set(cx + nx * 0.7, eaves - 0.12, cz + nz * 0.7); s.rotation.y = Math.atan2(nx, nz); s.scale.set(wd / 0.86 / pw, (e.top - eaves) / 0.92 / ph, 0.5); g.add(s);   // its truss stands 1.2 u behind its barge boards: flattened by half, in front of the gable's stone
         continue;
       }
       const o = ART.truss.clone(); o.position.set(cx + nx * 0.25, eaves, cz + nz * 0.25); o.rotation.y = Math.atan2(nx, nz); o.scale.set(wd / 10, (e.top - eaves) / 5.964, 1); g.add(o);
@@ -916,6 +926,7 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
   }
   if (kind === 'crown') {                                  // a lantern (a glazed drum under a cap), a bell cote (an open frame under a cap) or a spire
     if (it.v === 'spire') { put(STONE_MAT, it.x, it.y, y - yOf(1.6), y + yOf(1.0), 2.4, 2.4); put(PLINTH_MAT, it.x, it.y, y + yOf(1.0), y + yOf(1.2), 2.7, 2.7); for (let k = 0; k < 8; k++) put(ROOF_MAT, it.x, it.y, y + yOf(1.2 + k * 1.1), y + yOf(1.2 + (k + 1) * 1.1), 2.4 - k * 0.29, 2.4 - k * 0.29); put(BRASS_MAT, it.x, it.y, y + yOf(10.0), y + yOf(11.2), 0.12, 0.12); return g; }
+    if (it.v === 'bellcote' && SKIN && ART[`${SKIN}-bellcote`]) { const o = ART[`${SKIN}-bellcote`].clone(); o.position.set(it.x, y - yOf(0.5), it.y); g.add(o); return g; }
     if (it.v === 'bellcote' && ART.bellcote) { const o = ART.bellcote.clone(); o.position.set(it.x, y - yOf(0.9), it.y); g.add(o); return g; }
     if (it.v === 'orrery' && ART.lantern) {                // the lantern with a brass armillary sphere on its cap
       const o = ART.lantern.clone(); o.position.set(it.x, y - yOf(1.0), it.y); g.add(o);
@@ -980,6 +991,8 @@ function roofFurniture(it: Inst, kind: string): THREE.Group {
     put(STONE_MAT, it.x, it.y, y - 0.3, y + 0.9, 1.3, 1.3);
     const o = ART.pinnacle.clone(); o.scale.setScalar(1.7); o.position.set(it.x, y + 0.9, it.y); g.add(o);
   } else if (kind === 'chimney' && ART.chimney) {
+    const cut = SKIN ? ART[`${SKIN}-chimney`] : null;      // the cut stack, whole
+    if (cut) { const c = cut.clone(); c.position.set(it.x, y - yOf(1.8), it.y); c.scale.setScalar(0.75); g.add(c); return g; }
     const o = ART.chimney.clone();
     if (carded()) {                                        // a broad stone stack with a cap course, the made pots standing on it
       put(STONE_MAT, it.x, it.y, y - yOf(1.5), y + yOf(1.3), 2.6, 1.7); put(PLINTH_MAT, it.x, it.y, y + yOf(1.3), y + yOf(1.5), 2.9, 2.0);   // a broad stack carrying two flues side by side
@@ -1070,7 +1083,71 @@ const carded = () => !!cardMat('plain');
  * stretched sideways, with plain cards filling its sides; a storey of another height stretches the card up to it. An open
  * arcade's card has a real hole, over the shaded walk behind.
  */
+/** The set of cut pieces this scene's buildings wear (KitData.skin: 'wk', the pieces cut from the generated workshops), or ''. */
+let SKIN = '';
+/** A cut panel laid on a wall: its lower left at (x, y0), stretched to wd by h. */
+function skinPanel(g: THREE.Group, name: string, x: number, wd: number, y0: number, h: number, z = 0): boolean {
+  const a = ART[`${SKIN}-${name}`]; if (!a) return false;
+  const o = a.clone(); o.position.set(x, y0, z); o.scale.set(wd / (a.userData.w as number), h / (a.userData.h as number), 1); g.add(o);
+  return true;
+}
+/**
+ * One storey of a wall section in cut panels (SKIN): a slab of a generated building's own wall per bay, with its real
+ * mouldings and reveals, stretched to the bay. An opening's panel keeps near its own width (plain panels fill a wide
+ * bay's sides) and near its own height (plain wall over it in a tall storey). The same rules as madeStorey choose the opening.
+ */
+function skinStorey(g: THREE.Group, L: number, [w, i, , ground]: NonNullable<Inst['bay']>, kind: string, fl: number, top: number, k: number, hollow: boolean, open: boolean, clear: number | undefined, low: number): boolean {
+  if (k === 0 && open) return false;
+  const cut = Math.max(low, clear ?? -Infinity);
+  if (fl < cut - 0.1) {                                    // starts behind a lower part: only what shows above it
+    const vis = top - cut;
+    if (cut > Math.max(fl, low) + 0.05) box(g, STONE_MAT, 0, L, yOf(Math.max(fl, low)), yOf(Math.min(cut, top)), -0.6, 0);
+    return vis >= 0.8 && skinStorey(g, L, [w, i, 0, 'window'], vis < 2.4 ? 'blank' : 'room', cut, top, 1, false, false, undefined, cut);
+  }
+  const ht = top - fl, y = yOf(fl), H = yOf(ht), W = w * L, grounded = k === 0 && low < 0.3 && clear == null;
+  const w0 = (n: string) => (ART[`${SKIN}-${n}`]?.userData.w as number | undefined) ?? 0;
+  const tile = (name: string) => { const n = Math.max(1, Math.round(W / w0(name))); for (let j = 0; j < n; j++) skinPanel(g, name, W * j / n, W / n, y, H); };
+  if (kind === 'arcade' && k === 0 && hollow) {            // an open arcade: the arches' slab over the shaded walk behind
+    if (ground === 'gate') return false;
+    const crown = yOf(top - 0.6);
+    box(g, TUNNEL_MAT, 0, L, y - 0.3, y + 0.02, -2.4, 0); box(g, TUNNEL_MAT, 0, L, y, crown, -2.5, -2.4); box(g, TUNNEL_MAT, 0, L, crown, y + H, -2.4, -0.9);
+    if (i === 0) { const back = backdrop('arcade-back', null); if (back) backWall(g, back, W, y, crown - y, -2.38); tile('arcade'); }
+    return true;
+  }
+  if (w === 1 && L < 1.5) {                                // half a corner: a strip of the same cut stone, in rows up a tall storey, over a stone core
+    box(g, STONE_MAT, 0, L, y, y + H, -0.6, -0.03);
+    const rows = Math.max(1, Math.round(H / yOf(4.2)));
+    for (let r = 0; r < rows; r++) if (!skinPanel(g, grounded && r === 0 ? 'quoin-g' : 'quoin', 0, L, y + H * r / rows, H / rows)) box(g, STONE_MAT, -0.25, L + 0.25, y, y + H, -0.03, 0.14);
+    box(g, STONE_MAT, -0.16, L + 0.16, y + H - 0.34, y + H - 0.1, -0.03, 0.16);
+    return true;
+  }
+  if (kind === 'gallery') { if (i === 0) backWall(g, backdrop('gallery-room', 0xd9903c)!, W, y, H, -GALLERY_DEEP); }   // what shows through the panes: the painted room, set back
+  else { box(g, STONE_MAT, 0, L, y, y + H, -0.9, -0.74); box(g, STONE_MAT, 0, L, y + H - 0.1, y + H, -0.74, -0.03); box(g, STONE_MAT, 0, L, y + H - 0.34, y + H - 0.1, -0.74, 0.16); }   // a slab is open behind and on top: stone close behind it, and a course over it that stands proud and covers the cut's top edge
+  if (i !== 0) return true;
+  const plain = (x0: number, x1: number, y0 = y, h = H, foot = grounded) => {   // plain wall: panels side by side, and in rows up a tall stretch
+    const s = x1 - x0; if (s < 0.05 || h < 0.05) return;
+    const n = Math.max(1, Math.round(s / 4)), rows = Math.max(1, Math.round(h / yOf(4.2))), narrow = s / n < 3 ? '2' : '';
+    for (let j = 0; j < n; j++) for (let r = 0; r < rows; r++) skinPanel(g, (foot && r === 0 ? 'plain-g' : 'plain') + narrow, x0 + s * j / n, s / n, y0 + h * r / rows, h / rows);
+  };
+  const fit = (name: string, many = false) => {            // an opening's panel centred in the bay (`many`: as many side by side as fill it), or false when the bay is too narrow for it
+    const pw = w0(name); if (!pw || W < pw * 0.7) return false;
+    const n = many ? Math.max(1, Math.round(W / pw)) : 1, mw = W <= n * pw * 1.15 ? W : pw * n, side = (W - mw) / 2, ph = ht > 5.6 ? yOf(4.2) : H;
+    plain(0, side, y, ph); plain(W - side, W, y, ph); plain(0, W, y + ph, H - ph, false);
+    for (let j = 0; j < n; j++) skinPanel(g, name, side + mw * j / n, mw / n, y, ph);
+    return true;
+  };
+  const blank = () => { plain(0, W); return true; };
+  if (kind === 'gallery') { tile('gallery'); return true; }
+  if (w === 1 || (k === 0 && ground === 'plain') || kind === 'blank' || ht < 2.4) return blank();
+  if (k === 0 && ground === 'door') return fit('door') || blank();
+  if (k === 0 && ground === 'gate') return fit('gate') || fit('door2') || blank();
+  if (kind === 'loft') return fit('loft') || fit('shutter') || blank();
+  if (kind === 'belfry') return fit('shutter') || blank();
+  return fit(grounded ? 'window' : 'window-u', true) || blank();
+}
+
 function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNullable<Inst['bay']>, kind: string, fl: number, top: number, k: number, hollow: boolean, open: boolean, clear: number | undefined, low: number): boolean {
+  if (SKIN && ART[`${SKIN}-plain`]) return skinStorey(g, L, [w, i, storeys, ground], kind, fl, top, k, hollow, open, clear, low);
   if (!carded() || (k === 0 && open)) return false;
   const cut = Math.max(low, clear ?? -Infinity);
   if (fl < cut - 0.1) {                                    // starts below the wall's foot or behind a lower part: only what shows above it
@@ -1187,7 +1264,8 @@ function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, doo
     }
   } else box(g, wallStone(), 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
   if (first === 0) box(g, wallStone(), 0, L, yOf(low) - 0.4, yOf(low), -0.6, 0);
-  if (first === 0 && low < 0.3 && clear == null && !hollow && bay && bay[3] !== 'door' && bay[3] !== 'gate') box(g, PLINTH_MAT, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.45), -0.6, 0.07);   // a plinth course under the cards               // made from the ground up: only the footing is grey
+  if (SKIN && first === 0) { /* a cut panel brings its own plinth */ }
+  else if (first === 0 && low < 0.3 && clear == null && !hollow && bay && bay[3] !== 'door' && bay[3] !== 'gate') box(g, PLINTH_MAT, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.45), -0.6, 0.07);   // a plinth course under the cards               // made from the ground up: only the footing is grey
   else if (clear == null && open == null && !hollow) box(g, kitStone(MAT.coping), 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);   // a plinth course
   h = full;
   if (first < 0) box(g, kitStone(MAT.coping), 0, L, yOf(h) - yOf(0.35), yOf(h), -0.6, 0.15);          // the cornice (a made bay brings its own)
@@ -1827,6 +1905,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
 /** The floors and pieces of a compiled scene, as one group. */
 export function buildKit(data: KitData): THREE.Group {
   PARTS = (data.floors as unknown as { id: string; h: number; mat: string; polys: number[][][][] }[]).filter(f => f.mat === 'roof');
+  SKIN = data.skin ?? '';
   const root = new THREE.Group();
   JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side' || it.open != null || it.base != null || hollowWall(it)) && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);   // (an open gate arch too)

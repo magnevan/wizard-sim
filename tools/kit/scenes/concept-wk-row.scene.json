@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "name": "concept-wk-row",
+  "G": 2,
+  "notes": "Four buildings laid by the building tool in panels cut from the generated workshops (docs/threads/modular-buildings.md).",
+  "skin": "wk",
+  "terraces": [
+    {"id": "t-ground", "glyph": "P", "name": "the paving", "h": 0, "mat": "cobble", "edge": "parapet"},
+    {"id": "b-a", "glyph": "a", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the cooper's house", "h": 7, "roof": "gable", "ridge": "x", "storeys": ["room", "room:3"], "gables": "timber", "chimneys": 1},
+    {"id": "b-b", "glyph": "b", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the cooper's wing", "h": 4, "roof": "gable", "ridge": "y", "pitch": 46, "storeys": ["room"], "gables": "timber"},
+    {"id": "b-c", "glyph": "c", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the tower store", "h": 13, "roof": "gable", "ridge": "y", "pitch": 50, "storeys": ["room", "room", "loft"], "gables": "timber", "crown": "bellcote"},
+    {"id": "b-d", "glyph": "d", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the long shed", "h": 4, "roof": "gable", "ridge": "x", "pitch": 44, "storeys": ["room"], "gables": "timber", "chimneys": 2},
+    {"id": "b-e", "glyph": "e", "kind": "building", "edge": "wall", "walk": false, "mat": "roof", "name": "the glazed hall", "h": 7, "roof": "hip", "storeys": ["arcade", "gallery:3"], "skylight": "s"}
+  ],
+  "corners": [
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPaaaaaaaaPPPPPPPPPPPddddddddddddddddPPPeeeeeeeeeeeePPP",
+    "PPPaaaaaaaaPPPcccccPPPddddddddddddddddPPPeeeeeeeeeeeePPP",
+    "PPPaaaaaaaaPPPcccccPPPddddddddddddddddPPPeeeeeeeeeeeePPP",
+    "PPPaaaaaaaaPPPcccccPPPddddddddddddddddPPPeeeeeeeeeeeePPP",
+    "PPPaaaaaaaaPPPcccccPPPddddddddddddddddPPPeeeeeeeeeeeePPP",
+    "PPPbbbbPPPPPPPcccccPPPPPPPPPPPPPPPPPPPPPPeeeeeeeeeeeePPP",
+    "PPPbbbbPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPeeeeeeeeeeeePPP",
+    "PPPbbbbPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPbbbbPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPbbbbPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  "objects": [
+    {"id": "d0", "kind": "edge", "at": [8.5, 8.5], "v": "door"},
+    {"id": "d1", "kind": "edge", "at": [4.5, 13.5], "v": "door"},
+    {"id": "d2", "kind": "edge", "at": [16.5, 9.5], "v": "door"},
+    {"id": "g0", "kind": "edge", "at": [24.5, 8.5], "v": "gate"},
+    {"id": "g1", "kind": "edge", "at": [25.5, 8.5], "v": "gate"},
+    {"id": "g2", "kind": "edge", "at": [26.5, 8.5], "v": "gate"},
+    {"id": "g3", "kind": "edge", "at": [27.5, 8.5], "v": "gate"},
+    {"id": "h0", "kind": "edge", "at": [31.5, 8.5], "v": "gate"},
+    {"id": "h1", "kind": "edge", "at": [32.5, 8.5], "v": "gate"},
+    {"id": "h2", "kind": "edge", "at": [33.5, 8.5], "v": "gate"},
+    {"id": "h3", "kind": "edge", "at": [34.5, 8.5], "v": "gate"},
+    {"id": "t0", "kind": "setpiece", "name": "a water tank", "piece": "setpiece.wk-tank", "at": [53.7, 7.5], "front": "S"},
+    {"id": "m0", "kind": "marker", "at": [28, 14]}
+  ]
+}

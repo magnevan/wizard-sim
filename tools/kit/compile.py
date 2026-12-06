@@ -1533,6 +1533,8 @@ def main():
     r = compile_layout(name)
     if r['errors']:
         print(f'{name}: {len(r["errors"])} problem(s):'); [print('  -', e) for e in r['errors']]; sys.exit(1)
+    skin = load_scene(name).get('skin')     # the set of cut pieces its buildings wear (kit-render.ts SKIN)
+    if skin: r['skin'] = skin
     import bake; r['bake'] = bake.bake(r)   # the floors' heights and the water's shore fields, so the game doesn't compute them at load
     json.dump(r, open(out, 'w', encoding='utf-8'), separators=(',', ':'))
     if len(sys.argv) <= 2:   # (the scene's own file: lay its road and paving stone by stone, when they changed)

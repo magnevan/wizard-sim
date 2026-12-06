@@ -114,6 +114,17 @@ try {
   ok(!!own && own[1][0] > 0.16, `dragging a point reshapes the moulding in the building's own copy (${own?.[1]})`);
   if (shot) { await page.screenshot({ path: resolve(shot) }); console.log(`shot -> ${resolve(shot)}`); }
   await page.click('#pf-x'); await settle();
+  // a style: the right wing's stonework under a name, worn by the hall too
+  page.once('dialog', (d) => void d.accept('wing stone'));
+  await page.select('#st-style', '+'); await settle();
+  const styled = await B('b.doc()');
+  ok(styled.styles?.['wing stone']?.courses?.length === 1 && styled.volumes.find((v) => v.id === 'v2').style === 'wing stone' && !styled.volumes.find((v) => v.id === 'v2').courses, 'Save as a new style moves the stonework into a named style');
+  await page.keyboard.down('Shift'); await page.click('#lists [data-id="v1"]'); await page.keyboard.up('Shift'); await settle();
+  await page.select('#st-style', 'wing stone'); await settle();
+  ok((await volume('v1')).style === 'wing stone', 'a second volume wears the style');
+  await page.click('[data-addc="cornice"]'); await settle();
+  ok((await B('b.doc().styles["wing stone"].courses.length')) === 2, 'a course added with both selected goes into the style once');
+  await page.click('#lists [data-id="v2"]'); await settle();
 
   await page.keyboard.press('b');
   await drag(await B('b.screen(-8, 10)'), await B('b.screen(-4, 13)'));

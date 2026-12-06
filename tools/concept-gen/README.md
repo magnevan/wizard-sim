@@ -225,6 +225,12 @@ Phase 3's first sheets (`prompts/2026-12-05-shield/`, kept in `docs/reference/sp
 - A surface can't be judged edge on: the first materials sheet copied the reference's wall, curving away from the camera, and the user couldn't judge it. `shield-looks-2.txt` gives a broadside reference (`shield/place` with `q=aim=0,-5`), spells out the composition (wall across the middle, wizard near, goblins seen through it), and passes the first sheet with "take its six ideas, NOT its layout". All six came out face on, larger than game scale.
 - The second batch (`shield-pass-1`, `shield-raise-1`, `shield-crest-1`) used a frame of the built pane as its only reference. Every panel kept the game's camera, wizard and goblins, so each sheet compared one thing at a time. A four-row storyboard (three beats per row) worked as well as a 2x3 grid. Three runs started together: one stopped without an image and gave one on a plain retry.
 
+### 2026-12-06, building mode icons
+
+Icons for the map editor's building mode (`prompts/2026-12-06-building-ui/`, cut with `tools/map-editor/cut_icons.py`; the keyed sheets are kept in `tools/map-editor/icon-sheets/`): two sheets of 12 icons (4 x 3 on flat magenta), with three existing editor icons (rect, brush, stair) as style references. Both were usable on the first try, and the two ran in parallel in a few minutes.
+
+- "Each shown as a short piece of sandstone wall seen from the front at a slight angle" kept the stonework icons (courses, piers) comparable to each other.
+
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.

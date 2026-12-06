@@ -1,6 +1,7 @@
 /**
  * The building files' side of the map editor's server (plugin.ts): /__map/building* over HTTP. A building is one file,
- * tools/kit/buildings/<name>.building.json, with its concept picture beside it (<name>.concept.jpg or .png). The page
+ * tools/kit/buildings/<name>.building.json, with its concept picture beside it (<name>.concept.jpg or .png); the
+ * mouldings all buildings share are in mouldings.json there. The page
  * saves the whole document as it changes; a change to the file from outside (an Edit) is pushed to the open pages as
  * building:update.
  */
@@ -22,6 +23,9 @@ export function buildingFiles(repoRoot: string, broadcast: (event: string, data:
     if (!existsSync(file(checked(n)))) throw new HttpError(404, `no building ${JSON.stringify(n)} in tools/kit/buildings (have: ${names().join(', ')})`);
     return JSON.parse(readFileSync(file(n), 'utf8')) as Building;
   };
+  /** the mouldings every building shares */
+  const shared = join(dir, 'mouldings.json');
+  const mouldings = (): Record<string, unknown> => (existsSync(shared) ? (JSON.parse(readFileSync(shared, 'utf8')).profiles ?? {}) : {});
   const image = (n: string) => Object.keys(IMG).map((x) => join(dir, `${n}.concept.${x}`)).find((f) => existsSync(f));
   /** what each file held when the server last wrote it, so the watcher tells an outside edit from the page's own save */
   const written = new Map<string, string>();
@@ -59,6 +63,17 @@ export function buildingFiles(repoRoot: string, broadcast: (event: string, data:
         read(name);
         writeFileSync(join(dir, `${name}.concept.${m[1] === 'jpeg' ? 'jpg' : m[1]}`), Buffer.from(m[2], 'base64'));
         json(res, { saved: true }); return true;
+      }
+      case 'GET building-mouldings': json(res, { profiles: mouldings() }); return true;
+      case 'POST building-mouldings': {
+        // one shared moulding saved (profile) or taken out (no profile)
+        const all = mouldings(), key = String(b.profile_name ?? '').trim();
+        if (!key) throw new HttpError(400, 'profile_name');
+        if (b.profile) all[key] = b.profile; else delete all[key];
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(shared, `${JSON.stringify({ profiles: all }, null, 1)}\n`);
+        broadcast('building:mouldings', { profiles: all });
+        json(res, { profiles: all }); return true;
       }
       default: return false;
     }

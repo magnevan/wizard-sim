@@ -3,7 +3,8 @@
  * on an empty floor, built from volumes (lab/building/model.ts). The document is a file the dev server holds
  * (map-editor/buildings.ts); every change is saved at once, and a change to the file from outside (Claude's Edit)
  * comes back as building:update. ?viewer=1 hides the panels, ?cam=concept|game|top or ?yaw=&pitch= sets the camera,
- * (with ?zoom= and ?at=x,y,h for a close-up), ?clay=0|1 and ?ao=0|1 the look (scripts/building-shot.mjs takes its pictures that way). Dev only.
+ * (with ?zoom= and ?at=x,y,h for a close-up), ?clay=0|1 and ?ao=0|1 the look, ?sel=<volume name> (and ?moulding=1)
+ * what is selected (scripts/building-shot.mjs takes its pictures that way). Dev only.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -13,7 +14,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
-import { newCourse, newPiers, PRESETS, profileNames, profileOf, type Course, type Piers } from '../building/trim';
+import { library, newCourse, newPiers, PRESETS, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -208,6 +209,8 @@ function step(from: string[], to: string[]) {
 async function open(n: string) {
   const r = await call(`building?name=${n}`);
   if (!r) return;
+  const shared = await call('building-mouldings');
+  if (shared) setLibrary(shared.profiles);
   name = n; doc = r.doc; hasConcept = r.concept; committed = JSON.stringify(doc); undo.length = redo.length = 0; sel = []; selVertex = null;
   history.replaceState(null, '', `?building=${n}${viewer ? '&viewer=1' : ''}`);
   ($('bc-img') as HTMLImageElement).src = hasConcept ? `/__map/building-image?name=${n}&t=${Date.now()}` : '';
@@ -220,6 +223,7 @@ hot.on('building:update', (d: { name: string; doc: Building }) => {
   sel = sel.filter((id) => vol(id));
   selVertex = null; rebuild(); renderUI(); toast('The building file changed: Ctrl+Z goes back');
 });
+hot.on('building:mouldings', (d: { profiles: Record<string, Profile> }) => { setLibrary(d.profiles); rebuild(); renderUI(); });
 
 // ---- cameras ----
 function bounds(): THREE.Box3 {
@@ -500,21 +504,26 @@ function toast(msg: string, bad = false) {
   const t = $('toast'); t.textContent = msg; t.style.background = bad ? 'var(--red)' : 'var(--slate)'; t.style.opacity = '1';
   clearTimeout(toastT); toastT = window.setTimeout(() => { t.style.opacity = '0'; }, bad ? 5000 : 2200);
 }
-const on = (b: boolean) => (b ? 'class="btn on"' : 'class="btn"');
+const ICON = import.meta.glob<string>('./icons/building/*.png', { eager: true, query: '?url', import: 'default' });
+/** A building-mode icon as an <img>, or the fallback where there is no picture of that name. */
+const ico = (n: string, size = 20, fallback = '') => { const u = ICON[`./icons/building/${n}.png`]; return u ? `<img class="ico" src="${u}" width="${size}" height="${size}" alt="">` : fallback; };
+const tog = (id: string, active: boolean, icon: string, label: string, tip: string) => `<button id="${id}" class="btn tog ${active ? 'on' : ''}" title="${tip}">${ico(icon, 22)}<span>${label}</span></button>`;
 function renderTop() {
   grid.visible = gridOn && !viewer;
   $('top').innerHTML = `<b>Building</b>
     <select id="b-name">${names.map((n) => `<option ${n === name ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-    <button id="b-new" title="A new, empty building">+ new</button>
+    <button id="b-new" title="A new, empty building">+ New</button>
     <span class="chip ${saveState === 'saved' ? 'ok' : 'warn'}">${saveState === 'saved' ? 'saved' : 'saving…'}</span>
     <span class="grow"></span>
-    <button id="b-clay" ${on(clay)} title="One plain grey for everything: judge the shape, not the colour (Y)">Clay</button>
-    <button id="b-ao" ${on(ao)} title="Shade in corners and under overhangs (O)">Shade</button>
-    <button id="b-grid" ${on(gridOn)} title="The grid: one cell is ${doc.cell} m (L)">Grid</button>
-    <button id="b-fig" ${on(figure.visible)} title="A wizard, 1.74 m, at the cursor (W)">Wizard</button>
-    <button id="b-concept" ${on(conceptMode !== 'off')} title="The concept picture: beside the view, over it, hidden (K)">Concept${conceptMode === 'over' ? ': over' : ''}</button>
-    <span class="seg"><button data-v="concept" title="The concept picture's camera (H)">Concept cam</button><button data-v="game" title="The game's camera (G)">Game</button><button data-v="top" title="Straight down (T)">Top</button><button data-v="front" title="Low, from the front (F)">Front</button></span>
-    <a class="btn" href="?scene=patch-b" title="Back to the maps">Maps</a><button id="b-keys">?</button>`;
+    <span class="cap">Show</span>
+    ${tog('b-clay', clay, 'clay', 'Clay', 'One plain grey for everything: judge the shape, not the colour (Y)')}
+    ${tog('b-ao', ao, 'shade', 'Shade', 'Shade in corners and under overhangs (O)')}
+    ${tog('b-grid', gridOn, 'grid', 'Grid', `The grid: one cell is ${doc.cell} m (L)`)}
+    ${tog('b-fig', figure.visible, 'wizard', 'Wizard', 'A wizard, 1.74 m, at the cursor (W)')}
+    ${tog('b-concept', conceptMode !== 'off', 'concept', `Concept${conceptMode === 'over' ? ': over' : ''}`, 'The concept picture: beside the view, over it, hidden (K)')}
+    <span class="cap">Camera</span>
+    <span class="seg"><button data-v="concept" title="The concept picture's camera (H)">Concept</button><button data-v="game" title="The game's camera (G)">Game</button><button data-v="top" title="Straight down (T)">Top</button><button data-v="front" title="Low, from the front (F)">Front</button></span>
+    <a class="btn" href="?scene=patch-b" title="Back to the maps">Maps</a><button id="b-keys" title="Keys">?</button>`;
   $('b-name').onchange = (e) => void open((e.target as HTMLSelectElement).value);
   $('b-new').onclick = async () => {
     const n = prompt('Name (lower-case letters, digits, dashes):')?.trim(); if (!n) return;
@@ -528,9 +537,9 @@ function renderTop() {
   $('b-keys').onclick = () => { $('keys').style.display = $('keys').style.display === 'block' ? 'none' : 'block'; };
   $('top').querySelectorAll<HTMLElement>('[data-v]').forEach((b) => { b.onclick = () => { if (b.dataset.v === 'game') setFov(28); view(b.dataset.v!); }; });
 }
-const TOOLS: [Tool, string, string, string][] = [['select', 'V', '➤', 'Select: click a volume (Shift+click for several), drag it, its walls, its corners and its top'], ['box', 'B', '▭', 'Box: drag a rectangle on the floor'], ['poly', 'P', '⬠', 'Outline: click corner by corner; click the first again (or Enter) to close']];
+const TOOLS: [Tool, string, string, string, string][] = [['select', 'V', '➤', 'select', 'Select: click a volume (Shift+click for several), drag it, its walls, its corners and its top'], ['box', 'B', '▭', 'box', 'Box: drag a rectangle on the floor'], ['poly', 'P', '⬠', 'outline', 'Outline: click corner by corner; click the first again (or Enter) to close']];
 function renderTools() {
-  $('tools').innerHTML = TOOLS.map(([t, k, g, tip]) => `<button data-t="${t}" class="${t === tool ? 'on' : ''}" title="${tip}"><span>${g}</span><kbd>${k}</kbd></button>`).join('');
+  $('tools').innerHTML = TOOLS.map(([t, k, g, icon, tip]) => `<button data-t="${t}" class="${t === tool ? 'on' : ''}" title="${tip}">${ico(icon, 36, `<span>${g}</span>`)}<kbd>${k}</kbd></button>`).join('');
   $('tools').querySelectorAll<HTMLElement>('button').forEach((b) => { b.onclick = () => setTool(b.dataset.t as Tool); });
 }
 function renderHelp() {
@@ -538,17 +547,20 @@ function renderHelp() {
     : tool === 'poly' ? 'Click each corner; click the first corner again or press Enter to close. Esc cancels. Keep it convex (no inward bends).'
     : 'Click a volume (Shift+click for several). Drag to move · green blocks: push or pull a wall · orange dots: corners · pale dots: add a corner · blue dot: height. Right-drag orbits. ? for keys.';
 }
-const num = (label: string, k: string, val: number, stepBy: number, unit = 'm', tip = '') => `<div class="row" title="${tip}"><label>${label}</label><input type="number" data-k="${k}" value="${+val.toFixed(2)}" step="${stepBy}" style="width:70px"> <span class="meta">${unit}</span></div>`;
+/** One labelled field: the label above, the control below, an optional unit inside the box's right end. */
+const fld = (label: string, inner: string, unit = '', tip = '') => `<label class="f" title="${tip}"><span>${label}</span><span class="in">${inner}${unit ? `<i>${unit}</i>` : ''}</span></label>`;
+const num = (label: string, k: string, val: number, stepBy: number, unit = 'm', tip = '') => fld(label, `<input type="number" data-k="${k}" value="${+val.toFixed(2)}" step="${stepBy}">`, unit, tip);
 function renderInspect() {
   const v = one(), box = $('inspect');
   if (sel.length > 1) {
     const g = wholeGroup(), anyGroup = picked().some((p) => p.group);
     box.innerHTML = `<h3>${g ? 'Group' : `${sel.length} volumes`}</h3>
-      ${g ? `<div class="row"><label>Name</label><input id="g-name" value="${esc(g)}"></div>` : ''}
+      ${g ? `<div class="head">${ico('group', 28)}<input class="title" id="g-name" value="${esc(g)}" title="The group's name"></div>` : ''}
       <p class="meta">${picked().map((p) => esc(p.name)).join(', ')}</p>
       <p class="meta">${g ? 'A click on any of them selects the group. Alt+click (or double-click) reaches one volume, to change its shape.' : 'Drag any of them to move them together; the arrows nudge them. Shift+click adds or takes one out.'}</p>
-      <div class="row">${g ? '' : '<button class="btn" id="g-make" title="Ctrl+G">Group</button>'}${anyGroup ? '<button class="btn" id="g-break" title="Ctrl+Shift+G">Ungroup</button>' : ''}<button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><button class="btn danger" id="v-del">Delete</button></div>`;
-    box.insertAdjacentHTML('beforeend', stoneHTML(null)); wireStone(picked());
+      ${stoneHTML(picked())}
+      <div class="foot">${g ? '' : '<button class="btn" id="g-make" title="Ctrl+G">Group</button>'}${anyGroup ? '<button class="btn" id="g-break" title="Ctrl+Shift+G">Ungroup</button>' : ''}<button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">Delete</button></div>`;
+    wireStone(picked());
     $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
     if ($('g-make')) $('g-make').onclick = group;
     if ($('g-break')) $('g-break').onclick = ungroup;
@@ -562,12 +574,14 @@ function renderInspect() {
     return;
   }
   if (!v) {
-    box.innerHTML = `<h3>${esc(name)}</h3>
-      <div class="row"><textarea id="b-notes" placeholder="Notes" style="width:100%;height:54px;font:inherit;border:1px solid var(--line);border-radius:6px;padding:5px;box-sizing:border-box">${esc(doc.notes)}</textarea></div>
-      <div class="row"><label>Lens</label><input type="range" id="b-fov" min="6" max="50" step="1" value="${cam.fov}" style="width:120px"> <span class="meta" id="b-fovn">${cam.fov}°</span></div>
-      <div class="row"><button class="btn" id="b-keep" title="Line the view up with the concept picture (Concept: over helps), then keep it">Keep this view as the concept camera</button></div>
-      <div class="row"><label>Concept</label><button class="btn" id="b-pic">${hasConcept ? 'Replace the picture' : 'Add a picture'}</button><input type="file" id="b-file" accept="image/*" hidden></div>
-      <p class="meta">One cell is ${doc.cell} m. Volumes overlap freely; nothing is cut.</p>`;
+    box.innerHTML = `<h3>Building</h3>
+      <div class="head"><span class="title" style="padding:3px 0">${esc(name)}</span></div>
+      <textarea id="b-notes" placeholder="Notes">${esc(doc.notes)}</textarea>
+      <div class="sec"><h4>Concept picture</h4>
+        <div class="row"><label>Lens</label><input type="range" id="b-fov" min="6" max="50" step="1" value="${cam.fov}" style="flex:1;width:auto"> <span class="meta" id="b-fovn">${cam.fov}°</span></div>
+        <div class="row"><button class="btn" id="b-keep" title="Line the view up with the concept picture (Concept: over helps), then keep it">Keep this view as its camera</button><button class="btn" id="b-pic">${hasConcept ? 'Replace picture' : 'Add a picture'}</button><input type="file" id="b-file" accept="image/*" hidden></div>
+      </div>
+      <p class="meta">One cell is ${doc.cell} m. Volumes overlap freely; nothing is cut. Select a volume to shape it and dress it in stonework.</p>`;
     $('b-notes').onchange = (e) => { doc.notes = (e.target as HTMLTextAreaElement).value; commit(); };
     $('b-fov').oninput = (e) => { setFov(Number((e.target as HTMLInputElement).value)); $('b-fovn').textContent = `${cam.fov}°`; };
     $('b-keep').onclick = keepConceptCamera;
@@ -584,20 +598,24 @@ function renderInspect() {
   const w = (Math.max(...xs) - Math.min(...xs)) * doc.cell, d = (Math.max(...ys) - Math.min(...ys)) * doc.cell;
   const kinds: RoofKind[] = ['flat', 'gable', 'hip', 'shed'];
   box.innerHTML = `<h3>Volume</h3>
-    <div class="row"><label>Name</label><input data-k="name" value="${esc(v.name)}"></div>
-    ${v.group ? `<div class="row"><label>Group</label><button class="btn" id="v-group" title="Select the whole group">${esc(v.group)}</button></div>` : ''}
-    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m, ${v.poly.length} corners, walls ${(v.top - v.base).toFixed(2)} m, peak at ${ridge(v, doc.cell).toFixed(2)} m${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
-    ${num('Base', 'base', v.base, 0.25, 'm', 'Where the walls start: above 0 it floats, as a pediment on columns does')}
-    ${num('Top', 'top', v.top, 0.25, 'm', 'Where the walls end and the roof starts')}
-    <div class="row"><label>Roof</label><span class="seg">${kinds.map((k) => `<button data-roof="${k}" class="${k === r.kind ? 'on' : ''}">${k}</button>`).join('')}</span></div>
-    ${r.kind === 'gable' ? `<div class="row"><label>Ridge</label><span class="seg"><button data-axis="x" class="${r.axis !== 'y' ? 'on' : ''}">east–west</button><button data-axis="y" class="${r.axis === 'y' ? 'on' : ''}">north–south</button></span></div>` : ''}
-    ${r.kind === 'shed' ? `<div class="row"><label>Low side</label><button class="btn" id="v-edge">next edge (${((r.edge ?? 0) % v.poly.length) + 1} of ${v.poly.length})</button></div>` : ''}
-    ${r.kind !== 'flat' ? num('Pitch', 'roof.pitch', r.pitch, 1, '°') : ''}
-    ${num('Eave', 'roof.eave', r.eave, 0.05, 'm', 'How far the roof reaches past the wall at its low edges')}
-    ${r.kind === 'gable' || r.kind === 'shed' ? num('Verge', 'roof.verge', r.verge, 0.05, 'm', 'How far it reaches past a gable wall') : ''}
-    ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}
-    <div class="row" style="margin-top:8px"><button class="btn" id="v-cut" title="Cut ${selVertex != null ? 'this corner' : 'every corner'} back at 45°">Cut ${selVertex != null ? 'this corner' : 'corners'}</button><input type="number" id="v-cutn" value="1" min="0.5" step="0.5" style="width:52px"> <span class="meta">cells</span></div>
-    <div class="row"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><button class="btn danger" id="v-del">${selVertex != null && v.poly.length > 3 ? 'Remove corner' : 'Delete'}</button></div>`;
+    <div class="head">${ico(`roof-${r.kind}`, 28)}<input class="title" data-k="name" value="${esc(v.name)}" title="The volume's name"></div>
+    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
+    <div class="sec"><h4>Walls</h4>
+      <div class="fields">${num('Base', 'base', v.base, 0.25, 'm', 'Where the walls start: above 0 it floats, as a pediment on columns does')}${num('Top', 'top', v.top, 0.25, 'm', 'Where the walls end and the roof starts')}
+      ${fld('Cut back', '<input type="number" id="v-cutn" value="1" min="0.5" step="0.5">', 'cells', 'How far a cut corner is taken back along each wall')}</div>
+      <div class="row"><button class="btn" id="v-cut" title="Cut ${selVertex != null ? 'this corner' : 'every corner'} back at 45°">Cut ${selVertex != null ? 'this corner' : 'all corners'} at 45°</button></div>
+    </div>
+    <div class="sec"><h4>Roof</h4>
+      <div class="tiles four">${kinds.map((k) => `<button data-roof="${k}" class="${k === r.kind ? 'on' : ''}">${ico(`roof-${k}`, 30)}<span>${k}</span></button>`).join('')}</div>
+      ${r.kind === 'gable' ? `<div class="row"><label>Ridge</label><span class="seg"><button data-axis="x" class="${r.axis !== 'y' ? 'on' : ''}">east–west</button><button data-axis="y" class="${r.axis === 'y' ? 'on' : ''}">north–south</button></span></div>` : ''}
+      ${r.kind === 'shed' ? `<div class="row"><label>Low side</label><button class="btn" id="v-edge">next wall (${((r.edge ?? 0) % v.poly.length) + 1} of ${v.poly.length})</button></div>` : ''}
+      <div class="fields">${r.kind !== 'flat' ? num('Pitch', 'roof.pitch', r.pitch, 1, '°') : ''}
+      ${num('Eave', 'roof.eave', r.eave, 0.05, 'm', 'How far the roof reaches past the wall at its low edges')}
+      ${r.kind === 'gable' || r.kind === 'shed' ? num('Verge', 'roof.verge', r.verge, 0.05, 'm', 'How far it reaches past a gable wall') : ''}
+      ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}</div>
+    </div>
+    ${stoneHTML([v])}
+    <div class="foot"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">${selVertex != null && v.poly.length > 3 ? 'Remove corner' : 'Delete'}</button></div>`;
   box.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((i) => {
     i.onchange = () => {
       const k = i.dataset.k!;
@@ -617,38 +635,84 @@ function renderInspect() {
     selVertex = null; commit();
   };
   $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
-  if ($('v-group')) $('v-group').onclick = () => { sel = withGroup(v.id); selVertex = null; rebuildOverlay(); renderUI(); };
-  box.insertAdjacentHTML('beforeend', stoneHTML(v)); wireStone([v]);
+  if ($('v-group')) $('v-group').onclick = (e) => { e.preventDefault(); sel = withGroup(v.id); selVertex = null; rebuildOverlay(); renderUI(); };
+  wireStone([v]);
 }
+
 // ---- stonework: courses (a moulding swept round the walls) and piers (pilasters, buttresses) ----
-let stoneClip: { courses: Course[]; piers: Piers[] } | null = null;
-const STONE_ADD = `<div class="row"><span class="meta">Add</span>${[['plinth', 'Plinth'], ['band', 'Band'], ['sill', 'Sill'], ['cornice', 'Cornice']].map(([k, l]) => `<button class="btn" data-addc="${k}">${l}</button>`).join('')}</div>
-  <div class="row"><span class="meta">Add</span><button class="btn" data-addp="pilaster">Pilasters</button><button class="btn" data-addp="buttress">Buttresses</button></div>`;
+const COURSES: [string, string][] = [['plinth', 'Plinth'], ['band', 'Band'], ['sill', 'Sill'], ['cornice', 'Cornice']];
 const opt = (v: string, cur: string, label = v) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
-const n = (f: string, val: number, stepBy: number, tip: string, w = 50) => `<input type="number" data-f="${f}" value="${+val.toFixed(3)}" step="${stepBy}" title="${tip}" style="width:${w}px">`;
-function stoneHTML(v: Volume | null): string {
-  const courses = v?.courses ?? [], piers = v?.piers ?? [];
-  return `<h3 style="margin-top:14px">Stonework</h3>
-    ${courses.map((c) => `<div class="stone" data-c="${c.id}">
-      <div class="row"><input data-f="name" value="${esc(c.name)}" style="width:84px;flex:1"><select data-f="profile" title="The moulding's shape">${profileNames(doc).map((p) => opt(p, c.profile)).join('')}</select><button class="btn" data-act="edit" title="Edit this moulding's shape">✎</button><button class="btn" data-act="del" title="Remove">✕</button></div>
-      <div class="row"><select data-f="from">${opt('base', c.from, 'up from base')}${opt('top', c.from, 'down from top')}</select>${n('at', c.at, 0.05, 'How far, in metres')}<span class="meta">m, size</span>${n('scale', c.scale, 0.1, 'Size: 1 is the moulding as drawn', 44)}<label title="Follow the pilasters and buttresses out and back, or run straight behind them"><input type="checkbox" data-f="wrap" ${c.wrap ? 'checked' : ''}> wraps</label></div></div>`).join('')}
-    ${piers.map((p) => `<div class="stone" data-p="${p.id}">
-      <div class="row"><input data-f="name" value="${esc(p.name)}" style="width:60px;flex:1"><select data-f="kind">${opt('pilaster', p.kind)}${opt('buttress', p.kind)}</select><select data-f="place" title="Where on each wall">${opt('corners', p.place)}${opt('spaced', p.place)}${opt('both', p.place)}</select><button class="btn" data-act="del" title="Remove">✕</button></div>
-      <div class="row"><span class="meta">wide</span>${n('width', p.width, 0.05, 'Width along the wall, metres')}<span class="meta">out</span>${n('depth', p.depth, 0.02, 'How far it stands out from the wall, metres')}<span class="meta">every</span>${n('spacing', p.spacing, 0.1, 'Spaced: about one every this many metres')}</div>
-      <div class="row"><span class="meta">from</span>${n('from', p.from, 0.1, 'Starts this far above the base, metres')}<span class="meta">m up, to</span>${n('to', p.to, 0.1, 'Ends this far below the wall top, metres')}<span class="meta">m under the top</span></div></div>`).join('')}
-    ${STONE_ADD}
-    <div class="row">${v ? '<button class="btn" id="st-copy" title="Take this volume\'s stonework, to paste on others">Copy stonework</button>' : ''}${stoneClip ? '<button class="btn" id="st-paste" title="Replace the stonework here with the copied one">Paste stonework</button>' : ''}</div>`;
+const sn = (label: string, f: string, val: number, stepBy: number, unit: string, tip: string) => fld(label, `<input type="number" data-f="${f}" value="${+val.toFixed(3)}" step="${stepBy}">`, unit, tip);
+/** A moulding's cross-section as a small picture: the wall at the left, the shape standing out to the right. */
+function thumb(profile: string, size = 30): string {
+  // each way to its own scale, but never stretched past about 2:1, so a tall plinth still reads as tall
+  const pts = profileOf(doc, profile).pts, out = Math.max(0.05, ...pts.map((p) => p[0])), up = Math.max(0.05, ...pts.map((p) => p[1])), ex = Math.max(out, up / 2.2), ey = Math.max(up, out / 2.2);
+  return `<svg class="thumb" width="${size}" height="${size}" viewBox="0 0 1 1"><rect width="0.14" height="1" fill="#d6cbb9"/><polygon points="${pts.map((p) => `${0.14 + (p[0] / ex) * 0.76},${0.92 - (p[1] / ey) * 0.84}`).join(' ')}" fill="#c9b99a" stroke="#4a5a7a" stroke-width="0.045" stroke-linejoin="round"/></svg>`;
 }
-/** The stonework panel's controls, acting on these volumes (the add buttons and paste on all of them). */
+/** Where these volumes' stonework is kept: each one's style, or the volume itself; each place once. */
+const stoneHomes = (vs: Volume[]): Stone[] => [...new Set(vs.map((v) => stoneOf(v, doc)))];
+const wearers = (style: string) => doc.volumes.filter((v) => v.style === style);
+const copyStone = (s: Stone): Stone => JSON.parse(JSON.stringify({ courses: s.courses ?? [], piers: s.piers ?? [] }));
+function stoneHTML(vs: Volume[]): string {
+  const homes = stoneHomes(vs), home = homes.length === 1 ? homes[0] : null, styles = Object.keys(doc.styles ?? {});
+  const worn = vs.every((v) => v.style === vs[0].style) ? (vs[0].style ?? '') : null;
+  const courses = home?.courses ?? [], piers = home?.piers ?? [];
+  const shared = worn ? wearers(worn).length : 0;
+  return `<div class="sec"><h4>Stonework</h4>
+    <div class="row"><label title="A style is a set of stonework with a name. Every volume wearing it changes together.">Style</label><select id="st-style" style="flex:1;width:auto">
+      ${worn == null ? '<option selected disabled>(they differ)</option>' : ''}${opt('', worn ?? '-', vs.length > 1 ? 'Each its own' : 'Its own')}${styles.map((s) => opt(s, worn ?? '-')).join('')}<option value="+">Save as a new style…</option></select>
+      ${worn ? '<button class="btn icon" id="st-rename" title="Rename this style">✎</button>' : ''}</div>
+    ${worn ? `<p class="note">${ico('style', 18)}<span>${shared === 1 ? 'Only this volume wears' : `${shared} volumes wear`} “${esc(worn)}”. A change here changes ${shared === 1 ? 'the style' : 'them all'}.</span></p>` : ''}
+    ${home ? '' : '<p class="meta">These volumes keep different stonework. Add to all of them below, or give them one style above.</p>'}
+    ${courses.map((c) => `<div class="stone" data-c="${c.id}">
+      <div class="hd"><button class="btn icon" data-act="edit" title="Shape this moulding">${thumb(c.profile)}</button><input data-f="name" value="${esc(c.name)}" title="This course's name"><button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      <div class="fields">${fld('Moulding', `<select data-f="profile">${profileNames(doc).map((p) => opt(p, c.profile)).join('')}</select>`, '', 'The shape that runs round the walls')}
+        ${fld('Measured', `<select data-f="from">${opt('base', c.from, 'up from base')}${opt('top', c.from, 'down from top')}</select>`)}
+        ${sn('Height', 'at', c.at, 0.05, 'm', 'How far from the base (or below the wall top) it sits')}${sn('Size', 'scale', c.scale, 0.1, '×', '1 is the moulding as drawn')}</div>
+      <label class="chk" title="Follow the pilasters and buttresses out and back, or run straight behind them"><input type="checkbox" data-f="wrap" ${c.wrap ? 'checked' : ''}> Wraps round pilasters and buttresses</label></div>`).join('')}
+    ${piers.map((p) => `<div class="stone" data-p="${p.id}">
+      <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name"><button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      <div class="fields">${fld('Kind', `<select data-f="kind">${opt('pilaster', p.kind)}${opt('buttress', p.kind)}</select>`)}
+        ${fld('Where', `<select data-f="place">${opt('corners', p.place)}${opt('spaced', p.place, 'along walls')}${opt('both', p.place)}</select>`, '', 'Where on each wall they stand')}
+        ${sn('Width', 'width', p.width, 0.05, 'm', 'Along the wall')}${sn('Stands out', 'depth', p.depth, 0.02, 'm', 'How far it stands out from the wall')}
+        ${p.place === 'corners' ? '' : sn('Spacing', 'spacing', p.spacing, 0.1, 'm', 'About one every this many metres')}
+        ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}${sn('Stops', 'to', p.to, 0.1, 'm', 'This far below the wall top')}</div></div>`).join('')}
+    <div class="cap2">Add a course</div>
+    <div class="tiles four">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>
+    <div class="cap2">Add piers</div>
+    <div class="tiles two"><button data-addp="pilaster" title="Flat pillars standing a little out of the wall">${ico('pilaster', 30)}<span>Pilasters</span></button><button data-addp="buttress" title="Deep stepped supports">${ico('buttress', 30)}<span>Buttresses</span></button></div>
+  </div>`;
+}
+/** The stonework panel's controls, acting on these volumes: the add buttons on each one's stonework, the rest on the one set they share. */
 function wireStone(vs: Volume[]) {
-  const box = $('inspect'), v = vs.length === 1 ? vs[0] : null;
-  box.querySelectorAll<HTMLElement>('[data-addc]').forEach((b) => { b.onclick = () => { for (const o of vs) (o.courses ??= []).push(newCourse(o, b.dataset.addc!)); commit(); }; });
-  box.querySelectorAll<HTMLElement>('[data-addp]').forEach((b) => { b.onclick = () => { for (const o of vs) (o.piers ??= []).push(newPiers(o, b.dataset.addp as Piers['kind'])); commit(); }; });
-  if ($('st-copy') && v) $('st-copy').onclick = () => { stoneClip = JSON.parse(JSON.stringify({ courses: v.courses ?? [], piers: v.piers ?? [] })); toast('Copied: select other volumes and paste'); renderInspect(); };
-  if ($('st-paste')) $('st-paste').onclick = () => { for (const o of vs) Object.assign(o, JSON.parse(JSON.stringify(stoneClip))); commit(); };
-  if (!v) return;
+  const box = $('inspect'), homes = stoneHomes(vs), home = homes.length === 1 ? homes[0] : null;
+  box.querySelectorAll<HTMLElement>('[data-addc]').forEach((b) => { b.onclick = () => { for (const o of homes) (o.courses ??= []).push(newCourse(o, b.dataset.addc!)); commit(); }; });
+  box.querySelectorAll<HTMLElement>('[data-addp]').forEach((b) => { b.onclick = () => { for (const o of homes) (o.piers ??= []).push(newPiers(o, b.dataset.addp as Piers['kind'])); commit(); }; });
+  const pick = $<HTMLSelectElement>('st-style');
+  pick.onchange = () => {
+    const to = pick.value;
+    if (to === '+') {
+      const n = prompt('A name for the style (other volumes can then wear it):', vs[0].style ? `${vs[0].style} 2` : vs[0].name)?.trim();
+      if (!n) { renderInspect(); return; }
+      if (doc.styles?.[n]) { toast(`There is already a style called ${n}`, true); renderInspect(); return; }
+      (doc.styles ??= {})[n] = copyStone(stoneOf(vs[0], doc));
+      for (const o of vs) { o.style = n; delete o.courses; delete o.piers; }
+    } else if (to) for (const o of vs) { o.style = to; delete o.courses; delete o.piers; }
+    // back to its own: each keeps a copy of what it wore
+    else for (const o of vs) { if (!o.style) continue; Object.assign(o, copyStone(stoneOf(o, doc))); delete o.style; }
+    commit();
+  };
+  if ($('st-rename')) $('st-rename').onclick = () => {
+    const old = vs[0].style!, n = prompt('Rename the style:', old)?.trim();
+    if (!n || n === old) return;
+    if (doc.styles?.[n]) { toast(`There is already a style called ${n}`, true); return; }
+    doc.styles![n] = doc.styles![old]; delete doc.styles![old];
+    for (const o of wearers(old)) o.style = n;
+    commit();
+  };
+  if (!home) return;
   box.querySelectorAll<HTMLElement>('.stone').forEach((row) => {
-    const list = (row.dataset.c ? v.courses : v.piers) as { id: string }[], item = list.find((x) => x.id === (row.dataset.c ?? row.dataset.p)) as unknown as Record<string, unknown>;
+    const list = ((row.dataset.c ? home.courses : home.piers) ?? []) as { id: string }[], item = list.find((x) => x.id === (row.dataset.c ?? row.dataset.p)) as unknown as Record<string, unknown>;
     if (!item) return;
     row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-f]').forEach((i) => {
       i.onchange = () => {
@@ -672,28 +736,38 @@ function wireStone(vs: Volume[]) {
 const profBox = document.createElement('div');
 profBox.id = 'profed'; profBox.className = 'panel'; document.body.append(profBox);
 let prof: { name: string; course: Course | null; extent: number; drag: number | null } | null = null;
-const PW = 280, PAD = 26;
+const PW = 300, PAD = 28;
+const extentOf = (pts: Pt[]) => Math.max(0.5, ...pts.map((p) => p[0] * 1.35), ...pts.map((p) => p[1] * 1.15));
 function openProfile(c: Course) {
-  const pts = profileOf(doc, c.profile).pts;
-  prof = { name: c.profile, course: c, extent: Math.max(0.5, ...pts.map((p) => p[0] * 1.35), ...pts.map((p) => p[1] * 1.15)), drag: null };
+  prof = { name: c.profile, course: c, extent: extentOf(profileOf(doc, c.profile).pts), drag: null };
   renderProfile();
 }
+const cm = (m: number) => `${Math.round(m * 100)} cm`;
 function renderProfile() {
   if (!prof) { profBox.style.display = 'none'; return; }
   const pts = profileOf(doc, prof.name).pts, k = (PW - 2 * PAD) / prof.extent, X = (o: number) => PAD + o * k, Y = (u: number) => PW - PAD - u * k;
   const lines: string[] = [];
   for (let g = 0; g <= prof.extent + 1e-6; g += 0.1) lines.push(`<line x1="${X(g)}" y1="${Y(0)}" x2="${X(g)}" y2="${Y(prof.extent)}"/><line x1="${X(0)}" y1="${Y(g)}" x2="${X(prof.extent)}" y2="${Y(g)}"/>`);
+  const mine = !!doc.profiles?.[prof.name], base = !!(library()[prof.name] ?? PRESETS[prof.name]);
+  const origin = mine ? (base ? ['warn', 'changed in this building'] : ['', 'this building only']) : library()[prof.name] ? ['ok', 'shared library'] : ['', 'built in'];
+  const users = doc.volumes.reduce((s, v) => s + (stoneOf(v, doc).courses ?? []).filter((c) => c.profile === prof!.name).length, 0);
+  const d = prof.drag != null ? pts[prof.drag] : null;
   profBox.style.display = 'block';
-  profBox.innerHTML = `<div class="row" style="margin:0 0 6px"><b>Moulding: ${esc(prof.name)}</b><span style="flex:1"></span><button class="btn" id="pf-x">✕</button></div>
-    <svg id="pf-svg" width="${PW}" height="${PW}" style="background:#fffaf2;border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:crosshair">
-      <g stroke="#e4dccd" stroke-width="1">${lines.join('')}</g>
-      <rect x="0" y="0" width="${X(0)}" height="${PW}" fill="#d6cbb9"/><text x="4" y="14" font-size="10" fill="#7a6f62">wall</text>
+  profBox.innerHTML = `<div class="hd">${ico('shape', 24)}<b>${esc(prof.name)}</b><span class="chip ${origin[0]}">${origin[1]}</span><span style="flex:1"></span><button class="btn icon quiet" id="pf-x" title="Close">✕</button></div>
+    <div class="strip">${profileNames(doc).map((p) => `<button data-pick="${esc(p)}" class="${p === prof!.name ? 'on' : ''}" title="${esc(p)}">${thumb(p, 34)}<span>${esc(p)}</span></button>`).join('')}</div>
+    <svg id="pf-svg" width="${PW}" height="${PW}">
+      <g stroke="#e9e1d4" stroke-width="1">${lines.join('')}</g>
+      <rect x="0" y="0" width="${X(0)}" height="${PW}" fill="#d6cbb9"/><text x="14" y="${PW / 2}" font-size="10" fill="#7a6f62" text-anchor="middle" transform="rotate(-90 14 ${PW / 2})">WALL</text>
       <polygon points="${pts.map((p) => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="#c9b99a" stroke="#4a5a7a" stroke-width="2" stroke-linejoin="round"/>
       ${pts.map((p, i) => `<circle data-i="${i}" cx="${X(p[0])}" cy="${Y(p[1])}" r="6" fill="${prof!.drag === i ? '#fff' : '#ff8a3d'}" stroke="#4a5a7a" stroke-width="1.5" style="cursor:grab"/>`).join('')}
+      ${d ? `<text x="${Math.min(PW - 70, X(d[0]) + 10)}" y="${Math.max(12, Y(d[1]) - 10)}" font-size="11" font-weight="600" fill="#2f2a25">${cm(d[0])} out, ${cm(d[1])} up</text>` : ''}
     </svg>
-    <p class="meta" style="margin:6px 0">The grid is 10 cm. Drag a point (it snaps to 1 cm) · double-click the outline to add one · right-click a point to remove it. Every course using “${esc(prof.name)}” changes.</p>
-    <div class="row"><button class="btn" id="pf-new" title="A copy under a new name, used by this course only">New from this</button>${doc.profiles?.[prof.name] && PRESETS[prof.name] ? '<button class="btn" id="pf-reset" title="Back to the built-in shape">Reset</button>' : ''}</div>`;
-  const svg = profBox.querySelector('svg')!;
+    <div class="dims"><span>Stands out <b>${cm(Math.max(...pts.map((p) => p[0])))}</b></span><span>Tall <b>${cm(Math.max(...pts.map((p) => p[1])))}</b></span><span>Used by <b>${users}</b> course${users === 1 ? '' : 's'} here</span></div>
+    <p class="meta">10 cm grid. Drag a point · double-click the outline to add one · right-click a point to remove it.</p>
+    <div class="foot"><button class="btn" id="pf-new" title="A copy under a new name, used by this course only">Duplicate…</button>
+      ${mine || !base ? `<button class="btn" id="pf-lib" title="Keep this shape in the library every building shares, under this name">${ico('style', 16)} Save to library</button>` : ''}
+      ${mine && base ? '<button class="btn" id="pf-reset" title="Drop this building\'s changes and follow the shared shape again">Reset</button>' : ''}</div>`;
+  const svg = profBox.querySelector<SVGSVGElement>('#pf-svg')!;
   const here = (e: MouseEvent): Pt => { const r = svg.getBoundingClientRect(); return [Math.max(0, Math.round(((e.clientX - r.left - PAD) / k) * 100) / 100), Math.max(0, Math.round(((PW - PAD - (e.clientY - r.top)) / k) * 100) / 100)]; };
   /** The building's own copy of the profile, made the first time it is changed. */
   const own = () => ((doc.profiles ??= {})[prof!.name] ??= { pts: pts.map((p): Pt => [p[0], p[1]]) }).pts;
@@ -716,24 +790,42 @@ function renderProfile() {
     let best = 0, bd = Infinity;
     for (let i = 0; i + 1 < o.length; i++) {
       const a = o[i], b = o[i + 1], l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l2));
-      const d = Math.hypot(p[0] - a[0] - (b[0] - a[0]) * t, p[1] - a[1] - (b[1] - a[1]) * t);
-      if (d < bd) { bd = d; best = i; }
+      const dist = Math.hypot(p[0] - a[0] - (b[0] - a[0]) * t, p[1] - a[1] - (b[1] - a[1]) * t);
+      if (dist < bd) { bd = dist; best = i; }
     }
     o.splice(best + 1, 0, p); commit(); renderProfile();
   };
   $('pf-x').onclick = () => { prof = null; renderProfile(); };
+  // another moulding from the strip: this course takes it, and it is the one being shaped
+  profBox.querySelectorAll<HTMLElement>('[data-pick]').forEach((b) => {
+    b.onclick = () => {
+      const to = b.dataset.pick!;
+      if (prof!.course) prof!.course.profile = to;
+      prof!.name = to; prof!.extent = extentOf(profileOf(doc, to).pts); commit(); renderProfile();
+    };
+  });
   $('pf-new').onclick = () => {
-    let name = `${prof!.name} 2`, i = 3;
-    while (profileNames(doc).includes(name)) name = `${prof!.name} ${i++}`;
-    (doc.profiles ??= {})[name] = { pts: pts.map((p): Pt => [p[0], p[1]]) };
-    if (prof!.course) prof!.course.profile = name;
-    prof!.name = name; commit(); renderProfile();
+    let free = `${prof!.name} 2`, i = 3;
+    while (profileNames(doc).includes(free)) free = `${prof!.name} ${i++}`;
+    const n = prompt('A name for the new moulding:', free)?.trim();
+    if (!n) return;
+    if (profileNames(doc).includes(n)) { toast(`There is already a moulding called ${n}`, true); return; }
+    (doc.profiles ??= {})[n] = { pts: pts.map((p): Pt => [p[0], p[1]]) };
+    if (prof!.course) prof!.course.profile = n;
+    prof!.name = n; commit(); renderProfile();
+  };
+  if ($('pf-lib')) $('pf-lib').onclick = async () => {
+    const n = prof!.name, r = await call('building-mouldings', { profile_name: n, profile: { pts } });
+    if (!r) return;
+    // the building follows the shared shape from here on
+    setLibrary(r.profiles); if (doc.profiles) delete doc.profiles[n];
+    commit(); renderProfile(); toast(`“${n}” is in the library: every building can use it`);
   };
   if ($('pf-reset')) $('pf-reset').onclick = () => { delete doc.profiles![prof!.name]; commit(); renderProfile(); };
 }
 
 function renderLists() {
-  const row = (v: Volume, inGroup: boolean) => `<div class="item ${sel.includes(v.id) ? 'pin' : ''}" data-id="${v.id}" style="${inGroup ? 'margin-left:14px' : ''}"><b>${esc(v.name)}</b> <span class="meta">${v.base ? `${v.base}–` : ''}${v.top} m · ${v.roof.kind}</span></div>`;
+  const row = (v: Volume, inGroup: boolean) => `<div class="item vrow ${sel.includes(v.id) ? 'pin' : ''}" data-id="${v.id}" style="${inGroup ? 'margin-left:16px' : ''}">${ico(`roof-${v.roof.kind}`, 22)}<b>${esc(v.name)}</b><span class="meta">${v.base ? `${v.base}–` : ''}${v.top} m</span>${v.style ? `<span class="chip" title="Wears this stonework style">${esc(v.style)}</span>` : ''}</div>`;
   // loose volumes in their order, each group as a headed block where its first volume stands
   const seen = new Set<string>();
   const rows = doc.volumes.map((v) => {
@@ -741,7 +833,7 @@ function renderLists() {
     if (seen.has(v.group)) return '';
     seen.add(v.group);
     const mates = doc.volumes.filter((o) => o.group === v.group);
-    return `<div class="item ${mates.every((m) => sel.includes(m.id)) ? 'pin' : ''}" data-group="${esc(v.group)}"><b>▾ ${esc(v.group)}</b> <span class="meta">group of ${mates.length}</span></div>${mates.map((m) => row(m, true)).join('')}`;
+    return `<div class="item vrow ${mates.every((m) => sel.includes(m.id)) ? 'pin' : ''}" data-group="${esc(v.group)}">${ico('group', 22, '▾')}<b>${esc(v.group)}</b><span class="meta">group of ${mates.length}</span></div>${mates.map((m) => row(m, true)).join('')}`;
   });
   $('lists').innerHTML = `<h3>Volumes (${doc.volumes.length})</h3>${rows.join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
   $('lists').querySelectorAll<HTMLElement>('.item').forEach((el) => {
@@ -801,6 +893,11 @@ if (!names.includes(name) && names.length) name = names[0];
 if (!names.length) { await call('building-new', { name }); names = [name]; }
 setTool('select');
 await open(name);
+// ?sel=<volume name> starts with that volume selected, and ?moulding=1 with its first course's moulding open
+if (q.get('sel')) {
+  const v = doc.volumes.find((o) => o.name === q.get('sel'));
+  if (v) { sel = [v.id]; rebuildOverlay(); renderUI(); const c = stoneOf(v, doc).courses?.[0]; if (c && q.get('moulding')) openProfile(c); }
+}
 loop();
 (window as unknown as { __building: unknown }).__building = {
   state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, ao, aligning, undo: undo.length }), view, lookFrom, doc: () => doc,

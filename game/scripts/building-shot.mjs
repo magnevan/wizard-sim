@@ -1,4 +1,4 @@
-// usage: node scripts/building-shot.mjs [out.png] [--building library] [--cam concept|game|top|front] [--yaw -28 --pitch 38 [--zoom 2] [--at x,y,h]] [--clay 0|1] [--ao 0|1] [--ui] [--url http://127.0.0.1:5187]
+// usage: node scripts/building-shot.mjs [out.png] [--building library] [--cam concept|game|top|front] [--yaw -28 --pitch 38 [--zoom 2] [--at x,y,h]] [--clay 0|1] [--ao 0|1] [--ui [--sel "right wing" [--moulding 1]]] [--url http://127.0.0.1:5187]
 // A picture of a building in the map editor's building mode (editor.html?building=<name>), from a running dev server
 // (npm run dev), at 1600 x 1000 with the software renderer, so it works headless. Without --ui the panels are hidden.
 // Prints the page's console errors, if any.
@@ -12,7 +12,7 @@ const opt = (k, d) => { const i = args.indexOf(`--${k}`); if (i < 0) return d; c
 const ui = flag('ui');
 const url = opt('url', process.env.MAP_EDITOR_URL ?? 'http://127.0.0.1:5187');
 const query = new URLSearchParams({ building: opt('building', 'library') });
-for (const k of ['cam', 'yaw', 'pitch', 'zoom', 'at', 'clay', 'ao']) { const v = opt(k, null); if (v != null) query.set(k, v); }
+for (const k of ['cam', 'yaw', 'pitch', 'zoom', 'at', 'clay', 'ao', 'sel', 'moulding']) { const v = opt(k, null); if (v != null) query.set(k, v); }
 if (!ui) query.set('viewer', '1');
 const out = resolve(args[0] ?? 'shots/building.png');
 const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

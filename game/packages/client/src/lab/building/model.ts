@@ -4,7 +4,7 @@
  * roof. Volumes overlap freely; nothing is cut. Plan coordinates are (x, y) in cells, y growing to the south; shapes
  * come out in metres as [x, y, up]. why: code/2026-12-06-building-volumes
  */
-import type { Course, Piers, Profile } from './trim';
+import type { Course, Piers, Profile, Stone } from './trim';
 
 export type Pt = [number, number];
 export type V3 = [number, number, number];
@@ -22,11 +22,17 @@ export type Roof = {
   /** metres of roof slab */
   thick: number;
 };
-/** `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[] };
+/**
+ * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
+ * name of the building's stonework style it wears in place of its own courses and piers.
+ */
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string };
 export type Camera = { pos: V3; target: V3; fov: number };
-/** `profiles`: the building's own mouldings, by name; one named as a preset (trim.ts) replaces it here. */
-export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; profiles?: Record<string, Profile>; volumes: Volume[] };
+/**
+ * `profiles`: the building's own mouldings, by name; one named as a shared or built-in one (trim.ts) replaces it here.
+ * `styles`: named sets of stonework that volumes wear by name, so one change reaches every volume wearing it.
+ */
+export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; volumes: Volume[] };
 /** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
 export type Face = { pts: V3[]; out: V3; concave?: boolean };
 export type Shell = { walls: Face[]; roof: Face[] };

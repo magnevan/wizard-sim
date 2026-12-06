@@ -13,14 +13,16 @@ topic: 3D view
 - A course is cut where another volume stands at its height. The test runs 2 cm outside the wall, so a wall shared with a neighbour counts as inside it. A cut end runs 8 cm into the neighbour. So the courses of two volumes meet in the corner between them with no gap and no boolean.
 - Corner piers meet on the corner's mitre: each turns the corner with its neighbour on the next wall.
 - A buttress steps back at 58% of its height to 55% of its depth, with sloped tops. These numbers are fixed for now.
-- Profiles are built-in presets (`PRESETS`). A building overrides one by name in its own `profiles` the first time it is edited in the moulding editor; "New from this" makes a copy under a new name. The preset stays as it was and "Reset" drops the override.
+- A profile is looked up in three places, in order: the building's own `profiles`, the shared library (`tools/kit/buildings/mouldings.json`, served by the `building-mouldings` routes), then the built-in presets (`PRESETS`). A building overrides a shared or built-in moulding by name in its own `profiles` the first time it is edited in the moulding editor; "Duplicate..." makes a copy under a new name. "Save to library" stores the shape in the shared library and drops the building's own copy, so the building and every other building follow the shared shape. The preset and the library stay as they were and "Reset" drops the building's override.
+- A style is a named set of courses and piers in `Building.styles`. A volume with `style` wears it in place of its own courses and piers (`stoneOf`), by name, so one edit reaches every volume wearing it. Choosing "Its own" gives the volume a copy. Styles are per building for now.
 - A swept strip that is not closed has end caps that are concave polygons (a profile can be any shape). `mesh.ts` flattens a face marked `concave` onto its own plane and triangulates it there.
 
-**Why.** One sweep and one cutting rule cover four kinds of course and every way volumes can overlap. Piers as a jog in the same path give the "wrap or pass behind" choice without a second system. The building's own `profiles` keep a drawn moulding with the building rather than changing every building that uses the preset.
+**Why.** One sweep and one cutting rule cover four kinds of course and every way volumes can overlap. Piers as a jog in the same path give the "wrap or pass behind" choice without a second system. The building's own `profiles` keep a drawn moulding with the building rather than changing every building that uses the preset, and the shared library lets a shape be reused when the user wants that. Wearing a style by name, not by copy, means a change is made once; the user asked for "some way of defining a prototype, and reusing".
 
 **Rejected.**
 - A generator per feature (one for plinths, one for cornices, one for sills): the same sweep four times.
 - Boolean cutting of courses against neighbours: it loses which face belongs to which volume, as in the volume record.
+- Copy and paste of stonework as the only reuse: the copies drift apart, and a change has to be made on each. It was built first and removed once styles replaced it.
 - Cutting piers against neighbours precisely: a pier is just skipped when its middle is buried, which is right for the cases seen so far.
 
 **Consequences.** The buttress steps are fixed numbers: if the user wants to tune them, they become fields on `Piers`. A pier only partly buried in a neighbour still shows whole. The profile's bevels and the wall edges are still square (bevels are on the thread's list).

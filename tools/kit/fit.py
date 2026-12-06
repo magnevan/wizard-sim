@@ -51,6 +51,8 @@ if piece.startswith(('setpiece.', 'dress.', 'part:')):
                budget=30000 if fw >= 6 else 8000 if fw >= 1.5 else 3000)
 else:
     FIT = FIT[piece]
+for a in argv[3:]:
+    if a.startswith('budget='): FIT['budget'] = int(a[7:])     # a whole building kept at high detail
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)

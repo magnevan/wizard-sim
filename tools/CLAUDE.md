@@ -1,52 +1,38 @@
 # tools/ (guidance for Claude)
 
-Each tool's README holds what it is and where its feedback lives (artifact db collections and doc ids). Read the tool's README before working on its review. See the root `CLAUDE.md` for the rules on feedback.
+Each tool's README says what it is, how to run it and where its feedback lives (artifact URL, db collections, doc ids). Read it before working on that tool or its review. Review pages copy small helpers between them (`core.js`, `fx.js`, `pixel.js`, `stage.js`): before editing one, find its other copies and change them together.
 
-- `tools/segments/`: Campaign segments, one working document per campaign segment (the opening is `01-opening/`). README.
-- `tools/port-3d-review/`: The Court in 3D, step 0 of the port to 3D (camera, bodies, fire, walk grid), published at https://claude.ai/artifact/3dWPYc5ZxZqgrYfpksnegu. README.
-- `tools/spell-fx-review/`: Spell Effects Review, the 3D spell effects, one round per page, published at https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT. README.
-- `tools/vfx-loop/`: VFX loop, the prompts (brief, judge, critic, advisor) for agents iterating a spell effect. README.
-- `tools/magicka-study/`: Magicka study, sheets read from the installed Magicka 1 effect files. README.
-- `tools/place-review/`: Place review template v2, one page every place review publishes with its own `place.json` and `img/`; follow the loop in its README. README.
-- `tools/infirmary-review/`: The Infirmary on the Kit, published at https://claude.ai/artifact/9xpg4f5Ye54kgLyGKrMEvA from `tools/place-review/`. README.
-- `tools/grass-review/`: Grass Fields, the grass look, published at https://claude.ai/artifact/929TTjs5Xjoo86f1qaHDiE. README.
-- `tools/dirt-review/`: Dirt and Earth, the bare-ground look, published at https://claude.ai/artifact/3ZeWibzLq69nqqWPeQvAyh. README.
-- `tools/infusion-fx/`: Infusion Moment, the ball of light that goes into a wizard when they gain an element, published at https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa. README.
-- `tools/pipeline-3d/`: The Plan-to-3D Pipeline, write-up of how a place goes from plan to 3D spike, half superseded by `tools/kit/`, published at https://claude.ai/artifact/PT3sKJnohf1wXsUJ1BW2j1. README.
-- `tools/kit/`: Modular kit, pieces on a square grid, scenes and the compiler. README.
-- `tools/map-editor/`: Map editor, the 3D scene editor the user and Claude share, driven by `cli.mjs`; feedback in pins, no db. README.
-- `tools/building-art/`: Building art, place art from Codex and Meshy. README.
-- `tools/place-plans/`: Place plans, stage 1 plan specs and drawings; also holds verdicts on the yard, infirmary and courtyard plans. README.
-- `tools/element-order/`: The Morning Everything Breaks, the order the elements are learned in during the opening. README.
-- `tools/concept-gen/`: Concept generation, concept images from the Codex image model. README.
-- `tools/weapon-variants/`: Elemental Arms, every weapon and infusion the rules allow, with concepts. README.
-- `tools/art-import/`: Art import, scripts turning bought art into game assets. README.
-- `tools/turret-3d/`: Turret 3D, the turret head as a Blender model rendered to pixel facings. README.
-- `tools/warband-art/`: Goblin Warband Art, review of the goblin warband sprites and models. README.
-- `tools/sprites-3d/`: Sprites from 3D, character sprites and live models from 3D models. README.
-- `tools/spell-gallery/`: Spell gallery, animated spell vignettes the user rates. README.
-- `tools/spell-tree/`: Spell Tree Explorer, interactive page for proposal A. README.
-- `tools/spell-ramifications/`: Spell Ramifications, what element identities and casting styles change in every spell, published at https://claude.ai/artifact/FMhzY77FbQuJJtgPxdkb9n. README.
-- `tools/spell-atlas/`: Spell Atlas, the whole spell tree as a form x cast grid, with the rule sets. README.
-- `tools/art-styles/`: Art Style Explorer, the same fight in six art directions. README.
-- `tools/art-pixel-hd/`: Pixel Battlefield, the leading art direction shown full screen. README.
-- `tools/weapon-moves/`: Weapon Moveset Review, conjured weapons and guards drawn move by move. README.
-- `tools/survive-review/`: Survive Review, Survive mode arena, waves and power-ups. README.
-- `tools/rune-economy/`: Rune Economy, rune-flow simulator for the regen options. README.
-- `tools/enemy-roster/`: Enemy Roster, candidate enemies and the enemy and companion AI plan. README.
-- `tools/enemy-wizards/`: Enemy Wizards, spec for enemy casters with a duel timeline. README.
-- `tools/training-grounds/`: Training Grounds Blueprint, art-free concept of the academy training ground. README.
-- `tools/outdoor-kit/`: Outdoor Art Kit, bought art for the outdoor sword lesson. README.
-- `tools/art-trial/`: Academy Art Trial, art sources compared on the same props. README.
-- `tools/sound-gallery/`: Sound Gallery, the game sounds to rate. README.
-- `tools/world-progression/`: World and Progression, fields map, essences, pacing, shrines, encounters. README.
-- `tools/tenth-element/`: Tenth Element, nine candidates with vignettes. README.
-- `tools/world-map/`: Field Atlas, seeded world generator painted as a fantasy map. README.
-- `tools/map-labels/`: Atlas Lettering, labelling step for the painted map. README.
-- `tools/story-review/`: Story Review, four candidate stories for the journeyman circuit. README.
-- `tools/balance-notes/`: Balance Notes, balance harness findings with questions. README.
-- `tools/engine-choice/`: Engine Choice, stacks compared for the real game. README.
-- `tools/servers/`: Servers, terminal manager for local game servers across worktrees. README.
-- `tools/sfx/`: Sound effects, ElevenLabs sound effect generation. README.
-- `tools/spell-vfx/` (retired 2026-11-22, code removed; see `docs/archive/spell-vfx-gallery.md`): the Spell VFX gallery, replaced by the VFX Lab. Its artifact (https://claude.ai/artifact/F2LeDE6z1FWx3HuAPsP9Vz) stays up read-only; ratings are in its db collection `ratings`, one doc per vignette slug; card questions (`q-*`) and `general` are in `answers`. Read them from there for old feedback.
-- `tools/prune-worktrees.mjs`: removes finished worktrees (clean, merged into another branch, idle 24h, not open in a running process; Claude Code's own `claude session ... (pid N)` pin lapses when that pid ends). Dry run by default, `--apply` to act, `--detach` is the SessionStart hook in `.claude/settings.json` (log in `.claude/worktree-prune.log`). Lists `UNMERGED` worktrees and orphan folders with files not in git, and never touches them. Before deleting a folder it removes every symlink and junction in it on its own (never what they point at), because git and rm follow a Windows junction while deleting: a `node_modules` junctioned to another worktree's once emptied court-kit's `game/packages` (2026-11-25). So don't junction `node_modules` across worktrees; run `npm install` in each. The rules for where sessions work are in the root `CLAUDE.md`.
+## Active
+
+- `map-editor/`: the 3D scene editor the user and Claude share; `cli.mjs`, feedback in pins.
+- `kit/`: the modular kit: pieces, scenes and the compiler.
+- `place-review/`: the place review page template (v2); follow the loop in its README.
+- `place-plans/`: stage 1 plans for places, and verdicts on the yard, infirmary and courtyard plans.
+- `infirmary-review/`: The Infirmary on the Kit (a place-review page).
+- `building-art/`: place art from Codex and Meshy.
+- `concept-gen/`: concept images from the Codex image model.
+- `art-import/`: scripts turning bought art into game assets.
+- `sprites-3d/`: characters from 3D models (export for the 3D game).
+- `grass-review/`, `dirt-review/`: the grass and bare-ground looks.
+- `spell-fx-review/`: Spell Effects Review, one round per page.
+- `vfx-loop/`: prompts for agents iterating a spell effect.
+- `infusion-fx/`: the Infusion Moment effect.
+- `magicka-study/`: sheets read from Magicka 1's effect files.
+- `port-3d-review/`: The Court in 3D, step 0 of the port.
+- `segments/`: one working document per campaign segment.
+- `element-order/`: the order elements are learned in the opening.
+- `weapon-variants/`: every weapon and infusion the rules allow.
+- `spell-atlas/`: the spell tree as a form x cast grid; `rules-c.js` is the rules' source of truth.
+- `spell-tree/`, `spell-ramifications/`, `spell-gallery/`, `weapon-moves/`: spell and weapon design pages with ratings.
+- `rune-economy/`, `balance-notes/`: rune-flow simulator; balance harness findings.
+- `enemy-roster/`, `enemy-wizards/`: enemies, companion AI, enemy casters.
+- `world-progression/`, `world-map/`, `map-labels/`, `tenth-element/`, `story-review/`: world, map and story design pages.
+- `sound-gallery/`, `sfx/`: game sounds to rate; ElevenLabs generation.
+- `servers/`: terminal manager for local game servers across worktrees.
+- `docs-check/`: link and decision-index checks for the docs.
+- `prune-worktrees.mjs`: the SessionStart hook that removes finished worktrees (rules in its header and the root `CLAUDE.md`). Never junction `node_modules` across worktrees.
+
+## Retired (kept for their records; candidates for removal)
+
+- `spell-vfx/` (code removed; ratings stay in its artifact db, see `docs/archive/spell-vfx-gallery.md`), `pipeline-3d/` (superseded by `kit/`), `engine-choice/` (decided 2026-11-04), `training-grounds/` (superseded by the kit places).
+- Pixel-game era: `art-styles/`, `art-pixel-hd/`, `art-trial/`, `outdoor-kit/`, `turret-3d/`, `warband-art/`, `well-3d/`, `survive-review/` (its page can't open since the pixel game was retired).

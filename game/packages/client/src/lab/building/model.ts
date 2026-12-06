@@ -4,6 +4,8 @@
  * roof. Volumes overlap freely; nothing is cut. Plan coordinates are (x, y) in cells, y growing to the south; shapes
  * come out in metres as [x, y, up]. why: code/2026-12-06-building-volumes
  */
+import type { Course, Piers, Profile } from './trim';
+
 export type Pt = [number, number];
 export type V3 = [number, number, number];
 export type RoofKind = 'flat' | 'hip' | 'gable' | 'shed';
@@ -21,11 +23,12 @@ export type Roof = {
   thick: number;
 };
 /** `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[] };
 export type Camera = { pos: V3; target: V3; fov: number };
-export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; volumes: Volume[] };
-/** A flat convex polygon and the way its outside faces. */
-export type Face = { pts: V3[]; out: V3 };
+/** `profiles`: the building's own mouldings, by name; one named as a preset (trim.ts) replaces it here. */
+export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; profiles?: Record<string, Profile>; volumes: Volume[] };
+/** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
+export type Face = { pts: V3[]; out: V3; concave?: boolean };
 export type Shell = { walls: Face[]; roof: Face[] };
 
 const EPS = 1e-7;

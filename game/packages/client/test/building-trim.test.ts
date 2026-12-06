@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
+import { newCourse, newPiers, trim } from '../src/lab/building/trim';
+
+const box = (id: string, x0: number, x1: number): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });
+const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
+const pts = (v: Volume, d: Building) => trim(v, d).flatMap((f) => f.pts);
+
+describe('building stonework', () => {
+  it('a plinth runs all the way round, standing out by its profile and no further', () => {
+    const v = box('a', 0, 10); v.courses = [newCourse(v, 'plinth')];
+    const p = pts(v, doc(v));
+    expect(p.length).toBeGreaterThan(0);
+    expect(Math.min(...p.map((q) => q[0]))).toBeCloseTo(-0.16);
+    expect(Math.max(...p.map((q) => q[0]))).toBeCloseTo(10.16);
+    expect(Math.max(...p.map((q) => q[2]))).toBeCloseTo(0.84);
+    // closed: no cut ends
+    expect(trim(v, doc(v)).some((f) => f.concave)).toBe(false);
+  });
+  it('a cornice hangs from the wall top', () => {
+    const v = box('a', 0, 10); v.courses = [newCourse(v, 'cornice')];
+    const z = pts(v, doc(v)).map((q) => q[2]);
+    expect(Math.max(...z)).toBeCloseTo(8);
+    expect(Math.min(...z)).toBeCloseTo(8 - 0.56);
+  });
+  it('stops where a neighbour stands, a little way inside it', () => {
+    const a = box('a', 0, 10), b = box('b', 10, 16); a.courses = [newCourse(a, 'plinth')];
+    const d = doc(a, b), p = pts(a, d);
+    // nothing of a's plinth along the shared wall beyond the short run into the neighbour
+    expect(Math.max(...p.map((q) => q[0]))).toBeLessThanOrEqual(10.09);
+    expect(trim(a, d).filter((f) => f.concave)).toHaveLength(2);
+    // a neighbour that ends below the course doesn't cut it
+    b.top = 0.2;
+    expect(Math.max(...pts(a, d).map((q) => q[0]))).toBeCloseTo(10.16);
+  });
+  it('pilasters stand at the corners and along the walls, and a wrapping course goes round them', () => {
+    const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'pilaster'), place: 'corners', depth: 0.2 }];
+    const d = doc(v);
+    expect(trim(v, d)).toHaveLength(8 * 4);
+    expect(Math.min(...pts(v, d).map((q) => q[1]))).toBeCloseTo(-0.2);
+    v.courses = [{ ...newCourse(v, 'band'), wrap: true }];
+    expect(Math.min(...pts(v, d).map((q) => q[1]))).toBeCloseTo(-0.29);
+    v.piers = [];
+    expect(Math.min(...pts(v, d).map((q) => q[1]))).toBeCloseTo(-0.09);
+  });
+  it('a buttress steps back part way up', () => {
+    const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0 }];
+    const p = pts(v, doc(v)).filter((q) => q[1] < -0.01);
+    expect(Math.min(...p.filter((q) => q[2] < 3).map((q) => q[1]))).toBeCloseTo(-1);
+    expect(Math.min(...p.filter((q) => q[2] > 6).map((q) => q[1]))).toBeCloseTo(-0.55);
+  });
+});

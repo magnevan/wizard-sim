@@ -3,7 +3,7 @@
  * on an empty floor, built from volumes (lab/building/model.ts). The document is a file the dev server holds
  * (map-editor/buildings.ts); every change is saved at once, and a change to the file from outside (Claude's Edit)
  * comes back as building:update. ?viewer=1 hides the panels, ?cam=concept|game|top or ?yaw=&pitch= sets the camera,
- * ?clay=0|1 and ?ao=0|1 the look (scripts/building-shot.mjs takes its pictures that way). Dev only.
+ * (with ?zoom= and ?at=x,y,h for a close-up), ?clay=0|1 and ?ao=0|1 the look (scripts/building-shot.mjs takes its pictures that way). Dev only.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -13,6 +13,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
+import { newCourse, newPiers, PRESETS, profileNames, profileOf, type Course, type Piers } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -100,7 +101,7 @@ let aligning = false;
 function rebuild() {
   disposeGroup(built); built.clear();
   const set = aligning ? GHOST : MATS, mats = clay ? { wall: set.clay, roof: set.clay } : set;
-  for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc.cell, mats));
+  for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
   rebuildOverlay();
 }
 const at = (p: Pt, h: number) => new THREE.Vector3(p[0] * U(), h * M, p[1] * U());
@@ -228,9 +229,11 @@ function bounds(): THREE.Box3 {
   return b;
 }
 /** Look at the whole building from a bearing (degrees: 0 from the south, negative from the west) and elevation. */
-function lookFrom(yaw: number, pitch: number) {
+function lookFrom(yaw: number, pitch: number, zoom = 1, at?: [number, number, number]) {
   const s = bounds().getBoundingSphere(new THREE.Sphere()), y = THREE.MathUtils.degToRad(yaw), p = THREE.MathUtils.degToRad(Math.min(pitch, 89.5));
-  const dist = (s.radius * 0.95) / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2) * Math.min(1, cam.aspect));
+  const dist = (s.radius * 0.95) / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2) * Math.min(1, cam.aspect)) / zoom;
+  // `at`: a plan point (cells) and height (m) to look at instead of the building's middle, for a close-up
+  if (at) s.center.set(at[0] * U(), at[2] * M, at[1] * U());
   controls.target.copy(s.center);
   cam.position.copy(s.center).add(new THREE.Vector3(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).multiplyScalar(dist));
   controls.update();
@@ -238,7 +241,11 @@ function lookFrom(yaw: number, pitch: number) {
 function setFov(f: number) { cam.fov = f; cam.updateProjectionMatrix(); }
 function view(kind: string) {
   const c = doc.concept?.cam;
-  if (q.get('yaw') != null || q.get('pitch') != null) { lookFrom(Number(q.get('yaw') ?? 0), Number(q.get('pitch') ?? 46)); q.delete('yaw'); q.delete('pitch'); return; }
+  if (q.get('yaw') != null || q.get('pitch') != null) {
+    const at = q.get('at')?.split(',').map(Number);
+    lookFrom(Number(q.get('yaw') ?? 0), Number(q.get('pitch') ?? 46), Number(q.get('zoom') ?? 1), at?.length === 3 ? at as [number, number, number] : undefined);
+    q.delete('yaw'); q.delete('pitch'); return;
+  }
   if (kind === 'concept' && c) { setFov(c.fov); cam.position.set(...c.pos); controls.target.set(...c.target); controls.update(); return; }
   if (kind === 'concept') return lookFrom(-22, 36);
   if (kind === 'top') return lookFrom(0, 89.5);
@@ -541,6 +548,7 @@ function renderInspect() {
       <p class="meta">${picked().map((p) => esc(p.name)).join(', ')}</p>
       <p class="meta">${g ? 'A click on any of them selects the group. Alt+click (or double-click) reaches one volume, to change its shape.' : 'Drag any of them to move them together; the arrows nudge them. Shift+click adds or takes one out.'}</p>
       <div class="row">${g ? '' : '<button class="btn" id="g-make" title="Ctrl+G">Group</button>'}${anyGroup ? '<button class="btn" id="g-break" title="Ctrl+Shift+G">Ungroup</button>' : ''}<button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><button class="btn danger" id="v-del">Delete</button></div>`;
+    box.insertAdjacentHTML('beforeend', stoneHTML(null)); wireStone(picked());
     $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
     if ($('g-make')) $('g-make').onclick = group;
     if ($('g-break')) $('g-break').onclick = ungroup;
@@ -610,7 +618,120 @@ function renderInspect() {
   };
   $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
   if ($('v-group')) $('v-group').onclick = () => { sel = withGroup(v.id); selVertex = null; rebuildOverlay(); renderUI(); };
+  box.insertAdjacentHTML('beforeend', stoneHTML(v)); wireStone([v]);
 }
+// ---- stonework: courses (a moulding swept round the walls) and piers (pilasters, buttresses) ----
+let stoneClip: { courses: Course[]; piers: Piers[] } | null = null;
+const STONE_ADD = `<div class="row"><span class="meta">Add</span>${[['plinth', 'Plinth'], ['band', 'Band'], ['sill', 'Sill'], ['cornice', 'Cornice']].map(([k, l]) => `<button class="btn" data-addc="${k}">${l}</button>`).join('')}</div>
+  <div class="row"><span class="meta">Add</span><button class="btn" data-addp="pilaster">Pilasters</button><button class="btn" data-addp="buttress">Buttresses</button></div>`;
+const opt = (v: string, cur: string, label = v) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+const n = (f: string, val: number, stepBy: number, tip: string, w = 50) => `<input type="number" data-f="${f}" value="${+val.toFixed(3)}" step="${stepBy}" title="${tip}" style="width:${w}px">`;
+function stoneHTML(v: Volume | null): string {
+  const courses = v?.courses ?? [], piers = v?.piers ?? [];
+  return `<h3 style="margin-top:14px">Stonework</h3>
+    ${courses.map((c) => `<div class="stone" data-c="${c.id}">
+      <div class="row"><input data-f="name" value="${esc(c.name)}" style="width:84px;flex:1"><select data-f="profile" title="The moulding's shape">${profileNames(doc).map((p) => opt(p, c.profile)).join('')}</select><button class="btn" data-act="edit" title="Edit this moulding's shape">✎</button><button class="btn" data-act="del" title="Remove">✕</button></div>
+      <div class="row"><select data-f="from">${opt('base', c.from, 'up from base')}${opt('top', c.from, 'down from top')}</select>${n('at', c.at, 0.05, 'How far, in metres')}<span class="meta">m, size</span>${n('scale', c.scale, 0.1, 'Size: 1 is the moulding as drawn', 44)}<label title="Follow the pilasters and buttresses out and back, or run straight behind them"><input type="checkbox" data-f="wrap" ${c.wrap ? 'checked' : ''}> wraps</label></div></div>`).join('')}
+    ${piers.map((p) => `<div class="stone" data-p="${p.id}">
+      <div class="row"><input data-f="name" value="${esc(p.name)}" style="width:60px;flex:1"><select data-f="kind">${opt('pilaster', p.kind)}${opt('buttress', p.kind)}</select><select data-f="place" title="Where on each wall">${opt('corners', p.place)}${opt('spaced', p.place)}${opt('both', p.place)}</select><button class="btn" data-act="del" title="Remove">✕</button></div>
+      <div class="row"><span class="meta">wide</span>${n('width', p.width, 0.05, 'Width along the wall, metres')}<span class="meta">out</span>${n('depth', p.depth, 0.02, 'How far it stands out from the wall, metres')}<span class="meta">every</span>${n('spacing', p.spacing, 0.1, 'Spaced: about one every this many metres')}</div>
+      <div class="row"><span class="meta">from</span>${n('from', p.from, 0.1, 'Starts this far above the base, metres')}<span class="meta">m up, to</span>${n('to', p.to, 0.1, 'Ends this far below the wall top, metres')}<span class="meta">m under the top</span></div></div>`).join('')}
+    ${STONE_ADD}
+    <div class="row">${v ? '<button class="btn" id="st-copy" title="Take this volume\'s stonework, to paste on others">Copy stonework</button>' : ''}${stoneClip ? '<button class="btn" id="st-paste" title="Replace the stonework here with the copied one">Paste stonework</button>' : ''}</div>`;
+}
+/** The stonework panel's controls, acting on these volumes (the add buttons and paste on all of them). */
+function wireStone(vs: Volume[]) {
+  const box = $('inspect'), v = vs.length === 1 ? vs[0] : null;
+  box.querySelectorAll<HTMLElement>('[data-addc]').forEach((b) => { b.onclick = () => { for (const o of vs) (o.courses ??= []).push(newCourse(o, b.dataset.addc!)); commit(); }; });
+  box.querySelectorAll<HTMLElement>('[data-addp]').forEach((b) => { b.onclick = () => { for (const o of vs) (o.piers ??= []).push(newPiers(o, b.dataset.addp as Piers['kind'])); commit(); }; });
+  if ($('st-copy') && v) $('st-copy').onclick = () => { stoneClip = JSON.parse(JSON.stringify({ courses: v.courses ?? [], piers: v.piers ?? [] })); toast('Copied: select other volumes and paste'); renderInspect(); };
+  if ($('st-paste')) $('st-paste').onclick = () => { for (const o of vs) Object.assign(o, JSON.parse(JSON.stringify(stoneClip))); commit(); };
+  if (!v) return;
+  box.querySelectorAll<HTMLElement>('.stone').forEach((row) => {
+    const list = (row.dataset.c ? v.courses : v.piers) as { id: string }[], item = list.find((x) => x.id === (row.dataset.c ?? row.dataset.p)) as unknown as Record<string, unknown>;
+    if (!item) return;
+    row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-f]').forEach((i) => {
+      i.onchange = () => {
+        const f = i.dataset.f!;
+        if (i instanceof HTMLInputElement && i.type === 'checkbox') item[f] = i.checked;
+        else if (i instanceof HTMLInputElement && i.type === 'number') { const x = Number(i.value); if (!Number.isFinite(x)) return; item[f] = f === 'scale' ? Math.max(0.1, x) : Math.max(0, x); }
+        else item[f] = i.value;
+        commit();
+      };
+    });
+    row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.act === 'del') { list.splice(list.indexOf(item as { id: string }), 1); commit(); }
+        else openProfile(item as unknown as Course);
+      };
+    });
+  });
+}
+
+// ---- the moulding editor: a profile's points, dragged on a small drawing ----
+const profBox = document.createElement('div');
+profBox.id = 'profed'; profBox.className = 'panel'; document.body.append(profBox);
+let prof: { name: string; course: Course | null; extent: number; drag: number | null } | null = null;
+const PW = 280, PAD = 26;
+function openProfile(c: Course) {
+  const pts = profileOf(doc, c.profile).pts;
+  prof = { name: c.profile, course: c, extent: Math.max(0.5, ...pts.map((p) => p[0] * 1.35), ...pts.map((p) => p[1] * 1.15)), drag: null };
+  renderProfile();
+}
+function renderProfile() {
+  if (!prof) { profBox.style.display = 'none'; return; }
+  const pts = profileOf(doc, prof.name).pts, k = (PW - 2 * PAD) / prof.extent, X = (o: number) => PAD + o * k, Y = (u: number) => PW - PAD - u * k;
+  const lines: string[] = [];
+  for (let g = 0; g <= prof.extent + 1e-6; g += 0.1) lines.push(`<line x1="${X(g)}" y1="${Y(0)}" x2="${X(g)}" y2="${Y(prof.extent)}"/><line x1="${X(0)}" y1="${Y(g)}" x2="${X(prof.extent)}" y2="${Y(g)}"/>`);
+  profBox.style.display = 'block';
+  profBox.innerHTML = `<div class="row" style="margin:0 0 6px"><b>Moulding: ${esc(prof.name)}</b><span style="flex:1"></span><button class="btn" id="pf-x">✕</button></div>
+    <svg id="pf-svg" width="${PW}" height="${PW}" style="background:#fffaf2;border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:crosshair">
+      <g stroke="#e4dccd" stroke-width="1">${lines.join('')}</g>
+      <rect x="0" y="0" width="${X(0)}" height="${PW}" fill="#d6cbb9"/><text x="4" y="14" font-size="10" fill="#7a6f62">wall</text>
+      <polygon points="${pts.map((p) => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="#c9b99a" stroke="#4a5a7a" stroke-width="2" stroke-linejoin="round"/>
+      ${pts.map((p, i) => `<circle data-i="${i}" cx="${X(p[0])}" cy="${Y(p[1])}" r="6" fill="${prof!.drag === i ? '#fff' : '#ff8a3d'}" stroke="#4a5a7a" stroke-width="1.5" style="cursor:grab"/>`).join('')}
+    </svg>
+    <p class="meta" style="margin:6px 0">The grid is 10 cm. Drag a point (it snaps to 1 cm) · double-click the outline to add one · right-click a point to remove it. Every course using “${esc(prof.name)}” changes.</p>
+    <div class="row"><button class="btn" id="pf-new" title="A copy under a new name, used by this course only">New from this</button>${doc.profiles?.[prof.name] && PRESETS[prof.name] ? '<button class="btn" id="pf-reset" title="Back to the built-in shape">Reset</button>' : ''}</div>`;
+  const svg = profBox.querySelector('svg')!;
+  const here = (e: MouseEvent): Pt => { const r = svg.getBoundingClientRect(); return [Math.max(0, Math.round(((e.clientX - r.left - PAD) / k) * 100) / 100), Math.max(0, Math.round(((PW - PAD - (e.clientY - r.top)) / k) * 100) / 100)]; };
+  /** The building's own copy of the profile, made the first time it is changed. */
+  const own = () => ((doc.profiles ??= {})[prof!.name] ??= { pts: pts.map((p): Pt => [p[0], p[1]]) }).pts;
+  svg.onpointerdown = (e) => {
+    const i = (e.target as SVGElement).dataset?.i;
+    if (i == null || e.button !== 0) return;
+    prof!.drag = Number(i); svg.setPointerCapture(e.pointerId);
+  };
+  svg.onpointermove = (e) => { if (prof?.drag == null) return; own()[prof.drag] = here(e); rebuild(); renderProfile(); };
+  svg.onpointerup = () => { if (prof?.drag == null) return; prof.drag = null; commit(); renderProfile(); };
+  svg.oncontextmenu = (e) => {
+    e.preventDefault();
+    const i = (e.target as SVGElement).dataset?.i;
+    if (i != null && pts.length > 3) { own().splice(Number(i), 1); commit(); renderProfile(); }
+  };
+  svg.ondblclick = (e) => {
+    if ((e.target as SVGElement).dataset?.i != null) return;
+    // the new point goes into the outline's nearest stretch
+    const p = here(e), o = own();
+    let best = 0, bd = Infinity;
+    for (let i = 0; i + 1 < o.length; i++) {
+      const a = o[i], b = o[i + 1], l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l2));
+      const d = Math.hypot(p[0] - a[0] - (b[0] - a[0]) * t, p[1] - a[1] - (b[1] - a[1]) * t);
+      if (d < bd) { bd = d; best = i; }
+    }
+    o.splice(best + 1, 0, p); commit(); renderProfile();
+  };
+  $('pf-x').onclick = () => { prof = null; renderProfile(); };
+  $('pf-new').onclick = () => {
+    let name = `${prof!.name} 2`, i = 3;
+    while (profileNames(doc).includes(name)) name = `${prof!.name} ${i++}`;
+    (doc.profiles ??= {})[name] = { pts: pts.map((p): Pt => [p[0], p[1]]) };
+    if (prof!.course) prof!.course.profile = name;
+    prof!.name = name; commit(); renderProfile();
+  };
+  if ($('pf-reset')) $('pf-reset').onclick = () => { delete doc.profiles![prof!.name]; commit(); renderProfile(); };
+}
+
 function renderLists() {
   const row = (v: Volume, inGroup: boolean) => `<div class="item ${sel.includes(v.id) ? 'pin' : ''}" data-id="${v.id}" style="${inGroup ? 'margin-left:14px' : ''}"><b>${esc(v.name)}</b> <span class="meta">${v.base ? `${v.base}–` : ''}${v.top} m · ${v.roof.kind}</span></div>`;
   // loose volumes in their order, each group as a headed block where its first volume stands
@@ -636,7 +757,7 @@ function renderConcept() {
   const c = $('bconcept');
   c.className = hasConcept ? conceptMode : 'off';
 }
-function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists(); renderHelp(); }
+function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists(); renderHelp(); if (prof && prof.drag == null) renderProfile(); }
 
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>
   <tr><td>V B P</td><td>Select, box, outline</td></tr>

@@ -16,15 +16,15 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SRC = os.path.join(ROOT, '.reference', 'buildings-2026-12-05', 'pieces')
 OUT = os.path.join(ROOT, 'game', 'content', 'generated', 'textures')
 # name -> (picture, px high, see-through); a picture not made yet is skipped
-CARDS = {'plain': ('plain', 1024, False), 'window': ('window', 1024, False), 'door': ('door', 1024, False),
-         'gate': ('gate', 1024, False), 'arcade': ('arcade', 1024, True), 'tall': ('tall2', 2048, False), 'lancet': ('lancet', 1024, False),
+CARDS = {'plain': ('plain', 1024, False), 'window': ('window', 1024, 'pane'), 'door': ('door', 1024, False),
+         'gate': ('gate', 1024, False), 'arcade': ('arcade', 1024, True), 'tall': ('tall2', 2048, 'pane'), 'lancet': ('lancet', 1024, 'pane'),
          'gallery': ('gallery', 1024, 'glass'),
          'dormer': ('dormerfront', 512, True),
          'belfry': ('belfry', 1024, False),
          'loft': ('loftdoor', 1024, False),
          'pediment': ('pediment', 512, True),
          'telescope': ('telescope', 512, True)}     # a portico's gable front, the grey beside it cut away    # a dormer's stone front, the grey beside its gable cut away   # 'glass': its panes are cut out, to show a lit room set back behind them
-GLOW = {'window', 'tall', 'lancet', 'dormer'}      # cards whose dark glass is lit from inside: bay-<name>-glow.png, the renderer's emissive map
+GLOW = {'dormer'}      # cards whose dark glass is lit from inside: bay-<name>-glow.png, the renderer's emissive map
 AMBER = np.array([255, 170, 70], float)
 
 
@@ -65,6 +65,17 @@ for name, (pic, high, hole) in CARDS.items():
             if (lab == k).sum() > 60: keep |= lab == k
         keep = ndimage.binary_erosion(keep, iterations=2)   # fatter lead between the panes, so it survives at a distance
         c[ndimage.binary_dilation(keep, iterations=4)] = (58, 38, 26)     # oak under the cut, so no pale glass bleeds into the cut's edge
+        card = Image.fromarray(c.astype('uint8'), 'RGB')
+        card = card.convert('RGBA'); card.putalpha(Image.fromarray((~keep * 255).astype('uint8')))
+    elif hole == 'pane':                                   # a window: its glass cut out, for lit glass set back in a recess behind the frame
+        c = np.asarray(card, float)
+        glass = ndimage.binary_opening((c.max(2) < 100) & ((c.max(2) - c.min(2)) < 45), iterations=1)
+        lab, n = ndimage.label(glass)
+        keep = np.zeros_like(glass)
+        for k in range(1, n + 1):
+            if (lab == k).sum() > 40: keep |= lab == k
+        keep = ndimage.binary_erosion(keep, iterations=1)
+        c[ndimage.binary_dilation(keep, iterations=3) & ~keep & glass] = (46, 38, 32)   # dark lead at the cut's edge
         card = Image.fromarray(c.astype('uint8'), 'RGB')
         card = card.convert('RGBA'); card.putalpha(Image.fromarray((~keep * 255).astype('uint8')))
     elif hole:

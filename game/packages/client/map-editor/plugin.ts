@@ -13,6 +13,7 @@ import type { Browser, Page } from 'puppeteer-core';
 import type { Plugin, ViteDevServer, WebSocketClient } from 'vite';
 import { CompileWorker } from './compile-worker';
 import { StoneLayer } from './stones';
+import { buildingFiles } from './buildings';
 import { dumpScene, type Scene } from './ops';
 import { HttpError, imageType, SceneStore } from './store';
 
@@ -27,6 +28,7 @@ export function mapEditor(repoRoot: string): Plugin {
   let server: ViteDevServer;
 
   const broadcast = (event: string, data: unknown) => server.ws.send(event, data);
+  const buildings = buildingFiles(repoRoot, broadcast);
   const layouts = join(repoRoot, 'game/content/generated/layouts');
   const stones = new StoneLayer(kitDir, (name, d) => broadcast('map:stones', { name, laid: d.laid, ms: d.ms }));
   const names = () => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.scene.json')).map((f) => f.replace('.scene.json', '')).sort() : []);
@@ -91,6 +93,7 @@ export function mapEditor(repoRoot: string): Plugin {
     const url = new URL(req.url ?? '/', 'http://x'), q = Object.fromEntries(url.searchParams), path = url.pathname.replace(/^\/+/, '');
     const post = req.method === 'POST', b = post ? await body(req) : {};
     const name = String(b.name ?? q.name ?? '');
+    if (path.startsWith('building') && buildings.route(`${req.method} ${path}`, q, b, res)) return;
     switch (`${req.method} ${path}`) {
       case 'GET scenes': {
         const list = [];
@@ -171,6 +174,7 @@ export function mapEditor(repoRoot: string): Plugin {
     name: 'map-editor', apply: 'serve',
     configureServer(s) {
       server = s;
+      buildings.watchFiles();
       s.middlewares.use('/__map', (req, res) => {
         route(req, res).catch((e: Error) => {
           const he = e instanceof HttpError ? e : null;

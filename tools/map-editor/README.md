@@ -29,6 +29,24 @@ Everything happens in the 3D view. In Select, **left-drag** orbits (in the other
 
 **Saving:** edits (yours and Claude's) go to a draft, `<name>.draft.json`, which survives a restart; the scene file in git changes only when you **Save** (the button beside the status, or **Ctrl+S**). The status chip says **● unsaved: N edits** until then, and the list on the right opens with **Unsaved changes**: how many corners and which things differ from the saved scene, each edit since the save (who made it, how long ago), **Show on map** (outlines everything that differs, in orange), **Save** and **Discard…** (click twice; it puts the saved scene back as one edit, so Ctrl+Z brings the draft back). Undoing back to the saved scene leaves nothing unsaved. If the scene file changes on disk while there are unsaved edits (a git checkout, a merge), the draft is kept and a note says so: Save writes the draft over the file, Discard takes the file. Pins and concept images are saved at once, as before.
 
+## Buildings
+
+A second mode of the same page for building one building from volumes ([why](../../docs/decisions/design/2026-12-06-procedural-buildings.md), [how the shape is made](../../docs/decisions/code/2026-12-06-building-volumes.md), [thread](../../docs/threads/building-kit.md)). **Open it:** `npm run dev` in `game/`, then http://localhost:5187/editor.html?building=library (`editor.html` switches on the `building` parameter; the **Maps** button in the top bar goes back). Other URL parameters: `cam=concept|game|top|front`, `yaw`, `pitch`, `clay=0|1`, `ao=0|1`, `viewer=1` (no panels). The page is `game/packages/client/src/lab/editor/building.ts`; the shape is `src/lab/building/model.ts` (plain data and geometry) and `mesh.ts`.
+
+| Tool | Key | What it does |
+|---|---|---|
+| Select | V | Click a volume; drag it to move, an orange dot to move a corner, a pale dot to add one, the blue dot to set the height |
+| Box | B | Drag a rectangle on the floor for a new volume |
+| Outline | P | Click corner by corner; click the first corner again or press Enter to close |
+
+Other keys: arrows nudge half a cell, **PgUp/PgDn** raise or lower the top half a metre, **Delete** removes the selected corner or volume, **Ctrl+D** duplicates, **Ctrl+Z / Ctrl+Y** undo and redo, **Y** clay on or off, **O** ambient occlusion, **L** the grid, **K** the concept picture (beside, over, hidden), **H** the concept's camera, **G** the game's camera, **T** straight down, **F** low from the front, **W** a wizard for scale, **?** lists the keys. The inspector sets a volume's base, top and roof (flat, hip, gable or shed; pitch, ridge axis, shed's low edge, eave, verge, thickness).
+
+**The file** is `tools/kit/buildings/<name>.building.json`, with its picture beside it (`<name>.concept.jpg`, `.png` or `.webp`). It holds `schema`, `name`, `cell` (metres per grid cell), `notes`, an optional `concept.cam` (`pos`, `target`, `fov`) and `volumes`, one per line. A volume is `{id, name, poly, base, top, roof}`: `poly` is a convex footprint in cells (x east, y south), `base` and `top` are metres, and `roof` is `{kind, pitch, axis, edge, eave, verge, thick}`. The page saves the whole file on each change; an outside edit of the file (Claude's) reaches the open page at once.
+
+**Routes** (served by `game/packages/client/map-editor/buildings.ts`): `GET /__map/buildings` (names), `GET /__map/building?name=` (the document), `POST /__map/building` (`{name, doc}` saves), `POST /__map/building-new` (`{name, from?}` makes a blank building or a copy), `GET /__map/building-image?name=` and `POST /__map/building-image` (`{name, data}`, a data URL). Pages hear `building:update` when the file changes on disk.
+
+**Scripts** (in `game/`, against a running dev server; both take `--url` if it is not on 5187): `npm run building:shot -- out.png` takes a 1600 x 1000 picture (`--building`, `--cam`, `--yaw`, `--pitch`, `--clay`, `--ao`, `--ui` to keep the panels); `npm run building:check` drives the page by hand on a scratch copy of the library (select, raise, drag a corner, draw a box, undo).
+
 ## HTTP API
 
 The dev server (default `http://127.0.0.1:5187`, or `$MAP_EDITOR_URL`) serves these under `/__map/`. Every reply is JSON unless noted; errors are `{error}` with status 400, 404, 409 or 503.

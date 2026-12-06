@@ -1,0 +1,180 @@
+/**
+ * A building as data, and its shape as plain geometry (no three.js here, so it runs in tests and on the server).
+ * A building is a list of volumes: each a convex footprint on the grid, pulled from `base` to `top` (metres), with a
+ * roof. Volumes overlap freely; nothing is cut. Plan coordinates are (x, y) in cells, y growing to the south; shapes
+ * come out in metres as [x, y, up]. why: code/2026-12-06-building-volumes
+ */
+export type Pt = [number, number];
+export type V3 = [number, number, number];
+export type RoofKind = 'flat' | 'hip' | 'gable' | 'shed';
+export type Roof = {
+  kind: RoofKind;
+  /** degrees from flat */
+  pitch: number;
+  /** gable: the way the ridge runs */
+  axis?: 'x' | 'y';
+  /** shed: the footprint edge the low side sits on */
+  edge?: number;
+  /** metres the roof reaches past the wall at its low edges, and at its gable ends */
+  eave: number; verge: number;
+  /** metres of roof slab */
+  thick: number;
+};
+export type Volume = { id: string; name: string; poly: Pt[]; base: number; top: number; roof: Roof };
+export type Camera = { pos: V3; target: V3; fov: number };
+export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; volumes: Volume[] };
+/** A flat convex polygon and the way its outside faces. */
+export type Face = { pts: V3[]; out: V3 };
+export type Shell = { walls: Face[]; roof: Face[] };
+
+const EPS = 1e-7;
+const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
+const cross = (a: Pt, b: Pt) => a[0] * b[1] - a[1] * b[0];
+const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+export function area(p: Pt[]): number {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) s += cross(p[i], p[(i + 1) % p.length]);
+  return s / 2;
+}
+/** The polygon wound so its area is positive (every function below expects that). */
+export const wound = (p: Pt[]): Pt[] => (area(p) < 0 ? [...p].reverse() : p);
+export function isConvex(poly: Pt[]): boolean {
+  const p = wound(poly), n = p.length;
+  if (n < 3 || Math.abs(area(p)) < EPS) return false;
+  for (let i = 0; i < n; i++) if (cross(sub(p[(i + 1) % n], p[i]), sub(p[(i + 2) % n], p[(i + 1) % n])) < -EPS) return false;
+  return true;
+}
+export const centroid = (p: Pt[]): Pt => [p.reduce((s, v) => s + v[0], 0) / p.length, p.reduce((s, v) => s + v[1], 0) / p.length];
+
+/** Cut corner i back by n cells along both its edges (a square with all four cut is an octagon). */
+export function chamferAt(poly: Pt[], i: number, n: number): Pt[] {
+  const m = poly.length, a = poly[(i - 1 + m) % m], v = poly[i], b = poly[(i + 1) % m];
+  const la = Math.hypot(...sub(a, v)), lb = Math.hypot(...sub(b, v));
+  if (la < n + EPS || lb < n + EPS) return poly;
+  const out = poly.slice();
+  out.splice(i, 1, lerp(v, a, n / la), lerp(v, b, n / lb));
+  return out;
+}
+export function chamferAll(poly: Pt[], n: number): Pt[] {
+  let out = poly;
+  for (let i = poly.length - 1; i >= 0; i--) out = chamferAt(out, i, n);
+  return out;
+}
+
+type Edge = { a: Pt; b: Pt; d: Pt; out: Pt };
+function edgesOf(p: Pt[]): Edge[] {
+  return p.map((a, i) => {
+    const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    return { a, b, d, out: [d[1], -d[0]] };
+  });
+}
+/** How far p is inside edge e's wall line (negative outside). */
+const inside = (e: Edge, p: Pt) => -((p[0] - e.a[0]) * e.out[0] + (p[1] - e.a[1]) * e.out[1]);
+
+/** Which footprint edges the roof slopes up from ('eave'); the rest stand as gable walls up to the roof. */
+export function edgeKinds(poly: Pt[], roof: Roof): ('eave' | 'gable')[] {
+  const es = edgesOf(wound(poly));
+  if (roof.kind === 'hip') return es.map(() => 'eave');
+  if (roof.kind === 'shed') { const k = (((roof.edge ?? 0) % es.length) + es.length) % es.length; return es.map((_, i) => (i === k ? 'eave' : 'gable')); }
+  if (roof.kind === 'gable') {
+    const ax = roof.axis === 'y' ? 1 : 0;
+    const kinds = es.map((e) => (Math.abs(e.out[ax]) > 0.72 ? 'gable' as const : 'eave' as const));   // a 45-degree edge slopes
+    return kinds.includes('eave') ? kinds : es.map(() => 'gable');
+  }
+  return es.map(() => 'gable');
+}
+
+/** The polygon with each edge pushed out by its own distance. */
+function offset(es: Edge[], o: number[]): Pt[] {
+  const n = es.length;
+  return es.map((e, i) => {
+    const p = es[(i - 1 + n) % n], po = o[(i - 1 + n) % n];
+    const a1: Pt = [p.a[0] + p.out[0] * po, p.a[1] + p.out[1] * po], a2: Pt = [e.a[0] + e.out[0] * o[i], e.a[1] + e.out[1] * o[i]];
+    const den = cross(p.d, e.d);
+    if (Math.abs(den) < 1e-9) return a2;
+    const t = cross(sub(a2, a1), e.d) / den;
+    return [a1[0] + p.d[0] * t, a1[1] + p.d[1] * t];
+  });
+}
+/** The part of a convex polygon where f <= 0 (f linear). */
+function clip(poly: Pt[], f: (p: Pt) => number): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+    if (fa <= EPS) out.push(a);
+    if ((fa < -EPS && fb > EPS) || (fa > EPS && fb < -EPS)) out.push(lerp(a, b, fa / (fa - fb)));
+  }
+  return out;
+}
+
+/**
+ * One volume's walls and roof, in metres. The roof is the lowest of the planes rising from each eave edge at the
+ * pitch: over a rectangle that is a hip roof, with two edges left as gables an A roof, over an octagon a faceted
+ * spire. Each plane keeps the part of the roof outline where it is the lowest one.
+ */
+export function shell(v: Volume, cell: number): Shell {
+  const poly = wound(v.poly).map((p): Pt => [p[0] * cell, p[1] * cell]);
+  const es = edgesOf(poly), kinds = edgeKinds(v.poly, v.roof), r = v.roof;
+  const eaves = es.filter((_, i) => kinds[i] === 'eave');
+  const tan = Math.tan((Math.max(1, Math.min(80, r.pitch)) * Math.PI) / 180);
+  const zAt = (p: Pt) => (eaves.length ? v.top + tan * Math.min(...eaves.map((e) => inside(e, p))) : v.top);
+  /** The roof's height along a → b, with a point wherever two planes cross. */
+  const profile = (a: Pt, b: Pt): V3[] => {
+    const ss = [0, 1];
+    for (let i = 0; i < eaves.length; i++) for (let j = i + 1; j < eaves.length; j++) {
+      const fa = inside(eaves[i], a) - inside(eaves[j], a), fb = inside(eaves[i], b) - inside(eaves[j], b);
+      if (fa * fb < -EPS) ss.push(fa / (fa - fb));
+    }
+    ss.sort((x, y) => x - y);
+    return ss.filter((s, i) => i === 0 || s - ss[i - 1] > 1e-6).map((s) => { const p = lerp(a, b, s); return [p[0], p[1], zAt(p)]; });
+  };
+
+  // under a sloped roof the walls stop a hair short of it, so their top edge never shows through the roof's surface
+  const tuck = eaves.length ? 0.02 : 0;
+  const walls: Face[] = es.map((e, i) => {
+    const up: V3[] = kinds[i] === 'gable' && eaves.length ? profile(e.b, e.a) : [[e.b[0], e.b[1], v.top], [e.a[0], e.a[1], v.top]];
+    return { pts: [[e.a[0], e.a[1], v.base], [e.b[0], e.b[1], v.base], ...up.map((p): V3 => [p[0], p[1], p[2] - tuck])], out: [e.out[0], e.out[1], 0] };
+  });
+
+  const rim = offset(es, kinds.map((k) => (eaves.length ? (k === 'eave' ? r.eave : r.verge) : r.eave)));
+  const tops: Pt[][] = [];
+  if (!eaves.length) tops.push(rim);
+  else for (const e of eaves) {
+    let f = rim;
+    for (const o of eaves) if (o !== e && f.length >= 3) f = clip(f, (p) => inside(e, p) - inside(o, p));
+    if (f.length >= 3 && Math.abs(area(f)) > 1e-6) tops.push(f);
+  }
+  const roof: Face[] = tops.map((f) => ({ pts: f.map((p): V3 => [p[0], p[1], zAt(p)]), out: [0, 0, 1] }));
+  if (r.thick > 0) {
+    for (const f of tops) roof.push({ pts: f.map((p): V3 => [p[0], p[1], zAt(p) - r.thick]), out: [0, 0, -1] });
+    edgesOf(rim).forEach((e) => {
+      const pr = profile(e.a, e.b);
+      for (let i = 0; i + 1 < pr.length; i++) {
+        const p = pr[i], n = pr[i + 1];
+        roof.push({ pts: [p, n, [n[0], n[1], n[2] - r.thick], [p[0], p[1], p[2] - r.thick]], out: [e.out[0], e.out[1], 0] });
+      }
+    });
+  }
+  return { walls, roof };
+}
+
+/** The highest point of a volume's roof, in metres. */
+export function ridge(v: Volume, cell: number): number {
+  return Math.max(v.top, ...shell(v, cell).roof.flatMap((f) => f.pts.map((p) => p[2])));
+}
+
+export const defaultRoof = (): Roof => ({ kind: 'flat', pitch: 45, axis: 'x', edge: 0, eave: 0.3, verge: 0.2, thick: 0.2 });
+export function newVolume(doc: Building, poly: Pt[], name?: string): Volume {
+  let n = doc.volumes.length + 1;
+  while (doc.volumes.some((v) => v.id === `v${n}`)) n++;
+  return { id: `v${n}`, name: name ?? `volume ${n}`, poly, base: 0, top: 6, roof: defaultRoof() };
+}
+export const blank = (name: string): Building => ({ schema: 1, name, cell: 1.2, notes: '', volumes: [] });
+
+/** The file's text: one volume per line, so a diff shows which volume changed. */
+export function dumpBuilding(d: Building): string {
+  const { volumes, ...head } = d;
+  const top = JSON.stringify(head, null, 1).replace(/\n}$/, '');
+  return `${top},\n "volumes": [\n${volumes.map((v) => `  ${JSON.stringify(v)}`).join(',\n')}\n ]\n}\n`;
+}

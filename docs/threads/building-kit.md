@@ -1,0 +1,36 @@
+# Procedural buildings in the map editor
+
+Status: step 1 (the roughing tool) built 2026-12-06, awaiting the user's first hands-on session · Last touched: 2026-12-06
+Record: [design decision](../decisions/design/2026-12-06-procedural-buildings.md) · [code decision](../decisions/code/2026-12-06-building-volumes.md) · [the editor's README](../../tools/map-editor/README.md#buildings) · the target: `tools/kit/buildings/library.concept.jpg` · part of [the map editor](map-editor.md)
+
+## Where it stands
+
+The user wants buildings made procedurally from building blocks inside the map editor, hands-on, piece by piece, re-creating one concept picture (a library). An earlier agent-driven attempt (the unmerged branch `worktree-modular-buildings-plan`) converged slowly and looked flat next to its concept pictures. This line starts fresh from main and supersedes it; only its concept pictures and its roof idea may be borrowed.
+
+Built: the building mode (`editor.html?building=library`). Volumes with a base, a top and a roof (flat, hip, gable, shed), drawn as clay with ambient occlusion, beside the concept picture; the building saved as `tools/kit/buildings/<name>.building.json`. See the editor's README for tools and keys.
+
+## The plan, in order
+
+1. **Rough the shape** with volumes and plain roofs, judged in clay. Built.
+2. **One golden bay** taken to finished quality before going wide: one wall bay, plinth to cornice, one window.
+3. **Bottom-up across the building:**
+   - foundation: plinth, entrance landing and stairs, buttresses, pilasters;
+   - horizontal stonework: a square stringcourse, a weathered sill course, panels under the bay windows;
+   - pilaster strips;
+   - roofline: modillions under a cornice, and the bay's own roofline;
+   - roofs: A roofs both ways, the faceted bay roof, a cross gable, gable dormers, finials, ridge capping, cresting, chimney stacks;
+   - windows: recessed, drip moulding with a keystone, tracery, see-through with a lit room set back;
+   - doors, then the pediment and columns;
+   - wall extras (sigils, lights) last.
+4. **Prefabs.** Buildings placed in scenes by reference, with named style slots so materials and mouldings swap for the whole building.
+
+Three shared mechanisms are planned: profiles swept along paths (plinth, courses, cornice, hood mouldings, door surrounds, raking cornice); pilasters and buttresses as jogs in that path, with a per-course rule (wrap, stop against, pass behind); and openings as assemblies. Sculpted ornaments (capitals, finials, the gold book, modillions) are made models placed at procedural anchors.
+
+Known causes of flatness, to design against: too few depth planes, unbevelled edges, no ambient occlusion, material without continuous coursing.
+
+## Next
+
+- [ ] The user's first session with the roughing tool.
+- [ ] Profiles and the golden bay.
+
+The Meshy credits expiring 2026-12-16 are the user's to handle.

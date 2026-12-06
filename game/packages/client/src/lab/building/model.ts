@@ -62,6 +62,28 @@ export function chamferAll(poly: Pt[], n: number): Pt[] {
   return out;
 }
 
+/**
+ * Edge i (corner i to the next) moved sideways by `by`, its neighbours keeping their directions: its two corners slide
+ * along the walls either side, so a rectangle stays a rectangle and an octagon's cut corners stay at 45 degrees. Where a
+ * neighbour runs parallel to the edge the corner just moves by `by`. Null when the move would fold the outline.
+ */
+export function pushEdge(poly: Pt[], i: number, by: Pt): Pt[] | null {
+  const n = poly.length, a = poly[i], b = poly[(i + 1) % n], prev = poly[(i - 1 + n) % n], next = poly[(i + 2) % n];
+  const d = sub(b, a), a2: Pt = [a[0] + by[0], a[1] + by[1]];
+  const meet = (p: Pt, q: Pt, fallback: Pt): Pt => {
+    const e = sub(q, p), den = cross(d, e);
+    if (Math.abs(den) < 1e-9) return fallback;
+    const t = cross(sub(p, a2), e) / den;
+    return [a2[0] + d[0] * t, a2[1] + d[1] * t];
+  };
+  const na = meet(prev, a, a2), nb = meet(b, next, [b[0] + by[0], b[1] + by[1]]);
+  const out = poly.map((p): Pt => [p[0], p[1]]);
+  out[i] = na; out[(i + 1) % n] = nb;
+  const nd = sub(nb, na);
+  if (nd[0] * d[0] + nd[1] * d[1] < 1e-6 || area(out) * area(poly) <= 0 || !isConvex(out)) return null;
+  return out;
+}
+
 type Edge = { a: Pt; b: Pt; d: Pt; out: Pt };
 function edgesOf(p: Pt[]): Edge[] {
   return p.map((a, i) => {

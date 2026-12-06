@@ -35,9 +35,11 @@ A second mode of the same page for building one building from volumes ([why](../
 
 | Tool | Key | What it does |
 |---|---|---|
-| Select | V | Click a volume; drag it to move, an orange dot to move a corner, a pale dot to add one, the blue dot to set the height |
+| Select | V | Click a volume (Shift+click adds or takes out more; Ctrl+A takes all). Drag it to move, and several move together. With one selected: a green block pushes or pulls a whole wall (its neighbours keep their angles), an orange dot moves a corner, a pale dot adds one, the blue dot sets the height |
 | Box | B | Drag a rectangle on the floor for a new volume |
 | Outline | P | Click corner by corner; click the first corner again or press Enter to close |
+
+While something is dragged every volume turns see-through with its edges drawn (the dragged ones orange) and a cross at its middle. A yellow line shows where a dragged wall falls in line with another volume's wall, a blue one where two middles share an east–west or north–south line.
 
 Other keys: arrows nudge half a cell, **PgUp/PgDn** raise or lower the top half a metre, **Delete** removes the selected corner or volume, **Ctrl+D** duplicates, **Ctrl+Z / Ctrl+Y** undo and redo, **Y** clay on or off, **O** ambient occlusion, **L** the grid, **K** the concept picture (beside, over, hidden), **H** the concept's camera, **G** the game's camera, **T** straight down, **F** low from the front, **W** a wizard for scale, **?** lists the keys. The inspector sets a volume's base, top and roof (flat, hip, gable or shed; pitch, ridge axis, shed's low edge, eave, verge, thickness).
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chamferAll, defaultRoof, edgeKinds, isConvex, ridge, shell, type Pt, type Volume } from '../src/lab/building/model';
+import { chamferAll, defaultRoof, edgeKinds, isConvex, pushEdge, ridge, shell, type Pt, type Volume } from '../src/lab/building/model';
 
 const box: Pt[] = [[0, 0], [10, 0], [10, 6], [0, 6]];
 const vol = (poly: Pt[], roof: Partial<Volume['roof']>): Volume => ({ id: 'v', name: 'v', poly, base: 0, top: 4, roof: { ...defaultRoof(), eave: 0, verge: 0, thick: 0, ...roof } });
@@ -38,6 +38,17 @@ describe('building volumes', () => {
     expect(Math.min(...pts.map((p) => p[0]))).toBeCloseTo(-0.25);
     expect(Math.min(...pts.map((p) => p[2]))).toBeCloseTo(4 - 0.5 - 0.2);
     expect(shell(v, 1).roof.length).toBeGreaterThan(4);
+  });
+  it('pushing a wall keeps its neighbours\' angles', () => {
+    expect(pushEdge(box, 1, [2, 0])).toEqual([[0, 0], [12, 0], [12, 6], [0, 6]]);
+    // an octagon's east wall pulled out: its cut corners stay at 45 degrees, so it shortens
+    const oct = chamferAll([[0, 0], [6, 0], [6, 6], [0, 6]], 2), east = oct.findIndex((p, i) => p[0] === 6 && oct[(i + 1) % 8][0] === 6);
+    const out = pushEdge(oct, east, [0.5, 0])!;
+    expect(out[east][0]).toBe(6.5);
+    expect(Math.abs(out[east][1] - out[(east + 1) % 8][1])).toBeCloseTo(1);
+    expect(isConvex(out)).toBe(true);
+    // pushed in past the far wall, it would fold: refused
+    expect(pushEdge(box, 1, [-12, 0])).toBeNull();
   });
   it('knows an outline that bends inward', () => {
     expect(isConvex([[0, 0], [4, 0], [4, 4], [2, 1], [0, 4]])).toBe(false);

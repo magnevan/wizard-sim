@@ -1037,7 +1037,7 @@ const GALLERY_DEEP = 1.6;
 /** Whether carded walls get real stone trim (string courses, a corbelled cornice, pilaster strips). */
 const RELIEF = true;
 /** Window cards whose panes are cut out: how far back (u) their lit glass sits behind the frame. */
-const RECESS: Record<string, number> = { window: 0.3, lancet: 0.3, tall: 0.4 };
+const RECESS: Record<string, number> = { window: 0.45, lancet: 0.45, tall: 0.5 };
 const PANE_MAT = new THREE.MeshStandardMaterial({ color: 0x7a4a1c, emissive: 0xf08c2c, emissiveIntensity: 0.42, roughness: 0.35 });
 const BACKDROP: Record<string, THREE.Material | null> = {};
 /** A wall seen through an opening, set back for parallax (content/generated/textures/<name>.png, 3:2, tiling sideways): unlit, as painted. Without the picture, `plain`. */
@@ -1092,7 +1092,11 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
         box(g, PLINTH_MAT, 0, L, y + H - 0.24, y + H, -0.1, 0.55); box(g, STONE_MAT, 0, L, y + H - 0.5, y + H - 0.24, -0.1, 0.3);
         for (let x = 0.5; x < L; x += 1) box(g, PLINTH_MAT, x - 0.16, x + 0.16, y + H - 0.82, y + H - 0.5, -0.1, 0.46);
       }
-      if (i === 0) { box(g, STONE_MAT, -0.3, 0.3, y, y + H, -0.1, 0.45); if (k === 0) box(g, PLINTH_MAT, -0.4, 0.4, y, y + yOf(0.6), -0.1, 0.58); }   // a pilaster strip where a bay starts
+      if (i === 0 && w >= 2) {                            // a stepped buttress strip where a bay starts: deepest at the ground, set off at each floor (narrow bays stay plain: strips that close read as fluting)
+        const d = Math.max(0.45, 1.0 - k * 0.28);
+        box(g, STONE_MAT, -0.38, 0.38, y, y + H, -0.1, d); box(g, PLINTH_MAT, -0.42, 0.42, y + H - 0.1, y + H + 0.06, -0.1, d + 0.05);
+        if (k === 0) box(g, PLINTH_MAT, -0.5, 0.5, y, y + yOf(0.6), -0.1, d + 0.16);
+      }   // a pilaster strip where a bay starts
     }
     if (storeys > 0 && k === storeys - 1) { const o = new THREE.Mesh(CARD_GEO, eaveShade()); o.position.set(L / 2, y + H - 0.7, 0.045); o.scale.set(L, 1.4, 1); o.renderOrder = 2; g.add(o); }
   };

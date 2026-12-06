@@ -53,7 +53,7 @@ Opus critic, out of 10, hall / library / lodgings / workshops / range: round 14 
 
 What changed: a gable roof is trimmed to its wall lines (no wings where a porch meets a taller part); paving under carded buildings (it shows under an overhang and behind an arcade); hip caps skip edges under 1.5 u; no eaves overhang into a part within 3 m of the same height; chimney stacks carry two flues; tall buttresses end in a pinnacle; gatehouses have a 7 m ground storey and an 8 u gate card; the observatory is nearly the tower's width; the library's stacks are gabled; the range's spire stands on a stone base; a `loft` storey kind (loft doors under a hoist beam, from `loftdoor.png`).
 
-Still open from the critic: the gate passages have no vault and no view through; the lodgings' oriel is a recessed bay under a pyramid cap, not a corbelled octagon; the library tower's walls are blank; the hall's west lean-to roof overhangs its wall; the workshops have no water tank (the picture is `pieces/tank.png`, waiting for the user's OK before Meshy) and a small forge chimney; no banners or steps anywhere; wall cards flat.
+Still open from the critic: the gate passages have no vault and no view through; the lodgings' oriel is a recessed bay under a pyramid cap, not a corbelled octagon; the library tower's walls are blank; the hall's west lean-to roof overhangs its wall; the workshops have a small forge chimney and no water tank (the user, 2026-12-05: leave the tank out; the buildings may not end up looking exactly like these paintings and one-off flair does not generalise; the picture stays at `pieces/tank.png`); no banners or steps anywhere; wall cards flat.
 
 ## Next
 

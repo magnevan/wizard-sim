@@ -3,7 +3,8 @@
  * z its y, y is up, in the kit's units (kit-render's M per metre), so a building sits in a kit scene at the same scale.
  */
 import * as THREE from 'three';
-import { shell, type Face, type Volume } from './model';
+import { shell, type Building, type Face, type Volume } from './model';
+import { trim } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
 export const M = 1 / 0.6;
@@ -22,7 +23,18 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
     if (l < 1e-9) continue;
     nx /= l; ny /= l; nz /= l;
     if (nx * f.out[0] + ny * f.out[2] + nz * f.out[1] < 0) { p.reverse(); nx = -nx; ny = -ny; nz = -nz; }
-    for (let i = 1; i + 1 < p.length; i++) for (const v of [p[0], p[i], p[i + 1]]) { pos.push(v[0], v[1], v[2]); nor.push(nx, ny, nz); }
+    let tris: number[][] = [];
+    if (f.concave) {
+      // flattened onto its own plane and cut into triangles there
+      const u = new THREE.Vector3(nx, ny, nz).cross(Math.abs(ny) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), w = new THREE.Vector3(nx, ny, nz).cross(u);
+      tris = THREE.ShapeUtils.triangulateShape(p.map((q) => new THREE.Vector2(q[0] * u.x + q[1] * u.y + q[2] * u.z, q[0] * w.x + q[1] * w.y + q[2] * w.z)), []);
+    } else for (let i = 1; i + 1 < p.length; i++) tris.push([0, i, i + 1]);
+    for (const t of tris) {
+      // each triangle wound to face the same way as the polygon, whichever way the cutter turned it
+      const [a, b, c] = t.map((k) => p[k]), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
+      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); nor.push(nx, ny, nz); }
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -30,11 +42,12 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
   return g;
 }
 
-/** One volume: a walls mesh and a roof mesh, each casting and taking shadow. Its group carries userData.vol (the id). */
-export function volumeGroup(v: Volume, cell: number, mats: { wall: THREE.Material; roof: THREE.Material }): THREE.Group {
-  const s = shell(v, cell), g = new THREE.Group();
+/** One volume: a walls mesh, a roof mesh and its stonework (trim.ts), each casting and taking shadow. Its group carries userData.vol (the id). */
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material }): THREE.Group {
+  const s = shell(v, doc.cell), g = new THREE.Group();
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
-  for (const [faces, mat] of [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof]] as const) {
+  for (const [faces, mat] of [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], [trim(v, doc), mats.wall]] as const) {
+    if (!faces.length) continue;
     const m = new THREE.Mesh(geometry(faces), mat);
     m.castShadow = m.receiveShadow = true;
     g.add(m);

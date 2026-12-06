@@ -1,0 +1,209 @@
+/**
+ * A volume's stonework, as plain geometry: courses (a profile swept round the walls at a height: plinth, stringcourse,
+ * sill course, cornice) and piers (pilasters and buttresses standing out from the walls). A course that wraps follows
+ * the piers out and back; one that doesn't runs straight and the piers stand over it. Where another volume stands in
+ * the way a course stops inside it, so two volumes' courses meet in the corner between them.
+ * why: code/2026-12-06-building-stonework
+ */
+import { wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
+
+/** A moulding's cross-section: [out from the wall, up], metres, from the wall at its foot to the wall at its top. */
+export type Profile = { pts: Pt[] };
+/** `at`: metres from the volume's base up to the profile's foot, or (from: 'top') from the wall top down to its top. */
+export type Course = { id: string; name: string; profile: string; at: number; from: 'base' | 'top'; scale: number; wrap: boolean };
+/**
+ * A set of piers on every wall: at the corners, spaced along the walls (one about every `spacing` metres), or both.
+ * `from`: metres above the base where they start; `to`: metres below the wall top where they end. A buttress steps
+ * back part way up and has sloped tops.
+ */
+export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; from: number; to: number };
+
+export const PRESETS: Record<string, Profile> = {
+  plinth: { pts: [[0, 0], [0.16, 0], [0.16, 0.6], [0.1, 0.68], [0.1, 0.78], [0.04, 0.84], [0, 0.84]] },
+  band: { pts: [[0, 0], [0.07, 0], [0.09, 0.02], [0.09, 0.2], [0.07, 0.22], [0, 0.22]] },
+  sill: { pts: [[0, 0], [0.1, 0.03], [0.14, 0.03], [0.14, 0.11], [0.02, 0.2], [0, 0.2]] },
+  cornice: { pts: [[0, 0], [0.06, 0], [0.06, 0.1], [0.14, 0.16], [0.14, 0.24], [0.3, 0.36], [0.42, 0.4], [0.42, 0.52], [0.38, 0.56], [0, 0.56]] },
+};
+export const profileOf = (doc: Building, name: string): Profile => doc.profiles?.[name] ?? PRESETS[name] ?? PRESETS.band;
+export const profileNames = (doc: Building) => [...new Set([...Object.keys(PRESETS), ...Object.keys(doc.profiles ?? {})])];
+const heightOf = (p: Profile) => Math.max(...p.pts.map((q) => q[1]));
+
+const STARTS: Record<string, Omit<Course, 'id'>> = {
+  plinth: { name: 'plinth', profile: 'plinth', at: 0, from: 'base', scale: 1, wrap: true },
+  band: { name: 'stringcourse', profile: 'band', at: 4, from: 'base', scale: 1, wrap: true },
+  sill: { name: 'sill course', profile: 'sill', at: 1.6, from: 'base', scale: 1, wrap: false },
+  cornice: { name: 'cornice', profile: 'cornice', at: 0, from: 'top', scale: 1, wrap: true },
+};
+const nextId = (have: { id: string }[], p: string) => { let n = have.length + 1; while (have.some((h) => h.id === `${p}${n}`)) n++; return `${p}${n}`; };
+export function newCourse(v: Volume, kind: keyof typeof STARTS | string): Course {
+  return { id: nextId(v.courses ?? [], 'c'), ...(STARTS[kind] ?? STARTS.band) };
+}
+export function newPiers(v: Volume, kind: Piers['kind']): Piers {
+  return kind === 'buttress'
+    ? { id: nextId(v.piers ?? [], 'p'), name: 'buttresses', kind, place: 'corners', width: 0.9, depth: 0.7, spacing: 4.8, from: 0, to: 2 }
+    : { id: nextId(v.piers ?? [], 'p'), name: 'pilasters', kind, place: 'both', width: 0.6, depth: 0.14, spacing: 3.6, from: 0, to: 0 };
+}
+
+type Edge = { a: Pt; b: Pt; d: Pt; out: Pt; len: number };
+function edgesOf(p: Pt[]): Edge[] {
+  return p.map((a, i) => {
+    const b = p[(i + 1) % p.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    return { a, b, d, out: [d[1], -d[0]], len };
+  });
+}
+const along = (e: Edge, t: number, o: number): Pt => [e.a[0] + e.d[0] * t + e.out[0] * o, e.a[1] + e.d[1] * t + e.out[1] * o];
+/** Where edge `p` pushed out by op meets the next edge `e` pushed out by oe. */
+function corner(p: Edge, op: number, e: Edge, oe: number): Pt {
+  const a1 = along(p, 0, op), a2 = along(e, 0, oe), den = p.d[0] * e.d[1] - p.d[1] * e.d[0];
+  if (Math.abs(den) < 1e-9) return a2;
+  const t = ((a2[0] - a1[0]) * e.d[1] - (a2[1] - a1[1]) * e.d[0]) / den;
+  return [a1[0] + p.d[0] * t, a1[1] + p.d[1] * t];
+}
+
+/** A pier set's stretches of one wall, in metres along it. */
+function spans(p: Piers, len: number): [number, number][] {
+  const out: [number, number][] = [], w = Math.min(p.width, len);
+  if (p.place !== 'spaced') { if (len > 2 * w + 0.3) out.push([0, w], [len - w, len]); else out.push([0, len]); }
+  if (p.place !== 'corners') {
+    const n = Math.max(1, Math.round(len / Math.max(0.5, p.spacing)));
+    for (let k = 1; k < n; k++) out.push([(k * len) / n - w / 2, (k * len) / n + w / 2]);
+  }
+  return out;
+}
+/** A pier set's stages on a volume: [from z, to z, depth], bottom up. */
+function stages(p: Piers, v: Volume): [number, number, number][] {
+  const z0 = v.base + p.from, z1 = v.top - p.to;
+  if (z1 - z0 < 0.2) return [];
+  if (p.kind === 'pilaster') return [[z0, z1, p.depth]];
+  const mid = z0 + (z1 - z0) * 0.58;
+  return [[z0, mid, p.depth], [mid, z1, p.depth * 0.55]];
+}
+const depthAt = (p: Piers, v: Volume, z: number) => stages(p, v).find((s) => z >= s[0] && z <= s[1])?.[2] ?? 0;
+
+/** How far the wall line stands out along one wall at height z: [from t, to t, out] stretches covering the wall. */
+function steps(v: Volume, len: number, z: number): [number, number, number][] {
+  const raised = (v.piers ?? []).flatMap((p) => { const d = depthAt(p, v, z); return d > 0 ? spans(p, len).map((s) => [s[0], s[1], d] as [number, number, number]) : []; });
+  const cuts = [...new Set([0, len, ...raised.flatMap((r) => [r[0], r[1]])].map((t) => Math.max(0, Math.min(len, t))))].sort((a, b) => a - b);
+  const out: [number, number, number][] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const m = (cuts[i] + cuts[i + 1]) / 2, o = Math.max(0, ...raised.filter((r) => m > r[0] && m < r[1]).map((r) => r[2]));
+    if (out.length && out[out.length - 1][2] === o) out[out.length - 1][1] = cuts[i + 1]; else out.push([cuts[i], cuts[i + 1], o]);
+  }
+  return out;
+}
+
+type Seg = { p: Pt; q: Pt; cutStart: boolean; cutEnd: boolean };
+/** The line a course follows round the volume at height z: the footprint, out and back round the piers if it wraps. */
+function pathAt(v: Volume, es: Edge[], z: number, wrap: boolean): Pt[] {
+  const st = es.map((e) => (wrap ? steps(v, e.len, z) : [[0, e.len, 0] as [number, number, number]]));
+  const pts: Pt[] = [];
+  es.forEach((e, i) => {
+    const pi = (i - 1 + es.length) % es.length, s = st[i];
+    pts.push(corner(es[pi], st[pi][st[pi].length - 1][2], e, s[0][2]));
+    for (let k = 0; k + 1 < s.length; k++) pts.push(along(e, s[k][1], s[k][2]), along(e, s[k][1], s[k + 1][2]));
+  });
+  return pts.filter((p, i) => { const n = pts[(i + 1) % pts.length]; return Math.hypot(n[0] - p[0], n[1] - p[1]) > 1e-6; });
+}
+/** The stretch [t0, t1] of p → q that lies inside a convex outline, or null. */
+function within(poly: Edge[], p: Pt, q: Pt): [number, number] | null {
+  let t0 = 0, t1 = 1;
+  for (const e of poly) {
+    const fp = -((p[0] - e.a[0]) * e.out[0] + (p[1] - e.a[1]) * e.out[1]), fq = -((q[0] - e.a[0]) * e.out[0] + (q[1] - e.a[1]) * e.out[1]);
+    if (fp < 0 && fq < 0) return null;
+    if (fp < 0) t0 = Math.max(t0, fp / (fp - fq)); else if (fq < 0) t1 = Math.min(t1, fp / (fp - fq));
+  }
+  return t1 - t0 > 1e-6 ? [t0, t1] : null;
+}
+/** A closed line cut where other volumes stand in the way; what is left, as runs of points. `closed`: nothing was cut. */
+function runs(path: Pt[], blockers: Edge[][]): { pts: Pt[]; closed: boolean }[] {
+  const segs: Seg[] = [];
+  path.forEach((p, i) => {
+    const q = path[(i + 1) % path.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n: Pt = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l];
+    // tested a little outside the line, so a wall shared with a neighbour counts as inside it
+    const tp: Pt = [p[0] + n[0] * 0.02, p[1] + n[1] * 0.02], tq: Pt = [q[0] + n[0] * 0.02, q[1] + n[1] * 0.02];
+    let keep: [number, number][] = [[0, 1]];
+    for (const b of blockers) {
+      const w = within(b, tp, tq); if (!w) continue;
+      keep = keep.flatMap(([a, c]): [number, number][] => [[a, Math.min(c, w[0])], [Math.max(a, w[1]), c]]).filter(([a, c]) => c - a > 1e-6);
+    }
+    const at = (t: number): Pt => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    // a cut end runs a little way into the neighbour, so no gap shows
+    for (const [a, c] of keep) segs.push({ p: at(a > 1e-6 ? a - 0.08 / l : 0), q: at(c < 1 - 1e-6 ? c + 0.08 / l : 1), cutStart: a > 1e-6, cutEnd: c < 1 - 1e-6 });
+  });
+  if (!segs.length) return [];
+  if (segs.length === path.length && segs.every((s) => !s.cutStart && !s.cutEnd)) return [{ pts: path, closed: true }];
+  const out: Pt[][] = [];
+  let prev: Seg | null = null;
+  for (const s of segs) {
+    const joins = prev && !prev.cutEnd && !s.cutStart && Math.hypot(prev.q[0] - s.p[0], prev.q[1] - s.p[1]) < 1e-6;
+    if (joins) out[out.length - 1].push(s.q); else out.push([s.p, s.q]);
+    prev = s;
+  }
+  const first = segs[0], last = segs[segs.length - 1];
+  if (out.length > 1 && !last.cutEnd && !first.cutStart && Math.hypot(last.q[0] - first.p[0], last.q[1] - first.p[1]) < 1e-6) out[0] = [...out.pop()!, ...out[0].slice(1)];
+  return out.map((pts) => ({ pts, closed: false }));
+}
+
+/** A profile swept along a run of points at height z0: a strip per profile edge per stretch, mitred at the bends. */
+function sweep(run: { pts: Pt[]; closed: boolean }, prof: Pt[], z0: number): Face[] {
+  const { pts, closed } = run, n = pts.length, faces: Face[] = [];
+  const count = closed ? n : n - 1;
+  const normal = (i: number): Pt => { const p = pts[i % n], q = pts[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; };
+  const mitre = (i: number): Pt => {
+    const a = closed || i > 0 ? normal((i - 1 + n) % n) : null, b = closed || i < n - 1 ? normal(i) : null;
+    if (!a) return b!; if (!b) return a;
+    const k = Math.max(0.3, 1 + a[0] * b[0] + a[1] * b[1]);
+    return [(a[0] + b[0]) / k, (a[1] + b[1]) / k];
+  };
+  const ms = pts.map((_, i) => mitre(i));
+  const at = (i: number, j: number): V3 => [pts[i][0] + ms[i][0] * prof[j][0], pts[i][1] + ms[i][1] * prof[j][0], z0 + prof[j][1]];
+  for (let i = 0; i < count; i++) {
+    const k = (i + 1) % n, nn = normal(i);
+    for (let j = 0; j + 1 < prof.length; j++) {
+      const dout = prof[j + 1][0] - prof[j][0], dup = prof[j + 1][1] - prof[j][1];
+      if (Math.abs(dout) < 1e-9 && Math.abs(dup) < 1e-9) continue;
+      faces.push({ pts: [at(i, j), at(k, j), at(k, j + 1), at(i, j + 1)], out: [nn[0] * dup, nn[1] * dup, -dout] });
+    }
+  }
+  if (!closed) for (const [i, s] of [[0, -1], [n - 1, 1]] as const) {
+    const nn = normal(i === 0 ? 0 : n - 2);
+    faces.push({ pts: prof.map((_, j) => at(i, j)), out: [-nn[1] * s, nn[0] * s, 0], concave: true });
+  }
+  return faces;
+}
+
+/** One volume's courses and piers, in metres. */
+export function trim(v: Volume, doc: Building): Face[] {
+  if (!v.courses?.length && !v.piers?.length) return [];
+  const m = (poly: Pt[]) => wound(poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
+  const es = edgesOf(m(v.poly)), faces: Face[] = [];
+  const blockersAt = (z: number) => doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && o.base < z && o.top > z).map((o) => edgesOf(m(o.poly)));
+
+  for (const c of v.courses ?? []) {
+    const prof = profileOf(doc, c.profile).pts.map((p): Pt => [p[0] * c.scale, p[1] * c.scale]), h = Math.max(...prof.map((p) => p[1]));
+    const z0 = c.from === 'top' ? v.top - c.at - h : v.base + c.at;
+    for (const r of runs(pathAt(v, es, z0 + h / 2, c.wrap), blockersAt(z0 + h / 2))) faces.push(...sweep(r, prof, z0));
+  }
+
+  for (const p of v.piers ?? []) for (const [za, zb, depth] of stages(p, v)) {
+    const blockers = blockersAt((za + zb) / 2), slope = p.kind === 'buttress' ? Math.min(0.45, depth * 0.8) : 0;
+    es.forEach((e, i) => {
+      const prev = es[(i - 1 + es.length) % es.length], next = es[(i + 1) % es.length];
+      const atCorner = p.place !== 'spaced';
+      for (const [t0, t1] of spans(p, e.len)) {
+        const mid = along(e, (t0 + t1) / 2, depth + 0.02);
+        if (blockers.some((b) => b.every((o) => (mid[0] - o.a[0]) * o.out[0] + (mid[1] - o.a[1]) * o.out[1] <= 0))) continue;   // buried in a neighbour
+        // at a corner the pier turns it with its neighbour on the next wall: their outer faces meet on the corner's mitre
+        const o0 = t0 <= 1e-6 && atCorner ? corner(prev, depth, e, depth) : along(e, t0, depth), o1 = t1 >= e.len - 1e-6 && atCorner ? corner(e, depth, next, depth) : along(e, t1, depth);
+        const i0 = along(e, t0, -0.03), i1 = along(e, t1, -0.03), zo = zb - slope;
+        const at = (q: Pt, z: number): V3 => [q[0], q[1], z];
+        faces.push({ pts: [at(o0, za), at(o1, za), at(o1, zo), at(o0, zo)], out: [e.out[0], e.out[1], 0] });
+        faces.push({ pts: [at(i0, za), at(o0, za), at(o0, zo), at(i0, zb)], out: [-e.d[0], -e.d[1], 0] });
+        faces.push({ pts: [at(o1, za), at(i1, za), at(i1, zb), at(o1, zo)], out: [e.d[0], e.d[1], 0] });
+        faces.push({ pts: [at(i0, zb), at(i1, zb), at(o1, zo), at(o0, zo)], out: [e.out[0] * slope, e.out[1] * slope, Math.max(depth, 0.01)] });
+      }
+    });
+  }
+  return faces;
+}
+export { heightOf as profileHeight };

@@ -1,6 +1,6 @@
 // usage: node scripts/building-check.mjs [--url http://localhost:5187] [--shot out.png] [--drag-shot mid-drag.png]
 // Checks the map editor's building mode by hand, as a user would: on a scratch building of its own it selects
-// a volume by clicking it, raises its top by the blue handle, drags a corner, draws a box, and undoes. Needs a running
+// a volume by clicking it, raises its top by the blue handle, drags a corner, moves and groups volumes, adds stonework, reshapes a moulding, draws a box, and undoes. Needs a running
 // dev server (npm run dev). The scratch file (tools/kit/buildings/zz-check.building.json) is removed at the end.
 import { existsSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -100,12 +100,26 @@ try {
   await page.keyboard.press('Escape'); await settle();
   await page.mouse.click(...await B('b.screen(12.5, 5, 6)')); await settle();
 
+  // stonework on the right wing: a plinth, pilasters, and the moulding editor
+  await page.click('[data-addc="plinth"]'); await settle();
+  await page.click('[data-addp="pilaster"]'); await settle();
+  const stone = await volume('v2');
+  ok(stone.courses?.length === 1 && stone.courses[0].profile === 'plinth', 'the Plinth button adds a plinth course');
+  ok(stone.piers?.length === 1 && stone.piers[0].kind === 'pilaster', 'the Pilasters button adds a set of pilasters');
+  await page.click('.stone [data-act="edit"]'); await settle();
+  ok(await page.evaluate(() => document.getElementById('profed').style.display === 'block' && document.querySelectorAll('#pf-svg circle').length >= 3), 'the pencil opens the moulding editor with its points');
+  const dot = await page.evaluate(() => { const r = document.querySelector('#pf-svg circle[data-i="1"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await drag(dot, [dot[0] + 30, dot[1]]);
+  const own = await B('b.doc().profiles?.plinth?.pts');
+  ok(!!own && own[1][0] > 0.16, `dragging a point reshapes the moulding in the building's own copy (${own?.[1]})`);
+  if (shot) { await page.screenshot({ path: resolve(shot) }); console.log(`shot -> ${resolve(shot)}`); }
+  await page.click('#pf-x'); await settle();
+
   await page.keyboard.press('b');
   await drag(await B('b.screen(-8, 10)'), await B('b.screen(-4, 13)'));
   const made2 = await B('b.doc().volumes.at(-1)');
   ok((await B('b.state().volumes')) === count + 1, 'the box tool adds a volume');
   ok(JSON.stringify(made2.poly) === JSON.stringify([[-8, 10], [-4, 10], [-4, 13], [-8, 13]]), `where it was dragged (${JSON.stringify(made2.poly)})`);
-  if (shot) { await page.screenshot({ path: resolve(shot) }); console.log(`shot -> ${resolve(shot)}`); }
 
   await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await settle();
   ok((await B('b.state().volumes')) === count, 'Ctrl+Z takes it away again');

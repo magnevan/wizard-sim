@@ -1034,6 +1034,8 @@ function cardMat(name: string): THREE.Material | null {
 const DORMER_ASPECT = 0.627;
 /** u a glazed gallery's lit room stands back behind its glass: the parallax that makes the glass read as glass. */
 const GALLERY_DEEP = 1.6;
+/** Whether carded walls get real stone trim (string courses, a corbelled cornice, pilaster strips). */
+const RELIEF = true;
 const BACKDROP: Record<string, THREE.Material | null> = {};
 /** A wall seen through an opening, set back for parallax (content/generated/textures/<name>.png, 3:2, tiling sideways): unlit, as painted. Without the picture, `plain`. */
 function backdrop(name: string, plain: number | null): THREE.Material | null {
@@ -1079,6 +1081,14 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
   };
   const body = () => {                                     // the wall behind the cards, and the eaves' shade along a top storey
     box(g, STONE_MAT, 0, L, y, y + H, -0.6, 0);
+    if (storeys > 0 && RELIEF) {                           // real relief over the flat cards: what stands proud of the wall catches light and throws shade
+      if (k < storeys - 1) { box(g, PLINTH_MAT, 0, L, y + H - 0.2, y + H + 0.06, -0.1, 0.34); box(g, STONE_MAT, 0, L, y + H - 0.36, y + H - 0.2, -0.1, 0.18); }   // a string course at each floor
+      else {                                               // under the eaves: a cornice on a row of corbels
+        box(g, PLINTH_MAT, 0, L, y + H - 0.24, y + H, -0.1, 0.55); box(g, STONE_MAT, 0, L, y + H - 0.5, y + H - 0.24, -0.1, 0.3);
+        for (let x = 0.5; x < L; x += 1) box(g, PLINTH_MAT, x - 0.16, x + 0.16, y + H - 0.82, y + H - 0.5, -0.1, 0.46);
+      }
+      if (i === 0) { box(g, STONE_MAT, -0.3, 0.3, y, y + H, -0.1, 0.45); if (k === 0) box(g, PLINTH_MAT, -0.4, 0.4, y, y + yOf(0.6), -0.1, 0.58); }   // a pilaster strip where a bay starts
+    }
     if (storeys > 0 && k === storeys - 1) { const o = new THREE.Mesh(CARD_GEO, eaveShade()); o.position.set(L / 2, y + H - 0.7, 0.045); o.scale.set(L, 1.4, 1); o.renderOrder = 2; g.add(o); }
   };
   const centred = (name: string) => {

@@ -13,7 +13,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -342,8 +342,10 @@ cv.addEventListener('pointerdown', (ev) => {
     if (!id) return;
     selVertex = null;
     // Shift adds a volume to the selection or takes it out; a plain click on one of several keeps them, to drag them together
-    if (ev.shiftKey) sel = sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id];
-    else if (!sel.includes(id)) sel = [id];
+    // a click on a grouped volume means its whole group; Alt reaches the one volume, to edit it
+    const ids = ev.altKey ? [id] : withGroup(id);
+    if (ev.shiftKey) sel = ids.every((s) => sel.includes(s)) ? sel.filter((s) => !ids.includes(s)) : [...new Set([...sel, ...ids])];
+    else if (ev.altKey || !sel.includes(id)) sel = ids;
     if (sel.includes(id)) {
       controls.enabled = false; cv.setPointerCapture(ev.pointerId);
       drag = { kind: 'move', from: body.point.clone(), orig: new Map(picked().map((p) => [p.id, p.poly.map((c): Pt => [c[0], c[1]])])), y: body.point.y };
@@ -352,6 +354,14 @@ cv.addEventListener('pointerdown', (ev) => {
   }
   if (sel.length && !ev.shiftKey) { sel = []; selVertex = null; rebuildOverlay(); renderUI(); }
 }, true);
+cv.addEventListener('dblclick', (ev) => {
+  // inside a group: the one volume under the pointer, with its handles
+  if (viewer || tool !== 'select') return;
+  aim(ev);
+  let o: THREE.Object3D | null = ray.intersectObjects(built.children, true)[0]?.object ?? null;
+  while (o && !o.userData.vol) o = o.parent;
+  if (o) { sel = [o.userData.vol as string]; selVertex = null; rebuildOverlay(); renderUI(); }
+});
 cv.addEventListener('pointermove', (ev) => {
   lastGround = onLevel(ev);
   if (drawing && lastGround) {
@@ -414,11 +424,36 @@ function remove() {
   else { doc.volumes = doc.volumes.filter((o) => !sel.includes(o.id)); sel = []; }
   commit();
 }
+/** A volume's group mates and itself. */
+function withGroup(id: string): string[] {
+  const g = vol(id)?.group;
+  return g ? doc.volumes.filter((v) => v.group === g).map((v) => v.id) : [id];
+}
+/** The group's name when the selection is exactly one whole group. */
+function wholeGroup(): string | null {
+  const g = picked()[0]?.group;
+  return g && sel.length > 1 && picked().every((v) => v.group === g) && doc.volumes.filter((v) => v.group === g).length === sel.length ? g : null;
+}
+const freeGroupName = (base: string) => { let n = base, i = 2; while (doc.volumes.some((v) => v.group === n)) n = `${base} ${i++}`; return n; };
+function group() {
+  if (sel.length < 2) { toast('Select two or more volumes to group (Shift+click)'); return; }
+  const name = freeGroupName('group');
+  for (const v of picked()) v.group = name;
+  commit(); toast('Grouped: a click on one selects them all. Alt+click reaches one. Ctrl+Shift+G ungroups');
+}
+function ungroup() {
+  const gs = new Set(picked().map((v) => v.group).filter(Boolean));
+  if (!gs.size) return;
+  for (const v of doc.volumes) if (gs.has(v.group)) delete v.group;
+  commit();
+}
 function duplicate() {
-  const made: string[] = [];
+  const made: string[] = [], names = new Map<string, string>();
   for (const v of picked()) {
     const c = newVolume(doc, v.poly.map((p): Pt => [p[0] + 1, p[1] + 1]), `${v.name} copy`);
     Object.assign(c, { base: v.base, top: v.top, roof: { ...v.roof } });
+    // copies of a group's volumes make a group of their own
+    if (v.group) { if (!names.has(v.group)) names.set(v.group, freeGroupName(`${v.group} copy`)); c.group = names.get(v.group); }
     doc.volumes.push(c); made.push(c.id);
   }
   if (made.length) { sel = made; selVertex = null; commit(); }
@@ -430,6 +465,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
     if (k === 'z') { e.preventDefault(); step(undo, redo); } else if (k === 'y') { e.preventDefault(); step(redo, undo); } else if (k === 'd') { e.preventDefault(); duplicate(); }
+    else if (k === 'g') { e.preventDefault(); if (e.shiftKey) ungroup(); else group(); }
     else if (k === 'a') { e.preventDefault(); sel = doc.volumes.map((v) => v.id); selVertex = null; rebuildOverlay(); renderUI(); }
     return;
   }
@@ -499,11 +535,22 @@ const num = (label: string, k: string, val: number, stepBy: number, unit = 'm', 
 function renderInspect() {
   const v = one(), box = $('inspect');
   if (sel.length > 1) {
-    box.innerHTML = `<h3>${sel.length} volumes</h3>
+    const g = wholeGroup(), anyGroup = picked().some((p) => p.group);
+    box.innerHTML = `<h3>${g ? 'Group' : `${sel.length} volumes`}</h3>
+      ${g ? `<div class="row"><label>Name</label><input id="g-name" value="${esc(g)}"></div>` : ''}
       <p class="meta">${picked().map((p) => esc(p.name)).join(', ')}</p>
-      <p class="meta">Drag any of them to move them together; the arrows nudge them. Shift+click adds or takes one out.</p>
-      <div class="row"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><button class="btn danger" id="v-del">Delete</button></div>`;
+      <p class="meta">${g ? 'A click on any of them selects the group. Alt+click (or double-click) reaches one volume, to change its shape.' : 'Drag any of them to move them together; the arrows nudge them. Shift+click adds or takes one out.'}</p>
+      <div class="row">${g ? '' : '<button class="btn" id="g-make" title="Ctrl+G">Group</button>'}${anyGroup ? '<button class="btn" id="g-break" title="Ctrl+Shift+G">Ungroup</button>' : ''}<button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><button class="btn danger" id="v-del">Delete</button></div>`;
     $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
+    if ($('g-make')) $('g-make').onclick = group;
+    if ($('g-break')) $('g-break').onclick = ungroup;
+    if ($('g-name')) $('g-name').onchange = (e) => {
+      const n = (e.target as HTMLInputElement).value.trim();
+      if (!n || n === g) return;
+      if (doc.volumes.some((v) => v.group === n)) { toast(`There is already a group called ${n}`, true); renderInspect(); return; }
+      for (const v of picked()) v.group = n;
+      commit();
+    };
     return;
   }
   if (!v) {
@@ -530,6 +577,7 @@ function renderInspect() {
   const kinds: RoofKind[] = ['flat', 'gable', 'hip', 'shed'];
   box.innerHTML = `<h3>Volume</h3>
     <div class="row"><label>Name</label><input data-k="name" value="${esc(v.name)}"></div>
+    ${v.group ? `<div class="row"><label>Group</label><button class="btn" id="v-group" title="Select the whole group">${esc(v.group)}</button></div>` : ''}
     <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m, ${v.poly.length} corners, walls ${(v.top - v.base).toFixed(2)} m, peak at ${ridge(v, doc.cell).toFixed(2)} m${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
     ${num('Base', 'base', v.base, 0.25, 'm', 'Where the walls start: above 0 it floats, as a pediment on columns does')}
     ${num('Top', 'top', v.top, 0.25, 'm', 'Where the walls end and the roof starts')}
@@ -561,10 +609,28 @@ function renderInspect() {
     selVertex = null; commit();
   };
   $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
+  if ($('v-group')) $('v-group').onclick = () => { sel = withGroup(v.id); selVertex = null; rebuildOverlay(); renderUI(); };
 }
 function renderLists() {
-  $('lists').innerHTML = `<h3>Volumes (${doc.volumes.length})</h3>${doc.volumes.map((v) => `<div class="item ${sel.includes(v.id) ? 'pin' : ''}" data-id="${v.id}"><b>${esc(v.name)}</b> <span class="meta">${v.base ? `${v.base}–` : ''}${v.top} m · ${v.roof.kind}</span></div>`).join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
-  $('lists').querySelectorAll<HTMLElement>('.item').forEach((el) => { el.onclick = (e) => { const id = el.dataset.id!; sel = e.shiftKey ? (sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id]) : [id]; selVertex = null; rebuildOverlay(); renderUI(); }; });
+  const row = (v: Volume, inGroup: boolean) => `<div class="item ${sel.includes(v.id) ? 'pin' : ''}" data-id="${v.id}" style="${inGroup ? 'margin-left:14px' : ''}"><b>${esc(v.name)}</b> <span class="meta">${v.base ? `${v.base}–` : ''}${v.top} m · ${v.roof.kind}</span></div>`;
+  // loose volumes in their order, each group as a headed block where its first volume stands
+  const seen = new Set<string>();
+  const rows = doc.volumes.map((v) => {
+    if (!v.group) return row(v, false);
+    if (seen.has(v.group)) return '';
+    seen.add(v.group);
+    const mates = doc.volumes.filter((o) => o.group === v.group);
+    return `<div class="item ${mates.every((m) => sel.includes(m.id)) ? 'pin' : ''}" data-group="${esc(v.group)}"><b>▾ ${esc(v.group)}</b> <span class="meta">group of ${mates.length}</span></div>${mates.map((m) => row(m, true)).join('')}`;
+  });
+  $('lists').innerHTML = `<h3>Volumes (${doc.volumes.length})</h3>${rows.join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
+  $('lists').querySelectorAll<HTMLElement>('.item').forEach((el) => {
+    el.onclick = (e) => {
+      // a group's heading means the group; a volume's own row means that volume alone
+      const ids = el.dataset.group != null ? doc.volumes.filter((v) => v.group === el.dataset.group).map((v) => v.id) : [el.dataset.id!];
+      sel = e.shiftKey ? (ids.every((s) => sel.includes(s)) ? sel.filter((s) => !ids.includes(s)) : [...new Set([...sel, ...ids])]) : ids;
+      selVertex = null; rebuildOverlay(); renderUI();
+    };
+  });
 }
 function renderConcept() {
   const c = $('bconcept');
@@ -575,6 +641,7 @@ function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists()
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>
   <tr><td>V B P</td><td>Select, box, outline</td></tr>
   <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height</td></tr>
+  <tr><td>Ctrl+G · Ctrl+Shift+G</td><td>Group the selected volumes, so a click on one selects them all · ungroup. Alt+click or double-click reaches one volume of a group</td></tr>
   <tr><td>Shift+click · Ctrl+A</td><td>Add a volume to the selection or take it out, then drag any to move them together · select all</td></tr>
   <tr><td>Arrows · PgUp/PgDn</td><td>Nudge half a cell · raise or lower the top half a metre</td></tr>
   <tr><td>Delete · Ctrl+D</td><td>Remove the selected corner or volume · duplicate</td></tr>

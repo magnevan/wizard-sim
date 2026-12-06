@@ -20,7 +20,8 @@ export type Roof = {
   /** metres of roof slab */
   thick: number;
 };
-export type Volume = { id: string; name: string; poly: Pt[]; base: number; top: number; roof: Roof };
+/** `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. */
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof };
 export type Camera = { pos: V3; target: V3; fov: number };
 export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; volumes: Volume[] };
 /** A flat convex polygon and the way its outside faces. */

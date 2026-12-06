@@ -19,17 +19,17 @@
   }
  },
  "volumes": [
-  {"id":"v1","name":"hall","poly":[[-14,-5],[8,-5],[8,3],[-14,3]],"base":0,"top":9,"roof":{"kind":"gable","pitch":45,"axis":"x","edge":0,"eave":0.4,"verge":0.2,"thick":0.25}},
-  {"id":"v2","name":"right wing","poly":[[8,-6],[17,-6],[17,5],[8,5]],"base":0,"top":12.5,"roof":{"kind":"gable","pitch":35,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.25}},
-  {"id":"v3","name":"left cross wing","poly":[[-19,-5],[-13,-5],[-13,4.5],[-19,4.5]],"base":0,"top":9,"roof":{"kind":"gable","pitch":50,"axis":"y","edge":0,"eave":0.4,"verge":0.3,"thick":0.25}},
-  {"id":"v4","name":"bay","poly":[[-18.5,4],[-13.5,4],[-13.5,5.5],[-15,7],[-17,7],[-18.5,5.5]],"base":0,"top":8,"roof":{"kind":"hip","pitch":42,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.2}},
-  {"id":"v5","name":"tower","poly":[[-21,-9],[-17,-9],[-17,-5],[-21,-5]],"base":0,"top":13,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0.2,"verge":0.2,"thick":0.3}},
-  {"id":"v6","name":"lantern","poly":[[-20,-8.5],[-18,-8.5],[-17.5,-8],[-17.5,-6],[-18,-5.5],[-20,-5.5],[-20.5,-6],[-20.5,-8]],"base":13,"top":15.5,"roof":{"kind":"hip","pitch":40,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.2}},
-  {"id":"v7","name":"landing","poly":[[-6.5,3],[1.5,3],[1.5,7.5],[-6.5,7.5]],"base":0,"top":0.6,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
-  {"id":"v8","name":"pediment","poly":[[-5.5,3],[0.5,3],[0.5,6.5],[-5.5,6.5]],"base":5,"top":5.6,"roof":{"kind":"gable","pitch":25,"axis":"y","edge":0,"eave":0.3,"verge":0.35,"thick":0.2}},
-  {"id":"v9","name":"column 1","poly":[[-5.25,5.75],[-4.75,5.75],[-4.75,6.25],[-5.25,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
-  {"id":"v10","name":"column 2","poly":[[-4,5.75],[-3.5,5.75],[-3.5,6.25],[-4,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
-  {"id":"v11","name":"column 3","poly":[[-1.5,5.75],[-1,5.75],[-1,6.25],[-1.5,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
-  {"id":"v12","name":"column 4","poly":[[-0.25,5.75],[0.25,5.75],[0.25,6.25],[-0.25,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}}
+  {"id":"v1","name":"hall","poly":[[-9,-5],[12.5,-5],[12.5,3],[-9,3]],"base":0,"top":9,"roof":{"kind":"gable","pitch":35,"axis":"x","edge":0,"eave":0.4,"verge":0.2,"thick":0.25}},
+  {"id":"v2","name":"right wing","poly":[[8,-6],[17,-6],[17,5],[8,5]],"base":0,"top":9.75,"roof":{"kind":"gable","pitch":35,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.25}},
+  {"id":"v3","name":"left cross wing","poly":[[-14,-10],[-6,-10],[-6,5],[-14,5]],"base":0,"top":9,"roof":{"kind":"gable","pitch":45,"axis":"y","edge":0,"eave":0.4,"verge":0.3,"thick":0.25}},
+  {"id":"v4","name":"bay","poly":[[-13.5,4.5],[-6.5,4.5],[-6.5,5],[-8.5,7],[-11.5,7],[-13.5,5]],"base":0,"top":8,"roof":{"kind":"hip","pitch":42,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.2}},
+  {"id":"v5","name":"tower","group":"tower","poly":[[-14,-8.5],[-10,-8.5],[-10,-4.5],[-14,-4.5]],"base":0,"top":13,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0.2,"verge":0.2,"thick":0.3}},
+  {"id":"v6","name":"lantern","group":"tower","poly":[[-13,-8],[-11,-8],[-10.5,-7.5],[-10.5,-5.5],[-11,-5],[-13,-5],[-13.5,-5.5],[-13.5,-7.5]],"base":13,"top":15.5,"roof":{"kind":"hip","pitch":40,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.2}},
+  {"id":"v7","name":"landing","group":"portico","poly":[[-3,3],[5,3],[5,7.5],[-3,7.5]],"base":0,"top":0.6,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v8","name":"pediment","group":"portico","poly":[[-2,3],[4,3],[4,6.5],[-2,6.5]],"base":5,"top":5.6,"roof":{"kind":"gable","pitch":25,"axis":"y","edge":0,"eave":0.3,"verge":0.35,"thick":0.2}},
+  {"id":"v9","name":"column 1","group":"portico","poly":[[-1.75,5.75],[-1.25,5.75],[-1.25,6.25],[-1.75,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v10","name":"column 2","group":"portico","poly":[[-0.5,5.75],[0,5.75],[0,6.25],[-0.5,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v11","name":"column 3","group":"portico","poly":[[2,5.75],[2.5,5.75],[2.5,6.25],[2,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v12","name":"column 4","group":"portico","poly":[[3.25,5.75],[3.75,5.75],[3.75,6.25],[3.25,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}}
  ]
 }

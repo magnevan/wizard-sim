@@ -38,6 +38,10 @@ Nothing proposed.
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### Maps and content
+
+- 2026-12-06 · [Buildings are built procedurally in the map editor, from volumes](design/2026-12-06-procedural-buildings.md)
+
 ### Visuals and deaths
 
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
@@ -60,6 +64,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-06 · [A building is overlapping convex volumes, with the roof as the lowest of its eave planes](code/2026-12-06-building-volumes.md)
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-05 · [Shield's force field: a wall-hit note from the sim, the glass pane in the view](code/2026-12-05-force-field.md)

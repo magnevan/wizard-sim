@@ -77,6 +77,19 @@
   #concept .foot input { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fffaf2; flex: 1; min-width: 80px; }
   body.dropping::after { content: 'Drop the image: it becomes a concept for this map'; position: absolute; inset: 0; display: grid; place-items: center; background: #4a5a7acc; color: #fff; font-size: 22px; pointer-events: none; z-index: 9; }
   #keys { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 560px; padding: 16px 20px; display: none; z-index: 5; }
+  body.building #palette, body.building #brushbar, body.building #concept { display: none; }
+  body.building #side { bottom: 8px; }
+  body.building #help { bottom: 12px; }
+  #top .btn.on { background: var(--slate); color: #fff; border-color: var(--slate); }
+  #top a.btn { text-decoration: none; }
+  #bconcept { position: absolute; display: none; }
+  #bconcept.side { display: block; left: 74px; bottom: 44px; width: 34vw; z-index: 2; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 16px #0005; }
+  #bconcept.side img { display: block; width: 100%; }
+  #bconcept.over { display: block; inset: 0; pointer-events: none; }
+  #bconcept.over img { width: 100%; height: 100%; object-fit: contain; opacity: .5; }
+  #bconcept input { position: absolute; left: 8px; bottom: 6px; width: 110px; pointer-events: auto; }
+  #bconcept.over input { left: 80px; bottom: 44px; }
+  body.viewer #bconcept { display: none !important; }
   #keys table { border-collapse: collapse; width: 100%; } #keys td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } #keys td:first-child { white-space: nowrap; font-weight: 600; width: 130px; }
 </style>
 </head>
@@ -111,6 +124,10 @@
   <tr><td>Esc</td><td>Clear the selection; with nothing selected, the inspector shows the map (grow, shrink, notes)</td></tr>
 </table><p class="meta" style="margin:10px 0 0">New level: “+ level” in the palette, name it, then paint where it goes. Stairs: select an edge between two levels and “Add a stair here”, or drag along it with S. Curves: drag along a level's edge with A, then move out for the bulge.</p></div>
 <div id="err"></div>
-<script type="module" src="./src/lab/editor/main.ts"></script>
+<div id="bconcept" class="off"><img id="bc-img" alt=""><input type="range" id="bc-op" min="0.1" max="1" step="0.05" value="1" title="How solid the picture is"></div>
+<script type="module">
+  // ?building=<name> opens the building mode; anything else, the maps
+  if (new URLSearchParams(location.search).has('building')) import('./src/lab/editor/building.ts'); else import('./src/lab/editor/main.ts');
+</script>
 </body>
 </html>

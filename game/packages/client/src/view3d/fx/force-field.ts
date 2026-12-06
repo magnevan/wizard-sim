@@ -21,7 +21,14 @@ import * as THREE from 'three';
 import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, runeMax, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
-import { FIRE_TEX } from './fire-sheets';
+import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
+import { COAT_ARCANE } from './coat-arcane';
+import { COAT_COLD } from './coat-cold';
+import { COAT_FIRE } from './coat-fire';
+import { COAT_LIFE } from './coat-life';
+import { COAT_LIGHTNING } from './coat-lightning';
+import { COAT_STEAM } from './coat-steam';
+import { COAT_WATER } from './coat-water';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -249,188 +256,12 @@ float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a
  * coated field always still reads as Shield's.
  * why: code/2026-12-06-coated-fields
  */
-const COATS = /* glsl */ `
-vec4 coatFire(float k, float u, float y, float dC, float s) {
-  // the Burning sheath's recipe (fire-body.ts): the painted flow of tongues panning up the glass, bent by noise, eroded
-  // by a threshold that rises with height so it breaks into tongues; toon heat bands in HDR; a deep red outline
-  float t = uTime;
-  float n1 = fbm(vec2(u * 1.1 + s * 9.0, y * 0.8 - t * 2.4)), n2 = fbm(vec2(u * 2.6 + 11.0, y * 1.9 - t * 4.2));
-  float n = n1 * 0.62 + n2 * 0.38;
-  vec2 fuv = vec2(u * 0.42 + (n1 - 0.5) * 0.25, y * 0.3 - t * 1.25 + (n2 - 0.5) * 0.12);
-  vec3 tex = uHasFlow > 0.5 ? texture2D(uFlow, fuv).rgb : vec3(n);
-  float tl = max(tex.r, max(tex.g, tex.b)), val = n * 0.45 + tl * 0.55 + 0.2;
-  float front = 1.0 + 2.0 * k;
-  float er = 0.12 + 0.95 * smoothstep(0.0, front, y);
-  // the crest burns too: tongues streaming up off it into the haze
-  float erC = mix(2.0, 0.2 + 0.85 * smoothstep(-0.7, 0.45, dC) / (0.6 + 0.4 * k), smoothstep(-1.1, -0.6, dC));
-  er = min(er, erC);
-  float a = smoothstep(er - 0.03, er + 0.03, val);
-  float line = smoothstep(er - 0.1, er - 0.04, val) - a;   // the outline, just outside the flame
-  float h = 0.08 + 0.75 * clamp(er, 0.0, 1.0) + (0.5 - n) * 0.9;
-  vec3 white = vec3(2.6, 2.3, 1.6), yellow = vec3(2.0, 1.05, 0.12), orange = vec3(1.25, 0.3, 0.03), red = vec3(0.6, 0.07, 0.015);
-  float e = 0.02;
-  vec3 c = mix(white, yellow, smoothstep(0.16 - e, 0.16 + e, h));
-  c = mix(c, orange, smoothstep(0.45 - e, 0.45 + e, h));
-  c = mix(c, red, smoothstep(0.72 - e, 0.72 + e, h));
-  vec3 painted = tex * vec3(2.4, 1.2, 0.55) * mix(vec3(1.0), vec3(0.8, 0.42, 0.3), smoothstep(0.45, 1.0, h));
-  c = mix(c, painted, 0.55 * uHasFlow);
-  float cover = mix(0.35, 0.85, smoothstep(0.12, 0.55, tl));
-  vec4 o = vec4(c * cover, cover) * a + vec4(0.32, 0.04, 0.01, 0.75) * line * 0.9;
-  // soot rising above the tongues
-  float soot = (1.0 - a) * smoothstep(0.55, 0.8, fbm(vec2(u * 1.4 + s, y * 0.8 - t * 1.3))) * smoothstep(front * 0.5, front, y) * (1.0 - smoothstep(-0.2, 0.4, dC)) * 0.3 * k;
-  return vec4(o.rgb * (1.0 - soot), min(1.0, o.a + soot));
-}
-vec4 coatCold(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
-  // rime creeping in from the foot, the edges and the crest, further with more runes
-  float from = min(min(dFoot, dEdge), max(0.0, -dC));
-  float reach = 0.5 + 1.7 * k;
-  float n = fbm(vec2(u, y) * 1.2 + s * 7.0);
-  float m = 1.0 - smoothstep(reach * 0.55, reach, from + (n - 0.5) * 1.4);
-  vec2 q = vec2(u, y) * 2.6 + s * 11.0;
-  float vein = (1.0 - smoothstep(0.0, 0.045, cellEdge(q))) * 0.9 + (1.0 - smoothstep(0.0, 0.03, cellEdge(q * 2.4 + 3.1))) * 0.6;
-  vein *= smoothstep(0.0, 0.4, m);
-  float film = m * 0.5;
-  vec3 col = vec3(0.2, 0.32, 0.46) * film + vec3(0.92, 0.98, 1.0) * vein * 1.1;
-  float a = film + vein * 0.55;
-  // ice teeth along the crest, serrated, a dark steel line at their foot
-  float tu = u * 2.4 + s * 3.0, x = fract(tu), id = floor(tu);
-  float th = (0.14 + 0.28 * h21(vec2(id, 3.0))) * (0.45 + 0.55 * k);
-  float tooth = step(-0.05, dC) * step(dC, th * (1.0 - abs(2.0 * x - 1.0)));
-  vec3 facet = mix(vec3(0.62, 0.84, 0.98), vec3(0.95, 1.0, 1.0), step(0.5, x));
-  col = mix(col, facet, tooth); a = max(a, tooth * 0.92);
-  float steel = exp(-abs(dC + 0.03) / 0.025) * 0.7;
-  col = mix(col, vec3(0.09, 0.2, 0.42), steel * 0.8); a = max(a, steel);
-  // glints twinkling, stepped
-  vec2 g = vec2(u, y) * 3.0; vec2 gi = floor(g);
-  float on = step(0.82, h21(gi + floor(uTime * 1.7)));
-  float glint = on * exp(-length(fract(g) - h22(gi)) * 22.0) * m;
-  col += vec3(1.0) * glint * 1.5; a += glint * 0.6;
-  return vec4(col, a);
-}
-vec4 coatWater(float k, float u, float y, float dC, float dFoot, float s) {
-  float fall = uTime * 2.4;
-  // a thin sheet running down the glass, streaks stretched along the fall, the middle faster
-  float st = vnoise(vec2(u * 6.0 + s * 13.0, y * 0.35 + fall));
-  float st2 = vnoise(vec2(u * 14.0 + s * 3.0, y * 0.5 + fall * 1.5));
-  float streak = smoothstep(0.72, 0.95, st) * 0.7 + smoothstep(0.8, 0.97, st2) * 0.5;
-  float thick = 0.6 + 0.4 * fbm(vec2(u * 0.7 + s, y * 0.3 + fall * 0.3));
-  float film = (0.36 + 0.18 * k) * thick;
-  vec3 col = mix(vec3(0.02, 0.16, 0.26), vec3(0.08, 0.36, 0.46), smoothstep(0.5, 1.0, thick)) * film;
-  float a = film;
-  // rivulets: thicker water, aqua, hiding what's behind rather than adding light (water never glows)
-  float sa = streak * 0.5 * (0.6 + 0.4 * k);
-  col = col * (1.0 - sa) + vec3(0.32, 0.62, 0.72) * sa; a = a * (1.0 - sa) + sa;
-  // beads sliding down
-  vec2 q = vec2(u * 3.0, y * 2.2 + uTime * 0.9); vec2 qi = floor(q);
-  float bead = step(0.7 - 0.2 * k, h21(qi + 5.0)) * (1.0 - smoothstep(0.06, 0.11, length((fract(q) - h22(qi)) * vec2(1.0, 0.7))));
-  col = mix(col, vec3(0.85, 0.97, 1.0), bead * 0.8); a = max(a, bead * 0.75);
-  // foam pouring off the crest and splashing at the foot
-  float foam = exp(-abs(dC) / 0.12) * smoothstep(0.4, 0.75, vnoise(vec2(u * 6.0, uTime * 3.0 + y * 2.0)));
-  foam += exp(-dFoot / 0.2) * smoothstep(0.45, 0.8, vnoise(vec2(u * 5.0 + uTime * 0.5, uTime * 4.0)));
-  foam *= (0.5 + 0.5 * k);
-  col = mix(col, vec3(0.95, 0.99, 1.0), min(1.0, foam)); a = max(a, min(1.0, foam) * 0.85);
-  return vec4(col, a);
-}
-vec4 coatLightning(float k, float u, float y, float dEdge, float s) {
-  vec3 col = vec3(0.0); float a = 0.0;
-  // still, jagged bolts across the face, fired on jittered beats, flashing then dying as afterimages
-  float W = 2.2, ci = floor(u / W);
-  for (int j = -1; j <= 1; j++) {
-    float c = ci + float(j), rate = 3.0 + 2.0 * k;
-    float tb = uTime * rate + h21(vec2(c, 9.0 + s)), beat = floor(tb), age = fract(tb) / rate;
-    if (h21(vec2(c, beat)) > 0.75 + 0.25 * k) continue;
-    float u0 = c * W + h21(vec2(c, beat + 1.3)) * W * 0.5, len = 1.4 + 2.2 * h21(vec2(c, beat + 2.7));
-    float f = (u - u0) / len;
-    if (f < 0.0 || f > 1.0) continue;
-    float y0 = 0.5 + h21(vec2(c, beat + 4.1)) * 3.3, y1 = 0.5 + h21(vec2(c, beat + 5.3)) * 3.3;
-    float kn = f * 8.0, i0 = floor(kn), fr = fract(kn);
-    float j0 = (h21(vec2(i0, beat + c * 3.1)) - 0.5) * 0.8 * step(0.5, i0);
-    float j1 = (h21(vec2(i0 + 1.0, beat + c * 3.1)) - 0.5) * 0.8 * step(i0 + 1.0, 7.5);
-    float d = abs(y - mix(y0, y1, f) - mix(j0, j1, fr));
-    float life = age < 0.06 ? 1.0 : 0.25 + 0.75 * exp(-(age - 0.06) * 8.0);
-    float core = exp(-d / 0.02) * life, glow = exp(-d / 0.14) * life, ink = exp(-d / 0.3) * life;
-    // a dark violet halo under each bolt, so it reads on the pale stone
-    col = col * (1.0 - ink * 0.55) + vec3(0.1, 0.03, 0.22) * ink * 0.55;
-    col += vec3(2.2, 2.1, 2.4) * core + vec3(1.0, 0.8, 1.5) * glow;
-    a = a * (1.0 - ink * 0.55) + ink * 0.55 + core * 0.8 + glow * 0.35;
-  }
-  // charged air in the glass: faint violet veins; filaments clinging to the edges
-  float vein = (1.0 - smoothstep(0.0, 0.035, cellEdge(vec2(u, y) * 1.5 + s * 5.0))) * (0.12 + 0.16 * k);
-  float fil = exp(-dEdge / 0.12) * step(0.6, vnoise(vec2(y * 9.0, floor(uTime * 12.0)))) * k;
-  col += vec3(0.6, 0.45, 1.0) * vein + vec3(0.85, 0.8, 1.0) * fil; a += vein * 0.6 + fil * 0.5;
-  return vec4(col, a);
-}
-vec4 coatLife(float k, float u, float y, float dC, float dFoot, float s) {
-  // a green-gold glow through the glass, stronger towards the foot and the crest
-  float film = (0.22 + 0.14 * k) * (0.7 + 0.5 * max(exp(-y / 1.2), exp(-abs(dC) / 0.6)));
-  vec3 col = vec3(0.16, 0.42, 0.1) * film; float a = film * 0.8;
-  // pollen motes rising through the glass, gold-white and green
-  vec2 q = vec2(u * 2.4 + s * 7.0, y * 1.7 - uTime * 0.7); vec2 qi = floor(q);
-  float has = step(1.0 - (0.35 + 0.4 * k), h21(qi));
-  float d = length(fract(q) - h22(qi)), r = 0.07 + 0.09 * h21(qi + 2.0);
-  float mote = has * exp(-d * d / (r * r)) * (0.6 + 0.4 * sin(uTime * 5.0 + h21(qi) * 30.0));
-  col += mix(vec3(1.9, 1.8, 0.9), vec3(0.6, 1.7, 0.5), 0.35 + 0.65 * h21(qi + 1.0)) * mote * 1.4; a += mote * 0.7;
-  // leaves of light drifting up off the crest
-  vec2 lq = vec2(u * 1.3 + s * 3.0, dC * 2.2 - uTime * 0.9); vec2 li = floor(lq);
-  vec2 lp = fract(lq) - h22(li); float ang = h21(li) * 6.28 + uTime;
-  lp = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * lp;
-  float leaf = step(0.55 - 0.25 * k, h21(li + 3.0)) * (1.0 - smoothstep(0.8, 1.0, length(lp * vec2(9.0, 18.0)))) * step(-0.6, dC);
-  col = mix(col, vec3(0.45, 0.9, 0.35), leaf); a = max(a, leaf * 0.9);
-  // grass and a few flowers along the foot
-  float bu = u * 10.0 + s * 4.0, bx = fract(bu), bid = floor(bu);
-  float bh = (0.3 + 0.5 * h21(vec2(bid, 1.0))) * (0.6 + 0.4 * k) * step(0.15, h21(vec2(bid, 2.0)));
-  float sway = sin(uTime * 2.0 + bid) * 0.12 * y / max(bh, 0.01);
-  float blade = step(y, bh) * step(abs(bx - 0.5 - sway), 0.2 * (1.0 - y / max(bh, 0.01)));
-  col = mix(col, mix(vec3(0.15, 0.45, 0.12), vec3(0.45, 0.85, 0.3), y / max(bh, 0.01)), blade); a = max(a, blade);
-  float flower = step(0.84, h21(vec2(bid, 7.0))) * (1.0 - smoothstep(0.07, 0.1, length(vec2((bx - 0.5) * 0.1, y - bh) * vec2(10.0, 1.0))));
-  col = mix(col, h21(vec2(bid, 8.0)) < 0.5 ? vec3(1.0) : vec3(1.0, 0.7, 0.85), flower); a = max(a, flower);
-  return vec4(col, a);
-}
-vec4 coatArcane(float k, float u, float y, float dC, float s) {
-  float film = 0.16 + 0.1 * k;
-  vec3 col = vec3(0.3, 0.03, 0.3) * film; float a = film;
-  // discrete glyph rings set in the glass, stepping round and pulsing on beats
-  float sp = 3.4, R = 0.85 * (0.8 + 0.2 * k);
-  vec2 p = vec2(mod(u + s * 7.0, sp) - sp * 0.5, y - 2.3);
-  float r = length(p), ang = atan(p.y, p.x), rot = floor(uTime * 2.0) * 0.26;
-  float beat = exp(-fract(uTime * 2.0) * 4.0) * 0.4;
-  float ring = exp(-abs(r - R) / 0.022) + exp(-abs(r - R * 0.76) / 0.018) * 0.8;
-  float tick = step(0.55, fract((ang + rot) * 16.0 / 6.2832)) * step(R * 0.78, r) * step(r, R * 0.97);
-  float dia = exp(-abs(abs(p.x) + abs(p.y) - R * 0.46) / 0.02) * step(r, R * 0.7);
-  float glyph = ring + tick * 0.7 + dia * 0.8;
-  float dark = exp(-abs(r - R) / 0.08) * 0.5;
-  col = mix(col, vec3(0.16, 0.02, 0.2), dark); a = max(a, dark);
-  col += mix(vec3(0.95, 0.2, 0.85), vec3(1.0, 0.85, 1.0), 0.3) * glyph * (1.0 + beat); a += glyph * 0.7;
-  // a white-hot plasma edge along the crest, wisps rising off it
-  float plasma = exp(-abs(dC) / 0.05) * 1.2 + exp(-abs(dC) / 0.2) * 0.5;
-  float wisp = step(0.0, dC) * smoothstep(0.55, 0.85, 1.0 - abs(fbm(vec2(u * 3.0, dC * 3.0 - uTime * 2.0)) * 2.0 - 1.0)) * exp(-dC / 0.25);
-  col += vec3(1.0, 0.75, 1.0) * plasma * k + vec3(0.9, 0.2, 0.85) * wisp * k; a += (plasma * 0.5 + wisp * 0.5) * k;
-  return vec4(col, a);
-}
-vec4 coatSteam(float k, float u, float y, float dC, float dFoot, float s) {
-  // vapour boiling up off the face: densest low, rolling over the crest, rising faster as it climbs
-  vec2 q = vec2(u * 0.75 + s * 5.0, y * 0.6 - uTime * (0.7 + 0.08 * y));
-  float n = fbm(q + vec2(fbm(q * 1.7) * 0.9, 0.0));
-  float dens = smoothstep(0.28, 0.62, n) * (0.35 + 0.75 * max(exp(-y / 1.8), exp(-abs(dC) / 0.5))) * (0.55 + 0.45 * k);
-  // grey in its rolls so it reads as a body on pale stone, warm white where it's lit
-  vec3 c = mix(vec3(0.3, 0.3, 0.33), vec3(1.05, 1.0, 0.95), smoothstep(0.45, 0.8, n));
-  float a = min(0.92, dens * 2.6);
-  vec3 col = c * a + vec3(1.0, 0.7, 0.5) * exp(-dFoot / 0.25) * 0.25 * k;
-  // condensation beads on the glass
-  vec2 b = vec2(u, y) * 5.0; vec2 bi = floor(b);
-  float bead = step(0.75, h21(bi + s)) * (1.0 - smoothstep(0.05, 0.09, length(fract(b) - h22(bi))));
-  col = mix(col, vec3(1.0, 0.97, 0.93), bead * 0.6); a = max(a, bead * 0.5);
-  return vec4(col, a);
-}
+const LOOKS: CoatLook[] = [COAT_FIRE, COAT_COLD, COAT_WATER, COAT_LIGHTNING, COAT_LIFE, COAT_ARCANE, COAT_STEAM];
+const COATS = LOOKS.map((l) => l.glsl).join('\n') + /* glsl */ `
 vec4 coatOf(float id, float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
   if (id < 0.5 || k <= 0.0) return vec4(0.0);
-  if (id < 1.5) return coatFire(k, u, y, dC, s);
-  if (id < 2.5) return coatCold(k, u, y, dC, dFoot, dEdge, s);
-  if (id < 3.5) return coatWater(k, u, y, dC, dFoot, s);
-  if (id < 4.5) return coatLightning(k, u, y, dEdge, s);
-  if (id < 5.5) return coatLife(k, u, y, dC, dFoot, s);
-  if (id < 6.5) return coatArcane(k, u, y, dC, s);
-  return coatSteam(k, u, y, dC, dFoot, s);
+  ${LOOKS.map((l) => `if (abs(id - ${l.id}.0) < 0.5) return ${l.fn}(k, u, y, dC, dFoot, dEdge, s);`).join('\n  ')}
+  return vec4(0.0);
 }`;
 
 const PANE_FRAG = /* glsl */ `
@@ -440,8 +271,6 @@ uniform vec4 uHitB[${MAX_HITS}];
 uniform float uNHits;
 uniform vec4 uScar[${MAX_SCARS}];   // x, y, z, wall slot
 uniform float uNScars;
-uniform sampler2D uFlow;   // Fire's painted flow of tongues (fire-sheets.ts), for the Fire coat
-uniform float uHasFlow;
 varying vec3 vWorld;
 varying vec4 vWall;
 varying vec4 vUV;
@@ -656,7 +485,7 @@ export class ForceFields {
     uHitA: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
     uHitB: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
     uScar: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) },
-    uFlow: { value: FIRE_TEX.flow }, uHasFlow: { value: FIRE_TEX.flow ? 1 : 0 },
+    ...Object.assign({}, ...LOOKS.map((l) => l.uniforms ?? {})),
   };
   private readonly pane = new Dyn();
   private readonly seam = new Dyn();
@@ -682,6 +511,7 @@ export class ForceFields {
       mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order;   // ?fxoff= (view3d/fx-off.ts)
       this.group.add(mesh);
     }
+    for (const l of LOOKS) if (l.group) this.group.add(l.group);
     this.group.name = 'force-field';
     // the refraction: the same glass, drawn into the stage's distortion pass while something flexes it
     const bendM = new THREE.ShaderMaterial({ uniforms: { ...this.U, ...FX_U }, vertexShader: BEND_VERT, fragmentShader: BEND_FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
@@ -791,7 +621,7 @@ export class ForceFields {
     for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
   }
 
-  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; }
+  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; for (const l of LOOKS) l.reset?.(); }
 
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
@@ -832,13 +662,26 @@ export class ForceFields {
         }
       }
     };
+    // the segments wearing each coat (a lead and a lesser coat each), for the coats' own layers off the glass
+    const worn = new Map<number, CoatSeg[]>();
+    const wear = (s: Seg, rise: number, live: number, age: number, hold: number, broke: number) => {
+      if (!s.coat[0]) return;
+      const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, ly = lays.get(s)!;
+      for (const [id, k] of [[s.coat[0], s.coat[1]], [s.coat[2], s.coat[3]]]) {
+        if (!id || k <= 0) continue;
+        if (!worn.has(id)) worn.set(id, []);
+        worn.get(id)!.push({ key: groupKey(s.owner, s.born), ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, nx: -dy / L, ny: dx / L, len: L, k, rise, live, age, hold, broke, seed: ly.seed, u0: ly.u0 });
+      }
+    };
     for (const s of segs) {
       const age = t - s.born * SEC, hpK = holdOf(w, s.owner);
       // it erupts out of the seam, overshoots its height and settles with a wobble
       const up = age - SEAM_IN * 0.6, r = Math.max(0, Math.min(1, up / RISE)), q = r - 1;
       const settle = up > RISE ? 0.05 * Math.sin((up - RISE) * 20) * Math.exp(-(up - RISE) * 5) : 0;
       const seam = Math.min(1, age / SEAM_IN), intro = Math.max(0, Math.min(1, 1 - up / 0.55));
-      add(s, hpK, r > 0 ? 1 + 2.7 * q * q * q + 1.7 * q * q + settle : 0, 1, seam, 1, up > 0 ? intro : 0, age);
+      const rise = r > 0 ? 1 + 2.7 * q * q * q + 1.7 * q * q + settle : 0;
+      add(s, hpK, rise, 1, seam, 1, up > 0 ? intro : 0, age);
+      wear(s, rise, 1, age, hpK, -1);
     }
     // the ends: a let-go wall sinks into its seam; a broken one is shards; the seam lingers after both
     const SH: number[] = [], SB: number[] = [], SA: number[] = [];
@@ -846,8 +689,12 @@ export class ForceFields {
       const age = t - e.tick * SEC;
       if (age < 0) continue;
       const seamLive = Math.max(0, 1 - age / LINGER) * 0.8;
-      if (!e.broke) add(e.seg, e.hpK, Math.max(0, 1 - age / SINK), Math.max(0, 1 - age / SINK) ** 0.5, 1, seamLive);
-      else {
+      const born = t - e.seg.born * SEC;
+      if (!e.broke) {
+        add(e.seg, e.hpK, Math.max(0, 1 - age / SINK), Math.max(0, 1 - age / SINK) ** 0.5, 1, seamLive);
+        wear(e.seg, Math.max(0, 1 - age / SINK), Math.max(0, 1 - age / SINK) ** 0.5, born, e.hpK, -1);
+      } else {
+        wear(e.seg, 1, age < CRACKLE ? 1 : 0, born, 0, age);
         // a beat fully cracked and bright before it goes, then shards
         add(e.seg, 0, 1, age < CRACKLE ? 1 : 0, 1, seamLive);
         this.shatter(e, age, heightAt, SH, SB, SA);
@@ -891,7 +738,10 @@ export class ForceFields {
     this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.draw(P.length / 3);
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);
-    this.group.visible = P.length + SP.length + SH.length > 0;
+    // the coats' layers off the glass: every hit and pass on the fields they're worn on
+    const coatHits: CoatHit[] = shown.map((h) => ({ key: groupKey(h.owner, h.born), x: h.x, y: h.y, h: h.h, age: t - h.tick * SEC, held: t - h.last * SEC, mode: h.mode, sign: h.sign, amp: h.amp }));
+    for (const l of LOOKS) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
+    this.group.visible = P.length + SP.length + SH.length > 0 || worn.size > 0;
     if (lights) for (const s of segs) {
       const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
       const age = t - s.born * SEC;   // a flash as it erupts
@@ -928,6 +778,7 @@ export class ForceFields {
   }
 
   dispose(): void {
-    for (const c of this.group.children) { const m = c as THREE.Mesh; m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+    for (const c of this.group.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); }
+    for (const l of LOOKS) l.dispose?.();
   }
 }

@@ -2006,4 +2006,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about these coats',
   },
+  {
+    id: 'shield-5',
+    group: 'Shield',
+    topic: 'Coated fields',
+    tab: 'Fire coat, take 2',
+    el: 'neutral',
+    date: '2026-12-06',
+    title: 'The Fire coat rebuilt after your notes',
+    lead: 'Your notes on shield-4: the fire on top popped into place and scaled away, and the concept has thin streaks of fire across the glass. Both layers are rebuilt; the soot, embers, char, light, hits and break are as before (the shield-4 Fire clips were replaced by these).',
+    items: [
+      { id: 'fire', title: 'Fire coat, take 2', text: 'The crest is one continuous ribbon of fire now, shaded like Burning on bodies: tongues are born and torn off by noise eroding them, nothing appears or scales. On the glass, thin hollow flame streaks (orange body, yellow-white edge, a red hairline) lick up from the foot in two layers, leaning and clustering, a few climbing into the crest so the frame reads as one; most of the glass stays clear. More runes, more and taller streaks. A fresh judge with the concept: no popping, “reads as flame streaks on the glass”. Open: the streaks are a little pale on the sand and their racing pulse doesn’t show at the game camera; two thin white lines flash above the crest at 4 runes (not traced yet).', img: ['cf3-runes4.png'], vid: [['cf3-wall.mp4', 'Raised before the goblins, 2 Fire'], ['cf3-pass.mp4', 'An ally’s rock through it'], ['cf3-break.mp4', 'Drained: gutters, then breaks'], ['cf3-runes1.mp4', '1 Fire rune'], ['cf3-runes4.mp4', '4 Fire runes']], ask: 'Is this the direction for the Fire coat?' },
+    ],
+    general: 'Anything else about the Fire coat',
+  },
 ];

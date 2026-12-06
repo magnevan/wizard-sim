@@ -2,18 +2,18 @@
  * The Fire coat on Shield's force field (coat-kit.ts): the pane stays Shield's glass, and fire clings to it and comes off
  * it. Four layers:
  *
- *   - **on the glass** (`glsl`): the glass warmed orange from its foot, and tongues of flame licking up it (where, by mode);
- *   - **off it** (particle batches): painted burn-out flames standing on the crest and along the foot, dark soot rising
- *     off the top, embers; a hit flares out of the glass, an ally's shot through throws a gout of fire out the far side,
- *     a break flings the flames off with the shards;
+ *   - **on the glass** (`glsl`): the glass warmed orange from its foot, and flame licking up it (how, by mode);
+ *   - **off it**: a continuous ribbon of flame along the crest (CrestRibbon, mode 0), dark soot rising off the top,
+ *     embers; a hit sends painted flames leaping up the glass, an ally's shot through throws them out the far side,
+ *     a break flings them off with the shards;
  *   - **on the floor** (a decal): char along the seam with glowing cracks while it burns, cooling for a few seconds after;
  *   - **light**: warm orange along it, flaring with each hit.
  *
  * The fire catches from the foot just after the pane erupts, gutters (lower, redder, gaps, more soot) as its hold drains,
  * sinks with the pane when let go. More runes: taller tongues, more of them, a hotter core.
  *
- * `3d.coat.fire.mode` picks how the fire sits on the glass: 0 rim (it burns along the foot, the edges and the crest and
- * leaves the middle clear), 1 sheet (tongues climb the whole pane), 2 volume (the glass stays clear and warm; the flames
+ * `3d.coat.fire.mode` picks how the fire sits on the glass: 0 streaks (thin wavering strands of flame up the glass into
+ * the crest's ribbon, the glass clear between them), 1 sheet (tongues climb the whole pane), 2 volume (the glass stays clear and warm; the flames
  * are a volume of painted flames hugging both faces).
  * why: code/2026-12-06-coated-fields
  */
@@ -22,11 +22,11 @@ import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
 import { GroundDecal, type HeightAt } from './decal';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
-import { ParticleBatch } from './particles';
+import { ParticleBatch, premulMaterial } from './particles';
 import { defKnob, setKnob } from '../../art/fx-knobs';
 import { urlKnobs } from './knobs3d';
 
-const MODE = defKnob('3d.coat.fire.mode', 0, { min: 0, max: 2, step: 1, help: 'Fire coat on Shield: 0 rim fire, 1 a sheet of tongues, 2 a volume of flames on both faces' });
+const MODE = defKnob('3d.coat.fire.mode', 0, { min: 0, max: 2, step: 1, help: 'Fire coat on Shield: 0 streaks and a crest ribbon, 1 a sheet of tongues, 2 a volume of flames on both faces' });
 { const u = urlKnobs(); if (MODE.id in u) setKnob(MODE.id, u[MODE.id]); }
 const uMode = { get value() { return MODE.v; }, set value(_v: number) { /* the knob owns it */ } };
 
@@ -62,6 +62,38 @@ vec3 cfTongues(vec2 p, float h, float reach, float s) {
   return vec3(body, heat, line);
 }
 vec3 cfMax(vec3 a, vec3 b) { return vec3(max(a.x, b.x), a.x > b.x ? a.y : b.y, max(a.z, b.z)); }
+// one layer of streaks: thin hollow tongues of flame licking up the glass (premultiplied). Each is a line of a column
+// field warped by scrolling noise and leaning by region, so they sway, lean and now and then cross; they come in clusters
+// with gaps (and more near the chain's ends), most short from the foot and a few climbing into the crest; a bright pulse
+// races up each, they flicker sideways, and their tips are eroded off by noise along them. Nothing appears or scales.
+vec4 cfStrands(float u, float y, float H, float dEdge, float g, float gut, float flare, float s, float dens) {
+  float t = uTime;
+  float lean = (vnoise(vec2(u * 0.35 + s, 3.0 + t * 0.4)) - 0.5) * 2.2;
+  float wv = (fbm(vec2(u * 0.6 + s * 5.0, y * 0.5 - t * 4.5)) - 0.5) * 2.2 + y * lean * dens * 0.35 + sin(y * 2.3 - t * 13.0 + u * 2.0) * 0.2;
+  float x = u * dens + wv, id = floor(x);
+  float fl = (vnoise(vec2(y * 3.0 + id * 7.0, t * 22.0)) - 0.5) * 0.36;
+  float dx = abs(fract(x + fl) - 0.5) / dens;
+  // clusters and gaps: whether a strand burns fades in and out softly as the cluster noise drifts, never toggles
+  float cl = vnoise(vec2(id * 0.3 + s * 4.0, t * 0.3));
+  float prob = (0.25 + 0.45 * g) * smoothstep(0.25, 0.65, cl) * 1.6 + exp(-dEdge / 0.9) * 0.6;
+  float vis = smoothstep(0.0, 0.2, prob - h21(vec2(id, s + 9.1)));
+  if (vis <= 0.0) return vec4(0.0);
+  float reach = (0.5 + (H + 0.5) * pow(h21(vec2(id, s + 3.3)), 2.5)) * (0.6 + 0.4 * g) * gut + flare * 1.5;
+  float r = y / max(reach, 0.1);
+  if (r > 1.3) return vec4(0.0);
+  float ln = fbm(vec2(id * 3.7 + s, y * 1.1 - t * 6.5));
+  float alive = smoothstep(0.0, 0.06, ln + 0.1 - (0.1 + 0.42 * r));
+  float wd = (0.12 + 0.05 * g) * (1.0 - 0.6 * clamp(r, 0.0, 1.0)) * (1.0 + flare * 0.5);
+  float q = dx / wd;
+  float body = 1.0 - smoothstep(0.9, 1.05, q);
+  float edge = smoothstep(0.55, 0.8, q) * body;
+  float rim = (1.0 - smoothstep(1.05, 1.3, q)) * (1.0 - body);
+  float pulse = smoothstep(0.7, 0.95, fract(y * 0.5 - t * 7.0 + h21(vec2(id, s)) * 7.0));
+  vec3 c = mix(vec3(2.0, 0.6, 0.06), vec3(2.2, 1.6, 0.45), max(edge, pulse * 0.85)) * (1.0 + pulse * 0.7);
+  c = mix(c, vec3(0.9, 0.18, 0.03), smoothstep(0.6, 1.0, r) * (1.0 - edge));
+  float a = body * 0.92 * alive * vis;
+  return vec4(c * a * 0.85, a) + vec4(0.3, 0.035, 0.01, 0.55) * rim * alive * vis;
+}
 vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
   float g = clamp((k - 0.45) / 0.55, 0.0, 1.0), hold = vWall.x;
   float H = y - dC;
@@ -84,10 +116,11 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
   vec3 tg = vec3(0.0, 1.0, 0.0);
   float mode = uCFMode;
   if (mode < 0.5) {
-    // rim: along the foot, up the chain's ends, along the crest; the middle stays clear glass
-    tg = cfTongues(p, y, (1.0 + 1.3 * g) * gut + flare * 2.2, s);
+    // streaks (cfStrands, composited below) over the foot they rise from, the chain's ends, and the crest's burning edge
+    // (the ribbon above carries it on)
+    tg = cfTongues(p, y, (0.45 + 0.45 * g) * gut + flare * 1.4, s);
     tg = cfMax(tg, cfTongues(p, dEdge - 0.05, (0.35 + 0.35 * g) * gut + flare * 0.8, s + 2.0));
-    tg = cfMax(tg, cfTongues(p, dC + 0.4, (0.5 + 0.5 * g) * gut + flare * 1.2, s + 4.0));
+    tg = cfMax(tg, cfTongues(p, dC + 0.25, (0.25 + 0.2 * g) * gut + flare * 1.0, s + 4.0));
   } else if (mode < 1.5) {
     // sheet: tongues climbing the whole pane from its foot, and the crest burning
     tg = cfTongues(p, y, (2.0 + 2.2 * g) * gut + flare * 2.5, s);
@@ -116,6 +149,14 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
   float warm = (near * (0.38 + 0.3 * g) * gut * wob + flare * 0.35) * caught;
   warm = min(warm, 0.7);
   o += vec4(vec3(0.85, 0.24, 0.03) * warm, warm * 0.55) * (1.0 - o.a);
+  if (mode < 0.5) {
+    // two layers of streaks at different densities and warps, so they never line up into a comb
+    vec4 st = cfStrands(u, y, H, dEdge, g, gut, flare, s, 0.8 + 0.7 * g);
+    vec4 st2 = cfStrands(u + 3.1, y, H, dEdge, g, gut, flare, s + 17.0, 1.35 + 1.0 * g);
+    st = st + st2 * (1.0 - st.a);
+    st *= caught * gaps;
+    o = st + o * (1.0 - st.a);
+  }
   // a flare's flash and a pass's glowing hole
   o.rgb += vec3(2.2, 0.9, 0.12) * min(1.0, flare) * 0.35 * caught + vec3(2.0, 0.8, 0.1) * pass * 0.8;
   o.a = min(1.0, o.a + pass * 0.3);
@@ -177,6 +218,7 @@ Particle standFlame(float slot, float back) {
   vec2 cy = cycleOf(slot, T, L); float a = cy.x, key = cy.y;
   Site st = siteAt((slot + rnd(key, 3.0)) / uCount * uTotal);
   float g = cfGrade(st.c.x), rise = st.c.y, live = st.c.z, hold = st.c.w, broke = st.d.x;
+  if (uCFMode < 0.5 && broke < 0.0) return P0();   // streaks: the crest is the ribbon; these only fly at a break
   if (rnd(key, 14.0) > 0.45 + 0.55 * g) return P0();
   if (broke < 0.0 && rnd(key, 7.0) > 0.2 + 0.8 * hold) return P0();   // guttering; a break flings them all
   float H = CREST * min(rise, 1.1);
@@ -419,6 +461,86 @@ vec4 decal(vec3 wp) {
   return vec4(col, min(1.0, a));
 }`;
 
+// ---- the crest's fire: one continuous ribbon of flame standing along the crest -----------------------------------
+
+/**
+ * A vertical sheet along every segment from just under the crest to well above it, coloured like the Burning sheath
+ * (fire-body.ts): the painted flow and two noises scrolling up fast, eroded by a threshold that climbs with height, so
+ * tongues are born and torn off by the noise itself; nothing appears or scales.
+ */
+const RIBBON_VERT = /* glsl */ `
+attribute vec4 aR;   // u along the chain, h above the crest (u), grade, on
+attribute vec4 aS;   // hold, seed
+varying vec4 vR; varying vec4 vS;
+void main() { vR = aR; vS = aS; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }
+`;
+const RIBBON_FRAG = /* glsl */ `
+uniform float uTime, uHasFlow;
+uniform sampler2D uFlow;
+varying vec4 vR; varying vec4 vS;
+float rh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float rn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y); }
+float rf(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * rn(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+void main() {
+  float u = vR.x, h = vR.y, g = vR.z, on = vR.w, hold = vS.x, s = vS.y, t = uTime;
+  float reach = (0.7 + 1.1 * g) * (0.45 + 0.55 * hold);
+  float n1 = rf(vec2(u * 1.1 + s * 9.0, h * 0.8 - t * 3.8)), n2 = rf(vec2(u * 2.6 + 11.0 + s, h * 2.0 - t * 6.8));
+  vec2 fuv = vec2(u * 0.42 + (n1 - 0.5) * 0.3, h * 0.32 - t * 1.7 + (n2 - 0.5) * 0.15);
+  vec3 tex = uHasFlow > 0.5 ? texture2D(uFlow, fuv).rgb : vec3(n1);
+  float tl = max(tex.r, max(tex.g, tex.b));
+  float val = n1 * 0.5 + n2 * 0.25 + tl * 0.25;
+  float r = max(h, 0.0) / reach;
+  float th = 0.4 + 0.32 * r;
+  float body = smoothstep(th - 0.012, th + 0.012, val);
+  float line = max(0.0, smoothstep(th - 0.05, th - 0.015, val) - body);
+  float heat = clamp(0.42 + 0.5 * r - (val - th) * 1.3 + (1.0 - hold) * 0.3, 0.0, 1.0);
+  vec3 white = vec3(2.6, 2.2, 1.5), yellow = vec3(2.0, 1.05, 0.12), orange = vec3(1.25, 0.3, 0.03), red = vec3(0.55, 0.06, 0.015);
+  float e = 0.02;
+  vec3 c = mix(white, yellow, smoothstep(0.06 - e, 0.06 + e, heat));
+  c = mix(c, orange, smoothstep(0.28 - e, 0.28 + e, heat));
+  c = mix(c, red, smoothstep(0.6 - e, 0.6 + e, heat));
+  c = mix(c, c * tex * vec3(1.6, 1.3, 1.1) + c * 0.3, 0.35 * uHasFlow);
+  float foot = smoothstep(-0.45, -0.1, h);   // it rises out of the glass's own burning crest
+  vec4 o = (vec4(c * 0.6, 0.92) * body + vec4(0.22, 0.025, 0.008, 0.8) * line) * on * foot;
+  if (o.a < 0.003) discard;
+  gl_FragColor = o;
+}
+`;
+
+class CrestRibbon {
+  readonly mesh: THREE.Mesh;
+  private geo = new THREE.BufferGeometry();
+  constructor() {
+    const m = premulMaterial(new THREE.ShaderMaterial({ uniforms: { uTime: SEG_U.uTime, uFlow: { value: FIRE_TEX.flow }, uHasFlow: { value: FIRE_TEX.flow ? 1 : 0 } }, vertexShader: RIBBON_VERT, fragmentShader: RIBBON_FRAG, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(this.geo, m);
+    this.mesh.name = 'coat.fire.crest'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
+  }
+  /** Rebuilt each frame from the segments wearing the coat (a few hundred vertices). */
+  update(list: CoatSeg[], heightAt: HeightAt, mode: number): void {
+    const P: number[] = [], R: number[] = [], S: number[] = [];
+    if (mode === 0) for (const s of list) {
+      const g = grade(s.k), H = CREST * Math.min(s.rise, 1.1), top = 1.6 + 1.8 * g;
+      let on = s.live * Math.max(0, Math.min(1, (catchOf(s.age) - 0.6) / 0.4));
+      if (s.broke >= 0) on = Math.max(0, 1 - s.broke / 0.12);
+      if (on <= 0.01 || H <= 0.1) continue;
+      const n = Math.max(1, Math.ceil(s.len / 0.25)), dx = s.bx - s.ax, dy = s.by - s.ay;
+      for (let i = 0; i < n; i++) {
+        const quad: [number, number][] = [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]];
+        for (const [c, v] of quad) {
+          const f = c / n, x = s.ax + dx * f, y = s.ay + dy * f, h = v ? top : -0.5;
+          P.push(x, heightAt(x, y) + H + h, y);
+          R.push(s.u0 + f * s.len + s.seed * 10, h, g, on);
+          S.push(s.hold, s.seed * 7, 0, 0);
+        }
+      }
+    }
+    const set = (name: string, a: number[], k: number) => this.geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), k));
+    set('position', P, 3); set('aR', R, 4); set('aS', S, 4);
+    this.mesh.visible = P.length > 0;
+  }
+  dispose(): void { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
 interface Mem { ax: number; az: number; bx: number; bz: number; g: number; first: number; last: number; burn: number; seed: number }
 
 class FireCoat implements CoatLook {
@@ -431,6 +553,7 @@ class FireCoat implements CoatLook {
   private smoke: ParticleBatch;
   private embers: ParticleBatch;
   private char: GroundDecal;
+  private crest = new CrestRibbon();
   private mem = new Map<string, Mem>();
 
   constructor() {
@@ -443,7 +566,7 @@ class FireCoat implements CoatLook {
       uMB: { value: Array.from({ length: NMEM }, () => new THREE.Vector4()) },
     } });
     this.flames.mesh.name = 'coat.fire.flames'; this.smoke.mesh.name = 'coat.fire.smoke'; this.embers.mesh.name = 'coat.fire.embers'; this.char.mesh.name = 'coat.fire.char';
-    this.group.add(this.char.mesh, this.smoke.mesh, this.flames.mesh, this.embers.mesh);
+    this.group.add(this.char.mesh, this.smoke.mesh, this.crest.mesh, this.flames.mesh, this.embers.mesh);
     this.group.name = 'coat.fire';
   }
 
@@ -490,6 +613,7 @@ class FireCoat implements CoatLook {
     });
     U.uNH.value = hs.length;
     const any = list.length > 0;
+    this.crest.update(list, heightAt, mode);
     this.flames.count = any || hs.length ? N_FLAME + hs.length * HIT_FLAMES : 0;
     this.smoke.count = any || hs.length ? N_SMOKE + hs.length * HIT_SMOKE : 0;
     this.embers.count = any || hs.length ? N_EMBER + hs.length * HIT_EMBERS : 0;
@@ -524,7 +648,7 @@ class FireCoat implements CoatLook {
 
   reset(): void { this.mem.clear(); }
 
-  dispose(): void { this.flames.dispose(); this.smoke.dispose(); this.embers.dispose(); this.char.material.dispose(); }
+  dispose(): void { this.crest.dispose(); this.flames.dispose(); this.smoke.dispose(); this.embers.dispose(); this.char.material.dispose(); }
 }
 
 export const COAT_FIRE: CoatLook = new FireCoat();

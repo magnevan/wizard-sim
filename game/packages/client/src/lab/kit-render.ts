@@ -1092,7 +1092,7 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
         box(g, PLINTH_MAT, 0, L, y + H - 0.24, y + H, -0.1, 0.55); box(g, STONE_MAT, 0, L, y + H - 0.5, y + H - 0.24, -0.1, 0.3);
         for (let x = 0.5; x < L; x += 1) box(g, PLINTH_MAT, x - 0.16, x + 0.16, y + H - 0.82, y + H - 0.5, -0.1, 0.46);
       }
-      if (i === 0 && w >= 2) {                            // a stepped buttress strip where a bay starts: deepest at the ground, set off at each floor (narrow bays stay plain: strips that close read as fluting)
+      if (i === 0 && W >= 3.9) {                            // a stepped buttress strip where a bay starts: deepest at the ground, set off at each floor (narrow bays stay plain: strips that close read as fluting)
         const d = Math.max(0.45, 1.0 - k * 0.28);
         box(g, STONE_MAT, -0.38, 0.38, y, y + H, -0.1, d); box(g, PLINTH_MAT, -0.42, 0.42, y + H - 0.1, y + H + 0.06, -0.1, d + 0.05);
         if (k === 0) box(g, PLINTH_MAT, -0.5, 0.5, y, y + yOf(0.6), -0.1, d + 0.16);

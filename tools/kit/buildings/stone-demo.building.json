@@ -1,0 +1,35 @@
+{
+ "schema": 1,
+ "name": "stone-demo",
+ "cell": 1.2,
+ "notes": "A copy of the library rough-out with a first pass of stonework, to look at: plinth, stringcourse and cornice, pilasters, buttresses.",
+ "concept": {
+  "cam": {
+   "pos": [
+    -81.53,
+    62.37,
+    144.21
+   ],
+   "target": [
+    -4,
+    14.18,
+    -1.5
+   ],
+   "fov": 28
+  }
+ },
+ "volumes": [
+  {"id":"v1","name":"hall","poly":[[-9,-5],[12.5,-5],[12.5,3],[-9,3]],"base":0,"top":9,"roof":{"kind":"gable","pitch":35,"axis":"x","edge":0,"eave":0.4,"verge":0.2,"thick":0.25},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1,"wrap":true},{"id":"c2","name":"stringcourse","profile":"band","at":4.2,"from":"base","scale":1,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1,"wrap":true}],"piers":[{"id":"p1","name":"pilaster","kind":"pilaster","place":"spaced","width":0.6,"depth":0.14,"spacing":4.3,"from":0,"to":0.56}]},
+  {"id":"v2","name":"right wing","poly":[[8,-6],[17,-6],[17,5],[8,5]],"base":0,"top":9.75,"roof":{"kind":"gable","pitch":35,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.25},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1,"wrap":true},{"id":"c2","name":"stringcourse","profile":"band","at":4.2,"from":"base","scale":1,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1,"wrap":true},{"id":"c4","name":"band 2","profile":"band","at":6.6,"from":"base","scale":1,"wrap":true}],"piers":[{"id":"p1","name":"pilaster","kind":"pilaster","place":"both","width":0.6,"depth":0.14,"spacing":2.7,"from":0,"to":0.56}]},
+  {"id":"v3","name":"left cross wing","poly":[[-14,-10],[-6,-10],[-6,5],[-14,5]],"base":0,"top":9,"roof":{"kind":"gable","pitch":45,"axis":"y","edge":0,"eave":0.4,"verge":0.3,"thick":0.25},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1,"wrap":true},{"id":"c2","name":"stringcourse","profile":"band","at":4.2,"from":"base","scale":1,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1,"wrap":true}],"piers":[{"id":"p1","name":"buttress","kind":"buttress","place":"both","width":0.9,"depth":0.7,"spacing":4.8,"from":0,"to":2.2}]},
+  {"id":"v4","name":"bay","poly":[[-13.5,4.5],[-6.5,4.5],[-6.5,5],[-8.5,7],[-11.5,7],[-13.5,5]],"base":0,"top":8,"roof":{"kind":"hip","pitch":42,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.2},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1,"wrap":true},{"id":"c2","name":"stringcourse","profile":"band","at":4.2,"from":"base","scale":1,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1,"wrap":true}],"piers":[{"id":"p1","name":"pilaster","kind":"pilaster","place":"corners","width":0.45,"depth":0.16,"spacing":3,"from":0,"to":0.56}]},
+  {"id":"v5","name":"tower","group":"tower","poly":[[-14,-8.5],[-10,-8.5],[-10,-4.5],[-14,-4.5]],"base":0,"top":13,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0.2,"verge":0.2,"thick":0.3},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1,"wrap":true},{"id":"c2","name":"stringcourse","profile":"band","at":4.2,"from":"base","scale":1,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1,"wrap":true}]},
+  {"id":"v6","name":"lantern","group":"tower","poly":[[-13,-8],[-11,-8],[-10.5,-7.5],[-10.5,-5.5],[-11,-5],[-13,-5],[-13.5,-5.5],[-13.5,-7.5]],"base":13,"top":15.5,"roof":{"kind":"hip","pitch":40,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.2},"courses":[{"id":"c1","name":"cornice","profile":"cornice","at":0,"from":"top","scale":0.7,"wrap":true}]},
+  {"id":"v7","name":"landing","group":"portico","poly":[[-3,3],[5,3],[5,7.5],[-3,7.5]],"base":0,"top":0.6,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v8","name":"pediment","group":"portico","poly":[[-2,3],[4,3],[4,6.5],[-2,6.5]],"base":5,"top":5.6,"roof":{"kind":"gable","pitch":25,"axis":"y","edge":0,"eave":0.3,"verge":0.35,"thick":0.2}},
+  {"id":"v9","name":"column 1","group":"portico","poly":[[-1.75,5.75],[-1.25,5.75],[-1.25,6.25],[-1.75,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v10","name":"column 2","group":"portico","poly":[[-0.5,5.75],[0,5.75],[0,6.25],[-0.5,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v11","name":"column 3","group":"portico","poly":[[2,5.75],[2.5,5.75],[2.5,6.25],[2,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}},
+  {"id":"v12","name":"column 4","group":"portico","poly":[[3.25,5.75],[3.75,5.75],[3.75,6.25],[3.25,6.25]],"base":0.6,"top":5,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0}}
+ ]
+}

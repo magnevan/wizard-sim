@@ -64,6 +64,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-06 · [Stonework is a profile swept along a path, with piers as jogs in that path](code/2026-12-06-building-stonework.md)
 - 2026-12-06 · [A building is overlapping convex volumes, with the roof as the lowest of its eave planes](code/2026-12-06-building-volumes.md)
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)

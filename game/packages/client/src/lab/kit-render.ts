@@ -176,7 +176,9 @@ export async function loadKitArt(): Promise<void> {
   const models = GIVEN ? GIVEN.models.flatMap((n) => (!ART[n] && GIVEN!.urls[`meshy/kit/${n}.glb`] ? [[`${n}.glb`, GIVEN!.urls[`meshy/kit/${n}.glb`]]] : [])) : Object.entries(artUrls);
   await Promise.all(models.map(([p, url]) => new GLTFLoader().loadAsync(url).then((g) => {
     g.scene.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = c.receiveShadow = true; });
-    out[p.split('/').pop()!.replace('.glb', '')] = g.scene;
+    const name = p.split('/').pop()!.replace('.glb', '');
+    out[name] = g.scene;
+    if (name.endsWith('-set')) for (const c of [...g.scene.children]) out[c.name] = c;   // a set: each object is a piece by its own name, all sharing one texture
   })));
   ART = GIVEN ? { ...ART, ...out } : out;
   // the made ground pieces take a decal too (their materials are theirs alone)

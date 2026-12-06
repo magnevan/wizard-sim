@@ -27,7 +27,7 @@ Look at it with a crowd, and with co-op allies for anything that fills the scree
 
 ## 3. Check it
 
-`fx-sheet` renders frames from the warm `fx-serve` server (how to use it: `game/CLAUDE.md`). From PowerShell, run `node scripts/fx-sheet.mjs …`, because `npm run fx-sheet --` drops the flags.
+`fx-sheet` renders frames from the warm `fx-serve` server (how to use it: `game/packages/client/src/view3d/fx/CLAUDE.md`). From PowerShell, run `node scripts/fx-sheet.mjs …`, because `npm run fx-sheet --` drops the flags.
 - `--pack`: the game view, a close view, a motion strip and an mp4, all in one folder. A review starts from it.
 - `--metrics`: coverage, ground marks, contrast, the colour the effect adds, the silhouette, motion, timing. What each means is at the top of `scripts/fx-measure.mjs`.
 - `--sweep` and `--knobs`: variants without code edits; `--compare` puts their numbers side by side.

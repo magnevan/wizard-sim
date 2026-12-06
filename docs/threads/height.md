@@ -45,7 +45,7 @@ Not in this thread: pathfinding over big rooms is [#17](https://github.com/magne
 
 ## How to work here
 
-- **Determinism.** Content and sim changes keep the rules in `game/CLAUDE.md`. Any `RoomDef` field changes `roomHash`; re-record with `UPDATE_MODE_HASHES=1 npx vitest run packages/sim/test/mode-hashes.test.ts`.
+- **Determinism.** Content and sim changes keep the rules in `game/packages/sim/CLAUDE.md`. Any `RoomDef` field changes `roomHash`; re-record with `UPDATE_MODE_HASHES=1 npx vitest run packages/sim/test/mode-hashes.test.ts`.
 - **Main stays playable.** Every existing room is flat and keeps working with one tier.
 - **Branches.** Work on its own branch, not on the opening's docs branch.
 

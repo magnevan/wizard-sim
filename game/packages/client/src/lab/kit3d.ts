@@ -8,6 +8,11 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import wizMeta from '../../../../content/assets/models/wizard.json';
 import { loadStones } from './kit-stones';
 import { buildKit, groundPlane, KIT_OPTS, loadKitArt, setKitPieces, setupStage, spinKit, yOf, type KitData } from './kit-render';
@@ -23,6 +28,11 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const sun = setupStage(renderer, scene);
+if (q.get('bg')) scene.background = new THREE.Color(`#${q.get('bg')}`);   // ?bg=f6e9dc: a picture's backdrop, and the ground round the scene
+if (q.get('warm')) {                                       // ?warm=1: a low sun's colours, peach bounce on the shade sides
+  sun.color.set(0xffe2b8);
+  scene.traverse((o) => { const h = o as THREE.HemisphereLight; if (h.isHemisphereLight) { h.color.set(0xffeedd); h.groundColor.set(0xc89a78); } });
+}
 if (q.get('fill')) {                                       // ?fill=0.5: the sky and bounce light scaled, so shade reads darker in a picture; the sun's shadows then cover a wider scene
   const f = Number(q.get('fill'));
   scene.environmentIntensity *= f;
@@ -40,7 +50,9 @@ if (q.get('kerbr')) KIT_OPTS.kerbRound = Number(q.get('kerbr'));
 if (q.get('stones') !== '0') await loadStones(q.get('layout') ?? 'patch-a');   // the scene's floors laid stone by stone, if it has a layout
 const PLAN = Number(q.get('plan') ?? 0);
 if (PLAN) renderer.shadowMap.enabled = false;
-scene.add(groundPlane(data), buildKit(PLAN ? { ...data, instances: data.instances.filter((i) => /^(edge|sweep)\.kerb/.test(i.p)) } : data));
+const ground = groundPlane(data);
+if (q.get('bg')) (ground.material as THREE.MeshStandardMaterial).color.set(`#${q.get('bg')}`);
+scene.add(ground, buildKit(PLAN ? { ...data, instances: data.instances.filter((i) => /^(edge|sweep)\.kerb/.test(i.p)) } : data));
 
 // ---- the wizard, for scale ----
 const WIZ_H = 2.9;
@@ -84,6 +96,18 @@ function frame() {
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); frame(); });
 frame();
-const loop = () => { spinKit(performance.now() / 1000); renderer.render(scene, cam); requestAnimationFrame(loop); };
+// ?post=1: contact shade (ambient occlusion) and a glow on lit glass, for a picture
+let composer: EffectComposer | null = null;
+if (q.get('post')) {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 }));
+  composer.addPass(new RenderPass(scene, cam));
+  const ao = new GTAOPass(scene, cam, size.x, size.y);
+  ao.updateGtaoMaterial({ radius: Number(q.get('aor') ?? 1.2), distanceExponent: 1.5, thickness: 1.5, scale: Number(q.get('aos') ?? 1.4), samples: 16 });
+  composer.addPass(ao);
+  composer.addPass(new UnrealBloomPass(size, Number(q.get('bloom') ?? 0.25), 0.5, 0.92));
+  composer.addPass(new OutputPass());
+}
+const loop = () => { spinKit(performance.now() / 1000); if (composer) composer.render(); else renderer.render(scene, cam); requestAnimationFrame(loop); };
 loop();
 Promise.all(pending).then(() => { (window as unknown as { __ready: boolean }).__ready = true; });

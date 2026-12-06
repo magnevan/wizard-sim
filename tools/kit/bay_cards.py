@@ -69,15 +69,13 @@ for name, (pic, high, hole) in CARDS.items():
         card = card.convert('RGBA'); card.putalpha(Image.fromarray((~keep * 255).astype('uint8')))
     elif hole == 'pane':                                   # a window: its glass cut out, for lit glass set back in a recess behind the frame
         c = np.asarray(card, float)
-        glass = ndimage.binary_opening((c.max(2) < 100) & ((c.max(2) - c.min(2)) < 45), iterations=1)
+        glass = (c.max(2) < 100) & ((c.max(2) - c.min(2)) < 45)
         lab, n = ndimage.label(glass)
         keep = np.zeros_like(glass)
         for k in range(1, n + 1):
             if (lab == k).sum() > 40: keep |= lab == k
-        keep = ndimage.binary_erosion(keep, iterations=1)
-        c[ndimage.binary_dilation(keep, iterations=3) & ~keep & glass] = (46, 38, 32)   # dark lead at the cut's edge
-        card = Image.fromarray(c.astype('uint8'), 'RGB')
-        card = card.convert('RGBA'); card.putalpha(Image.fromarray((~keep * 255).astype('uint8')))
+        soft = ndimage.gaussian_filter(keep.astype(float), 0.8)                 # a soft edge: the thin lead between panes stays a smooth line under alpha blending
+        card = card.convert('RGBA'); card.putalpha(Image.fromarray(((1 - soft) * 255).clip(0, 255).astype('uint8')))
     elif hole:
         g = ndimage.binary_opening(grey[box[1]:box[3], box[0]:box[2]], iterations=2)
         lab, n = ndimage.label(g)
@@ -101,6 +99,13 @@ for name, (pic, high, hole) in CARDS.items():
         card = Image.fromarray(c.astype('uint8'), card.mode)
     if name != 'telescope': card = rich(card)
     card.save(os.path.join(OUT, f'bay-{name}.png'))
+    if name != 'telescope':                                # a normal map from the painting's own shading: joints and reveals are dark, so they sink; mouldings' lit edges stand
+        c = np.asarray(card.convert('RGB'), float).mean(2) / 255
+        h = ndimage.gaussian_filter(c, 1.0) - ndimage.gaussian_filter(c, 14)        # the broad tone taken out: only joints, edges and mouldings
+        dx, dy = ndimage.sobel(h, axis=1), ndimage.sobel(h, axis=0)
+        k = 3.5
+        n = np.dstack([-k * dx, k * dy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
+        Image.fromarray(((n * 0.5 + 0.5) * 255).clip(0, 255).astype('uint8')).save(os.path.join(OUT, f'bay-{name}-n.png'))
     if name in GLOW:                                       # the glass: dark and nearly hueless; the lead between the panes stays unlit
         c = np.asarray(card.convert('RGB'), float)
         glass = ndimage.binary_erosion(ndimage.binary_opening((c.max(2) < 100) & ((c.max(2) - c.min(2)) < 45), iterations=1), iterations=1)   # in from the frame's shaded reveal

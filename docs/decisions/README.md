@@ -63,6 +63,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-06 · [A building's walls can wear panels cut from a generated building](code/2026-12-06-cut-panel-skin.md)
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A building's flat wall pieces are painted cards, not Meshy slabs](code/2026-12-05-bay-cards.md)
 - 2026-12-05 · [Buildings are terrace levels; the compiler derives storeys, bays, square corners and the roof mesh](code/2026-12-05-building-bays-and-roofs.md)

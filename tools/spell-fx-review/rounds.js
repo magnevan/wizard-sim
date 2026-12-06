@@ -1991,4 +1991,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about coated fields',
   },
+  {
+    id: 'shield-4',
+    group: 'Shield',
+    topic: 'Coated fields',
+    tab: 'Fire and Cold coats',
+    el: 'neutral',
+    date: '2026-12-06',
+    title: 'Fire and Cold coats in the game (work in progress)',
+    lead: 'Direction A built properly for two coats, so you can judge it in motion, not as a flat decal. Each coat has four layers: on the glass, off it (flames, soot, embers; mist, powder), on the floor (char; frost and a damp stain) and the light it casts. Every clip is the field across the goblins’ path at the game camera. Each was built in a judged loop (three structurally different candidates, then rounds with fresh judges); both reached “ok, leaning good” at best and then stalled, so these are works in progress: the open problems are listed under each. If you pick B on shield-3, the floor, off-glass and hit layers carry over.',
+    items: [
+      { id: 'fire', title: 'Fire coat', text: 'Flames cling to the frame, not the whole pane: tongues along the foot and ends, painted burn-out flames standing on the crest and climbing off it (each lives a third to half a second, so it rages), dark soot, embers, char with glowing cracks along the seam and a warm light. A goblin pressing on it catches fire (that’s the sim); a hit makes tongues leap up the glass with sparks and a flare. Weakening, it gutters (fewer, redder flames, more soot); broken, its flames are flung off with the shards and the char cools. Open: the fire on the glass stays thin next to a loud crest, so it doesn’t yet read as one burning frame; an ally’s shot through throws a column of flame, not fire carried along the shot.', vid: [['cf-wall.mp4', 'Raised before the goblins, 2 Fire'], ['cf-pass.mp4', 'An ally’s rock through it'], ['cf-break.mp4', 'Drained: gutters, then breaks'], ['cf-runes1.mp4', '1 Fire rune'], ['cf-runes4.mp4', '4 Fire runes']], ask: 'How is the Fire coat?' },
+      { id: 'cold', title: 'Cold coat', text: 'The glass darkens a little toward steel; fine feathered rime grows along its edges and foot, hoar spikes in clusters along the crest (the gold line shows between them), mist falls off the far face and pools, the floor frosts and darkens along the seam. A hit grows branching frost through the glass from the point, which fades over two seconds. More runes: the rime reaches further in, the spikes grow and the mist thickens. It got here by avoiding the Ice read (an earlier crust version looked like an ice slab). Open, and weaker than Fire: at the game camera it reads mostly as a pale misty pane; the frost at a hit is clear only on the second hit, and the first is lost in the goblin’s own Chilled mist.', vid: [['cc-game.mp4', 'Raised before the goblins, 2 Cold'], ['cc-pass.mp4', 'An ally’s rock through it'], ['cc-break.mp4', 'Drained, then breaks'], ['cc-runes1.mp4', '1 Cold rune'], ['cc-runes4.mp4', '4 Cold runes']], ask: 'How is the Cold coat?' },
+    ],
+    general: 'Anything else about these coats',
+  },
 ];

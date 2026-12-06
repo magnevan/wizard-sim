@@ -23,6 +23,13 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const sun = setupStage(renderer, scene);
+if (q.get('fill')) {                                       // ?fill=0.5: the sky and bounce light scaled, so shade reads darker in a picture; the sun's shadows then cover a wider scene
+  const f = Number(q.get('fill'));
+  scene.environmentIntensity *= f;
+  scene.traverse((o) => { if ((o as THREE.HemisphereLight).isHemisphereLight) (o as THREE.HemisphereLight).intensity *= f; });
+  Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, far: 260 }); sun.shadow.camera.updateProjectionMatrix();
+  sun.intensity *= Number(q.get('sunk') ?? 1.15);
+}
 
 if (q.get('art') !== '0') await loadKitArt();
 // the kit's pieces (set pieces' sizes, decals) from the dev server's scene server, when there is one
@@ -72,7 +79,8 @@ function frame() {
   const t = target.clone().setY(yOf(Number(q.get('th') ?? 1.5)));
   const back = new THREE.Vector3(Math.sin(YAW), 0, Math.cos(YAW)).multiplyScalar(Math.cos(PITCH) * dist).add(new THREE.Vector3(0, Math.sin(PITCH) * dist, 0));
   cam.position.copy(t).add(back); cam.lookAt(t);
-  sun.position.copy(t).add(new THREE.Vector3(-30, 40, 22)); sun.target.position.copy(t);
+  const [sx, sy, sz] = (q.get('sun') ?? '-30,40,22').split(',').map(Number);   // ?sun=x,y,z: where the sun stands from the target (u), for a picture lit from another side
+  sun.position.copy(t).add(new THREE.Vector3(sx, sy, sz)); sun.target.position.copy(t);
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); frame(); });
 frame();

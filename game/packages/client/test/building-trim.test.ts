@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { newCourse, newPiers, trim } from '../src/lab/building/trim';
+import { newCourse, newPiers, setLibrary, trim } from '../src/lab/building/trim';
 
 const box = (id: string, x0: number, x1: number): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });
 const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
@@ -42,6 +42,26 @@ describe('building stonework', () => {
     expect(Math.min(...pts(v, d).map((q) => q[1]))).toBeCloseTo(-0.29);
     v.piers = [];
     expect(Math.min(...pts(v, d).map((q) => q[1]))).toBeCloseTo(-0.09);
+  });
+  it('a volume wearing a style gets the style\'s stonework, not its own', () => {
+    const a = box('a', 0, 10), b = box('b', 20, 30); a.courses = [newCourse(a, 'cornice')];
+    const d = doc(a, b); d.styles = { plain: { courses: [newCourse({}, 'plinth')] } };
+    a.style = b.style = 'plain';
+    for (const v of [a, b]) expect(Math.max(...pts(v, d).map((q) => q[2]))).toBeCloseTo(0.84);
+    // a style that is gone leaves the volume with its own
+    a.style = 'missing';
+    expect(Math.max(...pts(a, d).map((q) => q[2]))).toBeCloseTo(8);
+  });
+  it('a moulding comes from the building, then the shared library, then the built-in ones', () => {
+    const v = box('a', 0, 10); v.courses = [{ ...newCourse(v, 'band'), profile: 'fat' }];
+    const d = doc(v), reach = () => -Math.min(...pts(v, d).map((q) => q[1]));
+    const unknown = reach();
+    setLibrary({ fat: { pts: [[0, 0], [0.5, 0], [0.5, 0.2], [0, 0.2]] } });
+    expect(reach()).toBeCloseTo(0.5);
+    d.profiles = { fat: { pts: [[0, 0], [0.3, 0], [0.3, 0.2], [0, 0.2]] } };
+    expect(reach()).toBeCloseTo(0.3);
+    setLibrary({}); delete d.profiles;
+    expect(reach()).toBeCloseTo(unknown);
   });
   it('a buttress steps back part way up', () => {
     const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0 }];

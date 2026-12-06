@@ -24,8 +24,17 @@ export const PRESETS: Record<string, Profile> = {
   sill: { pts: [[0, 0], [0.1, 0.03], [0.14, 0.03], [0.14, 0.11], [0.02, 0.2], [0, 0.2]] },
   cornice: { pts: [[0, 0], [0.06, 0], [0.06, 0.1], [0.14, 0.16], [0.14, 0.24], [0.3, 0.36], [0.42, 0.4], [0.42, 0.52], [0.38, 0.56], [0, 0.56]] },
 };
-export const profileOf = (doc: Building, name: string): Profile => doc.profiles?.[name] ?? PRESETS[name] ?? PRESETS.band;
-export const profileNames = (doc: Building) => [...new Set([...Object.keys(PRESETS), ...Object.keys(doc.profiles ?? {})])];
+/** The mouldings shared by every building (tools/kit/buildings/mouldings.json), as the server last gave them. */
+let LIBRARY: Record<string, Profile> = {};
+export const setLibrary = (p: Record<string, Profile>) => { LIBRARY = p; };
+export const library = () => LIBRARY;
+/** A moulding by name: the building's own copy, else the shared library's, else the built-in one. */
+export const profileOf = (doc: Building, name: string): Profile => doc.profiles?.[name] ?? LIBRARY[name] ?? PRESETS[name] ?? PRESETS.band;
+export const profileNames = (doc: Building) => [...new Set([...Object.keys(PRESETS), ...Object.keys(LIBRARY), ...Object.keys(doc.profiles ?? {})])];
+/** A set of stonework: what one volume wears, or a named style several volumes share. */
+export type Stone = { courses?: Course[]; piers?: Piers[] };
+/** The stonework a volume wears: its style's when it names one, else its own. */
+export const stoneOf = (v: Volume, doc: Building): Stone => (v.style ? doc.styles?.[v.style] : undefined) ?? v;
 const heightOf = (p: Profile) => Math.max(...p.pts.map((q) => q[1]));
 
 const STARTS: Record<string, Omit<Course, 'id'>> = {
@@ -35,10 +44,10 @@ const STARTS: Record<string, Omit<Course, 'id'>> = {
   cornice: { name: 'cornice', profile: 'cornice', at: 0, from: 'top', scale: 1, wrap: true },
 };
 const nextId = (have: { id: string }[], p: string) => { let n = have.length + 1; while (have.some((h) => h.id === `${p}${n}`)) n++; return `${p}${n}`; };
-export function newCourse(v: Volume, kind: keyof typeof STARTS | string): Course {
+export function newCourse(v: Stone, kind: keyof typeof STARTS | string): Course {
   return { id: nextId(v.courses ?? [], 'c'), ...(STARTS[kind] ?? STARTS.band) };
 }
-export function newPiers(v: Volume, kind: Piers['kind']): Piers {
+export function newPiers(v: Stone, kind: Piers['kind']): Piers {
   return kind === 'buttress'
     ? { id: nextId(v.piers ?? [], 'p'), name: 'buttresses', kind, place: 'corners', width: 0.9, depth: 0.7, spacing: 4.8, from: 0, to: 2 }
     : { id: nextId(v.piers ?? [], 'p'), name: 'pilasters', kind, place: 'both', width: 0.6, depth: 0.14, spacing: 3.6, from: 0, to: 0 };
@@ -81,8 +90,8 @@ function stages(p: Piers, v: Volume): [number, number, number][] {
 const depthAt = (p: Piers, v: Volume, z: number) => stages(p, v).find((s) => z >= s[0] && z <= s[1])?.[2] ?? 0;
 
 /** How far the wall line stands out along one wall at height z: [from t, to t, out] stretches covering the wall. */
-function steps(v: Volume, len: number, z: number): [number, number, number][] {
-  const raised = (v.piers ?? []).flatMap((p) => { const d = depthAt(p, v, z); return d > 0 ? spans(p, len).map((s) => [s[0], s[1], d] as [number, number, number]) : []; });
+function steps(v: Volume, piers: Piers[], len: number, z: number): [number, number, number][] {
+  const raised = piers.flatMap((p) => { const d = depthAt(p, v, z); return d > 0 ? spans(p, len).map((s) => [s[0], s[1], d] as [number, number, number]) : []; });
   const cuts = [...new Set([0, len, ...raised.flatMap((r) => [r[0], r[1]])].map((t) => Math.max(0, Math.min(len, t))))].sort((a, b) => a - b);
   const out: [number, number, number][] = [];
   for (let i = 0; i + 1 < cuts.length; i++) {
@@ -94,8 +103,8 @@ function steps(v: Volume, len: number, z: number): [number, number, number][] {
 
 type Seg = { p: Pt; q: Pt; cutStart: boolean; cutEnd: boolean };
 /** The line a course follows round the volume at height z: the footprint, out and back round the piers if it wraps. */
-function pathAt(v: Volume, es: Edge[], z: number, wrap: boolean): Pt[] {
-  const st = es.map((e) => (wrap ? steps(v, e.len, z) : [[0, e.len, 0] as [number, number, number]]));
+function pathAt(v: Volume, piers: Piers[], es: Edge[], z: number, wrap: boolean): Pt[] {
+  const st = es.map((e) => (wrap ? steps(v, piers, e.len, z) : [[0, e.len, 0] as [number, number, number]]));
   const pts: Pt[] = [];
   es.forEach((e, i) => {
     const pi = (i - 1 + es.length) % es.length, s = st[i];
@@ -174,18 +183,19 @@ function sweep(run: { pts: Pt[]; closed: boolean }, prof: Pt[], z0: number): Fac
 
 /** One volume's courses and piers, in metres. */
 export function trim(v: Volume, doc: Building): Face[] {
-  if (!v.courses?.length && !v.piers?.length) return [];
+  const { courses = [], piers = [] } = stoneOf(v, doc);
+  if (!courses.length && !piers.length) return [];
   const m = (poly: Pt[]) => wound(poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
   const es = edgesOf(m(v.poly)), faces: Face[] = [];
   const blockersAt = (z: number) => doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && o.base < z && o.top > z).map((o) => edgesOf(m(o.poly)));
 
-  for (const c of v.courses ?? []) {
+  for (const c of courses) {
     const prof = profileOf(doc, c.profile).pts.map((p): Pt => [p[0] * c.scale, p[1] * c.scale]), h = Math.max(...prof.map((p) => p[1]));
     const z0 = c.from === 'top' ? v.top - c.at - h : v.base + c.at;
-    for (const r of runs(pathAt(v, es, z0 + h / 2, c.wrap), blockersAt(z0 + h / 2))) faces.push(...sweep(r, prof, z0));
+    for (const r of runs(pathAt(v, piers, es, z0 + h / 2, c.wrap), blockersAt(z0 + h / 2))) faces.push(...sweep(r, prof, z0));
   }
 
-  for (const p of v.piers ?? []) for (const [za, zb, depth] of stages(p, v)) {
+  for (const p of piers) for (const [za, zb, depth] of stages(p, v)) {
     const blockers = blockersAt((za + zb) / 2), slope = p.kind === 'buttress' ? Math.min(0.45, depth * 0.8) : 0;
     es.forEach((e, i) => {
       const prev = es[(i - 1 + es.length) % es.length], next = es[(i + 1) % es.length];

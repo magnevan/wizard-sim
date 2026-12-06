@@ -1,0 +1,23 @@
+Generate one image and save it as icons-b.png in the current directory.
+
+The attached images are three icons from a level editor for a fantasy game. Draw a sheet of new icons for the same editor in exactly their style: small, chunky, friendly game-tool icons with a dark warm-brown outline, soft shading, warm sandstone and terracotta colours with slate blue and a little orange as accents, each readable at 36 pixels.
+
+The sheet: 12 icons in 3 rows of 4, on a plain flat magenta background (#ff00ff), each icon centred in its own equal square cell with clear magenta space around it. No text, no labels, no numbers, no borders round the cells.
+
+Row 1, four roofs, each on the same small plain sandstone house block seen from the same three-quarter angle, with slate-blue roofing:
+1. a flat roof
+2. a gable roof: two slopes meeting at a ridge, a triangular wall at each end
+3. a hip roof: four slopes, no triangular walls
+4. a shed roof: one single slope from a low side to a high side
+
+Row 2, view toggles:
+5. a small house model made of plain pale grey clay, no colour (clay view)
+6. a small sandstone block with a soft dark shadow in the corner where it meets the ground (corner shading)
+7. a square grid of thin lines on a tile, seen at an angle (grid)
+8. a small wizard in a pointed hat and robe standing next to a short measuring stick (scale figure)
+
+Row 3:
+9. a small framed painting of a building on an easel (concept picture)
+10. a camera pointing at a small framed picture (the concept picture's camera)
+11. a camera looking steeply down at a small tiled floor from above and behind (the game's camera)
+12. a small house block seen exactly from above as a flat plan with a compass arrow (top view)

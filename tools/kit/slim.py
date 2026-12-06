@@ -18,6 +18,8 @@ KIT = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy', 'kit')
 FULL = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy', 'kit-full')
 BIG = {'great-hall', 'library', 'workshops', 'hall-half', 'battery-tower', 'bell-tower', 'armillary', 'gate-tower', 'cliff-run'}
 
+HUGE = {'workshops-hi', 'workshops-hi-long'}     # a whole building in one texture: every wall shares it
+
 
 def roles(j):
     """image index -> (role, uses alpha)"""
@@ -54,7 +56,8 @@ def slim(path, dest):
     n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n])
     bin_ = b[20 + n + 8:]
     views = [bin_[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in j['bufferViews']]
-    size = 2048 if os.path.splitext(os.path.basename(path))[0] in BIG else 1024
+    name = os.path.splitext(os.path.basename(path))[0]
+    size = 4096 if name in HUGE else 2048 if name in BIG else 1024
     for i, (role, alpha) in roles(j).items():
         im = j['images'][i]
         if 'bufferView' not in im: continue

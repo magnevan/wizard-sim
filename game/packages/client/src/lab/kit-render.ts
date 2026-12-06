@@ -1026,6 +1026,9 @@ function cardMat(name: string): THREE.Material | null {
   const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (name === 'plain-body') t.repeat.set(1, 0.88);
   const m = new THREE.MeshStandardMaterial({ map: t, color: STONE_TINT, roughness: 0.9, alphaTest: name === 'arcade' || name === 'gallery' || name === 'dormer' || name === 'pediment' || name === 'telescope' || name in RECESS ? 0.5 : 0 });
+  if (name in RECESS) { m.transparent = true; m.alphaTest = 0.08; }   // blended, so the lead between panes stays smooth
+  const nrm = urlOf(`textures/bay-${name === 'plain-body' ? 'plain' : name}-n.png`, texUrls);   // relief from the painting's own shading
+  if (nrm) { const nt = new THREE.TextureLoader().load(nrm); nt.anisotropy = 8; nt.repeat.copy(t.repeat); m.normalMap = nt; m.normalScale.set(1.6, 1.6); }
   const glow = urlOf(`textures/bay-${name}-glow.png`, texUrls);   // lamplight behind the glass
   if (glow) { const e = new THREE.TextureLoader().load(glow); e.colorSpace = THREE.SRGBColorSpace; m.emissiveMap = e; m.emissive.set(0xffffff); m.emissiveIntensity = 0.9; }
   return (CARD_MAT[name] = m);
@@ -1087,15 +1090,15 @@ function madeStorey(g: THREE.Group, L: number, [w, i, storeys, ground]: NonNulla
     if (deep > 0 && b - a > 0.01) { if (a > 0.01) box(g, STONE_MAT, 0, a, y, y + H, -0.6, 0); box(g, PANE_MAT, a, b, y, y + H, -0.6, -deep); if (b < L - 0.01) box(g, STONE_MAT, b, L, y, y + H, -0.6, 0); }
     else box(g, STONE_MAT, 0, L, y, y + H, -0.6, 0);
     if (storeys > 0 && RELIEF) {                           // real relief over the flat cards: what stands proud of the wall catches light and throws shade
-      if (k < storeys - 1) { box(g, PLINTH_MAT, 0, L, y + H - 0.2, y + H + 0.06, -0.1, 0.34); box(g, STONE_MAT, 0, L, y + H - 0.36, y + H - 0.2, -0.1, 0.18); }   // a string course at each floor
+      if (k < storeys - 1) { box(g, STONE_MAT, 0, L, y + H - 0.2, y + H + 0.06, -0.1, 0.34); box(g, STONE_MAT, 0, L, y + H - 0.36, y + H - 0.2, -0.1, 0.18); }   // a string course at each floor
       else {                                               // under the eaves: a cornice on a row of corbels
-        box(g, PLINTH_MAT, 0, L, y + H - 0.24, y + H, -0.1, 0.55); box(g, STONE_MAT, 0, L, y + H - 0.5, y + H - 0.24, -0.1, 0.3);
-        for (let x = 0.5; x < L; x += 1) box(g, PLINTH_MAT, x - 0.16, x + 0.16, y + H - 0.82, y + H - 0.5, -0.1, 0.46);
+        box(g, STONE_MAT, 0, L, y + H - 0.24, y + H, -0.1, 0.55); box(g, STONE_MAT, 0, L, y + H - 0.5, y + H - 0.24, -0.1, 0.3);
+        for (let x = 0.5; x < L; x += 1) box(g, STONE_MAT, x - 0.16, x + 0.16, y + H - 0.82, y + H - 0.5, -0.1, 0.46);
       }
       if (i === 0 && W >= 3.9) {                            // a stepped buttress strip where a bay starts: deepest at the ground, set off at each floor (narrow bays stay plain: strips that close read as fluting)
         const d = Math.max(0.45, 1.0 - k * 0.28);
-        box(g, STONE_MAT, -0.38, 0.38, y, y + H, -0.1, d); box(g, PLINTH_MAT, -0.42, 0.42, y + H - 0.1, y + H + 0.06, -0.1, d + 0.05);
-        if (k === 0) box(g, PLINTH_MAT, -0.5, 0.5, y, y + yOf(0.6), -0.1, d + 0.16);
+        box(g, STONE_MAT, -0.38, 0.38, y, y + H, -0.1, d); box(g, STONE_MAT, -0.42, 0.42, y + H - 0.1, y + H + 0.06, -0.1, d + 0.05);
+        if (k === 0) box(g, STONE_MAT, -0.5, 0.5, y, y + yOf(0.6), -0.1, d + 0.16);
       }   // a pilaster strip where a bay starts
     }
     if (storeys > 0 && k === storeys - 1) { const o = new THREE.Mesh(CARD_GEO, eaveShade()); o.position.set(L / 2, y + H - 0.7, 0.045); o.scale.set(L, 1.4, 1); o.renderOrder = 2; g.add(o); }

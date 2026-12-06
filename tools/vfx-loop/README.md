@@ -14,7 +14,7 @@ tools/vfx-loop/codex.sh [-m model] [-e effort] <prompt.txt> <answer.md> [images.
 
 It runs read-only from the repo root, so a prompt can name code paths for Codex to read. It adds the "text only, don't edit" line itself, writes the answer to `<answer.md>` with a log beside it, and stops after 15 minutes. It exits 3 when Codex is out of quota: use a fresh Claude subagent instead. Codex credits are limited, so the default is the cheaper `gpt-6.1-terra` at medium effort ("efficient... excels at visual understanding"): judging is easier than inventing. Pass `-m` and `-e` to try another model or effort. Models are listed in `~/.codex/models_cache.json`. A short test answer took 15 s. Claude judges need no script: give a fresh subagent the judge prompt and the frame paths.
 
-**The evidence** a judge gets comes from `fx-sheet` (`game/CLAUDE.md`): `--pack` for the game view, the close view and a clip; `--clip` or several `t=` moments 1/30 s apart for a motion strip.
+**The evidence** a judge gets comes from `fx-sheet` (`game/packages/client/src/view3d/fx/CLAUDE.md`): `--pack` for the game view, the close view and a clip; `--clip` or several `t=` moments 1/30 s apart for a motion strip.
 
 ## The brief (builder)
 
@@ -27,7 +27,7 @@ START FROM: <the element's card (docs/systems/spell-look.md), the kept effects t
 ALREADY REJECTED: <what the user turned down for this effect, verbatim; leave out if none>
 DON'T TOUCH: kept effects. If shared code changes, check the kept ones stay pixel-identical, or put the change behind a knob that's off.
 
-HOW: first three structurally different candidates (different techniques or silhouettes, not different settings) behind a knob `3d.<part>.mode`, so that one render shows all three. Then refine the winner with the judge. Draft rules apply (docs/vfx-workflow.md, Draft and promote); see game/CLAUDE.md for fx-sheet. Save frames at each step and name them in your notes, so the coordinator can show them to the user.
+HOW: first three structurally different candidates (different techniques or silhouettes, not different settings) behind a knob `3d.<part>.mode`, so that one render shows all three. Then refine the winner with the judge. Draft rules apply (docs/vfx-workflow.md, Draft and promote); see game/packages/client/src/view3d/fx/CLAUDE.md for fx-sheet. Save frames at each step and name them in your notes, so the coordinator can show them to the user.
 RETURN: the plan, what each candidate is, the verdicts, the final mode, the files changed, open problems.
 ```
 

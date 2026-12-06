@@ -18,7 +18,7 @@ KIT = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy', 'kit')
 FULL = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy', 'kit-full')
 BIG = {'great-hall', 'library', 'workshops', 'hall-half', 'battery-tower', 'bell-tower', 'armillary', 'gate-tower', 'cliff-run'}
 
-HUGE = {'workshops-hi', 'workshops-hi-long'}     # a whole building in one texture: every wall shares it
+HUGE = {'workshops-hi', 'workshops-hi-long', 'wk-set'}     # a whole building in one texture: every wall shares it
 
 
 def roles(j):

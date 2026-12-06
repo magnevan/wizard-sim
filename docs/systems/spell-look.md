@@ -4,7 +4,7 @@ What each element looks like in the 3D game, one card per element, written when 
 
 The general rules every effect follows (a life of start, run, end and aftermath; narrow and strong over wide and soft; no hard edges; a dark layer on pale stone; impacts by motion and timing; concepts as breakdowns) are in [lessons from the first four](../explorations/2026-11-26-spell-effects-lessons.md). What each element *is* comes from [elements](../world/elements.md); this page is only how it looks. Exact values live in the code under `game/packages/client/src/view3d/fx/`; the numbers below are there to orient, so check the file before quoting one.
 
-Status: first-pass cards for all eight elements and Steam (2026-11-30; Ice 2026-12-02). They show on the [Spell Effects Review](https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT)'s Cards tab with each element's clips (`tools/spell-fx-review/cards.mjs` builds it from this page). The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".
+Status: first-pass cards for all eight elements and Steam (2026-11-30; Ice 2026-12-02), and Shield's force field (2026-12-06). They show on the [Spell Effects Review](https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT)'s Cards tab with each element's clips (`tools/spell-fx-review/cards.mjs` builds it from this page). The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".
 
 ## Keeping them apart
 
@@ -123,6 +123,18 @@ Water's solid state: hard, sharp matter that hits, kept apart from Cold's mist a
 - **On bodies:** a shard that hits bursts as on the ground (nothing sticks in a body: pierced is not a status). Frozen is the body itself turned to glassy ice, a pale blue with facets and glints, a rime round its feet. Shattered (Earth on the frozen): clear chunks thrown away from the blow, tumbling, sliding and melting. Walking through Caltrops kicks up a little paving dust and ice chips.
 - **Verdicts:** the stream "it's not beams of ice, its individual shards flying... Its little bit like hail hitting - chaotic", its mist "a result of the shards", then "Ok, that's great. I think we can close on shards now"; the ring "looks pretty good" once its outer spikes grew; Caltrops and Impale "these look good"; bodies "looks great" (`ice-12`).
 - **Open:** sound for the Caltrops stab (later, the user: "we'll work on sound later").
+
+## Shield
+
+Shield is a casting style, not an element: the caster's will to refuse, held by concentration ([elements](../world/elements.md#shield-earth-and-arcane-against-each-other)). Its one material is the force field, a pane of glass, which its barriers share and its wards and guards will take from. Files: `force-field.ts` (every barrier, ring and drawn wall, and the coated fields on it), the wall-hit note in sim `walls.ts` ([record](../decisions/code/2026-12-05-force-field.md)).
+
+- **Palette:** clear glass faintly tinted amber-gold, its lines inked: a wide amber band (`#7f3800`) darkening the stone with a hot gold core (`#ffb229`) to white-hot, because gold brighter than the pale paving can only be white. Lights warm gold (`0xffd38a`; `0xffd890` on a hit).
+- **Material:** a clear pane 4.9 u tall (well over a wizard) standing on a ruled band etched in the floor (a hot core line, a rule each side, glyph dashes, the field's light spilling over the stone), with motes rising off it. Its top is a soft wavering crest with a gold haze of wisps above, never a cut edge. Slow diagonal glints cross it. One cast is one surface: hits, cracks and flashes cross the joins between its segments.
+- **Motion:** calm until touched. The raise: the seam draws from its middle out, the pane erupts out of it with streaks of light, overshoots and settles with a wobble, a shock ring runs out over the floor. An enemy hit is loud: a flash at the point, a ring running out over the glass, the pane flexing. An ally's spell is quiet and physical: the glass bends (a shot drags it into a tent that springs back, a held beam dips it like a lens) and refracts what's behind it, drawing nothing of its own. As concentration drains, cracks spread from where it was hit and it flickers and opens gaps; at the reserve the whole cast shatters at once.
+- **Residue:** the shards tumble and dissolve before they land; the seam lingers about 1.6 s, fading. A dismissed or drained field sinks back into its seam.
+- **Coats:** a coated field is the same glass with its element laid on it as a surface layer (the lead coat's look, a lesser coat's parts sparser), the crest, edges and seam always drawn over it (round `shield-3`, waiting on the user's pick).
+- **Verdicts:** the glass pane picked from six materials ("2 looks pretty good. I think how it looks in motion will be key"); breaking whole, taller, more ground (`shield-2`); allies' spells bending the glass "this looks beautiful"; the raise and crest "this looks good" ([record](../decisions/design/2026-12-05-shield-glass-pane.md)).
+- **Open:** how hard a blow drains the pool waits for the casters' regen balance; the coats (`shield-3`); stone and ice walls, wards, Blink and the guards.
 
 ## For combinations
 

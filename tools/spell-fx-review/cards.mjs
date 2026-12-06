@@ -19,9 +19,10 @@ const CLIPS = {
   lightning: [['Lightning arc', 'l5-arc3-10.mp4'], ['Discharge', 'l5-discharge-10.mp4'], ['Lightning strike', 'l7-strike-10.mp4'], ['Shock burst (the fork)', 'l7-fork-10.mp4'], ['Shock', 'l7-shock-5.mp4'], ['Stunned', 'l7-stunned-5.mp4']],
   life: [['Life beam', 'lf5-beam-10.mp4'], ['Healing ring', 'lf5-ring-10.mp4'], ['Healing palm', 'lf5-palm-10.mp4'], ['Healing spring', 'lf2-spring-10.mp4'], ['Heal', 'lf5-self-7.mp4'], ['Healed', 'lf2-healed-6.mp4']],
   ice: [['Shard stream', 'i5-stream3-18.mp4'], ['Ice ring', 'i9-ring5-16.mp4'], ['Ice burst', 'i8-burst-10.mp4'], ['Caltrops', 'i10-caltrops-14.mp4'], ['Impale', 'i10-impale-6.mp4'], ['Frozen, then shattered', 'i12-frozen.mp4'], ['Shards on bodies', 'i12-stream.mp4'], ['Caltrops dust', 'i12-caltrops-self.mp4']],
+  shield: [['Raised, then enemy hits', 'sh-barrier.mp4'], ['An ally’s fireballs through it', 'sh-pass.mp4'], ['The ring round the caster', 'sh-ring.mp4']],
   steam: [['Scalding spray', 'st1-even.mp4'], ['Steam ring', 'st2-ring.mp4'], ['Steam burst', 'st2-burst.mp4'], ['Steam cloud', 'st2-cloud.mp4'], ['Scald', 'st2-self.mp4'], ['Steam beam', 'cb5-steam-final.mp4']],
 };
-const EL = { fire: 'fire', cold: 'cold', arcane: 'arcane', earth: 'earth', water: 'water', lightning: 'lightning', life: 'life', ice: 'ice', steam: 'neutral' };
+const EL = { fire: 'fire', cold: 'cold', arcane: 'arcane', earth: 'earth', water: 'water', lightning: 'lightning', life: 'life', ice: 'ice', steam: 'neutral', shield: 'neutral' };
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // Markdown inline to HTML: bold, code, links kept as their text (the doc's relative links don't resolve on the page),

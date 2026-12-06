@@ -1975,4 +1975,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the barrier',
   },
+  {
+    id: 'shield-3',
+    group: 'Shield',
+    topic: 'Coated fields',
+    tab: 'How a coat shows',
+    el: 'neutral',
+    date: '2026-12-06',
+    title: 'Coated fields: on the glass, or taking it over? (concepts)',
+    lead: 'Step 1 of Shield: the barrier with other elements in it (Shield + Fire, Cold, Water, Lightning, Life, Arcane or Steam; Earth and Ice make stone and ice walls instead). A coat makes the field resist its element, hurts enemies pressing on its far side, and lends itself to your team’s shots passing through. Today a coated field is a flat tinted stand-in. Two directions, both drawn by Codex on a frame of the kept glass pane. While you look, I’m building the first one in the game (it’s my recommendation); a takeover would reuse most of the same parts, so nothing is lost if you pick it.',
+    items: [
+      { id: 'layer', title: 'A: the coat lives on the glass (my pick)', text: 'The pane, its crest, edges and floor band always stay; the element clings to the glass, runs over its face and gathers on the crest and foot. 1 Fire, 2 Cold, 3 Water, 4 Lightning, 5 Life, 6 Arcane, 7 Steam, 8 Fire with a little Cold (the lesser coat’s same parts, sparser: the rule for two or more coats). Why I lean this way: a coated field must still say “Shield: this stops enemies”, and it keeps every coat apart from two other spells (B’s Cold reads as an ice wall, and a wall of flame looks like the battery gate’s fire curtain, which everyone walks through). It also keeps the goblins readable behind it.', img: ['shield-coats-1.jpg'], ask: 'Which direction?', choices: [['layer', 'A: on the glass'], ['takeover', 'B: takes it over'], ['mix', 'Depends on the coat (say which)']] },
+      { id: 'takeover', title: 'B: the coat takes the field over', text: 'The same shape and footprint, made of the element, with only a thin gold line at the foot left of Shield. 1 Fire, 2 Cold, 3 Lightning, 4 Life. Its case: it follows the combination rule (the second element dominates: the carrier gives the shape, the extra the look), and it’s the more striking. Against it: Shield’s identity goes, and Cold and Fire collide with the ice wall and the gate’s curtain.', img: ['shield-coats-2.jpg'] },
+      { id: 'coats', title: 'Notes per coat', text: 'Whichever direction: anything about a single coat in sheet A (by its number) that should change before it’s built. My reads: Water and Steam are the faintest on the sand; Arcane’s circles are the Arcane glyph rings we kept (combo-23), so they tie in well; Life’s flowers along the foot echo the Healing spring.', ask: 'Anything per coat?', choices: [['fine', 'Fine as drawn'], ['notes', 'Notes below']] },
+      { id: 'draft', title: 'A, built in the game (first draft)', text: 'Each coat is a layer in the glass’s own shader, so it flexes, rises and breaks with the pane; the crest, edges and seam are drawn over it. Two runes of each coat, a drawn barrier with goblins coming at it. Fire reuses the kept Burning sheath’s painted flames, and reads best. Cold’s rime, Lightning’s bolts and Arcane’s glyph ring read well. Weak spots I can see: Water is pale (a wet pane more than a sheet of water), Life is thin (motes and a strip of grass, no leaves yet), Steam is faint on the sand, and in Fire + Cold the little Cold barely shows against the flames. If you pick A, those come next, with a fresh judge on each.', vid: [['sc-fire.mp4', 'Fire'], ['sc-cold.mp4', 'Cold'], ['sc-water.mp4', 'Water'], ['sc-lightning.mp4', 'Lightning'], ['sc-life.mp4', 'Life'], ['sc-arcane.mp4', 'Arcane'], ['sc-steam.mp4', 'Steam (Fire + Water)'], ['sc-fire-cold.mp4', 'Fire with a little Cold']], ask: 'How is the draft?' },
+    ],
+    general: 'Anything else about coated fields',
+  },
 ];

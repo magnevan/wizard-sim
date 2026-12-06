@@ -1,0 +1,13 @@
+Generate one image with your image generation tool, then save it as shield-coats-2.png in the current directory. Reply with just the file name.
+
+The attached image is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. A red wizard (bottom) holds Shield's barrier: a gently curved pane of clear, faintly gold glass about one and a half wizards tall, with a soft glowing gold crest, gold edges and a gold band etched into the floor at its foot. Goblins stand behind it.
+
+The barrier can be coated in an element: the coat makes it resist that element, hurt enemies who press against its far side, and lend the element to the wizards' own shots passing through. We are comparing two ways to draw a coated barrier, and this sheet shows the bolder one: the element takes the barrier over. The barrier's shape stays exactly the same (the same curved wall, the same height and footprint), but it is made of the element instead of glass, with only a thin gold line at its foot left to say it is Shield's.
+
+Draw a concept sheet: a grid of four panels, two rows of two, thin dark gutters between them. Every panel uses the same composition as the attached frame (same camera, same paving, the barrier broadside across the middle and face on, the red wizard on the near side seen from behind, two or three goblins beyond, still readable through or past the wall). One coat per panel:
+1. Fire: a curtain wall of raging orange-to-deep-red flame in the barrier's exact shape, hollow bright-edged tongues, dark soot wisps above, embers.
+2. Cold: a wall of glassy white-cyan frost and serrated ice teeth in the barrier's shape, a pale mist pouring off it and pooling on the floor.
+3. Lightning: a standing fence of jagged white-cored lavender bolts in the barrier's shape, thin filaments between them, a violet veined haze.
+4. Life: a wall of warm green-gold light woven with leaves of light and rising pollen motes, flowers along its foot.
+
+No text, no labels, no numbers, no UI, no arrows.

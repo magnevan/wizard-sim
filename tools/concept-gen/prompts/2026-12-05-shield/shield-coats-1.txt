@@ -1,0 +1,17 @@
+Generate one image with your image generation tool, then save it as shield-coats-1.png in the current directory. Reply with just the file name.
+
+The attached image is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. A red wizard (bottom) holds Shield's barrier: a gently curved pane of clear, faintly gold glass about one and a half wizards tall, with a soft glowing gold crest along its top, bright gold edges and a gold band etched into the floor at its foot. Goblins stand behind it, clearly visible through the glass. This barrier is approved and stays as it is.
+
+Now the barrier can be coated in an element. A coat makes the field resist that element, hurt enemies who press against or batter its far side, and lend the element to the wizards' own shots that pass through it. The rule we want to show: the coat lives ON the glass as a surface layer. The pane, its gold crest, its gold edges and its gold floor band must always still be there and readable; the element clings to the glass, runs over its face and gathers along its crest and foot, densest on the far side facing the goblins. The goblins stay readable through it.
+
+Draw a concept sheet: a grid of eight panels, two rows of four, thin dark gutters between them. Every panel uses the same composition as the attached frame (same camera, same paving, the barrier broadside across the middle and face on, the red wizard on the near side seen from behind, two or three goblins beyond). One coat per panel, in this order:
+1. Fire: tongues of orange-to-deep-red flame licking up the glass from its foot and streaming off the crest, hollow bright-edged flames, a few dark soot wisps and drifting embers; the glass warmed orange near the bottom.
+2. Cold: a grey-blue rime film with white veins creeping across the glass from its edges and foot like frost on a window, thin serrated white-cyan ice teeth along the crest, a pale mist sinking off its far face and pooling on the floor.
+3. Water: a thin sheet of clear aqua water running down the face of the glass, streaks and beads, foam white where it pours off the crest and splashes at the foot, a darker wet band on the floor. Not glowing, never purple.
+4. Lightning: jagged white-cored bolts with a pale lavender glow crawling across the face in short forks, thin hair-like filaments clinging to the edges, a faint violet veined haze in the glass. Bolts are still, sharp shapes, not soft streaks.
+5. Life: a warm spring-green and gold-white glow in the glass, pollen motes rising through it, a few leaves of light drifting up off the crest, small grass and flowers growing along the floor band.
+6. Arcane: saturated magenta with a dark violet rim: discrete glowing magic circles and glyph rings set into the glass at intervals, a white-hot plasma edge running along the crest.
+7. Steam: warm cream and pale grey vapour billowing up off the face of the glass and rolling over the crest, condensation beads on the glass, a faint peach warmth at its foot. Never blue.
+8. Two coats at once, Fire with a little Cold: Fire's flames as in panel 1 lead the look, with a sparser frost of Cold's rime in the glass's lower corners and a few ice teeth on the crest. The larger share of runes sets the look; the lesser coat is the same element's parts drawn sparser.
+
+No text, no labels, no numbers, no UI, no arrows.

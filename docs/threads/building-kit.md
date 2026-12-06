@@ -1,6 +1,6 @@
 # Procedural buildings in the map editor
 
-Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor · Last touched: 2026-12-06
+Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor; reuse added 2026-12-06 (a shared moulding library, stonework styles) and the panel redone with icons and sections · Last touched: 2026-12-06
 Record: [design decision](../decisions/design/2026-12-06-procedural-buildings.md) · [code decision](../decisions/code/2026-12-06-building-volumes.md) · [stonework](../decisions/code/2026-12-06-building-stonework.md) · [the editor's README](../../tools/map-editor/README.md#buildings) · the target: `tools/kit/buildings/library.concept.jpg` · part of [the map editor](map-editor.md)
 
 ## Where it stands
@@ -37,5 +37,6 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [ ] Materials with continuous coursing.
 - [ ] A per-wall choice of which walls get piers or courses.
 - [ ] Named style slots.
+- [ ] Styles shared across buildings, if wanted (they are per building now).
 
 The Meshy credits expiring 2026-12-16 are the user's to handle.

@@ -6,13 +6,13 @@
 import * as THREE from 'three';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
-import { gilt, surface } from './surface';
+import { gilt, glazing, surface } from './surface';
 
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
 /** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. */
 export const buildingMats = (): BuildingMats => ({
   wall: surface('limestone', { color: 0xf4d8a8 }), trim: surface('dressed-stone', { color: 0xfbe6bc }), roof: surface('slate', { color: 0xcfd0e6, roughness: 0.7 }), frame: gilt(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
-  glass: new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.15, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0xffb04a, emissiveIntensity: 0.25 }),
+  glass: glazing(),
   room: new THREE.MeshStandardMaterial({ color: 0x6a4a22, roughness: 0.9, emissive: 0xffb860, emissiveIntensity: 0.95 }),
   shelf: new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: 0.9, emissive: 0x8a4a14, emissiveIntensity: 0.35 }),
 });

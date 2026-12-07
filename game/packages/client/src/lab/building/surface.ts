@@ -80,6 +80,55 @@ export function paving(units: number): THREE.Texture | null {
 /** Gilded metal: the roof's capping, finials and emblems, and the window frames. */
 export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xf2c458, roughness: 0.3, metalness: 0.75, emissive: 0x6a4810, emissiveIntensity: 0.4 });
 
+// one tiling picture for the glazing: red and green the slope of a wavy pane, blue and alpha two soft blotch patterns
+function waves(): THREE.DataTexture {
+  const N = 128, px = new Uint8Array(N * N * 4), TAU = Math.PI * 2;
+  // whole-number frequencies, so every pattern wraps round the picture's edges
+  const sum = (x: number, y: number, fs: number[][]) => fs.reduce((a, [fx, fy, ph, amp]) => a + amp * Math.sin(TAU * (fx * x + fy * y) + ph), 0);
+  const PANE = [[3, 1, 0.4, 1], [-2, 3, 1.9, 0.9], [4, -3, 4.1, 0.6], [1, 5, 2.7, 0.5], [6, 2, 5.3, 0.35], [-5, -4, 0.9, 0.3]];
+  const A = [[1, 0, 0.7, 1], [0, 1, 2.3, 1], [1, 1, 4.4, 0.7], [-1, 2, 1.2, 0.5], [2, 1, 3.6, 0.4]], B = [[2, -1, 5.1, 1], [1, 2, 0.3, 0.9], [-2, -2, 2.9, 0.6], [3, 1, 1.7, 0.5]];
+  const span = (fs: number[][]) => fs.reduce((a, f) => a + f[3], 0), e = 1 / N;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = i / N, y = j / N, o = (j * N + i) * 4;
+    const dx = (sum(x + e, y, PANE) - sum(x - e, y, PANE)) / (2 * e), dy = (sum(x, y + e, PANE) - sum(x, y - e, PANE)) / (2 * e);
+    px[o] = 127.5 + Math.max(-1, Math.min(1, -dx / 40)) * 127.5; px[o + 1] = 127.5 + Math.max(-1, Math.min(1, -dy / 40)) * 127.5;
+    px[o + 2] = 255 * (0.5 + 0.5 * sum(x, y, A) / span(A)); px[o + 3] = 255 * (0.5 + 0.5 * sum(x, y, B) / span(B));
+  }
+  const t = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+let waved: THREE.DataTexture | null = null;
+/**
+ * A window pane of old, uneven glass: nothing behind it is drawn. The pane glows with soft blotches of lamplight and
+ * darker shapes that slide as the view moves, as if they stood `depth` metres behind it, bent by the glass's waves,
+ * and the same waves catch the sun. Opaque, and two or three texture reads a pixel.
+ */
+export function glazing(o: { glow?: number; depth?: number } = {}): THREE.MeshStandardMaterial {
+  waved ??= waves();
+  const m = new THREE.MeshStandardMaterial({ color: 0x0c0a08, roughness: 0.24, metalness: 0 }), tile = 2.2;
+  m.normalMap = waved.clone(); m.normalMap.repeat.set(1 / tile, 1 / tile); m.normalMap.needsUpdate = true;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.gTile = { value: tile }; sh.uniforms.gGlow = { value: o.glow ?? 1 }; sh.uniforms.gDepth = { value: o.depth ?? 0.7 };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform float gTile, gGlow, gDepth;')
+      .replace('#include <normal_fragment_maps>', 'vec4 gw = texture2D( normalMap, vNormalMapUv );\n\tnormal = normalize( tbn * normalize( vec3( ( gw.xy * 2.0 - 1.0 ) * 0.2, 1.0 ) ) );')
+      .replace('#include <emissivemap_fragment>', /* glsl */`{
+  vec3 gV = normalize(vViewPosition);
+  vec3 gt = vec3(dot(gV, normalize(tbn[0])), dot(gV, normalize(tbn[1])), max(dot(gV, normalize(tbn[2])), 0.3));
+  // where this point of the pane looks to, in metres across the room behind: straight back along the view, bent by the glass
+  vec2 gp = vNormalMapUv * gTile - gt.xy / gt.z * gDepth + (gw.xy - 0.5) * 0.16;
+  float blot = texture2D(normalMap, gp / 3.4).b * 0.6 + texture2D(normalMap, gp / 1.5 + 0.37).a * 0.4;
+  float shelf = 0.5 + 0.5 * sin(gp.y * 13.0 + (gw.x - 0.5) * 1.2);
+  vec3 glow = mix(vec3(0.34, 0.14, 0.04), vec3(0.95, 0.56, 0.2), smoothstep(0.15, 0.85, blot)) * (0.8 + 0.2 * shelf);
+  glow += vec3(1.0, 0.82, 0.52) * smoothstep(0.55, 0.95, blot) * 0.6;
+  totalEmissiveRadiance = glow * gGlow;
+}`);
+  };
+  m.customProgramCacheKey = () => 'building-glazing';
+  return m;
+}
+
 export type SurfaceOpts = {
   /** multiplies the paint (or is the whole colour without it) */
   color?: number;

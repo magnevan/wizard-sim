@@ -16,7 +16,8 @@ export const M = 1 / 0.6;
 function geometry(faces: Face[]): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [];
   for (const f of faces) {
-    const p = f.pts.map((v) => [v[0] * M, v[2] * M, v[1] * M]);
+    // a face may carry its own texture coordinates, one for each point (a picture fitted to it)
+    const p = f.pts.map((v, i) => [v[0] * M, v[2] * M, v[1] * M, ...(f.uv?.[i] ?? [])]);
     // Newell's normal: sound with points in a line along an edge
     let nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < p.length; i++) {
@@ -42,7 +43,7 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
       // each triangle wound to face the same way as the polygon, whichever way the cutter turned it
       const [a, b, c] = t.map((k) => p[k]), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
-      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); nor.push(nx, ny, nz); uv.push(...st(p[k])); }
+      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); nor.push(nx, ny, nz); uv.push(...(f.uv ? [p[k][3], p[k][4]] : st(p[k]))); }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -61,14 +62,14 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
 // the lit room behind a window is built only when `mats.room` (and its shelves when `mats.shelf`) is given: a pane nothing shows through needs none
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf') || mats[p.mat]);
   const parts: [Face[], THREE.Material, string?][] = [[cut.walls, col || low ? trim : mats.wall], [s.roof, v.roof.kind === 'flat' ? trim : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string]] : []),
-    ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat]) ?? mats.wall, p.key])];
+    ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' ? mats.frame : undefined)) ?? mats.wall, p.key])];
   for (const [faces, mat, stone] of parts) {
     if (!faces.length) continue;
     const m = new THREE.Mesh(geometry(faces), mat);

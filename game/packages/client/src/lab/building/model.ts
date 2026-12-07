@@ -52,7 +52,7 @@ export type Steps = { walls: number[]; tread: number; rise: number };
  * upright bars dividing it; `transom`: a cross bar this far above the sill (none when absent or 0); `hood`: a hood
  * moulding over the head and a sill under a window; `rows` and `every`: repeated up the wall, a row per storey. `shift`: the whole row moved this many metres along
  * the wall. `place` 'bays': `count` in each bay between the wall's piers, in place of along the whole wall. `tracery`: under an
- * arched head each light gets its own arch, with a ring over two of them. `room`: a lit room set back behind the pane. `panel`: a plaque this tall under a window, a stone frame round a gilt field with a book and laurel in relief (none when absent or 0).
+ * arched head each light gets its own arch, with a ring over two of them. `room`: a lit room set back behind the pane. `panel`: a plaque this tall under a window, a stone frame round a painted gilt panel (none when absent or 0).
  */
 export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; rows?: number; every?: number; shift?: number; place?: 'wall' | 'bays'; tracery?: boolean; room?: boolean; panel?: number; hidden?: boolean };
 /**
@@ -76,7 +76,7 @@ export type Camera = { pos: V3; target: V3; fov: number };
  */
 export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; volumes: Volume[] };
 /** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
-export type Face = { pts: V3[]; out: V3; concave?: boolean };
+export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][] };
 export type Shell = { walls: Face[]; roof: Face[] };
 
 const EPS = 1e-7;

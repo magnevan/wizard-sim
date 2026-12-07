@@ -7,7 +7,7 @@ import { courseRows, pierSpans, profileHeight, profileOf, stoneOf } from './trim
 import { solidFrom, wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
 
 type P2 = [number, number];
-export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' };
+export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' | 'plaque' };
 
 const EPS = 1e-9;
 /** The part of a convex polygon where f <= 0 (f linear). */
@@ -117,6 +117,8 @@ export function widthAt(pl: Placed, za: number, zb: number): [number, number] | 
   return [Math.min(...part.map((p) => p[0])) - m, Math.max(...part.map((p) => p[0])) + m];
 }
 /** How wide a hood moulding is, and how far it stands out of the wall; how deep the lit room behind a pane is. */
+/** The plaque picture's width over its height. */
+const PLAQUE = 2;
 const HOOD = 0.14, PROUD = 0.11, ROOM = 1.1;
 
 /**
@@ -221,45 +223,13 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
         }
       }
       if (o.panel && o.panel > 0.2 && o.kind === 'window' && z0 - 0.22 - o.panel > v.base + 0.05) {
-        // a plaque under the window: a stone frame round a gilt field, and on it in relief an open book between two laurel sprigs
+        // a plaque under the window: a stone frame round a painted panel (mats.plaque), the picture fitted whole and centred
         const pt = z0 - 0.22, pb = pt - o.panel, b = 0.07, rect = (ta: number, tb: number, za: number, zb: number): P2[] => [[ta, za], [tb, za], [tb, zb], [ta, zb]];
         const boss = (c: P2[], pr: number, into: Face[]) => { into.push({ pts: c.map((p) => P(p, -pr)), out: wallOut }); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; into.push({ pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: neg(inward(p, q)) }); }); };
         for (const c of [rect(x0, x1, pb, pb + b), rect(x0, x1, pt - b, pt), rect(x0, x0 + b, pb + b, pt - b), rect(x1 - b, x1, pb + b, pt - b)]) boss(c, 0.05, stone);
-        // the field stands a little out of the wall; the relief is measured from its middle, in units of s, and rises from it
-        const cx = (x0 + x1) / 2, cz = (pb + pt) / 2, fw = (x1 - x0) / 2 - b, fh = o.panel / 2 - b, s = Math.min(fh / 0.6, fw / 1.36), F = 0.012;
-        const Q = (t: number, z: number, pr = 0): V3 => P([cx + t, cz + z], -(F + pr));
-        frame.push({ pts: [Q(-fw, -fh), Q(fw, -fh), Q(fw, fh), Q(-fw, fh)], out: wallOut });
-        const slab = (c: P2[], pr: number) => {
-          let area = 0; c.forEach((p, k) => { const q = c[(k + 1) % c.length]; area += p[0] * q[1] - q[0] * p[1]; });
-          if (area < 0) c = [...c].reverse();
-          frame.push({ pts: c.map((p) => Q(p[0], p[1], pr)), out: wallOut });
-          c.forEach((p, k) => { const q = c[(k + 1) % c.length]; frame.push({ pts: [Q(p[0], p[1], pr), Q(q[0], q[1], pr), Q(q[0], q[1]), Q(p[0], p[1])], out: neg(inward(p, q)) }); });
-        };
-        // the book: its cover, then two pages that swell from the spine and sag at the outer corners
-        slab(rect(-0.72 * s, 0.72 * s, -0.43 * s, 0.35 * s), 0.02 * s);
-        for (const sg of [-1, 1]) {
-          const col = [0.06, 0.13, 0.14, 0.11, 0.06].map((h, k) => { const u = k / 4, sag = 0.035 * s * Math.sin(Math.PI * u); return { t: sg * s * (0.025 + 0.64 * u), zt: 0.37 * s + sag, zb: -0.39 * s + sag, pr: h * s }; });
-          for (let k = 0; k < 4; k++) {
-            const p = col[k], q = col[k + 1];
-            frame.push({ pts: [Q(p.t, p.zb, p.pr), Q(q.t, q.zb, q.pr), Q(q.t, q.zt, q.pr), Q(p.t, p.zt, p.pr)], out: wallOut });
-            frame.push({ pts: [Q(p.t, p.zt, p.pr), Q(q.t, q.zt, q.pr), Q(q.t, q.zt), Q(p.t, p.zt)], out: [0, 0, 1] });
-            frame.push({ pts: [Q(p.t, p.zb, p.pr), Q(q.t, q.zb, q.pr), Q(q.t, q.zb), Q(p.t, p.zb)], out: [0, 0, -1] });
-          }
-          for (const [e, side] of [[col[0], -sg], [col[4], sg]] as const) frame.push({ pts: [Q(e.t, e.zb, e.pr), Q(e.t, e.zt, e.pr), Q(e.t, e.zt), Q(e.t, e.zb)], out: dir([side, 0]) });
-          // a sprig: a stem bowing out round the book, a pair of leaves at each joint and one at the tip, each leaf a low pyramid
-          const stem: P2[] = [0, 1, 2, 3, 4, 5, 6].map((i) => { const u = i / 6; return [sg * s * (0.88 + 0.26 * Math.sin(u * Math.PI * 0.8)), s * (-0.44 + 0.8 * u)]; });
-          const leaf = (at: P2, d: P2) => {
-            const L = 0.23 * s, w = 0.06 * s, tip: P2 = [at[0] + d[0] * L, at[1] + d[1] * L], mid: P2 = [at[0] + d[0] * L * 0.45, at[1] + d[1] * L * 0.45];
-            const ring: P2[] = [at, [mid[0] + d[1] * w, mid[1] - d[0] * w], tip, [mid[0] - d[1] * w, mid[1] + d[0] * w]], top = Q(mid[0], mid[1], 0.045 * s);
-            ring.forEach((p, k) => { const q = ring[(k + 1) % 4]; frame.push({ pts: [Q(p[0], p[1]), Q(q[0], q[1]), top], out: wallOut }); });
-          };
-          for (let i = 1; i < stem.length; i++) {
-            const p = stem[i - 1], q = stem[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, d: P2 = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], w = 0.012 * s;
-            slab([[p[0] + d[1] * w, p[1] - d[0] * w], [q[0] + d[1] * w, q[1] - d[0] * w], [q[0] - d[1] * w, q[1] + d[0] * w], [p[0] - d[1] * w, p[1] + d[0] * w]], 0.025 * s);
-            for (const turn of [-0.8, 0.8]) leaf(q, [d[0] * Math.cos(turn) - d[1] * Math.sin(turn), d[0] * Math.sin(turn) + d[1] * Math.cos(turn)]);
-            if (i === stem.length - 1) leaf(q, d);
-          }
-        }
+        // the picture is PLAQUE times as wide as tall: a field of another shape shows more of its plain margin (the texture mirrors past its edges)
+        const fw = x1 - x0 - 2 * b, fh = o.panel - 2 * b, ru = Math.max(1, fw / fh / PLAQUE) / 2, rv = Math.max(1, PLAQUE * fh / fw) / 2;
+        add(o, 'plaque', [{ pts: rect(x0 + b, x1 - b, pb + b, pt - b).map((p) => P(p, -0.012)), out: wallOut, uv: [[0.5 - ru, 0.5 - rv], [0.5 + ru, 0.5 - rv], [0.5 + ru, 0.5 + rv], [0.5 - ru, 0.5 + rv]] }]);
       }
       add(o, 'wall', stone); add(o, 'frame', frame); add(o, o.kind === 'door' ? 'door' : 'glass', [{ pts: shape.map((p) => P(p, D)), out: wallOut }]);
       if (o.room && o.kind === 'window') {

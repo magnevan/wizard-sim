@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 
-const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png'], { eager: true, query: '?url', import: 'default' });
+const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
   ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
@@ -33,6 +33,20 @@ function tex(file: string, tile: number, colour: boolean): THREE.Texture | null 
     t.repeat.set(1 / tile, 1 / tile);
   }
   return t;
+}
+/**
+ * A painted gilt panel (textures/decor/<name>.png, a Codex painting): the picture is the gold, so it is lit softly and
+ * glows a little of its own colour, and its painted highlights stay bright in shade. It fills a face that carries its
+ * own texture coordinates, and mirrors past its edges, so a field of another shape gets more of the plain margin.
+ */
+export function plaque(name = 'plaque-book'): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.42, metalness: 0.3, envMapIntensity: 3 });
+  const t = tex(`decor/${name}`, 1, true);
+  if (t) {
+    t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+    void surfacesReady().then(() => { m.color.set(0xffffff); m.map = t; m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = 0.2; m.needsUpdate = true; });
+  }
+  return m;
 }
 /** Settles when every texture asked for so far has loaded (or failed to). */
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);

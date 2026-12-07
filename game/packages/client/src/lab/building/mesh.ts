@@ -58,11 +58,13 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
  * and opening set (userData.stone is its key), each
  * casting and taking shadow. Its group carries userData.vol (the id).
  */
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material }): THREE.Group {
+/** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
+const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const parts: [Face[], THREE.Material, string?][] = [[cut.walls, col ? trim : mats.wall], [s.roof, v.roof.kind === 'flat' ? trim : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
-    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, p.roof ? mats.roof : trim, p.key]),
+    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string]] : []),
     ...cut.parts.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat]) ?? mats.wall, p.key])];
   for (const [faces, mat, stone] of parts) {

@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as tex-dressed-stone.png in the current directory. Reply with just the file name.
+
+The attached image is the library this texture is for: stylised, hand-painted, pale limestone walls with smooth dressed stone for the piers, columns, cornices and window surrounds. In that picture a low evening sun turns the stone golden; this texture is the same dressed stone seen in plain white daylight.
+
+Draw a seamless tileable texture of that smooth dressed stone, in exactly that painted style: one continuous face of pale cream limestone, the colour of oatmeal and pale sand, a touch lighter and warmer than a wall block, finely tooled and nearly smooth. Soft, broad painted tone changes drift across it, with a few faint hairline veins and tiny pits, all very gentle and even from edge to edge. Seen straight on, face-on, filling the whole square image edge to edge. Evenly lit in neutral white light, flat, calm and low in saturation. The pattern repeats cleanly when the image is tiled side by side and top to bottom.

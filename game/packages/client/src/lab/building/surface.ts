@@ -61,11 +61,11 @@ export function paints(base: { wall: THREE.Material; trim?: THREE.Material; roof
   return {
     'wall stone': base.wall, 'dressed stone': base.trim ?? base.wall, 'roof slate': base.roof, gold: base.gold ?? base.wall, wood: base.door ?? base.wall,
     'dark slate': surface('slate', { color: 0x9a9cc0, roughness: 0.75, mottle: 0.5 }), 'pale slate': surface('slate', { color: 0xf0f0ff, roughness: 0.7, mottle: 0.5 }),
-    'warm stone': surface('limestone', { color: 0xf0cc9c }), 'grey stone': surface('ashlar', { color: 0xd8d8e0 }),
+    'warm stone': surface('limestone', { color: 0xf0cc9c }), 'blue stone': surface('limestone', { color: 0xa9aede }), 'grey stone': surface('ashlar', { color: 0xd8d8e0 }),
   };
 }
 /** The names paints() gives, in the order a list shows them. */
-export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'grey stone', 'roof slate', 'dark slate', 'pale slate', 'gold', 'wood'];
+export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'grey stone', 'blue stone', 'roof slate', 'dark slate', 'pale slate', 'gold', 'wood'];
 /** Settles when every texture asked for so far has loaded (or failed to). */
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 

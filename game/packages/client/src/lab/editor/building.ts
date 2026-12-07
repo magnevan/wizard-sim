@@ -15,7 +15,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
-import { gilt, glazing, paving, surface, surfacesReady } from '../building/surface';
+import { gilt, plaque, glazing, paving, surface, surfacesReady } from '../building/surface';
 import { newOpenings } from '../building/openings';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
@@ -88,7 +88,7 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), gold: gilt(), wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), gold: gilt(), wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEXCLAY = { ...CLAY, wall: surface('limestone', { paint: false, color: 0xb4aea5 }), trim: surface('dressed-stone', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));

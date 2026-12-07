@@ -208,6 +208,13 @@ export function shell(v: Volume, cell: number, others: Volume[] = []): Shell {
   return { walls, roof };
 }
 
+/** The height of a volume's roof surface over a plan point (metres), as shell builds it; past the eaves it keeps falling. */
+export function roofAt(v: Volume, cell: number, others: Volume[] = []): (p: Pt) => number {
+  const es = edgesOf(wound(v.poly).map((p): Pt => [p[0] * cell, p[1] * cell])), kinds = edgeKinds(v.poly, v.roof, leans(v, others));
+  const eaves = es.filter((_, i) => kinds[i] === 'eave'), tan = Math.tan((Math.max(1, Math.min(80, v.roof.pitch)) * Math.PI) / 180);
+  return (p) => (eaves.length ? v.top + tan * Math.min(...eaves.map((e) => inside(e, p))) : v.top);
+}
+
 /** The highest point of a volume's roof, in metres. */
 export function ridge(v: Volume, cell: number, others: Volume[] = []): number {
   return Math.max(v.top, ...shell(v, cell, others).roof.flatMap((f) => f.pts.map((p) => p[2])));

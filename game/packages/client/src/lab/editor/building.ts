@@ -101,13 +101,31 @@ const EDGE = {
   centre: new THREE.LineBasicMaterial({ color: 0x00d5ff, depthTest: false, transparent: true }),
   edge: new THREE.LineBasicMaterial({ color: 0xfff04a, depthTest: false, transparent: true }),
 };
+/** A piece of stonework: its volume and its key ('c:<course id>' or 'p:<pier set id>', as trimParts names them). */
+type StoneRef = { vol: string; key: string };
+/** hoverStone: the piece under the pointer (or its card), drawn lit; focusStone: the piece last clicked, whose card is marked */
+let hoverStone: StoneRef | null = null, focusStone: StoneRef | null = null;
+const HOVER = new THREE.MeshStandardMaterial({ color: 0xffb35c, roughness: 0.8, emissive: 0x7a3a00, emissiveIntensity: 0.35 });
+/** Light the hovered piece's mesh and put any other back. */
+function applyHover() {
+  for (const g of built.children) for (const o of g.children) {
+    const m = o as THREE.Mesh, want = !!hoverStone && g.userData.vol === hoverStone.vol && m.userData.stone === hoverStone.key;
+    if (want && !m.userData.base) { m.userData.base = m.material; m.material = HOVER; }
+    else if (!want && m.userData.base) { m.material = m.userData.base as THREE.Material; delete m.userData.base; }
+  }
+}
+function setHover(s: StoneRef | null) {
+  if (s?.vol === hoverStone?.vol && s?.key === hoverStone?.key) return;
+  hoverStone = s; applyHover();
+}
+const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(`.stone[data-${s.key[0]}="${s.key.slice(2)}"]`);
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
 function rebuild() {
   disposeGroup(built); built.clear();
   const set = aligning ? GHOST : MATS, mats = clay ? { wall: set.clay, roof: set.clay } : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
-  rebuildOverlay();
+  applyHover(); rebuildOverlay();
 }
 const at = (p: Pt, h: number) => new THREE.Vector3(p[0] * U(), h * M, p[1] * U());
 function outline(pts: Pt[], h: number, closed: boolean) {
@@ -392,10 +410,17 @@ cv.addEventListener('pointerdown', (ev) => {
       controls.enabled = false; cv.setPointerCapture(ev.pointerId);
       drag = { kind: 'move', from: body.point.clone(), orig: new Map(picked().map((p) => [p.id, p.poly.map((c): Pt => [c[0], c[1]])])), y: body.point.y };
     }
-    rebuildOverlay(); renderUI(); return;
+    // a click on a piece of stonework of the one selected volume brings its card into view
+    const key = body.object.userData.stone as string | undefined;
+    focusStone = key && sel.length === 1 && sel[0] === id ? { vol: id, key } : null;
+    rebuildOverlay(); renderUI();
+    if (focusStone) stoneCard(focusStone)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return;
   }
+  focusStone = null;
   if (sel.length && !ev.shiftKey) { sel = []; selVertex = null; rebuildOverlay(); renderUI(); }
 }, true);
+cv.addEventListener('pointerleave', () => setHover(null));
 cv.addEventListener('dblclick', (ev) => {
   // inside a group: the one volume under the pointer, with its handles
   if (viewer || tool !== 'select') return;
@@ -411,7 +436,15 @@ cv.addEventListener('pointermove', (ev) => {
     if (drawing.kind === 'box') { if (ev.buttons & 1) drawing.b = p; } else drawing.hover = p;
     rebuildOverlay(); return;
   }
-  if (!drag) return;
+  if (!drag) {
+    // the piece of stonework under the pointer lights up
+    if (viewer || tool !== 'select' || ev.buttons) return;
+    aim(ev);
+    const hit = ray.intersectObjects(built.children, true)[0]?.object, key = hit?.userData.stone as string | undefined;
+    setHover(key ? { vol: hit!.parent!.userData.vol as string, key } : null);
+    cv.style.cursor = key ? 'pointer' : '';
+    return;
+  }
   aligning = drag.kind !== 'top' && drag.kind !== 'stone';
   if (drag.kind === 'move') {
     const p = onLevel(ev, drag.y); if (!p) return;
@@ -590,7 +623,7 @@ function renderTools() {
 function renderHelp() {
   $('help').textContent = tool === 'box' ? 'Drag a rectangle on the floor. It snaps to half cells.'
     : tool === 'poly' ? 'Click each corner; click the first corner again or press Enter to close. Esc cancels. Keep it convex (no inward bends).'
-    : 'Click a volume (Shift+click for several). Drag to move · green blocks: push or pull a wall · orange dots: corners · pale dots: add a corner · blue dot: height · purple blocks: stonework, up and down. Right-drag orbits. ? for keys.';
+    : 'Click a volume (Shift+click for several). Drag to move · green blocks: push or pull a wall · orange dots: corners · pale dots: add a corner · blue dot: height · purple blocks: stonework, up and down · click stonework to find it in the panel. Right-drag orbits. ? for keys.';
 }
 /** One labelled field: the label above, the control below, an optional unit inside the box's right end. */
 const fld = (label: string, inner: string, unit = '', tip = '') => `<label class="f" title="${tip}"><span>${label}</span><span class="in">${inner}${unit ? `<i>${unit}</i>` : ''}</span></label>`;
@@ -731,10 +764,12 @@ function stoneHTML(vs: Volume[]): string {
       <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name">${eye(p)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Kind', `<select data-f="kind">${opt('pilaster', p.kind)}${opt('buttress', p.kind)}</select>`)}
         ${fld('Where', `<select data-f="place">${opt('corners', p.place)}${opt('spaced', p.place, 'along walls')}${opt('both', p.place)}</select>`, '', 'Where on each wall they stand')}
+        ${p.place === 'spaced' ? '' : fld('At a corner', `<select data-f="corner">${opt('wrap', p.corner ?? 'wrap', 'wrapped round it')}${opt('square', p.corner ?? 'wrap', 'one on each wall')}${opt('diagonal', p.corner ?? 'wrap', 'one on the diagonal')}</select>`, '', 'How they stand at a corner')}${p.place === 'spaced' ? '' : '<span></span>'}
         ${sn('Width', 'width', p.width, 0.05, 'm', 'Along the wall')}${sn('Stands out', 'depth', p.depth, 0.02, 'm', 'How far it stands out from the wall')}
         ${p.place === 'corners' ? '' : `${fld('Along a wall', `<select data-f="by">${opt('spacing', p.by ?? 'spacing', 'by spacing')}${opt('count', p.by ?? 'spacing', 'a set number')}</select>`)}${p.by === 'count' ? sn('How many', 'count', p.count ?? 1, 1, '', 'On each wall, evenly spread (1 is one in the middle)') : sn('Spacing', 'spacing', p.spacing, 0.1, 'm', 'About one every this many metres')}`}
         ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}<span></span>
-        ${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}${fld('Measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'Below the wall top, or a fixed height above the base (one storey, say)')}</div>
+        ${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}${fld('Measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'Below the wall top, or a fixed height above the base (one storey, say)')}
+        ${p.kind !== 'buttress' ? '' : `${sn('Stages', 'steps', p.steps ?? 2, 1, '', 'How many times it steps back on the way up (1 to 4)')}${sn('Top depth', 'taper', p.taper ?? 0.55, 0.05, '×', 'How far the top stage stands out, as a part of the bottom one')}${sn('Cap slope', 'slope', p.slope ?? Math.min(0.45, p.depth * 0.8), 0.05, 'm', 'How far each stage\'s sloped top drops to its face')}`}</div>
       ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}
     <div class="cap2">Add a course</div>
     <div class="tiles four">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>
@@ -771,13 +806,16 @@ function wireStone(vs: Volume[]) {
   };
   if (!home) return;
   box.querySelectorAll<HTMLElement>('.stone').forEach((row) => {
+    const ref: StoneRef = { vol: vs[0].id, key: row.dataset.c ? `c:${row.dataset.c}` : `p:${row.dataset.p}` };
+    row.onmouseenter = () => setHover(ref); row.onmouseleave = () => setHover(null);
+    if (focusStone?.vol === ref.vol && focusStone.key === ref.key) row.classList.add('focus');
     const list = ((row.dataset.c ? home.courses : home.piers) ?? []) as { id: string }[], item = list.find((x) => x.id === (row.dataset.c ?? row.dataset.p)) as unknown as Record<string, unknown>;
     if (!item) return;
     row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-f]').forEach((i) => {
       i.onchange = () => {
         const f = i.dataset.f!;
         if (i instanceof HTMLInputElement && i.type === 'checkbox') item[f] = i.checked;
-        else if (i instanceof HTMLInputElement && i.type === 'number') { const x = Number(i.value); if (!Number.isFinite(x)) return; item[f] = f === 'scale' ? Math.max(0.1, x) : f === 'repeat' ? Math.max(1, Math.round(x)) : f === 'count' ? Math.max(0, Math.round(x)) : Math.max(0, x); }
+        else if (i instanceof HTMLInputElement && i.type === 'number') { const x = Number(i.value); if (!Number.isFinite(x)) return; item[f] = f === 'scale' ? Math.max(0.1, x) : f === 'repeat' ? Math.max(1, Math.round(x)) : f === 'steps' ? Math.max(1, Math.min(4, Math.round(x))) : f === 'taper' ? Math.max(0.1, Math.min(1, x)) : f === 'count' ? Math.max(0, Math.round(x)) : Math.max(0, x); }
         else if (f === 'toFrom' && i.value !== (item.toFrom ?? 'top')) {
           // the same height, measured the other way
           const wall = vs[0].top - vs[0].base; item.to = Math.max(0, +(wall - (item.to as number)).toFixed(2)); item.toFrom = i.value;
@@ -991,7 +1029,7 @@ if (q.get('sel')) {
 }
 loop();
 (window as unknown as { __building: unknown }).__building = {
-  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, ao, aligning, undo: undo.length }), view, lookFrom, doc: () => doc,
+  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, ao, aligning, undo: undo.length, hover: hoverStone, focus: focusStone }), view, lookFrom, doc: () => doc,
   /** Where plan point (x, y) cells at height h (m) is on screen, and the selected volume's handles. */
   screen: (x: number, y: number, h = 0) => { const v = at([x, y], h).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   handles: () => overlay.children.filter((o) => o.userData.h).map((o) => { const v = o.position.clone().project(cam); return { h: o.userData.h as Handle, s: [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] }; }),

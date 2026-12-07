@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { shell, type Building, type Face, type Volume } from './model';
-import { trim } from './trim';
+import { trimParts } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
 export const M = 1 / 0.6;
@@ -42,14 +42,19 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
   return g;
 }
 
-/** One volume: a walls mesh, a roof mesh and its stonework (trim.ts), each casting and taking shadow. Its group carries userData.vol (the id). */
+/**
+ * One volume: a walls mesh, a roof mesh and a mesh per course and pier set (trim.ts; userData.stone is its key), each
+ * casting and taking shadow. Its group carries userData.vol (the id).
+ */
 export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes), g = new THREE.Group();
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
-  for (const [faces, mat] of [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], [trim(v, doc), mats.wall]] as const) {
+  const parts: [Face[], THREE.Material, string?][] = [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, mats.wall, p.key])];
+  for (const [faces, mat, stone] of parts) {
     if (!faces.length) continue;
     const m = new THREE.Mesh(geometry(faces), mat);
     m.castShadow = m.receiveShadow = true;
+    if (stone) m.userData.stone = stone;
     g.add(m);
   }
   g.userData.vol = v.id;

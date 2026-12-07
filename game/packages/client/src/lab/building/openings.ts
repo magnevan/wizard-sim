@@ -222,14 +222,24 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
           c.forEach((p, k) => { const q = c[(k + 1) % 4]; stone.push({ pts: [P(p, -0.1), P(q, -0.1), P(q), P(p)], out: neg(inward(p, q)) }); });
         }
       }
-      if (o.panel && o.panel > 0.2 && o.kind === 'window' && z0 - 0.22 - o.panel > v.base + 0.05) {
-        // a plaque under the window: a stone frame round a painted panel (mats.plaque), the picture fitted whole and centred
-        const pt = z0 - 0.22, pb = pt - o.panel, b = 0.07, rect = (ta: number, tb: number, za: number, zb: number): P2[] => [[ta, za], [tb, za], [tb, zb], [ta, zb]];
+      if (o.panel && o.panel > 0.2 && o.kind === 'window' && z0 - 0.41 - o.panel > v.base + 0.05) {
+        // a plaque under the window: an apron of dressed stone hanging from the sill, as wide as the sill, with a band
+        // along its foot; the painted panel (mats.plaque) is sunk into it behind a splayed reveal, as tall as panel
+        // and reaching panelWide past the window on each side
+        const px0 = x0 - Math.max(0, o.panelWide ?? 0), px1 = x1 + Math.max(0, o.panelWide ?? 0);
+        const at = z0 - 0.12, pt = at - 0.1, pb = pt - o.panel, ab = pb - 0.1, ax0 = px0 - 0.12, ax1 = px1 + 0.12, A = 0.07, F = 0.012, r = 0.055;
+        const rect = (ta: number, tb: number, za: number, zb: number): P2[] => [[ta, za], [tb, za], [tb, zb], [ta, zb]];
         const boss = (c: P2[], pr: number, into: Face[]) => { into.push({ pts: c.map((p) => P(p, -pr)), out: wallOut }); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; into.push({ pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: neg(inward(p, q)) }); }); };
-        for (const c of [rect(x0, x1, pb, pb + b), rect(x0, x1, pt - b, pt), rect(x0, x0 + b, pb + b, pt - b), rect(x1 - b, x1, pb + b, pt - b)]) boss(c, 0.05, stone);
+        // the apron's face is four slabs round the sunk panel, which share their inner edges with the reveal
+        for (const c of [rect(ax0, ax1, ab, pb), rect(ax0, ax1, pt, at), rect(ax0, px0, pb, pt), rect(px1, ax1, pb, pt)]) stone.push({ pts: c.map((p) => P(p, -A)), out: wallOut });
+        const edge = rect(ax0, ax1, ab, at);
+        edge.forEach((p, k) => { const q = edge[(k + 1) % 4]; stone.push({ pts: [P(p, -A), P(q, -A), P(q), P(p)], out: neg(inward(p, q)) }); });
+        boss(rect(ax0 - 0.03, ax1 + 0.03, ab - 0.07, ab), A + 0.035, stone);
+        const outer = rect(px0, px1, pb, pt), inner = rect(px0 + r, px1 - r, pb + r, pt - r);
+        outer.forEach((p, k) => { const j = (k + 1) % 4; stone.push({ pts: [P(p, -A), P(outer[j], -A), P(inner[j], -F), P(inner[k], -F)], out: wallOut }); });
         // the picture is PLAQUE times as wide as tall: a field of another shape shows more of its plain margin (the texture mirrors past its edges)
-        const fw = x1 - x0 - 2 * b, fh = o.panel - 2 * b, ru = Math.max(1, fw / fh / PLAQUE) / 2, rv = Math.max(1, PLAQUE * fh / fw) / 2;
-        add(o, 'plaque', [{ pts: rect(x0 + b, x1 - b, pb + b, pt - b).map((p) => P(p, -0.012)), out: wallOut, uv: [[0.5 - ru, 0.5 - rv], [0.5 + ru, 0.5 - rv], [0.5 + ru, 0.5 + rv], [0.5 - ru, 0.5 + rv]] }]);
+        const fw = px1 - px0 - 2 * r, fh = o.panel - 2 * r, ru = Math.max(1, fw / fh / PLAQUE) / 2, rv = Math.max(1, PLAQUE * fh / fw) / 2;
+        add(o, 'plaque', [{ pts: inner.map((p) => P(p, -F)), out: wallOut, uv: [[0.5 - ru, 0.5 - rv], [0.5 + ru, 0.5 - rv], [0.5 + ru, 0.5 + rv], [0.5 - ru, 0.5 + rv]] }]);
       }
       add(o, 'wall', stone); add(o, 'frame', frame); add(o, o.kind === 'door' ? 'door' : 'glass', [{ pts: shape.map((p) => P(p, D)), out: wallOut }]);
       if (o.room && o.kind === 'window') {

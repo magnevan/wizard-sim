@@ -838,7 +838,8 @@ function openingsHTML(v: Volume): string {
     ${(v.openings ?? []).map((o) => `<div class="stone opening ${o.hidden ? 'hid' : ''}" data-o="${o.id}">
       <div class="hd"><span class="thumb"></span><input data-of="name" value="${esc(o.name)}" title="This set's name">${eye(o)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Kind', `<select data-of="kind">${opt('window', o.kind)}${opt('door', o.kind)}</select>`, '', 'A window has a pane and a sill; a door has a leaf')}${fld('Head', `<select data-of="head">${opt('pointed', o.head)}${opt('round', o.head)}${opt('flat', o.head)}</select>`, '', 'The shape of its top')}
-        ${of('On each wall', 'count', o.count, 1, '', 'How many, evenly along each wall')}${of('Foot', 'sill', o.sill, 0.1, 'm', 'How far above the volume\'s base it starts')}
+        ${fld('Spread', `<select data-of="place">${opt('wall', o.place ?? 'wall', 'along each wall')}${opt('bays', o.place ?? 'wall', 'in each bay between piers')}</select>`, '', 'Evenly along the whole wall, or within each bay between the wall\'s pilasters and buttresses')}<span></span>
+        ${of(o.place === 'bays' ? 'In each bay' : 'On each wall', 'count', o.count, 1, '', 'How many, evenly spread')}${of('Foot', 'sill', o.sill, 0.1, 'm', 'How far above the volume\'s base it starts')}
         ${of('Width', 'width', o.width, 0.1, 'm', 'Across the opening')}${of('Height', 'height', o.height, 0.1, 'm', 'From its foot to the top of its head')}
         ${of('Set back', 'depth', o.depth, 0.02, 'm', 'How deep the pane sits in the wall')}${of('Frame', 'frame', o.frame, 0.01, 'm', 'The width of the frame round the pane')}
         ${of('Mullions', 'mullions', o.mullions, 1, '', 'Upright bars dividing it')}${of('Transom at', 'transom', o.transom ?? 0, 0.1, 'm', 'A cross bar this far above its foot; 0 for none')}
@@ -847,7 +848,7 @@ function openingsHTML(v: Volume): string {
       ${wallChips(o, v)}
       <label class="chk" title="A moulding standing out of the wall over the head, and a sill under a window"><input type="checkbox" data-of="hood" ${o.hood ? 'checked' : ''}> Hood moulding and sill</label></div>`).join('')}
     <div class="row"><button class="btn" data-addo="window" title="A row of windows on the walls">Add windows</button><button class="btn" data-addo="door" title="A door">Add a door</button>${pasteBtn(['openings'])}</div>
-    <p class="meta">One that does not fit its wall, overlaps another or faces into another volume is left out.</p>
+    <p class="meta">One that does not fit its wall, stands across a pilaster or buttress, overlaps another or faces into another volume is left out.</p>
   </div>`;
 }
 /** The stairs section: the walls the steps go down from, and their size. */
@@ -930,6 +931,7 @@ function stoneHTML(vs: Volume[]): string {
       ${vs.length === 1 ? wallChips(c, vs[0]) : ''}
       <label class="chk" title="Drawn as separate blocks in a row: brackets under a cornice, or dentils"><input type="checkbox" data-dash="on" ${c.dash ? 'checked' : ''}> In blocks</label>
       ${c.dash ? `<div class="fields">${fld('Block', `<input type="number" data-dash="width" value="${c.dash.width}" step="0.02">`, 'm', 'How long each block is along the wall')}${fld('One every', `<input type="number" data-dash="every" value="${c.dash.every}" step="0.05">`, 'm', 'From one block to the next; they are centred on each stretch of wall')}</div>` : ''}
+      <label class="chk" title="Unticked, it stops either side of a window or door in its way, clear of the opening and its hood moulding"><input type="checkbox" data-f="cross" ${c.cross ? 'checked' : ''}> Runs across windows and doors</label>
       <label class="chk" title="Follow the pilasters and buttresses out and back, or run straight behind them"><input type="checkbox" data-f="wrap" ${c.wrap ? 'checked' : ''}> Wraps round pilasters and buttresses</label></div>`).join('')}
     ${piers.map((p) => `<div class="stone ${p.hidden ? 'hid' : ''}" data-p="${p.id}">
       <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name">${eye(p)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>

@@ -5,8 +5,9 @@
  * the way a course stops inside it, so two volumes' courses meet in the corner between them.
  * why: code/2026-12-06-building-stonework
  */
+import { placedOpenings, widthAt } from './openings';
 import { finial } from './roofs';
-import { offset, roofAt, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
+import { offset, roofAt, shell, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 
 /** A moulding's cross-section: [out from the wall, up], metres, from the wall at its foot to the wall at its top. */
 export type Profile = { pts: Pt[] };
@@ -15,9 +16,10 @@ export type Profile = { pts: Pt[] };
  * `repeat` rows in all, `every` metres apart (upward from the base, downward from the top): a storey band on each
  * floor from one course. `walls`: the walls it runs on (edges of the wound footprint); all when absent. `dash`: drawn
  * as separate blocks `width` metres long, one every `every` metres along each stretch (brackets under a cornice,
- * dentils), in place of one unbroken run.
+ * dentils), in place of one unbroken run. It stops against a window or door in its way (leaving the opening and its
+ * hood moulding clear) unless `cross`.
  */
-export type Course = { id: string; name: string; profile: string; at: number; from: 'base' | 'top'; scale: number; wrap: boolean; repeat?: number; every?: number; walls?: number[]; hidden?: boolean; dash?: { width: number; every: number } };
+export type Course = { id: string; name: string; profile: string; at: number; from: 'base' | 'top'; scale: number; wrap: boolean; repeat?: number; every?: number; walls?: number[]; hidden?: boolean; dash?: { width: number; every: number }; cross?: boolean };
 /**
  * A set of piers: at the corners, along the walls, or both. Along a wall they stand one about every `spacing` metres,
  * or (by: 'count') exactly `count` of them, evenly. `from`: metres above the base where they start; `to`: metres
@@ -97,6 +99,16 @@ function spans(p: Piers, len: number): [number, number][] {
     for (let k = 1; k < n; k++) out.push([(k * len) / n - w / 2, (k * len) / n + w / 2]);
   }
   return out;
+}
+/** The stretches of one wall that piers stand on between two heights, in metres along it (openings keep clear of them). */
+export function pierSpans(v: Volume, doc: Building, i: number, len: number, za: number, zb: number): [number, number][] {
+  const n = wound(v.poly).length;
+  return (stoneOf(v, doc).piers ?? []).filter((p) => !p.hidden && v.base + p.from < zb && pierTop(p, v) > za).flatMap((p): [number, number][] => {
+    const on = onWall(p, i) ? spans(p, len) : [], w = Math.min(p.width / 2, len / 2);
+    // one on a corner's diagonal takes half its width of each wall there
+    if (p.place === 'spaced' || p.corner !== 'diagonal') return on;
+    return [...on, ...(onWall(p, i) || onWall(p, (i - 1 + n) % n) ? [[0, w] as [number, number]] : []), ...(onWall(p, i) || onWall(p, (i + 1) % n) ? [[len - w, len] as [number, number]] : [])];
+  });
 }
 /** One stage of a pier: it shows from `lo` to `zb` standing out `depth`, with a cap sloping down `slope` to its face; its block starts at `za`, inside the stage below. */
 type Stage = { za: number; lo: number; zb: number; depth: number; slope: number };
@@ -298,13 +310,20 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
   const m = (poly: Pt[]) => wound(poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
   const es = edgesOf(m(v.poly));
   const blockersAt = (z: number) => doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && o.base < z && o.top > z).map((o) => edgesOf(m(o.poly)));
+  // a course stops against a window or door: the stretch of wall each takes up between za and zb, as a block in plan
+  const placed = v.openings?.length ? placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls) : [];
+  const holes = (za: number, zb: number): Edge[][] => placed.flatMap((on, i) => on.flatMap((pl) => {
+    const w = widthAt(pl, za, zb), e = es[i];
+    // runs cuts a course 8 cm inside a block's edge, so the block is that much wider than the opening
+    return w && e ? [edgesOf([along(e, w[0] - 0.08, 2), along(e, w[1] + 0.08, 2), along(e, w[1] + 0.08, -0.6), along(e, w[0] - 0.08, -0.6)])] : [];
+  }));
 
   for (const c of courses) {
     if (c.hidden) continue;
     const prof = profileOf(doc, c.profile).pts.map((p): Pt => [p[0] * c.scale, p[1] * c.scale]), faces: Face[] = [];
     for (const z0 of courseRows(c, v, doc)) {
       const h = Math.max(...prof.map((p) => p[1])), path = pathAt(v, piers, es, z0 + h / 2, c.wrap);
-      for (const r of runs(path.pts, blockersAt(z0 + h / 2), (k) => !onWall(c, path.wall[k]))) {
+      for (const r of runs(path.pts, [...blockersAt(z0 + h / 2), ...(c.cross ? [] : holes(z0 + 0.01, z0 + h - 0.01))], (k) => !onWall(c, path.wall[k]))) {
         if (!c.dash) { faces.push(...sweep(r, prof, z0)); continue; }
         // blocks: as many as fit each straight stretch at the spacing, centred on it
         const w = Math.max(0.02, c.dash.width), every = Math.max(w + 0.01, c.dash.every), line = r.closed ? [...r.pts, r.pts[0]] : r.pts;

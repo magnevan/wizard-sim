@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { shell, type Building, type Face, type Volume } from './model';
+import { colonnade } from './columns';
 import { cutOpenings } from './openings';
 import { roofParts } from './roofs';
 import { roofLift, trimParts } from './trim';
@@ -50,10 +51,11 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
  * casting and taking shadow. Its group carries userData.vol (the id).
  */
 export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material }): THREE.Group {
-  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), cut = cutOpenings(v, doc, s.walls);
+  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const parts: [Face[], THREE.Material, string?][] = [[cut.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, mats.wall, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, p.roof ? mats.roof : mats.wall, p.key]),
+    ...(col ? [[col.faces, mats.wall, 'k:columns'] as [Face[], THREE.Material, string]] : []),
     ...cut.parts.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? undefined : mats[p.mat]) ?? mats.wall, p.key])];
   for (const [faces, mat, stone] of parts) {
     if (!faces.length) continue;

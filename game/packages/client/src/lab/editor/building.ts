@@ -14,6 +14,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
+import { newColonnade } from '../building/columns';
 import { newOpenings } from '../building/openings';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
@@ -123,7 +124,7 @@ function setHover(s: StoneRef | null) {
   if (s?.vol === hoverStone?.vol && s?.key === hoverStone?.key) return;
   hoverStone = s; applyHover();
 }
-const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.opening'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
+const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.opening', '.colsec'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
 function rebuild() {
@@ -710,6 +711,7 @@ function renderInspect() {
       <div class="row"><button class="btn" id="v-rcopy" title="Copy this roof: its kind, pitch, overhangs, capping, finials and dormers">Copy roof</button>${pasteBtn(['roof'])}</div>
     </div>
     ${openingsHTML(v)}
+    ${columnsHTML(v)}
     ${stairsHTML(v)}
     ${stoneHTML([v])}
     <div class="foot"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">${selVertex != null && v.poly.length > 3 ? 'Remove corner' : 'Delete'}</button></div>`;
@@ -754,6 +756,25 @@ function renderInspect() {
     row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
       b.onclick = () => { if (b.dataset.act === 'copy') { setClip({ kind: 'openings', name: o.name, data: o }); return; } if (b.dataset.act === 'hide') { if (o.hidden) delete o.hidden; else o.hidden = true; } else if (b.dataset.act === 'del') v.openings = os.filter((x) => x !== o); commit(); };
     });
+  });
+  $('v-col').onchange = (e) => { if ((e.target as HTMLInputElement).checked) v.colonnade = newColonnade(); else delete v.colonnade; commit(); };
+  box.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.colsec [data-cf]').forEach((i) => {
+    i.onchange = () => {
+      const c = v.colonnade; if (!c) return;
+      if (i.dataset.cf === 'round') c.round = i.value === 'round';
+      else { const x = Number(i.value); if (!Number.isFinite(x)) return; c[i.dataset.cf as 'spacing' | 'width' | 'beam'] = Math.max(0.1, x); }
+      commit();
+    };
+  });
+  box.querySelectorAll<HTMLElement>('.colsec [data-wall]').forEach((b) => {
+    const k = b.dataset.wall!, c = v.colonnade!;
+    b.onclick = () => {
+      hotWall = null;
+      if (k === 'all') delete c.walls;
+      else { const i = Number(k), next = !c.walls ? [i] : c.walls.includes(i) ? c.walls.filter((w) => w !== i) : [...c.walls, i].sort((a, d) => a - d); if (next.length === v.poly.length) delete c.walls; else c.walls = next; }
+      commit();
+    };
+    if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
   });
   $('v-rcopy').onclick = () => setClip({ kind: 'roof', name: `${v.name}'s roof`, data: v.roof });
   if ($('v-dormer')) $('v-dormer').onclick = () => { (v.roof.dormers ??= []).push(newDormers(v)); commit(); };
@@ -832,6 +853,16 @@ function wallNames(v: Volume): string[] {
   const w = wound(v.poly), seen = new Map<string, number>();
   return w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
 }
+/** The columns section: whether the volume stands on columns, and how. */
+function columnsHTML(v: Volume): string {
+  const c = v.colonnade, cf = (label: string, k: string, val: number, stepBy: number, tip: string) => fld(label, `<input type="number" data-cf="${k}" value="${val}" step="${stepBy}">`, 'm', tip);
+  return `<div class="sec colsec" data-k="columns"><h4>Columns</h4>
+    <label class="chk" title="A porch or loggia: the walls are left open below a beam at the top, and columns stand along them. With a gable roof and a cornice the top reads as a pediment. A volume on columns has no windows or doors"><input type="checkbox" id="v-col" ${c ? 'checked' : ''}> Stands on columns</label>
+    ${c ? `<div class="fields">${cf('About every', 'spacing', c.spacing, 0.1, 'From one column to the next along a wall')}${cf('Across', 'width', c.width, 0.05, 'How thick each column is')}
+      ${cf('Beam', 'beam', c.beam, 0.05, 'How deep the beam across their tops is')}${fld('Shape', `<select data-cf="round">${opt('round', c.round ? 'round' : 'square')}${opt('square', c.round ? 'round' : 'square')}</select>`)}</div>
+    ${wallChips(c, v)}<p class="meta">None stand where another volume is, so a porch against a wall keeps its back clear.</p>` : ''}
+  </div>`;
+}
 /** The openings section: a card per set of windows or doors. */
 function openingsHTML(v: Volume): string {
   const of = (label: string, k: string, val: number, stepBy: number, unit: string, tip: string) => fld(label, `<input type="number" data-of="${k}" value="${+val.toFixed(3)}" step="${stepBy}">`, unit, tip);
@@ -845,7 +876,7 @@ function openingsHTML(v: Volume): string {
         ${of('Set back', 'depth', o.depth, 0.02, 'm', 'How deep the pane sits in the wall')}${of('Frame', 'frame', o.frame, 0.01, 'm', 'The width of the frame round the pane')}
         ${of('Mullions', 'mullions', o.mullions, 1, '', 'Upright bars dividing it')}${of('Transom at', 'transom', o.transom ?? 0, 0.1, 'm', 'A cross bar this far above its foot; 0 for none')}
         ${of('Rows', 'rows', o.rows ?? 1, 1, '', 'Repeated up the wall: a row on every storey')}${(o.rows ?? 1) > 1 ? of('Every', 'every', o.every ?? 3, 0.05, 'm', 'From one row to the next') : '<span></span>'}
-        ${of('Moved along', 'shift', o.shift ?? 0, 0.1, 'm', 'The whole row moved this far along the wall, to line a door up with a porch')}<span></span></div>
+        ${of('Moved along', 'shift', o.shift ?? 0, 0.1, 'm', 'The whole row moved this far along the wall, to line a door up with a porch')}${o.kind === 'window' ? of('Panel under', 'panel', o.panel ?? 0, 0.1, 'm', 'A framed panel this tall under each window, with a lozenge on it; 0 for none') : '<span></span>'}</div>
       ${wallChips(o, v)}
       <label class="chk" title="A moulding standing out of the wall over the head, and a sill under a window. Where a course tops out at the window's foot, that course is the sill and the window adds none"><input type="checkbox" data-of="hood" ${o.hood ? 'checked' : ''}> Hood moulding and sill</label>
       <label class="chk" title="Under a pointed or round head, each light gets its own arch, with a ring above two lights. Needs at least one mullion"><input type="checkbox" data-of="tracery" ${o.tracery ? 'checked' : ''}> Tracery in the head</label>
@@ -949,6 +980,7 @@ function stoneHTML(vs: Volume[]): string {
       <div class="fields">${sn('Pinnacle', 'pinnacle', p.pinnacle ?? 0, 0.1, 'm', 'A capped block with a finial standing on the cornice above each one, this tall above the wall top; 0 for none. Only on piers that reach the wall top')}<span></span></div>
       ${(p.pinnacle ?? 0) > 0 && vs.length === 1 && pierTop(p, vs[0]) < vs[0].top - 0.01 ? '<p class="meta">These stop short of the wall top, so they carry no pinnacle. Set Stops to 0 below the top.</p>' : ''}
       ${p.kind === 'buttress' && vs.length === 1 ? tiersHTML(p, vs[0]) : ''}
+      ${p.kind === 'pilaster' ? `<label class="chk" title="A raised strip down each pilaster's face"><input type="checkbox" data-f="strip" ${p.strip ? 'checked' : ''}> Raised strip down its face</label>` : ''}
       ${p.kind === 'buttress' ? `<label class="chk" title="For a buttress that stops short of the roof: its top section ends in a slope like the others. Unticked it ends flat, to meet the eave"><input type="checkbox" data-f="topSlope" ${p.topSlope ? 'checked' : ''}> Top section ends in a slope</label>` : ''}
       ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}
     <div class="row">${home && (courses.length || piers.length) ? '<button class="btn" id="st-copy" title="Copy all of this stonework, to paste on another volume or in another building">Copy all</button>' : ''}${pasteBtn(['course', 'piers', 'stone'])}</div>

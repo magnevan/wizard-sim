@@ -48,15 +48,23 @@ export type Steps = { walls: number[]; tread: number; rise: number };
  * upright bars dividing it; `transom`: a cross bar this far above the sill (none when absent or 0); `hood`: a hood
  * moulding over the head and a sill under a window; `rows` and `every`: repeated up the wall, a row per storey. `shift`: the whole row moved this many metres along
  * the wall. `place` 'bays': `count` in each bay between the wall's piers, in place of along the whole wall. `tracery`: under an
- * arched head each light gets its own arch, with a ring over two of them. `room`: a lit room set back behind the pane.
+ * arched head each light gets its own arch, with a ring over two of them. `room`: a lit room set back behind the pane. `panel`: a framed panel this tall under a window (none when absent or 0).
  */
-export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; rows?: number; every?: number; shift?: number; place?: 'wall' | 'bays'; tracery?: boolean; room?: boolean; hidden?: boolean };
+export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; rows?: number; every?: number; shift?: number; place?: 'wall' | 'bays'; tracery?: boolean; room?: boolean; panel?: number; hidden?: boolean };
+/**
+ * A volume standing on columns (columns.ts): open below a beam `beam` metres deep at its top, with columns `width`
+ * across about every `spacing` metres along the walls named in `walls` (every wall when absent), round or square.
+ */
+export type Colonnade = { walls?: number[]; spacing: number; width: number; round: boolean; beam: number };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
  * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its
- * top to its base. `openings`: its windows and doors.
+ * top to its base. `openings`: its windows and doors. `colonnade`: it stands on columns
+ * (and then has no openings).
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[] };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade };
+/** The height a volume is solid from: its base, or its beam's underside when it stands on columns (open below, so it hides nothing there). */
+export const solidFrom = (o: Volume) => (o.colonnade ? Math.max(o.base, o.top - o.colonnade.beam) : o.base);
 export type Camera = { pos: V3; target: V3; fov: number };
 /**
  * `profiles`: the building's own mouldings, by name; one named as a shared or built-in one (trim.ts) replaces it here.

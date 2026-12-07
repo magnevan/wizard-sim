@@ -41,25 +41,27 @@ function tex(file: string, tile: number, colour: boolean): THREE.Texture | null 
  * glows a little of its own colour, and its painted highlights stay bright in shade. It fills a face that carries its
  * own texture coordinates, and mirrors past its edges, so a field of another shape gets more of the plain margin.
  */
-export const plaque = (name = 'plaque-book') => picture(name);
+export const plaque = (name = 'plaque-book', flat = false, bump?: number) => picture(name, { flat, bump });
 /**
  * A material that wears one painted picture (textures/decor/<name>.png) on faces carrying their own texture
  * coordinates. Gilt by default. 'mirror' continues the picture past its edges, 'band' repeats it sideways; 'cut' shows
  * only its opaque part (a cut-out emblem). 'glow' is how much of its own colour it gives off, so it reads in shade.
+ * 'flat' leaves its painted relief off; 'bump' scales it.
  */
-export function picture(name: string, o: { rough?: number; metal?: number; glow?: number; wrap?: 'mirror' | 'band'; cut?: boolean; plain?: number; tint?: number } = {}): THREE.MeshStandardMaterial {
+export function picture(name: string, o: { rough?: number; metal?: number; glow?: number; wrap?: 'mirror' | 'band'; cut?: boolean; plain?: number; tint?: number; flat?: boolean; bump?: number } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: o.plain ?? 0xc9a24a, roughness: o.rough ?? 0.42, metalness: o.metal ?? 0.3, envMapIntensity: 3 });
-  const t = tex('decor/' + name, 1, true);
+  // its relief, where a height was painted for it (relief/decor-<name>-normal.png): light then models it as a carving
+  const t = tex('decor/' + name, 1, true), n = o.flat ? null : tex(`relief/decor-${name}-normal`, 1, false);
   if (t) {
-    t.wrapS = o.wrap === 'band' ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping; t.wrapT = o.wrap === 'band' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping;
-    void surfacesReady().then(() => { m.color.set(o.tint ?? 0xffffff); m.map = t; m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = o.glow ?? 0.2; if (o.cut) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } m.needsUpdate = true; });
+    for (const x of n ? [t, n] : [t]) { x.wrapS = o.wrap === 'band' ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping; x.wrapT = o.wrap === 'band' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping; }
+    void surfacesReady().then(() => { m.color.set(o.tint ?? 0xffffff); m.map = t; m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = o.glow ?? 0.2; if (n) { m.normalMap = n; m.normalScale.set(o.bump ?? 1, o.bump ?? 1); } if (o.cut) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } m.needsUpdate = true; });
   }
   return m;
 }
 /** The emblem paintings there are (textures/decor/emblem-*.png): cut-outs twice as wide as tall. A new one dropped in the folder joins the list. */
 export const EMBLEMS = Object.keys(URLS).map((k) => /\/decor\/(emblem-[^/]+)\.png$/.exec(k)?.[1]).filter((n): n is string => !!n).sort();
 /** A material for each emblem painting, by name. */
-export const emblems = (): Record<string, THREE.Material> => Object.fromEntries(EMBLEMS.map((n) => [n, picture(n, { cut: true })]));
+export const emblems = (flat = false, bump?: number): Record<string, THREE.Material> => Object.fromEntries(EMBLEMS.map((n) => [n, picture(n, { cut: true, flat, bump })]));
 /**
  * The paints a volume's parts can be given by name (model.ts PAINTABLE): the view's own materials, and a few more.
  */

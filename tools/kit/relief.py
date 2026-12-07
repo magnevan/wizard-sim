@@ -4,6 +4,12 @@
   python tools/kit/relief.py --height <height picture> <out name> [strength]
       a trial set from a height map made elsewhere (a Codex painting): writes relief/<out name>-height.png (grey,
       stretched to the full range) and -normal.png from it, to compare with the derived maps
+  python tools/kit/relief.py --derived <name> <out name>
+      the maps derived from <name>'s paint, written under another name (to compare with a painted height)
+
+A texture with a painted height map (textures/src/relief-<name>-height.png, a Codex painting of the paint's own
+layout, listed in PAINTED with how steep its normals are) takes its height from that picture, since a painter knows
+what the paint cannot say: that a slate is a tilted plane lapping the course below. Its normals come from the height.
 
 Reads game/content/generated/textures/<name>.png (made by textures.py) and writes, in textures/relief/ (a folder of
 its own: the kit's renderer loads every picture in textures/ as a colour tile),
@@ -34,6 +40,9 @@ RELIEF = {
     'slate': dict(joint=1.0, width=4, grain=0.18, strength=5.0),
     'deck': dict(joint=0.9, width=4, grain=0.30, strength=4.0),
 }
+
+# textures whose height is a painting (textures/src/relief-<name>-height.png), and how steep its normals are
+PAINTED = {'slate': 5.0}
 
 
 def blur(a, sigma):
@@ -88,11 +97,16 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['--height']:
         from_height(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) > 4 else 5.0)
         sys.exit(0)
-    names = sys.argv[1:] or sorted(RELIEF)
+    derived = sys.argv[1:2] == ['--derived']
+    names = [sys.argv[2]] if derived else sys.argv[1:] or sorted(RELIEF)
     for name in names:
+        painted = os.path.join(OUT, 'src', f'relief-{name}-height.png')
+        if name in PAINTED and os.path.exists(painted) and not derived:
+            from_height(painted, name, PAINTED[name]); continue
         src = os.path.join(OUT, name + '.png')
         if not os.path.exists(src): print(f'{name}: no {src}, skipped'); continue
         height, normal = relief(Image.open(src), **RELIEF.get(name, {}))
         os.makedirs(os.path.join(OUT, 'relief'), exist_ok=True)
-        height.save(os.path.join(OUT, 'relief', name + '-height.png')); normal.save(os.path.join(OUT, 'relief', name + '-normal.png'))
+        out = sys.argv[3] if derived else name
+        height.save(os.path.join(OUT, 'relief', out + '-height.png')); normal.save(os.path.join(OUT, 'relief', out + '-normal.png'))
         print(f'{name}: height and normal, {height.size[0]} px')

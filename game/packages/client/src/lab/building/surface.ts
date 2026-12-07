@@ -17,7 +17,7 @@ export const SURFACES = {
   'sandstone-trim': { tile: 3.6, depth: 0.004, plain: 0xe6d6b4 },
   'dressed-stone': { tile: 2.4, depth: 0.006, plain: 0xe2d6c0 },
   'smooth-stone': { tile: 1.2, depth: 0.006, plain: 0xdccfb4 },
-  slate: { tile: 3.2, depth: 0.03, plain: 0x5a6080 },
+  slate: { tile: 3.2, depth: 0.09, plain: 0x5a6080 },
   deck: { tile: 2.4, depth: 0.015, plain: 0x5b3d24 },
 } as const;
 export type SurfaceName = keyof typeof SURFACES;

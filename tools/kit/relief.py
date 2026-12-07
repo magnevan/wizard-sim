@@ -1,6 +1,9 @@
 """Derives a height map and a normal map from the kit's painted tiling textures, so a surface has relief that matches its paint.
 
   python tools/kit/relief.py [<name> ...]          (no names: every texture in RELIEF below)
+  python tools/kit/relief.py --height <height picture> <out name> [strength]
+      a trial set from a height map made elsewhere (a Codex painting): writes relief/<out name>-height.png (grey,
+      stretched to the full range) and -normal.png from it, to compare with the derived maps
 
 Reads game/content/generated/textures/<name>.png (made by textures.py) and writes, in textures/relief/ (a folder of
 its own: the kit's renderer loads every picture in textures/ as a colour tile),
@@ -65,7 +68,26 @@ def relief(img, joint=1.0, width=5, grain=0.2, strength=4.0):
             Image.fromarray(((n * 0.5 + 0.5) * 255).round().astype(np.uint8), 'RGB'))
 
 
+def from_height(src, name, strength=5.0, size=1024):
+    """Height and normal maps from a painted height picture: grey, stretched to the full range, its normals as relief() makes them."""
+    h = np.asarray(Image.open(src).convert('L').resize((size, size), Image.LANCZOS), dtype=np.float64) / 255
+    lo, hi = np.percentile(h, 0.5), np.percentile(h, 99.5)
+    h = np.clip((h - lo) / ((hi - lo) or 1.0), 0, 1)
+    s = blur(h, 0.8)
+    du = (np.roll(s, -1, 1) - np.roll(s, 1, 1)) / 2
+    dv = (np.roll(s, 1, 0) - np.roll(s, -1, 0)) / 2
+    n = np.dstack([-du * strength * 4, -dv * strength * 4, np.ones_like(s)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    os.makedirs(os.path.join(OUT, 'relief'), exist_ok=True)
+    Image.fromarray((h * 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, 'relief', name + '-height.png'))
+    Image.fromarray(((n * 0.5 + 0.5) * 255).round().astype(np.uint8), 'RGB').save(os.path.join(OUT, 'relief', name + '-normal.png'))
+    print(f'{name}: height and normal from {src}, {size} px')
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--height']:
+        from_height(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) > 4 else 5.0)
+        sys.exit(0)
     names = sys.argv[1:] or sorted(RELIEF)
     for name in names:
         src = os.path.join(OUT, name + '.png')

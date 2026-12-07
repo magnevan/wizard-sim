@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 
-const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-trim,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
+const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-trim,dressed-stone,smooth-stone,slate,slate-edge,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
   ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
@@ -70,6 +70,19 @@ export function picture(name: string, o: { rough?: number; metal?: number; glow?
       m.customProgramCacheKey = () => 'building-picture-deep';
     }
   }
+  return m;
+}
+/** How far the slate edge's picture runs before it repeats, in metres: four of the slate's courses (SURFACES.slate.tile / 8 each), so its steps meet the courses on the slope. */
+export const EDGE_RUN = 1.6;
+/**
+ * The cut edge of a slate roof (textures/slate-edge.png, a Codex painting of lapped slates seen from the side), for the
+ * roof slab's sides: u runs up the slope in metres, v from the slab's underside (0) to its top (1). `tint` multiplies it,
+ * as the roof's own colour does its slates.
+ */
+export function slateEdge(tint = 0xffffff): THREE.MeshStandardMaterial {
+  const plain = new THREE.Color(SURFACES.slate.plain).multiply(new THREE.Color(tint)).multiplyScalar(0.7), m = new THREE.MeshStandardMaterial({ color: plain, roughness: 0.85 });
+  const t = tex('slate-edge', 1, true);
+  if (t) { t.repeat.set(1 / EDGE_RUN, 1); t.wrapT = THREE.ClampToEdgeWrapping; void surfacesReady().then(() => { m.map = t; m.color.set(tint); m.needsUpdate = true; }); }
   return m;
 }
 /** The emblem paintings there are (textures/decor/emblem-*.png): cut-outs twice as wide as tall. A new one dropped in the folder joins the list. */
@@ -281,6 +294,7 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
   const height = tex(`relief/${from}-height`, s.tile, false), depth = ((o.relief ?? 1) * s.depth) / s.tile;
   // its colour without its pattern: what a thin edge of it wears (mesh.ts)
   m.userData.plain = o.paint === false ? new THREE.Color(o.color ?? 0xffffff) : new THREE.Color(s.plain).multiply(new THREE.Color(o.color ?? 0xffffff));
+  if (name === 'slate' && o.paint !== false) m.userData.edge = slateEdge(o.color);
   if (!normal || !height) return m;
   // an unloaded picture draws black: the plain colour stands in until all of them are in
   void surfacesReady().then(() => { m.map = paint; m.normalMap = normal; if (o.bump != null) m.normalScale.set(o.bump, o.bump); m.color.set(o.color ?? 0xffffff); m.needsUpdate = true; });

@@ -71,13 +71,25 @@ function slice(pts: V3[], z: number, above: boolean): V3[] {
   return out;
 }
 const edges = new WeakMap<THREE.Material, THREE.Material>();
-/** A roofing's thin edge (the slab's sides and underside): its colour, a little darker, without its pattern, which is drawn for the slope and reads as great upright blocks on a strip. */
+/** A roofing's thin edge (the slab's sides and underside): its own edge picture where it has one (slate), else its colour, a little darker, without its pattern, which is drawn for the slope and reads as great upright blocks on a strip. */
 function edgeOf(m: THREE.Material): THREE.Material {
+  if (m.userData.edge) return m.userData.edge as THREE.Material;
   const plain = m.userData.plain as THREE.Color | undefined;
   if (!plain) return m;
   let e = edges.get(m);
   if (!e) edges.set(m, (e = new THREE.MeshStandardMaterial({ color: plain.clone().multiplyScalar(0.7), roughness: 0.85 })));
   return e;
+}
+/**
+ * A roof slab's side (its top edge, then the same two points dropped by the slab's thickness) with the coordinates an
+ * edge picture takes: u the way up the slope in metres, measured as the slope's own texture measures its courses, so
+ * the two meet; v 0 at the underside and 1 at the top. A level side (an eave) shows one place along the picture.
+ */
+function edged(f: Face): Face {
+  if (f.pts.length !== 4 || Math.abs(f.out[2]) > 0.1) return f;
+  const [p, n] = f.pts, l = Math.hypot(n[0] - p[0], n[1] - p[1], n[2] - p[2]) || 1, s = n[2] < p[2] ? -1 : 1, d = [(s * (n[0] - p[0])) / l, (s * (n[1] - p[1])) / l, (s * (n[2] - p[2])) / l];
+  const u = (q: V3) => (Math.abs(d[2]) < 0.05 ? 0.2 : q[0] * d[0] + q[1] * d[1] + q[2] * d[2]);
+  return { ...f, uv: [[u(p), 1], [u(n), 1], [u(n), 0], [u(p), 0]] };
 }
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
@@ -91,7 +103,7 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
   const lower = flatRoof ? cut.walls : cut.walls.map((f) => (isGable(f) ? { ...f, pts: slice(f.pts, zg, false) } : f)).filter((f) => f.pts.length >= 3), gable = flatRoof ? [] : cut.walls.filter(isGable).map((f) => ({ ...f, pts: slice(f.pts, zg, true) })).filter((f) => f.pts.length >= 3);
   // a pitched roof's slopes, and apart from them its slab's sides and underside
   const slope = (f: Face) => flatRoof || f.out[2] > 0.1;
-  const parts: [Face[], THREE.Material, string?, string?, boolean?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [s.roof.filter(slope), flatRoof ? trim : mats.roof, undefined, 'r:roof'], [s.roof.filter((f) => !slope(f)), mats.roof, undefined, 'r:roof', true], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
+  const parts: [Face[], THREE.Material, string?, string?, boolean?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [s.roof.filter(slope), flatRoof ? trim : mats.roof, undefined, 'r:roof'], [s.roof.filter((f) => !slope(f)).map(edged), mats.roof, undefined, 'r:roof', true], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];

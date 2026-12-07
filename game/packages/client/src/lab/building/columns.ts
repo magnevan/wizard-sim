@@ -1,7 +1,7 @@
 /**
  * A volume that stands on columns: a porch or a loggia. Its walls are left open below a beam at the top, and columns
- * stand along the chosen walls from the volume's base to the beam, a little inside the footprint so the ones at a
- * corner are shared by both walls. With a gable roof and a cornice the beam and gable make a pediment.
+ * stand along the chosen walls from the volume's base to the beam, far enough inside the footprint that their widest
+ * part (the slab on top) stays under the beam, so the ones at a corner are shared by both walls. With a gable roof and a cornice the beam and gable make a pediment.
  */
 import { wound, type Building, type Colonnade, type Face, type Pt, type V3, type Volume } from './model';
 
@@ -70,18 +70,19 @@ export const newColonnade = (): Colonnade => ({ spacing: 2.4, width: 0.5, round:
 /** Where a colonnade's columns stand (plan points, metres), and the way each faces. */
 export function columnsAt(v: Volume, doc: Building): { c: Pt; ax: Pt }[] {
   const col = v.colonnade; if (!col) return [];
-  const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), inset = col.width / 2 + 0.05, zb = v.top - col.beam, seen = new Set<string>(), out: { c: Pt; ax: Pt }[] = [];
+  const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), inset = ((col.capitals && col.round ? 1.55 : 1.25) * col.width) / 2 + 0.02, zb = v.top - col.beam, seen = new Set<string>(), out: { c: Pt; ax: Pt }[] = [];
   const others = doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && !o.colonnade && o.base < zb && o.top > v.base + 0.3).map((o) => o.poly.map((q): Pt => [q[0] * doc.cell, q[1] * doc.cell]));
   const within = (pl: Pt[], p: Pt) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-  const longest = Math.max(...poly.map((a, i) => { const b = poly[(i + 1) % poly.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); }));
+  const m = Math.max(1, Math.round(col.cluster ?? (col.paired ? 2 : 1))), every = col.paired && col.cluster == null ? 0 : col.spacing, gap = col.width * 1.7;
   poly.forEach((a, i) => {
     if (col.walls && !col.walls.includes(i)) return;
     const b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 2 * inset + 0.1) return;
-    const d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n = Math.max(1, Math.round((len - 2 * inset) / Math.max(0.5, col.spacing)));
-    // paired: one at each end, and on the longest walls a partner beside each, a column and a half further in
-    const gap = col.width * 1.6, ts = !col.paired ? Array.from({ length: n + 1 }, (_, k) => inset + ((len - 2 * inset) * k) / n)
-      : len >= longest * 0.8 && len > 2 * inset + 3 * gap ? [inset, inset + gap, len - inset - gap, len - inset] : [inset, len - inset];
+    const d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n = every <= 0 ? 1 : Math.max(1, Math.round((len - 2 * inset) / Math.max(0.5, every)));
+    // the stops, evenly from end to end; a cluster reaches inward from an end stop and sits about a middle one, and a
+    // wall too short for clusters keeps single columns
+    const stops = Array.from({ length: n + 1 }, (_, k) => inset + ((len - 2 * inset) * k) / n), fits = m > 1 && (len - 2 * inset) / n >= m * gap * 1.2;
+    const ts = !fits ? stops : stops.flatMap((t, k) => Array.from({ length: m }, (_, j) => (k === 0 ? t + j * gap : k === n ? t - j * gap : t + (j - (m - 1) / 2) * gap)));
     for (const t of ts) {
       const c: Pt = [a[0] + d[0] * t - d[1] * inset, a[1] + d[1] * t + d[0] * inset], key = `${c[0].toFixed(2)},${c[1].toFixed(2)}`;
       // none where another volume stands (the porch's back, against the hall)

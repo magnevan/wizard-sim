@@ -15,13 +15,13 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
-import { gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, PAINTS } from '../building/surface';
+import { emblems, gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, EMBLEMS, PAINTS } from '../building/surface';
 import { newOpenings, placedOpenings, type Lost } from '../building/openings';
 import { alignCamera, facing, poseOf } from '../building/align';
 import type { V3 } from '../building/model';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -92,7 +92,7 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band' }), emblem: picture('emblem-book', { cut: true }), gold: gilt(), wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band' }), art: emblems(), gold: gilt(), wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEX = { ...TEX0, named: paints(TEX0) };
 const TEXCLAY = { ...CLAY, wall: surface('sandstone', { paint: false, color: 0xb4aea5 }), trim: surface('sandstone-trim', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
@@ -582,7 +582,7 @@ cv.addEventListener('pointermove', (ev) => {
   } else {
     aim(ev);
     const p = ray.ray.intersectPlane(drag.plane, new THREE.Vector3()); if (!p) return;
-    v.top = Math.max(v.base + 0.25, Math.round((p.y / M) * 4) / 4);
+    raiseTops(doc, [v.id], Math.max(v.base + 0.25, Math.round((p.y / M) * 4) / 4) - v.top);
   }
   rebuild(); renderInspect();
 });
@@ -676,7 +676,7 @@ addEventListener('keydown', (e) => {
     case 'h': view('concept'); break; case 'g': setFov(28); view('game'); break; case 't': view('top'); break; case 'f': view('front'); break;
     case 'w': showFigure(!figure.visible, lastGround ?? undefined); break;
     case '?': $('keys').style.display = $('keys').style.display === 'block' ? 'none' : 'block'; break;
-    case 'pageup': case 'pagedown': { for (const v of picked()) v.top = Math.max(v.base + 0.25, v.top + (k === 'pageup' ? 0.5 : -0.5)); commit(); break; }
+    case 'pageup': case 'pagedown': { raiseTops(doc, sel, k === 'pageup' ? 0.5 : -0.5); commit(); break; }
   }
 });
 
@@ -812,10 +812,13 @@ function drawInspect() {
       ${g ? `<div class="head">${ico('group', 28)}<input class="title" id="g-name" value="${esc(g)}" title="The group's name"></div>` : ''}
       <p class="meta">${picked().map((p) => esc(p.name)).join(', ')}</p>
       <p class="meta">${g ? 'A click on any of them selects the group. Alt+click (or double-click) reaches one volume, to change its shape.' : 'Drag any of them to move them together; the arrows nudge them. Shift+click adds or takes one out.'}</p>
+      <div class="sec"><h4>Height</h4><div class="row"><label>Tops</label><button class="btn" id="g-down" title="Lower every top by this much (Page Down lowers by half a metre)">Lower</button><input type="number" id="g-by" value="0.5" step="0.25" min="0.05" style="width:64px"> <span class="meta">m</span><button class="btn" id="g-up" title="Raise every top by this much (Page Up raises by half a metre)">Raise</button></div>
+      <p class="meta">Whatever stands on one of them rides up with it: a lantern on its tower, a porch on its landing.</p></div>
       ${stoneHTML(picked())}
       <div class="foot">${g ? '' : '<button class="btn" id="g-make" title="Ctrl+G">Group</button>'}${anyGroup ? '<button class="btn" id="g-break" title="Ctrl+Shift+G">Ungroup</button>' : ''}<button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">Delete</button></div>`;
     wireStone(picked());
     $('v-dup').onclick = duplicate; $('v-del').onclick = remove;
+    for (const [id, way] of [['g-up', 1], ['g-down', -1]] as const) $(id).onclick = () => { const by = Number(($('g-by') as HTMLInputElement).value); if (!Number.isFinite(by) || by <= 0) return; raiseTops(doc, sel, by * way); commit(); };
     if ($('g-make')) $('g-make').onclick = group;
     if ($('g-break')) $('g-break').onclick = ungroup;
     if ($('g-name')) $('g-name').onchange = (e) => {
@@ -877,7 +880,7 @@ function drawInspect() {
       ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
       ${r.kind === 'flat' ? '' : `<div class="cap2">On the roof</div>
       <div class="fields two">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}
-      ${!r.emblem ? '' : `<label class="chk" title="The emblem is a painted gilt book between laurel branches, twice as wide as tall, in place of the round boss"><input type="checkbox" id="v-emblem-art" ${r.emblemArt ? 'checked' : ''}> Painted emblem (book and laurel)</label>`}
+      ${!r.emblem ? '' : fld('Emblem', `<select id="v-emblem-art"><option value="">round boss</option>${EMBLEMS.map((n) => `<option value="${n}" ${emblemPicture(r) === n ? 'selected' : ''}>${esc(n.slice(7).replace(/-/g, ' '))}</option>`).join('')}</select>`, '', 'What stands in the gable: a plain round boss, or one of the emblem paintings (a cut-out twice as wide as tall; a new emblem-<name>.png in textures/decor joins this list)')}
         ${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Emblem height', `<input type="number" data-k="roof.emblemAt" value="${r.emblemAt ?? 0.35}" step="0.02" min="0" max="0.9">`, '', 'How far up the gable the emblem sits: 0 at its foot, 1 at the peak')}${fld('Gable emblem', `<input type="number" data-k="roof.emblem" value="${r.emblem ?? 0}" step="0.1" min="0">`, 'm', 'A round emblem this wide in the middle of each gable, where it fits; 0 for none')}</div>
       ${(r.dormers ?? []).map((d) => `<div class="stone dormer ${d.hidden ? 'hid' : ''}" data-d="${d.id}">
         <div class="hd">${glyph('dormer')}<input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
@@ -898,7 +901,7 @@ function drawInspect() {
     i.onchange = () => {
       const k = i.dataset.k!;
       if (k === 'name') v.name = i.value;
-      else { const n = Number(i.value); if (!Number.isFinite(n)) return; if (k.startsWith('roof.')) (v.roof as unknown as Record<string, number>)[k.slice(5)] = Math.max(0, n); else (v as unknown as Record<string, number>)[k] = n; }
+      else { const n = Number(i.value); if (!Number.isFinite(n)) return; if (k === 'top') raiseTops(doc, [v.id], n - v.top); else if (k.startsWith('roof.')) (v.roof as unknown as Record<string, number>)[k.slice(5)] = Math.max(0, n); else (v as unknown as Record<string, number>)[k] = n; }
       if (v.top < v.base + 0.25) v.top = v.base + 0.25;
       commit();
     };
@@ -943,11 +946,13 @@ function drawInspect() {
   box.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.colsec [data-cf]').forEach((i) => {
     i.onchange = () => {
       const c = v.colonnade; if (!c) return;
+      plainCluster(c);
       if (i.dataset.cf === 'round') c.round = i.value === 'round';
-      else { const x = Number(i.value); if (!Number.isFinite(x)) return; c[i.dataset.cf as 'spacing' | 'width' | 'beam'] = Math.max(0.1, x); }
+      else { const x = Number(i.value); if (!Number.isFinite(x)) return; c[i.dataset.cf as 'spacing' | 'width' | 'beam'] = i.dataset.cf === 'spacing' ? Math.max(0, x) : Math.max(0.1, x); }
       commit();
     };
   });
+  box.querySelectorAll<HTMLInputElement>('.colsec [data-cl]').forEach((i) => { i.onchange = () => { const c = v.colonnade, x = Math.round(Number(i.value)); if (!c || !Number.isFinite(x)) return; plainCluster(c); if (x > 1) c.cluster = Math.min(4, x); else delete c.cluster; commit(); }; });
   box.querySelectorAll<HTMLInputElement>('.colsec [data-cb]').forEach((i) => { i.onchange = () => { const c = v.colonnade; if (!c) return; const k = i.dataset.cb as 'paired' | 'capitals'; if (i.checked) c[k] = true; else delete c[k]; commit(); }; });
   box.querySelectorAll<HTMLInputElement>('.colsec [data-cp]').forEach((i) => { i.onchange = () => { const c = v.colonnade, x = Number(i.value); if (!c || !Number.isFinite(x)) return; if (x > 0) c.pedestal = x; else delete c.pedestal; commit(); }; });
   box.querySelectorAll<HTMLElement>('.colsec [data-wall]').forEach((b) => {
@@ -990,7 +995,7 @@ function drawInspect() {
       b.onclick = () => { if (b.dataset.act === 'copy') { setClip({ kind: 'dormers', name: d.name, data: d }); return; } if (b.dataset.act === 'hide') { if (d.hidden) delete d.hidden; else d.hidden = true; } else if (b.dataset.act === 'del') v.roof.dormers = ds.filter((x) => x !== d); commit(); };
     });
   });
-  if ($('v-emblem-art')) $('v-emblem-art').onchange = (e) => { if ((e.target as HTMLInputElement).checked) v.roof.emblemArt = true; else delete v.roof.emblemArt; commit(); };
+  if ($('v-emblem-art')) $('v-emblem-art').onchange = (e) => { const n = (e.target as HTMLSelectElement).value; if (n) v.roof.emblemArt = n; else delete v.roof.emblemArt; commit(); };
   if ($('v-sit')) $('v-sit').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.sit; else v.roof.sit = false; commit(); };
   box.querySelectorAll<HTMLElement>('[data-swall]').forEach((b) => {
     const i = Number(b.dataset.swall);
@@ -1038,15 +1043,16 @@ function wallNames(v: Volume): string[] {
   const w = wound(v.poly), seen = new Map<string, number>();
   return w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
 }
+/** Says an old 'paired' colonnade the plain way: two together, stops at the ends only. */
+function plainCluster(c: NonNullable<Volume['colonnade']>) { if (!c.paired) return; if (c.cluster == null) { c.cluster = 2; c.spacing = 0; } delete c.paired; }
 /** The columns section: whether the volume stands on columns, and how. */
 function columnsHTML(v: Volume): string {
   const c = v.colonnade, cf = (label: string, k: string, val: number, stepBy: number, tip: string) => fld(label, `<input type="number" data-cf="${k}" value="${val}" step="${stepBy}">`, 'm', tip);
   return `<div class="sec colsec" data-k="columns"><h4>Columns</h4>
     <label class="chk" title="A porch or loggia: the walls are left open below a beam at the top, and columns stand along them. With a gable roof and a cornice the top reads as a pediment. A volume on columns has no windows or doors"><input type="checkbox" id="v-col" ${c ? 'checked' : ''}> Stands on columns</label>
-    ${c ? `<div class="fields">${cf('About every', 'spacing', c.spacing, 0.1, 'From one column to the next along a wall')}${cf('Across', 'width', c.width, 0.05, 'How thick each column is')}
+    ${c ? `<div class="fields">${cf('About every', 'spacing', c.paired && c.cluster == null ? 0 : c.spacing, 0.1, 'From one stop to the next along a wall; 0 for stops at the ends of each wall only')}${cf('Across', 'width', c.width, 0.05, 'How thick each column is')}
       ${cf('Beam', 'beam', c.beam, 0.05, 'How deep the beam across their tops is')}${fld('Shape', `<select data-cf="round">${opt('round', c.round ? 'round' : 'square')}${opt('square', c.round ? 'round' : 'square')}</select>`)}
-      ${fld('Pedestal', `<input type="number" data-cp="pedestal" value="${c.pedestal ?? 0}" step="0.05" min="0">`, 'm', 'Each column stands on a square block this tall; 0 for none')}</div>
-    <label class="chk" title="On the longest walls the columns stand in a pair at each end and the middle is left open, as at a portico; the other walls keep one at each end"><input type="checkbox" data-cb="paired" ${c.paired ? 'checked' : ''}> In pairs at the ends</label>
+      ${fld('Together', `<input type="number" data-cl="cluster" value="${c.cluster ?? (c.paired ? 2 : 1)}" step="1" min="1" max="4">`, '', 'How many columns stand side by side at each stop: 2 for pairs. A wall too short for that keeps single columns')}${fld('Pedestal', `<input type="number" data-cp="pedestal" value="${c.pedestal ?? 0}" step="0.05" min="0">`, 'm', 'Each column stands on a square block this tall; 0 for none')}</div>
     <label class="chk" title="Each round column is crowned by a carved gilt capital of leaves and scrolls, in place of its plain ring and slab"><input type="checkbox" data-cb="capitals" ${c.capitals ? 'checked' : ''}> Carved gilt capitals</label>
     ${wallChips(c, v)}<p class="meta">None stand where another volume is, so a porch against a wall keeps its back clear.</p>` : ''}
   </div>`;

@@ -56,6 +56,10 @@ export function picture(name: string, o: { rough?: number; metal?: number; glow?
   }
   return m;
 }
+/** The emblem paintings there are (textures/decor/emblem-*.png): cut-outs twice as wide as tall. A new one dropped in the folder joins the list. */
+export const EMBLEMS = Object.keys(URLS).map((k) => /\/decor\/(emblem-[^/]+)\.png$/.exec(k)?.[1]).filter((n): n is string => !!n).sort();
+/** A material for each emblem painting, by name. */
+export const emblems = (): Record<string, THREE.Material> => Object.fromEntries(EMBLEMS.map((n) => [n, picture(n, { cut: true })]));
 /**
  * The paints a volume's parts can be given by name (model.ts PAINTABLE): the view's own materials, and a few more.
  */

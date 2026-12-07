@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blank, defaultRoof, shell, type Building, type Pt, type Volume } from '../src/lab/building/model';
+import { blank, defaultRoof, raiseTops, shell, type Building, type Pt, type Volume } from '../src/lab/building/model';
 import { colonnade, columnsAt, newColonnade } from '../src/lab/building/columns';
 import { cutOpenings, newOpenings } from '../src/lab/building/openings';
 import { newCourse, newPiers, trim, trimParts } from '../src/lab/building/trim';
@@ -17,6 +17,35 @@ describe('building columns', () => {
     expect(at.every(({ c }) => c[0] > 0.2 && c[0] < 5.8 && c[1] > 0.2 && c[1] < 3.8)).toBe(true);
     v.colonnade!.walls = [0];
     expect(columnsAt(v, doc(v))).toHaveLength(3);
+  });
+  it('columns stand together at each stop where the wall has room, and an old paired porch reads as two at the ends', () => {
+    const v = porch(); v.colonnade = { ...v.colonnade!, walls: [0], cluster: 2 };
+    // three stops of two on the 6 m wall
+    expect(columnsAt(v, doc(v))).toHaveLength(6);
+    // stops at the ends only
+    v.colonnade.spacing = 0;
+    const xs = columnsAt(v, doc(v)).map(({ c }) => c[0]).sort((a, b) => a - b);
+    expect(xs).toHaveLength(4); expect(xs[1] - xs[0]).toBeCloseTo(0.85); expect(xs[2] - xs[1]).toBeGreaterThan(2);
+    v.colonnade = { ...newColonnade(), walls: [0], paired: true };
+    expect(columnsAt(v, doc(v)).map(({ c }) => c[0]).sort((a, b) => a - b)).toEqual(xs);
+    // a wall too short for pairs keeps one at each end
+    v.colonnade = { ...newColonnade(), walls: [1], cluster: 2, spacing: 0, width: 0.9 };
+    expect(columnsAt(v, doc(v))).toHaveLength(2);
+  });
+  it('a carved capital stays under the beam', () => {
+    const v = porch(); v.colonnade = { ...v.colonnade!, capitals: true };
+    const r = colonnade(v, doc(v), shell(v, 1).walls), pts = r.caps.flatMap((f) => f.pts);
+    expect(pts.length).toBeGreaterThan(0);
+    expect(pts.every((p) => p[0] > -1e-6 && p[0] < 6 + 1e-6 && p[1] > -1e-6 && p[1] < 4 + 1e-6)).toBe(true);
+  });
+  it('raising a top carries what stands on it', () => {
+    const box = (id: string, base: number, top: number, s = 4): Volume => ({ id, name: id, poly: [[0, 0], [s, 0], [s, s], [0, s]] as Pt[], base, top, roof: defaultRoof() });
+    const tower = box('t', 0, 10), lantern = box('l', 10, 13, 3), finial = box('f', 13, 14, 1), wing = box('w', 0, 8, 12), d = doc(tower, lantern, finial, wing);
+    raiseTops(d, ['t', 'w'], 2);
+    expect([tower.top, lantern.base, lantern.top, finial.base, finial.top, wing.top]).toEqual([12, 12, 15, 15, 16, 10]);
+    // chosen together, the lantern still rides in place of growing
+    raiseTops(d, ['t', 'l'], -1);
+    expect([tower.top, lantern.base, lantern.top, finial.base]).toEqual([11, 11, 14, 14]);
   });
   it('the walls are open below the beam, with a ceiling under it', () => {
     const v = porch(), d = doc(v), r = colonnade(v, d, shell(v, 1).walls);

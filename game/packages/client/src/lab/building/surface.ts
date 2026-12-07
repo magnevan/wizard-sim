@@ -83,7 +83,7 @@ export function paving(units: number): THREE.Texture | null {
 }
 
 /** Gilded metal: the roof's capping, finials and emblems, and the window frames. */
-export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xffcf62, roughness: 0.24, metalness: 0.9, envMapIntensity: 5, emissive: 0x6a4810, emissiveIntensity: 0.3 });
+export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xffcf62, roughness: 0.4, metalness: 0.82, envMapIntensity: 5, emissive: 0x6a4810, emissiveIntensity: 0.45 });
 
 // one tiling picture for the glazing: red and green the slope of a wavy pane, blue and alpha two soft blotch patterns
 function waves(): THREE.DataTexture {

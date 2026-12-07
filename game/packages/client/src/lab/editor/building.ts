@@ -15,7 +15,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
-import { emblems, gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, EMBLEMS, PAINTS } from '../building/surface';
+import { emblems, gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, trimStone, wallStone, EMBLEMS, PAINTS } from '../building/surface';
 import { newOpenings, placedOpenings, type Lost } from '../building/openings';
 import { alignCamera, facing, poseOf } from '../building/align';
 import type { V3 } from '../building/model';
@@ -92,12 +92,12 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), art: emblems(), gold: gilt(), wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), art: emblems(), gold: gilt(), wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEX = { ...TEX0, named: paints(TEX0) };
 // the painted ornament with its relief (a normal map from a painted height) and without, to compare (the Ornament button in the top bar)
 const TRIALS: { label: string; tip: string; mats: typeof TEX }[] = [{ label: 'relief', tip: 'lit by a normal map made from a painted height, so the light models it', mats: TEX }, { label: 'flat', tip: 'the painting alone', mats: { ...TEX, plaque: plaque('plaque-book', true), art: emblems(true), capital: picture('capital-band', { wrap: 'band', flat: true }) } }];
 let trial = q.get('ornament') === 'flat' ? 1 : 0;
-const TEXCLAY = { ...CLAY, wall: surface('sandstone', { paint: false, color: 0xb4aea5 }), trim: surface('sandstone-trim', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
+const TEXCLAY = { ...CLAY, wall: wallStone({ paint: false, color: 0xb4aea5 }), trim: trimStone({ paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
 /** The volume whose handles show: the only one selected. */

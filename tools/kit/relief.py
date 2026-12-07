@@ -37,6 +37,7 @@ RELIEF = {
     'smooth-stone': dict(joint=0.3, width=4, grain=0.12, strength=1.1),
     'limestone': dict(joint=1.0, width=5, grain=0.2, strength=3.0),
     'sandstone': dict(joint=0.8, width=6, grain=0.2, strength=2.2),
+    'sandstone-plain': dict(joint=0.1, width=4, grain=0.1, strength=0.35),
     'sandstone-trim': dict(joint=0.5, width=4, grain=0.1, strength=0.8),
     'dressed-stone': dict(joint=0.3, width=4, grain=0.08, strength=0.25),
     'slate': dict(joint=1.0, width=4, grain=0.18, strength=5.0),

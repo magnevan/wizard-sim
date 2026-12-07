@@ -180,6 +180,14 @@ try {
     await page.$eval('[data-k="roof.cap"]', (i) => { i.value = '0.2'; i.dispatchEvent(new Event('change')); }); await settle();
     ok((await volume('v2')).roof.cap === 0.2, 'Ridge capping takes a width');
   }
+  // copy and paste
+  const had = await B('b.doc().styles["wing stone"].courses.length');
+  await page.click('.stone[data-c] [data-act="copy"]'); await settle();
+  await page.click('.sec:not(.roofsec) [data-paste]'); await settle();
+  const pasted = await B('b.doc().styles["wing stone"].courses');
+  ok(pasted.length === had + 1 && pasted.at(-1).profile === pasted[0].profile && pasted.at(-1).id !== pasted[0].id, 'a copied course pastes as a new course with its own id');
+  await page.click('#v-rcopy'); await settle();
+  ok(!!(await page.$('.roofsec [data-paste]')), 'Copy roof offers Paste in the roof section');
   if (await page.$('#v-sit')) {
     await page.click('#v-sit'); await settle();
     ok((await volume('v2')).roof.sit === false, 'unticking Sits on the cornice keeps the roof at the wall top');

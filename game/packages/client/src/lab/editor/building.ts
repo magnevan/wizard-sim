@@ -16,7 +16,7 @@ import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Dormers, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -684,7 +684,7 @@ function renderInspect() {
       ${fld('Cut back', '<input type="number" id="v-cutn" value="1" min="0.5" step="0.5">', 'cells', 'How far a cut corner is taken back along each wall')}</div>
       <div class="row"><button class="btn" id="v-cut" title="Cut ${selVertex != null ? 'this corner' : 'every corner'} back at 45°">Cut ${selVertex != null ? 'this corner' : 'all corners'} at 45°</button></div>
     </div>
-    <div class="sec"><h4>Roof</h4>
+    <div class="sec roofsec"><h4>Roof</h4>
       <div class="tiles four">${kinds.map((k) => `<button data-roof="${k}" class="${k === r.kind ? 'on' : ''}">${ico(`roof-${k}`, 30)}<span>${k}</span></button>`).join('')}</div>
       ${r.kind === 'gable' ? `<div class="row"><label>Ridge</label><span class="seg"><button data-axis="x" class="${r.axis !== 'y' ? 'on' : ''}">east–west</button><button data-axis="y" class="${r.axis === 'y' ? 'on' : ''}">north–south</button></span></div>` : ''}
       ${r.kind === 'shed' ? `<div class="row"><label>Low side</label><button class="btn" id="v-edge">next wall (${((r.edge ?? 0) % v.poly.length) + 1} of ${v.poly.length})</button></div>` : ''}
@@ -697,12 +697,13 @@ function renderInspect() {
       ${r.kind === 'flat' ? '' : `<div class="cap2">On the roof</div>
       <div class="fields">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}</div>
       ${(r.dormers ?? []).map((d) => `<div class="stone dormer ${d.hidden ? 'hid' : ''}" data-d="${d.id}">
-        <div class="hd"><span class="thumb"></span><input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+        <div class="hd"><span class="thumb"></span><input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
         <div class="fields">${fld('On each wall', `<input type="number" data-df="count" value="${d.count}" step="1" min="1">`, '', 'How many, evenly along each wall')}${fld('Width', `<input type="number" data-df="width" value="${d.width}" step="0.1">`, 'm', 'Across its front')}
           ${fld('Side walls', `<input type="number" data-df="height" value="${d.height}" step="0.1">`, 'm', 'How tall its front stands above the slope, to its own eaves')}${fld('Set back', `<input type="number" data-df="back" value="${d.back}" step="0.1" min="0">`, 'm', 'How far in from the wall its front stands; 0 puts it flush with the wall')}
           ${fld('Pitch', `<input type="number" data-df="pitch" value="${d.pitch}" step="1">`, '°', 'Of its own little roof')}</div>
         ${wallChips(d, v)}</div>`).join('')}
-      <div class="row"><button class="btn" id="v-dormer" title="A row of gable dormers on the roof's slopes">Add dormers</button></div>`}
+      <div class="row"><button class="btn" id="v-dormer" title="A row of gable dormers on the roof's slopes">Add dormers</button>${pasteBtn(['dormers'])}</div>`}
+      <div class="row"><button class="btn" id="v-rcopy" title="Copy this roof: its kind, pitch, overhangs, capping, finials and dormers">Copy roof</button>${pasteBtn(['roof'])}</div>
     </div>
     ${stairsHTML(v)}
     ${stoneHTML([v])}
@@ -719,6 +720,8 @@ function renderInspect() {
   box.querySelectorAll<HTMLElement>('[data-roof]').forEach((b) => { b.onclick = () => { v.roof = { ...defaultRoof(), ...v.roof, kind: b.dataset.roof as RoofKind }; commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-axis]').forEach((b) => { b.onclick = () => { v.roof.axis = b.dataset.axis as 'x' | 'y'; commit(); }; });
   if ($('v-lean')) $('v-lean').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.lean; else v.roof.lean = false; commit(); };
+  $('v-rcopy').onclick = () => setClip({ kind: 'roof', name: `${v.name}'s roof`, data: v.roof });
+  box.querySelectorAll<HTMLElement>('.roofsec [data-paste]').forEach((b) => { b.onclick = () => void pasteClip([v]); });
   if ($('v-dormer')) $('v-dormer').onclick = () => { (v.roof.dormers ??= []).push(newDormers(v)); commit(); };
   box.querySelectorAll<HTMLElement>('.dormer').forEach((row) => {
     const ds = v.roof.dormers ?? [], d = ds.find((x) => x.id === row.dataset.d);
@@ -745,7 +748,7 @@ function renderInspect() {
       if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
     });
     row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
-      b.onclick = () => { if (b.dataset.act === 'hide') { if (d.hidden) delete d.hidden; else d.hidden = true; } else if (b.dataset.act === 'del') v.roof.dormers = ds.filter((x) => x !== d); commit(); };
+      b.onclick = () => { if (b.dataset.act === 'copy') { setClip({ kind: 'dormers', name: d.name, data: d }); return; } if (b.dataset.act === 'hide') { if (d.hidden) delete d.hidden; else d.hidden = true; } else if (b.dataset.act === 'del') v.roof.dormers = ds.filter((x) => x !== d); commit(); };
     });
   });
   if ($('v-sit')) $('v-sit').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.sit; else v.roof.sit = false; commit(); };
@@ -816,6 +819,43 @@ function tiersHTML(p: Piers, v: Volume): string {
     ? fld(`Section ${k + 1} ends at`, `<input type="number" data-tier="${k}" data-tf="top" value="${+t.top.toFixed(2)}" step="0.1">`, 'm', 'Metres above the buttress\'s foot')
     : fld(`Section ${k + 1} ends at`, '<input value="the top" disabled>', '', 'The last section runs to where the buttress stops')}${fld('stands out', `<input type="number" data-tier="${k}" data-tf="depth" value="${+t.depth.toFixed(2)}" step="0.02">`, 'm', 'How far this section stands out from the wall')}`).join('')}</div>`;
 }
+// ---- copy and paste: one feature (a course, a pier set, dormers), a volume's whole stonework, or its roof ----
+// kept in the browser's storage, so it carries to another building and another tab
+type Shape = ReturnType<typeof profileOf>;
+type Clip = { kind: 'course' | 'piers' | 'dormers' | 'stone' | 'roof'; name: string; data: unknown; profiles?: Record<string, Shape> };
+const CLIP = 'building.clip';
+function clip(): Clip | null { try { return JSON.parse(localStorage.getItem(CLIP) ?? 'null') as Clip | null; } catch { return null; } }
+/** The shapes of the mouldings these courses use, as this building draws them. */
+const shapesOf = (cs: Course[]): Record<string, Shape> => Object.fromEntries(cs.map((c) => [c.profile, profileOf(doc, c.profile)]));
+function setClip(c: Clip) { localStorage.setItem(CLIP, JSON.stringify(c)); toast(`Copied ${c.name}. Paste it on any volume, in this building or another.`); renderInspect(); }
+/** The name under which this building draws a copied moulding: its own name where the shape is the same here, else a copy kept in the building. */
+function bringProfile(name: string, shape?: Shape): string {
+  const same = (n: string) => JSON.stringify(profileOf(doc, n).pts) === JSON.stringify(shape?.pts);
+  if (!shape || (profileNames(doc).includes(name) && same(name))) return name;
+  let n = profileNames(doc).includes(name) ? `${name} (copied)` : name, k = 2;
+  while (profileNames(doc).includes(n) && !same(n)) n = `${name} (copied ${k++})`;
+  if (!profileNames(doc).includes(n)) (doc.profiles ??= {})[n] = JSON.parse(JSON.stringify(shape)) as Shape;
+  return n;
+}
+/** A copied feature's walls, kept only where every volume it lands on has them. */
+const fitWalls = <T extends { walls?: number[] }>(x: T, vs: Volume[]): T => { if (x.walls && Math.max(...x.walls) >= Math.min(...vs.map((v) => v.poly.length))) delete x.walls; return x; };
+/** Paste what was copied onto these volumes; false when it is not something they take. */
+function pasteClip(vs: Volume[]): boolean {
+  const c = clip(); if (!c) return false;
+  const fresh = <T>(x: unknown): T => JSON.parse(JSON.stringify(x)) as T, homes = stoneHomes(vs);
+  const course = (o: Stone, x: Course) => (o.courses ??= []).push(fitWalls({ ...fresh<Course>(x), id: newCourse(o, 'band').id, profile: bringProfile(x.profile, c.profiles?.[x.profile]) }, vs));
+  const piers = (o: Stone, x: Piers) => (o.piers ??= []).push(fitWalls({ ...fresh<Piers>(x), id: newPiers(o, x.kind).id }, vs));
+  if (c.kind === 'course') for (const o of homes) course(o, c.data as Course);
+  else if (c.kind === 'piers') for (const o of homes) piers(o, c.data as Piers);
+  else if (c.kind === 'stone') for (const o of homes) { const s = c.data as Stone; for (const x of s.courses ?? []) course(o, x); for (const x of s.piers ?? []) piers(o, x); }
+  else if (c.kind === 'dormers') for (const v of vs) { if (v.roof.kind !== 'flat') (v.roof.dormers ??= []).push(fitWalls({ ...fresh<Dormers>(c.data), id: newDormers(v).id }, [v])); }
+  else if (c.kind === 'roof') for (const v of vs) { const r = fresh<Volume['roof']>(c.data); for (const d of r.dormers ?? []) fitWalls(d, [v]); v.roof = r; }
+  commit();
+  toast(`Pasted ${c.name}`);
+  return true;
+}
+const copyBtn = '<button class="btn icon quiet" data-act="copy" title="Copy it, to paste on another volume or in another building">⧉</button>';
+const pasteBtn = (kinds: Clip['kind'][]) => { const c = clip(); return c && kinds.includes(c.kind) ? `<button class="btn" data-paste="1" title="Paste what was copied">Paste ${esc(c.name)}</button>` : ''; };
 const eye = (x: { hidden?: boolean }) => `<button class="btn icon quiet eye ${x.hidden ? 'off' : ''}" data-act="hide" title="${x.hidden ? 'Hidden: show it again' : 'Hide it (it stays in the list)'}">${x.hidden ? '◌' : '●'}</button>`;
 function stoneHTML(vs: Volume[]): string {
   const homes = stoneHomes(vs), home = homes.length === 1 ? homes[0] : null, styles = Object.keys(doc.styles ?? {});
@@ -829,7 +869,7 @@ function stoneHTML(vs: Volume[]): string {
     ${worn ? `<p class="note">${ico('style', 18)}<span>${shared === 1 ? 'Only this volume wears' : `${shared} volumes wear`} “${esc(worn)}”. A change here changes ${shared === 1 ? 'the style' : 'them all'}.</span></p>` : ''}
     ${home ? '' : '<p class="meta">These volumes keep different stonework. Add to all of them below, or give them one style above.</p>'}
     ${courses.map((c) => `<div class="stone ${c.hidden ? 'hid' : ''}" data-c="${c.id}">
-      <div class="hd"><button class="btn icon" data-act="edit" title="Shape this moulding">${thumb(c.profile)}</button><input data-f="name" value="${esc(c.name)}" title="This course's name">${eye(c)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      <div class="hd"><button class="btn icon" data-act="edit" title="Shape this moulding">${thumb(c.profile)}</button><input data-f="name" value="${esc(c.name)}" title="This course's name">${eye(c)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Moulding', `<select data-f="profile">${profileNames(doc).map((p) => opt(p, c.profile)).join('')}</select>`, '', 'The shape that runs round the walls')}
         ${fld('Measured', `<select data-f="from">${opt('base', c.from, 'up from base')}${opt('top', c.from, 'down from top')}</select>`)}
         ${sn('Height', 'at', c.at, 0.05, 'm', 'How far from the base (or below the wall top) it sits')}${sn('Size', 'scale', c.scale, 0.1, '×', '1 is the moulding as drawn')}
@@ -839,7 +879,7 @@ function stoneHTML(vs: Volume[]): string {
       ${c.dash ? `<div class="fields">${fld('Block', `<input type="number" data-dash="width" value="${c.dash.width}" step="0.02">`, 'm', 'How long each block is along the wall')}${fld('One every', `<input type="number" data-dash="every" value="${c.dash.every}" step="0.05">`, 'm', 'From one block to the next; they are centred on each stretch of wall')}</div>` : ''}
       <label class="chk" title="Follow the pilasters and buttresses out and back, or run straight behind them"><input type="checkbox" data-f="wrap" ${c.wrap ? 'checked' : ''}> Wraps round pilasters and buttresses</label></div>`).join('')}
     ${piers.map((p) => `<div class="stone ${p.hidden ? 'hid' : ''}" data-p="${p.id}">
-      <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name">${eye(p)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name">${eye(p)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Kind', `<select data-f="kind">${opt('pilaster', p.kind)}${opt('buttress', p.kind)}</select>`)}
         ${fld('Where', `<select data-f="place">${opt('corners', p.place)}${opt('spaced', p.place, 'along walls')}${opt('both', p.place)}</select>`, '', 'Where on each wall they stand')}
         ${p.place === 'spaced' ? '' : fld('At a corner', `<select data-f="corner">${opt('wrap', p.corner ?? 'wrap', 'wrapped round it')}${opt('square', p.corner ?? 'wrap', 'one on each wall')}${opt('diagonal', p.corner ?? 'wrap', 'one on the diagonal')}</select>`, '', 'How they stand at a corner')}${p.place === 'spaced' ? '' : '<span></span>'}
@@ -853,6 +893,7 @@ function stoneHTML(vs: Volume[]): string {
       ${p.kind === 'buttress' && vs.length === 1 ? tiersHTML(p, vs[0]) : ''}
       ${p.kind === 'buttress' ? `<label class="chk" title="For a buttress that stops short of the roof: its top section ends in a slope like the others. Unticked it ends flat, to meet the eave"><input type="checkbox" data-f="topSlope" ${p.topSlope ? 'checked' : ''}> Top section ends in a slope</label>` : ''}
       ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}
+    <div class="row">${home && (courses.length || piers.length) ? '<button class="btn" id="st-copy" title="Copy all of this stonework, to paste on another volume or in another building">Copy all</button>' : ''}${pasteBtn(['course', 'piers', 'stone'])}</div>
     <div class="cap2">Add a course</div>
     <div class="tiles five">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>
     <div class="cap2">Add piers</div>
@@ -864,6 +905,8 @@ function wireStone(vs: Volume[]) {
   const box = $('inspect'), homes = stoneHomes(vs), home = homes.length === 1 ? homes[0] : null;
   box.querySelectorAll<HTMLElement>('[data-addc]').forEach((b) => { b.onclick = () => { for (const o of homes) (o.courses ??= []).push(newCourse(o, b.dataset.addc!)); commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-addp]').forEach((b) => { b.onclick = () => { for (const o of homes) (o.piers ??= []).push(newPiers(o, b.dataset.addp as Piers['kind'])); commit(); }; });
+  if ($('st-copy') && home) $('st-copy').onclick = () => setClip({ kind: 'stone', name: `${vs[0].style ?? vs[0].name}'s stonework`, data: copyStone(home), profiles: shapesOf(home.courses ?? []) });
+  box.querySelectorAll<HTMLElement>('.sec:not(.roofsec) [data-paste]').forEach((b) => { b.onclick = () => void pasteClip(vs); });
   const pick = $<HTMLSelectElement>('st-style');
   pick.onchange = () => {
     const to = pick.value;
@@ -943,6 +986,7 @@ function wireStone(vs: Volume[]) {
     row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
       b.onclick = () => {
         if (b.dataset.act === 'del') { list.splice(list.indexOf(item as { id: string }), 1); commit(); }
+        else if (b.dataset.act === 'copy') setClip(row.dataset.c ? { kind: 'course', name: String(item.name), data: item, profiles: shapesOf([item as unknown as Course]) } : { kind: 'piers', name: String(item.name), data: item });
         else if (b.dataset.act === 'hide') { if (item.hidden) delete item.hidden; else item.hidden = true; commit(); }
         else openProfile(item as unknown as Course);
       };

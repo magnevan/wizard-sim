@@ -65,6 +65,7 @@ Nothing proposed.
 ### 3D view
 
 - 2026-12-07 · [A porch on columns is one volume with an option, and an open volume does not block what is behind it](code/2026-12-07-building-columns.md)
+- 2026-12-07 · [A window pane is an opaque shader that paints a room behind it and looks at it through the glass's waves](code/2026-12-07-building-glazing.md)
 - 2026-12-07 · [Openings are cut in the wall's own plane: the wall becomes convex pieces round each hole](code/2026-12-07-building-openings.md)
 - 2026-12-07 · [Buildings stand in scenes by reference and are drawn in the editor from their files, past the compiler](code/2026-12-07-building-placement.md)
 - 2026-12-07 · [Roof extras follow the roof's own faces: capping and finials from shared edges, dormers checked against the surface](code/2026-12-07-building-roof-extras.md)

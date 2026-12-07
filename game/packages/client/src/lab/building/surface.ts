@@ -38,7 +38,7 @@ function tex(file: string, tile: number, colour: boolean): THREE.Texture | null 
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 
 const PARS = /* glsl */`
-uniform sampler2D pHeight; uniform float pDepth;
+uniform sampler2D pHeight; uniform float pDepth, pMottle;
 vec2 pOff;
 `;
 // the view ray stepped down through the height map, in the face's own frame (found from screen derivatives, as three
@@ -69,6 +69,11 @@ pOff = vec2(0.0);
     pOff = at - vNormalMapUv;
   }
   diffuseColor.rgb *= 0.86 + 0.14 * smoothstep(0.0, 0.55, pH);
+  // broad patches of tone, from the paint itself read blurred at two far larger scales, so a long wall is not one even colour
+  #ifdef USE_MAP
+    float pm = dot(texture2D(map, vMapUv * 0.137 + 0.31, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.091 + 0.67, 4.0).rgb, vec3(0.333)), 0.05);
+    diffuseColor.rgb *= clamp(1.0 + (pm - 1.0) * pMottle, 0.8, 1.2);
+  #endif
 }
 `;
 
@@ -156,7 +161,7 @@ export function glazing(o: { glow?: number; depth?: number; sky?: number } = {})
   const m = new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.1, metalness: 0 }), tile = 2.2;
   m.normalMap = waved.clone(); m.normalMap.repeat.set(1 / tile, 1 / tile); m.normalMap.needsUpdate = true;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.gTile = { value: tile }; sh.uniforms.gGlow = { value: o.glow ?? 1 }; sh.uniforms.gDepth = { value: o.depth ?? 0.7 };
+    sh.uniforms.gTile = { value: tile }; sh.uniforms.gGlow = { value: o.glow ?? 1.45 }; sh.uniforms.gDepth = { value: o.depth ?? 0.7 };
     sh.uniforms.gSky = { value: new THREE.Color(o.sky ?? 0xa8a8c8) };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${G_PARS}`)
@@ -175,6 +180,8 @@ export type SurfaceOpts = {
   /** how deep the joints sink, as a share of the surface's own depth; 0 for a normal map alone */
   relief?: number;
   roughness?: number;
+  /** how strongly broad patches of tone show; 0 for an even surface */
+  mottle?: number;
 };
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
@@ -186,7 +193,7 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
   void surfacesReady().then(() => { m.map = paint; m.normalMap = normal; m.color.set(o.color ?? 0xffffff); m.needsUpdate = true; });
   m.onBeforeCompile = (sh) => {
     if (!m.normalMap) return;
-    sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth };
+    sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)

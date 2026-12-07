@@ -1,7 +1,7 @@
 # Procedural buildings in the map editor
 
-Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor; reuse added 2026-12-06 (a shared moulding library, stonework styles) and the panel redone with icons and sections; roofs lean on taller neighbours, courses repeat and choose walls, piers by count and stop under the roof, handles for courses and piers 2026-12-06; hover and click picking of courses and piers, buttress stages and corner options 2026-12-07; stairs for a landing, brackets (courses in blocks) and a roof that sits on the cornice, ridge capping, finials and dormers 2026-12-07; pinnacles on piers 2026-12-07; copy and paste of features 2026-12-07; windows and doors first pass 2026-12-07; courses stop against openings, openings leave out piers and can be spread in each bay 2026-12-07; tracery, a lit room behind the glass and a course as a window's sill 2026-12-07; a porch on columns, window panels and pilaster strips 2026-12-07; a raking cornice and a gable emblem, and buildings placed in scenes by name 2026-12-07; surfaces (painted tiles with derived normal and height maps, parallax) 2026-12-07; limestone walls and an evening light 2026-12-07; dressed-stone trim, gilt metal, a paved ground and a retuned evening light 2026-12-07 (about halfway to the concept) · Last touched: 2026-12-07
-Record: [design decision](../decisions/design/2026-12-06-procedural-buildings.md) · [code decision](../decisions/code/2026-12-06-building-volumes.md) · [stonework](../decisions/code/2026-12-06-building-stonework.md) · [roof extras](../decisions/code/2026-12-07-building-roof-extras.md) · [openings](../decisions/code/2026-12-07-building-openings.md) · [columns](../decisions/code/2026-12-07-building-columns.md) · [placement](../decisions/code/2026-12-07-building-placement.md) · [surfaces](../decisions/code/2026-12-07-building-surfaces.md) · [the editor's README](../../tools/map-editor/README.md#buildings) · the target: `tools/kit/buildings/library.concept.jpg` · part of [the map editor](map-editor.md)
+Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor; reuse added 2026-12-06 (a shared moulding library, stonework styles) and the panel redone with icons and sections; roofs lean on taller neighbours, courses repeat and choose walls, piers by count and stop under the roof, handles for courses and piers 2026-12-06; hover and click picking of courses and piers, buttress stages and corner options 2026-12-07; stairs for a landing, brackets (courses in blocks) and a roof that sits on the cornice, ridge capping, finials and dormers 2026-12-07; pinnacles on piers 2026-12-07; copy and paste of features 2026-12-07; windows and doors first pass 2026-12-07; courses stop against openings, openings leave out piers and can be spread in each bay 2026-12-07; tracery, a lit room behind the glass and a course as a window's sill 2026-12-07; a porch on columns, window panels and pilaster strips 2026-12-07; a raking cornice and a gable emblem, and buildings placed in scenes by name 2026-12-07; surfaces (painted tiles with derived normal and height maps, parallax) 2026-12-07; limestone walls and an evening light 2026-12-07; dressed-stone trim, gilt metal, a paved ground and a retuned evening light 2026-12-07 (about halfway to the concept); then a lower evening fill, crisp fitted shadows, chunkier mouldings on the stone demo, uneven leaded glazing with a room behind it, broad tone patches and dressed low blocks 2026-12-07. The user's direction: looks and the editor come first; porting buildings to the game waits · Last touched: 2026-12-07
+Record: [design decision](../decisions/design/2026-12-06-procedural-buildings.md) · [code decision](../decisions/code/2026-12-06-building-volumes.md) · [stonework](../decisions/code/2026-12-06-building-stonework.md) · [roof extras](../decisions/code/2026-12-07-building-roof-extras.md) · [openings](../decisions/code/2026-12-07-building-openings.md) · [columns](../decisions/code/2026-12-07-building-columns.md) · [placement](../decisions/code/2026-12-07-building-placement.md) · [surfaces](../decisions/code/2026-12-07-building-surfaces.md) · [glazing](../decisions/code/2026-12-07-building-glazing.md) · [the editor's README](../../tools/map-editor/README.md#buildings) · the target: `tools/kit/buildings/library.concept.jpg` · part of [the map editor](map-editor.md)
 
 ## Where it stands
 
@@ -30,6 +30,16 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 
 ## Next
 
+- [ ] Looks and the editor before the game port (the user's direction, 2026-12-07).
+- [ ] Interiors other than a library, and per-window variation.
+- [ ] Named style slots (stone, slate, trim, glass per building or placement).
+- [ ] Evening light for scenes (building mode's light is its own).
+- [ ] The game port, last: placed buildings into compile.py and room.py, and the textures into the game build.
+- [x] Glazing: leaded panes of uneven glass with a room behind (2026-12-07; [record](../decisions/code/2026-12-07-building-glazing.md)).
+- [x] Crisp shadows from sills, hoods and courses: a fitted shadow box, a tight blur, hoods 0.11 m out (2026-12-07).
+- [x] Chunkier mouldings on the stone demo (2026-12-07).
+- [x] Low flat blocks wear dressed stone (2026-12-07).
+- [x] Broad patches of tone in the stone (2026-12-07).
 - [ ] The user tries stonework on the library.
 - [x] Openings: windows and doors as assemblies (2026-12-07, first pass).
 - [ ] More tracery patterns (quatrefoils and others).
@@ -43,8 +53,8 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [x] A paler stone closer to the concept: the `limestone` tile plus the evening light (2026-12-07).
 - [x] A painted pale trim tile: `dressed-stone` (2026-12-07).
 - [x] Gold surfaces: a gilt material on capping, finials, emblems and window frames (2026-12-07; not painted).
-- [ ] Per-block tone variation in the stone.
-- [ ] Window interiors: darker amber with glow spots.
+- [ ] Per-block tone variation in the stone (only broad patches so far).
+- [x] Window interiors: darker amber with glow spots (the glazing room, 2026-12-07).
 - [ ] Thinner gold lines.
 - [ ] Contact shade at the bases.
 - [x] The cornice meeting the roof (2026-12-07: the roof sits on it).

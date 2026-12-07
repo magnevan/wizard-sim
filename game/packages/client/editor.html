@@ -99,7 +99,7 @@
   .sec h4 { margin: 0 0 6px; font-size: 13px; color: var(--ink); }
   .cap2 { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 4px; }
   .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; margin: 4px 0; }
-  .stone .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stone .fields, .fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fields.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .f > span:first-child { color: var(--mute); font-size: 11px; }
   .f .in { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: #fffaf2; overflow: hidden; }
@@ -118,6 +118,16 @@
   .stone .hd .btn.icon[data-act=edit] { padding: 2px; background: #fffaf2; }
   .stone .hd .btn.icon[data-act=edit]:hover { border-color: var(--slate); }
   svg.thumb, span.thumb { display: block; border-radius: 4px; background: #fffaf2; width: 30px; height: 30px; }
+  .stone .twist { padding: 2px 3px; font-size: 15px; width: 20px; color: var(--mute); } .stone .twist:hover { color: var(--slate); }
+  .stone .sum { display: none; color: var(--mute); font-size: 11px; margin: 1px 0 1px 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .stone .sum:hover { color: var(--slate); }
+  .stone.shut .body { display: none; } .stone.shut .sum { display: block; } .stone.shut { padding-bottom: 5px; }
+  .stone .body { margin-top: 4px; }
+  .sec h4.fold { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .sec h4.fold .tw::before { content: '▾'; color: var(--mute); font-size: 14px; display: inline-block; width: 12px; } .sec.shut h4.fold .tw::before { content: '▸'; }
+  .sec h4.fold:hover .tw::before { color: var(--slate); }
+  .sec h4.fold .n { font: 600 10px system-ui; color: var(--slate); background: #e6ebf3; border: 1px solid #c3cddd; border-radius: 9px; padding: 0 6px; line-height: 15px; }
+  .sec h4.fold .all { font: 400 11px system-ui; color: var(--slate); text-decoration: none; } .sec h4.fold .all:hover { text-decoration: underline; }
+  .sec.shut > :not(h4) { display: none; } .sec.shut h4 { margin-bottom: 0; }
   .stone.focus { border-color: var(--slate); box-shadow: 0 0 0 2px #4a5a7a55; background: #fffaf2; }
   .fields.tiers { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 6px; }
   .f .in input:disabled { color: var(--mute); }
@@ -144,7 +154,7 @@
   #profed p.meta { color: var(--mute); font-size: 11px; margin: 4px 0 0; }
   #profed .foot .btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; }
   body.viewer #profed { display: none !important; }
-  body.building #help { bottom: 12px; }
+  body.building #help { bottom: auto; top: 62px; left: 78px; max-width: calc(100% - 440px); }
   #top .btn.on { background: var(--slate); color: #fff; border-color: var(--slate); }
   #top a.btn { text-decoration: none; }
   #bconcept { position: absolute; display: none; }

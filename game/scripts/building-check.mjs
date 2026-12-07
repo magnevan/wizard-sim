@@ -33,6 +33,8 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.setViewport({ width: 1600, height: 1000 });
+  // every card open, as the steps below reach straight into them; folding has its own steps at the end
+  await page.evaluateOnNewDocument(() => localStorage.setItem('building.fold', 'off'));
   await page.goto(`${url}/editor.html?building=zz-check&cam=game`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__ready === true', { timeout: 180000 });
   const B = (js) => page.evaluate(`(() => { const b = window.__building; return ${js}; })()`);
@@ -212,6 +214,29 @@ try {
 
   await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await settle();
   ok((await B('b.state().volumes')) === count, 'Ctrl+Z takes it away again');
+
+  // the panel folds: cards shut to a header and a summary, and stay as left across a redraw
+  await page.keyboard.press('Escape'); await settle();
+  const dressed = await B('(() => { const v = b.doc().volumes.find((x) => !x.group && ((x.courses ?? []).length || x.style)); if (!v) return null; const cx = v.poly.reduce((s, p) => s + p[0], 0) / v.poly.length, cy = v.poly.reduce((s, p) => s + p[1], 0) / v.poly.length; return { id: v.id, s: b.screen(cx, cy, v.top + 0.4) }; })()');
+  if (dressed) { await page.mouse.click(...dressed.s); await settle(); }
+  const cardsOf = () => page.$$eval('#inspect .stone', (cs) => cs.map((c) => c.classList.contains('shut')));
+  if ((await cardsOf()).length) {
+    ok((await cardsOf()).every((s) => !s), 'with folding off every card is open');
+    await B('b.fold(true)'); await settle();
+    ok((await cardsOf()).every((s) => s), `with folding on every card starts shut (${(await cardsOf()).length} cards)`);
+    ok((await page.$eval('#inspect .stone .sum', (e) => e.textContent.length)) > 8, 'a shut card says what it holds');
+    await page.click('#inspect .stone .twist'); await settle();
+    ok((await cardsOf())[0] === false, 'its arrow opens it');
+    await B('b.fold(true)'); await settle();
+    ok((await cardsOf())[0] === false && (await cardsOf()).slice(1).every((s) => s), 'and it stays open across a redraw, the others shut');
+    const all = await page.$('#inspect .sec h4 .all');
+    if (all) { await all.click(); await settle(); ok((await page.$$eval('#inspect .sec:has(h4 .all) > .stone', (cs) => cs.every((c) => !c.classList.contains('shut')))), 'open all opens a section\'s cards'); }
+    await page.click('#inspect .sec h4.fold'); await settle();
+    ok(await page.$eval('#inspect .sec', (s) => s.classList.contains('shut')), 'a section title folds its section');
+    await page.click('#inspect .sec h4.fold'); await settle();
+    ok(!(await page.$eval('#inspect .sec', (s) => s.classList.contains('shut'))), 'and opens it again');
+    await B('b.fold(false)'); await settle();
+  } else console.log('skip folding: no cards on the selected volume');
   ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`);
 } finally {
   await browser.close();

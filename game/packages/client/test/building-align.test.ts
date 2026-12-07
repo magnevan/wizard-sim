@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignCamera, facing, poseOf, project, wanted, type Pair, type Pose } from '../src/lab/building/align';
+import { alignCamera, facing, poseOf, project, wanted, LONG, type Pair, type Pose } from '../src/lab/building/align';
 import type { V3 } from '../src/lab/building/model';
 
 // corners of a building-sized block, and a few points on its walls
@@ -40,6 +40,14 @@ describe('lining a camera up with a picture', () => {
     const got = alignCamera(rough, poseOf([-10, 40, 70], [0, 5, 0], 30), ASPECT, VIEW)!;
     expect(got.miss).toBeGreaterThan(0); expect(got.miss).toBeLessThan(0.05);
     expect(Math.hypot(got.pose.pos[0] - truth.pos[0], got.pose.pos[1] - truth.pos[1], got.pose.pos[2] - truth.pos[2])).toBeLessThan(12);
+  });
+  it('a picture with almost no perspective is lined up with a long lens, not a runaway one', () => {
+    // seen from very far with a tiny lens: as good as parallel
+    const truth = poseOf([-900, 420, 900], [0, 6, 0], 1.5);
+    const got = alignCamera(pairsFrom(truth), poseOf([-30, 40, 60], [0, 5, 0], 28), ASPECT, VIEW)!;
+    expect(got.flat).toBe(true); expect(got.pose.fov).toBeCloseTo(LONG);
+    expect(got.miss).toBeLessThan(0.03);
+    expect(got.pose.pitch).toBeCloseTo(truth.pitch, 1); expect(got.pose.yaw).toBeCloseTo(truth.yaw, 1);
   });
   it('wants four pairs', () => {
     expect(alignCamera(pairsFrom(poseOf([30, 30, 30], [0, 0, 0], 30)).slice(0, 3), poseOf([30, 30, 30], [0, 0, 0], 30), ASPECT, VIEW)).toBeNull();

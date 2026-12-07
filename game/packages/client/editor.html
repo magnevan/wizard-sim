@@ -164,6 +164,12 @@
   #bconcept.over img { width: 100%; height: 100%; object-fit: contain; opacity: .5; }
   #bconcept input { position: absolute; left: 8px; bottom: 6px; width: 110px; pointer-events: auto; }
   #bconcept.over input { left: 80px; bottom: 44px; }
+  #bconcept.side.match { width: 40vw; }
+  #bconcept.match img { cursor: crosshair; }
+  #bc-marks { position: absolute; inset: 0; pointer-events: none; }
+  #bconcept.over #bc-marks { display: none; }
+  #bc-marks i { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #e8452c; border: 2px solid #fff; color: #fff; font: bold 11px/16px sans-serif; text-align: center; font-style: normal; box-sizing: border-box; box-shadow: 0 1px 4px #0008; }
+  #bc-marks i.wait { background: #fff; color: #e8452c; border-color: #e8452c; }
   body.viewer #bconcept { display: none !important; }
   #keys table { border-collapse: collapse; width: 100%; } #keys td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } #keys td:first-child { white-space: nowrap; font-weight: 600; width: 130px; }
 </style>
@@ -199,7 +205,7 @@
   <tr><td>Esc</td><td>Clear the selection; with nothing selected, the inspector shows the map (grow, shrink, notes)</td></tr>
 </table><p class="meta" style="margin:10px 0 0">New level: “+ level” in the palette, name it, then paint where it goes. Stairs: select an edge between two levels and “Add a stair here”, or drag along it with S. Curves: drag along a level's edge with A, then move out for the bulge.</p></div>
 <div id="err"></div>
-<div id="bconcept" class="off"><img id="bc-img" alt=""><input type="range" id="bc-op" min="0.1" max="1" step="0.05" value="1" title="How solid the picture is"></div>
+<div id="bconcept" class="off"><img id="bc-img" alt=""><div id="bc-marks"></div><input type="range" id="bc-op" min="0.1" max="1" step="0.05" value="1" title="How solid the picture is"></div>
 <script type="module">
   // ?building=<name> opens the building mode; anything else, the maps
   if (new URLSearchParams(location.search).has('building')) import('./src/lab/editor/building.ts'); else import('./src/lab/editor/main.ts');

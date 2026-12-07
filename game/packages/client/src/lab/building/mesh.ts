@@ -1,5 +1,6 @@
 /**
- * A building's volumes as three.js meshes (model.ts has the shapes). Flat-shaded triangles; three's x is the plan's x,
+ * A building's volumes as three.js meshes (model.ts has the shapes). Flat-shaded triangles, with texture coordinates in
+ * metres (a material's texture repeats by its own size); three's x is the plan's x,
  * z its y, y is up, in the kit's units (kit-render's M per metre), so a building sits in a kit scene at the same scale.
  */
 import * as THREE from 'three';
@@ -13,7 +14,7 @@ import { roofLift, trimParts } from './trim';
 export const M = 1 / 0.6;
 
 function geometry(faces: Face[]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [];
   for (const f of faces) {
     const p = f.pts.map((v) => [v[0] * M, v[2] * M, v[1] * M]);
     // Newell's normal: sound with points in a line along an edge
@@ -26,6 +27,11 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
     if (l < 1e-9) continue;
     nx /= l; ny /= l; nz /= l;
     if (nx * f.out[0] + ny * f.out[2] + nz * f.out[1] < 0) { p.reverse(); nx = -nx; ny = -ny; nz = -nz; }
+    // texture coordinates in metres on the face's own plane: across it level, and up it (a wall's v is its height, so
+    // courses of stone line up from wall to wall; a flat face takes the plan's x and y)
+    const flat = Math.abs(ny) > 0.97, hl = Math.hypot(nx, nz) || 1, ux = flat ? 1 : nz / hl, uz = flat ? 0 : -nx / hl;
+    const vx = flat ? 0 : ny * uz, vy = flat ? 0 : nz * ux - nx * uz, vz = flat ? 1 : -ny * ux;
+    const st = (q: number[]) => [(q[0] * ux + q[2] * uz) / M, (q[0] * vx + q[1] * vy + q[2] * vz) / M];
     let tris: number[][] = [];
     if (f.concave) {
       // flattened onto its own plane and cut into triangles there
@@ -36,27 +42,29 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
       // each triangle wound to face the same way as the polygon, whichever way the cutter turned it
       const [a, b, c] = t.map((k) => p[k]), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
-      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); nor.push(nx, ny, nz); }
+      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); nor.push(nx, ny, nz); uv.push(...st(p[k])); }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return g;
 }
 
 /**
- * One volume: a walls mesh (its openings cut out, openings.ts), a roof mesh and a mesh per course, pier set, roof extra
+ * One volume: a walls mesh (its openings cut out, openings.ts; `mats.wall`), everything dressed
+ * (courses, piers, columns and their beam, steps, reveals and sills, a flat top) in `mats.trim` (the wall's material when absent), a roof mesh and a mesh per course, pier set, roof extra
  * and opening set (userData.stone is its key), each
  * casting and taking shadow. Its group carries userData.vol (the id).
  */
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material }): THREE.Group {
-  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material }): THREE.Group {
+  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
-  const parts: [Face[], THREE.Material, string?][] = [[cut.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, mats.wall, p.key]),
-    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, p.roof ? mats.roof : mats.wall, p.key]),
-    ...(col ? [[col.faces, mats.wall, 'k:columns'] as [Face[], THREE.Material, string]] : []),
-    ...cut.parts.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? undefined : mats[p.mat]) ?? mats.wall, p.key])];
+  const parts: [Face[], THREE.Material, string?][] = [[cut.walls, col ? trim : mats.wall], [s.roof, v.roof.kind === 'flat' ? trim : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
+    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, p.roof ? mats.roof : trim, p.key]),
+    ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string]] : []),
+    ...cut.parts.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat]) ?? mats.wall, p.key])];
   for (const [faces, mat, stone] of parts) {
     if (!faces.length) continue;
     const m = new THREE.Mesh(geometry(faces), mat);

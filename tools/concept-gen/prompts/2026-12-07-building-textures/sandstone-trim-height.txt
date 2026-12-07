@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as sandstone-trim-height.png in the current directory. Reply with just the file name.
+
+The attached image is a seamless tileable texture of smooth dressed sandstone used for mouldings and trim: long, finely cut blocks with very thin joints.
+
+Draw the height map of that exact stone, as a greyscale image with the same layout: every block in the same place and the same size, every joint on the same line, pixel for pixel over the attached image. White is nearest the viewer and black is deepest. Each block is a flat, finely dressed face, nearly white, with crisp edges only slightly eased. The joints are hairline recessed grooves, mid grey, thin and shallow. Neighbouring blocks stand at very slightly different heights, so each has its own even, pale grey level. Each face carries the faintest tooling of smooth sawn stone: very shallow broad undulations. Pure greyscale, smooth gradients, the whole square filled edge to edge, repeating cleanly when tiled side by side and top to bottom.

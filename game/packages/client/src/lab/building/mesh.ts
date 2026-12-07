@@ -4,7 +4,7 @@
  * z its y, y is up, in the kit's units (kit-render's M per metre), so a building sits in a kit scene at the same scale.
  */
 import * as THREE from 'three';
-import { shell, type Building, type Face, type Volume } from './model';
+import { shell, type Building, type Face, type V3, type Volume } from './model';
 import { colonnade } from './columns';
 import { cutOpenings } from './openings';
 import { roofParts } from './roofs';
@@ -60,19 +60,34 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
  * casting and taking shadow. Its group carries userData.vol (the id).
  */
 // the lit room behind a window is built only when `mats.room` (and its shelves when `mats.shelf`) is given: a pane nothing shows through needs none
+/** The part of a flat polygon above height z, or below it. */
+function slice(pts: V3[], z: number, above: boolean): V3[] {
+  const out: V3[] = [], side = above ? 1 : -1;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], fa = (a[2] - z) * side, fb = (b[2] - z) * side;
+    if (fa >= -1e-9) out.push(a);
+    if ((fa > 1e-9 && fb < -1e-9) || (fa < -1e-9 && fb > 1e-9)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z]); }
+  }
+  return out;
+}
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; emblem?: THREE.Material }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; emblem?: THREE.Material; named?: Record<string, THREE.Material> }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf') || mats[p.mat]);
-  const parts: [Face[], THREE.Material, string?][] = [[cut.walls, col || low ? trim : mats.wall], [s.roof, v.roof.kind === 'flat' ? trim : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
+  // the walls in two: up to the wall top, and the gables above it, so a gable (a pediment's face) can be painted on its own
+  const zg = v.top + roofLift(v, doc) + 0.002, flatRoof = v.roof.kind === 'flat', wallMat = col || low ? trim : mats.wall;
+  const lower = flatRoof ? cut.walls : cut.walls.map((f) => ({ ...f, pts: slice(f.pts, zg, false) })).filter((f) => f.pts.length >= 3), gable = flatRoof ? [] : cut.walls.map((f) => ({ ...f, pts: slice(f.pts, zg, true) })).filter((f) => f.pts.length >= 3);
+  const parts: [Face[], THREE.Material, string?, string?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [s.roof, flatRoof ? trim : mats.roof, undefined, 'r:roof'], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.key === 'r:emblemArt' ? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];
-  for (const [faces, mat, stone] of parts) {
+  for (const [faces, mat, stone, part] of parts) {
     if (!faces.length) continue;
-    const m = new THREE.Mesh(geometry(faces), mat);
+    // a part the volume names a paint for wears it, where the view has paints
+    const key = part ?? stone, m = new THREE.Mesh(geometry(faces), (key && mats.named?.[v.paint?.[key] ?? '']) || mat);
+    if (key) m.userData.paint = key;
     m.castShadow = m.receiveShadow = true;
     if (stone) m.userData.stone = stone;
     g.add(m);

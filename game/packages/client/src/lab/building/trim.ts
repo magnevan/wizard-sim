@@ -7,7 +7,7 @@
  */
 import { placedOpenings, widthAt } from './openings';
 import { finial } from './roofs';
-import { offset, roofAt, shell, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
+import { offset, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 
 /** A moulding's cross-section: [out from the wall, up], metres, from the wall at its foot to the wall at its top. */
 export type Profile = { pts: Pt[] };
@@ -28,10 +28,10 @@ export type Course = { id: string; name: string; profile: string; at: number; fr
  * to each wall, or a single one on the diagonal. A buttress rises in `steps` stages (2 unless given), each standing out
  * less, down to `taper` of its depth at the top (0.55), each capped by a slope `slope` metres high. `tiers`, when
  * present, gives each stage's height and depth outright in place of `steps` and `taper`. The top stage ends flat
- * unless `topSlope`. `pinnacle`: on a pier that reaches the wall top, a capped block this many metres tall standing on
+ * unless `topSlope`. `strip`: a raised strip down a pilaster's face. `pinnacle`: on a pier that reaches the wall top, a capped block this many metres tall standing on
  * the cornice above it, deep enough to take the roof's edge into its sides.
  */
-export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number; topSlope?: boolean; tiers?: Tier[]; pinnacle?: number };
+export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number; topSlope?: boolean; tiers?: Tier[]; pinnacle?: number; strip?: boolean };
 /** One stage of a buttress as the file keeps it: `top` metres above the buttress's foot where it ends (the last one runs to the buttress's top whatever it says), standing out `depth`. */
 export type Tier = { top: number; depth: number };
 const onWall = (x: { walls?: number[] }, i: number) => !x.walls || x.walls.includes(i);
@@ -309,7 +309,7 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
   if (!courses.length && !piers.length) return parts;
   const m = (poly: Pt[]) => wound(poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
   const es = edgesOf(m(v.poly));
-  const blockersAt = (z: number) => doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && o.base < z && o.top > z).map((o) => edgesOf(m(o.poly)));
+  const blockersAt = (z: number) => doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && solidFrom(o) < z && o.top > z).map((o) => edgesOf(m(o.poly)));
   // a course stops against a window or door: the stretch of wall each takes up between za and zb, as a block in plan
   const placed = v.openings?.length ? placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls) : [];
   const holes = (za: number, zb: number): Edge[][] => placed.flatMap((on, i) => on.flatMap((pl) => {
@@ -375,7 +375,15 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
         for (const [t0, t1] of spans(p, e.len)) {
           // wrapped: at a corner the pier turns it with its neighbour on the next wall, their faces meeting on the corner's mitre
           const mitre0 = style === 'wrap' && corners && t0 <= 1e-6 && onWall(p, pi), mitre1 = style === 'wrap' && corners && t1 >= e.len - 1e-6 && onWall(p, ni);
-          faces.push(...block(along(e, t0, -0.03), along(e, t1, -0.03), mitre1 ? corner(e, d, next, d) : along(e, t1, d), mitre0 ? corner(prev, d, e, d) : along(e, t0, d), e.out, s, blockers));
+          const made = block(along(e, t0, -0.03), along(e, t1, -0.03), mitre1 ? corner(e, d, next, d) : along(e, t1, d), mitre0 ? corner(prev, d, e, d) : along(e, t0, d), e.out, s, blockers);
+          faces.push(...made);
+          if (p.strip && p.kind === 'pilaster' && made.length && !mitre0 && !mitre1) {
+            // a raised strip down the pilaster's face, clear of its edges and ends
+            const mg = (t1 - t0) * 0.24, pr = 0.03, za = s.za + 0.35, zb = Math.min(s.zb, under([along(e, t0, d), along(e, t1, d)])) - 0.35;
+            const q = [along(e, t0 + mg, d), along(e, t1 - mg, d), along(e, t1 - mg, d + pr), along(e, t0 + mg, d + pr)];
+            if (zb - za > 0.3) faces.push({ pts: [at(q[3], za), at(q[2], za), at(q[2], zb), at(q[3], zb)], out: [e.out[0], e.out[1], 0] }, { pts: [at(q[0], za), at(q[3], za), at(q[3], zb), at(q[0], zb)], out: [-e.d[0], -e.d[1], 0] },
+              { pts: [at(q[2], za), at(q[1], za), at(q[1], zb), at(q[2], zb)], out: [e.d[0], e.d[1], 0] }, { pts: q.map((x) => at(x, zb)), out: [0, 0, 1] }, { pts: q.map((x) => at(x, za)), out: [0, 0, -1] });
+          }
         }
       });
     }

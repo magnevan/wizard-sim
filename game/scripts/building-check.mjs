@@ -187,6 +187,10 @@ try {
   ok((await volume('v2')).openings[0].head === 'round', 'and its Head picks the arch');
   await page.click('.opening [data-act="del"]'); await settle();
   ok(!(await volume('v2')).openings?.length, 'and its ✕ removes it');
+  await page.click('#v-col'); await settle();
+  ok((await volume('v2')).colonnade?.spacing > 0, 'Stands on columns turns the volume into a colonnade');
+  await page.click('#v-col'); await settle();
+  ok(!(await volume('v2')).colonnade, 'and unticking it makes the walls solid again');
   // copy and paste
   const had = await B('b.doc().styles["wing stone"].courses.length');
   await page.click('.stone[data-c] [data-act="copy"]'); await settle();

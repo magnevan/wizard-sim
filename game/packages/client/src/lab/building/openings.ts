@@ -4,7 +4,7 @@
  * in it, a frame with mullions, and a hood moulding and sill standing out of the wall.
  */
 import { courseRows, pierSpans, profileHeight, profileOf, stoneOf } from './trim';
-import { wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
+import { solidFrom, wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
 
 type P2 = [number, number];
 export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' };
@@ -66,7 +66,7 @@ export type Placed = { o: Openings; shape: P2[] };
  */
 export function placedOpenings(v: Volume, doc: Building, walls: Face[]): Placed[][] {
   const sets = (v.openings ?? []).filter((o) => !o.hidden);
-  if (!sets.length) return walls.map(() => []);
+  if (!sets.length || v.colonnade) return walls.map(() => []);
   const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
   const others = doc.volumes.filter((o) => o !== v && o.poly.length >= 3).map((o) => ({ o, poly: o.poly.map((q): Pt => [q[0] * doc.cell, q[1] * doc.cell]) }));
   const within = (pl: Pt[], p: Pt) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
@@ -93,7 +93,7 @@ export function placedOpenings(v: Volume, doc: Building, walls: Face[]): Placed[
           if (!shape.every((p, j) => holds(p) || (j < 2 && o.sill <= 0.01 && holds([p[0], p[1] + 0.06])))) continue;
           if (piers.some(([p0, p1]) => x0 < p1 + 0.02 && x1 > p0 - 0.02)) continue;
           const mid: Pt = [a[0] + d[0] * tc + n[0] * 0.05, a[1] + d[1] * tc + n[1] * 0.05];
-          if (others.some(({ o: w, poly: pl }) => w.base < z0 + o.height && w.top > z0 && within(pl, mid))) continue;
+          if (others.some(({ o: w, poly: pl }) => solidFrom(w) < z0 + o.height && w.top > z0 && within(pl, mid))) continue;
           here.push({ o, shape });
         }
       }
@@ -219,6 +219,14 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
           stone.push({ pts: c.map((p) => P(p, -0.1)), out: wallOut });
           c.forEach((p, k) => { const q = c[(k + 1) % 4]; stone.push({ pts: [P(p, -0.1), P(q, -0.1), P(q), P(p)], out: neg(inward(p, q)) }); });
         }
+      }
+      if (o.panel && o.panel > 0.2 && o.kind === 'window' && z0 - 0.22 - o.panel > v.base + 0.05) {
+        // a framed panel under the window with a lozenge on it, both standing a little out of the wall
+        const pt = z0 - 0.22, pb = pt - o.panel, b = 0.06, rect = (ta: number, tb: number, za: number, zb: number): P2[] => [[ta, za], [tb, za], [tb, zb], [ta, zb]];
+        const boss = (c: P2[], pr: number, into: Face[]) => { into.push({ pts: c.map((p) => P(p, -pr)), out: wallOut }); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; into.push({ pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: neg(inward(p, q)) }); }); };
+        for (const c of [rect(x0, x1, pb, pb + b), rect(x0, x1, pt - b, pt), rect(x0, x0 + b, pb + b, pt - b), rect(x1 - b, x1, pb + b, pt - b)]) boss(c, 0.04, stone);
+        const cx = (x0 + x1) / 2, cz = (pb + pt) / 2, hw = Math.min(o.width * 0.28, o.panel * 0.6), hh = o.panel * 0.3;
+        boss([[cx - hw, cz], [cx, cz - hh], [cx + hw, cz], [cx, cz + hh]], 0.03, frame);
       }
       add(o, 'wall', stone); add(o, 'frame', frame); add(o, o.kind === 'door' ? 'door' : 'glass', [{ pts: shape.map((p) => P(p, D)), out: wallOut }]);
       if (o.room && o.kind === 'window') {

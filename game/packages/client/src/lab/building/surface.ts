@@ -12,10 +12,10 @@ const URLS = import.meta.glob<string>(['../../../../../content/generated/texture
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
   ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
-  limestone: { tile: 3, depth: 0.02, plain: 0xd8cdb8 },
+  limestone: { tile: 3, depth: 0.012, plain: 0xd8cdb8 },
   'dressed-stone': { tile: 2.4, depth: 0.006, plain: 0xe2d6c0 },
   'smooth-stone': { tile: 1.2, depth: 0.006, plain: 0xdccfb4 },
-  slate: { tile: 2.4, depth: 0.03, plain: 0x5a6080 },
+  slate: { tile: 3.2, depth: 0.03, plain: 0x5a6080 },
   deck: { tile: 2.4, depth: 0.015, plain: 0x5b3d24 },
 } as const;
 export type SurfaceName = keyof typeof SURFACES;
@@ -68,7 +68,7 @@ pOff = vec2(0.0);
     if (moved) { float under = pH - level, over = (level + 1.0 / 6.0) - before; at += stepUv * clamp(under / max(under + over, 1e-4), 0.0, 1.0); }
     pOff = at - vNormalMapUv;
   }
-  diffuseColor.rgb *= 0.86 + 0.14 * smoothstep(0.0, 0.55, pH);
+  diffuseColor.rgb *= 0.93 + 0.07 * smoothstep(0.0, 0.55, pH);
   // broad patches of tone, from the paint itself read blurred at two far larger scales, so a long wall is not one even colour
   #ifdef USE_MAP
     float pm = dot(texture2D(map, vMapUv * 0.137 + 0.31, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.091 + 0.67, 4.0).rgb, vec3(0.333)), 0.05);
@@ -83,7 +83,7 @@ export function paving(units: number): THREE.Texture | null {
 }
 
 /** Gilded metal: the roof's capping, finials and emblems, and the window frames. */
-export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xf2c458, roughness: 0.3, metalness: 0.75, emissive: 0x6a4810, emissiveIntensity: 0.4 });
+export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xffcf62, roughness: 0.24, metalness: 0.9, envMapIntensity: 5, emissive: 0x6a4810, emissiveIntensity: 0.3 });
 
 // one tiling picture for the glazing: red and green the slope of a wavy pane, blue and alpha two soft blotch patterns
 function waves(): THREE.DataTexture {
@@ -116,7 +116,7 @@ vec4 gw = texture2D( normalMap, vNormalMapUv );
   vec2 gq = vNormalMapUv * gTile / vec2(0.24, 0.32);
   gPane = floor(gq);
   vec2 ge = min(fract(gq), 1.0 - fract(gq)) * vec2(0.24, 0.32);
-  gLead = smoothstep(0.004, 0.012, min(ge.x, ge.y));
+  gLead = smoothstep(0.002, 0.007, min(ge.x, ge.y));
   gBend = (gw.xy * 2.0 - 1.0) * 0.2 + (vec2(gH(gPane), gH(gPane + 19.19)) - 0.5) * 0.22;
   normal = normalize( tbn * normalize( vec3( gBend, 1.0 ) ) );
 }
@@ -131,23 +131,22 @@ const G_ROOM = /* glsl */`
   // shelves 0.4 m apart, a board under each row of books
   float sy = gp.y / 0.4, row = floor(sy), fy = fract(sy);
   float bx = gp.x / 0.065 + gH(vec2(row, 3.0)) * 7.0, bid = floor(bx), fb = fract(bx), hb = gH(vec2(bid, row));
-  vec3 book = mix(vec3(0.34, 0.12, 0.05), vec3(0.5, 0.3, 0.11), hb);
-  book = mix(book, vec3(0.2, 0.2, 0.13), step(0.88, hb));
+  vec3 book = mix(vec3(0.2, 0.08, 0.035), vec3(0.3, 0.17, 0.07), hb);
   float top = 0.58 + 0.34 * gH(vec2(bid + 5.0, row));
   float isBook = smoothstep(0.1, 0.17, fy) * (1.0 - smoothstep(top - 0.05, top + 0.03, fy)) * smoothstep(0.0, 0.2, fb) * smoothstep(0.0, 0.2, 1.0 - fb);
-  vec3 room = mix(vec3(0.15, 0.065, 0.028), book, isBook);
-  room = mix(vec3(0.24, 0.12, 0.05), room, smoothstep(0.06, 0.12, fy));
+  vec3 room = mix(vec3(0.1, 0.045, 0.02), book, isBook * 0.7);
+  room = mix(vec3(0.14, 0.07, 0.03), room, smoothstep(0.06, 0.12, fy));
   // lamps: a bright core and a wide halo that lights the shelves round it
-  vec2 lc = vec2(1.9, 2.5), lp = (fract(gp / lc + vec2(0.0, 0.1)) - vec2(0.5, 0.6)) * lc;
-  float ld = length(lp), core = exp(-ld * ld / 0.012), halo = exp(-ld / 0.6);
-  room = room * (0.45 + 1.9 * halo) + vec3(1.0, 0.76, 0.42) * core * 2.4 + vec3(1.0, 0.58, 0.22) * halo * 0.45;
+  vec2 lc = vec2(1.15, 1.7), lid = floor(gp / lc + vec2(0.0, 0.1)), lp = (fract(gp / lc + vec2(0.0, 0.1)) - vec2(0.3 + 0.4 * gH(lid), 0.45 + 0.3 * gH(lid + 3.1))) * lc;
+  float ld = length(lp), core = exp(-ld * ld / 0.006), halo = exp(-ld / 0.38);
+  room = room * (0.25 + 2.6 * halo) + vec3(1.0, 0.8, 0.45) * core * 3.2 + vec3(1.0, 0.55, 0.2) * halo * 0.5;
   // the glass's own haze, and each pane's slight tint
-  room = mix(room, vec3(0.55, 0.27, 0.09) * (0.4 + halo), 0.4) * mix(vec3(0.86, 0.88, 0.8), vec3(1.05, 1.0, 0.92), gH(gPane + 7.7));
+  room = mix(room, vec3(0.5, 0.24, 0.08) * (0.15 + halo), 0.35) * mix(vec3(0.86, 0.88, 0.8), vec3(1.05, 1.0, 0.92), gH(gPane + 7.7));
   vec3 gUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float ry = dot(reflect(-gV, normal), gUp);
   vec3 mirror = mix(vec3(0.2, 0.14, 0.1), gSky, smoothstep(-0.1, 0.5, ry));
   float fres = 0.05 + 0.7 * pow(1.0 - max(dot(normal, gV), 0.0), 3.0);
-  totalEmissiveRadiance = (room * gGlow * (1.0 - fres) + mirror * fres) * gLead;
+  totalEmissiveRadiance = mix(vec3(0.07, 0.05, 0.03), room * gGlow * (1.0 - fres) + mirror * fres, gLead);
 }
 `;
 /**
@@ -161,7 +160,7 @@ export function glazing(o: { glow?: number; depth?: number; sky?: number } = {})
   const m = new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.1, metalness: 0 }), tile = 2.2;
   m.normalMap = waved.clone(); m.normalMap.repeat.set(1 / tile, 1 / tile); m.normalMap.needsUpdate = true;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.gTile = { value: tile }; sh.uniforms.gGlow = { value: o.glow ?? 1.45 }; sh.uniforms.gDepth = { value: o.depth ?? 0.7 };
+    sh.uniforms.gTile = { value: tile }; sh.uniforms.gGlow = { value: o.glow ?? 1.2 }; sh.uniforms.gDepth = { value: o.depth ?? 0.7 };
     sh.uniforms.gSky = { value: new THREE.Color(o.sky ?? 0xa8a8c8) };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${G_PARS}`)

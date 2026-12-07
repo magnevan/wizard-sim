@@ -5,6 +5,7 @@
  * the way a course stops inside it, so two volumes' courses meet in the corner between them.
  * why: code/2026-12-06-building-stonework
  */
+import { finial } from './roofs';
 import { offset, roofAt, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 
 /** A moulding's cross-section: [out from the wall, up], metres, from the wall at its foot to the wall at its top. */
@@ -25,9 +26,10 @@ export type Course = { id: string; name: string; profile: string; at: number; fr
  * to each wall, or a single one on the diagonal. A buttress rises in `steps` stages (2 unless given), each standing out
  * less, down to `taper` of its depth at the top (0.55), each capped by a slope `slope` metres high. `tiers`, when
  * present, gives each stage's height and depth outright in place of `steps` and `taper`. The top stage ends flat
- * unless `topSlope`.
+ * unless `topSlope`. `pinnacle`: on a pier that reaches the wall top, a capped block this many metres tall standing on
+ * the cornice above it, deep enough to take the roof's edge into its sides.
  */
-export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number; topSlope?: boolean; tiers?: Tier[] };
+export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number; topSlope?: boolean; tiers?: Tier[]; pinnacle?: number };
 /** One stage of a buttress as the file keeps it: `top` metres above the buttress's foot where it ends (the last one runs to the buttress's top whatever it says), standing out `depth`. */
 export type Tier = { top: number; depth: number };
 const onWall = (x: { walls?: number[] }, i: number) => !x.walls || x.walls.includes(i);
@@ -252,6 +254,17 @@ export function courseRows(c: Course, v: Volume, doc: Building): number[] {
 /** Where a pier set ends on a volume, in metres up (before the roof cuts it short). */
 export const pierTop = (p: Piers, v: Volume) => Math.min(v.top, p.toFrom === 'base' ? v.base + p.to : v.top - p.to);
 
+/** How far the cornice stands out: the deepest unbroken course hanging from the wall top. */
+const corniceOut = (stone: Stone, doc: Building, wrapping = false) => Math.max(0, ...(stone.courses ?? []).filter((c) => !c.hidden && !c.dash && c.from === 'top' && c.at < 0.05 && (!wrapping || c.wrap)).map((c) => Math.max(...profileOf(doc, c.profile).pts.map((p) => p[0])) * c.scale));
+/** A pinnacle on the plan outline `poly`: a block from the wall top, a pyramid cap and a finial, `h` metres in all. */
+function pinnacleFaces(poly: Pt[], z: number, h: number, ax: Pt): Face[] {
+  const c: Pt = [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length], z1 = z + h * 0.5, z2 = z + h * 0.72, faces: Face[] = [];
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length], m: Pt = [(p[0] + q[0]) / 2 - c[0], (p[1] + q[1]) / 2 - c[1]];
+    faces.push({ pts: [[p[0], p[1], z], [q[0], q[1], z], [q[0], q[1], z1], [p[0], p[1], z1]], out: [m[0], m[1], 0] }, { pts: [[p[0], p[1], z1], [q[0], q[1], z1], [c[0], c[1], z2]], out: [m[0], m[1], Math.hypot(m[0], m[1])] });
+  });
+  return [...faces, ...finial([c[0], c[1], z2 - h * 0.04], h * 0.32, ax)];
+}
 /**
  * How far a sloped roof is raised to sit on the volume's cornice (a course hanging from the wall top): enough for the
  * slab's underside to clear the cornice's outer top edge, or the roof's own edge where the cornice reaches further.
@@ -261,7 +274,7 @@ export function roofLift(v: Volume, doc: Building): number {
   if (r.kind === 'flat' || r.sit === false) return 0;
   // a wrapping cornice stands further out round the piers that reach it
   const round = Math.max(0, ...(stone.piers ?? []).filter((p) => !p.hidden && pierTop(p, v) > v.top - 0.6).map((p) => (p.kind === 'buttress' ? pierTiers(p, 1).at(-1)!.depth : p.depth)));
-  const out = Math.max(0, ...(stone.courses ?? []).filter((c) => !c.hidden && !c.dash && c.from === 'top' && c.at < 0.05).map((c) => Math.max(...profileOf(doc, c.profile).pts.map((p) => p[0])) * c.scale + (c.wrap ? round : 0)));
+  const out = Math.max(corniceOut(stone, doc), corniceOut(stone, doc, true) && corniceOut(stone, doc, true) + round);
   return out ? Math.tan((Math.max(1, Math.min(80, r.pitch)) * Math.PI) / 180) * Math.min(out, r.eave) + r.thick : 0;
 }
 /** A volume's stairs: one block per step, each reaching a tread further out on the stairs' walls and a rise lower. */
@@ -344,6 +357,33 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
           // wrapped: at a corner the pier turns it with its neighbour on the next wall, their faces meeting on the corner's mitre
           const mitre0 = style === 'wrap' && corners && t0 <= 1e-6 && onWall(p, pi), mitre1 = style === 'wrap' && corners && t1 >= e.len - 1e-6 && onWall(p, ni);
           faces.push(...block(along(e, t0, -0.03), along(e, t1, -0.03), mitre1 ? corner(e, d, next, d) : along(e, t1, d), mitre0 ? corner(prev, d, e, d) : along(e, t0, d), e.out, s, blockers));
+        }
+      });
+    }
+    // pinnacles: on the cornice above each pier that reaches the wall top, out as far as the cornice or the roof's edge
+    const pin = p.pinnacle ?? 0;
+    if (pin > 0.05 && pierTop(p, v) >= v.top - 0.01) {
+      const top = p.kind === 'buttress' ? pierTiers(p, 1).at(-1)!.depth : p.depth, stone = stoneOf(v, doc), blockers = blockersAt(v.top + pin / 4);
+      const edge = v.roof.kind === 'flat' ? v.roof.eave : Math.max(v.roof.eave, v.roof.verge);
+      const reach = Math.max(top + corniceOut(stone, doc, true), corniceOut(stone, doc), edge) + 0.03, diag = Math.max(top + corniceOut(stone, doc, true), corniceOut(stone, doc) * 1.42, edge * 1.42) + 0.03;
+      const clear = (q: Pt) => !blockers.some((b) => b.every((o) => (q[0] - o.a[0]) * o.out[0] + (q[1] - o.a[1]) * o.out[1] <= 0));
+      es.forEach((e, i) => {
+        const pi = (i - 1 + es.length) % es.length, prev = es[pi];
+        if (corners && style === 'diagonal' && (onWall(p, i) || onWall(p, pi))) {
+          const bx = prev.out[0] + e.out[0], by = prev.out[1] + e.out[1], bl = Math.hypot(bx, by) || 1, dir: Pt = [bx / bl, by / bl], w = p.width / 2;
+          const pt = (f: number, sd: number): Pt => [e.a[0] + dir[0] * f - dir[1] * sd, e.a[1] + dir[1] * f + dir[0] * sd];
+          if (clear(pt(diag + 0.02, 0))) faces.push(...pinnacleFaces([pt(-w, -w), pt(diag, -w), pt(diag, w), pt(-w, w)], v.top, pin, dir));
+        }
+        // wrapped round a corner: one pinnacle over the corner itself
+        const turned = corners && style === 'wrap' && onWall(p, i) && onWall(p, pi);
+        if (turned && clear(corner(prev, reach + 0.02, e, reach + 0.02))) {
+          const w = Math.min(p.width, e.len / 2, prev.len / 2);
+          faces.push(...pinnacleFaces([along(prev, prev.len - w, -0.1), along(prev, prev.len - w, reach), corner(prev, reach, e, reach), along(e, w, reach), along(e, w, -0.1)], v.top, pin, e.d));
+        }
+        if (!onWall(p, i)) return;
+        for (const [t0, t1] of spans(p, e.len)) {
+          if (corners && style === 'wrap' && ((t0 <= 1e-6 && onWall(p, pi)) || (t1 >= e.len - 1e-6 && onWall(p, (i + 1) % es.length)))) continue;
+          if (clear(along(e, (t0 + t1) / 2, reach + 0.02))) faces.push(...pinnacleFaces([along(e, t0, -0.1), along(e, t1, -0.1), along(e, t1, reach), along(e, t0, reach)], v.top, pin, e.d));
         }
       });
     }

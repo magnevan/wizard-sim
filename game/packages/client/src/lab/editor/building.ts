@@ -848,6 +848,8 @@ function stoneHTML(vs: Volume[]): string {
         ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}<span></span>
         ${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}${fld('Measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'Below the wall top, or a fixed height above the base (one storey, say)')}
         ${p.kind !== 'buttress' ? '' : `${sn('Stages', 'steps', p.tiers?.length ?? p.steps ?? 2, 1, '', 'How many sections it rises in, each standing out less (1 to 4). Changing it sets the sections out afresh')}${sn('Cap slope', 'slope', p.slope ?? Math.min(0.45, p.depth * 0.8), 0.05, 'm', 'How far each stage\'s sloped top drops to its face')}`}</div>
+      <div class="fields">${sn('Pinnacle', 'pinnacle', p.pinnacle ?? 0, 0.1, 'm', 'A capped block with a finial standing on the cornice above each one, this tall above the wall top; 0 for none. Only on piers that reach the wall top')}<span></span></div>
+      ${(p.pinnacle ?? 0) > 0 && vs.length === 1 && pierTop(p, vs[0]) < vs[0].top - 0.01 ? '<p class="meta">These stop short of the wall top, so they carry no pinnacle. Set Stops to 0 below the top.</p>' : ''}
       ${p.kind === 'buttress' && vs.length === 1 ? tiersHTML(p, vs[0]) : ''}
       ${p.kind === 'buttress' ? `<label class="chk" title="For a buttress that stops short of the roof: its top section ends in a slope like the others. Unticked it ends flat, to meet the eave"><input type="checkbox" data-f="topSlope" ${p.topSlope ? 'checked' : ''}> Top section ends in a slope</label>` : ''}
       ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}

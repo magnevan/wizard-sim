@@ -117,7 +117,7 @@ export function widthAt(pl: Placed, za: number, zb: number): [number, number] | 
   return [Math.min(...part.map((p) => p[0])) - m, Math.max(...part.map((p) => p[0])) + m];
 }
 /** How wide a hood moulding is, and how far it stands out of the wall; how deep the lit room behind a pane is. */
-const HOOD = 0.14, PROUD = 0.07, ROOM = 1.1;
+const HOOD = 0.14, PROUD = 0.11, ROOM = 1.1;
 
 /**
  * A volume's walls with its openings cut through them, and each opening set's own parts (keyed 'o:<id>'): the stone

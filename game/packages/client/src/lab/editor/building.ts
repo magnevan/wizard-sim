@@ -46,7 +46,7 @@ const SUN = new THREE.Vector3(34, 46, 30);
 const hemi = world.children.find((o): o is THREE.HemisphereLight => o instanceof THREE.HemisphereLight)!;
 const LIGHTS = {
   day: { sun: 0xfff0dc, power: 2.6, at: [34, 46, 30], sky: 0xdfe8ff, ground: 0x5a5048, fill: 0.9, floor: 0xa59c8e, env: 0.35 },
-  sunset: { sun: 0xffa24e, power: 3.9, at: [40, 46, 24], sky: 0xc6b2dc, ground: 0xb8825a, fill: 1.0, floor: 0xbba692, env: 0.3 },
+  sunset: { sun: 0xffa24e, power: 3.9, at: [36, 64, 30], sky: 0xc6b2dc, ground: 0xb8825a, fill: 1.0, floor: 0xbba692, env: 0.3 },
 } as const;
 let evening = q.get('light') != null ? q.get('light') === 'sunset' : localStorage.getItem('building.light') !== 'day';
 const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 1200);
@@ -165,9 +165,9 @@ let shadowR = 80;
 function fitShadow() {
   const box = new THREE.Box3().setFromObject(built);
   if (box.isEmpty()) { shadowAt.set(0, 0, 0); shadowR = 80; } else { const sp = box.getBoundingSphere(new THREE.Sphere()); shadowAt.copy(sp.center); shadowR = Math.max(12, sp.radius * 1.35); }
-  Object.assign(sun.shadow.camera, { left: -shadowR, right: shadowR, top: shadowR, bottom: -shadowR, near: 1, far: shadowR * 6 });
+  Object.assign(sun.shadow.camera, { left: -shadowR, right: shadowR, top: shadowR, bottom: -shadowR, near: 1, far: shadowR * 4.2 });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = Math.max(0.008, shadowR / 4096 * 0.9); sun.shadow.bias = -0.00025;
+  sun.shadow.normalBias = Math.max(0.008, shadowR / 4096 * 0.9); sun.shadow.bias = -0.00004; sun.shadow.radius = 0.35;
 }
 const at = (p: Pt, h: number) => new THREE.Vector3(p[0] * U(), h * M, p[1] * U());
 function outline(pts: Pt[], h: number, closed: boolean) {
@@ -1378,6 +1378,8 @@ if (q.get('sel')) {
 loop();
 (window as unknown as { __building: unknown }).__building = {
   /** How many different materials with a normal map are drawn: 0 with textures off. */
+  /** The sun, for looking at its shadow settings. */
+  sun,
   surfaces: () => { const seen = new Set<THREE.Material>(); built.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.normalMap) seen.add(m); }); return seen.size; },
   /** Folding of the panel's cards and sections on or off (kept in localStorage). */
   fold: (on: boolean) => { if (on && localStorage.getItem('building.fold') === 'off') openCards.clear(); if (on) localStorage.removeItem('building.fold'); else localStorage.setItem('building.fold', 'off'); renderInspect(); },

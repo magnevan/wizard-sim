@@ -29,6 +29,10 @@ export type Roof = {
   cap?: number;
   /** finials this many metres tall on the roof's peaks and gable ends; none when absent or 0 */
   finial?: number;
+  /** a raking cornice this many metres deep under the roof's edge up each gable; none when absent or 0 */
+  rake?: number;
+  /** a round emblem this many metres across in the middle of each gable; none when absent or 0 */
+  emblem?: number;
   dormers?: Dormers[];
 };
 /**

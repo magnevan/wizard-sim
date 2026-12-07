@@ -610,8 +610,17 @@ function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, doo
   }
 }
 
+/** Makers for classes of piece drawn by code outside this module (the map editor's buildings), by the class in an instance's `p`. */
+const MAKERS: Record<string, (it: Inst) => THREE.Group | null> = {};
+export function setPieceMaker(cls: string, make: (it: Inst) => THREE.Group | null) { MAKERS[cls] = make; }
 function piece(it: Inst): THREE.Group | null {
   const [cls, kind, shape] = it.p.split('.');
+  if (MAKERS[cls]) {
+    // stood like a set piece: on its floor, local +z its front
+    const g = MAKERS[cls](it);
+    if (g) { g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot)); }
+    return g;
+  }
   if (isDecal(it.p)) return null;   // a decal draws as a picture on the ground (setDecal), not as a piece
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);

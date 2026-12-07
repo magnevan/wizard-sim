@@ -15,7 +15,7 @@ export type Shift = { axis: 'x' | 'y'; at: number; n: number };
 export class OpError extends Error {}
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph' };
+const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', building: 'b' };
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const slug = (s: string) => s.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
 const num = (v: unknown, what: string): number => {
@@ -127,6 +127,11 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
             pt(obj.at, 'at'); obj.front ??= 'S';
             if (typeof obj.piece !== 'string' || !obj.piece.startsWith('setpiece.')) throw new OpError('a set piece needs piece: "setpiece.<name>" (see tools/kit/kit.json)');
             obj.name ??= obj.piece.slice('setpiece.'.length);
+          }
+          if (kind === 'building') {   // a building made in building mode (tools/kit/buildings/<name>.building.json), stood here by name: the editor draws it from that file
+            pt(obj.at, 'at'); obj.front ??= 'S';
+            if (typeof obj.building !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(obj.building)) throw new OpError('a building needs building: "<name>" (a file in tools/kit/buildings)');
+            obj.name ??= obj.building;
           }
           if (kind === 'pipe') {   // a conduit pipe along a route (compile.py, kit-pipe.ts): pts [[x, y] or [x, y, z m], ...], h? (m above the floor), r? (u)
             const ps = obj.pts as unknown[];

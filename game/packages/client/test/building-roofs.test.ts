@@ -46,6 +46,26 @@ describe('roof extras', () => {
     const all = parts.flatMap((p) => p.faces).flatMap((f) => [...f.pts.flat(), ...f.out]);
     expect(all.every(Number.isFinite)).toBe(true);
   });
+  it('a raking cornice runs up each gable under the roof, and an emblem sits in a gable that can hold it', () => {
+    const v = box('a'); v.roof.rake = 0.3; v.roof.emblem = 1;
+    const parts = roofParts(v, doc(v)), rake = parts.find((p) => p.key === 'r:rake')!, emb = parts.find((p) => p.key === 'r:emblem')!;
+    // two gables of two slopes, two steps of five faces on each
+    expect(rake.faces).toHaveLength(40);
+    const zs = rake.faces.flatMap((f) => f.pts).map((q) => q[2]);
+    // under the slab at the peak (11 less its 0.2), and it stands out of the end walls
+    expect(Math.max(...zs)).toBeCloseTo(10.8);
+    expect(Math.min(...rake.faces.flatMap((f) => f.pts).map((q) => q[0]))).toBeCloseTo(-0.18);
+    // a rim and a boss on each gable, on its centre line
+    expect(emb.faces).toHaveLength(84);
+    expect(emb.faces.flatMap((f) => f.pts).every((q) => Math.abs(q[1] - 3) <= 0.5 + 1e-9 && q[2] > 8 && q[2] < 11)).toBe(true);
+    expect(parts.flatMap((p) => p.faces).flatMap((f) => [...f.pts.flat(), ...f.out]).every(Number.isFinite)).toBe(true);
+    // too big for the gable: left out
+    v.roof.emblem = 3;
+    expect(roofParts(v, doc(v)).find((p) => p.key === 'r:emblem')!.faces).toHaveLength(0);
+    // a hip roof has no gables
+    v.roof.kind = 'hip';
+    expect(roofParts(v, doc(v)).flatMap((p) => p.faces)).toHaveLength(0);
+  });
   it('dormers stand on the slope and their roofs run back onto it', () => {
     const v = box('a'); v.roof.dormers = [{ ...newDormers(v), count: 2, width: 1.4, height: 1.2, back: 0.5, pitch: 45, walls: [0] }];
     const d = doc(v), parts = roofParts(v, d), walls = parts.find((p) => p.key === 'd:d1' && !p.roof)!, roof = parts.find((p) => p.key === 'd:d1' && p.roof)!;

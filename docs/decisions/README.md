@@ -66,6 +66,7 @@ Nothing proposed.
 
 - 2026-12-07 · [A porch on columns is one volume with an option, and an open volume does not block what is behind it](code/2026-12-07-building-columns.md)
 - 2026-12-07 · [Openings are cut in the wall's own plane: the wall becomes convex pieces round each hole](code/2026-12-07-building-openings.md)
+- 2026-12-07 · [Buildings stand in scenes by reference and are drawn in the editor from their files, past the compiler](code/2026-12-07-building-placement.md)
 - 2026-12-07 · [Roof extras follow the roof's own faces: capping and finials from shared edges, dormers checked against the surface](code/2026-12-07-building-roof-extras.md)
 - 2026-12-06 · [Stonework is a profile swept along a path, with piers as jogs in that path](code/2026-12-06-building-stonework.md)
 - 2026-12-06 · [A building is overlapping convex volumes, with the roof as the lowest of its eave planes](code/2026-12-06-building-volumes.md)

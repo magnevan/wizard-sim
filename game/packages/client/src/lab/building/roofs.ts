@@ -2,7 +2,7 @@
  * What stands on a roof: capping along its ridges and hips, finials on its peaks, and gable dormers on its slopes.
  * All of it follows the roof as model.ts builds it, so it moves when the volume, its pitch or its cornice does.
  */
-import { edgeKinds, leans, roofAt, shell, wound, type Building, type Dormers, type Face, type Pt, type V3, type Volume } from './model';
+import { edgeKinds, leans, roofAt, shell, solidFrom, wound, type Building, type Dormers, type Face, type Pt, type V3, type Volume } from './model';
 import { roofLift } from './trim';
 
 /** A line where two of a roof's planes meet: level along a ridge, climbing along a hip. */
@@ -137,11 +137,61 @@ function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roo
   return { walls, roof };
 }
 
-/** One volume's roof extras, a part each: 'r:cap', 'r:finial', and 'd:<id>' per dormer set (its walls, then its roofing marked `roof`). */
+/** The gable walls of a volume: each one's sloped top lines (a → b, at the roof's upper surface), the way it faces, and its peak when it has one. */
+function gables(v: Volume, doc: Building): { lines: [V3, V3][]; out: V3; peak: V3 | null; foot: number }[] {
+  const lift = roofLift(v, doc), cell = doc.cell, out: { lines: [V3, V3][]; out: V3; peak: V3 | null; foot: number }[] = [];
+  const others = doc.volumes.filter((o) => o !== v && o.poly.length >= 3).map((o) => ({ o, poly: o.poly.map((q): Pt => [q[0] * cell, q[1] * cell]) }));
+  for (const f of shell(v, cell, doc.volumes, lift).walls) {
+    const top = f.pts.slice(2), lines: [V3, V3][] = [];
+    for (let k = 0; k + 1 < top.length; k++) if (Math.abs(top[k][2] - top[k + 1][2]) > 0.05) lines.push([top[k], top[k + 1]]);
+    if (!lines.length) continue;
+    // none on a wall that stands inside another volume
+    const mid: Pt = [(f.pts[0][0] + f.pts[1][0]) / 2 + f.out[0] * 0.05, (f.pts[0][1] + f.pts[1][1]) / 2 + f.out[1] * 0.05], zm = Math.max(...top.map((p) => p[2]));
+    if (others.some(({ o, poly }) => solidFrom(o) < zm && o.top > v.top && within(poly, mid))) continue;
+    const hi = top.reduce((a, b) => (b[2] > a[2] ? b : a)), peak = top.length >= 3 && hi !== top[0] && hi !== top[top.length - 1] ? hi : null;
+    out.push({ lines, out: f.out, peak, foot: Math.min(...top.map((p) => p[2])) });
+  }
+  return out;
+}
+/** A raking cornice `h` deep under the roof slab along one sloped line of a gable: two steps, the upper standing further out. */
+function rake([a, b]: [V3, V3], n: V3, under: number, h: number): Face[] {
+  const faces: Face[] = [], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: V3 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, 0];
+  const at = (p: V3, pr: number, dz: number): V3 => [p[0] + n[0] * pr, p[1] + n[1] * pr, p[2] + dz];
+  for (const [zt, zb, pr] of [[under, under - h * 0.45, h * 0.6], [under - h * 0.45, under - h, h * 0.3]] as const) {
+    faces.push({ pts: [at(a, pr, zb), at(b, pr, zb), at(b, pr, zt), at(a, pr, zt)], out: n }, { pts: [at(a, 0, zb), at(b, 0, zb), at(b, pr, zb), at(a, pr, zb)], out: [0, 0, -1] },
+      { pts: [at(a, 0, zt), at(b, 0, zt), at(b, pr, zt), at(a, pr, zt)], out: [0, 0, 1] },
+      { pts: [at(a, 0, zb), at(a, pr, zb), at(a, pr, zt), at(a, 0, zt)], out: [-d[0], -d[1], 0] }, { pts: [at(b, 0, zb), at(b, pr, zb), at(b, pr, zt), at(b, 0, zt)], out: d });
+  }
+  return faces;
+}
+/** A round emblem on a wall: a rim and a boss standing out of it, `w` across, centred on c. */
+function emblem(c: V3, n: V3, w: number): Face[] {
+  const faces: Face[] = [], u: V3 = [-n[1], n[0], 0], N = 20;
+  const disc = (r: number, pr: number, from: number) => {
+    const at = (k: number, p: number): V3 => { const t = (2 * Math.PI * k) / N, x = r * Math.cos(t); return [c[0] + u[0] * x + n[0] * p, c[1] + u[1] * x + n[1] * p, c[2] + r * Math.sin(t)]; };
+    faces.push({ pts: Array.from({ length: N }, (_, k) => at(k, pr)), out: n });
+    for (let k = 0; k < N; k++) { const t = (2 * Math.PI * (k + 0.5)) / N; faces.push({ pts: [at(k, from), at(k + 1, from), at(k + 1, pr), at(k, pr)], out: [u[0] * Math.cos(t), u[1] * Math.cos(t), Math.sin(t)] }); }
+  };
+  disc(w / 2, 0.05, 0); disc(w * 0.36, 0.11, 0.05);
+  return faces;
+}
+
+/** One volume's roof extras, a part each: 'r:cap', 'r:rake', 'r:emblem', 'r:finial', and 'd:<id>' per dormer set (its walls, then its roofing marked `roof`). */
 export function roofParts(v: Volume, doc: Building): { key: string; faces: Face[]; roof?: boolean }[] {
   const r = v.roof, parts: { key: string; faces: Face[]; roof?: boolean }[] = [];
   if (r.kind === 'flat') return parts;
   if (r.cap) parts.push({ key: 'r:cap', faces: roofLines(v, doc).flatMap((l) => capping(l, r.cap!)), roof: true });
+  if (r.rake || r.emblem) {
+    const gs = gables(v, doc), under = 0.02 - r.thick;
+    if (r.rake) parts.push({ key: 'r:rake', faces: gs.flatMap((g) => g.lines.flatMap((l) => rake(l, g.out, under, r.rake!))) });
+    // an emblem sits a third of the way up its gable, and only where the gable is wide enough there to hold it
+    if (r.emblem) parts.push({ key: 'r:emblem', faces: gs.flatMap((g) => {
+      if (!g.peak) return [];
+      const rise = g.peak[2] - g.foot, c: V3 = [g.peak[0], g.peak[1], g.foot + rise * 0.36], run = Math.max(...g.lines.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])));
+      const room = Math.min(c[2] - g.foot, (run * (g.peak[2] - c[2])) / Math.hypot(run, rise) - (r.rake ?? 0)) - 0.05;
+      return room >= r.emblem! / 2 ? emblem(c, g.out, r.emblem!) : [];
+    }) });
+  }
   if (r.finial) parts.push({ key: 'r:finial', faces: peaks(v, doc).flatMap(({ p, ax }) => finial(p, r.finial!, ax)) });
   for (const d of r.dormers ?? []) {
     if (d.hidden) continue;

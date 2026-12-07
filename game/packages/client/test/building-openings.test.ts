@@ -87,6 +87,36 @@ describe('building openings', () => {
     v.openings[0].count = 2;
     expect(on()).toHaveLength(4);
   });
+  it('a course that tops out at a window\'s foot is its sill: the window adds none of its own', () => {
+    const v = box('a'); v.openings = [{ ...newOpenings(v, 'window'), count: 1, walls: [0], sill: 1.2, hood: true, tracery: false, room: false }];
+    // the window's own sill stands 10 cm out of the wall, just under its foot
+    const own = () => cut(v).parts.find((p) => p.mat === 'wall')!.faces.filter((f) => f.pts.every((p) => Math.abs(p[1] + 0.1) < 1e-9)).length;
+    expect(own()).toBe(1);
+    const c = newCourse(v, 'sill'), h = Math.max(...trimParts({ ...v, courses: [{ ...c, at: 0 }] }, doc(v)).flatMap((p) => p.faces).flatMap((f) => f.pts).map((q) => q[2]));
+    v.courses = [{ ...c, from: 'base', at: 1.2 - h }];
+    expect(own()).toBe(0);
+    // a course elsewhere on the wall leaves it alone
+    v.courses[0].at = 3;
+    expect(own()).toBe(1);
+  });
+  it('tracery gives each light its own arch; a lit room stands behind the pane', () => {
+    const v = box('a'); v.openings = [{ ...newOpenings(v, 'window'), count: 1, walls: [0], mullions: 1, tracery: false, room: false }];
+    const o = v.openings[0], frame = () => cut(v).parts.find((p) => p.mat === 'frame')!.faces, top = (fs: Face[]) => Math.max(...fs.flatMap((f) => f.pts).map((p) => p[2]));
+    const plain = frame().length;
+    o.tracery = true;
+    expect(frame().length).toBeGreaterThan(plain + 30);
+    // nothing of it leaves the opening
+    expect(top(frame())).toBeLessThanOrEqual(o.sill + o.height + 0.03);
+    expect(frame().flatMap((f) => f.pts).every((p) => p[0] > 5 - o.width / 2 - 0.03 && p[0] < 5 + o.width / 2 + 0.03)).toBe(true);
+    // without a mullion, or under a flat head, there is none
+    o.mullions = 0; const bare = frame().length; o.tracery = false;
+    expect(frame().length).toBe(bare);
+    o.room = true;
+    const room = cut(v).parts.find((p) => p.mat === 'room')!;
+    expect(room.faces).toHaveLength(1);
+    expect(room.faces[0].pts.every((p) => Math.abs(p[1] - (o.depth + 1.1)) < 1e-9)).toBe(true);
+    expect(cut(v).parts.some((p) => p.mat === 'shelf')).toBe(true);
+  });
   it('a door stands on the floor and has a leaf, no sill; rows repeat windows up the wall', () => {
     const v = box('a'); v.openings = [{ ...newOpenings(v, 'door'), walls: [0] }];
     const r = cut(v), leaf = r.parts.find((p) => p.mat === 'door')!;

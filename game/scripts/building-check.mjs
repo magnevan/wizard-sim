@@ -172,6 +172,14 @@ try {
   ok(JSON.stringify((await volume('v2')).steps?.walls) === '[0]', 'a Down from button puts stairs on that wall');
   await page.click('[data-swall="0"]'); await settle();
   ok(!(await volume('v2')).steps, 'and a second click takes them away');
+  if (await page.$('#v-dormer')) {
+    await page.click('#v-dormer'); await settle();
+    ok((await volume('v2')).roof.dormers?.length === 1, 'Add dormers puts a set of dormers on the roof');
+    await page.click('.dormer [data-act="del"]'); await settle();
+    ok(!(await volume('v2')).roof.dormers?.length, 'and its ✕ removes it');
+    await page.$eval('[data-k="roof.cap"]', (i) => { i.value = '0.2'; i.dispatchEvent(new Event('change')); }); await settle();
+    ok((await volume('v2')).roof.cap === 0.2, 'Ridge capping takes a width');
+  }
   if (await page.$('#v-sit')) {
     await page.click('#v-sit'); await settle();
     ok((await volume('v2')).roof.sit === false, 'unticking Sits on the cornice keeps the roof at the wall top');

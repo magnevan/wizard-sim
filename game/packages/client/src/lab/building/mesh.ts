@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { shell, type Building, type Face, type Volume } from './model';
+import { roofParts } from './roofs';
 import { roofLift, trimParts } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
@@ -49,7 +50,8 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
 export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group();
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
-  const parts: [Face[], THREE.Material, string?][] = [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, mats.wall, p.key])];
+  const parts: [Face[], THREE.Material, string?][] = [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, mats.wall, p.key]),
+    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, p.roof ? mats.roof : mats.wall, p.key])];
   for (const [faces, mat, stone] of parts) {
     if (!faces.length) continue;
     const m = new THREE.Mesh(geometry(faces), mat);

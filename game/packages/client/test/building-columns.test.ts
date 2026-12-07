@@ -53,8 +53,9 @@ describe('building columns', () => {
     v.piers = []; v.openings = [{ ...newOpenings(v, 'window'), count: 1, walls: [0], sill: 3, tracery: false, room: false }];
     const stone = () => cutOpenings(v, doc(v), shell(v, 1).walls).parts.find((p) => p.mat === 'wall')!.faces.length, before = stone();
     v.openings[0].panel = 1;
-    // four bars of five faces each
-    expect(stone()).toBe(before + 20);
+    // the apron (four slabs and four edges), the band at its foot (five faces) and the four sides of the reveal; and the painted panel itself
+    expect(cutOpenings(v, doc(v), shell(v, 1).walls).parts.find((p) => p.mat === 'plaque')!.faces[0].uv).toHaveLength(4);
+    expect(stone()).toBe(before + 17);
     // no room for one under a window near the ground
     v.openings[0].sill = 1;
     expect(stone()).toBe(before);

@@ -1,7 +1,7 @@
 # Procedural buildings in the map editor
 
-Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor; reuse added 2026-12-06 (a shared moulding library, stonework styles) and the panel redone with icons and sections; roofs lean on taller neighbours, courses repeat and choose walls, piers by count and stop under the roof, handles for courses and piers 2026-12-06; hover and click picking of courses and piers, buttress stages and corner options 2026-12-07; stairs for a landing, brackets (courses in blocks) and a roof that sits on the cornice, ridge capping, finials and dormers 2026-12-07; pinnacles on piers 2026-12-07; copy and paste of features 2026-12-07; windows and doors first pass 2026-12-07; courses stop against openings, openings leave out piers and can be spread in each bay 2026-12-07; tracery, a lit room behind the glass and a course as a window's sill 2026-12-07; a porch on columns, window panels and pilaster strips 2026-12-07 · Last touched: 2026-12-07
-Record: [design decision](../decisions/design/2026-12-06-procedural-buildings.md) · [code decision](../decisions/code/2026-12-06-building-volumes.md) · [stonework](../decisions/code/2026-12-06-building-stonework.md) · [roof extras](../decisions/code/2026-12-07-building-roof-extras.md) · [openings](../decisions/code/2026-12-07-building-openings.md) · [columns](../decisions/code/2026-12-07-building-columns.md) · [the editor's README](../../tools/map-editor/README.md#buildings) · the target: `tools/kit/buildings/library.concept.jpg` · part of [the map editor](map-editor.md)
+Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor; reuse added 2026-12-06 (a shared moulding library, stonework styles) and the panel redone with icons and sections; roofs lean on taller neighbours, courses repeat and choose walls, piers by count and stop under the roof, handles for courses and piers 2026-12-06; hover and click picking of courses and piers, buttress stages and corner options 2026-12-07; stairs for a landing, brackets (courses in blocks) and a roof that sits on the cornice, ridge capping, finials and dormers 2026-12-07; pinnacles on piers 2026-12-07; copy and paste of features 2026-12-07; windows and doors first pass 2026-12-07; courses stop against openings, openings leave out piers and can be spread in each bay 2026-12-07; tracery, a lit room behind the glass and a course as a window's sill 2026-12-07; a porch on columns, window panels and pilaster strips 2026-12-07; a raking cornice and a gable emblem, and buildings placed in scenes by name 2026-12-07 · Last touched: 2026-12-07
+Record: [design decision](../decisions/design/2026-12-06-procedural-buildings.md) · [code decision](../decisions/code/2026-12-06-building-volumes.md) · [stonework](../decisions/code/2026-12-06-building-stonework.md) · [roof extras](../decisions/code/2026-12-07-building-roof-extras.md) · [openings](../decisions/code/2026-12-07-building-openings.md) · [columns](../decisions/code/2026-12-07-building-columns.md) · [placement](../decisions/code/2026-12-07-building-placement.md) · [the editor's README](../../tools/map-editor/README.md#buildings) · the target: `tools/kit/buildings/library.concept.jpg` · part of [the map editor](map-editor.md)
 
 ## Where it stands
 
@@ -22,7 +22,7 @@ Built: the building mode (`editor.html?building=library`). Volumes with a base, 
    - windows: recessed, drip moulding with a keystone, tracery, see-through with a lit room set back;
    - doors, then the pediment and columns (built 2026-12-07);
    - wall extras (sigils, lights) last.
-4. **Prefabs.** Buildings placed in scenes by reference, with named style slots so materials and mouldings swap for the whole building.
+4. **Prefabs.** Started 2026-12-07: buildings are placed in scenes by reference ([record](../decisions/code/2026-12-07-building-placement.md)); no collision or compile checks yet. Named style slots, so materials and mouldings swap for the whole building, are still open.
 
 Three shared mechanisms are planned: profiles swept along paths (plinth, courses, cornice, hood mouldings, door surrounds, raking cornice); pilasters and buttresses as jogs in that path, with a per-course rule (wrap, stop against, pass behind); and openings as assemblies. Sculpted ornaments (capitals, finials, the gold book, modillions) are made models placed at procedural anchors.
 
@@ -34,7 +34,6 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [x] Openings: windows and doors as assemblies (2026-12-07, first pass).
 - [ ] More tracery patterns (quatrefoils and others).
 - [x] A porch on columns with a pediment (2026-12-07).
-- [ ] A raking cornice and an emblem for the pediment.
 - [x] Panels under the bay windows (2026-12-07).
 - [x] Stairs for the landing (2026-12-07).
 - [ ] Bevels on wall and pier edges.
@@ -43,7 +42,8 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [x] Pinnacles on piers (2026-12-07).
 - [ ] Cresting and chimney stacks.
 - [ ] Dragging piers sideways.
-- [ ] Named style slots.
+- [ ] Placed buildings: footprint and walls into compile.py and room.py (collision, walkability, checks).
+- [ ] Named style slots per placement.
 - [ ] Styles shared across buildings, if wanted (they are per building now).
 
 The Meshy credits expiring 2026-12-16 are the user's to handle.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { courseRows, newCourse, newPiers, setLibrary, trim } from '../src/lab/building/trim';
+import { courseRows, newCourse, newPiers, pierTiers, setLibrary, trim, trimParts } from '../src/lab/building/trim';
 
 const box = (id: string, x0: number, x1: number): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });
 const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
@@ -97,8 +97,8 @@ describe('building stonework', () => {
   it('a buttress on the diagonal stands on the corner, along the line that halves it', () => {
     const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'corners', corner: 'diagonal', depth: 1, width: 0.8 }];
     const p = pts(v, doc(v));
-    // four corners, two stages, five faces each
-    expect(trim(v, doc(v))).toHaveLength(4 * 2 * 5);
+    // four corners, three stages, five faces each
+    expect(trim(v, doc(v))).toHaveLength(4 * 3 * 5);
     // the one at (0, 0) reaches 1 m out along the diagonal, as far west as north
     const far = Math.SQRT1_2 * (1 + 0.4);
     expect(Math.min(...p.map((q) => q[0]))).toBeCloseTo(-far);
@@ -114,8 +114,29 @@ describe('building stonework', () => {
     expect(zs[2][0]).toBeLessThan(zs[1][1]);
     expect(trim(v, doc(v)).some((f) => f.out[2] === -1 && f.pts.every((q) => Math.abs(q[2] - 1) < 1e-9))).toBe(true);
   });
+  it('a buttress\'s sections can be set one by one, the last running to the top', () => {
+    const v = box('a', 0, 10), b = { ...newPiers(v, 'buttress'), place: 'spaced' as const, spacing: 5, depth: 1, to: 0, tiers: [{ top: 2, depth: 1 }, { top: 5, depth: 0.6 }, { top: 0, depth: 0.2 }] };
+    expect(pierTiers(b, 8).map((t) => t.top)).toEqual([2, 5, 8]);
+    v.piers = [b]; v.roof = { ...defaultRoof(), eave: 0 };
+    const p = pts(v, doc(v)).filter((q) => q[1] < -0.01);
+    expect(Math.min(...p.filter((q) => q[2] > 5.5).map((q) => q[1]))).toBeCloseTo(-0.2);
+    expect(Math.max(...pts(v, doc(v)).map((q) => q[2]))).toBeCloseTo(8);
+    // without its own sections, three of them from the taper
+    expect(pierTiers({ ...b, tiers: undefined, steps: 3, taper: 0.3 }, 9).map((t) => t.depth)).toEqual([1, 0.65, 0.3]);
+  });
+  it('a wrapping course goes round a buttress on the diagonal', () => {
+    const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'corners', corner: 'diagonal', depth: 1, width: 0.8, steps: 1 }];
+    v.courses = [{ ...newCourse(v, 'band'), at: 1, wrap: true }];
+    const d = doc(v), course = () => trimParts(v, d).find((o) => o.key.startsWith('c:'))!.faces.flatMap((f) => f.pts);
+    // the buttress's face corners are 0.99 m west of the wall; the course stands out past them
+    expect(Math.min(...course().map((q) => q[0]))).toBeLessThan(-1.02);
+    expect(Math.min(...course().map((q) => q[0]))).toBeGreaterThan(-1.2);
+    expect(trimParts(v, d).find((o) => o.key.startsWith('c:'))!.faces.some((f) => f.concave)).toBe(false);
+    v.courses[0].wrap = false;
+    expect(Math.min(...course().map((q) => q[0]))).toBeCloseTo(-0.09);
+  });
   it('a buttress steps back part way up', () => {
-    const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0 }];
+    const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0, steps: 2, taper: 0.55 }];
     const p = pts(v, doc(v)).filter((q) => q[1] < -0.01);
     expect(Math.min(...p.filter((q) => q[2] < 3).map((q) => q[1]))).toBeCloseTo(-1);
     expect(Math.min(...p.filter((q) => q[2] > 6).map((q) => q[1]))).toBeCloseTo(-0.55);

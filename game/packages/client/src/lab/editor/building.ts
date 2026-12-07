@@ -14,7 +14,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
-import { courseRows, library, newCourse, newPiers, pierTop, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
+import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -740,6 +740,13 @@ function wallChips(x: { walls?: number[] }, v: Volume): string {
   const names = w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
   return `<div class="walls" title="The walls it is on, by the way each faces (north is up in the Top view). Point at one to see it."><span>Walls</span><button data-wall="all" class="${x.walls ? '' : 'on'}">All</button>${names.map((n, i) => `<button data-wall="${i}" class="${x.walls?.includes(i) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 }
+/** A buttress's sections, one row each: where it ends (metres above the buttress's foot; the last runs to the top) and how far it stands out. */
+function tiersHTML(p: Piers, v: Volume): string {
+  const ts = pierTiers(p, pierTop(p, v) - v.base - p.from);
+  return `<div class="fields tiers">${ts.map((t, k) => `${k < ts.length - 1
+    ? fld(`Section ${k + 1} ends at`, `<input type="number" data-tier="${k}" data-tf="top" value="${+t.top.toFixed(2)}" step="0.1">`, 'm', 'Metres above the buttress\'s foot')
+    : fld(`Section ${k + 1} ends at`, '<input value="the top" disabled>', '', 'The last section runs to where the buttress stops')}${fld('stands out', `<input type="number" data-tier="${k}" data-tf="depth" value="${+t.depth.toFixed(2)}" step="0.02">`, 'm', 'How far this section stands out from the wall')}`).join('')}</div>`;
+}
 const eye = (x: { hidden?: boolean }) => `<button class="btn icon quiet eye ${x.hidden ? 'off' : ''}" data-act="hide" title="${x.hidden ? 'Hidden: show it again' : 'Hide it (it stays in the list)'}">${x.hidden ? '◌' : '●'}</button>`;
 function stoneHTML(vs: Volume[]): string {
   const homes = stoneHomes(vs), home = homes.length === 1 ? homes[0] : null, styles = Object.keys(doc.styles ?? {});
@@ -769,7 +776,8 @@ function stoneHTML(vs: Volume[]): string {
         ${p.place === 'corners' ? '' : `${fld('Along a wall', `<select data-f="by">${opt('spacing', p.by ?? 'spacing', 'by spacing')}${opt('count', p.by ?? 'spacing', 'a set number')}</select>`)}${p.by === 'count' ? sn('How many', 'count', p.count ?? 1, 1, '', 'On each wall, evenly spread (1 is one in the middle)') : sn('Spacing', 'spacing', p.spacing, 0.1, 'm', 'About one every this many metres')}`}
         ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}<span></span>
         ${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}${fld('Measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'Below the wall top, or a fixed height above the base (one storey, say)')}
-        ${p.kind !== 'buttress' ? '' : `${sn('Stages', 'steps', p.steps ?? 2, 1, '', 'How many times it steps back on the way up (1 to 4)')}${sn('Top depth', 'taper', p.taper ?? 0.55, 0.05, '×', 'How far the top stage stands out, as a part of the bottom one')}${sn('Cap slope', 'slope', p.slope ?? Math.min(0.45, p.depth * 0.8), 0.05, 'm', 'How far each stage\'s sloped top drops to its face')}`}</div>
+        ${p.kind !== 'buttress' ? '' : `${sn('Stages', 'steps', p.tiers?.length ?? p.steps ?? 2, 1, '', 'How many sections it rises in, each standing out less (1 to 4). Changing it sets the sections out afresh')}${sn('Cap slope', 'slope', p.slope ?? Math.min(0.45, p.depth * 0.8), 0.05, 'm', 'How far each stage\'s sloped top drops to its face')}`}</div>
+      ${p.kind === 'buttress' && vs.length === 1 ? tiersHTML(p, vs[0]) : ''}
       ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}
     <div class="cap2">Add a course</div>
     <div class="tiles four">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>
@@ -821,6 +829,18 @@ function wireStone(vs: Volume[]) {
           const wall = vs[0].top - vs[0].base; item.to = Math.max(0, +(wall - (item.to as number)).toFixed(2)); item.toFrom = i.value;
         }
         else item[f] = i.value;
+        // a new count of sections sets them out afresh
+        if (f === 'steps') delete item.tiers;
+        commit();
+      };
+    });
+    row.querySelectorAll<HTMLInputElement>('[data-tier]').forEach((i) => {
+      i.onchange = () => {
+        const x = Number(i.value); if (!Number.isFinite(x)) return;
+        // the sections as they stand become the buttress's own, with this one number changed
+        const p = item as unknown as Piers, ts = pierTiers(p, pierTop(p, vs[0]) - vs[0].base - p.from), k = Number(i.dataset.tier);
+        ts[k] = { ...ts[k], [i.dataset.tf as 'top' | 'depth']: Math.max(0.02, x) };
+        p.tiers = ts; if (k === 0 && i.dataset.tf === 'depth') p.depth = ts[0].depth;
         commit();
       };
     });

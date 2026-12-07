@@ -3,7 +3,9 @@
   python tools/kit/relief.py [<name> ...]          (no names: every texture in RELIEF below)
   python tools/kit/relief.py --height <height picture> <out name> [strength]
       a trial set from a height map made elsewhere (a Codex painting): writes relief/<out name>-height.png (grey,
-      stretched to the full range) and -normal.png from it, to compare with the derived maps
+      stretched to the full range) and -normal.png from it, to compare with the derived maps. A painted ornament's
+      relief is made this way too, named decor-<picture>: the building's picture materials wear
+      relief/decor-<picture>-normal.png when it is there
   python tools/kit/relief.py --derived <name> <out name>
       the maps derived from <name>'s paint, written under another name (to compare with a painted height)
 
@@ -78,8 +80,9 @@ def relief(img, joint=1.0, width=5, grain=0.2, strength=4.0):
 
 
 def from_height(src, name, strength=5.0, size=1024):
-    """Height and normal maps from a painted height picture: grey, stretched to the full range, its normals as relief() makes them."""
-    h = np.asarray(Image.open(src).convert('L').resize((size, size), Image.LANCZOS), dtype=np.float64) / 255
+    """Height and normal maps from a painted height picture: grey, stretched to the full range, its normals as relief() makes them. `size` wide, in the picture's own proportions."""
+    im = Image.open(src).convert('L')
+    h = np.asarray(im.resize((size, max(1, round(size * im.size[1] / im.size[0]))), Image.LANCZOS), dtype=np.float64) / 255
     lo, hi = np.percentile(h, 0.5), np.percentile(h, 99.5)
     h = np.clip((h - lo) / ((hi - lo) or 1.0), 0, 1)
     s = blur(h, 0.8)

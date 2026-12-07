@@ -13,8 +13,6 @@ export type BuildingMats = Parameters<typeof volumeGroup>[2];
 export const buildingMats = (): BuildingMats => ({
   wall: surface('limestone', { color: 0xf4d8a8 }), trim: surface('dressed-stone', { color: 0xfbe6bc }), roof: surface('slate', { color: 0xcfd0e6, roughness: 0.7 }), frame: gilt(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
   glass: glazing(),
-  room: new THREE.MeshStandardMaterial({ color: 0x6a4a22, roughness: 0.9, emissive: 0xffb860, emissiveIntensity: 0.95 }),
-  shelf: new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: 0.9, emissive: 0x8a4a14, emissiveIntensity: 0.35 }),
 });
 
 /** The building's footprint in metres: the box round every volume's outline. */

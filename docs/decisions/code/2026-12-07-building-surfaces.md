@@ -19,7 +19,19 @@ topic: 3D view
 
 **Ground.** In the coloured, textured view the ground is paved with the kit's `plaza` tile at half size; plain otherwise.
 
-**Evening light.** Building mode has a Show toggle, Evening (key U, `localStorage` `building.light`, URL `&light=day|sunset`): a low warm sun from the front right, a lilac sky fill and a warmer ground (retuned 2026-12-07 after a fresh-eyes comparison with the concept: more amber sun, a warmer and lighter fill), the light the concept pictures are painted in. It is on by default in the coloured view; Clay always uses plain daylight. It is building mode only; scenes and the game keep their own light.
+**Evening light.** Building mode has a Show toggle, Evening (key U, `localStorage` `building.light`, URL `&light=day|sunset`): a pale gold sun about 55 degrees up, from the front right and oblique to the walls, a bluer sky fill at about half its former strength, a lower environment light and a warm ground (`LIGHTS` in `editor/building.ts`), the light the concept pictures are painted in. It is on by default in the coloured view; Clay always uses plain daylight. It is building mode only: scenes and the game keep their own light, and the evening light and shadow settings are building mode's own.
+
+**Shadows.** The sun's shadow box, depth range and bias are fitted to the building on each rebuild (`fitShadow`), and the blur radius is tight (0.35). `__building.sun` is the light, for looking at these settings. Hoods and sills stand 0.11 m out of the wall (`PROUD` in `openings.ts`, was 0.07) so they cast a shadow that shows.
+
+**Tone patches, low blocks.** A surface gets broad patches of tone: the paint read blurred at two far larger scales (`mottle`). A flat block 0.75 m tall or less (a landing, a step) wears dressed stone on its walls too. `test/building-mesh.test.ts` checks wall texture coordinates in metres and that low blocks are dressed.
+
+**Glazing.** Window panes are their own material, `glazing()`; see [the glazing record](2026-12-07-building-glazing.md).
+
+**Finding: fill against shadow.** With a strong sky fill every shadow lifts to near the lit tone and the form goes flat. The evening fill is halved and bluer, the environment light lower, so the shadows carry the form.
+
+**Finding: blur against thin shadows.** Three's default soft-shadow blur washed out any shadow thinner than about 10 cm, so sills and courses cast nothing visible. A tight blur and a shadow box fitted to the building bring them back.
+
+**Finding: glass needs a recognisable thing bent, and a mirror.** A first glass that bent a blotch pattern read as a noise texture. Glass reads when something recognisable (shelves, lamps) is bent and the surface mirrors the sky.
 
 **Finding: pale paint, warm light.** The concept's golden stone is mostly light, not paint. A stone tile painted warm and then lit warm goes orange (the first `ashlar` did). So the `limestone` tile is painted pale and neutral, as in daylight, and the evening light does the warming.
 
@@ -31,6 +43,6 @@ topic: 3D view
 - Displacement: needs dense geometry.
 - A bump map only: no depth at glancing views.
 
-**Consequences.** A per-pixel march, kept to 6 steps and skipped at distance; software rendering is about twice as slow with textures on. One fixed set of surfaces for every building for now. Known limits: step risers wear the wall stone; glass and the lit room are plain colours. A fresh-eyes check rated the match to the concept about halfway; the gaps left are per-block tone variation, window interiors (darker amber with glow spots), thinner gold lines and contact shade at the bases. Parallax has no self-shadowing and flattens at silhouettes. These textures are editor-only: the game build ships only the textures named in `view3d/kit-art-for.ts`.
+**Consequences.** A per-pixel march, kept to 6 steps and skipped at distance; software rendering is about twice as slow with textures on. One fixed set of surfaces for every building for now. Known limits: step risers wear the wall stone; the interior behind the glass is always a library, the same in every window; per-block tone variation is only broad patches; the evening light and shadow settings are building mode's own; buildings are editor-only. A fresh-eyes check rated the match to the concept about halfway; the gaps left are thinner gold lines and contact shade at the bases. Parallax has no self-shadowing and flattens at silhouettes. These textures are editor-only: the game build ships only the textures named in `view3d/kit-art-for.ts`.
 
 **Record.** [The thread](../../threads/building-kit.md).

@@ -22,9 +22,10 @@ export type Course = { id: string; name: string; profile: string; at: number; fr
  * wound footprint); all when absent. `corner`: how they stand at a corner: wrapped round it (the default), one square
  * to each wall, or a single one on the diagonal. A buttress rises in `steps` stages (2 unless given), each standing out
  * less, down to `taper` of its depth at the top (0.55), each capped by a slope `slope` metres high. `tiers`, when
- * present, gives each stage's height and depth outright in place of `steps` and `taper`.
+ * present, gives each stage's height and depth outright in place of `steps` and `taper`. The top stage ends flat
+ * unless `topSlope`.
  */
-export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number; tiers?: Tier[] };
+export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number; topSlope?: boolean; tiers?: Tier[] };
 /** One stage of a buttress as the file keeps it: `top` metres above the buttress's foot where it ends (the last one runs to the buttress's top whatever it says), standing out `depth`. */
 export type Tier = { top: number; depth: number };
 const onWall = (x: { walls?: number[] }, i: number) => !x.walls || x.walls.includes(i);
@@ -112,7 +113,8 @@ function stages(p: Piers, v: Volume): Stage[] {
   const tiers = pierTiers(p, z1 - z0), n = tiers.length, out: Stage[] = [];
   const bound = (k: number) => (k === 0 ? z0 : k === n ? z1 : z0 + tiers[k - 1].top);
   for (let k = 0; k < n; k++) {
-    const depth = tiers[k].depth, slope = Math.min(p.slope ?? Math.min(0.45, depth * 0.8), (bound(k + 1) - bound(k)) * 0.8);
+    // the top section ends flat (it meets the eave, or carries a pinnacle) unless told to slope
+    const depth = tiers[k].depth, slope = k === n - 1 && !p.topSlope ? 0 : Math.min(p.slope ?? Math.min(0.45, depth * 0.8), (bound(k + 1) - bound(k)) * 0.8);
     // it starts under the cap of the stage below, so nothing shows between them
     out.push({ za: k ? bound(k) - out[k - 1].slope - 0.02 : z0, lo: bound(k), zb: bound(k + 1), depth, slope });
   }

@@ -121,6 +121,11 @@ describe('building stonework', () => {
     const p = pts(v, doc(v)).filter((q) => q[1] < -0.01);
     expect(Math.min(...p.filter((q) => q[2] > 5.5).map((q) => q[1]))).toBeCloseTo(-0.2);
     expect(Math.max(...pts(v, doc(v)).map((q) => q[2]))).toBeCloseTo(8);
+    // the top section ends flat unless asked to slope: its face then stops short of its top
+    const faceTop = () => Math.max(...pts(v, doc(v)).filter((q) => q[1] < -0.19).map((q) => q[2]));
+    expect(faceTop()).toBeCloseTo(8);
+    v.piers[0].topSlope = true;
+    expect(faceTop()).toBeLessThan(7.9);
     // without its own sections, three of them from the taper
     expect(pierTiers({ ...b, tiers: undefined, steps: 3, taper: 0.3 }, 9).map((t) => t.depth)).toEqual([1, 0.65, 0.3]);
   });

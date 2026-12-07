@@ -39,12 +39,18 @@ function tex(file: string, tile: number, colour: boolean): THREE.Texture | null 
  * glows a little of its own colour, and its painted highlights stay bright in shade. It fills a face that carries its
  * own texture coordinates, and mirrors past its edges, so a field of another shape gets more of the plain margin.
  */
-export function plaque(name = 'plaque-book'): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.42, metalness: 0.3, envMapIntensity: 3 });
-  const t = tex(`decor/${name}`, 1, true);
+export const plaque = (name = 'plaque-book') => picture(name);
+/**
+ * A material that wears one painted picture (textures/decor/<name>.png) on faces carrying their own texture
+ * coordinates. Gilt by default. 'mirror' continues the picture past its edges, 'band' repeats it sideways; 'cut' shows
+ * only its opaque part (a cut-out emblem). 'glow' is how much of its own colour it gives off, so it reads in shade.
+ */
+export function picture(name: string, o: { rough?: number; metal?: number; glow?: number; wrap?: 'mirror' | 'band'; cut?: boolean; plain?: number; tint?: number } = {}): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: o.plain ?? 0xc9a24a, roughness: o.rough ?? 0.42, metalness: o.metal ?? 0.3, envMapIntensity: 3 });
+  const t = tex('decor/' + name, 1, true);
   if (t) {
-    t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
-    void surfacesReady().then(() => { m.color.set(0xffffff); m.map = t; m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = 0.2; m.needsUpdate = true; });
+    t.wrapS = o.wrap === 'band' ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping; t.wrapT = o.wrap === 'band' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping;
+    void surfacesReady().then(() => { m.color.set(o.tint ?? 0xffffff); m.map = t; m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = o.glow ?? 0.2; if (o.cut) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } m.needsUpdate = true; });
   }
   return m;
 }

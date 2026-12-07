@@ -33,6 +33,8 @@ export type Roof = {
   rake?: number;
   /** a round emblem this many metres across in the middle of each gable; none when absent or 0 */
   emblem?: number;
+  /** the emblem is a painted panel twice as wide as tall (mats.emblem), `emblem` metres wide, in place of the round boss */
+  emblemArt?: boolean;
   dormers?: Dormers[];
 };
 /**
@@ -59,7 +61,8 @@ export type Openings = { id: string; name: string; kind: 'window' | 'door'; wall
  * A volume standing on columns (columns.ts): open below a beam `beam` metres deep at its top, with columns `width`
  * across about every `spacing` metres along the walls named in `walls` (every wall when absent), round or square.
  */
-export type Colonnade = { walls?: number[]; spacing: number; width: number; round: boolean; beam: number };
+/** `paired`: on its longest walls the columns stand in a pair at each end, the middle left open. `pedestal`: each column stands on a square block this tall. `capitals`: each is crowned by a carved gilt capital (mats.capital). */
+export type Colonnade = { walls?: number[]; spacing: number; width: number; round: boolean; beam: number; paired?: boolean; pedestal?: number; capitals?: boolean };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
  * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its

@@ -187,14 +187,14 @@ export function roofParts(v: Volume, doc: Building): { key: string; faces: Face[
     // an emblem sits a third of the way up its gable, and only where the gable is wide enough there to hold it
     if (r.emblem) parts.push({ key: 'r:emblem', faces: gs.flatMap((g) => {
       if (!g.peak) return [];
-      const rise = g.peak[2] - g.foot, c: V3 = [g.peak[0], g.peak[1], g.foot + rise * 0.36], run = Math.max(...g.lines.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])));
+      const rise = g.peak[2] - g.foot, c: V3 = [g.peak[0], g.peak[1], g.foot + rise * Math.min(0.9, r.emblemAt ?? 0.36)], run = Math.max(...g.lines.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])));
       const room = Math.min(c[2] - g.foot, (run * (g.peak[2] - c[2])) / Math.hypot(run, rise) - (r.rake ?? 0)) - 0.05;
       return !r.emblemArt && room >= r.emblem! / 2 ? emblem(c, g.out, r.emblem!) : [];
     }) });
-    // a painted emblem: a panel twice as wide as tall, standing a little off the gable, its middle 0.42 of the way up
+    // a painted emblem: a panel twice as wide as tall, standing a little off the gable, its middle a third of the way up, where the gable's own middle is
     if (r.emblem && r.emblemArt) parts.push({ key: 'r:emblemArt', faces: gs.flatMap((g): Face[] => {
       if (!g.peak) return [];
-      const w = r.emblem!, rise = g.peak[2] - g.foot, c: V3 = [g.peak[0] + g.out[0] * 0.05, g.peak[1] + g.out[1] * 0.05, g.foot + rise * 0.42], u: V3 = [-g.out[1], g.out[0], 0];
+      const w = r.emblem!, rise = g.peak[2] - g.foot, c: V3 = [g.peak[0] + g.out[0] * 0.05, g.peak[1] + g.out[1] * 0.05, g.foot + rise * Math.min(0.9, r.emblemAt ?? 0.34)], u: V3 = [-g.out[1], g.out[0], 0];
       const at = (x: number, z: number): V3 => [c[0] + u[0] * x, c[1] + u[1] * x, c[2] + z];
       return [{ pts: [at(-w / 2, -w / 4), at(w / 2, -w / 4), at(w / 2, w / 4), at(-w / 2, w / 4)], out: g.out, uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }];
     }) });

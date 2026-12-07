@@ -15,11 +15,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
-import { gilt, picture, plaque, glazing, paving, surface, surfacesReady } from '../building/surface';
+import { gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, PAINTS } from '../building/surface';
 import { newOpenings } from '../building/openings';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -88,7 +88,8 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band' }), emblem: picture('emblem-book', { cut: true }), gold: gilt(), wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band' }), emblem: picture('emblem-book', { cut: true }), gold: gilt(), wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX = { ...TEX0, named: paints(TEX0) };
 const TEXCLAY = { ...CLAY, wall: surface('limestone', { paint: false, color: 0xb4aea5 }), trim: surface('dressed-stone', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
@@ -811,7 +812,7 @@ function drawInspect() {
       ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
       ${r.kind === 'flat' ? '' : `<div class="cap2">On the roof</div>
       <div class="fields two">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}
-        ${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Gable emblem', `<input type="number" data-k="roof.emblem" value="${r.emblem ?? 0}" step="0.1" min="0">`, 'm', 'A round emblem this wide in the middle of each gable, where it fits; 0 for none')}</div>
+        ${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Emblem height', `<input type="number" data-k="roof.emblemAt" value="${r.emblemAt ?? 0.35}" step="0.02" min="0" max="0.9">`, '', 'How far up the gable the emblem sits: 0 at its foot, 1 at the peak')}${fld('Gable emblem', `<input type="number" data-k="roof.emblem" value="${r.emblem ?? 0}" step="0.1" min="0">`, 'm', 'A round emblem this wide in the middle of each gable, where it fits; 0 for none')}</div>
       ${(r.dormers ?? []).map((d) => `<div class="stone dormer ${d.hidden ? 'hid' : ''}" data-d="${d.id}">
         <div class="hd">${glyph('dormer')}<input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
         <div class="fields">${fld('On each wall', `<input type="number" data-df="count" value="${d.count}" step="1" min="1">`, '', 'How many, evenly along each wall')}${fld('Width', `<input type="number" data-df="width" value="${d.width}" step="0.1">`, 'm', 'Across its front')}
@@ -824,6 +825,7 @@ function drawInspect() {
     ${openingsHTML(v)}
     ${columnsHTML(v)}
     ${stairsHTML(v)}
+    ${paintHTML(v)}
     ${stoneHTML([v])}
     <div class="foot"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">${selVertex != null && v.poly.length > 3 ? 'Remove corner' : 'Delete'}</button></div>`;
   box.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((i) => {
@@ -834,6 +836,9 @@ function drawInspect() {
       if (v.top < v.base + 0.25) v.top = v.base + 0.25;
       commit();
     };
+  });
+  box.querySelectorAll<HTMLSelectElement>('select[data-paint]').forEach((sl) => {
+    sl.onchange = () => { const k = sl.dataset.paint!; if (sl.value) (v.paint ??= {})[k] = sl.value; else if (v.paint) { delete v.paint[k]; if (!Object.keys(v.paint).length) delete v.paint; } commit(); };
   });
   box.querySelectorAll<HTMLElement>('[data-roof]').forEach((b) => { b.onclick = () => { v.roof = { ...defaultRoof(), ...v.roof, kind: b.dataset.roof as RoofKind }; commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-axis]').forEach((b) => { b.onclick = () => { v.roof.axis = b.dataset.axis as 'x' | 'y'; commit(); }; });
@@ -999,6 +1004,12 @@ function openingsHTML(v: Volume): string {
   </div>`;
 }
 /** The stairs section: the walls the steps go down from, and their size. */
+/** The Paint section: a paint for each part of the volume that has one to give; none is what the part is built with. */
+function paintHTML(v: Volume): string {
+  const flat = v.roof.kind === 'flat', has: Record<string, boolean> = { 'w:gable': !flat, 'r:roof': true, 'k:columns': !!v.colonnade, 'k:capitals': !!v.colonnade?.capitals, 'r:rake': !flat && !!v.roof.rake, 'r:cap': !flat && !!v.roof.cap, 'r:finial': !flat && !!v.roof.finial };
+  const rows = PAINTABLE.filter(([k]) => has[k] ?? true).map(([k, label]) => fld(label, `<select data-paint="${k}">${opt('', v.paint?.[k] ?? '', 'as built')}${PAINTS.map((p) => opt(p, v.paint?.[k] ?? '')).join('')}</select>`, '', 'What this part is painted in; as built leaves it in its own material'));
+  return `<div class="sec"><h4>Paint</h4><div class="fields">${rows.join('')}</div></div>`;
+}
 function stairsHTML(v: Volume): string {
   const s = v.steps, h = v.top - v.base, n = s ? Math.max(1, Math.round(h / Math.max(0.05, s.rise))) : 0;
   return `<div class="sec stairs" data-s="steps"><h4>Stairs</h4>

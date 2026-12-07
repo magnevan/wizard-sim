@@ -35,6 +35,8 @@ export type Roof = {
   emblem?: number;
   /** the emblem is a painted panel twice as wide as tall (mats.emblem), `emblem` metres wide, in place of the round boss */
   emblemArt?: boolean;
+  /** how far up its gable the emblem's middle sits, 0 the foot to 1 the peak (about a third unless given) */
+  emblemAt?: number;
   dormers?: Dormers[];
 };
 /**
@@ -69,7 +71,12 @@ export type Colonnade = { walls?: number[]; spacing: number; width: number; roun
  * top to its base. `openings`: its windows and doors. `colonnade`: it stands on columns
  * (and then has no openings).
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; paint?: Record<string, string> };
+/**
+ * The parts of a volume that can be painted, by key, and what each is called. `paint` on a volume names a paint
+ * (surface.ts paints()) for any of them; a part with none wears what it is built with.
+ */
+export const PAINTABLE: [string, string][] = [['w:walls', 'Walls'], ['w:gable', 'Gables'], ['r:roof', 'Roof'], ['k:columns', 'Columns'], ['k:capitals', 'Capitals'], ['r:rake', 'Raking cornice'], ['r:cap', 'Ridge capping'], ['r:finial', 'Finials']];
 /** The height a volume is solid from: its base, or its beam's underside when it stands on columns (open below, so it hides nothing there). */
 export const solidFrom = (o: Volume) => (o.colonnade ? Math.max(o.base, o.top - o.colonnade.beam) : o.base);
 export type Camera = { pos: V3; target: V3; fov: number };

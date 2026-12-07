@@ -196,7 +196,7 @@ const G_ROOM = /* glsl */`
   // a tall window hints at shelves across the back: broad level bands, never sharp
   float bands = 0.5 + 0.5 * sin((far.y + gb.a * 0.5) * 6.2832 / 0.9);
   mass *= mix(1.0, 0.72 + 0.28 * bands, step(3.0, gTall));
-  vec3 room = mix(vec3(0.2, 0.09, 0.03), vec3(0.72, 0.4, 0.13), mass);
+  vec3 room = mix(vec3(0.15, 0.085, 0.045), vec3(0.4, 0.25, 0.11), mass);
   // lower is darker (furniture), the upper part catches the lamp's light on the ceiling
   room *= 0.65 + 0.5 * smoothstep(0.0, max(gTall, 1.0), gAt.y);
   // the lamp: on a table in a small window, on a bookcase part-way up a tall one; to one side, clear of the mullion
@@ -205,15 +205,16 @@ const G_ROOM = /* glsl */`
   vec2 lamp = vec2(side * (0.22 + 0.3 * gH(vec2(gOwn, 9.3))), gTall < 3.0 ? min(0.3 + 0.35 * gH(vec2(gOwn, 2.9)), max(gTall, 0.6) * 0.5) : gTall * (0.26 + 0.22 * gH(vec2(gOwn, 2.9))));
   vec2 lp = gAt + slide * gDepth * 1.1 + gBend * 0.55 - lamp;
   float ld = length(lp * vec2(1.0, 0.85)), size = 0.75 + 0.6 * gH(vec2(gOwn, 4.4));
-  float core = exp(-ld * ld / (0.02 * size)), halo = exp(-ld / (0.65 * size));
-  room = room * (0.55 + has * 2.6 * halo) + has * (vec3(1.0, 0.84, 0.52) * core * 2.8 + vec3(1.0, 0.58, 0.2) * halo * 0.55);
+  float core = exp(-ld * ld / (0.016 * size)), halo = exp(-ld / (0.45 * size));
+  room = room * (0.7 + has * 1.6 * halo) + has * (vec3(1.0, 0.78, 0.46) * core * 1.3 + vec3(1.0, 0.6, 0.25) * halo * 0.3);
   // each small pane a slightly different thickness: a little darker or lighter, warmer or greener
-  room *= mix(vec3(0.8, 0.82, 0.74), vec3(1.08, 1.02, 0.94), gH(gPane + 7.7));
+  room *= mix(vec3(0.93, 0.94, 0.9), vec3(1.04, 1.02, 0.98), gH(gPane + 7.7));
   vec3 gUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float ry = dot(reflect(-gV, normal), gUp);
   vec3 mirror = mix(vec3(0.2, 0.14, 0.1), gSky, smoothstep(-0.1, 0.5, ry));
   float fres = 0.03 + 0.4 * pow(1.0 - max(dot(normal, gV), 0.0), 3.0);
-  totalEmissiveRadiance = mix(vec3(0.13, 0.08, 0.04), room * gGlow * (1.0 - fres) + mirror * fres, gLead);
+  vec3 pane = room * gGlow * (1.0 - fres) + mirror * fres;
+  totalEmissiveRadiance = mix(pane * 0.55, pane, gLead);
 }
 `;
 /**
@@ -234,7 +235,7 @@ export function glazing(o: { glow?: number; depth?: number; sky?: number } = {})
       .replace('#include <normal_fragment_maps>', G_NORMAL)
       .replace('#include <emissivemap_fragment>', G_ROOM);
   };
-  m.customProgramCacheKey = () => 'building-glazing-4';
+  m.customProgramCacheKey = () => 'building-glazing-5';
   return m;
 }
 

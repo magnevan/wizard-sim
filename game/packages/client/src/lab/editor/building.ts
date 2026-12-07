@@ -412,7 +412,8 @@ function alignToPairs() {
   setFov(+got.pose.fov.toFixed(2)); cam.position.set(...p); controls.target.set(p[0] + f[0] * far, p[1] + f[1] * far, p[2] + f[2] * far); controls.update();
   conceptMode = 'over'; keepConceptCamera(); renderConcept(); renderMatch();
   const px = Math.round((got.miss * innerHeight) / 2);
-  toast(px > 30 ? `Lined up, but the points are ${px} px off on average: one of them is probably on the wrong spot` : `Camera lined up with the picture (points ${px} px off on average) and kept as the concept camera`, px > 30);
+  const lens = got.flat ? ' The picture has almost no perspective, so a long lens from far off stands in for it.' : '';
+  toast(px > 30 ? `Lined up, but the points are ${px} px off on average: a point is on the wrong spot, or the building's size differs from the picture's.${lens}` : `Camera lined up with the picture (points ${px} px off on average) and kept as the concept camera.${lens}`, px > 30);
 }
 $('bc-img').addEventListener('click', (e) => {
   if (!matching || conceptMode !== 'side') return;

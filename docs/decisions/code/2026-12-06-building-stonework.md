@@ -30,6 +30,8 @@ topic: 3D view
 - Copy and paste of stonework as the only reuse: the copies drift apart, and a change has to be made on each. It was built first and removed once styles replaced it.
 - Cutting piers against neighbours precisely: a pier is just skipped when its middle is buried, which is right for the cases seen so far.
 
+**Copy and paste (2026-12-07).** The clipboard lives in the browser's `localStorage` (`building.clip`), not in the building file or on the server, because it must cross buildings and tabs and needs no saving. Mouldings travel by shape, not by name: a copied course carries its moulding's points, and the target uses its own moulding of that name only if the shape matches, else keeps the shape as "<name> (copied)", since the same name can be drawn differently in another building.
+
 **Consequences.** Walls are indices, so adding or removing a corner shifts them. A pier only partly buried in a neighbour still shows whole. The profile's bevels and the wall edges are still square (bevels are on the thread's list).
 
 **Record.** [The thread](../../threads/building-kit.md).

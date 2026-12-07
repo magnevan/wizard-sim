@@ -44,7 +44,7 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
 
 /** One volume: a walls mesh, a roof mesh and its stonework (trim.ts), each casting and taking shadow. Its group carries userData.vol (the id). */
 export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material }): THREE.Group {
-  const s = shell(v, doc.cell), g = new THREE.Group();
+  const s = shell(v, doc.cell, doc.volumes), g = new THREE.Group();
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   for (const [faces, mat] of [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], [trim(v, doc), mats.wall]] as const) {
     if (!faces.length) continue;

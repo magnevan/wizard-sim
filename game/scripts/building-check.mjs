@@ -36,7 +36,7 @@ try {
   await page.goto(`${url}/editor.html?building=zz-check&cam=game`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__ready === true', { timeout: 180000 });
   const B = (js) => page.evaluate(`(() => { const b = window.__building; return ${js}; })()`);
-  const settle = () => new Promise((r) => setTimeout(r, 500));
+  const settle = () => new Promise((r) => setTimeout(r, 800));
   const drag = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 }); await page.mouse.move(...to, { steps: 4 }); await page.mouse.up(); await settle(); };
   const volume = (id) => B(`b.doc().volumes.find((v) => v.id === ${JSON.stringify(id)})`);
 
@@ -106,12 +106,43 @@ try {
   const stone = await volume('v2');
   ok(stone.courses?.length === 1 && stone.courses[0].profile === 'plinth', 'the Plinth button adds a plinth course');
   ok(stone.piers?.length === 1 && stone.piers[0].kind === 'pilaster', 'the Pilasters button adds a set of pilasters');
+  // stonework's own controls: its block in the view, rows, walls, hiding
+  // from the left, so the wall nearest the camera (where the blocks sit) is clear of the side panel
+  await B('b.lookFrom(-60, 30)'); await page.click('#lists [data-id="v2"]'); await settle();
+  const purple = (await B('b.handles()')).find((h) => h.h.type === 'course');
+  await drag(purple.s, [purple.s[0], purple.s[1] - 60]);
+  await B('b.view("game")'); await page.click('#lists [data-id="v2"]'); await settle();
+  const raised = (await volume('v2')).courses[0].at;
+  ok(raised > 0 && Math.abs(raised * 20 - Math.round(raised * 20)) < 1e-6, `dragging a course's purple block moves it up the wall in 5 cm steps (${raised} m, ${JSON.stringify(purple)})`);
+  const setField = (sel, value) => page.$eval(sel, (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, value);
+  await setField('.stone[data-c] [data-f="repeat"]', '3'); await settle();
+  ok((await volume('v2')).courses[0].repeat === 3 && !!(await page.$('.stone[data-c] [data-f="every"]')), 'Rows repeats a course and shows the gap between rows');
+  await page.click('.stone[data-c] [data-wall="0"]'); await settle();
+  ok(JSON.stringify((await volume('v2')).courses[0].walls) === '[0]', 'a wall button keeps the course to that wall');
+  await page.click('.stone[data-c] [data-wall="all"]'); await settle();
+  ok((await volume('v2')).courses[0].walls === undefined, 'All puts it back on every wall');
+  await page.click('.stone[data-p] [data-act="hide"]'); await settle();
+  ok((await volume('v2')).piers[0].hidden === true && !(await B('b.handles()')).some((h) => h.h.type === 'pier'), 'the eye hides a pier set, and its block');
+  await page.click('.stone[data-p] [data-act="hide"]'); await settle();
+  await page.select('.stone[data-p] [data-f="by"]', 'count'); await settle();
+  await setField('.stone[data-p] [data-f="count"]', '2'); await settle();
+  await page.select('.stone[data-p] [data-f="toFrom"]', 'base'); await settle();
+  const pier = (await volume('v2')).piers[0];
+  ok(pier.by === 'count' && pier.count === 2 && pier.toFrom === 'base' && pier.to === 17, `pilasters take a count, and a stop measured from the base at the same height (${JSON.stringify(pier)})`);
   await page.click('.stone [data-act="edit"]'); await settle();
   ok(await page.evaluate(() => document.getElementById('profed').style.display === 'block' && document.querySelectorAll('#pf-svg circle').length >= 3), 'the pencil opens the moulding editor with its points');
   const dot = await page.evaluate(() => { const r = document.querySelector('#pf-svg circle[data-i="1"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await drag(dot, [dot[0] + 30, dot[1]]);
   const own = await B('b.doc().profiles?.plinth?.pts');
   ok(!!own && own[1][0] > 0.16, `dragging a point reshapes the moulding in the building's own copy (${own?.[1]})`);
+  const edge = await page.evaluate(() => { const r = document.querySelector('#pf-svg line[data-e="0"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await drag(edge, [edge[0], edge[1] - 24]);
+  const lifted = await B('b.doc().profiles.plinth.pts');
+  ok(lifted[0][1] > 0 && lifted[0][1] === lifted[1][1] && lifted[1][0] === own[1][0], `dragging an edge moves both its points (${lifted[0]} and ${lifted[1]})`);
+  const dot2 = await page.evaluate(() => { const r = document.querySelector('#pf-svg circle[data-i="2"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await page.keyboard.down('Shift'); await drag(dot2, [dot2[0] + 30, dot2[1] - 8]); await page.keyboard.up('Shift');
+  const locked = await B('b.doc().profiles.plinth.pts[2]');
+  ok(locked[0] > lifted[2][0] && locked[1] === lifted[2][1], `with Shift a point keeps to one direction (${lifted[2]} -> ${locked})`);
   if (shot) { await page.screenshot({ path: resolve(shot) }); console.log(`shot -> ${resolve(shot)}`); }
   await page.click('#pf-x'); await settle();
   // a style: the right wing's stonework under a name, worn by the hall too

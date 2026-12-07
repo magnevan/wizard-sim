@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chamferAll, defaultRoof, edgeKinds, isConvex, pushEdge, ridge, shell, type Pt, type Volume } from '../src/lab/building/model';
+import { chamferAll, defaultRoof, edgeKinds, isConvex, leans, pushEdge, ridge, shell, type Pt, type Volume } from '../src/lab/building/model';
 
 const box: Pt[] = [[0, 0], [10, 0], [10, 6], [0, 6]];
 const vol = (poly: Pt[], roof: Partial<Volume['roof']>): Volume => ({ id: 'v', name: 'v', poly, base: 0, top: 4, roof: { ...defaultRoof(), eave: 0, verge: 0, thick: 0, ...roof } });
@@ -38,6 +38,18 @@ describe('building volumes', () => {
     expect(Math.min(...pts.map((p) => p[0]))).toBeCloseTo(-0.25);
     expect(Math.min(...pts.map((p) => p[2]))).toBeCloseTo(4 - 0.5 - 0.2);
     expect(shell(v, 1).roof.length).toBeGreaterThan(4);
+  });
+  it('a roof leans on a taller volume beside it: no slope rises from the wall they share', () => {
+    // a bay against the north wall of a taller block: its wall at y = 0 lies inside the block
+    const bay = vol(box, { kind: 'hip', pitch: 45 }), tall: Volume = { ...vol([[-5, -8], [15, -8], [15, 0.5], [-5, 0.5]], {}), id: 't', top: 9 };
+    expect(leans(bay, [bay, tall])).toEqual([true, false, false, false]);
+    expect(shell(bay, 1, [bay, tall]).roof).toHaveLength(3);
+    // the ridge runs into the block at the height the far slope reaches there
+    expect(ridge(bay, 1, [bay, tall])).toBeCloseTo(4 + 5);
+    expect(Math.max(...shell(bay, 1, [bay, tall]).roof.flatMap((f) => f.pts).filter((p) => p[1] < 0.1).map((p) => p[2]))).toBeCloseTo(4 + 5);
+    // not on one that is no taller, and not when the roof is told to stand alone
+    expect(leans(bay, [bay, { ...tall, top: 4 }])).toEqual([false, false, false, false]);
+    expect(leans({ ...bay, roof: { ...bay.roof, lean: false } }, [bay, tall])).toEqual([false, false, false, false]);
   });
   it('pushing a wall keeps its neighbours\' angles', () => {
     expect(pushEdge(box, 1, [2, 0])).toEqual([[0, 0], [12, 0], [12, 6], [0, 6]]);

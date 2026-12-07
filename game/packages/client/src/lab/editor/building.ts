@@ -629,12 +629,78 @@ function renderTools() {
 function renderHelp() {
   $('help').textContent = tool === 'box' ? 'Drag a rectangle on the floor. It snaps to half cells.'
     : tool === 'poly' ? 'Click each corner; click the first corner again or press Enter to close. Esc cancels. Keep it convex (no inward bends).'
-    : 'Click a volume (Shift+click for several). Drag to move · green blocks: push or pull a wall · orange dots: corners · pale dots: add a corner · blue dot: height · purple blocks: stonework, up and down · click stonework to find it in the panel. Right-drag orbits. ? for keys.';
+    : sel.length ? 'Drag it to move it · its dots and blocks reshape it (green: a wall, orange: a corner, blue: the height, purple: stonework) · click a piece of stonework to open its card · ? for keys'
+      : 'Click a volume to select it (Shift+click for several) · right-drag orbits · ? for keys';
 }
 /** One labelled field: the label above, the control below, an optional unit inside the box's right end. */
 const fld = (label: string, inner: string, unit = '', tip = '') => `<label class="f" title="${tip}"><span>${label}</span><span class="in">${inner}${unit ? `<i>${unit}</i>` : ''}</span></label>`;
 const num = (label: string, k: string, val: number, stepBy: number, unit = 'm', tip = '') => fld(label, `<input type="number" data-k="${k}" value="${+val.toFixed(2)}" step="${stepBy}">`, unit, tip);
-function renderInspect() {
+function renderInspect() { drawInspect(); foldInspect(); }
+/** The cards open in the panel (by selection and card), the sections folded shut (by title, kept between visits), and what the last drawing showed. */
+const openCards = new Set<string>(), shutSecs = new Set<string>(JSON.parse(localStorage.getItem('building.shut') ?? '[]') as string[]);
+let seenCards: { sel: string; keys: Set<string> } | null = null, seenFocus = '';
+/** One line that says what a shut card holds. */
+function cardSummary(c: HTMLElement): string {
+  const vs = picked(), v = one(), homes = stoneHomes(vs), m = (n: number) => `${+n.toFixed(2)} m`;
+  const on = (x: { walls?: number[]; hidden?: boolean }) => `${x.hidden ? 'hidden · ' : ''}${!x.walls ? 'all walls' : v ? x.walls.map((i) => wallNames(v)[i]).join(' ') || 'no wall' : 'some walls'}`;
+  const course = homes[0]?.courses?.find((x) => x.id === c.dataset.c), pier = homes[0]?.piers?.find((x) => x.id === c.dataset.p);
+  const dorm = v?.roof.dormers?.find((x) => x.id === c.dataset.d), open = v?.openings?.find((x) => x.id === c.dataset.o);
+  if (course) return `${course.profile}${course.dash ? ' blocks' : ''} · ${Math.abs(course.at) < 0.005 ? (course.from === 'top' ? 'at the top' : 'at the base') : `${m(course.at)} ${course.from === 'top' ? 'below the top' : 'above the base'}`}${(course.repeat ?? 1) > 1 ? ` · ${course.repeat} rows` : ''} · ${on(course)}`;
+  if (pier) return `${pier.place === 'corners' ? 'at corners' : pier.place === 'both' ? 'corners and along walls' : 'along walls'} · ${m(pier.width)} wide, ${m(pier.depth)} out${pier.pinnacle ? ' · pinnacles' : ''} · ${on(pier)}`;
+  if (dorm) return `${dorm.count} a wall · ${m(dorm.width)} wide · ${on(dorm)}`;
+  if (open) return `${open.count} ${open.place === 'bays' ? 'a bay' : 'a wall'} · ${+open.width.toFixed(2)} × ${m(open.height)} · ${open.head}${(open.rows ?? 1) > 1 ? ` · ${open.rows} rows` : ''} · ${on(open)}`;
+  return '';
+}
+/**
+ * Folds the drawn panel: each card shuts to its header and a line of summary, each section to its title. A card opens
+ * when it is new (added or pasted), when its piece is clicked in the view, and by its arrow; localStorage
+ * building.fold = 'off' leaves everything open (the interaction check).
+ */
+function foldInspect() {
+  const box = $('inspect'), folding = localStorage.getItem('building.fold') !== 'off', selKey = sel.join('+');
+  const cards = [...box.querySelectorAll<HTMLElement>('.stone')], keyOf = (c: HTMLElement) => `${selKey}:${(['c', 'p', 'd', 'o'] as const).map((k) => (c.dataset[k] ? k + c.dataset[k] : '')).join('')}`;
+  const keys = new Set(cards.map(keyOf));
+  if (seenCards?.sel === selKey) for (const k of keys) if (!seenCards.keys.has(k)) openCards.add(k);
+  seenCards = { sel: selKey, keys };
+  const focus = focusStone ? `${focusStone.vol}:${focusStone.key}` : '';
+  if (focusStone && focus !== seenFocus) { const c = stoneCard(focusStone); if (c?.classList.contains('stone')) openCards.add(keyOf(c)); }
+  seenFocus = focus;
+  const setCard = (c: HTMLElement, open: boolean) => { c.classList.toggle('shut', !open); const t = c.querySelector<HTMLElement>('.twist')!; t.textContent = open ? '▾' : '▸'; t.title = open ? 'Fold this card' : 'Open this card'; };
+  const keep = (c: HTMLElement, open: boolean) => { if (open) openCards.add(keyOf(c)); else openCards.delete(keyOf(c)); setCard(c, open); };
+  for (const c of cards) {
+    const hd = c.querySelector<HTMLElement>('.hd'); if (!hd) continue;
+    const body = document.createElement('div'), sum = document.createElement('div'), tw = document.createElement('button');
+    body.className = 'body'; while (hd.nextSibling) body.append(hd.nextSibling);
+    sum.className = 'sum'; sum.textContent = cardSummary(c); sum.title = 'Open this card';
+    tw.className = 'btn icon quiet twist';
+    hd.prepend(tw); c.append(sum, body);
+    setCard(c, !folding || openCards.has(keyOf(c)));
+    tw.onclick = sum.onclick = () => keep(c, c.classList.contains('shut'));
+  }
+  for (const s of box.querySelectorAll<HTMLElement>('.sec')) {
+    const h = s.querySelector<HTMLElement>(':scope > h4'); if (!h) continue;
+    const title = h.textContent ?? '', mine = [...s.querySelectorAll<HTMLElement>(':scope > .stone')];
+    const badge = mine.length ? String(mine.length) : s.classList.contains('colsec') && one()?.colonnade ? 'on' : s.classList.contains('stairs') && one()?.steps ? 'on' : '';
+    h.classList.add('fold'); h.title = 'Fold or open this section';
+    h.innerHTML = `<span class="tw"></span><span>${esc(title)}</span>${badge ? `<span class="n">${badge}</span>` : ''}<span style="flex:1"></span>${mine.length > 1 ? '<a href="#" class="all"></a>' : ''}`;
+    const all = h.querySelector<HTMLElement>('.all'), label = () => { if (all) all.textContent = mine.some((c) => c.classList.contains('shut')) ? 'open all' : 'fold all'; };
+    label();
+    for (const c of mine) for (const b of [c.querySelector<HTMLElement>('.twist'), c.querySelector<HTMLElement>('.sum')]) b?.addEventListener('click', label);
+    if (all) all.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const open = mine.some((c) => c.classList.contains('shut')); for (const c of mine) keep(c, open); label(); };
+    s.classList.toggle('shut', folding && shutSecs.has(title));
+    h.onclick = () => { const shut = !s.classList.contains('shut'); s.classList.toggle('shut', shut); if (shut) shutSecs.add(title); else shutSecs.delete(title); localStorage.setItem('building.shut', JSON.stringify([...shutSecs])); };
+  }
+}
+/** A small drawn picture for a card with no moulding or kit icon of its own: a dormer, a window by its head, a door. */
+function glyph(what: 'dormer' | 'door' | `window-${Openings['head']}`): string {
+  const line = 'fill="none" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+  const arch = { pointed: 'M9 26V13Q9 7 15 3.5Q21 7 21 13V26Z', round: 'M9 26V12A6 6 0 0 1 21 12V26Z', flat: 'M9 26V5H21V26Z' };
+  const inner = what === 'dormer' ? `<path d="M3 26L12 17" ${line}/><path d="M8 26V16L15 9L22 16V26Z" fill="#efe6d4" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.5 17.5L15 8L24.5 17.5" ${line} stroke-width="2.2" stroke="#5a6080"/><rect x="12.5" y="17" width="5" height="6" fill="#f3cf8a" stroke="#4a5a7a" stroke-width="1.2"/>`
+    : what === 'door' ? `<path d="${arch.pointed}" fill="#a67c52" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 4.5V26" ${line} stroke-width="1.1"/><circle cx="17.6" cy="17" r="1.1" fill="#f3cf8a"/>`
+      : `<path d="${arch[what.slice(7) as Openings['head']]}" fill="#f3cf8a" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 ${what === 'window-flat' ? 5 : 4.5}V26M9 15.5H21" ${line} stroke-width="1.1"/>`;
+  return `<svg class="thumb" viewBox="0 0 30 30" width="30" height="30">${inner}</svg>`;
+}
+function drawInspect() {
   const v = one(), box = $('inspect');
   if (sel.length > 1) {
     const g = wholeGroup(), anyGroup = picked().some((p) => p.group);
@@ -693,17 +759,17 @@ function renderInspect() {
       <div class="tiles four">${kinds.map((k) => `<button data-roof="${k}" class="${k === r.kind ? 'on' : ''}">${ico(`roof-${k}`, 30)}<span>${k}</span></button>`).join('')}</div>
       ${r.kind === 'gable' ? `<div class="row"><label>Ridge</label><span class="seg"><button data-axis="x" class="${r.axis !== 'y' ? 'on' : ''}">east–west</button><button data-axis="y" class="${r.axis === 'y' ? 'on' : ''}">north–south</button></span></div>` : ''}
       ${r.kind === 'shed' ? `<div class="row"><label>Low side</label><button class="btn" id="v-edge">next wall (${((r.edge ?? 0) % v.poly.length) + 1} of ${v.poly.length})</button></div>` : ''}
-      <div class="fields">${r.kind !== 'flat' ? num('Pitch', 'roof.pitch', r.pitch, 1, '°') : ''}
+      <div class="fields ${r.kind === 'gable' || r.kind === 'shed' ? 'four' : ''}">${r.kind !== 'flat' ? num('Pitch', 'roof.pitch', r.pitch, 1, '°') : ''}
       ${num('Eave', 'roof.eave', r.eave, 0.05, 'm', 'How far the roof reaches past the wall at its low edges')}
       ${r.kind === 'gable' || r.kind === 'shed' ? num('Verge', 'roof.verge', r.verge, 0.05, 'm', 'How far it reaches past a gable wall') : ''}
       ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}</div>
       ${r.kind === 'flat' ? '' : `<label class="chk" title="Where a wall stands against a taller volume, the roof runs into that volume in place of sloping up from the wall: a bay's roof against the wall behind it"><input type="checkbox" id="v-lean" ${r.lean === false ? '' : 'checked'}> Leans on taller volumes beside it</label>`}
       ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
       ${r.kind === 'flat' ? '' : `<div class="cap2">On the roof</div>
-      <div class="fields">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}
+      <div class="fields two">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}
         ${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Gable emblem', `<input type="number" data-k="roof.emblem" value="${r.emblem ?? 0}" step="0.1" min="0">`, 'm', 'A round emblem this wide in the middle of each gable, where it fits; 0 for none')}</div>
       ${(r.dormers ?? []).map((d) => `<div class="stone dormer ${d.hidden ? 'hid' : ''}" data-d="${d.id}">
-        <div class="hd"><span class="thumb"></span><input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+        <div class="hd">${glyph('dormer')}<input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
         <div class="fields">${fld('On each wall', `<input type="number" data-df="count" value="${d.count}" step="1" min="1">`, '', 'How many, evenly along each wall')}${fld('Width', `<input type="number" data-df="width" value="${d.width}" step="0.1">`, 'm', 'Across its front')}
           ${fld('Side walls', `<input type="number" data-df="height" value="${d.height}" step="0.1">`, 'm', 'How tall its front stands above the slope, to its own eaves')}${fld('Set back', `<input type="number" data-df="back" value="${d.back}" step="0.1" min="0">`, 'm', 'How far in from the wall its front stands; 0 puts it flush with the wall')}
           ${fld('Pitch', `<input type="number" data-df="pitch" value="${d.pitch}" step="1">`, '°', 'Of its own little roof')}</div>
@@ -869,7 +935,7 @@ function openingsHTML(v: Volume): string {
   const of = (label: string, k: string, val: number, stepBy: number, unit: string, tip: string) => fld(label, `<input type="number" data-of="${k}" value="${+val.toFixed(3)}" step="${stepBy}">`, unit, tip);
   return `<div class="sec"><h4>Windows and doors</h4>
     ${(v.openings ?? []).map((o) => `<div class="stone opening ${o.hidden ? 'hid' : ''}" data-o="${o.id}">
-      <div class="hd"><span class="thumb"></span><input data-of="name" value="${esc(o.name)}" title="This set's name">${eye(o)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      <div class="hd">${glyph(o.kind === 'door' ? 'door' : `window-${o.head}`)}<input data-of="name" value="${esc(o.name)}" title="This set's name">${eye(o)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Kind', `<select data-of="kind">${opt('window', o.kind)}${opt('door', o.kind)}</select>`, '', 'A window has a pane and a sill; a door has a leaf')}${fld('Head', `<select data-of="head">${opt('pointed', o.head)}${opt('round', o.head)}${opt('flat', o.head)}</select>`, '', 'The shape of its top')}
         ${fld('Spread', `<select data-of="place">${opt('wall', o.place ?? 'wall', 'along each wall')}${opt('bays', o.place ?? 'wall', 'in each bay between piers')}</select>`, '', 'Evenly along the whole wall, or within each bay between the wall\'s pilasters and buttresses')}<span></span>
         ${of(o.place === 'bays' ? 'In each bay' : 'On each wall', 'count', o.count, 1, '', 'How many, evenly spread')}${of('Foot', 'sill', o.sill, 0.1, 'm', 'How far above the volume\'s base it starts')}
@@ -945,7 +1011,7 @@ function pasteClip(vs: Volume[]): boolean {
 }
 const copyBtn = '<button class="btn icon quiet" data-act="copy" title="Copy it, to paste on another volume or in another building">⧉</button>';
 const pasteBtn = (kinds: Clip['kind'][]) => { const c = clip(); return c && kinds.includes(c.kind) ? `<button class="btn" data-paste="1" title="Paste what was copied">Paste ${esc(c.name)}</button>` : ''; };
-const eye = (x: { hidden?: boolean }) => `<button class="btn icon quiet eye ${x.hidden ? 'off' : ''}" data-act="hide" title="${x.hidden ? 'Hidden: show it again' : 'Hide it (it stays in the list)'}">${x.hidden ? '◌' : '●'}</button>`;
+const eye = (x: { hidden?: boolean }) => `<button class="btn icon quiet eye ${x.hidden ? 'off' : ''}" data-act="hide" title="${x.hidden ? 'Hidden: show it again' : 'Hide it (it stays in the list)'}"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z"/><circle cx="8" cy="8" r="1.9" ${x.hidden ? '' : 'fill="currentColor"'}/>${x.hidden ? '<path d="M3 13L13 3"/>' : ''}</svg></button>`;
 function stoneHTML(vs: Volume[]): string {
   const homes = stoneHomes(vs), home = homes.length === 1 ? homes[0] : null, styles = Object.keys(doc.styles ?? {});
   const worn = vs.every((v) => v.style === vs[0].style) ? (vs[0].style ?? '') : null;
@@ -961,7 +1027,7 @@ function stoneHTML(vs: Volume[]): string {
       <div class="hd"><button class="btn icon" data-act="edit" title="Shape this moulding">${thumb(c.profile)}</button><input data-f="name" value="${esc(c.name)}" title="This course's name">${eye(c)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Moulding', `<select data-f="profile">${profileNames(doc).map((p) => opt(p, c.profile)).join('')}</select>`, '', 'The shape that runs round the walls')}
         ${fld('Measured', `<select data-f="from">${opt('base', c.from, 'up from base')}${opt('top', c.from, 'down from top')}</select>`)}
-        ${sn('Height', 'at', c.at, 0.05, 'm', 'How far from the base (or below the wall top) it sits')}${sn('Size', 'scale', c.scale, 0.1, '×', '1 is the moulding as drawn')}
+        ${sn('Sits at', 'at', c.at, 0.05, 'm', 'How far from the base (or below the wall top) it sits')}${sn('Size', 'scale', c.scale, 0.1, '×', '1 is the moulding as drawn')}
         ${sn('Rows', 'repeat', c.repeat ?? 1, 1, '', 'How many times it repeats up (or down) the wall: a band on every floor')}${(c.repeat ?? 1) > 1 ? sn('Every', 'every', c.every ?? 3, 0.05, 'm', 'From one row to the next') : ''}</div>
       ${vs.length === 1 ? wallChips(c, vs[0]) : ''}
       <label class="chk" title="Drawn as separate blocks in a row: brackets under a cornice, or dentils"><input type="checkbox" data-dash="on" ${c.dash ? 'checked' : ''}> In blocks</label>
@@ -972,13 +1038,12 @@ function stoneHTML(vs: Volume[]): string {
       <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name">${eye(p)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Kind', `<select data-f="kind">${opt('pilaster', p.kind)}${opt('buttress', p.kind)}</select>`)}
         ${fld('Where', `<select data-f="place">${opt('corners', p.place)}${opt('spaced', p.place, 'along walls')}${opt('both', p.place)}</select>`, '', 'Where on each wall they stand')}
-        ${p.place === 'spaced' ? '' : fld('At a corner', `<select data-f="corner">${opt('wrap', p.corner ?? 'wrap', 'wrapped round it')}${opt('square', p.corner ?? 'wrap', 'one on each wall')}${opt('diagonal', p.corner ?? 'wrap', 'one on the diagonal')}</select>`, '', 'How they stand at a corner')}${p.place === 'spaced' ? '' : '<span></span>'}
+        ${p.place === 'spaced' ? '' : fld('At a corner', `<select data-f="corner">${opt('wrap', p.corner ?? 'wrap', 'wrapped round')}${opt('square', p.corner ?? 'wrap', 'on each wall')}${opt('diagonal', p.corner ?? 'wrap', 'on the diagonal')}</select>`, '', 'How they stand at a corner')}${p.place === 'spaced' ? '' : '<span></span>'}
         ${sn('Width', 'width', p.width, 0.05, 'm', 'Along the wall')}${sn('Stands out', 'depth', p.depth, 0.02, 'm', 'How far it stands out from the wall')}
         ${p.place === 'corners' ? '' : `${fld('Along a wall', `<select data-f="by">${opt('spacing', p.by ?? 'spacing', 'by spacing')}${opt('count', p.by ?? 'spacing', 'a set number')}</select>`)}${p.by === 'count' ? sn('How many', 'count', p.count ?? 1, 1, '', 'On each wall, evenly spread (1 is one in the middle)') : sn('Spacing', 'spacing', p.spacing, 0.1, 'm', 'About one every this many metres')}`}
-        ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}<span></span>
-        ${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}${fld('Measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'Below the wall top, or a fixed height above the base (one storey, say)')}
+        ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}
+        ${fld('Stops, measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'How Stops is measured. Below the wall top, or a fixed height above the base (one storey, say)')}${sn('Pinnacle', 'pinnacle', p.pinnacle ?? 0, 0.1, 'm', 'A capped block with a finial standing on the cornice above each one, this tall above the wall top; 0 for none. Only on piers that reach the wall top')}
         ${p.kind !== 'buttress' ? '' : `${sn('Stages', 'steps', p.tiers?.length ?? p.steps ?? 2, 1, '', 'How many sections it rises in, each standing out less (1 to 4). Changing it sets the sections out afresh')}${sn('Cap slope', 'slope', p.slope ?? Math.min(0.45, p.depth * 0.8), 0.05, 'm', 'How far each stage\'s sloped top drops to its face')}`}</div>
-      <div class="fields">${sn('Pinnacle', 'pinnacle', p.pinnacle ?? 0, 0.1, 'm', 'A capped block with a finial standing on the cornice above each one, this tall above the wall top; 0 for none. Only on piers that reach the wall top')}<span></span></div>
       ${(p.pinnacle ?? 0) > 0 && vs.length === 1 && pierTop(p, vs[0]) < vs[0].top - 0.01 ? '<p class="meta">These stop short of the wall top, so they carry no pinnacle. Set Stops to 0 below the top.</p>' : ''}
       ${p.kind === 'buttress' && vs.length === 1 ? tiersHTML(p, vs[0]) : ''}
       ${p.kind === 'pilaster' ? `<label class="chk" title="A raised strip down each pilaster's face"><input type="checkbox" data-f="strip" ${p.strip ? 'checked' : ''}> Raised strip down its face</label>` : ''}
@@ -1266,6 +1331,8 @@ if (q.get('sel')) {
 }
 loop();
 (window as unknown as { __building: unknown }).__building = {
+  /** Folding of the panel's cards and sections on or off (kept in localStorage). */
+  fold: (on: boolean) => { if (on && localStorage.getItem('building.fold') === 'off') openCards.clear(); if (on) localStorage.removeItem('building.fold'); else localStorage.setItem('building.fold', 'off'); renderInspect(); },
   state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, ao, aligning, undo: undo.length, hover: hoverStone, focus: focusStone }), view, lookFrom, doc: () => doc,
   /** Where plan point (x, y) cells at height h (m) is on screen, and the selected volume's handles. */
   screen: (x: number, y: number, h = 0) => { const v = at([x, y], h).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },

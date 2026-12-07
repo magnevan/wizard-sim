@@ -164,57 +164,67 @@ let waved: THREE.DataTexture | null = null;
 const G_PARS = /* glsl */`
 uniform float gTile, gGlow, gDepth; uniform vec3 gSky;
 float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 gPane; vec2 gBend; float gLead;
+vec2 gPane; vec2 gBend; float gLead; vec2 gAt; float gOwn, gTall;
 `;
-// the pane's own shape: broad waves, and small leaded panes that each sit at a slightly different angle
+// the pane's own shape: broad waves, and small leaded panes that each sit at a slightly different angle. The pane's
+// coordinates say which window it is, where in it this is (metres from its middle, and up from its foot) and how tall it is
 const G_NORMAL = /* glsl */`
 vec4 gw = texture2D( normalMap, vNormalMapUv );
 {
-  vec2 gq = vNormalMapUv * gTile / vec2(0.24, 0.32);
-  gPane = floor(gq);
+  vec2 graw = vNormalMapUv * gTile;
+  gOwn = floor(graw.x / 64.0); gTall = floor(graw.y / 16.0) * 0.5;
+  gAt = vec2(graw.x - 64.0 * gOwn - 32.0, graw.y - 32.0 * gTall);
+  vec2 gq = gAt / vec2(0.24, 0.32);
+  gPane = floor(gq) + gOwn * 7.0;
   vec2 ge = min(fract(gq), 1.0 - fract(gq)) * vec2(0.24, 0.32);
-  gLead = smoothstep(0.002, 0.007, min(ge.x, ge.y));
-  gBend = (gw.xy * 2.0 - 1.0) * 0.2 + (vec2(gH(gPane), gH(gPane + 19.19)) - 0.5) * 0.22;
+  gLead = smoothstep(0.001, 0.005, min(ge.x, ge.y));
+  gBend = (gw.xy * 2.0 - 1.0) * 0.26 + (vec2(gH(gPane), gH(gPane + 19.19)) - 0.5) * 0.04;
   normal = normalize( tbn * normalize( vec3( gBend, 1.0 ) ) );
 }
 `;
-// what shows through: a room of bookshelves and lamps, looked at along the view and bent by the pane, and over it the
-// sky the pane mirrors (more at a glancing view, and differently in each small pane)
+// what shows through thick, uneven glass: no room to read, only warm and dark masses that slide and bend as the view
+// moves, and one lamp's glow where the window has one (most do, each in its own place). Over it the sky the pane mirrors
 const G_ROOM = /* glsl */`
 {
   vec3 gV = normalize(vViewPosition);
   vec3 gt = vec3(dot(gV, normalize(tbn[0])), dot(gV, normalize(tbn[1])), max(dot(gV, normalize(tbn[2])), 0.3));
-  vec2 gp = vNormalMapUv * gTile - gt.xy / gt.z * gDepth + gBend * gDepth * 0.4;
-  // shelves 0.4 m apart, a board under each row of books
-  float sy = gp.y / 0.4, row = floor(sy), fy = fract(sy);
-  float bx = gp.x / 0.065 + gH(vec2(row, 3.0)) * 7.0, bid = floor(bx), fb = fract(bx), hb = gH(vec2(bid, row));
-  vec3 book = mix(vec3(0.2, 0.08, 0.035), vec3(0.3, 0.17, 0.07), hb);
-  float top = 0.58 + 0.34 * gH(vec2(bid + 5.0, row));
-  float isBook = smoothstep(0.1, 0.17, fy) * (1.0 - smoothstep(top - 0.05, top + 0.03, fy)) * smoothstep(0.0, 0.2, fb) * smoothstep(0.0, 0.2, 1.0 - fb);
-  vec3 room = mix(vec3(0.1, 0.045, 0.02), book, isBook * 0.7);
-  room = mix(vec3(0.14, 0.07, 0.03), room, smoothstep(0.06, 0.12, fy));
-  // lamps: a bright core and a wide halo that lights the shelves round it
-  vec2 lc = vec2(1.15, 1.7), lid = floor(gp / lc + vec2(0.0, 0.1)), lp = (fract(gp / lc + vec2(0.0, 0.1)) - vec2(0.3 + 0.4 * gH(lid), 0.45 + 0.3 * gH(lid + 3.1))) * lc;
-  float ld = length(lp), core = exp(-ld * ld / 0.006), halo = exp(-ld / 0.38);
-  room = room * (0.25 + 2.6 * halo) + vec3(1.0, 0.8, 0.45) * core * 3.2 + vec3(1.0, 0.55, 0.2) * halo * 0.5;
-  // the glass's own haze, and each pane's slight tint
-  room = mix(room, vec3(0.5, 0.24, 0.08) * (0.15 + halo), 0.35) * mix(vec3(0.86, 0.88, 0.8), vec3(1.05, 1.0, 0.92), gH(gPane + 7.7));
+  vec2 slide = -gt.xy / gt.z;
+  // the far masses, 2 m in: two soft blotch patterns, bent hard by the pane
+  vec2 far = gAt + slide * gDepth * 2.6 + gBend * 1.5 + vec2(gOwn * 3.7, gOwn * 1.3);
+  vec4 gb = texture2D( normalMap, far / 5.5 );
+  float mass = smoothstep(0.3, 0.75, gb.b * 0.6 + gb.a * 0.4);
+  // a tall window hints at shelves across the back: broad level bands, never sharp
+  float bands = 0.5 + 0.5 * sin((far.y + gb.a * 0.5) * 6.2832 / 0.9);
+  mass *= mix(1.0, 0.72 + 0.28 * bands, step(3.0, gTall));
+  vec3 room = mix(vec3(0.2, 0.09, 0.03), vec3(0.72, 0.4, 0.13), mass);
+  // lower is darker (furniture), the upper part catches the lamp's light on the ceiling
+  room *= 0.65 + 0.5 * smoothstep(0.0, max(gTall, 1.0), gAt.y);
+  // the lamp: on a table in a small window, on a bookcase part-way up a tall one; to one side, clear of the mullion
+  float has = step(0.22, gH(vec2(gOwn, 1.7)));
+  float side = gH(vec2(gOwn, 5.1)) < 0.5 ? -1.0 : 1.0;
+  vec2 lamp = vec2(side * (0.22 + 0.3 * gH(vec2(gOwn, 9.3))), gTall < 3.0 ? min(0.3 + 0.35 * gH(vec2(gOwn, 2.9)), max(gTall, 0.6) * 0.5) : gTall * (0.26 + 0.22 * gH(vec2(gOwn, 2.9))));
+  vec2 lp = gAt + slide * gDepth * 1.1 + gBend * 0.55 - lamp;
+  float ld = length(lp * vec2(1.0, 0.85)), size = 0.75 + 0.6 * gH(vec2(gOwn, 4.4));
+  float core = exp(-ld * ld / (0.02 * size)), halo = exp(-ld / (0.65 * size));
+  room = room * (0.55 + has * 2.6 * halo) + has * (vec3(1.0, 0.84, 0.52) * core * 2.8 + vec3(1.0, 0.58, 0.2) * halo * 0.55);
+  // each small pane a slightly different thickness: a little darker or lighter, warmer or greener
+  room *= mix(vec3(0.8, 0.82, 0.74), vec3(1.08, 1.02, 0.94), gH(gPane + 7.7));
   vec3 gUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float ry = dot(reflect(-gV, normal), gUp);
   vec3 mirror = mix(vec3(0.2, 0.14, 0.1), gSky, smoothstep(-0.1, 0.5, ry));
-  float fres = 0.05 + 0.7 * pow(1.0 - max(dot(normal, gV), 0.0), 3.0);
-  totalEmissiveRadiance = mix(vec3(0.07, 0.05, 0.03), room * gGlow * (1.0 - fres) + mirror * fres, gLead);
+  float fres = 0.03 + 0.4 * pow(1.0 - max(dot(normal, gV), 0.0), 3.0);
+  totalEmissiveRadiance = mix(vec3(0.13, 0.08, 0.04), room * gGlow * (1.0 - fres) + mirror * fres, gLead);
 }
 `;
 /**
- * A window of old, uneven glass: nothing behind it is drawn. Its shader paints a room of bookshelves and lamps
- * `depth` metres behind the pane and looks at it through the glass's waves, so its straight lines come out bent and
- * slide as the view moves. The pane is leaded into small panes that each sit at a slightly different angle, mirror
- * the sky differently and catch the sun in turn. Opaque, one texture read a pixel.
+ * A window of thick, uneven glass that cannot be seen through: nothing behind it is drawn. Its shader paints warm and
+ * dark masses that slide and bend as the view moves, a hint of shelves in a tall window, and in most windows one
+ * lamp's glow, each in its own place (the pane's coordinates say which window it is: openings.ts). The pane is leaded
+ * into small panes of slightly different tint that mirror the sky. Opaque, two texture reads a pixel.
  */
 export function glazing(o: { glow?: number; depth?: number; sky?: number } = {}): THREE.MeshStandardMaterial {
   waved ??= waves();
-  const m = new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.1, metalness: 0 }), tile = 2.2;
+  const m = new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.4, metalness: 0 }), tile = 2.2;
   m.normalMap = waved.clone(); m.normalMap.repeat.set(1 / tile, 1 / tile); m.normalMap.needsUpdate = true;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gTile = { value: tile }; sh.uniforms.gGlow = { value: o.glow ?? 1.2 }; sh.uniforms.gDepth = { value: o.depth ?? 0.7 };
@@ -224,7 +234,7 @@ export function glazing(o: { glow?: number; depth?: number; sky?: number } = {})
       .replace('#include <normal_fragment_maps>', G_NORMAL)
       .replace('#include <emissivemap_fragment>', G_ROOM);
   };
-  m.customProgramCacheKey = () => 'building-glazing';
+  m.customProgramCacheKey = () => 'building-glazing-4';
   return m;
 }
 

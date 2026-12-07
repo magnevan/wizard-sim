@@ -778,6 +778,7 @@ function stoneHTML(vs: Volume[]): string {
         ${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}${fld('Measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'Below the wall top, or a fixed height above the base (one storey, say)')}
         ${p.kind !== 'buttress' ? '' : `${sn('Stages', 'steps', p.tiers?.length ?? p.steps ?? 2, 1, '', 'How many sections it rises in, each standing out less (1 to 4). Changing it sets the sections out afresh')}${sn('Cap slope', 'slope', p.slope ?? Math.min(0.45, p.depth * 0.8), 0.05, 'm', 'How far each stage\'s sloped top drops to its face')}`}</div>
       ${p.kind === 'buttress' && vs.length === 1 ? tiersHTML(p, vs[0]) : ''}
+      ${p.kind === 'buttress' ? `<label class="chk" title="For a buttress that stops short of the roof: its top section ends in a slope like the others. Unticked it ends flat, to meet the eave"><input type="checkbox" data-f="topSlope" ${p.topSlope ? 'checked' : ''}> Top section ends in a slope</label>` : ''}
       ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}
     <div class="cap2">Add a course</div>
     <div class="tiles four">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>

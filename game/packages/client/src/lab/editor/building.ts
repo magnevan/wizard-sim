@@ -14,6 +14,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
+import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
 
@@ -118,7 +119,7 @@ function setHover(s: StoneRef | null) {
   if (s?.vol === hoverStone?.vol && s?.key === hoverStone?.key) return;
   hoverStone = s; applyHover();
 }
-const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(`.stone[data-${s.key[0]}="${s.key.slice(2)}"], .stairs[data-${s.key[0]}="${s.key.slice(2)}"]`);
+const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.roofx'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
 function rebuild() {
@@ -693,6 +694,15 @@ function renderInspect() {
       ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}</div>
       ${r.kind === 'flat' ? '' : `<label class="chk" title="Where a wall stands against a taller volume, the roof runs into that volume in place of sloping up from the wall: a bay's roof against the wall behind it"><input type="checkbox" id="v-lean" ${r.lean === false ? '' : 'checked'}> Leans on taller volumes beside it</label>`}
       ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
+      ${r.kind === 'flat' ? '' : `<div class="cap2">On the roof</div>
+      <div class="fields">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}</div>
+      ${(r.dormers ?? []).map((d) => `<div class="stone dormer ${d.hidden ? 'hid' : ''}" data-d="${d.id}">
+        <div class="hd"><span class="thumb"></span><input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+        <div class="fields">${fld('On each wall', `<input type="number" data-df="count" value="${d.count}" step="1" min="1">`, '', 'How many, evenly along each wall')}${fld('Width', `<input type="number" data-df="width" value="${d.width}" step="0.1">`, 'm', 'Across its front')}
+          ${fld('Side walls', `<input type="number" data-df="height" value="${d.height}" step="0.1">`, 'm', 'How tall its front stands above the slope, to its own eaves')}${fld('Set back', `<input type="number" data-df="back" value="${d.back}" step="0.1" min="0">`, 'm', 'How far in from the wall its front stands; 0 puts it flush with the wall')}
+          ${fld('Pitch', `<input type="number" data-df="pitch" value="${d.pitch}" step="1">`, '°', 'Of its own little roof')}</div>
+        ${wallChips(d, v)}</div>`).join('')}
+      <div class="row"><button class="btn" id="v-dormer" title="A row of gable dormers on the roof's slopes">Add dormers</button></div>`}
     </div>
     ${stairsHTML(v)}
     ${stoneHTML([v])}
@@ -709,6 +719,35 @@ function renderInspect() {
   box.querySelectorAll<HTMLElement>('[data-roof]').forEach((b) => { b.onclick = () => { v.roof = { ...defaultRoof(), ...v.roof, kind: b.dataset.roof as RoofKind }; commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-axis]').forEach((b) => { b.onclick = () => { v.roof.axis = b.dataset.axis as 'x' | 'y'; commit(); }; });
   if ($('v-lean')) $('v-lean').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.lean; else v.roof.lean = false; commit(); };
+  if ($('v-dormer')) $('v-dormer').onclick = () => { (v.roof.dormers ??= []).push(newDormers(v)); commit(); };
+  box.querySelectorAll<HTMLElement>('.dormer').forEach((row) => {
+    const ds = v.roof.dormers ?? [], d = ds.find((x) => x.id === row.dataset.d);
+    if (!d) return;
+    const ref: StoneRef = { vol: v.id, key: `d:${d.id}` };
+    row.onmouseenter = () => setHover(ref); row.onmouseleave = () => setHover(null);
+    if (focusStone?.vol === ref.vol && focusStone.key === ref.key) row.classList.add('focus');
+    row.querySelectorAll<HTMLInputElement>('[data-df]').forEach((i) => {
+      i.onchange = () => {
+        const k = i.dataset.df as 'name' | 'count' | 'width' | 'height' | 'back' | 'pitch';
+        if (k === 'name') d.name = i.value;
+        else { const x = Number(i.value); if (!Number.isFinite(x)) return; d[k] = k === 'count' ? Math.max(1, Math.round(x)) : k === 'back' ? Math.max(0, x) : Math.max(0.2, x); }
+        commit();
+      };
+    });
+    row.querySelectorAll<HTMLElement>('[data-wall]').forEach((b) => {
+      const k = b.dataset.wall!;
+      b.onclick = () => {
+        hotWall = null;
+        if (k === 'all') delete d.walls;
+        else { const i = Number(k), next = !d.walls ? [i] : d.walls.includes(i) ? d.walls.filter((o) => o !== i) : [...d.walls, i].sort((a, c) => a - c); if (next.length === v.poly.length) delete d.walls; else d.walls = next; }
+        commit();
+      };
+      if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
+    });
+    row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
+      b.onclick = () => { if (b.dataset.act === 'hide') { if (d.hidden) delete d.hidden; else d.hidden = true; } else if (b.dataset.act === 'del') v.roof.dormers = ds.filter((x) => x !== d); commit(); };
+    });
+  });
   if ($('v-sit')) $('v-sit').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.sit; else v.roof.sit = false; commit(); };
   box.querySelectorAll<HTMLElement>('[data-swall]').forEach((b) => {
     const i = Number(b.dataset.swall);
@@ -846,7 +885,7 @@ function wireStone(vs: Volume[]) {
     commit();
   };
   if (!home) return;
-  box.querySelectorAll<HTMLElement>('.stone').forEach((row) => {
+  box.querySelectorAll<HTMLElement>('.stone:not(.dormer)').forEach((row) => {
     const ref: StoneRef = { vol: vs[0].id, key: row.dataset.c ? `c:${row.dataset.c}` : `p:${row.dataset.p}` };
     row.onmouseenter = () => setHover(ref); row.onmouseleave = () => setHover(null);
     if (focusStone?.vol === ref.vol && focusStone.key === ref.key) row.classList.add('focus');

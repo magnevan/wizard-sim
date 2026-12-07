@@ -25,7 +25,18 @@ export type Roof = {
   lean?: boolean;
   /** false: a sloped roof stays at the wall top where it would otherwise be raised to sit on the cornice (trim.ts roofLift) */
   sit?: boolean;
+  /** capping along the ridges and hips, this many metres wide (roofs.ts); none when absent or 0 */
+  cap?: number;
+  /** finials this many metres tall on the roof's peaks and gable ends; none when absent or 0 */
+  finial?: number;
+  dormers?: Dormers[];
 };
+/**
+ * A set of gable dormers: `count` of them evenly along each eave wall named in `walls` (all eave walls when absent),
+ * each `width` wide with side walls `height` tall, its front standing `back` metres in from the wall line, under its
+ * own little roof at `pitch` degrees.
+ */
+export type Dormers = { id: string; name: string; walls?: number[]; count: number; width: number; height: number; back: number; pitch: number; hidden?: boolean };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
 /** Stairs down from a volume's top on the walls named (edges of the wound footprint), turning the corner between two of them: each step `tread` metres deep and about `rise` high (the rise is evened out over the height). */

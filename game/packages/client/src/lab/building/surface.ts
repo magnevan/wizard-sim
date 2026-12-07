@@ -8,12 +8,13 @@
  */
 import * as THREE from 'three';
 
-const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-trim,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
+const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-plain,sandstone-trim,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
   ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
   limestone: { tile: 3, depth: 0.012, plain: 0xd8cdb8 },
   sandstone: { tile: 3.6, depth: 0.01, plain: 0xdcc9a4 },
+  'sandstone-plain': { tile: 2.4, depth: 0.012, plain: 0xdcc9a4 },
   'sandstone-trim': { tile: 3.6, depth: 0.004, plain: 0xe6d6b4 },
   'dressed-stone': { tile: 2.4, depth: 0.006, plain: 0xe2d6c0 },
   'smooth-stone': { tile: 1.2, depth: 0.006, plain: 0xdccfb4 },
@@ -59,7 +60,7 @@ export function picture(name: string, o: { rough?: number; metal?: number; glow?
     if (h) {
       m.onBeforeCompile = (sh) => {
         if (!m.normalMap) return;
-        sh.uniforms.pHeight = { value: h }; sh.uniforms.pDepth = { value: o.depth }; sh.uniforms.pMottle = { value: 0 };
+        sh.uniforms.pHeight = { value: h }; sh.uniforms.pDepth = { value: o.depth }; sh.uniforms.pMottle = { value: 0 }; sh.uniforms.pTile = { value: 1 }; sh.uniforms.pTone = { value: 0 }; sh.uniforms.pBlock = { value: new THREE.Vector4(0, 1, 0, 0) };
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)
@@ -67,7 +68,7 @@ export function picture(name: string, o: { rough?: number; metal?: number; glow?
           .replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n\ttotalEmissiveRadiance *= texture2D( emissiveMap, vEmissiveMapUv + pOff ).rgb;\n#endif')
           .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D( normalMap, vNormalMapUv + pOff ).xyz * 2.0 - 1.0;\n\tmapN.xy *= normalScale;\n\tnormal = normalize( tbn * mapN );');
       };
-      m.customProgramCacheKey = () => 'building-picture-deep';
+      m.customProgramCacheKey = () => 'building-picture-deep-2';
     }
   }
   return m;
@@ -92,21 +93,40 @@ export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'pale limest
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 
 const PARS = /* glsl */`
-uniform sampler2D pHeight; uniform float pDepth, pMottle;
-vec2 pOff;
+uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone; uniform vec4 pBlock;
+vec2 pOff, pS0, pS1, pId, pShift; float pW, pJ;
+float pHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// the drawn stonework at a texture coordinate: 1 on a block's face, 0 in the joint round it; which block it is
+float pJoint(vec2 uv, out vec2 id) {
+  vec2 m = uv * pTile;
+  float row = floor(m.y / pBlock.y), x = m.x / pBlock.x + row * pBlock.w;
+  id = vec2(floor(x), row);
+  vec2 f = vec2(fract(x) * pBlock.x, fract(m.y / pBlock.y) * pBlock.y), d = min(f, pBlock.xy - f);
+  // a joint thinner than a pixel is drawn a pixel wide and that much fainter, so a far wall does not sparkle
+  float w = max(pBlock.z, pW);
+  return 1.0 - (1.0 - smoothstep(0.0, w, min(d.x, d.y))) * min(1.0, pBlock.z / w);
+}
+float pAt(vec2 at) {
+  float h = textureGrad(pHeight, at, pS0, pS1).r;
+  if (pBlock.x > 0.0) { vec2 id; h = pJoint(at, id) * (0.82 + 0.18 * h); }
+  return h;
+}
 `;
 // the view ray stepped down through the height map, in the face's own frame (found from screen derivatives, as three
-// finds a normal map's), then the last step refined; pOff moves every later texture read to where the ray lands
+// finds a normal map's), then the last step refined; pOff moves every later texture read to where the ray lands. With
+// drawn blocks (pBlock) the height is the joints' own, the picture's only grain on the faces; each block is then a
+// different piece of the paint (pShift) and a shade of its own
 const MARCH = /* glsl */`
-pOff = vec2(0.0);
+pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
 {
   vec3 pN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
   vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
   vec2 s0 = dFdx(vNormalMapUv), s1 = dFdy(vNormalMapUv);
+  pS0 = s0; pS1 = s1; pW = (length(s0) + length(s1)) * 0.5 * pTile;
   vec3 q1p = cross(q1, pN), q0p = cross(pN, q0);
   vec3 pT = q1p * s0.x + q0p * s1.x, pB = q1p * s0.y + q0p * s1.y;
   float pd = max(dot(pT, pT), dot(pB, pB));
-  float pH = textureGrad(pHeight, vNormalMapUv, s0, s1).r;
+  float pH = pAt(vNormalMapUv);
   // from far off the shift is under a pixel: the steps are skipped there, and the normal map carries the relief alone
   if (pd > 0.0 && pDepth * 3.0 > length(s0) + length(s1)) {
     float ps = inversesqrt(pd);
@@ -117,18 +137,37 @@ pOff = vec2(0.0);
     for (int i = 0; i < 6; i++) {
       if (pH >= level) break;
       before = pH; level -= 1.0 / 6.0; at -= stepUv; moved = true;
-      pH = textureGrad(pHeight, at, s0, s1).r;
+      pH = pAt(at);
     }
     if (moved) { float under = pH - level, over = (level + 1.0 / 6.0) - before; at += stepUv * clamp(under / max(under + over, 1e-4), 0.0, 1.0); }
     pOff = at - vNormalMapUv;
   }
   diffuseColor.rgb *= 0.93 + 0.07 * smoothstep(0.0, 0.55, pH);
+  if (pBlock.x > 0.0) {
+    pJ = pJoint(vNormalMapUv + pOff, pId);
+    pShift = vec2(pHash(pId), pHash(pId + 17.3));
+    float pk = pHash(pId + 5.1);
+    diffuseColor.rgb *= mix(0.62, 1.0, pJ) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.0, 0.98, 0.94), vec3(0.96, 0.975, 1.03), pHash(pId + 9.7));
+  }
   // broad patches of tone, from the paint itself read blurred at two far larger scales, so a long wall is not one even colour
   #ifdef USE_MAP
     float pm = dot(texture2D(map, vMapUv * 0.137 + 0.31, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.091 + 0.67, 4.0).rgb, vec3(0.333)), 0.05);
     diffuseColor.rgb *= clamp(1.0 + (pm - 1.0) * pMottle, 0.8, 1.2);
   #endif
 }
+`;
+// the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
+// own slope added to the normal
+const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif';
+const P_NORMAL = /* glsl */`
+vec3 mapN = textureGrad( normalMap, vNormalMapUv + pOff + pShift, pS0, pS1 ).xyz * 2.0 - 1.0;
+mapN.xy *= normalScale;
+if (pBlock.x > 0.0) {
+  vec2 pc = vNormalMapUv + pOff, pi; float pe = max(pBlock.z, pW) * 0.5 / pTile;
+  vec2 pg = vec2(pJoint(pc + vec2(pe, 0.0), pi) - pJoint(pc - vec2(pe, 0.0), pi), pJoint(pc + vec2(0.0, pe), pi) - pJoint(pc - vec2(0.0, pe), pi)) / (2.0 * pe);
+  mapN.xy -= clamp(pg * pDepth * 0.7, -1.5, 1.5);
+}
+normal = normalize( tbn * mapN );
 `;
 
 /** The kit's square paving as a ground's paint, for a plane `units` kit units across with texture coordinates 0 to 1 (a tile is 6 units of four pavers; drawn here at half that size). */
@@ -273,7 +312,18 @@ export type SurfaceOpts = {
   reliefFrom?: string;
   /** how steep the normal map reads (1 unless given) */
   bump?: number;
+  /**
+   * Stonework drawn over the paint (a jointless one) by the shader: blocks `l` metres long in courses `h` tall, each
+   * course set along by `bond` of a block from the one below (half unless given), with joints `joint` metres to each
+   * side of a block's edge (0.007) sunk by the surface's depth. `tone` is how far one block's shade strays from the
+   * next (0.1). Courses are measured from the ground, so they run level round the whole building.
+   */
+  blocks?: { l: number; h: number; bond?: number; joint?: number; tone?: number };
 };
+/** The building's wall stone: jointless sandstone, laid by the shader in regular courses. */
+export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xf0e0d6, blocks: { l: 1.0, h: 0.5, tone: 0.16 }, ...o });
+/** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
+export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff8ea, mottle: 0.8, relief: 0.4, blocks: { l: 1.5, h: 0.75, joint: 0.004, tone: 0.05 }, ...o });
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
   const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
@@ -287,12 +337,14 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
   m.onBeforeCompile = (sh) => {
     if (!m.normalMap) return;
     sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };
+    const b = o.blocks;
+    sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b?.l ?? 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)
-      .replace('#include <map_fragment>', '#ifdef USE_MAP\n\tdiffuseColor *= texture2D( map, vMapUv + pOff );\n#endif')
-      .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D( normalMap, vNormalMapUv + pOff ).xyz * 2.0 - 1.0;\n\tmapN.xy *= normalScale;\n\tnormal = normalize( tbn * mapN );');
+      .replace('#include <map_fragment>', P_MAP)
+      .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface';
+  m.customProgramCacheKey = () => 'building-surface-3';
   return m;
 }

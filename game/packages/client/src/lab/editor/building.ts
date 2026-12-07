@@ -92,8 +92,13 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band' }), art: emblems(), gold: gilt(), wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5, reliefFrom: q.get('roofrelief') ? `slate-${q.get('roofrelief')}` : undefined, relief: q.get('roofdepth') ? Number(q.get('roofdepth')) : undefined, bump: q.get('roofbump') ? Number(q.get('roofbump')) : undefined }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band' }), art: emblems(), gold: gilt(), wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEX = { ...TEX0, named: paints(TEX0) };
+// a trial: the roofing in other relief maps, to compare with the derived ones (the Slates button in the top bar steps through them)
+const slate = (reliefFrom?: string, relief?: number) => surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5, reliefFrom, relief });
+const ROOFS: { label: string; tip: string; mats: typeof TEX }[] = ([['scripted', 'relief worked out from the paint (as it was)', TEX.roof], ['Codex', "Codex's painted height map, at the same depth", slate('slate-codex')], ['Codex deep', "Codex's painted height map, three times as deep", slate('slate-codex', 3)], ['Codex normals', "Codex's own painted normal map, with its height map", slate('slate-codexn')]] as const)
+  .map(([label, tip, roof]) => ({ label, tip, mats: roof === TEX.roof ? TEX : { ...TEX, roof, named: { ...TEX.named, 'roof slate': roof } } }));
+let roofTrial = Math.max(0, ['', 'codex', 'deep', 'codexn'].indexOf(q.get('roofrelief') ?? ''));
 const TEXCLAY = { ...CLAY, wall: surface('sandstone', { paint: false, color: 0xb4aea5 }), trim: surface('sandstone-trim', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
@@ -160,7 +165,7 @@ function applyLight() {
 function rebuild() {
   applyLight();
   disposeGroup(built); built.clear();
-  const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? TEX : set;
+  const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? ROOFS[roofTrial].mats : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
   fitShadow();
   applyHover(); rebuildOverlay();
@@ -739,6 +744,7 @@ function renderTop() {
     <span class="cap">Show</span>
     ${tog('b-clay', clay, 'clay', 'Clay', 'One plain grey for everything: judge the shape, not the colour (Y)')}
     ${tog('b-tex', textured, 'course', 'Texture', 'Painted stone, slate and timber with their relief; in clay, the relief alone (X)')}
+    <button id="b-roof" class="${roofTrial ? 'on' : ''}" title="A trial of the roof slates' relief, now: ${ROOFS[roofTrial].tip}. Click for the next; Shift+click for the one before">Slates: ${ROOFS[roofTrial].label}</button>
     ${tog('b-light', evening, 'shade', 'Evening', 'The low evening sun the concept pictures are painted in; off for plain daylight. Clay is always in daylight (U)')}
     ${tog('b-ao', ao, 'shade', 'Shade', 'Shade in corners and under overhangs (O)')}
     ${tog('b-grid', gridOn, 'grid', 'Grid', `The grid: one cell is ${doc.cell} m (L)`)}
@@ -754,6 +760,7 @@ function renderTop() {
   };
   $('b-clay').onclick = () => { clay = !clay; rebuild(); renderTop(); };
   $('b-tex').onclick = toggleTexture;
+  $('b-roof').onclick = (e) => { roofTrial = (roofTrial + (e.shiftKey ? ROOFS.length - 1 : 1)) % ROOFS.length; if (!textured || clay) toast('Turn Texture on (and Clay off) to see the slates'); rebuild(); renderTop(); };
   $('b-light').onclick = toggleLight;
   $('b-ao').onclick = () => { ao = !ao; renderTop(); };
   $('b-grid').onclick = () => { gridOn = !gridOn; renderTop(); };

@@ -195,9 +195,10 @@ export function roofParts(v: Volume, doc: Building): { key: string; faces: Face[
     if (r.emblem && r.emblemArt) parts.push({ key: 'r:emblemArt', faces: gs.flatMap((g): Face[] => {
       if (!g.peak) return [];
       // kept whole inside the gable: its foot clear of the cornice, its top corners under the raking cornice
-      const rise = g.peak[2] - g.foot, run = Math.max(...g.lines.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]))), slope = rise / Math.max(0.01, run), clear = 0.08 + (r.rake ?? 0) * Math.hypot(1, slope);
-      const w = Math.min(r.emblem!, (rise - 0.08 - clear) / (0.5 + slope / 2)), lo = g.foot + 0.08 + w / 4, hi = Math.max(lo, g.peak[2] - clear - (w / 2) * slope - w / 4);
-      const c: V3 = [g.peak[0] + g.out[0] * 0.05, g.peak[1] + g.out[1] * 0.05, Math.min(hi, Math.max(lo, g.foot + rise * Math.min(0.9, r.emblemAt ?? 0.34)))], u: V3 = [-g.out[1], g.out[0], 0];
+      // the face it sits on starts at the wall top, under where the lifted roof's edge meets it
+      const foot = Math.min(g.foot, v.top), rise = g.peak[2] - foot, run = Math.max(...g.lines.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]))), slope = (g.peak[2] - g.foot) / Math.max(0.01, run), clear = 0.08 + (r.rake ?? 0) * Math.hypot(1, slope);
+      const w = Math.min(r.emblem!, (rise - 0.08 - clear) / (0.5 + slope / 2)), lo = foot + 0.08 + w / 4, hi = Math.max(lo, g.peak[2] - clear - (w / 2) * slope - w / 4);
+      const c: V3 = [g.peak[0] + g.out[0] * 0.05, g.peak[1] + g.out[1] * 0.05, Math.min(hi, Math.max(lo, foot + rise * Math.min(0.9, r.emblemAt ?? 0.34)))], u: V3 = [-g.out[1], g.out[0], 0];
       if (w < 0.2) return [];
       const at = (x: number, z: number): V3 => [c[0] + u[0] * x, c[1] + u[1] * x, c[2] + z];
       return [{ pts: [at(-w / 2, -w / 4), at(w / 2, -w / 4), at(w / 2, w / 4), at(-w / 2, w / 4)], out: g.out, uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }];

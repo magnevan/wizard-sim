@@ -76,9 +76,10 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf') || mats[p.mat]);
-  // the walls in two: up to the wall top, and the gables above it, so a gable (a pediment's face) can be painted on its own
-  const zg = v.top + roofLift(v, doc) + 0.002, flatRoof = v.roof.kind === 'flat', wallMat = col || low ? trim : mats.wall;
-  const lower = flatRoof ? cut.walls : cut.walls.map((f) => ({ ...f, pts: slice(f.pts, zg, false) })).filter((f) => f.pts.length >= 3), gable = flatRoof ? [] : cut.walls.map((f) => ({ ...f, pts: slice(f.pts, zg, true) })).filter((f) => f.pts.length >= 3);
+  // the walls in two: up to the wall top, and the gables above it, so a gable (a pediment's face) can be painted on its
+  // own. A gable starts at the wall top, where its cornice ends; a wall under an eave is all wall, lifted roof or not
+  const zg = v.top + 0.002, zr = v.top + roofLift(v, doc) + 0.05, isGable = (f: Face) => f.pts.some((p) => p[2] > zr), flatRoof = v.roof.kind === 'flat', wallMat = col || low ? trim : mats.wall;
+  const lower = flatRoof ? cut.walls : cut.walls.map((f) => (isGable(f) ? { ...f, pts: slice(f.pts, zg, false) } : f)).filter((f) => f.pts.length >= 3), gable = flatRoof ? [] : cut.walls.filter(isGable).map((f) => ({ ...f, pts: slice(f.pts, zg, true) })).filter((f) => f.pts.length >= 3);
   const parts: [Face[], THREE.Material, string?, string?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [s.roof, flatRoof ? trim : mats.roof, undefined, 'r:roof'], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.key === 'r:emblemArt' ? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),

@@ -180,6 +180,13 @@ try {
     await page.$eval('[data-k="roof.cap"]', (i) => { i.value = '0.2'; i.dispatchEvent(new Event('change')); }); await settle();
     ok((await volume('v2')).roof.cap === 0.2, 'Ridge capping takes a width');
   }
+  // windows and doors
+  await page.click('[data-addo="window"]'); await settle();
+  ok((await volume('v2')).openings?.[0]?.kind === 'window', 'Add windows puts a set of windows on the volume');
+  await page.select('.opening [data-of="head"]', 'round'); await settle();
+  ok((await volume('v2')).openings[0].head === 'round', 'and its Head picks the arch');
+  await page.click('.opening [data-act="del"]'); await settle();
+  ok(!(await volume('v2')).openings?.length, 'and its ✕ removes it');
   // copy and paste
   const had = await B('b.doc().styles["wing stone"].courses.length');
   await page.click('.stone[data-c] [data-act="copy"]'); await settle();

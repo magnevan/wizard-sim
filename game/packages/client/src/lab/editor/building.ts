@@ -14,9 +14,10 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
+import { newOpenings } from '../building/openings';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Dormers, type Pt, type RoofKind, type Volume } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -72,7 +73,9 @@ let clay = q.get('clay') !== '0', ao = q.get('ao') !== '0', gridOn = true;
 let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
 const U = () => doc.cell * M;                     // units per cell
 const std = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9) };
+const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9), glass: new THREE.MeshStandardMaterial({ color: 0x3a2a14, roughness: 0.3, emissive: 0xffb04a, emissiveIntensity: 0.55 }), frame: std(0xc9a24a, 0.5), door: std(0x5b3d24, 0.8) };
+// in clay the pane reads as a dark hole, the frame as the same clay
+const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
 /** The volume whose handles show: the only one selected. */
@@ -95,7 +98,7 @@ type Handle = { type: 'v' | 'm' | 'f'; i: number } | { type: 'top' } | { type: '
 let hotWall: number | null = null;
 
 const ghostOf = (m: THREE.MeshStandardMaterial) => { const g = m.clone(); g.transparent = true; g.opacity = 0.5; return g; };
-const GHOST = { wall: ghostOf(MATS.wall), roof: ghostOf(MATS.roof), clay: ghostOf(MATS.clay) };
+const GHOST = { wall: ghostOf(MATS.wall), roof: ghostOf(MATS.roof), clay: ghostOf(MATS.clay), glass: ghostOf(MATS.glass), frame: ghostOf(MATS.frame), door: ghostOf(MATS.door) };
 const EDGE = {
   hot: new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }),
   cold: new THREE.LineBasicMaterial({ color: 0x2b2f3a, depthTest: false, transparent: true, opacity: 0.55 }),
@@ -119,12 +122,12 @@ function setHover(s: StoneRef | null) {
   if (s?.vol === hoverStone?.vol && s?.key === hoverStone?.key) return;
   hoverStone = s; applyHover();
 }
-const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.roofx'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
+const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.opening'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
 function rebuild() {
   disposeGroup(built); built.clear();
-  const set = aligning ? GHOST : MATS, mats = clay ? { wall: set.clay, roof: set.clay } : set;
+  const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : CLAY) : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
   applyHover(); rebuildOverlay();
 }
@@ -705,6 +708,7 @@ function renderInspect() {
       <div class="row"><button class="btn" id="v-dormer" title="A row of gable dormers on the roof's slopes">Add dormers</button>${pasteBtn(['dormers'])}</div>`}
       <div class="row"><button class="btn" id="v-rcopy" title="Copy this roof: its kind, pitch, overhangs, capping, finials and dormers">Copy roof</button>${pasteBtn(['roof'])}</div>
     </div>
+    ${openingsHTML(v)}
     ${stairsHTML(v)}
     ${stoneHTML([v])}
     <div class="foot"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">${selVertex != null && v.poly.length > 3 ? 'Remove corner' : 'Delete'}</button></div>`;
@@ -720,8 +724,37 @@ function renderInspect() {
   box.querySelectorAll<HTMLElement>('[data-roof]').forEach((b) => { b.onclick = () => { v.roof = { ...defaultRoof(), ...v.roof, kind: b.dataset.roof as RoofKind }; commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-axis]').forEach((b) => { b.onclick = () => { v.roof.axis = b.dataset.axis as 'x' | 'y'; commit(); }; });
   if ($('v-lean')) $('v-lean').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.lean; else v.roof.lean = false; commit(); };
+  box.querySelectorAll<HTMLElement>('[data-addo]').forEach((b) => { b.onclick = () => { (v.openings ??= []).push(newOpenings(v, b.dataset.addo as Openings['kind'])); commit(); }; });
+  box.querySelectorAll<HTMLElement>('.opening').forEach((row) => {
+    const os = v.openings ?? [], o = os.find((x) => x.id === row.dataset.o);
+    if (!o) return;
+    const ref: StoneRef = { vol: v.id, key: `o:${o.id}` };
+    row.onmouseenter = () => setHover(ref); row.onmouseleave = () => setHover(null);
+    if (focusStone?.vol === ref.vol && focusStone.key === ref.key) row.classList.add('focus');
+    row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-of]').forEach((i) => {
+      i.onchange = () => {
+        const k = i.dataset.of!, rec = o as unknown as Record<string, unknown>;
+        if (i instanceof HTMLInputElement && i.type === 'checkbox') rec[k] = i.checked;
+        else if (i instanceof HTMLInputElement && i.type === 'number') { const x = Number(i.value); if (!Number.isFinite(x)) return; rec[k] = ['count', 'rows'].includes(k) ? Math.max(1, Math.round(x)) : k === 'mullions' ? Math.max(0, Math.round(x)) : ['width', 'height'].includes(k) ? Math.max(0.3, x) : k === 'shift' ? x : Math.max(0, x); }
+        else rec[k] = i.value;
+        commit();
+      };
+    });
+    row.querySelectorAll<HTMLElement>('[data-wall]').forEach((b) => {
+      const k = b.dataset.wall!;
+      b.onclick = () => {
+        hotWall = null;
+        if (k === 'all') delete o.walls;
+        else { const i = Number(k), next = !o.walls ? [i] : o.walls.includes(i) ? o.walls.filter((w) => w !== i) : [...o.walls, i].sort((a, c) => a - c); if (next.length === v.poly.length) delete o.walls; else o.walls = next; }
+        commit();
+      };
+      if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
+    });
+    row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
+      b.onclick = () => { if (b.dataset.act === 'copy') { setClip({ kind: 'openings', name: o.name, data: o }); return; } if (b.dataset.act === 'hide') { if (o.hidden) delete o.hidden; else o.hidden = true; } else if (b.dataset.act === 'del') v.openings = os.filter((x) => x !== o); commit(); };
+    });
+  });
   $('v-rcopy').onclick = () => setClip({ kind: 'roof', name: `${v.name}'s roof`, data: v.roof });
-  box.querySelectorAll<HTMLElement>('.roofsec [data-paste]').forEach((b) => { b.onclick = () => void pasteClip([v]); });
   if ($('v-dormer')) $('v-dormer').onclick = () => { (v.roof.dormers ??= []).push(newDormers(v)); commit(); };
   box.querySelectorAll<HTMLElement>('.dormer').forEach((row) => {
     const ds = v.roof.dormers ?? [], d = ds.find((x) => x.id === row.dataset.d);
@@ -798,6 +831,25 @@ function wallNames(v: Volume): string[] {
   const w = wound(v.poly), seen = new Map<string, number>();
   return w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
 }
+/** The openings section: a card per set of windows or doors. */
+function openingsHTML(v: Volume): string {
+  const of = (label: string, k: string, val: number, stepBy: number, unit: string, tip: string) => fld(label, `<input type="number" data-of="${k}" value="${+val.toFixed(3)}" step="${stepBy}">`, unit, tip);
+  return `<div class="sec"><h4>Windows and doors</h4>
+    ${(v.openings ?? []).map((o) => `<div class="stone opening ${o.hidden ? 'hid' : ''}" data-o="${o.id}">
+      <div class="hd"><span class="thumb"></span><input data-of="name" value="${esc(o.name)}" title="This set's name">${eye(o)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      <div class="fields">${fld('Kind', `<select data-of="kind">${opt('window', o.kind)}${opt('door', o.kind)}</select>`, '', 'A window has a pane and a sill; a door has a leaf')}${fld('Head', `<select data-of="head">${opt('pointed', o.head)}${opt('round', o.head)}${opt('flat', o.head)}</select>`, '', 'The shape of its top')}
+        ${of('On each wall', 'count', o.count, 1, '', 'How many, evenly along each wall')}${of('Foot', 'sill', o.sill, 0.1, 'm', 'How far above the volume\'s base it starts')}
+        ${of('Width', 'width', o.width, 0.1, 'm', 'Across the opening')}${of('Height', 'height', o.height, 0.1, 'm', 'From its foot to the top of its head')}
+        ${of('Set back', 'depth', o.depth, 0.02, 'm', 'How deep the pane sits in the wall')}${of('Frame', 'frame', o.frame, 0.01, 'm', 'The width of the frame round the pane')}
+        ${of('Mullions', 'mullions', o.mullions, 1, '', 'Upright bars dividing it')}${of('Transom at', 'transom', o.transom ?? 0, 0.1, 'm', 'A cross bar this far above its foot; 0 for none')}
+        ${of('Rows', 'rows', o.rows ?? 1, 1, '', 'Repeated up the wall: a row on every storey')}${(o.rows ?? 1) > 1 ? of('Every', 'every', o.every ?? 3, 0.05, 'm', 'From one row to the next') : '<span></span>'}
+        ${of('Moved along', 'shift', o.shift ?? 0, 0.1, 'm', 'The whole row moved this far along the wall, to line a door up with a porch')}<span></span></div>
+      ${wallChips(o, v)}
+      <label class="chk" title="A moulding standing out of the wall over the head, and a sill under a window"><input type="checkbox" data-of="hood" ${o.hood ? 'checked' : ''}> Hood moulding and sill</label></div>`).join('')}
+    <div class="row"><button class="btn" data-addo="window" title="A row of windows on the walls">Add windows</button><button class="btn" data-addo="door" title="A door">Add a door</button>${pasteBtn(['openings'])}</div>
+    <p class="meta">One that does not fit its wall, overlaps another or faces into another volume is left out.</p>
+  </div>`;
+}
 /** The stairs section: the walls the steps go down from, and their size. */
 function stairsHTML(v: Volume): string {
   const s = v.steps, h = v.top - v.base, n = s ? Math.max(1, Math.round(h / Math.max(0.05, s.rise))) : 0;
@@ -822,7 +874,7 @@ function tiersHTML(p: Piers, v: Volume): string {
 // ---- copy and paste: one feature (a course, a pier set, dormers), a volume's whole stonework, or its roof ----
 // kept in the browser's storage, so it carries to another building and another tab
 type Shape = ReturnType<typeof profileOf>;
-type Clip = { kind: 'course' | 'piers' | 'dormers' | 'stone' | 'roof'; name: string; data: unknown; profiles?: Record<string, Shape> };
+type Clip = { kind: 'course' | 'piers' | 'dormers' | 'stone' | 'roof' | 'openings'; name: string; data: unknown; profiles?: Record<string, Shape> };
 const CLIP = 'building.clip';
 function clip(): Clip | null { try { return JSON.parse(localStorage.getItem(CLIP) ?? 'null') as Clip | null; } catch { return null; } }
 /** The shapes of the mouldings these courses use, as this building draws them. */
@@ -849,6 +901,7 @@ function pasteClip(vs: Volume[]): boolean {
   else if (c.kind === 'piers') for (const o of homes) piers(o, c.data as Piers);
   else if (c.kind === 'stone') for (const o of homes) { const s = c.data as Stone; for (const x of s.courses ?? []) course(o, x); for (const x of s.piers ?? []) piers(o, x); }
   else if (c.kind === 'dormers') for (const v of vs) { if (v.roof.kind !== 'flat') (v.roof.dormers ??= []).push(fitWalls({ ...fresh<Dormers>(c.data), id: newDormers(v).id }, [v])); }
+  else if (c.kind === 'openings') for (const v of vs) (v.openings ??= []).push(fitWalls({ ...fresh<Openings>(c.data), id: newOpenings(v, 'window').id }, [v]));
   else if (c.kind === 'roof') for (const v of vs) { const r = fresh<Volume['roof']>(c.data); for (const d of r.dormers ?? []) fitWalls(d, [v]); v.roof = r; }
   commit();
   toast(`Pasted ${c.name}`);
@@ -906,7 +959,7 @@ function wireStone(vs: Volume[]) {
   box.querySelectorAll<HTMLElement>('[data-addc]').forEach((b) => { b.onclick = () => { for (const o of homes) (o.courses ??= []).push(newCourse(o, b.dataset.addc!)); commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-addp]').forEach((b) => { b.onclick = () => { for (const o of homes) (o.piers ??= []).push(newPiers(o, b.dataset.addp as Piers['kind'])); commit(); }; });
   if ($('st-copy') && home) $('st-copy').onclick = () => setClip({ kind: 'stone', name: `${vs[0].style ?? vs[0].name}'s stonework`, data: copyStone(home), profiles: shapesOf(home.courses ?? []) });
-  box.querySelectorAll<HTMLElement>('.sec:not(.roofsec) [data-paste]').forEach((b) => { b.onclick = () => void pasteClip(vs); });
+  box.querySelectorAll<HTMLElement>('[data-paste]').forEach((b) => { b.onclick = () => void pasteClip(vs); });
   const pick = $<HTMLSelectElement>('st-style');
   pick.onchange = () => {
     const to = pick.value;
@@ -930,7 +983,7 @@ function wireStone(vs: Volume[]) {
     commit();
   };
   if (!home) return;
-  box.querySelectorAll<HTMLElement>('.stone:not(.dormer)').forEach((row) => {
+  box.querySelectorAll<HTMLElement>('.stone:not(.dormer):not(.opening)').forEach((row) => {
     const ref: StoneRef = { vol: vs[0].id, key: row.dataset.c ? `c:${row.dataset.c}` : `p:${row.dataset.p}` };
     row.onmouseenter = () => setHover(ref); row.onmouseleave = () => setHover(null);
     if (focusStone?.vol === ref.vol && focusStone.key === ref.key) row.classList.add('focus');

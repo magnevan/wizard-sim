@@ -13,6 +13,8 @@ topic: Maps and content
 - The geometry is generated in the editor, in TypeScript, so it can be tuned live: "I plan to be more hands on, and tuning is preferable".
 - Start fresh from main rather than on the earlier agent-driven branch (`worktree-modular-buildings-plan`), which converged slowly and looked flat next to its concept pictures. That branch is superseded by this work; only its concept pictures and its roof idea may be borrowed.
 
+- 2026-12-07: pinnacles stand on the cornice above a pier, not on the pier's own shaft, so the roof's edge runs into them as in the concept picture.
+
 **Rejected.**
 - Voxels: they lose which face, corner and eave the later steps need, and a half-octagon bay is awkward on a voxel grid.
 - Building on the old branch: see above.

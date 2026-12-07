@@ -174,6 +174,21 @@ describe('building stonework', () => {
     v.roof = { ...defaultRoof(), kind: 'flat' };
     expect(roofLift(v, d)).toBe(0);
   });
+  it('a pinnacle stands on the cornice above a pier that reaches the wall top', () => {
+    const v = box('a', 0, 10); v.roof = { ...defaultRoof(), kind: 'hip', pitch: 45, eave: 0.3 };
+    v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 0.8, to: 0, pinnacle: 1.5 }];
+    const south = () => pts(v, doc(v)).filter((q) => q[1] < 0.5 && q[2] > 8.01);
+    // above the wall top: up to its full height, and out past the roof's edge
+    expect(Math.max(...south().map((q) => q[2]))).toBeCloseTo(9.5, 1);
+    expect(Math.min(...south().map((q) => q[1]))).toBeLessThan(-0.3);
+    v.courses = [newCourse(v, 'cornice')];
+    const out = Math.max(...profileOf(doc(v), 'cornice').pts.map((q) => q[0]));
+    // with a cornice wrapping the buttress, as far out as the cornice goes round it
+    expect(Math.min(...south().map((q) => q[1]))).toBeLessThan(-(0.8 * 0.3 + out));
+    // none on a pier that stops short
+    v.piers[0].to = 2;
+    expect(south()).toHaveLength(0);
+  });
   it('a buttress steps back part way up', () => {
     const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0, steps: 2, taper: 0.55 }];
     const p = pts(v, doc(v)).filter((q) => q[1] < -0.01);

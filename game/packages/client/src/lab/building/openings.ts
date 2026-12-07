@@ -75,12 +75,14 @@ export const newOpenings = (v: Volume, kind: Openings['kind']): Openings => {
 
 /** One opening as it stands on its wall: its set and its outline in the wall's plane (t metres along, z up). */
 export type Placed = { o: Openings; shape: P2[] };
+/** One opening that was left out, and why: it does not fit its wall, stands across a pier, faces into another volume, or overlaps another opening. */
+export type Lost = { o: Openings; why: 'fit' | 'pier' | 'volume' | 'overlap' };
 /**
  * Where a volume's openings stand, wall by wall (edges of the wound footprint), left to right. `walls` are shell's.
  * A set is spread evenly along the wall, or within each bay between its piers. One that does not fit its wall, stands
- * across a pier, overlaps another or faces into another volume is left out.
+ * across a pier, overlaps another or faces into another volume is left out, and noted in `lost` when given.
  */
-export function placedOpenings(v: Volume, doc: Building, walls: Face[]): Placed[][] {
+export function placedOpenings(v: Volume, doc: Building, walls: Face[], lost?: Lost[]): Placed[][] {
   const sets = (v.openings ?? []).filter((o) => !o.hidden);
   if (!sets.length || v.colonnade) return walls.map(() => []);
   const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
@@ -106,10 +108,10 @@ export function placedOpenings(v: Volume, doc: Building, walls: Face[]): Placed[
         for (const [b0, b1] of bays) for (let k = 0; k < count; k++) {
           const tc = b0 + ((b1 - b0) * (k + 0.5)) / count + (o.shift ?? 0), shape = outline(o, tc, z0), x0 = shape[0][0], x1 = shape[1][0];
           // a door stands on the floor, so its foot may sit on the wall's own foot
-          if (!shape.every((p, j) => holds(p) || (j < 2 && o.sill <= 0.01 && holds([p[0], p[1] + 0.06])))) continue;
-          if (piers.some(([p0, p1]) => x0 < p1 + 0.02 && x1 > p0 - 0.02)) continue;
+          if (!shape.every((p, j) => holds(p) || (j < 2 && o.sill <= 0.01 && holds([p[0], p[1] + 0.06])))) { lost?.push({ o, why: 'fit' }); continue; }
+          if (piers.some(([p0, p1]) => x0 < p1 + 0.02 && x1 > p0 - 0.02)) { lost?.push({ o, why: 'pier' }); continue; }
           const mid: Pt = [a[0] + d[0] * tc + n[0] * 0.05, a[1] + d[1] * tc + n[1] * 0.05];
-          if (others.some(({ o: w, poly: pl }) => solidFrom(w) < z0 + o.height && w.top > z0 && within(pl, mid))) continue;
+          if (others.some(({ o: w, poly: pl }) => solidFrom(w) < z0 + o.height && w.top > z0 && within(pl, mid))) { lost?.push({ o, why: 'volume' }); continue; }
           here.push({ o, shape });
         }
       }
@@ -119,7 +121,7 @@ export function placedOpenings(v: Volume, doc: Building, walls: Face[]): Placed[
     const kept: Placed[] = [];
     for (const h of here) {
       const [x0, z0] = h.shape[0], x1 = h.shape[1][0], top = Math.max(...h.shape.map((p) => p[1]));
-      if (kept.some((q) => { const qx0 = q.shape[0][0], qx1 = q.shape[1][0], qz0 = q.shape[0][1], qz1 = Math.max(...q.shape.map((p) => p[1])); return x0 < qx1 + 0.05 && x1 > qx0 - 0.05 && z0 < qz1 + 0.05 && top > qz0 - 0.05; })) continue;
+      if (kept.some((q) => { const qx0 = q.shape[0][0], qx1 = q.shape[1][0], qz0 = q.shape[0][1], qz1 = Math.max(...q.shape.map((p) => p[1])); return x0 < qx1 + 0.05 && x1 > qx0 - 0.05 && z0 < qz1 + 0.05 && top > qz0 - 0.05; })) { lost?.push({ o: h.o, why: 'overlap' }); continue; }
       kept.push(h);
     }
     return kept;

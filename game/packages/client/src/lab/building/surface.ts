@@ -253,15 +253,19 @@ export type SurfaceOpts = {
   roughness?: number;
   /** how strongly broad patches of tone show; 0 for an even surface */
   mottle?: number;
+  /** another set of relief maps to wear (textures/relief/<this>-height.png and -normal.png) in place of the surface's own: a trial */
+  reliefFrom?: string;
+  /** how steep the normal map reads (1 unless given) */
+  bump?: number;
 };
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
   const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
-  const paint = o.paint !== false ? tex(name, s.tile, true) : null, normal = tex(`relief/${name}-normal`, s.tile, false);
-  const height = tex(`relief/${name}-height`, s.tile, false), depth = ((o.relief ?? 1) * s.depth) / s.tile;
+  const paint = o.paint !== false ? tex(name, s.tile, true) : null, from = o.reliefFrom && tex(`relief/${o.reliefFrom}-normal`, s.tile, false) ? o.reliefFrom : name, normal = tex(`relief/${from}-normal`, s.tile, false);
+  const height = tex(`relief/${from}-height`, s.tile, false), depth = ((o.relief ?? 1) * s.depth) / s.tile;
   if (!normal || !height) return m;
   // an unloaded picture draws black: the plain colour stands in until all of them are in
-  void surfacesReady().then(() => { m.map = paint; m.normalMap = normal; m.color.set(o.color ?? 0xffffff); m.needsUpdate = true; });
+  void surfacesReady().then(() => { m.map = paint; m.normalMap = normal; if (o.bump != null) m.normalScale.set(o.bump, o.bump); m.color.set(o.color ?? 0xffffff); m.needsUpdate = true; });
   m.onBeforeCompile = (sh) => {
     if (!m.normalMap) return;
     sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };

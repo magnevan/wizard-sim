@@ -301,7 +301,12 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
       add(o, 'wall', stone); add(o, 'frame', frame);
       // a round-headed door's leaf is a painted pair of doors (mats.doorArt), the picture fitted to its outline
       const tall = Math.max(...shape.map((p) => p[1])) - z0, painted = o.kind === 'door' && o.head === 'round';
-      add(o, painted ? 'doorArt' : o.kind === 'door' ? 'door' : 'glass', [{ pts: shape.map((p) => P(p, D)), out: wallOut, ...(painted ? { uv: shape.map((p): [number, number] => [(p[0] - x0) / (x1 - x0), (p[1] - z0) / tall]) } : {}) }]);
+      // a pane tells its glass which window it is: u is metres from the window's middle plus 64 for each step of a number of
+      // its own, v metres above its foot plus 16 for each half metre of its height (surface.ts glazing reads them back)
+      const own = Math.abs(Math.round(x0 * 13 + z0 * 7 + wallOut[0] * 57 + wallOut[1] * 91)) % 200, glass = o.kind !== 'door';
+      const uv = painted ? shape.map((p): [number, number] => [(p[0] - x0) / (x1 - x0), (p[1] - z0) / tall])
+        : glass ? shape.map((p): [number, number] => [p[0] - (x0 + x1) / 2 + 32 + 64 * own, p[1] - z0 + 16 * Math.min(31, Math.round(tall * 2))]) : null;
+      add(o, painted ? 'doorArt' : glass ? 'glass' : 'door', [{ pts: shape.map((p) => P(p, D)), out: wallOut, ...(uv ? { uv } : {}) }]);
       if (o.room && o.kind === 'window') {
         // a lit room behind the pane: the opening carried back to a bright end wall with shelves across it
         const R = D + ROOM, sides: Face[] = shape.map((p, k) => { const q = shape[(k + 1) % m]; return { pts: [P(p, D), P(q, D), P(q, R), P(p, R)], out: inward(p, q) }; });

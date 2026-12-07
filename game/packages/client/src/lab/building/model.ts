@@ -33,8 +33,8 @@ export type Roof = {
   rake?: number;
   /** a round emblem this many metres across in the middle of each gable; none when absent or 0 */
   emblem?: number;
-  /** the emblem is a painted panel twice as wide as tall (mats.emblem), `emblem` metres wide, in place of the round boss */
-  emblemArt?: boolean;
+  /** the emblem is a painted cut-out twice as wide as tall, `emblem` metres wide, in place of the round boss: the name of its picture (textures/decor/emblem-*.png); true is 'emblem-book' */
+  emblemArt?: boolean | string;
   /** how far up its gable the emblem's middle sits, 0 the foot to 1 the peak (about a third unless given) */
   emblemAt?: number;
   dormers?: Dormers[];
@@ -63,8 +63,8 @@ export type Openings = { id: string; name: string; kind: 'window' | 'door'; wall
  * A volume standing on columns (columns.ts): open below a beam `beam` metres deep at its top, with columns `width`
  * across about every `spacing` metres along the walls named in `walls` (every wall when absent), round or square.
  */
-/** `paired`: on its longest walls the columns stand in a pair at each end, the middle left open. `pedestal`: each column stands on a square block this tall. `capitals`: each is crowned by a carved gilt capital (mats.capital). */
-export type Colonnade = { walls?: number[]; spacing: number; width: number; round: boolean; beam: number; paired?: boolean; pedestal?: number; capitals?: boolean };
+/** `spacing`: about this far from one stop to the next along a wall; 0 puts stops at the wall's ends only. `cluster`: how many columns stand together at each stop (one unless given), where the wall has room. `paired`: the old way to say cluster 2 with spacing 0. `pedestal`: each column stands on a square block this tall. `capitals`: each is crowned by a carved gilt capital (mats.capital). */
+export type Colonnade = { walls?: number[]; spacing: number; width: number; round: boolean; beam: number; cluster?: number; paired?: boolean; pedestal?: number; capitals?: boolean };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
  * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its
@@ -108,6 +108,30 @@ export function isConvex(poly: Pt[]): boolean {
   if (n < 3 || Math.abs(area(p)) < EPS) return false;
   for (let i = 0; i < n; i++) if (cross(sub(p[(i + 1) % n], p[i]), sub(p[(i + 2) % n], p[(i + 1) % n])) < -EPS) return false;
   return true;
+}
+/** The picture a roof's painted emblem wears, or null for the round boss. */
+export const emblemPicture = (r: Roof): string | null => (typeof r.emblemArt === 'string' ? r.emblemArt : r.emblemArt ? 'emblem-book' : null);
+function holds(pl: Pt[], p: Pt): boolean {
+  let c = false;
+  for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; }
+  return c;
+}
+/**
+ * Raises (or lowers) the tops of the volumes `ids` by d metres. Whatever stands on a raised top rides up whole, base
+ * and top, with what stands on it in turn: a lantern on its tower, a porch on its landing. A chosen volume that stands
+ * on another chosen one rides too, in place of growing. No wall gets shorter than a quarter metre.
+ */
+export function raiseTops(doc: Building, ids: string[], d: number): void {
+  const done = new Set<Volume>();
+  const lift = (v: Volume, by: number, whole: boolean) => {
+    if (done.has(v)) return;
+    done.add(v);
+    const old = v.top;
+    if (whole) v.base += by;
+    v.top = whole ? v.top + by : Math.max(v.base + 0.25, v.top + by);
+    for (const o of doc.volumes) if (!done.has(o) && o.poly.length >= 3 && Math.abs(o.base - old) < 0.02 && (holds(v.poly, centroid(o.poly)) || holds(o.poly, centroid(v.poly)))) lift(o, v.top - old, true);
+  };
+  for (const v of doc.volumes.filter((x) => ids.includes(x.id)).sort((a, b) => a.base - b.base)) lift(v, d, false);
 }
 export const centroid = (p: Pt[]): Pt => [p.reduce((s, v) => s + v[0], 0) / p.length, p.reduce((s, v) => s + v[1], 0) / p.length];
 

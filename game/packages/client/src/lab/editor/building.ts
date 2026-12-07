@@ -73,9 +73,10 @@ let clay = q.get('clay') !== '0', ao = q.get('ao') !== '0', gridOn = true;
 let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
 const U = () => doc.cell * M;                     // units per cell
 const std = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9), glass: new THREE.MeshStandardMaterial({ color: 0x3a2a14, roughness: 0.3, emissive: 0xffb04a, emissiveIntensity: 0.55 }), frame: std(0xc9a24a, 0.5), door: std(0x5b3d24, 0.8) };
+const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9), glass: new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.15, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0xffb04a, emissiveIntensity: 0.25 }), frame: std(0xc9a24a, 0.5), door: std(0x5b3d24, 0.8),
+  room: new THREE.MeshStandardMaterial({ color: 0x6a4a22, roughness: 0.9, emissive: 0xffb860, emissiveIntensity: 0.95 }), shelf: new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: 0.9, emissive: 0x8a4a14, emissiveIntensity: 0.35 }) };
 // in clay the pane reads as a dark hole, the frame as the same clay
-const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9) };
+const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
 /** The volume whose handles show: the only one selected. */
@@ -98,7 +99,7 @@ type Handle = { type: 'v' | 'm' | 'f'; i: number } | { type: 'top' } | { type: '
 let hotWall: number | null = null;
 
 const ghostOf = (m: THREE.MeshStandardMaterial) => { const g = m.clone(); g.transparent = true; g.opacity = 0.5; return g; };
-const GHOST = { wall: ghostOf(MATS.wall), roof: ghostOf(MATS.roof), clay: ghostOf(MATS.clay), glass: ghostOf(MATS.glass), frame: ghostOf(MATS.frame), door: ghostOf(MATS.door) };
+const GHOST = { wall: ghostOf(MATS.wall), roof: ghostOf(MATS.roof), clay: ghostOf(MATS.clay), glass: ghostOf(MATS.glass), frame: ghostOf(MATS.frame), door: ghostOf(MATS.door), room: ghostOf(MATS.room), shelf: ghostOf(MATS.shelf) };
 const EDGE = {
   hot: new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }),
   cold: new THREE.LineBasicMaterial({ color: 0x2b2f3a, depthTest: false, transparent: true, opacity: 0.55 }),
@@ -846,7 +847,9 @@ function openingsHTML(v: Volume): string {
         ${of('Rows', 'rows', o.rows ?? 1, 1, '', 'Repeated up the wall: a row on every storey')}${(o.rows ?? 1) > 1 ? of('Every', 'every', o.every ?? 3, 0.05, 'm', 'From one row to the next') : '<span></span>'}
         ${of('Moved along', 'shift', o.shift ?? 0, 0.1, 'm', 'The whole row moved this far along the wall, to line a door up with a porch')}<span></span></div>
       ${wallChips(o, v)}
-      <label class="chk" title="A moulding standing out of the wall over the head, and a sill under a window"><input type="checkbox" data-of="hood" ${o.hood ? 'checked' : ''}> Hood moulding and sill</label></div>`).join('')}
+      <label class="chk" title="A moulding standing out of the wall over the head, and a sill under a window. Where a course tops out at the window's foot, that course is the sill and the window adds none"><input type="checkbox" data-of="hood" ${o.hood ? 'checked' : ''}> Hood moulding and sill</label>
+      <label class="chk" title="Under a pointed or round head, each light gets its own arch, with a ring above two lights. Needs at least one mullion"><input type="checkbox" data-of="tracery" ${o.tracery ? 'checked' : ''}> Tracery in the head</label>
+      ${o.kind === 'window' ? `<label class="chk" title="A lit room set back behind the pane, seen through the glass in the coloured view"><input type="checkbox" data-of="room" ${o.room ? 'checked' : ''}> Lit room behind the glass</label>` : ''}</div>`).join('')}
     <div class="row"><button class="btn" data-addo="window" title="A row of windows on the walls">Add windows</button><button class="btn" data-addo="door" title="A door">Add a door</button>${pasteBtn(['openings'])}</div>
     <p class="meta">One that does not fit its wall, stands across a pilaster or buttress, overlaps another or faces into another volume is left out.</p>
   </div>`;

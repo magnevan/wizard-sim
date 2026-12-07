@@ -16,7 +16,13 @@ topic: 3D view
 - Courses (and brackets) stop either side of an opening in their way, using the opening's width at the course's height plus its hood moulding (`widthAt`), unless the course has `cross`.
 - Each set is its own mesh `o:<id>`, in three materials: the stone round it (reveal, hood moulding, sill), the frame with its mullions and transom, and the pane or door leaf. The pane glows warm in the coloured view and is dark grey in clay; the frame is gold and the leaf brown.
 
+- A window's own sill block gives way where an unbroken course tops out at its foot: that course is the sill.
+- Tracery (`tracery`) is built from the same head outline as the opening, at each light's width, so it follows the head kind (pointed or round; none under a flat head).
+- A lit room (`room`, windows only) is real geometry: the opening carried back about 1.1 m behind the pane to a bright end wall with shelves, and the pane is see-through in the coloured view.
+
 **Why.** A wall is convex in its plane, so clipping keeps every piece convex and needs no new kind of face. Working in the wall's plane makes round and pointed heads the same code as flat ones. Leaving a bad opening out shows the problem at once, as for dormers; the numbers can then be changed.
+
+The room is real geometry set back, rather than a painted pane or a shader trick, because it must read from the game camera (it parallaxes as the view moves) and costs only a few faces per window.
 
 **Precedence.** Piers win over openings: an opening gives way (is left out), because the piers set the bays the openings are spread in. Openings win over courses: a course stops against an opening, unless told to cross with `cross`. One placement function serves both the hole in the wall and the gap in the course, so the two cannot disagree about where an opening stands.
 
@@ -25,6 +31,6 @@ topic: 3D view
 - Clipping an opening to the wall: a half window with its frame cut is wrong more often than a missing one.
 - A hand-placed list of openings: sets evenly per wall match how piers and dormers are placed, and a row up the wall is one set.
 
-**Consequences.** Changing the count, width or height can drop openings without a message. A window's own sill block overlaps a sill course at the same height. Pilasters do not stop at openings (the opening gives way instead). No setting lets a course pass behind a hood moulding. Not done: tracery in the head, a lit room set back behind the glass, panels under windows.
+**Consequences.** Changing the count, width or height can drop openings without a message. Pilasters do not stop at openings (the opening gives way instead). No setting lets a course pass behind a hood moulding. Not done: quatrefoils or other tracery patterns, panels under windows; neighbouring windows' rooms are separate boxes, and a room is not checked to stay inside the volume.
 
 **Record.** [The thread](../../threads/building-kit.md).

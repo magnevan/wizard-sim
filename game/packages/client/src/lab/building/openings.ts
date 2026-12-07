@@ -3,11 +3,11 @@
  * the wall, z up): the wall is rebuilt as the pieces round the opening, and the opening gets a reveal, a pane set back
  * in it, a frame with mullions, and a hood moulding and sill standing out of the wall.
  */
-import { pierSpans } from './trim';
+import { courseRows, pierSpans, profileHeight, profileOf, stoneOf } from './trim';
 import { wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
 
 type P2 = [number, number];
-export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' };
+export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' };
 
 const EPS = 1e-9;
 /** The part of a convex polygon where f <= 0 (f linear). */
@@ -54,7 +54,7 @@ export const newOpenings = (v: Volume, kind: Openings['kind']): Openings => {
   let n = 1; while (os.some((o) => o.id === `o${n}`)) n++;
   return kind === 'door'
     ? { id: `o${n}`, name: 'door', kind, count: 1, width: 1.6, height: 3, sill: 0, head: 'pointed', depth: 0.3, frame: 0.1, mullions: 0, hood: true }
-    : { id: `o${n}`, name: 'windows', kind, count: 2, width: 1.2, height: 2.6, sill: 1.2, head: 'pointed', depth: 0.22, frame: 0.07, mullions: 1, hood: true };
+    : { id: `o${n}`, name: 'windows', kind, count: 2, width: 1.2, height: 2.6, sill: 1.2, head: 'pointed', depth: 0.22, frame: 0.07, mullions: 1, hood: true, tracery: true, room: true };
 };
 
 /** One opening as it stands on its wall: its set and its outline in the wall's plane (t metres along, z up). */
@@ -116,8 +116,8 @@ export function widthAt(pl: Placed, za: number, zb: number): [number, number] | 
   const m = pl.o.hood ? HOOD : 0;
   return [Math.min(...part.map((p) => p[0])) - m, Math.max(...part.map((p) => p[0])) + m];
 }
-/** How wide a hood moulding is, and how far it stands out of the wall. */
-const HOOD = 0.14, PROUD = 0.07;
+/** How wide a hood moulding is, and how far it stands out of the wall; how deep the lit room behind a pane is. */
+const HOOD = 0.14, PROUD = 0.07, ROOM = 1.1;
 
 /**
  * A volume's walls with its openings cut through them, and each opening set's own parts (keyed 'o:<id>'): the stone
@@ -131,6 +131,9 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
     const k = `${o.id}:${mat}`; if (!bucket.has(k)) { const p: OpeningPart = { key: `o:${o.id}`, faces: [], mat }; bucket.set(k, p); parts.push(p); }
     bucket.get(k)!.faces.push(...faces);
   };
+  // a course whose top lies at a window's foot is that window's sill: where each unbroken course tops out, and on which walls
+  const sills = (stoneOf(v, doc).courses ?? []).filter((c) => !c.hidden && !c.dash).flatMap((c) => courseRows(c, v, doc).map((z) => ({ top: z + profileHeight(profileOf(doc, c.profile)) * c.scale, walls: c.walls })));
+  const onSill = (i: number, z: number) => sills.some((s) => (!s.walls || s.walls.includes(i)) && s.top > z - 0.13 && s.top < z + 0.03);
   walls.forEach((face, i) => {
     const a = poly[i], b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 1e-6 || i >= poly.length) { out.push(face); return; }
@@ -181,7 +184,26 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
         c.forEach((p, k) => { const q = c[(k + 1) % 4]; frame.push({ pts: [P(p, Df), P(q, Df), P(q, D), P(p, D)], out: neg(inward(p, q)) }); });
       };
       const bars = Math.max(0, Math.round(o.mullions));
-      for (let j = 1; j <= bars; j++) { const t = x0 + (o.width * j) / (bars + 1); bar(t - 0.03, t + 0.03, z0 + f, Math.min(headZ(t - 0.03), headZ(t + 0.03)) - f); }
+      /** A bar of the frame following a line in the wall's plane. */
+      const strip = (line: P2[], wd: number) => {
+        for (let k = 0; k + 1 < line.length; k++) {
+          const p = line[k], q = line[k + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (l < 1e-6) continue;
+          const nx = (-(q[1] - p[1]) / l) * (wd / 2), nz = ((q[0] - p[0]) / l) * (wd / 2), c: P2[] = [[p[0] - nx, p[1] - nz], [q[0] - nx, q[1] - nz], [q[0] + nx, q[1] + nz], [p[0] + nx, p[1] + nz]];
+          frame.push({ pts: c.map((x) => P(x, Df)), out: wallOut });
+          for (const [s, e] of [[c[0], c[1]], [c[2], c[3]]]) frame.push({ pts: [P(s, Df), P(e, Df), P(e, D), P(s, D)], out: neg(inward(s, e)) });
+        }
+      };
+      // tracery: each light under its own arch springing where the head does, and over two lights a ring between them
+      const traced = !!o.tracery && bars > 0 && o.head !== 'flat', lw = o.width / (bars + 1);
+      for (let j = 1; j <= bars; j++) { const t = x0 + lw * j; bar(t - 0.03, t + 0.03, z0 + f, traced ? zs : Math.min(headZ(t - 0.03), headZ(t + 0.03)) - f); }
+      if (traced) {
+        for (let j = 0; j <= bars; j++) strip(outline({ ...o, width: lw, height: riseOf({ ...o, width: lw }) + 0.1 }, x0 + lw * (j + 0.5), zs - 0.1).slice(2), 0.05);
+        if (bars === 1) {
+          const tc = (x0 + x1) / 2, r = o.width * (o.head === 'pointed' ? 0.19 : 0.13), zc = zs + o.width * (o.head === 'pointed' ? 0.56 : 0.31);
+          strip(Array.from({ length: 17 }, (_, k): P2 => [tc + r * Math.cos((Math.PI * k) / 8), zc + r * Math.sin((Math.PI * k) / 8)]), 0.05);
+        }
+      }
       if (o.transom && z0 + o.transom < zs) bar(x0 + f, x1 - f, z0 + o.transom - 0.03, z0 + o.transom + 0.03);
       if (o.hood) {
         // a hood moulding over the head, and under a window a sill, both standing out of the wall
@@ -191,13 +213,22 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
           stone.push({ pts: [P(p, -pr), P(q, -pr), P(oq, -pr), P(op, -pr)], out: wallOut }, { pts: [P(op, -pr), P(oq, -pr), P(oq), P(op)], out: neg(inward(p, q)) }, { pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: inward(p, q) });
         }
         for (const k of [2, m - 1]) stone.push({ pts: [P(shape[k], -pr), P(outer[k], -pr), P(outer[k]), P(shape[k])], out: [0, 0, -1] });
-        if (o.kind === 'window') {
+        // no sill of its own where a course is the sill
+        if (o.kind === 'window' && !onSill(i, z0)) {
           const c: P2[] = [[x0 - 0.12, z0 - 0.12], [x1 + 0.12, z0 - 0.12], [x1 + 0.12, z0], [x0 - 0.12, z0]];
           stone.push({ pts: c.map((p) => P(p, -0.1)), out: wallOut });
           c.forEach((p, k) => { const q = c[(k + 1) % 4]; stone.push({ pts: [P(p, -0.1), P(q, -0.1), P(q), P(p)], out: neg(inward(p, q)) }); });
         }
       }
       add(o, 'wall', stone); add(o, 'frame', frame); add(o, o.kind === 'door' ? 'door' : 'glass', [{ pts: shape.map((p) => P(p, D)), out: wallOut }]);
+      if (o.room && o.kind === 'window') {
+        // a lit room behind the pane: the opening carried back to a bright end wall with shelves across it
+        const R = D + ROOM, sides: Face[] = shape.map((p, k) => { const q = shape[(k + 1) % m]; return { pts: [P(p, D), P(q, D), P(q, R), P(p, R)], out: inward(p, q) }; });
+        const shelves: Face[] = [], top = Math.max(...shape.map((p) => p[1])), slat = (c: P2[]) => shelves.push({ pts: c.map((p) => P(p, R - 0.06)), out: wallOut });
+        for (let z = z0 + 0.45; z < top; z += 0.45) slat([[x0, z - 0.03], [x1, z - 0.03], [x1, z + 0.03], [x0, z + 0.03]]);
+        for (let t = x0 + 0.45; t < x1 - 0.2; t += 0.9) slat([[t - 0.025, z0], [t + 0.025, z0], [t + 0.025, top], [t - 0.025, top]]);
+        add(o, 'shelf', [...sides, ...shelves]); add(o, 'room', [{ pts: shape.map((p) => P(p, R)), out: wallOut }]);
+      }
     }
   });
   return { walls: out, parts };

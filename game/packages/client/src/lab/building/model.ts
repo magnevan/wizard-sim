@@ -42,11 +42,20 @@ export type Dormers = { id: string; name: string; walls?: number[]; count: numbe
 /** Stairs down from a volume's top on the walls named (edges of the wound footprint), turning the corner between two of them: each step `tread` metres deep and about `rise` high (the rise is evened out over the height). */
 export type Steps = { walls: number[]; tread: number; rise: number };
 /**
+ * A set of windows or doors (openings.ts): `count` of them evenly along each wall named in `walls` (every wall when
+ * absent), each `width` by `height` metres over all with its foot `sill` metres above the volume's base, under a flat,
+ * round or pointed head. `depth`: how far the pane sits back in the wall; `frame`: the frame's width; `mullions`:
+ * upright bars dividing it; `transom`: a cross bar this far above the sill (none when absent or 0); `hood`: a hood
+ * moulding over the head and a sill under a window; `rows` and `every`: repeated up the wall, a row per storey. `shift`: the whole row moved this many metres along
+ * the wall.
+ */
+export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; rows?: number; every?: number; shift?: number; hidden?: boolean };
+/**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
  * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its
- * top to its base.
+ * top to its base. `openings`: its windows and doors.
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[] };
 export type Camera = { pos: V3; target: V3; fov: number };
 /**
  * `profiles`: the building's own mouldings, by name; one named as a shared or built-in one (trim.ts) replaces it here.

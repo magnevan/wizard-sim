@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { shell, type Building, type Face, type Volume } from './model';
+import { cutOpenings } from './openings';
 import { roofParts } from './roofs';
 import { roofLift, trimParts } from './trim';
 
@@ -44,14 +45,16 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
 }
 
 /**
- * One volume: a walls mesh, a roof mesh and a mesh per course and pier set (trim.ts; userData.stone is its key), each
+ * One volume: a walls mesh (its openings cut out, openings.ts), a roof mesh and a mesh per course, pier set, roof extra
+ * and opening set (userData.stone is its key), each
  * casting and taking shadow. Its group carries userData.vol (the id).
  */
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material }): THREE.Group {
-  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group();
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material }): THREE.Group {
+  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), cut = cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
-  const parts: [Face[], THREE.Material, string?][] = [[s.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, mats.wall, p.key]),
-    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, p.roof ? mats.roof : mats.wall, p.key])];
+  const parts: [Face[], THREE.Material, string?][] = [[cut.walls, mats.wall], [s.roof, v.roof.kind === 'flat' ? mats.wall : mats.roof], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, mats.wall, p.key]),
+    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, p.roof ? mats.roof : mats.wall, p.key]),
+    ...cut.parts.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? undefined : mats[p.mat]) ?? mats.wall, p.key])];
   for (const [faces, mat, stone] of parts) {
     if (!faces.length) continue;
     const m = new THREE.Mesh(geometry(faces), mat);

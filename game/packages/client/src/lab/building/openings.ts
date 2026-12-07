@@ -134,8 +134,8 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
     bucket.get(k)!.faces.push(...faces);
   };
   // a course whose top lies at a window's foot is that window's sill: where each unbroken course tops out, and on which walls
-  const sills = (stoneOf(v, doc).courses ?? []).filter((c) => !c.hidden && !c.dash).flatMap((c) => courseRows(c, v, doc).map((z) => ({ top: z + profileHeight(profileOf(doc, c.profile)) * c.scale, walls: c.walls })));
-  const onSill = (i: number, z: number) => sills.some((s) => (!s.walls || s.walls.includes(i)) && s.top > z - 0.13 && s.top < z + 0.03);
+  const sills = (stoneOf(v, doc).courses ?? []).filter((c) => !c.hidden && !c.dash).flatMap((c) => courseRows(c, v, doc).map((z) => ({ foot: z, top: z + profileHeight(profileOf(doc, c.profile)) * c.scale, walls: c.walls })));
+  const onSill = (i: number, z: number) => sills.find((s) => (!s.walls || s.walls.includes(i)) && s.top > z - 0.13 && s.top < z + 0.03);
   walls.forEach((face, i) => {
     const a = poly[i], b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 1e-6 || i >= poly.length) { out.push(face); return; }
@@ -222,12 +222,13 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
           c.forEach((p, k) => { const q = c[(k + 1) % 4]; stone.push({ pts: [P(p, -0.1), P(q, -0.1), P(q), P(p)], out: neg(inward(p, q)) }); });
         }
       }
-      if (o.panel && o.panel > 0.2 && o.kind === 'window' && z0 - 0.41 - o.panel > v.base + 0.05) {
+      if (o.panel && o.panel > 0.2 && o.kind === 'window' && (onSill(i, z0)?.foot ?? z0 - 0.12) - 0.29 - o.panel > v.base + 0.05) {
         // a plaque under the window: an apron of dressed stone hanging from the sill, as wide as the sill, with a band
         // along its foot; the painted panel (mats.plaque) is sunk into it behind a splayed reveal, as tall as panel
+        // (under a course that is the sill, it hangs from that course's foot)
         // and reaching panelWide past the window on each side
         const px0 = x0 - Math.max(0, o.panelWide ?? 0), px1 = x1 + Math.max(0, o.panelWide ?? 0);
-        const at = z0 - 0.12, pt = at - 0.1, pb = pt - o.panel, ab = pb - 0.1, ax0 = px0 - 0.12, ax1 = px1 + 0.12, A = 0.07, F = 0.012, r = 0.055;
+        const at = onSill(i, z0)?.foot ?? z0 - 0.12, pt = at - 0.1, pb = pt - o.panel, ab = pb - 0.1, ax0 = px0 - 0.12, ax1 = px1 + 0.12, A = 0.07, F = 0.012, r = 0.055;
         const rect = (ta: number, tb: number, za: number, zb: number): P2[] => [[ta, za], [tb, za], [tb, zb], [ta, zb]];
         const boss = (c: P2[], pr: number, into: Face[]) => { into.push({ pts: c.map((p) => P(p, -pr)), out: wallOut }); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; into.push({ pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: neg(inward(p, q)) }); }); };
         // the apron's face is four slabs round the sunk panel, which share their inner edges with the reveal

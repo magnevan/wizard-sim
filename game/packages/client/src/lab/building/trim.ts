@@ -21,9 +21,12 @@ export type Course = { id: string; name: string; profile: string; at: number; fr
  * below the wall top where they end, or (toFrom: 'base') above the base. `walls`: the walls they stand on (edges of the
  * wound footprint); all when absent. `corner`: how they stand at a corner: wrapped round it (the default), one square
  * to each wall, or a single one on the diagonal. A buttress rises in `steps` stages (2 unless given), each standing out
- * less, down to `taper` of its depth at the top (0.55), each capped by a slope `slope` metres high.
+ * less, down to `taper` of its depth at the top (0.55), each capped by a slope `slope` metres high. `tiers`, when
+ * present, gives each stage's height and depth outright in place of `steps` and `taper`.
  */
-export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number };
+export type Piers = { id: string; name: string; kind: 'pilaster' | 'buttress'; place: 'corners' | 'spaced' | 'both'; width: number; depth: number; spacing: number; by?: 'spacing' | 'count'; count?: number; from: number; to: number; toFrom?: 'top' | 'base'; walls?: number[]; hidden?: boolean; corner?: 'wrap' | 'square' | 'diagonal'; steps?: number; taper?: number; slope?: number; tiers?: Tier[] };
+/** One stage of a buttress as the file keeps it: `top` metres above the buttress's foot where it ends (the last one runs to the buttress's top whatever it says), standing out `depth`. */
+export type Tier = { top: number; depth: number };
 const onWall = (x: { walls?: number[] }, i: number) => !x.walls || x.walls.includes(i);
 
 export const PRESETS: Record<string, Profile> = {
@@ -57,7 +60,7 @@ export function newCourse(v: Stone, kind: keyof typeof STARTS | string): Course 
 }
 export function newPiers(v: Stone, kind: Piers['kind']): Piers {
   return kind === 'buttress'
-    ? { id: nextId(v.piers ?? [], 'p'), name: 'buttresses', kind, place: 'corners', width: 0.9, depth: 0.7, spacing: 4.8, from: 0, to: 2 }
+    ? { id: nextId(v.piers ?? [], 'p'), name: 'buttresses', kind, place: 'corners', width: 0.9, depth: 0.7, spacing: 4.8, from: 0, to: 0, steps: 3, taper: 0.3 }
     : { id: nextId(v.piers ?? [], 'p'), name: 'pilasters', kind, place: 'both', width: 0.6, depth: 0.14, spacing: 3.6, from: 0, to: 0 };
 }
 
@@ -89,16 +92,27 @@ function spans(p: Piers, len: number): [number, number][] {
 }
 /** One stage of a pier: it shows from `lo` to `zb` standing out `depth`, with a cap sloping down `slope` to its face; its block starts at `za`, inside the stage below. */
 type Stage = { za: number; lo: number; zb: number; depth: number; slope: number };
+/**
+ * A buttress's stages over a height of `h` metres, bottom up: the file's own (kept in order and inside the height), or
+ * `steps` of them worked out from `taper`, the lower ones taller.
+ */
+export function pierTiers(p: Piers, h: number): Tier[] {
+  if (p.tiers?.length) {
+    let last = 0;
+    return p.tiers.map((t, k) => { const left = p.tiers!.length - 1 - k; last = k === p.tiers!.length - 1 ? h : Math.max(last + 0.1, Math.min(h - 0.1 * left, t.top)); return { top: last, depth: Math.max(0.02, t.depth) }; });
+  }
+  const n = Math.max(1, Math.min(4, Math.round(p.steps ?? 2))), taper = Math.max(0.1, Math.min(1, p.taper ?? 0.55));
+  return Array.from({ length: n }, (_, k) => ({ top: +(h * ((k + 1) / n) ** 0.8).toFixed(2), depth: +(p.depth * (n === 1 ? 1 : 1 - ((1 - taper) * k) / (n - 1))).toFixed(3) }));
+}
 /** A pier set's stages on a volume, bottom up. */
 function stages(p: Piers, v: Volume): Stage[] {
   const z0 = v.base + p.from, z1 = pierTop(p, v);
   if (z1 - z0 < 0.2) return [];
   if (p.kind === 'pilaster') return [{ za: z0, lo: z0, zb: z1, depth: p.depth, slope: 0 }];
-  const n = Math.max(1, Math.min(4, Math.round(p.steps ?? 2))), taper = Math.max(0.1, Math.min(1, p.taper ?? 0.55));
-  // the lower stages are the taller ones
-  const bound = (k: number) => z0 + (z1 - z0) * (k / n) ** 0.8, out: Stage[] = [];
+  const tiers = pierTiers(p, z1 - z0), n = tiers.length, out: Stage[] = [];
+  const bound = (k: number) => (k === 0 ? z0 : k === n ? z1 : z0 + tiers[k - 1].top);
   for (let k = 0; k < n; k++) {
-    const depth = p.depth * (n === 1 ? 1 : 1 - ((1 - taper) * k) / (n - 1)), slope = Math.min(p.slope ?? Math.min(0.45, depth * 0.8), (bound(k + 1) - bound(k)) * 0.8);
+    const depth = tiers[k].depth, slope = Math.min(p.slope ?? Math.min(0.45, depth * 0.8), (bound(k + 1) - bound(k)) * 0.8);
     // it starts under the cap of the stage below, so nothing shows between them
     out.push({ za: k ? bound(k) - out[k - 1].slope - 0.02 : z0, lo: bound(k), zb: bound(k + 1), depth, slope });
   }
@@ -128,7 +142,20 @@ function pathAt(v: Volume, piers: Piers[], es: Edge[], z: number, wrap: boolean)
   const pts: Pt[] = [], wall: number[] = [];
   es.forEach((e, i) => {
     const pi = (i - 1 + es.length) % es.length, s = st[i];
-    pts.push(corner(es[pi], st[pi][st[pi].length - 1][2], e, s[0][2])); wall.push(i);
+    const op = st[pi][st[pi].length - 1][2], oe = s[0][2], prev = es[pi];
+    // a pier on this corner's diagonal that the course goes round: the deepest at this height
+    const dg = !wrap ? null : piers.filter((p) => !p.hidden && p.place !== 'spaced' && p.corner === 'diagonal' && (onWall(p, i) || onWall(p, pi)))
+      .map((p) => ({ d: depthAt(p, v, z), w: p.width / 2 })).filter((o) => o.d > Math.max(op, oe) + 0.01).sort((a, b) => b.d - a.d)[0];
+    if (!dg) { pts.push(corner(prev, op, e, oe)); wall.push(i); }
+    else {
+      // out along the pier's near side, across its face, back along the far side
+      const bx = prev.out[0] + e.out[0], by = prev.out[1] + e.out[1], bl = Math.hypot(bx, by) || 1, dir: Pt = [bx / bl, by / bl], perp: Pt = [-dir[1], dir[0]];
+      const pt = (f: number, sd: number): Pt => [e.a[0] + dir[0] * f + perp[0] * sd, e.a[1] + dir[1] * f + perp[1] * sd];
+      const meet = (a: Pt, da: Pt, b: Pt): Pt => { const den = da[0] * dir[1] - da[1] * dir[0], t = Math.abs(den) < 1e-9 ? 0 : ((b[0] - a[0]) * dir[1] - (b[1] - a[1]) * dir[0]) / den; return [a[0] + da[0] * t, a[1] + da[1] * t]; };
+      const sp = -(prev.d[0] * perp[0] + prev.d[1] * perp[1]) >= 0 ? dg.w : -dg.w, se = e.d[0] * perp[0] + e.d[1] * perp[1] >= 0 ? dg.w : -dg.w;
+      pts.push(meet(along(prev, 0, op), prev.d, pt(0, sp)), pt(dg.d, sp), pt(dg.d, se), meet(along(e, 0, oe), e.d, pt(0, se)));
+      wall.push(pi, i, i, i);
+    }
     for (let k = 0; k + 1 < s.length; k++) { pts.push(along(e, s[k][1], s[k][2]), along(e, s[k][1], s[k + 1][2])); wall.push(i, i); }
   });
   const keep = pts.map((p, i) => { const n = pts[(i + 1) % pts.length]; return Math.hypot(n[0] - p[0], n[1] - p[1]) > 1e-6; });

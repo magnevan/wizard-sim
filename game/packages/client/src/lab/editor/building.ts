@@ -46,7 +46,7 @@ const SUN = new THREE.Vector3(34, 46, 30);
 const hemi = world.children.find((o): o is THREE.HemisphereLight => o instanceof THREE.HemisphereLight)!;
 const LIGHTS = {
   day: { sun: 0xfff0dc, power: 2.6, at: [34, 46, 30], sky: 0xdfe8ff, ground: 0x5a5048, fill: 0.9, floor: 0xa59c8e, env: 0.35 },
-  sunset: { sun: 0xffa24e, power: 3.9, at: [36, 64, 30], sky: 0xc6b2dc, ground: 0xb8825a, fill: 1.0, floor: 0xbba692, env: 0.3 },
+  sunset: { sun: 0xffcc98, power: 4.3, at: [36, 64, 30], sky: 0xa4acf4, ground: 0x9a7860, fill: 0.5, floor: 0xbba692, env: 0.14 },
 } as const;
 let evening = q.get('light') != null ? q.get('light') === 'sunset' : localStorage.getItem('building.light') !== 'day';
 const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 1200);

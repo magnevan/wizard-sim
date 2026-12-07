@@ -9,11 +9,15 @@ topic: 3D view
 
 **Decision.**
 - Every face gets texture coordinates in metres on its own plane (`game/packages/client/src/lab/building/mesh.ts`). A wall's v is its height, so courses line up from wall to wall. A material repeats by its own tile size.
-- `src/lab/building/surface.ts` makes the materials: `ashlar` on walls, `smooth-stone` on everything dressed, `slate` on roofs, `deck` (tinted) on doors. Each is the kit's painted tile plus a normal map and a height map.
+- `src/lab/building/surface.ts` makes the materials: `limestone` on walls (tinted slightly warm), `smooth-stone` on everything dressed (tinted toward the wall's hue), `slate` on roofs (tinted darker indigo), `deck` (tinted) on doors. `ashlar` stays a kit tile but is not used on buildings. Tints are material colours in `editor/building.ts` (`TEX`) and `building/place.ts` (`buildingMats`). A surface is a plain colour until its pictures have loaded, since an unloaded texture draws black. Each is the kit's painted tile plus a normal map and a height map.
 - `tools/kit/relief.py` derives those two maps from the painted tile (joints are the thin dark lines; the slow tone of the paint is taken out first; a little grain stays; the maps wrap). They go in `game/content/generated/textures/relief/`. Run `python tools/kit/relief.py [name ...]`.
 - The material is a `MeshStandardMaterial` with a parallax patch: the view ray is stepped down through the height map (6 steps, then refined), and the joints are darkened a little. It is skipped where the shift is under a pixel.
-- `slate` is a new painted tile (Codex), installed by `tools/kit/textures.py`.
+- `slate` and `limestone` are new painted tiles (Codex), installed by `tools/kit/textures.py`; `limestone` is listed in `relief.py` too. After adding a tile, touch `surface.ts` or restart the dev server: it reads the texture file list when transformed.
 - A Show toggle, Texture (key X), turns it on and off; in clay the relief shows alone.
+
+**Evening light.** Building mode has a Show toggle, Evening (key U, `localStorage` `building.light`, URL `&light=day|sunset`): a low warm sun from the front right, a lilac sky fill and a warmer ground, the light the concept pictures are painted in. It is on by default in the coloured view; Clay always uses plain daylight. It is building mode only; scenes and the game keep their own light.
+
+**Finding: pale paint, warm light.** The concept's golden stone is mostly light, not paint. A stone tile painted warm and then lit warm goes orange (the first `ashlar` did). So the `limestone` tile is painted pale and neutral, as in daylight, and the evening light does the warming.
 
 **Why.** The paint stays the one source (surfaces come from painted sources, not drawn in code), so the relief always matches the paint and a repainted tile is re-derived in one command. UVs rather than the kit's world triplanar mapping, because a normal map and parallax need a tangent frame, and courses must follow each wall and each roof slope.
 
@@ -23,6 +27,6 @@ topic: 3D view
 - Displacement: needs dense geometry.
 - A bump map only: no depth at glancing views.
 
-**Consequences.** A per-pixel march, kept to 6 steps and skipped at distance; software rendering is about twice as slow with textures on. One fixed set of surfaces for every building for now. Parallax has no self-shadowing and flattens at silhouettes. These textures are editor-only: the game build ships only the textures named in `view3d/kit-art-for.ts`.
+**Consequences.** A per-pixel march, kept to 6 steps and skipped at distance; software rendering is about twice as slow with textures on. One fixed set of surfaces for every building for now. Known limits: trim's hue is matched by a tint, and a painted pale trim tile would be better; step risers wear the wall stone; the frame, glass and emblem are still plain colours. Parallax has no self-shadowing and flattens at silhouettes. These textures are editor-only: the game build ships only the textures named in `view3d/kit-art-for.ts`.
 
 **Record.** [The thread](../../threads/building-kit.md).

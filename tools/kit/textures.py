@@ -13,10 +13,10 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 OUT = os.path.join(ROOT, 'game', 'content', 'generated', 'textures')
-RAW = {'paving', 'plaza', 'deck', 'ashlar', 'slate', 'cobble', 'plinth', 'road', 'pipe-band', 'pipe-collar'}   # regular patterns: Codex draws them tileable, and blending doubles their joints
+RAW = {'paving', 'plaza', 'deck', 'ashlar', 'slate', 'limestone', 'cobble', 'plinth', 'road', 'pipe-band', 'pipe-collar'}   # regular patterns: Codex draws them tileable, and blending doubles their joints
 TILE_U = {'paving': 4, 'plaza': 6, 'road': 9, 'lawn': 4, 'rock': 6, 'deck': 4, 'ashlar': 5, 'smooth-stone': 2, 'water': 8, 'woods': 4, 'dirt': 3, 'weathered': 3, 'meadow': 5, 'sand': 4, 'cobble': 5, 'plinth': 4, 'magic-flow': 2,
           'brass': 2, 'pipe-band': 1, 'pipe-collar': 1,   # the pipes' (kit-pipe.ts maps these three by their own UVs, not by tile)
-          'slate': 4}   # the buildings' roofs (lab/building/surface.ts; relief.py makes its height and normal maps)
+          'slate': 4, 'limestone': 4}   # the buildings' roofs (lab/building/surface.ts; relief.py makes its height and normal maps)
 
 
 def tile(img, size, blend=True):

@@ -8,13 +8,14 @@
  */
 import * as THREE from 'three';
 
-const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,smooth-stone,slate,deck}.png', '../../../../../content/generated/textures/relief/*.png'], { eager: true, query: '?url', import: 'default' });
-/** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units) and how deep its joints sink, in metres. */
+const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,smooth-stone,slate,deck}.png', '../../../../../content/generated/textures/relief/*.png'], { eager: true, query: '?url', import: 'default' });
+/** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
-  ashlar: { tile: 2.4, depth: 0.03 },
-  'smooth-stone': { tile: 1.2, depth: 0.006 },
-  slate: { tile: 2.4, depth: 0.03 },
-  deck: { tile: 2.4, depth: 0.015 },
+  ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
+  limestone: { tile: 2.4, depth: 0.025, plain: 0xd8cdb8 },
+  'smooth-stone': { tile: 1.2, depth: 0.006, plain: 0xdccfb4 },
+  slate: { tile: 2.4, depth: 0.03, plain: 0x5a6080 },
+  deck: { tile: 2.4, depth: 0.015, plain: 0x5b3d24 },
 } as const;
 export type SurfaceName = keyof typeof SURFACES;
 
@@ -79,14 +80,16 @@ export type SurfaceOpts = {
   relief?: number;
   roughness?: number;
 };
-/** A material for one surface. Its textures load in the background; surfacesReady() settles when they are in. */
+/** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
-  const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, roughness: o.roughness ?? 0.9 });
-  if (o.paint !== false) m.map = tex(name, s.tile, true);
-  m.normalMap = tex(`relief/${name}-normal`, s.tile, false);
+  const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
+  const paint = o.paint !== false ? tex(name, s.tile, true) : null, normal = tex(`relief/${name}-normal`, s.tile, false);
   const height = tex(`relief/${name}-height`, s.tile, false), depth = ((o.relief ?? 1) * s.depth) / s.tile;
-  if (!m.normalMap || !height) return m;
+  if (!normal || !height) return m;
+  // an unloaded picture draws black: the plain colour stands in until all of them are in
+  void surfacesReady().then(() => { m.map = paint; m.normalMap = normal; m.color.set(o.color ?? 0xffffff); m.needsUpdate = true; });
   m.onBeforeCompile = (sh) => {
+    if (!m.normalMap) return;
     sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}`)

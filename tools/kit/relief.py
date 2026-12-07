@@ -24,6 +24,7 @@ OUT = os.path.join(ROOT, 'game', 'content', 'generated', 'textures')
 RELIEF = {
     'ashlar': dict(joint=1.0, width=5, grain=0.22, strength=5.0),
     'smooth-stone': dict(joint=0.3, width=4, grain=0.12, strength=1.1),
+    'limestone': dict(joint=1.0, width=5, grain=0.22, strength=5.0),
     'slate': dict(joint=1.0, width=4, grain=0.18, strength=5.0),
     'deck': dict(joint=0.9, width=4, grain=0.30, strength=4.0),
 }

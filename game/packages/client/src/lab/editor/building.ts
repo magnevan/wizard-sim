@@ -14,7 +14,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
-import { library, newCourse, newPiers, PRESETS, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
+import { courseRows, library, newCourse, newPiers, pierTop, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -85,9 +85,13 @@ const HMAT = {
   v: new THREE.MeshBasicMaterial({ color: 0xff8a3d, depthTest: false }), vsel: new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }),
   m: new THREE.MeshBasicMaterial({ color: 0xffd9b8, depthTest: false, transparent: true, opacity: 0.85 }),
   top: new THREE.MeshBasicMaterial({ color: 0x4aa3ff, depthTest: false }),
+  stone: new THREE.MeshBasicMaterial({ color: 0xb36bff, depthTest: false }),
 };
 const lineMat = new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true });
-type Handle = { type: 'v' | 'm' | 'f'; i: number } | { type: 'top' };
+/** course: a course's height (row 0) or the gap between its rows (row 1); pier: where a pier set stops */
+type Handle = { type: 'v' | 'm' | 'f'; i: number } | { type: 'top' } | { type: 'course'; id: string; row: number } | { type: 'pier'; id: string };
+/** the wall a stonework card's wall button is pointing at, drawn in the view */
+let hotWall: number | null = null;
 
 const ghostOf = (m: THREE.MeshStandardMaterial) => { const g = m.clone(); g.transparent = true; g.opacity = 0.5; return g; };
 const GHOST = { wall: ghostOf(MATS.wall), roof: ghostOf(MATS.roof), clay: ghostOf(MATS.clay) };
@@ -118,7 +122,7 @@ function rebuildOverlay() {
   const v = one();
   if (v && !viewer) {
     const add = (pos: THREE.Vector3, mat: THREE.Material, h: Handle, size: number) => {
-      const m = new THREE.Mesh(h.type === 'f' ? faceGeo : handleGeo, mat); m.position.copy(pos); m.renderOrder = 12; m.userData.h = h; m.userData.size = size;
+      const m = new THREE.Mesh(h.type === 'v' || h.type === 'm' || h.type === 'top' ? handleGeo : faceGeo, mat); m.position.copy(pos); m.renderOrder = 12; m.userData.h = h; m.userData.size = size;
       overlay.add(m);
       return m;
     };
@@ -130,6 +134,29 @@ function rebuildOverlay() {
       add(at(mid, (v.base + v.top) / 2), HMAT.f, { type: 'f', i }, 0.8).rotation.y = -Math.atan2(n[1] - p[1], n[0] - p[0]);
     });
     add(at(centroid(v.poly), v.top).add(new THREE.Vector3(0, 0.01, 0)), HMAT.top, { type: 'top' }, 1.25);
+    // stonework: a purple block per course (and one on its second row, for the gap) and per pier set, on the wall nearest the camera
+    const w = wound(v.poly), stone = stoneOf(v, doc);
+    const wallFor = (x: { walls?: number[] }) => {
+      let best = -1, bd = Infinity;
+      w.forEach((p, i) => {
+        if (x.walls && !x.walls.includes(i)) return;
+        const n = w[(i + 1) % w.length], d = at([(p[0] + n[0]) / 2, (p[1] + n[1]) / 2], v.base).distanceTo(cam.position);
+        if (d < bd) { bd = d; best = i; }
+      });
+      return best;
+    };
+    const onWallAt = (i: number, t: number, z: number) => { const p = w[i], n = w[(i + 1) % w.length], l = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1, o = 0.4 / doc.cell; return at([p[0] + (n[0] - p[0]) * t + ((n[1] - p[1]) / l) * o, p[1] + (n[1] - p[1]) * t - ((n[0] - p[0]) / l) * o], z); };
+    for (const c of stone.courses ?? []) {
+      const i = wallFor(c), rows = courseRows(c, v, doc), h = profileHeight(profileOf(doc, c.profile)) * c.scale;
+      if (c.hidden || i < 0) continue;
+      rows.slice(0, 2).forEach((z, row) => add(onWallAt(i, 0.3, z + h / 2), HMAT.stone, { type: 'course', id: c.id, row }, row ? 0.45 : 0.65));
+    }
+    for (const p of stone.piers ?? []) { const i = wallFor(p); if (!p.hidden && i >= 0) add(onWallAt(i, 0.7, pierTop(p, v)), HMAT.stone, { type: 'pier', id: p.id }, 0.65); }
+    if (hotWall != null && w[hotWall]) {
+      const a = w[hotWall], b = w[(hotWall + 1) % w.length];
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([at(a, v.base), at(b, v.base), at(b, v.top), at(a, v.top), at(a, v.base), at(b, v.top)]), EDGE.centre);
+      l.renderOrder = 13; l.frustumCulled = false; overlay.add(l);
+    }
   }
   if (drawing) {
     if (drawing.kind === 'box') { const [a, b] = [drawing.a, drawing.b]; overlay.add(outline([a, [b[0], a[1]], b, [a[0], b[1]]], 0.05, true)); }
@@ -228,7 +255,7 @@ hot.on('building:mouldings', (d: { profiles: Record<string, Profile> }) => { set
 // ---- cameras ----
 function bounds(): THREE.Box3 {
   const b = new THREE.Box3();
-  for (const v of doc.volumes) { for (const p of v.poly) b.expandByPoint(at(p, v.base)); b.expandByPoint(at(centroid(v.poly), ridge(v, doc.cell))); }
+  for (const v of doc.volumes) { for (const p of v.poly) b.expandByPoint(at(p, v.base)); b.expandByPoint(at(centroid(v.poly), ridge(v, doc.cell, doc.volumes))); }
   if (b.isEmpty()) b.set(new THREE.Vector3(-12, 0, -8), new THREE.Vector3(12, 10, 8));
   return b;
 }
@@ -300,6 +327,7 @@ const cellAt = (p: THREE.Vector3): Pt => [snap(p.x / U()), snap(p.z / U())];
 type Drawing = { kind: 'box'; a: Pt; b: Pt } | { kind: 'poly'; pts: Pt[]; hover: Pt };
 let drawing: Drawing | null = null;
 type Drag = { kind: 'move'; from: THREE.Vector3; orig: Map<string, Pt[]>; y: number } | { kind: 'vertex'; i: number } | { kind: 'top'; plane: THREE.Plane }
+  | { kind: 'stone'; plane: THREE.Plane; h: Extract<Handle, { type: 'course' | 'pier' }> }
   | { kind: 'face'; i: number; from: THREE.Vector3; orig: Pt[]; out: Pt; y: number } | null;
 let drag: Drag = null, lastGround: THREE.Vector3 | null = null;
 
@@ -328,7 +356,10 @@ cv.addEventListener('pointerdown', (ev) => {
   if (v && hit) {
     const h = hit.object.userData.h as Handle;
     controls.enabled = false; cv.setPointerCapture(ev.pointerId);
-    if (h.type === 'f') {
+    if (h.type === 'course' || h.type === 'pier') {
+      const n = cam.position.clone().sub(hit.object.position).setY(0).normalize();
+      drag = { kind: 'stone', plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, hit.object.position), h };
+    } else if (h.type === 'f') {
       // the whole wall, pushed in or pulled out along the way it faces
       const w = wound(v.poly), flip = w !== v.poly, a = v.poly[h.i], b = v.poly[(h.i + 1) % v.poly.length];
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = flip ? -1 : 1;
@@ -381,7 +412,7 @@ cv.addEventListener('pointermove', (ev) => {
     rebuildOverlay(); return;
   }
   if (!drag) return;
-  aligning = drag.kind !== 'top';
+  aligning = drag.kind !== 'top' && drag.kind !== 'stone';
   if (drag.kind === 'move') {
     const p = onLevel(ev, drag.y); if (!p) return;
     const dx = snap((p.x - drag.from.x) / U()), dy = snap((p.z - drag.from.z) / U());
@@ -399,6 +430,20 @@ cv.addEventListener('pointermove', (ev) => {
   } else if (drag.kind === 'vertex') {
     const p = onLevel(ev, v.top * M); if (!p) return;
     v.poly[drag.i] = cellAt(p);
+  } else if (drag.kind === 'stone') {
+    // the pointer's height on an upright plane through the handle, in 5 cm steps
+    aim(ev);
+    const p = ray.ray.intersectPlane(drag.plane, new THREE.Vector3()); if (!p) return;
+    const z = p.y / M, s5 = (n: number) => Math.round(n * 20) / 20, stone = stoneOf(v, doc), h = drag.h;
+    if (h.type === 'pier') {
+      const pier = stone.piers?.find((o) => o.id === h.id); if (!pier) return;
+      pier.to = Math.max(0, s5(pier.toFrom === 'base' ? z - v.base : v.top - z));
+    } else {
+      const c = stone.courses?.find((o) => o.id === h.id); if (!c) return;
+      const ht = profileHeight(profileOf(doc, c.profile)) * c.scale, foot = z - ht / 2;
+      if (h.row) c.every = Math.max(0.2, s5(c.from === 'top' ? v.top - c.at - ht - foot : foot - v.base - c.at));
+      else c.at = Math.max(0, s5(c.from === 'top' ? v.top - foot - ht : foot - v.base));
+    }
   } else {
     aim(ev);
     const p = ray.ray.intersectPlane(drag.plane, new THREE.Vector3()); if (!p) return;
@@ -545,7 +590,7 @@ function renderTools() {
 function renderHelp() {
   $('help').textContent = tool === 'box' ? 'Drag a rectangle on the floor. It snaps to half cells.'
     : tool === 'poly' ? 'Click each corner; click the first corner again or press Enter to close. Esc cancels. Keep it convex (no inward bends).'
-    : 'Click a volume (Shift+click for several). Drag to move · green blocks: push or pull a wall · orange dots: corners · pale dots: add a corner · blue dot: height. Right-drag orbits. ? for keys.';
+    : 'Click a volume (Shift+click for several). Drag to move · green blocks: push or pull a wall · orange dots: corners · pale dots: add a corner · blue dot: height · purple blocks: stonework, up and down. Right-drag orbits. ? for keys.';
 }
 /** One labelled field: the label above, the control below, an optional unit inside the box's right end. */
 const fld = (label: string, inner: string, unit = '', tip = '') => `<label class="f" title="${tip}"><span>${label}</span><span class="in">${inner}${unit ? `<i>${unit}</i>` : ''}</span></label>`;
@@ -599,7 +644,7 @@ function renderInspect() {
   const kinds: RoofKind[] = ['flat', 'gable', 'hip', 'shed'];
   box.innerHTML = `<h3>Volume</h3>
     <div class="head">${ico(`roof-${r.kind}`, 28)}<input class="title" data-k="name" value="${esc(v.name)}" title="The volume's name"></div>
-    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
+    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell, doc.volumes).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
     <div class="sec"><h4>Walls</h4>
       <div class="fields">${num('Base', 'base', v.base, 0.25, 'm', 'Where the walls start: above 0 it floats, as a pediment on columns does')}${num('Top', 'top', v.top, 0.25, 'm', 'Where the walls end and the roof starts')}
       ${fld('Cut back', '<input type="number" id="v-cutn" value="1" min="0.5" step="0.5">', 'cells', 'How far a cut corner is taken back along each wall')}</div>
@@ -613,6 +658,7 @@ function renderInspect() {
       ${num('Eave', 'roof.eave', r.eave, 0.05, 'm', 'How far the roof reaches past the wall at its low edges')}
       ${r.kind === 'gable' || r.kind === 'shed' ? num('Verge', 'roof.verge', r.verge, 0.05, 'm', 'How far it reaches past a gable wall') : ''}
       ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}</div>
+      ${r.kind === 'flat' ? '' : `<label class="chk" title="Where a wall stands against a taller volume, the roof runs into that volume in place of sloping up from the wall: a bay's roof against the wall behind it"><input type="checkbox" id="v-lean" ${r.lean === false ? '' : 'checked'}> Leans on taller volumes beside it</label>`}
     </div>
     ${stoneHTML([v])}
     <div class="foot"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">${selVertex != null && v.poly.length > 3 ? 'Remove corner' : 'Delete'}</button></div>`;
@@ -627,6 +673,7 @@ function renderInspect() {
   });
   box.querySelectorAll<HTMLElement>('[data-roof]').forEach((b) => { b.onclick = () => { v.roof = { ...defaultRoof(), ...v.roof, kind: b.dataset.roof as RoofKind }; commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-axis]').forEach((b) => { b.onclick = () => { v.roof.axis = b.dataset.axis as 'x' | 'y'; commit(); }; });
+  if ($('v-lean')) $('v-lean').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.lean; else v.roof.lean = false; commit(); };
   if ($('v-edge')) $('v-edge').onclick = () => { v.roof.edge = ((v.roof.edge ?? 0) + 1) % v.poly.length; commit(); };
   $('v-cut').onclick = () => {
     const n = Number(($('v-cutn') as HTMLInputElement).value) || 1, before = v.poly.length;
@@ -653,6 +700,14 @@ function thumb(profile: string, size = 30): string {
 const stoneHomes = (vs: Volume[]): Stone[] => [...new Set(vs.map((v) => stoneOf(v, doc)))];
 const wearers = (style: string) => doc.volumes.filter((v) => v.style === style);
 const copyStone = (s: Stone): Stone => JSON.parse(JSON.stringify({ courses: s.courses ?? [], piers: s.piers ?? [] }));
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+/** The buttons that say which walls a course or pier set is on, named by the way each wall faces. */
+function wallChips(x: { walls?: number[] }, v: Volume): string {
+  const w = wound(v.poly), seen = new Map<string, number>();
+  const names = w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
+  return `<div class="walls" title="The walls it is on, by the way each faces (north is up in the Top view). Point at one to see it."><span>Walls</span><button data-wall="all" class="${x.walls ? '' : 'on'}">All</button>${names.map((n, i) => `<button data-wall="${i}" class="${x.walls?.includes(i) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+}
+const eye = (x: { hidden?: boolean }) => `<button class="btn icon quiet eye ${x.hidden ? 'off' : ''}" data-act="hide" title="${x.hidden ? 'Hidden: show it again' : 'Hide it (it stays in the list)'}">${x.hidden ? '◌' : '●'}</button>`;
 function stoneHTML(vs: Volume[]): string {
   const homes = stoneHomes(vs), home = homes.length === 1 ? homes[0] : null, styles = Object.keys(doc.styles ?? {});
   const worn = vs.every((v) => v.style === vs[0].style) ? (vs[0].style ?? '') : null;
@@ -664,19 +719,23 @@ function stoneHTML(vs: Volume[]): string {
       ${worn ? '<button class="btn icon" id="st-rename" title="Rename this style">✎</button>' : ''}</div>
     ${worn ? `<p class="note">${ico('style', 18)}<span>${shared === 1 ? 'Only this volume wears' : `${shared} volumes wear`} “${esc(worn)}”. A change here changes ${shared === 1 ? 'the style' : 'them all'}.</span></p>` : ''}
     ${home ? '' : '<p class="meta">These volumes keep different stonework. Add to all of them below, or give them one style above.</p>'}
-    ${courses.map((c) => `<div class="stone" data-c="${c.id}">
-      <div class="hd"><button class="btn icon" data-act="edit" title="Shape this moulding">${thumb(c.profile)}</button><input data-f="name" value="${esc(c.name)}" title="This course's name"><button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+    ${courses.map((c) => `<div class="stone ${c.hidden ? 'hid' : ''}" data-c="${c.id}">
+      <div class="hd"><button class="btn icon" data-act="edit" title="Shape this moulding">${thumb(c.profile)}</button><input data-f="name" value="${esc(c.name)}" title="This course's name">${eye(c)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Moulding', `<select data-f="profile">${profileNames(doc).map((p) => opt(p, c.profile)).join('')}</select>`, '', 'The shape that runs round the walls')}
         ${fld('Measured', `<select data-f="from">${opt('base', c.from, 'up from base')}${opt('top', c.from, 'down from top')}</select>`)}
-        ${sn('Height', 'at', c.at, 0.05, 'm', 'How far from the base (or below the wall top) it sits')}${sn('Size', 'scale', c.scale, 0.1, '×', '1 is the moulding as drawn')}</div>
+        ${sn('Height', 'at', c.at, 0.05, 'm', 'How far from the base (or below the wall top) it sits')}${sn('Size', 'scale', c.scale, 0.1, '×', '1 is the moulding as drawn')}
+        ${sn('Rows', 'repeat', c.repeat ?? 1, 1, '', 'How many times it repeats up (or down) the wall: a band on every floor')}${(c.repeat ?? 1) > 1 ? sn('Every', 'every', c.every ?? 3, 0.05, 'm', 'From one row to the next') : ''}</div>
+      ${vs.length === 1 ? wallChips(c, vs[0]) : ''}
       <label class="chk" title="Follow the pilasters and buttresses out and back, or run straight behind them"><input type="checkbox" data-f="wrap" ${c.wrap ? 'checked' : ''}> Wraps round pilasters and buttresses</label></div>`).join('')}
-    ${piers.map((p) => `<div class="stone" data-p="${p.id}">
-      <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name"><button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+    ${piers.map((p) => `<div class="stone ${p.hidden ? 'hid' : ''}" data-p="${p.id}">
+      <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name">${eye(p)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
       <div class="fields">${fld('Kind', `<select data-f="kind">${opt('pilaster', p.kind)}${opt('buttress', p.kind)}</select>`)}
         ${fld('Where', `<select data-f="place">${opt('corners', p.place)}${opt('spaced', p.place, 'along walls')}${opt('both', p.place)}</select>`, '', 'Where on each wall they stand')}
         ${sn('Width', 'width', p.width, 0.05, 'm', 'Along the wall')}${sn('Stands out', 'depth', p.depth, 0.02, 'm', 'How far it stands out from the wall')}
-        ${p.place === 'corners' ? '' : sn('Spacing', 'spacing', p.spacing, 0.1, 'm', 'About one every this many metres')}
-        ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}${sn('Stops', 'to', p.to, 0.1, 'm', 'This far below the wall top')}</div></div>`).join('')}
+        ${p.place === 'corners' ? '' : `${fld('Along a wall', `<select data-f="by">${opt('spacing', p.by ?? 'spacing', 'by spacing')}${opt('count', p.by ?? 'spacing', 'a set number')}</select>`)}${p.by === 'count' ? sn('How many', 'count', p.count ?? 1, 1, '', 'On each wall, evenly spread (1 is one in the middle)') : sn('Spacing', 'spacing', p.spacing, 0.1, 'm', 'About one every this many metres')}`}
+        ${sn('Starts', 'from', p.from, 0.1, 'm', 'This far above the base')}<span></span>
+        ${sn('Stops', 'to', p.to, 0.1, 'm', 'Where they end')}${fld('Measured', `<select data-f="toFrom">${opt('top', p.toFrom ?? 'top', 'below the top')}${opt('base', p.toFrom ?? 'top', 'above the base')}</select>`, '', 'Below the wall top, or a fixed height above the base (one storey, say)')}</div>
+      ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}
     <div class="cap2">Add a course</div>
     <div class="tiles four">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>
     <div class="cap2">Add piers</div>
@@ -718,14 +777,33 @@ function wireStone(vs: Volume[]) {
       i.onchange = () => {
         const f = i.dataset.f!;
         if (i instanceof HTMLInputElement && i.type === 'checkbox') item[f] = i.checked;
-        else if (i instanceof HTMLInputElement && i.type === 'number') { const x = Number(i.value); if (!Number.isFinite(x)) return; item[f] = f === 'scale' ? Math.max(0.1, x) : Math.max(0, x); }
+        else if (i instanceof HTMLInputElement && i.type === 'number') { const x = Number(i.value); if (!Number.isFinite(x)) return; item[f] = f === 'scale' ? Math.max(0.1, x) : f === 'repeat' ? Math.max(1, Math.round(x)) : f === 'count' ? Math.max(0, Math.round(x)) : Math.max(0, x); }
+        else if (f === 'toFrom' && i.value !== (item.toFrom ?? 'top')) {
+          // the same height, measured the other way
+          const wall = vs[0].top - vs[0].base; item.to = Math.max(0, +(wall - (item.to as number)).toFixed(2)); item.toFrom = i.value;
+        }
         else item[f] = i.value;
         commit();
       };
     });
+    row.querySelectorAll<HTMLElement>('[data-wall]').forEach((b) => {
+      const k = b.dataset.wall!, n = vs[0].poly.length;
+      b.onclick = () => {
+        hotWall = null;
+        if (k === 'all') delete item.walls;
+        else {
+          // from "all", a click on one wall means that wall alone; after that each click adds or takes one
+          const cur = item.walls as number[] | undefined, i = Number(k), next = !cur ? [i] : cur.includes(i) ? cur.filter((o) => o !== i) : [...cur, i].sort((a, c) => a - c);
+          if (next.length === n) delete item.walls; else item.walls = next;
+        }
+        commit();
+      };
+      if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
+    });
     row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
       b.onclick = () => {
         if (b.dataset.act === 'del') { list.splice(list.indexOf(item as { id: string }), 1); commit(); }
+        else if (b.dataset.act === 'hide') { if (item.hidden) delete item.hidden; else item.hidden = true; commit(); }
         else openProfile(item as unknown as Course);
       };
     });
@@ -735,7 +813,8 @@ function wireStone(vs: Volume[]) {
 // ---- the moulding editor: a profile's points, dragged on a small drawing ----
 const profBox = document.createElement('div');
 profBox.id = 'profed'; profBox.className = 'panel'; document.body.append(profBox);
-let prof: { name: string; course: Course | null; extent: number; drag: number | null } | null = null;
+/** drag: the point being dragged; edge: the stretch (point i to the next) being dragged; start: where the dragged points were when it began */
+let prof: { name: string; course: Course | null; extent: number; drag: number | null; edge?: number | null; from?: Pt; start?: Pt[] } | null = null;
 const PW = 300, PAD = 28;
 const extentOf = (pts: Pt[]) => Math.max(0.5, ...pts.map((p) => p[0] * 1.35), ...pts.map((p) => p[1] * 1.15));
 function openProfile(c: Course) {
@@ -759,11 +838,12 @@ function renderProfile() {
       <g stroke="#e9e1d4" stroke-width="1">${lines.join('')}</g>
       <rect x="0" y="0" width="${X(0)}" height="${PW}" fill="#d6cbb9"/><text x="14" y="${PW / 2}" font-size="10" fill="#7a6f62" text-anchor="middle" transform="rotate(-90 14 ${PW / 2})">WALL</text>
       <polygon points="${pts.map((p) => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="#c9b99a" stroke="#4a5a7a" stroke-width="2" stroke-linejoin="round"/>
+      ${pts.slice(0, -1).map((p, i) => `<line data-e="${i}" x1="${X(p[0])}" y1="${Y(p[1])}" x2="${X(pts[i + 1][0])}" y2="${Y(pts[i + 1][1])}" stroke="${prof!.edge === i ? '#ff8a3d' : 'transparent'}" stroke-width="${prof!.edge === i ? 4 : 12}" stroke-linecap="round" style="cursor:move"/>`).join('')}
       ${pts.map((p, i) => `<circle data-i="${i}" cx="${X(p[0])}" cy="${Y(p[1])}" r="6" fill="${prof!.drag === i ? '#fff' : '#ff8a3d'}" stroke="#4a5a7a" stroke-width="1.5" style="cursor:grab"/>`).join('')}
       ${d ? `<text x="${Math.min(PW - 70, X(d[0]) + 10)}" y="${Math.max(12, Y(d[1]) - 10)}" font-size="11" font-weight="600" fill="#2f2a25">${cm(d[0])} out, ${cm(d[1])} up</text>` : ''}
     </svg>
     <div class="dims"><span>Stands out <b>${cm(Math.max(...pts.map((p) => p[0])))}</b></span><span>Tall <b>${cm(Math.max(...pts.map((p) => p[1])))}</b></span><span>Used by <b>${users}</b> course${users === 1 ? '' : 's'} here</span></div>
-    <p class="meta">10 cm grid. Drag a point · double-click the outline to add one · right-click a point to remove it.</p>
+    <p class="meta">10 cm grid. Drag a point, or an edge to move both its points · hold Shift to keep the drag straight · double-click the outline to add a point · right-click a point to remove it.</p>
     <div class="foot"><button class="btn" id="pf-new" title="A copy under a new name, used by this course only">Duplicate…</button>
       ${mine || !base ? `<button class="btn" id="pf-lib" title="Keep this shape in the library every building shares, under this name">${ico('style', 16)} Save to library</button>` : ''}
       ${mine && base ? '<button class="btn" id="pf-reset" title="Drop this building\'s changes and follow the shared shape again">Reset</button>' : ''}</div>`;
@@ -772,12 +852,23 @@ function renderProfile() {
   /** The building's own copy of the profile, made the first time it is changed. */
   const own = () => ((doc.profiles ??= {})[prof!.name] ??= { pts: pts.map((p): Pt => [p[0], p[1]]) }).pts;
   svg.onpointerdown = (e) => {
-    const i = (e.target as SVGElement).dataset?.i;
-    if (i == null || e.button !== 0) return;
-    prof!.drag = Number(i); svg.setPointerCapture(e.pointerId);
+    const t = (e.target as SVGElement).dataset;
+    if (e.button !== 0 || (t?.i == null && t?.e == null)) return;
+    if (t.i != null) { prof!.drag = Number(t.i); prof!.start = [[pts[prof!.drag][0], pts[prof!.drag][1]]]; }
+    else { const k = Number(t.e); prof!.edge = k; prof!.start = [[pts[k][0], pts[k][1]], [pts[k + 1][0], pts[k + 1][1]]]; }
+    prof!.from = here(e); svg.setPointerCapture(e.pointerId);
   };
-  svg.onpointermove = (e) => { if (prof?.drag == null) return; own()[prof.drag] = here(e); rebuild(); renderProfile(); };
-  svg.onpointerup = () => { if (prof?.drag == null) return; prof.drag = null; commit(); renderProfile(); };
+  svg.onpointermove = (e) => {
+    if (!prof || (prof.drag == null && prof.edge == null)) return;
+    // how far the pointer has gone; with Shift only along the way it has gone furthest
+    const h = here(e), d: Pt = [h[0] - prof.from![0], h[1] - prof.from![1]];
+    if (e.shiftKey) { if (Math.abs(d[0]) >= Math.abs(d[1])) d[1] = 0; else d[0] = 0; }
+    const moved = (p: Pt): Pt => [Math.max(0, Math.round((p[0] + d[0]) * 100) / 100), Math.max(0, Math.round((p[1] + d[1]) * 100) / 100)];
+    const o = own(), k = prof.drag ?? prof.edge!;
+    prof.start!.forEach((p, j) => { o[k + j] = moved(p); });
+    rebuild(); renderProfile();
+  };
+  svg.onpointerup = () => { if (!prof || (prof.drag == null && prof.edge == null)) return; prof.drag = prof.edge = null; commit(); renderProfile(); };
   svg.oncontextmenu = (e) => {
     e.preventDefault();
     const i = (e.target as SVGElement).dataset?.i;
@@ -849,11 +940,11 @@ function renderConcept() {
   const c = $('bconcept');
   c.className = hasConcept ? conceptMode : 'off';
 }
-function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists(); renderHelp(); if (prof && prof.drag == null) renderProfile(); }
+function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists(); renderHelp(); if (prof && prof.drag == null && prof.edge == null) renderProfile(); }
 
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>
   <tr><td>V B P</td><td>Select, box, outline</td></tr>
-  <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height</td></tr>
+  <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height · purple block: a course up or down (its smaller block: the gap between rows), or where piers stop</td></tr>
   <tr><td>Ctrl+G · Ctrl+Shift+G</td><td>Group the selected volumes, so a click on one selects them all · ungroup. Alt+click or double-click reaches one volume of a group</td></tr>
   <tr><td>Shift+click · Ctrl+A</td><td>Add a volume to the selection or take it out, then drag any to move them together · select all</td></tr>
   <tr><td>Arrows · PgUp/PgDn</td><td>Nudge half a cell · raise or lower the top half a metre</td></tr>

@@ -14,6 +14,7 @@ topic: 3D view
 - Corner piers meet on the corner's mitre: each turns the corner with its neighbour on the next wall.
 - A buttress steps back at 58% of its height to 55% of its depth, with sloped tops. These numbers are fixed for now.
 - A profile is looked up in three places, in order: the building's own `profiles`, the shared library (`tools/kit/buildings/mouldings.json`, served by the `building-mouldings` routes), then the built-in presets (`PRESETS`). A building overrides a shared or built-in moulding by name in its own `profiles` the first time it is edited in the moulding editor; "Duplicate..." makes a copy under a new name. "Save to library" stores the shape in the shared library and drops the building's own copy, so the building and every other building follow the shared shape. The preset and the library stay as they were and "Reset" drops the building's override.
+- Courses and piers choose their walls by edge index into the wound footprint (`walls`; all when absent). A course can repeat (`repeat` rows `every` metres apart), piers can be a set number per wall (`by: 'count'`), and a pier's top can be an absolute height (`toFrom: 'base'`). Piers stop under the roof: below the slab, and lower by depth x tan(pitch) under a sloping eave.
 - A style is a named set of courses and piers in `Building.styles`. A volume with `style` wears it in place of its own courses and piers (`stoneOf`), by name, so one edit reaches every volume wearing it. Choosing "Its own" gives the volume a copy. Styles are per building for now.
 - A swept strip that is not closed has end caps that are concave polygons (a profile can be any shape). `mesh.ts` flattens a face marked `concave` onto its own plane and triangulates it there.
 
@@ -25,6 +26,8 @@ topic: 3D view
 - Copy and paste of stonework as the only reuse: the copies drift apart, and a change has to be made on each. It was built first and removed once styles replaced it.
 - Cutting piers against neighbours precisely: a pier is just skipped when its middle is buried, which is right for the cases seen so far.
 
-**Consequences.** The buttress steps are fixed numbers: if the user wants to tune them, they become fields on `Piers`. A pier only partly buried in a neighbour still shows whole. The profile's bevels and the wall edges are still square (bevels are on the thread's list).
+- Naming walls by a stable id: the footprint has none; the index is enough for now.
+
+**Consequences.** Walls are indices, so adding or removing a corner shifts them. Courses measured from the top do not yet stop under the roof: a deep cornice under a steep roof can still poke into the slab. The buttress steps are fixed numbers: if the user wants to tune them, they become fields on `Piers`. A pier only partly buried in a neighbour still shows whole. The profile's bevels and the wall edges are still square (bevels are on the thread's list).
 
 **Record.** [The thread](../../threads/building-kit.md).

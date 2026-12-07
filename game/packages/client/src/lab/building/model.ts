@@ -21,6 +21,8 @@ export type Roof = {
   eave: number; verge: number;
   /** metres of roof slab */
   thick: number;
+  /** false: the roof takes no notice of taller volumes beside it (see leans) */
+  lean?: boolean;
 };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
@@ -104,9 +106,22 @@ function edgesOf(p: Pt[]): Edge[] {
 /** How far p is inside edge e's wall line (negative outside). */
 const inside = (e: Edge, p: Pt) => -((p[0] - e.a[0]) * e.out[0] + (p[1] - e.a[1]) * e.out[1]);
 
-/** Which footprint edges the roof slopes up from ('eave'); the rest stand as gable walls up to the roof. */
-export function edgeKinds(poly: Pt[], roof: Roof): ('eave' | 'gable')[] {
+/**
+ * Which walls (edges of the wound footprint) stand against a taller volume: the roof leans on that volume there in
+ * place of sloping up from the wall, as a bay's roof runs into the wall behind it.
+ */
+export function leans(v: Volume, others: Volume[]): boolean[] {
+  const es = edgesOf(wound(v.poly));
+  if (v.roof.lean === false) return es.map(() => false);
+  const taller = others.filter((o) => o !== v && o.poly.length >= 3 && o.base <= v.top && o.top >= v.top + 0.25).map((o) => edgesOf(wound(o.poly)));
+  // the wall counts when it is inside a neighbour along its length, tested a hair outside its own line
+  return es.map((e) => [0.15, 0.5, 0.85].every((t) => { const p = lerp(e.a, e.b, t), q: Pt = [p[0] + e.out[0] * 0.02, p[1] + e.out[1] * 0.02]; return taller.some((w) => w.every((o) => inside(o, q) >= 0)); }));
+}
+
+/** Which footprint edges the roof slopes up from ('eave'); the rest stand as gable walls up to the roof. `lean`: walls it leans on a neighbour at (leans), which never slope. */
+export function edgeKinds(poly: Pt[], roof: Roof, lean?: boolean[]): ('eave' | 'gable')[] {
   const es = edgesOf(wound(poly));
+  if (lean?.some(Boolean)) return edgeKinds(poly, roof).map((k, i) => (lean[i] ? 'gable' : k));
   if (roof.kind === 'hip') return es.map(() => 'eave');
   if (roof.kind === 'shed') { const k = (((roof.edge ?? 0) % es.length) + es.length) % es.length; return es.map((_, i) => (i === k ? 'eave' : 'gable')); }
   if (roof.kind === 'gable') {
@@ -143,11 +158,12 @@ function clip(poly: Pt[], f: (p: Pt) => number): Pt[] {
 /**
  * One volume's walls and roof, in metres. The roof is the lowest of the planes rising from each eave edge at the
  * pitch: over a rectangle that is a hip roof, with two edges left as gables an A roof, over an octagon a faceted
- * spire. Each plane keeps the part of the roof outline where it is the lowest one.
+ * spire. Each plane keeps the part of the roof outline where it is the lowest one. `others`: the building's volumes,
+ * for the walls where this roof leans on a taller one.
  */
-export function shell(v: Volume, cell: number): Shell {
+export function shell(v: Volume, cell: number, others: Volume[] = []): Shell {
   const poly = wound(v.poly).map((p): Pt => [p[0] * cell, p[1] * cell]);
-  const es = edgesOf(poly), kinds = edgeKinds(v.poly, v.roof), r = v.roof;
+  const lean = leans(v, others), es = edgesOf(poly), kinds = edgeKinds(v.poly, v.roof, lean), r = v.roof;
   const eaves = es.filter((_, i) => kinds[i] === 'eave');
   const tan = Math.tan((Math.max(1, Math.min(80, r.pitch)) * Math.PI) / 180);
   const zAt = (p: Pt) => (eaves.length ? v.top + tan * Math.min(...eaves.map((e) => inside(e, p))) : v.top);
@@ -169,7 +185,8 @@ export function shell(v: Volume, cell: number): Shell {
     return { pts: [[e.a[0], e.a[1], v.base], [e.b[0], e.b[1], v.base], ...up.map((p): V3 => [p[0], p[1], p[2] - tuck])], out: [e.out[0], e.out[1], 0] };
   });
 
-  const rim = offset(es, kinds.map((k) => (eaves.length ? (k === 'eave' ? r.eave : r.verge) : r.eave)));
+  // against a neighbour the roof runs a little way into it and has no overhang
+  const rim = offset(es, kinds.map((k, i) => (lean[i] ? 0.03 : eaves.length ? (k === 'eave' ? r.eave : r.verge) : r.eave)));
   const tops: Pt[][] = [];
   if (!eaves.length) tops.push(rim);
   else for (const e of eaves) {
@@ -192,8 +209,8 @@ export function shell(v: Volume, cell: number): Shell {
 }
 
 /** The highest point of a volume's roof, in metres. */
-export function ridge(v: Volume, cell: number): number {
-  return Math.max(v.top, ...shell(v, cell).roof.flatMap((f) => f.pts.map((p) => p[2])));
+export function ridge(v: Volume, cell: number, others: Volume[] = []): number {
+  return Math.max(v.top, ...shell(v, cell, others).roof.flatMap((f) => f.pts.map((p) => p[2])));
 }
 
 export const defaultRoof = (): Roof => ({ kind: 'flat', pitch: 45, axis: 'x', edge: 0, eave: 0.3, verge: 0.2, thick: 0.2 });

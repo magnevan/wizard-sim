@@ -7,7 +7,7 @@ import { courseRows, pierSpans, profileHeight, profileOf, stoneOf } from './trim
 import { solidFrom, wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
 
 type P2 = [number, number];
-export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' | 'plaque' | 'keystone' };
+export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' | 'plaque' | 'keystone' | 'doorArt' };
 
 const EPS = 1e-9;
 /** The part of a convex polygon where f <= 0 (f linear). */
@@ -296,7 +296,10 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
         const fw = px1 - px0 - 2 * r, fh = o.panel - 2 * r, ru = Math.max(1, fw / fh / PLAQUE) / 2, rv = Math.max(1, PLAQUE * fh / fw) / 2;
         add(o, 'plaque', [{ pts: inner.map((p) => P(p, -F)), out: wallOut, uv: [[0.5 - ru, 0.5 - rv], [0.5 + ru, 0.5 - rv], [0.5 + ru, 0.5 + rv], [0.5 - ru, 0.5 + rv]] }]);
       }
-      add(o, 'wall', stone); add(o, 'frame', frame); add(o, o.kind === 'door' ? 'door' : 'glass', [{ pts: shape.map((p) => P(p, D)), out: wallOut }]);
+      add(o, 'wall', stone); add(o, 'frame', frame);
+      // a round-headed door's leaf is a painted pair of doors (mats.doorArt), the picture fitted to its outline
+      const tall = Math.max(...shape.map((p) => p[1])) - z0, painted = o.kind === 'door' && o.head === 'round';
+      add(o, painted ? 'doorArt' : o.kind === 'door' ? 'door' : 'glass', [{ pts: shape.map((p) => P(p, D)), out: wallOut, ...(painted ? { uv: shape.map((p): [number, number] => [(p[0] - x0) / (x1 - x0), (p[1] - z0) / tall]) } : {}) }]);
       if (o.room && o.kind === 'window') {
         // a lit room behind the pane: the opening carried back to a bright end wall with shelves across it
         const R = D + ROOM, sides: Face[] = shape.map((p, k) => { const q = shape[(k + 1) % m]; return { pts: [P(p, D), P(q, D), P(q, R), P(p, R)], out: inward(p, q) }; });

@@ -19,6 +19,8 @@ topic: 3D view
 - Courses and piers choose their walls by edge index into the wound footprint (`walls`; all when absent). A course can repeat (`repeat` rows `every` metres apart), piers can be a set number per wall (`by: 'count'`), and a pier's top can be an absolute height (`toFrom: 'base'`). Piers stop under the roof: below the slab, and lower by depth x tan(pitch) under a sloping eave.
 - A style is a named set of courses and piers in `Building.styles`. A volume with `style` wears it in place of its own courses and piers (`stoneOf`), by name, so one edit reaches every volume wearing it. Choosing "Its own" gives the volume a copy. Styles are per building for now.
 - A swept strip that is not closed has end caps that are concave polygons (a profile can be any shape). `mesh.ts` flattens a face marked `concave` onto its own plane and triangulates it there.
+- A course can be drawn in blocks (`dash: {width, every}`): the same sweep, run over a short stretch centred at each spacing along each straight stretch. Brackets and dentils then need no models.
+- A sloped roof sits on the cornice (`roofLift` in `trim.ts`): the roof is raised until the slab's underside clears the cornice's outer top edge, and eave walls run up to it. A cornice under a plain roof was hidden or cut by the slab; lifting the roof keeps the wall heights as the user set them. `roof.sit: false` turns it off.
 
 **Why.** One sweep and one cutting rule cover four kinds of course and every way volumes can overlap. Piers as a jog in the same path give the "wrap or pass behind" choice without a second system. The building's own `profiles` keep a drawn moulding with the building rather than changing every building that uses the preset, and the shared library lets a shape be reused when the user wants that. Wearing a style by name, not by copy, means a change is made once; the user asked for "some way of defining a prototype, and reusing".
 
@@ -28,8 +30,6 @@ topic: 3D view
 - Copy and paste of stonework as the only reuse: the copies drift apart, and a change has to be made on each. It was built first and removed once styles replaced it.
 - Cutting piers against neighbours precisely: a pier is just skipped when its middle is buried, which is right for the cases seen so far.
 
-- Naming walls by a stable id: the footprint has none; the index is enough for now.
-
-**Consequences.** Walls are indices, so adding or removing a corner shifts them. Courses measured from the top do not yet stop under the roof: a deep cornice under a steep roof can still poke into the slab. A pier only partly buried in a neighbour still shows whole. The profile's bevels and the wall edges are still square (bevels are on the thread's list).
+**Consequences.** Walls are indices, so adding or removing a corner shifts them. A pier only partly buried in a neighbour still shows whole. The profile's bevels and the wall edges are still square (bevels are on the thread's list).
 
 **Record.** [The thread](../../threads/building-kit.md).

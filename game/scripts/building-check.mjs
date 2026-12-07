@@ -162,6 +162,20 @@ try {
   await page.click('[data-addc="cornice"]'); await settle();
   ok((await B('b.doc().styles["wing stone"].courses.length')) === 2, 'a course added with both selected goes into the style once');
   await page.click('#lists [data-id="v2"]'); await settle();
+  // the roofline and stairs
+  await page.click('[data-addc="modillion"]'); await settle();
+  const brackets = (await B('b.doc().styles["wing stone"].courses')).at(-1);
+  ok(brackets.profile === 'modillion' && brackets.dash?.every > 0, `the Brackets button adds a course in blocks (${JSON.stringify(brackets.dash)})`);
+  await page.click(`.stone[data-c="${brackets.id}"] [data-dash="on"]`); await settle();
+  ok(!(await B('b.doc().styles["wing stone"].courses')).at(-1).dash, 'unticking In blocks makes it one run');
+  await page.click('[data-swall="0"]'); await settle();
+  ok(JSON.stringify((await volume('v2')).steps?.walls) === '[0]', 'a Down from button puts stairs on that wall');
+  await page.click('[data-swall="0"]'); await settle();
+  ok(!(await volume('v2')).steps, 'and a second click takes them away');
+  if (await page.$('#v-sit')) {
+    await page.click('#v-sit'); await settle();
+    ok((await volume('v2')).roof.sit === false, 'unticking Sits on the cornice keeps the roof at the wall top');
+  }
 
   await page.keyboard.press('b');
   await drag(await B('b.screen(-8, 10)'), await B('b.screen(-4, 13)'));

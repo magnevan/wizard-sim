@@ -23,12 +23,19 @@ export type Roof = {
   thick: number;
   /** false: the roof takes no notice of taller volumes beside it (see leans) */
   lean?: boolean;
+  /** false: a sloped roof stays at the wall top where it would otherwise be raised to sit on the cornice (trim.ts roofLift) */
+  sit?: boolean;
 };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
- * name of the building's stonework style it wears in place of its own courses and piers.
+/** Stairs down from a volume's top on the walls named (edges of the wound footprint), turning the corner between two of them: each step `tread` metres deep and about `rise` high (the rise is evened out over the height). */
+export type Steps = { walls: number[]; tread: number; rise: number };
+/**
+ * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
+ * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its
+ * top to its base.
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps };
 export type Camera = { pos: V3; target: V3; fov: number };
 /**
  * `profiles`: the building's own mouldings, by name; one named as a shared or built-in one (trim.ts) replaces it here.
@@ -133,7 +140,7 @@ export function edgeKinds(poly: Pt[], roof: Roof, lean?: boolean[]): ('eave' | '
 }
 
 /** The polygon with each edge pushed out by its own distance. */
-function offset(es: Edge[], o: number[]): Pt[] {
+export function offset(es: { a: Pt; d: Pt; out: Pt }[], o: number[]): Pt[] {
   const n = es.length;
   return es.map((e, i) => {
     const p = es[(i - 1 + n) % n], po = o[(i - 1 + n) % n];
@@ -159,14 +166,15 @@ function clip(poly: Pt[], f: (p: Pt) => number): Pt[] {
  * One volume's walls and roof, in metres. The roof is the lowest of the planes rising from each eave edge at the
  * pitch: over a rectangle that is a hip roof, with two edges left as gables an A roof, over an octagon a faceted
  * spire. Each plane keeps the part of the roof outline where it is the lowest one. `others`: the building's volumes,
- * for the walls where this roof leans on a taller one.
+ * for the walls where this roof leans on a taller one. `lift`: metres a sloped roof is raised above the wall top, to
+ * sit on a cornice (trim.ts roofLift).
  */
-export function shell(v: Volume, cell: number, others: Volume[] = []): Shell {
+export function shell(v: Volume, cell: number, others: Volume[] = [], lift = 0): Shell {
   const poly = wound(v.poly).map((p): Pt => [p[0] * cell, p[1] * cell]);
   const lean = leans(v, others), es = edgesOf(poly), kinds = edgeKinds(v.poly, v.roof, lean), r = v.roof;
   const eaves = es.filter((_, i) => kinds[i] === 'eave');
   const tan = Math.tan((Math.max(1, Math.min(80, r.pitch)) * Math.PI) / 180);
-  const zAt = (p: Pt) => (eaves.length ? v.top + tan * Math.min(...eaves.map((e) => inside(e, p))) : v.top);
+  const zAt = (p: Pt) => (eaves.length ? v.top + lift + tan * Math.min(...eaves.map((e) => inside(e, p))) : v.top);
   /** The roof's height along a → b, with a point wherever two planes cross. */
   const profile = (a: Pt, b: Pt): V3[] => {
     const ss = [0, 1];
@@ -181,7 +189,9 @@ export function shell(v: Volume, cell: number, others: Volume[] = []): Shell {
   // under a sloped roof the walls stop a hair short of it, so their top edge never shows through the roof's surface
   const tuck = eaves.length ? 0.02 : 0;
   const walls: Face[] = es.map((e, i) => {
-    const up: V3[] = kinds[i] === 'gable' && eaves.length ? profile(e.b, e.a) : [[e.b[0], e.b[1], v.top], [e.a[0], e.a[1], v.top]];
+    // under a raised roof an eave wall runs up to the slab's underside
+    const wt = Math.max(v.top, v.top + lift - r.thick);
+    const up: V3[] = kinds[i] === 'gable' && eaves.length ? profile(e.b, e.a) : [[e.b[0], e.b[1], wt], [e.a[0], e.a[1], wt]];
     return { pts: [[e.a[0], e.a[1], v.base], [e.b[0], e.b[1], v.base], ...up.map((p): V3 => [p[0], p[1], p[2] - tuck])], out: [e.out[0], e.out[1], 0] };
   });
 
@@ -209,15 +219,15 @@ export function shell(v: Volume, cell: number, others: Volume[] = []): Shell {
 }
 
 /** The height of a volume's roof surface over a plan point (metres), as shell builds it; past the eaves it keeps falling. */
-export function roofAt(v: Volume, cell: number, others: Volume[] = []): (p: Pt) => number {
+export function roofAt(v: Volume, cell: number, others: Volume[] = [], lift = 0): (p: Pt) => number {
   const es = edgesOf(wound(v.poly).map((p): Pt => [p[0] * cell, p[1] * cell])), kinds = edgeKinds(v.poly, v.roof, leans(v, others));
   const eaves = es.filter((_, i) => kinds[i] === 'eave'), tan = Math.tan((Math.max(1, Math.min(80, v.roof.pitch)) * Math.PI) / 180);
-  return (p) => (eaves.length ? v.top + tan * Math.min(...eaves.map((e) => inside(e, p))) : v.top);
+  return (p) => (eaves.length ? v.top + lift + tan * Math.min(...eaves.map((e) => inside(e, p))) : v.top);
 }
 
 /** The highest point of a volume's roof, in metres. */
-export function ridge(v: Volume, cell: number, others: Volume[] = []): number {
-  return Math.max(v.top, ...shell(v, cell, others).roof.flatMap((f) => f.pts.map((p) => p[2])));
+export function ridge(v: Volume, cell: number, others: Volume[] = [], lift = 0): number {
+  return Math.max(v.top, ...shell(v, cell, others, lift).roof.flatMap((f) => f.pts.map((p) => p[2])));
 }
 
 export const defaultRoof = (): Roof => ({ kind: 'flat', pitch: 45, axis: 'x', edge: 0, eave: 0.3, verge: 0.2, thick: 0.2 });

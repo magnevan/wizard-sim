@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { courseRows, newCourse, newPiers, pierTiers, setLibrary, trim, trimParts } from '../src/lab/building/trim';
+import { blank, defaultRoof, roofAt, type Building, type Pt, type Volume } from '../src/lab/building/model';
+import { courseRows, newCourse, newPiers, pierTiers, profileOf, roofLift, setLibrary, trim, trimParts } from '../src/lab/building/trim';
 
 const box = (id: string, x0: number, x1: number): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });
 const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
@@ -139,6 +139,40 @@ describe('building stonework', () => {
     expect(trimParts(v, d).find((o) => o.key.startsWith('c:'))!.faces.some((f) => f.concave)).toBe(false);
     v.courses[0].wrap = false;
     expect(Math.min(...course().map((q) => q[0]))).toBeCloseTo(-0.09);
+  });
+  it('stairs go down from the top, a tread further out at each step', () => {
+    const v = box('a', 0, 10); v.top = 0.6; v.steps = { walls: [0], tread: 0.3, rise: 0.15 };
+    const part = trimParts(v, doc(v)).find((o) => o.key === 's:steps')!, p = part.faces.flatMap((f) => f.pts);
+    // four steps: the top one is the volume itself, three blocks below it
+    expect([...new Set(p.map((q) => +q[2].toFixed(2)))].sort()).toEqual([0, 0.15, 0.3, 0.45]);
+    const reach = Math.max(...p.map((q) => Math.max(-q[0], q[0] - 10, -q[1], q[1] - 6)));
+    expect(reach).toBeCloseTo(0.9);
+    // only on the one wall
+    expect(p.filter((q) => q[0] < -0.01 || q[0] > 10.01).length * p.filter((q) => q[1] < -0.01 || q[1] > 6.01).length).toBe(0);
+    v.steps.walls = [];
+    expect(trimParts(v, doc(v))).toHaveLength(0);
+  });
+  it('a course in blocks is drawn as separate pieces', () => {
+    const v = box('a', 0, 10); v.courses = [{ ...newCourse(v, 'modillion'), dash: { width: 0.2, every: 1 } }];
+    const faces = trim(v, doc(v)), span = (f: { pts: number[][] }) => Math.max(...[0, 1].map((k) => Math.max(...f.pts.map((q) => q[k])) - Math.min(...f.pts.map((q) => q[k]))));
+    expect(faces.length).toBeGreaterThan(20);
+    expect(Math.max(...faces.map(span))).toBeLessThan(0.4);
+    // ten metres of wall hold ten of them, the first half a metre in
+    const xs = [...new Set(faces.flatMap((f) => f.pts).filter((q) => q[1] < -0.2).map((q) => +q[0].toFixed(2)))].sort((a, b) => a - b);
+    expect(xs[0]).toBeCloseTo(0.4); expect(xs.at(-1)).toBeCloseTo(9.6);
+  });
+  it('a sloped roof is raised to sit on the cornice', () => {
+    const v = box('a', 0, 10); v.roof = { ...defaultRoof(), kind: 'hip', pitch: 45, eave: 0.4, thick: 0.2 };
+    expect(roofLift(v, doc(v))).toBe(0);
+    v.courses = [newCourse(v, 'cornice')];
+    const d = doc(v), out = Math.max(...profileOf(d, 'cornice').pts.map((q) => q[0]));
+    expect(roofLift(v, d)).toBeCloseTo(Math.min(out, 0.4) + 0.2);
+    // the slab's underside clears the cornice's outer top edge
+    expect(roofAt(v, 1, [], roofLift(v, d))([5, -Math.min(out, 0.4)]) - 0.2).toBeCloseTo(8);
+    v.roof.sit = false;
+    expect(roofLift(v, d)).toBe(0);
+    v.roof = { ...defaultRoof(), kind: 'flat' };
+    expect(roofLift(v, d)).toBe(0);
   });
   it('a buttress steps back part way up', () => {
     const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0, steps: 2, taper: 0.55 }];

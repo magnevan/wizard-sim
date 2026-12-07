@@ -1484,11 +1484,12 @@ function renderLists() {
     const mates = doc.volumes.filter((o) => o.group === v.group);
     return `<div class="item vrow ${mates.every((m) => sel.includes(m.id)) ? 'pin' : ''}" data-group="${esc(v.group)}">${ico('group', 22, '▾')}<b>${esc(v.group)}</b><span class="meta">group of ${mates.length}</span></div>${mates.map((m) => row(m, true)).join('')}`;
   });
-  $('lists').innerHTML = `<h3 class="vhead" title="Fold or open the list"><span class="tw"></span>Volumes (${doc.volumes.length})</h3>${rows.join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
+  $('lists').innerHTML = `<h3 class="vhead" title="Fold or open the list"><span class="tw"></span>Volumes (${doc.volumes.length})</h3><div class="item vrow world ${sel.length ? '' : 'pin'}" data-world="1" title="The building itself: its notes and concept picture (the panel when no volume is selected)">${ico('style', 22, '⌂')}<b>${esc(name)}</b><span class="meta">building</span></div>${rows.join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
   $('lists').querySelector<HTMLElement>('.vhead')!.onclick = () => { const shut = !document.body.classList.contains('vols-shut'); document.body.classList.toggle('vols-shut', shut); localStorage.setItem('building.vols', shut ? 'shut' : 'open'); };
   $('lists').querySelectorAll<HTMLElement>('.item').forEach((el) => {
     el.onclick = (e) => {
       // a group's heading means the group; a volume's own row means that volume alone
+      if (el.dataset.world) { sel = []; selVertex = null; rebuildOverlay(); renderUI(); return; }
       const ids = el.dataset.group != null ? doc.volumes.filter((v) => v.group === el.dataset.group).map((v) => v.id) : [el.dataset.id!];
       sel = e.shiftKey ? (ids.every((s) => sel.includes(s)) ? sel.filter((s) => !ids.includes(s)) : [...new Set([...sel, ...ids])]) : ids;
       selVertex = null; rebuildOverlay(); renderUI();

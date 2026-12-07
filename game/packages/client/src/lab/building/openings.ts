@@ -3,6 +3,7 @@
  * the wall, z up): the wall is rebuilt as the pieces round the opening, and the opening gets a reveal, a pane set back
  * in it, a frame with mullions, and a hood moulding and sill standing out of the wall.
  */
+import { pierSpans } from './trim';
 import { wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
 
 type P2 = [number, number];
@@ -56,17 +57,76 @@ export const newOpenings = (v: Volume, kind: Openings['kind']): Openings => {
     : { id: `o${n}`, name: 'windows', kind, count: 2, width: 1.2, height: 2.6, sill: 1.2, head: 'pointed', depth: 0.22, frame: 0.07, mullions: 1, hood: true };
 };
 
+/** One opening as it stands on its wall: its set and its outline in the wall's plane (t metres along, z up). */
+export type Placed = { o: Openings; shape: P2[] };
+/**
+ * Where a volume's openings stand, wall by wall (edges of the wound footprint), left to right. `walls` are shell's.
+ * A set is spread evenly along the wall, or within each bay between its piers. One that does not fit its wall, stands
+ * across a pier, overlaps another or faces into another volume is left out.
+ */
+export function placedOpenings(v: Volume, doc: Building, walls: Face[]): Placed[][] {
+  const sets = (v.openings ?? []).filter((o) => !o.hidden);
+  if (!sets.length) return walls.map(() => []);
+  const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
+  const others = doc.volumes.filter((o) => o !== v && o.poly.length >= 3).map((o) => ({ o, poly: o.poly.map((q): Pt => [q[0] * doc.cell, q[1] * doc.cell]) }));
+  const within = (pl: Pt[], p: Pt) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  return walls.map((face, i) => {
+    const a = poly[i], b = poly[(i + 1) % poly.length], len = i < poly.length ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
+    if (len < 1e-6) return [];
+    const d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n: Pt = [d[1], -d[0]];
+    let wall = face.pts.map((p): P2 => [(p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1], p[2]]);
+    if (areaOf(wall) < 0) wall = wall.reverse();
+    const holds = (p: P2) => wall.every((q, k) => { const r = wall[(k + 1) % wall.length]; return (r[0] - q[0]) * (p[1] - q[1]) - (r[1] - q[1]) * (p[0] - q[0]) >= 0.05 * Math.hypot(r[0] - q[0], r[1] - q[1]); });
+    const here: Placed[] = [];
+    for (const o of sets) {
+      if (o.walls && !o.walls.includes(i)) continue;
+      const count = Math.max(1, Math.round(o.count)), rows = Math.max(1, Math.round(o.rows ?? 1));
+      for (let r = 0; r < rows; r++) {
+        const z0 = v.base + o.sill + r * (o.every ?? 3), piers = pierSpans(v, doc, i, len, z0, z0 + o.height).sort((x, y) => x[0] - y[0]);
+        // the stretches it is spread along: the whole wall, or each bay between the piers
+        const bays: [number, number][] = [];
+        if (o.place === 'bays') { let t = 0; for (const [p0, p1] of [...piers, [len, len] as [number, number]]) { if (p0 - t > 0.3) bays.push([t, p0]); t = Math.max(t, p1); } }
+        else bays.push([0, len]);
+        for (const [b0, b1] of bays) for (let k = 0; k < count; k++) {
+          const tc = b0 + ((b1 - b0) * (k + 0.5)) / count + (o.shift ?? 0), shape = outline(o, tc, z0), x0 = shape[0][0], x1 = shape[1][0];
+          // a door stands on the floor, so its foot may sit on the wall's own foot
+          if (!shape.every((p, j) => holds(p) || (j < 2 && o.sill <= 0.01 && holds([p[0], p[1] + 0.06])))) continue;
+          if (piers.some(([p0, p1]) => x0 < p1 + 0.02 && x1 > p0 - 0.02)) continue;
+          const mid: Pt = [a[0] + d[0] * tc + n[0] * 0.05, a[1] + d[1] * tc + n[1] * 0.05];
+          if (others.some(({ o: w, poly: pl }) => w.base < z0 + o.height && w.top > z0 && within(pl, mid))) continue;
+          here.push({ o, shape });
+        }
+      }
+    }
+    here.sort((x, y) => x.shape[0][0] - y.shape[0][0]);
+    // one above another is fine; side by side they must not overlap
+    const kept: Placed[] = [];
+    for (const h of here) {
+      const [x0, z0] = h.shape[0], x1 = h.shape[1][0], top = Math.max(...h.shape.map((p) => p[1]));
+      if (kept.some((q) => { const qx0 = q.shape[0][0], qx1 = q.shape[1][0], qz0 = q.shape[0][1], qz1 = Math.max(...q.shape.map((p) => p[1])); return x0 < qx1 + 0.05 && x1 > qx0 - 0.05 && z0 < qz1 + 0.05 && top > qz0 - 0.05; })) continue;
+      kept.push(h);
+    }
+    return kept;
+  });
+}
+/** The stretch of a wall an opening takes up between two heights (t from, t to), or null where it is clear of them: its hole there, and its hood moulding's width beside it. */
+export function widthAt(pl: Placed, za: number, zb: number): [number, number] | null {
+  const part = clip(clip(pl.shape, (p) => za - p[1]), (p) => p[1] - zb);
+  if (part.length < 3 || Math.max(...part.map((p) => p[1])) - Math.min(...part.map((p) => p[1])) < 0.01) return null;
+  const m = pl.o.hood ? HOOD : 0;
+  return [Math.min(...part.map((p) => p[0])) - m, Math.max(...part.map((p) => p[0])) + m];
+}
+/** How wide a hood moulding is, and how far it stands out of the wall. */
+const HOOD = 0.14, PROUD = 0.07;
+
 /**
  * A volume's walls with its openings cut through them, and each opening set's own parts (keyed 'o:<id>'): the stone
- * round it, its frame, and its pane or door leaf. `walls` are shell's, one per edge of the wound footprint. An opening
- * that does not fit its wall, overlaps the one before it or faces into another volume is left out.
+ * round it, its frame, and its pane or door leaf. `walls` are shell's, one per edge of the wound footprint.
  */
 export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: Face[]; parts: OpeningPart[] } {
   const sets = (v.openings ?? []).filter((o) => !o.hidden);
   if (!sets.length) return { walls, parts: [] };
-  const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), out: Face[] = [], parts: OpeningPart[] = [];
-  const others = doc.volumes.filter((o) => o !== v && o.poly.length >= 3).map((o) => ({ o, poly: o.poly.map((q): Pt => [q[0] * doc.cell, q[1] * doc.cell]) }));
-  const within = (pl: Pt[], p: Pt) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), out: Face[] = [], parts: OpeningPart[] = [], all = placedOpenings(v, doc, walls);
   const bucket = new Map<string, OpeningPart>(), add = (o: Openings, mat: OpeningPart['mat'], faces: Face[]) => {
     const k = `${o.id}:${mat}`; if (!bucket.has(k)) { const p: OpeningPart = { key: `o:${o.id}`, faces: [], mat }; bucket.set(k, p); parts.push(p); }
     bucket.get(k)!.faces.push(...faces);
@@ -80,28 +140,7 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
     const dir = (q: P2): V3 => [d[0] * q[0], d[1] * q[0], q[1]];
     let wall = face.pts.map((p): P2 => [(p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1], p[2]]);
     if (areaOf(wall) < 0) wall = wall.reverse();
-    const holds = (p: P2) => wall.every((q, k) => { const r = wall[(k + 1) % wall.length]; return (r[0] - q[0]) * (p[1] - q[1]) - (r[1] - q[1]) * (p[0] - q[0]) >= 0.05 * Math.hypot(r[0] - q[0], r[1] - q[1]); });
-    // this wall's openings, left to right
-    const here: { o: Openings; shape: P2[] }[] = [];
-    for (const o of sets) {
-      if (o.walls && !o.walls.includes(i)) continue;
-      const count = Math.max(1, Math.round(o.count)), rows = Math.max(1, Math.round(o.rows ?? 1));
-      for (let r = 0; r < rows; r++) for (let k = 0; k < count; k++) {
-        const tc = (len * (k + 0.5)) / count + (o.shift ?? 0), z0 = v.base + o.sill + r * (o.every ?? 3), shape = outline(o, tc, z0), mid = P([tc, z0 + o.height / 2], -0.05);
-        // a door stands on the floor, so its foot may sit on the wall's own foot
-        if (!shape.every((p, j) => holds(p) || (j < 2 && o.sill <= 0.01 && holds([p[0], p[1] + 0.06])))) continue;
-        if (others.some(({ o: w, poly: pl }) => w.base < z0 + o.height && w.top > z0 && within(pl, [mid[0], mid[1]]))) continue;
-        here.push({ o, shape });
-      }
-    }
-    here.sort((x, y) => x.shape[0][0] - y.shape[0][0]);
-    // one above another is fine; side by side they must not overlap
-    const kept: typeof here = [];
-    for (const h of here) {
-      const [x0, z0] = h.shape[0], x1 = h.shape[1][0], top = Math.max(...h.shape.map((p) => p[1]));
-      if (kept.some((q) => { const qx0 = q.shape[0][0], qx1 = q.shape[1][0], qz0 = q.shape[0][1], qz1 = Math.max(...q.shape.map((p) => p[1])); return x0 < qx1 + 0.05 && x1 > qx0 - 0.05 && z0 < qz1 + 0.05 && top > qz0 - 0.05; })) continue;
-      kept.push(h);
-    }
+    const kept = all[i] ?? [];
     if (!kept.length) { out.push(face); return; }
     // the wall, cut one opening at a time: what is left of each piece beside, below and above it
     let pieces: P2[][] = [wall];
@@ -146,7 +185,7 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
       if (o.transom && z0 + o.transom < zs) bar(x0 + f, x1 - f, z0 + o.transom - 0.03, z0 + o.transom + 0.03);
       if (o.hood) {
         // a hood moulding over the head, and under a window a sill, both standing out of the wall
-        const hw = 0.14, pr = 0.07, outer = inset(shape, -hw);
+        const hw = HOOD, pr = PROUD, outer = inset(shape, -hw);
         for (let k = 2; k + 1 < m; k++) {
           const p = shape[k], q = shape[k + 1], op = outer[k], oq = outer[k + 1];
           stone.push({ pts: [P(p, -pr), P(q, -pr), P(oq, -pr), P(op, -pr)], out: wallOut }, { pts: [P(op, -pr), P(oq, -pr), P(oq), P(op)], out: neg(inward(p, q)) }, { pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: inward(p, q) });

@@ -47,9 +47,9 @@ export type Steps = { walls: number[]; tread: number; rise: number };
  * round or pointed head. `depth`: how far the pane sits back in the wall; `frame`: the frame's width; `mullions`:
  * upright bars dividing it; `transom`: a cross bar this far above the sill (none when absent or 0); `hood`: a hood
  * moulding over the head and a sill under a window; `rows` and `every`: repeated up the wall, a row per storey. `shift`: the whole row moved this many metres along
- * the wall.
+ * the wall. `place` 'bays': `count` in each bay between the wall's piers, in place of along the whole wall.
  */
-export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; rows?: number; every?: number; shift?: number; hidden?: boolean };
+export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; rows?: number; every?: number; shift?: number; place?: 'wall' | 'bays'; hidden?: boolean };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
  * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its

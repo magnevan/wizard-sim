@@ -36,7 +36,14 @@ function inset(poly: P2[], by: number): P2[] {
 }
 
 /** How far an opening's head rises above its springing, for its width. */
-const riseOf = (o: Openings) => (o.head === 'round' ? o.width / 2 : o.head === 'pointed' ? o.width * 0.866 : o.head === 'low' ? o.width * 0.68 : 0);
+const riseOf = (o: Openings) => (o.head === 'round' ? o.width / 2 : o.head === 'pointed' ? o.width * 0.866 : o.head === 'low' ? o.width * 0.56 : 0);
+/** A pointed arch of a chosen rise (between half its width and 0.866 of it), from its right springing over to its left: two arcs struck from inside the opening. */
+const drop = (tc: number, zs: number, w: number, rise: number): P2[] => {
+  const c = (0.75 * w * w - rise * rise) / w, r = w - c, a1 = Math.acos(Math.max(-1, Math.min(1, (w / 2 - c) / r))), pts: P2[] = [];
+  for (let k = 0; k <= 6; k++) { const a = a1 * (k / 6); pts.push([tc - w / 2 + c + r * Math.cos(a), zs + r * Math.sin(a)]); }
+  for (let k = 1; k <= 6; k++) { const a = Math.PI - a1 + a1 * (k / 6); pts.push([tc + w / 2 - c + r * Math.cos(a), zs + r * Math.sin(a)]); }
+  return pts;
+};
 /** An opening's outline, counter-clockwise from its bottom left: the sill, up the right side, over the head, down the left. */
 export function outline(o: Openings, tc: number, z0: number): P2[] {
   const w = o.width, x0 = tc - w / 2, x1 = tc + w / 2, zs = z0 + Math.max(0.1, o.height - riseOf(o)), head: P2[] = [];
@@ -46,10 +53,14 @@ export function outline(o: Openings, tc: number, z0: number): P2[] {
     for (let k = 0; k <= 5; k++) { const a = (Math.PI / 3) * (k / 5); head.push([x0 + w * Math.cos(a), zs + w * Math.sin(a)]); }
     for (let k = 1; k <= 5; k++) { const a = (2 * Math.PI) / 3 + (Math.PI / 3) * (k / 5); head.push([x1 + w * Math.cos(a), zs + w * Math.sin(a)]); }
   } else if (o.head === 'low') {
-    // a blunt point: two arcs struck from inside the opening, each a little past its middle
-    const c = 0.2876 * w, r = w - c, a1 = Math.acos((w / 2 - c) / r);
-    for (let k = 0; k <= 6; k++) { const a = a1 * (k / 6); head.push([x0 + c + r * Math.cos(a), zs + r * Math.sin(a)]); }
-    for (let k = 1; k <= 6; k++) { const a = Math.PI - a1 + a1 * (k / 6); head.push([x1 - c + r * Math.cos(a), zs + r * Math.sin(a)]); }
+    // a blunt point, struck from four centres: a tight quarter at each shoulder, then a long shallow arc up to the point
+    const r1 = 0.3 * w, phi = (35 * Math.PI) / 180, qx = r1 - r1 * Math.cos(phi), qz = r1 * Math.sin(phi), dx = w / 2 - qx, dz = riseOf(o) - qz;
+    const R = (dx * dx + dz * dz) / (2 * (dx * Math.cos(phi) - dz * Math.sin(phi))), cx = qx + R * Math.cos(phi), cz = qz - R * Math.sin(phi);
+    const a0 = Math.atan2(qz - cz, qx - cx), a1 = Math.atan2(riseOf(o) - cz, w / 2 - cx), left: P2[] = [];
+    for (let k = 0; k < 5; k++) { const t = (phi * k) / 5; left.push([r1 - r1 * Math.cos(t), r1 * Math.sin(t)]); }
+    for (let k = 0; k <= 5; k++) { const t = a0 + ((a1 - a0) * k) / 5; left.push([cx + R * Math.cos(t), cz + R * Math.sin(t)]); }
+    for (const p of left) head.push([x1 - p[0], zs + p[1]]);
+    for (const p of left.slice(0, -1).reverse()) head.push([x0 + p[0], zs + p[1]]);
   } else head.push([x1, zs], [x0, zs]);
   return [[x0, z0], [x1, z0], ...head];
 }
@@ -211,19 +222,17 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
       /** A block standing out of the wall: a shape in the wall's plane, its face and its edges. */
       const block = (c: P2[], pr: number, into: Face[]) => { into.push({ pts: c.map((p) => P(p, -pr)), out: wallOut }); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; into.push({ pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: neg(inward(p, q)) }); }); };
       // tracery, in round bars: each light under its own arch springing where the head does; over two lights the
-      // mullion runs on up into a pointed almond between them, and a strut from each light's point closes an eyelet
+      // mullion ends in a capital and a pointed almond stands on it between them, crossing the lights' heads
       const traced = !!o.tracery && bars > 0 && o.head !== 'flat', lw = o.width / (bars + 1), thick = Math.max(0.06, Math.min(0.12, o.width * 0.05)), deep = Math.min(D + 0.03, 0.13);
-      const lightRise = riseOf({ ...o, width: lw }), tm = (x0 + x1) / 2, top = headZ(tm) - f - thick * 0.3, foot = zs + lightRise * 0.5, almond = traced && bars === 1 && top - foot > 0.2;
+      // under a blunt head the lights are as pointed as the head leaves room for, and the almond starts at the capital
+      const low = o.head === 'low', lightRise = low ? Math.max(lw * 0.5, Math.min(lw * 0.8, (headZ(x0 + lw / 2) - zs - f - thick) * 0.95)) : riseOf({ ...o, width: lw });
+      const tm = (x0 + x1) / 2, top = headZ(tm) - f - thick * 0.3, foot = low ? zs + 0.03 : zs + lightRise * 0.5, almond = traced && bars === 1 && top - foot > 0.2;
       for (let j = 1; j <= bars; j++) { const t = x0 + lw * j; rod([[t, z0 + f], [t, almond ? foot : traced ? zs : Math.min(headZ(t - 0.03), headZ(t + 0.03)) - f]], thick * 1.15, deep); }
       if (traced) {
-        for (let j = 0; j <= bars; j++) rod(outline({ ...o, width: lw, height: lightRise + 0.1 }, x0 + lw * (j + 0.5), zs - 0.1).slice(2), thick, deep);
+        for (let j = 0; j <= bars; j++) rod(low ? drop(x0 + lw * (j + 0.5), zs, lw, lightRise) : outline({ ...o, width: lw, height: lightRise + 0.1 }, x0 + lw * (j + 0.5), zs - 0.1).slice(2), thick, deep);
         if (almond) {
-          const hw = Math.min(lw * 0.36, (top - foot) * 0.3), N = 12;
-          for (const sg of [-1, 1]) {
-            rod(Array.from({ length: N + 1 }, (_, k): P2 => [tm + sg * hw * Math.sin((Math.PI * k) / N), foot + ((top - foot) * k) / N]), thick * 0.8, deep);
-            const ax = tm + (sg * lw) / 2, az = zs + lightRise, hz = headZ(ax) - f;
-            if (hz - az > 0.08) rod([[ax, az], [ax, hz]], thick * 0.8, deep);
-          }
+          const hw = Math.min(lw * (low ? 0.4 : 0.36), (top - foot) * 0.3), N = 12;
+          for (const sg of [-1, 1]) rod(Array.from({ length: N + 1 }, (_, k): P2 => [tm + sg * hw * Math.sin((Math.PI * k) / N), foot + ((top - foot) * k) / N]), thick * 0.8, deep);
           // the mullion's capital, where the tracery springs from it
           bar(tm - thick, tm + thick, zs - 0.08, zs + 0.04);
         }

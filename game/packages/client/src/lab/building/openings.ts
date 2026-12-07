@@ -7,7 +7,7 @@ import { courseRows, pierSpans, profileHeight, profileOf, stoneOf } from './trim
 import { solidFrom, wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
 
 type P2 = [number, number];
-export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' | 'plaque' };
+export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' | 'plaque' | 'keystone' };
 
 const EPS = 1e-9;
 /** The part of a convex polygon where f <= 0 (f linear). */
@@ -36,7 +36,7 @@ function inset(poly: P2[], by: number): P2[] {
 }
 
 /** How far an opening's head rises above its springing, for its width. */
-const riseOf = (o: Openings) => (o.head === 'round' ? o.width / 2 : o.head === 'pointed' ? o.width * 0.866 : 0);
+const riseOf = (o: Openings) => (o.head === 'round' ? o.width / 2 : o.head === 'pointed' ? o.width * 0.866 : o.head === 'low' ? o.width * 0.68 : 0);
 /** An opening's outline, counter-clockwise from its bottom left: the sill, up the right side, over the head, down the left. */
 export function outline(o: Openings, tc: number, z0: number): P2[] {
   const w = o.width, x0 = tc - w / 2, x1 = tc + w / 2, zs = z0 + Math.max(0.1, o.height - riseOf(o)), head: P2[] = [];
@@ -45,6 +45,11 @@ export function outline(o: Openings, tc: number, z0: number): P2[] {
     // two arcs, each struck from the far springing
     for (let k = 0; k <= 5; k++) { const a = (Math.PI / 3) * (k / 5); head.push([x0 + w * Math.cos(a), zs + w * Math.sin(a)]); }
     for (let k = 1; k <= 5; k++) { const a = (2 * Math.PI) / 3 + (Math.PI / 3) * (k / 5); head.push([x1 + w * Math.cos(a), zs + w * Math.sin(a)]); }
+  } else if (o.head === 'low') {
+    // a blunt point: two arcs struck from inside the opening, each a little past its middle
+    const c = 0.2876 * w, r = w - c, a1 = Math.acos((w / 2 - c) / r);
+    for (let k = 0; k <= 6; k++) { const a = a1 * (k / 6); head.push([x0 + c + r * Math.cos(a), zs + r * Math.sin(a)]); }
+    for (let k = 1; k <= 6; k++) { const a = Math.PI - a1 + a1 * (k / 6); head.push([x1 - c + r * Math.cos(a), zs + r * Math.sin(a)]); }
   } else head.push([x1, zs], [x0, zs]);
   return [[x0, z0], [x1, z0], ...head];
 }
@@ -113,13 +118,15 @@ export function placedOpenings(v: Volume, doc: Building, walls: Face[]): Placed[
 export function widthAt(pl: Placed, za: number, zb: number): [number, number] | null {
   const part = clip(clip(pl.shape, (p) => za - p[1]), (p) => p[1] - zb);
   if (part.length < 3 || Math.max(...part.map((p) => p[1])) - Math.min(...part.map((p) => p[1])) < 0.01) return null;
-  const m = pl.o.hood ? HOOD : 0;
+  const m = pl.o.hood ? HOOD + (pl.o.shafts ? SHAFT + 0.03 : 0) : 0;
   return [Math.min(...part.map((p) => p[0])) - m, Math.max(...part.map((p) => p[0])) + m];
 }
 /** How wide a hood moulding is, and how far it stands out of the wall; how deep the lit room behind a pane is. */
 /** The plaque picture's width over its height. */
 const PLAQUE = 2;
 const HOOD = 0.14, PROUD = 0.11, ROOM = 1.1;
+/** How much wider the moulding round an opening is when it stands on shafts: its outer order. */
+const SHAFT = 0.12;
 
 /**
  * A volume's walls with its openings cut through them, and each opening set's own parts (keyed 'o:<id>'): the stone
@@ -186,35 +193,75 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
         c.forEach((p, k) => { const q = c[(k + 1) % 4]; frame.push({ pts: [P(p, Df), P(q, Df), P(q, D), P(p, D)], out: neg(inward(p, q)) }); });
       };
       const bars = Math.max(0, Math.round(o.mullions));
-      /** A bar of the frame following a line in the wall's plane. */
-      const strip = (line: P2[], wd: number) => {
+      /**
+       * A round bar following a line in the wall's plane: half a rod wd across, standing h forward of a base depth
+       * (the pane by default). Three faces with a rod's normals, so it is lit as a round.
+       */
+      const rod = (line: P2[], wd: number, h: number, base = D, into = frame) => {
+        const sec: [number, number, number][] = [[-0.5, 0, -0.88], [-0.2, 1, -0.38], [0.2, 1, 0.38], [0.5, 0, 0.88]];
         for (let k = 0; k + 1 < line.length; k++) {
           const p = line[k], q = line[k + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
           if (l < 1e-6) continue;
-          const nx = (-(q[1] - p[1]) / l) * (wd / 2), nz = ((q[0] - p[0]) / l) * (wd / 2), c: P2[] = [[p[0] - nx, p[1] - nz], [q[0] - nx, q[1] - nz], [q[0] + nx, q[1] + nz], [p[0] + nx, p[1] + nz]];
-          frame.push({ pts: c.map((x) => P(x, Df)), out: wallOut });
-          for (const [s, e] of [[c[0], c[1]], [c[2], c[3]]]) frame.push({ pts: [P(s, Df), P(e, Df), P(e, D), P(s, D)], out: neg(inward(s, e)) });
+          const ux = -(q[1] - p[1]) / l, uz = (q[0] - p[0]) / l, perp = dir([ux, uz]);
+          const at = (e: P2, c: [number, number, number]) => P([e[0] + ux * wd * c[0], e[1] + uz * wd * c[0]], base - h * c[1]);
+          const lean = (c: [number, number, number]): V3 => { const o = Math.sqrt(1 - c[2] * c[2]); return [perp[0] * c[2] + wallOut[0] * o, perp[1] * c[2] + wallOut[1] * o, perp[2] * c[2]]; };
+          for (let j = 0; j < 3; j++) into.push({ pts: [at(p, sec[j]), at(q, sec[j]), at(q, sec[j + 1]), at(p, sec[j + 1])], out: wallOut, nor: [lean(sec[j]), lean(sec[j]), lean(sec[j + 1]), lean(sec[j + 1])] });
         }
       };
-      // tracery: each light under its own arch springing where the head does, and over two lights a ring between them
-      const traced = !!o.tracery && bars > 0 && o.head !== 'flat', lw = o.width / (bars + 1);
-      for (let j = 1; j <= bars; j++) { const t = x0 + lw * j; bar(t - 0.03, t + 0.03, z0 + f, traced ? zs : Math.min(headZ(t - 0.03), headZ(t + 0.03)) - f); }
+      /** A block standing out of the wall: a shape in the wall's plane, its face and its edges. */
+      const block = (c: P2[], pr: number, into: Face[]) => { into.push({ pts: c.map((p) => P(p, -pr)), out: wallOut }); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; into.push({ pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: neg(inward(p, q)) }); }); };
+      // tracery, in round bars: each light under its own arch springing where the head does; over two lights the
+      // mullion runs on up into a pointed almond between them, and a strut from each light's point closes an eyelet
+      const traced = !!o.tracery && bars > 0 && o.head !== 'flat', lw = o.width / (bars + 1), thick = Math.max(0.06, Math.min(0.12, o.width * 0.05)), deep = Math.min(D + 0.03, 0.13);
+      const lightRise = riseOf({ ...o, width: lw }), tm = (x0 + x1) / 2, top = headZ(tm) - f - thick * 0.3, foot = zs + lightRise * 0.5, almond = traced && bars === 1 && top - foot > 0.2;
+      for (let j = 1; j <= bars; j++) { const t = x0 + lw * j; rod([[t, z0 + f], [t, almond ? foot : traced ? zs : Math.min(headZ(t - 0.03), headZ(t + 0.03)) - f]], thick * 1.15, deep); }
       if (traced) {
-        for (let j = 0; j <= bars; j++) strip(outline({ ...o, width: lw, height: riseOf({ ...o, width: lw }) + 0.1 }, x0 + lw * (j + 0.5), zs - 0.1).slice(2), 0.05);
-        if (bars === 1) {
-          const tc = (x0 + x1) / 2, r = o.width * (o.head === 'pointed' ? 0.19 : 0.13), zc = zs + o.width * (o.head === 'pointed' ? 0.56 : 0.31);
-          strip(Array.from({ length: 17 }, (_, k): P2 => [tc + r * Math.cos((Math.PI * k) / 8), zc + r * Math.sin((Math.PI * k) / 8)]), 0.05);
+        for (let j = 0; j <= bars; j++) rod(outline({ ...o, width: lw, height: lightRise + 0.1 }, x0 + lw * (j + 0.5), zs - 0.1).slice(2), thick, deep);
+        if (almond) {
+          const hw = Math.min(lw * 0.36, (top - foot) * 0.3), N = 12;
+          for (const sg of [-1, 1]) {
+            rod(Array.from({ length: N + 1 }, (_, k): P2 => [tm + sg * hw * Math.sin((Math.PI * k) / N), foot + ((top - foot) * k) / N]), thick * 0.8, deep);
+            const ax = tm + (sg * lw) / 2, az = zs + lightRise, hz = headZ(ax) - f;
+            if (hz - az > 0.08) rod([[ax, az], [ax, hz]], thick * 0.8, deep);
+          }
+          // the mullion's capital, where the tracery springs from it
+          bar(tm - thick, tm + thick, zs - 0.08, zs + 0.04);
         }
       }
-      if (o.transom && z0 + o.transom < zs) bar(x0 + f, x1 - f, z0 + o.transom - 0.03, z0 + o.transom + 0.03);
+      if (o.transom && z0 + o.transom < zs) rod([[x0 + f, z0 + o.transom], [x1 - f, z0 + o.transom]], thick * 0.8, deep * 0.8);
       if (o.hood) {
         // a hood moulding over the head, and under a window a sill, both standing out of the wall
         const hw = HOOD, pr = PROUD, outer = inset(shape, -hw);
-        for (let k = 2; k + 1 < m; k++) {
-          const p = shape[k], q = shape[k + 1], op = outer[k], oq = outer[k + 1];
-          stone.push({ pts: [P(p, -pr), P(q, -pr), P(oq, -pr), P(op, -pr)], out: wallOut }, { pts: [P(op, -pr), P(oq, -pr), P(oq), P(op)], out: neg(inward(p, q)) }, { pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: inward(p, q) });
+        if (o.shafts) {
+          // two orders of moulding, the outer standing further out, each with its edges; they come down onto a capital
+          // at each springing, and under the capital a slim shaft runs down the jamb to a base at the window's foot
+          const far = inset(shape, -(hw + SHAFT)), p1 = 0.07, p2 = 0.16;
+          for (let k = 2; k + 1 < m; k++) {
+            const p = shape[k], q = shape[k + 1], op = outer[k], oq = outer[k + 1], fp = far[k], fq = far[k + 1];
+            stone.push({ pts: [P(p, -p1), P(q, -p1), P(oq, -p1), P(op, -p1)], out: wallOut }, { pts: [P(p, -p1), P(q, -p1), P(q), P(p)], out: inward(p, q) },
+              { pts: [P(op, -p2), P(oq, -p2), P(oq, -p1), P(op, -p1)], out: inward(p, q) }, { pts: [P(op, -p2), P(oq, -p2), P(fq, -p2), P(fp, -p2)], out: wallOut },
+              { pts: [P(fp, -p2), P(fq, -p2), P(fq), P(fp)], out: neg(inward(p, q)) });
+          }
+          for (const [xs, sg] of [[x1, 1], [x0, -1]] as const) {
+            const a = xs - sg * 0.03, b = xs + sg * (hw + SHAFT + 0.03), across = (ta: number, tb: number, za: number, zb: number): P2[] => [[Math.min(ta, tb), za], [Math.max(ta, tb), za], [Math.max(ta, tb), zb], [Math.min(ta, tb), zb]];
+            block(across(a, b, zs - 0.18, zs + 0.04), 0.25, stone);
+            block(across(xs, xs + sg * (hw + SHAFT - 0.03), zs - 0.22, zs - 0.16), 0.15, stone);
+            block(across(xs, xs + sg * (hw + SHAFT - 0.03), z0, z0 + 0.14), 0.16, stone);
+            rod([[xs + sg * 0.11, z0 + 0.14], [xs + sg * 0.11, zs - 0.22]], 0.19, 0.14, 0, stone);
+          }
+        } else {
+          for (let k = 2; k + 1 < m; k++) {
+            const p = shape[k], q = shape[k + 1], op = outer[k], oq = outer[k + 1];
+            stone.push({ pts: [P(p, -pr), P(q, -pr), P(oq, -pr), P(op, -pr)], out: wallOut }, { pts: [P(op, -pr), P(oq, -pr), P(oq), P(op)], out: neg(inward(p, q)) }, { pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: inward(p, q) });
+          }
+          for (const k of [2, m - 1]) stone.push({ pts: [P(shape[k], -pr), P(outer[k], -pr), P(outer[k]), P(shape[k])], out: [0, 0, -1] });
         }
-        for (const k of [2, m - 1]) stone.push({ pts: [P(shape[k], -pr), P(outer[k], -pr), P(outer[k]), P(shape[k])], out: [0, 0, -1] });
+        if (o.keystone && o.head !== 'flat') {
+          // a gilt keystone at the point of the arch, wider at its top, its face a painted panel (mats.keystone)
+          const az = Math.max(...shape.map((p) => p[1])), tk = (x0 + x1) / 2, ks = Math.max(0.7, Math.min(1.4, o.width / 1.7)), c: P2[] = [[tk - 0.1 * ks, az - 0.06], [tk + 0.1 * ks, az - 0.06], [tk + 0.15 * ks, az + 0.38 * ks], [tk - 0.15 * ks, az + 0.38 * ks]];
+          c.forEach((p, k) => { const q = c[(k + 1) % 4]; frame.push({ pts: [P(p, -0.25), P(q, -0.25), P(q), P(p)], out: neg(inward(p, q)) }); });
+          add(o, 'keystone', [{ pts: c.map((p) => P(p, -0.25)), out: wallOut, uv: [[1 / 6, 0], [5 / 6, 0], [1, 1], [0, 1]] }]);
+        }
         // no sill of its own where a course is the sill
         if (o.kind === 'window' && !onSill(i, z0)) {
           const c: P2[] = [[x0 - 0.12, z0 - 0.12], [x1 + 0.12, z0 - 0.12], [x1 + 0.12, z0], [x0 - 0.12, z0]];

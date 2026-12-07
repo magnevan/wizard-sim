@@ -97,7 +97,30 @@ export function paving(units: number): THREE.Texture | null {
 }
 
 /** Gilded metal: the roof's capping, finials and emblems, and the window frames. */
-export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xffcf62, roughness: 0.4, metalness: 0.82, envMapIntensity: 5, emissive: 0x6a4810, emissiveIntensity: 0.45 });
+let beaten: THREE.DataTexture | null = null;
+/** A normal map of hand-beaten metal: soft shallow dimples, a tile of 0.2 m. */
+function hammered(): THREE.DataTexture {
+  if (beaten) return beaten;
+  const n = 128, h = new Float32Array(n * n);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let d = 0; d < 90; d++) {
+    const cx = rnd() * n, cy = rnd() * n, r = 5 + rnd() * 9, a = (rnd() - 0.35) * 1.2;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = Math.abs(x - cx), dy = Math.abs(y - cy), ex = Math.min(dx, n - dx), ey = Math.min(dy, n - dy);
+      h[y * n + x] += a * Math.exp(-(ex * ex + ey * ey) / (r * r));
+    }
+  }
+  const px = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const gx = h[y * n + ((x + 1) % n)] - h[y * n + ((x + n - 1) % n)], gy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x], l = Math.hypot(gx * 3, gy * 3, 1), i = (y * n + x) * 4;
+    px[i] = 127.5 - (gx * 3 / l) * 127.5; px[i + 1] = 127.5 - (gy * 3 / l) * 127.5; px[i + 2] = 127.5 + (1 / l) * 127.5; px[i + 3] = 255;
+  }
+  beaten = new THREE.DataTexture(px, n, n, THREE.RGBAFormat);
+  beaten.wrapS = beaten.wrapT = THREE.RepeatWrapping; beaten.repeat.set(3, 3); beaten.magFilter = THREE.LinearFilter; beaten.minFilter = THREE.LinearMipmapLinearFilter; beaten.generateMipmaps = true; beaten.needsUpdate = true;
+  return beaten;
+}
+/** Gilding: polished gold that mirrors its surroundings, its face a little hand-beaten so a flat of it still glints. */
+export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xffcf62, roughness: 0.3, metalness: 0.88, envMapIntensity: 6, emissive: 0x6a4810, emissiveIntensity: 0.45, normalMap: hammered(), normalScale: new THREE.Vector2(0.16, 0.16) });
 
 // one tiling picture for the glazing: red and green the slope of a wavy pane, blue and alpha two soft blotch patterns
 function waves(): THREE.DataTexture {

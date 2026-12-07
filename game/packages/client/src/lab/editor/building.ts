@@ -88,7 +88,7 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), gold: gilt(), wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), gold: gilt(), wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEXCLAY = { ...CLAY, wall: surface('limestone', { paint: false, color: 0xb4aea5 }), trim: surface('dressed-stone', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
@@ -738,7 +738,7 @@ function foldInspect() {
 /** A small drawn picture for a card with no moulding or kit icon of its own: a dormer, a window by its head, a door. */
 function glyph(what: 'dormer' | 'door' | `window-${Openings['head']}`): string {
   const line = 'fill="none" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
-  const arch = { pointed: 'M9 26V13Q9 7 15 3.5Q21 7 21 13V26Z', round: 'M9 26V12A6 6 0 0 1 21 12V26Z', flat: 'M9 26V5H21V26Z' };
+  const arch = { pointed: 'M9 26V13Q9 7 15 3.5Q21 7 21 13V26Z', round: 'M9 26V12A6 6 0 0 1 21 12V26Z', low: 'M9 26V12Q9.6 7.6 15 6Q20.4 7.6 21 12V26Z', flat: 'M9 26V5H21V26Z' };
   const inner = what === 'dormer' ? `<path d="M3 26L12 17" ${line}/><path d="M8 26V16L15 9L22 16V26Z" fill="#efe6d4" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.5 17.5L15 8L24.5 17.5" ${line} stroke-width="2.2" stroke="#5a6080"/><rect x="12.5" y="17" width="5" height="6" fill="#f3cf8a" stroke="#4a5a7a" stroke-width="1.2"/>`
     : what === 'door' ? `<path d="${arch.pointed}" fill="#a67c52" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 4.5V26" ${line} stroke-width="1.1"/><circle cx="17.6" cy="17" r="1.1" fill="#f3cf8a"/>`
       : `<path d="${arch[what.slice(7) as Openings['head']]}" fill="#f3cf8a" stroke="#4a5a7a" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 ${what === 'window-flat' ? 5 : 4.5}V26M9 15.5H21" ${line} stroke-width="1.1"/>`;
@@ -980,7 +980,7 @@ function openingsHTML(v: Volume): string {
   return `<div class="sec"><h4>Windows and doors</h4>
     ${(v.openings ?? []).map((o) => `<div class="stone opening ${o.hidden ? 'hid' : ''}" data-o="${o.id}">
       <div class="hd">${glyph(o.kind === 'door' ? 'door' : `window-${o.head}`)}<input data-of="name" value="${esc(o.name)}" title="This set's name">${eye(o)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
-      <div class="fields">${fld('Kind', `<select data-of="kind">${opt('window', o.kind)}${opt('door', o.kind)}</select>`, '', 'A window has a pane and a sill; a door has a leaf')}${fld('Head', `<select data-of="head">${opt('pointed', o.head)}${opt('round', o.head)}${opt('flat', o.head)}</select>`, '', 'The shape of its top')}
+      <div class="fields">${fld('Kind', `<select data-of="kind">${opt('window', o.kind)}${opt('door', o.kind)}</select>`, '', 'A window has a pane and a sill; a door has a leaf')}${fld('Head', `<select data-of="head">${opt('pointed', o.head)}${opt('low', o.head)}${opt('round', o.head)}${opt('flat', o.head)}</select>`, '', 'The shape of its top')}
         ${fld('Spread', `<select data-of="place">${opt('wall', o.place ?? 'wall', 'along each wall')}${opt('bays', o.place ?? 'wall', 'in each bay between piers')}</select>`, '', 'Evenly along the whole wall, or within each bay between the wall\'s pilasters and buttresses')}<span></span>
         ${of(o.place === 'bays' ? 'In each bay' : 'On each wall', 'count', o.count, 1, '', 'How many, evenly spread')}${of('Foot', 'sill', o.sill, 0.1, 'm', 'How far above the volume\'s base it starts')}
         ${of('Width', 'width', o.width, 0.1, 'm', 'Across the opening')}${of('Height', 'height', o.height, 0.1, 'm', 'From its foot to the top of its head')}
@@ -990,7 +990,9 @@ function openingsHTML(v: Volume): string {
         ${of('Moved along', 'shift', o.shift ?? 0, 0.1, 'm', 'The whole row moved this far along the wall, to line a door up with a porch')}${o.kind === 'window' ? of('Panel under', 'panel', o.panel ?? 0, 0.1, 'm', 'A gilt plaque this tall under each window, sunk into a block of stone that hangs from the sill; 0 for none') + of('Panel wider', 'panelWide', o.panelWide ?? 0, 0.1, 'm', 'How far the plaque reaches past the window on each side; the picture is twice as wide as tall') : '<span></span>'}</div>
       ${wallChips(o, v)}
       <label class="chk" title="A moulding standing out of the wall over the head, and a sill under a window. Where a course tops out at the window's foot, that course is the sill and the window adds none"><input type="checkbox" data-of="hood" ${o.hood ? 'checked' : ''}> Hood moulding and sill</label>
-      <label class="chk" title="Under a pointed or round head, each light gets its own arch, with a ring above two lights. Needs at least one mullion"><input type="checkbox" data-of="tracery" ${o.tracery ? 'checked' : ''}> Tracery in the head</label>
+      <label class="chk" title="The hood moulding in two orders, standing on a capital and a slim shaft at each side of the opening. Needs the hood moulding"><input type="checkbox" data-of="shafts" ${o.shafts ? 'checked' : ''}> Shafts and capitals</label>
+      <label class="chk" title="A gilt keystone at the point of the arch. Needs the hood moulding"><input type="checkbox" data-of="keystone" ${o.keystone ? 'checked' : ''}> Gilt keystone</label>
+      <label class="chk" title="Under a pointed or round head, each light gets its own arch in round bars, with a pointed almond between two lights. Needs at least one mullion"><input type="checkbox" data-of="tracery" ${o.tracery ? 'checked' : ''}> Tracery in the head</label>
       ${o.kind === 'window' ? `<label class="chk" title="A lit room set back behind the pane, seen through the glass in the coloured view"><input type="checkbox" data-of="room" ${o.room ? 'checked' : ''}> Lit room behind the glass</label>` : ''}</div>`).join('')}
     <div class="row"><button class="btn" data-addo="window" title="A row of windows on the walls">Add windows</button><button class="btn" data-addo="door" title="A door">Add a door</button>${pasteBtn(['openings'])}</div>
     <p class="meta">One that does not fit its wall, stands across a pilaster or buttress, overlaps another or faces into another volume is left out.</p>

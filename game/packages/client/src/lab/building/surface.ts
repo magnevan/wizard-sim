@@ -8,11 +8,12 @@
  */
 import * as THREE from 'three';
 
-const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,smooth-stone,slate,deck}.png', '../../../../../content/generated/textures/relief/*.png'], { eager: true, query: '?url', import: 'default' });
+const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png'], { eager: true, query: '?url', import: 'default' });
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
   ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
-  limestone: { tile: 2.4, depth: 0.025, plain: 0xd8cdb8 },
+  limestone: { tile: 3, depth: 0.02, plain: 0xd8cdb8 },
+  'dressed-stone': { tile: 2.4, depth: 0.006, plain: 0xe2d6c0 },
   'smooth-stone': { tile: 1.2, depth: 0.006, plain: 0xdccfb4 },
   slate: { tile: 2.4, depth: 0.03, plain: 0x5a6080 },
   deck: { tile: 2.4, depth: 0.015, plain: 0x5b3d24 },
@@ -67,9 +68,17 @@ pOff = vec2(0.0);
     if (moved) { float under = pH - level, over = (level + 1.0 / 6.0) - before; at += stepUv * clamp(under / max(under + over, 1e-4), 0.0, 1.0); }
     pOff = at - vNormalMapUv;
   }
-  diffuseColor.rgb *= 0.74 + 0.26 * smoothstep(0.0, 0.55, pH);
+  diffuseColor.rgb *= 0.86 + 0.14 * smoothstep(0.0, 0.55, pH);
 }
 `;
+
+/** The kit's square paving as a ground's paint, for a plane `units` kit units across with texture coordinates 0 to 1 (a tile is 6 units of four pavers; drawn here at half that size). */
+export function paving(units: number): THREE.Texture | null {
+  const t = tex('plaza', 1, true); t?.repeat.set(units / 6, units / 6); return t;
+}
+
+/** Gilded metal: the roof's capping, finials and emblems, and the window frames. */
+export const gilt = () => new THREE.MeshStandardMaterial({ color: 0xf2c458, roughness: 0.3, metalness: 0.75, emissive: 0x6a4810, emissiveIntensity: 0.4 });
 
 export type SurfaceOpts = {
   /** multiplies the paint (or is the whole colour without it) */

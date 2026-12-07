@@ -80,7 +80,27 @@
   body.building #palette, body.building #brushbar, body.building #concept { display: none; }
   body.building #side { bottom: 8px; }
   body.building #side { width: 330px; }
-  body.building #inspect { max-height: 76%; }
+  body.building #inspect { max-height: none; flex: 1; display: flex; flex-direction: column; } body.building #inspect > * { flex-shrink: 0; }
+  body.building #inspect > .foot { margin-top: auto; position: sticky; bottom: -10px; z-index: 2; background: var(--paper); padding: 8px 0 10px; }
+  body.building #inspect > .foot::before { content: ''; flex: 0 0 100%; height: 10px; margin-top: -18px; }
+  #inspect .heights { margin: 2px 0 0; }
+  #inspect .sec.solo { border-top: none; margin-top: 4px; } #inspect .sec.solo > h4 { display: none; }
+  /* building mode: the volumes list stands on the left under the tools, so the panel keeps its whole height */
+  body.building #lists { position: fixed; left: 8px; top: 232px; max-height: calc(100vh - 240px); min-height: 34px; width: 196px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px #0005; z-index: 3; }
+  body.building:has(#bconcept.side) #lists { max-height: max(120px, calc(100vh - 232px - 22.7vw - 60px)); } body.building:has(#bconcept.side.match) #lists { max-height: max(120px, calc(100vh - 232px - 26.7vw - 60px)); }
+  body.building.vols-shut #lists { overflow: hidden; } body.building.vols-shut #lists > :not(h3) { display: none; }
+  body.building #lists h3.vhead { cursor: pointer; user-select: none; margin: 0 0 4px; } body.building.vols-shut #lists h3.vhead { margin: 0; }
+  #lists h3.vhead .tw::before { content: '▾'; display: inline-block; width: 14px; } body.vols-shut #lists h3.vhead .tw::before { content: '▸'; }
+  body.building #lists .item.vrow { padding: 4px 6px; gap: 5px; } body.building #lists .item.vrow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } body.building #lists .item.vrow .meta { margin-left: auto; white-space: nowrap; }
+  body.building.viewer #lists { display: none; }
+  #inspect .tabs { position: sticky; top: -10px; z-index: 3; display: flex; gap: 2px; margin: 6px -12px 0; padding: 6px 10px 0; background: var(--paper); border-bottom: 1px solid var(--line); }
+  #inspect .tabs button { flex: 1 1 auto; font: 600 12px system-ui; color: var(--mute); background: none; border: 1px solid transparent; border-bottom: none; border-radius: 7px 7px 0 0; padding: 5px 2px; cursor: pointer; white-space: nowrap; }
+  #inspect .tabs button:hover { color: var(--ink); background: var(--paper2); }
+  #inspect .tabs button.on { color: var(--ink); background: #fffaf2; border-color: var(--line); margin-bottom: -1px; }
+  #inspect .tabs .n { font: 600 10px system-ui; color: var(--slate); background: #e6ebf3; border: 1px solid #c3cddd; border-radius: 9px; padding: 0 5px; line-height: 14px; margin-left: 4px; display: inline-block; vertical-align: 1px; }
+  #inspect .sec.offtab { display: none; }
+  #inspect .tabs + .sec, #inspect .tabs ~ .sec:not(.offtab) { border-top: none; }
+  #inspect .tabs ~ .sec:not(.offtab) ~ .sec:not(.offtab) { border-top: 1px solid var(--line); }
   body.building #top { gap: 8px; }
   #top .cap { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-left: 6px; }
   #top .tog { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 5px; }
@@ -158,12 +178,12 @@
   #top .btn.on { background: var(--slate); color: #fff; border-color: var(--slate); }
   #top a.btn { text-decoration: none; }
   #bconcept { position: absolute; display: none; }
-  #bconcept.side { display: block; left: 74px; bottom: 44px; width: 34vw; z-index: 2; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 16px #0005; }
+  #bconcept.side { display: block; left: 8px; bottom: 44px; width: 34vw; z-index: 2; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 16px #0005; }
   #bconcept.side img { display: block; width: 100%; }
   #bconcept.over { display: block; inset: 0; pointer-events: none; }
   #bconcept.over img { width: 100%; height: 100%; object-fit: contain; opacity: .5; }
   #bconcept input { position: absolute; left: 8px; bottom: 6px; width: 110px; pointer-events: auto; }
-  #bconcept.over input { left: 80px; bottom: 44px; }
+  #bconcept.over input { left: 216px; bottom: 12px; }
   #bconcept.side.match { width: 40vw; }
   #bconcept.match img { cursor: crosshair; }
   #bc-marks { position: absolute; inset: 0; pointer-events: none; }

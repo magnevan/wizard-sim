@@ -739,7 +739,43 @@ function renderHelp() {
 /** One labelled field: the label above, the control below, an optional unit inside the box's right end. */
 const fld = (label: string, inner: string, unit = '', tip = '') => `<label class="f" title="${tip}"><span>${label}</span><span class="in">${inner}${unit ? `<i>${unit}</i>` : ''}</span></label>`;
 const num = (label: string, k: string, val: number, stepBy: number, unit = 'm', tip = '') => fld(label, `<input type="number" data-k="${k}" value="${+val.toFixed(2)}" step="${stepBy}">`, unit, tip);
-function renderInspect() { drawInspect(); foldInspect(); }
+function renderInspect() { drawInspect(); foldInspect(); tabInspect(); }
+/** The tabs a single volume's panel is split into, and the one showing (kept between visits). */
+const TABS = [['shape', 'Shape'], ['roof', 'Roof'], ['open', 'Openings'], ['stone', 'Stone'], ['paint', 'Paint']] as const;
+type Tab = (typeof TABS)[number][0];
+let tab: Tab = (TABS.find((t) => t[0] === localStorage.getItem('building.tab'))?.[0] ?? 'shape'), tabFocus = '';
+/** Which tab a section of the volume panel belongs under. */
+function tabOf(s: HTMLElement): Tab {
+  const h = s.querySelector<HTMLElement>(':scope > h4'), title = (h?.querySelector('span:nth-child(2)')?.textContent ?? h?.textContent ?? '').trim();
+  return s.classList.contains('roofsec') ? 'roof' : s.classList.contains('colsec') || s.classList.contains('stairs') || title === 'Walls' ? 'shape' : title === 'Windows and doors' ? 'open' : title === 'Paint' ? 'paint' : 'stone';
+}
+/**
+ * Splits one volume's panel into tabs: a bar under its name, and only the showing tab's sections drawn. A piece
+ * clicked in the view brings its tab forward. localStorage building.fold = 'off' leaves everything in one list (the
+ * interaction check).
+ */
+function tabInspect() {
+  const box = $('inspect'), v = one();
+  if (!v || sel.length > 1 || localStorage.getItem('building.fold') === 'off') return;
+  const secs = [...box.querySelectorAll<HTMLElement>(':scope > .sec')], focus = focusStone ? `${focusStone.vol}:${focusStone.key}` : '';
+  if (focusStone && focus !== tabFocus) { const sec = stoneCard(focusStone)?.closest<HTMLElement>('.sec'); if (sec) tab = tabOf(sec); }
+  tabFocus = focus;
+  const count: Record<Tab, number> = { shape: 0, roof: v.roof.dormers?.length ?? 0, open: v.openings?.length ?? 0, stone: secs.filter((x) => tabOf(x) === 'stone').reduce((n, x) => n + x.querySelectorAll(':scope > .stone').length, 0), paint: Object.keys(v.paint ?? {}).length };
+  // a tab with one section needs no second title, and that section cannot be folded away
+  for (const [k] of TABS) { const mine = secs.filter((x) => tabOf(x) === k); if (k !== 'shape' && mine.length === 1) { mine[0].classList.add('solo'); mine[0].classList.remove('shut'); } }
+  // the two heights stand above the tabs: they are changed from every one of them
+  const hs = ['base', 'top'].map((k) => box.querySelector<HTMLElement>(`:scope > .sec input[data-k="${k}"]`)?.closest<HTMLElement>('label.f'));
+  const heights = document.createElement('div');
+  heights.className = 'fields two heights';
+  for (const h of hs) if (h) heights.append(h);
+  const bar = document.createElement('div');
+  bar.className = 'tabs';
+  bar.innerHTML = TABS.map(([k, label]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${label}${count[k] ? `<span class="n">${count[k]}</span>` : ''}</button>`).join('');
+  (box.querySelector(':scope > p.meta') ?? box.querySelector(':scope > .head'))?.after(heights, bar);
+  const show = () => { for (const x of secs) x.classList.toggle('offtab', tabOf(x) !== tab); bar.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab)); };
+  bar.querySelectorAll<HTMLElement>('button').forEach((b) => { b.onclick = () => { tab = b.dataset.tab as Tab; localStorage.setItem('building.tab', tab); show(); box.scrollTop = 0; }; });
+  show();
+}
 /** The cards open in the panel (by selection and card), the sections folded shut (by title, kept between visits), and what the last drawing showed. */
 const openCards = new Set<string>(), shutSecs = new Set<string>(JSON.parse(localStorage.getItem('building.shut') ?? '[]') as string[]);
 let seenCards: { sel: string; keys: Set<string> } | null = null, seenFocus = '';
@@ -878,10 +914,10 @@ function drawInspect() {
       ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}</div>
       ${r.kind === 'flat' ? '' : `<label class="chk" title="Where a wall stands against a taller volume, the roof runs into that volume in place of sloping up from the wall: a bay's roof against the wall behind it"><input type="checkbox" id="v-lean" ${r.lean === false ? '' : 'checked'}> Leans on taller volumes beside it</label>`}
       ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
-      ${r.kind === 'flat' ? '' : `<div class="cap2">On the roof</div>
-      <div class="fields two">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}
-      ${!r.emblem ? '' : fld('Emblem', `<select id="v-emblem-art"><option value="">round boss</option>${EMBLEMS.map((n) => `<option value="${n}" ${emblemPicture(r) === n ? 'selected' : ''}>${esc(n.slice(7).replace(/-/g, ' '))}</option>`).join('')}</select>`, '', 'What stands in the gable: a plain round boss, or one of the emblem paintings (a cut-out twice as wide as tall; a new emblem-<name>.png in textures/decor joins this list)')}
-        ${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Emblem height', `<input type="number" data-k="roof.emblemAt" value="${r.emblemAt ?? 0.35}" step="0.02" min="0" max="0.9">`, '', 'How far up the gable the emblem sits: 0 at its foot, 1 at the peak')}${fld('Gable emblem', `<input type="number" data-k="roof.emblem" value="${r.emblem ?? 0}" step="0.1" min="0">`, 'm', 'A round emblem this wide in the middle of each gable, where it fits; 0 for none')}</div>
+      ${r.kind === 'flat' ? '' : `<div class="cap2">Edges and points</div>
+      <div class="fields">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}</div>
+      <div class="cap2">Gable emblem</div>
+      <div class="fields">${fld('Size', `<input type="number" data-k="roof.emblem" value="${r.emblem ?? 0}" step="0.1" min="0">`, 'm', 'An emblem this wide in the middle of each gable, where it fits; 0 for none')}${!r.emblem ? '' : fld('Picture', `<select id="v-emblem-art"><option value="">round boss</option>${EMBLEMS.map((n) => `<option value="${n}" ${emblemPicture(r) === n ? 'selected' : ''}>${esc(n.slice(7).replace(/-/g, ' '))}</option>`).join('')}</select>`, '', 'What stands in the gable: a plain round boss, or one of the emblem paintings (a cut-out twice as wide as tall; a new emblem-<name>.png in textures/decor joins this list)')}${fld('Height up', `<input type="number" data-k="roof.emblemAt" value="${r.emblemAt ?? 0.35}" step="0.02" min="0" max="0.9">`, '', 'How far up the gable the emblem sits: 0 at its foot, 1 at the peak')}</div>
       ${(r.dormers ?? []).map((d) => `<div class="stone dormer ${d.hidden ? 'hid' : ''}" data-d="${d.id}">
         <div class="hd">${glyph('dormer')}<input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
         <div class="fields">${fld('On each wall', `<input type="number" data-df="count" value="${d.count}" step="1" min="1">`, '', 'How many, evenly along each wall')}${fld('Width', `<input type="number" data-df="width" value="${d.width}" step="0.1">`, 'm', 'Across its front')}
@@ -1411,7 +1447,8 @@ function renderLists() {
     const mates = doc.volumes.filter((o) => o.group === v.group);
     return `<div class="item vrow ${mates.every((m) => sel.includes(m.id)) ? 'pin' : ''}" data-group="${esc(v.group)}">${ico('group', 22, '▾')}<b>${esc(v.group)}</b><span class="meta">group of ${mates.length}</span></div>${mates.map((m) => row(m, true)).join('')}`;
   });
-  $('lists').innerHTML = `<h3>Volumes (${doc.volumes.length})</h3>${rows.join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
+  $('lists').innerHTML = `<h3 class="vhead" title="Fold or open the list"><span class="tw"></span>Volumes (${doc.volumes.length})</h3>${rows.join('') || '<p class="meta">None yet. Press B and drag a rectangle on the floor.</p>'}`;
+  $('lists').querySelector<HTMLElement>('.vhead')!.onclick = () => { const shut = !document.body.classList.contains('vols-shut'); document.body.classList.toggle('vols-shut', shut); localStorage.setItem('building.vols', shut ? 'shut' : 'open'); };
   $('lists').querySelectorAll<HTMLElement>('.item').forEach((el) => {
     el.onclick = (e) => {
       // a group's heading means the group; a volume's own row means that volume alone
@@ -1425,6 +1462,7 @@ function renderConcept() {
   const c = $('bconcept');
   c.className = hasConcept ? conceptMode + (matching ? ' match' : '') : 'off';
 }
+document.body.classList.toggle('vols-shut', localStorage.getItem('building.vols') === 'shut');
 function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists(); renderHelp(); if (prof && prof.drag == null && prof.edge == null) renderProfile(); }
 
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>

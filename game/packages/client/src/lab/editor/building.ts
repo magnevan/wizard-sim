@@ -46,7 +46,7 @@ const SUN = new THREE.Vector3(34, 46, 30);
 const hemi = world.children.find((o): o is THREE.HemisphereLight => o instanceof THREE.HemisphereLight)!;
 const LIGHTS = {
   day: { sun: 0xfff0dc, power: 2.6, at: [34, 46, 30], sky: 0xdfe8ff, ground: 0x5a5048, fill: 0.9, floor: 0xa59c8e, env: 0.35 },
-  sunset: { sun: 0xffa24e, power: 3.9, at: [44, 27, 30], sky: 0xc6b2dc, ground: 0xb8825a, fill: 1.0, floor: 0xbba692, env: 0.3 },
+  sunset: { sun: 0xffa24e, power: 3.9, at: [40, 46, 24], sky: 0xc6b2dc, ground: 0xb8825a, fill: 1.0, floor: 0xbba692, env: 0.3 },
 } as const;
 let evening = q.get('light') != null ? q.get('light') === 'sunset' : localStorage.getItem('building.light') !== 'day';
 const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 1200);
@@ -156,7 +156,18 @@ function rebuild() {
   disposeGroup(built); built.clear();
   const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? TEX : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
+  fitShadow();
   applyHover(); rebuildOverlay();
+}
+// the sun's shadow box is fitted to the building, so the shadow map's detail goes to its sills and cornices
+const shadowAt = new THREE.Vector3();
+let shadowR = 80;
+function fitShadow() {
+  const box = new THREE.Box3().setFromObject(built);
+  if (box.isEmpty()) { shadowAt.set(0, 0, 0); shadowR = 80; } else { const sp = box.getBoundingSphere(new THREE.Sphere()); shadowAt.copy(sp.center); shadowR = Math.max(12, sp.radius * 1.35); }
+  Object.assign(sun.shadow.camera, { left: -shadowR, right: shadowR, top: shadowR, bottom: -shadowR, near: 1, far: shadowR * 6 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = Math.max(0.008, shadowR / 4096 * 0.9); sun.shadow.bias = -0.00025;
 }
 const at = (p: Pt, h: number) => new THREE.Vector3(p[0] * U(), h * M, p[1] * U());
 function outline(pts: Pt[], h: number, closed: boolean) {
@@ -1340,7 +1351,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 function draw() {
-  sun.position.copy(controls.target).add(SUN); sun.target.position.copy(controls.target);
+  sun.position.copy(shadowAt).addScaledVector(SUN, (shadowR * 3) / SUN.length()); sun.target.position.copy(shadowAt);
   for (const o of overlay.children) if (o.userData.h) o.scale.setScalar(o.position.distanceTo(cam.position) * 0.0048 * (o.userData.size as number));
   gtao.enabled = ao;
   // the outline and handles are drawn after, so they take no shade and never darken the picture

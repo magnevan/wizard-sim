@@ -27,4 +27,6 @@ topic: 3D view
 
 **Consequences.** A roof leans only where the whole wall is inside the neighbour; a wall partly outside it slopes as usual. Anything that needs a true union outline (a drip moulding running round an L, say) has to be built by the profile step from the volumes' edges. Revisit whole-document saves and client-side undo if two people ever edit one building at once.
 
+**Stairs (2026-12-07).** `Volume.steps = {walls, tread, rise}` is an option on a volume, not a new kind of volume: a landing already is a volume, and the stairs lead down from its top. They are stacked blocks, each offset one more tread out on the chosen walls, so they turn corners and need no new geometry code.
+
 **Record.** [The thread](../../threads/building-kit.md).

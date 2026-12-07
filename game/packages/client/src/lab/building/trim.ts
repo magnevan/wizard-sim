@@ -5,16 +5,18 @@
  * the way a course stops inside it, so two volumes' courses meet in the corner between them.
  * why: code/2026-12-06-building-stonework
  */
-import { roofAt, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
+import { offset, roofAt, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 
 /** A moulding's cross-section: [out from the wall, up], metres, from the wall at its foot to the wall at its top. */
 export type Profile = { pts: Pt[] };
 /**
  * `at`: metres from the volume's base up to the profile's foot, or (from: 'top') from the wall top down to its top.
  * `repeat` rows in all, `every` metres apart (upward from the base, downward from the top): a storey band on each
- * floor from one course. `walls`: the walls it runs on (edges of the wound footprint); all when absent.
+ * floor from one course. `walls`: the walls it runs on (edges of the wound footprint); all when absent. `dash`: drawn
+ * as separate blocks `width` metres long, one every `every` metres along each stretch (brackets under a cornice,
+ * dentils), in place of one unbroken run.
  */
-export type Course = { id: string; name: string; profile: string; at: number; from: 'base' | 'top'; scale: number; wrap: boolean; repeat?: number; every?: number; walls?: number[]; hidden?: boolean };
+export type Course = { id: string; name: string; profile: string; at: number; from: 'base' | 'top'; scale: number; wrap: boolean; repeat?: number; every?: number; walls?: number[]; hidden?: boolean; dash?: { width: number; every: number } };
 /**
  * A set of piers: at the corners, along the walls, or both. Along a wall they stand one about every `spacing` metres,
  * or (by: 'count') exactly `count` of them, evenly. `from`: metres above the base where they start; `to`: metres
@@ -34,6 +36,7 @@ export const PRESETS: Record<string, Profile> = {
   plinth: { pts: [[0, 0], [0.16, 0], [0.16, 0.6], [0.1, 0.68], [0.1, 0.78], [0.04, 0.84], [0, 0.84]] },
   band: { pts: [[0, 0], [0.07, 0], [0.09, 0.02], [0.09, 0.2], [0.07, 0.22], [0, 0.22]] },
   sill: { pts: [[0, 0], [0.1, 0.03], [0.14, 0.03], [0.14, 0.11], [0.02, 0.2], [0, 0.2]] },
+  modillion: { pts: [[0, 0], [0.1, 0], [0.32, 0.09], [0.32, 0.16], [0, 0.16]] },
   cornice: { pts: [[0, 0], [0.06, 0], [0.06, 0.1], [0.14, 0.16], [0.14, 0.24], [0.3, 0.36], [0.42, 0.4], [0.42, 0.52], [0.38, 0.56], [0, 0.56]] },
 };
 /** The mouldings shared by every building (tools/kit/buildings/mouldings.json), as the server last gave them. */
@@ -54,6 +57,8 @@ const STARTS: Record<string, Omit<Course, 'id'>> = {
   band: { name: 'stringcourse', profile: 'band', at: 4, from: 'base', scale: 1, wrap: true },
   sill: { name: 'sill course', profile: 'sill', at: 1.6, from: 'base', scale: 1, wrap: false },
   cornice: { name: 'cornice', profile: 'cornice', at: 0, from: 'top', scale: 1, wrap: true },
+  // under the cornice's overhang
+  modillion: { name: 'brackets', profile: 'modillion', at: 0.2, from: 'top', scale: 1, wrap: true, dash: { width: 0.18, every: 0.6 } },
 };
 const nextId = (have: { id: string }[], p: string) => { let n = have.length + 1; while (have.some((h) => h.id === `${p}${n}`)) n++; return `${p}${n}`; };
 export function newCourse(v: Stone, kind: keyof typeof STARTS | string): Course {
@@ -247,9 +252,35 @@ export function courseRows(c: Course, v: Volume, doc: Building): number[] {
 /** Where a pier set ends on a volume, in metres up (before the roof cuts it short). */
 export const pierTop = (p: Piers, v: Volume) => Math.min(v.top, p.toFrom === 'base' ? v.base + p.to : v.top - p.to);
 
-/** One volume's stonework, a part per course and per pier set (keyed 'c:<id>' and 'p:<id>'), in metres. */
+/**
+ * How far a sloped roof is raised to sit on the volume's cornice (a course hanging from the wall top): enough for the
+ * slab's underside to clear the cornice's outer top edge, or the roof's own edge where the cornice reaches further.
+ */
+export function roofLift(v: Volume, doc: Building): number {
+  const r = v.roof, stone = stoneOf(v, doc);
+  if (r.kind === 'flat' || r.sit === false) return 0;
+  // a wrapping cornice stands further out round the piers that reach it
+  const round = Math.max(0, ...(stone.piers ?? []).filter((p) => !p.hidden && pierTop(p, v) > v.top - 0.6).map((p) => (p.kind === 'buttress' ? pierTiers(p, 1).at(-1)!.depth : p.depth)));
+  const out = Math.max(0, ...(stone.courses ?? []).filter((c) => !c.hidden && !c.dash && c.from === 'top' && c.at < 0.05).map((c) => Math.max(...profileOf(doc, c.profile).pts.map((p) => p[0])) * c.scale + (c.wrap ? round : 0)));
+  return out ? Math.tan((Math.max(1, Math.min(80, r.pitch)) * Math.PI) / 180) * Math.min(out, r.eave) + r.thick : 0;
+}
+/** A volume's stairs: one block per step, each reaching a tread further out on the stairs' walls and a rise lower. */
+function stepFaces(v: Volume, cell: number): Face[] {
+  const s = v.steps!, es = edgesOf(wound(v.poly).map((p): Pt => [p[0] * cell, p[1] * cell])), h = v.top - v.base, faces: Face[] = [];
+  const n = Math.max(1, Math.round(h / Math.max(0.05, s.rise))), rise = h / n;
+  for (let k = 1; k < n; k++) {
+    // on the other walls the block stays a hair inside the volume, so the two never share a face
+    const poly = offset(es, es.map((_, i) => (s.walls.includes(i) ? k * s.tread : -0.02))), z = v.top - k * rise;
+    faces.push({ pts: poly.map((p): V3 => [p[0], p[1], z]), out: [0, 0, 1] });
+    for (const e of edgesOf(poly)) faces.push({ pts: [[e.a[0], e.a[1], v.base], [e.b[0], e.b[1], v.base], [e.b[0], e.b[1], z], [e.a[0], e.a[1], z]], out: [e.out[0], e.out[1], 0] });
+  }
+  return faces;
+}
+
+/** One volume's stonework, a part per course and per pier set (keyed 'c:<id>' and 'p:<id>') and one for its stairs ('s:steps'), in metres. */
 export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[] }[] {
   const { courses = [], piers = [] } = stoneOf(v, doc), parts: { key: string; faces: Face[] }[] = [];
+  if (v.steps?.walls.length) parts.push({ key: 's:steps', faces: stepFaces(v, doc.cell) });
   if (!courses.length && !piers.length) return parts;
   const m = (poly: Pt[]) => wound(poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
   const es = edgesOf(m(v.poly));
@@ -260,13 +291,23 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
     const prof = profileOf(doc, c.profile).pts.map((p): Pt => [p[0] * c.scale, p[1] * c.scale]), faces: Face[] = [];
     for (const z0 of courseRows(c, v, doc)) {
       const h = Math.max(...prof.map((p) => p[1])), path = pathAt(v, piers, es, z0 + h / 2, c.wrap);
-      for (const r of runs(path.pts, blockersAt(z0 + h / 2), (k) => !onWall(c, path.wall[k]))) faces.push(...sweep(r, prof, z0));
+      for (const r of runs(path.pts, blockersAt(z0 + h / 2), (k) => !onWall(c, path.wall[k]))) {
+        if (!c.dash) { faces.push(...sweep(r, prof, z0)); continue; }
+        // blocks: as many as fit each straight stretch at the spacing, centred on it
+        const w = Math.max(0.02, c.dash.width), every = Math.max(w + 0.01, c.dash.every), line = r.closed ? [...r.pts, r.pts[0]] : r.pts;
+        for (let k = 0; k + 1 < line.length; k++) {
+          const a = line[k], b = line[k + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (len < w + 0.04) continue;
+          const count = Math.floor((len - w - 0.04) / every) + 1, first = (len - (count - 1) * every) / 2, at = (t: number): Pt => [a[0] + ((b[0] - a[0]) * t) / len, a[1] + ((b[1] - a[1]) * t) / len];
+          for (let j = 0; j < count; j++) faces.push(...sweep({ pts: [at(first + j * every - w / 2), at(first + j * every + w / 2)], closed: false }, prof, z0));
+        }
+      }
     }
     parts.push({ key: `c:${c.id}`, faces });
   }
 
   // a pier stops under the roof: its top is no higher than the slab's underside over any of its corners
-  const roof = roofAt(v, doc.cell, doc.volumes), covered = v.roof.kind !== 'flat' || v.roof.eave > 0.01;
+  const roof = roofAt(v, doc.cell, doc.volumes, roofLift(v, doc)), covered = v.roof.kind !== 'flat' || v.roof.eave > 0.01;
   const under = (ps: Pt[]) => (covered ? Math.min(...ps.map(roof)) - v.roof.thick : Infinity);
   const at = (q: Pt, z: number): V3 => [q[0], q[1], z];
   /** One block of a pier: the plan outline i0 → i1 (in the wall) → o1 → o0 (its face), standing out along `out`. */

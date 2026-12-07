@@ -14,7 +14,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
-import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
+import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Pt, type RoofKind, type Volume } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -118,7 +118,7 @@ function setHover(s: StoneRef | null) {
   if (s?.vol === hoverStone?.vol && s?.key === hoverStone?.key) return;
   hoverStone = s; applyHover();
 }
-const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(`.stone[data-${s.key[0]}="${s.key.slice(2)}"]`);
+const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(`.stone[data-${s.key[0]}="${s.key.slice(2)}"], .stairs[data-${s.key[0]}="${s.key.slice(2)}"]`);
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
 function rebuild() {
@@ -273,7 +273,7 @@ hot.on('building:mouldings', (d: { profiles: Record<string, Profile> }) => { set
 // ---- cameras ----
 function bounds(): THREE.Box3 {
   const b = new THREE.Box3();
-  for (const v of doc.volumes) { for (const p of v.poly) b.expandByPoint(at(p, v.base)); b.expandByPoint(at(centroid(v.poly), ridge(v, doc.cell, doc.volumes))); }
+  for (const v of doc.volumes) { for (const p of v.poly) b.expandByPoint(at(p, v.base)); b.expandByPoint(at(centroid(v.poly), ridge(v, doc.cell, doc.volumes, roofLift(v, doc)))); }
   if (b.isEmpty()) b.set(new THREE.Vector3(-12, 0, -8), new THREE.Vector3(12, 10, 8));
   return b;
 }
@@ -677,7 +677,7 @@ function renderInspect() {
   const kinds: RoofKind[] = ['flat', 'gable', 'hip', 'shed'];
   box.innerHTML = `<h3>Volume</h3>
     <div class="head">${ico(`roof-${r.kind}`, 28)}<input class="title" data-k="name" value="${esc(v.name)}" title="The volume's name"></div>
-    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell, doc.volumes).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
+    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell, doc.volumes, roofLift(v, doc)).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
     <div class="sec"><h4>Walls</h4>
       <div class="fields">${num('Base', 'base', v.base, 0.25, 'm', 'Where the walls start: above 0 it floats, as a pediment on columns does')}${num('Top', 'top', v.top, 0.25, 'm', 'Where the walls end and the roof starts')}
       ${fld('Cut back', '<input type="number" id="v-cutn" value="1" min="0.5" step="0.5">', 'cells', 'How far a cut corner is taken back along each wall')}</div>
@@ -692,7 +692,9 @@ function renderInspect() {
       ${r.kind === 'gable' || r.kind === 'shed' ? num('Verge', 'roof.verge', r.verge, 0.05, 'm', 'How far it reaches past a gable wall') : ''}
       ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}</div>
       ${r.kind === 'flat' ? '' : `<label class="chk" title="Where a wall stands against a taller volume, the roof runs into that volume in place of sloping up from the wall: a bay's roof against the wall behind it"><input type="checkbox" id="v-lean" ${r.lean === false ? '' : 'checked'}> Leans on taller volumes beside it</label>`}
+      ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
     </div>
+    ${stairsHTML(v)}
     ${stoneHTML([v])}
     <div class="foot"><button class="btn" id="v-dup" title="Ctrl+D">Duplicate</button><span style="flex:1"></span><button class="btn danger" id="v-del">${selVertex != null && v.poly.length > 3 ? 'Remove corner' : 'Delete'}</button></div>`;
   box.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((i) => {
@@ -707,6 +709,21 @@ function renderInspect() {
   box.querySelectorAll<HTMLElement>('[data-roof]').forEach((b) => { b.onclick = () => { v.roof = { ...defaultRoof(), ...v.roof, kind: b.dataset.roof as RoofKind }; commit(); }; });
   box.querySelectorAll<HTMLElement>('[data-axis]').forEach((b) => { b.onclick = () => { v.roof.axis = b.dataset.axis as 'x' | 'y'; commit(); }; });
   if ($('v-lean')) $('v-lean').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.lean; else v.roof.lean = false; commit(); };
+  if ($('v-sit')) $('v-sit').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.sit; else v.roof.sit = false; commit(); };
+  box.querySelectorAll<HTMLElement>('[data-swall]').forEach((b) => {
+    const i = Number(b.dataset.swall);
+    b.onclick = () => {
+      hotWall = null;
+      const s = (v.steps ??= { walls: [], tread: 0.3, rise: 0.17 });
+      s.walls = s.walls.includes(i) ? s.walls.filter((o) => o !== i) : [...s.walls, i].sort((a, c) => a - c);
+      if (!s.walls.length) delete v.steps;
+      commit();
+    };
+    b.onmouseenter = () => { hotWall = i; rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); };
+  });
+  box.querySelectorAll<HTMLInputElement>('[data-sf]').forEach((i) => {
+    i.onchange = () => { const x = Number(i.value); if (!Number.isFinite(x) || !v.steps) return; v.steps[i.dataset.sf as 'tread' | 'rise'] = Math.max(0.05, x); commit(); };
+  });
   if ($('v-edge')) $('v-edge').onclick = () => { v.roof.edge = ((v.roof.edge ?? 0) + 1) % v.poly.length; commit(); };
   $('v-cut').onclick = () => {
     const n = Number(($('v-cutn') as HTMLInputElement).value) || 1, before = v.poly.length;
@@ -720,7 +737,7 @@ function renderInspect() {
 }
 
 // ---- stonework: courses (a moulding swept round the walls) and piers (pilasters, buttresses) ----
-const COURSES: [string, string][] = [['plinth', 'Plinth'], ['band', 'Band'], ['sill', 'Sill'], ['cornice', 'Cornice']];
+const COURSES: [string, string][] = [['plinth', 'Plinth'], ['band', 'Band'], ['sill', 'Sill'], ['cornice', 'Cornice'], ['modillion', 'Brackets']];
 const opt = (v: string, cur: string, label = v) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
 const sn = (label: string, f: string, val: number, stepBy: number, unit: string, tip: string) => fld(label, `<input type="number" data-f="${f}" value="${+val.toFixed(3)}" step="${stepBy}">`, unit, tip);
 /** A moulding's cross-section as a small picture: the wall at the left, the shape standing out to the right. */
@@ -734,10 +751,23 @@ const stoneHomes = (vs: Volume[]): Stone[] => [...new Set(vs.map((v) => stoneOf(
 const wearers = (style: string) => doc.volumes.filter((v) => v.style === style);
 const copyStone = (s: Stone): Stone => JSON.parse(JSON.stringify({ courses: s.courses ?? [], piers: s.piers ?? [] }));
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+/** A volume's walls named by the way each faces (N, E, a second north wall N2). */
+function wallNames(v: Volume): string[] {
+  const w = wound(v.poly), seen = new Map<string, number>();
+  return w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
+}
+/** The stairs section: the walls the steps go down from, and their size. */
+function stairsHTML(v: Volume): string {
+  const s = v.steps, h = v.top - v.base, n = s ? Math.max(1, Math.round(h / Math.max(0.05, s.rise))) : 0;
+  return `<div class="sec stairs" data-s="steps"><h4>Stairs</h4>
+    <div class="walls" title="Steps lead down from this volume's top to its base on the walls picked here, and turn the corner between two of them. Point at one to see it."><span>Down from</span>${wallNames(v).map((nm, i) => `<button data-swall="${i}" class="${s?.walls.includes(i) ? 'on' : ''}">${nm}</button>`).join('')}</div>
+    ${s ? `<div class="fields">${fld('Tread', `<input type="number" data-sf="tread" value="${s.tread}" step="0.02">`, 'm', 'How deep each step is')}${fld('Rise', `<input type="number" data-sf="rise" value="${s.rise}" step="0.01">`, 'm', 'About how high each step is; evened out over the height')}</div>
+    <p class="meta">${n} steps of ${(h / n * 100).toFixed(1)} cm, reaching ${((n - 1) * s.tread).toFixed(2)} m out.</p>` : '<p class="meta">Pick a wall to put steps on it: for a landing or a porch floor.</p>'}
+  </div>`;
+}
 /** The buttons that say which walls a course or pier set is on, named by the way each wall faces. */
 function wallChips(x: { walls?: number[] }, v: Volume): string {
-  const w = wound(v.poly), seen = new Map<string, number>();
-  const names = w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
+  const names = wallNames(v);
   return `<div class="walls" title="The walls it is on, by the way each faces (north is up in the Top view). Point at one to see it."><span>Walls</span><button data-wall="all" class="${x.walls ? '' : 'on'}">All</button>${names.map((n, i) => `<button data-wall="${i}" class="${x.walls?.includes(i) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 }
 /** A buttress's sections, one row each: where it ends (metres above the buttress's foot; the last runs to the top) and how far it stands out. */
@@ -766,6 +796,8 @@ function stoneHTML(vs: Volume[]): string {
         ${sn('Height', 'at', c.at, 0.05, 'm', 'How far from the base (or below the wall top) it sits')}${sn('Size', 'scale', c.scale, 0.1, '×', '1 is the moulding as drawn')}
         ${sn('Rows', 'repeat', c.repeat ?? 1, 1, '', 'How many times it repeats up (or down) the wall: a band on every floor')}${(c.repeat ?? 1) > 1 ? sn('Every', 'every', c.every ?? 3, 0.05, 'm', 'From one row to the next') : ''}</div>
       ${vs.length === 1 ? wallChips(c, vs[0]) : ''}
+      <label class="chk" title="Drawn as separate blocks in a row: brackets under a cornice, or dentils"><input type="checkbox" data-dash="on" ${c.dash ? 'checked' : ''}> In blocks</label>
+      ${c.dash ? `<div class="fields">${fld('Block', `<input type="number" data-dash="width" value="${c.dash.width}" step="0.02">`, 'm', 'How long each block is along the wall')}${fld('One every', `<input type="number" data-dash="every" value="${c.dash.every}" step="0.05">`, 'm', 'From one block to the next; they are centred on each stretch of wall')}</div>` : ''}
       <label class="chk" title="Follow the pilasters and buttresses out and back, or run straight behind them"><input type="checkbox" data-f="wrap" ${c.wrap ? 'checked' : ''}> Wraps round pilasters and buttresses</label></div>`).join('')}
     ${piers.map((p) => `<div class="stone ${p.hidden ? 'hid' : ''}" data-p="${p.id}">
       <div class="hd">${ico(p.kind, 30, '<span class="thumb"></span>')}<input data-f="name" value="${esc(p.name)}" title="This set's name">${eye(p)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
@@ -781,7 +813,7 @@ function stoneHTML(vs: Volume[]): string {
       ${p.kind === 'buttress' ? `<label class="chk" title="For a buttress that stops short of the roof: its top section ends in a slope like the others. Unticked it ends flat, to meet the eave"><input type="checkbox" data-f="topSlope" ${p.topSlope ? 'checked' : ''}> Top section ends in a slope</label>` : ''}
       ${vs.length === 1 ? wallChips(p, vs[0]) : ''}</div>`).join('')}
     <div class="cap2">Add a course</div>
-    <div class="tiles four">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>
+    <div class="tiles five">${COURSES.map(([k, l]) => `<button data-addc="${k}" title="A ${l.toLowerCase()} course round the walls">${ico(k, 30, thumb(k, 26))}<span>${l}</span></button>`).join('')}</div>
     <div class="cap2">Add piers</div>
     <div class="tiles two"><button data-addp="pilaster" title="Flat pillars standing a little out of the wall">${ico('pilaster', 30)}<span>Pilasters</span></button><button data-addp="buttress" title="Deep stepped supports">${ico('buttress', 30)}<span>Buttresses</span></button></div>
   </div>`;
@@ -832,6 +864,14 @@ function wireStone(vs: Volume[]) {
         else item[f] = i.value;
         // a new count of sections sets them out afresh
         if (f === 'steps') delete item.tiers;
+        commit();
+      };
+    });
+    row.querySelectorAll<HTMLInputElement>('[data-dash]').forEach((i) => {
+      i.onchange = () => {
+        const c = item as unknown as Course, k = i.dataset.dash!;
+        if (k === 'on') { if (i.checked) c.dash = { width: 0.18, every: 0.6 }; else delete c.dash; }
+        else { const x = Number(i.value); if (!Number.isFinite(x) || !c.dash) return; c.dash[k as 'width' | 'every'] = Math.max(0.02, x); }
         commit();
       };
     });

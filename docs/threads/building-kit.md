@@ -1,6 +1,6 @@
 # Procedural buildings in the map editor
 
-Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor; reuse added 2026-12-06 (a shared moulding library, stonework styles) and the panel redone with icons and sections; roofs lean on taller neighbours, courses repeat and choose walls, piers by count and stop under the roof, handles for courses and piers 2026-12-06; hover and click picking of courses and piers, buttress stages and corner options 2026-12-07 · Last touched: 2026-12-07
+Status: step 1 (roughing) done and refined by the user, with wall handles, multi-select, alignment guides and groups added on the user's requests; step 2 first pass built 2026-12-06: courses, pilasters, buttresses and the moulding editor; reuse added 2026-12-06 (a shared moulding library, stonework styles) and the panel redone with icons and sections; roofs lean on taller neighbours, courses repeat and choose walls, piers by count and stop under the roof, handles for courses and piers 2026-12-06; hover and click picking of courses and piers, buttress stages and corner options 2026-12-07; stairs for a landing, brackets (courses in blocks) and a roof that sits on the cornice 2026-12-07 · Last touched: 2026-12-07
 Record: [design decision](../decisions/design/2026-12-06-procedural-buildings.md) · [code decision](../decisions/code/2026-12-06-building-volumes.md) · [stonework](../decisions/code/2026-12-06-building-stonework.md) · [the editor's README](../../tools/map-editor/README.md#buildings) · the target: `tools/kit/buildings/library.concept.jpg` · part of [the map editor](map-editor.md)
 
 ## Where it stands
@@ -32,10 +32,10 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 
 - [ ] The user tries stonework on the library.
 - [ ] Openings: windows and doors as assemblies.
-- [ ] Stairs for the landing.
+- [x] Stairs for the landing (2026-12-07).
 - [ ] Bevels on wall and pier edges.
 - [ ] Materials with continuous coursing.
-- [ ] The cornice meeting the roof (courses from the top can still poke into the slab).
+- [x] The cornice meeting the roof (2026-12-07: the roof sits on it).
 - [ ] Dragging piers sideways.
 - [ ] Named style slots.
 - [ ] Styles shared across buildings, if wanted (they are per building now).

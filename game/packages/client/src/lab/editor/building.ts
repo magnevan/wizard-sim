@@ -42,6 +42,13 @@ Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, f
 sun.shadow.camera.updateProjectionMatrix();
 /** where the sun stands from what the camera looks at: from the front right, as the concept pictures are lit */
 const SUN = new THREE.Vector3(34, 46, 30);
+// the light: plain day for judging shape, or the low evening sun the concept pictures are painted in (coloured view only)
+const hemi = world.children.find((o): o is THREE.HemisphereLight => o instanceof THREE.HemisphereLight)!;
+const LIGHTS = {
+  day: { sun: 0xfff0dc, power: 2.6, at: [34, 46, 30], sky: 0xdfe8ff, ground: 0x5a5048, fill: 0.9, floor: 0xa59c8e, env: 0.35 },
+  sunset: { sun: 0xffb46e, power: 3.4, at: [44, 27, 30], sky: 0xb4b0e6, ground: 0x9a6a4c, fill: 0.75, floor: 0xbba692, env: 0.25 },
+} as const;
+let evening = q.get('light') != null ? q.get('light') === 'sunset' : localStorage.getItem('building.light') !== 'day';
 const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 1200);
 const controls = new OrbitControls(cam, renderer.domElement);
 controls.screenSpacePanning = false;
@@ -81,8 +88,8 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX = { ...MATS, wall: surface('ashlar'), trim: surface('smooth-stone'), roof: surface('slate', { roughness: 0.7 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
-const TEXCLAY = { ...CLAY, wall: surface('ashlar', { paint: false, color: 0xb4aea5 }), trim: surface('smooth-stone', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
+const TEX = { ...MATS, wall: surface('limestone', { color: 0xfff0d6 }), trim: surface('smooth-stone', { color: 0xd2eef0 }), roof: surface('slate', { color: 0xc6c0ee, roughness: 0.7 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEXCLAY = { ...CLAY, wall: surface('limestone', { paint: false, color: 0xb4aea5 }), trim: surface('smooth-stone', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
 /** The volume whose handles show: the only one selected. */
@@ -132,7 +139,14 @@ function setHover(s: StoneRef | null) {
 const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.opening', '.colsec'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
+function applyLight() {
+  const l = LIGHTS[evening && !clay ? 'sunset' : 'day'];
+  sun.color.set(l.sun); sun.intensity = l.power; SUN.set(l.at[0], l.at[1], l.at[2]);
+  hemi.color.set(l.sky); hemi.groundColor.set(l.ground); hemi.intensity = l.fill; world.environmentIntensity = l.env;
+  (floor.material as THREE.MeshStandardMaterial).color.set(l.floor);
+}
 function rebuild() {
+  applyLight();
   disposeGroup(built); built.clear();
   const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? TEX : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
@@ -579,6 +593,7 @@ addEventListener('keydown', (e) => {
     case 'y': clay = !clay; rebuild(); renderTop(); break;
     case 'o': ao = !ao; renderTop(); break;
     case 'x': toggleTexture(); break;
+    case 'u': toggleLight(); break;
     case 'l': gridOn = !gridOn; renderTop(); break;
     case 'k': conceptMode = conceptMode === 'off' ? 'side' : conceptMode === 'side' ? 'over' : 'off'; renderConcept(); renderTop(); break;
     case 'h': view('concept'); break; case 'g': setFov(28); view('game'); break; case 't': view('top'); break; case 'f': view('front'); break;
@@ -598,6 +613,7 @@ const ICON = import.meta.glob<string>('./icons/building/*.png', { eager: true, q
 /** A building-mode icon as an <img>, or the fallback where there is no picture of that name. */
 const ico = (n: string, size = 20, fallback = '') => { const u = ICON[`./icons/building/${n}.png`]; return u ? `<img class="ico" src="${u}" width="${size}" height="${size}" alt="">` : fallback; };
 const tog = (id: string, active: boolean, icon: string, label: string, tip: string) => `<button id="${id}" class="btn tog ${active ? 'on' : ''}" title="${tip}">${ico(icon, 22)}<span>${label}</span></button>`;
+function toggleLight() { evening = !evening; localStorage.setItem('building.light', evening ? 'sunset' : 'day'); applyLight(); renderTop(); }
 function toggleTexture() { textured = !textured; localStorage.setItem('building.tex', textured ? 'on' : 'off'); rebuild(); renderTop(); }
 function renderTop() {
   grid.visible = gridOn && !viewer;
@@ -609,6 +625,7 @@ function renderTop() {
     <span class="cap">Show</span>
     ${tog('b-clay', clay, 'clay', 'Clay', 'One plain grey for everything: judge the shape, not the colour (Y)')}
     ${tog('b-tex', textured, 'course', 'Texture', 'Painted stone, slate and timber with their relief; in clay, the relief alone (X)')}
+    ${tog('b-light', evening, 'shade', 'Evening', 'The low evening sun the concept pictures are painted in; off for plain daylight. Clay is always in daylight (U)')}
     ${tog('b-ao', ao, 'shade', 'Shade', 'Shade in corners and under overhangs (O)')}
     ${tog('b-grid', gridOn, 'grid', 'Grid', `The grid: one cell is ${doc.cell} m (L)`)}
     ${tog('b-fig', figure.visible, 'wizard', 'Wizard', 'A wizard, 1.74 m, at the cursor (W)')}
@@ -623,6 +640,7 @@ function renderTop() {
   };
   $('b-clay').onclick = () => { clay = !clay; rebuild(); renderTop(); };
   $('b-tex').onclick = toggleTexture;
+  $('b-light').onclick = toggleLight;
   $('b-ao').onclick = () => { ao = !ao; renderTop(); };
   $('b-grid').onclick = () => { gridOn = !gridOn; renderTop(); };
   $('b-fig').onclick = () => showFigure(!figure.visible, figure.position.lengthSq() ? undefined : new THREE.Vector3(0, 0, bounds().max.z + 3));
@@ -1294,6 +1312,7 @@ function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists()
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>
   <tr><td>V B P</td><td>Select, box, outline</td></tr>
   <tr><td>X</td><td>Textures on or off: painted stone, slate and timber with their relief</td></tr>
+  <tr><td>U</td><td>Evening sun or plain daylight (coloured view)</td></tr>
   <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height · purple block: a course up or down (its smaller block: the gap between rows), or where piers stop</td></tr>
   <tr><td>Ctrl+G · Ctrl+Shift+G</td><td>Group the selected volumes, so a click on one selects them all · ungroup. Alt+click or double-click reaches one volume of a group</td></tr>
   <tr><td>Shift+click · Ctrl+A</td><td>Add a volume to the selection or take it out, then drag any to move them together · select all</td></tr>
@@ -1345,7 +1364,7 @@ loop();
   surfaces: () => { const seen = new Set<THREE.Material>(); built.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.normalMap) seen.add(m); }); return seen.size; },
   /** Folding of the panel's cards and sections on or off (kept in localStorage). */
   fold: (on: boolean) => { if (on && localStorage.getItem('building.fold') === 'off') openCards.clear(); if (on) localStorage.removeItem('building.fold'); else localStorage.setItem('building.fold', 'off'); renderInspect(); },
-  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, textured, ao, aligning, undo: undo.length, hover: hoverStone, focus: focusStone }), view, lookFrom, doc: () => doc,
+  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, textured, evening, ao, aligning, undo: undo.length, hover: hoverStone, focus: focusStone }), view, lookFrom, doc: () => doc,
   /** Where plan point (x, y) cells at height h (m) is on screen, and the selected volume's handles. */
   screen: (x: number, y: number, h = 0) => { const v = at([x, y], h).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   handles: () => overlay.children.filter((o) => o.userData.h).map((o) => { const v = o.position.clone().project(cam); return { h: o.userData.h as Handle, s: [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] }; }),

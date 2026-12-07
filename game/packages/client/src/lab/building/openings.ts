@@ -219,22 +219,25 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
           for (let j = 0; j < 3; j++) into.push({ pts: [at(p, sec[j]), at(q, sec[j]), at(q, sec[j + 1]), at(p, sec[j + 1])], out: wallOut, nor: [lean(sec[j]), lean(sec[j]), lean(sec[j + 1]), lean(sec[j + 1])] });
         }
       };
-      /** A block standing out of the wall: a shape in the wall's plane, its face and its edges. */
-      const block = (c: P2[], pr: number, into: Face[]) => { into.push({ pts: c.map((p) => P(p, -pr)), out: wallOut }); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; into.push({ pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: neg(inward(p, q)) }); }); };
       // tracery, in round bars: each light under its own arch springing where the head does; over two lights the
       // mullion ends in a capital and a pointed almond stands on it between them, crossing the lights' heads
-      const traced = !!o.tracery && bars > 0 && o.head !== 'flat', lw = o.width / (bars + 1), thick = Math.max(0.06, Math.min(0.12, o.width * 0.05)), deep = Math.min(D + 0.03, 0.13);
-      // under a blunt head the lights are as pointed as the head leaves room for, and the almond starts at the capital
-      const low = o.head === 'low', lightRise = low ? Math.max(lw * 0.5, Math.min(lw * 0.8, (headZ(x0 + lw / 2) - zs - f - thick) * 0.95)) : riseOf({ ...o, width: lw });
-      const tm = (x0 + x1) / 2, top = headZ(tm) - f - thick * 0.3, foot = low ? zs + 0.03 : zs + lightRise * 0.5, almond = traced && bars === 1 && top - foot > 0.2;
-      for (let j = 1; j <= bars; j++) { const t = x0 + lw * j; rod([[t, z0 + f], [t, almond ? foot : traced ? zs : Math.min(headZ(t - 0.03), headZ(t + 0.03)) - f]], thick * 1.15, deep); }
+      const traced = !!o.tracery && bars > 0 && o.head !== 'flat', lw = o.width / (bars + 1), thick = Math.max(0.08, Math.min(0.17, o.width * 0.07)), deep = Math.min(D + 0.03, 0.16);
+      // under a blunt head the tracery springs half a light's width below the head's own springing, the lights are as pointed
+      // as that leaves room for, and the almond starts at the capital
+      const low = o.head === 'low', ts = low ? Math.max(z0 + (zs - z0) * 0.5, zs - lw * 0.5) : zs, lightRise = low ? Math.max(lw * 0.5, Math.min(lw * 0.8, (headZ(x0 + lw / 2) - ts - f - thick) * 0.95)) : riseOf({ ...o, width: lw });
+      const tm = (x0 + x1) / 2, top = headZ(tm) - f - thick * 0.3, foot = low ? ts + 0.03 : zs + lightRise * 0.5, almond = traced && bars === 1 && top - foot > 0.2;
+      for (let j = 1; j <= bars; j++) { const t = x0 + lw * j; rod([[t, z0 + f], [t, almond ? foot : traced ? ts : Math.min(headZ(t - 0.03), headZ(t + 0.03)) - f]], thick * 1.15, deep); }
       if (traced) {
-        for (let j = 0; j <= bars; j++) rod(low ? drop(x0 + lw * (j + 0.5), zs, lw, lightRise) : outline({ ...o, width: lw, height: lightRise + 0.1 }, x0 + lw * (j + 0.5), zs - 0.1).slice(2), thick, deep);
+        for (let j = 0; j <= bars; j++) {
+          // an outer light's arch springs half a bar inside the jamb, so the bar keeps within the opening
+          const la = x0 + lw * j + (j === 0 ? thick / 2 : 0), lb = x0 + lw * (j + 1) - (j === bars ? thick / 2 : 0), lc = (la + lb) / 2, wl = lb - la;
+          rod(low ? drop(lc, ts, wl, Math.min(lightRise, wl * 0.8)) : outline({ ...o, width: wl, height: riseOf({ ...o, width: wl }) + 0.1 }, lc, zs - 0.1).slice(2), thick, deep);
+        }
         if (almond) {
           const hw = Math.min(lw * (low ? 0.4 : 0.36), (top - foot) * 0.3), N = 12;
           for (const sg of [-1, 1]) rod(Array.from({ length: N + 1 }, (_, k): P2 => [tm + sg * hw * Math.sin((Math.PI * k) / N), foot + ((top - foot) * k) / N]), thick * 0.8, deep);
           // the mullion's capital, where the tracery springs from it
-          bar(tm - thick, tm + thick, zs - 0.08, zs + 0.04);
+          bar(tm - thick * 0.8, tm + thick * 0.8, ts - 0.08, ts + 0.04);
         }
       }
       if (o.transom && z0 + o.transom < zs) rod([[x0 + f, z0 + o.transom], [x1 - f, z0 + o.transom]], thick * 0.8, deep * 0.8);
@@ -242,22 +245,17 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
         // a hood moulding over the head, and under a window a sill, both standing out of the wall
         const hw = HOOD, pr = PROUD, outer = inset(shape, -hw);
         if (o.shafts) {
-          // two orders of moulding, the outer standing further out, each with its edges; they come down onto a capital
-          // at each springing, and under the capital a slim shaft runs down the jamb to a base at the window's foot
+          // two orders of moulding, the outer standing further out, each with its edges: over the head and on down both
+          // jambs to the window's foot
           const far = inset(shape, -(hw + SHAFT)), p1 = 0.07, p2 = 0.16;
-          for (let k = 2; k + 1 < m; k++) {
-            const p = shape[k], q = shape[k + 1], op = outer[k], oq = outer[k + 1], fp = far[k], fq = far[k + 1];
+          for (let k = 1; k < m; k++) {
+            const j = (k + 1) % m, p = shape[k], q = shape[j], op = outer[k], oq = outer[j], fp = far[k], fq = far[j];
             stone.push({ pts: [P(p, -p1), P(q, -p1), P(oq, -p1), P(op, -p1)], out: wallOut }, { pts: [P(p, -p1), P(q, -p1), P(q), P(p)], out: inward(p, q) },
               { pts: [P(op, -p2), P(oq, -p2), P(oq, -p1), P(op, -p1)], out: inward(p, q) }, { pts: [P(op, -p2), P(oq, -p2), P(fq, -p2), P(fp, -p2)], out: wallOut },
               { pts: [P(fp, -p2), P(fq, -p2), P(fq), P(fp)], out: neg(inward(p, q)) });
           }
-          for (const [xs, sg] of [[x1, 1], [x0, -1]] as const) {
-            const a = xs - sg * 0.03, b = xs + sg * (hw + SHAFT + 0.03), across = (ta: number, tb: number, za: number, zb: number): P2[] => [[Math.min(ta, tb), za], [Math.max(ta, tb), za], [Math.max(ta, tb), zb], [Math.min(ta, tb), zb]];
-            block(across(a, b, zs - 0.18, zs + 0.04), 0.25, stone);
-            block(across(xs, xs + sg * (hw + SHAFT - 0.03), zs - 0.22, zs - 0.16), 0.15, stone);
-            block(across(xs, xs + sg * (hw + SHAFT - 0.03), z0, z0 + 0.14), 0.16, stone);
-            rod([[xs + sg * 0.11, z0 + 0.14], [xs + sg * 0.11, zs - 0.22]], 0.19, 0.14, 0, stone);
-          }
+          // their feet, level with the window's
+          for (const [xs, sg] of [[x1, 1], [x0, -1]] as const) stone.push({ pts: [P([xs, z0], -p1), P([xs + sg * hw, z0], -p1), P([xs + sg * hw, z0], -p2), P([xs + sg * (hw + SHAFT), z0], -p2), P([xs + sg * (hw + SHAFT), z0]), P([xs, z0])], out: [0, 0, -1] });
         } else {
           for (let k = 2; k + 1 < m; k++) {
             const p = shape[k], q = shape[k + 1], op = outer[k], oq = outer[k + 1];

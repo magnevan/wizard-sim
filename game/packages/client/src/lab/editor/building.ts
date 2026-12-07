@@ -17,6 +17,8 @@ import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
 import { gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, PAINTS } from '../building/surface';
 import { newOpenings, placedOpenings, type Lost } from '../building/openings';
+import { alignCamera, facing, poseOf } from '../building/align';
+import type { V3 } from '../building/model';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
@@ -80,6 +82,8 @@ let sel: string[] = [];
 let selVertex: number | null = null, tool: Tool = 'select';
 let clay = q.get('clay') !== '0', ao = q.get('ao') !== '0', gridOn = true;
 let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
+// matching spots on the concept picture to spots on the building, to line the camera up; `spot` is a picture spot waiting for its place on the building
+let matching = false, spot: [number, number] | null = null;
 const U = () => doc.cell * M;                     // units per cell
 const std = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9), glass: new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.15, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0xffb04a, emissiveIntensity: 0.25 }), frame: std(0xc9a24a, 0.5), door: std(0x5b3d24, 0.8),
@@ -97,6 +101,7 @@ const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
 const one = () => (sel.length === 1 ? vol(sel[0]) : undefined);
 
 const built = new THREE.Group(); world.add(built);
+const matchMarks = new THREE.Group(); world.add(matchMarks);
 const overlay = new THREE.Group(); world.add(overlay);     // the selection's outline and handles, and a shape being drawn
 const handleGeo = new THREE.SphereGeometry(1, 16, 12), faceGeo = new THREE.BoxGeometry(1.7, 1.7, 1.7);
 const HMAT = {
@@ -280,12 +285,14 @@ function scheduleSave() {
   saveState = 'saving'; clearTimeout(saveTimer);
   saveTimer = window.setTimeout(async () => { await call('building', { name, doc }); saveState = 'saved'; renderTop(); }, 250);
 }
+/** What this page committed lately: a save's echo that arrives after a newer change is one of these, and is not news. */
+const mine: string[] = [];
 /** After changing doc: one undo step, saved, drawn. */
 function commit() {
   const now = JSON.stringify(doc);
   if (now === committed) { rebuild(); renderUI(); return; }
   undo.push(committed); if (undo.length > 200) undo.shift();
-  redo.length = 0; committed = now;
+  redo.length = 0; committed = now; mine.push(now); if (mine.length > 30) mine.shift();
   scheduleSave(); rebuild(); renderUI();
 }
 function step(from: string[], to: string[]) {
@@ -306,7 +313,7 @@ async function open(n: string) {
   view(q.get('cam') ?? (doc.concept?.cam ? 'concept' : 'game'));
 }
 hot.on('building:update', (d: { name: string; doc: Building }) => {
-  if (d.name !== name || JSON.stringify(d.doc) === committed) return;
+  if (d.name !== name || JSON.stringify(d.doc) === committed || mine.includes(JSON.stringify(d.doc))) return;
   undo.push(committed); committed = JSON.stringify(d.doc); doc = d.doc;
   sel = sel.filter((id) => vol(id));
   selVertex = null; rebuild(); renderUI(); toast('The building file changed: Ctrl+Z goes back');
@@ -372,6 +379,48 @@ function showFigure(on: boolean, where?: THREE.Vector3) {
   renderTop();
 }
 
+// ---- lining the camera up with the concept picture ----
+const pairsOf = () => doc.concept?.pairs ?? [];
+/** A numbered dot that keeps its size on screen and shows through the building. */
+function matchDot(n: number): THREE.Sprite {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#e8452c'; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 32px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 32, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, sizeAttenuation: false, toneMapped: false }));
+  sp.scale.setScalar(0.02); sp.renderOrder = 50;
+  return sp;
+}
+function renderMatch() {
+  for (const o of [...matchMarks.children]) { const sp = o as THREE.Sprite; sp.material.map?.dispose(); sp.material.dispose(); matchMarks.remove(o); }
+  const ps = matching ? pairsOf() : [], mark = (uv: [number, number], n: number, wait: boolean) => `<i style="left:${uv[0] * 100}%;top:${uv[1] * 100}%" class="${wait ? 'wait' : ''}">${n}</i>`;
+  ps.forEach((p, i) => { const sp = matchDot(i + 1); sp.position.set(...p.at); matchMarks.add(sp); });
+  $('bc-marks').innerHTML = ps.map((p, i) => mark(p.img, i + 1, false)).join('') + (matching && spot ? mark(spot, ps.length + 1, true) : '');
+}
+function setMatching(on: boolean) {
+  matching = on; spot = null;
+  if (on) { conceptMode = 'side'; toast('Click a spot on the picture, then the same spot on the building. Corners and peaks work best'); }
+  renderConcept(); renderMatch(); renderUI();
+}
+/** Puts the camera where the matched points say the picture was seen from, and keeps it as the concept camera. */
+function alignToPairs() {
+  const img = $('bc-img') as HTMLImageElement, ps = pairsOf();
+  if (ps.length < 4 || !img.naturalHeight) return toast('Match four points or more first', true);
+  const got = alignCamera(ps, poseOf(cam.position.toArray() as V3, controls.target.toArray() as V3, cam.fov), img.naturalWidth / img.naturalHeight, innerWidth / innerHeight);
+  if (!got) return;
+  const f = facing(got.pose), p = got.pose.pos, far = Math.max(1, ps.reduce((sum, q) => sum + (q.at[0] - p[0]) * f[0] + (q.at[1] - p[1]) * f[1] + (q.at[2] - p[2]) * f[2], 0) / ps.length);
+  setFov(+got.pose.fov.toFixed(2)); cam.position.set(...p); controls.target.set(p[0] + f[0] * far, p[1] + f[1] * far, p[2] + f[2] * far); controls.update();
+  conceptMode = 'over'; keepConceptCamera(); renderConcept(); renderMatch();
+  const px = Math.round((got.miss * innerHeight) / 2);
+  toast(px > 30 ? `Lined up, but the points are ${px} px off on average: one of them is probably on the wrong spot` : `Camera lined up with the picture (points ${px} px off on average) and kept as the concept camera`, px > 30);
+}
+$('bc-img').addEventListener('click', (e) => {
+  if (!matching || conceptMode !== 'side') return;
+  const r = (e.target as HTMLElement).getBoundingClientRect();
+  spot = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+  renderMatch(); toast(`Now click the same spot on the building (point ${pairsOf().length + 1})`);
+});
+
 // ---- pointer: drawing, selecting, dragging ----
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function aim(ev: { clientX: number; clientY: number }) {
@@ -401,6 +450,15 @@ function finishPoly() {
 const cv = renderer.domElement;
 cv.addEventListener('pointerdown', (ev) => {
   if (ev.button !== 0 || viewer) return;
+  if (matching) {
+    if (!spot) return toast('Click a spot on the picture first');
+    aim(ev);
+    const hit = ray.intersectObjects(built.children, true)[0];
+    if (!hit) return toast('Click on the building itself', true);
+    doc.concept = { ...doc.concept, pairs: [...pairsOf(), { img: [+spot[0].toFixed(4), +spot[1].toFixed(4)], at: hit.point.toArray().map((n) => +n.toFixed(3)) as V3 }] };
+    spot = null; commit(); renderMatch(); renderUI();
+    return;
+  }
   const g = onLevel(ev);
   if (tool === 'box' && g) { controls.enabled = false; cv.setPointerCapture(ev.pointerId); const a = cellAt(g); drawing = { kind: 'box', a, b: a }; rebuildOverlay(); return; }
   if (tool === 'poly' && g) {
@@ -775,11 +833,17 @@ function drawInspect() {
       <div class="sec"><h4>Concept picture</h4>
         <div class="row"><label>Lens</label><input type="range" id="b-fov" min="6" max="50" step="1" value="${cam.fov}" style="flex:1;width:auto"> <span class="meta" id="b-fovn">${cam.fov}°</span></div>
         <div class="row"><button class="btn" id="b-keep" title="Line the view up with the concept picture (Concept: over helps), then keep it">Keep this view as its camera</button><button class="btn" id="b-pic">${hasConcept ? 'Replace picture' : 'Add a picture'}</button><input type="file" id="b-file" accept="image/*" hidden></div>
+        ${hasConcept ? `<div class="row"><button class="btn ${matching ? 'on' : ''}" id="b-match" title="Line the camera up with the picture from matched spots: click a spot on the picture, then the same spot on the building, four times or more">Match points</button>${matching ? `<span class="meta">${pairsOf().length} matched</span><button class="btn" id="b-match-undo" ${pairsOf().length ? '' : 'disabled'} title="Take the last pair away">Undo</button><button class="btn" id="b-match-clear" ${pairsOf().length ? '' : 'disabled'}>Clear</button>` : ''}</div>
+        ${matching ? `<div class="row"><button class="btn" id="b-match-go" ${pairsOf().length >= 4 ? '' : 'disabled'} title="Moves the camera and its lens so each matched spot on the building sits on its spot in the picture, then keeps it as the concept camera">Line up camera</button></div><p class="meta">Pick spots you can find exactly in both: wall corners at the ground and at the eaves, roof peaks, the porch's corners. Spread them over the whole picture, some near and some far, some low and some high. Start from a view that faces the same side as the picture.</p>` : ''}` : ''}
       </div>
       <p class="meta">One cell is ${doc.cell} m. Volumes overlap freely; nothing is cut. Select a volume to shape it and dress it in stonework.</p>`;
     $('b-notes').onchange = (e) => { doc.notes = (e.target as HTMLTextAreaElement).value; commit(); };
     $('b-fov').oninput = (e) => { setFov(Number((e.target as HTMLInputElement).value)); $('b-fovn').textContent = `${cam.fov}°`; };
     $('b-keep').onclick = keepConceptCamera;
+    if ($('b-match')) $('b-match').onclick = () => setMatching(!matching);
+    if ($('b-match-undo')) $('b-match-undo').onclick = () => { doc.concept = { ...doc.concept, pairs: pairsOf().slice(0, -1) }; commit(); renderMatch(); renderUI(); };
+    if ($('b-match-clear')) $('b-match-clear').onclick = () => { doc.concept = { ...doc.concept, pairs: [] }; spot = null; commit(); renderMatch(); renderUI(); };
+    if ($('b-match-go')) $('b-match-go').onclick = alignToPairs;
     $('b-pic').onclick = () => $('b-file').click();
     $('b-file').onchange = (e) => {
       const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
@@ -1352,7 +1416,7 @@ function renderLists() {
 }
 function renderConcept() {
   const c = $('bconcept');
-  c.className = hasConcept ? conceptMode : 'off';
+  c.className = hasConcept ? conceptMode + (matching ? ' match' : '') : 'off';
 }
 function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists(); renderHelp(); if (prof && prof.drag == null && prof.edge == null) renderProfile(); }
 

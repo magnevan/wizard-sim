@@ -80,11 +80,13 @@ export const PAINTABLE: [string, string][] = [['w:walls', 'Walls'], ['w:gable', 
 /** The height a volume is solid from: its base, or its beam's underside when it stands on columns (open below, so it hides nothing there). */
 export const solidFrom = (o: Volume) => (o.colonnade ? Math.max(o.base, o.top - o.colonnade.beam) : o.base);
 export type Camera = { pos: V3; target: V3; fov: number };
+/** A spot on the concept picture (0..1 across, 0..1 down) matched to the same spot on the building, in the editor view's space; the camera is lined up from four or more (align.ts). */
+export type Match = { img: [number, number]; at: V3 };
 /**
  * `profiles`: the building's own mouldings, by name; one named as a shared or built-in one (trim.ts) replaces it here.
  * `styles`: named sets of stonework that volumes wear by name, so one change reaches every volume wearing it.
  */
-export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; volumes: Volume[] };
+export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; volumes: Volume[] };
 /** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
 export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][]; nor?: V3[] };
 export type Shell = { walls: Face[]; roof: Face[] };

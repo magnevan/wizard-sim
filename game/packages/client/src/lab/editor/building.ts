@@ -16,10 +16,10 @@ import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
 import { gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, PAINTS } from '../building/surface';
-import { newOpenings } from '../building/openings';
+import { newOpenings, placedOpenings, type Lost } from '../building/openings';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, newVolume, pushEdge, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -812,6 +812,7 @@ function drawInspect() {
       ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
       ${r.kind === 'flat' ? '' : `<div class="cap2">On the roof</div>
       <div class="fields two">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}
+      ${!r.emblem ? '' : `<label class="chk" title="The emblem is a painted gilt book between laurel branches, twice as wide as tall, in place of the round boss"><input type="checkbox" id="v-emblem-art" ${r.emblemArt ? 'checked' : ''}> Painted emblem (book and laurel)</label>`}
         ${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Emblem height', `<input type="number" data-k="roof.emblemAt" value="${r.emblemAt ?? 0.35}" step="0.02" min="0" max="0.9">`, '', 'How far up the gable the emblem sits: 0 at its foot, 1 at the peak')}${fld('Gable emblem', `<input type="number" data-k="roof.emblem" value="${r.emblem ?? 0}" step="0.1" min="0">`, 'm', 'A round emblem this wide in the middle of each gable, where it fits; 0 for none')}</div>
       ${(r.dormers ?? []).map((d) => `<div class="stone dormer ${d.hidden ? 'hid' : ''}" data-d="${d.id}">
         <div class="hd">${glyph('dormer')}<input data-df="name" value="${esc(d.name)}" title="This set's name">${eye(d)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
@@ -882,6 +883,8 @@ function drawInspect() {
       commit();
     };
   });
+  box.querySelectorAll<HTMLInputElement>('.colsec [data-cb]').forEach((i) => { i.onchange = () => { const c = v.colonnade; if (!c) return; const k = i.dataset.cb as 'paired' | 'capitals'; if (i.checked) c[k] = true; else delete c[k]; commit(); }; });
+  box.querySelectorAll<HTMLInputElement>('.colsec [data-cp]').forEach((i) => { i.onchange = () => { const c = v.colonnade, x = Number(i.value); if (!c || !Number.isFinite(x)) return; if (x > 0) c.pedestal = x; else delete c.pedestal; commit(); }; });
   box.querySelectorAll<HTMLElement>('.colsec [data-wall]').forEach((b) => {
     const k = b.dataset.wall!, c = v.colonnade!;
     b.onclick = () => {
@@ -922,6 +925,7 @@ function drawInspect() {
       b.onclick = () => { if (b.dataset.act === 'copy') { setClip({ kind: 'dormers', name: d.name, data: d }); return; } if (b.dataset.act === 'hide') { if (d.hidden) delete d.hidden; else d.hidden = true; } else if (b.dataset.act === 'del') v.roof.dormers = ds.filter((x) => x !== d); commit(); };
     });
   });
+  if ($('v-emblem-art')) $('v-emblem-art').onchange = (e) => { if ((e.target as HTMLInputElement).checked) v.roof.emblemArt = true; else delete v.roof.emblemArt; commit(); };
   if ($('v-sit')) $('v-sit').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.sit; else v.roof.sit = false; commit(); };
   box.querySelectorAll<HTMLElement>('[data-swall]').forEach((b) => {
     const i = Number(b.dataset.swall);
@@ -975,16 +979,29 @@ function columnsHTML(v: Volume): string {
   return `<div class="sec colsec" data-k="columns"><h4>Columns</h4>
     <label class="chk" title="A porch or loggia: the walls are left open below a beam at the top, and columns stand along them. With a gable roof and a cornice the top reads as a pediment. A volume on columns has no windows or doors"><input type="checkbox" id="v-col" ${c ? 'checked' : ''}> Stands on columns</label>
     ${c ? `<div class="fields">${cf('About every', 'spacing', c.spacing, 0.1, 'From one column to the next along a wall')}${cf('Across', 'width', c.width, 0.05, 'How thick each column is')}
-      ${cf('Beam', 'beam', c.beam, 0.05, 'How deep the beam across their tops is')}${fld('Shape', `<select data-cf="round">${opt('round', c.round ? 'round' : 'square')}${opt('square', c.round ? 'round' : 'square')}</select>`)}</div>
+      ${cf('Beam', 'beam', c.beam, 0.05, 'How deep the beam across their tops is')}${fld('Shape', `<select data-cf="round">${opt('round', c.round ? 'round' : 'square')}${opt('square', c.round ? 'round' : 'square')}</select>`)}
+      ${fld('Pedestal', `<input type="number" data-cp="pedestal" value="${c.pedestal ?? 0}" step="0.05" min="0">`, 'm', 'Each column stands on a square block this tall; 0 for none')}</div>
+    <label class="chk" title="On the longest walls the columns stand in a pair at each end and the middle is left open, as at a portico; the other walls keep one at each end"><input type="checkbox" data-cb="paired" ${c.paired ? 'checked' : ''}> In pairs at the ends</label>
+    <label class="chk" title="Each round column is crowned by a carved gilt capital of leaves and scrolls, in place of its plain ring and slab"><input type="checkbox" data-cb="capitals" ${c.capitals ? 'checked' : ''}> Carved gilt capitals</label>
     ${wallChips(c, v)}<p class="meta">None stand where another volume is, so a porch against a wall keeps its back clear.</p>` : ''}
   </div>`;
 }
 /** The openings section: a card per set of windows or doors. */
+const WHY: Record<Lost['why'], string> = { fit: 'do not fit the wall', pier: 'stand across a pier', volume: 'face into another volume', overlap: 'overlap another opening' };
+/** What to say of a set's openings that were left out, or '' when all of them stand. */
+function lostNote(v: Volume, id: string): string {
+  const lost: Lost[] = [];
+  placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls, lost);
+  const mine = lost.filter((l) => l.o.id === id); if (!mine.length) return '';
+  const by = (Object.keys(WHY) as Lost['why'][]).map((w) => [mine.filter((l) => l.why === w).length, WHY[w]] as const).filter(([n]) => n);
+  return `<p class="meta lost" style="color:#b3541e" title="An opening that cannot stand where its set puts it is left out. Move it with Shift, change its width or count, spread it in each bay between piers, or move the pier">${mine.length} left out: ${by.map(([n, t]) => `${n} ${t}`).join(', ')}</p>`;
+}
 function openingsHTML(v: Volume): string {
   const of = (label: string, k: string, val: number, stepBy: number, unit: string, tip: string) => fld(label, `<input type="number" data-of="${k}" value="${+val.toFixed(3)}" step="${stepBy}">`, unit, tip);
   return `<div class="sec"><h4>Windows and doors</h4>
     ${(v.openings ?? []).map((o) => `<div class="stone opening ${o.hidden ? 'hid' : ''}" data-o="${o.id}">
       <div class="hd">${glyph(o.kind === 'door' ? 'door' : `window-${o.head}`)}<input data-of="name" value="${esc(o.name)}" title="This set's name">${eye(o)}${copyBtn}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      ${o.hidden ? '' : lostNote(v, o.id)}
       <div class="fields">${fld('Kind', `<select data-of="kind">${opt('window', o.kind)}${opt('door', o.kind)}</select>`, '', 'A window has a pane and a sill; a door has a leaf')}${fld('Head', `<select data-of="head">${opt('pointed', o.head)}${opt('low', o.head)}${opt('round', o.head)}${opt('flat', o.head)}</select>`, '', 'The shape of its top')}
         ${fld('Spread', `<select data-of="place">${opt('wall', o.place ?? 'wall', 'along each wall')}${opt('bays', o.place ?? 'wall', 'in each bay between piers')}</select>`, '', 'Evenly along the whole wall, or within each bay between the wall\'s pilasters and buttresses')}<span></span>
         ${of(o.place === 'bays' ? 'In each bay' : 'On each wall', 'count', o.count, 1, '', 'How many, evenly spread')}${of('Foot', 'sill', o.sill, 0.1, 'm', 'How far above the volume\'s base it starts')}

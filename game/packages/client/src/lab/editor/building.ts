@@ -46,7 +46,7 @@ const SUN = new THREE.Vector3(34, 46, 30);
 const hemi = world.children.find((o): o is THREE.HemisphereLight => o instanceof THREE.HemisphereLight)!;
 const LIGHTS = {
   day: { sun: 0xfff0dc, power: 2.6, at: [34, 46, 30], sky: 0xdfe8ff, ground: 0x5a5048, fill: 0.9, floor: 0xa59c8e, env: 0.35 },
-  sunset: { sun: 0xffcc98, power: 4.3, at: [36, 64, 30], sky: 0x9e98f2, ground: 0x8c7690, fill: 0.58, floor: 0xbba692, env: 0.14 },
+  sunset: { sun: 0xffd2a6, power: 4.2, at: [36, 64, 30], sky: 0x9488f4, ground: 0x8a74a0, fill: 0.66, floor: 0xbba692, env: 0.14 },
 } as const;
 let evening = q.get('light') != null ? q.get('light') === 'sunset' : localStorage.getItem('building.light') !== 'day';
 const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 1200);
@@ -88,7 +88,7 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), gold: gilt(), wall: surface('limestone', { color: 0xf4d8a8 }), trim: surface('dressed-stone', { color: 0xfbe6bc }), roof: surface('slate', { color: 0xcfd0e6, roughness: 0.7 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), gold: gilt(), wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEXCLAY = { ...CLAY, wall: surface('limestone', { paint: false, color: 0xb4aea5 }), trim: surface('dressed-stone', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
@@ -139,7 +139,7 @@ function setHover(s: StoneRef | null) {
 const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.opening', '.colsec'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
-const PAVING = paving(1200);
+const PAVING = paving(800);
 let pavingIn = false;
 void surfacesReady().then(() => { pavingIn = true; applyLight(); });
 function applyLight() {
@@ -149,7 +149,7 @@ function applyLight() {
   // the ground is paved in the coloured, textured view (once the picture is in), a plain tone otherwise
   const fm = floor.material as THREE.MeshStandardMaterial, paved = !clay && textured && pavingIn ? PAVING : null;
   if (fm.map !== paved) { fm.map = paved; fm.needsUpdate = true; }
-  fm.color.set(paved ? (evening ? 0xdcc8a8 : 0xd8d0c4) : l.floor);
+  fm.color.set(paved ? (evening ? 0xc8b0b0 : 0xd8d0c4) : l.floor);
 }
 function rebuild() {
   applyLight();

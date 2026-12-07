@@ -11,7 +11,7 @@ import { gilt, glazing, surface } from './surface';
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
 /** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. */
 export const buildingMats = (): BuildingMats => ({
-  wall: surface('limestone', { color: 0xf4d8a8 }), trim: surface('dressed-stone', { color: 0xfbe6bc }), roof: surface('slate', { color: 0xcfd0e6, roughness: 0.7 }), frame: gilt(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
+  wall: surface('limestone', { color: 0xf2e0c6 }), trim: surface('dressed-stone', { color: 0xfff6e6, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), frame: gilt(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
   glass: glazing(),
 });
 

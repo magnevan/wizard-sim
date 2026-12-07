@@ -35,7 +35,7 @@ try {
   await page.setViewport({ width: 1600, height: 1000 });
   // every card open, as the steps below reach straight into them; folding has its own steps at the end
   await page.evaluateOnNewDocument(() => localStorage.setItem('building.fold', 'off'));
-  await page.goto(`${url}/editor.html?building=zz-check&cam=game`, { waitUntil: 'load', timeout: 120000 });
+  await page.goto(`${url}/editor.html?building=zz-check&cam=game&tex=0`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__ready === true', { timeout: 180000 });
   const B = (js) => page.evaluate(`(() => { const b = window.__building; return ${js}; })()`);
   const settle = () => new Promise((r) => setTimeout(r, 800));
@@ -237,6 +237,13 @@ try {
     ok(!(await page.$eval('#inspect .sec', (s) => s.classList.contains('shut'))), 'and opens it again');
     await B('b.fold(false)'); await settle();
   } else console.log('skip folding: no cards on the selected volume');
+
+  // textures: off for this run (software rendering is slow with them); the toggle turns them on and the page draws them without an error
+  ok((await B('b.state().textured')) === false, 'tex=0 opens with plain colours');
+  await page.click('#b-tex'); await settle(); await settle();
+  ok((await B('b.state().textured')) === true && (await B('b.surfaces()')) >= 2, `Texture dresses the walls and roofs in painted surfaces with relief (${await B('b.surfaces()')} kinds drawn)`);
+  await page.click('#b-tex'); await settle();
+  ok((await B('b.state().textured')) === false && (await B('b.surfaces()')) === 0, 'and off again');
   ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`);
 } finally {
   await browser.close();

@@ -15,6 +15,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
+import { surface, surfacesReady } from '../building/surface';
 import { newOpenings } from '../building/openings';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
@@ -78,6 +79,10 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
   room: new THREE.MeshStandardMaterial({ color: 0x6a4a22, roughness: 0.9, emissive: 0xffb860, emissiveIntensity: 0.95 }), shelf: new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: 0.9, emissive: 0x8a4a14, emissiveIntensity: 0.35 }) };
 // in clay the pane reads as a dark hole, the frame as the same clay
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
+// textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
+let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
+const TEX = { ...MATS, wall: surface('ashlar'), trim: surface('smooth-stone'), roof: surface('slate', { roughness: 0.7 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEXCLAY = { ...CLAY, wall: surface('ashlar', { paint: false, color: 0xb4aea5 }), trim: surface('smooth-stone', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
 /** The volume whose handles show: the only one selected. */
@@ -129,7 +134,7 @@ const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.st
 let aligning = false;
 function rebuild() {
   disposeGroup(built); built.clear();
-  const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : CLAY) : set;
+  const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? TEX : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
   applyHover(); rebuildOverlay();
 }
@@ -573,6 +578,7 @@ addEventListener('keydown', (e) => {
     case 'delete': case 'backspace': remove(); break;
     case 'y': clay = !clay; rebuild(); renderTop(); break;
     case 'o': ao = !ao; renderTop(); break;
+    case 'x': toggleTexture(); break;
     case 'l': gridOn = !gridOn; renderTop(); break;
     case 'k': conceptMode = conceptMode === 'off' ? 'side' : conceptMode === 'side' ? 'over' : 'off'; renderConcept(); renderTop(); break;
     case 'h': view('concept'); break; case 'g': setFov(28); view('game'); break; case 't': view('top'); break; case 'f': view('front'); break;
@@ -592,6 +598,7 @@ const ICON = import.meta.glob<string>('./icons/building/*.png', { eager: true, q
 /** A building-mode icon as an <img>, or the fallback where there is no picture of that name. */
 const ico = (n: string, size = 20, fallback = '') => { const u = ICON[`./icons/building/${n}.png`]; return u ? `<img class="ico" src="${u}" width="${size}" height="${size}" alt="">` : fallback; };
 const tog = (id: string, active: boolean, icon: string, label: string, tip: string) => `<button id="${id}" class="btn tog ${active ? 'on' : ''}" title="${tip}">${ico(icon, 22)}<span>${label}</span></button>`;
+function toggleTexture() { textured = !textured; localStorage.setItem('building.tex', textured ? 'on' : 'off'); rebuild(); renderTop(); }
 function renderTop() {
   grid.visible = gridOn && !viewer;
   $('top').innerHTML = `<b>Building</b>
@@ -601,6 +608,7 @@ function renderTop() {
     <span class="grow"></span>
     <span class="cap">Show</span>
     ${tog('b-clay', clay, 'clay', 'Clay', 'One plain grey for everything: judge the shape, not the colour (Y)')}
+    ${tog('b-tex', textured, 'course', 'Texture', 'Painted stone, slate and timber with their relief; in clay, the relief alone (X)')}
     ${tog('b-ao', ao, 'shade', 'Shade', 'Shade in corners and under overhangs (O)')}
     ${tog('b-grid', gridOn, 'grid', 'Grid', `The grid: one cell is ${doc.cell} m (L)`)}
     ${tog('b-fig', figure.visible, 'wizard', 'Wizard', 'A wizard, 1.74 m, at the cursor (W)')}
@@ -614,6 +622,7 @@ function renderTop() {
     if (await call('building-new', { name: n })) { names = [...names, n].sort(); await open(n); }
   };
   $('b-clay').onclick = () => { clay = !clay; rebuild(); renderTop(); };
+  $('b-tex').onclick = toggleTexture;
   $('b-ao').onclick = () => { ao = !ao; renderTop(); };
   $('b-grid').onclick = () => { gridOn = !gridOn; renderTop(); };
   $('b-fig').onclick = () => showFigure(!figure.visible, figure.position.lengthSq() ? undefined : new THREE.Vector3(0, 0, bounds().max.z + 3));
@@ -1284,6 +1293,7 @@ function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists()
 
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>
   <tr><td>V B P</td><td>Select, box, outline</td></tr>
+  <tr><td>X</td><td>Textures on or off: painted stone, slate and timber with their relief</td></tr>
   <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height · purple block: a course up or down (its smaller block: the gap between rows), or where piers stop</td></tr>
   <tr><td>Ctrl+G · Ctrl+Shift+G</td><td>Group the selected volumes, so a click on one selects them all · ungroup. Alt+click or double-click reaches one volume of a group</td></tr>
   <tr><td>Shift+click · Ctrl+A</td><td>Add a volume to the selection or take it out, then drag any to move them together · select all</td></tr>
@@ -1331,11 +1341,13 @@ if (q.get('sel')) {
 }
 loop();
 (window as unknown as { __building: unknown }).__building = {
+  /** How many different materials with a normal map are drawn: 0 with textures off. */
+  surfaces: () => { const seen = new Set<THREE.Material>(); built.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.normalMap) seen.add(m); }); return seen.size; },
   /** Folding of the panel's cards and sections on or off (kept in localStorage). */
   fold: (on: boolean) => { if (on && localStorage.getItem('building.fold') === 'off') openCards.clear(); if (on) localStorage.removeItem('building.fold'); else localStorage.setItem('building.fold', 'off'); renderInspect(); },
-  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, ao, aligning, undo: undo.length, hover: hoverStone, focus: focusStone }), view, lookFrom, doc: () => doc,
+  state: () => ({ name, tool, sel, volumes: doc.volumes.length, clay, textured, ao, aligning, undo: undo.length, hover: hoverStone, focus: focusStone }), view, lookFrom, doc: () => doc,
   /** Where plan point (x, y) cells at height h (m) is on screen, and the selected volume's handles. */
   screen: (x: number, y: number, h = 0) => { const v = at([x, y], h).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   handles: () => overlay.children.filter((o) => o.userData.h).map((o) => { const v = o.position.clone().project(cam); return { h: o.userData.h as Handle, s: [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] }; }),
 };
-setTimeout(() => { (window as unknown as { __ready: boolean }).__ready = true; }, 600);
+void surfacesReady().then(() => setTimeout(() => { (window as unknown as { __ready: boolean }).__ready = true; }, 600));

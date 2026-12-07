@@ -8,11 +8,13 @@
  */
 import * as THREE from 'three';
 
-const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
+const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-trim,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
   ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
   limestone: { tile: 3, depth: 0.012, plain: 0xd8cdb8 },
+  sandstone: { tile: 3.6, depth: 0.01, plain: 0xdcc9a4 },
+  'sandstone-trim': { tile: 3.6, depth: 0.004, plain: 0xe6d6b4 },
   'dressed-stone': { tile: 2.4, depth: 0.006, plain: 0xe2d6c0 },
   'smooth-stone': { tile: 1.2, depth: 0.006, plain: 0xdccfb4 },
   slate: { tile: 3.2, depth: 0.03, plain: 0x5a6080 },
@@ -61,11 +63,11 @@ export function paints(base: { wall: THREE.Material; trim?: THREE.Material; roof
   return {
     'wall stone': base.wall, 'dressed stone': base.trim ?? base.wall, 'roof slate': base.roof, gold: base.gold ?? base.wall, wood: base.door ?? base.wall,
     'dark slate': surface('slate', { color: 0x9a9cc0, roughness: 0.75, mottle: 0.5 }), 'pale slate': surface('slate', { color: 0xf0f0ff, roughness: 0.7, mottle: 0.5 }),
-    'warm stone': surface('limestone', { color: 0xf0cc9c }), 'blue stone': surface('limestone', { color: 0xa9aede }), 'grey stone': surface('ashlar', { color: 0xd8d8e0 }),
+    'warm stone': surface('sandstone', { color: 0xf6d8b0 }), 'blue stone': surface('limestone', { color: 0xa9aede }), 'pale limestone': surface('limestone', { color: 0xf2e0c6 }), 'grey stone': surface('ashlar', { color: 0xd8d8e0 }),
   };
 }
 /** The names paints() gives, in the order a list shows them. */
-export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'grey stone', 'blue stone', 'roof slate', 'dark slate', 'pale slate', 'gold', 'wood'];
+export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'pale limestone', 'grey stone', 'blue stone', 'roof slate', 'dark slate', 'pale slate', 'gold', 'wood'];
 /** Settles when every texture asked for so far has loaded (or failed to). */
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 

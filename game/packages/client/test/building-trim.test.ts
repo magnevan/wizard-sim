@@ -36,7 +36,7 @@ describe('building stonework', () => {
   it('pilasters stand at the corners and along the walls, and a wrapping course goes round them', () => {
     const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'pilaster'), place: 'corners', depth: 0.2 }];
     const d = doc(v);
-    expect(trim(v, d)).toHaveLength(8 * 4);
+    expect(trim(v, d)).toHaveLength(8 * 5);
     expect(Math.min(...pts(v, d).map((q) => q[1]))).toBeCloseTo(-0.2);
     v.courses = [{ ...newCourse(v, 'band'), wrap: true }];
     expect(Math.min(...pts(v, d).map((q) => q[1]))).toBeCloseTo(-0.29);
@@ -78,7 +78,7 @@ describe('building stonework', () => {
     expect(trim(v, d)).toHaveLength(0);
     v.courses = []; v.piers = [{ ...newPiers(v, 'pilaster'), place: 'spaced', by: 'count', count: 1, walls: [0] }];
     const q = pts(v, d).filter((o) => o[1] < -0.01);
-    expect(trim(v, d)).toHaveLength(4);
+    expect(trim(v, d)).toHaveLength(5);
     expect((Math.min(...q.map((o) => o[0])) + Math.max(...q.map((o) => o[0]))) / 2).toBeCloseTo(5);
   });
   it('piers stop a set height above the base, and under a sloping eave', () => {
@@ -88,6 +88,31 @@ describe('building stonework', () => {
     v.piers[0] = { ...v.piers[0], to: 0, toFrom: 'top', depth: 0.2 };
     v.roof = { ...defaultRoof(), kind: 'hip', pitch: 45, thick: 0.25 };
     expect(top()).toBeCloseTo(8 - 0.2 - 0.25);
+    // on a gable end the roof's edge overhangs the corner pier too: it stops under the slab there
+    v.roof = { ...defaultRoof(), kind: 'gable', axis: 'x', pitch: 45, thick: 0.25, verge: 0.4 };
+    v.piers[0].walls = [1];
+    const end = pts(v, d).filter((q) => q[0] > 10.01);
+    expect(Math.max(...end.map((q) => q[2]))).toBeLessThanOrEqual(8 - 0.25 + 1e-9);
+  });
+  it('a buttress on the diagonal stands on the corner, along the line that halves it', () => {
+    const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'corners', corner: 'diagonal', depth: 1, width: 0.8 }];
+    const p = pts(v, doc(v));
+    // four corners, two stages, five faces each
+    expect(trim(v, doc(v))).toHaveLength(4 * 2 * 5);
+    // the one at (0, 0) reaches 1 m out along the diagonal, as far west as north
+    const far = Math.SQRT1_2 * (1 + 0.4);
+    expect(Math.min(...p.map((q) => q[0]))).toBeCloseTo(-far);
+    expect(Math.min(...p.map((q) => q[1]))).toBeCloseTo(-far);
+  });
+  it('a buttress\'s stages overlap, so no gap shows between them, and it has an underside', () => {
+    const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0, from: 1, steps: 3 }];
+    const faces = trim(v, doc(v)).filter((f) => f.pts.every((q) => q[1] < 0.01)), fronts = faces.filter((f) => Math.abs(f.out[1] + 1) < 1e-9 && f.out[2] === 0);
+    expect(fronts).toHaveLength(3);
+    const zs = fronts.map((f) => [Math.min(...f.pts.map((q) => q[2])), Math.max(...f.pts.map((q) => q[2]))]).sort((a, b) => a[0] - b[0]);
+    // each stage's face starts below where the one under it ends
+    expect(zs[1][0]).toBeLessThan(zs[0][1]);
+    expect(zs[2][0]).toBeLessThan(zs[1][1]);
+    expect(trim(v, doc(v)).some((f) => f.out[2] === -1 && f.pts.every((q) => Math.abs(q[2] - 1) < 1e-9))).toBe(true);
   });
   it('a buttress steps back part way up', () => {
     const v = box('a', 0, 10); v.piers = [{ ...newPiers(v, 'buttress'), place: 'spaced', spacing: 5, depth: 1, to: 0 }];

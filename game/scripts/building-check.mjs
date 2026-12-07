@@ -111,6 +111,12 @@ try {
   await B('b.lookFrom(-60, 30)'); await page.click('#lists [data-id="v2"]'); await settle();
   const purple = (await B('b.handles()')).find((h) => h.h.type === 'course');
   await drag(purple.s, [purple.s[0], purple.s[1] - 60]);
+  // beside the block the pointer is on the course itself: it lights up, and a click marks its card
+  const onCourse = (await B('b.handles()')).find((h) => h.h.type === 'course').s;
+  await page.mouse.move(onCourse[0] + 40, onCourse[1]); await settle();
+  ok((await B('b.state().hover'))?.key === 'c:c1', `a course under the pointer lights up (${JSON.stringify(await B('b.state().hover'))})`);
+  await page.mouse.down(); await page.mouse.up(); await settle();
+  ok((await B('b.state().focus'))?.key === 'c:c1' && !!(await page.$('.stone.focus[data-c="c1"]')), 'a click on it marks its card in the panel');
   await B('b.view("game")'); await page.click('#lists [data-id="v2"]'); await settle();
   const raised = (await volume('v2')).courses[0].at;
   ok(raised > 0 && Math.abs(raised * 20 - Math.round(raised * 20)) < 1e-6, `dragging a course's purple block moves it up the wall in 5 cm steps (${raised} m, ${JSON.stringify(purple)})`);

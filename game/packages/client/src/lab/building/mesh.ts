@@ -70,6 +70,15 @@ function slice(pts: V3[], z: number, above: boolean): V3[] {
   }
   return out;
 }
+const edges = new WeakMap<THREE.Material, THREE.Material>();
+/** A roofing's thin edge (the slab's sides and underside): its colour, a little darker, without its pattern, which is drawn for the slope and reads as great upright blocks on a strip. */
+function edgeOf(m: THREE.Material): THREE.Material {
+  const plain = m.userData.plain as THREE.Color | undefined;
+  if (!plain) return m;
+  let e = edges.get(m);
+  if (!e) edges.set(m, (e = new THREE.MeshStandardMaterial({ color: plain.clone().multiplyScalar(0.7), roughness: 0.85 })));
+  return e;
+}
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
 export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
@@ -80,14 +89,16 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
   // own. A gable starts at the wall top, where its cornice ends; a wall under an eave is all wall, lifted roof or not
   const zg = v.top + 0.002, zr = v.top + roofLift(v, doc) + 0.05, isGable = (f: Face) => f.pts.some((p) => p[2] > zr), flatRoof = v.roof.kind === 'flat', wallMat = col || low ? trim : mats.wall;
   const lower = flatRoof ? cut.walls : cut.walls.map((f) => (isGable(f) ? { ...f, pts: slice(f.pts, zg, false) } : f)).filter((f) => f.pts.length >= 3), gable = flatRoof ? [] : cut.walls.filter(isGable).map((f) => ({ ...f, pts: slice(f.pts, zg, true) })).filter((f) => f.pts.length >= 3);
-  const parts: [Face[], THREE.Material, string?, string?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [s.roof, flatRoof ? trim : mats.roof, undefined, 'r:roof'], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
+  // a pitched roof's slopes, and apart from them its slab's sides and underside
+  const slope = (f: Face) => flatRoof || f.out[2] > 0.1;
+  const parts: [Face[], THREE.Material, string?, string?, boolean?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [s.roof.filter(slope), flatRoof ? trim : mats.roof, undefined, 'r:roof'], [s.roof.filter((f) => !slope(f)), mats.roof, undefined, 'r:roof', true], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];
-  for (const [faces, mat, stone, part] of parts) {
+  for (const [faces, mat, stone, part, edge] of parts) {
     if (!faces.length) continue;
     // a part the volume names a paint for wears it, where the view has paints
-    const key = part ?? stone, m = new THREE.Mesh(geometry(faces), (key && mats.named?.[v.paint?.[key] ?? '']) || mat);
+    const key = part ?? stone, worn = (key && mats.named?.[v.paint?.[key] ?? '']) || mat, m = new THREE.Mesh(geometry(faces), edge ? edgeOf(worn) : worn);
     if (key) m.userData.paint = key;
     m.castShadow = m.receiveShadow = true;
     if (stone) m.userData.stone = stone;

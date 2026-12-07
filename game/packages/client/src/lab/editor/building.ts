@@ -92,11 +92,11 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band' }), art: emblems(), gold: gilt(), wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), art: emblems(), gold: gilt(), wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEX = { ...TEX0, named: paints(TEX0) };
-// a trial: the painted ornament with its relief (a normal map from a painted height) and without (the Ornament button in the top bar)
-const TRIALS: { label: string; tip: string; mats: typeof TEX }[] = [{ label: 'relief', tip: 'lit by a normal map made from a painted height, so the light models it', mats: TEX }, { label: 'strong relief', tip: 'the same relief, three times as steep', mats: { ...TEX, plaque: plaque('plaque-book', false, 3), art: emblems(false, 3) } }, { label: 'flat', tip: 'the painting alone, as it was', mats: { ...TEX, plaque: plaque('plaque-book', true), art: emblems(true) } }];
-let trial = Math.max(0, ['', 'strong', 'flat'].indexOf(q.get('ornament') ?? ''));
+// the painted ornament with its relief (a normal map from a painted height) and without, to compare (the Ornament button in the top bar)
+const TRIALS: { label: string; tip: string; mats: typeof TEX }[] = [{ label: 'relief', tip: 'lit by a normal map made from a painted height, so the light models it', mats: TEX }, { label: 'flat', tip: 'the painting alone', mats: { ...TEX, plaque: plaque('plaque-book', true), art: emblems(true), capital: picture('capital-band', { wrap: 'band', flat: true }) } }];
+let trial = q.get('ornament') === 'flat' ? 1 : 0;
 const TEXCLAY = { ...CLAY, wall: surface('sandstone', { paint: false, color: 0xb4aea5 }), trim: surface('sandstone-trim', { paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
@@ -742,7 +742,7 @@ function renderTop() {
     <span class="cap">Show</span>
     ${tog('b-clay', clay, 'clay', 'Clay', 'One plain grey for everything: judge the shape, not the colour (Y)')}
     ${tog('b-tex', textured, 'course', 'Texture', 'Painted stone, slate and timber with their relief; in clay, the relief alone (X)')}
-    <button id="b-trial" class="${trial ? 'on' : ''}" title="A trial of the painted ornament (the book emblem and plaques), now: ${TRIALS[trial].tip}. Click for the next; Shift+click for the one before">Ornament: ${TRIALS[trial].label}</button>
+    <button id="b-trial" class="${trial ? 'on' : ''}" title="The painted ornament (the book emblem, the plaques, the capitals), now: ${TRIALS[trial].tip}. Click to switch">Ornament: ${TRIALS[trial].label}</button>
     ${tog('b-light', evening, 'shade', 'Evening', 'The low evening sun the concept pictures are painted in; off for plain daylight. Clay is always in daylight (U)')}
     ${tog('b-ao', ao, 'shade', 'Shade', 'Shade in corners and under overhangs (O)')}
     ${tog('b-grid', gridOn, 'grid', 'Grid', `The grid: one cell is ${doc.cell} m (L)`)}

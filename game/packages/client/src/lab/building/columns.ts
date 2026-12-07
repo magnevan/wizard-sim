@@ -15,11 +15,21 @@ function above(pts: V3[], z: number): V3[] {
   }
   return out;
 }
-/** A drum on the plan point c: `n` sides, radius r0 at z0 and r1 at z1, turned to face along `ax`. */
+/**
+ * A drum on the plan point c: `n` sides, radius r0 at z0 and r1 at z1, turned to face along `ax`. With more than four
+ * sides it is a round: its sides carry a circle's normals, so light rolls round it, and texture coordinates wrapped
+ * round it in metres (u along the girth, v the height), so the stone's joints run on from side to side. The wrap's
+ * seam is on the side a quarter turn from `ax`, which a colonnade turns inward.
+ */
 function drum(c: Pt, r0: number, r1: number, z0: number, z1: number, n: number, ax: Pt): Face[] {
   const turn = Math.atan2(ax[1], ax[0]) + Math.PI / n, at = (k: number, r: number, z: number): V3 => [c[0] + r * Math.cos(turn + (2 * Math.PI * k) / n), c[1] + r * Math.sin(turn + (2 * Math.PI * k) / n), z];
   const faces: Face[] = [{ pts: Array.from({ length: n }, (_, k) => at(k, r1, z1)), out: [0, 0, 1] }, { pts: Array.from({ length: n }, (_, k) => at(k, r0, z0)), out: [0, 0, -1] }];
-  for (let k = 0; k < n; k++) { const m = turn + (2 * Math.PI * (k + 0.5)) / n; faces.push({ pts: [at(k, r0, z0), at(k + 1, r0, z0), at(k + 1, r1, z1), at(k, r1, z1)], out: [Math.cos(m), Math.sin(m), 0] }); }
+  const seg = (2 * Math.PI * Math.max(r0, r1)) / n, rad = (k: number): V3 => { const a = turn + (2 * Math.PI * k) / n; return [Math.cos(a), Math.sin(a), 0]; };
+  for (let k = 0; k < n; k++) {
+    const m = turn + (2 * Math.PI * (k + 0.5)) / n, f: Face = { pts: [at(k, r0, z0), at(k + 1, r0, z0), at(k + 1, r1, z1), at(k, r1, z1)], out: [Math.cos(m), Math.sin(m), 0] };
+    if (n > 4) { const u = ((k - Math.round(n / 4) + n) % n) * seg; f.nor = [rad(k), rad(k + 1), rad(k + 1), rad(k)]; f.uv = [[u, z0], [u + seg, z0], [u + seg, z1], [u, z1]]; }
+    faces.push(f);
+  }
   return faces;
 }
 /**

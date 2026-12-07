@@ -46,15 +46,29 @@ export const plaque = (name = 'plaque-book', flat = false, bump?: number) => pic
  * A material that wears one painted picture (textures/decor/<name>.png) on faces carrying their own texture
  * coordinates. Gilt by default. 'mirror' continues the picture past its edges, 'band' repeats it sideways; 'cut' shows
  * only its opaque part (a cut-out emblem). 'glow' is how much of its own colour it gives off, so it reads in shade.
- * 'flat' leaves its painted relief off; 'bump' scales it.
+ * 'flat' leaves its painted relief off; 'bump' is how steep it reads (3 unless given); 'depth' sinks its hollows as a
+ * surface's joints are sunk (the view ray stepped through its height map), by that share of the picture's height.
  */
-export function picture(name: string, o: { rough?: number; metal?: number; glow?: number; wrap?: 'mirror' | 'band'; cut?: boolean; plain?: number; tint?: number; flat?: boolean; bump?: number } = {}): THREE.MeshStandardMaterial {
+export function picture(name: string, o: { rough?: number; metal?: number; glow?: number; wrap?: 'mirror' | 'band'; cut?: boolean; plain?: number; tint?: number; flat?: boolean; bump?: number; depth?: number } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: o.plain ?? 0xc9a24a, roughness: o.rough ?? 0.42, metalness: o.metal ?? 0.3, envMapIntensity: 3 });
   // its relief, where a height was painted for it (relief/decor-<name>-normal.png): light then models it as a carving
-  const t = tex('decor/' + name, 1, true), n = o.flat ? null : tex(`relief/decor-${name}-normal`, 1, false);
+  const t = tex('decor/' + name, 1, true), n = o.flat ? null : tex(`relief/decor-${name}-normal`, 1, false), h = n && o.depth ? tex(`relief/decor-${name}-height`, 1, false) : null;
   if (t) {
-    for (const x of n ? [t, n] : [t]) { x.wrapS = o.wrap === 'band' ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping; x.wrapT = o.wrap === 'band' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping; }
-    void surfacesReady().then(() => { m.color.set(o.tint ?? 0xffffff); m.map = t; m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = o.glow ?? 0.2; if (n) { m.normalMap = n; m.normalScale.set(o.bump ?? 1, o.bump ?? 1); } if (o.cut) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } m.needsUpdate = true; });
+    for (const x of [t, n, h]) if (x) { x.wrapS = o.wrap === 'band' ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping; x.wrapT = o.wrap === 'band' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping; }
+    void surfacesReady().then(() => { m.color.set(o.tint ?? 0xffffff); m.map = t; m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = o.glow ?? 0.2; if (n) { m.normalMap = n; m.normalScale.set(o.bump ?? 3, o.bump ?? 3); } if (o.cut) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } m.needsUpdate = true; });
+    if (h) {
+      m.onBeforeCompile = (sh) => {
+        if (!m.normalMap) return;
+        sh.uniforms.pHeight = { value: h }; sh.uniforms.pDepth = { value: o.depth }; sh.uniforms.pMottle = { value: 0 };
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}`)
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)
+          .replace('#include <map_fragment>', '#ifdef USE_MAP\n\tdiffuseColor *= texture2D( map, vMapUv + pOff );\n#endif')
+          .replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n\ttotalEmissiveRadiance *= texture2D( emissiveMap, vEmissiveMapUv + pOff ).rgb;\n#endif')
+          .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D( normalMap, vNormalMapUv + pOff ).xyz * 2.0 - 1.0;\n\tmapN.xy *= normalScale;\n\tnormal = normalize( tbn * mapN );');
+      };
+      m.customProgramCacheKey = () => 'building-picture-deep';
+    }
   }
   return m;
 }
@@ -265,6 +279,8 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
   const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
   const paint = o.paint !== false ? tex(name, s.tile, true) : null, from = o.reliefFrom && tex(`relief/${o.reliefFrom}-normal`, s.tile, false) ? o.reliefFrom : name, normal = tex(`relief/${from}-normal`, s.tile, false);
   const height = tex(`relief/${from}-height`, s.tile, false), depth = ((o.relief ?? 1) * s.depth) / s.tile;
+  // its colour without its pattern: what a thin edge of it wears (mesh.ts)
+  m.userData.plain = o.paint === false ? new THREE.Color(o.color ?? 0xffffff) : new THREE.Color(s.plain).multiply(new THREE.Color(o.color ?? 0xffffff));
   if (!normal || !height) return m;
   // an unloaded picture draws black: the plain colour stands in until all of them are in
   void surfacesReady().then(() => { m.map = paint; m.normalMap = normal; if (o.bump != null) m.normalScale.set(o.bump, o.bump); m.color.set(o.color ?? 0xffffff); m.needsUpdate = true; });

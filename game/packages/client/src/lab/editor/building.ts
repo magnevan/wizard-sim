@@ -181,6 +181,39 @@ function outline(pts: Pt[], h: number, closed: boolean) {
   const l = new THREE.Line(g, lineMat); l.renderOrder = 11; l.frustumCulled = false;
   return l;
 }
+/** What each handle is and does, with the colour it is drawn in. */
+function handleSays(h: Handle): { colour: string; name: string; does: string } {
+  const v = one(), stone = v ? stoneOf(v, doc) : null;
+  if (h.type === 'v') return { colour: '#ff8a3d', name: 'Corner', does: 'Drag to move this corner. Click it, then Delete removes it.' };
+  if (h.type === 'm') return { colour: '#ffd9b8', name: 'New corner', does: 'Drag to add a corner in the middle of this wall.' };
+  if (h.type === 'f') return { colour: '#3fbf8f', name: 'Wall', does: 'Drag to push the whole wall in or out.' };
+  if (h.type === 'top') return { colour: '#4aa3ff', name: 'Height', does: 'Drag up or down to set the wall top. Whatever stands on it rides along.' };
+  if (h.type === 'course') { const c = stone?.courses?.find((x) => x.id === h.id); return { colour: '#b36bff', name: `${c?.name ?? 'Course'} (stonework)`, does: h.row ? 'Drag to set the gap between its rows.' : 'Drag up or down to move this course. Click to open its card.' }; }
+  const p = stone?.piers?.find((x) => x.id === (h as { id: string }).id);
+  return { colour: '#b36bff', name: `${p?.name ?? 'Piers'} (stonework)`, does: 'Drag up or down to set where these piers stop. Click to open their card.' };
+}
+const tipBox = document.createElement('div');
+tipBox.id = 'htip';
+document.body.append(tipBox);
+/** Shows the label for the handle under the pointer, beside it; null hides it. */
+function handleTip(h: Handle | null, ev?: { clientX: number; clientY: number }) {
+  if (!h || !ev) { tipBox.style.display = 'none'; return; }
+  const say = handleSays(h);
+  tipBox.innerHTML = `<i style="background:${say.colour}"></i><b>${esc(say.name)}</b><span>${esc(say.does)}</span>`;
+  tipBox.style.display = 'block';
+  tipBox.style.left = `${Math.min(ev.clientX + 16, innerWidth - 280)}px`; tipBox.style.top = `${ev.clientY + 18}px`;
+}
+/** Folds the right panel away, or brings it back (N). */
+function toggleSide(shut = !document.body.classList.contains('side-shut')) {
+  document.body.classList.toggle('side-shut', shut);
+  localStorage.setItem('building.side', shut ? 'shut' : 'open');
+  sideBtn.textContent = shut ? '‹ Panel' : '›'; sideBtn.title = shut ? 'Show the panel (N)' : 'Fold the panel away (N)';
+}
+const sideBtn = document.createElement('button');
+sideBtn.id = 'side-fold'; sideBtn.className = 'btn';
+sideBtn.onclick = () => toggleSide();
+document.body.append(sideBtn);
+toggleSide(localStorage.getItem('building.side') === 'shut');
 function rebuildOverlay() {
   for (const o of overlay.children) if (!o.userData.h) (o as THREE.Line).geometry.dispose();   // the handles share their shapes
   overlay.clear();
@@ -539,9 +572,12 @@ cv.addEventListener('pointermove', (ev) => {
     rebuildOverlay(); return;
   }
   if (!drag) {
-    // the piece of stonework under the pointer lights up
-    if (viewer || tool !== 'select' || ev.buttons) return;
+    // the piece of stonework under the pointer lights up, and a handle says what it does
+    if (viewer || tool !== 'select' || ev.buttons) { handleTip(null, ev); return; }
     aim(ev);
+    const grip = ray.intersectObjects(overlay.children.filter((o) => o.userData.h), false)[0]?.object.userData.h as Handle | undefined;
+    handleTip(grip ?? null, ev);
+    if (grip) { setHover(null); cv.style.cursor = 'grab'; return; }
     const hit = ray.intersectObjects(built.children, true)[0]?.object, key = hit?.userData.stone as string | undefined;
     setHover(key ? { vol: hit!.parent!.userData.vol as string, key } : null);
     cv.style.cursor = key ? 'pointer' : '';
@@ -676,6 +712,7 @@ addEventListener('keydown', (e) => {
     case 'h': view('concept'); break; case 'g': setFov(28); view('game'); break; case 't': view('top'); break; case 'f': view('front'); break;
     case 'w': showFigure(!figure.visible, lastGround ?? undefined); break;
     case '?': $('keys').style.display = $('keys').style.display === 'block' ? 'none' : 'block'; break;
+    case 'n': toggleSide(); break;
     case 'pageup': case 'pagedown': { raiseTops(doc, sel, k === 'pageup' ? 0.5 : -0.5); commit(); break; }
   }
 });
@@ -1467,6 +1504,8 @@ function renderUI() { renderTop(); renderTools(); renderInspect(); renderLists()
 
 $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="meta" style="font-weight:normal">(? or Esc to close)</span></h3><table>
   <tr><td>V B P</td><td>Select, box, outline</td></tr>
+  <tr><td>N</td><td>Fold the right panel away, or bring it back</td></tr>
+  <tr><td>Hover a handle</td><td>A label says what it is and what dragging it does</td></tr>
   <tr><td>X</td><td>Textures on or off: painted stone, slate and timber with their relief</td></tr>
   <tr><td>U</td><td>Evening sun or plain daylight (coloured view)</td></tr>
   <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height · purple block: a course up or down (its smaller block: the gap between rows), or where piers stop</td></tr>
@@ -1528,3 +1567,6 @@ loop();
   handles: () => overlay.children.filter((o) => o.userData.h).map((o) => { const v = o.position.clone().project(cam); return { h: o.userData.h as Handle, s: [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] }; }),
 };
 void surfacesReady().then(() => setTimeout(() => { (window as unknown as { __ready: boolean }).__ready = true; }, 600));
+
+cv.addEventListener('pointerdown', () => handleTip(null));
+cv.addEventListener('pointerleave', () => handleTip(null));

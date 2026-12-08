@@ -89,8 +89,8 @@ describe('building openings', () => {
   });
   it('a course that tops out at a window\'s foot is its sill: the window adds none of its own', () => {
     const v = box('a'); v.openings = [{ ...newOpenings(v, 'window'), count: 1, walls: [0], sill: 1.2, hood: true, tracery: false, room: false }];
-    // the window's own sill stands 10 cm out of the wall, just under its foot
-    const own = () => cut(v).parts.find((p) => p.mat === 'wall')!.faces.filter((f) => f.pts.every((p) => Math.abs(p[1] + 0.1) < 1e-9)).length;
+    // the window's own sill stands 16 cm out of the wall, just under its foot and the feet of its surround
+    const own = () => cut(v).parts.find((p) => p.mat === 'wall')!.faces.filter((f) => f.pts.every((p) => Math.abs(p[1] + 0.16) < 1e-9)).length;
     expect(own()).toBe(1);
     const c = newCourse(v, 'sill'), h = Math.max(...trimParts({ ...v, courses: [{ ...c, at: 0 }] }, doc(v)).flatMap((p) => p.faces).flatMap((f) => f.pts).map((q) => q[2]));
     v.courses = [{ ...c, from: 'base', at: 1.2 - h }];

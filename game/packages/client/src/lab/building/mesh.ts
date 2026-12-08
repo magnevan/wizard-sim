@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { shell, type Building, type Face, type V3, type Volume, emblemPicture } from './model';
 import { colonnade } from './columns';
-import { cutOpenings } from './openings';
+import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
 import { roofLift, trimParts } from './trim';
 
@@ -123,9 +123,31 @@ function edgeOf(m: THREE.Material): THREE.Material {
   if (!e) edges.set(m, (e = new THREE.MeshStandardMaterial({ color: plain.clone().multiplyScalar(0.7), roughness: 0.85 })));
   return e;
 }
+/** How many times as wide as tall the frieze's picture is. */
+const FRIEZE = 3;
+/** A slab's level side fitted with the frieze: the picture repeated a whole number of times along it. */
+function friezed(f: Face): Face {
+  const [p, n, , p2] = f.pts, reps = Math.max(1, Math.round(Math.hypot(n[0] - p[0], n[1] - p[1]) / (Math.max(0.05, p[2] - p2[2]) * FRIEZE)));
+  return { ...f, uv: [[0, 1], [reps, 1], [reps, 0], [0, 0]] };
+}
+/**
+ * A parapet round a flat top: a low wall `h` tall standing on its edge, its outer face fitted with the frieze. A flat
+ * slab's own sides lie buried in the cornice under it, so this is where its frieze shows.
+ */
+function parapet(top: Face, h: number): { carved: Face[]; plain: Face[] } {
+  let pl = top.pts.map((p): [number, number] => [p[0], p[1]]);
+  if (pl.reduce((s, a, i) => { const b = pl[(i + 1) % pl.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) < 0) pl = pl.reverse();
+  const z = top.pts[0][2], inn = inset(pl, 0.22), carved: Face[] = [], plain: Face[] = [];
+  pl.forEach((a, i) => {
+    const j = (i + 1) % pl.length, b = pl[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, out: V3 = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0];
+    carved.push(friezed({ pts: [[a[0], a[1], z + h], [b[0], b[1], z + h], [b[0], b[1], z], [a[0], a[1], z]], out }));
+    plain.push({ pts: [[a[0], a[1], z + h], [b[0], b[1], z + h], [inn[j][0], inn[j][1], z + h], [inn[i][0], inn[i][1], z + h]], out: [0, 0, 1] }, { pts: [[inn[i][0], inn[i][1], z], [inn[j][0], inn[j][1], z], [inn[j][0], inn[j][1], z + h], [inn[i][0], inn[i][1], z + h]], out: [-out[0], -out[1], 0] });
+  });
+  return { carved, plain };
+}
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf') || mats[p.mat]);
@@ -136,8 +158,12 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
   // a pitched roof's slopes; apart from them its slab's sides (a thin lip of roofing over dressed stone, as a cornice
   // carries the slates) and its underside (stone)
   const slope = (f: Face) => flatRoof || f.out[2] > 0.1, side = (f: Face) => !slope(f) && f.out[2] > -0.1, some = (fs: (Face | null)[]) => fs.filter((f): f is Face => !!f);
-  const parts: [Face[], THREE.Material, string?, string?, boolean?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [s.roof.filter(slope), flatRoof ? trim : mats.roof, undefined, 'r:roof'], [some(s.roof.filter(side).map((f) => band(f, LIP, true))), mats.roof, undefined, 'r:roof', true], [[...some(s.roof.filter(side).map((f) => band(f, LIP, false))), ...s.roof.filter((f) => !slope(f) && !side(f))], trim], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
-    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
+  // a pitched roof's slab wears its frieze on its level sides, under the roofing's lip; a flat top on a parapet
+  const para = flatRoof && v.roof.frieze && mats.frieze && !low ? s.roof.filter((f) => f.out[2] > 0.9 && f.pts.length >= 3).map((f) => parapet(f, Math.max(0.5, v.roof.thick * 2.5))) : [];
+  const carved = !flatRoof && v.roof.frieze && mats.frieze ? s.roof.filter((f) => f.pts.length === 4 && Math.abs(f.out[2]) < 0.1 && Math.abs(f.pts[0][2] - f.pts[1][2]) < 1e-3 && f.pts[0][2] - f.pts[3][2] > 0.1) : [], plain = s.roof.filter((f) => !carved.includes(f));
+  const parts: [Face[], THREE.Material, string?, string?, boolean?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [plain.filter(slope), flatRoof ? trim : mats.roof, undefined, 'r:roof'], [some((flatRoof ? plain : s.roof).filter(side).map((f) => band(f, LIP, true))), mats.roof, undefined, 'r:roof', true], [[...some(plain.filter(side).map((f) => band(f, LIP, false))), ...plain.filter((f) => !slope(f) && !side(f))], trim],
+    [[...some(carved.map((f) => band(f, LIP, false))).map(friezed), ...para.flatMap((p) => p.carved)], mats.frieze ?? trim], [para.flatMap((p) => p.plain), trim], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
+    ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat ? mats[p.mat] : p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];
   for (const [faces, mat, stone, part, edge] of parts) {

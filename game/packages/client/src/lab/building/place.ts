@@ -11,7 +11,7 @@ import { emblems, gilt, paints, picture, plaque, glazing, surface, trimStone, wa
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
 /** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. */
 export const buildingMats = (): BuildingMats => { const m = {
-  wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), art: emblems(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
+  wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
   glass: glazing(),
 }; return { ...m, named: paints(m) }; };
 

@@ -22,7 +22,7 @@ function clip(poly: P2[], f: (p: P2) => number): P2[] {
 }
 const areaOf = (p: P2[]) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
 /** A counter-clockwise polygon with every edge moved `by` metres inward (outward when negative). */
-function inset(poly: P2[], by: number): P2[] {
+export function inset(poly: P2[], by: number): P2[] {
   const n = poly.length, line = (i: number) => {
     const a = poly[i], b = poly[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: P2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     return { p: [a[0] - d[1] * by, a[1] + d[0] * by] as P2, d };
@@ -259,11 +259,13 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
           // their feet, level with the window's
           for (const [xs, sg] of [[x1, 1], [x0, -1]] as const) stone.push({ pts: [P([xs, z0], -p1), P([xs + sg * hw, z0], -p1), P([xs + sg * hw, z0], -p2), P([xs + sg * (hw + SHAFT), z0], -p2), P([xs + sg * (hw + SHAFT), z0]), P([xs, z0])], out: [0, 0, -1] });
         } else {
-          for (let k = 2; k + 1 < m; k++) {
-            const p = shape[k], q = shape[k + 1], op = outer[k], oq = outer[k + 1];
+          // a surround: the moulding runs over the head and on down both jambs to the window's foot
+          const round = outer.map((p, k): P2 => (k === 0 ? [x0 - hw, z0] : k === 1 ? [x1 + hw, z0] : p));
+          for (let k = 1; k < m; k++) {
+            const j = (k + 1) % m, p = shape[k], q = shape[j], op = round[k], oq = round[j];
             stone.push({ pts: [P(p, -pr), P(q, -pr), P(oq, -pr), P(op, -pr)], out: wallOut }, { pts: [P(op, -pr), P(oq, -pr), P(oq), P(op)], out: neg(inward(p, q)) }, { pts: [P(p, -pr), P(q, -pr), P(q), P(p)], out: inward(p, q) });
           }
-          for (const k of [2, m - 1]) stone.push({ pts: [P(shape[k], -pr), P(outer[k], -pr), P(outer[k]), P(shape[k])], out: [0, 0, -1] });
+          for (const k of [0, 1]) stone.push({ pts: [P(shape[k], -pr), P(round[k], -pr), P(round[k]), P(shape[k])], out: [0, 0, -1] });
         }
         if (o.keystone && o.head !== 'flat') {
           // a gilt keystone at the point of the arch, wider at its top, its face a painted panel (mats.keystone)
@@ -273,9 +275,10 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
         }
         // no sill of its own where a course is the sill
         if (o.kind === 'window' && !onSill(i, z0)) {
-          const c: P2[] = [[x0 - 0.12, z0 - 0.12], [x1 + 0.12, z0 - 0.12], [x1 + 0.12, z0], [x0 - 0.12, z0]];
-          stone.push({ pts: c.map((p) => P(p, -0.1)), out: wallOut });
-          c.forEach((p, k) => { const q = c[(k + 1) % 4]; stone.push({ pts: [P(p, -0.1), P(q, -0.1), P(q), P(p)], out: neg(inward(p, q)) }); });
+          // wide and proud enough to carry the surround's feet
+          const e = o.shafts ? 0.12 : HOOD + 0.06, sp = o.shafts ? 0.1 : PROUD + 0.05, c: P2[] = [[x0 - e, z0 - 0.12], [x1 + e, z0 - 0.12], [x1 + e, z0], [x0 - e, z0]];
+          stone.push({ pts: c.map((p) => P(p, -sp)), out: wallOut });
+          c.forEach((p, k) => { const q = c[(k + 1) % 4]; stone.push({ pts: [P(p, -sp), P(q, -sp), P(q), P(p)], out: neg(inward(p, q)) }); });
         }
       }
       if (o.panel && o.panel > 0.2 && o.kind === 'window' && (onSill(i, z0)?.foot ?? z0 - 0.12) - 0.29 - o.panel > v.base + 0.05) {

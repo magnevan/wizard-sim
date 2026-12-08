@@ -37,14 +37,16 @@ export type Roof = {
   emblemArt?: boolean | string;
   /** how far up its gable the emblem's middle sits, 0 the foot to 1 the peak (about a third unless given) */
   emblemAt?: number;
+  /** a carved frieze (mats.frieze, a painting repeated along each side): on a pitched roof's slab, its level sides under the roofing's lip; on a flat top, a parapet round its edge two and a half times as tall as the slab is thick (half a metre at least) */
+  frieze?: boolean;
   dormers?: Dormers[];
 };
 /**
  * A set of gable dormers: `count` of them evenly along each eave wall named in `walls` (all eave walls when absent),
  * each `width` wide with side walls `height` tall, its front standing `back` metres in from the wall line, under its
- * own little roof at `pitch` degrees.
+ * own little roof at `pitch` degrees. Its front holds a glazed window under a low arch unless `window` is false.
  */
-export type Dormers = { id: string; name: string; walls?: number[]; count: number; width: number; height: number; back: number; pitch: number; hidden?: boolean };
+export type Dormers = { id: string; name: string; walls?: number[]; count: number; width: number; height: number; back: number; pitch: number; window?: boolean; hidden?: boolean };
 /**
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
 /** Stairs down from a volume's top on the walls named (edges of the wound footprint), turning the corner between two of them: each step `tread` metres deep and about `rise` high (the rise is evened out over the height). */

@@ -92,7 +92,7 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), art: emblems(), gold: gilt(), wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEX = { ...TEX0, named: paints(TEX0) };
 // the painted ornament with its relief (a normal map from a painted height) and without, to compare (the Ornament button in the top bar)
 const TRIALS: { label: string; tip: string; mats: typeof TEX }[] = [{ label: 'relief', tip: 'lit by a normal map made from a painted height, so the light models it', mats: TEX }, { label: 'flat', tip: 'the painting alone', mats: { ...TEX, plaque: plaque('plaque-book', true), art: emblems(true), capital: picture('capital-band', { wrap: 'band', flat: true }) } }];
@@ -960,7 +960,7 @@ function drawInspect() {
       ${r.kind === 'gable' || r.kind === 'shed' ? num('Verge', 'roof.verge', r.verge, 0.05, 'm', 'How far it reaches past a gable wall') : ''}
       ${num('Slab', 'roof.thick', r.thick, 0.05, 'm', 'The thickness of the roof')}</div>
       ${r.kind === 'flat' ? '' : `<label class="chk" title="Where a wall stands against a taller volume, the roof runs into that volume in place of sloping up from the wall: a bay's roof against the wall behind it"><input type="checkbox" id="v-lean" ${r.lean === false ? '' : 'checked'}> Leans on taller volumes beside it</label>`}
-      ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}
+      ${r.kind === 'flat' ? '' : `<label class="chk" title="With a cornice at the wall top, the roof is raised to rest on it, so the cornice shows whole under the eave. Unticked the roof starts at the wall top"><input type="checkbox" id="v-sit" ${r.sit === false ? '' : 'checked'}> Sits on the cornice</label>`}${r.thick > 0.1 ? `<label class="chk" title="A carved frieze: a sunk panel with gilt scrollwork, repeated along each side. On a pitched roof it runs along the slab's edge under the slates; on a flat top it is a parapet round the edge. Thicken the slab to make it taller"><input type="checkbox" id="v-frieze" ${r.frieze ? 'checked' : ''}> Carved frieze</label>` : ''}
       ${r.kind === 'flat' ? '' : `<div class="cap2">Edges and points</div>
       <div class="fields">${fld('Ridge capping', `<input type="number" data-k="roof.cap" value="${r.cap ?? 0}" step="0.02" min="0">`, 'm', 'A capping strip this wide along the ridges and hips; 0 for none')}${fld('Raking cornice', `<input type="number" data-k="roof.rake" value="${r.rake ?? 0}" step="0.05" min="0">`, 'm', 'A moulding this deep under the roof edge up each gable, closing a pediment; 0 for none')}${fld('Finials', `<input type="number" data-k="roof.finial" value="${r.finial ?? 0}" step="0.1" min="0">`, 'm', 'A finial this tall on each peak and gable end (and on dormers); 0 for none')}</div>
       <div class="cap2">Gable emblem</div>
@@ -970,6 +970,7 @@ function drawInspect() {
         <div class="fields">${fld('On each wall', `<input type="number" data-df="count" value="${d.count}" step="1" min="1">`, '', 'How many, evenly along each wall')}${fld('Width', `<input type="number" data-df="width" value="${d.width}" step="0.1">`, 'm', 'Across its front')}
           ${fld('Side walls', `<input type="number" data-df="height" value="${d.height}" step="0.1">`, 'm', 'How tall its front stands above the slope, to its own eaves')}${fld('Set back', `<input type="number" data-df="back" value="${d.back}" step="0.1" min="0">`, 'm', 'How far in from the wall its front stands; 0 puts it flush with the wall')}
           ${fld('Pitch', `<input type="number" data-df="pitch" value="${d.pitch}" step="1">`, '°', 'Of its own little roof')}</div>
+        <label class="chk" title="A glazed window under a low arch in each front"><input type="checkbox" data-dw ${d.window === false ? '' : 'checked'}> Window</label>
         ${wallChips(d, v)}</div>`).join('')}
       <div class="row"><button class="btn" id="v-dormer" title="A row of gable dormers on the roof's slopes">Add dormers</button>${pasteBtn(['dormers'])}</div>`}
       <div class="row"><button class="btn" id="v-rcopy" title="Copy this roof: its kind, pitch, overhangs, capping, finials and dormers">Copy roof</button>${pasteBtn(['roof'])}</div>
@@ -1074,11 +1075,13 @@ function drawInspect() {
       };
       if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
     });
+    row.querySelectorAll<HTMLInputElement>('[data-dw]').forEach((i) => { i.onchange = () => { if (i.checked) delete d.window; else d.window = false; commit(); }; });
     row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
       b.onclick = () => { if (b.dataset.act === 'copy') { setClip({ kind: 'dormers', name: d.name, data: d }); return; } if (b.dataset.act === 'hide') { if (d.hidden) delete d.hidden; else d.hidden = true; } else if (b.dataset.act === 'del') v.roof.dormers = ds.filter((x) => x !== d); commit(); };
     });
   });
   if ($('v-emblem-art')) $('v-emblem-art').onchange = (e) => { const n = (e.target as HTMLSelectElement).value; if (n) v.roof.emblemArt = n; else delete v.roof.emblemArt; commit(); };
+  if ($('v-frieze')) $('v-frieze').onchange = (e) => { if ((e.target as HTMLInputElement).checked) v.roof.frieze = true; else delete v.roof.frieze; commit(); };
   if ($('v-sit')) $('v-sit').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.sit; else v.roof.sit = false; commit(); };
   box.querySelectorAll<HTMLElement>('[data-swall]').forEach((b) => {
     const i = Number(b.dataset.swall);

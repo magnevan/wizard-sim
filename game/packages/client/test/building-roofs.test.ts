@@ -68,7 +68,12 @@ describe('roof extras', () => {
   });
   it('dormers stand on the slope and their roofs run back onto it', () => {
     const v = box('a'); v.roof.dormers = [{ ...newDormers(v), count: 2, width: 1.4, height: 1.2, back: 0.5, pitch: 45, walls: [0] }];
-    const d = doc(v), parts = roofParts(v, d), walls = parts.find((p) => p.key === 'd:d1' && !p.roof)!, roof = parts.find((p) => p.key === 'd:d1' && p.roof)!;
+    // each front holds a window unless told not to: a pane apiece, inside the front
+    const panes = roofParts(v, doc(v)).find((p) => p.mat === 'glass')!.faces;
+    expect(panes).toHaveLength(2);
+    for (const f of panes) expect(f.pts.every((q) => q[2] > 8.5 && q[2] < 8.5 + 1.2 && Math.abs(q[1] - 0.6) < 1e-6)).toBe(true);
+    v.roof.dormers[0].window = false;
+    const d = doc(v), parts = roofParts(v, d), walls = parts.find((p) => p.key === 'd:d1' && !p.roof && !p.mat)!, roof = parts.find((p) => p.key === 'd:d1' && p.roof)!;
     // two dormers: a front and two cheeks each
     expect(walls.faces).toHaveLength(2 * 3);
     const surface = roofAt(v, 1), front = walls.faces[0].pts;

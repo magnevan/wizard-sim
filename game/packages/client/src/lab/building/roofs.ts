@@ -110,10 +110,10 @@ export const newDormers = (v: Volume): Dormers => {
 };
 
 /** One set of dormers: each a small gabled front standing on the slope `back` metres in from the wall, its roof running back into the main one. */
-function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roof: Face[]; glass: Face[]; frame: Face[] } {
+function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roof: Face[]; glass: Face[]; frame: Face[]; dress: Face[] } {
   const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), kinds = edgeKinds(v.poly, v.roof, leans(v, doc.volumes));
   const lift = roofLift(v, doc), tan = tanOf(v.roof.pitch), tan2 = tanOf(d.pitch), surface = roofAt(v, doc.cell, doc.volumes, lift);
-  const buried = buriedIn(v, doc), walls: Face[] = [], roof: Face[] = [], glass: Face[] = [], frame: Face[] = [], w = Math.max(0.3, d.width) / 2, h = Math.max(0.2, d.height), s0 = Math.max(0, d.back), th = 0.08;
+  const buried = buriedIn(v, doc), walls: Face[] = [], roof: Face[] = [], glass: Face[] = [], frame: Face[] = [], dress: Face[] = [], w = Math.max(0.3, d.width) / 2, h = Math.max(0.2, d.height), s0 = Math.max(0, d.back), th = 0.08;
   poly.forEach((a, i) => {
     if (kinds[i] !== 'eave' || (d.walls && !d.walls.includes(i))) return;
     const b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d.count));
@@ -125,11 +125,11 @@ function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roo
       // only where the slope is this wall's own plane all the way back to the dormer's ridge, and clear of other volumes
       const fits = ([x, y, z]: V3) => Math.abs(surface([x, y]) - z) < 0.03;
       if (t - w < 0 || t + w > len || [P(-w, s0, hc), P(w, s0, hc), P(0, s0, hr)].some(buried) || ![P(-w, s0, z0), P(w, s0, z0), P(0, s0 + d2, hr)].every(fits)) continue;
-      const fo: V3 = [out[0], out[1], 0], ww = d.window === false ? 0 : w - Math.max(0.2, w * 0.3), zb = z0 + 0.16, zt = hc - 0.04;
+      const fo: V3 = [out[0], out[1], 0], ww = d.window === false ? 0 : w - Math.max(0.22, w * 0.32), zb = z0 + 0.2, zt = hc - 0.13;
       if (ww < 0.15 || zt - zb < 0.4) walls.push({ pts: [P(-w, s0, z0), P(w, s0, z0), P(w, s0, hc), P(0, s0, hr), P(-w, s0, hc)], out: fo });
       else {
         // a window under a low arch: the front is the pieces round it, with a reveal, a pane set back, a gilt frame of
-        // bars and a sill; x is metres along the front from its middle
+        // bars and a moulded surround; x is metres along the front from its middle
         type P2 = [number, number];
         const rise = Math.min(ww * 0.45, (zt - zb) * 0.3), zs = zt - rise, R = (ww * ww + rise * rise) / (2 * rise), a0 = Math.asin(Math.min(1, ww / R)), N = 8, D = 0.1, Df = 0.07, f = 0.045;
         const head: P2[] = Array.from({ length: N + 1 }, (_, j): P2 => { const a = a0 - (2 * a0 * j) / N; return [R * Math.sin(a), zt - R + R * Math.cos(a)]; });
@@ -146,10 +146,26 @@ function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roo
         shape.forEach((p, j) => { const k = (j + 1) % shape.length; bar([p, shape[k], inner[k], inner[j]]); });
         for (const x of [-ww / 3, ww / 3]) bar([[x - th, zb + f], [x + th, zb + f], [x + th, top(x)], [x - th, top(x)]]);
         for (const z of [zb + (zs - zb) * 0.5, zs]) bar([[-ww + f, z - th], [ww - f, z - th], [ww - f, z + th], [-ww + f, z + th]]);
-        const sill: P2[] = [[-ww - 0.1, zb - 0.07], [ww + 0.1, zb - 0.07], [ww + 0.1, zb], [-ww - 0.1, zb]];
-        walls.push({ pts: sill.map((p) => Q(p, -0.06)), out: fo });
-        sill.forEach((p, j) => { const q = sill[(j + 1) % 4], n = inward(p, q); walls.push({ pts: [Q(p, -0.06), Q(q, -0.06), Q(q), Q(p)], out: [-n[0], -n[1], -n[2]] }); });
+        const sw = 0.07, sp = 0.04, outer = inset(shape, -sw).map((p, j): P2 => (j === 0 ? [-ww - sw, zb] : j === 1 ? [ww + sw, zb] : p));
+        for (let j = 1; j < shape.length; j++) {
+          const k = (j + 1) % shape.length, p = shape[j], q = shape[k], n = inward(p, q);
+          dress.push({ pts: [Q(p, -sp), Q(q, -sp), Q(outer[k], -sp), Q(outer[j], -sp)], out: fo }, { pts: [Q(outer[j], -sp), Q(outer[k], -sp), Q(outer[k]), Q(outer[j])], out: [-n[0], -n[1], -n[2]] }, { pts: [Q(p, -sp), Q(q, -sp), Q(q), Q(p)], out: n });
+        }
       }
+      // the front's dressing: a ledge along its foot, a pilaster with a cap up each side, and a raking cornice under its roof
+      const block = (xa: number, xb: number, za: number, zc: number, pr: number) => {
+        const c: [number, number][] = [[xa, za], [xb, za], [xb, zc], [xa, zc]], outs: V3[] = [[0, 0, -1], [u[0], u[1], 0], [0, 0, 1], [-u[0], -u[1], 0]];
+        dress.push({ pts: c.map((p) => P(p[0], s0 - pr, p[1])), out: fo });
+        c.forEach((p, j) => { const q = c[(j + 1) % 4]; dress.push({ pts: [P(p[0], s0 - pr, p[1]), P(q[0], s0 - pr, q[1]), P(q[0], s0, q[1]), P(p[0], s0, p[1])], out: outs[j] }); });
+      };
+      const pw = Math.min(0.14, w * 0.2), zf = z0 + 0.2;
+      if (hc - zf > 0.5) {
+        block(-w - 0.04, w + 0.04, zf - 0.09, zf, 0.1);
+        for (const sg of [-1, 1]) { const xa = sg > 0 ? w - pw : -w, xb = xa + pw; block(xa, xb, zf, hc - 0.22, 0.05); block(xa - 0.025, xb + 0.025, hc - 0.22, hc - 0.11, 0.08); block(xa - 0.02, xb + 0.02, zf, zf + 0.1, 0.075); }
+        // the pediment's foot: a band across at the eaves, kept inside the little roof
+        block(-w + pw, w - pw, hc - 0.06, hc + 0.03, 0.07);
+      }
+      for (const sg of [-1, 1]) dress.push(...rake([P(sg * (w + over), s0, zl), P(0, s0, hr)], fo, -th, 0.1));
       for (const sg of [-1, 1]) {
         walls.push({ pts: [P(sg * w, s0, z0), P(sg * w, s0, hc), P(sg * w, s0 + h / tan, hc)], out: [u[0] * sg, u[1] * sg, 0] });
         const e = sg * (w + over), top: V3[] = [P(e, s0 - over, zl), P(e, s0 + (zl - z0) / tan, zl), P(0, s0 + d2, hr), P(0, s0 - over, hr)], low = (p: V3): V3 => [p[0], p[1], p[2] - th];
@@ -159,7 +175,7 @@ function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roo
       if (v.roof.finial) walls.push(...finial(P(0, s0 + 0.12, hr), v.roof.finial * 0.6, u));
     }
   });
-  return { walls, roof, glass, frame };
+  return { walls, roof, glass, frame, dress };
 }
 
 /** The gable walls of a volume: each one's sloped top lines (a → b, at the roof's upper surface), the way it faces, and its peak when it has one. */
@@ -233,7 +249,7 @@ export function roofParts(v: Volume, doc: Building): { key: string; faces: Face[
   for (const d of r.dormers ?? []) {
     if (d.hidden) continue;
     const f = dormerFaces(d, v, doc);
-    parts.push({ key: `d:${d.id}`, faces: f.walls }, { key: `d:${d.id}`, faces: f.roof, roof: true }, { key: `d:${d.id}`, faces: f.glass, mat: 'glass' }, { key: `d:${d.id}`, faces: f.frame, mat: 'frame' });
+    parts.push({ key: `d:${d.id}`, faces: f.walls }, { key: `d:${d.id}`, faces: f.roof, roof: true }, { key: `d:${d.id}`, faces: f.glass, mat: 'glass' }, { key: `d:${d.id}`, faces: f.frame, mat: 'frame' }, { key: `d:${d.id}`, faces: f.dress });
   }
   return parts;
 }

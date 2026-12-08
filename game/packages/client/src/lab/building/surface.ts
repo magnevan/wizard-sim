@@ -60,7 +60,7 @@ export function picture(name: string, o: { rough?: number; metal?: number; glow?
     if (h) {
       m.onBeforeCompile = (sh) => {
         if (!m.normalMap) return;
-        sh.uniforms.pHeight = { value: h }; sh.uniforms.pDepth = { value: o.depth }; sh.uniforms.pMottle = { value: 0 }; sh.uniforms.pTile = { value: 1 }; sh.uniforms.pTone = { value: 0 }; sh.uniforms.pBlock = { value: new THREE.Vector4(0, 1, 0, 0) };
+        sh.uniforms.pHeight = { value: h }; sh.uniforms.pDepth = { value: o.depth }; sh.uniforms.pMottle = { value: 0 }; sh.uniforms.pTile = { value: 1 }; sh.uniforms.pTone = { value: 0 }; sh.uniforms.pShoulder = { value: 0 }; sh.uniforms.pBlock = { value: new THREE.Vector4(0, 1, 0, 0) };
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)
@@ -68,7 +68,7 @@ export function picture(name: string, o: { rough?: number; metal?: number; glow?
           .replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n\ttotalEmissiveRadiance *= texture2D( emissiveMap, vEmissiveMapUv + pOff ).rgb;\n#endif')
           .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D( normalMap, vNormalMapUv + pOff ).xyz * 2.0 - 1.0;\n\tmapN.xy *= normalScale;\n\tnormal = normalize( tbn * mapN );');
       };
-      m.customProgramCacheKey = () => 'building-picture-deep-2';
+      m.customProgramCacheKey = () => 'building-picture-deep-3';
     }
   }
   return m;
@@ -93,7 +93,7 @@ export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'pale limest
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 
 const PARS = /* glsl */`
-uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone; uniform vec4 pBlock;
+uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone, pShoulder; uniform vec4 pBlock;
 vec2 pOff, pS0, pS1, pId, pShift; float pW, pJ;
 float pHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // the drawn stonework at a texture coordinate: 1 on a block's face, 0 in the joint round it; which block it is
@@ -102,9 +102,10 @@ float pJoint(vec2 uv, out vec2 id) {
   float row = floor(m.y / pBlock.y), x = m.x / pBlock.x + row * pBlock.w;
   id = vec2(floor(x), row);
   vec2 f = vec2(fract(x) * pBlock.x, fract(m.y / pBlock.y) * pBlock.y), d = min(f, pBlock.xy - f);
-  // a joint thinner than a pixel is drawn a pixel wide and that much fainter, so a far wall does not sparkle
-  float w = max(pBlock.z, pW);
-  return 1.0 - (1.0 - smoothstep(0.0, w, min(d.x, d.y))) * min(1.0, pBlock.z / w);
+  // the mortar pBlock.z to each side of the block's edge, then the block's rounded shoulder rising to its face over
+  // pShoulder. A joint thinner than a pixel is drawn a pixel wide and that much fainter, so a far wall does not sparkle
+  float full = pBlock.z + pShoulder, w = max(full, pW * 1.5), t = clamp((min(d.x, d.y) - pBlock.z * w / full) / (w - pBlock.z * w / full), 0.0, 1.0);
+  return 1.0 - (1.0 - t * (2.0 - t)) * min(1.0, full / w);
 }
 float pAt(vec2 at) {
   float h = textureGrad(pHeight, at, pS0, pS1).r;
@@ -147,7 +148,7 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
     pJ = pJoint(vNormalMapUv + pOff, pId);
     pShift = vec2(pHash(pId), pHash(pId + 17.3));
     float pk = pHash(pId + 5.1);
-    diffuseColor.rgb *= mix(0.62, 1.0, pJ) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.0, 0.98, 0.94), vec3(0.96, 0.975, 1.03), pHash(pId + 9.7));
+    diffuseColor.rgb *= mix(0.7, 1.0, smoothstep(0.0, 0.6, pJ)) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.03, 0.99, 0.93), vec3(0.95, 0.96, 1.02), pHash(pId + 9.7) * min(1.0, pTone * 6.0));
   }
   // broad patches of tone, from the paint itself read blurred at two far larger scales, so a long wall is not one even colour
   #ifdef USE_MAP
@@ -158,16 +159,32 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
 `;
 // the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
 // own slope added to the normal
+const P_ROUND = 'uniform float pRound; varying vec4 vEdge;';
 const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif';
 const P_NORMAL = /* glsl */`
 vec3 mapN = textureGrad( normalMap, vNormalMapUv + pOff + pShift, pS0, pS1 ).xyz * 2.0 - 1.0;
 mapN.xy *= normalScale;
 if (pBlock.x > 0.0) {
-  vec2 pc = vNormalMapUv + pOff, pi; float pe = max(pBlock.z, pW) * 0.5 / pTile;
+  vec2 pc = vNormalMapUv + pOff, pi; float pe = max(pBlock.z + pShoulder, pW * 1.5) * 0.12 / pTile;
   vec2 pg = vec2(pJoint(pc + vec2(pe, 0.0), pi) - pJoint(pc - vec2(pe, 0.0), pi), pJoint(pc + vec2(0.0, pe), pi) - pJoint(pc - vec2(0.0, pe), pi)) / (2.0 * pe);
-  mapN.xy -= clamp(pg * pDepth * 0.7, -1.5, 1.5);
+  mapN.xy -= clamp(pg * pDepth, -1.6, 1.6);
 }
 normal = normalize( tbn * mapN );
+// an outside corner of the stone itself (vEdge, mesh.ts): the light turned over it as over a worn arris, a quarter round
+// pRound across. From far off, where that is under a pixel, it fades
+if (pRound > 0.0) {
+  vec3 rN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), rx = dFdx(-vViewPosition), ry = dFdy(-vViewPosition), rA = cross(ry, rN), rB = cross(rN, rx);
+  float rk = min(1.0, pRound / max(pW * 1.2, 1e-5));
+  for (int i = 0; i < 4; i++) {
+    float rd = vEdge[i];
+    if (rd < pRound) {
+      vec3 rg = rA * dFdx(rd) + rB * dFdy(rd);
+      rg *= sign(dot(rx, rA));
+      float rt = (1.0 - rd / pRound) * rk;
+      normal = normalize(normal - normalize(rg) * tan(0.74 * rt));
+    }
+  }
+}
 `;
 
 /** The kit's square paving as a ground's paint, for a plane `units` kit units across with texture coordinates 0 to 1 (a tile is 6 units of four pavers; drawn here at half that size). */
@@ -315,15 +332,18 @@ export type SurfaceOpts = {
   /**
    * Stonework drawn over the paint (a jointless one) by the shader: blocks `l` metres long in courses `h` tall, each
    * course set along by `bond` of a block from the one below (half unless given), with joints `joint` metres to each
-   * side of a block's edge (0.007) sunk by the surface's depth. `tone` is how far one block's shade strays from the
+   * side of a block's edge (0.007) sunk by the surface's depth, and a rounded `shoulder` that wide (0.02) from the joint up
+   * to the block's face. An `l` of 0 leaves out the upright joints (courses only). `tone` is how far one block's shade strays from the
    * next (0.1). Courses are measured from the ground, so they run level round the whole building.
    */
-  blocks?: { l: number; h: number; bond?: number; joint?: number; tone?: number };
+  blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number };
+  /** how far from an outside corner of the stone itself the light is rounded over it, in metres (0: knife-sharp) */
+  round?: number;
 };
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses. */
-export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xf0e0d6, blocks: { l: 1.0, h: 0.5, tone: 0.16 }, ...o });
+export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.03, blocks: { l: 1.5, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
 /** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
-export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff8ea, mottle: 0.8, relief: 0.4, blocks: { l: 1.5, h: 0.75, joint: 0.004, tone: 0.05 }, ...o });
+export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.03, blocks: { l: 0, h: 0.75, joint: 0.004, shoulder: 0.01, tone: 0.06 }, ...o });
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
   const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
@@ -338,13 +358,15 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
     if (!m.normalMap) return;
     sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };
     const b = o.blocks;
-    sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b?.l ?? 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
+    sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
+    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pRound = { value: o.round ?? 0 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge;\nvarying vec4 vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edge;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}\n${P_ROUND}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-3';
+  m.customProgramCacheKey = () => 'building-surface-5';
   return m;
 }

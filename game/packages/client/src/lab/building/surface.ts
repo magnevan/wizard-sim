@@ -95,6 +95,9 @@ export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 const PARS = /* glsl */`
 uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone, pShoulder; uniform vec4 pBlock;
 vec2 pOff, pS0, pS1, pId, pShift; float pW, pJ;
+#ifdef P_STONE
+uniform float pRound, pLay; varying vec4 vEdge, vLay;
+#endif
 float pHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // the drawn stonework at a texture coordinate: 1 on a block's face, 0 in the joint round it; which block it is
 float pJoint(vec2 uv, out vec2 id) {
@@ -102,6 +105,19 @@ float pJoint(vec2 uv, out vec2 id) {
   float row = floor(m.y / pBlock.y), x = m.x / pBlock.x + row * pBlock.w;
   id = vec2(floor(x), row);
   vec2 f = vec2(fract(x) * pBlock.x, fract(m.y / pBlock.y) * pBlock.y), d = min(f, pBlock.xy - f);
+  #ifdef P_STONE
+  // laid face by face: the face's own run cut into equal blocks near pBlock's length, so a long band gets upright
+  // joints and none falls at a face's end; a tall face (a pier) gets level joints at the courses' heights from the
+  // ground, so they run straight across its strips and from pier to pier, leaving out any too near the face's own ends
+  if (pLay > 0.5) {
+    float nu = max(1.0, floor(vLay.y / pBlock.x + 0.5)), nv = max(1.0, floor(vLay.w / pBlock.y + 0.5)), lu = vLay.y / nu, lv = pBlock.y;
+    float ty = m.y / lv, ky = floor(ty + 0.5), py = ky * lv - vLay.z; row = floor(ty);
+    float sx = nv > 1.5 && nu > 1.5 && mod(row, 2.0) > 0.5 ? 0.5 : 0.0, tx = (m.x - vLay.x) / lu - sx, kx = floor(tx + 0.5);
+    d.y = nv > 1.5 && py > 0.35 * lv && py < vLay.w - 0.35 * lv ? abs(ty - ky) * lv : 1e3;
+    d.x = nu > 1.5 && kx + sx > 0.25 && kx + sx < nu - 0.25 ? abs(tx - kx) * lu : 1e3;
+    id = vec2(floor(tx) + vLay.x * 3.7, row + vLay.z * 5.3);
+  }
+  #endif
   // the mortar pBlock.z to each side of the block's edge, then the block's rounded shoulder rising to its face over
   // pShoulder. A joint thinner than a pixel is drawn a pixel wide and that much fainter, so a far wall does not sparkle
   float full = pBlock.z + pShoulder, w = max(full, pW * 1.5), t = clamp((min(d.x, d.y) - pBlock.z * w / full) / (w - pBlock.z * w / full), 0.0, 1.0);
@@ -159,7 +175,6 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
 `;
 // the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
 // own slope added to the normal
-const P_ROUND = 'uniform float pRound; varying vec4 vEdge;';
 const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif';
 const P_NORMAL = /* glsl */`
 vec3 mapN = textureGrad( normalMap, vNormalMapUv + pOff + pShift, pS0, pS1 ).xyz * 2.0 - 1.0;
@@ -333,17 +348,18 @@ export type SurfaceOpts = {
    * Stonework drawn over the paint (a jointless one) by the shader: blocks `l` metres long in courses `h` tall, each
    * course set along by `bond` of a block from the one below (half unless given), with joints `joint` metres to each
    * side of a block's edge (0.007) sunk by the surface's depth, and a rounded `shoulder` that wide (0.02) from the joint up
-   * to the block's face. An `l` of 0 leaves out the upright joints (courses only). `tone` is how far one block's shade strays from the
+   * to the block's face. An `l` of 0 leaves out the upright joints (courses only). With `each`, every face is laid on its
+   * own: its run cut into equal blocks near that size (dressed stone: a band gets upright joints, a pier level ones). `tone` is how far one block's shade strays from the
    * next (0.1). Courses are measured from the ground, so they run level round the whole building.
    */
-  blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number };
+  blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number; each?: boolean };
   /** how far from an outside corner of the stone itself the light is rounded over it, in metres (0: knife-sharp) */
   round?: number;
 };
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses. */
 export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.03, blocks: { l: 1.5, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
 /** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
-export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.03, blocks: { l: 0, h: 0.75, joint: 0.004, shoulder: 0.01, tone: 0.06 }, ...o });
+export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.03, blocks: { l: 1.2, h: 0.7, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, ...o });
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
   const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
@@ -359,14 +375,14 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
     sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };
     const b = o.blocks;
     sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
-    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pRound = { value: o.round ?? 0 };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge;\nvarying vec4 vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edge;');
+    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nvarying vec4 vEdge, vLay;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edge; vLay = lay;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}\n${P_ROUND}`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-5';
+  m.customProgramCacheKey = () => 'building-surface-8';
   return m;
 }

@@ -17,10 +17,12 @@ export const M = 1 / 0.6;
  * The faces as one geometry. Besides position, normal and uv, every corner carries 'edge': its distance in metres
  * from up to four of its face's outside corners (an edge the face shares with another face of the same set that turns
  * away behind it: a pier's arris, a wall's corner), and 1000 where there is none. A surface's shader rounds the light
- * over such an edge (surface.ts), so cut stone is not knife-sharp, on the same triangles.
+ * over such an edge (surface.ts), so cut stone is not knife-sharp, on the same triangles. And 'lay': where its face
+ * starts and how far it runs in its own texture coordinates (u start, u length, v start, v length), by which dressed
+ * stone lays its joints evenly along each face.
  */
 function geometry(faces: Face[]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], edge: number[] = [];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], edge: number[] = [], lay: number[] = [];
   type Made = { f: Face; p: number[][]; n: [number, number, number] };
   const made: Made[] = [], shared = new Map<string, Made[]>();
   const pk = (q: number[]) => Math.round(q[0] * 500) + ',' + Math.round(q[1] * 500) + ',' + Math.round(q[2] * 500), ek = (a: number[], b: number[]) => { const x = pk(a), y = pk(b); return x < y ? x + '|' + y : y + '|' + x; };
@@ -62,6 +64,7 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
     const flat = Math.abs(ny) > 0.97, hl = Math.hypot(nx, nz) || 1, ux = flat ? 1 : nz / hl, uz = flat ? 0 : -nx / hl;
     const vx = flat ? 0 : ny * uz, vy = flat ? 0 : nz * ux - nx * uz, vz = flat ? 1 : -ny * ux;
     const st = (q: number[]) => [(q[0] * ux + q[2] * uz) / M, (q[0] * vx + q[1] * vy + q[2] * vz) / M];
+    const uvs = p.map((q) => (f.uv ? [q[3], q[4]] : st(q))), us = uvs.map((q) => q[0]), vs = uvs.map((q) => q[1]), u0 = Math.min(...us), v0 = Math.min(...vs), span = [u0, Math.max(...us) - u0, v0, Math.max(...vs) - v0];
     let tris: number[][] = [];
     if (f.concave) {
       // flattened onto its own plane and cut into triangles there
@@ -72,7 +75,7 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
       // each triangle wound to face the same way as the polygon, whichever way the cutter turned it
       const [a, b, c] = t.map((k) => p[k]), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
-      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); if (f.nor) { const l = Math.hypot(p[k][5], p[k][6], p[k][7]) || 1; nor.push(p[k][5] / l, p[k][6] / l, p[k][7] / l); } else nor.push(nx, ny, nz); uv.push(...(f.uv ? [p[k][3], p[k][4]] : st(p[k]))); edge.push(...far(p[k])); }
+      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); if (f.nor) { const l = Math.hypot(p[k][5], p[k][6], p[k][7]) || 1; nor.push(p[k][5] / l, p[k][6] / l, p[k][7] / l); } else nor.push(nx, ny, nz); uv.push(...uvs[k]); edge.push(...far(p[k])); lay.push(...span); }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -80,6 +83,7 @@ function geometry(faces: Face[]): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 4));
+  g.setAttribute('lay', new THREE.Float32BufferAttribute(lay, 4));
   return g;
 }
 

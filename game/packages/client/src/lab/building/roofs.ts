@@ -152,7 +152,8 @@ function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roo
           dress.push({ pts: [Q(p, -sp), Q(q, -sp), Q(outer[k], -sp), Q(outer[j], -sp)], out: fo }, { pts: [Q(outer[j], -sp), Q(outer[k], -sp), Q(outer[k]), Q(outer[j])], out: [-n[0], -n[1], -n[2]] }, { pts: [Q(p, -sp), Q(q, -sp), Q(q), Q(p)], out: n });
         }
       }
-      // the front's dressing: a ledge along its foot, a pilaster with a cap up each side, and a raking cornice under its roof
+      // the front's dressing: a ledge along its foot, a pilaster with a cap up each side, and a stone coping up each side of
+      // its gable, standing in front of the slates and a little above them, so the front is a pediment the roof ends behind
       const block = (xa: number, xb: number, za: number, zc: number, pr: number) => {
         const c: [number, number][] = [[xa, za], [xb, za], [xb, zc], [xa, zc]], outs: V3[] = [[0, 0, -1], [u[0], u[1], 0], [0, 0, 1], [-u[0], -u[1], 0]];
         dress.push({ pts: c.map((p) => P(p[0], s0 - pr, p[1])), out: fo });
@@ -165,10 +166,16 @@ function dormerFaces(d: Dormers, v: Volume, doc: Building): { walls: Face[]; roo
         // the pediment's foot: a band across at the eaves, kept inside the little roof
         block(-w + pw, w - pw, hc - 0.06, hc + 0.03, 0.07);
       }
-      for (const sg of [-1, 1]) dress.push(...rake([P(sg * (w + over), s0, zl), P(0, s0, hr)], fo, -th, 0.1));
+      for (const sg of [-1, 1]) {
+        const xe = sg * (w + over), sf = -0.085, sb = 0.1, up = 0.05, dn = -0.17, lean: V3 = [u[0] * sg * tan2, u[1] * sg * tan2, 1];
+        const at = (end: boolean, s: number, dz: number): V3 => (end ? P(xe, s0 + s, zl + dz) : P(0, s0 + s, hr + dz));
+        dress.push({ pts: [at(true, sf, dn), at(false, sf, dn), at(false, sf, up), at(true, sf, up)], out: fo }, { pts: [at(true, sb, dn), at(false, sb, dn), at(false, sb, up), at(true, sb, up)], out: [-fo[0], -fo[1], 0] },
+          { pts: [at(true, sf, up), at(false, sf, up), at(false, sb, up), at(true, sb, up)], out: lean }, { pts: [at(true, sf, dn), at(false, sf, dn), at(false, sb, dn), at(true, sb, dn)], out: [-lean[0], -lean[1], -1] },
+          { pts: [at(true, sf, dn), at(true, sf, up), at(true, sb, up), at(true, sb, dn)], out: [u[0] * sg, u[1] * sg, 0] });
+      }
       for (const sg of [-1, 1]) {
         walls.push({ pts: [P(sg * w, s0, z0), P(sg * w, s0, hc), P(sg * w, s0 + h / tan, hc)], out: [u[0] * sg, u[1] * sg, 0] });
-        const e = sg * (w + over), top: V3[] = [P(e, s0 - over, zl), P(e, s0 + (zl - z0) / tan, zl), P(0, s0 + d2, hr), P(0, s0 - over, hr)], low = (p: V3): V3 => [p[0], p[1], p[2] - th];
+        const e = sg * (w + over), top: V3[] = [P(e, s0, zl), P(e, s0 + (zl - z0) / tan, zl), P(0, s0 + d2, hr), P(0, s0, hr)], low = (p: V3): V3 => [p[0], p[1], p[2] - th];
         roof.push({ pts: top, out: [u[0] * sg * tan2, u[1] * sg * tan2, 1] }, { pts: top.map(low), out: [-u[0] * sg * tan2, -u[1] * sg * tan2, -1] });
         roof.push({ pts: [top[0], top[3], low(top[3]), low(top[0])], out: [out[0], out[1], 0] }, { pts: [top[0], top[1], low(top[1]), low(top[0])], out: [u[0] * sg, u[1] * sg, 0] });
       }

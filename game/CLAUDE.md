@@ -14,7 +14,7 @@ Read `game/README.md` first: commands, layout and the determinism rules. Rules f
 
 **Shell patterns that work here.** The worktree guard refuses compound or `cd`-ing commands: run plain, separate ones. For multi-spot edits use the Edit tool, or write a JSON list and run `npm run edit-replace -- file.json` (all or none) instead of inline python/sed. Commit messages: write them to a file and `git commit -F <file>`. Ordinary tests must sit in a package's `test/` to be found.
 
-**Code rules** (each caught a real bug in the 2026-11-12 audit):
+**Code rules** (each guards against a bug that has happened here):
 - **Tests:** fuzz and property tests collect failures and assert once, and stay under 5 s alone. When a timing-sensitive check fails (`check:net`), run it on the base commit before calling it a regression, and say so.
 - **Docblocks** sit on the declaration they describe; never two `/** */` blocks in a row.
 - **Comments say what holds, not how it came to be.** History goes in a decision record (`docs/decisions/code/`, or `design/` for the user's design calls) and the code keeps one line: `why: code/YYYY-MM-DD-slug`. Write the code record in the same commit as a non-obvious choice. `node tools/docs-check/check-links.mjs` (from the repo root) checks the pointers.

@@ -21,7 +21,7 @@ import { alignCamera, facing, poseOf } from '../building/align';
 import type { V3 } from '../building/model';
 import { newDormers } from '../building/roofs';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, isConvex, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -118,8 +118,12 @@ const HMAT = {
   stone: new THREE.MeshBasicMaterial({ color: 0xb36bff, depthTest: false }),
 };
 const lineMat = new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true });
-/** course: a course's height (row 0) or the gap between its rows (row 1); pier: where a pier set stops */
-type Handle = { type: 'v' | 'm' | 'f'; i: number } | { type: 'top' } | { type: 'course'; id: string; row: number } | { type: 'pier'; id: string };
+/**
+ * The volume's own handles (v, m, f, top) show while none of its features is selected; a selected feature shows its
+ * own in their place. course: a course's height (row 0) or the gap between its rows (row 1); pier: where a pier set
+ * stops; feat: one of a window set's, dormer set's or colonnade's (its Grip rides on the handle's mesh).
+ */
+type Handle = { type: 'v' | 'm' | 'f'; i: number } | { type: 'top' } | { type: 'course'; id: string; row: number } | { type: 'pier'; id: string } | { type: 'feat'; name: string; does: string };
 /** the wall a stonework card's wall button is pointing at, drawn in the view */
 let hotWall: number | null = null;
 
@@ -133,7 +137,7 @@ const EDGE = {
 };
 /** A piece of stonework: its volume and its key ('c:<course id>' or 'p:<pier set id>', as trimParts names them). */
 type StoneRef = { vol: string; key: string };
-/** hoverStone: the piece under the pointer (or its card), drawn lit; focusStone: the piece last clicked, whose card is marked */
+/** hoverStone: the piece under the pointer (or its card), drawn lit; focusStone: the selected feature (clicked on the selected volume, or its card), whose card is marked and whose handles show */
 let hoverStone: StoneRef | null = null, focusStone: StoneRef | null = null;
 const HOVER = new THREE.MeshStandardMaterial({ color: 0xffb35c, roughness: 0.8, emissive: 0x7a3a00, emissiveIntensity: 0.35 });
 /** Light the hovered piece's mesh and put any other back. */
@@ -190,6 +194,7 @@ function outline(pts: Pt[], h: number, closed: boolean) {
 /** What each handle is and does, with the colour it is drawn in. */
 function handleSays(h: Handle): { colour: string; name: string; does: string } {
   const v = one(), stone = v ? stoneOf(v, doc) : null;
+  if (h.type === 'feat') return { colour: '#b36bff', name: h.name, does: h.does };
   if (h.type === 'v') return { colour: '#ff8a3d', name: 'Corner', does: 'Drag to move this corner. Click it, then Delete removes it.' };
   if (h.type === 'm') return { colour: '#ffd9b8', name: 'New corner', does: 'Drag to add a corner in the middle of this wall.' };
   if (h.type === 'f') return { colour: '#3fbf8f', name: 'Wall', does: 'Drag to push the whole wall in or out.' };
@@ -220,6 +225,74 @@ sideBtn.id = 'side-fold'; sideBtn.className = 'btn';
 sideBtn.onclick = () => toggleSide();
 document.body.append(sideBtn);
 toggleSide(localStorage.getItem('building.side') === 'shut');
+/**
+ * A handle on the selected feature: where it sits, what its label says, the way it is dragged (up, or along a level
+ * direction) and what a drag of d metres does to the feature.
+ */
+type Grip = { pos: THREE.Vector3; name: string; does: string; axis: 'up' | THREE.Vector3; apply: (d: number) => void; size?: number };
+const step5 = (n: number) => Math.round(n * 20) / 20;
+/**
+ * The handles of one feature of a volume, by its key ('o:<id>' windows or doors, 'd:<id>' dormers, 'k:columns'), placed
+ * on the one of them nearest the middle of the view, on a wall that faces the camera; null for a feature that has none
+ * of this kind.
+ */
+function featureGrips(v: Volume, key: string): Grip[] | null {
+  const w = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), id = key.slice(2);
+  const wallOf = (i: number) => {
+    const a = w[i], b = w[(i + 1) % w.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n: Pt = [d[1], -d[0]];
+    // a point t metres along the wall at height z, standing off metres out of it
+    return { len, dir: new THREE.Vector3(d[0], 0, d[1]), into: new THREE.Vector3(-n[0], 0, -n[1]), on: (t: number, z: number, off = 0.25) => at([(a[0] + d[0] * t + n[0] * off) / doc.cell, (a[1] + d[1] * t + n[1] * off) / doc.cell], z) };
+  };
+  // how far from the middle of the view a point is drawn (and well out of the running when it is off it)
+  const off = (p: THREE.Vector3) => { const q = p.clone().project(cam), r = Math.hypot(q.x, q.y); return r + (Math.abs(q.x) > 0.95 || Math.abs(q.y) > 0.9 ? 10 : 0); };
+  const nearest = (walls: number[] | undefined, fits: (i: number) => boolean = () => true) => {
+    let best = -1, bd = Infinity;
+    w.forEach((_, i) => { if ((walls && !walls.includes(i)) || !fits(i)) return; const W = wallOf(i), dd = W.on(W.len / 2, v.base).distanceTo(cam.position); if (dd < bd) { bd = dd; best = i; } });
+    return best;
+  };
+  if (key[0] === 'o') {
+    const o = v.openings?.find((x) => x.id === id);
+    if (!o || v.colonnade) return null;
+    const found: { W: ReturnType<typeof wallOf>; x0: number; x1: number; z0: number; z1: number; far: number }[] = [];
+    placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls).forEach((list, i) => {
+      if (i >= w.length) return;
+      const W = wallOf(i);
+      for (const pl of list) if (pl.o === o) { const x0 = pl.shape[0][0], x1 = pl.shape[1][0], z0 = pl.shape[0][1], z1 = Math.max(...pl.shape.map((p) => p[1])), mid = W.on((x0 + x1) / 2, (z0 + z1) / 2); found.push({ W, x0, x1, z0, z1, far: off(mid) + (W.into.dot(cam.position.clone().sub(mid)) > 0 ? 100 : 0) }); }
+    });
+    const f = found.sort((p, q) => p.far - q.far)[0];
+    if (!f) return null;
+    const { W, x0, x1, z0, z1 } = f, tc = (x0 + x1) / 2, zm = (z0 + z1) / 2, was = { sill: o.sill, height: o.height, width: o.width, shift: o.shift ?? 0 }, what = o.kind === 'door' ? 'doors' : 'windows';
+    return [
+      { pos: W.on(tc, z0), name: 'Sill', does: `Drag up or down to move these ${what} up or down the wall.`, axis: 'up', apply: (d) => { o.sill = Math.max(0, step5(was.sill + d)); } },
+      { pos: W.on(tc, z1), name: 'Height', does: `Drag up or down to make these ${what} taller or shorter.`, axis: 'up', apply: (d) => { o.height = Math.max(0.3, step5(was.height + d)); } },
+      { pos: W.on(x1, zm), name: 'Width', does: `Drag along the wall to make these ${what} wider or narrower.`, axis: W.dir, apply: (d) => { o.width = Math.max(0.3, step5(was.width + 2 * d)); } },
+      { pos: W.on(tc, zm), name: 'Place along the wall', does: 'Drag along the wall to slide the whole row.', axis: W.dir, size: 0.5, apply: (d) => { o.shift = step5(was.shift + d); } },
+    ];
+  }
+  if (key[0] === 'd') {
+    const dm = v.roof.dormers?.find((x) => x.id === id), kinds = edgeKinds(v.poly, v.roof, leans(v, doc.volumes)), i = dm ? nearest(dm.walls, (k) => kinds[k] === 'eave') : -1;
+    if (!dm || i < 0) return null;
+    const W = wallOf(i), n = Math.max(1, Math.round(dm.count)), tan = Math.tan((Math.max(1, Math.min(80, v.roof.pitch)) * Math.PI) / 180), z0 = v.top + roofLift(v, doc) + tan * dm.back;
+    const t = Array.from({ length: n }, (_, k) => (W.len * (k + 0.5)) / n).sort((p, q) => off(W.on(p, z0, -dm.back)) - off(W.on(q, z0, -dm.back)))[0];
+    const was = { height: dm.height, width: dm.width, back: dm.back };
+    return [
+      { pos: W.on(t, z0 + dm.height, 0.2 - dm.back), name: 'Side walls', does: 'Drag up or down to set how tall these dormers stand.', axis: 'up', apply: (d) => { dm.height = Math.max(0.2, step5(was.height + d)); } },
+      { pos: W.on(t + dm.width / 2, z0 + dm.height / 2, 0.2 - dm.back), name: 'Width', does: 'Drag along the wall to make these dormers wider or narrower.', axis: W.dir, apply: (d) => { dm.width = Math.max(0.3, step5(was.width + 2 * d)); } },
+      { pos: W.on(t, z0, 0.35 - dm.back), name: 'Set back', does: 'Drag toward the ridge or the eave to set how far in from the wall these dormers stand.', axis: W.into, size: 0.5, apply: (d) => { dm.back = Math.max(0, step5(was.back + d)); } },
+    ];
+  }
+  if (key[0] === 'k') {
+    const c = v.colonnade, i = c ? nearest(c.walls) : -1;
+    if (!c || i < 0) return null;
+    const W = wallOf(i), was = { beam: c.beam, width: c.width, spacing: c.spacing };
+    return [
+      { pos: W.on(W.len / 2, v.top - c.beam), name: 'Beam', does: 'Drag up or down to set how deep the beam over the columns is.', axis: 'up', apply: (d) => { c.beam = Math.max(0.1, step5(was.beam - d)); } },
+      { pos: W.on(W.len * 0.3, (v.base + v.top - c.beam) / 2), name: 'Column width', does: 'Drag along the wall to make the columns thicker or thinner.', axis: W.dir, apply: (d) => { c.width = Math.max(0.2, step5(was.width + 2 * d)); } },
+      { pos: W.on(W.len * 0.7, v.base + 0.4), name: 'Spacing', does: 'Drag along the wall to set how far apart the columns stand.', axis: W.dir, size: 0.5, apply: (d) => { c.spacing = Math.max(0, step5(was.spacing + d)); } },
+    ];
+  }
+  return null;
+}
 function rebuildOverlay() {
   for (const o of overlay.children) if (!o.userData.h) (o as THREE.Line).geometry.dispose();   // the handles share their shapes
   overlay.clear();
@@ -231,15 +304,18 @@ function rebuildOverlay() {
       overlay.add(m);
       return m;
     };
-    v.poly.forEach((p, i) => {
+    // a selected feature shows its own handles, and the volume's make way for them
+    const focusKey = focusStone?.vol === v.id ? focusStone.key : null, grips = focusKey ? featureGrips(v, focusKey) : null, own = !grips && !(focusKey && (focusKey[0] === 'c' || focusKey[0] === 'p'));
+    for (const g of grips ?? []) add(g.pos, HMAT.stone, { type: 'feat', name: g.name, does: g.does }, g.size ?? 0.65).userData.grip = g;
+    if (own) v.poly.forEach((p, i) => {
       add(at(p, v.top), selVertex === i ? HMAT.vsel : HMAT.v, { type: 'v', i }, 1);
       const n = v.poly[(i + 1) % v.poly.length], mid: Pt = [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2];
       add(at(mid, v.top), HMAT.m, { type: 'm', i }, 0.6);
       // the wall's own handle, in the middle of its face and turned square to it
       add(at(mid, (v.base + v.top) / 2), HMAT.f, { type: 'f', i }, 0.8).rotation.y = -Math.atan2(n[1] - p[1], n[0] - p[0]);
     });
-    add(at(centroid(v.poly), v.top).add(new THREE.Vector3(0, 0.01, 0)), HMAT.top, { type: 'top' }, 1.25);
-    // stonework: a purple block per course (and one on its second row, for the gap) and per pier set, on the wall nearest the camera
+    if (own) add(at(centroid(v.poly), v.top).add(new THREE.Vector3(0, 0.01, 0)), HMAT.top, { type: 'top' }, 1.25);
+    // the selected course's purple block (and one on its second row, for the gap) or pier set's, on the wall nearest the camera
     const w = wound(v.poly), stone = stoneOf(v, doc);
     const wallFor = (x: { walls?: number[] }) => {
       let best = -1, bd = Infinity;
@@ -253,10 +329,10 @@ function rebuildOverlay() {
     const onWallAt = (i: number, t: number, z: number) => { const p = w[i], n = w[(i + 1) % w.length], l = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1, o = 0.4 / doc.cell; return at([p[0] + (n[0] - p[0]) * t + ((n[1] - p[1]) / l) * o, p[1] + (n[1] - p[1]) * t - ((n[0] - p[0]) / l) * o], z); };
     for (const c of stone.courses ?? []) {
       const i = wallFor(c), rows = courseRows(c, v, doc), h = profileHeight(profileOf(doc, c.profile)) * c.scale;
-      if (c.hidden || i < 0) continue;
+      if (c.hidden || i < 0 || focusKey !== `c:${c.id}`) continue;
       rows.slice(0, 2).forEach((z, row) => add(onWallAt(i, 0.3, z + h / 2), HMAT.stone, { type: 'course', id: c.id, row }, row ? 0.45 : 0.65));
     }
-    for (const p of stone.piers ?? []) { const i = wallFor(p); if (!p.hidden && i >= 0) add(onWallAt(i, 0.7, pierTop(p, v)), HMAT.stone, { type: 'pier', id: p.id }, 0.65); }
+    for (const p of stone.piers ?? []) { const i = wallFor(p); if (!p.hidden && i >= 0 && focusKey === `p:${p.id}`) add(onWallAt(i, 0.7, pierTop(p, v)), HMAT.stone, { type: 'pier', id: p.id }, 0.65); }
     if (hotWall != null && w[hotWall]) {
       const a = w[hotWall], b = w[(hotWall + 1) % w.length];
       const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([at(a, v.base), at(b, v.base), at(b, v.top), at(a, v.top), at(a, v.base), at(b, v.top)]), EDGE.centre);
@@ -478,6 +554,7 @@ type Drawing = { kind: 'box'; a: Pt; b: Pt } | { kind: 'poly'; pts: Pt[]; hover:
 let drawing: Drawing | null = null;
 type Drag = { kind: 'move'; from: THREE.Vector3; orig: Map<string, Pt[]>; y: number } | { kind: 'vertex'; i: number } | { kind: 'top'; plane: THREE.Plane }
   | { kind: 'stone'; plane: THREE.Plane; h: Extract<Handle, { type: 'course' | 'pier' }> }
+  | { kind: 'feat'; plane: THREE.Plane; from: THREE.Vector3; axis: 'up' | THREE.Vector3; apply: (d: number) => void }
   | { kind: 'face'; i: number; from: THREE.Vector3; orig: Pt[]; out: Pt; y: number } | null;
 let drag: Drag = null, lastGround: THREE.Vector3 | null = null;
 
@@ -515,7 +592,12 @@ cv.addEventListener('pointerdown', (ev) => {
   if (v && hit) {
     const h = hit.object.userData.h as Handle;
     controls.enabled = false; cv.setPointerCapture(ev.pointerId);
-    if (h.type === 'course' || h.type === 'pier') {
+    if (h.type === 'feat') {
+      // dragged up an upright plane facing the camera, or along its direction on a level one, both through the handle
+      const g = hit.object.userData.grip as Grip, n = g.axis === 'up' ? cam.position.clone().sub(hit.object.position).setY(0).normalize() : new THREE.Vector3(0, 1, 0);
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, hit.object.position);
+      drag = { kind: 'feat', plane, from: ray.ray.intersectPlane(plane, new THREE.Vector3()) ?? hit.object.position.clone(), axis: g.axis, apply: g.apply };
+    } else if (h.type === 'course' || h.type === 'pier') {
       const n = cam.position.clone().sub(hit.object.position).setY(0).normalize();
       drag = { kind: 'stone', plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, hit.object.position), h };
     } else if (h.type === 'f') {
@@ -542,6 +624,8 @@ cv.addEventListener('pointerdown', (ev) => {
     const id = o?.userData.vol as string | undefined;
     if (!id) return;
     selVertex = null;
+    // a feature is selected by a click on it once its volume is the one selected: the first click picks the volume
+    const held = sel.length === 1 && sel[0] === id;
     // Shift adds a volume to the selection or takes it out; a plain click on one of several keeps them, to drag them together
     // a click on a grouped volume means its whole group; Alt reaches the one volume, to edit it
     const ids = ev.altKey ? [id] : withGroup(id);
@@ -551,9 +635,9 @@ cv.addEventListener('pointerdown', (ev) => {
       controls.enabled = false; cv.setPointerCapture(ev.pointerId);
       drag = { kind: 'move', from: body.point.clone(), orig: new Map(picked().map((p) => [p.id, p.poly.map((c): Pt => [c[0], c[1]])])), y: body.point.y };
     }
-    // a click on a piece of stonework of the one selected volume brings its card into view
+    // a click on a feature of the one selected volume selects it: its handles show and its card comes into view
     const key = body.object.userData.stone as string | undefined;
-    focusStone = key && sel.length === 1 && sel[0] === id ? { vol: id, key } : null;
+    focusStone = key && held && sel.length === 1 && sel[0] === id ? { vol: id, key } : null;
     rebuildOverlay(); renderUI();
     if (focusStone) stoneCard(focusStone)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     return;
@@ -589,7 +673,7 @@ cv.addEventListener('pointermove', (ev) => {
     cv.style.cursor = key ? 'pointer' : '';
     return;
   }
-  aligning = drag.kind !== 'top' && drag.kind !== 'stone';
+  aligning = drag.kind !== 'top' && drag.kind !== 'stone' && drag.kind !== 'feat';
   if (drag.kind === 'move') {
     const p = onLevel(ev, drag.y); if (!p) return;
     const dx = snap((p.x - drag.from.x) / U()), dy = snap((p.z - drag.from.z) / U());
@@ -607,6 +691,10 @@ cv.addEventListener('pointermove', (ev) => {
   } else if (drag.kind === 'vertex') {
     const p = onLevel(ev, v.top * M); if (!p) return;
     v.poly[drag.i] = cellAt(p);
+  } else if (drag.kind === 'feat') {
+    aim(ev);
+    const p = ray.ray.intersectPlane(drag.plane, new THREE.Vector3()); if (!p) return;
+    drag.apply(drag.axis === 'up' ? (p.y - drag.from.y) / M : p.sub(drag.from).dot(drag.axis) / M);
   } else if (drag.kind === 'stone') {
     // the pointer's height on an upright plane through the handle, in 5 cm steps
     aim(ev);
@@ -707,7 +795,7 @@ addEventListener('keydown', (e) => {
   switch (k) {
     case 'v': setTool('select'); break; case 'b': setTool('box'); break; case 'p': setTool('poly'); break;
     case 'enter': finishPoly(); break;
-    case 'escape': if (drawing) { drawing = null; rebuildOverlay(); } else if ($('keys').style.display === 'block') $('keys').style.display = 'none'; else { sel = []; selVertex = null; rebuildOverlay(); renderUI(); } break;
+    case 'escape': if (drawing) { drawing = null; rebuildOverlay(); } else if ($('keys').style.display === 'block') $('keys').style.display = 'none'; else if (focusStone) { focusStone = null; rebuildOverlay(); renderUI(); } else { sel = []; selVertex = null; rebuildOverlay(); renderUI(); } break;
     case 'delete': case 'backspace': remove(); break;
     case 'y': clay = !clay; rebuild(); renderTop(); break;
     case 'o': ao = !ao; renderTop(); break;
@@ -780,7 +868,7 @@ function renderTools() {
 function renderHelp() {
   $('help').textContent = tool === 'box' ? 'Drag a rectangle on the floor. It snaps to half cells.'
     : tool === 'poly' ? 'Click each corner; click the first corner again or press Enter to close. Esc cancels. Keep it convex (no inward bends).'
-    : sel.length ? 'Drag it to move it · its dots and blocks reshape it (green: a wall, orange: a corner, blue: the height, purple: stonework) · click a piece of stonework to open its card · ? for keys'
+    : sel.length ? 'Drag it to move it · its dots and blocks reshape it (green: a wall, orange: a corner, blue: the height) · click a feature on it (a course, windows, dormers, columns) for its own purple handles, Esc to go back · ? for keys'
       : 'Click a volume to select it (Shift+click for several) · right-drag orbits · ? for keys';
 }
 /** One labelled field: the label above, the control below, an optional unit inside the box's right end. */
@@ -1520,6 +1608,7 @@ $('keys').innerHTML = `<h3 style="margin:0 0 8px">Building keys <span class="met
   <tr><td>V B P</td><td>Select, box, outline</td></tr>
   <tr><td>N</td><td>Fold the right panel away, or bring it back</td></tr>
   <tr><td>Hover a handle</td><td>A label says what it is and what dragging it does</td></tr>
+  <tr><td>Click a feature of the selected volume, or its card</td><td>Its own handles show in place of the volume's (a course, piers, windows, dormers, columns); Esc or a click on a wall brings the volume's back</td></tr>
   <tr><td>X</td><td>Textures on or off: painted stone, slate and timber with their relief</td></tr>
   <tr><td>U</td><td>Evening sun or plain daylight (coloured view)</td></tr>
   <tr><td>Drag (Select)</td><td>A volume: move · green block: a whole wall, in or out · orange dot: a corner · pale dot: a new corner · blue dot: the height · purple block: a course up or down (its smaller block: the gap between rows), or where piers stop</td></tr>
@@ -1583,4 +1672,15 @@ loop();
 void surfacesReady().then(() => setTimeout(() => { (window as unknown as { __ready: boolean }).__ready = true; }, 600));
 
 cv.addEventListener('pointerdown', () => handleTip(null));
+// a press on a feature's card selects the feature, so its handles show in the view
+$('inspect').addEventListener('pointerdown', (ev) => {
+  const v = one(), card = (ev.target as HTMLElement).closest<HTMLElement>('.stone, .colsec'), k = card ? (['c', 'p', 'd', 'o', 'k'] as const).find((x) => card.dataset[x] != null) : undefined;
+  if (!v || !card || !k) return;
+  const key = `${k}:${card.dataset[k]}`;
+  if (focusStone?.vol === v.id && focusStone.key === key) return;
+  focusStone = { vol: v.id, key };
+  $('inspect').querySelectorAll('.focus').forEach((e) => e.classList.remove('focus'));
+  card.classList.add('focus');
+  rebuildOverlay();
+}, true);
 cv.addEventListener('pointerleave', () => handleTip(null));

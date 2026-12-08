@@ -970,7 +970,7 @@ function drawInspect() {
         <div class="fields">${fld('On each wall', `<input type="number" data-df="count" value="${d.count}" step="1" min="1">`, '', 'How many, evenly along each wall')}${fld('Width', `<input type="number" data-df="width" value="${d.width}" step="0.1">`, 'm', 'Across its front')}
           ${fld('Side walls', `<input type="number" data-df="height" value="${d.height}" step="0.1">`, 'm', 'How tall its front stands above the slope, to its own eaves')}${fld('Set back', `<input type="number" data-df="back" value="${d.back}" step="0.1" min="0">`, 'm', 'How far in from the wall its front stands; 0 puts it flush with the wall')}
           ${fld('Pitch', `<input type="number" data-df="pitch" value="${d.pitch}" step="1">`, '°', 'Of its own little roof')}</div>
-        <label class="chk" title="A glazed window under a low arch in each front"><input type="checkbox" data-dw ${d.window === false ? '' : 'checked'}> Window</label>
+        <label class="chk" title="A glazed window under a round head with a keystone in each front"><input type="checkbox" data-dw ${d.window === false ? '' : 'checked'}> Window</label>
         ${wallChips(d, v)}</div>`).join('')}
       <div class="row"><button class="btn" id="v-dormer" title="A row of gable dormers on the roof's slopes">Add dormers</button>${pasteBtn(['dormers'])}</div>`}
       <div class="row"><button class="btn" id="v-rcopy" title="Copy this roof: its kind, pitch, overhangs, capping, finials and dormers">Copy roof</button>${pasteBtn(['roof'])}</div>

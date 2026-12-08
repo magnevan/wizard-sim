@@ -44,7 +44,7 @@ export type Roof = {
 /**
  * A set of gable dormers: `count` of them evenly along each eave wall named in `walls` (all eave walls when absent),
  * each `width` wide with side walls `height` tall, its front standing `back` metres in from the wall line, under its
- * own little roof at `pitch` degrees. Its front holds a glazed window under a low arch unless `window` is false.
+ * own little roof at `pitch` degrees. Its front holds a glazed window under a round head with a keystone, rising into its gable, unless `window` is false.
  */
 export type Dormers = { id: string; name: string; walls?: number[]; count: number; width: number; height: number; back: number; pitch: number; window?: boolean; hidden?: boolean };
 /**

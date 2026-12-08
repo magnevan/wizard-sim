@@ -111,6 +111,10 @@ try {
   // stonework's own controls: its block in the view, rows, walls, hiding
   // from the left, so the wall nearest the camera (where the blocks sit) is clear of the side panel
   await B('b.lookFrom(-60, 30)'); await page.click('#lists [data-id="v2"]'); await settle();
+  ok((await B('b.handles()')).every((h) => ['v', 'm', 'f', 'top'].includes(h.h.type)), 'a selected volume shows its own handles and none of its features\'');
+  // a press on the course's card selects the course: its block shows, and the volume's handles make way
+  await page.$eval('.stone[data-c]', (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await settle();
+  ok((await B('b.handles()')).every((h) => h.h.type === 'course') && (await B('b.state().focus'))?.key === 'c:c1', 'a press on a course\'s card selects it: only its own handles show');
   const purple = (await B('b.handles()')).find((h) => h.h.type === 'course');
   await drag(purple.s, [purple.s[0], purple.s[1] - 60]);
   // beside the block the pointer is on the course itself: it lights up, and a click marks its card
@@ -187,6 +191,11 @@ try {
   ok((await volume('v2')).openings?.[0]?.kind === 'window', 'Add windows puts a set of windows on the volume');
   await page.select('.opening [data-of="head"]', 'round'); await settle();
   ok((await volume('v2')).openings[0].head === 'round', 'and its Head picks the arch');
+  // the windows' own handles: selected by their card, their Height handle dragged up makes them taller
+  await page.$eval('.stone.opening', (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await settle();
+  const grips = (await B('b.handles()')).filter((h) => h.h.type === 'feat'), tall = grips.find((h) => h.h.name === 'Height'), tall0 = (await volume('v2')).openings[0].height;
+  if (tall) await drag(tall.s, [tall.s[0], tall.s[1] - 40]);
+  ok(grips.length === 4 && (await volume('v2')).openings[0].height > tall0, `a selected window set shows its own four handles, and dragging Height up makes it taller (${tall0} -> ${(await volume('v2')).openings?.[0]?.height} m)`);
   await page.click('.opening [data-act="del"]'); await settle();
   ok(!(await volume('v2')).openings?.length, 'and its ✕ removes it');
   await page.click('#v-col'); await settle();

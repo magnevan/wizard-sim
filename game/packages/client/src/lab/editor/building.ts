@@ -97,6 +97,9 @@ const TEX = { ...TEX0, named: paints(TEX0) };
 // the painted ornament with its relief (a normal map from a painted height) and without, to compare (the Ornament button in the top bar)
 const TRIALS: { label: string; tip: string; mats: typeof TEX }[] = [{ label: 'relief', tip: 'lit by a normal map made from a painted height, so the light models it', mats: TEX }, { label: 'flat', tip: 'the painting alone', mats: { ...TEX, plaque: plaque('plaque-book', true), art: emblems(true), capital: picture('capital-band', { wrap: 'band', flat: true }) } }];
 let trial = q.get('ornament') === 'flat' ? 1 : 0;
+// the stonework as it was, its blocks painted into the texture, to compare with the drawn joints (the Stone button in the top bar)
+const PAINTED = { wall: surface('sandstone', { color: 0xfff2e2 }), trim: surface('sandstone-trim', { color: 0xf8ecd8, mottle: 0.8 }) };
+let paintedStone = q.get('stone') === 'painted';
 const TEXCLAY = { ...CLAY, wall: wallStone({ paint: false, color: 0xb4aea5 }), trim: trimStone({ paint: false, color: 0xb4aea5 }), roof: surface('slate', { paint: false, color: 0xb4aea5 }) };
 const vol = (id: string | null) => doc.volumes.find((v) => v.id === id);
 const picked = () => doc.volumes.filter((v) => sel.includes(v.id));
@@ -163,7 +166,7 @@ function applyLight() {
 function rebuild() {
   applyLight();
   disposeGroup(built); built.clear();
-  const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? TRIALS[trial].mats : set;
+  const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? (paintedStone ? { ...TRIALS[trial].mats, ...PAINTED } : TRIALS[trial].mats) : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
   fitShadow();
   applyHover(); rebuildOverlay();
@@ -743,6 +746,7 @@ function renderTop() {
     ${tog('b-clay', clay, 'clay', 'Clay', 'One plain grey for everything: judge the shape, not the colour (Y)')}
     ${tog('b-tex', textured, 'course', 'Texture', 'Painted stone, slate and timber with their relief; in clay, the relief alone (X)')}
     <button id="b-trial" class="${trial ? 'on' : ''}" title="The painted ornament (the book emblem, the plaques, the capitals), now: ${TRIALS[trial].tip}. Click to switch">Ornament: ${TRIALS[trial].label}</button>
+    <button id="b-stone" class="${paintedStone ? 'on' : ''}" title="The stonework's joints: drawn by the shader in regular courses over a jointless stone, or painted into the texture as they were. Click to switch">Stone: ${paintedStone ? 'painted' : 'drawn'}</button>
     ${tog('b-light', evening, 'shade', 'Evening', 'The low evening sun the concept pictures are painted in; off for plain daylight. Clay is always in daylight (U)')}
     ${tog('b-ao', ao, 'shade', 'Shade', 'Shade in corners and under overhangs (O)')}
     ${tog('b-grid', gridOn, 'grid', 'Grid', `The grid: one cell is ${doc.cell} m (L)`)}
@@ -758,6 +762,7 @@ function renderTop() {
   };
   $('b-clay').onclick = () => { clay = !clay; rebuild(); renderTop(); };
   $('b-tex').onclick = toggleTexture;
+  $('b-stone').onclick = () => { paintedStone = !paintedStone; if (!textured || clay) toast('Turn Texture on (and Clay off) to see the stone'); rebuild(); renderTop(); };
   $('b-trial').onclick = (e) => { trial = (trial + (e.shiftKey ? TRIALS.length - 1 : 1)) % TRIALS.length; if (!textured || clay) toast('Turn Texture on (and Clay off) to see the ornament'); rebuild(); renderTop(); };
   $('b-light').onclick = toggleLight;
   $('b-ao').onclick = () => { ao = !ao; renderTop(); };

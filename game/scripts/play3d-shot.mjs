@@ -40,6 +40,11 @@ const SHOTS = [
   { name: 'infirmary-20', q: 'shot=infirmary&cam=20' },
   { name: 'infirmary-12', q: 'shot=infirmary&cam=12' },
   { name: 'infirmary-feet', q: 'shot=infirmary&cam=5' },
+  // the infirmary at other hours (lab/mood.ts; --only infirmary-dusk,infirmary-night,infirmary-night-wide,infirmary-night-fire)
+  { name: 'infirmary-dusk', q: 'shot=infirmary&cam=20&mood=dusk' },
+  { name: 'infirmary-night', q: 'shot=infirmary&cam=20&mood=night' },
+  { name: 'infirmary-night-wide', q: 'shot=infirmary&cam=34&mood=night' },
+  { name: 'infirmary-night-fire', q: 'shot=infirmary-fire&cam=26&mood=night&runes=1&local=0' },
   // the infirmary's fix (--only well-choked,well-free,well-lit): the vines and the glyph lines before, with the well freed, all relit
   { name: 'well-choked', q: 'shot=infirmary-well&cam=20' },
   { name: 'well-free', q: 'shot=infirmary-well&cam=20&at=free' },

@@ -11,6 +11,7 @@
  */
 import * as THREE from 'three';
 import { WEATHER } from './weather';
+import { moodLit } from './mood';
 
 /** Seconds, advanced by the page each frame: the wind. */
 export const FOLIAGE_TIME = { value: 0 };
@@ -270,7 +271,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D fMap; uniform sampler2D fPal; uniform float fDebug; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw;`)
+        uniform sampler2D fMap; uniform sampler2D fPal; uniform float fDebug; uniform vec3 mdPlant; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw;`)
       .replace('#include <map_fragment>', `vec4 fTex = texture2D(fMap, vFuv);
         diffuseColor.a = clamp((fTex.a - 0.42) / max(fwidth(fTex.a), 0.0001) + 0.5, 0.0, 1.0);
         if (diffuseColor.a < 0.02) discard;`)
@@ -297,12 +298,25 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         fCol *= mix(vec3(0.86, 0.93, 1.1), vec3(1.1, 1.02, 0.88), fLit);   // cool shade, warm sun
         fCol = mix(fCol, vec3(1.0, 0.72, 0.12) * (0.55 + 0.6 * fLit), fEye);
         fCol = mix(fCol, vec3(0.56, 0.42, 0.22) * (0.5 + 0.5 * fTex.r + 0.3 * fLit), vFw * 0.85);   // an overgrowth's cut leaves wither
-        outgoingLight = fCol;
+        // the painted colour is day's; the mood's sun and sky dim and tint it, and local light (the baked lamps, the spells'
+        // and the carried point lights) adds to it, wrapped round the lobe so a bush lights as a soft mass
+        vec3 fLight = mdPlant;
+        #ifdef MOOD_LOCAL
+          fLight += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, vec3(0.0)) * 0.3183 * 0.7;
+        #endif
+        #if NUM_POINT_LIGHTS > 0
+          for (int fI = 0; fI < NUM_POINT_LIGHTS; fI++) {
+            IncidentLight fIn; getPointLightInfo(pointLights[fI], -vViewPosition, fIn);
+            fLight += fIn.color * (0.4 + 0.6 * clamp(dot(normal, fIn.direction), 0.0, 1.0)) * 0.3183 * 0.7;
+          }
+        #endif
+        outgoingLight = fCol * fLight;
         if (fDebug > 0.5) outgoingLight = vec3(fDebug > 1.5 ? vFa.y : fLit);
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-d' : 'foliage-cards-4');
+  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-e' : 'foliage-cards-5');
+  moodLit(m, true);
   return (cardMats[over ? 1 : 0] = m);
 }
 const barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 });

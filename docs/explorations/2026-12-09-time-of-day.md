@@ -1,6 +1,6 @@
 # Time of day outdoors, cheaply (2026-12-09)
 
-**Status:** answered by the user on 2026-12-09 ([design record](../decisions/design/2026-12-09-time-of-day-per-visit.md)); the answers and what they change are at the end, and replace recommendations 5 to 7. Nothing is built; the test shots came from a throwaway patch that isn't on any branch.
+**Status:** answered by the user on 2026-12-09 ([design record](../decisions/design/2026-12-09-time-of-day-per-visit.md)); the answers and what they change are at the end, and replace recommendations 5 to 7. The first build (night and dusk in the infirmary) followed the same day: [thread and checklist](../threads/time-of-day.md). The test shots below came from a throwaway patch.
 
 **Question.** How can outdoor places get good time-of-day lighting without costing frame time? The user's frame: "we don't necessarily need time and day to move super smoothly or maybe even pass while you're outside it could be more like a time that changes like transition between areas".
 

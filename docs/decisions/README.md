@@ -69,6 +69,7 @@ Nothing proposed.
 
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)
+- 2026-12-09 · [A scene's hour is a preset applied at load; at night the lamps are one baked map and day's shaders are untouched](code/2026-12-09-night-lighting.md)
 - 2026-12-07 · [A porch on columns is one volume with an option, and an open volume does not block what is behind it](code/2026-12-07-building-columns.md)
 - 2026-12-07 · [A window pane is an opaque shader that paints a room behind it and looks at it through the glass's waves](code/2026-12-07-building-glazing.md)
 - 2026-12-07 · [An opening that cannot stand is left out, and its card says so](code/2026-12-07-building-openings-left-out.md)

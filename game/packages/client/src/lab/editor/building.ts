@@ -13,6 +13,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
+import { contactShade } from '../building/contact';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
 import { emblems, gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, trimStone, wallStone, EMBLEMS, PAINTS } from '../building/surface';
@@ -172,6 +173,8 @@ function rebuild() {
   disposeGroup(built); built.clear();
   const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? (paintedStone ? { ...TRIALS[trial].mats, ...PAINTED } : TRIALS[trial].mats) : set;
   for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
+  const shade = aligning ? null : contactShade(doc);
+  if (shade) built.add(shade);
   fitShadow();
   applyHover(); rebuildOverlay();
 }

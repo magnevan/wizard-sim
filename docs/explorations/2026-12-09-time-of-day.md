@@ -1,6 +1,6 @@
 # Time of day outdoors, cheaply (2026-12-09)
 
-**Status:** exploration, for the user's answers. Nothing is built; the test shots came from a throwaway patch that isn't on any branch.
+**Status:** answered by the user on 2026-12-09 ([design record](../decisions/design/2026-12-09-time-of-day-per-visit.md)); the answers and what they change are at the end, and replace recommendations 5 to 7. Nothing is built; the test shots came from a throwaway patch that isn't on any branch.
 
 **Question.** How can outdoor places get good time-of-day lighting without costing frame time? The user's frame: "we don't necessarily need time and day to move super smoothly or maybe even pass while you're outside it could be more like a time that changes like transition between areas".
 
@@ -75,3 +75,22 @@ The lab's three presets, applied unchanged to the infirmary's lawn in the game (
 1. Authored hours per place, with changes only on story beats: is that the right frame, or do you want time to pass somewhere (a hub you return to, say)?
 2. How dark may night get? The proposal is "clearly night, everything still readable without a carried light".
 3. Which place should be the first to get an hour other than day?
+
+## The user's answers, and what they change (2026-12-09)
+
+- **The frame is right, and simpler still:** the hour is fixed for a visit. "One location may have different moods at different times you visit it, but we don't have to change the mood while you're in the location". So a scene holds several named moods and the campaign picks one on the way in. Option B (blends on story beats) is dropped for now.
+- **Night is quite dark:** "it should be hard to see things, especially around the corners. It might be a little brighter near your character... quite hard to see things unless it is near some sort of lamp or torch". This replaces recommendation 5.
+- **A carried light** (a torch) comes later; a little light near each wizard until then.
+- **Spells should light things at night,** "at least effects like arcane and fire".
+- **The infirmary first.**
+
+A dark night moves the work from the sun to the local lights, so recommendations 5 to 7 become:
+
+5. **Lamps and torches are baked, not faked and not live.** With the night this dark, a glow drawn on the ground isn't enough: lamp light has to fall on walls, plants and bodies, and stop at corners. Because the hour is fixed for the visit, every lamp's light, with the walls' shadows in it, can be drawn once into a light map for the scene and mood (a top-down texture, made at load or by `tools/kit/bake.py` like the floors' heights), and every lit material reads it with one texture sample, the way they already read the cloud shadows. Any number of lamps then costs the same as none. What it can't do: a body doesn't block lamp light, and a lamp can't be switched during play without a second map.
+6. **Live lights are for what moves:** the wizards' carried light and the spells. Spells already ask for real lights from the pool of eight, so fire and arcane will light the dark as soon as it is dark; they need tuning for night, and the plants fix must cover these lights as well as the sun. The carried light takes up to four of the eight in co-op, so the pool grows a little or the carried light is done as a cheaper term of its own in the shaders (a soft disc of light round each wizard, as the cloud shadows are added).
+7. **Dark round corners comes from reach, not from shadows, to start with.** Live lights here cast no shadows: a shadow-casting torch means drawing the scene six more times a frame for each one. A carried light with a short reach (about 5 u) leaves the far side of a building dark anyway, and the baked lamps do stop at walls. A spell's light will pass through a wall; whether that bothers anyone is for the first night scene to show.
+8. **The moon is nearly free, and night may be cheaper than day.** In a night this dark the moon's shadows hardly show, so its shadow map can be small or off (the Shadows setting measured about 2 to 4 ms between high and low). A fixed sun doesn't save anything by itself today, because the shadow map is redrawn every frame as the camera and the bodies move; it does allow the still casters' shadows to be kept between frames later.
+
+**The trade-off, plainly:** this night hides enemies, your partner and what a friendly spell is about to hit. That is the point of it, and it cuts against reading a fight at a glance. Proposed line: ground warnings, HUD marks and spell effects are never dimmed by the mood, and the first night scene is where it gets judged.
+
+**Proposed first build, the infirmary at night:** plants take the light (sun, lamps and spells); a dark night mood beside day, picked by `?mood=`; the lamp posts lit, from a baked light map; a small light round each wizard; then Fire and Arcane cast there to see how they light the place.

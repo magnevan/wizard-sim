@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as door-arched.png in the current directory. Reply with just the file name.
+
+The first attached image is a stylised, hand-painted library building. The second is a close-up of its entrance: under the porch stands a round-arched double door of warm brown wood with a glazed fanlight in the arch.
+
+Paint that pair of doors on its own, seen straight on, face-on, in exactly that painted style, as an upright portrait image 1.4 times as tall as it is wide. The doorway fills the whole image edge to edge: its foot along the bottom edge, its sides along the left and right edges, and its round arched top a full half circle as wide as the image touching the top edge. Two tall leaves of warm chestnut-brown oak meet in the middle, each with three raised and fielded panels and a moulded frame, a polished brass ring knocker on each leaf near the meeting line, and a narrow brass strip down the meeting line. Above the leaves, a wooden transom bar, and above it the half-round fanlight: dark glass with a warm amber glow behind it, divided by slender wooden glazing bars fanning out from the middle of the transom like the spokes of a wheel. The two corners outside the arch at the top are plain dark brown wood.
+
+Evenly lit in soft neutral daylight, flat and calm, rich wood grain, crisp carved edges.

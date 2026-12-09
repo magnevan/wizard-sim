@@ -11,10 +11,13 @@ import { foliageReady } from '../foliage';
 import { overgrowthIds, overgrowthLevel, setOvergrowth } from '../overgrowth';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadStones } from '../kit-stones';
-import { buildKit, disposeKit, floorMats, groundPlane, kitPiece, loadKitArt, setKitPieces, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
+import { buildKit, disposeKit, floorMats, groundPlane, kitPiece, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
 import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../../map-editor/ops';
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
+import { buildingGroup, buildingMats, footprint } from '../building/place';
+import { setLibrary } from '../building/trim';
+import type { Building } from '../building/model';
 import { Concepts } from './concepts';
 import { angleOf, roundFrom, roundHandles, roundPoints, roundThrough, type RoundShape } from './round';
 import { apexOf, arcPoints, edgeAt, fromSag, lineOf, runOn, sagFor, sagOf, type CurveShape, type EdgeLine, type Pt } from './curve';
@@ -65,7 +68,7 @@ const heightAt = (x: number, y: number) => terrace(glyphAt(x, y))?.h ?? 0;
 const at3 = (x: number, y: number, hm: number) => new THREE.Vector3(x * G(), yOf(hm), y * G());
 const inMap = (x: number, y: number) => !!sc && y >= 0 && y < sc.corners.length && x >= 0 && x < sc.corners[0].length;
 /** A finding's message with terrace glyphs ('P') replaced by their names. */
-const isProp = (o?: Obj) => o?.kind === 'vignette' || o?.kind === 'setpiece';
+const isProp = (o?: Obj) => o?.kind === 'vignette' || o?.kind === 'setpiece' || o?.kind === 'building';
 const named = (msg: string) => msg.replace(/ \('.'\)/g, '').replace(/'(.)'/g, (m, g: string) => terrace(g)?.name ?? m).replace(/''s/g, "'s");
 
 // ---- layers: corners, brush preview, selection, markers, highlights ----
@@ -242,10 +245,39 @@ function toggleFigure(on = !figureOn) {
   renderTop();
 }
 
+// ---- buildings: made in building mode, stood in a scene by name, and drawn here from their files as they change ----
+const BUILDINGS: Record<string, Building> = {}, BMATS = buildingMats();
+const OUT: Record<string, [number, number]> = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
+setPieceMaker('building', (it) => {
+  const doc = BUILDINGS[it.p.slice('building.'.length)];
+  if (doc?.volumes.length) return buildingGroup(doc, BMATS);
+  // a building whose file is gone: a plain block where it stood
+  const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8), BMATS.wall);
+  m.position.y = 4; g.add(m);
+  return g;
+});
+/** The scene's buildings as pieces to draw, after the compiled ones: the compiler knows nothing of them. */
+function buildingInsts(): Inst[] {
+  return (sc?.objects ?? []).filter((o) => o.kind === 'building' && Array.isArray(o.at)).map((o) => {
+    const [x, y] = o.at as [number, number], [dx, dy] = OUT[String(o.front ?? 'S')] ?? OUT.S;
+    return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id };
+  });
+}
+async function loadBuildings() {
+  const get = (p: string) => fetch(`/__map/${p}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const lib = await get('building-mouldings'); if (lib?.profiles) setLibrary(lib.profiles);
+  const list = (await get('buildings')) as { name: string }[] | null;
+  const names = (Array.isArray(list) ? list : []).map((b) => b.name).filter((n) => !n.startsWith('zz-'));
+  await Promise.all(names.map(async (n) => { const r = await get(`building?name=${n}`); if (r?.doc) BUILDINGS[n] = r.doc as Building; }));
+}
+function redrawBuildings() { if (sc?.objects.some((o) => o.kind === 'building')) { rebuildKit(); highlightSel(); } }
+hot.on('building:update', (d: { name: string; doc: Building }) => { BUILDINGS[d.name] = d.doc; redrawBuildings(); renderBrushbar(); });
+hot.on('building:mouldings', (d: { profiles: Parameters<typeof setLibrary>[0] }) => { setLibrary(d.profiles); redrawBuildings(); });
+
 // ---- the scene from the server ----
 function rebuildKit() {
   if (!comp) return;
-  if (comp.floors.length) shown = comp;     // a scene with nothing to draw keeps the last drawing; its errors show on top
+  if (comp.floors.length) shown = { ...comp, instances: [...comp.instances, ...buildingInsts()] };     // a scene with nothing to draw keeps the last drawing; its errors show on top
   if (!shown) return;
   if (kit) { world.remove(kit); disposeKit(kit); }
   if (ground) { world.remove(ground); ground.geometry.dispose(); }
@@ -847,6 +879,7 @@ cv.addEventListener('pointerdown', (ev) => {
   controls.enabled = false;
   const c = groundAt(ev);
   if (!c) return;
+  if (tool === 'prop' && propPiece.startsWith('building.')) { apply([{ op: 'add', kind: 'building', building: pieceName(propPiece), at: [Math.round(c[0] * 2) / 2, Math.round(c[1] * 2) / 2], front: propFront }], `place ${pieceName(propPiece)}`); return; }
   if (tool === 'prop') { apply([{ op: 'add', kind: propPiece.startsWith('setpiece.') ? 'setpiece' : 'vignette', piece: propPiece, at: [Math.round(c[0] * 2) / 2, Math.round(c[1] * 2) / 2], front: propFront }], `place ${pieceName(propPiece)}`); return; }
   if (tool === 'pin') { ev.preventDefault(); const h = pick(ev); if (h) openPinBox(ev, h); return; }
   drag = { kind: 'paint', start: c, last: c, corners: new Map(), px: [ev.clientX, ev.clientY], select: tool === 'rect' && (ev.ctrlKey || ev.metaKey) };
@@ -1190,11 +1223,13 @@ function renderTools() {
 
 /** What the Prop tool places: vignettes (small props) and set pieces (unique made pieces on a footprint), from kit.json. */
 let PIECES = ['vignette.lamp', 'vignette.bench-planter'];
-const pieceName = (p: string) => p.replace(/^(vignette|setpiece)\./, '');
+const pieceName = (p: string) => p.replace(/^(vignette|setpiece|building)\./, '');
 const pieceOptions = () => (['vignette', 'setpiece'] as const).map((c) => {
   const ps = PIECES.filter((p) => p.startsWith(`${c}.`));
   return ps.length ? `<optgroup label="${c === 'vignette' ? 'props' : 'set pieces'}">${ps.map((p) => `<option ${p === propPiece ? 'selected' : ''} value="${p}">${pieceName(p)}</option>`).join('')}</optgroup>` : '';
-}).join('');
+}).join('') + (Object.keys(BUILDINGS).length ? `<optgroup label="buildings">${Object.keys(BUILDINGS).sort().map((n) => `<option ${`building.${n}` === propPiece ? 'selected' : ''} value="building.${n}">${esc(n)}</option>`).join('')}</optgroup>` : '');
+/** A building's size on the ground, for the Prop tool's bar. */
+const buildingSize = (p: string) => { const d = p.startsWith('building.') ? BUILDINGS[pieceName(p)] : undefined; if (!d) return ''; const f = footprint(d); return ` <span class="meta">${(f.max[0] - f.min[0]).toFixed(1)} × ${(f.max[1] - f.min[1]).toFixed(1)} m</span>`; };
 function renderBrushbar() {
   const bar = $('brushbar'), t = terrace(brushG);
   bar.style.display = tool === 'select' || tool === 'pin' ? 'none' : 'flex';
@@ -1203,7 +1238,7 @@ function renderBrushbar() {
   if (tool === 'line') bar.innerHTML = "Click a line's two ends: every edge near it snaps onto it";
   if (tool === 'round') bar.innerHTML = 'Click three points along an edge to fit a round through them, or drag from a centre for a whole circle';
   if (tool === 'curve') bar.innerHTML = 'Drag along a straight edge of a higher level for the ends; then move out for the bulge and click';
-  if (tool === 'prop') bar.innerHTML = `<select id="piece" class="btn">${pieceOptions()}</select>${kitPiece(propPiece)?.footprint ? ` <span class="meta">${kitPiece(propPiece)!.footprint!.join(' × ')} u, ${kitPiece(propPiece)!.height} m</span>` : ''} facing <span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === propFront ? 'on' : ''}">${f}</button>`).join('')}</span>`;
+  if (tool === 'prop') bar.innerHTML = `<select id="piece" class="btn">${pieceOptions()}</select>${kitPiece(propPiece)?.footprint ? ` <span class="meta">${kitPiece(propPiece)!.footprint!.join(' × ')} u, ${kitPiece(propPiece)!.height} m</span>` : ''}${buildingSize(propPiece)} facing <span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === propFront ? 'on' : ''}">${f}</button>`).join('')}</span>`;
   const m = document.getElementById('bs-'), p = document.getElementById('bs+');
   if (m) m.onclick = () => { brushN = Math.max(1, brushN - 1); renderBrushbar(); };
   if (p) p.onclick = () => { brushN = Math.min(12, brushN + 1); renderBrushbar(); };
@@ -1377,6 +1412,7 @@ function renderInspect() {
     if (!o) { el.innerHTML = '<h3>Object</h3><div class="meta">It was removed.</div>'; return; }
     const fields = Object.entries(o).filter(([k]) => !['id', 'kind', 'name'].includes(k)).map(([k, v]) => `<div class="row"><label>${esc(k)}</label><span>${esc(JSON.stringify(v))}</span></div>`).join('');
     el.innerHTML = `<h3>${esc(o.kind === 'flight' ? 'stair' : o.kind === 'vignette' ? 'prop' : o.kind === 'setpiece' ? 'set piece' : o.kind)} · ${esc(o.id)}</h3>
+      ${o.kind === 'building' ? `<div class="row"><a class="btn" href="?building=${esc(o.building)}" title="Open it in building mode. Every scene it stands in follows its changes">Edit this building</a>${BUILDINGS[String(o.building)] ? '' : '<span class="meta">Its file is missing</span>'}</div>` : ''}
       <div class="row"><label>Name</label><input id="o-name" value="${esc(o.name)}"></div>${fields}
       ${isProp(o) ? `<div class="row"><label>Facing</label><span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === o.front ? 'on' : ''}">${f}</button>`).join('')}</span></div>` : ''}
       ${o.kind === 'flight' ? '<div class="row"><label>Width</label><button class="btn" id="o-narrow">−1 cell</button><button class="btn" id="o-widen">+1 cell</button></div>' : ''}
@@ -1534,6 +1570,8 @@ loop();
 /** For scripted checks (scripts/editor-check.mjs): where a corner (x, y) at height h (m) is on screen, and the state. */
 (window as unknown as { __editor: unknown }).__editor = {
   screen: (x: number, y: number, h?: number) => { const v = at3(x, y, h ?? heightAt(x, y)).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
+  /** How many meshes are drawn for the pieces whose name starts with `p`. */
+  drawn: (p: string) => { let n = 0; for (const g of kit?.children ?? []) if (g.userData.inst != null && shown?.instances[g.userData.inst as number]?.p.startsWith(p)) g.traverse((o) => { if ((o as THREE.Mesh).isMesh) n++; }); return n; },
   state: () => ({ name, rev, tool, sel, brushG, errors: comp?.errors.length, warnings: comp?.warnings.length, pins: pins.length, region, clip: clip && { w: clip.w, h: clip.h, objects: clip.objects.length } }),
   /** Point the game camera at corner (x, y), showing about r corners either side. */
   look: (x: number, y: number, r: number) => gameView(x, y, r * 2 * G()),
@@ -1546,5 +1584,6 @@ await fetch('/__map/kit').then((r) => r.json()).then((k: { pieces: Record<string
   setKitPieces(k.pieces); STYLES = k.styles ?? {};
   PIECES = Object.keys(k.pieces).filter((p) => p.startsWith('vignette.') || p.startsWith('setpiece.'));
 }).catch(() => undefined);
+await loadBuildings();
 setTool('select');
 await open(name);

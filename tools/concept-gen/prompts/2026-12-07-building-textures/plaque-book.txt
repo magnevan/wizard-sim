@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as plaque-book.png in the current directory. Reply with just the file name.
+
+The first attached image is a stylised, hand-painted library building. The second is a close-up of the golden plaques set into its bay under the windows: each is a gilded panel with an open book in the middle and a laurel sprig on either side, in low relief.
+
+Paint one of those plaques on its own, seen straight on, face-on, in exactly that painted style, as a wide landscape image twice as wide as it is tall. The whole image is the plaque's gilded face, edge to edge: a field of warm burnished gold, finely hammered, a little deeper and browner in tone than the ornament on it. In the middle, in raised gilded relief, an open book with two softly swelling pages, a clear spine, a few engraved lines of text on each page and a thin cover showing round the pages. To the left and to the right of the book, a laurel sprig curving up and outward like a pair of brackets, each with a slender stem and a dozen plump pointed leaves in neat pairs. The book and the two sprigs sit centred and fill about three quarters of the width and two thirds of the height, with plain gold field all round them out to every edge.
+
+Polished, rich, shining gold: bright warm highlights on the upper left of every raised form, soft amber shade on the lower right, crisp edges, the craft of a goldsmith's repoussé panel. Even, soft light from the upper left across the whole plaque.

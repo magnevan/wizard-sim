@@ -15,7 +15,7 @@ Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `
 - `docs/explorations/`: dated brainstorms, playtests and review records (`YYYY-MM-DD-topic.md`). `docs/ideas/`: one file per mechanic idea from `_template.md`, with a status (`raw` → `developing` → `prototyping` → `adopted` / `parked` / `rejected`).
 - `docs/world/` (living setting pages; `elements.md` holds each element's essence), `docs/campaign/` (how segments get made; `canon.md` lists the story facts the user approved, so read it before writing story), `docs/reference/` (Magicka and other games; recalled facts marked *(unverified)*), `docs/archive/` (old records).
 - `tools/`: review pages and scripts; `tools/CLAUDE.md` is the index. **Feedback lives in artifact dbs**: read the review's artifact before working on it; keep individual ratings in the review record and promote accepted decisions to the owning topic.
-- `game/`: the real game, in 3D (Three.js) since the pixel game was retired on 2026-11-30. Its `README.md` and `CLAUDE.md` cover commands, checks and the determinism rules; rooms and keys are in `docs/current-state.md` and the Esc menu (`client/src/menu.ts`).
+- `game/`: the real game, in 3D (Three.js) since the pixel game was retired on 2026-11-30. Its `README.md` and `CLAUDE.md` cover commands, checks and the determinism rules; rooms and keys are in `docs/current-state.md` and the Esc menu (`game/packages/client/src/menu.ts`).
 - `prototypes/`: self-contained one-question prototypes (`prototypes/README.md`).
 
 ## Working here
@@ -39,5 +39,5 @@ Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `
 - Lead with the player experience: how it feels in the hands, and what a co-op partner sees or does. Implementation comes later.
 - Name the trade-off: every added axis of spell input costs finger complexity and readability.
 - Explore before prototyping; the user prefers the design question clear first.
-- Search sweeps, file hunts and mechanical checks go to subagents with `model: "sonnet"`; design writing and reviews keep the default model.
+- Subagents re-read context and report back, so they pay off only for wide work: a search sweep across many folders or a mechanical check over many files goes to one subagent with `model: "sonnet"`, briefed once, returning a short result. A lookup of a few files, or checking your own change, you do directly. Design writing and reviews keep the default model.
 - Stack (decided 2026-11-04, drawing moved to Three.js with the 3D port): our own deterministic TypeScript sim, rollback netcode (2-tick input delay) over WebRTC, Electron for Steam later.

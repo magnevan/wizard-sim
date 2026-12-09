@@ -2020,4 +2020,18 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Fire coat',
   },
+  {
+    id: 'shield-6',
+    group: 'Shield',
+    topic: 'Coated fields',
+    tab: 'Fire wall ideas',
+    el: 'neutral',
+    date: '2026-12-09',
+    title: 'Other ways a burning field could look (concepts)',
+    lead: 'Your note: the first concept looks good, but there’s no clear way it animates (the Gemini Omni test drew thick flames and cut the shield down). So six different materials for the Fire coat, each picked because its motion is obvious. Same frame, the barrier at full height.',
+    items: [
+      { id: 'pick', title: 'Six burning fields', text: '1 Heating element (your idea): a grid of hot wires like a toaster, white-hot at the foot to cherry red at the crest. Animates as heat pulses running along the wires, a hit flaring them white around the point, weakening cooling them to dull red, a pass leaving a hot spot. 2 Burner line: steady blue-rooted gas jets along the floor band, and the glass above rippling with heat haze, bending the goblins behind it (the physical bending you liked on the plain barrier). Animates as flickering jets and flowing refraction; a hit makes the jets roar up. 3 Furnace glass: the pane itself molten, lava-lamp blobs rising; strong, but it hides the goblins. 4 Ember crust: charcoal plates with glowing cracks; opaque, and reads as lava or Earth (the stone wall). 5 Ember updraft: a curtain of sparks streaming up the glass; easy particles, stays see-through, but less solid. 6 Brazier crown: flames along the crest and the foot over clear glass, close to what we have, built on the continuous crest fire. My picks: 1, or 2 with 6’s crown (jets at the foot, haze over the glass, a rolling fire on the crest).', img: ['shield-firewall-1.jpg'], choices: [['p1', '1 (my pick)'], ['p2', '2 (my pick)'], ['p2p6', '2 with 6’s crown'], ['p5', '5'], ['p6', '6'], ['p3', '3'], ['p4', '4']], ask: 'Which should I build?' },
+    ],
+    general: 'Anything else about the Fire wall ideas',
+  },
 ];

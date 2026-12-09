@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as emblem-book.png in the current directory. Reply with just the file name.
+
+The first attached image is a stylised, hand-painted library building. The second is a close-up of its entrance porch: in the triangle of the pediment sits a gilded emblem, an open book between two laurel branches.
+
+Paint that emblem on its own, seen straight on, face-on, in exactly that painted style, as a wide landscape image twice as wide as it is tall, on a flat, even, pure black background. In the middle an open book in thick raised gilded relief, with two softly swelling pages, a clear spine, engraved lines of text and a thin cover showing round the pages. Curving round it from below, a laurel branch on the left and one on the right, their stems crossing under the book and their tips rising to either side like a wreath left open at the top, each with plump pointed leaves in neat pairs. The emblem is centred and fills most of the image, with clear black background all round it and between the branches and the book.
+
+Polished, rich, shining gold: bright warm highlights on the upper left of every raised form, soft amber shade on the lower right, crisp clean outer edges against the black.

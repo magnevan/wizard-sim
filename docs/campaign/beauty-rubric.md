@@ -25,7 +25,7 @@ Don't tell the critic what changed since the last round, or what earlier rounds 
 | H6 | **Wrong camera** | Not the game's camera: as steep and as close as Magicka's (`docs/reference/magicka/steam-ss-726544c3.jpg`), looking down at roughly 50°, one building's wall filling much of the screen, a door about twice the wizard's height. Too shallow or too far out fails, however beautiful (the user, 2026-11-22) |
 | H3 | **Inconsistent scale** | Doors, steps or props that don't match the characters' size. Monumental doors and gates may be several times a character's height; ordinary doors and steps may not |
 | H4 | **Inconsistent light** | Highlights and cast shadows pointing different ways |
-| H5 | **Code-drawn art** | Procedural facades, stone, kerbs or patterns standing in for painted art (our rule, from the user) |
+| H5 | **Code-drawn art** | Procedural facades, stone, kerbs or patterns standing in for painted art (our rule, from the user). Buildings made with the building kit in the map editor are not capped by this ([record](../decisions/design/2026-12-06-procedural-buildings.md)); they are judged on their craft like any art |
 
 ## Refinements (the sources say "avoid excess")
 

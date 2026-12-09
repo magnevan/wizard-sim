@@ -24,6 +24,8 @@
     "clip:fx": "node scripts/fx-clip.mjs",
     "shot:earth3d": "node scripts/earth3d-shots.mjs",
     "editor:shot": "node scripts/editor-shot.mjs",
+    "building:shot": "node scripts/building-shot.mjs",
+    "building:check": "node scripts/building-check.mjs",
     "editor:check": "node scripts/editor-check.mjs",
     "fps:lab": "node scripts/lab-fps.mjs",
     "check:net": "npm run build && node scripts/net-e2e.mjs --gpu",

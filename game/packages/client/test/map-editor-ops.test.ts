@@ -66,6 +66,11 @@ describe('map editor ops', () => {
     expect(() => applyOps(base(), [{ op: 'add', kind: 'scatter', terrace: 'P', pieces: [] }])).toThrow(OpError);
     expect(applyOps(base(), [{ op: 'add', kind: 'dress', style: 'courtyard-formal' }]).scene.objects[1]).toMatchObject({ id: 'd1', seed: 1 });
     expect(() => applyOps(base(), [{ op: 'add', kind: 'dress' }])).toThrow(OpError);
+    // a building stands by name, facing south until turned, and moves like a prop
+    const b = applyOps(base(), [{ op: 'add', kind: 'building', building: 'library', at: [2, 1] }, { op: 'move', id: 'b1', by: [0.5, 0] }]);
+    expect(b.scene.objects.find((o) => o.id === 'b1')).toMatchObject({ building: 'library', name: 'library', front: 'S', at: [2.5, 1] });
+    expect(() => applyOps(base(), [{ op: 'add', kind: 'building', at: [2, 1] }])).toThrow(OpError);
+    expect(() => applyOps(base(), [{ op: 'add', kind: 'building', building: '../x', at: [2, 1] }])).toThrow(OpError);
   });
 
   it('writes the same file layout as tools/kit/scene.py', () => {

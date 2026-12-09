@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as sandstone-plain.png in the current directory. Reply with just the file name.
+
+The attached image is a hand-painted texture of pale, warm sandstone blocks. Paint the same stone in the same hand-painted style and the same colours as one continuous, unbroken face of sandstone: a single smooth sawn surface filling the whole square image from edge to edge.
+
+The surface carries the same soft, cloudy brushwork as the faces of the blocks in the attached image: broad gentle patches of cream, pale honey, warm buff and a little cool grey-pink, blending into one another, with faint fine grain and a few tiny pits and short hairline flecks. The tone is even across the whole image, as bright at the edges as in the middle, and the image tiles seamlessly: its left edge joins its right edge and its top edge joins its bottom edge. Flat, even light, straight on, so it reads as a clean square texture.

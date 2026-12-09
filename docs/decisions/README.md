@@ -38,6 +38,10 @@ Nothing proposed.
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### Maps and content
+
+- 2026-12-06 · [Buildings are built procedurally in the map editor, from volumes](design/2026-12-06-procedural-buildings.md)
+
 ### Visuals and deaths
 
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
@@ -60,6 +64,18 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)
+- 2026-12-07 · [A porch on columns is one volume with an option, and an open volume does not block what is behind it](code/2026-12-07-building-columns.md)
+- 2026-12-07 · [A window pane is an opaque shader that paints a room behind it and looks at it through the glass's waves](code/2026-12-07-building-glazing.md)
+- 2026-12-07 · [An opening that cannot stand is left out, and its card says so](code/2026-12-07-building-openings-left-out.md)
+- 2026-12-07 · [Openings are cut in the wall's own plane: the wall becomes convex pieces round each hole](code/2026-12-07-building-openings.md)
+- 2026-12-07 · [Building ornament is a Codex painting on one flat face, never relief built in code](code/2026-12-07-building-ornament-is-painted.md)
+- 2026-12-07 · [Paint is named per part of a volume, with walls split into walls and gables at the wall top](code/2026-12-07-building-paint-by-part.md)
+- 2026-12-07 · [Buildings stand in scenes by reference and are drawn in the editor from their files, past the compiler](code/2026-12-07-building-placement.md)
+- 2026-12-07 · [Roof extras follow the roof's own faces: capping and finials from shared edges, dormers checked against the surface](code/2026-12-07-building-roof-extras.md)
+- 2026-12-07 · [Building surfaces are the kit's painted tiles with normal and height maps derived from the painting, drawn with parallax over per-face metre UVs](code/2026-12-07-building-surfaces.md)
+- 2026-12-06 · [Stonework is a profile swept along a path, with piers as jogs in that path](code/2026-12-06-building-stonework.md)
+- 2026-12-06 · [A building is overlapping convex volumes, with the roof as the lowest of its eave planes](code/2026-12-06-building-volumes.md)
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-05 · [Shield's force field: a wall-hit note from the sim, the glass pane in the view](code/2026-12-05-force-field.md)

@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "name": "stone-demo",
+ "cell": 1.2,
+ "notes": "A copy of the library rough-out with a first pass of stonework, to look at: plinth, stringcourse and cornice, pilasters, buttresses.",
+ "concept": {
+  "cam": {
+   "pos": [
+    -87.62,
+    42.9,
+    160.68
+   ],
+   "target": [
+    -0.9,
+    14.55,
+    0.68
+   ],
+   "fov": 14.98
+  },
+  "pairs": [
+   {
+    "img": [
+     0.6901,
+     0.7773
+    ],
+    "at": [
+     9.327,
+     1.19,
+     10.698
+    ]
+   },
+   {
+    "img": [
+     0.5143,
+     0.8144
+    ],
+    "at": [
+     -2.56,
+     1.319,
+     10.698
+    ]
+   },
+   {
+    "img": [
+     0.9688,
+     0.7655
+    ],
+    "at": [
+     34.006,
+     0.013,
+     10.727
+    ]
+   },
+   {
+    "img": [
+     0.0508,
+     0.7401
+    ],
+    "at": [
+     -29.413,
+     0.607,
+     -19.843
+    ]
+   }
+  ]
+ },
+ "volumes": [
+  {"id":"v1","name":"hall","poly":[[-9,-5],[12.5,-5],[12.5,3],[-9,3]],"base":0,"top":13,"roof":{"kind":"gable","pitch":35,"axis":"x","edge":0,"eave":0.4,"verge":0.2,"thick":0.25,"cap":0.14,"finial":1.2,"dormers":[{"id":"d1","name":"dormers","count":7,"width":1.5,"height":1.3,"back":0.8,"pitch":50,"walls":[2]}]},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1.35,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1.5,"wrap":true},{"id":"c4","name":"brackets","profile":"modillion","at":0.3,"from":"top","scale":1.45,"wrap":true,"dash":{"width":0.24,"every":0.75}},{"id":"c5","name":"sill","profile":"sill","at":4.5,"from":"base","scale":2.5,"wrap":false,"cross":false}],"piers":[{"id":"p1","name":"pilaster","kind":"pilaster","place":"spaced","width":0.6,"depth":0.22,"spacing":8.6,"from":0,"to":0.56}],"openings":[{"id":"o1","name":"windows","kind":"window","count":6,"width":1.8,"height":6.6,"sill":5,"head":"low","depth":0.34,"frame":0.06,"mullions":1,"transom":3.1,"hood":true,"walls":[2],"tracery":true,"room":true,"shafts":true,"keystone":true},{"id":"o2","name":"door","kind":"door","count":1,"width":2.6,"height":4.5,"sill":0.6,"head":"round","depth":0.45,"frame":0.1,"mullions":0,"hood":true,"walls":[2],"shift":0,"shafts":true,"keystone":true},{"id":"o3","name":"low windows","kind":"window","count":2,"width":1.5,"height":3.1,"sill":1.22,"head":"round","depth":0.25,"frame":0.05,"mullions":1,"hood":true,"tracery":false,"room":true,"shift":0,"shafts":false,"place":"wall","walls":[2]}]},
+  {"id":"v2","name":"right wing","poly":[[8.5,-6],[17,-6],[17.5,-0.5],[17.5,5],[8.5,5]],"base":0,"top":13.75,"roof":{"kind":"gable","pitch":35,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.25,"cap":0.14,"finial":1.2},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1.35,"wrap":true},{"id":"c2","name":"stringcourse","profile":"band","at":3,"from":"base","scale":1.5,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1.5,"wrap":true},{"id":"c4","name":"band 2","profile":"band","at":5.3,"from":"base","scale":1.5,"wrap":true},{"id":"c5","name":"brackets","profile":"modillion","at":0.3,"from":"top","scale":1.45,"wrap":true,"dash":{"width":0.24,"every":0.75}},{"id":"c6","name":"band 3","profile":"band","at":7.8,"from":"base","scale":1.5,"wrap":true},{"id":"c7","name":"band 4","profile":"band","at":10.3,"from":"base","scale":1.5,"wrap":true}],"piers":[{"id":"p1","name":"pilaster","kind":"pilaster","place":"corners","width":0.6,"depth":0.22,"spacing":2.7,"from":0,"to":0.56,"pinnacle":1.1,"strip":true},{"id":"p2","name":"center pilaster","kind":"pilaster","place":"spaced","width":0.6,"depth":0.22,"spacing":2.7,"from":0,"to":3.65,"pinnacle":1.1,"strip":false,"by":"count","walls":[3],"toFrom":"base"}],"openings":[{"id":"o1","name":"windows","kind":"window","count":4,"width":1,"height":1.5,"sill":3.5,"head":"flat","depth":0.25,"frame":0.05,"mullions":0,"transom":0,"hood":true,"walls":[3],"rows":4,"every":2.5,"tracery":true,"room":true},{"id":"o2","name":"door","kind":"door","count":2,"width":1.6,"height":2.5,"sill":0,"head":"round","depth":0.3,"frame":0.1,"mullions":0,"hood":true,"walls":[3],"shafts":true}]},
+  {"id":"v3","name":"left cross wing","poly":[[-14,-10],[-6,-10],[-6,5],[-14,5]],"base":0,"top":13,"roof":{"kind":"gable","pitch":45,"axis":"y","edge":0,"eave":0.4,"verge":0.3,"thick":0.25,"cap":0.14,"finial":1.2},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1.35,"wrap":true},{"id":"c2","name":"sill","profile":"sill","at":4.65,"from":"base","scale":2.5,"wrap":false},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1.5,"wrap":true},{"id":"c4","name":"brackets","profile":"modillion","at":0.3,"from":"top","scale":1.45,"wrap":true,"dash":{"width":0.24,"every":0.75}}],"piers":[{"id":"p1","name":"buttress","kind":"buttress","place":"both","width":0.9,"depth":0.8,"spacing":4.8,"from":0,"to":0,"corner":"diagonal","tiers":[{"top":4.2,"depth":0.8},{"top":7.6,"depth":0.55},{"top":11.5,"depth":0.22}],"pinnacle":1.5,"topSlope":false,"by":"count"}],"openings":[{"id":"o1","name":"windows","kind":"window","count":4,"width":1.8,"height":6.8,"sill":5.2,"head":"low","depth":0.34,"frame":0.06,"mullions":1,"transom":3.2,"hood":true,"walls":[3],"tracery":true,"room":true,"shafts":true,"keystone":true},{"id":"o2","name":"low windows","kind":"window","count":4,"width":1.5,"height":3.1,"sill":1.22,"head":"round","depth":0.25,"frame":0.05,"mullions":1,"hood":true,"tracery":false,"room":true,"shift":0,"shafts":false,"place":"wall","walls":[3]}]},
+  {"id":"v4","name":"bay","poly":[[-13.5,4.5],[-6.5,4.5],[-6.5,5],[-8.5,7],[-11.5,7],[-13.5,5]],"base":0,"top":12.5,"roof":{"kind":"hip","pitch":54,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.65,"cap":0.14,"finial":0.9,"rake":0,"frieze":true},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1.35,"wrap":true},{"id":"c2","name":"band under the plaques","profile":"band","at":3.85,"from":"base","scale":1.2,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1.1,"wrap":true},{"id":"c4","name":"brackets","profile":"modillion","at":0.22,"from":"top","scale":1.1,"wrap":true,"dash":{"width":0.2,"every":0.65}},{"id":"c5","name":"sill course","profile":"sill","at":5.49,"from":"base","scale":1.5,"wrap":true}],"piers":[{"id":"p1","name":"pilaster","kind":"pilaster","place":"corners","width":0.45,"depth":0.26,"spacing":3,"from":0,"to":0}],"openings":[{"id":"o1","name":"tall windows","kind":"window","count":1,"width":2.2,"height":5.8,"sill":5.84,"head":"low","depth":0.34,"frame":0.06,"mullions":1,"transom":2.6,"hood":true,"tracery":true,"room":true,"panel":1.16,"panelWide":0,"shafts":true,"keystone":true,"walls":[2,3,4]},{"id":"o2","name":"low windows","kind":"window","count":1,"width":1.5,"height":2.5,"sill":1.22,"head":"round","depth":0.25,"frame":0.05,"mullions":1,"hood":true,"tracery":false,"room":true,"shift":0,"walls":[2,3,4],"shafts":false,"place":"wall"}]},
+  {"id":"v5","name":"tower","group":"tower","poly":[[-12.5,-7.5],[-11.5,-8.5],[-9.25,-8.5],[-8.25,-7.5],[-8.25,-5.25],[-9.25,-4.25],[-11.5,-4.25],[-12.5,-5.25]],"base":0,"top":18.7,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0.2,"verge":0.2,"thick":0.3,"frieze":true},"courses":[{"id":"c1","name":"plinth","profile":"plinth","at":0,"from":"base","scale":1.35,"wrap":true},{"id":"c2","name":"stringcourse","profile":"band","at":4.2,"from":"base","scale":1.8,"wrap":true},{"id":"c3","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1.5,"wrap":true},{"id":"c4","name":"brackets","profile":"modillion","at":0.3,"from":"top","scale":1.45,"wrap":true,"dash":{"width":0.24,"every":0.75}}]},
+  {"id":"v6","name":"lantern","group":"tower","poly":[[-11.25,-8.25],[-9.5,-8.25],[-8.5,-7.25],[-8.5,-5.5],[-9.5,-4.5],[-11.25,-4.5],[-12.25,-5.5],[-12.25,-7.25]],"base":18.7,"top":21.8,"roof":{"kind":"hip","pitch":40,"axis":"x","edge":0,"eave":0.3,"verge":0.2,"thick":0.2,"cap":0.14,"finial":0.9},"courses":[{"id":"c1","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1.05,"wrap":true},{"id":"c2","name":"brackets","profile":"modillion","at":0.3,"from":"top","scale":1.45,"wrap":true,"dash":{"width":0.24,"every":0.75}}],"openings":[{"id":"o1","name":"glazing","kind":"window","count":1,"width":1.7,"height":2.3,"sill":0.2,"head":"low","depth":0.08,"frame":0.06,"mullions":1,"transom":1.1,"hood":false,"tracery":true,"room":false,"walls":[0,2,4,6]},{"id":"o2","name":"glazing, corners","kind":"window","count":1,"width":1.3,"height":2.3,"sill":0.2,"head":"low","depth":0.08,"frame":0.06,"mullions":1,"transom":1.1,"hood":false,"tracery":true,"room":false,"walls":[1,3,5,7]}],"paint":{"w:walls":"gold"}},
+  {"id":"v7","name":"landing","group":"portico","poly":[[-2.25,3],[5.75,3],[5.75,6.25],[-2.25,6.25]],"base":0,"top":0.6,"roof":{"kind":"flat","pitch":45,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0},"steps":{"walls":[1,2,3],"tread":0.34,"rise":0.15}},
+  {"id":"v8","name":"porch","group":"portico","poly":[[-1.75,3],[5.25,3],[5.25,5.75],[-1.75,5.75]],"base":0.6,"top":7.3,"roof":{"kind":"gable","pitch":30,"axis":"y","edge":0,"eave":0.3,"verge":0.35,"thick":0.2,"finial":0.8,"cap":0.12,"rake":0.34,"emblem":2,"emblemArt":true},"colonnade":{"spacing":2.2,"width":0.75,"round":true,"beam":0.95,"pedestal":0.75,"capitals":true,"walls":[2],"paired":true},"courses":[{"id":"c1","name":"cornice","profile":"cornice","at":0,"from":"top","scale":1.3,"wrap":true}],"paint":{"w:gable":"blue stone"}}
+ ]
+}

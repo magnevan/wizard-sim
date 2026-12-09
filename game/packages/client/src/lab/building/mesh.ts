@@ -179,5 +179,10 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
   return g;
 }
 export function disposeGroup(g: THREE.Object3D) {
-  g.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry) m.geometry.dispose();
+    // the ground's shade (contact.ts) owns its material and picture; every other mesh shares the view's materials
+    if (m.userData.contact) { const mat = m.material as THREE.MeshBasicMaterial; mat.alphaMap?.dispose(); mat.dispose(); }
+  });
 }

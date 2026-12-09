@@ -7,6 +7,7 @@
  * why: code/2026-12-07-building-surfaces
  */
 import * as THREE from 'three';
+import { M } from './mesh';
 
 const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-plain,sandstone-trim,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
@@ -172,6 +173,11 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
     diffuseColor.rgb *= clamp(1.0 + (pm - 1.0) * pMottle, 0.8, 1.2);
   #endif
 }
+`;
+// the stone's foot (vFoot in metres above the building's ground): pFoot darker at the ground, easing to none 1.4 m
+// up, quickest near the ground as the sky the ground hides is
+const FOOT = /* glsl */`
+if (pFoot > 0.0) { float pf = 1.0 - clamp(vFoot / 1.4, 0.0, 1.0); diffuseColor.rgb *= 1.0 - pFoot * pf * pf; }
 `;
 // the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
 // own slope added to the normal
@@ -355,11 +361,17 @@ export type SurfaceOpts = {
   blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number; each?: boolean };
   /** how far from an outside corner of the stone itself the light is rounded over it, in metres (0: knife-sharp) */
   round?: number;
+  /**
+   * How much darker the stone is at the ground than 1.4 m up (0: even): the shade where a wall meets the ground,
+   * the light the ground's nearness keeps off it, and the damp and dirt a wall's foot gathers. Measured from the
+   * mesh's own y 0, which is a building's ground (mesh.ts), wherever the building stands.
+   */
+  foot?: number;
 };
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses. */
-export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.03, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
+export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.07, foot: 0.42, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
 /** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
-export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.03, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, ...o });
+export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.1, foot: 0.42, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, ...o });
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
   const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
@@ -376,13 +388,14 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
     const b = o.blocks;
     sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
     sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nvarying vec4 vEdge, vLay;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edge; vLay = lay;');
+    sh.uniforms.pFoot = { value: o.foot ?? 0 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = position.y * ${(1 / M).toFixed(4)};`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot;\nvarying float vFoot;`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}\n${FOOT}`)
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-9';
+  m.customProgramCacheKey = () => 'building-surface-10';
   return m;
 }

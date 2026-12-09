@@ -4,6 +4,7 @@
  * looks at) toward local +z, which kit-render treats as a piece's front.
  */
 import * as THREE from 'three';
+import { contactShade } from './contact';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
 import { emblems, gilt, paints, picture, plaque, glazing, surface, trimStone, wallStone } from './surface';
@@ -26,6 +27,8 @@ export function footprint(doc: Building): { min: [number, number]; max: [number,
 export function buildingGroup(doc: Building, mats: BuildingMats): THREE.Group {
   const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc);
   for (const v of doc.volumes) if (v.poly.length >= 3) inner.add(volumeGroup(v, doc, mats));
+  const shade = contactShade(doc);
+  if (shade) inner.add(shade);
   inner.position.set((-(f.min[0] + f.max[0]) / 2) * M, 0, (-(f.min[1] + f.max[1]) / 2) * M);
   g.add(inner);
   return g;

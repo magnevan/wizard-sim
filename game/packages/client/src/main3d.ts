@@ -92,6 +92,8 @@ const SHOTS: Record<string, { room?: string; wiz: [number, number][]; gob: [numb
   buildings: { room: 'buildings', wiz: [[44, 36], [46, 40.5]], gob: [], face: 0.75 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
+  // a Fire spray by the infirmary's lantern post, for the night's light (&mood=night&runes=1)
+  'infirmary-fire': { room: 'infirmary', wiz: [[150, 70], [156, 72]], gob: [[146, 63.5], [150, 62.8], [154, 63.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [150, 63], ticks: 70, hold: true },
   // the infirmary's well and its lines (the fix: sim infirmary.ts; &at=free or &at=lit for after), two wizards south of it
   'infirmary-well': { room: 'infirmary', wiz: [[67, 44], [73, 44.5]], gob: [], face: 0.75 },
   // the infirmary's people (view3d/townsfolk.ts): the west ward, the north tent and triage, the field, the road out

@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "name": "buildings",
+ "G": 2,
+ "notes": "A flat yard for trying buildings in the game (docs/threads/building-kit.md): stone-demo stands north of the middle, its porch and landing toward the starts. The lawn round the outside is nobody's ground.",
+ "terraces": [
+  {
+   "id": "t-lawn",
+   "glyph": "L",
+   "name": "the lawn round the yard",
+   "h": -1.2,
+   "mat": "lawn",
+   "edge": "open",
+   "walk": false
+  },
+  {
+   "id": "t-yard",
+   "glyph": "P",
+   "name": "the yard",
+   "h": 0,
+   "mat": "plaza",
+   "edge": "parapet"
+  }
+ ],
+ "corners": [
+  "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+  "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+  "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+  "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+ ],
+ "objects": [
+  {
+   "id": "b1",
+   "kind": "building",
+   "building": "stone-demo",
+   "at": [
+    22,
+    12
+   ],
+   "front": "S",
+   "name": "stone-demo"
+  },
+  {
+   "kind": "marker",
+   "id": "start-0",
+   "at": [
+    21,
+    24
+   ],
+   "name": "seat 0 starts south of the porch"
+  },
+  {
+   "kind": "marker",
+   "id": "start-1",
+   "at": [
+    23,
+    24
+   ],
+   "name": "seat 1's start"
+  },
+  {
+   "kind": "marker",
+   "id": "start-2",
+   "at": [
+    20,
+    25.5
+   ],
+   "name": "seat 2's start"
+  },
+  {
+   "kind": "marker",
+   "id": "start-3",
+   "at": [
+    24,
+    25.5
+   ],
+   "name": "seat 3's start"
+  }
+ ]
+}

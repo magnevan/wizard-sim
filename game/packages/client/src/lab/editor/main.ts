@@ -277,7 +277,8 @@ hot.on('building:mouldings', (d: { profiles: Parameters<typeof setLibrary>[0] })
 // ---- the scene from the server ----
 function rebuildKit() {
   if (!comp) return;
-  if (comp.floors.length) shown = { ...comp, instances: [...comp.instances, ...buildingInsts()] };     // a scene with nothing to draw keeps the last drawing; its errors show on top
+  // the compiler stands buildings too (for the game); the editor's own follow a drag even while the compile refuses one
+  if (comp.floors.length) shown = { ...comp, instances: [...comp.instances.filter((i) => !i.p.startsWith('building.')), ...buildingInsts()] };     // a scene with nothing to draw keeps the last drawing; its errors show on top
   if (!shown) return;
   if (kit) { world.remove(kit); disposeKit(kit); }
   if (ground) { world.remove(ground); ground.geometry.dispose(); }

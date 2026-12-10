@@ -14,6 +14,7 @@ import type { SoundDirector } from '../audio/director';
 import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
+import { ShadowCache } from './shadow-cache';
 import { WEATHER } from '../lab/weather';
 import { syncInfirmary } from './infirmary';
 import { Camera3D } from './camera3d';
@@ -54,6 +55,8 @@ export class View3D implements GameView {
   readonly hud: Hud3D;
   /** The floors' colour baked round the camera (lab/ground-cache.ts); ?groundbake=0 turns it off. */
   readonly ground = new GroundCache();
+  /** The still scene's shadows, drawn once and copied into each frame's shadow map (shadow-cache.ts); ?shadowcache=0 turns it off. */
+  readonly shadows: ShadowCache;
   sound: SoundDirector | null = null;
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;
@@ -84,6 +87,7 @@ export class View3D implements GameView {
     this.hudCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     host.append(c, this.hudCanvas);
     this.sun = setupStage(this.renderer, this.scene);
+    this.shadows = new ShadowCache(this.scene, this.sun);
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
@@ -103,6 +107,7 @@ export class View3D implements GameView {
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
+    this.shadows.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.hudCanvas.remove();
@@ -123,6 +128,7 @@ export class View3D implements GameView {
     } finally { if (this.loading === scene) this.loading = ''; }
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
+    this.shadows.setStill(this.kit.root);
     this.fader.enabled = enabled;
     this.spells.stage.rewarm();
   }
@@ -248,9 +254,7 @@ export class View3D implements GameView {
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');
-    // the sun and its shadow box ride along with the view
     const t = this.camera.target;
-    this.sun.position.set(t.x - 30, t.y + 40, t.z + 22); this.sun.target.position.copy(t);
     // the grass parts round whoever stands in it: the eight bodies nearest the view's middle (kit-ground.ts)
     const walkers: { x: number; z: number; r: number; d: number }[] = [];
     for (let i = 0; i < MAX_BODIES; i++) {
@@ -264,6 +268,11 @@ export class View3D implements GameView {
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
     spinKit(now / 1000);
     prof.end();
+    // the sun and its shadow box follow the view, in steps, and the still scene's shadows are redrawn at each step
+    prof.begin('shadow cache'); prof.gpuBegin('shadow cache');
+    this.shadows.enabled = optOn('shadowcache');
+    this.shadows.update(this.renderer, t);
+    prof.gpuEnd(); prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     prof.begin('render'); this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();

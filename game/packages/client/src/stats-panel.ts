@@ -7,34 +7,20 @@
  * The meters count every step, open or not (it's only an event tally); everything else is computed
  * a few times a second, and only while the panel is open (the state hash walks every byte).
  */
-import { ARCHETYPES, KIND, type World } from '@wizard-sim/sim';
+import { ARCHETYPES } from '@wizard-sim/sim';
 import { DebugPanel, esc, h, panelSection, renderFlags } from './debug-panel';
-import { Meters } from './meters';
-
-/** What main3d.ts knows about the running game: label / value rows, and the flags ("tuned", "paused", "net ..."). */
-export interface StatsInfo { rows: [string, string][]; flags: string }
+import type { Meters } from './meters';
+import type { PanelButton } from './panel-bar';
+import type { StatsInfo } from './lazy-panels';
 
 export class StatsPanel extends DebugPanel {
-  readonly meters = new Meters(0);
-  info: () => StatsInfo = () => ({ rows: [], flags: '' });
   private nextRender = 0;
   private frames: number[] = [];
   private el: Record<'game' | 'flags' | 'meters', HTMLElement> | null = null;
 
-  constructor(private world: World, openNow = false) {
-    super('left', 'F4', 'Stats', 'Stats and meters', 1);
-    if (openNow) this.toggle();
-  }
-
-  /** After every sim step: count the meters. */
-  afterStep(): void {
-    const w = this.world;
-    this.meters.step(w.clock[0], w.events, {
-      castRunes: (seat) => w.seats.castLen[seat],
-      isEnemy: (i) => w.bodies.kind[i] === KIND.enemy,
-      encPhase: () => w.enc.state[0],
-      waveNo: () => w.enc.state[1],
-    });
+  /** `meters` count from boot, open or not (lazy-panels.ts StatsSlot steps them); `info` is main3d.ts's rows and flags. */
+  constructor(button: PanelButton, private meters: Meters, private info: () => StatsInfo) {
+    super(button);
   }
 
   /** Once per drawn frame: note the frame time; refresh a few times a second, and only while open. */

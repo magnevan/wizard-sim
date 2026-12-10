@@ -135,7 +135,7 @@ async function boot(): Promise<void> {
   const players = shot ? Math.max(2, shot.wiz.length) : benchMode || ally ? 2 : 1;
   const host = document.getElementById('app')!;
 
-  const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless });
+  const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless && !optOn('norender'), noRender: optOn('norender') });
   // the one view lives as long as the page (a room switch or leaving a match resets it): freed when the page goes for good
   addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });
   // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen

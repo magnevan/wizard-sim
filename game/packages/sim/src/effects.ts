@@ -67,19 +67,17 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
   }
 }
 
-/** An Ice-led ring or burst carrying an extra hits each body as a shard of the Shard stream would: Arcane bursts round
- * it, Lightning chains on to the nearest other body (tickMissiles); Cold and Water add nothing past the hit itself.
- * why: design/2026-12-05-ice-area-carries */
+/** An Ice-led ring or burst carrying Cold or Water marks each body it strikes for the view, which draws that extra's
+ * shard landing there; nothing spreads past the hit. A ring or burst carries no Chain or Burst, Ice's included.
+ * why: design/2026-12-10-ice-rings-no-spread */
 const carriesOnHit = (spec: SpellSpec): boolean => spec.form === EL.ice && !spec.heal && spec.mod !== null;
 
-function carryOnHit(w: World, p: Payload, src: number, struck: readonly number[], scale: number): void {
+function carryOnHit(w: World, p: Payload, src: number, struck: readonly number[]): void {
   const b = w.bodies;
   for (const i of struck) {
-    // for the view, which draws the extra's own landing there as a shard's: src the body struck, x2/y2 the heading from the caster
+    // src the body struck, x2/y2 the heading from the caster
     const dx = b.x[i] - b.x[src], dy = b.y[i] - b.y[src], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'move', who: src, src: i, x: b.x[i], y: b.y[i], x2: d > 1e-6 ? dx / d : 1, y2: d > 1e-6 ? dy / d : 0, text: 'pop', look: p.look });
-    if (p.mod === 'burst') disc(w, p, src, b.x[i], b.y[i], SHAPES.burstRadius, 0.4 * scale, i);
-    else if (p.mod === 'chain') { const n2 = nearest(w, b.x[i], b.y[i], SHAPES.arcJump, [i, src], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * scale); }
   }
 }
 
@@ -124,7 +122,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       hit(w, i, p, ho);
       struck.push(i);
     }
-    if (carriesOnHit(spec)) carryOnHit(w, p, src, struck, power * SHAPES.imbuePower);
+    if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
   }
   let mask = 0;
   for (let e = 1; e <= N_EL; e++) if (spec.counts[e - 1]) mask |= 1 << e;
@@ -199,7 +197,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const axis = spec.heal || spec.scald || spec.freeze ? 1 : spec.form === EL.cold ? SHAPES.ringChill / blast : spec.form === EL.water ? SHAPES.ringPush : 1;
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * (spec.heal ? SHAPES.healRingPower : 1);
       disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed ? y : undefined, axis, struck); // the Healing ring heals you too; a fixture's covers only the side it faces
-      if (struck) carryOnHit(w, p, src, struck, scale);
+      if (struck) carryOnHit(w, p, src, struck);
       burstEvent(w, src, x, y, r, spec.look);
       break;
     }
@@ -332,14 +330,14 @@ export function selfHit(w: World, i: number, spec: SpellSpec): void {
 
 // ---- lightning ---------------------------------------------------------------------------------
 
-/** One arc from body `from` to body `to`, carrying the payload. Life arcs heal. */
-export function zap(w: World, from: number, to: number, p: Payload, scale: number): void {
+/** One arc from body `from` to body `to`, carrying the payload, credited to `source`. Life arcs heal. */
+export function zap(w: World, from: number, to: number, p: Payload, scale: number, source = from): void {
   const b = w.bodies;
   setHitKind(HIT_KIND.arc);
   w.events.push({ tick: w.clock[0], kind: 'zap', who: from, x: b.x[from], y: b.y[from], x2: b.x[to], y2: b.y[to], look: p.look });
   const dx = b.x[to] - b.x[from], dy = b.y[to] - b.y[from], d = len(dx, dy) || 1;
-  hit(w, to, p, hitOpts(p, from, scale, dx / d, dy / d));
-  surge(w, b.x[to], b.y[to], p, from);
+  hit(w, to, p, hitOpts(p, source, scale, dx / d, dy / d));
+  surge(w, b.x[to], b.y[to], p, source);
 }
 
 /** Nearest body to (x, y) within r that isn't in `skip`; with `team`, only hurt bodies of that team. */
@@ -458,7 +456,12 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     if (target >= 0) {
       const dealt = hit(w, target, pc, hitOpts(pc, src, rate * lensed * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, target, dealt * 12, spec.look, src);
-      if (spec.mod === 'burst' && t % 30 === 0) disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, 0.3, src);
+      // its carried shape pops at the target every beamModEvery: Arcane bursts round it, Lightning jumps on to the nearest other body
+      // why: design/2026-12-10-beam-lightning-chains
+      if (t % Math.max(1, T(SHAPES.beamModEvery)) === 0) {
+        if (spec.mod === 'burst') disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, SHAPES.beamModPower, src);
+        else if (spec.mod === 'chain') { const n2 = nearest(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, true); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
+      }
     }
     return;
   }

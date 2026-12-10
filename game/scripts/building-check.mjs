@@ -224,26 +224,33 @@ try {
   await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await settle();
   ok((await B('b.state().volumes')) === count, 'Ctrl+Z takes it away again');
 
-  // the panel folds: cards shut to a header and a summary, and stay as left across a redraw
+  // the panel folds: cards shut to a header and a summary, and stay as left across a redraw. Only the showing tab's sections count: the others are display:none and cannot be clicked
   await page.keyboard.press('Escape'); await settle();
   const dressed = await B('(() => { const v = b.doc().volumes.find((x) => !x.group && ((x.courses ?? []).length || x.style)); if (!v) return null; const cx = v.poly.reduce((s, p) => s + p[0], 0) / v.poly.length, cy = v.poly.reduce((s, p) => s + p[1], 0) / v.poly.length; return { id: v.id, s: b.screen(cx, cy, v.top + 0.4) }; })()');
   if (dressed) { await page.mouse.click(...dressed.s); await settle(); }
-  const cardsOf = () => page.$$eval('#inspect .stone', (cs) => cs.map((c) => c.classList.contains('shut')));
+  const cardsOf = () => page.$$eval('#inspect .sec:not(.offtab) .stone', (cs) => cs.map((c) => c.classList.contains('shut')));
   if ((await cardsOf()).length) {
     ok((await cardsOf()).every((s) => !s), 'with folding off every card is open');
     await B('b.fold(true)'); await settle();
-    ok((await cardsOf()).every((s) => s), `with folding on every card starts shut (${(await cardsOf()).length} cards)`);
-    ok((await page.$eval('#inspect .stone .sum', (e) => e.textContent.length)) > 8, 'a shut card says what it holds');
-    await page.click('#inspect .stone .twist'); await settle();
+    // folding splits the panel into tabs and only the showing tab's cards can be clicked: bring one that has cards forward
+    for (const t of await page.$$('#inspect .tabs button')) { if ((await cardsOf()).length) break; await t.click(); await settle(); }
+    ok((await cardsOf()).length > 0, 'a tab with cards is showing');
+    ok((await cardsOf()).every((s) => s),`with folding on every card starts shut (${(await cardsOf()).length} cards)`);
+    ok((await page.$eval('#inspect .sec:not(.offtab) .stone .sum', (e) => e.textContent.length)) > 8, 'a shut card says what it holds');
+    await page.click('#inspect .sec:not(.offtab) .stone .twist'); await settle();
     ok((await cardsOf())[0] === false, 'its arrow opens it');
     await B('b.fold(true)'); await settle();
     ok((await cardsOf())[0] === false && (await cardsOf()).slice(1).every((s) => s), 'and it stays open across a redraw, the others shut');
-    const all = await page.$('#inspect .sec h4 .all');
-    if (all) { await all.click(); await settle(); ok((await page.$$eval('#inspect .sec:has(h4 .all) > .stone', (cs) => cs.every((c) => !c.classList.contains('shut')))), 'open all opens a section\'s cards'); }
-    await page.click('#inspect .sec h4.fold'); await settle();
-    ok(await page.$eval('#inspect .sec', (s) => s.classList.contains('shut')), 'a section title folds its section');
-    await page.click('#inspect .sec h4.fold'); await settle();
-    ok(!(await page.$eval('#inspect .sec', (s) => s.classList.contains('shut'))), 'and opens it again');
+    // a solo section (the only one on its tab) hides its title and cannot be folded: these steps use a section that shows its title
+    const SEC = '#inspect .sec:not(.offtab):not(.solo)';
+    const all = await page.$(`${SEC} h4 .all`);
+    if (all) { await all.click(); await settle(); ok((await page.$$eval('#inspect .sec:not(.offtab):not(.solo):has(h4 .all) > .stone', (cs) => cs.every((c) => !c.classList.contains('shut')))), 'open all opens a section\'s cards'); }
+    if (await page.$(`${SEC} h4.fold`)) {
+      await page.click(`${SEC} h4.fold`); await settle();
+      ok(await page.$eval(SEC, (s) => s.classList.contains('shut')), 'a section title folds its section');
+      await page.click(`${SEC} h4.fold`); await settle();
+      ok(!(await page.$eval(SEC, (s) => s.classList.contains('shut'))), 'and opens it again');
+    } else console.log('skip section folding: every showing section is the only one on its tab');
     await B('b.fold(false)'); await settle();
   } else console.log('skip folding: no cards on the selected volume');
 

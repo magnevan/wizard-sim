@@ -2034,4 +2034,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Fire wall ideas',
   },
+  {
+    id: 'shield-7',
+    group: 'Shield',
+    topic: 'Coated fields',
+    tab: 'Fire walls built',
+    el: 'neutral',
+    date: '2026-12-10',
+    title: 'Your three Fire walls, built (directions 1, 3, 5)',
+    lead: 'Built after your note on the first frames (“preserve too much of the original color and vibe… retain an element like the shape”): the gold glass is gone under a Fire coat, the wall is made of the fire itself, and only Shield’s shape stays (height, curve, footprint, a crest and foot line in the element’s own material). The plain barrier and the Cold coat are unchanged. Each direction has the wall before the goblins (2 Fire), the break, and 4 Fire runes. These are first builds to choose a direction from, not finished.',
+    items: [
+      { id: 'heat', title: '1 Heating element', text: 'A black-red wire grid on a dark smoky backing, heavy bars along the crest and ends, the foot hottest, pulses swelling along the wires; a blow heats the wires round it, weakening cools them with dead gaps. Judge: ok. Open: the backing still reads a little like orange glass, the wires are thin at the game camera, the pulses barely read; no heat shimmer yet (not cheap here).', vid: [['cfd-heat-wall.mp4', 'Before the goblins'], ['cfd-heat-break.mp4', 'Drained, then breaks'], ['cfd-heat-runes4.mp4', '4 Fire runes']], ask: 'How is the heating element?' },
+      { id: 'lava', title: '3 Lava lamp', text: 'An opaque molten wall: near-black crust troughs, deep red flow, bright blobs rising and merging, a ragged molten top edge, a white-hot foot. Judge: strong, “the material has fully replaced the glass”. Open: it hides the goblins now; a hotter foot line and hot rims round the blobs would help.', vid: [['cfd-lava-wall.mp4', 'Before the goblins'], ['cfd-lava-break.mp4', 'Drained, then breaks'], ['cfd-lava-runes4.mp4', '4 Fire runes']], ask: 'How is the lava wall?' },
+      { id: 'embers', title: '5 Ember updraft', text: 'Dark smoke filling the shape, embers in three sizes streaming up (a few big streaking ones), a spark line on the crest and ends, a bed of coals at the foot, a plume off the top. Judge: ok, leaning weak. Open: the wall’s shape is only implied, the smoke isn’t dense enough, the plume doesn’t read.', vid: [['cfd-embers-wall.mp4', 'Before the goblins'], ['cfd-embers-break.mp4', 'Drained, then breaks'], ['cfd-embers-runes4.mp4', '4 Fire runes']], ask: 'How is the ember wall?' },
+      { id: 'pick', title: 'Which to take further', text: 'The three side by side at 1 s (heat, lava, embers). My read: lava is the boldest and reads most as a wall of fire; the heating element is the most original and keeps the goblins visible. Also: this way of building, the element taking over and keeping Shield’s shape, would carry to Cold and the other coats too (it answers shield-3 toward B).', img: ['cfd-dirs.jpg'], choices: [['lava', '3 Lava (my pick)'], ['heat', '1 Heating element'], ['embers', '5 Embers'], ['mix', 'A mix (say which)'], ['none', 'None yet']], ask: 'Which direction?' },
+    ],
+    general: 'Anything else about the Fire walls',
+  },
 ];

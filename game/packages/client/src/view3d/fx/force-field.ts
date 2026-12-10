@@ -262,6 +262,11 @@ vec4 coatOf(float id, float k, float u, float y, float dC, float dFoot, float dE
   if (id < 0.5 || k <= 0.0) return vec4(0.0);
   ${LOOKS.map((l) => `if (abs(id - ${l.id}.0) < 0.5) return ${l.fn}(k, u, y, dC, dFoot, dEdge, s);`).join('\n  ')}
   return vec4(0.0);
+}
+float coatDimOf(float id, float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
+  if (id < 0.5 || k <= 0.0) return 0.0;
+  ${LOOKS.filter((l) => l.dim).map((l) => `if (abs(id - ${l.id}.0) < 0.5) return ${l.dim}(k, u, y, dC, dFoot, dEdge, s);`).join('\n  ')}
+  return 0.0;
 }`;
 
 const PANE_FRAG = /* glsl */ `
@@ -325,13 +330,18 @@ void main() {
   // the coats, laid over the glass, under its crest, edges and seam: the lead, then the lesser one over it (sparser, so
   // it shows through the lead's gaps rather than being buried under it)
   float sd = vUV.w * 7.0;
+  // a coat that is its own material takes over the glass: at 1 the pane's tint, glow and gold crest, edge and foot lines
+  // are gone and the coat draws its own (0 for most: unchanged)
+  float dimG = coatDimOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
+  col *= 1.0 - dimG; a *= 1.0 - dimG;
   vec4 c1 = coatOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
   col = c1.rgb + col * (1.0 - min(1.0, c1.a)); a = min(1.0, c1.a) + a * (1.0 - min(1.0, c1.a));
   vec4 c2 = coatOf(vCoat.z, vCoat.w, u, y, dC, dFoot, dEdge, sd + 3.0);
   col = c2.rgb + col * (1.0 - min(1.0, c2.a)); a = min(1.0, c2.a) + a * (1.0 - min(1.0, c2.a));
   float coated = step(0.5, vCoat.x);
-  col = mix(col, amber * 0.55, ink * 0.85 * (1.0 - 0.4 * coated)); a = mix(a, 0.92, ink * 0.85 * (1.0 - 0.4 * coated));
-  col += gold * (hot * 2.0 + halo * 0.5 + haze * 0.9) + white * hot * hot * 0.5; a = max(a, min(1.0, hot * 0.9)); a += haze * 0.35;
+  float keep = 1.0 - dimG;
+  col = mix(col, amber * 0.55, ink * 0.85 * (1.0 - 0.4 * coated) * keep); a = mix(a, 0.92, ink * 0.85 * (1.0 - 0.4 * coated) * keep);
+  col += (gold * (hot * 2.0 + halo * 0.5 + haze * 0.9) + white * hot * hot * 0.5) * keep; a = max(a, min(1.0, hot * 0.9) * keep); a += haze * 0.35 * keep;
   // the raise: the whole pane flares as it erupts, streaks of light shooting up it
   float fl = vIntro * vIntro;
   if (fl > 0.0) {

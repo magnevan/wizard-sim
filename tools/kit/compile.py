@@ -258,6 +258,108 @@ def wears(objs, G, nx, ny, err, label):
     return out
 
 
+BUILDINGS = os.path.join(HERE, 'buildings')
+LOW_BLOCK = 0.75                 # m: a flat-topped volume this tall or less, standing on the ground, is a landing one walks on (mesh.ts's low block)
+
+
+def load_building(name):
+    p = os.path.join(BUILDINGS, f'{name}.building.json')
+    return json.load(open(p, encoding='utf-8')) if re.match(r'^[a-z0-9][a-z0-9-]*$', name or '') and os.path.exists(p) else None
+
+
+def columns_at(v, doc):
+    """Where a colonnade's columns stand (plan points, metres): lab/building/columns.ts columnsAt, line for line
+    (building-columns.test.ts holds the two to the same answer)."""
+    col = v.get('colonnade')
+    if not col: return []
+    cell = doc.get('cell', 1.0)
+    pts = [list(p) for p in v['poly']]
+    if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
+    poly = [(p[0] * cell, p[1] * cell) for p in pts]
+    inset = ((1.55 if col.get('capitals') and col.get('round') else 1.25) * col['width']) / 2 + 0.02
+    zb = v['top'] - col['beam']
+    others = [Polygon([(q[0] * cell, q[1] * cell) for q in o['poly']]) for o in doc['volumes']
+              if o is not v and len(o.get('poly') or []) >= 3 and not o.get('colonnade') and o.get('base', 0) < zb and o.get('top', 0) > v.get('base', 0) + 0.3]
+    m = max(1, round(col['cluster'] if col.get('cluster') is not None else (2 if col.get('paired') else 1)))
+    every = 0 if col.get('paired') and col.get('cluster') is None else col['spacing']
+    gap, seen, out = col['width'] * 1.7, set(), []
+    for i, a in enumerate(poly):
+        if col.get('walls') and i not in col['walls']: continue
+        b = poly[(i + 1) % len(poly)]; L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 2 * inset + 0.1: continue
+        d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        n = 1 if every <= 0 else max(1, round((L - 2 * inset) / max(0.5, every)))
+        stops = [inset + (L - 2 * inset) * k / n for k in range(n + 1)]
+        fits = m > 1 and (L - 2 * inset) / n >= m * gap * 1.2
+        ts = stops if not fits else [t + j * gap if k == 0 else t - j * gap if k == n else t + (j - (m - 1) / 2) * gap for k, t in enumerate(stops) for j in range(m)]
+        for t in ts:
+            c = (a[0] + d[0] * t - d[1] * inset, a[1] + d[1] * t + d[0] * inset)
+            key = f'{c[0]:.2f},{c[1]:.2f}'
+            if key in seen or any(pl.contains(Point(c)) for pl in others): continue
+            seen.add(key); out.append(c)
+    return out
+
+
+def buildings(objs, floor_u, T, G, err, label):
+    """Buildings made in building mode ({kind: building, building: <name>, at: [x, y] corners, front: N|E|S|W}), placed
+    by reference: the footprint's middle on `at`, the building's plan +y side toward `front`, standing on the terrace
+    under it (lab/building/place.ts draws it so). Each becomes one instance `building.<name>` (the client builds it from
+    the building's file) and an entry in the result's `buildings`: its volumes' outlines in u, for room.py.
+    A volume standing on the ground blocks, except a landing (flat, LOW_BLOCK tall or less), which is walked on at its
+    top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
+    lantern on a tower) don't touch the ground.
+    Checks: building (no such file), building-ground (not wholly on one flat terrace)."""
+    inst, geo = [], []
+    for o in objs:
+        doc = load_building(o.get('building'))
+        if not doc or not doc.get('volumes'):
+            err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
+        cell = doc.get('cell', 1.0)
+        vols = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
+        xs = [p[0] * cell for v in vols for p in v['poly']]; ys = [p[1] * cell for v in vols for p in v['poly']]
+        mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        dx, dy = OUT.get(o.get('front', 'S'), OUT['S'])
+        ax, ay = o['at'][0] * G, o['at'][1] * G
+        # the plan's +x runs along (dy, -dx) and its +y along the front (dx, dy): as kit-render turns a piece
+        place_m = lambda p: [round(ax + ((p[0] - mx) * dy + (p[1] - my) * dx) / 0.6, 4), round(ay + (-(p[0] - mx) * dx + (p[1] - my) * dy) / 0.6, 4)]
+        place = lambda p: place_m((p[0] * cell, p[1] * cell))
+        out = []
+        for v in vols:
+            ground = v.get('base', 0) <= 0.05
+            low = ground and v.get('roof', {}).get('kind') == 'flat' and v.get('top', 0) - v.get('base', 0) <= LOW_BLOCK
+            # the poly's walls in its own winding (model.ts wound(): counter-clockwise), so steps' wall indices match
+            pts = [list(p) for p in v['poly']]
+            if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
+            out.append(dict(id=v['id'], name=v.get('name', v['id']), poly=[place(p) for p in pts], base=v.get('base', 0), top=v.get('top', 0),
+                            role='landing' if low else 'block' if ground and not v.get('colonnade') else 'above',
+                            **({'steps': sorted(v['steps']['walls'])} if low and v.get('steps', {}).get('walls') else {})))
+        # a colonnade's columns stand in the way, each as its pedestal's (or plinth's) square, turned with its wall
+        cols = []
+        for v in vols:
+            col = v.get('colonnade')
+            if not col: continue
+            cpts = columns_at(v, doc)
+            if not cpts: continue
+            h_ = (1.55 if col.get('pedestal') else 1.25) * col['width'] / 2
+            pts = [list(p) for p in v['poly']]
+            if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
+            for c in cpts:
+                # the wall the column stands by gives its square's turn: the nearest of the poly's walls
+                walls = [((pts[i][0] * cell, pts[i][1] * cell), (pts[(i + 1) % len(pts)][0] * cell, pts[(i + 1) % len(pts)][1] * cell)) for i in range(len(pts))]
+                a, b = min(walls, key=lambda w: LineString(w).distance(Point(c)))
+                L = math.hypot(b[0] - a[0], b[1] - a[1]); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                sq = [(c[0] + su * ux * h_ - sv * uy * h_, c[1] + su * uy * h_ + sv * ux * h_) for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                cols.append(dict(vol=v['id'], poly=[place_m(p) for p in sq], base=v.get('base', 0)))
+        foot = unary_union([Polygon([(p[0] / G, p[1] / G) for p in v['poly']]) for v in out if v['role'] != 'above'])
+        on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(foot)]
+        if not on:
+            err('building-ground', f"{label(o)}: not wholly on one flat terrace", o['at'], [o['id']]); continue
+        h = T[on[0]]['h']
+        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id']))
+        geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {})))
+    return inst, geo
+
+
 def glyphs(objs, floor_u, T, G, nx, ny, placed, err, label):
     """Glyph paths ({kind: glyph, pts: [[x, y] or [x, y, z m]], w?, tint?, state?}): runes carved flush into the floor
     that carry a well's power, drawn to size by the renderer (kit-glyph.ts). Each becomes one glyph.run: pts resolved to
@@ -1177,6 +1279,8 @@ def compile_scene(sc):
     inst += pipes(kind('pipe'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += glyphs(kind('glyph'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += wears(kind('wear'), G, nx, ny, err, label)
+    b_inst, b_geo = buildings(kind('building'), floor_u, T, G, err, label)
+    inst += b_inst
 
     # ---- reachability: cells by terrace, joined where steps are small, plus flights ----
     walk = {c for c in T if T[c].get('edge') != 'wall' and T[c].get('walk', True)}
@@ -1203,6 +1307,7 @@ def compile_scene(sc):
 
     # ---- the asset contract ----
     for it in inst:
+        if it['p'].startswith('building.'): continue     # drawn from its own file, not a kit piece
         pc = KIT['pieces'].get(it['p'])
         at = (it['x'] / G, it['y'] / G)
         if pc is None: err('piece', f"no piece {it['p']!r} in kit.json", at, [it['src']]); continue
@@ -1221,7 +1326,7 @@ def compile_scene(sc):
         out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=T[ch]['mat'], polys=polys))
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
-    return result(floors=out_floors, instances=inst, pieces=counts)
+    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}))
 
 
 def compile_layout(name):

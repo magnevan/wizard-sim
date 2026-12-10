@@ -47,6 +47,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
   const srcs: Src[] = [];
   for (const piece of kit.children) {
     if (piece.userData.floor) continue;   // the floors: few, large, and what everything stands on
+    if (piece.userData.noBatch) continue;   // a piece whose shaders read its own space (a building, kit-buildings.ts)
     const walk = (o: THREE.Object3D, moving: boolean) => {
       if (!o.visible) return;
       moving ||= o.name.toLowerCase().startsWith('spin');

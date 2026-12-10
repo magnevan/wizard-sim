@@ -14,7 +14,10 @@
  *
  * `3d.coat.fire.mode` picks how the fire sits on the glass: 0 streaks (thin wavering strands of flame up the glass into
  * the crest's ribbon, the glass clear between them), 1 sheet (tongues climb the whole pane), 2 volume (the glass stays clear and warm; the flames
- * are a volume of painted flames hugging both faces).
+ * are a volume of painted flames hugging both faces), 3 licks (separate tongues born at the foot that run up the glass,
+ * stretching and thinning, and burn out or flow into the crest's ribbon), 4 heating element (a grid of thin glowing
+ * wires in the glass, hot pulses running along them), 5 lava lamp (the pane glows molten, bright blobs rising and merging
+ * in it), 6 ember updraft (many small embers streaming up the face, launched off the crest in a plume).
  * why: code/2026-12-06-coated-fields
  */
 import * as THREE from 'three';
@@ -26,7 +29,7 @@ import { ParticleBatch, premulMaterial } from './particles';
 import { defKnob, setKnob } from '../../art/fx-knobs';
 import { urlKnobs } from './knobs3d';
 
-const MODE = defKnob('3d.coat.fire.mode', 0, { min: 0, max: 2, step: 1, help: 'Fire coat on Shield: 0 streaks and a crest ribbon, 1 a sheet of tongues, 2 a volume of flames on both faces' });
+const MODE = defKnob('3d.coat.fire.mode', 0, { min: 0, max: 6, step: 1, help: 'Fire coat on Shield: 0 streaks and a crest ribbon, 1 a sheet of tongues, 2 a volume of flames on both faces, 3 licks (tongues travelling up the glass) and a crest ribbon, 4 heating element (glowing wires), 5 lava-lamp glass, 6 ember updraft' });
 { const u = urlKnobs(); if (MODE.id in u) setKnob(MODE.id, u[MODE.id]); }
 const uMode = { get value() { return MODE.v; }, set value(_v: number) { /* the knob owns it */ } };
 
@@ -34,7 +37,7 @@ const uMode = { get value() { return MODE.v; }, set value(_v: number) { /* the k
 const CREST = 4.9 - 0.45;
 const NSEG = 24, NHIT = 8, NMEM = 24;
 /** Standing flames, smoke and embers at most; per hit. */
-const N_FLAME = 260, N_SMOKE = 80, N_EMBER = 160;
+const N_FLAME = 260, N_SMOKE = 80, N_EMBER = 640;
 const HIT_FLAMES = 28, HIT_SMOKE = 3, HIT_EMBERS = 20;
 /** Seconds the char along the seam lingers after the field is gone. */
 const CHAR_LIFE = 3.5;
@@ -66,6 +69,204 @@ vec3 cfMax(vec3 a, vec3 b) { return vec3(max(a.x, b.x), a.x > b.x ? a.y : b.y, m
 // field warped by scrolling noise and leaning by region, so they sway, lean and now and then cross; they come in clusters
 // with gaps (and more near the chain's ends), most short from the foot and a few climbing into the crest; a bright pulse
 // races up each, they flicker sideways, and their tips are eroded off by noise along them. Nothing appears or scales.
+// licks: separate tongues of flame travelling up the glass. Each column cell runs two lanes of licks, one life after
+// another (0.4 to 0.9 s each, new dice every life): a tongue grows out of the foot, lifts off once it is full length,
+// races up the pane stretching, swaying and thinning, and erodes away partway up (or runs on into the crest). Births
+// grow from nothing at the foot and deaths erode, so nothing pops. Hollow and bright-edged, premultiplied.
+vec4 cfLicks(float u, float y, float H, float dEdge, float g, float gut, float flare, float s, float dens) {
+  float t = uTime;
+  float wu = u + (fbm(vec2(u * 0.9 + s, y * 0.8 - t * 3.5)) - 0.5) * 0.45 + sin(y * 2.1 - t * 9.0 + u * 1.7) * 0.05;
+  float cell0 = floor(wu * dens);
+  float endB = exp(-dEdge / 0.8);
+  vec4 acc = vec4(0.0);
+  for (int k = -1; k <= 1; k++) {
+    float id = cell0 + float(k);
+    for (int ln = 0; ln < 2; ln++) {
+      float sd = s + float(ln) * 31.7;
+      float life = 0.4 + 0.5 * h21(vec2(id, sd + 1.3));
+      float ph0 = t / life + h21(vec2(id, sd + 2.9));
+      float cyc = floor(ph0), ph = fract(ph0);
+      vec2 kk = vec2(id * 1.37 + cyc * 17.3, sd);   // this lick's own dice, new each life
+      if (h21(kk + 0.7) > (0.3 + 0.5 * g) * (0.75 + 0.25 * gut) + endB * 0.75) continue;
+      float reach = (0.8 + (H + 0.8) * pow(h21(kk + 3.3), 1.3 + 1.4 * (1.0 - g) - endB)) * (0.65 + 0.35 * g) * gut + flare * 1.5;
+      float len = (0.7 + 0.8 * h21(kk + 5.1)) * (0.75 + 0.45 * g) * (1.0 + flare * 0.5);
+      float top = (reach + 0.3 * len) * pow(ph, 0.8);
+      float base = max(0.0, top - len * (0.6 + 0.9 * ph));
+      if (y < base - 0.05 || y > top + 0.05) continue;
+      float v = clamp((y - base) / max(top - base, 0.05), 0.0, 1.0);
+      // a wiry strand: jagged kinks that ride up with it (keyed to its own top) and a hook bending its tip aside
+      float yl = y - top;
+      float cx = (id + 0.5 + (h21(kk + 7.0) - 0.5) * 0.5) / dens
+        + (h21(kk + 9.0) - 0.5) * 0.2 * (y - base) + sin(t * 7.0 + id * 2.3 + float(ln)) * 0.05 * ph
+        + (vnoise(vec2(yl * 3.5, kk.x * 5.0)) - 0.5) * 0.24 + (vnoise(vec2(yl * 9.0 + t * 4.0, kk.x * 3.0)) - 0.5) * 0.08
+        + (h21(kk + 11.0) - 0.5) * 0.5 * v * v;
+      float w = (0.055 + 0.025 * g) * (1.0 - 0.4 * ph) * (1.0 + flare * 0.4)
+        * pow(1.0 - v, 0.5) * mix(1.0, smoothstep(0.0, 0.2, v), smoothstep(0.0, 0.15, base));
+      float q = abs(wu - cx) / max(w, 0.004);
+      if (q > 4.0) continue;
+      float n = fbm(vec2(id * 3.1 + cyc * 7.0 + u * 4.0, y * 1.6 - t * 7.0));
+      float th = 0.1 + 0.15 * v + 0.7 * smoothstep(0.55, 1.0, ph);
+      float alive = smoothstep(0.0, 0.12, n - th + 0.3) * smoothstep(0.0, 0.08, top);
+      // a yellow-white core, an orange body, a soft orange glow round it
+      float core = 1.0 - smoothstep(0.35, 0.6, q);
+      float body = 1.0 - smoothstep(0.8, 1.05, q);
+      float glow = (1.0 - smoothstep(1.0, 4.0, q)) * (1.0 - body);
+      vec3 c = mix(vec3(2.0, 0.55, 0.05), vec3(2.5, 2.0, 0.9), core);
+      c = mix(c, vec3(1.4, 0.3, 0.04), smoothstep(0.75, 1.0, v) * (1.0 - core));
+      float a = body * 0.95 * alive;
+      vec4 o = vec4(c * a, a) + vec4(1.1, 0.3, 0.03, 0.55) * glow * glow * alive;
+      acc = acc + o * (1.0 - acc.a);
+    }
+  }
+  return acc;
+}
+// Modes 4 to 6 are walls of the element's own material in Shield's shape: the coat takes the pane over (coatFireDim 1:
+// no gold glass, no gold crest, edges or foot) and draws its own crest line, foot line and ends, so it still reads as a
+// wall that blocks. Colours are kept low in green: on the pale stone anything yellowish reads as cream.
+float coatFireDim(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
+  return uCFMode > 3.5 ? 1.0 : 0.0;
+}
+// a hot metal's colour: black-red cold, deep red, orange, orange-white only at its hottest
+vec3 cfMetal(float h) {
+  vec3 c = mix(vec3(0.05, 0.006, 0.002), vec3(0.5, 0.035, 0.006), smoothstep(0.08, 0.45, h));
+  c = mix(c, vec3(1.8, 0.3, 0.02), smoothstep(0.55, 1.0, h));
+  return mix(c, vec3(2.6, 1.5, 0.55), smoothstep(1.15, 1.6, h));
+}
+// heating element: a toaster-grid wall of black-red metal. A heavy bar along the crest, the ends and the foot (the foot
+// glowing hottest), a grid of wires between them over a dark smoky heat; each wire carries its own hot pulses racing along
+// it, and its own flicker; above the crest only a faint glow of heat. A blow heats the wires round it white; weakening
+// cools them and opens dead gaps.
+vec4 cfWires(float u, float y, float H, float dC, float dEdge, float g, float hold, float flare, float s) {
+  float t = uTime;
+  if (dC > 0.12) return vec4(vec3(0.5, 0.05, 0.008), 0.25) * exp(-dC / 0.25) * (0.5 + 0.5 * g);
+  float sh = (vnoise(vec2(u * 2.0, y * 2.0 - t * 7.0)) - 0.5) * 0.02 * (0.6 + 0.6 * g);
+  float sp = 0.42;
+  vec2 c = vec2(u + sh, y + sh * 0.6) / sp, id = floor(c), f = fract(c) - 0.5;
+  float dV = abs(f.x) * sp, dH = abs(f.y) * sp;
+  float base = 0.18 + 0.12 * g;
+  float hv = base + 0.2 * (h21(vec2(id.x, s)) - 0.5) + 0.2 * (vnoise(vec2(id.x * 3.1, t * 9.0 + s)) - 0.5);
+  float hh = base + 0.2 * (h21(vec2(id.y, s + 5.0)) - 0.5) + 0.2 * (vnoise(vec2(id.y * 2.7, t * 8.0 + s)) - 0.5);
+  float dirH = h21(vec2(id.y, s + 9.0)) < 0.5 ? -1.0 : 1.0;
+  float fv = fract(y * 0.2 - t * (1.2 + 1.0 * h21(vec2(id.x, s + 3.0))) + h21(vec2(id.x, s + 4.0)));
+  float fh = fract(u * 0.16 * dirH - t * (0.8 + 0.6 * h21(vec2(id.y, s + 6.0))) + h21(vec2(id.y, s + 7.0)));
+  float pv = smoothstep(0.45, 0.9, fv) * (1.0 - smoothstep(0.93, 1.0, fv)), ph = smoothstep(0.5, 0.9, fh) * (1.0 - smoothstep(0.93, 1.0, fh));
+  pv *= step(0.35, h21(vec2(id.x, s + 8.0))) * (0.6 + 0.4 * g); ph *= step(0.45, h21(vec2(id.y, s + 10.0))) * (0.6 + 0.4 * g);
+  hv += pv * 1.4; hh += ph * 1.4;
+  float cool = 1.0 - hold;
+  float gapV = smoothstep(cool * 0.9 - 0.1, cool * 0.9 + 0.1, h21(vec2(id.x, floor(c.y + 0.5)) + s + 21.0));
+  float gapH = smoothstep(cool * 0.9 - 0.1, cool * 0.9 + 0.1, h21(vec2(floor(c.x + 0.5), id.y) + s + 23.0));
+  hv = (hv * (1.0 - 0.55 * cool) + flare * 1.4) * gapV;
+  hh = (hh * (1.0 - 0.55 * cool) + flare * 1.4) * gapH;
+  float wV = (0.026 + 0.008 * g) * (1.0 + 0.7 * clamp(hv - 0.5, 0.0, 1.0));
+  float wH = (0.026 + 0.008 * g) * (1.0 + 0.7 * clamp(hh - 0.5, 0.0, 1.0));
+  float lv = 1.0 - smoothstep(wV * 0.5, wV, dV), lh = 1.0 - smoothstep(wH * 0.5, wH, dH);
+  float node = 1.0 - smoothstep(0.03, 0.05, length(f * sp));
+  float heat = max(max(lv * hv, lh * hh), node * max(hv, hh));
+  float line = max(max(lv, lh), node) * step(0.02, max(hv, hh));
+  // the frame: heavy bars along the crest and the ends, the foot a glowing element; pulses run along the crest bar too
+  float bC = 1.0 - smoothstep(0.06, 0.085, abs(dC + 0.05)), bF = 1.0 - smoothstep(0.07, 0.1, y), bE = 1.0 - smoothstep(0.055, 0.08, dEdge);
+  float fc = fract(u * 0.15 - t * 1.4 + s);
+  float hC = base + 0.15 + 1.3 * smoothstep(0.55, 0.92, fc) * (1.0 - smoothstep(0.94, 1.0, fc)) + flare * 1.2;
+  float hF = (0.95 + 0.25 * vnoise(vec2(u * 2.5, t * 4.0))) * (0.6 + 0.4 * hold) + flare;
+  float hE = base + 0.25 + flare;
+  float frame = max(max(bC, bF), bE);
+  float fh2 = bF >= max(bC, bE) ? hF : bC >= bE ? hC : hE;
+  heat = mix(heat, fh2, frame); line = max(line, frame);
+  float gv = exp(-dV / (0.03 + 0.1 * clamp(hv - 0.4, 0.0, 1.5))) * clamp(hv - 0.4, 0.0, 1.5);
+  float gh = exp(-dH / (0.03 + 0.1 * clamp(hh - 0.4, 0.0, 1.5))) * clamp(hh - 0.4, 0.0, 1.5);
+  float gf = exp(-y / 0.25) * hF * 0.8;
+  float glow = min(1.0, max(max(gv, gh), gf)) * (1.0 - line);
+  vec4 o = vec4(cfMetal(heat) * line, line);
+  o += vec4(vec3(1.3, 0.16, 0.015) * glow * 0.75, glow * 0.6) * (1.0 - o.a);
+  // between the wires: a dark smoky heat, redder low down
+  vec3 tint = mix(vec3(0.03, 0.006, 0.002), vec3(0.22, 0.02, 0.004), exp(-y / 1.2));
+  o += vec4(tint, 0.82) * (1.0 - o.a);
+  return o;
+}
+// lava: a molten wall. Dark crust troughs and deep red-orange flow churning in it, hotter at the foot, bright blobs
+// (orange, yellow cores) rising in lanes and merging. Its top is a ragged molten lip with a glowing edge, its ends a dark
+// crust rim, its foot white-hot where it meets the stone. A blow swells the heat round it; weakening crusts it over.
+vec4 cfLava(float u, float y, float H, float dC, float dEdge, float g, float hold, float flare, float s) {
+  float t = uTime;
+  float lip = 0.1 * (vnoise(vec2(u * 1.6 + s, t * 0.7)) - 0.35) + 0.06 * sin(u * 3.1 - t * 1.3);
+  float inside = 1.0 - smoothstep(lip - 0.02, lip + 0.02, dC);
+  if (inside <= 0.0) return vec4(0.0);
+  vec2 w = vec2(fbm(vec2(u * 0.5 + s, y * 0.5 - t * 0.4)), fbm(vec2(u * 0.5 + 7.0, y * 0.5 - t * 0.45 + s)));
+  float body = fbm(vec2(u * 0.8, y * 0.7 - t * 1.6) + w * 1.8);
+  float F = 0.0, lane = 1.0, span = H + 1.6;
+  float c0 = floor(u / lane);
+  for (int k = -1; k <= 1; k++) {
+    float cid = c0 + float(k);
+    for (int j = 0; j < 3; j++) {
+      vec2 kk = vec2(cid, s + float(j) * 13.1);
+      float by = -0.8 + span * fract(t * (1.0 + 1.0 * h21(kk + 1.0)) * (0.55 + 0.45 * hold) / span + h21(kk + 2.0));
+      float bx = (cid + 0.5 + (h21(kk + 3.0) - 0.5) * 0.6) * lane + sin(t * 1.3 + h21(kk + 4.0) * 6.28) * 0.18;
+      float r = (0.22 + 0.22 * h21(kk + 5.0)) * (0.8 + 0.3 * g) * (1.0 + 0.15 * sin(t * 2.3 + kk.x + float(j)));
+      vec2 d = vec2(u - bx, (y - by) * 0.8);
+      F += exp(-dot(d, d) / (r * r));
+    }
+  }
+  float blob = smoothstep(0.55, 0.72, F), core = smoothstep(0.95, 1.4, F);
+  float rim = smoothstep(0.38, 0.55, F) * (1.0 - blob);
+  float vy = clamp(y / max(H, 0.5), 0.0, 1.0);
+  float melt = smoothstep(0.45, 0.72, body + 0.2 * exp(-y / 0.9) - 0.15 * vy) * (0.55 + 0.45 * hold);
+  vec3 lc = mix(vec3(0.04, 0.004, 0.002), vec3(0.45, 0.03, 0.006), melt);
+  lc = mix(lc, vec3(1.3, 0.15, 0.015), smoothstep(0.75, 1.0, melt) * exp(-y / 1.2));
+  lc = mix(lc, vec3(0.9, 0.07, 0.01), rim);
+  lc = mix(lc, mix(vec3(1.9, 0.38, 0.03), vec3(2.6, 1.3, 0.25), core), blob);
+  // the shape's lines in lava: a crusted rim at the ends, a glowing molten lip along the top, a white-hot foot
+  lc = mix(lc, vec3(0.03, 0.003, 0.001), exp(-dEdge / 0.1) * 0.85);
+  lc = mix(lc, vec3(1.9, 0.35, 0.03), exp(-abs(dC - lip) / 0.05) * 0.9);
+  lc = mix(lc, vec3(2.5, 1.2, 0.25), exp(-y / 0.07));
+  lc += vec3(1.6, 0.35, 0.03) * flare;
+  float a = 0.98 * inside;
+  return vec4(lc * a, a);
+}
+// embers: a wall made of embers and dark smoke. A dark warm smoke haze fills the shape, rising; bright embers stream up
+// it in mixed sizes (a few big ones streaking), thickest low; the foot is a bed of glowing coals, the crest and the ends
+// a dense line of sparks; the plume off the crest is particles (with the soot over it).
+vec4 cfUpdraft(float u, float y, float H, float dC, float dEdge, float g, float gut, float flare, float s) {
+  float t = uTime;
+  vec4 acc = vec4(0.0);
+  float wu = u + (vnoise(vec2(u * 1.5, y * 1.0 - t * 2.0)) - 0.5) * 0.3;
+  for (int L = 0; L < 3; L++) {
+    float fl = float(L);
+    float sc = L == 0 ? 6.0 : L == 1 ? 10.0 : 2.6, rows = L == 0 ? 2.2 : L == 1 ? 3.2 : 0.9;
+    float cu = wu * sc + fl * 0.37, col = floor(cu);
+    float spd = (L == 2 ? 6.0 + 3.0 * h21(vec2(col, s + fl)) : 3.5 + 3.0 * h21(vec2(col, s + fl))) * (0.8 + 0.3 * g);
+    float cy = (y - t * spd) * rows + h21(vec2(col, s + fl + 3.0)) * 10.0, row = floor(cy);
+    vec2 kk = vec2(col, row + fl * 101.0);
+    vec2 dp = vec2(0.3 + 0.4 * h21(kk + s), 0.3 + 0.4 * h21(kk + s + 1.0));
+    vec2 d = (vec2(fract(cu), fract(cy)) - dp) / vec2(sc, rows);
+    d.y *= L == 2 ? 0.25 : 0.6;
+    float r = L == 2 ? 0.05 + 0.02 * h21(kk + 7.0) : (0.026 + 0.02 * h21(kk + 7.0)) * (1.0 + 0.5 * exp(-y / 0.8));
+    float dens = (0.3 + 0.55 * g) * gut * (exp(-y / (0.7 + 1.2 * g)) * 1.1 + 0.1) + exp(-dEdge / 0.6) * 0.25 + flare * 0.6;
+    if (L == 2) dens = (0.12 + 0.25 * g) * gut + flare * 0.3;
+    float on = smoothstep(0.0, 0.15, dens - h21(kk + 9.0)) * (1.0 - smoothstep(0.1, 0.5, dC));
+    float fk = 0.7 + 0.3 * sin(t * 25.0 + kk.x * 7.0 + kk.y);
+    float ld = length(d) / r;
+    float m = (1.0 - smoothstep(0.55, 1.0, ld)) * on;
+    float glow = exp(-ld / 1.4) * 0.6 * on * (1.0 - m);
+    float cool = clamp(y / (H + 0.5), 0.0, 1.0);
+    vec3 core = L == 2 ? vec3(2.2, 0.6, 0.05) : mix(vec3(2.6, 1.4, 0.4), vec3(2.0, 0.45, 0.04), cool);
+    vec3 rimc = mix(vec3(1.2, 0.12, 0.012), vec3(0.6, 0.04, 0.006), cool);
+    vec3 c = mix(core, rimc, smoothstep(0.1, 0.45, ld)) * fk;
+    vec4 o = vec4(c * m, m) + vec4(vec3(0.8, 0.09, 0.012) * glow * 0.6, glow * 0.45);
+    acc = acc + o * (1.0 - acc.a);
+  }
+  // the shape's lines in sparks: a dense flickering line along the crest and the ends, a bed of coals at the foot
+  float spark = 0.55 + 0.45 * vnoise(vec2(u * 14.0 - t * 9.0, y * 6.0 + t * 5.0));
+  float lineC = exp(-abs(dC + 0.03) / 0.045) * spark, lineE = exp(-dEdge / 0.05) * spark * step(dC, 0.05);
+  float coals = exp(-y / 0.12) * (0.7 + 0.3 * vnoise(vec2(u * 5.0, t * 3.0)));
+  float ln = clamp(max(max(lineC, lineE), coals), 0.0, 1.0);
+  vec3 lnc = mix(vec3(1.7, 0.28, 0.02), vec3(2.5, 1.2, 0.3), smoothstep(0.6, 1.0, ln) * coals + 0.3 * smoothstep(0.85, 1.0, ln));
+  acc = acc + vec4(lnc * ln, ln) * (1.0 - acc.a);
+  // the dark smoke the wall is made of, rising, a dull red glow in it low down; it thins out above the crest
+  float sm = fbm(vec2(u * 0.9 + s, y * 0.8 - t * 1.4));
+  float hz = (0.72 + 0.2 * smoothstep(0.3, 0.7, sm)) * (1.0 - smoothstep(-0.05, 0.4, dC));
+  vec3 hc = mix(vec3(0.025, 0.009, 0.005), vec3(0.16, 0.015, 0.004), exp(-y / 0.5));
+  return acc + vec4(hc * hz, hz) * (1.0 - acc.a);
+}
 vec4 cfStrands(float u, float y, float H, float dEdge, float g, float gut, float flare, float s, float dens) {
   float t = uTime;
   float lean = (vnoise(vec2(u * 0.35 + s, 3.0 + t * 0.4)) - 0.5) * 2.2;
@@ -115,7 +316,7 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
   vec2 p = vec2(u, y);
   vec3 tg = vec3(0.0, 1.0, 0.0);
   float mode = uCFMode;
-  if (mode < 0.5) {
+  if (mode < 0.5 || (mode > 2.5 && mode < 3.5)) {
     // streaks (cfStrands, composited below) over the foot they rise from, the chain's ends, and the crest's burning edge
     // (the ribbon above carries it on)
     tg = cfTongues(p, y, (0.45 + 0.45 * g) * gut + flare * 1.4, s);
@@ -125,7 +326,7 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
     // sheet: tongues climbing the whole pane from its foot, and the crest burning
     tg = cfTongues(p, y, (2.0 + 2.2 * g) * gut + flare * 2.5, s);
     tg = cfMax(tg, cfTongues(p, dC + 0.5, (0.6 + 0.5 * g) * gut + flare, s + 4.0));
-  } else {
+  } else if (mode < 2.5) {
     // volume: the glass only carries a thin burning line at its foot and crest; the flames are off it
     tg = cfTongues(p, y + 0.05, (0.3 + 0.25 * g) * gut + flare * 1.6, s);
     tg = cfMax(tg, cfTongues(p, dC + 0.15, (0.25 + 0.2 * g) * gut + flare * 0.8, s + 4.0));
@@ -148,6 +349,7 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
   float wob = 0.85 + 0.15 * vnoise(vec2(u * 2.0, y * 1.5 - uTime * 4.0));
   float warm = (near * (0.38 + 0.3 * g) * gut * wob + flare * 0.35) * caught;
   warm = min(warm, 0.7);
+  if (mode > 3.5) warm = 0.0;   // the element walls bring their own heat
   o += vec4(vec3(0.85, 0.24, 0.03) * warm, warm * 0.55) * (1.0 - o.a);
   if (mode < 0.5) {
     // two layers of streaks at different densities and warps, so they never line up into a comb
@@ -156,6 +358,17 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
     st = st + st2 * (1.0 - st.a);
     st *= caught * gaps;
     o = st + o * (1.0 - st.a);
+  } else if (mode > 3.5) {
+    vec4 lk = mode < 4.5 ? cfWires(u, y, H, dC, dEdge, g, hold, flare, s) : mode < 5.5 ? cfLava(u, y, H, dC, dEdge, g, hold, flare, s) : cfUpdraft(u, y, H, dC, dEdge, g, gut, flare, s);
+    lk *= caught;
+    o = lk + o * (1.0 - lk.a);
+  } else if (mode > 2.5) {
+    // two layers of licks at different densities, so the climbing tongues never fall into ranks
+    vec4 lk = cfLicks(u, y, H, dEdge, g, gut, flare, s, 1.3 + 1.1 * g);
+    vec4 lk2 = cfLicks(u + 2.3, y, H, dEdge, g, gut, flare, s + 13.0, 2.0 + 1.4 * g);
+    lk = lk + lk2 * (1.0 - lk.a);
+    lk *= caught;
+    o = lk + o * (1.0 - lk.a);
   }
   // a flare's flash and a pass's glowing hole
   o.rgb += vec3(2.2, 0.9, 0.12) * min(1.0, flare) * 0.35 * caught + vec3(2.0, 0.8, 0.1) * pass * 0.8;
@@ -218,13 +431,13 @@ Particle standFlame(float slot, float back) {
   vec2 cy = cycleOf(slot, T, L); float a = cy.x, key = cy.y;
   Site st = siteAt((slot + rnd(key, 3.0)) / uCount * uTotal);
   float g = cfGrade(st.c.x), rise = st.c.y, live = st.c.z, hold = st.c.w, broke = st.d.x;
-  if (uCFMode < 0.5 && broke < 0.0) return P0();   // streaks: the crest is the ribbon; these only fly at a break
+  if ((uCFMode < 0.5 || uCFMode > 2.5) && broke < 0.0) return P0();   // streaks: the crest is the ribbon; these only fly at a break
   if (rnd(key, 14.0) > 0.45 + 0.55 * g) return P0();
   if (broke < 0.0 && rnd(key, 7.0) > 0.2 + 0.8 * hold) return P0();   // guttering; a break flings them all
   float H = CREST * min(rise, 1.1);
   float r = rnd(key, 4.0), side = rnd(key, 5.0) < 0.5 ? -1.0 : 1.0;
   // what it is: 0 on the crest, 1 at the foot, 2 on a face, 3 up a chain's end
-  float kind = uCFMode < 0.5 ? (r < 0.6 ? 0.0 : r < 0.82 ? 1.0 : 3.0) : uCFMode < 1.5 ? (r < 0.8 ? 0.0 : 1.0) : (r < 0.3 ? 0.0 : 2.0);
+  float kind = (uCFMode < 0.5 || uCFMode > 2.5) ? (r < 0.6 ? 0.0 : r < 0.82 ? 1.0 : 3.0) : uCFMode < 1.5 ? (r < 0.8 ? 0.0 : 1.0) : (r < 0.3 ? 0.0 : 2.0);
   float ends = st.d.w;
   if (kind > 2.5) {
     bool eA = mod(ends, 2.0) > 0.5, eB = ends > 1.5;
@@ -262,6 +475,7 @@ Particle hitFlame(float s, float back) {
   float key = N.w * 64.0 + i, age = A.w - back;
   // a blow: tongues of flame leaping up the glass from where it landed, a few spat out of the face; staggered so the
   // flare keeps climbing for a beat
+  if (uCFMode > 3.5 && B.x < 1.5) return P0();   // wires, lava and embers answer a blow on the glass, not with tongues
   float delay = B.x < 1.5 ? 0.12 * rnd(key, 9.0) : 0.0;
   age -= delay;
   float life = B.x < 1.5 ? 0.3 + 0.2 * rnd(key, 1.0) : 0.34 + 0.26 * rnd(key, 1.0), a = age / life;
@@ -409,6 +623,15 @@ Particle emitParticle(float slot, float back) {
   vec3 v = vec3(0.0, 2.0 + 2.5 * rnd(key, 5.0), 0.0) + st.dir * (rnd(key, 7.0) - 0.5) * 1.2;
   float w = live * cfCatch(st.d.y - back);
   vec3 pos = base + v * a * L + st.dir * sin(a * 9.0 + key) * 0.18 + st.n * cos(a * 7.0 + key) * 0.12;
+  if (uCFMode > 5.5) {
+    // the updraft's plume: embers racing up the face from low on it, accelerating, launched off the crest and spreading
+    float tf = a * L, y0 = 0.05 + H * 0.4 * pow(rnd(key, 15.0), 2.0);
+    float yy = y0 + (4.0 + 3.0 * rnd(key, 5.0)) * tf * (1.0 + 0.5 * tf), over = max(0.0, yy - H);
+    float side = rnd(key, 16.0) < 0.5 ? -1.0 : 1.0;
+    pos = st.foot + vec3(0.0, yy, 0.0) + st.n * (side * (0.05 + 0.04 * rnd(key, 6.0)) + side * over * (0.25 + 0.4 * rnd(key, 17.0)))
+      + st.dir * ((rnd(key, 7.0) - 0.5) * 0.3 * (1.0 + over) + sin(tf * 6.0 + key) * 0.08);
+    w *= smoothstep(0.0, 0.08, a) * (1.0 - smoothstep(H + 1.2, H + 3.0, yy));
+  }
   if (broke >= 0.0 && b >= 0.0) {
     if (b > 0.9) return P0();
     base = st.foot + vec3(0.0, H * rnd(key, 9.0), 0.0);
@@ -416,8 +639,9 @@ Particle emitParticle(float slot, float back) {
     a = b / 0.9; w = 1.0;
   }
   Particle p = P0(); p.alive = w > 0.02;
-  p.pos = pos; p.size = 0.03 + 0.025 * rnd(key, 8.0); p.stretch = 0.03;
-  p.col = vec4(0.05 + 0.8 * a, 0.0, 0.0, w * (1.0 - smoothstep(0.7, 1.0, a)));
+  bool plume = uCFMode > 5.5 && !(broke >= 0.0 && b >= 0.0);
+  p.pos = pos; p.size = (0.03 + 0.025 * rnd(key, 8.0)) * (plume ? 2.0 + 1.5 * step(0.85, rnd(key, 18.0)) : 1.0); p.stretch = 0.03;
+  p.col = vec4((plume ? 0.15 : uCFMode > 5.5 ? 0.3 : 0.05) + (plume ? 0.7 : 0.6) * a, 0.0, 0.0, w * (1.0 - smoothstep(0.7, 1.0, a)));
   return p;
 }`;
 
@@ -518,7 +742,7 @@ class CrestRibbon {
   /** Rebuilt each frame from the segments wearing the coat (a few hundred vertices). */
   update(list: CoatSeg[], heightAt: HeightAt, mode: number): void {
     const P: number[] = [], R: number[] = [], S: number[] = [];
-    if (mode === 0) for (const s of list) {
+    if (mode === 0 || mode === 3) for (const s of list) {
       const g = grade(s.k), H = CREST * Math.min(s.rise, 1.1), top = 1.6 + 1.8 * g;
       let on = s.live * Math.max(0, Math.min(1, (catchOf(s.age) - 0.6) / 0.4));
       if (s.broke >= 0) on = Math.max(0, 1 - s.broke / 0.12);
@@ -546,6 +770,7 @@ interface Mem { ax: number; az: number; bx: number; bz: number; g: number; first
 class FireCoat implements CoatLook {
   readonly id = 1;
   readonly fn = 'coatFire';
+  readonly dim = 'coatFireDim';
   readonly glsl = GLASS;
   readonly uniforms = { uCFMode: uMode };
   readonly group = new THREE.Group();
@@ -588,9 +813,9 @@ class FireCoat implements CoatLook {
     });
     U.uNS.value = list.length; U.uTotal.value = total;
     const mode = Math.round(MODE.v);
-    this.flames.u.uCount.value = Math.min(N_FLAME, Math.ceil(total * ([9, 5, 16][mode] ?? 9)));
-    this.smoke.u.uCount.value = Math.min(N_SMOKE, Math.ceil(total * ([3, 2.4, 1.6][mode] ?? 1.6)));
-    this.embers.u.uCount.value = Math.min(N_EMBER, Math.ceil(total * 5));
+    this.flames.u.uCount.value = Math.min(N_FLAME, Math.ceil(total * ([9, 5, 16, 9, 9, 9, 9][mode] ?? 9)));
+    this.smoke.u.uCount.value = Math.min(N_SMOKE, Math.ceil(total * ([3, 2.4, 1.6, 3, 1.2, 1.5, 2.6][mode] ?? 1.6)));
+    this.embers.u.uCount.value = Math.min(N_EMBER, Math.ceil(total * ([5, 5, 5, 5, 2, 3, 30][mode] ?? 5)));
     // the hits on fields wearing it: newest first
     const keys = new Set(list.map((s) => s.key));
     const hs = hits.filter((h) => keys.has(h.key) && h.age >= 0 && h.age < 1.6).sort((a, b) => a.age - b.age).slice(0, NHIT);

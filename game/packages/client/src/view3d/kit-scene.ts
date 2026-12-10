@@ -56,6 +56,12 @@ export class KitScene {
   readonly occluders: Occluder[] = [];
   /** The batches drawing the static pieces (null with ?kitbatch=0). */
   batch: KitBatch | null = null;
+  /**
+   * The pieces the batches draw wholly, kept out of the scene (three would walk all of them every frame, for nothing);
+   * raycasts reach them here, and fade.ts's cut puts one back under the kit while it shows it on its own.
+   * why: code/2026-12-10-courtyard-frame-time
+   */
+  private shelf = new THREE.Group();
   /** ms the load took, the page's time (performance.now) when it was done, and the bytes fetched by then (resource timings). */
   loadMs = 0;
   loadedAt = 0;
@@ -98,7 +104,10 @@ export class KitScene {
     this.name = name;
     this.data = data;
     const kit = buildKit(this.data);
-    this.root.add(groundPlane(this.data), kit);
+    const under = groundPlane(this.data);
+    // the dark ground under the scene is drawn last: nearly all of it is covered (view3d.ts frontToBack sorts the rest)
+    under.renderOrder = 1;
+    this.root.add(under, kit);
     this.index(kit);
     await buildingsDrawn(data);
     this.timings.build = performance.now() - t1;
@@ -107,7 +116,9 @@ export class KitScene {
       const b = (this.batch = batchKit(kit));
       this.timings.batch = performance.now() - t2;
       this.root.add(b.group);
-      for (const o of this.occluders) o.cut = (on) => b.cut(o.obj, on);
+      const shelved = new Set(b.whole);
+      for (const p of b.whole) this.shelf.add(p);
+      for (const o of this.occluders) o.cut = (on) => { if (shelved.has(o.obj)) (on ? kit : this.shelf).add(o.obj); b.cut(o.obj, on); };
     }
     this.loadedAt = performance.now();
     this.loadMs = this.loadedAt - t0;
@@ -121,7 +132,7 @@ export class KitScene {
   private clear(): void {
     this.batch?.dispose();
     this.batch = null;
-    for (const o of [...this.root.children]) { this.root.remove(o); disposeKit(o); }
+    for (const o of [...this.root.children, ...this.shelf.children]) { o.removeFromParent(); disposeKit(o); }
     this.walkable.length = 0; this.occluders.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.floorGrid = null;
   }
 

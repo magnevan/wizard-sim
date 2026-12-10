@@ -37,6 +37,14 @@ export interface View3DOptions {
   hold?: boolean;
 }
 
+/**
+ * Opaque things nearest first (after their draw order), so what stands in front is drawn before what it hides and the
+ * hidden pixels' shading never runs. three's own order groups by material before depth.
+ * why: code/2026-12-10-courtyard-frame-time
+ */
+const frontToBack = (a: { groupOrder: number; renderOrder: number; z: number; id: number }, b: { groupOrder: number; renderOrder: number; z: number; id: number }): number =>
+  a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id;
+
 /** A wizard's drawn height (u): bodies.ts, 17/16 of the model's 2.54 u. */
 const WIZ_H = 2.7;
 
@@ -82,6 +90,7 @@ export class View3D implements GameView {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: !!opts.preserve, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.info.autoReset = false;   // reset once a frame: the effects stage renders in several passes
+    this.renderer.setOpaqueSort(frontToBack);
     const c = this.renderer.domElement;
     c.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%';
     this.hudCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';

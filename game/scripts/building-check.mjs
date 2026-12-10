@@ -235,22 +235,22 @@ try {
     // folding splits the panel into tabs and only the showing tab's cards can be clicked: bring one that has cards forward
     for (const t of await page.$$('#inspect .tabs button')) { if ((await cardsOf()).length) break; await t.click(); await settle(); }
     ok((await cardsOf()).length > 0, 'a tab with cards is showing');
-    ok((await cardsOf()).every((s) => s),`with folding on every card starts shut (${(await cardsOf()).length} cards)`);
+    ok((await cardsOf()).every((s) => s), `with folding on every card starts shut (${(await cardsOf()).length} cards)`);
     ok((await page.$eval('#inspect .sec:not(.offtab) .stone .sum', (e) => e.textContent.length)) > 8, 'a shut card says what it holds');
     await page.click('#inspect .sec:not(.offtab) .stone .twist'); await settle();
     ok((await cardsOf())[0] === false, 'its arrow opens it');
     await B('b.fold(true)'); await settle();
     ok((await cardsOf())[0] === false && (await cardsOf()).slice(1).every((s) => s), 'and it stays open across a redraw, the others shut');
-    // a solo section (the only one on its tab) hides its title and cannot be folded: these steps use a section that shows its title
-    const SEC = '#inspect .sec:not(.offtab):not(.solo)';
-    const all = await page.$(`${SEC} h4 .all`);
-    if (all) { await all.click(); await settle(); ok((await page.$$eval('#inspect .sec:not(.offtab):not(.solo):has(h4 .all) > .stone', (cs) => cs.every((c) => !c.classList.contains('shut')))), 'open all opens a section\'s cards'); }
-    if (await page.$(`${SEC} h4.fold`)) {
-      await page.click(`${SEC} h4.fold`); await settle();
-      ok(await page.$eval(SEC, (s) => s.classList.contains('shut')), 'a section title folds its section');
-      await page.click(`${SEC} h4.fold`); await settle();
-      ok(!(await page.$eval(SEC, (s) => s.classList.contains('shut'))), 'and opens it again');
-    } else console.log('skip section folding: every showing section is the only one on its tab');
+    // "open all" lives in a multi-card section, and with tabs on every such section is solo (its title hidden), so it cannot be clicked here
+    console.log('skip open all: with tabs on, every section holding cards is solo and hides its title (#116)');
+    // a solo section hides its title and cannot be folded; the Shape tab's sections (Walls, columns, stairs) are never solo
+    await page.click('#inspect .tabs [data-tab="shape"]'); await settle();
+    const SEC = '#inspect .sec:not(.offtab)';
+    ok(!!(await page.$(`${SEC} h4.fold`)), 'the Shape tab shows a section with a title');
+    await page.click(`${SEC} h4.fold`); await settle();
+    ok(await page.$eval(SEC, (s) => s.classList.contains('shut')), 'a section title folds its section');
+    await page.click(`${SEC} h4.fold`); await settle();
+    ok(!(await page.$eval(SEC, (s) => s.classList.contains('shut'))), 'and opens it again');
     await B('b.fold(false)'); await settle();
   } else console.log('skip folding: no cards on the selected volume');
 

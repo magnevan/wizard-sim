@@ -1,7 +1,8 @@
 /**
- * What the debug panels share (tune-panel.ts F2, tools-panel.ts F3, stats-panel.ts F4): a plain DOM
- * overlay on one edge, built the first time it opens, with a title bar, a close button and the
- * panels' styles; and the row of buttons at the top right (the help panel's "?" sits in it too).
+ * What the debug panels share (tune-panel.ts F2, tools-panel.ts F3, stats-panel.ts F4, profile-panel.ts F7): a plain
+ * DOM overlay on one edge, built the first time it opens, with a title bar, a close button and the panels' styles.
+ * Their buttons and keys are panel-bar.ts's, in the entry chunk; this file and the panels load on a panel's first
+ * use (lazy-panels.ts).
  *
  * The Tune and Tools panels share the right edge, so opening one closes the other; Stats opens on
  * the left, so its numbers stay in view while you tune. While a right panel is open the button row
@@ -13,12 +14,9 @@
  * never reach the canvas's walk / cast handlers.
  */
 
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
+import { h, setBarRight, type PanelButton } from './panel-bar';
+
+export { h };
 export const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** A collapsible section; returns its body. */
@@ -30,21 +28,11 @@ export function panelSection(label: string, open: boolean, parent: HTMLElement):
   return body;
 }
 
-let bar: HTMLDivElement | null = null;
-/** The fixed row of buttons at the top right; `order` sorts them left to right. */
-export function topBarAdd(btn: HTMLElement, order: number): void {
-  injectStyle();
-  if (!bar) { bar = h('div', 'dbg-bar'); document.body.appendChild(bar); }
-  btn.style.order = String(order);
-  bar.appendChild(btn);
-}
-
 const open: DebugPanel[] = [];
 
 function layoutBar(): void {
-  if (!bar) return;
   const right = open.find((p) => p.side === 'right');
-  bar.style.right = right?.rootEl ? `${right.rootEl.offsetWidth + 8}px` : '';
+  setBarRight(right?.rootEl ? `${right.rootEl.offsetWidth + 8}px` : '');
 }
 addEventListener('resize', layoutBar);
 
@@ -52,16 +40,15 @@ export abstract class DebugPanel {
   isOpen = false;
   protected root: HTMLDivElement | null = null;
   protected titleEl: HTMLElement | null = null;
-  private button: HTMLButtonElement;
+  readonly side: 'left' | 'right';
+  private key: string;
+  private label: string;
 
-  constructor(readonly side: 'left' | 'right', private key: string, private label: string, title: string, order: number) {
+  /** Takes over `button` (panel-bar.ts): from now on it and its key toggle this panel. */
+  constructor(private button: PanelButton) {
     injectStyle();
-    this.button = h('button', 'tune-btn', label);
-    this.button.title = `${title} (${key})`;
-    this.button.addEventListener('click', () => { this.button.blur(); this.toggle(); });
-    topBarAdd(this.button, order);
-    // capture, so the key works even while a field in a panel has focus
-    addEventListener('keydown', (e) => { if (e.code === key && !e.shiftKey) { e.preventDefault(); if (!e.repeat) this.toggle(); } }, true);
+    this.side = button.side; this.key = button.key; this.label = button.label;
+    button.onToggle = () => this.toggle();
   }
 
   get rootEl(): HTMLDivElement | null { return this.root; }
@@ -70,7 +57,7 @@ export abstract class DebugPanel {
     this.isOpen = !this.isOpen;
     if (this.isOpen && !this.root) this.build();
     this.root!.style.display = this.isOpen ? '' : 'none';
-    this.button.classList.toggle('on', this.isOpen);
+    this.button.el.classList.toggle('on', this.isOpen);
     const k = open.indexOf(this);
     if (k >= 0) open.splice(k, 1);
     if (this.isOpen) {
@@ -131,9 +118,6 @@ function injectStyle(): void {
   st.id = 'tune-css';
   // the HUD's dusk palette: plates #0a0810 / #141220 / #1a1726, rims #3a3450, text #e8e4f0 / #8a8498, gold #ffd860
   st.textContent = `
-.dbg-bar { position: fixed; right: 8px; top: 8px; z-index: 21; display: flex; gap: 4px; }
-.tune-btn { font: 600 11px/1 ui-monospace, Consolas, monospace; color: #e8e4f0; background: rgba(20, 18, 32, 0.85); border: 1px solid #3a3450; border-radius: 4px; padding: 5px 8px; cursor: pointer; letter-spacing: 0.04em; }
-.tune-btn:hover, .tune-btn.on { border-color: #ffd860; color: #ffd860; }
 .tune { position: fixed; top: 0; bottom: 0; width: 340px; max-width: calc(100vw - 24px); z-index: 20; overflow-y: auto; overscroll-behavior: contain;
   background: rgba(14, 12, 22, 0.94); color: #e8e4f0;
   font: 12px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 0 10px 24px; box-sizing: border-box; scrollbar-color: #3a3450 transparent; }

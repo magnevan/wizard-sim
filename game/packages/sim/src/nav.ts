@@ -11,9 +11,9 @@
 import { solidWall } from './compile';
 import { CELL, STRUCT, T } from './config';
 import { len } from './geom';
-import { terrainAlong } from './terrain';
+import { terrainAlong, type Terrain } from './terrain';
 import { isField, segLen } from './walls';
-import { KIND, MAX_CELLS, MAX_SEATS, MAX_WALLS, type World } from './world';
+import { KIND, MAX_CELLS, MAX_SEATS, MAX_WALLS, type Dims, type World } from './world';
 
 /** What stops an enemy's feet: rock and ice, and the players' barriers (force fields). Only enemies steer by this grid. */
 export const enemyWall = (w: World, k: number): boolean => solidWall(w.walls.type[k]) || isField(w, k);
@@ -49,73 +49,85 @@ function markRock(w: World, nb: Uint8Array, x1: number, y1: number, x2: number, 
   }
 }
 
+// The room's own rock never changes, so its marks are kept (outside world state: they follow from the terrain, the
+// grid and the wall thickness alone) and copied in; only the spell walls and barriers are marked each rebuild.
+let rockOf: { terrain: Terrain; dims: Dims; thick: number; grid: Uint8Array } | null = null;
+function terrainRock(w: World): Uint8Array {
+  const thick = STRUCT.wallThickness;
+  if (rockOf && rockOf.terrain === w.terrain && rockOf.dims === w.dims && rockOf.thick === thick) return rockOf.grid;
+  const tr = w.terrain, grid = new Uint8Array(w.dims.gw * w.dims.gh);
+  for (let k = 0; k < tr.n; k++) markRock(w, grid, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
+  rockOf = { terrain: tr, dims: w.dims, thick, grid };
+  return grid;
+}
+
 function rebuildBlocked(w: World): void {
-  const nb = w.nav.blocked, wl = w.walls, tr = w.terrain;
-  nb.fill(0);
-  for (let k = 0; k < tr.n; k++) markRock(w, nb, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
+  const nb = w.nav.blocked, wl = w.walls;
+  nb.set(terrainRock(w));
   for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) markRock(w, nb, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
   // Barriers stop enemies too, but they can be broken: the field goes through them at a price, so a pack takes
   // a long way round only when it is shorter than breaking through, and a maze of barriers can't stall it for long
   for (let k = 0; k < MAX_WALLS; k++) if (isField(w, k)) markRock(w, nb, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
 }
 
-// A binary heap over (distance, cell); ties broken by cell index so the order never varies.
-const heapD = new Int32Array(MAX_CELLS * 8), heapC = new Int32Array(MAX_CELLS * 8);
+// Dial's bucket queue: edge costs are small integers, so a ring of buckets one per distance (more buckets than the
+// dearest edge) pops cells in distance order in O(1). Shortest distances are unique, so the field doesn't depend on
+// the order cells are settled in. Entries are linked lists in flat arrays (a cell is queued at most once per
+// improvement, at most 8 times), so the hot loop allocates nothing. why: code/2026-12-10-nav-field-bucket-queue
+const entC = new Int32Array(MAX_CELLS * 8), entNext = new Int32Array(MAX_CELLS * 8);
+let head = new Int32Array(64);
 function dijkstra(w: World, seat: number, goal: number): void {
   const GW = w.dims.gw, GH = w.dims.gh, CELLS = GW * GH;
   const f = w.nav.field, base = seat * CELLS, nb = w.nav.blocked;
+  const extra = barrierCost();
+  let ring = 32;
+  while (ring <= 14 + extra) ring *= 2;
+  if (head.length < ring) head = new Int32Array(ring);
+  const mask = ring - 1;
+  head.fill(-1, 0, ring);
   f.fill(INF, base, base + CELLS);
-  let n = 0;
+  let used = 0, pending = 0;
   const push = (d: number, c: number) => {
-    let i = n++;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (heapD[p] < d || (heapD[p] === d && heapC[p] <= c)) break;
-      heapD[i] = heapD[p]; heapC[i] = heapC[p]; i = p;
-    }
-    heapD[i] = d; heapC[i] = c;
-  };
-  const pop = (): number => {
-    const top = heapC[0], d = heapD[--n], c = heapC[n];
-    let i = 0;
-    for (;;) {
-      let m = 2 * i + 1;
-      if (m >= n) break;
-      if (m + 1 < n && (heapD[m + 1] < heapD[m] || (heapD[m + 1] === heapD[m] && heapC[m + 1] < heapC[m]))) m++;
-      if (heapD[m] > d || (heapD[m] === d && heapC[m] >= c)) break;
-      heapD[i] = heapD[m]; heapC[i] = heapC[m]; i = m;
-    }
-    heapD[i] = d; heapC[i] = c;
-    return top;
+    const e = used++, k = d & mask;
+    entC[e] = c; entNext[e] = head[k]; head[k] = e; pending++;
   };
   f[base + goal] = 0;
   push(0, goal);
-  while (n > 0) {
-    const d0 = heapD[0];
-    const c = pop();
-    if (d0 > f[base + c]) continue;
-    const cx = c % GW, cy = (c - cx) / GW;
-    for (let q = 0; q < 8; q++) {
-      const dx = NBX[q], dy = NBY[q], cost = NBC[q];
-      const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
-      const nc = ny * GW + nx;
-      if (nb[nc] === ROCK) continue;
-      if (dx && dy && (nb[cy * GW + nx] === ROCK || nb[ny * GW + cx] === ROCK)) continue; // no corner cutting
-      const nd = d0 + cost + (nb[nc] === BARRIER ? barrierCost() : 0);
-      if (nd < f[base + nc]) { f[base + nc] = nd; push(nd, nc); }
+  for (let d0 = 0; pending > 0; d0++) {
+    const k = d0 & mask;
+    while (head[k] >= 0) {
+      const e = head[k];
+      head[k] = entNext[e]; pending--;
+      const c = entC[e];
+      if (f[base + c] !== d0) continue; // improved since it was queued
+      const cx = c % GW, cy = (c - cx) / GW;
+      for (let q = 0; q < 8; q++) {
+        const dx = NBX[q], dy = NBY[q];
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+        const nc = ny * GW + nx, m = nb[nc];
+        if (m === ROCK) continue;
+        if (dx && dy && (nb[cy * GW + nx] === ROCK || nb[ny * GW + cx] === ROCK)) continue; // no corner cutting
+        const nd = d0 + NBC[q] + (m === BARRIER ? extra : 0);
+        if (nd < f[base + nc]) { f[base + nc] = nd; push(nd, nc); }
+      }
     }
   }
 }
 
-/** Rebuilds the grid and fields every 0.3 s. */
+/**
+ * Rebuilds each wizard's field every 0.3 s, the grid with it. The seats take turns a few ticks apart (seat 0 when the
+ * timer wraps, seat 1 a quarter of the period later...), so one tick pays for one field, not four.
+ * why: code/2026-12-10-nav-field-bucket-queue
+ */
 export function tickNav(w: World): void {
-  if (w.nav.timer[0]-- > 0) return;
-  w.nav.timer[0] = T(0.3) - 1;
-  rebuildBlocked(w);
+  const period = T(0.3), gap = Math.floor(period / MAX_SEATS), t = w.nav.timer[0];
+  w.nav.timer[0] = t > 0 ? t - 1 : period - 1;
   const b = w.bodies;
+  let grid = false;
   for (let s = 0; s < MAX_SEATS; s++) {
-    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
+    if (t !== (period - s * gap) % period || !w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
+    if (!grid) { rebuildBlocked(w); grid = true; }
     dijkstra(w, s, cellOf(w, b.x[s], b.y[s]));
   }
 }

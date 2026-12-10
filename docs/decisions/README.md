@@ -18,7 +18,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ## Waiting for the user
 
-Nothing proposed.
+- 2026-12-10 · [Shield's field as a volume: a slab marched per segment, behind a knob](code/2026-12-10-field-volume.md) · *proposed*
 
 ## Design
 
@@ -60,6 +60,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-10 · [Shield's field as a volume: a slab marched per segment, behind a knob](code/2026-12-10-field-volume.md) · *proposed*
 - 2026-12-06 · [Coated fields: the coat is a layer in the glass pane's shader](code/2026-12-06-coated-fields.md)
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)

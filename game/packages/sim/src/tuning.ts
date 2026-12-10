@@ -90,6 +90,8 @@ export const TUNING_HELP: Readonly<Record<string, string>> = {
   'shapes.streamLanes10At': 'The Shard stream fires in 10 lanes (5 a side) from this many Ice; the new pair fills in between the middle and the rear lanes.',
   'shapes.streamSettle': 'Seconds of holding the Shard stream before its aim settles from streamSpread to streamSettled (the spin-up).',
   'arms.lanceScale': 'The Ice bow Heavy: the power of its one big icicle at a full draw, against 0.45 for a Strike. It pierces everyone in its line.',
+  'shapes.beamModEvery': 'Seconds between the pops of a beam\'s carried shape: Arcane\'s burst round its target, Lightning\'s jump on to the nearest other body.',
+  'shapes.beamModPower': 'The power of each pop of a beam\'s carried burst or chain jump (1 = a one-shot hit).',
   'shapes.imbuePower': 'The burst (Shift+LMB, a short cone that spares allies beside and behind you) against the ring (Area), in every element. 1 = the same power.',
   'structures.arcLen': 'How long the quick Shield arc (Place, no drag) is, in world units. It stands at the cursor, centred on you.',
   'structures.arcMin': 'The nearest to you the quick Shield arc stands, in world units.',

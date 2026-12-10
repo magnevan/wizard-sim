@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-05
 topic: Spell grammar and elements
+superseded-by: [design/2026-12-10-ice-rings-no-spread]
 ---
 # An Ice ring or burst carrying an element hits like the Shard stream's shards
 

@@ -99,6 +99,7 @@ export const OPTIONS = [
   { key: 'ticks', group: 'Test runs', label: 'Selftest ticks', kind: 'number', help: 'How long the selftest replay runs (default 1800). With ?shot on the 3D page: how many ticks the shot\'s casts run before it (its own by default), for a clip made of shots.' },
   { key: 'perf', group: 'Test runs', label: 'Record frame times', kind: 'flag', help: 'With ?shot=: 240 frames before the shot instead of 10, so window.__perf\'s frame times are past the first shader compiles (scripts/play3d-shot.mjs).' },
   { key: 'bench', group: 'Test runs', label: 'Benchmark page', kind: 'flag', help: 'The 3D page waits for window.__bench.run(file) and plays a benchmark (bench.ts: a recording or a scripted scene), profiled, one tick a frame (scripts/profile.mjs, npm run profile).' },
+  { key: 'norender', group: 'Test runs', label: 'No drawing', kind: 'flag', help: 'The 3D page builds its scene but never draws a frame: sim, net and panels run as usual, so a netcode check needs no GPU (scripts/net-e2e.mjs --norender, npm run check:net:headless).' },
   { key: 'timerloop', group: 'Test runs', label: 'Timer loop', kind: 'flag', help: 'Timers instead of animation frames, so a background tab keeps running.' },
 ] as const satisfies readonly DevOption[];
 

@@ -51,17 +51,14 @@ const SEAM_IN = 0.14, RISE = 0.24, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, C
 const HOLD_GAP = 0.28;
 
 /** How the plain field and the Fire-led field are drawn: 0 the glass pane (and the Fire coat on it), 1 a volume (field-volume.ts). */
-const LOOK = defKnob('3d.field.look', 0, { min: 0, max: 1, step: 1, help: 'Shield field and its Fire coat: 0 the glass pane, 1 the volume (sheets of a cell network in a slab; a wall of burning gas)' });
+const LOOK = defKnob('3d.field.look', 0, { min: 0, max: 1, step: 1, help: 'Shield field and its Fire coat: 0 the glass pane, 1 the volume (a smooth slab of glass; hot glass for Fire)' });
 { const u = urlKnobs(); if (LOOK.id in u) setKnob(LOOK.id, u[LOOK.id]); }
 const VOL_K = knobUniforms('3d.field.vol', {
-  uKSheets: [1, { min: 0, max: 3, help: 'plain field: the network\'s light' }],
-  uKLines: [1, { min: 0, max: 3, help: 'plain field: the network\'s lines and their dark sleeves' }],
-  uKBody: [1, { min: 0, max: 4, help: 'plain field: the amber body through the slab' }],
-  uKCell: [1, { min: 0.3, max: 3, help: 'plain field: cells per u (higher is finer)' }],
-  uKFlow: [1, { min: 0, max: 4, help: 'plain field: how fast the network drifts up' }],
-  uKPulse: [1, { min: 0, max: 4, help: 'plain field: how fast light climbs the wall' }],
+  uKSheets: [1, { min: 0, max: 3, help: 'the light in the glass (the plain field\'s sheen, the Fire field\'s glow)' }],
+  uKBody: [1, { min: 0, max: 4, help: 'how much body the glass has through the slab' }],
+  uKPulse: [1, { min: 0, max: 4, help: 'plain field: how fast light wells up the wall' }],
   uKFireHot: [1, { min: 0, max: 3, help: 'Fire field: how much hotter more runes make the glass' }],
-  uKRefract: [1, { min: 0, max: 2.2, help: 'plain field: how far each facet bends what is behind it' }],
+  uKRefract: [1, { min: 0, max: 2.2, help: 'how far the glass bends what is behind it' }],
   uKShimmer: [1, { min: 0, max: 1.7, help: 'Fire field: the heat shimmer through and over it' }],
 });
 

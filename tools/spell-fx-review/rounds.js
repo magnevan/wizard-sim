@@ -2051,4 +2051,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the Fire walls',
   },
+  {
+    id: 'shield-8',
+    group: 'Shield',
+    topic: 'Coated fields',
+    tab: 'Fire walls, cycled',
+    el: 'neutral',
+    date: '2026-12-10',
+    title: 'The three Fire walls after the cycles',
+    lead: 'You scored shield-7 grid 2/10, lava 1/10, ember 3/10. Each was rebuilt on an expert advisor’s approach and cycled with a fresh judge each round (shield-7’s clips are replaced by these). The procedural ones stalled at 3/10 after five rounds each; the lava was then rebuilt on a painted, seamlessly tiling texture (Codex) animated as a flow map, and reached 5/10. Judge motion from the clips: the judges only saw stills.',
+    items: [
+      { id: 'lava', title: 'Lava, painted (judged 5/10)', text: 'A painted lava texture in three layers rising at different speeds (the body, big glowing masses welling up, fast hot strands), heat pulses, a hot foot and a ragged glowing crest; a hit bulges the lava and melts the crust, weakening darkens it, a break throws gobs that cool as they fly. Open: it reads as one flat sheet, not a molten mass (next: a second glowing layer behind the crust with depth); at low strength the barrier’s own flicker makes it see-through; hits are subtle at the game camera; the break looks a little like confetti and the glass shards still fly with it.', vid: [['cf8-lava-wall.mp4', 'Before the goblins'], ['cf8-lava-break.mp4', 'Drained, then breaks'], ['cf8-lava-runes4.mp4', '4 Fire runes']], ask: 'Your score out of 10, and what to change?' },
+      { id: 'heat', title: 'Heating element, procedural (judged 3/10)', text: 'A few thick coils with air between them, hot slugs racing along them in alternate directions, a translucent heat field in each cell, broad heat waves sweeping along; the coils waver with rising heat. Judge: “structural bars with scattered highlights, rather than an actively surging, hot surface”. Not yet redone with painted art.', vid: [['cf8-heat-wall.mp4', 'Before the goblins'], ['cf8-heat-hit.mp4', 'A hit, close'], ['cf8-heat-break.mp4', 'Drained, then breaks'], ['cf8-heat-runes4.mp4', '4 Fire runes']], ask: 'Your score out of 10?' },
+      { id: 'embers', title: 'Ember updraft, procedural (judged 3/10)', text: 'A ragged molten bed at the foot, short ember dashes in three layers with a glow round each, density falling with height, gusts sweeping along, a smoky veil, orange sparks launching off the top. Judge: “the upper wall lacks a coherent, bright ember curtain”. Not yet redone with painted art.', vid: [['cf8-embers-wall.mp4', 'Before the goblins'], ['cf8-embers-hit.mp4', 'A hit, close'], ['cf8-embers-break.mp4', 'Drained, then breaks'], ['cf8-embers-runes4.mp4', '4 Fire runes']], ask: 'Your score out of 10?' },
+    ],
+    general: 'Anything else: should heat and embers get the painted treatment next, or push the lava further?',
+  },
 ];

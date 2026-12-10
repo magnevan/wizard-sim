@@ -38,6 +38,10 @@ Nothing proposed.
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### The opening and the battery
+
+- 2026-12-10 · [The waterworks is not tied to the battery by a spreading fire; fire creatures are the likely fight there](design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md)
+
 ### Maps and content
 
 - 2026-12-10 · [Buildings from the map editor stand in the game as solid walls, and their porch steps are walked up](design/2026-12-10-buildings-solid-walk-up-steps.md)

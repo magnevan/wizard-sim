@@ -44,6 +44,10 @@ const SHOTS = [
   { name: 'well-choked', q: 'shot=infirmary-well&cam=20' },
   { name: 'well-free', q: 'shot=infirmary-well&cam=20&at=free' },
   { name: 'well-lit', q: 'shot=infirmary-well&cam=20&at=lit' },
+  // the buildings yard (--only buildings-26,buildings-34,buildings-8): a building from the map editor in the game, a wizard on its landing
+  { name: 'buildings-26', q: 'shot=buildings&cam=26' },
+  { name: 'buildings-34', q: 'shot=buildings&cam=34' },
+  { name: 'buildings-8', q: 'shot=buildings&cam=8' },
   // the perf note: 240 frames at the default distance (times are the last 120)
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));

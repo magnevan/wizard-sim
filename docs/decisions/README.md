@@ -40,6 +40,7 @@ Nothing proposed.
 
 ### Maps and content
 
+- 2026-12-10 · [Buildings from the map editor stand in the game as solid walls, and their porch steps are walked up](design/2026-12-10-buildings-solid-walk-up-steps.md)
 - 2026-12-06 · [Buildings are built procedurally in the map editor, from volumes](design/2026-12-06-procedural-buildings.md)
 
 ### Visuals and deaths
@@ -103,6 +104,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)
 - 2026-12-05 · [Weld the character mesh before thinning it](code/2026-12-05-weld-before-decimate.md)
 
 ### Tools, checks and tests

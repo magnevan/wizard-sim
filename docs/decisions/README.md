@@ -46,6 +46,7 @@ Nothing proposed.
 ### Visuals and deaths
 
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
+- 2026-12-09 · [Time of day is set per visit to a place, and night is properly dark](design/2026-12-09-time-of-day-per-visit.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
 - 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
@@ -68,6 +69,7 @@ Nothing proposed.
 
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)
+- 2026-12-09 · [A scene's hour is a preset applied at load; at night the lamps are one baked map and day's shaders are untouched](code/2026-12-09-night-lighting.md)
 - 2026-12-07 · [A porch on columns is one volume with an option, and an open volume does not block what is behind it](code/2026-12-07-building-columns.md)
 - 2026-12-07 · [A window pane is an opaque shader that paints a room behind it and looks at it through the glass's waves](code/2026-12-07-building-glazing.md)
 - 2026-12-07 · [An opening that cannot stand is left out, and its card says so](code/2026-12-07-building-openings-left-out.md)

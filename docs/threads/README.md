@@ -21,6 +21,7 @@ One file per line of work that runs across sessions. How they work: [tasks.md](.
 | [Spell effects in 3D](spell-effects-3d.md) | active | phase 3, Shield: the force field's card, then barriers and walls; phase 2's leftovers after |
 | [Element identities and the casting styles](element-identity.md) | active | on paper and in rule set D; building is [spell-rules-d](spell-rules-d.md); still open: Life beyond healing |
 | [Building spell rules D](spell-rules-d.md) | not started | the swap: `sync-rules` reads `rules-d.js`, and the Steam rune in the queue |
+| [Time of day and night lighting](time-of-day.md) | active | the user plays the night checklist in the infirmary |
 | [Spell sounds, music and ambience](sound.md) | paused | the user's picks in the Sound Lab |
 
 Finished threads move to `docs/archive/`.

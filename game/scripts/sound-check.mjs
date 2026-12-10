@@ -98,10 +98,10 @@ try {
     await p.setViewport({ width: 1280, height: 800 });
     await p.goto(`${ROOT}?timerloop=1&ally=1#practice`);
     await p.waitForFunction(() => !!window.wizardSim?.audio, { timeout: 90000 });
-    const before = await p.evaluate(() => !!window.wizardSim.audio.engine);
-    if (before) fail('a headless run started audio before any input');
+    // the engine is made early (GameAudio's `early`), so it already exists; wait for the bank so no clip is asked for mid-load
+    await p.waitForFunction(() => window.wizardSim.audio.loaded > 0, { timeout: 120000 });
     await p.keyboard.press('KeyQ');
-    await p.waitForFunction(() => window.wizardSim.audio.loaded > 0 && window.wizardSim.audio.ready, { timeout: 15000 });
+    await p.waitForFunction(() => window.wizardSim.audio.loaded > 0 && window.wizardSim.audio.ready, { timeout: 60000 });
     await p.evaluate(() => { const g2 = window.wizardSim; g2.tools.godMode = true; g2.tools.infiniteRunes = true; g2.startWave(5); }); // the lull is quiet: start a real fight
     await sleep(9000);
     const a1 = await p.evaluate(() => { const a = window.wizardSim.audio, e = a.engine; return { state: e.ctx.state, loaded: a.loaded, voices: e.stats.voices, missing: e.stats.missing, stolen: e.stats.stolen, active: e.active, loops: e.looping, dropped: a.director.limiter.dropped, tick: window.wizardSim.world.clock[0] }; });

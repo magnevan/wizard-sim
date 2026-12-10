@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as frieze-scroll.png in the current directory. Reply with just the file name.
+
+The first attached image is a stylised, hand-painted library building. The second is a close-up of its bay window: under the slate roof runs a frieze of pale dressed sandstone, and each face of it holds a long sunk panel with a gilded scroll ornament.
+
+Paint one length of that frieze as a seamless tileable band, seen straight on, face-on, in exactly that painted style, as a wide landscape image three times as wide as it is tall. Warm pale sandstone fills the image edge to edge: a plain rounded stone moulding along the top edge, a plain stone fillet along the bottom edge, and between them one long shallow sunk panel with a neat chamfered stone border, centred, with a hand's width of plain stone at its left and right ends. Inside the panel lies a gilded ornament in raised relief: a small central cartouche with a pair of leafy acanthus scrolls running out from it symmetrically to the left and to the right, ending in curled tips. Burnished warm gold on the ornament, with bright highlights on the upper left of each raised form and amber shade beneath. The plain stone at the left edge joins the plain stone at the right edge perfectly when the image is tiled side by side.
+
+Even, soft light across the whole band, crisp edges, a stonemason's and goldsmith's craft.

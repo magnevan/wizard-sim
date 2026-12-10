@@ -1,6 +1,6 @@
 # A map editor the user and an LLM share
 
-Status: active, slice A, curves, rounds, set pieces, concept images, scale figure and copy-paste built; next: push for pins (MCP channel), a walk mode · Last touched: 2026-11-25
+Status: active; the tools (paint, stairs, curves, rounds, lines, props and set pieces, scatters and dressing, concept images, pins), draft and Save, and stones laid in the background are built; on `main` since the kit branches merged; next: curved flights, a walk mode · Last touched: 2026-12-06
 Record: [the spec](../explorations/2026-11-23-map-editor.md) · [flexible building](../explorations/2026-11-23-flexible-building.md) (the kit, the grid, who draws the layout) · [the decision](../decisions/log.md#2026-11-23-a-square-grid-and-a-modular-kit-the-llm-arranges-layout-code-places-geometry-explorations2026-11-23-flexible-buildingmd) · the kit: `tools/kit/` · [the opening thread](opening.md) (the places it's for)
 
 ## Where it stands
@@ -17,6 +17,9 @@ Editor changes live here; building the courtyard and growing the kit is its own 
 
 ## Done
 
+- 2026-11-30: a comment pass over the editor and the kit renderers (`prune-comments`); the kit branches (`kit-clean`, `court-kit`) are merged into `main`, so editor work now starts from `main`. The kit renderer gained pipes and glyph paths (2026-11-26/27, for the infirmary), which the editor shows.
+- 2026-11-25: edits go to a draft (`<scene>.draft.json`) and the scene file changes only on Save (Ctrl+S), with Unsaved changes listed and shown on the map, and Discard; the road and paving are laid again stone by stone in the background after each edit (`tools/kit/stones_worker.py`).
+- 2026-11-24: scatters (a level filled with set pieces) and dressing by a style with per-instance variation; `cli.mjs view` pictures from any bearing and elevation; the floor list comes from the textures.
 - 2026-11-24: the Line tool (L); balustrades in whole modules (chamfers no longer squashed); a flight's balustrade back on its wall; tiling textures mapped in world space (floors, and walls, treads, kerbs when theirs exist).
 - 2026-11-24: a figure for scale (W), a stair's handles, copy and paste of cells (Ctrl+drag with R, Ctrl+C, Ctrl+V).
 - 2026-11-23: for the courtyard: the Round tool (O: three clicks fit a round, or drag a whole circle; handles and inspector), set pieces in the Prop tool (stand-ins at their footprint), steps as treads, rock faces on open edges.

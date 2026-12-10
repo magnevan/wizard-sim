@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as keystone.png in the current directory. Reply with just the file name.
+
+The first attached image is a stylised, hand-painted library building. The second is a close-up of its tall windows: at the top of each stone arch sits a small gilded keystone.
+
+Paint the front face of one of those keystones on its own, seen straight on, face-on, in exactly that painted style, as an upright portrait image one and a half times as tall as it is wide. The whole image is the keystone's gilded face, edge to edge: warm burnished gold, finely hammered. Carved on it in raised gilded relief, centred and filling most of the face, a single upright acanthus leaf with a strong central rib and curling lobes, above a small scrolled volute at the foot, with a plain raised border running round the edge of the face.
+
+Polished, rich, shining gold: bright warm highlights on the upper left of every raised form, soft amber shade on the lower right, crisp edges, the craft of a goldsmith's repoussé work. Even, soft light from the upper left across the whole face.

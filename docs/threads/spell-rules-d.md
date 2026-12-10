@@ -24,7 +24,7 @@ An order that keeps the game playable on main after each step:
 
 ## How to work here
 
-- Follow `game/CLAUDE.md`: `npm run check` and `check:browser` for sim and client changes; after a sim or rules change, `npm run audit`, `balance`, `balance:weapons` and `scaling`, with their reports committed; the golden hash changes only on purpose, said in the commit.
+- Follow `game/CLAUDE.md` and `game/packages/sim/CLAUDE.md`: `npm run check` and `check:browser` for sim and client changes; after a sim or rules change, `npm run audit`, `balance`, `balance:weapons` and `scaling`, with their reports committed; the golden hash changes only on purpose, said in the commit.
 - After any change to `rules-d.js`, run its audit and keep inert additions at 0.
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 

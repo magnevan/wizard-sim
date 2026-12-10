@@ -1,0 +1,23 @@
+Generate one image and save it as icons-a.png in the current directory.
+
+The attached images are three icons from a level editor for a fantasy game. Draw a sheet of new icons for the same editor in exactly their style: small, chunky, friendly game-tool icons with a dark warm-brown outline, soft shading, warm sandstone and terracotta colours with slate blue and a little orange as accents, each readable at 36 pixels.
+
+The sheet: 12 icons in 3 rows of 4, on a plain flat magenta background (#ff00ff), each icon centred in its own equal square cell with clear magenta space around it. No text, no labels, no numbers, no borders round the cells.
+
+Row 1, tools:
+1. a white arrow cursor pointing at a small sandstone block (select)
+2. a simple sandstone box seen from above at an angle, with orange corner dots, as if just drawn (draw a box)
+3. a five-sided outline drawn with a dashed line and an orange dot at each corner, flat on the ground (draw an outline)
+4. two small sandstone blocks side by side held together by one orange bracket round both (group)
+
+Row 2, stonework on a wall, each shown as a short piece of sandstone wall seen from the front at a slight angle:
+5. the foot of a wall with a stepped base course sticking out at the bottom (plinth)
+6. a wall with one square horizontal band of stone running across its middle (stringcourse)
+7. a wall with a horizontal ledge whose top slopes down and outward, like a window sill running the whole wall (sill course)
+8. the top of a wall with a deep stepped moulding projecting at the top edge (cornice)
+
+Row 3:
+9. a wall with one flat, shallow upright pillar standing slightly out from it (pilaster)
+10. a wall with one thick sloped support leaning against it, stepping back half way up, with sloped tops (buttress)
+11. the side view of a moulding's outline: a stepped, curved cross-section shape in slate blue with three orange dots on its corners (edit the moulding's shape)
+12. a small bookmark or stamp with a star on it next to a small stone moulding (save as a reusable style)

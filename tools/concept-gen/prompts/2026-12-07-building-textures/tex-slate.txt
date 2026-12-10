@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as tex-slate.png in the current directory. Reply with just the file name.
+
+The attached image is the library this texture is for: stylised, hand-painted, warm sandstone walls under blue slate roofs, warm light.
+
+Draw a seamless tileable texture of a roof of blue-grey slates, in exactly that painted style: rectangular slates laid in regular horizontal courses, each course overlapping the one below and offset by half a slate, about ten courses tall and eight slates wide, the slates a little uneven in tone from one to the next, some cooler blue, some greyer, with softly worn lower edges and a thin dark line where each course overlaps the next. Seen straight on, face-on, filling the whole square image edge to edge. Evenly lit and flat. The pattern repeats cleanly when the image is tiled side by side and top to bottom.

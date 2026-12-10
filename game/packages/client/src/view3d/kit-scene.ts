@@ -21,6 +21,7 @@ import { heightGrid, heightIn } from '../lab/kit-bake';
 import { optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
+import { buildingsDrawn, useBuildings } from './kit-buildings';
 
 /** Pieces a body stands on besides the floors: flights, steps, and the plaza's disc and inlay (raised a little over the floor). */
 const WALKABLE_PIECE = /^(connector\.flight|edge\.steps|sweep\.steps|setpiece\.plaza-(disc|inlay))/;
@@ -37,6 +38,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   court: () => import('../lab/kit-court.json'),
   practice: () => import('../lab/kit-practice.json'),
   infirmary: () => import('../lab/kit-infirmary.json'),
+  buildings: () => import('../lab/kit-buildings.json'),
 };
 
 /** Is there a compiled scene for this room? */
@@ -89,7 +91,7 @@ export class KitScene {
       const all = optOn('kitall');
       this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return loadKitArt(); });
     }
-    await Promise.all([art ? this.art : Promise.resolve(), stones]);
+    await Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data)]);
     this.timings.fetch = performance.now() - t0;
     const t1 = performance.now();
     this.clear();
@@ -98,6 +100,7 @@ export class KitScene {
     const kit = buildKit(this.data);
     this.root.add(groundPlane(this.data), kit);
     this.index(kit);
+    await buildingsDrawn(data);
     this.timings.build = performance.now() - t1;
     if (optOn('kitbatch')) {
       const t2 = performance.now();
@@ -130,12 +133,24 @@ export class KitScene {
       if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
       if (inst && WALKABLE_PIECE.test(inst.p)) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
+      if (inst?.p.startsWith('building.')) {
+        // a building's landings (compile.py: low flat volumes on the ground, with their steps) are walked on; the
+        // rest of it stands in the way like any tall piece
+        const lands = new Set(this.landings(inst.src));
+        o.traverse((c) => { if (lands.has(c.userData.vol)) { this.walkable.push(c); this.walkPieces.push({ obj: c, box: new THREE.Box3().setFromObject(c) }); } });
+      }
       if (inst && NEVER_FADE.test(inst.p)) continue;
       if (!o.visible) continue;
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;
       this.occluders.push({ obj: o, box });
     }
+  }
+
+  /** The ids of the landing volumes of the building a scene object stands (compile.py's `buildings`). */
+  private landings(src: unknown): string[] {
+    const bs = (this.data as unknown as { buildings?: { src: string; volumes: { id: string; role: string }[] }[] }).buildings ?? [];
+    return bs.find((b) => b.src === src)?.volumes.filter((v) => v.role === 'landing').map((v) => v.id) ?? [];
   }
 
   /**

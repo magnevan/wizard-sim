@@ -198,6 +198,29 @@ try {
   if (r.ok) writeFileSync(`${OUT}/5-view-near.png`, Buffer.from(await r.arrayBuffer()));
   await page.keyboard.press('t'); await sleep(500);
   await page.screenshot({ path: `${OUT}/6-top.png` });
+  // 7. a building made in building mode (when there is one): chosen in the Prop tool's list, stood with a click, drawn from its file
+  const made = await fetch(`${URL}/__map/buildings`).then((r) => r.json()).catch(() => []);
+  const bn = (made.find((b) => b.name === 'stone-demo') ?? made.find((b) => !b.name.startsWith('zz-')))?.name;
+  if (bn) {
+    const r0 = (await state()).rev, w0 = (await state()).warnings, e0 = (await state()).errors;
+    await page.keyboard.press('Escape'); await page.keyboard.press('p'); await page.select('#piece', `building.${bn}`);
+    [sx, sy] = await scr(20, 18); await page.mouse.click(sx, sy); await after(r0);
+    s = await api('scene');
+    const b = s.scene.objects.find((o) => o.kind === 'building');
+    check(b?.building === bn && JSON.stringify(b.at) === '[20,18]' && b.front === 'S', `the Prop tool stands a building in the scene (${JSON.stringify(b)})`);
+    const drawn = await page.evaluate(() => window.__editor.drawn('building.'));
+    check(drawn > 5, `it is drawn from its file (${drawn} meshes)`);
+    // the compiler checks it (the game stands it) and says nothing else new: here it is off one flat terrace
+    const st = await state(), fb = ((await api('findings')).findings ?? []).filter((x) => (x.refs ?? []).includes(b?.id));
+    check(st.warnings === w0 && st.errors - e0 === fb.length && fb.every((x) => x.code.startsWith('building')), `the compiler checks only the building (errors ${e0} → ${st.errors}: ${fb.map((x) => x.code).join(', ')})`);
+    await page.keyboard.press('v'); await sleep(300); await page.mouse.click(sx, sy); await sleep(400);
+    check((await state()).sel?.id === b?.id, `clicking it selects it (${JSON.stringify((await state()).sel)})`);
+    check(!!(await page.$(`#inspect a[href="?building=${bn}"]`)), 'its inspector links to building mode');
+    await page.keyboard.press('e'); await after(r0 + 1);
+    s = await api('scene');
+    check(s.scene.objects.find((o) => o.id === b?.id)?.front !== 'S', `E turns it (${s.scene.objects.find((o) => o.id === b?.id)?.front})`);
+    await page.screenshot({ path: `${OUT}/7-building.png` });
+  } else console.log('skip building: none made');
   check(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } finally {
   await browser.close();

@@ -28,6 +28,9 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 - heights: each cell's terrace metres as a tier; flight cells and the treads of 'steps' edges are '/' (stair);
 - set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), unless
   lower than MIN_BLOCK_M or standing on a pier's cap; PASSAGES leaves a building's archway open;
+- a building made in building mode (compile.py's `buildings`) blocks with the outline of its volumes standing on the
+  ground; a landing (a low flat volume) is walked on, open on its stepped walls and walled on the rest
+  (building_walls). The sim has no heights: the client lifts a wizard onto the landing (view3d/kit-scene.ts);
 - starts and markers come from the scene's `marker` objects ({"kind": "marker", "id", "at": [x, y] in corners, "tag"?});
   ids start-0 to start-3 are the four seats' starts, and dummy-0, dummy-1 ... the room's practice dummies (in that
   order; a mode that wants dummies, the sandbox, spawns one on each).
@@ -137,6 +140,52 @@ def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
                 o = -h_short + (k * 2 * h_short) / rows
                 segs.append(row(o, h_long * math.sqrt(max(0.0, 1 - (o / h_short) ** 2)) if rnd else h_long))
         for a, b in segs: out.append(world(*a) + world(*b))
+    return out
+
+
+def building_walls(b):
+    """A placed building (compile.py's buildings(): volumes with outlines in u) -> wall segments in scene u. The volumes
+    that block are one outline (their union, set in by a wall's half-thickness so the wall's face is the building's)
+    with rows across its inside every FILL_STEP, as a deep footprint. A landing is walked on: its stepped walls are
+    open, its other walls are walls, except where they lie against the building."""
+    blocks = [Polygon(v['poly']) for v in b['volumes'] if v['role'] == 'block']
+    body = shapely.unary_union(blocks) if blocks else Polygon()
+    out = []
+    inner = body.buffer(-WALL_HALF, join_style='mitre')
+    for g in getattr(inner, 'geoms', [inner]):
+        if g.is_empty: continue
+        ring = list(g.exterior.coords)
+        out += [ring[i] + ring[i + 1] for i in range(len(ring) - 1)]
+        y0, y1 = g.bounds[1], g.bounds[3]
+        rows = math.ceil((y1 - y0) / FILL_STEP)
+        for k in range(1, rows):
+            y = y0 + k * (y1 - y0) / rows
+            cut = g.intersection(shapely.LineString([(g.bounds[0] - 1, y), (g.bounds[2] + 1, y)]))
+            for ln in getattr(cut, 'geoms', [cut]):
+                if ln.geom_type == 'LineString' and ln.length > 1e-6: out.append(tuple(ln.coords[0]) + tuple(ln.coords[-1]))
+    for c in b.get('columns', []):
+        # a column's square, set in like the body's outline; a small one closes on a cross
+        sq = Polygon(c['poly']).buffer(-WALL_HALF, join_style='mitre')
+        if sq.is_empty or sq.area < 1e-4:
+            q = c['poly']; out += [tuple(q[0]) + tuple(q[2]), tuple(q[1]) + tuple(q[3])]; continue
+        ring = list(sq.exterior.coords)
+        out += [ring[i] + ring[i + 1] for i in range(len(ring) - 1)]
+    for v in b['volumes']:
+        if v['role'] != 'landing': continue
+        p, open_ = v['poly'], set(v.get('steps', []))
+        land = Polygon(p).buffer(-WALL_HALF + 1e-6, join_style='mitre')
+        if land.is_empty: continue
+        # wall i (the poly wound counter-clockwise, as compile.py gives it) set in toward the inside, which is its left
+        for i in range(len(p)):
+            if i in open_: continue
+            (ax, ay), (bx, by) = p[i], p[(i + 1) % len(p)]
+            L = math.hypot(bx - ax, by - ay)
+            if L < 1e-6: continue
+            ux, uy = (bx - ax) / L, (by - ay) / L; nx_, ny_ = -uy * WALL_HALF, ux * WALL_HALF
+            line = shapely.LineString([(ax + nx_ - ux * L, ay + ny_ - uy * L), (bx + nx_ + ux * L, by + ny_ + uy * L)]).intersection(land)
+            seg = line.difference(body)
+            for ln in getattr(seg, 'geoms', [seg]):
+                if ln.geom_type == 'LineString' and ln.length > 1e-6: out.append(tuple(ln.coords[0]) + tuple(ln.coords[-1]))
     return out
 
 
@@ -287,6 +336,9 @@ def export(name, r=None):
         pc = kit.KIT['pieces'][it['p']]
         fw, fd = pc['footprint']
         for s in footprint_walls(it['x'], it['y'], it['rot'], fw, fd, pc.get('shape') == 'round', PASSAGES.get(it['p'], ())):
+            prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
+    for b in r.get('buildings', []):
+        for s in building_walls(b):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
 
     # ---- markers and starts ----

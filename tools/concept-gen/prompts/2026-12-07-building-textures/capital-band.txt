@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as capital-band.png in the current directory. Reply with just the file name.
+
+The first attached image is a stylised, hand-painted library building. The second is a close-up of its entrance porch: each stone column is crowned by a gilded Corinthian capital of acanthus leaves and scrolls.
+
+Paint the carving of one such capital unrolled flat into a seamless tileable band, seen straight on, face-on, in exactly that painted style, as a wide landscape image twice as wide as it is tall. The whole image is gilded: warm burnished gold edge to edge. Along the bottom, a plain raised gold ring. Above it, two rows of upright acanthus leaves in raised relief, the taller back row showing between the leaves of the front row, each leaf with a strong central rib and a curled-over tip. Above the leaves, pairs of scrolled volutes curling outward, and along the top edge a plain moulded gold slab. Four evenly spaced repeats of the leaf-and-scroll pattern across the width, drawn so the left edge joins the right edge perfectly when the image is tiled side by side.
+
+Polished, rich, shining gold: bright warm highlights on the upper left of every raised form, deep amber shade in the hollows between the leaves, crisp edges, a goldsmith's craft. Even, soft light across the whole band.

@@ -8,6 +8,9 @@
  *   new <name> [w h] [--from <scene>]     a blank scene of w x h cells (default 24 x 16), or a copy
  *   get <name> [--compiled]
  *   findings <name>
+ *   markers <name>                  the sim's markers: start-0..3 (seats' starts), dummy-<n>, gate-..., door-..., tagged spots.
+ *       Place one: apply <name> '[{"op":"add","kind":"marker","id":"gate-west","at":[24,16.5]}]' (tag? name?);
+ *       move: move (by) or set (at); rename: {"op":"rename","id":"gate-1","to":"gate-west"}; a save re-exports the room
  *   query <name> <x> <y> [r]        |  query <name> --rect x0 y0 x1 y1
  *   apply <name> <ops|@file.json|-> [--base N] [--dry] [--label "..."] [--author user|claude]
  *   undo <name> [--author claude]   |  redo <name>   |  history <name> [n]
@@ -168,6 +171,11 @@ async function main() {
     case 'get': {
       const d = await call('GET', 'scene', { query: { name, compiled: flags.compiled ? 1 : undefined } });
       return out(flags, d, showScene);
+    }
+    case 'markers': {   // the scene's markers (the sim's starts, dummies, exits, tagged spots): place and move them with apply
+      const d = await call('GET', 'scene', { query: { name } });
+      const ms = d.scene.objects.filter((o) => o.kind === 'marker');
+      return out(flags, ms, (ms) => (ms.length ? ms.map((m) => `  ${m.id.padEnd(16)} ${at(m.at)}${m.tag ? `  tag ${m.tag}` : ''}${m.name ? `  ${m.name}` : ''}`).join('\n') : 'no markers'));
     }
     case 'findings': {
       const d = await call('GET', 'findings', { query: { name } });

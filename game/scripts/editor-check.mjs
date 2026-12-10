@@ -18,8 +18,10 @@ const SC = `${ROOT}/tools/kit/scenes/zz-check`;
 mkdirSync(OUT, { recursive: true });
 copyFileSync(`${ROOT}/tools/kit/scenes/patch-b.scene.json`, `${SC}.scene.json`);
 const fails = [];
-const TOUCH = `${ROOT}/game/packages/client/src/lab/kit-render.ts`;
+const TOUCH = `${ROOT}/game/packages/client/src/lab/editor/curve.ts`;
 let touched = null;
+const restore = () => { if (touched !== null) { writeFileSync(TOUCH, touched); touched = null; } };
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { restore(); process.exit(1); });
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 const map = (route, params) => `${URL}/__map/${route}?${new URLSearchParams({ name: 'zz-check', ...params })}`;
 const api = (route, params = {}) => fetch(map(route, params)).then((r) => r.json());
@@ -223,19 +225,26 @@ try {
     check(s.scene.objects.find((o) => o.id === b?.id)?.front !== 'S', `E turns it (${s.scene.objects.find((o) => o.id === b?.id)?.front})`);
     await page.screenshot({ path: `${OUT}/7-building.png` });
   } else console.log('skip building: none made');
-  // 8. the hidden view page (used when no editor page shows the scene) answers again after a source edit reloads it
+  // 8. the hidden view page (used when no editor page shows the scene) keeps ?viewer=1 and answers again after a source edit
+  // reloads it. A big scene (the court) is used: a viewer-less page on the software renderer cannot draw it in time.
   await page.close();
-  await sleep(1000);
-  r = await fetch(map('view', { cam: 'top' }));
-  check(r.ok, `a picture from the hidden page (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
+  const big = (params) => `${URL}/__map/view?${new URLSearchParams({ name: 'court', ...params })}`;
+  r = await fetch(big({ cam: 'top' }));
+  check(r.ok, `a picture of the court from the hidden page (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
   touched = readFileSync(TOUCH, 'utf8');
   writeFileSync(TOUCH, `${touched}\n// editor:check touch\n`);
-  await sleep(2500);
-  r = await fetch(map('view', { cam: 'top' }));
-  check(r.ok, `the hidden page answers after a source edit reloads it (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
+  const vp = await browser.newPage();   // a viewer page of our own, to see what a reload keeps
+  await vp.goto(`${URL}/editor.html?scene=zz-check&viewer=1`, { waitUntil: 'load' });
+  await vp.waitForFunction('window.__ready === true', { timeout: 180000 });
+  await vp.reload({ waitUntil: 'load' });
+  await vp.waitForFunction('window.__ready === true', { timeout: 180000 });
+  check(await vp.evaluate(() => document.body.classList.contains('viewer') && location.search.includes('viewer=1')), 'a reloaded viewer page is still a viewer');
+  await vp.close();
+  r = await fetch(big({ cam: 'top' }));
+  check(r.ok, `the hidden page answers for the court after a source edit reloads it (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
   check(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } finally {
-  if (touched !== null) writeFileSync(TOUCH, touched);
+  restore();
   await browser.close();
   for (const ext of ['scene.json', 'draft.json', 'pins.json', 'history.jsonl', 'refs.json']) if (existsSync(`${SC}.${ext}`)) rmSync(`${SC}.${ext}`);
   rmSync(`${ROOT}/tools/kit/scenes/refs/zz-check`, { recursive: true, force: true });

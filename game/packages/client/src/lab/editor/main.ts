@@ -335,7 +335,7 @@ async function discard() {
 async function redo() { const r = await call('redo', { name }); if (r?.redone) toast(`Redid: ${r.redone.label}`); }
 async function open(n: string) {
   name = n; framed = false; sel = null; shown = null; draft = null; showChanges = false; discardArmed = false;
-  history.replaceState(null, '', `?scene=${n}${q.get('art') === '0' ? '&art=0' : ''}`);
+  history.replaceState(null, '', `?scene=${n}${q.get('art') === '0' ? '&art=0' : ''}${q.get('viewer') ? '&viewer=1' : ''}`);
   const p = await call(`pins?name=${n}&status=all`); pins = p?.pins ?? [];
   await concepts.load();
   await loadStones(n, true);   // its road and paving laid stone by stone (the server lays them again after each edit: map:stones)

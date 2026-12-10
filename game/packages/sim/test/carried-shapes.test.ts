@@ -5,7 +5,7 @@ import { compile } from '../src/compile';
 import { channelTick } from '../src/effects';
 
 // A beam carrying Lightning jumps on to the nearest other body (design/2026-12-10-beam-lightning-chains);
-// rings and bursts carry no Chain or Burst, except Ice's (design/2026-12-10-no-chain-burst-on-rings).
+// rings and bursts carry no Chain or Burst, Ice's included (design/2026-12-10-no-chain-burst-on-rings, design/2026-12-10-ice-rings-no-spread).
 function beam(q: Element[], ticks: number): { target: number; neighbour: number; zaps: number } {
   const w = createWorld(1, 1, { dummies: false });
   const b = w.bodies;
@@ -36,7 +36,7 @@ describe('a beam carrying Lightning', () => {
 });
 
 describe('rings and bursts carry no Chain or Burst', () => {
-  it('outside Ice, a ring or burst compiles no chain or burst mod', () => {
+  it('a ring or burst compiles no chain or burst mod', () => {
     const cases: [Element[], 'area' | 'conjure'][] = [
       [['arcane', 'cold', 'lightning'], 'area'], [['arcane', 'arcane', 'lightning'], 'area'], [['earth', 'arcane'], 'area'],
       [['fire', 'lightning'], 'area'], [['lightning', 'arcane'], 'area'], [['earth', 'ice', 'arcane'], 'conjure'],
@@ -45,10 +45,12 @@ describe('rings and bursts carry no Chain or Burst', () => {
     const bad = cases.filter(([q, c]) => { const m = compile(q, c).mod; return m === 'chain' || m === 'burst'; }).map(([q, c]) => `${q.join('+')}/${c}`);
     expect(bad).toEqual([]);
   });
-  it("Ice's ring and burst keep them, and Water's push stays", () => {
-    expect(compile(['ice', 'lightning'], 'area').mod).toBe('chain');
-    expect(compile(['ice', 'arcane'], 'area').mod).toBe('burst');
-    expect(compile(['ice', 'ice', 'arcane'], 'conjure').mod).toBe('burst');
+  it("Ice's ring and burst have none either, and the other shape changes stay", () => {
+    expect(compile(['ice', 'lightning'], 'area').mod).toBe(null);
+    expect(compile(['ice', 'arcane'], 'area').mod).toBe(null);
+    expect(compile(['ice', 'ice', 'arcane'], 'conjure').mod).toBe(null);
+    expect(compile(['ice', 'water'], 'area').mod).toBe('push');
+    expect(compile(['ice', 'cold'], 'area').mod).toBe('shatter');
     expect(compile(['earth', 'water'], 'area').mod).toBe('push');
   });
   it('missiles and beams still carry them', () => {

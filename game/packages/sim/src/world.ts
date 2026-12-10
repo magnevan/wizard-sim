@@ -53,10 +53,14 @@ export const CONTENT_HASH: number = ROOM_IDS.reduce((h, id) => Math.imul(h ^ ROO
  */
 export const SURVIVE_ARENA = { w: ROOMS.survive.w, h: ROOMS.survive.h } as const;
 export const ROOM_DIMS: Readonly<Record<Room, Dims>> = Object.fromEntries(ROOM_IDS.map((id) => [id, dimsOf(ROOMS[id].w, ROOMS[id].h)])) as Record<Room, Dims>;
-/** A room's nav window in cells (config NAV, at most the room's grid, at least 16 u a side). */
-export const navWindow = (d: Dims): [number, number] => [
-  Math.min(d.gw, Math.max(32, Math.round(NAV.windowW / CELL))), Math.min(d.gh, Math.max(32, Math.round(NAV.windowH / CELL))),
-];
+/**
+ * A room's nav window in cells (config NAV): its width and height (at most the room's grid, at least 16 u a side) and
+ * the step its corner snaps to (at most a quarter of a side, so the wizard stays well inside).
+ */
+export const navWindow = (d: Dims): [number, number, number] => {
+  const ww = Math.min(d.gw, Math.max(32, Math.round(NAV.windowW / CELL))), wh = Math.min(d.gh, Math.max(32, Math.round(NAV.windowH / CELL)));
+  return [ww, wh, Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2))];
+};
 
 export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, double: 4 } as const;
 export const TEAM = { players: 1, enemies: 2 } as const;
@@ -365,7 +369,7 @@ export interface Encounter {
 
 /** Enemy steering: per wizard, a window of the grid round them (nav.ts): its blocked cells and a distance field. */
 export interface Nav {
-  /** [0], [1]: the window's size in cells, fixed when the world is made (navWindow). */
+  /** [0], [1]: the window's size in cells; [2]: the step its corner snaps to. Fixed when the world is made (navWindow). */
   win: Int32Array;
   /** Each seat's window corner, in grid cells (x, y). */
   origin: Int32Array;

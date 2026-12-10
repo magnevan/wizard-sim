@@ -3,7 +3,7 @@
  * court's buildings, one outside it walks straight and never batters rock, and the whole thing replays the same.
  */
 import { describe, expect, it } from 'vitest';
-import { ARCH, ARCHETYPES, AI, CELL, KIND, MAX_SEATS, NAV, NO_INPUT, TEAM, createWorld, hashWorld, hex, spawnBody, step, type World } from '../src';
+import { ARCH, ARCHETYPES, AI, CELL, KIND, MAX_SEATS, NAV, NO_INPUT, STRUCT, TEAM, WALL, createWorld, hashWorld, hex, spawnBody, step, type World } from '../src';
 import { ROUTE, route, cutOff } from '../src/nav';
 
 const INF = 0x3fffffff;
@@ -99,6 +99,24 @@ describe('nav window', () => {
       }
     }
     expect(wrong).toBe(0);
+  });
+
+  it('walled in by a stone ring in the court, its wizard is still attacked: enemies outside batter the ring', () => {
+    const [sx, sy] = createWorld(5, 1, { room: 'court' }).def.starts[0];
+    const w = court(sx, sy);
+    // a closed rock ring round the wizard (as Place on yourself raises), then a rebuild to see it
+    const wl = w.walls, segs = STRUCT.ringSegs, r = STRUCT.ringRadius;
+    for (let k = 0; k < segs; k++) {
+      const a0 = (k / segs) * 2 * Math.PI, a1 = ((k + 1) / segs) * 2 * Math.PI;
+      wl.type[k] = WALL.rock; wl.owner[k] = 0; wl.born[k] = w.clock[0]; wl.hp[k] = wl.maxHp[k] = 1e4;
+      wl.x1[k] = sx + Math.cos(a0) * r; wl.y1[k] = sy + Math.sin(a0) * r; wl.x2[k] = sx + Math.cos(a1) * r; wl.y2[k] = sy + Math.sin(a1) * r;
+    }
+    run(w, 20);
+    const ids = [0, 1, 2, 3, 4, 5].map((k) => foe(w, ARCH.swarmer, sx + Math.cos(k) * 5, sy + Math.sin(k) * 5));
+    expect(ids.map((i) => route(w, i, 0))).toEqual(ids.map(() => ROUTE.cut));
+    const hp0 = Array.from(wl.hp).reduce((a, b) => a + b, 0);
+    run(w, 60 * 8);
+    expect(Array.from(wl.hp).reduce((a, b) => a + b, 0)).toBeLessThan(hp0 - 20);
   });
 
   it('plays the same twice, four wizards and a pack across the court', () => {

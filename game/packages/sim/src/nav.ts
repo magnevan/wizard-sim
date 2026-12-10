@@ -14,7 +14,7 @@
  * Integer costs (10 straight, 14 diagonal) and a fixed neighbour order keep it deterministic.
  */
 import { solidWall } from './compile';
-import { CELL, NAV, STRUCT, T } from './config';
+import { CELL, STRUCT, T } from './config';
 import { len } from './geom';
 import { terrainAlong, type Terrain } from './terrain';
 import { isField, segLen } from './walls';
@@ -72,10 +72,9 @@ function terrainRock(w: World): Uint8Array {
   return grid;
 }
 
-/** Centres seat `s`'s window on its wizard, its corner snapped to NAV.windowSnap steps and kept inside the grid. */
+/** Centres seat `s`'s window on its wizard, its corner snapped to nav.win[2] cells and kept inside the grid. */
 function placeWindow(w: World, s: number): void {
-  const n = w.nav, ww = n.win[0], wh = n.win[1], d = w.dims;
-  const snap = Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2));
+  const n = w.nav, ww = n.win[0], wh = n.win[1], snap = n.win[2], d = w.dims;
   const at = (c: number, size: number, grid: number) => Math.max(0, Math.min(grid - size, Math.floor((c - (size >> 1)) / snap) * snap));
   n.origin[s * 2] = at(gridX(w, w.bodies.x[s]), ww, d.gw);
   n.origin[s * 2 + 1] = at(gridY(w, w.bodies.y[s]), wh, d.gh);
@@ -137,16 +136,35 @@ function dijkstra(w: World, seat: number, goal: number): void {
   }
 }
 
+// Scratch for markOut (not state: it follows from the room's rock and the window, and is used up at once).
+let byRock = new Uint8Array(0);
 /**
- * Marks OUT the open cells the flood didn't reach that connect to a window edge with more grid beyond it: there the
- * way to the wizard, if any, runs outside the window, so they aren't walled off. Moves are 4-way, which is what the
- * flood's diagonals come to with no corner cutting.
+ * Marks OUT the open cells the flood didn't reach where the room's own rock, not the players' walls, cuts them off
+ * from the wizard inside the window, and that connect to a window edge with more grid beyond it: there the way to
+ * the wizard, if any, runs outside the window, so they aren't walled off. A cell the room's rock alone leaves joined
+ * to the wizard inside the window but the flood missed is shut out by spell walls (a ring round the wizard): it stays
+ * INF, cut off, and its enemies batter the wall. Moves are 4-way, which is what the flood's diagonals come to with no
+ * corner cutting. why: code/2026-12-10-nav-window
  */
-function markOut(w: World, seat: number): void {
-  const n = w.nav, GW = n.win[0], GH = n.win[1], base = seat * GW * GH, f = n.field, nb = n.blocked;
-  const ox = n.origin[seat * 2], oy = n.origin[seat * 2 + 1];
+function markOut(w: World, seat: number, goal: number): void {
+  const n = w.nav, GW = n.win[0], GH = n.win[1], CELLS = GW * GH, base = seat * GW * GH, f = n.field, nb = n.blocked;
+  const ox = n.origin[seat * 2], oy = n.origin[seat * 2 + 1], gw = w.dims.gw, rock = terrainRock(w);
+  const open = (c: number) => rock[(oy + Math.floor(c / GW)) * gw + ox + (c % GW)] !== ROCK;
+  if (ox === 0 && oy === 0 && GW === gw && GH === w.dims.gh) return; // the window is the whole grid: nothing lies outside
+  // the cells the room's rock alone leaves joined to the wizard's
+  if (byRock.length < CELLS) byRock = new Uint8Array(CELLS);
+  byRock.fill(0, 0, CELLS);
   let top = 0;
-  const seed = (c: number) => { if (f[base + c] === INF && nb[base + c] !== ROCK) { f[base + c] = OUT; entC[top++] = c; } };
+  const join = (c: number) => { if (!byRock[c] && open(c)) { byRock[c] = 1; entC[top++] = c; } };
+  byRock[goal] = 1; entC[top++] = goal; // the wizard's cell, even if it stands against rock
+  while (top > 0) {
+    const c = entC[--top], cx = c % GW, cy = (c - cx) / GW;
+    if (cx > 0) join(c - 1);
+    if (cx < GW - 1) join(c + 1);
+    if (cy > 0) join(c - GW);
+    if (cy < GH - 1) join(c + GW);
+  }
+  const seed = (c: number) => { if (f[base + c] === INF && nb[base + c] !== ROCK && !byRock[c]) { f[base + c] = OUT; entC[top++] = c; } };
   if (ox > 0) for (let y = 0; y < GH; y++) seed(y * GW);
   if (ox + GW < w.dims.gw) for (let y = 0; y < GH; y++) seed(y * GW + GW - 1);
   if (oy > 0) for (let x = 0; x < GW; x++) seed(x);
@@ -173,8 +191,9 @@ export function tickNav(w: World): void {
     if (t !== (period - s * gap) % period || !w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
     placeWindow(w, s);
     rebuildBlocked(w, s);
-    dijkstra(w, s, (gridY(w, b.y[s]) - w.nav.origin[s * 2 + 1]) * ww + gridX(w, b.x[s]) - w.nav.origin[s * 2]);
-    markOut(w, s);
+    const goal = (gridY(w, b.y[s]) - w.nav.origin[s * 2 + 1]) * ww + gridX(w, b.x[s]) - w.nav.origin[s * 2];
+    dijkstra(w, s, goal);
+    markOut(w, s, goal);
   }
 }
 

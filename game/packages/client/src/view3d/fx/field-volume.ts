@@ -8,25 +8,25 @@
  *     light, a faint amber body by the ray's length through the slab (denser edge on), and the crest, foot and end
  *     posts as tubes of light with a real distance from the ray. A blow flashes, sends a ring out and pushes the
  *     network aside as it passes.
- *   - **The Fire field** (kind 1): the slab filled with Fire's burning gas (the ramp and the build-up of fire-wave.ts
- *     and fire-spray-gas.ts), marched: a hot foot, a sheet torn into tongues that race up and lick over the crest. More
- *     runes burn hotter, a weak hold burns lower and redder, a blow flares it, a break lets it leap and burn out.
+ *   - **The Fire field** (kind 1): the same slab of facets as glass heated until it glows, no flame: each facet at its
+ *     own heat (dark red where it's cool, orange, yellow-white where it's hottest), heat drifting up it from a hot
+ *     foot, the air over and through it shimmering. More runes glow hotter, a weak hold cools it, a blow leaves a
+ *     white-hot spot that cools, a break flashes it white as it shatters.
  *
  * Noise is a small tiling 3D texture built once (four fbm fields), so a march step is a few fetches.
  * Stateless: a function of the segments, the hits and the clock.
  * why: code/2026-12-10-field-volume
  */
 import * as THREE from 'three';
-import { DEPTH, FLOOR_GAS_RAMP } from './glsl';
+import { DEPTH } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
-/** The slab's half-thickness as drawn (u): the plain field's, the Fire field's; and the geometry's, which holds both and their glow. */
-const T_SHIELD = 0.3, T_FIRE = 0.6, T_GEO = 0.95;
-/** The crest's height (u), and the geometry's top: room for the tongues over the crest. */
+/** The slab's half-thickness as drawn (u), and the geometry's, which holds its glow too. */
+const T_SHIELD = 0.3, T_GEO = 0.95;
+/** The crest's height (u), and the geometry's top: room for the shimmer over the crest. */
 export const VOL_CREST = 4.45;
 const VOL_TOP = 6.4;
-const FIRE_STEPS = 26;
 const MAX_HITS = 16;
 
 /** One segment of a field drawn as a volume this frame. */
@@ -125,9 +125,8 @@ uniform float uTime;
 uniform vec4 uHitA[${MAX_HITS}];   // x, y (height), z, t0
 uniform vec4 uHitB[${MAX_HITS}];   // amp (signed), t last touched, mode, barrier
 uniform float uNHits;
-uniform float uKSheets, uKBody, uKLines, uKCell, uKFlow, uKPulse, uKFireDens, uKFireSpeed, uKFireHot, uKFireTear, uKRefract, uKShimmer;
+uniform float uKSheets, uKBody, uKLines, uKCell, uKFlow, uKPulse, uKFireHot, uKRefract, uKShimmer;
 ${DEPTH}
-${FLOOR_GAS_RAMP}
 in vec3 vWorld;
 flat in vec4 vSeg, vDim, vMit, vState, vKind, vEnds;
 out vec4 fxColor;
@@ -141,8 +140,6 @@ vec2 fvH22(vec2 p) {
 // four fbm fields 0..1, their largest features about 1 u of p across
 // (an explicit mip: a fetch that needs screen gradients inside a loop makes the D3D compiler unroll it, minutes long)
 vec4 fvN(vec3 p) { return textureLod(uFVNoise, p * 0.125, 0.0); }
-// 0..1 per pixel: where in its first step each pixel's march starts
-float fvJit() { uvec2 q = uvec2(gl_FragCoord.xy); return float(fvPcg(q.x + fvPcg(q.y))) / 4294967296.0; }
 
 // a cell's point, wandering inside its cell
 vec2 fvPt(vec2 cell, float tm) { vec2 h = fvH22(cell); return 0.5 + 0.36 * sin(tm * (0.5 + h.yx) + 6.2831853 * h); }
@@ -191,7 +188,7 @@ vec2 fvPost(vec3 lo, vec3 ld, float ue, float top) {
 float fvWob(float u) { return (fvN(vec3(u * 0.45 - uTime * 0.4, uTime * 0.17, 3.7)).r - 0.5) * 0.3 + sin(u * 2.3 - uTime * 2.1) * 0.03; }
 
 // what the blows do where the ray meets the slab's middle (world wp, in the slab at q = along, up):
-// x a flash and ring of light, yz a push on the network's coordinates, w heat for the fire
+// x a flash and ring of light, yz a push on the network's coordinates, w the heat a blow leaves in the Fire field
 vec4 fvHits(vec3 wp, vec2 q, float gid) {
   vec4 o = vec4(0.0);
   for (int i = 0; i < ${MAX_HITS}; i++) {
@@ -254,10 +251,22 @@ vec2 fvSpan(vec3 lo, vec3 ld, float tScene) {
 }`;
 
 const FRAG = COMMON + /* glsl */ `
+// glass by its heat t: 0 dark red, barely glowing .. 0.6 orange .. 1 and over yellow-white (HDR)
+vec3 fvHot(float t) {
+  vec3 c = mix(vec3(0.14, 0.01, 0.0), vec3(0.8, 0.08, 0.0), smoothstep(0.1, 0.45, t));
+  c = mix(c, vec3(1.15, 0.26, 0.02), smoothstep(0.4, 0.75, t));
+  return mix(c, vec3(1.9, 0.95, 0.28), smoothstep(0.75, 1.15, t));
+}
+
 vec4 shield(vec3 lo, vec3 ld, float t0, float t1, float tScene, vec3 ro, vec3 rd) {
   float len = vDim.x, uOff = vDim.y, seed = vDim.w, hold = vState.x, rise = vState.y, gid = vState.w, intro = vKind.z;
   float Hc = ${VOL_CREST.toFixed(2)} * rise, T = ${T_SHIELD.toFixed(2)};
-  vec3 gold = vec3(1.0, 0.6, 0.1), white = vec3(1.0, 0.9, 0.7), amber = vec3(0.5, 0.22, 0.0);
+  // the Fire field is the same glass, hot: its lights orange, its shade deep red, and it glows by its heat
+  bool hotG = vKind.x > 0.5;
+  float runes = clamp((vKind.y - 0.7) / 0.3, 0.0, 1.0);   // 0 one Fire rune .. 1 three or more
+  float burst = hotG && vKind.w >= 0.0 ? min(1.0, vKind.w / 0.45) : 0.0;   // 0..1 through the moment it breaks
+  vec3 gold = hotG ? vec3(1.0, 0.36, 0.05) : vec3(1.0, 0.6, 0.1), white = hotG ? vec3(1.0, 0.82, 0.5) : vec3(1.0, 0.9, 0.7);
+  vec3 amber = hotG ? vec3(0.4, 0.05, 0.0) : vec3(0.5, 0.22, 0.0);
   vec3 col = vec3(0.0); float acc = 0.0;
   // the slab the sheets live in
   float s0 = t0, s1 = t1;
@@ -305,6 +314,17 @@ vec4 shield(vec3 lo, vec3 ld, float t0, float t1, float tScene, vec3 ro, vec3 rd
     float tint = f.z * (0.45 + 0.5 * pulse + 0.9 * rim) * uKBody;
     vec3 c = amber * 0.5 * tint + gold * (f.w * 0.1 + f.z * e * 0.9) + (gold * 1.1 + white * 0.5) * f.y * (0.5 + e + sweep);
     float a = clamp(tint * 1.3 + f.y * 0.35, 0.0, 1.0);
+    if (hotG) {
+      // each facet at its own heat, heat drifting slowly up the wall from a hot foot; cool facets are dark red glass
+      // that shades the stone, hot ones glow, so the wall has a wide range on pale paving
+      float cellT = fvN(vec3(cellAt * 0.9, seed + side * 3.0 + uTime * 0.06)).g;
+      float flowT = fvN(vec3(u * 0.4, y * 0.35 - uTime * 0.25, seed + 2.0)).a;
+      float temp = 0.02 + 0.62 * mix(cellT, flowT, 0.45) + 0.2 * exp(-y / 0.7) + 0.14 * runes * uKFireHot - 0.15 * weak
+        + hit.w * 0.7 + hit.x * 0.3 + flare * 0.35 + sweep * 0.12 + pulse * 0.1 + burst * 0.6;
+      float glass = min(1.0, f.z / 0.16);   // 1 inside a facet that still stands
+      c = fvHot(temp) * glass * (0.4 + 0.4 * temp) * uKSheets + white * f.y * (0.25 + 0.5 * e);
+      a = clamp(glass * (0.52 + 0.2 * temp) * uKBody + f.y * 0.3, 0.0, 1.0);
+    }
     // the joins between facets: faint gold threads on a sound field; they light where a blow lands and as the hold
     // fails, so bright lines mean damage
     float line = f.x * uKLines * near * clamp(0.22 + hit.x * 0.9 + weak * 0.8 + flare, 0.0, 1.0);
@@ -337,76 +357,7 @@ vec4 shield(vec3 lo, vec3 ld, float t0, float t1, float tScene, vec3 ro, vec3 rd
   col = mix(col, amber * 0.5, inkT * 0.8); acc = mix(acc, 0.92, inkT * 0.8);
   col += gold * (tubes.x * 1.7 + tubes.y * 0.3) * (1.0 + flare * 1.5) + white * tubes.x * tubes.x * 0.35;
   acc = max(acc, min(1.0, tubes.x * 0.9));
-  return vec4(col, clamp(acc, 0.0, 1.0));
-}
-
-// Fire's gas in the slab at p (along, up, across): x its density, y its heat (0 hottest .. 1 going out)
-vec2 fvGas(vec3 p, float Hc, float T, float hot, float flareK, float burst) {
-  float yn = p.y / max(Hc, 0.3);
-  if (p.y < 0.0 || yn > 1.6) return vec2(0.0, 1.0);
-  float tm = uTime * uKFireSpeed;
-  // the sheet: fat at the foot, leaning in the draught, thinning as it climbs
-  float lean = (fvN(vec3(p.x * 0.4, p.y * 0.3 - tm * 0.8, 1.5)).r - 0.5) * 0.7 * yn;
-  float runes = clamp((vKind.y - 0.7) / 0.3, 0.0, 1.0);   // 0 one Fire rune .. 1 three or more: thicker, taller tongues
-  float w = T * mix(1.0, 0.55, clamp(yn, 0.0, 1.0)) * (0.75 + 0.4 * runes);
-  float e = abs(p.z - lean) / w;
-  if (e > 1.3) return vec2(0.0, 1.0);
-  // the gas rises, faster the higher it is, its pattern carried up with it and drawn out tall: tongues, not billows
-  vec3 q = vec3(p.x * 1.5, p.y * 0.6 - tm * (2.4 + 1.0 * yn), p.z * 1.6);
-  vec3 wv = fvN(q * 0.4 + vec3(0.0, 0.0, tm * 0.3)).rgb - 0.5;
-  q.xz += wv.xz * (0.5 + 1.3 * yn);
-  float big = fvN(vec3(p.x * 0.35, p.y * 0.12 - tm * 0.45, 7.0)).a;   // which stretches of the wall reach high this moment
-  // (and small licks racing up through the big shapes, much faster)
-  float lick = fvN(vec3(q.x * 3.4, p.y * 1.5 - tm * 7.5, q.z * 3.0 + 4.0)).r;
-  float n = clamp((0.5 * fvN(q).g + 0.3 * fvN(q * 2.3 + 3.1).b + 0.2 * lick - 0.5) * 2.8 + 0.5, 0.0, 1.0);
-  // whole at the foot, opening into gaps by mid height, only tongues left at the crest and over it
-  // (it holds the wall's height: most of it reaches the crest, then it gives out fast, the tallest tongues a little over)
-  float reach = 1.0 - yn * (0.86 - 0.16 * runes) - smoothstep(0.95, 1.45, yn) * (1.3 - 0.5 * runes) + (big - 0.5) * 0.7 * smoothstep(0.1, 0.6, yn) + flareK * 0.2;
-  float d = n * 1.3 + 0.1 - (1.0 - reach) * 0.78 * uKFireTear - e * e * 0.7 - burst * 1.2 + flareK * 0.3;
-  if (d <= 0.0) return vec2(0.0, 1.0);
-  // yellow at the foot and in the dense hearts, orange up the sheet, red at the tips and thin edges
-  // (a deep orange body so the wall has weight on pale stone; white only in a line at the foot, dark red wisps at the top)
-  float heat = 0.32 + 0.4 * smoothstep(0.1, 0.95, yn) - 0.28 * (1.0 - smoothstep(0.0, 0.14, yn)) - 0.14 * clamp(d, 0.0, 1.0) + 0.3 * (1.0 - smoothstep(0.0, 0.4, d)) + 0.1 * e - hot * 0.6 - flareK * 0.3 + burst * 0.5 - 0.2 * runes * (1.0 - yn);
-  return vec2(d, heat);
-}
-
-vec4 fire(vec3 lo, vec3 ld, float t0, float t1, float tScene, vec3 ro, vec3 rd) {
-  float len = vDim.x, uOff = vDim.y, hold = vState.x, rise = vState.y, gid = vState.w, k = vKind.y, intro = vKind.z;
-  float burst = vKind.w < 0.0 ? 0.0 : vKind.w / 0.45;
-  float T = ${T_FIRE.toFixed(2)};
-  // (one silhouette for its whole life: a weak hold only thins and reddens it a little)
-  float Hc = ${VOL_CREST.toFixed(2)} * rise * (0.9 + 0.1 * hold) * (1.0 + 0.9 * burst) * (0.92 + 0.16 * clamp((k - 0.7) / 0.3, 0.0, 1.0));
-  float hot = ((k - 0.7) * 0.3 - 0.1 * (1.0 - hold)) * uKFireHot + intro * intro * 0.3 + (vKind.w >= 0.0 ? 0.35 * (1.0 - min(1.0, burst)) : 0.0);
-  float s0 = t0, s1 = t1;
-  fvClip(T * 1.3 - lo.z, -ld.z, s0, s1); fvClip(T * 1.3 + lo.z, ld.z, s0, s1);
-  if (s1 <= s0) return vec4(0.0);
-  float flareK = 0.0;
-  float tm = abs(ld.z) > 1e-4 ? -lo.z / ld.z : -1.0;
-  if (tm > 0.0) { vec3 pm = lo + ld * tm; flareK = min(1.0, fvHits(ro + rd * tm, vec2(pm.x + uOff, pm.y), gid).w); }
-  float dt = (s1 - s0) / ${FIRE_STEPS}.0, t = s0 + dt * fvJit();
-  vec3 col = vec3(0.0); float acc = 0.0;
-  for (int i = 0; i < ${FIRE_STEPS}; i++) {
-    vec3 p = lo + ld * t;
-    // a chain's ends burn down to nothing rather than being cut
-    float endK = min(vEnds.x > 0.5 ? smoothstep(0.0, 0.45, p.x) : 1.0, vEnds.y > 0.5 ? smoothstep(0.0, 0.45, len - p.x) : 1.0);
-    vec2 g = fvGas(vec3(fvAlong(p.x, p.z) + uOff, p.y, p.z), Hc, T, hot, flareK, burst);
-    g.x *= endK * uKFireDens;
-    if (g.x > 0.0) {
-      float a = (1.0 - exp(-g.x * 20.0 * dt)) * smoothstep(0.02, 0.2, g.x) * (1.0 - smoothstep(0.72, 0.97, g.y));
-      col += (1.0 - acc) * a * gasRamp(min(g.y, 0.74));
-      acc += (1.0 - acc) * a;
-      if (acc > 0.98) break;
-    }
-    t += dt;
-  }
-  // the foot: a line of white heat the sheet stands on
-  vec2 tf = fvTube(lo, ld, 0.05);
-  float uf = lo.x + ld.x * tf.y;
-  float on = smoothstep(0.0, vEnds.x > 0.5 ? 0.3 : 0.01, uf) * (1.0 - smoothstep(len - (vEnds.y > 0.5 ? 0.3 : 0.01), len, uf)) * step(tf.y, tScene + 0.2) * (0.6 + 0.4 * hold) * (1.0 - min(1.0, burst));
-  float fl = 0.75 + 0.25 * fvN(vec3(uf * 2.0 + uOff, uTime * 3.0, 2.0)).g;
-  col += vec3(2.2, 1.0, 0.12) * exp(-tf.x / 0.04) * on * fl + vec3(1.2, 0.3, 0.03) * exp(-tf.x / 0.2) * on * 0.5;
-  acc = max(acc, min(1.0, exp(-tf.x / 0.06) * on));
-  return vec4(col, clamp(acc, 0.0, 1.0));
+  return vec4(col, clamp(acc, 0.0, 1.0)) * (1.0 - burst) * (1.0 - burst);
 }
 
 void main() {
@@ -419,7 +370,7 @@ void main() {
   vec2 span = fvSpan(lo, ld, tScene);
   float t0 = span.x, t1 = span.y;
   if (t1 <= t0 || live <= 0.0) discard;
-  vec4 o = vKind.x < 0.5 ? shield(lo, ld, t0, t1, tScene, ro, rd) : fire(lo, ld, t0, t1, tScene, ro, rd);
+  vec4 o = shield(lo, ld, t0, t1, tScene, ro, rd);
   o *= live;
   if (o.a < 0.003 && dot(o.rgb, vec3(1.0)) < 0.003) discard;
   fxColor = o;
@@ -462,26 +413,25 @@ void main() {
   if (span.y <= span.x || live <= 0.0) discard;
   float Hc = ${VOL_CREST.toFixed(2)} * rise;
   vec2 off = vec2(0.0);   // pixels, in the slab's frame: along, up
-  if (vKind.x < 0.5) {
-    vec2 ns = fvNearSheet(lo, ld, ${T_SHIELD.toFixed(2)});
-    if (ns.x < span.x || ns.x > span.y) discard;
-    vec3 p = lo + ld * ns.x;
-    float u = fvAlong(p.x, p.z) + vDim.y;
-    float under = 1.0 - smoothstep(-0.06, 0.02, p.y - (Hc + fvWob(u)));
-    if (under <= 0.0) discard;
+  vec2 ns = fvNearSheet(lo, ld, ${T_SHIELD.toFixed(2)});
+  vec3 p = lo + ld * ns.x;
+  float u = fvAlong(p.x, p.z) + vDim.y;
+  float under = ns.x < span.x || ns.x > span.y ? 0.0 : 1.0 - smoothstep(-0.06, 0.02, p.y - (Hc + fvWob(u)));
+  if (under > 0.0) {
     vec3 wp = ro + rd * ns.x;
     vec4 hit = fvHits(wp, vec2(u, p.y), vState.w);
     float weak = 1.0 - smoothstep(0.0, 0.4, vState.x);
     vec2 cellAt, lean;
     fvFacets(vec2(u, p.y) + hit.yz, (ns.y > 0.5 ? 0.95 : 0.7) * uKCell, seed + ns.y * 2.0 + 5.0, ld, vec3(0.0, 1.0, 0.0), weak, cellAt, lean);
     off = (lean * 4.0 * uKRefract + hit.yz * 60.0 + fvPass(wp, vState.w) * 13.0) * under;
-  } else {
-    float tm = abs(ld.z) > 1e-4 ? -lo.z / ld.z : -1.0;
-    if (tm < span.x || tm > span.y) discard;
-    vec3 p = lo + ld * tm;
-    float yn = p.y / max(Hc, 0.3), u = p.x + vDim.y;
-    vec2 n = fvN(vec3(u * 1.4, p.y * 0.9 - uTime * 3.2, 0.5)).rg - 0.5;
-    off = n * 9.0 * uKShimmer * smoothstep(0.0, 0.35, yn) * (1.0 - smoothstep(1.0, 1.4, yn)) * (0.5 + 0.5 * vState.x);
+  }
+  // the hot field's air: a shimmer rising through it and for a way over its crest
+  float tm = abs(ld.z) > 1e-4 ? -lo.z / ld.z : -1.0;
+  if (vKind.x > 0.5 && tm >= span.x && tm <= span.y) {
+    vec3 pm = lo + ld * tm;
+    float yn = pm.y / max(Hc, 0.3);
+    vec2 n = fvN(vec3((pm.x + vDim.y) * 1.4, pm.y * 0.9 - uTime * 2.6, 0.5)).rg - 0.5;
+    off += n * 6.0 * uKShimmer * smoothstep(0.0, 0.35, yn) * (1.0 - smoothstep(1.05, 1.4, yn)) * (0.5 + 0.5 * vState.x);
   }
   if (dot(off, off) < 1e-4) discard;
   vec2 px = (viewMatrix * vec4(tg.x * off.x, off.y, tg.y * off.x, 0.0)).xy;

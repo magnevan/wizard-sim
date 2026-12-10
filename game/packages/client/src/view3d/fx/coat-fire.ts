@@ -16,12 +16,14 @@
  * the crest's ribbon, the glass clear between them), 1 sheet (tongues climb the whole pane), 2 volume (the glass stays clear and warm; the flames
  * are a volume of painted flames hugging both faces), 3 licks (separate tongues born at the foot that run up the glass,
  * stretching and thinning, and burn out or flow into the crest's ribbon), 4 heating element, 5 lava lamp, 6 ember updraft
- * (walls of the element's own material in Shield's shape: coat-fire-walls.ts).
+ * (walls of the element's own material in Shield's shape: coat-fire-walls.ts), 7 curtain (nothing on the pane: a wall of
+ * flame with thickness, built from its own meshes in coat-fire-curtain.ts).
  * why: code/2026-12-06-coated-fields
  */
 import * as THREE from 'three';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
 import { GroundDecal, type HeightAt } from './decal';
+import { FireCurtain } from './coat-fire-curtain';
 import { LAVA_TEX, WALLS_GLSL } from './coat-fire-walls';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
@@ -29,7 +31,7 @@ import { ParticleBatch, premulMaterial } from './particles';
 import { defKnob, setKnob } from '../../art/fx-knobs';
 import { urlKnobs } from './knobs3d';
 
-const MODE = defKnob('3d.coat.fire.mode', 0, { min: 0, max: 6, step: 1, help: 'Fire coat on Shield: 0 streaks and a crest ribbon, 1 a sheet of tongues, 2 a volume of flames on both faces, 3 licks (tongues travelling up the glass) and a crest ribbon, 4 heating element (glowing wires), 5 lava-lamp glass, 6 ember updraft' });
+const MODE = defKnob('3d.coat.fire.mode', 8, { min: 0, max: 8, step: 1, help: 'Fire coat on Shield: 8 hot glass (Shield\'s own pane, orange and glowing hot, the air over it shimmering); 0 streaks and a crest ribbon, 1 a sheet of tongues, 2 a volume of flames on both faces, 3 licks (tongues travelling up the glass) and a crest ribbon, 4 heating element (glowing wires), 5 lava-lamp glass, 6 ember updraft, 7 curtain (a thick wall of flame in Shield\'s shape)' });
 { const u = urlKnobs(); if (MODE.id in u) setKnob(MODE.id, u[MODE.id]); }
 const uMode = { get value() { return MODE.v; }, set value(_v: number) { /* the knob owns it */ } };
 const GAMMA = defKnob('3d.coat.fire.gamma', 2.2, { min: 1, max: 2.6, step: 0.1, help: 'Fire coat element walls (modes 4-6): read the palette as display colour, raising each channel to this power (1 = as written)' });
@@ -158,7 +160,45 @@ vec4 cfStrands(float u, float y, float H, float dEdge, float g, float gut, float
   float a = body * 0.92 * alive * vis;
   return vec4(c * a * 0.85, a) + vec4(0.3, 0.035, 0.01, 0.55) * rim * alive * vis;
 }
+// Hot glass: Shield's own pane, heated. The same parts as the gold glass (a translucent body, a crest line, a foot line,
+// edges, glints, wisps over the crest), coloured by one heat field: hottest at the foot and the crest, slow blotches of
+// heat drifting up it, hotter with more runes and round a blow, cooler as the hold fails.
+vec3 cfHeatRamp(float h) {
+  vec3 c = mix(vec3(0.3, 0.012, 0.002), vec3(0.9, 0.09, 0.004), smoothstep(0.1, 0.55, h));
+  c = mix(c, vec3(1.0, 0.27, 0.015), smoothstep(0.55, 0.95, h));
+  return mix(c, vec3(1.0, 0.6, 0.14), smoothstep(0.95, 1.35, h));
+}
+vec4 cfHot(float u, float y, float dC, float dFoot, float dEdge, float s, float flare, float g, float hold) {
+  float t = uTime, above = max(dC, 0.0), dTop = max(-dC, 0.0), clear = step(dC, 0.0), edgeK = exp(-above / 0.14);
+  vec2 w = vec2(fbm(vec2(u * 0.5 + s, y * 0.5 - t * 0.25)), fbm(vec2(u * 0.5 + s + 7.3, y * 0.5 - t * 0.2 + 3.1))) - 0.5;
+  float blot = fbm(vec2(u * 0.8 + s * 3.0, y * 0.7 - t * 0.55) + w * 1.6);
+  float conv = vnoise(vec2(u * 4.5 + s, y * 1.3 - t * 2.6));   // thin streaks of convection running up the glass
+  float heat = 0.3 + 0.3 * g + 0.45 * exp(-y / 1.0) + 0.2 * exp(-dTop / 0.5) + (blot - 0.5) * 1.3 + (conv - 0.5) * 0.3 + flare * 0.8;
+  heat = clamp(heat * (0.6 + 0.4 * hold), 0.0, 1.4);
+  vec3 c = cfHeatRamp(heat);
+  float a = (0.46 + 0.36 * smoothstep(0.1, 1.0, heat)) * clear;
+  // the pane's slow diagonal glints, as on the gold glass
+  float gl = fract(u * 0.16 + y * 0.22 - t * 0.05 + s * 0.43);
+  float glint = smoothstep(0.0, 0.015, gl) * (1.0 - smoothstep(0.015, 0.05, gl)) * 0.5 * clear;
+  vec4 o = vec4(c * a, a);
+  o.rgb += vec3(1.0, 0.75, 0.4) * glint * 0.6; o.a += glint * 0.2;
+  // its lines: a dark red band that reads on the pale floor, a hot core inside it, a glow round that
+  float flick = 0.85 + 0.15 * vnoise(vec2(u * 3.1, t * 3.0));
+  float core = exp(-abs(dC) / 0.045) * flick + exp(-dFoot / 0.035) + exp(-dEdge / 0.03) * edgeK;
+  float halo = exp(-abs(dC) / 0.22) * 0.6 + exp(-dFoot / 0.3) * 0.7 * clear + exp(-dEdge / 0.18) * 0.5 * edgeK;
+  float ink = max(max(exp(-dTop / 0.09) * clear, exp(-dFoot / 0.08)), exp(-dEdge / 0.09) * edgeK) * 0.8;
+  o = mix(o, vec4(vec3(0.4, 0.02, 0.0) * 0.92, 0.92), ink);
+  float lit = 0.7 + 0.3 * g;
+  o.rgb += (vec3(1.0, 0.16, 0.008) * halo * 0.8 + vec3(1.0, 0.4, 0.04) * core * 1.5 + vec3(1.0, 0.75, 0.35) * core * core * 0.35) * lit;
+  o.a = max(o.a, min(1.0, core * 0.9)) + halo * 0.25;
+  // heat coming off the crest
+  float wisp = smoothstep(0.35, 0.85, vnoise(vec2(u * 2.6, y * 3.2 - t * 2.2)));
+  float hz = exp(-above / 0.2) * wisp * (1.0 - clear) * (1.0 - smoothstep(0.3, 0.42, above));
+  o.rgb += vec3(1.0, 0.3, 0.03) * hz * 0.8; o.a += hz * 0.3;
+  return vec4(o.rgb, min(o.a, 1.0));
+}
 vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
+  if (uCFMode > 6.5 && uCFMode < 7.5) return vec4(0.0);   // the curtain: the fire is its own meshes (coat-fire-curtain.ts)
   float g = clamp((k - 0.45) / 0.55, 0.0, 1.0), hold = vWall.x;
   float H = y - dC;
   float catchP = clamp(((1.0 - vIntro) - 0.3) / 0.7, 0.0, 1.0);
@@ -179,6 +219,8 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
   vec2 p = vec2(u, y);
   vec3 tg = vec3(0.0, 1.0, 0.0);
   float mode = uCFMode;
+  if (mode > 7.5) return cfHot(u, y, dC, dFoot, dEdge, s, flare, g, hold);
+#ifdef CF_ALL
   if (mode < 0.5 || (mode > 2.5 && mode < 3.5)) {
     // streaks (cfStrands, composited below) over the foot they rise from, the chain's ends, and the crest's burning edge
     // (the ribbon above carries it on)
@@ -239,6 +281,8 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
   o.rgb += vec3(2.2, 0.9, 0.12) * min(1.0, flare) * 0.35 * caught * flash + vec3(2.0, 0.8, 0.1) * pass * 0.8;
   o.a = min(1.0, o.a + pass * 0.3);
   return o;
+#endif
+  return vec4(0.0);
 }
 `;
 
@@ -357,7 +401,7 @@ Particle hitFlame(float s, float back) {
   float key = N.w * 64.0 + i, age = A.w - back;
   // a blow: tongues of flame leaping up the glass from where it landed, a few spat out of the face; staggered so the
   // flare keeps climbing for a beat
-  if (uCFMode > 3.5 && B.x < 1.5) return P0();   // wires, lava and embers answer a blow on the glass, not with tongues
+  if (uCFMode > 3.5 && (uCFMode < 6.5 || uCFMode > 7.5) && B.x < 1.5) return P0();   // wires, lava and embers answer a blow on the glass, not with tongues
   float delay = B.x < 1.5 ? 0.12 * rnd(key, 9.0) : 0.0;
   age -= delay;
   float life = B.x < 1.5 ? 0.3 + 0.2 * rnd(key, 1.0) : 0.34 + 0.26 * rnd(key, 1.0), a = age / life;
@@ -522,7 +566,7 @@ Particle emitParticle(float slot, float back) {
     float tf = a * L, v0 = 4.0 + 3.0 * rnd(key, 5.0);
     float gst = smoothstep(0.3, 0.8, vnoise3(vec3(dist * 0.7 - (T - tf) * 3.0, (T - tf) * 0.8 + st.d.z * 7.0, 0.5)));
     if (rnd(key, 19.0) > 0.35 + 0.65 * gst) return P0();
-    float yy = H - 0.25 + v0 * tf - 0.5 * v0 / L * tf * tf;
+    float yy = (uCFMode > 6.5 ? H * 0.9 * rnd(key, 20.0) : H - 0.25) + v0 * tf - 0.5 * v0 / L * tf * tf;
     float side = rnd(key, 16.0) < 0.5 ? -1.0 : 1.0;
     pos = st.foot + vec3(0.0, yy, 0.0) + st.n * side * (0.03 + (0.6 + 1.2 * rnd(key, 17.0)) * tf * tf / L)
       + st.dir * (rnd(key, 7.0) - 0.5) * 1.4 * tf;
@@ -536,8 +580,8 @@ Particle emitParticle(float slot, float back) {
   }
   Particle p = P0(); p.alive = w > 0.02;
   bool plume = uCFMode > 5.5 && !(broke >= 0.0 && b >= 0.0);
-  p.pos = pos; p.size = (0.03 + 0.025 * rnd(key, 8.0)) * (plume ? 1.4 + 0.8 * step(0.75, rnd(key, 18.0)) : 1.0); p.stretch = plume ? 0.06 : 0.03;
-  p.col = vec4((plume ? 0.35 : uCFMode > 5.5 ? 0.3 : 0.05) + (plume ? 0.55 : 0.6) * a, 0.0, 0.0, w * (1.0 - smoothstep(0.7, 1.0, a)));
+  p.pos = pos; p.size = (0.03 + 0.025 * rnd(key, 8.0)) * (plume ? (uCFMode > 6.5 ? 1.1 : 1.4) + 0.8 * step(0.75, rnd(key, 18.0)) : 1.0); p.stretch = plume ? (uCFMode > 6.5 ? 0.11 : 0.06) : 0.03;
+  p.col = vec4((plume ? (uCFMode > 6.5 ? 0.5 : 0.35) : uCFMode > 5.5 ? 0.3 : 0.05) + (plume ? 0.55 : 0.6) * a, 0.0, 0.0, w * (1.0 - smoothstep(0.7, 1.0, a)));
   return p;
 }`;
 
@@ -667,7 +711,9 @@ class FireCoat implements CoatLook {
   readonly id = 1;
   readonly fn = 'coatFire';
   readonly dim = 'coatFireDim';
-  readonly glsl = GLASS;
+  /** The older modes' code (CF_ALL) is compiled in only while one of them is chosen: it takes the browser about a minute. */
+  get glsl(): string { return (Math.round(MODE.v) >= 7 ? '' : '#define CF_ALL\n') + GLASS; }
+  variant(): string { return Math.round(MODE.v) >= 7 ? 'lean' : 'all'; }
   readonly uniforms = { uCFMode: uMode, uCFGamma: uGamma, uCFLava: { value: LAVA_TEX.tex } };
   readonly group = new THREE.Group();
   private flames: ParticleBatch;
@@ -675,6 +721,8 @@ class FireCoat implements CoatLook {
   private embers: ParticleBatch;
   private char: GroundDecal;
   private crest = new CrestRibbon();
+  private curtain = new FireCurtain({ uniforms: SEG_U, glsl: SEG_GLSL, crest: CREST });
+  readonly haze = this.curtain.haze;
   private mem = new Map<string, Mem>();
 
   constructor() {
@@ -687,7 +735,7 @@ class FireCoat implements CoatLook {
       uMB: { value: Array.from({ length: NMEM }, () => new THREE.Vector4()) },
     } });
     this.flames.mesh.name = 'coat.fire.flames'; this.smoke.mesh.name = 'coat.fire.smoke'; this.embers.mesh.name = 'coat.fire.embers'; this.char.mesh.name = 'coat.fire.char';
-    this.group.add(this.char.mesh, this.smoke.mesh, this.crest.mesh, this.flames.mesh, this.embers.mesh);
+    this.group.add(this.char.mesh, this.smoke.mesh, this.crest.mesh, this.curtain.group, this.flames.mesh, this.embers.mesh);
     this.group.name = 'coat.fire';
   }
 
@@ -709,9 +757,9 @@ class FireCoat implements CoatLook {
     });
     U.uNS.value = list.length; U.uTotal.value = total;
     const mode = Math.round(MODE.v);
-    this.flames.u.uCount.value = Math.min(N_FLAME, Math.ceil(total * ([9, 5, 16, 9, 9, 9, 9][mode] ?? 9)));
-    this.smoke.u.uCount.value = Math.min(N_SMOKE, Math.ceil(total * ([3, 2.4, 1.6, 3, 1.2, 1.5, 2.6][mode] ?? 1.6)));
-    this.embers.u.uCount.value = Math.min(N_EMBER, Math.ceil(total * ([5, 5, 5, 5, 2, 3, 36][mode] ?? 5)));
+    this.flames.u.uCount.value = Math.min(N_FLAME, Math.ceil(total * ([9, 5, 16, 9, 9, 9, 9, 9, 0][mode] ?? 9)));
+    this.smoke.u.uCount.value = Math.min(N_SMOKE, Math.ceil(total * ([3, 2.4, 1.6, 3, 1.2, 1.5, 2.6, 0, 0][mode] ?? 1.6)));
+    this.embers.u.uCount.value = Math.min(N_EMBER, Math.ceil(total * ([5, 5, 5, 5, 2, 3, 36, 64, 8][mode] ?? 5)));
     // the hits on fields wearing it: newest first
     const keys = new Set(list.map((s) => s.key));
     const hs = hits.filter((h) => keys.has(h.key) && h.age >= 0 && h.age < 1.6).sort((a, b) => a.age - b.age).slice(0, NHIT);
@@ -735,6 +783,7 @@ class FireCoat implements CoatLook {
     U.uNH.value = hs.length;
     const any = list.length > 0;
     this.crest.update(list, heightAt, mode);
+    this.curtain.update(list, heightAt, mode >= 7, mode === 7, grade, catchOf);
     this.flames.count = any || hs.length ? N_FLAME + hs.length * HIT_FLAMES : 0;
     this.smoke.count = any || hs.length ? N_SMOKE + hs.length * HIT_SMOKE : 0;
     this.embers.count = any || hs.length ? N_EMBER + hs.length * HIT_EMBERS : 0;
@@ -769,7 +818,7 @@ class FireCoat implements CoatLook {
 
   reset(): void { this.mem.clear(); }
 
-  dispose(): void { this.crest.dispose(); this.flames.dispose(); this.smoke.dispose(); this.embers.dispose(); this.char.material.dispose(); }
+  dispose(): void { this.crest.dispose(); this.curtain.dispose(); this.flames.dispose(); this.smoke.dispose(); this.embers.dispose(); this.char.material.dispose(); }
 }
 
 export const COAT_FIRE: CoatLook = new FireCoat();

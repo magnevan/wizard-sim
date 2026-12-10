@@ -332,14 +332,14 @@ export function selfHit(w: World, i: number, spec: SpellSpec): void {
 
 // ---- lightning ---------------------------------------------------------------------------------
 
-/** One arc from body `from` to body `to`, carrying the payload. Life arcs heal. */
-export function zap(w: World, from: number, to: number, p: Payload, scale: number): void {
+/** One arc from body `from` to body `to`, carrying the payload, credited to `source`. Life arcs heal. */
+export function zap(w: World, from: number, to: number, p: Payload, scale: number, source = from): void {
   const b = w.bodies;
   setHitKind(HIT_KIND.arc);
   w.events.push({ tick: w.clock[0], kind: 'zap', who: from, x: b.x[from], y: b.y[from], x2: b.x[to], y2: b.y[to], look: p.look });
   const dx = b.x[to] - b.x[from], dy = b.y[to] - b.y[from], d = len(dx, dy) || 1;
-  hit(w, to, p, hitOpts(p, from, scale, dx / d, dy / d));
-  surge(w, b.x[to], b.y[to], p, from);
+  hit(w, to, p, hitOpts(p, source, scale, dx / d, dy / d));
+  surge(w, b.x[to], b.y[to], p, source);
 }
 
 /** Nearest body to (x, y) within r that isn't in `skip`; with `team`, only hurt bodies of that team. */
@@ -458,7 +458,12 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     if (target >= 0) {
       const dealt = hit(w, target, pc, hitOpts(pc, src, rate * lensed * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, target, dealt * 12, spec.look, src);
-      if (spec.mod === 'burst' && t % 30 === 0) disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, 0.3, src);
+      // its carried shape pops at the target every beamModEvery: Arcane bursts round it, Lightning jumps on to the nearest other body
+      // why: design/2026-12-10-beam-lightning-chains
+      if (t % Math.max(1, T(SHAPES.beamModEvery)) === 0) {
+        if (spec.mod === 'burst') disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, SHAPES.beamModPower, src);
+        else if (spec.mod === 'chain') { const n2 = nearest(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, true); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
+      }
     }
     return;
   }

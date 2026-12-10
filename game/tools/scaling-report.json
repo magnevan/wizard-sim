@@ -1713,9 +1713,9 @@
      "add": "lightning",
      "title": "Lightning beam",
      "value": 65.9,
-     "crowd": 65.9,
+     "crowd": 112.7,
      "gain": 1.61,
-     "crowdGain": 1.61
+     "crowdGain": 2.76
     },
     {
      "add": "arcane",

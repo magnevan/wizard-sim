@@ -28,6 +28,8 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
+- 2026-12-10 · [Rings and bursts carry no Chain or Burst, except Ice's](design/2026-12-10-no-chain-burst-on-rings.md)
 - 2026-12-05 · [An Ice ring or burst carrying an element hits like the Shard stream's shards](design/2026-12-05-ice-area-carries.md)
 - 2026-12-04 · [Arcane rings carrying an element: a fixed blend in the element's colour; charge raises intensity only](design/2026-12-04-arcane-carried-rings.md)
 - 2026-12-04 · [Area rings start bigger: 4.2 u at one rune](design/2026-12-04-bigger-rings.md)

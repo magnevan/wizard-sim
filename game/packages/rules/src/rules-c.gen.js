@@ -392,6 +392,9 @@ const module = { exports: {} };
       if (form === 'life') o.lend = lendOf(restQ);
       else if (form !== 'shield' && form !== 'sigil') o.shape = leadShape(restQ, queue.includes('fire') && queue.includes('water'));
       else if (form === 'sigil' && o.sub && o.sub !== 'life') o.shape = leadShape(restQ.filter((e) => e !== o.sub), queue.includes('fire') && queue.includes('water'));
+      // A ring or burst already hits everything round it, so a carried Chain or Burst would scale with the square of
+      // the crowd: it has none. Ice's keeps them, its shards' way (design/2026-12-10-no-chain-burst-on-rings).
+      o.noShape = (cast === 'area' || cast === 'conjure') && form !== 'ice' && form !== 'sigil' && (o.shape === 'lightning' || o.shape === 'arcane');
       let [title, text] = CELLS[form][cast](p, o);
       if (form !== 'shield' && form !== 'sigil' && form !== 'life') title = plainTitle(form, cast, queue);
       const fm = SPRAY.includes(form) ? mixesOf(queue)[0] : null;
@@ -407,7 +410,7 @@ const module = { exports: {} };
       out.payload = rest.map((e) => ({ el: e, n: count(queue, e), trait: PAYLOAD[e].trait, text: payloadLine(form, cast, e, o) }));
       const healing = form === 'life' || o.sub === 'life';   // a support spell: no harmful mixes
       out.mix = healing ? [] : mixesOf(queue).map((m) => ({ els: m.els, trait: m.trait, text: `Water and ${ELEMENTS[m.els[1]].name.toLowerCase()} together: whatever it hits ${m.hit}.` }));
-      if (o.shape) out.shape = o.shape;
+      if (o.shape && !o.noShape) out.shape = o.shape;
       const n = count(queue, form);
       if (n > 1 && form !== 'sigil') out.text += ` ${['', '', 'Bigger', 'Much bigger', 'Huge', 'Enormous'][n]} for ${n} × ${ELEMENTS[form].name}.`;
     }
@@ -449,7 +452,7 @@ const module = { exports: {} };
       return LIFE_LEND[e] ? `${LIFE_LEND[e][1]}${e === (o.lend || o.subLend) ? '' : ' (Another element leads the shape, so this one only adds its help.)'}${keeps} It never harms.` : 'It never harms.';
     }
     // S2: the leading shape element bends the spell; the others only add their status
-    const shape = SHAPE[e] && form !== 'shield' && e !== o.sub ? (e === o.shape ? ` The spell ${SHAPE[e][1]} (${SHAPE[e][0]}).` : o.shape ? ` No ${SHAPE[e][0].toLowerCase()}: ${ELEMENTS[o.shape].name} leads the shape.` : e === 'water' ? ' No push: with Fire, the water is steam.' : '') : '';
+    const shape = SHAPE[e] && form !== 'shield' && e !== o.sub ? (e === o.shape && o.noShape ? ` No ${SHAPE[e][0].toLowerCase()}: the ring already reaches everything round it.` : e === o.shape ? ` The spell ${SHAPE[e][1]} (${SHAPE[e][0]}).` : o.shape ? ` No ${SHAPE[e][0].toLowerCase()}: ${ELEMENTS[o.shape].name} leads the shape.` : e === 'water' ? ' No push: with Fire, the water is steam.' : '') : '';
     if (form === 'shield') {
       if (e === 'life') return cast === 'force' ? 'Heals where you land: the partners you blink to, and you.' : 'Heals your team as they pass through or stand against it; never the enemies held at it.';
       if (cast === 'conjure') return `Whatever it blocks or bashes ${verb}.`;

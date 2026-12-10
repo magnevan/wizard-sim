@@ -324,9 +324,11 @@ const apply = (ops: Op[], label: string) => call('apply', { name, ops, author: '
 const pinOp = (b: Record<string, unknown>) => call('pins', { name, ...b });
 async function undo() { const r = await call('undo', { name }); if (r?.undone) toast(`Undid: ${r.undone.label}${r.undone.author === 'claude' ? ' (Claude)' : ''}`); }
 async function save() {
-  if (!draft?.dirty) { toast('Nothing to save'); return; }
-  const r = await call('save', { name });
-  if (r?.saved) toast(`Saved ${r.edits} edit${r.edits === 1 ? '' : 's'} to ${name}.scene.json`);
+  // a scene that is a room also re-exports the sim's room on save (map-editor/room-export.ts), even with nothing unsaved
+  const r = await call('save', { name }) as { saved: boolean; edits?: number; room?: { files?: string[]; error?: string } | null } | null;
+  if (!r) return;
+  const room = !r.room ? '' : r.room.error ? ` · ${r.room.error}` : r.room.files?.length ? ` · the sim's room updated (${r.room.files.join(', ')})` : " · the sim's room is up to date";
+  toast(`${r.saved ? `Saved ${r.edits} edit${r.edits === 1 ? '' : 's'} to ${name}.scene.json` : 'Nothing to save'}${room}`, !!r.room?.error);
 }
 async function discard() {
   const r = await call('discard', { name, author: 'user' });

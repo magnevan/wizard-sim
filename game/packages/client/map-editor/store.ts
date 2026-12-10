@@ -59,8 +59,11 @@ export class SceneStore {
   private nextRef = 1;
   private queue: Promise<unknown> = Promise.resolve();
 
-  /** afterCompile: told of each good compile (the stone layer lays the scene's road and paving from it) */
-  constructor(public name: string, private dir: string, private worker: CompileWorker, private broadcast: Broadcast, private afterCompile?: (name: string, c: Compiled) => void) {}
+  /**
+   * afterCompile: told of each good compile (the stone layer lays the scene's road and paving from it). afterSave: run
+   * after every save, dirty or not, and its result goes in the reply as `room` (room-export.ts keeps the sim's room in step).
+   */
+  constructor(public name: string, private dir: string, private worker: CompileWorker, private broadcast: Broadcast, private afterCompile?: (name: string, c: Compiled) => void, private afterSave?: (name: string) => Promise<unknown>) {}
 
   get file() { return join(this.dir, `${this.name}.scene.json`); }
   private get draftFile() { return join(this.dir, `${this.name}.draft.json`); }
@@ -131,7 +134,7 @@ export class SceneStore {
   save() {
     return this.serial(async () => {
       const d = this.draft();
-      if (!d.dirty) return { saved: false, draft: d };
+      if (!d.dirty) return { saved: false, draft: d, room: await this.afterSave?.(this.name) ?? null };
       const text = dumpScene(this.scene);
       this.lastWritten = hash(text);
       atomicWrite(this.file, text);
@@ -139,7 +142,7 @@ export class SceneStore {
       this.writeDraft();
       const now = this.draft();
       this.broadcast('map:draft', { name: this.name, draft: now });
-      return { saved: true, edits: d.edits.length, changed: d.changed, draft: now };
+      return { saved: true, edits: d.edits.length, changed: d.changed, draft: now, room: await this.afterSave?.(this.name) ?? null };
     });
   }
 

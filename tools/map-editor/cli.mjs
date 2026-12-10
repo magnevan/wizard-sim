@@ -208,7 +208,8 @@ async function main() {
     }
     case 'save': {
       const d = await call('POST', 'save', { body: { name } });
-      return out(flags, d, (d) => (d.saved ? `saved ${d.edits} edit(s): ${d.changed.corners} corners${d.changed.ids.length ? `, ${d.changed.ids.join(' ')}` : ''}` : 'nothing to save'));
+      const room = (r) => (!r ? '' : r.error ? `\nthe sim's room: ${r.error}` : `\nthe sim's room: ${r.files.length ? `wrote ${r.files.join(', ')}` : 'up to date'} (${r.ms} ms)`);
+      return out(flags, d, (d) => (d.saved ? `saved ${d.edits} edit(s): ${d.changed.corners} corners${d.changed.ids.length ? `, ${d.changed.ids.join(' ')}` : ''}` : 'nothing to save') + room(d.room));
     }
     case 'discard': {
       const d = await call('POST', 'discard', { body: { name, author: flags.author || 'claude' } });

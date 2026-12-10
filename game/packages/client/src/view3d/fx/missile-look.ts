@@ -28,7 +28,7 @@ export interface MissileRec {
    * All 0 for a rock that doesn't splash.
    */
   rings: [number, number, number];
-  /** The bodies it went through without stopping (a charged rock), each when and where. */
+  /** Always empty: no rock pierces (why: design/2026-12-03-carried-rocks-stop). Only missile-fire.ts still reads it; remove both together (issue #59). */
   through: { t: number; x: number; z: number; who: number }[];
 }
 

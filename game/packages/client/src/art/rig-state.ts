@@ -1,7 +1,6 @@
 /**
  * A body's drawing state: what view3d/bodies-track.ts fills each frame from the sim and view3d/bodies.ts poses its
- * model from. It began as the pixel rigs' state (the pixel game is gone, see git history), so a few fields only the
- * pixel rigs read are still here.
+ * model from.
  */
 export type RigKind = 'wizard' | 'goblin' | 'archer' | 'brute' | 'dummy' | 'bramble' | 'sack' | 'soldier';
 
@@ -74,23 +73,6 @@ export interface RigState {
   infuse: number;
   /** Live 3D only: ticks a seat's guard has been held up (blocking), 0 when lowered: the wizard plays its guard clip. */
   block: number;
-  // hack: #46 the pixel rigs' death states, unused (bodies-track.ts leaves them at their defaults):
-  /** Tint every colour toward `tint` by tintK (a char, a scald flush). */
-  tint: string | null; tintK: number;
-  /** Outline colour (embers round a charred body); null = the usual dark outline. */
-  outline: string | null;
-  /** Eye colour (null = the usual), or eyes shut (a blink). */
-  eyeCol: string | null; eyesShut: number;
-  /** Which way a fall topples on screen: -1 / 1, or 0 to go by the seed. */
-  fallSide: number;
-  /** Hit flash colour (null = white). */
-  flashCol: string | null;
   /** The weapon has left its hands (a dropped bow or shield), so it isn't drawn. On a wizard: a conjured weapon replaces the staff. */
   bare: number;
-  /** The imp's crown flame, 1 = burning, 0 = out. */
-  crown: number;
-  /** Opacity, ordered-dithered (1 = solid). */
-  alpha: number;
-  /** The wizard's detailed drawing (the art test): 1 on. */
-  hd: number;
 }

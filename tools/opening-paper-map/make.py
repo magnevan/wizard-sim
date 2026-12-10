@@ -54,6 +54,8 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
 COAST = [(-300, -340), (780, -340), (780, 96), (700, 92), (425, 92), (392, 86), (366, 76), (366, 52), (190, 52), (190, 72),
          (160, 70), (135, 50), (118, 20), (112, -10), (109, -37), (-95, -37), (-120, -20), (-150, -8), (-230, -5), (-300, 5)]
 HIGH = [(-300, -160), (-190, -150), (150, -150), (175, -120), (150, -80), (128, -62), (124, -30), (112, -12), (109, -37), (-95, -37), (-120, -22), (-150, -10), (-230, -7), (-300, 3)]
+CAMPUS = [(-250, -150), (150, -150), (150, -141), (74, -118), (42, -80), (-95, -80), (-95, -37), (-120, -22), (-150, -10), (-230, -7), (-250, -6)]
+BLOCKS = [(14, -142, 52, 22), (-92, -142, 78, 13), (-92, -122, 78, 13), (-42, -104, 30, 20), (-116, -72, 16, 14), (-246, -140, 34, 22), (-112, -142, 14, 33), (90, -146, 44, 10)]
 STREAM = [(400, -340), (330, -268), (300, -238), (240, -182), (212, -162), (150, -135), (75, -112), (49, -80)]
 GORSE = [(428, -72), (470, -52), (506, -30), (506, 30), (480, 48), (452, 10), (440, -40)]
 WOODS = [[(-300, -340), (780, -340), (780, -300), (400, -292), (300, -300), (170, -300), (-200, -300), (-300, -290)],
@@ -107,6 +109,10 @@ def world(uid, view):
     A(f'<polygon points="{P(HIGH)}" class="high"/>')
     A(f'<g clip-path="url(#land-{uid})">' + ''.join(f'<polygon points="{P(wd)}" class="woods"/>' + trees(wd, 150 if i == 0 else 120 if i == 1 else 40, 7 + i) for i, wd in enumerate(WOODS)) + '</g>')
     A(f'<polygon points="{P(GORSE)}" class="gorse"/>' + trees(GORSE, 26, 3, 'ember'))
+    A(f'<polygon points="{P(CAMPUS)}" class="campus"/>')
+    for bx, by, bw, bh in BLOCKS: A(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" class="bfront"/>')
+    A('<rect x="12" y="-112" width="26" height="26" class="bfront"/><rect x="18" y="-106" width="14" height="14" class="campus"/><circle cx="-68" cy="-96" r="10" class="bfront"/>')
+    A('<polyline points="-250,-6 -250,-150 -160,-150" class="wall"/>')
     # farmland on the shoulder between the main gate and the infirmary
     for k in range(5): A(f'<rect x="{126 + (k % 2) * 30}" y="{-34 + (k // 2) * 22}" width="26" height="16" class="field"/>')
     # the stream, its gorge, the falls and the pool
@@ -182,9 +188,10 @@ def world(uid, view):
             for pts, o_ in parts:
                 if o_ == old: A(f'<polyline points="{P(pts)}" class="walk {"old" if old else "new"}"/>')
     # views
-    SIGHTS = [((160, -62), (232, 8)), (lookout, (BX + 30, BY + 40)), (lookout, (560, 116)), ((486, 66), (676, 98)), ((486, 66), (616, 216)), ((247, -190), (284, -212)), ((434, -84), (512, -8))]
-    for a, b in SIGHTS: A(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}" class="sight"/>')
-    for vx, vy in ((160, -62), lookout, (486, 66), (247, -190), (434, -84)): A(f'<circle cx="{vx}" cy="{vy}" r="2.6" class="eye"/>')
+    VISTAS = [((160, -62), (240, 14)), (lookout, (560, 118)), (lookout, (616, 216))]
+    for a, b in VISTAS: A(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}" class="vista"/>')
+    for vx, vy in ((160, -62), lookout, (0, -196), (44, 26)):      # one screen: 15 u to each side, 13.6 up, 7.6 down
+        A(f'<rect x="{vx - 15}" y="{vy - 13.6}" width="30" height="21.2" class="frame"/><circle cx="{vx}" cy="{vy}" r="1.6" class="eye"/>')
     # seams: where one map hands over to the next
     SEAMS = [(-95, -47), cEdge, cNedge, gorge_gate, (6, 38), iN, iE, (238, 62), (284, 62), (BX + 42, BY + 72), lookout]
     for sx, sy in SEAMS: A(f'<rect x="{sx - 2.4}" y="{sy - 2.4}" width="4.8" height="4.8" class="seam" transform="rotate(45 {sx} {sy})"/>')
@@ -204,8 +211,9 @@ def world(uid, view):
         spans = ''.join(f'<tspan x="{cx}" dy="{0 if i == 0 else 1.1}em">{esc(line)}</tspan>' for i, line in enumerate(t.split('|')))
         A(f'<text x="{cx}" y="{cy}" class="dt note{" q" if q else ""}" text-anchor="{anchor}">{spans}</text>')
 
-    ov('The courtyard', -52, -100, 'built · roads 12 m over the sea'); stop(0, -84, -70); stop(7, -16, 16)
-    ov('The drill yard', -172, -122, 'grey-box'); stop(0, -215, -98)
+    ov('The courtyard', 62, -86, 'built'); stop(0, -84, -70); stop(7, -16, 16)
+    ov('The drill yard', -172, -122, 'practice build · not fixed')
+    A('<text x="-40" y="-128" class="ov note mid">the academy’s campus · proposed</text>'); stop(0, -215, -98)
     ov('The infirmary', IX + 88, IY + 116, 'built · 3.5 m over the sea'); stop(1, IX + 12, IY + 12)
     ov('The battery', BX + 42, BY - 22, 'grey-box'); stop(2, BX + 10, BY + 10)
     ov('The ward line', -110, -312, 'not built · 350 × 160 u'); stop(3, -182, -294)
@@ -220,25 +228,31 @@ def world(uid, view):
     A('<text x="250" y="-322" class="ov note mid">the wilds</text>')
 
     # the courtyard
-    dn('The courtyard', -44, -84.5, 'built · 204 × 162 u', 'middle')
+    dn('The courtyard', -46, -70.5, 'built · 204 × 162 u', 'middle')
     lab('the armillary:|briefing, and the finale', 13, -2); lab('the great hall', -8, -39, 'end'); lab('north gate', 4, -70)
     lab('west gate', -52, -51, 'end'); lab('main gate|and stream bridge', 70, -53); lab('the sea landing', 9, 60)
     lab('the gorge path', 61, -70); lab('the library', -40, -1, 'middle'); lab('the workshops', 34, -21, 'middle'); lab('bell tower', -20, -56, 'end')
+    # the campus
+    lab('the academy’s wall', -246, -153); lab('teaching halls', 40, -129, 'middle'); lab('cloister', 25, -116, 'middle'); lab('dormitories', -53, -125, 'middle')
+    lab('refectory', -27, -92, 'middle'); lab('observatory', -68, -95, 'middle'); lab('fronts line the road;|their backs run off screen', -4, -110, 'end')
+    lab('the north quad: 70 u of campus|between the courtyard and the ward line', -156, -142, 'middle'); lab('outside the wall', 132, -70, 'middle')
+    lab('one screen', 16, -184)
+    lab('walking up the screen from the landing,|the armillary shows only 10 u out', -90, 64, 'start', True)
     # the yard
-    dn('The drill yard', -172, -120, 'grey-box · 110 × 100 u')
+    dn('The drill yard', -172, -121, 'a practice build · shape and place not fixed')
     lab('the ranges', -172, -106, 'middle'); lab('the pit, 3 m down:|soldiers drill', -166, -76, 'middle'); lab('armoury:|the rack', -232, -70, 'end')
     lab('hands ring', -188, -48, 'middle'); lab('strike lanes', -124, -44); lab('heavy:|the sack', -138, -24); lab('retreat:|the mallet', -166, -10, 'middle'); lab('parry lane', -206, -28, 'end')
     # road A and the infirmary
     dn('The infirmary', IX + 132, IY - 9, 'built · 176 × 102 u')
     lab('the well: cut the vines,|Life', IX + 76, IY + 30); lab('tents and cots', IX + 106, IY + 14); lab('the great greenhouse', IX + 18, IY + 84, 'middle')
     lab('fields', IX + 17, IY + 24, 'middle'); lab('the cove and|the purifier', IX + 70, IY + 92, 'middle'); lab('the battery’s|boiler house', IX + 134, IY + 62, 'middle')
-    lab('the road drops 8.5 m|from the gate to the tents', 238, -64); lab('first sight of the tents|and the sea', 156, -48, 'end')
+    lab('the road drops 8.5 m|from the gate to the tents', 238, -64); lab('one screen from here: no tents,|no sea. The view needs the|camera to pull out', 113, -38, 'start', True)
     lab('farmland', 156, 14, 'middle')
     # the battery and the lookout
     dn('The battery', BX + 42, BY - 12, 'grey-box · 84 × 72 u')
     lab('killing ground', BX + 42, BY + 18, 'middle'); lab('goblins come|from the woods', BX + 88, BY + 4); lab('the wall and its|four defences', BX + 88, BY + 36)
     lab('gate: a wall of fire', BX + 42, BY + 31, 'middle'); lab('the well', BX + 48, BY + 56); lab('you arrive here', BX + 42, BY + 70, 'middle')
-    lab('the lookout bend: you see|the battery and, below,|the harbor an hour early', 476, 28, 'end')
+    lab('the lookout bend: the harbor is|below and to the south, where|the camera sees least', 462, 30, 'end', True)
     lab('burning gorse:|the fire climbs|to the cistern', 446, -24, 'end')
     # the ward line
     dn('The ward line', -110, -296, 'not built · 350 × 160 u')
@@ -246,6 +260,7 @@ def world(uid, view):
     lab('thornspitters lob|over the line', 110, -294); lab('the guards’ line', 45, -226, 'middle'); lab('the field: a bigger fight than|the battery, with allies', -100, -212, 'middle')
     lab('panels flicker:|lanes open and close', -104, -262, 'middle'); lab('the academy’s back wall', -86, -154, 'middle'); lab('back gate and the bell', 30, -162)
     lab('a direct path to the gorge?|It skips a pass through|the courtyard', 172, -182, 'start', True)
+    lab('the design puts the cistern beside|the academy; here it is 250 u from the wall', 400, -51, 'middle', True)
     # the waterworks
     dn('The waterworks', 398, -182, 'not built · 240 × 230 u')
     lab('the falls and the pool', 306, -246); lab('wheel house and boiler:|relight it with Fire', 252, -218, 'end'); lab('the gorge bridge:|wolves', 228, -200, 'end')
@@ -254,14 +269,14 @@ def world(uid, view):
     lab('the fix is 150 u from the fight:|the stop is in two halves', 300, -120, 'end', True)
     # the harbor
     dn('The harbor', 572, 176, 'not built · 320 × 200 u')
-    lab('the harbor stairs:|both machines in view|from the top', 500, 70); lab('crabs hold|the foot', 470, 116, 'end'); lab('warehouses', 554, 85, 'middle')
+    lab('the harbor stairs: the two|machines are 190 u apart,|six screens', 500, 70); lab('crabs hold|the foot', 470, 116, 'end'); lab('warehouses', 554, 85, 'middle')
     lab('the quay: 275 × 40 u, cramped on purpose', 540, 126, 'middle'); lab('surf breaks along this edge: wet patches come and go', 530, 150, 'middle')
     lab('icehouse:|the frost heart', 704, 96); lab('frost fan:|waves freeze|into sheets', 660, 124, 'middle'); lab('the causeway:|waves soak you;|ward each other across', 624, 170)
     lab('the islet: the coil', 618, 252, 'middle'); lab('moorings', 472, 178, 'middle')
     # the cliff road
     dn('The cliff road', 108, 92, 'not built · a ledge 280 u long')
     lab('anchor stones|at each bend', 172, 62); lab('the dark anchor:|wash it clear|with Water', 130, 34); lab('the slide', 117, -18, 'middle')
-    lab('archers on|the terrace above', 130, -27, 'start'); lab('rams charge|the straights', 150, 74, 'end'); lab('a step to raise|under the falls', 62, 20, 'middle')
+    lab('archers on|the terrace above', 130, -20, 'start'); lab('rams charge|the straights', 150, 74, 'end'); lab('a step to raise|under the falls', 62, 20, 'middle')
     lab('the built courtyard has open water|here, and its landing is at sea level:|a ledge to add under the cliffs,|or a switchback up to the main gate?', 62, 52, 'middle', True)
     lab('the shore path crosses|the infirmary’s cove:|two new gates in a built map', IX + 70, IY + 108, 'middle', True)
     lab('the way home from the battery|is the road you just came down', 402, 46, 'start', True)
@@ -272,18 +287,18 @@ def svg(uid, view, cls):
     return f'<svg class="{cls}" viewBox="{x} {y} {w} {h}" data-home="{x} {y} {w} {h}" role="img" aria-label="Map of the opening">{world(uid, view)}</svg>'
 
 CLOSE = [   # id, title, crop, what must fit, size note, how sure
-    ('hub', 'The courtyard and the drill yard', (-246, -132, 368, 222),
-     'The briefing at the armillary, the yard’s stations (strike, heavy, retreat, parry, the hands ring, the rack), and the finale’s battle round the plinth.',
-     'Built: 204 × 162 u. The yard’s grey-box is about 110 × 100 u; its plan box of 148 u includes the woods round it.',
-     'The courtyard is as built. The yard’s shape is its plan; where it stands (north-west, on the plateau) is my placing.'),
+    ('hub', 'The academy: the courtyard, the campus and the drill yard', (-264, -168, 446, 262),
+     'The briefing at the armillary, the yard’s stations, the finale’s battle round the plinth, and enough academy round them that the courtyard reads as the middle of a campus.',
+     'The courtyard is 204 × 162 u. The campus drawn here is about 400 × 115 u of plateau inside one wall, with the ward line along its north side.',
+     'The courtyard is as built. The yard is a practice build, so its shape and place are free. The campus is new on this drawing: its buildings and their names are placeholders.'),
     ('inf', 'The main gate, the road down and the infirmary', (96, -92, 292, 190),
      'The road out of the gate dropping 8.5 m, a first view of the tents, the well and its vines, 24 cots, the glasshouse, the fields, the cove.',
      'Built: 176 × 102 u. The road down is 176 u, about six screens, which makes a gentle slope.',
-     'The infirmary is as built. I moved it 40 u east of the cliff so its farmland has room to run west, as its design asks.'),
+     'The infirmary is as built. I moved it 40 u east of the cliff so its farmland has room to run west, as its design asks. The view of the tents from the road does not work in the game’s camera as it stands.'),
     ('bat', 'The battery, the lookout and the harbor', (396, -52, 372, 318),
      'The battery as built. The harbor holds two machines (frost heart, coil), a top-of-stairs view of both, crabs at the stair foot, a quay with surf along its edge, the frost fan, a causeway the waves cross, the islet, and the last fight.',
      '320 × 200 u, against the battery’s 84 × 72 for one machine and an eight-minute fight. The quay alone is nine screens long and under two deep.',
-     'The battery is its grey-box. The harbor’s parts come from its design; their sizes and the harbor standing under the lookout are mine.'),
+     'The battery is its grey-box. The harbor’s parts come from its design; their sizes and the harbor standing under the lookout are mine. Seeing the harbor from the bend needs the camera to pull out.'),
     ('ward', 'The ward line', (-212, -326, 390, 196),
      'A line of pylons along the whole back of the academy, a gap of three dark ones, guards holding beside you, thornspitters past the line, and room for the biggest fight so far.',
      '350 × 160 u: eight pylons 43 u apart, a field 110 u deep. The courtyard is 204 u wide, so the line overlaps it on both sides.',

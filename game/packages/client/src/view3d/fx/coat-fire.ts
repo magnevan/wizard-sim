@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
 import { GroundDecal, type HeightAt } from './decal';
-import { WALLS_GLSL } from './coat-fire-walls';
+import { LAVA_TEX, WALLS_GLSL } from './coat-fire-walls';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch, premulMaterial } from './particles';
@@ -235,7 +235,8 @@ vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, flo
     o = lk + o * (1.0 - lk.a);
   }
   // a flare's flash and a pass's glowing hole
-  o.rgb += vec3(2.2, 0.9, 0.12) * min(1.0, flare) * 0.35 * caught + vec3(2.0, 0.8, 0.1) * pass * 0.8;
+  float flash = abs(mode - 5.0) < 0.5 ? 0.0 : 1.0;   // the lava flares in its own material (cfLava)
+  o.rgb += vec3(2.2, 0.9, 0.12) * min(1.0, flare) * 0.35 * caught * flash + vec3(2.0, 0.8, 0.1) * pass * 0.8;
   o.a = min(1.0, o.a + pass * 0.3);
   return o;
 }
@@ -291,6 +292,23 @@ uniform float uCount;
 Particle standFlame(float slot, float back) {
   if (slot >= uCount || uNS < 0.5) return P0();
   float T = uTime - back;
+  if (abs(uCFMode - 5.0) < 0.5) {
+    // the lava wall: nothing standing; at a break, molten gobs flung off it, falling and cooling dark as they fly (one
+    // gob per slot for the whole flight, so they never jump)
+    float key = slot + 5000.0;
+    Site st = siteAt((slot + rnd(key, 3.0)) / uCount * uTotal);
+    float broke = st.d.x, b = broke - back;
+    if (broke < 0.0 || b < 0.0 || b > 0.8) return P0();
+    float H = CREST * min(st.c.y, 1.1), fb = b / 0.8, side = rnd(key, 5.0) < 0.5 ? -1.0 : 1.0;
+    Particle p = P0(); p.alive = true;
+    p.pos = st.foot + vec3(0.0, H * (0.1 + 0.85 * rnd(key, 8.0)), 0.0) + st.n * side * (1.2 + 3.2 * rnd(key, 10.0)) * b
+      + st.dir * (rnd(key, 15.0) - 0.5) * 2.4 * b + vec3(0.0, (0.8 + 2.4 * rnd(key, 16.0)) * b - 7.0 * b * b, 0.0);
+    p.size = (0.16 + 0.2 * rnd(key, 17.0)) * (1.0 - 0.25 * fb);
+    p.aspect = 0.8 + 0.4 * rnd(key, 18.0); p.rot = rnd(key, 11.0) * 6.28 + b * (rnd(key, 19.0) - 0.5) * 10.0;
+    p.col = vec4(fb, 1.0, 1.0 - smoothstep(0.75, 1.0, fb), 2.0);
+    p.data = vec4(rnd(key, 12.0), rnd(key, 13.0), 0.0, 0.0);
+    return p;
+  }
   float L = 0.3 + 0.25 * rnd(slot, 1.0);
   vec2 cy = cycleOf(slot, T, L); float a = cy.x, key = cy.y;
   Site st = siteAt((slot + rnd(key, 3.0)) / uCount * uTotal);
@@ -385,11 +403,21 @@ Particle emitParticle(float slot, float back) {
 `;
 
 const FLAME_LOOK = /* glsl */ `
-uniform sampler2D uRise, uBurn;
+uniform sampler2D uRise, uBurn, uLava;
 ${SHEET_GLSL}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   vec2 q = uv * 0.5 + 0.5; if (data.y > 0.5) q.x = 1.0 - q.x;
   float age = col.x;
+  if (col.w > 1.5) {
+    // a gob of the lava wall's painted lava (display colour): its crust goes dark first, its hottest veins last
+    vec3 tx = texture(uLava, uv * 0.16 + data.xy).rgb;
+    float L = dot(tx, vec3(0.5, 0.42, 0.08)), heat = 1.0 - age;
+    float m = 1.0 - smoothstep(0.7, 0.9, length(uv) + (0.55 - L) * 0.3);
+    float glowK = clamp(heat * 1.4 + (L - 0.6) * (1.0 - heat) * 1.6, 0.0, 1.0);
+    vec3 c = pow(mix(vec3(0.07, 0.03, 0.025), tx, glowK), vec3(2.2));
+    float a = m * col.z;
+    return vec4(c * a, a);
+  }
   vec3 t = col.w < 0.5 ? flipbook(uRise, q, floor(data.x * 3.0), age, 6.0, 3.0).rgb : flipbook(uBurn, q, floor(data.x * 3.0), age, 8.0, 3.0).rgb;
   float lum = max(t.r, max(t.g, t.b)), m = smoothstep(0.03, 0.3, lum);
   vec3 c = t * mix(vec3(2.0, 1.7, 1.3), vec3(1.1), age) * mix(vec3(0.9, 0.45, 0.3), vec3(1.0), col.y);
@@ -640,7 +668,7 @@ class FireCoat implements CoatLook {
   readonly fn = 'coatFire';
   readonly dim = 'coatFireDim';
   readonly glsl = GLASS;
-  readonly uniforms = { uCFMode: uMode, uCFGamma: uGamma };
+  readonly uniforms = { uCFMode: uMode, uCFGamma: uGamma, uCFLava: { value: LAVA_TEX.tex } };
   readonly group = new THREE.Group();
   private flames: ParticleBatch;
   private smoke: ParticleBatch;
@@ -650,7 +678,7 @@ class FireCoat implements CoatLook {
   private mem = new Map<string, Mem>();
 
   constructor() {
-    this.flames = new ParticleBatch({ motion: FLAME_MOTION, look: FLAME_LOOK, cap: N_FLAME + NHIT * HIT_FLAMES, order: 6, soft: 0.25, uniforms: { ...SEG_U, uCount: { value: 0 }, uRise: { value: FIRE_TEX.rise }, uBurn: { value: FIRE_TEX.burn } } });
+    this.flames = new ParticleBatch({ motion: FLAME_MOTION, look: FLAME_LOOK, cap: N_FLAME + NHIT * HIT_FLAMES, order: 6, soft: 0.25, uniforms: { ...SEG_U, uCount: { value: 0 }, uRise: { value: FIRE_TEX.rise }, uBurn: { value: FIRE_TEX.burn }, uLava: { value: LAVA_TEX.tex } } });
     this.smoke = new ParticleBatch({ motion: SMOKE_MOTION, look: SMOKE_LOOK, cap: N_SMOKE + NHIT * HIT_SMOKE, order: 5, soft: 0.5, uniforms: { ...SEG_U, uCount: { value: 0 }, uSheet: { value: FIRE_TEX.smokeburn } } });
     this.embers = new ParticleBatch({ motion: EMBER_MOTION, look: EMBER_LOOK, cap: N_EMBER + NHIT * HIT_EMBERS, order: 7, uniforms: { ...SEG_U, uCount: { value: 0 } } });
     this.char = new GroundDecal({ look: CHAR, step: 0.25, uniforms: {

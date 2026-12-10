@@ -4,14 +4,29 @@
  *
  *   - cfWires (4, heating element): a few thick coils with air between them; hot slugs race along them with cooling
  *     tails, the coils waver as if seen through rising air.
- *   - cfLava (5, lava lamp): the pane is light (orange foot to red crest); darker, cooler tongues rise fast through it and
- *     pinch off into blobs, with hot rims.
+ *   - cfLava (5, molten wall): a painted lava texture (content/generated/fx/fire-lavawall.png) flowing up the pane in two
+ *     flow-mapped layers, heat pulses climbing it, a hot foot, a cooler crest and a ragged glowing top edge.
  *   - cfUpdraft (6, ember updraft): no backing; a ragged molten bed at the foot and thin streaking embers racing up, dense
  *     low and thinning out, in gusts; the particles (coat-fire.ts EMBER_MOTION) carry them on off the crest.
  *
  * The colours here are display colours: coat-fire.ts raises them to 3d.coat.fire.gamma (2.2) before they're drawn, since
- * the same numbers as linear light come out pale peach on screen (green 0.3 shows as 149/255).
+ * the same numbers as linear light come out pale peach on screen (green 0.3 shows as 149/255). So the lava texture loads
+ * with no colour space (its raw display values), and goes through the same conversion.
  */
+import * as THREE from 'three';
+
+const lavaUrl = Object.values(import.meta.glob<string>('../../../../../content/generated/fx/fire-lavawall.png', { eager: true, query: '?url', import: 'default' }))[0];
+
+/** The painted lava (tiling), once loaded; null outside a browser. Loaded as this module loads, like fire-sheets.ts. */
+export const LAVA_TEX: { tex: THREE.Texture | null } = { tex: null };
+if (typeof document !== 'undefined' && lavaUrl) {
+  try {
+    const t = await new THREE.TextureLoader().loadAsync(lavaUrl);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    LAVA_TEX.tex = t;
+  } catch { /* drawn without it */ }
+}
+
 export const WALLS_GLSL = /* glsl */ `
 // a coil's colour by heat: black-red, deep red, orange, a bloom-hot orange core only in a pulse
 vec3 cfCoil(float h) {
@@ -102,61 +117,91 @@ vec4 cfWires(float u, float y, float H, float dC, float dEdge, float g, float ho
   if (dC > 0.0) o *= 1.0 - smoothstep(0.1, 0.4, dC);
   return o;
 }
-// lava: a pane of light, a vertical ramp from a hot orange foot to a deep red crest, with soft cooler tongues rising fast
-// through it (a smooth warped field, so they merge and split), hot rims at their edges, a fast grain churning in the light,
-// and the lamp's blobs: hot metaballs rising in lanes, each with a dark skin and its hot side on top. Its top edge licks.
+// lava (painted): the painted lava texture (display colour, like the palettes here) flowing up the pane. Two layers, a
+// slow wide one and a fast fine one laid over it only where it's hotter (molten currents racing over the crust). Each
+// layer is a flow map: two phases of one sample dragged by a noise velocity field for a period, then reset and moved to
+// a new spot in the picture, crossfaded so the reset never shows (and its contrast restored, so it never goes muddy).
+uniform sampler2D uCFLava;
+vec3 cfLavaTex(vec2 p, vec2 tile, float rise, float T, float s, float bias) {
+  float t = uTime;
+  vec2 q = p * vec2(0.3, 0.22) + vec2(s * 3.0, -t * 0.35);
+  vec2 v = vec2((vnoise(q) - 0.5) * 1.6, 0.55 + 0.9 * vnoise(q + 7.3)) * rise;
+  vec2 base = vec2(0.0, t * rise * 0.45);
+  float f0 = t / T + s * 0.13, f1 = f0 + 0.5;
+  float ph0 = fract(f0), ph1 = fract(f1);
+  vec2 j0 = vec2(h21(vec2(floor(f0), s)), h21(vec2(floor(f0), s + 1.7)));
+  vec2 j1 = vec2(h21(vec2(floor(f1), s + 3.1)), h21(vec2(floor(f1), s + 4.3)));
+  vec3 a = texture(uCFLava, (p - base - v * (ph0 - 0.5) * T) / tile + j0, bias).rgb;
+  vec3 b = texture(uCFLava, (p - base - v * (ph1 - 0.5) * T) / tile + j1, bias).rgb;
+  float w = 1.0 - abs(1.0 - 2.0 * ph0);   // a's weight: 0 as it resets
+  vec3 m = vec3(0.75, 0.24, 0.024);        // the picture's mean colour
+  vec3 c = a * w + b * (1.0 - w);
+  return max(m + (c - m) / sqrt(w * w + (1.0 - w) * (1.0 - w)), 0.0);
+}
 vec4 cfLava(float u, float y, float H, float dC, float dEdge, float g, float hold, float flare, float s) {
   float t = uTime;
-  float vy = clamp(y / max(H, 0.5), 0.0, 1.0);
-  float spd = 0.6 + 0.4 * hold;
-  // the cool tongues: a smooth field (two octaves, warped), so they're rounded and soft, never a coastline
-  vec2 p = vec2(u * 0.8, y * 0.5 - t * 3.2 * spd);
-  vec2 wq = vec2(vnoise(p * 0.7 + s), vnoise(p * 0.7 + 5.0 + s));
-  p += (wq - 0.5) * 1.3 + vec2(sin(t * 2.6 + y * 1.3 + s) * 0.15, 0.0);
-  float F = 0.65 * vnoise(p) + 0.35 * vnoise(p * 2.1 + 3.0);
-  float th = 0.5 - 0.06 * vy - 0.14 * (1.0 - hold) + 0.12 * flare;
-  float dark = smoothstep(th - 0.03, th + 0.03, F);
-  float deep = smoothstep(th, th + 0.18, F);
-  float rim = (1.0 - dark) * (1.0 - smoothstep(0.0, 0.07, th - F));
-  // the lamp's blobs: hot metaballs rising in lanes, stretching as they climb, merging where they meet
-  float B = 0.0, Bh = 0.0, lane = 0.9, span = H + 1.6, c0 = floor(u / lane);
-  for (int k = -1; k <= 1; k++) {
-    float cid = c0 + float(k);
-    for (int j = 0; j < 2; j++) {
-      vec2 kk = vec2(cid, s + float(j) * 13.1);
-      float v = (3.5 + 2.0 * h21(kk + 1.0)) * spd;
-      float by = -0.8 + span * fract(t * v / span + h21(kk + 2.0));
-      float bx = (cid + 0.5 + (h21(kk + 3.0) - 0.5) * 0.7) * lane + sin(t * 2.1 + h21(kk + 4.0) * 6.28 + by) * 0.2;
-      float r = (0.2 + 0.16 * h21(kk + 5.0)) * (0.85 + 0.3 * g);
-      vec2 d = vec2(u - bx, (y - by) / (1.3 + 0.5 * clamp(by / H, 0.0, 1.0)));
-      B += r * r / (dot(d, d) + 0.02);
-      vec2 dh = d - vec2(0.0, r * 0.35);   // the hot side of a blob is its top: it's lit from inside, rising
-      Bh += r * r / (dot(dh, dh) + 0.02);
-    }
+  float cool = 1.0 - hold, spd = 0.6 + 0.4 * hold;
+  // a blow: the lava round it bulges (the picture magnified out from the point) and flares
+  vec2 gx = dFdx(vWorld.xz), gy = dFdy(vWorld.xz);
+  vec2 tan2 = gx * dFdx(u) + gy * dFdy(u);
+  tan2 = tan2 / max(length(tan2), 1e-5);
+  vec2 push = vec2(0.0); float bump = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (float(i) >= uNHits) break;
+    if (abs(uHitB[i].w - vWall.w) > 0.5 || uHitB[i].z > 1.5) continue;
+    float age = uTime - uHitA[i].w;
+    if (age < 0.0) continue;
+    vec3 dw = vWorld - uHitA[i].xyz;
+    vec2 rel = vec2(dot(dw.xz, tan2), dw.y);
+    float k = min(1.0, abs(uHitB[i].x)) * exp(-dot(rel, rel) / 0.8) * exp(-age * 2.6) * smoothstep(0.0, 0.05, age);
+    bump += k; push += rel * k;
   }
-  float blob = smoothstep(0.8, 0.95, B), bcore = smoothstep(2.0, 3.4, Bh) * blob, bglow = 0.0;
-  float bring = smoothstep(0.45, 0.7, B) * (1.0 - blob);   // a dark skin round each blob: the dark under the bright
-  // the light: a vertical ramp, hottest at the foot
-  vec3 c = mix(vec3(1.0, 0.4, 0.06), vec3(0.9, 0.2, 0.04), smoothstep(0.1, 0.55, vy));
-  c = mix(c, vec3(0.7, 0.08, 0.03), smoothstep(0.55, 1.0, vy));
-  c = mix(c, vec3(1.05, 0.58, 0.16), exp(-y / 0.22) * (0.6 + 0.4 * hold));
-  // a fast flowing grain in the molten light, so it churns rather than sits
-  float grain = fbm(vec2(u * 3.2 + (wq.x - 0.5) * 1.2, y * 2.6 - t * 9.0));
-  c *= 0.7 + 0.55 * grain;
-  // the cool tongues darken toward their middles (the depth), a bright rim where they meet the light
-  vec3 tc = mix(vec3(0.7, 0.12, 0.04), vec3(0.42, 0.04, 0.02), deep);
-  c = mix(c, tc, dark * 0.9);
-  c = mix(c, vec3(1.1, 0.5, 0.1), rim * 0.75);
-  // the blobs over it all, glowing through the tongues
-  c = mix(c, vec3(0.38, 0.03, 0.015), bring * 0.85);
-  vec3 bb = mix(vec3(0.85, 0.2, 0.04), vec3(1.0, 0.42, 0.07), smoothstep(0.9, 1.6, Bh));
-  c = mix(c, mix(bb * (0.85 + 0.3 * grain), vec3(1.1, 0.66, 0.2), bcore), blob);
-  c += vec3(0.9, 0.4, 0.08) * flare * (1.0 - dark * 0.5);
-  float a = mix(0.97, 0.88, smoothstep(0.1, 0.95, vy));
-  // the top edge: the light licks a little over the crest, the tongues cut it back, a blob pushes it up
-  float edge = 0.1 - dark * 0.3 + (0.5 - F) * 0.35 + blob * 0.2;
-  a *= 1.0 - smoothstep(edge - 0.04, edge + 0.04, dC);
-  a *= smoothstep(0.0, 0.1, dEdge);
+  bump = min(bump, 1.0);
+  vec2 p = vec2(u, y) - push * 0.5;
+  float vy = clamp(y / max(H, 0.5), 0.0, 1.0);
+  // the body: the painted lava big and a little soft (a lower mip), so a few large shapes read at the game camera
+  // rather than a print of fine rock; taller than wide, so the swirls stretch as they rise
+  vec2 tA = vec2(7.0, 10.0);
+  vec3 c = cfLavaTex(p, tA, 4.2 * spd, 0.6, s, 1.6);
+  // the lamp: big soft hot masses (the picture at a high mip, a faster flow) welling up through it
+  vec3 G = cfLavaTex(p + vec2(3.7, 0.0), vec2(5.0, 6.0), 5.5 * spd, 0.7, s + 11.0, 5.0);
+  float LG = dot(G, vec3(0.5, 0.42, 0.08));
+  float lamp = smoothstep(0.42, 0.62, LG);
+  // fast molten currents: only the hottest strands of a finer, faster layer, racing up over the body
+  vec3 B = cfLavaTex(p + vec2(5.3, 1.1), vec2(3.6, 6.0), 7.5 * spd, 0.45, s + 23.0, 0.8);
+  float LB = dot(B, vec3(0.5, 0.42, 0.08));
+  c = mix(c, max(c, B), smoothstep(0.72, 0.88, LB) * 0.9);
+  c = max(c, vec3(0.85, 0.17, 0.03) * (0.55 + 0.45 * lamp) * (0.4 + 0.6 * hold));   // the crust lit from behind, deep red, never black
+  c = mix(c, max(c, vec3(1.0, 0.52, 0.07)), lamp * 0.75 * (0.5 + 0.5 * hold));
+  // a top and a bottom over the whole height, as in the panel: yellow-orange low, deep red high
+  c *= mix(vec3(1.18, 1.12, 1.0), vec3(0.85, 0.55, 0.5), smoothstep(0.2, 0.95, vy));
+  c.g = min(c.g, c.r * 0.74);   // the hottest yellow kept orange: on the pale stone it turns olive otherwise
+  float L = dot(c, vec3(0.5, 0.42, 0.08));   // heat: high in the molten yellow-orange, low in the crust
+  float hot = smoothstep(0.45, 0.85, L);
+  // heat pulses: broad wavering bands climbing fast, lighting the melt and the crust's edges
+  float pq = fract((y - t * 7.0 * spd + (vnoise(vec2(u * 0.6 + s, t * 0.9)) - 0.5) * 1.8) / 3.0 + s);
+  float pulse = smoothstep(0.0, 0.12, pq) * (1.0 - smoothstep(0.2, 0.55, pq));
+  c = mix(c, c * vec3(1.45, 1.15, 0.8) + vec3(0.18, 0.04, 0.0), (0.45 + 0.55 * hot) * pulse);
+  // the crust: darker and spreading as the hold drains (more of the picture cools to rock), the melt reddening
+  float crust = 1.0 - smoothstep(0.3 + 0.3 * cool, 0.5 + 0.3 * cool, L);
+  c = mix(c, c * vec3(0.5, 0.36, 0.36), crust * (0.1 + 0.9 * cool));
+  c = mix(c, c * vec3(0.9, 0.6, 0.5), cool * 0.6 * (1.0 - crust));
+  // a top and a bottom: the foot hottest, welling out of the seam; the crest cooler, darker
+  float foot = exp(-y / 0.55) * (0.5 + 0.5 * hold);
+  c = mix(c, c * vec3(1.15, 1.1, 1.0) + vec3(0.2, 0.08, 0.0), foot);
+  c = mix(c, vec3(1.1, 0.62, 0.12), exp(-y / 0.12) * 0.9);
+  c *= mix(1.0, 0.5 + 0.35 * hot, smoothstep(-1.6, -0.2, dC));
+  // the ends: cooled to crust
+  c *= mix(0.55, 1.0, smoothstep(0.0, 0.35, dEdge));
+  // the blow: crust breaks to melt round it, the melt flares
+  c = mix(c, c * 1.35 + vec3(0.45, 0.16, 0.01) * (1.0 - hot), bump);
+  // the top edge: ragged, the molten parts licking higher, churning; a glowing lip just under the cut
+  float lick = (vnoise(vec2(u * 2.3 + s, t * 3.0)) - 0.5) * 0.3 + (L - 0.5) * 0.45 + bump * 0.25;
+  float e = dC - 0.05 - lick;
+  float a = 1.0 - smoothstep(-0.025, 0.025, e);
+  float lip = exp(-abs(e + 0.06) / 0.05) * (0.6 + 0.4 * hold);
+  c = mix(c, vec3(1.05, 0.42, 0.05), lip * 0.75);
+  a *= 0.97 * smoothstep(0.0, 0.06, dEdge);
   return vec4(c * a, a);
 }
 // one layer of streaking embers: columns along u (sc per u), cells rising at the column's speed; each ember a thin

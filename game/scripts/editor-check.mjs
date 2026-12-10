@@ -18,6 +18,8 @@ const SC = `${ROOT}/tools/kit/scenes/zz-check`;
 mkdirSync(OUT, { recursive: true });
 copyFileSync(`${ROOT}/tools/kit/scenes/patch-b.scene.json`, `${SC}.scene.json`);
 const fails = [];
+const TOUCH = `${ROOT}/game/packages/client/src/lab/kit-render.ts`;
+let touched = null;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 const map = (route, params) => `${URL}/__map/${route}?${new URLSearchParams({ name: 'zz-check', ...params })}`;
 const api = (route, params = {}) => fetch(map(route, params)).then((r) => r.json());
@@ -221,8 +223,19 @@ try {
     check(s.scene.objects.find((o) => o.id === b?.id)?.front !== 'S', `E turns it (${s.scene.objects.find((o) => o.id === b?.id)?.front})`);
     await page.screenshot({ path: `${OUT}/7-building.png` });
   } else console.log('skip building: none made');
+  // 8. the hidden view page (used when no editor page shows the scene) answers again after a source edit reloads it
+  await page.close();
+  await sleep(1000);
+  r = await fetch(map('view', { cam: 'top' }));
+  check(r.ok, `a picture from the hidden page (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
+  touched = readFileSync(TOUCH, 'utf8');
+  writeFileSync(TOUCH, `${touched}\n// editor:check touch\n`);
+  await sleep(2500);
+  r = await fetch(map('view', { cam: 'top' }));
+  check(r.ok, `the hidden page answers after a source edit reloads it (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
   check(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } finally {
+  if (touched !== null) writeFileSync(TOUCH, touched);
   await browser.close();
   for (const ext of ['scene.json', 'draft.json', 'pins.json', 'history.jsonl', 'refs.json']) if (existsSync(`${SC}.${ext}`)) rmSync(`${SC}.${ext}`);
   rmSync(`${ROOT}/tools/kit/scenes/refs/zz-check`, { recursive: true, force: true });

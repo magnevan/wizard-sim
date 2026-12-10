@@ -3,14 +3,13 @@
  * fields, the glass pane draws the rest): each wall segment is a slab with thickness, and every pixel's ray is cut to
  * the slab and shaded through it, so the field has depth and parallax instead of being a picture on a pane.
  *
- *   - **The plain field** (kind 0): three sheets of a living cell network at different depths in the slab (they slide
- *     over each other as the camera or the wall moves), light pulsing up them from the foot, facets that catch the
- *     light, a faint amber body by the ray's length through the slab (denser edge on), and the crest, foot and end
- *     posts as tubes of light with a real distance from the ray. A blow flashes, sends a ring out and pushes the
- *     network aside as it passes.
- *   - **The Fire field** (kind 1): the same slab of facets as glass heated until it glows, no flame: each facet at its
- *     own heat (dark red where it's cool, orange, yellow-white where it's hottest), heat drifting up it from a hot
- *     foot, the air over and through it shimmering. More runes glow hotter, a weak hold cools it, a blow leaves a
+ *   - **The plain field** (kind 0): one smooth sheet of glass at the slab's middle with nothing drawn on it: a slow
+ *     sheen, light welling up from the foot, a faint amber body by the ray's length through the slab (denser edge
+ *     on), and the crest, foot and end posts as tubes of light with a real distance from the ray. A blow flashes and
+ *     sends a ring out.
+ *   - **The Fire field** (kind 1): the same slab as glass heated until it glows, no flame: heat moving slowly through
+ *     it (dark red where it's cool, orange, yellow-white where it's hottest) and drifting up from a hot foot, the air
+ *     over and through it shimmering. More runes glow hotter, a weak hold cools it, a blow leaves a
  *     white-hot spot that cools, a break flashes it white as it shatters.
  *
  * Noise is a small tiling 3D texture built once (four fbm fields), so a march step is a few fetches.
@@ -125,41 +124,16 @@ uniform float uTime;
 uniform vec4 uHitA[${MAX_HITS}];   // x, y (height), z, t0
 uniform vec4 uHitB[${MAX_HITS}];   // amp (signed), t last touched, mode, barrier
 uniform float uNHits;
-uniform float uKSheets, uKBody, uKLines, uKCell, uKFlow, uKPulse, uKFireHot, uKRefract, uKShimmer;
+uniform float uKSheets, uKBody, uKPulse, uKFireHot, uKRefract, uKShimmer;
 ${DEPTH}
 in vec3 vWorld;
 flat in vec4 vSeg, vDim, vMit, vState, vKind, vEnds;
 out vec4 fxColor;
 
-uint fvPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-vec2 fvH22(vec2 p) {
-  ivec2 q = ivec2(floor(p)) + 32768;
-  uint a = fvPcg(uint(q.x) + fvPcg(uint(q.y))), b = fvPcg(a ^ 0x9e3779b9u);
-  return vec2(float(a), float(b)) / 4294967296.0;
-}
 // four fbm fields 0..1, their largest features about 1 u of p across
 // (an explicit mip: a fetch that needs screen gradients inside a loop makes the D3D compiler unroll it, minutes long)
 vec4 fvN(vec3 p) { return textureLod(uFVNoise, p * 0.125, 0.0); }
 
-// a cell's point, wandering inside its cell
-vec2 fvPt(vec2 cell, float tm) { vec2 h = fvH22(cell); return 0.5 + 0.36 * sin(tm * (0.5 + h.yx) + 6.2831853 * h); }
-// a network of cells whose points wander: x the distance to the nearest cell wall (in cells), yz the cell's id
-vec3 fvCells(vec2 p, float tm, out vec2 toPt) {
-  vec2 ip = floor(p), fp = fract(p), mg = vec2(0.0), mr = vec2(0.0);
-  float md = 8.0;
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec2 g = vec2(float(i), float(j)), r = g + fvPt(ip + g, tm) - fp;
-    float d = dot(r, r);
-    if (d < md) { md = d; mr = r; mg = g; }
-  }
-  md = 8.0;
-  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
-    vec2 g = mg + vec2(float(i), float(j)), r = g + fvPt(ip + g, tm) - fp, dr = r - mr;
-    if (dot(dr, dr) > 1e-5) md = min(md, dot(0.5 * (mr + r), normalize(dr)));
-  }
-  toPt = mr;
-  return vec3(md, ip + mg);
-}
 // along the segment, stretched so a pattern meets the neighbour's at a mitred joint whatever the depth z
 float fvAlong(float u, float z) {
   float uA = z * vMit.x / max(vMit.y, 0.3), uB = vDim.x + z * vMit.z / max(vMit.w, 0.3);
@@ -210,37 +184,6 @@ vec4 fvHits(vec3 wp, vec2 q, float gid) {
   return o;
 }
 
-// the facets of the plain field at q (along, up) in one sheet: the network's cells as panes of cut glass.
-// x the wall line between facets, y a facet's glint, z its tint (how much amber it holds), w its sheen
-vec4 fvFacets(vec2 q, float sc, float seed, vec3 ld, vec3 Ll, float weak, out vec2 cellAt, out vec2 lean) {
-  vec2 w = fvN(vec3(q * 0.3, seed)).xy - 0.5;
-  vec2 drift = vec2(0.0, -uTime * 0.1 * uKFlow);
-  vec2 p = (q + w * 0.7 + drift) * sc + seed * 7.3;
-  vec2 toPt;
-  vec3 c = fvCells(p, uTime * 0.22, toPt);
-  float d = c.x / sc;                       // u from the nearest facet's edge
-  vec2 h = fvH22(c.yz + seed * 31.0), h2 = fvH22(c.yz + seed * 31.0 + 57.0);
-  cellAt = (c.yz + 0.5 - seed * 7.3) / sc - drift;
-  // each facet leans its own way and rocks slowly, and is cut a little domed, so a highlight slides over one facet,
-  // then another, instead of a whole pane flashing
-  vec2 tilt = (h - 0.5) * 1.0 + 0.45 * sin(uTime * (0.9 + 1.8 * h2) + 6.2831853 * h2.yx) - toPt * 1.5;
-  vec3 n = normalize(vec3(tilt, 1.0));
-  float rl = max(abs(dot(reflect(ld, n), Ll)), 0.0);
-  float spec = pow(rl, 40.0), sheen = pow(rl, 5.0);
-  // as the hold fails facets go out one by one
-  float alive = 1.0 - smoothstep(0.0, 0.12, weak * 0.8 - h2.x);
-  float inside = smoothstep(0.012, 0.05, d);
-  float line = 1.0 - smoothstep(0.008, 0.034, d);
-  float tint = (0.16 + 0.26 * h.x + 0.2 * sheen) * alive * inside;
-  lean = tilt * alive * inside;
-  return vec4(line, spec * alive * inside, tint, sheen * alive * inside);
-}
-// the sheet of facets nearer the eye: where the ray meets it (t, or -1), and which face of the slab that is (0, 1)
-vec2 fvNearSheet(vec3 lo, vec3 ld, float T) {
-  if (abs(ld.z) < 1e-4) return vec2(-1.0, 0.0);
-  float z = (ld.z >= 0.0 ? -1.0 : 1.0) * T * 0.85;
-  return vec2((z - lo.z) / ld.z, z > 0.0 ? 1.0 : 0.0);
-}
 // the ray cut to the segment (its mitred ends, the floor, the top) and to what stands in front: t0, t1
 vec2 fvSpan(vec3 lo, vec3 ld, float tScene) {
   float t0 = 0.0, t1 = tScene, len = vDim.x;
@@ -278,63 +221,35 @@ vec4 shield(vec3 lo, vec3 ld, float t0, float t1, float tScene, vec3 ro, vec3 rd
   float weak = 1.0 - smoothstep(0.0, 0.4, hold);
   float flick = mix(1.0, 0.6 + 0.4 * step(0.4, fvN(vec3(uTime * 3.0, seed * 9.0, 0.5)).g), weak);
   float flare = intro * intro;
-  // the light the facets catch: high, behind the camera's left (in the slab's frame)
-  vec3 Lw = normalize(vec3(-0.4, 0.8, 0.45));
-  vec2 tg = vSeg.zw, nn = vec2(-tg.y, tg.x);
-  vec3 Ll = vec3(dot(Lw.xz, tg), Lw.y, dot(Lw.xz, nn));
-  // two sheets of facets through the slab, the nearer first: the far one a fainter echo that slides behind the near
-  float dirz = ld.z >= 0.0 ? 1.0 : -1.0;
+  // the glass, where the ray meets the slab's middle: one smooth sheet with nothing drawn on it
   float through = 0.0;   // how much of the slab under the crest the ray crosses
-  for (int k = 0; k < 2; k++) {
-    float near = k == 0 ? 1.0 : 0.0;
-    float z = (near > 0.5 ? -1.0 : 1.0) * dirz * T * 0.85;
-    if (abs(ld.z) < 1e-4) break;
-    float t = (z - lo.z) / ld.z;
-    if (t < s0 || t > s1) continue;
-    vec3 p = lo + ld * t;
+  if (tm >= s0 && tm <= s1) {
+    vec3 p = lo + ld * tm;
     float u = fvAlong(p.x, p.z) + uOff, y = p.y;
     float dC = y - (Hc + fvWob(u));
     float under = 1.0 - smoothstep(-0.06, 0.02, dC);
-    if (under <= 0.0) continue;
-    through += under * 0.5;
-    float side = z > 0.0 ? 1.0 : 0.0;   // each face its own facets, whichever way it's seen from
-    vec2 cellAt, lean;
-    vec4 f = fvFacets(vec2(u, y) + hit.yz * (0.6 + 0.4 * near), (side > 0.5 ? 0.95 : 0.7) * uKCell, seed + side * 2.0 + 5.0, ld, Ll, weak, cellAt, lean);
-    // light climbing the wall from its foot, a facet at a time
-    float band = fvN(vec3(cellAt.x * 0.3, cellAt.y * 0.3 - uTime * 0.5 * uKPulse, seed + side)).b;
-    float pulse = smoothstep(0.55, 0.8, band);
+    through = under;
     float rim = exp(-max(0.0, -dC) / 0.7) * 0.5 + exp(-y / 0.6) * 0.4;   // more light toward the crest and the foot
-    // and a sheen that sweeps the wall slantwise every few seconds, each facet flashing as it passes
-    float sw = fract(cellAt.x * 0.16 + cellAt.y * 0.22 - uTime * 0.38 + seed) - 0.5;
-    float sweep = exp(-sw * sw * 90.0);
-    float e = (pulse * 0.55 + rim * 0.5 + sweep * 1.1 + hit.x * 1.6 + flare * 2.0) * flick * uKSheets;
-    float k2 = near > 0.5 ? 1.0 : 0.5;
-    // a facet: amber glass that darkens the stone, lit gold where it catches the light, a white glint at the peak
-    // (clear in its middle so what's behind reads, deeper toward the crest and the foot)
-    float tint = f.z * (0.45 + 0.5 * pulse + 0.9 * rim) * uKBody;
-    vec3 c = amber * 0.5 * tint + gold * (f.w * 0.1 + f.z * e * 0.9) + (gold * 1.1 + white * 0.5) * f.y * (0.5 + e + sweep);
-    float a = clamp(tint * 1.3 + f.y * 0.35, 0.0, 1.0);
+    // a slow sheen crossing the wall slantwise, and light welling up from the foot
+    float sw = fract(u * 0.16 + y * 0.22 - uTime * 0.3 + seed) - 0.5;
+    float sweep = exp(-sw * sw * 60.0);
+    float well = smoothstep(0.5, 0.85, fvN(vec3(u * 0.3, y * 0.3 - uTime * 0.4 * uKPulse, seed)).b);
+    float e = (well * 0.4 + rim * 0.6 + sweep * 0.35 + hit.x * 1.6 + flare * 2.0) * flick * uKSheets;
+    vec3 c = gold * e * 0.35; float a = clamp(e * 0.12, 0.0, 1.0);
     if (hotG) {
-      // each facet at its own heat, heat drifting slowly up the wall from a hot foot; cool facets are dark red glass
-      // that shades the stone, hot ones glow, so the wall has a wide range on pale paving
-      float cellT = fvN(vec3(cellAt * 0.9, seed + side * 3.0 + uTime * 0.06)).g;
-      float flowT = fvN(vec3(u * 0.4, y * 0.35 - uTime * 0.25, seed + 2.0)).a;
-      float temp = 0.02 + 0.62 * mix(cellT, flowT, 0.45) + 0.2 * exp(-y / 0.7) + 0.14 * runes * uKFireHot - 0.15 * weak
-        + hit.w * 0.7 + hit.x * 0.3 + flare * 0.35 + sweep * 0.12 + pulse * 0.1 + burst * 0.6;
-      float glass = min(1.0, f.z / 0.16);   // 1 inside a facet that still stands
-      c = fvHot(temp) * glass * (0.4 + 0.4 * temp) * uKSheets + white * f.y * (0.25 + 0.5 * e);
-      a = clamp(glass * (0.52 + 0.2 * temp) * uKBody + f.y * 0.3, 0.0, 1.0);
+      // heat moving slowly through the glass and up from a hot foot: dark red where it's cool, orange, yellow where
+      // it's hottest, so the wall has a wide range on pale paving
+      float flowT = 0.6 * fvN(vec3(u * 0.35, y * 0.3 - uTime * 0.22, seed + 2.0)).a + 0.4 * fvN(vec3(u * 0.9, y * 0.8 - uTime * 0.35, seed + 5.0)).g;
+      float temp = 0.05 + 0.6 * flowT + 0.22 * exp(-y / 0.7) + 0.12 * rim + 0.14 * runes * uKFireHot - 0.2 * weak
+        + hit.w * 0.7 + hit.x * 0.3 + flare * 0.35 + sweep * 0.08 + burst * 0.6;
+      c = fvHot(temp) * (0.45 + 0.45 * temp) * flick * uKSheets;
+      a = clamp((0.55 + 0.2 * temp) * uKBody, 0.0, 1.0);
     }
-    // the joins between facets: faint gold threads on a sound field; they light where a blow lands and as the hold
-    // fails, so bright lines mean damage
-    float line = f.x * uKLines * near * clamp(0.22 + hit.x * 0.9 + weak * 0.8 + flare, 0.0, 1.0);
-    c = mix(c, amber * 0.45, line * 0.5) + gold * line * (0.5 + 1.4 * e);
-    a = mix(a, 0.8, line * 0.5);
-    c *= under * k2; a *= under * k2;
-    col += (1.0 - acc) * c; acc += (1.0 - acc) * a;
+    col += c * under; acc += a * under;
   }
   // the body: amber by the ray's length through the slab, so it deepens edge on and at the ends
-  float path = max(0.0, s1 - s0) * through;
+  // (the hot glass by its thickness alone: a chain's segments each face the eye differently, and the ray's length would band them)
+  float path = (hotG ? 1.0 : max(0.0, s1 - s0)) * through;
   float body = (1.0 - exp(-path * 0.3 * uKBody)) * (0.75 + 0.25 * hold);
   col += (1.0 - acc) * (amber * 0.55 + gold * (0.1 + hit.x * 0.5 + flare * 0.6)) * body; acc += (1.0 - acc) * body;
   // the crest, the foot and the end posts: tubes of light
@@ -413,24 +328,20 @@ void main() {
   if (span.y <= span.x || live <= 0.0) discard;
   float Hc = ${VOL_CREST.toFixed(2)} * rise;
   vec2 off = vec2(0.0);   // pixels, in the slab's frame: along, up
-  vec2 ns = fvNearSheet(lo, ld, ${T_SHIELD.toFixed(2)});
-  vec3 p = lo + ld * ns.x;
-  float u = fvAlong(p.x, p.z) + vDim.y;
-  float under = ns.x < span.x || ns.x > span.y ? 0.0 : 1.0 - smoothstep(-0.06, 0.02, p.y - (Hc + fvWob(u)));
+  float tm = abs(ld.z) > 1e-4 ? -lo.z / ld.z : -1.0;
+  if (tm < span.x || tm > span.y) discard;
+  vec3 p = lo + ld * tm, wp = ro + rd * tm;
+  float u = fvAlong(p.x, p.z) + vDim.y, yn = p.y / max(Hc, 0.3);
+  float under = 1.0 - smoothstep(-0.06, 0.02, p.y - (Hc + fvWob(u)));
   if (under > 0.0) {
-    vec3 wp = ro + rd * ns.x;
     vec4 hit = fvHits(wp, vec2(u, p.y), vState.w);
-    float weak = 1.0 - smoothstep(0.0, 0.4, vState.x);
-    vec2 cellAt, lean;
-    fvFacets(vec2(u, p.y) + hit.yz, (ns.y > 0.5 ? 0.95 : 0.7) * uKCell, seed + ns.y * 2.0 + 5.0, ld, vec3(0.0, 1.0, 0.0), weak, cellAt, lean);
-    off = (lean * 4.0 * uKRefract + hit.yz * 60.0 + fvPass(wp, vState.w) * 13.0) * under;
+    // thick glass, never quite flat: a slow, smooth bend of what's behind it
+    vec2 lens = fvN(vec3(u * 0.45, p.y * 0.45 - uTime * 0.06, seed)).rg - 0.5;
+    off = (lens * 7.0 * uKRefract + hit.yz * 60.0 + fvPass(wp, vState.w) * 13.0) * under;
   }
   // the hot field's air: a shimmer rising through it and for a way over its crest
-  float tm = abs(ld.z) > 1e-4 ? -lo.z / ld.z : -1.0;
-  if (vKind.x > 0.5 && tm >= span.x && tm <= span.y) {
-    vec3 pm = lo + ld * tm;
-    float yn = pm.y / max(Hc, 0.3);
-    vec2 n = fvN(vec3((pm.x + vDim.y) * 1.4, pm.y * 0.9 - uTime * 2.6, 0.5)).rg - 0.5;
+  if (vKind.x > 0.5) {
+    vec2 n = fvN(vec3(u * 1.4, p.y * 0.9 - uTime * 2.6, 0.5)).rg - 0.5;
     off += n * 6.0 * uKShimmer * smoothstep(0.0, 0.35, yn) * (1.0 - smoothstep(1.05, 1.4, yn)) * (0.5 + 0.5 * vState.x);
   }
   if (dot(off, off) < 1e-4) discard;

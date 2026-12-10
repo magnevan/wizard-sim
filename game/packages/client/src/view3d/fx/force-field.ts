@@ -60,10 +60,7 @@ const VOL_K = knobUniforms('3d.field.vol', {
   uKCell: [1, { min: 0.3, max: 3, help: 'plain field: cells per u (higher is finer)' }],
   uKFlow: [1, { min: 0, max: 4, help: 'plain field: how fast the network drifts up' }],
   uKPulse: [1, { min: 0, max: 4, help: 'plain field: how fast light climbs the wall' }],
-  uKFireDens: [1, { min: 0.2, max: 3, help: 'Fire field: how thick the gas is' }],
-  uKFireSpeed: [1, { min: 0.2, max: 3, help: 'Fire field: how fast it burns upward' }],
-  uKFireHot: [1, { min: 0, max: 3, help: 'Fire field: how much runes and the hold heat it' }],
-  uKFireTear: [1, { min: 0.3, max: 2.5, help: 'Fire field: how far the sheet tears into tongues' }],
+  uKFireHot: [1, { min: 0, max: 3, help: 'Fire field: how much hotter more runes make the glass' }],
   uKRefract: [1, { min: 0, max: 2.2, help: 'plain field: how far each facet bends what is behind it' }],
   uKShimmer: [1, { min: 0, max: 1.7, help: 'Fire field: the heat shimmer through and over it' }],
 });
@@ -738,10 +735,10 @@ export class ForceFields {
       } else {
         wear(e.seg, 1, age < CRACKLE ? 1 : 0, born, 0, age);
         // a beat fully cracked and bright before it goes, then shards
-        // (the Fire volume leaps and burns out instead of shattering)
-        const burns = isVol(e.seg) && e.seg.coat[0] === 1;
-        add(e.seg, 0, 1, age < (burns ? 0.45 : CRACKLE) ? 1 : 0, 1, seamLive, 0, 9, age);
-        if (!burns) this.shatter(e, age, heightAt, SH, SB, SA);
+        // (the Fire volume flashes white and fades as it shatters)
+        const hot = isVol(e.seg) && e.seg.coat[0] === 1;
+        add(e.seg, 0, 1, age < (hot ? 0.45 : CRACKLE) ? 1 : 0, 1, seamLive, 0, 9, age);
+        this.shatter(e, age, heightAt, SH, SB, SA);
         if (lights && age < 0.25) lights.add((e.seg.ax + e.seg.bx) / 2, heightAt(e.seg.ax, e.seg.ay) + 1.2, (e.seg.ay + e.seg.by) / 2, 0xffd890, 2.5 * (1 - age / 0.25), 4);
       }
     }

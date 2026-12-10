@@ -24,6 +24,7 @@ Nothing proposed.
 
 ### Process and repo
 
+- 2026-12-10 · [Every PR runs the typecheck and the full test suite in CI](design/2026-12-10-pr-check-in-ci.md)
 - 2026-11-30 · [Decisions are one file each, split into design and code by who decides](design/2026-11-30-decision-records-split-by-owner.md)
 
 ### Spell grammar and elements

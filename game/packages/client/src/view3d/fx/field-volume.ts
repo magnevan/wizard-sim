@@ -365,8 +365,8 @@ vec2 fvGas(vec3 p, float Hc, float T, float hot, float flareK, float burst) {
   float d = n * 1.3 + 0.1 - (1.0 - reach) * 0.78 * uKFireTear - e * e * 0.7 - burst * 1.2 + flareK * 0.3;
   if (d <= 0.0) return vec2(0.0, 1.0);
   // yellow at the foot and in the dense hearts, orange up the sheet, red at the tips and thin edges
-  // (a wide range on purpose: near white at the foot, dark red wisps at the top)
-  float heat = 0.06 + 0.66 * smoothstep(0.0, 0.95, yn) - 0.14 * clamp(d, 0.0, 1.0) + 0.3 * (1.0 - smoothstep(0.0, 0.4, d)) + 0.1 * e - hot * 0.6 - flareK * 0.3 + burst * 0.5 - 0.2 * runes * (1.0 - yn);
+  // (a deep orange body so the wall has weight on pale stone; white only in a line at the foot, dark red wisps at the top)
+  float heat = 0.32 + 0.4 * smoothstep(0.1, 0.95, yn) - 0.28 * (1.0 - smoothstep(0.0, 0.14, yn)) - 0.14 * clamp(d, 0.0, 1.0) + 0.3 * (1.0 - smoothstep(0.0, 0.4, d)) + 0.1 * e - hot * 0.6 - flareK * 0.3 + burst * 0.5 - 0.2 * runes * (1.0 - yn);
   return vec2(d, heat);
 }
 

@@ -20,7 +20,7 @@ Each tool's README says what it is, how to run it and where its feedback lives (
 - `magicka-study/`: sheets read from Magicka 1's effect files.
 - `port-3d-review/`: The Court in 3D, step 0 of the port.
 - `segments/`: one working document per campaign segment.
-- `opening-paper-map/`: three to-scale layouts of the whole opening, for the user to pick the district from.
+- `opening-paper-map/`: the whole opening on one to-scale sheet, for the user to mark up into the district.
 - `element-order/`: the order elements are learned in the opening.
 - `weapon-variants/`: every weapon and infusion the rules allow.
 - `spell-atlas/`: the spell tree as a form x cast grid; `rules-c.js` is the rules' source of truth.

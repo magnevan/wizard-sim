@@ -1,8 +1,10 @@
 # The opening's paper map
 
-Three rough layouts of the whole opening segment, to scale, for the user to pick from and mark up. Page: [Opening paper map](https://claude.ai/artifact/PmTDysdYYuw62Tf8AyZ3SE). Why it exists: [building the first world](../../docs/explorations/2026-12-10-building-the-first-world.md).
+The whole opening segment on one sheet, to scale, for the user to mark up. Page: [Opening paper map](https://claude.ai/artifact/PmTDysdYYuw62Tf8AyZ3SE). Why it exists: [building the first world](../../docs/explorations/2026-12-10-building-the-first-world.md).
 
-- `python tools/opening-paper-map/make.py` writes `index.html` from `page.html` (the page and its words) and the layouts in `make.py` (the places, the coast and each walk's line). It prints each layout's walking total.
-- The courtyard and the infirmary are at their built sizes, the yard and the battery at their grey-box sizes; every other stop is a guess.
-- Feedback: the user's answer in chat, or comments on the page. No db.
-- Once a layout is chosen it becomes the district: redraw `docs/campaign/01-opening/district.md` from it and retire this page.
+- `python tools/opening-paper-map/make.py` writes `index.html` from `page.html` (the page and its words) and the drawing in `make.py` (the land, each place's parts, each walk's line, the labels). It prints each walk's length.
+- The courtyard and the infirmary are pictures of their kit scenes from straight above (`court.jpg` is 204 × 162 u, `infirmary.jpg` 176 × 102 u, from the map editor's `/__map/view?cam=top`, cropped to the scene). Retake them when a scene's shape changes.
+- The yard and the battery are redrawn from their grey-boxes. Every other stop is sized from what its design says it holds ([element order, round 2](../../docs/explorations/2026-11-16-element-order.md), [opening encounters](../../docs/explorations/2026-11-16-opening-encounters.md)); where each stands and how big its parts are is a proposal, and the page says which parts.
+- The first drawing (2026-12-10, three layouts with a small circle per unbuilt stop) was rejected as too small and too thin; it is in git history.
+- Publish `index.html` and the two pictures together. Feedback: the user's answer in chat, or comments on the page. No db.
+- Once the layout is agreed it becomes the district: redraw `docs/campaign/01-opening/district.md` from it and retire this page.

@@ -115,29 +115,6 @@
  ],
  "decisions": [
   {
-   "id": "rv-6",
-   "area": "play",
-   "title": "Have a look: cutting the well free",
-   "html": "<p>The first playable loop is in the game (<code>index.html</code>, the infirmary; <code>?at=free</code> and <code>?at=lit</code> jump ahead). Left to right: you arrive, the well cut free, every line cleared.</p><ol><li><b>Cutting</b>: vine knots on the well and along five lines, three Strikes each with the bare staff; the knots have no body of their own, you cut the vines you see. Does hitting the vines read, or should a knot show itself (a swelling, a flash on hit)?</li><li><b>Thorns</b>: 2 hp a hit at the well (you can't heal yet), 8 on the lines. Clearing every line without healing knocks you down once. Too harsh, or right?</li><li><b>Life</b>: the well's last cut gives everyone two Life runes at once, the crystal lights and a prompt says heal yourself. No moment of its own yet. Does it want one (a pulse from the well, the camera easing in), or is the quiet right for now?</li><li><b>The lines</b> light from the well as each is cleared, and the lines they meet light with them. Right order?</li></ol><p>Also fixed on the way: the dirt work had made the paving vanish on Windows graphics (the forecourt drew as a dark void in the game); it draws again.</p>",
-   "figures": [
-    {
-     "src": "img/play-well-states.jpg",
-     "cap": "Arriving (left), the well cut free (middle), every line relit (right): the game, at 20 u"
-    }
-   ],
-   "rec": "My view: it works end to end; the weak point is the Life moment, which passes too quietly for the stop's whole point.",
-   "choices": [
-    {
-     "v": "good",
-     "label": "Looks good"
-    },
-    {
-     "v": "changes",
-     "label": "Changes (in the note)"
-    }
-   ]
-  },
-  {
    "id": "rv-5",
    "area": "ground",
    "title": "Have a look: the fields' worked earth, and the gameplay list",
@@ -575,6 +552,340 @@
    "closed": "plan H, with more open ground (built)",
    "choices": [],
    "area": "layout"
+  },
+  {
+   "id": "pn-nurse",
+   "title": "The field nurse: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-nurse",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-nurse-a.jpg",
+     "cap": "a: bandage roll in the waistband, satchel in front"
+    },
+    {
+     "src": "img/pn-nurse-b.jpg",
+     "cap": "b: sleeves rolled higher, bandage roll at the hip"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. Her arms are dead level, the cleanest start for the rig; a's right arm drops a little and the apron is smudged.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "b"
+  },
+  {
+   "id": "pn-wounded",
+   "title": "The wounded soldier (the six on the cots): which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-wounded",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-wounded-a.jpg",
+     "cap": "a: tired, head and arm bandaged"
+    },
+    {
+     "src": "img/pn-wounded-b.jpg",
+     "cap": "b: in pain, a bruise on the cheek"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. The pained face and the bruise read as hurt from the high camera; a just looks tired.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "redo: the jacket too modern and dressed up; round 2 in plain under-armour linen"
+  },
+  {
+   "id": "pn-patient",
+   "title": "The tended patient (resting on the other cots): which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-patient",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-patient-a.jpg",
+     "cap": "a: braid over the shoulder, half-smile"
+    },
+    {
+     "src": "img/pn-patient-b.jpg",
+     "cap": "b: the same, more upright"
+    }
+   ],
+   "rec": "My pick: <b>a</b>. The relaxed half-smile says already tended; the two are near twins.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "dropped: both should be wounded soldiers; round 2 has a second one (pn2-wounded2)"
+  },
+  {
+   "id": "pn-guard",
+   "title": "The guard at the road out: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-guard",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-guard-a.jpg",
+     "cap": "a"
+    },
+    {
+     "src": "img/pn-guard-b.jpg",
+     "cap": "b"
+    }
+   ],
+   "rec": "My pick: <b>a</b>. A hair crisper in the mail and the moustache; a coin toss.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "b"
+  },
+  {
+   "id": "pn-groundskeeper",
+   "title": "The groundskeeper: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-groundskeeper",
+   "html": "<p>A model reference for Meshy: T-pose, front view, empty hands. The model is rigged once and posed by library clips, so the T-pose is only for the rig; how they lie, kneel or stand comes from the clips.</p>",
+   "figures": [
+    {
+     "src": "img/pn-groundskeeper-a.jpg",
+     "cap": "a: a gold hat band with a sprig"
+    },
+    {
+     "src": "img/pn-groundskeeper-b.jpg",
+     "cap": "b: a navy band with the academy star"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. The gold star on the hat band ties him to the academy like everyone else.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "b"
+  },
+  {
+   "id": "pn2-wounded",
+   "title": "The wounded soldier, round 2: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-wounded",
+   "html": "<p>Redrawn from your note: out of armour, in what is worn under it (a rough undyed linen shirt, wool trousers on a cord), bandaged, nothing tailored or modern.</p>",
+   "figures": [
+    {
+     "src": "img/pn2-wounded-a.jpg",
+     "cap": "a: torn at the shoulder, arm and thigh bandaged"
+    },
+    {
+     "src": "img/pn2-wounded-b.jpg",
+     "cap": "b: the same, arms level"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. Arms level for the rig, and all three bandages (head, arm, thigh) read.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "b"
+  },
+  {
+   "id": "pn2-wounded2",
+   "title": "The second wounded soldier, round 2: which take goes to Meshy",
+   "area": "people",
+   "piece": "npc-wounded2",
+   "html": "<p>Redrawn from your note: out of armour, in what is worn under it (a rough undyed linen shirt, wool trousers on a cord), bandaged, nothing tailored or modern.</p>",
+   "figures": [
+    {
+     "src": "img/pn2-wounded2-a.jpg",
+     "cap": "a: ribs and calf bandaged, one boot"
+    },
+    {
+     "src": "img/pn2-wounded2-b.jpg",
+     "cap": "b: ribs, shoulder and calf bandaged"
+    }
+   ],
+   "rec": "My pick: <b>b</b>. The rib wrap through the torn shirt and the shoulder wrap both read, and the arms are level.",
+   "choices": [
+    {
+     "v": "a",
+     "label": "a"
+    },
+    {
+     "v": "b",
+     "label": "b"
+    },
+    {
+     "v": "redo",
+     "label": "Redo (say what in the note)"
+    }
+   ],
+   "closed": "b"
+  },
+  {
+   "id": "rv-6",
+   "area": "people",
+   "title": "Have a look: the nurse, guard and groundskeeper in 3D",
+   "html": "<ol><li><b>The models</b>: do they match the pictures you picked (nurse b, guard b, groundskeeper b)? I see nothing lost; the groundskeeper's hat brim came out a touch thicker.</li><li><b>The clips</b>: the nurse kneels, fetches and looks around; the groundskeeper weeds; the guard waves. The guard's Wave for Help stoops forward midway. Keep it, or swap it for Wave One Hand (3 credits)?</li><li><b>What next</b>: my plan is to wait for your wounded picks (<code>pn2-*</code>), model those two with the bed clips (about 70 credits), and only then put all five in the game.</li></ol>",
+   "figures": [
+    {
+     "src": "img/pn-models-3.jpg",
+     "cap": "The three models"
+    },
+    {
+     "src": "img/pn-clips-nurse.jpg",
+     "cap": "The nurse's clips"
+    },
+    {
+     "src": "img/pn-clips-guard.jpg",
+     "cap": "The guard's clips"
+    },
+    {
+     "src": "img/pn-clips-groundskeeper.jpg",
+     "cap": "The groundskeeper's clips"
+    }
+   ],
+   "rec": "My view: all three hold up as models. The guard's stoop is the one thing I'd change, but only if it bothers you in the game.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
+    }
+   ],
+   "closed": "good"
+  },
+  {
+   "id": "rv-7",
+   "area": "people",
+   "title": "Have a look: the two wounded soldiers in 3D",
+   "html": "<ol><li><b>The models</b>: wounded b and wounded2 b. The man's arm wrap came out only as a torn patch at the shoulder; the rest held. Good enough, or worth a redo (15 credits plus the rig and clips again)?</li><li><b>The bed clips</b>: sleeping, groaning, tossing, sitting up and lying down, and standing up for when they're healed. Is that the right set for the cots?</li><li><b>What next</b>: my plan is to put all five in the game as scenery people (export, a scenery-person kind, placed on the cots and at their posts), with hair and skin recolours so the cots don't look cloned. OK to start that?</li></ol>",
+   "figures": [
+    {
+     "src": "img/pn-models-wounded.jpg",
+     "cap": "The two wounded models"
+    },
+    {
+     "src": "img/pn-clips-wounded.jpg",
+     "cap": "The man's clips"
+    },
+    {
+     "src": "img/pn-clips-wounded2.jpg",
+     "cap": "The woman's clips"
+    }
+   ],
+   "rec": "My view: both hold up. The missing arm wrap won't show on a cot under a sheet, so I'd keep them and move on to the game.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
+    }
+   ],
+   "closed": "in the scene first (rv-8)"
+  },
+  {
+   "id": "rv-8",
+   "area": "people",
+   "title": "Have a look: the people in the scene",
+   "html": "<ol><li><b>The wounded on the cots</b>: do they read as patients at the game camera, lying right on the beds (head on the pillow, feet under the folded blanket)?</li><li><b>How many</b>: 13 of the 24 cots are taken. More, fewer, or about right?</li><li><b>The staff</b>: a nurse kneeling at a bed, one at the triage stool, one looking over the east ward; the groundskeeper weeding; the guard waving by the last lamp. Anyone in the wrong place or doing the wrong thing?</li><li><b>What next</b>: my picks are hair and skin recolours for the wounded (free) and a sheet over the lying ones. Anything you'd put first?</li></ol>",
+   "figures": [
+    {
+     "src": "img/pn-scene-cots.jpg",
+     "cap": "The west ward, close"
+    },
+    {
+     "src": "img/pn-scene-ward.jpg",
+     "cap": "The west ward"
+    },
+    {
+     "src": "img/pn-scene-field.jpg",
+     "cap": "The groundskeeper"
+    },
+    {
+     "src": "img/pn-scene-road.jpg",
+     "cap": "The guard"
+    }
+   ],
+   "rec": "My view: the patients read clearly as wounded in their beds. The guard waving at nobody is the weakest one; a plain idle may suit him better until the road-out block gives him a reason to wave.",
+   "choices": [
+    {
+     "v": "good",
+     "label": "Looks good"
+    },
+    {
+     "v": "changes",
+     "label": "Changes (in the note)"
+    }
+   ]
   }
  ],
  "pieces": [
@@ -1519,9 +1830,567 @@
      ]
     }
    ]
+  },
+  {
+   "id": "npc-nurse",
+   "name": "The field nurse",
+   "area": "people",
+   "status": "in the scene; your look in rv-8",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-nurse-a.jpg",
+       "cap": "a: bandage roll in the waistband, satchel in front"
+      },
+      {
+       "src": "img/pn-nurse-b.jpg",
+       "cap": "b: sleeves rolled higher, bandage roll at the hip"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/nurse-a.png</code>, <code>-b.png</code>; prompt <code>prompts/nurse.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246e4-be43-7369-9a52-2732d28149ea",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "The three models, side by side"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/nurse/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246e7-82ca-7146-8d97-15865a74aca9",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/nurse/walking.glb",
+      "tools/sprites-3d/output/nurse/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Idle, Kneel on One Knee and Stand, Crouch Pick Up and Place, Long Breathe and Look Around",
+     "credits": 12,
+     "task": "01a246e8-850c-7697-9945-a23ce23fb348",
+     "imgs": [
+      {
+       "src": "img/pn-clips-nurse.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/nurse/clips.glb"
+     ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-ward.jpg",
+       "cap": "In the game"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "npc-wounded",
+   "name": "The wounded soldier (the six on the cots)",
+   "area": "people",
+   "status": "in the scene; your look in rv-8",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-wounded-a.jpg",
+       "cap": "a: tired, head and arm bandaged"
+      },
+      {
+       "src": "img/pn-wounded-b.jpg",
+       "cap": "b: in pain, a bruise on the cheek"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/wounded-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "note",
+     "at": "2026-12-05",
+     "title": "Redo",
+     "note": "Your note: the jacket looks too modern, and someone being treated would not be so dressed up."
+    },
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 2 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn2-wounded-a.jpg",
+       "cap": "a"
+      },
+      {
+       "src": "img/pn2-wounded-b.jpg",
+       "cap": "b"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/wounded-r2-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded-r2.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246f2-e42a-734b-923a-07624f58b013",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "The two wounded models"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246f4-3a2a-77b3-bbcd-a5dc0565c8f3",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded/walking.glb",
+      "tools/sprites-3d/output/wounded/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Sleep Normally, Groan Holding Stomach in Sleep, Toss and Turn, Sit Lie Bed, Stand Up, Idle",
+     "credits": 18,
+     "task": "01a246f4-a17f-72f7-8e89-cc6a1c9fd474",
+     "imgs": [
+      {
+       "src": "img/pn-clips-wounded.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded/clips.glb"
+     ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-cots.jpg",
+       "cap": "In the game"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "npc-patient",
+   "name": "The tended patient (resting on the other cots)",
+   "area": "people",
+   "status": "dropped",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-patient-a.jpg",
+       "cap": "a: braid over the shoulder, half-smile"
+      },
+      {
+       "src": "img/pn-patient-b.jpg",
+       "cap": "b: the same, more upright"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/patient-a.png</code>, <code>-b.png</code>; prompt <code>prompts/patient.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "note",
+     "at": "2026-12-05",
+     "title": "Dropped",
+     "note": "Your note: both should be wounded soldiers. Replaced by the second wounded soldier."
+    }
+   ]
+  },
+  {
+   "id": "npc-guard",
+   "name": "The guard at the road out",
+   "area": "people",
+   "status": "in the scene; your look in rv-8",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-guard-a.jpg",
+       "cap": "a"
+      },
+      {
+       "src": "img/pn-guard-b.jpg",
+       "cap": "b"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/guard-a.png</code>, <code>-b.png</code>; prompt <code>prompts/guard.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246e4-c9e7-70a9-8b5e-f3a3d0f05831",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "The three models, side by side"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/guard/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246e7-9491-74fe-b551-f83859e906d6",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/guard/walking.glb",
+      "tools/sprites-3d/output/guard/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Idle, Wave for Help",
+     "credits": 6,
+     "task": "01a246e8-872b-75d3-af5c-30cd27ac3cfa",
+     "imgs": [
+      {
+       "src": "img/pn-clips-guard.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/guard/clips.glb"
+     ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-road.jpg",
+       "cap": "In the game"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "npc-groundskeeper",
+   "name": "The groundskeeper",
+   "area": "people",
+   "status": "in the scene; your look in rv-8",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 1 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn-groundskeeper-a.jpg",
+       "cap": "a: a gold hat band with a sprig"
+      },
+      {
+       "src": "img/pn-groundskeeper-b.jpg",
+       "cap": "b: a navy band with the academy star"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/groundskeeper-a.png</code>, <code>-b.png</code>; prompt <code>prompts/groundskeeper.txt</code> with <code>_style.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246e4-d5dd-7439-9a0b-85d9a5981fd6",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "The three models, side by side"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/groundskeeper/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246e7-ae52-7283-9bd2-91225c18e4d7",
+     "imgs": [
+      {
+       "src": "img/pn-models-3.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/groundskeeper/walking.glb",
+      "tools/sprites-3d/output/groundskeeper/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Idle, Pull Radish, Long Breathe and Look Around",
+     "credits": 9,
+     "task": "01a246e8-893f-70b1-9c23-3db213e72287",
+     "imgs": [
+      {
+       "src": "img/pn-clips-groundskeeper.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/groundskeeper/clips.glb"
+     ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-field.jpg",
+       "cap": "In the game"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "npc-wounded2",
+   "name": "The second wounded soldier",
+   "area": "people",
+   "status": "in the scene; your look in rv-8",
+   "steps": [
+    {
+     "kind": "picture",
+     "at": "2026-12-05",
+     "title": "Round 2 (Codex)",
+     "imgs": [
+      {
+       "src": "img/pn2-wounded2-a.jpg",
+       "cap": "a"
+      },
+      {
+       "src": "img/pn2-wounded2-b.jpg",
+       "cap": "b"
+      }
+     ],
+     "note": "Sources: <code>docs/reference/infirmary-npcs/wounded2-r2-a.png</code>, <code>-b.png</code>; prompt <code>prompts/wounded2-r2.txt</code>."
+    },
+    {
+     "kind": "pick",
+     "at": "2026-12-05",
+     "title": "b"
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Model (meshy-t2.5, smart topology, 15k, meshy-n1, t-pose)",
+     "credits": 15,
+     "task": "01a246f2-eee3-74ad-91a0-6d0a797e7e1a",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "The two wounded models"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded2/model.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Rig (walk and run included)",
+     "credits": 5,
+     "task": "01a246f4-4c05-7143-8d10-8b397a2cb20b",
+     "imgs": [
+      {
+       "src": "img/pn-models-wounded.jpg",
+       "cap": "Rigged on the shared 24-bone skeleton"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded2/walking.glb",
+      "tools/sprites-3d/output/wounded2/running.glb"
+     ]
+    },
+    {
+     "kind": "meshy",
+     "at": "2026-12-05",
+     "title": "Clips: Sleep Normally, Groan Holding Stomach in Sleep, Toss and Turn, Sit Lie Bed, Stand Up, Idle",
+     "credits": 18,
+     "task": "01a246f4-a330-70ef-98ea-7d78d493d762",
+     "imgs": [
+      {
+       "src": "img/pn-clips-wounded2.jpg",
+       "cap": "Four stills a clip, south and east"
+      }
+     ],
+     "files": [
+      "tools/sprites-3d/output/wounded2/clips.glb"
+     ]
+    },
+    {
+     "kind": "placed",
+     "at": "2026-12-05",
+     "title": "In the infirmary (client scenery, view3d/townsfolk.ts)",
+     "imgs": [
+      {
+       "src": "img/pn-scene-cots.jpg",
+       "cap": "In the game"
+      }
+     ]
+    }
+   ]
   }
  ],
  "areas": [
+  {
+   "id": "people",
+   "label": "People",
+   "subs": [
+    {
+     "id": "scene",
+     "label": "In the scene",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "The people in the infirmary",
+       "file": "rounds/people-scene.html"
+      }
+     ]
+    },
+    {
+     "id": "wounded3d",
+     "label": "The wounded in 3D",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "The two wounded soldiers in Meshy",
+       "file": "rounds/people-wounded.html"
+      }
+     ]
+    },
+    {
+     "id": "models",
+     "label": "Three in 3D",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "Nurse, guard and groundskeeper in Meshy",
+       "file": "rounds/people-models.html"
+      }
+     ]
+    },
+    {
+     "id": "cast2",
+     "label": "The wounded, round 2",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "The wounded, redrawn",
+       "file": "rounds/people-cast2.html"
+      }
+     ]
+    },
+    {
+     "id": "cast",
+     "label": "The cast, round 1",
+     "at": "2026-12-05",
+     "sections": [
+      {
+       "title": "Five characters for the infirmary",
+       "file": "rounds/people-cast.html"
+      }
+     ]
+    }
+   ]
+  },
   {
    "id": "layout",
    "label": "Layout",
@@ -1741,6 +2610,31 @@
    "at": "2026-11-29",
    "title": "Round 17: the first playable loop",
    "html": "<p>Cut the vines off the well and its lines with the blade; the thorns bite; the well's last cut brings Life to everyone and the party carries it on; the lines relight outward. Sim <code>infirmary.ts</code>, client <code>view3d/infirmary.ts</code>, prompts <code>infirmary-text.ts</code>. Asked in rv-6.</p><figure><img src=\"img/play-well-states.jpg\" alt=\"The three states\"><figcaption>Arriving, the well free, all lit</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 18: the cast, pictures",
+   "html": "<p>Five characters drawn by Codex as Meshy model references, two takes each: the field nurse, the wounded soldier, the tended patient, the guard, the groundskeeper. Your pick per character (<code>pn-*</code>), then Meshy.</p><figure><img src=\"img/pn-cast-sheet.jpg\" alt=\"All ten takes\"><figcaption>All ten takes</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 19: the wounded, redrawn",
+   "html": "<p>Nurse b, guard b and groundskeeper b picked. The wounded redrawn in plain under-armour linen (no jacket), and the tended patient dropped for a second wounded soldier. Picks in <code>pn2-*</code>.</p><figure><img src=\"img/pn2-sheet.jpg\" alt=\"Round 2\"><figcaption>The two wounded soldiers, two takes each</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 20: three people in 3D",
+   "html": "<p>Nurse, guard and groundskeeper modelled, rigged and given their clips in Meshy (87 credits). Review in <code>rv-6</code>; the wounded still wait on <code>pn2-*</code>.</p><figure><img src=\"img/pn-models-3.jpg\" alt=\"The three models\"><figcaption>The nurse, the guard and the groundskeeper</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 21: the wounded in 3D",
+   "html": "<p>Wounded b and wounded2 b modelled, rigged and given the bed clips (76 credits; the cast 163 in all). Review in <code>rv-7</code>.</p><figure><img src=\"img/pn-models-wounded.jpg\" alt=\"The two wounded\"><figcaption>The wounded man and woman</figcaption></figure>"
+  },
+  {
+   "at": "2026-12-05",
+   "title": "Round 22: the people in the scene",
+   "html": "<p>All five exported as live models and placed in the infirmary by the client (<code>view3d/townsfolk.ts</code>): 13 wounded on the cots, three nurses, the groundskeeper, the guard. Review in <code>rv-8</code>.</p><figure><img src=\"img/pn-scene-cots.jpg\" alt=\"The ward\"><figcaption>The west ward, close</figcaption></figure>"
   }
  ],
  "board": {
@@ -1938,6 +2832,28 @@
      "dressing": [
       "done",
       "lamps on the far side"
+     ],
+     "beauty": [
+      "later"
+     ]
+    }
+   },
+   {
+    "id": "people",
+    "name": "The people",
+    "sub": "nurses, wounded, guard, groundskeeper",
+    "cells": {
+     "pieces": [
+      "review",
+      "all five in the scene",
+      "#decision-rv-8"
+     ],
+     "surfaces": [
+      "na"
+     ],
+     "dressing": [
+      "later",
+      "placed on markers"
      ],
      "beauty": [
       "later"

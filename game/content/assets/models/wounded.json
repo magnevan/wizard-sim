@@ -1,0 +1,74 @@
+{
+ "slug": "wounded",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "Armature|walking_man|baselayer",
+   "duration": 1.0333,
+   "stride": 1.569
+  },
+  "run": {
+   "source": "Armature|running|baselayer",
+   "duration": 0.6333,
+   "stride": 1.9339
+  },
+  "sleep": {
+   "source": "Sleep_Normally",
+   "duration": 1.7
+  },
+  "groan": {
+   "source": "Groan_Holding_Stomach_in_Sleep",
+   "duration": 2.1667
+  },
+  "toss": {
+   "source": "Toss_and_Turn",
+   "duration": 17.6333
+  },
+  "sitlie": {
+   "source": "Sit_Lie_Bed",
+   "duration": 7.6333
+  },
+  "standup": {
+   "source": "Stand_Up1",
+   "duration": 8.2667
+  },
+  "idle": {
+   "source": "Idle",
+   "duration": 4.0
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.5344,
+ "props": [],
+ "tris": 4999,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

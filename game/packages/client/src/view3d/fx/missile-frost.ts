@@ -72,8 +72,6 @@ ${MARCH}
 uniform float uClock, uR, uTail, uImp, uChg, uFloorL, uFlown, uSalt, uSpeed, uRp, uWash, uHead, uTumble, uLife, uR1, uR3;
 // uFront: the puff as a rolling front (mode 3) instead of a cloud; uTrailOn: the volume draws the trail
 uniform float uFront, uTrailOn;
-// bursts where a charged ball went through a body: (u along the frame, z across, s since, 1 if set)
-uniform vec4 uT0, uT1;
 in vec3 vWorld;
 out vec4 fxColor;
 const vec3 SUNW = normalize(vec3(${SUN.join(', ')}));
@@ -154,13 +152,6 @@ float trailB(vec3 l) {
   float q = length(vec2((l.y - cy) / (rt * 0.85), l.z / rt));
   return (1.0 - q) - 1.2 * smoothstep(0.6, 1.0, s) - 2.2 * smoothstep(0.2, uLife, ag);
 }
-float burstB(vec3 l, vec4 T) {
-  if (T.w < 0.5 || T.z > 0.9) return -3.0;
-  float s = T.z, e = 1.0 - exp(-s / 0.15);
-  vec3 c = vec3(T.x + 1.1 * uWash * e, -0.6 * e, T.y);
-  vec3 rad = vec3(uR * (1.0 + 2.2 * e), uR * (0.9 + 0.6 * e), uR * (0.9 + 1.4 * e));
-  return (1.0 - length((l - c) / rad)) * 1.2 - 2.0 * smoothstep(0.3, 0.85, s);
-}
 // the charge: powder spiralling in to a ball forming at the staff
 float chargeB(vec3 l) {
   float Rc = uR * (0.35 + 0.65 * uChg), rr = length(l.xz);
@@ -176,7 +167,7 @@ float headB(vec3 l) {
 }
 float shape(vec3 l) {
   if (uChg >= 0.0) return chargeB(l);
-  return max(max(max(trailB(l), puffB(l)), max(burstB(l, uT0), burstB(l, uT1))), headB(l));
+  return max(max(trailB(l), puffB(l)), headB(l));
 }
 // density at l (the noise fixed in the world: the powder hangs where the ball passed, the puff's rolls carried on with it)
 float snow(vec3 l) {
@@ -307,7 +298,7 @@ class SnowVol {
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorL: { value: -1.25 },
     uFlown: { value: 0 }, uSalt: { value: 0 }, uSpeed: { value: 16 }, uRp: { value: 1.4 }, uWash: { value: 1 }, uHead: { value: 0 },
     uTumble: { value: 0 }, uLife: { value: 0.6 }, uFront: { value: 0 }, uTrailOn: { value: 1 }, uR1: { value: 0.5 }, uR3: { value: 0 },
-    uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() }, uSeed: { value: 0 },
+    uSeed: { value: 0 },
   };
   constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.frost.snow'); }
   dispose(): void { disposeMesh(this.mesh); }
@@ -492,7 +483,6 @@ export class FrostBoulder implements MissileLook {
       // mode 3: the volume draws only the hit's rolling front (the painted puffs are the trail)
       if (mode !== 2 && vi < MAX_VOL) this.snowVol(this.vols[vi++], b, td, mode === 1, mode === 3);
       if (imp >= 0) { this.chunksOf(b); this.flakes(b); if (K.k.uKRings.v > 0.5) this.ringLines(b); }
-      for (const h of r.through) this.passChunks(b, h);
       // a white flash on the impact ring, then a pale cold light over the outer ring
       if (imp >= 0 && imp < 1) {
         const [r1, , r3] = rg, c = add(head, dir, 0.3 * Rp);
@@ -563,22 +553,14 @@ export class FrostBoulder implements MissileLook {
     u.uSalt.value = (r.seed % 97) * 0.37; u.uSeed.value = r.seed % 997;
     u.uFloorL.value = b.floor + 0.02 - head[1];
     let lox = -(Math.min(b.tail * 1.2, b.fl * b.sp) + R * 1.3);
-    const T = [u.uT0.value, u.uT1.value];
-    for (let i = 0; i < 2; i++) {
-      const h = r.through[i];
-      if (!h) { T[i].set(0, 0, 0, 0); continue; }
-      const dx = h.x - head[0], dz = h.z - head[2], ua = dx * dir[0] + dz * dir[2], za = dx * side[0] + dz * side[2];
-      T[i].set(ua, za, td - h.t, 1);
-      lox = Math.min(lox, ua - R * 2);
-    }
     const hit = imp >= 0;
     // on the hit the box holds every ring
     const Ro = front ? Math.max(Rp, b.rg[2]) : Rp;
     if (hit) lox = Math.min(lox, -Ro * 0.75, -b.rg[0] * 1.3);
     u.uLo.value.set(lox, b.floor - head[1], -(hit ? (front ? Ro * 1.06 : Rp * 1.3) : R * 2.4));
     u.uHi.value.set(hit ? (front ? Math.max(1.35 * Ro, wash * Rp * 1.45) + R : wash * Rp * 2.5 + R) : R * 1.6, R * 1.8 + 0.3, hit ? (front ? Ro * 1.06 : Rp * 1.3) : R * 2.4);
-    // mode 3 draws nothing in it before the hit unless a pierce burst is on
-    v.mesh.visible = imp < this.linger && (!front || imp >= 0 || r.through.length > 0);
+    // mode 3 draws nothing in it before the hit
+    v.mesh.visible = imp < this.linger && (!front || imp >= 0);
   }
 
   private chargeVol(v: SnowVol, p: V3, dir: V3, R: number, c: ChargeRec, td: number, headInVol: boolean): void {
@@ -586,7 +568,6 @@ export class FrostBoulder implements MissileLook {
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uHead.value = headInVol ? 1 : 0; u.uTumble.value = td * 1.5;
-    u.uT0.value.set(0, 0, 0, 0); u.uT1.value.set(0, 0, 0, 0);
     const fy = this.heightAt(p[0], p[2]);
     u.uFloorL.value = fy + 0.02 - p[1];
     u.uLo.value.set(-R * 2.6, Math.max(fy - p[1], -R * 1.4), -R * 2.6); u.uHi.value.set(R * 2.6, R * 1.4, R * 2.6);
@@ -615,21 +596,6 @@ export class FrostBoulder implements MissileLook {
       p[1] += (fy - p[1]) * (1 - Math.exp(-a / (0.07 + 0.02 * n)));
       const half = R * (1.25 * Math.pow(1 - q, 3.0) + 0.02) * (0.8 + 0.4 * hash(sd + 2));
       this.B.seg(add(p, dir, half * 0.3), add(p, dir, -half * 0.8), half, (imp < 0 ? 1 : Math.exp(-imp / 0.3)) * Math.pow(1 - q, 0.6), sd, P.sheet, q * 0.8, 0.3 + 0.5 * q);
-    }
-    // a charged ball going through a body: a burst of mist carried on past it, sinking (mode 3: the volume's burst)
-    for (const h of puff ? r.through : []) {
-      const t0 = tau - (h.t - r.t0);
-      if (t0 < 0 || t0 > 0.9) continue;
-      const y0 = this.heightAt(h.x, h.z) + r.y, fy = this.heightAt(h.x, h.z);
-      for (let j = 0; j < 8 + 2 * n; j++) {
-        const sd = r.seed * 0.37 + h.who * 11 + j * 9.3, t = t0 - hash(sd) * 0.05, life2 = 0.6 + 0.3 * hash(sd + 1);
-        if (t < 0 || t > life2) continue;
-        const q = t / life2, th = (hash(sd + 2) - 0.5) * 1.4, e = 1 - Math.exp(-t / 0.15);
-        const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), 0, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
-        const p: V3 = [h.x + vd[0] * 1.3 * e, y0 + (fy + 0.35 - y0) * e, h.z + vd[2] * 1.3 * e];
-        const half = R * (0.8 + 1.2 * e);
-        this.B.seg(add(p, dir, half * 0.4), add(p, dir, -half * 0.4), half, 1 - smooth(0.5, 1, q), sd, P.sheet, q, 0.3 + 0.4 * e);
-      }
     }
     if (imp < 0 || !puff) return;
     // the puff: puffs thrown on down the line, slowing, sinking to the floor and spreading over the disc
@@ -677,21 +643,6 @@ export class FrostBoulder implements MissileLook {
       const size = R * (0.2 + 0.32 * hash(sd + 6)) * (1 - smooth(0.45, 1, imp / life));
       if (size < 0.01) continue;
       this.place(this.chunks, this.nc++, p, size, imp * 9 * (hash(sd + 7) - 0.3), dir, [1, 1, 1], sd);
-    }
-  }
-
-  /** A charged ball going through a body: a few chunks knocked off on past it. */
-  private passChunks(b: Ball, h: MissileRec['through'][number]): void {
-    const { r, R, dir, side } = b, t0 = b.tau - (h.t - r.t0);
-    if (t0 < 0 || t0 > 0.6) return;
-    const y0 = this.heightAt(h.x, h.z) + r.y, floor = this.heightAt(h.x, h.z);
-    for (let j = 0; j < 4 + b.n; j++) {
-      const sd = r.seed * 0.37 + h.who * 11 + j * 9.3, life = 0.35 + 0.2 * hash(sd + 1);
-      if (t0 > life) continue;
-      const th = (hash(sd + 2) - 0.5) * 1.8, spd = 3 + 4 * hash(sd + 3), vy = 1 + 2 * hash(sd + 4);
-      const t = t0, y = Math.max(floor + 0.02, y0 + vy * t - 0.5 * G * t * t);
-      const p: V3 = [h.x + (dir[0] * Math.cos(th) + side[0] * Math.sin(th)) * spd * t, y, h.z + (dir[2] * Math.cos(th) + side[2] * Math.sin(th)) * spd * t];
-      this.place(this.chunks, this.nc++, p, R * (0.1 + 0.12 * hash(sd + 5)) * (1 - smooth(0.4, 1, t0 / life)), t * 8, dir, [1, 1, 1], sd);
     }
   }
 

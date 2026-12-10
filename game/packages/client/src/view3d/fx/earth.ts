@@ -34,7 +34,7 @@ import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import type { SpellLights } from './lights';
 import { type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
-import { inFlight, plainRock, rockKey, specKey } from './from-sim';
+import { ICE_VOLLEY, inFlight, plainRock, rockKey, specKey } from './from-sim';
 
 /** A rock's flight height over the floor at its middle (u): the staff's (standins.ts MISSILE_H). */
 export const ROCK_H = 1.25;
@@ -135,6 +135,16 @@ export class EarthFx {
       if (best.key) continue;   // a carried look draws its own impact
       const sp = Math.hypot(best.vx, best.vz) || 1;
       this.impacts.add({ t, x: e.x, z: e.y, y: this.flightY(e.x, e.y, best.r), ux: best.vx / sp, uz: best.vz / sp, n: best.n, r: best.r, seed: best.seed, key: `${tick}:${best.slot}` });
+    }
+    // only the Ice volley's full-charge shards go through what they hit (effects.ts: pierce; no rock does): a 'hit' on a body where a live shard is passing
+    for (const e of w.events) {
+      if (e.kind !== 'hit' || e.dot || !(e.amount ?? 0)) continue;
+      for (const r of this.recs) {
+        if (r.end !== Infinity || e.who === r.owner || r.key !== ICE_VOLLEY) continue;
+        const x = r.x0 + r.vx * (t - r.t0), z = r.z0 + r.vz * (t - r.t0);
+        if (Math.hypot(x - e.x, z - e.y) > 1.3) continue;
+        if (!r.through.some((h) => h.who === e.who)) r.through.push({ t, x, z, who: e.who });
+      }
     }
     for (let j = 0; j < MAX_MISSILES; j++) {
       const r = this.bySlot.get(j);

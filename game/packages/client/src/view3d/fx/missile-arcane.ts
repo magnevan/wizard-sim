@@ -24,8 +24,7 @@
  *    burst of discrete magic, never gas: a white flash, a hard pressure shell, strands thrown out mostly downrange,
  *    sparks, a magic circle on the floor, a broken wall thrown out to the outer ring leaving afterimage rings, and a
  *    faint residue of rising threads (`release`).
- * Modes 0-2: sparks and the floor's sheen on the blast. Every mode: a burst where a charged orb goes through a body.
- *
+ * Modes 0-2: sparks and the floor's sheen on the blast. *
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';
@@ -81,8 +80,6 @@ uniform float uClock, uR, uTail, uImp, uChg, uFloorL, uFlown, uSalt, uR1, uR2, u
 uniform float uHeadOn;
 // the head's half-lengths against its radius: in front, behind, across
 uniform vec3 uHS;
-// bursts where a charged orb went through a body: (u along the frame, z across, s since, 1 if set)
-uniform vec4 uT0, uT1;
 in vec3 vWorld;
 out vec4 fxColor;
 float gOut = 0.0, gBlast = 0.0;
@@ -90,14 +87,6 @@ float gOut = 0.0, gBlast = 0.0;
 vec3 blastC(float i) { float e = 1.0 - exp(-i / 0.08); return vec3(0.55 * uR2 * uWash * e, mix(0.0, uFloorL + 0.75 * uR2 * 0.6, smoothstep(0.0, 0.2, i)) + 0.4 * i, 0.0); }
 // (it never stops: still drifting out as it thins, so no edge settles into a disc)
 float blastR(float i) { return mix(max(uR, uR1), uR2 * 1.02, 1.0 - exp(-i / 0.05)) + 0.6 * uR2 * i; }
-float burst(vec3 l, vec4 T) {
-  if (T.w < 0.5 || T.z > 0.3) return -3.0;
-  float s = T.z;
-  vec3 c = vec3(T.x + 0.7 * (1.0 - exp(-s / 0.08)), 0.1 * s, T.y);
-  float Rb = uR * (0.6 + 1.3 * (1.0 - exp(-s / 0.06)));
-  float q = length((l - c) / vec3(Rb * 1.3, Rb * 0.8, Rb));
-  return (1.0 - abs(q - 0.8) / 0.18) * 0.8 - 3.0 * smoothstep(0.06, 0.25, s);
-}
 // density at l (the orb's frame: x along its flight from the head, y up, z across) and its heat (0 white .. 1 violet)
 vec2 plasma(vec3 l) {
   gOut = 0.0; gBlast = 0.0;
@@ -120,7 +109,7 @@ vec2 plasma(vec3 l) {
     float rt = R * uHS.z * (0.95 * pow(1.0 - s, 1.1) + 0.03);
     // (it grows out of the head's back, so no step shows where the two meet)
     float tail = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / rt) * 0.9 - 1.5 * (1.0 - smoothstep(0.0, R * 0.9, -l.x)) - 1.2 * smoothstep(0.6, 1.0, s) - 3.0 * step(uTail, -l.x) - 3.0 * step(uFlown, -l.x) - 3.0 * smoothstep(0.0, 0.2, i);
-    base = max(max(head, tail), max(burst(l, uT0), burst(l, uT1)));
+    base = max(head, tail);
     // the tendrils' noise is fixed in the world (the tail hangs where the orb passed), streaked along the line
     np = vec3((l.x + uFlown) * 0.7, l.y * 2.2 / max(uR, 0.3), l.z * 2.2 / max(uR, 0.3)) + vec3(0.0, 0.0, -uClock * 1.2) + uSalt;
     tear = mix(1.8, 3.2, s);
@@ -232,7 +221,7 @@ class PlasmaVol {
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorL: { value: -1.25 },
     uFlown: { value: 0 }, uSalt: { value: 0 }, uR1: { value: 0.5 }, uR2: { value: 1 }, uR3: { value: 0 }, uWash: { value: 1 }, uHeadOn: { value: 1 },
     uHS: { value: new THREE.Vector3(1, 1, 1) },
-    uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() }, uSeed: { value: 0 },
+    uSeed: { value: 0 },
   };
   constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.arcane.plasma'); }
   dispose(): void { disposeMesh(this.mesh); }
@@ -462,7 +451,6 @@ export class ArcaneBoulder implements MissileLook {
       if (mode !== 0) this.orb(b, td);
       if (mode === 1) this.ribbons(b);
       else if (mode === 2) this.comet(b);
-      for (const h of r.through) this.pierce(b, h);
       if (imp >= 0) {
         this.blastCommon(b, mode);
         if (mode === 1) this.blades(b);
@@ -522,14 +510,6 @@ export class ArcaneBoulder implements MissileLook {
     u.uSalt.value = (r.seed % 97) * 0.37; u.uSeed.value = r.seed % 997;
     u.uFloorL.value = b.floor + 0.02 - head[1];
     let lox = -(Math.min(b.tail * 1.2, b.fl * b.sp) + R * 1.3);
-    const T = [u.uT0.value, u.uT1.value];
-    for (let i = 0; i < 2; i++) {
-      const h = r.through[i];
-      if (!h) { T[i].set(0, 0, 0, 0); continue; }
-      const dx = h.x - head[0], dz = h.z - head[2], ua = dx * dir[0] + dz * dir[2], za = dx * side[0] + dz * side[2];
-      T[i].set(ua, za, td - h.t, 1);
-      lox = Math.min(lox, ua - R * 4);
-    }
     const hit = imp >= 0, Ro = Math.max(r2, r3);
     if (hit) lox = Math.min(lox, -Ro * 0.75, -r2 * 1.1, -r1 * 1.3);
     const zw = hit ? Math.max(R * 3, Ro * 1.06, r2 * 1.1) : R * 2.2;
@@ -543,7 +523,6 @@ export class ArcaneBoulder implements MissileLook {
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uHS.value.set(1, 1, 1); u.uR3.value = 0; u.uHeadOn.value = 1;
-    u.uT0.value.set(0, 0, 0, 0); u.uT1.value.set(0, 0, 0, 0);
     const fy = this.heightAt(p[0], p[2]);
     u.uFloorL.value = fy + 0.02 - p[1];
     u.uLo.value.set(-R * 1.5, Math.max(fy - p[1], -R * 1.5), -R * 1.5); u.uHi.value.set(R * 1.5, R * 1.6, R * 1.5);
@@ -859,21 +838,6 @@ export class ArcaneBoulder implements MissileLook {
         }
       }
     });
-  }
-
-  /** A charged orb going through a body: a pop of magic carried on past it, sparks thrown on. */
-  private pierce(b: Ball, h: MissileRec['through'][number]): void {
-    const { r, n, R, dir } = b, t0 = b.tau - (h.t - r.t0);
-    if (t0 < 0 || t0 > 0.45) return;
-    const fy = this.heightAt(h.x, h.z), p: V3 = [h.x + dir[0] * 0.5 * (1 - Math.exp(-t0 / 0.08)), fy + r.y, h.z + dir[2] * 0.5 * (1 - Math.exp(-t0 / 0.08))];
-    this.B.seg(L_GLOW, p, p, R * (1.5 + 4 * t0), Math.exp(-t0 / 0.1), r.seed + h.who, P.glow, 0, 0.1 + t0, 0.4);
-    for (let j = 0; j < 8 + 2 * n; j++) {
-      const sd = r.seed * 0.37 + h.who * 11 + j * 9.3, T = 0.25 + 0.15 * hash(sd + 1);
-      if (t0 > T) continue;
-      const q = t0 / T, th = (hash(sd + 2) - 0.5) * 1.8, ud = this.ud(b, th), D = 1.2 + 1.6 * hash(sd + 3), up = 0.3 + 0.9 * hash(sd + 4);
-      const pos = (t: number): V3 => { const d = thrown(t, D, 7, T); return [h.x + ud[0] * d, Math.max(fy + 0.03, fy + r.y + up * d / D - 1.4 * t * t), h.z + ud[2] * d]; };
-      this.B.seg(L_SPARK, pos(Math.max(0, t0 - 0.025)), pos(t0), 0.03, 1 - q * q, sd, P.spark, 0, 0.05 + 0.5 * q, 0);
-    }
   }
 
   /** Every mode's charge: streaks drawn in spiralling to the orb, and runes orbiting it, tightening as it fills. */

@@ -274,9 +274,6 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   return { move: 'walk', t: 0, face, flash, ...turnSteps };
 }
 
-/** The pose the game shows for a wizard in rig state `s`. */
-export const wizardLivePose = (s: RigState): LivePose => livePose('wizard', s, 0);
-
 /** A multiply tint for a model's statuses (the code rigs paint them on the body): on a Pixi sprite, or into the 3D materials. */
 export function statusTint(s: RigState): number {
   if (s.frozen > 0) return 0x8fd0ff;

@@ -57,7 +57,6 @@ ${MARCH}
 // uImp: s since it ended (-1 in flight); uChg: the charge 0..1 (-1 not charging); uR1, uR2, uR3: the splash's rings
 uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uSalt, uFlown, uR1, uR2, uR3;
 uniform vec3 uHS;
-uniform vec4 uT0, uT1;
 in vec3 vWorld;
 out vec4 fxColor;
 // steam's colour by heat: 0 white-hot, 0.25 peach, 0.5 and on the cream of lit steam (the light probe greys it)
@@ -67,13 +66,6 @@ vec3 hotCol(float h) {
 }
 // where the head's mass is at impact time i (frame units): pushed on a little, then lifting as the steam rises
 vec3 headC(float i) { return vec3(0.45 * max(uR1, 0.3 * uR2) * (1.0 - exp(-i / 0.07)), 0.3 * i * i, 0.0); }
-float burst(vec3 l, vec4 T, float R) {
-  if (T.w < 0.5 || T.z > 0.9) return -3.0;
-  float s = T.z;
-  vec3 c = vec3(T.x + 0.8 * (1.0 - exp(-s / 0.1)), 0.15 + 0.4 * s, T.y);
-  float Rb = R * (0.8 + 2.4 * min(s, 0.35));
-  return (1.0 - length((l - c) / vec3(Rb * 1.7, Rb, Rb * 1.2))) * 1.2 - 2.6 * smoothstep(0.3, 0.85, s);
-}
 // the blast over the reduced ring (radius uR2, centred 0.3 of it on): laid behind a front that runs on from the end to
 // the far edge, its leading edge a taller crest; then billowing up, rising and thinning
 float gF = 0.0, gRr = 9.0, gLift = 0.0;
@@ -162,7 +154,7 @@ vec2 gas(vec3 l, vec3 w) {
     s = clamp(-l.x / max(uTail, 0.05), 0.0, 1.0);
     float rt = R * (1.0 * pow(1.0 - s, 1.1) + 0.05 + 0.25 * s * (1.0 - s));
     float tail = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / rt) - 1.3 * smoothstep(0.6, 1.0, s) - 3.0 * step(uTail, -l.x) - 3.0 * smoothstep(uFlown - 0.8 * R, uFlown + 0.1, -l.x) - 3.0 * smoothstep(0.0, 0.35, imp);
-    base = max(max(head, tail), max(burst(l, uT0, R), burst(l, uT1, R)));
+    base = max(head, tail);
     float bl = blastB(l, w.y - uFloorY), ou = outerB(l, w.y - uFloorY);
     float sb = max(bl, ou) + 0.12 * exp(-abs(bl - ou) * 8.0);
     if (sb > base) { base = sb; gBlast = 1.0; }
@@ -274,7 +266,6 @@ class SteamVol {
     ...volFrame(),
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorY: { value: 0 }, uSalt: { value: 0 }, uFlown: { value: 0 },
     uR1: { value: 0.5 }, uR2: { value: 0 }, uR3: { value: 0 }, uHS: { value: new THREE.Vector3(1, 1, 1) },
-    uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() },
   };
   constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.steam.gas'); }
   dispose(): void { disposeMesh(this.mesh); }
@@ -510,14 +501,6 @@ export class SteamBoulder implements MissileLook {
     u.uSalt.value = (r.seed % 97) * 0.37;
     u.uFloorY.value = b.fy + 0.02;
     let lox = -(Math.min(b.tail * 1.2, b.fl * b.sp) + R * 1.4);
-    const T = [u.uT0.value, u.uT1.value];
-    for (let i = 0; i < 2; i++) {
-      const h = r.through[i];
-      if (!h) { T[i].set(0, 0, 0, 0); continue; }
-      const dx = h.x - head[0], dz = h.z - head[2], ua = dx * dir[0] + dz * dir[2], za = dx * side[0] + dz * side[2];
-      T[i].set(ua, za, td - h.t, 1);
-      lox = Math.min(lox, ua - R * 2);
-    }
     const hit = imp >= 0, Ro = Math.max(r2, r3);
     if (hit) lox = Math.min(lox, -0.75 * Ro - R, -1.2 * r1 - R);
     const zw = hit ? Math.max(R * 3.6, Ro * 1.06, r1 * 1.3) : R * 2.2;
@@ -532,7 +515,6 @@ export class SteamBoulder implements MissileLook {
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uR2.value = 0; u.uR3.value = 0; u.uHS.value.set(1, 1, 1); u.uFlown.value = 0;
-    u.uT0.value.set(0, 0, 0, 0); u.uT1.value.set(0, 0, 0, 0);
     const fy = this.heightAt(p[0], p[2]);
     u.uFloorY.value = fy + 0.02;
     u.uLo.value.set(-R * 1.4, Math.max(fy - p[1], -R * 1.4), -R * 1.4); u.uHi.value.set(R * 1.4, R * 1.6, R * 1.4);
@@ -582,7 +564,6 @@ export class SteamBoulder implements MissileLook {
       this.B.seg(L_PUFF, add(p, dir, R * 0.3), add(p, dir, -len), half, fade, sd, P.puff, (a * 1.5 + hash(sd + 3)) % 1, 0.3 + 0.6 * q, 0);
     }
     if (imp >= 0) this.puffBlast(b);
-    for (const h of r.through) this.passPuffs(b, h);
   }
 
   /**
@@ -611,21 +592,6 @@ export class SteamBoulder implements MissileLook {
     if (imp < 0.25) {
       const g = add(head, dir, 0.3 * r1 * (1 - Math.exp(-imp / 0.08)));
       this.B.seg(L_CORE, g, g, Math.max(R * 1.6, r1 * 1.4) * (1 + 1.5 * imp), 0.8 * Math.exp(-imp / 0.07), r.seed, P.glow, 0, 0.05, 0.35);
-    }
-  }
-
-  /** A charged ball going through a body: puffs torn forward round it. */
-  private passPuffs(b: Ball, h: MissileRec['through'][number]): void {
-    const { r, n, R, dir, side } = b, t0 = b.tau - (h.t - r.t0);
-    if (t0 < 0 || t0 > 0.8) return;
-    const p0: V3 = [h.x, this.heightAt(h.x, h.z) + r.y, h.z];
-    for (let j = 0; j < 6 + 2 * n; j++) {
-      const sd = r.seed * 0.37 + h.who * 11 + j * 9.3, t = t0 - hash(sd) * 0.04, life = 0.5 + 0.3 * hash(sd + 1);
-      if (t < 0 || t > life) continue;
-      const q = t / life, th = (hash(sd + 2) - 0.5) * 1.8;
-      const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), (hash(sd + 3) - 0.2) * 0.6, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
-      const p = add(add(p0, vd, 1.2 * (1 - Math.exp(-t / 0.1))), [0, 1, 0], 0.3 * t);
-      this.B.seg(L_PUFF, add(p, vd, R * 0.2), add(p, vd, -R * 1.2), R * (0.6 + 0.5 * q), 1 - smooth(0.5, 1, q), sd, P.puff, q, 0.2 + 0.6 * q, 0);
     }
   }
 

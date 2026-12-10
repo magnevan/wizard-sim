@@ -38,12 +38,6 @@ import { opt } from '../../dev-options';
 import type { SpellLights } from './lights';
 
 
-/** The spike's two looks: FireSpray ignores it. hack: #43 the hosts still pass it. */
-export type FxLook = 'a' | 'b';
-
-/** The spike's painted sheets: the fire draws from fire-sheets.ts and ignores these. hack: #43 the hosts still pass them. */
-export interface FireSheets { wisps: THREE.Texture | null; tongues: THREE.Texture | null }
-
 /** How the spray sits on the caster: forward offset of the staff's tip from the middle, its height, the far end's height (u). */
 export const NOZZLE = { forward: 0.55, height: 1.3, endHeight: 0.6 };
 
@@ -714,12 +708,10 @@ export class FireSpray {
   private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 }, uWater: { value: 0 }, uSteam: { value: 0 } };
 
   /**
-   * `look` and `sheets` are the spike's and are ignored (see FxLook, FireSheets). `element`: Fire's spray, or Cold's
-   * (the Frost spray: the same stream, drop, motions and fan in frost: mist, a cold jet, ice glints and
-   * snowflakes, no smoke).
+   * `element`: Fire's spray, or Cold's (the Frost spray: the same stream, drop, motions and fan in frost: mist, a cold
+   * jet, ice glints and snowflakes, no smoke).
    */
-  constructor(readonly look: FxLook, sheets: FireSheets | null, seed: number, readonly element: 'fire' | 'cold' | 'water' | 'steam' = 'fire') {
-    void sheets;
+  constructor(seed: number, readonly element: 'fire' | 'cold' | 'water' | 'steam' = 'fire') {
     const cold = element === 'cold', water = element === 'water', steam = element === 'steam', notFire = cold || water || steam;
     /** The parts' names (?fxoff=, the Studio's layers), under the group's own name in Spells3D. */
     const P = element === 'fire' ? 'spray' : `spray.${element}`;

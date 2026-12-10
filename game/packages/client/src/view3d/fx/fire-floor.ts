@@ -380,9 +380,7 @@ export class FireFloor {
   /** The sim time of the last frame (-Infinity before the first). */
   private lastT = -Infinity;
 
-  /** `look` and `sheets` are the spike's and are ignored (fire.ts FxLook, FireSheets). hack: #43 the hosts still pass them. */
-  constructor(readonly look: string, sheets: unknown, private grid: SurfGrid, seed: number) {
-    void sheets;
+  constructor(private grid: SurfGrid, seed: number) {
     this.U = {
       uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize },
     };

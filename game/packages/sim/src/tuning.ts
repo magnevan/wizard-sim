@@ -29,6 +29,7 @@ export interface Tunable {
 export const TUNING_HELP: Readonly<Record<string, string>> = {
   'nav.windowW': "Enemy nav: how wide (u) each wizard's path window is; enemies outside it walk straight at the wizard. Applies at the next room load.",
   'nav.windowH': "Enemy nav: how deep (u) each wizard's path window is. Applies at the next room load.",
+  'nav.windowSnap': "Enemy nav: the steps (u) a path window's corner moves in as its wizard walks (at most a quarter of its side). Applies at the next room load.",
   'structures.turretShotCost': 'A turret shot costs this share of its runes (0.5 = half). Shots fire uncharged, like your tap cast.',
   'structures.turretShare': 'All your turrets together spend at most this share of your total regen R from their main element; shots slow down to fit (and slow further with more turrets).',
   'body.castWalk': 'How fast you walk while holding a channel or charge, as a fraction of walk speed (1 = no slow-down, 0 = rooted). Hold LMB and RMB together to walk and cast.',

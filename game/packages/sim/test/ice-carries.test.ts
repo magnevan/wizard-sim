@@ -4,8 +4,9 @@ import { KIND, createWorld } from '../src';
 import { compile } from '../src/compile';
 import { fireSpell } from '../src/effects';
 
-// An Ice ring or burst carrying an element hits like the Shard stream's shards (design/2026-12-05-ice-area-carries):
-// a goblin just outside the ring, next to one inside it, is caught by Arcane's burst or Lightning's chain.
+// An Ice ring or burst spreads nothing past what it hits (design/2026-12-10-ice-rings-no-spread): a goblin just
+// outside the ring, next to one inside it, is untouched whatever the ring carries. Cold and Water still mark the
+// struck bodies for the view's shard landings.
 function cast(q: Element[], cast: 'area' | 'conjure'): { inside: number; outside: number; pops: number } {
   const w = createWorld(1, 1, { dummies: false });
   const b = w.bodies;
@@ -25,13 +26,13 @@ describe('Ice rings and bursts carrying an element', () => {
     expect(r.outside).toBe(0);
     expect(r.pops).toBe(0);
   });
-  it('with Arcane, each body struck bursts and catches its neighbour', () => {
-    const r = cast(['ice', 'arcane'], 'area');
-    expect(r.outside).toBeGreaterThan(0);
-    expect(r.pops).toBe(1);
-  });
-  it('with Lightning, each body struck chains on to the nearest other', () => {
-    expect(cast(['ice', 'lightning'], 'area').outside).toBeGreaterThan(0);
+  it('with Arcane or Lightning, no burst or chain reaches the neighbour', () => {
+    for (const el of ['arcane', 'lightning'] as const) {
+      const r = cast(['ice', el], 'area');
+      expect(r.inside).toBeGreaterThan(0);
+      expect(r.outside).toBe(0);
+      expect(r.pops).toBe(0);
+    }
   });
   it('with Cold or Water, nothing past the hit, but the view still hears of it', () => {
     for (const el of ['cold', 'water'] as const) {
@@ -40,9 +41,10 @@ describe('Ice rings and bursts carrying an element', () => {
       expect(r.pops).toBe(1);
     }
   });
-  it('the Ice burst carrying Arcane bursts round what it strikes too', () => {
+  it('the Ice burst carrying Arcane does not burst round what it strikes', () => {
     const r = cast(['ice', 'ice', 'arcane'], 'conjure');
     expect(r.inside).toBeGreaterThan(0);
-    expect(r.pops).toBeGreaterThan(0);
+    expect(r.outside).toBe(0);
+    expect(r.pops).toBe(0);
   });
 });

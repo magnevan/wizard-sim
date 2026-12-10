@@ -67,19 +67,17 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
   }
 }
 
-/** An Ice-led ring or burst carrying an extra hits each body as a shard of the Shard stream would: Arcane bursts round
- * it, Lightning chains on to the nearest other body (tickMissiles); Cold and Water add nothing past the hit itself.
- * why: design/2026-12-05-ice-area-carries */
+/** An Ice-led ring or burst carrying Cold or Water marks each body it strikes for the view, which draws that extra's
+ * shard landing there; nothing spreads past the hit. A ring or burst carries no Chain or Burst, Ice's included.
+ * why: design/2026-12-10-ice-rings-no-spread */
 const carriesOnHit = (spec: SpellSpec): boolean => spec.form === EL.ice && !spec.heal && spec.mod !== null;
 
-function carryOnHit(w: World, p: Payload, src: number, struck: readonly number[], scale: number): void {
+function carryOnHit(w: World, p: Payload, src: number, struck: readonly number[]): void {
   const b = w.bodies;
   for (const i of struck) {
-    // for the view, which draws the extra's own landing there as a shard's: src the body struck, x2/y2 the heading from the caster
+    // src the body struck, x2/y2 the heading from the caster
     const dx = b.x[i] - b.x[src], dy = b.y[i] - b.y[src], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'move', who: src, src: i, x: b.x[i], y: b.y[i], x2: d > 1e-6 ? dx / d : 1, y2: d > 1e-6 ? dy / d : 0, text: 'pop', look: p.look });
-    if (p.mod === 'burst') disc(w, p, src, b.x[i], b.y[i], SHAPES.burstRadius, 0.4 * scale, i);
-    else if (p.mod === 'chain') { const n2 = nearest(w, b.x[i], b.y[i], SHAPES.arcJump, [i, src], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * scale); }
   }
 }
 
@@ -124,7 +122,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       hit(w, i, p, ho);
       struck.push(i);
     }
-    if (carriesOnHit(spec)) carryOnHit(w, p, src, struck, power * SHAPES.imbuePower);
+    if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
   }
   let mask = 0;
   for (let e = 1; e <= N_EL; e++) if (spec.counts[e - 1]) mask |= 1 << e;
@@ -199,7 +197,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const axis = spec.heal || spec.scald || spec.freeze ? 1 : spec.form === EL.cold ? SHAPES.ringChill / blast : spec.form === EL.water ? SHAPES.ringPush : 1;
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * (spec.heal ? SHAPES.healRingPower : 1);
       disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed ? y : undefined, axis, struck); // the Healing ring heals you too; a fixture's covers only the side it faces
-      if (struck) carryOnHit(w, p, src, struck, scale);
+      if (struck) carryOnHit(w, p, src, struck);
       burstEvent(w, src, x, y, r, spec.look);
       break;
     }

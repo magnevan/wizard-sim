@@ -393,8 +393,8 @@ const module = { exports: {} };
       else if (form !== 'shield' && form !== 'sigil') o.shape = leadShape(restQ, queue.includes('fire') && queue.includes('water'));
       else if (form === 'sigil' && o.sub && o.sub !== 'life') o.shape = leadShape(restQ.filter((e) => e !== o.sub), queue.includes('fire') && queue.includes('water'));
       // A ring or burst already hits everything round it, so a carried Chain or Burst would scale with the square of
-      // the crowd: it has none. Ice's keeps them, its shards' way (design/2026-12-10-no-chain-burst-on-rings).
-      o.noShape = (cast === 'area' || cast === 'conjure') && form !== 'ice' && form !== 'sigil' && (o.shape === 'lightning' || o.shape === 'arcane');
+      // the crowd: it has none, Ice's included (design/2026-12-10-no-chain-burst-on-rings, design/2026-12-10-ice-rings-no-spread).
+      o.noShape = (cast === 'area' || cast === 'conjure') && form !== 'sigil' && (o.shape === 'lightning' || o.shape === 'arcane');
       let [title, text] = CELLS[form][cast](p, o);
       if (form !== 'shield' && form !== 'sigil' && form !== 'life') title = plainTitle(form, cast, queue);
       const fm = SPRAY.includes(form) ? mixesOf(queue)[0] : null;

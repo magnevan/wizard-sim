@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opening paper map</title>
+<meta name="claude:search" content="Three rough layouts of a game's opening segment drawn to scale as survey-style maps: an academy courtyard on a headland, its stops, and the roads between them. Each layout has a table of walk lengths in screens and seconds and a short list of what it gives and what it costs. A level-design district plan, or world layout comparison, for choosing one and marking it up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* layout: a survey sheet. One column; each layout is a full-width map with its notes and walk table under it. */
+:root {
+  --paper: #eef1ee; --sheet: #f8faf8; --ink: #17262b; --muted: #55676c; --rule: #c9d2cf;
+  --sea: #cfe0e6; --land: #e3e8d9; --high: #d0d8c0; --route: #b23a1e; --water: #3f86a6; --accent: #0d5f63;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "IBM Plex Sans", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #10181b; --sheet: #172226; --ink: #e4ece9; --muted: #9db0b0; --rule: #2f4045;
+  --sea: #1d3640; --land: #2a3a33; --high: #364a3c; --route: #f08a5d; --water: #6fb6d4; --accent: #6fd0c8; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --paper: #10181b; --sheet: #172226; --ink: #e4ece9; --muted: #9db0b0; --rule: #2f4045;
+  --sea: #1d3640; --land: #2a3a33; --high: #364a3c; --route: #f08a5d; --water: #6fb6d4; --accent: #6fd0c8; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--body); }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.1; }
+h1 { font-size: 44px; font-weight: 700; letter-spacing: .01em; }
+h2 { font-size: 32px; font-weight: 700; }
+h3 { font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+p { margin: 0; max-width: 68ch; }
+.lede { font-size: 18px; }
+.intro { display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font: 600 15px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.tag { color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 16px; }
+section header { display: flex; flex-direction: column; gap: 4px; }
+.map { background: var(--sheet); border: 1px solid var(--rule); overflow-x: auto; }
+.map svg { display: block; width: 100%; min-width: 860px; height: auto; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.cols > div { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pc > div { display: flex; flex-direction: column; gap: 6px; }
+ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font: 600 13px/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.n, th.n { text-align: right; }
+td.k { font: 700 16px/1 var(--display); color: var(--route); }
+tr.tot td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--ink); }
+.key { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 8px; }
+.key svg { width: 34px; height: 14px; flex: none; }
+.sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--rule); background: var(--sheet); }
+.sum div { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--rule); }
+.sum div:first-child { border-left: 0; }
+.sum b { font: 700 30px/1 var(--display); }
+.sum small { color: var(--muted); font-size: 14px; }
+.finds { display: flex; flex-direction: column; gap: 12px; }
+.finds ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 72ch; }
+.pick { border-left: 4px solid var(--accent); padding: 4px 0 4px 16px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 760px) { .cols, .pc, .sum { grid-template-columns: 1fr; } .sum div { border-left: 0; border-top: 1px solid var(--rule); } .sum div:first-child { border-top: 0; } h1 { font-size: 34px; } }
+/* the map's marks */
+svg text { font-family: var(--display); fill: var(--ink); }
+.sea { fill: var(--sea); } .land { fill: var(--land); } .plateau { fill: var(--high); }
+.stream { fill: none; stroke: var(--water); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .stream.thin { stroke-width: 2.5; stroke-dasharray: 2 5; }
+.built { fill: var(--sheet); fill-opacity: .55; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.grey { stroke: var(--ink); stroke-width: 1.6; } .hatch { stroke: var(--ink); stroke-width: 1; opacity: .28; }
+.open { fill: var(--sheet); fill-opacity: .35; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.walk { fill: none; stroke: var(--route); stroke-linecap: round; stroke-linejoin: round; }
+.walk.new { stroke-width: 3.4; } .walk.old { stroke-width: 2; stroke-dasharray: 3 6; opacity: .8; }
+.landmark { fill: none; stroke: var(--accent); stroke-width: 2.5; } .landmark.dot { fill: var(--accent); }
+.num { fill: var(--ink); } .numt { fill: var(--sheet); font-size: 14px; font-weight: 700; text-anchor: middle; }
+.place { font-size: 16px; font-weight: 700; text-anchor: middle; } .sub { font-size: 12px; font-weight: 500; text-anchor: middle; fill: var(--muted); }
+.wl { fill: var(--route); } .wlt { fill: var(--sheet); font-size: 13px; font-weight: 700; text-anchor: middle; }
+.note { font-size: 12px; font-weight: 500; fill: var(--muted); } .note.end { text-anchor: end; } .note.mid { text-anchor: middle; }
+.seat { font-size: 15px; font-weight: 500; fill: var(--water); letter-spacing: .2em; text-transform: uppercase; }
+.sight { stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 2 4; }
+.scale { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+</style>
+</head>
+<body>
+<main>
+<div class="intro">
+  <p class="eyebrow">Wizard Sim · the opening · 2026-12-10</p>
+  <h1>Opening paper map</h1>
+  <p class="lede">Three rough layouts of the whole opening, drawn to scale. Pick one, or parts of several, and say what's wrong with it.</p>
+  <p>The courtyard and the infirmary are drawn at the size they're built. The yard and the battery are at their grey-box size. Every other stop is a guess at a place and a size. The first half of the route is the same in all three, because it's fixed by what exists. The layouts differ in where the harbor goes and how you get home.</p>
+  <div class="key">
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="built"/></svg>built in 3D</span>
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="grey" fill="none"/><path d="M6 13 L16 1 M14 13 L24 1 M22 13 L32 1" class="hatch"/></svg>grey-box, sim only</span>
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="open"/></svg>not built</span>
+    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk new"/></svg>a walk on new ground</span>
+    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk old"/></svg>ground you've walked before</span>
+    <span><svg viewBox="0 0 34 14"><circle cx="17" cy="7" r="6" class="num"/></svg>a stop, in play order</span>
+  </div>
+</div>
+
+<div class="sum">
+  <div><small>A · today's plan to scale</small><b>{{MIN_A}} min</b><small>of walking · {{OLD_A}}% on ground walked before</small></div>
+  <div><small>B · the harbor under the bridge</small><b>{{MIN_B}} min</b><small>of walking · {{OLD_B}}% on ground walked before</small></div>
+  <div><small>C · four quarters</small><b>{{MIN_C}} min</b><small>of walking · {{OLD_C}}% on ground walked before</small></div>
+</div>
+
+{{SECTIONS}}
+
+<div class="finds">
+  <h2>What all three show</h2>
+  <ol>
+    <li><b>The walking is about twice what was planned.</b> The district sheet gave 5.5 minutes for all seven walks. It measured between dots; the built places are six to seven screens across, and crossing them is part of every walk.</li>
+    <li><b>The walk back from the battery is the problem in every layout.</b> Walk C is {{C_LEN}} u or more, about {{C_MIN}} minutes, and {{C_OLD}}% of it is road you came down a few minutes earlier, back through the infirmary and the main gate. It needs one of three things: a short way home from the battery, something that has changed on the road, or the ward line moved to the battery's side.</li>
+    <li><b>The road from the main gate to the infirmary drops 8.5 m.</b> The layouts give it 145 to 210 u, which is a gentle slope with room for one view on the way down.</li>
+    <li><b>Where the yard's gate sits is open.</b> The courtyard has sea to its west below the plaza, so the yard has to stand north-west of it on the plateau.</li>
+  </ol>
+  <div class="pick">
+    <h3>My pick</h3>
+    <p>B. The harbor seen from the bridge gives the first walk a view of where the hour is going, and the short late walks let the last three stops build toward the finale without a long quiet stretch. I'd take one thing from C: let the way home from the waterworks pass the yard, so the new weapon gets tried.</p>
+  </div>
+</div>
+</main>
+</body>
+</html>

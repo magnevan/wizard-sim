@@ -138,6 +138,8 @@ export function widthAt(pl: Placed, za: number, zb: number): [number, number] | 
 /** The plaque picture's width over its height. */
 const PLAQUE = 2;
 const HOOD = 0.14, PROUD = 0.11, ROOM = 1.1;
+/** How tall a door's stone threshold is. */
+const THRESHOLD = 0.05;
 /** How much wider the moulding round an opening is when it stands on shafts: its outer order. */
 const SHAFT = 0.12;
 
@@ -193,7 +195,10 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
       const stone: Face[] = [], frame: Face[] = [], inner = inset(shape, f);
       shape.forEach((p, k) => {
         const q = shape[(k + 1) % m], ip = inner[k], iq = inner[(k + 1) % m];
-        stone.push({ pts: [P(p), P(q), P(q, D), P(p, D)], out: inward(p, q) });
+        // a door's foot is a stone threshold: its top stands clear of the floor or ground the door opens onto, which
+        // lies in the same plane as the opening's foot. why: code/2026-12-10-building-flicker
+        if (k === 0 && o.kind === 'door') { const up = (e: P2): P2 => [e[0], e[1] + THRESHOLD]; stone.push({ pts: [P(up(p)), P(up(q)), P(up(q), D), P(up(p), D)], out: inward(p, q) }, { pts: [P(p), P(q), P(up(q)), P(up(p))], out: wallOut }); }
+        else stone.push({ pts: [P(p), P(q), P(q, D), P(p, D)], out: inward(p, q) });
         frame.push({ pts: [P(p, Df), P(q, Df), P(iq, Df), P(ip, Df)], out: wallOut }, { pts: [P(ip, Df), P(iq, Df), P(iq, D), P(ip, D)], out: inward(p, q) });
       });
       const [x0, z0] = shape[0], x1 = shape[1][0], zs = shape[2][1];

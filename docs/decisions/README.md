@@ -65,6 +65,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-10 · [Three flickers on the building in the game: leading drawn wide enough to hold, joints not stepped into when thin, doors on a threshold](code/2026-12-10-building-flicker.md)
 - 2026-12-10 · [The courtyard's frame: thinner kit models, a cached shadow map, shelved source pieces, matte lighting](code/2026-12-10-courtyard-frame-time.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)
 - 2026-12-07 · [A porch on columns is one volume with an option, and an open volume does not block what is behind it](code/2026-12-07-building-columns.md)

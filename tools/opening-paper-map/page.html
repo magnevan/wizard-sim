@@ -88,7 +88,7 @@ svg line, svg polyline, svg polygon, svg rect, svg circle, svg path { vector-eff
 .bldg { fill: var(--stone); stroke: var(--ink); stroke-width: 1.2; } .bldg.burn { stroke: var(--ember); stroke-width: 2.4; }
 .pit { fill: var(--sheet); fill-opacity: .7; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 3; } .bay { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.2; }
 .stair { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.4; }
-.wall { stroke: var(--ink); stroke-width: 4; } .firewall { stroke: var(--ember); stroke-width: 4; stroke-dasharray: 3 2; }
+.wall { fill: none; stroke: var(--ink); stroke-width: 4; } .firewall { stroke: var(--ember); stroke-width: 4; stroke-dasharray: 3 2; }
 .fight { fill: var(--fight); fill-opacity: .14; stroke: var(--fight); stroke-width: 1.2; stroke-dasharray: 2 4; }
 .foe { fill: none; stroke: var(--fight); stroke-width: 2.2; stroke-linejoin: round; }
 .mach { fill: var(--accent); stroke: var(--sheet); stroke-width: 1.2; } .mach.dark { fill: var(--sheet); stroke: var(--accent); stroke-width: 2.4; }
@@ -102,7 +102,8 @@ svg line, svg polyline, svg polygon, svg rect, svg circle, svg path { vector-eff
 .walk { fill: none; stroke: var(--route); stroke-linecap: round; stroke-linejoin: round; }
 .walk.new { stroke-width: 3.6; } .walk.old { stroke-width: 2.2; stroke-dasharray: 3 7; }
 .maybe { fill: none; stroke: var(--ask); stroke-width: 2.4; stroke-dasharray: 5 5; }
-.sight { stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 2 4; } .eye { fill: var(--sheet); stroke: var(--accent); stroke-width: 2.4; }
+.vista { stroke: var(--ask); stroke-width: 1.6; stroke-dasharray: 2 5; } .frame { fill: var(--sheet); fill-opacity: .3; stroke: var(--accent); stroke-width: 2.2; }
+.campus { fill: var(--stone); fill-opacity: .22; } .bfront { fill: var(--stone); fill-opacity: .6; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 4 3; } .eye { fill: var(--sheet); stroke: var(--accent); stroke-width: 2.4; }
 .seam { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; }
 .landmark { fill: none; stroke: var(--accent); stroke-width: 3; }
 .num { fill: var(--ink); stroke: var(--sheet); stroke-width: 1.5; } .numt, .wlt { fill: var(--sheet); font-weight: 700; text-anchor: middle; stroke: none; }
@@ -120,11 +121,12 @@ svg line, svg polyline, svg polygon, svg rect, svg circle, svg path { vector-eff
 <body>
 <main>
 <div class="intro">
-  <p class="eyebrow">Wizard Sim · the opening · 2026-12-10 · second drawing</p>
+  <p class="eyebrow">Wizard Sim · the opening · 2026-12-10 · second drawing, with your first notes</p>
   <h1>Opening paper map</h1>
   <p class="lede">The whole opening on one sheet, to scale. Each stop that isn't built yet is now the size its contents need, with those contents drawn in.</p>
   <p>The first drawing gave every unbuilt stop a small circle. That hid the main fact: the stops still to build are bigger than the two you have. This sheet is {{W}} × {{H}} u, {{SCREENS}} screens wide. The grid squares are 30 u, one screen's width, about seven seconds of walking.</p>
   <p>There is one layout here, not three. A second layout is worth drawing only once this one has been argued with.</p>
+  <p>Three things changed after your first notes. The yard is marked as a practice build that can move. The plateau round the courtyard now holds a campus inside one wall. The long view lines are gone: each lookout shows the one screen the camera gives you there, and the two far views worth keeping are marked as needing a camera move.</p>
 </div>
 
 <div class="sum">
@@ -154,7 +156,9 @@ svg line, svg polyline, svg polygon, svg rect, svg circle, svg path { vector-eff
     <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk new"/></svg>a walk on new ground</span>
     <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk old"/></svg>ground walked before</span>
     <span><svg viewBox="0 0 34 14"><rect x="12" y="2" width="10" height="10" class="seam" transform="rotate(45 17 7)"/></svg>a seam: one map hands over to the next</span>
-    <span><svg viewBox="0 0 34 14"><circle cx="5" cy="7" r="3.5" class="eye"/><line x1="9" y1="7" x2="33" y2="7" class="sight"/></svg>a view</span>
+    <span><svg viewBox="0 0 34 14"><rect x="7" y="1" width="20" height="12" class="frame"/></svg>one screen: all the camera shows from there</span>
+    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="vista"/></svg>a far view: needs the camera to pull out</span>
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="bfront"/></svg>campus building, placeholder</span>
     <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="maybe"/></svg>an open question</span>
   </div>
 </div>
@@ -182,6 +186,8 @@ svg line, svg polyline, svg polygon, svg rect, svg circle, svg path { vector-eff
     <li><b>The waterworks is in two halves.</b> The boiler you relight is at the bottom of the gorge and the fight is at the cistern, 150 u apart, with the aqueduct as the walk between. It can work as a climb with the water running beside you, or the boiler can move up to the cistern.</li>
     <li><b>The cliff road doesn't fit the built courtyard yet.</b> Its design is a switchback climbing from the harbor to the academy. The courtyard's sea landing is at sea level, so there is nothing to climb at that end. Here it's drawn as a ledge under the cliffs, which crosses the infirmary's cove and needs two new gates there.</li>
     <li><b>A direct path from the ward line to the gorge</b> would save one pass through the courtyard, at the cost of not seeing the courtyard change between stops.</li>
+    <li><b>Far views don't work in the game's camera.</b> A screen is 30 u wide and shows about 14 u up and 8 u down. Every view I had drawn was 40 to 190 u long, and the two best ones looked south and down, where the camera sees least. Seeing the harbor early needs the camera to pull out at the lookout, or the harbor to send something up the road to you: smoke, light, sound.</li>
+    <li><b>The campus is only a first shape.</b> It gives the north and west roads two or three screens of academy to pass through before they leave the wall. It also shows the cistern is not beside the academy, as its design says it should be.</li>
     <li><b>The whole district is {{SCREENS}} screens wide.</b> That is a lot of ground for an hour. The honest ways to shrink it are fewer screens inside each stop, or fewer stops in the first build.</li>
   </ol>
   <p class="ask">What I need from you: mark where a stop is still the wrong size, where a part is missing or in the wrong place, and which of the questions above you already have an answer to.</p>

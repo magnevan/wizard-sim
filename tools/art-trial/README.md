@@ -34,10 +34,13 @@ python tools/art-trial/variants.py      # variants on top: banners, shelves, pli
 ```
 node tools/art-trial/gemini.mjs --models                       # which image models this key can use (free)
 node tools/art-trial/gemini.mjs --prompt "..." --out lectern-1 [--ref style.png] [--model id]
+node tools/art-trial/omni.mjs --image in.jpg --prompt "..." --out name [--seconds 4]   # image to video, Gemini Omni (Interactions API)
+node tools/art-trial/veo.mjs --models                          # Veo image to video (this key has no Veo models, 2026-12-09)
 ```
 
 - Images land in `tools/art-trial/out/` (gitignored).
 - Every call is logged to `out/gemini-calls.jsonl`, with the model, prompt and token usage.
+- The video scripts share that log and stop at 3 video calls a day. One Omni call (4 s, 720p) used about 23k output tokens; the first try, the Fire coat concept animated, is kept as `docs/reference/spell-concepts/shield/shield-coats-1-fire-omni.mp4` (only its first 0.7 s stayed on model; then the flames swelled and the camera drifted).
 - The key is paid, so the script refuses to make more than 20 calls a day. Raise `MAX_PER_DAY` only if the user agrees.
 
 ## Feedback (artifact db)

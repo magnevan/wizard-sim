@@ -193,9 +193,10 @@ const docIds = (r) => [...(r.items || []).filter((i) => i.ask).map((i) => `${r.i
 
 // "open" means waiting on the user. Many rounds were answered in the chat, not here, so every round up to CLOSED_THROUGH
 // in rounds.js counts as settled (the thread records each verdict); the cards are reference pages, never open.
-// Move CLOSED_THROUGH on when the rounds after it close in the chat.
+// Move CLOSED_THROUGH on when the rounds after it close in the chat; CLOSED_TOO names later rounds closed out of order.
 const CLOSED_THROUGH = 'combo-25';
-const SETTLED = new Set([...(window.CARDS || []), ...(window.ROUNDS || []).slice(0, (window.ROUNDS || []).findIndex((r) => r.id === CLOSED_THROUGH) + 1)].map((r) => r.id));
+const CLOSED_TOO = ['shield-1', 'shield-2'];
+const SETTLED = new Set([...(window.CARDS || []), ...(window.ROUNDS || []).slice(0, (window.ROUNDS || []).findIndex((r) => r.id === CLOSED_THROUGH) + 1)].map((r) => r.id).concat(CLOSED_TOO));
 const isOpen = (r) => { if (SETTLED.has(r.id)) return false; const ids = docIds(r); return ids.length > 0 && ids.some((id) => !(state[id] && (state[id].choice || state[id].note))); };
 function link(r, label, current, open) {
   const a = document.createElement('a');

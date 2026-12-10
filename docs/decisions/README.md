@@ -45,6 +45,7 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
 - 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
@@ -65,6 +66,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)
 - 2026-12-07 · [A porch on columns is one volume with an option, and an open volume does not block what is behind it](code/2026-12-07-building-columns.md)
 - 2026-12-07 · [A window pane is an opaque shader that paints a room behind it and looks at it through the glass's waves](code/2026-12-07-building-glazing.md)
@@ -77,6 +79,7 @@ Nothing proposed.
 - 2026-12-07 · [Building surfaces are the kit's painted tiles with normal and height maps derived from the painting, drawn with parallax over per-face metre UVs](code/2026-12-07-building-surfaces.md)
 - 2026-12-06 · [Stonework is a profile swept along a path, with piers as jogs in that path](code/2026-12-06-building-stonework.md)
 - 2026-12-06 · [A building is overlapping convex volumes, with the roof as the lowest of its eave planes](code/2026-12-06-building-volumes.md)
+- 2026-12-06 · [Coated fields: the coat is a layer in the glass pane's shader](code/2026-12-06-coated-fields.md)
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)
 - 2026-12-05 · [Shield's force field: a wall-hit note from the sim, the glass pane in the view](code/2026-12-05-force-field.md)

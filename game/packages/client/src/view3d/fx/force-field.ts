@@ -12,7 +12,8 @@
  *   - the end: broken (the sim's burst at its middle) it shatters into shards that fall and dissolve before landing;
  *     dismissed or given way it sinks back into the seam. The seam lingers a moment after either.
  *
- * Coated fields (WALL.curtain) stay stand-ins until their coats are built on this material.
+ * Coated fields (a wizard's WALL.curtain) are the same glass with their coat laid on it (COATS): the lead coat's look,
+ * the lesser coat's parts sparser, the pane's crest, edges and seam drawn over both.
  * Hits and endings are records keyed by tick, so a replayed step adds nothing twice and a rewind drops what's undone.
  * why: code/2026-12-05-force-field
  */
@@ -20,6 +21,14 @@ import * as THREE from 'three';
 import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, runeMax, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
+import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
+import { COAT_ARCANE } from './coat-arcane';
+import { COAT_COLD } from './coat-cold';
+import { COAT_FIRE } from './coat-fire';
+import { COAT_LIFE } from './coat-life';
+import { COAT_LIGHTNING } from './coat-lightning';
+import { COAT_STEAM } from './coat-steam';
+import { COAT_WATER } from './coat-water';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -38,7 +47,26 @@ const SEAM_IN = 0.14, RISE = 0.24, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, C
 /** A held beam or spray: one record per spot while it touches, a new ring this often (s). */
 const HOLD_GAP = 0.28;
 
-interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean }
+interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean; coat: Coat }
+/** A field's coat for the shader: the lead look (COATS: 0 none, 1 Fire, 2 Cold, 3 Water, 4 Lightning, 5 Life, 6 Arcane, 7 Steam), its strength, the lesser look, its strength. */
+type Coat = [number, number, number, number];
+const NO_COAT: Coat = [0, 0, 0, 0];
+/**
+ * Wall k's coat, from the runes it was raised with: Fire and Water together are Steam; the look with more runes leads
+ * (ties in the order below), stronger with each rune; the next is the lesser coat, as strong as its share of the runes.
+ */
+function coatOf(w: World, k: number): Coat {
+  if (w.walls.type[k] !== WALL.curtain) return NO_COAT;
+  const e = w.walls.els, at = k * N_EL, n = (id: number) => e[at + id - 1];
+  let fire = n(EL.fire), water = n(EL.water);
+  const looks: [number, number][] = [];
+  if (fire && water) { looks.push([7, fire + water]); fire = water = 0; }
+  for (const [id, r] of [[1, fire], [2, n(EL.cold) + n(EL.ice)], [3, water], [4, n(EL.lightning)], [5, n(EL.life)], [6, n(EL.arcane)]] as [number, number][]) if (r > 0) looks.push([id, r]);
+  if (!looks.length) return NO_COAT;
+  looks.sort((a, b) => b[1] - a[1]);
+  const total = looks.reduce((s, l) => s + l[1], 0), lead = looks[0], less = looks[1];
+  return [lead[0], Math.min(1, 0.55 + 0.15 * lead[1]), less ? less[0] : 0, less ? 0.2 + 0.5 * (less[1] / total) : 0];
+}
 /**
  * A blow on a barrier, or an ally's spell passing through it. `mode`: 0 a hit, 1 a shot turned back, 2 an ally's shot
  * through, 3 an ally's beam or spray through; `sign` which way a pass travels along the barrier's normal.
@@ -170,10 +198,12 @@ varying vec3 vWorld;
 varying vec4 vWall;
 varying vec4 vUV;
 varying vec3 vN, vN0;   // the bent normal and the flat one (world): the glass's glints as it flexes
+attribute vec4 aCoat;   // the coat: lead look, its strength, lesser look, its strength (COATS)
+varying vec4 vCoat;
 void main() {
   vec3 p, n0, n;
   bent(p, n0, n);
-  vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y;
+  vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y; vCoat = aCoat;
   vN = n; vN0 = n0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
@@ -216,9 +246,32 @@ float cellEdge(vec2 p) {
     if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
   }
   return sqrt(d2) - sqrt(d1);
-}`;
+}
+float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }`;
 
-const PANE_FRAG = /* glsl */ `
+/**
+ * The coats a field can wear, as layers on the glass (premultiplied colour, alpha), each drawn at strength k (more runes,
+ * more of it; a lesser coat is the same parts at a lower k, so sparser). u runs along the chain, y up from the floor (u),
+ * dC from the crest (above it > 0), s the chain's seed. The pane, its crest, edges and seam are drawn over them, so a
+ * coated field always still reads as Shield's.
+ * why: code/2026-12-06-coated-fields
+ */
+const LOOKS: CoatLook[] = [COAT_FIRE, COAT_COLD, COAT_WATER, COAT_LIGHTNING, COAT_LIFE, COAT_ARCANE, COAT_STEAM];
+// Only the coats in `ids` are compiled in: all seven in one shader took the browser well over a minute to compile.
+// why: code/2026-12-10-pane-shader-per-coats
+const coatsGlsl = (ids: number[]) => { const LOOKS_ON = LOOKS.filter((l) => ids.includes(l.id)); return LOOKS_ON.map((l) => l.glsl).join('\n') + /* glsl */ `
+vec4 coatOf(float id, float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
+  if (id < 0.5 || k <= 0.0) return vec4(0.0);
+  ${LOOKS_ON.map((l) => `if (abs(id - ${l.id}.0) < 0.5) return ${l.fn}(k, u, y, dC, dFoot, dEdge, s);`).join('\n  ')}
+  return vec4(0.0);
+}
+float coatDimOf(float id, float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
+  if (id < 0.5 || k <= 0.0) return 0.0;
+  ${LOOKS_ON.filter((l) => l.dim).map((l) => `if (abs(id - ${l.id}.0) < 0.5) return ${l.dim}(k, u, y, dC, dFoot, dEdge, s);`).join('\n  ')}
+  return 0.0;
+}`; };
+
+const paneFrag = (ids: number[]) => /* glsl */ `
 uniform float uTime;
 uniform vec4 uHitA[${MAX_HITS}];
 uniform vec4 uHitB[${MAX_HITS}];
@@ -230,7 +283,9 @@ varying vec4 vWall;
 varying vec4 vUV;
 varying float vIntro;
 varying vec3 vN, vN0;
+varying vec4 vCoat;
 ${NOISE}
+${coatsGlsl(ids)}
 // a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
 float glintOf(vec3 n, vec3 view) {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.45));
@@ -274,8 +329,21 @@ void main() {
   vec3 col = amber * body * 0.6 + gold * sheen * 0.35;
   float a = body * 1.7 + sheen * 0.25;
   col += mix(gold, white, 0.5) * glint * 0.7; a += glint * 0.25;
-  col = mix(col, amber * 0.55, ink * 0.85); a = mix(a, 0.92, ink * 0.85);
-  col += gold * (hot * 2.0 + halo * 0.5 + haze * 0.9) + white * hot * hot * 0.5; a = max(a, min(1.0, hot * 0.9)); a += haze * 0.35;
+  // the coats, laid over the glass, under its crest, edges and seam: the lead, then the lesser one over it (sparser, so
+  // it shows through the lead's gaps rather than being buried under it)
+  float sd = vUV.w * 7.0;
+  // a coat that is its own material takes over the glass: at 1 the pane's tint, glow and gold crest, edge and foot lines
+  // are gone and the coat draws its own (0 for most: unchanged)
+  float dimG = coatDimOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
+  col *= 1.0 - dimG; a *= 1.0 - dimG;
+  vec4 c1 = coatOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
+  col = c1.rgb + col * (1.0 - min(1.0, c1.a)); a = min(1.0, c1.a) + a * (1.0 - min(1.0, c1.a));
+  vec4 c2 = coatOf(vCoat.z, vCoat.w, u, y, dC, dFoot, dEdge, sd + 3.0);
+  col = c2.rgb + col * (1.0 - min(1.0, c2.a)); a = min(1.0, c2.a) + a * (1.0 - min(1.0, c2.a));
+  float coated = step(0.5, vCoat.x);
+  float keep = 1.0 - dimG;
+  col = mix(col, amber * 0.55, ink * 0.85 * (1.0 - 0.4 * coated) * keep); a = mix(a, 0.92, ink * 0.85 * (1.0 - 0.4 * coated) * keep);
+  col += (gold * (hot * 2.0 + halo * 0.5 + haze * 0.9) + white * hot * hot * 0.5) * keep; a = max(a, min(1.0, hot * 0.9) * keep); a += haze * 0.35 * keep;
   // the raise: the whole pane flares as it erupts, streaks of light shooting up it
   float fl = vIntro * vIntro;
   if (fl > 0.0) {
@@ -424,13 +492,25 @@ export class ForceFields {
   readonly group = new THREE.Group();
   /** The glass's refraction where hits and allies' spells flex it: the host adds it to the stage's distortion scene (FxStage.distort). */
   readonly haze = new THREE.Group();
+  /** The coats' own hazes (CoatLook.haze): the host adds it to the distortion scene too. */
+  readonly coatHaze = new THREE.Group();
   private readonly U = {
     uTime: { value: 0 }, uNHits: { value: 0 }, uNScars: { value: 0 },
     uHitA: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
     uHitB: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
     uScar: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) },
+    ...Object.assign({}, ...LOOKS.map((l) => l.uniforms ?? {})),
   };
   private readonly pane = new Dyn();
+  private paneMesh: THREE.Mesh | null = null;
+  /** The pane's material for each set of coats on screen (key: their ids, sorted), built the first time that set is worn. */
+  private paneMats = new Map<string, THREE.ShaderMaterial>();
+  private paneMat(ids: number[]): THREE.ShaderMaterial {
+    const on = [...ids].sort((a, b) => a - b), key = on.map((id) => id + (LOOKS.find((l) => l.id === id)?.variant?.() ?? '')).join(',');
+    let m = this.paneMats.get(key);
+    if (!m) { m = premulMaterial(new THREE.ShaderMaterial({ uniforms: this.U as Record<string, THREE.IUniform>, vertexShader: PANE_VERT, fragmentShader: paneFrag(on), side: THREE.DoubleSide })); this.paneMats.set(key, m); }
+    return m;
+  }
   private readonly seam = new Dyn();
   private readonly shards = new Dyn();
   private hits: Hit[] = [];
@@ -446,14 +526,17 @@ export class ForceFields {
     seamM.polygonOffset = true; seamM.polygonOffsetFactor = -2; seamM.polygonOffsetUnits = -2;
     const meshes: [Dyn, THREE.ShaderMaterial, string, number][] = [
       [this.seam, seamM, 'field.seam', 1],
-      [this.pane, mk(PANE_VERT, PANE_FRAG, this.U), 'field.pane', 3],
+      [this.pane, this.paneMat([]), 'field.pane', 3],
       [this.shards, mk(SHARD_VERT, SHARD_FRAG, {}), 'field.shards', 4],
     ];
     for (const [d, m, name, order] of meshes) {
       const mesh = new THREE.Mesh(d.geometry, m);
       mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order;   // ?fxoff= (view3d/fx-off.ts)
+      if (d === this.pane) this.paneMesh = mesh;
       this.group.add(mesh);
     }
+    for (const l of LOOKS) if (l.group) this.group.add(l.group);
+    for (const l of LOOKS) if (l.haze) this.coatHaze.add(l.haze);
     this.group.name = 'force-field';
     // the refraction: the same glass, drawn into the stage's distortion pass while something flexes it
     const bendM = new THREE.ShaderMaterial({ uniforms: { ...this.U, ...FX_U }, vertexShader: BEND_VERT, fragmentShader: BEND_FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
@@ -463,13 +546,13 @@ export class ForceFields {
   }
 
   /** Does this module draw wall k (so the stand-ins don't)? */
-  static draws(w: World, k: number): boolean { return w.walls.type[k] === WALL.barrier; }
+  static draws(w: World, k: number): boolean { const ty = w.walls.type[k]; return ty === WALL.barrier || (ty === WALL.curtain && w.walls.owner[k] >= 0); }
 
   private segments(w: World): Seg[] {
     const wl = w.walls, out: Seg[] = [];
     for (let k = 0; k < MAX_WALLS; k++) {
       if (!ForceFields.draws(w, k)) continue;
-      out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true });
+      out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true, coat: coatOf(w, k) });
     }
     // a chain's inner joins aren't edges: an end shared with another segment of the same cast
     for (const s of out) for (const o of out) {
@@ -485,7 +568,7 @@ export class ForceFields {
     for (const e of w.events) {
       if (e.kind !== 'note' || e.ev !== EV.wallHit) continue;
       const k = e.who;
-      if (k < 0 || k >= MAX_WALLS || !(this.prev.has(k) || wl.type[k] === WALL.barrier)) continue;
+      if (k < 0 || k >= MAX_WALLS || !(this.prev.has(k) || ForceFields.draws(w, k))) continue;
       const born = wl.born[k], owner = wl.owner[k], ex = e.x ?? 0, ey = e.y ?? 0, amt = e.amount ?? 0;
       if (this.hits.some((h) => h.last === e.tick && h.k === k && Math.abs(h.x - ex) < 1e-6 && Math.abs(h.y - ey) < 1e-6)) continue;
       // a beam or spray holding on the same spot: keep one record glowing, a new ring now and then
@@ -563,12 +646,12 @@ export class ForceFields {
     for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
   }
 
-  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; }
+  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; for (const l of LOOKS) l.reset?.(); }
 
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
     const segs = this.segments(w);
-    const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [];
+    const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
     const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number, intro = 0, seamAge = 9) => {
@@ -586,6 +669,7 @@ export class ForceFields {
             W.push(hpK, rise, live, ly.gid);
             const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
+            C.push(s.coat[0], s.coat[1], s.coat[2], s.coat[3]);
           }
         }
       }
@@ -603,13 +687,26 @@ export class ForceFields {
         }
       }
     };
+    // the segments wearing each coat (a lead and a lesser coat each), for the coats' own layers off the glass
+    const worn = new Map<number, CoatSeg[]>();
+    const wear = (s: Seg, rise: number, live: number, age: number, hold: number, broke: number) => {
+      if (!s.coat[0]) return;
+      const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, ly = lays.get(s)!;
+      for (const [id, k] of [[s.coat[0], s.coat[1]], [s.coat[2], s.coat[3]]]) {
+        if (!id || k <= 0) continue;
+        if (!worn.has(id)) worn.set(id, []);
+        worn.get(id)!.push({ key: groupKey(s.owner, s.born), ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, nx: -dy / L, ny: dx / L, len: L, k, rise, live, age, hold, broke, seed: ly.seed, u0: ly.u0 });
+      }
+    };
     for (const s of segs) {
       const age = t - s.born * SEC, hpK = holdOf(w, s.owner);
       // it erupts out of the seam, overshoots its height and settles with a wobble
       const up = age - SEAM_IN * 0.6, r = Math.max(0, Math.min(1, up / RISE)), q = r - 1;
       const settle = up > RISE ? 0.05 * Math.sin((up - RISE) * 20) * Math.exp(-(up - RISE) * 5) : 0;
       const seam = Math.min(1, age / SEAM_IN), intro = Math.max(0, Math.min(1, 1 - up / 0.55));
-      add(s, hpK, r > 0 ? 1 + 2.7 * q * q * q + 1.7 * q * q + settle : 0, 1, seam, 1, up > 0 ? intro : 0, age);
+      const rise = r > 0 ? 1 + 2.7 * q * q * q + 1.7 * q * q + settle : 0;
+      add(s, hpK, rise, 1, seam, 1, up > 0 ? intro : 0, age);
+      wear(s, rise, 1, age, hpK, -1);
     }
     // the ends: a let-go wall sinks into its seam; a broken one is shards; the seam lingers after both
     const SH: number[] = [], SB: number[] = [], SA: number[] = [];
@@ -617,8 +714,12 @@ export class ForceFields {
       const age = t - e.tick * SEC;
       if (age < 0) continue;
       const seamLive = Math.max(0, 1 - age / LINGER) * 0.8;
-      if (!e.broke) add(e.seg, e.hpK, Math.max(0, 1 - age / SINK), Math.max(0, 1 - age / SINK) ** 0.5, 1, seamLive);
-      else {
+      const born = t - e.seg.born * SEC;
+      if (!e.broke) {
+        add(e.seg, e.hpK, Math.max(0, 1 - age / SINK), Math.max(0, 1 - age / SINK) ** 0.5, 1, seamLive);
+        wear(e.seg, Math.max(0, 1 - age / SINK), Math.max(0, 1 - age / SINK) ** 0.5, born, e.hpK, -1);
+      } else {
+        wear(e.seg, 1, age < CRACKLE ? 1 : 0, born, 0, age);
         // a beat fully cracked and bright before it goes, then shards
         add(e.seg, 0, 1, age < CRACKLE ? 1 : 0, 1, seamLive);
         this.shatter(e, age, heightAt, SH, SB, SA);
@@ -659,10 +760,14 @@ export class ForceFields {
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
     this.haze.visible = nh > 0 && P.length > 0;   // the distortion pass runs only while something flexes the glass
-    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.draw(P.length / 3);
+    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.draw(P.length / 3);
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);
-    this.group.visible = P.length + SP.length + SH.length > 0;
+    // the coats' layers off the glass: every hit and pass on the fields they're worn on
+    const coatHits: CoatHit[] = shown.map((h) => ({ key: groupKey(h.owner, h.born), x: h.x, y: h.y, h: h.h, age: t - h.tick * SEC, held: t - h.last * SEC, mode: h.mode, sign: h.sign, amp: h.amp }));
+    if (this.paneMesh) this.paneMesh.material = this.paneMat([...worn.keys()]);
+    for (const l of LOOKS) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
+    this.group.visible = P.length + SP.length + SH.length > 0 || worn.size > 0;
     if (lights) for (const s of segs) {
       const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
       const age = t - s.born * SEC;   // a flash as it erupts
@@ -699,6 +804,8 @@ export class ForceFields {
   }
 
   dispose(): void {
-    for (const c of this.group.children) { const m = c as THREE.Mesh; m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+    for (const c of this.group.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); }
+    for (const l of LOOKS) l.dispose?.();
+    for (const m of this.paneMats.values()) m.dispose();
   }
 }

@@ -49,25 +49,19 @@ const owner = (seat: number) => (seat >= 0 && seat < MAX_SEATS ? `Player ${seat 
 
 export class Inspect {
   private el: HTMLDivElement;
-  private on = false;
-  private sx = 0;
-  private sy = 0;
 
-  constructor(private world: World, private camera: ViewCamera) {
+  /** `held`: Alt held and the pointer's place (lazy-panels.ts InspectSlot listens for them from boot). */
+  constructor(private world: World, private camera: ViewCamera, private held: { on: boolean; sx: number; sy: number }) {
     const el = this.el = document.createElement('div');
     el.style.cssText = 'position:fixed;z-index:30;pointer-events:none;display:none;max-width:260px;font:12px/1.4 ui-monospace,Consolas,monospace;color:#ecebf2;background:rgba(13,11,20,.92);border:1px solid #5a5078;border-radius:6px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.4)';
     document.body.appendChild(el);
-    // Alt alone would move focus to the browser's menu on key-up: keep it for the game.
-    addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); this.on = true; } });
-    addEventListener('keyup', (e) => { if (e.key === 'Alt') { e.preventDefault(); this.on = false; } });
-    addEventListener('blur', () => { this.on = false; });
-    addEventListener('pointermove', (e) => { this.sx = e.clientX; this.sy = e.clientY; });
   }
 
   /** Call every frame: show or hide the card, and fill it for what's under the cursor. */
   frame(): void {
-    if (!this.on) { this.el.style.display = 'none'; return; }
-    const p = this.camera.screenToWorld(this.sx, this.sy);
+    const { on, sx, sy } = this.held;
+    if (!on) { this.el.style.display = 'none'; return; }
+    const p = this.camera.screenToWorld(sx, sy);
     const lines = this.describe(p.x, p.y);
     this.el.replaceChildren(...lines.map((l, i) => {
       const d = document.createElement('div');
@@ -77,7 +71,7 @@ export class Inspect {
       return d;
     }));
     this.el.style.display = 'block';
-    const x = Math.min(this.sx + 16, innerWidth - this.el.offsetWidth - 8), y = Math.min(this.sy + 12, innerHeight - this.el.offsetHeight - 8);
+    const x = Math.min(sx + 16, innerWidth - this.el.offsetWidth - 8), y = Math.min(sy + 12, innerHeight - this.el.offsetHeight - 8);
     this.el.style.left = `${Math.max(8, x)}px`; this.el.style.top = `${Math.max(8, y)}px`;
   }
 

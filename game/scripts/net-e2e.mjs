@@ -4,6 +4,7 @@
 // is dropped, and rejoins its seat.
 // Usage (after npm run build), on the 3D game (index.html):
 //   node scripts/net-e2e.mjs --gpu            BroadcastChannel between the two pages (offline, fast)
+//   node scripts/net-e2e.mjs --norender      the same, with no drawing and no GPU (npm run check:net:headless)
 //   node scripts/net-e2e.mjs --gpu --webrtc   real WebRTC through PeerJS's public signalling server
 //   node scripts/net-e2e.mjs --gpu --webrtc --url https://magnevan.github.io/wizard-sim/   the deployed build
 // --gpu runs Chrome on the real GPU: two 3D pages on software GL (without it) can't hold 60 ticks a second, so the
@@ -15,6 +16,8 @@ import { ROOT, findChrome, startPreview } from './serve.mjs';
 const webrtc = process.argv.includes('--webrtc');
 /** --gpu: Chrome on the real GPU (D3D11), not SwiftShader: two 3D pages on software GL can't hold 60 ticks a second. */
 const gpu = process.argv.includes('--gpu');
+/** --norender: the page never draws (?norender=1), so no GPU is needed and software GL holds 60 ticks a second: the CI-able netcode check. */
+const norender = process.argv.includes('--norender');
 /** The game's scenarios are the court, the infirmary and the practice ground: the match starts in the court and moves to the practice ground. */
 const moveTo = 'practice';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +39,7 @@ const browser = await puppeteer.launch({
 try {
   // the court as its greybox (kitart=0): the art's build blocks a page for longer than the check's polling waits, and
   // this is a test of the netcode, not of the art
-  const url = `${base}?timerloop=1${webrtc ? '' : '&net=bc'}&kitart=0`; // small and light: two pages share one machine
+  const url = `${base}?timerloop=1${webrtc ? '' : '&net=bc'}&kitart=0${norender ? '&norender=1' : ''}`; // small and light: two pages share one machine
   const [a, b] = await Promise.all([browser.newPage(), browser.newPage()]);
   for (const p of [a, b]) {
     await p.setViewport({ width: 640, height: 400 }); p.on('pageerror', (e) => console.error('page error:', e.message));

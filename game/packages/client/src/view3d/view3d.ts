@@ -37,6 +37,8 @@ export interface View3DOptions {
   preserve?: boolean;
   /** Hold the picture back while a new scene's shaders compile (FxStage.hold; the game, behind its loading screen). */
   hold?: boolean;
+  /** Never render (draw still updates everything else): a netcode check on a machine with no GPU (?norender=1). */
+  noRender?: boolean;
 }
 
 let glow: THREE.CanvasTexture | null = null;
@@ -363,6 +365,7 @@ export class View3D implements GameView {
 
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
   render(): void {
+    if (this.opts.noRender) return;
     const t0 = performance.now();
     this.renderer.info.reset();
     this.spells.render(this.renderer, this.scene, this.camera.cam);

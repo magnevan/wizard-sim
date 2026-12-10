@@ -237,7 +237,7 @@ export class Standins {
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
       if (ty === WALL.ice) { B.slab(ax, ay, bx, by, 0.45, h, ICE_COL, ICE_TOP); B.sheet(B.glowBuf, ax, ay, bx, by, h, palOf(EL.ice).light, 0.0, palOf(EL.ice).light, 0.25); continue; }
-      if (ty === WALL.barrier && !this.standin.shield) continue;   // force-field.ts
+      if ((ty === WALL.barrier || (ty === WALL.curtain && wl.owner[k] >= 0)) && !this.standin.shield) continue;   // force-field.ts
       // a barrier (Shield alone) or a curtain (a coated field), thinning as it weakens
       const lead = ty === WALL.barrier ? EL.shield : leadOf(wl.els, k, EL.shield) || EL.shield, P = palOf(lead);
       const shim = 0.8 + 0.2 * Math.sin(t * 6 + k);

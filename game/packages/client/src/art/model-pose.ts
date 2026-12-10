@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { TeamPal } from './px';
+import { moodLit } from '../lab/mood';
 
 export interface ModelMeta {
   slug: string; fps: number;
@@ -289,6 +290,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         float rimK = smoothstep(0.35, 0.85, 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${FLASH_WHITE.toFixed(1)}), flash * (0.08 + 0.62 * rimK));`);
   };
+  moodLit(m);   // the night's baked lamps (lab/mood.ts)
   return m;
 };
 

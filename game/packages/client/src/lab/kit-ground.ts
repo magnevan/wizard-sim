@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER } from './weather';
+import { moodLit } from './mood';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 
 type Pt = number[];
@@ -1099,6 +1100,7 @@ export function cloudify(root: THREE.Object3D) {
       };
       m.customProgramCacheKey = () => `${key()}|cl`;
       m.needsUpdate = true;
+      moodLit(m);   // and the mood's local light (mood.ts)
     }
   });
 }

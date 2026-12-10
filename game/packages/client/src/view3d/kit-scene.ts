@@ -18,6 +18,7 @@ import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../lab/kit-stones';
 import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../lab/kit-render';
 import { heightGrid, heightIn } from '../lab/kit-bake';
+import type { Lamp } from '../lab/lamp-bake';
 import { optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
@@ -27,6 +28,8 @@ import { buildingsDrawn, useBuildings } from './kit-buildings';
 const WALKABLE_PIECE = /^(connector\.flight|edge\.steps|sweep\.steps|setpiece\.plaza-(disc|inlay))/;
 /** Pieces never faded: lying on the ground (kerbs, decals, inlays) or too low to hide anyone. */
 const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.)/;
+/** Pieces that give light at night: their heads go to the baked lamp map (lab/lamp-bake.ts). */
+const LAMP = /^dress\.(lamp|lantern-post|cap-lantern|hook-lamp)$/;
 /** Height (u) under which a piece can't hide a standing wizard and isn't worth testing. */
 const LOW = 1.2;
 
@@ -54,6 +57,10 @@ export class KitScene {
   readonly walkable: THREE.Object3D[] = [];
   /** Everything that might stand between the camera and a wizard, with its box. */
   readonly occluders: Occluder[] = [];
+  /** The scene's lamps, for the night's light (View3D.setMood). */
+  readonly lamps: Lamp[] = [];
+  /** Pieces light passes under (trees), left out of the lamp bake's heights. */
+  readonly canopies: THREE.Object3D[] = [];
   /** The batches drawing the static pieces (null with ?kitbatch=0). */
   batch: KitBatch | null = null;
   /** ms the load took, the page's time (performance.now) when it was done, and the bytes fetched by then (resource timings). */
@@ -122,7 +129,7 @@ export class KitScene {
     this.batch?.dispose();
     this.batch = null;
     for (const o of [...this.root.children]) { this.root.remove(o); disposeKit(o); }
-    this.walkable.length = 0; this.occluders.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.floorGrid = null;
+    this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.floorGrid = null;
   }
 
   private index(kit: THREE.Group): void {
@@ -132,6 +139,12 @@ export class KitScene {
       if (o.userData.floor) { this.walkable.push(o); continue; }
       if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
+      if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);
+      if (inst && LAMP.test(inst.p) && o.visible) {
+        // the light leaves from just over the piece, so its own post and cage never stand in its way
+        const b = new THREE.Box3().setFromObject(o);
+        if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: 0xffb060, power: 34 });
+      }
       if (inst && WALKABLE_PIECE.test(inst.p)) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
       if (inst?.p.startsWith('building.')) {
         // a building's landings (compile.py: low flat volumes on the ground, with their steps) are walked on; the

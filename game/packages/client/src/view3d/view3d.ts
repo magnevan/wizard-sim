@@ -15,6 +15,8 @@ import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
+import { applyMood, MOOD, MOOD_U, MOODS, sunAt, type Mood } from '../lab/mood';
+import { bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
@@ -24,7 +26,7 @@ import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
 import { Hud3D } from './hud3d';
-import { optNum, optOn } from '../dev-options';
+import { onOption, opt, optNum, optOn } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 
@@ -35,6 +37,17 @@ export interface View3DOptions {
   preserve?: boolean;
   /** Hold the picture back while a new scene's shaders compile (FxStage.hold; the game, behind its loading screen). */
   hold?: boolean;
+}
+
+let glow: THREE.CanvasTexture | null = null;
+/** A soft round glow (white, fading out), for a lit lamp's head. */
+function glowTex(): THREE.CanvasTexture {
+  if (glow) return glow;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.1, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.12)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.03)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (glow = new THREE.CanvasTexture(c));
 }
 
 /** A wizard's drawn height (u): bodies.ts, 17/16 of the model's 2.54 u. */
@@ -57,6 +70,14 @@ export class View3D implements GameView {
   readonly hud: Hud3D;
   /** The floors' colour baked round the camera (lab/ground-cache.ts); ?groundbake=0 turns it off. */
   readonly ground = new GroundCache();
+  /** The scene's hour (lab/mood.ts), set when a scene loads and by ?mood=. */
+  mood: Mood = MOODS.day;
+  /** The night's lamp light (lab/lamp-bake.ts) and the glow at each lamp's head. */
+  private lampMap: THREE.WebGLRenderTarget | null = null;
+  private lampGlow = new THREE.Group();
+  /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
+  private carry: THREE.PointLight[] = [];
+  private shadowAsk = 4096;
   sound: SoundDirector | null = null;
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;
@@ -96,6 +117,39 @@ export class View3D implements GameView {
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;
     this.hud = new Hud3D(this.hudCanvas);
+    this.lampGlow.name = 'lamp-glow';
+    this.scene.add(this.lampGlow);
+    for (let s = 0; s < MAX_SEATS; s++) this.carry.push(new THREE.PointLight(0xffc890, 0, 1, 2));
+    for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
+  }
+
+  /**
+   * Set the scene's hour from ?mood= (day without it) and the night's knobs: the stage's lights, the lamps' baked light
+   * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
+   */
+  setMood(): void {
+    MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
+    const m = (this.mood = applyMood(opt('mood') ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    this.setShadowSize(this.shadowAsk);
+    this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
+    for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }
+    const lamps = this.kit.lamps;
+    if (m.lamps > 0 && lamps.length) {
+      const [w, d] = this.kit.data.size;
+      // trees come out of their batches for the bake, so they can be left out of it
+      const trees = this.kit.canopies, batch = this.kit.batch;
+      for (const p of trees) batch?.cut(p, true);
+      this.lampMap = bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, trees);
+      for (const p of trees) batch?.cut(p, false);
+      MOOD_U.mdLamp.value = this.lampMap.texture; MOOD_U.mdLampBox.value.set(0, 0, 1 / w, 1 / d);
+      const k = MOOD_U.mdLampOn.value;
+      for (const l of lamps) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(l.color).multiplyScalar(2.2 * Math.min(1.5, k)), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        s.position.set(l.x, l.y - 0.6, l.z); s.scale.setScalar(1.6 + 1.2 * Math.min(1.5, k));
+        this.lampGlow.add(s);
+      }
+    }
+    for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
   }
 
   /**
@@ -107,6 +161,7 @@ export class View3D implements GameView {
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
+    this.lampMap?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.hudCanvas.remove();
@@ -125,6 +180,7 @@ export class View3D implements GameView {
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
+    this.setMood();
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
     this.fader.enabled = enabled;
@@ -146,6 +202,8 @@ export class View3D implements GameView {
 
   /** The sun's shadow map, n texels square (over the same box: smaller is softer). */
   setShadowSize(n: number): void {
+    this.shadowAsk = n;
+    if (this.mood.shadow > 0) n = Math.min(n, this.mood.shadow);   // a mood caps it (the moon's shadows hardly show)
     const sh = this.sun.shadow;
     if (sh.mapSize.x === n) return;
     sh.mapSize.set(n, n);
@@ -254,7 +312,13 @@ export class View3D implements GameView {
     prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
-    this.sun.position.set(t.x - 30, t.y + 40, t.z + 22); this.sun.target.position.copy(t);
+    sunAt(this.mood, t, this.sun.position); this.sun.target.position.copy(t);
+    // the light each wizard carries at night, a little over the head
+    if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
+      const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];
+      l.intensity = on ? this.mood.carry * MOOD.carryK : 0;
+      if (on) { const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y); l.position.set(p.x, p.y + WIZ_H + 0.4, p.z); }
+    }
     // the grass parts round whoever stands in it: the eight bodies nearest the view's middle (kit-ground.ts)
     const walkers: { x: number; z: number; r: number; d: number }[] = [];
     for (let i = 0; i < MAX_BODIES; i++) {

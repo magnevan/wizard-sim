@@ -19,7 +19,10 @@
  */
 import * as THREE from 'three';
 import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, runeMax, specOf, type World } from '@wizard-sim/sim';
+import { defKnob, setKnob } from '../../art/fx-knobs';
 import type { HeightAt } from './decal';
+import { FieldVolume, pushVolume, volArrays, type VolSeg } from './field-volume';
+import { knobUniforms, urlKnobs } from './knobs3d';
 import type { SpellLights } from './lights';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
 import { COAT_ARCANE } from './coat-arcane';
@@ -46,6 +49,24 @@ const SEAM_GEO = 2.6;
 const SEAM_IN = 0.14, RISE = 0.24, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, CRACKLE = 0.09;
 /** A held beam or spray: one record per spot while it touches, a new ring this often (s). */
 const HOLD_GAP = 0.28;
+
+/** How the plain field and the Fire-led field are drawn: 0 the glass pane (and the Fire coat on it), 1 a volume (field-volume.ts). */
+const LOOK = defKnob('3d.field.look', 0, { min: 0, max: 1, step: 1, help: 'Shield field and its Fire coat: 0 the glass pane, 1 the volume (sheets of a cell network in a slab; a wall of burning gas)' });
+{ const u = urlKnobs(); if (LOOK.id in u) setKnob(LOOK.id, u[LOOK.id]); }
+const VOL_K = knobUniforms('3d.field.vol', {
+  uKSheets: [1, { min: 0, max: 3, help: 'plain field: the network\'s light' }],
+  uKLines: [1, { min: 0, max: 3, help: 'plain field: the network\'s lines and their dark sleeves' }],
+  uKBody: [1, { min: 0, max: 4, help: 'plain field: the amber body through the slab' }],
+  uKCell: [1, { min: 0.3, max: 3, help: 'plain field: cells per u (higher is finer)' }],
+  uKFlow: [1, { min: 0, max: 4, help: 'plain field: how fast the network drifts up' }],
+  uKPulse: [1, { min: 0, max: 4, help: 'plain field: how fast light climbs the wall' }],
+  uKFireDens: [1, { min: 0.2, max: 3, help: 'Fire field: how thick the gas is' }],
+  uKFireSpeed: [1, { min: 0.2, max: 3, help: 'Fire field: how fast it burns upward' }],
+  uKFireHot: [1, { min: 0, max: 3, help: 'Fire field: how much runes and the hold heat it' }],
+  uKFireTear: [1, { min: 0.3, max: 2.5, help: 'Fire field: how far the sheet tears into tongues' }],
+  uKRefract: [1, { min: 0, max: 2.2, help: 'plain field: how far each facet bends what is behind it' }],
+  uKShimmer: [1, { min: 0, max: 1.7, help: 'Fire field: the heat shimmer through and over it' }],
+});
 
 interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean; coat: Coat }
 /** A field's coat for the shader: the lead look (COATS: 0 none, 1 Fire, 2 Cold, 3 Water, 4 Lightning, 5 Life, 6 Arcane, 7 Steam), its strength, the lesser look, its strength. */
@@ -500,6 +521,9 @@ export class ForceFields {
   private readonly pane = new Dyn();
   private readonly seam = new Dyn();
   private readonly shards = new Dyn();
+  private readonly bendMesh: THREE.Mesh;
+  private readonly vol = new Dyn();
+  private readonly volume = new FieldVolume(this.vol.geometry, { uTime: this.U.uTime, uHitA: this.U.uHitA, uHitB: this.U.uHitB, uNHits: this.U.uNHits }, VOL_K.u);
   private hits: Hit[] = [];
   /** Where each missile was after the last step, to find the ones that crossed a barrier since. */
   private shots = new Map<number, { x: number; y: number }>();
@@ -521,13 +545,15 @@ export class ForceFields {
       mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order;   // ?fxoff= (view3d/fx-off.ts)
       this.group.add(mesh);
     }
+    this.group.add(this.volume.mesh);
     for (const l of LOOKS) if (l.group) this.group.add(l.group);
     this.group.name = 'force-field';
     // the refraction: the same glass, drawn into the stage's distortion pass while something flexes it
     const bendM = new THREE.ShaderMaterial({ uniforms: { ...this.U, ...FX_U }, vertexShader: BEND_VERT, fragmentShader: BEND_FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     const bendMesh = new THREE.Mesh(this.pane.geometry, bendM);
     bendMesh.name = 'field.refract'; bendMesh.frustumCulled = false;
-    this.haze.add(bendMesh); this.haze.visible = false;
+    this.bendMesh = bendMesh;
+    this.haze.add(bendMesh, this.volume.bend); this.haze.visible = false;
   }
 
   /** Does this module draw wall k (so the stand-ins don't)? */
@@ -639,12 +665,18 @@ export class ForceFields {
     const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
-    const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number, intro = 0, seamAge = 9) => {
+    // the plain field and the Fire-led one drawn as volumes instead of on the pane (3d.field.look)
+    const V = volArrays(), volOn = LOOK.v >= 0.5, volSegs: VolSeg[] = [];
+    const isVol = (s: Seg) => volOn && (s.coat[0] === 0 || s.coat[0] === 1);
+    const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number, intro = 0, seamAge = 9, broke = -1) => {
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, ly = lays.get(s)!, seed = ly.seed;
       // the normal at f: shared with the neighbour at a joint, its own between
       const nAt = (f: number): [number, number] => (f <= 0 ? [ly.nAx, ly.nAy] : f >= 1 ? [ly.nBx, ly.nBy] : [nx, ny]);
       const cols = Math.max(2, Math.ceil(L / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
-      if (live > 0 && rise > 0) {
+      if (live > 0 && rise > 0 && isVol(s)) {
+        const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
+        volSegs.push({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, g: heightAt(mx, my), u0: ly.u0, seed, mAx: ly.nAx, mAy: ly.nAy, mBx: ly.nBx, mBy: ly.nBy, endA: s.endA, endB: s.endB, hold: hpK, rise, live, gid: ly.gid, kind: s.coat[0], k: s.coat[1], intro, broke });
+      } else if (live > 0 && rise > 0) {
         for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
           const quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
           for (const [ci, rj] of quad) {
@@ -675,7 +707,7 @@ export class ForceFields {
     // the segments wearing each coat (a lead and a lesser coat each), for the coats' own layers off the glass
     const worn = new Map<number, CoatSeg[]>();
     const wear = (s: Seg, rise: number, live: number, age: number, hold: number, broke: number) => {
-      if (!s.coat[0]) return;
+      if (!s.coat[0] || isVol(s)) return;
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, ly = lays.get(s)!;
       for (const [id, k] of [[s.coat[0], s.coat[1]], [s.coat[2], s.coat[3]]]) {
         if (!id || k <= 0) continue;
@@ -706,15 +738,18 @@ export class ForceFields {
       } else {
         wear(e.seg, 1, age < CRACKLE ? 1 : 0, born, 0, age);
         // a beat fully cracked and bright before it goes, then shards
-        add(e.seg, 0, 1, age < CRACKLE ? 1 : 0, 1, seamLive);
-        this.shatter(e, age, heightAt, SH, SB, SA);
+        // (the Fire volume leaps and burns out instead of shattering)
+        const burns = isVol(e.seg) && e.seg.coat[0] === 1;
+        add(e.seg, 0, 1, age < (burns ? 0.45 : CRACKLE) ? 1 : 0, 1, seamLive, 0, 9, age);
+        if (!burns) this.shatter(e, age, heightAt, SH, SB, SA);
         if (lights && age < 0.25) lights.add((e.seg.ax + e.seg.bx) / 2, heightAt(e.seg.ax, e.seg.ay) + 1.2, (e.seg.ay + e.seg.by) / 2, 0xffd890, 2.5 * (1 - age / 0.25), 4);
       }
     }
     // motes of the field's light rising off the seam along its foot, fewer as its hold weakens
     for (const s of segs) {
+      if (isVol(s) && s.coat[0] === 1) continue;   // the Fire volume has no motes of gold
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L;
-      const on = Math.min(1, Math.max(0, (t - s.born * SEC - SEAM_IN) / RISE)), n = Math.round(L * 5 * (0.4 + 0.6 * holdOf(w, s.owner)));
+      const on =Math.min(1, Math.max(0, (t - s.born * SEC - SEAM_IN) / RISE)), n = Math.round(L * 5 * (0.4 + 0.6 * holdOf(w, s.owner)));
       for (let i = 0; i < n; i++) {
         const r = (c: number) => hash(s.born, s.k * 97 + i, c);
         const ph = (t * (0.35 + r(1) * 0.3) + r(2)) % 1, f = r(3), side = (r(4) - 0.5) * 0.5;
@@ -744,14 +779,21 @@ export class ForceFields {
       this.U.uScar.value[ns++].set(h.x, heightAt(h.x, h.y) + h.h, h.y, groups.get(groupKey(h.owner, h.born))!);
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
-    this.haze.visible = nh > 0 && P.length > 0;   // the distortion pass runs only while something flexes the glass
+    // the distortion pass runs only while something flexes the glass, or a volume stands
+    this.bendMesh.visible = nh > 0 && P.length > 0; this.volume.bend.visible = V.P.length > 0;
+    this.haze.visible = this.bendMesh.visible || this.volume.bend.visible;
     this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.draw(P.length / 3);
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);
+    // the farthest slab first: a ray near a joint crosses two, and the nearer must be laid over the farther
+    const eye = this.volume.eye, far = (s: VolSeg) => ((s.ax + s.bx) / 2 - eye.x) ** 2 + ((s.ay + s.by) / 2 - eye.z) ** 2;
+    for (const s of volSegs.sort((a, b) => far(b) - far(a))) pushVolume(V, s);
+    this.vol.set('position', V.P, 3); this.vol.set('aSeg', V.Seg, 4); this.vol.set('aDim', V.Dim, 4); this.vol.set('aMit', V.Mit, 4); this.vol.set('aState', V.State, 4); this.vol.set('aKind', V.Kind, 4); this.vol.set('aEnds', V.Ends, 4); this.vol.draw(V.P.length / 3);
+    this.volume.mesh.visible = V.P.length > 0;
     // the coats' layers off the glass: every hit and pass on the fields they're worn on
     const coatHits: CoatHit[] = shown.map((h) => ({ key: groupKey(h.owner, h.born), x: h.x, y: h.y, h: h.h, age: t - h.tick * SEC, held: t - h.last * SEC, mode: h.mode, sign: h.sign, amp: h.amp }));
     for (const l of LOOKS) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
-    this.group.visible = P.length + SP.length + SH.length > 0 || worn.size > 0;
+    this.group.visible = P.length + SP.length + SH.length + V.P.length > 0 || worn.size > 0;
     if (lights) for (const s of segs) {
       const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
       const age = t - s.born * SEC;   // a flash as it erupts

@@ -5,8 +5,8 @@
  * `npm run content:build` folds it into rooms.gen.ts. The LDtk Court level isn't built.
  *
  * For now it is only its gates: walking into one takes the party on. gate-yard is the west road between the gate piers,
- * on to the drill yard; gate-battery the east road's end, on to the battery. The scene's gate-north and gate-sea lead
- * nowhere yet.
+ * on to the drill yard; gate-battery the east road's end, the battery road, whose first stop is the infirmary just
+ * outside the main gate. The scene's gate-north and gate-sea lead nowhere yet.
  */
 import { len } from './geom';
 import { markerOf } from './room';
@@ -34,4 +34,4 @@ export const gatesLeaveTo = (gates: readonly (readonly [string, string])[]) => (
 };
 
 /** Where the party is going now from the court: the first gate someone stands in, or undefined. */
-export const courtLeaveTo = gatesLeaveTo([['gate-yard', 'yard'], ['gate-battery', 'battery']]);
+export const courtLeaveTo = gatesLeaveTo([['gate-yard', 'yard'], ['gate-battery', 'infirmary']]);

@@ -25,13 +25,13 @@ describe('the courtyard', () => {
     expect(d.height!.rows.join('')).toContain('/');
   });
 
-  it('the west archway leads to the drill yard, the east gate to the battery', () => {
+  it('the west archway leads to the drill yard, the east gate down the battery road to the infirmary', () => {
     const w = createWorld(7, 1, { room: 'court' });
     put(w, 0, 'gate-yard');
     run(w, 1);
     expect(w.mode.leaveTo?.(w)).toBe('yard');
     put(w, 0, 'gate-battery');
     run(w, 1);
-    expect(w.mode.leaveTo?.(w)).toBe('battery');
+    expect(w.mode.leaveTo?.(w)).toBe('infirmary');
   });
 });

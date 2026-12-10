@@ -1,0 +1,184 @@
+/**
+ * Stand-ins for the dev panels, so the panels' code stays out of the entry chunk and loads on first use: Tune (F2),
+ * Tools (F3), Stats (F4), Profile (F7), the report box (F8) and Inspect (hold Alt). Each stand-in owns what has to
+ * work from boot (the button and key, the Stats meters' count, the report box's key capture, Alt and the pointer)
+ * and answers the loop with the defaults (not paused, time 1x, no cheats) until its panel has loaded; after that it
+ * passes everything to the panel.
+ * why: code/2026-12-10-lazy-dev-panels
+ */
+import { KIND, tuningHash, type World } from '@wizard-sim/sim';
+import type { ViewCamera } from './game-view';
+import type { Inspect } from './inspect';
+import { Meters } from './meters';
+import { PanelButton } from './panel-bar';
+import type { ProfileHost, ProfilePanel } from './profile-panel';
+import { prof } from './profiler';
+import type { ReportBox, ReportHost } from './report';
+import type { StatsPanel } from './stats-panel';
+import type { ToolsPanel } from './tools-panel';
+import type { TunePanel } from './tune-panel';
+
+/** What main3d.ts knows about the running game: label / value rows, and the flags ("tuned", "paused", "net ..."). */
+export interface StatsInfo { rows: [string, string][]; flags: string }
+
+/** A module loaded once, on first use; a failed load (the network) is tried again on the next use. */
+class Lazy<T> {
+  real: T | null = null;
+  private loading: Promise<T> | null = null;
+  constructor(private make: () => Promise<T>) {}
+  load(): Promise<T> {
+    this.loading ??= this.make().then(
+      (r) => { this.real = r; return r; },
+      (err: unknown) => { this.loading = null; console.error('a dev panel failed to load', err); throw err; },
+    );
+    return this.loading;
+  }
+}
+
+/** A debug panel's stand-in: its button and key, which load the panel on the first press and then are the panel's. */
+abstract class PanelSlot<T extends { toggle(): void }> {
+  protected readonly button: PanelButton;
+  private lazy = new Lazy(() => this.make());
+
+  constructor(side: 'left' | 'right', key: string, label: string, title: string, order: number) {
+    this.button = new PanelButton(side, key, label, title, order);
+    this.button.onToggle = () => this.toggle();
+  }
+
+  protected get real(): T | null { return this.lazy.real; }
+  protected abstract make(): Promise<T>;
+
+  /** Opens or closes the panel, loading it first if it hasn't been. */
+  toggle(): void { this.lazy.load().then((p) => p.toggle(), () => { /* logged */ }); }
+}
+
+export class TuneSlot extends PanelSlot<TunePanel> {
+  private gateNow: TunePanel['gate'] = null;
+  constructor(openNow: boolean) {
+    super('right', 'F2', 'Tune', 'Tuning panel', 3);
+    if (openNow) this.toggle();
+  }
+  protected async make(): Promise<TunePanel> {
+    const p = new (await import('./tune-panel')).TunePanel(this.button);
+    p.gate = this.gateNow;
+    return p;
+  }
+  /** Online play (netplay.ts): the tuning goes through the match (TunePanel.gate). */
+  set gate(g: TunePanel['gate']) { this.gateNow = g; if (this.real) this.real.gate = g; }
+  /** The match changed the tuning: show it. */
+  refresh(): void { this.real?.refresh(); }
+  /** For the Stats panel's flags. */
+  flags(): string { return this.real ? this.real.flags() : tuningHash() !== 0 ? '  tuned' : ''; }
+}
+
+export class ToolsSlot extends PanelSlot<ToolsPanel> {
+  private cursor: { x: number; y: number } | null = null;
+  private sections: [string, (body: HTMLElement) => void][] = [];
+  private onlineNow: () => boolean = () => false;
+  constructor(private world: World, private camera: ViewCamera, canvas: HTMLElement, openNow: boolean) {
+    super('right', 'F3', 'Tools', 'Debug tools', 2);
+    canvas.addEventListener('pointermove', (e) => { this.cursor = { x: e.clientX, y: e.clientY }; });
+    if (openNow) this.toggle();
+  }
+  protected async make(): Promise<ToolsPanel> {
+    const p = new (await import('./tools-panel')).ToolsPanel(this.button, this.world, this.camera, () => this.cursor);
+    p.online = this.onlineNow;
+    for (const [label, fill] of this.sections) p.addSection(label, fill);
+    return p;
+  }
+  get paused(): boolean { return this.real?.paused ?? false; }
+  get timeScale(): number { return this.real?.timeScale ?? 1; }
+  takeSteps(): number { return this.real?.takeSteps() ?? 0; }
+  afterStep(): void { this.real?.afterStep(); }
+  flags(): string { return this.real?.flags() ?? ''; }
+  /** Online play (netplay.ts): cheats are off while this says so. */
+  set online(f: () => boolean) { this.onlineNow = f; if (this.real) this.real.online = f; }
+  /** A section another part of the client fills (the Network test), placed after the tools. */
+  addSection(label: string, fill: (body: HTMLElement) => void): void {
+    if (this.real) this.real.addSection(label, fill);
+    else this.sections.push([label, fill]);
+  }
+}
+
+export class StatsSlot extends PanelSlot<StatsPanel> {
+  /** Counted every step from boot, open or not (it's only an event tally). */
+  readonly meters = new Meters(0);
+  info: () => StatsInfo = () => ({ rows: [], flags: '' });
+  constructor(private world: World, openNow: boolean) {
+    super('left', 'F4', 'Stats', 'Stats and meters', 1);
+    if (openNow) this.toggle();
+  }
+  protected async make(): Promise<StatsPanel> {
+    return new (await import('./stats-panel')).StatsPanel(this.button, this.meters, () => this.info());
+  }
+  /** After every sim step: count the meters. */
+  afterStep(): void {
+    const w = this.world;
+    this.meters.step(w.clock[0], w.events, {
+      castRunes: (seat) => w.seats.castLen[seat],
+      isEnemy: (i) => w.bodies.kind[i] === KIND.enemy,
+      encPhase: () => w.enc.state[0],
+      waveNo: () => w.enc.state[1],
+    });
+  }
+  frame(now: number): void { this.real?.frame(now); }
+}
+
+export class ProfileSlot extends PanelSlot<ProfilePanel> {
+  /** `always` (?prof=1): open at boot, and the profiler kept on while the panel is shut. */
+  constructor(private host: ProfileHost, private always: boolean) {
+    super('left', 'F7', 'Profile', 'Frame profiler', 4);
+    if (always) { prof.on = true; this.toggle(); }
+  }
+  protected async make(): Promise<ProfilePanel> {
+    const p = new (await import('./profile-panel')).ProfilePanel(this.button, this.host);
+    p.always = this.always;
+    return p;
+  }
+  frame(now: number): void { this.real?.frame(now); }
+}
+
+/** Hold Alt: the Inspect card (inspect.ts), loaded the first time Alt goes down. */
+export class InspectSlot {
+  private held = { on: false, sx: 0, sy: 0 };
+  private lazy: Lazy<Inspect>;
+  constructor(world: World, camera: ViewCamera) {
+    this.lazy = new Lazy(async () => new (await import('./inspect')).Inspect(world, camera, this.held));
+    // Alt alone would move focus to the browser's menu on key-up: keep it for the game.
+    addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); this.held.on = true; this.lazy.load().catch(() => { /* logged */ }); } });
+    addEventListener('keyup', (e) => { if (e.key === 'Alt') { e.preventDefault(); this.held.on = false; } });
+    addEventListener('blur', () => { this.held.on = false; });
+    addEventListener('pointermove', (e) => { this.held.sx = e.clientX; this.held.sy = e.clientY; });
+  }
+  frame(): void { this.lazy.real?.frame(); }
+}
+
+/**
+ * F8 (or the Esc menu's "Report an issue"): the report box (report.ts), loaded the first time it opens. Its keys are
+ * caught here, in the capture phase on window and registered before the menu's: while the box is open (or loading)
+ * no game key or menu key sees a press (typing still reaches the field, which is the press's default action).
+ */
+export class ReportSlot {
+  private lazy: Lazy<ReportBox>;
+  /** Asked to open while the box still loads. */
+  private pending = false;
+  constructor(host: ReportHost) {
+    this.lazy = new Lazy(async () => new (await import('./report')).ReportBox(host));
+    addEventListener('keydown', (e) => {
+      if (e.code === 'F8') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.toggle(); return; }
+      if (!this.open) return;
+      e.stopImmediatePropagation();
+      if (this.lazy.real) this.lazy.real.key(e);
+      else if (e.key === 'Escape') { e.preventDefault(); this.pending = false; }
+    }, true);
+    addEventListener('keyup', (e) => { if (this.open) e.stopImmediatePropagation(); }, true);
+  }
+  get open(): boolean { return this.pending || !!this.lazy.real?.open; }
+  toggle(): void { if (this.open) this.hide(); else this.show(); }
+  show(): void {
+    if (this.lazy.real) { this.lazy.real.show(); return; }
+    this.pending = true;
+    this.lazy.load().then((box) => { if (this.pending) { this.pending = false; box.show(); } }, () => { this.pending = false; });
+  }
+  hide(): void { this.pending = false; this.lazy.real?.hide(); }
+}

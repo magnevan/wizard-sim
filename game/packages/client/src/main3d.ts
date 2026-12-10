@@ -9,28 +9,25 @@
  *
  * ?cam=26 sets the view's distance (u of ground in view), ?fade=0 turns fading off, ?kitart=0 draws the kit as
  * greybox, ?runes=1 gives every wizard the usual rune pools in any room (casting in the court), ?shot=plaza / wall /
- * fire / arcane / fight / practice / practice-fire / cold sets a scene for scripts/play3d-shot.mjs (window.__ready, window.__perf);
- * a shot's window.__advance(n) steps it on n ticks with the same casts and draws (scripts/arcane3d-clips.mjs's clips), and
- * with ?clip=1 a shot's spell is filmed (window.__seek, scripts/cold3d-clips.mjs).
+ * fire / arcane / fight / practice / practice-fire / cold sets a scene for scripts/play3d-shot.mjs (shots.ts;
+ * window.__ready, window.__perf).
+ *
+ * The shots, the dev panels (lazy-panels.ts) and the bench load on first use, so the entry chunk carries what play needs.
+ * why: code/2026-12-10-lazy-dev-panels
  */
 import {
-  ARCH, DT, KEYED_EL, KIND, MAX_SEATS, PHASE, RUNES, elementId, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devSpawnEnemy, devStage, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, restore, runReplay, scriptedReplay, snapshot, step,
+  DT, KEYED_EL, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
-import { demoInput, parseDemo } from './demo';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
-import { TunePanel } from './tune-panel';
-import { ToolsPanel } from './tools-panel';
-import { StatsPanel } from './stats-panel';
-import { Inspect } from './inspect';
+import { InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { loadSaved } from './tune-io';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
 import { NetPlay } from './net/netplay';
 import { EscMenu, type Setting } from './menu';
-import { ReportBox } from './report';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
 import { setInfusionTakes } from './audio/recipes';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
@@ -38,12 +35,10 @@ import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, wo
 import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
-import { setSceneOrigin, simX, simY } from './view3d/scene-map';
 import { hasScene } from './view3d/kit-scene';
 import { weatherControls } from './lab/weather';
 import { prof } from './profiler';
-import { ProfilePanel } from './profile-panel';
-import { BenchRecorder, downloadBench, runBench, type BenchFile, type BenchOptions } from './bench';
+import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { LoadingScreen } from './loading-screen';
 
@@ -51,80 +46,10 @@ const start = fromLocation(location.search, location.hash);
 if (start.ally) seedOpt('ally', '1');
 const hud = document.getElementById('hud')!;
 
-/**
- * A shot's scene: its room (default the court), where the wizards and goblins stand (scene u, so it doesn't move with
- * the offset). With `spell`, seat 0 casts it (demo.ts's notation, aimed at `at`, scene u) and the sim runs `ticks`
- * before the shot, the court's no-runes rule lifted for it; with `casts`, each seat casts its own (`lag` ticks behind the
- * clock; demoInput's own lag of 37 ticks a seat is undone); otherwise nobody moves. With `hold`, the goblins stand
- * where they were put (sim dev.ts devStage) instead of walking at the caster.
- */
-interface ShotCast { spell: string; at: [number, number]; lag?: number }
-const SHOTS: Record<string, { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean }> = {
-  // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
-  plaza: { wiz: [[91.5, 95.5], [98.5, 95.5]], gob: [[83, 91], [86.5, 89.5], [90.5, 88.8], [99.5, 88.8], [103.5, 89.5], [107, 91]], face: 0.75 },
-  // a wizard just north of the great hall (95.5, 34; 26 x 12 u, 16 m tall), with a goblin in front of the hall to compare
-  wall: { wiz: [[95.5, 25.5], [104, 46]], gob: [[90, 44], [100, 45]], face: 0.25 },
-  // Fire spray (three runes) at the goblins, 70 ticks in: the spray at its full length (the goblins held where they
-  // stand, as the VFX Lab's crowd is), and the floor it set burning
-  fire: { wiz: [[95, 96]], gob: [[90, 89.5], [95, 88.8], [100, 89.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [95, 89], ticks: 70, hold: true },
-  // the Arcane beam (three runes) along a file of goblins, 50 ticks in: it lands on the first, and moves on as each falls
-  arcane: { wiz: [[91, 97]], gob: [[96, 93.25], [99, 91], [102, 88.75], [105, 86.5], [108, 84.25], [111, 82], [93, 88.5], [100, 95]], face: 0.9, spell: 'arcane+arcane+arcane/force', at: [96, 93.25], ticks: 38, hold: true },
-  // an Earth rock (three runes, and one) tapped at a goblin (a quick throw: it breaks on what it hits), in flight; ?shotTicks= runs it on (the impact, a clip's frames)
-  earth: { wiz: [[95, 97], [104, 97.5]], gob: [[91, 89.5], [95, 88.8], [99, 89.5]], face: 0.75, spell: 'earth+earth+earth/strike', at: [95, 88.8], ticks: 40 },
-  earth1: { wiz: [[95, 97], [104, 97.5]], gob: [[91, 89.5], [95, 88.8], [99, 89.5]], face: 0.75, spell: 'earth/strike', at: [95, 88.8], ticks: 30 },
-  // a fight on the plaza, every spell a stand-in but the Fire: an arc, a beam, ice shards and a rock wall drawn, at a warband
-  fight: {
-    wiz: [[87, 97], [93, 98.5], [99, 98.5], [105, 97]], gob: [[84, 89], [88, 88], [92, 88.5], [97, 88], [101, 88.5], [106, 89], [95, 85]], face: 0.75, ticks: 92,
-    casts: [
-      { spell: 'lightning+lightning/force', at: [86, 89] },
-      { spell: 'arcane+arcane+water/force', at: [92, 88.5], lag: 6 },
-      { spell: 'water+cold+water+cold/force', at: [99, 88], lag: 30 },
-      { spell: 'shield+earth/drag', at: [105, 93] },
-    ],
-  },
-  // the HUD (view3d/hud3d.ts) mid-fight: seat 0 has sprayed Fire and queues Water + Cold, hurt and burning; seat 1 and a goblin are off screen
-  hud: { wiz: [[95, 96], [140, 96]], gob: [[90, 89.5], [95, 88.8], [100, 89.5], [50, 92]], face: 0.75, spell: 'fire+fire/force', at: [95, 89], ticks: 100, hud: true },
-  // the practice ground (54 x 40 u; its dummies stand at 18,21 / 27,19 / 36,21): two wizards in the middle of the yard
-  practice: { room: 'practice', wiz: [[23, 23.5], [31, 23.5]], gob: [], face: 0.75 },
-  // Fire spray from the yard at the middle dummy, 70 ticks in
-  'practice-fire': { room: 'practice', wiz: [[27, 25.5], [33, 28]], gob: [], face: 0.75, spell: 'fire+fire+fire/force', at: [27, 19], ticks: 70 },
-  // the buildings yard (88 x 60 u): one wizard up on stone-demo's porch landing, one on its bottom step
-  buildings: { room: 'buildings', wiz: [[44, 36], [46, 40.5]], gob: [], face: 0.75 },
-  // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
-  infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
-  // a Fire spray by the infirmary's lantern post, for the night's light (&mood=night&runes=1)
-  'infirmary-fire': { room: 'infirmary', wiz: [[150, 70], [156, 72]], gob: [[146, 63.5], [150, 62.8], [154, 63.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [150, 63], ticks: 70, hold: true },
-  // the infirmary's well and its lines (the fix: sim infirmary.ts; &at=free or &at=lit for after), two wizards south of it
-  'infirmary-well': { room: 'infirmary', wiz: [[67, 44], [73, 44.5]], gob: [], face: 0.75 },
-  // the infirmary's people (view3d/townsfolk.ts): the west ward, the north tent and triage, the field, the road out
-  'folk-ward': { room: 'infirmary', wiz: [[42, 42], [44, 43]], gob: [], face: 0.75 },
-  'folk-cots': { room: 'infirmary', wiz: [[34, 37], [50, 35]], gob: [], face: 0.75 },
-  'folk-north': { room: 'infirmary', wiz: [[56, 30], [59, 30.5]], gob: [], face: 0.75 },
-  'folk-field': { room: 'infirmary', wiz: [[32, 40], [34, 41]], gob: [], face: 0.75 },
-  'folk-road': { room: 'infirmary', wiz: [[156, 75], [158, 75.5]], gob: [], face: 0.75 },
-  // a three-rune Frost ring among goblins on the plaza, just after it went off (with ?clip=1, a film: scripts/cold3d-clips.mjs)
-  cold: { wiz: [[95, 95], [106, 99]], gob: [[90.5, 91], [95, 90], [99.5, 91.5], [92, 98.5], [99, 98]], face: 0.75, spell: 'cold+cold+cold/area', at: [95, 95], ticks: 36 },
-};
-
-/**
- * The HUD shot's state after its cast: the goblins back where they stood (scene u, in spawn order), seat 0 done casting,
- * hurt, burning and queueing Water + Cold, the east goblin chilled.
- */
-function hudShot(w: World, gob: [number, number][]): void {
-  const b = w.bodies, s = w.seats;
-  b.hp[0] = b.maxHp[0] * 0.55; b.burn[0] = 120; b.burnPool[0] = 18;
-  s.phase[0] = PHASE.idle; s.queue[0] = elementId('water'); s.queue[1] = elementId('cold'); s.queueLen[0] = 2;
-  let k = 0;
-  for (let i = MAX_SEATS; i < b.kind.length && k < gob.length; i++) {
-    if (b.kind[i] !== KIND.enemy) continue;
-    b.x[i] = simX(gob[k][0]); b.y[i] = simY(gob[k][1]); k++;
-    if (b.x[i] > simX(98)) { b.chill[i] = 0.6; b.hp[i] = Math.min(b.hp[i], b.maxHp[i] * 0.7); }
-  }
-}
-
 async function boot(): Promise<void> {
   const shotName = opt('shot');
-  const shot = shotName ? SHOTS[shotName] : undefined;
+  const shots = shotName ? await import('./shots') : null;
+  const shot = shots?.shotNamed(shotName!);
   // ?bench=1: a page for scripts/profile.mjs, drawn like a shot (no sound, no network, no keys) until window.__bench.run
   const benchMode = !shot && optOn('bench');
   const headless = !!shot || benchMode;
@@ -191,58 +116,17 @@ async function boot(): Promise<void> {
   };
   grantRunes();
   /** A cast shot's next tick (its casts' inputs), for window.__advance. */
-  let shotStep: (() => void) | null = null;
-  if (shot) {
-    setSceneOrigin(world.def);
-    shot.wiz.forEach(([x, y], s) => { world.bodies.x[s] = simX(x); world.bodies.y[s] = simY(y); world.bodies.face[s] = shot.face ?? 0.75; });
-    for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
-    view.beforeStep(world);
-    const casts = shot.casts ?? (shot.spell ? [{ spell: shot.spell, at: shot.at! }] : []);
-    if (casts.length) {
-      world.mode = { ...world.mode, runeMax: () => 5 };   // the court (and the party's pools) give no runes: five each, for this shot only
-      casts.forEach((_, p) => devRefillRunes(world, p));
-      if (shot.hold) devStage(world, { hold: true, puppet: -1, goal: null, aim: 0 });   // `hold`: the goblins stand where they were put
-      const ds = casts.map((c) => parseDemo(`${c.spell}@${simX(c.at[0])},${simY(c.at[1])}`)!);
-      let k = 0;
-      const stepShot = (withView: boolean) => {
-        const inputs = Array.from({ length: MAX_SEATS }, (_, p) => (ds[p] && k >= (casts[p].lag ?? 0) ? demoInput(world, k - (casts[p].lag ?? 0) + p * 37, p, ds[p]) : NO_INPUT));
-        if (withView) view.beforeStep(world);
-        step(world, inputs);
-        if (withView) view.afterStep(world);
-        k++;
-      };
-      // ?clip=1: the tick seat 0's spell goes off (found on a scratch run), and __seek(t) to step on to t s after it
-      let end = optNum('shotTicks', optNum('ticks', shot.ticks ?? 60));
-      if (optOn('clip')) {
-        const start = snapshot(world);
-        let castAt = -1;
-        while (castAt < 0 && k < 600) { stepShot(false); if (world.events.some((e) => e.who === 0 && e.kind === 'cast')) castAt = world.clock[0]; }
-        restore(world, start); k = 0;
-        end = Math.max(0, castAt - world.clock[0] - 30);   // the film starts half a second before the spell
-        const film = window as unknown as { __ready: boolean; __seek: (t: number) => void };
-        film.__seek = (t) => {
-          film.__ready = false;
-          while (k < 2000 && world.clock[0] < castAt + Math.round(t * 60)) stepShot(true);
-          // posed on the sim's clock, so a frame looks the same however long it took
-          view.draw(world, 0, (world.clock[0] * 1000) / 60);
-          film.__ready = true;
-        };
-      }
-      shotStep = () => stepShot(true);
-      while (k < end) stepShot(true);
-    }
-    if (shot.hud) { hudShot(world, shot.gob); view.beforeStep(world); }
-  }
+  const shotStep = shot ? shots!.stageShot(world, view, shot) : null;
   const saves = new SaveWatch(() => scenario);
   const bots = [newBotMemory(), newBotMemory()];
   const pads = new PadSeats();
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
-  const tune = new TunePanel(optOn('tune'));
-  const tools = new ToolsPanel(world, view.camera, view.canvas, optOn('tools'));
+  const tune = new TuneSlot(optOn('tune'));
+  const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (lab/weather.ts), to see they're there
-  const stats = new StatsPanel(world, optOn('stats'));
-  const inspect = new Inspect(world, view.camera);
+  const stats = new StatsSlot(world, optOn('stats'));
+  const inspect = new InspectSlot(world, view.camera);
   /** The F7 panel's recording (bench.ts), while one runs. */
   let benchRec: BenchRecorder | null = null;
   const stopRecording = (): BenchFile | null => {
@@ -250,20 +134,22 @@ async function boot(): Promise<void> {
     benchRec = null;
     return r && r.ticks ? r.finish() : null;
   };
-  const profile = headless ? null : new ProfilePanel({
+  const profile = headless ? null : new ProfileSlot({
     startRecording: () => {
       if (net?.state === 'playing') { flashNote('Recording works offline only'); return; }
       const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-      benchRec = new BenchRecorder(world, {
-        name: `${scenario.id}-${stamp}`, room: scenario.room, checkpoint: world.mode.reached?.(world) ?? undefined,
-        players, runes: optOn('runes'), build: `${BUILD_COMMIT} ${SIM_BUILD}`, cam: optNum('cam', VIEW_H),
+      // loaded already: the F7 panel that asks imports bench.ts
+      void import('./bench').then(({ BenchRecorder }) => {
+        benchRec = new BenchRecorder(world, {
+          name: `${scenario.id}-${stamp}`, room: scenario.room, checkpoint: world.mode.reached?.(world) ?? undefined,
+          players, runes: optOn('runes'), build: `${BUILD_COMMIT} ${SIM_BUILD}`, cam: optNum('cam', VIEW_H),
+        });
+        flashNote('Recording: play, then Stop and save (F7)');
       });
-      flashNote('Recording: play, then Stop and save (F7)');
     },
     stopRecording,
     recording: () => benchRec?.ticks ?? null,
-  });
-  if (profile && optOn('prof')) { profile.always = true; profile.toggle(); }
+  }, optOn('prof'));
 
   const inputsFor = (): PlayerInput[] => {
     const out: PlayerInput[] = [];
@@ -315,7 +201,7 @@ async function boot(): Promise<void> {
     leaving = false;
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
-    if (rec) downloadBench(rec);
+    if (rec) void import('./bench').then((m) => m.downloadBench(rec));
     const party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined;
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
     replaceWorld(world, worldFor(world, players, s.room as Room, checkpoint, party));
@@ -344,7 +230,7 @@ async function boot(): Promise<void> {
   });
 
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
-  const report = headless ? null : new ReportBox({
+  const report = headless ? null : new ReportSlot({
     where: () => ({ name: `${scenario.name} (3D)`, id: scenario.id }),
     checkpoint: () => world.mode.reached?.(world),
     rows: () => stats.info().rows,
@@ -504,7 +390,7 @@ async function boot(): Promise<void> {
       },
     };
     (window as unknown as { __bench: unknown }).__bench = {
-      run: (f: BenchFile, o?: BenchOptions) => runBench(benchHost, f, o),
+      run: (f: BenchFile, o?: BenchOptions) => import('./bench').then((m) => m.runBench(benchHost, f, o)),
       gpu: () => {
         const gl = view.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
         return { renderer: ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown', timerQueries: prof.gpuTimer, size: [view.canvas.width, view.canvas.height] };

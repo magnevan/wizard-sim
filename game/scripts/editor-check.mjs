@@ -210,8 +210,9 @@ try {
     check(b?.building === bn && JSON.stringify(b.at) === '[20,18]' && b.front === 'S', `the Prop tool stands a building in the scene (${JSON.stringify(b)})`);
     const drawn = await page.evaluate(() => window.__editor.drawn('building.'));
     check(drawn > 5, `it is drawn from its file (${drawn} meshes)`);
-    const st = await state();
-    check(st.errors === e0 && st.warnings === w0, `the compiler takes no notice of it (errors ${e0} → ${st.errors}, warnings ${w0} → ${st.warnings})`);
+    // the compiler checks it (the game stands it) and says nothing else new: here it is off one flat terrace
+    const st = await state(), fb = ((await api('findings')).findings ?? []).filter((x) => (x.refs ?? []).includes(b?.id));
+    check(st.warnings === w0 && st.errors - e0 === fb.length && fb.every((x) => x.code.startsWith('building')), `the compiler checks only the building (errors ${e0} → ${st.errors}: ${fb.map((x) => x.code).join(', ')})`);
     await page.keyboard.press('v'); await sleep(300); await page.mouse.click(sx, sy); await sleep(400);
     check((await state()).sel?.id === b?.id, `clicking it selects it (${JSON.stringify((await state()).sel)})`);
     check(!!(await page.$(`#inspect a[href="?building=${bn}"]`)), 'its inspector links to building mode');

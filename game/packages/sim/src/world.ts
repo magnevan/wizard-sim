@@ -6,7 +6,7 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
-import { ARENA, BODY, CELL, PERKS, RUNES, T, WELL } from './config';
+import { ARENA, BODY, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL, elementName } from './elements';
 import { createRng, type RngState } from './rng';
 import { roomHash, type RoomDef, type Seg } from './room';
@@ -53,8 +53,14 @@ export const CONTENT_HASH: number = ROOM_IDS.reduce((h, id) => Math.imul(h ^ ROO
  */
 export const SURVIVE_ARENA = { w: ROOMS.survive.w, h: ROOMS.survive.h } as const;
 export const ROOM_DIMS: Readonly<Record<Room, Dims>> = Object.fromEntries(ROOM_IDS.map((id) => [id, dimsOf(ROOMS[id].w, ROOMS[id].h)])) as Record<Room, Dims>;
-/** The most cells any room's grid has (nav's scratch heap is sized for it). */
-export const MAX_CELLS = Math.max(...Object.values(ROOM_DIMS).map((d) => d.gw * d.gh));
+/**
+ * A room's nav window in cells (config NAV): its width and height (at most the room's grid, at least 16 u a side) and
+ * the step its corner snaps to (at most a quarter of a side, so the wizard stays well inside).
+ */
+export const navWindow = (d: Dims): [number, number, number] => {
+  const ww = Math.min(d.gw, Math.max(32, Math.round(NAV.windowW / CELL))), wh = Math.min(d.gh, Math.max(32, Math.round(NAV.windowH / CELL)));
+  return [ww, wh, Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2))];
+};
 
 export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, double: 4 } as const;
 export const TEAM = { players: 1, enemies: 2 } as const;
@@ -361,10 +367,14 @@ export interface Encounter {
   left: Int32Array; next: Int32Array; total: Int32Array;
 }
 
-/** Enemy steering: a blocked-cell grid (rock walls) and one distance field per wizard. */
+/** Enemy steering: per wizard, a window of the grid round them (nav.ts): its blocked cells and a distance field. */
 export interface Nav {
-  blocked: Uint8Array;
-  field: Int32Array; // MAX_SEATS x cells
+  /** [0], [1]: the window's size in cells; [2]: the step its corner snaps to. Fixed when the world is made (navWindow). */
+  win: Int32Array;
+  /** Each seat's window corner, in grid cells (x, y). */
+  origin: Int32Array;
+  blocked: Uint8Array; // MAX_SEATS x nav.win cells
+  field: Int32Array; // MAX_SEATS x nav.win cells
   /** [0] ticks until the next rebuild. */
   timer: Int32Array;
 }
@@ -688,6 +698,7 @@ export function runeRate(w: World, i: number, id: number, full: number): number 
  */
 export function createWorldWith(mode: Mode, seed: number, players: number, opts: WorldOpts = {}): World {
   const room = opts.room ?? 'sanctum', def = ROOMS[room], dims = ROOM_DIMS[room], cells = dims.gw * dims.gh;
+  const win = navWindow(dims), winCells = win[0] * win[1];
   const w: World = {
     dims, def, terrain: createTerrain(def), mode,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
@@ -706,7 +717,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       state: i32(4), px: f64(MAX_PORTALS), py: f64(MAX_PORTALS), arch: u8(MAX_PORTALS),
       left: i32(MAX_PORTALS), next: i32(MAX_PORTALS), total: i32(MAX_PORTALS),
     },
-    nav: { blocked: u8(cells), field: i32(MAX_SEATS * cells), timer: i32(1) },
+    nav: { win: Int32Array.from(win), origin: i32(MAX_SEATS * 2), blocked: u8(MAX_SEATS * winCells), field: i32(MAX_SEATS * winCells), timer: i32(1) },
     devices: {
       type: u8(MAX_DEVICES), x: f64(MAX_DEVICES), y: f64(MAX_DEVICES), x2: f64(MAX_DEVICES), y2: f64(MAX_DEVICES), owner: new Int16Array(MAX_DEVICES),
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),

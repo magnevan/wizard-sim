@@ -323,6 +323,13 @@ export const ARENA = { w: 24, h: 16 } as const;
 /** Surface grid cell size. */
 export const CELL = 0.5;
 
+/**
+ * Enemy nav (nav.ts): each wizard's distance field covers a window round them, windowW x windowH u (at most the room),
+ * its corner snapped to windowSnap u steps. Enemies outside a wizard's window walk straight at them. Sized when a room
+ * is made, so a change applies at the next room load. why: code/2026-12-10-nav-window
+ */
+export const NAV = { windowW: 64, windowH: 48, windowSnap: 4 };
+
 /** Shield and Sigil structures. */
 export const STRUCT = {
   rockHp: 120, rockHpPerRune: 40, energyHp: 80, energyHpPerRune: 20,

@@ -137,7 +137,6 @@ export class MudBall implements MissileLook {
           lights?.add(c[0], b.floor + 0.6, c[2], 0x9fdcff, (0.6 + 0.25 * rg[2]) * Math.exp(-imp / 0.2), rg[2] + 1);
         }
       }
-      for (const h of r.through) this.passSplash(b, h);
     }
     for (const c of charges) this.charge(c, td);
     for (let i = vi; i < MAX_VOL; i++) this.vols[i].mesh.visible = false;
@@ -628,24 +627,6 @@ export class MudBall implements MissileLook {
       const p = add(st.p, st.v, vl > 1e-3 ? 0.06 * hash(sd + 4) : 0);
       const tl = vl > 1e-3 ? add(p, st.v, -0.01) : p;
       this.B.seg(p, tl, (0.04 + 0.05 * hash(sd + 5)) * (0.8 + 0.1 * rg[2]), (1 - smooth(0.5, 0.9, imp)), sd, P.bead, imp);
-    }
-  }
-
-  /** A charged ball going through a body: a splash of beads and a streamer or two carried on past it. */
-  private passSplash(b: Ball, h: MissileRec['through'][number]): void {
-    const { r, R, dir, side } = b, t0 = b.tau - (h.t - r.t0);
-    if (t0 < 0 || t0 > 0.6) return;
-    const y0 = this.heightAt(h.x, h.z) + r.y, floor = this.heightAt(h.x, h.z);
-    for (let j = 0; j < 10 + 2 * b.n; j++) {
-      const sd = r.seed * 0.37 + h.who * 11 + j * 9.3, life = 0.35 + 0.25 * hash(sd + 1);
-      if (t0 > life) continue;
-      const th = (hash(sd + 2) - 0.5) * 1.8, spd = 3 + 5 * hash(sd + 3), vy = 1 + 2.5 * hash(sd + 4);
-      const u: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), 0, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
-      const y = Math.max(floor + 0.03, y0 + vy * t0 - 0.5 * G * t0 * t0);
-      const p: V3 = [h.x + u[0] * spd * t0, y, h.z + u[2] * spd * t0];
-      const tl: V3 = [p[0] - u[0] * spd * 0.03, p[1] - (vy - G * t0) * 0.03, p[2] - u[2] * spd * 0.03];
-      const streamer = j < 3;
-      this.B.seg(p, streamer ? add(p, u, -R * 1.2) : tl, streamer ? R * 0.35 : 0.04 + 0.04 * hash(sd + 5), 1 - smooth(0.5, 1, t0 / life), sd, streamer ? P.streamer : P.bead, t0);
     }
   }
 

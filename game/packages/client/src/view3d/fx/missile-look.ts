@@ -28,7 +28,10 @@ export interface MissileRec {
    * All 0 for a rock that doesn't splash.
    */
   rings: [number, number, number];
-  /** The bodies it went through without stopping (a charged rock), each when and where. */
+  /**
+   * The bodies it went through without stopping, each when and where. Only the Ice volley's full-charge shards pierce, so
+   * only they fill it (earth.ts) and only missile-ice.ts reads it; every other rock's stays empty (why: design/2026-12-03-carried-rocks-stop).
+   */
   through: { t: number; x: number; z: number; who: number }[];
 }
 

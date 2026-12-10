@@ -93,10 +93,9 @@ export const liveMeta = (slug: string): ModelMeta | undefined => META.get(slug);
 /** Every model the game can draw live. */
 export const liveSlugs = (): string[] => [...META.keys()].filter((s) => URLS.has(s)).sort();
 
-/** GLSL helpers for the materials: to sRGB, luma, HSV both ways, and pixelize.py's four tones. */
-export const TONE_GLSL = `
+/** GLSL helpers for the materials: to sRGB, and HSV both ways. */
+const TONE_GLSL = `
   vec3 toSrgb(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
-  float lumaOf(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
   vec3 rgb2hsv(vec3 c) {
     vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
     vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -108,14 +107,7 @@ export const TONE_GLSL = `
     vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
     return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
   }
-  float shiftHue(float h, float to, float amt) { float d = fract(to - h + 0.5) - 0.5; return fract(h + d * amt); }
-  vec3 toneOf(vec3 srgb, int lv) {   // pixelize.py tone(): 0 dark, 1 shadow, 2 base, 3 light
-    vec3 c = rgb2hsv(srgb);
-    if (lv == 0) c = vec3(shiftHue(c.x, 0.7, 0.10), min(1.0, c.y * 1.1 + 0.05), c.z * 0.46);
-    else if (lv == 1) c = vec3(shiftHue(c.x, 0.7, 0.05), min(1.0, c.y * 1.05), c.z * 0.7);
-    else if (lv == 3) c = vec3(shiftHue(c.x, 0.15, 0.06), c.y * 0.85, min(1.0, c.z * 1.2 + 0.04));
-    return hsv2rgb(c);
-  }`;
+  `;
 
 // ---- models and their instances -------------------------------------------------------------------------------------------------
 /** Seconds, for the animated shells (FX_GLSL); set once a draw by whoever renders (Bodies3D.update). */
@@ -758,7 +750,7 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
  * carryAngle from the front out to the side and its top leaning out by carryTilt. Raised: blockUp above the hips,
  * blockAhead in front of the shoulders (blockOut sideways, toward his left) plus blockSize of its own half height (a tower stands further out), square on.
  */
-export const GUARD_PLACE = {
+const GUARD_PLACE = {
   carryUp: 0.31, carryOut: 1.2, carryAhead: 1, carryAngle: 2.5, carryTilt: 0.2,
   blockUp: 1.19, blockAhead: 1.52, blockOut: 1.64, blockSize: 0.89, blockYaw: 1.7,
 };

@@ -282,6 +282,8 @@ export const SHAPES = {
   /** The rings are a spray element's strongest instant hit on its axis: the Frost ring chills this many times as hard, the Splash ring pushes this many times as far. */
   ringChill: 2, ringPush: 2,
   burstRadius: 1.4,
+  /** A beam carrying Arcane bursts (burstRadius) round its target; carrying Lightning, it jumps on to the nearest other body within arcJump. Once every beamModEvery s, at beamModPower of a one-shot hit. */
+  beamModEvery: 0.5, beamModPower: 0.3,
 };
 
 export const BODY = {

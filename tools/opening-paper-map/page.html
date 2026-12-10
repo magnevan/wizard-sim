@@ -4,121 +4,228 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Opening paper map</title>
-<meta name="claude:search" content="Three rough layouts of a game's opening segment drawn to scale as survey-style maps: an academy courtyard on a headland, its stops, and the roads between them. Each layout has a table of walk lengths in screens and seconds and a short list of what it gives and what it costs. A level-design district plan, or world layout comparison, for choosing one and marking it up.">
+<meta name="claude:search" content="One large to-scale map of a game's whole opening segment: an academy courtyard on a headland, a drill yard, an infirmary, a gun battery, a ward line of pylons, a waterworks with a gorge and cistern, a harbor with an icehouse and a lighthouse coil, and a cliff road home. Built places are shown as top-down pictures, unbuilt ones as dashed plans sized from what they must hold. Pan and zoom, six close-ups, a table of walk lengths, and a list of open layout questions. A level-design district plan to mark up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* layout: a survey sheet. One column; each layout is a full-width map with its notes and walk table under it. */
+/* layout: a survey sheet. One wide column: the whole map first (pan and zoom), then a close-up of each part with what it has to hold. */
 :root {
   --paper: #eef1ee; --sheet: #f8faf8; --ink: #17262b; --muted: #55676c; --rule: #c9d2cf;
-  --sea: #cfe0e6; --land: #e3e8d9; --high: #d0d8c0; --route: #b23a1e; --water: #3f86a6; --accent: #0d5f63;
+  --sea: #cfe0e6; --land: #e3e8d9; --high: #d3dbc3; --wood: #b9c9a8; --tree: #9fb48e; --route: #b23a1e; --water: #3f86a6; --accent: #0d5f63;
+  --stone: #b8b3a4; --fight: #c2452a; --ember: #d9822b; --frost: #7fb8d8; --ask: #8a3b8f;
   --display: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "IBM Plex Sans", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --paper: #10181b; --sheet: #172226; --ink: #e4ece9; --muted: #9db0b0; --rule: #2f4045;
-  --sea: #1d3640; --land: #2a3a33; --high: #364a3c; --route: #f08a5d; --water: #6fb6d4; --accent: #6fd0c8; color-scheme: dark; } }
+  --sea: #1d3640; --land: #2a3a33; --high: #33463a; --wood: #24382c; --tree: #3d5a44; --route: #f08a5d; --water: #6fb6d4; --accent: #6fd0c8;
+  --stone: #5d6263; --fight: #f0714f; --ember: #f0a04b; --frost: #8fd0f0; --ask: #d59ada; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --paper: #10181b; --sheet: #172226; --ink: #e4ece9; --muted: #9db0b0; --rule: #2f4045;
-  --sea: #1d3640; --land: #2a3a33; --high: #364a3c; --route: #f08a5d; --water: #6fb6d4; --accent: #6fd0c8; color-scheme: dark; }
+  --sea: #1d3640; --land: #2a3a33; --high: #33463a; --wood: #24382c; --tree: #3d5a44; --route: #f08a5d; --water: #6fb6d4; --accent: #6fd0c8;
+  --stone: #5d6263; --fight: #f0714f; --ember: #f0a04b; --frost: #8fd0f0; --ask: #d59ada; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--body); }
-main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 40px; }
+main { max-width: 1560px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 44px; }
 h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.1; }
 h1 { font-size: 44px; font-weight: 700; letter-spacing: .01em; }
 h2 { font-size: 32px; font-weight: 700; }
-h3 { font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-p { margin: 0; max-width: 68ch; }
+h3 { font-size: 26px; font-weight: 700; }
+p { margin: 0; max-width: 72ch; }
 .lede { font-size: 18px; }
-.intro { display: flex; flex-direction: column; gap: 14px; }
+.intro, .block { display: flex; flex-direction: column; gap: 14px; }
 .eyebrow { font: 600 15px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
-.tag { color: var(--muted); }
-section { display: flex; flex-direction: column; gap: 16px; }
-section header { display: flex; flex-direction: column; gap: 4px; }
-.map { background: var(--sheet); border: 1px solid var(--rule); overflow-x: auto; }
-.map svg { display: block; width: 100%; min-width: 860px; height: auto; }
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.cols > div { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.pc > div { display: flex; flex-direction: column; gap: 6px; }
-ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.tbl { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
-th { font: 600 13px/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-td.n, th.n { text-align: right; }
-td.k { font: 700 16px/1 var(--display); color: var(--route); }
-tr.tot td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--ink); }
+.map { background: var(--sheet); border: 1px solid var(--rule); position: relative; overflow: hidden; }
+.map svg { display: block; width: 100%; height: auto; }
+.map.live svg { cursor: grab; touch-action: none; user-select: none; }
+.map.live svg.drag { cursor: grabbing; }
+.still { overflow-x: auto; } .still svg { min-width: 900px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bar button { font: 600 15px/1 var(--display); letter-spacing: .04em; color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); padding: 9px 12px; cursor: pointer; border-radius: 3px; }
+.bar button:hover { border-color: var(--ink); }
+.bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bar .zoom { min-width: 40px; font-size: 18px; }
+.bar .gap { flex: 1; }
+.hint { color: var(--muted); font-size: 14px; }
 .key { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--muted); }
 .key span { display: inline-flex; align-items: center; gap: 8px; }
 .key svg { width: 34px; height: 14px; flex: none; }
-.sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--rule); background: var(--sheet); }
+.sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--rule); background: var(--sheet); }
 .sum div { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--rule); }
 .sum div:first-child { border-left: 0; }
 .sum b { font: 700 30px/1 var(--display); }
 .sum small { color: var(--muted); font-size: 14px; }
-.finds { display: flex; flex-direction: column; gap: 12px; }
-.finds ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 72ch; }
-.pick { border-left: 4px solid var(--accent); padding: 4px 0 4px 16px; display: flex; flex-direction: column; gap: 8px; }
-@media (max-width: 760px) { .cols, .pc, .sum { grid-template-columns: 1fr; } .sum div { border-left: 0; border-top: 1px solid var(--rule); } .sum div:first-child { border-top: 0; } h1 { font-size: 34px; } }
-/* the map's marks */
-svg text { font-family: var(--display); fill: var(--ink); }
-.sea { fill: var(--sea); } .land { fill: var(--land); } .plateau { fill: var(--high); }
-.stream { fill: none; stroke: var(--water); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .stream.thin { stroke-width: 2.5; stroke-dasharray: 2 5; }
-.built { fill: var(--sheet); fill-opacity: .55; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
-.grey { stroke: var(--ink); stroke-width: 1.6; } .hatch { stroke: var(--ink); stroke-width: 1; opacity: .28; }
-.open { fill: var(--sheet); fill-opacity: .35; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.close { display: flex; flex-direction: column; gap: 14px; }
+dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+dl div { display: flex; flex-direction: column; gap: 4px; }
+dt { font: 600 14px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+dd { margin: 0; }
+.tbl { overflow-x: auto; max-width: 860px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font: 600 13px/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.n, th.n { text-align: right; }
+td.k { font: 700 17px/1 var(--display); color: var(--route); }
+tr.tot td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--ink); }
+ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 76ch; }
+.ask { border-left: 4px solid var(--ask); padding: 4px 0 4px 16px; }
+@media (max-width: 820px) { .sum { grid-template-columns: 1fr 1fr; } .sum div:nth-child(3) { border-left: 0; } .sum div:nth-child(n+3) { border-top: 1px solid var(--rule); } dl { grid-template-columns: 1fr; gap: 12px; } h1 { font-size: 34px; } }
+
+/* the map's marks. Lines keep their width on screen whatever the zoom. */
+svg text { font-family: var(--display); fill: var(--ink); paint-order: stroke; stroke: var(--sheet); stroke-linejoin: round; }
+svg line, svg polyline, svg polygon, svg rect, svg circle, svg path { vector-effect: non-scaling-stroke; }
+.sea { fill: var(--sea); } .land { fill: var(--land); } .high { fill: var(--high); }
+.woods { fill: var(--wood); } .tree { fill: var(--tree); } .gorse { fill: var(--ember); fill-opacity: .2; } .ember { fill: var(--ember); fill-opacity: .7; }
+.field { fill: none; stroke: var(--tree); stroke-width: 1; }
+.gridl { fill: none; stroke: var(--ink); stroke-width: .6; opacity: .13; } .hatchl { stroke: var(--ink); stroke-width: 1; opacity: .25; }
+.cliff { fill: none; stroke: var(--ink); stroke-width: 1.2; opacity: .6; } .tick { stroke: var(--ink); stroke-width: 1; opacity: .45; }
+.stream { fill: none; stroke: var(--water); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .pool { fill: var(--water); fill-opacity: .6; stroke: var(--water); stroke-width: 1.5; }
+.built { fill: none; stroke: var(--ink); stroke-width: 2.4; }
+.grey { stroke: var(--ink); stroke-width: 1.8; }
+.open { fill: var(--sheet); fill-opacity: .42; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 7 5; stroke-linejoin: round; }
+.ground { fill: var(--stone); fill-opacity: .32; stroke: var(--ink); stroke-width: 1; }
+.bldg { fill: var(--stone); stroke: var(--ink); stroke-width: 1.2; } .bldg.burn { stroke: var(--ember); stroke-width: 2.4; }
+.pit { fill: var(--sheet); fill-opacity: .7; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 3; } .bay { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.2; }
+.stair { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.4; }
+.wall { stroke: var(--ink); stroke-width: 4; } .firewall { stroke: var(--ember); stroke-width: 4; stroke-dasharray: 3 2; }
+.fight { fill: var(--fight); fill-opacity: .14; stroke: var(--fight); stroke-width: 1.2; stroke-dasharray: 2 4; }
+.foe { fill: none; stroke: var(--fight); stroke-width: 2.2; stroke-linejoin: round; }
+.mach { fill: var(--accent); stroke: var(--sheet); stroke-width: 1.2; } .mach.dark { fill: var(--sheet); stroke: var(--accent); stroke-width: 2.4; }
+.barrier { stroke: var(--accent); stroke-width: 3; } .barrier.flick { stroke-dasharray: 4 5; }
+.guards { stroke: var(--ink); stroke-width: 2.4; stroke-dasharray: 2 5; stroke-linecap: round; }
+.bridge { stroke: var(--ink); stroke-width: 5; } .aqueduct { fill: none; stroke: var(--water); stroke-width: 6; stroke-dasharray: 9 3; }
+.wheel { fill: none; stroke: var(--ink); stroke-width: 2.4; } .basin { fill: var(--water); fill-opacity: .22; }
+.quay { fill-opacity: .55; } .frost { fill: var(--frost); fill-opacity: .4; stroke: var(--frost); stroke-width: 1.2; }
+.surf { fill: none; stroke: var(--water); stroke-width: 2; } .slide { fill: var(--stone); stroke: var(--ink); stroke-width: 2; stroke-dasharray: 2 2; }
+.road { fill: none; stroke: var(--sheet); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
 .walk { fill: none; stroke: var(--route); stroke-linecap: round; stroke-linejoin: round; }
-.walk.new { stroke-width: 3.4; } .walk.old { stroke-width: 2; stroke-dasharray: 3 6; opacity: .8; }
-.landmark { fill: none; stroke: var(--accent); stroke-width: 2.5; } .landmark.dot { fill: var(--accent); }
-.num { fill: var(--ink); } .numt { fill: var(--sheet); font-size: 14px; font-weight: 700; text-anchor: middle; }
-.place { font-size: 16px; font-weight: 700; text-anchor: middle; } .sub { font-size: 12px; font-weight: 500; text-anchor: middle; fill: var(--muted); }
-.wl { fill: var(--route); } .wlt { fill: var(--sheet); font-size: 13px; font-weight: 700; text-anchor: middle; }
-.note { font-size: 12px; font-weight: 500; fill: var(--muted); } .note.end { text-anchor: end; } .note.mid { text-anchor: middle; }
-.seat { font-size: 15px; font-weight: 500; fill: var(--water); letter-spacing: .2em; text-transform: uppercase; }
-.sight { stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 2 4; }
-.scale { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.walk.new { stroke-width: 3.6; } .walk.old { stroke-width: 2.2; stroke-dasharray: 3 7; }
+.maybe { fill: none; stroke: var(--ask); stroke-width: 2.4; stroke-dasharray: 5 5; }
+.sight { stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 2 4; } .eye { fill: var(--sheet); stroke: var(--accent); stroke-width: 2.4; }
+.seam { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; }
+.landmark { fill: none; stroke: var(--accent); stroke-width: 3; }
+.num { fill: var(--ink); stroke: var(--sheet); stroke-width: 1.5; } .numt, .wlt { fill: var(--sheet); font-weight: 700; text-anchor: middle; stroke: none; }
+.wl { fill: var(--route); stroke: var(--sheet); stroke-width: 1.5; }
+.ov .numt { font-size: 14px; } .ov .wlt { font-size: 14px; } .dt .numt { font-size: 7px; } .dt .wlt { font-size: 7px; }
+.ov.place { font-size: 19px; font-weight: 700; text-anchor: middle; stroke-width: 4px; } .ov.sub { font-size: 11.5px; font-weight: 600; text-anchor: middle; fill: var(--muted); stroke-width: 3px; }
+.ov.note { font-size: 11.5px; font-weight: 600; fill: var(--muted); stroke-width: 3px; } .mid { text-anchor: middle; }
+.seat { font-size: 16px; font-weight: 600; fill: var(--water); letter-spacing: .3em; text-transform: uppercase; stroke: none; }
+.dt.place { font-size: 8px; font-weight: 700; stroke-width: 1.6px; } .dt.sub { font-size: 4px; font-weight: 600; fill: var(--muted); stroke-width: 1.2px; }
+.dt.note { font-size: var(--note, 4px); font-weight: 600; stroke-width: 1.2px; } .dt.note.q { fill: var(--ask); font-style: italic; }
+.sheet .dt, .detail .ov { display: none; }
+.sheet.zoomed .dt { display: inline; } .sheet.zoomed .ov { display: none; }
 </style>
 </head>
 <body>
 <main>
 <div class="intro">
-  <p class="eyebrow">Wizard Sim · the opening · 2026-12-10</p>
+  <p class="eyebrow">Wizard Sim · the opening · 2026-12-10 · second drawing</p>
   <h1>Opening paper map</h1>
-  <p class="lede">Three rough layouts of the whole opening, drawn to scale. Pick one, or parts of several, and say what's wrong with it.</p>
-  <p>The courtyard and the infirmary are drawn at the size they're built. The yard and the battery are at their grey-box size. Every other stop is a guess at a place and a size. The first half of the route is the same in all three, because it's fixed by what exists. The layouts differ in where the harbor goes and how you get home.</p>
-  <div class="key">
-    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="built"/></svg>built in 3D</span>
-    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="grey" fill="none"/><path d="M6 13 L16 1 M14 13 L24 1 M22 13 L32 1" class="hatch"/></svg>grey-box, sim only</span>
-    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="open"/></svg>not built</span>
-    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk new"/></svg>a walk on new ground</span>
-    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk old"/></svg>ground you've walked before</span>
-    <span><svg viewBox="0 0 34 14"><circle cx="17" cy="7" r="6" class="num"/></svg>a stop, in play order</span>
-  </div>
+  <p class="lede">The whole opening on one sheet, to scale. Each stop that isn't built yet is now the size its contents need, with those contents drawn in.</p>
+  <p>The first drawing gave every unbuilt stop a small circle. That hid the main fact: the stops still to build are bigger than the two you have. This sheet is {{W}} × {{H}} u, {{SCREENS}} screens wide. The grid squares are 30 u, one screen's width, about seven seconds of walking.</p>
+  <p>There is one layout here, not three. A second layout is worth drawing only once this one has been argued with.</p>
 </div>
 
 <div class="sum">
-  <div><small>A · today's plan to scale</small><b>{{MIN_A}} min</b><small>of walking · {{OLD_A}}% on ground walked before</small></div>
-  <div><small>B · the harbor under the bridge</small><b>{{MIN_B}} min</b><small>of walking · {{OLD_B}}% on ground walked before</small></div>
-  <div><small>C · four quarters</small><b>{{MIN_C}} min</b><small>of walking · {{OLD_C}}% on ground walked before</small></div>
+  <div><small>The courtyard, built</small><b>204 × 162 u</b><small>the measure for everything else</small></div>
+  <div><small>The harbor, not built</small><b>320 × 200 u</b><small>about twice the courtyard's ground</small></div>
+  <div><small>All seven walks</small><b>{{MIN}} min</b><small>{{OLD}}% on ground walked before</small></div>
+  <div><small>Walk C, the worst</small><b>{{C_MIN}} min</b><small>{{C_OLD}}% of it retraced</small></div>
 </div>
 
-{{SECTIONS}}
-
-<div class="finds">
-  <h2>What all three show</h2>
-  <ol>
-    <li><b>The walking is about twice what was planned.</b> The district sheet gave 5.5 minutes for all seven walks. It measured between dots; the built places are six to seven screens across, and crossing them is part of every walk.</li>
-    <li><b>The walk back from the battery is the problem in every layout.</b> Walk C is {{C_LEN}} u or more, about {{C_MIN}} minutes, and {{C_OLD}}% of it is road you came down a few minutes earlier, back through the infirmary and the main gate. It needs one of three things: a short way home from the battery, something that has changed on the road, or the ward line moved to the battery's side.</li>
-    <li><b>The road from the main gate to the infirmary drops 8.5 m.</b> The layouts give it 145 to 210 u, which is a gentle slope with room for one view on the way down.</li>
-    <li><b>Where the yard's gate sits is open.</b> The courtyard has sea to its west below the plaza, so the yard has to stand north-west of it on the plateau.</li>
-  </ol>
-  <div class="pick">
-    <h3>My pick</h3>
-    <p>B. The harbor seen from the bridge gives the first walk a view of where the hour is going, and the short late walks let the last three stops build toward the finale without a long quiet stretch. I'd take one thing from C: let the way home from the waterworks pass the yard, so the new weapon gets tried.</p>
+<div class="block">
+  <div class="bar">
+    <button type="button" class="zoom" data-zoom="0.6" aria-label="Zoom in">+</button>
+    <button type="button" class="zoom" data-zoom="1.6667" aria-label="Zoom out">−</button>
+    <button type="button" data-view="home">Whole sheet</button>
+    {{CHIPS}}
+    <span class="gap"></span>
+    <span class="hint">Drag to move. Pinch, or Ctrl and the wheel, to zoom. Zoomed in, the small notes appear.</span>
+  </div>
+  <div class="map live">{{OVERVIEW}}</div>
+  <div class="key">
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="built"/></svg>built: a picture from above</span>
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="grey" fill="none"/><path d="M6 13 L16 1 M14 13 L24 1 M22 13 L32 1" class="hatchl"/></svg>grey-box, sim only</span>
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="open"/></svg>not built: sized from its contents</span>
+    <span><svg viewBox="0 0 34 14"><rect x="1" y="1" width="32" height="12" class="fight"/></svg>fight ground</span>
+    <span><svg viewBox="0 0 34 14"><rect x="4" y="2" width="10" height="10" class="mach"/><rect x="20" y="2" width="10" height="10" class="mach dark"/></svg>a machine, working and dark</span>
+    <span><svg viewBox="0 0 34 14"><path d="M11 3 l6 9 l6 -9" class="foe"/></svg>where enemies come from</span>
+    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk new"/></svg>a walk on new ground</span>
+    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="walk old"/></svg>ground walked before</span>
+    <span><svg viewBox="0 0 34 14"><rect x="12" y="2" width="10" height="10" class="seam" transform="rotate(45 17 7)"/></svg>a seam: one map hands over to the next</span>
+    <span><svg viewBox="0 0 34 14"><circle cx="5" cy="7" r="3.5" class="eye"/><line x1="9" y1="7" x2="33" y2="7" class="sight"/></svg>a view</span>
+    <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" class="maybe"/></svg>an open question</span>
   </div>
 </div>
+
+<div class="block">
+  <h2>The walks</h2>
+  <p>Measured along the red lines, crossing each place included, at walking pace.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Walk</th><th class="n">Length, u</th><th class="n">Screens</th><th class="n">Time</th><th class="n">Retraced</th></tr></thead>
+    <tbody>{{WALKROWS}}</tbody>
+  </table></div>
+</div>
+
+<div class="block">
+  <h2>Close-ups</h2>
+  <p>Each part of the sheet at reading size. Purple notes are questions the drawing raised.</p>
+</div>
+{{CLOSEUPS}}
+
+<div class="block">
+  <h2>What the drawing raised</h2>
+  <ol>
+    <li><b>The unbuilt stops are the big ones.</b> The ward line, the waterworks and the harbor each cover more ground than the courtyard. At the infirmary's level of finish, each is a larger job than the infirmary was.</li>
+    <li><b>The walk back from the battery is the weak one.</b> Walk C is {{C_LEN}} u, {{C_MIN}} minutes, and {{C_OLD}}% of it is the road you just came down, back through the infirmary and the main gate.</li>
+    <li><b>The waterworks is in two halves.</b> The boiler you relight is at the bottom of the gorge and the fight is at the cistern, 150 u apart, with the aqueduct as the walk between. It can work as a climb with the water running beside you, or the boiler can move up to the cistern.</li>
+    <li><b>The cliff road doesn't fit the built courtyard yet.</b> Its design is a switchback climbing from the harbor to the academy. The courtyard's sea landing is at sea level, so there is nothing to climb at that end. Here it's drawn as a ledge under the cliffs, which crosses the infirmary's cove and needs two new gates there.</li>
+    <li><b>A direct path from the ward line to the gorge</b> would save one pass through the courtyard, at the cost of not seeing the courtyard change between stops.</li>
+    <li><b>The whole district is {{SCREENS}} screens wide.</b> That is a lot of ground for an hour. The honest ways to shrink it are fewer screens inside each stop, or fewer stops in the first build.</li>
+  </ol>
+  <p class="ask">What I need from you: mark where a stop is still the wrong size, where a part is missing or in the wrong place, and which of the questions above you already have an answer to.</p>
+</div>
 </main>
+<script>
+(function () {
+  const svg = document.querySelector('svg.sheet'); if (!svg) return;
+  const home = svg.dataset.home.split(' ').map(Number), ratio = home[3] / home[2];
+  let vb = home.slice();
+  function set(x, y, w) {
+    w = Math.max(110, Math.min(home[2], w)); const h = w * ratio;
+    x = Math.max(home[0], Math.min(home[0] + home[2] - w, x)); y = Math.max(home[1], Math.min(home[1] + home[3] - h, y));
+    vb = [x, y, w, h]; svg.setAttribute('viewBox', vb.join(' ')); svg.classList.toggle('zoomed', w < 700);
+    svg.style.setProperty('--note', Math.max(4, Math.min(5.6, 13 * w / svg.getBoundingClientRect().width)).toFixed(2) + 'px');
+  }
+  function at(e) { const r = svg.getBoundingClientRect(); return [vb[0] + (e.clientX - r.left) / r.width * vb[2], vb[1] + (e.clientY - r.top) / r.height * vb[3]]; }
+  function zoom(f, cx, cy) { const w = Math.max(110, Math.min(home[2], vb[2] * f)); f = w / vb[2]; set(cx - (cx - vb[0]) * f, cy - (cy - vb[1]) * f, w); }
+  document.querySelectorAll('.bar button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.dataset.zoom) return zoom(+b.dataset.zoom, vb[0] + vb[2] / 2, vb[1] + vb[3] / 2);
+      if (b.dataset.view === 'home') return set(home[0], home[1], home[2]);
+      const v = b.dataset.view.split(' ').map(Number), w = Math.max(v[2], v[3] / ratio) * 1.04;
+      set(v[0] + v[2] / 2 - w / 2, v[1] + v[3] / 2 - w * ratio / 2, w);
+    });
+  });
+  svg.addEventListener('wheel', function (e) { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const p = at(e); zoom(Math.exp(e.deltaY * 0.004), p[0], p[1]); }, { passive: false });
+  svg.addEventListener('dblclick', function (e) { const p = at(e); zoom(0.5, p[0], p[1]); });
+  const ptrs = new Map(); let pinch = 0;
+  svg.addEventListener('pointerdown', function (e) { svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, e); svg.classList.add('drag'); pinch = 0; });
+  svg.addEventListener('pointermove', function (e) {
+    const prev = ptrs.get(e.pointerId); if (!prev) return;
+    const r = svg.getBoundingClientRect();
+    if (ptrs.size === 1) set(vb[0] - (e.clientX - prev.clientX) / r.width * vb[2], vb[1] - (e.clientY - prev.clientY) / r.height * vb[3], vb[2]);
+    ptrs.set(e.pointerId, e);
+    if (ptrs.size === 2) {
+      const a = Array.from(ptrs.values()), d = Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY);
+      if (pinch) { const p = at({ clientX: (a[0].clientX + a[1].clientX) / 2, clientY: (a[0].clientY + a[1].clientY) / 2 }); zoom(pinch / d, p[0], p[1]); }
+      pinch = d;
+    }
+  });
+  function up(e) { ptrs.delete(e.pointerId); pinch = 0; if (!ptrs.size) svg.classList.remove('drag'); }
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+})();
+</script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -83,5 +83,35 @@ describe('map editor store: draft and save', () => {
     expect(s.scene.corners).toEqual(['UUUU', 'UPPP', 'UPPP']);   // the draft stands
     expect(s.saved.corners[1]).toBe('UUPP');
     expect(events.some(([e, d]) => e === 'map:draft' && !!(d as { notice?: string }).notice)).toBe(true);
+  });
+});
+
+describe("map editor store: a save keeps the sim's room in step", () => {
+  it('a save runs afterSave once the file is written, and reports what it did as room', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    writeFileSync(join(dir, 't.scene.json'), dumpScene(base()));
+    const seen: string[] = [];
+    const s = new SceneStore('t', dir, worker, () => undefined, undefined, async (n) => { seen.push(JSON.parse(readFileSync(join(dir, `${n}.scene.json`), 'utf8')).corners[2]); return { files: ['x'], ms: 1 }; });
+    await s.load();
+    await s.apply({ ops: [paint], author: 'user', label: 'paint' });
+    expect(await s.save()).toMatchObject({ saved: true, room: { files: ['x'] } });
+    expect(seen).toEqual(['UPPP']);
+  });
+
+  it("an unchanged save of every scene that is a room leaves its file byte for byte (so its room's sceneHash holds), and still syncs the room", async () => {
+    const rooms = readdirSync(new URL('../../../content/generated/rooms/', import.meta.url)).filter((f) => f.endsWith('.room.json')).map((f) => f.replace('.room.json', ''));
+    expect(rooms.length).toBeGreaterThan(0);
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    const bad: string[] = [];
+    for (const n of rooms) {
+      const file = join(dir, `${n}.scene.json`);
+      copyFileSync(new URL(`../../../../tools/kit/scenes/${n}.scene.json`, import.meta.url), file);
+      const before = readFileSync(file), synced: string[] = [];
+      const s = new SceneStore(n, dir, worker, () => undefined, undefined, async (x) => { synced.push(x); return null; });
+      await s.load();
+      const r = await s.save();
+      if (r.saved || !readFileSync(file).equals(before) || synced.join() !== n) bad.push(`${n}: saved ${r.saved}, synced ${synced.join()}`);
+    }
+    expect(bad).toEqual([]);
   });
 });

@@ -14,6 +14,7 @@ import type { Plugin, ViteDevServer, WebSocketClient } from 'vite';
 import { CompileWorker } from './compile-worker';
 import { StoneLayer } from './stones';
 import { buildingFiles } from './buildings';
+import { roomSync } from './room-export';
 import { dumpScene, type Scene } from './ops';
 import { HttpError, imageType, SceneStore } from './store';
 
@@ -23,6 +24,7 @@ export function mapEditor(repoRoot: string): Plugin {
   const kitDir = join(repoRoot, 'tools/kit'), dir = join(kitDir, 'scenes');
   const worker = new CompileWorker(kitDir);
   const stores = new Map<string, Promise<SceneStore>>();
+  const syncRoom = roomSync(repoRoot, worker);
   const views = new Map<number, { ok: (png: Buffer) => void; fail: (e: Error) => void }>();
   let nextView = 1;
   let server: ViteDevServer;
@@ -36,7 +38,7 @@ export function mapEditor(repoRoot: string): Plugin {
     if (!NAME.test(name) || !names().includes(name)) return Promise.reject(new HttpError(404, `no scene ${JSON.stringify(name)} in tools/kit/scenes (have: ${names().join(', ')})`));
     let s = stores.get(name);
     if (!s) {
-      const st = new SceneStore(name, dir, worker, broadcast, (n, c) => stones.compiled(n, c));
+      const st = new SceneStore(name, dir, worker, broadcast, (n, c) => stones.compiled(n, c), syncRoom);
       s = st.load().then(() => st);
       s.catch(() => stores.delete(name));
       stores.set(name, s);

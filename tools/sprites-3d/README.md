@@ -42,7 +42,18 @@ blender --background --python tools/sprites-3d/render.py -- output/meshy-rig/cli
 - Only meshes skinned to the armature are kept: Meshy's rigged GLBs also carry a stray 2 m icosphere.
 - `output/meshy-rig/` (committed GLBs): the hooded raider remeshed to 30k triangles (`walking.glb`, `running.glb`: Meshy's free walk and run; `clips.glb`: ten library clips). Meshy task ids: remesh `01a1e6d5-ecfc-75a5-ac80-9c63e802f0f8`, rig `01a1e6d7-0edb-7768-bc83-c1645e25f2f9`, clips `01a1e6d7-8177-70df-b8b5-bd124b98a838`.
 
-Costs (Meshy credits, 2026-11-17): rig 5 (walk and run included), library clips 3 each, remesh 5. Meshy rigs at most 380k triangles; the raider was made at 824k on the default model, so it needed the remesh. **Make the next goblins with smart topology** (`meshy_image_to_3d`, `model_type: smart-topology`, `ai_model: meshy-t2.5`, `target_polycount` ~15000, `pose_mode: t-pose`): 15 credits textured instead of 30, riggable as made, no remesh.
+Costs (Meshy credits, 2026-11-17): rig 5 (walk and run included), library clips 3 each, remesh 5. Meshy rigs at most 380k triangles; the raider was made at 824k on the default model, so it needed the remesh. **Make the next goblins with smart topology** (`image_to_3d`, `ai_model: meshy-t2.5`, `texture_model: meshy-n1`, `target_polycount` ~15000, `pose_mode: t-pose`): 15 credits textured instead of 30, riggable as made, no remesh.
+
+## Meshy API v2
+
+The `meshy` MCP server is Meshy's hosted one since 2026-12-07 ([record](../../docs/decisions/code/2026-12-07-meshy-hosted-mcp.md)). Sign in with `/mcp`. It saves nothing to disk: fetch the link from `download_model` into the output folder. API reference: [migration guide](https://docs.meshy.ai/en/api/migrate-to-v2).
+
+No rig has been bought through v2 yet. Before the next one, from the guide:
+
+- Ask for `skeleton_template: meshyrig`. The default, `mixamo`, prefixes bone names (`mixamorig:RightHand`), which `--hand=`, the `@Bone` props and `ROLES` don't expect.
+- Ask for `height_meters: 1.7`, the old default; omitted, the model keeps its own size.
+- v2 skeletons have 28 bones in meters (v1: 24 in centimeters). Check the first one through `render.py` and `game/scripts/clip-paths.mjs` before buying clips.
+- If `rig_model` doesn't offer these settings, stop and say so before spending credits.
 
 ## The warband roster, into the game
 
@@ -69,17 +80,17 @@ The chieftain renders at 1.8x a goblin's height on a 96 px frame (`--canvas=96 -
 ### Adding a creature (the checklist)
 
 1. Codex picture, T-pose, front view, empty hands (`prompts/roster/<slug>.txt` as the pattern). Run Codex jobs **one or two at a time**: six at once made every image but saved none (they were recovered from `~/.codex/generated_images/`). The user approves the picture before any credits.
-2. Meshy, with sign-off on the credits: `meshy_image_to_3d` smart topology (above), then `meshy_rig`, then `meshy_animate` with only the clips a mechanic plays (library ids used so far: Left Slash 97, Right-hand Sword Slash 219, Thrust Slash 240, Lean Forward Sprint 644, Knock Down 187, Archery Shot 224, Shield Push 220, Crouch Pull and Throw 239, Heavy Hammer Swing 128). Download `walking.glb`, `running.glb` and `clips.glb` into `output/<slug>/`.
+2. Meshy, with sign-off on the credits: `image_to_3d` smart topology (above), then `rig_model` ([v2 settings](#meshy-api-v2)), then `animate_model` with only the clips a mechanic plays (library ids used so far: Left Slash 97, Right-hand Sword Slash 219, Thrust Slash 240, Lean Forward Sprint 644, Knock Down 187, Archery Shot 224, Shield Push 220, Crouch Pull and Throw 239, Heavy Hammer Swing 128). Download `walking.glb`, `running.glb` and `clips.glb` into `output/<slug>/`.
 3. A prop in `props.py` if it holds anything (`~k` after the name makes it soft, as the wizard's staff); add the slug's options and folder to `roster-opts.sh` (and `ROSTER`) and its clips to `ROLES` in `roles.py`.
 4. `roster.sh`, then `pack.py`, for the fallback sheet; look at the attack rows frame by frame (the strike detection can pick an early frame) and the colours against the band.
 5. `export.sh <slug>` for the live model (`game/content/assets/models/`).
 6. Map the game's enemy kind to the slug in the client (`art/sprites.ts`, `view.ts`), then from `game/`: `npm run check`, `npm run check:browser`, and look at it live in the dev server on a real GPU (headless checks get the baked sheets). For a screenshot of a room with enemies, shoot one room per run; three chained shots under one time limit looked like a hang.
 
-Untested: copying owned clips onto a new rig in Blender (every Meshy rig has the same 24 bones), which would make each clip a one-time cost. The roster run bought clips per goblin instead.
+Untested: copying owned clips onto a new rig in Blender (every rig bought before API v2 has the same 24 bones), which would make each clip a one-time cost. The roster run bought clips per goblin instead.
 
 ### Meshy task ids
 
-The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` for the hooded raider): they were gitignored until 2026-11-17, were lost with a worktree, and had to be fetched again from these tasks (the user: keep them in git so they can't be lost again). A task's file links expire, so re-download through the Meshy MCP (`meshy_get_task_status` gives fresh ones).
+The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` for the hooded raider): they were gitignored until 2026-11-17, were lost with a worktree, and had to be fetched again from these tasks (the user: keep them in git so they can't be lost again). A task's file links expire, so re-download through the Meshy MCP (`get_task`, then `download_model`).
 
 | Slug | Model | Rig | Clips |
 |---|---|---|---|

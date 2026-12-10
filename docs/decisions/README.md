@@ -68,6 +68,7 @@ Nothing proposed.
 ### Sim and determinism
 
 - 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
+- 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)
 - 2026-11-30 · [Rooms without portals open waves on the old Arena's ring](code/2026-11-30-default-wave-portals.md)
 
 ### 3D view

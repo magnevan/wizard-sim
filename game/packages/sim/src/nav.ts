@@ -5,31 +5,34 @@
  * field. A fresh wall is only noticed at the next rebuild, and detours are slower, so walls
  * still buy time.
  *
- * The grid and fields live in world state (nav), so a restored snapshot steers the same way.
+ * Each wizard's field covers only a window of the grid round them (config NAV, the whole grid in rooms smaller than
+ * it), so a big room costs no more than a small one: enemies spawn near the wizards. An enemy outside the window, or
+ * in a pocket whose only way out leaves it, walks straight at the wizard and never batters the room's rock.
+ * why: code/2026-12-10-nav-window
+ *
+ * The windows and fields live in world state (nav), so a restored snapshot steers the same way.
  * Integer costs (10 straight, 14 diagonal) and a fixed neighbour order keep it deterministic.
  */
 import { solidWall } from './compile';
-import { CELL, STRUCT, T } from './config';
+import { CELL, NAV, STRUCT, T } from './config';
 import { len } from './geom';
 import { terrainAlong, type Terrain } from './terrain';
 import { isField, segLen } from './walls';
-import { KIND, MAX_CELLS, MAX_SEATS, MAX_WALLS, type Dims, type World } from './world';
+import { KIND, MAX_SEATS, MAX_WALLS, type Dims, type World } from './world';
 
 /** What stops an enemy's feet: rock and ice, and the players' barriers (force fields). Only enemies steer by this grid. */
 export const enemyWall = (w: World, k: number): boolean => solidWall(w.walls.type[k]) || isField(w, k);
 
 const INF = 0x3fffffff;
+/** A field value for a cell the flood didn't reach but whose pocket runs off the window's edge: the way may lie outside. */
+const OUT = INF - 1;
 const INFLATE = 0.45;
 // The eight neighbours (dx, dy, cost), in a fixed order; flat arrays, so the hot loops allocate nothing.
 const NBX = [1, -1, 0, 0, 1, -1, 1, -1] as const, NBY = [0, 0, 1, -1, 1, 1, -1, -1] as const, NBC = [10, 10, 10, 10, 14, 14, 14, 14] as const;
 
-// The grid is the world's (w.dims): the survive arena's is bigger than the other rooms'.
-const cellOf = (w: World, x: number, y: number): number => {
-  const d = w.dims;
-  const cx = Math.max(0, Math.min(d.gw - 1, Math.floor((x + d.w / 2) / CELL)));
-  const cy = Math.max(0, Math.min(d.gh - 1, Math.floor((y + d.h / 2) / CELL)));
-  return cy * d.gw + cx;
-};
+// The grid is the world's (w.dims): the survive arena's is bigger than the other rooms'. Positions clamp to it.
+const gridX = (w: World, x: number) => Math.max(0, Math.min(w.dims.gw - 1, Math.floor((x + w.dims.w / 2) / CELL)));
+const gridY = (w: World, y: number) => Math.max(0, Math.min(w.dims.gh - 1, Math.floor((y + w.dims.h / 2) / CELL)));
 const centreX = (w: World, c: number) => -w.dims.w / 2 + ((c % w.dims.gw) + 0.5) * CELL;
 const centreY = (w: World, c: number) => -w.dims.h / 2 + (Math.floor(c / w.dims.gw) + 0.5) * CELL;
 
@@ -38,51 +41,70 @@ const ROCK = 1, BARRIER = 2;
 /** A barrier cell costs this much more to cross, in field units (20 a unit walked): about STRUCT.barrierDetour u of walking. */
 const barrierCost = (): number => Math.round(20 * STRUCT.barrierDetour);
 
-/** Marks the cells a rock segment blocks (or, with mark = BARRIER, the cells a barrier slows); rock is never overwritten. */
-function markRock(w: World, nb: Uint8Array, x1: number, y1: number, x2: number, y2: number, mark = ROCK): void {
+/**
+ * Marks the cells a rock segment blocks (or, with mark = BARRIER, the cells a barrier slows) into `nb`, a window of
+ * the grid (corner ox, oy; ww x wh cells; starting at nb[off]); rock is never overwritten. The marks are the same as
+ * the whole grid's, cut to the window.
+ */
+function markRock(w: World, nb: Uint8Array, off: number, ox: number, oy: number, ww: number, wh: number, x1: number, y1: number, x2: number, y2: number, mark = ROCK): void {
   const pad = STRUCT.wallThickness + INFLATE;
   const minX = Math.min(x1, x2) - pad, maxX = Math.max(x1, x2) + pad;
   const minY = Math.min(y1, y2) - pad, maxY = Math.max(y1, y2) + pad;
+  if (gridX(w, maxX + CELL) < ox || gridX(w, minX) >= ox + ww || gridY(w, maxY + CELL) < oy || gridY(w, minY) >= oy + wh) return;
   for (let y = minY; y <= maxY + CELL; y += CELL) for (let x = minX; x <= maxX + CELL; x += CELL) {
-    const c = cellOf(w, x, y);
-    if (segLen(centreX(w, c), centreY(w, c), x1, y1, x2, y2) < pad && nb[c] !== ROCK) nb[c] = mark;
+    const cx = gridX(w, x), cy = gridY(w, y), lx = cx - ox, ly = cy - oy;
+    if (lx < 0 || ly < 0 || lx >= ww || ly >= wh) continue;
+    const c = cy * w.dims.gw + cx, l = off + ly * ww + lx;
+    if (segLen(centreX(w, c), centreY(w, c), x1, y1, x2, y2) < pad && nb[l] !== ROCK) nb[l] = mark;
   }
 }
 
-// The room's own rock never changes, so its marks are kept (outside world state: they follow from the terrain, the
-// grid and the wall thickness alone) and copied in; only the spell walls and barriers are marked each rebuild.
+// The room's own rock never changes, so its marks over the whole grid are kept (outside world state: they follow from
+// the terrain, the grid and the wall thickness alone) and each rebuild copies its seat's part; only the spell walls and
+// barriers are marked each rebuild.
 let rockOf: { terrain: Terrain; dims: Dims; thick: number; grid: Uint8Array } | null = null;
 function terrainRock(w: World): Uint8Array {
-  const thick = STRUCT.wallThickness;
-  if (rockOf && rockOf.terrain === w.terrain && rockOf.dims === w.dims && rockOf.thick === thick) return rockOf.grid;
-  const tr = w.terrain, grid = new Uint8Array(w.dims.gw * w.dims.gh);
-  for (let k = 0; k < tr.n; k++) markRock(w, grid, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
-  rockOf = { terrain: tr, dims: w.dims, thick, grid };
+  const thick = STRUCT.wallThickness, d = w.dims;
+  if (rockOf && rockOf.terrain === w.terrain && rockOf.dims === d && rockOf.thick === thick) return rockOf.grid;
+  const tr = w.terrain, grid = new Uint8Array(d.gw * d.gh);
+  for (let k = 0; k < tr.n; k++) markRock(w, grid, 0, 0, 0, d.gw, d.gh, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
+  rockOf = { terrain: tr, dims: d, thick, grid };
   return grid;
 }
 
-function rebuildBlocked(w: World): void {
-  const nb = w.nav.blocked, wl = w.walls;
-  nb.set(terrainRock(w));
-  for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) markRock(w, nb, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+/** Centres seat `s`'s window on its wizard, its corner snapped to NAV.windowSnap steps and kept inside the grid. */
+function placeWindow(w: World, s: number): void {
+  const n = w.nav, ww = n.win[0], wh = n.win[1], d = w.dims;
+  const snap = Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2));
+  const at = (c: number, size: number, grid: number) => Math.max(0, Math.min(grid - size, Math.floor((c - (size >> 1)) / snap) * snap));
+  n.origin[s * 2] = at(gridX(w, w.bodies.x[s]), ww, d.gw);
+  n.origin[s * 2 + 1] = at(gridY(w, w.bodies.y[s]), wh, d.gh);
+}
+
+function rebuildBlocked(w: World, s: number): void {
+  const n = w.nav, ww = n.win[0], wh = n.win[1], ox = n.origin[s * 2], oy = n.origin[s * 2 + 1], gw = w.dims.gw;
+  const nb = n.blocked, off = s * ww * wh, wl = w.walls, rock = terrainRock(w);
+  for (let ly = 0; ly < wh; ly++) nb.set(rock.subarray((oy + ly) * gw + ox, (oy + ly) * gw + ox + ww), off + ly * ww);
+  for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
   // Barriers stop enemies too, but they can be broken: the field goes through them at a price, so a pack takes
   // a long way round only when it is shorter than breaking through, and a maze of barriers can't stall it for long
-  for (let k = 0; k < MAX_WALLS; k++) if (isField(w, k)) markRock(w, nb, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
+  for (let k = 0; k < MAX_WALLS; k++) if (isField(w, k)) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
 }
 
 // Dial's bucket queue: edge costs are small integers, so a ring of buckets one per distance (more buckets than the
 // dearest edge) pops cells in distance order in O(1). Shortest distances are unique, so the field doesn't depend on
 // the order cells are settled in. Entries are linked lists in flat arrays (a cell is queued at most once per
 // improvement, at most 8 times), so the hot loop allocates nothing. why: code/2026-12-10-nav-field-bucket-queue
-const entC = new Int32Array(MAX_CELLS * 8), entNext = new Int32Array(MAX_CELLS * 8);
+let entC = new Int32Array(0), entNext = new Int32Array(0);
 let head = new Int32Array(64);
 function dijkstra(w: World, seat: number, goal: number): void {
-  const GW = w.dims.gw, GH = w.dims.gh, CELLS = GW * GH;
+  const GW = w.nav.win[0], GH = w.nav.win[1], CELLS = GW * GH;
   const f = w.nav.field, base = seat * CELLS, nb = w.nav.blocked;
   const extra = barrierCost();
   let ring = 32;
   while (ring <= 14 + extra) ring *= 2;
   if (head.length < ring) head = new Int32Array(ring);
+  if (entC.length < CELLS * 8) { entC = new Int32Array(CELLS * 8); entNext = new Int32Array(CELLS * 8); }
   const mask = ring - 1;
   head.fill(-1, 0, ring);
   f.fill(INF, base, base + CELLS);
@@ -105,9 +127,9 @@ function dijkstra(w: World, seat: number, goal: number): void {
         const dx = NBX[q], dy = NBY[q];
         const nx = cx + dx, ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
-        const nc = ny * GW + nx, m = nb[nc];
+        const nc = ny * GW + nx, m = nb[base + nc];
         if (m === ROCK) continue;
-        if (dx && dy && (nb[cy * GW + nx] === ROCK || nb[ny * GW + cx] === ROCK)) continue; // no corner cutting
+        if (dx && dy && (nb[base + cy * GW + nx] === ROCK || nb[base + ny * GW + cx] === ROCK)) continue; // no corner cutting
         const nd = d0 + NBC[q] + (m === BARRIER ? extra : 0);
         if (nd < f[base + nc]) { f[base + nc] = nd; push(nd, nc); }
       }
@@ -116,19 +138,43 @@ function dijkstra(w: World, seat: number, goal: number): void {
 }
 
 /**
- * Rebuilds each wizard's field every 0.3 s, the grid with it. The seats take turns a few ticks apart (seat 0 when the
- * timer wraps, seat 1 a quarter of the period later...), so one tick pays for one field, not four.
- * why: code/2026-12-10-nav-field-bucket-queue
+ * Marks OUT the open cells the flood didn't reach that connect to a window edge with more grid beyond it: there the
+ * way to the wizard, if any, runs outside the window, so they aren't walled off. Moves are 4-way, which is what the
+ * flood's diagonals come to with no corner cutting.
+ */
+function markOut(w: World, seat: number): void {
+  const n = w.nav, GW = n.win[0], GH = n.win[1], base = seat * GW * GH, f = n.field, nb = n.blocked;
+  const ox = n.origin[seat * 2], oy = n.origin[seat * 2 + 1];
+  let top = 0;
+  const seed = (c: number) => { if (f[base + c] === INF && nb[base + c] !== ROCK) { f[base + c] = OUT; entC[top++] = c; } };
+  if (ox > 0) for (let y = 0; y < GH; y++) seed(y * GW);
+  if (ox + GW < w.dims.gw) for (let y = 0; y < GH; y++) seed(y * GW + GW - 1);
+  if (oy > 0) for (let x = 0; x < GW; x++) seed(x);
+  if (oy + GH < w.dims.gh) for (let x = 0; x < GW; x++) seed((GH - 1) * GW + x);
+  while (top > 0) {
+    const c = entC[--top], cx = c % GW, cy = (c - cx) / GW;
+    if (cx > 0) seed(c - 1);
+    if (cx < GW - 1) seed(c + 1);
+    if (cy > 0) seed(c - GW);
+    if (cy < GH - 1) seed(c + GW);
+  }
+}
+
+/**
+ * Rebuilds each wizard's field every 0.3 s: its window moves to where the wizard is, its grid is rebuilt, then the
+ * field. The seats take turns a few ticks apart (seat 0 when the timer wraps, seat 1 a quarter of the period
+ * later...), so one tick pays for one field, not four. why: code/2026-12-10-nav-field-bucket-queue
  */
 export function tickNav(w: World): void {
   const period = T(0.3), gap = Math.floor(period / MAX_SEATS), t = w.nav.timer[0];
   w.nav.timer[0] = t > 0 ? t - 1 : period - 1;
-  const b = w.bodies;
-  let grid = false;
+  const b = w.bodies, ww = w.nav.win[0];
   for (let s = 0; s < MAX_SEATS; s++) {
     if (t !== (period - s * gap) % period || !w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
-    if (!grid) { rebuildBlocked(w); grid = true; }
-    dijkstra(w, s, cellOf(w, b.x[s], b.y[s]));
+    placeWindow(w, s);
+    rebuildBlocked(w, s);
+    dijkstra(w, s, (gridY(w, b.y[s]) - w.nav.origin[s * 2 + 1]) * ww + gridX(w, b.x[s]) - w.nav.origin[s * 2]);
+    markOut(w, s);
   }
 }
 
@@ -159,19 +205,38 @@ function clearLine(w: World, ax: number, ay: number, bx: number, by: number): bo
   return true;
 }
 
-/** No way round to that seat's wizard: walls close it off (enemies then break through, enemies.ts). */
-export function cutOff(w: World, i: number, seat: number): boolean {
-  if (seat < 0 || seat >= MAX_SEATS) return false;
-  const c = cellOf(w, w.bodies.x[i], w.bodies.y[i]); // clamped to the grid, so always a cell
-  const GW = w.dims.gw, GH = w.dims.gh, CELLS = GW * GH;
-  // Its own cell can be blocked just from standing against a wall: cut off only if no neighbour has a way either.
-  const f = w.nav.field, base = seat * CELLS, cx = c % GW, cy = (c - cx) / GW;
+/** Enemy `i`'s cell in seat `seat`'s window, or -1 when it stands outside the window. */
+function winCell(w: World, i: number, seat: number): number {
+  const n = w.nav, lx = gridX(w, w.bodies.x[i]) - n.origin[seat * 2], ly = gridY(w, w.bodies.y[i]) - n.origin[seat * 2 + 1];
+  return lx < 0 || ly < 0 || lx >= n.win[0] || ly >= n.win[1] ? -1 : ly * n.win[0] + lx;
+}
+
+/** Enemy `i`'s way to a seat's wizard (route): on the field, walled off inside the window, or not in the window. */
+export const ROUTE = { way: 0, cut: 1, away: 2 } as const;
+// away has no field to follow: the enemy walks straight at the wizard and never batters (enemies.ts reads cutOff only)
+export function route(w: World, i: number, seat: number): number {
+  if (seat < 0 || seat >= MAX_SEATS) return ROUTE.away;
+  const c = winCell(w, i, seat);
+  if (c < 0) return ROUTE.away;
+  // Its own cell can be blocked just from standing against a wall: walled off only if no neighbour has a way either.
+  const GW = w.nav.win[0], GH = w.nav.win[1], f = w.nav.field, base = seat * GW * GH, cx = c % GW, cy = (c - cx) / GW;
+  const gx = w.nav.origin[seat * 2] + cx, gy = w.nav.origin[seat * 2 + 1] + cy;
+  let away = false;
   for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
     const nx = cx + ox, ny = cy + oy;
-    if (nx >= 0 && ny >= 0 && nx < GW && ny < GH && f[base + ny * GW + nx] < INF) return false;
+    if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) { // past the edge: away if the grid goes on there
+      if (gx + ox >= 0 && gy + oy >= 0 && gx + ox < w.dims.gw && gy + oy < w.dims.gh) away = true;
+      continue;
+    }
+    const v = f[base + ny * GW + nx];
+    if (v < OUT) return ROUTE.way;
+    if (v === OUT) away = true;
   }
-  return true;
+  return away ? ROUTE.away : ROUTE.cut;
 }
+
+/** No way round to that seat's wizard: walls close it off inside the window (enemies then break through, enemies.ts). */
+export const cutOff = (w: World, i: number, seat: number): boolean => route(w, i, seat) === ROUTE.cut;
 
 /**
  * Is enemy `i`'s way to that seat's wizard through a barrier it's standing at? Its cell, or a cell next to it that
@@ -179,15 +244,16 @@ export function cutOff(w: World, i: number, seat: number): boolean {
  */
 export function atBarrier(w: World, i: number, seat: number): boolean {
   if (seat < 0 || seat >= MAX_SEATS) return false;
-  const c = cellOf(w, w.bodies.x[i], w.bodies.y[i]);
-  const GW = w.dims.gw, GH = w.dims.gh, f = w.nav.field, nb = w.nav.blocked, base = seat * GW * GH;
-  if (nb[c] === BARRIER) return true;
+  const c = winCell(w, i, seat);
+  if (c < 0) return false;
+  const GW = w.nav.win[0], GH = w.nav.win[1], f = w.nav.field, base = seat * GW * GH, nb = w.nav.blocked;
+  if (nb[base + c] === BARRIER) return true;
   const cx = c % GW, cy = (c - cx) / GW;
   for (let q = 0; q < 8; q++) {
     const nx = cx + NBX[q], ny = cy + NBY[q];
     if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
     const nc = ny * GW + nx;
-    if (nb[nc] === BARRIER && f[base + nc] < f[base + c]) return true;
+    if (nb[base + nc] === BARRIER && f[base + nc] < f[base + c] && f[base + nc] < OUT) return true;
   }
   return false;
 }
@@ -200,10 +266,11 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
   const b = w.bodies, x = b.x[i], y = b.y[i];
   const dx = tx - x, dy = ty - y, d = len(dx, dy);
   if (d < 1e-6) return [0, 0, false];
-  if (seat < 0 || clearLine(w, x, y, tx, ty) || cutOff(w, i, seat)) return [dx / d, dy / d, false];
-  const GW = w.dims.gw, GH = w.dims.gh;
-  const f = w.nav.field, base = seat * GW * GH;
-  let c = cellOf(w, x, y), aim = -1;
+  if (seat < 0 || clearLine(w, x, y, tx, ty) || route(w, i, seat) !== ROUTE.way) return [dx / d, dy / d, false];
+  const GW = w.nav.win[0], GH = w.nav.win[1], f = w.nav.field, base = seat * GW * GH;
+  const ox = w.nav.origin[seat * 2], oy = w.nav.origin[seat * 2 + 1], gw = w.dims.gw;
+  const toGrid = (c: number) => (oy + Math.floor(c / GW)) * gw + ox + (c % GW);
+  let c = winCell(w, i, seat), aim = -1;
   // Walk the field downhill up to 8 cells, and head for the farthest one still in clear view
   // (heading for one behind a corner would walk into the wall's end).
   for (let s = 0; s < 8; s++) {
@@ -217,9 +284,9 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
     }
     if (best === c) break;
     c = best;
-    if (aim < 0 || clearLine(w, x, y, centreX(w, c), centreY(w, c))) aim = c;
+    if (aim < 0 || clearLine(w, x, y, centreX(w, toGrid(c)), centreY(w, toGrid(c)))) aim = c;
   }
   if (aim < 0) aim = c;
-  const ex = centreX(w, aim) - x, ey = centreY(w, aim) - y, el = len(ex, ey);
+  const ex = centreX(w, toGrid(aim)) - x, ey = centreY(w, toGrid(aim)) - y, el = len(ex, ey);
   return el < 1e-6 ? [dx / d, dy / d, false] : [ex / el, ey / el, true];
 }

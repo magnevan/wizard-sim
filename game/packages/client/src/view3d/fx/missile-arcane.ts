@@ -24,7 +24,8 @@
  *    burst of discrete magic, never gas: a white flash, a hard pressure shell, strands thrown out mostly downrange,
  *    sparks, a magic circle on the floor, a broken wall thrown out to the outer ring leaving afterimage rings, and a
  *    faint residue of rising threads (`release`).
- * Modes 0-2: sparks and the floor's sheen on the blast. *
+ * Modes 0-2: sparks and the floor's sheen on the blast.
+ *
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';

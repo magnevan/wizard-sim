@@ -16,7 +16,8 @@
  * 3. (the default) the Shard stream's own shards: ice-stream.ts draws each volley shard as one of its shards, with the
  *    same breath trail, diamond dust and end burst (`IceStreamFx.alsoDraws`); this look draws only the charge.
  * Modes 0 to 2: the burst on the end (the kept shatter's look, ice-bodies.ts, made small and thrown on: lit clear chunks,
- * glassy chips, a little glitter, a two-frame glint; no cloud), and the charge: three small javelins growing at the staff.
+ * glassy chips, a little glitter, a two-frame glint; no cloud), a smaller one
+ * past each body a charged shard goes through, and the charge: three small javelins growing at the staff.
  *
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
@@ -329,6 +330,7 @@ export class IceVolley implements MissileLook {
       else if (mode === 1) this.streak(b);
       else this.vapour(b);
       if (imp >= 0) this.burst(b, b.head, imp, r.seed, 1, lights);
+      for (const h of r.through) if (td >= h.t) this.burst(b, [h.x, this.heightAt(h.x, h.z) + r.y, h.z], td - h.t, r.seed + h.who * 31, 0.5, lights);
     }
     for (const c of charges) this.charge(c, td);
     this.jav.count = Math.min(this.nj, MAX_JAV); this.jav.instanceMatrix.needsUpdate = true;
@@ -417,7 +419,7 @@ export class IceVolley implements MissileLook {
   }
 
   /**
-   * A shard bursting at p, `t` s ago (`k` its strength, 1 at its end): the kept shatter's look (ice-bodies.ts)
+   * A shard bursting at p, `t` s ago (`k` 1 its end, 0.5 passing through a body): the kept shatter's look (ice-bodies.ts)
    * made small and thrown on along the flight: clear chunks of lit ice (two or three big) carried on, tumbling, landing,
    * sliding to a stop and melting; glassy chips tumbling out and gone as they land; a little glitter hanging and twinkling
    * out; a glint of a flash for two frames. No cloud.

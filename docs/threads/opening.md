@@ -1,6 +1,6 @@
 # The campaign opening (the morning everything breaks)
 
-Status: active · Last touched: 2026-11-23
+Status: active · Last touched: 2026-12-10
 Where each stop stands: the board at the top of the [Opening Segment](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) page. The working rules: [staying on track](../campaign/README.md#staying-on-track).
 Record: [brief and route](../campaign/01-opening/brief.md) · [element order](../explorations/2026-11-16-element-order.md) · [encounters](../explorations/2026-11-16-opening-encounters.md) · [battery playtest todo](../explorations/2026-11-10-battery-playtest-todo.md) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) (beats 1 to 7, source `tools/segments/01-opening/`) · [The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) (the route, source `tools/element-order/`) · [canon](../campaign/canon.md) · [stylised 3D](../explorations/2026-11-23-stylised-3d.md) · [flexible building](../explorations/2026-11-23-flexible-building.md)
 
@@ -12,6 +12,7 @@ The opening is now a chain of eight stops: at each one you fix a machine and get
 
 ## Next
 
+- [ ] **The user's answers on building by tier** ([building the first world](../explorations/2026-12-10-building-the-first-world.md#questions-for-the-user), 2026-12-10): a review of the two 3D maps and the gaps between them, proposing a slice (courtyard, yard, infirmary, battery, walks A and B) taken up one tier at a time, with the district redrawn as a seam contract first. Five questions; nothing below changes until they're answered.
 - [ ] **The opening's places from the kit** ([flexible building](../explorations/2026-11-23-flexible-building.md)): the courtyard first, traced from plan D (rev 17) into a scene in the map editor, with the kit growing as the trace needs it (the step list is in the [kit-courtyard thread](kit-courtyard.md)); then a loose paint-over of its greybox for the dressing. The kit needs ramps, sloping roads, larger free curves, wall variants and fountain, statue and tower pieces (the trace's list).
 - [ ] **The map editor** the user and an LLM edit together: its own thread, [map-editor](map-editor.md). Places after the courtyard wait on it.
 - [ ] The yard and the infirmary redone on the kit. Their plan-made levels stay as the layouts' reference: the yard passed flow (rev 3, 7/10), the infirmary flow (rev 7, 8/10).

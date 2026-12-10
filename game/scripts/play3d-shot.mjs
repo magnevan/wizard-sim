@@ -48,6 +48,12 @@ const SHOTS = [
   { name: 'buildings-26', q: 'shot=buildings&cam=26' },
   { name: 'buildings-34', q: 'shot=buildings&cam=34' },
   { name: 'buildings-8', q: 'shot=buildings&cam=8' },
+  // the infirmary's people (--only folk-ward,folk-ward-close,folk-north,folk-field,folk-road): view3d/townsfolk.ts
+  { name: 'folk-ward', q: 'shot=folk-ward&cam=20' },
+  { name: 'folk-ward-close', q: 'shot=folk-cots&cam=9' },
+  { name: 'folk-north', q: 'shot=folk-north&cam=14' },
+  { name: 'folk-field', q: 'shot=folk-field&cam=14' },
+  { name: 'folk-road', q: 'shot=folk-road&cam=14' },
   // the perf note: 240 frames at the default distance (times are the last 120)
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));

@@ -1,0 +1,66 @@
+{
+ "slug": "nurse",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "Armature|walking_man|baselayer",
+   "duration": 1.0333,
+   "stride": 1.5717
+  },
+  "run": {
+   "source": "Armature|running|baselayer",
+   "duration": 0.6333,
+   "stride": 1.9269
+  },
+  "idle": {
+   "source": "Idle",
+   "duration": 4.0
+  },
+  "kneel": {
+   "source": "Kneel_on_One_Knee_and_Stand",
+   "duration": 2.5333
+  },
+  "fetch": {
+   "source": "Female_Crouch_Pick_Up_Place_Side",
+   "duration": 9.5333
+  },
+  "look": {
+   "source": "Long_Breathe_and_Look_Around",
+   "duration": 11.2667
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.376,
+ "props": [],
+ "tris": 4999,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

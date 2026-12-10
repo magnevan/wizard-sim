@@ -40,6 +40,7 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
 - 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
@@ -60,6 +61,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-06 · [Coated fields: the coat is a layer in the glass pane's shader](code/2026-12-06-coated-fields.md)
 - 2026-12-05 · [A compiled kit scene carries its floors' heights and its water's shore fields, baked by tools/kit/bake.py](code/2026-12-05-baked-ground.md)
 - 2026-12-05 · [A burst with extras draws its leader's own burst](code/2026-12-05-burst-leaders.md)

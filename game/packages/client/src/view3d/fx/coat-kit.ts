@@ -60,11 +60,15 @@ export interface CoatLook {
   /** The glass layer's GLSL function name, and its source (with any uniforms it declares). */
   readonly fn: string;
   readonly glsl: string;
+  /** Optional: a name for the build of `glsl` in use now, when it varies (the pane is rebuilt when the name changes). */
+  variant?(): string;
   /** Optional GLSL function (same arguments as fn) giving how much this coat dims the pane's own glass tint and glow
    *  where it covers it, 0..1; none means 0, so the glass draws as it always has. */
   readonly dim?: string;
   readonly uniforms?: Record<string, THREE.IUniform>;
   readonly group?: THREE.Object3D;
+  /** Meshes for the stage's distortion pass (FxStage.distort): the coat bending what is behind it. */
+  readonly haze?: THREE.Object3D;
   update?(segs: CoatSeg[], hits: CoatHit[], t: number, heightAt: HeightAt, lights: SpellLights | null): void;
   reset?(): void;
   dispose?(): void;

@@ -73,6 +73,25 @@ describe('map editor ops', () => {
     expect(() => applyOps(base(), [{ op: 'add', kind: 'building', building: '../x', at: [2, 1] }])).toThrow(OpError);
   });
 
+  it("places, moves, renames and tags markers (the sim's starts and exits), and refuses a bad marker id", () => {
+    const r = applyOps(base(), [
+      { op: 'add', kind: 'marker', id: 'start-0', at: [1.2, 1.6], name: 'seat 0' },
+      { op: 'add', kind: 'marker', at: [3, 2] },
+      { op: 'move', id: 'start-0', by: [0.5, 0] },
+      { op: 'rename', id: 'marker-1', to: 'gate-west' },
+      { op: 'set', id: 'gate-west', tag: 'vista' },
+    ]);
+    expect(r.minted).toEqual(['start-0', 'marker-1']);
+    expect(r.scene.objects.slice(1)).toEqual([
+      { kind: 'marker', id: 'start-0', at: [1.7, 1.6], name: 'seat 0' },
+      { kind: 'marker', id: 'gate-west', at: [3, 2], tag: 'vista' },
+    ]);
+    expect(dumpScene(r.scene)).toContain('{"kind": "marker", "id": "start-0", "at": [1.7, 1.6], "name": "seat 0"}');
+    expect(() => applyOps(base(), [{ op: 'add', kind: 'marker', id: 'Start 0', at: [1, 1] }])).toThrow(OpError);
+    expect(() => applyOps(base(), [{ op: 'add', kind: 'marker', id: 'gate-a' }])).toThrow(OpError);
+    expect(() => applyOps(r.scene, [{ op: 'rename', id: 'gate-west', to: 'start-0' }])).toThrow(OpError);
+  });
+
   it('writes the same file layout as tools/kit/scene.py', () => {
     const file = new URL('../../../../tools/kit/scenes/patch-b.scene.json', import.meta.url);
     const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');   // git may check it out with CRLF

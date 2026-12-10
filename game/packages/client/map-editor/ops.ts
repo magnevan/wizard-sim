@@ -15,7 +15,9 @@ export type Shift = { axis: 'x' | 'y'; at: number; n: number };
 export class OpError extends Error {}
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', building: 'b' };
+const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', building: 'b', marker: 'marker-' };
+/** A marker's id, as tools/kit/room.py takes it: start-0 to start-3, dummy-<n>, gate-..., door-..., or any other name. */
+const MARKER_ID = /^[a-z][a-z0-9-]*$/;
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const slug = (s: string) => s.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
 const num = (v: unknown, what: string): number => {
@@ -133,6 +135,11 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
             if (typeof obj.building !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(obj.building)) throw new OpError('a building needs building: "<name>" (a file in tools/kit/buildings)');
             obj.name ??= obj.building;
           }
+          if (kind === 'marker') {   // a spot the sim knows by its id (room.py: the seats' starts, dummies, exits, tagged spots): at, tag?, name?
+            pt(obj.at, 'at');
+            if (!MARKER_ID.test(id)) throw new OpError(`a marker's id is lower-case letters, digits and dashes (start-0, gate-yard), not ${JSON.stringify(id)}`);
+            if (obj.tag != null && typeof obj.tag !== 'string') throw new OpError("a marker's tag is a string (game/content/tags.json markers)");
+          }
           if (kind === 'pipe') {   // a conduit pipe along a route (compile.py, kit-pipe.ts): pts [[x, y] or [x, y, z m], ...], h? (m above the floor), r? (u)
             const ps = obj.pts as unknown[];
             if (!Array.isArray(ps) || ps.length < 2) throw new OpError('a pipe needs pts: [[x, y] or [x, y, z], ...], two or more');
@@ -167,7 +174,18 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
           const obj = sc.objects.find((x) => x.id === o.id);
           if (!obj) throw new OpError(`no object ${JSON.stringify(o.id)}`);
           const [dx, dy] = pt(o.by, 'by');
-          eachPoint(obj, ([x, y]) => [x + dx, y + dy]);
+          const r6 = (v: number) => Math.round(v * 1e6) / 1e6;   // 46.6 + 0.5 stays 47.1 in the file
+          eachPoint(obj, ([x, y]) => [r6(x + dx), r6(y + dy)]);
+          break;
+        }
+        case 'rename': {   // an object's id (a marker's is what the sim knows it by); it keeps its place in the list
+          const obj = sc.objects.find((x) => x.id === o.id);
+          if (!obj) throw new OpError(`no object ${JSON.stringify(o.id)}`);
+          const to = o.to;
+          if (typeof to !== 'string' || !(obj.kind === 'marker' ? MARKER_ID : /^[A-Za-z0-9][\w.-]*$/).test(to)) throw new OpError(`to must be an id (lower-case letters, digits and dashes for a marker), not ${JSON.stringify(to)}`);
+          if (to !== obj.id && sc.objects.some((x) => x.id === to)) throw new OpError(`id ${to} is taken`);
+          const i = sc.objects.indexOf(obj);
+          sc.objects[i] = Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, k === 'id' ? to : v])) as Obj;
           break;
         }
         case 'remove': {

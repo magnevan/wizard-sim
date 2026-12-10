@@ -1,6 +1,6 @@
 # A map editor the user and an LLM share
 
-Status: active; the tools (paint, stairs, curves, rounds, lines, props and set pieces, scatters and dressing, concept images, pins), draft and Save, and stones laid in the background are built; on `main` since the kit branches merged; next: curved flights, a walk mode · Last touched: 2026-12-06
+Status: active; the tools (paint, stairs, curves, rounds, lines, props and set pieces, scatters and dressing, markers, concept images, pins), draft and Save (which re-exports a room scene's sim room), and stones laid in the background are built; on `main` since the kit branches merged; next: curved flights, a walk mode · Last touched: 2026-12-10
 Record: [the spec](../explorations/2026-11-23-map-editor.md) · [flexible building](../explorations/2026-11-23-flexible-building.md) (the kit, the grid, who draws the layout) · [the decision](../decisions/log.md#2026-11-23-a-square-grid-and-a-modular-kit-the-llm-arranges-layout-code-places-geometry-explorations2026-11-23-flexible-buildingmd) · the kit: `tools/kit/` · [the opening thread](opening.md) (the places it's for)
 
 ## Where it stands

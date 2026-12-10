@@ -9,7 +9,7 @@
  * carry it. Tuning live is a local, dev-only thing until then.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, COMBAT, DAMAGE, PERKS, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE } from './config';
+import { ARMS, BODY, COMBAT, DAMAGE, NAV, PERKS, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -27,6 +27,8 @@ export interface Tunable {
 
 /** One-line explanations for the numbers that matter most to feel. */
 export const TUNING_HELP: Readonly<Record<string, string>> = {
+  'nav.windowW': "Enemy nav: how wide (u) each wizard's path window is; enemies outside it walk straight at the wizard. Applies at the next room load.",
+  'nav.windowH': "Enemy nav: how deep (u) each wizard's path window is. Applies at the next room load.",
   'structures.turretShotCost': 'A turret shot costs this share of its runes (0.5 = half). Shots fire uncharged, like your tap cast.',
   'structures.turretShare': 'All your turrets together spend at most this share of your total regen R from their main element; shots slow down to fit (and slow further with more turrets).',
   'body.castWalk': 'How fast you walk while holding a channel or charge, as a fraction of walk speed (1 = no slow-down, 0 = rooted). Hold LMB and RMB together to walk and cast.',
@@ -141,6 +143,7 @@ table('combat', 'Damage per rune', COMBAT as unknown as Record<string, unknown>)
 table('status', 'Statuses', STATUS as unknown as Record<string, unknown>);
 table('shapes', 'Spell shapes', SHAPES as unknown as Record<string, unknown>);
 table('structures', 'Shield & Sigil', STRUCT as unknown as Record<string, unknown>);
+table('nav', 'Enemy nav', NAV as unknown as Record<string, unknown>);
 table('arms', 'Weapons & guards', ARMS as unknown as Record<string, unknown>);
 table('body', 'Bodies', BODY as unknown as Record<string, unknown>);
 table('surface', 'Surfaces', SURFACE as unknown as Record<string, unknown>);

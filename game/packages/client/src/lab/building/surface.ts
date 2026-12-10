@@ -69,7 +69,7 @@ export function picture(name: string, o: { rough?: number; metal?: number; glow?
           .replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n\ttotalEmissiveRadiance *= texture2D( emissiveMap, vEmissiveMapUv + pOff ).rgb;\n#endif')
           .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D( normalMap, vNormalMapUv + pOff ).xyz * 2.0 - 1.0;\n\tmapN.xy *= normalScale;\n\tnormal = normalize( tbn * mapN );');
       };
-      m.customProgramCacheKey = () => 'building-picture-deep-3';
+      m.customProgramCacheKey = () => 'building-picture-deep-4';
     }
   }
   return m;
@@ -145,12 +145,16 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
   vec3 pT = q1p * s0.x + q0p * s1.x, pB = q1p * s0.y + q0p * s1.y;
   float pd = max(dot(pT, pT), dot(pB, pB));
   float pH = pAt(vNormalMapUv);
-  // from far off the shift is under a pixel: the steps are skipped there, and the normal map carries the relief alone
-  if (pd > 0.0 && pDepth * 3.0 > length(s0) + length(s1)) {
+  // from far off the shift is under a pixel: the steps are skipped there, and the normal map carries the relief alone.
+  // Drawn joints only a few pixels wide are not stepped into either (a joint 3 pixels to a side or less not at all,
+  // easing to the whole depth at 6): the shift would be as wide as the joint and break its line into dots.
+  // why: code/2026-12-10-building-flicker
+  float pk = pBlock.x > 0.0 ? clamp((pBlock.z + pShoulder) / max(pW, 1e-6) / 3.0 - 1.0, 0.0, 1.0) : 1.0;
+  if (pd > 0.0 && pk > 0.0 && pDepth * 3.0 > length(s0) + length(s1)) {
     float ps = inversesqrt(pd);
     vec3 pV = normalize(vViewPosition);
     vec3 vt = vec3(dot(pV, pT * ps), dot(pV, pB * ps), dot(pV, pN));
-    vec2 stepUv = vt.xy / max(vt.z, 0.3) * pDepth / 6.0;
+    vec2 stepUv = vt.xy / max(vt.z, 0.3) * pDepth * pk / 6.0;
     float level = 1.0, before = pH; vec2 at = vNormalMapUv; bool moved = false;
     for (int i = 0; i < 6; i++) {
       if (pH >= level) break;
@@ -261,7 +265,9 @@ let waved: THREE.DataTexture | null = null;
 const G_PARS = /* glsl */`
 uniform float gTile, gGlow, gDepth; uniform vec3 gSky;
 float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 gPane; vec2 gBend; float gLead; vec2 gAt; float gOwn, gTall;
+vec2 gPane; vec2 gBend; float gLead, gShade; vec2 gAt; float gOwn, gTall;
+// half the width of the lead between two panes, in metres
+const float G_CAME = 0.014;
 `;
 // the pane's own shape: broad waves, and small leaded panes that each sit at a slightly different angle. The pane's
 // coordinates say which window it is, where in it this is (metres from its middle, and up from its foot) and how tall it is
@@ -273,9 +279,18 @@ vec4 gw = texture2D( normalMap, vNormalMapUv );
   gAt = vec2(graw.x - 64.0 * gOwn - 32.0, graw.y - 32.0 * gTall);
   vec2 gq = gAt / vec2(0.24, 0.32);
   gPane = floor(gq) + gOwn * 7.0;
-  vec2 ge = min(fract(gq), 1.0 - fract(gq)) * vec2(0.24, 0.32);
-  gLead = smoothstep(0.001, 0.005, min(ge.x, ge.y));
+  vec2 gf = fract(gq), ge = min(gf, 1.0 - gf) * vec2(0.24, 0.32);
+  // the lead between the panes: a came G_CAME to each side of the panes' edge, its face a round. One thinner than a
+  // pixel is drawn a pixel wide and that much fainter, so a far window's leading does not sparkle
+  float gd = min(ge.x, ge.y), gpx = length(fwidth(graw)) * 0.7, ghw = max(G_CAME, gpx);
+  float gc = (1.0 - smoothstep(ghw - gpx * 0.5, ghw + gpx * 0.5, gd)) * min(1.0, G_CAME / ghw);
+  gLead = 1.0 - gc;
+  // the pane beside a came lies in its shade
+  gShade = mix(0.62, 1.0, smoothstep(ghw, ghw * 2.4, gd));
+  vec2 gside = ge.x < ge.y ? vec2(gf.x < 0.5 ? 1.0 : -1.0, 0.0) : vec2(0.0, gf.y < 0.5 ? 1.0 : -1.0);
   gBend = (gw.xy * 2.0 - 1.0) * 0.26 + (vec2(gH(gPane), gH(gPane + 19.19)) - 0.5) * 0.04;
+  gBend = mix(gBend, gside * min(gd / ghw, 1.0) * 1.1, gc);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.19, 0.18), gc);
   normal = normalize( tbn * normalize( vec3( gBend, 1.0 ) ) );
 }
 `;
@@ -311,7 +326,7 @@ const G_ROOM = /* glsl */`
   vec3 mirror = mix(vec3(0.2, 0.14, 0.1), gSky, smoothstep(-0.1, 0.5, ry));
   float fres = 0.03 + 0.4 * pow(1.0 - max(dot(normal, gV), 0.0), 3.0);
   vec3 pane = room * gGlow * (1.0 - fres) + mirror * fres;
-  totalEmissiveRadiance = mix(pane * 0.55, pane, gLead);
+  totalEmissiveRadiance = mix(pane * 0.1, pane * gShade, gLead);
 }
 `;
 /**
@@ -332,7 +347,7 @@ export function glazing(o: { glow?: number; depth?: number; sky?: number } = {})
       .replace('#include <normal_fragment_maps>', G_NORMAL)
       .replace('#include <emissivemap_fragment>', G_ROOM);
   };
-  m.customProgramCacheKey = () => 'building-glazing-5';
+  m.customProgramCacheKey = () => 'building-glazing-6';
   return m;
 }
 
@@ -396,6 +411,6 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-10';
+  m.customProgramCacheKey = () => 'building-surface-11';
   return m;
 }

@@ -90,6 +90,9 @@ const SHOTS: Record<string, { room?: string; wiz: [number, number][]; gob: [numb
   'practice-fire': { room: 'practice', wiz: [[27, 25.5], [33, 28]], gob: [], face: 0.75, spell: 'fire+fire+fire/force', at: [27, 19], ticks: 70 },
   // the buildings yard (88 x 60 u): one wizard up on stone-demo's porch landing, one on its bottom step
   buildings: { room: 'buildings', wiz: [[44, 36], [46, 40.5]], gob: [], face: 0.75 },
+  // close looks for flicker (with &local=0 and a small &cam=): at the porch's columns, and at the right wing's doors
+  'buildings-porch': { room: 'buildings', wiz: [[39, 36.6], [30, 48]], gob: [], face: 0.75 },
+  'buildings-doors': { room: 'buildings', wiz: [[62, 39.5], [80, 48]], gob: [], face: 0.75 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
   // the infirmary's well and its lines (the fix: sim infirmary.ts; &at=free or &at=lit for after), two wizards south of it

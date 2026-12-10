@@ -125,4 +125,11 @@ describe('building openings', () => {
     v.openings = [{ ...newOpenings(v, 'window'), count: 2, walls: [0], rows: 2, every: 3.5, height: 2, sill: 1 }];
     expect(cut(v).parts.find((p) => p.mat === 'glass')!.faces).toHaveLength(4);
   });
+  it('a door on the ground has a threshold: none of its faces lies level in the ground\'s plane facing up', () => {
+    const v = box('a'); v.openings = [{ ...newOpenings(v, 'door'), walls: [0] }];
+    const level = cut(v).parts.flatMap((p) => p.faces).filter((f) => f.out[2] > 0.5 && f.pts.every((p) => Math.abs(p[2]) < 1e-6));
+    expect(level).toHaveLength(0);
+    const sill = cut(v).parts.flatMap((p) => p.faces).filter((f) => f.out[2] > 0.5 && f.pts.every((p) => Math.abs(p[2] - 0.05) < 1e-6));
+    expect(sill.length).toBeGreaterThan(0);
+  });
 });

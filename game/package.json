@@ -29,6 +29,7 @@
     "editor:check": "node scripts/editor-check.mjs",
     "fps:lab": "node scripts/lab-fps.mjs",
     "check:net": "npm run build && node scripts/net-e2e.mjs --gpu",
+    "check:net:headless": "npm run build && node scripts/net-e2e.mjs --norender",
     "check:menu": "npm run build && node scripts/menu-check.mjs",
     "check:loading": "npm run build && node scripts/loading-check.mjs",
     "check:report": "npm run build && node scripts/report-check.mjs",

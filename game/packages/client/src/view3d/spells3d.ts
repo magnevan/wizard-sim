@@ -17,7 +17,7 @@ import { ArcaneBeams } from './fx/arcane';
 import { ColdNovas } from './fx/cold';
 import { FireWaves } from './fx/fire-wave';
 import { EarthFx } from './fx/earth';
-import { FireSpray, type FireSheets } from './fx/fire';
+import { FireSpray } from './fx/fire';
 import { FireFloor } from './fx/fire-floor';
 import { SurfGrid, sprays, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } from './fx/from-sim';
 import { SpellLights } from './fx/lights';
@@ -54,8 +54,6 @@ import { WindupTells } from './fx/windup';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
 import { prof } from '../profiler';
-
-const fxUrls = import.meta.glob<string>('../../../../content/generated/fx/fire-*.png', { eager: true, query: '?url', import: 'default' });
 
 /** What the view hands each frame besides the world. */
 export interface SpellFrame {
@@ -241,26 +239,19 @@ export class Spells3D {
   /** The floor's height (u) under sim point (x, z); 0 off the scene. */
   private simHeight(x: number, z: number): number { const h = this.heightAt(sceneX(x), sceneZ(z)); return Number.isNaN(h) ? 0 : h; }
 
-  /** Load the painted sheets and make the effects (they take the sheets as they're made). */
+  /** Make the fire effects (the painted sheets load with fx/fire-sheets.ts). */
   async load(): Promise<void> {
-    const loader = new THREE.TextureLoader();
-    const sheet = (name: string) => {
-      const url = Object.entries(fxUrls).find(([p]) => p.endsWith(`/${name}.png`))?.[1];
-      return url ? loader.loadAsync(url).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch(() => null) : Promise.resolve(null);
-    };
-    const [wisps, tongues] = await Promise.all([sheet('fire-wisps'), sheet('fire-tongues')]);
-    const sheets: FireSheets = { wisps, tongues };
     const simHeight = (x: number, z: number) => this.simHeight(x, z);
     for (let s = 0; s < MAX_SEATS; s++) {
       SPRAYS.forEach((d, k) => {
-        const f = new FireSpray('b', sheets, d.seed[0] + s * d.seed[1], d.el);
+        const f = new FireSpray(d.seed[0] + s * d.seed[1], d.el);
         f.fan.heightAt = simHeight;
         this.spraysBy[k].push(f);
         this.show(f.group, d.name);
       });
     }
     this.grid = new SurfGrid(simHeight);
-    this.floor = new FireFloor('b', sheets, this.grid, 23);
+    this.floor = new FireFloor(this.grid, 23);
     this.show(this.floor.group, 'floor');
   }
 

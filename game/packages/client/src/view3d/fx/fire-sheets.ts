@@ -7,21 +7,19 @@
  * - `smokeburn`: a smoke puff thinning out over 4 frames, as one density channel: the spray's, the wave's and the floor's smoke.
  * - `cracks`: a tileable charred bed with glowing cracks, under the floor's flames.
  * - `flow`: a tileable texture of flame tongues streaming upward, scrolled through the body mesh (fire-body.ts).
- * - `smoke` (4 × 4 pale puffs), `licks` (4 × 4 long flame tongues), `rolls` (4 × 4 rolling flame masses) and `puff2`,
- *   `rise`, `impact` (prep.py parts2: lopsided puffs, upright ground flames, a fire splash): loaded, drawn by nothing.
- *   hack: #44
+ * - `rise`: upright ground flames (prep.py parts2), the Fire coat's flames (coat-fire.ts).
  *
  * They load as this module loads (a top-level await), so anything that imports the fire has them before its first
  * frame: a frozen shot never catches a flame without its picture. Outside a browser (tests) they stay null.
  */
 import * as THREE from 'three';
 
-const urls = import.meta.glob<string>('../../../../../content/generated/fx/fire-{smoke,cracks,licks,flow,rolls,burn,smokeburn,puff2,rise,impact}.png', { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob<string>('../../../../../content/generated/fx/fire-{cracks,flow,burn,smokeburn,rise}.png', { eager: true, query: '?url', import: 'default' });
 
-export interface FireTex { smoke: THREE.Texture | null; cracks: THREE.Texture | null; licks: THREE.Texture | null; flow: THREE.Texture | null; rolls: THREE.Texture | null; burn: THREE.Texture | null; smokeburn: THREE.Texture | null; puff2: THREE.Texture | null; rise: THREE.Texture | null; impact: THREE.Texture | null }
+export interface FireTex { cracks: THREE.Texture | null; flow: THREE.Texture | null; burn: THREE.Texture | null; smokeburn: THREE.Texture | null; rise: THREE.Texture | null }
 
 /** The sheets, once loaded (null if missing). */
-export const FIRE_TEX: FireTex = { smoke: null, cracks: null, licks: null, flow: null, rolls: null, burn: null, smokeburn: null, puff2: null, rise: null, impact: null };
+export const FIRE_TEX: FireTex = { cracks: null, flow: null, burn: null, smokeburn: null, rise: null };
 
 async function load(name: keyof FireTex, tile = false): Promise<void> {
   const url = Object.entries(urls).find(([p]) => p.endsWith(`/fire-${name}.png`))?.[1];
@@ -34,7 +32,7 @@ async function load(name: keyof FireTex, tile = false): Promise<void> {
   } catch { /* drawn without it */ }
 }
 
-if (typeof document !== 'undefined') await Promise.all([load('smoke'), load('cracks', true), load('licks'), load('flow', true), load('rolls'), load('burn'), load('smokeburn'), load('puff2'), load('rise'), load('impact')]);
+if (typeof document !== 'undefined') await Promise.all([load('cracks', true), load('flow', true), load('burn'), load('smokeburn'), load('rise')]);
 
 /**
  * GLSL: one cell of a sheet of `cols` × `rows` cells, `q` 0..1 across it (y up), picked by `pick` (0..1) and mirrored

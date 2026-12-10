@@ -14,6 +14,7 @@
 //   - nothing has it open: no process has its folder as working directory (a live Claude session or a
 //     server), and no process's command line names it
 //   - no commit or checkout in it for --min-age hours
+//   - no other worktree lives inside its folder (deleting it would delete that one too)
 // Before a folder is deleted, every symlink and junction in it is removed on its own (never what it points at):
 // git and rm follow a Windows junction while deleting, so a node_modules linked to another worktree's would take
 // that worktree's node_modules, and through npm's workspace links its packages, with it (court-kit, 2026-11-25).
@@ -156,6 +157,9 @@ function cutLinks(root) {
 }
 const linkNote = (c) => c.outside.length && `${c.outside.length} link(s) to elsewhere cut first (${c.outside.slice(0, 2).join('; ')}${c.outside.length > 2 ? '; ...' : ''})`;
 
+/** Other worktrees (any, pruned or not) whose folder lies inside this path: deleting it would delete them too. */
+const nestedIn = (path) => listing.filter((o) => norm(o.path) !== norm(path) && (norm(o.path) + '/').startsWith(norm(path) + '/')).map((o) => basename(o.path));
+
 const rows = [];
 const say = (name, verdict, why) => rows.push({ name, verdict, why });
 
@@ -168,6 +172,8 @@ for (const w of listing.slice(1)) {
   const sessionPid = w.locked && /^claude session .*\(pid (\d+)\)$/.exec(reason)?.[1];
   if (w.locked && !sessionPid) { say(name, 'keep', `pinned${reason ? `: ${reason}` : ''}`); continue; }
   if (sessionPid && pidAlive(Number(sessionPid))) { say(name, 'keep', `its Claude session is running (pid ${sessionPid})`); continue; }
+  const nested = nestedIn(w.path);
+  if (nested.length) { say(name, 'keep', `contains worktree ${nested.join(', ')}: removing it would delete them too`); continue; }
   const dirty = (tryGit(w.path, 'status', '--porcelain') ?? '?').split('\n').filter(Boolean).length;
   if (dirty) { say(name, 'keep', `${dirty} uncommitted change${dirty > 1 ? 's' : ''}`); continue; }
   const into = mergedInto(w.head, w.branch);
@@ -220,6 +226,8 @@ for (const name of existsSync(WT_DIR) ? readdirSync(WT_DIR) : []) {
     unknown = checked.split('\n').filter((l) => l.endsWith(' missing')).length;
   }
   if (unknown) { say(name, 'UNMERGED', `orphan folder with ${unknown} file(s) not in git`); continue; }
+  const nested = nestedIn(path);
+  if (nested.length) { say(name, 'keep', `orphan folder contains worktree ${nested.join(', ')}`); continue; }
   const busy = inUse(path);
   if (busy) { say(name, 'keep', `orphan folder, ${busy}`); continue; }
   if (!APPLY) { say(name, 'prune', `orphan folder, all ${files.length} file(s) already in git`); continue; }

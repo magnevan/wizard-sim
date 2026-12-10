@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER } from './weather';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
+import { optOn } from '../dev-options';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
@@ -1077,7 +1078,20 @@ float cloudShade(vec3 wp) {
 }
 `;
 const cloudy = new WeakSet<THREE.Material>();
-/** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
+/**
+ * Whether a material is lit as a matte surface: diffuse light and a fitted sheen from the sky, without the sun's
+ * specular lobe, the environment's reflection and their lookups. True of rough, non-metal surfaces with no maps saying
+ * otherwise, where the picture stays within a few percent; userData.shiny keeps the full lighting (wet sand). why: code/2026-12-10-courtyard-frame-time
+ */
+function isMatte(m: THREE.Material): boolean {
+  const s = m as THREE.MeshStandardMaterial;
+  return optOn('matte') && !!s.isMeshStandardMaterial && !(s as unknown as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial && !s.transparent && !s.userData.shiny
+    && s.metalness === 0 && !s.metalnessMap && !s.roughnessMap && s.roughness >= 0.8;
+}
+/**
+ * Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes),
+ * and light the matte ones the short way (isMatte).
+ */
 export function cloudify(root: THREE.Object3D) {
   root.traverse((o) => {
     const mats = (o as THREE.Mesh).material;
@@ -1087,17 +1101,38 @@ export function cloudify(root: THREE.Object3D) {
       if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !(m as THREE.MeshLambertMaterial).isMeshLambertMaterial && !(m as THREE.MeshPhongMaterial).isMeshPhongMaterial) continue;
       cloudy.add(m);
       const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+      const matte = isMatte(m);
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
+        if (matte) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+          void RE_Direct_Rough( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+            vec3 irradiance = saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color;
+            reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ); }
+          void RE_IndirectDiffuse_Rough( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+            reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ); }
+          void RE_IndirectSpecular_Rough( const in vec3 radiance, const in vec3 irradiance, const in vec3 clearcoatRadiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+            // the environment's sheen from the sky's own irradiance and a fitted curve, in place of the reflection's lookups
+            vec4 r = material.roughness * vec4( -1.0, -0.0275, -0.572, 0.022 ) + vec4( 1.0, 0.0425, 1.04, -0.04 );
+            float a004 = min( r.x * r.x, exp2( -9.28 * saturate( dot( geometryNormal, geometryViewDir ) ) ) ) * r.x + r.y;
+            vec2 ab = vec2( -1.04, 1.04 ) * a004 + r.zw;
+            vec3 spec = material.specularColor * ab.x + material.specularF90 * ab.y;
+            reflectedLight.indirectSpecular += irradiance * RECIPROCAL_PI * spec;
+            reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - spec ); }
+          #undef RE_Direct
+          #undef RE_IndirectDiffuse
+          #undef RE_IndirectSpecular
+          #define RE_Direct RE_Direct_Rough
+          #define RE_IndirectDiffuse RE_IndirectDiffuse_Rough
+          #define RE_IndirectSpecular RE_IndirectSpecular_Rough`);
         Object.assign(sh.uniforms, CLOUD_U);
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`)
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
             { // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
-              vec3 clW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; float clS = cloudShade(clW);
+              vec3 clW = (-vViewPosition - viewMatrix[3].xyz) * mat3(viewMatrix); float clS = cloudShade(clW);
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS); }`);
       };
-      m.customProgramCacheKey = () => `${key()}|cl`;
+      m.customProgramCacheKey = () => `${key()}|cl${matte ? 'm' : ''}`;
       m.needsUpdate = true;
     }
   });

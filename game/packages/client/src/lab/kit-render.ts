@@ -265,6 +265,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
   // the costly floors draw from the ground cache (ground-cache.ts) where it's baked, and bake into it
   const bake = vary || weath || !!natural || stone >= 0;
   m.userData.grBake = bake;
+  if (natural === 'sand') m.userData.shiny = true;   // its waterline shines (below)
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tpMap = { value: tex }; sh.uniforms.tpScale = { value: 1 / tile };
     sh.uniforms.tpFlow = { value: new THREE.Vector2(...flow) }; sh.uniforms.tpTime = TP_TIME;

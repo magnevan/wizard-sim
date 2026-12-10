@@ -25,7 +25,7 @@ const STEP = 6, BOX = 48;
 /** The layer of the camera that sees nothing; the lights are on it too, so that render's lights match the frame's. */
 const NONE = 31;
 /** The most patches a frame puts back one by one (more: the whole map), and how often the whole map is put back anyway (frames). */
-const MAX_RECTS = 96, FULL_EVERY = 240;
+const MAX_RECTS = 512, FULL_EVERY = 240;
 /** A patch's margin round its mover's bounding sphere (u), and how much a skinned mesh's pose may reach past its rest sphere. */
 const PAD = 0.75, POSE = 1.6;
 

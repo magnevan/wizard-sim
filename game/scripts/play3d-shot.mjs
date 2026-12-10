@@ -1,10 +1,10 @@
-// usage: node scripts/play3d-shot.mjs [out-dir] [--gpu] [--only name,name]   (npm run shot:3d)
+// usage: node scripts/play3d-shot.mjs [out-dir] [--gpu] [--only name,name] [--query "matte=0"]   (npm run shot:3d)
 // The 3D page's step 0 shots (index.html, docs/explorations/2026-11-25-port-3d-plan.md): the court at several camera
 // distances with two wizards and six goblins standing on the plaza, and a wizard behind the great hall with fading on
 // and off, at 1920 x 1080, as <name>.png in out-dir (default shots/port-3d/view). Then a perf note: frame and render
 // time, draw calls and triangles, load time and MB, written to perf.json there.
 // Serves the dev server on DEV_PORT (default 5293), or uses DEV_URL (e.g. http://localhost:5192) if one is running.
-// Software GL (SwiftShader) by default, which works anywhere but is slow; --gpu asks Chrome for the real GPU (D3D11).
+// --query adds URL options to every shot (to compare a switch). Software GL (SwiftShader) by default, which works anywhere but is slow; --gpu asks Chrome for the real GPU (D3D11).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
@@ -14,7 +14,7 @@ import { startLab, takeOpt } from './lab-page.mjs';
 const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
-const only = takeOpt(args, 'only', '');
+const only = takeOpt(args, 'only', ''), extra = takeOpt(args, 'query', '');
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
 
@@ -63,7 +63,7 @@ try {
   await page.setViewport({ width: 1920, height: 1080 });
   for (const s of SHOTS) {
     const t0 = Date.now();
-    await page.goto(lab.url(s.q), { waitUntil: 'load', timeout: 180000 });
+    await page.goto(lab.url(extra ? `${s.q}&${extra}` : s.q), { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 600000, polling: 2000 });
     const err = await page.evaluate(() => window.__error);
     if (err) throw new Error(`${s.name}: ${err}`);

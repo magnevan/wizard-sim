@@ -135,6 +135,9 @@ try {
     // a one-off question: the file's text is a function body run in the page (window.__parts, window.wizardSim), its result printed
     const out = await page.evaluate(`(async () => { ${readFileSync(evalFile, 'utf8')} })()`);
     console.log(typeof out === 'string' ? out : JSON.stringify(out, null, 1));
+    // (a picture the file left as a data URL in window.__shot lands beside the build)
+    const shot = await page.evaluate(() => window.__shot);
+    if (shot) { const f = join(GAME, 'shots/profile/eval.jpg'); writeFileSync(f, Buffer.from(shot.split(',')[1], 'base64')); console.log('picture ->', f); }
     await browser.close();
     process.exit(0);
   }

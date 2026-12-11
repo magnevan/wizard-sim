@@ -14,7 +14,8 @@ Only the user approves story facts. Edit the approved facts here and record revi
 - Classic fantasy with a light touch: warmth and the odd dry joke, not slapstick. Friendly fire makes its own comedy. (`vision.md` pillar 5; "Your Go" rejected as "too goofy and slapstick".)
 - Linear, region to region. You get sent to solve an issue, and that naturally brings experience and new regions. No explicit circuit, no reputation system. (Decision "The story's hook is a year when the veins shift".)
 - The party is a cohort. Every line is written to "you", and no beat depends on how many players there are. (World and Progression `q-5-cohort`.)
-- You are not brand-new to the academy. You are new to spellcasting, as everyone is, but able enough at the work to be sent to do it: "I don't like being a new cohort. It wouldn't make sense that you'd be doing this work if you're brand new." (The user, 2026-12-11; [record](../decisions/design/2026-12-11-not-a-new-cohort.md).) Who you are instead is open.
+- You are not brand-new to the academy. You are new to spellcasting, as everyone is, but able enough at the work to be sent to do it: "I don't like being a new cohort. It wouldn't make sense that you'd be doing this work if you're brand new." (The user, 2026-12-11; [record](../decisions/design/2026-12-11-not-a-new-cohort.md).)
+- You are graduates of the academy, and the game opens on the morning your postings are to be read out. That is why you are trusted with the work, and why you are sent from region to region afterwards. (The user picked this from three sketches, 2026-12-11: "I like 1." [Record](../decisions/design/2026-12-11-graduates-on-posting-morning.md).)
 - Many characters met in simple ways, with the world carrying the story. (Pillar 5.)
 
 ### The world

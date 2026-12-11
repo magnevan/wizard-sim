@@ -90,6 +90,12 @@ const SHOTS: Record<string, { room?: string; wiz: [number, number][]; gob: [numb
   'practice-fire': { room: 'practice', wiz: [[27, 25.5], [33, 28]], gob: [], face: 0.75, spell: 'fire+fire+fire/force', at: [27, 19], ticks: 70 },
   // the buildings yard (88 x 60 u): one wizard up on stone-demo's porch landing, one on its bottom step
   buildings: { room: 'buildings', wiz: [[44, 36], [46, 40.5]], gob: [], face: 0.75 },
+  // the opening's grey walk (746 x 466 u; a paper-map point (x, y) is (x + 310, y + 300) here): the start court, the armillary,
+  // the gorge bridge by the battery, the cliff road's middle tier
+  district: { room: 'district', wiz: [[342, 168], [344, 169]], gob: [], face: 0.75 },
+  'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },
+  'district-gorge': { room: 'district', wiz: [[520, 108], [524, 109]], gob: [], face: 0.75 },
+  'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
   // a Fire spray by the infirmary's lantern post, for the night's light (&mood=night&runes=1)

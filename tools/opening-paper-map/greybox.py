@@ -1,0 +1,178 @@
+"""usage: python tools/opening-paper-map/greybox.py   -> tools/kit/scenes/district.scene.json
+The opening's grey walk: the whole district (docs/campaign/01-opening/district.md) as one kit scene, so the hour can
+be walked end to end before any place is designed. Every stop is its footprint at the district's position and height,
+joined by roads and flights; the built courtyard and infirmary are flat stand-ins here. Positions are the paper map's
+(make.py): game units, x east, y south, the armillary at (0, 0). After it: python tools/kit/compile.py district --room."""
+import json, math, os
+
+OX, OY, W, H, G = -310, -300, 746, 466, 2          # the sheet's corner, its size in u, the lattice
+NX, NY = W // G + 1, H // G + 1
+
+TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
+    ('S', 't-sea', 'the sea', -13, 'water', 'open', False),
+    ('V', 't-river', 'the river in its gorge', -11, 'water', 'open', False),
+    ('W', 't-wilds', 'the wilds', 4, 'woods', 'open', False),
+    ('A', 't-plateau', 'the academy plateau', 0, 'lawn', 'open', True),
+    ('R', 't-road', 'the roads', 0, 'paving', 'parapet', True),
+    ('C', 't-court', 'the courtyard (a stand-in for the built one)', 0, 'plaza', 'parapet', True),
+    ('D', 't-dais', "the armillary's dais", 0.6, 'plaza', 'steps', True),
+    ('H', 't-start', 'the start: the teaching court and its cloister', 0, 'paving', 'parapet', True),
+    ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
+    ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
+    ('G', 't-cistern', "the cistern's rim", 0, 'paving', 'parapet', True),
+    ('K', 't-basin', "the cistern's basin", -0.9, 'paving', 'steps', True),
+    ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
+    ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
+    ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
+    ('T', 't-battery', 'the battery', 6, 'paving', 'parapet', True),
+    ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
+    ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
+    ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
+    ('E', 't-shore', 'the low shore', -8.5, 'meadow', 'open', True),
+    ('r', 't-shore-road', 'the shore roads', -8.5, 'dirt', 'open', True),
+    ('I', 't-infirmary', 'the infirmary (a stand-in for the built one)', -8.5, 'sand', 'open', True),
+    ('Q', 't-quay', 'the harbor: the quay, the causeway and the islet', -12, 'deck', 'open', True),
+    ('b', 't-quay-sheds', 'the icehouse and the warehouses', -6, 'roof', 'wall', False),
+    ('X', 't-cliff-foot', 'rock at the cliff foot', -9, 'rock', 'open', False),
+    ('J', 't-tier-0', 'the cliff road, bottom tier', -12, 'dirt', 'open', True),
+    ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
+    ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
+]
+
+grid = [['S'] * NX for _ in range(NY)]
+def wpt(i, j): return OX + i * G, OY + j * G
+def inside(pt, poly):
+    x, y = pt; c = False
+    for k in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[k], poly[(k + 1) % len(poly)]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1: c = not c
+    return c
+def seg_d(p, a, b):
+    ax, ay = a; bx, by = b; dx, dy = bx - ax, by - ay; L = dx * dx + dy * dy
+    t = 0 if L == 0 else max(0, min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / L))
+    return math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
+def paint(g, test, only=None):
+    for j in range(NY):
+        for i in range(NX):
+            if only and grid[j][i] not in only: continue
+            if test(wpt(i, j)): grid[j][i] = g
+def rect(g, x0, y0, x1, y1, only=None): paint(g, lambda p: x0 <= p[0] <= x1 and y0 <= p[1] <= y1, only)
+def disc(g, c, r, only=None): paint(g, lambda p: math.hypot(p[0] - c[0], p[1] - c[1]) <= r, only)
+def poly(g, pts, only=None): paint(g, lambda p: inside(p, pts), only)
+def line(g, pts, half, only=None): paint(g, lambda p: any(seg_d(p, pts[k], pts[k + 1]) <= half for k in range(len(pts) - 1)), only)
+
+# ---------------------------------------------------------------- the paper map's geometry (make.py)
+COAST = [(-310, -300), (436, -300), (436, 96), (392, 86), (366, 76), (366, 52), (190, 52), (190, 72), (160, 70), (135, 50), (118, 20),
+         (112, -10), (109, -37), (-95, -37), (-120, -20), (-150, -8), (-230, -5), (-310, 6)]
+RIVER = [(228, -300), (226, -262), (225, -216), (223, -196), (224, -176), (222, -150), (228, -120), (228, -90), (220, -62), (200, -40), (180, -20), (176, 10), (172, 40), (166, 68), (164, 84)]
+EAST_WOODS = [(352, -262), (436, -262), (436, -60), (410, -40), (402, -120), (364, -200)]
+YC = (-96, -112)
+def river_x(y):
+    for (x1, y1), (x2, y2) in zip(RIVER, RIVER[1:]):
+        if y1 <= y <= y2: return x1 + (x2 - x1) * (y - y1) / (y2 - y1)
+    return RIVER[-1][0]
+
+# the land: the plateau, the low shore east of the lower gorge, the wilds
+poly('A', COAST)
+paint('E', lambda p: p[1] >= -48 and p[0] > river_x(p[1]), only='A')
+rect('W', -310, -300, 436, -260, only='A'); poly('W', EAST_WOODS, only='A')
+# the ward line's field, +4 m, from the academy's back wall out past the pylons
+rect('F', -196, -258, 196, -152)
+# the cliff road: three broad tiers stepping down the cliff behind the harbor
+rect('N', -302, -72, -158, -50); rect('M', -302, -48, -158, -26); rect('J', -302, -24, -158, 0)
+rect('X', -284, 2, -158, 4); rect('J', -302, 0, -288, 12)
+# the river and its gorge
+line('V', RIVER, 9)
+rect('L', 198, -186, 214, -162); rect('L', 204, -162, 212, -130); rect('w', 198, -186, 204, -178)
+rect('F', 196, -196, 254, -188)                                      # the gorge bridge, at the ward field's height
+rect('R', 202, -64, 242, -56)                                        # the infirmary road's bridge
+# the courtyard's stand-in: the upper terrace, the plaza's half round on its headland, the sea landing
+rect('C', -94, -80, 108, -38); paint('C', lambda p: p[1] >= -38 and math.hypot(p[0] - 6, p[1] + 38) <= 80); rect('C', -6, 40, 6, 58)
+disc('D', (0, 0), 6)
+# the battery on its bluff, its wall carrying the ward line east
+rect('T', 256, -250, 340, -178); rect('t', 256, -216, 292, -214); rect('t', 304, -216, 340, -214)
+rect('I', 190, -20, 366, 82)
+# the harbor
+rect('Q', -288, 6, -112, 40); rect('Q', -126, -32, -118, 6); rect('Q', -172, 40, -166, 66); rect('Q', -148, 40, -142, 66)
+poly('Q', [(-238, 40), (-228, 40), (-218, 86), (-230, 86)]); disc('Q', (-224, 104), 22)
+rect('b', -280, 6, -244, 12); rect('b', -204, 6, -180, 14); rect('b', -174, 6, -150, 14)
+
+# the roads (the walks' lines), on the plateau and on the shore
+lane, cW, cE1, cEdge, west_end = (0, -116), (-47, -47), (40, -47), (109, -47), (-128, -47)
+ROADS = [
+    [(34, -132), (30, -114), (25, -98), (10, -98), (0, -102), lane, (-62, -116)],                               # S: the start to the yard
+    [(0, -150), (0, -80)],                                                                                    # the north road
+    [cEdge, (160, -62), (225, -58), (260, -58), (260, -50)],                                                  # A: the main gate to the bridge
+    [(390, -50), (392, -70), (362, -120), (318, -152), (298, -156)],                                          # B: the plateau east of the gorge
+    [(57, -80), (74, -110), (118, -128), (170, -128), (208, -128)],                                           # D: the gorge path
+    [(165, -104), (140, -78), (124, -58), cEdge],                                                             # E: the cistern to the main gate
+    [(-95, -47), west_end, (-122, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
+]
+SHORE_ROADS = [[(260, -48), (260, -20)], [(363, 55), (388, 22), (390, -48)]]
+for r in ROADS: line('R', r, 4, only='A')
+for r in SHORE_ROADS: line('r', r, 4, only='E')
+# flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
+rect('R', -6, -150, 6, -134); rect('R', 254, -58, 266, -50); rect('r', 254, -48, 266, -10)
+rect('R', 384, -58, 396, -50); rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
+rect('R', 200, -128, 216, -122, only='AR'); rect('R', -130, -40, -114, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
+
+# the start, the yard, the cistern
+rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
+disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
+disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 28, only='G')
+# the campus: placeholders for the academy's buildings, and the pylons
+FRONTS = [(-36, -146, 24, 24), (-36, -108, 24, 22), (-120, -74, 22, 18), (66, -146, 34, 12), (-196, -146, 54, 10), (-196, -136, 10, 46),
+          (-186, -100, 40, 10), (-310, -150, 104, 10), (-244, -140, 10, 26), (-310, -96, 22, 14), (296, -104, 34, 12)]
+for x, y, w_, h_ in FRONTS: rect('B', x, y, x + w_, y + h_, only='A')
+paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1] < YC[1] - 8, only='AY')
+disc('B', (-272, -108), 12, only='A')
+for sx, sy in ((198, -100), (194, -84), (182, -74)): rect('B', sx - 6, sy - 4, sx + 6, sy + 4, only='AG')
+for i in range(9):
+    px = 2 * round((-170 + 43 * i) / 2); rect('P', px - 2, -218, px, -216)
+
+# a cell with two opposite corners on one terrace and the other two on others is ambiguous to the compiler: settle it
+for _ in range(20):
+    fixed = 0
+    for j in range(NY - 1):
+        for i in range(NX - 1):
+            a, b, c, d = grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]
+            if a == d and a != b and a != c: grid[j][i + 1] = a; fixed += 1
+            elif b == c and b != a and b != d: grid[j][i] = b; fixed += 1
+    if not fixed: break
+
+def cx(x): return (x - OX) / G
+def cy(y): return (y - OY) / G
+def flight_s(fid, name, x0, x1, row):   # heading south from the corner row `row` (world y), the top terrace's last
+    return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) + 0.5], [cx(x1), cy(row) + 0.5]]}
+def flight_n(fid, name, x0, x1, row): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) - 0.5], [cx(x1), cy(row) - 0.5]]}
+def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
+
+objects = [
+    flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
+    flight_w('f-battery-bridge', 'the gorge bridge up into the battery', 256, -196, -188),
+    flight_s('f-battery-south', "the battery's south gate", 294, 302, -178),
+    flight_s('f-infirmary-road', 'the road down to the infirmary', 256, 264, -50),
+    flight_s('f-battery-road', 'the road up from the shore', 386, 394, -50),
+    flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
+    flight_s('f-harbor-stair', 'the stair down to the quay', -126, -118, -34),
+    flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
+    flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
+    flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
+    {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
+]
+for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
+    objects.append({'kind': 'marker', 'id': f'start-{k}', 'at': [cx(32 + dx), cy(-132 + dy)], 'name': f"seat {k}'s start, in the teaching court"})
+
+used = {g for row in grid for g in row}
+scene = {'schema': 1, 'name': 'district', 'G': G,
+         'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'corners': [''.join(r) for r in grid], 'objects': objects}
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
+with open(out, 'w', encoding='utf-8', newline='\n') as f:
+    f.write('{\n')
+    f.write(f'  "schema": 1,\n  "name": "district",\n  "G": {G},\n  "notes": {json.dumps(scene["notes"])},\n')
+    f.write('  "terraces": [\n' + ',\n'.join('    ' + json.dumps(t) for t in scene['terraces']) + '\n  ],\n')
+    f.write('  "corners": [\n' + ',\n'.join('    ' + json.dumps(r) for r in scene['corners']) + '\n  ],\n')
+    f.write('  "objects": [\n' + ',\n'.join('    ' + json.dumps(o) for o in objects) + '\n  ]\n}\n')
+print(NX, 'x', NY, 'corners,', len(used), 'terraces,', len(objects), 'objects')

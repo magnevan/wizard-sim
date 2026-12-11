@@ -53,6 +53,11 @@ const SHOTS = [
   { name: 'buildings-26', q: 'shot=buildings&cam=26' },
   { name: 'buildings-34', q: 'shot=buildings&cam=34' },
   { name: 'buildings-8', q: 'shot=buildings&cam=8' },
+  // the opening's grey walk (--only district-start,district-court,district-gorge,district-cliff): the whole district as one grey room
+  { name: 'district-start', q: 'shot=district&cam=34' },
+  { name: 'district-court', q: 'shot=district-court&cam=34' },
+  { name: 'district-gorge', q: 'shot=district-gorge&cam=34' },
+  { name: 'district-cliff', q: 'shot=district-cliff&cam=34' },
   // the infirmary's people (--only folk-ward,folk-ward-close,folk-north,folk-field,folk-road): view3d/townsfolk.ts
   { name: 'folk-ward', q: 'shot=folk-ward&cam=20' },
   { name: 'folk-ward-close', q: 'shot=folk-cots&cam=9' },

@@ -13,8 +13,8 @@ describe('the scenario registry', () => {
     expect(SCENARIOS.every(isPlayable)).toBe(true);
   });
 
-  it('offers only the rooms with a kit scene: the court, the infirmary, the practice ground and the buildings yard', () => {
-    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'infirmary', 'practice']);
+  it('offers only the rooms with a kit scene: the court, the infirmary, the practice ground, the buildings yard and the grey walk', () => {
+    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'infirmary', 'practice']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 

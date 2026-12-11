@@ -69,6 +69,9 @@ td.n, th.n { text-align: right; }
 td.k { font: 700 17px/1 var(--display); color: var(--route); }
 tr.tot td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--ink); }
 ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 76ch; }
+.paint { display: grid; gap: 28px; margin: 20px 0; }
+.paint figure { margin: 0; } .paint img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.paint figcaption { margin-top: 8px; max-width: 75ch; } .paint .take { color: var(--accent); font-weight: 600; }
 .ask { border-left: 4px solid var(--ask); padding: 4px 0 4px 16px; }
 @media (max-width: 820px) { .sum { grid-template-columns: 1fr 1fr; } .sum div:nth-child(3) { border-left: 0; } .sum div:nth-child(n+3) { border-top: 1px solid var(--rule); } dl { grid-template-columns: 1fr; gap: 12px; } h1 { font-size: 34px; } }
 
@@ -134,6 +137,24 @@ svg line, svg polyline, svg polygon, svg rect, svg circle, svg path { vector-eff
   <div><small>On ground walked before</small><b>{{OLD}}%</b><small>was 30%; now the north road and the main gate</small></div>
   <div><small>Walk C, battery to ward line</small><b>{{C_SEC}} s</b><small>was 204 s, 69% retraced; now none</small></div>
   <div><small>The sheet</small><b>{{SCREENS}} screens wide</b><small>was 36</small></div>
+</div>
+
+<div class="block">
+  <h2>Five paintings of the district</h2>
+  <p>One round from Codex before this sheet is locked (2026-12-11). Each was allowed to keep less of the sheet than the one before, so the later ones show what Codex would do with the large shapes. Scale is loose in all of them: distances still come from the sheet below. Click a picture to open it full size.</p>
+  <div class="paint">
+    <figure><a href="d4-as-drawn.jpg" target="_blank"><img src="d4-as-drawn.jpg" alt="The district painted as the sheet draws it" loading="lazy"></a>
+      <figcaption><b>1. As drawn.</b> The sheet's geography held. Every stop reads, and the ward line, gorge and battery work as one northern edge. The academy is a few pavilions on a lawn.</figcaption></figure>
+    <figure><a href="d4-campus.jpg" target="_blank"><img src="d4-campus.jpg" alt="The district with a dense campus" loading="lazy"></a>
+      <figcaption><b>2. Campus.</b> Same places, but Codex designed the academy: one band of ranges and quads between the courtyard and the ward field, running off the west edge. The north road becomes a street through it. <span class="take">Take: the campus as a band.</span></figcaption></figure>
+    <figure><a href="d4-land.jpg" target="_blank"><img src="d4-land.jpg" alt="The district with the land redesigned" loading="lazy"></a>
+      <figcaption><b>3. Land.</b> Neighbours kept, terrain free. The courtyard on a tall crag, the ward field a plateau, the battery on its own bluff, and the gorge running down to the sea between the academy and the infirmary. <span class="take">Take: height as the divider, and the gorge reaching the sea.</span> Leave the harbor at the crag's foot: a drop toward the camera hides what is below it.</figcaption></figure>
+    <figure><a href="d4-free.jpg" target="_blank"><img src="d4-free.jpg" alt="The district laid out freely" loading="lazy"></a>
+      <figcaption><b>4. Free.</b> No plan given, only the order of the walk. It swapped the coast: harbor east, infirmary west. Nothing here I would move a place for.</figcaption></figure>
+    <figure><a href="d4-bold.jpg" target="_blank"><img src="d4-bold.jpg" alt="The district round one big idea, a horseshoe bay" loading="lazy"></a>
+      <figcaption><b>5. Bold.</b> One big idea of Codex's own: a horseshoe bay the whole district rings. Memorable, but a different district. It pulls the battery away from the ward line, which you accepted.</figcaption></figure>
+  </div>
+  <p class="ask">What I need from you: whether to redraw the sheet with the three takes (the campus as a band, heights, the gorge to the sea), or something else you want from these.</p>
 </div>
 
 <div class="block">

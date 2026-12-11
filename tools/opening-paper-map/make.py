@@ -53,9 +53,14 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
 COAST = [(-310, -300), (435, -300), (435, 96), (392, 86), (366, 76), (366, 52), (190, 52), (190, 72),
          (160, 70), (135, 50), (118, 20), (112, -10), (109, -37), (-95, -37), (-120, -20), (-150, -8), (-230, -5), (-310, 6)]
 HIGH = [(-310, -258), (198, -258), (200, -160), (175, -120), (150, -80), (128, -62), (124, -30), (112, -12), (109, -37), (-95, -37), (-120, -22), (-150, -10), (-230, -7), (-310, 4)]
-FRONTS = [(-36, -146, 24, 24), (-36, -108, 24, 22), (-120, -74, 22, 18)]     # along the north road and the harbor road
-APART = [(214, -86, 34, 12)]                                                               # a hall on the infirmary road
-STREAM = [(228, -300), (226, -262), (225, -216), (222, -196), (212, -176), (198, -164), (168, -154), (112, -140), (64, -116), (49, -80)]
+FRONTS = [(-36, -146, 24, 24), (-36, -108, 24, 22), (-120, -74, 22, 18),      # along the north road and the harbor road
+          (66, -146, 34, 12), (-196, -146, 54, 10), (-196, -136, 10, 46), (-186, -100, 40, 10),     # the band: east range, the west quad
+          (-310, -150, 104, 10), (-244, -140, 10, 26), (-310, -96, 22, 14)]                         # and the ranges that run off the sheet
+APART = [(296, -104, 34, 12)]                                                               # a hall on the infirmary road
+RIVER = [(228, -300), (226, -262), (225, -216), (223, -196), (224, -176), (222, -150), (228, -120), (228, -90), (220, -62), (200, -40), (180, -20), (176, 10), (172, 40), (166, 68)]
+STREAM = [(212, -176), (198, -164), (168, -154), (112, -140), (64, -116), (49, -80)]
+GORGE_W = [(203, -214), (200, -190), (192, -168), (206, -150), (214, -120), (215, -90), (208, -66), (188, -48), (168, -26), (164, 10), (160, 40), (154, 64)]
+GORGE_E = [(246, -214), (240, -190), (236, -166), (236, -150), (242, -120), (241, -90), (232, -58), (212, -34), (190, -22), (188, 0), (186, 30), (178, 64)]
 WOODS = [[(-310, -300), (435, -300), (435, -262), (345, -258), (250, -268), (-310, -268)],
          [(352, -262), (435, -262), (435, -60), (410, -40), (402, -120), (364, -200)]]
 
@@ -107,11 +112,12 @@ def world(uid, view):
     A(f'<g clip-path="url(#land-{uid})">' + ''.join(f'<polygon points="{P(wd)}" class="woods"/>' + trees(wd, 110 if i == 0 else 90, 7 + i) for i, wd in enumerate(WOODS)) + '</g>')
     for bx, by, bw, bh in FRONTS + APART: A(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" class="bfront"/>')
     A('<rect x="10" y="-148" width="48" height="32" class="bldg"/><rect x="12" y="-110" width="26" height="24" class="bfront"/><rect x="18" y="-104" width="14" height="12" class="high"/><circle cx="-272" cy="-108" r="12" class="bfront"/>')
-    for k in range(5): A(f'<rect x="{126 + (k % 2) * 30}" y="{-34 + (k // 2) * 22}" width="26" height="16" class="field"/>')
+    for k in range(3): A(f'<rect x="124" y="{-34 + k * 22}" width="26" height="16" class="field"/>')
     # the stream, the falls, the gorge and its pool
-    A(cliff_ticks([(203, -214), (200, -190), (192, -168), (182, -156)], -1))
-    A(cliff_ticks([(246, -214), (240, -190), (226, -166), (212, -152)], 1))
-    A(f'<polyline points="{P(STREAM)}" class="stream"/><circle cx="224" cy="-206" r="8" class="pool"/>')
+    A(cliff_ticks(GORGE_W, -1) + cliff_ticks(GORGE_E, 1))
+    A(f'<polyline points="{P(RIVER)}" class="stream"/><polyline points="{P(STREAM)}" class="stream leat"/><circle cx="224" cy="-206" r="8" class="pool"/>')
+    A(cliff_ticks([(250, -172), (290, -170)], 1) + cliff_ticks([(304, -170), (345, -172), (352, -200), (348, -252)], 1))      # the battery's bluff
+    A('<line x1="210" y1="-60" x2="233" y2="-58" class="bridge"/>')                                                    # the infirmary road's bridge
     A(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#grid-{uid})" class="grid"/>')
     # sea cliffs
     A(cliff_ticks([(435, 96), (392, 86), (366, 76)], 1))
@@ -188,8 +194,12 @@ def world(uid, view):
         A(f'<rect x="{vx - 15}" y="{vy - 13.6}" width="30" height="21.2" class="frame"/><circle cx="{vx}" cy="{vy}" r="1.6" class="eye"/>')
     # seams: where one map hands over to the next
     SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, (-294, 10), road_top]
+    # heights, in metres against the courtyard's gates (proposals for the grey walk to test)
+    HEIGHTS = [('0 m', -14, -92), ('0 m', 22, -126), ('+4 m', -150, -172), ('+6 m', BX + 14, BY + 62), ('−10 m', 252, -132), ('0 m', 165, -146),
+               ('−8.5 m', IX + 40, IY + 8), ('−12 m', -200, 34), ('0 m', -150, -66)]
     for sx, sy in SEAMS: A(f'<rect x="{sx - 2.4}" y="{sy - 2.4}" width="4.8" height="4.8" class="seam" transform="rotate(45 {sx} {sy})"/>')
     A('<circle cx="0" cy="0" r="10" class="landmark"/>')
+    for t_, hx, hy in HEIGHTS: A(f'<g class="ht"><rect x="{hx - 11}" y="{hy - 5}" width="22" height="8" rx="2"/><text x="{hx}" y="{hy + 1.2}">{t_}</text></g>')
 
     # ---- labels: big ones for the whole sheet (ov), small ones for the close-ups (dt)
     def ov(t, cx, cy, sub=None):
@@ -217,14 +227,14 @@ def world(uid, view):
     for wid, _, _, (lx, ly) in WALKS:
         A(f'<g class="ov"><rect x="{lx - 8}" y="{ly - 8}" width="16" height="16" rx="3" class="wl"/><text x="{lx}" y="{ly + 4.4}" class="wlt">{wid}</text></g>')
         A(f'<g class="dt"><rect x="{lx - 4.5}" y="{ly - 4.5}" width="9" height="9" rx="1.5" class="wl"/><text x="{lx}" y="{ly + 2.3}" class="wlt">{wid}</text></g>')
-    A('<text x="130" y="140" class="ov seat">the sea</text><text x="150" y="-284" class="ov note mid">the wilds</text><text x="158" y="-10" class="ov note mid">farmland</text>')
+    A('<text x="130" y="140" class="ov seat">the sea</text><text x="150" y="-284" class="ov note mid">the wilds</text><text x="-252" y="-158" class="ov note mid">the academy runs on west</text>')
 
     # the courtyard and the fronts
     dn('The courtyard', -46, -70.5, 'built · 204 × 162 u')
     lab('the armillary:|briefing, and the finale', 13, -2); lab('the great hall', -8, -39, 'end'); lab('north gate', 4, -70); lab('bell tower', -20, -56, 'end')
     lab('west gate', -52, -51, 'end'); lab('main gate|and stream bridge', 70, -53); lab('the sea landing|and its stair', 9, 66)
     lab('the gorge path', 61, -70); lab('the library', -40, -1, 'middle'); lab('the workshops', 34, -21, 'middle')
-    lab('fronts on the|harbor road', -109, -51, 'middle'); lab('a hall standing apart|on the infirmary road', 252, -80); lab('an observatory|out on the rise', -272, -128, 'middle')
+    lab('fronts on the|harbor road', -109, -51, 'middle'); lab('a hall standing apart|on the infirmary road', 296, -114); lab('an observatory|out on the rise', -272, -90, 'middle')
     # the start and the yard
     lab('the hall, an open court for now: you|start here. The postings are about to be|read when the bench machine dies', 62, -142); lab('out through|the cloister', 42, -100)
     lab('the lane to the yard', -24, -120, 'middle'); lab('down the north road to the armillary:|the beam ahead of you all the way', 6, -84)
@@ -237,7 +247,10 @@ def world(uid, view):
     lab('the well: cut the vines,|Life', IX + 76, IY + 30); lab('tents and cots', IX + 106, IY + 14); lab('the great greenhouse', IX + 18, IY + 84, 'middle')
     lab('fields', IX + 17, IY + 24, 'middle'); lab('the cove and|the purifier', IX + 70, IY + 92, 'middle'); lab('the battery’s|boiler house', IX + 134, IY + 62, 'middle')
     lab('the road drops 8.5 m|from the gate to the tents', 246, -64); lab('camera zone at the last bend, 3×:|the gate, the tents and the well', 193, -44, 'end')
-    lab('farmland', 156, 14, 'middle')
+    lab('fields', 137, -38, 'middle'); lab('the river’s gorge runs on|down to the sea', 156, 46, 'end')
+    lab('a bridge over the gorge:|your first sight of the river,|long before you fix the wheel', 238, -86)
+    lab('the west quad', -168, -83, 'middle'); lab('ranges running on west,|off the sheet', -262, -132, 'middle')
+    lab('the battery on its own bluff', BX + 42, -164, 'middle')
     lab('the longest early walk, with one|element in hand: it wants one small|beat, or the battery brought closer', 356, -72, 'end', True)
     # the battery, the bridge and the ward line
     dn('The battery', BX + 42, BY - 8, 'grey-box · 84 × 72 u')
@@ -254,7 +267,7 @@ def world(uid, view):
     dn('The waterworks', 292, -100, 'not built · 130 × 165 u')
     lab('the falls|and the pool', 199, -206, 'end'); lab('wheel house and boiler:|relight it with Fire', 232, -166); lab('the aqueduct, 80 u:|the water runs back|with you', 212, -134)
     lab('the cistern beside the main gate:|the arena, 56 u across. You pass it|dry on the way out and fight|in it as it fills', 124, -120, 'end')
-    lab('fire imps: Water|puts them out', cistern[0] - 2, cistern[1] + 20, 'middle'); lab('sheds', 208, -92)
+    lab('fire imps: Water|puts them out', cistern[0] - 2, cistern[1] + 20, 'middle'); lab('sheds', 190, -108, 'end')
     # the harbor
     dn('The harbor', -150, 118, 'not built · 205 × 150 u')
     lab('camera zone at the stair top, 3×:|the stair foot and half the quay', -142, -1, 'end'); lab('crabs hold|the foot', -146, 30, 'end'); lab('warehouses', -178, 22, 'middle')

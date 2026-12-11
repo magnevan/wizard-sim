@@ -1,23 +1,65 @@
-# The opening's district: the space diagram of the walks
+# The opening's district
 
-Stage 3 for the walks between stops (2026-11-22). It sets where each stop sits, how long each road is, and where the small fights go. The walks' shape (leave, middle, arrive) and their moments are in [the weapons and walks exploration](../../explorations/2026-11-22-weapons-yard-and-walks.md#2-the-walks), approved 2026-11-22. The courtyard's exits are as the user approved: the battery's bridge is the main gate, the north road goes to the ward line, the stream path to the gorge, and the sea landing to the cliff road. Drawn by `tools/place-plans/plans/district.py`, which also prints the lengths. **A proposal.**
+Where every stop of the opening stands, how big it is, how high, and how long each walk between them is. Locked from the [Opening paper map](https://claude.ai/artifact/PmTDysdYYuw62Tf8AyZ3SE), fourth drawing (2026-12-11), which `tools/opening-paper-map/make.py` draws and measures. Positions are in game units, x east and y south, with the armillary at (0, 0). One screen is 30 u wide, about seven seconds of walking.
 
-| Walk | From, to | Length | Screens | Seconds | Small fight |
+Where two places meet is on [the seams page](seams.md). The first district (2026-11-22, seven walks, 5.5 minutes) is in this file's git history.
+
+## What a player walks through
+
+You start in a teaching court on the north road, on the morning your postings are to be read out, and walk a few steps to the drill yard beside it. From the yard you go down the north road, a street through the academy, to the armillary in the courtyard. From there the hour is five trips out and back: east down to the infirmary on the shore, crossing the river's gorge on a bridge; north-east up to the battery on its bluff; along the lit ward line behind the academy; down into the gorge to the wheel house and back to the cistern by the main gate; west down the stair to the harbor; and home up the cliff road to the west gate for the finale at the armillary.
+
+## The stops
+
+| Stop | Place | Centre (u) | Size (u) | Height | State |
 |---|---|---|---|---|---|
-| A | The drill yard to the infirmary, through the courtyard and out by the main gate | 189 u | 6.3 | 45 | none |
-| B | The infirmary to the battery | 116 u | 3.9 | 28 | none: the battery's fight is next |
-| C | The battery back through the courtyard (the ward bell), up the north road to the ward line | 324 u | 10.8 | 77 | none: the courtyard is about 3.5 of its screens |
-| D | The ward line back down to the courtyard, out by the stream path to the waterworks | 230 u | 7.7 | 55 | rift wolves at the gorge bridge (met at the ward line) |
-| E | The waterworks down the river path to the harbor | 262 u | 8.7 | 62 | wolves and gorse imps (met at the ward line and the waterworks) |
-| F | The harbor to the cliff road | 118 u | 3.9 | 28 | brine crabs on the harbor stairs (met at the harbor) |
-| G | The cliff road up to the sea landing and the courtyard's finale | 148 u | 4.9 | 35 | none: the finale is next |
-| | **All the walks** | 1,386 u | | 5.5 min | three walks |
+| S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Not built. An open court for now |
+| 0 | The drill yard | (−96, −112) | about 75 across | 0 m | A practice build; shape and place free |
+| 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |
+| 1 | The infirmary | (278, 31) | 176 × 102 | −8.5 m | Built |
+| 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey-box |
+| 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Not built |
+| 4 | The waterworks: wheel house, aqueduct, cistern | (213, −177) and (165, −104) | 130 × 165 | −10 m and 0 m | Not built |
+| 5 | The harbor | (−200, 74) | 205 × 150 | −12 m | Not built |
+| 6 | The cliff road | (−221, −42) | 160 × 75 | −12 m to 0 m | Not built |
 
-**How it's set:**
-- Every walk falls within the planned 3 to 8 screens (20 to 60 s), except C, whose length is mostly the courtyard you cross.
-- The total is 5.5 minutes against the brief's estimate of about 5.
-- The small fights go on the three walks after you've met each enemy, as the user asked ("some small fights are good to have in several places... low challenge encounters"). That's more than the first proposal's two.
-- The armillary's column on the plateau is the landmark from every road (principle 6).
-- The academy stands on a 6 m plateau, with the coast and the harbor below it, so every walk out goes downhill and every walk home climbs.
+Heights are against the courtyard's gates. The infirmary's drop is as built; every other height is a proposal for the grey walk to test.
 
-**Open:** the infirmary and the waterworks stand either side of the river, and walk E crosses walk B's road. A crossing like that is a chance for a shortcut later (principle 1, for returning players).
+## The walks
+
+| Walk | From, to | Length | Screens | Seconds | On ground walked before |
+|---|---|---|---|---|---|
+| S | The start to the yard | 183 u | 6 | 43 | 0% |
+| A | The yard to the infirmary, by the armillary | 540 u | 18 | 129 | 23% |
+| B | The infirmary to the battery | 396 u | 13 | 94 | 0% |
+| C | The battery to the ward line | 253 u | 8 | 60 | 0% |
+| D | The ward line to the waterworks | 440 u | 15 | 105 | 17% |
+| E | The waterworks to the harbor | 492 u | 16 | 117 | 14% |
+| F | The harbor home by the cliff road | 737 u | 25 | 176 | 11% |
+| | **All seven** | 3,042 u | 101 | 12.1 min | 11% |
+
+About 410 u of walk F is the cliff road itself, which is a stop. The walks follow [rules 24 and 25](../level-design.md#between-places): a walk's length follows the spell list, and no long direct return.
+
+## What is fixed, and what is still free
+
+**Fixed, by the user's decisions:**
+- [The battery at the east end of the ward line](../../decisions/design/2026-12-11-battery-at-the-end-of-the-ward-line.md), across the gorge.
+- [The cliff road in three tiers](../../decisions/design/2026-12-11-cliff-road-in-three-tiers.md), coming home by the west gate.
+- [The start as an open court, with the yard beside it](../../decisions/design/2026-12-11-open-court-start-beside-the-yard.md).
+- [Fire creatures at the cistern](../../decisions/design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md), not a spreading fire.
+- [The camera may pull out at lookouts](../../decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md).
+
+**Fixed by this page, for the grey walk:** each stop's place and footprint, and each seam's place.
+
+**Free:** everything inside a footprint. Each place still gets its own read, plans and concept rounds ([making a place](../making-a-place.md)). A place's plan may change its footprint; if it moves a seam, the neighbour on the other side is checked too.
+
+**Proposals in the fourth drawing**, taken loosely from [five Codex paintings of the district](../../reference/opening-district/) (the user: far more compressed than the game wants, so loose inspiration only):
+- The campus as a band of ranges and quads between the courtyard and the back wall, running off the west edge, so the academy reads as larger than the walk shows.
+- Height as the divider between places.
+- The river running down its gorge to the sea between the academy and the infirmary, so walk A crosses it on a bridge long before the wheel is fixed.
+
+## Open
+
+- The camera pull-out and its 3× factor are untested in the game ([the thread's to-do](../../threads/opening.md)).
+- Walk B is the longest early walk, with one element in hand. It wants one small beat, or the battery brought closer.
+- Why fire creatures come to the cistern.
+- The harbor's two machines are 105 u apart, so no one view shows both.

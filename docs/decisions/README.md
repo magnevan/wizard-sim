@@ -123,6 +123,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-11 · [The opening's grey walk is one generated room](code/2026-12-11-grey-walk-one-room.md)
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)
 - 2026-12-07 · [Meshy goes through the hosted MCP server](code/2026-12-07-meshy-hosted-mcp.md)
 - 2026-12-05 · [Weld the character mesh before thinning it](code/2026-12-05-weld-before-decimate.md)

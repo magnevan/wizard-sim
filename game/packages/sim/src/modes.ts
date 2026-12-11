@@ -151,7 +151,7 @@ const INFIRMARY_MODE: Mode = {
 export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

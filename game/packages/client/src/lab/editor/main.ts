@@ -355,11 +355,16 @@ const apply = (ops: Op[], label: string) => call('apply', { name, ops, author: '
 const pinOp = (b: Record<string, unknown>) => call('pins', { name, ...b });
 async function undo() { const r = await call('undo', { name }); if (r?.undone) toast(`Undid: ${r.undone.label}${r.undone.author === 'claude' ? ' (Claude)' : ''}`); }
 async function save() {
-  // a scene that is a room also re-exports the sim's room on save (map-editor/room-export.ts), even with nothing unsaved
-  const r = await call('save', { name }) as { saved: boolean; edits?: number; room?: { files?: string[]; error?: string } | null } | null;
-  if (!r) return;
-  const room = !r.room ? '' : r.room.error ? ` · ${r.room.error}` : r.room.files?.length ? ` · the sim's room updated (${r.room.files.join(', ')})` : " · the sim's room is up to date";
-  toast(`${r.saved ? `Saved ${r.edits} edit${r.edits === 1 ? '' : 's'} to ${name}.scene.json` : 'Nothing to save'}${room}`, !!r.room?.error);
+  // a scene that is a room also re-exports the sim's room on save (map-editor/room-export.ts); a room has the four starts
+  const roomScene = () => !!sc?.objects.some((o) => o.kind === 'marker' && o.id === 'start-0');
+  if (!draft?.dirty) { toast('Nothing to save'); return; }
+  if (roomScene()) toast("Saving, and exporting the sim's room…");
+  const r = await call('save', { name }) as { saved: boolean; edits?: number; room?: { files?: string[]; changed?: boolean; error?: string } | null } | null;
+  if (!r?.saved) return;
+  const room = !r.room ? '' : r.room.error ? ` · ${r.room.error}`
+    : r.room.changed ? " · the room changed: rooms.gen.ts updated (the golden and bot-run hashes may need re-recording)"
+    : r.room.files?.length ? ` · the sim's room file updated (${r.room.files.join(', ')})` : " · the sim's room is unchanged";
+  toast(`Saved ${r.edits} edit${r.edits === 1 ? '' : 's'} to ${name}.scene.json${room}`, !!r.room?.error);
 }
 async function discard() {
   const r = await call('discard', { name, author: 'user' });
@@ -432,7 +437,10 @@ function castFrom(ev: { clientX: number; clientY: number }) {
 function pick(ev: { clientX: number; clientY: number }): Hit | null {
   castFrom(ev);
   const targets: THREE.Object3D[] = [];
-  if (markers.visible) targets.push(markers);
+  // the scene's markers are drawn over everything, so a press on one wins even with a wall or a building nearer the camera
+  if (markers.visible) for (const h of ray.intersectObject(markers, true)) {
+    for (let o: THREE.Object3D | null = h.object; o && o !== markers; o = o.parent) if (o.userData.mark) return { point: h.point, mark: o.userData.mark };
+  }
   if (kit) targets.push(kit);
   if (ground) targets.push(ground);
   for (const h of ray.intersectObjects(targets, true)) {
@@ -760,7 +768,9 @@ addEventListener('paste', (e) => {
 });
 
 type Drag = { kind: 'paint'; start: [number, number]; last: [number, number]; corners: Map<string, [number, number]>; px: [number, number]; select?: boolean }
-  | { kind: 'prop'; id: string; start: [number, number]; at: [number, number]; mark?: boolean } | { kind: 'click'; px: [number, number] }
+  // grab: the thing's place less the floor point under the pointer at the press, so a drag carries it by where it was
+  // held (a marker's label stands well above its foot); px: the press, for the threshold before it counts as a drag
+  | { kind: 'prop'; id: string; start: [number, number]; at: [number, number]; mark?: boolean; grab: [number, number]; px: [number, number]; moved?: boolean } | { kind: 'click'; px: [number, number] }
   | { kind: 'curve'; e: EdgeLine; a0: number; ends: [Pt, Pt]; ok: boolean }
   | { kind: 'handle'; id: string; which: string; e: EdgeLine; hm: number; base: CurveShape; shape: CurveShape; ok: boolean }
   | { kind: 'round'; start: Pt; px: [number, number]; moved: boolean }
@@ -778,7 +788,10 @@ function updatePreview(ev: PointerEvent) {
   const t = terrace(brushG), col = colorOf(brushG);
   const sq = (xy: [number, number][], s = 1): Sq[] => xy.map(([x, y]) => ({ x, y, h: Math.max(heightAt(x, y), t?.h ?? 0), c: col, s }));
   if (drag?.kind === 'prop' && c) {
-    drag.at = drag.mark ? snapMark(c) : [Math.round(c[0] * 2) / 2, Math.round(c[1] * 2) / 2];
+    if (!drag.moved && Math.hypot(ev.clientX - drag.px[0], ev.clientY - drag.px[1]) < DRAG_PX) return;   // still a click
+    drag.moved = true;
+    const p: [number, number] = [c[0] + drag.grab[0], c[1] + drag.grab[1]];
+    drag.at = drag.mark ? snapMark(p) : [Math.round(p[0] * 2) / 2, Math.round(p[1] * 2) / 2];
     pts = [{ x: drag.at[0], y: drag.at[1], h: heightAt(...drag.at), c: 0xff6a00, s: 1 }];
   } else if (tool === 'brush' && c) {
     if (drag?.kind === 'paint') {
@@ -907,7 +920,8 @@ cv.addEventListener('pointerdown', (ev) => {
     const h = pick(ev), o = h?.mark ? sc.objects.find((x) => x.id === h.mark) : h?.inst != null && shown ? objOf(shown.instances[h.inst]) : undefined;
     if (o && (isProp(o) || o.kind === 'marker') && !ev.shiftKey) {
       controls.enabled = false; sel = { type: 'obj', id: o.id }; highlightSel(); renderInspect();
-      drag = { kind: 'prop', id: o.id, start: o.at as [number, number], at: o.at as [number, number], mark: o.kind === 'marker' };
+      const at = o.at as [number, number], c0 = groundAt(ev);
+      drag = { kind: 'prop', id: o.id, start: at, at, mark: o.kind === 'marker', grab: c0 ? [at[0] - c0[0], at[1] - c0[1]] : [0, 0], px: [ev.clientX, ev.clientY] };
       cv.setPointerCapture(ev.pointerId);
     } else drag = { kind: 'click', px: [ev.clientX, ev.clientY] };   // a click selects; a drag orbits (OrbitControls)
     return;
@@ -1002,6 +1016,7 @@ cv.addEventListener('pointerup', (ev) => {
   const d = drag; drag = null;
   if (d.kind === 'click') { if (Math.hypot(ev.clientX - d.px[0], ev.clientY - d.px[1]) < 5) select(pick(ev)); return; }
   if (d.kind === 'prop') {
+    if (!d.moved) { setSquares(preview, []); return; }   // a click: the press already selected it
     const by = [d.at[0] - d.start[0], d.at[1] - d.start[1]];
     if (d.mark && (by[0] || by[1])) apply([{ op: 'set', id: d.id, at: d.at }], `move ${d.id}`);   // a marker lands where it was dropped, to 0.1 corner
     else if (by[0] || by[1]) apply([{ op: 'move', id: d.id, by }], `move ${d.id}`);
@@ -1290,6 +1305,8 @@ const MARK_KINDS: [string, string][] = [
   ['start-0', 'start 0 (seat 1)'], ['start-1', 'start 1 (seat 2)'], ['start-2', 'start 2 (seat 3)'], ['start-3', 'start 3 (seat 4)'],
   ['gate', 'gate (an exit)'], ['door', 'door'], ['dummy', 'practice dummy'], ['landmark', 'landmark (tag)'], ['vista', 'vista (tag)'], ['gap', 'enemy gap (tag)'],
 ];
+/** How far (px) the pointer must go with a prop or marker held before it is a drag; less is a click, which only selects. */
+const DRAG_PX = 5;
 const snapMark = (c: [number, number]): [number, number] => [Math.round(c[0] * 10) / 10, Math.round(c[1] * 10) / 10];
 async function placeMarker(k: string, at: [number, number]) {
   if (!sc) return;
@@ -1646,6 +1663,8 @@ const loop = () => {
 loop();
 /** For scripted checks (scripts/editor-check.mjs): where a corner (x, y) at height h (m) is on screen, and the state. */
 (window as unknown as { __editor: unknown }).__editor = {
+  /** Where a marker's label is on screen (its sprite), for the check. */
+  markLabel: (id: string) => { const g = markers.children.find((o) => o.userData.mark === id); if (!g) return null; const v = g.children[g.children.length - 1].getWorldPosition(new THREE.Vector3()).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   screen: (x: number, y: number, h?: number) => { const v = at3(x, y, h ?? heightAt(x, y)).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   /** How many meshes are drawn for the pieces whose name starts with `p`. */
   drawn: (p: string) => { let n = 0; for (const g of kit?.children ?? []) if (g.userData.inst != null && shown?.instances[g.userData.inst as number]?.p.startsWith(p)) g.traverse((o) => { if ((o as THREE.Mesh).isMesh) n++; }); return n; },

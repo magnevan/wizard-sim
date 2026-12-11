@@ -11,7 +11,8 @@ import { pathToFileURL } from 'node:url';
 import type { CompileWorker } from './compile-worker';
 
 /** What a save did to the scene's room: null for a scene that isn't a room. */
-export type RoomSync = { files: string[]; ms: number; summary?: Record<string, unknown> } | { error: string } | null;
+/** changed: the room the sim walks on changed (rooms.gen.ts was rewritten), so the golden and bot-run hashes may need re-recording. */
+export type RoomSync = { files: string[]; changed: boolean; ms: number; summary?: Record<string, unknown> } | { error: string } | null;
 
 type ContentBuild = { loadProject: () => unknown; compileProject: (p: unknown) => { rooms: unknown[]; errors: string[] }; emitModule: (rooms: unknown[]) => string; GEN_OUT: string };
 
@@ -32,7 +33,7 @@ export function roomSync(repoRoot: string, worker: CompileWorker) {
         writeFileSync(GEN_OUT, text);
         files.push('game/packages/sim/src/rooms.gen.ts');
       }
-      return { files, ms: Math.round(performance.now() - t), summary: r.summary };
+      return { files, changed: files.includes('game/packages/sim/src/rooms.gen.ts'), ms: Math.round(performance.now() - t), summary: r.summary };
     } catch (e) {
       return { error: `the room was not exported: ${(e as Error).message}` };
     }

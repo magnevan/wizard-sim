@@ -58,10 +58,12 @@ export class SceneStore {
   private nextPin = 1;
   private nextRef = 1;
   private queue: Promise<unknown> = Promise.resolve();
+  private exports: Promise<unknown> = Promise.resolve();
 
   /**
    * afterCompile: told of each good compile (the stone layer lays the scene's road and paving from it). afterSave: run
-   * after every save, dirty or not, and its result goes in the reply as `room` (room-export.ts keeps the sim's room in step).
+   * after a save that wrote the file, outside the edit queue (edits made meanwhile go on), one at a time; its result goes in
+   * the reply as `room` (room-export.ts keeps the sim's room in step).
    */
   constructor(public name: string, private dir: string, private worker: CompileWorker, private broadcast: Broadcast, private afterCompile?: (name: string, c: Compiled) => void, private afterSave?: (name: string) => Promise<unknown>) {}
 
@@ -131,10 +133,19 @@ export class SceneStore {
   }
 
   /** Write the draft to the scene file (the one in git). */
-  save() {
+  async save() {
+    const r = await this.write();
+    if (!r.saved || !this.afterSave) return { ...r, room: null };
+    // the export reads the file just written; it runs after the queue's save so edits made while it runs aren't held up
+    const room = this.exports.then(() => this.afterSave!(this.name));
+    this.exports = room.catch(() => undefined);
+    return { ...r, room: await room };
+  }
+
+  private write() {
     return this.serial(async () => {
       const d = this.draft();
-      if (!d.dirty) return { saved: false, draft: d, room: await this.afterSave?.(this.name) ?? null };
+      if (!d.dirty) return { saved: false, draft: d };
       const text = dumpScene(this.scene);
       this.lastWritten = hash(text);
       atomicWrite(this.file, text);
@@ -142,7 +153,7 @@ export class SceneStore {
       this.writeDraft();
       const now = this.draft();
       this.broadcast('map:draft', { name: this.name, draft: now });
-      return { saved: true, edits: d.edits.length, changed: d.changed, draft: now, room: await this.afterSave?.(this.name) ?? null };
+      return { saved: true, edits: d.edits.length, changed: d.changed, draft: now };
     });
   }
 
@@ -215,6 +226,11 @@ export class SceneStore {
       this.record(prev, this.scene, author, label);
       this.redoStack = [];
       if (res.shifts.length) { for (const p of this.pins) if (p.anchor.x != null && p.anchor.y != null) [p.anchor.x, p.anchor.y] = shiftPoint([p.anchor.x, p.anchor.y], res.shifts); this.savePins(); }
+      if (res.renames.length) {   // a renamed object keeps its pins
+        let moved = false;
+        for (const [from, to] of res.renames) for (const p of this.pins) if (p.anchor.obj === from) { p.anchor.obj = to; moved = true; }
+        if (moved) this.savePins();
+      }
       this.writeDraft({ author, label });
       const c = await this.recompile();
       this.publish({ author, label, keys });

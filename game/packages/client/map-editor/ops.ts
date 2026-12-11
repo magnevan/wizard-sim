@@ -48,8 +48,8 @@ export function eachPoint(o: Obj, f: (p: [number, number]) => [number, number]) 
 }
 
 /** Apply a batch of ops to a copy of the scene. Throws OpError on a bad op (nothing is applied). */
-export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: string[]; shifts: Shift[] } {
-  const sc = clone(scene), minted: string[] = [], shifts: Shift[] = [];
+export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: string[]; shifts: Shift[]; renames: [string, string][] } {
+  const sc = clone(scene), minted: string[] = [], shifts: Shift[] = [], renames: [string, string][] = [];
   let rows = sc.corners.map((r) => r.split(''));
   const H = () => rows.length, W = () => rows[0]?.length ?? 0;
   for (const [i, o] of ops.entries()) {
@@ -186,6 +186,7 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
           if (to !== obj.id && sc.objects.some((x) => x.id === to)) throw new OpError(`id ${to} is taken`);
           const i = sc.objects.indexOf(obj);
           sc.objects[i] = Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, k === 'id' ? to : v])) as Obj;
+          if (to !== obj.id) renames.push([obj.id, to]);
           break;
         }
         case 'remove': {
@@ -227,7 +228,7 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
     }
   }
   sc.corners = rows.map((r) => r.join(''));
-  return { scene: sc, minted, shifts };
+  return { scene: sc, minted, shifts, renames };
 }
 
 /** Shift a point the way a row or column insert or removal moved the scene. */

@@ -17,6 +17,7 @@ Editor changes live here; building the courtyard and growing the kit is its own 
 
 ## Done
 
+- 2026-12-10: Save re-exports a room scene's sim room (room.py in the compile worker, then rooms.gen.ts; #35), and the scene's markers (starts, dummies, gates, doors, tagged spots) are shown, placed from the Prop tool, dragged, renamed and tagged, with `cli.mjs markers` (#34); [PR #127](https://github.com/magnevan/wizard-sim/pull/127).
 - 2026-11-30: a comment pass over the editor and the kit renderers (`prune-comments`); the kit branches (`kit-clean`, `court-kit`) are merged into `main`, so editor work now starts from `main`. The kit renderer gained pipes and glyph paths (2026-11-26/27, for the infirmary), which the editor shows.
 - 2026-11-25: edits go to a draft (`<scene>.draft.json`) and the scene file changes only on Save (Ctrl+S), with Unsaved changes listed and shown on the map, and Discard; the road and paving are laid again stone by stone in the background after each edit (`tools/kit/stones_worker.py`).
 - 2026-11-24: scatters (a level filled with set pieces) and dressing by a style with per-instance variation; `cli.mjs view` pictures from any bearing and elevation; the floor list comes from the textures.

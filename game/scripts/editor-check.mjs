@@ -228,19 +228,24 @@ try {
   // 8. the hidden view page (used when no editor page shows the scene) keeps ?viewer=1 and answers again after a source edit
   // reloads it. A big scene (the court) is used: a viewer-less page on the software renderer cannot draw it in time.
   await page.close();
-  const big = (params) => `${URL}/__map/view?${new URLSearchParams({ name: 'court', ...params })}`;
-  r = await fetch(big({ cam: 'top' }));
-  check(r.ok, `a picture of the court from the hidden page (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
-  touched = readFileSync(TOUCH, 'utf8');
-  writeFileSync(TOUCH, `${touched}\n// editor:check touch\n`);
-  const vp = await browser.newPage();   // a viewer page of our own, to see what a reload keeps
+  const touch = () => { touched ??= readFileSync(TOUCH, 'utf8'); writeFileSync(TOUCH, `${touched}\n// editor:check touch ${Date.now()}\n`); };
+  // a viewer page of our own: a source edit reloads it, and it must come back as a viewer
+  const vp = await browser.newPage();
   await vp.goto(`${URL}/editor.html?scene=zz-check&viewer=1`, { waitUntil: 'load' });
   await vp.waitForFunction('window.__ready === true', { timeout: 180000 });
-  await vp.reload({ waitUntil: 'load' });
+  const reloaded = vp.waitForNavigation({ waitUntil: 'load', timeout: 60000 }).catch(() => null);
+  touch();
+  await reloaded;
   await vp.waitForFunction('window.__ready === true', { timeout: 180000 });
-  check(await vp.evaluate(() => document.body.classList.contains('viewer') && location.search.includes('viewer=1')), 'a reloaded viewer page is still a viewer');
+  check(await vp.evaluate(() => document.body.classList.contains('viewer') && location.search.includes('viewer=1')), 'a viewer page is still a viewer after a source edit reloads it');
   await vp.close();
-  r = await fetch(big({ cam: 'top' }));
+  // and the server's own hidden page answers for the court again after a reload
+  const big = () => fetch(`${URL}/__map/view?${new URLSearchParams({ name: 'court', cam: 'top' })}`);
+  r = await big();
+  check(r.ok, `a picture of the court from the hidden page (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
+  touch();
+  await sleep(3000);
+  r = await big();
   check(r.ok, `the hidden page answers for the court after a source edit reloads it (${r.status}${r.ok ? '' : ` ${await r.clone().text()}`})`);
   check(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } finally {

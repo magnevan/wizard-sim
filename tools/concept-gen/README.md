@@ -248,5 +248,6 @@ Run on 2026-12-11: all five on the first try, the batch in about 20 minutes (two
 - `d4-land` gave the most new ideas: the courtyard on a tall rock crag, the icehouse cut into the crag's foot, the gorge running down to the infirmary's cove. Its neighbours held, but everything sits closer than the plan's distances.
 - `d4-free` kept the three rules it was given (the courtyard at the centre, the gorge between the ward line and the battery) and swapped the coast: the harbor went east under the gorge mouth and the infirmary west. It added a domed great hall north of the armillary.
 - `d4-bold` chose a horseshoe harbor that the whole district rings, with the burst icehouse freezing the bay. It moved the battery onto the east arm, away from the ward line, which breaks an [accepted decision](../../docs/decisions/design/2026-12-11-battery-at-the-end-of-the-ward-line.md); take the bay, not the stops.
+- The user's verdict: "this is really compressed compared to what we'd want", so the five are loose inspiration only. A whole district in one picture comes out at a fraction of the game's distances; use such a picture for ideas about the land and the campus, never for layout.
 - Lists of places with one concrete state each ("the wheel has stopped, the aqueduct is dry") came out readable from above in every run. "No text, no labels" held in all five.
 

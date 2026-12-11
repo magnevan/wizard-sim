@@ -21,7 +21,8 @@ def rev(p): return list(reversed(p))
 def esc(t): return html.escape(t, quote=False)
 
 # ---------------------------------------------------------------- the walks
-yard_ring, yard_gate = (-188, -56), (-128, -47)
+YC, YK = (-96, -112), 0.72                # the drill yard's centre and its scale against the practice build
+hall, yard_ring, yard_gate, lane, west_end = (34, -132), (-107, -108), (-62, -116), (0, -116), (-128, -47)
 cW, cMid, cE1, cE, cEdge = (-47, -47), (0, -30), (40, -47), (93, -47), (109, -47)
 cN0, cN, cNedge, plaza, landing = (0, -42), (0, -61), (0, -80), (0, 12), (0, 56)
 gorge_gate, back_gate, ward_mid = (57, -80), (0, -150), (45, -196)
@@ -34,15 +35,16 @@ along_line = [bat_start, (262, -194), (242, -192), (201, -192), (176, -196), (11
 gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -133), (170, -146), (200, -156), wheel]
 aqueduct_walk = [wheel, (202, -152), (184, -136), cistern]
 to_gate = [cistern, (140, -78), (124, -58), cEdge]
-stairs = [yard_gate, stair_top, (-114, -24), (-128, -10), (-118, 2), quay_e]
+stairs = [west_end, stair_top, (-114, -24), (-128, -10), (-118, 2), quay_e]
 ledge = [quay_e, (-112, 10), (-96, 4), (-82, 8), (-70, 22), (-52, 36), (-30, 46), (-8, 52), landing, (0, 40), plaza]
 
 WALKS = [   # id, name, [(points, walked before?)], label spot
-    ('A', 'The yard to the infirmary', [([yard_ring, yard_gate, cW], 1), ([cW, cMid, cE1, cE, cEdge], 0), (roadA + [well], 0)], (276, -50)),
+    ('S', 'The lecture hall to the yard', [([hall, (30, -114), (25, -98), (10, -98), (0, -102), lane, yard_gate, yard_ring], 0)], (-30, -128)),
+    ('A', 'The yard to the infirmary, by the armillary', [([yard_ring, yard_gate, lane, (0, -102)], 1), ([(0, -102), cNedge, cN, cN0, (0, -16), (30, -36), cE1, cE, cEdge], 0), (roadA + [well], 0)], (276, -50)),
     ('B', 'The infirmary to the battery', [([well, iE], 0), (roadB, 0)], (406, -14)),
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
-    ('D', 'The ward line to the waterworks', [([ward_mid, back_gate, cNedge, cN, cN0, cE1], 0), (gorge_path, 0)], (92, -130)),
-    ('E', 'The waterworks to the harbor', [(aqueduct_walk, 0), (to_gate, 0), ([cEdge, cE, cE1, cMid, cW, yard_gate], 1), (stairs, 0)], (124, -80)),
+    ('D', 'The ward line to the waterworks', [([ward_mid, back_gate, lane], 0), ([lane, cNedge, cN, cN0], 1), ([cN0, cE1], 0), (gorge_path, 0)], (138, -150)),
+    ('E', 'The waterworks to the harbor', [(aqueduct_walk, 0), (to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
     ('F', 'The harbor home by the cliff road', [(ledge, 0)], (-88, 30)),
 ]
 
@@ -50,7 +52,7 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
 COAST = [(-310, -300), (435, -300), (435, 96), (392, 86), (366, 76), (366, 52), (190, 52), (190, 72),
          (160, 70), (135, 50), (118, 20), (112, -10), (109, -37), (-95, -37), (-120, -20), (-150, -8), (-230, -5), (-310, 6)]
 HIGH = [(-310, -258), (198, -258), (200, -160), (175, -120), (150, -80), (128, -62), (124, -30), (112, -12), (109, -37), (-95, -37), (-120, -22), (-150, -10), (-230, -7), (-310, 4)]
-FRONTS = [(12, -146, 24, 28), (-36, -146, 24, 28), (-36, -112, 24, 26), (-120, -74, 22, 18)]     # along the north road and the yard road
+FRONTS = [(-36, -146, 24, 24), (-36, -108, 24, 22), (-120, -74, 22, 18)]     # along the north road and the harbor road
 APART = [(214, -86, 34, 12)]                                                               # a hall on the infirmary road
 STREAM = [(228, -300), (226, -262), (225, -216), (222, -196), (212, -176), (198, -164), (168, -154), (112, -140), (64, -116), (49, -80)]
 WOODS = [[(-310, -300), (435, -300), (435, -262), (345, -258), (250, -268), (-310, -268)],
@@ -103,7 +105,7 @@ def world(uid, view):
     A(f'<polygon points="{P(HIGH)}" class="high"/>')
     A(f'<g clip-path="url(#land-{uid})">' + ''.join(f'<polygon points="{P(wd)}" class="woods"/>' + trees(wd, 110 if i == 0 else 90, 7 + i) for i, wd in enumerate(WOODS)) + '</g>')
     for bx, by, bw, bh in FRONTS + APART: A(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" class="bfront"/>')
-    A('<rect x="12" y="-112" width="26" height="26" class="bfront"/><rect x="18" y="-106" width="14" height="14" class="high"/><circle cx="-272" cy="-108" r="12" class="bfront"/>')
+    A('<rect x="10" y="-148" width="48" height="32" class="bldg"/><rect x="12" y="-110" width="26" height="24" class="bfront"/><rect x="18" y="-104" width="14" height="12" class="high"/><circle cx="-272" cy="-108" r="12" class="bfront"/>')
     for k in range(5): A(f'<rect x="{126 + (k % 2) * 30}" y="{-34 + (k // 2) * 22}" width="26" height="16" class="field"/>')
     # the stream, the falls, the gorge and its pool
     A(cliff_ticks([(203, -214), (200, -190), (192, -168), (182, -156)], -1))
@@ -118,15 +120,14 @@ def world(uid, view):
     A(f'<image href="court.jpg" x="-95" y="-80" width="204" height="162" preserveAspectRatio="none"/><rect x="-95" y="-80" width="204" height="162" class="built"/>')
     A(f'<image href="infirmary.jpg" x="{IX}" y="{IY}" width="176" height="102" preserveAspectRatio="none"/><rect x="{IX}" y="{IY}" width="176" height="102" class="built"/>')
 
-    # ---- the drill yard (a practice build): the horseshoe
-    yc = (-172, -62)
-    A(f'<circle cx="{yc[0]}" cy="{yc[1]}" r="39" class="grey" fill="url(#hatch-{uid})"/>')
-    A(f'<polygon points="{P(arc_band(yc, 32, 52, 195, 345))}" class="bldg"/>')
-    A(f'<circle cx="{yc[0]}" cy="{yc[1] + 2}" r="27" class="pit"/>')
-    A('<rect x="-228" y="-66" width="18" height="16" class="bldg"/>')
-    for a in (20, 52, 84): A(f'<circle cx="{yc[0] + 41 * math.cos(math.radians(a)):.1f}" cy="{yc[1] + 41 * math.sin(math.radians(a)):.1f}" r="7" class="bay"/>')
-    A('<polygon points="-204,-36 -196,-44 -186,-34 -194,-26" class="stair"/>')
-    A(f'<circle cx="{yard_ring[0]}" cy="{yard_ring[1]}" r="4" class="mach"/>')
+    # ---- the drill yard: the practice build's horseshoe, drawn smaller, in the north quad against the back wall
+    def yp(dx, dy): return (YC[0] + dx * YK, YC[1] + dy * YK)
+    A(f'<circle cx="{YC[0]}" cy="{YC[1]}" r="{39 * YK:.1f}" class="grey" fill="url(#hatch-{uid})"/>')
+    A(f'<polygon points="{P(arc_band(YC, 32 * YK, 52 * YK, 195, 345))}" class="bldg"/>')
+    A(f'<circle cx="{YC[0]}" cy="{YC[1] + 2 * YK:.1f}" r="{27 * YK:.1f}" class="pit"/>')
+    A(f'<rect x="{yp(-56, -4)[0]:.1f}" y="{yp(-56, -4)[1]:.1f}" width="{18 * YK:.1f}" height="{16 * YK:.1f}" class="bldg"/>')
+    for a_ in (52, 84, 116): A(f'<circle cx="{YC[0] + 41 * YK * math.cos(math.radians(a_)):.1f}" cy="{YC[1] + 41 * YK * math.sin(math.radians(a_)):.1f}" r="{7 * YK:.1f}" class="bay"/>')
+    A(f'<circle cx="{yard_ring[0]}" cy="{yard_ring[1]}" r="3" class="mach"/>')
     # ---- the ward line (not built): the pylons run on to the falls, and the battery's wall carries the line east of the gorge
     A('<rect x="-195" y="-258" width="392" height="116" class="open"/>')
     A(f'<rect x="-185" y="{LINE + 2}" width="378" height="61" class="ground"/><rect x="-25" y="-246" width="140" height="86" class="fight"/>')
@@ -184,7 +185,7 @@ def world(uid, view):
     for vx, vy in [v for v, _ in ZONES] + [(0, 50)]:      # one screen: 15 u to each side, 13.6 up, 7.6 down
         A(f'<rect x="{vx - 15}" y="{vy - 13.6}" width="30" height="21.2" class="frame"/><circle cx="{vx}" cy="{vy}" r="1.6" class="eye"/>')
     # seams: where one map hands over to the next
-    SEAMS = [(-95, -47), cEdge, cNedge, gorge_gate, landing, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, (-112, 10)]
+    SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, landing, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, (-112, 10)]
     for sx, sy in SEAMS: A(f'<rect x="{sx - 2.4}" y="{sy - 2.4}" width="4.8" height="4.8" class="seam" transform="rotate(45 {sx} {sy})"/>')
     A('<circle cx="0" cy="0" r="10" class="landmark"/>')
 
@@ -203,7 +204,8 @@ def world(uid, view):
         A(f'<text x="{cx}" y="{cy}" class="dt note{" q" if q else ""}" text-anchor="{anchor}">{spans}</text>')
 
     ov('The courtyard', 66, 98, 'built'); stop(0, -84, -70); stop(7, -16, 16)
-    ov('The drill yard', -172, -122, 'practice build · not fixed'); stop(0, -215, -98)
+    ov('The drill yard', -178, -116, 'moved beside the start'); stop(0, -134, -138)
+    stop('S', 46, -138)
     ov('The infirmary', IX + 88, IY + 116, 'built'); stop(1, IX + 12, IY + 12)
     ov('The battery', 388, -224, 'grey-box'); stop(2, BX + 72, BY + 63)
     ov('The ward line', -110, -266, 'not built · 390 × 115 u'); stop(3, -180, -244)
@@ -220,13 +222,15 @@ def world(uid, view):
     lab('the armillary:|briefing, and the finale', 13, -2); lab('the great hall', -8, -39, 'end'); lab('north gate', 4, -70); lab('bell tower', -20, -56, 'end')
     lab('west gate', -52, -51, 'end'); lab('main gate|and stream bridge', 70, -53); lab('the sea landing|and its stair', 9, 66)
     lab('the gorge path', 61, -70); lab('the library', -40, -1, 'middle'); lab('the workshops', 34, -21, 'middle')
-    lab('fronts along the north road:|70 u of academy. You come home|down it, facing the armillary', -40, -124, 'end'); lab('a cloister', 42, -98)
-    lab('fronts on the|yard road', -109, -79, 'middle'); lab('a hall standing apart|on the infirmary road', 252, -80); lab('an observatory|out on the rise', -272, -90, 'middle')
+    lab('fronts on the|harbor road', -109, -51, 'middle'); lab('a hall standing apart|on the infirmary road', 252, -80); lab('an observatory|out on the rise', -272, -90, 'middle')
     lab('walking up the screen from the landing,|the armillary shows only 10 u out', 20, 50, 'start', True)
-    # the yard
-    dn('The drill yard', -172, -121, 'a practice build · shape and place not fixed')
-    lab('the ranges', -172, -106, 'middle'); lab('the pit, 3 m down:|soldiers drill', -166, -76, 'middle'); lab('armoury:|the rack', -232, -70, 'end')
-    lab('hands ring', -188, -48, 'middle'); lab('strike lanes', -124, -52); lab('heavy:|the sack', -138, -24); lab('retreat:|the mallet', -176, -14, 'middle'); lab('parry lane', -206, -28, 'end')
+    # the start and the yard
+    lab('the lecture hall: you start here.|A demonstration fails as|the armillary stutters', 62, -142); lab('out through|the cloister', 42, -100)
+    lab('the lane to the yard', -24, -120, 'middle'); lab('down the north road to the armillary:|the beam ahead of you all the way', 6, -84)
+    dn('The drill yard', -166, -112, 'a practice build, drawn smaller · place and shape free')
+    lab('the ranges, against|the back wall', -138, -140, 'end'); lab('the pit:|soldiers drill', -92, -116, 'middle'); lab('armoury:|the rack', -140, -118, 'end')
+    lab('hands ring', -110, -101, 'middle'); lab('the stations', -96, -80, 'middle')
+    lab('the briefing, on the plinth’s|north steps', -4, -20, 'end')
     # road A and the infirmary
     dn('The infirmary', IX + 132, IY - 9, 'built · 176 × 102 u')
     lab('the well: cut the vines,|Life', IX + 76, IY + 30); lab('tents and cots', IX + 106, IY + 14); lab('the great greenhouse', IX + 18, IY + 84, 'middle')
@@ -242,7 +246,7 @@ def world(uid, view):
     dn('The ward line', -110, -262, 'not built · 390 × 115 u')
     lab('nine pylons, 43 u apart, from the west|woods to the falls; panels between the lit ones', -168, -224); lab('the gap: three dark pylons.|Feed Life and Fire into|their sockets', 45, -206, 'middle')
     lab('thornspitters lob|over the line', 112, -240); lab('the guards’ line', 60, -180); lab('the field, 65 u deep:|a bigger fight than the battery,|with allies', -110, -180, 'middle')
-    lab('panels flicker:|lanes open and close', -62, -206, 'middle'); lab('the academy’s back wall', -86, -154, 'middle'); lab('back gate and the bell', 30, -162)
+    lab('panels flicker:|lanes open and close', -62, -206, 'middle'); lab('the academy’s back wall', -150, -154, 'middle'); lab('back gate and the bell', 30, -162)
     lab('camera zone at the back gate, 3×:|the pylons are in it now', -47, -168, 'end')
     lab('you walk in along the lit line|from the battery: new ground,|stragglers to try Fire on', 122, -176, 'middle')
     # the waterworks
@@ -269,14 +273,14 @@ def svg(uid, view, cls):
     return f'<svg class="{cls}" viewBox="{x} {y} {w} {h}" data-home="{x} {y} {w} {h}" role="img" aria-label="Map of the opening">{world(uid, view)}</svg>'
 
 CLOSE = [   # id, title, crop, what must fit, size note, how sure
-    ('hub', 'The academy: the courtyard, the fronts and the main gate', (-112, -165, 340, 262),
-     'The briefing at the armillary, the finale’s battle round the plinth, and enough academy on the way out that the courtyard reads as the middle of a larger one. The cistern now stands by the main gate.',
-     'The courtyard is 204 × 162 u. Fronts line 70 u of the north road. You now come home down that road from the ward line, facing the armillary, which is the approach the camera shows best.',
-     'The courtyard is as built. The fronts and the cistern’s place are proposals.'),
-    ('west', 'The west side: the yard, the harbor and the cliff road', (-308, -132, 318, 290),
-     'The yard’s stations. The harbor’s two machines (frost heart, coil), the stair with crabs at its foot, a quay with surf along its edge, the frost fan, a causeway the waves cross, the islet. The cliff road’s anchors, slide, rams and archers.',
+    ('hub', 'The academy: the start, the yard, the courtyard and the main gate', (-204, -165, 434, 262),
+     'A place to start with a little story, the yard’s stations, the briefing at the armillary, the finale’s battle round the plinth, and enough academy between them that the courtyard reads as the middle of a larger one.',
+     'The hall is 48 × 32 u, the size the old lecture-hall map was marked about right at. The hall to the yard is a short first walk; the yard to the armillary runs down the north road with the beam ahead.',
+     'The courtyard is as built. The hall, the yard’s move into the north quad and the cistern’s place are proposals. The game has no interiors yet, so the hall may have to be an open court.'),
+    ('west', 'The west side: the harbor and the cliff road', (-308, -84, 318, 240),
+     'The harbor’s two machines (frost heart, coil), the stair with crabs at its foot, a quay with surf along its edge, the frost fan, a causeway the waves cross, the islet. The cliff road’s anchors, slide, rams and archers.',
      'The harbor is 205 × 150 u, down from 320 × 200. The cliff road is a 195 u ledge round the plaza’s wall to the sea landing.',
-     'The yard is a practice build. The harbor under the west cliff and the ledge are my placing; the ledge needs adding to the built courtyard.'),
+     'The harbor under the west cliff and the ledge are my placing; the ledge needs adding to the built courtyard.'),
     ('inf', 'The main gate, the road down and the infirmary', (100, -96, 300, 196),
      'The road out of the gate dropping 8.5 m, the well and its vines, 24 cots, the great greenhouse, the fields, the cove.',
      'Built: 176 × 102 u. The road down is 176 u, about six screens.',
@@ -302,7 +306,7 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     rows, tn, to = stats(); t = tn + to
     tr = ''.join(f'<tr><td class="k">{w}</td><td>{esc(n)}</td><td class="n">{l:.0f}</td><td class="n">{l / SCREEN:.0f}</td><td class="n">{l / SPEED:.0f} s</td><td class="n">{100 * o / l:.0f}%</td></tr>' for w, n, l, o in rows)
-    tr += f'<tr class="tot"><td></td><td>All six walks</td><td class="n">{t:.0f}</td><td class="n">{t / SCREEN:.0f}</td><td class="n">{t / SPEED / 60:.1f} min</td><td class="n">{100 * to / t:.0f}%</td></tr>'
+    tr += f'<tr class="tot"><td></td><td>All seven walks</td><td class="n">{t:.0f}</td><td class="n">{t / SCREEN:.0f}</td><td class="n">{t / SPEED / 60:.1f} min</td><td class="n">{100 * to / t:.0f}%</td></tr>'
     closes = ''.join(f'''<section class="close" id="{cid}"><h3>{esc(title)}</h3><div class="map still">{svg(cid, crop, 'detail')}</div>
 <dl><div><dt>What has to fit</dt><dd>{esc(fit)}</dd></div><div><dt>Size</dt><dd>{esc(size)}</dd></div><div><dt>How sure</dt><dd>{esc(sure)}</dd></div></dl></section>''' for cid, title, crop, fit, size, sure in CLOSE)
     chips = ''.join(f'<button type="button" data-view="{c[2][0]} {c[2][1]} {c[2][2]} {c[2][3]}">{esc(c[1])}</button>' for c in CLOSE)

@@ -36,7 +36,8 @@ gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -133), (170, -146), 
 aqueduct_walk = [wheel, (202, -152), (184, -136), cistern]
 to_gate = [cistern, (140, -78), (124, -58), cEdge]
 stairs = [west_end, stair_top, (-114, -24), (-128, -10), (-118, 2), quay_e]
-ledge = [quay_e, (-112, 10), (-96, 4), (-82, 8), (-70, 22), (-52, 36), (-30, 46), (-8, 52), landing, (0, 40), plaza]
+quay_w, road_top = (-276, 22), (-150, -58)
+climb = [quay_w, (-294, 10), (-296, -8), (-282, -18), (-185, -18), (-173, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
 
 WALKS = [   # id, name, [(points, walked before?)], label spot
     ('S', 'The lecture hall to the yard', [([hall, (30, -114), (25, -98), (10, -98), (0, -102), lane, yard_gate, yard_ring], 0)], (-30, -128)),
@@ -45,7 +46,7 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
     ('D', 'The ward line to the waterworks', [([ward_mid, back_gate, lane], 0), ([lane, cNedge, cN, cN0], 1), ([cN0, cE1], 0), (gorge_path, 0)], (138, -150)),
     ('E', 'The waterworks to the harbor', [(aqueduct_walk, 0), (to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
-    ('F', 'The harbor home by the cliff road', [(ledge, 0)], (-88, 30)),
+    ('F', 'The harbor home by the cliff road', [([quay_e, (-200, 26), quay_w], 0), (climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
 ]
 
 # ---------------------------------------------------------------- the land
@@ -167,10 +168,11 @@ def world(uid, view):
     A('<polygon points="-236,40 -228,40 -220,84 -228,84" class="ground quay"/><circle cx="-224" cy="104" r="22" class="ground"/><circle cx="-224" cy="104" r="5" class="mach dark"/>')
     A(f'<polygon points="{P([(-126, -32), (-112, -27), (-126, -12), (-114, 0), (-120, 6), (-136, -10), (-124, -22)])}" class="stair"/>')
     for cx_, cy_ in ((-140, 16), (-126, 28)): A(f'<path d="M{cx_ - 3} {cy_ + 3} l3 -5 l3 5" class="foe"/>')
-    # ---- the cliff road (not built): a ledge round the foot of the plaza's sea wall to the landing
-    A(f'<polygon points="{P([(-112, 0), (-94, -6), (-76, 0), (-60, 16), (-44, 30), (-26, 40), (-4, 46), (8, 50), (8, 62), (-10, 60), (-34, 54), (-58, 46), (-78, 30), (-90, 16), (-100, 12), (-112, 18)])}" class="open"/>')
-    A('<polygon points="-76,12 -56,16 -52,34 -70,36" class="fight"/><circle cx="-63" cy="25" r="7" class="slide"/>')
-    for ax_, ay_ in ((-96, 4), (-82, 8), (-52, 36), (-30, 46)): A(f'<rect x="{ax_ - 2.6}" y="{ay_ - 2.6}" width="5.2" height="5.2" class="mach{" dark" if (ax_, ay_) == (-52, 36) else ""}"/>')
+    # ---- the cliff road (not built): three tiers up the south-facing cliff behind the harbor
+    A(f'<polygon points="{P([(-302, -2), (-302, -78), (-140, -78), (-140, -50), (-160, -34), (-160, -10), (-232, -8)])}" class="open"/>')
+    A(cliff_ticks([(-268, -30), (-190, -30)], 1) + cliff_ticks([(-256, -54), (-180, -54)], 1))
+    A('<rect x="-250" y="-50" width="50" height="16" class="fight"/><circle cx="-226" cy="-42" r="7" class="slide"/>')
+    for ax_, ay_ in ((-296, -8), (-173, -30), (-274, -54), road_top): A(f'<rect x="{ax_ - 2.6}" y="{ay_ - 2.6}" width="5.2" height="5.2" class="mach{" dark" if (ax_, ay_) == (-274, -54) else ""}"/>')
 
     # ---- roads and walks
     for wid, _, parts, _ in WALKS:
@@ -182,10 +184,10 @@ def world(uid, view):
     # camera zones: the frame at three times the pull-out (90 x 63.6 u), led towards what it shows; you stand at the dot
     ZONES = (((240, -49), (195, -55)), (( 2, -156), (-43, -221.6)), ((222, -192), (177, -198)), (stair_top, (-196, -42)))
     for _, (zx, zy) in ZONES: A(f'<rect x="{zx}" y="{zy}" width="90" height="63.6" class="zone"/>')
-    for vx, vy in [v for v, _ in ZONES] + [(0, 50)]:      # one screen: 15 u to each side, 13.6 up, 7.6 down
+    for vx, vy in [v for v, _ in ZONES]:      # one screen: 15 u to each side, 13.6 up, 7.6 down
         A(f'<rect x="{vx - 15}" y="{vy - 13.6}" width="30" height="21.2" class="frame"/><circle cx="{vx}" cy="{vy}" r="1.6" class="eye"/>')
     # seams: where one map hands over to the next
-    SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, landing, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, (-112, 10)]
+    SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, (-294, 10), road_top]
     for sx, sy in SEAMS: A(f'<rect x="{sx - 2.4}" y="{sy - 2.4}" width="4.8" height="4.8" class="seam" transform="rotate(45 {sx} {sy})"/>')
     A('<circle cx="0" cy="0" r="10" class="landmark"/>')
 
@@ -211,7 +213,7 @@ def world(uid, view):
     ov('The ward line', -110, -266, 'not built · 390 × 115 u'); stop(3, -180, -244)
     ov('The waterworks', 292, -112, 'not built'); stop(4, 236, -150)
     ov('The harbor', -150, 124, 'not built · 205 × 150 u'); stop(5, -292, 60)
-    ov('The cliff road', -52, 98, 'not built'); stop(6, -104, 42)
+    ov('The cliff road', -214, -86, 'not built · three tiers'); stop(6, -300, -64)
     for wid, _, _, (lx, ly) in WALKS:
         A(f'<g class="ov"><rect x="{lx - 8}" y="{ly - 8}" width="16" height="16" rx="3" class="wl"/><text x="{lx}" y="{ly + 4.4}" class="wlt">{wid}</text></g>')
         A(f'<g class="dt"><rect x="{lx - 4.5}" y="{ly - 4.5}" width="9" height="9" rx="1.5" class="wl"/><text x="{lx}" y="{ly + 2.3}" class="wlt">{wid}</text></g>')
@@ -222,10 +224,9 @@ def world(uid, view):
     lab('the armillary:|briefing, and the finale', 13, -2); lab('the great hall', -8, -39, 'end'); lab('north gate', 4, -70); lab('bell tower', -20, -56, 'end')
     lab('west gate', -52, -51, 'end'); lab('main gate|and stream bridge', 70, -53); lab('the sea landing|and its stair', 9, 66)
     lab('the gorge path', 61, -70); lab('the library', -40, -1, 'middle'); lab('the workshops', 34, -21, 'middle')
-    lab('fronts on the|harbor road', -109, -51, 'middle'); lab('a hall standing apart|on the infirmary road', 252, -80); lab('an observatory|out on the rise', -272, -90, 'middle')
-    lab('walking up the screen from the landing,|the armillary shows only 10 u out', 20, 50, 'start', True)
+    lab('fronts on the|harbor road', -109, -51, 'middle'); lab('a hall standing apart|on the infirmary road', 252, -80); lab('an observatory|out on the rise', -272, -128, 'middle')
     # the start and the yard
-    lab('the lecture hall: you start here.|A demonstration fails as|the armillary stutters', 62, -142); lab('out through|the cloister', 42, -100)
+    lab('the hall, an open court for now: you|start here. The postings are about to be|read when the bench machine dies', 62, -142); lab('out through|the cloister', 42, -100)
     lab('the lane to the yard', -24, -120, 'middle'); lab('down the north road to the armillary:|the beam ahead of you all the way', 6, -84)
     dn('The drill yard', -166, -112, 'a practice build, drawn smaller · place and shape free')
     lab('the ranges, against|the back wall', -138, -140, 'end'); lab('the pit:|soldiers drill', -92, -116, 'middle'); lab('armoury:|the rack', -140, -118, 'end')
@@ -262,10 +263,10 @@ def world(uid, view):
     lab('the islet: the coil', -224, 134, 'middle')
     lab('the two machines are 105 u apart:|still no one view of both', -298, 146, 'start', True)
     # the cliff road
-    dn('The cliff road', -60, 82, 'not built · a ledge 195 u long')
-    lab('anchor stones|at each bend', -90, -12); lab('the dark anchor:|wash it clear|with Water', -56, 46, 'end'); lab('the slide', -63, 12, 'middle')
-    lab('archers on the|plaza’s edge above', -36, 30, 'start'); lab('rams charge|the straights', -22, 60, 'end')
-    lab('a ledge to add round the foot|of the built plaza’s sea wall.|The climb is the landing’s stair', -88, 62, 'start', True)
+    dn('The cliff road', -214, -84, 'not built · three tiers, 12 m up')
+    lab('rams charge the straights', -228, -23, 'middle'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
+    lab('archers on the tier above', -218, -70, 'middle'); lab('anchor stones|at each bend', -166, -31); lab('out of the harbor|by its west end', -300, 0, 'start')
+    lab('a real climb on the cliff face the camera sees best.|You come home by the west gate, not the sea landing', -300, -96, 'start', True)
     return '\n'.join(o)
 
 def svg(uid, view, cls):
@@ -277,10 +278,10 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
      'A place to start with a little story, the yard’s stations, the briefing at the armillary, the finale’s battle round the plinth, and enough academy between them that the courtyard reads as the middle of a larger one.',
      'The hall is 48 × 32 u, the size the old lecture-hall map was marked about right at. The hall to the yard is a short first walk; the yard to the armillary runs down the north road with the beam ahead.',
      'The courtyard is as built. The hall, the yard’s move into the north quad and the cistern’s place are proposals. The game has no interiors yet, so the hall may have to be an open court.'),
-    ('west', 'The west side: the harbor and the cliff road', (-308, -84, 318, 240),
+    ('west', 'The west side: the harbor and the cliff road', (-308, -104, 322, 264),
      'The harbor’s two machines (frost heart, coil), the stair with crabs at its foot, a quay with surf along its edge, the frost fan, a causeway the waves cross, the islet. The cliff road’s anchors, slide, rams and archers.',
-     'The harbor is 205 × 150 u, down from 320 × 200. The cliff road is a 195 u ledge round the plaza’s wall to the sea landing.',
-     'The harbor under the west cliff and the ledge are my placing; the ledge needs adding to the built courtyard.'),
+     'The harbor is 205 × 150 u. The cliff road is 160 × 75 u: three straights of about 80 u, joined by two bends, climbing 12 m from the quay’s west end to the west road.',
+     'The harbor under the west cliff and the tiers are my placing. The yard’s old ground gives the road its room. Nothing has to be added to the built courtyard.'),
     ('inf', 'The main gate, the road down and the infirmary', (100, -96, 300, 196),
      'The road out of the gate dropping 8.5 m, the well and its vines, 24 cots, the great greenhouse, the fields, the cove.',
      'Built: 176 × 102 u. The road down is 176 u, about six screens.',

@@ -53,6 +53,7 @@ Nothing proposed.
 
 - 2026-12-11 · [You are graduates, on the morning your postings are read out](design/2026-12-11-graduates-on-posting-morning.md)
 - 2026-12-11 · [You are not a brand-new cohort](design/2026-12-11-not-a-new-cohort.md)
+- 2026-12-11 · [The opening starts in an open court, with the yard beside it](design/2026-12-11-open-court-start-beside-the-yard.md)
 
 ### Visuals and deaths
 

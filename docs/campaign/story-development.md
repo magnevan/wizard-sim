@@ -25,6 +25,7 @@ Proposed by the user and not yet settled. Critique and options are in `../explor
 - **The region table** in `../explorations/2026-11-09-story-direction.md`: Claude's placeholder. The user has only reacted to the cause.
 - **The "why you" paragraph** in the same file (a wizard holds the failing place by hand). Claude's sketch.
 - **"The school's wards falter during your last lesson".** Claude's sketch, marked easy to swap.
+- **Who you are in the opening** (Claude's sketches, 2026-12-11, after the user ruled out a new cohort): final-year students on the academy's duty roster; graduates on the morning their postings are read out, which would also explain being sent region to region afterwards; or junior staff who keep the machines running. And **the opening's first twelve minutes**: a hall where a bench machine you know well dies in your hands, a walk past small broken things, the yard as routine drill with a focus whose stored charge sputters, the north road where the armillary's column goes dark for a second, and a briefing on the plinth steps where two masters disagree about why. The user: "the flow here seems good".
 - **All four story candidates** and every character, place and event in them. "The Flitting Year"'s folding-chair crowd and the like are colour to mine at most.
 - **[Element essences](../world/elements.md)**: agreed in outline only, with details open.
 - **The Training Grounds Blueprint:** the review had no recorded answers when these notes were written. The twist changes its element yards and rune lessons anyway.
@@ -35,6 +36,7 @@ Proposed by the user and not yet settled. Critique and options are in `../explor
 
 Kept so they aren't proposed again.
 
+- A brand-new cohort as the players. ("It wouldn't make sense that you'd be doing this work if you're brand new.", 2026-12-11.)
 - Rivals as the spine; getting spells from losing. ("At odds with the actual casting system.")
 - Fields physically relocating. ("Apocalyptic", and "a nightmare for building maps".)
 - A ledger of promises; a reputation system.

@@ -49,6 +49,10 @@ Nothing proposed.
 - 2026-12-10 · [The camera may pull out at some lookouts](design/2026-12-10-camera-pulls-out-at-lookouts.md)
 - 2026-12-06 · [Buildings are built procedurally in the map editor, from volumes](design/2026-12-06-procedural-buildings.md)
 
+### World, map and story
+
+- 2026-12-11 · [You are not a brand-new cohort](design/2026-12-11-not-a-new-cohort.md)
+
 ### Visuals and deaths
 
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)

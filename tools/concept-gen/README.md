@@ -234,3 +234,10 @@ Icons for the map editor's building mode (`prompts/2026-12-06-building-ui/`, cut
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.
+
+### 2026-12-11, the opening district
+
+Five bird's-eye paintings of the whole opening (`prompts/2026-12-11-opening-district/`, written by its `make.py`), asked for by the user before the [paper map](../opening-paper-map/README.md) is locked into the district page, so Codex gets one say in the large shapes. They keep less and less of the map: `d4-as-drawn` (geography held), `d4-campus` (the academy's buildings free), `d4-land` (the terrain free, neighbours kept), `d4-free` (no plan, the walk as a numbered list), `d4-bold` (no plan, one big idea of Codex's own). References: `plan.jpg` (the map's overview with walks, frames and words taken off, drawn by `plan.cjs`) and `docs/reference/court-kit/court-whole-paintover.png` for the look. `run.sh <out-dir>` runs them two at a time.
+
+- Not run yet: the batch was written in a cloud session, which can't reach the Codex app. Note what worked here once it has run, and save keepers as JPG in `docs/reference/opening-district/`.
+

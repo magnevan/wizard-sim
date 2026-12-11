@@ -1,0 +1,11 @@
+Generate one image with your image generation tool, then save it as d4-bold.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of the academy's central courtyard as the game draws it: take the look of everything from it (warm rose sandstone, blue slate roofs with gold trim, lilac and green planting, a bright sea, morning sun, a stylised hand-painted finish). No plan is attached: the layout is yours.
+
+Paint a wide bird's-eye view of the whole district from high above the sea to the south, looking north and down at a steep angle, so north is at the top of the picture and every roof, wall and cliff shows its south face. Design the district round ONE big idea of your own that a player would remember and could draw from memory afterwards: one great structure or one great shape of land that the whole place hangs on, and that can be seen from almost everywhere on the walk. Choose it yourself and commit to it. The district holds the ten stops below, walked in this order in about an hour, starting and ending at the courtyard.
+
+It is the morning everything breaks. The academy's great bronze armillary, which feeds every machine in the district, is stuttering: it pours a flickering column of violet light, and one machine after another has gone dark.
+
+The stops: an open teaching court where graduates wait to hear their postings; a round drill yard; the courtyard with the armillary; a shore infirmary with a dark lantern-well; a battery of four bronze fire turrets, one cold; a ward line of pylons at the edge of the wilds with a gap torn in its blue barrier; a waterworks with a stopped wheel, a dry aqueduct and an empty cistern; a harbor with a burst icehouse freezing the surf; a cliff road blocked by a rockslide; and the courtyard again.
+
+A few small groups of young wizards in blue robes walk the roads. Keep each place readable from above, with real ground between them. No text, no labels, no numbers, no map symbols.

@@ -84,9 +84,11 @@ export class Bodies3D {
 
   /**
    * Poses and places every body for this frame. `alpha` is how far toward the next step, `now` real time (ms),
-   * `toScene` turns a sim ground point into the scene position of the ground there.
+   * `toScene` turns a sim ground point into the scene position of the ground there. `nudge` is an offset per body
+   * (sim u) added to where it stands: the view's eased rollback correction, so the models move with the camera,
+   * the HUD and the effects.
    */
-  update(real: World, alpha: number, now: number, toScene: (x: number, y: number) => THREE.Vector3): void {
+  update(real: World, alpha: number, now: number, toScene: (x: number, y: number) => THREE.Vector3, nudge?: { x: Float64Array; y: Float64Array }): void {
     this.track.observe(real);
     const b = real.bodies, t = this.track.simTime(real, alpha), ct = now / 1000;
     fxTime.value = liveNow();
@@ -96,7 +98,7 @@ export class Bodies3D {
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
-      const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha, y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha;
+      const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0), y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
       sh.holder.position.copy(toScene(x, y));
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;

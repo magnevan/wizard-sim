@@ -4,8 +4,8 @@
  * (bodies.ts), the spell effects (spells3d.ts) and holes for hidden wizards (fade.ts).
  * A transparent 2D canvas sits over the 3D one for the HUD (hud3d.ts, in whole art pixels).
  *
- * The camera, the HUD and the effects place bodies with rollback corrections eased (drawnAt).
- * hack: #45 Bodies3D interpolates on its own, without that easing.
+ * The camera, the HUD and the effects place bodies with rollback corrections eased (drawnAt); the models get the
+ * same correction (Bodies3D.update's nudge), so a body and what follows it stay together.
  */
 import * as THREE from 'three';
 import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-sim/sim';
@@ -92,6 +92,8 @@ export class View3D implements GameView {
   private prevKind = new Uint8Array(MAX_BODIES);
   private smoothX = new Float64Array(MAX_BODIES);
   private smoothY = new Float64Array(MAX_BODIES);
+  /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
+  private readonly smooth = { x: this.smoothX, y: this.smoothY };
   private preX = new Float64Array(MAX_BODIES);
   private preY = new Float64Array(MAX_BODIES);
   private lastDraw = 0;
@@ -291,7 +293,7 @@ export class View3D implements GameView {
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
     this.hud.caption = this.spells.infusion.demo && this.spells.infusion.bodyFx(Math.max(0, this.localSeat), infT, lx, ly) && lastInfusionTakes() ? `TAKES: ${lastInfusionTakes().toUpperCase()}` : null;
-    prof.begin('bodies'); this.bodies.update(w, alpha, now, (x, y) => ground(x, y)); prof.end();
+    prof.begin('bodies'); this.bodies.update(w, alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
     prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();

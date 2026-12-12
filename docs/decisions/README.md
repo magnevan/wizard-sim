@@ -126,6 +126,8 @@ Nothing proposed.
 
 ### Tools, checks and tests
 
+- 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
+- 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)
 - 2026-12-06 · [Agent guidance lives in the folder it governs](code/2026-12-06-claude-md-by-folder.md)
 - 2026-12-03 · [A frame profiler built on marks in the code, and benchmarks made from recordings and scripts](code/2026-12-03-frame-profiler.md)
 - 2026-11-30 · [The browser golden check runs on the 3D page, without the view](code/2026-11-30-golden-selftest-on-3d-page.md)

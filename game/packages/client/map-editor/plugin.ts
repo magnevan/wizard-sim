@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, watch, 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Browser, Page } from 'puppeteer-core';
+import type { Browser, LaunchOptions, Page } from 'puppeteer-core';
 import type { Plugin, ViteDevServer, WebSocketClient } from 'vite';
 import { CompileWorker } from './compile-worker';
 import { StoneLayer } from './stones';
@@ -65,9 +65,8 @@ export function mapEditor(repoRoot: string): Plugin {
   }
   async function attach(name: string, shows: () => boolean) {
     if (!headless) {
-      const { default: puppeteer } = await import('puppeteer-core');
-      const { findChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { findChrome: () => string };
-      const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+      const { launchChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { launchChrome: (opts: LaunchOptions) => Promise<Browser> };
+      const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
       const page = await browser.newPage();
       await page.setViewport({ width: 1600, height: 900 });
       headless = { browser, page, name: '' };
@@ -90,7 +89,12 @@ export function mapEditor(repoRoot: string): Plugin {
   async function view(name: string, opts: Record<string, string>): Promise<Buffer> {
     const live = () => [...pages].filter(([c, n]) => n === name && server.ws.clients.has(c)).map(([c]) => c);
     let targets = live(), hidden = headless?.name === name;
-    if (!targets.length) { await ensureHeadless(name, () => live().length > 0); targets = live(); hidden = true; }
+    if (!targets.length) {
+      // the hidden page is ready only once it has drawn something: for a scene that compiled to nothing, say why now
+      const c = (await store(name)).compiled;
+      if (!c?.floors.length) throw new HttpError(503, `${name} has nothing to draw: ${c?.errors[0]?.split('\n')[0] ?? 'it compiled no floors'}`);
+      await ensureHeadless(name, () => live().length > 0); targets = live(); hidden = true;
+    }
     if (!targets.length) throw new HttpError(503, `no editor page shows ${name}, and the hidden one didn't start`);
     const id = nextView++;
     // the hidden page renders in software: a big scene (the courtyard, ~2,000 pieces) takes tens of seconds

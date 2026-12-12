@@ -3,8 +3,7 @@
 // (npm run dev), at 1600 x 1000 with the software renderer, so it works headless. Without --ui the panels are hidden.
 // Prints the page's console errors, if any.
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 
 const args = process.argv.slice(2);
 const flag = (k) => { const i = args.indexOf(`--${k}`); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -15,7 +14,7 @@ const query = new URLSearchParams({ building: opt('building', 'library') });
 for (const k of ['cam', 'yaw', 'pitch', 'zoom', 'at', 'clay', 'tex', 'light', 'ao', 'sel', 'moulding']) { const v = opt(k, null); if (v != null) query.set(k, v); }
 if (!ui) query.set('viewer', '1');
 const out = resolve(args[0] ?? 'shots/building.png');
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
   const errors = [];

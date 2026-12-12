@@ -10,11 +10,14 @@ export const COAT_LIFE: CoatLook = {
 vec4 coatLife(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
   // a green-gold glow through the glass, stronger towards the foot and the crest
   float film = (0.22 + 0.14 * k) * (0.7 + 0.5 * max(exp(-y / 1.2), exp(-abs(dC) / 0.6)));
-  vec3 col = vec3(0.16, 0.42, 0.1) * film; float a = film * 0.8;
+  vec3 col = vec3(0.025, 0.31, 0.14) * film; float a = film;
+  // A slow pulse travels up from the roots, lifting the pollen.
+  float pulse = 0.5 + 0.5 * sin(y * 2.3 - uTime * 1.8 + sin(u * 1.6 + s));
+  col += vec3(0.32, 0.85, 0.14) * pulse * exp(-y * 0.89) * k;
   // pollen motes rising through the glass, gold-white and green
-  vec2 q = vec2(u * 2.4 + s * 7.0, y * 1.7 - uTime * 0.7); vec2 qi = floor(q);
-  float has = step(1.0 - (0.35 + 0.4 * k), h21(qi));
-  float d = length(fract(q) - h22(qi)), r = 0.07 + 0.09 * h21(qi + 2.0);
+  vec2 q = vec2(u * 1.9 + s * 7.0 + 0.37 * sin(y + uTime), y * 1.7 - uTime * 0.7); vec2 qi = floor(q);
+  float has = step(1.0 - (0.23 + 0.29 * k), h21(qi));
+  float d = length(fract(q) - h22(qi)), r = 0.07 + 0.06 * h21(qi + 2.0);
   float mote = has * exp(-d * d / (r * r)) * (0.6 + 0.4 * sin(uTime * 5.0 + h21(qi) * 30.0));
   col += mix(vec3(1.9, 1.8, 0.9), vec3(0.6, 1.7, 0.5), 0.35 + 0.65 * h21(qi + 1.0)) * mote * 1.4; a += mote * 0.7;
   // leaves of light drifting up off the crest

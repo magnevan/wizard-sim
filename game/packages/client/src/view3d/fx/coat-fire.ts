@@ -160,42 +160,9 @@ vec4 cfStrands(float u, float y, float H, float dEdge, float g, float gut, float
   float a = body * 0.92 * alive * vis;
   return vec4(c * a * 0.85, a) + vec4(0.3, 0.035, 0.01, 0.55) * rim * alive * vis;
 }
-// Hot glass: Shield's own pane, heated. The same parts as the gold glass (a translucent body, a crest line, a foot line,
-// edges, glints, wisps over the crest), coloured by one heat field: hottest at the foot and the crest, slow blotches of
-// heat drifting up it, hotter with more runes and round a blow, cooler as the hold fails.
-vec3 cfHeatRamp(float h) {
-  vec3 c = mix(vec3(0.3, 0.012, 0.002), vec3(0.9, 0.09, 0.004), smoothstep(0.1, 0.55, h));
-  c = mix(c, vec3(1.0, 0.27, 0.015), smoothstep(0.55, 0.95, h));
-  return mix(c, vec3(1.0, 0.6, 0.14), smoothstep(0.95, 1.35, h));
-}
+// Keep Shield's polished profile as the glass heats and cools.
 vec4 cfHot(float u, float y, float dC, float dFoot, float dEdge, float s, float flare, float g, float hold) {
-  float t = uTime, above = max(dC, 0.0), dTop = max(-dC, 0.0), clear = step(dC, 0.0), edgeK = exp(-above / 0.14);
-  vec2 w = vec2(fbm(vec2(u * 0.5 + s, y * 0.5 - t * 0.25)), fbm(vec2(u * 0.5 + s + 7.3, y * 0.5 - t * 0.2 + 3.1))) - 0.5;
-  float blot = fbm(vec2(u * 0.8 + s * 3.0, y * 0.7 - t * 0.55) + w * 1.6);
-  float conv = vnoise(vec2(u * 4.5 + s, y * 1.3 - t * 2.6));   // thin streaks of convection running up the glass
-  float heat = 0.3 + 0.3 * g + 0.45 * exp(-y / 1.0) + 0.2 * exp(-dTop / 0.5) + (blot - 0.5) * 1.3 + (conv - 0.5) * 0.3 + flare * 0.8;
-  heat = clamp(heat * (0.6 + 0.4 * hold), 0.0, 1.4);
-  vec3 c = cfHeatRamp(heat);
-  float a = (0.46 + 0.36 * smoothstep(0.1, 1.0, heat)) * clear;
-  // the pane's slow diagonal glints, as on the gold glass
-  float gl = fract(u * 0.16 + y * 0.22 - t * 0.05 + s * 0.43);
-  float glint = smoothstep(0.0, 0.015, gl) * (1.0 - smoothstep(0.015, 0.05, gl)) * 0.5 * clear;
-  vec4 o = vec4(c * a, a);
-  o.rgb += vec3(1.0, 0.75, 0.4) * glint * 0.6; o.a += glint * 0.2;
-  // its lines: a dark red band that reads on the pale floor, a hot core inside it, a glow round that
-  float flick = 0.85 + 0.15 * vnoise(vec2(u * 3.1, t * 3.0));
-  float core = exp(-abs(dC) / 0.045) * flick + exp(-dFoot / 0.035) + exp(-dEdge / 0.03) * edgeK;
-  float halo = exp(-abs(dC) / 0.22) * 0.6 + exp(-dFoot / 0.3) * 0.7 * clear + exp(-dEdge / 0.18) * 0.5 * edgeK;
-  float ink = max(max(exp(-dTop / 0.09) * clear, exp(-dFoot / 0.08)), exp(-dEdge / 0.09) * edgeK) * 0.8;
-  o = mix(o, vec4(vec3(0.4, 0.02, 0.0) * 0.92, 0.92), ink);
-  float lit = 0.7 + 0.3 * g;
-  o.rgb += (vec3(1.0, 0.16, 0.008) * halo * 0.8 + vec3(1.0, 0.4, 0.04) * core * 1.5 + vec3(1.0, 0.75, 0.35) * core * core * 0.35) * lit;
-  o.a = max(o.a, min(1.0, core * 0.9)) + halo * 0.25;
-  // heat coming off the crest
-  float wisp = smoothstep(0.35, 0.85, vnoise(vec2(u * 2.6, y * 3.2 - t * 2.2)));
-  float hz = exp(-above / 0.2) * wisp * (1.0 - clear) * (1.0 - smoothstep(0.3, 0.42, above));
-  o.rgb += vec3(1.0, 0.3, 0.03) * hz * 0.8; o.a += hz * 0.3;
-  return vec4(o.rgb, min(o.a, 1.0));
+  return polishedPane(u, y, dC, dEdge, s, 1.0, g * hold, flare * 0.8);
 }
 vec4 coatFire(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
   if (uCFMode > 6.5 && uCFMode < 7.5) return vec4(0.0);   // the curtain: the fire is its own meshes (coat-fire-curtain.ts)

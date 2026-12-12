@@ -1,39 +1,61 @@
-/**
- * The Lightning coat on Shield's force field (coat-kit.ts): still, jagged bolts across the glass on jittered beats, charged air in it.
- */
+/** Discharges split outwards from scattered points on the glass. */
 import type { CoatLook } from './coat-kit';
 
 export const COAT_LIGHTNING: CoatLook = {
   id: 4,
   fn: 'coatLightning',
   glsl: /* glsl */ `
+// Fixed knots for the lifetime of a discharge. Interpolating between
+// knots lets the bright tip follow the same channel as its afterglow.
+float boltKink(float x, float seed) {
+  vec2 i = vec2(floor(x), seed);
+  return mix(h21(i), h21(i + vec2(1.0, 0.0)), fract(x)) - 0.5;
+}
 vec4 coatLightning(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
-  vec3 col = vec3(0.0); float a = 0.0;
-  // still, jagged bolts across the face, fired on jittered beats, flashing then dying as afterimages
-  float W = 2.2, ci = floor(u / W);
+  float core = 0.0, glow = 0.0, echo = 0.0;
+  vec2 ray = coatParallax();
+  // Neighbouring cells overlap so forks cross segment boundaries.
+  const float span = 5.4;
   for (int j = -1; j <= 1; j++) {
-    float c = ci + float(j), rate = 3.0 + 2.0 * k;
-    float tb = uTime * rate + h21(vec2(c, 9.0 + s)), beat = floor(tb), age = fract(tb) / rate;
-    if (h21(vec2(c, beat)) > 0.75 + 0.25 * k) continue;
-    float u0 = c * W + h21(vec2(c, beat + 1.3)) * W * 0.5, len = 1.4 + 2.2 * h21(vec2(c, beat + 2.7));
-    float f = (u - u0) / len;
-    if (f < 0.0 || f > 1.0) continue;
-    float y0 = 0.5 + h21(vec2(c, beat + 4.1)) * 3.3, y1 = 0.5 + h21(vec2(c, beat + 5.3)) * 3.3;
-    float kn = f * 8.0, i0 = floor(kn), fr = fract(kn);
-    float j0 = (h21(vec2(i0, beat + c * 3.1)) - 0.5) * 0.8 * step(0.5, i0);
-    float j1 = (h21(vec2(i0 + 1.0, beat + c * 3.1)) - 0.5) * 0.8 * step(i0 + 1.0, 7.5);
-    float d = abs(y - mix(y0, y1, f) - mix(j0, j1, fr));
-    float life = age < 0.06 ? 1.0 : 0.25 + 0.75 * exp(-(age - 0.06) * 8.0);
-    float core = exp(-d / 0.02) * life, glow = exp(-d / 0.14) * life, ink = exp(-d / 0.3) * life;
-    // a dark violet halo under each bolt, so it reads on the pale stone
-    col = col * (1.0 - ink * 0.55) + vec3(0.1, 0.03, 0.22) * ink * 0.55;
-    col += vec3(2.2, 2.1, 2.4) * core + vec3(1.0, 0.8, 1.5) * glow;
-    a = a * (1.0 - ink * 0.55) + ink * 0.55 + core * 0.8 + glow * 0.35;
+    float cell = floor(u / span) + float(j);
+    vec2 clock = h22(vec2(cell, s + 13.7));
+    float cycle = uTime * (0.98 + clock.x * 0.48) + clock.y;
+    vec2 key = vec2(cell + s, floor(cycle));
+    vec2 rnd = h22(key + 23.1);
+    float age = (fract(cycle) - 0.10 * rnd.x) / (0.78 + 0.11 * rnd.y);
+    if (age <= 0.0 || age >= 1.0) continue;
+    vec2 start = vec2(cell * span, 0.62) + h22(key) * vec2(span, 3.15);
+    vec2 delta = vec2(u, y) - start;
+    if (length(delta) > 4.8) continue;
+    float flash = smoothstep(0.0, 0.055, age) * exp(-age * 6.0);
+    glow += flash * exp(-length(delta) * 3.8) * 2.2;
+    for (int i = 0; i < 4; i++) {
+      if (i == 3 && rnd.x < 0.58) break;
+      float seed = h21(key + float(i) * 4.7 + 5.3) * 73.0;
+      vec2 h = h22(vec2(seed, 1.7));
+      float angle = rnd.y * 6.2832 + float(i) * 1.98 + h.x * 0.93;
+      vec2 dir = vec2(cos(angle), sin(angle));
+      float reach = 1.45 + 2.4 * h.y;
+      float f = dot(delta, dir) / reach;
+      if (f < 0.0 || f > 1.0) continue;
+      float tip = age * (1.9 + h.x);
+      float fade = smoothstep(-0.055, 0.04, tip - f) * exp(-max(0.0, age - f * 0.38) * 2.55);
+      fade *= (1.0 - smoothstep(0.66, 1.0, f)) * (1.0 - smoothstep(0.72, 1.0, age));
+      float lift = sin(f * 3.14159) * 0.25;
+      vec2 across = vec2(-dir.y, dir.x);
+      float path = (boltKink(f * 6.0, seed) * 0.72 + boltKink(f * 15.0, seed + 2.7) * 0.28) * smoothstep(0.0, 0.17, f);
+      float offset = dot(delta + ray * lift, across) - path;
+      float branch = offset - (f - 0.34) * sign(h.y - 0.5) * 2.3;
+      float fork = exp(-abs(branch) * 31.0) * smoothstep(0.32, 0.36, f) * (1.0 - smoothstep(0.39, 0.69, f));
+      float head = exp(-abs(tip - f) * 14.0);
+      core += (exp(-abs(offset) * 24.0) + fork * 0.74) * fade * (1.0 + head);
+      glow += exp(-abs(offset) * 5.8) * fade * (0.69 + head);
+      echo += exp(-abs(offset + lift * 1.6) * 6.5) * fade;
+    }
   }
-  // charged air in the glass: faint violet veins; filaments clinging to the edges
-  float vein = (1.0 - smoothstep(0.0, 0.035, cellEdge(vec2(u, y) * 1.5 + s * 5.0))) * (0.12 + 0.16 * k);
-  float fil = exp(-dEdge / 0.12) * step(0.6, vnoise(vec2(y * 9.0, floor(uTime * 12.0)))) * k;
-  col += vec3(0.6, 0.45, 1.0) * vein + vec3(0.85, 0.8, 1.0) * fil; a += vein * 0.6 + fil * 0.5;
+  float a = min(1.0, 0.31 + 0.35 * glow + core);
+  vec3 col = vec3(0.045, 0.014, 0.15) * a;
+  col += k * (vec3(0.48, 0.26, 1.0) * (glow + echo * 0.44) + vec3(2.4, 2.35, 2.9) * core);
   return vec4(col, a);
 }
 `,

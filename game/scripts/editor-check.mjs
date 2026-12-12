@@ -225,7 +225,30 @@ try {
     check(s.scene.objects.find((o) => o.id === b?.id)?.front !== 'S', `E turns it (${s.scene.objects.find((o) => o.id === b?.id)?.front})`);
     await page.screenshot({ path: `${OUT}/7-building.png` });
   } else console.log('skip building: none made');
-  // 8. the hidden view page (used when no editor page shows the scene) keeps ?viewer=1 and answers again after a source edit
+
+  // 8. a marker: drawn with its label; a click on the label with 1 px of jitter selects it and leaves it where it is
+  {
+    const r0 = (await state()).rev;
+    await fetch(`${URL}/__map/apply`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'zz-check', author: 'claude', ops: [{ op: 'add', kind: 'marker', id: 'start-0', at: [6.3, 15.2] }] }) });
+    await after(r0); await sleep(1500);
+    await page.keyboard.press('Escape'); await page.keyboard.press('v'); await sleep(200);
+    const lab = await page.evaluate(() => window.__editor.markLabel('start-0'));
+    check(!!lab, 'the marker is drawn with its label');
+    if (lab) {
+      await page.mouse.move(lab[0], lab[1]); await page.mouse.down(); await sleep(100); await page.mouse.move(lab[0] + 1, lab[1] + 1); await sleep(100); await page.mouse.up(); await sleep(1500);
+      const m = (await api('scene')).scene.objects.find((o) => o.id === 'start-0');
+      check((await state()).sel?.id === 'start-0' && JSON.stringify(m?.at) === '[6.3,15.2]', `a click on its label selects it and leaves it in place (${JSON.stringify(m?.at)}, ${JSON.stringify((await state()).sel)})`);
+      const r1 = (await state()).rev;
+      await page.mouse.move(lab[0], lab[1]); await page.mouse.down();
+      for (let k = 1; k <= 8; k++) await page.mouse.move(lab[0] + k * 10, lab[1]);
+      await page.mouse.up(); await after(r1);
+      const m2 = (await api('scene')).scene.objects.find((o) => o.id === 'start-0');
+      check(m2 && m2.at[0] > 6.3 && Math.abs(m2.at[1] - 15.2) < 1, `dragging its label moves it by the drag (${JSON.stringify(m2?.at)})`);
+      await page.screenshot({ path: `${OUT}/8-marker.png` });
+    }
+  }
+
+  // 9. the hidden view page (used when no editor page shows the scene) keeps ?viewer=1 and answers again after a source edit
   // reloads it. A big scene (the court) is used: a viewer-less page on the software renderer cannot draw it in time.
   await page.close();
   const touch = () => { touched ??= readFileSync(TOUCH, 'utf8'); writeFileSync(TOUCH, `${touched}\n// editor:check touch ${Date.now()}\n`); };

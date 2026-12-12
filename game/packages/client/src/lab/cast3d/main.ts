@@ -12,7 +12,7 @@
  *   &t=0.4                   seconds after the spell went off (its cast event; t = 0), frozen there (default 0.4)
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
- *                            sparse (the old four goblins), empty, attack (a warband winding up
+ *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
  *                            its attacks at the caster: the telegraphs)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
@@ -137,6 +137,7 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // camera): they come at it, the brute last, a caster shooting
   // goblins held well beyond a barrier at the wall scene's spot, so shots cross it in the open
   pass: { gob: [[-4, -10, ARCH.swarmer], [-5.6, -10.6, ARCH.swarmer], [-2.4, -10.6, ARCH.swarmer]], hold: true },
+  ward: { gob: [[2, 2, ARCH.caster], [-10, 3, ARCH.caster], [1, -6, ARCH.swarmer]], hold: false },
   wall: { gob: [[-5.2, -5.5, ARCH.swarmer], [-2.8, -5.5, ARCH.swarmer], [-4, -6.6, ARCH.swarmer], [-4.5, -9.5, ARCH.brute], [-1, -9, ARCH.caster]], hold: false },
 };
 
@@ -259,6 +260,7 @@ function makeWorld(): World {
   for (const [x, y, arch] of sc.gob) { const i = devSpawnEnemy(w, arch, x, y); if (i >= 0) w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); }
   const own = w.mode;
   w.mode = { ...own, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : QUEUE_MAX) };
+  if (SCENE === 'ward' && WALL_HP < 1) w.mode.regen = () => 0;
   if (sc.hold) devStage(w, { hold: true, puppet: -1, goal: null, aim: 0 });
   devRefillRunes(w, 0);
   return w;
@@ -327,6 +329,12 @@ function stepTo(run: Run, d: Demo, end: number): void {
   for (; run.next < end; run.next++) {
     bodies.beforeStep(w);
     stepLab(w, run.next, d, run.t0 - 12);
+    // Start the lab ward at a fraction of the pool above reserve. The sim still pays upkeep and decides when to break.
+    if (SCENE === 'ward' && WALL_HP < 1 && w.seats.ward[0]) {
+      const at = EL.shield - 1, start = STRUCT.reserve + (runeMax(w, 0, EL.shield) - STRUCT.reserve) * WALL_HP;
+      w.seats.runes[at] = Math.min(w.seats.runes[at], heldPool.get(0) ?? start);
+      heldPool.set(0, w.seats.runes[at]);
+    }
     // ?wallhp=0.2: so a break comes within a clip's length
     if (WALL_HP !== 1) for (let k = 0; k < w.walls.type.length; k++) {
       const id = `${k}:${w.walls.born[k]}`, ty = w.walls.type[k], o = w.walls.owner[k];

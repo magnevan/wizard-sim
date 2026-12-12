@@ -1,0 +1,333 @@
+import * as THREE from 'three';
+import { ARMS, EL, MAX_SEATS, N_EL, STRUCT, WARD, type World } from '@wizard-sim/sim';
+import { bodyHeight } from '../hud-marks';
+import { glassCoats, holdOf } from './force-field';
+import type { StandinFrame } from './standins';
+import type { Batch, RGB } from './standins-batch';
+import { surface } from './ward-glass';
+
+// Same order as the field's coats, followed by physical resistance.
+const dyes: RGB[] = [
+  [1, 0.52, 0.04],
+  [1, 0.12, 0.005],
+  [0.42, 0.82, 1],
+  [0.01, 0.47, 0.83],
+  [0.49, 0.08, 1],
+  [0.13, 0.92, 0.19],
+  [1, 0.026, 0.37],
+  [0.96, 0.69, 0.55],
+  [0.61, 0.31, 0.12],
+];
+const resistance = [8, 1, 2, 4, 6];
+interface Contact { dx: number; dz: number }
+interface Skin extends Contact {
+  tick: number;
+  born: number;
+  kind: number;
+  shots: number;
+  dye: number;
+  hit: number;
+  simultaneous?: Contact[];
+}
+interface Break extends Contact {
+  tick: number;
+  x: number;
+  z: number;
+  height: number;
+  dye: number;
+  faint: boolean;
+  simultaneous?: Contact[];
+}
+type At = (i: number) => [number, number];
+
+export class WardFx {
+  readonly group = new THREE.Group();
+  private geo = new THREE.SphereGeometry(1, 48, 32);
+  private meshes: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>[] = [];
+  // Two independent histories per body. Keep the last state before the rollback window too.
+  private log = new Map<number, Skin[]>();
+  private ends: Break[] = [];
+
+  afterStep(w: World): void {
+    const b = w.bodies,
+      s = w.seats,
+      tick = w.clock[0];
+    for (let i = 0; i < b.kind.length; i++) {
+      const kind = i < MAX_SEATS && b.kind[i] && s.active[i] ? s.ward[i] : 0;
+      if (kind === WARD.mirror || kind === WARD.ward || this.log.has(2 * i)) {
+        this.record(w, i, false, kind === WARD.stone ? 0 : kind, kind === WARD.ward ? glassCoats(s.wardEls, i * N_EL)[0] : 0);
+      }
+      if (b.kind[i] && b.blessT[i]) {
+        let best = 0;
+        for (let c = 1; c < 5; c++) if (b.bless[i * 5 + c] > b.bless[i * 5 + best]) best = c;
+        this.record(w, i, true, 1, resistance[best]);
+      } else if (this.log.has(2 * i + 1)) this.record(w, i, true, 0, 0);
+    }
+    this.ends = this.ends.filter((e) => tick - e.tick < 1800);
+  }
+
+  private record(w: World, i: number, faint: boolean, kind: number, dye: number): void {
+    const key = 2 * i + Number(faint),
+      history = this.log.get(key) ?? [],
+      prev = history.at(-1);
+    const tick = w.clock[0],
+      b = w.bodies,
+      m = w.missiles;
+    while (history.length > 1 && history[1].tick < tick - 1800) history.shift();
+    if (!kind && !prev?.kind) {
+      if (prev && tick - prev.tick > 1800) this.log.delete(key);
+      return;
+    }
+    const shots = faint ? 0 : w.seats.wardHp[i];
+    const reflect = prev?.kind === WARD.mirror && shots < prev.shots && !faint;
+    const raise = kind && (kind !== prev?.kind || (!faint && (prev.dye !== dye || shots > prev.shots)));
+    const hit = reflect || (b.lastHit[i] > 0 && b.lastHit[i] === tick - 1 && prev?.hit !== tick);
+    if (!raise && !hit && prev?.kind === kind && prev.dye === dye) return;
+    let dx = prev?.dx ?? 1,
+      dz = prev?.dz ?? 0;
+    let simultaneous: Contact[] | undefined;
+    if (hit) {
+      dx = -b.lastDX[i];
+      dz = -b.lastDY[i];
+      if (Math.hypot(b.kx[i], b.ky[i]) > 0.01) {
+        dx = -b.kx[i];
+        dz = -b.ky[i];
+      }
+      if (reflect) {
+        // The sim turns shots in place. Several can spend charges during a single tick.
+        const candidates: (Contact & { dist: number })[] = [];
+        for (let j = 0; j < m.alive.length; j++) {
+          if (!m.alive[j] || m.owner[j] !== i || m.lastHit[j] !== i) continue;
+          candidates.push({ dx: m.vx[j], dz: m.vy[j], dist: Math.hypot(m.x[j] - b.x[i], m.y[j] - b.y[i]) });
+        }
+        candidates.sort((a, b) => a.dist - b.dist);
+        if (candidates.length) {
+          ({ dx, dz } = candidates[0]);
+          simultaneous = candidates.slice(1, prev.shots - shots);
+        }
+      }
+    }
+    if (prev?.kind && (!kind || raise)) {
+      this.ends.push({ tick, x: b.x[i], z: b.y[i], height: bodyHeight(w, i), dye: prev.dye, faint, dx, dz, simultaneous });
+    }
+    history.push({
+      tick,
+      born: raise ? tick : (prev?.born ?? tick),
+      kind,
+      dye,
+      shots,
+      dx,
+      dz,
+      simultaneous,
+      hit: hit ? tick : raise ? -1000 : (prev?.hit ?? -1000),
+    });
+    this.log.set(key, history);
+  }
+
+  rewind(tick: number): void {
+    for (const [key, list] of this.log) {
+      while (list.length && list[list.length - 1].tick > tick) list.pop();
+      if (!list.length) this.log.delete(key);
+    }
+    this.ends = this.ends.filter((e) => e.tick <= tick);
+  }
+
+  reset(): void {
+    this.log.clear();
+    this.ends = [];
+    this.group.visible = false;
+  }
+  dispose(): void {
+    this.geo.dispose();
+    for (const mesh of this.meshes) mesh.material.dispose();
+  }
+
+  private flash(
+    B: Batch,
+    f: StandinFrame,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    hit: Contact & { simultaneous?: Contact[] },
+    age: number,
+    gain: number
+  ): void {
+    for (const other of hit.simultaneous ?? []) this.flash(B, f, x, y, z, r, other, age, gain);
+    const len = Math.hypot(hit.dx, hit.dz) || 1,
+      k = gain * (1 - age / 0.18);
+    x += (r * hit.dx) / len;
+    z += (r * hit.dz) / len;
+    f.lights?.add(x, y, z, 0xffedbb, 3 * k, 3);
+    B.blob(B.glowBuf, x, y, z, 0.82 * k, [1.8, 1.35, 0.48], k);
+    B.blob(B.glowBuf, x, y, z, 0.42 * k, [3, 2.6, 2], k);
+  }
+
+  draw(w: World, f: StandinFrame, at: At, B: Batch): void {
+    const s = w.seats,
+      b = w.bodies;
+    let used = 0;
+    for (const [key, list] of this.log) {
+      const a = list.at(-1);
+      if (!a?.kind) continue;
+      const i = key >> 1,
+        faint = key & 1,
+        [x, z] = at(i),
+        h = bodyHeight(w, i);
+      const coat = faint ? [a.dye, 0.65, 0, 0] : glassCoats(s.wardEls, i * N_EL);
+      const ids = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
+      const name = 'ward.' + (ids.join('.') || (faint ? 'physical' : 'mirror'));
+      let mesh = this.meshes[used];
+      if (!mesh) {
+        mesh = new THREE.Mesh(this.geo, surface(ids));
+        this.group.add(mesh);
+        this.meshes.push(mesh);
+      } else if (mesh.name !== name) {
+        mesh.material.dispose();
+        mesh.material = surface(ids);
+      }
+      used++;
+      mesh.name = name;
+      mesh.visible = true;
+      const strength = faint
+        ? Math.sqrt(Math.min(1, b.bless[i * 5 + resistance.indexOf(a.dye)] / ARMS.blessRate))
+        : Math.min(holdOf(w, s.wardBy[i]), a.kind === WARD.mirror ? a.shots / STRUCT.mirrorShots : 1);
+      const r = b.r[i] + (0.37 + 0.13 * strength) * (faint ? 0.7 : 1);
+      mesh.position.set(x, B.ground(x, z) + h * 0.52, z);
+      mesh.scale.set(r, h * 0.56, r);
+      const U = mesh.material.uniforms,
+        dt = Math.max(0, f.t - a.hit / 60);
+      const age = Math.max(0, f.t - a.born / 60);
+      if (!faint) spill(B, x, mesh.position.y, z, r, h, age, strength, coat);
+      U.uTime.value = f.t;
+      U.coat.value.fromArray(coat);
+      U.state.value.set(strength, age, faint, Number(!faint && !!s.wardEls[i * N_EL + EL.life - 1]));
+      if (coat.length > 4) U.extras.value.set(coat[4], coat[5], coat[6] ?? 0, coat[7] ?? 0);
+      U.dye.value.fromArray(dyes[a.dye]);
+      const len = Math.hypot(a.dx, a.dz) || 1;
+      U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
+      // Each bolt carries a separate glint, even when a second hits before the first ripple fades.
+      for (let j = list.length - 1; j >= 0 && list[j].tick >= (f.t - 0.18) * 60; j--) {
+        const hit = list[j];
+        if (hit.tick !== hit.hit || hit.born !== a.born) continue;
+        this.flash(B, f, x, mesh.position.y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
+      }
+      if (U.state.value.w) {
+        for (let j = 0; j < 12; j++) {
+          const p = (age * 0.47 + j * 0.013) % 1,
+            angle = j * 2.4 + p * 2;
+          const size = Math.sin(p * Math.PI) * (0.07 + 0.07 * (j % 3));
+          B.blob(
+            B.glowBuf,
+            x + r * Math.cos(angle),
+            mesh.position.y + h * (p - 0.5),
+            z + r * Math.sin(angle),
+            size,
+            [1.2, 1.7, 0.28],
+            strength
+          );
+        }
+      }
+    }
+    for (; used < this.meshes.length; used++) this.meshes[used].visible = false;
+    for (const e of this.ends) {
+      const t = f.t - e.tick / 60;
+      if (t < 0 || t > 0.72) continue;
+      const g = B.ground(e.x, e.z),
+        fade = (1 - t / 0.72) * (e.faint ? 0.22 : 1);
+      if (t < 0.18) this.flash(B, f, e.x, g + e.height * 0.52, e.z, 0.85, e, t, e.faint ? 0.12 : 1.5);
+      for (let j = 0; j < (e.faint ? 9 : 36); j++) {
+        const angle = j * 2.4 + e.tick,
+          spin = angle + t * (7 + (j % 8));
+        const y = g + e.height * (0.15 + (0.78 * ((j * 13) % 37)) / 37) + t * (1 + (j % 4)) - 6 * t * t;
+        if (y < g + 0.12) continue;
+        const r = 0.65 + (2 + (j % 5) * 0.56) * t,
+          x = e.x + r * Math.sin(angle),
+          z = e.z + r * Math.cos(angle);
+        const size = (0.18 + 0.072 * (j % 4)) * (e.faint ? 0.48 : 1) * Math.sqrt(1 - t / 0.72),
+          dx = size * Math.cos(spin),
+          dy = size * Math.sin(spin);
+        B.tri(
+          B.glowBuf,
+          [x - dx, y - dy, z],
+          [x + dx, y + dy, z],
+          [x - dy * 0.58, y + dx * 0.58, z + size * 0.6],
+          [0.15, 0.056, 0.025],
+          fade,
+          [2.4, 2.1, 1.7],
+          fade,
+          dyes[e.dye],
+          fade
+        );
+        B.tri(
+          B.glowBuf,
+          [x - dx, y - dy, z],
+          [x + dx, y + dy, z],
+          [x + dy * 0.38, y - dx * 0.38, z - size * 0.6],
+          dyes[e.dye],
+          fade,
+          [0.13, 0.045, 0.01],
+          fade,
+          dyes[e.dye],
+          fade * 0.55
+        );
+      }
+    }
+  }
+}
+
+// Carry a little of the coat beyond the silhouette. The wall-sized features in the
+// glass alone can shrink to subpixel lines on a wizard at the game camera.
+function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, age: number, hold: number, coat: number[]): void {
+  const live = Math.min(1, age * 4) * Math.sqrt(hold);
+  for (let n = 0; n < coat.length; n += 2) {
+    const id = coat[n],
+      power = coat[n + 1];
+    if (!id || id === 5) continue;
+    const count = Math.ceil((id === 4 ? 3 : 16) * power);
+    for (let j = 0; j < count; j++) {
+      const seed = j * 2.4 + id;
+      const a = seed + 0.24 * Math.sin(age * 2 + seed);
+      const phase = age * (id === 4 ? 2.4 : 0.65 + 0.14 * Math.cos(seed)) + j * 0.618;
+      const p = phase % 1,
+        alpha = live * Math.sin(Math.PI * p);
+      const up = id !== 2 && id !== 3;
+      const radius = r * (0.81 + 0.38 * Math.sin(p * Math.PI));
+      const px = x + radius * Math.cos(a),
+        pz = z + radius * Math.sin(a),
+        py = y + h * (up ? p - 0.5 : 0.5 - p);
+      if (id === 4) {
+        const pts: [number, number, number][] = [];
+        for (let k = 0; k <= 10; k++) {
+          const q = k / 10,
+            angle = a + q * 0.94 + 0.15 * Math.sin(k * 21 + Math.floor(phase * 4));
+          const rad = r * (0.77 + 0.49 * Math.sin(q * Math.PI) + 0.11 * Math.sin(k * 17 + Math.floor(phase * 7)));
+          pts.push([x + rad * Math.cos(angle), y + h * (q - 0.5) * 0.72, z + rad * Math.sin(angle)]);
+        }
+        B.ribbon(B.glowBuf, pts, 0.13, dyes[id], alpha, [0.33, 0.04, 1], alpha, 0.05);
+        B.ribbon(B.glowBuf, pts, 0.051, [1.5, 1.2, 2], alpha, [1, 1, 1.6], alpha, 0.014);
+      } else if (id === 1 || id === 3) {
+        const dy = (up ? 1 : -1) * (0.16 + 0.36 * power) * alpha;
+        B.ribbon(
+          B.glowBuf,
+          [
+            [px, py, pz],
+            [px + 0.05 * Math.sin(a), py + dy * 0.5, pz],
+            [px, py + dy, pz],
+          ],
+          0.115,
+          dyes[id],
+          alpha,
+          up ? [2, 1.12, 0.05] : [0.35, 0.92, 1],
+          alpha,
+          0.018
+        );
+        B.blob(B.glowBuf, px, py, pz, 0.13, up ? [2, 0.72, 0.02] : [0.42, 0.86, 1], alpha);
+      } else {
+        const mist = id === 7 || id === 2;
+        if (mist) B.blob(B.tintBuf, px, py, pz, 0.44, dyes[id], alpha * 0.38);
+        B.blob(B.glowBuf, px, py, pz, mist ? 0.085 : 0.15, dyes[id], alpha);
+      }
+    }
+  }
+}

@@ -1135,11 +1135,12 @@ const concepts = new Concepts({
 hot.on('map:refs', (d: { name: string; refs: Parameters<Concepts['set']>[0] }) => { if (d.name === name) { concepts.set(d.refs); renderTop(); renderLists(); } });
 $('pinbox').querySelector('textarea')!.addEventListener('keydown', async (e) => {
   const ta = e.target as HTMLTextAreaElement;
-  if (e.key === 'Escape') { $('pinbox').style.display = 'none'; return; }
+  // the box gives the focus back as it closes, so the next key is the editor's at once (not after the next frame)
+  if (e.key === 'Escape') { $('pinbox').style.display = 'none'; ta.blur(); return; }
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
     if (pinAnchor && ta.value.trim()) { await pinOp({ op: 'add', note: ta.value.trim(), anchor: pinAnchor, author: 'user' }); toast('Pin saved: Claude sees it with your next message'); }
-    $('pinbox').style.display = 'none';
+    $('pinbox').style.display = 'none'; ta.blur();
   }
 });
 

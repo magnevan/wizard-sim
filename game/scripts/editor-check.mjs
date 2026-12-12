@@ -26,6 +26,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 const map = (route, params) => `${URL}/__map/${route}?${new URLSearchParams({ name: 'zz-check', ...params })}`;
 const api = (route, params = {}) => fetch(map(route, params)).then((r) => r.json());
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The longest a step waits for what it is waiting on (ms) before it goes on and its check says what it found. */
+const WAIT = 120000;
 
 const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
@@ -39,7 +41,23 @@ try {
   const scr = (x, y, h) => page.evaluate((x, y, h) => window.__editor.screen(x, y, h), x, y, h);
   const state = () => page.evaluate(() => window.__editor.state());
   const rev0 = (await state()).rev;
-  const waitRev = async (n) => { for (let i = 0; i < 60 && (await state()).rev < rev0 + n; i++) await sleep(100); };
+  // a step that depends on the page or the server waits for that, not a fixed time: under load a compile or a redraw
+  // can take tens of seconds
+  const until = (fn, arg) => page.waitForFunction(fn, { timeout: WAIT, polling: 100 }, arg).then(() => true, () => false);
+  // the page holds the scene at rev n or later: its update has landed and its kit is redrawn (onUpdate does both at once)
+  const atRev = (n) => until((n) => window.__editor.state().rev >= n, n);
+  const waitRev = (n) => atRev(rev0 + n);
+  // the page holds whatever the server holds now: the server takes an edit before its compile, the page after
+  const synced = async () => atRev((await api('scene')).rev);
+  // a note for a pin: typed only once its box has the focus (keys typed before it land on the editor's shortcuts),
+  // and saved once Enter has closed the box (it closes after the server has the pin) and given the focus back, so the
+  // next keys reach the editor again
+  const note = async (text) => {
+    const focused = await until(() => document.activeElement === document.querySelector('#pinbox textarea'));
+    if (!focused) return false;
+    await page.keyboard.type(text); await page.keyboard.press('Enter');
+    return until(() => getComputedStyle(document.getElementById('pinbox')).display === 'none' && document.activeElement !== document.querySelector('#pinbox textarea'));
+  };
   await page.screenshot({ path: `${OUT}/0-open.png` });
 
   // 1. a hall wall section, set to a door in the inspector
@@ -67,8 +85,8 @@ try {
   // 3. a pin on a lamp
   await page.keyboard.press('n');
   [sx, sy] = await scr(10, 13.5, 1.5);
-  await page.mouse.click(sx, sy); await sleep(800);
-  await page.keyboard.type('make the lamp a bench'); await page.keyboard.press('Enter'); await sleep(600);
+  await page.mouse.click(sx, sy);
+  check(await note('make the lamp a bench'), 'a click with the Pin tool opens a note box, and Enter saves the note');
   await page.screenshot({ path: `${OUT}/3-pin.png` });
   const pins = (await api('pins', { status: 'new' })).pins;
   check(pins.length === 1 && pins[0].note === 'make the lamp a bench', `a pin is saved with its note (${JSON.stringify(pins.map((p) => [p.anchor.obj, p.anchor.inst?.p]))})`);
@@ -109,9 +127,9 @@ try {
   await page.click('#ch-show'); await sleep(300);
   await page.screenshot({ path: `${OUT}/4d-unsaved.png` });
   await page.keyboard.down('Control'); await page.keyboard.press('s'); await page.keyboard.up('Control');
-  for (let i = 0; i < 30 && existsSync(`${SC}.draft.json`); i++) await sleep(100);
+  // the top bar says saved once the server's draft notice has landed, after the file is written
+  await until(() => { const t = document.getElementById('status').textContent; return /saved/.test(t) && !/unsaved/.test(t); });
   check(onDisk().objects.some((o) => o.id === cv?.id) && !existsSync(`${SC}.draft.json`), 'Ctrl+S writes the draft to the scene file');
-  await sleep(300);
   check(/saved/.test(await chip()) && !/unsaved/.test(await chip()) && !(await page.$('#lists .unsaved')), `after saving the top bar says saved (${await chip()})`);
 
   // 4e. a round: three clicks on a circle (centre 14, 15, r 4: east, south, west) fit it, arc 0 to 180; then its radius handle
@@ -140,7 +158,7 @@ try {
     await page.screenshot({ path: `${OUT}/4f-setpiece.png` });
   } else console.log('skip set piece: the kit has none');
 
-  const after = async (r) => { for (let i = 0; i < 80 && (await state()).rev <= r; i++) await sleep(100); };
+  const after = (r) => atRev(r + 1);
 
   // 4g. a stair's end handle: select the grand stair, drag its far end one cell further along the edge
   await page.keyboard.press('Escape'); await page.keyboard.press('v');
@@ -179,11 +197,12 @@ try {
   const added = await fetch(`${URL}/__map/refs`, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'zz-check', op: 'add', title: 'the greybox', filename: 'greybox.jpg', data: readFileSync(img).toString('base64') }) }).then((r) => r.json());
   check(added.ref?.id, `a concept image is added (${JSON.stringify(added)})`);
-  await page.keyboard.press('Escape'); await page.keyboard.press('k'); await sleep(1500);
+  await page.keyboard.press('Escape'); await page.keyboard.press('k');
+  await until(() => { const i = document.getElementById('cv-img'); return i.getClientRects().length > 0 && i.complete && i.naturalWidth > 0; });
   const box = await page.evaluate(() => { const r = document.getElementById('cv-view').getBoundingClientRect(); const i = document.getElementById('cv-img'); return { x: r.x + r.width / 2, y: r.y + r.height / 2, loaded: i.naturalWidth > 0 }; });
   check(box.loaded, 'K opens the concept panel with the image');
-  await page.mouse.click(box.x, box.y); await sleep(600);
-  await page.keyboard.type('the terrace should be this wide'); await page.keyboard.press('Enter'); await sleep(600);
+  await page.mouse.click(box.x, box.y);
+  check(await note('the terrace should be this wide'), 'a click on the image opens a note box, and Enter saves the note');
   const cp = (await api('pins', { status: 'open' })).pins.find((p) => p.anchor.ref);
   check(cp && cp.anchor.ref.id === added.ref?.id && Math.abs(cp.anchor.ref.u - 0.5) < 0.02 && Math.abs(cp.anchor.ref.v - 0.5) < 0.02, `a click on the image pins a note there (${JSON.stringify(cp?.anchor)})`);
   await page.screenshot({ path: `${OUT}/4d-concept.png` });
@@ -209,7 +228,7 @@ try {
     const r0 = (await state()).rev, w0 = (await state()).warnings, e0 = (await state()).errors;
     await page.keyboard.press('Escape'); await page.keyboard.press('p'); await page.select('#piece', `building.${bn}`);
     [sx, sy] = await scr(20, 18); await page.mouse.click(sx, sy); await after(r0);
-    s = await api('scene');
+    s = await api('scene'); await synced();
     const b = s.scene.objects.find((o) => o.kind === 'building');
     check(b?.building === bn && JSON.stringify(b.at) === '[20,18]' && b.front === 'S', `the Prop tool stands a building in the scene (${JSON.stringify(b)})`);
     const drawn = await page.evaluate(() => window.__editor.drawn('building.'));
@@ -230,7 +249,7 @@ try {
   {
     const r0 = (await state()).rev;
     await fetch(`${URL}/__map/apply`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'zz-check', author: 'claude', ops: [{ op: 'add', kind: 'marker', id: 'start-0', at: [6.3, 15.2] }] }) });
-    await after(r0); await sleep(1500);
+    await after(r0); await until(() => !!window.__editor.markLabel('start-0'));
     await page.keyboard.press('Escape'); await page.keyboard.press('v'); await sleep(200);
     const lab = await page.evaluate(() => window.__editor.markLabel('start-0'));
     check(!!lab, 'the marker is drawn with its label');

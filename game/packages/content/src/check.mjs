@@ -148,18 +148,24 @@ function checkRoom(room, errors) {
 
   // Reachability on the enemies' nav grid (rock widened as nav.ts widens it), 8 neighbours.
   const pad = SIM.wallThickness + SIM.navInflate;
+  // Each wall marks only the cells round it: a cell centre within pad of a wall lies in the wall's box grown by pad.
   const blocked = new Uint8Array(gw * gh);
-  for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
-    if (rockCell(cx, cy)) { blocked[cy * gw + cx] = 1; continue; }
-    const x = -hw + (cx + 0.5) * CELL, y = -hh + (cy + 0.5) * CELL;
-    for (const s of walls) if (segDist(x, y, ...s) < pad) { blocked[cy * gw + cx] = 1; break; }
+  for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) if (rockCell(cx, cy)) blocked[cy * gw + cx] = 1;
+  for (const s of walls) {
+    const [x1, y1, x2, y2] = s;
+    const cx0 = Math.max(0, cellX(Math.min(x1, x2) - pad) - 1), cx1 = Math.min(gw - 1, cellX(Math.max(x1, x2) + pad) + 1);
+    const cy0 = Math.max(0, cellY(Math.min(y1, y2) - pad) - 1), cy1 = Math.min(gh - 1, cellY(Math.max(y1, y2) + pad) + 1);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const c = cy * gw + cx;
+      if (!blocked[c] && segDist(-hw + (cx + 0.5) * CELL, -hh + (cy + 0.5) * CELL, x1, y1, x2, y2) < pad) blocked[c] = 1;
+    }
   }
   if (!room.starts[0]) return;
   const seen = new Uint8Array(gw * gh), queue = [];
   const from = cellY(room.starts[0][1]) * gw + cellX(room.starts[0][0]);
   seen[from] = 1; queue.push(from);
-  while (queue.length) {
-    const c = queue.shift(), cx = c % gw, cy = (c - cx) / gw;
+  for (let head = 0; head < queue.length; head++) {
+    const c = queue[head], cx = c % gw, cy = (c - cx) / gw;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const nx = cx + dx, ny = cy + dy;
       if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;

@@ -5,8 +5,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
@@ -27,7 +26,7 @@ const FIXTURE = { schema: 1, name: 'zz-check', cell: 1.2, notes: '', volumes: [
 const made = await post('building-new', { name: 'zz-check' });
 if (made.ok) await post('building', { name: 'zz-check', doc: FIXTURE });
 if (!made.ok) { console.error(`could not make the scratch building: ${await made.text()}`); process.exit(1); }
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
   const errors = [];

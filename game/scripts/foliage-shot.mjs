@@ -3,8 +3,7 @@
 // (npm run dev -w @wizard-sim/client -- --port 5197 --strictPort), with the software renderer, so it works headless.
 // --q is the page's query string (see lab/foliage-lab.ts). Prints the page's console errors, if any.
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
@@ -12,7 +11,7 @@ const url = opt('url', process.env.FOLIAGE_URL ?? 'http://127.0.0.1:5197'), quer
 const wait = Number(opt('wait', '800')), [w, h] = opt('size', '1920x1080').split('x').map(Number);
 const frames = Number(opt('frames', '0')), dt = Number(opt('dt', '0.1'));   // --frames 40 --dt 0.1: a film of the wind
 const out = resolve(args[0] ?? 'shots/foliage.png');
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
   const errors = [];

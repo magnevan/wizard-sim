@@ -3,13 +3,12 @@
 // the 3D VFX Lab (cast3d.html) at one, three and five runes, close and at the game's 30 u, both impact variants
 // (?impact=a|b), a sweep; and clips (30 fps MP4, H.264) drawn frame by frame through the lab's window.__seek(t), and of
 // the court (index.html ?shot=arcane, stepped by window.__advance; a still from it). Out: <name>.png and <name>.mp4 in out-dir (default
-// shots/port-3d/tone/arcane). Uses a dev server already running at --url, else starts its own on 5193 and stops only it.
+// shots/port-3d/tone/arcane). Uses a dev server already running at --url, else starts its own on DEV_PORT (default 5193) and stops only it.
 // ffmpeg: FFMPEG, else ffmpeg on the PATH, else your %APPDATA%\ffmpeg\bin\ffmpeg.exe.
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';
 
 const args = process.argv.slice(2);
@@ -56,13 +55,13 @@ function ffmpegPath() {
 }
 
 const lab = URL0 ? { url: (page, qs) => `${URL0}/${page}.html?${qs}`, stop: () => {} } : await (async () => {
-  const l = await startLab('cast3d', 5193);
+  const l = await startLab('cast3d', 5193, '--url');
   return { url: (page, qs) => l.url('').replace(/cast3d\.html.*$/, '') + `${page}.html?${qs}`, stop: l.stop };
 })();
 const glArgs = GL === 'soft' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
 const want = (name) => !only.length || only.includes(name);
 try {
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: 900000, args: glArgs });
+  const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: glArgs });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('  page error:', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.log('  page:', m.text().slice(0, 300)); });

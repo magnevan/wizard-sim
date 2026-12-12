@@ -1,8 +1,7 @@
 // Shared by lab-shot.mjs and lab-fps.mjs (not run on its own): takes `--page <name>` and `--query "..."` off the
 // arguments and serves the client's <name>.html lab page (default kit3d) from the Vite dev server, since lab pages
 // aren't in the build. Starts its own server on the given port and stops only that process; refuses if the port already answers.
-import { spawn, spawnSync } from 'node:child_process';
-import { CLIENT } from './serve.mjs';
+import { spawnVite } from './serve.mjs';
 
 /** Removes `--name value` from args and returns the value (or the fallback). */
 export function takeOpt(args, name, fallback) {
@@ -16,10 +15,9 @@ export async function startLab(page, port) {
   // photograph theirs). Refuse; never kill it.
   const taken = await fetch(`http://localhost:${port}/`).then(() => true, () => false);
   if (taken) throw new Error(`port ${port} is already in use (another worktree's dev server?); set DEV_PORT to a free port, or DEV_URL to use a server on purpose`);
-  const dev = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: CLIENT, shell: true, stdio: 'ignore' });
+  const { child: dev, stop } = spawnVite(['--port', String(port), '--strictPort']);
   let exited = false;
   dev.on('exit', () => { exited = true; });
-  const stop = () => { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(dev.pid), '/T', '/F'], { stdio: 'ignore' }); else dev.kill(); };
   const url = (qs = '') => `http://localhost:${port}/${page}.html${qs ? '?' + qs : ''}`;
   try {
     let up = false;

@@ -107,9 +107,9 @@ The dev server (default `http://127.0.0.1:5187`, or `$MAP_EDITOR_URL`) serves th
 
 | Call | What it does |
 |---|---|
-| `GET /__map/scenes` | `{scenes: [{name, rev, errors, warnings}]}` |
+| `GET /__map/scenes` | `{scenes: [{name, rev, errors, warnings, pieces, ms, crash?}]}`; `crash`: why the compile never ran (a Python without shapely: `ModuleNotFoundError: No module named 'shapely'`) |
 | `POST /__map/new` | Body `{name, w?, h?}` (a blank scene of w x h cells, default 24 x 16) or `{name, from}` (a copy) |
-| `GET /__map/scene?name=N` | `{name, rev, scene, summary: {errors, warnings, pieces, ms}}`; add `&compiled=1` for the full compiled output as `compiled` |
+| `GET /__map/scene?name=N` | `{name, rev, scene, summary: {errors, warnings, pieces, ms, crash?}}`; add `&compiled=1` for the full compiled output as `compiled` |
 | `GET /__map/findings?name=N` | `{rev, findings: [{code, severity, msg, at, refs}]}` |
 | `GET /__map/query?name=N&x=X&y=Y&r=R` | Facts within `r` corners (default 1.5) of `(x, y)`, or in a rectangle with `x0,y0,x1,y1`: `{rev, corners: [{x, y, glyph, terrace}], objects: [...], instances: [{p, src, e, o, v, x, y, h}], findings: [...]}` (instance x, y in corners) |
 | `POST /__map/apply` | Body `{name, ops: [...], author: "claude", label?, base?, dry?}`. Applies the ops as one undo group. `base`: the rev the ops were written against; if anything they touch changed since, `409 {error, conflicts}`. `dry`: compile without saving. Reply: `{rev, minted: [ids], changed: {corners, ids, resized}, diff: {added: [findings], resolved: [findings], pieces: {piece: delta}}, summary}` |

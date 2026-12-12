@@ -9,8 +9,7 @@ import { mkdirSync, rmSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';
 
 const args = process.argv.slice(2);
@@ -52,7 +51,7 @@ const lab = URL0 ? { url: (page, qs) => `${URL0}/${page}.html?${qs}`, stop: () =
 })();
 const glArgs = GL === 'soft' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
 try {
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: 900000, args: glArgs });
+  const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: glArgs });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('  page error:', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.log('  page:', m.text().slice(0, 300)); });

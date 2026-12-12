@@ -7,8 +7,7 @@
 // Software GL (SwiftShader) by default, which works anywhere but is slow; --gpu asks Chrome for the real GPU (D3D11).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';
 
 const args = process.argv.slice(2);
@@ -68,7 +67,7 @@ const lab = ext ? { url: (qs) => `${ext}/index.html?${qs}`, stop: () => {} } : a
 const perf = {};
 try {
   const gl = gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: 900000, args: gl });
+  const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: gl });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
   await page.setViewport({ width: 1920, height: 1080 });

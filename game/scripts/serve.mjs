@@ -1,7 +1,8 @@
 // Shared by the browser scripts: serve the built client (vite preview) and find Chrome.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +13,19 @@ export const PORT = Number(process.env.PREVIEW_PORT) || 4187;
 /** The preview's root: the game, in 3D (index.html, main3d.ts). */
 export const ROOT = `http://localhost:${PORT}/`;
 
+/** Where Playwright's Chromium may be (a cloud session has no other browser): the image's link, then each chromium-<rev>, newest first. */
+function playwrightChromium() {
+  const out = [];
+  for (const dir of new Set([process.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/pw-browsers', join(homedir(), '.cache/ms-playwright')].filter(Boolean))) {
+    out.push(join(dir, 'chromium'));
+    let revs = [];
+    try { revs = readdirSync(dir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => b.slice(9) - a.slice(9)); } catch { /* no such folder */ }
+    for (const r of revs) out.push(join(dir, r, 'chrome-linux64/chrome'), join(dir, r, 'chrome-linux/chrome'));
+  }
+  return out;
+}
+
+/** The one place Chrome is looked for: $CHROME, the usual installs, then Playwright's Chromium. */
 export function findChrome() {
   const candidates = [
     process.env.CHROME,
@@ -19,23 +33,51 @@ export function findChrome() {
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome',
+    ...playwrightChromium(),
   ].filter(Boolean);
   const hit = candidates.find((p) => existsSync(p));
-  if (!hit) throw new Error('Chrome not found; set CHROME=/path/to/chrome');
+  if (!hit) throw new Error(`Chrome not found; set CHROME=/path/to/chrome (looked in ${candidates.join(', ')})`);
   return hit;
 }
 
-/** Starts vite preview on PORT and resolves once it answers. Returns a stop() that ends only that process tree. */
+/**
+ * --no-sandbox where Chrome's sandbox can't start: as root on Linux (Chrome refuses to run; a cloud container) and on
+ * CI's Ubuntu (it blocks the unprivileged namespaces the sandbox needs). why: code/2026-12-12-one-chrome-launcher
+ */
+export function sandboxArgs() {
+  const root = process.platform === 'linux' && process.getuid?.() === 0;
+  return root || process.env.CI ? ['--no-sandbox'] : [];
+}
+
+/** puppeteer.launch(opts) with the Chrome found here and sandboxArgs(); every script and the map editor's hidden page launch through it. */
+export async function launchChrome(opts = {}) {
+  const { default: puppeteer } = await import('puppeteer-core');
+  return puppeteer.launch({ executablePath: findChrome(), ...opts, args: [...sandboxArgs(), ...(opts.args ?? [])] });
+}
+
+const viteBin = join(dirname(createRequire(join(CLIENT, 'package.json')).resolve('vite/package.json')), 'bin/vite.js');
+
+/**
+ * Starts vite in the client package with these command-line arguments, as node itself: with a shell or npx in between,
+ * kill() ends only that and leaves the server holding its port on Linux and macOS. Returns the child and a stop() that
+ * ends only it.
+ */
+export function spawnVite(args) {
+  const child = spawn(process.execPath, [viteBin, ...args], { cwd: CLIENT, stdio: 'ignore' });
+  const stop = () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    else child.kill();
+  };
+  return { child, stop };
+}
+
+/** Starts vite preview on PORT and resolves once it answers. Returns a stop() that ends only that process. */
 export async function startPreview() {
   if (!existsSync(join(CLIENT, 'dist/index.html'))) throw new Error('No build: run npm run build first');
   const ours = async () => { try { const r = await fetch(ROOT); return r.ok && (await r.text()).includes('<title>Wizard Sim</title>'); } catch { return false; } };
   try { await fetch(ROOT); throw new Error(`Port ${PORT} is already in use by another server; stop it or change PORT in scripts/serve.mjs`); } catch (e) { if (String(e.message).startsWith('Port')) throw e; }
-  const child = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: CLIENT, shell: true, stdio: 'ignore' });
-  const stop = () => {
-    if (child.exitCode !== null) return;
-    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-    else child.kill();
-  };
+  const { stop } = spawnVite(['preview', '--port', String(PORT), '--strictPort']);
   for (let i = 0; i < 100; i++) {
     if (await ours()) return stop;
     await new Promise((r) => setTimeout(r, 150));
@@ -50,8 +92,7 @@ export function chrome(args) {
   const r = spawnSync(findChrome(), [
     '--headless=new', `--user-data-dir=${profile}`, '--hide-scrollbars', '--no-first-run',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    // CI's Ubuntu blocks the unprivileged namespaces Chrome's sandbox needs; the runner is throwaway anyway
-    ...(process.env.CI ? ['--no-sandbox'] : []), ...args,
+    ...sandboxArgs(), ...args,
   ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return r.stdout;
 }

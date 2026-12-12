@@ -142,7 +142,8 @@ packages/
            Dev-only lab pages (not in the build): cast3d.html (the effects lab and its Studio), kit3d.html (the kit
            greybox), editor.html (the map editor), foliage.html.
 scripts/   sync-rules, make-artifact, and the headless checks and shots behind the npm scripts above, plus one-off *-shot.mjs
-           scripts for single effects (serve.mjs is shared: vite preview + headless Chrome)
+           scripts for single effects (serve.mjs is shared: vite preview, and finding and launching headless Chrome; set
+           CHROME=/path/to/chrome if it isn't found)
 ```
 
 ## The rules that keep it deterministic

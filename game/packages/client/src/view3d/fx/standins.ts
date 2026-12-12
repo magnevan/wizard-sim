@@ -33,6 +33,7 @@ import {
 import * as X from '../../art/px';
 import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
+import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
@@ -96,6 +97,7 @@ export class Standins {
    */
   readonly standin: Record<Family, boolean> = Object.fromEntries(FAMILIES.map((f) => [f, false])) as Record<Family, boolean>;
   /** The events remembered between frames. */
+  private readonly armour = new StoneArmour();
   private readonly notes = new StandinNotes(this.standin, () => !!this.streamChain?.());
   /** Set by the host: is missile j a Shard stream shard drawn by fx/ice-stream.ts? */
   iceShard: ((w: World, j: number) => boolean) | null = null;
@@ -109,16 +111,16 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World): void { this.notes.afterStep(w); }
+  afterStep(w: World): void { this.notes.afterStep(w); this.armour.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
-  rewind(tick: number): void { this.notes.rewind(tick); }
+  rewind(tick: number): void { this.notes.rewind(tick); this.armour.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.notes.reset(); }
+  reset(): void { this.notes.reset(); this.armour.rewind(-1); }
 
 
   dispose(): void { this.batch.dispose(); }
@@ -137,6 +139,7 @@ export class Standins {
     this.channels(w, f, at);
     this.missiles(w, f);
     this.onBodies(w, f, at);
+    if (!this.standin.shield) this.armour.draw(B, w, f.t, at);
     this.telegraphs(w, f.t);
     this.previews(w, f, at);
     this.events(w, f);
@@ -450,7 +453,7 @@ export class Standins {
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !b.kind[i]) continue;
       const [x, y] = at(i), g = this.ground(x, y), r = b.r[i];
-      if (s.ward[i]) {
+      if (s.ward[i] && (s.ward[i] !== WARD.stone || this.standin.shield)) {
         const kind = s.ward[i], P = kind === WARD.stone ? palOf(EL.earth) : kind === WARD.mirror ? palOf(0) : palOf(leadOf(s.wardEls, i, EL.shield) || EL.shield);
         const sh = 0.85 + 0.15 * Math.sin(t * 5 + i);
         B.band(B.tintBuf, x, g, y, r + 0.35, g + 2.6, P.mid, 0.5 * sh, 0.12, r + 0.15);

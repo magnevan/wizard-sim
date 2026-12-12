@@ -61,14 +61,18 @@ function markRock(w: World, nb: Uint8Array, off: number, ox: number, oy: number,
 
 // The room's own rock never changes, so its marks over the whole grid are kept (outside world state: they follow from
 // the terrain, the grid and the wall thickness alone) and each rebuild copies its seat's part; only the spell walls and
-// barriers are marked each rebuild.
-let rockOf: { terrain: Terrain; dims: Dims; thick: number; grid: Uint8Array } | null = null;
+// barriers are marked each rebuild. The last few rooms' marks are kept, oldest out first, so several worlds stepping
+// in turn in one process (a match's peers in a test, a tool comparing runs) each find their own.
+// why: code/2026-12-12-nav-first-field
+const ROCKS_KEPT = 4;
+const rocks: { terrain: Terrain; dims: Dims; thick: number; grid: Uint8Array }[] = [];
 function terrainRock(w: World): Uint8Array {
-  const thick = STRUCT.wallThickness, d = w.dims;
-  if (rockOf && rockOf.terrain === w.terrain && rockOf.dims === d && rockOf.thick === thick) return rockOf.grid;
-  const tr = w.terrain, grid = new Uint8Array(d.gw * d.gh);
+  const thick = STRUCT.wallThickness, d = w.dims, tr = w.terrain;
+  for (let k = rocks.length - 1; k >= 0; k--) if (rocks[k].terrain === tr && rocks[k].dims === d && rocks[k].thick === thick) return rocks[k].grid;
+  const grid = new Uint8Array(d.gw * d.gh);
   for (let k = 0; k < tr.n; k++) markRock(w, grid, 0, 0, 0, d.gw, d.gh, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
-  rockOf = { terrain: tr, dims: d, thick, grid };
+  if (rocks.length >= ROCKS_KEPT) rocks.shift();
+  rocks.push({ terrain: tr, dims: d, thick, grid });
   return grid;
 }
 
@@ -179,16 +183,30 @@ function markOut(w: World, seat: number, goal: number): void {
 }
 
 /**
+ * Has seat `s`'s field never been built? A built field is 0 at its wizard's cell alone (every step away costs 10 or
+ * more) and a fresh world's is 0 all over, so two cells at 0 tell them apart with no flag in state.
+ */
+const unbuilt = (w: World, s: number): boolean => {
+  const base = s * w.nav.win[0] * w.nav.win[1];
+  return w.nav.field[base] === 0 && w.nav.field[base + 1] === 0;
+};
+
+/**
  * Rebuilds each wizard's field every 0.3 s: its window moves to where the wizard is, its grid is rebuilt, then the
  * field. The seats take turns a few ticks apart (seat 0 when the timer wraps, seat 1 a quarter of the period
  * later...), so one tick pays for one field, not four. why: code/2026-12-10-nav-field-bucket-queue
+ *
+ * A wizard with no field yet (the first tick of a world, the tick a seat joins) gets one at once, out of turn:
+ * enemies steer after this in the step, and an all-0 field would have them stand on their own cell.
+ * why: code/2026-12-12-nav-first-field
  */
 export function tickNav(w: World): void {
   const period = T(0.3), gap = Math.floor(period / MAX_SEATS), t = w.nav.timer[0];
   w.nav.timer[0] = t > 0 ? t - 1 : period - 1;
   const b = w.bodies, ww = w.nav.win[0];
   for (let s = 0; s < MAX_SEATS; s++) {
-    if (t !== (period - s * gap) % period || !w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
+    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
+    if (t !== (period - s * gap) % period && !unbuilt(w, s)) continue;
     placeWindow(w, s);
     rebuildBlocked(w, s);
     const goal = (gridY(w, b.y[s]) - w.nav.origin[s * 2 + 1]) * ww + gridX(w, b.x[s]) - w.nav.origin[s * 2];

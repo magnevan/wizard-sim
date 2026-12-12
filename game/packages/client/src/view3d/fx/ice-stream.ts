@@ -42,7 +42,7 @@ import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { hash } from './math';
 import type { HeightAt } from './decal';
-import { STREAM_EXTRAS, inFlight, streamExtraOf } from './from-sim';
+import { inFlight, specExtraOf, streamExtraOf } from './from-sim';
 
 const MISSILE_H = 1.25;
 /**
@@ -414,14 +414,14 @@ export class IceStreamFx {
       }
     }
     // an Ice ring or burst carrying an extra: each body it struck gets the extra's landing, as a shard's that stood still
-    // there (effects.ts carryOnHit); the extra is the caster's first in the stream's order (streamExtraOf)
+    // there (effects.ts carryOnHit); the extra is the one whose shape change the sim compiled into the cast (specExtraOf)
     for (const e of w.events) {
       if (e.kind !== 'move' || e.text !== 'pop' || e.look !== EL.ice || e.tick !== tick - 1 || e.src === undefined) continue;
-      const counts = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] ? specOf(w, e.who).counts : null;
-      const el = counts ? STREAM_EXTRAS.find((x) => counts[x - 1] > 0) : undefined, list = el ? this.lands.get(el) : undefined;
-      if (!el || !counts || !list || list.some((r) => r.tick === tick && r.hit === e.src)) continue;
+      const [el, n] = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] ? specExtraOf(specOf(w, e.who)) : [0, 0];
+      const list = el ? this.lands.get(el) : undefined;
+      if (!list || list.some((r) => r.tick === tick && r.hit === e.src)) continue;
       const g = this.heightAt(e.x, e.y), wait = iceHitWait(w, e.who, e.x, e.y, tick - 1);
-      list.push({ tick, t: t + wait, seed: tick * 0.53 + e.src * 7.7, x: e.x, h: g + MISSILE_H, z: e.y, g, dx: e.x2 ?? 1, dz: e.y2 ?? 0, speed: 0, hit: e.src, n: counts[el - 1], scale: 1 });
+      list.push({ tick, t: t + wait, seed: tick * 0.53 + e.src * 7.7, x: e.x, h: g + MISSILE_H, z: e.y, g, dx: e.x2 ?? 1, dz: e.y2 ?? 0, speed: 0, hit: e.src, n, scale: 1 });
     }
     for (const [el, list] of this.lands) {
       const keep = t - (this.extras.get(el)?.linger ?? 0);

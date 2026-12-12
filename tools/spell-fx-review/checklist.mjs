@@ -61,7 +61,7 @@ function multiStatus(r) {
   if (form === 'life') return ['kept', 'each extra takes its own share of the motes and leaves, by its runes (life.ts EXTRAS)'];
   if (cast === 'force') {
     if (form === 'arcane') return ['kept', 'the lesser extra as filaments along the beam (beam-mix.ts), combo-7 to combo-11'];
-    if (form === 'ice') return ['lesser', 'only the first extra is drawn: stream-extra.ts streamExtraOf returns the first it finds (Arcane, Lightning, Cold, Water)'];
+    if (form === 'ice') return ['lesser', 'only one extra is drawn: the one whose shape change the sim compiled, the most runes (from-sim.ts streamExtraOf reads the shard’s mod)'];
     if (form === 'earth') return ['lesser', 'a rock wears one look (missile-look.ts rockKey); the second extra shows nowhere, flight or blast'];
   }
   if (cast === 'area') {

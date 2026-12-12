@@ -1,3 +1,4 @@
+import { FX_U } from './stage';
 import * as THREE from 'three';
 import { glassLayers, LOOKS } from './force-field';
 import { premulMaterial } from './particles';
@@ -24,8 +25,81 @@ void main(){
   gl_Position = projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`;
 
+// The pane's fine detail lives on top of broader features that survive at game distance.
+// Work in the pane's coordinates, with one turn covering about nine wall units.
+const worn = (ids: number[]) => /* glsl */ `
+vec4 worn(float id, float k, float u, float y, float rim, vec4 pane) {
+  float t = uTime;
+  vec2 p = vec2(u,y);
+  ${ids.includes(1) ? /* glsl */ `
+  if (id == 1.) {
+    // Nested hot fronts, drawn up inside a slower, dark red outer current.
+    vec2 q = p*vec2(1.42,.59)-vec2(0.,t*1.65);
+    float curl = vnoise(q*.85)-.5;
+    q.x += curl*1.15+.21*sin(3.*q.y+u);
+    float flow = .73*vnoise(q)+.27*vnoise(q*2.3-vec2(0.,t));
+    float fuel = flow+.22*(1.-y/4.45)+.09*rim+.056*k;
+    float flame = smoothstep(.59,.69,fuel);
+    float core = smoothstep(.78,.89,fuel);
+    float crest = exp(-abs(fuel-.72)*32.);
+    vec3 c = mix(vec3(.125,.001,.002),vec3(1.07,.041,.001),flame);
+    c += vec3(1.5,.53,.015)*core + vec3(1.1,.35,.012)*crest;
+    return vec4(c*(.64+.33*flame),.78+.21*flame)+pane*.10;
+  }` : ''}
+  ${ids.includes(2) ? /* glsl */ `
+  if (id == 2.) {
+    vec2 q = p*1.7 + .19*vnoise(p*3.);
+    float veins = exp(-10.*cellEdge(q));
+    float frost = smoothstep(.28,.74,fbm(p*1.5)+rim*.38);
+    vec3 c = mix(vec3(.044,.16,.37),vec3(.57,.89,1.),frost);
+    return vec4(c*.65+veins*vec3(.68,.91,1.),.66+.23*frost)+pane*.32;
+  }` : ''}
+  ${ids.includes(3) ? /* glsl */ `
+  if (id == 3.) {
+    vec2 q = p*vec2(1.37,1.06)+vec2(0.,t*1.94);
+    q.y += .55*sin(u*3.+t)+.48*vnoise(q*.82);
+    float fold = vnoise(q+.24*sin(q.yx*2.));
+    float foam = exp(-abs(fold-.53)*24.);
+    float lip = smoothstep(.49,.58,fold);
+    vec3 c = mix(vec3(.005,.038,.215),vec3(.006,.35,.65),lip);
+    return vec4(c+vec3(.48,.98,1.)*foam,.78+.18*foam)+pane*.68;
+  }` : ''}
+  ${ids.includes(4) ? /* glsl */ `
+  if (id == 4.) {
+    float s = floor(t*9.);
+    float path = y+.76*sin(u*1.8+t*3.)+.53*boltKink(u*5.,s);
+    float d = abs(mod(path,2.45)-1.225);
+    vec3 arc = vec3(.56,.12,1.6)*exp(-d*4.)+vec3(2.1,1.8,2.6)*exp(-d*20.);
+    return vec4(vec3(.067,.009,.25)+arc,.66)+pane*.96;
+  }` : ''}
+  ${ids.includes(5) ? /* glsl */ `
+  if (id == 5.) {
+    float strand = sin(u*2.1+y*1.9-t*2.);
+    float bloom = pow(abs(strand),9.);
+    return vec4(vec3(.004,.28,.048)+vec3(.21,.77,.038)*bloom,.71)+pane*.83;
+  }` : ''}
+  ${ids.includes(6) ? /* glsl */ `
+  if (id == 6.) {
+    // Cut the wall's marks deeper, bringing the inscription around the waist.
+    float x = u*1.1+.45*sin(t*.55);
+    vec2 local = vec2(mod(x+1.,2.)-1.,y-2.83);
+    float d = wardMark(local/vec2(1.13,1.42),mod(floor((x+1.)/2.),5.));
+    float stroke = 1.-smoothstep(.047,.112,d);
+    vec3 c = vec3(.18,.001,.145)+vec3(1.1,.016,.41)*exp(-d*5.);
+    return vec4(c+vec3(1.3,.63,1.)*stroke,.76+.24*stroke)+pane*.18;
+  }` : ''}
+  // Steam rolls over a smoky backing. Keep clear gaps between the banks.
+  float cloud = smoothstep(.18,.53,pane.a);
+  return vec4(mix(vec3(.062,.049,.075),pane.rgb,cloud),.48+cloud*.36);
+}`;
+
 const fragment = (ids: number[]) => /* glsl */ `
+#include <packing>
+uniform sampler2D uDepth;
+uniform vec2 uRes;
+uniform float uNear, uFar;
 ${glassLayers(ids)}
+${worn(ids)}
 uniform vec4 state, strike, extras;
 uniform vec3 dye;
 varying vec3 shell;
@@ -46,13 +120,23 @@ void main(){
   float sweep = dot(shell,vec3(.65,.58,.42))-.36*sin(uTime*.88);
   float sky = smoothstep(.0,.025,sweep)*(1.-smoothstep(.025,.27,sweep));
   float glint = pow(max(0.,dot(normalize(vN),normalize(vec3(-.74,.6,.32)))),48.);
+  // Bake coat ids into the shader. Interpolated ids vary by a few ulps across
+  // triangles, and a dynamic branch would compile every coat for each slot.
   float power = max(.6,vCoat.y);
-  vec4 layer = coatOf(vCoat.x,vCoat.y,u,y,y-4.45,y,5.,seed);
-  vec4 second = coatOf(vCoat.z,vCoat.w,u,y,y-4.45,y,5.,seed+3.);
-  layer = layer*(1.-second.a*.6)+second*.6;
-  ${ids.length > 2 ? 'layer += coatOf(extras.x,extras.y,u,y,y-4.45,y,5.,seed+6.)*.45;' : ''}
-  ${ids.length > 3 ? 'layer += coatOf(extras.z,extras.w,u,y,y-4.45,y,5.,seed+9.)*.36;' : ''}
-  layer *= (.32+.61*rim+.19*sky)*power;
+  vec4 layer = coatOf(${ids[0] ?? 0}.0,vCoat.y,u,y,y-4.45,y,5.,seed);
+  bool coated = vCoat.x > .5 && lightSkin < .5;
+  if (coated) {
+    layer = worn(${ids[0] ?? 0}.0,vCoat.y,u,y,rim,layer);
+    ${ids.slice(1).map((id,j) => {
+      const strength = ['vCoat.w','extras.y','extras.w'][j];
+      const offset = (j+1)*3;
+      return /* glsl */ `{
+      vec4 accent = coatOf(${id}.0,${strength},u,y,y-4.45,y,5.,seed+${offset}.);
+      float patches = smoothstep(.5,.77,vnoise(vec2(u*1.5,y-uTime*.53)+${offset-3}.));
+      layer = mix(layer,worn(${id}.0,${strength},u,y,rim,accent),patches*min(.85,2.*${strength}));
+    }`;
+    }).join('\n')}
+  } else layer *= (.32+.61*rim+.19*sky)*power;
   // Refract the highlight along fine fractures as the last charges go.
   float crack = (1.-smoothstep(.0,.045,cellEdge(vec2(u,y)*1.25)))*smoothstep(.5,.85,vnoise(vec2(u,y)))*
                 (1.-smoothstep(.28,.73,hold))*(1.-lightSkin);
@@ -66,16 +150,36 @@ void main(){
   float a = .065+rim*1.2+band*.7+lip*.46+shine*.6;
   vec3 col = dye*(.046+rim*(.16+.19*grain)+band*.28+lip*(1.+catchLight))+mix(dye,vec3(1.),.72)*shine;
   col += mix(dye,vec3(1.),.76)*lip*(.36+catchLight*1.5);
+  // Fade into the staff and hat wherever the animated pose meets the skin.
+  float scene = -perspectiveDepthToViewZ(texture2D(uDepth,gl_FragCoord.xy/uRes).r,uNear,uFar);
+  float gap = scene + perspectiveDepthToViewZ(gl_FragCoord.z,uNear,uFar);
+  float contact = smoothstep(.015,.48,gap);
+  float silhouette = 1.-smoothstep(.36,.85,incidence);
+  if (coated) {
+    float mantle = (.22+.78*silhouette)*(.76+.24*power);
+    if (vCoat.x > 6.5) mantle *= .28+.72*silhouette;
+    if (abs(vCoat.x-2.) < .5) mantle *= .44+.56*silhouette;
+    layer *= mantle;
+    float seam = exp(-abs(incidence-.25)*19.);
+    float glintK = seam*(.84+catchLight)+edge;
+    layer.rgb *= 1.-.78*seam;
+    col = vec3(1.36,.67,.054)*glintK + mix(dye,vec3(1.),.66)*shine;
+    a = .48*glintK+shine*.6;
+  } else if (lightSkin < .5) {
+    col += vec3(1.7,1.04,.19)*lip*(.51+catchLight);
+  }
   // A slow double thread of Life travels from hem to shoulders.
   float lift = h-fract(age*.47)*1.6+.3+.09*sin(u*1.4+age*2.);
   float mend = state.w*(exp(-abs(lift)*32.)+.4*exp(-abs(lift+.09)*45.));
   col += vec3(.57,1.,.19)*mend*(.32+rim);
   float scale = mix((.75+.25*hold)*live,.73*hold,lightSkin);
+  scale *= contact;
   gl_FragColor = vec4(col+layer.rgb,min(1.,a+layer.a))*max(scale,min(1.,flash+shock));
 }`;
 
 export function surface(ids: number[]) {
   const uniforms = {
+    ...FX_U,
     ...Object.assign({}, ...LOOKS.filter((l) => ids.includes(l.id)).map((l) => l.uniforms)),
     // The fire curtain's off-pane volume stays on walls. Use its heated glass here.
     uCFMode: { value: 8 },

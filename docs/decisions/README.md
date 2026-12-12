@@ -115,6 +115,10 @@ Nothing proposed.
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
 - 2026-11-30 · [Steam's casts are drawn from the Scalding spray's parts, with the cloud as the fog turned over](code/2026-11-30-steam-casts.md)
 
+### Client and UI
+
+- 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
+
 ### Content pipeline
 
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)

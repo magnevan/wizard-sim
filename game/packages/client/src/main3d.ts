@@ -28,6 +28,7 @@ import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
 import { NetPlay } from './net/netplay';
 import { EscMenu, type Setting } from './menu';
+import { missingText, type AudioEngine } from './audio/engine';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
 import { setInfusionTakes } from './audio/recipes';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
@@ -349,6 +350,7 @@ async function boot(): Promise<void> {
     rows: [
       ['tick', String(world.clock[0])], ['hash', hex(hashWorld(world))], ['renderer', 'three.js (3D)'],
       ['room', scenario.name], ...chunks(view.debug()), ...chunks(net?.flags() ?? ''),
+      ...missingClipRows(audio?.engine ?? null),
     ],
     flags: tune.flags() + tools.flags(),
   });
@@ -400,6 +402,11 @@ async function boot(): Promise<void> {
   (window as unknown as { wizardSim: unknown }).wizardSim = {
     world, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
   };
+}
+
+/** The Stats panel's row naming the sound clips that were asked for and missing; no row while there are none. */
+function missingClipRows(engine: AudioEngine | null): [string, string][] {
+  return engine?.stats.missing ? [['sound', missingText(engine.stats.missing, engine.missingIds)]] : [];
 }
 
 /** A short note at the top of the screen for a moment (a dev hotkey's new state). */

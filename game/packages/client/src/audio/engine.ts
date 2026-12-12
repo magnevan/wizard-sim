@@ -25,6 +25,15 @@ const STAND_INS: Readonly<Record<string, string>> = {
   thunder: 'y-zap-2', ice: 'y-shimmer', boom: 'y-sub', punch: 'y-sub', draw: 'y-whoosh-short', slice: 'y-whoosh-short', chop: 'y-whoosh-short', cloth: 'y-whoosh-short', ui: 'y-tick',
 };
 
+/** How many distinct missing clips the engine names (and warns of, once each); the count goes on past it. */
+export const MISSING_IDS_MAX = 32;
+
+/** The Stats panel's line for missing clips: how many, how often one was asked for, and the first `show` of their ids. */
+export function missingText(asks: number, ids: readonly string[], show = 4): string {
+  const more = ids.length - show;
+  return `${ids.length}${ids.length >= MISSING_IDS_MAX ? '+' : ''} clips missing (asked for ${asks} times): ${ids.slice(0, show).join(', ')}${more > 0 ? `, +${more} more` : ''}`;
+}
+
 export interface Volumes { master: number; effects: number; music: number }
 /** The two long beds a room can have under its sounds. */
 export type BedSlot = 'music' | 'ambience';
@@ -56,8 +65,10 @@ export class AudioEngine {
   private irs = new Map<EnvName, AudioBuffer>();
   private beds = new Map<BedSlot, { g: GainNode; url: string; end(): void }>();
   env: EnvName = 'hall';
-  /** Voices started since boot, and clips asked for that weren't there: for the debug line and the checks. */
+  /** Voices started since boot, and how often a clip was asked for that wasn't there: for the Stats panel and the checks. */
   readonly stats = { voices: 0, stolen: 0, missing: 0 };
+  /** Which clips those were: each id once, in the order first asked for, up to MISSING_IDS_MAX. */
+  readonly missingIds: string[] = [];
 
   constructor(readonly ctx: BaseAudioContext) {
     this.master = ctx.createGain();
@@ -149,16 +160,24 @@ export class AudioEngine {
     let b = this.buffers.get(id);
     if (b) return b;
     if (!id.startsWith('y-')) {
-      this.stats.missing++;
       const stand = STAND_INS[id.split('-')[0]];
+      this.miss(id, stand ? `${stand} plays instead` : 'nothing plays');
       return stand ? this.clip(stand) : null;
     }
     const x = renderSynth(id);
-    if (!x) { this.stats.missing++; return null; }
+    if (!x) { this.miss(id, 'no such code-made clip: nothing plays'); return null; }
     b = this.ctx.createBuffer(1, x.length, SYNTH_RATE);
     b.copyToChannel(x as Float32Array<ArrayBuffer>, 0);
     this.buffers.set(id, b);
     return b;
+  }
+
+  /** Counts a clip that wasn't there, and names it once: in missingIds and as a console warning. */
+  private miss(id: string, effect: string): void {
+    this.stats.missing++;
+    if (this.missingIds.length >= MISSING_IDS_MAX || this.missingIds.includes(id)) return;
+    this.missingIds.push(id);
+    console.warn(`sound: clip "${id}" is missing (${effect})`);
   }
 
   /** Code-made clips, rendered ahead of use a few at a time, so the first cast of the session doesn't hitch. */

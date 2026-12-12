@@ -12,7 +12,7 @@
  *   - zones: delayed blasts and geysers (a disc filling to the moment it goes off), springs, steam, frost fog, rain,
  *     caltrops, sparks
  *   - the floor (w.surf): water and ice cells (fire is fire.ts's)
- *   - walls: rock and ice as shaded boxes, barriers and curtains (coated fields) as standing sheets, lower when hurt
+ *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
  *   - Shield waves (a front sweeping forward, its trail), Sigil devices (turrets, glyphs, line glyphs, orbitals, the
  *     Lens), wards, auras, motes, the Healing link and the Double's ring, statuses on bodies
  *   - telegraphs: enemy wind-ups (the goblin's red cone, the grabber's line, the brute's circle), portals, the local
@@ -33,6 +33,7 @@ import {
 import * as X from '../../art/px';
 import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
+import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
@@ -235,6 +236,14 @@ export class Standins {
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
+      if ((ty === WALL.rock || ty === WALL.ice) && wl.owner[k] >= 0 && !this.standin.shield) {
+        const ice = ty === WALL.ice;
+        const extra = leadOf(wl.els, k, EL.shield, ice ? EL.ice : EL.earth);
+        const steam = has(wl.els, k, EL.water) && has(wl.els, k, EL.fire);
+        const tint = steam ? STEAM.mid : extra ? palOf(extra).mid : undefined;
+        solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint);
+        continue;
+      }
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
       if (ty === WALL.ice) { B.slab(ax, ay, bx, by, 0.45, h, ICE_COL, ICE_TOP); B.sheet(B.glowBuf, ax, ay, bx, by, h, palOf(EL.ice).light, 0.0, palOf(EL.ice).light, 0.25); continue; }
       if ((ty === WALL.barrier || (ty === WALL.curtain && wl.owner[k] >= 0)) && !this.standin.shield) continue;   // force-field.ts
@@ -597,6 +606,7 @@ export class Standins {
       if (age < 0 || age > r.life) continue;
       const k = age / r.life, fade = 1 - k, P = r.heal ? palOf(EL.life) : palOf(r.look);
       switch (r.kind) {
+        case 'wallBreak': wallDebris(B, r.x, r.y, r.look === EL.ice, age); break;
         case 'burst': case 'slam': {
           if (this.drawnElsewhere(r)) break;
           // the sim hits the whole disc at once: its rim stands at the full radius from the first frame, a wave runs out to it

@@ -1,6 +1,4 @@
-/**
- * The Steam coat on Shield's force field (coat-kit.ts): vapour boiling up off the glass, condensation beads.
- */
+/** Backlit rolling vapour, sampled from the pane out toward the viewer. */
 import type { CoatLook } from './coat-kit';
 
 export const COAT_STEAM: CoatLook = {
@@ -8,19 +6,28 @@ export const COAT_STEAM: CoatLook = {
   fn: 'coatSteam',
   glsl: /* glsl */ `
 vec4 coatSteam(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
-  // vapour boiling up off the face: densest low, rolling over the crest, rising faster as it climbs
-  vec2 q = vec2(u * 0.75 + s * 5.0, y * 0.6 - uTime * (0.7 + 0.08 * y));
-  float n = fbm(q + vec2(fbm(q * 1.7) * 0.9, 0.0));
-  float dens = smoothstep(0.28, 0.62, n) * (0.35 + 0.75 * max(exp(-y / 1.8), exp(-abs(dC) / 0.5))) * (0.55 + 0.45 * k);
-  // grey in its rolls so it reads as a body on pale stone, warm white where it's lit
-  vec3 c = mix(vec3(0.3, 0.3, 0.33), vec3(1.05, 1.0, 0.95), smoothstep(0.45, 0.8, n));
-  float a = min(0.92, dens * 2.6);
-  vec3 col = c * a + vec3(1.0, 0.7, 0.5) * exp(-dFoot / 0.25) * 0.25 * k;
-  // condensation beads on the glass
-  vec2 b = vec2(u, y) * 5.0; vec2 bi = floor(b);
-  float bead = step(0.75, h21(bi + s)) * (1.0 - smoothstep(0.05, 0.09, length(fract(b) - h22(bi))));
-  col = mix(col, vec3(1.0, 0.97, 0.93), bead * 0.6); a = max(a, bead * 0.5);
-  return vec4(col, a);
+  vec2 ray = coatParallax();
+  float t = uTime;
+  vec4 fog = vec4(0.0);
+  // Each slice rises and drifts at a different speed. The curl turns over
+  // near the crest and casts a cooler shadow beneath its illuminated edge.
+  for (int i = 0; i < 5; i++) {
+    float z = float(i) * 0.22;
+    vec2 p = vec2(u, y) + ray * z * 0.74;
+    vec2 q = p * vec2(0.84, 0.92) + vec2(s - t * (0.56 + z * 0.45), -t * (0.94 + z * 0.34));
+    q += 0.33 * sin(q.yx * 1.6 + vec2(z + t * 0.66, 1.6 * z - t * 0.51));
+    vec2 curl = vec2(vnoise(q * 1.7 + t * 0.28), vnoise(q * 1.7 - z - t * 0.31));
+    q += 0.86 * (curl - 0.5);
+    float detail = 0.27 * vnoise(q * 3.4 - z) + 0.13 * vnoise(q * 7.0 + z);
+    float billow = vnoise(q + z * 0.6) + detail;
+    float density = smoothstep(0.48, 0.97, billow - z * 0.11);
+    float light = smoothstep(-0.13, 0.26, billow - vnoise(q + z * 0.6 + vec2(0.04, 0.26)) - 0.14);
+    vec3 c = mix(vec3(0.36, 0.33, 0.37), vec3(1.12, 1.07, 1.02), light);
+    float a = density * (0.17 + 0.24 * k);
+    fog = mix(fog, vec4(c, 1.0), a);
+  }
+  float fringe = 0.12 + 0.27 * vnoise(vec2(u * 1.9 - t, t * 1.25));
+  return fog * smoothstep(0.0, 0.4, dEdge) * (1.0 - smoothstep(-0.16, fringe, dC));
 }
 `,
 };

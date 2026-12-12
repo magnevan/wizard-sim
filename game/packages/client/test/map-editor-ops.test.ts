@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyOps, changedKeys, dumpScene, OpError, revert, type Scene } from '../map-editor/ops';
 
@@ -92,9 +92,16 @@ describe('map editor ops', () => {
     expect(() => applyOps(r.scene, [{ op: 'rename', id: 'gate-west', to: 'start-0' }])).toThrow(OpError);
   });
 
-  it('writes the same file layout as tools/kit/scene.py', () => {
-    const file = new URL('../../../../tools/kit/scenes/patch-b.scene.json', import.meta.url);
-    const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');   // git may check it out with CRLF
-    expect(dumpScene(JSON.parse(text) as Scene)).toBe(text);
+  // a scene file in another layout would be rewritten whole by its first save (and its room's sceneHash with it): one
+  // written by hand or by a script goes through dumpScene or scene.py's dump() first
+  it('writes every scene file as it is: the one layout, the same as tools/kit/scene.py', () => {
+    const dir = new URL('../../../../tools/kit/scenes/', import.meta.url);
+    const files = readdirSync(dir).filter((f) => f.endsWith('.scene.json') && !f.startsWith('zz-'));   // zz-: a check's throwaway copy
+    expect(files).toContain('patch-b.scene.json');
+    const bad = files.filter((f) => {
+      const text = readFileSync(new URL(f, dir), 'utf8').replace(/\r\n/g, '\n');   // git may check it out with CRLF
+      return dumpScene(JSON.parse(text) as Scene) !== text;
+    });
+    expect(bad).toEqual([]);
   });
 });

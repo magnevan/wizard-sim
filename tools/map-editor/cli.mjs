@@ -8,6 +8,9 @@
  *   new <name> [w h] [--from <scene>]     a blank scene of w x h cells (default 24 x 16), or a copy
  *   get <name> [--compiled]
  *   findings <name>
+ *   markers <name>                  the sim's markers: start-0..3 (seats' starts), dummy-<n>, gate-..., door-..., tagged spots.
+ *       Place one: apply <name> '[{"op":"add","kind":"marker","id":"gate-west","at":[24,16.5]}]' (tag? name?);
+ *       move: move (by) or set (at); rename: {"op":"rename","id":"gate-1","to":"gate-west"}; a save re-exports the room
  *   query <name> <x> <y> [r]        |  query <name> --rect x0 y0 x1 y1
  *   apply <name> <ops|@file.json|-> [--base N] [--dry] [--label "..."] [--author user|claude]
  *   undo <name> [--author claude]   |  redo <name>   |  history <name> [n]
@@ -16,9 +19,9 @@
  *   pins <name> [--status open|new|resolved|all]
  *   pin <name> add <x> <y> <note>   |  add --ref <id> <u> <v> <note>  |  reply <id> <text>
  *       resolve <id> <scene|rule|piece> [text]  |  seen <id...>  |  delete <id>
- *   view <name> [--cam top|game|current] [--x X --y Y --r R] [--yaw DEG] [--pitch DEG] [--figure X,Y] [--out path.png]
+ *   view <name> [--cam top|game|current] [--x X --y Y --r R] [--yaw DEG] [--pitch DEG] [--figure X,Y] [--no-marks] [--out path.png]
  *       (--yaw: bearing round the target, 0 from the south, 90 from the east; --pitch: elevation, 5 to 10 near side-on;
- *        --figure: the wizard, 1.74 m, for scale)
+ *        --figure: the wizard, 1.74 m, for scale; --no-marks: without the scene's markers)
  *   refs <name>                     the concept images pinned to the map, with their files and pins
  *   ref <name> show <id> [--pin pN] [--out path.png]   the image with its open pins drawn on it (and with --pin,
  *       a close-up around that pin: <out>-crop.png)
@@ -169,6 +172,11 @@ async function main() {
       const d = await call('GET', 'scene', { query: { name, compiled: flags.compiled ? 1 : undefined } });
       return out(flags, d, showScene);
     }
+    case 'markers': {   // the scene's markers (the sim's starts, dummies, exits, tagged spots): place and move them with apply
+      const d = await call('GET', 'scene', { query: { name } });
+      const ms = d.scene.objects.filter((o) => o.kind === 'marker');
+      return out(flags, ms, (ms) => (ms.length ? ms.map((m) => `  ${m.id.padEnd(16)} ${at(m.at)}${m.tag ? `  tag ${m.tag}` : ''}${m.name ? `  ${m.name}` : ''}`).join('\n') : 'no markers'));
+    }
     case 'findings': {
       const d = await call('GET', 'findings', { query: { name } });
       return out(flags, d, (d) => `rev ${d.rev}, ${d.findings.length} findings\n` + d.findings.map(finding).join('\n'));
@@ -208,7 +216,8 @@ async function main() {
     }
     case 'save': {
       const d = await call('POST', 'save', { body: { name } });
-      return out(flags, d, (d) => (d.saved ? `saved ${d.edits} edit(s): ${d.changed.corners} corners${d.changed.ids.length ? `, ${d.changed.ids.join(' ')}` : ''}` : 'nothing to save'));
+      const room = (r) => (!r ? '' : r.error ? `\nthe sim's room: ${r.error}` : `\nthe sim's room: ${r.changed ? 'the room changed, rooms.gen.ts updated (the golden and bot-run hashes may need re-recording); ' : ''}${r.files.length ? `wrote ${r.files.join(', ')}` : 'unchanged'} (${r.ms} ms)`);
+      return out(flags, d, (d) => (d.saved ? `saved ${d.edits} edit(s): ${d.changed.corners} corners${d.changed.ids.length ? `, ${d.changed.ids.join(' ')}` : ''}` : 'nothing to save') + room(d.room));
     }
     case 'discard': {
       const d = await call('POST', 'discard', { body: { name, author: flags.author || 'claude' } });
@@ -224,7 +233,7 @@ async function main() {
     }
     case 'pin': return pinCmd(name, rest, flags);
     case 'view': {
-      const buf = await call('GET', 'view', { query: { name, cam: flags.cam, x: flags.x, y: flags.y, r: flags.r, figure: flags.figure, yaw: flags.yaw, pitch: flags.pitch }, raw: true });
+      const buf = await call('GET', 'view', { query: { name, cam: flags.cam, x: flags.x, y: flags.y, r: flags.r, figure: flags.figure, yaw: flags.yaw, pitch: flags.pitch, marks: flags['no-marks'] ? 0 : undefined }, raw: true });
       const file = flags.out || path.join(tmpDir(), 'map-view.png');
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, buf);

@@ -14,10 +14,13 @@ export type Compiled = {
   instances: Inst[]; findings: Finding[]; errors: string[]; warnings: string[]; pieces: Record<string, number>; ms?: number;
 };
 
+/** room.py's export of a scene's room: whether the file's text changed, the file (from the repo root) and its summary. */
+export type RoomResult = { written: boolean; file: string; summary: Record<string, unknown>; ms?: number };
+
 export class CompileWorker {
   private proc: ChildProcessWithoutNullStreams | null = null;
   private next = 1;
-  private waiting = new Map<number, { ok: (r: Compiled) => void; fail: (e: Error) => void }>();
+  private waiting = new Map<number, { ok: (r: never) => void; fail: (e: Error) => void }>();
   private buf = '';
   private stderr = '';
 
@@ -32,10 +35,10 @@ export class CompileWorker {
       while ((nl = this.buf.indexOf('\n')) >= 0) {
         const line = this.buf.slice(0, nl); this.buf = this.buf.slice(nl + 1);
         if (!line.trim()) continue;
-        const msg = JSON.parse(line) as { id: number; result?: Compiled; error?: string; ms?: number };
+        const msg = JSON.parse(line) as { id: number; result?: Record<string, unknown>; error?: string; ms?: number };
         const w = this.waiting.get(msg.id); this.waiting.delete(msg.id);
         if (!w) continue;
-        if (msg.result) w.ok({ ...msg.result, ms: msg.ms }); else w.fail(new Error(msg.error ?? 'compile failed'));
+        if (msg.result) w.ok({ ...msg.result, ms: msg.ms } as never); else w.fail(new Error(msg.error ?? 'compile failed'));
       }
     });
     p.stderr.on('data', (d) => { this.stderr = (this.stderr + d).slice(-4000); });
@@ -48,14 +51,19 @@ export class CompileWorker {
     this.proc = p;
   }
 
-  compile(scene: Scene): Promise<Compiled> {
+  private request<T>(req: Record<string, unknown>): Promise<T> {
     if (!this.proc) this.start();
     const id = this.next++;
-    return new Promise((ok, fail) => {
-      this.waiting.set(id, { ok, fail });
-      this.proc!.stdin.write(`${JSON.stringify({ id, scene })}\n`);
+    return new Promise<T>((ok, fail) => {
+      this.waiting.set(id, { ok: ok as (r: never) => void, fail });
+      this.proc!.stdin.write(`${JSON.stringify({ id, ...req })}\n`);
     });
   }
+
+  compile(scene: Scene): Promise<Compiled> { return this.request({ scene }); }
+
+  /** Export the saved scene file's room (tools/kit/room.py); the file is written only when its text changes. */
+  room(name: string): Promise<RoomResult> { return this.request({ room: name }); }
 
   stop() { this.proc?.kill(); this.proc = null; }
 }

@@ -117,6 +117,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)
 - 2026-12-10 · [A map editor save re-exports the sim's room, in the compile worker, writing only what changed](code/2026-12-10-editor-save-exports-room.md)
 - 2026-12-07 · [Meshy goes through the hosted MCP server](code/2026-12-07-meshy-hosted-mcp.md)

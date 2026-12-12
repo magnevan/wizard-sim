@@ -157,19 +157,25 @@ export class InspectSlot {
  * F8 (or the Esc menu's "Report an issue"): the report box (report.ts), loaded the first time it opens. Its keys are
  * caught here, in the capture phase on window and registered before the menu's: while the box is open (or loading)
  * no game key or menu key sees a press (typing still reaches the field, which is the press's default action).
+ * While it loads there is no field yet, so the slot keeps what is typed and the box opens holding it.
+ * why: code/2026-12-12-report-type-ahead
  */
 export class ReportSlot {
   private lazy: Lazy<ReportBox>;
   /** Asked to open while the box still loads. */
   private pending = false;
+  /** What was typed since then. */
+  private typed = '';
   constructor(host: ReportHost) {
     this.lazy = new Lazy(async () => new (await import('./report')).ReportBox(host));
     addEventListener('keydown', (e) => {
       if (e.code === 'F8') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.toggle(); return; }
       if (!this.open) return;
       e.stopImmediatePropagation();
-      if (this.lazy.real) this.lazy.real.key(e);
-      else if (e.key === 'Escape') { e.preventDefault(); this.pending = false; }
+      if (this.lazy.real) { this.lazy.real.key(e); return; }
+      if (e.key === 'Escape') { e.preventDefault(); this.hide(); return; }
+      const next = typeAhead(this.typed, e);
+      if (next !== null) { e.preventDefault(); this.typed = next; }
     }, true);
     addEventListener('keyup', (e) => { if (this.open) e.stopImmediatePropagation(); }, true);
   }
@@ -178,7 +184,21 @@ export class ReportSlot {
   show(): void {
     if (this.lazy.real) { this.lazy.real.show(); return; }
     this.pending = true;
-    this.lazy.load().then((box) => { if (this.pending) { this.pending = false; box.show(); } }, () => { this.pending = false; });
+    this.typed = '';
+    this.lazy.load().then((box) => { if (this.pending) { this.pending = false; box.show(this.typed); } }, () => { this.pending = false; });
   }
   hide(): void { this.pending = false; this.lazy.real?.hide(); }
+}
+
+/**
+ * The report box's text after a key pressed while the box still loads, or null if the key isn't one the field would
+ * take: a character is added (AltGr's too, which arrive with Ctrl held), Backspace removes one, Shift+Enter starts a
+ * line. A plain Enter is taken and does nothing, so no issue is filed from a box nobody has seen.
+ */
+export function typeAhead(text: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'isComposing' | 'getModifierState'>): string | null {
+  if (e.isComposing) return null;
+  if ((e.ctrlKey || e.metaKey) && !e.getModifierState('AltGraph')) return null;
+  if (e.key === 'Enter') return e.shiftKey ? `${text}\n` : text;
+  if (e.key === 'Backspace') return [...text].slice(0, -1).join('');
+  return [...e.key].length === 1 ? text + e.key : null;
 }

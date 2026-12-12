@@ -238,14 +238,14 @@ vec4 coatCold(float k, float u, float y, float dC, float dFoot, float dEdge, flo
     col = mix(col, sc, spike); a = max(a, spike * 0.95);
   } else {
     // rimed glass: the cold darkens the glass a little towards steel (what's behind stays readable), and fine feathered
-    // rime grows only along its gold edges and its foot, ragged, further with more runes; most of the pane stays clear.
+    // rime grows only along its pale blue edges and its foot, ragged, further with more runes; most of the pane stays clear.
     // A blow sends frost creeping out from the point over the bare glass, with a short dark-steel pulse; the hoar spikes
     // on the crest grow taller with runes
     float gd = smoothstep(0.0, 0.3, 1.0 - vIntro), gc = smoothstep(0.25, 1.0, 1.0 - vIntro);
-    float dark = (0.3 + 0.12 * (1.0 - smoothstep(0.0, 2.5, dFoot)) + 0.06 * kk) * gd * mix(0.6, 1.0, hold);
+    float dark = (0.19 + 0.12 * (1.0 - smoothstep(0.0, 2.5, dFoot)) + 0.06 * kk) * gd * mix(0.6, 1.0, hold);
     float fF = dFoot, fE = dEdge, fC = max(0.0, -dC) * 2.4;   // little under the crest: the spikes carry it there
     float from = min(min(fF, fE), fC);
-    float R = (0.12 + 0.75 * kk) * gc * mix(0.3, 1.0, smoothstep(0.0, 0.75, hold)) * (0.35 + 1.3 * fbm(vec2(u * 0.5 + s * 3.0, y * 0.3)));
+    float R = (0.18 + 0.93 * kk) * gc * mix(0.3, 1.0, smoothstep(0.0, 0.75, hold)) * (0.35 + 1.3 * fbm(vec2(u * 0.5 + s * 3.0, y * 0.3)));
     float al = u, ac = fF;
     if (fE < ac) { al = y; ac = fE; }
     if (fC < ac) { al = u + 0.3; ac = fC; }

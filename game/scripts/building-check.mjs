@@ -241,8 +241,16 @@ try {
     ok((await cardsOf())[0] === false, 'its arrow opens it');
     await B('b.fold(true)'); await settle();
     ok((await cardsOf())[0] === false && (await cardsOf()).slice(1).every((s) => s), 'and it stays open across a redraw, the others shut');
-    // "open all" lives in a multi-card section, and with tabs on every such section is solo (its title hidden), so it cannot be clicked here
-    console.log('skip open all: with tabs on, every section holding cards is solo and hides its title (#116)');
+    // a section alone on its tab hides its title and cannot be folded, but its open all / fold all still shows
+    const ALL = '#inspect .sec.solo:not(.offtab) h4 .all';
+    if ((await cardsOf()).length > 1) {
+      ok(await page.$eval(ALL, (a) => !!a.offsetParent && a.textContent === 'open all').catch(() => false), 'a section alone on its tab still offers open all');
+      ok(await page.$eval('#inspect .sec.solo:not(.offtab) > h4', (h) => !h.onclick), 'and its hidden title does not fold it');
+      await page.click(ALL); await settle();
+      ok((await cardsOf()).every((s) => !s) && (await page.$eval(ALL, (a) => a.textContent)) === 'fold all', 'open all opens every card, and turns to fold all');
+      await page.click(ALL); await settle();
+      ok((await cardsOf()).every((s) => s), 'fold all shuts them again');
+    } else console.log('skip open all: the showing tab has one card');
     // a solo section hides its title and cannot be folded; the Shape tab's sections (Walls, columns, stairs) are never solo
     await page.click('#inspect .tabs [data-tab="shape"]'); await settle();
     const SEC = '#inspect .sec:not(.offtab)';

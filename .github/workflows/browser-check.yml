@@ -1,12 +1,11 @@
 # Cross-engine determinism: the built client in headless Chrome must reach the same state hash as node.
-# Its own workflow so a runner quirk can't hold up the deploy; once it has run green for a while, it can gate pages.yml.
+# Runs on every PR; pages.yml calls it after a push to main and deploys only if it passes.
 name: Browser check
 
 on:
-  push:
-    branches: [main, engine-rework]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 jobs:
   browser-check:

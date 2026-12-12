@@ -18,12 +18,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ## Waiting for the user
 
-Nothing proposed.
+- 2026-12-12 · [The public page deploys only when both the tests and the browser check pass](design/2026-12-12-deploy-waits-for-checks.md) · *proposed*
 
 ## Design
 
 ### Process and repo
 
+- 2026-12-12 · [The public page deploys only when both the tests and the browser check pass](design/2026-12-12-deploy-waits-for-checks.md) · *proposed*
 - 2026-12-10 · [Every PR runs the typecheck and the full test suite in CI](design/2026-12-10-pr-check-in-ci.md)
 - 2026-11-30 · [Decisions are one file each, split into design and code by who decides](design/2026-11-30-decision-records-split-by-owner.md)
 

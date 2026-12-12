@@ -60,7 +60,8 @@ const viteBin = join(dirname(createRequire(join(CLIENT, 'package.json')).resolve
 /**
  * Starts vite in the client package with these command-line arguments, as node itself: with a shell or npx in between,
  * kill() ends only that and leaves the server holding its port on Linux and macOS. Returns the child and a stop() that
- * ends only it.
+ * ends only it; stop() also runs when this process exits, so a script that fails on the way doesn't leave it running.
+ * why: code/2026-12-12-vite-without-a-shell
  */
 export function spawnVite(args, stdio = 'ignore') {
   const child = spawn(process.execPath, [viteBin, ...args], { cwd: CLIENT, stdio });
@@ -69,6 +70,7 @@ export function spawnVite(args, stdio = 'ignore') {
     if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
     else child.kill();
   };
+  process.on('exit', stop);
   return { child, stop };
 }
 

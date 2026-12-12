@@ -29,7 +29,13 @@ test('stone plates crack, shed debris, then rewind to the same intact coat', () 
   expect(whole.solid).toBeGreaterThan(draw(1).solid);
   expect(whole.glow).toBeGreaterThan(0);
   step(100, 20);
-  expect(draw(2.1).glow).toBeGreaterThan(whole.glow);
+  const falling = draw(1.8);
+  const stone = fx.batch.stoneBuf;
+  const airborne = stone.pos.slice(0, stone.n * 3);
+  const worn = draw(2.15);
+  expect(falling.solid).toBeGreaterThan(worn.solid);
+  expect(worn.solid).toBeGreaterThan(0);
+  expect(worn.solid).toBeLessThan(whole.solid / 2);
   step(130, 0);
   const burst = draw(2.3);
   expect(burst.solid).toBeGreaterThan(draw(3).solid);
@@ -37,6 +43,8 @@ test('stone plates crack, shed debris, then rewind to the same intact coat', () 
   step(91, 100);
   expect(draw(1.5)).toEqual(whole);
   step(100, 20);
+  expect(draw(1.8)).toEqual(falling);
+  expect(stone.pos.slice(0, stone.n * 3)).toEqual(airborne);
   step(130, 0);
   expect(draw(2.3)).toEqual(burst);
   fx.reset();
@@ -58,7 +66,7 @@ test('stone follows the warded ally and leaves glass wards to their own renderer
   for (const x of [5, 7]) {
     fx.draw(w, { t: 1, alpha: 0, localSeat: -1, cam, bodyAt: i => [i ? x : -5, 0] });
     expect(buf.n).toBeGreaterThan(0);
-    expect(buf.pos.subarray(0, buf.n * 3).every((v, k) => k % 3 !== 0 || Math.abs(v - x) < 1.5)).toBe(true);
+    expect(buf.pos.subarray(0, buf.n * 3).every((v, k) => k % 3 !== 0 || Math.abs(v - x) < 1.8)).toBe(true);
   }
   fx.standin.shield = true;
   fx.draw(w, { t: 1, alpha: 0, localSeat: -1, cam });

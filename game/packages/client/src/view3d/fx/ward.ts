@@ -192,9 +192,10 @@ export class WardFx {
       const strength = faint
         ? Math.sqrt(Math.min(1, b.bless[i * 5 + resistance.indexOf(a.dye)] / ARMS.blessRate))
         : Math.min(holdOf(w, s.wardBy[i]), a.kind === WARD.mirror ? a.shots / STRUCT.mirrorShots : 1);
-      const r = b.r[i] + (0.37 + 0.13 * strength) * (faint ? 0.7 : 1);
-      mesh.position.set(x, B.ground(x, z) + h * 0.52, z);
-      mesh.scale.set(r, h * 0.56, r);
+      const r = b.r[i] + (faint ? 0.7 * (0.37 + 0.13 * strength) : 0.65 + 0.15 * strength);
+      const halfHeight = h * (faint ? 0.56 : 0.665);
+      mesh.position.set(x, B.ground(x, z) + halfHeight - h * 0.04, z);
+      mesh.scale.set(r, halfHeight, r);
       const U = mesh.material.uniforms,
         dt = Math.max(0, f.t - a.hit / 60);
       const age = Math.max(0, f.t - a.born / 60);
@@ -213,10 +214,10 @@ export class WardFx {
         this.flash(B, f, x, mesh.position.y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
       }
       if (U.state.value.w) {
-        for (let j = 0; j < 12; j++) {
+        for (let j = 0; j < 19; j++) {
           const p = (age * 0.47 + j * 0.013) % 1,
             angle = j * 2.4 + p * 2;
-          const size = Math.sin(p * Math.PI) * (0.07 + 0.07 * (j % 3));
+          const size = Math.sin(p * Math.PI) * (0.092 + 0.065 * (j % 3));
           B.blob(
             B.glowBuf,
             x + r * Math.cos(angle),
@@ -284,7 +285,7 @@ function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, 
     const id = coat[n],
       power = coat[n + 1];
     if (!id || id === 5) continue;
-    const count = Math.ceil((id === 4 ? 3 : 16) * power);
+    const count = Math.ceil((id === 4 ? 5 : 19) * power);
     for (let j = 0; j < count; j++) {
       const seed = j * 2.4 + id;
       const a = seed + 0.24 * Math.sin(age * 2 + seed);
@@ -304,10 +305,18 @@ function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, 
           const rad = r * (0.77 + 0.49 * Math.sin(q * Math.PI) + 0.11 * Math.sin(k * 17 + Math.floor(phase * 7)));
           pts.push([x + rad * Math.cos(angle), y + h * (q - 0.5) * 0.72, z + rad * Math.sin(angle)]);
         }
-        B.ribbon(B.glowBuf, pts, 0.13, dyes[id], alpha, [0.33, 0.04, 1], alpha, 0.05);
-        B.ribbon(B.glowBuf, pts, 0.051, [1.5, 1.2, 2], alpha, [1, 1, 1.6], alpha, 0.014);
-      } else if (id === 1 || id === 3) {
-        const dy = (up ? 1 : -1) * (0.16 + 0.36 * power) * alpha;
+        B.ribbon(B.glowBuf, pts, 0.19, dyes[id], alpha, [0.33, 0.04, 1], alpha, 0.05);
+        B.ribbon(B.glowBuf, pts, 0.083, [1.5, 1.2, 2], alpha, [1, 1, 1.6], alpha, 0.014);
+      } else if (id === 1) {
+        const rise = alpha * (0.36 + 0.52 * power);
+        const curl = 0.16 * Math.sin(3 * a + 6 * age);
+        const path: [number, number, number][] = [
+          [px, py, pz], [px + curl, py + rise * 0.44, pz], [px - curl * 0.55, py + rise, pz],
+        ];
+        B.ribbon(B.glowBuf, path, 0.21 * alpha, [1.2, 0.12, 0.002], alpha, [1, 0.036, 0.001], 0, 0.008);
+        B.ribbon(B.glowBuf, path, 0.104 * alpha, [2, 1.01, 0.033], alpha, [1.5, 0.32, 0.014], 0, 0.005);
+      } else if (id === 3) {
+        const dy = -(0.16 + 0.36 * power) * alpha;
         B.ribbon(
           B.glowBuf,
           [
@@ -318,13 +327,22 @@ function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, 
           0.115,
           dyes[id],
           alpha,
-          up ? [2, 1.12, 0.05] : [0.35, 0.92, 1],
+          [0.35, 0.92, 1],
           alpha,
           0.018
         );
-        B.blob(B.glowBuf, px, py, pz, 0.13, up ? [2, 0.72, 0.02] : [0.42, 0.86, 1], alpha);
+        B.blob(B.glowBuf, px, py, pz, 0.13, [0.42, 0.86, 1], alpha);
       } else {
-        const mist = id === 7 || id === 2;
+        if (id === 7) {
+          // Let vapour boil up at the flanks without masking the robe.
+          const drift = p * (0.38 + 0.17 * Math.sin(a + age));
+          const across = Math.abs((px + drift - x) * B.right.x + (pz - z) * B.right.z);
+          const opacity = alpha * Math.min(1, (across / r) ** 2);
+          B.blob(B.glowBuf, px + drift, py, pz, 0.47 + p * 0.48, [0.29, 0.23, 0.25], opacity * 0.56);
+          B.blob(B.glowBuf, px + drift, py + 0.2, pz, 0.43 + p * 0.42, [1, 0.91, 0.83], opacity * 0.77);
+          continue;
+        }
+        const mist = id === 2;
         if (mist) B.blob(B.tintBuf, px, py, pz, 0.44, dyes[id], alpha * 0.38);
         B.blob(B.glowBuf, px, py, pz, mist ? 0.085 : 0.15, dyes[id], alpha);
       }

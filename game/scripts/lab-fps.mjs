@@ -4,8 +4,7 @@
 // for window.__ready, holds W, D, S, A in turn so the camera moves, and reports frames per second and frame-time
 // percentiles from requestAnimationFrame. The page must draw every frame and move on WASD for the numbers to mean
 // anything (kit3d.html has no keys, so its camera stands still). Needs a real GPU and a desktop. Dev server on DEV_PORT (default 5292).
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';
 
 const args = process.argv.slice(2);
@@ -13,7 +12,7 @@ const query = takeOpt(args, 'query', ''), pageName = takeOpt(args, 'page', 'kit3
 const seconds = Number(args[0] ?? 10);
 const lab = await startLab(pageName, Number(process.env.DEV_PORT) || 5292);
 try {
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: false, args: ['--window-size=1920,1080', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
+  const browser = await launchChrome({ headless: false, args: ['--window-size=1920,1080', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 1920, height: 1080 });
   await page.goto(lab.url(query), { waitUntil: 'load', timeout: 120000 });

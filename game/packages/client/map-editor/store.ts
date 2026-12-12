@@ -184,7 +184,8 @@ export class SceneStore {
 
   summary() {
     const c = this.compiled;
-    return { errors: c?.errors.length ?? 0, warnings: c?.warnings.length ?? 0, pieces: c ? Object.values(c.pieces).reduce((a, b) => a + b, 0) : 0, ms: c?.ms };
+    const crash = c?.findings.find((f) => f.code === 'crash');   // the compile never ran: its cause, on one line
+    return { errors: c?.errors.length ?? 0, warnings: c?.warnings.length ?? 0, pieces: c ? Object.values(c.pieces).reduce((a, b) => a + b, 0) : 0, ms: c?.ms, ...(crash ? { crash: crash.msg.split('\n')[0] } : {}) };
   }
 
   private publish(change: { author: string; label: string; keys: string[] }) {

@@ -2,6 +2,16 @@
 
 Each tool's README says what it is, how to run it and where its feedback lives (artifact URL, db collections, doc ids). Read it before working on that tool or its review. Review pages copy small helpers between them (`core.js`, `fx.js`, `pixel.js`, `stage.js`): before editing one, find its other copies and change them together.
 
+## Codex in a cloud session
+
+Only when a task needs it (it is left out of the setup script on purpose). The `wizard-sim` environment already allows `auth.openai.com` and `chatgpt.com`; Codex runs on the user's ChatGPT subscription, not an API key.
+
+1. `npm i -g @openai/codex` (about 5 s).
+2. Run `codex login --device-auth` in the background, read the link and code from its output, and give both to the user; it finishes once they enter the code. `codex login status` should then say "Logged in using ChatGPT". The login lives in the container, so every new session signs in again.
+3. Send jobs with `codex exec "<task>"`, read-only by default (`-s read-only`); allow writes only for a job meant to change files. Parallel jobs share the subscription's Codex allowance.
+
+Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a job; leave them blocked unless one fails because of them.
+
 ## Active
 
 - `map-editor/`: the 3D scene editor the user and Claude share; `cli.mjs`, feedback in pins.

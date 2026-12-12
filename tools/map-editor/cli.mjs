@@ -162,7 +162,7 @@ async function main() {
   switch (cmd) {
     case 'scenes': {
       const d = await call('GET', 'scenes');
-      return out(flags, d, (d) => d.scenes.map((s) => `${s.name}  rev ${s.rev}  errors ${s.errors}  warnings ${s.warnings}`).join('\n'));
+      return out(flags, d, (d) => d.scenes.map((s) => `${s.name}  rev ${s.rev}  errors ${s.errors}  warnings ${s.warnings}${s.crash ? `  (${s.crash})` : ''}`).join('\n'));
     }
     case 'new': {
       const d = await call('POST', 'new', { body: { name, w: rest[0] ? Number(rest[0]) : undefined, h: rest[1] ? Number(rest[1]) : undefined, from: flags.from } });

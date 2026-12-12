@@ -346,6 +346,12 @@ vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire
   col += pearl * core * (1.35 + catchLight);
   return vec4(col, min(1.0, inside * (a + shade * 0.3) + core * 0.8));
 }
+// Shift samples along the sight line as a layer lifts off the glass.
+vec2 coatParallax() {
+  vec3 ray = normalize(cameraPosition - vWorld);
+  vec3 tangent = normalize(vec3(-vN0.z, 0.0, vN0.x));
+  return vec2(dot(ray, tangent), ray.y) / max(0.55, abs(dot(ray, vN0)));
+}
 ${coatsGlsl(ids)}
 // a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
 float glintOf(vec3 n, vec3 view) {
@@ -357,8 +363,9 @@ void main() {
   vec3 gold = vec3(1.0, 0.7, 0.16), white = vec3(1.0, 0.95, 0.82);
   float H = ${FIELD_H.toFixed(2)};
   float y = v * H;
-  float wob = (vnoise(vec2(u * 0.9 - uTime * 0.8, uTime * 0.35)) - 0.5) * 0.16 + sin(u * 2.3 - uTime * 2.1) * 0.03;
-  float dC = y - (H - ${CREST_DROP.toFixed(2)} + wob);   // above the crest > 0
+  // baseAt already waves the mesh. Keep the optical edge a fixed distance
+  // below its boundary so the outer glow has room to fade.
+  float dC = y - (H - ${CREST_DROP.toFixed(2)});   // above the crest > 0
   float above = max(0.0, dC), dEdge = vUV.z;
   float clear = dC > 0.0 ? 0.0 : 1.0;   // the glass body stops at the crest
   float sd = vUV.w * 7.0;
@@ -368,8 +375,13 @@ void main() {
   vec4 glass = vec4(0.0);
   if (dimG < 1.0) glass = polishedPane(u, y, dC, dEdge, sd, 0.0, 0.0, 0.0) * (1.0 - dimG);
   vec4 lead = coatOf(vCoat.x, vCoat.y, u, y, dC, y, dEdge, sd);
+  // Film stops inside the bevel. Steam has its own soft silhouette and
+  // Fire draws its own rim. Neither should be clipped to the inner face.
+  float face = 1.0 - smoothstep(-0.16, -0.015, dC);
+  if (vCoat.x > 1.5 && vCoat.x < 6.5) lead *= face;
   glass = lead + glass * (1.0 - min(1.0, lead.a));
   vec4 second = coatOf(vCoat.z, vCoat.w, u, y, dC, y, dEdge, sd + 3.0);
+  if (vCoat.z > 1.5 && vCoat.z < 6.5) second *= face;
   second *= min(1.0, vCoat.w * 1.65);
   glass = second + glass * (1.0 - min(1.0, second.a));
   vec3 col = glass.rgb;

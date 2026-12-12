@@ -10,7 +10,7 @@ import { startLab, takeOpt } from './lab-page.mjs';
 const args = process.argv.slice(2);
 const query = takeOpt(args, 'query', ''), pageName = takeOpt(args, 'page', 'kit3d');
 const seconds = Number(args[0] ?? 10);
-const lab = await startLab(pageName, Number(process.env.DEV_PORT) || 5292);
+const lab = await startLab(pageName, 5292);
 try {
   const browser = await launchChrome({ headless: false, args: ['--window-size=1920,1080', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
   const page = await browser.newPage();

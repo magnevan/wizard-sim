@@ -3,8 +3,8 @@
 // 30 fps from the 3D VFX Lab (cast3d.html ?clip=1, stepped with window.__seek) and the court (index.html ?shot=cold,
 // stepped with window.__seek), encoded to H.264 MP4 with ffmpeg, as <name>.mp4 in out-dir (default
 // shots/port-3d/tone/cold), with a few stills of each as <name>-t<s>.png. --keep keeps every frame (in out-dir/frames).
-// Uses a dev server already running at --url (lab pages aren't in the build), else starts its own on 5196 and stops
-// only that one. --gl gpu (default) renders on the machine's GPU; soft is SwiftShader. FFMPEG names ffmpeg if it isn't
+// Uses a dev server already running at --url (lab pages aren't in the build), else starts its own on DEV_PORT (default
+// 5196) and stops only that one. --gl gpu (default) renders on the machine's GPU; soft is SwiftShader. FFMPEG names ffmpeg if it isn't
 // on the PATH.
 import { existsSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -33,7 +33,7 @@ const FILMS = {
 };
 
 const lab = URL0 ? { url: (page, qs) => `${URL0}/${page}.html?${qs}`, stop: () => {} } : await (async () => {
-  const l = await startLab('cast3d', 5196);
+  const l = await startLab('cast3d', 5196, '--url');
   return { url: (page, qs) => l.url('').replace(/cast3d\.html.*$/, '') + `${page}.html?${qs}`, stop: l.stop };
 })();
 const glArgs = GL === 'soft' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];

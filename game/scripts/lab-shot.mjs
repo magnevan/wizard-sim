@@ -13,7 +13,7 @@ const query = takeOpt(args, 'query', ''), pageName = takeOpt(args, 'page', 'kit3
 const out = resolve(args.shift() ?? 'shots/lab');
 const spots = args.length ? args.map((s) => s.split(',').map(Number)) : [null];
 mkdirSync(out, { recursive: true });
-const lab = await startLab(pageName, Number(process.env.DEV_PORT) || 5291);
+const lab = await startLab(pageName, 5291);
 try {
   const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();

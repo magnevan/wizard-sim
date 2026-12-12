@@ -4,7 +4,7 @@
 // (index.html ?shot=earth), as <name>.png in out-dir (default shots/port-3d/tone/earth). With --clips it renders the
 // clips instead, a frame a page load at each moment (everything is a pure function of the sim and the clock, so frames
 // are exact), and encodes each to <name>.mp4 with ffmpeg (FFMPEG or your AppData copy). Uses a dev server
-// already running at --url (lab pages aren't in the build), else starts its own on 5196 and stops only that one.
+// already running at --url (lab pages aren't in the build), else starts its own on DEV_PORT (default 5196) and stops only that one.
 import { mkdirSync, rmSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -46,7 +46,7 @@ const CLIPSPEC = {
 
 const FFMPEG = process.env.FFMPEG ?? join(homedir(), 'AppData/Roaming/ffmpeg/bin/ffmpeg.exe');
 const lab = URL0 ? { url: (page, qs) => `${URL0}/${page}.html?${qs}`, stop: () => {} } : await (async () => {
-  const l = await startLab('cast3d', 5196);
+  const l = await startLab('cast3d', 5196, '--url');
   return { url: (page, qs) => l.url('').replace(/cast3d\.html.*$/, '') + `${page}.html?${qs}`, stop: l.stop };
 })();
 const glArgs = GL === 'soft' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];

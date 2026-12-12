@@ -70,7 +70,6 @@ if (!nobuild || !existsSync(join(BUILD, 'index.html'))) {
 const PORT = Number(process.env.PREVIEW_PORT) || 4199, ROOT = `http://localhost:${PORT}/`;
 if (await portTaken(ROOT)) { console.log(`port ${PORT} is in use: set PREVIEW_PORT`); process.exit(1); }
 const { stop: stopServer } = spawnVite(['preview', '--port', String(PORT), '--strictPort', '--outDir', BUILD]);
-process.on('exit', stopServer);
 
 try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(ROOT)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 300)); }

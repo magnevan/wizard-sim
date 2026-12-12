@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-12
 topic: Process and repo
 ---
@@ -9,7 +9,7 @@ topic: Process and repo
 
 **Why.** Before this the deploy ran the tests but not the browser check, which was a separate workflow that could go red while the page went out anyway ([#61](https://github.com/magnevan/wizard-sim/issues/61)). Its header said to gate the deploy "once it has run green for a while": its last 60 runs are all green, 59 of them on main. A build whose browser hash differs from node's is one where co-op players can desync, so it shouldn't reach the public page. Calling the PR workflows keeps one definition of each check.
 
-Proposed while the user was away (2026-12-12, the weekend backlog session); merging the PR accepts it.
+Proposed while the user was away (2026-12-12, the weekend backlog session); accepted when the user had the PR merged (2026-12-12).
 
 **Rejected.**
 - Running both checks on every branch push as well: a PR already runs both on the merged result, so a push run would mostly be a second copy of the same work.

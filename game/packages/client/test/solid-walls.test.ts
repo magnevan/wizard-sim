@@ -18,7 +18,7 @@ test.each([WALL.rock, WALL.ice])('cast wall %i grows, fractures and sheds debris
   const draw = (t: number) => {
     s.draw(w, { t, alpha: 0, localSeat: -1, cam });
     const b = s.batch;
-    for (const buf of [b.solidBuf, b.tintBuf, b.glowBuf]) {
+    for (const buf of [b.solidBuf, b.stoneBuf, b.tintBuf, b.glowBuf]) {
       expect(buf.pos.subarray(0, buf.n * 3).every(Number.isFinite)).toBe(true);
       expect(buf.col.subarray(0, buf.n * 4).every(Number.isFinite)).toBe(true);
     }

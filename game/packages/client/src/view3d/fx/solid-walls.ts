@@ -58,17 +58,17 @@ export function solidSegment(B: Batch, ax: number, az: number, bx: number, bz: n
       shoulder.push(point(u * (ice ? 0.77 : 0.91), v * 0.89, bevel));
       cap.push(ice ? tip : point(u * (0.45 + rand(84) * 0.32), v * 0.59, 1 + pitch * u));
     }
-    const stone = mul(slate, 0.55 + rand(18) * 0.83);
+    const stone = mul(slate, 0.78 + rand(18) * 0.44);
     for (let j = 0; j < 6; j++) {
       const next = (j + 1) % 6;
       const a = base[j], b = base[next], c = shoulder[next], d = shoulder[j];
       const e = cap[j], l = cap[next];
       const sun = 0.78 + 0.36 * Math.cos((j + 0.5) * Math.PI / 3 + Math.atan2(dz, dx) - 2.5);
-      const shade = sun * (0.63 + 0.61 * rand(20 + j));
+      const shade = ice ? sun * (0.63 + 0.61 * rand(20 + j)) : (0.27 + sun * 0.72) * (0.92 + 0.16 * rand(20 + j));
       const face = mul(ice ? frost : stone, shade);
       const bottom = mul(face, ice ? 0.22 : 0.31);
       // Opaque rock. Ice has a deep blue foot and pale, translucent split facets.
-      const buf = ice ? B.tintBuf : B.solidBuf;
+      const buf = ice ? B.tintBuf : B.stoneBuf;
       if (ice) {
         B.tri(buf, a, b, c, bottom, 0.61, bottom, 0.61, face, 0.48);
         B.tri(buf, a, c, d, bottom, 0.61, mul(face, 1.23), 0.45, mul(face, 1.23), 0.45);
@@ -79,12 +79,12 @@ export function solidSegment(B: Batch, ax: number, az: number, bx: number, bz: n
         B.quad(buf, a, b, high, low, bottom, 1, mul(face, 0.84), 1);
         B.quad(buf, low, high, n, m, mul(face, 1.65), 1, shadow, 1);
         B.tri(buf, m, n, d, bottom, 1, bottom, 1, face, 1);
-        B.tri(buf, n, c, d, mul(bottom, 1.34), 1, mul(face, 1.34), 1, mul(face, 1.34), 1);
+        B.tri(buf, n, c, d, bottom, 1, face, 1, face, 1);
         if (!side && (extra || rand(70 + j) > 0.52)) {
           B.tri(B.glowBuf, m, n, lerp(lerp(m, n, 0.5), d, 0.15), light, 0.34, light, 0.92, light, 0);
         }
-        B.quad(buf, d, c, l, e, mul(face, 1.45), 1, mul(face, 2.1), 1);
-        B.tri(buf, e, l, tip, mul(stone, 1.63 + 0.25 * rand(28 + j)), 1);
+        B.quad(buf, d, c, l, e, mul(face, 1.45), 1, mul(face, 1.62), 1);
+        B.tri(buf, e, l, tip, mul(stone, 1.46 + 0.12 * rand(28 + j)), 1);
       }
       // A broken seam traverses adjacent facets. Open it as health falls.
       if (!side && (hurt > 0.12 || extra || rise < 1)) {

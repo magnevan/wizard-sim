@@ -1,5 +1,6 @@
 // The F8 report box in real Chrome: F8 opens it and pauses the sim; typing (digits too) stays in the box and
-// doesn't switch rooms; Esc closes it without opening the menu; Enter opens a pre-filled GitHub issue URL
+// doesn't switch rooms, from the first key after F8 on the first open (the box's chunk is held back while those
+// keys are pressed); Esc closes it without opening the menu; Enter opens a pre-filled GitHub issue URL
 // (title, room, checkpoint, commit) and the frame is on the clipboard; a screenshot of the open box.
 // Usage (after npm run build): node scripts/report-check.mjs [--out dir]
 import { mkdirSync } from 'node:fs';
@@ -21,18 +22,42 @@ try {
   p.on('pageerror', (e) => fail('page error: ' + e.message));
   await p.setViewport({ width: 1280, height: 800 });
   await p.evaluateOnNewDocument(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
+  // the box's chunk waits for release(), so the first keys are pressed while it still loads
+  let release, held = false;
+  const gate = new Promise((ok) => { release = ok; });
+  await p.setRequestInterception(true);
+  p.on('request', (req) => {
+    if (/\/report-[^/]*\.js$/.test(new URL(req.url()).pathname)) { held = true; void gate.then(() => req.continue()); }
+    else void req.continue();
+  });
   await p.goto(`${ROOT}?timerloop=1&at=free#infirmary`);
   await p.waitForFunction(() => !!window.wizardSim?.menu, { timeout: 90000, polling: 100 });
   const st = () => p.evaluate(() => ({ tick: window.wizardSim.world.clock[0], menu: window.wizardSim.menu.open, hash: location.hash }));
+  const field = () => p.evaluate(() => document.querySelector('textarea')?.value ?? null);
   await sleep(1500);
 
   await p.keyboard.press('F8');
-  await sleep(300);
+  await p.keyboard.type('Maul clipz');
+  await p.keyboard.press('Backspace');
+  await p.keyboard.type('s the robe 8 times');
   const a = await st(); await sleep(500); const b = await st();
-  if (a.tick !== b.tick) fail(`the sim kept running under the box (${a.tick} -> ${b.tick})`);
-  await p.keyboard.type('Maul clips the robe 2 times');
+  if (!held) fail('the box\'s chunk was never asked for (is it still named report-*.js?), so first-open typing went untested');
+  if (await field() !== null) fail('the box was there before its chunk arrived');
+  if (a.tick !== b.tick) fail(`the sim kept running while the box loaded (${a.tick} -> ${b.tick})`);
+  if (b.hash !== '#infirmary') fail(`typing while the box loaded switched the room to ${b.hash}`);
+  release();
+  await p.waitForFunction(() => !!document.querySelector('textarea'), { timeout: 10000, polling: 20 });
+  await p.keyboard.type(' and 1 more');
   await sleep(200);
-  const c = await st();
+  const first = await field();
+  if (first !== 'Maul clips the robe 8 times and 1 more') fail(`typed right after F8 on the first open, the box holds ${JSON.stringify(first)}`);
+  // the field lost the focus (a click on the game): the next key goes back into it
+  await p.evaluate(() => document.activeElement?.blur());
+  await p.keyboard.type('!');
+  await sleep(100);
+  if (await field() !== `${first}!`) fail(`a key pressed with the field unfocused was lost: ${JSON.stringify(await field())}`);
+  const c = await st(); await sleep(300);
+  if (c.tick !== (await st()).tick) fail('the sim kept running under the open box');
   if (c.hash !== '#infirmary') fail(`typing switched the room to ${c.hash}`);
   await p.screenshot({ path: join(out, 'report-box.png') });
 
@@ -45,6 +70,7 @@ try {
 
   await p.keyboard.press('F8');
   await sleep(300);
+  if (await field() !== '') fail(`the box reopened holding ${JSON.stringify(await field())}`);
   await p.keyboard.type('Second note');
   await p.keyboard.down('Shift'); await p.keyboard.press('Enter'); await p.keyboard.up('Shift');
   await p.keyboard.type('More detail here');

@@ -1,14 +1,16 @@
 # Typecheck, comment check and the vitest suite on every PR, so a red PR shows before merge.
-# pages.yml runs the same `npm run check` after a push to main; this catches it one step earlier.
+# pages.yml calls this workflow after a push to main and deploys only if it passes.
 # A PR's run checks the PR merged into main, so two PRs that pass apart but fail together show here.
 name: Check
 
 on:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
+# The event name keeps a run called by pages.yml (push) apart from a PR's or a manual one.
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

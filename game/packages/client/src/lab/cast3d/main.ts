@@ -138,6 +138,7 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // goblins held well beyond a barrier at the wall scene's spot, so shots cross it in the open
   pass: { gob: [[-4, -10, ARCH.swarmer], [-5.6, -10.6, ARCH.swarmer], [-2.4, -10.6, ARCH.swarmer]], hold: true },
   ward: { gob: [[2, 2, ARCH.caster], [-10, 3, ARCH.caster], [1, -6, ARCH.swarmer]], hold: false },
+  armour: { gob: [[0, -2, ARCH.swarmer], [-10, -2, ARCH.caster], [3, 1, ARCH.caster]], hold: false },
   wall: { gob: [[-5.2, -5.5, ARCH.swarmer], [-2.8, -5.5, ARCH.swarmer], [-4, -6.6, ARCH.swarmer], [-4.5, -9.5, ARCH.brute], [-1, -9, ARCH.caster]], hold: false },
 };
 
@@ -276,6 +277,21 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   // stream at any rune count (round ice-2).
   if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   step(w, inputs(w, k, d, walkFrom));
+  // In the armour lab the archers throw rocks. Their usual Arcane bypasses wards,
+  // and a melee blow tests retaliation but never spends the stone's HP.
+  if (SCENE === 'armour') {
+    const m = w.missiles;
+    for (let j = 0; j < m.alive.length; j++) if (m.alive[j] && w.bodies.arch[m.owner[j]] === ARCH.caster && m.look[j] === EL.arcane) {
+      m.els[j * N_EL + EL.arcane - 1] = 0;
+      m.els[j * N_EL + EL.earth - 1] = 2;
+      m.look[j] = EL.earth;
+      m.scale[j] *= 0.8;
+      if (w.bodies.x[m.owner[j]] > AT[0]) m.wait[j] = 70;
+    }
+    // Keep the target in frame and alive for successive volleys.
+    w.bodies.kx[0] = w.bodies.ky[0] = 0;
+    w.bodies.hp[0] = w.bodies.maxHp[0];
+  }
   if (UNDYING || BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];
   if (ICED && k <= sweepFrom) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.frozen[i] = Math.max(w.bodies.frozen[i], 240);
   if (BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) { w.bodies.burn[i] = Math.max(w.bodies.burn[i], 60); w.bodies.burnPool[i] = Math.max(w.bodies.burnPool[i], 40); }

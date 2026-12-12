@@ -41,13 +41,24 @@ export class CompileWorker {
         if (msg.result) w.ok({ ...msg.result, ms: msg.ms } as never); else w.fail(new Error(msg.error ?? 'compile failed'));
       }
     });
+    this.stderr = '';
     p.stderr.on('data', (d) => { this.stderr = (this.stderr + d).slice(-4000); });
     p.on('exit', () => {
       if (this.proc === p) this.proc = null;
-      for (const w of this.waiting.values()) w.fail(new Error(`the compile worker stopped: ${this.stderr.trim() || 'no output'}`));
+      // the last line is the cause (a Python without shapely: "ModuleNotFoundError: No module named 'shapely'"); the traceback follows
+      const err = this.stderr.trim(), cause = err.split('\n').pop() || 'it printed nothing';
+      const why = `the compile worker (${this.python} tools/kit/worker.py) stopped: ${cause}${err.includes('\n') ? `\n${err}` : ''}`;
+      if (this.waiting.size) console.warn(`[map-editor] ${why.split('\n')[0]}`);
+      for (const w of this.waiting.values()) w.fail(new Error(why));
       this.waiting.clear(); this.buf = '';
     });
-    p.on('error', (e) => { for (const w of this.waiting.values()) w.fail(e); this.waiting.clear(); });
+    p.on('error', (e) => {
+      if (this.proc === p) this.proc = null;
+      const why = new Error(`can't start the compile worker with ${this.python} (set PYTHON to a Python with shapely, numpy and scipy): ${e.message}`);
+      console.warn(`[map-editor] ${why.message}`);
+      for (const w of this.waiting.values()) w.fail(why);
+      this.waiting.clear();
+    });
     this.proc = p;
   }
 

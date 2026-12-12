@@ -13,8 +13,7 @@
 import { mkdirSync, rmSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 import { takeOpt } from './lab-page.mjs';
 
 const args = process.argv.slice(2);
@@ -40,7 +39,7 @@ const VIRTUAL = () => {
 
 const ffmpeg = process.env.FFMPEG ?? 'C:/Users/mvikj/AppData/Roaming/ffmpeg/bin/ffmpeg.exe';
 const glArgs = GL === 'soft' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: 900000, args: glArgs });
+const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: glArgs });
 let n = 0;
 try {
   const page = await browser.newPage();

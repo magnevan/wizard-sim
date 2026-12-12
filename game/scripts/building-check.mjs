@@ -5,8 +5,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
@@ -27,7 +26,7 @@ const FIXTURE = { schema: 1, name: 'zz-check', cell: 1.2, notes: '', volumes: [
 const made = await post('building-new', { name: 'zz-check' });
 if (made.ok) await post('building', { name: 'zz-check', doc: FIXTURE });
 if (!made.ok) { console.error(`could not make the scratch building: ${await made.text()}`); process.exit(1); }
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -241,8 +240,16 @@ try {
     ok((await cardsOf())[0] === false, 'its arrow opens it');
     await B('b.fold(true)'); await settle();
     ok((await cardsOf())[0] === false && (await cardsOf()).slice(1).every((s) => s), 'and it stays open across a redraw, the others shut');
-    // "open all" lives in a multi-card section, and with tabs on every such section is solo (its title hidden), so it cannot be clicked here
-    console.log('skip open all: with tabs on, every section holding cards is solo and hides its title (#116)');
+    // a section alone on its tab hides its title and cannot be folded, but its open all / fold all still shows
+    const ALL = '#inspect .sec.solo:not(.offtab) h4 .all';
+    if ((await cardsOf()).length > 1) {
+      ok(await page.$eval(ALL, (a) => !!a.offsetParent && a.textContent === 'open all').catch(() => false), 'a section alone on its tab still offers open all');
+      ok(await page.$eval('#inspect .sec.solo:not(.offtab) > h4', (h) => !h.onclick), 'and its hidden title does not fold it');
+      await page.click(ALL); await settle();
+      ok((await cardsOf()).every((s) => !s) && (await page.$eval(ALL, (a) => a.textContent)) === 'fold all', 'open all opens every card, and turns to fold all');
+      await page.click(ALL); await settle();
+      ok((await cardsOf()).every((s) => s), 'fold all shuts them again');
+    } else console.log('skip open all: the showing tab has one card');
     // a solo section hides its title and cannot be folded; the Shape tab's sections (Walls, columns, stairs) are never solo
     await page.click('#inspect .tabs [data-tab="shape"]'); await settle();
     const SEC = '#inspect .sec:not(.offtab)';

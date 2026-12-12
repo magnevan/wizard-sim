@@ -5,8 +5,7 @@
 // build, and renders with the software renderer, so it works headless.
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';
 
 const args = process.argv.slice(2);
@@ -14,9 +13,9 @@ const query = takeOpt(args, 'query', ''), pageName = takeOpt(args, 'page', 'kit3
 const out = resolve(args.shift() ?? 'shots/lab');
 const spots = args.length ? args.map((s) => s.split(',').map(Number)) : [null];
 mkdirSync(out, { recursive: true });
-const lab = await startLab(pageName, Number(process.env.DEV_PORT) || 5291);
+const lab = await startLab(pageName, 5291);
 try {
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 1920, height: 1080 });
   for (const [n, s] of spots.entries()) {

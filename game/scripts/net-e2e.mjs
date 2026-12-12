@@ -10,8 +10,7 @@
 // --gpu runs Chrome on the real GPU: two 3D pages on software GL (without it) can't hold 60 ticks a second, so the
 // check needs a machine with a graphics card. (--3d is still accepted, and does nothing: the 3D game is the only one.)
 // Exit code 0 on success; prints what each page saw.
-import puppeteer from 'puppeteer-core';
-import { ROOT, findChrome, startPreview } from './serve.mjs';
+import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
 const webrtc = process.argv.includes('--webrtc');
 /** --gpu: Chrome on the real GPU (D3D11), not SwiftShader: two 3D pages on software GL can't hold 60 ticks a second. */
@@ -26,8 +25,7 @@ const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 const urlArg = process.argv.indexOf('--url');
 const base = urlArg > 0 ? process.argv[urlArg + 1] : ROOT;
 const stop = urlArg > 0 ? () => {} : await startPreview();
-const browser = await puppeteer.launch({
-  executablePath: findChrome(),
+const browser = await launchChrome({
   headless: true,
   protocolTimeout: 180_000,
   args: [

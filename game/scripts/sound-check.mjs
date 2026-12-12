@@ -7,8 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import puppeteer from 'puppeteer-core';
-import { ROOT, findChrome, startPreview } from './serve.mjs';
+import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outArg = process.argv.indexOf('--out');
@@ -18,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 const db = (v) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) : '-inf');
 
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   // ---- the gallery ----
   const g = await browser.newPage();
@@ -99,17 +98,18 @@ try {
     await p.goto(`${ROOT}?timerloop=1&ally=1#practice`);
     await p.waitForFunction(() => !!window.wizardSim?.audio, { timeout: 90000 });
     // the engine is made early (GameAudio's `early`), so it already exists; wait for the bank so no clip is asked for mid-load
-    await p.waitForFunction(() => window.wizardSim.audio.loaded > 0, { timeout: 120000 });
+    const bank = await p.waitForFunction(() => window.wizardSim.audio.loaded !== null, { timeout: 120000 }).then(() => p.evaluate(() => window.wizardSim.audio.loaded), () => null);
+    if (!bank) fail(bank === 0 ? `no clip loaded from ${ROOT}audio/ (is packages/client/public/audio there? npm run audio:bank makes it)` : 'the sound bank was still loading after 120 s');
     await p.keyboard.press('KeyQ');
-    await p.waitForFunction(() => window.wizardSim.audio.loaded > 0 && window.wizardSim.audio.ready, { timeout: 60000 });
+    await p.waitForFunction(() => window.wizardSim.audio.ready, { timeout: 60000 });
     await p.evaluate(() => { const g2 = window.wizardSim; g2.tools.godMode = true; g2.tools.infiniteRunes = true; g2.startWave(5); }); // the lull is quiet: start a real fight
     await sleep(9000);
-    const a1 = await p.evaluate(() => { const a = window.wizardSim.audio, e = a.engine; return { state: e.ctx.state, loaded: a.loaded, voices: e.stats.voices, missing: e.stats.missing, stolen: e.stats.stolen, active: e.active, loops: e.looping, dropped: a.director.limiter.dropped, tick: window.wizardSim.world.clock[0] }; });
+    const a1 = await p.evaluate(() => { const a = window.wizardSim.audio, e = a.engine; return { state: e.ctx.state, loaded: a.loaded, voices: e.stats.voices, missing: e.stats.missing, missingIds: e.missingIds, stolen: e.stats.stolen, active: e.active, loops: e.looping, dropped: a.director.limiter.dropped, tick: window.wizardSim.world.clock[0] }; });
     console.log('game audio', a1);
     if (a1.state !== 'running') fail('the audio context is not running');
     if (a1.loaded < 60) fail(`only ${a1.loaded} clips loaded`);
     if (a1.voices < 5) fail(`only ${a1.voices} voices played in a bot fight`);
-    if (a1.missing > 0) fail(`${a1.missing} clips were asked for and missing`);
+    if (a1.missing > 0) fail(`missing clips were asked for ${a1.missing} times: ${a1.missingIds.join(', ')}`);
     if (a1.active > 28) fail(`${a1.active} voices at once`);
     await p.close();
 
@@ -124,7 +124,7 @@ try {
     f.on('pageerror', (e) => fail('first-input page error: ' + e.message));
     await f.setViewport({ width: 1280, height: 800 });
     await f.goto(`${ROOT}?timerloop=1`);
-    await f.waitForFunction(() => window.wizardSim?.audio?.loaded > 60, { timeout: 90000, polling: 100 });
+    await f.waitForFunction(() => window.wizardSim?.audio?.loaded != null, { timeout: 90000, polling: 100 });
     await sleep(1500); // the code-made clips finish rendering
     const pre = await f.evaluate(() => {
       window.__gap = 0; let last = performance.now();

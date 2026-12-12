@@ -15,12 +15,11 @@
 // --nosync lets frames queue on the GPU as in play (each frame's time is then the CPU's only). --query adds URL options
 // (Tune › URL options: scale, msaa, shadows, foliage, ...). It builds its own unminified client with source maps into
 // shots/profile/build (--nobuild reuses it) and serves it on PREVIEW_PORT (default 4199).
-import { execSync, spawn, spawnSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer from 'puppeteer-core';
-import { findChrome, CLIENT } from './serve.mjs';
+import { launchChrome, portTaken, spawnVite, CLIENT } from './serve.mjs';
 import { reportHtml } from './profile-report.mjs';
 
 const GAME = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -69,16 +68,14 @@ if (!nobuild || !existsSync(join(BUILD, 'index.html'))) {
 }
 
 const PORT = Number(process.env.PREVIEW_PORT) || 4199, ROOT = `http://localhost:${PORT}/`;
-try { await fetch(ROOT); console.log(`port ${PORT} is in use: set PREVIEW_PORT`); process.exit(1); } catch { /* free */ }
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--outDir', BUILD], { cwd: CLIENT, shell: true, stdio: 'ignore' });
-const stopServer = () => { if (server.exitCode === null) { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); else server.kill(); } };
-process.on('exit', stopServer);
+if (await portTaken(ROOT)) { console.log(`port ${PORT} is in use: set PREVIEW_PORT`); process.exit(1); }
+const { stop: stopServer } = spawnVite(['preview', '--port', String(PORT), '--strictPort', '--outDir', BUILD]);
 
 try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(ROOT)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 300)); }
   const gl = soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
-  const browser = await puppeteer.launch({
-    executablePath: findChrome(), headless: true, protocolTimeout: 1800000,
+  const browser = await launchChrome({
+    headless: true, protocolTimeout: 1800000,
     args: [...gl, '--disable-gpu-vsync', '--disable-frame-rate-limit', '--enable-webgl-draft-extensions', '--enable-privileged-webgl-extensions', '--enable-precise-memory-info', `--window-size=${size[0]},${size[1]}`],
   });
   const { summaryText } = await loadStats();

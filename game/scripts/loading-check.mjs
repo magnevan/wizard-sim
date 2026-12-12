@@ -4,8 +4,7 @@
 // Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu]
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { ROOT, findChrome, startPreview } from './serve.mjs';
+import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
 const outArg = process.argv.indexOf('--out');
 const out = resolve(outArg > 0 ? process.argv[outArg + 1] : 'shots');
@@ -16,7 +15,7 @@ const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 
 const stop = await startPreview();
 const args = gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] :['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args });
+const browser = await launchChrome({ headless: true, args });
 try {
   const p = await browser.newPage();
   p.on('pageerror', (e) => fail('page error: ' + e.message));

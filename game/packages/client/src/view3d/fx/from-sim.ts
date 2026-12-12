@@ -8,13 +8,13 @@
  * - `SurfGrid`: the sim's floor grid (w.surf) as textures: the whole grid for decals, and a list of the burning cells
  *   for the flames standing on them.
  * - The classifiers: which effect draws a cast, a burst, a zone or a missile (`isFireNova`, `isLifeSeed`, `rockKey`, ...),
- *   and what a mix carries (`selfDraws`, `burstLead`, `stoneExtra`, `placeExtra`, `carriedOf`, `streamExtraOf`).
+ *   and what a mix carries (`selfDraws`, `burstLead`, `stoneExtra`, `placeExtra`, `carriedOf`, `streamExtraOf`, `specExtraOf`).
  *   why: code/2026-12-05-fx-sim-reads
  * - The shared walks: `inFlight` (a missile slot drawn this step), `liveZone` (a zone slot of a type with life left),
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_MISSILES, MAX_SEATS, N_EL, PF, PHASE, SURF, ZONE, alive, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { inDropXY, sprayDrop } from '../../spray-drop';
 
@@ -327,18 +327,25 @@ export function specKey(spec: SpellSpec): number {
   return spec.look && spec.look !== EL.earth ? spec.look : 0;
 }
 
-/** The extras in the order the rules rank their shape (rules-c.js SHAPE_ORDER, Ice outranking Cold and Water). */
-export const STREAM_EXTRAS = [EL.arcane, EL.lightning, EL.cold, EL.water] as const;
+/**
+ * The extra element behind each shape change an Ice-led spell can carry (compile.ts MOD, by MOD_ID). The view reads the
+ * mod the sim compiled and never ranks the runes itself: the rules pick the extra with the most runes, and a ring or
+ * burst carries no Chain or Burst.
+ */
+const MOD_EXTRA: Record<number, number> = { [MOD_ID.push]: EL.water, [MOD_ID.shatter]: EL.cold, [MOD_ID.chain]: EL.lightning, [MOD_ID.burst]: EL.arcane };
 
 /** The extra element a Shard stream shard carries (an EL id), with its runes, or [0, 0] for plain Ice or a healing shard. */
 export function streamExtraOf(w: World, j: number): [number, number] {
   const m = w.missiles;
   if (m.type[j] !== 2 || m.flags[j] & (PF.heal | PF.coated)) return [0, 0];
-  for (const el of STREAM_EXTRAS) {
-    const n = m.els[j * N_EL + el - 1];
-    if (n > 0) return [el, n];
-  }
-  return [0, 0];
+  const el = MOD_EXTRA[m.mod[j]] ?? 0, n = el ? m.els[j * N_EL + el - 1] : 0;
+  return n > 0 ? [el, n] : [0, 0];
+}
+
+/** The same for a compiled spell (an Ice ring or burst): the extra whose shape change it carries, with its runes, or [0, 0]. */
+export function specExtraOf(spec: SpellSpec): [number, number] {
+  const el = spec.mod && !spec.heal ? MOD_EXTRA[MOD_ID[spec.mod]] ?? 0 : 0, n = el ? spec.counts[el - 1] : 0;
+  return n > 0 ? [el, n] : [0, 0];
 }
 
 /** A heal of Life alone (no other element lending its shape or payload). */

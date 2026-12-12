@@ -65,7 +65,7 @@ Places are built from made pieces on a square grid ([flexible building](../../do
 - **Markers:** `{"kind": "marker", "id": "gate-yard", "at": [x, y], "tag"?: "landmark", "name"?: "..."}`: a named spot for the game (`at` in corners), drawn as nothing. `start-0` to `start-3` are the seats' starts; `dummy-0`, `dummy-1` ... the room's practice dummies; `gate-*` lead out of the room. `room.py` reads them; `compile.py` ignores them.
 - **Vignettes:** a prop from `kit.json` (`vignette.lamp`, `vignette.bench-planter`) at `at`, facing `front` (N, E, S or W); a `dress.*` piece placed by hand may name its `parts` (a banner's `{"emblem": "fire"}`) and a `turn`.
 - **Dressing styles** (`kit.json` `styles`, applied by a `dress` object): rules put pieces on pier caps (`on`), at flights' heads and feet, along roads (`along: road`, lamps), on walls (`drape`, `grow`: vines) and behind parapets over a drop (`along: view`: benches facing out, `edges`, `min_drop`, `spacing`, `inset`).
-- The file is written one terrace, corner row or object per line (`scene.py` and the editor's server write the same layout), so git diffs stay readable.
+- The file is written one terrace, corner row or object per line (`scene.py` `dump()`, the editor's server and `trace_plan.py` write the same layout), so git diffs stay readable. A file in any other layout would be rewritten whole by the editor's first save, and its room's `sceneHash` with it, so a test holds every scene file to the layout (`game/packages/client/test/map-editor-ops.test.ts`): write a scene made by hand or by a script through `dump()`.
 
 ## Findings
 

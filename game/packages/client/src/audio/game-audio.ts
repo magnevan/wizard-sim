@@ -3,9 +3,9 @@
  * suspended context be made and clips decoded into it. So the expensive start-up happens early, in
  * idle time after boot, and the first input only resumes. That matters: making an AudioContext
  * blocks the main thread for hundreds of ms (it opens the device), and a first click in an online
- * match that froze the page for over a second came close to the 2.5 s drop-out. Headless runs prepare
- * on input instead, so they don't pay for sound they never play. With no Web Audio at all, everything
- * here does nothing.
+ * match that froze the page for over a second came close to the 2.5 s drop-out. Shots and benchmarks
+ * make no GameAudio at all (main3d.ts), so they don't pay for sound they never play. With no Web Audio
+ * at all, everything here does nothing.
  *
  * Volumes persist in localStorage (and a URL param, as the other settings do), behind try / catch.
  */
@@ -58,8 +58,8 @@ export function volumeSettings(audio: GameAudio | null, setParam: (k: `vol-${key
 export class GameAudio implements SoundSink {
   readonly director: SoundDirector;
   engine: AudioEngine | null = null;
-  /** How many of the bank's clips loaded, once it has. */
-  loaded = 0;
+  /** How many of the bank's clips loaded; null until the bank has finished loading (0 if every clip failed). */
+  loaded: number | null = null;
   private ctx: AudioContext | null = null;
 
   /** `early`: get ready in idle time after boot, not on the first input. */

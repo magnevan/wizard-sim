@@ -6,8 +6,7 @@
 // Software GL (SwiftShader) by default; --gpu asks Chrome for the real GPU (D3D11).
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';
 
 const args = process.argv.slice(2);
@@ -29,12 +28,12 @@ const SHOTS = [
 
 const ext = process.env.DEV_URL;
 const lab = ext ? { url: (qs) => `${ext}/${qs}`, stop: () => {} } : await (async () => {
-  const l = await startLab('cast3d', Number(process.env.DEV_PORT) || 5294);
+  const l = await startLab('cast3d', 5294, 'DEV_URL');
   return { url: (qs) => l.url('').replace(/cast3d\.html.*$/, '') + qs, stop: l.stop };
 })();
 try {
   const gl = gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: 900000, args: gl });
+  const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: gl });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
   for (const s of SHOTS) {

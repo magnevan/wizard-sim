@@ -92,7 +92,9 @@
   body.building.side-shut #lists { pointer-events: auto; } body.building.side-shut #side-fold { right: 8px; top: 56px; padding: 5px 10px; font-size: 13px; }
   body.viewer #side-fold, body.viewer #htip { display: none !important; }
   body.building #side h3:first-child { padding-right: 34px; }
-  #inspect .sec.solo { border-top: none; margin-top: 4px; } #inspect .sec.solo > h4 { display: none; }
+  #inspect .sec.solo { border-top: none; margin-top: 4px; } #inspect .sec.solo > h4:not(:has(.all)) { display: none; }
+  /* a solo section's title is hidden but for its open all / fold all, which still acts on its cards */
+  #inspect .sec.solo > h4 > :not(.all) { display: none; } #inspect .sec.solo > h4 { justify-content: flex-end; cursor: default; margin-bottom: 2px; }
   /* building mode: the volumes list stands on the left under the tools, so the panel keeps its whole height */
   body.building #lists { position: fixed; left: 8px; top: 232px; max-height: calc(100vh - 240px); min-height: 34px; width: 196px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px #0005; z-index: 3; }
   body.building:has(#bconcept.side) #lists { max-height: max(120px, calc(100vh - 232px - 22.7vw - 60px)); } body.building:has(#bconcept.side.match) #lists { max-height: max(120px, calc(100vh - 232px - 26.7vw - 60px)); }

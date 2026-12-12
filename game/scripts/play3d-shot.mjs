@@ -63,7 +63,7 @@ const SHOTS = [
 ].filter((s) => !only || only.split(',').includes(s.name));
 
 const ext = process.env.DEV_URL;
-const lab = ext ? { url: (qs) => `${ext}/index.html?${qs}`, stop: () => {} } : await startLab('index', Number(process.env.DEV_PORT) || 5293);
+const lab = ext ? { url: (qs) => `${ext}/index.html?${qs}`, stop: () => {} } : await startLab('index', 5293, 'DEV_URL');
 const perf = {};
 try {
   const gl = gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];

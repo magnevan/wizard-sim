@@ -19,7 +19,7 @@ import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchChrome, spawnVite, CLIENT } from './serve.mjs';
+import { launchChrome, portTaken, spawnVite, CLIENT } from './serve.mjs';
 import { reportHtml } from './profile-report.mjs';
 
 const GAME = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -68,7 +68,7 @@ if (!nobuild || !existsSync(join(BUILD, 'index.html'))) {
 }
 
 const PORT = Number(process.env.PREVIEW_PORT) || 4199, ROOT = `http://localhost:${PORT}/`;
-try { await fetch(ROOT); console.log(`port ${PORT} is in use: set PREVIEW_PORT`); process.exit(1); } catch { /* free */ }
+if (await portTaken(ROOT)) { console.log(`port ${PORT} is in use: set PREVIEW_PORT`); process.exit(1); }
 const { stop: stopServer } = spawnVite(['preview', '--port', String(PORT), '--strictPort', '--outDir', BUILD]);
 process.on('exit', stopServer);
 

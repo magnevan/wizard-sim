@@ -28,7 +28,7 @@ const SHOTS = [
 
 const ext = process.env.DEV_URL;
 const lab = ext ? { url: (qs) => `${ext}/${qs}`, stop: () => {} } : await (async () => {
-  const l = await startLab('cast3d', Number(process.env.DEV_PORT) || 5294);
+  const l = await startLab('cast3d', 5294, 'DEV_URL');
   return { url: (qs) => l.url('').replace(/cast3d\.html.*$/, '') + qs, stop: l.stop };
 })();
 try {

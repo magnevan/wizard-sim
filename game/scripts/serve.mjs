@@ -62,8 +62,8 @@ const viteBin = join(dirname(createRequire(join(CLIENT, 'package.json')).resolve
  * kill() ends only that and leaves the server holding its port on Linux and macOS. Returns the child and a stop() that
  * ends only it.
  */
-export function spawnVite(args) {
-  const child = spawn(process.execPath, [viteBin, ...args], { cwd: CLIENT, stdio: 'ignore' });
+export function spawnVite(args, stdio = 'ignore') {
+  const child = spawn(process.execPath, [viteBin, ...args], { cwd: CLIENT, stdio });
   const stop = () => {
     if (child.exitCode !== null || child.signalCode !== null) return;
     if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
@@ -72,18 +72,22 @@ export function spawnVite(args) {
   return { child, stop };
 }
 
+/** Whether something holds the port at url: it answers, or takes the connection and says nothing for 3 s. */
+export const portTaken = (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then(() => true, (e) => e.name === 'TimeoutError');
+
 /** Starts vite preview on PORT and resolves once it answers. Returns a stop() that ends only that process. */
 export async function startPreview() {
   if (!existsSync(join(CLIENT, 'dist/index.html'))) throw new Error('No build: run npm run build first');
-  const ours = async () => { try { const r = await fetch(ROOT); return r.ok && (await r.text()).includes('<title>Wizard Sim</title>'); } catch { return false; } };
-  try { await fetch(ROOT); throw new Error(`Port ${PORT} is already in use by another server; stop it or change PORT in scripts/serve.mjs`); } catch (e) { if (String(e.message).startsWith('Port')) throw e; }
-  const { stop } = spawnVite(['preview', '--port', String(PORT), '--strictPort']);
-  for (let i = 0; i < 100; i++) {
-    if (await ours()) return stop;
+  const ours = async () => { try { const r = await fetch(ROOT, { signal: AbortSignal.timeout(5000) }); return r.ok && (await r.text()).includes('<title>Wizard Sim</title>'); } catch { return false; } };
+  if (await portTaken(ROOT)) throw new Error(`Port ${PORT} is already in use by another server; stop it or set PREVIEW_PORT to a free port`);
+  const { child, stop } = spawnVite(['preview', '--port', String(PORT), '--strictPort']);
+  // (vite exits at once if another server took the port after the check: then what answers isn't ours)
+  for (let i = 0; i < 100 && child.exitCode === null; i++) {
+    if (await ours() && child.exitCode === null) return stop;
     await new Promise((r) => setTimeout(r, 150));
   }
   stop();
-  throw new Error('vite preview did not start on ' + ROOT);
+  throw new Error(child.exitCode !== null ? `vite preview exited (code ${child.exitCode}); is port ${PORT} taken? Set PREVIEW_PORT to a free port` : `vite preview did not start on ${ROOT}`);
 }
 
 /** Runs headless Chrome with its own throwaway profile. WebGL goes through SwiftShader, so no GPU is needed. */

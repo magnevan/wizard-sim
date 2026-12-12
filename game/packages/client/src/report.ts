@@ -52,17 +52,21 @@ export class ReportBox {
    * lazy-panels.ts ReportSlot's, registered at boot before the menu's.
    */
   key(e: KeyboardEvent): void {
+    // the press's character goes to whatever has the focus once this returns: make that the field
+    if (document.activeElement !== this.field) this.field.focus();
     if (e.key === 'Escape') { e.preventDefault(); this.hide(); }
     else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.file(); }
   }
 
   toggle(): void { if (this.open) this.hide(); else this.show(); }
 
-  show(): void {
+  /** Opens the box holding `text` (what was typed while it loaded), the caret after it. */
+  show(text = ''): void {
     if (this.open) return;
     this.open = true;
     this.root.style.display = 'block';
-    this.field.value = '';
+    this.field.value = text;
+    this.field.setSelectionRange(text.length, text.length);
     this.status.textContent = 'Enter: open the issue on GitHub · Esc: cancel';
     this.host.onToggle(true);
     this.copyShot();

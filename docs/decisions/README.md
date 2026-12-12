@@ -68,6 +68,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
 - 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
 - 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)
 - 2026-11-30 · [Rooms without portals open waves on the old Arena's ring](code/2026-11-30-default-wave-portals.md)
@@ -116,8 +117,14 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
 - 2026-11-30 · [Steam's casts are drawn from the Scalding spray's parts, with the cloud as the fog turned over](code/2026-11-30-steam-casts.md)
 
+### Client and UI
+
+- 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
+
 ### Content pipeline
 
+- 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)
+- 2026-12-12 · [Every scene file is kept in the editor's one layout, by a test; the two that weren't were rewritten once](code/2026-12-12-scene-files-one-layout.md)
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)
 - 2026-12-10 · [A map editor save re-exports the sim's room, in the compile worker, writing only what changed](code/2026-12-10-editor-save-exports-room.md)
 - 2026-12-07 · [Meshy goes through the hosted MCP server](code/2026-12-07-meshy-hosted-mcp.md)
@@ -125,6 +132,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
+- 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)
 - 2026-12-06 · [Agent guidance lives in the folder it governs](code/2026-12-06-claude-md-by-folder.md)
 - 2026-12-03 · [A frame profiler built on marks in the code, and benchmarks made from recordings and scripts](code/2026-12-03-frame-profiler.md)
 - 2026-11-30 · [The browser golden check runs on the 3D page, without the view](code/2026-11-30-golden-selftest-on-3d-page.md)

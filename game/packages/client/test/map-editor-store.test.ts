@@ -136,4 +136,29 @@ describe("map editor store: a save keeps the sim's room in step", () => {
     }
     expect(bad).toEqual([]);
   });
+
+  it('the first save of an edited scene file rewrites only the edited lines, for every scene', async () => {
+    const scenes = new URL('../../../../tools/kit/scenes/', import.meta.url);
+    const names = readdirSync(scenes).filter((f) => f.endsWith('.scene.json') && !f.startsWith('zz-')).map((f) => f.replace('.scene.json', ''));
+    expect(names).toContain('buildings');
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    const bad: string[] = [];
+    for (const n of names) {
+      const file = join(dir, `${n}.scene.json`);
+      writeFileSync(file, readFileSync(new URL(`${n}.scene.json`, scenes), 'utf8').replace(/\r\n/g, '\n'));
+      const before = readFileSync(file, 'utf8').split('\n');
+      const s = new SceneStore(n, dir, worker, () => undefined);
+      await s.load();
+      await s.apply({ ops: [{ op: 'add', kind: 'marker', id: 'zz-layout-test', at: [1, 1] }], author: 'user' });
+      expect((await s.save()).saved).toBe(true);
+      // the new object's line, and the comma now after the object before it
+      const after = readFileSync(file, 'utf8').split('\n'), gone = before.filter((l) => !after.includes(l)), came = after.filter((l) => !before.includes(l));
+      if (after.length !== before.length + 1 || gone.length > 1 || came.length > 2) bad.push(`${n}: ${before.length} lines became ${after.length}, ${gone.length} gone, ${came.length} new`);
+      // and the edit undone and saved gives the file back byte for byte
+      await s.undo();
+      expect((await s.save()).saved).toBe(true);
+      if (readFileSync(file, 'utf8') !== before.join('\n')) bad.push(`${n}: undone and saved, the file is not as it was`);
+    }
+    expect(bad).toEqual([]);
+  });
 });

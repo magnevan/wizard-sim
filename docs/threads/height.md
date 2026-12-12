@@ -1,6 +1,6 @@
 # Height, outlines and building order in the engine
 
-Status: active · Last touched: 2026-11-23
+Status: active · Last touched: 2026-12-12
 Record: [the engine plan](../explorations/2026-11-22-height-and-outlines.md) · [making a place](../campaign/making-a-place.md) (why it's needed) · [place plans](../../tools/place-plans/README.md) (the specs it builds from) · the courtyard's plans on the [Opening Segment](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) page
 
 ## Where it stands
@@ -37,8 +37,8 @@ Docs: `game/content/README.md` (Height), `docs/current-state.md`, and the room l
 - [x] From the courtyard's sense round: diagonal edges drawn straight, dark roofs, five more sense checks (04271ce).
 - [x] The handoffs from 2026-11-22: no court vista, the battery's rules, the infirmary's grey-box room, court rev 14 (feabfbb, then the levels on main, a7a87e7).
 - [x] Phase 7: the sense lint in `content:check` (`content/src/sense.mjs`, 4343fff). Further sense rules are overtaken by the pipeline's agreement check (step 1: the scene against what the sim walks on) and the kit's validators (`tools/kit/compile.py`), which refuse broken joins before a level exists.
-- [ ] Phase 2's one gap: a sim test of a wizard walking up a stair. `content:check` reachability across both of the test room's stairs already covers the nav side.
-- [ ] Seams between places (proposed): `content:check` verifies both sides of each seam match. See [the continuous world](../explorations/2026-11-09-continuous-world-todo.md#2026-11-22-the-segment-as-one-map).
+- [x] Phase 2's one gap: sim tests of a wizard walked with real inputs up both of the Terraces' stairs, at its cliff faces and off its edges (`game/packages/sim/test/terraces.test.ts`, cc67b7b). The sim keeps no height for a body, so they read the tier under its feet.
+- [ ] Seams between places (proposed): `content:check` verifies both sides of each seam match. Nothing to check yet (looked 2026-12-12): a gate is one marker with no width or height, its destination is in sim code (`gatesLeaveTo`), the party arrives at the next room's starts, and the levels sit apart in LDtk's world; the pipeline's checks (walk report, agreement check, kit validators) each look at one place. It waits on the seam contract in [the continuous world](../explorations/2026-11-09-continuous-world-todo.md#2026-11-22-the-segment-as-one-map).
 - [ ] Phase 3 (shots and height) and phase 5 (buildings sorted by footprint), for the sim. Phase 4 in full (painted cliff faces, effects and lighting at height) only if a pixel room needs it.
 
 Not in this thread: pathfinding over big rooms is [#17](https://github.com/magnevan/wizard-sim/issues/17), a follow-up.
@@ -55,3 +55,4 @@ Not in this thread: pathfinding over big rooms is [#17](https://github.com/magne
 - 2026-11-22 Phases 1 and 2 on `worktree-height-tiers` (2af5ff0): tiers, stairs and void in LDtk; cliffs as walls; the Terraces test room (`#terraces`, key 8)
 - 2026-11-22 Phases 6, 4 (minimal) and 7, the camera at height, the look-ahead; the plan-made levels on main (a7a87e7)
 - 2026-11-23 Plan to level through the pipeline compiler (`build.py`, steps 0 to 4); the sense lint overtaken by the agreement check
+- 2026-12-12 Phase 2's walking tests (cc67b7b); seams looked at, nothing to check yet

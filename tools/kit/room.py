@@ -39,7 +39,8 @@ surface, and every height edge's kind, top and the heights either side.
 
 **Determinism.** Every coordinate is snapped to 0.05 u, every list is in a fixed order (cells by row then column, runs
 merged in scan order, footprints sorted by place), curves are cut by compile.py's own fixed rule and then rasterised at
-cell centres, and the JSON is written by hand in a fixed key order.
+cell centres, and the JSON is written by hand in a fixed key order. The compile's last digits differ between machines, so
+the export must not read them: a cell centre within SEAM of a floor's edge is on the edge, and cos and sin are rounded.
 """
 import hashlib, json, math, os, sys, time
 
@@ -58,6 +59,7 @@ TAGS = os.path.join(ROOT, 'game', 'content', 'tags.json')
 CELL = 0.5               # u: the sim's CELL
 SNAP = 0.05              # u: every coordinate in the file is a multiple of this
 WALL_HALF = 0.25         # u: a rock wall's half-thickness (the sim's STRUCT.wallThickness)
+SEAM = 1e-6              # u: a cell centre this close to a floor's edge is on the edge
 FILL_STEP = 1.3          # u: rows across a deep footprint, so nothing can land in its hollow (content's footprintWalls)
 ROUND_SIDES = 12         # a round footprint's outline
 MIN_BLOCK_M = 0.3        # m: a piece lower than this is stepped over (a rope coil)
@@ -70,6 +72,12 @@ BLOCKING_CLASSES = ('setpiece', 'vignette', 'dress')
 # its footprint. The great hall's gatehouse carries the north road (cells 46 to 49 of the court, 6 u wide) through it
 # (kit.json: "whose archway carries the north road through it", pin p5). Belongs in kit.json once the editor reads it.
 PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)]}
+
+
+def cos_sin(a):
+    """cos a and sin a to 12 places: the last digit of libm's answer differs between machines, and a footprint's corner
+    may land half-way between two multiples of SNAP, where that digit picks the side."""
+    return round(math.cos(a), 12), round(math.sin(a), 12)
 
 
 def snap(v):
@@ -112,7 +120,7 @@ def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
     """A footprint (fw across its front, fd deep, centred on cx, cy, its front toward rot) -> wall segments in scene u, as
     content's footprintWalls does it: one segment if up to 0.6 deep, two side by side up to 1, else a closed outline
     (a 12-sided ring if round) with rows across the inside. gaps: ranges across its width left open (an archway)."""
-    fx, fy = math.cos(rot), math.sin(rot)            # the front
+    fx, fy = cos_sin(rot)                            # the front
     sx, sy = fy, -fx                                 # across: (sin r, -cos r), +x when the front is south
     world = lambda u, v: (cx + u * sx + v * fx, cy + u * sy + v * fy)
     parts = [(-fw / 2, fw / 2)]
@@ -132,7 +140,7 @@ def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
         else:
             hw, hh = w / 2 - WALL_HALF, h / 2 - WALL_HALF
             rnd = round_ and not gaps
-            if rnd: corners = [(uc + hw * math.cos((i + 0.5) / ROUND_SIDES * 2 * math.pi), hh * math.sin((i + 0.5) / ROUND_SIDES * 2 * math.pi)) for i in range(ROUND_SIDES)]
+            if rnd: corners = [(uc + hw * c, hh * s) for c, s in (cos_sin((i + 0.5) / ROUND_SIDES * 2 * math.pi) for i in range(ROUND_SIDES))]
             else: corners = [(uc - hw, -hh), (uc + hw, -hh), (uc + hw, hh), (uc - hw, hh)]
             segs = [[corners[i], corners[(i + 1) % len(corners)]] for i in range(len(corners))]
             rows = math.ceil((2 * h_short) / FILL_STEP)
@@ -218,11 +226,15 @@ def export(name, r=None):
     # ---- each cell's terrace: the compiled floors at the cell centres, lowest first so the highest wins ----
     xs = (np.arange(gw) + 0.5) * CELL; ys = (np.arange(gh) + 0.5) * CELL
     PX, PY = np.meshgrid(xs, ys)
+    # A centre within SEAM of a floor's edge is on the edge, and on the edge is outside; a crack in a floor thinner than
+    # 2 SEAM is closed first. compile.py's unions leave hairline cracks and last-digit noise along the edges they cut,
+    # which differ between machines, and many centres lie exactly on an edge.  why: code/2026-12-12-room-export-seams
     surf = np.full((gh, gw), -1, dtype=np.int32)
     for f in sorted(r['floors'], key=lambda f: (f['h'], f['t'])):
         geom = shapely.union_all([Polygon(p[0], p[1:]) for p in f['polys']])
+        geom = geom.buffer(SEAM, join_style='mitre').buffer(-2 * SEAM, join_style='mitre')
         surf[shapely.contains_xy(geom, PX, PY)] = by_glyph[f['t']]
-    # a centre exactly on a seam between two floors belongs to neither: give it a neighbour's (the first in N, W, E, S)
+    # a centre on a seam between two floors belongs to neither: give it a neighbour's (the first in N, W, E, S)
     gaps = np.argwhere(surf < 0)
     for cy, cx in gaps:
         for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):

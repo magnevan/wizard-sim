@@ -1,6 +1,4 @@
-/**
- * The Arcane coat on Shield's force field (coat-kit.ts): glyph rings set in the glass, a white-hot plasma edge on the crest.
- */
+/** Drifting orbital seals surrounded by a field of stars. */
 import type { CoatLook } from './coat-kit';
 
 export const COAT_ARCANE: CoatLook = {
@@ -8,28 +6,33 @@ export const COAT_ARCANE: CoatLook = {
   fn: 'coatArcane',
   glsl: /* glsl */ `
 vec4 coatArcane(float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
-  float film = 0.16 + 0.1 * k;
-  vec3 col = vec3(0.2, 0.01, 0.17) * film; float a = film;
-  // discrete glyph rings set in the glass, turning inside a slowly pulsing halo
-  float sp = 4.6, R = 1.04 * (0.8 + 0.2 * k);
-  vec2 p = vec2(mod(u + s * 7.0, sp) - sp * 0.5, y - 2.3);
-  float r = length(p), ang = atan(p.y, p.x), rot = uTime * 0.28;
-  float beat = 0.27 + 0.24 * sin(uTime * 2.0 + u * 0.4);
-  float ring = exp(-abs(r - R) / 0.022) + exp(-abs(r - R * 0.76) / 0.018) * 0.8;
-  float tick = step(0.55, fract((ang + rot) * 16.0 / 6.2832)) * step(R * 0.78, r) * step(r, R * 0.97);
-  float dia = exp(-abs(abs(p.x) + abs(p.y) - R * 0.46) / 0.02) * step(r, R * 0.7);
-  float gleam = pow(0.5 + 0.5 * cos(ang * 2.0 - rot * 6.0), 5.0);
-  float glyph = ring * (0.46 + gleam) + tick * 0.44 + dia * 0.85;
-  col += vec3(0.48, 0.02, 0.31) * exp(-abs(r - R) * 3.4) * beat;
-  float fade = smoothstep(0.0, 0.85, dEdge);
-  glyph *= fade;
-  float dark = fade * exp(-abs(r - R) / 0.08) * 0.5;
-  col = mix(col, vec3(0.16, 0.02, 0.2), dark); a = max(a, dark);
-  col += mix(vec3(0.95, 0.2, 0.85), vec3(1.0, 0.85, 1.0), 0.3) * glyph * (1.0 + beat); a += glyph * 0.7;
-  // a white-hot plasma edge along the crest, wisps rising off it
-  float plasma = exp(-abs(dC) / 0.05) * 1.2 + exp(-abs(dC) / 0.2) * 0.5;
-  float wisp = step(0.0, dC) * smoothstep(0.55, 0.85, 1.0 - abs(fbm(vec2(u * 3.0, dC * 3.0 - uTime * 2.0)) * 2.0 - 1.0)) * exp(-dC / 0.25);
-  col += vec3(1.0, 0.75, 1.0) * plasma * k + vec3(0.9, 0.2, 0.85) * wisp * k; a += (plasma * 0.5 + wisp * 0.5) * k;
+  // Vary the centre, scale and inclination independently for each seal.
+  float t = uTime, x = u + s * 4.0 - t * 0.26;
+  float cell = floor(x / 8.0);
+  vec2 h = h22(vec2(cell, s));
+  vec2 p = vec2(mod(x, 8.0) - 4.0 + (h.x - 0.5) * 1.4,
+                y - 2.25 + (h.y - 0.5) * 1.1 + 0.16 * sin(t + cell));
+  float scale = 0.78 + 0.57 * h.x;
+  p /= scale;
+  float r = length(p);
+  float angle = atan(p.y, p.x);
+  float turn = t * 0.53 + h.y * 6.28;
+  float arc = smoothstep(-0.56, 0.46, cos(angle - turn));
+  float seal = exp(-abs(r - 0.82) * 32.0) * arc;
+  float tilt = h.x * 4.0 + t * 0.16;
+  vec2 q = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt)) * p;
+  vec2 orbit = vec2(1.48, 0.28 + 0.38 * h.y);
+  float ring = exp(-abs(length(q / orbit) - 1.0) * 32.0);
+  float star = length(q - orbit * vec2(cos(turn), sin(turn)));
+  float spark = exp(-star * 9.0) + exp(-r * 6.0);
+  float fade = smoothstep(0.0, 0.87, dEdge);
+  vec2 sky = vec2(u + s - t * 0.12, y) * 1.85;
+  vec2 pt = fract(sky) - 0.2 - h22(floor(sky)) * 0.6;
+  float dust = exp(-length(pt) * 17.0) * (0.5 + 0.5 * sin(t * 2.0 + h21(floor(sky)) * 31.0));
+  float a = 0.32 + 0.36 * exp(-r * r);
+  vec3 col = vec3(0.13, 0.008, 0.21) * a;
+  col += vec3(0.64, 0.04, 0.38) * exp(-abs(r - 0.79) * 3.0) * arc;
+  col += vec3(1.0, 0.49, 0.92) * k * fade * (seal + ring * 0.78 + spark * 3.4 + dust * 1.6);
   return vec4(col, a);
 }
 `,

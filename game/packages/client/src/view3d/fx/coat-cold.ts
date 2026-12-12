@@ -1,8 +1,8 @@
 /**
  * The Cold coat on Shield's force field (coat-kit.ts): frost forming on the glass and cold air falling off it.
  *
- *   - on the glass: rime racing in from the foot and the edges as the pane erupts (by default fine feathered rime along
- *     the gold edges and the foot on glass the cold darkens a little), frost creeping out from where an enemy hits it,
+ *   - on the glass: rime racing in from the foot and the edges as the pane erupts (by default feathered crystals over
+ *     a diffuse film across the pane), frost creeping out from where an enemy hits it,
  *     punched clear where an ally's shot goes through and freezing back over, thinning as the caster's hold drains;
  *   - off it: mist pouring down the far face and rolling out over the floor, powder snow, bursts of powder on a hit, a
  *     plume dragged through with an ally's shot, a cloud of powder when it breaks;
@@ -11,9 +11,9 @@
  *
  * `3d.coat.cold.mode` picks the candidate (round coat-cold): 0 window frost (the glass and floor frost lead), 1 cold
  * fall (a heavy mist pours off it and pools), 2 snow (a powder flurry, a drift banked along the seam), 3 hoar crust (the
- * glass darkened to steel, a lacy lit crust of rime, hoar spikes on the crest, a dark damp stain on the floor), 4 rimed
- * glass (the default: 3's darkened glass, spikes, stain and mist, with only fine rime along the edges; a crust body
- * reads as an ice wall). why: docs/reference/spell-critiques/2026-12-06-coat-cold.md
+ * glass darkened to steel, a lacy lit crust of rime, hoar spikes on the crest, a dark damp stain on the floor), 4 frosted
+ * glass (the default, with mist, a diffuse frost film and feathered crystals).
+ * See docs/reference/spell-critiques/2026-12-06-coat-cold.md
  * The glass layer reads the pane's own hit, scar and hold varyings (force-field.ts PANE_FRAG), which are in scope.
  */
 import * as THREE from 'three';
@@ -26,7 +26,7 @@ import { ParticleBatch } from './particles';
 import { defKnob, setKnob } from '../../art/fx-knobs';
 import { urlKnobs } from './knobs3d';
 
-const MODE = defKnob('3d.coat.cold.mode', 4, { min: 0, max: 4, step: 1, help: 'Cold coat: 0 window frost, 1 cold fall, 2 snow, 3 hoar crust, 4 rimed glass' });
+const MODE = defKnob('3d.coat.cold.mode', 4, { min: 0, max: 4, step: 1, help: 'Cold coat: 0 window frost, 1 cold fall, 2 snow, 3 hoar crust, 4 frosted glass' });
 { const u = urlKnobs(); if (MODE.id in u) setKnob(MODE.id, u[MODE.id]); }
 
 /** Segments and events the off-glass layers draw at most. */
@@ -237,15 +237,12 @@ vec4 coatCold(float k, float u, float y, float dC, float dFoot, float dEdge, flo
     vec3 sc = mix(steel * 0.8, white * 1.2, smoothstep(0.0, th, dC + 0.05));
     col = mix(col, sc, spike); a = max(a, spike * 0.95);
   } else {
-    // rimed glass: the cold darkens the glass a little towards steel (what's behind stays readable), and fine feathered
-    // rime grows only along its pale blue edges and its foot, ragged, further with more runes; most of the pane stays clear.
-    // A blow sends frost creeping out from the point over the bare glass, with a short dark-steel pulse; the hoar spikes
-    // on the crest grow taller with runes
+    // Feathered ice grows inward over a diffuse layer of frozen glass.
     float gd = smoothstep(0.0, 0.3, 1.0 - vIntro), gc = smoothstep(0.25, 1.0, 1.0 - vIntro);
-    float dark = (0.19 + 0.12 * (1.0 - smoothstep(0.0, 2.5, dFoot)) + 0.06 * kk) * gd * mix(0.6, 1.0, hold);
-    float fF = dFoot, fE = dEdge, fC = max(0.0, -dC) * 2.4;   // little under the crest: the spikes carry it there
+    float dark = 0.24 * gd * mix(0.6, 1.0, hold);
+    float fF = dFoot, fE = dEdge, fC = max(0.0, -dC) * 1.15;
     float from = min(min(fF, fE), fC);
-    float R = (0.18 + 0.93 * kk) * gc * mix(0.3, 1.0, smoothstep(0.0, 0.75, hold)) * (0.35 + 1.3 * fbm(vec2(u * 0.5 + s * 3.0, y * 0.3)));
+    float R = (0.64 + 1.24 * kk) * gc * mix(0.3, 1.0, hold) * (0.42 + 1.25 * fbm(vec2(u * 0.5 + s * 3.0, y * 0.3)));
     float al = u, ac = fF;
     if (fE < ac) { al = y; ac = fE; }
     if (fC < ac) { al = u + 0.3; ac = fC; }
@@ -259,7 +256,13 @@ vec4 coatCold(float k, float u, float y, float dC, float dFoot, float dEdge, flo
     vec3 cyan = vec3(0.55, 0.76, 0.92);
     col = dk * dark; a = dark;
     col = mix(col, vec3(0.16, 0.3, 0.5), film * 0.7); a = max(a, film * 0.55);
-    // the glass answering a blow: it darkens hard where the frost spreads, then brightens as it catches the light
+    // Opaque grains scatter light, with clearer pockets away from the frame.
+    float grain = vnoise(p * 14.0 + s);
+    float frost = smoothstep(0.12, 0.78, fbm(p * 1.24 + s) + grain * 0.22 - from * 0.15);
+    float ice = (0.31 + 0.63 * frost) * gc * clr * (0.6 + 0.4 * kk);
+    vec3 scatter = mix(vec3(0.23, 0.43, 0.61), vec3(0.81, 0.94, 1.0), frost * 0.76 + grain * 0.24);
+    col = mix(col, scatter, ice);
+    a = mix(a, 1.0, ice);
     col = mix(col, steel * 0.18, dflash); a = max(a, dflash * 0.9);
     col += vec3(0.45, 0.7, 1.0) * glow * 1.5; a = max(a, glow * 0.45);
     // the frosted patch a blow leaves: a pale steel-cyan film the veins grow over
@@ -269,19 +272,6 @@ vec4 coatCold(float k, float u, float y, float dC, float dFoot, float dEdge, flo
     col = mix(col, mix(cyan, white * 1.1, tip * fern), fw); a = max(a, fw * 0.9);
     // the frost grown from a blow: crisp steel veins, white at their tips
     col = mix(col, mix(steel * 0.9, white * 1.25, sprW), spr); a = max(a, spr * 0.95);
-    // hoar spikes in clusters with gaps, irregular in height and spacing, leaning either way; they stand just above the
-    // gold crest line, so it shows between and under them
-    float cu = u * 5.0 + s * 3.0, id = floor(cu);
-    float on = step(0.42, vnoise(vec2(u * 0.8 + s * 4.0, 2.0))) * step(0.3, h21(vec2(id, 9.0)));
-    float lean = (h21(vec2(id, 7.0)) - 0.5) * 2.0;
-    float th = (0.05 + 0.45 * pow(h21(vec2(id, 3.0)), 1.6)) * (0.2 + 1.0 * kk) * gc * mix(0.3, 1.0, hold) * on;
-    float hz = dC - 0.05;
-    float xx = (fract(cu) - 0.5 - (h21(vec2(id, 5.0)) - 0.5) * 0.5) / 5.0 - lean * max(hz, 0.0) * 0.5;
-    float wid = (0.032 + 0.028 * h21(vec2(id, 4.0))) * (1.0 - clamp(hz / max(th, 1e-3), 0.0, 1.0));
-    float spike = step(0.0, hz) * step(hz, th) * (1.0 - smoothstep(wid * 0.7, wid, abs(xx)));
-    float sh = clamp(hz / max(th, 1e-3), 0.0, 1.0);
-    vec3 sc = mix(mix(steel * 0.9, cyan, smoothstep(0.0, 0.5, sh)), white * 1.2, smoothstep(0.65, 0.95, sh));
-    col = mix(col, sc, spike); a = max(a, spike * 0.95);
   }
   // teeth of rime along the crest, serrated, a dark steel line at their foot (not in snow: its crest is a ledge)
   if (mode < 1.5) {

@@ -95,21 +95,28 @@ const ROCK: number[] = (() => {
 function stoneMaterial(): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
   if (typeof document === 'undefined') return mat;
-  const map = new THREE.TextureLoader().load(new URL('../../../../../content/generated/textures/rock.png', import.meta.url).href, texture => {
+  const loader = new THREE.TextureLoader();
+  // Linear height data derived from the rock tile, with broad lighting removed.
+  const relief = loader.load(new URL('../../../../../content/generated/textures/relief/rock-relief.png', import.meta.url).href);
+  relief.wrapS = relief.wrapT = THREE.RepeatWrapping;
+  const map = loader.load(new URL('../../../../../content/generated/textures/rock.png', import.meta.url).href, texture => {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.colorSpace = THREE.SRGBColorSpace;
     mat.map = texture;
     mat.needsUpdate = true;
   });
-  mat.addEventListener('dispose', () => map.dispose());
+  mat.addEventListener('dispose', () => { map.dispose(); relief.dispose(); });
   mat.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 vRock;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vRock = position * 0.38;
     `);
-    shader.fragmentShader = 'varying vec3 vRock;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+    shader.uniforms.rockHeight = { value: relief };
+    shader.fragmentShader = 'uniform sampler2D rockHeight; varying vec3 vRock;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
       #ifdef USE_MAP
-        vec3 w = abs(cross(dFdx(vRock), dFdy(vRock)));
+        vec3 dx = dFdx(vRock), dy = dFdy(vRock);
+        vec3 area = cross(dx, dy);
+        vec3 w = abs(area);
         w /= max(w.x + w.y + w.z, 1e-10);
         vec3 stone = texture2D(map, vRock.zy).rgb * w.x
                    + texture2D(map, vRock.xz).rgb * w.y
@@ -120,6 +127,23 @@ function stoneMaterial(): THREE.MeshBasicMaterial {
         float grit = texture2D(map, fineUV * 3.73).g;
         grain *= 0.78 + grit * 1.2;
         diffuseColor.rgb *= clamp(0.20 + grain * 3.15 + stone * 0.52, 0.32, 2.3);
+        // Use the same projections for paint and relief. Compare the perturbed
+        // normal with the original to avoid lighting the vertex colours twice.
+        // R is height. GB store central differences toward +U and +V.
+        // Filtering slopes in the mip chain keeps distant ridges from sparkling.
+        vec3 rx = texture2D(rockHeight, vRock.zy).rgb;
+        vec3 ry = texture2D(rockHeight, vRock.xz).rgb;
+        vec3 rz = texture2D(rockHeight, vRock.xy).rgb;
+        float h = dot(w, vec3(rx.r, ry.r, rz.r));
+        vec2 bias = vec2(128.0 / 255.0);
+        vec3 slope = vec3(0.0, rx.bg - bias) * w.x
+                   + vec3(ry.g - bias.x, 0.0, ry.b - bias.y) * w.y
+                   + vec3(rz.gb - bias, 0.0) * w.z;
+        vec3 n = normalize(area);
+        vec3 bumped = normalize(n - 7.4 * (slope - n * dot(n, slope)));
+        vec3 sun = normalize(vec3(-0.55, 0.75, 0.4));
+        float bounce = dot(bumped - n, sun);
+        diffuseColor.rgb *= clamp(1.0 + bounce * 0.88 + (h - 0.54) * 0.4, 0.42, 1.48);
       #endif
     `);
   };

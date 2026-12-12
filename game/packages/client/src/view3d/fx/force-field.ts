@@ -285,6 +285,48 @@ varying float vIntro;
 varying vec3 vN, vN0;
 varying vec4 vCoat;
 ${NOISE}
+// A polished bevel shared by bare and heated glass. Distances are in world units
+// along the cast, so the reflection and the inner lip continue across joins.
+vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire, float power, float flare) {
+  float t = uTime;
+  float d = min(min(-dC, edge), y);
+  float px = clamp(fwidth(d), 0.025, 0.22);
+  float inside = smoothstep(-0.5 * px, 0.5 * px, d);
+  float depth = max(d, 0.0);
+  float rim = exp(-depth * 2.8);
+  float foot = exp(-y * 1.6);
+  float light = sin(u * 1.36 + seed - t * 1.5 + 0.6 * sin(u * 2.2 + t));
+  float catchLight = pow(0.5 + 0.5 * light, 6.0);
+  // Broad sky reflection with a sharp leading edge, fading before the foot.
+  float sweep = sin(u * 0.68 + y * 0.53 + seed - t * 0.32);
+  float sky = smoothstep(0.28, 0.36, sweep) * (1.0 - smoothstep(0.36, 0.95, sweep));
+  sky *= smoothstep(0.2, 4.4, y) * (0.5 + 0.5 * sin(0.72 * u - t * 0.23));
+  vec3 tint = mix(vec3(0.036, 0.14, 0.26), vec3(0.26, 0.026, 0.004), fire);
+  vec3 glow = mix(vec3(1.0, 0.59, 0.105), vec3(1.0, 0.26, 0.009), fire);
+  vec3 pearl = mix(vec3(1.0, 0.97, 0.74), vec3(1.0, 0.74, 0.24), fire);
+  float heat = 0.0;
+  if (fire > 0.5) {
+    // Bend ascending currents around one another. Only their folds catch light.
+    vec2 q = vec2(u * 0.67 + seed, y * 0.9 - t * 0.86);
+    float flow = vnoise(q + 0.65 * sin(q.yx + t * 0.46));
+    float fold = vnoise(q * vec2(2.4, 1.4) + 2.6 * flow + vec2(0.0, -t * 0.58));
+    heat = (0.12 + power * 0.24 + 0.72 * smoothstep(0.34, 0.94, fold) + 0.48 * exp(-abs(fold - 0.67) * 19.0)) *
+           (0.12 + foot * 1.6 + rim * 0.74 + 0.18 * flow) + flare;
+  }
+  float a = 0.31 + fire * 0.24 + rim * 0.38 + foot * 0.12;
+  vec3 col = tint * a + mix(vec3(0.58, 0.85, 1.0), pearl, fire) * sky * 0.32;
+  col += glow * (heat + foot * 0.42 + rim * (0.26 + catchLight * 0.33));
+  // Recessed shadow, narrow return of light and a white travelling highlight.
+  float lip = exp(-abs(depth - 0.18) / max(0.025, px * 0.45));
+  float shade = exp(-abs(depth - 0.105) / 0.054);
+  col *= 1.0 - 0.62 * shade;
+  col += pearl * lip * (0.25 + catchLight * 0.65);
+  float core = exp(-abs(d) / max(0.04, px * 0.56));
+  float bloom = exp(-abs(d) * 5.8) * (1.0 - smoothstep(0.24, 0.4, dC));
+  col = col * inside + glow * bloom * (0.56 + 0.42 * catchLight + 0.24 * fire);
+  col += pearl * core * (1.35 + catchLight);
+  return vec4(col, min(1.0, inside * (a + shade * 0.3) + core * 0.8));
+}
 ${coatsGlsl(ids)}
 // a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
 float glintOf(vec3 n, vec3 view) {
@@ -296,54 +338,58 @@ void main() {
   float top = 1.0;   // the pane is stretched up out of the seam as it rises (the vertex shader), so its top is always v = 1
   vec3 gold = vec3(1.0, 0.78, 0.36), white = vec3(1.0, 0.95, 0.82);
   float H = ${FIELD_H.toFixed(2)};
-  // the glass: a faint gold body, a little stronger towards the crest and the foot
-  float body = 0.09 + 0.10 * smoothstep(0.55, 1.0, v / max(top, 0.01)) + 0.08 * (1.0 - smoothstep(0.0, 0.18, v));
-  // slow diagonal glints across it, as on a pane of glass
-  float g = fract(u * 0.16 + vWorld.y * 0.22 - uTime * 0.05 + vUV.w * 3.0);
-  float glint = smoothstep(0.0, 0.015, g) * (1.0 - smoothstep(0.015, 0.05, g)) * 0.55;
-  float g2 = fract(u * 0.16 + vWorld.y * 0.22 - uTime * 0.05 + 0.37 + vUV.w * 3.0);
-  glint += smoothstep(0.0, 0.006, g2) * (1.0 - smoothstep(0.006, 0.02, g2)) * 0.35;
-  // the crest along the top, the foot, the edges where a chain of segments ends
-  // each line is inked: a wider amber band that darkens the stone, a hot gold core inside it (light alone washes out on
-  // the bright stone, and gold brighter than the sand can only be white)
-  // the crest isn't the geometry's top: it's a wavering line CREST_DROP below it, and above it the glass gives way to a
-  // haze of gold wisps that fades out, so the top edge is soft and alive rather than cut
   float y = v * H;
   float wob = (vnoise(vec2(u * 0.9 - uTime * 0.8, uTime * 0.35)) - 0.5) * 0.16 + sin(u * 2.3 - uTime * 2.1) * 0.03;
   float dC = y - (H - ${CREST_DROP.toFixed(2)} + wob);   // above the crest > 0
   float above = max(0.0, dC), dTop = max(0.0, -dC), dFoot = y, dEdge = vUV.z;
   float clear = dC > 0.0 ? 0.0 : 1.0;   // the glass body stops at the crest
-  float edgeK = exp(-above / 0.14);      // the side edges soften into the haze too
-  float ink = max(max(exp(-dTop / 0.09) * 0.55 * clear, exp(-dFoot / 0.08) * 0.8), exp(-dEdge / 0.09) * edgeK);
-  float flick = 0.8 + 0.2 * vnoise(vec2(u * 3.1, uTime * 3.0));
-  float hot = exp(-abs(dC) / 0.045) * flick + exp(-dFoot / 0.03) * 0.7 + exp(-dEdge / 0.03) * 0.9 * edgeK;
-  // the haze: wisps drifting up off the crest, broken by noise, gone by the geometry's top
-  float wisp = smoothstep(0.35, 0.85, vnoise(vec2(u * 2.6, y * 3.2 - uTime * 1.6))) * 0.7 + 0.3;
-  float haze = exp(-above / 0.16) * wisp * (1.0 - smoothstep(${(CREST_DROP - 0.1).toFixed(2)}, ${CREST_DROP.toFixed(2)}, above)) * (dC > 0.0 ? 1.0 : 0.0);
-  float halo = exp(-abs(dC) / 0.22) + exp(-dEdge / 0.18) * 0.6 * edgeK;   // the glow a bloom would give
-  float sheen = (exp(-dTop / 0.5) * 0.5 + exp(-dEdge / 0.4) * 0.3) * clear;   // the glass brighter near its rim
-  body *= clear; glint *= clear;
-  vec3 amber = vec3(0.5, 0.22, 0.0);
-  gold = vec3(1.0, 0.7, 0.16);
-  // the body darkens what's behind it a little towards amber
-  vec3 col = amber * body * 0.6 + gold * sheen * 0.35;
-  float a = body * 1.7 + sheen * 0.25;
-  col += mix(gold, white, 0.5) * glint * 0.7; a += glint * 0.25;
-  // the coats, laid over the glass, under its crest, edges and seam: the lead, then the lesser one over it (sparser, so
-  // it shows through the lead's gaps rather than being buried under it)
   float sd = vUV.w * 7.0;
-  // a coat that is its own material takes over the glass: at 1 the pane's tint, glow and gold crest, edge and foot lines
-  // are gone and the coat draws its own (0 for most: unchanged)
-  float dimG = coatDimOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
-  col *= 1.0 - dimG; a *= 1.0 - dimG;
-  vec4 c1 = coatOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
-  col = c1.rgb + col * (1.0 - min(1.0, c1.a)); a = min(1.0, c1.a) + a * (1.0 - min(1.0, c1.a));
-  vec4 c2 = coatOf(vCoat.z, vCoat.w, u, y, dC, dFoot, dEdge, sd + 3.0);
-  col = c2.rgb + col * (1.0 - min(1.0, c2.a)); a = min(1.0, c2.a) + a * (1.0 - min(1.0, c2.a));
   float coated = step(0.5, vCoat.x);
-  float keep = 1.0 - dimG;
-  col = mix(col, amber * 0.55, ink * 0.85 * (1.0 - 0.4 * coated) * keep); a = mix(a, 0.92, ink * 0.85 * (1.0 - 0.4 * coated) * keep);
-  col += (gold * (hot * 2.0 + halo * 0.5 + haze * 0.9) + white * hot * hot * 0.5) * keep; a = max(a, min(1.0, hot * 0.9) * keep); a += haze * 0.35 * keep;
+  gold = vec3(1.0, 0.7, 0.16);
+  vec3 col;
+  float a;
+  if (coated < 0.5) {
+    vec4 glass = polishedPane(u, y, dC, dEdge, sd, 0.0, 0.0, 0.0);
+    col = glass.rgb;
+    a = glass.a;
+  } else {
+    // Preserve the underlying glass used by the other elemental coats.
+    // the glass: a faint gold body, a little stronger towards the crest and the foot
+    float body = 0.09 + 0.10 * smoothstep(0.55, 1.0, v / max(top, 0.01)) + 0.08 * (1.0 - smoothstep(0.0, 0.18, v));
+    // slow diagonal glints across it, as on a pane of glass
+    float g = fract(u * 0.16 + vWorld.y * 0.22 - uTime * 0.05 + vUV.w * 3.0);
+    float glint = smoothstep(0.0, 0.015, g) * (1.0 - smoothstep(0.015, 0.05, g)) * 0.55;
+    float g2 = fract(u * 0.16 + vWorld.y * 0.22 - uTime * 0.05 + 0.37 + vUV.w * 3.0);
+    glint += smoothstep(0.0, 0.006, g2) * (1.0 - smoothstep(0.006, 0.02, g2)) * 0.35;
+    float edgeK = exp(-above / 0.14);      // the side edges soften into the haze too
+    float ink = max(max(exp(-dTop / 0.09) * 0.55 * clear, exp(-dFoot / 0.08) * 0.8), exp(-dEdge / 0.09) * edgeK);
+    float flick = 0.8 + 0.2 * vnoise(vec2(u * 3.1, uTime * 3.0));
+    float hot = exp(-abs(dC) / 0.045) * flick + exp(-dFoot / 0.03) * 0.7 + exp(-dEdge / 0.03) * 0.9 * edgeK;
+    // the haze: wisps drifting up off the crest, broken by noise, gone by the geometry's top
+    float wisp = smoothstep(0.35, 0.85, vnoise(vec2(u * 2.6, y * 3.2 - uTime * 1.6))) * 0.7 + 0.3;
+    float haze = exp(-above / 0.16) * wisp * (1.0 - smoothstep(${(CREST_DROP - 0.1).toFixed(2)}, ${CREST_DROP.toFixed(2)}, above)) * (dC > 0.0 ? 1.0 : 0.0);
+    float halo = exp(-abs(dC) / 0.22) + exp(-dEdge / 0.18) * 0.6 * edgeK;   // the glow a bloom would give
+    float sheen = (exp(-dTop / 0.5) * 0.5 + exp(-dEdge / 0.4) * 0.3) * clear;   // the glass brighter near its rim
+    body *= clear; glint *= clear;
+    vec3 amber = vec3(0.5, 0.22, 0.0);
+    // the body darkens what's behind it a little towards amber
+    col = amber * body * 0.6 + gold * sheen * 0.35;
+    a = body * 1.7 + sheen * 0.25;
+    col += mix(gold, white, 0.5) * glint * 0.7; a += glint * 0.25;
+    // the coats, laid over the glass, under its crest, edges and seam: the lead, then the lesser one over it (sparser, so
+    // it shows through the lead's gaps rather than being buried under it)
+    // a coat that is its own material takes over the glass: at 1 the pane's tint, glow and gold crest, edge and foot lines
+    // are gone and the coat draws its own (0 for most: unchanged)
+    float dimG = coatDimOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
+    col *= 1.0 - dimG; a *= 1.0 - dimG;
+    vec4 c1 = coatOf(vCoat.x, vCoat.y, u, y, dC, dFoot, dEdge, sd);
+    col = c1.rgb + col * (1.0 - min(1.0, c1.a)); a = min(1.0, c1.a) + a * (1.0 - min(1.0, c1.a));
+    vec4 c2 = coatOf(vCoat.z, vCoat.w, u, y, dC, dFoot, dEdge, sd + 3.0);
+    col = c2.rgb + col * (1.0 - min(1.0, c2.a)); a = min(1.0, c2.a) + a * (1.0 - min(1.0, c2.a));
+    float keep = 1.0 - dimG;
+    col = mix(col, amber * 0.55, ink * 0.85 * (1.0 - 0.4 * coated) * keep); a = mix(a, 0.92, ink * 0.85 * (1.0 - 0.4 * coated) * keep);
+    col += (gold * (hot * 2.0 + halo * 0.5 + haze * 0.9) + white * hot * hot * 0.5) * keep; a = max(a, min(1.0, hot * 0.9) * keep); a += haze * 0.35 * keep;
+  }
   // the raise: the whole pane flares as it erupts, streaks of light shooting up it
   float fl = vIntro * vIntro;
   if (fl > 0.0) {

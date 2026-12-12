@@ -13,6 +13,16 @@ const fileOf = (name: string) => `../../../../../tools/kit/buildings/${name}.bui
 /** The names of the buildings a compiled scene stands. */
 export const buildingsIn = (data: KitData): string[] => [...new Set(data.instances.filter((i) => i.p.startsWith('building.')).map((i) => i.p.slice('building.'.length)))];
 
+/**
+ * The ids of the landing volumes of the building a scene object (`src`) stands: compile.py's `buildings` marks them
+ * (low flat volumes on the ground, with their steps). The one reading of that mark: the merge keeps these volumes
+ * apart (useBuildings) and the scene walks on exactly them (KitScene), so the two can't come to differ.
+ */
+export function landingsOf(data: KitData, src: unknown): Set<string> {
+  const bs = (data as unknown as { buildings?: { src: string; volumes: { id: string; role: string }[] }[] }).buildings ?? [];
+  return new Set(bs.find((b) => b.src === src)?.volumes.filter((v) => v.role === 'landing').map((v) => v.id) ?? []);
+}
+
 /** Wait for the building surfaces' pictures (they load as the buildings are built); at once for a scene without one. */
 export async function buildingsDrawn(data: KitData): Promise<void> {
   if (buildingsIn(data).length) await (await import('../lab/building/surface')).surfacesReady();
@@ -22,7 +32,8 @@ export async function buildingsDrawn(data: KitData): Promise<void> {
  * Get a scene's buildings ready to draw: their files, the shared mouldings and the building surfaces, and a maker for
  * the `building` class in kit-render. Each building is one group, marked noBatch: its surfaces' shaders read the mesh's
  * own space (the stone's foot, its corners), which kit-batch's merge into world space would lose. Within its group it
- * is merged by material (place.ts mergeBuilding), its landings kept apart for kit-scene's walking.
+ * is merged by material (place.ts mergeBuilding), its landings kept apart for kit-scene's walking. A building stood
+ * more than once is merged once: each placement is a copy that shares the first's geometry and materials.
  */
 export async function useBuildings(data: KitData): Promise<void> {
   const names = buildingsIn(data);
@@ -34,11 +45,20 @@ export async function useBuildings(data: KitData): Promise<void> {
   trim.setLibrary((lib.default as unknown as { profiles: Parameters<typeof trim.setLibrary>[0] }).profiles);
   const docs: Record<string, Parameters<typeof place.buildingGroup>[0]> = {};
   await Promise.all(names.map(async (n) => { const f = FILES[fileOf(n)]; if (f) docs[n] = (await f()) as (typeof docs)[string]; }));
-  const mats = place.buildingMats(), compiled = (data as unknown as { buildings?: { src: string; volumes: { id: string; role: string }[] }[] }).buildings ?? [];
-  const landings = (src: unknown) => new Set(compiled.find((b) => b.src === src)?.volumes.filter((v) => v.role === 'landing').map((v) => v.id) ?? []);
+  const mats = place.buildingMats(), merged = new Map<string, THREE.Group>();
   setPieceMaker('building', (it) => {
-    const doc = docs[it.p.slice('building.'.length)];
-    const g = doc?.volumes.length ? place.mergeBuilding(place.buildingGroup(doc, mats), landings(it.src)) : new THREE.Group();
+    const name = it.p.slice('building.'.length), doc = docs[name];
+    let g = new THREE.Group();
+    if (doc?.volumes.length) {
+      const apart = landingsOf(data, it.src), key = `${name}|${[...apart].sort().join()}`;
+      let first = merged.get(key);
+      if (!first) {
+        // the kit is built in one go (buildKit), so the merged buildings are let go as soon as it has been
+        if (!merged.size) queueMicrotask(() => merged.clear());
+        merged.set(key, (first = place.mergeBuilding(place.buildingGroup(doc, mats), apart)));
+      }
+      g = first.clone();
+    }
     g.userData.noBatch = true;
     return g;
   });

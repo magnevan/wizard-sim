@@ -4,7 +4,8 @@
   python tools/kit/scene.py check patch-b       # compile a scene and print its findings with their places
 
 The format is described in tools/kit/README.md. dump() is the one layout of the file: one terrace, corner row or
-object per line, so git diffs stay readable; the map editor's server writes the same layout (map-editor/scene-file.ts).
+object per line, so git diffs stay readable; the map editor's server writes the same layout (map-editor/ops.ts
+dumpScene), and a test there (client/test/map-editor-ops.test.ts) holds every scene file to it.
 """
 import json, os, sys
 import compile as C

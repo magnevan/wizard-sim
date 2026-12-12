@@ -899,8 +899,14 @@ function tabInspect() {
   if (focusStone && focus !== tabFocus) { const sec = stoneCard(focusStone)?.closest<HTMLElement>('.sec'); if (sec) tab = tabOf(sec); }
   tabFocus = focus;
   const count: Record<Tab, number> = { shape: 0, roof: v.roof.dormers?.length ?? 0, open: v.openings?.length ?? 0, stone: secs.filter((x) => tabOf(x) === 'stone').reduce((n, x) => n + x.querySelectorAll(':scope > .stone').length, 0), paint: Object.keys(v.paint ?? {}).length };
-  // a tab with one section needs no second title, and that section cannot be folded away
-  for (const [k] of TABS) { const mine = secs.filter((x) => tabOf(x) === k); if (k !== 'shape' && mine.length === 1) { mine[0].classList.add('solo'); mine[0].classList.remove('shut'); } }
+  // a tab with one section needs no second title, and that section cannot be folded away; its open all / fold all stays
+  for (const [k] of TABS) {
+    const mine = secs.filter((x) => tabOf(x) === k);
+    if (k === 'shape' || mine.length !== 1) continue;
+    const h = mine[0].querySelector<HTMLElement>(':scope > h4');
+    mine[0].classList.add('solo'); mine[0].classList.remove('shut');
+    if (h) { h.onclick = null; h.title = ''; }
+  }
   // the two heights stand above the tabs: they are changed from every one of them
   const hs = ['base', 'top'].map((k) => box.querySelector<HTMLElement>(`:scope > .sec input[data-k="${k}"]`)?.closest<HTMLElement>('label.f'));
   const heights = document.createElement('div');

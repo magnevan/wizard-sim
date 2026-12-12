@@ -22,7 +22,7 @@ import type { Lamp } from '../lab/lamp-bake';
 import { optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
-import { buildingsDrawn, useBuildings } from './kit-buildings';
+import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 
 /** Pieces a body stands on besides the floors: flights, steps, and the plaza's disc and inlay (raised a little over the floor). */
 const WALKABLE_PIECE = /^(connector\.flight|edge\.steps|sweep\.steps|setpiece\.plaza-(disc|inlay))/;
@@ -149,7 +149,7 @@ export class KitScene {
       if (inst?.p.startsWith('building.')) {
         // a building's landings (compile.py: low flat volumes on the ground, with their steps) are walked on; the
         // rest of it stands in the way like any tall piece
-        const lands = new Set(this.landings(inst.src));
+        const lands = landingsOf(this.data, inst.src);
         o.traverse((c) => { if (lands.has(c.userData.vol)) { this.walkable.push(c); this.walkPieces.push({ obj: c, box: new THREE.Box3().setFromObject(c) }); } });
       }
       if (inst && NEVER_FADE.test(inst.p)) continue;
@@ -158,12 +158,6 @@ export class KitScene {
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;
       this.occluders.push({ obj: o, box });
     }
-  }
-
-  /** The ids of the landing volumes of the building a scene object stands (compile.py's `buildings`). */
-  private landings(src: unknown): string[] {
-    const bs = (this.data as unknown as { buildings?: { src: string; volumes: { id: string; role: string }[] }[] }).buildings ?? [];
-    return bs.find((b) => b.src === src)?.volumes.filter((v) => v.role === 'landing').map((v) => v.id) ?? [];
   }
 
   /**

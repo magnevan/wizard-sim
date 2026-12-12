@@ -606,15 +606,10 @@ def to_scene(P, scene_name):
 
 
 def write_scene(sc, path):
-    """The scene file's layout: one terrace, corner row or object per line (as scene.py and the editor write it)."""
-    L = ['{', f'  "schema": {sc["schema"]}, "name": {json.dumps(sc["name"])}, "G": {sc["G"]}, "notes": {json.dumps(sc["notes"])},', '  "terraces": [']
-    L += [('    ' + json.dumps(t) + (',' if k < len(sc['terraces']) - 1 else '')) for k, t in enumerate(sc['terraces'])]
-    L += ['  ],', '  "corners": [']
-    L += [('    ' + json.dumps(r) + (',' if k < len(sc['corners']) - 1 else '')) for k, r in enumerate(sc['corners'])]
-    L += ['  ],', '  "objects": [']
-    L += [('    ' + json.dumps(o) + (',' if k < len(sc['objects']) - 1 else '')) for k, o in enumerate(sc['objects'])]
-    L += ['  ]', '}']
-    open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(L) + '\n')
+    """The scene file in its one layout (scene.py dump(), which the map editor writes too), so the editor's first save
+    of a traced scene changes only what was edited."""
+    import scene
+    open(path, 'w', encoding='utf-8', newline='\n').write(scene.dump(sc))
 
 
 if __name__ == '__main__':

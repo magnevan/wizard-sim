@@ -22,7 +22,7 @@
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -493,6 +493,7 @@ export class LightningFx {
   private carried = new Map<number, ArcLook>();
   /** Draw the Shard stream's chain hops (zaps in the Ice look) as this file's chain hops (stream-lightning.ts draws the rest). */
   streamHops = false;
+  orbitalStandin = () => true;
   private readonly blasts = new GeyserWatch();
 
   constructor() {
@@ -529,6 +530,7 @@ export class LightningFx {
     }
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
+      if (e.ev === EV.orbital && !this.orbitalStandin()) continue;
       const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = seat0 ? specOf(w, e.who) : null;
       // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
       const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && sp0.shape === 'arc' : lifeChain;

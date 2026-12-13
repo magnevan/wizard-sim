@@ -16,7 +16,7 @@ export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 
 export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number }
 
 /** The spell families whose real effects can be swapped for stand-ins (each its own flag in Standins.standin). */
-export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil'] as const;
+export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit'] as const;
 export type Family = typeof FAMILIES[number];
 
 /** The families that are true in `o`, in FAMILIES order. */
@@ -121,6 +121,7 @@ export class StandinNotes {
         return;
       }
       case 'zap': {
+        if (e.ev === EV.orbital && !this.standin.orbit) return;
         const cast = seatSpec(), sp = blinkArea(w, e.who, cast)?.spec ?? cast, x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
         if (sp) { this.arcShape = sp.shape; this.arcLife = !!sp.heal && sp.form === EL.life && sp.shape === 'arc'; }   // a chain hop has no caster: it follows the zap before it

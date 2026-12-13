@@ -39,6 +39,7 @@ import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { Blink } from './blink';
 import { Sigil } from './sigil';
+import { SigilOrbit } from './sigil-orbit';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
 import { inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
@@ -96,6 +97,7 @@ export class Standins {
   readonly wards = new WardFx();
   private readonly blink = new Blink();
   private readonly sigil = new Sigil();
+  readonly orbit = new SigilOrbit();
   constructor() { this.group.add(this.wards.group, this.blink.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
@@ -132,7 +134,7 @@ export class Standins {
   reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
 
 
-  dispose(): void { this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
+  dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
@@ -146,6 +148,7 @@ export class Standins {
     this.walls(w, f.t);
     this.waves(w, f.t);
     this.devices(w, f, at);
+    this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
     if (!this.standin.sigil) this.sigil.draw(w, B, f.t);
     this.channels(w, f, at);
     this.missiles(w, f);
@@ -333,6 +336,7 @@ export class Standins {
           B.strip(B.tintBuf, x, y, x + (x2 - x) * draw, y + (y2 - y) * draw, 0.12, armed ? P.deep : SG.deep, 0.95);
         }
       } else if (ty === DEVICE.orbital) {
+        if (!this.standin.orbit) continue;
         const o = dv.owner[k];
         if (o < 0 || !w.bodies.kind[o]) continue;
         const [ox, oy] = at(o), R = STRUCT.orbitRadius, og = this.ground(ox, oy);
@@ -344,6 +348,7 @@ export class Standins {
           B.ring(B.tintBuf, px, py, 0, 0.3, P.deep, 0.55);
         }
       } else if (ty === DEVICE.lens) {
+        if (!this.standin.orbit) continue;
         // an upright ring facing the camera, over a circle of its reach
         B.ring(B.tintBuf, x, y, 0, STRUCT.lensRadius, SG.mid, 0.22);
         B.circle(B.tintBuf, x, y, STRUCT.lensRadius, 0.08, SG.deep, 0.9);
@@ -484,7 +489,7 @@ export class Standins {
         B.circle(B.tintBuf, x, y, 1.05, 0.08, P.deep, 0.9);
         for (let p = 0; p < 6; p++) { const ph = (t * 0.8 + hash(p, i)) % 1, a = hash(p, i, 2) * TAU + t; B.blob(B.glowBuf, x + Math.cos(a) * 0.8, g + ph * 2.4, y + Math.sin(a) * 0.8, 0.12, P.light, 1 - ph); }
       }
-      for (let p = 0; p < s.motes[i]; p++) {
+      if (this.standin.orbit) for (let p = 0; p < s.motes[i]; p++) {
         const a = t * 1.8 + (p / Math.max(1, s.motes[i])) * TAU, SG = palOf(EL.sigil);
         const mx = x + Math.cos(a) * 0.8, my = g + 1.9 + 0.1 * Math.sin(t * 3 + p), mz = y + Math.sin(a) * 0.8;
         B.ball(mx, my, mz, 0.14, scale(SG.light, 1.1));

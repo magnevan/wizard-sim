@@ -78,3 +78,9 @@ export const sigilKnobs = knobUniforms('3d.sigil', {
   uKBrightness: [1, { min: 0, max: 2, help: 'Light in the chalk, inscriptions and elemental core' }],
   uKWidth: [1, { min: .5, max: 2, help: 'Width of the violet strokes' }],
 }).k;
+
+export const orbitKnobs = knobUniforms('3d.sigil', {
+  uKOrbit: [1, { min: 0, max: 2, help: 'Orbital chalk, cores and strikes' }],
+  uKMotes: [1, { min: 0, max: 2, help: 'Rune motes and their track' }],
+  uKLens: [1, { min: 0, max: 2, help: 'Lens inscriptions and amplification flash' }],
+}).k;

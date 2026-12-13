@@ -40,6 +40,7 @@ import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { Blink } from './blink';
 import { Sigil } from './sigil';
+import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
@@ -90,6 +91,9 @@ export interface StandinFrame {
   lights?: SpellLights | null;
   /** Body i's drawn mesh, for the layered ward skin to shell over. */
   wardMesh?: (i: number) => THREE.Mesh | null;
+  staffTip?: (i: number) => THREE.Vector3 | null;
+  castAt?: (i: number) => [number, number, number] | null;
+  showDouble?: (i: number, visible: boolean) => void;
   /** Where body i is drawn (sim u), if the host interpolates; else its sim spot. */
   bodyAt?: (i: number) => [number, number];
 }
@@ -98,8 +102,9 @@ export class Standins {
   readonly wards = new WardFx();
   private readonly blink = new Blink();
   private readonly sigil = new Sigil();
+  private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
-  constructor() { this.group.add(this.wards.group, this.blink.group); }
+  constructor() { this.group.add(this.bodySigils.lines.group, this.wards.group, this.blink.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -123,19 +128,19 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World): void { this.notes.afterStep(w); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
+  afterStep(w: World): void { this.notes.afterStep(w); this.bodySigils.afterStep(w, specPal); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
-  rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
+  rewind(tick: number): void { this.notes.rewind(tick); this.bodySigils.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
+  reset(): void { this.notes.reset(); this.bodySigils.rewind(-1); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
 
 
-  dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
+  dispose(): void { this.bodySigils.lines.dispose(); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
@@ -156,6 +161,7 @@ export class Standins {
     this.wards.group.visible = !this.standin.shield;
     if (!this.standin.shield) this.wards.draw(w, f, at, B);
     this.onBodies(w, f, at);
+    this.bodySigils.draw(w, B, f, at, this.standin, palOf, specPal, leadOf);
     if (!this.standin.shield) this.armour.draw(B, w, f.t, at);
     this.telegraphs(w, f.t);
     this.previews(w, f, at);
@@ -493,7 +499,7 @@ export class Standins {
         B.circle(B.tintBuf, x, y, r + 0.35, 0.1, P.deep, 0.9);
         B.band(B.glowBuf, x, g + 0.02, y, r + 0.36, g + 0.25, P.light, 0.6 * sh, 0);
       }
-      if (s.aura[i] > 0) {
+      if (this.standin.aura && s.aura[i] > 0) {
         const P = palOf(leadOf(s.auraEls, i, EL.sigil) || EL.sigil), pulse = 0.75 + 0.25 * Math.sin(t * 4 + i);
         B.ring(B.tintBuf, x, y, 0.55, 1.05, P.mid, 0.0, P.mid, 0.45 * pulse);
         B.circle(B.tintBuf, x, y, 1.05, 0.08, P.deep, 0.9);
@@ -515,7 +521,7 @@ export class Standins {
       if (l >= 0 && b.kind[l]) { const [lx, ly] = at(l), P = palOf(EL.life); this.beam(x, g + BEAM_H, y, lx, ly, P, 0.12, t); }
       // the Double: a ring under it in Sigil's colour
       const d = s.double[i];
-      if (d >= 0 && b.kind[d] === KIND.double) { const [dx, dy] = at(d); B.circle(B.tintBuf, dx, dy, b.r[d] + 0.3, 0.12, palOf(EL.sigil).deep, 0.85); B.ring(B.tintBuf, dx, dy, 0, b.r[d] + 0.3, palOf(EL.sigil).mid, 0.25); }
+      if (this.standin.double && d >= 0 && b.kind[d] === KIND.double) { const [dx, dy] = at(d); B.circle(B.tintBuf, dx, dy, b.r[d] + 0.3, 0.12, palOf(EL.sigil).deep, 0.85); B.ring(B.tintBuf, dx, dy, 0, b.r[d] + 0.3, palOf(EL.sigil).mid, 0.25); }
     }
     // statuses, on every body
     for (let i = 0; i < MAX_BODIES; i++) {

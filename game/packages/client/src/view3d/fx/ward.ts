@@ -4,6 +4,8 @@ import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
+import { wardStyle } from './knobs3d';
+import { sceneX, sceneZ } from '../scene-map';
 import { surface } from './ward-glass';
 
 // Same order as the field's coats, followed by physical resistance.
@@ -43,7 +45,7 @@ type At = (i: number) => [number, number];
 export class WardFx {
   readonly group = new THREE.Group();
   private geo = new THREE.SphereGeometry(1, 48, 32);
-  private meshes: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>[] = [];
+  private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh | null }[] = [];
   // Two independent histories per body. Keep the last state before the rollback window too.
   private log = new Map<number, Skin[]>();
   private ends: Break[] = [];
@@ -177,29 +179,51 @@ export class WardFx {
       const coat = faint ? [a.dye, 0.65, 0, 0] : glassCoats(s.wardEls, i * N_EL);
       const ids = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
       const name = 'ward.' + (ids.join('.') || (faint ? 'physical' : 'mirror'));
-      let mesh = this.meshes[used];
-      if (!mesh) {
-        mesh = new THREE.Mesh(this.geo, surface(ids));
+      const body = wardStyle.v >= 0.5;
+      const source = body ? f.wardMesh?.(i) ?? null : null;
+      let slot = this.meshes[used];
+      if (!slot || slot.source !== source) {
+        if (slot) {
+          this.group.remove(slot.mesh);
+          slot.material.dispose();
+        }
+        // A shallow clone shares the geometry, skeleton and bind transform.
+        // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
+        const material = surface(ids, !!source);
+        const mesh = source ? source.clone(false) : new THREE.Mesh(this.geo, material);
+        mesh.material = material;
+        mesh.matrixAutoUpdate = !source;
+        mesh.castShadow = mesh.receiveShadow = false;
+        mesh.name = name;
         this.group.add(mesh);
-        this.meshes.push(mesh);
-      } else if (mesh.name !== name) {
-        mesh.material.dispose();
-        mesh.material = surface(ids);
+        slot = this.meshes[used] = { mesh, material, source };
+      } else if (slot.mesh.name !== name) {
+        slot.material.dispose();
+        slot.mesh.material = slot.material = surface(ids, !!source);
+        slot.mesh.name = name;
       }
       used++;
-      mesh.name = name;
-      mesh.visible = true;
+      const { mesh, material } = slot;
+      mesh.visible = !body || !!source;
       const strength = faint
         ? Math.sqrt(Math.min(1, b.bless[i * 5 + resistance.indexOf(a.dye)] / ARMS.blessRate))
         : Math.min(holdOf(w, s.wardBy[i]), a.kind === WARD.mirror ? a.shots / STRUCT.mirrorShots : 1);
-      const r = b.r[i] + (faint ? 0.7 * (0.37 + 0.13 * strength) : 0.65 + 0.15 * strength);
-      const halfHeight = h * (faint ? 0.56 : 0.665);
-      mesh.position.set(x, B.ground(x, z) + halfHeight - h * 0.04, z);
-      mesh.scale.set(r, halfHeight, r);
-      const U = mesh.material.uniforms,
-        dt = Math.max(0, f.t - a.hit / 60);
+      const r = body ? 0.66 : b.r[i] + (faint ? 0.7 * (0.37 + 0.13 * strength) : 0.65 + 0.15 * strength);
+      const halfHeight = body ? h * 0.5 : h * (faint ? 0.56 : 0.665);
+      const y = B.ground(x, z) + halfHeight - (body ? 0 : h * 0.04);
+      const U = material.uniforms, dt = Math.max(0, f.t - a.hit / 60);
+      if (source) {
+        source.updateWorldMatrix(true, false);
+        mesh.matrix.copy(source.matrixWorld);
+        mesh.matrixWorldNeedsUpdate = true;
+        U.origin.value.set(sceneX(0), 0, sceneZ(0));
+        U.center.value.set(x, y, z, halfHeight);
+      } else {
+        mesh.position.set(x, y, z);
+        mesh.scale.set(r, halfHeight, r);
+      }
       const age = Math.max(0, f.t - a.born / 60);
-      if (!faint) spill(B, x, mesh.position.y, z, r, h, age, strength, coat);
+      if (!faint) spill(B, x, y, z, r, h, age, strength, coat);
       U.uTime.value = f.t;
       U.coat.value.fromArray(coat);
       U.state.value.set(strength, age, faint, Number(!faint && !!s.wardEls[i * N_EL + EL.life - 1]));
@@ -211,7 +235,7 @@ export class WardFx {
       for (let j = list.length - 1; j >= 0 && list[j].tick >= (f.t - 0.18) * 60; j--) {
         const hit = list[j];
         if (hit.tick !== hit.hit || hit.born !== a.born) continue;
-        this.flash(B, f, x, mesh.position.y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
+        this.flash(B, f, x, y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
       }
       if (U.state.value.w) {
         for (let j = 0; j < 19; j++) {
@@ -221,7 +245,7 @@ export class WardFx {
           B.blob(
             B.glowBuf,
             x + r * Math.cos(angle),
-            mesh.position.y + h * (p - 0.5),
+            y + h * (p - 0.5),
             z + r * Math.sin(angle),
             size,
             [1.2, 1.7, 0.28],
@@ -230,19 +254,19 @@ export class WardFx {
         }
       }
     }
-    for (; used < this.meshes.length; used++) this.meshes[used].visible = false;
+    for (; used < this.meshes.length; used++) this.meshes[used].mesh.visible = false;
     for (const e of this.ends) {
       const t = f.t - e.tick / 60;
       if (t < 0 || t > 0.72) continue;
       const g = B.ground(e.x, e.z),
         fade = (1 - t / 0.72) * (e.faint ? 0.22 : 1);
-      if (t < 0.18) this.flash(B, f, e.x, g + e.height * 0.52, e.z, 0.85, e, t, e.faint ? 0.12 : 1.5);
+      if (t < 0.18) this.flash(B, f, e.x, g + e.height * 0.52, e.z, wardStyle.v >= 0.5 ? 0.55 : 0.85, e, t, e.faint ? 0.12 : 1.5);
       for (let j = 0; j < (e.faint ? 9 : 36); j++) {
         const angle = j * 2.4 + e.tick,
           spin = angle + t * (7 + (j % 8));
         const y = g + e.height * (0.15 + (0.78 * ((j * 13) % 37)) / 37) + t * (1 + (j % 4)) - 6 * t * t;
         if (y < g + 0.12) continue;
-        const r = 0.65 + (2 + (j % 5) * 0.56) * t,
+        const r = (wardStyle.v >= 0.5 ? 0.42 : 0.65) + (2 + (j % 5) * 0.56) * t,
           x = e.x + r * Math.sin(angle),
           z = e.z + r * Math.cos(angle);
         const size = (0.18 + 0.072 * (j % 4)) * (e.faint ? 0.48 : 1) * Math.sqrt(1 - t / 0.72),

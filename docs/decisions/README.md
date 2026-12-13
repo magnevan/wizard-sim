@@ -50,6 +50,7 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
 - 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
 - 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md)
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)

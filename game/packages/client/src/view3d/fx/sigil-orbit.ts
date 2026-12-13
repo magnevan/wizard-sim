@@ -150,11 +150,7 @@ function crossing(w: World, x: number, z: number) {
   }
   for (let i = 0; i < MAX_SEATS; i++) {
     if (s.phase[i] !== PHASE.channel || specOf(w, i).shape !== 'beam') continue;
-    if (
-      beam(b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i]) ||
-      (s.double[i] >= 0 && beam(b.x[s.double[i]], b.y[s.double[i]], s.dblEndX[i], s.dblEndY[i]))
-    )
-      return true;
+    if (beam(b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i])) return true;
   }
   const d = w.devices;
   for (let k = 0; k < MAX_DEVICES; k++) {

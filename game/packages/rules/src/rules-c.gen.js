@@ -164,7 +164,8 @@ const module = { exports: {} };
     water: ['Mist aura', 'a mist around {w} wets enemies close by (a set-up for lightning) and douses burning allies'],
     life: ['Regeneration', 'health comes back over time to {w}, and to nobody else'],
     earth: ['Bulldoze', 'walking into enemies shoves them aside, and small ones fall over'],
-    lightning: ['Haste', 'faster movement and casting for {w}'],
+    // D's Sigil part, built 2026-12-13: Haste moves to Sigil alone on yourself; Sigil + Lightning is a Lightning aura.
+    lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the nearest enemy close by (the wettest first)'],
     arcane: ['Glass cannon', '{s} hits deal more damage, but anything knocks {w} down easily'],
     ice: ['Spike aura', 'ice spikes jut around {w} and stab enemies close by: a little chill, and a freeze if they are already wet (not by a Mist aura of its own: one aura does not both soak and freeze)'],
   };
@@ -177,7 +178,7 @@ const module = { exports: {} };
   };
   // With Earth, a ward element coats the stone armour: melee attackers get it.
   const WARD_COAT = { fire: 'catch fire', cold: 'are chilled', water: 'are soaked', arcane: 'take a burst', life: 'are healed', ice: 'are stabbed by ice spikes' };
-  const DOUBLE = ['Double', 'A conjured copy of {w} appears beside {w}, and enemies target it. Each spell cast by {w} is repeated by the copy at half power from its own spot, a crossfire, but never for free: each repeat draws half that spell\'s rune cost from the pool, and if the pool can\'t cover it, the copy skips that spell. It lasts until it is destroyed or runs out.'];
+  const HASTE = ['Haste', 'Faster movement and casting for {w} while it lasts. It binds a Sigil rune.'];
   const SELF_HIT = { // no Shield or Sigil: Magicka's self casts
     water: ['Douse', 'puts out burning and leaves {w} wet'],
     life: ['Heal', 'heals {w} at once, in one burst'],
@@ -258,10 +259,10 @@ const module = { exports: {} };
     },
     sigil: {
       // Sigil makes things in the world: Force plants a turret, Area raises orbitals, Place writes a glyph.
-      // Alone, it shapes your own magic (Shield alone turns theirs around): a stored spell, rune motes, a lens, a wand.
+      // Alone, it shapes your own magic (Shield alone turns theirs around): a lens, rune motes, a snare, a wand.
       force: (p, o) => {
-        // alone, it stores a spell (docs/ideas/spell-preparation.md)
-        if (!o.sub) return ['Stored spell', 'A sigil lights on your staff: the next spell you cast is not cast but stored in it, paid and woven, binding a Sigil rune. Sigil and Force again release it at once, with no wind-up, as the cast you stored it with (the Sigil rune comes back): prepare the big one before the fight. Sigil and Force with nothing stored yet disarms the staff.'];
+        // D's Sigil part (the spell pass, built 2026-12-13): the Lens moves here and the stored spell is cut.
+        if (!o.sub) return ['Lens', 'A floating lens planted at the cursor. Any spell cast through it, yours or an ally\'s, comes out amplified: bigger and stronger. It binds a Sigil rune until it breaks or you plant another.'];
         const shot = o.subTitle.force, target = o.sub === 'life' ? 'the nearest hurt ally' : 'the nearest enemy';
         return [`${shot} turret`, `Hold Force to aim it: a device planted at the cursor when you let go. It casts the ${shot.toLowerCase()} by itself at ${target}, carrying all its elements. It never runs out on its own: each shot draws its elements from your rune pool, so it only stalls when you run dry of them, and picks up again as you regenerate. Release fires one big shot, drawing a full queue from your pool.`];
       },
@@ -272,11 +273,14 @@ const module = { exports: {} };
         return [name, `Orbs circle you, one per element rune you cast into it: they are its ammo. Each one ${hit} and is spent; together they strike harder than the spell would once. Your ring is one device: it binds one Sigil rune, and casting orbitals again adds orbs to it, up to 4 (what one full cast makes), for their elements alone. Release flings what is left at the cursor at once.`];
       },
       place: (p, o) => {
-        if (!o.sub) return ['Lens', 'A floating lens placed at the cursor. Any spell cast through it, yours or an ally\'s, comes out amplified: bigger and stronger. Shield alone is a mirror that turns their magic back; Sigil alone is a lens that sharpens yours. It stays until it breaks or you place another. Dragging changes nothing.'];
+        // D's Sigil part (proposed in the spell pass, the user leaning yes; built 2026-12-13): Sigil alone placed away is a snare glyph.
+        if (!o.sub) return ['Snare glyph', 'A plain glyph on the ground at the cursor: whoever steps on it is held in place for a moment. It binds a Sigil rune, with charges and a re-arm delay like other glyphs.'];
         const as = ` as a ${o.subTitle.place.toLowerCase()}`;
         const by = o.sub === 'life' ? 'an ally' : 'an enemy';
-        if (o.drag) return [cap(`${glyphName(o)}line glyph`), `Hold at the cursor, drag, and let go: a glyph written along the line. When ${by} crosses it, it goes off${as} along its whole length. Release sets it off at once.`];
-        return [cap(`${glyphName(o)}glyph`), `A glyph on the ground at the cursor. It arms after a moment and goes off${as} when ${by} steps on it. Release sets it off at once. Drag before letting go to write a line glyph.`];
+        // D's Sigil part: glyphs get charges by payload runes, with a re-arm delay.
+        const charges = ' It binds a Sigil rune, and has one charge per element rune in it, re-arming after a moment between them.';
+        if (o.drag) return [cap(`${glyphName(o)}line glyph`), `Hold at the cursor, drag, and let go: a glyph written along the line. When ${by} crosses it, it goes off${as} along its whole length.${charges} Release sets it off at once.`];
+        return [cap(`${glyphName(o)}glyph`), `A glyph on the ground at the cursor. It arms after a moment and goes off${as} when ${by} steps on it.${charges} Release sets it off at once. Drag before letting go to write a line glyph.`];
       },
       conjure: (p, o) => {
         if (!o.sub) return ['Sculpting wand', 'A conjured wand for spell sculpting. While you hold it, your spells do only what you mean: your harm spares allies (no friendly fire from you) and your heals spare enemies. It takes your Weapon cast, and lasts until it breaks or you conjure another.'];
@@ -500,8 +504,8 @@ const module = { exports: {} };
       const rest = uniq.filter((e) => e !== 'sigil');
       out.id = 'sigil/self'; out.form = 'sigil';
       if (!rest.length) {
-        out.formName = 'Double'; out.title = DOUBLE[0] + (ally ? ' (of the ally)' : '');
-        out.text = cap(who(DOUBLE[1], ally));
+        out.formName = 'Aura'; out.title = HASTE[0] + (ally ? ' (on ally)' : '');
+        out.text = cap(who(HASTE[1], ally));
         return;
       }
       out.formName = 'Aura';
@@ -569,7 +573,7 @@ const module = { exports: {} };
     ['Tidal wave', ['shield', 'water', 'water'], 'force', {}, 'Shield + Force: a wave that sweeps forward and breaks. Water soaks everyone it passes; Earth knocks them down.'],
     ['Ring of stone', ['shield', 'earth'], 'area', {}, 'A closed ring around you, no gaps.'],
     ['Flamethrower turret', ['sigil', 'fire', 'fire'], 'force', {}, 'Sigil + Force plants a turret that casts the Force spell of the other elements. Each shot draws those elements from your pool; it stalls only when you run dry.'],
-    ['Lens', ['sigil'], 'place', {}, 'Sigil alone: a floating lens at the cursor. Anything cast through it, by you or an ally, comes out amplified.'],
+    ['Lens', ['sigil'], 'force', {}, 'Sigil alone: a floating lens at the cursor. Anything cast through it, by you or an ally, comes out amplified.'],
     ['Stone orbitals', ['sigil', 'earth', 'fire'], 'area', {}, 'Orbs circle you and strike whatever comes close. Release flings what is left.'],
     ['Glyph', ['sigil', 'fire', 'earth'], 'place', {}, 'A trap at the cursor. It goes off when an enemy steps on it.'],
     ['Line glyph', ['sigil', 'lightning', 'arcane'], 'place', { drag: true }, 'Drag while placing: whatever crosses the line sets it off.'],
@@ -586,7 +590,7 @@ const module = { exports: {} };
     ['Ethereal Shift', '?', 'Moved to Magicks: Shield + Arcane on yourself is now just a ward against arcane.'],
   ];
 
-  const api = { ELEMENTS, BASE, ALL, MAX, CANCEL, COMBINE, runesOf, MIX, SHAPE, LIFE_LEND, addElement, resolve, dominant, PAYLOAD, AURA, AURA_COAT, WARD_COAT, DOUBLE, SELF_HIT, WEAPON, CELLS, FORMS, FORM_NAME, CASTS, COST, LEAVES, DROPPED, STRUCTURES };
+  const api = { ELEMENTS, BASE, ALL, MAX, CANCEL, COMBINE, runesOf, MIX, SHAPE, LIFE_LEND, addElement, resolve, dominant, PAYLOAD, AURA, AURA_COAT, WARD_COAT, HASTE, SELF_HIT, WEAPON, CELLS, FORMS, FORM_NAME, CASTS, COST, LEAVES, DROPPED, STRUCTURES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SpellTreeC = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 

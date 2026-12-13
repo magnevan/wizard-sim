@@ -87,5 +87,4 @@ export const orbitKnobs = knobUniforms('3d.sigil', {
 
 export const bodySigilKnobs = knobUniforms('3d.sigil', {
   uKAura: [1, { min: 0, max: 2, help: 'Aura chalk, elemental nodes and Haste trails' }],
-  uKStore: [1, { min: 0, max: 2, help: 'Stored spell and release flash' }],
 }).k;

@@ -30,8 +30,6 @@ import type { BodyFx } from './fx/infusion';
 export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
-/** A Double: its owner's wizard, tinted violet. */
-const DOUBLE_TINT = 0xd8b4ff;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
 /** A stand-in's height (u) by rig, for bodies with no model. */
@@ -108,7 +106,7 @@ export class Bodies3D {
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);
-      const tint = b.kind[i] === KIND.double ? DOUBLE_TINT : 0xffffff;
+      const tint = 0xffffff;
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };

@@ -32,9 +32,9 @@ export type Shape =
   | 'nova' | 'quake' | 'discharge'                        // Area
   | 'patch' | 'blast' | 'geyser' | 'strike' | 'spring'    // Place
   | 'swing' | 'palm' | 'imbue'                            // Weapon (swing: the bare staff; imbue: the imbued burst)
-  | 'self' | 'blink' | 'store'
+  | 'self' | 'blink'
   | 'wave' | 'ring' | 'arcwall' | 'drawnwall' | 'ward' | 'guard' // Shield
-  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'lens' | 'wand' | 'weapon' | 'aura' | 'double' // Sigil
+  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'lens' | 'wand' | 'weapon' | 'aura' // Sigil
   | 'todo';                                               // in the rules, not in the engine yet
 
 /** The S2 shape change that bends a spell (only the leading one applies). */
@@ -102,7 +102,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
 
   if (has('shield')) spec.wall = has('earth') ? WALL.rock : has('ice') ? WALL.ice : queue.some((e) => e !== 'shield') ? WALL.curtain : WALL.barrier;
   if (cast === 'self') {
-    spec.shape = d.id === 'elements/self' ? 'self' : d.id === 'shield/self' ? 'ward' : queue.length > 1 ? 'aura' : 'double'; // Sigil alone on yourself: the Double
+    spec.shape = d.id === 'elements/self' ? 'self' : d.id === 'shield/self' ? 'ward' : 'aura'; // Sigil alone on yourself: Haste (an aura with no elements)
     return spec;
   }
   switch (d.form as Element) {
@@ -144,9 +144,9 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (d.form === 'water' && !scald && (cast === 'force' || cast === 'area' || cast === 'conjure')) spec.mod = 'push'; // the Water burst pushes too
       return spec;
     case 'sigil':
-      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'store'; // Sigil alone: the stored spell (Blink is Shield's)
+      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'lens'; // Sigil alone: the Lens, placed like a turret (Blink is Shield's)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
-      else if (cast === 'place') spec.shape = d.sub ? (d.drag ? 'lineglyph' : 'glyph') : 'lens';
+      else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
       else spec.shape = d.sub ? 'weapon' : 'wand';
       return spec;
     case 'shield':

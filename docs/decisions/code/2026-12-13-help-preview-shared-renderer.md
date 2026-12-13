@@ -19,11 +19,12 @@ topic: 3D view
 - Effects for seat 0 alone (`Spells3D`'s `seats`): the Arcane beams' slots and the sprays are per seat. Memory once opened went from 55 to 46 MB. The rest is the effects' fixed pools (the frost arc alone reserves 14,000 segments), sized for the whole game rather than per seat.
 - A fresh picture at most 30 times a second; the frames between show the last one again (`FxStage.present`, 0.05 ms), since the game's frame covers the box. About 3.5 ms a frame before, about 1.7 ms after.
 - The picture is drawn on the panel's own art grid (`FxStage.resolution`, scaled up by the nearest pixel: `pixelated`), so it reads as part of the pixel-art panel at any screen size, and draws fewer pixels on a high-density screen.
-- Each loop of the demo builds fresh bodies; `Bodies3D.dispose` now frees each model copy's skeleton, whose bone texture leaked one a loop (and one a body model on every room switch in the game).
+- Each loop of the demo builds fresh bodies; `Bodies3D.dispose` now frees each model copy's skeleton, whose bone texture leaked one a loop (and one a body model on every room switch in the game), and its bow's parts.
+- **Freed a second after the panel shuts** (the user's call: memory matters more than a quick reopen). Measured over five opens: the heap goes from 166 MB to 210 MB open and back to within about 0.3 MB of where it was after each close. Each open builds it again: about 0.15 s of one frame in software GL (0.45 s the first time, compiling shaders), as the panel finishes sliding in.
+- Freeing it showed three leaks, now fixed. Fire's and Cold's force-field coats were one module-wide object each, so a second `ForceFields` (the preview's) took their meshes from the game's, and freeing it disposed the game's: each `ForceFields` now makes its own (`force-field.ts` `makeLooks`). The same shared coat kept the whole freed preview reachable. And the effects' `dispose()` misses some particle batches ([#145](https://github.com/magnevan/wizard-sim/issues/145)), which the renderer's shader cache keeps: `Preview3D.dispose` disposes whatever is still in its effect scenes, once. One GPU texture per open is still unaccounted for (#145).
 
 **Rejected.**
 - Smaller pools for the preview, or building each effect on first use: the pools are spread over about fifteen effects, and building on first use would give the game a hitch on each family's first cast. Revisit if the 46 MB matters.
-- Freeing the preview while the panel is shut: memory back, but each reopen pays the build again.
 - Rendering the preview to a texture and drawing it in the panel's 2D canvas: a GPU-to-CPU read each frame.
 - Showing the preview inside the game's own scene (a corner of the world): it would sit in the game's lighting, fog and fades.
 

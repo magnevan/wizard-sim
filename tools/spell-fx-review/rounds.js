@@ -2067,4 +2067,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else: should heat and embers get the painted treatment next, or push the lava further?',
   },
+  {
+    id: 'shield-9',
+    group: 'Shield',
+    topic: 'Wards',
+    tab: 'Glass skins and stone slabs',
+    el: 'neutral',
+    date: '2026-12-13',
+    title: 'The wards: glass skins, and stone armour as slabs',
+    lead: 'Phase 3, step 2: the wards, Shield cast on yourself. Two parts today: every elemental ward as a glass skin (built and merged), and the stone armour, which took three tries to find and is being rebuilt as you agreed.',
+    items: [
+      { id: 'skins', title: 'Glass skins (merged)', text: 'Built by Codex (gpt-6.3-astra) in two rounds. Every ward is a close egg-shaped shell of Shield’s glass round the wizard, and the lead element takes the skin over: Fire flame, Cold frost, Water a film, Lightning arcs, Arcane runes, Steam vapour, Life pollen. A mix shows the lesser element in the same skin, sparser. The mirror ward is clear glass with a gold rim that flashes as it reflects a shot, and shatters into facets that dissolve as they fall. The heal’s imbue is a lighter skin that fades over 20 s. The sheets show all seven elements, two mixes and the mirror at 1 s, close (view 14) and at the game camera (view 26). Weak spots: Cold and Water are the closest pair at game distance; the staff can graze the rim.', img: ['wd-review-14.jpg', 'wd-review-26.jpg'], vid: [['wd-mirror.mp4', 'The mirror ward'], ['wd-reflect.mp4', 'The mirror reflecting a shot'], ['wd-drain.mp4', 'A ward draining to its break'], ['wd-fire.mp4', 'The Fire ward']], ask: 'How are the ward skins?' },
+      { id: 'armour-way', title: 'Stone armour: the way here', text: 'For the record. The first stone armour was rock plates on the body, then chunkier plates with the coats taking them over; your verdict: “These armors look really silly”. Then a Codex sheet of six directions; you said “3 and 4 are the promising ones”, so both were piloted in plain stone: 3, orbiting slabs (Codex), and 4, a stone skin, the robe turned to a cracked statue (a Claude agent). 4 read more strongly at the game camera but hid the robe’s colour, and its ring read like a selection circle. You picked 3: “I like 3, but if we do that we have to make sure enemies stop at the barrier distance”.', img: ['wd-armour-coats.jpg', 'wd-armour-wear.jpg', 'wd-stone-armour-1.jpg', 'wd-pilot-3-slabs.jpg', 'wd-pilot-4-skin.jpg', 'wd-pilot-4-skin-game.jpg'], vid: [['wd-pilot-3-slabs.mp4', 'Pilot 3: orbiting slabs'], ['wd-pilot-4-skin.mp4', 'Pilot 4: stone skin']] },
+      { id: 'slabs', title: 'Slabs, now (an in-between take)', text: 'The slabs fitted to the ring where enemies now stop, so the goblins strike at the slabs, not the robe. This is an in-between take, not the design: the one we agreed is being built now. Three slabs, sized by the Earth runes, each blocking a blow whole (allies’ spells too) up to an allowance, racing to meet blows; one slab covers the hits from one direction. The next round will show it. Judge the look of the slabs so far.', vid: [['wd-slabs-melee.mp4', 'Goblins striking at the slabs']], ask: 'How do the slabs look so far?' },
+    ],
+    general: 'Anything else about the wards',
+  },
 ];

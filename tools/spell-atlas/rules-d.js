@@ -1,6 +1,6 @@
 /* Spell tree, Proposal D: proposal C ("form × payload") with the element identities and the casting styles.
- * NOT the game's rules yet: the game still runs rules-c.js (synced by game/scripts/sync-rules.mjs). This file is the
- * agreed target, written down on 2026-11-28 from docs/world/elements.md, docs/ideas/casting-styles.md,
+ * The game's rules since 2026-12-13 (synced by game/scripts/sync-rules.mjs; rules-c.js is the old set, kept for the Atlas).
+ * Its text runs ahead of the sim: what is built so far, and the steps left, are docs/threads/spell-rules-d.md. Written down on 2026-11-28 from docs/world/elements.md, docs/ideas/casting-styles.md,
  * docs/explorations/2026-11-28-spell-ramifications.md and the spell pass (docs/explorations/2026-11-27-spell-pass.md).
  * Building it into the game is docs/threads/spell-rules-d.md. Audit: node tools/spell-atlas/audit-c.js rules-d.js
  *

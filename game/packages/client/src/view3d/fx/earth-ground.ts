@@ -28,7 +28,7 @@ import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
 import { SIGIL_GLSL } from './zone-sigil';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
-import { selfDraws, geyserExtra, isEarthQuake, isEarthLine, isEarthGeyser } from './from-sim';
+import { burstSpec, selfDraws, geyserExtra, isEarthQuake, isEarthLine, isEarthGeyser } from './from-sim';
 
 /** Each pool's next free slot this frame. */
 type Slots = Record<'tile' | 'spine' | 'chip' | 'fist' | 'ring' | 'rib' | 'col' | 'mark' | 'jet' | 'glyph' | 'veil', number>;
@@ -287,8 +287,8 @@ export class EarthGround {
     const tick = w.clock[0], t = tick / 60;
     for (const e of w.events) {
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
-      if (e.kind === 'burst' && seat && isEarthQuake(specOf(w, e.who))) {
-        const sp = specOf(w, e.who);
+      const sp = e.kind === 'burst' && seat ? burstSpec(w, e, specOf(w, e.who)) : null;
+      if (sp && isEarthQuake(sp)) {
         this.add({ kind: 'quake', key: `q${tick}:${e.who}`, t, x: e.x, z: e.y, r: e.amount ?? 3, n: Math.max(1, Math.min(5, sp.sizeN || sp.formN || 1)), seed: (tick * 13 + e.who * 7) % 9973, ux: 0, uz: 0, len: 0, go: 0, extra: sp.look !== EL.earth ? sp.look : 0 });
       }
       if (e.kind === 'move' && seat && isEarthLine(e)) {

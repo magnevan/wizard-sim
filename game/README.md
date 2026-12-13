@@ -36,7 +36,7 @@ npm run move-decls -- a.ts b.ts X,Y       # move top-level declarations between 
 npm run fps:lab -- 10  # a lab page's frame rate on the real GPU, headed Chrome (--page, --query); the page must animate and walk on WASD
 npm run preview        # serve the last build (vite preview)
 npm run artifact       # build + package artifact/ for a claude.ai link
-npm run sync-rules     # after a rules change in tools/spell-atlas/rules-c.js
+npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)
@@ -96,7 +96,7 @@ content/   the maps: maps/world.ldtk (LDtk 1.5.3) and one .ldtkl per room. READM
 packages/
   content/ @wizard-sim/content (node only): the map build (LDtk -> sim/src/rooms.gen.ts), content:check (with LDtk's pinned
            JSON schema in schema/) and the grid CLI.
-  rules/   @wizard-sim/rules: spell grammar C. rules-c.gen.js is generated from the Atlas's rules-c.js (the source of truth
+  rules/   @wizard-sim/rules: spell grammar D. rules-d.gen.js is generated from the Atlas's rules-d.js (the source of truth
            while rules are reviewed there); index.ts types it. Pure data and string logic, so it is safe in the sim.
   sim/     @wizard-sim/sim: the game. No DOM, no clock, no async, no Math.sin. tsconfig has no DOM lib and a test bans the rest.
     world.ts   all state, in fixed-capacity typed arrays (struct of arrays); buffers() lists them
@@ -226,7 +226,7 @@ Two wizards on one machine, the Atlas rules driving real casts, the Pixel Battle
 1. ~~The cast pipeline~~, ~~spell shapes, statuses, surfaces~~, ~~structures~~, ~~enemies and waves~~ (steps A–C).
 2. ~~**The look** (step D)~~: the Pixel Battlefield actors, floor, lights and HUD and the VFX gallery's effects and deaths are ported (`packages/client/src/art/`). New effects keep being added as features land.
 3. ~~**Local co-op** (step E)~~: gamepads join seats 1–3 in the loop (`gamepad.ts`, `main.ts`), and the camera frames everyone (`camera.ts` follows the living wizards in an arena bigger than the view, such as Survive's). Online co-op came on top (above).
-4. The rules stay as the generated copy of the Atlas's `rules-c.js` (Claude's call: the Atlas is where the user reviews rules, so one source is simpler than a TypeScript port; the typed wrapper covers what the game needs).
+4. The rules stay as the generated copy of the Atlas's rules file (`rules-d.js` since 2026-12-13, `rules-c.js` before) (Claude's call: the Atlas is where the user reviews rules, so one source is simpler than a TypeScript port; the typed wrapper covers what the game needs).
 
 (Steps D and E were the pixel game's; the 3D game replaced it on 2026-11-25 and the pixel code was deleted on 2026-11-30.)
 

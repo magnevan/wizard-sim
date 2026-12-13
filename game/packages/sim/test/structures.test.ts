@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, DEVICE, EL, KIND, NO_INPUT, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  BTN, DEVICE, EL, KIND, NO_INPUT, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -185,14 +185,14 @@ describe('Shield', () => {
     }
   });
 
-  it('Sigil alone moves between the lens and the motes by moving the cursor (#15)', () => {
+  it('Sigil alone moves between the snare glyph and the motes by moving the cursor (#15)', () => {
     for (const end of ['me', 'away'] as const) {
       const { w, d } = arena();
       d.aimAt(end === 'me' ? 4 : 0, 0).queue('sigil').tick({ buttons: BTN.area }, 3);
       d.aimAt(end === 'me' ? 0 : 4, end === 'me' ? 0 : 2).tick({ buttons: BTN.area }, 3);
       d.tick({}, 40);
       expect(w.seats.motes[0] > 0).toBe(end === 'me');
-      expect(devices(w, DEVICE.lens)).toBe(end === 'me' ? 0 : 1);
+      expect(devices(w, DEVICE.glyph)).toBe(end === 'me' ? 0 : 1);
     }
   });
 
@@ -391,18 +391,67 @@ describe('Shield', () => {
 });
 
 describe('Sigil', () => {
-  it('the stored spell: Sigil alone on Force arms the staff, the next spell is held, and an empty Force releases it with no wind-up', () => {
-    const { w, d } = arena(2);
-    w.bodies.x[1] = 1.4; w.bodies.y[1] = 0; w.bodies.team[1] = 9; // a foe beside you
-    d.aimAt(4, 0).queue('sigil').cast(BTN.force, 1, 20);
-    expect(w.seats.storeArm[0]).toBe(1);
-    d.queue('fire', 'fire').ring(2, 40); // a Fire ring: stored, not cast
-    expect(w.seats.storeLen[0]).toBe(2);
-    expect(w.bodies.hp[1]).toBe(100);
+  it('Sigil alone on Force plants the Lens at the cursor', () => {
+    const { w, d } = arena();
+    d.aimAt(4, 1).queue('sigil').cast(BTN.force, 1, 20);
+    expect(devices(w, DEVICE.lens)).toBe(1);
+    const k = Array.from(w.devices.type).indexOf(DEVICE.lens);
+    expect(w.devices.x[k]).toBeCloseTo(4, 0);
+    expect(w.devices.y[k]).toBeCloseTo(1, 0);
     expect(w.seats.runes[EL.sigil - 1]).toBeLessThan(RUNES.max.sigil - 0.9); // it binds a Sigil rune
-    d.queue('sigil').tick({ buttons: BTN.force }); // Sigil + Force releases it: the ring goes off this very tick
-    expect(w.bodies.hp[1]).toBeLessThan(100);
-    expect(w.seats.storeLen[0]).toBe(0);
+  });
+
+  it('Sigil alone on yourself is Haste: faster walking; on an ally, theirs', () => {
+    const walked: number[] = [];
+    for (const haste of [false, true]) {
+      const { w, d } = arena();
+      if (haste) { d.queue('sigil').cast(BTN.self, 1, 20); expect(hasted(w, 0)).toBe(true); } else d.tick({}, 22);
+      const x0 = w.bodies.x[0];
+      d.tick({ moveX: 127 }, 60);
+      walked.push(w.bodies.x[0] - x0);
+    }
+    expect(walked[1]).toBeGreaterThan(walked[0] * (STRUCT.hasteMult - 0.1));
+    const { w, d } = arena(2);
+    w.bodies.x[1] = 4; w.bodies.y[1] = 0;
+    d.aimAt(4, 0).queue('sigil').cast(BTN.self, 1, 20);
+    expect(hasted(w, 1)).toBe(true);
+    expect(hasted(w, 0)).toBe(false);
+  });
+
+  it('the Lightning aura arcs to the enemy close by, the wettest first, every half second', () => {
+    const { w, d, dummy } = arena();
+    const dry = dummy(1.5, 0), wet = dummy(-1.8, 0, 9);
+    w.bodies.wet[wet] = 600; // wet for ten seconds
+    d.queue('sigil', 'lightning').cast(BTN.self, 1, 20);
+    expect(w.seats.aura[0]).toBeGreaterThan(0);
+    expect(hasted(w, 0)).toBe(false); // an aura with Lightning is no Haste
+    w.bodies.wet[wet] = 600; // wet for ten seconds
+    d.tick({}, 31);
+    expect(w.bodies.hp[wet]).toBeLessThan(400);
+    expect(w.bodies.hp[dry]).toBe(400);
+  });
+
+  it('a glyph has one charge per element rune and re-arms between them', () => {
+    const { w, d, dummy } = arena();
+    const t = dummy(4, 0);
+    d.queue('sigil', 'fire', 'fire').place(4, 0);
+    const k = Array.from(w.devices.type).indexOf(DEVICE.glyph);
+    expect(w.devices.charges[k]).toBe(2);
+    d.tick({}, Math.round(60 * STRUCT.glyphArm) + 2);
+    expect(w.devices.charges[k]).toBe(1); // the first went off: it is re-arming
+    expect(devices(w, DEVICE.glyph)).toBe(1);
+    d.tick({}, Math.round(60 * STRUCT.glyphRearm) + 2);
+    expect(devices(w, DEVICE.glyph)).toBe(0); // the last charge is spent
+    expect(w.bodies.burn[t] + (400 - w.bodies.hp[t])).toBeGreaterThan(0);
+  });
+
+  it('the snare glyph (Sigil alone placed away) holds whoever steps on it', () => {
+    const { w, d, dummy } = arena();
+    const t = dummy(4, 0);
+    d.queue('sigil').place(4, 0);
+    d.tick({}, Math.round(60 * STRUCT.glyphArm) + 2);
+    expect(w.bodies.root[t]).toBeGreaterThan(0);
+    expect(w.bodies.hp[t]).toBe(400); // it holds, it doesn't hurt
   });
 
   it('your orbit is one device: more orbital casts add orbs to the ring, which binds one Sigil rune', () => {
@@ -549,9 +598,9 @@ describe('Sigil', () => {
   it('the lens amplifies a beam through it', () => {
     const a = arena(), b = arena();
     const ta = a.dummy(7, 0), tb = b.dummy(7, 0);
-    a.d.queue('sigil').place(3.5, 0);
+    a.d.aimAt(3.5, 0).queue('sigil').cast(BTN.force, 1, 30);
     expect(devices(a.w, DEVICE.lens)).toBe(1);
-    b.d.tick({}, 30 + 4); // keep the two runs in step
+    b.d.tick({}, 1 + 1 + 30); // keep the two runs in step
     for (const { d } of [a, b]) d.aimAt(7, 0).queue('arcane').cast(BTN.force, 90, 5);
     expect(400 - a.w.bodies.hp[ta]).toBeGreaterThan((400 - b.w.bodies.hp[tb]) * 1.3);
   });
@@ -632,30 +681,6 @@ describe('Sigil', () => {
     expect(w.seats.guard[0]).not.toBe(0);
   });
 
-  it('the Double repeats your spell from its own spot, for half the runes', () => {
-    const { w, d, dummy } = arena();
-    const t = dummy(5, 0);
-    d.queue('sigil').cast(BTN.self, 1, 20);
-    const dbl = w.seats.double[0];
-    expect(w.bodies.kind[dbl]).toBe(KIND.double);
-    const earth0 = rune(w, 'earth');
-    d.aimAt(5, 0).queue('earth').cast(BTN.force, 2, 90);
-    // Two rocks: yours (one rune) and the Double's (half a rune).
-    expect(earth0 - rune(w, 'earth')).toBeGreaterThan(1.5 - 2 * RUNES.regen); // less a little regen while the rocks fly
-    expect(w.bodies.hp[t]).toBeLessThan(400 - 8);
-  });
-
-  it('enemies go for the Double first', async () => {
-    const { ARCH, ARCHETYPES, TEAM, spawnBody } = await import('../src');
-    const { w, d } = arena();
-    d.queue('sigil').cast(BTN.self, 1, 20);
-    const a = ARCHETYPES[ARCH.swarmer];
-    const e = spawnBody(w, -1, KIND.enemy, TEAM.enemies, 6, 3, a.hp, a.radius);
-    w.bodies.arch[e] = ARCH.swarmer;
-    d.tick({}, 5);
-    expect(w.bodies.target[e]).toBe(w.seats.double[0]);
-  });
-
   it('Blink goes all the way to the cursor', () => {
     const { w, d } = arena();
     d.aimAt(9, 3).queue('shield').tick({ buttons: BTN.force });
@@ -671,22 +696,9 @@ describe('Sigil', () => {
     expect(w.bodies.x[0]).toBeGreaterThan(6);
   });
 
-  it('the Double follows you and echoes a beam from its own spot', () => {
-    const { w, d, dummy } = arena();
-    const t = dummy(6, 0);
-    d.queue('sigil').cast(BTN.self, 1, 20);
-    const dbl = w.seats.double[0];
-    d.tick({ moveX: 127 }, 60);
-    expect(w.bodies.x[dbl]).toBeGreaterThan(2); // it walked along with us
-    const hp0 = w.bodies.hp[t];
-    d.aimAt(9, 0).queue('arcane').cast(BTN.force, 90, 0);
-    expect(w.seats.dblPaid[0]).toBe(1);
-    expect(hp0 - w.bodies.hp[t]).toBeGreaterThan(0);
-  });
-
   it('double-tapping Sigil over one of your creations dismisses it and gives its rune back', () => {
     const { w, d } = arena();
-    d.queue('sigil').place(3, 0); // a lens at (3, 0)
+    d.aimAt(3, 0).queue('sigil').cast(BTN.force, 1, 20); // a lens at (3, 0)
     expect(devices(w, DEVICE.lens)).toBe(1);
     const before = rune(w, 'sigil');
     d.aimAt(3, 0).queue('sigil', 'sigil');
@@ -744,7 +756,7 @@ describe('Sigil', () => {
 
   it('a double tap with nothing under the cursor is just a cancel', () => {
     const { w, d } = arena();
-    d.queue('sigil').place(3, 0);
+    d.aimAt(3, 0).queue('sigil').cast(BTN.force, 1, 20);
     d.aimAt(-5, 4).queue('sigil', 'sigil');
     expect(devices(w, DEVICE.lens)).toBe(1);
   });
@@ -752,15 +764,15 @@ describe('Sigil', () => {
   it('out of Sigil runes, one press recalls nothing; a double-tap over nothing recalls your oldest creation', () => {
     const { w, d, dummy } = arena();
     dummy(9, 5);
-    d.queue('sigil').place(3, 0);            // 1: lens
-    d.queue('sigil').cast(BTN.self, 1, 20);  // 2: Double
+    d.aimAt(3, 0).queue('sigil').cast(BTN.force, 1, 20); // 1: lens
+    d.queue('sigil').cast(BTN.self, 1, 20);  // 2: Haste
     d.queue('sigil', 'fire').aimAt(4, 4).cast(BTN.force, 1, 20); // 3: turret
     w.seats.runes[elementId('sigil') - 1] = 0.2; // all bound, none regenerated
     d.aimAt(-6, -6).queue('sigil');          // one dry press: nothing goes
     expect(devices(w, DEVICE.lens)).toBe(1);
     d.tick({}, 5).queue('sigil');            // a second, quickly, over nothing: the lens (oldest) goes
     expect(devices(w, DEVICE.lens)).toBe(0);
-    expect(w.seats.double[0]).toBeGreaterThanOrEqual(0);
+    expect(hasted(w, 0)).toBe(true); // auras run out on their own: recalling takes devices and weapons
   });
 
   it('every Shield and Sigil cell compiles to an engine shape', () => {

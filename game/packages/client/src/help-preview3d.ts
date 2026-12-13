@@ -8,8 +8,10 @@
  * WebGL context. It never touches the game's world. The one piece of sim module state a hit leaves behind (the hit
  * kind, hit.ts) is put back after every preview step; test/help-preview-isolation.test.ts checks the game's hash.
  *
- * It costs nothing while the panel is shut: main3d.ts steps and draws it only while the panel is open, and builds it
- * on the first open. why: code/2026-12-13-help-preview-shared-renderer
+ * It costs nothing while the panel is shut: help-panel.ts steps and draws it only while the panel is open, and builds it
+ * on the first open. While open it stays light: effects for seat 0 alone, a picture on the panel's own art grid, and a
+ * fresh picture at most REDRAW_HZ times a second (the frames between show the last one again, since the game's frame
+ * covers the box). why: code/2026-12-13-help-preview-shared-renderer
  */
 import * as THREE from 'three';
 import {
@@ -29,6 +31,8 @@ const WIZ: [number, number] = [-2.6, -5], DUMMY: [number, number] = [0, -5];
 const RETREAT_START = 1.0, RETREAT_LOOK = 1.6;
 /** Ground in view, top to bottom (u): the wizard, the dummy and a ring round either fit. */
 const VIEW_H = 6.5;
+/** Fresh pictures a second; the sim and the poses still step at 60. */
+const REDRAW_HZ = 30;
 
 /** What a preview copies from the player before each loop (their weapon and guard, for the hands' moves). */
 export type Setup = (w: World) => void;
@@ -48,6 +52,9 @@ export class Preview3D {
   private tick = 0;
   private loaded = false;
   private alpha = 0;
+  /** When the last fresh picture was drawn (ms), and into which box. */
+  private drawnAt = -1e9;
+  private drawnBox = '';
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.sun = setupStage(renderer, this.scene);
@@ -68,7 +75,8 @@ export class Preview3D {
     devRefillRunes(this.world, 0);
     this.start = snapshot(this.world);
     this.bodies = new Bodies3D(this.scene);
-    this.spells = new Spells3D(this.scene, () => 0);
+    this.spells = new Spells3D(this.scene, () => 0, { seats: 1 });
+    this.spells.stage.pixelated = true;
     void this.spells.load().then(() => { this.loaded = true; });
   }
 
@@ -115,9 +123,17 @@ export class Preview3D {
     setHitKind(kind);
   }
 
-  /** Draws the preview into `box` (CSS px from the canvas's bottom left) of the renderer's canvas. */
-  draw(renderer: THREE.WebGLRenderer, box: { x: number; y: number; w: number; h: number }, now: number): void {
+  /**
+   * Draws the preview into `box` (CSS px from the canvas's bottom left) of the renderer's canvas, one picture pixel to
+   * every `px` CSS px (the panel's art scale), scaled up by the nearest pixel.
+   */
+  draw(renderer: THREE.WebGLRenderer, box: { x: number; y: number; w: number; h: number }, now: number, px = 1): void {
     if (!this.loaded || box.w < 8 || box.h < 8) return;
+    const key = `${box.x},${box.y},${box.w},${box.h}`;
+    // a little slack, so a 60 Hz display alternates rather than drifting
+    if (key === this.drawnBox && now - this.drawnAt < 1000 / REDRAW_HZ - 4) { this.spells.stage.present(renderer, box); return; }
+    this.drawnAt = now; this.drawnBox = key;
+    this.spells.stage.resolution = 1 / (px * renderer.getPixelRatio());
     const w = this.world;
     const toScene = (x: number, y: number) => new THREE.Vector3(sceneX(x), 0, sceneZ(y));
     // the camera stays on the scene, between the wizard and the dummy (further back for a Retreat)

@@ -1,6 +1,6 @@
 # Building spell rules D into the game
 
-Status: the swap is built; Sigil part built; the rest tracked as #148 · Last touched: 2026-12-13
+Status: the swap merged to main 2026-12-13 (PR #149); Sigil part built; the rest tracked as #148 · Last touched: 2026-12-13
 Record: the target rules are `tools/spell-atlas/rules-d.js` (audit: `node tools/spell-atlas/audit-c.js rules-d.js`, 0 inert additions, 47 cells, 1210 spells). Why each rule is what it is: [elements](../world/elements.md), [casting-styles](../ideas/casting-styles.md), [spell ramifications](../explorations/2026-11-28-spell-ramifications.md), [spell pass](../explorations/2026-11-27-spell-pass.md). The design thread is [element-identity](element-identity.md).
 
 ## Where it stands

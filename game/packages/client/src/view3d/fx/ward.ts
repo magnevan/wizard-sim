@@ -4,7 +4,6 @@ import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
-import { wardStyle } from './knobs3d';
 import { sceneX, sceneZ } from '../scene-map';
 import { surface } from './ward-glass';
 
@@ -44,8 +43,7 @@ type At = (i: number) => [number, number];
 
 export class WardFx {
   readonly group = new THREE.Group();
-  private geo = new THREE.SphereGeometry(1, 48, 32);
-  private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh | null }[] = [];
+  private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh }[] = [];
   // Two independent histories per body. Keep the last state before the rollback window too.
   private log = new Map<number, Skin[]>();
   private ends: Break[] = [];
@@ -140,7 +138,6 @@ export class WardFx {
     this.group.visible = false;
   }
   dispose(): void {
-    this.geo.dispose();
     for (const mesh of this.meshes) mesh.material.dispose();
   }
 
@@ -179,8 +176,8 @@ export class WardFx {
       const coat = faint ? [a.dye, 0.65, 0, 0] : glassCoats(s.wardEls, i * N_EL);
       const ids = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
       const name = 'ward.' + (ids.join('.') || (faint ? 'physical' : 'mirror'));
-      const body = wardStyle.v >= 0.5;
-      const source = body ? f.wardMesh?.(i) ?? null : null;
+      const source = f.wardMesh?.(i);
+      if (!source) continue;
       let slot = this.meshes[used];
       if (!slot || slot.source !== source) {
         if (slot) {
@@ -189,39 +186,33 @@ export class WardFx {
         }
         // A shallow clone shares the geometry, skeleton and bind transform.
         // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
-        const material = surface(ids, !!source);
-        const mesh = source ? source.clone(false) : new THREE.Mesh(this.geo, material);
+        const material = surface(ids);
+        const mesh = source.clone(false);
         mesh.material = material;
-        mesh.matrixAutoUpdate = !source;
+        mesh.matrixAutoUpdate = false;
         mesh.castShadow = mesh.receiveShadow = false;
         mesh.name = name;
         this.group.add(mesh);
         slot = this.meshes[used] = { mesh, material, source };
       } else if (slot.mesh.name !== name) {
         slot.material.dispose();
-        slot.mesh.material = slot.material = surface(ids, !!source);
+        slot.mesh.material = slot.material = surface(ids);
         slot.mesh.name = name;
       }
       used++;
       const { mesh, material } = slot;
-      mesh.visible = !body || !!source;
+      mesh.visible = true;
       const strength = faint
         ? Math.sqrt(Math.min(1, b.bless[i * 5 + resistance.indexOf(a.dye)] / ARMS.blessRate))
         : Math.min(holdOf(w, s.wardBy[i]), a.kind === WARD.mirror ? a.shots / STRUCT.mirrorShots : 1);
-      const r = body ? 0.66 : b.r[i] + (faint ? 0.7 * (0.37 + 0.13 * strength) : 0.65 + 0.15 * strength);
-      const halfHeight = body ? h * 0.5 : h * (faint ? 0.56 : 0.665);
-      const y = B.ground(x, z) + halfHeight - (body ? 0 : h * 0.04);
+      const r = 0.66, halfHeight = h * 0.5;
+      const y = B.ground(x, z) + halfHeight;
       const U = material.uniforms, dt = Math.max(0, f.t - a.hit / 60);
-      if (source) {
-        source.updateWorldMatrix(true, false);
-        mesh.matrix.copy(source.matrixWorld);
-        mesh.matrixWorldNeedsUpdate = true;
-        U.origin.value.set(sceneX(0), 0, sceneZ(0));
-        U.center.value.set(x, y, z, halfHeight);
-      } else {
-        mesh.position.set(x, y, z);
-        mesh.scale.set(r, halfHeight, r);
-      }
+      source.updateWorldMatrix(true, false);
+      mesh.matrix.copy(source.matrixWorld);
+      mesh.matrixWorldNeedsUpdate = true;
+      U.origin.value.set(sceneX(0), 0, sceneZ(0));
+      U.center.value.set(x, y, z, halfHeight);
       const age = Math.max(0, f.t - a.born / 60);
       if (!faint) spill(B, x, y, z, r, h, age, strength, coat);
       U.uTime.value = f.t;
@@ -260,13 +251,13 @@ export class WardFx {
       if (t < 0 || t > 0.72) continue;
       const g = B.ground(e.x, e.z),
         fade = (1 - t / 0.72) * (e.faint ? 0.22 : 1);
-      if (t < 0.18) this.flash(B, f, e.x, g + e.height * 0.52, e.z, wardStyle.v >= 0.5 ? 0.55 : 0.85, e, t, e.faint ? 0.12 : 1.5);
+      if (t < 0.18) this.flash(B, f, e.x, g + e.height * 0.52, e.z, 0.55, e, t, e.faint ? 0.12 : 1.5);
       for (let j = 0; j < (e.faint ? 9 : 36); j++) {
         const angle = j * 2.4 + e.tick,
           spin = angle + t * (7 + (j % 8));
         const y = g + e.height * (0.15 + (0.78 * ((j * 13) % 37)) / 37) + t * (1 + (j % 4)) - 6 * t * t;
         if (y < g + 0.12) continue;
-        const r = (wardStyle.v >= 0.5 ? 0.42 : 0.65) + (2 + (j % 5) * 0.56) * t,
+        const r = 0.42 + (2 + (j % 5) * 0.56) * t,
           x = e.x + r * Math.sin(angle),
           z = e.z + r * Math.cos(angle);
         const size = (0.18 + 0.072 * (j % 4)) * (e.faint ? 0.48 : 1) * Math.sqrt(1 - t / 0.72),
@@ -309,11 +300,13 @@ function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, 
     const id = coat[n],
       power = coat[n + 1];
     if (!id || id === 5) continue;
-    const count = Math.ceil((id === 4 ? 5 : 19) * power);
+    // Keep a pair of secondary arcs on opposite visible edges, even at low power.
+    const flank = id === 4 && n > 0;
+    const count = flank ? 2 : Math.ceil((id === 4 ? 5 : 19) * power);
     for (let j = 0; j < count; j++) {
-      const seed = j * 2.4 + id;
+      const seed = flank ? Math.atan2(B.right.z, B.right.x) + j * Math.PI - 0.47 : j * 2.4 + id;
       const a = seed + 0.24 * Math.sin(age * 2 + seed);
-      const phase = age * (id === 4 ? 2.4 : 0.65 + 0.14 * Math.cos(seed)) + j * 0.618;
+      const phase = age * (id === 4 ? 2.4 : 0.65 + 0.14 * Math.cos(seed)) + j * (flank ? 0.5 : 0.618);
       const p = phase % 1,
         alpha = live * Math.sin(Math.PI * p);
       const up = id !== 2 && id !== 3;
@@ -329,7 +322,7 @@ function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, 
           const rad = r * (0.77 + 0.49 * Math.sin(q * Math.PI) + 0.11 * Math.sin(k * 17 + Math.floor(phase * 7)));
           pts.push([x + rad * Math.cos(angle), y + h * (q - 0.5) * 0.72, z + rad * Math.sin(angle)]);
         }
-        B.ribbon(B.glowBuf, pts, 0.19, dyes[id], alpha, [0.33, 0.04, 1], alpha, 0.05);
+        B.ribbon(B.glowBuf, pts, flank ? 0.27 : 0.19, dyes[id], alpha, [0.33, 0.04, 1], alpha, 0.05);
         B.ribbon(B.glowBuf, pts, 0.083, [1.5, 1.2, 2], alpha, [1, 1, 1.6], alpha, 0.014);
       } else if (id === 1) {
         const rise = alpha * (0.36 + 0.52 * power);

@@ -1,4 +1,3 @@
-import { FX_U } from './stage';
 import * as THREE from 'three';
 import { glassLayers, LOOKS } from './force-field';
 import { premulMaterial } from './particles';
@@ -7,7 +6,7 @@ const vertexShader = /* glsl */ `
 #include <skinning_pars_vertex>
 uniform vec3 origin;
 uniform vec4 center;
-uniform vec4 state, strike, coat;
+uniform vec4 state, coat;
 varying vec3 vWorld, vN0, vN, shell;
 varying vec4 vWall, vCoat;
 varying float vIntro;
@@ -15,7 +14,6 @@ void main(){
   vWall = vec4(state.x,0.,0.,-1.);
   vCoat = coat;
   vIntro = 1.-smoothstep(0.,.38,state.y);
-  #ifdef BODY_LAYER
   #include <skinbase_vertex>
   #include <beginnormal_vertex>
   #include <skinnormal_vertex>
@@ -27,18 +25,6 @@ void main(){
   vWorld = (modelMatrix*vec4(transformed,1.)).xyz - origin;
   shell = (vWorld-center.xyz)/vec3(.65,center.w,.65);
   vWorld += vN0*(.035+.018*state.z);
-  #else
-  shell = position;
-  float d = length(position-strike.xyz);
-  float wave = (d-strike.w*6.)*6.;
-  float bend = .13*exp(-wave*wave-strike.w*4.);
-  vec3 p = position*(1.+bend+.065*sin(16.*state.y)*vIntro);
-  // Round shoulders, tucked crown and a slightly flared hem.
-  p.xz *= 1.-.16*p.y+.11*pow(abs(p.y),2.);
-  vWorld = (modelMatrix*vec4(p,1.)).xyz;
-  vN0 = normalize(vec3(position.x,.01,position.z));
-  vN = normalize(normalMatrix*normal);
-  #endif
   gl_Position = projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`;
 
@@ -111,10 +97,6 @@ vec4 worn(float id, float k, float u, float y, float rim, vec4 pane) {
 }`;
 
 const fragment = (ids: number[]) => /* glsl */ `
-#include <packing>
-uniform sampler2D uDepth;
-uniform vec2 uRes;
-uniform float uNear, uFar;
 ${glassLayers(ids)}
 ${worn(ids)}
 uniform vec4 state, strike, extras;
@@ -149,7 +131,7 @@ void main(){
       const offset = (j+1)*3;
       return /* glsl */ `{
       vec4 accent = coatOf(${id}.0,${strength},u,y,y-4.45,y,5.,seed+${offset}.);
-      float patches = smoothstep(.5,.77,vnoise(vec2(u*1.5,y-uTime*.53)+${offset-3}.));
+      float patches = smoothstep(.43,.7,vnoise(vec2(u*1.15,y*.8-uTime*.53)+${offset-3}.));
       layer = mix(layer,worn(${id}.0,${strength},u,y,rim,accent),patches*min(.85,2.*${strength}));
     }`;
     }).join('\n')}
@@ -157,22 +139,11 @@ void main(){
   // Refract the highlight along fine fractures as the last charges go.
   float crack = (1.-smoothstep(.0,.045,cellEdge(vec2(u,y)*1.25)))*smoothstep(.5,.85,vnoise(vec2(u,y)))*
                 (1.-smoothstep(.28,.73,hold))*(1.-lightSkin);
-  float band = exp(-abs(incidence-.42)*19.);
   float lip = exp(-abs(incidence-.29)*14.);
-  float catchLight = pow(.5+.5*sin(u*1.9+y*1.2-uTime*2.),4.);
   float shine = crack*.8+edge*1.7+shock*1.6+flash*3.+glint*1.65+sky*(.11+.27*rim);
   float grain = vnoise(shell.xy*5.+shell.z*2.+uTime*.7);
   float weak = 1.-smoothstep(.02,.55,hold);
   float live = mix(1.,(.52+.48*smoothstep(.2,.58,grain))*(.78+.22*sin(uTime*32.)),weak);
-  float a = .065+rim*1.2+band*.7+lip*.46+shine*.6;
-  vec3 col = dye*(.046+rim*(.16+.19*grain)+band*.28+lip*(1.+catchLight))+mix(dye,vec3(1.),.72)*shine;
-  col += mix(dye,vec3(1.),.76)*lip*(.36+catchLight*1.5);
-  #ifndef BODY_LAYER
-  // Fade into the staff and hat wherever the animated pose meets the skin.
-  float scene = -perspectiveDepthToViewZ(texture2D(uDepth,gl_FragCoord.xy/uRes).r,uNear,uFar);
-  float gap = scene + perspectiveDepthToViewZ(gl_FragCoord.z,uNear,uFar);
-  float contact = smoothstep(.015,.48,gap);
-  #endif
   float silhouette = 1.-smoothstep(.36,.85,incidence);
   if (coated) {
     float mantle = (.22+.78*silhouette)*(.76+.24*power);
@@ -180,24 +151,19 @@ void main(){
     if (abs(vCoat.x-2.) < .5) mantle *= .44+.56*silhouette;
     layer *= mantle;
     float seam = exp(-abs(incidence-.25)*19.);
-    float glintK = seam*(.84+catchLight)+edge;
     layer.rgb *= 1.-.78*seam;
-    col = vec3(1.36,.67,.054)*glintK + mix(dye,vec3(1.),.66)*shine;
-    a = .48*glintK+shine*.6;
-  } else if (lightSkin < .5) {
-    col += vec3(1.7,1.04,.19)*lip*(.51+catchLight);
   }
   // A slow double thread of Life travels from hem to shoulders.
   float lift = h-fract(age*.47)*1.6+.3+.09*sin(u*1.4+age*2.);
   float mend = state.w*(exp(-abs(lift)*32.)+.4*exp(-abs(lift+.09)*45.));
-  col += vec3(.57,1.,.19)*mend*(.32+rim);
   float scale = mix((.75+.25*hold)*live,.73*hold,lightSkin);
-  #ifdef BODY_LAYER
   // Preserve the seat fabric on broad faces. Concentrate colour in the folds
   // and along the grazing edge, with a moving reflection across the middle.
   float fresnel = pow(1.-clamp(incidence,0.,1.),2.);
   float border = 1.-smoothstep(.13,.53,incidence);
   float film = .18+.64*border+.32*fresnel;
+  vec3 col;
+  float a;
   if (coated) {
     col = layer.rgb*film + dye*(.64*border+.88*fresnel)
         + mix(dye,vec3(1.),.55)*(shine+.13*sky)+vec3(.48,.85,.08)*mend;
@@ -210,15 +176,11 @@ void main(){
       a *= .64;
     }
   }
-  #else
-  scale *= contact;
-  #endif
   gl_FragColor = vec4(col+layer.rgb,min(1.,a+layer.a))*max(scale,min(1.,flash+shock));
 }`;
 
-export function surface(ids: number[], body = false) {
+export function surface(ids: number[]) {
   const uniforms = {
-    ...FX_U,
     origin: { value: new THREE.Vector3() },
     center: { value: new THREE.Vector4() },
     ...Object.assign({}, ...LOOKS.filter((l) => ids.includes(l.id)).map((l) => l.uniforms)),
@@ -232,5 +194,5 @@ export function surface(ids: number[], body = false) {
     dye: { value: new THREE.Vector3() },
     uTime: { value: 0 },
   };
-  return premulMaterial(new THREE.ShaderMaterial({ defines: body ? { BODY_LAYER: 1 } : {}, uniforms, vertexShader, fragmentShader: fragment(ids) }));
+  return premulMaterial(new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: fragment(ids) }));
 }

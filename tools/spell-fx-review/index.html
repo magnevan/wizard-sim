@@ -168,7 +168,7 @@ const ELEMENTS = ['Fire', 'Cold', 'Arcane', 'Earth', 'Water', 'Lightning', 'Life
 const SHAPES = ['Steam', 'Beams', 'Arcs', 'Missiles', 'Streams', 'Rings', 'Places', 'Selfs', 'Bursts'];
 // an element's topics in one order: concepts, every cast at once, then cast by cast (Force, ring and burst, Place,
 // Self), then bodies, then Shield's own (barrier, coats, wards), then the reference study
-const TOPICS = ['Concepts', 'All casts', 'Flamethrower', 'Spray', 'Stream', 'Ring and burst', 'Patch', 'Caltrops and Impale', 'Burn', 'Burning', 'Wet', 'Bodies', 'Barrier', 'Coated fields', 'Wards', 'Devices', 'Magicka study'];
+const TOPICS = ['Concepts', 'All casts', 'Flamethrower', 'Spray', 'Stream', 'Ring and burst', 'Patch', 'Caltrops and Impale', 'Burn', 'Burning', 'Wet', 'Bodies', 'Barrier', 'Coated fields', 'Wards', 'Guards', 'Devices', 'Magicka study'];
 const TOPIC_NAME = { 'First pass': 'All casts', Magicka: 'Magicka study' };
 const sectionOf = (r) => { const g = r.group || r.tab; return GUIDES.includes(g) ? 'Guide' : g === 'Combinations' ? 'Combinations' : STYLES.includes(g) ? 'Shield and Sigil' : 'Elements'; };
 const pageOf = (r) => {

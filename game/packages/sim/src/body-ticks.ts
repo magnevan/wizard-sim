@@ -2,24 +2,32 @@
  * The bodies' per-tick upkeep: pushing apart, doubles vanishing, dummies healing and downed wizards getting up.
  */
 import { possessed } from './possess';
-import { BODY, T } from './config';
+import { BODY, STRUCT, T } from './config';
 import { len } from './geom';
 import { collideWalls } from './walls';
 import { ARCHETYPES } from './archetypes';
 import { phased } from './guards';
-import { EV, KIND, MAX_SEATS, alive, type World } from './world';
+import { EV, KIND, MAX_SEATS, WARD, alive, type World } from './world';
 
 /** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (brambles, vine knots). */
 export const fixedBody = (w: World, i: number): boolean => possessed(w, i) || w.bodies.kind[i] === KIND.dummy || (w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].rooted);
 
-/** Bodies push apart, and everyone stays in the arena. Dummies are rooted. */
+/** How far enemies keep from body `i`'s centre: its radius, or out to the slabs while it wears stone armour. */
+export function keepOut(w: World, i: number): number {
+  const r = w.bodies.r[i];
+  return i < MAX_SEATS && w.seats.ward[i] === WARD.stone ? Math.max(r, STRUCT.slabRing) : r;
+}
+
+/** Bodies push apart (enemies stop at a stone-armoured wizard's slabs), and everyone stays in the arena. Dummies are rooted. */
 export function collide(w: World): void {
   const b = w.bodies;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i)) continue;
     for (let j = i + 1; j < b.kind.length; j++) {
       if (!alive(w, j) || phased(w, i) || phased(w, j)) continue; // the Prism's Phase drifts through bodies
-      const dx = b.x[j] - b.x[i], dy = b.y[j] - b.y[i], d = len(dx, dy), min = b.r[i] + b.r[j];
+      const enemyI = b.kind[i] === KIND.enemy, enemyJ = b.kind[j] === KIND.enemy;
+      const ri = enemyJ && !enemyI ? keepOut(w, i) : b.r[i], rj = enemyI && !enemyJ ? keepOut(w, j) : b.r[j];
+      const dx = b.x[j] - b.x[i], dy = b.y[j] - b.y[i], d = len(dx, dy), min = ri + rj;
       if (d >= min || d < 1e-9) continue;
       const wi = fixedBody(w, i) ? 0 : 1, wj = fixedBody(w, j) ? 0 : 1;
       const tot = wi + wj || 1, push = min - d, ux = dx / d, uy = dy / d;

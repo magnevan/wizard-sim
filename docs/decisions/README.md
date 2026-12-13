@@ -50,6 +50,7 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-09 · [Time of day is set per visit to a place, and night is properly dark](design/2026-12-09-time-of-day-per-visit.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)

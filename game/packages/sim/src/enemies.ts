@@ -21,6 +21,7 @@ import { angleDiff, len } from './geom';
 import { HIT_KIND, addKnock, applyHit, ignite, setHitKind } from './hit';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
+import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
 import { TERRAIN_HIT, damageWall, segDist } from './walls';
@@ -124,7 +125,7 @@ export function tickEnemies(w: World): void {
     }
     b.target[i] = t;
     if (t < 0) continue;
-    const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), gap = d - b.r[i] - b.r[t];
+    const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     turnToward(w, i, atan2Turns(dy, dx));
     const speed = a.speed * b.speedMult[i] * chillPace(b.chill[i]);
 

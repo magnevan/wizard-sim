@@ -3,7 +3,7 @@
  * loop, input, panels, menu, audio and netplay, with the 3D view (view3d/). The pixel game it was copied from is gone
  * (see git history).
  *
- * Left out, for now: a help panel (F1), room music and ambience, ?scene= demos. The report box's picture is the 3D canvas without
+ * The help panel (F1, help-panel.ts) says what the queued runes do, with a live preview. Left out, for now: room music and ambience, ?scene= demos. The report box's picture is the 3D canvas without
  * the panels. The page offers the rooms with a kit scene (scenarios.ts: the court, the practice ground,
  * #practice or ?room=practice) and starts in the court; the view loads each room's scene as the room changes.
  *
@@ -42,6 +42,7 @@ import { prof } from './profiler';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { LoadingScreen } from './loading-screen';
+import { HelpPanel } from './help-panel';
 
 const start = fromLocation(location.search, location.hash);
 if (start.ally) seedOpt('ally', '1');
@@ -128,6 +129,9 @@ async function boot(): Promise<void> {
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (lab/weather.ts), to see they're there
   const stats = new StatsSlot(world, optOn('stats'));
   const inspect = new InspectSlot(world, view.camera);
+  const help = !headless || optOn('help') ? new HelpPanel(world, view, headless ? null : pads, {
+    headless, open: optOn('help'), force: opt('helpq'), row: optNum('helprow', -1), hint: optOn('helphint'), stats: optOn('helpstats'),
+  }) : null;
   /** The F7 panel's recording (bench.ts), while one runs. */
   let benchRec: BenchRecorder | null = null;
   const stopRecording = (): BenchFile | null => {
@@ -175,7 +179,7 @@ async function boot(): Promise<void> {
       const s = net!.session!;
       view.setLocalSeat(net!.seat);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { view.afterStep(w); stats.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { view.afterStep(w); help?.afterStep(w); stats.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w, net!.seat),
       };
     });
@@ -252,6 +256,7 @@ async function boot(): Promise<void> {
   const menuAsk = opt('menu');
   const menuSection = MENU_SECTIONS.find((x) => x.toLowerCase() === (menuAsk ?? '').toLowerCase());
   if (menuAsk) menu.show(menuSection ?? 'Resume');
+  if (help) help.padsBlocked = () => !!menu?.open;
 
   const runStep = () => {
     prof.begin('input');
@@ -265,6 +270,7 @@ async function boot(): Promise<void> {
     if (benchRec) { prof.begin('recording'); benchRec.afterStep(world); prof.end(); }
     prof.begin('view'); view.afterStep(world); prof.end();
     prof.begin('panels');
+    help?.afterStep(world);
     stats.afterStep();
     tools.afterStep();
     if (!headless) saves.update(world.mode.reached?.(world), partyOf(world));
@@ -321,6 +327,7 @@ async function boot(): Promise<void> {
     prof.end();
     try {
       prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
+      prof.begin('help'); help?.frame(now); prof.end();
       if (prof.on) {
         const k = world.bodies.kind;
         let bodies = 0, enemies = 0;

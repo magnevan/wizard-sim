@@ -421,7 +421,7 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   // castS, so one draw would depend on how many came before)
   for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
-    staffTip: i => run.bodies.staffTip(i), showDouble: (i, on) => run.bodies.showDouble(i, on),
+    staffTip: i => run.bodies.staffTip(i),
     wardMesh: (i) => run.bodies.wardMesh(i),
     castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
   if (HIT) drawHits(run);

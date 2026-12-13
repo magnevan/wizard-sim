@@ -5,7 +5,7 @@
  */
 import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
-import { selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
+import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
@@ -90,7 +90,7 @@ export class StandinNotes {
     switch (e.kind) {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
-        const sp = seatSpec();
+        const cast = seatSpec(), sp = cast && burstSpec(w, e, cast);
         // a geyser going off bursts with its extra, drawn by that element's own effect (geyser.ts)
         const go = this.goneOff.find((g) => g.x === e.x && g.y === e.y);
         if (go) {
@@ -121,7 +121,7 @@ export class StandinNotes {
         return;
       }
       case 'zap': {
-        const sp = seatSpec(), x2 = e.x2 ?? e.x;
+        const cast = seatSpec(), sp = blinkArea(w, e.who, cast)?.spec ?? cast, x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
         if (sp) { this.arcShape = sp.shape; this.arcLife = !!sp.heal && sp.form === EL.life && sp.shape === 'arc'; }   // a chain hop has no caster: it follows the zap before it
         if (this.arcLife && !this.standin.lightning) return;   // the Life arc (arc-life.ts, via lightning.ts)

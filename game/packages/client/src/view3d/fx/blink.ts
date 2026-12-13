@@ -41,26 +41,20 @@ function silhouette(): THREE.BufferGeometry | undefined {
   return geo;
 }
 
-function pane(shell: boolean) {
+function pane() {
   return premulMaterial(new THREE.ShaderMaterial({
     uniforms: { ...K.u, age: { value: 0 } },
-    defines: shell ? { LANDING: 1 } : {},
     vertexShader: `
       uniform float age;
       varying vec3 vN, vEye, local;
       void main(){
         local = position;
         vec3 p = position;
-        #ifdef LANDING
-          float open = 1.-smoothstep(0.,.095,age);
-          p.xz *= 1. + .46*open + .24*smoothstep(.11,.19,age);
-        #else
-          // The hem tucks in first. Opposite sides hinge toward the axis.
-          float fold = smoothstep(.065,.235,age-.017*p.y);
-          p.xz *= 1.-fold;
-          p.y *= 1.-fold*fold;
-          p.x += .54*sin(fold*3.14159)*position.z*p.y;
-        #endif
+        // The hem tucks in first. Opposite sides hinge toward the axis.
+        float fold = smoothstep(.065,.235,age-.017*p.y);
+        p.xz *= 1.-fold;
+        p.y *= 1.-fold*fold;
+        p.x += .54*sin(fold*3.14159)*position.z*p.y;
         vec4 eye = modelViewMatrix*vec4(p,1.);
         vN = normalMatrix*normal;
         vEye = -eye.xyz;
@@ -70,7 +64,6 @@ function pane(shell: boolean) {
       ${K.glsl}
       uniform float age;
       varying vec3 vN, vEye, local;
-      #ifndef LANDING
       float fracture(vec2 p){
         vec2 nearest = vec2(10.);
         for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
@@ -83,22 +76,14 @@ function pane(shell: boolean) {
         float edge = nearest.y-nearest.x;
         return 1.-smoothstep(.018,.05+min(.13,fwidth(edge)),edge);
       }
-      #endif
       void main(){
         vec3 n = normalize(vN);
         float rim = pow(1.-abs(dot(n,normalize(vEye))),2.);
         float shine = pow(max(0.,dot(n,normalize(vec3(-.6,.65,.5)))),16.);
-        #ifdef LANDING
-          float seam = abs(local.y-.82*sin(age*16.+local.x*1.4));
-          float line = exp(-seam*48.)+.35*exp(-seam*10.);
-          float fade = 1.-smoothstep(.105,.19,age);
-          float fill = .12;
-        #else
-          float line = fracture(vec2(local.x+.67*local.z,local.y)*2.25)
-            *smoothstep(.0,.085,age)*uKCracks;
-          float fade = 1.-smoothstep(.21,.28,age);
-          float fill = .58;
-        #endif
+        float line = fracture(vec2(local.x+.67*local.z,local.y)*2.25)
+          *smoothstep(.0,.085,age)*uKCracks;
+        float fade = 1.-smoothstep(.21,.28,age);
+        float fill = .58;
         float light = uKRim*(rim*1.55+shine*.66);
         vec3 c = fill*vec3(.07,.21,.34)+light*vec3(1.3,1.18,.82)+line*vec3(1.32,.57,.04);
         gl_FragColor = vec4(c,min(1.,fill+light+line))*fade;
@@ -109,7 +94,6 @@ function pane(shell: boolean) {
 export class Blink {
   readonly group = new THREE.Group();
   private body?: THREE.BufferGeometry;
-  private readonly sphere = new THREE.SphereGeometry(1, 40, 24);
   private readonly pool: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
 
   begin(): void {
@@ -117,13 +101,11 @@ export class Blink {
   }
 
   private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number): void {
-    const shell = geo === this.sphere;
-    let mesh = this.pool.find(m => !m.visible && m.geometry === geo);
+    let mesh = this.pool.find(m => !m.visible);
     if (!mesh) {
-      mesh = new THREE.Mesh(geo, pane(shell));
-      mesh.name = shell ? 'blink.shell' : 'blink.echo';
-      mesh.renderOrder = shell ? 5 : 4;
-      if (shell) mesh.scale.set(1.12, 1.58, 1.12);
+      mesh = new THREE.Mesh(geo, pane());
+      mesh.name = 'blink.echo';
+      mesh.renderOrder = 4;
       this.group.add(mesh);
       this.pool.push(mesh);
     }
@@ -135,12 +117,10 @@ export class Blink {
 
   draw(b: Batch, r: Rec, t: number): void {
     const { x, y, x2, y2 } = r, g = b.glowBuf;
-    const h = b.ground(x2, y2);
     if (t < .28) {
       this.body ??= silhouette();
       if (this.body) this.glass(this.body, t, x, b.ground(x,y), y, -Math.atan2(y2-y, x2-x));
     }
-    if (t < .19) this.glass(this.sphere, t, x2, h+1.36, y2, 0);
     const trail = 1-ramp(t,0,.21);
     if (trail > 0) {
       b.strip(g,x,y,x2,y2,.22,gold,.16*trail);
@@ -154,26 +134,10 @@ export class Blink {
       b.circle(g,a,z,radius,.075,hot,f);
     }
     b.blob(g,x,b.ground(x,y)+.1,y,.48,hot,flash);
-    // A handful of four-point reflections fly free as the shell breaks.
-    for (let i=0; i<7; ++i) {
-      const u = ramp(t,.105+.013*(i%3),r.life-.017*(i%4));
-      if (u === 0 || u === 1) continue;
-      const a = i*2.4, d = .87+u*(.7+.3*Math.sin(i));
-      const px = x2+d*Math.cos(a), pz = y2+d*Math.sin(a);
-      const py = h+.64+(i%3)*.71+1.45*u-1.62*u*u;
-      const s = .33*Math.sin(Math.PI*Math.sqrt(u));
-      b.blob(g,px,py,pz,s*1.25,gold,.85);
-      const point = (dx: number, dy: number): [number,number,number] => [
-        px+s*(dx*b.right.x+dy*b.up.x), py+s*(dx*b.right.y+dy*b.up.y), pz+s*(dx*b.right.z+dy*b.up.z),
-      ];
-      b.quad(g,point(-.26,0),point(0,1.45),point(.26,0),point(0,-1.45),hot,1);
-      b.quad(g,point(-1,0),point(0,.23),point(1,0),point(0,-.23),hot,1);
-    }
   }
 
   dispose(): void {
     this.body?.dispose();
-    this.sphere.dispose();
     for (const mesh of this.pool) mesh.material.dispose();
   }
 }

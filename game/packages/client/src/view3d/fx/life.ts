@@ -532,7 +532,7 @@ export class LifeFx {
     this.rings.afterStep(w);
     const tick = w.clock[0], ringKey = (r: RingRec): string => `${r.cast ?? r.tick}:${r.who}`;
     for (const r of this.rings.recs) {
-      const sp = specOf(w, r.who);
+      const sp = (r.parting ?? specOf(w, r.who));
       if (sp && !this.ringRunes.has(ringKey(r))) this.ringRunes.set(ringKey(r), Array.from(sp.counts));
     }
     for (const key of [...this.ringRunes.keys()]) if (!this.rings.recs.some((r) => ringKey(r) === key)) this.ringRunes.delete(key);

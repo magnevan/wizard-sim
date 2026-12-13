@@ -80,6 +80,8 @@ export interface LivePose {
   props?: readonly string[];
   /** Blocking, 0..1: the strapped guard goes from its carried place at the side to square in front of the chest (placeGuard). */
   guardUp?: number;
+  /** Sim seconds for motion about the strapped guard’s own centre. */
+  guardTime?: number;
   /** A conjured weapon's infusion (art/infuse.ts MAT): the material of its element-bearing part (INFUSED). 0: the prop's own. */
   infuse?: number;
 }
@@ -407,6 +409,8 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   for (const pr of m.meta.props ?? []) {
     const n = node(body, pr.node);
     if (!n) continue;
+    // Keep the kite near the slab's shoulder height. Include the scale in the rest transform used by pose and drops.
+    if (pr.name === 'spike') { n.scale.multiplyScalar(0.82); n.updateMatrixWorld(true); }
     // its shape in the carrier's frame, for laying it down on the ground
     const inv = n.matrixWorld.clone().invert(), box = new THREE.Box3();
     n.traverse((o) => {
@@ -580,7 +584,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   place(inst, m, p);
   if (inst.soft.length) softProps(inst, p.face, p.grip ?? (inst.soft[0].firm.includes(clipName) ? 1 : 0), p.aim, p.slide, p.haft, p.arc);
   blendPose(inst, key, p, 1, looping);
-  placeGuard(inst, p.guardUp ?? 0, sling);
+  placeGuard(inst, p.guardUp ?? 0, sling, p.guardTime);
   if (fall >= 0) dropProps(inst, p.t - fall);
 }
 
@@ -747,12 +751,12 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
  * Where a guard sits, in torso lengths (hips to shoulders: this wizard is short-legged and big-headed, so hip heights put
  * it at his ear), from his shoulders, so a clip that twists his torso turns the guard with it.
  * (The numbers are GUARD_PLACE's.) Carried: carryUp above the hips, carryOut out past the left shoulder and carryAhead forward, its face turned
- * carryAngle from the front out to the side and its top leaning out by carryTilt. Raised: blockUp above the hips,
+ * carryAngle from the front out to the side and its top offset by carryTilt. Raised: blockUp above the hips,
  * blockAhead in front of the shoulders (blockOut sideways, toward his left) plus blockSize of its own half height (a tower stands further out), square on.
  */
 const GUARD_PLACE = {
-  carryUp: 0.31, carryOut: 1.2, carryAhead: 1, carryAngle: 2.5, carryTilt: 0.2,
-  blockUp: 1.19, blockAhead: 1.52, blockOut: 1.64, blockSize: 0.89, blockYaw: 1.7,
+  carryUp: 0.31, carryOut: 1.2, carryAhead: 1, carryAngle: 0.68, carryTilt: -0.13,
+  blockUp: 1.19, blockAhead: 1.52, blockOut: 1.64, blockSize: 0.89, blockYaw: 0.13,
 };
 /** A slung guard's middle: SLUNG_UP up from the hips and SLUNG_BACK back from the shoulders' middle, in torso lengths, plus its half thickness and SLUNG_WIDE of its half height (a wide guard clears the robe). */
 const SLUNG_UP = 0.75, SLUNG_BACK = 0.72, SLUNG_WIDE = 0.06;
@@ -769,7 +773,7 @@ function turnTo(out: THREE.Quaternion, up: THREE.Vector3, face: THREE.Vector3): 
  * every swing: carried at the side, or (by w, the block's ease) raised square in front of the chest. Its up is its soft
  * axis; its face is its face marker (the export's, from wizprops.py PROP_FACE). The arm's clip still moves the arm.
  */
-function placeGuard(inst: Inst, w: number, sling = 0): void {
+function placeGuard(inst: Inst, w: number, sling = 0, time = 0): void {
   const G = GUARD_PLACE;
   if (!inst.hips) return;
   for (const c of inst.carriers) {
@@ -780,10 +784,8 @@ function placeGuard(inst: Inst, w: number, sling = 0): void {
     c.node.getWorldPosition(gO);
     gUp.copy(s.axis.getWorldPosition(v1)).sub(gO).normalize();
     c.node.localToWorld(gMid.copy(c.mid));
-    // the marker's local position, Blender's Z-up axes in the carrier frame as written by the export; the guard's own
-    // geometry came through the glTF Y-up conversion, so take the marker the same way: (x, y, z) -> (x, z, -y)
-    const fp = c.face.position;
-    gN.copy(c.node.localToWorld(v1.set(fp.x, fp.z, -fp.y))).sub(gO);
+    // Both marker children share the GLB's Y-up carrier space with the prop.
+    gN.copy(c.face.getWorldPosition(v1)).sub(gO);
     gN.addScaledVector(gUp, -gN.dot(gUp));
     if (gN.lengthSq() < 1e-8) continue;
     gN.normalize();
@@ -799,17 +801,18 @@ function placeGuard(inst: Inst, w: number, sling = 0): void {
     gF.crossVectors(gL, WORLD_UP);                  // left x up = forward (left +X, up +Y: forward +Z)
     const lx = lA.x, lz = lA.z;
     const half = c.node.localToWorld(v2.copy(c.mid).add(c.axes[0])).distanceTo(gMid);   // its own half height
-    // carried: out at the side, face turned out, top leaning out
+    // Carried beside the arm, the face tipped slightly up for the high camera.
     const upC = v1.copy(WORLD_UP).addScaledVector(gL, G.carryTilt).normalize();
     const faceC = v2.copy(gF).multiplyScalar(Math.cos(G.carryAngle)).addScaledVector(gL, Math.sin(G.carryAngle));
     faceC.addScaledVector(upC, -faceC.dot(upC)).normalize();
     turnTo(qC, upC, faceC);
     pC.set(lx, hips.y + G.carryUp * torso, lz).addScaledVector(gL, G.carryOut * torso).addScaledVector(gF, G.carryAhead * torso);
+    const floor = inst.root.getWorldPosition(v3).y;
+    if (c.name === 'bulwark' || c.name === 'spike') pC.y = floor + half + 0.18;
     // a two-handed weapon (or a bow drawn) takes the guard arm: the guard rides in the middle of the back, its face
     // turned out behind (sling 0..1), where the body hides it from most of the camera's angles
     if (sling > 0) {
-      // flat on the back: the raised guard's square-on turn (blockYaw: turnTo's face is the frame's, not the guard's
-      // normal) turned half round to face behind, so it lies flat on the back
+      // Half a turn from the raised guard, facing behind.
       turnTo(qS, WORLD_UP, v2.copy(gF).applyAxisAngle(WORLD_UP, G.blockYaw + Math.PI));
       // out from the spine by its own half thickness too, so a thick or wide one doesn't sink into the robe
       const thick = c.node.localToWorld(v1.copy(c.mid).add(c.axes[2])).distanceTo(gMid);
@@ -819,8 +822,14 @@ function placeGuard(inst: Inst, w: number, sling = 0): void {
     // raised: square in front
     turnTo(qB, WORLD_UP, gY.copy(gF).applyAxisAngle(WORLD_UP, G.blockYaw));
     pB.set(sx, hips.y + G.blockUp * torso, sz).addScaledVector(gF, G.blockAhead * torso + G.blockSize * half).addScaledVector(gL, G.blockOut * torso);
+    if (c.name === 'bulwark') pB.y = floor + half;
+    if (c.name === 'spike') pB.y = floor + half + 0.1;
     if (!Number.isFinite(qC.w) || !Number.isFinite(qB.w)) continue;
     qw.copy(qC).slerp(qB, w);
+    const roll = c.name === 'leaf' ? 0.11 * Math.sin(time * 2.8) + 0.035 * Math.sin(time * 6.4)
+      : c.name === 'spark' ? time * 0.48 : c.name === 'tide' ? time * 1.7 : 0;
+    if (roll) qw.premultiply(qa.setFromAxisAngle(gN.applyQuaternion(qw), roll));
+    if (c.name === 'tide') qw.premultiply(qa.setFromAxisAngle(gL, -0.23 * (1 - sling)));
     pC.lerp(pB, w);
     // the carrier's new origin: the middle at its spot, the rest turned round it
     const pos = v1.copy(gO).sub(gMid).applyQuaternion(qw).add(pC);

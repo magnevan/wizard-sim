@@ -39,7 +39,7 @@ import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { Blink } from './blink';
-import { Sigil } from './sigil';
+import { Sigil, glyphProgress } from './sigil';
 import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
@@ -154,7 +154,7 @@ export class Standins {
     this.waves(w, f.t);
     this.devices(w, f, at);
     this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
-    if (!this.standin.sigil) this.sigil.draw(w, B, f.t);
+    if (!this.standin.sigil) this.sigil.draw(w, B, f.t, at);
     this.channels(w, f, at);
     this.missiles(w, f);
     this.wards.group.visible = !this.standin.shield;
@@ -338,7 +338,7 @@ export class Standins {
         f.lights?.add(x, top, y, new THREE.Color(...P.mid), 1.5, 5);
       } else if (ty === DEVICE.glyph || ty === DEVICE.lineglyph) {
         if (!this.standin.sigil) continue;
-        const draw = Math.max(0, Math.min(1, 1 - dv.timer[k] / T(STRUCT.glyphArm))), armed = dv.timer[k] <= 0, pulse = armed ? 0.75 + 0.25 * Math.sin(t * 5 + k) : 1;
+        const draw = glyphProgress(w, k), armed = dv.timer[k] <= 0, pulse = armed ? 0.75 + 0.25 * Math.sin(t * 5 + k) : 1;
         if (ty === DEVICE.glyph) {
           const r = glyphRadiusOf(w, dv.owner[k]);
           B.circle(B.tintBuf, x, y, r, 0.12, armed ? P.deep : SG.deep, 0.95, -Math.PI / 2, -Math.PI / 2 + TAU * draw);
@@ -509,7 +509,7 @@ export class Standins {
         B.blob(B.tintBuf, mx, my, mz, 0.3, SG.mid, 0.5, 0);
       }
       // a guard raised: an arc in front
-      if (s.guard[i] && s.guardT[i] > 0) {
+      if (this.standin.guards && s.guard[i] && s.guardT[i] > 0) {
         const a = Math.atan2(s.aimY[i], s.aimX[i]), P = palOf(EL.shield);
         B.ring(B.tintBuf, x, y, r + 0.3, r + 0.55, P.mid, 0.7, P.deep, 0.7, a - 0.9, a + 0.9);
       }
@@ -581,7 +581,7 @@ export class Standins {
       B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.12 * a, P.mid, 0.3 * a, face - half, face + half);
       B.circle(B.tintBuf, x, y, reach, 0.08, P.deep, a, face - half, face + half);
     }
-    // the local seat's Place (Area held) or turret (Force held) preview
+    // the local seat's Place (Area held) or turret/Lens (Force held) preview
     const i = f.localSeat;
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle) return;
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
@@ -592,6 +592,7 @@ export class Standins {
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }
+      if (spec.shape === 'lens') this.orbit.previewLens(B, cx, cy);
       if (spec.shape !== 'turret' && spec.shape !== 'lens') return;
       B.circle(B.aimBuf, cx, cy, spec.shape === 'lens' ? STRUCT.lensRadius : 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
       reticle();
@@ -623,7 +624,6 @@ export class Standins {
     if (spec.shape === 'drawnwall') { ghostWall([[s.holdX[i], s.holdY[i]], [cx, cy]]); reticle(); return; }
     if (spec.shape === 'lineglyph') { B.strip(B.aimBuf, s.holdX[i], s.holdY[i], cx, cy, 0.5, palOf(EL.sigil).mid, 0.5); reticle(); return; }
     if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.aimBuf, cx, cy, r, 0.07, palOf(EL.sigil).deep, 0.6); B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14); reticle(); return; }
-    if (spec.shape === 'lens') { B.circle(B.aimBuf, cx, cy, STRUCT.lensRadius, 0.07, palOf(EL.sigil).deep, 0.6); reticle(); return; }
     const r = placeRadius(w, i, spec);
     B.circle(B.aimBuf, cx, cy, r, 0.08, P.deep, 0.6);
     B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14);

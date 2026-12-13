@@ -112,6 +112,7 @@ export class Bodies3D {
         if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
         if (s.frozen > 0) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
+        if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
@@ -133,6 +134,15 @@ export class Bodies3D {
     for (const mat of this.standMats) mat.dispose();
     this.standGeo.dispose();
     this.shown.fill(null); this.spare.clear(); this.falls = [];
+  }
+
+  /** The posed carrier and its picture-up marker, after update(). */
+  guardAt(i: number) {
+    const sh = this.shown[i], inst = sh?.inst;
+    if (!inst || !sh.holder.visible) return null;
+    const c = inst.carriers.find(p => p.face && p.node.visible);
+    const axis = c && inst.soft.find(s => s.node === c.node)?.axis;
+    return c && axis ? { c, axis } : null;
   }
 
   staffTip(i: number): THREE.Vector3 | null {

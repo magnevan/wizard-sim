@@ -1,4 +1,4 @@
-import { EL, MAX_SEATS, hasted, type World } from '@wizard-sim/sim';
+import { EL, N_EL, MAX_SEATS, hasted, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Family } from './standins-notes';
@@ -21,6 +21,7 @@ export class BodySigils {
       const power = K.uKAura.v * flicker;
       ring(B, x, z, 1.14, t * .23, power, pal(id));
       rise(B, x, z, t, power, pal(id));
+      if (s.auraEls[i * N_EL + EL.lightning - 1]) crackle(B, x, z, t, power);
       if (hasted(w, i)) haste(B, x, z, b.vx[i], b.vy[i], t, power);
     }
   }
@@ -63,6 +64,20 @@ function rise(B: Batch, x: number, z: number, t: number, k: number, pal: Pal) {
   }
 }
 
+function crackle(B: Batch, x: number, z: number, t: number, power: number) {
+  for (let i = 0; i < 3; i++) {
+    const beat = t * 9 + i / 3, seed = Math.floor(beat) * 31 + i * 91;
+    const a = tau * (i + hash(seed)) / 3;
+    const path = Array.from({ length: 9 }, (_, j) => {
+      const f = j / 8, lift = Math.sin(f * Math.PI);
+      const p = polar(x, 0, z, 1.14 + lift * (hash(seed + j) - .5) * .38, a + f * .84);
+      p[1] = B.gy(p[0], p[2]) + lift * (.08 + .36 * hash(seed + j + 11));
+      return p;
+    });
+    line(B, path, .045, power * (1 - .65 * (beat % 1)), [2, 2.6, 4]);
+  }
+}
+
 function haste(B: Batch, x: number, z: number, vx: number, vz: number, t: number, k: number) {
   const speed = Math.hypot(vx, vz);
   if (speed < .4) return;
@@ -71,8 +86,8 @@ function haste(B: Batch, x: number, z: number, vx: number, vz: number, t: number
     const h = B.ground(x, z) + .22 + hash(i + 33) * 1.25;
     const at = (r: number): V3 => [x - (vx * r + vz * side) / speed, h, z - (vz * r - vx * side) / speed];
     const a = Math.min(speed / 4, 1) * k * Math.sin(f * Math.PI);
-    const path = [at(.16 + f), at(.75 + f), at(1.8 + f)];
-    B.ribbon(B.glowBuf, path, .102, violet, a, violet, 0, .006);
-    B.ribbon(B.glowBuf, path, .05, lilac, a, lilac, 0, .004);
+    const path = [at(.16 + f), at(1 + f), at(2.45 + f)];
+    B.ribbon(B.glowBuf, path, .138, violet, a, violet, 0, .022);
+    B.ribbon(B.glowBuf, path, .073, lilac, a, lilac, 0, .013);
   }
 }

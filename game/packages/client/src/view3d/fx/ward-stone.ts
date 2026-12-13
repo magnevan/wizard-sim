@@ -9,7 +9,7 @@ const mul = (c: RGB, f: number): RGB => [c[0] * f, c[1] * f, c[2] * f];
 const mix = (a: RGB, b: RGB, f: number): V3 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 const slate: RGB = [0.21, 0.135, 0.095], cleft: RGB = [0.018, 0.009, 0.014], spark: RGB = [3, 1.65, 0.52];
 // The face spans a chord. The wider inside corners set the minimum angular gap.
-const halfDepth = 0.24;
+const halfDepth = 0.144;
 const faceRadius = Math.sqrt(STRUCT.slabRing ** 2 - 0.53 ** 2);
 const gap = 1.36;
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -260,9 +260,10 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
   };
   const rock = mix(mul(slate, 1.1 - 0.28 * dx + 0.14 * dz), spark, flash * 0.4);
   const ring = (d: number, f: number) => outline.map(([u, v]) => point(u * f, v * f, d));
-  const front = ring(halfDepth - 0.07, 1), back = ring(0.07 - halfDepth, 1);
+  const edgeDepth = halfDepth * 0.7;
+  const front = ring(edgeDepth, 1), back = ring(-edgeDepth, 1);
   for (const side of [1, -1]) {
-    const edge = side > 0 ? front : back, face = ring(side * halfDepth, 0.86);
+    const edge = side > 0 ? front : back, face = ring(side * halfDepth, 0.9);
     const centre = point(0, 0, side * halfDepth);
     for (let i = 0; i < edge.length; i++) {
       const n = (i + 1) % edge.length;
@@ -281,11 +282,11 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
       }
     }
     if (light) {
-      stroke(peaks, 0.055, 0.004, cleft, 1);
-      stroke(peaks, 0.039 + flash * 0.025, 0.009, [3, 0.38, 0.01], light);
-      stroke(peaks, 0.022 + flash * 0.022, 0.014, mix(spark, [5, 4, 2], flash), light);
+      stroke(peaks, 0.049, 0.003, cleft, 1);
+      stroke(peaks, 0.034 + flash * 0.022, 0.006, [3, 0.38, 0.01], light);
+      stroke(peaks, 0.019 + flash * 0.019, 0.009, mix(spark, [5, 4, 2], flash), light);
     }
-    if (wear) stroke(fracture, 0.046 * Math.sqrt(wear), 0.017, cleft, 1);
+    if (wear) stroke(fracture, 0.041 * Math.sqrt(wear), 0.012, cleft, 1);
     if (flash) B.blob(B.glowBuf, ...point(0, 0, side * (halfDepth + 0.04)), 0.74 * scale, spark, flash * 0.7);
   }
 }

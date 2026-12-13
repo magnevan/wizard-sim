@@ -1,3 +1,4 @@
+import { devicePayload } from './device-events';
 import { SOCKET, turretZap } from './turret';
 /**
  * Lightning's casts in 3D, a first pass kept shallow on purpose, built to Codex's sheets (docs/reference/spell-concepts/
@@ -531,8 +532,11 @@ export class LightningFx {
     }
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
-      if (e.ev === EV.orbital && !this.orbitalStandin()) continue;
-      const shot = turretZap(w, e);
+      if (e.ev === EV.orbital && !this.orbitalStandin()) {
+        if (e.look === EL.lightning) this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2: e.x2 ?? e.x, y2: e.y2 ?? e.y, who: e.who, fromStaff: false, n: 1, seed: tick * 37 + e.who, look: EL.lightning, carry: 0 });
+        continue;
+      }
+      const shot = devicePayload(e) ?? turretZap(w, e);
       if (shot === 'cue') continue;
       const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = shot ?? (seat0 ? specOf(w, e.who) : null);
       // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry

@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { EL, MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { optNum } from '../../dev-options';
 import { burstSpec } from './from-sim';
+import { devicePayload } from './device-events';
 import { TickList } from './tick-list';
 
 export const RING = {
@@ -117,6 +118,13 @@ export class RingTracker {
   afterStep(w: World): void {
     const tick = w.clock[0];
     for (const e of w.events) {
+      const impact = devicePayload(e);
+      if (impact?.shape === 'nova' && this.match(impact)) {
+        // An orbital hits one target. Keep its compact ring there even if the owner walks.
+        const x = e.x2 ?? e.x, y = e.y2 ?? e.y;
+        if (!this.recs.some(r => r.tick === tick && r.who === e.who && r.x === x && r.y === y))
+          this.recs.push({ tick, who: e.who, x, y, r: 1.25, seed: tick * 31 + e.who, path: [], parting: impact });
+      }
       if (e.kind !== 'burst' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
       const cast = specOf(w, e.who), sp = burstSpec(w, e, cast);
       if (!this.match(sp)) continue;

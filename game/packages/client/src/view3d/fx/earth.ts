@@ -24,6 +24,7 @@
  * stone) can be built on them.
  */
 import * as THREE from 'three';
+import { devicePayload } from './device-events';
 import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashRings, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
@@ -123,6 +124,10 @@ export class EarthFx {
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
     // a missile ends with a 'fizzle' where it stopped: the live rock of that owner nearest it
     for (const e of w.events) {
+      if (devicePayload(e)?.form === EL.earth) {
+        const x = e.x2 ?? e.x, z = e.y2 ?? e.y, dist = Math.hypot(x - e.x, z - e.y) || 1;
+        this.impacts.add({ t, x, z, y: this.flightY(x, z, .23), ux: (x - e.x) / dist, uz: (z - e.y) / dist, n: 1, r: .23, seed: tick * 31 + e.who, key: `orb:${tick}:${x}:${z}` });
+      }
       if (e.kind !== 'fizzle') continue;
       let best: RockRec | null = null, bd = 2.5;
       for (const r of this.recs) {

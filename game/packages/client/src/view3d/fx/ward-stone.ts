@@ -17,10 +17,10 @@ const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const positive = (a: number) => ((a % tau) + tau) % tau;
 interface Threat { angle: number; ticks: number; attacker?: number }
 interface Plate { angle: number; hit: number; impact: number; bite?: boolean }
-interface Drop extends Plate { x: number; z: number }
+interface Impact extends Plate { x: number; z: number; broken: boolean }
 interface State {
   tick: number; born: number; hp: number; unit: number; lead: number; wear: number;
-  coat: number[]; plates: Plate[]; drops: Drop[]; incoming: Threat[];
+  coat: number[]; plates: Plate[]; debris: Impact[]; incoming: Threat[];
   ended: boolean; x: number; z: number; face: number;
 }
 
@@ -174,7 +174,7 @@ export class StoneArmour {
         ({ angle: k * tau / count, hit: -Infinity, impact: 0 })) : prev.plates.map(p => ({ ...p }));
       // A sparse snapshot may skip idle ticks. Integrate them before resolving contact.
       if (!cast) for (let k = prev.tick + 1; k < tick; k++) steer(plates, [], prev.lead, false);
-      const drops = cast ? [] : prev.drops.filter(d => tick - d.hit < 26);
+      const debris = cast ? [] : prev.debris.filter(d => tick - d.hit < (d.broken ? 29 : 17));
       let lead = cast ? 0 : prev.lead;
       if (!cast && hp < prev.hp) {
         const angles = impacts(w, i, prev, incoming);
@@ -189,8 +189,10 @@ export class StoneArmour {
           plates[lead].bite = !!coat[0] && prev.incoming.some(({ attacker, angle: from }) =>
             attacker !== undefined && b.ai[attacker] === AI.cooldown && !b.aiT[attacker] &&
             Math.abs(turn(from - angle)) < 0.35);
-          if (plates.length > count) {
-            drops.push({ ...plates.splice(lead, 1)[0], x, z });
+          const broken = plates.length > count;
+          debris.push({ ...plates[lead], x, z, broken });
+          if (broken) {
+            plates.splice(lead, 1);
             lead = 0;
           }
         }
@@ -198,7 +200,7 @@ export class StoneArmour {
       const recent = plates.filter(p => tick - p.hit < 6).sort((a, b) => b.hit - a.hit)
         .map(p => ({ angle: p.impact, ticks: 0 }));
       steer(plates, targets([...recent, ...incoming], count, tick), lead, wear > 0.001);
-      log.push({ tick, x, z, face, ended, hp, unit, born: cast ? tick : prev.born, coat, plates, drops, lead, wear, incoming });
+      log.push({ tick, x, z, face, ended, hp, unit, born: cast ? tick : prev.born, coat, plates, debris, lead, wear, incoming });
     }
   }
 
@@ -206,20 +208,14 @@ export class StoneArmour {
     for (let i = 0; i < MAX_SEATS; i++) {
       const log = this.history[i], state = log[log.length - 1];
       if (!state) continue;
-      if (state.ended) {
-        const age = t - state.tick / 60;
-        if (age < 0 || age >= 0.58) continue;
-        burst(B, state, age);
-      } else if (w.seats.ward[i] !== WARD.stone) continue;
+      for (const hit of state.debris) scatter(B, hit, t - hit.hit / 60, state.coat);
+      if (state.ended || w.seats.ward[i] !== WARD.stone) continue;
       const [x, z] = at(i), ground = B.ground(x, z), face = w.bodies.face[i] * tau;
       const down = w.bodies.down[i] || w.bodies.downed[i];
       const age = t - state.born / 60;
-      for (let j = 0; j < state.plates.length + state.drops.length; j++) {
-        const drop = j >= state.plates.length ? state.drops[j - state.plates.length] : undefined;
-        const plate = drop ?? state.plates[j], a = plate.angle;
+      for (let j = 0; j < state.plates.length; j++) {
+        const plate = state.plates[j], a = plate.angle;
         const dt = t - plate.hit / 60;
-        const fall = drop ? Math.max(0, dt - 0.055) : 0;
-        if (fall >= 0.37) continue;
         const u = sat(age / 0.26);
         if (!u) continue;
         const rise = 1 - (1 - u) ** 3;
@@ -234,29 +230,52 @@ export class StoneArmour {
         const r = faceRadius - rise * (halfDepth + 0.64 * Math.sin(tilt)) - recoil;
         const h = (1.12 + 0.09 * Math.sin(age * 3 + a * 2) + flash * 0.07) * rise;
         const p: V3 = [x + r * Math.cos(a), ground + h, z + r * Math.sin(a)];
-        if (drop) {
-          const radius = r + fall * (2.1 + hash(drop.hit));
-          p[0] = drop.x + radius * Math.cos(a);
-          p[2] = drop.z + radius * Math.sin(a);
-          p[1] = B.ground(drop.x, drop.z) + h + fall * (0.65 - 12 * fall);
-        } else if (down) {
+        if (down) {
           p[0] -= h * 0.37 * Math.cos(face);
           p[2] -= h * 0.37 * Math.sin(face);
           p[1] = ground + 0.44 + h * 0.21;
         }
-        const scale = rise * sat((0.37 - fall) * 8);
-        slab(B, p, a, scale, tilt + fall * 8, drop ? 1 : j === state.lead ? state.wear : 0, flash, sat(1 - fall * 6), state.coat, t + j * 0.37);
-        if (plate.bite && dt >= 0 && dt < 0.26) biteFlare(B, p, plate.impact, dt, state.coat);
+        slab(B, p, a, rise, tilt, j === state.lead ? state.wear : 0, flash, state.coat, t + j * 0.37);
       }
     }
   }
 }
 
-const outline = [[-0.42, 0.62], [0.39, 0.62], [0.51, 0.51], [0.47, -0.48],
-  [0.32, -0.62], [-0.36, -0.62], [-0.48, -0.52], [-0.52, 0.5]];
+const outline = [
+  [-0.42, 0.62], [-0.15, 0.62], [0.04, 0.62], [0.14, 0.62], [0.29, 0.62], [0.39, 0.62],
+  [0.51, 0.51], [0.5, 0.31], [0.49, 0.18], [0.47, -0.26], [0.47, -0.48], [0.32, -0.62],
+  [0.09, -0.62], [-0.1, -0.62], [-0.2, -0.62], [-0.36, -0.62], [-0.48, -0.52],
+  [-0.49, -0.37], [-0.49, -0.23], [-0.51, 0.2], [-0.52, 0.5],
+];
 const peaks = [[-0.36, -0.16], [-0.2, 0.1], [-0.04, -0.16], [0.04, -0.16],
   [0.2, 0.1], [0.36, -0.16], [-0.36, -0.16], [-0.28, -0.16], [0, 0.27], [0.28, -0.16]];
-const fracture = [[0.19, 0.55], [0.05, 0.32], [0.16, 0.23], [-0.18, -0.12], [-0.09, -0.25], [-0.31, -0.54]];
+// The bevel, face and coat share these missing corners. Only the outer band
+// recedes, leaving the central engraving intact even at the last point of HP.
+function chipped(u: number, v: number, wear: number): number {
+  const notch = (x: number, y: number, width: number, threshold: number) =>
+    sat(1 - Math.hypot(u - x, v - y) / width) * sat((wear - threshold) * 5);
+  return 1 - Math.max(
+    0.39 * notch(-0.43, 0.55, 0.34, 0),
+    0.32 * notch(0.34, -0.55, 0.38, 0.19),
+    0.24 * notch(0.48, 0.31, 0.19, 0.36),
+    0.26 * notch(-0.1, -0.6, 0.17, 0.54),
+    0.32 * notch(0.14, 0.61, 0.17, 0.66),
+    0.23 * notch(-0.47, -0.37, 0.21, 0.78));
+}
+
+function pits(B: Batch, point: Point, wear: number, side: number): void {
+  // A dark upper lip and a sunlit lower facet give each divot depth.
+  for (let j = 0; j < 24; j++) {
+    const strength = sat((wear - j / 25) * 6);
+    if (!strength) break;
+    const x = (hash(4 * j) - 0.5) * 0.74, y = (hash(4 * j + 1) - 0.5) * 0.89;
+    const r = (0.018 + hash(4 * j + 2) * 0.049) * strength;
+    const at = (u: number, v: number) => point(x + u * r, y + v * r, side * (halfDepth + 0.001));
+    const left = at(-1, 0.18), right = at(0.83, -0.12);
+    B.tri(B.glowBuf, left, at(0.22, 0.88), right, cleft, 0.82);
+    B.tri(B.glowBuf, left, right, at(-0.3, -0.7), mul(slate, 2.5), 0.69);
+  }
+}
 
 // Same ids and strengths as glassCoats. Surface marks sit under the engraving.
 const FIRE = 1, COLD = 2, WATER = 3, LIGHTNING = 4, LIFE = 5, ARCANE = 6, STEAM = 7;
@@ -342,7 +361,7 @@ function biteFlare(B: Batch, p: V3, a: number, age: number, coat: number[]): voi
   }
 }
 
-function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: number, flash: number, light: number, coat: number[] = [], t = 0): void {
+function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: number, flash: number, coat: number[], t: number): void {
   const dx = Math.cos(a), dz = Math.sin(a), buf = B.stoneBuf;
   const c = Math.cos(tilt), s = Math.sin(tilt);
   const point = (u: number, v: number, d: number): V3 => {
@@ -354,7 +373,7 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
   for (let i = 2; i >= 0; i -= 2) {
     const id = coat[i];
     if (!id) continue;
-    const k = coat[i + 1] * light;
+    const k = coat[i + 1];
     stone = mix(stone, dyes[id], k * (id === FIRE || id === ARCANE ? 0.045 : 0.12));
     if (id === ARCANE || id === FIRE) {
       rim = mix(rim, id === FIRE ? [3, 0.042, 0] : [0.66, 0.01, 2], sat(k * 1.55));
@@ -362,18 +381,29 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
     }
   }
   const rock = mix(mul(stone, 1.1 - 0.28 * dx + 0.14 * dz), spark, flash * 0.4);
-  const ring = (d: number, f: number) => outline.map(([u, v]) => point(u * f, v * f, d));
+  const shape = wear ? outline.map(([u, v]) => {
+    const f = chipped(u, v, wear);
+    return [u * f, v * f];
+  }) : outline;
+  const coatPoint: Point = wear ? (u, v, d) => {
+    const f = chipped(u, Math.max(-0.62, Math.min(0.62, v)), wear);
+    return point(u * f, v * f, d);
+  } : point;
+  const ring = (d: number, f: number) => shape.map(([u, v]) => point(u * f, v * f, d));
   const edgeDepth = halfDepth * 0.7;
   const front = ring(edgeDepth, 1), back = ring(-edgeDepth, 1);
   for (const side of [1, -1]) {
     const edge = side > 0 ? front : back, face = ring(side * halfDepth, 0.9);
     const centre = point(0, 0, side * halfDepth);
+    const weather = wear * (side > 0 ? 1 : 0.65);
+    const faceColour = mul(rock, 1 - 0.35 * weather);
     for (let i = 0; i < edge.length; i++) {
       const n = (i + 1) % edge.length;
       const sun = 1.65 + outline[i][1] * 1.6 - outline[i][0] * 0.6;
       if (side > 0) B.quad(buf, front[i], front[n], back[n], back[i], mul(rock, sun * 0.66), 1);
       B.quad(buf, edge[i], edge[n], face[n], face[i], mul(rock, sun), 1, mul(rock, sun * 1.32), 1);
-      B.tri(buf, centre, face[i], face[n], rock, 1, mul(rock, sun * 0.58), 1, mul(rock, sun * 0.58), 1);
+      const facet = mul(faceColour, sun * (0.58 + weather * (hash(i) - 0.5) * 0.46));
+      B.tri(buf, centre, face[i], face[n], faceColour, 1, facet, 1, facet, 1);
     }
     // Stroke in the tablet plane so the engraving foreshortens with the face.
     function stroke(path: number[][], width: number, depth: number, colour: RGB, alpha: number) {
@@ -384,38 +414,61 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
         B.quad(B.glowBuf, point(x + h, y + w, d), point(x - h, y - w, d), point(u - h, v - w, d), point(u + h, v + w, d), colour, alpha);
       }
     }
-    if (light) {
-      for (let i = 2; i >= 0; i -= 2) if (coat[i]) {
-        surface(B, point, scale, side, coat[i], coat[i + 1] * light, t);
-      }
-      stroke(peaks, 0.049, 0.003, cleft, 1);
-      stroke(peaks, 0.034 + flash * 0.022, 0.006, rim, light);
-      stroke(peaks, 0.019 + flash * 0.019, 0.009, mix(core, [5, 4, 2], flash), light);
+    if (wear) pits(B, point, weather, side);
+    for (let i = 2; i >= 0; i -= 2) if (coat[i]) {
+      surface(B, coatPoint, scale, side, coat[i], coat[i + 1], t);
     }
-    if (light && (coat[0] === FIRE || coat[2] === FIRE)) {
-      const heat = light * (coat[0] === FIRE ? coat[1] : coat[3]);
+    stroke(peaks, 0.049, 0.003, cleft, 1);
+    stroke(peaks, 0.034 + flash * 0.022, 0.006, rim, 1);
+    stroke(peaks, 0.019 + flash * 0.019, 0.009, mix(core, [5, 4, 2], flash), 1);
+    if (coat[0] === FIRE || coat[2] === FIRE) {
+      const heat = coat[0] === FIRE ? coat[1] : coat[3];
       for (const [u, v] of peaks.slice(0, 6)) {
         B.blob(B.glowBuf, ...point(u, v, side * (halfDepth + 0.016)), scale * 0.12,
           [4, 0.27, 0.001], heat * (0.55 + 0.4 * Math.sin(t * 9 + u * 22)));
       }
     }
-    if (wear) stroke(fracture, 0.041 * Math.sqrt(wear), 0.012, cleft, 1);
     if (flash) B.blob(B.glowBuf, ...point(0, 0, side * (halfDepth + 0.04)), 0.74 * scale, spark, flash * 0.7);
   }
 }
 
-function burst(B: Batch, s: State, age: number): void {
-  const ground = B.ground(s.x, s.z);
-  for (let j = 0; j < 26; j++) {
-    const seed = s.tick + j * 17;
-    const a = s.face + j * 2.4 + hash(seed) * 0.72, v = hash(seed + 1);
-    const r = 0.56 + age * (1.6 + hash(seed + 2) * 5.3);
-    const x = s.x + r * Math.cos(a), z = s.z + r * Math.sin(a);
-    const h = 0.65 + hash(seed + 3) * 0.92 + age * (0.5 + 3.7 * v - 11 * age);
-    const f = sat((0.55 - age) * 5) * sat(h * 2);
-    if (f <= 0) continue;
-    if (j < 9) slab(B, [x, ground + h, z], a + age * (8 + v * 9), f * 0.46, j + age * 7, 1, 0, 0);
-    else B.ball(x, ground + h, z, (0.06 + v * 0.12) * f, mul(slate, 0.6 + v), true, [Math.cos(a), Math.sin(a)], 1.32, age * 14 + j);
-    B.blob(B.glowBuf, x, ground + h, z, 0.38 * f, spark, sat(1 - age * 3));
+// Debris stays at the contact in world space, independent of the next guard.
+function scatter(B: Batch, hit: Impact, age: number, coat: number[]): void {
+  const { angle, broken } = hit, life = broken ? 0.47 : 0.27;
+  if (age < 0 || age >= life) return;
+  const dx = Math.cos(angle), dz = Math.sin(angle), ground = B.ground(hit.x, hit.z);
+  const origin: V3 = [hit.x + faceRadius * dx, ground + 1.12, hit.z + faceRadius * dz];
+  const offset = (u: number, y: number, r: number): V3 =>
+    [origin[0] - dz * u + dx * r, origin[1] + y, origin[2] + dx * u + dz * r];
+  if (hit.bite && age < 0.26) biteFlare(B, origin, hit.impact, age, coat);
+  if (broken) {
+    B.blob(B.glowBuf, ...origin, 0.82, spark, sat(1 - age * 10));
+    for (let j = 0; j < 6; j++) {
+      const a = j * 2.4, r = 0.19 + age * 1.6;
+      const p = offset(Math.sin(a) * r, Math.cos(a) * r + age, age * 1.9);
+      B.blob(B.glowBuf, ...p, 0.38 + age * 1.25, [0.63, 0.45, 0.29], 0.56 * sat(1 - age / 0.36));
+    }
+  }
+  for (let j = 0; j < (broken ? 10 : 4); j++) {
+    const seed = hit.hit * 13 + j * 7, a = j * 2.4 + hash(seed);
+    const spread = (broken ? 0.37 : 0.11) + age * (1.4 + 2.5 * hash(seed + 1));
+    const y = Math.sin(a) * spread + age * (2.45 - 12 * age);
+    if (y < -1.12) continue;
+    const p = offset(Math.cos(a) * spread, y, age * (2 + 4 * hash(seed + 2)));
+    const size = (broken ? 0.14 + 0.19 * hash(seed + 3) : 0.055 + 0.055 * hash(seed + 3)) * sat((life - age) * 11);
+    const spin = a + age * (8 + hash(seed + 4) * 12);
+    const corner = (u: number, v: number, d: number): V3 => {
+      const h = (u * Math.cos(spin) - v * Math.sin(spin)) * size;
+      return [p[0] - dz * h + dx * d * size, p[1] + (u * Math.sin(spin) + v * Math.cos(spin)) * size,
+        p[2] + dx * h + dz * d * size];
+    };
+    const rim = [corner(-1, 0.5, 0), corner(0.38, 1, -0.2), corner(1, -0.42, 0), corner(-0.52, -1, 0.12)];
+    const front = corner(-0.15, 0.1, 0.65), back = corner(0.1, -0.18, -0.66);
+    for (let k = 0; k < rim.length; k++) {
+      const l = rim[k], r = rim[(k + 1) % rim.length];
+      const shade = 1.18 + (l[1] + r[1] - 2 * p[1]) * 0.56 / (size || 1);
+      B.tri(B.stoneBuf, l, r, front, mul(slate, shade), 1);
+      B.tri(B.stoneBuf, l, r, back, mul(slate, shade * 0.68), 1);
+    }
   }
 }

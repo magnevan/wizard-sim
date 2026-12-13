@@ -11,6 +11,9 @@ const slate: RGB = [0.21, 0.135, 0.095], cleft: RGB = [0.018, 0.009, 0.014], spa
 // Shed alternating positions so the last pair flank the wearer.
 const remaining = [4, 1, 3, 0, 2];
 const orbit = (age: number, j: number) => tau * j / remaining.length + age * 0.83;
+// A flat face spans a chord of the collision ring. Allow for its widest corners.
+const halfDepth = 0.24;
+const faceRadius = Math.sqrt(STRUCT.slabRing ** 2 - 0.45 ** 2);
 interface Drop { tick: number; x: number; z: number }
 
 interface State {
@@ -73,6 +76,9 @@ export class StoneArmour {
           delay += 3;
         }
       }
+      // Let the intercept finish before the struck tablet falls.
+      const struck = drops[guard];
+      if (struck) struck.tick = Math.max(struck.tick, tick + 4);
       log.push({ ...prev, tick, hp, hit: tick, angle, drops, guard });
     }
   }
@@ -96,15 +102,17 @@ export class StoneArmour {
         if (fall >= 0.37 || (!drop && state.hp <= state.max * remaining[j] / remaining.length)) continue;
         const u = sat((age - j * 0.022) / 0.26);
         if (!u) continue;
-        const rise = 1 - (1 - u) ** 3 + 0.13 * Math.sin(u * Math.PI);
+        const rise = 1 - (1 - u) ** 3;
         const dt = t - state.hit / 60;
-        const strike = j === state.guard && dt >= 0 ? sat(dt / 0.06) * sat((0.34 - dt) / 0.22) : 0;
+        const strike = j === state.guard && dt >= 0 ? sat(dt / 0.035) * sat((0.36 - dt) / 0.22) : 0;
         const flash = strike * sat((0.24 - dt) / 0.16);
         const base = orbit(age - fall, j);
         const diff = state.angle - base;
         const a = base + strike * Math.atan2(Math.sin(diff), Math.cos(diff));
-        const r = 1.34 + strike * 0.33 + (1 - rise) * 0.48;
-        const h = (1.12 + 0.09 * Math.sin(age * 3 + j * 4) + flash * 0.18) * rise;
+        const tilt = (0.09 + 0.04 * Math.sin(age * 2 + j)) * (1 - strike);
+        const recoil = 0.04 * strike * Math.sin(Math.PI * sat((dt - 0.035) / 0.14));
+        const r = faceRadius - rise * (halfDepth + 0.54 * Math.sin(tilt)) - recoil;
+        const h = (1.12 + 0.09 * Math.sin(age * 3 + j * 4) + flash * 0.07) * rise;
         const p: V3 = [x + r * Math.cos(a), ground + h, z + r * Math.sin(a)];
         if (drop && fall > 0) {
           const radius = r + fall * (2.1 + hash(j));
@@ -118,7 +126,7 @@ export class StoneArmour {
         }
         const scale = rise * sat((0.37 - fall) * 8);
         const wear = sat(hurt * 3) * sat((hurt + remaining[j] / remaining.length - 0.45) / 0.55);
-        slab(B, p, a, scale, 0.26 + 0.1 * Math.sin(age * 2 + j) - strike * 0.38 + fall * 8, wear, flash, sat(1 - fall * 6));
+        slab(B, p, a, scale, tilt + fall * 8, wear, flash, sat(1 - fall * 6));
       }
     }
   }
@@ -139,10 +147,10 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
   };
   const rock = mix(mul(slate, 1.1 - 0.28 * dx + 0.14 * dz), spark, flash * 0.4);
   const ring = (d: number, f: number) => outline.map(([u, v]) => point(u * f, v * f, d));
-  const front = ring(0.09, 1), back = ring(-0.09, 1);
+  const front = ring(halfDepth - 0.07, 1), back = ring(0.07 - halfDepth, 1);
   for (const side of [1, -1]) {
-    const edge = side > 0 ? front : back, face = ring(side * 0.15, 0.86);
-    const centre = point(0, 0, side * 0.15);
+    const edge = side > 0 ? front : back, face = ring(side * halfDepth, 0.86);
+    const centre = point(0, 0, side * halfDepth);
     for (let i = 0; i < edge.length; i++) {
       const n = (i + 1) % edge.length;
       const sun = 1.65 + outline[i][1] * 1.6 - outline[i][0] * 0.6;
@@ -155,17 +163,17 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
       for (let i = 1; i < path.length; i++) {
         const [x, y] = path[i - 1], [u, v] = path[i];
         const k = width / Math.hypot(u - x, v - y);
-        const h = (v - y) * k, w = (x - u) * k, d = depth * side;
+        const h = (v - y) * k, w = (x - u) * k, d = (halfDepth + depth) * side;
         B.quad(B.glowBuf, point(x + h, y + w, d), point(x - h, y - w, d), point(u - h, v - w, d), point(u + h, v + w, d), colour, alpha);
       }
     }
     if (light) {
-      stroke(peaks, 0.055, 0.154, cleft, 1);
-      stroke(peaks, 0.039, 0.159, [3, 0.38, 0.01], light);
-      stroke(peaks, 0.022, 0.164, spark, light);
+      stroke(peaks, 0.055, 0.004, cleft, 1);
+      stroke(peaks, 0.039 + flash * 0.025, 0.009, [3, 0.38, 0.01], light);
+      stroke(peaks, 0.022 + flash * 0.022, 0.014, mix(spark, [5, 4, 2], flash), light);
     }
-    if (wear) stroke(fracture, 0.042 * wear, 0.17, cleft, 1);
-    if (flash) B.blob(B.glowBuf, ...point(0, 0, side * 0.22), 0.95 * scale, spark, flash);
+    if (wear) stroke(fracture, 0.042 * wear, 0.017, cleft, 1);
+    if (flash) B.blob(B.glowBuf, ...point(0, 0, side * (halfDepth + 0.04)), 0.74 * scale, spark, flash * 0.7);
   }
 }
 

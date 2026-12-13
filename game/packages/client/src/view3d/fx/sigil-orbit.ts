@@ -333,6 +333,15 @@ export class SigilOrbit {
     }
   }
 
+  previewLens(B: Batch, x: number, z: number) {
+    const c: Point = [x, B.ground(x, z) + 1.43, z];
+    for (const scale of [1, .78, .42]) {
+      const r = STRUCT.lensRadius * 1.2 * scale;
+      chalk(B, Array.from({ length: 49 }, (_, i) =>
+        offset(B, c, r * Math.cos(i * TAU / 48), r * Math.sin(i * TAU / 48))), .028, .46 * K.uKLens.v);
+    }
+  }
+
   private lens(B: Batch, x: number, z: number, age: number, flash: number) {
     const rise = unit(age / 0.28),
       g = B.ground(x, z),

@@ -48,7 +48,7 @@ const MAX_SEGS = 4000;
  * `crawl`: a Lightning blast going off (x, y its middle, x2 its radius; geyser.ts). `zing`: a charged caltrop going off
  * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
  */
-type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
+type Kind = 'aura' | 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
 interface Rec { turret?: boolean; tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
   /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
   wait?: number }
@@ -536,6 +536,11 @@ export class LightningFx {
         if (e.look === EL.lightning) this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2: e.x2 ?? e.x, y2: e.y2 ?? e.y, who: e.who, fromStaff: false, n: 1, seed: tick * 37 + e.who, look: EL.lightning, carry: 0 });
         continue;
       }
+      if (e.text === 'aura') {
+        this.add({ tick, kind: 'aura', x: e.x, y: e.y, x2: e.x2 ?? e.x, y2: e.y2 ?? e.y,
+          who: e.who, fromStaff: false, n: 1, seed: tick * 37 + e.who, look: EL.lightning, carry: 0 });
+        continue;
+      }
       const shot = devicePayload(e) ?? turretZap(w, e);
       if (shot === 'cue') continue;
       const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = shot ?? (seat0 ? specOf(w, e.who) : null);
@@ -588,11 +593,11 @@ export class LightningFx {
     for (const r of this.recs.items) {
       const t0 = r.tick / 60 + (r.wait ?? 0), age = t - t0;
       if (age < 0) continue;
-      if (r.kind === 'chan' || r.kind === 'snap') {
+      if (r.kind === 'chan' || r.kind === 'snap' || r.kind === 'aura') {
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);
         const offset = r.fromStaff && !r.turret ? .6 : 0;
         const ax = r.x + Math.cos(ang) * offset, ay = r.y + Math.sin(ang) * offset;
-        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? SOCKET : r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
+        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? SOCKET : r.fromStaff ? STAFF_H : r.kind === 'aura' ? 1.24 : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
         // each bolt leaves the staff and lands on the body at its own spot; a chain hop meets each body at one steady point,
         // so the links join up
@@ -628,8 +633,8 @@ export class LightningFx {
         const one = (seed: number, k: number): void => {
           const [a1, b1] = ends(seed);
           // a hop between bodies is plainer than the bolt from the staff
-          if (r.fromStaff) {
-            this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan');
+          if (r.fromStaff || r.kind === 'aura') {
+            this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan', r.kind === 'aura' ? .72 : 1);
             const hit = surface(b1, a1);
             this.sparks(hit, seed, k, 4 + Math.round(4 * K.k.uKImpact.v * (k >= 1 ? 1 : 0)), 0.45 + 0.35 * K.k.uKImpact.v * (k >= 1 ? 1 : 0));
             // the strike: a white flash on the body while the bolt is at full strength
@@ -645,6 +650,11 @@ export class LightningFx {
           if (!later) volley(t, t0, t0 + L.hop, rate, fade, (_b, n, k) => one(r.seed * 1.7 + n * 7.31, k), true);
           // the ionised air every recent bolt left along its own path, outliving it
           volley(t, t0, t0 + L.hop, rate, hazeLife, (born, n) => { const sd = r.seed * 1.7 + n * 7.31, [a1, b1] = ends(sd); this.air(a1, b1, r.n, sd, t - born, true); });
+        }
+        else if (r.kind === 'aura') {
+          // Keep the contact sparks below the full strike's flash threshold.
+          const k = .94 * fadeOf(age, .21, .075);
+          if (k > 0) one(r.seed, k);
         }
         else {
           // Discharge's and the fork's bolts go off a little apart, not on one frame
@@ -754,12 +764,12 @@ export class LightningFx {
    * Nothing here is regular: every split, streak and fork is rolled from the bolt's seed, so no two bolts match and none
    * is braided. Its shape is its seed's alone: it never moves.
    */
-  private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
+  private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean, width = 1): void {
     const B = this.bolts, imp = K.k.uKImpact.v;
     // the strike: brighter and wider while at full strength, then the afterimage at its own width
     const strike = k >= 1 ? 1 + 0.6 * imp : 1;
     for (const s of boltStrands(a, b, n, seed, held, this.heightAt)) {
-      if (s.kind === 'main') { B.line(s.pts, s.half * (k >= 1 ? 1 + 0.4 * imp : 1), s.i * k * strike); continue; }
+      if (s.kind === 'main') { B.line(s.pts, s.half * width * (k >= 1 ? 1 + 0.4 * imp : 1), s.i * k * strike); continue; }
       const ik = s.squared ? k * k : k;
       if (s.taper) for (let m = 0; m < s.pts.length - 1; m++) B.seg(s.pts[m], s.pts[m + 1], s.half * (1 - m / (s.pts.length - 1)) + 0.004, s.i * ik);
       else B.line(s.pts, s.half, s.i * ik);

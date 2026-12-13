@@ -18,7 +18,7 @@ export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 
 export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number }
 
 /** The spell families whose real effects can be swapped for stand-ins (each its own flag in Standins.standin). */
-export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit', 'aura'] as const;
+export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit', 'aura', 'guards'] as const;
 export type Family = typeof FAMILIES[number];
 
 /** The families that are true in `o`, in FAMILIES order. */
@@ -123,6 +123,10 @@ export class StandinNotes {
         return;
       }
       case 'zap': {
+        if (e.text === 'aura') {
+          if (this.standin.lightning) add('zap', { look: EL.lightning });
+          return;
+        }
         if (e.ev === EV.orbital && !this.standin.orbit) return;
         const shot = devicePayload(e) ?? turretZap(w, e);
         if (shot === 'cue' && !this.standin.sigil) return;

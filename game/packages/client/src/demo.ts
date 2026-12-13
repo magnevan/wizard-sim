@@ -8,7 +8,7 @@
  * Casts: force (held about 1.5 s, so channels and charges show), tap (Force clicked: an uncharged missile), area (the ring: aimed at yourself), place, self, weapon,
  * drag (a Place drawn left to right across the target), hold (the Area button held and never let go: the
  * placement preview), holddrag (held while dragging, never let go), burstheld / ringheld (Shift+LMB held and never let
- * go, at the target or on yourself: the burst's preview), guard (Weapon cast, then the button held to block).
+ * go, at the target or on yourself: the burst's preview), guard or parry (Weapon cast, then Space held to block).
  * wait does nothing for a cycle (?spell=shield+earth/place;wait;wait keeps one wall up to watch it break).
  * A target after @ overrides where the seat aims: ?spell=shield+earth/drag@0,-2
  * Your hands, with nothing queued: strike, heavy, special, channel (Special held), retreat, block, on their
@@ -155,7 +155,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   else if (d.cast === 'channel') buttons = ph >= go && ph < go + 140 ? BTN.area : 0; // a held Special (Siphon, Mend)
   else if (d.cast === 'retreat') buttons = ph >= go && ph < go + 2 ? BTN.weapon : 0;
   else if (d.cast === 'block') buttons = ph >= go && ph < go + 140 ? BTN.self : 0;
-  else if (d.cast === 'guard') buttons = (ph >= go && ph < go + 2) || ph >= go + 30 ? BTN.weapon : 0;
+  else if (d.cast === 'guard' || d.cast === 'parry') buttons = ph >= go + 30 ? BTN.self : ph >= go && ph < go + 2 ? BTN.weapon : 0;
   let [tx, ty] = d.at ?? TARGET[seat % 2];
   if (d.cast === 'drag' || d.cast === 'holddrag') tx += -2 + 4 * Math.min(1, Math.max(0, (ph - go) / 36));
   if (d.cast === 'ringheld' || (d.cast === 'area' && ph >= go && ph < go + 6)) { tx = w.bodies.x[seat]; ty = w.bodies.y[seat]; } // on yourself through the release

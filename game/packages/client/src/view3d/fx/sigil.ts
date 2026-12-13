@@ -1,5 +1,5 @@
 import { SOCKET } from './turret';
-import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, glyphRadiusOf, type World } from '@wizard-sim/sim';
+import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
@@ -14,7 +14,20 @@ const lit = (c: RGB, k = 1): RGB => {
   return [c[0] * l, c[1] * l, c[2] * l];
 };
 
+function glyphRunes(w: World, k: number): number {
+  let count = 0;
+  for (let i = 0; i < N_EL; i++) if (i !== EL.sigil - 1) count += w.devices.els[k * N_EL + i];
+  return count;
+}
+
+export function glyphProgress(w: World, k: number, runes = glyphRunes(w, k)): number {
+  const v = w.devices;
+  const duration = v.charges[k] < runes ? STRUCT.glyphRearm : STRUCT.glyphArm;
+  return sat(1 - v.timer[k] / T(duration));
+}
+
 interface Device {
+  runes: number; snared?: number;
   slot: number; born: number; type: number; x: number; y: number; x2: number; y2: number;
   palette: Pal; end: number; triggered: boolean; radius: number;
 }
@@ -29,6 +42,7 @@ export class Sigil {
     for (const d of this.records) if (d.end > tick) {
       d.end = Infinity;
       d.triggered = false;
+      d.snared = undefined;
     }
   }
 
@@ -40,32 +54,53 @@ export class Sigil {
       d.end = tick;
       d.triggered = d.type !== DEVICE.turret && w.events.some(e =>
         e.kind === 'burst' && e.ev !== EV.dismiss && e.x === d.x && e.y === d.y);
+      if (d.triggered && !d.runes) {
+        // Javelin pins share the root timer. Match only the body held by this trap.
+        const b = w.bodies;
+        for (let i = 0; i < b.kind.length; i++) {
+          if (!b.kind[i] || b.root[i] < T(STRUCT.snareTime) - 1) continue;
+          if (Math.hypot(b.x[i] - d.x, b.y[i] - d.y) <= d.radius + b.r[i]) {
+            d.snared = i;
+            break;
+          }
+        }
+      }
     }
     for (let k = 0; k < MAX_DEVICES; ++k) {
       const type = v.type[k];
       if (type !== DEVICE.turret && type !== DEVICE.glyph && type !== DEVICE.lineglyph) continue;
       if (this.records.some(d => d.slot === k && d.end === Infinity)) continue;
       const has = (id: number) => v.els[k * N_EL + id - 1];
-      this.records.push({ slot: k, type, born: v.born[k], x: v.x[k], y: v.y[k], x2: v.x2[k], y2: v.y2[k],
+      this.records.push({ slot: k, type, runes: glyphRunes(w, k), born: v.born[k], x: v.x[k], y: v.y[k], x2: v.x2[k], y2: v.y2[k],
         palette: has(EL.water) && has(EL.fire) ? steam : palette(v.look[k] || EL.sigil),
         end: Infinity, triggered: false, radius: glyphRadiusOf(w, v.owner[k]) });
     }
     if (!(tick % 60)) this.records = this.records.filter(d => d.end > tick - 180);
   }
 
-  draw(w: World, B: Batch, time: number): void {
+  draw(w: World, B: Batch, time: number, at: (i: number) => [number, number]): void {
     for (const d of this.records) {
       const spent = Math.max(0, time - d.end / 60);
+      const i = d.snared;
+      if (i !== undefined && spent < STRUCT.snareTime && w.bodies.kind[i] && w.bodies.root[i]) {
+        const remaining = w.bodies.root[i] / 60;
+        new Chalk(B, ease(remaining / .32), 0).bind(...at(i), w.bodies.r[i], spent);
+      }
       if (spent > .86) continue;
       const age = Math.min(time, d.end / 60) - d.born / 60;
       const turret = d.type === DEVICE.turret, line = d.type === DEVICE.lineglyph;
       const live = d.end === Infinity;
       const radius = turret ? .6 : live ? glyphRadiusOf(w, w.devices.owner[d.slot]) : d.radius;
-      const draw = sat(age / (turret ? .23 : STRUCT.glyphArm));
+      const draw = turret ? sat(age / .23) : live ? glyphProgress(w, d.slot, d.runes) : sat(age / STRUCT.glyphArm);
+      const rearming = live && !turret && w.devices.charges[d.slot] < d.runes && draw < 1;
       const spring = d.triggered ? Math.sin(Math.PI * sat(spent / .31)) : 0;
       const fade = 1 - ease((spent - (turret ? .21 : .08)) / .24);
       const pulse = .78 + .22 * Math.sin(time * 5);
-      const chalk = new Chalk(B, fade, spring);
+      const chalk = new Chalk(B, rearming ? .34 + .66 * draw : fade, spring);
+      if (live && !turret) {
+        const rim = new Chalk(B, rearming ? .8 : ease(draw * 3), 0);
+        rim.charges(d, radius, Math.max(1, w.devices.charges[d.slot]), line);
+      }
       if (fade) {
         if (line) chalk.chord(d, draw, pulse);
         else if (turret) chalk.plinth(d, radius, draw);
@@ -137,6 +172,33 @@ class Chalk {
     if (f < 1) this.node(pts[pts.length - 1], .105);
   }
 
+  bind(x: number, y: number, size: number, age: number): void {
+    const r = size + .21 + .54 * (1 - ease(age / .19));
+    const h = this.B.ground(x, y) + .24;
+    const at = (a: number, lift: number): V3 => [x + r * Math.cos(a), h + lift, y + r * Math.sin(a)];
+    for (const side of [-1, 1]) {
+      this.stroke(Array.from({ length: 41 }, (_, i) => at(i * tau / 40, side * .15)), .055);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i * tau / 8 + age * .8;
+      this.rune((u, v) => at(a + u * .21, v * .15), i, 1);
+    }
+  }
+
+  charges(d: Device, r: number, count: number, line: boolean): void {
+    const dx = d.x2 - d.x, dy = d.y2 - d.y, length = Math.hypot(dx, dy) || 1;
+    for (let i = 0; i < count; i++) {
+      const a = (i - (count - 1) / 2) * .33;
+      const at = (out: number) => line
+        ? this.floor(d.x + dx * .5 + (a * dx - (.47 + out) * dy) / length,
+          d.y + dy * .5 + (a * dy + (.47 + out) * dx) / length)
+        : this.floor(d.x + (r + out) * Math.sin(a), d.y + (r + out) * Math.cos(a));
+      this.B.ribbon(this.B.tintBuf, [at(.03), at(.28)], .155, ink, this.fade);
+      this.stroke([at(.05), at(.26)], .085);
+      this.node(at(.2), .078, d.palette.light);
+    }
+  }
+
   diagram(d: Device, r: number, draw: number, pulse: number): void {
     const { x, y } = d;
     this.circle(x, y, r, sat(draw / .36), .056);
@@ -163,7 +225,7 @@ class Chalk {
     }
     this.circle(x, y, r * .29, sat((draw - .84) / .16), .022);
     if (this.spring) this.flash(x, y, r);
-    if (draw === 1 && d.type === DEVICE.glyph) this.trapCore(this.floor(x, y), .18 + .045 * pulse, d.palette, pulse);
+    if (draw === 1 && d.runes) this.trapCore(this.floor(x, y), .18 + .045 * pulse, d.palette, pulse);
   }
 
   flash(x: number, y: number, radius: number): void {
@@ -220,7 +282,7 @@ class Chalk {
         this.rune((u, v) => at(f + .5 / n + u * .13 / len, side * (.25 + v * .147)), i + (side > 0 ? 1 : 0), 1);
     }
     if (draw < 1) this.node(at(draw), .13);
-    else this.trapCore(at(.5), .19 + .053 * pulse, d.palette, pulse);
+    else if (d.runes) this.trapCore(at(.5), .19 + .053 * pulse, d.palette, pulse);
     if (this.spring) for (const f of [0, .5, 1]) this.flash(at(f)[0], at(f)[2], .48);
   }
 

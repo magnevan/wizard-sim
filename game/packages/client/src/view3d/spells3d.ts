@@ -1,3 +1,4 @@
+import { FIRST_TURRET, SOCKET } from './fx/turret';
 /**
  * The spell effects in the game view: the effects kit (fx/) hosted on the court. A family with a real effect draws it
  * (fx/fire.ts, cold.ts, arcane.ts, earth.ts, water.ts, lightning.ts, life.ts, ice-stream.ts and the rest); every other
@@ -114,7 +115,7 @@ export class Spells3D {
   readonly arcNovas = new ArcaneNovas();
   /** Each seat's cast windup: motes drawn in to the hand (fx/windup.ts). */
   readonly windups = new WindupTells();
-  /** The sprays per seat, one row per SPRAYS entry (empty until load()). */
+  /** One row per spray kind. Seat slots load up front, turret slots on demand. */
   private spraysBy: FireSpray[][] = SPRAYS.map(() => []);
   /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
   readonly water = new WaterFx();
@@ -260,7 +261,26 @@ export class Spells3D {
 
   /** Update every spray of every seat from this tick's sprays (lights null between frames: the aim trails keep every tick). */
   private updateSprays(w: World, t: number, lights: SpellLights | null, castAt?: SpellFrame['castAt'], only?: (k: number) => boolean): void {
-    const all = sprays(w);
+    const all = sprays(w, this.real('sigil'));
+    // Lazily allocate only combinations that actually fire. Keep updating
+    // empty slots until the tail has cleared, just as for a player's spray.
+    SPRAYS.forEach((d, k) => {
+      const row = this.spraysBy[k];
+      for (const p of all) {
+        if (p.seat < FIRST_TURRET || p.kind !== d.kind || row[p.seat]) continue;
+        const f = new FireSpray(d.seed[0] + p.seat * d.seed[1], d.el);
+        row[p.seat] = f;
+        this.show(f.group, d.name);
+      }
+      row.forEach((f, slot) => {
+        if (slot < FIRST_TURRET || (only && !only(k))) return;
+        const p = all.find(q => q.seat === slot && q.kind === d.kind);
+        if (!p && !f.group.visible) return;
+        const v = w.devices, j = slot - FIRST_TURRET;
+        const x = v.x[j], y = v.y[j], g = this.simHeight(x, y);
+        f.update(t, p ?? null, g, lights, [x, g + SOCKET, y]);
+      });
+    });
     for (let s = 0; s < MAX_SEATS; s++) {
       const ground = this.groundUnder(w, s);
       SPRAYS.forEach((d, k) => {
@@ -275,7 +295,7 @@ export class Spells3D {
     this.standins.afterStep(w);
     this.fields.afterStep(w);
     // the beams' trails keep every tick too, so sparks fly from where the beam was even in a frozen frame
-    if (this.real('arcane')) this.arcane.update(w, w.clock[0] / 60, null);
+    if (this.real('arcane')) this.arcane.update(w, w.clock[0] / 60, null, this.real('sigil'));
     for (const l of this.logs) if (l !== this.standins) l.afterStep(w);
     if (this.spraysBy[0].length) this.updateSprays(w, w.clock[0] / 60, null);
   }
@@ -298,7 +318,7 @@ export class Spells3D {
     const bodyAt = (i: number): [number, number] => o.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]];
     // a family drawn as its stand-in (the lab's ?standins=all) hides its effects
     const sprayOn = SPRAYS.map((d) => this.real(d.family));
-    SPRAYS.forEach((_, k) => { for (const f of this.spraysBy[k]) f.group.visible &&= sprayOn[k]; });
+    this.spraysBy.forEach((row, k) => row.forEach(f => { f.group.visible &&= sprayOn[k]; }));
     const fireB = this.real('fire');
     if (this.floor) this.floor.group.visible &&= fireB;
     if (this.grid && this.floor) {
@@ -306,7 +326,7 @@ export class Spells3D {
       if (fireB) { prof.begin('fire floor'); this.grid.update(w); this.floor.update(t, this.lights); prof.end(); }
     }
     this.arcane.group.visible = this.arcane.haze.visible = this.real('arcane');
-    prof.begin('arcane beam'); if (this.arcane.group.visible) this.arcane.update(w, t, this.lights); prof.end();
+    prof.begin('arcane beam'); if (this.arcane.group.visible) this.arcane.update(w, t, this.lights, this.real('sigil')); prof.end();
     this.cold.group.visible = this.real('cold');
     prof.begin('cold'); if (this.cold.group.visible) this.cold.update(t, this.lights); prof.end();
     this.fogs.group.visible = this.real('cold');
@@ -329,7 +349,7 @@ export class Spells3D {
     prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, bodyAt); prof.end();
     this.lightning.group.visible = this.real('lightning');
     this.life.group.visible = this.real('life');
-    prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, bodyAt); prof.end();
+    prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, bodyAt, this.real('sigil')); prof.end();
     prof.begin('ice');
     if (!this.real('ice')) this.iceStream.group.visible = false;
     else this.iceStream.update(w, t, alpha, this.lights);
@@ -387,7 +407,7 @@ export class Spells3D {
     for (const l of this.logs) l.reset();
     this.fields.reset();
     this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset();
-    for (const row of this.spraysBy) for (const f of row) f.reset();
+    for (const row of this.spraysBy) row.forEach(f => f.reset());
     this.arcane.reset();
   }
 
@@ -398,7 +418,7 @@ export class Spells3D {
   dispose(): void {
     this.lightRoot.removeFromParent();
     for (const d of [this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.iceBodies, this.earth, this.statuses, this.infusion, this.floor, this.grid, this.stage]) d?.dispose();
-    for (const row of this.spraysBy) for (const f of row) f.dispose();
+    for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.grid = null;
   }
 

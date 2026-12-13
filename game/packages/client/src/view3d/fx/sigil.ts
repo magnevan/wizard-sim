@@ -1,3 +1,4 @@
+import { SOCKET } from './turret';
 import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, glyphRadiusOf, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
@@ -86,7 +87,8 @@ class Chalk {
 
   stroke(path: V3[], width = .028, strength = 1, color = lilac): void {
     const B = this.B, a = strength * this.fade, w = width * K.uKWidth.v;
-    B.ribbon(B.glowBuf, path, w * 4, lit(violet), a * .22);
+    if (width >= .04) B.ribbon(B.glowBuf, path, w * 6, lit(violet), a * .09);
+    B.ribbon(B.glowBuf, path, w * 3.5, lit(violet), a * .24);
     B.ribbon(B.glowBuf, path, w * 1.85, lit(violet, .66), a);
     B.ribbon(B.glowBuf, path, w * .88, lit(color, 1 + this.spring), a);
   }
@@ -99,19 +101,29 @@ class Chalk {
 
   rune(at: (u: number, v: number) => V3, i: number, power: number): void {
     if (i % 2 === 0) {
-      this.stroke([at(0, 1), at(1, 0), at(0, -1), at(-1, 0), at(0, 1)], .019, power);
+      this.stroke([at(0, 1), at(1, 0), at(0, -1), at(-1, 0), at(0, 1)], .027, power);
     } else {
-      this.stroke([at(-1, .72), at(0, 0), at(1, .72)], .021, power);
-      this.stroke([at(0, 1), at(0, -1)], .021, power);
-      this.stroke([at(-.85, -.55), at(.85, -.55)], .019, power);
+      this.stroke([at(-1, .72), at(0, 0), at(1, .72)], .027, power);
+      this.stroke([at(0, 1), at(0, -1)], .027, power);
+      this.stroke([at(-.85, -.55), at(.85, -.55)], .027, power);
     }
   }
 
   core(p: V3, r: number, pal: Pal, pulse: number): void {
     const B = this.B;
-    B.blob(B.glowBuf, ...p, r * 2.5, lit(pal.mid), this.fade * pulse * .62);
-    B.blob(B.glowBuf, ...p, r, lit(pal.mid, 1.6), this.fade, .93);
-    B.blob(B.glowBuf, ...p, r * .76, lit(pal.light, 2 * pulse), this.fade);
+    B.blob(B.glowBuf, ...p, r * 2.8, lit(pal.mid, 1.45), this.fade * pulse * .79);
+    B.blob(B.glowBuf, ...p, r, lit(pal.mid, 2.1), this.fade, .93);
+    B.blob(B.glowBuf, ...p, r * .725, lit(pal.light, 2 * pulse), this.fade);
+  }
+
+  // A billboard centred on the floor loses its lower half to depth testing.
+  // Keep the glow in the chalk plane until the trap springs up.
+  trapCore(p: V3, r: number, pal: Pal, pulse: number): void {
+    if (this.spring) return this.core(p, r, pal, pulse);
+    const B = this.B;
+    B.ring(B.glowBuf, p[0], p[2], 0, 2.45 * r, lit(pal.mid, 2), .91 * this.fade, pal.mid, 0);
+    B.ring(B.glowBuf, p[0], p[2], 0, r, lit(pal.light, 3 * pulse), this.fade, lit(pal.deep), this.fade);
+    B.blob(B.glowBuf, ...p, .39 * r, lit(pal.light, 3), this.fade);
   }
 
   circle(x: number, y: number, r: number, f: number, width: number): void {
@@ -127,31 +139,31 @@ class Chalk {
 
   diagram(d: Device, r: number, draw: number, pulse: number): void {
     const { x, y } = d;
-    this.circle(x, y, r, sat(draw / .36), .035);
-    this.circle(x, y, r * .76, sat((draw - .26) / .32), .02);
+    this.circle(x, y, r, sat(draw / .36), .056);
+    this.circle(x, y, r * .725, sat((draw - .26) / .32), .02);
     const star: V3[] = [];
     for (let i = 0; i < 7; i++) {
       const a = tau * i * 2 / 7;
-      star.push(this.floor(x + r * .76 * Math.sin(a), y - r * .76 * Math.cos(a)));
+      star.push(this.floor(x + r * .725 * Math.sin(a), y - r * .725 * Math.cos(a)));
     }
     for (let i = 0; i < 7; i++) {
       const f = sat((draw - .47) / .53 * 7 - i);
       if (!f) break;
       const a = star[i], b = star[(i + 1) % 7];
       const tip = this.floor(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f);
-      this.stroke([a, tip], .03);
+      this.stroke([a, tip], .044);
       this.node(a, .067);
       if (f < 1) this.node(tip, .1);
     }
-    for (let i = 0; i < 14; ++i) {
-      const a = tau * i / 14, s = Math.sin(a), c = Math.cos(a);
-      if (draw < .36 + i * .04) break;
-      this.rune((u, v) => this.floor(x + r * ((.875 + v * .088) * s + u * .06 * c),
-        y + r * (-(.875 + v * .088) * c + u * .06 * s)), i, .91);
+    for (let i = 0; i < 7; ++i) {
+      const a = tau * (i + .5) / 7, s = Math.sin(a), c = Math.cos(a);
+      if (draw < .36 + i * .08) break;
+      this.rune((u, v) => this.floor(x + r * ((.85 + v * .105) * s + u * .109 * c),
+        y + r * (-(.85 + v * .105) * c + u * .109 * s)), i, .91);
     }
-    this.circle(x, y, r * .21, sat((draw - .84) / .16), .022);
+    this.circle(x, y, r * .29, sat((draw - .84) / .16), .022);
     if (this.spring) this.flash(x, y, r);
-    if (draw === 1 && d.type === DEVICE.glyph) this.core(this.floor(x, y), .14 + .035 * pulse, d.palette, pulse);
+    if (draw === 1 && d.type === DEVICE.glyph) this.trapCore(this.floor(x, y), .18 + .045 * pulse, d.palette, pulse);
   }
 
   flash(x: number, y: number, radius: number): void {
@@ -191,24 +203,24 @@ class Chalk {
   chord(d: Device, draw: number, pulse: number): void {
     const dx = d.x2 - d.x, dy = d.y2 - d.y, len = Math.hypot(dx, dy) || 1;
     const at = (f: number, offset = 0) => this.floor(d.x + dx * f - dy / len * offset, d.y + dy * f + dx / len * offset);
-    const n = Math.max(2, Math.round(len / .64));
+    const n = Math.max(2, Math.round(len / .94));
     for (const side of [-1, 0, 1]) {
       const path: V3[] = [];
       for (let i = 0; i <= Math.ceil(draw * n * 2); ++i) {
         const f = Math.min(draw, i / (2 * n));
-        path.push(at(f, side * (.38 + this.spring * .23) * sat(Math.min(f, 1 - f) * n * 2)));
+        path.push(at(f, side * (.47 + this.spring * .23) * sat(Math.min(f, 1 - f) * n * 2)));
       }
-      this.stroke(path, side ? .032 : .055);
+      this.stroke(path, side ? .045 : .072);
     }
     for (let i = 0; i <= n * draw; ++i) {
       const f = i / n;
       this.node(at(f), .085);
       if (!i || i === n) this.diamond((u, v) => at(f + u / len, v), .255);
       if (i + .65 <= draw * n) for (const side of [-1, 1])
-        this.rune((u, v) => at(f + .5 / n + u * .084 / len, side * (.2 + v * .105)), i + (side > 0 ? 1 : 0), 1);
+        this.rune((u, v) => at(f + .5 / n + u * .13 / len, side * (.25 + v * .147)), i + (side > 0 ? 1 : 0), 1);
     }
     if (draw < 1) this.node(at(draw), .13);
-    else this.core(at(.5), .18 * pulse, d.palette, pulse);
+    else this.trapCore(at(.5), .19 + .053 * pulse, d.palette, pulse);
     if (this.spring) for (const f of [0, .5, 1]) this.flash(at(f)[0], at(f)[2], .48);
   }
 
@@ -218,7 +230,7 @@ class Chalk {
     const turn = .32 * Math.sin(t * 1.1), c = Math.cos(turn), s = Math.sin(turn);
     const bob = .043 * Math.sin(2.7 * t);
     const point = (u: number, v: number, z = 0): V3 => [
-      d.x + c * u - s * z, g + .05 + rise * (1.30 + bob + v), d.y + s * u + c * z,
+      d.x + 1.3 * (c * u - s * z), g + .05 + rise * (SOCKET - .05 + bob + 1.3 * v), d.y + 1.3 * (s * u + c * z),
     ];
     // A bevelled hexagonal section. The inner end of each face follows
     // the diamond opening. Keep a clear sightline to the emitter through it.
@@ -258,7 +270,7 @@ class Chalk {
     this.stroke(socket(.281), .091, 1, ink);
     this.stroke(socket(.294), .036);
     this.stroke(socket(.23), .022);
-    this.core(point(0, 0, .045), rise * (channel ? .193 : .163), d.palette, channel ? 1 : .8);
+    this.core(point(0, 0, .045), rise * (channel ? .271 : .236), d.palette, channel ? 1.35 : 1.1);
     if (rise < 1) for (let i = 0; i < 4; ++i) {
       const a = tau * i / 4, u = Math.cos(a), v = Math.sin(a);
       this.stroke([this.floor(d.x + .6 * u, d.y + .6 * v), point(.23 * u, .64, .16 * v), point(0, 1.34)], .029, Math.sin(Math.PI * rise));

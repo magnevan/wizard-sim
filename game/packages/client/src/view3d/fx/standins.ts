@@ -1,3 +1,4 @@
+import { SOCKET, turretSpell } from './turret';
 /**
  * Stand-ins for every spell (the port's decision 3: docs/explorations/2026-11-25-port-3d-plan.md): until a family gets
  * its real 3D effect, what the sim does is drawn as its own hit shape, in the element's colour, so the 3D game is
@@ -42,7 +43,7 @@ import { Sigil } from './sigil';
 import { SigilOrbit } from './sigil-orbit';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
-import { inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
+import { sprayKind, inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
 
 
 const TAU = Math.PI * 2;
@@ -309,7 +310,16 @@ export class Standins {
       const x = dv.x[k], y = dv.y[k], look = dv.look[k], P = palOf(look || EL.sigil), g = this.ground(x, y);
       if (ty === DEVICE.turret) {
         if (!this.standin.sigil) {
-          if (dv.chan[k] > 0) this.beam(x, g + 1.35, y, dv.x2[k], dv.y2[k], P, .22, t, look === EL.lightning);
+          if (!dv.chan[k]) continue;
+          const spec = turretSpell(w, k);
+          if (spec.shape === 'arc' || spec.shape === 'stream') continue; // zap events and shard missiles
+          if (beamLook(spec) >= 0 && !this.standin.arcane) continue;
+          if ((isLifeBeam(spec) || isLifeSpray(spec)) && !this.standin.life) continue;
+          if (spec.shape === 'spray' && !spec.heal) {
+            const kind = sprayKind(spec);
+            if (!this.standin[kind === 'scald' ? 'steam' : kind]) continue;
+          }
+          this.beam(x, g + SOCKET, y, dv.x2[k], dv.y2[k], specPal(spec), .22, t);
           continue;
         }
         // a post on a rune ring, its orb in the spell's colour; its channel from the orb

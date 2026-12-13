@@ -1,3 +1,4 @@
+import { turretZap } from './turret';
 /**
  * What the stand-ins remember between frames (standins.ts draws it): the sim's events, each kept a moment as a record
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
@@ -122,7 +123,9 @@ export class StandinNotes {
       }
       case 'zap': {
         if (e.ev === EV.orbital && !this.standin.orbit) return;
-        const cast = seatSpec(), sp = blinkArea(w, e.who, cast)?.spec ?? cast, x2 = e.x2 ?? e.x;
+        const shot = turretZap(w, e);
+        if (shot === 'cue' && !this.standin.sigil) return;
+        const cast = shot && shot !== 'cue' ? shot : seatSpec(), sp = blinkArea(w, e.who, cast)?.spec ?? cast, x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
         if (sp) { this.arcShape = sp.shape; this.arcLife = !!sp.heal && sp.form === EL.life && sp.shape === 'arc'; }   // a chain hop has no caster: it follows the zap before it
         if (this.arcLife && !this.standin.lightning) return;   // the Life arc (arc-life.ts, via lightning.ts)

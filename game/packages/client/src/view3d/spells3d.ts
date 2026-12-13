@@ -25,6 +25,7 @@ import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
 import { FxStage } from './fx/stage';
 import { Standins } from './fx/standins';
+import { DeviceEvents } from './fx/device-events';
 import { type Family } from './fx/standins-notes';
 import { BodyStatuses } from './fx/statuses';
 import { ZoneFogs } from './fx/zone-fog';
@@ -149,6 +150,7 @@ export class Spells3D {
   readonly infusion: Infusion;
   /** Every effect that remembers events, in the order they see each step (EventLog). */
   private readonly logs: EventLog[];
+  private readonly releases = new DeviceEvents();
   /** The effect time and local seat of the last frame, for the infusion's jolt at render. */
   private infAt = 0;
   private infSeat = -1;
@@ -294,11 +296,10 @@ export class Spells3D {
 
   /** After each shown step: the sprays' aim trails keep every tick, and the step's events become stand-ins. */
   afterStep(w: World): void {
-    this.standins.afterStep(w);
+    this.recordEvents(w);
     this.fields.afterStep(w);
     // the beams' trails keep every tick too, so sparks fly from where the beam was even in a frozen frame
     if (this.real('arcane')) this.arcane.update(w, w.clock[0] / 60, null, this.real('sigil'));
-    for (const l of this.logs) if (l !== this.standins) l.afterStep(w);
     if (this.spraysBy[0].length) this.updateSprays(w, w.clock[0] / 60, null);
   }
 
@@ -306,10 +307,16 @@ export class Spells3D {
    * After a replayed step (rollback): its events, once each. The sprays' and the beam's aim trails aren't replayed: a
    * mispredicted sample stays until it ages out.
    */
-  replayStep(w: World): void { for (const l of this.logs) l.afterStep(w); this.fields.afterStep(w); }
+  replayStep(w: World): void { this.recordEvents(w); this.fields.afterStep(w); }
+
+  private recordEvents(w: World): void {
+    const fx = this.releases.afterStep(w, this.standins.standin);
+    this.standins.afterStep(w, fx);
+    for (const l of this.logs) if (l !== this.standins) l.afterStep(fx);
+  }
 
   /** A rewind put the world back to its tick: what came after is dropped (the replay brings it back). */
-  rewind(w: World): void { for (const l of this.logs) l.rewind(w.clock[0]); this.fields.rewind(w); }
+  rewind(w: World): void { this.releases.rewind(w.clock[0]); for (const l of this.logs) l.rewind(w.clock[0]); this.fields.rewind(w); }
 
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
@@ -406,6 +413,7 @@ export class Spells3D {
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
   reset(): void {
+    this.releases.rewind(-1);
     for (const l of this.logs) l.reset();
     this.fields.reset();
     this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset();

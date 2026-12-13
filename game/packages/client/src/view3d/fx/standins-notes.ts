@@ -1,3 +1,4 @@
+import { devicePayload } from './device-events';
 import { turretZap } from './turret';
 /**
  * What the stand-ins remember between frames (standins.ts draws it): the sim's events, each kept a moment as a record
@@ -123,7 +124,7 @@ export class StandinNotes {
       }
       case 'zap': {
         if (e.ev === EV.orbital && !this.standin.orbit) return;
-        const shot = turretZap(w, e);
+        const shot = devicePayload(e) ?? turretZap(w, e);
         if (shot === 'cue' && !this.standin.sigil) return;
         const cast = shot && shot !== 'cue' ? shot : seatSpec(), sp = blinkArea(w, e.who, cast)?.spec ?? cast, x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }

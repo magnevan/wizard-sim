@@ -128,7 +128,7 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World): void { this.notes.afterStep(w); this.bodySigils.afterStep(w, specPal); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
+  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.bodySigils.afterStep(w, specPal); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }

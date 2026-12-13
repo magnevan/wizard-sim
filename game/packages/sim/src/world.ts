@@ -7,7 +7,7 @@
  * always runs in slot order, so every peer visits entities in the same order.
  */
 import { ARENA, BODY, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
-import { EL, KEYED_EL, N_EL, elementName } from './elements';
+import { KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
 import { roomHash, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
@@ -675,8 +675,7 @@ export function runeRate(w: World, i: number, id: number, full: number): number 
     for (let k = 0; k < s.queueLen[i]; k++) {
       const q = s.queue[i * QUEUE_MAX + k], o = s.owe[i * QUEUE_MAX + k];
       if (!o) continue;
-      if (q === e && o & 1 && q !== EL.ice) n++;
-      if (q === EL.ice && ((e === EL.water && o & 1) || (e === EL.cold && o & 2))) n++;
+      n += slotHolds(q, o, e, false);
     }
     return n;
   };

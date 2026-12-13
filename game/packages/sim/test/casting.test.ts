@@ -374,6 +374,34 @@ describe('Force casts', () => {
     expect(Array.from(w.missiles.alive).filter((a) => a).length).toBe(0);
   });
 
+  it('water then fire make one Steam rune (rules D); Cold cancels it; its spells are the scald spells', () => {
+    const { w, d } = range();
+    const water0 = w.seats.runes[EL.water - 1], fire0 = w.seats.runes[EL.fire - 1];
+    d.queue('water', 'fire');
+    expect(w.seats.queueLen[0]).toBe(1);
+    expect(w.seats.queue[0]).toBe(EL.steam);
+    expect(water0 - w.seats.runes[EL.water - 1]).toBeGreaterThan(0.9); // it costs a Water and a Fire
+    expect(fire0 - w.seats.runes[EL.fire - 1]).toBeGreaterThan(0.9);
+    d.queue('cold');
+    expect(w.seats.queueLen[0]).toBe(0); // Cold cancels Steam as it cancels Fire
+    for (const cast of ['force', 'area', 'place', 'conjure'] as const) {
+      const st = compile(['steam'], cast), wf = compile(['water', 'fire'], cast);
+      expect([st.shape, st.scald, st.look, st.form, Array.from(st.counts)]).toEqual([wf.shape, wf.scald, wf.look, wf.form, Array.from(wf.counts)]);
+    }
+    expect(compile(['steam'], 'force').title).toBe('Scalding spray');
+    expect(compile(['sigil', 'steam'], 'conjure').sub).toBe(EL.water); // the Steam trident is the Tide trident for now
+  });
+
+  it('a Steam ghost owes its Water and its Fire, and holds them in the queue once paid', () => {
+    const { w, d } = range();
+    w.seats.runes[EL.fire - 1] = 0.2;
+    d.queue('water', 'fire');
+    expect(w.seats.queue[0]).toBe(EL.steam);
+    expect(w.seats.owe[0]).toBe(2); // the Water was paid (bit 1), the Fire is owed (bit 2)
+    d.tick({}, Math.ceil(60 / RUNES.regen) + 10);
+    expect(w.seats.owe[0]).toBe(0);
+  });
+
   it('a full queue of five Ice fits: Water and Cold each hold enough for it', () => {
     const { w, d } = range();
     for (let k = 0; k < 5; k++) d.queue('water', 'cold');
@@ -705,5 +733,5 @@ describe('Area and Place', () => {
 });
 
 describe('counts layout', () => {
-  it('N_EL matches the rules: the nine keyed elements, then Ice', () => { expect(N_EL).toBe(rules.ALL.length); expect(N_EL).toBe(10); expect(KEYED_EL).toBe(rules.BASE.length); });
+  it('N_EL matches the rules: the nine keyed elements, then Ice and Steam', () => { expect(N_EL).toBe(rules.ALL.length); expect(N_EL).toBe(11); expect(KEYED_EL).toBe(rules.BASE.length); });
 });

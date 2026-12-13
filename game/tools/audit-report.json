@@ -1,26 +1,8 @@
 {
   "when": "npm run audit",
-  "pairs": 1505,
-  "inert": 153,
+  "pairs": 1400,
+  "inert": 146,
   "summary": [
-    {
-      "addition": "fire on weapon",
-      "count": 12,
-      "queues": [
-        "water+life",
-        "water+sigil",
-        "life",
-        "life+life",
-        "life+lightning",
-        "life+sigil",
-        "life+fire",
-        "life+earth",
-        "lightning+sigil",
-        "arcane+sigil",
-        "sigil+fire",
-        "sigil+earth"
-      ]
-    },
     {
       "addition": "earth on self",
       "count": 12,
@@ -72,15 +54,30 @@
       ]
     },
     {
+      "addition": "fire on weapon",
+      "count": 10,
+      "queues": [
+        "life",
+        "life+life",
+        "life+lightning",
+        "life+sigil",
+        "life+fire",
+        "life+earth",
+        "lightning+sigil",
+        "arcane+sigil",
+        "sigil+fire",
+        "sigil+earth"
+      ]
+    },
+    {
       "addition": "water on weapon",
-      "count": 9,
+      "count": 8,
       "queues": [
         "water+life",
         "water+sigil",
         "life",
         "life+life",
         "life+sigil",
-        "life+fire",
         "life+earth",
         "arcane+sigil",
         "sigil+earth"
@@ -127,30 +124,6 @@
       ]
     },
     {
-      "addition": "water on area",
-      "count": 6,
-      "queues": [
-        "water+life",
-        "life",
-        "life+life",
-        "life+sigil",
-        "life+fire",
-        "life+earth"
-      ]
-    },
-    {
-      "addition": "water on self",
-      "count": 6,
-      "queues": [
-        "water+life",
-        "water+sigil",
-        "life",
-        "life+life",
-        "life+fire",
-        "life+earth"
-      ]
-    },
-    {
       "addition": "cold on area",
       "count": 6,
       "queues": [
@@ -175,24 +148,24 @@
       ]
     },
     {
-      "addition": "water on place",
+      "addition": "water on area",
       "count": 5,
       "queues": [
         "water+life",
         "life",
         "life+life",
-        "life+fire",
+        "life+sigil",
         "life+earth"
       ]
     },
     {
-      "addition": "fire on place",
+      "addition": "water on self",
       "count": 5,
       "queues": [
         "water+life",
+        "water+sigil",
         "life",
-        "life+lightning",
-        "life+fire",
+        "life+life",
         "life+earth"
       ]
     },
@@ -238,6 +211,26 @@
         "life+cold",
         "life+lightning",
         "life+fire"
+      ]
+    },
+    {
+      "addition": "water on place",
+      "count": 4,
+      "queues": [
+        "water+life",
+        "life",
+        "life+life",
+        "life+earth"
+      ]
+    },
+    {
+      "addition": "fire on place",
+      "count": 4,
+      "queues": [
+        "life",
+        "life+lightning",
+        "life+fire",
+        "life+earth"
       ]
     },
     {

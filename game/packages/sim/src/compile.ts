@@ -7,7 +7,7 @@
  * keep the element counts and recompute what they need.
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
-import { EL, countsOf } from './elements';
+import { EL, elementName, payloadCounts } from './elements';
 import { SHAPES } from './config';
 
 /** Is this imbued burst a line? Earth makes it one, leading it or lending it its shape (a Life burst with Earth). */
@@ -83,8 +83,10 @@ function lendOf(counts: Uint8Array): Element | null {
 
 export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: boolean } = {}): SpellSpec {
   const d = rules.resolve(queue, cast, opts);
-  const counts = countsOf(queue);
-  const form = d.form ? EL[d.form] : 0;
+  // A Steam rune is a Water and a Fire in the payload: its spells are the scald spells (the spray, burst, cloud, coats).
+  const counts = payloadCounts(queue);
+  const steam = (e: string | null): number => (e === 'steam' ? (counts[EL.fire - 1] > counts[EL.water - 1] ? EL.fire : EL.water) : e ? EL[e as Element] : 0);
+  const form = steam(d.form);
   const has = (e: Element) => counts[EL[e] - 1] > 0;
   const heal = d.form === 'life';
   // A support spell carries no harmful mixes.
@@ -92,9 +94,9 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
   const freeze = !heal && has('ice');
   const spec: SpellSpec = {
     title: d.title, cast, shape: 'todo', counts, form, formN: form ? counts[form - 1] : 0, sizeN: form ? counts[form - 1] : 0, power: queue.length,
-    look: d.look ? (EL as Record<string, number>)[d.look] ?? form : form,
+    look: d.look === 'steam' ? EL.water : d.look ? (EL as Record<string, number>)[d.look] ?? form : form,
     mod: d.shape ? MOD[d.shape as string] ?? null : null,
-    heal, scald, freeze, channel: false, charge: false, wall: 0, sub: d.sub ? EL[d.sub as Element] : 0,
+    heal, scald, freeze, channel: false, charge: false, wall: 0, sub: steam(d.sub),
   };
   if (!queue.length) { if (cast === 'conjure') spec.shape = 'swing'; return spec; } // an empty Weapon cast: a plain staff swing
   const lookName = d.look as string | null;
@@ -105,7 +107,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
     spec.shape = d.id === 'elements/self' ? 'self' : d.id === 'shield/self' ? 'ward' : 'aura'; // Sigil alone on yourself: Haste (an aura with no elements)
     return spec;
   }
-  switch (d.form as Element) {
+  switch ((d.form === 'steam' ? elementName(form) : d.form) as Element) {
     case 'life': {
       const L = lendOf(counts);
       if (L) spec.sizeN = counts[EL[L] - 1];

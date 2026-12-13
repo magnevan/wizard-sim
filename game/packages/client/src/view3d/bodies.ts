@@ -99,7 +99,6 @@ export class Bodies3D {
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
       const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0), y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
-      sh.holder.visible = true;
       sh.holder.position.copy(toScene(x, y));
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;
@@ -141,11 +140,6 @@ export class Bodies3D {
   staffTip(i: number): THREE.Vector3 | null {
     const prop = this.shown[i]?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);
     return prop?.tip ? prop.node.localToWorld(prop.tip.clone()) : null;
-  }
-
-  showDouble(i: number, visible: boolean): void {
-    const sh = this.shown[i];
-    if (sh) sh.holder.visible = visible;
   }
 
   /**

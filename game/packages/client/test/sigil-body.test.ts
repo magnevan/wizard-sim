@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAST_ID, EL, KIND, PHASE, QUEUE_MAX, createWorld } from '@wizard-sim/sim';
+import { CAST_ID, EL, PHASE, QUEUE_MAX, createWorld } from '@wizard-sim/sim';
 import { BodySigils, heldSpell } from '../src/view3d/fx/sigil-body';
 import type { Pal } from '../src/view3d/fx/standins';
 
@@ -19,19 +19,15 @@ describe('body Sigils', () => {
     expect(heldSpell(w, 1)?.shape).toBe('patch');
   });
 
-  it('replays the Double ending and spell release once and drops both on correction', () => {
+  it('replays the stored spell release once and drops it on correction', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), s = w.seats;
     const fx = new BodySigils();
-    s.double[0] = 6;
-    w.bodies.kind[6] = KIND.double;
-    w.bodies.x[6] = 3;
     s.storeLen[0] = 1;
     s.storeQ[0] = EL.fire;
     s.storeCast[0] = CAST_ID.force;
     w.clock[0] = 1;
     fx.afterStep(w, () => pal);
     w.clock[0]++;
-    s.double[0] = -1;
     s.storeLen[0] = 0;
     s.castId[0] = CAST_ID.force;
     s.castLen[0] = 1;
@@ -40,9 +36,8 @@ describe('body Sigils', () => {
     fx.afterStep(w, () => pal);
     fx.rewind(1);
     fx.afterStep(w, () => pal);
-    expect(fx.endings).toMatchObject([{ tick: 2, x: 3 }, { tick: 2, release: pal }]);
+    expect(fx.endings).toMatchObject([{ tick: 2, release: pal }]);
     fx.rewind(1);
-    s.double[0] = 6;
     w.events.length = 0;
     s.phase[0] = PHASE.idle;
     fx.afterStep(w, () => pal);

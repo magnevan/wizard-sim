@@ -18,7 +18,7 @@ export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 
 export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number }
 
 /** The spell families whose real effects can be swapped for stand-ins (each its own flag in Standins.standin). */
-export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit', 'aura', 'double', 'store'] as const;
+export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit', 'aura', 'store'] as const;
 export type Family = typeof FAMILIES[number];
 
 /** The families that are true in `o`, in FAMILIES order. */
@@ -135,9 +135,7 @@ export class StandinNotes {
         add('zap', { look: e.look ?? EL.lightning, heal: !!sp?.heal || e.look === EL.life });
         return;
       }
-      case 'blink':
-        if (this.standin.double || e.who < MAX_SEATS || !w.seats.double.includes(e.who)) add('blink', {});
-        return;
+      case 'blink': add('blink', {}); return;
       case 'freeze': add('freeze', {}); return;
       case 'shatter': add('shatter', {}); return;
       case 'cast': {

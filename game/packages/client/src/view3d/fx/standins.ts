@@ -93,7 +93,6 @@ export interface StandinFrame {
   wardMesh?: (i: number) => THREE.Mesh | null;
   staffTip?: (i: number) => THREE.Vector3 | null;
   castAt?: (i: number) => [number, number, number] | null;
-  showDouble?: (i: number, visible: boolean) => void;
   /** Where body i is drawn (sim u), if the host interpolates; else its sim spot. */
   bodyAt?: (i: number) => [number, number];
 }
@@ -104,7 +103,7 @@ export class Standins {
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
-  constructor() { this.group.add(this.bodySigils.lines.group, this.wards.group, this.blink.group); }
+  constructor() { this.group.add(this.wards.group, this.blink.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -140,7 +139,7 @@ export class Standins {
   reset(): void { this.notes.reset(); this.bodySigils.rewind(-1); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
 
 
-  dispose(): void { this.bodySigils.lines.dispose(); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
+  dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
@@ -521,7 +520,7 @@ export class Standins {
       if (l >= 0 && b.kind[l]) { const [lx, ly] = at(l), P = palOf(EL.life); this.beam(x, g + BEAM_H, y, lx, ly, P, 0.12, t); }
       // the Double: a ring under it in Sigil's colour
       const d = s.double[i];
-      if (this.standin.double && d >= 0 && b.kind[d] === KIND.double) { const [dx, dy] = at(d); B.circle(B.tintBuf, dx, dy, b.r[d] + 0.3, 0.12, palOf(EL.sigil).deep, 0.85); B.ring(B.tintBuf, dx, dy, 0, b.r[d] + 0.3, palOf(EL.sigil).mid, 0.25); }
+      if (d >= 0 && b.kind[d] === KIND.double) { const [dx, dy] = at(d); B.circle(B.tintBuf, dx, dy, b.r[d] + 0.3, 0.12, palOf(EL.sigil).deep, 0.85); B.ring(B.tintBuf, dx, dy, 0, b.r[d] + 0.3, palOf(EL.sigil).mid, 0.25); }
     }
     // statuses, on every body
     for (let i = 0; i < MAX_BODIES; i++) {

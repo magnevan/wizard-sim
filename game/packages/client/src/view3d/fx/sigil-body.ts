@@ -1,8 +1,7 @@
-import { CAST_ID, EL, KIND, MAX_SEATS, N_EL, PHASE, QUEUE_MAX, compile, elementName, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CAST_ID, EL, MAX_SEATS, N_EL, PHASE, QUEUE_MAX, compile, elementName, type SpellSpec, type World } from '@wizard-sim/sim';
 import { sceneX, sceneZ } from '../scene-map';
 import { bodySigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
-import { DoubleLines } from './sigil-double';
 import type { Family } from './standins-notes';
 import type { Pal, StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
@@ -10,8 +9,8 @@ import { TickList } from './tick-list';
 
 const tau = Math.PI * 2, violet: RGB = [.66, 0, 1], lilac: RGB = [2.1, 1.05, 3];
 const polar = (x: number, h: number, z: number, r: number, a: number): V3 => [x + r * Math.cos(a), h, z + r * Math.sin(a)];
-type End = { tick: number; seat: number; x: number; z: number; release?: Pal };
-type Sample = { tick: number; seat: number; x: number; z: number; born: number; held?: Pal; cast: number; length: number };
+type End = { tick: number; seat: number; x: number; z: number; release: Pal };
+type Sample = { tick: number; seat: number; held: Pal; cast: number; length: number };
 
 export function heldSpell(w: World, i: number): SpellSpec | undefined {
   const s = w.seats, start = i * QUEUE_MAX;
@@ -23,7 +22,6 @@ export function heldSpell(w: World, i: number): SpellSpec | undefined {
 }
 
 export class BodySigils {
-  readonly lines = new DoubleLines();
   // Compare adjacent sim ticks, including the tick before a replay starts.
   private samples = new TickList<Sample>(r => r, () => 2);
   private ends = new TickList<End>(r => r, () => 2);
@@ -36,24 +34,20 @@ export class BodySigils {
     const tick = w.clock[0], s = w.seats, b = w.bodies;
     if ((this.samples.items.at(-1)?.tick ?? -1) >= tick || (this.ends.items.at(-1)?.tick ?? -1) >= tick) this.rewind(tick - 1);
     for (let i = 0; i < MAX_SEATS; i++) {
-      const d = s.double[i], born = d >= 0 && b.kind[d] === KIND.double ? s.dblBorn[i] : -1;
       let prev: Sample | undefined;
       for (let j = this.samples.length - 1; j >= 0; j--) {
         const r = this.samples.items[j];
         if (r.tick < tick - 1) break;
         if (r.seat === i && r.tick === tick - 1) { prev = r; break; }
       }
-      if (prev && prev.born >= 0 && prev.born !== born)
-        this.ends.push({ tick, seat: i, x: prev.x, z: prev.z });
       // A dismissal also empties the staff. A release transfers the held
       // queue into the cast, including when a rock starts charging.
       if (prev?.held && !s.storeLen[i] && s.castId[i] === prev.cast && s.castLen[i] === prev.length &&
           (s.phase[i] === PHASE.charge || s.phase[i] === PHASE.windup || w.events.some(e => e.kind === 'cast' && e.who === i)))
         this.ends.push({ tick, seat: i, x: b.x[i], z: b.y[i], release: prev.held });
-      if (born < 0 && !s.storeLen[i]) continue;
-      const spec = s.storeLen[i] && !prev?.held ? heldSpell(w, i) : undefined;
-      this.samples.push({ tick, seat: i, born, cast: s.storeCast[i], length: s.storeLen[i], x: b.x[d] ?? 0, z: b.y[d] ?? 0,
-        held: s.storeLen[i] ? spec ? palette(spec) : prev?.held : undefined });
+      if (!s.storeLen[i]) continue;
+      const held = prev?.held ?? palette(heldSpell(w, i)!);
+      this.samples.push({ tick, seat: i, cast: s.storeCast[i], length: s.storeLen[i], held });
     }
     if (!(tick % 30)) { this.samples.prune(tick); this.ends.prune(tick); }
   }
@@ -61,7 +55,6 @@ export class BodySigils {
   draw(w: World, B: Batch, f: StandinFrame, at: (i: number) => [number, number], flags: Record<Family, boolean>,
     pal: (id: number) => Pal, specPal: (s: SpellSpec) => Pal, lead: (a: Uint8Array, i: number) => number): void {
     const s = w.seats, b = w.bodies, t = f.t;
-    this.lines.begin();
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !b.kind[i]) continue;
       const [x, z] = at(i);
@@ -73,30 +66,15 @@ export class BodySigils {
         rise(B, x, z, t, power, pal(id));
         if (s.auraEls[i * N_EL + EL.lightning - 1]) haste(B, x, z, b.vx[i], b.vy[i], t, power);
       }
-      const d = s.double[i];
-      if (!flags.double && d >= 0 && b.kind[d] === KIND.double) {
-        const [dx, dz] = at(d), age = t - s.dblBorn[i] / 60;
-        ring(B, dx, dz, .78, -t * .38, K.uKDouble.v);
-        this.lines.draw(f, i, d, B.ground(dx, dz), age, K.uKDouble.v);
-      }
       if (!flags.store && (s.storeArm[i] || s.storeLen[i])) {
         const spec = heldSpell(w, i);
         staff(B, f, i, x, z, spec && specPal(spec), 0);
       }
     }
+    if (flags.store) return;
     for (const e of this.endings) {
       const age = t - e.tick / 60;
-      if (age < 0 || age > .78) continue;
-      if (e.release) {
-        if (!flags.store && age < .28) staff(B, f, e.seat, e.x, e.z, e.release, age / .28);
-      } else if (!flags.double) {
-        for (let i = 0; i < 64; i++) {
-          const a = i * 2.4, h = hash(i) * 2.55, k = Math.max(0, (age - h * .055) / .64);
-          if (k >= 1) continue;
-          const p = polar(e.x + .4 * k, B.gy(e.x, e.z) + h * (1 - k) + .42 * k, e.z, .4 + k * hash(i + 5), a);
-          B.blob(B.glowBuf, ...p, .065 * (1 - k), i % 2 ? lilac : violet, K.uKDouble.v * (1 - k), .6);
-        }
-      }
+      if (age >= 0 && age < .28) staff(B, f, e.seat, e.x, e.z, e.release, age / .28);
     }
   }
 }
@@ -107,7 +85,7 @@ function line(B: Batch, path: V3[], width: number, power: number, tint: RGB = li
   B.ribbon(B.glowBuf, path, width * .78, tint, power);
 }
 
-function ring(B: Batch, x: number, z: number, r: number, turn: number, power: number, pal?: Pal) {
+function ring(B: Batch, x: number, z: number, r: number, turn: number, power: number, pal: Pal) {
   const at = (a: number, radius = 1): V3 => {
     const px = x + r * radius * Math.cos(a), pz = z + r * radius * Math.sin(a);
     return [px, B.gy(px, pz), pz];
@@ -117,12 +95,10 @@ function ring(B: Batch, x: number, z: number, r: number, turn: number, power: nu
     const a = turn + i * tau / 7, p = at(a, .82), b = a + tau / 14;
     line(B, [p, at(a + 2 * tau / 7, .82)], .031, power * .76);
     line(B, [at(b - .09, .84), at(b, .93), at(b + .09, .84), at(b, .76), at(b - .09, .84)], .025, power);
-    if (pal) {
-      B.ribbon(B.glowBuf, [at(a - .25), at(a), at(a + .25)], .097, pal.mid, power);
-      B.ring(B.glowBuf, p[0], p[2], 0, .27, pal.mid, power, pal.mid, 0);
-      B.ring(B.glowBuf, p[0], p[2], 0, .133, pal.light, power, pal.deep, power);
-    }
-    B.blob(B.glowBuf, ...p, .076, pal?.light ?? lilac, power, .72);
+    B.ribbon(B.glowBuf, [at(a - .25), at(a), at(a + .25)], .097, pal.mid, power);
+    B.ring(B.glowBuf, p[0], p[2], 0, .27, pal.mid, power, pal.mid, 0);
+    B.ring(B.glowBuf, p[0], p[2], 0, .133, pal.light, power, pal.deep, power);
+    B.blob(B.glowBuf, ...p, .076, pal.light, power, .72);
   }
 }
 

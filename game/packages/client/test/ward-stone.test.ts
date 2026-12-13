@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import * as THREE from 'three';
-import { createWorld, EL, N_EL, STRUCT, WARD } from '@wizard-sim/sim';
+import { AI, ARCH, createWorld, EL, KIND, MAX_SEATS, N_EL, STRUCT, WARD } from '@wizard-sim/sim';
 import { Standins } from '../src/view3d/fx/standins';
 import { StoneArmour } from '../src/view3d/fx/ward-stone';
 import { Batch } from '../src/view3d/fx/standins-batch';
@@ -104,5 +104,38 @@ test('one slab covers a clustered volley across the angle seam and count follows
   expect(west.length).toBeLessThan(per * 1.25);
   expect(advance(80 * 2 / 3)).toBe(2 * per);
   expect(advance(80 / 3)).toBe(per);
+  batch.dispose();
+});
+
+test('a fire coat flares on melee contact and rewinds without flaring on a ranged block', () => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+  const fx = new StoneArmour(), batch = new Batch(), cam = new THREE.PerspectiveCamera();
+  const s = w.seats, b = w.bodies, gob = MAX_SEATS;
+  s.ward[0] = WARD.stone;
+  s.wardMax[0] = s.wardHp[0] = 80;
+  s.wardEls[EL.earth - 1] = s.wardEls[EL.fire - 1] = 1;
+  b.kind[gob] = KIND.enemy; b.arch[gob] = ARCH.swarmer;
+  b.hp[gob] = 30; b.target[gob] = 0;
+  b.x[gob] = b.x[0] + 1.8; b.y[gob] = b.y[0];
+  w.clock[0] = 1;
+  fx.afterStep(w);
+  const block = (melee: boolean) => {
+    fx.rewind(1);
+    s.wardHp[0] = 80;
+    b.ai[gob] = melee ? AI.windup : AI.approach;
+    b.aiT[gob] = 35;
+    w.clock[0] = 36;
+    fx.afterStep(w);
+    b.ai[gob] = AI.cooldown; b.aiT[gob] = 0;
+    s.wardHp[0] = 75;
+    w.clock[0] = 37;
+    fx.afterStep(w);
+    batch.begin(cam);
+    fx.draw(batch, w, 0.72, () => [0, 0]);
+    return batch.glowBuf.n;
+  };
+  const flare = block(true);
+  expect(block(false)).toBeLessThan(flare);
+  expect(block(true)).toBe(flare);
   batch.dispose();
 });

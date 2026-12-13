@@ -90,20 +90,20 @@ function p3status(r) {
   if (form === 'shield') {
     if (cast === 'force') return title === 'Blink' ? ['standin', `the blink stand-in (${SI})`] : ['standin', `the blink stand-in, then the element’s own ring where you stood, as drawn on the Rings page (effects.ts blink)`];
     if (cast === 'area' || cast === 'place') return ['standin', /stone|rock/i.test(title) ? `a plain slab (${SI} walls)` : /ice/i.test(title) ? `a slab with a glow sheet (${SI} walls)` : `a tinted sheet with rails and posts, thinning as it weakens, in the lead element’s colour (${SI} walls); the coating not drawn`];
-    if (cast === 'conjure') return ['standin', `a flat arc in front of the wizard while raised, plus the block pose (${SI}, live-pose.ts): every guard looks alike`];
+    if (cast === 'conjure') return ['built', `the guard's model and shell with its emitters, a raise flare, its own reaction to a blocked hit, a parry flash and a Retreat mark (guards.ts), draft 2026-12-13 (shield-10); mixed infusions not drawn`];
     if (cast === 'self') return ['standin', `a ring on the body in the ward’s colour (${SI}); the coat on stone armour not drawn`];
   }
   // Sigil: Codex's drafts (2026-12-13, round sigil-1): the chalk diagram that rises (fx/sigil.ts, turret.ts, sigil-orbit.ts, device-events.ts)
   const SD = 'draft 2026-12-13 (sigil-1)';
   if (cast === 'force') return ['built', title === 'Lens' ? `an upright turning chalk diagram planted at the cursor (sigil-orbit.ts), ${SD}` : `the chalk circle rising into a solid rune-cut obelisk, the element’s core in its socket; its shot is the element’s own Force from the socket (turret.ts), ${SD}`];
   if (cast === 'area') return ['built', title === 'Rune motes' ? `violet sparks on a drawn ring round the body (sigil-orbit.ts), ${SD}` : `framed cores of the element on a drawn ring, striking with the element’s impact (sigil-orbit.ts), ${SD}`];
-  if (cast === 'place') return ['built', title === 'Snare glyph' ? `drawn as a plain glyph; the hold on whoever steps on it not drawn yet (device-events.ts), ${SD}` : `a seven-pointed diagram with the element’s core; on trigger it springs up and sets off the element’s own Place; charges and re-arm not drawn yet (device-events.ts), ${SD}`];
+  if (cast === 'place') return ['built', title === 'Snare glyph' ? `a glyph that springs up and closes a cuff of chalk bands round the held body’s feet (sigil.ts), ${SD}; the hold in sigil-2` : `a seven-pointed diagram with the element’s core; on trigger it springs up and sets off the element’s own Place; a tick per charge, dimming and redrawing while it re-arms (device-events.ts, sigil.ts), ${SD}; charges in sigil-2`];
   if (cast === 'conjure') {
     if (title === 'Sculpting wand' || title === 'Arcane wand' || /^Healing hands/.test(title)) return ['standin', `no prop; blows are the blow stand-in (${SI})`];
     return ['prop', 'a 3D prop in the extras’ material (live-pose.ts, infuse.ts); its blows, Heavy and Special are swing and thrust stand-ins'];
   }
   if (cast === 'self') return ['built', title === 'Haste' ? `a violet diagram ring under the wearer, streaks trailing as they move (sigil-body.ts), ${SD}`
-    : title === 'Lightning aura' ? `the diagram ring; its arcs to the wettest enemy not drawn yet (sigil-body.ts), ${SD}`
+    : title === 'Lightning aura' ? `the diagram ring with crackles, and a bolt from the chest to each enemy it strikes (sigil-body.ts, lightning.ts), ${SD}; arcs in sigil-2`
     : title === 'Stacked auras' ? `one diagram ring in the lead element’s colour (sigil-body.ts); the other auras not drawn, ${SD}`
     : title === 'Bulldoze, coated' ? `one diagram ring (sigil-body.ts); the coats on the shove not drawn, ${SD}`
     : `a diagram ring under the wearer with threads and motes rising in the element’s colour (sigil-body.ts), ${SD}`];

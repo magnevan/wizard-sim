@@ -1,17 +1,17 @@
 /**
- * Spell grammar C, as the game sees it.
+ * Spell grammar D, as the game sees it.
  *
- * `rules-c.gen.js` is generated from tools/spell-atlas/rules-c.js, the source of truth
+ * `rules-d.gen.js` is generated from tools/spell-atlas/rules-d.js, the source of truth
  * (`npm run sync-rules` refreshes it; a test fails when they drift). This wrapper hands the
  * untyped API out typed.
  *
  * The rules are pure data and string logic with no maths, so they are safe inside the
  * deterministic sim.
  */
-import SpellTreeC from './rules-c.gen.js';
+import SpellTreeD from './rules-d.gen.js';
 
-/** The nine keyed elements, plus Ice: Water + Cold combined into one rune (no key, no pool). */
-export type Element = 'water' | 'life' | 'shield' | 'cold' | 'lightning' | 'arcane' | 'earth' | 'fire' | 'sigil' | 'ice';
+/** The nine keyed elements, plus the combined runes (no key, no pool): Ice (Water + Cold) and Steam (Water + Fire). */
+export type Element = 'water' | 'life' | 'shield' | 'cold' | 'lightning' | 'arcane' | 'earth' | 'fire' | 'sigil' | 'ice' | 'steam';
 /** The five casts. 'place' is hold Area; 'conjure' is the Weapon cast. */
 export type Cast = 'force' | 'area' | 'place' | 'self' | 'conjure';
 
@@ -58,4 +58,4 @@ export interface SpellRules {
   [table: string]: unknown;
 }
 
-export const rules = SpellTreeC as unknown as SpellRules;
+export const rules = SpellTreeD as unknown as SpellRules;

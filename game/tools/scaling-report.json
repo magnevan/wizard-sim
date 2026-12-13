@@ -1526,14 +1526,6 @@
      "crowd": 22.2,
      "gain": 0.89,
      "crowdGain": 0.85
-    },
-    {
-     "add": "fire",
-     "title": "Scalding spray",
-     "value": 41.5,
-     "crowd": 145.9,
-     "gain": 5.93,
-     "crowdGain": 5.58
     }
    ]
   },
@@ -1551,14 +1543,6 @@
      "crowd": 28.3,
      "gain": 1.41,
      "crowdGain": 1.41
-    },
-    {
-     "add": "fire",
-     "title": "Steam burst",
-     "value": 33.4,
-     "crowd": 167,
-     "gain": 8.35,
-     "crowdGain": 8.35
     }
    ]
   },
@@ -1576,14 +1560,6 @@
      "crowd": 14.1,
      "gain": 1.41,
      "crowdGain": 1.41
-    },
-    {
-     "add": "fire",
-     "title": "Steam cloud",
-     "value": 71.4,
-     "crowd": 357,
-     "gain": 35.7,
-     "crowdGain": 35.7
     }
    ]
   },

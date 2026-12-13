@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as guards-looks-1.png in the current directory. Reply with just the file name.
+
+Two images are attached. The first is four frames of our game (a stylised 3D co-op wizard game, steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard with a staff): today's guards, carried at the wizard's left side (a stone slab, a fire orb, a ring, a pale disc). The second is a concept sheet of materials for Shield's force field; the user picked panel 2 (top middle), the glass pane of will: clear, faintly gold-tinted glass with a crisp bright rim, soft glints and gold seams.
+
+A guard is conjured by Shield + a weapon cast: a hand-held shield of that same glass of will, its shape and its inner look set by its lead element. Draw a concept sheet of the nine guards: a grid of nine panels, three rows of three, thin dark gutters, each at a closer game camera (the wizard about a third of the panel's height), the wizard holding the guard at the left side, angled out, the guard about the size of the wizard's torso (the Bulwark and Spike kite taller, to the shoulder). Each guard is clear gold-rimmed glass first, its element living inside or on its surface, never solid metal or wood:
+1. Mirror buckler (pure Shield): a small round buckler of clear glass with a polished mirror sheen and a gold rim.
+2. Bulwark (Earth): a tall slab-shaped glass tower shield, rough stone grit and pebbles suspended inside it, a heavy gold rim.
+3. Ember targe (Fire): a round targe of glass with embers and flame licking across its face and off its rim.
+4. Rime kite (Cold): a kite shield of frosted glass, rime feathers spreading from its edges, cold mist off it.
+5. Spike kite (Ice): a kite shield whose glass grows sharp ice spikes outward from its face.
+6. Spark ring (Lightning): an open ring of glass, no centre, crackling arcs jumping across the empty middle.
+7. Tide shield (Water): a rounded shield of glass with water swirling inside it like a held wave.
+8. Prism (Arcane): a faceted glass prism-shield splitting light into magenta-violet beams, storing a glow inside.
+9. Leaf aegis (Life): a leaf-shaped shield of green-tinged glass with living veins, small leaves and pollen.
+No text, no labels, no numbers, no UI, no arrows.

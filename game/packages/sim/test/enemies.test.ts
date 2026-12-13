@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
   STRUCT,
-  AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
+  AI, ARCH, ARCHETYPES, BTN, KIND, WARD, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
 
@@ -41,6 +41,16 @@ function pit(arch: number, x: number, y = 0) {
 }
 
 describe('enemies', () => {
+  it('stone armour keeps goblins out at its slabs, and they bite from there', () => {
+    const { w, d, e } = pit(ARCH.swarmer, 5);
+    d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+    expect(w.seats.ward[0]).toBe(WARD.stone);
+    let closest = Infinity;
+    for (let t = 0; t < 300; t++) { d.tick(); closest = Math.min(closest, Math.hypot(w.bodies.x[e] - w.bodies.x[0], w.bodies.y[e] - w.bodies.y[0])); }
+    expect(closest).toBeGreaterThan(STRUCT.slabRing + w.bodies.r[e] - 0.05);
+    expect(w.bodies.hp[0]).toBeLessThan(100); // its bites land from the slabs (at 0.6 under the armour)
+  });
+
   it('a goblin walks up and bites, after a visible wind-up', () => {
     const { w, d, e } = pit(ARCH.swarmer, 5);
     let sawWindup = false;

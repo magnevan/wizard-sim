@@ -362,6 +362,8 @@ export const STRUCT = {
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
   wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, wardAbsorb: 0.015, mirrorShots: 3, mendPerSec: 2,
+  /** Stone armour's slabs circle this far from the wearer's centre (u): enemies stop there and strike the slabs. */
+  slabRing: 1.45,
   turretInterval: 1.0, turretRange: 8,
   /** A turret shot costs this share of its payload's runes, and fires uncharged, as your tap cast does. */
   turretShotCost: 0.5,

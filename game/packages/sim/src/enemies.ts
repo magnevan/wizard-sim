@@ -18,7 +18,7 @@ import { burstEvent, disc } from './effects';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
-import { HIT_KIND, addKnock, applyHit, ignite, setHitKind } from './hit';
+import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock } from './hit';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -80,13 +80,14 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     d *= land;
   }
   if (t < MAX_SEATS && s.ward[t] === WARD.stone) {
-    d *= 0.6;
+    d = slabBlock(w, t, d);
     // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on).
     const coat = s.wardEls.slice(t * N_EL, t * N_EL + N_EL);
     coat[EL.earth - 1] = 0;
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
+    if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];

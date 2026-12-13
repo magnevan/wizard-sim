@@ -5,7 +5,7 @@ import { Standins } from '../src/view3d/fx/standins';
 import { StoneArmour } from '../src/view3d/fx/ward-stone';
 import { Batch } from '../src/view3d/fx/standins-batch';
 
-test('stone plates crack, shed debris, then rewind to the same intact coat', () => {
+test('stone plates chip, blast apart, then rewind to the same intact coat', () => {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
   const fx = new Standins(), cam = new THREE.PerspectiveCamera();
   cam.position.set(2, 7, 10);
@@ -31,21 +31,24 @@ test('stone plates crack, shed debris, then rewind to the same intact coat', () 
   expect(whole.solid).toBeGreaterThan(draw(1).solid);
   expect(whole.glow).toBeGreaterThan(0);
   step(100, 20);
-  const falling = draw(1.8);
+  const shattered = draw(1.8);
   const stone = fx.batch.stoneBuf;
   const airborne = stone.pos.slice(0, stone.n * 3);
   const worn = draw(2.15);
-  expect(falling.solid).toBeGreaterThan(worn.solid);
+  expect(shattered.solid).toBeGreaterThan(worn.solid);
   expect(worn.solid).toBeGreaterThan(0);
   expect(worn.solid).toBeLessThan(whole.solid / 2);
   step(130, 0);
   const burst = draw(2.3);
+  expect(stone.n).toBeGreaterThan(0);
+  draw(130 / 60 + 0.5);
+  expect(stone.n).toBe(0);
   expect(burst.solid).toBeGreaterThan(draw(3).solid);
   fx.rewind(90);
   step(91, 100);
   expect(draw(1.5)).toEqual(whole);
   step(100, 20);
-  expect(draw(1.8)).toEqual(falling);
+  expect(draw(1.8)).toEqual(shattered);
   expect(stone.pos.slice(0, stone.n * 3)).toEqual(airborne);
   step(130, 0);
   expect(draw(2.3)).toEqual(burst);

@@ -73,3 +73,8 @@ export function exposeKnobs(): void {
     set: (vals: Record<string, number>) => Object.entries(vals).filter(([id, v]) => !setKnob(id, v)).map(([id]) => id),
   };
 }
+
+export const sigilKnobs = knobUniforms('3d.sigil', {
+  uKBrightness: [1, { min: 0, max: 2, help: 'Light in the chalk, inscriptions and elemental core' }],
+  uKWidth: [1, { min: .5, max: 2, help: 'Width of the violet strokes' }],
+}).k;

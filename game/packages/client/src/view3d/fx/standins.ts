@@ -38,6 +38,7 @@ import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { Blink } from './blink';
+import { Sigil } from './sigil';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
 import { inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
@@ -94,6 +95,7 @@ export interface StandinFrame {
 export class Standins {
   readonly wards = new WardFx();
   private readonly blink = new Blink();
+  private readonly sigil = new Sigil();
   constructor() { this.group.add(this.wards.group, this.blink.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
@@ -118,16 +120,16 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World): void { this.notes.afterStep(w); this.wards.afterStep(w); this.armour.afterStep(w); }
+  afterStep(w: World): void { this.notes.afterStep(w); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
-  rewind(tick: number): void { this.notes.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
+  rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.notes.reset(); this.wards.reset(); this.armour.rewind(-1); }
+  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
 
 
   dispose(): void { this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
@@ -144,6 +146,7 @@ export class Standins {
     this.walls(w, f.t);
     this.waves(w, f.t);
     this.devices(w, f, at);
+    if (!this.standin.sigil) this.sigil.draw(w, B, f.t);
     this.channels(w, f, at);
     this.missiles(w, f);
     this.wards.group.visible = !this.standin.shield;
@@ -302,6 +305,10 @@ export class Standins {
       if (!ty) continue;
       const x = dv.x[k], y = dv.y[k], look = dv.look[k], P = palOf(look || EL.sigil), g = this.ground(x, y);
       if (ty === DEVICE.turret) {
+        if (!this.standin.sigil) {
+          if (dv.chan[k] > 0) this.beam(x, g + 1.35, y, dv.x2[k], dv.y2[k], P, .22, t, look === EL.lightning);
+          continue;
+        }
         // a post on a rune ring, its orb in the spell's colour; its channel from the orb
         B.circle(B.tintBuf, x, y, 0.65, 0.1, SG.deep, 0.9);
         B.ring(B.tintBuf, x, y, 0, 0.65, SG.mid, 0.25);
@@ -312,6 +319,7 @@ export class Standins {
         if (dv.chan[k] > 0) this.beam(x, top, y, dv.x2[k], dv.y2[k], P, 0.22, t, look === EL.lightning);
         f.lights?.add(x, top, y, new THREE.Color(...P.mid), 1.5, 5);
       } else if (ty === DEVICE.glyph || ty === DEVICE.lineglyph) {
+        if (!this.standin.sigil) continue;
         const draw = Math.max(0, Math.min(1, 1 - dv.timer[k] / T(STRUCT.glyphArm))), armed = dv.timer[k] <= 0, pulse = armed ? 0.75 + 0.25 * Math.sin(t * 5 + k) : 1;
         if (ty === DEVICE.glyph) {
           const r = glyphRadiusOf(w, dv.owner[k]);

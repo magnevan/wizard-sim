@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { optNum } from '../../dev-options';
+import { burstSpec } from './from-sim';
 import { TickList } from './tick-list';
 
 export const RING = {
@@ -67,7 +68,7 @@ export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N },
  * `tick` is when the ring is drawn going off; `cast`, if set, the sim tick it was cast on (the lab's held Arcane charge
  * draws it later: see heldTicks).
  */
-export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number }
+export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; parting?: SpellSpec }
 
 /** The lab's preview of rule set D's held Arcane cast (`?archold=<s>`): seconds held after the sim's cast, else 0. */
 export const arcHoldS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));
@@ -117,13 +118,14 @@ export class RingTracker {
     const tick = w.clock[0];
     for (const e of w.events) {
       if (e.kind !== 'burst' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
-      const sp = specOf(w, e.who);
+      const cast = specOf(w, e.who), sp = burstSpec(w, e, cast);
       if (!this.match(sp)) continue;
       if (this.recs.some((r) => (r.cast ?? r.tick) === tick && r.who === e.who)) continue;
       const t0 = tick + (sp ? heldTicks(sp) : 0);
-      this.recs.push({ tick: t0, cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? SHAPES.novaRadius, seed: (tick * 31 + e.who * 7) % 9973, path: [] });
+      this.recs.push({ tick: t0, cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? SHAPES.novaRadius, seed: (tick * 31 + e.who * 7) % 9973, path: [], parting: sp === cast ? undefined : sp });
     }
     for (const r of this.recs) {
+      if (r.parting) continue;   // an empty path keeps the front at the sim's burst centre
       const k = tick - r.tick;
       if (k < 0 || k >= PATH_TICKS) continue;
       const b = w.bodies, on = b.hp[r.who] > 0, last = r.path.length >= 2 ? [r.path[r.path.length - 2], r.path[r.path.length - 1]] : [r.x, r.y];

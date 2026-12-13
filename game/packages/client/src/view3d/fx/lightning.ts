@@ -33,7 +33,7 @@ import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
-import { selfDraws } from './from-sim';
+import { blinkArea, selfDraws } from './from-sim';
 import { TickList } from './tick-list';
 import { hash, type V3 } from './math';
 
@@ -517,11 +517,12 @@ export class LightningFx {
     for (const p of caltropPops(w, EL.lightning)) this.add({ tick, kind: 'zing', x: p.x, y: p.y, x2: p.x, y2: p.y, who: p.who, fromStaff: false, n: p.n, seed: p.seed, look: EL.lightning, carry: 0 });
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
-        const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
+        const cast = specOf(w, e.who), area = blinkArea(w, e.who, cast);
+        const sp = area?.spec ?? cast, nl = sp.counts[EL.lightning - 1];
         if (sp.shape === 'discharge') {
           // the Fire and Frost discharges: the carried look draws it, as the arcs and strikes
           const lk = sp.look && sp.look !== EL.lightning && this.carried.has(sp.look) ? sp.look : EL.lightning;
-          this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: Math.max(1, nl), seed: tick, look: lk, carry: lk === EL.lightning ? 0 : sp.counts[lk - 1] });
+          this.add({ tick, kind: 'discharge', x: area?.x ?? w.bodies.x[e.who], y: area?.y ?? w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: Math.max(1, nl), seed: tick, look: lk, carry: lk === EL.lightning ? 0 : sp.counts[lk - 1] });
         }
         else if (selfDraws(sp, EL.lightning)) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
       }
@@ -545,7 +546,7 @@ export class LightningFx {
       }
       if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
-      const sp = seat ? specOf(w, e.who) : null;
+      const area = blinkArea(w, e.who, sp0), sp = area?.spec ?? sp0;
       if (sp?.heal && !lifeArc) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
       if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike' && shape !== 'discharge' && shape !== 'imbue') continue;   // the held arc, the strike, Discharge and the fork have carried looks
@@ -553,7 +554,7 @@ export class LightningFx {
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
-      this.add({ tick, kind, x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      this.add({ tick, kind, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs.prune(tick);
   }

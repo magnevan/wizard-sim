@@ -14,10 +14,29 @@
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, compile, queueFromCounts, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { inDropXY, sprayDrop } from '../../spray-drop';
 
+
+// The seat still holds Shield Force. Mirror effects.ts by compiling the remaining
+// runes only for a matching blink on this step. Life carries the Area to the landing.
+export function blinkArea(w: World, who: number, cast: SpellSpec | null) {
+  if (cast?.shape !== 'blink' || cast.form !== EL.shield) return;
+  const jump = w.events.find(e => e.kind === 'blink' && e.who === who);
+  if (!jump) return;
+  const rest = cast.counts.slice();
+  rest[EL.shield - 1] = 0;
+  if (!rest.some(Boolean)) return;
+  const lands = rest[EL.life - 1] > 0;
+  return { spec: compile(queueFromCounts(rest), 'area'), x: lands ? jump.x2 ?? jump.x : jump.x, y: lands ? jump.y2 ?? jump.y : jump.y };
+}
+
+/** Resolve only the burst at the Area centre, leaving other bursts on this tick alone. */
+export function burstSpec(w: World, e: SimEvent, cast: SpellSpec): SpellSpec {
+  const area = blinkArea(w, e.who, cast);
+  return area && area.x === e.x && area.y === e.y && area.spec.look === e.look ? area.spec : cast;
+}
 
 /** Ticks a floor takes to fade at the end of its life (the last second). */
 export const FLOOR_FADE = 60;

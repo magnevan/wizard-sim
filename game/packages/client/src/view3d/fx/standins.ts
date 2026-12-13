@@ -37,6 +37,7 @@ import type { SpellLights } from './lights';
 import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
+import { Blink } from './blink';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
 import { inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
@@ -92,7 +93,8 @@ export interface StandinFrame {
 
 export class Standins {
   readonly wards = new WardFx();
-  constructor() { this.group.add(this.wards.group); }
+  private readonly blink = new Blink();
+  constructor() { this.group.add(this.wards.group, this.blink.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -128,13 +130,14 @@ export class Standins {
   reset(): void { this.notes.reset(); this.wards.reset(); this.armour.rewind(-1); }
 
 
-  dispose(): void { this.batch.dispose(); this.wards.dispose(); }
+  dispose(): void { this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
     const B = this.batch;
     B.ground = this.ground;
     B.begin(f.cam);
+    this.blink.begin();
     const at = (i: number): [number, number] => f.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]];
     this.surfaces(w, f.t);
     this.zones(w, f.t);
@@ -669,6 +672,7 @@ export class Standins {
           break;
         }
         case 'blink': {
+          if (!this.standin.shield) { this.blink.draw(B, r, age); break; }
           const Q = palOf(EL.shield);
           B.strip(B.tintBuf, r.x, r.y, r.x2, r.y2, 0.5, Q.mid, 0.1 * fade, Q.mid, 0.5 * fade);
           B.circle(B.tintBuf, r.x, r.y, 0.6, 0.1, Q.deep, fade); B.circle(B.tintBuf, r.x2, r.y2, 0.6 + 0.6 * k, 0.12, Q.deep, fade);

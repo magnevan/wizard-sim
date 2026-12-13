@@ -1,3 +1,5 @@
+import { devicePayload } from './device-events';
+import { SOCKET, turretZap } from './turret';
 /**
  * Lightning's casts in 3D, a first pass kept shallow on purpose, built to Codex's sheets (docs/reference/spell-concepts/
  * lightning/; the picks below are their panels). Every bolt is the sim's own zap event (a hop from one point to another), drawn as a jagged line:
@@ -22,7 +24,7 @@
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -33,7 +35,7 @@ import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
-import { selfDraws } from './from-sim';
+import { blinkArea, selfDraws } from './from-sim';
 import { TickList } from './tick-list';
 import { hash, type V3 } from './math';
 
@@ -47,7 +49,7 @@ const MAX_SEGS = 4000;
  * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
  */
 type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
-interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
+interface Rec { turret?: boolean; tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
   /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
   wait?: number }
 
@@ -493,6 +495,7 @@ export class LightningFx {
   private carried = new Map<number, ArcLook>();
   /** Draw the Shard stream's chain hops (zaps in the Ice look) as this file's chain hops (stream-lightning.ts draws the rest). */
   streamHops = false;
+  orbitalStandin = () => true;
   private readonly blasts = new GeyserWatch();
 
   constructor() {
@@ -517,18 +520,25 @@ export class LightningFx {
     for (const p of caltropPops(w, EL.lightning)) this.add({ tick, kind: 'zing', x: p.x, y: p.y, x2: p.x, y2: p.y, who: p.who, fromStaff: false, n: p.n, seed: p.seed, look: EL.lightning, carry: 0 });
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
-        const sp = specOf(w, e.who), nl = sp.counts[EL.lightning - 1];
+        const cast = specOf(w, e.who), area = blinkArea(w, e.who, cast);
+        const sp = area?.spec ?? cast, nl = sp.counts[EL.lightning - 1];
         if (sp.shape === 'discharge') {
           // the Fire and Frost discharges: the carried look draws it, as the arcs and strikes
           const lk = sp.look && sp.look !== EL.lightning && this.carried.has(sp.look) ? sp.look : EL.lightning;
-          this.add({ tick, kind: 'discharge', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: Math.max(1, nl), seed: tick, look: lk, carry: lk === EL.lightning ? 0 : sp.counts[lk - 1] });
+          this.add({ tick, kind: 'discharge', x: area?.x ?? w.bodies.x[e.who], y: area?.y ?? w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: true, n: Math.max(1, nl), seed: tick, look: lk, carry: lk === EL.lightning ? 0 : sp.counts[lk - 1] });
         }
         else if (selfDraws(sp, EL.lightning)) this.add({ tick, kind: 'shock', x: w.bodies.x[e.who], y: w.bodies.y[e.who], x2: 0, y2: 0, who: e.who, fromStaff: false, n: nl, seed: tick, look: EL.lightning, carry: 0 });
       }
     }
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
-      const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = seat0 ? specOf(w, e.who) : null;
+      if (e.ev === EV.orbital && !this.orbitalStandin()) {
+        if (e.look === EL.lightning) this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2: e.x2 ?? e.x, y2: e.y2 ?? e.y, who: e.who, fromStaff: false, n: 1, seed: tick * 37 + e.who, look: EL.lightning, carry: 0 });
+        continue;
+      }
+      const shot = devicePayload(e) ?? turretZap(w, e);
+      if (shot === 'cue') continue;
+      const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = shot ?? (seat0 ? specOf(w, e.who) : null);
       // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
       const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && sp0.shape === 'arc' : lifeChain;
       if (seat0) lifeChain = lifeArc;
@@ -545,7 +555,7 @@ export class LightningFx {
       }
       if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
       const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
-      const sp = seat ? specOf(w, e.who) : null;
+      const area = blinkArea(w, e.who, sp0), sp = area?.spec ?? sp0;
       if (sp?.heal && !lifeArc) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }
       if (look !== EL.lightning && shape !== 'arc' && shape !== 'strike' && shape !== 'discharge' && shape !== 'imbue') continue;   // the held arc, the strike, Discharge and the fork have carried looks
@@ -553,7 +563,7 @@ export class LightningFx {
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
-      this.add({ tick, kind, x: e.x, y: e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs.prune(tick);
   }
@@ -580,8 +590,9 @@ export class LightningFx {
       if (age < 0) continue;
       if (r.kind === 'chan' || r.kind === 'snap') {
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);
-        const ax = r.fromStaff ? r.x + Math.cos(ang) * 0.6 : r.x, ay = r.fromStaff ? r.y + Math.sin(ang) * 0.6 : r.y;
-        const a: V3 = [ax, g(r.x, r.y) + (r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
+        const offset = r.fromStaff && !r.turret ? .6 : 0;
+        const ax = r.x + Math.cos(ang) * offset, ay = r.y + Math.sin(ang) * offset;
+        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? SOCKET : r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
         // each bolt leaves the staff and lands on the body at its own spot; a chain hop meets each body at one steady point,
         // so the links join up

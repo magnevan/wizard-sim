@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = join(__dirname, '../src');
 const files = readdirSync(SRC).filter((f) => f.endsWith('.ts'));
 /** The spell rules run inside every sim step too (generated from the Atlas, `npm run sync-rules`). */
-const RULES = join(__dirname, '../../rules/src/rules-c.gen.js');
+const RULES = join(__dirname, '../../rules/src/rules-d.gen.js');
 
 const MATH: [RegExp, string][] = [
   [/\bMath\.(random|sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log2|log10|log1p|pow|hypot|cbrt)\b/, 'not bit-identical across JS engines: use trig.ts or exact ops'],
@@ -59,8 +59,8 @@ describe('sim source purity', () => {
 
   // The rules file is a browser/node UMD (it touches window/globalThis only to export itself) and uses
   // `new Set` as a local de-duplicate, whose order is insertion order; the numeric and ordering rules still apply.
-  it('rules-c.gen.js', () => {
-    expect(scan('rules-c.gen.js', readFileSync(RULES, 'utf8'), MATH)).toEqual([]);
+  it('rules-d.gen.js', () => {
+    expect(scan('rules-d.gen.js', readFileSync(RULES, 'utf8'), MATH)).toEqual([]);
   });
 
   it('sees imports split over several lines', () => {

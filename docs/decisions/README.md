@@ -30,6 +30,7 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
 - 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
 - 2026-12-10 · [An Ice ring or burst no longer bursts or chains off the bodies it strikes](design/2026-12-10-ice-rings-no-spread.md)
 - 2026-12-10 · [Rings and bursts carry no Chain or Burst, Ice's included](design/2026-12-10-no-chain-burst-on-rings.md)
@@ -50,6 +51,9 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
+- 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
+- 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md)
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-09 · [Time of day is set per visit to a place, and night is properly dark](design/2026-12-09-time-of-day-per-visit.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
@@ -68,6 +72,7 @@ Nothing proposed.
 
 ### Sim and determinism
 
+- 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
 - 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
 - 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
 - 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)

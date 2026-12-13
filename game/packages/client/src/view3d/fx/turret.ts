@@ -1,0 +1,34 @@
+import { DEVICE, MAX_DEVICES, MAX_SEATS, RHYTHM, T, compile, queueFromCounts, type SimEvent, type World } from '@wizard-sim/sim';
+
+/** Height of the floating diamond above the floor, shared by every nozzle. */
+export const SOCKET = 1.70;
+export const FIRST_TURRET = 2 * MAX_SEATS;
+
+/** As structures.ts deviceSpell: the device owns the payload, even if its
+ * caster is currently channelling something else. */
+export const turretSpell = (w: World, k: number) => compile(queueFromCounts(w.devices.els, k), 'force');
+
+export function* turretChannels(w: World) {
+  const v = w.devices;
+  for (let k = 0; k < MAX_DEVICES; k++) {
+    if (v.type[k] !== DEVICE.turret || !v.chan[k]) continue;
+    const age = (T(RHYTHM.naturalChannel) - v.chan[k]) / 60;
+    if (age <= 0) continue; // no channelTick yet
+    yield { slot: FIRST_TURRET + k, owner: v.owner[k], spec: turretSpell(w, k), age,
+      x: v.x[k], y: v.y[k], ex: v.x2[k], ey: v.y2[k] };
+  }
+}
+
+/** structures.ts emits a short firing cue for every shot. A real arc has
+ * a separate zap starting at the device, with the target as its endpoint. */
+export function turretZap(w: World, e: SimEvent) {
+  const v = w.devices;
+  for (let k = 0; k < MAX_DEVICES; k++) {
+    if (v.type[k] !== DEVICE.turret || v.owner[k] !== e.who || v.x[k] !== e.x) continue;
+    if (e.y === v.y[k] - .5 && e.x2 === e.x && e.y2 === v.y[k]) return 'cue';
+    if (v.chan[k] && e.y === v.y[k]) {
+      const spec = turretSpell(w, k);
+      if (spec.shape === 'arc') return spec;
+    }
+  }
+}

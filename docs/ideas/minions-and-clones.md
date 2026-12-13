@@ -26,3 +26,4 @@ The clone is weaker, but its death has smaller consequences. This matters more b
 
 - **2026-11-11 (spell audit):** the user isn't a fan of the Double and wants something cooler in its slot (Sigil alone on yourself). The Double stays until a replacement is chosen.
 - **2026-11-27 (spell pass):** the Double is to be cut; Haste takes its slot (pure Sigil on yourself). [Spell pass](../decisions/log.md#2026-11-27-spell-pass-the-shift-casts-swap-haste-replaces-the-double-world-spells-on-shiftspace-glyphs-get-charges).
+- **2026-12-13:** the cut is built: the Double is gone from the game, and Haste is pure Sigil on yourself ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)).

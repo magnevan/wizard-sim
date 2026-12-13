@@ -4,7 +4,7 @@
 import { ARMS, PERKS, SHAPES, STATUS, STRUCT } from './config';
 import { EL, elementName, queueFromCounts } from './elements';
 import { inCone, len } from './geom';
-import { HIT_KIND, addKnock, setHitKind } from './hit';
+import { HIT_KIND, addKnock, setHitKind, slabBlock } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { compile } from './compile';
 import { RES, taken } from './guards';
@@ -44,7 +44,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
     let dealt = o.p ? hit(w, i, o.p, hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), false) : 0;
     if (!heal && o.dmg > 0) {
-      const d = o.dmg * o.scale * glass * taken(w, i, RES.physical) * (b.expose[i] ? STATUS.exposeMult : 1);
+      const d = slabBlock(w, i, o.dmg * o.scale * glass * taken(w, i, RES.physical) * (b.expose[i] ? STATUS.exposeMult : 1));
       b.hp[i] -= d;
       if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
       b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;

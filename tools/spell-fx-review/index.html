@@ -1,4 +1,5 @@
 <title>Spell Effects Review</title>
+<meta name="claude:search" content="A review page for a game's 3D spell effects, one round per page: concept sheets, stills and short clips of each spell, with a keep, tune or redo choice and a note for each item. Tabs lead through element cards, a checklist, the elements, their combinations, and Shield and Sigil. Also a VFX review board or art feedback sheet.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
@@ -166,8 +167,8 @@ const GUIDES = ['Cards', 'Checklist', 'Plan'];
 const ELEMENTS = ['Fire', 'Cold', 'Arcane', 'Earth', 'Water', 'Lightning', 'Life', 'Ice'];   // the thread's order
 const SHAPES = ['Steam', 'Beams', 'Arcs', 'Missiles', 'Streams', 'Rings', 'Places', 'Selfs', 'Bursts'];
 // an element's topics in one order: concepts, every cast at once, then cast by cast (Force, ring and burst, Place,
-// Self), then bodies, then the reference study
-const TOPICS = ['Concepts', 'All casts', 'Flamethrower', 'Spray', 'Stream', 'Ring and burst', 'Patch', 'Caltrops and Impale', 'Burn', 'Burning', 'Wet', 'Bodies', 'Magicka study'];
+// Self), then bodies, then Shield's own (barrier, coats, wards), then the reference study
+const TOPICS = ['Concepts', 'All casts', 'Flamethrower', 'Spray', 'Stream', 'Ring and burst', 'Patch', 'Caltrops and Impale', 'Burn', 'Burning', 'Wet', 'Bodies', 'Barrier', 'Coated fields', 'Wards', 'Magicka study'];
 const TOPIC_NAME = { 'First pass': 'All casts', Magicka: 'Magicka study' };
 const sectionOf = (r) => { const g = r.group || r.tab; return GUIDES.includes(g) ? 'Guide' : g === 'Combinations' ? 'Combinations' : STYLES.includes(g) ? 'Shield and Sigil' : 'Elements'; };
 const pageOf = (r) => {

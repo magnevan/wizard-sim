@@ -33,7 +33,7 @@ export const CAMPAIGN = { regen: 0.25, hardy: 2, life: 2 } as const;
 export const RUNES = {
   // Ice (Water + Cold combined) has no pool of its own: its runes come from Water's and Cold's.
   // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold)
-  max: { water: 5, life: 4, shield: 4, cold: 5, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0 } as Record<Element, number>,
+  max: { water: 5, life: 4, shield: 4, cold: 5, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0, steam: 0 } as Record<Element, number>,
   /** R: runes per second in total, shared among the pools that aren't full. */
   regen: 1.0,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
@@ -74,6 +74,7 @@ export const RHYTHM = {
 export const DAMAGE: Record<Element, number> = {
   water: 4, life: 0, shield: 0, cold: 5, lightning: 10, arcane: 16, sigil: 0, fire: 6, earth: 28,
   ice: 16, // Water and Cold shaped into a sharp one (its identity is damage, quick flight, spikiness): one Ice is two runes, so it hits like two
+  steam: 0, // never in a payload: a Steam rune hits as a Water and a Fire, scalding (elements.ts payloadCounts)
 };
 export const COMBAT = {
   healPerLife: 14,
@@ -362,12 +363,21 @@ export const STRUCT = {
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
   wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, wardAbsorb: 0.015, mirrorShots: 3, mendPerSec: 2,
+  /**
+   * Stone armour is slabs: its wardHp split into `slabs` equal slabs, circling slabRing (u) from the wearer's centre, where
+   * enemies stop. Every blow that would harm the wearer (allies' too; not Arcane, not heals) meets the current slab: a blow up
+   * to slabAllowance times what is left of it is stopped whole (no damage, no status, no push) and wears it; a bigger one
+   * breaks it and the rest past the allowance reaches the wearer. A blow never wears more than one slab.
+   */
+  slabRing: 1.45, slabs: 3, slabAllowance: 1.25,
   turretInterval: 1.0, turretRange: 8,
   /** A turret shot costs this share of its payload's runes, and fires uncharged, as your tap cast does. */
   turretShotCost: 0.5,
   /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). */
   turretShare: 0.13,
   glyphArm: 0.8, glyphRadius: 0.8,
+  /** A glyph has one charge per element rune in it (at least one); after each goes off it re-arms in glyphRearm s. The snare glyph (Sigil alone) holds whoever steps on it for snareTime s. */
+  glyphRearm: 1.5, snareTime: 1.5,
   /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Sigil rune it binds until then. */
   glyphPower: 1.25,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 1.6 u, so a foe is struck as it closes to about 3 u of you, not when it walks into the orb. */
@@ -378,10 +388,12 @@ export const STRUCT = {
   lensRadius: 0.9, lensMult: 1.5, lensGrow: 1.3,
   auraTime: 12, auraRadius: 2.5,
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
-  regenAura: 2, hasteMult: 1.4, glassMult: 1.3,
+  regenAura: 2, glassMult: 1.3,
+  /** Haste (Sigil alone on yourself or an ally): how many times as fast they walk, wind up and recover while it lasts (auraTime). */
+  hasteMult: 1.4,
+  /** The Lightning aura: each half second an arc to the enemy in auraRadius (the wettest, then the nearest), at this scale per Lightning rune. */
+  shockAura: 0.35,
   weaponUses: 30, motes: 3, moteRefund: 0.5,
-  /** The Double: its health, its power and rune share per repeat, and how much more enemies want it. */
-  doubleHp: 60, doubleShare: 0.5, doubleTaunt: 6,
   /** Blink goes to the cursor, up to this far. */
   blinkRange: 30,
   /** A Shield + elements Blink leaves the elements' Area spell where you stood, at this share of its power (the blink is the rest of its worth). */

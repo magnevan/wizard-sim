@@ -43,7 +43,7 @@ export interface Plan {
   wet: number;
 }
 
-export const ELEMENT_NAMES = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice'] as const;
+export const ELEMENT_NAMES = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'] as const;
 export type ElementName = typeof ELEMENT_NAMES[number];
 
 /** The sound of one element. */
@@ -73,6 +73,8 @@ export const ELEMENTS: Readonly<Record<ElementName, ElementVoice>> = {
   lightning: { body: [['y-buzz', 0.95]], hit: ['y-zap-1', 'y-zap-2', 'y-zap-3'], impact: ['y-zap-2', 'thunder-crack'], rate: 1, gain: 1, blip: 1.3333 },
   cold: { body: [['y-shimmer', 0.42], ['ice-creak', 0.65]], hit: ['ice-hit-1', 'ice-hit-2', 'ice-hit-3'], impact: ['ice-hit-1', 'ice-hit-2', 'ice-hit-4'], rate: 1.05, gain: 1, blip: 1.5 },
   // Ice (Water + Cold in one rune): Cold's clips, heavier and glassier (more creak, a lower rate, debris on impact). A first pass: its own sound is open.
+  // Steam (Water + Fire in one rune): a placeholder, the scald's hiss over Water's gurgle, pitched between the two
+  steam: { body: [['y-steam', 0.8], ['water-gurgle', 0.3]], hit: ['y-hiss', 'water-splash-1', 'fire-burst-1'], impact: ['y-hiss', 'water-splash-2'], rate: 1.05, gain: 0.8, blip: 0.6111 },
   ice: { body: [['ice-creak', 0.85], ['y-shimmer', 0.25]], hit: ['ice-hit-2', 'ice-hit-3', 'ice-hit-4'], impact: ['ice-hit-3', 'ice-hit-4', 'debris'], rate: 0.9, gain: 1, blip: 1.6667 },
 };
 

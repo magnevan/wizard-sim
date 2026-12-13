@@ -17,7 +17,7 @@
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, type SpellSpec } from './compile';
 import { ARMS, RHYTHM, RUNES, SHAPES, STRUCT, T } from './config';
-import { EL, KEYED_EL, N_EL, elementName, poolCost } from './elements';
+import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, fireSpell } from './effects';
 import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, fullMask, poolCap, recallOldest, sigilCap, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
@@ -55,8 +55,8 @@ const rune = (w: World, i: number, id: number) => i * N_EL + id - 1;
  * with parts still owed waits for them (no debt: no pool ever goes below zero), then winds up.
  */
 const OWE_A = 1, OWE_B = 2;
-/** The rune ids a queue slot is made of, with the owe bit for each: Ice is a Water (bit 1) and a Cold (bit 2). */
-const parts = (el: Element): [number, number][] => (el === 'ice' ? [[EL.water, OWE_A], [EL.cold, OWE_B]] : [[EL[el], OWE_A]]);
+/** The rune ids a queue slot is made of, with the owe bit for each: a combined rune's first part (bit 1) and second (bit 2). */
+const parts = (el: Element): [number, number][] => (PARTS[EL[el]].length ? [[PARTS[EL[el]][0], OWE_A], [PARTS[EL[el]][1], OWE_B]] : [[EL[el], OWE_A]]);
 
 /** Gives back the paid runes a queue element was made of (Ice: a Water and a Cold), not what it still owed. */
 function refund(w: World, i: number, el: Element, owe = 0): void {
@@ -117,12 +117,12 @@ function pressElement(w: World, i: number, id: number): void {
   } else if (kind === 'full') {
     return; // queue full
   } else if (kind === 'combine') {
-    // Water + Cold make Ice: the new rune is spent (or owed), and the two share one slot.
+    // Water + Cold make Ice, Water + Fire Steam: the new rune is spent (or owed), and the two share one slot.
     const k = before.findIndex((e, j) => queue[j] !== e), old = owes[k] & OWE_A ? 1 : 0, now = ghost ? 1 : 0;
     if (!ghost) s.runes[rune(w, i, id)] -= 1;
     next = owes.slice();
-    next[k] = before[k] === 'water' ? old * OWE_A | now * OWE_B : now * OWE_A | old * OWE_B; // Ice's Water is bit 1, its Cold bit 2
-    w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: EL.ice, text: event ?? undefined });
+    next[k] = EL[before[k]] === PARTS[EL[queue[k]]][0] ? old * OWE_A | now * OWE_B : now * OWE_A | old * OWE_B; // the first part is bit 1
+    w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: EL[queue[k]], text: event ?? undefined });
   } else {
     if (!ghost) s.runes[rune(w, i, id)] -= 1;
     next = owes.concat(ghost ? OWE_A : 0);

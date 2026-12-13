@@ -21,7 +21,7 @@
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
-import { EL, KEYED_EL, N_EL, poolCost, queueFromCounts } from './elements';
+import { EL, KEYED_EL, N_EL, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf, stored } from './payload';
@@ -639,15 +639,14 @@ export const poolCap = (w: World, seat: number, id: number): number => Math.max(
 
 /**
  * Runes of element `id` held in seat's queue: they don't regenerate until cast (a queue can't be used
- * to hold more runes than the pool). Ice holds a Water and a Cold.
+ * to hold more runes than the pool). Ice holds a Water and a Cold, Steam a Water and a Fire.
  */
 export function queuedOf(w: World, seat: number, id: number): number {
   const s = w.seats;
   let n = 0;
   for (let k = 0; k < s.queueLen[seat]; k++) {
     const q = s.queue[seat * QUEUE_MAX + k], o = s.owe[seat * QUEUE_MAX + k]; // a ghost's unpaid part isn't held
-    if (q === id && q !== EL.ice && !(o & 1)) n++;
-    if (q === EL.ice && ((id === EL.water && !(o & 1)) || (id === EL.cold && !(o & 2)))) n++;
+    n += slotHolds(q, o, id);
   }
   return n;
 }

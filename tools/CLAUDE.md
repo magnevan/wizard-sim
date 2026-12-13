@@ -32,7 +32,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `segments/`: one working document per campaign segment.
 - `element-order/`: the order elements are learned in the opening.
 - `weapon-variants/`: every weapon and infusion the rules allow.
-- `spell-atlas/`: the spell tree as a form x cast grid; `rules-c.js` is the rules' source of truth.
+- `spell-atlas/`: the spell tree as a form x cast grid; `rules-d.js` is the rules' source of truth (the game's since 2026-12-13; `rules-c.js` is the old set).
 - `spell-tree/`, `spell-ramifications/`, `spell-gallery/`, `weapon-moves/`: spell and weapon design pages with ratings.
 - `rune-economy/`, `balance-notes/`: rune-flow simulator; balance harness findings.
 - `enemy-roster/`, `enemy-wizards/`: enemies, companion AI, enemy casters.

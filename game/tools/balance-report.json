@@ -11,7 +11,8 @@
   "sigil": 3,
   "fire": 5,
   "earth": 4,
-  "ice": 0
+  "ice": 0,
+  "steam": 0
  },
  "surviveStart": 2,
  "spells": [
@@ -332,11 +333,11 @@
    "queue": "water+fire",
    "cast": "place",
    "runes": 2,
-   "seconds": 0.88,
+   "seconds": 0.87,
    "damage": 30,
    "heal": 0,
    "crowd": 150,
-   "dps": 34,
+   "dps": 35,
    "perRune": 15
   },
   {

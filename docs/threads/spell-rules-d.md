@@ -1,16 +1,15 @@
 # Building spell rules D into the game
 
-Status: Sigil part built; the rest tracked as #148 · Last touched: 2026-12-13
+Status: the swap is built; Sigil part built; the rest tracked as #148 · Last touched: 2026-12-13
 Record: the target rules are `tools/spell-atlas/rules-d.js` (audit: `node tools/spell-atlas/audit-c.js rules-d.js`, 0 inert additions, 47 cells, 1210 spells). Why each rule is what it is: [elements](../world/elements.md), [casting-styles](../ideas/casting-styles.md), [spell ramifications](../explorations/2026-11-28-spell-ramifications.md), [spell pass](../explorations/2026-11-27-spell-pass.md). The design thread is [element-identity](element-identity.md).
 
 ## Where it stands
 
-Only the spell pass's Sigil changes are built ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)): Haste on pure Sigil Self, the Lightning aura, the Lens on pure Sigil Force, the snare glyph, glyph charges, and the Double and stored spell removed, written into `rules-c.js`. The game still runs `rules-c.js` (synced into `game/packages/rules/src/rules-c.gen.js` by `npm run sync-rules`, and a test fails when that copy is stale), so the swap to D is part of this thread, not done ahead of it. Every number in D is a placeholder (the user). Each change gets its 3D effect as it's built ([spell-effects-3d](spell-effects-3d.md)), so changed spells get their new look once.
+Built so far: the spell pass's Sigil changes ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)): Haste on pure Sigil Self, the Lightning aura, the Lens on pure Sigil Force, the snare glyph, glyph charges, and the Double and stored spell removed, written into `rules-c.js`. Then the swap: the game runs `rules-d.js` (synced into `game/packages/rules/src/rules-d.gen.js` by `npm run sync-rules`; a test fails when that copy is stale), with Steam a rune in the queue that plays as C's scald for now ([record](../decisions/code/2026-12-13-steam-rune-as-scald.md)). D's text runs ahead of the sim: the spell cards already describe Concentration, Bindings and the rest below. Every number in D is a placeholder (the user). Each change gets its 3D effect as it's built ([spell-effects-3d](spell-effects-3d.md)), so changed spells get their new look once.
 
 ## Next
 
 An order that keeps the game playable on main after each step:
-- [ ] **The swap:** `sync-rules` reads `rules-d.js`; the Steam rune in the queue (Water + Fire combine; Cold and Ice cancel it; its element id after Ice), its spray, burst, cloud, self cast, aura, heal lend and placeholder weapon and guard.
 - [ ] **The casting styles in the sim:** Shield and Sigil pools go; a Concentration pool with its own regen; Bindings (count and cooldown); the shared regen budget over seven pools; the HUD's Concentration bar and Bindings; Survive's starting Bindings.
 - [ ] **What each thing costs:** a rate per kind (ward, specific ward, barrier), Blink as a lump, rock and ice walls, stone armour, guards and weapons as Bindings, devices as a Binding plus their runes.
 - [ ] **Disruption:** a registry of held magic (Concentration structures, Bindings, buffs, imbues); Arcane damage plus disruption by its runes; Expose removed; shields weak against Arcane; Arcane coats resist it; stone and ice out of its reach.
@@ -29,5 +28,7 @@ An order that keeps the game playable on main after each step:
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 
 ## Done
+
+- 2026-12-13: the swap: `sync-rules` reads `rules-d.js`; the Steam rune in the queue (Water + Fire combine; Cold and Ice cancel it; element id 11), its spray, burst, cloud, self cast, aura, heal lend and placeholder weapon and guard, all as C's scald spells ([record](../decisions/code/2026-12-13-steam-rune-as-scald.md)). Its sound and HUD icon are placeholders. Not yet: the Steam veil scalding instead of soaking (it is still C's Mist + Fire aura), and Steam hiding you (Water's states).
 
 - 2026-12-13: the spell pass's Sigil part, ahead of the swap: Haste, the Lightning aura, the Lens on Force, the snare glyph, glyph charges; the Double and the stored spell removed ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)).

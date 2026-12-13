@@ -66,6 +66,8 @@ export interface SpellFrame {
   cam?: THREE.PerspectiveCamera;
   /** Where body i is drawn (sim u), when the view interpolates. */
   wardMesh?: (i: number) => THREE.Mesh | null;
+  staffTip?: (i: number) => THREE.Vector3 | null;
+  showDouble?: (i: number, visible: boolean) => void;
   bodyAt?: (i: number) => [number, number];
   /** Where body i's spells leave its hands as drawn (sim x, height, sim y), or null: the spray's nozzle follows it. */
   castAt?: (i: number) => [number, number, number] | null;
@@ -377,7 +379,7 @@ export class Spells3D {
     prof.begin('windups'); this.windups.update(w, alpha, bodyAt, (x, y) => this.simHeight(x, y)); prof.end();
     this.infAt = t + alpha / 60; this.infSeat = o.localSeat ?? -1;
     prof.begin('infusion'); this.infusion.update(w, this.infAt, bodyAt, this.lights, this.fxCam); prof.end();
-    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, bodyAt: o.bodyAt }); prof.end();
+    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, showDouble: o.showDouble, bodyAt: o.bodyAt }); prof.end();
     if (fxOff('lights')) this.lights.begin();
     this.lights.end();
     applyFxOff([this.stage.scene, this.stage.distort, this.lightRoot]);

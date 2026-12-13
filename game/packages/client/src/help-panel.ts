@@ -284,7 +284,7 @@ export class HelpPanel {
     p.steps(n, this.acc * 60);
     // the box in the game canvas's CSS px, from its bottom left (as the renderer's viewport takes it)
     const pr = this.cv.c.getBoundingClientRect(), cr = this.view.canvas.getBoundingClientRect(), b = this.prevBox, k = pr.width / PW;
-    p.draw(this.view.renderer, { x: Math.round(pr.left + b.x * k - cr.left), y: Math.round(cr.bottom - (pr.top + (b.y + b.h) * k)), w: Math.round(b.w * k), h: Math.round(b.h * k) }, now);
+    p.draw(this.view.renderer, { x: Math.round(pr.left + b.x * k - cr.left), y: Math.round(cr.bottom - (pr.top + (b.y + b.h) * k)), w: Math.round(b.w * k), h: Math.round(b.h * k) }, now, this.ps);
   }
 
   /** Scale and height: under the top bar, down to the screen's bottom, or to the rune bar's top where they'd overlap. */

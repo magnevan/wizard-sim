@@ -132,6 +132,10 @@ export class Bodies3D {
       for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (!done.has(mat)) { done.add(mat); mat.dispose(); }
     });
     for (const pool of this.spare.values()) for (const inst of pool) inst.root.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh) (mesh.material as THREE.Material).dispose(); });
+    // each copy's skeleton has its own bone texture (SkeletonUtils.clone); the materials don't own it
+    const skins = (root: THREE.Object3D) => root.traverse((o) => { const sk = (o as THREE.SkinnedMesh).isSkinnedMesh ? (o as THREE.SkinnedMesh).skeleton : null; if (sk) sk.dispose(); });
+    skins(this.group);
+    for (const pool of this.spare.values()) for (const inst of pool) skins(inst.root);
     for (const mat of this.standMats) mat.dispose();
     this.standGeo.dispose();
     this.shown.fill(null); this.spare.clear(); this.falls = [];

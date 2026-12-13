@@ -118,6 +118,7 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   s.ward[i] = c[EL.earth - 1] ? WARD.stone : any ? WARD.ward : WARD.mirror;
   s.wardEls.set(rest, i * N_EL);
   s.wardHp[i] = s.ward[i] === WARD.mirror ? STRUCT.mirrorShots : STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
+  s.wardMax[i] = s.wardHp[i];
 }
 
 // ---- Sigil -------------------------------------------------------------------------------------

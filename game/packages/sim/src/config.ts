@@ -362,8 +362,13 @@ export const STRUCT = {
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
   wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, wardAbsorb: 0.015, mirrorShots: 3, mendPerSec: 2,
-  /** Stone armour's slabs circle this far from the wearer's centre (u): enemies stop there and strike the slabs. */
-  slabRing: 1.45,
+  /**
+   * Stone armour is slabs: its wardHp split into `slabs` equal slabs, circling slabRing (u) from the wearer's centre, where
+   * enemies stop. Every blow that would harm the wearer (allies' too; not Arcane, not heals) meets the current slab: a blow up
+   * to slabAllowance times what is left of it is stopped whole (no damage, no status, no push) and wears it; a bigger one
+   * breaks it and the rest past the allowance reaches the wearer. A blow never wears more than one slab.
+   */
+  slabRing: 1.45, slabs: 3, slabAllowance: 1.25,
   turretInterval: 1.0, turretRange: 8,
   /** A turret shot costs this share of its payload's runes, and fires uncharged, as your tap cast does. */
   turretShotCost: 0.5,

@@ -43,6 +43,8 @@ const COL = { edge: '#0a0810', fill: '#141220', rowA: '#1a1726', rowOn: '#262038
 /** The element keys in the rune bar's order (Q W E R over A S D F G). */
 const LEGEND: Element[] = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth'];
 const SLIDE_S = 0.18;
+/** The preview is freed this long after the panel has shut (s): a quick close and reopen keeps it. */
+const FREE_S = 1;
 const HINT_KEY = 'wizardSim.helpHint', STATS_KEY = 'wizardSim.helpStats', TOASTS_KEY = 'wizardSim.cancelToasts';
 /** The cancel toast shows this many times per browser; the panel's note always shows. */
 const TOASTS = 5;
@@ -100,6 +102,8 @@ export class HelpPanel {
   private acc = 0;
   private drawnKey = '';
   private playingKey = '';
+  /** The last time the panel showed (s): the preview is freed FREE_S after. */
+  private shownAt = 0;
   /** The seat the panel follows (the one whose pad opened it); -1: the view's local seat. */
   private seat = -1;
   private padGlyphs = false;
@@ -256,6 +260,8 @@ export class HelpPanel {
     this.drawToast(t);
     const shown = this.openK > 0, style = this.cv.c.style;
     style.display = shown ? '' : 'none';
+    if (shown) this.shownAt = t;
+    else if (this.preview && t - this.shownAt >= FREE_S) { this.preview.dispose(); this.preview = null; this.playingKey = ''; this.drawnKey = ''; }
     if (!shown) return;
     const ease = 1 - (1 - this.openK) * (1 - this.openK);
     style.transform = `translateX(${Math.round((1 - ease) * (PW * this.ps + 8))}px)`;

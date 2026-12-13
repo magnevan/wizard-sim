@@ -23,8 +23,8 @@ import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
 import { COAT_ARCANE } from './coat-arcane';
-import { COAT_COLD } from './coat-cold';
-import { COAT_FIRE } from './coat-fire';
+import { COAT_COLD_ID, newColdCoat } from './coat-cold';
+import { newFireCoat } from './coat-fire';
 import { COAT_LIFE } from './coat-life';
 import { COAT_LIGHTNING } from './coat-lightning';
 import { COAT_STEAM } from './coat-steam';
@@ -253,13 +253,14 @@ float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a
  * The coats a field can wear, as layers on the glass (premultiplied colour, alpha), each drawn at strength k (more runes,
  * more of it; a lesser coat is the same parts at a lower k, so sparser). u runs along the chain, y up from the floor (u),
  * dC from the crest (above it > 0), s the chain's seed. The pane, its crest, edges and seam are drawn over them, so a
- * coated field always still reads as Shield's.
+ * coated field always still reads as Shield's. Fire's and Cold's hold meshes and state, so each ForceFields makes its
+ * own (a second one, the help preview's, would take them from the game's); the others are only GLSL and shared.
  * why: code/2026-12-06-coated-fields
  */
-const LOOKS: CoatLook[] = [COAT_FIRE, COAT_COLD, COAT_WATER, COAT_LIGHTNING, COAT_LIFE, COAT_ARCANE, COAT_STEAM];
+const makeLooks = (): CoatLook[] => [newFireCoat(), newColdCoat(), COAT_WATER, COAT_LIGHTNING, COAT_LIFE, COAT_ARCANE, COAT_STEAM];
 // Only the coats in `ids` are compiled in: all seven in one shader took the browser well over a minute to compile.
 // why: code/2026-12-10-pane-shader-per-coats
-const coatsGlsl = (ids: number[]) => { const LOOKS_ON = LOOKS.filter((l) => ids.includes(l.id)); return LOOKS_ON.map((l) => l.glsl).join('\n') + /* glsl */ `
+const coatsGlsl = (looks: CoatLook[], ids: number[]) => { const LOOKS_ON = looks.filter((l) => ids.includes(l.id)); return LOOKS_ON.map((l) => l.glsl).join('\n') + /* glsl */ `
 vec4 coatOf(float id, float k, float u, float y, float dC, float dFoot, float dEdge, float s) {
   if (id < 0.5 || k <= 0.0) return vec4(0.0);
   ${LOOKS_ON.map((l) => `if (abs(id - ${l.id}.0) < 0.5) return ${l.fn}(k, u, y, dC, dFoot, dEdge, s);`).join('\n  ')}
@@ -271,7 +272,7 @@ float coatDimOf(float id, float k, float u, float y, float dC, float dFoot, floa
   return 0.0;
 }`; };
 
-const paneFrag = (ids: number[]) => /* glsl */ `
+const paneFrag = (looks: CoatLook[], ids: number[]) => /* glsl */ `
 uniform float uTime;
 uniform vec4 uHitA[${MAX_HITS}];
 uniform vec4 uHitB[${MAX_HITS}];
@@ -308,7 +309,7 @@ vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire
   // Fire calls this function for its own layer, including as a lesser coat.
   if (fire < 0.5) {
     float id = floor(vCoat.x + 0.5);
-    if (id == ${COAT_COLD.id}.0) {
+    if (id == ${COAT_COLD_ID}.0) {
       tint = vec3(0.05, 0.14, 0.28); glow = vec3(0.33, 0.75, 1.0);
     } else if (id == ${COAT_WATER.id}.0) {
       tint = vec3(0.0, 0.09, 0.16); glow = vec3(0.03, 0.62, 0.73);
@@ -352,7 +353,7 @@ vec2 coatParallax() {
   vec3 tangent = normalize(vec3(-vN0.z, 0.0, vN0.x));
   return vec2(dot(ray, tangent), ray.y) / max(0.55, abs(dot(ray, vN0)));
 }
-${coatsGlsl(ids)}
+${coatsGlsl(looks, ids)}
 // a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
 float glintOf(vec3 n, vec3 view) {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.45));
@@ -536,21 +537,23 @@ export class ForceFields {
   readonly haze = new THREE.Group();
   /** The coats' own hazes (CoatLook.haze): the host adds it to the distortion scene too. */
   readonly coatHaze = new THREE.Group();
+  /** This field's coats (makeLooks). */
+  private readonly looks = makeLooks();
   private readonly U = {
     uTime: { value: 0 }, uNHits: { value: 0 }, uNScars: { value: 0 },
     uHitA: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
     uHitB: { value: Array.from({ length: MAX_HITS }, () => new THREE.Vector4()) },
     uScar: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) },
-    ...Object.assign({}, ...LOOKS.map((l) => l.uniforms ?? {})),
+    ...Object.assign({}, ...this.looks.map((l) => l.uniforms ?? {})),
   };
   private readonly pane = new Dyn();
   private paneMesh: THREE.Mesh | null = null;
   /** The pane's material for each set of coats on screen (key: their ids, sorted), built the first time that set is worn. */
   private paneMats = new Map<string, THREE.ShaderMaterial>();
   private paneMat(ids: number[]): THREE.ShaderMaterial {
-    const on = [...ids].sort((a, b) => a - b), key = on.map((id) => id + (LOOKS.find((l) => l.id === id)?.variant?.() ?? '')).join(',');
+    const on = [...ids].sort((a, b) => a - b), key = on.map((id) => id + (this.looks.find((l) => l.id === id)?.variant?.() ?? '')).join(',');
     let m = this.paneMats.get(key);
-    if (!m) { m = premulMaterial(new THREE.ShaderMaterial({ uniforms: this.U as Record<string, THREE.IUniform>, vertexShader: PANE_VERT, fragmentShader: paneFrag(on), side: THREE.DoubleSide })); this.paneMats.set(key, m); }
+    if (!m) { m = premulMaterial(new THREE.ShaderMaterial({ uniforms: this.U as Record<string, THREE.IUniform>, vertexShader: PANE_VERT, fragmentShader: paneFrag(this.looks, on), side: THREE.DoubleSide })); this.paneMats.set(key, m); }
     return m;
   }
   private readonly seam = new Dyn();
@@ -577,8 +580,8 @@ export class ForceFields {
       if (d === this.pane) this.paneMesh = mesh;
       this.group.add(mesh);
     }
-    for (const l of LOOKS) if (l.group) this.group.add(l.group);
-    for (const l of LOOKS) if (l.haze) this.coatHaze.add(l.haze);
+    for (const l of this.looks) if (l.group) this.group.add(l.group);
+    for (const l of this.looks) if (l.haze) this.coatHaze.add(l.haze);
     this.group.name = 'force-field';
     // the refraction: the same glass, drawn into the stage's distortion pass while something flexes it
     const bendM = new THREE.ShaderMaterial({ uniforms: { ...this.U, ...FX_U }, vertexShader: BEND_VERT, fragmentShader: BEND_FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
@@ -688,7 +691,7 @@ export class ForceFields {
     for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
   }
 
-  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; for (const l of LOOKS) l.reset?.(); }
+  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; for (const l of this.looks) l.reset?.(); }
 
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
@@ -808,7 +811,7 @@ export class ForceFields {
     // the coats' layers off the glass: every hit and pass on the fields they're worn on
     const coatHits: CoatHit[] = shown.map((h) => ({ key: groupKey(h.owner, h.born), x: h.x, y: h.y, h: h.h, age: t - h.tick * SEC, held: t - h.last * SEC, mode: h.mode, sign: h.sign, amp: h.amp }));
     if (this.paneMesh) this.paneMesh.material = this.paneMat([...worn.keys()]);
-    for (const l of LOOKS) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
+    for (const l of this.looks) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
     this.group.visible = P.length + SP.length + SH.length > 0 || worn.size > 0;
     if (lights) for (const s of segs) {
       const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
@@ -847,7 +850,7 @@ export class ForceFields {
 
   dispose(): void {
     for (const c of this.group.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); }
-    for (const l of LOOKS) l.dispose?.();
+    for (const l of this.looks) l.dispose?.();
     for (const m of this.paneMats.values()) m.dispose();
   }
 }

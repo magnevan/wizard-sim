@@ -46,8 +46,10 @@ export function setupStage(renderer: THREE.WebGLRenderer, scene: THREE.Scene): T
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   scene.background = new THREE.Color(0x1d2027);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(room, 0.04).texture;
+  // the map is made: the generator's and the room's own buffers aren't needed again (the map is the scene's to free)
+  pmrem.dispose(); room.dispose();
   scene.environmentIntensity = 0.35;
   scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a5048, 0.9));
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);

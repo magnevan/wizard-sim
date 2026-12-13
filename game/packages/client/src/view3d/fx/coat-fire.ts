@@ -788,4 +788,5 @@ class FireCoat implements CoatLook {
   dispose(): void { this.crest.dispose(); this.curtain.dispose(); this.flames.dispose(); this.smoke.dispose(); this.embers.dispose(); this.char.material.dispose(); }
 }
 
-export const COAT_FIRE: CoatLook = new FireCoat();
+/** A fire coat of its own: it holds meshes and their state, so each force field makes one (they can't be shared). */
+export const newFireCoat = (): CoatLook => new FireCoat();

@@ -8,8 +8,8 @@
  * WebGL context. It never touches the game's world. The one piece of sim module state a hit leaves behind (the hit
  * kind, hit.ts) is put back after every preview step; test/help-preview-isolation.test.ts checks the game's hash.
  *
- * It costs nothing while the panel is shut: help-panel.ts steps and draws it only while the panel is open, and builds it
- * on the first open. While open it stays light: effects for seat 0 alone, a picture on the panel's own art grid, and a
+ * It costs nothing while the panel is shut: help-panel.ts builds it as the panel opens, steps and draws it only while
+ * open, and frees it a second after the panel shuts. While open it stays light: effects for seat 0 alone, a picture on the panel's own art grid, and a
  * fresh picture at most REDRAW_HZ times a second (the frames between show the last one again, since the game's frame
  * covers the box). why: code/2026-12-13-help-preview-shared-renderer
  */
@@ -153,9 +153,24 @@ export class Preview3D {
     this.spells.render(renderer, this.scene, this.cam, box);
   }
 
+  /** Frees everything the preview made on the GPU and in the heap; it can't be drawn after. */
   dispose(): void {
+    // the renderer keeps every geometry and material it has drawn until it is disposed, and the effects' own dispose()
+    // misses some, #145: so every one left in the effects' scenes goes too, once (the bodies' models are shared)
+    const left = new Set<THREE.BufferGeometry | THREE.Material>();
+    const gone = (e: { target: unknown }) => left.delete(e.target as THREE.Material);
+    for (const root of [this.spells.stage.scene, this.spells.stage.distort, this.spells.lightRoot]) root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) left.add(m.geometry);
+      for (const x of m.material ? [m.material].flat() : []) left.add(x);
+    });
+    for (const x of left) x.addEventListener('dispose', gone);
     this.bodies.dispose();
     this.spells.dispose();
+    for (const x of left) { x.removeEventListener('dispose', gone); x.dispose(); }
     this.floor.geometry.dispose(); (this.floor.material as THREE.Material).dispose();
+    this.scene.environment?.dispose(); this.scene.environment = null;
+    this.sun.shadow.dispose();
+    this.loaded = false; this.demo = null; this.setup = null;
   }
 }

@@ -58,7 +58,7 @@ export interface Pal { light: RGB; mid: RGB; deep: RGB }
 const lin = (hex: string, k = 1): RGB => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
 /** A ramp's light end for cores, and two steps darker than its mid tones for fills and rims: pale fills vanish on the court's bright stone. */
 const fromRamp = (r: readonly string[]): Pal => ({ light: lin(r[1]), mid: lin(r[Math.min(3, r.length - 1)]), deep: lin(r[Math.min(4, r.length - 1)]) });
-const NAMES = ['', 'water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice'];
+const NAMES = ['', 'water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'];
 const PALS: Pal[] = NAMES.map((n, id) => (id === 0 ? fromRamp(['#ffffff', '#e8e4f0', '#b8b4c8', '#8a8498']) : id === EL.life ? fromRamp(X.LIFE) : fromRamp(X.EL[n] ?? X.EL.arcane)));
 const STEAM = fromRamp(X.EL.steam);
 const ENEMY: RGB = lin('#ff3a3a'), SLAM: RGB = lin('#ff8a3a'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');

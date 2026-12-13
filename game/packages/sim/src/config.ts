@@ -33,7 +33,7 @@ export const CAMPAIGN = { regen: 0.25, hardy: 2, life: 2 } as const;
 export const RUNES = {
   // Ice (Water + Cold combined) has no pool of its own: its runes come from Water's and Cold's.
   // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold)
-  max: { water: 5, life: 4, shield: 4, cold: 5, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0 } as Record<Element, number>,
+  max: { water: 5, life: 4, shield: 4, cold: 5, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0, steam: 0 } as Record<Element, number>,
   /** R: runes per second in total, shared among the pools that aren't full. */
   regen: 1.0,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
@@ -74,6 +74,7 @@ export const RHYTHM = {
 export const DAMAGE: Record<Element, number> = {
   water: 4, life: 0, shield: 0, cold: 5, lightning: 10, arcane: 16, sigil: 0, fire: 6, earth: 28,
   ice: 16, // Water and Cold shaped into a sharp one (its identity is damage, quick flight, spikiness): one Ice is two runes, so it hits like two
+  steam: 0, // never in a payload: a Steam rune hits as a Water and a Fire, scalding (elements.ts payloadCounts)
 };
 export const COMBAT = {
   healPerLife: 14,

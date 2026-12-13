@@ -1,3 +1,4 @@
+import { SOCKET, turretZap } from './turret';
 /**
  * Lightning's casts in 3D, a first pass kept shallow on purpose, built to Codex's sheets (docs/reference/spell-concepts/
  * lightning/; the picks below are their panels). Every bolt is the sim's own zap event (a hop from one point to another), drawn as a jagged line:
@@ -47,7 +48,7 @@ const MAX_SEGS = 4000;
  * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
  */
 type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
-interface Rec { tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
+interface Rec { turret?: boolean; tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
   /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
   wait?: number }
 
@@ -531,7 +532,9 @@ export class LightningFx {
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
       if (e.ev === EV.orbital && !this.orbitalStandin()) continue;
-      const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = seat0 ? specOf(w, e.who) : null;
+      const shot = turretZap(w, e);
+      if (shot === 'cue') continue;
+      const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = shot ?? (seat0 ? specOf(w, e.who) : null);
       // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
       const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && sp0.shape === 'arc' : lifeChain;
       if (seat0) lifeChain = lifeArc;
@@ -556,7 +559,7 @@ export class LightningFx {
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
-      this.add({ tick, kind, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs.prune(tick);
   }
@@ -583,8 +586,9 @@ export class LightningFx {
       if (age < 0) continue;
       if (r.kind === 'chan' || r.kind === 'snap') {
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);
-        const ax = r.fromStaff ? r.x + Math.cos(ang) * 0.6 : r.x, ay = r.fromStaff ? r.y + Math.sin(ang) * 0.6 : r.y;
-        const a: V3 = [ax, g(r.x, r.y) + (r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
+        const offset = r.fromStaff && !r.turret ? .6 : 0;
+        const ax = r.x + Math.cos(ang) * offset, ay = r.y + Math.sin(ang) * offset;
+        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? SOCKET : r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
         // each bolt leaves the staff and lands on the body at its own spot; a chain hop meets each body at one steady point,
         // so the links join up

@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import * as THREE from 'three';
-import { createWorld, EL, N_EL, WARD } from '@wizard-sim/sim';
+import { createWorld, EL, N_EL, STRUCT, WARD } from '@wizard-sim/sim';
 import { Standins } from '../src/view3d/fx/standins';
+import { StoneArmour } from '../src/view3d/fx/ward-stone';
+import { Batch } from '../src/view3d/fx/standins-batch';
 
 test('stone plates crack, shed debris, then rewind to the same intact coat', () => {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
@@ -72,4 +74,35 @@ test('stone follows the warded ally and leaves glass wards to their own renderer
   fx.draw(w, { t: 1, alpha: 0, localSeat: -1, cam });
   expect(buf.n).toBe(0);
   fx.dispose();
+});
+
+test('one slab covers a clustered volley across the angle seam and count follows thirds of wardMax', () => {
+  const w = createWorld(7, 2, { room: 'sanctum', dummies: false });
+  const fx = new StoneArmour(), batch = new Batch(), cam = new THREE.PerspectiveCamera();
+  const m = w.missiles, s = w.seats;
+  s.ward[0] = WARD.stone;
+  s.wardMax[0] = s.wardHp[0] = 80;
+  for (let j = 0; j < 3; j++) {
+    const a = Math.PI + (j - 1) * 0.25;
+    m.alive[j] = 1; m.owner[j] = 1; m.lastHit[j] = -1; m.life[j] = 80;
+    m.x[j] = w.bodies.x[0] + 4 * Math.cos(a); m.y[j] = w.bodies.y[0] + 4 * Math.sin(a);
+    m.vx[j] = -5 * Math.cos(a); m.vy[j] = -5 * Math.sin(a);
+    m.els[j * N_EL + EL.earth - 1] = 1;
+  }
+  const advance = (hp: number) => {
+    s.wardHp[0] = hp;
+    for (let k = 0; k < 32; k++) { w.clock[0]++; fx.afterStep(w); }
+    batch.begin(cam);
+    fx.draw(batch, w, w.clock[0] / 60, () => [0, 0]);
+    return batch.stoneBuf.n;
+  };
+  const whole = advance(80), per = whole / STRUCT.slabs;
+  // Only the west-facing tablet occupies the west half of the ring.
+  const positions = batch.stoneBuf.pos.subarray(0, whole * 3);
+  const west = positions.filter((x, k) => k % 3 === 0 && x < 0);
+  expect(west.length).toBeGreaterThan(per * 0.9);
+  expect(west.length).toBeLessThan(per * 1.25);
+  expect(advance(80 * 2 / 3)).toBe(2 * per);
+  expect(advance(80 / 3)).toBe(per);
+  batch.dispose();
 });

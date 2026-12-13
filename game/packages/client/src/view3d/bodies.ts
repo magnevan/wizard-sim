@@ -148,6 +148,12 @@ export class Bodies3D {
     return out.copy(castPoint(sh.inst, m));
   }
 
+  /** The wizard is one skinned surface. Rigid attachments (staff, spell props) stay bare. */
+  wardMesh(i: number): THREE.Mesh | null {
+    const sh = this.shown[i];
+    return sh?.inst?.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined ?? sh?.stand ?? null;
+  }
+
   /** Body i's holder, with a model copy of `slug` (null: a stand-in), reusing what it had if it still fits. */
   private take(i: number, slug: string | null, kind: RigKind, r: number): Shown {
     let sh = this.shown[i];

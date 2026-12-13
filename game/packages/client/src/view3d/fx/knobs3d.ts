@@ -20,6 +20,8 @@ import type * as THREE from 'three';
 import { allKnobs, defKnob, setKnob, type Knob, type KnobOpts } from '../../art/fx-knobs';
 import { onOption, opt } from '../../dev-options';
 
+export const wardStyle = defKnob('3d.ward.style', 1, { min: 0, max: 1, step: 1, help: '0 bubble, 1 glass on the body' });
+
 /** `?knobs=` parsed: id -> value. Bad entries are skipped (and reported once). */
 export function urlKnobs(raw = opt('knobs') ?? ''): Record<string, number> {
   const out: Record<string, number> = {};

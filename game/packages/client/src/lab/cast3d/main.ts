@@ -420,7 +420,7 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   // (a frozen frame or a tile updates them until they settle: the casting pose eases a step each draw, bodies-track.ts
   // castS, so one draw would depend on how many came before)
   for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
-  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam, castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
+  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam, wardMesh: (i) => run.bodies.wardMesh(i), castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
   if (HIT) drawHits(run);
   spells.render(renderer, scene, cam, box);
   // for scripts (fx-sheet --metrics): what the last draw cost, and the effects' top names (all of them off = no effect)

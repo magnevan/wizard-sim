@@ -4,6 +4,9 @@ import { glassLayers, LOOKS } from './force-field';
 import { premulMaterial } from './particles';
 
 const vertexShader = /* glsl */ `
+#include <skinning_pars_vertex>
+uniform vec3 origin;
+uniform vec4 center;
 uniform vec4 state, strike, coat;
 varying vec3 vWorld, vN0, vN, shell;
 varying vec4 vWall, vCoat;
@@ -12,6 +15,19 @@ void main(){
   vWall = vec4(state.x,0.,0.,-1.);
   vCoat = coat;
   vIntro = 1.-smoothstep(0.,.38,state.y);
+  #ifdef BODY_LAYER
+  #include <skinbase_vertex>
+  #include <beginnormal_vertex>
+  #include <skinnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec3 n = normalize(normalMatrix*objectNormal);
+  vN = n;
+  vN0 = normalize(n*mat3(viewMatrix));
+  vWorld = (modelMatrix*vec4(transformed,1.)).xyz - origin;
+  shell = (vWorld-center.xyz)/vec3(.65,center.w,.65);
+  vWorld += vN0*(.035+.018*state.z);
+  #else
   shell = position;
   float d = length(position-strike.xyz);
   float wave = (d-strike.w*6.)*6.;
@@ -22,6 +38,7 @@ void main(){
   vWorld = (modelMatrix*vec4(p,1.)).xyz;
   vN0 = normalize(vec3(position.x,.01,position.z));
   vN = normalize(normalMatrix*normal);
+  #endif
   gl_Position = projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`;
 
@@ -150,10 +167,12 @@ void main(){
   float a = .065+rim*1.2+band*.7+lip*.46+shine*.6;
   vec3 col = dye*(.046+rim*(.16+.19*grain)+band*.28+lip*(1.+catchLight))+mix(dye,vec3(1.),.72)*shine;
   col += mix(dye,vec3(1.),.76)*lip*(.36+catchLight*1.5);
+  #ifndef BODY_LAYER
   // Fade into the staff and hat wherever the animated pose meets the skin.
   float scene = -perspectiveDepthToViewZ(texture2D(uDepth,gl_FragCoord.xy/uRes).r,uNear,uFar);
   float gap = scene + perspectiveDepthToViewZ(gl_FragCoord.z,uNear,uFar);
   float contact = smoothstep(.015,.48,gap);
+  #endif
   float silhouette = 1.-smoothstep(.36,.85,incidence);
   if (coated) {
     float mantle = (.22+.78*silhouette)*(.76+.24*power);
@@ -173,13 +192,35 @@ void main(){
   float mend = state.w*(exp(-abs(lift)*32.)+.4*exp(-abs(lift+.09)*45.));
   col += vec3(.57,1.,.19)*mend*(.32+rim);
   float scale = mix((.75+.25*hold)*live,.73*hold,lightSkin);
+  #ifdef BODY_LAYER
+  // Preserve the seat fabric on broad faces. Concentrate colour in the folds
+  // and along the grazing edge, with a moving reflection across the middle.
+  float fresnel = pow(1.-clamp(incidence,0.,1.),2.);
+  float border = 1.-smoothstep(.13,.53,incidence);
+  float film = .18+.64*border+.32*fresnel;
+  if (coated) {
+    col = layer.rgb*film + dye*(.64*border+.88*fresnel)
+        + mix(dye,vec3(1.),.55)*(shine+.13*sky)+vec3(.48,.85,.08)*mend;
+    a = layer.a*film*.56+.32*border+.35*shine;
+  } else {
+    col = dye*(.036+border*.92+fresnel*1.4)+vec3(1.,.86,.53)*(shine+lip*.65+.23*sky);
+    a = .04+.46*border+.27*shine;
+    if (lightSkin>.5) {
+      col = dye*(.08+.83*border+shine)+layer.rgb*film*.48;
+      a *= .64;
+    }
+  }
+  #else
   scale *= contact;
+  #endif
   gl_FragColor = vec4(col+layer.rgb,min(1.,a+layer.a))*max(scale,min(1.,flash+shock));
 }`;
 
-export function surface(ids: number[]) {
+export function surface(ids: number[], body = false) {
   const uniforms = {
     ...FX_U,
+    origin: { value: new THREE.Vector3() },
+    center: { value: new THREE.Vector4() },
     ...Object.assign({}, ...LOOKS.filter((l) => ids.includes(l.id)).map((l) => l.uniforms)),
     // The fire curtain's off-pane volume stays on walls. Use its heated glass here.
     uCFMode: { value: 8 },
@@ -191,5 +232,5 @@ export function surface(ids: number[]) {
     dye: { value: new THREE.Vector3() },
     uTime: { value: 0 },
   };
-  return premulMaterial(new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: fragment(ids) }));
+  return premulMaterial(new THREE.ShaderMaterial({ defines: body ? { BODY_LAYER: 1 } : {}, uniforms, vertexShader, fragmentShader: fragment(ids) }));
 }

@@ -84,6 +84,8 @@ export interface StandinFrame {
   /** The camera the effects are drawn with (fx space). */
   cam: THREE.Camera;
   lights?: SpellLights | null;
+  /** Body i's drawn mesh, for the layered ward skin (`3d.ward.style` 1) to shell over. */
+  wardMesh?: (i: number) => THREE.Mesh | null;
   /** Where body i is drawn (sim u), if the host interpolates; else its sim spot. */
   bodyAt?: (i: number) => [number, number];
 }

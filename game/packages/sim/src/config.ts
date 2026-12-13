@@ -375,6 +375,8 @@ export const STRUCT = {
   /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). */
   turretShare: 0.13,
   glyphArm: 0.8, glyphRadius: 0.8,
+  /** A glyph has one charge per element rune in it (at least one); after each goes off it re-arms in glyphRearm s. The snare glyph (Sigil alone) holds whoever steps on it for snareTime s. */
+  glyphRearm: 1.5, snareTime: 1.5,
   /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Sigil rune it binds until then. */
   glyphPower: 1.25,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 1.6 u, so a foe is struck as it closes to about 3 u of you, not when it walks into the orb. */
@@ -385,10 +387,12 @@ export const STRUCT = {
   lensRadius: 0.9, lensMult: 1.5, lensGrow: 1.3,
   auraTime: 12, auraRadius: 2.5,
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
-  regenAura: 2, hasteMult: 1.4, glassMult: 1.3,
+  regenAura: 2, glassMult: 1.3,
+  /** Haste (Sigil alone on yourself or an ally): how many times as fast they walk, wind up and recover while it lasts (auraTime). */
+  hasteMult: 1.4,
+  /** The Lightning aura: each half second an arc to the enemy in auraRadius (the wettest, then the nearest), at this scale per Lightning rune. */
+  shockAura: 0.35,
   weaponUses: 30, motes: 3, moteRefund: 0.5,
-  /** The Double: its health, its power and rune share per repeat, and how much more enemies want it. */
-  doubleHp: 60, doubleShare: 0.5, doubleTaunt: 6,
   /** Blink goes to the cursor, up to this far. */
   blinkRange: 30,
   /** A Shield + elements Blink leaves the elements' Area spell where you stood, at this share of its power (the blink is the rest of its worth). */

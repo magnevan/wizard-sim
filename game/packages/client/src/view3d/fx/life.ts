@@ -22,7 +22,7 @@ import { FIRST_TURRET, SOCKET, turretChannels } from './turret';
  * `.ring.*`, `.spring.*`, `.self.*`, `.healed.*`, named after the meshes they tune.
  */
 import * as THREE from 'three';
-import { EL, KIND, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import { type HeightAt } from './decal';
 import type { SpellLights } from './lights';
@@ -282,7 +282,7 @@ interface LifeChannel { slot: number; n: number; age: number; x: number; y: numb
 const isLifeChannel = (s: SpellSpec | null | undefined): boolean => isLifeBeam(s) || (!!s && s.shape === 'spray' && !!s.heal && s.form === EL.life);
 
 /**
- * Every Life channel the sim is channelling, by slot (seat × 2, + 1 for its Double's echo), as arcane.ts reads its own.
+ * Every Life channel the sim is channelling, by slot (seat × 2; turrets after the seats'), as arcane.ts reads its own.
  * A spray is the beam's river fanned out to the spray's teardrop (`spread`: its half-angle), ending at its reach.
  */
 function lifeBeams(w: World, devices = true): LifeChannel[] {
@@ -302,9 +302,8 @@ function lifeBeams(w: World, devices = true): LifeChannel[] {
   }
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
-    const spec = specOf(w, i), age = s.chanTicks[i] / 60, d = s.double[i];
+    const spec = specOf(w, i), age = s.chanTicks[i] / 60;
     one(i * 2, spec, age, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i]);
-    if (d >= 0 && b.kind[d] === KIND.double) one(i * 2 + 1, spec, age, b.x[d], b.y[d], s.dblEndX[i], s.dblEndY[i]);
   }
   if (devices) for (const { slot, spec, age, x, y, ex, ey } of turretChannels(w))
     one(slot, spec, age, x, y, ex, ey);

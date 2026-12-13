@@ -19,7 +19,7 @@ import { compile, type SpellSpec } from './compile';
 import { ARMS, RHYTHM, RUNES, SHAPES, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, poolCost } from './elements';
 import { channelTick, fireSpell } from './effects';
-import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, doubleRepeat, hasteOf, payDouble, fullMask, poolCap, recallOldest, sigilCap, spendMote, weaponSwing } from './structures';
+import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, fullMask, poolCap, recallOldest, sigilCap, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BTN, type PlayerInput } from './input';
@@ -73,12 +73,10 @@ function refundQueue(w: World, i: number): void {
 
 /**
  * Can a ghost of `id` be queued? Only while the queue holds fewer of it, ghosts included, than its pool could ever hold (its
- * max; Sigil's less what devices bind), so a ghost and debt never stretch a pool (no cheating rune capacity). A
- * Sigil that would release a held spell is free, so it always can.
+ * max; Sigil's less what devices bind), so a ghost and debt never stretch a pool (no cheating rune capacity).
  */
 function ghostable(w: World, i: number, id: number): boolean {
   const s = w.seats;
-  if (id === EL.sigil && s.storeLen[i] > 0) return true;
   let held = 0;
   for (let k = 0; k < s.queueLen[i]; k++) for (const [p] of parts(elementName(s.queue[i * QUEUE_MAX + k]))) if (p === id) held++;
   const room = id === EL.sigil ? sigilCap(w, i) : runeMax(w, i, id); // a locked element (max 0) has none
@@ -155,23 +153,11 @@ function owing(w: World, i: number): boolean {
 
 function startCast(w: World, i: number, castId: number): void {
   const s = w.seats;
-  // only a held spell's release starts with a ghost (its Sigil), and it owes nothing: the staff already binds that rune
-  const release = s.storeLen[i] > 0 && compile(queueOf(w, i), CASTS[castId]).shape === 'store';
-  const sigilPaid = !owing(w, i);
   s.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
   s.castId[i] = castId;
   s.castQueue.set(s.queue.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
   s.castLen[i] = s.queueLen[i];
   setQueue(w, i, []); // the reserved runes are now spent
-  // Sigil + Force with a spell held in the staff releases it, at once and free (a paid Sigil rune comes back; a ghost one
-  // was never paid): the release is a Sigil and Force, not an empty Force (that's the Strike)
-  if (release) {
-    if (sigilPaid) s.runes[rune(w, i, EL.sigil)] += 1;
-    s.castQueue.set(s.storeQ.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
-    s.castLen[i] = s.storeLen[i]; s.castId[i] = s.storeCast[i]; s.storeLen[i] = 0; s.dragged[i] = 0;
-    s.phase[i] = PHASE.windup; s.timer[i] = 0; s.chanTicks[i] = 0; s.chanTimer[i] = 0;
-    return;
-  }
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
   s.phase[i] = PHASE.windup;
@@ -186,8 +172,8 @@ export function specOf(w: World, i: number): SpellSpec {
 
 const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w, i) : atan2Turns(w.seats.aimY[i], w.seats.aimX[i]));
 
-/** Would Force make a turret? Those are placed: held to aim, they go at the cursor on release. */
-const forcePlaces = (w: World, i: number) => w.seats.queueLen[i] > 0 && compile(queueOf(w, i), 'force').shape === 'turret';
+/** Would Force plant a device (a turret, or the Lens)? Those are placed: held to aim, they go at the cursor on release. */
+const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret' || sh === 'lens'; };
 
 /** The target point for Place (and Blink): the aim point, at most `range` away. */
 function target(w: World, i: number, range = SHAPES.placeRange): [number, number] {
@@ -259,13 +245,13 @@ function radial(w: World, i: number): boolean {
 
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   const [tx, ty] = target(w, i, spec.shape === 'blink' ? STRUCT.blinkRange : SHAPES.placeRange);
-  // Self on an ally gives them your Shield ward or Sigil aura. Plain elements and the Double stay on you.
+  // Self on an ally gives them your Shield ward or Sigil aura (Haste included). Plain elements stay on you.
   const on = spec.shape === 'ward' || spec.shape === 'aura' ? selfTarget(w, i) : i;
   if (STRUCTURE_SHAPES.includes(spec.shape)) { castStructure(w, i, spec, aimFace(w, i), tx, ty, w.seats.holdX[i], w.seats.holdY[i], on); return; }
   // An empty Weapon cast swings your conjured weapon, if you hold one.
   if (spec.cast === 'conjure' && spec.power === 0 && weaponSwing(w, i, aimFace(w, i))) return;
   fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge);
-  if (spec.shape !== 'blink' && spec.shape !== 'self') { doubleRepeat(w, i, spec, tx, ty, charge); echoLater(w, i, charge); }
+  if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }
 
@@ -282,18 +268,9 @@ function windupTick(w: World, i: number, held: number, act: boolean): void {
   if (!act) { toRecovery(w, i); return; } // a stun breaks the cast; its runes are spent
   if (s.timer[i] > 0) { s.timer[i]--; return; }
   const spec = specOf(w, i);
-  // An armed staff (Sigil alone on Force) takes this spell instead of casting it: held, paid, until an empty-queue Force
-  if (s.storeArm[i] && spec.shape !== 'store') {
-    s.storeArm[i] = 0;
-    s.storeQ.set(s.castQueue.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
-    s.storeLen[i] = s.castLen[i]; s.storeCast[i] = s.castId[i];
-    w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: b.x[i], y: b.y[i], text: `Stored: ${spec.title}`, look: EL.sigil });
-    toRecovery(w, i); return;
-  }
   if (spec.charge && held & BTN.force) { s.phase[i] = PHASE.charge; s.chanTicks[i] = 0; return; }
   if (spec.channel) {
     s.phase[i] = PHASE.channel; s.chanTicks[i] = 0;
-    s.dblPaid[i] = payDouble(w, i, spec) ? 1 : 0; // the Double echoes the channel if you can pay its half
     w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: b.x[i], y: b.y[i], text: spec.title, look: spec.look });
   } else { release(w, i, spec, 0); toRecovery(w, i); }
 }
@@ -415,8 +392,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     case PHASE.idle: {
       const c = s.bufCast[i];
       if (!act || !c || (s.queueLen[i] === 0 && c !== CAST_ID.conjure)) break;
-      // ghost runes not yet paid: the cast waits for them (it stays buffered), unless it's a held spell's free release
-      if (owing(w, i) && !(s.storeLen[i] > 0 && compile(queueOf(w, i), CASTS[c]).shape === 'store')) break;
+      if (owing(w, i)) break; // ghost runes not yet paid: the cast waits for them (it stays buffered)
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.
@@ -452,11 +428,6 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       }
       channelTick(w, i, spec, aimFace(w, i));
       echoChannel(w, i, spec, aimFace(w, i)); // Survive's Echo: a free copy trailing your aim
-      const d = s.double[i];
-      if (s.dblPaid[i] && d >= 0 && w.bodies.kind[d] === KIND.double) {
-        const [tx, ty] = target(w, i, 30);
-        channelTick(w, d, spec, atan2Turns(ty - w.bodies.y[d], tx - w.bodies.x[d]), { seat: i, scale: STRUCT.doubleShare });
-      }
       s.chanTicks[i]++;
       break;
     }

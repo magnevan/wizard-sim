@@ -52,19 +52,19 @@ function chillHolds(w: World, i: number): boolean {
 
 const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
 
-/** The wizard (or Double: enemies want it more) to go after. */
+/** The wizard to go after. */
 function nearestWizard(w: World, i: number): number {
   const b = w.bodies;
   let best = -1, bd = Infinity;
   for (let s = 0; s < b.kind.length; s++) {
     const k = b.kind[s];
-    if (!(k === KIND.wizard && !b.downed[s]) && k !== KIND.double) continue;
-    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]) - (k === KIND.double ? STRUCT.doubleTaunt : 0);
+    if (!(k === KIND.wizard && !b.downed[s])) continue;
+    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (d < bd) { bd = d; best = s; }
   }
   return best;
 }
-const isPrey = (w: World, t: number) => (w.bodies.kind[t] === KIND.wizard && !w.bodies.downed[t]) || w.bodies.kind[t] === KIND.double;
+const isPrey = (w: World, t: number) => w.bodies.kind[t] === KIND.wizard && !w.bodies.downed[t];
 
 function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = state; w.bodies.aiT[i] = 0; }
 

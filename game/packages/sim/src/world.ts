@@ -62,7 +62,7 @@ export const navWindow = (d: Dims): [number, number, number] => {
   return [ww, wh, Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2))];
 };
 
-export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, double: 4 } as const;
+export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3 } as const;
 export const TEAM = { players: 1, enemies: 2 } as const;
 
 /** Wizards, dummies and enemies: everything that can be hit. Seats 0-3 own bodies 0-3. */
@@ -162,12 +162,6 @@ export interface Seats {
   weapon: Uint8Array; weaponEls: Uint8Array; weaponUses: Int32Array;
   /** Rune motes circling you. */
   motes: Uint8Array;
-  /**
-   * The stored spell (Sigil alone on Force): storeArm 1 while the staff waits for the next spell; then
-   * that spell's queue (storeQ, storeLen) and cast (storeCast, a CAST_ID) are held until an empty-queue Force releases them
-   * with no wind-up. It binds a Sigil rune from arming to release; storeBorn is when it was armed (for recalling the oldest).
-   */
-  storeArm: Uint8Array; storeQ: Uint8Array; storeLen: Uint8Array; storeCast: Uint8Array; storeBorn: Int32Array;
   /** The tick (+1; 0 none) of your last Sigil press with no free Sigil rune: a second within RHYTHM.dryTap is a dry double-tap. */
   drySigil: Int32Array;
   /** Ghost runes: per queue slot, what it still owes (bit 1 its element, or Ice's Water; bit 2 Ice's Cold). cast.ts. */
@@ -186,10 +180,8 @@ export interface Seats {
   linkTo: Int16Array; linkT: Int32Array;
   /** Ticks a held weapon Special has channelled (the wand's Siphon, the hands' Mend); 0 when not. */
   specT: Int32Array;
-  /** Your Double's body, or -1; where it keeps itself relative to you; whether it paid for the current channel; where its beam reached. */
-  double: Int16Array; dblOX: Float64Array; dblOY: Float64Array; dblPaid: Uint8Array; dblEndX: Float64Array; dblEndY: Float64Array;
-  /** When the Double, and the wand or conjured weapon, were made (for recalling the oldest). */
-  dblBorn: Int32Array; wandBorn: Int32Array;
+  /** When the wand or conjured weapon was made (for recalling the oldest). */
+  wandBorn: Int32Array;
 }
 
 /**
@@ -583,8 +575,8 @@ function seats(n: number): Seats {
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), attune: i32(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
-    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), storeArm: u8(n), storeQ: u8(n * QUEUE_MAX), storeLen: u8(n), storeCast: u8(n), storeBorn: i32(n), drySigil: i32(n), owe: u8(n * QUEUE_MAX),
-    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), double: new Int16Array(n).fill(-1), dblOX: f64(n), dblOY: f64(n), dblPaid: u8(n), dblEndX: f64(n), dblEndY: f64(n), dblBorn: i32(n), wandBorn: i32(n),
+    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), owe: u8(n * QUEUE_MAX),
+    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
     specT: i32(n),
   };
@@ -652,7 +644,7 @@ export const stackOf = (w: World, i: number, pu: number): number => (w.run && i 
 /** True when device `k` binds no Sigil rune: a turret of a seat with Clockwork. Dismissing or recalling it gives none back. */
 export const freeDevice = (w: World, k: number): boolean =>
   !!w.run && w.devices.type[k] === DEVICE.turret && stackOf(w, w.devices.owner[k], PU.clockwork) > 0;
-/** Lingering: how many times as long what `src` places or leaves lingering lasts (1 without it; a Double's or an enemy's spells never). */
+/** Lingering: how many times as long what `src` places or leaves lingering lasts (1 without it; an enemy's spells never). */
 export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerLife : 1);
 /** Lingering: how many times as wide what `src` places or leaves lingering is. */
 export const lingerSize = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerSize : 1);
@@ -762,7 +754,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
 export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.length && k < w.terrain.n;
 
 export const tickOf = (w: World): number => w.clock[0];
-/** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy, a Double)? */
+/** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy)? */
 export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
 
 /** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list. */

@@ -29,7 +29,7 @@ import { SOCKET, turretChannels } from './turret';
  */
 import * as THREE from 'three';
 import { phaseOf } from './phase';
-import { EL, KIND, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
 import type { HeightAt } from './decal';
@@ -47,7 +47,7 @@ export const BEAM_FROM = { forward: 0.4, height: 1.35 };
 
 /** One Arcane beam the sim is channelling this tick. */
 export interface BeamIn {
-  /** Which beam: seat × 2, + 1 for the seat's Double's echo. */
+  /** Which beam: seat × 2 (turrets take the slots after the seats'). */
   slot: number;
   /** Runes in the spell, 1..5. */
   n: number;
@@ -87,7 +87,7 @@ export function beamLook(spec: SpellSpec): number {
   return el === BEAM_EL.arcane || BEAM_LOOKS[el]?.built ? el : -1;
 }
 
-/** Every beam drawn here (Arcane's, or Arcane carrying an element; never a heal) the sim is channelling, and its Double's echo. */
+/** Every beam drawn here (Arcane's, or Arcane carrying an element; never a heal) the sim is channelling, and its turrets'. */
 export function arcaneBeams(w: World, devices = true): BeamIn[] {
   const s = w.seats, b = w.bodies, out: BeamIn[] = [];
   function one(slot: number, spec: SpellSpec, age: number, x: number, y: number, ex: number, ey: number, aim: number) {
@@ -100,9 +100,8 @@ export function arcaneBeams(w: World, devices = true): BeamIn[] {
   }
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
-    const spec = specOf(w, i), age = s.chanTicks[i] / 60, d = s.double[i];
+    const spec = specOf(w, i), age = s.chanTicks[i] / 60;
     one(i * 2, spec, age, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
-    if (d >= 0 && b.kind[d] === KIND.double) one(i * 2 + 1, spec, age, b.x[d], b.y[d], s.dblEndX[i], s.dblEndY[i], Math.atan2(s.dblEndY[i] - b.y[d], s.dblEndX[i] - b.x[d]));
   }
   if (devices) for (const { slot, spec, age, x, y, ex, ey } of turretChannels(w))
     one(slot, spec, age, x, y, ex, ey, Math.atan2(ey - y, ex - x));
@@ -434,7 +433,7 @@ export class ArcaneBeam {
   dispose(): void { for (const lk of this.looks.values()) { lk.line?.dispose(); lk.parts?.dispose(); } this.mixParts.dispose(); this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
 }
 
-/** Every seat's Arcane beam and its Double's echo: a pool with additional slots for turrets, each drawn while its beam runs. */
+/** Every seat's Arcane beam: a pool with additional slots for turrets, each drawn while its beam runs. */
 export class ArcaneBeams {
   readonly group = new THREE.Group();
   /** The impact variant drawn (cast3d.html ?impact=). */

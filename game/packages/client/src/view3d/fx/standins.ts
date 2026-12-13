@@ -7,7 +7,7 @@ import { SOCKET, turretSpell } from './turret';
  *
  * Everything is read from the sim each frame and drawn with standins-batch.ts:
  *   - channels: a spray's cone on the floor (range and half-angle by its runes; cut at where it stops), a beam's ribbon
- *     to its end, a turret's or a Double's channel; Earth's Force charging (a rock growing at the staff)
+ *     to its end, a turret's channel; Earth's Force charging (a rock growing at the staff)
  *   - missiles: a ball (bolt), a rock, an ice shard or a healing stone at their spot, at staff height, with a trail and
  *     a mark on the floor under them
  *   - zones: delayed blasts and geysers (a disc filling to the moment it goes off), springs, steam, frost fog, rain,
@@ -15,7 +15,7 @@ import { SOCKET, turretSpell } from './turret';
  *   - the floor (w.surf): water and ice cells (fire is fire.ts's)
  *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
  *   - Shield waves (a front sweeping forward, its trail), Sigil devices (turrets, glyphs, line glyphs, orbitals, the
- *     Lens), wards, auras, motes, the Healing link and the Double's ring, statuses on bodies
+ *     Lens), wards, auras, motes, the Healing link, statuses on bodies
  *   - telegraphs: enemy wind-ups (the goblin's red cone, the grabber's line, the brute's circle), portals, the local
  *     seat's placement preview, and every seat's held imbued burst
  *   - events, kept a moment each: area bursts (rings at the sim's radius), imbued bursts (their cone or line), zaps
@@ -127,16 +127,16 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.bodySigils.afterStep(w, specPal); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
+  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
-  rewind(tick: number): void { this.notes.rewind(tick); this.bodySigils.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
+  rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.notes.reset(); this.bodySigils.rewind(-1); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
+  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
 
 
   dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
@@ -160,7 +160,7 @@ export class Standins {
     this.wards.group.visible = !this.standin.shield;
     if (!this.standin.shield) this.wards.draw(w, f, at, B);
     this.onBodies(w, f, at);
-    this.bodySigils.draw(w, B, f, at, this.standin, palOf, specPal, leadOf);
+    this.bodySigils.draw(w, B, f.t, at, this.standin, palOf, leadOf);
     if (!this.standin.shield) this.armour.draw(B, w, f.t, at);
     this.telegraphs(w, f.t);
     this.previews(w, f, at);
@@ -410,8 +410,6 @@ export class Standins {
       if (s.phase[i] !== PHASE.channel) continue;
       const spec = specOf(w, i);
       const from: [number, number][] = [at(i)], ends: [number, number][] = [[s.chanEndX[i], s.chanEndY[i]]];
-      const d = s.double[i];
-      if (d >= 0 && b.kind[d] === KIND.double) { from.push(at(d)); ends.push([s.dblEndX[i], s.dblEndY[i]]); }
       for (let q = 0; q < from.length; q++) {
         const [x, y] = from[q], [ex, ey] = ends[q], P = specPal(spec), g = this.ground(x, y), ang = Math.atan2(ey - y, ex - x);
         if (spec.shape === 'spray') {
@@ -518,14 +516,11 @@ export class Standins {
       // the Healing link
       const l = s.linkTo[i];
       if (l >= 0 && b.kind[l]) { const [lx, ly] = at(l), P = palOf(EL.life); this.beam(x, g + BEAM_H, y, lx, ly, P, 0.12, t); }
-      // the Double: a ring under it in Sigil's colour
-      const d = s.double[i];
-      if (d >= 0 && b.kind[d] === KIND.double) { const [dx, dy] = at(d); B.circle(B.tintBuf, dx, dy, b.r[d] + 0.3, 0.12, palOf(EL.sigil).deep, 0.85); B.ring(B.tintBuf, dx, dy, 0, b.r[d] + 0.3, palOf(EL.sigil).mid, 0.25); }
     }
     // statuses, on every body
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
-      const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard || b.kind[i] === KIND.double ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
+      const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
       if ((b.frozen[i] > 0 || b.chill[i] > 0.05) && !this.standin.cold) { /* body-frost.ts */ }
       else if (b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
       else if (b.chill[i] > 0.05) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * b.chill[i]);
@@ -597,8 +592,8 @@ export class Standins {
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }
-      if (spec.shape !== 'turret') return;
-      B.circle(B.aimBuf, cx, cy, 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
+      if (spec.shape !== 'turret' && spec.shape !== 'lens') return;
+      B.circle(B.aimBuf, cx, cy, spec.shape === 'lens' ? STRUCT.lensRadius : 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
       reticle();
       return;
     }

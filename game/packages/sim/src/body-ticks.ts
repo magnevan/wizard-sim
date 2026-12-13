@@ -42,16 +42,6 @@ export function collide(w: World): void {
   }
 }
 
-/** Doubles that are destroyed vanish. */
-export function tickDoubles(w: World): void {
-  const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.double || b.hp[i] > 0) continue;
-    b.kind[i] = KIND.none;
-    w.events.push({ tick: w.clock[0], kind: 'blink', who: i, x: b.x[i], y: b.y[i], x2: b.x[i], y2: b.y[i] });
-  }
-}
-
 /** Dummies heal back to full after a quiet spell; outside an encounter, downed wizards get straight back up. */
 export function tickHealth(w: World): void {
   const b = w.bodies;

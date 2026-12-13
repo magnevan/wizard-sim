@@ -68,7 +68,7 @@ function fingerprint(w: World): string {
   for (let k = 0; k < wl.type.length; k++) if (wl.type[k]) parts.push('w', wl.type[k], r2(wl.hp[k]));
   const dv = w.devices;
   for (let k = 0; k < dv.type.length; k++) if (dv.type[k]) parts.push('d', dv.type[k], dv.charges[k], dv.heal[k]);
-  for (let i = 0; i < MAX_SEATS; i++) parts.push('s', s.ward[i], r2(s.wardHp[i]), s.aura[i] > 0 ? 1 : 0, s.wand[i], s.weapon[i], s.guard[i], r2(s.guardHp[i]), s.motes[i], s.double[i] >= 0 ? 1 : 0);
+  for (let i = 0; i < MAX_SEATS; i++) parts.push('s', s.ward[i], r2(s.wardHp[i]), s.aura[i] > 0 ? 1 : 0, s.wand[i], s.weapon[i], s.guard[i], r2(s.guardHp[i]), s.motes[i]);
   return parts.join(',');
 }
 

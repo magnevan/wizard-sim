@@ -243,6 +243,10 @@ export const geyserExtra = (w: World, k: number): number => placeExtra(w, k, EL.
 export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
   !!s && novaOrQuake(s) && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
 
+/** Is this spell Rain (Water's Place)? water.ts draws it; the stand-ins skip its landing ring. */
+export const isWaterRain = (s: SpellSpec | null | undefined): boolean =>
+  !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
+
 /** Plain Water's burst. */
 export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
 /** A self cast with Water in it draws Douse (unless it's a heal or Scald: selfDraws). */

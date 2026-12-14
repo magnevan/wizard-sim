@@ -449,6 +449,7 @@ class SteamParts implements BeamParts {
 export const STEAM_BEAM: BeamLookDef = {
   name: 'steam',
   built: true,
+  front: FRONT_V,
   // Steam's card: warm white and pale peach, cool grey in the rolls, never blue; scalding droplets falling off it
   pal: {
     spH: [1.35, 1.25, 1.1], spC: [0.5, 0.5, 0.52],

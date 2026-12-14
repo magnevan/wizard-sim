@@ -29,6 +29,7 @@ import { Standins } from './fx/standins';
 import { DeviceEvents } from './fx/device-events';
 import { type Family } from './fx/standins-notes';
 import { BodyStatuses } from './fx/statuses';
+import { StatusHold } from './fx/status-hold';
 import { ZoneFogs } from './fx/zone-fog';
 import { ZoneSigils } from './fx/zone-sigil';
 import { ForceFields } from './fx/force-field';
@@ -153,6 +154,8 @@ export class Spells3D {
   readonly earth: EarthFx;
   /** What hangs off bodies with a status (fx/statuses.ts): flames, frost glints, sparks, drips. */
   readonly statuses: BodyStatuses;
+  /** The bodies' statuses as drawn: a beam's wait for its line to arrive (fx/status-hold.ts). */
+  private readonly hold = new StatusHold();
   /** A party gaining an element: the ball of its light into each wizard (fx/infusion.ts). */
   readonly infusion: Infusion;
   /** Every effect that remembers events, in the order they see each step (EventLog). */
@@ -251,6 +254,12 @@ export class Spells3D {
   }
 
   /** Whether family f draws its real effects (not its stand-ins: fx/standins.ts Standins.standin). */
+  /**
+   * World `w` as the view draws it at effect time t: a beam's target holds its new statuses back until the beam's line
+   * reaches it (fx/status-hold.ts). frame() draws the effects from it; the host draws the bodies from it too.
+   */
+  statusView(w: World, t: number): World { return this.hold.view(w, t, this.real('sigil')); }
+
   private real(f: Family): boolean { return !this.standins.standin[f]; }
 
   /** Add an effect's group to the effects' scene; `name` is its ?fxoff= name (view3d/fx-off.ts). */
@@ -336,6 +345,7 @@ export class Spells3D {
 
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
+    w = this.statusView(w, t);
     this.lightRoot.position.set(sceneX(0), 0, sceneZ(0));
     if (o.cam) this.syncCam(o.cam);
     this.lights.begin();

@@ -741,7 +741,7 @@ export class LifeFx {
 
   dispose(): void {
     this.ringSlots.dispose(); this.springSlots.dispose();
-    this.beamBatch.dispose(); this.cordBatch.dispose(); this.leafBatch.dispose(); this.selfBatch.dispose(); this.healedBatch.dispose();
+    this.beamBatch.dispose(); this.cordBatch.dispose(); this.leafBatch.dispose(); this.selfBatch.dispose(); this.healedBatch.dispose(); this.seedBatch.dispose();
     for (const g of this.glows) g.strip.dispose();
   }
 }

@@ -1,0 +1,229 @@
+{
+ "next": 17,
+ "pins": [
+  {
+   "id": "p1",
+   "note": "S-04, S-05, A-04: walking the lane from the start to the yard, both wizards vanish for about 40 u behind the campus block just south of the lane (8 m tall, its north face about 8 u off the road). The grey terraces are not cut by the fader, so on the first walk of the game the player is simply gone for about 10 s, and again at the start of walk A. Rule 20 (never route behind something tall: 8 m covers about 14 u north). Change: move that block at least 15 u south of the lane, or lower it to 3 m, or run the lane north of the block row.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.015Z",
+   "anchor": {
+    "x": 143.5,
+    "y": 92
+   },
+   "thread": []
+  },
+  {
+   "id": "p2",
+   "note": "S-02, S-03: the first 40 u out of the start court is a wide paving apron that meets the north road and splits several ways (the north road both ways, the lane west, the court's own branch) with nothing saying which way the yard is. The first decision a new player makes has no cue. Change: something tall at the yard seen from this turn (a practice tower, a mast; rule 19), or turn the start court's axis so its mouth points straight down the lane at the yard gate.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.119Z",
+   "anchor": {
+    "x": 160.5,
+    "y": 99
+   },
+   "thread": []
+  },
+  {
+   "id": "p3",
+   "note": "A-07..A-14, D-07..D-11, E-10..E-20, F-30..F-35: every walk crosses the courtyard stand-in, and it is 5 to 12 frames each of blank pale paving: about 27 frames (550 u, over 2 minutes of the hour) with nothing in view. The armillary is only a 0.6 m dais here, so walk F (home to the finale) arrives at a ring on the floor (F-35), and walk E passes 30 u from it without seeing it. The grey walk cannot test the hub like this. Change: stand in the armillary's height (a grey ring or column about 10 m tall, 16 u across) and the great hall's footprint, so the hub has the landmark every walk is steered by.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.214Z",
+   "anchor": {
+    "x": 155,
+    "y": 150
+   },
+   "thread": []
+  },
+  {
+   "id": "p4",
+   "note": "A-13..A-21: walk A runs about 190 u east, straight across the screen, from the plaza out of the main gate to the gorge bridge, with nothing on its axis until the bridge's railings show at A-19. Six screens of sideways run (rule 18: keep sideways runs under a screen or give them their own cue within 15 u). Change: a beat at the main gate (gate towers, a turn), and something tall at the bridge head that shows from the gate (rule 19); or bend the road so its last 40 u before the bridge run down the screen.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.303Z",
+   "anchor": {
+    "x": 209.5,
+    "y": 126.5
+   },
+   "thread": []
+  },
+  {
+   "id": "p5",
+   "note": "A-24, A-25: the descent to the infirmary is right (the flight and 40 u straight down the screen on its axis), but the stand-in well, a 1.5 m brass block, shows only on the last frame, 6 u away. Walking down the screen you see about 15 u ahead (less with the rune bar), and a 1.5 m block rises about 0.6 u out (rule 18). Change: if the built well is as low as this, give it something tall (a canopy, a steam plume, the vines up a frame) seen from the flight foot. Unsure: the built infirmary scene may already do this; the stand-in can't tell.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.407Z",
+   "anchor": {
+    "x": 286,
+    "y": 152.5
+   },
+   "thread": []
+  },
+  {
+   "id": "p6",
+   "note": "B-00..B-05: leaving the infirmary for the battery crosses about 110 u of flat stand-in sand eastward to the far south-east corner before the road starts. In the built infirmary this is its ward and field, so the emptiness is the stand-in's, but the route shape is real: walk B opens with a 110 u sideways run away from the well, and the exit is not on the well's line. Change: check where the built infirmary's east way out is; if it is this corner, give it a gate you can see from the well.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.513Z",
+   "anchor": {
+    "x": 316.5,
+    "y": 169
+   },
+   "thread": []
+  },
+  {
+   "id": "p7",
+   "note": "B-11..B-16: after the flight up from the shore (B-10) comes about 120 u of diagonal road over empty lawn walking up the screen, and the battery shows only as its wall corner at B-16. Walking up the screen, a landmark shows only about 10 u out (rule 18), so nothing pulls you on, on the longest early walk (410 u, 98 s with Life only; rule 24 says early walks stay short). Change: a tall cue at the battery visible from the flight head (smoke, a beacon, the battery's tower; rule 19), and either a beat halfway (a wrecked cart, a wounded scout to heal: Life practice) or bring the battery 40 to 60 u closer.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.618Z",
+   "anchor": {
+    "x": 341.5,
+    "y": 106.5
+   },
+   "thread": []
+  },
+  {
+   "id": "p8",
+   "note": "B-17..B-19, C-00: you arrive at the battery up the screen, up its 6 m flight (the face reads well), and the brass well appears only on the last frame at the top of the screen. The fight ground (the sand north of the battery wall, 25 to 60 u further north) is never on screen from where the walk ends, so the stop's question (hold the field from the well) is not shown on arrival. Change: end the walk north of the well, or move the well up to the wall's gap, so well, gap and the near edge of the field fit in one 30 u view.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.716Z",
+   "anchor": {
+    "x": 303.5,
+    "y": 46.5
+   },
+   "thread": []
+  },
+  {
+   "id": "p9",
+   "note": "C-05..C-12: walk C is the walk along the lit ward line, but its road runs about 20 u south of the pylon row, so at play zoom the pylons are cut off at the top edge (C-11 shows only their bases). Eight screens of sideways run with its cue off screen (rule 18). Change: put the road 8 to 10 u south of the pylons, so they stand in the upper third and tick past every 43 u (about 1.4 screens, a beat for free; rule 21), or move the row south.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.809Z",
+   "anchor": {
+    "x": 216.5,
+    "y": 52
+   },
+   "thread": []
+  },
+  {
+   "id": "p10",
+   "note": "C-08..C-12, D-00..D-02: the ward line's fight ground is 138 x 86 u of sand, about 4.6 screens wide and 2.9 deep: vast. A fight on it cannot be read in one view, and from the walk's end at its south edge none of the three dark pylons you are defending is on screen. Change: about 60 x 40 u of fight ground centred on the three dark pylons, the rest meadow; the walk should end where the dark pylons are in view.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:58.914Z",
+   "anchor": {
+    "x": 177.5,
+    "y": 48.5
+   },
+   "thread": []
+  },
+  {
+   "id": "p11",
+   "note": "D-19..D-22, E-00..E-03: from the plateau you see the wheel house and the boiler down in the gorge (D-19, D-20: a good target), but the flight down is behind you: walk past, 20 u south, down, then 35 u back north along the ledge (72 u for an 18 u line), and the same in reverse leaving. The player turns away from the thing they can see to find the way down. Change: put the flight's head at the north end, by the wheel house, so you descend toward the boiler; or a ramp along the ledge from the north.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:59.020Z",
+   "anchor": {
+    "x": 256.5,
+    "y": 80.5
+   },
+   "thread": []
+  },
+  {
+   "id": "p12",
+   "note": "E-04..E-07: walk E crosses the cistern basin, and its rim steps read well as a round arena. But this is where the fire creatures come (the waterworks' fight), and it has no sand fight ground and no marker: stop-4 is down in the gorge at the boiler. A walker cannot tell the basin is the fight. Change: sand in the basin and a stop-4b marker, like every other stop.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:59.125Z",
+   "anchor": {
+    "x": 236.5,
+    "y": 99
+   },
+   "thread": []
+  },
+  {
+   "id": "p13",
+   "note": "E-22..E-25, F-00..F-02: the harbor stair is the best descent in the hour (the 12 m cliff faces the camera, sea on both sides). But it lands on the quay with neither machine in view: the frost heart is about 140 u west (first seen at F-06), the coil on its islet about 100 u south-west. On arrival you have an orange deck and warehouse walls. Change: land the stair within a screen of the frost heart, or put a tall cue on it (the icehouse chimney, a frost plume) seen from the stair head. The lookout pull-out here fails for the same reason.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:59.227Z",
+   "anchor": {
+    "x": 91.5,
+    "y": 159
+   },
+   "thread": []
+  },
+  {
+   "id": "p14",
+   "note": "F-07..F-09: from the frost heart the way onto the cliff road is a 14 u gap in the quay's far west corner between the cliff and a thin strip of rock, with odd rock stubs either side. It reads as a dead-end corner, not the start of the climb. Change: open the join (shorten the rock strip) so the bottom tier visibly runs on from the quay, and put the first flight or a ramp in view of the frost heart.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:59.325Z",
+   "anchor": {
+    "x": 10.5,
+    "y": 147.5
+   },
+   "thread": []
+  },
+  {
+   "id": "p15",
+   "note": "F-09..F-26: the cliff road is three sideways runs of 100 to 130 u stacked (bottom tier east, middle tier west, top tier east): about 14 frames of one wall and flat dirt, each tier near-identical (rule 21: a sideways stretch over 1.5 screens needs a beat). Its 4 m faces turned to the camera do read as height (rule 23), and the middle tier's fight ground and the anchor read. Change: shorten each run to about 60 u (two screens) by bringing the flights inward, or give each run one bay or view (the harbor seen over the parapet, a hut, a fallen cart). Walk F is 773 u, 3 minutes: late enough for a long walk (rule 24), but only if it shows more terrain.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:59.420Z",
+   "anchor": {
+    "x": 41.5,
+    "y": 135
+   },
+   "thread": []
+  },
+  {
+   "id": "p16",
+   "note": "F-32..F-35: the walk home comes onto the plaza on a diagonal from the north-west and ends south of the armillary, passing beside it, so even with a tall armillary it would stay off to the side until the end (rule 18: finish with about 40 u straight down the screen within 10 u of the landmark's axis). Change: bring the west road in at the courtyard's north side and turn it down onto the armillary's axis for its last 40 u; the finale arrival deserves the hour's cleanest approach.",
+   "author": "walker",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-14T16:43:59.523Z",
+   "anchor": {
+    "x": 141.5,
+    "y": 137
+   },
+   "thread": []
+  }
+ ]
+}

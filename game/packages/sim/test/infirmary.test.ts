@@ -37,10 +37,10 @@ describe('the infirmary', () => {
     const w = createWorld(7, 1, { room: 'infirmary' });
     put(w, 0, 'gate-court');
     run(w, 1);
-    expect(w.mode.leaveTo?.(w)).toBe('court');
+    expect(w.mode.leaveTo?.(w)).toEqual({ room: 'court', arrive: 'gate-battery' });
     put(w, 0, 'gate-battery');
     run(w, 1);
-    expect(w.mode.leaveTo?.(w)).toBe('battery');
+    expect(w.mode.leaveTo?.(w)).toEqual({ room: 'battery' });
   });
 
   it('you arrive with no runes; the well and five lines are choked with knots', () => {

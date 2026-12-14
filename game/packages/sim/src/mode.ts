@@ -14,11 +14,20 @@ export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
   dummies?: boolean;
   room?: Room;
-  /** Start at this checkpoint of the mode (Mode.checkpoints); unknown ids start at the beginning. */
+  /**
+   * Start at this checkpoint of the mode (Mode.checkpoints), or come in by a gate (`arrive:<marker id>`, arrive.ts);
+   * unknown ids and markers start at the beginning, at the room's starts.
+   */
   checkpoint?: string;
   /** A campaign area: what the party brings from the last one (world.ts PartyState); none, the campaign's start. */
   party?: PartyState;
 }
+
+/**
+ * Where a party walking out of a room goes: the room, and the marker there it comes in by (the far side of the gate it
+ * walked through; arrive.ts), or none for the room's starts.
+ */
+export interface Leave { readonly room: string; readonly arrive?: string }
 
 /**
  * A named place to start a chapter from part-way: for the chapter jump while testing, and for saves. Applied by
@@ -96,8 +105,8 @@ export interface Mode {
   pools?(w: World): readonly object[];
   /** A body slot was (re)used: clear the mode's per-body columns. */
   onSpawn?(w: World, i: number): void;
-  /** The room the party is leaving for now (the yard's gate: the battery), or undefined. The client switches to it. */
-  leaveTo?(w: World): string | undefined;
+  /** Where the party is leaving for now (a gate walked into), or undefined. The client switches to it. */
+  leaveTo?(w: World): Leave | undefined;
   /** Where a chapter can be started from, in order (the first is its beginning). */
   readonly checkpoints?: readonly Checkpoint[];
   /** The last checkpoint this world has passed (what a save records), or undefined for none. */

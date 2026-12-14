@@ -519,7 +519,7 @@ const module = { exports: {} };
       return LIFE_LEND[e] ? `${LIFE_LEND[e][1]}${e === (o.lend || o.subLend) ? '' : ' (Another element leads the shape, so this one only adds its help.)'}${keeps} It never harms.` : 'It never harms.';
     }
     // S2: the leading shape element bends the spell; the others only add their status
-    const shape = SHAPE[e] && form !== 'shield' && e !== o.sub ? (e === o.shape && o.noShape ? ` No ${SHAPE[e][0].toLowerCase()}: the ring already reaches everything round it.` : e === o.shape ? ` The spell ${SHAPE[e][1]} (${SHAPE[e][0]}).` : o.shape ? ` No ${SHAPE[e][0].toLowerCase()}: ${ELEMENTS[o.shape].name} leads the shape.` : e === 'water' ? ' No push: with Fire, the water is steam.' : '') : '';
+    const shape = SHAPE[e] && form !== 'shield' && e !== o.sub ? (e === o.shape && o.noShape ? ` No ${SHAPE[e][0].toLowerCase()}: the ${cast === 'conjure' ? 'cone already reaches everything in front of you' : 'ring already reaches everything round it'}.` : e === o.shape ? ` The spell ${SHAPE[e][1]} (${SHAPE[e][0]}).` : o.shape ? ` No ${SHAPE[e][0].toLowerCase()}: ${ELEMENTS[o.shape].name} leads the shape.` : e === 'water' ? ' No push: with Fire, the water is steam.' : '') : '';
     if (form === 'shield') {
       if (e === 'life') return cast === 'force' ? 'Heals where you land: the partners you blink to, and you.' : 'Heals your team as they pass through or stand against it; never the enemies held at it.';
       if (cast === 'conjure') return `Whatever it blocks or bashes ${verb}.`;
@@ -535,7 +535,8 @@ const module = { exports: {} };
       if (cast === 'place') return `${lead}When it goes off, whatever it hits ${verb}.${shape}`;
       return `${lead}Whatever it hits ${verb}.${shape}`;
     }
-    if (cast === 'conjure') return `Whatever the burst hits ${verb}.`;
+    // the Weapon cast's burst names only a shape it drops (o.noShape), as a ring does
+    if (cast === 'conjure') return `Whatever the burst hits ${verb}.${e === o.shape && o.noShape ? shape : ''}`;
     return `Whatever it hits ${verb}.${shape}`;
   }
 

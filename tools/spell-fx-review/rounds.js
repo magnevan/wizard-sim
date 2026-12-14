@@ -186,15 +186,15 @@ window.ROUNDS = [
       {
         id: 'ball',
         title: 'Fireball (Earth + Fire: phase 2, the missiles)',
-        text: 'A charge swirl, a bright streak with a dark smoke trail along the ground, and an explosion: a big white-yellow bloom that turns into orange flames clinging to the bushes for about 1.5 s, which are left charred dark. Your verdict: quite good looking, a strong streak and a visually impressive impact. Kept for the missiles in phase 2.',
-        vid: ['m2-fire-ball.mp4', 'm2-fire-ball-half.mp4'],
+        text: 'A charge swirl, a bright streak with a dark smoke trail along the ground, and an explosion: a big white-yellow bloom that turns into orange flames clinging to the bushes for about 1.5 s, which are left charred dark. Your verdict: quite good looking, a strong streak and a visually impressive impact. Kept for the missiles in phase 2. (Its half-speed clip is off the page for space: tools/spell-fx-review/vid/m2-fire-ball-half.mp4 in the repo.)',
+        vid: ['m2-fire-ball.mp4'],
         img: ['m2-sheet-ball.jpg'],
       },
       {
         id: 'beam',
         title: 'Fire beam (Arcane + Fire: phase 2, the beams)',
-        text: 'A dark red twisting core with orange flames licking along it, a bloom of flame round a dark red hole where it hits, and the impact smouldering after the beam stops. Kept for the beams in phase 2: a payload shows as the carried element\'s flames wrapped round the beam\'s own core. Your verdict: OK, but its style is a little different from ours.',
-        vid: ['m2-fire-beam.mp4', 'm2-fire-beam-half.mp4'],
+        text: 'A dark red twisting core with orange flames licking along it, a bloom of flame round a dark red hole where it hits, and the impact smouldering after the beam stops. Kept for the beams in phase 2: a payload shows as the carried element\'s flames wrapped round the beam\'s own core. Your verdict: OK, but its style is a little different from ours. (Its half-speed clip is off the page for space: tools/spell-fx-review/vid/m2-fire-beam-half.mp4 in the repo.)',
+        vid: ['m2-fire-beam.mp4'],
         img: ['m2-sheet-beam.jpg'],
       },
       {
@@ -268,8 +268,7 @@ window.ROUNDS = [
       {
         id: 'game',
         title: 'At the game\'s distance',
-        text: 'The ring and the burst at 30 u among the crowd, as you would see them playing.',
-        vid: ['f3-ring-30.mp4', 'f3-burst-30.mp4'],
+        text: 'The ring and the burst at 30 u among the crowd, as you would see them playing. (Its clips are off the page for space: tools/spell-fx-review/vid/f3-ring-30.mp4 and f3-burst-30.mp4 in the repo.)',
         ask: 'Do they read at play distance?',
       },
       {
@@ -2217,7 +2216,7 @@ window.ROUNDS = [
     lead: 'Your note on sigil-4: “Auras look better. Could use a bit more polish. Haste is bad”. Codex (gpt-6.3-astra) kept the auras’ rising folds and gave each element more of its own character, and replaced Haste’s feathers. Only the body effects changed. My read: the auras are a step on, each now its own thing at the close view, though small at the game camera and Earth faint on tan paving (Codex says so too). Haste now reads as speed and points the way you move, but its violet wash is heavy and flat behind the streaks; I’d expect you to want it lighter.',
     items: [
       { id: 'auras', title: 'The auras', text: 'Fire curls faster and sheds streaks of embers; Cold rises straighter with larger flakes; Water spills over in small crests with bright drops; Earth stays low with dust and tumbling grit; Life has larger healing crosses; Lightning branches in to the chest and flashes on its half-second pulse, its strike to the enemy the zap it already had. A mixed aura uses the lead element’s folds, with Lightning layered on when it’s in. Rows alternate: the game camera (view 26), then close (view 10). One row per aura, with clips: round sigil-9. (A clip is off the page for space: tools/spell-fx-review/vid/sigil-10-aura.mp4 in the repo.) (A clip is off the page for space: tools/spell-fx-review/vid/sigil-10-lightning.mp4 in the repo.)', img: ['sigil-10-auras.jpg'], ask: 'How do the auras look now?' },
-      { id: 'haste', title: 'Haste', text: 'The feathers are gone. Violet streaks pull back from the hem, shoulders and hat brim with lilac sparks racing down them; they stretch with speed and shrink to a small shimmer when you stand still, and point back from the way you move, which tells it apart from an aura’s rising folds. Top: the game camera; bottom: close. The clip walks and turns.', img: ['sigil-10-haste.jpg'], vid: [['sigil-10-haste.mp4', 'Haste walking and turning']], ask: 'How does Haste look now?' },
+      { id: 'haste', title: 'Haste', text: 'The feathers are gone. Violet streaks pull back from the hem, shoulders and hat brim with lilac sparks racing down them; they stretch with speed and shrink to a small shimmer when you stand still, and point back from the way you move, which tells it apart from an aura’s rising folds. Top: the game camera; bottom: close. The clip walks and turns. (A clip is off the page for space: tools/spell-fx-review/vid/sigil-10-haste.mp4 in the repo.)', img: ['sigil-10-haste.jpg'], ask: 'How does Haste look now?' },
     ],
     general: 'Anything else about Sigil on the body',
   },
@@ -2239,5 +2238,19 @@ window.ROUNDS = [
       { id: 'lightning', title: 'Lightning aura', text: 'Violet-blue folds with arcs branching in to the chest; every half second it flashes and strikes the wettest enemy close by (the bolt is the zap it already had). Goblins stand round it in this scene. Top: the game camera (view 26); bottom: close (view 10). The clip: 3 s close.', img: ['sigil-aura-lightning.jpg'], vid: [['sigil-aura-lightning.mp4', 'Lightning aura, 3 s']], ask: 'How is the Lightning aura?' },
     ],
     general: 'Anything else about the auras',
+  },
+  {
+    id: 'sigil-10',
+    group: 'Sigil',
+    topic: 'Devices',
+    tab: 'Haste tuned',
+    el: 'neutral',
+    date: '2026-12-14',
+    title: 'Haste, tuned down and curving',
+    lead: 'Your note on sigil-8’s Haste: “It needs to curve more smoothly when you turn. Tune down the visual, it’s too strong compared to the effect. Colors too strong”. Codex (gpt-6.3-astra) kept the streaks and cut them back, and made the trail follow your path. My read: it now bends round a turn and is much quieter, perhaps too quiet at the game camera, where it is easiest to see side-on and partly hidden walking toward the camera.',
+    items: [
+      { id: 'haste', title: 'Haste', text: 'Half as many streaks (12, from 24), the longest about 3.4 units, a narrower see-through wash and a softer lilac; small glints travel down them so the speed still reads. The trail now follows your recent path: older parts keep their direction through a turn, so it bends, and on a full reversal it folds in and stretches out the other way. Frames: a turn, game camera above, close below. Both clips walk, turn gradually, then reverse.', img: ['sigil-11-haste.jpg'], vid: [['sigil-11-haste.mp4', 'Haste at the game camera: walking, a turn and a reversal'], ['sigil-11-haste-close.mp4', 'The same, close']], ask: 'How does Haste look now?' },
+    ],
+    general: 'Anything else about Haste',
   },
 ];

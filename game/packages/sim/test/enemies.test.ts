@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  STRUCT,
+  STATUS, STRUCT, EL, N_EL,
   AI, ARCH, ARCHETYPES, BTN, KIND, WARD, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
-import { slabBlock } from '../src/hit';
+import { applyHit, slabBlock, type HitOpts } from '../src/hit';
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -65,6 +65,21 @@ describe('enemies', () => {
     expect(w.seats.wardHp[0]).toBeCloseTo(slab); // and it never wears more than that one slab
     slabBlock(w, 0, slab);
     expect(w.seats.ward[0]).toBe(WARD.none);
+  });
+
+  it('a steam hit wears a stone slab by its scald-cut damage, not its full damage', () => {
+    const worn = (scald: boolean) => {
+      const { w, d } = pit(ARCH.swarmer, 30);
+      d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+      const full = w.seats.wardHp[0];
+      const els = new Uint8Array(N_EL); els[EL.water - 1] = 1; els[EL.fire - 1] = 1;
+      const o: HitOpts = { scale: 1, heal: false, scald, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
+      expect(applyHit(w, 0, els, 0, o)).toBe(0); // within the allowance: the slab stops it whole
+      return full - w.seats.wardHp[0];
+    };
+    const plain = worn(false);
+    expect(plain).toBeGreaterThan(0);
+    expect(worn(true)).toBeCloseTo(plain * STATUS.steamDamage);
   });
 
   it('a goblin walks up and bites, after a visible wind-up', () => {

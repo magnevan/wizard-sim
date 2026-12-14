@@ -1,4 +1,4 @@
-"""usage: python tools/opening-paper-map/walk_check.py [--json out.json]
+"""usage: python tools/opening-paper-map/walk_check.py [--json out.json] [--paths out.json [--every 22]]
 
 Walks the paper map's seven walks (make.py WALKS) through the grey walk as built (the room
 game/content/generated/rooms/district.room.json) and says, for each, whether it can be walked and how long it
@@ -11,6 +11,9 @@ What it prints, walk by walk: the sheet's length, the walked length, the seconds
 is broken (no path), or a detour (more than DETOUR times its straight line and 15 u longer), with the leg's
 points so it can be found on the sheet. A drawn point that is not on walkable ground is moved to the nearest one
 within SNAP u, and the move is reported.
+
+With --paths, each walk's shortest path is written as sim-unit points about every `--every` u (default 22) along
+it, start and end included: {walk: {name, length, points: [[x, y], ...]}}. game/scripts/walk-film.mjs films them.
 
 The grid is 0.5 u; with 16 neighbours a path over open ground is at most about 3% longer than the straight line.
 """
@@ -96,6 +99,36 @@ def main():
                 if d <= SNAP and (best is None or d < best[1]): best = (int(idx[j, i]), d)
         return best
 
+    want_paths = '--paths' in sys.argv
+    every = float(sys.argv[sys.argv.index('--every') + 1]) if '--every' in sys.argv else 22.0
+    cell_of = np.argwhere(idx >= 0)            # a node's (j, i), in node order (idx counts free cells row by row)
+
+    def node_xy(n):
+        j, i = cell_of[n]
+        return (-hw + (i + 0.5) * CELL, -hh + (j + 0.5) * CELL)
+
+    def trace(na, nb):
+        """The shortest path's nodes from na to nb, as sim points."""
+        _, pred = dijkstra(g, indices=na, return_predecessors=True)
+        out, n = [], nb
+        while n >= 0 and n != na: out.append(node_xy(n)); n = pred[n]
+        out.append(node_xy(na))
+        return out[::-1]
+
+    def resample(line, step):
+        """Points every `step` u along a polyline, its start and end included."""
+        out, done, nxt = [line[0]], 0.0, step
+        for (x0, y0), (x1, y1) in zip(line, line[1:]):
+            seg = math.hypot(x1 - x0, y1 - y0)
+            while seg and nxt <= done + seg:
+                t = (nxt - done) / seg
+                out.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)); nxt += step
+            done += seg
+        if done - (nxt - step) > step * 0.3: out.append(line[-1])
+        else: out[-1] = line[-1]
+        return [[round(x, 2), round(y, 2)] for x, y in out]
+
+    paths = {}
     report, total_sheet, total_walk = [], 0.0, 0.0
     for wid, name, parts, _ in M.WALKS:
         pts = []
@@ -105,6 +138,7 @@ def main():
         sheet = sum(M.length(p) for p, _ in parts)
         walked, legs, broken = 0.0, [], False
         nodes = [node(p) for p in pts]
+        line = []
         for k in range(len(pts) - 1):
             a, b, na, nb = pts[k], pts[k + 1], nodes[k], nodes[k + 1]
             leg = {'from': list(a), 'to': list(b), 'straight': round(M.dist(a, b), 1)}
@@ -120,9 +154,13 @@ def main():
                     d = dijkstra(g, indices=na[0])[nb[0]]     # beyond the limit: a long way round, or none
                 leg['path'] = None if not np.isfinite(d) else round(float(d), 1)
                 if leg['path'] is None: broken = True
-                else: walked += leg['path']
+                else:
+                    walked += leg['path']
+                    if want_paths: line += trace(na[0], nb[0])[1 if line else 0:]
             legs.append(leg)
         total_sheet += sheet; total_walk += walked
+        if want_paths and not broken:
+            paths[wid] = {'name': name, 'length': round(walked), 'points': resample(line, every)}
         report.append({'walk': wid, 'name': name, 'sheet': round(sheet), 'walked': None if broken else round(walked), 'legs': legs})
 
     print(f'{"walk":5}{"sheet":>8}{"walked":>8}{"s":>6}   ')
@@ -145,6 +183,11 @@ def main():
     if '--json' in sys.argv:
         out = sys.argv[sys.argv.index('--json') + 1]
         json.dump(report, open(out, 'w', encoding='utf-8'), indent=1)
+    if want_paths:
+        out = sys.argv[sys.argv.index('--paths') + 1]
+        json.dump(paths, open(out, 'w', encoding='utf-8'), indent=1)
+        counts = ', '.join(f"{k} {len(v['points'])}" for k, v in paths.items())
+        print(f'paths (points per walk): {counts} -> {out}')
     return 0 if ok else 1
 
 

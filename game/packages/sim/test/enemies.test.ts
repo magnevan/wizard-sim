@@ -6,6 +6,7 @@ import {
   type PlayerInput, type World,
 } from '../src';
 import { applyHit, slabBlock, type HitOpts } from '../src/hit';
+import { weaponBlow } from '../src/blows';
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -80,6 +81,20 @@ describe('enemies', () => {
     const plain = worn(false);
     expect(plain).toBeGreaterThan(0);
     expect(worn(true)).toBeCloseTo(plain * STATUS.steamDamage);
+  });
+
+  it('a weapon blow wears one stone slab: its elements and its physical damage meet the same one', () => {
+    const { w, d, e } = pit(ARCH.swarmer, 30);
+    d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+    const slab = w.seats.wardMax[0] / STRUCT.slabs;
+    slabBlock(w, 0, slab * 0.9); // the first slab is nearly worn through
+    const counts = new Uint8Array(N_EL); counts[EL.fire - 1] = 2;
+    const p = { counts, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.fire, formN: 1 };
+    // the elements alone break what is left of the first slab, and the physical damage alone would wear the next
+    weaponBlow(w, e, 0, { half: 0.2, reach: 2, dmg: slab * 0.5, knock: 0, scale: 1, look: EL.fire, p, move: 'strike', ox: -1, oy: 0 });
+    expect(w.seats.ward[0]).toBe(WARD.stone);
+    expect(w.seats.wardHp[0]).toBeCloseTo(slab * (STRUCT.slabs - 1)); // only the first slab is gone
+    expect(w.bodies.hp[0]).toBeLessThan(100); // and what got past it landed
   });
 
   it('a goblin walks up and bites, after a visible wind-up', () => {

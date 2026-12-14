@@ -36,6 +36,11 @@ export interface HitOpts {
   frontal?: boolean;
   /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
   down?: boolean;
+  /**
+   * A weapon blow's physical damage (blows.ts). Stone armour's slab meets it together with the elements' damage, so one
+   * blow wears one slab, and then sets `met`: the physical damage is in what this hit deals. Ignored by every other hit.
+   */
+  blow?: { dmg: number; met: boolean };
 }
 
 const c = (els: Uint8Array, at: number, id: number) => els[at * N_EL + id - 1];
@@ -156,9 +161,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const glass = stackOf(w, srcSeat, PU.glass);
   if (glass) dmg *= 1 + PERKS.glassDmg * glass;
   if (o.scald) dmg *= STATUS.steamDamage; // steam stays below Fire: its niche is cover, not damage
-  // Stone armour: a slab meets the blow; stopped whole, nothing of it lands (no status, no push)
+  // Stone armour: a slab meets the blow, a weapon's physical damage with it; stopped whole, nothing of it lands (no status, no push)
   if (ward === WARD.stone) {
-    const pass = slabBlock(w, tSeat, dmg);
+    if (o.blow) o.blow.met = true;
+    const pass = slabBlock(w, tSeat, dmg + (o.blow?.dmg ?? 0));
     if (pass <= 0) {
       if (w.clock[0] % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       return 0;

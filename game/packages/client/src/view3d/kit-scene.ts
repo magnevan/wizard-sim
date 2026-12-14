@@ -10,8 +10,8 @@
  * same for the room). The pieces' sizes come from tools/kit/kit.json the same way.
  *
  * Weight (step 6): a room loads only the art its scene uses and the rooms before it haven't (kit-assets.ts), and once
- * built its static pieces are drawn in batches (kit-batch.ts); the pieces themselves stay, hidden, for raycasts and
- * fading.
+ * built its static pieces are drawn in batches (kit-batch.ts); the pieces themselves stay for raycasts and fading,
+ * hidden, and those the batches draw wholly off the scene, on a shelf.
  */
 import * as THREE from 'three';
 import kitJson from '../../../../../tools/kit/kit.json';
@@ -63,6 +63,12 @@ export class KitScene {
   readonly canopies: THREE.Object3D[] = [];
   /** The batches drawing the static pieces (null with ?kitbatch=0). */
   batch: KitBatch | null = null;
+  /**
+   * The pieces the batches draw wholly, kept out of the scene (three would walk all of them every frame, for nothing);
+   * raycasts reach them here, and an occluder's cut puts one back under the kit while fade.ts shows it on its own.
+   * why: code/2026-12-14-kit-shelf
+   */
+  private shelf = new THREE.Group();
   /** ms the load took, the page's time (performance.now) when it was done, and the bytes fetched by then (resource timings). */
   loadMs = 0;
   loadedAt = 0;
@@ -114,7 +120,9 @@ export class KitScene {
       const b = (this.batch = batchKit(kit));
       this.timings.batch = performance.now() - t2;
       this.root.add(b.group);
-      for (const o of this.occluders) o.cut = (on) => b.cut(o.obj, on);
+      const shelved = new Set(b.whole);
+      for (const p of b.whole) this.shelf.add(p);
+      for (const o of this.occluders) o.cut = (on) => { if (shelved.has(o.obj)) (on ? kit : this.shelf).add(o.obj); b.cut(o.obj, on); };
     }
     this.loadedAt = performance.now();
     this.loadMs = this.loadedAt - t0;
@@ -129,6 +137,7 @@ export class KitScene {
     this.batch?.dispose();
     this.batch = null;
     for (const o of [...this.root.children]) { this.root.remove(o); disposeKit(o); }
+    disposeKit(this.shelf); this.shelf.clear();
     this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.floorGrid = null;
   }
 

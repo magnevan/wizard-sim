@@ -5,9 +5,10 @@
  *  - a model repeated with one stock material (piers, balustrades, lanterns, urns) becomes one BatchedMesh holding
  *    every copy: one call a pass, and each copy still culled on its own, in the shadow pass too;
  *  - everything else is merged into one mesh per material and cell, baked into world space.
- * The pieces stay where they were, hidden: what raycasts them (the ground's height, the cursor, fade.ts's tests) finds
- * them as before. A piece fade.ts is cutting is shown again on its own and taken out of its batches (cut()), so the
- * hole goes through that piece and not through everything that shares its material.
+ * The pieces stay, hidden: what raycasts them (the ground's height, the cursor, fade.ts's tests) finds them as before.
+ * Those drawn wholly by the batches (`whole`) can leave the scene altogether (kit-scene.ts shelves them). A piece
+ * fade.ts is cutting is shown again on its own and taken out of its batches (cut()), so the hole goes through that
+ * piece and not through everything that shares its material.
  *
  * Left as they were: anything transparent, moving (a model's spinning parts), already instanced, with a depth material
  * of its own, a draw order or a per-object hook. Shaders that read the model matrix (the triplanar stone, the decal, the
@@ -28,6 +29,11 @@ export interface KitBatch {
   group: THREE.Group;
   /** Show a piece on its own (on) and take it out of its batches, or put it back. */
   cut(piece: THREE.Object3D, on: boolean): void;
+  /**
+   * The pieces drawn wholly by the batches: every mesh under them is a batch's source and nothing else is there (no
+   * light, no part left to draw itself), so nothing of them needs to be in the scene while they aren't cut.
+   */
+  whole: THREE.Object3D[];
   /** Free the batches' GPU data (their geometry, and the BatchedMeshes' matrix textures). */
   dispose(): void;
   stats: { sources: number; merged: number; instanced: number; left: number };
@@ -119,8 +125,14 @@ export function batchKit(kit: THREE.Group): KitBatch {
     piece.traverse((o) => { if ((o as THREE.Mesh).isMesh && srcSet.has(o as THREE.Mesh)) o.visible = on; });
   };
   const srcSet = new Set(srcs.map((s) => s.mesh));
+  const whole: THREE.Object3D[] = [];
+  for (const piece of new Set(srcs.map((s) => s.piece))) {
+    let all = true;
+    piece.traverse((o) => { if ((o as THREE.Mesh).isMesh ? !srcSet.has(o as THREE.Mesh) : o.type !== 'Group' && o.type !== 'Object3D') all = false; });
+    if (all) whole.push(piece);
+  }
   const dispose = () => { for (const o of group.children) { if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else (o as THREE.Mesh).geometry.dispose(); } };
-  return { group, cut, dispose, stats };
+  return { group, cut, whole, dispose, stats };
 }
 
 const cx = new THREE.Vector3(), cy = new THREE.Vector3(), cz = new THREE.Vector3();

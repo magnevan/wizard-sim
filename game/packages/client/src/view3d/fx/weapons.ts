@@ -1,71 +1,37 @@
 import { Color, SkinnedMesh, Vector3 } from 'three';
 import { simX, simY } from '../scene-map';
-import { ARMS, EL, MAX_SEATS, N_EL, PF, SHAPES, TAP, elementName, heavyCharge, type World } from '@wizard-sim/sim';
+import {
+  ARMS,
+  CELL,
+  SURF,
+  SURFACE,
+  EL,
+  HIT_KIND,
+  MAX_BODIES,
+  MAX_SEATS,
+  N_EL,
+  PF,
+  SHAPES,
+  TAP,
+  elementName,
+  heavyCharge,
+  type World,
+} from '@wizard-sim/sim';
 import { extrasOf } from '../../art/accent';
 import { blowEls } from '../../art/infuse';
-import type { Batch, RGB } from './standins-batch';
-import type { Pal, StandinFrame } from './standins';
+import { WeaponSurface, type Point } from './weapon-surface';
+import type { SpellFrame } from '../spells3d';
+import type { SpellLights } from './lights';
+import { inFlight } from './from-sim';
 import { TickList } from './tick-list';
-
-type Point = [number, number, number];
-type Palette = (el: number) => Pal;
-const tau = 2 * Math.PI,
-  white: RGB = [1, 1, 1];
+type Frame = Pick<SpellFrame, 'bodyAt' | 'wardMesh' | 'castAt'> & { t: number; alpha: number; lights?: SpellLights };
+type Ground = (x: number, y: number) => number;
+const tau = 2 * Math.PI;
 const noise = (n: number) => {
   const v = Math.sin(71.47 * n) * 9712;
   return v - Math.floor(v);
 };
-const path = (n: number, fn: (u: number) => Point) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
-const material = (el: number, counts: Uint8Array, i: number) =>
-  el === EL.sigil ? el : blowEls(el, extrasOf(counts, i, el))[0] || el;
-
-// A dark back on the bright paving, a coloured penumbra and a tapering hot edge.
-function stroke(b: Batch, pts: Point[], p: Pal, width: number, a: number, end = 1) {
-  b.ribbon(b.tintBuf, pts, width * 1.8, p.deep, a, p.mid, a, width * end * 1.8);
-  b.ribbon(b.glowBuf, pts, width * 2.8, p.mid, a * 0.45, p.mid, a * 0.2, width * end * 2);
-  b.ribbon(b.glowBuf, pts, width * 0.65, p.light, a, white, a, width * end * 0.5);
-}
-
-function spark(b: Batch, c: Point, p: Pal, r: number, a: number) {
-  b.blob(b.tintBuf, ...c, r * 1.4, p.deep, 0.75 * a);
-  b.blob(b.glowBuf, ...c, r * 2, p.mid, a);
-  b.blob(b.glowBuf, ...c, r * 0.72, white, a);
-}
-
-// A cut crystal with an off-centre ridge, rotating around its flight axis.
-function spike(b: Batch, [x, h, y]: Point, dx: number, dy: number, r: number, len: number, roll: number, p: Pal) {
-  const tip: Point = [x + dx * len * 0.32, h, y + dy * len * 0.32];
-  const tail: Point = [x - dx * len * 0.68, h, y - dy * len * 0.68];
-  const rim = path(5, (u) => {
-    const a = u * tau + roll,
-      s = Math.cos(a) * r;
-    return [x - dy * s - dx * len * 0.25, h + r * Math.sin(a), y + dx * s - dy * len * 0.25];
-  });
-  for (let j = 0; j < 5; j++) {
-    const c = [p.light, p.deep, p.mid, white, p.deep][j];
-    b.tri(b.solidBuf, rim[j], rim[j + 1], tip, c, 1, c, 1, p.light);
-    b.tri(b.solidBuf, rim[j + 1], rim[j], tail, c, 1, p.deep, 1, p.mid);
-  }
-}
-
-function shower(b: Batch, [x, h, y]: Point, el: number, p: Pal, k: number, size: number, seed: number) {
-  const fade = 1 - k,
-    stone = el === EL.earth,
-    frost = el === EL.cold || el === EL.ice;
-  for (let j = 0; j < 14; j++) {
-    const a = j * 2.4 + seed,
-      dx = Math.cos(a),
-      dy = Math.sin(a);
-    const d = size * (0.25 + noise(j + seed)) * (1 - fade * fade);
-    const z = h + k * (noise(j + 17) * 2.8 - 0.35) - k * k * (stone ? 3 : el === EL.fire || el === EL.life ? 0.2 : 1.7);
-    const c: Point = [x + dx * d, Math.max(0.07, z), y + dy * d],
-      r = (0.06 + noise(j + 3) * 0.09) * fade;
-    if (stone) b.ball(...c, r * 1.45, j % 2 ? p.mid : p.light, true, undefined, 1, a + k * 6);
-    else if (frost) spike(b, c, dx, dy, r * 0.65, r * 3.8, a + k * 4, p);
-    else if (el === EL.water) b.ball(...c, r * 0.8, j % 3 ? p.mid : p.light);
-    else stroke(b, [c, [c[0] - dx * r * 2, c[1] - r, c[2] - dy * r * 2]], p, r * 0.7, fade, 0);
-  }
-}
+const material = (el: number, counts: Uint8Array, i: number) => blowEls(el, extrasOf(counts, i, el))[0] || el;
 
 interface Trace {
   tick: number;
@@ -81,16 +47,39 @@ interface Trace {
 
 /** Only moves and contacts need history. All holds, conjures and flying geometry follow the world directly. */
 export class WeaponFx {
+  readonly frostCells = new Set<number>();
+  private pins = new TickList<{ tick: number; x: number; y: number }>(
+    (r) => r,
+    () => SURFACE.ice,
+  );
   readonly traces = new TickList<Trace>(
     (r) => r,
     (r) => r.life + 0.1,
   );
-  constructor(private pal: Palette) {}
+  private readonly surface = new WeaponSurface();
+  readonly group = this.surface.group;
+  constructor(private ground: Ground) {}
+  dispose() {
+    this.surface.dispose();
+  }
+  rewind(tick: number) {
+    this.pins.rewind(tick);
+    this.traces.rewind(tick);
+  }
+  reset() {
+    this.pins.reset();
+    this.frostCells.clear();
+    this.traces.reset();
+  }
 
   afterStep(w: World) {
     const tick = w.clock[0],
       s = w.seats,
       m = w.missiles;
+    if (this.pins.length) {
+      this.pins.rewind(tick - 1);
+      this.pins.prune(tick);
+    }
     if (this.traces.length) {
       this.traces.rewind(tick - 1);
       this.traces.prune(tick);
@@ -98,16 +87,37 @@ export class WeaponFx {
     for (const e of w.events) {
       const move = e.text ?? '';
       if (e.kind === 'move' && /^(strike|sweep|dash|lash)$/.test(move)) {
-        const el = e.look || (s.wand[e.who] ? EL.sigil : 0);
+        const el = e.look;
         if (!el) continue;
         const dx = (e.x2 ?? e.x) - e.x,
           dy = (e.y2 ?? e.y) - e.y;
         const tint = material(el, s.weaponEls, e.who);
         const life = move === 'sweep' ? 0.53 : el === EL.earth ? 0.55 : el === EL.life ? 0.27 : 0.35;
-        this.traces.push({ tick, move, el, tint, x: e.x, y: e.y, face: Math.atan2(dy, dx), reach: Math.hypot(dx, dy), life });
+        this.traces.push({
+          tick,
+          move,
+          el,
+          tint,
+          x: e.x,
+          y: e.y,
+          face: Math.atan2(dy, dx),
+          reach: Math.hypot(dx, dy),
+          life,
+        });
         for (const hit of w.events) {
           if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && hit.look === e.look)
             this.contact(tick, hit.x, hit.y, el, tint);
+        }
+      }
+      if (e.kind === 'hit' && w.bodies.lastKind[e.who] === HIT_KIND.wave && w.bodies.lastHit[e.who] === tick) {
+        const waves = w.waves;
+        for (let j = 0; j < waves.alive.length; j++) {
+          if (waves.owner[j] !== e.src || !waves.hit[j * MAX_BODIES + e.who]) continue;
+          if (!waves.alive[j] && waves.travelled[j] < waves.range[j]) continue;
+          if (Math.hypot(waves.x[j] - e.x, waves.y[j] - e.y) > waves.half[j] + w.bodies.r[e.who] + 0.6) continue;
+          const el = frontElement(w, j);
+          this.contact(tick, e.x, e.y, el, material(el, waves.els, j));
+          break;
         }
       }
       if (e.kind === 'fizzle' || e.kind === 'hit') {
@@ -124,6 +134,7 @@ export class WeaponFx {
             continue;
           const el = shotKind(w, j);
           if (!el) continue;
+          if (el === EL.cold && m.lastHit[j] >= 0 && e.kind === 'fizzle') this.pins.push({ tick, x: e.x, y: e.y });
           this.contact(tick, e.x, e.y, el, material(el, m.els, j), el === EL.ice && m.type[j] === 0);
           break;
         }
@@ -132,408 +143,532 @@ export class WeaponFx {
   }
 
   private contact(tick: number, x: number, y: number, el: number, tint: number, split = false) {
-    this.traces.push({ tick, x, y, el, tint, move: split ? 'split' : 'hit', face: 0, reach: 0, life: split ? 0.5 : 0.32 });
+    this.traces.push({
+      tick,
+      x,
+      y,
+      el,
+      tint,
+      move: split ? 'split' : 'hit',
+      face: 0,
+      reach: 0,
+      life: split ? 0.5 : 0.32,
+    });
   }
 
-  draw(b: Batch, w: World, f: StandinFrame, at: (i: number) => [number, number]) {
-    for (const r of this.traces.items) {
-      const k = (f.t - r.tick / 60) / r.life;
-      if (k < 0 || k >= 1) continue;
-      const p = this.pal(r.tint);
-      if (r.move === 'hit' || r.move === 'split') {
-        const c: Point = [r.x, b.ground(r.x, r.y) + 1, r.y];
-        shower(b, c, r.el, p, k, r.move === 'split' ? 2.1 : 1, r.tick);
-        spark(b, c, p, 0.76 * (1 - k), 1 - k);
-        f.lights?.add(...c, new Color(...p.mid), 5 * (1 - k), 3);
-      } else swing(b, r, p, k);
+  draw(w: World, f: Frame) {
+    const ground = this.ground;
+    const b = this.surface,
+      t = f.t,
+      s = w.seats;
+    const at = (i: number): [number, number] => f.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]];
+    b.begin(t);
+    this.frostCells.clear();
+    for (const pin of this.pins.items) {
+      const r = ARMS.frostRadius,
+        dims = w.dims;
+      // Match floorDisc's lattice. Fire can melt individual cells before the pin's frost expires.
+      for (let dx = -r; dx <= r; dx += CELL)
+        for (let dy = -r; dy <= r; dy += CELL) {
+          if (dx * dx + dy * dy > r * r) continue;
+          const i = Math.floor((pin.x + dx + dims.w / 2) / CELL),
+            j = Math.floor((pin.y + dy + dims.h / 2) / CELL);
+          const cell = j * dims.gw + i;
+          if (i < 0 || i >= dims.gw || w.surf.kind[cell] !== SURF.ice || this.frostCells.has(cell)) continue;
+          this.frostCells.add(cell);
+          const fade = Math.min(1, w.surf.life[cell] / 60);
+          b.patch(EL.cold, 4, 4, (u, v) => {
+            const x = (i + u) * CELL - dims.w / 2,
+              y = (j + v) * CELL - dims.h / 2;
+            const grain = noise(Math.round(8 * x) + Math.round(8 * y) * 137);
+            return [[x, ground(x, y) + 0.036 + 0.045 * grain, y], grain * 0.72, fade * (0.28 + 0.55 * grain)];
+          });
+        }
     }
-    const s = w.seats;
+    for (const r of this.traces.items) {
+      const k = (t - r.tick / 60) / r.life;
+      if (k < 0 || k >= 1) continue;
+      const g = ground(r.x, r.y);
+      if (r.move === 'hit' || r.move === 'split') {
+        const c: Point = [r.x, g + 1, r.y];
+        burst(b, r.tint, c, k, r.move === 'split' ? 2.2 : 1, r.tick);
+        light(f, r.tint, c, 6 * (1 - k));
+      } else swing(b, r, g, k, t);
+    }
     for (let i = 0; i < MAX_SEATS; i++) {
-      const el = s.weapon[i] || (s.wand[i] ? EL.sigil : 0);
+      const el = s.weapon[i];
       if (!s.active[i] || !el || w.bodies.downed[i]) continue;
       const [x, y] = at(i),
-        g = b.ground(x, y),
-        t = f.t;
-      const age = t - s.wandBorn[i] / 60;
-      if (el !== EL.life && el !== EL.sigil && age >= 0.55 && s.handT[i] <= TAP && !s.specT[i]) continue;
-      const p = this.pal(material(el, s.weaponEls, i)),
+        g = ground(x, y),
+        age = t - s.wandBorn[i] / 60;
+      if (el !== EL.life && age >= 0.55 && s.handT[i] <= TAP && !s.specT[i]) continue;
+      const p = material(el, s.weaponEls, i),
         hand: Point = f.castAt?.(i) ?? [x, g + 1.3, y];
-      if (el === EL.life || el === EL.sigil) {
-        // These two equips have no rigid carrier. Use the same skinned surface as the ward.
-        const mesh = f.wardMesh?.(i);
-        const palm = (name: string): Point => {
-          const bone = mesh instanceof SkinnedMesh ? mesh.skeleton.getBoneByName(name) : null;
-          if (!bone) return hand;
-          const pos = bone.getWorldPosition(new Vector3());
-          return [simX(pos.x), pos.y, simY(pos.z)];
-        };
-        if (el === EL.life) {
-          for (const name of ['LeftHand', 'RightHand']) {
-            const c = palm(name);
-            spark(b, c, p, 0.36 + 0.04 * Math.sin(5 * t), 0.9);
-            b.ball(...c, 0.14, this.pal(EL.life).light);
-          }
-        } else {
-          const c = palm('RightHand'),
-            a = Math.atan2(s.aimY[i], s.aimX[i]);
-          const tip: Point = [c[0] + 0.58 * Math.cos(a), c[1] + 0.64, c[2] + 0.58 * Math.sin(a)];
-          stroke(b, [c, tip], p, 0.105, 1, 0.55);
-          stroke(
-            b,
-            path(4, (u) => [tip[0] + 0.24 * Math.cos(tau * u + t), tip[1] + 0.27 * Math.sin(tau * u + t), tip[2]]),
-            p,
-            0.075,
-            1,
-          );
-          spark(b, tip, p, 0.21, 0.95);
-        }
-      }
-      if (age >= 0 && age < 0.55) {
-        const k = age / 0.55,
-          seal = this.pal(EL.sigil);
-        for (let j = 0; j < 3; j++) {
-          const pts = path(18, (u) => {
-            const a = (j * tau) / 3 + u * 2.6 + k * 4,
-              d = (1.5 - u * 0.8) * (1 - k);
-            return [hand[0] + Math.cos(a) * d, hand[1] + (u - 0.5) * 2.4 * (1 - k), hand[2] + Math.sin(a) * d];
-          });
-          stroke(b, pts, j === 0 ? p : seal, 0.15, 1 - k * k, 0.15);
-        }
-        spark(b, hand, p, 0.75 * Math.sin(k * Math.PI), 1 - k * k);
-        b.circle(b.glowBuf, x, y, 1.25 * (1 - k), 0.09, seal.light, 1 - k);
-        f.lights?.add(...hand, new Color(...p.mid), 6 * (1 - k), 4);
-      }
-      if (s.handT[i] > TAP && el !== EL.life) {
-        const q = heavyCharge(s.handT[i]);
-        spark(b, hand, p, 0.32 + q * 0.4, 0.9);
-        for (let j = 0; j < 3; j++)
-          stroke(
-            b,
-            path(10, (u) => {
-              const a = t * 6 + (j * tau) / 3 + u * 1.9,
-                d = 0.85 - 0.48 * q;
-              return [hand[0] + Math.cos(a) * d, hand[1] + Math.sin(a) * d, hand[2] + 0.2 * Math.cos(a * 2)];
-            }),
-            p,
-            0.07 + 0.06 * q,
-            0.95,
-            0.1,
-          );
-      }
-      const l = s.linkTo[i];
-      if (l >= 0 && w.bodies.kind[l]) {
-        const [lx, ly] = at(l),
-          h = b.ground(lx, ly) + 1.2,
-          green = this.pal(EL.life);
-        const point = (u: number, j: number): Point => {
-          const a = u * 9 - t * 7 + j * Math.PI,
-            d = Math.sin(u * Math.PI);
-          return [
-            hand[0] + (lx - hand[0]) * u,
-            hand[1] + (h - hand[1]) * u + d * (0.34 + 0.15 * Math.cos(a)),
-            hand[2] + (ly - hand[2]) * u + d * 0.19 * Math.sin(a),
+      const charge = s.handT[i] > TAP && el !== EL.life;
+      if ((age >= 0 && age < 0.55) || charge) {
+        const q = charge ? heavyCharge(s.handT[i]) : age / 0.55;
+        const size = charge ? 0.42 + q * 0.24 : Math.sin(q * Math.PI) * 0.7;
+        for (let j = 0; j < 30; j++) {
+          const u = charge ? (noise(j) + t * 1.6) % 1 : q;
+          const a = j * 2.4 + u * 4,
+            d = (charge ? 1 : 1.65) * (1 - u) * (0.5 + noise(j + 7));
+          const c: Point = [
+            hand[0] + d * Math.cos(a),
+            hand[1] + (noise(j + 5) - 0.5) * 2.6 * d,
+            hand[2] + d * Math.sin(a),
           ];
-        };
-        for (let j = 0; j < 2; j++)
-          stroke(
-            b,
-            path(24, (u) => point(u, j)),
-            green,
-            0.11,
-            0.95,
-            0.65,
-          );
-        for (let j = 0; j < 4; j++) spark(b, point((t * 0.95 + j / 4) % 1, j), green, 0.2, 0.95);
+          gem(b, p, c, 0.055 + 0.09 * noise(j + 4), 0.36, a + 1.57, Math.sin(u * Math.PI));
+        }
+        gem(b, p, hand, size * 0.57, size * 1.3, t * 7, 0.88);
+        light(f, p, hand, size * 9);
       }
-      if (s.specT[i] > 0) channel(b, x, g, y, s.specT[i] / 60, el, this.pal(el));
+      if (el === EL.life) {
+        const mesh = f.wardMesh?.(i);
+        for (const name of ['LeftHand', 'RightHand']) {
+          const pos =
+            mesh instanceof SkinnedMesh ? mesh.skeleton.getBoneByName(name)?.getWorldPosition(new Vector3()) : null;
+          const c: Point = pos ? [simX(pos.x), pos.y, simY(pos.z)] : hand;
+          gem(b, p, c, 0.24, 0.44, t, 0.65);
+          gem(b, EL.life, c, 0.15, 0.3, t, 1);
+        }
+        const l = s.linkTo[i];
+        if (l >= 0 && w.bodies.kind[l]) {
+          const [lx, ly] = at(l);
+          link(b, hand, [lx, ground(lx, ly) + 1.2, ly], t);
+        }
+      }
+      if (s.specT[i]) channel(b, [x, g, y], s.specT[i] / 60, el);
     }
+    for (let j = 0; j < w.waves.alive.length; j++) if (w.waves.alive[j]) wave(b, w, j, t, ground);
+    for (let j = 0; j < w.missiles.alive.length; j++) if (inFlight(w, j)) shot(b, w, j, f, ground);
+    b.finish();
+  }
+}
+// Weapon shots override the spell missile speed. Payload and type exclude ordinary enemy bolts.
+export function shotKind(w: World, j: number) {
+  const m = w.missiles;
+  if (m.flags[j] & PF.pin) return EL.cold;
+  const speed = Math.hypot(m.vx[j], m.vy[j]);
+  if (m.els[j * N_EL + EL.ice - 1] && Math.abs(speed - ARMS.arrowSpeed) < 0.05) return EL.ice;
+  if (
+    m.type[j] === 0 &&
+    m.els[j * N_EL + EL.arcane - 1] &&
+    Math.abs(speed - ARMS.boltSpeed) < 0.05 &&
+    m.owner[j] < MAX_SEATS
+  )
+    return EL.arcane;
+  return 0;
+}
+
+const lights: Record<number, Color> = {
+  [EL.fire]: new Color(0xff8233),
+  [EL.life]: new Color(0xc8f0a0),
+  [EL.arcane]: new Color(0xff50f0),
+  [EL.lightning]: new Color(0xc7a8ff),
+  [EL.cold]: new Color(0x8fd4ff),
+  [EL.ice]: new Color(0xbff4ff),
+};
+function light(f: Frame, p: number, c: Point, k: number) {
+  if (lights[p]) f.lights?.add(...c, lights[p], k, 3);
+}
+
+function gem(b: WeaponSurface, p: number, [x, h, y]: Point, r: number, len: number, a: number, alpha: number) {
+  const sharp = p === EL.ice || p === EL.cold,
+    stone = p === EL.earth;
+  const dx = Math.cos(a),
+    dy = Math.sin(a);
+  b.patch(p, sharp ? 2 : 4, stone ? 5 : 7, (u, v) => {
+    const angle = tau * v + a,
+      rad = r * Math.sin(Math.PI * u) * (stone ? 0.72 + 0.32 * Math.sin(3 * angle + u * 4) : 1);
+    const d = (sharp ? u * u - 0.36 : u - 0.5) * len,
+      side = Math.cos(angle) * rad;
+    return [
+      [x + d * dx - side * dy, h + rad * Math.sin(angle), y + d * dy + side * dx],
+      0.28 + 0.72 * Math.sin(Math.PI * u),
+      alpha,
+    ];
+  });
+}
+function burst(b: WeaponSurface, p: number, [x, h, y]: Point, k: number, size: number, seed: number) {
+  for (let j = 0; j < 26; j++) {
+    const a = j * 2.4 + seed,
+      d = size * (0.25 + noise(j + seed)) * k * (2 - k),
+      r = (0.055 + 0.12 * noise(j + 2)) * (1 - k);
+    const z = h + k * noise(j + 18) * 2.8 - k * k * (p === EL.fire || p === EL.life ? 0.3 : 2.3);
+    gem(
+      b,
+      p,
+      [x + d * Math.cos(a), Math.max(0.08, z), y + d * Math.sin(a)],
+      r,
+      r * (p === EL.ice ? 5 : 2.4),
+      a,
+      1 - k * k,
+    );
   }
 }
 
-function channel(b: Batch, x: number, g: number, y: number, t: number, el: number, p: Pal) {
-  const mend = el === EL.life,
-    radius = mend ? ARMS.auraRange : 1.55,
-    fade = Math.min(1, t * 5);
-  if (mend) {
-    b.ring(b.tintBuf, x, y, radius * 0.7, radius, p.mid, 0, p.deep, 0.42 * fade);
-    b.circle(b.glowBuf, x, y, radius, 0.085, p.light, 0.85 * fade);
-    const f = t % 1;
-    b.circle(b.glowBuf, x, y, radius * f, 0.16, p.light, (1 - f) * fade);
-  }
-  for (let j = 0; j < (mend ? 18 : 9); j++) {
-    const u = (noise(j) + t * 0.78) % 1,
-      a = j * 2.4 + t * (mend ? 0.45 : 1.9);
-    const d = radius * (mend ? 0.92 + 0.08 * u : 1 - u),
-      h = g + (mend ? u : 1.6 * u);
-    const c: Point = [x + d * Math.cos(a), h, y + d * Math.sin(a)],
-      k = Math.sin(Math.PI * u) * fade;
-    if (mend) {
-      for (const dx of [0, 0.14])
-        stroke(
-          b,
-          [
-            [c[0] - dx, h - 0.14 + dx, c[2]],
-            [c[0] + dx, h + 0.14 - dx, c[2]],
-          ],
-          p,
-          0.065,
-          k,
-        );
-    } else {
-      stroke(
-        b,
-        path(10, (v) => {
-          const r = d + v * 0.68;
-          return [x + r * Math.cos(a - v * 0.65), h * (1 - v * 0.35) + g * v * 0.35, y + r * Math.sin(a - v * 0.65)];
-        }),
-        p,
-        0.13,
-        k,
-        0,
-      );
-      spark(b, c, p, 0.24, k);
-    }
+// Roll the cross section over the crest. The leading face folds back on itself above the trough.
+function breaker(
+  b: WeaponSurface,
+  p: number,
+  at: (u: number, back: number, h: number) => Point,
+  t: number,
+  fade: number,
+  loop: boolean,
+) {
+  const n = loop ? 96 : 32;
+  const height = (u: number) =>
+    (loop ? 0.88 : 1.4 * Math.sin(Math.PI * u)) *
+    (0.89 + 0.14 * Math.sin(tau * 5 * u + t * 8) + 0.1 * Math.sin(tau * 13 * u - t * 10));
+  b.patch(p, n, 12, (u, v) => {
+    const lip = Math.sin(Math.PI * v),
+      h = height(u) * Math.sqrt(fade);
+    const back = (1 - v) * 1.48 - 0.51 * lip * lip;
+    return [at(u, back, 0.08 + h * lip), lip * lip, fade * Math.min(1, lip * 2.6)];
+  });
+  for (let j = 0; j < n * 2; j++) {
+    const u = noise(j + 3),
+      k = (noise(j) + t * 2.3) % 1,
+      r = (0.03 + 0.092 * noise(j + 7)) * (1 - k) * fade;
+    gem(
+      b,
+      p,
+      at(u, 0.19 + k * 0.63, height(u) * Math.sqrt(fade) + k * (2.3 * noise(j + 4) - 2 * k)),
+      r,
+      2 * r,
+      j,
+      fade,
+    );
   }
 }
-
-function swing(b: Batch, r: Trace, p: Pal, k: number) {
-  const { x, y, face, reach, el, move } = r,
-    g = b.ground(x, y),
-    fade = 1 - k;
+function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number) {
+  const { x, y, face, reach, el, move, tint: p } = r,
+    fade = 1 - k,
+    sweep = move === 'sweep';
   const point = (d: number, s: number, h: number): Point => [
     x + Math.cos(face) * d - Math.sin(face) * s,
     g + h,
     y + Math.sin(face) * d + Math.cos(face) * s,
   ];
-  const sweep = move === 'sweep',
-    stone = el === EL.earth;
-  if (!sweep && (el === EL.water || el === EL.cold || el === EL.life || move === 'lash')) {
-    const dash = move === 'dash',
-      fork = el === EL.water;
-    for (let j = -1; j <= 1; j++) {
-      const pts = path(15, (u) => {
-        const d = reach * (1 - u * fade),
-          s = j * (fork ? 0.33 : dash ? 0.42 : 0.22);
-        return point(d, s + Math.sin(u * 6) * s * u, 1.2 + Math.sin(u * Math.PI) * (el === EL.life ? 0.5 : 0.12) + j * 0.09);
-      });
-      stroke(b, pts, p, j === 0 ? 0.23 : 0.11, fade, 0);
+  const half = sweep
+    ? Math.PI
+    : tau * ((ARMS.blowHalf as Record<string, number>)[elementName(el)] ?? SHAPES.swingHalfAngle);
+  const arc = (u: number, back: number, h: number): Point => {
+    const a = face + (2 * u - 1) * half + (sweep ? k * 2 : 0);
+    return [x + (reach - back) * Math.cos(a), g + h, y + (reach - back) * Math.sin(a)];
+  };
+  if (el === EL.water) {
+    if (sweep) breaker(b, p, arc, t, fade, true);
+    else {
+      for (let j = -1; j <= 1; j++)
+        b.patch(p, 20, 8, (u, v) => {
+          const a = v * tau,
+            radius = (0.17 + 0.07 * Math.sin(u * 14 - t * 18)) * Math.sin(Math.PI * u);
+          return [
+            point(
+              reach * (1 - fade * (1 - u)),
+              j * (0.12 + 0.28 * u) + radius * Math.cos(a),
+              1.2 + radius * Math.sin(a) + 0.2 * Math.sin(u * 4),
+            ),
+            u,
+            fade,
+          ];
+        });
+      burst(b, p, point(reach, 0, 1.2), k, 0.85, r.tick);
     }
-    if (dash || fork) shower(b, point(reach, 0, 1.15), el, p, k, 0.72, r.tick);
     return;
   }
-  const half = sweep ? Math.PI : tau * ((ARMS.blowHalf as Record<string, number>)[elementName(el)] ?? SHAPES.swingHalfAngle);
-  const n = sweep ? 54 : 24;
-  const edge = (u: number, inner: number): Point => {
-    const a = face + (u * 2 - 1) * half + (sweep ? k * 4 : 0);
-    const d = reach * (1 - inner * 0.42 * Math.sin(Math.PI * u) * fade);
-    const z = stone ? 0.18 : 1.05 + 0.35 * Math.sin(a - face + k * 2);
-    return [
-      x + d * Math.cos(a),
-      g + z + inner * 0.16 + (el === EL.lightning ? 0.23 * (noise(Math.round(u * n) + Math.floor(k * 6)) - 0.5) : 0),
-      y + d * Math.sin(a),
-    ];
-  };
-  if (!stone) {
-    for (let i = 0; i < n; i++) {
-      const u = i / n,
-        v = (i + 1) / n;
-      b.tri(b.tintBuf, edge(u, 0), edge(v, 0), edge(v, 1), p.mid, 0.92 * fade, p.deep, 0.88 * fade, p.deep, 0);
-      b.tri(b.tintBuf, edge(u, 0), edge(v, 1), edge(u, 1), p.mid, 0.92 * fade, p.deep, 0, p.deep, 0);
-    }
-  }
-  stroke(
-    b,
-    path(n, (u) => edge(u, 0)),
-    p,
-    stone ? 0.24 : 0.18,
-    fade,
-    0.24,
-  );
-  for (let i = 0; i < n; i++) {
-    const u = i / n,
-      c = edge(u, 0),
-      a = face + (2 * u - 1) * half;
-    if (stone) {
-      const d = reach * (0.54 + noise(i) * 0.46);
-      const px = x + Math.cos(a) * d,
-        py = y + Math.sin(a) * d;
-      b.strip(b.tintBuf, x, y, px, py, 0.07, p.deep, fade);
-      b.ball(
-        px,
-        g + Math.sin(k * Math.PI) * noise(i + 4) * 0.68,
-        py,
-        fade * (0.1 + 0.25 * noise(i + 8)),
-        i % 3 ? p.mid : p.light,
-        true,
-        undefined,
-        1,
-        i + k * 4,
-      );
-    } else if (el === EL.fire) {
-      flame(b, c, p, fade, i + k * 0.5, -Math.sin(a), Math.cos(a), i);
-    } else if (el === EL.water) {
-      const drift = noise(i + 1) * k * 0.53;
-      b.ball(
-        c[0] + drift * Math.cos(a),
-        c[1] + Math.sin(k * Math.PI) * noise(i) * 0.9,
-        c[2] + drift * Math.sin(a),
-        (0.035 + 0.13 * noise(i + 5)) * fade,
-        i % 3 ? p.light : p.mid,
-      );
-    } else if (i % 4 === 0) spark(b, c, p, 0.21, fade);
-  }
-  if (el === EL.lightning && !sweep)
-    stroke(
-      b,
-      path(15, (u) => point(u * reach, Math.sin(u * 7) * 0.45, 1.2 + 0.25 * noise(u + k))),
-      p,
-      0.17,
-      fade,
-      0.45,
-    );
+  otherSwing(b, r, k, t, point, arc);
+}
+function frontElement(w: World, j: number) {
+  const range = w.waves.range[j];
+  return range === ARMS.quakeRange ? EL.earth : range === ARMS.tideRange ? EL.water : EL.fire;
 }
 
-// Weapon shots override the spell missile speed. Payload and type exclude ordinary enemy bolts.
-function shotKind(w: World, j: number) {
-  const m = w.missiles;
-  if (m.flags[j] & PF.pin) return EL.cold;
-  const speed = Math.hypot(m.vx[j], m.vy[j]);
-  if (m.els[j * N_EL + EL.ice - 1] && Math.abs(speed - ARMS.arrowSpeed) < 0.05) return EL.ice;
-  if (m.type[j] === 0 && m.els[j * N_EL + EL.arcane - 1] && Math.abs(speed - ARMS.boltSpeed) < 0.05 && m.owner[j] < MAX_SEATS)
-    return EL.arcane;
-  return 0;
-}
-
-export function weaponShot(b: Batch, w: World, j: number, f: StandinFrame, pal: Palette) {
-  const el = shotKind(w, j);
-  if (!el) return false;
-  const m = w.missiles,
-    p = pal(material(el, m.els, j)),
-    r = m.r[j],
-    t = f.t;
-  const sp = Math.hypot(m.vx[j], m.vy[j]) || 1,
-    dx = m.vx[j] / sp,
-    dy = m.vy[j] / sp;
-  const x = m.x[j] + (m.vx[j] * f.alpha) / 60,
-    y = m.y[j] + (m.vy[j] * f.alpha) / 60,
-    h = b.ground(x, y) + 1.25;
-  const c: Point = [x, h, y],
-    len = el === EL.cold ? 2.5 : r * 7;
-  b.strip(b.tintBuf, x, y, x - dx * len, y - dy * len, r * 1.6, p.deep, 0.52, p.mid, 0);
-  stroke(b, [c, [x - dx * len * 1.5, h, y - dy * len * 1.5]], p, r * 1.45, 0.85, 0);
-  if (el === EL.arcane) {
-    spark(b, c, p, r * 2, 1);
-    b.ball(...c, r, p.light);
-    f.lights?.add(...c, new Color(...p.mid), 3, 3);
-  } else spike(b, c, dx, dy, r, len, t * 11, p);
-  if (el === EL.arcane || m.pierce[j] || m.type[j] === 0) {
-    for (const side of [-1, 1])
-      stroke(
-        b,
-        path(18, (u) => {
-          const a = u * 9 - t * 12,
-            d = side * r * (1.4 - u);
-          return [x - dx * u * len - dy * d * Math.sin(a), h + d * Math.cos(a), y - dy * u * len + dx * d * Math.sin(a)];
-        }),
-        p,
-        r * 0.42,
-        0.95,
-        0,
-      );
-  }
-  return true;
-}
-
-export function weaponWave(b: Batch, w: World, j: number, t: number, pal: Palette) {
+function wave(b: WeaponSurface, w: World, j: number, t: number, ground: Ground) {
   const v = w.waves,
-    x = v.x[j],
-    y = v.y[j],
     dx = v.dx[j],
     dy = v.dy[j],
-    half = v.half[j],
-    d = v.travelled[j];
-  const el = v.range[j] === ARMS.quakeRange ? EL.earth : v.range[j] === ARMS.tideRange ? EL.water : EL.fire;
-  const p = pal(material(el, v.els, j)),
+    d = v.travelled[j],
+    half = v.half[j];
+  const el = frontElement(w, j);
+  const p = material(el, v.els, j),
     fade = Math.min(1, (v.range[j] - d) * 2);
-  const point = (back: number, side: number, h: number): Point => {
-    const a = x - dx * back - dy * side,
-      c = y - dy * back + dx * side;
-    return [a, b.ground(a, c) + h, c];
+  const at = (u: number, back: number, h: number): Point => {
+    const side = (2 * u - 1) * half;
+    const depth = back + (el === EL.earth ? 0 : (2 * u - 1) ** 2 * 0.85);
+    const x = v.x[j] - dx * depth - dy * side,
+      y = v.y[j] - dy * depth + dx * side;
+    return [x, ground(x, y) + h, y];
   };
-  if (el === EL.earth) {
-    for (let i = 0; i < d * 4; i++) {
-      const back = d - i * 0.25,
-        s = (noise(i) - 0.5) * half;
-      const a = point(back, s, 0),
-        c = point(back + 0.25, (noise(i - 1) - 0.5) * half, 0);
-      b.strip(b.tintBuf, a[0], a[2], c[0], c[2], 0.27, p.deep, fade);
-      const k = Math.max(0, 1 - back / 3) * fade;
-      if (k > 0)
-        b.ball(
-          ...point(back, s, k * (0.25 + noise(i + 5) * 0.6)),
-          0.37 * k,
-          i % 3 ? p.mid : p.light,
-          true,
-          undefined,
-          1,
-          i + back,
-        );
-    }
-    return;
-  }
-  const fire = el === EL.fire;
-  const crest = (u: number, back: number): Point => {
-    const s = 2 * u - 1,
-      h = (1 - s * s) * (0.9 + 0.14 * Math.sin(24 * u + t * 17));
-    return point(0.48 * s * s + back, s * half, 0.12 + h * (1 - back));
-  };
-  // A continuous rolling face, breaking up into spray or flame behind its lip.
-  const lip = path(32, (u) => crest(u, 0));
-  for (let i = 0; i < 32; i++) {
-    const u = i / 32,
-      v = (i + 1) / 32;
-    b.quad(b.tintBuf, lip[i], lip[i + 1], crest(v, 1), crest(u, 1), p.mid, fade, p.deep, 0.18 * fade);
-    b.quad(
-      b.tintBuf,
-      lip[i],
-      lip[i + 1],
-      point(0, v * 2 * half - half, 0.05),
-      point(0, u * 2 * half - half, 0.05),
-      p.light,
-      0.78 * fade,
-      p.deep,
-      0.85 * fade,
+  if (el === EL.water) breaker(b, p, at, t, fade, false);
+  else if (el === EL.fire) flames(b, p, at, t, fade, false, 0);
+  else quake(b, p, at, d, fade);
+}
+
+type Path = (u: number) => Point;
+// Circular cross sections around a path in the horizontal plane, with the centre hotter than the shell.
+function cord(b: WeaponSurface, p: number, path: Path, n: number, width: number, fade: number) {
+  const pts = Array.from({ length: n + 1 }, (_, i) => path(i / n));
+  b.patch(p, n, 8, (u, v) => {
+    const i = Math.round(u * n),
+      a = pts[Math.max(i - 1, 0)],
+      c = pts[Math.min(i + 1, n)];
+    const angle = Math.atan2(c[2] - a[2], c[0] - a[0]),
+      [x, h, y] = pts[i];
+    const r = width * Math.pow(Math.sin(u * Math.PI), 0.45),
+      side = Math.sin(v * tau) * r;
+    return [
+      [x - Math.sin(angle) * side, h + Math.cos(v * tau) * r, y + Math.cos(angle) * side],
+      0.38 + 0.62 * Math.cos(v * tau) ** 4,
+      fade,
+    ];
+  });
+}
+
+function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
+  const el = shotKind(w, j);
+  if (!el) return;
+  const m = w.missiles,
+    p = material(el, m.els, j),
+    r = m.r[j],
+    t = f.t;
+  const a = Math.atan2(m.vy[j], m.vx[j]),
+    dx = Math.cos(a),
+    dy = Math.sin(a);
+  const x = m.x[j] + (m.vx[j] * f.alpha) / 60,
+    y = m.y[j] + (m.vy[j] * f.alpha) / 60,
+    h = ground(x, y) + 1.25;
+  const bolt = el === EL.arcane,
+    len = bolt ? 4 * r : el === EL.cold ? 2.6 : r * 8;
+  const at = (d: number, s: number, z: number): Point => [x - d * dx - s * dy, h + z, y - d * dy + s * dx];
+  const tail = len * (bolt ? 2.5 : 1.55);
+  for (let i = 0; i < 24; i++) {
+    const u = (noise(i) + t * 2) % 1,
+      angle = i * 2.4,
+      d = r * u * 1.4;
+    gem(
+      b,
+      bolt ? p : EL.cold,
+      at(u * tail, d * Math.cos(angle), d * Math.sin(angle)),
+      r * (0.24 + 0.62 * u),
+      len * 0.32,
+      a,
+      (1 - u) * 0.46,
     );
   }
-  b.ribbon(b.veilBuf, lip, 0.72, p.mid, 0.9 * fade);
-  b.ribbon(b.glowBuf, lip, 0.09, p.light, fade);
-  for (let i = 0; i < 52; i++) {
-    const u = noise(i + 2),
-      a = (t * 2 + noise(5 * i)) % 1,
-      c = crest(u, a);
-    if (fire) {
-      c[1] += a * 0.52;
-      flame(b, c, p, fade * (1 - a * a), i + t, -dx, -dy, i);
-    } else {
-      c[1] += a * (1.65 - 1.65 * a);
-      const r = (0.035 + 0.12 * noise(i + 1)) * (1 - a) * fade;
-      b.ball(...c, r, i % 3 ? p.light : white);
-      b.ribbon(b.veilBuf, [c, crest(u, Math.min(1, a + 0.32))], r * 3, p.light, 0.75 * fade, p.mid, 0, 0);
+  if (el === EL.ice && m.pierce[j]) {
+    // A single long crystal sheds chips behind its widest section as it passes through bodies.
+    for (let i = 0; i < 17; i++) {
+      const u = (t * 3 + noise(i)) % 1,
+        angle = i * 2.4,
+        spread = r * (0.75 + 1.6 * u);
+      gem(
+        b,
+        p,
+        at(len * 0.23 + tail * u, spread * Math.cos(angle), spread * Math.sin(angle)),
+        r * (1 - u) * 0.28,
+        len * 0.26,
+        a + 0.25 * Math.cos(angle),
+        1 - u,
+      );
+    }
+  }
+  if (bolt) {
+    for (const sign of [-1, 1])
+      cord(
+        b,
+        p,
+        (u) => {
+          const theta = u * 8 - t * 15,
+            d = sign * r * (1.65 - u);
+          return at(u * tail, d * Math.cos(theta), d * Math.sin(theta));
+        },
+        22,
+        r * 0.24,
+        0.92,
+      );
+  }
+  gem(b, p, at(0, 0, 0), r * 1.2, len, a, 1);
+  if (bolt) {
+    gem(b, p, at(-r * 0.5, 0, 0.6 * r), r * 0.72, len * 0.55, a, 1);
+    light(f, p, at(0, 0, 0), r * 19);
+  }
+}
+function link(b: WeaponSurface, a: Point, c: Point, t: number) {
+  for (const side of [-1, 1]) {
+    const path = (u: number): Point => {
+      const f = Math.sin(Math.PI * u),
+        angle = 10 * u - t * 6;
+      return [
+        a[0] + u * (c[0] - a[0]),
+        a[1] + u * (c[1] - a[1]) + f * (0.52 + side * 0.2 * Math.sin(angle)),
+        a[2] + u * (c[2] - a[2]) + side * f * 0.24 * Math.cos(angle),
+      ];
+    };
+    cord(b, EL.life, path, 28, 0.085, 0.86);
+    for (let j = 0; j < 5; j++) gem(b, EL.life, path((t * 0.84 + j / 5) % 1), 0.114, 0.32, t, 0.95);
+  }
+}
+
+function channel(b: WeaponSurface, [x, g, y]: Point, t: number, p: number) {
+  const fade = Math.min(1, t * 6);
+  if (p === EL.life) {
+    const radius = ARMS.auraRange;
+    b.patch(p, 96, 14, (u, v) => {
+      const a = u * tau,
+        r = radius * v;
+      const pulse = 0.5 + 0.5 * Math.cos(t * 6 - v * 9);
+      return [
+        [x + r * Math.cos(a), g + 0.055 + v ** 12 * (0.35 + 0.21 * Math.sin(a * 9 - t * 4)), y + r * Math.sin(a)],
+        pulse * 0.61 + 0.36 * v,
+        fade * (0.12 + pulse * 0.32 + v ** 9 * 0.48),
+      ];
+    });
+    for (let j = 0; j < 54; j++) {
+      const u = (noise(j) + t * 0.63) % 1,
+        a = j * 2.4 + t * 0.34,
+        r = radius * (0.78 + 0.21 * noise(j + 4));
+      gem(
+        b,
+        p,
+        [x + r * Math.cos(a), g + u * 1.65, y + r * Math.sin(a)],
+        0.072,
+        0.31,
+        a + t,
+        Math.sin(Math.PI * u) * fade,
+      );
+    }
+  } else {
+    for (let j = 0; j < 6; j++) {
+      const path = (u: number): Point => {
+        const a = t * 2.6 + (j * tau) / 6 + u * 2.8,
+          r = 2.1 * (1 - u) ** 1.3 + 0.16;
+        return [x + r * Math.cos(a), g + 0.09 + u * u * 1.55, y + r * Math.sin(a)];
+      };
+      cord(b, p, path, 28, 0.105, fade);
+      for (let i = 0; i < 5; i++) {
+        const u = (noise(i + 7 * j) + t * 1.3) % 1;
+        gem(b, p, path(u), 0.135 * u, 0.4 * u, t, fade);
+      }
     }
   }
 }
 
-function flame(b: Batch, c: Point, p: Pal, fade: number, phase: number, dx: number, dy: number, i: number) {
-  const h = (0.28 + 0.97 * noise(i + 6)) * Math.sqrt(fade),
-    a = phase * 8,
-    w = 0.26 + 0.47 * noise(i + 8);
-  const tongue = path(6, (u) => {
-    const d = h * u * (0.48 + 0.22 * Math.cos(a)),
-      bend = h * u * 0.19 * Math.sin(a + u * 7);
-    return [c[0] + dx * d - dy * bend, c[1] + h * u, c[2] + dy * d + dx * bend];
+type Profile = (u: number, back: number, h: number) => Point;
+function flames(b: WeaponSurface, p: number, at: Profile, t: number, fade: number, loop: boolean, base: number) {
+  const n = loop ? 100 : 38;
+  // A scalloped fire curtain with a white-hot foot and wind-swept, cooling tongues.
+  b.patch(p, n, 10, (u, v) => {
+    const h =
+      (loop ? 1 : Math.sin(Math.PI * u) ** 0.55) *
+      (1.48 + 0.46 * Math.sin(11 * tau * u - t * 13) + 0.19 * Math.sin(7 * tau * u + t * 9));
+    return [
+      at(u - 0.046 * v * v, 0.08 + 0.79 * v * v, base + h * v * Math.sqrt(fade)),
+      0.91 - v * 0.83,
+      fade * (1 - v ** 4),
+    ];
   });
-  b.ribbon(b.veilBuf, tongue, w, p.deep, 0.87 * fade, p.mid, 0, 0.05);
-  b.ribbon(b.veilBuf, tongue, w * 0.68, p.mid, fade, p.mid, 0.33 * fade, 0.01);
-  b.ribbon(b.veilBuf, tongue, w * 0.23, p.light, fade, p.mid, 0, 0);
-  if (i % 4 === 0) b.blob(b.glowBuf, ...tongue[6], 0.06, p.light, fade);
+  b.patch(p, n, 6, (u, v) => [
+    at(u, v * (loop ? 0.64 : Math.sin(u * Math.PI)), base + 0.1 + 0.18 * Math.sin(v * Math.PI)),
+    1 - v,
+    fade * (1 - v),
+  ]);
+  for (let j = 0; j < n; j++) {
+    const v = (noise(j) + t * 1.6) % 1;
+    gem(
+      b,
+      p,
+      at(noise(j + 5), v * 0.55, base + 0.28 + v * (0.6 + noise(j + 8))),
+      0.051 * (1 - v),
+      0.16,
+      j,
+      (1 - v) * fade,
+    );
+  }
+}
+
+function quake(b: WeaponSurface, p: number, at: Profile, d: number, fade: number) {
+  // Slabs lever out in pairs along a jagged fault, then settle behind the travelling head.
+  for (let j = 0; j < d * 3; j++) {
+    const back = d - j / 3,
+      k = Math.max(0, 1 - back / 3),
+      u = 0.32 + 0.36 * noise(j);
+    for (const side of [-1, 1]) {
+      const r = (0.17 + 0.21 * noise(j + side * 7)) * fade;
+      gem(b, p, at(u + side * 0.26, back, 0.045 + k * r * 1.8), r * (0.48 + k), r * 2.6, j + side * k, fade);
+      if (k > 0)
+        gem(b, p, at(u + side * (1 - k) * 0.8, back, k * 1.3 * noise(j + 5)), 0.105 * k, 0.25 * k, side * back, fade);
+    }
+  }
+}
+
+function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Profile, arc: Profile) {
+  const { el, reach, move, tint: p } = r,
+    fade = 1 - k,
+    loop = move === 'sweep';
+  if (el === EL.fire) flames(b, p, arc, t, fade, loop, 0.68);
+  if (el === EL.earth) {
+    const n = loop ? 72 : 25;
+    for (let j = 0; j < n; j++) {
+      const u = j / n,
+        d = reach * noise(j + 12) * 0.57,
+        size = (0.2 + 0.26 * noise(j)) * Math.sqrt(fade);
+      gem(b, p, arc(u, d, 0.07 + Math.sin(k * Math.PI) * noise(j + 5) * 0.87), size, size * 2.1, j + k * 6, fade);
+      gem(b, p, arc(u, d * 0.65, 0.07 + k * noise(j + 7) * 1.7), size * 0.27, size * 0.81, j + k * 4, fade);
+    }
+  }
+  if (el === EL.lightning) {
+    const n = loop ? 76 : 28;
+    const path = (u: number) => {
+      const offset = noise(Math.round(u * n) + Math.floor(k * 7)) - 0.5;
+      return move === 'lash'
+        ? point(reach * u, offset * 0.61 + Math.sin(9 * u) * 0.34, 1.24 + offset * 0.42)
+        : arc(
+            u,
+            0.49 * offset + (loop ? 0 : reach * (1 - u) ** 3),
+            1.12 + offset * 0.74 + 0.27 * Math.sin(10 * u + t * 8),
+          );
+    };
+    cord(b, p, path, n, 0.24, 0.37 * fade);
+    cord(b, p, path, n, 0.078, fade);
+    for (let j = 1; j < n; j += 6) {
+      const [x, h, y] = path(j / n);
+      cord(
+        b,
+        p,
+        (u) => [
+          x + u * Math.sin(j * 2.4),
+          h + u * Math.cos(j * 1.7) + 0.16 * Math.sin(u * 11),
+          y + 0.72 * u * Math.cos(j * 2.4),
+        ],
+        7,
+        0.046,
+        fade,
+      );
+    }
+  }
+  if (el === EL.cold || el === EL.life) {
+    const dash = move === 'dash';
+    if (el === EL.life) link(b, point(0.4, 0, 1.2), point(reach, 0, 1.2), t);
+    else {
+      const n = dash ? 40 : 22;
+      for (let j = 0; j < n; j++) {
+        const u = noise(j),
+          s = (noise(j + 6) - 0.5) * (dash ? 1.35 : 0.7),
+          radius = (0.15 + 0.33 * noise(j + 5)) * fade;
+        gem(
+          b,
+          p,
+          point(reach * u, s, (dash ? 0.47 : 1.18) + k * noise(j + 1)),
+          radius,
+          0.9 + radius,
+          r.face,
+          0.32 * fade,
+        );
+      }
+      gem(b, p, point(reach * 0.78, 0, 1.25), 0.21 * fade, reach * 0.64, r.face, fade);
+    }
+    burst(b, p, point(reach, 0, 1.2), k, 0.86, r.tick);
+  }
 }

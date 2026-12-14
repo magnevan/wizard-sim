@@ -24,6 +24,7 @@ import { SurfGrid, sprays, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } fro
 import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
 import { FxStage } from './fx/stage';
+import { WeaponFx } from './fx/weapons';
 import { Standins } from './fx/standins';
 import { DeviceEvents } from './fx/device-events';
 import { type Family } from './fx/standins-notes';
@@ -102,6 +103,7 @@ export class Spells3D {
   readonly lightRoot = new THREE.Group();
   /** The effects' camera: the world camera moved into sim space. */
   readonly fxCam = new THREE.PerspectiveCamera();
+  private readonly weapons: WeaponFx;
   /** Every other spell's stand-in (fx/standins.ts). */
   readonly standins = new Standins();
   /** The Frost ring (fx/cold.ts), unless the stand-ins draw it (standins.standin.cold). */
@@ -165,6 +167,9 @@ export class Spells3D {
     this.lightRoot.add(this.lights.group);
     world.add(this.lightRoot);
     this.standins.ground = h;
+    this.weapons = new WeaponFx(h);
+    this.standins.weaponFrost = this.weapons.frostCells;
+    this.show(this.weapons.group, 'weapons');
     this.show(this.standins.group, 'standins');
     this.arcane = new ArcaneBeams(h);
     this.show(this.arcane.group, 'arcane');
@@ -236,7 +241,7 @@ export class Spells3D {
     this.lightning.auraStandin = () => this.standins.standin.aura;
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies];
+    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies];
   }
 
   /** Whether family f draws its real effects (not its stand-ins: fx/standins.ts Standins.standin). */
@@ -393,6 +398,7 @@ export class Spells3D {
     prof.begin('infusion'); this.infusion.update(w, this.infAt, bodyAt, this.lights, this.fxCam); prof.end();
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
+    this.weapons.draw(w, { t, alpha, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     if (fxOff('lights')) this.lights.begin();
     this.lights.end();
@@ -434,7 +440,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent();
-    for (const d of [this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.statuses, this.infusion, this.floor, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.statuses, this.infusion, this.floor, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.grid = null;
   }

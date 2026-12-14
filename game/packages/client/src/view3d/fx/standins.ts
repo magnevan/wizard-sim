@@ -14,22 +14,22 @@ import { socketHeight, turretSpell } from './turret';
  *     caltrops, sparks
  *   - the floor (w.surf): water and ice cells (fire is fire.ts's)
  *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
- *   - Weapon waves (weapons.ts), Sigil devices (turrets, glyphs, line glyphs,
- *     orbitals), wards, auras, motes, the Healing link (weapons.ts), statuses on bodies
+ *   - Sigil devices (turrets, glyphs, line glyphs,
+ *     orbitals), wards, auras, motes, statuses on bodies
  *   - telegraphs: enemy wind-ups (the goblin's red cone, the grabber's line, the brute's circle), portals, the local
  *     seat's placement preview, and every seat's held imbued burst
  *   - events, kept a moment each: area bursts (rings at the sim's radius), imbued bursts (their cone or line), zaps
- *     (lightning arcs, strikes, chain heals), blinks, freezes, shatters, Self casts, weapon blows
+ *     (lightning arcs, strikes, chain heals), blinks, freezes, shatters, Self casts
  *
  * The events are the only thing remembered between frames (standins-notes.ts: records keyed by their tick, so a
  * replayed step doesn't add one twice); everything else is a function of the world and the clock, so rollback and
  * "freeze at t" stay right.
  */
-import { WeaponFx, weaponShot, weaponWave } from './weapons';
+import { shotKind } from './weapons';
 import { WardFx } from './ward';
 import * as THREE from 'three';
 import {
-  AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_WAVES, MAX_ZONES,
+  AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
   placeRadius, queueOf, specOf, type SpellSpec, type World,
 } from '@wizard-sim/sim';
@@ -103,7 +103,6 @@ export interface StandinFrame {
 
 export class Standins {
   readonly wards = new WardFx();
-  private readonly weapons = new WeaponFx(palOf);
   private readonly blink = new Blink();
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
@@ -132,16 +131,16 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World, fx = w): void { this.weapons.afterStep(w); this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); this.bodySigils.afterStep(w); }
+  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); this.bodySigils.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
-  rewind(tick: number): void { this.weapons.traces.rewind(tick); this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
+  rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.weapons.traces.reset(); this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
+  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
 
 
   dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
@@ -156,8 +155,6 @@ export class Standins {
     this.surfaces(w, f.t);
     this.zones(w, f.t);
     this.walls(w, f.t);
-    this.weapons.draw(B, w, f, at);
-    this.waves(w, f.t);
     this.devices(w, f, at);
     this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
     if (!this.standin.sigil) this.sigil.draw(w, B, f.t, at);
@@ -175,6 +172,7 @@ export class Standins {
   }
 
   // ---- the floor ------------------------------------------------------------------------------------------------------
+  weaponFrost?: ReadonlySet<number>;
   private surfaces(w: World, t: number): void {
     const s = w.surf, d = w.dims, B = this.batch;
     const water = palOf(EL.water), ice = palOf(EL.ice);
@@ -186,6 +184,7 @@ export class Standins {
         continue;
       }
       if (k !== SURF.water && k !== SURF.ice) continue;
+      if (k === SURF.ice && this.weaponFrost?.has(c)) continue;
       const fade = Math.min(1, s.life[c] / 60), x0 = -d.w / 2 + (c % d.gw) * CELL, y0 = -d.h / 2 + Math.floor(c / d.gw) * CELL;
       if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: water.ts
       else { B.cell(B.tintBuf, x0, y0, CELL, ice.mid, 0.55 * fade); if (hash(c) < 0.12) B.cell(B.glowBuf, x0 + 0.1, y0 + 0.1, CELL * 0.3, ice.light, 0.5 * fade); }
@@ -288,14 +287,6 @@ export class Standins {
       B.ribbon(B.glowBuf, [[ax, g0 + h, ay], [bx, g1 + h, by]], 0.07, P.light, 1);
       // a post at each end, so the field reads as standing
       for (const [px, py, pg] of [[ax, ay, g0], [bx, by, g1]]) B.ribbon(B.tintBuf, [[px, pg, py], [px, pg + h, py]], 0.12, P.deep, 0.8);
-    }
-  }
-
-  private waves(w: World, t: number): void {
-    const v = w.waves, B = this.batch;
-    for (let k = 0; k < MAX_WAVES; k++) {
-      if (!v.alive[k]) continue;
-      weaponWave(B, w, k, t, palOf);
     }
   }
 
@@ -432,7 +423,7 @@ export class Standins {
     const m = w.missiles, B = this.batch, t = f.t;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!inFlight(w, j)) continue;
-      if (weaponShot(B, w, j, f, palOf)) continue;
+      if (shotKind(w, j)) continue;
       if (!this.standin.earth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)

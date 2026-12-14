@@ -6,8 +6,12 @@
 Meshy fuses objects drawn close together into one mesh (the pipe and triage sheets, 2026-11-26/27).
 The rule is a gap of about half an object's width. Codex often draws tighter, so this finds each object
 as a connected shape that differs from the plain background, and lays them out again on that background
-with `gap` times the widest object's width between them, all on the same ground line (their bottoms
-keep their heights). With `--expect`, it stops if it doesn't find exactly that many objects.
+with `gap` times the widest object's width between them, with every object's bottom on one ground line (half a gap
+above the new picture's bottom edge). Shapes smaller than 0.2% of the picture count as specks and are
+dropped; it prints each one it drops, and with `--expect` it stops unless it finds exactly that many
+objects, so pass it every time.
+
+Needs Pillow, numpy and scipy.
 """
 import sys
 from PIL import Image
@@ -31,6 +35,10 @@ def main(a):
     labels, n = ndimage.label(mask)
     sizes = ndimage.sum(mask, labels, range(1, n + 1))
     keep = [i + 1 for i, sz in enumerate(sizes) if sz > h * w * 0.002]
+    dropped = [(i + 1, int(sz)) for i, sz in enumerate(sizes) if sz <= h * w * 0.002 and sz > 50]
+    for i, sz in dropped:
+        ys, xs = np.nonzero(labels == i)
+        print(f"dropped a {sz} px speck at x {xs.min()}-{xs.max()}, y {ys.min()}-{ys.max()}", file=sys.stderr)
     boxes = ndimage.find_objects(labels)
     objs = sorted(keep, key=lambda k: boxes[k - 1][1].start)
     if expect is not None and len(objs) != expect:

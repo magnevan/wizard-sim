@@ -12,13 +12,17 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
   meshy.py get <task-id>
   meshy.py fetch <task-id> <out-dir>
 
-Every create waits for the task, downloads its files into <out-dir> and appends
-a line to <out-dir>/ledger.jsonl (task id, kind, input, credits, files), so a
-task's links can be fetched again before they expire (`fetch`).
+Every create waits for the task (at most WAIT_S seconds), appends a line to
+<out-dir>/ledger.jsonl (task id, kind, input, credits) and then downloads its
+files. The line is written first, so a charge is on record even if a download
+fails; a second line lists the files once they're saved. A task's links can be
+fetched again before they expire (`fetch`).
 """
 import base64, json, mimetypes, os, sys, time, urllib.request, urllib.error
 
 API = "https://api.meshy.ai/openapi"
+WAIT_S = 1800       # give up waiting on a task after 30 minutes (it keeps running at Meshy)
+DOWNLOAD_S = 300    # per-file download timeout
 KEY = os.environ.get("MESHY_API_KEY", "proxy-injected")
 
 
@@ -39,10 +43,13 @@ def data_uri(path):
 
 
 def wait(tid):
+    deadline = time.time() + WAIT_S
     while True:
         t = call("GET", f"/v2/tasks/{tid}")
         if t["status"] in ("SUCCEEDED", "FAILED", "CANCELED", "EXPIRED"):
             return t
+        if time.time() > deadline:
+            return t    # still running: the caller records it, and `fetch` gets its files later
         print(f"  {tid} {t['status']} {t.get('progress', 0)}%", file=sys.stderr, flush=True)
         time.sleep(15)
 
@@ -67,24 +74,37 @@ def fetch(t, outdir):
     os.makedirs(outdir, exist_ok=True)
     got = []
     for name, u in urls(t).items():
-        dest = os.path.join(outdir, name)
-        urllib.request.urlretrieve(u, dest)
+        with urllib.request.urlopen(u, timeout=DOWNLOAD_S) as r, open(os.path.join(outdir, name), "wb") as f:
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
         got.append(name)
     return got
 
 
-def finish(kind, t, outdir, given):
-    t = wait(t["id"])
-    files = fetch(t, outdir) if t["status"] == "SUCCEEDED" else []
-    line = {"task": t["id"], "kind": kind, "status": t["status"], "credits": t.get("consumed_credits"),
-            "input": given, "files": files, "error": t.get("task_error"),
-            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+def record(outdir, line):
     os.makedirs(outdir, exist_ok=True)
+    line["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     with open(os.path.join(outdir, "ledger.jsonl"), "a") as f:
         f.write(json.dumps(line) + "\n")
-    print(json.dumps(line))
+    print(json.dumps(line), flush=True)
+
+
+def finish(kind, t, outdir, given):
+    # The charge is recorded before anything else can fail.
+    record(outdir, {"task": t["id"], "kind": kind, "status": "CREATED", "input": given})
+    t = wait(t["id"])
+    line = {"task": t["id"], "kind": kind, "status": t["status"], "credits": t.get("consumed_credits"),
+            "input": given, "error": t.get("task_error")}
     if t["status"] != "SUCCEEDED":
+        record(outdir, line)
+        sys.exit(f"task {t['id']} is {t['status']}; `meshy.py fetch {t['id']} {outdir}` once it succeeds")
+    try:
+        line["files"] = fetch(t, outdir)
+    except Exception as e:
+        line["error"] = f"download failed: {e}; retry with `meshy.py fetch {t['id']} {outdir}`"
+        record(outdir, line)
         sys.exit(1)
+    record(outdir, line)
 
 
 def opt(args, name, default=None):

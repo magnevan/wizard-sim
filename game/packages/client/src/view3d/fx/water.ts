@@ -371,5 +371,8 @@ export class WaterFx {
   }
 
   reset(): void { this.rings.reset(); this.bursts.reset(); this.slots.hideFrom(0); this.rain.hideFrom(0); }
-  dispose(): void { this.slots.dispose(); this.rain.dispose(); this.puddles?.dispose(); }
+  dispose(): void {
+    this.slots.dispose(); this.rain.dispose(); this.puddles?.dispose();
+    this.balls[0].geometry.dispose(); (this.balls[0].material as THREE.Material).dispose();   // every bubble shares them
+  }
 }

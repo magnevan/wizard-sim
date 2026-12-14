@@ -122,13 +122,15 @@ export class EarthImpacts {
   private shards: THREE.InstancedMesh;
   private dust: DustSet[] = [];
   private cracks: GroundDecal[] = [];
+  /** The dust's shapes, each shared by several DustMeshes. */
+  private grids: THREE.BufferGeometry[];
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
 
   constructor(private heightAt: HeightAt) {
     this.shards = new THREE.InstancedMesh(rockGeometry(71, 0, [1, 0.7, 0.85], 3), stoneMaterial(0.55), SHARD_CAP);
     this.shards.castShadow = true; this.shards.frustumCulled = false; this.shards.count = 0;
     this.meshes.add(this.shards);
-    const torus = paramGrid(40, 10), ball = paramGrid(20, 12);
+    const [torus, ball] = this.grids = [paramGrid(40, 10), paramGrid(20, 12)];
     const ringU = () => ({ uC: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector2() }, uR: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 }, uRate: { value: 5.5 }, uR0: { value: 0.2 } });
     for (let i = 0; i < MAX_IMPACTS; i++) {
       const set: DustSet = {
@@ -239,5 +241,5 @@ export class EarthImpacts {
     return k;
   }
 
-  dispose(): void { this.shards.geometry.dispose(); (this.shards.material as THREE.Material).dispose(); for (const d of this.dust) { d.ring.dispose(); d.shock.dispose(); d.blob.dispose(); } for (const d of this.cracks) d.dispose(); }
+  dispose(): void { this.shards.geometry.dispose(); (this.shards.material as THREE.Material).dispose(); for (const d of this.dust) { d.ring.dispose(); d.shock.dispose(); d.blob.dispose(); } for (const d of this.cracks) d.dispose(); for (const g of this.grids) g.dispose(); }
 }

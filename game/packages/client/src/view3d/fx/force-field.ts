@@ -862,5 +862,6 @@ export class ForceFields {
     for (const c of this.group.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); }
     for (const l of LOOKS) l.dispose?.();
     for (const m of this.paneMats.values()) m.dispose();
+    for (const c of this.haze.children) ((c as THREE.Mesh).material as THREE.Material).dispose();   // its geometry is the pane's
   }
 }

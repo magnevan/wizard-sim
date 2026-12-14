@@ -2,8 +2,8 @@
 
   python tools/place-plans/route_sheets.py <shots dir> [--scale 0.5] [--cols 2]
 
-Reads p<pass>-<step>.png (from game/scripts/route-shots.mjs) and writes sheet-p<pass>.png beside them, each frame
-labelled with its pass and step.
+Reads p<pass>-<step>.png (from game/scripts/route-shots.mjs, `npm run shot:route` in the 3D game) and writes
+sheet-p<pass>.png beside them, each frame labelled with its pass and step.
 """
 import glob, os, re, sys
 from PIL import Image, ImageDraw

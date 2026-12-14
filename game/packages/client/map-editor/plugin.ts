@@ -172,6 +172,12 @@ export function mapEditor(repoRoot: string): Plugin {
       case 'GET kit': return json(res, 200, JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')));   // the pieces (set pieces' sizes, the prop list)
       case 'GET refs': { const s = await store(name); return json(res, 200, { refs: s.refs.map((r) => ({ ...r, path: join(s.refsDir, r.file) })) }); }
       case 'POST refs': { const s = await store(name); return json(res, 200, s.refOp(b)); }
+      case 'GET pin-shot': {
+        const file = (await store(name)).shotPath(String(q.id));
+        if (!existsSync(file)) throw new HttpError(404, `pin ${q.id}'s picture is missing`);
+        res.setHeader('content-type', imageType(file) ?? 'application/octet-stream'); res.setHeader('cache-control', 'no-cache');
+        res.end(readFileSync(file)); return;
+      }
       case 'GET ref-image': {
         const { ref, path: file } = (await store(name)).refPath(String(q.id));
         if (!existsSync(file)) throw new HttpError(404, `${ref.id}'s file is missing`);

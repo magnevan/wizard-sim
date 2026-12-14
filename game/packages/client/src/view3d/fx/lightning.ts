@@ -747,15 +747,16 @@ export class LightningFx {
       const [x, z] = bodyAt(i), y = g(x, z);
       const pulse = ((s.aura[i] % 30 || 30) / 30) ** 5;
       for (let j = 0; j < 5; j++) {
-        const phase = t + j / 5, seed = 89 * Math.floor(phase) + 13 * j + i;
+        const phase = t + j * 0.4, seed = 89 * Math.floor(phase / 2) + 13 * j + i;
+        const age = phase % 2; // Five channels over two seconds, with full-speed fades.
         const a = (j + hash(seed)) * Math.PI * 0.4;
         const h = (1.35 + hash(seed + 1)) * (1 - 0.5 * Math.max(0, Math.sin(a)));
         const start: V3 = [x + 0.49 * Math.cos(a), y + h, z + 0.49 * Math.sin(a)];
         const r = 1.06 + 0.53 * hash(seed + 2), endAngle = a + hash(seed + 3) - 0.5;
         const ex = x + r * Math.cos(endAngle), ez = z + r * Math.sin(endAngle);
         const end: V3 = [ex, g(ex, ez) + 0.04, ez];
-        const k = bodySigilKnobs.uKAura.v * (0.74 + 0.23 * pulse) * fadeOf(phase % 1, 0.22, 0.065);
-        this.air(start, end, 1, seed, (phase % 1) * 2.5, false, 1, bodySigilKnobs.uKAura.v);
+        const k = bodySigilKnobs.uKAura.v * (0.74 + 0.23 * pulse) * fadeOf(age, 0.22, 0.065);
+        this.air(start, end, 1, seed, age * 2.5, false, 1, bodySigilKnobs.uKAura.v);
         if (k <= 0) continue;
         this.bolt(start, end, 1, seed, k, false, 0.59);
         B.dot(end, 0.046, k);

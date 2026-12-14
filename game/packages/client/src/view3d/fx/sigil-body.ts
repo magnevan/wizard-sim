@@ -123,20 +123,19 @@ export class BodySigils {
           B.ring(B.tintBuf, x, z, r - 0.25, r, color, 0, color, alpha * 0.55);
           B.circle(B.tintBuf, x, z, r, 0.042, color, alpha);
         }
-        const heading = Math.hypot(b.vx[i], b.vy[i]) > 0.2 ? Math.atan2(b.vy[i], b.vx[i]) : tau * b.face[i];
-        for (const e of elements) aura(B, x, z, t, power / Math.sqrt(elements.length), pal(e), e, cycle, heading);
+        for (const e of elements) aura(B, x, z, t, power / Math.sqrt(elements.length), pal(e), e, cycle, b.vx[i], b.vy[i]);
       }
     }
   }
 }
 
-function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal, id: number, cycle: number, heading: number) {
+function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal, id: number, cycle: number, vx: number, vz: number) {
   const g = B.ground(x, z);
   const k = power * (0.94 + 0.06 * Math.cos(tau * cycle));
   B.ring(B.tintBuf, x, z, 0, 1.48, pal.deep, 0.78 * k, pal.mid, 0);
   B.blob(B.glowBuf, x, g + 0.4, z, 1.38, pal.mid, 0.42 * k);
 
-  if (id === EL.earth) return tremor(B, x, z, t, k, pal, heading);
+  if (id === EL.earth) return tremor(B, x, z, t, k, pal, vx, vz);
   if (id === EL.lightning) return; // Lightning draws the body arcs with the enemy bolts.
   if (id === EL.cold || id === EL.ice || id === EL.water) return vapour(B, x, g, z, t, k, pal, id !== EL.water);
 
@@ -199,8 +198,9 @@ function flames(B: Batch, x: number, g: number, z: number, t: number, k: number)
   }
 }
 
-function tremor(B: Batch, x: number, z: number, t: number, k: number, pal: Pal, heading: number) {
-  const dx = Math.cos(heading), dz = Math.sin(heading);
+function tremor(B: Batch, x: number, z: number, t: number, k: number, pal: Pal, vx: number, vz: number) {
+  const speed = Math.hypot(vx, vz), motion = Math.min(1, speed / BODY.walkSpeed);
+  const dx = speed ? vx / speed : 0, dz = speed ? vz / speed : 0;
   // One jittered point per world cell. Only height and exposure depend on the wearer.
   const cell = 0.4;
   for (let u = Math.floor((x - 1.5) / cell); u <= Math.floor((x + 1.5) / cell); u++) {
@@ -210,8 +210,9 @@ function tremor(B: Batch, x: number, z: number, t: number, k: number, pal: Pal, 
       const r = Math.hypot(px - x, pz - z);
       const forward = (px - x) * dx + (pz - z) * dz;
       const side = Math.abs((pz - z) * dx - (px - x) * dz);
-      const ridge = Math.max(0, 1 - Math.abs(forward + side * 0.85 - 1.42) * 2);
-      const exposure = Math.min(1, (1.5 - r) * 4, (r - 0.4) * 4) * (0.36 + ridge);
+      // Bias the loose stones along two sloping shoulders, fading back to a circle at rest.
+      const ridge = Math.max(0, 1 - Math.abs(forward + side * 0.78 - 1.2) / 0.55);
+      const exposure = Math.min(1, (1.5 - r) * 3, (r - 0.4) * 4) * (1 + motion * (ridge - 0.53));
       if (exposure <= 0) continue;
       const a = tau * hash(i + 2), floor = B.ground(px, pz);
       const phase = 3.8 * t - r * 0.79 + 0.14 * Math.sin(11 * t + i);
@@ -226,22 +227,11 @@ function tremor(B: Batch, x: number, z: number, t: number, k: number, pal: Pal, 
         [0.85, 0.56, 0.27], exposure * k * 0.57 * Math.sin(Math.PI * dust));
     }
   }
-  // Two banks of interlocking stone meet at the cutting edge.
-  for (const sign of [-1, 1]) {
-    const point = (u: number, back: number, h: number): V3 => {
-      const f = 1.46 - 1.22 * u - back, side = sign * u * 1.43;
-      const px = x + dx * f - dz * side, pz = z + dz * f + dx * side;
-      return [px, B.ground(px, pz) + h, pz];
-    };
-    for (let j = 0; j < 7; j++) {
-      const u = j / 7, v = (j + 1) / 7;
-      const h = 0.58 + 0.18 * u + 0.07 * Math.sin(14 * t - j);
-      const a = point(u, 0.16, h), b = point(v, 0.16, h);
-      B.quad(B.tintBuf, point(u, 0, 0.04), point(v, 0, 0.04), b, a, pal.deep, k, pal.mid, k);
-      B.quad(B.tintBuf, a, b, point(v, 0.4, h - 0.12), point(u, 0.4, h - 0.12), pal.light, k, pal.mid, k);
-      B.ball(...point((u + v) / 2, 0.25, h * 0.48), 0.29 * k, j % 2 ? pal.mid : pal.deep, true,
-        [dx, dz], 1.12, j);
-    }
+  for (let i = 0; i < 28; i++) {
+    const a = i * 2.4;
+    const wave = (t * 3.8) % 1;
+    B.ring(B.tintBuf, x, z, 0.49 + wave, 0.62 + wave, pal.deep, 0, pal.deep,
+      k * Math.sin(Math.PI * wave) * 0.66, a, a + 0.16);
   }
 }
 

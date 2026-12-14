@@ -31,6 +31,8 @@ npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every
 npm run film:walks -- --warm --only S --frames 3-5   # the same through the warm render server: the room stays loaded between runs (Renders, below)
 npm run render:serve   # that server by hand (scripts/render-server.mjs; film:walks --warm starts it for you)
 npm run clip:fade -- shots/fade.mp4 --from -60,-49 --to -125,-49 --gpu   # two wizards walking a line, to judge what fades out of their way (scripts/fade-clip.mjs)
+npm run shot:route -- --room court --spots spots.json   # play-size shots along a place's journey, for the flow critic (after
+                       # npm run build; spots from tools/place-plans/journey_spots.py --room; scripts/route-shots.mjs's head)
 node scripts/foliage-shot.mjs out.png --q "floor=cobble"   # (--frames 60 --dt 0.1 films the wind) the foliage lab (foliage.html: plants grown in code, lab/foliage.ts) from a dev server on port 5197
 npm run shot:lab -- out 32,26 --query "layout=patch-b"   # a lab page (--page kit3d, the default) from the dev server, one shot per x,y (shots/lab)
 npm run fx-sheet -- "fire,fire,fire,fire,fire/place" --t 0.1,1.5,4   # a 3D effect frozen at each moment, one labelled sheet per job (shots/fx;

@@ -234,3 +234,11 @@ Icons for the map editor's building mode (`prompts/2026-12-06-building-ui/`, cut
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.
+
+### 2026-12-14, arms cores
+
+Core sheets of the seven weapons and the five Blender guards for Meshy (`prompts/2026-12-14-arms-cores/`), with the wizard's model picture and the approved sheet A (guards: A and C) as references. All four came back clean and matte on the first try.
+
+- Saying why ("the image-to-3D tool bakes whatever it sees into the texture") plus a list of what to leave out (glow, rim light, highlights, transparency, fire, sparks, mist) removed every painted effect, and kept the designs.
+- Naming what the game draws instead (the bowstring, the whip's lash) got clean stand-in shapes: no string, a crystal stub for the lash.
+- It traded the trident's points for foam caps, and the Mirror lost all its shine (matte gold reads as a coin).

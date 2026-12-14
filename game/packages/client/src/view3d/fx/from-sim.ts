@@ -247,6 +247,8 @@ export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
 export const isWaterRain = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
 
+/** Plain Lightning's burst (the Shock burst, the fork): lightning.ts draws it; the stand-ins skip its wedge. */
+export const isShockBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.lightning;
 /** Plain Water's burst. */
 export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
 /** A self cast with Water in it draws Douse (unless it's a heal or Scald: selfDraws). */

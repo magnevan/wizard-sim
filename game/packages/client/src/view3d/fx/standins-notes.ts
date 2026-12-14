@@ -7,7 +7,7 @@ import { turretZap } from './turret';
  */
 import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
-import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
+import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
@@ -159,7 +159,7 @@ export class StandinNotes {
         if (e.text === 'imbue') {
           const sp = { form: e.look ?? 0, counts: new Uint8Array(N_EL) } as unknown as SpellSpec;
           if (e.els) for (let id = 1; id <= N_EL; id++) if (e.els & (1 << id)) sp.counts[id - 1] = 1;
-          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), real: owners({ fire: isFireBurst(e), arcane: isArcaneBurst(e), cold: isColdBurst(e), earth: isEarthLine(e), water: isWaterBurst(e), steam: isSteamBurst(e), life: isLifeBurst(e), ice: isIceBurst(e) }) });
+          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), real: owners({ fire: isFireBurst(e), arcane: isArcaneBurst(e), cold: isColdBurst(e), earth: isEarthLine(e), water: isWaterBurst(e), steam: isSteamBurst(e), life: isLifeBurst(e), ice: isIceBurst(e), lightning: isShockBurst(e) }) });
           return;
         }
         if (!e.look && !w.seats.wand[e.who] && e.text && /^(strike|sweep|heavy|lash|thrust|slam|cleave|smash|spin)/.test(e.text)) add('blow', {});

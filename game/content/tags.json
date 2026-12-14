@@ -9,6 +9,7 @@
   "markers": {
     "gap": "Where a group of enemies comes out: openAtMarkers('gap') sends one from every gap (encounter.ts).",
     "landmark": "A tall landmark: the prop standing on it is kept whole in frame as you come within about a screen of it (client camera.ts follow, view.ts).",
-    "vista": "A moment to see the nearest landmark whole: the first time a wizard comes within 4 u (or starts there), the camera pulls back on it, holds, and returns (client vista.ts)."
+    "vista": "A moment to see the nearest landmark whole: the first time a wizard comes within 4 u (or starts there), the camera pulls back on it, holds, and returns (client vista.ts).",
+    "lookout": "On trial, off unless ?lookout= asks for it: while the party's middle is within 8 u, the 3D camera eases back (and leads towards the marker <its id>-at, if there is one) (client view3d/lookout.ts)."
   }
 }

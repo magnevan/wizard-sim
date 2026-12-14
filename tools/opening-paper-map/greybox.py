@@ -160,6 +160,16 @@ objects = [
     flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
 ]
+# the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
+# the three the sheet drew, each with the spot it shows (<id>-at)
+LOOKOUTS = [
+    ('lookout-infirmary', 'the last bend above the infirmary', (260, -56), (260, 16), 'the infirmary well'),
+    ('lookout-harbor', 'the head of the harbor stair', (-122, -38), (-200, 23), 'the quay'),
+    ('lookout-ward', "the ward line's back gate", (0, -156), (0, -217), 'the pylons'),
+]
+for lid, where, (x, y), (ax, ay), what in LOOKOUTS:
+    objects.append({'kind': 'marker', 'id': lid, 'at': [cx(x), cy(y)], 'tag': 'lookout', 'name': f'a lookout: {where}'})
+    objects.append({'kind': 'marker', 'id': lid + '-at', 'at': [cx(ax), cy(ay)], 'name': f'what {where} shows: {what}'})
 for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
     objects.append({'kind': 'marker', 'id': f'start-{k}', 'at': [cx(32 + dx), cy(-132 + dy)], 'name': f"seat {k}'s start, in the teaching court"})
 

@@ -36,15 +36,18 @@ export interface Blow {
  */
 export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
-  const heal = !!o.p?.heal, glass = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass);
+  const heal = !!o.p?.heal, glass = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
+  const physical = (i: number) => o.dmg * o.scale * glass * taken(w, i, RES.physical) * (b.expose[i] ? STATUS.exposeMult : 1);
   setHitKind(HIT_KIND.melee);
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === src || !inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i])) continue;
     // a full-circle sweep pushes outward from you, not along your facing
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
-    let dealt = o.p ? hit(w, i, o.p, hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), false) : 0;
-    if (!heal && o.dmg > 0) {
-      const d = slabBlock(w, i, o.dmg * o.scale * glass * taken(w, i, RES.physical) * (b.expose[i] ? STATUS.exposeMult : 1));
+    // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
+    const blow = { dmg: strikes ? physical(i) : 0, met: false };
+    let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
+    if (strikes && !blow.met) {
+      const d = slabBlock(w, i, physical(i)); // after the elements: an Arcane weapon's own Expose counts
       b.hp[i] -= d;
       if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
       b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;

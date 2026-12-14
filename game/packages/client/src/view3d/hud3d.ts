@@ -5,7 +5,7 @@
  *
  * Back to front: the marks attached to the world (hud-marks.ts: health bars, numbers, the rally ring), the arrows at the
  * edge to what's off screen (edge-marks-core.ts), and the rune HUD's canvases (hud-core.ts: the bar, the queue and spell
- * chips, the stored spell, the wave strip or a mode's banner, Survive's power-ups and run-over card).
+ * chips, the wave strip or a mode's banner, Survive's power-ups and run-over card).
  */
 import * as THREE from 'three';
 import type { World } from '@wizard-sim/sim';

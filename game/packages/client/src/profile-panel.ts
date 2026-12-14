@@ -9,6 +9,7 @@ import { DebugPanel, esc, h, panelSection } from './debug-panel';
 import { prof } from './profiler';
 import { summarize, summaryText } from './profile-stats';
 import { downloadBench, type BenchFile } from './bench';
+import type { PanelButton } from './panel-bar';
 
 /** The graph's stacks: a scope path (inclusive time) each, and the rest. The documented dark categorical steps, in order. */
 const STACK = [
@@ -40,9 +41,8 @@ export class ProfilePanel extends DebugPanel {
   private nextRender = 0;
   private hoverX = -1;
 
-  constructor(private host: ProfileHost, openNow = false) {
-    super('left', 'F7', 'Profile', 'Frame profiler', 4);
-    if (openNow) this.toggle();
+  constructor(button: PanelButton, private host: ProfileHost) {
+    super(button);
   }
 
   override toggle(): void {

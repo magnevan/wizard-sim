@@ -1,9 +1,8 @@
 // Which GPU a --gpu perf run really used, and the uncapped frame rate with nothing busy on screen.
-import puppeteer from 'puppeteer-core';
-import { ROOT, findChrome, startPreview } from './serve.mjs';
+import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
 const stop = await startPreview();
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const browser = await launchChrome({ headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 try {
   const p = await browser.newPage();
   await p.setViewport({ width: 1920, height: 1080 });

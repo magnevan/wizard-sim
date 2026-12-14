@@ -12,7 +12,7 @@
  *   &t=0.4                   seconds after the spell went off (its cast event; t = 0), frozen there (default 0.4)
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
- *                            sparse (the old four goblins), empty, attack (a warband winding up
+ *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
  *                            its attacks at the caster: the telegraphs)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
@@ -137,6 +137,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // camera): they come at it, the brute last, a caster shooting
   // goblins held well beyond a barrier at the wall scene's spot, so shots cross it in the open
   pass: { gob: [[-4, -10, ARCH.swarmer], [-5.6, -10.6, ARCH.swarmer], [-2.4, -10.6, ARCH.swarmer]], hold: true },
+  ward: { gob: [[2, 2, ARCH.caster], [-10, 3, ARCH.caster], [1, -6, ARCH.swarmer]], hold: false },
+  armour: { gob: [[0, -2, ARCH.swarmer], [-10, -2, ARCH.caster], [3, 1, ARCH.caster]], hold: false },
   wall: { gob: [[-5.2, -5.5, ARCH.swarmer], [-2.8, -5.5, ARCH.swarmer], [-4, -6.6, ARCH.swarmer], [-4.5, -9.5, ARCH.brute], [-1, -9, ARCH.caster]], hold: false },
 };
 
@@ -259,6 +261,7 @@ function makeWorld(): World {
   for (const [x, y, arch] of sc.gob) { const i = devSpawnEnemy(w, arch, x, y); if (i >= 0) w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); }
   const own = w.mode;
   w.mode = { ...own, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : QUEUE_MAX) };
+  if (SCENE === 'ward' && WALL_HP < 1) w.mode.regen = () => 0;
   if (sc.hold) devStage(w, { hold: true, puppet: -1, goal: null, aim: 0 });
   devRefillRunes(w, 0);
   return w;
@@ -274,6 +277,21 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   // stream at any rune count (round ice-2).
   if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   step(w, inputs(w, k, d, walkFrom));
+  // In the armour lab the archers throw ice shards, since their usual Arcane bypasses wards.
+  if (SCENE === 'armour') {
+    const m = w.missiles;
+    for (let j = 0; j < m.alive.length; j++) if (m.alive[j] && w.bodies.arch[m.owner[j]] === ARCH.caster && m.look[j] === EL.arcane) {
+      m.els[j * N_EL + EL.arcane - 1] = 0;
+      m.els[j * N_EL + EL.ice - 1] = 1;
+      m.look[j] = EL.ice;
+      if (w.bodies.x[m.owner[j]] > AT[0]) m.wait[j] = 70;
+    }
+    // Keep the target in frame, alive and standing for successive volleys: ice shards (16) fit inside a slab, and any status a shard carries through a breaking slab is cleared.
+    w.bodies.kx[0] = w.bodies.ky[0] = 0;
+    w.bodies.hp[0] = w.bodies.maxHp[0];
+    w.bodies.down[0] = w.bodies.stun[0] = w.bodies.frozen[0] = 0;
+    w.bodies.chill[0] = 0;
+  }
   if (UNDYING || BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];
   if (ICED && k <= sweepFrom) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.frozen[i] = Math.max(w.bodies.frozen[i], 240);
   if (BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) { w.bodies.burn[i] = Math.max(w.bodies.burn[i], 60); w.bodies.burnPool[i] = Math.max(w.bodies.burnPool[i], 40); }
@@ -327,6 +345,12 @@ function stepTo(run: Run, d: Demo, end: number): void {
   for (; run.next < end; run.next++) {
     bodies.beforeStep(w);
     stepLab(w, run.next, d, run.t0 - 12);
+    // Start the lab ward at a fraction of the pool above reserve. The sim still pays upkeep and decides when to break.
+    if (SCENE === 'ward' && WALL_HP < 1 && w.seats.ward[0]) {
+      const at = EL.shield - 1, start = STRUCT.reserve + (runeMax(w, 0, EL.shield) - STRUCT.reserve) * WALL_HP;
+      w.seats.runes[at] = Math.min(w.seats.runes[at], heldPool.get(0) ?? start);
+      heldPool.set(0, w.seats.runes[at]);
+    }
     // ?wallhp=0.2: so a break comes within a clip's length
     if (WALL_HP !== 1) for (let k = 0; k < w.walls.type.length; k++) {
       const id = `${k}:${w.walls.born[k]}`, ty = w.walls.type[k], o = w.walls.owner[k];
@@ -396,7 +420,10 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   // (a frozen frame or a tile updates them until they settle: the casting pose eases a step each draw, bodies-track.ts
   // castS, so one draw would depend on how many came before)
   for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
-  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam, castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
+  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
+    staffTip: i => run.bodies.staffTip(i),
+    wardMesh: (i) => run.bodies.wardMesh(i),
+    castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
   if (HIT) drawHits(run);
   spells.render(renderer, scene, cam, box);
   // for scripts (fx-sheet --metrics): what the last draw cost, and the effects' top names (all of them off = no effect)

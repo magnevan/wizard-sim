@@ -13,6 +13,7 @@ import {
 } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import { DebugPanel, h, panelSection, renderFlags } from './debug-panel';
+import type { PanelButton } from './panel-bar';
 
 const SCALES = [0.25, 0.5, 1, 2];
 
@@ -26,7 +27,6 @@ export class ToolsPanel extends DebugPanel {
   /** Online play (netplay.ts): cheats are off while this says so. */
   online: () => boolean = () => false;
   private steps = 0;
-  private cursor: { x: number; y: number } | null = null;
   private arch = 1;
   /** Where added sections go (null until built). */
   private toolsEnd: Element | null = null;
@@ -34,16 +34,15 @@ export class ToolsPanel extends DebugPanel {
   private el: Record<'msg' | 'pause' | 'flags', HTMLElement> | null = null;
   private scaleBtns: HTMLButtonElement[] = [];
   private toggles: { key: 'infiniteRunes' | 'godMode'; box: HTMLInputElement }[] = [];
-  constructor(private world: World, private camera: ViewCamera, canvas: HTMLElement, openNow = false) {
-    super('right', 'F3', 'Tools', 'Debug tools', 2);
-    canvas.addEventListener('pointermove', (e) => { this.cursor = { x: e.clientX, y: e.clientY }; });
+  /** `cursor`: the pointer's last place over the canvas (screen px), for N's spawn. */
+  constructor(button: PanelButton, private world: World, private camera: ViewCamera, private cursor: () => { x: number; y: number } | null) {
+    super(button);
     addEventListener('keydown', (e) => {
       if (!this.isOpen || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyN') this.spawn();
       else if (e.code === 'KeyP') this.setPaused(!this.paused);
       else if (e.code === 'Period') this.stepOnce();
     });
-    if (openNow) this.toggle();
   }
 
   /** Steps queued by single-step while paused; the loop runs them and they reset. */
@@ -81,7 +80,8 @@ export class ToolsPanel extends DebugPanel {
     if (!this.offline()) return;
     const w = this.world;
     let x = w.bodies.x[0] + 3, y = w.bodies.y[0];
-    if (this.cursor) ({ x, y } = this.camera.screenToWorld(this.cursor.x, this.cursor.y));
+    const c = this.cursor();
+    if (c) ({ x, y } = this.camera.screenToWorld(c.x, c.y));
     const hx = w.dims.w / 2 - 0.6, hy = w.dims.h / 2 - 0.6;
     devSpawnEnemy(w, this.arch, Math.max(-hx, Math.min(hx, x)), Math.max(-hy, Math.min(hy, y)));
     this.cheat();

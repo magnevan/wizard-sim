@@ -35,13 +35,13 @@ export interface Fallen { who: number; tick: number; x: number; y: number; face:
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
-  tint: null, tintK: 0, outline: null, eyeCol: null, eyesShut: 0, fallSide: 0, flashCol: null, bare: 0, crown: 1, alpha: 1, hd: 0,
+  bare: 0,
 });
 
 /** The rig a body is drawn as (view.ts rigOf). */
 export function rigOf(w: World, i: number): RigKind {
   const k = w.bodies.kind[i];
-  if (k === KIND.wizard || k === KIND.double) return 'wizard';
+  if (k === KIND.wizard) return 'wizard';
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
   if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
@@ -215,7 +215,7 @@ export class BodyTrack {
     }
   }
 
-  /** A warband body died: its last rig state goes to onFall (a wizard's Double ends with its own effect, not a fall). */
+  /** A warband body died: its last rig state goes to onFall. */
   private fall(w: World, i: number, tick: number, t: number): void {
     if (!this.onFall || w.bodies.arch[i] === ARCH.vine) return; // a cut vine knot draws back with its vines, it doesn't fall
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
@@ -223,11 +223,6 @@ export class BodyTrack {
     const s = this.rigState(w, i, t, t);
     if (s.kind === 'wizard') return;
     this.onFall({ who: i, tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s } });
-  }
-
-  private ownerOf(w: World, i: number): number {
-    for (let k = 0; k < MAX_SEATS; k++) if (w.seats.double[k] === i) return k;
-    return 0;
   }
 
   /** 1 when seat i's aim is on an enemy within its arrows' range (view.ts aimedAt). */
@@ -249,13 +244,12 @@ export class BodyTrack {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
-    const owner = b.kind[i] === KIND.double ? this.ownerOf(w, i) : i;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;
     s.infuse = s.weapon ? infusion(s.weapon, extrasOf(w.seats.weaponEls, i, s.weapon)).mat : 0;
     s.guard = kind === 'wizard' && seat ? w.seats.guard[i] : 0;
     s.block = kind === 'wizard' && seat && w.seats.guard[i] ? w.seats.guardT[i] : 0;
-    if (kind === 'wizard') s.pal = owner % 4;
+    if (kind === 'wizard') s.pal = i % 4;
     else if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.none) {
       if (arch === ARCH.shieldbearer) { s.pal = 5; s.variant = 5; }
       else if (arch === ARCH.grabber) { s.pal = 4; s.variant = 4; }
@@ -267,7 +261,7 @@ export class BodyTrack {
     s.spd = sp < 0.15 ? 0 : sp < 0.6 ? 0.5 : 1;
     s.face = kind === 'dummy' || kind === 'bramble' || kind === 'sack' ? Math.PI / 2 : b.face[i] * TAU;
     s.faceT = b.face[i] * TAU; s.dist = this.dist[i]; s.turnPh = s.spd ? 0 : this.turnPh[i];
-    if (owner < MAX_SEATS) { s.cast = Math.round(this.castS[owner] * 2) / 2; s.shot = this.shot[owner]; s.shotT = t - this.shotAt[owner]; s.blow = this.blowK[owner]; s.combo = this.combo[owner]; }
+    if (seat) { s.cast = Math.round(this.castS[i] * 2) / 2; s.shot = this.shot[i]; s.shotT = t - this.shotAt[i]; s.blow = this.blowK[i]; s.combo = this.combo[i]; }
     s.charge = kind === 'wizard' && seat && w.seats.handT[i] > TAP ? Math.max(0.01, heavyCharge(w.seats.handT[i])) : 0;
     s.aimed = kind === 'wizard' && seat && w.seats.weapon[i] === EL.ice ? this.aimedAt(w, i) : 0;
     const fa = t - this.flashT[i];

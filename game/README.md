@@ -15,7 +15,7 @@ npm run check:net      # build, then two headless pages host, join and play a co
                        # simulated slow link, then one reloads and rejoins (BroadcastChannel); on the real GPU (--gpu), so it needs one
 npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens / pauses / clears / closes, hosting and
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
-npm run check:report   # build, then the F8 report box in headless Chrome (in the infirmary): it pauses, typing stays in it, Enter opens the issue
+npm run check:report   # build, then the F8 report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter opens the issue
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start (tools/servers/)
 npm run check:sound    # build, then in headless Chrome: every sound of the Sound Gallery rendered offline through the game's audio graph (none
                        # silent or clipping, the variations really differ), then the game: sound starts on input, clips load, voices play,
@@ -36,7 +36,7 @@ npm run move-decls -- a.ts b.ts X,Y       # move top-level declarations between 
 npm run fps:lab -- 10  # a lab page's frame rate on the real GPU, headed Chrome (--page, --query); the page must animate and walk on WASD
 npm run preview        # serve the last build (vite preview)
 npm run artifact       # build + package artifact/ for a claude.ai link
-npm run sync-rules     # after a rules change in tools/spell-atlas/rules-c.js
+npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)
@@ -78,10 +78,10 @@ Reading the numbers: when the GPU falls behind, the driver makes the CPU wait in
 
 **Online co-op:** the Co-op panel (bottom left) hosts or joins a match. On the hosted page and the dev server it runs over WebRTC (Create room, share the four-letter code); `?net=bc` plays between tabs on one machine; on claude.ai it uses the artifact's room. The lobby checks the build and the tuning hash; the match runs `RollbackSession` (2-tick input delay, 1 s rollback window). Remote aim is guessed in world space: a cursor resting on the floor stays there while its wizard walks, and a steady sweep carries on. A remote spell that arrives late is drawn from its first frame and catches up over 0.15 s instead of popping in mid-flight. A player who goes quiet for 2.5 s, or closes the tab, is dropped: the others agree on the last tick anyone holds from them and carry on, their wizard standing still. Anyone can then take the empty seat with **Rejoin** (a reload, or re-entering the room code), starting from a gzipped snapshot. The tools panel (F3) has a **Network test** section: added lag, jitter and loss on this page's traffic, the input delay, and switches that turn both guesses back off for comparing (rewinds per second and wrong guesses are shown live). Code: `packages/client/src/net/`, `packages/net/src/rollback.ts`.
 
-**Debug panels:** three DOM panels, each with a button in the top-right row and a key (their shared shell is `packages/client/src/debug-panel.ts`). Tune and Tools share the right edge (opening one closes the other); Stats opens on the left, so its numbers stay in view while you tune.
+**Debug panels:** three DOM panels, each with a button in the top-right row and a key (their shared shell is `packages/client/src/debug-panel.ts`). They load on first use, as do the F7 Profile panel, the F8 report box, Inspect (Alt), the bench and the `?shot=` scenes (`shots.ts`): `lazy-panels.ts` holds a stand-in for each that the loop talks to, so the entry chunk carries only what play needs. Tune and Tools share the right edge (opening one closes the other); Stats opens on the left, so its numbers stay in view while you tune.
 - **Tune** (F2, `?tune=1`): every number in the sim is a slider; changes apply next tick and persist in the browser; Export / Import share a tuning as JSON. The registry is `packages/sim/src/tuning.ts`; the panel is `tune-panel.ts`. Its **URL options** section lists every URL option (`dev-options.ts`): live ones apply at once, the rest (marked ↻) on a reload, and Copy link copies the address with them.
-- **Tools** (F3, `?tools=1`): infinite runes, god mode, clear / refill / heal, time scale, pause and step, spawn an enemy, start wave N, skip the lull, Survive's new run and power-ups, and the Network test. While it's open: N spawns the chosen enemy at the cursor, P pauses, `.` steps one tick. `tools-panel.ts`; scripts reach it as `wizardSim.tools`.
-- **Stats** (F4, `?stats=1`): fps, tick, state hash, scale, renderer, room, the view's counters, the network line and the tuned / dev-edited / paused flags; then the meters (DPS, damage per rune by spell, runes per minute, time-to-kill per enemy, wave clear times). `stats-panel.ts`. It replaces the old debug line in the top-left corner.
+- **Tools** (F3, `?tools=1`): infinite runes, god mode, clear / refill / heal, time scale, pause and step, spawn an enemy, start wave N, skip the lull, Survive's new run and power-ups, and the Network test. While it's open: N spawns the chosen enemy at the cursor, P pauses, `.` steps one tick. `tools-panel.ts`; `wizardSim.tools` is its stand-in (`lazy-panels.ts` `ToolsSlot`: the loop's reads and `toggle()`, not the panel itself).
+- **Stats** (F4, `?stats=1`): fps, tick, state hash, scale, renderer, room, the view's counters, the network line, a `sound` row naming the clips asked for and missing (only when there are some; the engine also warns of each in the console, once) and the tuned / dev-edited / paused flags; then the meters (DPS, damage per rune by spell, runes per minute, time-to-kill per enemy, wave clear times). `stats-panel.ts`. It replaces the old debug line in the top-left corner.
 
 **Report box:** F8 (or Esc › Resume › Report an issue) opens `report.ts`: one line, Enter, and a pre-filled GitHub issue opens with where you are and the build's commit (`__BUILD_COMMIT__`, from `gitCommit()` in `vite.config.ts`); the frame goes to the clipboard. See `docs/tasks.md`.
 
@@ -96,7 +96,7 @@ content/   the maps: maps/world.ldtk (LDtk 1.5.3) and one .ldtkl per room. READM
 packages/
   content/ @wizard-sim/content (node only): the map build (LDtk -> sim/src/rooms.gen.ts), content:check (with LDtk's pinned
            JSON schema in schema/) and the grid CLI.
-  rules/   @wizard-sim/rules: spell grammar C. rules-c.gen.js is generated from the Atlas's rules-c.js (the source of truth
+  rules/   @wizard-sim/rules: spell grammar D. rules-d.gen.js is generated from the Atlas's rules-d.js (the source of truth
            while rules are reviewed there); index.ts types it. Pure data and string logic, so it is safe in the sim.
   sim/     @wizard-sim/sim: the game. No DOM, no clock, no async, no Math.sin. tsconfig has no DOM lib and a test bans the rest.
     world.ts   all state, in fixed-capacity typed arrays (struct of arrays); buffers() lists them
@@ -137,11 +137,13 @@ packages/
            + .json made by tools/sprites-3d/export.sh; spells3d.ts and fx/ the spell effects; hud3d.ts the HUD over it).
            The HUD's 2D parts are hud-core.ts; a mode's banner and prompts are its RoomView (room-views.ts), so those files
            don't ask which mode they're in. The Esc menu (menu.ts, menu-nav.ts) and the scenario registry (scenarios.ts);
-           the debug panels (tune-panel.ts, tools-panel.ts, stats-panel.ts); the report box (report.ts).
+           the debug panels (tune-panel.ts, tools-panel.ts, stats-panel.ts; loaded on first use through lazy-panels.ts,
+           their buttons panel-bar.ts); the report box (report.ts); the ?shot= scenes (shots.ts).
            Dev-only lab pages (not in the build): cast3d.html (the effects lab and its Studio), kit3d.html (the kit
            greybox), editor.html (the map editor), foliage.html.
 scripts/   sync-rules, make-artifact, and the headless checks and shots behind the npm scripts above, plus one-off *-shot.mjs
-           scripts for single effects (serve.mjs is shared: vite preview + headless Chrome)
+           scripts for single effects (serve.mjs is shared: vite preview, and finding and launching headless Chrome; set
+           CHROME=/path/to/chrome if it isn't found)
 ```
 
 ## The rules that keep it deterministic
@@ -155,7 +157,7 @@ These matter from day one, because rollback (like lockstep) only works if every 
 - **Iterate entity pools by slot index.** No `Map`, `Set` or `for…in` for gameplay state, and every `sort` gets a comparator.
 - **Events are output, not state.** `world.events` is rebuilt every step for the view (VFX, sound) and the modes' late checks. With rollback, the view keys them by (tick, entity, kind). What an event means is its `kind` plus, where that isn't enough, an `ev` id (`EV` in `world.ts`: a death, a banner, a parry, a rally...); `text` is only a label for the screen, so the view, the sound and the modes never compare it. `note` events (EV.shotWalled, EV.slamDone) are facts for the modes, never drawn.
 
-`test/purity.test.ts` enforces the source rules (the generated spell rules included). The golden replay (`test/golden.json`) catches unintended behaviour changes in the Sanctum; `test/mode-hashes.json` pins a hash every 300 ticks of one scripted run in Survive, the battery, the yard, the courtyard and the practice ground, and a mismatch names the mode and the tick. `check:browser` catches divergence between engines (it also runs in CI, `.github/workflows/browser-check.yml`, not yet gating the deploy). **When a gameplay change moves the golden hash or a mode's trail on purpose, re-record it (`UPDATE_MODE_HASHES=1 npx vitest run packages/sim/test/mode-hashes.test.ts`) and say so.**
+`test/purity.test.ts` enforces the source rules (the generated spell rules included). The golden replay (`test/golden.json`) catches unintended behaviour changes in the Sanctum; `test/mode-hashes.json` pins a hash every 300 ticks of one scripted run in Survive, the battery, the yard, the courtyard and the practice ground, and a mismatch names the mode and the tick. `check:browser` catches divergence between engines (it also runs in CI, `.github/workflows/browser-check.yml`, not yet gating the deploy). Every PR also runs `npm run check` (typecheck, comment check and these tests) in CI, `.github/workflows/check.yml`. **When a gameplay change moves the golden hash or a mode's trail on purpose, re-record it (`UPDATE_MODE_HASHES=1 npx vitest run packages/sim/test/mode-hashes.test.ts`) and say so.**
 
 ## Status
 
@@ -224,7 +226,7 @@ Two wizards on one machine, the Atlas rules driving real casts, the Pixel Battle
 1. ~~The cast pipeline~~, ~~spell shapes, statuses, surfaces~~, ~~structures~~, ~~enemies and waves~~ (steps A–C).
 2. ~~**The look** (step D)~~: the Pixel Battlefield actors, floor, lights and HUD and the VFX gallery's effects and deaths are ported (`packages/client/src/art/`). New effects keep being added as features land.
 3. ~~**Local co-op** (step E)~~: gamepads join seats 1–3 in the loop (`gamepad.ts`, `main.ts`), and the camera frames everyone (`camera.ts` follows the living wizards in an arena bigger than the view, such as Survive's). Online co-op came on top (above).
-4. The rules stay as the generated copy of the Atlas's `rules-c.js` (Claude's call: the Atlas is where the user reviews rules, so one source is simpler than a TypeScript port; the typed wrapper covers what the game needs).
+4. The rules stay as the generated copy of the Atlas's rules file (`rules-d.js` since 2026-12-13, `rules-c.js` before) (Claude's call: the Atlas is where the user reviews rules, so one source is simpler than a TypeScript port; the typed wrapper covers what the game needs).
 
 (Steps D and E were the pixel game's; the 3D game replaced it on 2026-11-25 and the pixel code was deleted on 2026-11-30.)
 

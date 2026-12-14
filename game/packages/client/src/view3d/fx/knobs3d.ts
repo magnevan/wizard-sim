@@ -20,6 +20,7 @@ import type * as THREE from 'three';
 import { allKnobs, defKnob, setKnob, type Knob, type KnobOpts } from '../../art/fx-knobs';
 import { onOption, opt } from '../../dev-options';
 
+
 /** `?knobs=` parsed: id -> value. Bad entries are skipped (and reported once). */
 export function urlKnobs(raw = opt('knobs') ?? ''): Record<string, number> {
   const out: Record<string, number> = {};
@@ -72,3 +73,18 @@ export function exposeKnobs(): void {
     set: (vals: Record<string, number>) => Object.entries(vals).filter(([id, v]) => !setKnob(id, v)).map(([id]) => id),
   };
 }
+
+export const sigilKnobs = knobUniforms('3d.sigil', {
+  uKBrightness: [1, { min: 0, max: 2, help: 'Light in the chalk, inscriptions and elemental core' }],
+  uKWidth: [1, { min: .5, max: 2, help: 'Width of the violet strokes' }],
+}).k;
+
+export const orbitKnobs = knobUniforms('3d.sigil', {
+  uKOrbit: [1, { min: 0, max: 2, help: 'Orbital chalk, cores and strikes' }],
+  uKMotes: [1, { min: 0, max: 2, help: 'Rune motes and their track' }],
+  uKLens: [1, { min: 0, max: 2, help: 'Lens inscriptions and amplification flash' }],
+}).k;
+
+export const bodySigilKnobs = knobUniforms('3d.sigil', {
+  uKAura: [1, { min: 0, max: 2, help: 'Aura chalk, elemental nodes and Haste trails' }],
+}).k;

@@ -6,8 +6,7 @@
  * - **Flight:** a bright compact head and a tail that starts as wide as the head and tapers to nothing behind, the
  *   flames tearing backward off it (never rising), the tail hanging a moment where the ball passed.
  * - **Charge:** the ball growing and churning at the staff (ChargeRec).
- * - **Impact:** the ball's mass washes ON the way it flew (a body, the floor at max range, or a body a charged ball goes
- *   through), never a round stamp; then smoke and embers carried on, gone in about 1.5 s (no scorch: see aftermath()).
+ * - **Impact:** the ball's mass washes ON the way it flew (a body or the floor at max range), never a round stamp; then smoke and embers carried on, gone in about 1.5 s (no scorch: see aftermath()).
  *   The splash (MissileRec.rings, the sim's three zones) is drawn as ONE blast, not three rings: dense and white-hot on
  *   the end, thinning outward through the reduced zone into a thin sheet of heat, licks and embers that die about the
  *   outer ring's edge, so its visible reach is the sim's (knob `rings` draws the zones for checking).
@@ -62,20 +61,11 @@ ${MARCH}
 uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uWash, uSalt, uFlown, uSmokeK, uSpl, uR1, uR3;
 // the head's half-lengths against its radius: in front, behind, across (stretched in flight, squashed at launch and hit)
 uniform vec3 uHS;
-// bursts where a charged ball went through a body: (u along the frame, z across, s since, 1 if set)
-uniform vec4 uT0, uT1;
 in vec3 vWorld;
 out vec4 fxColor;
 ${JET_GAS_RAMP}
 // where the head's mass is (frame units) at impact time i: the blast core stays on the end, pushed on only a little
 vec3 headC(float i) { return vec3(0.4 * max(uR1, 0.3 * uSpl) * (1.0 - exp(-i / 0.08)), 0.25 * i * i, 0.0); }
-float burst(vec3 l, vec4 T, float R) {
-  if (T.w < 0.5 || T.z > 0.6) return -3.0;
-  float s = T.z;
-  vec3 c = vec3(T.x + 0.6 * uWash * (1.0 - exp(-s / 0.1)), 0.15 * s, T.y);
-  float Rb = R * (0.7 + 2.2 * min(s, 0.3));
-  return (1.0 - length((l - c) / vec3(Rb * 1.6, Rb, Rb * 1.25))) * 1.2 - 2.6 * smoothstep(0.1, 0.5, s);
-}
 // the splash's reduced ring (radius uSpl, centred 0.3 of it on along the line): fire laid low over the whole disc behind
 // a front that runs on from the end to its far edge, its leading edge a taller jet, the whole gone to soot by 0.75 s
 float gSpl = 0.0, gF = 0.0, gRr = 9.0;
@@ -136,7 +126,7 @@ vec2 gas(vec3 l, vec3 w) {
     // a thin ribbon of smoke peeling off the tail's back half, dark against the sand, never further back than the staff
     float ss = -l.x / max(uTail, 0.05);
     float smoke = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / (R * (0.3 + 0.25 * ss))) * 0.55 - 2.5 * (1.0 - smoothstep(0.5, 0.95, ss)) - 2.5 * smoothstep(1.2, 1.7, ss) - 3.0 * step(uFlown, -l.x) - 3.0 * smoothstep(0.0, 0.5, imp) - 4.0 * (1.0 - uSmokeK);
-    base = max(max(head, tail), max(burst(l, uT0, R), burst(l, uT1, R)));
+    base = max(head, tail);
     // the splash: the body and the outer reach met softly (a smooth max); gOut 0 in the body .. 1 out in the reach
     float spl = splashB(l, w.y - uFloorY), outr = outerB(l, w.y - uFloorY);
     float sb = max(spl, outr) + 0.12 * exp(-abs(spl - outr) * 8.0);
@@ -218,7 +208,7 @@ class GasBall {
     ...volFrame(),
     uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorY: { value: 0 }, uWash: { value: 1 }, uSalt: { value: 0 }, uFlown: { value: 0 }, uSmokeK: { value: 1 },
     uSpl: { value: 0 }, uR1: { value: 0.5 }, uR3: { value: 0 }, uHS: { value: new THREE.Vector3(1, 1, 1) },
-    uT0: { value: new THREE.Vector4() }, uT1: { value: new THREE.Vector4() }, uSeed: { value: 0 },
+    uSeed: { value: 0 },
   };
   constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.fire.gas'); }
   dispose(): void { disposeMesh(this.mesh); }
@@ -461,14 +451,6 @@ export class Fireball implements MissileLook {
     const fy = this.heightAt(head[0], head[2]);
     u.uFloorY.value = fy + 0.02;
     let lox = -(Math.min(b.tail * 1.7, b.fl * b.sp) + R * 1.3);
-    const T = [u.uT0.value, u.uT1.value];
-    for (let i = 0; i < 2; i++) {
-      const h = r.through[i];
-      if (!h) { T[i].set(0, 0, 0, 0); continue; }
-      const dx = h.x - head[0], dz = h.z - head[2], ua = dx * dir[0] + dz * dir[2], za = dx * side[0] + dz * side[2];
-      T[i].set(ua, za, td - h.t, 1);
-      lox = Math.min(lox, ua - R * 2);
-    }
     const hit = imp >= 0;
     // on the hit the box holds every ring (until the outer ring's heat is gone)
     const Ro = imp < 0.6 ? Math.max(Rs, r3) : Rs;
@@ -484,7 +466,6 @@ export class Fireball implements MissileLook {
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uSpl.value = 0; u.uHS.value.set(1, 1, 1);
-    u.uT0.value.set(0, 0, 0, 0); u.uT1.value.set(0, 0, 0, 0);
     const fy = this.heightAt(p[0], p[2]);
     u.uFloorY.value = fy + 0.02;
     u.uLo.value.set(-R * 1.4, Math.max(fy - p[1], -R * 1.4), -R * 1.4); u.uHi.value.set(R * 1.4, R * 1.6, R * 1.4);
@@ -530,7 +511,6 @@ export class Fireball implements MissileLook {
       this.B.seg(L_SMOKE, add(b.head, dir, R * 0.15), add(b.head, dir, R * 0.15), R * 1.4, 0.6 * k, r.seed, P.glow, 0, 0.3, 0.1);
     }
     if (imp >= 0) this.washSheets(b, core);
-    for (const h of r.through) this.passSheets(b, h);
   }
 
   /** The hit: the ball's flames carried on the way it flew, fanning out and slowing, burning out. */
@@ -620,21 +600,6 @@ export class Fireball implements MissileLook {
     }
   }
 
-  /** A charged ball going through a body: its flames torn forward round it. */
-  private passSheets(b: Ball, h: MissileRec['through'][number]): void {
-    const { r, n, R, dir, side } = b, t0 = b.tau - (h.t - r.t0);
-    if (t0 < 0 || t0 > 0.5) return;
-    const p0: V3 = [h.x, this.heightAt(h.x, h.z) + r.y, h.z];
-    for (let j = 0; j < 8 + 3 * n; j++) {
-      const sd = r.seed * 0.37 + h.who * 11 + j * 9.3, t = t0 - hash(sd) * 0.04, life = 0.25 + 0.2 * hash(sd + 1);
-      if (t < 0 || t > life) continue;
-      const q = t / life, th = (hash(sd + 2) - 0.5) * 1.8;
-      const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), (hash(sd + 3) - 0.3) * 0.6, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
-      const p = add(p0, vd, 1.4 * (1 - Math.exp(-t / 0.1)));
-      this.B.seg(L_FLAME, add(p, vd, R * 0.2), add(p, vd, -R * 1.1), R * (0.7 * (1 - q) + 0.2), 1, sd, P.sheet, q, 0.3 + 0.6 * q, 0);
-    }
-  }
-
   // ---- mode 2 ----
 
   private strandBall(b: Ball, td: number): void {
@@ -688,18 +653,6 @@ export class Fireball implements MissileLook {
         }
       }
       if (imp < 0.3) this.B.seg(L_GLOW, add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), R * (1.8 + 2 * imp), Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.1, 0.2);
-    }
-    for (const h of r.through) {
-      const t0 = b.tau - (h.t - r.t0);
-      if (t0 < 0 || t0 > 0.4) continue;
-      const p0: V3 = [h.x, this.heightAt(h.x, h.z) + r.y, h.z];
-      for (let j = 0; j < 6 + 2 * n; j++) {
-        const sd = r.seed * 0.41 + h.who * 7 + j * 5.9, th = (hash(sd) - 0.5) * 2.0;
-        const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), (hash(sd + 1) - 0.3) * 0.7, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
-        const q = t0 / 0.4;
-        const p1 = add(p0, vd, 1.3 * (1 - Math.exp(-t0 / 0.08))), p2 = add(p0, vd, 1.3 * (1 - Math.exp(-Math.max(0, t0 - 0.06) / 0.08)));
-        this.B.seg(L_FLAME, p2, p1, R * 0.22 * (1 - q) + 0.02, 1 - q, sd, P.strand, 0, 0.2 + 0.8 * q, R * 0.06);
-      }
     }
     void td;
   }

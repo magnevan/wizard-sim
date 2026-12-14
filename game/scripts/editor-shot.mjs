@@ -4,15 +4,14 @@
 // editor talks to that server's scene server; --keys are pressed before the shot (e.g. "t" for the top view, "c" for
 // corners). Prints the page's console errors, if any.
 import { resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { findChrome } from './serve.mjs';
+import { launchChrome } from './serve.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const url = opt('url', process.env.MAP_EDITOR_URL ?? 'http://127.0.0.1:5187'), scene = opt('scene', 'patch-b');
 const keys = opt('keys', ''), wait = Number(opt('wait', '1200'));
 const out = resolve(args[0] ?? 'shots/editor.png');
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
   const errors = [];

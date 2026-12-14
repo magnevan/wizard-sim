@@ -3,16 +3,16 @@
  * 0 = none), and a spell's elements are N_EL counts in a Uint8Array slice, so effects can carry
  * their payload in typed arrays.
  *
- * Ids 1..9 are the keyed elements (rules.BASE), each with a rune pool. Id 10 is Ice, Water + Cold
- * combined into one queue rune: it has no key and its pool's max is always 0 (KEYED_EL).
+ * Ids 1..9 are the keyed elements (rules.BASE), each with a rune pool. Ids 10 and 11 are the combined runes,
+ * Ice (Water + Cold) and Steam (Water + Fire): one queue rune each, with no key, and their pools' max is always 0 (KEYED_EL).
  */
 import { rules, type Element } from '@wizard-sim/rules';
 
-export const N_EL = 10;
+export const N_EL = 11;
 /** The keyed elements: ids 1..KEYED_EL have keys and pools. */
 export const KEYED_EL = 9;
 export const EL = {
-  water: 1, life: 2, shield: 3, cold: 4, lightning: 5, arcane: 6, sigil: 7, fire: 8, earth: 9, ice: 10,
+  water: 1, life: 2, shield: 3, cold: 4, lightning: 5, arcane: 6, sigil: 7, fire: 8, earth: 9, ice: 10, steam: 11,
 } as const satisfies Record<Element, number>;
 
 export const elementName = (id: number): Element => rules.ALL[id - 1];
@@ -22,11 +22,40 @@ export const elementId = (el: Element): number => EL[el];
 for (const el of rules.ALL) if (rules.ALL.indexOf(el) + 1 !== EL[el]) throw new Error('EL ids out of step with rules.ALL');
 if (rules.ALL.length !== N_EL || rules.BASE.length !== KEYED_EL) throw new Error('N_EL out of step with rules.ALL');
 
-/** How many runes of keyed pool `id` the counts at slot `at` cost: each Ice costs a Water and a Cold. 0 for Ice itself. */
+/**
+ * The keyed runes a combined rune is made of, in the rules' order (Ice: Water, Cold; Steam: Water, Fire), by id; [] for a
+ * keyed element. In a queue slot the first part owes bit 1 and the second bit 2 (cast.ts ghosts).
+ */
+export const PARTS: readonly (readonly number[])[] = Array.from({ length: N_EL + 1 }, (_, id) =>
+  id > KEYED_EL ? (rules.ELEMENTS[elementName(id)].of ?? []).map((e) => EL[e]) : []);
+
+/** How many runes of `id` a queue slot holding `q` keeps from its pool: its paid parts (owe bit 1 the first part or the rune itself, bit 2 the second). */
+export function slotHolds(q: number, owe: number, id: number, paid = true): number {
+  const want = (bit: number) => (paid ? !(owe & bit) : !!(owe & bit));
+  if (q <= KEYED_EL) return q === id && want(1) ? 1 : 0;
+  const [a, b] = PARTS[q];
+  return (a === id && want(1) ? 1 : 0) + (b === id && want(2) ? 1 : 0);
+}
+
+/**
+ * Counts of a queue as its payload sees it: a Steam rune is a Water and a Fire (the scald), so every effect, cost and
+ * resistance reads Steam as C's Water + Fire mix did. Ice stays its own rune (its damage and shards are its own).
+ */
+export function payloadCounts(queue: readonly Element[], out = new Uint8Array(N_EL)): Uint8Array {
+  countsOf(queue, out);
+  const st = out[EL.steam - 1];
+  if (st) { out[EL.steam - 1] = 0; out[EL.water - 1] += st; out[EL.fire - 1] += st; }
+  return out;
+}
+
+/** How many runes of keyed pool `id` the counts at slot `at` cost: each Ice costs a Water and a Cold, each Steam a Water and a Fire. 0 for the combined runes themselves. */
 export function poolCost(flat: Uint8Array, at: number, id: number): number {
   if (id > KEYED_EL) return 0;
-  const n = flat[at * N_EL + id - 1];
-  return id === EL.water || id === EL.cold ? n + flat[at * N_EL + EL.ice - 1] : n;
+  const o = at * N_EL, n = flat[o + id - 1];
+  if (id === EL.water) return n + flat[o + EL.ice - 1] + flat[o + EL.steam - 1];
+  if (id === EL.cold) return n + flat[o + EL.ice - 1];
+  if (id === EL.fire) return n + flat[o + EL.steam - 1];
+  return n;
 }
 
 /** Counts of each element (index = id - 1) in a queue of names. */

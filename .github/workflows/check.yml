@@ -1,0 +1,31 @@
+# Typecheck, comment check and the vitest suite on every PR, so a red PR shows before merge.
+# pages.yml calls this workflow after a push to main and deploys only if it passes.
+# A PR's run checks the PR merged into main, so two PRs that pass apart but fail together show here.
+name: Check
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+# The event name keeps a run called by pages.yml (push) apart from a PR's or a manual one.
+concurrency:
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - run: npm run check

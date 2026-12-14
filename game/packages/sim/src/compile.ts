@@ -7,7 +7,7 @@
  * keep the element counts and recompute what they need.
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
-import { EL, countsOf } from './elements';
+import { EL, elementName, payloadCounts } from './elements';
 import { SHAPES } from './config';
 
 /** Is this imbued burst a line? Earth makes it one, leading it or lending it its shape (a Life burst with Earth). */
@@ -32,9 +32,9 @@ export type Shape =
   | 'nova' | 'quake' | 'discharge'                        // Area
   | 'patch' | 'blast' | 'geyser' | 'strike' | 'spring'    // Place
   | 'swing' | 'palm' | 'imbue'                            // Weapon (swing: the bare staff; imbue: the imbued burst)
-  | 'self' | 'blink' | 'store'
+  | 'self' | 'blink'
   | 'wave' | 'ring' | 'arcwall' | 'drawnwall' | 'ward' | 'guard' // Shield
-  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'lens' | 'wand' | 'weapon' | 'aura' | 'double' // Sigil
+  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'lens' | 'wand' | 'weapon' | 'aura' // Sigil
   | 'todo';                                               // in the rules, not in the engine yet
 
 /** The S2 shape change that bends a spell (only the leading one applies). */
@@ -83,8 +83,10 @@ function lendOf(counts: Uint8Array): Element | null {
 
 export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: boolean } = {}): SpellSpec {
   const d = rules.resolve(queue, cast, opts);
-  const counts = countsOf(queue);
-  const form = d.form ? EL[d.form] : 0;
+  // A Steam rune is a Water and a Fire in the payload: its spells are the scald spells (the spray, burst, cloud, coats).
+  const counts = payloadCounts(queue);
+  const steam = (e: string | null): number => (e === 'steam' ? (counts[EL.fire - 1] > counts[EL.water - 1] ? EL.fire : EL.water) : e ? EL[e as Element] : 0);
+  const form = steam(d.form);
   const has = (e: Element) => counts[EL[e] - 1] > 0;
   const heal = d.form === 'life';
   // A support spell carries no harmful mixes.
@@ -92,9 +94,9 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
   const freeze = !heal && has('ice');
   const spec: SpellSpec = {
     title: d.title, cast, shape: 'todo', counts, form, formN: form ? counts[form - 1] : 0, sizeN: form ? counts[form - 1] : 0, power: queue.length,
-    look: d.look ? (EL as Record<string, number>)[d.look] ?? form : form,
+    look: d.look === 'steam' ? EL.water : d.look ? (EL as Record<string, number>)[d.look] ?? form : form,
     mod: d.shape ? MOD[d.shape as string] ?? null : null,
-    heal, scald, freeze, channel: false, charge: false, wall: 0, sub: d.sub ? EL[d.sub as Element] : 0,
+    heal, scald, freeze, channel: false, charge: false, wall: 0, sub: steam(d.sub),
   };
   if (!queue.length) { if (cast === 'conjure') spec.shape = 'swing'; return spec; } // an empty Weapon cast: a plain staff swing
   const lookName = d.look as string | null;
@@ -102,10 +104,10 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
 
   if (has('shield')) spec.wall = has('earth') ? WALL.rock : has('ice') ? WALL.ice : queue.some((e) => e !== 'shield') ? WALL.curtain : WALL.barrier;
   if (cast === 'self') {
-    spec.shape = d.id === 'elements/self' ? 'self' : d.id === 'shield/self' ? 'ward' : queue.length > 1 ? 'aura' : 'double'; // Sigil alone on yourself: the Double
+    spec.shape = d.id === 'elements/self' ? 'self' : d.id === 'shield/self' ? 'ward' : 'aura'; // Sigil alone on yourself: Haste (an aura with no elements)
     return spec;
   }
-  switch (d.form as Element) {
+  switch ((d.form === 'steam' ? elementName(form) : d.form) as Element) {
     case 'life': {
       const L = lendOf(counts);
       if (L) spec.sizeN = counts[EL[L] - 1];
@@ -144,9 +146,9 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (d.form === 'water' && !scald && (cast === 'force' || cast === 'area' || cast === 'conjure')) spec.mod = 'push'; // the Water burst pushes too
       return spec;
     case 'sigil':
-      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'store'; // Sigil alone: the stored spell (Blink is Shield's)
+      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'lens'; // Sigil alone: the Lens, placed like a turret (Blink is Shield's)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
-      else if (cast === 'place') spec.shape = d.sub ? (d.drag ? 'lineglyph' : 'glyph') : 'lens';
+      else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
       else spec.shape = d.sub ? 'weapon' : 'wand';
       return spec;
     case 'shield':

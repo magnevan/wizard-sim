@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as crag-ram.png in the current directory. Reply with just the file name.
+
+The attached images are references. The first is a concept sheet of creatures from our game (a stylised co-op wizard game seen from a steep top-down camera); take the creature's design from it, not its painted style. The second is a 3D-model reference picture of a goblin from the same game: match its rendering style and finish (clean stylised 3D game model, smooth readable shapes, simple colours, soft even turntable lighting).
+
+Subject: a creature model reference for an image-to-3D tool. One creature only, full body, the whole figure in frame with a wide margin around it, centred, on a plain pure white background, no ground, no base, no shadow, no scenery, no effects (no glow, smoke, fire, sparks, dust or water drips), no text.
+
+Pose: standing square and still on all four legs, legs straight and a little apart so each leg is clearly separated from the others and from the belly, head level, mouth closed, tail hanging free and clear of the legs. Seen from a three-quarter front view (turned about 30 degrees to the viewer's left), at a slightly raised eye level, so the face, one side and all four legs read.
+
+The crag ram: a heavy mountain ram, stocky and muscular, shaggy tan-and-cream fleece, dark hooves, a broad blunt face. Its huge curled horns are crusted with violet amethyst crystals along their outer curl, the strongest part of its silhouette. Real animal first, crystals second.

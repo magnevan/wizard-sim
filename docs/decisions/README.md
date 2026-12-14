@@ -80,6 +80,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-14 · [The surface grid skips its read while nothing burns or is wet, and the puddles draw only while something is wet](code/2026-12-14-idle-surface-grid.md)
 - 2026-12-14 · [Batched kit pieces leave the scene for a detached shelf](code/2026-12-14-kit-shelf.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)

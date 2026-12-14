@@ -167,6 +167,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)
 - 2026-12-14 · [A beam's target shows its new statuses and hit flash only once the beam's look reaches it](code/2026-12-14-beam-status-wait.md)
 - 2026-12-14 · [Each spell effect frees what it made, and a test holds Spells3D.dispose() to it](code/2026-12-14-effects-free-what-they-make.md)
+- 2026-12-14 · [Every spell effect exists before the loading screen's warm-up](code/2026-12-14-effects-ready-before-first-cast.md)
 - 2026-12-14 · [The surface grid skips its read while nothing burns or is wet](code/2026-12-14-idle-surface-grid.md)
 - 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
 - 2026-12-14 · [The sim tags a wall's end with an event, and both a break and a wall running out shed debris](code/2026-12-14-wall-break-events.md)

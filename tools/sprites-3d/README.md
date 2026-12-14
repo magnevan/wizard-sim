@@ -105,8 +105,13 @@ The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` 
 | groundskeeper (infirmary) | `01a246e4-d5dd-7439-9a0b-85d9a5981fd6` | `01a246e7-ae52-7283-9bd2-91225c18e4d7` | `01a246e8-893f-70b1-9c23-3db213e72287` |
 | wounded (infirmary) | `01a246f2-e42a-734b-923a-07624f58b013` | `01a246f4-3a2a-77b3-bbcd-a5dc0565c8f3` | `01a246f4-a17f-72f7-8e89-cc6a1c9fd474` |
 | wounded2 (infirmary) | `01a246f2-eee3-74ad-91a0-6d0a797e7e1a` | `01a246f4-4c05-7143-8d10-8b397a2cb20b` | `01a246f4-a330-70ef-98ea-7d78d493d762` |
+| rift-wolf (creature) | `01a27456-e7d2-77c4-86ae-17eb7da8519b` | `01a27457-a3f8-7256-ad62-27be5b33163b` | `01a27458-3682-7634-a761-1e0a0163cce3` |
+| crag-ram (creature) | `01a27457-40ab-7127-8dad-a4844d8d8a37` | `01a27458-91e8-77ac-b0c4-daf03b42d33d` | `01a27459-3ae4-7483-8e3b-349e4caae8b4` |
+| rift-aurochs (creature) | `01a27457-40ca-7440-95d4-4005da64c751` | `01a27458-9273-73f3-a5c8-a9194a7e5b04` | `01a27459-3adc-752c-9a9b-bc3302010bc1` |
+| gorse-imp (creature) | `01a27457-40d8-77c2-a66d-3beb9f8d25e8` | `01a27458-9223-76c4-937b-9b79267eb5be` | `01a27459-3ae6-739a-bf6f-56f3120167d4` |
+| brine-crab (creature) | `01a27457-3f78-770a-ab9e-bc3cdcd3eef1` | none | none |
 
-The hooded raider's are listed above under `--anim`. Credits spent: 40 on the hooded raider, 142 on the five (75 models, 25 rigs, 42 clips).
+The hooded raider's are listed above under `--anim`. Credits spent: 40 on the hooded raider, 142 on the five (75 models, 25 rigs, 42 clips); 128 on the five creatures of 2026-12-14 (75 models, 20 rigs, 33 clips).
 
 The infirmary's people (2026-12-05, 163 credits for five) are scenery characters, not yet in the game. The two wounded soldiers' bed clips don't all lie the same way. Sleep Normally, Groan Holding Stomach, Sit Lie Bed and Stand Up lie with the head 0.6 m behind the hips (−forward). Toss and Turn lies the other way (head 0.5 m forward), so it needs a 180° yaw on the cot; don't edit the clip. Stand Up ends 0.5 m forward of where it starts, stepping off the cot's foot. The hips stay within 5 cm in the lying clips.
 
@@ -129,3 +134,9 @@ The players' wizard went through the same pipeline on 2026-11-17, because the co
 ## From tools/CLAUDE.md
 
 character sprites from 3D models (the goblins first, any creature after): a model is posed either by our shared skeleton with moves as code, or by Meshy's rig playing its library clips (`--anim`, humanoids only); every frame is rendered in 8 directions and turned into pixel art. Models are written by Codex or made in Meshy (smart topology, about 15k triangles, so they rig without a remesh). `export.sh` writes the game's live 3D models (`game/content/assets/models/`, drawn by `art/live3d.ts`); the baked sheets (`roster.sh`, `pack.py`) are the fallback. `roles.py` and `roster-opts.sh` hold each character's clips and options for both. See its README.
+
+## Creature models on hand (2026-12-14)
+
+The rift wolf, crag ram, rift aurochs, gorse imp and brine crab, candidates from the [encounters brainstorm](../../docs/explorations/2026-11-16-opening-encounters.md), were modelled, rigged and given clips from a cloud session through the API ([the batch](../../docs/explorations/2026-12-14-meshy-batch.md), every task in [`tools/meshy/ledger.jsonl`](../meshy/ledger.jsonl)). Their pictures are in `input/creatures/` and their prompts in `prompts/creatures/`. **Meshy now rigs four-legged animals** (`animation_type: quadruped`, 5 credits, with a walk and a run), so the wolf, ram and aurochs use Meshy's rig, not ours. Four-legged clips from the library fit any four-legged rig, whatever animal they're named for: `meshy.py actions` lists them (`rig_type: quadruped`). The crab has eight legs and can't be rigged by Meshy; the first route above (our skeleton) is still the way for it.
+
+Each folder holds `model.glb` (unrigged), `walking.glb`, `running.glb`, their `*_armature.glb`, and `clips.glb`, whose clip names are Meshy's (`leopard_skill2`, `horse_Sprint`, ...); the exploration's table says which move each one stands for. **Undecided for the game:** the user isn't sure all of these enemies will be in it. They're kept as stock: not in `ROLES`, `roster-opts.sh` or the sim, and nothing should assume they will be. Add one only after the user decides it's in.

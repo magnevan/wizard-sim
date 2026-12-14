@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as sheet-waterworks.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of the waterworks near our wizard academy: stylised 3D game art, weathered stone, brass pipes, warm light. Match its style.
+
+Draw a sheet of five separate game assets for an image-to-3D tool, in exactly that style, on a plain light grey background, all standing on one shared ground line in a single row, with wide even gaps between them (about half an object's width of plain background), so no two touch or overlap. All are seen from slightly above in the same three-quarter view, each upright on its own with nothing under it, at one consistent scale. Each object is solid and complete all round.
+From left to right: a sluice gate, a timber gate in an iron and stone frame with a brass winding wheel on top; a brass valve wheel on a short pipe stand; a brass pressure gauge on a cast-iron post; a hand pump with a long iron handle on a stone block; a coiled leather hose on an iron reel.
+Nothing else in the image: no ground, no shadows joining them, no plants, no people, no water, no smoke, no fire, no glow, no text.

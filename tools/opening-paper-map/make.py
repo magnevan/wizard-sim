@@ -334,4 +334,5 @@ def main():
     for w, n, l, o in rows: print(w, round(l), f'{l / SCREEN:.0f} screens', f'{l / SPEED:.0f} s', f'{100 * o / l:.0f}% old')
     print('total', round(t), f'{t / SPEED / 60:.1f} min', f'{100 * to / t:.0f}% old', 'page', len(page) // 1024, 'KB')
 
-main()
+if __name__ == "__main__":
+    main()

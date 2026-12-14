@@ -2134,4 +2134,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the guards',
   },
+  {
+    id: 'sigil-3',
+    group: 'Sigil',
+    topic: 'Devices',
+    tab: 'Redone',
+    el: 'neutral',
+    date: '2026-12-14',
+    title: 'Sigil, redone after “these are all very ugly”',
+    lead: 'Codex (gpt-6.3-astra) was given your verdict on sigil-2, the chalk-diagram concept (panel 6), the colour rule, the effects you kept as the bar (Arcane’s circle, Shield’s glass) and what each spell must show in play, and left to choose how. It rebuilt every Sigil effect on one shared shader: a narrow white-violet stroke inside a wider violet haze, with the paving showing through. My read: the line work is much closer to the concept than sigil-2 (thin bright strokes, not flat magenta tubes); at the game camera the devices are still small and thin, and the snare reads as a diagram under the goblin more than a hold.',
+    items: [
+      { id: 'devices', title: 'Devices', text: 'Left of each pair at the game camera (view 26), right close. Turrets: the obelisk rises out of a square inscribed in two circles, dark facets and thin rune cuts round a jewel in the element’s colour; its shot is the element’s own spell. Glyph: an eight-point seal with one jewel per charge on its near edge; the centre lights when armed; each trigger throws up a flash, takes a jewel away and redraws the seal over the re-arm. Snare: lines drawn taut from six points on the floor to a collar round the goblin, released when the hold ends. Lens: the refracting ring with four compass points. Orbitals: faceted element cores with paired wakes; motes are small hollow diamonds.', img: ['sigil-5-devices.jpg'], vid: [['sigil-5-charges.mp4', 'A glyph spending its charges and re-arming'], ['sigil-5-snare.mp4', 'The snare binding a goblin and letting go']], ask: 'How do the devices look now?' },
+      { id: 'bodies', title: 'Auras, Haste and the Lightning aura', text: 'An aura’s ring raises three of its joints into jewels in the element’s colour (Fire here). Haste has its own shape: swept violet feathers opening behind you as you move, with chevrons passing underneath. The Lightning aura’s jewels are violet, forks climb its threads, and its strike runs from you to the enemy it hits.', img: ['sigil-5-bodies.jpg'], vid: [['sigil-5-lightning.mp4', 'The Lightning aura striking']], ask: 'How do the auras and Haste look now?' },
+    ],
+    general: 'Anything else about Sigil',
+  },
 ];

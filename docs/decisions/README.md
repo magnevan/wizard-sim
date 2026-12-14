@@ -30,6 +30,7 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-14 · [The Lens is cut: Sigil alone on Force is no spell](design/2026-12-14-lens-cut.md)
 - 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
 - 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
 - 2026-12-10 · [An Ice ring or burst no longer bursts or chains off the bodies it strikes](design/2026-12-10-ice-rings-no-spread.md)

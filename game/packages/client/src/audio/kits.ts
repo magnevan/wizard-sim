@@ -71,7 +71,7 @@ export interface Kit {
   /** A device taken back. */
   dismiss?: readonly KitLayer[];
   /**
-   * One spell's own cast, in place of its shape's, by the sim's shape: `lens`, or `aura+lightning` for that
+   * One spell's own cast, in place of its shape's, by the sim's shape: `turret`, or `aura+lightning` for that
    * one with Lightning in it. A spell is its own thing on screen, so it wants a sound cut to what you see.
    * Empty means silent, for a spell with no sound of its own yet that shouldn't borrow a wrong one.
    * `hold:aura+fire` is what plays for as long as that aura lasts, after its cast. `queue`, in Sigil's

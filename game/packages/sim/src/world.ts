@@ -269,6 +269,11 @@ export const EV = {
   slamDone: 20,
   /** A note for the view: wall `who` (a slot) took `amount` damage at (x, y), on the segment; `src` 1 when the shot was turned back. */
   wallHit: 21,
+  /**
+   * A wall gone (burst at its middle): `wallBreak` when its hp ran out or its force field gave way, `wallExpired` when a
+   * rock or ice wall's life ran out (it crumbled or melted away).
+   */
+  wallBreak: 22, wallExpired: 23,
 } as const;
 
 export interface SimEvent {

@@ -53,7 +53,7 @@ Agreed with the user on 2026-11-29 ([VFX tooling](threads/vfx-tooling.md)): chec
 
 Use it when agents iterate an effect before the user sees it (settled on the beams, round `combo-5`, 2026-12-02: "the initial 3 versions helped a lot"). For a small change, or one tuned live with the user, skip it. The prompts are in [`tools/vfx-loop/`](../tools/vfx-loop/README.md).
 
-1. **Brief** the builder: the user's words, what to start from, what was rejected. Keep it short.
+1. **Brief** the builder: the user's words, what to start from, what was rejected. Keep it short. Say what the user saw and what the effect does in play, not how to build it: the builder is a frontier model (the user, 2026-12-14: "I feel like you're being way too prescriptive with Astra. It's a frontier model, it doesn't need you to do this"). Only the hard constraints go in as rules: rollback-safe, no sim changes, the ports, what to deliver.
 2. **Three structurally different candidates** (different techniques or silhouettes, not settings), behind a mode knob. This step did the most.
 3. **A fresh, absolute judge:** terrible / weak / ok / good, whether it matches what the user described, three to five checks from the user's quotes, and the single biggest problem. Never ask "better than before?".
 4. **Refine the winner** with the critic. Keep a change only if the verdict holds or improves. **Stall rule:** the same biggest problem twice means switch to the runner-up or ask the advisor once; never more tuning. If it stalls again, reuse a kept effect or ask the user.

@@ -29,9 +29,9 @@ describe('the courtyard', () => {
     const w = createWorld(7, 1, { room: 'court' });
     put(w, 0, 'gate-yard');
     run(w, 1);
-    expect(w.mode.leaveTo?.(w)).toBe('yard');
+    expect(w.mode.leaveTo?.(w)).toEqual({ room: 'yard' });
     put(w, 0, 'gate-battery');
     run(w, 1);
-    expect(w.mode.leaveTo?.(w)).toBe('infirmary');
+    expect(w.mode.leaveTo?.(w)).toEqual({ room: 'infirmary', arrive: 'gate-court' });
   });
 });

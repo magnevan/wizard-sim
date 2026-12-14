@@ -1,7 +1,8 @@
 export * from './world';
 export { createWorld } from './create';
+export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint } from './arrive';
 export { MODES, modeOf } from './modes';
-export type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
+export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';
 export { spawnEnemy, type EnemyOpts } from './spawn';
 export { possessed } from './possess';
 export { archAt, goStep, groupNow, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';

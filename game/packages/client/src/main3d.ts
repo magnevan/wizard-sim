@@ -16,7 +16,7 @@
  * why: code/2026-12-10-lazy-dev-panels
  */
 import {
-  DT, KEYED_EL, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
+  DT, KEYED_EL, arriveCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -194,8 +194,8 @@ async function boot(): Promise<void> {
     const to = world.mode.leaveTo?.(world);
     if (!to || leaving || headless) return;
     leaving = true;
-    const next = scenarioOfRoom(to);
-    queueMicrotask(() => switchScenario(next));
+    const next = scenarioOfRoom(to.room), at = to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive);
+    queueMicrotask(() => switchScenario(next, at));
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {

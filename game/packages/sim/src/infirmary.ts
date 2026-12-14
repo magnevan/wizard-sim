@@ -16,7 +16,7 @@
  */
 import { ARCH } from './archetypes';
 import { CAMPAIGN } from './config';
-import { gatesLeaveTo } from './court';
+import { gatesLeaveTo, type Gate } from './court';
 import { hitEvent } from './payload';
 import { EL, N_EL } from './elements';
 import type { Checkpoint } from './mode';
@@ -24,8 +24,10 @@ import type { RoomDef } from './room';
 import { spawnEnemy } from './spawn';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, unlock, type Infirmary, type World } from './world';
 
+/** The main gate back up to the courtyard comes in by its east gate; the battery (no gate marker yet) at its starts. */
+export const INFIRMARY_GATES: readonly Gate[] = [['gate-court', 'court', 'gate-battery'], ['gate-battery', 'battery']];
 /** Where the party is going now: the first gate someone stands in, or undefined. */
-export const infirmaryLeaveTo = gatesLeaveTo([['gate-court', 'court'], ['gate-battery', 'battery']]);
+export const infirmaryLeaveTo = gatesLeaveTo(INFIRMARY_GATES);
 
 export const INF = {
   /** A knot's hp: three bare-staff Strikes (ARMS.blowDmg.staff), two Heavies. */

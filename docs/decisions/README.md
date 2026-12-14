@@ -128,6 +128,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-14 · [The Stone walls' relief is one packed map: height in R, slopes in G and B](code/2026-12-14-rock-relief-packed.md)
 - 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)
 - 2026-12-12 · [Every scene file is kept in the editor's one layout, by a test; the two that weren't were rewritten once](code/2026-12-12-scene-files-one-layout.md)
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)

@@ -1,5 +1,5 @@
 import { devicePayload } from './device-events';
-import { SOCKET, turretZap } from './turret';
+import { socketHeight, turretZap } from './turret';
 /**
  * Lightning's casts in 3D, a first pass kept shallow on purpose, built to Codex's sheets (docs/reference/spell-concepts/
  * lightning/; the picks below are their panels). Every bolt is the sim's own zap event (a hop from one point to another), drawn as a jagged line:
@@ -597,7 +597,7 @@ export class LightningFx {
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);
         const offset = r.fromStaff && !r.turret ? .6 : 0;
         const ax = r.x + Math.cos(ang) * offset, ay = r.y + Math.sin(ang) * offset;
-        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? SOCKET : r.fromStaff ? STAFF_H : r.kind === 'aura' ? 1.24 : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
+        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? socketHeight(r.x, r.y, t) : r.fromStaff ? STAFF_H : r.kind === 'aura' ? 1.24 : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
         // each bolt leaves the staff and lands on the body at its own spot; a chain hop meets each body at one steady point,
         // so the links join up

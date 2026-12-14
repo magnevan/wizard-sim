@@ -1,4 +1,4 @@
-import { SOCKET, turretSpell } from './turret';
+import { socketHeight, turretSpell } from './turret';
 /**
  * Stand-ins for every spell (the port's decision 3: docs/explorations/2026-11-25-port-3d-plan.md): until a family gets
  * its real 3D effect, what the sim does is drawn as its own hit shape, in the element's colour, so the 3D game is
@@ -324,7 +324,7 @@ export class Standins {
             const kind = sprayKind(spec);
             if (!this.standin[kind === 'scald' ? 'steam' : kind]) continue;
           }
-          this.beam(x, g + SOCKET, y, dv.x2[k], dv.y2[k], specPal(spec), .22, t);
+          this.beam(x, g + socketHeight(x, y, t), y, dv.x2[k], dv.y2[k], specPal(spec), .22, t);
           continue;
         }
         // a post on a rune ring, its orb in the spell's colour; its channel from the orb

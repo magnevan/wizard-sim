@@ -1,4 +1,4 @@
-import { FIRST_TURRET, SOCKET } from './fx/turret';
+import { FIRST_TURRET, socketHeight } from './fx/turret';
 /**
  * The spell effects in the game view: the effects kit (fx/) hosted on the court. A family with a real effect draws it
  * (fx/fire.ts, cold.ts, arcane.ts, earth.ts, water.ts, lightning.ts, life.ts, ice-stream.ts and the rest); every other
@@ -286,7 +286,7 @@ export class Spells3D {
         if (!p && !f.group.visible) return;
         const v = w.devices, j = slot - FIRST_TURRET;
         const x = v.x[j], y = v.y[j], g = this.simHeight(x, y);
-        f.update(t, p ?? null, g, lights, [x, g + SOCKET, y]);
+        f.update(t, p ?? null, g, lights, [x, g + socketHeight(x, y, t), y]);
       });
     });
     for (let s = 0; s < MAX_SEATS; s++) {

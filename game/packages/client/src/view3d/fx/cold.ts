@@ -457,6 +457,9 @@ export class ColdNovas {
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
 
+  /** One slot is made up front (hidden), so its shaders compile in the stage's warm-up, not at the first cast. */
+  constructor() { this.slots.at(0).hide(); }   // why: code/2026-12-14-effects-ready-before-first-cast
+
   /** After each sim step (shown or replayed): new Frost rings and bursts, and every live ring's caster's spot this tick. */
   afterStep(w: World): void {
     this.rings.afterStep(w);

@@ -262,9 +262,9 @@ export class WaterFx {
   private readonly rings = new RingTracker(isWaterNova, lifeOf);
   private readonly bursts = new BurstList<Rec>(lifeOf);
   private readonly geysers = new GeyserWatch();
-  private readonly slots = new SlotPool(this.group, (i) => new Slot(211 + i * 17, this.heightAt));
+  private readonly slots = new SlotPool(this.group, (i) => new Slot(211 + i * 17, (x, y) => this.heightAt(x, y)));
   /** One slot per rain zone (by zone index), and the douse's bubbles (one mesh each, shared material per frame). */
-  private readonly rain = new SlotPool(this.group, (i) => new Slot(211 + i * 17 + 500, this.heightAt));
+  private readonly rain = new SlotPool(this.group, (i) => new Slot(211 + i * 17 + 500, (x, y) => this.heightAt(x, y)));
   private balls: THREE.Mesh[] = [];
   private ballU = { uFade: { value: 1 } };
   /** The puddles over the whole floor, once a grid is given. */
@@ -276,6 +276,8 @@ export class WaterFx {
     const ballMat = new THREE.ShaderMaterial({ uniforms: this.ballU, vertexShader: BALL_VERT, fragmentShader: BALL_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     const ballGeo = new THREE.SphereGeometry(1, 24, 16);
     for (let i = 0; i < MAX_SEATS; i++) { const m = new THREE.Mesh(ballGeo, ballMat); m.visible = false; m.renderOrder = 4; m.frustumCulled = false; this.balls.push(m); this.group.add(m); }
+    // one slot made up front (hidden): its shaders compile in the stage's warm-up, not at the first cast (rain uses the same slot)
+    this.slots.at(0).hide();   // why: code/2026-12-14-effects-ready-before-first-cast
   }
 
   afterStep(w: World): void {

@@ -37,6 +37,19 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('J', 't-tier-0', 'the cliff road, bottom tier', -12, 'dirt', 'open', True),
     ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
     ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
+    # each stop's fight ground (sand, level with the ground round it) and its machine (a brass block), from the sheet's
+    # fight rectangles and machine marks (make.py), so a walker can tell where each stop's beat happens
+    ('f', 't-fight-ward', "the ward line's fight ground", 4, 'sand', 'parapet', True),
+    ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'sand', 'parapet', True),
+    ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'sand', 'open', True),
+    ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'sand', 'parapet', True),
+    ('m', 't-m-bench', 'the bench machine that dies (the start)', 1.5, 'brass', 'wall', False),
+    ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'wall', False),
+    ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'wall', False),
+    ('q', 't-m-pylons', 'the three dark pylons: the gap in the ward line', 10, 'brass', 'wall', False),
+    ('u', 't-m-boiler', "the wheel house's boiler", -8.5, 'brass', 'wall', False),
+    ('v', 't-m-harbor', "the harbor's machines: the frost heart and the coil", -10.5, 'brass', 'wall', False),
+    ('y', 't-m-anchor', "the cliff road's buried anchor", -2.5, 'brass', 'wall', False),
 ]
 
 grid = [['S'] * NX for _ in range(NY)]
@@ -128,7 +141,28 @@ paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1]
 disc('B', (-272, -108), 12, only='A')
 for sx, sy in ((198, -100), (194, -84), (182, -74)): rect('B', sx - 6, sy - 4, sx + 6, sy + 4, only='AG')
 for i in range(9):
-    px = 2 * round((-170 + 43 * i) / 2); rect('P', px - 2, -218, px, -216)
+    px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5, 6) else 'P', px - 2, -218, px, -216)
+
+# each stop's fight ground and machine (sheet: make.py's 'fight' rects and 'mach' marks; the courtyard's armillary and
+# the cistern's basin already stand). STOPS also places a marker per stop for the walk check and the map editor.
+rect('f', -24, -246, 114, -160, only='F')
+rect('g', 256, -250, 340, -218, only='T')
+rect('h', -288, 14, -204, 40, only='Q')
+rect('j', -250, -48, -200, -34, only='M')
+STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) on the sheet
+    ('stop-s', 'the start: the bench machine dies as the postings are read', 'm', (44, -142, 48, -138)),
+    ('stop-0', 'the drill yard: the hands test', None, (-96, -112, -96, -112)),
+    ('stop-1', "the infirmary: cut the vines off the well, Life", 'n', (258, 14, 262, 18)),
+    ('stop-2', "the battery: drive the defence until its well runs dry, Fire", 'o', (294, -200, 300, -194)),
+    ('stop-3', 'the ward line: burn the three dark pylons clear, Shield', None, (44, -210, 44, -210)),
+    ('stop-4', 'the waterworks: relight the boiler with Fire, Water; the cistern fills', 'u', (208, -180, 212, -176)),
+    ('stop-5a', 'the harbor: the frost heart, Cold', 'v', (-272, 14, -268, 18)),
+    ('stop-5b', 'the harbor: the coil on the islet, Lightning', 'v', (-226, 102, -222, 106)),
+    ('stop-6', 'the cliff road: wash the buried anchor clear, Earth', 'y', (-270, -60, -266, -56)),
+    ('stop-7', 'the finale: lock the armillary, Arcane', None, (0, 0, 0, 0)),
+]
+for sid, _n, g, (x0, y0, x1, y1) in STOPS:
+    if g: rect(g, x0, y0, x1, y1)
 
 # a cell with two opposite corners on one terrace and the other two on others is ambiguous to the compiler: settle it
 for _ in range(20):
@@ -170,6 +204,8 @@ LOOKOUTS = [
 for lid, where, (x, y), (ax, ay), what in LOOKOUTS:
     objects.append({'kind': 'marker', 'id': lid, 'at': [cx(x), cy(y)], 'tag': 'lookout', 'name': f'a lookout: {where}'})
     objects.append({'kind': 'marker', 'id': lid + '-at', 'at': [cx(ax), cy(ay)], 'name': f'what {where} shows: {what}'})
+for sid, name, g, (x0, y0, x1, y1) in STOPS:   # a stop's marker stands just south of its machine, on the walkable ground
+    objects.append({'kind': 'marker', 'id': sid, 'at': [cx((x0 + x1) / 2), cy(y1 + (3 if g else 0))], 'name': name})
 for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
     objects.append({'kind': 'marker', 'id': f'start-{k}', 'at': [cx(32 + dx), cy(-132 + dy)], 'name': f"seat {k}'s start, in the teaching court"})
 

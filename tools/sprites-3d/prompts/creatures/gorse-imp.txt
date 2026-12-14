@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as gorse-imp.png in the current directory. Reply with just the file name.
+
+The attached images are references. The first is a concept sheet of creatures from our game (a stylised co-op wizard game seen from a steep top-down camera); take the creature's design from it, not its painted style. The second is a 3D-model reference picture of a goblin from the same game: match its rendering style and finish (clean stylised 3D game model, smooth readable shapes, simple colours, soft even turntable lighting).
+
+Subject: a creature model reference for an image-to-3D tool. One creature only, full body, the whole figure in frame with a wide margin around it, centred, on a plain pure white background, no ground, no base, no shadow, no scenery, no effects (no glow, smoke, fire, sparks, dust or water drips), no text.
+
+Pose: a relaxed A-pose standing upright on two legs, arms angled down and slightly away from the body, hands open and empty with fingers apart, legs a little apart, facing the viewer straight on at eye level.
+
+The gorse imp: a small wiry imp about knee-high to a person, a body of dry twisted brown gorse wood and bark, a big head crowned with a shock of spiky yellow gorse blossom instead of hair, glowing orange eyes, a wide grin, long thin arms with three twiggy fingers, bare clawed feet. No flames anywhere on it: the fire is added in the game.

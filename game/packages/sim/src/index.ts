@@ -1,6 +1,6 @@
 export * from './world';
 export { createWorld } from './create';
-export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint } from './arrive';
+export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, hereOf, hereSpots } from './arrive';
 export { MODES, modeOf } from './modes';
 export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';
 export { spawnEnemy, type EnemyOpts } from './spawn';

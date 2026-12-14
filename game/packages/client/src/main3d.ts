@@ -16,13 +16,13 @@
  * why: code/2026-12-10-lazy-dev-panels
  */
 import {
-  DT, KEYED_EL, arriveCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
+  DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
-import { InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
+import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { loadSaved } from './tune-io';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
@@ -239,6 +239,25 @@ async function boot(): Promise<void> {
     shot: async () => { view.render(); return new Promise<Blob | null>((ok) => view.canvas.toBlob(ok, 'image/png')); },
     onToggle: () => { keyboard.release(); pads.resync(); },
   });
+  // F9: review pins where you stand (pins.ts); registered before the menu, so its boxes keep Esc
+  const pins = headless ? null : new PinsSlot({
+    room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
+    party: () => {
+      let x = 0, y = 0, n = 0;
+      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) { x += world.bodies.x[s]; y += world.bodies.y[s]; n++; }
+      return n ? [x / n, y / n] : [0, 0];
+    },
+    toScreen: (x, y) => view.camera.worldToScreen(x, y),
+    // the 3D canvas only, at most 1280 px wide, as a JPEG: rendered and read in one task, as the report's
+    shot: async () => {
+      view.render();
+      const src = view.canvas, k = Math.min(1, 1280 / src.width), c = document.createElement('canvas');
+      c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+      c.getContext('2d')?.drawImage(src, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    },
+    go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
+  }, () => { keyboard.release(); pads.resync(); });
   menu = new EscMenu({
     queued: () => world.seats.queueLen[net?.state === 'playing' ? net.seat : 0],
     net,
@@ -321,6 +340,7 @@ async function boot(): Promise<void> {
     prof.end();
     try {
       prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
+      pins?.frame();
       if (prof.on) {
         const k = world.bodies.kind;
         let bodies = 0, enemies = 0;

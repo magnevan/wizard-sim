@@ -87,12 +87,51 @@ export function arrivalSpots(def: RoomDef, t: Terrain, id: string): Pt[] | undef
   return out;
 }
 
+const HERE = 'here:';
+/** How far from the asked-for point (u) a seat may stand, on a grid of ARRIVE.step. */
+const HERE_REACH = 6;
 /**
- * A new world's arrival: when `checkpoint` names one and the room has its marker, the seats' starts move round it and
- * the wizards already in are put there. Anything else leaves the world at its starts.
+ * The checkpoint that starts the party standing at sim point (x, y) (to a tenth of a u): a dev and review start (the
+ * game's F9 pins' Go, `?at=here:x,y`), carried like an arrival so every peer builds the same world.
+ */
+export const hereCheckpoint = (x: number, y: number): string => `${HERE}${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
+/** The point a `here:` checkpoint names, or undefined. */
+export function hereOf(checkpoint: string | undefined): Pt | undefined {
+  if (checkpoint === undefined || !checkpoint.startsWith(HERE)) return undefined;
+  const [x, y] = checkpoint.slice(HERE.length).split(',').map(Number);
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : undefined;
+}
+
+/** Grid offsets within HERE_REACH, nearest first (ties by y, then x), so the search order is fixed. */
+const RING: readonly Pt[] = (() => {
+  const out: Pt[] = [], n = Math.floor(HERE_REACH / ARRIVE.step);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (i * i + j * j <= n * n) out.push([i * ARRIVE.step, j * ARRIVE.step]);
+  return out.sort((a, b) => a[0] * a[0] + a[1] * a[1] - (b[0] * b[0] + b[1] * b[1]) || a[1] - b[1] || a[0] - b[0]);
+})();
+
+/**
+ * Where each seat stands to start at (x, y): the four in a square round it, each at the nearest open floor to its own
+ * corner and apart from the seats before it. A seat that finds none keeps its start.
+ */
+export function hereSpots(def: RoomDef, t: Terrain, x: number, y: number): Pt[] {
+  const out: Pt[] = [], apart = 2 * BODY.wizardRadius + 0.1, h = ARRIVE.gap / 2;
+  const free = (px: number, py: number): boolean => out.every(([ox, oy]) => len(px - ox, py - oy) >= apart);
+  for (let i = 0; i < MAX_SEATS; i++) {
+    const cx = x + (i % 2 ? h : -h), cy = y + (i < 2 ? -h : h);
+    let spot: Pt = def.starts[i];
+    for (const [dx, dy] of RING) if (open(def, t, cx + dx, cy + dy) && free(cx + dx, cy + dy)) { spot = [cx + dx, cy + dy]; break; }
+    out.push(spot);
+  }
+  return out;
+}
+
+/**
+ * A new world's arrival: when `checkpoint` names a marker the room has (`arrive:`), or a point (`here:`), the seats'
+ * starts move there and the wizards already in are put there. Anything else leaves the world at its starts.
  */
 export function arrive(w: World, checkpoint: string | undefined): void {
-  const id = arrivalOf(checkpoint), spots = id === undefined ? undefined : arrivalSpots(w.def, w.terrain, id);
+  const id = arrivalOf(checkpoint), at = hereOf(checkpoint);
+  const spots = id !== undefined ? arrivalSpots(w.def, w.terrain, id) : at ? hereSpots(w.def, w.terrain, at[0], at[1]) : undefined;
   if (!spots) return;
   w.starts = spots;
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { w.bodies.x[i] = spots[i][0]; w.bodies.y[i] = spots[i][1]; }

@@ -1,6 +1,6 @@
 // Coming into a room by a gate (arrive.ts): the court's east gate and the infirmary's main gate lead to each other.
 import { describe, expect, it } from 'vitest';
-import { CELL, MAX_SEATS, NO_INPUT, arriveCheckpoint, createWorld, joinSeat, markerOf, step, type PlayerInput, type Room, type World } from '../src';
+import { CELL, MAX_SEATS, NO_INPUT, arriveCheckpoint, createWorld, hereCheckpoint, hereOf, joinSeat, markerOf, step, type PlayerInput, type Room, type World } from '../src';
 import { COURT, COURT_GATES, type Gate } from '../src/court';
 import { INFIRMARY_GATES } from '../src/infirmary';
 
@@ -84,5 +84,33 @@ describe('coming in by a gate', () => {
     run(a, 10); run(b, 10);
     expect(Array.from(a.bodies.x)).toEqual(Array.from(b.bodies.x));
     expect(Array.from(a.bodies.y)).toEqual(Array.from(b.bodies.y));
+  });
+});
+
+describe('starting at a point (here:x,y, the F9 pins\' Go)', () => {
+  it('stands every seat near the point, on the floor and apart, the same on every build', () => {
+    const at = markerOf(createWorld(7, 1, { room: 'district' }).def, 'stop-2')!;
+    const cp = hereCheckpoint(at.x, at.y);
+    expect(hereOf(cp)).toEqual([Math.round(at.x * 10) / 10, Math.round(at.y * 10) / 10]);
+    const a = createWorld(7, MAX_SEATS, { room: 'district', checkpoint: cp }), b = createWorld(7, MAX_SEATS, { room: 'district', checkpoint: cp });
+    const bad: string[] = [];
+    for (let i = 0; i < MAX_SEATS; i++) {
+      const x = a.bodies.x[i], y = a.bodies.y[i], d = a.def;
+      if (Math.hypot(x - at.x, y - at.y) > 4) bad.push(`seat ${i} ${Math.hypot(x - at.x, y - at.y).toFixed(1)} u off`);
+      if (d.terrain[Math.floor((y + d.h / 2) / CELL)]?.[Math.floor((x + d.w / 2) / CELL)] !== '.') bad.push(`seat ${i} off the floor`);
+      for (let k = 0; k < i; k++) if (Math.hypot(x - a.bodies.x[k], y - a.bodies.y[k]) < 0.9) bad.push(`seats ${k} and ${i} overlap`);
+      if (x !== b.bodies.x[i] || y !== b.bodies.y[i]) bad.push(`seat ${i} differs between builds`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('a point on rock moves to the nearest floor; a bad checkpoint keeps the starts', () => {
+    const w0 = createWorld(7, 1, { room: 'court' });
+    const wall = w0.def.rock[0];
+    const w = createWorld(7, 1, { room: 'court', checkpoint: hereCheckpoint(wall[0], wall[1]) });
+    expect(Math.hypot(w.bodies.x[0] - wall[0], w.bodies.y[0] - wall[1])).toBeLessThan(7);
+    expect(hereOf('here:nope')).toBeUndefined();
+    const bad = createWorld(7, 1, { room: 'court', checkpoint: 'here:nope' });
+    expect([bad.bodies.x[0], bad.bodies.y[0]]).toEqual([w0.bodies.x[0], w0.bodies.y[0]]);
   });
 });

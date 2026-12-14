@@ -1,6 +1,20 @@
 /** Sigil's moving diagrams. Only strikes and the afterglow of amplification outlive their sim state. */
 import * as THREE from 'three';
-import { DEVICE, EL, EV, MAX_DEVICES, MAX_SEATS, PF, PHASE, STRUCT, compile, queueFromCounts, orbitAngle, specOf, type World } from '@wizard-sim/sim';
+import {
+  DEVICE,
+  EL,
+  EV,
+  MAX_DEVICES,
+  MAX_SEATS,
+  PF,
+  PHASE,
+  STRUCT,
+  compile,
+  queueFromCounts,
+  orbitAngle,
+  specOf,
+  type World,
+} from '@wizard-sim/sim';
 import { orbitKnobs as K } from './knobs3d';
 import { devicePayload, steamCore } from './device-events';
 import { FX_U } from './stage';
@@ -24,9 +38,7 @@ function offset(B: Batch, [x, h, z]: Point, u: number, v: number): Point {
 }
 
 function chalk(B: Batch, path: Point[], width: number, light: number) {
-  B.ribbon(B.tintBuf, path, width * 1.8, ink, Math.min(0.86, light));
-  B.ribbon(B.glowBuf, path, width * 3, violet, 0.24 * light);
-  B.ribbon(B.glowBuf, path, width, lilac, light);
+  B.filament(path, width * 0.72, light);
 }
 
 function node(B: Batch, p: Point, r: number, light: number, flare = false) {
@@ -51,10 +63,10 @@ function track(B: Batch, x: number, h: number, z: number, r: number, phase: numb
   chalk(
     B,
     Array.from({ length: n + 1 }, (_, i) => at(start + ((end - start) * i) / n)),
-    0.032,
+    0.025,
     light,
   );
-  for (let i = 0; i < 8; i++) if (i / 8 >= start && i / 8 <= end) node(B, at(i / 8), 0.07, light);
+  for (let i = 0; i < 8; i++) if (i / 8 >= start && i / 8 <= end) node(B, at(i / 8), 0.046, light);
   if (end < 1) node(B, at(end), 0.16, light, true);
 }
 
@@ -103,13 +115,16 @@ function orb(B: Batch, p: Point, size: number, el: number, light: number, t: num
   const corners = [at(0, 0.42), at(0.36, 0), at(0, -0.42), at(-0.36, 0)];
   for (let i = 0; i < 4; i++) {
     B.tri(B.tintBuf, p, corners[i], corners[(i + 1) % 4], [0.062, 0.002, 0.135], unit(light));
-    node(B, corners[i], 0.068 * size, light);
+    node(B, corners[i], 0.048 * size, light);
   }
-  chalk(B, [...corners, corners[0]], 0.043 * size, light);
+  chalk(B, [...corners, corners[0]], 0.03 * size, light);
   const [rim, hot] = cores[el] ?? cores[STEAM];
-  B.blob(B.glowBuf, ...p, 0.212 * size, rim, light, 0.91);
-  B.blob(B.glowBuf, ...p, 0.172 * size, hot, light, 0.18);
-  B.blob(B.glowBuf, ...p, 0.096 * size, hot, light, 0.88);
+  const jewel = [at(0, 0.32), at(0.26, 0), at(0, -0.32), at(-0.26, 0)];
+  for (let i = 0; i < 4; i++) {
+    B.tri(B.glowBuf, p, jewel[i], jewel[(i + 1) % 4], hot, light, rim, light, i % 2 ? ink : rim, light);
+  }
+  B.blob(B.glowBuf, ...p, 0.56 * size, rim, 0.38 * light);
+  B.blob(B.glowBuf, ...p, 0.135 * size, hot, light);
   if (el === EL.lightning) {
     for (let i = 0; i < 5; i++) {
       const a = (i * TAU) / 5 + 0.47 * Math.sin(Math.floor(t * 28) * 7 + i * 17);
@@ -232,7 +247,8 @@ export class SigilOrbit {
     for (const e of w.events)
       if (e.ev === EV.orbital && e.kind === 'zap') {
         const last =
-          !d.type.some((ty, k) => ty === DEVICE.orbital && d.owner[k] === e.who) && !this.strikes.some((s) => s.tick === tick && s.owner === e.who);
+          !d.type.some((ty, k) => ty === DEVICE.orbital && d.owner[k] === e.who) &&
+          !this.strikes.some((s) => s.tick === tick && s.owner === e.who);
         this.strikes.push({
           tick,
           owner: e.who,
@@ -284,7 +300,16 @@ export class SigilOrbit {
       for (let p = 0; p < d.charges[k]; p++) {
         const angle = orbitAngle(w, k, p) * TAU,
           size = unit((age - 0.08 - (0.14 * p) / d.charges[k]) / 0.15);
-        if (size > 0) orb(B, polar(x, h, z, R, angle), size, steamCore(w, k) ? STEAM : d.look[k], light, t);
+        if (size > 0) {
+          for (const side of [-1, 1]) {
+            const trail = Array.from({ length: 16 }, (_, j) => {
+              const f = j / 15;
+              return polar(x, h + side * 0.21 * (1 - f), z, R + side * 0.06 * Math.sin(f * Math.PI), angle - f * 0.81);
+            });
+            B.filament(trail, 0.032 * size, light, lilac, 0, 0.008);
+          }
+          orb(B, polar(x, h, z, R, angle), size, steamCore(w, k) ? STEAM : d.look[k], light, t);
+        }
       }
     }
     this.discs.visible = this.discs.count > 0;
@@ -296,7 +321,13 @@ export class SigilOrbit {
         h = B.ground(x, z) + 1.85,
         a = t * 1.8;
       track(B, x, h, z, 1.04, a, 0, 1, K.uKMotes.v * 0.38);
-      for (let p = 0; p < n; p++) node(B, polar(x, h, z, 1.04, a + (TAU * p) / n), 0.15, K.uKMotes.v, true);
+      for (let p = 0; p < n; p++) {
+        const angle = a + (TAU * p) / n;
+        const center = polar(x, h, z, 1.04, angle);
+        const corners = Array.from({ length: 5 }, (_, j) => offset(B, center, 0.145 * Math.sin((j * TAU) / 4), 0.218 * Math.cos((j * TAU) / 4)));
+        chalk(B, corners, 0.025, K.uKMotes.v);
+        node(B, center, 0.105, K.uKMotes.v, true);
+      }
     }
     for (const s of this.strikes.items) {
       const age = t - s.tick / 60;
@@ -335,10 +366,14 @@ export class SigilOrbit {
 
   previewLens(B: Batch, x: number, z: number) {
     const c: Point = [x, B.ground(x, z) + 1.43, z];
-    for (const scale of [1, .78, .42]) {
+    for (const scale of [1, 0.78, 0.42]) {
       const r = STRUCT.lensRadius * 1.2 * scale;
-      chalk(B, Array.from({ length: 49 }, (_, i) =>
-        offset(B, c, r * Math.cos(i * TAU / 48), r * Math.sin(i * TAU / 48))), .028, .46 * K.uKLens.v);
+      chalk(
+        B,
+        Array.from({ length: 49 }, (_, i) => offset(B, c, r * Math.cos((i * TAU) / 48), r * Math.sin((i * TAU) / 48))),
+        0.028,
+        0.46 * K.uKLens.v,
+      );
     }
   }
 
@@ -348,9 +383,14 @@ export class SigilOrbit {
       power = K.uKLens.v;
     const c: Point = [x, g + 1.43 * rise, z],
       r = STRUCT.lensRadius * 1.2 * rise;
-    B.circle(B.tintBuf, x, z, 0.7, 0.05, ink, 0.74 * unit(power));
-    B.circle(B.glowBuf, x, z, 0.7, 0.035, violet, power);
-    B.circle(B.glowBuf, x, z, 0.46, 0.033, lilac, power * 0.7);
+    for (const radius of [0.7, 0.46]) {
+      chalk(
+        B,
+        Array.from({ length: 49 }, (_, j) => polar(x, g + 0.055, z, radius, (TAU * j) / 48)),
+        0.025,
+        power * 0.8,
+      );
+    }
     if (!r) return;
     const at = (a: number, radius: number) => offset(B, c, r * radius * Math.cos(a), r * radius * Math.sin(a));
     const light = power * (0.86 + flash * (0.85 + 0.3 * Math.cos(age * 24)));
@@ -364,14 +404,24 @@ export class SigilOrbit {
       );
     circle(1, 0.042, light);
     circle(0.78, 0.03, light * 0.82);
-    circle(0.42, 0.025, light * 0.7);
+    circle(0.46, 0.022, light * 0.7);
+    // Off-axis reflection on the refracting aperture.
+    for (const a of [3.56, 0.53]) {
+      const arc = Array.from({ length: 16 }, (_, j) => at(a + j * 0.05, 0.39));
+      B.ribbon(B.glowBuf, arc, 0.055, lilac, 0.85 * light, violet, 0, 0.005);
+    }
+    for (let j = 0; j < 4; j++) {
+      const a = (j * TAU) / 4;
+      chalk(B, [at(a, 1.23), at(a - 0.11, 1), at(a, 0.85), at(a + 0.11, 1), at(a, 1.23)], 0.032, light);
+      node(B, at(a, 1), 0.088, light, true);
+    }
     if (flash) {
       circle(1.08 + 0.17 * (1 - flash), 0.036, power * flash);
       node(B, c, 0.29, power * flash, true);
     }
     for (let i = 0; i < 7; i++) {
       const a = (i * TAU) / 7 + age * 0.34;
-      chalk(B, [at(a, 0.78), at(a + (2 * TAU) / 7, 0.78)], 0.029, light * 0.83);
+      chalk(B, [at(a, 0.78), at(a + (2 * TAU) / 7, 0.78)], 0.02, light * 0.83);
       node(B, at(a, 0.78), 0.081, light);
       const b = a - age * 0.58;
       for (let j = 0; j < 3; j++) {
@@ -379,7 +429,7 @@ export class SigilOrbit {
         const rune = [at(u - 0.055, 0.89), at(u, 0.96), at(u + 0.055, 0.89)];
         if (!j) rune.push(at(u, 0.82), rune[0]);
         else rune.push(at(u + 0.055, 0.83));
-        chalk(B, rune, 0.027, light * 0.85);
+        chalk(B, rune, 0.019, light * 0.85);
       }
       const foot = polar(x, g + 0.055, z, 0.7, a);
       node(B, foot, 0.064, power);

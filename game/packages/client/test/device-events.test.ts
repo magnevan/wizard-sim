@@ -7,7 +7,7 @@ import { isColdNova, isSteamNova } from '../src/view3d/fx/from-sim';
 const real = { sigil: false, orbit: false };
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 
-function armed(kind: number, el: number) {
+function armed(kind: number, el: number, charges = 1) {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false }),
     d = w.devices;
   w.bodies.x[0] = -4;
@@ -17,8 +17,8 @@ function armed(kind: number, el: number) {
   d.owner[0] = 0;
   d.x[0] = -2;
   d.look[0] = el;
-  d.els[el - 1] = 1;
-  if (kind === DEVICE.orbital) d.charges[0] = 1;
+  d.els[el - 1] = charges;
+  d.charges[0] = charges;
   const view = new DeviceEvents();
   view.afterStep(w, real);
   return { w, view };
@@ -26,6 +26,18 @@ function armed(kind: number, el: number) {
 
 describe.each([DEVICE.glyph, DEVICE.lineglyph])('glyph device %i', (kind) => {
   const count = kind === DEVICE.glyph ? 1 : 3;
+  it('routes a strike even while another charge remains, including after rewind', () => {
+    const { w, view } = armed(kind, EL.lightning, 2);
+    step(w, idle);
+    expect(w.devices.charges[0]).toBe(1);
+    expect(w.devices.type[0]).toBe(kind);
+    const fx = view.afterStep(w, real);
+    expect(fx.events.filter(e => devicePayload(e)?.shape === 'strike')).toHaveLength(count);
+    expect(w.events.some(e => devicePayload(e))).toBe(false);
+    view.rewind(0);
+    expect(view.afterStep(w, real).events).toEqual(fx.events);
+  });
+
   it.each([EL.fire, EL.cold, EL.water, EL.earth, EL.arcane, EL.ice, EL.lightning])('routes element %i through Place', (el) => {
     const { w, view } = armed(kind, el);
     step(w, idle);

@@ -47,11 +47,19 @@ test('Haste echoes rewind with the trail and hide when Haste ends', () => {
   w.bodies.vx[0] = 5;
   for (let tick = 1; tick <= 65; tick++) {
     w.clock[0] = tick;
+    w.bodies.x[0] += 5 / 60;
     fx.afterStep(w);
   }
   const first = echoes(45);
   expect(first.length).toBeGreaterThan(1);
   expect(echoes(60)).not.toEqual(first);
+  expect(echoes(45)).toEqual(first);
+  // Input velocity persists against a wall, but the wearer has stopped.
+  const ribbons = vi.spyOn(fx.batch, 'ribbon');
+  w.clock[0] = 66;
+  fx.afterStep(w);
+  expect(echoes(66)).toEqual([]);
+  expect(ribbons).not.toHaveBeenCalled();
   expect(echoes(45)).toEqual(first);
   w.seats.aura[0] = 0;
   expect(echoes(46)).toEqual([]);

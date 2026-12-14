@@ -656,6 +656,7 @@ export class LightningFx {
           // Keep the contact sparks below the full strike's flash threshold.
           const k = .94 * fadeOf(age, .21, .075);
           if (k > 0) one(r.seed, k);
+          this.air(a, b, r.n, r.seed, age * 2, true, .65);
         }
         else {
           // Discharge's and the fork's bolts go off a little apart, not on one frame
@@ -746,14 +747,16 @@ export class LightningFx {
       const [x, z] = bodyAt(i), y = g(x, z);
       const pulse = ((s.aura[i] % 30 || 30) / 30) ** 5;
       for (let j = 0; j < 5; j++) {
-        const phase = t * 4 + j / 5, seed = 89 * Math.floor(phase) + 13 * j + i;
+        const phase = t + j / 5, seed = 89 * Math.floor(phase) + 13 * j + i;
         const a = (j + hash(seed)) * Math.PI * 0.4;
         const h = (1.35 + hash(seed + 1)) * (1 - 0.5 * Math.max(0, Math.sin(a)));
         const start: V3 = [x + 0.49 * Math.cos(a), y + h, z + 0.49 * Math.sin(a)];
         const r = 1.06 + 0.53 * hash(seed + 2), endAngle = a + hash(seed + 3) - 0.5;
         const ex = x + r * Math.cos(endAngle), ez = z + r * Math.sin(endAngle);
         const end: V3 = [ex, g(ex, ez) + 0.04, ez];
-        const k = bodySigilKnobs.uKAura.v * (0.74 + 0.23 * pulse) * fadeOf((phase % 1) / 4, 0.25, 0.085);
+        const k = bodySigilKnobs.uKAura.v * (0.74 + 0.23 * pulse) * fadeOf(phase % 1, 0.22, 0.065);
+        this.air(start, end, 1, seed, (phase % 1) * 2.5, false, 1, bodySigilKnobs.uKAura.v);
+        if (k <= 0) continue;
         this.bolt(start, end, 1, seed, k, false, 0.59);
         B.dot(end, 0.046, k);
       }
@@ -801,13 +804,13 @@ export class LightningFx {
    * bolt's path that outlives the bolt (`haze`, `hazeLife`), and after some hits a few hair-thin filaments hanging in the
    * air round what was hit, drifting up and fading. `age` is seconds since the bolt fired.
    */
-  private air(a: V3, b: V3, n: number, seed: number, age: number, hit: boolean, pocket = 1): void {
+  private air(a: V3, b: V3, n: number, seed: number, age: number, hit: boolean, pocket = 1, strength = 1): void {
     const life = K.k.uKHazeLife.v;
     if (age < 0 || age >= life) return;
     const f = 1 - age / life, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
     // the haze: the same path, wide and soft (a negative width draws haze, not a bolt: the shader's vHz)
-    const hz = K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3), wd = K.k.uKHazeWidth.v;
+    const hz = strength * K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3), wd = K.k.uKHazeWidth.v;
     this.bolts.line(pts, -(0.4 + 0.08 * Math.min(n, 4)) * wd, 0.7 * hz);
     // a pocket of charged air round what it hit, swelling a little as it fades (lightning-3 ionised 1)
     if (hit) this.bolts.dot(b, -(0.6 + 0.4 * (1 - f) + 0.1 * Math.min(n, 4)) * wd * pocket, 0.9 * hz);

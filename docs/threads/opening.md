@@ -20,6 +20,7 @@ The opening is now a chain of eight stops: at each one you fix a machine and get
 - [ ] The rule for etched glyphs.
 - [ ] The battery's repair beat: the well's third state (the `repair` animation is cut and waiting) and "press X to stabilize".
 - [ ] The quiet beat's sound. Its proposal and prompts are in the playtest todo doc, not signed off yet.
+- [ ] **Models on hand from the 2026-12-14 Meshy batch** (branch `claude/gallant-wozniak-qzn0h7`, not merged): a fountain, a guardian lion, a harbor crane and sheets of boats, dock, ward and waterworks props, all unfitted; and five candidate creatures that are **not** decided for the game. Fit or split each only when its place is built; the steps are in [the batch's next steps](../explorations/2026-12-14-meshy-batch.md#next-steps).
 - Superseded (2026-11-23): taking the courtyard, the infirmary and the yard through the pixel-era sense lint, sense critic and beauty stage. The courtyard passed sense (8/10, rev 17); its beauty rounds were reverted ([court read](../campaign/01-opening/court-read.md#beauty-in-the-game-2026-11-22)).
 
 ## How to work here

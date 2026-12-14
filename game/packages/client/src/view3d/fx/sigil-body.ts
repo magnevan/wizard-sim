@@ -1,8 +1,9 @@
+import { HasteEchoes } from './haste-echo';
 import { BODY, DT, STRUCT, EL, N_EL, MAX_SEATS, hasted, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Family } from './standins-notes';
-import type { Pal } from './standins';
+import type { Pal, StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
 
 const tau = Math.PI * 2,
@@ -45,6 +46,7 @@ export class HasteTrail {
 }
 
 export class BodySigils {
+  readonly echoes = new HasteEchoes();
   private readonly trails: HasteTrail[] = [];
 
   reset() { this.trails.length = 0; }
@@ -65,8 +67,10 @@ export class BodySigils {
     at: (i: number) => [number, number],
     flags: Record<Family, boolean>,
     pal: (id: number) => Pal,
+    wardMesh: StandinFrame['wardMesh'],
     lead: (a: Uint8Array, i: number) => number,
   ): void {
+    this.echoes.begin();
     const s = w.seats,
       b = w.bodies;
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -75,8 +79,18 @@ export class BodySigils {
       const id = lead(s.auraEls, i) || EL.sigil; // Haste carries no element: Sigil's own colour
       const flicker = id === EL.arcane ? 0.68 + 0.32 * Math.sin(16 * t + 2 * Math.sin(29 * t)) : 1;
       const power = K.uKAura.v * flicker;
-      if (hasted(w, i)) haste(B, x, z, this.trails[i]?.path(w.clock[0]), t, power);
-      else {
+      if (hasted(w, i)) {
+        const tick = w.clock[0], path = this.trails[i]?.path(tick);
+        haste(B, x, z, path, t, power);
+        const source = wardMesh?.(i);
+        if (!source || !path) continue;
+        // Leave a silhouette every ten ticks. Its age advances until it dissolves.
+        for (let age = tick % 10; age < tail; age += 10) {
+          const p = path[age], distance = Math.hypot(p.x, p.z);
+          const strength = power * Math.min(1, distance / 0.82) * (1 - age / tail) ** 1.4;
+          this.echoes.draw(source, p.x, B.ground(x + p.x, z + p.z) - B.ground(x, z), p.z, strength);
+        }
+      } else {
         const elements: number[] = [EL.fire, EL.life, EL.cold, EL.ice, EL.water, EL.earth, EL.lightning]
           .filter(e => s.auraEls[i * N_EL + e - 1]);
         if (!elements.length) elements.push(id);
@@ -100,22 +114,22 @@ function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal
   B.ring(B.tintBuf, x, z, 0, 1.48, pal.deep, 0.78 * k, pal.mid, 0);
   B.blob(B.glowBuf, x, g + 0.4, z, 1.38, pal.mid, 0.42 * k);
 
-  if (id === EL.earth) return tremor(B, x, g, z, t, k, pal);
-  if (id === EL.lightning) return crackle(B, x, g, z, t, k, cycle);
+  if (id === EL.earth) return tremor(B, x, z, t, k, pal);
+  if (id === EL.lightning) return; // Lightning draws the body arcs with the enemy bolts.
   if (id === EL.cold || id === EL.ice || id === EL.water) return vapour(B, x, g, z, t, k, pal, id !== EL.water);
 
-  const fire = id === EL.fire;
-  const hot: RGB = fire ? [3, 1.2, 0.09] : pal.light;
+  if (id === EL.fire) return flames(B, x, g, z, t, k);
+  const hot: RGB = pal.light;
   for (let i = 0; i < 19; i++) {
     // Each emission grows from the hem, then its foot catches up to its tip.
-    const phase = t * (fire ? 1.42 : 0.77) * (0.72 + 0.56 * hash(i + 19)) + hash(i + 71);
+    const phase = t * 0.77 * (0.72 + 0.56 * hash(i + 19)) + hash(i + 71);
     const f = phase % 1, seed = i + 97 * Math.floor(phase);
     const a = tau * (i + hash(seed)) / 19;
     const height = (0.94 + hash(seed + 47) * 1.58) * (1 - 0.54 * Math.max(0, Math.sin(a)));
     const foot = f ** 3, tip = 1.25 * (1 - (1 - f) ** 3) + 0.25 * f;
     const path = (v: number) => {
       const wave = Math.sin(7 * v - 7.3 * t + seed + 0.65 * Math.sin(11 * t + i));
-      const radius = 0.38 + 0.42 * Math.sin(v * 2.5) + v * (0.21 + (fire ? 0.26 : 0.17) * wave);
+      const radius = 0.38 + 0.42 * Math.sin(v * 2.5) + v * (0.21 + 0.17 * wave);
       return polar(x, g + 0.06 + v * height, z, radius, a + 0.36 * v + 0.23 * wave);
     };
     const fold = Array.from({ length: 14 }, (_, j) => path(foot + (tip - foot) * j / 13));
@@ -126,12 +140,7 @@ function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal
     B.ribbon(B.veilBuf, fold, 0.15 * width, hot, strength, pal.mid, 0.32 * strength, 0.002);
     const p = path(tip);
     const glint = k * Math.sin(Math.PI * f);
-    if (fire) {
-      const ember = path(tip + f * 0.25);
-      B.ribbon(B.veilBuf, [ember, path(tip + f * 0.25 - 0.14)], 0.075, hot, glint, pal.mid, 0, 0.009);
-      B.blob(B.glowBuf, ...ember, 0.105, pal.mid, glint);
-      B.blob(B.glowBuf, ...ember, 0.032, [4, 2, 0.42], glint, 0.5);
-    } else if (id === EL.life) {
+    if (id === EL.life) {
       B.blob(B.glowBuf, ...p, 0.16, pal.mid, 0.8 * glint);
       for (const [dx, dy] of [[0.15, 0], [0, 0.15]]) {
         const arm = (s: number): V3 => [p[0] + s * dx, p[1] + s * dy, p[2] - s * dy * 0.7];
@@ -141,48 +150,63 @@ function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal
   }
 }
 
-function tremor(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal) {
-  // Successive shocks travel through the stones from the feet outwards.
+function flames(B: Batch, x: number, g: number, z: number, t: number, k: number) {
+  const red: RGB = [0.94, 0.032, 0.002], orange: RGB = [1.5, 0.24, 0.005], gold: RGB = [3, 1.36, 0.09];
+  for (let i = 0; i < 17; i++) {
+    const a = tau * i / 17, phase = t * (0.74 + hash(i) * 0.51) + hash(i + 19);
+    const f = phase % 1, seed = i + 73 * Math.floor(phase);
+    // The base stays lit. The tongue pinches back into it before the next rise.
+    const envelope = Math.min(1, f * 5, (1 - f) * 3);
+    const height = (0.42 + envelope * (0.79 + hash(seed) * 1.22)) *
+      (1 - 0.65 * Math.max(0, Math.sin(a))) * (1 + 0.12 * Math.sin(15 * t + i));
+    const width = 0.25 + 0.29 * envelope;
+    const path = Array.from({ length: 13 }, (_, j) => {
+      const u = j / 12;
+      const curl = Math.sin(8 * u - 11 * t + i) + 0.37 * Math.sin(14 * u - 18 * t + i);
+      return polar(x, g + 0.06 + height * u, z, 0.67 + 0.24 * Math.sin(Math.PI * u) + 0.1 * u * curl,
+        a + u * (0.23 * curl + 0.17));
+    });
+    B.ribbon(B.tintBuf, path, width, red, k, red, 0.83 * k, 0);
+    B.ribbon(B.glowBuf, path, width * 1.75, orange, 0.25 * k, red, 0, 0);
+    B.ribbon(B.glowBuf, path.slice(0, 11), width * 0.75, orange, k, orange, k * 0.62, 0);
+    B.ribbon(B.glowBuf, path.slice(0, 7), width * 0.41, gold, k, orange, k, 0);
+    const ember = polar(x, g + 0.48 + f * (1.6 + hash(seed + 4)), z, 0.83 + 0.41 * f, a + 0.23 * Math.sin(i + f * 5));
+    const light = k * Math.sin(Math.PI * f);
+    B.blob(B.glowBuf, ...ember, 0.16, orange, light);
+    B.blob(B.glowBuf, ...ember, 0.043, gold, light, 0.6);
+  }
+}
+
+function tremor(B: Batch, x: number, z: number, t: number, k: number, pal: Pal) {
+  // One jittered point per world cell. Only height and exposure depend on the wearer.
+  const cell = 0.4;
+  for (let u = Math.floor((x - 1.5) / cell); u <= Math.floor((x + 1.5) / cell); u++) {
+    for (let v = Math.floor((z - 1.5) / cell); v <= Math.floor((z + 1.5) / cell); v++) {
+      const i = u * 997 + v * 131;
+      const px = cell * (u + 0.15 + 0.7 * hash(i)), pz = cell * (v + 0.15 + 0.7 * hash(i + 1));
+      const r = Math.hypot(px - x, pz - z);
+      const exposure = Math.min(1, (1.5 - r) * 3, (r - 0.4) * 4);
+      if (exposure <= 0) continue;
+      const a = tau * hash(i + 2), floor = B.ground(px, pz);
+      const phase = 3.8 * t - r * 0.79 + 0.14 * Math.sin(11 * t + i);
+      const f = phase - Math.floor(phase);
+      const lift = exposure * 4 * f * (1 - f) * (0.09 + 0.29 * hash(i + 37));
+      const size = exposure * (0.06 + 0.12 * hash(i + 81));
+      B.ring(B.tintBuf, px, pz, 0, size * 1.8, pal.deep, 0.85 * k, pal.deep, 0);
+      B.ball(px, floor + size * 0.65 + lift, pz, size * k, i % 3 ? pal.mid : pal.deep, true,
+        [Math.cos(a), Math.sin(a)], 1.38, i + lift * 2);
+      const dust = (t * 1.92 + hash(i + 52)) % 1;
+      B.blob(B.tintBuf, px, floor + 0.08 + 0.34 * dust, pz, 0.23 + 0.39 * dust,
+        [0.85, 0.56, 0.27], exposure * k * 0.57 * Math.sin(Math.PI * dust));
+    }
+  }
   for (let i = 0; i < 28; i++) {
-    const a = i * 2.4, r = 0.64 + 0.63 * hash(i);
-    const phase = 3.8 * t - r * 0.79 + 0.14 * Math.sin(11 * t + i);
-    const f = phase - Math.floor(phase);
-    const lift = 4 * f * (1 - f) * (0.09 + 0.29 * hash(i + 37));
-    const size = 0.06 + 0.12 * hash(i + 81);
-    const [px,, pz] = polar(x, g, z, r + 0.24 * lift, a);
-    const floor = B.ground(px, pz);
-    B.ring(B.tintBuf, px, pz, 0, size * 1.8, pal.deep, 0.85 * k, pal.deep, 0);
-    B.ball(px, floor + size * 0.65 + lift, pz, size * k, i % 3 ? pal.mid : pal.deep, true,
-      [Math.cos(a), Math.sin(a)], 1.38, i + lift * 2);
-    const dust = (t * 1.92 + hash(i + 52)) % 1;
-    const p = polar(x, floor + 0.08 + 0.34 * dust, z, r + dust * 0.51, a);
-    B.blob(B.tintBuf, ...p, 0.23 + 0.39 * dust, [0.85, 0.56, 0.27], k * 0.57 * Math.sin(Math.PI * dust));
+    const a = i * 2.4;
     const wave = (t * 3.8) % 1;
     B.ring(B.tintBuf, x, z, 0.49 + wave, 0.62 + wave, pal.deep, 0, pal.deep,
       k * Math.sin(Math.PI * wave) * 0.66, a, a + 0.16);
-  }}
-
-function crackle(B: Batch, x: number, g: number, z: number, t: number, k: number, cycle: number) {
-  const blue: RGB = [0.09, 0.18, 1], white: RGB = [1.7, 2.6, 5];
-  const surge = (cycle || 1) ** 5;
-  for (let i = 0; i < 5; i++) {
-    const phase = t * (7 + hash(i) * 4) + hash(i + 8);
-    const seed = Math.floor(phase) * 127 + i * 19;
-    const flash = k * (0.25 + 0.85 * (1 - phase % 1) ** 2 + surge * 0.47);
-    const a = i * tau / 5 + hash(seed) * 0.92;
-    const height = (1.24 + hash(seed + 1)) * (1 - 0.55 * Math.max(0, Math.sin(a)));
-    const arc = Array.from({ length: 9 }, (_, j) => {
-      const f = j / 8;
-      const radius = 0.35 + 0.65 * Math.sin(f * 2.36) + hash(seed + j + 2) * 0.51;
-      return polar(x, g + 0.05 + (1 - f) * height, z, radius, a + 0.64 * f + 0.45 * hash(seed + j + 11));
-    });
-    B.ribbon(B.tintBuf, arc, 0.11, blue, 0.74 * flash, blue, flash, 0.062);
-    B.ribbon(B.veilBuf, arc, 0.56, blue, flash, blue, flash, 0.31);
-    B.ribbon(B.glowBuf, arc, 0.043, white, flash, white, flash, 0.022);
-    const fork = [arc[3], polar(x, g + height * 0.41, z, 1.42, a + 0.18), polar(x, g + 0.23, z, 1.58, a - 0.05)];
-    B.ribbon(B.glowBuf, fork, 0.032, white, flash, blue, 0.35 * flash, 0.006);
-    B.blob(B.glowBuf, ...arc[8], 0.26, white, flash);
-  }}
+  }
+}
 
 function vapour(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal, frost: boolean) {
   const fog: RGB = frost ? [0.72, 0.92, 1] : [0.37, 0.82, 0.97];
@@ -199,39 +223,50 @@ function vapour(B: Batch, x: number, g: number, z: number, t: number, k: number,
     B.blob(B.tintBuf, ...p, size, frost ? fog : pal.mid, 0.39 * alpha);
     B.blob(B.tintBuf, p[0], p[1] + 0.17, p[2], size * 0.92, fog, 0.46 * alpha);
     B.blob(B.glowBuf, ...p, size, fog, alpha * 0.13);
-    if (!frost && i % 6 === 0) {
-      const [px,, pz] = polar(x, g, z, 0.72 + 0.88 * hash(seed + 3), i * 2.4);
-      // Short arcs keep the expanding ripples round even at small radii.
-      for (let j = 0; j < 4; j++) {
-        const start = j * tau / 4, end = start + tau / 4;
-        B.circle(B.tintBuf, px, pz, 0.08 + 0.54 * f, 0.056, pal.deep, alpha * 0.46, start, end);
-        B.circle(B.glowBuf, px, pz, 0.05 + 0.54 * f, 0.034, fog, alpha * 0.84, start, end);
+  }
+  if (!frost) return waves(B, x, g, z, t, k, pal);
+
+  // Diamond dust floats above the banks. Each flash has a short, sharp peak.
+  for (let i = 0; i < 45; i++) {
+    const phase = t * (0.66 + hash(i) * 0.65) + hash(i + 4);
+    const f = phase % 1, seed = i + Math.floor(phase) * 71;
+    const a = tau * hash(seed) + f * 0.31;
+    const p = polar(x, g + 0.28 + hash(seed + 71) * 1.48 + 0.42 * f, z, 0.67 + hash(seed + 83) * 1.2, a);
+    const flash = Math.sin(Math.PI * f) ** 6;
+    const light = k * (0.3 * Math.sin(Math.PI * f) + flash);
+    B.blob(B.glowBuf, ...p, 0.085 + 0.17 * flash, pal.mid, light);
+    B.blob(B.glowBuf, ...p, 0.055, [2, 3, 4], light, 0.4);
+    if (flash < 0.04) continue;
+    const r = flash * (0.12 + 0.16 * hash(seed + 7));
+    for (const sign of [-1, 1]) {
+      for (const [dx, dy] of [[r * 0.72, 0], [0, r]]) {
+        B.ribbon(B.glowBuf, [p, [p[0] + dx * sign, p[1] + dy * sign, p[2] - dy * sign]],
+          0.061, [2, 3, 4], light, fog, light * 0.3, 0);
       }
     }
   }
-  if (!frost) return;
-  // Bipyramids with one sunlit face and a darker, shorter lower point.
-  for (let i = 0; i < 13; i++) {
-    const a = i * tau / 13 + 0.19 * Math.sin(1.6 * t + i);
-    const phase = t * (0.44 + 0.2 * hash(i)) + hash(i + 4);
-    const f = phase % 1, size = Math.sin(Math.PI * f) ** 0.45;
-    const h = (0.45 + 1.55 * hash(i + 72)) * (1 - 0.58 * Math.max(0, Math.sin(a)));
-    const r = 0.98 + 0.23 * Math.sin(i + t * 2);
-    const y = g + h + 0.14 * Math.sin(t * 3 + i);
-    const p = polar(x, y, z, r, a);
-    const length = size * (0.41 + hash(i + 34) * 0.38);
-    const tip = polar(x, y + length, z, r + length * 0.51, a);
-    const base = polar(x, y - length * 0.55, z, r - length * 0.28, a);
-    const side = (j: number) => polar(p[0], y, p[2], length * 0.37, i + t + j * tau / 4);
-    const faces: RGB[] = [[0.08, 0.48, 0.89], fog, [0.035, 0.23, 0.57], [1, 1, 1]];
-    for (let j = 0; j < 4; j++) {
-      const u = side(j), v = side(j + 1);
-      B.tri(B.tintBuf, u, v, tip, faces[j], k, faces[j], k, fog, k);
-      B.tri(B.tintBuf, u, v, base, faces[j], k, faces[j], k, pal.mid, k);
+}
+
+function waves(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal) {
+  // A raised lip rolls out through the vapour, breaking into foam along the crest.
+  for (let i = 0; i < 3; i++) {
+    const f = (t * 0.51 + i / 3) % 1;
+    const alpha = k * Math.sin(Math.PI * f);
+    const crest = (j: number): V3 => {
+      const a = tau * j / 72;
+      const swell = Math.sin(4 * a + 3 * t + i) + 0.45 * Math.sin(9 * a - 5 * t);
+      return polar(x, g + 0.08 + (0.22 + 0.13 * swell) * alpha, z, 0.46 + 1.94 * f + 0.067 * swell, a);
+    };
+    const line = Array.from({ length: 73 }, (_, j) => crest(j));
+    for (let j = 0; j < 72; j++) {
+      const foot = (n: number) => polar(x, g + 0.035, z, 0.22 + 1.94 * f, tau * n / 72);
+      B.quad(B.tintBuf, foot(j), foot(j + 1), line[j + 1], line[j], pal.deep, 0, pal.mid, alpha * 0.84);
+      if (line[j][1] > g + 0.31) B.blob(B.glowBuf, ...line[j], 0.04 + 0.085 * hash(j), pal.light, alpha);
     }
-    B.ribbon(B.glowBuf, [base, side(3), tip], 0.038 * size, fog, k);
-    B.blob(B.glowBuf, ...tip, 0.19 * size, fog, k * (0.6 + 0.5 * Math.cos(i + 6 * t)));
-  }}
+    B.ribbon(B.tintBuf, line, 0.105, pal.deep, alpha * 0.65);
+    B.ribbon(B.glowBuf, line, 0.045, [0.61, 1, 1], alpha);
+  }
+}
 
 function haste(B: Batch, x: number, z: number, path: ReturnType<HasteTrail['path']> | undefined, t: number, k: number) {
   const g = B.ground(x, z);
@@ -240,7 +275,7 @@ function haste(B: Batch, x: number, z: number, path: ReturnType<HasteTrail['path
   if (!path) return;
 
   // Smear the hem, shoulders and brim at different lengths.
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 6; i++) {
     const band = i % 3;
     const side = i % 2 ? -1 : 1;
     const h = [0.23, 1.07, 1.91][band] + 0.4 * (hash(i + 8) - 0.5);
@@ -257,8 +292,8 @@ function haste(B: Batch, x: number, z: number, path: ReturnType<HasteTrail['path
       ];
     };
     const line = Array.from({ length: 13 }, (_, j) => p(j / 12));
-    B.ribbon(B.tintBuf, line, 0.24, violet, 0.15 * k, violet, 0, 0.01);
-    B.ribbon(B.veilBuf, line, 0.54, violet, 0.39 * k * pulse, violet, 0, 0.03);
+    B.ribbon(B.tintBuf, line, 0.24, violet, 0.07 * k, violet, 0, 0.01);
+    B.ribbon(B.veilBuf, line, 0.54, violet, 0.18 * k * pulse, violet, 0, 0.03);
     const f = (t * 2.55 + hash(i + 31)) % 1;
     const glint = 0.67 * k * Math.sin(f * Math.PI);
     B.blob(B.glowBuf, ...p(f), 0.047, lilac, glint);

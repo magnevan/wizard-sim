@@ -24,7 +24,7 @@ import { socketHeight, turretZap } from './turret';
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -32,7 +32,7 @@ import { iceZapWait } from './ice-spikes';
 import type { SpellLights } from './lights';
 import type { CarriedLook } from './carried';
 import { FX_U } from './stage';
-import { knobUniforms } from './knobs3d';
+import { bodySigilKnobs, knobUniforms } from './knobs3d';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
 import { blinkArea, selfDraws } from './from-sim';
@@ -495,6 +495,7 @@ export class LightningFx {
   private carried = new Map<number, ArcLook>();
   /** Draw the Shard stream's chain hops (zaps in the Ice look) as this file's chain hops (stream-lightning.ts draws the rest). */
   streamHops = false;
+  auraStandin = () => false;
   orbitalStandin = () => true;
   private readonly blasts = new GeyserWatch();
 
@@ -736,6 +737,25 @@ export class LightningFx {
         const hl = K.k.uKHazeLife.v;
         if (age < hl) { const f = 1 - age / hl; B.dot([bx, gy + h * 0.55, by], -(0.7 + 0.3 * (1 - f)) * K.k.uKHazeWidth.v * (0.9 + 0.1 * r.n), 0.8 * K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3)); }
         if (age < L.shock) lights?.add(bx, gy + h * 0.6, by, 0xc8b8ff, (age < K.k.uKHold.v ? 10 : 4) * (1 - age / L.shock), 4);
+      }
+    }
+    // Stagger the local channels and leave the brightest flash for the actual hit.
+    if (!this.auraStandin()) for (let i = 0; i < MAX_SEATS; i++) {
+      const s = w.seats;
+      if (!s.active[i] || !w.bodies.kind[i] || !s.aura[i] || !s.auraEls[i * N_EL + EL.lightning - 1]) continue;
+      const [x, z] = bodyAt(i), y = g(x, z);
+      const pulse = ((s.aura[i] % 30 || 30) / 30) ** 5;
+      for (let j = 0; j < 5; j++) {
+        const phase = t * 4 + j / 5, seed = 89 * Math.floor(phase) + 13 * j + i;
+        const a = (j + hash(seed)) * Math.PI * 0.4;
+        const h = (1.35 + hash(seed + 1)) * (1 - 0.5 * Math.max(0, Math.sin(a)));
+        const start: V3 = [x + 0.49 * Math.cos(a), y + h, z + 0.49 * Math.sin(a)];
+        const r = 1.06 + 0.53 * hash(seed + 2), endAngle = a + hash(seed + 3) - 0.5;
+        const ex = x + r * Math.cos(endAngle), ez = z + r * Math.sin(endAngle);
+        const end: V3 = [ex, g(ex, ez) + 0.04, ez];
+        const k = bodySigilKnobs.uKAura.v * (0.74 + 0.23 * pulse) * fadeOf((phase % 1) / 4, 0.25, 0.085);
+        this.bolt(start, end, 1, seed, k, false, 0.59);
+        B.dot(end, 0.046, k);
       }
     }
     // Stunned: small arcs fired over each stunned body and down to the floor, each still, fading

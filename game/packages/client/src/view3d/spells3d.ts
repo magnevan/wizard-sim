@@ -233,6 +233,7 @@ export class Spells3D {
     this.show(this.sigils.group);
     this.show(this.fields.group, 'field');
     this.distort(this.fields.haze, 'field.refract');
+    this.lightning.auraStandin = () => this.standins.standin.aura;
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.distort(this.fields.coatHaze, 'coat.haze');
     this.logs = [this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies];

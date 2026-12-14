@@ -2340,6 +2340,20 @@ window.ROUNDS = [
     general: 'Anything else about the weapons',
   },
   {
+    id: 'arms-cores-2',
+    group: 'Sigil',
+    topic: 'Weapons',
+    tab: 'Before and after',
+    el: 'neutral',
+    date: '2026-12-14',
+    title: 'Weapons and guards: before, after, and how each gets modelled',
+    lead: "Your ask: redraw what didn’t work, and show before, after and how each gets modelled. Claude reviewed each object for how it animates and reads at game size, then had Codex redraw the sword (twice; the longer symmetric one kept), maul, wand, bow, whip and trident, and the Ember as a disc. The Mirror, Spark, Tide and Prism are left out of Meshy: their look is their material (reflection, refraction, moving water, a turning ring), which a baked texture can’t give, so they’d be built in code. That leaves 8 Meshy objects, about 120 credits.",
+    items: [
+      { id: 'sheet', title: 'The whole set', text: 'One row per object: the first core sheet, the redraw, and the plan. Blue tags are Meshy, orange are built in code.', img: ['arms-before-after.jpg'], ask: 'Send the 8 Meshy objects (sword, maul, wand claw, bow, spear, whip handle, trident, Ember)?', choices: [['approve', 'Send all 8'], ['tweak', 'Send, with my notes'], ['redo', 'Not yet']] },
+    ],
+    general: 'Anything about a single object, or the code-built guards',
+  },
+  {
     id: 'arms-cores',
     group: 'Sigil',
     topic: 'Weapons',
@@ -2347,7 +2361,7 @@ window.ROUNDS = [
     el: 'neutral',
     date: '2026-12-14',
     title: 'The weapons’ and guards’ model cores, before Meshy',
-    lead: "Your question: whether the weapons and guards would carry baked-in lighting or fire into their models. Sheet A had the effects painted in, so Codex drew new sheets of only the solid cores, in the style of the guard cores you approved in November: matte, flatly lit, no glow, fire, sparks or spray, because Meshy bakes what it sees into the texture and the game draws those live. Each object is shown twice, face or side on and at three quarters. The Bulwark, Spike, Rime and Leaf are Meshy models already and aren’t here. Approved sheets go to Meshy, about 15 credits an object (12 objects, about 180).",
+    lead: "Superseded by the ‘Before and after’ tab. Your question: whether the weapons and guards would carry baked-in lighting or fire into their models. Sheet A had the effects painted in, so Codex drew new sheets of only the solid cores, in the style of the guard cores you approved in November: matte, flatly lit, no glow, fire, sparks or spray, because Meshy bakes what it sees into the texture and the game draws those live. Each object is shown twice, face or side on and at three quarters. The Bulwark, Spike, Rime and Leaf are Meshy models already and aren’t here. Approved sheets go to Meshy, about 15 credits an object (12 objects, about 180).",
     items: [
       { id: "weapons-a", title: "Weapons: sword, maul, wand, bow", text: "The flame sword’s blade is cooled lava rock with the veins painted in (the flames come from the game); the maul as on your sheet; the wand’s orb solid and matte; the bow with no string (the game draws it).", img: ["arms-weapons-cores-a.jpg"], ask: "Send this sheet to Meshy?", choices: [['approve', 'Send to Meshy'], ['tweak', 'Send, with my notes'], ['redo', 'Redraw']] },
       { id: "weapons-b", title: "Weapons: spear, whip handle, trident", text: "The spear as on your sheet; the whip as its handle only, with a crystal stub where the lash starts (the game draws the lash); the trident’s prongs end in foam caps rather than points, which is worth a look.", img: ["arms-weapons-cores-b.jpg"], ask: "Send this sheet to Meshy?", choices: [['approve', 'Send to Meshy'], ['tweak', 'Send, with my notes'], ['redo', 'Redraw']] },

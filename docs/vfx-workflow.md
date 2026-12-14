@@ -69,6 +69,7 @@ Each lesson came from a build the user turned down.
 - **A material, not objects.** Fire, frost and water read as one flame, sheet or spray: no clusters of opaque sprites, no smooth solid meshes ("an orange cloth").
 - **Impacts answer what was hit,** shaped by the direction of travel and the surface. Half the effect is on the bodies hit.
 - **Physical over drawn.** A surface reacting sells it by bending, refraction and real glints. Rings or decals drawn on it read flat (the Shield pane, 2026-12-05).
+- **No borrowed flat lines.** Never draw a reach line, trail, outline or ring with the stand-in kit's strokes (`standins.ts` `palOf`): it reads as a hard coloured line with a dark rim, rejected again and again, worst on Water ([record](decisions/code/2026-12-14-water-kit-palette.md)). Say so in every brief.
 - **Shape from the delivery, look from the element.** In a combination the second element dominates ([decision](decisions/design/2026-12-01-second-element-dominates.md)); nothing is stuck on.
 - **Runes.** Each extra rune looks like an upgrade, and five give some awe.
 - **Snappy, no extra signals.** Quick impact and decay; no warning or symbol the body or projectile doesn't already show.

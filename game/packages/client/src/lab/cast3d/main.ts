@@ -419,7 +419,7 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   // a film's frames pose the bodies on the sim's clock, so every frame is the same however long it took to draw
   // (a frozen frame or a tile updates them until they settle: the casting pose eases a step each draw, bodies-track.ts
   // castS, so one draw would depend on how many came before)
-  for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
+  for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(spells.statusView(run.w, run.w.clock[0] / 60), 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
     staffTip: i => run.bodies.staffTip(i),
     wardMesh: (i) => run.bodies.wardMesh(i),

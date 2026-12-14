@@ -36,80 +36,58 @@ export class BodySigils {
 }
 
 function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal, id: number, storm: boolean, cycle: number) {
-  const g = B.ground(x, z),
-    turn = t * 0.55;
-  const at = (a: number, r: number, h = 0) => polar(x, g + 0.065 + h, z, r, a);
+  const g = B.ground(x, z);
   const surge = storm ? (1 - cycle) ** 4 : 0;
-  B.ring(B.tintBuf, x, z, 0.5, 1.6, violet, 0.32 * power, violet, 0);
-  for (const r of [1.24, 0.97]) {
-    B.filament(
-      Array.from({ length: 65 }, (_, j) => at((tau * j) / 64, r)),
-      r > 1 ? 0.024 : 0.013,
-      power,
-    );
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = turn + (i * tau) / 6;
-    B.filament([at(a, 1.24), at(a + tau / 3, 1.24)], 0.014, power * 0.84);
-    B.blob(B.glowBuf, ...at(a, 1.24), 0.085, lilac, power, 0.26);
-    const rune = (u: number, v: number) => at(a + tau / 12 + u, 1.1 + v);
-    B.filament([rune(-0.095, 0), rune(0, 0.11), rune(0.095, 0), rune(0, -0.11), rune(-0.095, 0)], 0.017, power);
-    if (i % 2) continue;
-    // Three points pulled from the seal. The current climbs their curved paths.
-    const path = (f: number) => at(a + 0.83 * f, 1.24 - 0.15 * Math.sin(Math.PI * f), f * (1.05 + 0.22 * Math.sin(t * 3 + i)));
+  const fire = id === EL.fire;
+  const frost = id === EL.cold || id === EL.ice;
+  const hot: RGB = storm ? [1.5, 2.6, 5] : fire ? [3, 1.2, 0.09] : pal.light;
+  const dye: RGB = storm ? [0.1, 0.17, 1] : pal.mid;
+  const k = power * (0.89 + 0.11 * Math.cos(tau * cycle) + surge * 0.32);
+  B.ring(B.tintBuf, x, z, 0, 1.48, pal.deep, 0.78 * k, dye, 0);
+  B.blob(B.glowBuf, x, g + 0.4, z, 1.38, dye, 0.48 * k);
+
+  // Overlapping folds rise from the hem. The short ones in front leave the
+  // face clear; each crest travels up its own fold, never around the caster.
+  for (let i = 0; i < 17; i++) {
+    const a = (tau * i) / 17;
+    const phase = t * (fire ? 1.5 : 0.82) + hash(i + 18);
+    const f = phase % 1;
+    const strength = k * Math.sin(Math.PI * f);
+    const height = (0.8 + hash(i + 47) * 1.36) * (1 - 0.54 * Math.max(0, Math.sin(a)));
+    const path = (u: number) => {
+      const v = u + 0.45 * f;
+      const wave = Math.sin(7 * v - phase * tau + i);
+      const radius = 0.38 + 0.42 * Math.sin(v * 2.5) + v * (0.21 + 0.17 * wave);
+      return polar(x, g + 0.06 + v * height, z, radius, a + 0.36 * v + 0.23 * wave);
+    };
+    const fold = Array.from({ length: 14 }, (_, j) => path(j / 13));
+    B.ribbon(B.veilBuf, fold, 0.98, pal.deep, 0.71 * strength, dye, 0, 0.01);
+    B.ribbon(B.veilBuf, fold, 0.6, dye, 0.86 * strength, dye, 0, 0.02);
+    B.ribbon(B.veilBuf, fold, 0.135, hot, strength, dye, 0.32 * strength, 0.002);
     const p = path(1);
-    B.filament(
-      Array.from({ length: 18 }, (_, j) => path(j / 17)),
-      0.023,
-      power,
-      lilac,
-      0.45 * power,
-      0.009,
-    );
-    const gem = (u: number, v: number): V3 => [p[0] + u, p[1] + v, p[2] - v * 0.55];
-    const vertices = [gem(0, 0.27), gem(0.183, 0), gem(0, -0.27), gem(-0.183, 0)];
-    const facets = [pal.light, pal.mid, pal.deep, pal.mid];
-    for (let j = 0; j < 4; j++) B.tri(B.glowBuf, p, vertices[j], vertices[(j + 1) % 4], facets[j], power, pal.deep, power, facets[j], power);
-    B.filament([...vertices, vertices[0]], 0.018, power);
-    B.blob(B.glowBuf, ...p, 0.43 + surge * 0.22, pal.mid, 0.33 * power);
-    B.blob(B.glowBuf, ...p, 0.109, pal.light, power, 0.12);
-    for (let j = 0; j < 9; j++) {
-      const f = (t * 0.8 + hash(j + i * 33)) % 1;
-      const q = path(f);
-      q[0] += (hash(j) - 0.5) * 0.45;
-      q[2] += (hash(j + 20) - 0.5) * 0.45;
-      B.blob(B.glowBuf, ...q, 0.025 + hash(j + 9) * 0.038, pal.light, power * Math.sin(Math.PI * f), 0.55);
+    B.blob(B.glowBuf, ...p, 0.032, hot, strength, 0.46);
+    if (fire) {
+      const ember = path(0.42 + f);
+      B.blob(B.glowBuf, ...ember, 0.105, dye, strength);
+      B.blob(B.glowBuf, ...ember, 0.032, [4, 2, 0.42], strength, 0.5);
     }
-    if (id === EL.fire) {
-      const flame: RGB = [4, 1.9, 0.25];
-      const tip = 0.056 * Math.sin(t * 12 + i);
-      B.tri(B.glowBuf, gem(-0.081, -0.066), gem(0.072, -0.066), gem(tip, 0.18), flame, power);
-      B.tri(B.glowBuf, gem(-0.081, -0.066), gem(0.072, -0.066), gem(0, -0.15), flame, power);
-      B.tri(B.glowBuf, gem(-0.091, 0.065), gem(-0.081, -0.066), gem(0, -0.07), flame, power);
+    if (frost || id === EL.life) {
+      const axes = frost ? 3 : 2;
+      B.blob(B.glowBuf, ...p, 0.16, dye, 0.8 * strength);
+      for (let j = 0; j < axes; j++) {
+        const angle = (j * Math.PI) / axes + (frost ? i + f : 0);
+        const dx = 0.094 * Math.cos(angle),
+          dy = 0.094 * Math.sin(angle);
+        const arm = (s: number): V3 => [p[0] + s * dx, p[1] + s * dy, p[2] - s * dy * 0.7];
+        B.ribbon(B.veilBuf, [arm(-1), arm(1)], frost ? 0.055 : 0.087, hot, strength);
+      }
     }
-    if (!storm) continue;
-    B.ribbon(B.glowBuf, [gem(0.055, 0.19), gem(-0.064, -0.02), gem(0.055, 0.02), gem(-0.05, -0.18)], 0.031, [2, 3, 5], power);
-    const seed = Math.floor(t * 14) * 137 + i * 61;
-    const bolt = Array.from({ length: 15 }, (_, j) => {
-      const f = j / 14,
-        q = path(f),
-        amp = Math.sin(Math.PI * f) * (0.33 + surge * 0.38);
-      q[0] += (hash(seed + j) - 0.5) * amp;
-      q[1] += (hash(seed + j + 23) - 0.5) * amp;
-      return q;
-    });
-    B.ribbon(B.glowBuf, bolt, 0.094, [0.27, 0.18, 1], power * 0.46);
-    B.ribbon(B.glowBuf, bolt, 0.023, [2, 3, 6], power, lilac, power, 0.044);
-    B.ribbon(
-      B.glowBuf,
-      [bolt[9], bolt[7], at(a + 0.22, 1.36, 0.55), at(a + 0.34, 1.44, 0.46), at(a + 0.17, 1.53, 0.23)],
-      0.024,
-      lilac,
-      power,
-      pal.light,
-      0,
-      0,
-    );
+    if (!storm || i % 3) continue;
+    const seed = Math.floor(t * 13 + i * 0.32) * 131 + i;
+    const arc = fold.map(([px, h, pz], j): V3 => [px + 0.33 * (hash(seed + j) - 0.5), h, pz + 0.29 * (hash(seed + 41 + j) - 0.5)]);
+    B.ribbon(B.veilBuf, arc, 0.32, dye, strength, dye, 0, 0.05);
+    B.ribbon(B.veilBuf, arc, 0.11, hot, strength, hot, strength, 0.007);
+    B.ribbon(B.glowBuf, [arc[6], arc[8], path(0.56), path(0.81)], 0.021, hot, strength, dye, 0, 0.004);
   }
 }
 
@@ -168,7 +146,14 @@ function haste(B: Batch, x: number, z: number, vx: number, vz: number, t: number
     for (let j = 0; j < 3; j++) {
       const f = (t * 1.8 + j / 3) % 1,
         u = 0.52 + f * run * 2.5;
-      B.filament([at(u, 0, 0.064), at(u + 0.6, 0.75, 0.064), at(u + 0.87, 0.75, 0.064)], 0.041, run * k * Math.sin(f * Math.PI), lilac, 0, 0.01);
+      B.filament(
+        [at(u, 0, 0.064), at(u + 0.6, 0.75, 0.064), at(u + 0.87, 0.75, 0.064)],
+        0.041,
+        run * k * Math.sin(f * Math.PI),
+        lilac,
+        0,
+        0.01,
+      );
     }
   }
 }

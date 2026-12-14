@@ -66,7 +66,8 @@ export class Sigil {
       const k = d.slot;
       if (d.end !== Infinity || (v.type[k] === d.type && v.born[k] === d.born)) continue;
       d.end = tick;
-      d.triggered = d.type !== DEVICE.turret && w.events.some((e) => e.kind === 'burst' && e.ev !== EV.dismiss && e.x === d.x && e.y === d.y);
+      d.triggered =
+        d.type !== DEVICE.turret && w.events.some((e) => e.kind === 'burst' && e.ev !== EV.dismiss && e.x === d.x && e.y === d.y);
       if (d.triggered && !d.runes) {
         // Javelin pins share the root timer. Match only the body held by this trap.
         const b = w.bodies;
@@ -135,7 +136,7 @@ export class Sigil {
         const key = `${x},${y}`;
         const row = rows.get(key) ?? 0;
         rows.set(key, row + 1);
-        rim.charges(d, radius, w.devices.charges[d.slot], x, y + row * 0.54);
+        rim.charges(d, line ? 0.51 : radius, w.devices.charges[d.slot], x, y + row * 0.28);
       }
       if (fade) {
         if (line) chalk.chord(d, draw, pulse);
@@ -240,12 +241,12 @@ class Chalk {
   charges(d: Device, r: number, count: number, x: number, y: number): void {
     const B = this.B;
     for (let i = 0; i < count; i++) {
-      const a = (i - (count - 1) / 2) * 0.42;
-      const px = x + (r + 0.33) * Math.sin(a),
-        py = y + (r + 0.33) * Math.cos(a);
-      const at = (u: number, v: number): V3 => [px + u, B.gy(px, py) + 0.13 + v * 0.62, py - v * 0.78];
+      const a = (i - (count - 1) / 2) * (d.type === DEVICE.lineglyph ? 0.41 : 0.29);
+      const px = x + (r + 0.21) * Math.sin(a),
+        py = y + (r + 0.21) * Math.cos(a);
+      const at = (u: number, v: number): V3 => [px + u * 0.48, B.gy(px, py) + 0.07 + v * 0.3, py - v * 0.38];
       const edge = [at(0, 0.205), at(0.181, 0), at(0, -0.205), at(-0.181, 0)];
-      this.stroke([this.floor(x + r * Math.sin(a), y + r * Math.cos(a)), at(0, 0.18)], 0.024);
+      this.stroke([this.floor(x + r * Math.sin(a), y + r * Math.cos(a)), at(0, 0.18)], 0.014);
       for (let j = 0; j < 4; j++) {
         B.tri(B.tintBuf, at(0, 0), edge[j], edge[(j + 1) % 4], ink, this.fade);
         B.tri(
@@ -261,16 +262,22 @@ class Chalk {
           this.fade,
         );
       }
-      this.stroke([...edge, edge[0]], 0.039);
-      B.blob(B.glowBuf, ...at(0, 0), 0.07, lit(d.palette.light, 3), this.fade);
+      this.stroke([...edge, edge[0]], 0.016);
+      B.blob(B.glowBuf, ...at(0, 0), 0.036, lit(d.palette.light, 3), this.fade);
     }
+  }
+
+  inlay(d: Device, path: V3[], power: number): void {
+    const B = this.B;
+    B.ribbon(B.veilBuf, path, 0.25, d.palette.deep, this.fade * power);
+    B.ribbon(B.glowBuf, path, 0.036, lit(d.palette.mid, 1.6), this.fade * power);
   }
 
   diagram(d: Device, r: number, draw: number, pulse: number): void {
     const { x, y } = d,
       B = this.B;
     const at = (a: number, f = 1) => this.floor(x + r * f * Math.sin(a), y - r * f * Math.cos(a));
-    B.ring(B.tintBuf, x, y, 0, r * 1.49, violet, 0.41 * this.fade * draw, violet, 0);
+    B.ring(B.tintBuf, x, y, 0, r * 1.49, d.runes ? d.palette.mid : violet, 0.41 * this.fade * draw, violet, 0);
     this.circle(x, y, r, sat(draw * 1.6), 0.039);
     this.circle(x, y, r * 0.69, sat((draw - 0.28) * 1.6), 0.017);
     for (let i = 0; i < 8; i++) {
@@ -280,7 +287,9 @@ class Chalk {
       if (!f) continue;
       for (const step of [1, 3]) {
         const q = at(a + (step * tau) / 8);
-        this.stroke([p, this.floor(p[0] + (q[0] - p[0]) * f, p[2] + (q[2] - p[2]) * f)], step === 1 ? 0.019 : 0.023, f);
+        const path = [p, this.floor(p[0] + (q[0] - p[0]) * f, p[2] + (q[2] - p[2]) * f)];
+        if (step === 3 && d.runes) this.inlay(d, path, f);
+        else this.stroke(path, step === 1 ? 0.019 : 0.023, f);
       }
       this.node(p, 0.064, lilac, f);
       this.stroke([p, at(a, 1.19)], 0.021, f);
@@ -347,7 +356,8 @@ class Chalk {
         const f = Math.min(draw, i / (2 * n));
         path.push(at(f, side * (0.47 + this.spring * 0.23) * sat(Math.min(f, 1 - f) * n * 2)));
       }
-      this.stroke(path, side ? 0.032 : 0.048);
+      if (!side && d.runes) this.inlay(d, path, 1);
+      else this.stroke(path, side ? 0.032 : 0.048);
     }
     for (let i = 0; i <= n * draw; ++i) {
       const f = i / n;
@@ -355,7 +365,9 @@ class Chalk {
       if (i + 1 <= n * draw)
         for (const side of [-1, 1]) {
           const joint = at(f + 0.5 / n, side * 0.47);
-          this.stroke([at(f), joint, at(f + 1 / n)], 0.016, 0.85);
+          const path = [at(f), joint, at(f + 1 / n)];
+          if (d.runes) this.inlay(d, path, .85);
+          else this.stroke(path, 0.016, 0.85);
           this.node(joint, 0.054);
         }
       if (!i || i === n) this.diamond((u, v) => at(f + u / len, v), 0.255);
@@ -372,14 +384,14 @@ class Chalk {
     if (!rise) return;
     const B = this.B,
       g = B.ground(d.x, d.y);
-    const turn = 0.32 + 0.115 * Math.sin(t * 1.1),
+    const turn = 0.32 + 0.24 * Math.sin(t * 1.1),
       c = Math.cos(turn),
       s = Math.sin(turn);
     const bob = 0.043 * Math.sin(2.7 * t);
     const point = (u: number, v: number, z = 0): V3 => [
-      d.x + 1.3 * (c * u - s * z),
-      g + 0.05 + rise * (SOCKET - 0.05 + bob + 1.12 * v),
-      d.y + 1.3 * (s * u + c * z),
+      d.x + 1.61 * (c * u - s * z),
+      g + 0.05 + rise * (SOCKET - 0.05 + bob + 1.27 * v),
+      d.y + 1.61 * (s * u + c * z),
     ];
     // A bevelled hexagonal section. The inner end of each face follows
     // the diamond opening. Keep a clear sightline to the emitter through it.
@@ -417,7 +429,7 @@ class Chalk {
       this.node(tip, 0.044);
     }
     for (const side of [-1, 1]) {
-      const wing = [point(0.34 * side, 0.34), point(0.45 * side, 0), point(0.34 * side, -0.34), point(0.265 * side, 0)];
+      const wing = [point(0.31 * side, 0.49), point(0.411 * side, 0), point(0.31 * side, -0.42), point(0.265 * side, 0)];
       B.quad(B.solidBuf, wing[0], wing[1], wing[2], wing[3], ink, 1);
       this.stroke([...wing, wing[0]], 0.021);
       this.node(wing[1], 0.053);
@@ -431,17 +443,40 @@ class Chalk {
       origin[1] + dir.y * 0.55 + B.right.y * u + B.up.y * v * rise,
       origin[2] + dir.z * 0.55 + B.right.z * u + B.up.z * v * rise,
     ];
-    const socket = (r: number) => [face(0, r), face(r, 0), face(0, -r), face(-r, 0), face(0, r)];
-    const gem = socket(0.198),
-      border = socket(0.328),
-      center = face(0, 0);
-    for (let i = 0; i < 4; i++) {
-      B.tri(B.solidBuf, center, border[i], border[i + 1], i % 2 ? ink : shades[1], 1);
-      B.tri(B.glowBuf, center, gem[i], gem[i + 1], lit(d.palette.light, 2), 1, d.palette.mid, 1, d.palette.deep, 1);
+    // A spinning brilliant in a fixed, dark octagonal recess. Set the table
+    // above the girdle so it occludes the far facets at every angle.
+    const centre = face(0, 0);
+    const ring = (i: number, r: number, angle = 0, depth = 0) => {
+      const a = angle + (i * tau) / 8;
+      const p = face(r * Math.cos(a), r * Math.sin(a));
+      p[0] += dir.x * depth;
+      p[1] += dir.y * depth;
+      p[2] += dir.z * depth;
+      return p;
+    };
+    const spin = t * 1.53;
+    const gem = (i: number) => ring(i, 0.248, spin, 0.025);
+    const table = (i: number) => ring(i + 0.5, 0.127, spin, 0.106);
+    const pal = d.palette;
+    for (let i = 0; i < 8; i++) {
+      const a = ring(i, i % 2 ? 0.36 : 0.455);
+      const b = ring(i + 1, i % 2 ? 0.455 : 0.36);
+      B.quad(B.solidBuf, a, b, ring(i + 1, 0.3), ring(i, 0.3), shades[i % 3], 1, ink, 1);
+      B.tri(B.solidBuf, centre, ring(i, 0.3), ring(i + 1, 0.3), ink, 1);
+      this.stroke([a, b], 0.021);
+      const glint = Math.max(0, Math.sin(spin + ((i + 0.5) * tau) / 8 - 0.6)) ** 9;
+      B.tri(B.solidBuf, gem(i), gem(i + 1), table(i), lit(pal.mid, 0.6 + glint), 1, pal.deep, 1, lit(pal.light, 0.5 + 2 * glint), 1);
+      B.tri(B.solidBuf, table(i), table(i + 1), gem(i + 1), lit(pal.mid, 1.6), 1, pal.deep, 1, lit(pal.light, glint + 0.18), 1);
+      B.tri(B.solidBuf, table(i), table(i + 1), ring(0, 0, 0, 0.13), pal.mid, 1, pal.light, 1, lit(pal.light, 3), 1);
+      if (i % 2 === 0) {
+        const arc = Array.from({ length: 9 }, (_, j) => ring(i + 0.16 * j, 0.29, -0.74 * t, 0.01));
+        B.ribbon(B.glowBuf, arc, 0.028, lit(pal.light, 2), 1, pal.mid, 0.6, 0.01);
+        B.blob(B.glowBuf, ...arc[0], 0.038, pal.light, 1);
+      }
     }
-    this.stroke(border, 0.034);
-    this.stroke(socket(0.235), 0.018);
-    this.core(center, rise * (channel ? 0.156 : 0.126), d.palette, channel ? 1.35 : 1.1);
+    const spark = ring(0, 0, 0, 0.14);
+    B.blob(B.glowBuf, ...spark, 0.46, pal.mid, channel ? 0.55 : 0.24);
+    B.blob(B.glowBuf, ...spark, channel ? 0.144 : 0.085, lit(pal.light, 3), 1);
     if (rise < 1)
       for (let i = 0; i < 4; ++i) {
         const a = (tau * i) / 4,

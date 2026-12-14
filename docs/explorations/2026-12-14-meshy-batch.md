@@ -2,9 +2,11 @@
 
 **Question** (the user): "My Meshy subscription is about to renew, so I want to generate some assets that I might need before I lose my credits. But I haven't done the grey walk yet."
 
-**Answer.** The [grey walk](../threads/opening.md) settles where each stop stands, how big it is and how far apart the stops are. It doesn't settle who you fight or what stands in a place. So the batch was things that don't depend on the layout: the opening's creatures, kit pieces the courtyard trace had asked for, and props for stops that have none yet. Left out: each stop's machine (its design belongs to that place's concept round), buildings (the building kit makes them), plants (grown in code), anything that moves or changes state (effects), and roads and cliffs (the compiler draws those to size).
+**Answer.** The [grey walk](../threads/opening.md) settles where each stop stands, how big it is and how far apart the stops are. Nor does it depend on who you fight or what stands in a place. So the batch was things that don't depend on the layout: creatures proposed in the [encounters brainstorm](2026-11-16-opening-encounters.md), kit pieces the courtyard trace had asked for, and props for stops that have none yet. Left out: each stop's machine (its design belongs to that place's concept round), buildings (the building kit makes them), plants (grown in code), anything that moves or changes state (effects), and roads and cliffs (the compiler draws those to size).
 
 **How it ran.** All of it ran in a cloud session. Codex was signed in with a device code ([tools/CLAUDE.md](../../tools/CLAUDE.md#codex-in-a-cloud-session)), and Meshy was called through its v2 API with a key held by the environment ([code record](../decisions/code/2026-12-14-meshy-api-from-cloud-sessions.md)). Codex drew every picture (free). The user approved two batches of pictures and their cost before any Meshy call. The user then chose to leave the remaining 198 monthly credits unspent.
+
+**These are stock, not plans.** Which enemies are in the game is not decided: the encounters' creature list is a playtest assumption, and the user isn't sure all of these will be used. Making a model decides nothing. A creature joins the game only through its own design decision, and nothing (archetypes, fights, places) should be built on the assumption that one of these is in.
 
 ## What was made
 
@@ -12,15 +14,15 @@
 
 **Creatures** (128 credits). Pictures are in `tools/sprites-3d/input/creatures/`, prompts in `tools/sprites-3d/prompts/creatures/` and downloads in `tools/sprites-3d/output/<slug>/`. Designs come from the [rift-touched](../reference/element-order/creatures-rift.jpg), [harbor](../reference/element-order/creatures-harbor.jpg) and [overgrowth](../reference/element-order/creatures-overgrowth.jpg) concept sheets, and the render style from the roster's archer picture. Each model is Smart Topology (`meshy-t2.5`, about 15,900 triangles, `meshy-n1` texture), 15 credits.
 
-| Creature | Stop | Rig (5) | Clips (3 each), as named in `clips.glb` |
+| Creature | Where the brainstorm proposed it | Rig (5) | Clips (3 each), as named in `clips.glb`, and the move each could stand in for |
 |---|---|---|---|
-| Rift wolf | Ward line, harbor, cliff, finale | quadruped, walk and run | `leopard_skill2` (a pounce, for the bite), `wolf_dead`, `wolf_idle_fight` |
-| Crag ram | Cliff road | quadruped, walk and run | `horse_Sprint` (the charge), `cattle_alert` (the telegraph), `cattle_dead` |
-| Rift aurochs | Finale (boss) | quadruped, walk and run | `leopard_pounce02` (the slam's lunge), `leopard_roar_start` (the telegraph), `cattle_dead` |
-| Gorse imp | Waterworks, battery slope | biped (`meshyrig`, 0.7 m), walk and run | `Crouch_Pull_and_Throw` (its spit), `Knock_Down` |
+| Rift wolf | Ward line, harbor, cliff, finale | quadruped, walk and run | `leopard_skill2` (a pounce, could serve as a bite), `wolf_dead`, `wolf_idle_fight` |
+| Crag ram | Cliff road | quadruped, walk and run | `horse_Sprint` (a charge), `cattle_alert` (a telegraph), `cattle_dead` |
+| Rift aurochs | Finale, as a boss | quadruped, walk and run | `leopard_pounce02` (a lunge), `leopard_roar_start` (a telegraph), `cattle_dead` |
+| Gorse imp | Waterworks, battery slope | biped (`meshyrig`, 0.7 m), walk and run | `Crouch_Pull_and_Throw` (a throw or spit), `Knock_Down` |
 | Brine crab | Harbor | none: Meshy rigs bipeds and four-legged animals only | none |
 
-The imp's picture has no flames: per the rule on modelling the structure only, its fire will be an effect. Stills of each body mid-clip: [creatures-models-posed.jpg](../reference/meshy-batch-2026-12-14/creatures-models-posed.jpg). Pictures: [creatures-pictures.jpg](../reference/meshy-batch-2026-12-14/creatures-pictures.jpg).
+The imp's picture has no flames: per the rule on modelling the structure only, any fire on it would be an effect. Stills of each body mid-clip: [creatures-models-posed.jpg](../reference/meshy-batch-2026-12-14/creatures-models-posed.jpg). Pictures: [creatures-pictures.jpg](../reference/meshy-batch-2026-12-14/creatures-pictures.jpg).
 
 **Kit pieces and prop sheets** (210 credits). Meshy 7.1 with Meshy 7 textures, 30 each. Each model is saved as `game/content/generated/meshy/kit-src/<place>/<name>.glb`, with the picture sent beside it as `<name>-picture.png`; prompts are in `tools/concept-gen/prompts/2026-12-14-meshy-batch/`.
 
@@ -43,4 +45,4 @@ Every object on the four sheets came back separate ([sheets-models.jpg](../refer
 - **Spread a sheet before sending it.** Codex drew several sheets with gaps well under the half-object width that [making a place](../campaign/making-a-place.md#building-it-on-the-kit) asks for. `tools/meshy/respace.py` finds each object as a connected shape on the plain background and lays them out again with 0.6 of the widest object's width between them, all on one ground line. It's free, and all four sheets split cleanly. Cutting by columns failed where a signpost's arms reached over its neighbours.
 - **Meshy now rigs four-legged animals** (`animation_type: quadruped`, 5 credits, walk and run included) and has 127 four-legged library clips that fit any four-legged rig (wolf, horse, cow, leopard, deer and others). The sprites-3d README's note that our own skeleton is needed for creatures is out of date for anything with four legs. Nothing in the library attacks with horns or claws, so the attacks are borrowed (a leopard's pounce, a horse's sprint).
 - **v2 settings that worked:** `ai_model` alone picks the model (no `model_type`), `texture_model` is required, `target_formats: ["glb"]`, biped rigs with `skeleton_template: meshyrig`. Monthly credits are spent before permanent ones.
-- **Nothing is fitted yet.** Fitting (`fit.py`, `slim.py`, the export to `game/content/assets/models/`) needs Blender, which is on the user's machine, and waits until a place or a fight needs the piece. The creatures also need archetypes in the sim before they can appear.
+- **Nothing is fitted yet.** Fitting (`fit.py`, `slim.py`, the export to `game/content/assets/models/`) needs Blender, which is on the user's machine, and waits until a place or a fight needs the piece. No creature here is exported, added to the roster or given a sim archetype, and none should be until the user decides it's in the game.

@@ -12,7 +12,7 @@ import { FIRST_TURRET, SOCKET } from './fx/turret';
  * the scene point (heightAt below).
  */
 import * as THREE from 'three';
-import { opt } from '../dev-options';
+import { opt, optOn } from '../dev-options';
 import { EL, MAX_SEATS, type World } from '@wizard-sim/sim';
 import { ArcaneBeams } from './fx/arcane';
 import { ColdNovas } from './fx/cold';
@@ -54,6 +54,7 @@ import { StreamWater } from './fx/stream-water';
 import { IceSpikesFx } from './fx/ice-spikes';
 import { IceBodiesFx } from './fx/ice-bodies';
 import { WindupTells } from './fx/windup';
+import { Rehearsal } from './fx/rehearsal';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
 import { prof } from '../profiler';
@@ -157,6 +158,13 @@ export class Spells3D {
   private infAt = 0;
   private infSeat = -1;
   private infJolt = new THREE.Vector3();
+  /** The effects' rehearsal behind the loading screen (fx/rehearsal.ts), while it plays; once a page, with the stage's hold. */
+  private rehearsal: Rehearsal | null = null;
+  private rehearsed = optOn('norehearse');
+  /** The rehearsal draws the effects alone, small: what it warms doesn't depend on the scene or the size. */
+  private readonly bare = new THREE.Scene();
+  /** The lit meshes' materials the rehearsal has drawn with the world (newLit). */
+  private readonly litDrawn = new Set<THREE.Material>();
 
   /** `heightAt(x, z)`: the scene's ground height (u) at scene point x, z. */
   constructor(world: THREE.Scene, private heightAt: (x: number, z: number) => number) {
@@ -302,8 +310,16 @@ export class Spells3D {
     }
   }
 
-  /** After each shown step: the sprays' aim trails keep every tick, and the step's events become stand-ins. */
-  afterStep(w: World): void {
+  /** The stage is compiling or settling, or the rehearsal plays or is still to come: the host's loading screen stays. */
+  get busy(): boolean { return this.stage.busy || this.rehearsal !== null || (this.stage.hold && !this.rehearsed); }
+
+  /**
+   * After each shown step: the sprays' aim trails keep every tick, and the step's events become stand-ins. While the
+   * rehearsal plays the game's steps aren't kept (offline the sim waits for the loading screen; online they're lost).
+   */
+  afterStep(w: World): void { if (!this.rehearsal) this.shownStep(w); }
+
+  private shownStep(w: World): void {
     this.recordEvents(w);
     this.fields.afterStep(w);
     // the beams' trails keep every tick too, so sparks fly from where the beam was even in a frozen frame
@@ -315,7 +331,7 @@ export class Spells3D {
    * After a replayed step (rollback): its events, once each. The sprays' and the beam's aim trails aren't replayed: a
    * mispredicted sample stays until it ages out.
    */
-  replayStep(w: World): void { this.recordEvents(w); this.fields.afterStep(w); }
+  replayStep(w: World): void { if (this.rehearsal) return; this.recordEvents(w); this.fields.afterStep(w); }
 
   private recordEvents(w: World): void {
     const fx = this.releases.afterStep(w, this.standins.standin);
@@ -324,10 +340,14 @@ export class Spells3D {
   }
 
   /** A rewind put the world back to its tick: what came after is dropped (the replay brings it back). */
-  rewind(w: World): void { this.releases.rewind(w.clock[0]); for (const l of this.logs) l.rewind(w.clock[0]); this.fields.rewind(w); }
+  rewind(w: World): void { if (this.rehearsal) return; this.releases.rewind(w.clock[0]); for (const l of this.logs) l.rewind(w.clock[0]); this.fields.rewind(w); }
 
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
+    // once the loading screen's shaders are compiled and settled, the rehearsal's world is drawn in place of the game's
+    if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); }
+    if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; o = { cam: o.cam }; }
+    else if (this.rehearsal) { this.rehearsal = null; this.litDrawn.clear(); this.reset(); }
     w = this.statusView(w, t);
     this.lightRoot.position.set(sceneX(0), 0, sceneZ(0));
     if (o.cam) this.syncCam(o.cam);
@@ -417,6 +437,7 @@ export class Spells3D {
 
   /** The world and the effects, tone-mapped to the screen (or into `box` of it: FxStage.render). */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }): void {
+    if (this.rehearsal) { this.renderRehearsal(renderer, world, cam); return; }
     // a rock's impact jolts the view for a moment (fx/earth-impact.ts shake), then the camera is put back
     let jolt = this.standins.standin.earth ? null : this.earth.shake(this.shakeAt);
     // the infusion's release jolts the receiver's view a little (fx/infusion.ts)
@@ -426,6 +447,33 @@ export class Spells3D {
     this.syncCam(cam);
     this.stage.render(renderer, world, cam, box, this.fxCam);
     if (jolt) { cam.position.sub(jolt); cam.updateMatrixWorld(); this.syncCam(cam); }
+  }
+
+  /**
+   * The rehearsal's frames, a few to each of the host's (each drawn the next frame on), into a small corner the loading
+   * screen covers: only the effects, but with the world (and its shadows) when a lit mesh shows that it hasn't drawn yet.
+   */
+  private renderRehearsal(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera): void {
+    for (let k = 0; ; k++) {
+      this.syncCam(cam);
+      this.stage.render(renderer, this.newLit() ? world : this.bare, cam, { x: 0, y: 0, w: 64, h: 64 }, this.fxCam);
+      if (k === 3 || !this.rehearsal || this.rehearsal.done) return;
+      this.frame(this.rehearsal.world, 0, { cam });
+    }
+  }
+
+  /**
+   * Whether a lit mesh (the world scene's: rocks, spikes, ice) shows with a material the rehearsal hasn't drawn yet. Its
+   * shadow's depth program compiles only when the shadow pass draws it.
+   */
+  private newLit(): boolean {
+    let fresh = false;
+    for (const g of this.lightRoot.children) if (g !== this.lights.group) g.traverseVisible((o) => {
+      const m = o as THREE.InstancedMesh;
+      if (!m.isMesh || m.count === 0) return;
+      for (const mat of [m.material].flat()) if (!this.litDrawn.has(mat)) { this.litDrawn.add(mat); fresh = true; }
+    });
+    return fresh;
   }
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
@@ -444,7 +492,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent();
-    for (const d of [this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.iceBodies, this.earth, this.statuses, this.infusion, this.floor, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.iceBodies, this.earth, this.statuses, this.infusion, this.fields, this.floor, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.grid = null;
   }

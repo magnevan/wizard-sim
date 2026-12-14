@@ -82,6 +82,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-14 · [A beam's target shows its new statuses and hit flash only once the beam's look reaches it](code/2026-12-14-beam-status-wait.md)
+- 2026-12-14 · [Each spell effect frees what it made, and a test holds Spells3D.dispose() to it](code/2026-12-14-effects-free-what-they-make.md)
+- 2026-12-14 · [Every spell effect exists before the loading screen's warm-up](code/2026-12-14-effects-ready-before-first-cast.md)
+- 2026-12-14 · [Behind the loading screen, the effects rehearse every spell once on a throwaway world](code/2026-12-14-effects-rehearsal.md)
 - 2026-12-14 · [The surface grid skips its read while nothing burns or is wet, and the puddles draw only while something is wet](code/2026-12-14-idle-surface-grid.md)
 - 2026-12-14 · [Batched kit pieces leave the scene for a detached shelf](code/2026-12-14-kit-shelf.md)
 - 2026-12-14 · [The sim tags a wall's end with an event, and both a break and a wall running out shed debris](code/2026-12-14-wall-break-events.md)

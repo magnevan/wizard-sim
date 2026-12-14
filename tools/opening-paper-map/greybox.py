@@ -37,19 +37,20 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('J', 't-tier-0', 'the cliff road, bottom tier', -12, 'dirt', 'open', True),
     ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
     ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
-    # each stop's fight ground (sand, level with the ground round it) and its machine (a brass block), from the sheet's
+    # each stop's fight ground (sand, level with the ground round it) and its machine (a brass block with a parapet edge, as
+    # a wall edge dresses it as a building with windows), from the sheet's
     # fight rectangles and machine marks (make.py), so a walker can tell where each stop's beat happens
     ('f', 't-fight-ward', "the ward line's fight ground", 4, 'sand', 'parapet', True),
     ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'sand', 'parapet', True),
     ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'sand', 'open', True),
     ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'sand', 'parapet', True),
-    ('m', 't-m-bench', 'the bench machine that dies (the start)', 1.5, 'brass', 'wall', False),
-    ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'wall', False),
-    ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'wall', False),
+    ('m', 't-m-bench', 'the bench machine that dies (the start)', 1.5, 'brass', 'parapet', False),
+    ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'parapet', False),
+    ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),
     ('q', 't-m-pylons', 'the three dark pylons: the gap in the ward line', 10, 'brass', 'wall', False),
-    ('u', 't-m-boiler', "the wheel house's boiler", -8.5, 'brass', 'wall', False),
-    ('v', 't-m-harbor', "the harbor's machines: the frost heart and the coil", -10.5, 'brass', 'wall', False),
-    ('y', 't-m-anchor', "the cliff road's buried anchor", -2.5, 'brass', 'wall', False),
+    ('u', 't-m-boiler', "the wheel house's boiler", -8.5, 'brass', 'parapet', False),
+    ('v', 't-m-harbor', "the harbor's machines: the frost heart and the coil", -10.5, 'brass', 'parapet', False),
+    ('y', 't-m-anchor', "the cliff road's buried anchor", -2.5, 'brass', 'parapet', False),
 ]
 
 grid = [['S'] * NX for _ in range(NY)]

@@ -36,13 +36,13 @@
     {"id": "t-fight-battery", "glyph": "g", "name": "the battery's fight ground, north of its wall", "h": 6, "mat": "sand", "edge": "parapet"},
     {"id": "t-fight-harbor", "glyph": "h", "name": "the harbor's fight ground on the quay", "h": -12, "mat": "sand", "edge": "open"},
     {"id": "t-fight-cliff", "glyph": "j", "name": "the cliff road's fight ground on the middle tier", "h": -8, "mat": "sand", "edge": "parapet"},
-    {"id": "t-m-bench", "glyph": "m", "name": "the bench machine that dies (the start)", "h": 1.5, "mat": "brass", "edge": "wall", "walk": false},
-    {"id": "t-m-infirmary", "glyph": "n", "name": "the infirmary's well (a stand-in)", "h": -7, "mat": "brass", "edge": "wall", "walk": false},
-    {"id": "t-m-battery", "glyph": "o", "name": "the battery's well (a stand-in)", "h": 7.5, "mat": "brass", "edge": "wall", "walk": false},
+    {"id": "t-m-bench", "glyph": "m", "name": "the bench machine that dies (the start)", "h": 1.5, "mat": "brass", "edge": "parapet", "walk": false},
+    {"id": "t-m-infirmary", "glyph": "n", "name": "the infirmary's well (a stand-in)", "h": -7, "mat": "brass", "edge": "parapet", "walk": false},
+    {"id": "t-m-battery", "glyph": "o", "name": "the battery's well (a stand-in)", "h": 7.5, "mat": "brass", "edge": "parapet", "walk": false},
     {"id": "t-m-pylons", "glyph": "q", "name": "the three dark pylons: the gap in the ward line", "h": 10, "mat": "brass", "edge": "wall", "walk": false},
-    {"id": "t-m-boiler", "glyph": "u", "name": "the wheel house's boiler", "h": -8.5, "mat": "brass", "edge": "wall", "walk": false},
-    {"id": "t-m-harbor", "glyph": "v", "name": "the harbor's machines: the frost heart and the coil", "h": -10.5, "mat": "brass", "edge": "wall", "walk": false},
-    {"id": "t-m-anchor", "glyph": "y", "name": "the cliff road's buried anchor", "h": -2.5, "mat": "brass", "edge": "wall", "walk": false}
+    {"id": "t-m-boiler", "glyph": "u", "name": "the wheel house's boiler", "h": -8.5, "mat": "brass", "edge": "parapet", "walk": false},
+    {"id": "t-m-harbor", "glyph": "v", "name": "the harbor's machines: the frost heart and the coil", "h": -10.5, "mat": "brass", "edge": "parapet", "walk": false},
+    {"id": "t-m-anchor", "glyph": "y", "name": "the cliff road's buried anchor", "h": -2.5, "mat": "brass", "edge": "parapet", "walk": false}
   ],
   "corners": [
     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWVVVVVVVVVWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWS",

@@ -35,3 +35,22 @@ it('preserves the tail across a 180-tick rewind and replaces predictions on repl
     if (tick === 323 || tick === 480) expect(replay.path(tick)).toEqual(clean.path(tick));
   }
 });
+
+it('gates the trail on resolved movement and replaces a predicted stop on replay', () => {
+  const trail = new HasteTrail();
+  trail.step(1, 0.08, 0, true);
+  expect(trail.motion(1)).toBe(0);
+  trail.step(2, 0.16, 0, true);
+  expect(trail.motion(2)).toBe(1);
+  trail.step(3, 0.16, 0, true);
+  expect(trail.motion(3)).toBe(0);
+  trail.step(3, 0.24, 0, true);
+  expect(trail.motion(3)).toBe(1);
+  trail.step(4, 0.241, 0, true);
+  expect(trail.motion(4)).toBe(0);
+  trail.step(5, 4, 0, true);
+  expect(trail.motion(5)).toBe(0);
+  trail.step(6, 4.08, 0, false);
+  trail.step(7, 4.16, 0, true);
+  expect(trail.motion(7)).toBe(0);
+});

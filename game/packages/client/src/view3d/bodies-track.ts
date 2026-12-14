@@ -17,6 +17,7 @@ import { HURT_S } from '../art/live-pose';
 import { infusion } from '../art/infuse';
 import { extrasOf } from '../art/accent';
 import { HitStops } from './hitstop';
+import { beamsArriving } from './fx/arcane';
 
 const TAU = Math.PI * 2;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -170,15 +171,19 @@ export class BodyTrack {
 
   afterStep(w: World): void {
     const b = w.bodies, s = w.seats, t = this.simTime(w);
+    let arriving: Map<number, number> | undefined;
     this.seenTick = w.clock[0];
     for (const e of w.events) {
       if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0) {
         // a repeat hit, or one on a burning body (burning is spent as a steady trickle of hits), only glimmers: as full
         // flashes they keep burning goblins ghost-white
         this.flashSoft[e.who] = t - this.flashT[e.who] < 0.35 || b.burn[e.who] > 0 ? 1 : 0;
-        this.flashT[e.who] = t;
+        // a beam's first hit flashes (and flinches) as its look reaches the body, not at the sim's first tick
+        // why: code/2026-12-14-beam-status-wait
+        const at = t + ((arriving ??= beamsArriving(w)).get(e.who) ?? 0);
+        this.flashT[e.who] = at;
         // a flinch: never in the body's own wind-up (its blow would skip its contact), nor over one still playing
-        if (!this.flashSoft[e.who] && !e.dot && !(t - this.hurtAt[e.who] < HURT_S) && !(hitT(w, e.who) < 0)) this.hurtAt[e.who] = t;
+        if (!this.flashSoft[e.who] && !e.dot && !(t - this.hurtAt[e.who] < HURT_S) && !(hitT(w, e.who) < 0)) this.hurtAt[e.who] = at;
         // the recoil: away from who dealt it (a burn's ticks and hits from the world don't push); a repeat only nudges
         const src = e.src ?? -1;
         if (!e.dot && src >= 0 && src !== e.who && b.kind[src]) {

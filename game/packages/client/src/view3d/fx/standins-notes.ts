@@ -162,7 +162,7 @@ export class StandinNotes {
           add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), real: owners({ fire: isFireBurst(e), arcane: isArcaneBurst(e), cold: isColdBurst(e), earth: isEarthLine(e), water: isWaterBurst(e), steam: isSteamBurst(e), life: isLifeBurst(e), ice: isIceBurst(e) }) });
           return;
         }
-        if (e.text && /^(strike|sweep|heavy|lash|thrust|slam|cleave|smash|spin)/.test(e.text)) add('blow', {});
+        if (!e.look && !w.seats.wand[e.who] && e.text && /^(strike|sweep|heavy|lash|thrust|slam|cleave|smash|spin)/.test(e.text)) add('blow', {});
         return;
       }
       default:

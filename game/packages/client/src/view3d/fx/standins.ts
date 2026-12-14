@@ -14,8 +14,8 @@ import { socketHeight, turretSpell } from './turret';
  *     caltrops, sparks
  *   - the floor (w.surf): water and ice cells (fire is fire.ts's)
  *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
- *   - Shield waves (a front sweeping forward, its trail), Sigil devices (turrets, glyphs, line glyphs,
- *     orbitals), wards, auras, motes, the Healing link, statuses on bodies
+ *   - Weapon waves (weapons.ts), Sigil devices (turrets, glyphs, line glyphs,
+ *     orbitals), wards, auras, motes, the Healing link (weapons.ts), statuses on bodies
  *   - telegraphs: enemy wind-ups (the goblin's red cone, the grabber's line, the brute's circle), portals, the local
  *     seat's placement preview, and every seat's held imbued burst
  *   - events, kept a moment each: area bursts (rings at the sim's radius), imbued bursts (their cone or line), zaps
@@ -25,6 +25,7 @@ import { socketHeight, turretSpell } from './turret';
  * replayed step doesn't add one twice); everything else is a function of the world and the clock, so rollback and
  * "freeze at t" stay right.
  */
+import { WeaponFx, weaponShot, weaponWave } from './weapons';
 import { WardFx } from './ward';
 import * as THREE from 'three';
 import {
@@ -99,6 +100,7 @@ export interface StandinFrame {
 
 export class Standins {
   readonly wards = new WardFx();
+  private readonly weapons = new WeaponFx(palOf);
   private readonly blink = new Blink();
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
@@ -127,16 +129,16 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); this.bodySigils.afterStep(w); }
+  afterStep(w: World, fx = w): void { this.weapons.afterStep(w); this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); this.bodySigils.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
-  rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
+  rewind(tick: number): void { this.weapons.traces.rewind(tick); this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
+  reset(): void { this.weapons.traces.reset(); this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
 
 
   dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
@@ -151,6 +153,7 @@ export class Standins {
     this.surfaces(w, f.t);
     this.zones(w, f.t);
     this.walls(w, f.t);
+    this.weapons.draw(B, w, f, at);
     this.waves(w, f.t);
     this.devices(w, f, at);
     this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
@@ -289,21 +292,7 @@ export class Standins {
     const v = w.waves, B = this.batch;
     for (let k = 0; k < MAX_WAVES; k++) {
       if (!v.alive[k]) continue;
-      const els = v.els, earth = has(els, k, EL.earth), water = has(els, k, EL.water) || has(els, k, EL.ice);
-      const P = palOf(earth ? EL.earth : has(els, k, EL.ice) ? EL.ice : water ? EL.water : leadOf(els, k, EL.shield) || EL.shield);
-      const range = v.range[k] || STRUCT.waveRange, fade = Math.min(1, v.travelled[k] / 0.5, (range - v.travelled[k]) / 1.2);
-      const dx = v.dx[k], dy = v.dy[k], px = -dy, py = dx, half = v.half[k], x = v.x[k], y = v.y[k];
-      // the trail from where it started
-      const sx = x - dx * v.travelled[k], sy = y - dy * v.travelled[k];
-      B.strip(B.tintBuf, sx, sy, x, y, half * 2, P.deep, 0.0, P.deep, 0.35 * fade);
-      // the front, bowed forward, standing up
-      const N = Math.max(6, Math.round(half * 4)), H = (earth ? 1.0 : 1.4) * fade;
-      for (let i = 0; i < N; i++) {
-        const s0 = (i / N) * 2 - 1, s1 = ((i + 1) / N) * 2 - 1, b0 = (1 - s0 * s0) * 0.35, b1 = (1 - s1 * s1) * 0.35;
-        B.sheet(B.tintBuf, x + px * s0 * half + dx * b0, y + py * s0 * half + dy * b0, x + px * s1 * half + dx * b1, y + py * s1 * half + dy * b1, H * Math.sqrt(1 - s0 * s0 * 0.7), P.mid, 0.7, P.light, 0.25);
-      }
-      B.strip(B.glowBuf, x - px * half, y - py * half, x + px * half, y + py * half, 0.18, P.light, 0.8 * fade);
-      void t;
+      weaponWave(B, w, k, t, palOf);
     }
   }
 
@@ -440,6 +429,7 @@ export class Standins {
     const m = w.missiles, B = this.batch, t = f.t;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!inFlight(w, j)) continue;
+      if (weaponShot(B, w, j, f, palOf)) continue;
       if (!this.standin.earth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)
@@ -503,9 +493,6 @@ export class Standins {
         const a = Math.atan2(s.aimY[i], s.aimX[i]), P = palOf(EL.shield);
         B.ring(B.tintBuf, x, y, r + 0.3, r + 0.55, P.mid, 0.7, P.deep, 0.7, a - 0.9, a + 0.9);
       }
-      // the Healing link
-      const l = s.linkTo[i];
-      if (l >= 0 && b.kind[l]) { const [lx, ly] = at(l), P = palOf(EL.life); this.beam(x, g + BEAM_H, y, lx, ly, P, 0.12, t); }
     }
     // statuses, on every body
     for (let i = 0; i < MAX_BODIES; i++) {

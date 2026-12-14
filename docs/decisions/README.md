@@ -164,6 +164,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [The whip's lash is a drawn rope, driven by the sim's blow countdown](code/2026-12-15-whip-rope.md)
 - 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)
 - 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
+- 2026-12-14 · [The sim tags a wall's end with an event, and both a break and a wall running out shed debris](code/2026-12-14-wall-break-events.md)
 - 2026-12-14 · [The stand-in kit draws Water in its card's colours, and real effects don't borrow its flat lines](code/2026-12-14-water-kit-palette.md)
 - 2026-12-13 · [The help preview draws with the game's renderer into a box of its canvas](code/2026-12-13-help-preview-shared-renderer.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)

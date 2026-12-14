@@ -352,7 +352,15 @@ export class Spells3D {
     this.arcNovas.group.visible = this.real('arcane') && !arcWave;
     prof.begin('arcane novas'); if (this.arcNovas.group.visible) this.arcNovas.update(t, this.lights, o.localSeat ?? -1, o.castAt); prof.end();
     this.water.group.visible = this.real('water');
-    prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights, this.grid ?? null); prof.end();
+    prof.begin('water');
+    if (this.water.group.visible) {
+      this.water.update(w, t, this.lights, this.grid ?? null);
+      // the puddles cover the whole floor, two triangles a cell: drawn only while a cell is wet
+      // why: code/2026-12-14-idle-surface-grid
+      const puddles = this.water.group.getObjectByName('water.puddles');
+      if (puddles) puddles.visible = !!this.grid?.wet;
+    }
+    prof.end();
     this.steam.group.visible = this.real('steam');
     prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, bodyAt); prof.end();
     this.lightning.group.visible = this.real('lightning');

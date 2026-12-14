@@ -46,6 +46,7 @@ Agreed with the user on 2026-11-29 ([VFX tooling](threads/vfx-tooling.md)): chec
 
 - **Share frames while you work.** Send one or two frames to the chat at each step (yours and subagents'), with a line on what changed and what still looks wrong. These let the user catch a wrong direction early; they aren't asks for a verdict.
 - **A round on the [review page](../tools/spell-fx-review/README.md)** comes with the end of a draft: a clip for every version shown (the user can't judge from stills), and the judge's words with an agree box when the loop made them.
+- **Review it before the user does** (the user, 2026-12-14: "Can you review it before sending it to me?"). Render every effect in the round with and without the stand-ins (`fx-sheet ... --off standins`) and diff the frames: whatever vanishes is the stand-in kit, which is a placeholder, not a draft. Then look at the sheets yourself. A round built on the kit goes back to the builder, not to the user. A weapon's moves play in one run with a sequence recipe: `"sigil,water/weapon%3B/strike%3B/heavy%3B/special"` (`--q undying=1`; one 170-tick cycle per move, t from the conjure).
 - **One change per round,** so a note is clearly about one thing. Show variants side by side (about three), or as A/B for small differences.
 - **Kept means hands off.** Once the user keeps an effect, its default look stays. A later idea goes behind a knob that's off, with before and after clips. Check which version a note is about before acting on it.
 

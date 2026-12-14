@@ -36,6 +36,11 @@ export interface HitOpts {
   frontal?: boolean;
   /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
   down?: boolean;
+  /**
+   * A weapon blow's physical damage (blows.ts). Stone armour's slab meets it together with the elements' damage, so one
+   * blow wears one slab, and then sets `met`: the physical damage is in what this hit deals. Ignored by every other hit.
+   */
+  blow?: { dmg: number; met: boolean };
 }
 
 const c = (els: Uint8Array, at: number, id: number) => els[at * N_EL + id - 1];
@@ -50,10 +55,6 @@ export function setHitKind(k: number): void { hitKind = k; }
 /** The current hit kind, so a client stepping a second world (the help panel's previews) can put it back afterwards. */
 export const hitKindNow = (): number => hitKind;
 
-/**
- * Applies the payload in `els` (9 counts at slot `at`) to body `t`.
- * Returns the damage dealt (negative for healing), for events.
- */
 /**
  * Stone armour's current slab meets a blow of `d` on seat `seat` (STRUCT.slabs): returns what reaches the wearer, 0 when the
  * slab stops it whole. Wears the slab, breaks it past what is left, and breaks the armour with its last slab.
@@ -74,6 +75,10 @@ export function slabBlock(w: World, seat: number, d: number): number {
   return pass;
 }
 
+/**
+ * Applies the payload in `els` (9 counts at slot `at`) to body `t`.
+ * Returns the damage dealt (negative for healing), for events.
+ */
 export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: HitOpts): number {
   const b = w.bodies;
   if (b.kind[t] === KIND.none || possessed(w, t)) return 0;
@@ -155,9 +160,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // Glass heart (survive): your spells and blows hit harder (your health is lower: survive.ts grant).
   const glass = stackOf(w, srcSeat, PU.glass);
   if (glass) dmg *= 1 + PERKS.glassDmg * glass;
-  // Stone armour: a slab meets the blow; stopped whole, nothing of it lands (no status, no push)
+  if (o.scald) dmg *= STATUS.steamDamage; // steam stays below Fire: its niche is cover, not damage
+  // Stone armour: a slab meets the blow, a weapon's physical damage with it; stopped whole, nothing of it lands (no status, no push)
   if (ward === WARD.stone) {
-    const pass = slabBlock(w, tSeat, dmg);
+    if (o.blow) o.blow.met = true;
+    const pass = slabBlock(w, tSeat, dmg + (o.blow?.dmg ?? 0));
     if (pass <= 0) {
       if (w.clock[0] % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       return 0;
@@ -168,7 +175,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // Statuses, in the order that lets them interact: water first (it douses), then fire (it dries).
   const wasWet = b.wet[t] > 0; // Cold freezes what was wet before this hit: one spell can't soak and freeze
   if (water) {
-    if (arch?.soakDamage && !b.wet[t]) { dmg += arch.soakDamage; w.events.push({ tick, kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: arch.soakDamage, ev: EV.doused, text: 'Doused' }); }
+    if (arch?.soakDamage && !b.wet[t]) { dmg += arch.soakDamage * (o.scald ? STATUS.steamDamage : 1); w.events.push({ tick, kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: arch.soakDamage, ev: EV.doused, text: 'Doused' }); }
     // water on someone burning only puts the fire out (they come out dry), as fire on someone wet only dries them
     // Water in an ice spell (o.freeze) freezes into it: it douses but doesn't soak, so it can't set up its own freeze
     // Steam's water is vapour (o.scald): it neither douses its own fire nor soaks, so steam can't set up Lightning or a freeze.
@@ -197,7 +204,6 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * coldK * (o.axis ?? 1));
     if (wasWet) tryFreeze(w, t);
   }
-  if (o.scald) dmg *= STATUS.steamDamage; // steam stays below Fire: its niche is cover, not damage
   if (lightning) {
     const col = physical ? RES.physical : RES.lightning, lr = guard ? resist(w, tSeat, col) : 0;
     if (b.wet[t]) dmg += DAMAGE.lightning * lightning * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t) * (guard ? taken(w, tSeat, col) : 1); // a damp body conducts a little, a soaked one doubles it

@@ -231,7 +231,7 @@ export interface Zones {
   flags: Uint8Array; mod: Uint8Array; look: Uint8Array;
 }
 /** Payload flags. */
-export const PF = { heal: 1, scald: 2, freeze: 4, lensed: 8, pin: 16, coated: 32, arc: 64, land: 128 } as const;
+export const PF = { heal: 1, scald: 2, freeze: 4, pin: 16, coated: 32, arc: 64, land: 128 } as const;
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
 export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8 } as const;
 
@@ -347,7 +347,7 @@ export interface Devices {
   /** Turrets: ticks left of the spray, beam or arc they're channelling (0 = none). Its far end is x2, y2. */
   chan: Int32Array;
 }
-export const DEVICE = { none: 0, turret: 1, glyph: 2, lineglyph: 3, orbital: 4, lens: 5 } as const;
+export const DEVICE = { none: 0, turret: 1, glyph: 2, lineglyph: 3, orbital: 4 } as const;
 
 /** The arena's wave director. Survive adds the altar pick between waves and the run's end. */
 export const PHASE_ENC = { off: 0, lull: 1, wave: 2, breather: 3, pick: 4, over: 5 } as const;

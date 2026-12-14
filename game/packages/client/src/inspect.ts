@@ -143,7 +143,6 @@ export class Inspect {
     const who = owner(dv.owner[k]);
     if (ty === DEVICE.turret) return [`${who} turret`, `Carries ${els || 'nothing'}`, '· casts that Force spell at the nearest enemy, paid from its owner\'s runes; channels a spray or beam', dv.chan[k] > 0 ? '· channelling now' : '· slower when its owner is short of regen'];
     if (ty === DEVICE.glyph || ty === DEVICE.lineglyph) return [`${who} ${ty === DEVICE.lineglyph ? 'line glyph' : 'glyph'}`, `Carries ${els || 'nothing'}`, dv.heal[k] ? '· goes off when an ally steps on it' : '· goes off when an enemy steps on it', dv.timer[k] > 0 ? '· still arming' : '· armed'];
-    if (ty === DEVICE.lens) return [`${who} lens`, '· whatever passes through it comes out stronger'];
     if (ty === DEVICE.orbital) return [`${who} orbitals`, `Carry ${els || 'nothing'}`, `· ${dv.charges[k]} left: each strikes the first enemy close by`];
     return ['Device'];
   }

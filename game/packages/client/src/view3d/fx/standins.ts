@@ -14,8 +14,8 @@ import { SOCKET, turretSpell } from './turret';
  *     caltrops, sparks
  *   - the floor (w.surf): water and ice cells (fire is fire.ts's)
  *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
- *   - Shield waves (a front sweeping forward, its trail), Sigil devices (turrets, glyphs, line glyphs, orbitals, the
- *     Lens), wards, auras, motes, the Healing link, statuses on bodies
+ *   - Shield waves (a front sweeping forward, its trail), Sigil devices (turrets, glyphs, line glyphs,
+ *     orbitals), wards, auras, motes, the Healing link, statuses on bodies
  *   - telegraphs: enemy wind-ups (the goblin's red cone, the grabber's line, the brute's circle), portals, the local
  *     seat's placement preview, and every seat's held imbued burst
  *   - events, kept a moment each: area bursts (rings at the sim's radius), imbued bursts (their cone or line), zaps
@@ -362,16 +362,6 @@ export class Standins {
           B.blob(B.glowBuf, px, h, py, 0.5, P.mid, 0.6);
           B.ring(B.tintBuf, px, py, 0, 0.3, P.deep, 0.55);
         }
-      } else if (ty === DEVICE.lens) {
-        if (!this.standin.orbit) continue;
-        // an upright ring facing the camera, over a circle of its reach
-        B.ring(B.tintBuf, x, y, 0, STRUCT.lensRadius, SG.mid, 0.22);
-        B.circle(B.tintBuf, x, y, STRUCT.lensRadius, 0.08, SG.deep, 0.9);
-        const c: [number, number, number] = [x, g + 1.5, y], pts: [number, number, number][] = [];
-        for (let i = 0; i <= 24; i++) { const a = (i / 24) * TAU; pts.push([c[0] + (B.right.x * Math.cos(a) * 0.45 + B.up.x * Math.sin(a) * 0.95), c[1] + (B.right.y * Math.cos(a) * 0.45 + B.up.y * Math.sin(a) * 0.95), c[2] + (B.right.z * Math.cos(a) * 0.45 + B.up.z * Math.sin(a) * 0.95)]); }
-        B.ribbon(B.tintBuf, pts, 0.14, SG.deep, 0.95);
-        B.ribbon(B.glowBuf, pts, 0.07, SG.light, 0.9);
-        B.blob(B.glowBuf, c[0], c[1], c[2], 0.8, SG.mid, 0.35);
       }
     }
   }
@@ -581,7 +571,7 @@ export class Standins {
       B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.12 * a, P.mid, 0.3 * a, face - half, face + half);
       B.circle(B.tintBuf, x, y, reach, 0.08, P.deep, a, face - half, face + half);
     }
-    // the local seat's Place (Area held) or turret/Lens (Force held) preview
+    // the local seat's Place (Area held) or turret (Force held) preview
     const i = f.localSeat;
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle) return;
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
@@ -592,9 +582,8 @@ export class Standins {
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }
-      if (spec.shape === 'lens') this.orbit.previewLens(B, cx, cy);
-      if (spec.shape !== 'turret' && spec.shape !== 'lens') return;
-      B.circle(B.aimBuf, cx, cy, spec.shape === 'lens' ? STRUCT.lensRadius : 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
+      if (spec.shape !== 'turret') return;
+      B.circle(B.aimBuf, cx, cy, 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
       reticle();
       return;
     }

@@ -172,8 +172,8 @@ export function specOf(w: World, i: number): SpellSpec {
 
 const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w, i) : atan2Turns(w.seats.aimY[i], w.seats.aimX[i]));
 
-/** Would Force plant a device (a turret, or the Lens)? Those are placed: held to aim, they go at the cursor on release. */
-const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret' || sh === 'lens'; };
+/** Would Force plant a turret? It's placed: held to aim, it goes at the cursor on release. */
+const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret'; };
 
 /** The target point for Place (and Blink): the aim point, at most `range` away. */
 function target(w: World, i: number, range = SHAPES.placeRange): [number, number] {
@@ -393,6 +393,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const c = s.bufCast[i];
       if (!act || !c || (s.queueLen[i] === 0 && c !== CAST_ID.conjure)) break;
       if (owing(w, i)) break; // ghost runes not yet paid: the cast waits for them (it stays buffered)
+      if (compile(queueOf(w, i), CASTS[c]).shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.

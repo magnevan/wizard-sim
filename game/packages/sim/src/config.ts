@@ -384,8 +384,6 @@ export const STRUCT = {
   orbitRadius: 1.3, orbitSpeed: 0.5, orbitStrike: 1.6,
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and binds one Sigil rune. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
-  /** The lens: its radius; what passes through it is multiplied by lensMult, and a shot through it grows lensGrow times wider. */
-  lensRadius: 0.9, lensMult: 1.5, lensGrow: 1.3,
   auraTime: 12, auraRadius: 2.5,
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
   regenAura: 2, glassMult: 1.3,

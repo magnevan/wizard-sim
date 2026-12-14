@@ -35,3 +35,4 @@ Preparing your environment while waiting for enemies becomes a skill. It suits t
 
 - **The stored spell is built (2026-11-11)** as Sigil alone on Force: one slot, released by an empty-queue Force with no wind-up, binding a Sigil rune while armed or held (`decisions/README.md`, spell audit step 7b). Still open: more slots with progression.
 - **2026-11-27 (spell pass):** the stored spell is to be cut for now (it may return through another mechanism, maybe something found in the campaign); the Lens takes pure Sigil Force, and glyphs get charges by payload runes. [Spell pass](../decisions/log.md#2026-11-27-spell-pass-the-shift-casts-swap-haste-replaces-the-double-world-spells-on-shiftspace-glyphs-get-charges).
+- **2026-12-13:** the cut is built: the stored spell is gone from the game, and the Lens is on pure Sigil Force ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)).

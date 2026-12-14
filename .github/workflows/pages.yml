@@ -1,4 +1,6 @@
-# Builds the game and publishes it to GitHub Pages on every push to main.
+# Builds the game and publishes it to GitHub Pages on every push to main, once the checks pass:
+# the typecheck and tests (check.yml) and the browser determinism check (browser-check.yml).
+# A red check leaves the page on its last good build.
 name: Deploy game to Pages
 
 on:
@@ -16,7 +18,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+  browser-check:
+    uses: ./.github/workflows/browser-check.yml
   deploy:
+    needs: [check, browser-check]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -32,7 +39,6 @@ jobs:
           cache: npm
           cache-dependency-path: game/package-lock.json
       - run: npm ci
-      - run: npm run check
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

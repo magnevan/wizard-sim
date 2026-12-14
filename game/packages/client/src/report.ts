@@ -44,27 +44,29 @@ export class ReportBox {
     root.append(head, field, status);
     document.body.appendChild(root);
     this.root = root; this.field = field; this.status = status;
-
-    // Capture phase on window, registered before the menu's: while the box is open no game key or menu
-    // key sees a press (typing still reaches the field, which is the press's default action).
-    addEventListener('keydown', (e) => {
-      if (e.code === 'F8') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.toggle(); return; }
-      if (!this.open) return;
-      e.stopImmediatePropagation();
-      if (e.key === 'Escape') { e.preventDefault(); this.hide(); }
-      else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.file(); }
-    }, true);
-    addEventListener('keyup', (e) => { if (this.open) e.stopImmediatePropagation(); }, true);
     root.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+
+  /**
+   * A key pressed while the box is open, other than F8. The window listeners that call it, and catch F8, are
+   * lazy-panels.ts ReportSlot's, registered at boot before the menu's.
+   */
+  key(e: KeyboardEvent): void {
+    // the press's character goes to whatever has the focus once this returns: make that the field
+    if (document.activeElement !== this.field) this.field.focus();
+    if (e.key === 'Escape') { e.preventDefault(); this.hide(); }
+    else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.file(); }
   }
 
   toggle(): void { if (this.open) this.hide(); else this.show(); }
 
-  show(): void {
+  /** Opens the box holding `text` (what was typed while it loaded), the caret after it. */
+  show(text = ''): void {
     if (this.open) return;
     this.open = true;
     this.root.style.display = 'block';
-    this.field.value = '';
+    this.field.value = text;
+    this.field.setSelectionRange(text.length, text.length);
     this.status.textContent = 'Enter: open the issue on GitHub · Esc: cancel';
     this.host.onToggle(true);
     this.copyShot();

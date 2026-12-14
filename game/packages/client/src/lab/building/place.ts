@@ -4,6 +4,7 @@
  * looks at) toward local +z, which kit-render treats as a piece's front.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contactShade } from './contact';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
@@ -22,6 +23,85 @@ export function footprint(doc: Building): { min: [number, number]; max: [number,
   if (!ps.length) return { min: [0, 0], max: [0, 0] };
   const xs = ps.map((p) => p[0] * doc.cell), ys = ps.map((p) => p[1] * doc.cell);
   return { min: [Math.min(...xs), Math.min(...ys)], max: [Math.max(...xs), Math.max(...ys)] };
+}
+
+/**
+ * The building as few meshes, for the game: every volume's meshes merged by material, in the same space (the
+ * surfaces' shaders read it), and their corners indexed, so it draws in a dozen calls instead of one a part. The
+ * volumes in `apart` (the landings the scene walks on) keep a group each, merged within it, with userData.vol. Each
+ * mesh casts and takes shadow as before; the per-part keys (userData.paint, .stone) the map editor picks by are gone,
+ * so the editor draws buildingGroup unmerged. The ground's shade stays as it is. Changes `g` in place and returns it.
+ * why: code/2026-12-10-building-merge
+ */
+export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new Set()): THREE.Group {
+  const inner = g.children[0];
+  if (!inner) return g;
+  const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
+  for (const vol of [...inner.children]) {
+    const id = vol.userData.vol as string | undefined;
+    if (id === undefined) continue;
+    const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
+    sets.set(key, byMat);
+    vol.updateMatrix();
+    for (const c of vol.children) {
+      const m = c as THREE.Mesh;
+      if (!m.isMesh) continue;
+      m.updateMatrix();
+      const at = new THREE.Matrix4().multiplyMatrices(vol.matrix, m.matrix), mat = m.material as THREE.Material, list = byMat.get(mat) ?? [];
+      list.push(at.equals(new THREE.Matrix4()) ? m.geometry : m.geometry.clone().applyMatrix4(at));
+      byMat.set(mat, list);
+    }
+    inner.remove(vol);
+  }
+  for (const [id, byMat] of sets) {
+    const out = new THREE.Group();
+    if (id) out.userData.vol = id;
+    for (const [mat, geos] of byMat) {
+      const joined = geos.length > 1 ? mergeGeometries(geos) : geos[0], welded = weld(joined);
+      for (const x of new Set([...geos, joined])) x.dispose();
+      const m = new THREE.Mesh(welded, mat);
+      m.castShadow = m.receiveShadow = true;
+      out.add(m);
+    }
+    inner.add(out);
+  }
+  return g;
+}
+/**
+ * A geometry of loose triangles indexed: corners whose every attribute is the same, bit for bit, become one vertex
+ * (a building's flat faces share corners only within a face). Several times quicker than three's mergeVertices, which
+ * keys each corner by a string.
+ */
+function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const attrs = Object.entries(geo.attributes).map(([name, a]) => ({ name, src: a.array as Float32Array, size: a.itemSize }));
+  const n = geo.getAttribute('position').count, stride = attrs.reduce((s, a) => s + a.size, 0);
+  const all = new Float32Array(n * stride), bits = new Uint32Array(all.buffer);
+  for (let i = 0, o = 0; i < n; i++) for (const a of attrs) for (let k = 0; k < a.size; k++) all[o++] = a.src[i * a.size + k];
+  let cap = 1;
+  while (cap < n * 2) cap *= 2;
+  const table = new Int32Array(cap).fill(-1), first = new Int32Array(n), index = new Uint32Array(n);
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 2166136261;
+    for (let k = i * stride; k < (i + 1) * stride; k++) h = Math.imul(h ^ bits[k], 16777619);
+    let at = (h >>> 0) & (cap - 1), j = table[at];
+    for (; j >= 0; at = (at + 1) & (cap - 1), j = table[at]) {
+      const a = first[j] * stride, b = i * stride;
+      let k = 0;
+      while (k < stride && bits[a + k] === bits[b + k]) k++;
+      if (k === stride) break;
+    }
+    if (j < 0) { table[at] = j = count; first[count++] = i; }
+    index[i] = j;
+  }
+  const out = new THREE.BufferGeometry();
+  for (const a of attrs) {
+    const arr = new Float32Array(count * a.size);
+    for (let j = 0; j < count; j++) for (let k = 0; k < a.size; k++) arr[j * a.size + k] = a.src[first[j] * a.size + k];
+    out.setAttribute(a.name, new THREE.BufferAttribute(arr, a.size));
+  }
+  out.setIndex(new THREE.BufferAttribute(count < 65536 ? new Uint16Array(index) : index, 1));
+  return out;
 }
 
 export function buildingGroup(doc: Building, mats: BuildingMats): THREE.Group {

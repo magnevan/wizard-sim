@@ -8,11 +8,11 @@ One file per mechanic, copied from `_template.md`. The table mirrors each note's
 | [chill-meter](chill-meter.md) | adopted (a frost pool filled by Cold runes since the spell audit; only Water freezes) | 2, 3, 4 |
 | [spell-wishlist](spell-wishlist.md) | developing | 2, 3 |
 | [art-direction](art-direction.md) | adopted (the Pixel Battlefield look drives the game) | 5 |
-| [spell-preparation](spell-preparation.md) | prototyping (glyphs, turrets, orbitals built as Sigil devices; the stored spell built as Sigil alone on Force) | 4, 6 |
+| [spell-preparation](spell-preparation.md) | prototyping (glyphs, turrets, orbitals built as Sigil devices; the stored spell was built, then cut on 2026-12-13) | 4, 6 |
 | [support-verbs](support-verbs.md) | developing (lens, wards on allies, auras, heals, Healing link, Mend, Rally built) | 3 |
 | [enchantments](enchantments.md) | prototyping (Sigil + Self auras and wards on allies in the game) | 3, 6 |
 | [conjured-weapons](conjured-weapons.md) | prototyping (seven conjured weapons, the staff and eight guards in the game, rated through round 4; Prism = Capacitor and Lance) | 2, 6 |
-| [minions-and-clones](minions-and-clones.md) | prototyping (the Double in the game, and Survive's Echo; the played clone not built) | 2, 3 |
+| [minions-and-clones](minions-and-clones.md) | prototyping (Survive's Echo; the Double was cut on 2026-12-13; the played clone not built) | 2, 3 |
 | [death-and-revival](death-and-revival.md) | prototyping (downed until the wave ends; Rally in Survive) | 3, 4 |
 | [casting-rhythm](casting-rhythm.md) | prototyping (in the engine: wind-up by spell size, cast buffer, channels with upkeep) | 1, 4 |
 | [progression](progression.md) | developing (unlock pacing U2, fixed queue, pools and regen grow, pool choice: `explorations/2026-11-07-world-and-progression.md`) | 1, 5 |

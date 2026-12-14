@@ -9,11 +9,12 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, watch, 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Browser, Page } from 'puppeteer-core';
+import type { Browser, LaunchOptions, Page } from 'puppeteer-core';
 import type { Plugin, ViteDevServer, WebSocketClient } from 'vite';
 import { CompileWorker } from './compile-worker';
 import { StoneLayer } from './stones';
 import { buildingFiles } from './buildings';
+import { roomSync } from './room-export';
 import { dumpScene, type Scene } from './ops';
 import { HttpError, imageType, SceneStore } from './store';
 
@@ -23,6 +24,7 @@ export function mapEditor(repoRoot: string): Plugin {
   const kitDir = join(repoRoot, 'tools/kit'), dir = join(kitDir, 'scenes');
   const worker = new CompileWorker(kitDir);
   const stores = new Map<string, Promise<SceneStore>>();
+  const syncRoom = roomSync(repoRoot, worker);
   const views = new Map<number, { ok: (png: Buffer) => void; fail: (e: Error) => void }>();
   let nextView = 1;
   let server: ViteDevServer;
@@ -36,7 +38,7 @@ export function mapEditor(repoRoot: string): Plugin {
     if (!NAME.test(name) || !names().includes(name)) return Promise.reject(new HttpError(404, `no scene ${JSON.stringify(name)} in tools/kit/scenes (have: ${names().join(', ')})`));
     let s = stores.get(name);
     if (!s) {
-      const st = new SceneStore(name, dir, worker, broadcast, (n, c) => stones.compiled(n, c));
+      const st = new SceneStore(name, dir, worker, broadcast, (n, c) => stones.compiled(n, c), syncRoom);
       s = st.load().then(() => st);
       s.catch(() => stores.delete(name));
       stores.set(name, s);
@@ -55,11 +57,16 @@ export function mapEditor(repoRoot: string): Plugin {
   const pages = new Map<WebSocketClient, string>();
   // with no such page open, a hidden one (headless Chrome, software rendering), closed after a few idle minutes
   let headless: { browser: Browser; page: Page; name: string; idle?: NodeJS.Timeout } | null = null;
-  async function ensureHeadless(name: string) {
+  let attaching: Promise<void> | null = null;
+  /** Gets the hidden page onto `name` and registered; concurrent callers share one attempt, so none navigates over another. */
+  function ensureHeadless(name: string, shows: () => boolean): Promise<void> {
+    attaching ??= attach(name, shows).finally(() => { attaching = null; });
+    return attaching;
+  }
+  async function attach(name: string, shows: () => boolean) {
     if (!headless) {
-      const { default: puppeteer } = await import('puppeteer-core');
-      const { findChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { findChrome: () => string };
-      const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+      const { launchChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { launchChrome: (opts: LaunchOptions) => Promise<Browser> };
+      const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
       const page = await browser.newPage();
       await page.setViewport({ width: 1600, height: 900 });
       headless = { browser, page, name: '' };
@@ -67,7 +74,12 @@ export function mapEditor(repoRoot: string): Plugin {
     const h = headless;
     clearTimeout(h.idle);
     h.idle = setTimeout(() => { h.browser.close().catch(() => undefined); if (headless === h) headless = null; }, 180000);
+    // a source edit full-reloads the hidden page (keeping ?viewer=1) and it says hello again by itself: give a page that is
+    // already on `name` a few seconds to do so, then load it afresh
+    if (h.name === name && !h.page.isClosed()) for (let i = 0; i < 25 && !shows(); i++) await new Promise((r) => setTimeout(r, 200));
+    if (h.name === name && (h.page.isClosed() || !shows())) h.name = '';
     if (h.name !== name) {
+      if (h.page.isClosed()) { h.page = await h.browser.newPage(); await h.page.setViewport({ width: 1600, height: 900 }); }
       const base = (server.resolvedUrls?.local[0] ?? `http://localhost:${server.config.server.port}/`).replace(/\/$/, '');
       await h.page.goto(`${base}/editor.html?scene=${name}&viewer=1`, { waitUntil: 'load', timeout: 120000 });
       await h.page.waitForFunction('window.__ready === true', { timeout: 120000 });
@@ -76,8 +88,13 @@ export function mapEditor(repoRoot: string): Plugin {
   }
   async function view(name: string, opts: Record<string, string>): Promise<Buffer> {
     const live = () => [...pages].filter(([c, n]) => n === name && server.ws.clients.has(c)).map(([c]) => c);
-    let targets = live(), hidden = false;
-    if (!targets.length) { await ensureHeadless(name); targets = live(); hidden = true; }
+    let targets = live(), hidden = headless?.name === name;
+    if (!targets.length) {
+      // the hidden page is ready only once it has drawn something: for a scene that compiled to nothing, say why now
+      const c = (await store(name)).compiled;
+      if (!c?.floors.length) throw new HttpError(503, `${name} has nothing to draw: ${c?.errors[0]?.split('\n')[0] ?? 'it compiled no floors'}`);
+      await ensureHeadless(name, () => live().length > 0); targets = live(); hidden = true;
+    }
     if (!targets.length) throw new HttpError(503, `no editor page shows ${name}, and the hidden one didn't start`);
     const id = nextView++;
     // the hidden page renders in software: a big scene (the courtyard, ~2,000 pieces) takes tens of seconds

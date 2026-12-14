@@ -864,7 +864,7 @@ export class ArcaneNovas {
     for (const r of this.carriedRings.recs) {
       const k = `${r.tick}:${r.who}`;
       if (this.carries.has(k)) continue;
-      const c = carriedOf(specOf(w, r.who)?.counts ?? []);
+      const c = carriedOf((r.parting ?? specOf(w, r.who))?.counts ?? []);
       if (c) this.carries.set(k, c);
       if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2);
     }

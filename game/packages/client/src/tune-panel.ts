@@ -12,6 +12,7 @@
  */
 import { ARCHETYPES, findTunable, overrides, tunables, tuningHash, hex, type Tunable } from '@wizard-sim/sim';
 import { DebugPanel, h, panelSection } from './debug-panel';
+import type { PanelButton } from './panel-bar';
 import { exportText, parseOverrides, replaceTuning, saveTuning } from './tune-io';
 import { OPTIONS, changedSinceBoot, onOption, opt, optOn, setOpt, type DevOption, type OptionGroup, type OptionKey } from './dev-options';
 
@@ -36,9 +37,8 @@ export class TunePanel extends DebugPanel {
   private el: Record<'hash' | 'export' | 'import' | 'msg', HTMLElement> | null = null;
   private opts: { det: HTMLDetailsElement; count: HTMLElement; reload: HTMLElement; rows: OptRow[]; heads: Map<OptionGroup, HTMLElement>; wasOpen: boolean } | null = null;
 
-  constructor(openNow = false) {
-    super('right', 'F2', 'Tune', 'Tuning panel', 3);
-    if (openNow) this.toggle();
+  constructor(button: PanelButton) {
+    super(button);
   }
 
   /** For the Stats panel's flags. */

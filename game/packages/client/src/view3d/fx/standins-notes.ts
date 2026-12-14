@@ -1,3 +1,5 @@
+import { devicePayload } from './device-events';
+import { turretZap } from './turret';
 /**
  * What the stand-ins remember between frames (standins.ts draws it): the sim's events, each kept a moment as a record
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
@@ -5,18 +7,18 @@
  */
 import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
-import { selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
+import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
 /** How long (s) an event's stand-in stays. */
-export const LIFE = { burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
+export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
 
 /** A remembered event: what it was, when (tick), and what it needs to be drawn. */
 export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number }
 
 /** The spell families whose real effects can be swapped for stand-ins (each its own flag in Standins.standin). */
-export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield'] as const;
+export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit', 'aura'] as const;
 export type Family = typeof FAMILIES[number];
 
 /** The families that are true in `o`, in FAMILIES order. */
@@ -24,7 +26,7 @@ const owners = (o: Partial<Record<Family, boolean>>): Family[] => FAMILIES.filte
 
 /** Which family draws a geyser's burst, by the element it carries (geyser.ts; 0, plain Earth or a blast, is decided apart). */
 /** Is (x, y) the middle of a wall slot that has just gone (its ends are kept until the slot is reused)? */
-const brokenBarrierAt = (w: World, x: number, y: number): boolean => {
+const brokenWallAt = (w: World, x: number, y: number): boolean => {
   const wl = w.walls;
   for (let k = 0; k < MAX_WALLS; k++) if (!wl.type[k] && Math.abs((wl.x1[k] + wl.x2[k]) / 2 - x) < 1e-6 && Math.abs((wl.y1[k] + wl.y2[k]) / 2 - y) < 1e-6) return true;
   return false;
@@ -90,7 +92,7 @@ export class StandinNotes {
     switch (e.kind) {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
-        const sp = seatSpec();
+        const cast = seatSpec(), sp = cast && burstSpec(w, e, cast);
         // a geyser going off bursts with its extra, drawn by that element's own effect (geyser.ts)
         const go = this.goneOff.find((g) => g.x === e.x && g.y === e.y);
         if (go) {
@@ -100,8 +102,13 @@ export class StandinNotes {
           // a blast's Arcane wave goes off beside its extra's burst
           if (!standin && !(go.blast && this.standin.arcane)) return;
         }
+        if (!this.standin.shield && (e.look === EL.ice || e.look === EL.earth) &&
+            (e.amount === 0.8 || e.amount === 0.5) && brokenWallAt(w, e.x, e.y)) {
+          add('wallBreak', {});
+          return;
+        }
         // a barrier breaking: force-field.ts shatters it (the burst sits at the gone wall's middle)
-        if (e.look === EL.shield && !this.standin.shield && brokenBarrierAt(w, e.x ?? 0, e.y ?? 0)) return;
+        if (e.look === EL.shield && !this.standin.shield && brokenWallAt(w, e.x ?? 0, e.y ?? 0)) return;
         add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, real: owners({
           cold: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)),   // cold.ts
           fire: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)),   // fire-wave.ts
@@ -116,7 +123,10 @@ export class StandinNotes {
         return;
       }
       case 'zap': {
-        const sp = seatSpec(), x2 = e.x2 ?? e.x;
+        if (e.ev === EV.orbital && !this.standin.orbit) return;
+        const shot = devicePayload(e) ?? turretZap(w, e);
+        if (shot === 'cue' && !this.standin.sigil) return;
+        const cast = shot && shot !== 'cue' ? shot : seatSpec(), sp = blinkArea(w, e.who, cast)?.spec ?? cast, x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
         if (sp) { this.arcShape = sp.shape; this.arcLife = !!sp.heal && sp.form === EL.life && sp.shape === 'arc'; }   // a chain hop has no caster: it follows the zap before it
         if (this.arcLife && !this.standin.lightning) return;   // the Life arc (arc-life.ts, via lightning.ts)

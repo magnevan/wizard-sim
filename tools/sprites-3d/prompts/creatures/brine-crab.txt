@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as brine-crab.png in the current directory. Reply with just the file name.
+
+The attached images are references. The first is a concept sheet of creatures from our game (a stylised co-op wizard game seen from a steep top-down camera); take the creature's design from it, not its painted style. The second is a 3D-model reference picture of a goblin from the same game: match its rendering style and finish (clean stylised 3D game model, smooth readable shapes, simple colours, soft even turntable lighting).
+
+Subject: a creature model reference for an image-to-3D tool. One creature only, full body, the whole figure in frame with a wide margin around it, centred, on a plain pure white background, no ground, no base, no shadow, no scenery, no effects (no glow, smoke, fire, sparks, dust or water drips), no text.
+
+Pose: standing still and level on all eight legs, legs spread evenly so each is clearly separated, both claws held up and forward in front of the face as a guard, the large claw on its right a heavy shield. Seen from a three-quarter front view (turned about 30 degrees to the viewer's left), at a slightly raised eye level.
+
+The brine crab: a big shore crab about waist-high to a person, a broad rust-and-purple shell crusted with pale barnacles, one small cluster of violet crystals on the top of the shell, small black stalk eyes. One claw is huge and flat like a shield, the other is ordinary. No seaweed hanging off it, no dripping water.

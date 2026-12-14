@@ -24,6 +24,7 @@
  * stone) can be built on them.
  */
 import * as THREE from 'three';
+import { devicePayload } from './device-events';
 import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashRings, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
@@ -34,7 +35,7 @@ import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import type { SpellLights } from './lights';
 import { type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
-import { inFlight, plainRock, rockKey, specKey } from './from-sim';
+import { ICE_VOLLEY, inFlight, plainRock, rockKey, specKey } from './from-sim';
 
 /** A rock's flight height over the floor at its middle (u): the staff's (standins.ts MISSILE_H). */
 export const ROCK_H = 1.25;
@@ -123,6 +124,10 @@ export class EarthFx {
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
     // a missile ends with a 'fizzle' where it stopped: the live rock of that owner nearest it
     for (const e of w.events) {
+      if (devicePayload(e)?.form === EL.earth) {
+        const x = e.x2 ?? e.x, z = e.y2 ?? e.y, dist = Math.hypot(x - e.x, z - e.y) || 1;
+        this.impacts.add({ t, x, z, y: this.flightY(x, z, .23), ux: (x - e.x) / dist, uz: (z - e.y) / dist, n: 1, r: .23, seed: tick * 31 + e.who, key: `orb:${tick}:${x}:${z}` });
+      }
       if (e.kind !== 'fizzle') continue;
       let best: RockRec | null = null, bd = 2.5;
       for (const r of this.recs) {
@@ -136,16 +141,14 @@ export class EarthFx {
       const sp = Math.hypot(best.vx, best.vz) || 1;
       this.impacts.add({ t, x: e.x, z: e.y, y: this.flightY(e.x, e.y, best.r), ux: best.vx / sp, uz: best.vz / sp, n: best.n, r: best.r, seed: best.seed, key: `${tick}:${best.slot}` });
     }
-    // a charged rock goes through what it hits (effects.ts: pierce): a 'hit' on a body where a live rock is passing
+    // only the Ice volley's full-charge shards go through what they hit (effects.ts: pierce; no rock does): a 'hit' on a body where a live shard is passing
     for (const e of w.events) {
       if (e.kind !== 'hit' || e.dot || !(e.amount ?? 0)) continue;
       for (const r of this.recs) {
-        if (r.end !== Infinity || e.who === r.owner) continue;
+        if (r.end !== Infinity || e.who === r.owner || r.key !== ICE_VOLLEY) continue;
         const x = r.x0 + r.vx * (t - r.t0), z = r.z0 + r.vz * (t - r.t0);
         if (Math.hypot(x - e.x, z - e.y) > 1.3) continue;
-        if (r.key) { if (!r.through.some((h) => h.who === e.who)) r.through.push({ t, x, z, who: e.who }); continue; }
-        const sp = Math.hypot(r.vx, r.vz) || 1;
-        this.impacts.add({ t, x, z, y: this.flightY(x, z, r.r), ux: r.vx / sp, uz: r.vz / sp, n: r.n, r: r.r, seed: r.seed + e.who * 17, key: `${tick}:${r.slot}:${e.who}`, pass: true });
+        if (!r.through.some((h) => h.who === e.who)) r.through.push({ t, x, z, who: e.who });
       }
     }
     for (let j = 0; j < MAX_MISSILES; j++) {

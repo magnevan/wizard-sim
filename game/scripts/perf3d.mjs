@@ -13,10 +13,9 @@
 // checks' 4187). --gpu uses the real GPU (D3D11); without it, SwiftShader (script times mean something, GPU times don't).
 import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
 
 process.env.PREVIEW_PORT ??= '4198';
-const { ROOT, CLIENT, findChrome, startPreview } = await import('./serve.mjs');
+const { ROOT, CLIENT, launchChrome, startPreview } = await import('./serve.mjs');
 
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
 const gpu = process.argv.includes('--gpu');
@@ -32,7 +31,7 @@ const stop = await startPreview();
 const r = {};
 try {
   const gl = gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: 900000, args: gl });
+  const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: gl });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
   await page.setViewport({ width: 1920, height: 1080 });

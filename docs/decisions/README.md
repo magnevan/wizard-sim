@@ -24,11 +24,17 @@ Nothing proposed.
 
 ### Process and repo
 
+- 2026-12-12 · [The public page deploys only when both the tests and the browser check pass](design/2026-12-12-deploy-waits-for-checks.md)
+- 2026-12-10 · [Every PR runs the typecheck and the full test suite in CI](design/2026-12-10-pr-check-in-ci.md)
 - 2026-11-30 · [Decisions are one file each, split into design and code by who decides](design/2026-11-30-decision-records-split-by-owner.md)
 
 ### Spell grammar and elements
 
-- 2026-12-05 · [An Ice ring or burst carrying an element hits like the Shard stream's shards](design/2026-12-05-ice-area-carries.md)
+- 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
+- 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
+- 2026-12-10 · [An Ice ring or burst no longer bursts or chains off the bodies it strikes](design/2026-12-10-ice-rings-no-spread.md)
+- 2026-12-10 · [Rings and bursts carry no Chain or Burst, Ice's included](design/2026-12-10-no-chain-burst-on-rings.md)
+- 2026-12-05 · [An Ice ring or burst carrying an element hits like the Shard stream's shards](design/2026-12-05-ice-area-carries.md) · *superseded by [An Ice ring or burst no longer bursts or chains off the bodies it strikes](design/2026-12-10-ice-rings-no-spread.md)*
 - 2026-12-04 · [Arcane rings carrying an element: a fixed blend in the element's colour; charge raises intensity only](design/2026-12-04-arcane-carried-rings.md)
 - 2026-12-04 · [Area rings start bigger: 4.2 u at one rune](design/2026-12-04-bigger-rings.md)
 - 2026-12-04 · [Caltrops with extra Water or Cold also place real Rain or Freezing fog over the field](design/2026-12-04-caltrops-rain-fog.md)
@@ -58,6 +64,9 @@ Nothing proposed.
 
 ### Visuals and deaths
 
+- 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
+- 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
+- 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md)
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-09 · [Time of day is set per visit to a place, and night is properly dark](design/2026-12-09-time-of-day-per-visit.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
@@ -76,10 +85,15 @@ Nothing proposed.
 
 ### Sim and determinism
 
+- 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
+- 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
+- 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
+- 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)
 - 2026-11-30 · [Rooms without portals open waves on the old Arena's ring](code/2026-11-30-default-wave-portals.md)
 
 ### 3D view
 
+- 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)
 - 2026-12-09 · [A scene's hour is a preset applied at load; at night the lamps are one baked map and day's shaders are untouched](code/2026-12-09-night-lighting.md)
@@ -121,15 +135,29 @@ Nothing proposed.
 - 2026-11-30 · [Ice's ring, burst, Caltrops and Impale share one set of lit, refracting ice shards](code/2026-11-30-ice-spikes.md)
 - 2026-11-30 · [Steam's casts are drawn from the Scalding spray's parts, with the cloud as the fog turned over](code/2026-11-30-steam-casts.md)
 
+### Client and UI
+
+- 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
+
 ### Content pipeline
 
+- 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)
+- 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)
+- 2026-12-12 · [Every scene file is kept in the editor's one layout, by a test; the two that weren't were rewritten once](code/2026-12-12-scene-files-one-layout.md)
 - 2026-12-11 · [The opening's grey walk is one generated room](code/2026-12-11-grey-walk-one-room.md)
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)
+- 2026-12-10 · [A map editor save re-exports the sim's room, in the compile worker, writing only what changed](code/2026-12-10-editor-save-exports-room.md)
 - 2026-12-07 · [Meshy goes through the hosted MCP server](code/2026-12-07-meshy-hosted-mcp.md)
 - 2026-12-05 · [Weld the character mesh before thinning it](code/2026-12-05-weld-before-decimate.md)
 
 ### Tools, checks and tests
 
+- 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
+- 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)
 - 2026-12-06 · [Agent guidance lives in the folder it governs](code/2026-12-06-claude-md-by-folder.md)
 - 2026-12-03 · [A frame profiler built on marks in the code, and benchmarks made from recordings and scripts](code/2026-12-03-frame-profiler.md)
 - 2026-11-30 · [The browser golden check runs on the 3D page, without the view](code/2026-11-30-golden-selftest-on-3d-page.md)
+
+### Build and deploy
+
+- 2026-12-10 · [The dev panels, the report box, Inspect, the bench and the shot scenes load on first use, behind stand-ins](code/2026-12-10-lazy-dev-panels.md)

@@ -9,7 +9,7 @@
  * carry it. Tuning live is a local, dev-only thing until then.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, COMBAT, DAMAGE, PERKS, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE } from './config';
+import { ARMS, BODY, COMBAT, DAMAGE, NAV, PERKS, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -27,6 +27,9 @@ export interface Tunable {
 
 /** One-line explanations for the numbers that matter most to feel. */
 export const TUNING_HELP: Readonly<Record<string, string>> = {
+  'nav.windowW': "Enemy nav: how wide (u) each wizard's path window is; enemies outside it walk straight at the wizard. Applies at the next room load.",
+  'nav.windowH': "Enemy nav: how deep (u) each wizard's path window is. Applies at the next room load.",
+  'nav.windowSnap': "Enemy nav: the steps (u) a path window's corner moves in as its wizard walks (at most a quarter of its side). Applies at the next room load.",
   'structures.turretShotCost': 'A turret shot costs this share of its runes (0.5 = half). Shots fire uncharged, like your tap cast.',
   'structures.turretShare': 'All your turrets together spend at most this share of your total regen R from their main element; shots slow down to fit (and slow further with more turrets).',
   'body.castWalk': 'How fast you walk while holding a channel or charge, as a fraction of walk speed (1 = no slow-down, 0 = rooted). Hold LMB and RMB together to walk and cast.',
@@ -90,6 +93,8 @@ export const TUNING_HELP: Readonly<Record<string, string>> = {
   'shapes.streamLanes10At': 'The Shard stream fires in 10 lanes (5 a side) from this many Ice; the new pair fills in between the middle and the rear lanes.',
   'shapes.streamSettle': 'Seconds of holding the Shard stream before its aim settles from streamSpread to streamSettled (the spin-up).',
   'arms.lanceScale': 'The Ice bow Heavy: the power of its one big icicle at a full draw, against 0.45 for a Strike. It pierces everyone in its line.',
+  'shapes.beamModEvery': 'Seconds between the pops of a beam\'s carried shape: Arcane\'s burst round its target, Lightning\'s jump on to the nearest other body.',
+  'shapes.beamModPower': 'The power of each pop of a beam\'s carried burst or chain jump (1 = a one-shot hit).',
   'shapes.imbuePower': 'The burst (Shift+LMB, a short cone that spares allies beside and behind you) against the ring (Area), in every element. 1 = the same power.',
   'structures.arcLen': 'How long the quick Shield arc (Place, no drag) is, in world units. It stands at the cursor, centred on you.',
   'structures.arcMin': 'The nearest to you the quick Shield arc stands, in world units.',
@@ -139,6 +144,7 @@ table('combat', 'Damage per rune', COMBAT as unknown as Record<string, unknown>)
 table('status', 'Statuses', STATUS as unknown as Record<string, unknown>);
 table('shapes', 'Spell shapes', SHAPES as unknown as Record<string, unknown>);
 table('structures', 'Shield & Sigil', STRUCT as unknown as Record<string, unknown>);
+table('nav', 'Enemy nav', NAV as unknown as Record<string, unknown>);
 table('arms', 'Weapons & guards', ARMS as unknown as Record<string, unknown>);
 table('body', 'Bodies', BODY as unknown as Record<string, unknown>);
 table('surface', 'Surfaces', SURFACE as unknown as Record<string, unknown>);

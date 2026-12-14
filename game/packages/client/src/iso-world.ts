@@ -25,7 +25,7 @@ type Pair = readonly [string, string];
 /** Every world-space pair in the state the view reads. Rotation is linear, so points and directions are alike. */
 const FIELDS: Readonly<Record<string, readonly Pair[]>> = {
   bodies: [['x', 'y'], ['vx', 'vy'], ['kx', 'ky'], ['lockX', 'lockY'], ['slamX', 'slamY'], ['lastDX', 'lastDY']],
-  seats: [['aimX', 'aimY'], ['holdX', 'holdY'], ['chanEndX', 'chanEndY'], ['dblOX', 'dblOY'], ['dblEndX', 'dblEndY']],
+  seats: [['aimX', 'aimY'], ['holdX', 'holdY'], ['chanEndX', 'chanEndY']],
   missiles: [['x', 'y'], ['vx', 'vy'], ['tx', 'ty']], // the last: where an arcing shard is headed (art/arc-debug.ts)
   zones: [['x', 'y']],
   walls: [['x1', 'y1'], ['x2', 'y2']],

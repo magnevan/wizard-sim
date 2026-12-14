@@ -36,8 +36,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { compareTable, measureMoment, summarize } from './fx-measure.mjs';
-import puppeteer from 'puppeteer-core';
-import { CLIENT, findChrome } from './serve.mjs';
+import { CLIENT, launchChrome } from './serve.mjs';
 import { takeOpt } from './lab-page.mjs';
 
 const T_START = performance.now();
@@ -135,7 +134,7 @@ clock.server = performance.now() - t;
 console.log(`fx-sheet: ${lab.url}${lab.url === SERVE_URL && clock.server < 500 ? ' (already up)' : ''}  ${(clock.server / 1000).toFixed(1)} s`);
 t = performance.now();
 const glArgs = GL === 'soft' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: 900000, args: ['--hide-scrollbars', ...glArgs] });
+const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: ['--hide-scrollbars', ...glArgs] });
 clock.browser = performance.now() - t;
 mkdirSync(OUT, { recursive: true });
 

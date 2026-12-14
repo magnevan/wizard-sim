@@ -4,7 +4,7 @@
   const state = { queue: ['sigil', 'fire', 'earth'], cast: 'place', drag: false, onAlly: false, event: '', overlay: [] };
   const CAST_NAME = Object.fromEntries(C.CASTS.map((c) => [c[0], c[1]]));
   const ROW_HINT = {
-    shield: 'Shield in the queue: barriers (alone: a mirror)', sigil: 'Sigil in the queue: devices that bind a Sigil rune (alone: blink, motes, lens, Double, wand)', earth: 'Earth, no Shield, Sigil or Ligil', arcane: 'Arcane, none of the above', life: 'Life, no Shield or Sigil: support spells; the others lend their shape',
+    shield: 'Shield in the queue: barriers (alone: a mirror)', sigil: 'Sigil in the queue: devices that bind a Sigil rune (alone: lens, motes, snare glyph, Haste, wand)', earth: 'Earth, no Shield, Sigil or Ligil', arcane: 'Arcane, none of the above', life: 'Life, no Shield or Sigil: support spells; the others lend their shape',
     ice: 'Ice (Water + Cold make one rune), none of the above: shards', lightning: 'Lightning, none of the above', water: 'only spray elements, mostly Water', fire: 'only spray elements, mostly Fire', cold: 'only spray elements, mostly Cold',
   };
 
@@ -213,9 +213,9 @@
     d.innerHTML = `<div class="k">${k}</div><h4><i style="--c:${C.ELEMENTS[e].color}"></i>${C.ELEMENTS[e].name}</h4><p>${text}</p>`;
     $('payloads').append(d);
   }
-  // Self: Sigil auras (one per element) and the Double, then stacking with Earth as the material,
+  // Self: Haste (Sigil alone) and the Sigil auras (one per element), then stacking with Earth as the material,
   // then Shield wards and a plain self-cast for contrast.
-  const selfCards = [['Sigil', C.DOUBLE[0], 'a copy of you that enemies target. It repeats your spells at half power from its own spot, each repeat paid with half that spell\'s runes (no runes, no repeat)', ['sigil']]]
+  const selfCards = [['Sigil', C.HASTE[0], 'faster movement and casting for you while it lasts', ['sigil']]]
     .concat(C.ALL.filter((x) => !FORM_ONLY.includes(x)).map((e) => [`Sigil + ${C.ELEMENTS[e].name}`, ...C.AURA[e], ['sigil', e]]))
     .concat([
       ['Sigil + Earth + Fire', 'Burning bulldoze', 'earth is the material, so fire coats the bulldoze: whoever you shove catches fire', ['sigil', 'earth', 'fire']],

@@ -122,7 +122,7 @@ export function devPuppetAttack(w: World, i: number, tx: number, ty: number, st:
   if (b.kind[i] !== KIND.enemy || b.ai[i] !== AI.approach) return;
   let t = -1, best = 2.5;
   for (let s = 0; s < b.kind.length; s++) {
-    if (!((b.kind[s] === KIND.wizard && !b.downed[s]) || b.kind[s] === KIND.double)) continue;
+    if (b.kind[s] !== KIND.wizard || b.downed[s]) continue;
     const d = len(b.x[s] - tx, b.y[s] - ty);
     if (d < best) { best = d; t = s; }
   }

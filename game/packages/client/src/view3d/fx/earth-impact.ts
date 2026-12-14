@@ -24,8 +24,6 @@ import { rockGeometry, stoneMaterial } from './rock-mesh';
 /** One impact: when (s, the effect clock), where (sim x, z; the rock's height y), which way it flew, its size. */
 export interface Impact {
   t: number; x: number; z: number; y: number; ux: number; uz: number; n: number; r: number; seed: number; key: string;
-  /** A charged rock passing through a body it hit (the sim's pierce): chips and a burst of dust in the air, no floor marks. */
-  pass?: boolean;
 }
 
 /** How long an impact draws (s): the cracks are last to go. */
@@ -165,7 +163,7 @@ export class EarthImpacts {
     for (const i of this.list) {
       const a = t - i.t;
       if (a < 0 || a > 0.32) continue;
-      const amp = 0.022 * Math.pow(i.n, 1.3) * Math.pow(1 - a / 0.32, 2) * (i.pass ? 0.4 : 1);
+      const amp = 0.022 * Math.pow(i.n, 1.3) * Math.pow(1 - a / 0.32, 2);
       o.x += amp * Math.sin(a * 95 + i.seed); o.y += amp * 0.6 * Math.sin(a * 120 + i.seed * 2.1); o.z += amp * Math.cos(a * 83 + i.seed * 0.7);
     }
     return o;
@@ -185,7 +183,7 @@ export class EarthImpacts {
       const cr = 0.75 + 0.28 * i.n + i.r;
       (dc.u.uC0.value as THREE.Vector4).set(i.x + i.ux * cr * 0.3, i.z + i.uz * cr * 0.3, cr, age);
       (dc.u.uC1.value as THREE.Vector4).set(Math.floor(h01(i.seed, 1) * 4), h01(i.seed, 2) * Math.PI * 2, i.n, Math.atan2(i.uz, i.ux));
-      if (i.pass) dc.cover(null); else dc.cover({ x0: i.x - cr * 2.4, z0: i.z - cr * 2.4, x1: i.x + cr * 2.4, z1: i.z + cr * 2.4 });
+      dc.cover({ x0: i.x - cr * 2.4, z0: i.z - cr * 2.4, x1: i.x + cr * 2.4, z1: i.z + cr * 2.4 });
       k = this.drawShards(i, age, g, k);
     }
     this.shards.count = k;
@@ -193,7 +191,7 @@ export class EarthImpacts {
     this.group.visible = this.meshes.visible = shown.length > 0;
   }
 
-  /** Impact i's dust at `age` s: the ring on the floor (not for a pass-through), the burst, the shock ring from four runes. */
+  /** Impact i's dust at `age` s: the ring on the floor, the burst, the shock ring from four runes. */
   private dustAt(D: DustSet, i: Impact, age: number, g: number, R: number): void {
     // directional: the floor's dust is thrown forward
     const set = (d: DustMesh, on: boolean, life: number, o: Record<string, number>, y: number, fwd = 0): void => {
@@ -205,17 +203,17 @@ export class EarthImpacts {
       for (const [k, v] of Object.entries(o)) u[k].value = v;
     };
     // the aftermath (docs/explorations/2026-11-26-spell-effects-lessons.md: what's left lingers): the dust hangs and settles slowly, the gravel stays
-    set(D.ring, !i.pass, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, R * 0.15);
-    set(D.shock, !i.pass && i.n >= 4, 0.5, { uTube: 0.1, uRate: 7, uR0: 0.4 }, g);
+    set(D.ring, true, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, R * 0.15);
+    set(D.shock, i.n >= 4, 0.5, { uTube: 0.1, uRate: 7, uR0: 0.4 }, g);
     D.shock.u.uR.value = R * 2;
-    set(D.blob, true, 1.7, { uB: i.r * 0.7 + 0.18 }, i.pass ? i.y : (i.y + g) * 0.5, i.pass ? 0 : R * 0.3);
+    set(D.blob, true, 1.7, { uB: i.r * 0.7 + 0.18 }, (i.y + g) * 0.5, R * 0.3);
   }
 
   /** The rock's shards at `age` s after impact i, from instance k; returns the next free instance. */
   private drawShards(i: Impact, age: number, g: number, k: number): number {
-    const count = i.pass ? 4 + 2 * i.n : shardCount(i.n);
+    const count = shardCount(i.n);
     for (let s = 0; s < count && k < SHARD_CAP; s++) {
-      const big = !i.pass && s < BIG, sd = i.seed + s * 13;
+      const big = s < BIG, sd = i.seed + s * 13;
       // a forward cone round the rock's travel, not a ring
       const a = Math.atan2(i.uz, i.ux) + (h01(sd, 1) - 0.5) * 2.2, fwd = big ? 1.0 + h01(sd, 2) : 2.0 + 3 * h01(sd, 2);
       const sp = big ? 0.6 + 1.2 * h01(sd, 3) : (2.2 + 4.5 * h01(sd, 3)) * (0.85 + 0.08 * i.n);

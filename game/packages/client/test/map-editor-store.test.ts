@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -83,5 +83,82 @@ describe('map editor store: draft and save', () => {
     expect(s.scene.corners).toEqual(['UUUU', 'UPPP', 'UPPP']);   // the draft stands
     expect(s.saved.corners[1]).toBe('UUPP');
     expect(events.some(([e, d]) => e === 'map:draft' && !!(d as { notice?: string }).notice)).toBe(true);
+  });
+});
+
+describe("map editor store: a save keeps the sim's room in step", () => {
+  it('a renamed object keeps its pins', async () => {
+    const { s } = await open();
+    await s.apply({ ops: [{ op: 'add', kind: 'marker', id: 'gate-1', at: [1, 1] }], author: 'user' });
+    s.pinOp({ op: 'add', note: 'move the gate', anchor: { x: 1, y: 1, obj: 'gate-1' }, author: 'user' });
+    await s.apply({ ops: [{ op: 'rename', id: 'gate-1', to: 'gate-west' }], author: 'user' });
+    expect(s.pins.map((p) => p.anchor.obj)).toEqual(['gate-west']);
+  });
+
+  it('edits made while the room exports are not held up by it', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    writeFileSync(join(dir, 't.scene.json'), dumpScene(base()));
+    let release = () => undefined as void;
+    const s = new SceneStore('t', dir, worker, () => undefined, undefined, () => new Promise((ok) => { release = () => ok({ files: [], ms: 0 }); }));
+    await s.load();
+    await s.apply({ ops: [paint], author: 'user' });
+    const saving = s.save();
+    await new Promise((r) => setTimeout(r, 10));
+    await s.apply({ ops: [{ op: 'paint', terrace: 'U', at: [[1, 2]] }], author: 'user' });   // would hang if it queued behind the export
+    release();
+    expect(await saving).toMatchObject({ saved: true, room: { files: [] } });
+  });
+
+  it('a save runs afterSave once the file is written, and reports what it did as room', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    writeFileSync(join(dir, 't.scene.json'), dumpScene(base()));
+    const seen: string[] = [];
+    const s = new SceneStore('t', dir, worker, () => undefined, undefined, async (n) => { seen.push(JSON.parse(readFileSync(join(dir, `${n}.scene.json`), 'utf8')).corners[2]); return { files: ['x'], ms: 1 }; });
+    await s.load();
+    await s.apply({ ops: [paint], author: 'user', label: 'paint' });
+    expect(await s.save()).toMatchObject({ saved: true, room: { files: ['x'] } });
+    expect(seen).toEqual(['UPPP']);
+  });
+
+  it("an unchanged save of every scene that is a room leaves its file byte for byte (so its room's sceneHash holds) and exports nothing", async () => {
+    const rooms = readdirSync(new URL('../../../content/generated/rooms/', import.meta.url)).filter((f) => f.endsWith('.room.json')).map((f) => f.replace('.room.json', ''));
+    expect(rooms.length).toBeGreaterThan(0);
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    const bad: string[] = [];
+    for (const n of rooms) {
+      const file = join(dir, `${n}.scene.json`);
+      copyFileSync(new URL(`../../../../tools/kit/scenes/${n}.scene.json`, import.meta.url), file);
+      const before = readFileSync(file), synced: string[] = [];
+      const s = new SceneStore(n, dir, worker, () => undefined, undefined, async (x) => { synced.push(x); return null; });
+      await s.load();
+      const r = await s.save();
+      if (r.saved || !readFileSync(file).equals(before) || synced.length) bad.push(`${n}: saved ${r.saved}, synced ${synced.join()}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('the first save of an edited scene file rewrites only the edited lines, for every scene', async () => {
+    const scenes = new URL('../../../../tools/kit/scenes/', import.meta.url);
+    const names = readdirSync(scenes).filter((f) => f.endsWith('.scene.json') && !f.startsWith('zz-')).map((f) => f.replace('.scene.json', ''));
+    expect(names).toContain('buildings');
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    const bad: string[] = [];
+    for (const n of names) {
+      const file = join(dir, `${n}.scene.json`);
+      writeFileSync(file, readFileSync(new URL(`${n}.scene.json`, scenes), 'utf8').replace(/\r\n/g, '\n'));
+      const before = readFileSync(file, 'utf8').split('\n');
+      const s = new SceneStore(n, dir, worker, () => undefined);
+      await s.load();
+      await s.apply({ ops: [{ op: 'add', kind: 'marker', id: 'zz-layout-test', at: [1, 1] }], author: 'user' });
+      expect((await s.save()).saved).toBe(true);
+      // the new object's line, and the comma now after the object before it
+      const after = readFileSync(file, 'utf8').split('\n'), gone = before.filter((l) => !after.includes(l)), came = after.filter((l) => !before.includes(l));
+      if (after.length !== before.length + 1 || gone.length > 1 || came.length > 2) bad.push(`${n}: ${before.length} lines became ${after.length}, ${gone.length} gone, ${came.length} new`);
+      // and the edit undone and saved gives the file back byte for byte
+      await s.undo();
+      expect((await s.save()).saved).toBe(true);
+      if (readFileSync(file, 'utf8') !== before.join('\n')) bad.push(`${n}: undone and saved, the file is not as it was`);
+    }
+    expect(bad).toEqual([]);
   });
 });

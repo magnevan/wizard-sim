@@ -1,0 +1,17 @@
+Generate one image with your image generation tool, then save it as stone-armour-1.png in the current directory. Reply with just the file name.
+
+The first attached image is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving. A small red wizard with a pointed hat and a staff stands inside the Mirror ward: a close egg-shaped shell of clear, faintly gold glass with a bright gold rim. That ward is approved and stays as it is.
+
+The second attached image is our first try at Stone armour, the ward a wizard casts with Shield and Earth: plates of rock that absorb blows until they are spent, then burst off. It looks silly: a heap of rock swallowing the wizard, like a pile of boulders with a hat on top. Don't draw it like that.
+
+Stone armour must read at a glance, at this small size from this camera, as "this wizard is armoured in stone", stay elegant and magical (conjured by will, not worn like a knight's plate), keep the wizard's red robe, hat and silhouette readable, and be clearly a sibling of the glass ward. As it takes damage it must visibly wear away, so a partner sees it is nearly gone.
+
+Draw a concept sheet: an even grid of 3 columns and 2 rows, thin dark gutters, each panel the same composition as the first attached frame (same camera, same paving, the red wizard in the middle at the same small size, a goblin at the edge of some panels). One direction per panel, in reading order:
+1. Stone in the glass: the same egg-shaped shell as the Mirror ward, its glass turned to thin translucent amber-brown stone, like polished agate or a geode slice, veined, with a gold rim; the wizard shows through it dimly.
+2. A mosaic shell: the egg shell built of many small flat stone tiles fitted edge to edge with glowing gold seams, a few tiles missing to show it's wearing.
+3. Orbiting slabs: four or five flat dressed stone slabs, carved with Earth's runes, circling close around the wizard at waist and shoulder height, tilted like a loose cage; one swings in front of a goblin's blow.
+4. Stone skin: the wizard's robe and hat turned to grey-brown carved stone, like a living statue, with glowing amber cracks; nothing added around the body.
+5. A floating pauldron and mantle: a slim collar and two smooth shoulder guards of dark polished stone hovering a hand's width off the body, joined by gold light, with a ring of small pebbles turning at the feet.
+6. Your own idea: the best way you can think of to show a stone ward at this size, different from the five above.
+
+No text, no labels, no numbers, no UI, no arrows.

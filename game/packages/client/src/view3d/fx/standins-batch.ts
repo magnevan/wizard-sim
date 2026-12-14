@@ -1,11 +1,12 @@
 /**
- * The stand-ins' drawing kit (standins.ts): plain triangles rebuilt every frame from scratch, in three batches, each one
+ * The stand-ins' drawing kit (standins.ts): plain triangles rebuilt every frame from scratch, in batches, each one
  * draw call. Nothing is kept from one frame to the next, so the stand-ins are functions of the sim's state and the clock.
  *
  *   - `tint`: alpha-blended, depth-tested, no depth writes: the fills (floors, cones, fields, telegraphs) in deep colours
  *   - `glow`: the same, drawn over the tint: the bright cores (beams, arcs, rims, sparks), in light colours. Not
  *     additive: an additive colour washes out to white on the bright court stone, and the stand-ins must read there
- *   - `solid`: opaque, shaded on the CPU from one fixed light (rock walls, rocks in flight, turrets)
+ *   - `solid`: opaque, shaded on the CPU from one fixed light (rocks in flight, turrets)
+ *   - `stone`: cast walls with a rock texture projected from three sides
  *
  * Space: the effects' (fx/from-sim.ts): a sim point (x, y) is three's (x, z), height y. `ground(x, y)` gives the floor's
  * height there; everything on the floor follows it, every few tenths of a unit. Colours are linear RGB and may go past 1
@@ -89,11 +90,79 @@ const ROCK: number[] = (() => {
   return Array.from(g.toNonIndexed().getAttribute('position').array as Float32Array);
 })();
 
+/** Only cast stone uses the rock map. Keep the vertex colours as a fallback
+ * while it loads and for the headless simulation tests. */
+function stoneMaterial(): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
+  if (typeof document === 'undefined') return mat;
+  const loader = new THREE.TextureLoader();
+  // Linear height data derived from the rock tile, with broad lighting removed.
+  const relief = loader.load(new URL('../../../../../content/generated/textures/relief/rock-relief.png', import.meta.url).href);
+  relief.wrapS = relief.wrapT = THREE.RepeatWrapping;
+  const map = loader.load(new URL('../../../../../content/generated/textures/rock.png', import.meta.url).href, texture => {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    mat.map = texture;
+    mat.needsUpdate = true;
+  });
+  mat.addEventListener('dispose', () => { map.dispose(); relief.dispose(); });
+  mat.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vRock;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vRock = position * 0.38;
+    `);
+    shader.uniforms.rockHeight = { value: relief };
+    shader.fragmentShader = 'uniform sampler2D rockHeight; varying vec3 vRock;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        vec3 dx = dFdx(vRock), dy = dFdy(vRock);
+        vec3 area = cross(dx, dy);
+        vec3 w = abs(area);
+        w /= max(w.x + w.y + w.z, 1e-10);
+        vec3 stone = texture2D(map, vRock.zy).rgb * w.x
+                   + texture2D(map, vRock.xz).rgb * w.y
+                   + texture2D(map, vRock.xy).rgb * w.z;
+        // Preserve the wall's shadow and amber palette under the painted grain.
+        float grain = dot(stone, vec3(0.30, 0.58, 0.12));
+        vec2 fineUV = vec2(vRock.x - vRock.z, vRock.y + 0.45 * (vRock.x + vRock.z));
+        float grit = texture2D(map, fineUV * 3.73).g;
+        grain *= 0.78 + grit * 1.2;
+        diffuseColor.rgb *= clamp(0.20 + grain * 3.15 + stone * 0.52, 0.32, 2.3);
+        // Use the same projections for paint and relief. Compare the perturbed
+        // normal with the original to avoid lighting the vertex colours twice.
+        // R is height. GB store central differences toward +U and +V.
+        // Filtering slopes in the mip chain keeps distant ridges from sparkling.
+        vec3 rx = texture2D(rockHeight, vRock.zy).rgb;
+        vec3 ry = texture2D(rockHeight, vRock.xz).rgb;
+        vec3 rz = texture2D(rockHeight, vRock.xy).rgb;
+        float h = dot(w, vec3(rx.r, ry.r, rz.r));
+        vec2 bias = vec2(128.0 / 255.0);
+        vec3 slope = vec3(0.0, rx.bg - bias) * w.x
+                   + vec3(ry.g - bias.x, 0.0, ry.b - bias.y) * w.y
+                   + vec3(rz.gb - bias, 0.0) * w.z;
+        vec3 n = normalize(area);
+        vec3 bumped = normalize(n - 7.4 * (slope - n * dot(n, slope)));
+        vec3 sun = normalize(vec3(-0.55, 0.75, 0.4));
+        float bounce = dot(bumped - n, sun);
+        diffuseColor.rgb *= clamp(1.0 + bounce * 0.88 + (h - 0.54) * 0.4, 0.42, 1.48);
+      #endif
+    `);
+  };
+  return mat;
+}
+
 export class Batch {
   readonly group = new THREE.Group();
   readonly glowBuf: Buf;
   readonly tintBuf: Buf;
   readonly solidBuf: Buf;
+  private stone?: Buf;
+  get stoneBuf(): Buf {
+    if (!this.stone) {
+      this.stone = new Buf(stoneMaterial(), 4);
+      this.group.add(this.stone.mesh);
+    }
+    return this.stone;
+  }
   /** The local player's aim (the Place reticle and its preview): never lost under raised floor (see the constructor). */
   readonly aimBuf: Buf;
   private readonly aimGhost: THREE.Mesh;
@@ -123,21 +192,22 @@ export class Batch {
     this.group.name = 'standins';
   }
 
-  dispose(): void { for (const b of [this.solidBuf, this.tintBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
+  dispose(): void { this.stone?.dispose(); for (const b of [this.solidBuf, this.tintBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
 
   /** Starts a frame: `cam` is the effects' camera (fx space). */
   begin(cam: THREE.Camera): void {
     this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.aimBuf.n = 0;
+    if (this.stone) this.stone.n = 0;
     cam.updateMatrixWorld();
     this.eye.setFromMatrixPosition(cam.matrixWorld);
     const e = cam.matrixWorld.elements;
     this.right.set(e[0], e[1], e[2]).normalize(); this.up.set(e[4], e[5], e[6]).normalize();
   }
 
-  end(): void { this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
+  end(): void { this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.stone?.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
 
   /** Triangles drawn this frame, by batch. */
-  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: this.glowBuf.n / 3, tint: this.tintBuf.n / 3, solid: this.solidBuf.n / 3, aim: this.aimBuf.n / 3 }; }
+  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: this.glowBuf.n / 3, tint: this.tintBuf.n / 3, solid: (this.solidBuf.n + (this.stone?.n ?? 0)) / 3, aim: this.aimBuf.n / 3 }; }
 
   /** The floor's height at sim (x, y), plus the lift. */
   gy(x: number, y: number): number { return this.ground(x, y) + LIFT; }

@@ -3,7 +3,7 @@ The opening's grey walk: the whole district (docs/campaign/01-opening/district.m
 be walked end to end before any place is designed. Every stop is its footprint at the district's position and height,
 joined by roads and flights; the built courtyard and infirmary are flat stand-ins here. Positions are the paper map's
 (make.py): game units, x east, y south, the armillary at (0, 0). After it: python tools/kit/compile.py district --room."""
-import json, math, os
+import json, math, os, sys
 
 OX, OY, W, H, G = -310, -300, 746, 466, 2          # the sheet's corner, its size in u, the lattice
 NX, NY = W // G + 1, H // G + 1
@@ -169,10 +169,9 @@ scene = {'schema': 1, 'name': 'district', 'G': G,
          'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
+# the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+import scene as kit_scene
 with open(out, 'w', encoding='utf-8', newline='\n') as f:
-    f.write('{\n')
-    f.write(f'  "schema": 1,\n  "name": "district",\n  "G": {G},\n  "notes": {json.dumps(scene["notes"])},\n')
-    f.write('  "terraces": [\n' + ',\n'.join('    ' + json.dumps(t) for t in scene['terraces']) + '\n  ],\n')
-    f.write('  "corners": [\n' + ',\n'.join('    ' + json.dumps(r) for r in scene['corners']) + '\n  ],\n')
-    f.write('  "objects": [\n' + ',\n'.join('    ' + json.dumps(o) for o in objects) + '\n  ]\n}\n')
+    f.write(kit_scene.dump(scene))
 print(NX, 'x', NY, 'corners,', len(used), 'terraces,', len(objects), 'objects')

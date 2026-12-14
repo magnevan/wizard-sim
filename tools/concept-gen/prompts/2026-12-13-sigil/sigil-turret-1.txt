@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as sigil-turret-1.png in the current directory. Reply with just the file name.
+
+The attached image is four frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard with a staff and green goblins. Today's Sigil turret is a placeholder (a violet ring and a post with an orb). Use only its camera, scale and floor.
+
+Sigil is the caster's will to shape: binding magic into lasting made things. Its colour is vivid violet (#d400ff) with pale lilac light. A turret is planted at a point on the floor and casts the spell it carries on nearby goblins (a fire stream, a lightning bolt, a frost spray, an earth rock); its frame is Sigil's violet, its core the carried element's colour.
+
+Draw a concept sheet of six turret ideas, two rows of three panels, thin dark gutters, each panel at the game's camera on sandstone, with the turret about the wizard's shoulder height, firing its element at a goblin at the panel's edge:
+1. A floating inscribed obelisk over a floor glyph, its runes lighting up in turn before each shot.
+2. A ring of upright violet blades circling a hovering core of the element, opening like a flower to fire.
+3. A tripod of light lines meeting at a lens-like eye of the element that tracks the goblin.
+4. A stack of three slowly counter-rotating rune rings round a column of the element.
+5. A small conjured staff planted upright in the floor, its head a crackling bulb of the element, a glyph spreading round its foot.
+6. A hovering open book of light whose pages flip and fire the spell.
+Panels carry different elements so the core-colour rule shows: Fire, Lightning, Cold, Earth, Fire, Arcane. Keep every turret readable at that camera and the floor visible around it. No text, no labels, no numbers, no UI, no arrows.

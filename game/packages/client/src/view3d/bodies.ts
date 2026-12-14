@@ -30,8 +30,6 @@ import type { BodyFx } from './fx/infusion';
 export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
-/** A Double: its owner's wizard, tinted violet. */
-const DOUBLE_TINT = 0xd8b4ff;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
 /** A stand-in's height (u) by rig, for bodies with no model. */
@@ -84,9 +82,11 @@ export class Bodies3D {
 
   /**
    * Poses and places every body for this frame. `alpha` is how far toward the next step, `now` real time (ms),
-   * `toScene` turns a sim ground point into the scene position of the ground there.
+   * `toScene` turns a sim ground point into the scene position of the ground there. `nudge` is an offset per body
+   * (sim u) added to where it stands: the view's eased rollback correction, so the models move with the camera,
+   * the HUD and the effects.
    */
-  update(real: World, alpha: number, now: number, toScene: (x: number, y: number) => THREE.Vector3): void {
+  update(real: World, alpha: number, now: number, toScene: (x: number, y: number) => THREE.Vector3, nudge?: { x: Float64Array; y: Float64Array }): void {
     this.track.observe(real);
     const b = real.bodies, t = this.track.simTime(real, alpha), ct = now / 1000;
     fxTime.value = liveNow();
@@ -96,7 +96,7 @@ export class Bodies3D {
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
-      const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha, y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha;
+      const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0), y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
       sh.holder.position.copy(toScene(x, y));
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;
@@ -106,7 +106,7 @@ export class Bodies3D {
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);
-      const tint = b.kind[i] === KIND.double ? DOUBLE_TINT : 0xffffff;
+      const tint = 0xffffff;
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
@@ -135,6 +135,11 @@ export class Bodies3D {
     this.shown.fill(null); this.spare.clear(); this.falls = [];
   }
 
+  staffTip(i: number): THREE.Vector3 | null {
+    const prop = this.shown[i]?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);
+    return prop?.tip ? prop.node.localToWorld(prop.tip.clone()) : null;
+  }
+
   /**
    * Where body i's spells leave its hands as drawn this frame (art/model-pose.ts castPoint, between the palms:
    * spells leave the hands, not the staff's tip), in world space; null when it isn't drawn as a model.
@@ -144,6 +149,12 @@ export class Bodies3D {
     const sh = this.shown[i], m = sh?.slug ? model(sh.slug) : null;
     if (!sh?.inst?.hands || !m || !sh.holder.visible) return null;
     return out.copy(castPoint(sh.inst, m));
+  }
+
+  /** The wizard is one skinned surface. Rigid attachments (staff, spell props) stay bare. */
+  wardMesh(i: number): THREE.Mesh | null {
+    const sh = this.shown[i];
+    return sh?.inst?.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined ?? sh?.stand ?? null;
   }
 
   /** Body i's holder, with a model copy of `slug` (null: a stand-in), reusing what it had if it still fits. */

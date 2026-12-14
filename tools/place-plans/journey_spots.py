@@ -1,13 +1,17 @@
-"""The journey's passes as camera spots in the level: for game/scripts/route-shots.mjs.
+"""The journey's passes as camera spots: for game/scripts/route-shots.mjs (npm run shot:route), the 3D game's route shots.
 
-  python tools/place-plans/journey_spots.py court-d [--every 14] [--inset 5] > spots.json
-  python tools/place-plans/journey_spots.py court-d --sense > sense.json     (doors and gates, flight ends, the shore)
+  python tools/place-plans/journey_spots.py court-d --room court [--every 14] [--inset 5] > spots.json
+  python tools/place-plans/journey_spots.py court-d --room court --sense > sense.json   (doors and gates, flight ends, the shore)
 
 Runs a plan spec without drawing it, samples each journey pass every `--every` units, and writes JSON:
-[{"pass": 1, "label": "...", "spots": [[x, y], ...]}, ...] in the level's plan units (0..w, 0..h), the same mapping as
-to_ldtk.py: x = (U + V)/sqrt2 - x0, y = (V - U)/sqrt2 - y0.
+[{"pass": 1, "label": "...", "spots": [[x, y], ...]}, ...].
+With --room <scene> the spots are in that 3D room's sim units (centred on the room, y down), the plan traced into the
+scene tools/kit/scenes/<scene>.scene.json (its notes give the plan point of corner 0, (U0, V0)) and the room built from
+it (game/content/generated/rooms/<scene>.room.json, its toScene): x = U - U0 - toScene[0], y = V - V0 - toScene[1].
+Without it, in the plan's LDtk level units (0..w, 0..h), the mapping of to_ldtk.py: x = (U + V)/sqrt2 - x0,
+y = (V - U)/sqrt2 - y0 (the pixel game's levels; no 3D room uses them).
 """
-import json, math, os, runpy, sys
+import json, math, os, re, runpy, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import plan as planmod
@@ -74,13 +78,33 @@ def sense_spots(P, shore_every=25.0):
     out.append({'pass': 3, 'label': 'the shore', 'spots': pts})
     return out
 
+def to_room(P, scene):
+    """A function from level units (as spot() writes them) to the 3D room's sim units, for a plan traced into `scene`."""
+    root = os.path.join(HERE, '..', '..')
+    notes = json.load(open(os.path.join(root, 'tools', 'kit', 'scenes', scene + '.scene.json')))['notes']
+    m = re.search(r'\(U, V\) = \((-?[\d.]+) \+ 2x, (-?[\d.]+) \+ 2y\)', notes)
+    if not m: sys.exit(f'{scene}.scene.json: its notes don\'t say which plan point corner 0 is (a scene traced by trace_plan.py does)')
+    U0, V0 = float(m[1]), float(m[2])
+    tx, ty = json.load(open(os.path.join(root, 'game', 'content', 'generated', 'rooms', scene + '.room.json')))['toScene']
+    R2 = math.sqrt(0.5)
+    def f(xy):
+        X, Y = xy[0] + P.x0, xy[1] + P.y0   # back to the plan's (U, V), turned 45 degrees
+        return [round((X - Y) * R2 - U0 - tx, 2), round((X + Y) * R2 - V0 - ty, 2)]
+    return f
+
 if __name__ == '__main__':
     name = sys.argv[1]
-    if '--sense' in sys.argv:
-        print(json.dumps(sense_spots(load(name)))); sys.exit()
+    room = sys.argv[sys.argv.index('--room') + 1] if '--room' in sys.argv else None
     every = float(sys.argv[sys.argv.index('--every') + 1]) if '--every' in sys.argv else 14.0
     inset = float(sys.argv[sys.argv.index('--inset') + 1]) if '--inset' in sys.argv else 5.0
     P = load(name); R2 = math.sqrt(0.5)
-    spot = lambda u, v: [round((u + v) * R2 - P.x0, 2), round((v - u) * R2 - P.y0, 2)]
-    print(json.dumps([{'pass': n + 1, 'label': label, 'spots': [spot(u, v) for u, v in sample(trim(pts, inset), every)]}
-                      for n, (pts, label, _) in enumerate(P.passes)]))
+    if '--sense' in sys.argv:
+        out = sense_spots(P)
+    else:
+        spot = lambda u, v: [round((u + v) * R2 - P.x0, 2), round((v - u) * R2 - P.y0, 2)]
+        out = [{'pass': n + 1, 'label': label, 'spots': [spot(u, v) for u, v in sample(trim(pts, inset), every)]}
+               for n, (pts, label, _) in enumerate(P.passes)]
+    if room:
+        f = to_room(P, room)
+        for p in out: p['spots'] = [f(xy) for xy in p['spots']]
+    print(json.dumps(out))

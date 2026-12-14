@@ -27,6 +27,8 @@ npm run sound-gallery  # after changing the audio code or the bank: rebuilds too
 npm run check:webrtc   # the same as check:net over real WebRTC (needs internet: PeerJS's public signalling server)
 npm run check:net3d    # the same as check:net (kept as a name)
 npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
+npm run shot:route -- --room court --spots spots.json   # play-size shots along a place's journey, for the flow critic (after
+                       # npm run build; spots from tools/place-plans/journey_spots.py --room; scripts/route-shots.mjs's head)
 node scripts/foliage-shot.mjs out.png --q "floor=cobble"   # (--frames 60 --dt 0.1 films the wind) the foliage lab (foliage.html: plants grown in code, lab/foliage.ts) from a dev server on port 5197
 npm run shot:lab -- out 32,26 --query "layout=patch-b"   # a lab page (--page kit3d, the default) from the dev server, one shot per x,y (shots/lab)
 npm run fx-sheet -- "fire,fire,fire,fire,fire/place" --t 0.1,1.5,4   # a 3D effect frozen at each moment, one labelled sheet per job (shots/fx;

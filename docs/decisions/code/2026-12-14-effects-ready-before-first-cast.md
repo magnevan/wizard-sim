@@ -22,7 +22,7 @@ topic: 3D view
 | Earth rock | 1 | 1 |
 | Fire and Arcane rings, Fire spray, Shield barrier, Freezing fog | 0 | 0 |
 
-The Earth rock's one is the shadow's depth program for its stones, which the warm-up's compile doesn't reach (shadow programs compile only as the shadow pass draws, and the rock is hidden until thrown).
+The Earth rock's one is the shadow's depth program for its stones, which the warm-up's compile doesn't reach (shadow programs compile only as the shadow pass draws, and the rock is hidden until thrown); the rehearsal behind the loading screen ([code/2026-12-14-effects-rehearsal](2026-12-14-effects-rehearsal.md)) draws it.
 
 **Rejected.** Compiling each effect's materials from a list kept beside the warm-up: a second place to forget a new effect in, where the scene walk finds them by itself.
 

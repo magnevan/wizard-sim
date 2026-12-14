@@ -264,7 +264,7 @@ export class View3D implements GameView {
   }
 
   /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
-  get busy(): boolean { return this.loading !== '' || this.spells.stage.busy; }
+  get busy(): boolean { return this.loading !== '' || this.spells.busy; }
 
   /** The scene being loaded now ('' when none). */
   private loading = '';

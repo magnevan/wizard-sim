@@ -13,6 +13,8 @@ npm run check          # typecheck all packages + every test (sim determinism, r
 npm run check:browser  # build, then run the golden replay in headless Chrome; its hash must match node's
 npm run check:net      # build, then two headless pages host, join and play a co-op match, then over a
                        # simulated slow link, then one reloads and rejoins (BroadcastChannel); on the real GPU (--gpu), so it needs one
+npm run check:net:headless  # the same check with the 3D view never drawn (?norender=1): no GPU, software GL, about a minute after
+                       # the build; every PR runs it (.github/workflows/net-check.yml)
 npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens / pauses / clears / closes, hosting and
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
 npm run check:report   # build, then the F8 report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter opens the issue

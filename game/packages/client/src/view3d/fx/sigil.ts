@@ -120,7 +120,7 @@ export class Sigil {
       const turret = d.type === DEVICE.turret,
         line = d.type === DEVICE.lineglyph;
       const live = d.end === Infinity;
-      const radius = turret ? 0.86 : live ? glyphRadiusOf(w, w.devices.owner[d.slot]) : d.radius;
+      const radius = turret ? 0.94 : live ? glyphRadiusOf(w, w.devices.owner[d.slot]) : d.radius;
       const draw = turret ? sat(age / 0.23) : live ? glyphProgress(w, d.slot, d.runes) : sat(age / STRUCT.glyphArm);
       const rearming = live && !turret && w.devices.charges[d.slot] < d.runes && draw < 1;
       const since = rearming ? draw * STRUCT.glyphRearm : d.triggered ? spent : Infinity;
@@ -328,20 +328,38 @@ class Chalk {
   }
 
   plinth(d: Device, r: number, draw: number): void {
-    const { x, y } = d;
-    this.circle(x, y, r, sat(draw * 1.6), 0.035);
-    this.circle(x, y, r * 0.68, sat(draw * 1.32), 0.027);
-    this.B.ring(this.B.tintBuf, x, y, 0, r * 1.42, violet, 0.42 * this.fade * draw, violet, 0);
-    const at = (i: number, u = 0, v = 0) => this.floor(x + r * Math.sin((i * tau) / 4) + u, y - r * Math.cos((i * tau) / 4) + v);
-    for (let i = 0; i < 4; ++i) {
+    const { x, y } = d,
+      B = this.B;
+    const at = (u: number, v: number) => this.floor(x + u, y + 0.7 * v);
+    const onRing = (f: number, radius: number) => at(radius * Math.sin(tau * f), -radius * Math.cos(tau * f));
+    for (const radius of [r, r * 0.92]) {
+      const f = sat(draw * (radius === r ? 1.6 : 1.32));
+      // Leave gaps for the four diamond inlays.
+      for (let i = 0; i < 4; i++) {
+        const start = i / 4 + 0.025;
+        const arc = Math.min(0.2, f - start);
+        if (arc > 0) this.stroke(Array.from({ length: 11 }, (_, j) => onRing(start + arc * j / 10, radius)), 0.037);
+      }
+    }
+    B.ring(B.tintBuf, x, y, 0, r * 1.18, violet, 0.42 * this.fade * draw, violet, 0);
+    for (let i = 0; i < 4; i++) {
       const f = sat(draw * 6 - 2 - i);
       if (!f) break;
-      const a = at(i),
-        b = at(i + 1);
-      this.stroke([a, this.floor(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f)], 0.029);
-      this.diamond((u, v) => at(i, u, v), 0.135);
+      for (const radius of [r * 0.8, 0.57]) {
+        const a = onRing(i / 4, radius),
+          b = onRing((i + 1) / 4, radius);
+        this.stroke([a, this.floor(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f)], 0.032);
+      }
+      const u = r * Math.sin((i * tau) / 4),
+        v = -r * Math.cos((i * tau) / 4);
+      for (const size of [0.2, 0.08]) {
+        const corners = [0, 1, 2, 3, 4].map((j) => at(u + size * Math.sin((j * tau) / 4), v + size * Math.cos((j * tau) / 4)));
+        B.quad(B.tintBuf, corners[0], corners[1], corners[2], corners[3], ink, 0.55 * this.fade);
+        this.stroke(corners, 0.04);
+      }
     }
-    this.node(this.floor(x, y), 0.074, lilac, draw);
+    B.ring(B.glowBuf, x, y, 0, 0.41, lit(lilac), draw * this.fade, violet, 0);
+    B.ring(B.glowBuf, x, y, 0, 0.21, lit(lilac, 3), draw * this.fade, lilac, 0);
   }
 
   chord(d: Device, draw: number, pulse: number): void {
@@ -383,111 +401,131 @@ class Chalk {
   obelisk(d: Device, rise: number, t: number, channel: number): void {
     if (!rise) return;
     const B = this.B,
-      g = B.ground(d.x, d.y);
-    const turn = 0.32 + 0.24 * Math.sin(t * 1.1),
-      c = Math.cos(turn),
-      s = Math.sin(turn);
-    const bob = 0.043 * Math.sin(2.7 * t);
-    const point = (u: number, v: number, z = 0): V3 => [
-      d.x + 1.61 * (c * u - s * z),
-      g + 0.05 + rise * (SOCKET - 0.05 + bob + 1.27 * v),
-      d.y + 1.61 * (s * u + c * z),
-    ];
-    // A bevelled hexagonal section. The inner end of each face follows
-    // the diamond opening. Keep a clear sightline to the emitter through it.
-    const section = [
-      [-0.15, 0.09],
-      [0.15, 0.09],
-      [0.225, 0],
-      [0.15, -0.09],
-      [-0.15, -0.09],
-      [-0.225, 0],
-    ];
-    const shades: RGB[] = [[0.045, 0.001, 0.094], [0.16, 0.004, 0.34], ink, ink, ink, [0.35, 0.015, 0.71]];
-    for (const sign of [1, -1]) {
-      const tip = point(0, sign > 0 ? 1.19 : -1.16);
-      const shoulder = sign > 0 ? 0.84 : 0.74;
-      const rim = section.map(([u, z]) => point(u, sign * shoulder, z));
-      const base = section.map(([u, z]) => point(u * 1.16, sign * (0.39 - Math.abs(u) * 1.21), z));
-      for (let i = 0; i < section.length; i++) {
-        const j = (i + 1) % section.length;
-        if (rise > 0.04) {
-          B.quad(B.solidBuf, base[i], base[j], rim[j], rim[i], lit(shades[i], sign === 1 ? 1.6 : 0.6), 1, shades[i], 1);
-          B.tri(B.solidBuf, rim[i], rim[j], tip, lit(shades[i], 2.6), 1);
-        }
-        if (i < 2 || i === 5) this.stroke([base[i], rim[i], tip], 0.017, 0.76);
-      }
-      const cut = (x: number, v: number) => point(x, sign * v, 0.105);
-      for (let i = 0; i < 3; ++i) {
-        const v = 0.43 + i * (sign > 0 ? 0.18 : 0.138);
-        const power = channel ? 0.69 + 0.31 * Math.cos(channel * 0.25 + i * 2 + sign) : 0.84;
-        const path = [cut(-0.09, v), cut(0, v + 0.094), cut(0.09, v)];
-        if (i === 2 && sign > 0) path.push(cut(0, v - 0.072), cut(-0.09, v));
-        if (i === 1) this.stroke([cut(-0.085, v + 0.084), cut(0.085, v - 0.01)], 0.025, power);
-        this.stroke(path, 0.029, power);
-      }
-      this.node(tip, 0.044);
-    }
-    for (const side of [-1, 1]) {
-      const wing = [point(0.31 * side, 0.49), point(0.411 * side, 0), point(0.31 * side, -0.42), point(0.265 * side, 0)];
-      B.quad(B.solidBuf, wing[0], wing[1], wing[2], wing[3], ink, 1);
-      this.stroke([...wing, wing[0]], 0.021);
-      this.node(wing[1], 0.053);
-    }
-    // Face the bezel toward the eye, just in front of the bevels. Moving it
-    // along the sightline keeps the projected centre on the actual nozzle.
-    const origin = point(0, 0);
-    const dir = B.eye.clone().sub({ x: origin[0], y: origin[1], z: origin[2] }).normalize();
-    const face = (u: number, v: number): V3 => [
-      origin[0] + dir.x * 0.55 + B.right.x * u + B.up.x * v * rise,
-      origin[1] + dir.y * 0.55 + B.right.y * u + B.up.y * v * rise,
-      origin[2] + dir.z * 0.55 + B.right.z * u + B.up.z * v * rise,
-    ];
-    // A spinning brilliant in a fixed, dark octagonal recess. Set the table
-    // above the girdle so it occludes the far facets at every angle.
-    const centre = face(0, 0);
-    const ring = (i: number, r: number, angle = 0, depth = 0) => {
-      const a = angle + (i * tau) / 8;
-      const p = face(r * Math.cos(a), r * Math.sin(a));
-      p[0] += dir.x * depth;
-      p[1] += dir.y * depth;
-      p[2] += dir.z * depth;
-      return p;
+      solid = B.solidBuf,
+      pal = d.palette;
+    const height = B.ground(d.x, d.y) + SOCKET * rise;
+    // Build the relief in camera axes so the aperture stays square even at
+    // the edge of the view. Its centre is the channel's world-space origin.
+    const normal = B.eye.clone().sub({ x: d.x, y: height, z: d.y }).normalize();
+    const scale = 0.011 * Math.sqrt(rise);
+    // Follow the projected vertical down to the foot on perspective cameras.
+    const lean = Math.max(-0.055, Math.min(0.055, (normal.dot(B.right) * normal.y) / B.up.y));
+    const point = (u: number, y: number, z = 0): V3 => {
+      const x = u - lean * y;
+      return [
+        d.x + scale * (B.right.x * x + B.up.x * y + normal.x * z),
+        height + scale * (B.right.y * x + B.up.y * y + normal.y * z),
+        d.y + scale * (B.right.z * x + B.up.z * y + normal.z * z),
+      ];
     };
-    const spin = t * 1.53;
-    const gem = (i: number) => ring(i, 0.248, spin, 0.025);
-    const table = (i: number) => ring(i + 0.5, 0.127, spin, 0.106);
-    const pal = d.palette;
-    for (let i = 0; i < 8; i++) {
-      const a = ring(i, i % 2 ? 0.36 : 0.455);
-      const b = ring(i + 1, i % 2 ? 0.455 : 0.36);
-      B.quad(B.solidBuf, a, b, ring(i + 1, 0.3), ring(i, 0.3), shades[i % 3], 1, ink, 1);
-      B.tri(B.solidBuf, centre, ring(i, 0.3), ring(i + 1, 0.3), ink, 1);
-      this.stroke([a, b], 0.021);
-      const glint = Math.max(0, Math.sin(spin + ((i + 0.5) * tau) / 8 - 0.6)) ** 9;
-      B.tri(B.solidBuf, gem(i), gem(i + 1), table(i), lit(pal.mid, 0.6 + glint), 1, pal.deep, 1, lit(pal.light, 0.5 + 2 * glint), 1);
-      B.tri(B.solidBuf, table(i), table(i + 1), gem(i + 1), lit(pal.mid, 1.6), 1, pal.deep, 1, lit(pal.light, glint + 0.18), 1);
-      B.tri(B.solidBuf, table(i), table(i + 1), ring(0, 0, 0, 0.13), pal.mid, 1, pal.light, 1, lit(pal.light, 3), 1);
-      if (i % 2 === 0) {
-        const arc = Array.from({ length: 9 }, (_, j) => ring(i + 0.16 * j, 0.29, -0.74 * t, 0.01));
-        B.ribbon(B.glowBuf, arc, 0.028, lit(pal.light, 2), 1, pal.mid, 0.6, 0.01);
-        B.blob(B.glowBuf, ...arc[0], 0.038, pal.light, 1);
+    const edge = (path: V3[], width = 1, power = 0.8) =>
+      B.ribbon(B.glowBuf, path, width * scale, lit(lilac), power, lit(lilac), power);
+    const glow = (p: V3, r: number, color: RGB, a: number) => B.blob(B.glowBuf, ...p, scale * r, lit(color), a);
+    const amethyst: RGB = [0.24, 0.014, 0.35],
+      pink: RGB = [1.15, 0.28, 1.65];
+    const breath = Math.sin(t * 3 + d.slot);
+    for (const sign of [1, -1]) {
+      const top = sign > 0;
+      const h = (top ? 128 : 89) + sign * breath * 2;
+      const shoulder = h - 42;
+      const p = (x: number, y: number, z = 0) => point(x, sign * y, z);
+      glow(p(0, shoulder, -12), 55, violet, 0.35);
+      for (const side of [-1, 1]) {
+        const cut = (x: number, y: number, z = 0) => p(side * x, y, z);
+        const left = side < 0;
+        // The inset face has a chevron at both ends. A raised ridge
+        // separates it from the long polished facets and split crown.
+        const a = cut(0, 29),
+          b = cut(23, 8),
+          c = cut(17, shoulder - 7),
+          e = cut(0, h - 23);
+        const f = cut(31, 12, -6),
+          g = cut(25, shoulder, -6),
+          tip = cut(0, h, -6);
+        B.quad(solid, a, b, c, e, amethyst, 1, ink, 1);
+        const ridge = cut(24, shoulder * 0.64, -2);
+        B.tri(solid, b, f, ridge, ink, 1, violet, 1, amethyst, 1);
+        B.tri(solid, f, g, ridge, amethyst, 1, left ? pink : ink, 1, ink, 1);
+        B.tri(solid, g, c, ridge, left ? violet : ink, 1, pink, 1, amethyst, 1);
+        B.tri(solid, c, b, ridge, amethyst, 1, left ? pink : ink, 1, violet, 1);
+        edge([b, ridge, g], 0.65, 0.54);
+        B.quad(solid, c, g, tip, e, left ? violet : ink, 1, left ? pink : violet, 1);
+        B.tri(solid, b, f, cut(27, 4, -5), pink, 1, amethyst, 1, ink, 1);
+        edge([b, c, e], 0.85, left ? 0.93 : 0.56);
+        edge([f, g, tip], 0.85, 0.55);
+        edge([b, a], 1.7);
+        // Split side clamps leave a sliver of daylight beside the blade.
+        const u = cut(34, 20),
+          v = cut(36, 39),
+          w = cut(47, 28),
+          k = cut(41, 24, 4);
+        B.tri(solid, u, v, k, ink, 1, violet, 1, amethyst, 1);
+        B.tri(solid, v, w, k, pink, 1, violet, 1, ink, 1);
+        B.quad(solid, k, w, cut(51, 0), cut(41, 0, 4), violet, 1, ink, 1);
+        B.quad(solid, u, k, cut(41, 0, 4), cut(37, 0), ink, 1, amethyst, 1);
+        edge([v, k, cut(41, 0, 5)], 0.9);
+        B.tri(solid, cut(35, 0, 6), cut(48, 10, 6), cut(59, 0, 6), ink, 1, top ? pink : violet, 1, violet, 1);
+        edge([cut(40, 0, 7), cut(48, 5, 7), cut(56, 0, 7)], 1.2);
+        edge([cut(35, 0, 7), cut(48, 10, 7), cut(59, 0, 7)]);
+      }
+      const power = channel ? 0.92 + 0.08 * Math.cos(channel * 0.3) : 0.85 + breath * 0.13;
+      const rune = (y: number, r: number, closed: boolean) => {
+        const path = [p(-r, y, 1), p(0, y + r, 1), p(r, y, 1)];
+        if (closed) path.push(p(0, y - r, 1), path[0]);
+        this.stroke(path, 2.8 * scale, power);
+        glow(p(0, y, 2), 19, pink, 0.19);
+      };
+      if (top) {
+        rune(46, 9, true);
+        rune(73, 7, true);
+        rune(79, 7, false);
+        edge([p(-10, 31, 1), p(0, 39, 1), p(10, 31, 1)], 2);
+        glow(p(0, 60, 2), 3, lilac, 1);
+      } else {
+        rune(34, 8, false);
+        rune(41, 8, false);
+        rune(54, 6, false);
       }
     }
-    const spark = ring(0, 0, 0, 0.14);
-    B.blob(B.glowBuf, ...spark, 0.46, pal.mid, channel ? 0.55 : 0.24);
-    B.blob(B.glowBuf, ...spark, channel ? 0.144 : 0.085, lit(pal.light, 3), 1);
-    if (rise < 1)
-      for (let i = 0; i < 4; ++i) {
-        const a = (tau * i) / 4,
-          u = Math.cos(a),
-          v = Math.sin(a);
-        this.stroke(
-          [this.floor(d.x + 0.6 * u, d.y + 0.6 * v), point(0.23 * u, 0.64, 0.16 * v), point(0, 1.19)],
-          0.029,
-          Math.sin(Math.PI * rise),
-        );
+
+    // Four mitred rails around the open socket. The jewel turns about
+    // its vertical axis, keeping its poles aligned with the two blades.
+    const spin = t * 2.4 + d.slot;
+    const radius = 21 + breath + (channel ? 1 : 0);
+    for (let i = 0; i < 4; i++) {
+      const corner = (j: number, r: number, z: number) => point(Math.cos((j * tau) / 4) * r, Math.sin((j * tau) / 4) * r, z);
+      const rail = (r: number, z: number, inner: number, depth: number, color: RGB, shade: RGB) =>
+        B.quad(solid, corner(i, r, z), corner(i + 1, r, z), corner(i + 1, inner, depth), corner(i, inner, depth), color, 1, shade, 1);
+      rail(35, 2, 29, 7, ink, i < 2 ? pink : amethyst);
+      rail(29, 7, 23, 2, i < 2 ? amethyst : pink, ink);
+      edge([corner(i, 29, 8), corner(i + 1, 29, 8)], 1.35);
+      const equator = (j: number) => {
+        const a = spin + (j * tau) / 4;
+        return point(radius * Math.cos(a), 0, radius * Math.sin(a));
+      };
+      // A narrow reflection travels across the front as each edge turns past.
+      const front = Math.sin(spin + (i * tau) / 4);
+      if (front > 0) {
+        const ridge = point(radius * Math.cos(spin + (i * tau) / 4), 0, radius * front + 1);
+        B.ribbon(B.glowBuf, [point(0, radius, 1), ridge, point(0, -radius, 1)], scale * 1.5, lit(pal.light, 2), front);
       }
+      const shine = Math.max(0, Math.sin(spin + ((i + 0.5) * tau) / 4 - 0.56)) ** 6;
+      for (const sign of [-1, 1]) {
+        const pole = point(0, sign * radius);
+        const a = equator(i),
+          b = equator(i + 1);
+        const facet: V3 = [(a[0] + b[0] + pole[0]) / 3, (a[1] + b[1] + pole[1]) / 3, (a[2] + b[2] + pole[2]) / 3];
+        const light = lit(pal.light, 0.27 + shine * 3);
+        B.tri(solid, a, b, facet, pal.deep, 1, pal.mid, 1, light, 1);
+        B.tri(solid, a, pole, facet, pal.mid, 1, pal.deep, 1, lit(pal.mid, 1.3 + shine * 4), 1);
+        B.tri(solid, b, pole, facet, pal.deep, 1, pal.mid, 1, light, 1);
+      }
+    }
+    const spark = point(0, 0, 26);
+    glow(spark, 49, pal.mid, channel ? 0.41 : 0.22);
+    glow(spark, channel ? 8 : 6, lit(pal.light, 3), 1);
+    glow(spark, 3.5, [5, 5, 5], 1);
+    if (rise < 1) glow(spark, 86, lilac, Math.sin(Math.PI * rise));
   }
 
   dust(d: Device, r: number, t: number, line: boolean): void {

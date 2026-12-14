@@ -522,6 +522,8 @@ export class LifeFx {
     this.seedBatch = new ParticleBatch({ motion: SEED_MOTION, look: SEED_LOOK, cap: MAX_SEEDS * SEED_PER, uniforms: this.MU, order: 5, soft: 0.1 });
     this.seedBatch.u.uSeed.value = 467; this.seedBatch.mesh.name = 'life.seeds';
     this.group.add(this.seedBatch.mesh);
+    // one ring and one spring made up front (hidden), for the warm-up. why: code/2026-12-14-effects-ready-before-first-cast
+    this.ringSlots.at(0).hide(); this.springSlots.at(0).hide();
     for (let i = 0; i < MAX_BEAMS; i++) {
       const u = { uW: { value: 0.3 }, uOn: { value: 0 }, uFan: { value: 0 } };
       const strip = new BeamStrip({ look: BEAM_GLOW, uniforms: { ...u, ...KB.u }, order: 4, soft: 0.2 });

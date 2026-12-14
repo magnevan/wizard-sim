@@ -583,7 +583,7 @@ export class IceSpikesFx {
   private ringRecs = new Map<string, Rec>();
   /** Caltrops fields, by their zone. */
   private fields = new Map<string, Rec>();
-  private readonly slots = new SlotPool(this.group, (i) => new Slot(613 + i * 29, this.heightAt));
+  private readonly slots = new SlotPool(this.group, (i) => new Slot(613 + i * 29, (x, y) => this.heightAt(x, y)));
   private stakes: THREE.InstancedMesh[] = [];
   private shards: THREE.InstancedMesh[] = [];
   private bent: THREE.InstancedMesh[] = [];
@@ -596,6 +596,7 @@ export class IceSpikesFx {
   heightAt: HeightAt = () => 0;
 
   constructor() {
+    this.slots.at(0).hide();   // one up front, for the warm-up. why: code/2026-12-14-effects-ready-before-first-cast
     const mat = iceMaterial();
     const bend = new THREE.ShaderMaterial({ uniforms: { ...FX_U, ...KS.u }, vertexShader: REFRACT_VERT, fragmentShader: REFRACT_FRAG, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     for (let v = 0; v < VARIANTS; v++) {

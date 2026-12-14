@@ -288,7 +288,7 @@ export class View3D implements GameView {
       // the followed spots' middle (as follow takes it), moved and pulled out at a lookout (lookout.ts, on trial)
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const p of spots) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
-      const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt);
+      const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
       this.camera.pull = look.pull;
       this.camera.follow(look.pull > 1 ? [look] : spots, dt);
     }

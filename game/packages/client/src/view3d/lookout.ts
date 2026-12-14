@@ -15,6 +15,8 @@ import { optNum } from '../dev-options';
 export const LOOKOUT_R = 8;
 /** 1/s: how quickly the pull-out eases in and out (about 1.5 s to settle). */
 const EASE = 2.2;
+/** The lead moves the aim at most this share of the ground shown top to bottom, so the party stays on screen. */
+export const LEAD_MAX = 0.25;
 
 export interface LookoutView {
   /** The view distance's multiple, 1 at rest. */
@@ -32,8 +34,11 @@ export class Lookout {
   private def: RoomDef | null = null;
   private spots: { x: number; y: number; lx: number; ly: number }[] = [];
 
-  /** Where to aim and how far to pull, for the party's middle (sim u); dt in real seconds. */
-  frame(def: RoomDef, cx: number, cy: number, dt: number): LookoutView {
+  /**
+   * Where to aim and how far to pull, for the party's middle (sim u); dt in real seconds; viewH the camera's ground
+   * shown top to bottom at rest (u), which caps the lead (LEAD_MAX).
+   */
+  frame(def: RoomDef, cx: number, cy: number, dt: number, viewH = Infinity): LookoutView {
     const factor = optNum('lookout', 0), lead = Math.max(0, Math.min(1, optNum('lookoutLead', 0.5)));
     const fresh = def !== this.def;
     if (fresh) { this.def = def; this.spots = lookouts(def); this.w = 0; this.at = null; }
@@ -45,8 +50,11 @@ export class Lookout {
     this.w += ((near ? 1 : 0) - this.w) * k;
     if (this.w < 1e-3 && !near) { this.w = 0; this.at = null; }
     if (!this.at) return { pull: 1, x: cx, y: cy };
-    const m = this.w * lead;
-    return { pull: 1 + (this.at.pull - 1) * this.w, x: cx + (this.at.lx - cx) * m, y: cy + (this.at.ly - cy) * m };
+    const pull = 1 + (this.at.pull - 1) * this.w;
+    let dx = (this.at.lx - cx) * this.w * lead, dy = (this.at.ly - cy) * this.w * lead;
+    const d = Math.hypot(dx, dy), max = LEAD_MAX * viewH * pull;
+    if (d > max) { dx *= max / d; dy *= max / d; }
+    return { pull, x: cx + dx, y: cy + dy };
   }
 }
 

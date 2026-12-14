@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROOMS, markerOf, type RoomDef } from '@wizard-sim/sim';
 import { setOpt } from '../src/dev-options';
-import { Lookout } from '../src/view3d/lookout';
+import { LEAD_MAX, Lookout } from '../src/view3d/lookout';
 
 /** A second of frames at 60 Hz, standing at (x, y). */
 function stand(l: Lookout, def: RoomDef, x: number, y: number, s = 1) {
@@ -45,6 +45,16 @@ describe('the lookout pull-out (view3d/lookout.ts)', () => {
   it("starts settled on a room's first frame, as the camera jumps there", () => {
     setOpt('lookout', '3', false);
     expect(new Lookout().frame(court, bay.x, bay.y, 0).pull).toBe(3);
+  });
+
+  it('leads no further than keeps the party on screen (LEAD_MAX of the ground shown)', () => {
+    setOpt('lookout', '3', false);
+    const inf = markerOf(ROOMS.district, 'lookout-infirmary')!, far = markerOf(ROOMS.district, 'lookout-infirmary-at')!;
+    expect(Math.hypot(far.x - inf.x, far.y - inf.y) / 2).toBeGreaterThan(LEAD_MAX * 30 * 3);   // halfway would overshoot
+    const l = new Lookout();
+    let v = l.frame(ROOMS.district, inf.x, inf.y, 1 / 60, 30);
+    for (let i = 0; i < 240; i++) v = l.frame(ROOMS.district, inf.x, inf.y, 1 / 60, 30);
+    expect(Math.hypot(v.x - inf.x, v.y - inf.y)).toBeCloseTo(LEAD_MAX * 30 * v.pull, 1);
   });
 
   it('lead 0 pulls out without moving the aim', () => {

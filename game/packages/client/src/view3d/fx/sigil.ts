@@ -1,10 +1,12 @@
-import { socketHeight, turretZap } from './turret';
+import { socketHeight, turretDry, turretZap } from './turret';
 import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
 import type { Pal } from './standins';
 
+const FADE_TICKS = 18;
+const POWER = { ready: 0, dryChannel: 1, dryIdle: 2 } as const;
 const tau = 2 * Math.PI;
 const violet: RGB = [0.66, 0, 1],
   lilac: RGB = [2.3, 1.1, 3.5],
@@ -31,6 +33,7 @@ export function glyphProgress(w: World, k: number, runes = glyphRunes(w, k)): nu
 interface Device {
   runes: number;
   snared?: number;
+  powerHistory?: Uint8Array;
   shots?: number[];
   slot: number;
   born: number;
@@ -106,6 +109,14 @@ export class Sigil {
         radius: glyphRadiusOf(w, v.owner[k]),
       });
     }
+    for (const d of this.records) {
+      if (d.type !== DEVICE.turret || d.end !== Infinity) continue;
+      // Replayed ticks overwrite predictions. Keep the same rollback margin as shot cues.
+      const history = (d.powerHistory ??= new Uint8Array(180 + FADE_TICKS));
+      history[tick % history.length] = turretDry(w, d.slot)
+        ? (v.chan[d.slot] ? POWER.dryChannel : POWER.dryIdle)
+        : POWER.ready;
+    }
     for (const e of w.events) {
       if (e.kind !== 'zap') continue;
       const shot = turretZap(w, e);
@@ -155,9 +166,21 @@ export class Sigil {
       }
       if (fade) {
         if (line) chalk.chord(d, draw, pulse);
-        else if (turret) chalk.plinth(d, radius, draw);
-        else chalk.diagram(d, radius, draw, pulse);
-        if (turret) chalk.obelisk(d, ease((age - 0.19) / 0.21) * (1 - ease(spent / 0.3)), time, live ? w.devices.chan[d.slot] : 0);
+        else if (turret) {
+          // Average the last 0.3 s of affordability, independent of render cadence.
+          const history = d.powerHistory!;
+          const end = Math.min(w.clock[0], d.end - 1);
+          let count = 0, idle = 0;
+          for (let j = end; j > Math.max(d.born, end - FADE_TICKS); --j) {
+            const sample = history[j % history.length];
+            if (sample !== POWER.ready) count++;
+            if (sample === POWER.dryIdle) idle++;
+          }
+          const dry = ease(count / FADE_TICKS);
+          chalk.plinth(d, radius, draw, dry);
+          const rise = ease((age - 0.19) / 0.21) * (1 - ease(spent / 0.3));
+          chalk.obelisk(d, rise, time, live ? w.devices.chan[d.slot] : 0, dry, ease(idle / FADE_TICKS));
+        } else chalk.diagram(d, radius, draw, pulse);
       }
       if (spent || since < 0.86) chalk.dust(d, radius, spent || since, line);
     }
@@ -342,7 +365,9 @@ class Chalk {
     this.node(at(0, 0), 0.067);
   }
 
-  plinth(d: Device, r: number, draw: number): void {
+  plinth(d: Device, r: number, draw: number, dry: number): void {
+    const fade = this.fade;
+    this.fade *= 1 - 0.92 * dry;
     const { x, y } = d,
       B = this.B;
     const at = (u: number, v: number) => this.floor(x + u, y + 0.7 * v);
@@ -375,6 +400,7 @@ class Chalk {
     }
     B.ring(B.glowBuf, x, y, 0, 0.41, lit(lilac), draw * this.fade, violet, 0);
     B.ring(B.glowBuf, x, y, 0, 0.21, lit(lilac, 3), draw * this.fade, lilac, 0);
+    this.fade = fade;
   }
 
   chord(d: Device, draw: number, pulse: number): void {
@@ -413,13 +439,16 @@ class Chalk {
     if (this.spring) for (const f of [0, 0.5, 1]) this.flash(at(f)[0], at(f)[2], 0.48);
   }
 
-  obelisk(d: Device, rise: number, t: number, channel: number): void {
+  obelisk(d: Device, rise: number, t: number, channel: number, dry: number, settled: number): void {
     if (!rise) return;
     const B = this.B,
       solid = B.solidBuf,
       pal = d.palette;
     const hover = socketHeight(d.x, d.y, t);
-    const height = B.ground(d.x, d.y) + hover * rise;
+    // Keep a paid channel anchored to its socket until the stream ends.
+    const rest = channel ? 0 : settled;
+    const height = B.ground(d.x, d.y) + (hover + (1.39 - hover) * rest) * rise;
+    const charge = 1 - dry;
     const since = Math.max(0, t - (d.shots?.at(-1) ?? -Infinity) / 60);
     // The blades spring apart at discharge, overshoot on return and brace during a stream.
     const flash = 1 - ease(since / 0.19);
@@ -433,7 +462,7 @@ class Chalk {
     const scale = 0.011 * Math.sqrt(rise);
     // Follow the projected vertical down to the foot on perspective cameras.
     const lean = Math.max(-0.055, Math.min(0.055, (normal.dot(B.right) * normal.y) / B.up.y));
-    const tilt = lean + 0.035 * Math.sin(3.25 * t + d.slot) + 0.13 * kick;
+    const tilt = lean + 0.035 * charge * Math.sin(3.25 * t + d.slot) + 0.13 * kick;
     const point = (u: number, y: number, z = 0): V3 => {
       const x = u - tilt * y;
       return [
@@ -443,17 +472,21 @@ class Chalk {
       ];
     };
     const edge = (path: V3[], width = 1, power = 0.8) =>
-      B.ribbon(B.glowBuf, path, width * scale, lit(lilac), power, lit(lilac), power);
-    const glow = (p: V3, r: number, color: RGB, a: number) => B.blob(B.glowBuf, ...p, scale * r, lit(color), a);
-    const amethyst: RGB = [0.24, 0.014, 0.35],
-      pink: RGB = [1.15, 0.28, 1.65];
-    const breath = (hover - 1.76) * 5;
+      B.ribbon(B.glowBuf, path, width * scale, lit(lilac), power * charge, lit(lilac), power * charge);
+    const glow = (p: V3, r: number, color: RGB, a: number) => B.blob(B.glowBuf, ...p, scale * r, lit(color), a * charge);
+    const cool = (c: RGB, stone: RGB): RGB => dry ? [
+      c[0] * charge + stone[0] * dry, c[1] * charge + stone[1] * dry, c[2] * charge + stone[2] * dry,
+    ] : c;
+    const amethyst = cool([0.24, 0.014, 0.35], [0.055, 0.044, 0.09]),
+      pink = cool([1.15, 0.28, 1.65], [0.47, 0.43, 0.57]),
+      crystal = cool(violet, [0.18, 0.145, 0.25]);
+    const breath = (hover - 1.76) * 5 * charge;
     for (const sign of [1, -1]) {
       const top = sign > 0;
       const h = top ? 128 : 89;
       const shoulder = h - 42;
-      const p = (x: number, y: number, z = 0) => point(x, sign * (y + 9 * spread), z);
-      glow(p(0, shoulder, -12), 55, violet, 0.35);
+      const p = (x: number, y: number, z = 0) => point(x, sign * (y + 9 * spread - 6 * dry), z);
+      glow(p(0, shoulder, -12), 55, crystal, 0.35);
       for (const side of [-1, 1]) {
         const cut = (x: number, y: number, z = 0) => p(side * x, y, z);
         const left = side < 0;
@@ -468,29 +501,29 @@ class Chalk {
           tip = cut(0, h, -6);
         B.quad(solid, a, b, c, e, amethyst, 1, ink, 1);
         const ridge = cut(24, shoulder * 0.64, -2);
-        B.tri(solid, b, f, ridge, ink, 1, violet, 1, amethyst, 1);
+        B.tri(solid, b, f, ridge, ink, 1, crystal, 1, amethyst, 1);
         B.tri(solid, f, g, ridge, amethyst, 1, left ? pink : ink, 1, ink, 1);
-        B.tri(solid, g, c, ridge, left ? violet : ink, 1, pink, 1, amethyst, 1);
-        B.tri(solid, c, b, ridge, amethyst, 1, left ? pink : ink, 1, violet, 1);
+        B.tri(solid, g, c, ridge, left ? crystal : ink, 1, pink, 1, amethyst, 1);
+        B.tri(solid, c, b, ridge, amethyst, 1, left ? pink : ink, 1, crystal, 1);
         edge([b, ridge, g], 0.65, 0.54);
-        B.quad(solid, c, g, tip, e, left ? violet : ink, 1, left ? pink : violet, 1);
+        B.quad(solid, c, g, tip, e, left ? crystal : ink, 1, left ? pink : crystal, 1);
         B.tri(solid, b, f, cut(27, 4, -5), pink, 1, amethyst, 1, ink, 1);
         edge([b, c, e], 0.85, left ? 0.93 : 0.56);
         edge([f, g, tip], 0.85, 0.55);
         edge([b, a], 1.7);
         // Split side clamps leave a sliver of daylight beside the blade.
         const clamp = (x: number, y: number, z = 0) =>
-          point(side * (x + 3 + 3 * breath + 14 * spread), sign * y, z);
+          point(side * (x + 3 + 3 * breath + 14 * spread - 6 * dry), sign * y, z);
         const u = clamp(34, 20),
           v = clamp(36, 39),
           w = clamp(47, 28),
           k = clamp(41, 24, 4);
-        B.tri(solid, u, v, k, ink, 1, violet, 1, amethyst, 1);
-        B.tri(solid, v, w, k, pink, 1, violet, 1, ink, 1);
-        B.quad(solid, k, w, clamp(51, 0), clamp(41, 0, 4), violet, 1, ink, 1);
+        B.tri(solid, u, v, k, ink, 1, crystal, 1, amethyst, 1);
+        B.tri(solid, v, w, k, pink, 1, crystal, 1, ink, 1);
+        B.quad(solid, k, w, clamp(51, 0), clamp(41, 0, 4), crystal, 1, ink, 1);
         B.quad(solid, u, k, clamp(41, 0, 4), clamp(37, 0), ink, 1, amethyst, 1);
         edge([v, k, clamp(41, 0, 5)], 0.9);
-        B.tri(solid, clamp(35, 0, 6), clamp(48, 10, 6), clamp(59, 0, 6), ink, 1, top ? pink : violet, 1, violet, 1);
+        B.tri(solid, clamp(35, 0, 6), clamp(48, 10, 6), clamp(59, 0, 6), ink, 1, top ? pink : crystal, 1, crystal, 1);
         edge([clamp(40, 0, 7), clamp(48, 5, 7), clamp(56, 0, 7)], 1.2);
         edge([clamp(35, 0, 7), clamp(48, 10, 7), clamp(59, 0, 7)]);
       }
@@ -498,7 +531,7 @@ class Chalk {
       const rune = (y: number, r: number, closed: boolean) => {
         const path = [p(-r, y, 1), p(0, y + r, 1), p(r, y, 1)];
         if (closed) path.push(p(0, y - r, 1), path[0]);
-        this.stroke(path, 2.8 * scale, power);
+        this.stroke(path, 2.8 * scale, power * charge);
         glow(p(0, y, 2), 19, pink, 0.19);
       };
       if (top) {
@@ -517,7 +550,10 @@ class Chalk {
     // Four mitred rails around the open socket. The jewel turns about
     // its vertical axis, keeping its poles aligned with the two blades.
     const spin = t * 2.4 + d.slot;
-    const radius = 21 + breath + (channel ? 1 : 0);
+    const radius = 21 + breath + (channel ? 1 : 0) - 6 * dry;
+    if (dry) B.quad(solid, point(0, 24, -2), point(24, 0, -2), point(0, -24, -2), point(-24, 0, -2), ink, dry);
+    const ember = 0.14 + 0.12 * Math.sin(4 * t + d.slot);
+    const mid = cool(pal.mid, [0.035, 0.02, 0.06]), deep = cool(pal.deep, [0.01, 0.005, 0.02]);
     for (let i = 0; i < 4; i++) {
       const corner = (j: number, r: number, z: number) => point(Math.cos((j * tau) / 4) * r, Math.sin((j * tau) / 4) * r, z);
       const rail = (r: number, z: number, inner: number, depth: number, color: RGB, shade: RGB) =>
@@ -533,7 +569,7 @@ class Chalk {
       const front = Math.sin(spin + (i * tau) / 4);
       if (front > 0) {
         const ridge = point(radius * Math.cos(spin + (i * tau) / 4), 0, radius * front + 1);
-        B.ribbon(B.glowBuf, [point(0, radius, 1), ridge, point(0, -radius, 1)], scale * 1.5, lit(pal.light, 2), front);
+        B.ribbon(B.glowBuf, [point(0, radius, 1), ridge, point(0, -radius, 1)], scale * 1.5, lit(pal.light, 2), front * charge);
       }
       const shine = Math.max(0, Math.sin(spin + ((i + 0.5) * tau) / 4 - 0.56)) ** 6;
       for (const sign of [-1, 1]) {
@@ -541,13 +577,14 @@ class Chalk {
         const a = equator(i),
           b = equator(i + 1);
         const facet: V3 = [(a[0] + b[0] + pole[0]) / 3, (a[1] + b[1] + pole[1]) / 3, (a[2] + b[2] + pole[2]) / 3];
-        const light = lit(pal.light, 0.27 + shine * 3);
-        B.tri(solid, a, b, facet, pal.deep, 1, pal.mid, 1, light, 1);
-        B.tri(solid, a, pole, facet, pal.mid, 1, pal.deep, 1, lit(pal.mid, 1.3 + shine * 4), 1);
-        B.tri(solid, b, pole, facet, pal.deep, 1, pal.mid, 1, light, 1);
+        const light = lit(pal.light, (0.27 + shine * 3) * charge + ember * dry);
+        B.tri(solid, a, b, facet, deep, 1, mid, 1, light, 1);
+        B.tri(solid, a, pole, facet, mid, 1, deep, 1, lit(pal.mid, (1.3 + shine * 4) * charge + ember * dry), 1);
+        B.tri(solid, b, pole, facet, deep, 1, mid, 1, light, 1);
       }
     }
     const spark = point(0, 0, 26);
+    if (dry) B.blob(B.glowBuf, ...spark, scale * 9, lit(pal.mid, 2), dry * ember * 2);
     glow(spark, 49 + flash * 44, pal.mid, 0.22 + hold * 0.2 + flash * 0.72);
     glow(spark, 6 + hold * 3 + 15 * flash, lit(pal.light, 3), 1);
     glow(spark, 3.5, [5, 5, 5], 1);

@@ -321,7 +321,9 @@ export class EarthFx {
     for (const g of this.shapes) g.dispose();
     (this.rocks[0].material as THREE.Material).dispose();
     this.grit.geometry.dispose(); (this.grit.material as THREE.Material).dispose();
-    for (const w of this.wakes) w.dispose(); this.impacts.dispose(); this.streaks.dispose();
+    for (const w of this.wakes) w.dispose();
+    this.wakes[0]?.mesh.geometry.dispose();   // the wakes' one shared tube
+    this.impacts.dispose(); this.streaks.dispose(); this.ground.dispose();
     for (const l of this.carried.values()) l.dispose();
   }
 }

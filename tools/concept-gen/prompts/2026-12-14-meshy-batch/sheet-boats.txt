@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as sheet-boats.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of the harbor below our wizard academy: stylised 3D game art, weathered stone, tarred timber, warm light. Match its style.
+
+Draw a sheet of three separate game assets for an image-to-3D tool, in exactly that style, on a plain light grey background, all standing on one shared ground line in a single row, with wide even gaps between them (about half an object's width of plain background), so no two touch or overlap. All are seen from slightly above in the same three-quarter view, each upright on its own with nothing under it, at one consistent scale. Each object is solid and complete all round.
+Every boat sits perfectly level and upright, keel down, as if on an invisible flat floor, seen from the same three-quarter view: from left to right, a small wooden rowing boat with two oars laid inside it; a larger fishing boat with a short bare mast and no sail, a little cabin at the stern; a flat-bottomed cargo barge with a low rail.
+Nothing else in the image: no ground, no shadows joining them, no plants, no people, no water, no smoke, no fire, no glow, no text.

@@ -1,4 +1,4 @@
-import { SOCKET } from './turret';
+import { socketHeight, turretZap } from './turret';
 import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
@@ -31,6 +31,7 @@ export function glyphProgress(w: World, k: number, runes = glyphRunes(w, k)): nu
 interface Device {
   runes: number;
   snared?: number;
+  shots?: number[];
   slot: number;
   born: number;
   type: number;
@@ -51,12 +52,14 @@ export class Sigil {
 
   rewind(tick: number): void {
     this.records = this.records.filter((d) => d.born < tick);
-    for (const d of this.records)
+    for (const d of this.records) {
+      if (d.shots) d.shots = d.shots.filter(s => s <= tick);
       if (d.end > tick) {
         d.end = Infinity;
         d.triggered = false;
         d.snared = undefined;
       }
+    }
   }
 
   afterStep(w: World, palette: (id: number) => Pal, steam: Pal): void {
@@ -103,7 +106,19 @@ export class Sigil {
         radius: glyphRadiusOf(w, v.owner[k]),
       });
     }
-    if (!(tick % 60)) this.records = this.records.filter((d) => d.end > tick - 180);
+    for (const e of w.events) {
+      if (e.kind !== 'zap') continue;
+      const shot = turretZap(w, e);
+      if (!shot) continue;
+      for (const d of this.records) {
+        if (d.type !== DEVICE.turret || d.end !== Infinity || v.owner[d.slot] !== e.who || d.x !== e.x) continue;
+        if (d.y === (shot === 'cue' ? e.y2 : e.y)) (d.shots ??= []).push(tick);
+      }
+    }
+    if (!(tick % 60)) {
+      for (const d of this.records) if (d.shots) d.shots = d.shots.filter(s => s > tick - 180);
+      this.records = this.records.filter((d) => d.end > tick - 180);
+    }
   }
 
   draw(w: World, B: Batch, time: number, at: (i: number) => [number, number]): void {
@@ -403,15 +418,24 @@ class Chalk {
     const B = this.B,
       solid = B.solidBuf,
       pal = d.palette;
-    const height = B.ground(d.x, d.y) + SOCKET * rise;
+    const hover = socketHeight(d.x, d.y, t);
+    const height = B.ground(d.x, d.y) + hover * rise;
+    const since = Math.max(0, t - (d.shots?.at(-1) ?? -Infinity) / 60);
+    // The blades spring apart at discharge, overshoot on return and brace during a stream.
+    const flash = 1 - ease(since / 0.19);
+    const kick = ease(since / 0.065) * (1 - ease((since - 0.065) / 0.22))
+      - 0.18 * ease((since - 0.21) / 0.1) * (1 - ease((since - 0.31) / 0.17));
+    const hold = channel ? ease(channel / 12) * ease(since / 0.16) : 0;
+    const spread = kick + hold * (0.45 + 0.09 * Math.sin(13 * t));
     // Build the relief in camera axes so the aperture stays square even at
     // the edge of the view. Its centre is the channel's world-space origin.
     const normal = B.eye.clone().sub({ x: d.x, y: height, z: d.y }).normalize();
     const scale = 0.011 * Math.sqrt(rise);
     // Follow the projected vertical down to the foot on perspective cameras.
     const lean = Math.max(-0.055, Math.min(0.055, (normal.dot(B.right) * normal.y) / B.up.y));
+    const tilt = lean + 0.035 * Math.sin(3.25 * t + d.slot) + 0.13 * kick;
     const point = (u: number, y: number, z = 0): V3 => {
-      const x = u - lean * y;
+      const x = u - tilt * y;
       return [
         d.x + scale * (B.right.x * x + B.up.x * y + normal.x * z),
         height + scale * (B.right.y * x + B.up.y * y + normal.y * z),
@@ -423,12 +447,12 @@ class Chalk {
     const glow = (p: V3, r: number, color: RGB, a: number) => B.blob(B.glowBuf, ...p, scale * r, lit(color), a);
     const amethyst: RGB = [0.24, 0.014, 0.35],
       pink: RGB = [1.15, 0.28, 1.65];
-    const breath = Math.sin(t * 3 + d.slot);
+    const breath = (hover - 1.76) * 5;
     for (const sign of [1, -1]) {
       const top = sign > 0;
-      const h = (top ? 128 : 89) + sign * breath * 2;
+      const h = top ? 128 : 89;
       const shoulder = h - 42;
-      const p = (x: number, y: number, z = 0) => point(x, sign * y, z);
+      const p = (x: number, y: number, z = 0) => point(x, sign * (y + 9 * spread), z);
       glow(p(0, shoulder, -12), 55, violet, 0.35);
       for (const side of [-1, 1]) {
         const cut = (x: number, y: number, z = 0) => p(side * x, y, z);
@@ -455,20 +479,22 @@ class Chalk {
         edge([f, g, tip], 0.85, 0.55);
         edge([b, a], 1.7);
         // Split side clamps leave a sliver of daylight beside the blade.
-        const u = cut(34, 20),
-          v = cut(36, 39),
-          w = cut(47, 28),
-          k = cut(41, 24, 4);
+        const clamp = (x: number, y: number, z = 0) =>
+          point(side * (x + 3 + 3 * breath + 14 * spread), sign * y, z);
+        const u = clamp(34, 20),
+          v = clamp(36, 39),
+          w = clamp(47, 28),
+          k = clamp(41, 24, 4);
         B.tri(solid, u, v, k, ink, 1, violet, 1, amethyst, 1);
         B.tri(solid, v, w, k, pink, 1, violet, 1, ink, 1);
-        B.quad(solid, k, w, cut(51, 0), cut(41, 0, 4), violet, 1, ink, 1);
-        B.quad(solid, u, k, cut(41, 0, 4), cut(37, 0), ink, 1, amethyst, 1);
-        edge([v, k, cut(41, 0, 5)], 0.9);
-        B.tri(solid, cut(35, 0, 6), cut(48, 10, 6), cut(59, 0, 6), ink, 1, top ? pink : violet, 1, violet, 1);
-        edge([cut(40, 0, 7), cut(48, 5, 7), cut(56, 0, 7)], 1.2);
-        edge([cut(35, 0, 7), cut(48, 10, 7), cut(59, 0, 7)]);
+        B.quad(solid, k, w, clamp(51, 0), clamp(41, 0, 4), violet, 1, ink, 1);
+        B.quad(solid, u, k, clamp(41, 0, 4), clamp(37, 0), ink, 1, amethyst, 1);
+        edge([v, k, clamp(41, 0, 5)], 0.9);
+        B.tri(solid, clamp(35, 0, 6), clamp(48, 10, 6), clamp(59, 0, 6), ink, 1, top ? pink : violet, 1, violet, 1);
+        edge([clamp(40, 0, 7), clamp(48, 5, 7), clamp(56, 0, 7)], 1.2);
+        edge([clamp(35, 0, 7), clamp(48, 10, 7), clamp(59, 0, 7)]);
       }
-      const power = channel ? 0.92 + 0.08 * Math.cos(channel * 0.3) : 0.85 + breath * 0.13;
+      const power = 0.85 + breath * 0.13 + flash * 0.9 + hold * 0.24;
       const rune = (y: number, r: number, closed: boolean) => {
         const path = [p(-r, y, 1), p(0, y + r, 1), p(r, y, 1)];
         if (closed) path.push(p(0, y - r, 1), path[0]);
@@ -522,8 +548,8 @@ class Chalk {
       }
     }
     const spark = point(0, 0, 26);
-    glow(spark, 49, pal.mid, channel ? 0.41 : 0.22);
-    glow(spark, channel ? 8 : 6, lit(pal.light, 3), 1);
+    glow(spark, 49 + flash * 44, pal.mid, 0.22 + hold * 0.2 + flash * 0.72);
+    glow(spark, 6 + hold * 3 + 15 * flash, lit(pal.light, 3), 1);
     glow(spark, 3.5, [5, 5, 5], 1);
     if (rise < 1) glow(spark, 86, lilac, Math.sin(Math.PI * rise));
   }

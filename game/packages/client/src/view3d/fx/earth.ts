@@ -34,6 +34,7 @@ import { EarthImpacts } from './earth-impact';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import type { SpellLights } from './lights';
+import { socketHeight, turretZap } from './turret';
 import { type ChargeRec, type MissileLook, type MissileRec } from './missile-look';
 import { ICE_VOLLEY, inFlight, plainRock, rockKey, specKey } from './from-sim';
 
@@ -45,7 +46,7 @@ const MAX_ROCKS = 8;
 const SHAPES_N = 6;
 
 /** What was seen of one rock: where and when it left, its velocity, its size, when and where it ended, and its look. */
-type RockRec = MissileRec;
+type RockRec = MissileRec & { socket?: [number, number, number] };
 
 /** How long (s) the wake hangs where the rock passed, at n runes. */
 const WAKE_LIFE = (n: number): number => 0.6 + 0.09 * n;
@@ -166,6 +167,17 @@ export class EarthFx {
       const share = new Float32Array(N_EL);
       for (let e = 0; e < N_EL; e++) share[e] = m.els[j * N_EL + e] / n;
       const rec: RockRec = { slot: j, owner: m.owner[j], t0: t, x0: m.x[j], z0: m.y[j], vx: m.vx[j], vz: m.vy[j], n, r: rr, seed: (tick * 7 + j * 31) % 100003, end: Infinity, endX: 0, endZ: 0, y: this.flightY(m.x[j], m.y[j], rr) - this.heightAt(m.x[j], m.y[j]), key, share, splash: splashes(w, j) ? splashRadius(w, j) : 0, rings: splashes(w, j) ? splashRings(w, j) : [0, 0, 0], through: [] };
+      // spawnMissile starts ahead of the caster. Match the cue by projecting
+      // that offset back along the new rock's velocity, even for simultaneous shots.
+      if (!key) {
+        const back = (w.bodies.r[rec.owner] + 0.25) / (Math.hypot(rec.vx, rec.vz) || 1);
+        for (const e of w.events) {
+          if (e.kind !== 'zap' || e.who !== rec.owner || e.y2 === undefined || turretZap(w, e) !== 'cue') continue;
+          if (Math.hypot(rec.x0 - rec.vx * back - e.x, rec.z0 - rec.vz * back - e.y2) > 0.02) continue;
+          rec.socket = [e.x, this.heightAt(e.x, e.y2) + socketHeight(e.x, e.y2, t), e.y2];
+          break;
+        }
+      }
       this.recs.push(rec); this.bySlot.set(j, rec);
     }
   }
@@ -248,14 +260,21 @@ export class EarthFx {
     this.streaks.update(td, flying, this.impacts.recent(td, 0.12).map((i) => ({ x: i.x, y: i.y, z: i.z, t: i.t, r: i.r, ux: i.ux, uz: i.uz })));
   }
 
+  private rockPosition(r: RockRec, tt: number): [number, number, number] {
+    const x = r.x0 + r.vx * tt, z = r.z0 + r.vz * tt, y = this.flightY(x, z, r.r);
+    if (!r.socket || tt >= 0.12) return [x, y, z];
+    const f = (1 - tt / 0.12) ** 2;
+    return [x + (r.socket[0] - r.x0) * f, y + (r.socket[1] - y) * f, z + (r.socket[2] - r.z0) * f];
+  }
+
   /** Rock r's wake at time td: from where the rock is (or ended) back along its line. */
   private wakeAt(wk: DustMesh, r: RockRec, td: number): void {
     const life = WAKE_LIFE(r.n), sp = Math.hypot(r.vx, r.vz) || 1, tt = Math.max(0, Math.min(td, r.end) - r.t0);
     const since = r.end === Infinity ? 0 : Math.max(0, td - r.end);
     wk.mesh.visible = tt > 0.02 && since < life;
     if (!wk.mesh.visible) return;
-    const x = r.x0 + r.vx * tt, z = r.z0 + r.vz * tt, u = wk.u;
-    (u.uHead.value as THREE.Vector3).set(x, this.flightY(x, z, r.r), z); (u.uDir.value as THREE.Vector2).set(r.vx / sp, r.vz / sp);
+    const [x, y, z] = this.rockPosition(r, tt), u = wk.u;
+    (u.uHead.value as THREE.Vector3).set(x, y, z); (u.uDir.value as THREE.Vector2).set(r.vx / sp, r.vz / sp);
     // a short trail of dust behind the rock, not a tube back to the staff
     u.uLen.value = Math.min(sp * tt, 1.6 + 0.5 * r.n); u.uR.value = r.r * (0.9 + 0.08 * r.n); u.uSpeed.value = sp; u.uSince.value = since; u.uLife.value = life;
     u.uSeed.value = r.seed % 997; u.uSalt.value = (r.seed % 53) * 2.3; u.uClock.value = td - r.t0;
@@ -266,13 +285,13 @@ export class EarthFx {
     if (ri >= this.rocks.length) return ri;
     const mesh = this.rocks[ri];
     mesh.geometry = this.shapes[r.seed % SHAPES_N];
-    const x = r.x0 + r.vx * tt, z = r.z0 + r.vz * tt, sp = Math.hypot(r.vx, r.vz) || 1, d = sp * tt;
+    const sp = Math.hypot(r.vx, r.vz) || 1, d = sp * tt;
     // tumbling forward over its own axis (rolling through the air, a turn about every three of its widths), with a slow wobble
     this.ax.set(r.vz / sp, 0, -r.vx / sp);
     this.q.setFromAxisAngle(this.ax, -d / (r.r * 3.2) - 0.6 * (r.seed % 10));
     this.q2.setFromAxisAngle(this.ax.set(Math.sin(r.seed), 0.6, Math.cos(r.seed)).normalize(), tt * 2.1 + r.seed);
     mesh.quaternion.copy(this.q).multiply(this.q2);
-    mesh.position.set(x, this.flightY(x, z, r.r), z);
+    mesh.position.set(...this.rockPosition(r, tt));
     mesh.scale.setScalar(r.r);
     mesh.visible = true;
     return ri + 1;

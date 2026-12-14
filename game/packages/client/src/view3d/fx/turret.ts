@@ -1,7 +1,11 @@
 import { DEVICE, MAX_DEVICES, MAX_SEATS, RHYTHM, T, compile, queueFromCounts, type SimEvent, type World } from '@wizard-sim/sim';
 
 /** Height of the floating diamond above the floor, shared by every nozzle. */
-export const SOCKET = 1.70;
+export function socketHeight(x: number, y: number, t: number): number {
+  // Position offsets the rhythm of neighbouring devices and is also available on zap events.
+  const phase = 3.25 * t + x * 1.7 + y * 2.3;
+  return 1.76 + 0.17 * Math.sin(phase) + 0.035 * Math.sin(2 * phase - 0.7);
+}
 export const FIRST_TURRET = 2 * MAX_SEATS;
 
 /** As structures.ts deviceSpell: the device owns the payload, even if its

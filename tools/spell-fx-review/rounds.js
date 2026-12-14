@@ -2340,6 +2340,23 @@ window.ROUNDS = [
     general: 'Anything else about the weapons',
   },
   {
+    id: 'arms-cores',
+    group: 'Sigil',
+    topic: 'Weapons',
+    tab: 'Model cores',
+    el: 'neutral',
+    date: '2026-12-14',
+    title: 'The weapons’ and guards’ model cores, before Meshy',
+    lead: "Your question: whether the weapons and guards would carry baked-in lighting or fire into their models. Sheet A had the effects painted in, so Codex drew new sheets of only the solid cores, in the style of the guard cores you approved in November: matte, flatly lit, no glow, fire, sparks or spray, because Meshy bakes what it sees into the texture and the game draws those live. Each object is shown twice, face or side on and at three quarters. The Bulwark, Spike, Rime and Leaf are Meshy models already and aren’t here. Approved sheets go to Meshy, about 15 credits an object (12 objects, about 180).",
+    items: [
+      { id: "weapons-a", title: "Weapons: sword, maul, wand, bow", text: "The flame sword’s blade is cooled lava rock with the veins painted in (the flames come from the game); the maul as on your sheet; the wand’s orb solid and matte; the bow with no string (the game draws it).", img: ["arms-weapons-cores-a.jpg"], ask: "Send this sheet to Meshy?", choices: [['approve', 'Send to Meshy'], ['tweak', 'Send, with my notes'], ['redo', 'Redraw']] },
+      { id: "weapons-b", title: "Weapons: spear, whip handle, trident", text: "The spear as on your sheet; the whip as its handle only, with a crystal stub where the lash starts (the game draws the lash); the trident’s prongs end in foam caps rather than points, which is worth a look.", img: ["arms-weapons-cores-b.jpg"], ask: "Send this sheet to Meshy?", choices: [['approve', 'Send to Meshy'], ['tweak', 'Send, with my notes'], ['redo', 'Redraw']] },
+      { id: "guards-a", title: "Guards: Mirror, Ember, Spark", text: "The Mirror as plain matte gold with no halo (it may read as a coin; the game can make it shine in its material); the Ember as fitted dark stones with orange seams, flames left to the game; the Spark as the open jagged hoop, its web left to the game.", img: ["arms-guards-cores-a.jpg"], ask: "Send this sheet to Meshy?", choices: [['approve', 'Send to Meshy'], ['tweak', 'Send, with my notes'], ['redo', 'Redraw']] },
+      { id: "guards-b", title: "Guards: Tide, Prism", text: "The Tide as a solid water swirl with foam curls, spray left to the game; the Prism as an opaque faceted hexagon, its rainbow and glow left to the game.", img: ["arms-guards-cores-b.jpg"], ask: "Send this sheet to Meshy?", choices: [['approve', 'Send to Meshy'], ['tweak', 'Send, with my notes'], ['redo', 'Redraw']] },
+    ],
+    general: 'Anything else about the models',
+  },
+  {
     id: 'weapons-2',
     group: 'Sigil',
     topic: 'Weapons',

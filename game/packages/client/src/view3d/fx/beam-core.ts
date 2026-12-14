@@ -168,4 +168,9 @@ export interface BeamLookDef {
   line: string | null;
   /** Its own parts (particles, meshes), or none. */
   parts?: (ctx: BeamPartsCtx) => BeamParts;
+  /**
+   * How fast its stream's front travels out along the line (u/s), when it has one: it reaches what the beam holds only
+   * then, not as the line finishes growing (fx/status-hold.ts waits for it).
+   */
+  front?: number;
 }

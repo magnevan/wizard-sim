@@ -108,6 +108,36 @@ export function arcaneBeams(w: World, devices = true): BeamIn[] {
   return out;
 }
 
+/**
+ * The bodies the sim's beams reach before their looks do: the sim hits from a beam's first tick, but its line takes
+ * LIFE.grow s to reach out, and a carried element's stream its own front's travel (BeamLookDef.front). Each is the first
+ * body along such a beam, as the sim finds it (walls aside; before the beam's first tick, along the aim), with the time
+ * (s) until the beam's look gets there. fx/status-hold.ts holds back their new statuses meanwhile, and bodies-track.ts
+ * their hit flash.
+ */
+export function beamsArriving(w: World, devices = true): Map<number, number> {
+  const out = new Map<number, number>(), b = w.bodies, half = SHAPES.beamWidth / 2;
+  for (const q of arcaneBeams(w, devices)) {
+    const v = BEAM_LOOKS[q.el]?.built ? BEAM_LOOKS[q.el].front : undefined;
+    const arriveAt = (d: number) => Math.max(LIFE.grow, v ? (d - BEAM_FROM.forward) / v : 0);
+    if ((!q.hit && q.age > 0) || q.age >= arriveAt(q.hit ? q.reach : SHAPES.beamRange)) continue;
+    const dx = Math.cos(q.ang), dy = Math.sin(q.ang), far = q.hit ? q.reach + 0.5 : SHAPES.beamRange;
+    let best = -1, bestD = far;
+    for (let i = 0; i < b.kind.length; i++) {
+      if (!b.kind[i] || b.hp[i] <= 0) continue;
+      const ox = b.x[i] - q.x, oy = b.y[i] - q.z, R = b.r[i] + half, o2 = ox * ox + oy * oy;
+      if (o2 <= b.r[i] * b.r[i]) continue;   // the caster
+      const along = ox * dx + oy * dy, off2 = o2 - along * along;
+      if (along < 0 || off2 > R * R) continue;
+      const d = along - Math.sqrt(R * R - off2);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    const left = arriveAt(bestD) - Math.max(0, q.age);
+    if (best >= 0 && left > 0) out.set(best, Math.max(out.get(best) ?? 0, left));
+  }
+  return out;
+}
+
 // ---- the line -----------------------------------------------------------------------------------------------------
 
 /** The surges: spacing (u), speed (u/s) and length (u) at n runes; slow and soft, since racing white blocks read as beads. */

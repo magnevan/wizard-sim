@@ -8,6 +8,10 @@
       relief/decor-<picture>-normal.png when it is there
   python tools/kit/relief.py --derived <name> <out name>
       the maps derived from <name>'s paint, written under another name (to compare with a painted height)
+  python tools/kit/relief.py --packed [<name>]       (default rock)
+      the packed relief map for a triplanar shader: relief/<name>-relief.png, half the paint's size, height in R
+      and its slopes in G and B (see packed() below). The cast Stone walls read relief/rock-relief.png
+      (game/packages/client/src/view3d/fx/standins-batch.ts); why: code/2026-12-14-rock-relief-packed
 
 A texture with a painted height map (textures/src/relief-<name>-height.png, a Codex painting of the paint's own
 layout, listed in PAINTED with how steep its normals are) takes its height from that picture, since a painter knows
@@ -97,7 +101,38 @@ def from_height(src, name, strength=5.0, size=1024):
     print(f'{name}: height and normal from {src}, {size} px')
 
 
+def packed(img):
+    """The packed relief map, at half the paint's size (2x2 pixels averaged): R the height, G and B its slopes.
+
+    The height is the paint's luminance with the broad light taken out (less a 15.5 px blur, at the half size), softened
+    by 0.8 px, divided by its spread and pressed through a tanh so the deepest cracks and brightest knobs don't clip:
+    0.5075 + 0.4469 tanh(0.4704 z + 0.0638), as 8-bit. The numbers are fitted to the committed map, which this
+    reproduces to about 3 levels in 255, not byte for byte.
+    G and B are the 8-bit height's central differences toward +u (right) and +v (up the picture, row 0 being v = 1):
+    128 + 125 (h[+1] - h[-1]), h in 0..1, so 128 is flat and a slope of 0.51 a texel fills the range. The shader
+    reads slope = channel - 128/255 per projection; the mip chain then averages slopes, not normals, so distant
+    ridges fade instead of sparkling."""
+    a = np.asarray(img.convert('RGB'), dtype=np.float64) / 255
+    lum = a @ np.array([0.299, 0.587, 0.114])
+    hh, ww = lum.shape[0] // 2, lum.shape[1] // 2
+    lum = lum[:hh * 2, :ww * 2].reshape(hh, 2, ww, 2).mean((1, 3))
+    x = blur(lum - blur(lum, 15.5), 0.8)
+    h = np.clip(np.round(255 * (0.5075 + 0.4469 * np.tanh(0.4704 * x / (x.std() or 1.0) + 0.0638))), 0, 255)
+    h01 = h / 255
+    du = np.roll(h01, -1, 1) - np.roll(h01, 1, 1)
+    dv = np.roll(h01, 1, 0) - np.roll(h01, -1, 0)
+    slope = lambda d: np.clip(np.round(128 + 125 * d), 0, 255)
+    return Image.fromarray(np.dstack([h, slope(du), slope(dv)]).astype(np.uint8), 'RGB')
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--packed']:
+        name = sys.argv[2] if len(sys.argv) > 2 else 'rock'
+        out = os.path.join(OUT, 'relief', name + '-relief.png')
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        packed(Image.open(os.path.join(OUT, name + '.png'))).save(out)
+        print(f'{name}: packed relief (height R, slopes G B) -> {out}')
+        sys.exit(0)
     if sys.argv[1:2] == ['--height']:
         from_height(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) > 4 else 5.0)
         sys.exit(0)

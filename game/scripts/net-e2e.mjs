@@ -7,8 +7,9 @@
 //   node scripts/net-e2e.mjs --norender      the same, with no drawing and no GPU (npm run check:net:headless)
 //   node scripts/net-e2e.mjs --gpu --webrtc   real WebRTC through PeerJS's public signalling server
 //   node scripts/net-e2e.mjs --gpu --webrtc --url https://magnevan.github.io/wizard-sim/   the deployed build
-// --gpu runs Chrome on the real GPU: two 3D pages on software GL (without it) can't hold 60 ticks a second, so the
-// check needs a machine with a graphics card. (--3d is still accepted, and does nothing: the 3D game is the only one.)
+// --gpu runs Chrome on the real GPU: two 3D pages drawn on software GL can't hold 60 ticks a second. --norender needs no
+// GPU (the pages never draw; why: code/2026-12-14-headless-net-check) and is the one CI runs on every PR.
+// (--3d is still accepted, and does nothing: the 3D game is the only one.)
 // Exit code 0 on success; prints what each page saw.
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
 

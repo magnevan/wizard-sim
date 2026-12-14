@@ -81,6 +81,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-14 · [The stand-in kit draws Water in its card's colours, and real effects don't borrow its flat lines](code/2026-12-14-water-kit-palette.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)

@@ -1,0 +1,34 @@
+# The two-page co-op check with no GPU (npm run check:net:headless): two headless Chrome pages host, join and play
+# a match over BroadcastChannel, then over a simulated slow link, then one reloads and rejoins, with the 3D view
+# never drawn (?norender=1). About a minute after the build.
+# Runs on every PR. pages.yml doesn't call it yet: the deploy waits on it once it has a green history
+# (docs/decisions/design/2026-12-12-deploy-waits-for-checks.md, #124); adding it there is one line in `needs`.
+name: Net check
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: net-check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  net-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - run: npm run check:net:headless
+        env:
+          CHROME: /usr/bin/google-chrome

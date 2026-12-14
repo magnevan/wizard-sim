@@ -449,9 +449,13 @@ describe('Sigil', () => {
     const { w, d, dummy } = arena();
     const t = dummy(4, 0);
     d.queue('sigil').place(4, 0);
+    const k = Array.from(w.devices.type).indexOf(DEVICE.glyph);
+    expect(w.devices.charges[k]).toBe(1); // its one charge
     d.tick({}, Math.round(60 * STRUCT.glyphArm) + 2);
     expect(w.bodies.root[t]).toBeGreaterThan(0);
     expect(w.bodies.hp[t]).toBe(400); // it holds, it doesn't hurt
+    expect(devices(w, DEVICE.glyph)).toBe(0); // spent
+    expect(w.devices.charges[k]).toBe(0); // its counter ran down to 0, not round to 255
   });
 
   it('your orbit is one device: more orbital casts add orbs to the ring, which binds one Sigil rune', () => {

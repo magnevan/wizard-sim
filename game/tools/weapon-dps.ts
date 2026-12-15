@@ -103,6 +103,7 @@ export const WEAPONS: { name: string; weapon?: Element[]; spell: Element[]; spel
   { name: 'Frost spear', weapon: ['sigil', 'cold'], spell: ['cold'], spellName: 'Ice shards', dist: 1.0 },
   { name: 'Lightning whip', weapon: ['sigil', 'lightning'], spell: ['lightning'], spellName: 'Lightning arc', dist: 1.0 },
   { name: 'Tide trident', weapon: ['sigil', 'water'], spell: ['water'], spellName: 'Water spray', dist: 1.0 },
+  { name: 'Ice bow', weapon: ['sigil', 'water', 'cold'], spell: ['water', 'cold'], spellName: 'Shard stream', dist: 6 },
 ];
 
 export const SPELLS: { name: string; spell: Element[]; dist: number }[] = [
@@ -114,6 +115,7 @@ export const SPELLS: { name: string; spell: Element[]; dist: number }[] = [
   { name: 'Earth rock x2', spell: ['earth', 'earth'], dist: 3 },
   { name: 'Ice shards', spell: ['cold'], dist: 2 },
   { name: 'Lightning arc', spell: ['lightning'], dist: 2 },
+  { name: 'Shard stream', spell: ['water', 'cold'], dist: 6 },
 ];
 
 /** Every row: each weapon's Strike, Heavy and Sweep spam, and the spells. */
@@ -122,7 +124,9 @@ export function table(seconds: number): Result[] {
   for (const wpn of WEAPONS) for (const move of ['strike', 'heavy', 'sweep'] as Move[]) {
     if (wpn.weapon?.[1] === 'arcane' && move === 'sweep') continue; // the wand's Special is Siphon, not a Sweep
     if (wpn.weapon?.[1] === 'cold' && move === 'sweep') continue; // the spear's is the javelin
-    out.push(measure({ name: `${wpn.name} ${move}`, weapon: wpn.weapon, move, dist: wpn.dist }, seconds));
+    // the bow's Shift+RMB is its Special, Hail, on the target
+    const label = wpn.weapon?.[1] === 'water' && wpn.weapon[2] === 'cold' && move === 'sweep' ? 'hail' : move;
+    out.push(measure({ name: `${wpn.name} ${label}`, weapon: wpn.weapon, move, dist: wpn.dist }, seconds));
   }
   for (const sp of SPELLS) out.push(measure({ name: sp.name, spell: sp.spell, dist: sp.dist }, seconds));
   return out;

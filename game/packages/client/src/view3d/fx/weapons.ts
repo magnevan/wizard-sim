@@ -16,11 +16,13 @@ import {
   TAP,
   elementName,
   heavyCharge,
+  sweepFling,
   sweepTurn,
   type World,
 } from '@wizard-sim/sim';
 import { extrasOf } from '../../art/accent';
 import { blowEls } from '../../art/infuse';
+import { WHIP_WIND, windSwing } from '../../art/live-pose';
 import { WeaponSurface, type Point } from './weapon-surface';
 import type { SpellFrame } from '../spells3d';
 import type { SpellLights } from './lights';
@@ -35,6 +37,8 @@ const tau = 2 * Math.PI;
 const SWEEP_TAIL = 0.3;
 /** The whip's crack (whip-rope.ts): pulled out over LASH_LEAD s before contact, let go LASH_HOLD s after, at LASH_PULL a substep. */
 const LASH_LEAD = 0.1, LASH_HOLD = 0.04, LASH_PULL = 0.22;
+/** The whip Sweep wind-up's turn (rad) and its sense against the facing angle (the body's turn runs to its right). */
+const WHIP_WIND_RAD = (WHIP_WIND * Math.PI) / 180, WIND_SIGN = 1;
 const noise = (n: number) => {
   const v = Math.sin(71.47 * n) * 9712;
   return v - Math.floor(v);
@@ -149,8 +153,11 @@ export class WeaponFx {
         continue;
       }
       // the bow's loose: a puff of frost out of the back of the bow
-      if (e.kind === 'move' && (move === 'arrow' || move === 'volley' || move === 'splinter') && e.who >= 0 && e.who < MAX_SEATS) {
-        this.traces.push({ tick, who: e.who, move: 'puff', el: EL.ice, tint: EL.ice, x: e.x, y: e.y, face: tau * w.bodies.face[e.who], reach: 0, life: move === 'arrow' ? 0.4 : 0.6 });
+      if (e.kind === 'move' && (move === 'arrow' || move === 'volley' || move === 'hail') && e.who >= 0 && e.who < MAX_SEATS) {
+        this.traces.push({ tick, who: e.who, move: 'puff', el: EL.ice, tint: EL.ice, x: e.x, y: e.y, face: tau * w.bodies.face[e.who], reach: 0, life: move === 'arrow' ? 0.55 : 0.7 });
+        // Hail: the lobbed arrow, the circle where it lands, and the icicles that rain on it (sim ZONE.hail)
+        if (move === 'hail' && e.x2 !== undefined && e.y2 !== undefined)
+          this.traces.push({ tick, who: e.who, move: 'hail', el: EL.ice, tint: EL.ice, x: e.x2, y: e.y2, face: 0, reach: ARMS.hailRadius, life: ARMS.hailFuse + ARMS.hailFall + HAIL_TAIL });
         continue;
       }
       // the wand's release: a flash at its orb
@@ -197,7 +204,7 @@ export class WeaponFx {
           const el = shotKind(w, j);
           if (!el) continue;
           if (el === EL.cold && m.lastHit[j] >= 0 && e.kind === 'fizzle') this.pins.push({ tick, x: e.x, y: e.y });
-          this.contact(tick, e.x, e.y, el, material(el, m.els, j), el === EL.ice && m.type[j] === 0);
+          this.contact(tick, e.x, e.y, el, material(el, m.els, j));
           break;
         }
       }
@@ -213,7 +220,7 @@ export class WeaponFx {
     const r = this.traces.items.findLast((q) => q.who === i && q.el === EL.lightning && (q.move === 'strike' || q.move === 'lash' || q.move === 'sweep'));
     const age = r ? t - r.tick / 60 : Infinity;
     if (r && r.spin && age >= 0 && age < r.spin + 0.05) {
-      const a = r.face - tau * sweepTurn(Math.min(1, age / r.spin));
+      const a = r.face - tau * sweepTurn(Math.min(1, age / r.spin), sweepFling('lightning'));
       return { dx: Math.cos(a), dy: Math.sin(a), k: 0.35, fall: 0.3 };
     }
     if (r && age >= 0 && age < LASH_HOLD) {
@@ -224,22 +231,27 @@ export class WeaponFx {
     if (s.blowT[i] > 0 && s.blowK[i]) {
       const spin = s.blowK[i] === 3 ? Math.max(1, Math.round((ARMS.sweepSpin.lightning ?? 0) * 60)) : 0;
       const tc = (s.blowT[i] - spin) / 60;
+      // a Sweep's wind-up: the lash trails the body as it turns back and swings through into the spin (live-pose WHIP_WIND)
+      if (spin && tc >= 0) {
+        const x = 1 - tc / Math.max(0.01, ARMS.strikeStartup.lightning ?? 0.25), a = face + WIND_SIGN * windSwing(x) * WHIP_WIND_RAD;
+        return { dx: Math.cos(a), dy: Math.sin(a), k: 0.35 * Math.min(1, x * 2), fall: 0.3 };
+      }
       if (tc >= 0 && tc < LASH_LEAD) return { dx: Math.cos(face), dy: Math.sin(face), k: LASH_PULL * Math.pow(1 - tc / LASH_LEAD, 2), fall: 0.45 };
     }
     return null;
   }
 
-  private contact(tick: number, x: number, y: number, el: number, tint: number, split = false) {
+  private contact(tick: number, x: number, y: number, el: number, tint: number) {
     this.traces.push({
       tick,
       x,
       y,
       el,
       tint,
-      move: split ? 'split' : 'hit',
+      move: 'hit',
       face: 0,
       reach: 0,
-      life: split ? 0.5 : 0.32,
+      life: 0.32,
     });
   }
 
@@ -289,10 +301,10 @@ export class WeaponFx {
       const k = (age < from ? age : from + stopWarp(age - from, r.stop ?? 0)) / r.life;
       if (k < 0 || k >= 1) continue;
       const g = ground(r.x, r.y);
-      if (r.move === 'hit' || r.move === 'split') {
+      if (r.move === 'hit') {
         const c: Point = [r.x, g + 1, r.y];
         if (r.tint === EL.life) lifePulse(b, f, c, r.face, k, tau / 7);
-        else burst(b, r.tint, c, k, r.move === 'split' ? 2.2 : 1, r.tick);
+        else burst(b, r.tint, c, k, 1, r.tick);
         light(f, r.tint, c, 6 * (1 - k));
       } else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
       else if (r.move === 'spray') {
@@ -301,7 +313,10 @@ export class WeaponFx {
       }
       else if (r.move === 'puff') {
         if (!r.from && r.who !== undefined) r.from = socket(r.who);
-        if (r.from) frostPuff(b, r.from, r.face, k, r.life > 0.5 ? 1.5 : 1);
+        if (r.from) frostPuff(b, r.from, r.face, k, r.life > 0.6 ? 1.5 : 1);
+      } else if (r.move === 'hail') {
+        if (!r.from && r.who !== undefined) r.from = socket(r.who);
+        hail(b, f, r, g, k * r.life, r.tick);
       } else if (r.move === 'release' || r.move === 'pulse') {
         const c = r.who !== undefined ? (r.move === 'release' ? socket(r.who) : f.castAt?.(r.who)) : undefined;
         if (c && r.move === 'pulse') lifePulse(b, f, c, r.face, k);
@@ -565,18 +580,84 @@ function chargeTrident(b: WeaponSurface, f: Frame, p: number, tip: Point, feet: 
   light(f, p, tip, 2 + 5 * q + 6 * fl);
 }
 
-/** The bow's loose: soft frost mist blown out of the back of the bow, opposite the shot, swelling and thinning out. */
+/**
+ * The bow's loose: a jet of frost blown out of the back of the bow, opposite the shot: fast frost streaks first, then
+ * mist puffs thrown back that slow, spread, swell and thin out.
+ */
 function frostPuff(b: WeaponSurface, c: Point, face: number, k: number, size: number) {
-  const bx = -Math.cos(face), by = -Math.sin(face), e = 1 - k;
-  for (let j = 0; j < 7; j++) {
-    const side = (noise(j + 3) - 0.5) * 0.7, d = (0.08 + (0.35 + 0.5 * noise(j)) * Math.sqrt(k)) * size, up = (noise(j + 8) - 0.3) * 0.3 * k;
-    const r = (0.06 + 0.22 * Math.sqrt(k)) * size * (0.7 + 0.6 * noise(j + 5));
-    const o: Point = [c[0] + bx * d - by * side * d, c[1] + up, c[2] + by * d + bx * side * d];
+  const bx = -Math.cos(face), by = -Math.sin(face), back = face + Math.PI;
+  for (let j = 0; j < 12; j++) {
+    const at = j * 0.025, q = Math.max(0, Math.min(1, (k - at) / (1 - at)));
+    if (q <= 0) continue;
+    const d = (0.12 + (0.75 + 0.6 * noise(j)) * (1 - (1 - q) ** 3)) * size;
+    const side = (noise(j + 3) - 0.5) * 0.55 * d, up = 0.08 + (noise(j + 8) - 0.2) * 0.3 * d;
+    const r = (0.06 + 0.16 * q) * size * (0.7 + 0.6 * noise(j + 5)), a0 = 0.8 * (1 - q) ** 1.5 * Math.min(1, q * 10);
+    const o: Point = [c[0] + bx * d - by * side, c[1] + up, c[2] + by * d + bx * side];
     b.patch(EL.cold, 6, 8, (u, v) => {
       const a = v * tau, s = Math.sin(Math.PI * u) * r;
-      return [[o[0] + (u - 0.5) * 2 * r * bx + s * Math.cos(a) * -by, o[1] + s * Math.sin(a), o[2] + (u - 0.5) * 2 * r * by + s * Math.cos(a) * bx], 0.2 + 0.5 * Math.sin(Math.PI * u), 0.55 * e * e];
+      return [[o[0] + (u - 0.5) * 3 * r * bx + s * Math.cos(a) * -by, o[1] + s * Math.sin(a), o[2] + (u - 0.5) * 3 * r * by + s * Math.cos(a) * bx], 0.35 + 0.6 * Math.sin(Math.PI * u), a0];
     });
   }
+  for (let j = 0; j < 6; j++) {
+    const q = Math.min(1, k * 2.2 * (0.8 + 0.4 * noise(j + 11)));
+    if (q >= 1) continue;
+    const d = (0.15 + 1.5 * (1 - (1 - q) ** 2)) * size, side = (noise(j + 13) - 0.5) * 0.35 * d;
+    gem(b, EL.ice, [c[0] + bx * d - by * side, c[1] + 0.05 + (noise(j + 17) - 0.5) * 0.15, c[2] + by * d + bx * side], 0.022, 0.3 * size, back, 0.9 * (1 - q));
+  }
+}
+
+/** How long (s) Hail's shattered icicles and frost linger after the last one lands. */
+const HAIL_TAIL = 0.45;
+/** Hail's icicles: how many fall, from how high (u), each falling for HAIL_DROP s before it lands. */
+const HAIL_N = 18, HAIL_HIGH = 3.2, HAIL_DROP = 0.14;
+/** An upright icicle, point down at `tip`, `len` u tall and `r` wide at its top. */
+function icicle(b: WeaponSurface, [x, h, y]: Point, len: number, r: number, alpha: number) {
+  b.patch(EL.ice, 3, 4, (u, v) => {
+    const a = v * tau + 0.6, rad = r * Math.min(1, u * 1.4);
+    return [[x + rad * Math.cos(a), h + u * len, y + rad * Math.sin(a)], 0.3 + 0.6 * (1 - u), alpha];
+  });
+}
+/**
+ * The bow's Hail at time `s` (s) after the loose: the arrow lobbed high from the bow to the circle's centre over the
+ * fuse, with a frost trail; the circle marked by a ring of rime crystals rising round its rim and a frost bloom inside
+ * (the telegraph everyone reads); then icicles streaking down over the fall, each shattering on the floor in frost.
+ */
+function hail(b: WeaponSurface, f: Frame, r: Trace, g: number, s: number, seed: number) {
+  const fuse = ARMS.hailFuse, fall = ARMS.hailFall, R = r.reach, c: Point = [r.x, g, r.y];
+  // the lob: a high arc from the bow, landing as the fuse runs out
+  if (r.from && s < fuse) {
+    const o = r.from, at = (u: number): Point => [o[0] + (c[0] - o[0]) * u, o[1] + (g + 0.1 - o[1]) * u + 2.8 * Math.sin(Math.PI * u), o[2] + (c[2] - o[2]) * u];
+    const u = s / fuse, p = at(u), q = at(Math.max(0, u - 0.04));
+    cord(b, EL.cold, (v) => at(Math.max(0, u - 0.3 + 0.3 * v)), 12, 0.05, 0.5, 0.4);
+    gem(b, EL.ice, p, 0.05, 0.42, Math.atan2(p[2] - q[2], p[0] - q[0]), 1);
+  }
+  // the circle: rime crystals rising round the rim, a frost bloom inside; fading once the hail has fallen
+  const grow = Math.min(1, s / 0.25), fade = s < fuse + fall ? 1 : Math.max(0, 1 - (s - fuse - fall) / HAIL_TAIL);
+  const rim = 34;
+  for (let j = 0; j < rim; j++) {
+    const a = (j / rim) * tau + noise(j + seed) * 0.15, h = (0.2 + 0.22 * noise(j + 3)) * grow, glint = Math.max(0, Math.cos(a - s * 9)) ** 8;
+    icicle(b, [c[0] + R * Math.cos(a), g + h + 0.01, c[2] + R * Math.sin(a)], -h, 0.06 + 0.03 * noise(j + 5), (0.75 + 0.25 * glint) * fade);
+  }
+  b.patch(EL.cold, 18, 10, (u, v) => {
+    const a = u * tau, d = v * R * grow, frost = 0.12 + 0.3 * v ** 3 + 0.12 * Math.max(0, Math.sin(a * 7 + v * 9));
+    return [[c[0] + d * Math.cos(a), g + 0.02, c[2] + d * Math.sin(a)], 0.15 + 0.4 * v ** 4, frost * fade * Math.min(1, s / 0.15)];
+  });
+  // the icicles: each lands at its own moment in the fall, somewhere in the circle, streaking down and shattering
+  for (let j = 0; j < HAIL_N; j++) {
+    const land = fuse + (fall * (j + noise(j + seed + 7))) / HAIL_N, a = noise(j + seed) * tau, d = R * 0.9 * Math.sqrt(noise(j + seed + 3));
+    const x = c[0] + d * Math.cos(a), y = c[2] + d * Math.sin(a), dt = s - land;
+    if (dt < -HAIL_DROP) continue;
+    if (dt < 0) {
+      const h = g + HAIL_HIGH * (-dt / HAIL_DROP);
+      icicle(b, [x, h, y], 0.75, 0.1, 1);
+      cord(b, EL.cold, (u) => [x, h + 0.75 + u * 1.1, y], 6, 0.05, 0.6, 0.5);
+    } else if (dt < HAIL_TAIL) {
+      const k = dt / HAIL_TAIL;
+      burst(b, EL.ice, [x, g + 0.15, y], k, 0.6, seed + j);
+      if (k < 0.5) icicle(b, [x, g + 0.02, y], 0.45 * (1 - 2 * k), 0.08, 1 - 2 * k);
+    }
+  }
+  light(f, EL.ice, [c[0], g + 0.5, c[2]], (2 + 4 * grow) * fade);
 }
 
 /** The trident's prongs past the hub its prop marks as the tip (u). */
@@ -608,7 +689,10 @@ function spray(b: WeaponSurface, r: Trace, g: number, k: number) {
   }
 }
 
-/** The wand's charge: the orb swells, and a ring of motes orbits it for each stage reached, faster when full. */
+/**
+ * The wand's charge (Heavy, concept wand-heavy-siphon-1 panel 3): the orb swells, and a ring of crystal shards orbits it
+ * for each stage reached, faster when full.
+ */
 function chargeWand(b: WeaponSurface, f: Frame, p: number, orb: Point, held: number, t: number) {
   const [n, age] = stageOf(held), fl = flashOf(n, age);
   gem(b, p, orb, 0.08 + 0.04 * n + 0.06 * fl, 0.18 + 0.08 * n, t * 5, 1);
@@ -619,7 +703,7 @@ function chargeWand(b: WeaponSurface, f: Frame, p: number, orb: Point, held: num
       return [orb[0] + x, orb[1] + z * Math.sin(tilt), orb[2] + z * Math.cos(tilt)];
     };
     cord(b, p, ring, 24, 0.012, 0.55);
-    for (let j = 0; j < 2; j++) gem(b, p, ring((spin / tau + j / 2) % 1), 0.035, 0.07, spin, 1);
+    for (let j = 0; j < 3; j++) { const u = (spin / tau + j / 3) % 1; crystal(b, p, ring(u), 0.035, 0.16, u * tau + spin * 0.3 + Math.PI / 2, 1, spin); }
   }
   light(f, p, orb, 3 + 3 * n + 8 * fl);
 }
@@ -757,7 +841,7 @@ function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, sock
     ? Math.PI
     : tau * ((ARMS.blowHalf as Record<string, number>)[elementName(el)] ?? SHAPES.swingHalfAngle);
   // a timed Sweep's ring runs from where its spin started (u 0) to the blade (u 1), the way the blade turns (sim sweepTurn)
-  const turned = r.spin ? tau * sweepTurn((k * r.life) / r.spin) : 0;
+  const turned = r.spin ? tau * sweepTurn((k * r.life) / r.spin, sweepFling(elementName(el))) : 0;
   const arc = (u: number, back: number, h: number): Point => {
     const a = r.spin ? face - turned * u : face + (2 * u - 1) * half + (sweep ? k * 2 : 0);
     return [x + (reach - back) * Math.cos(a), g + h, y + (reach - back) * Math.sin(a)];
@@ -840,20 +924,24 @@ function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
   const x = m.x[j] + (m.vx[j] * f.alpha) / 60,
     y = m.y[j] + (m.vy[j] * f.alpha) / 60,
     h = ground(x, y) + 1.25;
+  if (el === EL.arcane) {
+    if (m.pierce[j]) wandLance(b, f, p, [x, h, y], a, t, j);
+    else wandWisp(b, f, p, [x, h, y], a, t, j);
+    return;
+  }
   // the bow's lance (a piercing ice shot): a long, slim, sharp crystal, not the shot's hit radius made solid
-  const bolt = el === EL.arcane,
-    slim = el === EL.ice && !!m.pierce[j],
+  const slim = el === EL.ice && !!m.pierce[j],
     thin = slim ? 0.3 : 1,
-    len = bolt ? 4 * r : el === EL.cold ? 2.6 : r * (slim ? 11 : 8);
+    len = el === EL.cold ? 2.6 : r * (slim ? 11 : 8);
   const at = (d: number, s: number, z: number): Point => [x - d * dx - s * dy, h + z, y - d * dy + s * dx];
-  const tail = len * (bolt ? 2.5 : 1.55);
+  const tail = len * 1.55;
   for (let i = 0; i < 24; i++) {
     const u = (noise(i) + t * 2) % 1,
       angle = i * 2.4,
       d = r * u * 1.4 * thin;
     gem(
       b,
-      bolt ? p : EL.cold,
+      EL.cold,
       at(u * tail, d * Math.cos(angle), d * Math.sin(angle)),
       r * (0.24 + 0.62 * u) * thin,
       len * 0.32,
@@ -878,26 +966,79 @@ function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
       );
     }
   }
-  if (bolt) {
-    for (const sign of [-1, 1])
-      cord(
-        b,
-        p,
-        (u) => {
-          const theta = u * 8 - t * 15,
-            d = sign * r * (1.65 - u);
-          return at(u * tail, d * Math.cos(theta), d * Math.sin(theta));
-        },
-        22,
-        r * 0.24,
-        0.92,
-      );
-  }
   gem(b, p, at(0, 0, 0), r * 1.2 * thin, len, a, 1);
-  if (bolt) {
-    gem(b, p, at(-r * 0.5, 0, 0.6 * r), r * 0.72, len * 0.55, a, 1);
-    light(f, p, at(0, 0, 0), r * 19);
+}
+
+/** The wand's Strike wisp (concept wand-shots-2, panel 4): how far (u) its path wobbles to each side, and how often (rad per u). */
+const WISP_SWAY = 0.07, WISP_WAVE = 3.6;
+/**
+ * The wand's Strike: a darting wisp, a small white-hot heart in a magenta glow, wobbling along its path and leaving a
+ * soft ribbon of afterglow that tapers and fades behind it, with a few motes shed from the ribbon.
+ */
+function wandWisp(b: WeaponSurface, f: Frame, p: number, c: Point, a: number, t: number, j: number) {
+  const dx = Math.cos(a), dy = Math.sin(a), run = t * ARMS.boltSpeed, ph = noise(j) * tau;
+  // the point d u behind the heart on the wobbling path the wisp has flown (fixed in the world, so the tail trails the sway)
+  const sway = (d: number) => WISP_SWAY * Math.sin(WISP_WAVE * (run - d) + ph) + 0.4 * WISP_SWAY * Math.sin(2.3 * WISP_WAVE * (run - d) + ph * 2);
+  const s0 = sway(0);
+  const path = (d: number, rise = 0): Point => {
+    const s = sway(d) - s0 * Math.max(0, 1 - d * 3);
+    return [c[0] - d * dx - s * dy, c[1] + rise + 0.05 * Math.sin(WISP_WAVE * 0.7 * (run - d) + ph), c[2] - d * dy + s * dx];
+  };
+  // the ribbon: overlapping lengths so it is thick at the heart and thins to nothing
+  for (const [len, width, fade, hot] of [[1.4, 0.09, 0.4, 0.3], [0.8, 0.14, 0.55, 0.45], [0.35, 0.2, 0.8, 0.7]] as const)
+    cord(b, p, (u) => path(u * len), 18, width, fade, hot);
+  for (let i = 0; i < 6; i++) {
+    const u = (noise(i + j) + t * 3) % 1, d = 0.15 + u * 1.2;
+    gem(b, p, path(d, 0.06 * (noise(i + 4) - 0.5) + 0.12 * u), 0.045 * (1 - u), 0.09 * (1 - u), a, (1 - u) * 0.9);
   }
+  const head = path(0);
+  gem(b, p, head, 0.26, 0.46, a, 0.55);
+  gem(b, p, head, 0.12, 0.24, a + t * 9, 1);
+  light(f, p, head, 6);
+}
+
+/** A faceted crystal (four facets round, sharp at the front) along angle a, for the wand's lance. */
+function crystal(b: WeaponSurface, p: number, [x, h, y]: Point, r: number, len: number, a: number, alpha: number, roll = 0) {
+  const dx = Math.cos(a), dy = Math.sin(a);
+  b.patch(p, 3, 4, (u, v) => {
+    const angle = tau * v + roll, rad = r * (u < 0.3 ? u / 0.3 : (1 - u) / 0.7);
+    const d = (0.3 - u) * len, side = Math.cos(angle) * rad;
+    return [[x + d * dx - side * dy, h + rad * Math.sin(angle), y + d * dy + side * dx], 0.22 + 0.55 * Math.max(0, 1 - Math.abs(u - 0.3) * 3) ** 2, alpha];
+  });
+}
+/**
+ * A glass pane across angle a (a square on its corner), bright at its rim, for the wand's lance: leaned back PANE_LEAN
+ * from upright so the steep game camera sees its face, not its edge.
+ */
+const PANE_LEAN = 0.95;
+function pane(b: WeaponSurface, p: number, [x, h, y]: Point, size: number, a: number, alpha: number) {
+  const sx = -Math.sin(a), sy = Math.cos(a), lz = Math.cos(PANE_LEAN), lb = Math.sin(PANE_LEAN), bx = -Math.cos(a), by = -Math.sin(a);
+  b.patch(p, 4, 4, (u, v) => {
+    const s = (u - v) * size, z = (u + v - 1) * size, rim = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) * 2;
+    return [[x + s * sx + z * lb * bx, h + z * lz, y + s * sy + z * lb * by], 0.1 + 0.8 * rim ** 6, alpha * (0.3 + 0.7 * rim ** 4)];
+  });
+}
+
+/**
+ * The wand's charged bolt (concept wand-heavy-siphon-1, panel 3): a long faceted magenta crystal with a white-hot
+ * point, shedding glass panes behind it that hang and fade, and a few diamond shards spun off its flanks.
+ */
+function wandLance(b: WeaponSurface, f: Frame, p: number, c: Point, a: number, t: number, j: number) {
+  const dx = Math.cos(a), dy = Math.sin(a), run = t * ARMS.boltSpeed;
+  const at = (d: number, s = 0, z = 0): Point => [c[0] - d * dx - s * dy, c[1] + z, c[2] - d * dy + s * dx];
+  crystal(b, p, at(0.5), 0.24, 2.4, a, 1, Math.PI / 4);
+  crystal(b, p, at(0.1), 0.09, 0.8, a, 1, Math.PI / 4 + t * 4);
+  // panes left behind every PANE_GAP u of flight: each fixed where it was left, fading as the lance pulls away
+  const PANE_GAP = 0.55, back = run % PANE_GAP;
+  for (let i = 0; i < 4; i++) {
+    const d = 1.4 + back + i * PANE_GAP, e = Math.max(0, 1 - (d - 1.4) / (PANE_GAP * 4));
+    pane(b, p, at(d), 0.4 * (0.6 + 0.4 * e), a, e);
+  }
+  for (let i = 0; i < 8; i++) {
+    const u = (noise(i + j * 3) + t * 2.5) % 1, side = (i % 2 ? 1 : -1) * (0.2 + 0.45 * u), d = 0.6 + 2 * u;
+    crystal(b, p, at(d, side, 0.1 * (noise(i + 9) - 0.5) + 0.08 * u), 0.06 * (1 - u * 0.6), 0.24, a + side, (1 - u) * 0.95, i);
+  }
+  light(f, p, at(0), 8);
 }
 function link(b: WeaponSurface, a: Point, c: Point, t: number) {
   for (const side of [-1, 1]) {

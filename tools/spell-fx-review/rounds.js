@@ -2499,6 +2499,23 @@ window.ROUNDS = [
     general: 'Anything else about how the weapons feel',
   },
   {
+    id: 'arms-6',
+    group: 'Sigil',
+    topic: 'Weapons',
+    tab: 'Feel, take 4',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'Feel, take 4: your notes on arms-5, the wand built, and Hail',
+    lead: "Your notes on round arms-5. The trident is kept and left alone. New version only, close and at quarter speed; a red frame marks each contact tick (the capture may sit a frame off).",
+    items: [
+      { id: "whip", title: "Lightning whip: the Sweep as one turn", text: "Your note: “Sweep still has a two part motion.” Frame by frame from the press, the body cracked the lash straight forward and then started the spin from a standstill: the game's spin eased in from rest. Now the wind-up turns the body back against the spin (the lash trailing behind it) and swings it through the facing at the speed the spin starts at, so the crack runs straight on into the turn. The spin itself starts fast and eases out (the game's hits follow the same curve).", vid: [["arm-6-whip-sweep-slow.mp4", "The Sweep, from the press"]], ask: "One motion now?" },
+      { id: "bow", title: "Ice bow: each shot drawn, frost blown back", text: "Your note: “3 shot is static, no movement. I don't see the mist. I expected something moving in the opposite direction.” Each quick shot now looses, follows through, goes back to the string and draws again before the next, the limbs bending as it draws and springing on the loose. The frost is a jet now: fast frost streaks first, then mist puffs thrown back past the wizard, opposite the arrow, slowing, spreading and fading. From the game camera the draw is still small; the hand and the limbs move, the body stays side-on.", vid: [["arm-6-bow-taps-close-slow.mp4", "Quick shots, close"], ["arm-6-bow-draw-slow.mp4", "The draw and the lance, close"], ["arm-6-bow-lance-slow.mp4", "The lance in flight"]], ask: "Does the bow move enough now?" },
+      { id: "hail", title: "Ice bow: Hail, the new Special", text: "Your pick: Hail replaces the Splinter shot (Shift+RMB). An arrow lobbed high at the cursor (up to 9 u away) marks a circle where it will land (a 1.6 u radius): a ring of rime crystals rising round its rim and a frost bloom inside, for half a second, so everyone can read it. Then icicles streak down over 0.4 s and shatter on the floor in frost, hitting everyone inside, friends too. 2 uses. Tuned to 13.6 damage a second spammed, a little under the bow's own Strike (14.4) and about two thirds of the Shard stream (21.2).", vid: [["arm-6-bow-hail-slow.mp4", "Hail on four goblins"]], ask: "How does Hail look and read?" },
+      { id: "wand", title: "Arcane wand: the wisp and the crystal lance", text: "Your picks: bolt 4 (the wisp) and Heavy 3 (the crystal). The Strike is a darting wisp: a white-hot heart in a magenta glow, swaying a little as it flies, leaving a soft ribbon of afterglow that thins to nothing, with a few motes shed from it. The charged bolt is a long faceted magenta crystal with a bright point, leaving glass panes hanging behind it that fade as it pulls away, and diamond shards spinning off its flanks; its charge is rings of crystal shards orbiting the orb, one ring a stage. The flash at the orb and the pop on the target are as before. Siphon is unchanged.", vid: [["arm-6-wand-taps-slow.mp4", "Three bolts"], ["arm-6-wand-heavy-slow.mp4", "The charge and the crystal"]], ask: "Is this the wand?" },
+    ],
+    general: 'Anything else about how the weapons feel',
+  },
+  {
     id: 'shield-11',
     group: 'Shield',
     topic: 'Guards',

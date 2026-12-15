@@ -444,6 +444,11 @@ export const ARMS = {
    * the recovery. why: design/2026-12-15-weapon-blow-timeline
    */
   sweepSpin: { fire: 0.28, earth: 0.36, lightning: 0.3, water: 0.3 } as Partial<Record<string, number>>,
+  /**
+   * A Sweep's speed as its spin starts (turns per spin): 0 starts it from rest; the whip's is flung on from its
+   * wind-up's turn, so the wind-up and the spin are one motion. why: design/2026-12-15-weapon-blow-timeline
+   */
+  sweepFling: { lightning: 1 } as Partial<Record<string, number>>,
   /** A timed weapon's Heavy charges in stages: the pose at the tap window's end, a second stage held this long (s from the press), full at the tap window plus RHYTHM.chargeMax. Its power snaps to the stage. */
   chargeStage2: 0.65,
   blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9 },
@@ -472,9 +477,14 @@ export const ARMS = {
   boltScale: 0.3, siphonMult: 4, siphonUses: 1,
   /** Ice bow: the Strike icicle's power, speed (u/s, the wand's bolt flies 14) and life (s); the Heavy's lance, one big
    * icicle that pierces everyone in its line,
-   * lanceScale at a full draw (0.6 of it untouched), lanceRadius u wide at a full draw, flying lanceLife s; the
-   * Special's splinter shot. */
-  arrowScale: 0.45, arrowSpeed: 22, arrowLife: 0.8, lanceScale: 1.5, lanceRadius: 0.35, lanceLife: 1.1, splinterScale: 0.8,
+   * lanceScale at a full draw (0.6 of it untouched), lanceRadius u wide at a full draw, flying lanceLife s. */
+  arrowScale: 0.45, arrowSpeed: 22, arrowLife: 0.8, lanceScale: 1.5, lanceRadius: 0.35, lanceLife: 1.1,
+  /**
+   * Ice bow's Special, Hail: an arrow lobbed at the cursor (up to hailRange u away) marks a hailRadius u circle there
+   * for hailFuse s (the telegraph), then icicles rain on it for hailFall s in hailPulses pulses, hitting everyone
+   * inside (friends too), hailScale of a spell's payload in all. why: design/2026-12-15-ice-bow-hail
+   */
+  hailScale: 0.45, hailRange: 9, hailRadius: 1.6, hailFuse: 0.5, hailFall: 0.4, hailPulses: 4,
   /** Mend (Healing hands' held Special): heals allies within auraRange (not you) auraHeal hp/s, auraUses a second; you walk at auraWalk. */
   auraRange: 3.5, auraHeal: 7, auraUses: 1, auraWalk: 0.5,
   /** Carrying a guard, or a weapon, costs this much walking speed each. */

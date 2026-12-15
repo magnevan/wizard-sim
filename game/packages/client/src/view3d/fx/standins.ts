@@ -198,6 +198,7 @@ export class Standins {
       if (!ty) continue;
       const x = z.x[k], y = z.y[k], r = z.r[k], P = palOf(z.look[k] || leadOf(z.els, k)), fadeOut = Math.min(1, z.life[k] / 30);
       switch (ty) {
+        case ZONE.hail: break;   // the bow's Hail draws itself (fx/weapons.ts hail)
         case ZONE.blast: case ZONE.geyser: {
           if (ty === ZONE.blast && !this.standin.arcane) break;   // zone-sigil.ts, whatever it carries
           if (ty === ZONE.geyser && isEarthGeyser(w, k) && !this.standin.earth) break;   // earth-ground.ts

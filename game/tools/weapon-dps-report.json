@@ -154,6 +154,30 @@
    "dmg30": 242
   },
   {
+   "row": "Ice bow strike",
+   "dps10": 15.1,
+   "dps30": 14.4,
+   "runes30": 6,
+   "perRune30": 72,
+   "dmg30": 432
+  },
+  {
+   "row": "Ice bow heavy",
+   "dps10": 15.4,
+   "dps30": 14.2,
+   "runes30": 6,
+   "perRune30": 71.2,
+   "dmg30": 427
+  },
+  {
+   "row": "Ice bow hail",
+   "dps10": 13.3,
+   "dps30": 13.6,
+   "runes30": 12,
+   "perRune30": 34.1,
+   "dmg30": 409
+  },
+  {
    "row": "Arcane beam",
    "dps10": 13.8,
    "dps30": 13.8,
@@ -216,6 +240,14 @@
    "runes30": 11,
    "perRune30": 40.1,
    "dmg30": 441
+  },
+  {
+   "row": "Shard stream",
+   "dps10": 21,
+   "dps30": 21.2,
+   "runes30": 22,
+   "perRune30": 29,
+   "dmg30": 637
   }
  ]
 }

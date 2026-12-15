@@ -47,6 +47,7 @@ Nothing proposed.
 
 ### Weapons and guards
 
+- 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
 ### Maps and content

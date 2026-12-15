@@ -31,7 +31,7 @@ const WEAPON_TEXT: Record<string, [string, string, string]> = {
   arcane: ['Arcane wand', 'a charged bolt that pierces', 'hold: Siphon (rooted, runes regenerate 4x; the wand’s elements faster)'],
   fire: ['Flame sword', 'fire wave (ignites, no lingering fire)', 'Sweep'],
   earth: ['Stone maul', 'fissure down one lane (knocks down)', 'Sweep'],
-  ice: ['Ice bow', 'a drawn fan of three icicles (a full draw pierces)', 'splinter shot: bursts into flying shards (2 uses)'],
+  ice: ['Ice bow', 'a drawn fan of three icicles (a full draw pierces)', 'Hail: icicles rain on a circle at the cursor (2 uses)'],
 };
 
 /** The elements in a 9-per-slot counts array, as "Fire ×2, Life". */

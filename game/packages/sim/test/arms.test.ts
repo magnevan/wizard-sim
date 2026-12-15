@@ -605,6 +605,26 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
     d.cast(BTN.force, 1, 12);
     expect(w.bodies.hp[1]).toBeGreaterThan(50);
   });
+
+  it('a timed Sweep (sword, maul) winds up, then hits each body as its blade turns past it, once, against the clock', () => {
+    for (const el of ['fire', 'earth'] as const) {
+      const a = arena();
+      a.d.aimAt(4, 0).conjure('sigil', el);
+      // ahead, then clockwise in world terms (the blade's bearing falls): y -1.2, behind, y +1.2
+      const at = [[1.2, 0], [0, -1.2], [-1.2, 0], [0, 1.2]], dummies = at.map(([x, y], k) => a.dummy(x, y, 8 + k));
+      const hits = dummies.map(() => [] as number[]), t0 = a.w.clock[0];
+      a.d.tick({ buttons: BTN.area });
+      for (let k = 0; k < 90; k++) {
+        a.d.tick();
+        for (const e of a.w.events) if (e.kind === 'hit' && e.src === 0 && !e.dot) { const j = dummies.indexOf(e.who); if (j >= 0) hits[j].push(a.w.clock[0] - t0); }
+      }
+      const first = hits.map((h) => h[0]), startup = Math.round(ARMS.strikeStartup[el]! * 60), spin = Math.round(ARMS.sweepSpin[el]! * 60);
+      expect(hits.map((h) => h.length), el).toEqual([1, 1, 1, 1]);
+      expect(first[0], el).toBeGreaterThanOrEqual(startup);
+      for (let j = 1; j < 4; j++) expect(first[j], el).toBeGreaterThan(first[j - 1]);
+      expect(first[3], el).toBeLessThanOrEqual(startup + spin + 2);
+    }
+  });
 });
 
 describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () => {

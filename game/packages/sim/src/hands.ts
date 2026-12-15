@@ -232,6 +232,20 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
   blow(w, i, face, 'sweep', { half: 0.5, scale: ARMS.sweepScale }, 2); // a full circle round you, your partner too
 }
 
+/** A timed weapon's Sweep spin (s, ARMS.sweepSpin), or 0 for a weapon whose Sweep lands all at once. */
+export const sweepSpin = (w: World, i: number): number => ARMS.sweepSpin[armKey(w, i)] ?? 0;
+/** How far round (turns) a timed Sweep's blade has gone at share u of its spin: easing in and out, as the body turns. */
+export const sweepTurn = (u: number): number => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
+/**
+ * One tick of a timed Sweep's spin, from share u0 to u1 of it: the blade turns from `face0` (the facing it started
+ * on) against the clock, hitting each body as it passes that body's bearing. The first tick sends the move event.
+ */
+export function sweepSlice(w: World, i: number, face0: number, u0: number, u1: number): void {
+  heldBlow(w, i, face0, 'sweep', { half: 0.5, scale: ARMS.sweepScale, arc: [sweepTurn(u0), sweepTurn(u1)] });
+}
+/** A timed Sweep's spin is done: it spends its 2 uses (the last takes the weapon). */
+export function sweepEnd(w: World, i: number): void { if (held(w, i)) spend(w, i, 2); }
+
 /** Does seat i's weapon have a held Special (the wand's Siphon, the hands' Mend)? */
 export const channelsSpecial = (w: World, i: number): boolean => held(w, i) === EL.arcane || held(w, i) === EL.life;
 

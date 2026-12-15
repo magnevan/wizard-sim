@@ -644,7 +644,7 @@ describe('Sigil', () => {
     const { w, d, dummy } = arena();
     const behind = dummy(-1.0, 0.2, 9);
     d.aimAt(1.2, 0).queue('sigil', 'earth').cast(BTN.weapon, 1, 20);
-    d.cast(BTN.area, 1, 20); // a Sweep hits behind you too
+    d.cast(BTN.area, 1, 50); // a Sweep hits behind you too, once its blade comes round (ARMS.sweepSpin)
     expect(w.bodies.hp[behind]).toBeLessThan(400);
   });
 

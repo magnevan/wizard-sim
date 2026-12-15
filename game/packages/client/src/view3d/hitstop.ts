@@ -42,6 +42,11 @@ export class HitStops {
   readonly byVictim: (Stop | null)[] = Array.from({ length: MAX_BODIES }, () => null);
   private heavyAt = new Float64Array(MAX_SEATS).fill(-9);
   private heavyEl = new Uint8Array(MAX_SEATS);
+  /** A timed Sweep's spin (sim s at its start, its length, its look) and whether its first contact has stopped the swing. */
+  private spinAt = new Float64Array(MAX_SEATS).fill(-9);
+  private spinLen = new Float64Array(MAX_SEATS);
+  private spinEl = new Uint8Array(MAX_SEATS);
+  private spinHit = new Uint8Array(MAX_SEATS);
   /** Called with each stop as it starts (the camera's kick). */
   onStop: ((s: Stop) => void) | null = null;
 
@@ -53,10 +58,20 @@ export class HitStops {
       const k = timedKey(e.look ?? 0);
       if (!k) continue;
       if (HEAVY_TEXT.has(e.text ?? '')) { this.heavyAt[e.who] = t; this.heavyEl[e.who] = e.look ?? 0; continue; }
+      if (e.text === 'sweep') { this.spinAt[e.who] = t; this.spinLen[e.who] = ARMS.sweepSpin[k] ?? 0; this.spinEl[e.who] = e.look ?? 0; this.spinHit[e.who] = 0; continue; }
       if (e.text !== 'strike') continue;
       const victims: number[] = [];
       for (const h of w.events) if (h.kind === 'hit' && h.src === e.who && h.who >= 0 && h.who !== e.who && (h.amount ?? 0) > 0 && !victims.includes(h.who)) victims.push(h.who);
       if (victims.length) this.start(w, e.who, t, STOP[k], false, victims, e.x2 !== undefined ? [e.x2 - e.x, (e.y2 ?? e.y) - e.y] : null);
+    }
+    // a Sweep's blade passing bodies as it turns: the first contact stops the swing; later ones only stop their victims
+    for (let i = 0; i < MAX_SEATS; i++) {
+      if (!(t - this.spinAt[i] <= this.spinLen[i] + 1 / 60)) continue;
+      const victims: number[] = [];
+      for (const h of w.events) if (h.kind === 'hit' && h.src === i && h.who >= 0 && h.who !== i && (h.amount ?? 0) > 0 && !h.dot && b.lastKind[h.who] === HIT_KIND.melee && !victims.includes(h.who)) victims.push(h.who);
+      if (!victims.length) continue;
+      this.start(w, i, t, STOP[timedKey(this.spinEl[i])], false, victims, null, !this.spinHit[i]);
+      this.spinHit[i] = 1;
     }
     // a Heavy's wave reaching its first body soon after the blow
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -69,14 +84,16 @@ export class HitStops {
     }
   }
 
-  private start(w: World, who: number, at: number, d: number, heavy: boolean, victims: number[], line: [number, number] | null): void {
+  /** Starts a stop; `seat` false: only its victims stop (a Sweep's later contacts), the swing and the camera go on. */
+  private start(w: World, who: number, at: number, d: number, heavy: boolean, victims: number[], line: [number, number] | null, seat = true): void {
     const b = w.bodies, v = victims[0];
     let [dx, dy] = line ?? [b.x[v] - b.x[who], b.y[v] - b.y[who]];
     const n = Math.hypot(dx, dy);
     if (n > 1e-6) { dx /= n; dy /= n; } else { dx = 1; dy = 0; }
     const s: Stop = { who, at, d, dx, dy, heavy, victims };
-    this.bySeat[who] = s;
     for (const j of victims) this.byVictim[j] = s;
+    if (!seat) return;
+    this.bySeat[who] = s;
     this.onStop?.(s);
   }
 
@@ -90,5 +107,5 @@ export class HitStops {
   }
   /** How far (s) body `j`'s drawn reaction is behind sim time `t`, after a stop it took. */
   victimLag(j: number, t: number): number { const s = this.byVictim[j]; return s ? stopLag(t - s.at, s.d) : 0; }
-  reset(): void { this.bySeat.fill(null); this.byVictim.fill(null); this.heavyAt.fill(-9); }
+  reset(): void { this.bySeat.fill(null); this.byVictim.fill(null); this.heavyAt.fill(-9); this.spinAt.fill(-9); }
 }

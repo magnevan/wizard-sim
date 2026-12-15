@@ -13,7 +13,7 @@
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
- *                            its attacks at the caster: the telegraphs)
+ *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
  *   &view=16                 ground in view top to bottom, u (the game shows 26)
@@ -134,6 +134,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   trap: { gob: [[2.45, 0, ARCH.swarmer]], hold: true },
   // goblins in a weapon's reach (the weapon pilot's clips)
   melee: { gob: [[-2.75, 0, ARCH.swarmer], [-2.95, 1.1, ARCH.swarmer], [-2.95, -1.1, ARCH.swarmer]], hold: true },
+  // goblins all round the caster (the Sweep's clips: its blade reaches each in turn)
+  ring: { gob: [[-2.7, 0, ARCH.swarmer], [-4, -1.3, ARCH.swarmer], [-5.3, 0, ARCH.swarmer], [-4, 1.3, ARCH.swarmer]], hold: true },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
   // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist
   far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },

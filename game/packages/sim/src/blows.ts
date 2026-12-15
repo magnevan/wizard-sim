@@ -5,7 +5,7 @@ import { ARMS, PERKS, SHAPES, STATUS, STRUCT } from './config';
 import { EL, elementName, queueFromCounts } from './elements';
 import { inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock } from './hit';
-import { cosTurns, sinTurns } from './trig';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { compile } from './compile';
 import { RES, taken } from './guards';
 import { PU, alive, stackOf, type World } from './world';
@@ -26,6 +26,11 @@ export interface Blow {
   /** The move event the view draws ('strike', 'sweep'). */
   move: string;
   ox?: number; oy?: number;
+  /**
+   * A timed Sweep's slice: only bodies whose bearing lies [from, to) turns behind `face` (the way the blade turns) are
+   * hit. The move event goes out with the first slice (from 0) only.
+   */
+  arc?: readonly [number, number];
 }
 
 /**
@@ -39,7 +44,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
   const heal = !!o.p?.heal, glass = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass);
   setHitKind(HIT_KIND.melee);
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === src || !inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i])) continue;
+    if (!alive(w, i) || i === src || !(o.arc ? inArc(x, y, face, o.arc, o.reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i]))) continue;
     // a full-circle sweep pushes outward from you, not along your facing
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
     let dealt = o.p ? hit(w, i, o.p, hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), false) : 0;
@@ -53,7 +58,15 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     if (!heal) addKnock(w, i, ux, uy, o.knock);
     hitEvent(w, i, dealt, o.look, src);
   }
-  w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach });
+  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach });
+}
+
+/** Is a body within `reach` of (ox, oy), its centre's bearing [arc[0], arc[1]) turns behind `face`? */
+function inArc(ox: number, oy: number, face: number, arc: readonly [number, number], reach: number, px: number, py: number, pr: number): boolean {
+  const dx = px - ox, dy = py - oy, d = len(dx, dy);
+  if (d > reach + pr) return false;
+  const behind = d < 1e-6 ? 0 : (((face - atan2Turns(dy, dx)) % 1) + 1) % 1;
+  return behind >= arc[0] && behind < arc[1];
 }
 
 /**
@@ -61,12 +74,12 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
  * (ARMS.blow*): a Strike with half undefined, a Sweep with half 0.5. `scale` multiplies the power,
  * `reach` the reach, `knock` the knockback. Spends nothing (hands.ts does).
  */
-export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number } = {}): void {
+export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number] } = {}): void {
   const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? elementName(el) : 'staff');
   const p = el ? payloadOf(compile(queueFromCounts(s.weaponEls, i), 'conjure')) : null;
   weaponBlow(w, i, face, {
     half: o.half ?? n.half, reach: n.reach * (o.reach ?? 1), dmg: n.dmg, knock: n.knock * (o.knock ?? 1),
-    scale: o.scale ?? 1, look: el, p, move,
+    scale: o.scale ?? 1, look: el, p, move, arc: o.arc,
   });
 }
 

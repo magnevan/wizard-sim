@@ -16,6 +16,7 @@ import {
   TAP,
   elementName,
   heavyCharge,
+  sweepTurn,
   type World,
 } from '@wizard-sim/sim';
 import { extrasOf } from '../../art/accent';
@@ -29,6 +30,8 @@ import { stopWarp, strikeStopOf } from '../hitstop';
 type Frame = Pick<SpellFrame, 'bodyAt' | 'wardMesh' | 'castAt' | 'weaponAt' | 'weaponBase'> & { t: number; alpha: number; lights?: SpellLights };
 type Ground = (x: number, y: number) => number;
 const tau = 2 * Math.PI;
+/** A timed Sweep's ring lingers this long (s) after its spin. */
+const SWEEP_TAIL = 0.3;
 const noise = (n: number) => {
   const v = Math.sin(71.47 * n) * 9712;
   return v - Math.floor(v);
@@ -46,8 +49,11 @@ interface Trace {
   face: number;
   reach: number;
   life: number;
-  /** A timed blow's hit-stop (s, hitstop.ts): the trace holds with the swing, then catches up. */
+  /** A timed blow's hit-stop (s, hitstop.ts): the trace holds with the swing, then catches up, from `stopAt` s after it began (0 default). */
   stop?: number;
+  stopAt?: number;
+  /** A timed Sweep's spin (s, sim ARMS.sweepSpin): its ring is drawn behind the blade as it turns. */
+  spin?: number;
 }
 
 /** Only moves and contacts need history. All holds, conjures and flying geometry follow the world directly. */
@@ -97,8 +103,9 @@ export class WeaponFx {
         const dx = (e.x2 ?? e.x) - e.x,
           dy = (e.y2 ?? e.y) - e.y;
         const tint = material(el, s.weaponEls, e.who);
-        const life = move === 'sweep' ? 0.53 : el === EL.earth ? 0.55 : el === EL.life ? 0.27 : 0.35;
-        this.traces.push({
+        const spin = move === 'sweep' && strikeStopOf(el) ? (ARMS.sweepSpin[elementName(el)] ?? 0) : 0;
+        const life = spin ? spin + SWEEP_TAIL : move === 'sweep' ? 0.53 : el === EL.earth ? 0.55 : el === EL.life ? 0.27 : 0.35;
+        const swung: Trace = {
           tick,
           who: e.who,
           move,
@@ -109,7 +116,9 @@ export class WeaponFx {
           face: Math.atan2(dy, dx),
           reach: Math.hypot(dx, dy),
           life,
-        });
+          ...(spin ? { spin } : {}),
+        };
+        this.traces.push(swung);
         let struck = false;
         for (const hit of w.events) {
           if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && hit.look === e.look) {
@@ -117,8 +126,17 @@ export class WeaponFx {
             struck = true;
           }
         }
-        const d = move === 'strike' && struck ? strikeStopOf(el) : 0;
-        if (d) this.traces.items[this.traces.items.length - 1].stop = d;
+        const d = (move === 'strike' || (move === 'sweep' && spin)) && struck ? strikeStopOf(el) : 0;
+        if (d) swung.stop = d; // the swing's trace, not the contact bursts pushed after it
+        continue;
+      }
+      // a timed Sweep's blade reaching a body later in its spin: its contact, and the first one's stop (hitstop.ts)
+      if ((e.kind === 'hit' || e.kind === 'heal') && !e.dot && e.src !== undefined && e.src >= 0 && e.src < MAX_SEATS && w.bodies.lastKind[e.who] === HIT_KIND.melee) {
+        const r = this.traces.items.findLast((q) => q.who === e.src && q.spin && q.el === e.look);
+        if (r && r.tick !== tick && (tick - r.tick) / 60 <= r.spin! + 1 / 60) {
+          this.contact(tick, e.x, e.y, r.el, r.tint);
+          if (r.stop === undefined) { r.stop = strikeStopOf(r.el); r.stopAt = (tick - r.tick) / 60; }
+        }
       }
       if (e.kind === 'hit' && w.bodies.lastKind[e.who] === HIT_KIND.wave && w.bodies.lastHit[e.who] === tick) {
         const waves = w.waves;
@@ -201,7 +219,8 @@ export class WeaponFx {
         }
     }
     for (const r of this.traces.items) {
-      const k = stopWarp(t - r.tick / 60, r.stop ?? 0) / r.life;
+      const age = t - r.tick / 60, from = r.stopAt ?? 0;
+      const k = (age < from ? age : from + stopWarp(age - from, r.stop ?? 0)) / r.life;
       if (k < 0 || k >= 1) continue;
       const g = ground(r.x, r.y);
       if (r.move === 'hit' || r.move === 'split') {
@@ -443,7 +462,7 @@ function breaker(
 }
 function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, socket?: Point) {
   const { x, y, face, reach, el, move, tint: p } = r,
-    fade = 1 - k,
+    fade = r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k,
     sweep = move === 'sweep';
   const point = (d: number, s: number, h: number): Point => [
     x + Math.cos(face) * d - Math.sin(face) * s,
@@ -453,8 +472,10 @@ function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, sock
   const half = sweep
     ? Math.PI
     : tau * ((ARMS.blowHalf as Record<string, number>)[elementName(el)] ?? SHAPES.swingHalfAngle);
+  // a timed Sweep's ring runs from where its spin started (u 0) to the blade (u 1), the way the blade turns (sim sweepTurn)
+  const turned = r.spin ? tau * sweepTurn((k * r.life) / r.spin) : 0;
   const arc = (u: number, back: number, h: number): Point => {
-    const a = face + (2 * u - 1) * half + (sweep ? k * 2 : 0);
+    const a = r.spin ? face - turned * u : face + (2 * u - 1) * half + (sweep ? k * 2 : 0);
     return [x + (reach - back) * Math.cos(a), g + h, y + (reach - back) * Math.sin(a)];
   };
   if (el === EL.water) {
@@ -709,7 +730,7 @@ function quake(b: WeaponSurface, p: number, at: Profile, d: number, fade: number
 
 function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Profile, arc: Profile, socket?: Point) {
   const { el, reach, move, tint: p } = r,
-    fade = 1 - k,
+    fade = r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k,
     loop = move === 'sweep';
   if (el === EL.fire) flames(b, p, arc, t, fade, loop, 0.68);
   if (el === EL.earth) {

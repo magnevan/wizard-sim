@@ -29,6 +29,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
     ('E', 't-shore', 'the low shore', -8.5, 'meadow', 'open', True),
+    ('z', 't-grove', 'groves of birch and oak along the coast road', 0, 'meadow', 'open', True),
     ('r', 't-shore-road', 'the shore roads', -8.5, 'dirt', 'open', True),
     ('l', 't-ledge', "the infirmary road's ledge, half way down the cliff", -4.25, 'paving', 'parapet', True),
     ('I', 't-infirmary', 'the infirmary (a stand-in for the built one)', -8.5, 'sand', 'open', True),
@@ -137,6 +138,10 @@ rect('R', 384, -62, 396, -54); rect('l', 346, -58, 382, -54); rect('l', 338, -58
 rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
 rect('R', 200, -128, 216, -122, only='AR'); rect('R', -130, -40, -114, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
 
+# groves along the coast road (walks A and B): trees by the main gate road, and round the lawn run up to the battery,
+# where walk B's ambush comes out of them (the scatter g-coast)
+for c, r in (((140, -78), 10), ((196, -74), 7), ((300, -80), 8), ((350, -92), 10), ((394, -106), 8), ((336, -132), 9), ((374, -142), 7)):
+    disc('z', c, r, only='A')
 # the start, the yard, the cistern
 rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
@@ -205,6 +210,12 @@ objects = [
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
     flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
+    {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
+     'pieces': ['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.bush-yellow']},
+    {'kind': 'dress', 'id': 'd-coast', 'name': 'the coast road: vines down the cliff, benches over the sea', 'style': 'coast-road', 'seed': 4,
+     'area': [cx(120), cy(-140), cx(400), cy(-10)]},
+    # walk A's cue at the gorge bridge, seen from the main gate (pin p4): a bell tower at the bridge's east head
+    {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bell-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the bell tower at the gorge bridge'},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):

@@ -1,58 +1,122 @@
 import * as THREE from 'three';
+import { optOn } from '../dev-options';
 
 // Meshy exports are centred in a unit box with 0.95 units on the long axis.
 const V = THREE.Vector3;
 const up = new V(0, 1, 0);
 const bowScale = 1.68;
 
-function disc(radius: number, depth: number, colour: number) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 20), new THREE.MeshStandardMaterial({ color: colour }));
-  mesh.geometry.scale(1, 1, depth / radius);
-  return mesh;
+// The force field's glass, carried: clear and faintly gold, its edges in the field's gold (docs/systems/spell-look.md, Shield).
+const GOLD = 0xffb229;
+function glass(tint = 0xfff2d0, opacity = 0.28) {
+  return new THREE.MeshStandardMaterial({
+    name: 'arm glass', color: tint, transparent: true, opacity, roughness: 0.05, metalness: 0.1,
+    emissive: 0x3a2400, side: THREE.DoubleSide, depthWrite: false,
+  });
+}
+function gold() {
+  return new THREE.MeshStandardMaterial({ name: 'arm gold', color: GOLD, emissive: 0x8a4a00, metalness: 0.6, roughness: 0.3 });
+}
+/** A gold tube along points (in the guard's face plane, +Z out of it). */
+function rail(points: THREE.Vector3[], r: number, mat: THREE.Material, closed = false) {
+  const curve = new THREE.CatmullRomCurve3(points, closed, 'catmullrom', 0.2);
+  return new THREE.Mesh(new THREE.TubeGeometry(curve, points.length * 8, r, 8, closed), mat);
 }
 
+/** Mirror (round shield-12, pick 3): a short curved arc of the barrier, bowed out from the wizard's side. */
+function mirrorArc() {
+  const g = new THREE.Group(), rim = gold();
+  const R = 0.62, span = 1.5, h = 0.9;   // radius of its curve, the arc's angle, its height
+  const pane = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 32, 1, true, -span / 2, span), glass());
+  pane.position.z = -R * Math.cos(span / 2) - 0.0;
+  // the cylinder's arc faces +Z at theta 0 (Three.js puts theta 0 at +Z)
+  g.add(pane);
+  const edge = (y: number) => rail(Array.from({ length: 9 }, (_, k) => {
+    const a = -span / 2 + (span * k) / 8;
+    return new THREE.Vector3(R * Math.sin(a), y, R * Math.cos(a) + pane.position.z);
+  }), 0.028, rim);
+  g.add(edge(h / 2), edge(-h / 2));
+  for (const s of [-1, 1]) {
+    const a = (s * span) / 2;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, h, 8), rim);
+    post.position.set(R * Math.sin(a), 0, R * Math.cos(a) + pane.position.z);
+    g.add(post);
+  }
+  return g;
+}
+
+/** Spark (shield-12 pick 2): two curved gold prongs facing each other; the bolts held between them are the face (guards.ts). */
+function sparkProngs() {
+  const g = new THREE.Group(), rim = gold();
+  for (const s of [-1, 1]) {
+    const pts = [[0.2, 0.42], [0.36, 0.26], [0.42, 0], [0.36, -0.26], [0.2, -0.42]].map(([x, y]) => new THREE.Vector3(s * x, y, 0));
+    g.add(rail(pts, 0.035, rim));
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), glass(0xe8dcff, 0.6));
+    shard.position.set(s * 0.44, 0, 0.02);
+    g.add(shard);
+  }
+  return g;
+}
+
+/** Tide (shield-12 pick 4): a gold bar with a curtain of water hanging from it; the falling streaks and splashes are guards.ts's. */
+function tideCurtain() {
+  const g = new THREE.Group(), rim = gold();
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.86, 10), rim);
+  bar.rotation.z = Math.PI / 2;
+  bar.position.y = 0.42;
+  g.add(bar);
+  for (const s of [-1, 1]) {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), rim);
+    knob.position.set(s * 0.44, 0.42, 0);
+    g.add(knob);
+  }
+  const sheet = new THREE.PlaneGeometry(0.78, 0.84, 12, 12);
+  const p = sheet.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    const x = p.getX(k), y = p.getY(k), down = (0.42 - y) / 0.84;
+    p.setZ(k, 0.04 * Math.sin(x * 11) * down);
+    p.setX(k, x * (1 + 0.12 * down));
+  }
+  sheet.computeVertexNormals();
+  const water = new THREE.MeshStandardMaterial({ name: 'arm curtain', color: 0xffffff, transparent: true, opacity: 0.62, roughness: 0.08, side: THREE.DoubleSide, depthWrite: false });
+  const curtain = new THREE.Mesh(sheet, water);
+  curtain.name = 'tide_curtain';
+  curtain.visible = !optOn('tideorbit');
+  g.add(curtain);
+  return g;
+}
+
+/** Prism (shield-12 pick 6): a hexagonal pane of clear glass in gold, a magenta glyph ring and its stored heart inside. */
+function prismHex() {
+  const g = new THREE.Group(), rim = gold();
+  const pane = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.07, 6), glass(0xfff0fa, 0.3));
+  pane.rotation.x = Math.PI / 2;
+  pane.rotation.y = Math.PI / 6;
+  g.add(pane);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 8, 6), rim);
+  g.add(edge);
+  const magenta = new THREE.MeshStandardMaterial({ name: 'arm glyph', color: 0xff44ca, emissive: 0xa0106a, roughness: 0.3 });
+  for (const z of [0.04, -0.04]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 48), magenta);
+    ring.position.z = z;
+    g.add(ring);
+    for (let k = 0; k < 4; k++) {
+      const tick = new THREE.Mesh(new THREE.OctahedronGeometry(0.03), magenta);
+      const a = (k * Math.PI) / 2;
+      tick.position.set(0.27 * Math.cos(a), 0.27 * Math.sin(a), z);
+      tick.scale.set(a % Math.PI ? 0.6 : 1.6, a % Math.PI ? 1.6 : 0.6, 0.5);
+      g.add(tick);
+    }
+  }
+  const heart = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 10), new THREE.MeshStandardMaterial({ color: 0xffd0f4, emissive: 0xff3cc8, emissiveIntensity: 1.4 }));
+  heart.name = 'prism_heart';
+  g.add(heart);
+  return g;
+}
+
+// why: design/2026-12-15-guards-redo
 function guards() {
-  const mirror = disc(0.37, 0.082, 0xffc841);
-  mirror.material.metalness = 0.88;
-  mirror.material.roughness = 0.24;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 10, 64), mirror.material.clone());
-  rim.material.roughness = 0.42;
-  mirror.add(rim);
-
-  const spark = new THREE.Group();
-  const violet = new THREE.MeshStandardMaterial({ color: 0x9424ef, emissive: 0x380675 });
-  spark.add(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.043, 6, 40), violet));
-  const barb = new THREE.ConeGeometry(0.072, 0.19, 4);
-  for (let i = 0; i < 10; i++) {
-    const a = i * Math.PI / 5;
-    const tooth = new THREE.Mesh(barb, violet);
-    tooth.position.set(0.365 * Math.cos(a), 0.365 * Math.sin(a), 0);
-    tooth.rotation.z = a - 0.68;
-    spark.add(tooth);
-  }
-
-  const tide = disc(0.41, 0.105, 0x1399ec);
-  tide.material.name = 'arm water';
-  tide.material.roughness = 0.18;
-  const crystal = new THREE.CylinderGeometry(0.24, 0.39, 0.12, 6, 1, true).toNonIndexed();
-  crystal.computeVertexNormals();
-  crystal.rotateX(Math.PI / 2);
-  crystal.translate(0, 0, 0.06);
-  // A raised table and six bevels on each side.
-  const prism = new THREE.Group();
-  const pink = new THREE.MeshStandardMaterial({ name: 'arm magenta', color: 0xff44ca, roughness: 0.14 });
-  const table = new THREE.ConeGeometry(0.24, 0.065, 6, 1, true).toNonIndexed();
-  table.computeVertexNormals();
-  table.rotateX(Math.PI / 2);
-  table.translate(0, 0, 0.1525);
-  for (const angle of [0, Math.PI]) {
-    const half = new THREE.Mesh(crystal, pink);
-    half.rotation.y = angle;
-    const cap = new THREE.Mesh(table, pink);
-    half.add(cap);
-    prism.add(half);
-  }
-  return { mirror, spark, tide, prism };
+  return { mirror: mirrorArc(), spark: sparkProngs(), tide: tideCurtain(), prism: prismHex() };
 }
 
 // why: code/2026-12-15-wizard-arms

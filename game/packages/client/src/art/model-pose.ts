@@ -132,13 +132,15 @@ const partIs = (o: THREE.Object3D, re: RegExp) => partName(o).split('|').some((n
 /**
  * The guards' animated shells (docs/explorations/2026-11-17-guard-refinement.md), by the Blender material's name:
  * 1 a rainbow sweeping across (the Prism), 2 a slow hot pulse (the Ember's core), 3 a dithered see-through ward with
- * rings rippling out (the Mirror's halo), 4 swirling water (Tide), 5 hot seams (Ember and sword). 0 for every other material.
+ * rings rippling out (the Mirror's halo), 4 swirling water, 5 hot seams (Ember and sword), 6 a falling curtain of water
+ * (Tide). 0 for every other material.
  */
 function fxModeOf(name: string): number {
   if (/^arm magenta/.test(name)) return 1;
   if (/^arm (flame core|ember red)/.test(name)) return 2;
   if (/^arm halo/.test(name)) return 3;
   if (/^arm water/.test(name)) return 4;
+  if (/^arm curtain/.test(name)) return 6;
   if (name === 'sword' || name === 'ember') return 5;
   return 0;
 }
@@ -173,6 +175,15 @@ export const FX_FRAG = `
     float wave = sin(5.0*a + sin(3.0*a + fxTime) + 0.6*sin(17.0*r - fxTime*3.0));
     float foam = smoothstep(0.81, 0.99, r + wave*0.14);
     albedo = mix(mix(vec3(0.04,0.24,0.72), vec3(0.06,0.88,1.0), 0.45 + 0.32*wave + 0.22*r), vec3(0.93,1.0,1.0), foam);
+  } else if (fxMode == 6) {
+    // the Tide's curtain: water falling from its bar in streaks, deep teal between them, torn to foam at the foot
+    float col = vFx.x * 31.0 + 2.0 * sin(vFx.x * 9.0);
+    float lane = fract(sin(floor(col) * 12.9898) * 43758.5453);
+    float fall = fract(vFx.y * (2.2 + lane) + fxTime * (1.4 + 0.8 * lane) + lane);
+    float streak = smoothstep(0.55, 1.0, sin(col * 6.2832) * 0.5 + 0.5) * smoothstep(0.35, 0.95, fall);
+    float foot = smoothstep(-0.22, -0.42, vFx.y + 0.04 * sin(vFx.x * 23.0 + fxTime * 5.0));
+    albedo = mix(vec3(0.03, 0.27, 0.36), vec3(0.42, 0.86, 0.92), 0.25 + 0.6 * streak);
+    albedo = mix(albedo, vec3(0.93, 0.99, 1.0), max(foot, 0.75 * streak * step(0.85, fall)));
   }
   // an infused weapon's element-bearing part (infuse.ts MAT): the element as its material, alive but solid
   if (infHead > 0.5 && infMode > 0) {
@@ -859,9 +870,8 @@ function placeGuard(inst: Inst, w: number, sling = 0, time = 0): void {
     if (!Number.isFinite(qC.w) || !Number.isFinite(qB.w)) continue;
     qw.copy(qC).slerp(qB, w);
     const roll = c.name === 'leaf' ? 0.11 * Math.sin(time * 2.8) + 0.035 * Math.sin(time * 6.4)
-      : c.name === 'spark' ? time * 0.48 : c.name === 'tide' ? time * 1.7 : 0;
+      : c.name === 'spark' ? 0.04 * Math.sin(time * 2.2) : 0;
     if (roll) qw.premultiply(qa.setFromAxisAngle(gN.applyQuaternion(qw), roll));
-    if (c.name === 'tide') qw.premultiply(qa.setFromAxisAngle(gL, -0.23 * (1 - sling)));
     pC.lerp(pB, w);
     if (c.name === 'spark') pC.y += 0.055 * Math.sin(time * 3);
     // the carrier's new origin: the middle at its spot, the rest turned round it

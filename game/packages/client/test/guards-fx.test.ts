@@ -24,8 +24,9 @@ describe('guard effects', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
     const draw = () => {
       fx.draw(w, 1.1, cam, () => prop);
-      const buf = fx.batch.glowBuf;
-      return buf.pos.slice(0, buf.n * 3);
+      // the glow, plus the solid and tinted parts (the Tide's drops and streams)
+      const { glowBuf, solidBuf, tintBuf } = fx.batch;
+      return [glowBuf, solidBuf, tintBuf].flatMap((buf) => [...buf.pos.slice(0, buf.n * 3)]);
     };
     for (const [name, id] of DEV_GUARDS) {
       fx.reset();

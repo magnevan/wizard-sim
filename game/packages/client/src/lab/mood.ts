@@ -91,11 +91,22 @@ function installHaze(max: number): void {
   hazeChunks = true;
 }
 
+/** Materials already kept out of the haze, so the sweep only touches new ones. */
+const unhazed = new WeakSet<THREE.Material>();
+const unhaze = (x: THREE.Material) => {
+  if (unhazed.has(x)) return;
+  unhazed.add(x);
+  const f = x as THREE.Material & { fog?: boolean };
+  if (f.fog) { f.fog = false; x.needsUpdate = true; }
+};
 const clearFog = (o: THREE.Object3D) => {
   const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
   if (!mat) return;
-  for (const x of Array.isArray(mat) ? mat : [mat]) if ((x as { fog?: boolean }).fog) { (x as { fog?: boolean }).fog = false; x.needsUpdate = true; }
+  if (Array.isArray(mat)) for (let i = 0; i < mat.length; i++) unhaze(mat[i]); else unhaze(mat);
 };
+/** Frames between sweeps for new things outside the world (a spell or body that appears; it may show a little haze until then). */
+const SWEEP_EVERY = 15;
+let sweepIn = 0;
 
 /**
  * Each frame: the haze's heights from the ground the view is on (u), and the sun's way for the water's glitter. Only
@@ -106,7 +117,10 @@ export function hazeAt(scene: THREE.Scene, world: THREE.Object3D, groundY: numbe
   const f = scene.fog as THREE.Fog | null, m = MOODS[MOOD.name];
   if (f && m.haze) {
     f.near = groundY - m.haze.top * upm; f.far = groundY - m.haze.depth * upm;
-    for (const c of scene.children) if (c !== world) c.traverse(clearFog);
+    if (--sweepIn <= 0) {
+      sweepIn = SWEEP_EVERY;
+      for (let i = 0; i < scene.children.length; i++) if (scene.children[i] !== world) scene.children[i].traverse(clearFog);
+    }
   }
   const d = MOOD_U.mdSun.value;
   d.set(sun.x - target.x, sun.y - target.y, sun.z - target.z, d.w);

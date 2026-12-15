@@ -32,6 +32,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `magicka-study/`: sheets read from Magicka 1's effect files.
 - `port-3d-review/`: The Court in 3D, step 0 of the port.
 - `segments/`: one working document per campaign segment.
+- `opening-paper-map/`: the whole opening on one to-scale sheet, for the user to mark up into the district.
 - `element-order/`: the order elements are learned in the opening.
 - `weapon-variants/`: every weapon and infusion the rules allow.
 - `spell-atlas/`: the spell tree as a form x cast grid; `rules-d.js` is the rules' source of truth (the game's since 2026-12-13; `rules-c.js` is the old set).

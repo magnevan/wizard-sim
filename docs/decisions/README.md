@@ -44,10 +44,24 @@ Nothing proposed.
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### The opening and the battery
+
+- 2026-12-11 · [The battery stands at the east end of the ward line, across the river from it](design/2026-12-11-battery-at-the-end-of-the-ward-line.md)
+- 2026-12-10 · [The waterworks is not tied to the battery by a spreading fire; fire creatures are the likely fight there](design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md)
+
 ### Maps and content
 
 - 2026-12-10 · [Buildings from the map editor stand in the game as solid walls, and their porch steps are walked up](design/2026-12-10-buildings-solid-walk-up-steps.md)
+- 2026-12-10 · [The camera may pull out at some lookouts](design/2026-12-10-camera-pulls-out-at-lookouts.md)
 - 2026-12-06 · [Buildings are built procedurally in the map editor, from volumes](design/2026-12-06-procedural-buildings.md)
+
+### World, map and story
+
+- 2026-12-15 · [The opening is one seamless world, built a slice at a time](design/2026-12-15-seamless-world-slice-first.md)
+- 2026-12-11 · [The cliff road climbs in three tiers and brings you home by the west gate](design/2026-12-11-cliff-road-in-three-tiers.md)
+- 2026-12-11 · [You are graduates, on the morning your postings are read out](design/2026-12-11-graduates-on-posting-morning.md)
+- 2026-12-11 · [You are not a brand-new cohort](design/2026-12-11-not-a-new-cohort.md)
+- 2026-12-11 · [The opening starts in an open court, with the yard beside it](design/2026-12-11-open-court-start-beside-the-yard.md)
 
 ### Visuals and deaths
 
@@ -72,6 +86,7 @@ Nothing proposed.
 
 ### Sim and determinism
 
+- 2026-12-14 · [A party walking through a gate comes in by the next room's matching gate, carried as the checkpoint `arrive:<marker>`](code/2026-12-14-arrive-by-gate.md)
 - 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
 - 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
 - 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
@@ -80,6 +95,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)
@@ -129,8 +145,10 @@ Nothing proposed.
 ### Content pipeline
 
 - 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)
+- 2026-12-14 · [Review pins in the game are the map editor's pins, and Go starts the room at a point](code/2026-12-14-pins-in-the-game.md)
 - 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)
 - 2026-12-12 · [Every scene file is kept in the editor's one layout, by a test; the two that weren't were rewritten once](code/2026-12-12-scene-files-one-layout.md)
+- 2026-12-11 · [The opening's grey walk is one generated room](code/2026-12-11-grey-walk-one-room.md)
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)
 - 2026-12-10 · [A map editor save re-exports the sim's room, in the compile worker, writing only what changed](code/2026-12-10-editor-save-exports-room.md)
 - 2026-12-07 · [Meshy goes through the hosted MCP server](code/2026-12-07-meshy-hosted-mcp.md)

@@ -136,7 +136,7 @@ function sprite(text: string, bg: string, fg = '#fff'): THREE.Sprite {
 
 /**
  * The scene's own markers (`kind: "marker"`): the four seats' starts, the gates and doors, the practice dummies and tagged
- * spots (landmark, vista), which tools/kit/room.py exports to the sim. Each is a flag: a ring on the floor, a stem and
+ * spots (landmark, vista, lookout), which tools/kit/room.py exports to the sim. Each is a flag: a ring on the floor, a stem and
  * its id on a label, coloured by role; a selected one is yellow.
  */
 const MARK_COLORS: [RegExp, string][] = [[/^start-/, '#2f6fd0'], [/^gate-/, '#2e8b57'], [/^door-/, '#7a5a2e'], [/^dummy-/, '#c06a1e']];
@@ -1277,7 +1277,7 @@ function renderTools() {
 }
 
 /** The tags a marker may carry (game/content/tags.json markers; room.py refuses any other). */
-const MARK_TAGS = ['gap', 'landmark', 'vista'];
+const MARK_TAGS = ['gap', 'landmark', 'vista', 'lookout'];
 /** A marker's inspector: its id (what the sim knows it by), its tag and what the sim does with it. */
 function markerBox(o: Obj): HTMLElement {
   const box = document.createElement('div'), role = /^start-[0-3]$/.test(o.id) ? `seat ${Number(o.id.slice(6)) + 1}'s start` : /^dummy-\d+$/.test(o.id) ? 'a practice dummy (the sandbox spawns one here)' : /^gate-/.test(o.id) ? 'an exit' : /^door-/.test(o.id) ? 'a door' : o.tag ? `a ${o.tag} spot` : 'a named spot';
@@ -1304,7 +1304,7 @@ const pieceName = (p: string) => p.replace(/^(vignette|setpiece|building|marker)
  */
 const MARK_KINDS: [string, string][] = [
   ['start-0', 'start 0 (seat 1)'], ['start-1', 'start 1 (seat 2)'], ['start-2', 'start 2 (seat 3)'], ['start-3', 'start 3 (seat 4)'],
-  ['gate', 'gate (an exit)'], ['door', 'door'], ['dummy', 'practice dummy'], ['landmark', 'landmark (tag)'], ['vista', 'vista (tag)'], ['gap', 'enemy gap (tag)'],
+  ['gate', 'gate (an exit)'], ['door', 'door'], ['dummy', 'practice dummy'], ['landmark', 'landmark (tag)'], ['vista', 'vista (tag)'], ['lookout', 'lookout (tag; a marker <its id>-at is what it shows)'], ['gap', 'enemy gap (tag)'],
 ];
 /** How far (px) the pointer must go with a prop or marker held before it is a drag; less is a click, which only selects. */
 const DRAG_PX = 5;
@@ -1313,7 +1313,7 @@ async function placeMarker(k: string, at: [number, number]) {
   if (!sc) return;
   const have = sc.objects.find((o) => o.id === k);
   if (have) { await apply([{ op: 'set', id: k, at }], `move ${k}`); sel = { type: 'obj', id: k }; highlightSel(); renderInspect(); return; }
-  const tag = ['landmark', 'vista', 'gap'].includes(k) ? k : undefined, fixed = /^start-[0-3]$/.test(k);
+  const tag = ['landmark', 'vista', 'lookout', 'gap'].includes(k) ? k : undefined, fixed = /^start-[0-3]$/.test(k);
   const free = fixed ? k : (() => { for (let n = k === 'dummy' ? 0 : 1; ; n++) if (!sc!.objects.some((o) => o.id === `${k}-${n}`)) return `${k}-${n}`; })();
   const r = await apply([{ op: 'add', kind: 'marker', id: free, at, ...(tag ? { tag } : {}) }], `place ${free}`);
   if (r?.minted?.[0]) { sel = { type: 'obj', id: r.minted[0] }; highlightSel(); renderInspect(); }

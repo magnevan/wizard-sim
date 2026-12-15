@@ -18,6 +18,7 @@
     "check:browser": "npm run build && node scripts/browser-check.mjs",
     "shot:lab": "node scripts/lab-shot.mjs",
     "shot:3d": "node scripts/play3d-shot.mjs",
+    "film:walks": "node scripts/walk-film.mjs",
     "shot:cast3d": "node scripts/cast3d-shots.mjs",
     "shot:arcane3d": "node scripts/arcane3d-clips.mjs",
     "clip:cold3d": "node scripts/cold3d-clips.mjs",

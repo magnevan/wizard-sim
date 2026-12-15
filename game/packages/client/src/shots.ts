@@ -64,6 +64,8 @@ const SHOTS: Record<string, Shot> = {
   'opening-yard': { room: 'opening', wiz: [[226, 182], [228, 183]], gob: [], face: 0.5 },
   // the battery set into the one world: its rear yard and well from inside the south gate, and its wall, defences and killing
   // ground with goblins at the stakes
+  // walk B half way up its lawn run: the battery's smoking stack ahead over the groves (walker pin p7)
+  'opening-battery-cue': { room: 'opening', wiz: [[668, 170], [671, 171]], gob: [], face: 0.625 },
   'opening-battery': { room: 'opening', wiz: [[605, 114], [609, 115]], gob: [], face: 0.75 },
   'opening-battery-wall': { room: 'opening', wiz: [[590, 100], [594, 101]], gob: [[582, 73], [584, 72.5], [626, 71], [628, 71.5], [603, 66]], face: 0.75 },
   'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },

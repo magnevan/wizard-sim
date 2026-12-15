@@ -2569,4 +2569,22 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the guards',
   },
+  {
+    id: 'shield-13',
+    group: 'Shield',
+    topic: 'Guards',
+    tab: 'Redo: built',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'The four guards built from your picks',
+    lead: 'Your picks on shield-12 (Mirror 3, Spark 2, Tide 4, Prism 6), built in the game from Shield’s glass. Each clip is close up at quarter speed, in three parts: carried, then raised to block a practice bolt; a parry; the Retreat. A red frame marks each contact. Only the look changed. Each guard still does what it did before.',
+    items: [
+      { id: 'mirror', title: 'Mirror buckler: the curved arc', text: 'A short arc of the barrier bowed round the wizard’s side, clear glass with gold along its top, foot and ends, gold glints crossing it. The glance and the parry flash are the old ones.', vid: [['guard-2-mirror-slow.mp4', 'Carried and block · parry · Retreat (quarter speed)']], ask: 'How is the Mirror?' },
+      { id: 'spark', title: 'Spark: two prongs', text: 'Two gold prongs facing each other, small crystal shards on their backs. The face is bolts held between them, white cores in Lightning’s lavender. Each bolt is a still frame, redrawn several times a second, with twin streaks and forks now and then, and more of them while raised. It no longer spins.', vid: [['guard-2-spark-slow.mp4', 'Carried and block · parry · Retreat (quarter speed)']], ask: 'How is the Spark?' },
+      { id: 'tide', title: 'Tide: the water curtain', text: 'A gold bar with a curtain of water hanging from it: streaks fall down it, it tears to foam at the foot, and drops fall to the paving. It no longer spins.', vid: [['guard-2-tide-slow.mp4', 'Carried and block · parry · Retreat (quarter speed)']], ask: 'How is the Tide curtain?' },
+      { id: 'tide-orbit', title: 'Tide: orbiting water (your variant)', text: 'Your note: “I was thinking of something like that, but the water orbiting”. The same bar, with two streams of water wheeling round it in place of the curtain, flinging drops. In the game it is Tune › URL options › Tide shield: orbiting water (?tideorbit=1). Pick the one to keep.', vid: [['guard-2-tide-orbit-slow.mp4', 'Carried and block · parry · Retreat (quarter speed)']], ask: 'Curtain or orbit?', choices: [['curtain', 'The curtain'], ['orbit', 'The orbit'], ['neither', 'Neither yet']] },
+      { id: 'prism', title: 'Prism: the hexagon', text: 'A hexagonal pane of clear glass in gold, with a magenta glyph ring and a stored heart inside. A faint spectrum leaves its far edge and brightens while it’s raised or struck.', vid: [['guard-2-prism-slow.mp4', 'Carried and block · parry · Retreat (quarter speed)']], ask: 'How is the Prism?' },
+    ],
+    general: 'Anything else about the guards',
+  },
 ];

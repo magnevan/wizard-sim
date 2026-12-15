@@ -7,7 +7,7 @@
  * A building (building mode's, kit-buildings.ts) fades by its volumes besides: each vertex carries its volume's index
  * (place.ts mergeBuilding, `fadeVol`), and a volume a ray to a wizard passes through thins out to a ghost above a low
  * band at its foot, so the whole roof and upper wall of the range in the way go, and its footprint stays readable.
- * Each volume eases in and out on its own.
+ * Each volume eases in and out on its own, and its shadow thins with it.
  *
  * A piece is found by rays from the camera to five points on the wizard (feet, middle, head, a little to each side)
  * and four on the ground round it,
@@ -84,8 +84,19 @@ const VOL_FRAG = `
     keep = min(keep, mix(1.0, cutGhost.x, cutVol[vi] * up));
   }`;
 
+/** A faded volume's shadow: the same thinning, dithered in the light's view, so the ghost doesn't leave its shade behind. */
+const SHADOW_FRAG = `
+  {
+  float keep = 1.0;
+  ${VOL_FRAG}
+  ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
+  if (keep < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
+  }`;
+
 interface Cutting {
   o: Occluder; k: { value: number }; mats: Map<THREE.Mesh, THREE.Material | THREE.Material[]>;
+  /** a building's meshes' own shadow materials (mostly none), handed back with the rest */
+  depth: Map<THREE.Mesh, THREE.Material | undefined>;
   /** a building's volumes: each one's eased amount (the shader's cutVol), and the linear ramp it is eased from */
   vol: { value: number[] } | null; lin: number[];
 }
@@ -185,23 +196,38 @@ export class Fader {
         Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutBase: base } : {});
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${byVol ? VOL_DECL : ''}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
-        if (byVol) {
-          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol; varying float vCutY;')
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol; vCutY = (modelMatrix * vec4(transformed, 1.0)).y;');
-        }
+        if (byVol) VERT(sh);
       };
       c.customProgramCacheKey = () => `${key()}|cut${byVol ? 'v' : ''}`;
       return c;
     };
+    const VERT = (sh: { vertexShader: string }) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol; varying float vCutY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol; vCutY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    };
+    // the shadow pass draws a volume's shadow thinned as the volume is
+    const shadow = (): THREE.Material => {
+      const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      d.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, { cutVol: vol, cutBase: base, cutGhost: CUT.cutGhost });
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${SHADOW_FRAG}`);
+        VERT(sh);
+      };
+      d.customProgramCacheKey = () => 'cutv-shadow';
+      return d;
+    };
+    const depth = new Map<THREE.Mesh, THREE.Material | undefined>();
     o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh) return;
       const byVol = !!m.geometry.getAttribute('fadeVol');
       mats.set(m, m.material);
       m.material = Array.isArray(m.material) ? m.material.map((t) => cut(t, byVol)) : cut(m.material, byVol);
+      if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = shadow(); }
     });
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
-    return { o, k, mats, vol, lin: new Array<number>(MAX_VOLS).fill(0) };
+    return { o, k, mats, depth, vol, lin: new Array<number>(MAX_VOLS).fill(0) };
   }
 
   private end(f: Cutting): void {
@@ -209,6 +235,7 @@ export class Fader {
       for (const mt of Array.isArray(m.material) ? m.material : [m.material]) mt.dispose();
       m.material = orig;
     }
+    for (const [m, orig] of f.depth) { m.customDepthMaterial?.dispose(); m.customDepthMaterial = orig; }
     f.o.cut?.(false);
   }
 }

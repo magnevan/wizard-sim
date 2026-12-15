@@ -86,6 +86,7 @@ Nothing proposed.
 ### 3D view
 
 - 2026-12-15 · [Timed blows are drawn from the sim's countdown; hit-stop only warps the drawn clocks](code/2026-12-15-timed-blow-drawing.md)
+- 2026-12-15 · [The whip's lash is a drawn rope, driven by the sim's blow countdown](code/2026-12-15-whip-rope.md)
 - 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)
 - 2026-12-14 · [The stand-in kit draws Water in its card's colours, and real effects don't borrow its flat lines](code/2026-12-14-water-kit-palette.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)

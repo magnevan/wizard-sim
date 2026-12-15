@@ -24,6 +24,9 @@ import itertools, json, math, os, re, runpy, sys
 from shapely.geometry import Polygon, Point, LineString
 from shapely.ops import unary_union
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fences import fences  # noqa: E402  (walls and fences drawn as runs: fences.py)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
@@ -1290,6 +1293,7 @@ def compile_scene(sc):
     inst += wears(kind('wear'), G, nx, ny, err, label)
     b_inst, b_geo = buildings(kind('building'), floor_u, T, G, err, label)
     inst += b_inst
+    inst += fences(kind('fence'), floor_u, T, G, nx, ny, flights, kind('setpiece') + kind('vignette'), footprint, b_geo, err, label)
 
     # ---- reachability: cells by terrace, joined where steps are small, plus flights ----
     walk = {c for c in T if T[c].get('edge') != 'wall' and T[c].get('walk', True)}

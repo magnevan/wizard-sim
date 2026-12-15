@@ -60,6 +60,6 @@ About 410 u of walk F is the cliff road itself, which is a stop. The walks follo
 ## Open
 
 - The camera pull-out and its 3× factor are untested in the game ([the thread's to-do](../../threads/opening.md)).
-- Walk B is the longest early walk, with one element in hand. It wants one small beat, or the battery brought closer.
+- Walk B is the longest early walk, with one element in hand. It wants one small beat, or the battery brought closer. **The user, 2026-12-15:** a small enemy ambush on the lawn run after the flight up from the shore (pin p17 on the grey walk, near sim (310, −27)); Heal is in hand, so it is survivable, it breaks up the walk and shows the district is dangerous now. Noted, not built.
 - Why fire creatures come to the cistern.
 - The harbor's two machines are 105 u apart, so no one view shows both.

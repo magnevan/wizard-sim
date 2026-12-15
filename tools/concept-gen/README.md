@@ -235,6 +235,14 @@ Icons for the map editor's building mode (`prompts/2026-12-06-building-ui/`, cut
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.
 
+### 2026-12-14, arms cores
+
+Core sheets of the seven weapons and the five Blender guards for Meshy (`prompts/2026-12-14-arms-cores/`), with the wizard's model picture and the approved sheet A (guards: A and C) as references. All four came back clean and matte on the first try.
+
+- Saying why ("the image-to-3D tool bakes whatever it sees into the texture") plus a list of what to leave out (glow, rim light, highlights, transparency, fire, sparks, mist) removed every painted effect, and kept the designs.
+- Naming what the game draws instead (the bowstring, the whip's lash) got clean stand-in shapes: no string, a crystal stub for the lash.
+- It traded the trident's points for foam caps, and the Mirror lost all its shine (matte gold reads as a coin).
+
 ### 2026-12-11, the opening district
 
 Five bird's-eye paintings of the whole opening (`prompts/2026-12-11-opening-district/`, written by its `make.py`), asked for by the user before the [paper map](../opening-paper-map/README.md) is locked into the district page, so Codex gets one say in the large shapes. They keep less and less of the map: `d4-as-drawn` (geography held), `d4-campus` (the academy's buildings free), `d4-land` (the terrain free, neighbours kept), `d4-free` (no plan, the walk as a numbered list), `d4-bold` (no plan, one big idea of Codex's own). References: `plan.jpg` (the map's overview with walks, frames and words taken off, drawn by `plan.cjs`) and `docs/reference/court-kit/court-whole-paintover.png` for the look. `run.sh <out-dir>` runs them two at a time.

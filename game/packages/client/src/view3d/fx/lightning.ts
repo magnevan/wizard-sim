@@ -1,5 +1,5 @@
 import { devicePayload } from './device-events';
-import { SOCKET, turretZap } from './turret';
+import { socketHeight, turretZap } from './turret';
 /**
  * Lightning's casts in 3D, a first pass kept shallow on purpose, built to Codex's sheets (docs/reference/spell-concepts/
  * lightning/; the picks below are their panels). Every bolt is the sim's own zap event (a hop from one point to another), drawn as a jagged line:
@@ -24,7 +24,7 @@ import { SOCKET, turretZap } from './turret';
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -32,7 +32,7 @@ import { iceZapWait } from './ice-spikes';
 import type { SpellLights } from './lights';
 import type { CarriedLook } from './carried';
 import { FX_U } from './stage';
-import { knobUniforms } from './knobs3d';
+import { bodySigilKnobs, knobUniforms } from './knobs3d';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
 import { blinkArea, selfDraws } from './from-sim';
@@ -48,7 +48,9 @@ const MAX_SEGS = 4000;
  * `crawl`: a Lightning blast going off (x, y its middle, x2 its radius; geyser.ts). `zing`: a charged caltrop going off
  * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
  */
-type Kind = 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
+type Kind = 'aura' | 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
+/** The whip Heavy's chain: each hop past the first lash goes off this long (s) after the one before it. */
+const WHIP_HOP = 0.06;
 interface Rec { turret?: boolean; tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
   /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
   wait?: number }
@@ -495,6 +497,7 @@ export class LightningFx {
   private carried = new Map<number, ArcLook>();
   /** Draw the Shard stream's chain hops (zaps in the Ice look) as this file's chain hops (stream-lightning.ts draws the rest). */
   streamHops = false;
+  auraStandin = () => false;
   orbitalStandin = () => true;
   private readonly blasts = new GeyserWatch();
 
@@ -513,7 +516,9 @@ export class LightningFx {
   /** After each sim step: its Lightning events become records. */
   afterStep(w: World): void {
     const tick = w.clock[0];
-    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false, forkLook = 0;
+    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false, forkLook = 0, whip = false;
+    // a whip Heavy's lash this tick: its chain's hops go off WHIP_HOP s apart (drawn only; the sim hits them at once)
+    const lashers = new Set(w.events.filter((e) => e.kind === 'move' && e.text === 'lash').map((e) => e.who));
     for (const g of this.blasts.afterStep(w)) {
       if (g.blast && g.extra === EL.lightning) this.add({ tick, kind: 'crawl', x: g.x, y: g.y, x2: g.r, y2: 0, who: g.owner, fromStaff: false, n: g.en, seed: (tick * 7 + Math.round(g.x * 13 + g.y * 29)) % 9973, look: EL.lightning, carry: 0 });
     }
@@ -534,6 +539,11 @@ export class LightningFx {
       if (e.kind !== 'zap') continue;
       if (e.ev === EV.orbital && !this.orbitalStandin()) {
         if (e.look === EL.lightning) this.add({ tick, kind: 'snap', x: e.x, y: e.y, x2: e.x2 ?? e.x, y2: e.y2 ?? e.y, who: e.who, fromStaff: false, n: 1, seed: tick * 37 + e.who, look: EL.lightning, carry: 0 });
+        continue;
+      }
+      if (e.text === 'aura') {
+        this.add({ tick, kind: 'aura', x: e.x, y: e.y, x2: e.x2 ?? e.x, y2: e.y2 ?? e.y,
+          who: e.who, fromStaff: false, n: 1, seed: tick * 37 + e.who, look: EL.lightning, carry: 0 });
         continue;
       }
       const shot = devicePayload(e) ?? turretZap(w, e);
@@ -563,7 +573,8 @@ export class LightningFx {
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
-      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      if (seat) whip = lashers.has(e.who);
+      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, ...(whip && link ? { wait: link * WHIP_HOP } : {}), seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs.prune(tick);
   }
@@ -588,11 +599,11 @@ export class LightningFx {
     for (const r of this.recs.items) {
       const t0 = r.tick / 60 + (r.wait ?? 0), age = t - t0;
       if (age < 0) continue;
-      if (r.kind === 'chan' || r.kind === 'snap') {
+      if (r.kind === 'chan' || r.kind === 'snap' || r.kind === 'aura') {
         const ang = Math.atan2(r.y2 - r.y, r.x2 - r.x);
         const offset = r.fromStaff && !r.turret ? .6 : 0;
         const ax = r.x + Math.cos(ang) * offset, ay = r.y + Math.sin(ang) * offset;
-        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? SOCKET : r.fromStaff ? STAFF_H : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
+        const a: V3 = [ax, g(r.x, r.y) + (r.turret ? socketHeight(r.x, r.y, t) : r.fromStaff ? STAFF_H : r.kind === 'aura' ? 1.24 : HIT_H), ay], b: V3 = [r.x2, g(r.x2, r.y2) + HIT_H, r.y2];
         let lit = 0;
         // each bolt leaves the staff and lands on the body at its own spot; a chain hop meets each body at one steady point,
         // so the links join up
@@ -628,8 +639,8 @@ export class LightningFx {
         const one = (seed: number, k: number): void => {
           const [a1, b1] = ends(seed);
           // a hop between bodies is plainer than the bolt from the staff
-          if (r.fromStaff) {
-            this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan');
+          if (r.fromStaff || r.kind === 'aura') {
+            this.bolt(a1, b1, r.n, seed, k, r.kind === 'chan', r.kind === 'aura' ? .72 : 1);
             const hit = surface(b1, a1);
             this.sparks(hit, seed, k, 4 + Math.round(4 * K.k.uKImpact.v * (k >= 1 ? 1 : 0)), 0.45 + 0.35 * K.k.uKImpact.v * (k >= 1 ? 1 : 0));
             // the strike: a white flash on the body while the bolt is at full strength
@@ -645,6 +656,12 @@ export class LightningFx {
           if (!later) volley(t, t0, t0 + L.hop, rate, fade, (_b, n, k) => one(r.seed * 1.7 + n * 7.31, k), true);
           // the ionised air every recent bolt left along its own path, outliving it
           volley(t, t0, t0 + L.hop, rate, hazeLife, (born, n) => { const sd = r.seed * 1.7 + n * 7.31, [a1, b1] = ends(sd); this.air(a1, b1, r.n, sd, t - born, true); });
+        }
+        else if (r.kind === 'aura') {
+          // Keep the contact sparks below the full strike's flash threshold.
+          const k = .94 * fadeOf(age, .21, .075);
+          if (k > 0) one(r.seed, k);
+          this.air(a, b, r.n, r.seed, age * 2, true, .65);
         }
         else {
           // Discharge's and the fork's bolts go off a little apart, not on one frame
@@ -728,6 +745,28 @@ export class LightningFx {
         if (age < L.shock) lights?.add(bx, gy + h * 0.6, by, 0xc8b8ff, (age < K.k.uKHold.v ? 10 : 4) * (1 - age / L.shock), 4);
       }
     }
+    // Stagger the local channels and leave the brightest flash for the actual hit.
+    if (!this.auraStandin()) for (let i = 0; i < MAX_SEATS; i++) {
+      const s = w.seats;
+      if (!s.active[i] || !w.bodies.kind[i] || !s.aura[i] || !s.auraEls[i * N_EL + EL.lightning - 1]) continue;
+      const [x, z] = bodyAt(i), y = g(x, z);
+      const pulse = ((s.aura[i] % 30 || 30) / 30) ** 5;
+      for (let j = 0; j < 5; j++) {
+        const phase = t + j * 0.4, seed = 89 * Math.floor(phase / 2) + 13 * j + i;
+        const age = phase % 2; // Five channels over two seconds, with full-speed fades.
+        const a = (j + hash(seed)) * Math.PI * 0.4;
+        const h = (1.35 + hash(seed + 1)) * (1 - 0.5 * Math.max(0, Math.sin(a)));
+        const start: V3 = [x + 0.49 * Math.cos(a), y + h, z + 0.49 * Math.sin(a)];
+        const r = 1.06 + 0.53 * hash(seed + 2), endAngle = a + hash(seed + 3) - 0.5;
+        const ex = x + r * Math.cos(endAngle), ez = z + r * Math.sin(endAngle);
+        const end: V3 = [ex, g(ex, ez) + 0.04, ez];
+        const k = bodySigilKnobs.uKAura.v * (0.74 + 0.23 * pulse) * fadeOf(age, 0.22, 0.065);
+        this.air(start, end, 1, seed, age * 2.5, false, 1, bodySigilKnobs.uKAura.v);
+        if (k <= 0) continue;
+        this.bolt(start, end, 1, seed, k, false, 0.59);
+        B.dot(end, 0.046, k);
+      }
+    }
     // Stunned: small arcs fired over each stunned body and down to the floor, each still, fading
     const b = w.bodies;
     for (let i = 0; i < b.kind.length; i++) {
@@ -754,12 +793,12 @@ export class LightningFx {
    * Nothing here is regular: every split, streak and fork is rolled from the bolt's seed, so no two bolts match and none
    * is braided. Its shape is its seed's alone: it never moves.
    */
-  private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean): void {
+  private bolt(a: V3, b: V3, n: number, seed: number, k: number, held: boolean, width = 1): void {
     const B = this.bolts, imp = K.k.uKImpact.v;
     // the strike: brighter and wider while at full strength, then the afterimage at its own width
     const strike = k >= 1 ? 1 + 0.6 * imp : 1;
     for (const s of boltStrands(a, b, n, seed, held, this.heightAt)) {
-      if (s.kind === 'main') { B.line(s.pts, s.half * (k >= 1 ? 1 + 0.4 * imp : 1), s.i * k * strike); continue; }
+      if (s.kind === 'main') { B.line(s.pts, s.half * width * (k >= 1 ? 1 + 0.4 * imp : 1), s.i * k * strike); continue; }
       const ik = s.squared ? k * k : k;
       if (s.taper) for (let m = 0; m < s.pts.length - 1; m++) B.seg(s.pts[m], s.pts[m + 1], s.half * (1 - m / (s.pts.length - 1)) + 0.004, s.i * ik);
       else B.line(s.pts, s.half, s.i * ik);
@@ -771,13 +810,13 @@ export class LightningFx {
    * bolt's path that outlives the bolt (`haze`, `hazeLife`), and after some hits a few hair-thin filaments hanging in the
    * air round what was hit, drifting up and fading. `age` is seconds since the bolt fired.
    */
-  private air(a: V3, b: V3, n: number, seed: number, age: number, hit: boolean, pocket = 1): void {
+  private air(a: V3, b: V3, n: number, seed: number, age: number, hit: boolean, pocket = 1, strength = 1): void {
     const life = K.k.uKHazeLife.v;
     if (age < 0 || age >= life) return;
     const f = 1 - age / life, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const pts = channel(a, b, seed, segsFor(len), 0.08 * K.k.uKJag.v);
     // the haze: the same path, wide and soft (a negative width draws haze, not a bolt: the shader's vHz)
-    const hz = K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3), wd = K.k.uKHazeWidth.v;
+    const hz = strength * K.k.uKHaze.v * f * Math.min(1, age / 0.08 + 0.3), wd = K.k.uKHazeWidth.v;
     this.bolts.line(pts, -(0.4 + 0.08 * Math.min(n, 4)) * wd, 0.7 * hz);
     // a pocket of charged air round what it hit, swelling a little as it fades (lightning-3 ionised 1)
     if (hit) this.bolts.dot(b, -(0.6 + 0.4 * (1 - f) + 0.1 * Math.min(n, 4)) * wd * pocket, 0.9 * hz);

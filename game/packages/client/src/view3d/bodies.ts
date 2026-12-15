@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { ARCH, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
+import { ARCH, EL, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
@@ -55,6 +55,8 @@ export class Bodies3D {
   /** Everything this draws, under the parent the view gave. */
   readonly group = new THREE.Group();
   private track = new BodyTrack();
+  /** The timed blows' hit-stops (hitstop.ts), for the camera's kick. */
+  get stops() { return this.track.stops; }
   private shown: (Shown | null)[] = new Array(MAX_BODIES).fill(null);
   /** Spare copies of each model, by slug, to give the next body that needs one. */
   private spare = new Map<string, Inst[]>();
@@ -105,6 +107,11 @@ export class Bodies3D {
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;
       if (fx) sh.holder.position.y += fx.lift;
+      // a maul's or a spear's Heavy held: the wizard sinks into it, stage by stage (the spear crouches lower: live-pose.ts TIMED)
+      if (s.tb === 2 && s.tbTo !== s.tbTo && (s.weapon === EL.earth || s.weapon === EL.cold)) sh.holder.position.y -= (s.weapon === EL.cold ? 0.11 : 0.07) * s.stage / 3;
+      // a hit-stop holds the victim's pose (hitstop.ts) and shakes it along the blow's line
+      const stopped = this.track.stops.victimIn(i, t);
+      if (stopped) { const q = toScene(x + stopped.s.dx, y + stopped.s.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); sh.holder.position.addScaledVector(q, 0.04 + 0.035 * Math.sin(stopped.k * 47 + i * 3)); }
       // a hit tips the body back from its feet, away from the blow (bodies-track.ts recoil)
       const rc = this.track.recoil(real, i, t) ?? (fx?.lean ? { dx: fx.away[0], dy: fx.away[1], lean: fx.lean } : null);
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
@@ -114,8 +121,9 @@ export class Bodies3D {
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
-        if (s.frozen > 0) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
+        if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
+        if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
@@ -137,6 +145,33 @@ export class Bodies3D {
     for (const mat of this.standMats) mat.dispose();
     this.standGeo.dispose();
     this.shown.fill(null); this.spare.clear(); this.falls = [];
+  }
+
+  /** The posed carrier and its picture-up marker, after update(). */
+  guardAt(i: number) {
+    const sh = this.shown[i], inst = sh?.inst;
+    if (!inst || !sh.holder.visible) return null;
+    const c = inst.carriers.find(p => p.face && p.node.visible);
+    const axis = c && inst.soft.find(s => s.node === c.node)?.axis;
+    return c && axis ? { c, axis } : null;
+  }
+
+  /** Posed socket in scene space. Spell casts keep their independent palm origin. */
+  weaponAt(i: number): THREE.Vector3 | null {
+    const sh = this.shown[i], inst = sh?.inst;
+    if (!inst || !sh.holder.visible) return null;
+    const held = inst.carriers.find(c => c.held && c.node.visible);
+    if (!held || held.name === 'staff') return null;
+    const marker = held.name === 'focus' ? inst.core : held.name === 'whip' ? inst.socket : undefined;
+    if (marker) return marker.getWorldPosition(new THREE.Vector3());
+    if (held.name === 'icebow') return held.node.getWorldPosition(new THREE.Vector3());
+    return held.tip ? held.node.localToWorld(held.tip.clone()) : null;
+  }
+
+  /** The held weapon's grip (its prop's origin) in scene space: the sword's hilt, the maul's haft end. */
+  weaponBase(i: number): THREE.Vector3 | null {
+    const sh = this.shown[i], held = sh?.inst?.carriers.find(c => c.held && c.node.visible);
+    return held && sh?.holder.visible && held.name !== 'staff' ? held.node.getWorldPosition(new THREE.Vector3()) : null;
   }
 
   staffTip(i: number): THREE.Vector3 | null {

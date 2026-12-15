@@ -5,12 +5,12 @@
   "notes": "Traced from tools/place-plans/plans/yard-d.py (Drill yard D: the horseshoe (rev 5)) by tools/kit/trace_plan.py. One grid corner = (U, V) = (-44 + 2x, -46 + 2y) in the plan. Gaps (what the kit cannot say yet) are pins.",
   "terraces": [
     {"id": "t-path-at-3-m", "glyph": "B", "name": "path at 3 m", "h": 3, "mat": "paving", "edge": "parapet"},
-    {"id": "t-sand-at-3-m", "glyph": "C", "name": "sand at 3 m", "h": 3, "mat": "lawn", "edge": "parapet"},
+    {"id": "t-sand-at-3-m", "glyph": "C", "name": "sand at 3 m", "h": 3, "mat": "meadow", "edge": "parapet"},
     {"id": "t-path-at-6-m", "glyph": "J", "name": "path at 6 m", "h": 6, "mat": "paving", "edge": "parapet"},
     {"id": "t-paving-at-6-m", "glyph": "K", "name": "paving at 6 m", "h": 6, "mat": "paving", "edge": "parapet"},
     {"id": "t-woods", "glyph": "M", "name": "woods", "h": 6, "mat": "woods", "edge": "open", "walk": false},
     {"id": "t-plaza-at-6-5-m", "glyph": "N", "name": "plaza at 6.5 m", "h": 6.5, "mat": "plaza", "edge": "steps"},
-    {"id": "t-sand-at-6-5-m", "glyph": "O", "name": "sand at 6.5 m", "h": 6.5, "mat": "lawn", "edge": "steps"},
+    {"id": "t-sand-at-6-5-m", "glyph": "O", "name": "sand at 6.5 m", "h": 6.5, "mat": "meadow", "edge": "steps"},
     {"id": "t-woods-p", "glyph": "P", "name": "woods", "h": 6.5, "mat": "woods", "edge": "open", "walk": false},
     {"id": "t-armoury", "glyph": "Q", "name": "armoury", "h": 15, "mat": "roof", "edge": "wall", "walk": false},
     {"id": "t-ranges", "glyph": "R", "name": "the ranges", "h": 21, "mat": "roof", "edge": "wall", "walk": false}

@@ -4,7 +4,7 @@
   "G": 2,
   "notes": "The battery (docs/campaign/01-opening/district.md, stop 2; the plan: docs/explorations/2026-12-15-battery-plan.md). Scene corner (0, 0) is district (254, -252); heights are against the battery's ground (+6 m in the district: dz 6). The layout is the sim's battery room (tools/segments/01-opening/battery-level.py) on the kit's lattice: woods round the killing ground with three gaps, the wall with its gate, four defences against its yard side, the well, the rear yard and its south and west gates. The towers are stand-ins (gate towers); the feed lines are glyph paths; the stakes, the defences' heads and the circles' light are drawn by the client (view3d/battery.ts).",
   "terraces": [
-    {"id": "t-around", "glyph": "O", "name": "round the battery (the grey walk shows here)", "h": -6, "mat": "lawn", "edge": "open"},
+    {"id": "t-around", "glyph": "O", "name": "round the battery (the grey walk shows here)", "h": -6, "mat": "meadow", "edge": "open"},
     {"id": "t-woods", "glyph": "W", "name": "the treeline", "h": 0, "mat": "woods", "edge": "open", "walk": false},
     {"id": "t-field", "glyph": "g", "name": "the killing ground, north of the wall", "h": 0, "mat": "sand", "edge": "parapet"},
     {"id": "t-gaps", "glyph": "d", "name": "the gaps in the treeline, where the enemies come out", "h": 0, "mat": "dirt", "edge": "parapet"},

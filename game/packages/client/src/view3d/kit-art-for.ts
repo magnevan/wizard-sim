@@ -8,6 +8,7 @@
  * which ?kitall=1 (every original) shows up by comparison (scripts/perf3d.mjs counts both).
  */
 import type { KitData, KitPiece } from '../lab/kit-render';
+import { STONE_STYLES } from '../lab/stone-styles';
 
 export interface KitArt { models: string[]; textures: string[]; files: string[] }
 
@@ -18,7 +19,8 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // textures kit-render dresses walls, kerbs, treads, floors' rock sides, quays and soil with
   for (const t of ['ashlar', 'smooth-stone', 'tread', 'kerb', 'rock', 'deck', 'dirt']) textures.add(t);
   for (const f of data.floors) textures.add(f.mat);
-  if (data.floors.some((f) => f.mat === 'weathered')) textures.add('lawn');   // weathered paving frays out into the lawn's texture (kit-stones.ts)
+  if (data.floors.some((f) => f.mat === 'weathered' || f.mat in STONE_STYLES)) textures.add('lawn');
+  for (const f of data.floors) if (f.mat in STONE_STYLES) textures.add(STONE_STYLES[f.mat].ground);   // a style of old paving's gaps (stone-styles.ts)   // weathered paving frays out into the lawn's texture (kit-stones.ts)
   // a meadow is natural ground (kit-ground.ts): its painted tufts (and the margin grass made of them), its wild flowers
   // and the earth its worn paths show; without them it falls back to flat paint
   if (data.floors.some((f) => f.mat === 'meadow')) for (const t of ['foliage-tufts', 'foliage-blossoms', 'weathered']) textures.add(t);

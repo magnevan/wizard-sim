@@ -14,10 +14,11 @@
  */
 import * as THREE from 'three';
 import { GROUND_GLSL } from './kit-ground';
+import { STONE_STYLES } from './stone-styles';
 
 type Stone = { m: string; h: number; q: number[][]; r: number; c: number[]; t: number; a: number; b: number; w?: number; x?: number };
 /** How a material's stones are painted (tess_proof.py LAY). */
-type MatPaint = { pal: number[][]; jointc: number[]; tone: number; bevel: number; joint: number; grain: number; sheet: string };
+type MatPaint = { pal: number[][]; jointc: number[]; tone: number; bevel: number; joint: number; grain: number; sheet: string; look?: number[] };
 type Layout = { v: number; mats: Record<string, MatPaint>; stones: Stone[] };
 type Sheet = { cols: number; rows: number; n: number };
 
@@ -28,9 +29,9 @@ const SHEETS = Object.values(import.meta.glob<Record<string, Sheet>>('../../../.
 const PER = 8, ROW = 128, MAXV = 12, CELL = 0.5, CANDS = 8;
 const MORTAR = 0.012;   // u: added to each joint, so it reads at the game camera
 /** The materials laid stone by stone, in the order the shader numbers them. */
-export const STONE_MATS = ['road', 'cobble', 'weathered'];
+export const STONE_MATS = ['road', 'cobble', 'weathered', ...Object.keys(STONE_STYLES)];
 /** Each laid material's sheet of painted stones (textures/src/stones-<sheet>.png; tess_proof.py LAY's `sheet`). */
-const MAT_SHEET: Record<string, string> = { road: 'sett', cobble: 'sett', weathered: 'weathered' };
+const MAT_SHEET: Record<string, string> = { road: 'sett', cobble: 'sett', weathered: 'weathered', ...Object.fromEntries(Object.entries(STONE_STYLES).map(([m, s]) => [m, s.sheet])) };
 /**
  * Weathered materials: old paving going back to the garden. Their stones are chipped and stained (more where the
  * layout's wear w is high), grass and moss grow in the joints and creep over the stones' rims, and where stones are
@@ -38,7 +39,7 @@ const MAT_SHEET: Record<string, string> = { road: 'sett', cobble: 'sett', weathe
  * anywhere) the floor's own tile (packed earth) shows, going over to the lawn's own texture toward the lawn, so the
  * paving frays out into the grass with no seam.
  */
-export const WEATHERED = new Set(['weathered']);
+export const WEATHERED = new Set(['weathered', ...Object.keys(STONE_STYLES)]);
 const sheetOf = (m: string): Sheet => SHEETS[MAT_SHEET[m]] ?? { cols: 6, rows: 4, n: 24 };
 
 /** Shared by every laid floor's material: set by loadStones, read by the shader. */
@@ -53,10 +54,11 @@ export const STONE_U = {
   stLawnV: { value: 0 },
 };
 /** Per material: its palette (linear), joint colour, tone, bevel and grain, and its sheet of painted stones with each cell's mean. */
-export const STONE_PAINT: Record<string, { pal: { value: THREE.Vector3[] }; joint: { value: THREE.Vector3 }; k: { value: THREE.Vector4 }; sheet: { value: THREE.Texture | null }; mean: { value: THREE.Vector3[] } }> = {};
+export const STONE_PAINT: Record<string, { pal: { value: THREE.Vector3[] }; joint: { value: THREE.Vector3 }; k: { value: THREE.Vector4 }; sheet: { value: THREE.Texture | null }; mean: { value: THREE.Vector3[] }; lk: { value: THREE.Vector4 }; lk2: { value: THREE.Vector4 } }> = {};
 for (const m of STONE_MATS) {
   STONE_PAINT[m] = { pal: { value: Array.from({ length: 6 }, () => new THREE.Vector3(1, 1, 1)) }, joint: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, k: { value: new THREE.Vector4(0.06, 0.035, 0.7, 0) },
-    sheet: { value: null }, mean: { value: Array.from({ length: sheetOf(m).n }, () => new THREE.Vector3(1, 1, 1)) } };
+    sheet: { value: null }, mean: { value: Array.from({ length: sheetOf(m).n }, () => new THREE.Vector3(1, 1, 1)) },
+    lk: { value: new THREE.Vector4(1, 1, 1, 1) }, lk2: { value: new THREE.Vector4(1, 0, 0, 0) } };
 }
 const SHEET_TEX: Record<string, Promise<{ tex: THREE.Texture; mean: THREE.Vector3[] }>> = {};
 
@@ -138,6 +140,8 @@ export async function loadStones(scene: string, server = false): Promise<boolean
     const P = L.mats[m]; if (!P) continue;
     STONE_PAINT[m].pal.value = P.pal.map(lin); STONE_PAINT[m].joint.value = lin(P.jointc);
     STONE_PAINT[m].k.value.set(P.tone, P.bevel, P.grain, 0);
+    const lk = P.look ?? [1, 1, 1, 1, 1, 0, 0, 0];   // (a weathered style's look: tools/kit/stone_styles.py)
+    STONE_PAINT[m].lk.value.set(lk[0], lk[1], lk[2], lk[3]); STONE_PAINT[m].lk2.value.set(lk[4], lk[5], lk[6], lk[7]);
   }
   // (the editor loads them again after each edit: the old ones are let go)
   STONE_U.stTab.value?.dispose(); STONE_U.stGrid.value?.dispose(); STONE_U.stWear.value?.dispose();
@@ -198,7 +202,7 @@ export const LAWN_VARY = GROUND_GLSL;
 /** The fragment shader's declarations for a laid floor (matId: its place in STONE_MATS). */
 export const stoneDecl = (matId: number) => `${WEATHERED.has(STONE_MATS[matId]) ? LAWN_VARY : ''}
 uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WEATHERED.has(STONE_MATS[matId]) ? ', stWear, stLawn; uniform float stLawnS, stLawnV' : ''}; uniform vec2 stGridO, stGridN;
-uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;
+uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;${WEATHERED.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2;' : ''}
 vec3 stNrm = vec3(0.0, 1.0, 0.0); float stLaid = 0.0;
 // the floor point's screen derivatives, set by the host at its top, outside any branch (as grDx in kit-ground.ts)
 vec2 stDx = vec2(0.0), stDy = vec2(0.0);
@@ -258,8 +262,8 @@ export const stoneFrag = (matId: number) => {
     float sw = 0.0;
     if (bestI >= 0.0) {
       sw = floor(stTx(bestI, 1).w / 1024.0) / 31.0;
-      bestE += (stNoise(p * 9.0 + bestI) - 0.4) * (0.025 + 0.09 * sw);          // chipped, uneven rims: more on worn stones
-      bestE += smoothstep(0.7, 1.05, wf + (gN - 0.5) * 0.7) * 0.3;              // grass growing over them toward the lawn
+      bestE += (stNoise(p * 9.0 + bestI) - 0.4) * (0.025 + 0.09 * sw) * stLk.w;          // chipped, uneven rims: more on worn stones
+      bestE += smoothstep(0.7, 1.05, wf + (gN - 0.5) * 0.7) * 0.3 * stLk2.x;              // grass growing over them toward the lawn
     }` : ''}
     if (bestI >= 0.0 && bestE < 0.12) {
       stLaid = 1.0;
@@ -289,14 +293,15 @@ export const stoneFrag = (matId: number) => {
       float ao = 0.84 + 0.16 * clamp(depth / (wb * 1.6), 0.0, 1.0);${weath ? `
       // stains, then moss creeping in over the rim in patches (more on worn stones and toward the lawn)
       float mn = stNoise(p * 5.0 + 3.0) * 0.6 + stNoise(p * 1.6) * 0.4;
-      col *= 1.0 - 0.2 * smoothstep(0.45, 0.9, stNoise(p * 2.7 + 7.0)) * (0.4 + 0.6 * sw);
+      col *= 1.0 - min(0.85, 0.2 * stLk.z * smoothstep(0.45, 0.9, stNoise(p * 2.7 + 7.0)) * (0.4 + 0.6 * sw));
       // dust: earth carried onto the stones by feet, in patches, most toward the lawn (docs/reference/dirt/d5-joints.jpg)
-      col = mix(col, earth * 1.08, 0.5 * smoothstep(0.25, 0.75, wf + (stNoise(p * 0.9 + 4.0) - 0.5) * 0.7) * smoothstep(0.35, 0.65, stNoise(p * 3.1 + 9.0)));
+      col = mix(col, earth * 1.08, min(0.9, 0.5 * stLk.y) * smoothstep(0.25, 0.75, wf + (stNoise(p * 0.9 + 4.0) - 0.5) * 0.7) * smoothstep(0.35, 0.65, stNoise(p * 3.1 + 9.0)));
       vec3 moss = mix(lawnC, vec3(dot(lawnC, vec3(0.3, 0.59, 0.11))), 0.35) * vec3(0.66, 0.76, 0.5);
       float rim = 1.0 - clamp(depth / 0.1, 0.0, 1.0);
-      col = mix(col, moss, 0.85 * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf)) * rim);
+      col = mix(col, moss, min(0.95, 0.85 * stLk.x) * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf) + 0.25 * max(stLk.x - 1.0, 0.0)) * rim);
       // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
+      jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));
       diffuseColor.rgb = mix(jointC, col * ao, k);` : `
       diffuseColor.rgb = mix(stJoint, col * ao, k);`}

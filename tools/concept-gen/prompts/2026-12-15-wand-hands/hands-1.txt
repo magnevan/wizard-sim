@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as hands-1.png in the current directory. Reply with just the file name.
+
+Three images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard with bare hands, green goblins and a blue wizard ally nearby. Keep this scene, camera, floor and characters in every panel. The second is our approved Life beam concept and the third our approved Healed look: Life's palette is warm spring green and gold-white with gold cords, pollen motes of mixed sizes, leaves of light, flowing and growing, never round balls or marbles.
+
+We are redesigning the HEALING HANDS, the bare-handed Life weapon, from scratch. Its three moves:
+- STRIKE: a quick two-palm push that shoves a goblin, the hands' only attack.
+- HEALING LINK: held, a living link from the wizard's hands to an ally that heals them while it holds.
+- MEND: held, a healing area round the wizard that heals everyone near.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each column is one direction for the whole weapon; the top row shows the Strike push landing on a goblin, the bottom row the Healing link to the blue ally with Mend glowing round the wizard's feet.
+Column 1: growth. The palms push out a burst of leaves and a gust of green-gold air; the link is a vine of light growing hand to ally, budding as it heals; Mend raises grass and small flowers in a ring on the paving.
+Column 2: light. The hands glow gold-white like a lantern; the push is a soft wave of warm light with gold edges; the link is twin gold cords twisting round a bright core with motes flowing to the ally; Mend is a pool of warm light on the floor with motes rising.
+Column 3: your own direction, as different from the other two as you can make it while staying Life.
+
+Paint with restraint: readable shapes, Life's green and gold on the pale floor. No text, no labels, no numbers, no UI, no arrows.

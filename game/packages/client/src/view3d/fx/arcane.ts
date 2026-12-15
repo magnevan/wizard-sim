@@ -1,4 +1,4 @@
-import { SOCKET, turretChannels } from './turret';
+import { socketHeight, turretChannels } from './turret';
 /**
  * The Arcane beam in 3D, built to the crisp concept, its thinner version
  * (docs/reference/spell-concepts/arcane/crisp-beam-1.jpg; record:
@@ -324,7 +324,7 @@ export class ArcaneBeam {
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
 
-  constructor(seed: number, heightAt: HeightAt, private origin = BEAM_FROM) {
+  constructor(seed: number, heightAt: HeightAt, private turret = false) {
     this.line = new BeamStrip({ look: LINE, uniforms: this.L, order: 3 });
     this.haze = new BeamStrip({ look: HAZE, uniforms: this.H, soft: 0.4 });
     this.haze.mesh.visible = false;
@@ -373,8 +373,10 @@ export class ArcaneBeam {
     this.trail.fill(t);
     const now = this.trail.at(t), hit = now.reach > 0, reach = Math.abs(now.reach);
     const { grow, on: wide, after } = phaseOf(t, r.t0, r.end, LIFE);
-    const cs = Math.cos(now.ang), sn = Math.sin(now.ang), len = Math.max(0, reach - this.origin.forward) * grow;
-    this.a.set(now.x + cs * this.origin.forward, gy + this.origin.height, now.z + sn * this.origin.forward);
+    const height = this.turret ? socketHeight(now.x, now.z, t) : BEAM_FROM.height;
+    const forward = this.turret ? 0 : BEAM_FROM.forward;
+    const cs = Math.cos(now.ang), sn = Math.sin(now.ang), len = Math.max(0, reach - forward) * grow;
+    this.a.set(now.x + cs * forward, gy + height, now.z + sn * forward);
     this.b.set(this.a.x + cs * len, this.a.y, this.a.z + sn * len);
     // the line
     const W = widthOf(n), S = surgeOf(n);
@@ -400,7 +402,7 @@ export class ArcaneBeam {
     this.floor.set(this.a.x, this.a.z, this.b.x, this.b.z, Math.max(this.G.uFW.value * 1.6, 1.2), 1.2);
     // particles
     this.U.uTime.value = t - r.t0; this.U.uEnd.value = r.end === Infinity ? 1e9 : r.end - r.t0; this.U.uN.value = n; this.U.uImp.value = imp;
-    this.U.uLev.value.set(this.origin.forward, gy + this.origin.height, gy, 0);
+    this.U.uLev.value.set(forward, gy + height, gy, 0);
     this.F.uOnF.value = wide * Math.min(1, (t - r.t0) / 0.06); this.F.uHitOn.value = hitOn; this.F.uStaff.value.copy(this.a); this.F.uHit.value.copy(this.b);
     this.sparks.u.uRate.value = RATE.hit(n, imp); this.sparks.u.uLife.value = RATE.hitLife(imp);
     this.shed.u.uRate.value = Math.max(1e-3, RATE.shed(n) * this.pal.shedK); this.shed.u.uLife.value = this.pal.shedLife;
@@ -453,7 +455,7 @@ export class ArcaneBeams {
   update(w: World, t: number, lights: SpellLights | null, devices = true): void {
     const all = arcaneBeams(w, devices);
     for (const { slot } of all) if (!this.slots[slot]) {
-      const beam = new ArcaneBeam(31 + slot * 13, this.heightAt, { forward: 0, height: SOCKET });
+      const beam = new ArcaneBeam(31 + slot * 13, this.heightAt, true);
       this.slots[slot] = beam;
       this.group.add(beam.group);
       this.haze.add(beam.haze.mesh);

@@ -170,6 +170,10 @@ export interface Seats {
   guard: Uint8Array; guardHp: Float64Array; guardT: Int32Array; guardCharge: Float64Array;
   /** Ticks RMB has been held for a Strike or Heavy with no runes queued (0: not held). */
   handT: Int32Array;
+  /** A timed blow on its way to contact (ARMS.strikeStartup): ticks until it lands (0: none), which (1 Strike, 2 Heavy), and the Heavy's charge. */
+  blowT: Int32Array; blowK: Uint8Array; blowQ: Float64Array;
+  /** The tick after the seat's last bow shot (0: none): the bow stays drawn ARMS.bowLinger after it (hands.ts bowDrawn). */
+  bowShot: Int32Array;
   /** A guard's elements other than Shield and Sigil (9 per seat): the lead picks the guard, the others mix in (guards.ts). */
   guardEls: Uint8Array;
   /** Ticks left of the fixed recovery after a Retreat (no Retreat or Defend), and of the Prism's Phase (through bodies). */
@@ -231,9 +235,9 @@ export interface Zones {
   flags: Uint8Array; mod: Uint8Array; look: Uint8Array;
 }
 /** Payload flags. */
-export const PF = { heal: 1, scald: 2, freeze: 4, lensed: 8, pin: 16, coated: 32, arc: 64, land: 128 } as const;
+export const PF = { heal: 1, scald: 2, freeze: 4, pin: 16, coated: 32, arc: 64, land: 128 } as const;
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
-export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8 } as const;
+export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8, hail: 9 } as const;
 
 /** The floor: one byte of surface per cell, plus ticks left. */
 export const SURF = { none: 0, water: 1, ice: 2, fire: 3 } as const;
@@ -347,7 +351,7 @@ export interface Devices {
   /** Turrets: ticks left of the spray, beam or arc they're channelling (0 = none). Its far end is x2, y2. */
   chan: Int32Array;
 }
-export const DEVICE = { none: 0, turret: 1, glyph: 2, lineglyph: 3, orbital: 4, lens: 5 } as const;
+export const DEVICE = { none: 0, turret: 1, glyph: 2, lineglyph: 3, orbital: 4 } as const;
 
 /** The arena's wave director. Survive adds the altar pick between waves and the run's end. */
 export const PHASE_ENC = { off: 0, lull: 1, wave: 2, breather: 3, pick: 4, over: 5 } as const;
@@ -578,7 +582,7 @@ function seats(n: number): Seats {
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), attune: i32(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), owe: u8(n * QUEUE_MAX),
-    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), wandBorn: i32(n),
+    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
     specT: i32(n),
   };

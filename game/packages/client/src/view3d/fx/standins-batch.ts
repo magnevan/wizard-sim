@@ -152,6 +152,49 @@ function stoneMaterial(): THREE.MeshBasicMaterial {
 
 export class Batch {
   readonly group = new THREE.Group();
+  // Only ribbon quads enter this batch. Their six vertices give the signed distance
+  // across the stroke, so even subpixel chalk has a filtered core and a soft penumbra.
+  private strokeBuffer(fragmentShader: string, order: number) {
+    return new Buf(new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec4 color;
+      varying vec4 light;
+      varying float side;
+      void main() {
+        int i = gl_VertexID % 6;
+        side = i == 0 || i == 3 || i == 5 ? -1. : 1.;
+        light = color;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader,
+    }), order);
+  }
+  // Soft falloff across a coloured ribbon, for wisps and elemental inlays.
+  readonly veilBuf = this.strokeBuffer(`
+    varying vec4 light;
+    varying float side;
+    void main() {
+      float d = side * side;
+      gl_FragColor = vec4(light.rgb, light.a * exp(-5.5*d) * (1. - d));
+    }`, 5.4);
+  private readonly chalkBuf = this.strokeBuffer(`
+      varying vec4 light;
+      varying float side;
+      void main() {
+        float d = abs(side);
+        float w = max(.014, fwidth(side)*.46);
+        float core = (1. - smoothstep(.065-w,.065+w,d)) * min(1.,.13/w);
+        float haze = exp(-6.*d*d);
+        float rim = exp(-52.*d*d);
+        vec3 rgb = vec3(.54,.001,1.) + rim * vec3(.36,.036,.42) + core * light.rgb;
+        gl_FragColor = vec4(rgb, light.a * min(1.,.36*haze + .61*rim + core));
+      }`, 5.5);
+
+  filament(path: readonly V3[], width: number, strength: number, hot: RGB = [2.3,1.45,2.8], end = strength, tip = width) {
+    this.ribbon(this.chalkBuf, path, width * 13, hot, strength, hot, end, tip * 13);
+  }
+
   readonly glowBuf: Buf;
   readonly tintBuf: Buf;
   readonly solidBuf: Buf;
@@ -188,15 +231,15 @@ export class Batch {
     this.aimGhost = new THREE.Mesh(this.aimBuf.geo, new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, opacity: AIM_GHOST }));
     this.aimGhost.frustumCulled = false;
     this.aimGhost.renderOrder = 7;
-    this.group.add(this.solidBuf.mesh, this.tintBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
+    this.group.add(this.solidBuf.mesh, this.tintBuf.mesh, this.veilBuf.mesh, this.chalkBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
     this.group.name = 'standins';
   }
 
-  dispose(): void { this.stone?.dispose(); for (const b of [this.solidBuf, this.tintBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
+  dispose(): void { this.stone?.dispose(); for (const b of [this.solidBuf, this.tintBuf, this.veilBuf, this.chalkBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
 
   /** Starts a frame: `cam` is the effects' camera (fx space). */
   begin(cam: THREE.Camera): void {
-    this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.aimBuf.n = 0;
+    this.veilBuf.n = this.chalkBuf.n = this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.aimBuf.n = 0;
     if (this.stone) this.stone.n = 0;
     cam.updateMatrixWorld();
     this.eye.setFromMatrixPosition(cam.matrixWorld);
@@ -204,10 +247,10 @@ export class Batch {
     this.right.set(e[0], e[1], e[2]).normalize(); this.up.set(e[4], e[5], e[6]).normalize();
   }
 
-  end(): void { this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.stone?.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
+  end(): void { this.veilBuf.upload(); this.chalkBuf.upload(); this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.stone?.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
 
   /** Triangles drawn this frame, by batch. */
-  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: this.glowBuf.n / 3, tint: this.tintBuf.n / 3, solid: (this.solidBuf.n + (this.stone?.n ?? 0)) / 3, aim: this.aimBuf.n / 3 }; }
+  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: (this.glowBuf.n + this.veilBuf.n + this.chalkBuf.n) / 3, tint: this.tintBuf.n / 3, solid: (this.solidBuf.n + (this.stone?.n ?? 0)) / 3, aim: this.aimBuf.n / 3 }; }
 
   /** The floor's height at sim (x, y), plus the lift. */
   gy(x: number, y: number): number { return this.ground(x, y) + LIFT; }

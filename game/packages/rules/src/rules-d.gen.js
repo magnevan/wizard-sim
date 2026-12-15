@@ -13,8 +13,9 @@ const module = { exports: {} };
  * - Steam is one rune (Water + Fire), as Ice is (Water + Cold): cover; Cold and Ice cancel it.
  * - Arcane is damage plus disruption (Expose is gone); on yourself a dispel; the Arcane aura is opening yourself.
  * - Wards are general (Shield alone) or specific (with elements); nothing reflects but the parry; barriers only block.
- * - The spell pass: Haste is pure Sigil on yourself (the Double is cut), a Lightning aura, the Lens on pure Sigil
- *   Force (the stored spell is cut), a snare glyph on pure Sigil Place (proposed), glyph charges, the Shift casts swapped.
+ * - The spell pass: Haste is pure Sigil on yourself (the Double is cut), a Lightning aura, the stored spell cut,
+ *   a snare glyph on pure Sigil Place (proposed), glyph charges, the Shift casts swapped. The Lens it put on pure
+ *   Sigil Force was cut too (the user, 2026-12-14): that cast is no spell.
  *
  * The rule in one line: the dominant element picks the FORM, the cast picks the
  * GEOMETRY, and every other element adds its PAYLOAD trait. So any element you add
@@ -236,7 +237,7 @@ const module = { exports: {} };
     cold: ['Frost spear', 'A long spear with a chilling thrust. Its Heavy is an impaling dash (frozen targets on the way shatter); its Special throws a javelin that pins and frosts.'],
   };
   // Ice conjures a bow: the second ranged weapon after the Arcane wand (the user: "another ranged design"). Ice's guard is Cold's Rime kite.
-  WEAPON.ice = ['Ice bow', 'A bow of ice that looses quick icicles, the fastest shot in hand. Hold to draw a lance: one big icicle that pierces everyone in its line, bigger and harder the longer you draw. Its Special is a splinter shot at the cursor that bursts into flying shards.'];
+  WEAPON.ice = ['Ice bow', 'A bow of ice that looses quick icicles, the fastest shot in hand. Hold to draw a lance: one big icicle that pierces everyone in its line, bigger and harder the longer you draw. Its Special is Hail: an arrow lobbed at the cursor marks a circle where it will land, then icicles rain down on everyone inside it, friends too.'];
   // D: Steam has no weapon or guard of its own yet; it conjures Water's, scalding (a placeholder until it gets its own).
   WEAPON.steam = ['Steam trident', 'The Tide trident wreathed in steam: its thrusts scald instead of soaking, and its wave slash leaves a hiding mist. Its Special a Sweep round you.'];
   // D: pure Sigil conjures a plain blade (the user, 2026-11-28). Spell shaping (the sculpting wand) becomes a technique
@@ -306,12 +307,13 @@ const module = { exports: {} };
     },
     sigil: {
       // Sigil makes things in the world: Force plants a turret, Area raises orbitals, Place writes a glyph.
-      // Alone, it shapes your own magic (Shield alone turns theirs around): a lens, rune motes, a waypoint, a wand.
+      // Alone, it shapes your own magic (Shield alone turns theirs around): rune motes, the snare glyph, Haste, a wand.
       force: (p, o) => {
         // (swapped with Place on the user's note: placing the lens is more intuitive, and a teleport needn't be a glyph)
         // Blink moved to Shield; Sigil alone stores a spell (the user chose it, 2026-11-11: the stored spell of ideas/spell-preparation)
         // D (the spell pass): the Lens moves here and the stored spell is cut; Force with Sigil always plants a device.
-        if (!o.sub) return ['Lens', 'A floating lens planted at the cursor. Any spell cast through it, yours or an ally\'s, comes out amplified: bigger and stronger. It holds a Binding until it breaks or you place another.'];
+        // The Lens is cut (the user, 2026-12-14): Sigil alone has no Force spell.
+        if (!o.sub) return [null, 'Sigil alone has no Force spell: nothing happens and the runes stay queued. Add an element and it plants a turret.'];
         const shot = o.subTitle.force, target = o.sub === 'life' ? 'the nearest hurt ally' : 'the nearest enemy';
         return [`${shot} turret`, `Hold Force to aim it: a device planted at the cursor when you let go. It casts the ${shot.toLowerCase()} by itself at ${target}, carrying all its elements. It holds a Binding, and each shot draws its elements from your rune pool, so it only stalls when you run dry of them, and picks up again as you regenerate. Release fires one big shot, drawing a full queue from your pool.`];
       },
@@ -461,6 +463,7 @@ const module = { exports: {} };
       // the crowd: it has none, Ice's included (design/2026-12-10-no-chain-burst-on-rings, design/2026-12-10-ice-rings-no-spread).
       o.noShape = (cast === 'area' || cast === 'conjure') && form !== 'sigil' && (o.shape === 'lightning' || o.shape === 'arcane');
       let [title, text] = CELLS[form][cast](p, o);
+      if (title === null) { Object.assign(out, { form, formName: FORM_NAME[form], title: 'Nothing', text, id: 'none' }); out.cost = null; return out; }
       if (form !== 'shield' && form !== 'sigil' && form !== 'life') title = plainTitle(form, cast, queue);
       const fm = SPRAY.includes(form) ? mixesOf(queue)[0] : null;
       if (fm && fm.texts && fm.texts[cast]) text = fm.texts[cast];
@@ -639,7 +642,6 @@ const module = { exports: {} };
     ['Tidal wave', ['shield', 'water', 'water'], 'force', {}, 'Shield + Force: a wave that sweeps forward and breaks. Water soaks everyone it passes; Earth knocks them down.'],
     ['Ring of stone', ['shield', 'earth'], 'area', {}, 'A closed ring around you, no gaps.'],
     ['Flamethrower turret', ['sigil', 'fire', 'fire'], 'force', {}, 'Sigil + Force plants a turret that casts the Force spell of the other elements. Each shot draws those elements from your pool; it stalls only when you run dry.'],
-    ['Lens', ['sigil'], 'place', {}, 'Sigil alone: a floating lens at the cursor. Anything cast through it, by you or an ally, comes out amplified.'],
     ['Stone orbitals', ['sigil', 'earth', 'fire'], 'area', {}, 'Orbs circle you and strike whatever comes close. Release flings what is left.'],
     ['Glyph', ['sigil', 'fire', 'earth'], 'place', {}, 'A trap at the cursor. It goes off when an enemy steps on it.'],
     ['Line glyph', ['sigil', 'lightning', 'arcane'], 'place', { drag: true }, 'Drag while placing: whatever crosses the line sets it off.'],

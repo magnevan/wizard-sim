@@ -105,6 +105,17 @@ export function area(p: Pt[]): number {
   for (let i = 0; i < p.length; i++) s += cross(p[i], p[(i + 1) % p.length]);
   return s / 2;
 }
+/** Whether no two of the outline's walls cross or touch, other than neighbours at their shared corner. */
+export function isSimple(p: Pt[]): boolean {
+  const n = p.length, side = (a: Pt, b: Pt, c: Pt) => cross(sub(b, a), sub(c, a));
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+    const a = p[i], b = p[(i + 1) % n], c = p[j], d = p[(j + 1) % n];
+    const d1 = side(c, d, a), d2 = side(c, d, b), d3 = side(a, b, c), d4 = side(a, b, d);
+    if (d1 * d2 <= EPS && d3 * d4 <= EPS && Math.max(a[0], b[0]) >= Math.min(c[0], d[0]) - EPS && Math.max(c[0], d[0]) >= Math.min(a[0], b[0]) - EPS && Math.max(a[1], b[1]) >= Math.min(c[1], d[1]) - EPS && Math.max(c[1], d[1]) >= Math.min(a[1], b[1]) - EPS) return false;
+  }
+  return true;
+}
 /** The polygon wound so its area is positive (every function below expects that). */
 export const wound = (p: Pt[]): Pt[] => (area(p) < 0 ? [...p].reverse() : p);
 export function isConvex(poly: Pt[]): boolean {
@@ -172,7 +183,8 @@ export function pushEdge(poly: Pt[], i: number, by: Pt): Pt[] | null {
   const out = poly.map((p): Pt => [p[0], p[1]]);
   out[i] = na; out[(i + 1) % n] = nb;
   const nd = sub(nb, na);
-  if (nd[0] * d[0] + nd[1] * d[1] < 1e-6 || area(out) * area(poly) <= 0 || !isConvex(out)) return null;
+  // an outline that bent inward may keep bending (it is drawn as wings) as long as no two walls cross
+  if (nd[0] * d[0] + nd[1] * d[1] < 1e-6 || area(out) * area(poly) <= 0 || !(isConvex(out) || (!isConvex(poly) && isSimple(out)))) return null;
   return out;
 }
 

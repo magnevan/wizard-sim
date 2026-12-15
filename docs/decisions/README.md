@@ -104,6 +104,7 @@ Nothing proposed.
 ### 3D view
 
 - 2026-12-15 · [Silhouette features grow into volumes: towers, turrets, chimneys, cross gables, a raised ridge and a porch](code/2026-12-15-building-silhouette-features.md)
+- 2026-12-15 · [Footprints that bend inward are drawn as overlapping wings](code/2026-12-15-building-wings.md)
 - 2026-12-15 · [A building may stand across terrace levels: it keeps its main terrace and gets footings down to lower ground](code/2026-12-15-buildings-across-terraces.md)
 - 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
 - 2026-12-15 · [The morning's haze is height fog below the party, in three.js's fog chunks](code/2026-12-15-morning-height-haze.md)

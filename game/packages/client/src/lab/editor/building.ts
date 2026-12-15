@@ -22,6 +22,7 @@ import { alignCamera, facing, poseOf } from '../building/align';
 import type { V3 } from '../building/model';
 import { newDormers } from '../building/roofs';
 import { expand, newFeature, newTurret, ownerOf, type Feature, type FeatureKind } from '../building/features';
+import { wingRects } from '../building/wings';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
 
@@ -567,7 +568,7 @@ let drag: Drag = null, lastGround: THREE.Vector3 | null = null;
 function finishPoly() {
   if (drawing?.kind !== 'poly') return;
   const pts = drawing.pts; drawing = null;
-  if (pts.length >= 3) { const v = newVolume(doc, pts); doc.volumes.push(v); sel = [v.id]; selVertex = null; setTool('select'); if (!isConvex(pts)) toast('That outline bends inward: its roof will be wrong. Build it from two volumes instead', true); }
+  if (pts.length >= 3) { const v = newVolume(doc, pts); doc.volumes.push(v); sel = [v.id]; selVertex = null; setTool('select'); if (!isConvex(pts)) { const n = wingRects(pts)?.length; toast(n ? `That outline bends inward: it is drawn as ${n} wings, their roofs crossing where they meet` : 'That outline bends inward at an angle other than square: its roof will be wrong. Build it from two volumes instead', !n); } }
   commit();
 }
 const cv = renderer.domElement;
@@ -1045,7 +1046,7 @@ function drawInspect() {
   const kinds: RoofKind[] = ['flat', 'gable', 'hip', 'shed'];
   box.innerHTML = `<h3>Volume</h3>
     <div class="head">${ico(`roof-${r.kind}`, 28)}<input class="title" data-k="name" value="${esc(v.name)}" title="The volume's name"></div>
-    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell, doc.volumes, roofLift(v, doc)).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
+    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell, doc.volumes, roofLift(v, doc)).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : wingRects(v.poly) ? `<br>Bends inward: drawn as ${wingRects(v.poly)!.length} wings, each roofed along its length${(v.features ?? []).some((f) => f.kind === 'crossGable' || f.kind === 'raise' || (f.kind === 'chimneys' && f.place === 'slope')) ? '; its cross gables, raised ridge and chimneys on a slope are left out' : ''}.` : '<br><b style="color:var(--red)">Bends inward at an angle other than square: the roof will be wrong. Split it into two volumes.</b>'}</p>
     <div class="sec"><h4>Walls</h4>
       <div class="fields">${num('Base', 'base', v.base, 0.25, 'm', 'Where the walls start: above 0 it floats, as a pediment on columns does')}${num('Top', 'top', v.top, 0.25, 'm', 'Where the walls end and the roof starts')}
       ${fld('Cut back', '<input type="number" id="v-cutn" value="1" min="0.5" step="0.5">', 'cells', 'How far a cut corner is taken back along each wall')}</div>

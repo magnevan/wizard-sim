@@ -9,6 +9,7 @@
 import { defaultRoof, edgeKinds, ridge, wound, type Building, type Openings, type Pt, type Roof, type Volume } from './model';
 import { roofLines } from './roofs';
 import { roofLift, stoneOf, type Course } from './trim';
+import { doorOnWings, wings } from './wings';
 
 type Common = { id: string; name: string; hidden?: boolean };
 /**
@@ -231,19 +232,33 @@ function roofHeight(v: Volume, doc: Building, lift: number): (p: Pt) => number {
   return (p) => (eaves.length && v.roof.kind !== 'flat' ? v.top + lift + tan * Math.min(...eaves.map((e) => -((p[0] - e.a[0]) * e.n[0] + (p[1] - e.a[1]) * e.n[1]))) : v.top);
 }
 
+/** Features that read the volume's roof, which a volume drawn as wings (wings.ts) doesn't have: grown on each wing instead (ridge and gable chimneys) or not at all. */
+const ROOFED = (f: Feature) => f.kind === 'crossGable' || f.kind === 'raise' || (f.kind === 'chimneys' && f.place === 'slope');
 /**
- * The building with every volume's features grown into volumes of their own, each set after the volume it grew from;
- * a porch's door joins its volume's openings. The building itself is not changed. Features are laid out against the
- * building as it is (the volumes' own roofs), not against one another.
+ * The building with every volume's features grown into volumes of their own, each set after the volume it grew from,
+ * and every volume whose footprint bends inward at right angles drawn as its wings (wings.ts) in its place; a porch's
+ * door joins its volume's openings. The building itself is not changed. Features are laid out against the building as
+ * it is (the volumes' own roofs), not against one another. On a volume drawn as wings, towers and porches still follow
+ * its outline, ridge and gable chimneys stand on each wing, and cross gables, raised ridges and chimneys on a slope
+ * are left out.
  */
 export function expand(doc: Building): Building {
-  if (!doc.volumes.some((v) => v.features?.some((f) => !f.hidden))) return doc;
-  const volumes: Volume[] = [];
+  const split = new Map(doc.volumes.map((v) => [v, v.poly.length >= 4 ? wings(v) : null]));
+  if (![...split.values()].some(Boolean) && !doc.volumes.some((v) => v.features?.some((f) => !f.hidden))) return doc;
+  // the building with its wings in place, which the features are laid out against
+  const base: Building = { ...doc, volumes: doc.volumes.flatMap((v) => split.get(v) ?? [v]) }, volumes: Volume[] = [];
   for (const v of doc.volumes) {
-    const fs = (v.features ?? []).filter((f) => !f.hidden);
-    if (!fs.length || v.poly.length < 3) { volumes.push(v); continue; }
-    const grown = fs.map((f) => grow(v, f, doc)), doors = grown.flatMap((g) => (g.door ? [g.door] : []));
-    volumes.push(doors.length ? { ...v, openings: [...(v.openings ?? []), ...doors] } : v, ...grown.flatMap((g) => g.vols));
+    const fs = (v.features ?? []).filter((f) => !f.hidden), parts = split.get(v);
+    if (v.poly.length < 3) { volumes.push(v); continue; }
+    if (!parts) {
+      const grown = fs.map((f) => grow(v, f, base)), doors = grown.flatMap((g) => (g.door ? [g.door] : []));
+      volumes.push(doors.length ? { ...v, openings: [...(v.openings ?? []), ...doors] } : v, ...grown.flatMap((g) => g.vols));
+      continue;
+    }
+    const own = fs.filter((f) => !ROOFED(f) && f.kind !== 'chimneys'), each = fs.filter((f) => f.kind === 'chimneys' && !ROOFED(f));
+    const grown = own.map((f) => grow(v, f, base)), wingsOut = parts.map((p) => ({ ...p }));
+    for (const g of grown) if (g.door) { const at = doorOnWings(g.door, v, wingsOut, doc.cell); if (at) at.part.openings = [...(at.part.openings ?? []), at.door]; }
+    volumes.push(...wingsOut, ...grown.flatMap((g) => g.vols), ...wingsOut.flatMap((p) => each.flatMap((f) => grow(p, f, base).vols)));
   }
   return { ...doc, volumes };
 }
@@ -252,7 +267,7 @@ export const ownerOf = (v: Volume) => v.of ?? v.id;
 
 /**
  * Footings for a building standing across terrace levels: under each volume named in `drops` (by id, grown parts
- * included), a block of the same outline from the lower ground under it up to its base, `drops[id]` metres deep,
+ * included; a wing takes its volume's), a block of the same outline from the lower ground under it up to its base, `drops[id]` metres deep,
  * wearing the volume's plinth at its own foot. The building stands on its main terrace (compile.py buildings); these
  * carry it down to the lower ground beside, as a basement storey shows on a falling site.
  * why: code/2026-12-15-buildings-across-terraces
@@ -261,7 +276,7 @@ export function footings(full: Building, drops: Record<string, number> | undefin
   if (!drops) return [];
   const out: Volume[] = [];
   for (const v of full.volumes) {
-    const d = drops[v.id];
+    const d = drops[v.id] ?? (v.id.includes('~wing~') && v.of ? drops[v.of] : undefined);
     if (!d || d < 0.01 || v.poly.length < 3) continue;
     const plinth = (stoneOf(v, full).courses ?? []).filter((c) => !c.hidden && c.from === 'base' && c.at < 0.05).map(({ walls: _w, ...c }) => c);
     out.push({ id: `${v.id}~footing`, name: `${v.name}: footing`, of: ownerOf(v), poly: v.poly, base: R4(v.base - d), top: v.base, roof: { ...defaultRoof(), kind: 'flat', eave: 0, thick: 0 }, ...(plinth.length ? { courses: plinth } : {}), ...(v.paint ? { paint: v.paint } : {}) });

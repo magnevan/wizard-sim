@@ -2,7 +2,8 @@
 landing and its colonnade), a tower from the ground up and a cross gable's pavilion. game/packages/client/src/lab/
 building/features.ts grows every feature into volumes; this is the same layout, line for line, for only those that touch
 the ground, since only they block or are walked on (building-features.test.ts holds the two to the same answer).
-Turrets, chimneys, gables on the wall top and a raised ridge stand above the ground and are left out here."""
+Turrets, chimneys, gables on the wall top and a raised ridge stand above the ground and are left out here. A volume
+whose outline bends inward is drawn as wings there; here its outline blocks as it is."""
 import math
 
 
@@ -16,6 +17,13 @@ def _area(p):
 
 def _ccw(p):
     return list(reversed(p)) if _area(p) < 0 else p
+
+
+def _convex(poly):
+    p = [list(q) for q in poly]
+    if _area(p) < 0: p = p[::-1]
+    n = len(p)
+    return all((p[(i + 1) % n][0] - p[i][0]) * (p[(i + 2) % n][1] - p[(i + 1) % n][1]) - (p[(i + 1) % n][1] - p[i][1]) * (p[(i + 2) % n][0] - p[(i + 1) % n][0]) >= -1e-7 for i in range(n))
 
 
 def _walls(v, cell):
@@ -107,7 +115,8 @@ def ground_parts(v, f, cell):
             add(poly, base0, top, roof=dict(kind='flat' if stage or f.get('spire', 0) <= 1 else 'hip'))
             add.k += 1 + (1 if stage else 0)
     elif kind == 'crossGable':
-        if v.get('roof', {}).get('kind') == 'flat' or f.get('out', 0) <= 0.05: return []
+        # a volume drawn as wings (wings.ts) has no cross gables
+        if v.get('roof', {}).get('kind') == 'flat' or f.get('out', 0) <= 0.05 or not _convex(v['poly']): return []
         kinds = _edge_kinds(v)
         par = [e['a'] for e in ws]
         cx, cy = sum(p[0] for p in par) / len(par), sum(p[1] for p in par) / len(par)

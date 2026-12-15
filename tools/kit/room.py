@@ -28,6 +28,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 - heights: each cell's terrace metres as a tier; flight cells and the treads of 'steps' edges are '/' (stair);
 - set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), unless
   lower than MIN_BLOCK_M or standing on a pier's cap; PASSAGES leaves a building's archway open;
+- a wall or fence run (a scene's `fence` object, compile.py's fence.run) blocks along its solid spans and shut gates
+  (fence_walls); an open gate is a way through;
 - a building made in building mode (compile.py's `buildings`) blocks with the outline of its volumes standing on the
   ground; a landing (a low flat volume) is walked on, open on its stepped walls and walled on the rest
   (building_walls). The sim has no heights: the client lifts a wizard onto the landing (view3d/kit-scene.ts);
@@ -150,6 +152,15 @@ def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
                 o = -h_short + (k * 2 * h_short) / rows
                 segs.append(row(o, h_long * math.sqrt(max(0.0, 1 - (o / h_short) ** 2)) if rnd else h_long))
         for a, b in segs: out.append(world(*a) + world(*b))
+    return out
+
+
+def fence_walls(it):
+    """A wall or fence run (compile.py's fence.run, tools/kit/fences.py) -> wall segments in scene u along its centre line:
+    each solid span, and each gate that is shut; an open gate leaves its opening clear. Every style blocks, the low
+    ones too (a wizard does not climb a 1 m wall; nothing in the sim jumps)."""
+    out = [(s[0], s[1], s[3], s[4]) for s in it.get('spans', [])]
+    out += [(g[0], g[1], g[2], g[3]) for g in it.get('gates', []) if g[6]]
     return out
 
 
@@ -353,6 +364,10 @@ def export(name, r=None):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
     for b in r.get('buildings', []):
         for s in building_walls(b):
+            prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
+    for it in r['instances']:
+        if it['p'] != 'fence.run': continue
+        for s in fence_walls(it):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
 
     # ---- markers and starts ----

@@ -344,7 +344,24 @@ function pipeMats(): PipeMats {
   });
 }
 /** The walls' and fences' pictures (kit-fence.ts): rough stone, the garden wall's limestone, dressed stone for plinths, copings and piers, timber. */
-const fenceArt = () => ({ stone: RAW['sandstone-plain'] ?? RAW['smooth-stone'] ?? null, wall: RAW.limestone ?? null, dressed: RAW['dressed-stone'] ?? null, wood: RAW.deck ?? null });
+const fenceArt = () => ({ stone: greyed('sandstone-plain', 0.15, 1.05) ?? RAW['smooth-stone'] ?? null, wall: RAW.limestone ?? null, dressed: RAW['dressed-stone'] ?? null, wood: greyed('deck', 0.3, 1.18) });
+const GREYED: Record<string, THREE.Texture> = {};
+/**
+ * A kit tile with most of its colour taken out (saturation `sat`, brightened by `bright`), so a tint can make it any
+ * hue: the field stones' grain (greyed sandstone) and old fence wood (the deck's timber). kit-fence.ts tints them.
+ */
+function greyed(name: string, sat: number, bright: number): THREE.Texture | null {
+  if (GREYED[name]) return GREYED[name];
+  const src = RAW[name]?.image as CanvasImageSource & { width: number; height: number } | undefined;
+  if (!src?.width || typeof document === 'undefined') return RAW[name] ?? null;
+  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+  const cx = cv.getContext('2d');
+  if (!cx) return RAW[name] ?? null;
+  cx.filter = `saturate(${sat}) brightness(${bright})`; cx.drawImage(src, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (GREYED[name] = t);
+}
 /** A tiling texture's world-mapped material by name (paving, ashlar, smooth-stone...), once loadKitArt has run. */
 export const kitMat = (name: string): THREE.Material | undefined => TEX[name];
 /** The material for a floor of this mat: its texture if made, else its tone. */

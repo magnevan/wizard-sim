@@ -607,6 +607,16 @@ function gateSpot(pts: Pt[]): Pt {
   for (let i = 1; i < pts.length - 1; i++) if (Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) > Math.hypot(pts[best + 1][0] - pts[best][0], pts[best + 1][1] - pts[best][1])) best = i;
   return snapQ([(pts[best][0] + pts[best + 1][0]) / 2, (pts[best][1] + pts[best + 1][1]) / 2]);
 }
+/** Where p lies on a run: its stretch's index and how far along that stretch (0..1), for the nearest point. */
+function runAnchor(pts: Pt[], p: Pt): [number, number] {
+  let best: [number, number] = [0, 0], d = Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9;
+    const t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / L2));
+    const dd = Math.hypot(ax + (bx - ax) * t - p[0], ay + (by - ay) * t - p[1]); if (dd < d) { d = dd; best = [i, t]; }
+  }
+  return best;
+}
 /** The nearest point on a run (corners) to p. */
 function onRun(pts: Pt[], p: Pt): Pt {
   let best: Pt = pts[0], d = Infinity;
@@ -838,7 +848,7 @@ type Drag = { kind: 'paint'; start: [number, number]; last: [number, number]; co
   | { kind: 'round'; start: Pt; px: [number, number]; moved: boolean }
   | { kind: 'fhandle'; id: string; which: string; hm: number; base: Head; head: Head }
   | { kind: 'lhandle'; id: string; which: 'a' | 'b'; hm: number; base: LineShape; shape: LineShape }
-  | { kind: 'xhandle'; id: string; which: string; hm: number; pts: Pt[]; gates: { at: Pt }[]; moved: boolean }
+  | { kind: 'xhandle'; id: string; which: string; hm: number; pts: Pt[]; gates: { at: Pt }[]; anchors: [number, number][]; moved: boolean }
   | { kind: 'rhandle'; id: string; which: string; hm: number; base: RoundShape; shape: RoundShape };
 let drag: Drag | null = null;
 let hover: Hit | null = null, hoverCorner: [number, number] | null = null;
@@ -943,7 +953,7 @@ cv.addEventListener('pointerdown', (ev) => {
       const w = hh.object.userData.handle as string, pts = (o.pts as Pt[]).map((p) => [...p] as Pt), gates = ((o.gates ?? []) as { at: Pt }[]).map((g) => ({ ...g }));
       const p = w[0] === 'p' ? pts[Number(w.slice(1))] : gates[Number(w.slice(1))].at;
       controls.enabled = false;
-      drag = { kind: 'xhandle', id: o.id, which: w, hm: upperAt(p[0], p[1]), pts, gates, moved: false };
+      drag = { kind: 'xhandle', id: o.id, which: w, hm: upperAt(p[0], p[1]), pts, gates, anchors: gates.map((g) => runAnchor(pts, g.at)), moved: false };
       cv.setPointerCapture(ev.pointerId);
       return;
     }
@@ -1052,6 +1062,9 @@ cv.addEventListener('pointermove', (ev) => {
     if (drag.which[0] === 'p') {
       const q = snapF(p), closed = drag.pts.length > 2 && drag.pts[0].join() === drag.pts[drag.pts.length - 1].join();
       drag.pts[i] = q; if (closed && i === 0) drag.pts[drag.pts.length - 1] = q;
+      // the gates ride along: each keeps its place along its own stretch
+      const d = drag;
+      d.gates = d.gates.map((g, k) => { const [n, t] = d.anchors[k], a = d.pts[n], b = d.pts[n + 1]; return { ...g, at: snapQ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) }; });
     } else drag.gates[i] = { ...drag.gates[i], at: onRun(drag.pts, p) };
     drag.moved = true; rebuildHandles();
     $('brushbar').style.display = 'flex'; $('brushbar').innerHTML = drag.which[0] === 'p' ? 'Release to set the corner' : 'The gate slides along the run · release to set it';

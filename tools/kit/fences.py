@@ -21,7 +21,8 @@ Ground is the topmost terrace under a point, or a flight's slope over it (a stai
 one racks or steps with it rather than stepping on every tread).
 
 Checks: fence-style (no such style), fence-point (fewer than two points, off the map, over no floor), fence-gate (a gate
-off its run, across a corner, too near an end or another gate), fence-building (a run through a building, away from an
+off its run, narrower than its style allows, wider than its straight stretch holds, overlapping another, or left out
+because it would fall on a station; a gate is always either kept or reported, never walled in silence), fence-building (a run through a building, away from an
 end that stops at it) and the warning fence-setpiece (through a set piece).
 """
 import math
@@ -40,7 +41,7 @@ STYLES = {
 STEP_MIN = 0.05      # m: the ground changing by more than this within SAMPLE is a step (a terrace edge)
 SAMPLE = 0.1         # u between ground samples along a run
 END_SNAP = 0.45      # u: an end this near a building, set piece or another run stops at it (butt, join)
-GATE_CLEAR = 0.3     # u of solid run kept between a gate's opening and a corner, an end or another gate
+GATE_CLEAR = 0.3     # u of solid run at least between a gate's opening and a corner, an end or another gate (more for a style with broad piers)
 
 
 def fences(objs, floor_u, T, G, nx, ny, flights, placed, footprint, b_geo, err, label):
@@ -145,22 +146,28 @@ def fences(objs, floor_u, T, G, nx, ny, flights, placed, footprint, b_geo, err, 
         seg_of = lambda s: max(0, min(len(P) - 2, next((n for n in range(len(P) - 1) if cum[n + 1] >= s - 1e-9), len(P) - 2)))
         corners = cum[1:-1]
 
-        # gates: an opening on one straight stretch of the run
+        # gates: an opening on one straight stretch of the run, kept clear of the run's ends, its corners and other gates
+        # by more than the distance at which stations fold into one (so a gate's edges always stay stations of their own)
+        merge = max(0.15, st['post'] * 2)
+        clear = max(GATE_CLEAR, merge + 0.05)
         gates, opens = [], []
         for g in o.get('gates') or []:
             gp = Point(g['at'][0] * G, g['at'][1] * G)
             if line.distance(gp) > 1.5:
                 err('fence-gate', f"{label(o)}: its gate at ({g['at'][0]},{g['at'][1]}) is not on the run", tuple(g['at']), [o['id']]); continue
             s = line.project(gp); w = float(g.get('w', st['gate']))
+            if w < merge + 0.05:
+                err('fence-gate', f"{label(o)}: its gate at ({g['at'][0]},{g['at'][1]}) is {w:.2f} u wide; a {o.get('style', 'field')} gate needs {merge + 0.05:.2f} u at least",
+                    tuple(g['at']), [o['id']]); continue
             a, b = s - w / 2, s + w / 2
             n = seg_of(s)
-            lo, hi = cum[n] + (0 if n == 0 and r['ends'][0] in ('butt', 'join') else GATE_CLEAR), cum[n + 1] - (0 if n == len(P) - 2 and r['ends'][1] in ('butt', 'join') else GATE_CLEAR)
+            lo, hi = cum[n] + clear, cum[n + 1] - clear
             if a < lo - 1e-6 or b > hi + 1e-6:
                 if hi - lo < w:
                     err('fence-gate', f"{label(o)}: its gate at ({g['at'][0]},{g['at'][1]}) is {w:.1f} u wide, but that stretch of the run holds only {max(0, hi - lo):.1f}",
                         tuple(g['at']), [o['id']]); continue
                 a, b = (lo, lo + w) if a < lo else (hi - w, hi)            # slid along to fit its stretch
-            if any(a < b2 + GATE_CLEAR and b > a2 - GATE_CLEAR for a2, b2, _ in opens):
+            if any(a < b2 + clear and b > a2 - clear for a2, b2, _ in opens):
                 err('fence-gate', f"{label(o)}: its gate at ({g['at'][0]},{g['at'][1]}) overlaps another gate", tuple(g['at']), [o['id']]); continue
             opens.append((a, b, g))
         opens.sort(key=lambda t: t[0])
@@ -188,12 +195,18 @@ def fences(objs, floor_u, T, G, nx, ny, flights, placed, footprint, b_geo, err, 
         keys = sorted(hard)
         merged = []
         for s in keys:   # stations closer than a post's width fold into one (a corner on a step)
-            if merged and s - merged[-1][0] < max(0.15, st['post'] * 2):
+            if merged and s - merged[-1][0] < merge:
                 rank = ['line', 'step', 'corner', 'gate', 'end']
                 if rank.index(hard[s]) > rank.index(merged[-1][1]): merged[-1] = (s if hard[s] in ('gate', 'end') else merged[-1][0], hard[s])
                 continue
             merged.append((s, hard[s]))
         stations = list(merged)
+        # every gate kept above has both edges as stations; one that lost an edge is reported, never walled in silence
+        at_station = lambda x: any(abs(x - s_) < 1e-6 for s_, _ in merged)
+        for a, b, g in list(opens):
+            if at_station(a) and at_station(b): continue
+            err('fence-gate', f"{label(o)}: its gate at ({g['at'][0]},{g['at'][1]}) falls on a corner, step or end and was left out", tuple(g['at']), [o['id']])
+            opens.remove((a, b, g))
         if st['every']:
             for (s0, _), (s1, _) in zip(merged, merged[1:]):
                 if any(abs(s0 - a) < 1e-6 and abs(s1 - b) < 1e-6 for a, b, _ in opens): continue

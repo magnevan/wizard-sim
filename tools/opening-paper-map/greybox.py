@@ -149,7 +149,8 @@ rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
 disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 28, only='G')
 # the campus: placeholders for the academy's buildings, and the pylons
-# the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (HALLS below)
+# the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (the objects
+# hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
 HALLS = [(-36, -146, 24, 24), (-36, -108, 24, 22)]
 for x, y, w_, h_ in HALLS: rect('k', x, y, x + w_, y + h_, only='A')
 FRONTS = [(-120, -74, 22, 18), (66, -146, 34, 12), (-196, -146, 54, 10), (-196, -136, 10, 46),
@@ -202,8 +203,8 @@ def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
 objects = [
-    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E',
-       'name': f"an academy hall on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the road"}
+    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E',
+       'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the road"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],
     flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
     flight_w('f-battery-bridge', 'the gorge bridge up into the battery', 256, -196, -188),

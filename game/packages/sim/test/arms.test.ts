@@ -559,7 +559,7 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
     const events: string[] = [];
     const log = () => { for (const ev of a.w.events) events.push(ev.kind === 'move' ? `move:${ev.text}` : ev.who === 0 ? ev.kind : ''); };
     a.d.tick({ buttons: btn }); log();
-    for (let k = 0; k < 12; k++) { a.d.tick(); log(); }
+    for (let k = 0; k < 30; k++) { a.d.tick(); log(); } // past the maul's wind-up (ARMS.strikeStartup)
     return { ...a, e, hp, events };
   };
 
@@ -705,7 +705,7 @@ describe('weapon rhythm: a weapon is the cheap option, not the strongest (explor
       if (q.length) d.aimAt(4, 0).conjure(...q);
       d.tick({}, 40).tick({ buttons: BTN.force }).tick();
       let n = 0;
-      while (w.seats.phase[0] !== 0 && n < 300) { d.tick(); n++; }
+      while ((w.seats.phase[0] !== 0 || w.seats.blowT[0] > 0) && n < 300) { d.tick(); n++; } // a timed blow's wind-up, then its recovery
       return n;
     };
     expect(recovery(['sigil', 'earth'])).toBeGreaterThan(recovery([]) + 30);

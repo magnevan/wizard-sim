@@ -631,12 +631,12 @@ describe('Sigil', () => {
 
   it('your hands: a held RMB is a Heavy (harder, 2 uses), Shift+RMB a full-circle Sweep (2 uses)', () => {
     const dealt: number[] = [];
-    for (const hold of [1, 70]) {
+    for (const hold of [1, 80]) { // 80: a full charge (the maul's Heavy snaps to its stage, ARMS.chargeStage2)
       const { w, d, dummy } = arena();
       const t = dummy(1.2, 0);
       d.aimAt(1.2, 0).queue('sigil', 'earth').cast(BTN.weapon, 1, 20);
       const uses = w.seats.weaponUses[0];
-      d.cast(BTN.force, hold, 20);
+      d.cast(BTN.force, hold, 40); // the maul lands after its wind-up (ARMS.strikeStartup)
       dealt.push(400 - w.bodies.hp[t]);
       expect(w.seats.weaponUses[0]).toBe(uses - (hold > 1 ? 2 : 1));
     }

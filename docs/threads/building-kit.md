@@ -35,7 +35,7 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [ ] Named style slots (stone, slate, trim, glass per building or placement).
 - [ ] Evening light for scenes (building mode's light is its own).
 - [x] The game port: placed buildings compiled into scenes, solid in the room, landings walked up, the surfaces in the game build; the buildings yard (2026-12-10; [record](../decisions/code/2026-12-10-buildings-in-the-game.md)).
-- [ ] Buildings into the real places (the court, the infirmary), and doorways that open.
+- [ ] Buildings into the real places (the court, the infirmary), and doorways that open. Started 2026-12-15: the opening's start cloister and the north road's academy halls ([record](../decisions/code/2026-12-15-opening-ranges-as-kit-buildings.md)).
 - [ ] Recompile a scene when a building it stands changes (now by hand: `compile.py <scene> --room`, then `content:build`).
 - [x] Glazing: leaded panes of uneven glass with a room behind (2026-12-07; [record](../decisions/code/2026-12-07-building-glazing.md)).
 - [x] Crisp shadows from sills, hoods and courses: a fitted shadow box, a tight blur, hoods 0.11 m out (2026-12-07).

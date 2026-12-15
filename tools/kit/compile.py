@@ -724,7 +724,7 @@ def compile_scene(sc):
 
     # ---- edge treatment per segment ----
     def treat(s):
-        up = T[s[2]]; drop = up['h'] - s[3]
+        up = T[s[2]]; drop = round(up['h'] - s[3], 6)   # (rounded: a scene raised by compose.py keeps a 0.3 m kerb a kerb)
         lo = T.get(low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)), ''), {})
         if 0.3 < drop <= 1.0 and 'steps' in (up.get('edge'), lo.get('edge')) and up.get('walk', True) and lo.get('walk', True)                 and up.get('edge') != 'wall':
             return 'steps'                  # a short drop either side asks to step over: steps all along it

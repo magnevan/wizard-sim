@@ -6,7 +6,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BODY, CELL, COMPOSED_ROOMS, CONTENT_HASH, KIND, NO_INPUT, N_ALTARS, ROOM_HASH, ROOMS, STRUCT, createTerrain, createWorld, firstCliff, isPropWall, roomHash as simRoomHash, snapshot, step } from '@wizard-sim/sim';
+import { BODY, CELL, CONTENT_HASH, KIND, NO_INPUT, N_ALTARS, ROOM_HASH, ROOMS, STRUCT, createTerrain, createWorld, firstCliff, isPropWall, roomHash as simRoomHash, snapshot, step } from '@wizard-sim/sim';
 import * as C from '../src/index.mjs';
 import { agreement } from '../src/scene.mjs';
 
@@ -90,7 +90,7 @@ describe('content:check', () => {
     expect(C.SIM.wallThickness).toBe(STRUCT.wallThickness);
     expect(C.SIM.wizardRadius).toBe(BODY.wizardRadius);
     expect(C.SIM.altars).toBe(N_ALTARS);
-    expect(Object.keys(ROOMS).filter((id) => !COMPOSED_ROOMS.includes(id as keyof typeof ROOMS)).sort()).toEqual([...C.SIM.rooms].sort());
+    expect(Object.keys(ROOMS).sort()).toEqual([...C.SIM.rooms].sort());
   });
 });
 
@@ -253,7 +253,7 @@ describe('height tiers', () => {
     const def = ROOMS.terraces, hd = def.height!;
     expect(hd.metres).toEqual([0, 3, 6]);
     expect(firstCliff(def)).toBe(def.rock.length - hd.cliffs.length);
-    for (const id of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect('height' in ROOMS[id]).toBe(id === 'terraces' || id === 'court' || id === 'infirmary' || id === 'yard' || id === 'practice' || id === 'buildings' || id === 'district'); // court, infirmary, yard: written from their plans (tools/place-plans/to_ldtk.py); court, practice, buildings: from kit scenes
+    for (const id of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect('height' in ROOMS[id]).toBe(id === 'terraces' || id === 'court' || id === 'infirmary' || id === 'yard' || id === 'practice' || id === 'buildings' || id === 'district' || id === 'opening'); // court, infirmary, yard: written from their plans (tools/place-plans/to_ldtk.py); court, practice, buildings: from kit scenes
     // the terrace's edge (y = -1), west of the stair: a body standing on it is pushed off, and the wall is terrain
     const k = def.rock.findIndex((s, i) => i >= firstCliff(def) && s[1] === -1 && s[3] === -1 && s[0] < 0);
     expect(hd.cliffs[k - firstCliff(def)]).toEqual([1, 0]);

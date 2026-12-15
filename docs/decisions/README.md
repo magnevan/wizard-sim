@@ -87,7 +87,6 @@ Nothing proposed.
 
 ### Sim and determinism
 
-- 2026-12-15 · [A world of places is composed into one room when the sim loads, and the sim never streams it](code/2026-12-15-world-composed-at-load.md)
 - 2026-12-14 · [A party walking through a gate comes in by the next room's matching gate, carried as the checkpoint `arrive:<marker>`](code/2026-12-14-arrive-by-gate.md)
 - 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
 - 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
@@ -146,6 +145,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-15 · [The opening is one scene composed from its places at build time, loaded once](code/2026-12-15-world-scene-composed.md)
 - 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)
 - 2026-12-14 · [Review pins in the game are the map editor's pins, and Go starts the room at a point](code/2026-12-14-pins-in-the-game.md)
 - 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)

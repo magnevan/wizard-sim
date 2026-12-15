@@ -42,19 +42,14 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   practice: () => import('../lab/kit-practice.json'),
   infirmary: () => import('../lab/kit-infirmary.json'),
   buildings: () => import('../lab/kit-buildings.json'),
+  opening: () => import('../lab/kit-opening.json'),
   district: () => import('../lab/kit-district.json'),
 };
 
-/**
- * Rooms drawn on another room's scene: a world composed from places (sim places.ts) is drawn on its stand-in until the
- * streamer draws each place's own scene where it stands.
- */
-const DRAWN_ON: Record<string, string> = { opening: 'district' };
-
 /** Is there a compiled scene for this room? */
 export const hasScene = (room: string): boolean => Object.prototype.hasOwnProperty.call(SCENES, room);
-/** The scene a room is drawn on (its own, or its stand-in's), or undefined. */
-export const sceneOf = (room: string): string | undefined => { const s = DRAWN_ON[room] ?? room; return hasScene(s) ? s : undefined; };
+/** The scene a room is drawn on, or undefined (it plays on the scene before). */
+export const sceneOf = (room: string): string | undefined => (hasScene(room) ? room : undefined);
 
 /** A piece that can hide a wizard: its box, and (when batched) how to show it on its own while fade.ts cuts it. */
 export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void }

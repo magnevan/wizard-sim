@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../lab/kit-glyph';
-import { kitModel, M } from '../lab/kit-render';
+import { hasKitModel, kitModel, M } from '../lab/kit-render';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -23,6 +23,10 @@ const WOOD = new THREE.MeshStandardMaterial({ color: 0x6b4f33, roughness: 0.9 })
 
 type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
 
+/** The battery's made models that have loaded, as bits: the tower, the flame head, the barricade. */
+const madeModels = (): number =>
+  (hasKitModel('defence-tower') ? 1 : 0) | (hasKitModel('battery-flame-head') ? 2 : 0) | (hasKitModel('spiked-barricade') ? 4 : 0);
+
 export class BatteryView {
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
@@ -32,6 +36,8 @@ export class BatteryView {
   private feeds: string[] = [];
   private feedLevel = -1;
   private world: World | null = null;
+  /** Which of the battery's made models were loaded when it was built (madeModels()): built again once more load. */
+  private made = -1;
 
   constructor(parent: THREE.Object3D) {
     this.group.name = 'battery';
@@ -53,7 +59,8 @@ export class BatteryView {
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
   sync(w: World, ground: Ground): void {
     if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) { this.group.visible = false; this.world = null; return; }
-    if (siteOf(w.def) !== this.site) this.build(w, ground);
+    // a room entered before its art loaded is built with stand-ins, and again once the models arrive
+    if (siteOf(w.def) !== this.site || madeModels() !== this.made) this.build(w, ground);
     if (this.world !== w) { this.world = w; this.feedLevel = -1; }
     this.group.visible = true;
     const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
@@ -86,7 +93,7 @@ export class BatteryView {
     this.group.clear();
     this.heads = []; this.circles = []; this.stakes = new THREE.Group();
     const site = siteOf(w.def);
-    this.site = site;
+    this.site = site; this.made = madeModels(); this.feedLevel = -1;
     const p = new THREE.Vector3();
     const tower = kitModel('defence-tower'), towerH = tower ? new THREE.Box3().setFromObject(tower).max.y : TOWER_H;
     for (const [x, y] of site.towers) {

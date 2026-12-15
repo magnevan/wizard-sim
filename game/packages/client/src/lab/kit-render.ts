@@ -357,6 +357,8 @@ function box(g: THREE.Group, m: THREE.Material, x0: number, x1: number, y0: numb
 
 /** A copy of a fitted kit model by name (meshy/kit/<name>.glb, once loadKitArt has run), or null. */
 export const kitModel = (name: string): THREE.Object3D | null => ART[name]?.clone() ?? null;
+/** Whether a fitted kit model by name has loaded (kitModel would give one). */
+export const hasKitModel = (name: string): boolean => !!ART[name];
 
 /** A fitted model, placed in a piece's frame: moved, and stretched along x and y (u). */
 function art(g: THREE.Group, name: string, x: number, y: number, sx = 1, sy = 1, s = 1): boolean {

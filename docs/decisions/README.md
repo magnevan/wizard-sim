@@ -103,6 +103,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-15 · [A building fades out of a wizard's way volume by volume, for every seat's wizard](code/2026-12-15-building-volume-fade.md)
 - 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
 - 2026-12-15 · [The start's cloister and the north road's halls are kit buildings standing on flat ground terraces](code/2026-12-15-opening-ranges-as-kit-buildings.md)
 - 2026-12-15 · [Styles of old paving are floor materials of their own, laid and painted as weathered is](code/2026-12-15-stone-styles.md)

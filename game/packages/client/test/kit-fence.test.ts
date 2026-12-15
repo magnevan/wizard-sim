@@ -11,14 +11,21 @@ const byName = (n: string) => runs.find((r) => r.name === n)!;
 
 describe('fence layout (fences.py)', () => {
   it('lays out every style, with a gate each', () => {
-    expect(runs.map((r) => r.style).sort()).toEqual(['field', 'field', 'garden', 'paling', 'railing']);
+    expect(runs.map((r) => r.style).sort()).toEqual(['field', 'field', 'garden', 'garden', 'paling', 'railing']);
     for (const n of ['the field wall', 'the garden wall', 'the paling', 'the railing']) expect(byName(n).gates).toHaveLength(1);
   });
   it('steps where the ground steps: a step station at each of the two drops', () => {
-    for (const r of runs.filter((x) => x.name !== 'a field wall teeing in')) {
+    for (const r of runs.filter((x) => x.name !== 'a field wall teeing in' && !x.name.startsWith('a short'))) {
       const steps = r.posts.filter((p) => p[4] === 'step');
       expect(steps.map((p) => [p[2], p[3]])).toEqual([[1, 0.5], [0.5, 0]]);
     }
+  });
+  it('keeps a gate drawn close to a run\'s end, slid along to fit, with a pier each side', () => {
+    const r = byName('a short garden wall, its gate near the end');
+    expect(r.gates).toHaveLength(1);
+    const g = r.gates[0], gatePosts = r.posts.filter((p) => p[4] === 'gate').map((p) => [p[0], p[1]]);
+    expect(gatePosts).toEqual([[g[0], g[1]], [g[2], g[3]]]);
+    expect(Number(g[2])).toBeLessThan(Number(r.posts[r.posts.length - 1][0]) - 0.5);
   });
   it('stops at a set piece and joins another run', () => {
     expect(byName('the garden wall').ends[0]).toBe('butt');
@@ -47,7 +54,7 @@ describe('fence parts (kit-fence.ts)', () => {
         const pos = ((o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined)?.getAttribute('position');
         if (pos && !Array.from(pos.array as Float32Array).every(Number.isFinite)) bad.push(`${r.name}: a part is not finite`);
       });
-      const b = box(g), top = Math.max(...r.posts.map((p) => Math.max(Number(p[2]), Number(p[3])))) + r.hm + 0.8;
+      const b = box(g), top = Math.max(...r.posts.map((p) => Math.max(Number(p[2]), Number(p[3])))) + r.hm + 1.1;   // a pier, its cap and a ball stand at most 1.1 m over the wall
       if (b.max.y > top / 0.6) bad.push(`${r.name}: stands ${(b.max.y * 0.6).toFixed(2)} m, over ${top.toFixed(2)}`);
     }
     expect(bad).toEqual([]);

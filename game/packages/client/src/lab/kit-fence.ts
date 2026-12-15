@@ -47,30 +47,32 @@ function rng(seed: string) {
   };
 }
 
-/** Triangles for one material: positions, colours and box-mapped UVs (tile: u per texture repeat). */
+/** Triangles for one material: positions, normals, colours and box-mapped UVs (tile: u per texture repeat). */
 class Mesher {
-  p: number[] = []; c: number[] = []; uv: number[] = [];
+  p: number[] = []; n: number[] = []; c: number[] = []; uv: number[] = [];
   /** vertical: a side face's texture runs up it (wood grain along a pale or post), else along it. */
   constructor(readonly tile: number, readonly vertical = false) {}
-  tri(a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, col: THREE.Color) {
+  /** One triangle; its normals are the face's unless given per corner, its colour one or per corner. */
+  tri(a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, col: THREE.Color | THREE.Color[], ns?: THREE.Vector3[]) {
     const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a));
     if (n.lengthSq() < 1e-12) return;
     n.normalize();
     // UVs: a top face takes the plan, a side face runs along its horizontal and up
     const t = Math.abs(n.y) > 0.7 ? null : new THREE.Vector3(n.z, 0, -n.x).normalize();
-    for (const v of [a, b, d]) {
-      this.p.push(v.x, v.y, v.z); this.c.push(col.r, col.g, col.b);
+    [a, b, d].forEach((v, k) => {
+      const cl = Array.isArray(col) ? col[k] : col, nn = ns ? ns[k] : n;
+      this.p.push(v.x, v.y, v.z); this.n.push(nn.x, nn.y, nn.z); this.c.push(cl.r, cl.g, cl.b);
       if (t && this.vertical) this.uv.push(v.y / this.tile, (v.x * t.x + v.z * t.z) / this.tile);
       else if (t) this.uv.push((v.x * t.x + v.z * t.z) / this.tile, v.y / this.tile); else this.uv.push(v.x / this.tile, v.z / this.tile);
-    }
+    });
   }
   build(mat: THREE.Material): THREE.Mesh | null {
     if (!this.p.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
     m.castShadow = true; m.receiveShadow = true;
     return m;
@@ -111,20 +113,79 @@ function block(m: Mesher, f: Frame, k: Block, col: THREE.Color, top?: THREE.Colo
 /** A plain upright box centred on (s, c), half sizes hs along and hc across, from y0 to y1, in frame f. */
 const upright = (m: Mesher, f: Frame, s: number, c: number, hs: number, hc: number, y0: number, y1: number, col: THREE.Color, top?: THREE.Color) =>
   block(m, f, { s0: s - hs, s1: s + hs, c0: c - hc, c1: c + hc, b0: y0, b1: y0, t0: y1, t1: y1 }, col, top);
+/** An upright box with softened edges (a bevel of `bev` u, shaded round), centred on (s, c), from y0 to y1. */
+const soft = (m: Mesher, f: Frame, s: number, c: number, hs: number, hc: number, y0: number, y1: number, col: THREE.Color, bev = 0.025 * M) =>
+  rounded(m, f, { s, c, y: (y0 + y1) / 2, hs, hy: (y1 - y0) / 2, hc, bev, round: 0.3 }, col, () => 0.5);
 /** A pyramid on (s, c), half sizes hs, hc, from y0 to its point at y1. */
 const point = (m: Mesher, f: Frame, s: number, c: number, hs: number, hc: number, y0: number, y1: number, col: THREE.Color) =>
   block(m, f, { s0: s - hs, s1: s + hs, c0: c - hc, c1: c + hc, b0: y0, b1: y0, t0: y1, t1: y1, ins: hs, cT0: c, cT1: c }, col);
-/** A ball (a squat octahedron's facets rounded to eight sides). */
+/** A ball: a UV sphere of 14 sides and 8 rows, shaded smooth. */
 function ball(m: Mesher, f: Frame, s: number, c: number, y: number, r: number, col: THREE.Color) {
-  const ring = (yy: number, rr: number) => Array.from({ length: 8 }, (_, k) => at(f, s + Math.cos((k / 8) * Math.PI * 2) * rr, c + Math.sin((k / 8) * Math.PI * 2) * rr, yy));
-  const rows = [ring(y - r * 0.7, r * 0.7), ring(y, r), ring(y + r * 0.7, r * 0.7)];
-  const bot = at(f, s, c, y - r), topP = at(f, s, c, y + r);
-  for (let k = 0; k < 8; k++) {
-    const j = (k + 1) % 8;
-    m.tri(bot, rows[0][j], rows[0][k], col);
-    for (let i = 0; i < 2; i++) { m.tri(rows[i][k], rows[i][j], rows[i + 1][j], col); m.tri(rows[i][k], rows[i + 1][j], rows[i + 1][k], col); }
-    m.tri(topP, rows[2][k], rows[2][j], col);
+  const SIDES = 14, ROWS = 8, centre = at(f, s, c, y);
+  const pt = (i: number, k: number) => {
+    const th = (i / ROWS) * Math.PI, ph = (k / SIDES) * Math.PI * 2;
+    return at(f, s + Math.sin(th) * Math.cos(ph) * r, c + Math.sin(th) * Math.sin(ph) * r, y - Math.cos(th) * r);
+  };
+  const nrm = (v: THREE.Vector3) => v.clone().sub(centre).normalize();
+  for (let i = 0; i < ROWS; i++) for (let k = 0; k < SIDES; k++) {
+    const a = pt(i, k), b = pt(i, k + 1), d = pt(i + 1, k + 1), e = pt(i + 1, k);
+    // outward winding: the sphere's points run anticlockwise seen from outside
+    const tri = (p: THREE.Vector3, q: THREE.Vector3, w: THREE.Vector3) => {
+      const n = new THREE.Vector3().subVectors(q, p).cross(new THREE.Vector3().subVectors(w, p));
+      if (n.dot(p.clone().add(q).add(w).multiplyScalar(1 / 3).sub(centre)) >= 0) m.tri(p, q, w, col, [nrm(p), nrm(q), nrm(w)]);
+      else m.tri(p, w, q, col, [nrm(p), nrm(w), nrm(q)]);
+    };
+    tri(a, b, d); tri(a, d, e);
   }
+}
+/**
+ * A rounded block: a box of half sizes hs (along), hy (up), hc (across) centred on (s, c, y), every edge cut back by
+ * `bev` (u) and shaded as if rounded (`round`: 0 flat faces with soft edges, 1 a pillow). Its corners are pushed about
+ * by up to `jit` (u) each, so no two stones are alike; `slope` shears it up along s (a racked course). Faces whose
+ * corners stand in its top third take `top` (moss), the rest `col`.
+ */
+type Rounded = { s: number; c: number; y: number; hs: number; hy: number; hc: number; bev: number; round?: number; jit?: number; slope?: number };
+function rounded(m: Mesher, f: Frame, k: Rounded, col: THREE.Color, rnd: () => number, top?: THREE.Color) {
+  const h = [k.hs, k.hy, k.hc], b = Math.min(k.bev, 0.45 * Math.min(...h)), round = k.round ?? 0.6, slope = k.slope ?? 0;
+  const jit = new Map<string, number[]>();
+  const corner = (sg: number[]) => {
+    const key = sg.join();
+    if (!jit.has(key)) jit.set(key, [0, 1, 2].map(() => (rnd() - 0.5) * 2 * (k.jit ?? 0)));
+    return jit.get(key)!;
+  };
+  // a point on face `ax` of the corner with signs sg: full size on that axis, cut back by the bevel on the others
+  const P = (sg: number[], ax: number) => {
+    const j = corner(sg);
+    return [0, 1, 2].map((i) => sg[i] * (i === ax ? h[i] : h[i] - b) + j[i]);
+  };
+  const world = (q: number[]) => at(f, k.s + q[0], k.c + q[2], k.y + q[1] + slope * q[0]);
+  const normal = (q: number[], face: number[]) => {
+    const e = new THREE.Vector3(q[0] / (h[0] * h[0]), q[1] / (h[1] * h[1]), q[2] / (h[2] * h[2])).normalize();
+    const l = new THREE.Vector3(...face).normalize().multiplyScalar(1 - round).addScaledVector(e, round).normalize();
+    return new THREE.Vector3(f.dx * l.x - f.dz * l.z, l.y, f.dz * l.x + f.dx * l.z);
+  };
+  const colOf = (q: number[]) => (top && q[1] > h[1] * 0.35 ? top : col);
+  const poly = (qs: number[][], face: number[]) => {
+    const vs = qs.map(world), ns = qs.map((q) => normal(q, face)), cs = qs.map(colOf);
+    const out = new THREE.Vector3(f.dx * face[0] - f.dz * face[2], face[1], f.dz * face[0] + f.dx * face[2]);
+    for (let i = 1; i + 1 < vs.length; i++) {
+      const nrm = new THREE.Vector3().subVectors(vs[i], vs[0]).cross(new THREE.Vector3().subVectors(vs[i + 1], vs[0]));
+      if (nrm.dot(out) >= 0) m.tri(vs[0], vs[i], vs[i + 1], [cs[0], cs[i], cs[i + 1]], [ns[0], ns[i], ns[i + 1]]);
+      else m.tri(vs[0], vs[i + 1], vs[i], [cs[0], cs[i + 1], cs[i]], [ns[0], ns[i + 1], ns[i]]);
+    }
+  };
+  const S = [-1, 1];
+  for (let ax = 0; ax < 3; ax++) for (const sa of S) {     // the six faces
+    const [u, v] = [0, 1, 2].filter((i) => i !== ax), face = [0, 0, 0]; face[ax] = sa;
+    const sg = (su: number, sv: number) => { const g = [0, 0, 0]; g[ax] = sa; g[u] = su; g[v] = sv; return g; };
+    poly([P(sg(-1, -1), ax), P(sg(1, -1), ax), P(sg(1, 1), ax), P(sg(-1, 1), ax)], face);
+  }
+  for (let a1 = 0; a1 < 3; a1++) for (let a2 = a1 + 1; a2 < 3; a2++) for (const s1 of S) for (const s2 of S) {   // the twelve edges
+    const w = 3 - a1 - a2, face = [0, 0, 0]; face[a1] = s1; face[a2] = s2;
+    const sg = (sw: number) => { const g = [0, 0, 0]; g[a1] = s1; g[a2] = s2; g[w] = sw; return g; };
+    poly([P(sg(-1), a1), P(sg(1), a1), P(sg(1), a2), P(sg(-1), a2)], face);
+  }
+  for (const sx of S) for (const sy of S) for (const sz of S) poly([P([sx, sy, sz], 0), P([sx, sy, sz], 1), P([sx, sy, sz], 2)], [sx, sy, sz]);   // the eight corners
 }
 
 const tone = (hex: number, rnd: () => number, spread: number, warm = 0) => {
@@ -159,12 +220,22 @@ export function fenceMesh(run: FenceRun, art: FenceArt): THREE.Group {
     const f: Frame = { ox: x0, oz: y0, dx: (x1 - x0) / L, dz: (y1 - y0) / L };
     style.gate(parts, f, L, +gt[4], String(gt[5]), !!gt[6], run, rnd);
   }
-  const mat = (t: THREE.Texture | null, rough: number, metal = 0) => new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: rough, metalness: metal });
-  const mats: Record<keyof Parts, THREE.Material> = {
-    stone: mat(art.stone, 0.95), wall: mat(art.wall, 0.9), dressed: mat(art.dressed, 0.85), wood: mat(art.wood, 0.85), iron: mat(null, 0.45, 0.55),
-  };
+  const mats = fenceMats(art);
   for (const k of Object.keys(parts) as (keyof Parts)[]) { const mesh = parts[k].build(mats[k]); if (mesh) { mesh.name = `fence-${k}`; g.add(mesh); } }
   return g;
+}
+
+const MATS = new Map<string, Record<keyof Parts, THREE.Material>>();
+/** The parts' materials, one set for every run drawn with the same pictures (so the game's batching merges runs alike). */
+function fenceMats(art: FenceArt): Record<keyof Parts, THREE.Material> {
+  const key = [art.stone, art.wall, art.dressed, art.wood].map((t) => t?.uuid ?? '-').join('|');
+  let m = MATS.get(key);
+  if (!m) {
+    const mat = (t: THREE.Texture | null, rough: number, metal = 0) => new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: rough, metalness: metal });
+    m = { stone: mat(art.stone, 0.95), wall: mat(art.wall, 0.9), dressed: mat(art.dressed, 0.85), wood: mat(art.wood, 0.85), iron: mat(null, 0.45, 0.55) };
+    MATS.set(key, m);
+  }
+  return m;
 }
 
 /** What a style draws: a solid span between two stations, a post or pier at a station, and a gate's leaves in its opening. */
@@ -191,9 +262,12 @@ const leafFrame = (f: Frame, hingeS: number, mirror: boolean, shut: boolean): Fr
 };
 
 // ---- the field wall: dry stone ----
-const SAND = 0xe2cfb2, GREY = 0xc4beb2, MOSS = 0x7f9440;
-/** A field stone's tone: between a warm sandstone and a grey one, each stone its own. */
-const fieldTone = (rnd: () => number) => (rnd() < 0.45 ? tone(GREY, rnd, 0.12) : tone(SAND, rnd, 0.12, 0.03)).lerp(new THREE.Color(0xa89a86), rnd() * 0.25);
+const GREY = 0xa9aaa4, SAND = 0xc2b6a0, MOSS = 0x5f7a2e;
+/** A field stone's tone: mostly a cool grey, some warmer, each stone its own, darker toward the foot (`low`, 0..1). */
+const fieldTone = (rnd: () => number, low = 0) =>
+  (rnd() < 0.7 ? tone(GREY, rnd, 0.13) : tone(SAND, rnd, 0.12)).lerp(new THREE.Color(0x6e6c64), rnd() * 0.3 + low * 0.25);
+/** Moss, a little different on every stone. */
+const moss = (rnd: () => number) => tone(MOSS, rnd, 0.2).lerp(new THREE.Color(0x8a9448), rnd() * 0.35);
 function fieldSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
   const F = FENCE.field, t = run.thick, H = run.hm;
   // free ends stop square; anywhere else (a corner, a step, a joint) the wall runs on half its width into its neighbour
@@ -201,75 +275,78 @@ function fieldSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: st
   const ext = (k: string) => (free(k) ? 0 : t * 0.5);
   const sa = -ext(k0), sb = L + ext(k1);
   const gAt = (s: number) => g0 + (g1 - g0) * Math.max(0, Math.min(1, s / L));
+  const slope = (Y(g1) - Y(g0)) / L;
   const body = H - F.cap, half = (ym: number) => (t / 2) * (1 - (1 - F.batter) * Math.max(0, Math.min(1, ym / body)));
   // the hearting: a dark core that fills between the face stones
-  block(P.stone, f, { s0: sa, s1: sb, c0: -half(0) * 0.9, c1: half(0) * 0.9, b0: Y(gAt(sa) - 0.15), b1: Y(gAt(sb) - 0.15), t0: Y(gAt(sa) + body), t1: Y(gAt(sb) + body), cT0: -half(body) * 0.92, cT1: half(body) * 0.92 }, tone(0x8a7a66, rnd, 0.05));
+  const ca = -ext(k0) * 0.5, cb = L + ext(k1) * 0.5;   // (stopping short of the stones at a corner, where its end would show)
+  block(P.stone, f, { s0: ca, s1: cb, c0: -half(0) * 0.85, c1: half(0) * 0.85, b0: Y(gAt(ca) - 0.15), b1: Y(gAt(cb) - 0.15), t0: Y(gAt(ca) + body), t1: Y(gAt(cb) + body), cT0: -half(body) * 0.85, cT1: half(body) * 0.85 }, tone(0x6a665e, rnd, 0.05));
   const n = Math.max(3, Math.round(body / F.course));
   for (let k = 0; k < n; k++) {
-    const y0 = (body * k) / n, y1 = (body * (k + 1)) / n, w = half((y0 + y1) / 2);
-    const big = k === 0 ? 1.35 : 1;
+    const y0 = (body * k) / n, y1 = (body * (k + 1)) / n, w = half((y0 + y1) / 2), low = 1 - k / (n - 1);
+    const big = k === 0 ? 1.35 : 1, topCourse = k === n - 1;
+    const stone = (a: number, b: number, side: number) => fieldStone(P, f, a, b, w, side, y0, y1, gAt, slope, rnd, low, topCourse ? 0.14 : 0.04);
     for (const side of [1, -1]) {
-      let s = sa + (k % 2 ? rnd() * 0.25 : 0);
+      let s = sa;
       if (k % 2) {   // stagger the joints: the course starts with a part stone
         const first = Math.min(sb, sa + (0.2 + rnd() * 0.25) * M * big);
-        fieldStone(P, f, sa, first, w, side, y0, y1, gAt, rnd); s = first;
+        stone(sa, first, side); s = first;
       }
       while (s < sb - 1e-3) {
-        let e = s + (0.3 + rnd() * 0.32) * M * big;
+        let e = s + (0.28 + rnd() * 0.34) * M * big;
         if (sb - e < 0.18 * M) e = sb;
-        fieldStone(P, f, s, Math.min(e, sb), w, side, y0, y1, gAt, rnd);
+        stone(s, Math.min(e, sb), side);
         s = e;
       }
     }
     // through-stones at a free end, across the whole wall, alternating long and short
     for (const [k_, s0, dir] of [[k0, sa, 1], [k1, sb, -1]] as [string, number, number][]) {
       if (!free(k_)) continue;
-      const len = (k % 2 ? 0.32 : 0.5) * M, a = dir > 0 ? s0 - 0.03 : s0 - len, b = dir > 0 ? s0 + len : s0 + 0.03;
-      block(P.stone, f, { s0: a, s1: b, c0: -w - 0.1, c1: w + 0.1, b0: Y(gAt(a) + y0 + 0.012), b1: Y(gAt(b) + y0 + 0.012), t0: Y(gAt(a) + y1 - 0.012), t1: Y(gAt(b) + y1 - 0.012) }, fieldTone(rnd));
+      const len = (k % 2 ? 0.32 : 0.5) * M, a = dir > 0 ? s0 - 0.03 : s0 - len, b = dir > 0 ? s0 + len : s0 + 0.03, m = (a + b) / 2;
+      rounded(P.stone, f, { s: m, c: 0, y: Y(gAt(m) + (y0 + y1) / 2), hs: (b - a) / 2, hy: Y(y1 - y0) / 2 - 0.02, hc: w + 0.09, bev: 0.08 * M, round: 0.7, jit: 0.02 * M, slope }, fieldTone(rnd, low), rnd);
     }
   }
-  // the cope: a row of stones set on edge across the top, their crowns rounded off, under a cushion of moss in places
+  // the cope: stones set on edge across the top, their crowns rounded, many of them mossy
   const wt = half(body) + 0.03;
   let s = sa;
   while (s < sb - 1e-3) {
-    let e = s + (0.09 + rnd() * 0.1) * M;
-    if (sb - e < 0.06 * M) e = sb;
-    const h = F.cap * (0.65 + rnd() * 0.45), mossy = rnd() < 0.6;
-    block(P.stone, f, { s0: s + 0.008 * M, s1: e - 0.008 * M, c0: -wt, c1: wt, b0: Y(gAt(s) + body - 0.02), b1: Y(gAt(e) + body - 0.02), t0: Y(gAt(s) + body + h), t1: Y(gAt(e) + body + h),
-      ins: 0.01 * M, cT0: -wt * (0.55 + rnd() * 0.2), cT1: wt * (0.55 + rnd() * 0.2) }, fieldTone(rnd), mossy ? tone(MOSS, rnd, 0.15) : undefined);
+    let e = s + (0.1 + rnd() * 0.12) * M;
+    if (sb - e < 0.07 * M) e = sb;
+    const h = F.cap * (0.7 + rnd() * 0.45), m = (s + e) / 2;
+    rounded(P.stone, f, { s: m, c: (rnd() - 0.5) * 0.04 * M, y: Y(gAt(m) + body - 0.03 + h / 2), hs: (e - s) / 2 - 0.006 * M, hy: Y(h) / 2, hc: wt * (0.9 + rnd() * 0.15), bev: 0.07 * M, round: 0.85, jit: 0.025 * M, slope },
+      fieldTone(rnd), rnd, rnd() < 0.45 ? moss(rnd) : undefined);
     s = e;
   }
-  // moss: low cushions along the crown, here and there
-  for (let m = sa + rnd() * 0.4 * M; m < sb - 0.3 * M; m += (0.5 + rnd() * 0.9) * M) {
-    const len = (0.2 + rnd() * 0.4) * M, e = Math.min(sb, m + len), hh = F.cap * 0.75 + rnd() * 0.06;
-    block(P.stone, f, { s0: m, s1: e, c0: -wt * 0.6, c1: wt * 0.6, b0: Y(gAt(m) + body + F.cap * 0.4), b1: Y(gAt(e) + body + F.cap * 0.4), t0: Y(gAt(m) + body + hh), t1: Y(gAt(e) + body + hh),
-      ins: len * 0.2, cT0: -wt * 0.35, cT1: wt * 0.35 }, tone(MOSS, rnd, 0.12));
+  // moss: soft cushions along the crown, here and there
+  for (let m = sa + rnd() * 0.6 * M; m < sb - 0.3 * M; m += (0.8 + rnd() * 1.4) * M) {
+    const len = (0.15 + rnd() * 0.3) * M, c = m + len / 2;
+    rounded(P.stone, f, { s: c, c: (rnd() - 0.5) * 0.05 * M, y: Y(gAt(c) + body + F.cap * 0.88), hs: len / 2, hy: Y(0.035 + rnd() * 0.025), hc: wt * (0.45 + rnd() * 0.3), bev: 0.08 * M, round: 1, jit: 0.02 * M, slope }, moss(rnd), rnd);
   }
 }
-/** One face stone of a course: proud of the battered face by a few centimetres, sunk into the hearting behind. */
-function fieldStone(P: Parts, f: Frame, s0: number, s1: number, w: number, side: number, y0: number, y1: number, gAt: (s: number) => number, rnd: () => number) {
-  if (s1 - s0 < 0.02) return;
-  const out = w + (0.02 + rnd() * 0.035) * M, inn = w - 0.22 * M, gap = (0.015 + rnd() * 0.015) * M;
-  const jt = (rnd() - 0.5) * 0.07, jb = (rnd() - 0.5) * 0.04;
-  block(P.stone, f, { s0: s0 + gap, s1: s1 - gap, c0: side > 0 ? inn : -out, c1: side > 0 ? out : -inn,
-    b0: Y(gAt(s0) + y0 + 0.012 + jb), b1: Y(gAt(s1) + y0 + 0.012 + jb), t0: Y(gAt(s0) + y1 - 0.012 + jt), t1: Y(gAt(s1) + y1 - 0.012 + jt),
-    ins: (0.01 + rnd() * 0.03) * M, cT0: side > 0 ? inn : -out + (0.01 + rnd() * 0.03) * M, cT1: side > 0 ? out - (0.01 + rnd() * 0.03) * M : -inn }, fieldTone(rnd));
+/** One face stone of a course: a rounded stone proud of the battered face, sunk into the hearting behind; some mossy. */
+function fieldStone(P: Parts, f: Frame, s0: number, s1: number, w: number, side: number, y0: number, y1: number, gAt: (s: number) => number,
+  slope: number, rnd: () => number, low: number, mossy: number) {
+  if (s1 - s0 < 0.04) return;
+  const depth = 0.26 * M, out = w + (0.02 + rnd() * 0.04) * M, gap = (0.012 + rnd() * 0.012) * M, m = (s0 + s1) / 2;
+  const hy = Y(y1 - y0) / 2 - Y(0.012 + rnd() * 0.02), hs = (s1 - s0) / 2 - gap;
+  rounded(P.stone, f, { s: m + (rnd() - 0.5) * 0.02 * M, c: side * (out - depth / 2), y: Y(gAt(m) + (y0 + y1) / 2 + (rnd() - 0.5) * 0.03), hs, hy, hc: depth / 2,
+    bev: Math.min(hs, hy) * (0.45 + rnd() * 0.25), round: 0.75, jit: 0.025 * M, slope }, fieldTone(rnd, low), rnd, rnd() < mossy ? moss(rnd) : undefined);
 }
-/** A stone gate pier (a field wall's gate): big blocks stacked, a flat cap stone. */
+/** A stone gate pier (a field wall's gate): big rounded blocks stacked, a mossy cap stone. */
 function fieldPier(P: Parts, p: Post, run: FenceRun, rnd: () => number) {
   const f: Frame = { ox: p.x, oz: p.y, dx: Math.cos(p.ang), dz: Math.sin(p.ang) };
   const h = FENCE.field.pier * M, g = Math.max(p.gA, p.gB), lo = Math.min(p.gA, p.gB) - 0.1, top = g + run.hm + 0.3;
   let y = lo, k = 0;
   while (y < top - 0.05) {
     const y1 = Math.min(top, y + 0.3 + rnd() * 0.12), j = (rnd() - 0.5) * 0.03 * M;
-    upright(P.stone, f, j, (k % 2 ? 1 : -1) * 0.01 * M, h + 0.02 * M, h + 0.015 * M, Y(y + 0.01), Y(y1 - 0.01), fieldTone(rnd));
+    rounded(P.stone, f, { s: j, c: (k % 2 ? 1 : -1) * 0.01 * M, y: Y((y + y1) / 2), hs: h + 0.02 * M, hy: Y(y1 - y) / 2 - 0.015, hc: h + 0.015 * M, bev: 0.07 * M, round: 0.6, jit: 0.02 * M },
+      fieldTone(rnd, Math.max(0, 1 - (y - lo) / (top - lo))), rnd);
     y = y1; k++;
   }
-  upright(P.stone, f, 0, 0, h + 0.07 * M, h + 0.07 * M, Y(top - 0.01), Y(top + 0.14), tone(SAND, rnd, 0.08, 0.02), tone(MOSS, rnd, 0.1));
+  rounded(P.stone, f, { s: 0, c: 0, y: Y(top + 0.07), hs: h + 0.07 * M, hy: Y(0.08), hc: h + 0.07 * M, bev: 0.06 * M, round: 0.7, jit: 0.015 * M }, fieldTone(rnd), rnd, moss(rnd));
 }
 /** A wooden bar gate: two stiles, five bars, a diagonal brace, hung on its pier. */
 function barGate(P: Parts, f: Frame, L: number, g: number, shut: boolean, rnd: () => number, h = 1.1) {
-  const lf = leafFrame(f, 0.05 * M, false, shut), w = L - 0.1 * M, wood = () => tone(0xb4c0c0, rnd, 0.1);
+  const lf = leafFrame(f, 0.05 * M, false, shut), w = L - 0.1 * M, wood = () => tone(0xd2c6b2, rnd, 0.1);
   const t = 0.035 * M;
   upright(P.wood, lf, 0.05 * M, 0, 0.05 * M, t, Y(g + 0.08), Y(g + h), wood());
   upright(P.wood, lf, w - 0.04 * M, 0, 0.04 * M, t, Y(g + 0.08), Y(g + h - 0.05), wood());
@@ -304,9 +381,9 @@ function pier(P: Parts, p: Post, half: number, above: number, rnd: () => number,
   if (!drawn(p.kind)) return;
   const f: Frame = { ox: p.x, oz: p.y, dx: Math.cos(p.ang), dz: Math.sin(p.ang) };
   const g = Math.max(p.gA, p.gB), lo = Math.min(p.gA, p.gB) - 0.2, top = g + run.hm + above;
-  upright(P.dressed, f, 0, 0, half + 0.05 * M, half + 0.05 * M, Y(lo), Y(g + 0.5), tone(DRESS, rnd, 0.04));
-  upright(P.dressed, f, 0, 0, half, half, Y(g + 0.5), Y(top - 0.16), tone(DRESS, rnd, 0.05, 0.02));
-  upright(P.dressed, f, 0, 0, half + 0.07 * M, half + 0.07 * M, Y(top - 0.16), Y(top), tone(DRESS, rnd, 0.04));
+  soft(P.dressed, f, 0, 0, half + 0.05 * M, half + 0.05 * M, Y(lo), Y(g + 0.5), tone(DRESS, rnd, 0.04));
+  soft(P.dressed, f, 0, 0, half, half, Y(g + 0.5), Y(top - 0.16), tone(DRESS, rnd, 0.05, 0.02));
+  soft(P.dressed, f, 0, 0, half + 0.07 * M, half + 0.07 * M, Y(top - 0.16), Y(top), tone(DRESS, rnd, 0.04), 0.035 * M);
   point(P.dressed, f, 0, 0, half + 0.03 * M, half + 0.03 * M, Y(top), Y(top + 0.16), tone(DRESS, rnd, 0.04));
   if ((p.kind === 'gate' || p.kind === 'end') && ballR > 0) {
     upright(P.dressed, f, 0, 0, ballR * 0.45, ballR * 0.45, Y(top + 0.1), Y(top + 0.2), tone(DRESS, rnd, 0.04));
@@ -329,7 +406,7 @@ function ironLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: () 
 }
 
 // ---- the paling ----
-const WOOD = 0xbccbcc;   // weathered timber: the deck's paint greyed
+const WOOD = 0xe0d6c6;   // weathered timber, over the deck's grain greyed (kit-render fenceArt)   // weathered timber: the deck's paint greyed
 function palingSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
   const Pl = FENCE.paling, H = run.hm, post = Pl.post * M;
   const a = stop(k0, post), b = L - stop(k1, post);
@@ -349,8 +426,8 @@ function palingPost(P: Parts, p: Post, run: FenceRun, rnd: () => number) {
   if (!drawn(p.kind)) return;
   const f: Frame = { ox: p.x, oz: p.y, dx: Math.cos(p.ang), dz: Math.sin(p.ang) };
   const h = FENCE.paling.post * M * (p.kind === 'gate' || p.kind === 'corner' || p.kind === 'end' ? 1.25 : 1);
-  const top = Math.max(p.gA, p.gB) + run.hm + (p.kind === 'gate' ? 0.2 : 0.1), col = tone(0xadb8b8, rnd, 0.08);
-  upright(P.wood, f, 0, -0.03 * M, h, h, Y(Math.min(p.gA, p.gB) - 0.1), Y(top - 0.08), col);
+  const top = Math.max(p.gA, p.gB) + run.hm + (p.kind === 'gate' ? 0.2 : 0.1), col = tone(0xc9bca8, rnd, 0.08);
+  soft(P.wood, f, 0, -0.03 * M, h, h, Y(Math.min(p.gA, p.gB) - 0.1), Y(top - 0.08), col, 0.018 * M);
   point(P.wood, f, 0, -0.03 * M, h, h, Y(top - 0.08), Y(top), col);
 }
 function palingGate(P: Parts, f: Frame, L: number, g: number, shut: boolean, run: FenceRun, rnd: () => number) {

@@ -57,6 +57,7 @@ Nothing proposed.
 
 ### World, map and story
 
+- 2026-12-15 · [In the seamless world, the first wizard to arrive starts a place's beat](design/2026-12-15-first-to-arrive-starts-a-beat.md)
 - 2026-12-15 · [The opening is one seamless world, built a slice at a time](design/2026-12-15-seamless-world-slice-first.md)
 - 2026-12-11 · [The cliff road climbs in three tiers and brings you home by the west gate](design/2026-12-11-cliff-road-in-three-tiers.md)
 - 2026-12-11 · [You are graduates, on the morning your postings are read out](design/2026-12-11-graduates-on-posting-morning.md)
@@ -144,6 +145,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-15 · [The opening is one scene composed from its places at build time, loaded once](code/2026-12-15-world-scene-composed.md)
 - 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)
 - 2026-12-14 · [Review pins in the game are the map editor's pins, and Go starts the room at a point](code/2026-12-14-pins-in-the-game.md)
 - 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)

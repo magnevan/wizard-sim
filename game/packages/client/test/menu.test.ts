@@ -14,7 +14,7 @@ describe('the scenario registry', () => {
   });
 
   it('offers only the rooms with a kit scene: the court, the infirmary, the practice ground, the buildings yard and the grey walk', () => {
-    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'infirmary', 'practice']);
+    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'infirmary', 'opening', 'practice']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 

@@ -2552,4 +2552,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the guards',
   },
+  {
+    id: 'shield-12',
+    group: 'Shield',
+    topic: 'Guards',
+    tab: 'Redo: concepts',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'Four guards redone: six directions each',
+    lead: 'Your notes on the weapons round (arms-1) sent four guards back to the drawing board. One Codex sheet each, six directions, every one built from Shield’s glass of will (the clear gold-rimmed pane you picked for the barrier) with the element in or on it, held at the wizard’s side. Codex drew the camera lower than the game’s, so judge the shapes, not the angle. Pick one per guard (or mix two in your note); nothing gets built before you pick.',
+    items: [
+      { id: 'mirror', title: 'Mirror buckler', text: 'Your note: “I don’t really like this gold buckler that flairs. I liked the version where you were holding a portable barrier more.” So all six are a piece of the barrier carried in the hand. Top row: 1 a round pane with a little wavering crest, like a cut-out of the wall; 2 a tall narrow pane like a door of glass; 3 a curved pane wrapping round the wizard’s side, a short arc of the barrier. Bottom row: 4 a pane floating off the hand on a band of light; 5 a true mirror in a gold rim, showing the sky; 6 Codex’s own: a folding fan of glass panes.', img: ['guards-redo-mirror-1.jpg'], ask: 'Which Mirror?', choices: [['1', '1 Round pane'], ['2', '2 Glass door'], ['3', '3 Curved arc'], ['4', '4 Floating pane'], ['5', '5 True mirror'], ['6', '6 Glass fan'], ['none', 'None of these']] },
+      { id: 'spark', title: 'Spark ring', text: 'Your note: “I really don’t like the way this spark ring looks.” Lightning’s own look this time (white cores in pale lavender, jagged bolts that split, never Arcane’s magenta). Top row: 1 a gold-rimmed pane with bolts frozen across it; 2 two curved prongs with bolts held between them as the face; 3 a round pane, bolts branching inside a gold ring. Bottom row: 4 three floating crystal shards linked by bolts into a triangle; 5 a pane edged in crackling filaments, bolts grounding into the paving; 6 Codex’s own: a gold crescent with a bolt held across its open side.', img: ['guards-redo-spark-1.jpg'], ask: 'Which Spark guard?', choices: [['1', '1 Bolted pane'], ['2', '2 Two prongs'], ['3', '3 Ring of bolts'], ['4', '4 Three shards'], ['5', '5 Grounding pane'], ['6', '6 Crescent'], ['none', 'None of these']] },
+      { id: 'tide', title: 'Tide shield', text: 'Your note: “shield looks like a bad joke. Aweful.” Water’s look (foam white, aqua, deep teal, no glow of its own) held by the glass. Top row: 1 a pane of glass half full of moving water; 2 a curling wave frozen mid-break as the shield; 3 a round lens of clear water, a current swirling inside. Bottom row: 4 a curtain of water falling from a gold bar; 5 a scallop shell of water and glass; 6 Codex’s own: a great water drop with a wave inside.', img: ['guards-redo-tide-1.jpg'], ask: 'Which Tide shield?', choices: [['1', '1 Half-full pane'], ['2', '2 Frozen wave'], ['3', '3 Water lens'], ['4', '4 Water curtain'], ['5', '5 Scallop'], ['6', '6 Water drop'], ['none', 'None of these']] },
+      { id: 'prism', title: 'Prism', text: 'Your note: “it looks more like a purple diamond or something than a prism to me.” So clear glass that splits light into a spectrum, with Arcane’s magenta only as the stored glow and glyphs. Top row: 1 a long triangular prism held flat, a rainbow fanning onto the paving; 2 a glass pane with a magic circle and a magenta heart, a rainbow crossing it; 3 three tall prisms side by side. Bottom row: 4 a triangular pane with a glyph ring; 5 a glass pyramid with a magenta core; 6 Codex’s own: a hexagonal pane, a glyph ring, light splitting off its edge.', img: ['guards-redo-prism-1.jpg'], ask: 'Which Prism?', choices: [['1', '1 Long prism'], ['2', '2 Circle pane'], ['3', '3 Three prisms'], ['4', '4 Triangle pane'], ['5', '5 Pyramid'], ['6', '6 Hexagon'], ['none', 'None of these']] },
+    ],
+    general: 'Anything else about the guards',
+  },
 ];

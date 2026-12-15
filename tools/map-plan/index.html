@@ -60,7 +60,7 @@ footer{max-width:1240px;margin:50px auto 30px;padding:0 20px;font-size:13px;colo
 <div id="ms"></div>
 
 <h2 id="layers">The layers</h2>
-<p>A place is finished layer by layer, and each layer is built across the whole map by one rule set, so the world reads as one place. The tiers say how far each layer goes: 1 grey, 2 playable, 3 first art by rule, 4 polish by hand, 5 finish.</p>
+<p>A place is finished layer by layer, and each layer is built across the whole map by one rule set, so the world reads as one place. The end goal is a world that is very beautiful and atmospheric, with the infirmary as the bar. The tiers say how far each layer goes: 1 grey, 2 playable, 3 first art by rule, 4 polish by hand, 5 finish.</p>
 <div class="layers" id="lay"></div>
 
 <h2 id="areas">The areas and where they stand</h2>
@@ -107,6 +107,7 @@ const MS=[
   ['m2-cliffs','Rock faces and cliff dressing along the gorge and the shore','terrain','walks'],
   ['m2-water','The sea and the river in their final look','terrain','slice'],
   ['m2-far','A far layer at every map edge: sea horizon, the next hill, woods','edges','all'],
+  ['m2-mood','A first light and air pass over the slice: an hour of day per stretch, haze toward the far layer, light on the water','light','slice'],
   ['m2-meadow','Meadow grass everywhere in place of the plain lawn','ground','slice'],
   ['m2-stones','Roads laid stone by stone along the walks; plain tiles under buildings and far off','ground','slice'],
   ['m2-recipes','Three ground recipes written: academy plateau, coast road, battery\'s burnt ground','art','slice'],
@@ -143,7 +144,7 @@ const MS=[
  ]},
  {id:'m7',name:'M7. Polish and finish',goal:'Hand dressing, people, light, sound and the four-player pass.',tasks:[
   ['m6-dress','Hand dressing and people, place by place','art','all'],
-  ['m6-light','Light and hour of day across the route','art','all'],
+  ['m6-light','Light and hour of day finished across the whole route','art','all'],
   ['m6-sound','Ambient sound by area','sound','all'],
   ['m6-stream','Streaming, if the one world gets too big to load at once','tech','all'],
   ['m6-coop','A four-player pass over the whole hour','review','all'],

@@ -15,7 +15,7 @@ import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
-import { applyMood, MOOD, MOOD_U, MOODS, sunAt, type Mood } from '../lab/mood';
+import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, sunAt, type Mood } from '../lab/mood';
 import { bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
@@ -346,6 +346,15 @@ export class View3D implements GameView {
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
     sunAt(this.mood, t, this.sun.position); this.sun.target.position.copy(t);
+    // in a hazy mood: the haze below the lowest ground any wizard stands on, and the sun's way for the water's glitter (mood.ts)
+    if (this.scene.fog) {
+      let low = Infinity;
+      for (let s = 0; s < MAX_SEATS; s++) {
+        if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
+        const [x, y] = this.drawnAt(w, s, alpha); low = Math.min(low, ground(x, y).y);
+      }
+      hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, t, 1 / 0.6);
+    }
     // the light each wizard carries at night, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
       const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];

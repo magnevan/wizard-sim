@@ -839,8 +839,8 @@ const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.15, i
  * Copies of the cliff run along each straight stretch of the line (the water on its right): as many as fit at their
  * scaled length, stretched to fill the stretch exactly, every other one mirrored. The face stands mostly in front of
  * the edge (its back a little behind, inside the level's rock side; an inland one's mostly behind it, as `inset`) with its depth held to CLIFF.depth u, so a tall
- * drop gets a tall face, not one pushed metres out to sea. Each stretch runs on past its ends by that depth, so an
- * outside corner closes. Its top sits just under the level's floor.
+ * drop gets a tall face, not one pushed metres out to sea. Each stretch runs on past its ends by most of that depth, so an
+ * outside corner closes; an inset one only by CLIFF.inset, so its rock stays off the stairs and ramps beside it. Its top sits just under the level's floor.
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false): THREE.Group | null {
   if (!ART['cliff-run']) return null;
@@ -857,7 +857,7 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false): THRE
   let n0 = 0;
   for (const [p, q] of runs) {
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.5) continue;
-    const dx = (q[0] - p[0]) / L, dy = (q[1] - p[1]) / L, ext = CLIFF.depth * 0.8, full = L + ext * 2;
+    const dx = (q[0] - p[0]) / L, dy = (q[1] - p[1]) / L, ext = inset ? CLIFF.inset : CLIFF.depth * 0.8, full = L + ext * 2;
     const n = Math.max(1, Math.round(full / (CLIFF.len * sh))), each = full / n;
     for (let k = 0; k < n; k++, n0++) {
       const o = ART['cliff-run'].clone(), t = -ext + each * (k + 0.5), flip = n0 % 2 ? -1 : 1;

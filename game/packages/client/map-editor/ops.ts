@@ -15,7 +15,7 @@ export type Shift = { axis: 'x' | 'y'; at: number; n: number };
 export class OpError extends Error {}
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', building: 'b', marker: 'marker-' };
+const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', fence: 'fence-', building: 'b', marker: 'marker-' };
 /** A marker's id, as tools/kit/room.py takes it: start-0 to start-3, dummy-<n>, gate-..., door-..., or any other name. */
 const MARKER_ID = /^[a-z][a-z0-9-]*$/;
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -40,11 +40,18 @@ function mintId(sc: Scene, prefix: string): string {
   for (let n = 1; ; n++) if (!used.has(`${prefix}${n}`)) return `${prefix}${n}`;
 }
 
+/** The wall and fence styles (tools/kit/fences.py STYLES). */
+export const FENCE_STYLES = ['field', 'garden', 'paling', 'railing'];
+
 /** Every point-like field of an object, to move or shift it. */
 export function eachPoint(o: Obj, f: (p: [number, number]) => [number, number]) {
   for (const k of ['at', 'centre', 'a', 'b']) if (Array.isArray(o[k])) o[k] = f(o[k] as [number, number]);   // a, b: a line's ends
   for (const k of ['head', 'ends']) if (Array.isArray(o[k])) o[k] = (o[k] as [number, number][]).map(f);
   if ((o.kind === 'pipe' || o.kind === 'glyph') && Array.isArray(o.pts)) o.pts = (o.pts as number[][]).map((p) => [...f([p[0], p[1]]), ...p.slice(2)]);   // a pipe's route keeps its heights
+  if (o.kind === 'fence') {   // a wall or fence run: its route and its gates move with it
+    if (Array.isArray(o.pts)) o.pts = (o.pts as [number, number][]).map(f);
+    if (Array.isArray(o.gates)) o.gates = (o.gates as { at: [number, number] }[]).map((g) => ({ ...g, at: f(g.at) }));
+  }
 }
 
 /** Apply a batch of ops to a copy of the scene. Throws OpError on a bad op (nothing is applied). */
@@ -144,6 +151,17 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
             const ps = obj.pts as unknown[];
             if (!Array.isArray(ps) || ps.length < 2) throw new OpError('a pipe needs pts: [[x, y] or [x, y, z], ...], two or more');
             ps.forEach((p) => { if (!Array.isArray(p) || (p.length !== 2 && p.length !== 3)) throw new OpError("each of a pipe's pts is [x, y] or [x, y, z]"); p.forEach((v) => num(v, 'pts')); });
+          }
+          if (kind === 'fence') {   // a wall or fence run (tools/kit/fences.py, kit-fence.ts): style, pts [[x, y], ...], gates? [{at, w?, kind?, shut?}], h? (m)
+            const ps = obj.pts as unknown[];
+            if (!Array.isArray(ps) || ps.length < 2) throw new OpError('a fence needs pts: [[x, y], ...], two or more');
+            ps.forEach((p) => pt(p, 'pts'));
+            obj.style ??= 'field';
+            if (!FENCE_STYLES.includes(String(obj.style))) throw new OpError(`a fence's style is one of ${FENCE_STYLES.join(', ')}`);
+            if (obj.gates != null) {
+              if (!Array.isArray(obj.gates)) throw new OpError('gates is a list: [{at: [x, y], w?, kind?, shut?}]');
+              (obj.gates as { at: unknown }[]).forEach((g) => pt(g?.at, 'gates[].at'));
+            }
           }
           if (kind === 'glyph') {   // a glyph path carved in the floor (compile.py, kit-glyph.ts): pts [[x, y] or [x, y, z m], ...], w? (u), tint?, state? (lit, dim, dark)
             const ps = obj.pts as unknown[];

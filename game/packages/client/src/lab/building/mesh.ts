@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { shell, type Building, type Face, type V3, type Volume, emblemPicture } from './model';
 import { colonnade } from './columns';
+import { withArches } from './arcade';
 import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
 import { roofLift, trimParts } from './trim';
@@ -148,7 +149,7 @@ function parapet(top: Face, h: number): { carved: Face[]; plain: Face[] } {
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
 export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
-  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : cutOpenings(v, doc, s.walls);
+  const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : withArches(v, doc, cutOpenings(v, doc, s.walls));
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf') || mats[p.mat]);
   // the walls in two: up to the wall top, and the gables above it, so a gable (a pediment's face) can be painted on its

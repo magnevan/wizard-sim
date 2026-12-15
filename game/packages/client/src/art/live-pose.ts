@@ -142,11 +142,10 @@ const GRIP_IN = 0.12, GRIP_OUT = 0.35;
 const BLOCK_IN = 0.12, GUARD_HOLD = 0.75, GUARD_RATE = 2.5;
 const smooth01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
-/** Each conjured weapon's 3D prop (tools/sprites-3d/wizprops.py), by element; Life (glowing hands) and the wand have none. */
+/** Each conjured weapon's carrier, by element. Life uses the bare hands. */
 export const WEAPON_PROP: Record<string, string> ={ fire: 'sword', earth: 'earthmaul', arcane: 'focus', ice: 'icebow', cold: 'frostspear', lightning: 'whip', water: 'trident' };
 /**
- * The wizard's props to show: its conjured weapon's in place of the staff (none for a wand or Life's bare hands, which
- * are drawn in 2D), and its guard's on the forearm (GUARD_NAME is the prop's name).
+ * The wizard's props to show: its conjured weapon's in place of the staff (none for bare hands), and its guard's on the forearm (GUARD_NAME is the prop's name).
  */
 function wizardProps(s: RigState): string[] {
   const wp = s.weapon >= 1 && s.weapon <= N_EL ? WEAPON_PROP[elementName(s.weapon)] : undefined, gp = s.guard ? GUARD_NAME[s.guard] : undefined;
@@ -182,7 +181,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   if (s.kind === 'wizard') {
     const p = wizardPose();
     // a two-handed weapon (the bow, the maul) carries the guard on its back
-    return { ...p, infuse: s.infuse, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
+    return { ...p, drawBow: s.charge, infuse: s.infuse, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
   }
   function wizardPose(): LivePose {
     const seat = X.TEAMS[s.pal % X.TEAMS.length], c = meta.casts?.cast, props = wizardProps(s);

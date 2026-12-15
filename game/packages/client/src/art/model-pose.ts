@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { installArms } from './wizard-arms';
+import armsUrl from '../../../../content/assets/wizard-arms.glb?url';
 import type { TeamPal } from './px';
 import { moodLit } from '../lab/mood';
 
@@ -82,6 +84,8 @@ export interface LivePose {
   guardUp?: number;
   /** Sim seconds for motion about the strapped guard’s own centre. */
   guardTime?: number;
+  /** Heavy charge, from relaxed to full draw. */
+  drawBow?: number;
   /** A conjured weapon's infusion (art/infuse.ts MAT): the material of its element-bearing part (INFUSED). 0: the prop's own. */
   infuse?: number;
 }
@@ -128,13 +132,14 @@ const partIs = (o: THREE.Object3D, re: RegExp) => partName(o).split('|').some((n
 /**
  * The guards' animated shells (docs/explorations/2026-11-17-guard-refinement.md), by the Blender material's name:
  * 1 a rainbow sweeping across (the Prism), 2 a slow hot pulse (the Ember's core), 3 a dithered see-through ward with
- * rings rippling out (the Mirror's halo), 4 bands flowing across (the Tide's water). 0 for every other material.
+ * rings rippling out (the Mirror's halo), 4 swirling water (Tide), 5 hot seams (Ember and sword). 0 for every other material.
  */
 function fxModeOf(name: string): number {
   if (/^arm magenta/.test(name)) return 1;
   if (/^arm (flame core|ember red)/.test(name)) return 2;
   if (/^arm halo/.test(name)) return 3;
   if (/^arm water/.test(name)) return 4;
+  if (name === 'sword' || name === 'ember') return 5;
   return 0;
 }
 /** A 4x4 Bayer threshold, for the ward's and the steam's see-through. */
@@ -163,7 +168,11 @@ export const FX_FRAG = `
     if (bayer4(gl_FragCoord.xy * 0.5) > 0.38 + 0.12 * band) discard;
     ratio *= 1.0 + 0.15 * max(band, 0.0);
   } else if (fxMode == 4) {
-    ratio *= 0.85 + 0.3 * sin(dot(vFx, vec3(38.0, 27.0, 33.0)) - fxTime * 7.0);
+    vec2 xy = vFx.xy / 0.41;
+    float r = length(xy), a = atan(xy.y, xy.x) + 4.8*r - fxTime*0.9;
+    float wave = sin(5.0*a + sin(3.0*a + fxTime) + 0.6*sin(17.0*r - fxTime*3.0));
+    float foam = smoothstep(0.81, 0.99, r + wave*0.14);
+    albedo = mix(mix(vec3(0.04,0.24,0.72), vec3(0.06,0.88,1.0), 0.45 + 0.32*wave + 0.22*r), vec3(0.93,1.0,1.0), foam);
   }
   // an infused weapon's element-bearing part (infuse.ts MAT): the element as its material, alive but solid
   if (infHead > 0.5 && infMode > 0) {
@@ -235,7 +244,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       fxMode: { value: fxMode }, infMode: infused ? u.infuse : { value: 0 }, infHead: { value: infused ? 1 : 0 }, fxTime,
-      flash: u.flash, seatOn: u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen,
+      flash: u.flash, seatOn: src.userData.fixedPalette ? { value: 0 } : u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen,
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFx;')
@@ -260,6 +269,10 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         // a shell's or an infusion's light against the scene's; fire and lightning (and the Ember's flame) glow of themselves
         float glow = fxMode == 2 || (infHead > 0.5 && (infMode == 1 || infMode == 5)) ? ${GLOW.toFixed(2)} : 0.0;
         outgoingLight = outgoingLight * ratio + diffuseColor.rgb * glow;
+        if (fxMode == 5) {
+          float seam = smoothstep(0.14, 0.46, albedo.r - albedo.b) * smoothstep(0.52, 0.78, albedo.r);
+          outgoingLight += seam * vec3(2.6, 0.43, 0.025) * (0.72 + 0.4*sin(5.0*fxTime + 9.0*vFx.y));
+        }
         if (wet > 0.0) {
           // a glossy sheen at the silhouette, and runnels of water catching the light as they slide down (model space)
           float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 4.0);
@@ -320,6 +333,8 @@ export interface Inst {
   arms: [THREE.Object3D, THREE.Object3D] | null;
   /** The guard arm's bones (shoulder to hand) and the standing pose they are held toward while a guard is carried (pinGuardArm). */
   pin: { bones: THREE.Object3D[]; stand: THREE.Quaternion[] };
+  core?: THREE.Mesh;
+  socket?: THREE.Object3D;
   bow: { tips: THREE.Object3D[]; nock: THREE.Object3D; grip: THREE.Object3D; hand: THREE.Object3D; fore: THREE.Object3D; parts: THREE.Mesh[] } | null;
   /** What blendPose eases: the skeleton's bones, then (from `nBones`) the soft props' carriers. Same order in every copy of a model. */
   blendNodes: THREE.Object3D[]; nBones: number;
@@ -342,7 +357,11 @@ export function model(slug: string): Model | null {
     const url = URLS.get(slug), meta = META.get(slug);
     if (!url || !meta) { models.set(slug, 'failed'); return null; }
     models.set(slug, 'loading');
-    loader.loadAsync(url).then((g) => {
+    Promise.all([loader.loadAsync(url), slug === 'wizard' ? loader.loadAsync(armsUrl).catch(e => {
+      console.warn('Using embedded wizard props', e);
+      return null;
+    }) : null]).then(([g, arms]) => {
+      if (arms) installArms(g.scene, arms.scene);
       const clips = new Map(g.animations.map((a) => [a.name, a]));
       // each clip's halves, so a move can play over walking legs (LivePose.legs): '<clip>:upper' is everything above
       // the hips, '<clip>:lower' the hips and legs
@@ -451,7 +470,9 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   body.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
   const rawQ = new Float32Array(bones.length * 4), rawP = new Float32Array(bones.length * 3);
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
-  return { tint, wet, frozen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  const core = slug === 'wizard' ? node(body, 'focus_orb') as THREE.Mesh | undefined : undefined;
+  const socket = node(body, 'lash_socket');
+  return { core, socket, tint, wet, frozen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------
@@ -551,6 +572,17 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   for (const d of inst.drops) d.rest.decompose(d.node.position, d.node.quaternion, d.node.scale);
   const show = p.props ?? m.meta.show;
   for (const c of inst.carriers) c.node.visible = !show || show.includes(c.name);
+  if (inst.core) {
+    const pulse = Math.sin(fxTime.value * 5);
+    const flare = p.move === 'bolt' ? Math.exp(-Math.abs(p.t - m.meta.casts!.bolt.hit) * 10) : 0;
+    inst.core.scale.setScalar(1 + 0.06 * pulse + 0.42 * flare);
+    (inst.core.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4 + 0.5 * pulse + 6 * flare;
+  }
+  if (inst.bowOf && inst.bow && inst.bow.tips[0].parent !== inst.bowOf) {
+    const bend = (p.drawBow ?? 0) * 0.29;
+    inst.bow.tips[0].parent!.rotation.z = bend;
+    inst.bow.tips[1].parent!.rotation.z = -bend;
+  }
   inst.infuse.value = p.infuse ?? 0;
   for (const o of inst.hideOnSteam) o.visible = inst.infuse.value !== MAT_STEAM;
   // a held prop lets go early in the death and falls beside the body (dropProps): where it was when it let go
@@ -831,6 +863,7 @@ function placeGuard(inst: Inst, w: number, sling = 0, time = 0): void {
     if (roll) qw.premultiply(qa.setFromAxisAngle(gN.applyQuaternion(qw), roll));
     if (c.name === 'tide') qw.premultiply(qa.setFromAxisAngle(gL, -0.23 * (1 - sling)));
     pC.lerp(pB, w);
+    if (c.name === 'spark') pC.y += 0.055 * Math.sin(time * 3);
     // the carrier's new origin: the middle at its spot, the rest turned round it
     const pos = v1.copy(gO).sub(gMid).applyQuaternion(qw).add(pC);
     c.node.getWorldQuaternion(qa).premultiply(qw);
@@ -859,7 +892,7 @@ export function stringOf(inst: Inst, m: Model, p: LivePose, stage: THREE.Group):
   const rel = rh.clone().sub(g), along = rel.dot(f), vert = rel.dot(u), lat = rel.clone().sub(f.clone().multiplyScalar(along)).sub(u.clone().multiplyScalar(vert)).length();
   const release = m.meta.release[p.move];
   const hooked = (p.move.startsWith('attack') || p.move === 'shoot') && along < -0.05 * L && lat < 0.3 * L && Math.abs(vert) < 0.3 * L && (release === undefined || p.t <= release);
-  const mid = hooked ? rh : n0;
+  const mid = hooked ? rh : p.drawBow ? a.clone().lerp(b, 0.5) : n0;
   rodBetween(bw.parts[0], a, mid); rodBetween(bw.parts[1], mid, b);
   stage.add(bw.parts[0], bw.parts[1]);
   if (hooked) {

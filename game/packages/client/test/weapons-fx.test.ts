@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { Mesh } from 'three';
+import { Mesh, Vector3 } from 'three';
+import { sceneX, sceneZ } from '../src/view3d/scene-map';
 import { ARMS, EL, PF, SURF, createWorld } from '@wizard-sim/sim';
 import { WeaponFx } from '../src/view3d/fx/weapons';
 
@@ -82,5 +83,31 @@ it('draws only surviving frost under a pin and releases the cells on rewind', ()
   fx.rewind(59);
   draw();
   expect(fx.frostCells.size).toBe(0);
+  fx.dispose();
+});
+
+it('samples the current socket for a replayed lash and the end of Siphon', () => {
+  const fx = new WeaponFx(() => 0), w = world();
+  const socket = new Vector3(sceneX(2), 1.5, sceneZ(-3));
+  const draw = () => {
+    fx.draw(w, { t: 1.1, alpha: 0, weaponAt: () => socket });
+    const geo = (fx.group.children[0] as Mesh).geometry;
+    return Array.from(geo.getAttribute('position').array.slice(0, 3 * (1 + 9 * 28)));
+  };
+  w.clock[0] = 60;
+  w.seats.weapon[0] = EL.lightning;
+  w.events = [{ tick: 60, kind: 'move', who: 0, x: 0, y: 0, x2: 5, y2: 0, text: 'lash', look: EL.lightning }];
+  fx.afterStep(w);
+  const first = draw();
+  expect(first.slice(0, 3)).toEqual([2, 1.5, -3]);
+  fx.rewind(59);
+  fx.afterStep(w);
+  expect(draw()).toEqual(first);
+  socket.y = 2;
+  expect(draw().slice(0, 3)).toEqual([2, 2, -3]);
+  fx.reset();
+  w.seats.weapon[0] = EL.arcane;
+  w.seats.specT[0] = 30;
+  expect(draw().slice(-3)).toEqual([2, 2, -3]);
   fx.dispose();
 });

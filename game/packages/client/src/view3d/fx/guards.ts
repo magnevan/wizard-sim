@@ -226,11 +226,11 @@ export class GuardsFx {
     const time = t + i * 13;
     if (g === G.spark) {
       const roll = Math.floor(time * 13);
-      for (let j = 0; j < (held ? 11 : 5); j++) {
+      for (let j = 0; j < (held ? 6 : 3); j++) {
         const seed = roll * 71 + j * 9,
           a = j * 2.4 + roll * 0.21;
-        const p = rim(a, 0.88),
-          q = j === 0 && roll % 4 === 0 ? at(0, 0, -0.3) : rim(a + (held ? 2.45 : 0.9) + hash(seed) * 1.4, 0.88);
+        const p = rim(a, 0.77),
+          q = j === 0 && roll % 4 === 0 ? at(0, 0, -0.3) : rim(a + (held ? 2.45 : 0.9) + hash(seed) * 1.4, 0.77);
         const pts = Array.from({ length: 8 }, (_, k) =>
           xyz(
             p
@@ -240,13 +240,13 @@ export class GuardsFx {
               .addScaledVector(right, k && k < 7 ? (hash(seed - k) - 0.5) * 0.18 : 0),
           ),
         );
-        B.ribbon(buf, pts, 0.085, col, 0.45);
-        B.ribbon(buf, pts, 0.025 + 0.018 * flare, white, 0.98);
-        B.blob(buf, ...xyz(p), 0.13, col, 0.9);
+        B.ribbon(buf, pts, 0.055, col, 0.32);
+        B.ribbon(buf, pts, 0.018 + 0.013 * flare, white, 0.98);
+        B.blob(buf, ...xyz(p), 0.085, col, 0.8);
       }
       return;
     }
-    const count = g === G.ember ? 44 : g === G.tide ? 36 : g === G.rime ? 26 : 12;
+    const count = g === G.ember ? 24 : g === G.tide ? 36 : g === G.rime ? 26 : 12;
     for (let j = 0; j < count; j++) {
       const a = j * 2.4,
         h = hash(j + 7),
@@ -260,15 +260,15 @@ export class GuardsFx {
             g === G.prism ? spectrum[j % 5] : col,
           );
       } else if (g === G.ember) {
-        const p = rim(a, 0.75 + (j % 3) * 0.48, 0.36 * Math.sin(j * 4));
-        const len = (0.26 + 0.53 * h) * (1 + flare);
+        const p = rim(a, 0.91 + 0.08 * h, 0.12 * Math.sin(j * 4));
+        const len = (0.12 + 0.27 * h) * (1 + flare);
         const tongue = [
           xyz(p),
           xyz(p.clone().add(new Vector3(0.08 * Math.sin(a + time * 14), len * 0.46, 0))),
           xyz(p.clone().add(new Vector3(0.11 * Math.sin(a + time * 9), len, 0))),
         ];
-        B.ribbon(buf, tongue, 0.29 * fade, [1.8, 0.08, 0.006], 0.92, [2, 0.16, 0.008], 0.28, 0.012);
-        B.ribbon(buf, tongue, 0.16 * fade, [4, 2, 0.06], 0.95, col, 0.08, 0.008);
+        B.ribbon(buf, tongue, 0.16 * fade, [1.8, 0.08, 0.006], 0.92, [2, 0.16, 0.008], 0.28, 0.012);
+        B.ribbon(buf, tongue, 0.075 * fade, [4, 2, 0.06], 0.95, col, 0.08, 0.008);
         B.blob(buf, ...xyz(p), 0.19, col, 0.58 * fade);
         if (j % 3 === 0) B.blob(buf, p.x + 0.14 * Math.sin(a + u * 4), p.y + u * 1.1, p.z, 0.055 * fade, [4, 2, 0.2], 1, 0.5);
       } else if (g === G.tide) {

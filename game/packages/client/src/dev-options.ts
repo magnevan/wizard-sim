@@ -11,7 +11,7 @@
  * URLSearchParams yourself (test/dev-options.test.ts fails if anything in src/ does); that's how
  * options went undocumented before. Separate pages (the labs in lab/) keep their own params.
  */
-import { BATTERY_CHECKPOINTS, INFIRMARY_CHECKPOINTS, YARD_CHECKPOINTS } from '@wizard-sim/sim';
+import { BATTERY_CHECKPOINTS, INFIRMARY_CHECKPOINTS, MODES, YARD_CHECKPOINTS } from '@wizard-sim/sim';
 import { SCENARIOS } from './scenarios';
 
 export type OptionGroup = 'Start' | 'Panels' | 'View' | 'Sound' | 'Network' | 'Test runs';
@@ -42,7 +42,7 @@ export const OPTIONS = [
   // ---- Start: where and how a session begins ----
   { key: 'room', group: 'Start', label: 'Room', kind: 'choice', choices: () => SCENARIOS.map((s) => s.id), help: 'The scenario to start in (scenarios.ts). The #anchor form works too and wins: #practice, #court-ally.' },
   { key: 'ally', group: 'Start', label: 'Bot ally', kind: 'flag', help: 'A bot wizard on seat 1, for trying co-op alone. #…-ally sets it too.' },
-  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS, ...INFIRMARY_CHECKPOINTS].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair; the infirmary: free, lit), or stand anywhere with here:x,y (sim u; Go in the F9 pins does this).' },
+  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS, ...INFIRMARY_CHECKPOINTS, ...(MODES.opening.checkpoints ?? [])].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair; the infirmary: free, lit), or stand anywhere with here:x,y (sim u; Go in the F9 pins does this).' },
   { key: 'runes', group: 'Start', label: 'Runes in any room', kind: 'flag', help: 'The 3D page: every wizard gets the usual rune pools in any room, the court\'s no-runes rule lifted (casting in the court). Client-side only: every peer must set it alike.' },
   { key: 'local', group: 'Start', label: 'Only seat N on screen', kind: 'number', help: 'The camera follows seat N only, as a networked player\'s screen would (the others get edge arrows).' },
 

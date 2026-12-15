@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Building the opening map</title>
-<meta name="claude:search" content="A build plan and progress tracker for a game's opening map: a district map coloured by how far each place has got, six milestones of tasks you tick off, and the layers that run across the whole map. Dark violet page with gold accents, a map at the top and checklists below.">
+<meta name="claude:search" content="A build plan and progress tracker for a game's opening map: a district map coloured by how far each place has got, seven milestones of tasks you tick off, and the layers that run across the whole map. Dark violet page with gold accents, a map at the top and checklists below.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#16131f;--panel:#211c2e;--line:#3c3552;--ink:#e9e4f7;--dim:#a79fc0;--gold:#ffd860;--t0:#3a3450;--t1:#6b6390;--t2:#4f9bd6;--t3:#6cc48a;--t4:#ffd860;--t5:#ff9ad5}
@@ -45,7 +45,7 @@ footer{max-width:1240px;margin:50px auto 30px;padding:0 20px;font-size:13px;colo
 <header>
 <nav class="scroll"><a href="#map">The map</a><a href="#milestones">Milestones</a><a href="#layers">Layers</a><a href="#areas">Areas</a><a href="#how">How we work</a></nav>
 <h1>Building the opening map</h1>
-<p class="lead">One world, built by layer across the whole map rather than one site at a time. Every place moves up a tier together, and nothing gets more than one tier ahead of its neighbours. The first slice (start, yard, courtyard, infirmary, battery) leads. The second half follows with what the slice taught.</p>
+<p class="lead">One world, built by layer across the whole map rather than one site at a time. Every place moves up a tier together, and nothing gets more than one tier ahead of its neighbours. The first slice (start, yard, courtyard, infirmary, battery) leads. The second half follows with what the slice taught. Since 2026-12-15 the slice goes visuals first: terrain and edges, ground, buildings, landmarks, dressing, and only then its encounters.</p>
 </header>
 <main>
 <section class="hero" id="map">
@@ -81,12 +81,12 @@ footer{max-width:1240px;margin:50px auto 30px;padding:0 20px;font-size:13px;colo
 const TIER=['Footprint','Grey','Playable','First art','Polish','Finish'];
 const TC=['--t0','--t1','--t2','--t3','--t4','--t5'];
 const AREAS=[
- {id:'start',name:'The start court',x:34,y:-132,w:48,h:32,tier:1,has:'Kit scene with cloister ranges; bench machine and postings board as stand-ins',next:'Its beat scripted (tier 2); the cloister as made pieces'},
+ {id:'start',name:'The start court',x:34,y:-132,w:48,h:32,tier:1,has:'Kit scene with cloister ranges; bench machine and postings board as stand-ins',next:'The cloister as made pieces; its beat waits for M4'},
  {id:'yard',name:'The drill yard',x:-120,y:-136,w:75,h:75,tier:2,has:'Traced from plan D, set in woods; its stations run in the one world',next:'Recipe and landmark pieces (tier 3)'},
  {id:'court',name:'The courtyard',x:7,y:1,w:204,h:162,tier:3,has:'Built and dressed in the older look; the armillary as a low dais in the grey walk',next:'Moved onto the meadow look; the armillary tall enough to steer by'},
  {id:'infirmary',name:'The infirmary',x:278,y:31,w:176,h:102,tier:4,has:'The art target: meadow, weathered paving, grown plants, water, people',next:'Paused until the slice reaches tier 3'},
  {id:'battery',name:'The battery',x:297,y:-214,w:84,h:72,tier:2,has:'Kit scene with its fight running; towers and stack as stand-ins',next:'Made defences and stack; burnt-ground recipe'},
- {id:'walks-ab',name:'Walks S, A and B',x:330,y:-60,w:0,h:0,tier:2,has:'Ramps down and up the cliff, groves, vines, benches, bridge tower, beacon and lantern posts; ambush marked',next:'Real ground textures; the ambush built'},
+ {id:'walks-ab',name:'Walks S, A and B',x:330,y:-60,w:0,h:0,tier:2,has:'Ramps down and up the cliff, groves, vines, benches, bridge tower, beacon and lantern posts; ambush marked',next:'Rock faces and water; the ambush waits for M4'},
  {id:'ward',name:'The ward line',x:1,y:-200,w:390,h:115,tier:1,has:'Grey footprint, field at +4 m, pylons',next:'Plan, then grey kit scene and its fight'},
  {id:'water',name:'The waterworks',x:190,y:-140,w:130,h:165,tier:1,has:'Grey footprint: wheel house in the gorge, cistern by the main gate',next:'Plan; fix the flight into the gorge (pin p11)'},
  {id:'harbor',name:'The harbor',x:-200,y:74,w:205,h:150,tier:1,has:'Grey quay, causeway, islet, sheds',next:'Plan; land the stair near the frost heart (pin p13)'},
@@ -94,35 +94,39 @@ const AREAS=[
 ];
 const WALK=[[34,-132],[-120,-136],[0,-102],[0,0],[109,-47],[225,-58],[278,31],[390,-48],[318,-160],[297,-214],[1,-200],[200,-156],[213,-177],[165,-104],[0,0],[-122,-36],[-200,74],[-221,-42],[0,0]];
 const MS=[
- {id:'m1',name:'M1. The slice, grey and playable',goal:'Start court to the battery walks end to end in one world, every lesson runs, and you have played it.',tasks:[
+ {id:'m1',name:'M1. The slice, joined and walkable',goal:'Start court to the battery walks end to end in one world, with the lessons already built running in it.',tasks:[
   ['m1-world','One world: places composed into the grey walk, loaded once','tech','all'],
   ['m1-ramps','Ramps in the kit; walks A and B down and up the cliff by road','kit','walks'],
   ['m1-yard','The yard and the start court as kit scenes in the world','world','yard, start'],
   ['m1-battery','The battery as a kit scene, its fight running in the world','gameplay','battery'],
   ['m1-guide','A route line in the grey walk (F10)','tech','all'],
-  ['m1-ambush','Walk B\'s ambush built: a few enemies out of the grove','gameplay','walk B'],
-  ['m1-start-beat','The start court\'s beat scripted: the bench machine dies as the postings are read','gameplay','start'],
   ['m1-pr','The slice merged to main as one PR','tech','all'],
-  ['m1-play','You play the slice and pin what\'s wrong','review','slice'],
  ]},
- {id:'m2',name:'M2. The slice\'s ground and edges',goal:'The slice stops looking grey: real ground, roads, cliffs, water and a far layer, all by rule.',tasks:[
+ {id:'m2',name:'M2. The slice\'s terrain, edges and ground',goal:'The big shapes first: cliffs, water and a far layer frame every screen, then the ground under them, all by rule. Judged on the fixed route stills beside the infirmary.',tasks:[
+  ['m2-walk','An agent walks the slice: stills at fixed stations and a ranked list of what reads grey','review','slice'],
+  ['m2-cliffs','Rock faces and cliff dressing along the gorge and the shore','terrain','walks'],
+  ['m2-water','The sea and the river in their final look','terrain','slice'],
+  ['m2-far','A far layer at every map edge: sea horizon, the next hill, woods','edges','all'],
   ['m2-meadow','Meadow grass everywhere in place of the plain lawn','ground','slice'],
   ['m2-stones','Roads laid stone by stone along the walks; plain tiles under buildings and far off','ground','slice'],
   ['m2-recipes','Three ground recipes written: academy plateau, coast road, battery\'s burnt ground','art','slice'],
-  ['m2-cliffs','Rock faces and cliff dressing along the gorge and the shore','ground','walks'],
-  ['m2-water','The sea and the river in their final look','ground','slice'],
-  ['m2-far','A far layer at every map edge: sea horizon, the next hill, woods','edges','all'],
-  ['m2-court','The courtyard moved onto the meadow look','art','court'],
  ]},
- {id:'m3',name:'M3. The slice\'s buildings and landmarks',goal:'The academy reads as an academy, and every walk is steered by a landmark you can see.',tasks:[
+ {id:'m3',name:'M3. The slice\'s buildings, landmarks and dressing',goal:'The academy reads as an academy, every walk is steered by a landmark you can see, and no stand-in shows on the route.',tasks:[
+  ['m3-start','The start court\'s cloister and bench machine made','architecture','start'],
   ['m3-campus','The campus band as buildings from the building kit','architecture','start, yard, court'],
+  ['m3-gates','Gates and the main gate as made pieces','architecture','court, walks'],
   ['m3-armillary','The armillary tall enough to steer the hub (pins p3, p16)','landmarks','court'],
   ['m3-landmarks','Made pieces for the bridge tower, beacon, battery stack and defences','landmarks','walks, battery'],
-  ['m3-gates','Gates and the main gate as made pieces','architecture','court, walks'],
-  ['m3-start','The start court\'s cloister and bench machine made','architecture','start'],
-  ['m3-play','You play the slice at tier 3','review','slice'],
+  ['m3-dress','Plants and dressing by recipe along walks S, A and B','plants','walks'],
+  ['m2-court','The courtyard moved onto the meadow look','art','court'],
+  ['m3-play','You walk the slice at tier 3 and pin what\'s wrong','review','slice'],
  ]},
- {id:'m4',name:'M4. The second half, grey and playable',goal:'The ward line, waterworks, harbor, cliff road and finale built to tier 2 the slice\'s way.',tasks:[
+ {id:'m4',name:'M4. The slice\'s encounters',goal:'Only once the slice looks like the game: its missing beats, and the first real play-through.',tasks:[
+  ['m1-ambush','Walk B\'s ambush built: a few enemies out of the grove','gameplay','walk B'],
+  ['m1-start-beat','The start court\'s beat scripted: the bench machine dies as the postings are read','gameplay','start'],
+  ['m1-play','You play the slice and pin what\'s wrong','review','slice'],
+ ]},
+ {id:'m5',name:'M5. The second half, grey and playable',goal:'The ward line, waterworks, harbor, cliff road and finale built to tier 2 the slice\'s way.',tasks:[
   ['m4-ward','The ward line: plan, kit scene, its fight (pins p9, p10)','world','ward'],
   ['m4-water','The waterworks: plan, kit scene, the boiler and cistern fights (pins p11, p12)','world','water'],
   ['m4-harbor','The harbor: plan, kit scene, frost heart and coil (pin p13)','world','harbor'],
@@ -131,13 +135,13 @@ const MS=[
   ['m4-finale','The finale at the armillary','gameplay','court'],
   ['m4-play','You play the whole hour','review','all'],
  ]},
- {id:'m5',name:'M5. The whole route at first art',goal:'Every area at tier 3 by rule, so the hour reads as one world.',tasks:[
+ {id:'m6',name:'M6. The whole route at first art',goal:'Every area at tier 3 by rule, so the hour reads as one world.',tasks:[
   ['m5-recipes','Recipes for the gorge and waterworks, the harbor and the cliff road','art','second half'],
   ['m5-ground','Ground, cliffs and water across the second half','ground','second half'],
   ['m5-build','Buildings and landmarks for the second half','architecture','second half'],
   ['m5-perf','A performance pass: load time, draw calls, the world\'s size in the build','tech','all'],
  ]},
- {id:'m6',name:'M6. Polish and finish',goal:'Hand dressing, people, light, sound and the four-player pass.',tasks:[
+ {id:'m7',name:'M7. Polish and finish',goal:'Hand dressing, people, light, sound and the four-player pass.',tasks:[
   ['m6-dress','Hand dressing and people, place by place','art','all'],
   ['m6-light','Light and hour of day across the route','art','all'],
   ['m6-sound','Ambient sound by area','sound','all'],

@@ -65,7 +65,7 @@ const DEFENCES: Possession = {
 /** One lane per defence: harmless, they batter its wall until someone's there; archers stand off past the flamethrower. */
 const LANES: EnemyRules = {
   holdAt: (w, i) => {
-    if (w.battery!.lane[i] < 0) return undefined;
+    if (!w.battery || w.battery.lane[i] < 0) return undefined;
     const lt = laneTarget(w, i);
     return lt < 0 || ARCHETYPES[w.bodies.arch[i]].attack !== ATTACK.bolt ? holdSpot(w, i, lt) : undefined;
   },

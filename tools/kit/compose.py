@@ -21,14 +21,14 @@ The world file is tools/kit/worlds/<name>.world.json:
 The output is generated: change the world file or the scenes it names, never opening.scene.json.
 why: code/2026-12-15-world-scene-composed
 """
-import json, os, sys
+import json, math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # glyphs handed to the places' terraces: any the base doesn't use
 POOL = [chr(c) for c in range(0x3b1, 0x3ca)] + [chr(c) for c in range(0x430, 0x450)] + [chr(c) for c in range(0x5d0, 0x5eb)]
 # object fields that are points or lists of points (in corners), and boxes
 POINT = ('at', 'centre', 'a', 'b')
-POINTS = ('pts', 'head')
+POINTS = ('pts', 'head', 'ends')
 BOX = ('area',)
 
 
@@ -72,14 +72,15 @@ def compose(world):
         h, w = len(sc['corners']), len(sc['corners'][0])
         cx = world['origin'][0] + p['centre'][0] / G - (w - 1) / 2
         cy = world['origin'][1] + p['centre'][1] / G - (h - 1) / 2
-        ox, oy = int(round(cx)), int(round(cy))
+        ox, oy = math.floor(cx + 0.5), math.floor(cy + 0.5)   # (a tie goes east and south)
         notes.append(f"{p['id']}: {p['scene']} at corner ({ox}, {oy}), {abs(ox - cx) * G:g} u by {abs(oy - cy) * G:g} u off its centre")
-        glyph = {}
+        glyph, renamed = {}, {}
         base_glyph = {t['id']: t['glyph'] for t in base['terraces']}
         for t in sc['terraces']:
             if t['id'] in p.get('outside', []): continue
-            if t['id'] in p.get('as', {}): glyph[t['glyph']] = base_glyph[p['as'][t['id']]]; continue
+            if t['id'] in p.get('as', {}): glyph[t['glyph']] = base_glyph[p['as'][t['id']]]; renamed[t['id']] = p['as'][t['id']]; continue
             g = free.pop(0)
+            renamed[t['id']] = f"{p['id']}.{t['id']}"
             glyph[t['glyph']] = g
             hh = p.get('heights', {}).get(t['id'], t['h'] + p['dz'])
             terraces.append({**t, 'id': f"{p['id']}.{t['id']}", 'glyph': g, 'h': round(hh, 4),
@@ -99,7 +100,7 @@ def compose(world):
                 nb = [rows[j][i] for i, j in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if 0 <= j < len(rows) and 0 <= i < len(rows[0])]
                 if rows[y][x] not in nb: rows[y][x] = max(sorted(set(nb)), key=nb.count)
         rects.append((ox, oy, ox + w - 1, oy + h - 1))
-        placed.append((p, sc, ox, oy))
+        placed.append((p, sc, ox, oy, renamed))
     # a cell with two opposite corners on one terrace and neither other one on it can't be built (compile.py's saddle):
     # where a place meets the base, one of the other two takes that terrace
     for r in rects:
@@ -112,13 +113,23 @@ def compose(world):
                     elif b == c and a != b and d != b: rows[y][x] = b; fixed += 1
             if not fixed: break
     inside = lambda pt: any(r[0] <= pt[0] <= r[2] and r[1] <= pt[1] <= r[3] for r in rects)
-    objects += [o for o in base['objects'] if not any(inside(q) for q in obj_points(o))]
-    for p, sc, ox, oy in placed:
+    # the base's objects in a place give way to it; a marker and its `-at` target (a lookout and what it looks at) stay
+    # or go together, whichever of them stands in the place
+    drop = {o['id'] for o in base['objects'] if any(inside(q) for q in obj_points(o))}
+    for o in base['objects']:
+        if o.get('kind') != 'marker': continue
+        pair = o['id'][:-3] if o['id'].endswith('-at') else o['id'] + '-at'
+        if o['id'] in drop and pair not in drop and any(q.get('id') == pair for q in base['objects']): drop.discard(o['id'])
+    objects += [o for o in base['objects'] if o['id'] not in drop]
+    for p, sc, ox, oy, renamed in placed:
         for o in sc['objects']:
-            if o.get('kind') == 'scatter' and o.get('terrace') in p.get('outside', []): continue
+            # an object on a terrace left out goes with it
+            if 'terrace' in o and o['terrace'] not in renamed: continue
             m = moved(o, ox, oy)
             m['id'] = f"{p['id']}--{o['id']}" if o.get('kind') == 'marker' else f"{p['id']}.{o['id']}"
-            if 'terrace' in m: m['terrace'] = f"{p['id']}.{m['terrace']}"
+            if 'terrace' in m: m['terrace'] = renamed[m['terrace']]
+            # a dressing with neither area nor terrace dresses its whole scene: here, only the place
+            if o.get('kind') == 'dress' and 'area' not in o and 'terrace' not in o: m['area'] = [ox, oy, ox + len(sc['corners'][0]) - 1, oy + len(sc['corners']) - 1]
             objects.append(m)
     return {
         'schema': base['schema'], 'name': world['name'], 'G': G, 'terraces': terraces,

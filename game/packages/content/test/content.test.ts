@@ -462,4 +462,9 @@ describe('rooms from kit scenes (tools/kit/room.py)', () => {
     expect(r.stderr + r.stdout).toContain('byte-identical');
     expect(r.status).toBe(0);
   }, 120_000);
+  it.skipIf(!py)('the opening is composed from its places as they are now (tools/kit/compose.py)', () => {
+    const r = spawnSync(py!, [join(C.GAME, '..', 'tools/kit/compose.py'), 'opening', '--check'], { encoding: 'utf8' });
+    expect(r.stderr + r.stdout).toContain('up to date');
+    expect(r.status).toBe(0);
+  }, 60_000);
 });

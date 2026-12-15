@@ -31,5 +31,10 @@ topic: 3D view
 - Above-ground parts (turrets, chimneys, a raised stretch) don't reach `compile.py`, so a column of the porch that stands inside a turret's corbel would differ between the two. That is unlikely and not handled.
 - A placed building with features needs its scene recompiled (`compile.py <scene> --room`, then `content:build`) like any building change.
 - The volume's "peak" in the panel ignores its features.
+- A tower that starts below 2.4 m (`GROUND_TOWER`, head height) stands on the ground: it is drawn from the volume's base and walled in the game. A turret starting just above the ground would let wizards walk under a wall a metre up, and its corbel rings (0.84 m deep) would sink into the ground.
+- A feature read from a file that lacks a number its kind needs, holds a string there, or has a kind the code doesn't know is skipped by both features.ts and building_features.py (`valid`), and the editor shows it as "not drawn" with only a remove button. The two sides check the same list, so a bad file never makes them disagree.
+- Cross gables per wall are clamped so each stays at least 0.8 m wide; a wall too short for one gets none.
+- The porch door goes in the clear stretch of wall under the porch nearest its middle, clear of pilasters. A door centred on a pilaster would be dropped by the openings' pier check without a word.
+- building_features.py rounds halves up as JavaScript's `Math.round` does (`jsround`), not Python's halves-to-even `round`, so a count or wall of 2.5 picks the same answer on both sides.
 
 **Record.** [The thread](../../threads/building-kit.md). Demo: `tools/kit/buildings/academy-hall-rich.building.json` beside `academy-hall`.

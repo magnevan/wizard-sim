@@ -21,7 +21,7 @@ import { newOpenings, placedOpenings, type Lost } from '../building/openings';
 import { alignCamera, facing, poseOf } from '../building/align';
 import type { V3 } from '../building/model';
 import { newDormers } from '../building/roofs';
-import { expand, newFeature, newTurret, ownerOf, type Feature, type FeatureKind } from '../building/features';
+import { expand, newFeature, newTurret, ownerOf, valid, type Feature, type FeatureKind } from '../building/features';
 import { wingRects } from '../building/wings';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
@@ -1234,7 +1234,7 @@ function wallNames(v: Volume): string[] {
 }
 /** Each feature kind's numbers in its card: key, label, step, unit, tip. */
 const FEATURE_FIELDS: Record<FeatureKind, [string, string, number, string, string][]> = {
-  tower: [['width', 'Across', 0.1, 'm', 'Across its flats'], ['out', 'Out', 0.1, 'm', 'How far it stands out: its centre from the corner, or its face from the wall'], ['from', 'Starts at', 0.25, 'm', 'Above the volume\'s base; above 0 it is corbelled out of the wall (a turret)'], ['rise', 'Above walls', 0.25, 'm', 'How far its walls stand above the volume\'s wall top'], ['spire', 'Spire pitch', 1, '°', 'Of its spire; 0 for a flat top'], ['stage', 'Belfry', 0.1, 'm', 'A square tower carries an octagonal belfry this tall, under the spire; 0 for none'], ['along', 'Along', 0.05, '', 'On a wall: where along it, 0 one end to 1 the other']],
+  tower: [['width', 'Across', 0.1, 'm', 'Across its flats'], ['out', 'Out', 0.1, 'm', 'How far it stands out: its centre from the corner, or its face from the wall'], ['from', 'Starts at', 0.25, 'm', 'Above the volume\'s base; from 2.4 m up it is corbelled out of the wall (a turret), lower it stands on the ground'], ['rise', 'Above walls', 0.25, 'm', 'How far its walls stand above the volume\'s wall top'], ['spire', 'Spire pitch', 1, '°', 'Of its spire; 0 for a flat top'], ['stage', 'Belfry', 0.1, 'm', 'A square tower carries an octagonal belfry this tall, under the spire; 0 for none'], ['along', 'Along', 0.05, '', 'On a wall: where along it, 0 one end to 1 the other']],
   chimneys: [['count', 'Each line', 1, '', 'How many along each ridge or eave wall'], ['width', 'Width', 0.1, 'm', 'Along the roof line'], ['depth', 'Depth', 0.1, 'm', 'Across it'], ['rise', 'Above roof', 0.1, 'm', 'How far the stack stands above the roof where it comes out'], ['back', 'Set back', 0.1, 'm', 'On a slope: how far in from the wall']],
   crossGable: [['count', 'On each wall', 1, '', 'How many, evenly along each wall'], ['width', 'Width', 0.1, 'm', 'Across its gable'], ['out', 'Out', 0.1, 'm', '0: a gable rising from the wall top; above 0 a pavilion standing this far out from the ground up'], ['pitch', 'Pitch', 1, '°', 'Of its roof; kept under the main ridge']],
   raise: [['at', 'Middle at', 0.05, '', 'Where along the ridge, 0 one end to 1 the other'], ['width', 'Length', 0.1, 'm', 'How long the raised stretch is'], ['by', 'Raised by', 0.1, 'm', 'How far its walls and ridge stand above the rest']],
@@ -1245,6 +1245,9 @@ const FEATURE_ADD: [string, string, string][] = [['tower', 'Tower', 'A tower aga
 function featuresHTML(v: Volume): string {
   const fs = v.features ?? [], ws = wallNames(v);
   const card = (f: Feature) => {
+    // a kind this editor doesn't know, or one missing a number, isn't drawn: its card says so and can only remove it
+    if (!FEATURE_FIELDS[f.kind] || !valid(f)) return `<div class="stone feature hid" data-f="${esc(String(f.id))}">
+      <div class="hd"><span title="Not drawn: ${FEATURE_FIELDS[f.kind] ? 'a number it needs is missing' : 'a kind this editor does not know'}">${esc(String(f.name ?? f.kind))} (not drawn)</span><button class="btn icon quiet" data-act="del" title="Remove">✕</button></div></div>`;
     const val = (k: string) => (f as unknown as Record<string, number | undefined>)[k];
     const nums = FEATURE_FIELDS[f.kind].filter(([k]) => !(f.kind === 'tower' && ((k === 'along' && f.at !== 'wall') || (k === 'stage' && f.shape !== 'square'))) && !(f.kind === 'chimneys' && k === 'back' && f.place !== 'slope'));
     const choice = f.kind === 'tower' ? `${fld('On', `<select data-fc="at">${opt('wall', f.at, 'a wall')}${opt('corner', f.at, 'corners')}</select>`)}${fld('Shape', `<select data-fc="shape">${opt('square', f.shape)}${opt('octagon', f.shape)}${opt('round', f.shape)}</select>`)}`

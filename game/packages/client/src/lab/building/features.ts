@@ -8,7 +8,7 @@
  */
 import { defaultRoof, edgeKinds, ridge, wound, type Building, type Openings, type Pt, type Roof, type Volume } from './model';
 import { roofLines } from './roofs';
-import { roofLift, stoneOf, type Course } from './trim';
+import { pierSpans, roofLift, stoneOf, type Course } from './trim';
 import { doorOnWings, wings } from './wings';
 
 type Common = { id: string; name: string; hidden?: boolean };
@@ -16,7 +16,7 @@ type Common = { id: string; name: string; hidden?: boolean };
  * A tower (or a turret) at each named corner (`at` 'corner', `corners`, every corner when absent) or against the middle
  * of each named wall (`at` 'wall', `walls`; `along` 0..1 moves it along the wall). `shape`: square, octagonal or round
  * (twelve sides), `width` across its flats. `out`: how far its centre stands out from the corner, or its face from the
- * wall. `from`: metres above the volume's base it starts (above 0 it is corbelled out on stepped rings, a turret). `rise`:
+ * wall. `from`: metres above the volume's base it starts (from 2.4 m up it is corbelled out on stepped rings, a turret; lower, it stands on the ground). `rise`:
  * metres its walls stand above the volume's wall top. `spire`: the pitch of its spire in degrees (0: a flat top).
  * `stage`: a square tower carries an octagonal belfry this tall, which takes the spire. `windows`: a narrow window on
  * its outward faces, a row per storey.
@@ -47,6 +47,20 @@ export type Feature = Tower | Chimneys | CrossGable | Raise | Porch;
 export type FeatureKind = Feature['kind'];
 
 const R4 = (x: number) => Math.round(x * 1e4) / 1e4;
+/** The numbers each kind needs (building_features.py NEEDS): a feature missing one, or holding something else there, isn't grown. */
+const NEEDS: Record<FeatureKind, string[]> = { tower: ['width', 'out', 'from', 'rise', 'spire'], chimneys: ['count', 'width', 'depth', 'rise'], crossGable: ['count', 'width', 'out'], raise: ['at', 'width', 'by'], porch: ['wall', 'at', 'width', 'depth', 'height', 'landing', 'pitch'] };
+const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+/** Whether a feature read from a file can be grown: a known kind with an id, every number it needs, numbers in the optional ones it has, and lists of numbers for its walls and corners. */
+export function valid(f: Feature): boolean {
+  const r = f as unknown as Record<string, unknown>, need = NEEDS[f.kind];
+  if (!need || typeof f.id !== 'string' || !need.every((k) => num(r[k]))) return false;
+  if (['along', 'stage', 'back', 'pitch'].some((k) => r[k] != null && !num(r[k]))) return false;
+  return ['walls', 'corners'].every((k) => r[k] == null || (Array.isArray(r[k]) && (r[k] as unknown[]).every(num)));
+}
+/** A tower starting lower than this stands on the ground: drawn from the volume's base and walled in the game (building_features.py GROUND_TOWER). why: code/2026-12-15-building-silhouette-features */
+export const GROUND_TOWER = 2.4;
+/** How many cross gables fit on a wall `len` long: `count`, fewer where each would come out narrower than 0.8 m (0: none fit). */
+export const crossCount = (count: number, len: number) => Math.max(0, Math.min(Math.max(1, Math.round(count)), Math.floor((len - 0.3) / 1.1 + 1e-9)));
 type Ed = { a: Pt; b: Pt; d: Pt; n: Pt; len: number };
 /** The footprint's walls in metres, in its wound order: each one's ends, direction, outward normal and length. */
 function wallsOf(v: Volume, cell: number): Ed[] {
@@ -126,7 +140,7 @@ export function grow(v: Volume, f: Feature, doc: Building): { vols: Volume[]; do
     out.push({ id: `${v.id}~${f.id}~${out.length}`, name: `${v.name}: ${f.name}`, of: v.id, poly: poly.map((p): Pt => [R4(p[0] / cell), R4(p[1] / cell)]), base: R4(base), top: R4(top), roof, ...(v.paint ? { paint: v.paint } : {}), ...more });
   };
   if (f.kind === 'tower') {
-    const sides = f.shape === 'square' ? 4 : f.shape === 'octagon' ? 8 : 12, w = Math.max(0.6, f.width), ground = f.from <= 0.05;
+    const sides = f.shape === 'square' ? 4 : f.shape === 'octagon' ? 8 : 12, w = Math.max(0.6, f.width), ground = f.from < GROUND_TOWER;
     const spots: { c: Pt; n: Pt }[] = [];
     if (f.at === 'corner') ws.forEach((e, i) => {
       if (f.corners && !f.corners.includes(i)) return;
@@ -138,7 +152,7 @@ export function grow(v: Volume, f: Feature, doc: Building): { vols: Volume[]; do
       const t = e.len * Math.min(1, Math.max(0, f.along ?? 0.5)), off = f.out - w / 2;
       spots.push({ c: [e.a[0] + e.d[0] * t + e.n[0] * off, e.a[1] + e.d[1] * t + e.n[1] * off], n: e.n });
     });
-    const base = v.base + Math.max(0, f.from), top = Math.max(base + 1, v.top + f.rise), stage = sides === 4 ? Math.max(0, f.stage ?? 0) : 0, spire = f.spire > 1;
+    const base = ground ? v.base : v.base + f.from, top = Math.max(base + 1, v.top + f.rise), stage = sides === 4 ? Math.max(0, f.stage ?? 0) : 0, spire = f.spire > 1;
     const fin = Math.max(v.roof.finial ?? 0, 0.8) * 1.3;
     for (const { c, n } of spots) {
       const poly = sides === 4 ? rect(c, [-n[1], n[0]], w / 2, w / 2) : ngon(c, n, sides, w), h = top - base;
@@ -183,7 +197,8 @@ export function grow(v: Volume, f: Feature, doc: Building): { vols: Volume[]; do
     ws.forEach((e, i) => {
       if (kinds[i] !== 'eave' || (f.walls && !f.walls.includes(i))) return;
       // its back reaches the volume's middle, under the main roof; its ridge stays a little under the main one
-      const reach = Math.max(0.5, (cx - e.a[0]) * -e.n[0] + (cy - e.a[1]) * -e.n[1]), n = Math.max(1, Math.round(f.count)), w = Math.min(Math.max(0.8, f.width), e.len / n - 0.3);
+      const reach = Math.max(0.5, (cx - e.a[0]) * -e.n[0] + (cy - e.a[1]) * -e.n[1]), n = crossCount(f.count, e.len), w = Math.min(Math.max(0.8, f.width), e.len / n - 0.3);
+      if (n < 1) return;
       const pitch = Math.min(f.pitch ?? v.roof.pitch, (Math.atan(Math.max(0.05, (peak - 0.3 - z0) / (w / 2 + v.roof.verge))) * 180) / Math.PI);
       for (let k = 0; k < n; k++) {
         const t = (e.len * (k + 0.5)) / n, o = ground ? f.out : 0, mid: Pt = [e.a[0] + e.d[0] * t + (e.n[0] * (o - reach)) / 2, e.a[1] + e.d[1] * t + (e.n[1] * (o - reach)) / 2];
@@ -218,7 +233,15 @@ export function grow(v: Volume, f: Feature, doc: Building): { vols: Volume[]; do
     const axis: 'x' | 'y' = Math.abs(e.n[0]) > Math.abs(e.n[1]) ? 'x' : 'y';
     add(pp, v.base + land, v.base + land + Math.max(2, f.height), roofFor(v, 'gable', { axis, pitch: f.pitch, eave: 0.25, verge: 0.25, rake: v.roof.rake || 0.22, emblem: v.roof.emblem ? Math.min(v.roof.emblem, w * 0.3) : undefined, emblemArt: v.roof.emblemArt }),
       { colonnade: { walls: sidesOf, spacing: Math.max(1.2, w / 2), width: 0.38, round: true, beam: 0.55, pedestal: 0.35, capitals: true }, ...stoneFor(v, doc, false, false) });
-    const dw = Math.min(1.6, w - 0.9), door: Openings = { id: `${f.id}~door`, name: 'porch door', kind: 'door', walls: [ws.indexOf(e)], count: 1, width: R4(dw), height: R4(Math.min(Math.max(2, f.height - 0.7), 3.2)), sill: R4(land), head: 'round', depth: 0.3, frame: 0.08, mullions: 0, hood: true, keystone: true, shift: R4(t - e.len / 2) };
+    // the door: in the clear stretch of wall under the porch nearest its middle, between any pilasters there
+    const wi = ws.indexOf(e), dh = Math.min(Math.max(2, f.height - 0.7), 3.2), z0 = v.base + land;
+    const piers = pierSpans(v, doc, wi, e.len, z0, z0 + dh).sort((x, y) => x[0] - y[0]), free: [number, number][] = [];
+    let s0 = t - w / 2 + 0.2;
+    for (const [p0, p1] of [...piers, [Infinity, Infinity] as [number, number]]) { const s1 = Math.min(t + w / 2 - 0.2, p0 - 0.08); if (s1 > s0) free.push([s0, s1]); s0 = Math.max(s0, p1 + 0.08); }
+    const room = free.filter(([a, b]) => b - a >= 0.9).sort((x, y) => Math.abs(Math.min(Math.max(t, x[0]), x[1]) - t) - Math.abs(Math.min(Math.max(t, y[0]), y[1]) - t))[0];
+    if (!room) return { vols: out };
+    const dw = Math.min(1.6, w - 0.9, room[1] - room[0]), tc = Math.min(Math.max(t, room[0] + dw / 2), room[1] - dw / 2);
+    const door: Openings = { id: `${f.id}~door`, name: 'porch door', kind: 'door', walls: [wi], count: 1, width: R4(dw), height: R4(dh), sill: R4(land), head: 'round', depth: 0.3, frame: 0.08, mullions: 0, hood: true, keystone: true, shift: R4(tc - e.len / 2) };
     return { vols: out, door };
   }
   return { vols: out };
@@ -244,11 +267,11 @@ const ROOFED = (f: Feature) => f.kind === 'crossGable' || f.kind === 'raise' || 
  */
 export function expand(doc: Building): Building {
   const split = new Map(doc.volumes.map((v) => [v, v.poly.length >= 4 ? wings(v) : null]));
-  if (![...split.values()].some(Boolean) && !doc.volumes.some((v) => v.features?.some((f) => !f.hidden))) return doc;
+  if (![...split.values()].some(Boolean) && !doc.volumes.some((v) => v.features?.some((f) => !f.hidden && valid(f)))) return doc;
   // the building with its wings in place, which the features are laid out against
   const base: Building = { ...doc, volumes: doc.volumes.flatMap((v) => split.get(v) ?? [v]) }, volumes: Volume[] = [];
   for (const v of doc.volumes) {
-    const fs = (v.features ?? []).filter((f) => !f.hidden), parts = split.get(v);
+    const fs = (v.features ?? []).filter((f) => !f.hidden && valid(f)), parts = split.get(v);
     if (v.poly.length < 3) { volumes.push(v); continue; }
     if (!parts) {
       const grown = fs.map((f) => grow(v, f, base)), doors = grown.flatMap((g) => (g.door ? [g.door] : []));

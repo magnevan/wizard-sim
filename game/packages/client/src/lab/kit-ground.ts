@@ -26,7 +26,7 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
 let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[];
-  soil: Float32Array; dSoil: Float32Array; patch: Float32Array } | null = null;
+  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; walled: Uint8Array } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
 /** The ground map's cell (u). */
@@ -372,7 +372,18 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   GROUND_U.grMap.value?.dispose();
   GROUND_U.grMap.value = t; GROUND_U.grO.value.set(x0, y0); GROUND_U.grS.value.set(nx * CELL, ny * CELL); GROUND_U.grOn.value = 1;
-  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch };
+  // cells along a wall or parapet (a building's, a retaining wall, a guarded edge): no lip grass leans over those
+  const walled = new Uint8Array(N);
+  for (const it of instances) {
+    const e = it as GInst & { x2?: number; y2?: number };
+    if (e.x2 === undefined || e.y2 === undefined || !/^(edge|sweep)\.(wall|parapet)/.test(it.p)) continue;
+    const a = [it.x, it.y], b = [e.x2, e.y2], r = 0.75;
+    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + r - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + r - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++)
+      if (segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < r) walled[j * nx + i] = 1;
+  }
+  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled };
 }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {
@@ -912,6 +923,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   m.customProgramCacheKey = () => `${feet ? 'foot-grass-4' : 'margin-grass-8'}-bk-${GROUND_VER}`;
   return (marginMats[feet ? 1 : 0] = m);
 }
+/** m: a drop this deep under a lawn's edge grows a lip of long grass (marginGrass), rooted LIP_OUT u out over it. */
+const LIP_DROP = 1.5, LIP_OUT = 0.3;
 let WEEDS: readonly { x: number; y: number; h: number; s: number; long: boolean }[] = [];
 /** Weeds in worn paving's joints (kit-stones.ts jointWeeds; h in metres, s the fan's width in u), grown by marginGrass. */
 export function setJointWeeds(list: readonly { x: number; y: number; h: number; s: number; long: boolean }[]) { WEEDS = list; }
@@ -931,6 +944,16 @@ export function marginGrass(): THREE.Mesh | null {
     }
     return false;
   };
+  // a lawn cell at an open drop's lip (a floored neighbour LIP_DROP m or more below, no wall or parapet between): the way down, or null
+  const lipOut = (i: number, j: number, q: number): [number, number] | null => {
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= F.nx || b >= F.ny) continue;
+      const k = b * F.nx + a;
+      if (Number.isFinite(F.top[k]) && !F.walled[k] && !F.walled[q] && F.top[q] - F.top[k] >= LIP_DROP) return [di, dj];
+    }
+    return null;
+  };
   for (let y = F.y0; y < F.y0 + F.ny * CELL; y += step) for (let x = F.x0; x < F.x0 + F.nx * CELL; x += step) {
     const jx = x + (hash(x, y) - 0.5) * step, jy = y + (hash(y + 3.1, x) - 0.5) * step;
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
@@ -939,6 +962,16 @@ export function marginGrass(): THREE.Mesh | null {
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);
     if ((!F.lawn[q] && !over) || F.R[q] > 0.35 || F.soil[q] > 0.5 || F.patch[q] > 0.45) continue;
+    // a cliff's lip: a thick fringe of long grass rooted at the edge and leaning out over it, so the top's line is broken
+    const lip = F.lawn[q] ? lipOut(i, j, q) : null;
+    if (lip) {
+      if (hash(jx * 2.9, jy * 1.9) < 0.2) continue;
+      const w = 0.6 + 0.35 * hash(jx, jy + 9.0), h = w * (0.85 + 0.35 * hash(jx + 4.0, jy));
+      const sp = 2 * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
+      roots.push(jx + lip[0] * LIP_OUT, F.top[q] * UPM, jy + lip[1] * LIP_OUT);
+      fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+      continue;
+    }
     const verge = over || (F.dHard[q] > 0.15 && F.dHard[q] < 1.1);   // the grass side of paving and walls
     const shoulder = F.dWear[q] > -0.1 && F.dWear[q] < 0.7;           // the outer edge of a worn path
     const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)

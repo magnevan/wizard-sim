@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-12-15 (feel take 4 and Hail, round arms-6)
+Status: active · Last touched: 2026-12-15 (the four guards redone, round shield-13)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -24,7 +24,8 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [ ] Movesets for the sword, the whip and the focus.
 - [ ] The user reviews every weapon.
 - [ ] Guards read big and hang at the side. There's no blocking pose yet.
-- [ ] The guards redo (branch `claude/guards-redo-*`): the user sent back the Mirror, Spark, Tide and Prism after arms-1. Six Codex directions each wait for the user's pick in round `shield-12` (`docs/reference/wizard-arms/guards-redo/`). Nothing gets built before the picks.
+- [x] The guards redo, concepts (branch `claude/guards-redo-*`): the user sent back the Mirror, Spark, Tide and Prism after arms-1, then picked from six Codex directions each in round `shield-12` (Mirror 3, Spark 2, Tide 4, Prism 6; `docs/reference/wizard-arms/guards-redo/`).
+- [ ] The user's verdict on the guards built from those picks (round `shield-13`, [record](../decisions/design/2026-12-15-guards-redo.md)), and curtain or orbit for the Tide (`?tideorbit=1`). Known: the Tide's parry wave is still the old row of white puffs.
 
 Known issues to file or fix: a phantom trident (paused until the user has a cleaner repro); the staff appears mid-lunge when a blow spends the last use.
 

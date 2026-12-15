@@ -24,6 +24,7 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [ ] Movesets for the sword, the whip and the focus.
 - [ ] The user reviews every weapon.
 - [ ] Guards read big and hang at the side. There's no blocking pose yet.
+- [ ] The guards redo (branch `claude/guards-redo-*`): the user sent back the Mirror, Spark, Tide and Prism after arms-1. Six Codex directions each wait for the user's pick in round `shield-12` (`docs/reference/wizard-arms/guards-redo/`). Nothing gets built before the picks.
 
 Known issues to file or fix: a phantom trident (paused until the user has a cleaner repro); the staff appears mid-lunge when a blow spends the last use.
 

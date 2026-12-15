@@ -25,7 +25,7 @@ import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, se
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 
-export type Inst = { p: string; style?: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
+export type Inst = { p: string; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
@@ -629,7 +629,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
-  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low) : null;   // a sea cliff laid from the cliff kit
+  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset) : null;   // a sea cliff laid from the cliff kit
   if (cls === 'pipe') return it.pts ? pipeMesh(it as Inst & PipeRun, yOf, pipeMats()) : null;   // a conduit pipe drawn along its route (kit-pipe.ts)
   if (cls === 'glyph') return it.pts ? glyphPick(it as Inst & GlyphRun, yOf) : null;   // a glyph path: its hidden copy for picking (all runs draw as one mesh, below)
   if (cls === 'edge' || cls === 'sweep') {
@@ -688,14 +688,16 @@ function piece(it: Inst): THREE.Group | null {
     g.matrix.makeBasis(new THREE.Vector3(ax, 0, ay), new THREE.Vector3(0, 1, 0), new THREE.Vector3(ox, 0, oy)).setPosition(it.x, 0, it.y);
     const rise = (it.h - it.low!) / n, go = L / n;
     if (it.style === 'ramp') {
-      // a ramp (a sloped road): one paved slab from the head down to the foot, a low kerb wall each side
+      // a ramp (a sloped road): one slab from the head down to the foot, paved as the ground at its foot (it.mat): a laid
+      // style's stones are found by position over the ground (kit-stones.ts), so the foot's own stones carry up the slope;
+      // a low kerb of worn stone each side
       const drop = yOf(it.h - it.low!), len = Math.hypot(L, drop), tilt = Math.atan2(drop, L);
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 0.6, len), floorMat('road'));
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 0.6, len), floorMat(it.mat ?? 'road'));
       slab.position.set(W / 2, (yOf(it.h) + yOf(it.low!)) / 2 - 0.3 / Math.cos(tilt) - 0.005, L / 2); slab.rotation.x = tilt;
       slab.receiveShadow = true; g.add(slab);
       for (const x of [-0.25, W + 0.25]) {
-        const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, len), TEX.kerb ?? MAT.kerb);
-        kerb.position.set(x, (yOf(it.h) + yOf(it.low!)) / 2 + 0.05, L / 2); kerb.rotation.x = tilt;
+        const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, len), TEX.tread ?? TEX.kerb ?? MAT.kerb);
+        kerb.position.set(x, (yOf(it.h) + yOf(it.low!)) / 2 - 0.02, L / 2); kerb.rotation.x = tilt;
         kerb.castShadow = kerb.receiveShadow = true; g.add(kerb);
       }
       return g;
@@ -830,15 +832,17 @@ function sides(rings: number[][][], top: number, bottom: number): THREE.Mesh | n
 
 // ---- sea cliffs: the cliff kit's run (Meshy, fitted 26 u long, 6 m tall, base centre at its pivot) laid along an
 // open edge over water (cliff.face), stretched to fill each straight stretch and scaled to the drop ----
-const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.15 };   // the model's u/m, and how it is laid: depth u out, m under the water, m under the top
+// the model's u/m, and how it is laid: depth u out, m under the water, m under the top; inset: how far an inland cliff's
+// face (over ground people walk on) stands out past its edge, the rest of it back under the floor above
+const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.15, inset: 1.2 };
 /**
  * Copies of the cliff run along each straight stretch of the line (the water on its right): as many as fit at their
  * scaled length, stretched to fill the stretch exactly, every other one mirrored. The face stands mostly in front of
- * the edge (its back a little behind, inside the level's rock side) with its depth held to CLIFF.depth u, so a tall
+ * the edge (its back a little behind, inside the level's rock side; an inland one's mostly behind it, as `inset`) with its depth held to CLIFF.depth u, so a tall
  * drop gets a tall face, not one pushed metres out to sea. Each stretch runs on past its ends by that depth, so an
  * outside corner closes. Its top sits just under the level's floor.
  */
-function cliffFace(pts: number[][], h: number, low: number): THREE.Group | null {
+function cliffFace(pts: number[][], h: number, low: number, inset = false): THREE.Group | null {
   if (!ART['cliff-run']) return null;
   const g = new THREE.Group(), drop = h - low;
   const sh = (drop - CLIFF.lip + CLIFF.sink) / CLIFF.tall, sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - CLIFF.sink);
@@ -860,7 +864,7 @@ function cliffFace(pts: number[][], h: number, low: number): THREE.Group | null 
       const f = new THREE.Group(); f.matrixAutoUpdate = false;
       f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
         .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
-      o.position.set(0, 0, CLIFF.depth * 0.5 - 0.4); o.scale.set(flip * each / CLIFF.len, sh, sd);
+      o.position.set(0, 0, inset ? CLIFF.inset - CLIFF.depth * 0.5 : CLIFF.depth * 0.5 - 0.4); o.scale.set(flip * each / CLIFF.len, sh, sd);
       f.add(o); g.add(f);
     }
   }

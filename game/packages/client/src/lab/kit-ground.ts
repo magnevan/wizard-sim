@@ -912,6 +912,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   m.customProgramCacheKey = () => `${feet ? 'foot-grass-4' : 'margin-grass-8'}-bk-${GROUND_VER}`;
   return (marginMats[feet ? 1 : 0] = m);
 }
+/** m: a drop this deep under a lawn's edge grows a lip of long grass (marginGrass), rooted LIP_OUT u out over it. */
+const LIP_DROP = 1.5, LIP_OUT = 0.3;
 let WEEDS: readonly { x: number; y: number; h: number; s: number; long: boolean }[] = [];
 /** Weeds in worn paving's joints (kit-stones.ts jointWeeds; h in metres, s the fan's width in u), grown by marginGrass. */
 export function setJointWeeds(list: readonly { x: number; y: number; h: number; s: number; long: boolean }[]) { WEEDS = list; }
@@ -931,6 +933,15 @@ export function marginGrass(): THREE.Mesh | null {
     }
     return false;
   };
+  // a lawn cell at a drop's lip (a neighbour LIP_DROP m or more below): the way down, or null
+  const lipOut = (i: number, j: number, q: number): [number, number] | null => {
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= F.nx || b >= F.ny) continue;
+      if (F.top[q] - F.top[b * F.nx + a] >= LIP_DROP) return [di, dj];
+    }
+    return null;
+  };
   for (let y = F.y0; y < F.y0 + F.ny * CELL; y += step) for (let x = F.x0; x < F.x0 + F.nx * CELL; x += step) {
     const jx = x + (hash(x, y) - 0.5) * step, jy = y + (hash(y + 3.1, x) - 0.5) * step;
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
@@ -939,6 +950,16 @@ export function marginGrass(): THREE.Mesh | null {
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);
     if ((!F.lawn[q] && !over) || F.R[q] > 0.35 || F.soil[q] > 0.5 || F.patch[q] > 0.45) continue;
+    // a cliff's lip: a thick fringe of long grass rooted at the edge and leaning out over it, so the top's line is broken
+    const lip = F.lawn[q] ? lipOut(i, j, q) : null;
+    if (lip) {
+      if (hash(jx * 2.9, jy * 1.9) < 0.2) continue;
+      const w = 0.6 + 0.35 * hash(jx, jy + 9.0), h = w * (0.85 + 0.35 * hash(jx + 4.0, jy));
+      const sp = 2 * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
+      roots.push(jx + lip[0] * LIP_OUT, F.top[q] * UPM, jy + lip[1] * LIP_OUT);
+      fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+      continue;
+    }
     const verge = over || (F.dHard[q] > 0.15 && F.dHard[q] < 1.1);   // the grass side of paving and walls
     const shoulder = F.dWear[q] > -0.1 && F.dWear[q] < 0.7;           // the outer edge of a worn path
     const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)

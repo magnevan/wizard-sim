@@ -666,6 +666,28 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
       expect(first[3], el).toBeLessThanOrEqual(startup + spin + 2);
     }
   });
+
+  it('a spell pressed during a slow blow\'s wind-up waits for the blow, not just castBuffer', () => {
+    const { w, d } = arena();
+    d.aimAt(4, 0).conjure('sigil', 'earth');
+    d.tick({ buttons: BTN.force }); // a tapped maul Strike: 0.38 s to contact, longer than castBuffer
+    d.queue('fire').tick({ buttons: BTN.self });
+    let cast = false;
+    for (let k = 0; k < 150 && !cast; k++) { d.tick(); cast = w.events.some((e) => e.kind === 'cast' && e.who === 0); }
+    expect(cast).toBe(true);
+  });
+
+  it('a weapon gone before its blow lands takes the blow with it (no staff blow in its place)', () => {
+    const { w, d } = arena();
+    d.aimAt(4, 0).conjure('sigil', 'earth');
+    d.tick({ buttons: BTN.area }); // a timed maul Sweep
+    d.tick({}, 10);
+    w.seats.weapon[0] = 0; // dismissed mid wind-up
+    const moves: string[] = [];
+    for (let k = 0; k < 90; k++) { d.tick(); for (const e of w.events) if (e.kind === 'move' && e.who === 0) moves.push(e.text ?? ''); }
+    expect(moves).toEqual([]);
+    expect(w.seats.blowT[0]).toBe(0);
+  });
 });
 
 describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () => {

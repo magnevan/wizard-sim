@@ -93,6 +93,9 @@ export class Camera3D implements ViewCamera {
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
     this.ndc.set((sx / this.sw) * 2 - 1, 1 - (sy / this.sh) * 2);
     this.rc.setFromCamera(this.ndc, this.cam);
+    // the kick only translates the drawn view: cast from the unkicked camera, so it never moves the aim
+    const k = this.kickK();
+    this.rc.ray.origin.x -= this.kickX * k; this.rc.ray.origin.z -= this.kickZ * k;
     const r = this.rc.ray, hit = this.kit.hitGround(r);
     if (hit) return { x: simX(hit.x), y: simY(hit.z) };
     const t = Math.abs(r.direction.y) > 1e-6 ? (this.fallbackY - r.origin.y) / r.direction.y : 0;

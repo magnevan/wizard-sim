@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as sheet-garden-furniture.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard: stylised 3D game art, warm sandstone, gold trim, deep blue accents, warm morning light. Match its style exactly.
+
+Draw a sheet of separate game assets for an image-to-3D tool: the objects listed below stand in a single row with very wide gaps between them, none touching or overlapping, all at the same scale, on a plain light grey background, seen from slightly above in a three-quarter view. Each is solid and complete all round. Nothing else in the image: no ground, no shadows, no people, no smoke, no fire, no glow, no text or labels.
+
+Five pieces of garden furniture from a wizard academy's quads, left to right: a carved sandstone bench with scrolled ends; a large stone urn planter on a pedestal, empty; a square stone planter box with blue enamel panels and gold stars, empty; a small tiered stone birdbath, dry; and a stone plinth carrying a gold armillary ornament as tall as a forearm.

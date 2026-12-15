@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as sheet-wall-accents.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard: stylised 3D game art, warm sandstone, gold trim, deep blue accents, warm morning light. Match its style exactly.
+
+Draw a sheet of separate game assets for an image-to-3D tool: the objects listed below stand in a single row with very wide gaps between them, none touching or overlapping, all at the same scale, on a plain light grey background, seen from slightly above in a three-quarter view. Each is solid and complete all round. Nothing else in the image: no ground, no shadows, no people, no smoke, no fire, no glow, no text or labels.
+
+Five one-off pieces that go with country walls and fences on the roads below a wizard academy, left to right: a square sandstone gatepost with a worn ball finial; a wooden stile with two steps over a short stub of dry-stone wall; a five-bar wooden field gate between two short posts; a round stone well-head with a little pitched roof and a winch, no bucket; and a carved stone milestone with a gold star.

@@ -16,7 +16,7 @@ You start in a teaching court on the north road, on the morning your postings ar
 | 0 | The drill yard | (−120, −136) (the pit's centre) | about 75 across | 0 m (the pit −3 m) | Kit scene traced from plan D (`tools/kit/scenes/yard.scene.json`), set in woods; placed so its gate lands on seam 2 |
 | 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |
 | 1 | The infirmary | (278, 31) | 176 × 102 | −8.5 m | Built |
-| 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey-box |
+| 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey kit scene (`tools/kit/scenes/battery.scene.json`), the battery room's layout; its fight runs in the one world ([plan](../../explorations/2026-12-15-battery-plan.md)) |
 | 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Not built |
 | 4 | The waterworks: wheel house, aqueduct, cistern | (213, −177) and (165, −104) | 130 × 165 | −10 m and 0 m | Not built |
 | 5 | The harbor | (−200, 74) | 205 × 150 | −12 m | Not built |

@@ -62,6 +62,10 @@ const SHOTS: Record<string, Shot> = {
   // the start court and the drill yard set into the one world: the court's bench, and the yard's arrival on its rim
   'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },
   'opening-yard': { room: 'opening', wiz: [[226, 182], [228, 183]], gob: [], face: 0.5 },
+  // the battery set into the one world: its rear yard and well from inside the south gate, and its wall, defences and killing
+  // ground with goblins at the stakes
+  'opening-battery': { room: 'opening', wiz: [[605, 114], [609, 115]], gob: [], face: 0.75 },
+  'opening-battery-wall': { room: 'opening', wiz: [[590, 100], [594, 101]], gob: [[582, 73], [584, 72.5], [626, 71], [628, 71.5], [603, 66]], face: 0.75 },
   'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },
   'district-gorge': { room: 'district', wiz: [[520, 108], [524, 109]], gob: [], face: 0.75 },
   'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },

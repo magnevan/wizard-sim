@@ -47,8 +47,9 @@ describe('the opening, one world of places (tools/kit/compose.py)', () => {
   it('walks from the courtyard to the infirmary without a room change', () => {
     const d = walk(def, at('court--start-0'), at('infirmary--start-0'));
     expect(d).not.toBeNull();
-    // and not a long way round: walk A from the yard is about 540 u, so well under that from the courtyard
-    expect(d!).toBeLessThan(450);
+    // and not a long way round: walk A from the yard is about 640 u with its hairpin down the cliff, so well under that
+    // from the courtyard
+    expect(d!).toBeLessThan(520);
   });
 
   it('is a world like any other', () => {

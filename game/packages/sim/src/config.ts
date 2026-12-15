@@ -429,15 +429,21 @@ export const ARMS = {
    * heavySnap s after its release, from the charge pose. Startup is taken out of the recovery, so the weapon's rhythm
    * (strikeRecovery) stays. A weapon not listed strikes on the release. why: design/2026-12-15-weapon-blow-timeline
    */
-  strikeStartup: { fire: 0.14, earth: 0.38 } as Partial<Record<string, number>>,
-  strikeSnap: { fire: 0.06, earth: 0.1 } as Partial<Record<string, number>>,
-  heavySnap: { fire: 0.08, earth: 0.12 } as Partial<Record<string, number>>,
+  strikeStartup: { fire: 0.14, earth: 0.38, lightning: 0.25, cold: 0.08, water: 0.1, arcane: 0.08, ice: 0.05, life: 0.06 } as Partial<Record<string, number>>,
+  strikeSnap: { fire: 0.06, earth: 0.1, lightning: 0.06, cold: 0.05, water: 0.05, arcane: 0.04, ice: 0.03, life: 0.04 } as Partial<Record<string, number>>,
+  heavySnap: { fire: 0.08, earth: 0.12, lightning: 0.08, cold: 0.06, water: 0.07, arcane: 0.05, ice: 0.03 } as Partial<Record<string, number>>,
+  /**
+   * The bow's Strike starts from the drawn pose (strikeStartup.ice) while it is drawn (bowDrawn: a shot within bowLinger s,
+   * or the aim on an enemy within bowAimReach of its arrows' range and bowAimSide u of the line); otherwise it is raised
+   * first, bowRaise s from the press, so no arrow leaves before the string is drawn.
+   */
+  bowRaise: 0.15, bowLinger: 1, bowAimReach: 0.8, bowAimSide: 1.2,
   /**
    * A timed weapon's Sweep winds up as its Strike does (from the Shift+RMB press), then its blade turns once round you
    * over sweepSpin s, hitting each body as it passes that body's bearing. The startup and the spin are taken out of
    * the recovery. why: design/2026-12-15-weapon-blow-timeline
    */
-  sweepSpin: { fire: 0.28, earth: 0.36 } as Partial<Record<string, number>>,
+  sweepSpin: { fire: 0.28, earth: 0.36, lightning: 0.3, water: 0.3 } as Partial<Record<string, number>>,
   /** A timed weapon's Heavy charges in stages: the pose at the tap window's end, a second stage held this long (s from the press), full at the tap window plus RHYTHM.chargeMax. Its power snaps to the stage. */
   chargeStage2: 0.65,
   blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9 },

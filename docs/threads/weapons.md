@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-12-15 (sword and maul pilot, timed Sweep)
+Status: active · Last touched: 2026-12-15 (blow timeline on all weapons, round arms-3)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -10,6 +10,9 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 ## Next
 
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
+- [ ] The user's verdict on round `arms-3`: the blow timeline on the whip, spear, trident, wand, bow and hands (Strike, Heavy, the Special), their charge looks and hit-stops.
+- [ ] The bow's Splinter shot draws fragments the sim doesn't have: the user decides, real short-range shards or none.
+- [ ] The whip Heavy's chain: stagger its jumps 60 ms apart (drawn only).
 - [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).
 - [ ] The user's verdict on the maul's swing. Still open: between quick Strikes the recovery leaves the maul head low by the feet.
 - [ ] Movesets for the sword, the whip and the focus.

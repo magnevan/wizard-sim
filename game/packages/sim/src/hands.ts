@@ -63,7 +63,7 @@ function blow(w: World, i: number, face: number, move: string, o: { half?: numbe
 
 export function strike(w: World, i: number, face: number): void {
   if (held(w, i) === EL.arcane) { bolt(w, i, face, ARMS.boltScale, false); move(w, i, 'bolt', EL.arcane); spend(w, i, 1); return; } // the wand: a light bolt (the move plays its cast: #7)
-  if (held(w, i) === EL.ice) { arrow(w, i, face, ARMS.arrowScale, false); move(w, i, 'arrow', EL.ice); spend(w, i, 1); return; } // the bow: one quick icicle
+  if (held(w, i) === EL.ice) { arrow(w, i, face, ARMS.arrowScale, false); w.seats.bowShot[i] = w.clock[0] + 1; move(w, i, 'arrow', EL.ice); spend(w, i, 1); return; } // the bow: one quick icicle
   blow(w, i, face, 'strike', {}, 1);
 }
 
@@ -309,8 +309,20 @@ export const heavyCharge = (held: number): number => Math.max(0, Math.min(1, (he
 
 /** The element name a weapon's per-weapon tables are keyed by ('staff' with none held). */
 const armKey = (w: World, i: number): string => { const el = held(w, i); return el ? elementName(el) : 'staff'; };
-/** A timed weapon's Strike startup (s, ARMS.strikeStartup), or 0 for a weapon that strikes on the release. */
-export const strikeStartup = (w: World, i: number): number => ARMS.strikeStartup[armKey(w, i)] ?? 0;
+/** A timed weapon's Strike startup (s, ARMS.strikeStartup; the bow's longer when it must be raised first), or 0 for a weapon that strikes on the release. */
+export const strikeStartup = (w: World, i: number): number => { const k = armKey(w, i); return k === 'ice' && !bowDrawn(w, i) ? ARMS.bowRaise : ARMS.strikeStartup[k] ?? 0; };
+/** Is seat i's bow drawn: a shot within ARMS.bowLinger, or its aim on an enemy in range (the view raises it then too)? */
+export function bowDrawn(w: World, i: number): boolean {
+  const s = w.seats, b = w.bodies;
+  if (s.bowShot[i] && w.clock[0] + 1 - s.bowShot[i] < T(ARMS.bowLinger)) return true;
+  const dx = cosTurns(b.face[i]), dy = sinTurns(b.face[i]), range = ARMS.arrowSpeed * ARMS.arrowLife * ARMS.bowAimReach;
+  for (let j = 0; j < b.kind.length; j++) {
+    if (!b.kind[j] || j === i || b.team[j] === b.team[i] || b.downed[j] || b.kind[j] === KIND.wizard) continue;
+    const rx = b.x[j] - b.x[i], ry = b.y[j] - b.y[i], along = rx * dx + ry * dy;
+    if (along > 0 && along < range && Math.abs(-rx * dy + ry * dx) < ARMS.bowAimSide + b.r[j]) return true;
+  }
+  return false;
+}
 /** A timed weapon's snap (s): the Strike's swing from its cocked pose to contact, or the Heavy's from the charge pose. */
 export const blowSnap = (w: World, i: number, heavyBlow: boolean): number => (heavyBlow ? ARMS.heavySnap : ARMS.strikeSnap)[armKey(w, i)] ?? 0;
 /** A timed weapon's charge stage after `held` ticks: 0 a tap, 1 the pose, 2 the second stage, 3 full. */

@@ -103,8 +103,8 @@ export class Bodies3D {
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;
       if (fx) sh.holder.position.y += fx.lift;
-      // a maul's Heavy held: the wizard sinks a little into it, stage by stage (live-pose.ts TIMED)
-      if (s.tb === 2 && s.tbTo !== s.tbTo && s.weapon === EL.earth) sh.holder.position.y -= 0.07 * s.stage / 3;
+      // a maul's or a spear's Heavy held: the wizard sinks into it, stage by stage (the spear crouches lower: live-pose.ts TIMED)
+      if (s.tb === 2 && s.tbTo !== s.tbTo && (s.weapon === EL.earth || s.weapon === EL.cold)) sh.holder.position.y -= (s.weapon === EL.cold ? 0.11 : 0.07) * s.stage / 3;
       // a hit-stop holds the victim's pose (hitstop.ts) and shakes it along the blow's line
       const stopped = this.track.stops.victimIn(i, t);
       if (stopped) { const q = toScene(x + stopped.s.dx, y + stopped.s.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); sh.holder.position.addScaledVector(q, 0.04 + 0.035 * Math.sin(stopped.k * 47 + i * 3)); }

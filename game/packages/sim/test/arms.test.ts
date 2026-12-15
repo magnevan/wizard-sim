@@ -593,8 +593,9 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
   it('the trident\'s Strike is a narrow thrust: a body well off to the side is missed', () => {
     const a = arena();
     a.d.aimAt(4, 0).conjure('sigil', 'water');
-    const side = a.enemy(ARCH.swarmer, 1.0, 1.3), hp = a.w.bodies.hp[side];
-    a.d.cast(BTN.force, 1, 12);
+    const side = a.dummy(1.0, 1.3), hp = a.w.bodies.hp[side];
+    a.w.bodies.r[side] = ARCHETYPES[ARCH.swarmer].radius; // a swarmer's size, standing still
+    a.d.cast(BTN.force, 1, 20); // past its startup (ARMS.strikeStartup); a dummy, so it doesn't walk into the thrust meanwhile
     expect(a.w.bodies.hp[side]).toBe(hp);
   });
 
@@ -604,6 +605,22 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
     w.bodies.x[1] = 1.2; w.bodies.y[1] = 0; w.bodies.hp[1] = 50;
     d.cast(BTN.force, 1, 12);
     expect(w.bodies.hp[1]).toBeGreaterThan(50);
+  });
+
+  it('every weapon\'s Strike goes off its startup after the press (the bow sooner once drawn)', () => {
+    const moveAt = (q: Element[], prep?: (a: ReturnType<typeof arena>) => void) => {
+      const a = arena();
+      a.d.aimAt(4, 0).conjure(...q);
+      prep?.(a);
+      const t0 = a.w.clock[0];
+      a.d.tick({ buttons: BTN.force });
+      for (let k = 0; k < 40; k++) { a.d.tick(); for (const e of a.w.events) if (e.kind === 'move' && e.who === 0) return a.w.clock[0] - t0; }
+      return -1;
+    };
+    for (const [el, st] of [['lightning', 0.25], ['cold', 0.08], ['water', 0.1], ['arcane', 0.08], ['life', 0.06]] as const)
+      expect(moveAt(['sigil', el]), el).toBe(Math.round(st * 60) + 2); // the press is the first tick after t0, and the clock counts the landing tick
+    expect(moveAt(['sigil', 'water', 'cold']), 'bow raised first').toBe(Math.round(ARMS.bowRaise * 60) + 2);
+    expect(moveAt(['sigil', 'water', 'cold'], (a) => a.dummy(3, 0)), 'bow drawn on a target').toBe(Math.round(ARMS.strikeStartup.ice! * 60) + 2);
   });
 
   it('a timed Sweep (sword, maul) winds up, then hits each body as its blade turns past it, once, against the clock', () => {

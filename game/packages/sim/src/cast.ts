@@ -267,7 +267,7 @@ const snapTicks = (w: World, i: number, heavyBlow: boolean): number => Math.max(
 function strikeFrom(w: World, i: number, face: number, t: number): void {
   const st = strikeStartup(w, i);
   if (st > 0) {
-    w.seats.blowK[i] = 1;
+    w.seats.blowK[i] = 1; w.seats.blowQ[i] = st; // the startup it took (the bow's depends on its draw at the press)
     w.seats.blowT[i] = Math.max(Math.round(T(st) / hasteOf(w, i)) - t, snapTicks(w, i, false));
     return;
   }
@@ -278,7 +278,7 @@ function strikeFrom(w: World, i: number, face: number, t: number): void {
 function landBlow(w: World, i: number, face: number): void {
   const s = w.seats, k = s.blowK[i];
   s.blowK[i] = 0;
-  if (k === 1) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i)); strike(w, i, face); toRecovery(w, i, r, true); }
+  if (k === 1) { const r = Math.max(0, strikeRecovery(w, i) - s.blowQ[i]); strike(w, i, face); toRecovery(w, i, r, true); }
   else if (k === 3) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i) - sweepSpin(w, i)); sweepEnd(w, i); toRecovery(w, i, r, true); }
   else { heavy(w, i, face, s.blowQ[i]); toRecovery(w, i); }
 }
@@ -419,7 +419,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const t = s.handT[i];
       s.handT[i] = 0; s.linkTo[i] = -1;
       if (t <= TAP) strikeFrom(w, i, face, t);
-      else if (strikeStartup(w, i) > 0) { s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = snapTicks(w, i, true); }
+      else if (strikeStartup(w, i) > 0 && s.weapon[i] !== EL.life) { s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = snapTicks(w, i, true); }
       else { heavy(w, i, face, heavyCharge(t)); toRecovery(w, i); }
       return;
     }

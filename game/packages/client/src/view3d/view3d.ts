@@ -115,13 +115,12 @@ export class View3D implements GameView {
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
-    // a heavy blow landing jolts the view along its line: the maul's Strike and both Heavies (hitstop.ts); a
-    // re-simulated step's stop isn't kicked twice
+    // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {
-      if (s.at <= kicked || !(s.heavy || s.d >= 0.1)) return;
+      if (s.at <= kicked || !s.heavy) return;
       kicked = s.at;
-      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), s.heavy ? 0.22 : 0.14);
+      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
     };
     this.folk = new Townsfolk(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));

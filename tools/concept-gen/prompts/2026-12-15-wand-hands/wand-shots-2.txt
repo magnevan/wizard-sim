@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as wand-shots-2.png in the current directory. Reply with just the file name.
+
+Four images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard holding a short wand, green goblins around him. Keep this scene, camera, floor and characters in every panel. The second is the wand itself: a dark claw holding a live orb. The third is our approved Arcane charge concept, which shows Arcane's palette: saturated magenta to white-hot plasma with a dark violet rim line so it reads on stone. The fourth is the direction the designer liked best so far: a bolt that leaves a trail of fading afterimages behind it.
+
+We are designing the ARCANE WAND's quick bolt, fired several times a second. Build on the fourth image's idea of a bolt with fading afterimages, and make it feel like raw magic: soft, energetic, alive, crackling with plasma. Each bolt is a compact projectile with a clear body, a bright white-hot heart and a short tail that tapers away quickly, so it reads as a thrown object in flight, clearly separate from the wand.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each panel is one variation of this bolt, shown as a single game-camera moment: the wizard just fired, one bolt in flight halfway to a goblin, a second bolt bursting softly on the goblin, the orb in the claw glowing.
+1. A comet of magenta plasma with a white-hot head and a short wispy tail of three fading afterimages.
+2. A spinning teardrop of plasma that sheds curling magenta sparks behind it.
+3. A pulsing flare wrapped in flickering tongues of violet fire, with a short smeared tail.
+4. A darting wisp that wobbles slightly in flight, leaving a soft ribbon of afterglow.
+5. A dense knot of crackling plasma with small arcs snapping off it and a brief motion-blur tail.
+6. Your own variation on a soft, energetic arcane bolt with a body and a short tail.
+
+Paint with restraint: readable shapes, Arcane's magenta and white on the pale floor, soft glowing edges, every panel a clean picture of the scene only.

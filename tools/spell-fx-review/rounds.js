@@ -2482,6 +2482,23 @@ window.ROUNDS = [
     general: 'Anything else about how the weapons feel',
   },
   {
+    id: 'arms-5',
+    group: 'Sigil',
+    topic: 'Weapons',
+    tab: 'Feel, take 3',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'Feel, take 3: your notes on arms-4',
+    lead: "Your notes on round arms-4. The sword, the maul and the spear are kept and left alone. New version only, close and at quarter speed; a red frame marks each contact tick (the capture may sit a frame off). The wand's build waits for your pick from its new concept sheet.",
+    items: [
+      { id: "whip", title: "Lightning whip: the Sweep in one motion", text: "Your note: “The 360 looks a bit weird. Like it lashes, freezes then spins.” The freeze was the hit-stop: the Sweep's first contact held the whole swing for a moment. For the whip it now only shakes the goblins it passes, and the lash keeps flying round. The rope is also held out harder through the turn, so it sweeps round extended instead of trailing.", vid: [["arm-5-whip-sweep-slow.mp4", "The Sweep"]], ask: "Does the 360 flow now?" },
+      { id: "trident", title: "Tide trident: the prongs and the wave", text: "Your note: “there's a disconnect with the launch. It disappears and reappears. 3 taps still has water coming out the wrong spot.” The wrong spot: the trident's model marks its tip at the hub where the prongs meet, and the water used that point. It now comes from the prong points, as do the charge's loops. The Strike's water no longer runs out from the wizard's body either: three short jets leave the prongs along the thrust. The launch: on release, the swell behind the wizard surges forward past him, cresting higher, and hands over to the wave in front, so it's the same water moving, not a vanish and a new wave.", vid: [["arm-5-trident-taps-slow.mp4", "Three taps"], ["arm-5-trident-charge-slow.mp4", "The charge and the wave"]], ask: "Better?" },
+      { id: "bow", title: "Ice bow: bend, frost puff, a slim lance", text: "Your note: “Can we increase bend a little, maybe have some frost puff out the back when firing? The lance is way too chunky.” The limbs bend about a third further. Every shot blows a soft puff of frost mist out of the back of the bow, bigger for the lance and the Splinter shot. The lance is a long, slim, sharp crystal now (about a third as thick and a third longer), with finer chips shed behind it. Claude's note: from the game camera, looking down, the bend is still subtle; it shows best in the close clips.", vid: [["arm-5-bow-taps-close-slow.mp4", "Three shots, close (the frost puff)"], ["arm-5-bow-draw-slow.mp4", "The draw and the lance, close"], ["arm-5-bow-lance-slow.mp4", "The lance in flight"]], ask: "How does the bow look now?" },
+      { id: "wand-shots-2", title: "Arcane wand: the bolt, six takes on 6 (pick)", text: "Your note: “They're either a beam or too geometric. 6 is closest.” Six variations on 6, by Codex: each a bolt with a body, a white-hot heart and a short tail, soft and energetic rather than a line or a shape. Top row: 1 a comet with a wispy afterimage tail; 2 a spinning teardrop shedding curling sparks; 3 a flare wrapped in flickering violet fire. Bottom row: 4 a darting wisp leaving a ribbon of afterglow; 5 a crackling knot of plasma with arcs snapping off it; 6 Codex's own: a bright head with a short smeared tail. Your pick for the Heavy (3, the crystal panes) stands; I'll build the wand once you pick a bolt. About Siphon: it is still in the game as the wand's held Special; nothing has scrapped it so far. Say if it should go.", img: ["arm-5-wand-shots-2.jpg"], ask: "Which bolt?", choices: [['1', '1 Comet'], ['2', '2 Teardrop'], ['3', '3 Flare'], ['4', '4 Wisp'], ['5', '5 Knot'], ['6', '6 Head and tail'], ['none', 'None of these']] },
+    ],
+    general: 'Anything else about how the weapons feel',
+  },
+  {
     id: 'shield-11',
     group: 'Shield',
     topic: 'Guards',

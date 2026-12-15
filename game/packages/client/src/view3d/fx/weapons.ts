@@ -75,6 +75,8 @@ export class WeaponFx {
   private readonly surface = new WeaponSurface();
   /** Each seat's whip lash (whip-rope.ts), made when it first holds the whip. */
   private readonly ropes: (WhipRope | null)[] = Array.from({ length: MAX_SEATS }, () => null);
+  /** The trident's charged swell per seat (its charge and facing), carried forward into the wave once released (`at`). */
+  private readonly swells: ({ q: number; face: number; at: number } | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   readonly group = this.surface.group;
   constructor(private ground: Ground) {}
   dispose() {
@@ -146,6 +148,11 @@ export class WeaponFx {
         if (el === EL.life && move === 'strike') this.traces.push({ tick, who: e.who, move: 'pulse', el, tint, x: e.x, y: e.y, face: swung.face, reach: 0, life: 0.3 });
         continue;
       }
+      // the bow's loose: a puff of frost out of the back of the bow
+      if (e.kind === 'move' && (move === 'arrow' || move === 'volley' || move === 'splinter') && e.who >= 0 && e.who < MAX_SEATS) {
+        this.traces.push({ tick, who: e.who, move: 'puff', el: EL.ice, tint: EL.ice, x: e.x, y: e.y, face: tau * w.bodies.face[e.who], reach: 0, life: move === 'arrow' ? 0.4 : 0.6 });
+        continue;
+      }
       // the wand's release: a flash at its orb
       if (e.kind === 'move' && (move === 'bolt' || move === 'chargedbolt') && e.look) {
         this.traces.push({ tick, who: e.who, move: 'release', el: e.look, tint: material(e.look, s.weaponEls, e.who), x: e.x, y: e.y, face: 0, reach: 0, life: move === 'bolt' ? 0.16 : 0.26 });
@@ -207,7 +214,7 @@ export class WeaponFx {
     const age = r ? t - r.tick / 60 : Infinity;
     if (r && r.spin && age >= 0 && age < r.spin + 0.05) {
       const a = r.face - tau * sweepTurn(Math.min(1, age / r.spin));
-      return { dx: Math.cos(a), dy: Math.sin(a), k: 0.2, fall: 0.5 };
+      return { dx: Math.cos(a), dy: Math.sin(a), k: 0.35, fall: 0.3 };
     }
     if (r && age >= 0 && age < LASH_HOLD) {
       const k = LASH_PULL * (1 - age / LASH_HOLD);
@@ -242,9 +249,14 @@ export class WeaponFx {
       t = f.t,
       s = w.seats;
     const at = (i: number): [number, number] => f.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]];
+    // the weapon's working end; the trident's prop marks its tip at the prongs' hub, so it is carried on to their points
     const socket = (i: number): Point | undefined => {
       const q = f.weaponAt?.(i);
-      return q ? [simX(q.x), q.y, simY(q.z)] : undefined;
+      if (!q) return undefined;
+      const p: Point = [simX(q.x), q.y, simY(q.z)], g = s.weapon[i] === EL.water ? f.weaponBase?.(i) : null;
+      if (!g) return p;
+      const d: Point = [p[0] - simX(g.x), p[1] - g.y, p[2] - simY(g.z)], n = Math.hypot(...d) || 1;
+      return [p[0] + (d[0] / n) * PRONGS, p[1] + (d[1] / n) * PRONGS, p[2] + (d[2] / n) * PRONGS];
     };
     b.begin(t);
     this.frostCells.clear();
@@ -287,7 +299,10 @@ export class WeaponFx {
         if (!r.from && r.who !== undefined) r.from = socket(r.who);
         spray(b, r, g, k);
       }
-      else if (r.move === 'release' || r.move === 'pulse') {
+      else if (r.move === 'puff') {
+        if (!r.from && r.who !== undefined) r.from = socket(r.who);
+        if (r.from) frostPuff(b, r.from, r.face, k, r.life > 0.5 ? 1.5 : 1);
+      } else if (r.move === 'release' || r.move === 'pulse') {
         const c = r.who !== undefined ? (r.move === 'release' ? socket(r.who) : f.castAt?.(r.who)) : undefined;
         if (c && r.move === 'pulse') lifePulse(b, f, c, r.face, k);
         else if (c) release(b, f, r.tint, c, k, r.life > 0.2 ? 1.6 : 1);
@@ -299,6 +314,14 @@ export class WeaponFx {
       const [x, y] = at(i),
         g = ground(x, y),
         age = t - s.wandBorn[i] / 60;
+      // the trident's swell, released: the same water rolls forward round the wizard into the wave
+      const sw = this.swells[i];
+      if (sw && !(s.handT[i] > TAP)) {
+        if (sw.at < 0) sw.at = t;
+        const k = (t - sw.at) / SWELL_CARRY;
+        if (k >= 1 || el !== EL.water) this.swells[i] = null;
+        else carrySwell(b, material(el, s.weaponEls, i), [x, g, y], sw.face, sw.q, k, t);
+      }
       // the whip's lash: a rope hung from the handle, driven out straight at each blow (hidden while the charge coils it)
       if (el === EL.lightning) {
         const start = socket(i);
@@ -328,7 +351,10 @@ export class WeaponFx {
         else if (tip && el === EL.earth) chargeMaul(b, f, p, tip, [x, g, y], held, t, i);
         else if (tip && el === EL.lightning) chargeWhip(b, f, p, tip, [x, g, y], held, t);
         else if (tip && base && el === EL.cold) chargeSpear(b, f, p, tip, base, held, t);
-        else if (tip && el === EL.water) chargeTrident(b, f, p, tip, [x, g, y], face, held, t);
+        else if (tip && el === EL.water) {
+          chargeTrident(b, f, p, tip, [x, g, y], face, held, t);
+          this.swells[i] = { q: chargeQ(held), face, at: -1 };
+        }
         else if (tip && el === EL.arcane) chargeWand(b, f, p, tip, held, t);
         else if (tip && el === EL.ice) chargeBow(b, f, p, tip, face, held, t);
         continue;
@@ -539,6 +565,36 @@ function chargeTrident(b: WeaponSurface, f: Frame, p: number, tip: Point, feet: 
   light(f, p, tip, 2 + 5 * q + 6 * fl);
 }
 
+/** The bow's loose: soft frost mist blown out of the back of the bow, opposite the shot, swelling and thinning out. */
+function frostPuff(b: WeaponSurface, c: Point, face: number, k: number, size: number) {
+  const bx = -Math.cos(face), by = -Math.sin(face), e = 1 - k;
+  for (let j = 0; j < 7; j++) {
+    const side = (noise(j + 3) - 0.5) * 0.7, d = (0.08 + (0.35 + 0.5 * noise(j)) * Math.sqrt(k)) * size, up = (noise(j + 8) - 0.3) * 0.3 * k;
+    const r = (0.06 + 0.22 * Math.sqrt(k)) * size * (0.7 + 0.6 * noise(j + 5));
+    const o: Point = [c[0] + bx * d - by * side * d, c[1] + up, c[2] + by * d + bx * side * d];
+    b.patch(EL.cold, 6, 8, (u, v) => {
+      const a = v * tau, s = Math.sin(Math.PI * u) * r;
+      return [[o[0] + (u - 0.5) * 2 * r * bx + s * Math.cos(a) * -by, o[1] + s * Math.sin(a), o[2] + (u - 0.5) * 2 * r * by + s * Math.cos(a) * bx], 0.2 + 0.5 * Math.sin(Math.PI * u), 0.55 * e * e];
+    });
+  }
+}
+
+/** The trident's prongs past the hub its prop marks as the tip (u). */
+const PRONGS = 0.42;
+/** How long (s) the released swell takes to roll from behind the wizard to the wave's start, where it hands over. */
+const SWELL_CARRY = 0.2;
+/** The released swell (k 0..1 of SWELL_CARRY): from behind the wizard it surges forward past him, cresting higher as it
+ *  goes, and fades as it reaches the front, where the sim's wave has started. */
+function carrySwell(b: WeaponSurface, p: number, feet: Point, face: number, q: number, k: number, t: number) {
+  const fx = Math.cos(face), fy = Math.sin(face), e = k * k * (3 - 2 * k);
+  const scale = (0.15 + 0.6 * q) * (1 + 0.6 * Math.sin(Math.PI * k)), base = 1.05 - 1.9 * e;
+  const at = (u: number, back: number, h: number): Point => {
+    const side = (2 * u - 1) * (1 + 0.3 * q + 0.3 * e), d = base + back * 0.45 - (2 * u - 1) ** 2 * 0.4 * (1 - 2 * e);
+    return [feet[0] - fx * d - fy * side, feet[1] + h * scale, feet[2] - fy * d + fx * side];
+  };
+  breaker(b, p, at, t, Math.min(1, 0.35 + 0.55 * q) * Math.min(1, (1 - k) / 0.35), false);
+}
+
 /** The trident's spray: water thrown from the prong tips along the shove, past the body it struck, arcing and falling. */
 function spray(b: WeaponSurface, r: Trace, g: number, k: number) {
   const dx = Math.cos(r.face), dy = Math.sin(r.face), o = r.from;
@@ -709,21 +765,16 @@ function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, sock
   if (el === EL.water) {
     if (sweep) breaker(b, p, arc, t, fade, true);
     else {
+      // the thrust's water leaves the prong tips (the posed socket) and runs on along the blow, three short jets
+      const o = socket ?? point(reach, 0, 1.2), dx = Math.cos(face), dy = Math.sin(face), len = 0.35 + 1.1 * k;
       for (let j = -1; j <= 1; j++)
-        b.patch(p, 20, 8, (u, v) => {
+        b.patch(p, 16, 8, (u, v) => {
           const a = v * tau,
-            radius = (0.17 + 0.07 * Math.sin(u * 14 - t * 18)) * Math.sin(Math.PI * u);
-          return [
-            point(
-              reach * (1 - fade * (1 - u)),
-              j * (0.12 + 0.28 * u) + radius * Math.cos(a),
-              1.2 + radius * Math.sin(a) + 0.2 * Math.sin(u * 4),
-            ),
-            u,
-            fade,
-          ];
+            radius = (0.11 + 0.05 * Math.sin(u * 14 - t * 18)) * Math.sin(Math.PI * u),
+            d = u * len, s = j * (0.04 + 0.22 * u) + radius * Math.cos(a);
+          return [[o[0] + dx * d - dy * s, o[1] + radius * Math.sin(a) - 0.35 * d * d, o[2] + dy * d + dx * s], u, fade];
         });
-      burst(b, p, point(reach, 0, 1.2), k, 0.85, r.tick);
+      burst(b, p, o, k, 0.6, r.tick);
     }
     return;
   }
@@ -789,19 +840,22 @@ function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
   const x = m.x[j] + (m.vx[j] * f.alpha) / 60,
     y = m.y[j] + (m.vy[j] * f.alpha) / 60,
     h = ground(x, y) + 1.25;
+  // the bow's lance (a piercing ice shot): a long, slim, sharp crystal, not the shot's hit radius made solid
   const bolt = el === EL.arcane,
-    len = bolt ? 4 * r : el === EL.cold ? 2.6 : r * 8;
+    slim = el === EL.ice && !!m.pierce[j],
+    thin = slim ? 0.3 : 1,
+    len = bolt ? 4 * r : el === EL.cold ? 2.6 : r * (slim ? 11 : 8);
   const at = (d: number, s: number, z: number): Point => [x - d * dx - s * dy, h + z, y - d * dy + s * dx];
   const tail = len * (bolt ? 2.5 : 1.55);
   for (let i = 0; i < 24; i++) {
     const u = (noise(i) + t * 2) % 1,
       angle = i * 2.4,
-      d = r * u * 1.4;
+      d = r * u * 1.4 * thin;
     gem(
       b,
       bolt ? p : EL.cold,
       at(u * tail, d * Math.cos(angle), d * Math.sin(angle)),
-      r * (0.24 + 0.62 * u),
+      r * (0.24 + 0.62 * u) * thin,
       len * 0.32,
       a,
       (1 - u) * 0.46,
@@ -812,13 +866,13 @@ function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
     for (let i = 0; i < 17; i++) {
       const u = (t * 3 + noise(i)) % 1,
         angle = i * 2.4,
-        spread = r * (0.75 + 1.6 * u);
+        spread = r * (0.75 + 1.6 * u) * 0.45;
       gem(
         b,
         p,
         at(len * 0.23 + tail * u, spread * Math.cos(angle), spread * Math.sin(angle)),
-        r * (1 - u) * 0.28,
-        len * 0.26,
+        r * (1 - u) * 0.12,
+        len * 0.12,
         a + 0.25 * Math.cos(angle),
         1 - u,
       );
@@ -839,7 +893,7 @@ function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
         0.92,
       );
   }
-  gem(b, p, at(0, 0, 0), r * 1.2, len, a, 1);
+  gem(b, p, at(0, 0, 0), r * 1.2 * thin, len, a, 1);
   if (bolt) {
     gem(b, p, at(-r * 0.5, 0, 0.6 * r), r * 0.72, len * 0.55, a, 1);
     light(f, p, at(0, 0, 0), r * 19);

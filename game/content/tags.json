@@ -10,6 +10,11 @@
     "gap": "Where a group of enemies comes out: openAtMarkers('gap') sends one from every gap (encounter.ts).",
     "landmark": "A tall landmark: the prop standing on it is kept whole in frame as you come within about a screen of it (client camera.ts follow, view.ts).",
     "vista": "A moment to see the nearest landmark whole: the first time a wizard comes within 4 u (or starts there), the camera pulls back on it, holds, and returns (client vista.ts).",
-    "lookout": "On trial, off unless ?lookout= asks for it: while the party's middle is within 8 u, the 3D camera eases back (and leads towards the marker <its id>-at, if there is one) (client view3d/lookout.ts)."
+    "lookout": "On trial, off unless ?lookout= asks for it: while the party's middle is within 8 u, the 3D camera eases back (and leads towards the marker <its id>-at, if there is one) (client view3d/lookout.ts).",
+    "tower": "A battery defence's tower, as a marker where a kit scene has no props (the opening's one world): the same role as the prop tag.",
+    "circle": "A battery defence's possession circle, as a marker: the same role as the prop tag, in the towers' order.",
+    "stakes": "A stake out on a battery's killing ground, as a marker: the same role as the prop tag.",
+    "well": "A battery's well, as a marker: the same role as the prop tag.",
+    "gate-fire": "An end of a battery gate's standing fire, on the wall's outer face: the two give the fire's span and the wall's line (battery.ts siteOf). A room without them uses BATTERY's own."
   }
 }

@@ -396,8 +396,14 @@ describe('tags', () => {
       for (const m of text.matchAll(/propsTagged\(w\.def, '([a-z-]+)'\)|const TOWER = '([a-z-]+)', PEDESTAL = '([a-z-]+)'|^const TOWER = '([a-z-]+)'/gm)) {
         for (const t of m.slice(1)) if (t) { asked.push(t); if (!(t in tags.props)) missing.push(`${f}: prop tag ${t}`); }
       }
-      for (const m of text.matchAll(/openAtMarkers\('([a-z-]+)'\)|markersTagged\(w\.def, '([a-z-]+)'\)/g)) {
+      for (const m of text.matchAll(/openAtMarkers\('([a-z-]+)'\)|markersTagged\((?:w\.)?def, '([a-z-]+)'\)/g)) {
         for (const t of m.slice(1)) if (t) { asked.push(t); if (!(t in tags.markers)) missing.push(`${f}: marker tag ${t}`); }
+      }
+      // a battery's parts: a prop in its own room, a marker in a kit scene (battery.ts siteOf), so listed as both
+      for (const m of text.matchAll(/\bparts\('([a-z-]+)'\)/g)) {
+        asked.push(m[1]);
+        if (!(m[1] in tags.props)) missing.push(`${f}: prop tag ${m[1]}`);
+        if (!(m[1] in tags.markers)) missing.push(`${f}: marker tag ${m[1]}`);
       }
     }
     expect(asked).toEqual(expect.arrayContaining(['tower', 'circle', 'stakes', 'well']));

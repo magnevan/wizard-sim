@@ -28,15 +28,20 @@ scene = args[0] if args and not args[0].startswith('--') else 'court'
 sys.argv = [sys.argv[0], os.devnull]              # (tess_proof reads its options from the command line at import)
 import tess_proof as T                             # noqa: E402
 import model_base                                  # noqa: E402
+import stone_styles                                # noqa: E402
 
 ROOT = os.path.join(HERE, '..', '..')
 OUT_DIR = os.path.join(ROOT, 'game', 'content', 'generated', 'layouts')
-LAID = ('road', 'cobble', 'weathered')
+# the styles of old paving (stone_styles.py), laid as weathered is
+for _m, _s in stone_styles.STYLES.items(): T.LAY.setdefault(_m, _s['lay'])
+LAID = ('road', 'cobble', 'weathered', *stone_styles.STYLES)
 # Weathered materials (old paving going back to the garden; the shader's half is kit-stones.ts WEATHERED): each stone
 # gets a wear w (0 to 1) from how near it lies to where the paving meets lawn (within `edge` u) and soft noise, and is
 # left out with a chance growing with w, so the paving breaks up into the lawn; in patches of trodden earth (noise at
 # `patch` u over `dirt`), and a few (`loose`) anywhere.
-WEAR = {'weathered': dict(edge=1.5, patch=3.5, dirt=0.76, loose=0.03)}
+WEAR = {'weathered': dict(edge=1.5, patch=3.5, dirt=0.76, loose=0.03), **{m: s['wear'] for m, s in stone_styles.STYLES.items()}}
+# how the shader paints each weathered material (stone_styles.py's `look`; weathered's own is all ones)
+LOOK = {'weathered': [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], **{m: s['look'] for m, s in stone_styles.STYLES.items()}}
 LAWNS = ('lawn', 'meadow')   # the floors weathered paving frays into (the meadow: the infirmary's, 2026-11-27)
 NEAR_LAWN = 0.35   # u: an edge of the paving within this of a lawn floor (at about its height) is where it meets the lawn
 
@@ -51,9 +56,9 @@ def vnoise(x, y, scale, seed):
     return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
 
 
-def lawn_edge(scene_data, h, poly):
+def lawn_edge(scene_data, h, poly, lawns=LAWNS):
     """Where a piece of paving meets lawn at about its height: its outline's stretches beside a lawn floor (or None)."""
-    lawn = [Polygon(p[0], p[1:]).buffer(0) for f in scene_data['floors'] if f['mat'] in LAWNS and abs(f['h'] - h) <= ON for p in f['polys']]
+    lawn = [Polygon(p[0], p[1:]).buffer(0) for f in scene_data['floors'] if f['mat'] in lawns and abs(f['h'] - h) <= ON for p in f['polys']]
     if not lawn: return None
     e = poly.boundary.intersection(unary_union(lawn).buffer(NEAR_LAWN))
     return None if e.is_empty else e
@@ -128,7 +133,7 @@ def stones(m, h, poly, seed):
     rr = np.random.default_rng(seed)
     out = []
     for i, q in enumerate(S['quads']):
-        r = T.ROUND * rr.uniform(0.5, 1.3) * min(S['a'][i], S['b'][i])
+        r = L.get('round', T.ROUND) * rr.uniform(0.5, 1.3) * min(S['a'][i], S['b'][i])
         g = Polygon(q).buffer(0)
         core = g.buffer(-(L['joint'] / 2 + r), join_style=2)
         if core.is_empty or core.geom_type != 'Polygon': core, r = g.buffer(-L['joint'] / 2, join_style=2), 0.0
@@ -141,7 +146,7 @@ def stones(m, h, poly, seed):
 
 
 CODE = hashlib.md5(b''.join(open(os.path.join(HERE, f), 'rb').read().replace(b'\r\n', b'\n')   # (line endings differ between checkouts)
-                            for f in ('tess_proof.py', 'tess_layout.py', 'model_base.py'))).hexdigest()
+                            for f in ('tess_proof.py', 'tess_layout.py', 'model_base.py', 'stone_styles.py'))).hexdigest()
 
 
 def lay_scene(name, data, force=False, log=print):
@@ -153,7 +158,7 @@ def lay_scene(name, data, force=False, log=print):
     if not ps:
         if os.path.exists(out): os.remove(out)
         return dict(path=None, laid=0, kept=0)
-    edges = [lawn_edge(data, h, poly) if m in WEAR else None for m, h, poly in ps]
+    edges = [lawn_edge(data, h, poly, stone_styles.STYLES.get(m, {}).get('fray', LAWNS)) if m in WEAR else None for m, h, poly in ps]
     keys = [hashlib.md5(f'{CODE}|{m}|{h}|{poly.wkt}|{e.wkt if e is not None else ""}'.encode()).hexdigest()[:16] for (m, h, poly), e in zip(ps, edges)]
     fp = hashlib.md5(''.join(keys).encode()).hexdigest()
     old = {}
@@ -175,7 +180,7 @@ def lay_scene(name, data, force=False, log=print):
             laid += 1
         allst += st; parts.append([key, len(st)])
     os.makedirs(OUT_DIR, exist_ok=True)
-    mats = {m: {k: T.LAY[m][k] for k in ('pal', 'jointc', 'tone', 'bevel', 'joint', 'sheet')} | {'grain': T.LAY[m].get('grain', 0.7)} for m in LAID}
+    mats = {m: {k: T.LAY[m][k] for k in ('pal', 'jointc', 'tone', 'bevel', 'joint', 'sheet')} | {'grain': T.LAY[m].get('grain', 0.7)} | ({'look': LOOK[m]} if m in LOOK else {}) for m in LAID if m in ('road', 'cobble', 'weathered') or any(pm == m for pm, _, _ in ps)}   # (a style only where it's laid)
     tmp = out + '.tmp'   # (written whole, then swapped in: the editor's server may be reading it)
     json.dump(dict(fp=fp, v=1, mats=mats, parts=parts, stones=allst), open(tmp, 'w', encoding='utf-8'), separators=(',', ':'))
     os.replace(tmp, out)

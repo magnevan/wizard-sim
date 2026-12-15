@@ -228,6 +228,11 @@ objects = [
     {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.road-beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},
     # walk A's cue at the gorge bridge, seen from the main gate (pin p4): a bell tower at the bridge's east head
     {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bridge-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the tower at the gorge bridge'},
+    # dressing in the meadows the walks cross (2026-12-15 Meshy batch): something to look at in the long open runs
+    {'kind': 'setpiece', 'id': 'meadow-ruin', 'piece': 'setpiece.meadow-ruin', 'at': [cx(345), cy(-160)], 'front': 'S', 'name': "a ruined tower in the meadow under the battery's wall"},
+    {'kind': 'vignette', 'id': 'wayside-shrine', 'piece': 'dress.wayside-shrine', 'at': [cx(308), cy(-66)], 'front': 'N', 'name': 'a wayside shrine above the road down to the infirmary'},
+    {'kind': 'vignette', 'id': 'standing-stone', 'piece': 'dress.standing-stone', 'at': [cx(374), cy(-6)], 'front': 'W', 'name': 'a standing stone on the shore'},
+    {'kind': 'vignette', 'id': 'mossy-log', 'piece': 'dress.mossy-log', 'at': [cx(368), cy(-78)], 'front': 'S', 'name': "a fallen log beside walk B's lawn run"},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):

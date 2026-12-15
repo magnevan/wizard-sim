@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "name": "patch-fences",
+  "G": 2,
+  "notes": "A test patch for walls and fences drawn as runs (fence.run: tools/kit/fences.py, kit-fence.ts): the four styles, each run across two drops of 0.5 m so it steps down, with a corner, a gate, a free end and, for the garden wall, an end butting into a gate pier; a field wall teeing into another.",
+  "terraces": [
+    {"id": "t-high", "glyph": "H", "name": "the high meadow", "h": 1, "mat": "meadow", "edge": "steps"},
+    {"id": "t-mid", "glyph": "M", "name": "the middle meadow", "h": 0.5, "mat": "meadow", "edge": "steps"},
+    {"id": "t-low", "glyph": "L", "name": "the low meadow", "h": 0, "mat": "meadow", "edge": "steps"}
+  ],
+  "corners": [
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+  ],
+  "objects": [
+    {"id": "fence-1", "kind": "fence", "name": "the field wall", "style": "field", "pts": [[3, 2], [3, 20], [9, 21]], "gates": [{"at": [3, 11]}]},
+    {"id": "fence-2", "kind": "fence", "name": "a field wall teeing in", "style": "field", "pts": [[8, 17], [3, 17]]},
+    {"id": "s1", "kind": "setpiece", "piece": "setpiece.gate-pier", "at": [12, 1.5], "front": "S"},
+    {"id": "fence-3", "kind": "fence", "name": "the garden wall", "style": "garden", "pts": [[12, 2], [12, 20], [15, 20]], "gates": [{"at": [12, 17]}]},
+    {"id": "fence-4", "kind": "fence", "name": "the paling", "style": "paling", "pts": [[18, 3], [18, 18], [22, 21]], "gates": [{"at": [18, 5.5]}]},
+    {"id": "fence-5", "kind": "fence", "name": "the railing", "style": "railing", "pts": [[26, 2], [26, 20], [29, 20]], "gates": [{"at": [26, 17]}]},
+    {"kind": "marker", "id": "start-0", "at": [6, 12]},
+    {"kind": "marker", "id": "start-1", "at": [6.5, 12]},
+    {"kind": "marker", "id": "start-2", "at": [7, 12]},
+    {"kind": "marker", "id": "start-3", "at": [7.5, 12]}
+  ]
+}

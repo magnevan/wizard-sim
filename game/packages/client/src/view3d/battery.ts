@@ -1,17 +1,18 @@
 /**
- * A battery set into a kit scene, drawn (sim battery.ts, battery-waves.ts): what the kit scene can't say yet, as grey
- * stand-ins. Each defence's head on its tower turns to where its driver aims; a wizard driving one is drawn at the
+ * A battery set into a kit scene, drawn (sim battery.ts, battery-waves.ts): what the kit scene can't say. Each
+ * defence's flame head (the kit's battery-flame-head model, a grey stand-in without it) on its tower turns to where its driver aims; a wizard driving one is drawn at the
  * circle they stepped up from, and its fire leaves the head's muzzle (the sim keeps their body there, past the wall); the
- * possession circles glow while a defence can be taken; the stakes stand on the killing ground until the lesson moves
+ * possession circles glow while a defence can be taken; spiked barricades stand at the stakes on the killing ground until the lesson moves
  * on; and the feed lines (the scene's `feed-*` glyph paths) follow the well's flow, out when it runs dry, lit again by
  * the repair. The battery room has no kit scene, so this draws only a battery in one (the opening's one world).
  */
 import * as THREE from 'three';
 import { BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../lab/kit-glyph';
+import { hasKitModel, kitModel, M } from '../lab/kit-render';
 
-/** m: the stand-in towers' height (kit.json setpiece.gate-tower), where a head sits. */
-const TOWER_H = 8;
+/** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
+const TOWER_H = 8 * M;
 /** m: how high over the muzzle's ground a defence's fire leaves (about the head's barrel, seen from the field). */
 const MUZZLE_H = 2.4;
 /** Straight out from the wall, north, in turns (battery.ts STRAIGHT_OUT). */
@@ -22,6 +23,10 @@ const WOOD = new THREE.MeshStandardMaterial({ color: 0x6b4f33, roughness: 0.9 })
 
 type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
 
+/** The battery's made models that have loaded, as bits: the tower, the flame head, the barricade. */
+const madeModels = (): number =>
+  (hasKitModel('defence-tower') ? 1 : 0) | (hasKitModel('battery-flame-head') ? 2 : 0) | (hasKitModel('spiked-barricade') ? 4 : 0);
+
 export class BatteryView {
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
@@ -31,6 +36,8 @@ export class BatteryView {
   private feeds: string[] = [];
   private feedLevel = -1;
   private world: World | null = null;
+  /** Which of the battery's made models were loaded when it was built (madeModels()): built again once more load. */
+  private made = -1;
 
   constructor(parent: THREE.Object3D) {
     this.group.name = 'battery';
@@ -52,7 +59,8 @@ export class BatteryView {
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
   sync(w: World, ground: Ground): void {
     if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) { this.group.visible = false; this.world = null; return; }
-    if (siteOf(w.def) !== this.site) this.build(w, ground);
+    // a room entered before its art loaded is built with stand-ins, and again once the models arrive
+    if (siteOf(w.def) !== this.site || madeModels() !== this.made) this.build(w, ground);
     if (this.world !== w) { this.world = w; this.feedLevel = -1; }
     this.group.visible = true;
     const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
@@ -85,12 +93,16 @@ export class BatteryView {
     this.group.clear();
     this.heads = []; this.circles = []; this.stakes = new THREE.Group();
     const site = siteOf(w.def);
-    this.site = site;
+    this.site = site; this.made = madeModels(); this.feedLevel = -1;
     const p = new THREE.Vector3();
+    const tower = kitModel('defence-tower'), towerH = tower ? new THREE.Box3().setFromObject(tower).max.y : TOWER_H;
     for (const [x, y] of site.towers) {
       const head = new THREE.Group();
       ground(x, y, p);
-      head.position.set(p.x, p.y + TOWER_H, p.z);
+      head.position.set(p.x, p.y + towerH, p.z);
+      // the made head's muzzle already points along +x, as the stand-in's barrel does
+      const made = kitModel('battery-flame-head');
+      if (made) { head.add(made); this.heads.push(head); this.group.add(head); continue; }
       const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.6, 16), IRON);
       collar.position.y = 0.3;
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.3), BRASS);
@@ -109,6 +121,9 @@ export class BatteryView {
     const stake = new THREE.CylinderGeometry(0.09, 0.12, 1.3, 6);
     for (const [x, y] of site.stakes) {
       ground(x, y, p);
+      // a spiked barricade per stake (kit.json dress.spiked-barricade), its line along the wall, its spikes toward the field
+      const made = kitModel('spiked-barricade');
+      if (made) { made.position.copy(p); made.rotation.y = Math.PI; this.stakes.add(made); continue; }
       for (const dx of [-0.45, 0, 0.45]) {
         const m = new THREE.Mesh(stake, WOOD);
         m.position.set(p.x + dx, p.y + 0.6, p.z + (dx ? 0.1 : -0.1));

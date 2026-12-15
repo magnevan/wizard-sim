@@ -225,9 +225,9 @@ objects = [
      'area': [cx(120), cy(-140), cx(400), cy(-10)]},
     # walk B's cue on the lawn run (pin p7: the battery's stack is out of view until about 35 u off): a beacon at the
     # road's bend, and lantern posts along it, each in view of the next
-    {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},
+    {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.road-beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},
     # walk A's cue at the gorge bridge, seen from the main gate (pin p4): a bell tower at the bridge's east head
-    {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bell-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the bell tower at the gorge bridge'},
+    {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bridge-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the tower at the gorge bridge'},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):

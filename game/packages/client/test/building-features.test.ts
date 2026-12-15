@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { expand, newFeature, newTurret, type Feature } from '../src/lab/building/features';
+import { expand, footings, newFeature, newTurret, type Feature } from '../src/lab/building/features';
 import { volumeGroup } from '../src/lab/building/mesh';
 import { blank, defaultRoof, pushEdge, ridge, type Building, type Pt, type Volume } from '../src/lab/building/model';
 import { roofLift, setLibrary } from '../src/lab/building/trim';
@@ -110,5 +110,12 @@ describe('silhouette features', () => {
     }
     bad.push(...[...want.keys()].map((k) => `${k}: only in features.ts`));
     expect(bad).toEqual([]);
+  });
+  it('a volume over lower ground stands on a footing down to it, wearing its plinth at the foot', () => {
+    const f = newFeature(v0, 'porch', 1), full = expand(doc(hall(f))), feet = footings(full, { h: 1.2, [`h~${f.id}~0`]: 0.6, nothing: 2 });
+    expect(feet.map((v) => [v.id, v.base, v.top])).toEqual([['h~footing', -1.2, 0], [`h~${f.id}~0~footing`, -0.6, 0]]);
+    expect(feet[0].courses?.map((c) => c.name)).toEqual(['plinth']);
+    expect(feet[1].of).toBe('h');
+    expect(footings(full, undefined)).toEqual([]);
   });
 });

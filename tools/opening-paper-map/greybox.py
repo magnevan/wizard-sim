@@ -203,8 +203,8 @@ def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
 objects = [
-    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E',
-       'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the road"}
+    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
+       'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],
     flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
     flight_w('f-battery-bridge', 'the gorge bridge up into the battery', 256, -196, -188),

@@ -12,8 +12,8 @@ You start in a teaching court on the north road, on the morning your postings ar
 
 | Stop | Place | Centre (u) | Size (u) | Height | State |
 |---|---|---|---|---|---|
-| S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Not built. An open court for now |
-| 0 | The drill yard | (−96, −112) | about 75 across | 0 m | A practice build; shape and place free |
+| S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Grey kit scene (`tools/kit/scenes/start.scene.json`), the cloister ranges round it and its garth's gate on seam 1; the bench machine and postings board are stand-ins |
+| 0 | The drill yard | (−120, −136) (the pit's centre) | about 75 across | 0 m (the pit −3 m) | Kit scene traced from plan D (`tools/kit/scenes/yard.scene.json`), set in woods; placed so its gate lands on seam 2 |
 | 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |
 | 1 | The infirmary | (278, 31) | 176 × 102 | −8.5 m | Built |
 | 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey-box |

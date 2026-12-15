@@ -8,8 +8,8 @@
     {"id": "t-woods", "glyph": "W", "name": "the treeline", "h": 0, "mat": "woods", "edge": "open", "walk": false},
     {"id": "t-field", "glyph": "g", "name": "the killing ground, north of the wall", "h": 0, "mat": "sand", "edge": "parapet"},
     {"id": "t-gaps", "glyph": "d", "name": "the gaps in the treeline, where the enemies come out", "h": 0, "mat": "dirt", "edge": "parapet"},
-    {"id": "t-wall", "glyph": "K", "name": "the battery's wall", "h": 3, "mat": "paving", "edge": "parapet", "walk": false},
-    {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "paving", "edge": "parapet"},
+    {"id": "t-wall", "glyph": "K", "name": "the battery's wall", "h": 3, "mat": "weathered", "edge": "parapet", "walk": false},
+    {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "weathered", "edge": "parapet"},
     {"id": "t-well", "glyph": "M", "name": "the battery's well (a stand-in)", "h": 1.5, "mat": "brass", "edge": "parapet", "walk": false},
     {"id": "t-store", "glyph": "S", "name": "the storehouse", "h": 4, "mat": "roof", "edge": "wall", "walk": false}
   ],

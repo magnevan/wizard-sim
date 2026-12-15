@@ -5,8 +5,8 @@
   "notes": "The start: the teaching court where the opening begins, with its cloister (docs/campaign/01-opening/district.md, stop S). A grey stand-in from the grey walk's footprint (scene corner (0, 0) is district corner (159, 75)): the court ringed by the cloister ranges, a passage south to the garth, the garth's gate west onto the north road. The bench machine and the postings board are stand-ins; the beat itself isn't in the sim yet.",
   "terraces": [
     {"id": "t-around", "glyph": "O", "name": "round the court (the grey walk shows here)", "h": 0, "mat": "meadow", "edge": "open"},
-    {"id": "t-court", "glyph": "C", "name": "the teaching court", "h": 0, "mat": "paving", "edge": "parapet"},
-    {"id": "t-garth", "glyph": "Y", "name": "the cloister garth", "h": 0, "mat": "paving", "edge": "parapet"},
+    {"id": "t-court", "glyph": "C", "name": "the teaching court", "h": 0, "mat": "weathered", "edge": "parapet"},
+    {"id": "t-garth", "glyph": "Y", "name": "the cloister garth", "h": 0, "mat": "weathered", "edge": "parapet"},
     {"id": "t-bench", "glyph": "M", "name": "the bench machine (a stand-in)", "h": 1.5, "mat": "brass", "edge": "parapet", "walk": false},
     {"id": "t-cloister", "glyph": "K", "name": "the cloister ranges", "h": 5, "mat": "roof", "edge": "wall", "walk": false}
   ],

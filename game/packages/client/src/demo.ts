@@ -16,7 +16,7 @@
  * Pure integer maths on the tick, so a given --ms shows the same moment.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { AI, AIM_UNIT, ARCH, ARCHETYPES, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, grant, quantize, raiseAltars, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AI, AIM_UNIT, ARCH, ARCHETYPES, ARMS, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, elementName, grant, quantize, raiseAltars, type PlayerInput, type World } from '@wizard-sim/sim';
 
 /**
  * ?room=survive&scene=rally (with the headless loop, e.g. the screenshot script): mid-wave, P2 is
@@ -123,7 +123,7 @@ function parseOne(s: string): Demo | null {
 }
 
 /** Casts that work with nothing queued: your hands (weapon moves and the guard's gestures). */
-const HANDS = ['weapon', 'wait', 'strike', 'heavy', 'pilot', 'special', 'channel', 'block', 'retreat'];
+const HANDS = ['weapon', 'wait', 'strike', 'heavy', 'pilot', 'arms', 'special', 'channel', 'block', 'retreat'];
 /** Ticks per demo cycle (the help panel's previews loop on it too). */
 export const PERIOD = 170;
 /** Where seat i aims: the middle dummy for seat 0, the left one for seat 1. */
@@ -135,9 +135,9 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   if (lag < 0) return quantize({ buttons: 0, press0: 0, press1: 0, moveX: 0, moveY: 0, aimX: 0, aimY: 0 });
   let ph = lag % PERIOD;
   if (d.seq) {
-    // a sequence ending in `pilot` plays it once, as long as it takes, after the others
+    // a sequence ending in `pilot` or `arms` plays it once, as long as it takes, after the others
     const n = d.seq.length, k = Math.floor(lag / PERIOD), last = d.seq[n - 1];
-    if (last.cast === 'pilot' && k >= n - 1) { d = last; ph = lag - (n - 1) * PERIOD; }
+    if ((last.cast === 'pilot' || last.cast === 'arms') && k >= n - 1) { d = last; ph = lag - (n - 1) * PERIOD; }
     else d = d.seq[k % n];
   }
   const press0 = d.cast !== 'wait' && ph >= 6 && ph < 6 + d.els.length * 6 && (ph - 6) % 6 === 0 ? d.els[(ph - 6) / 6] : 0;
@@ -161,6 +161,12 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   else if (d.cast === 'pilot') {
     const gap = w.seats.weapon[seat] === EL.earth ? 88 : 50, hold = go + 3 * gap + 30;
     buttons = ([0, gap, 2 * gap].some((k) => ph >= go + k && ph < go + k + 2) || (ph >= hold && ph < hold + 90)) ? BTN.force : 0;
+  }
+  // every weapon's review inputs: three taps its Strike's rhythm apart, RMB held past a full charge, then the Special
+  else if (d.cast === 'arms') {
+    const el = w.seats.weapon[seat], rec = Math.round(((ARMS.strikeRecovery as Record<string, number>)[el ? elementName(el) : 'staff'] ?? 0.6) * 60);
+    const gap = rec + 4, hold = go + 3 * gap + 30, spec = hold + 90 + rec + 40;
+    buttons = ([0, gap, 2 * gap].some((k) => ph >= go + k && ph < go + k + 2) || (ph >= hold && ph < hold + 90)) ? BTN.force : ph >= spec && ph < spec + 2 ? BTN.area : 0;
   }
   else if (d.cast === 'special') buttons = ph >= go && ph < go + 2 ? BTN.area : 0;
   else if (d.cast === 'channel') buttons = ph >= go && ph < go + 140 ? BTN.area : 0; // a held Special (Siphon, Mend)

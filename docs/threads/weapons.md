@@ -9,7 +9,7 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 
 ## Next
 
-- [ ] The user's verdict on the sword and maul pilot (round `arms-2`: timed blows, hit-stop, charge looks, and the timed Sweep added after their first look; [design](../decisions/design/2026-12-15-weapon-blow-timeline.md)). If it holds, the other weapons follow (their clip times into `TIMED`, their startups into `ARMS.strikeStartup`).
+- [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
 - [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).
 - [ ] The user's verdict on the maul's swing. Still open: between quick Strikes the recovery leaves the maul head low by the feet.
 - [ ] Movesets for the sword, the whip and the focus.

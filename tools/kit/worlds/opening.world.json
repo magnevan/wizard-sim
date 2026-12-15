@@ -43,6 +43,33 @@
       "keep": [
         "t-shore-road"
       ]
+    },
+    {
+      "id": "yard",
+      "scene": "yard",
+      "centre": [
+        -114,
+        -134
+      ],
+      "dz": -6
+    },
+    {
+      "id": "start",
+      "scene": "start",
+      "centre": [
+        34,
+        -117
+      ],
+      "dz": 0,
+      "outside": [
+        "t-around"
+      ],
+      "bare": [
+        "start-0",
+        "start-1",
+        "start-2",
+        "start-3"
+      ]
     }
   ]
 }

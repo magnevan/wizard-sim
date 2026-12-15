@@ -52,6 +52,21 @@ describe('the opening, one world of places (tools/kit/compose.py)', () => {
     expect(d!).toBeLessThan(520);
   });
 
+  it('starts in the start court and walks to the yard, round its stations and on to the courtyard', () => {
+    // every spot the yard's lesson looks up (yard.ts) is here, under the yard's name
+    const spots = ['strike', 'heavy', 'heavy-ring', 'retreat', 'parry', 'parry-home', 'hands', 'focus', 'gate',
+      ...[0, 1, 2, 3].map((k) => `straw-${k}`), ...[0, 1, 2, 3].map((k) => `hands-in-${k}`)];
+    for (const id of spots) expect(markerOf(def, `yard--${id}`), id).toBeDefined();
+    expect(markerOf(def, 'start--bench')).toBeDefined();
+    const start: [number, number] = [def.starts[0][0], def.starts[0][1]];
+    expect(walk(def, start, at('yard--gate')), 'start court to the yard').not.toBeNull();
+    // down the parry lane into the pit, to the hands ring and the rack, and back up past the bays
+    for (const id of ['yard--strike', 'yard--heavy', 'yard--retreat', 'yard--parry', 'yard--hands', 'yard--parry-home']) {
+      expect(walk(def, at('yard--gate'), at(id)), id).not.toBeNull();
+    }
+    expect(walk(def, at('yard--gate'), at('court--start-0')), 'the yard to the courtyard').not.toBeNull();
+  });
+
   it('is a world like any other', () => {
     const w = createWorld(1, 1, { room: 'opening' });
     expect(w.def).toBe(def);

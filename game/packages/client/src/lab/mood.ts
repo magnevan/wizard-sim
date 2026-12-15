@@ -25,6 +25,13 @@ export interface Mood {
   lamps: number;
   /** The light each wizard carries: candela and reach (u); 0 for none. */
   carry: number; carryRange: number;
+  /**
+   * Haze below the view: from `top` m under the ground the view is on, thickening to `max` of its colour by `depth` m
+   * under it, so a gorge's floor, a cliff's foot and the sea below fade (installHaze). None without it.
+   */
+  haze?: { col: number; top: number; depth: number; max: number };
+  /** A glitter of sun on the water toward the sun (kit-water.ts), its strength; none without it. */
+  glitter?: number;
 }
 
 /** Day is the kit's light as tuned (kit-render.ts setupStage). */
@@ -33,6 +40,11 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0 },
   dusk: { sun: 1.9, sunCol: 0xffa872, sunAt: [-44, 24, 26], sky: 0x7f86c0, ground: 0x4a3a40, hemi: 0.6, env: 0.15, bg: 0x2a2230, exposure: 1,
     clouds: 0.6, sheen: 0.5, shadow: 4096, lamps: 0.45, carry: 0, carryRange: 0 },
+  // the morning the postings are read: a low warm sun from the east and long soft shadows, a cool sky fill so the
+  // shadows read blue-violet, haze in the depths below, the sun glittering on the water
+  morning: { sun: 3.5, sunCol: 0xffcf9c, sunAt: [44, 24, -10], sky: 0xa8b2f4, ground: 0x4e4458, hemi: 0.75, env: 0.3, bg: 0x2a2d3c, exposure: 1.1,
+    clouds: 1.25, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
+    haze: { col: 0xbccbe2, top: 2, depth: 22, max: 0.45 }, glitter: 1 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
@@ -56,7 +68,64 @@ export const MOOD_U = {
   mdLampBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   mdLampOn: { value: 0 },
   mdPlant: { value: new THREE.Color(1, 1, 1) },
+  /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
+  mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
 };
+
+/**
+ * Three's fog turned into haze by height: a fragment fades by how far below the view's ground it lies (the fog's near
+ * and far are those heights, set each frame by hazeAt), not by its distance from the camera, which at this steep camera
+ * is about the same everywhere. Only drawn while a mood with haze puts a fog on the scene. The bodies and the effects
+ * stand on the view's ground, so they keep their contrast.
+ */
+let hazeChunks = false;
+function installHaze(max: number): void {
+  const C = THREE.ShaderChunk as unknown as Record<string, string>;
+  C.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vHzW;\n#endif';
+  C.fog_vertex = '#ifdef USE_FOG\n vHzW = (inverse(viewMatrix) * mvPosition).xyz;\n#endif';
+  C.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying vec3 vHzW;\n#endif';
+  C.fog_fragment = `#ifdef USE_FOG
+ float hzF = clamp((fogNear - vHzW.y) / max(fogNear - fogFar, 1e-3), 0.0, 1.0);
+ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, hzF * hzF * (3.0 - 2.0 * hzF) * ${max.toFixed(3)});
+#endif`;
+  hazeChunks = true;
+}
+
+/** Materials already kept out of the haze, so the sweep only touches new ones. */
+const unhazed = new WeakSet<THREE.Material>();
+const unhaze = (x: THREE.Material) => {
+  if (unhazed.has(x)) return;
+  unhazed.add(x);
+  const f = x as THREE.Material & { fog?: boolean };
+  if (f.fog) { f.fog = false; x.needsUpdate = true; }
+};
+const clearFog = (o: THREE.Object3D) => {
+  const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+  if (!mat) return;
+  if (Array.isArray(mat)) for (let i = 0; i < mat.length; i++) unhaze(mat[i]); else unhaze(mat);
+};
+/** Frames between sweeps for new things outside the world (a spell or body that appears; it may show a little haze until then). */
+const SWEEP_EVERY = 15;
+let sweepIn = 0;
+
+/**
+ * Each frame: the haze's heights from the ground the view is on (u), and the sun's way for the water's glitter. Only
+ * the world (`world`, the kit's root) takes the haze: everything else in the scene (wizards, enemies, spells, ground
+ * warnings) is kept out of it, so what the fight needs keeps its full contrast however far below it stands.
+ */
+export function hazeAt(scene: THREE.Scene, world: THREE.Object3D, groundY: number, sun: THREE.Vector3, target: THREE.Vector3, upm: number): void {
+  const f = scene.fog as THREE.Fog | null, m = MOODS[MOOD.name];
+  if (f && m.haze) {
+    f.near = groundY - m.haze.top * upm; f.far = groundY - m.haze.depth * upm;
+    if (--sweepIn <= 0) {
+      sweepIn = SWEEP_EVERY;
+      for (let i = 0; i < scene.children.length; i++) if (scene.children[i] !== world) scene.children[i].traverse(clearFog);
+    }
+  }
+  const d = MOOD_U.mdSun.value;
+  d.set(sun.x - target.x, sun.y - target.y, sun.z - target.z, d.w);
+  const l = Math.hypot(d.x, d.y, d.z) || 1; d.x /= l; d.y /= l; d.z /= l;
+}
 
 /** The lamp map and its lookup, for a lit material's fragment shader (declared only while MOOD.local). */
 const LOCAL_PARS = `
@@ -126,6 +195,10 @@ export function applyMood(name: string, st: MoodStage): Mood {
   st.scene.environmentIntensity = m.env;
   (st.scene.background as THREE.Color | null)?.setHex?.(m.bg);
   st.renderer.toneMappingExposure = m.exposure;
+  // haze (installHaze): a fog on the scene only while the mood has one; the chunks are swapped once, at the first
+  if (m.haze) { if (!hazeChunks) installHaze(m.haze.max); st.scene.fog = new THREE.Fog(m.haze.col, 0, -1); }
+  else st.scene.fog = null;
+  MOOD_U.mdSun.value.w = m.glitter ?? 0;
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds;
   WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;

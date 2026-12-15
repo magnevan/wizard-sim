@@ -87,6 +87,7 @@ Nothing proposed.
 
 ### Sim and determinism
 
+- 2026-12-15 · [The battery's fight runs in the one world, its parts read from markers, under an `opening` mode](code/2026-12-15-battery-in-the-one-world.md)
 - 2026-12-14 · [A party walking through a gate comes in by the next room's matching gate, carried as the checkpoint `arrive:<marker>`](code/2026-12-14-arrive-by-gate.md)
 - 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
 - 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
@@ -96,6 +97,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-15 · [Styles of old paving are floor materials of their own, laid and painted as weathered is](code/2026-12-15-stone-styles.md)
 - 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)

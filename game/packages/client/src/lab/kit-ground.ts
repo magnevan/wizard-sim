@@ -26,7 +26,7 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
 let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[];
-  soil: Float32Array; dSoil: Float32Array; patch: Float32Array } | null = null;
+  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; walled: Uint8Array } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
 /** The ground map's cell (u). */
@@ -372,7 +372,18 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   GROUND_U.grMap.value?.dispose();
   GROUND_U.grMap.value = t; GROUND_U.grO.value.set(x0, y0); GROUND_U.grS.value.set(nx * CELL, ny * CELL); GROUND_U.grOn.value = 1;
-  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch };
+  // cells along a wall or parapet (a building's, a retaining wall, a guarded edge): no lip grass leans over those
+  const walled = new Uint8Array(N);
+  for (const it of instances) {
+    const e = it as GInst & { x2?: number; y2?: number };
+    if (e.x2 === undefined || e.y2 === undefined || !/^(edge|sweep)\.(wall|parapet)/.test(it.p)) continue;
+    const a = [it.x, it.y], b = [e.x2, e.y2], r = 0.75;
+    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + r - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + r - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++)
+      if (segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < r) walled[j * nx + i] = 1;
+  }
+  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled };
 }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {
@@ -933,12 +944,13 @@ export function marginGrass(): THREE.Mesh | null {
     }
     return false;
   };
-  // a lawn cell at a drop's lip (a neighbour LIP_DROP m or more below): the way down, or null
+  // a lawn cell at an open drop's lip (a floored neighbour LIP_DROP m or more below, no wall or parapet between): the way down, or null
   const lipOut = (i: number, j: number, q: number): [number, number] | null => {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const a = i + di, b = j + dj;
       if (a < 0 || b < 0 || a >= F.nx || b >= F.ny) continue;
-      if (F.top[q] - F.top[b * F.nx + a] >= LIP_DROP) return [di, dj];
+      const k = b * F.nx + a;
+      if (Number.isFinite(F.top[k]) && !F.walled[k] && !F.walled[q] && F.top[q] - F.top[k] >= LIP_DROP) return [di, dj];
     }
     return null;
   };

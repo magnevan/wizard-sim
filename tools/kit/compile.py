@@ -30,6 +30,7 @@ RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.f
 RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
 CLIFF_MIN = 2.0                  # m: an open edge dropping this far is a cliff (cliff.face): out over the sea (water, or the rock and sand at its edge), set back over other ground
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
+RAMP_PAVED = ('road', 'paving', 'plaza', 'cobble', 'cobbles', 'setts', 'flags', 'coast', 'weathered', 'dirt')   # a ramp takes its foot's paving if it is one of these, else it is a road
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
 VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
@@ -993,8 +994,8 @@ def compile_scene(sc):
                     used.add(id(s)); chain.append(s); s = start.get(k4(s[1]))
                 pts = [chain[0][0]] + [c[1] for c in chain]
                 closed = k4(pts[0]) == k4(pts[-1])
-                # over ground people walk on (a meadow, a road at the cliff's foot), the face stands behind the edge, under
-                # the upper floor, so its rock never covers walkable ground; over the sea and its rocks it stands out in front
+                # over ground people walk on (a meadow, a road at the cliff's foot), the face stands mostly behind the edge,
+                # under the upper floor, overlapping the walkable foot by about a u (CLIFF.inset); over the sea and its rocks it stands out in front
                 inset = T[lg].get('mat') not in CLIFF_FOOT
                 out.append(dict(p='cliff.face', x=pts[0][0] * G, y=pts[0][1] * G, pts=[[round(x * G, 4), round(y * G, 4)] for x, y in pts],
                                 closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {})))
@@ -1004,7 +1005,7 @@ def compile_scene(sc):
     for f in flights:
         inst.append(dict(p='connector.flight', x=f['a'][0] * G, y=f['a'][1] * G, x2=f['b'][0] * G, y2=f['b'][1] * G,
                          dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id'],
-                         **({'style': 'ramp', 'mat': T[f['bottom']]['mat']} if f.get('style') == 'ramp' else {})))   # a ramp is paved as the ground at its foot
+                         **({'style': 'ramp', 'mat': T[f['bottom']]['mat'] if T[f['bottom']]['mat'] in RAMP_PAVED else 'road'} if f.get('style') == 'ramp' else {})))   # a ramp is paved as the ground at its foot, or as a road
 
     # ---- vignettes: on flat ground, clear of flights and their landings ----
     fl_zones, fl_paths = [], []
@@ -1328,11 +1329,13 @@ def compile_scene(sc):
     out_floors = []
     # water at one height is one body however many terraces make it (a place's sea composed into the district's), so
     # no shore foam runs along the seam between them: each body's ground goes to the first such terrace
+    # (keyed on everything that tells such terraces apart besides their name: height, walk and edge)
+    wkey = lambda ch: (T[ch]['h'], T[ch].get('walk', True), T[ch].get('edge'))
     first_water = {}
     for ch in floors:
-        if T[ch]['mat'] == 'water' and floors[ch]: first_water.setdefault(T[ch]['h'], ch)
+        if T[ch]['mat'] == 'water' and floors[ch]: first_water.setdefault(wkey(ch), ch)
     for ch in list(floors):
-        lead = first_water.get(T[ch]['h']) if T[ch]['mat'] == 'water' else None
+        lead = first_water.get(wkey(ch)) if T[ch]['mat'] == 'water' else None
         if lead and lead != ch: floors[lead] = floors[lead] + floors[ch]; floors[ch] = []
     for ch, ps in floors.items():
         if not ps: continue

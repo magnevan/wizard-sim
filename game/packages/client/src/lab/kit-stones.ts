@@ -351,7 +351,11 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `    earth = lawnC * mix(ve
       vec3 moss = mix(lawnC, vec3(dot(lawnC, vec3(0.3, 0.59, 0.11))), 0.35) * vec3(0.66, 0.76, 0.5);
       float rim = 1.0 - clamp(depth / 0.1, 0.0, 1.0);
       col = mix(col, moss, min(0.95, 0.85 * stLk.x) * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf) + 0.25 * max(stLk.x - 1.0, 0.0)) * rim);
-      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
+${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand lying thin over the stones in drifts that cross them, feathered at its edges, streaked along the wind
+      vec2 sW = vec2(0.93, 0.37); float sq = dot(p, sW), sr = dot(p, vec2(-sW.y, sW.x));
+      float sd = stNoise(vec2(sq * 0.55, sr * 1.3) + 17.0) * 0.6 + stNoise(p * 2.6 + 3.0) * 0.25 + stNoise(vec2(sq * 3.0, sr * 9.0)) * 0.15;
+      col = mix(col, lawnC * 1.02, 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
+` : ''}      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));

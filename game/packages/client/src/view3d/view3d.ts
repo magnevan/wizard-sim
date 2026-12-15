@@ -199,6 +199,7 @@ export class View3D implements GameView {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
     this.setMood();
+    this.fader.dispose();   // the old scene's cut pieces get their own materials back
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
     this.fader.enabled = enabled;

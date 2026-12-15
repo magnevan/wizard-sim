@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-12-15 (blow timeline on all weapons, round arms-3)
+Status: active · Last touched: 2026-12-15 (feel take 2, round arms-4)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -10,7 +10,10 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 ## Next
 
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
-- [ ] The user's verdict on round `arms-3`: the blow timeline on the whip, spear, trident, wand, bow and hands (Strike, Heavy, the Special), their charge looks and hit-stops.
+- [x] The user's verdict on round `arms-3`: spear kept; whip, trident, bow and the maul's charge to tune; wand and hands redone from concepts.
+- [ ] The user's verdict on round `arms-4`: the whip rope, the trident's prong splash and charge, the spear's soft frost patch, continuous sword and maul charges, the bow at range with bending limbs.
+- [ ] The user's pick from the wand and hands concept sheets (round `arms-4`), then build it on the blow timeline.
+- [ ] Whether to tune the wand's charged shot (7.9 to 6.7 DPS) and the whip Heavy (9.5 to 8.8) back up.
 - [ ] The bow's Splinter shot draws fragments the sim doesn't have: the user decides, real short-range shards or none.
 - [ ] The whip Heavy's chain: stagger its jumps 60 ms apart (drawn only).
 - [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).

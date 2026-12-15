@@ -13,7 +13,7 @@
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
- *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster)
+ *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), range (four 8 to 10 u ahead: the bow)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
  *   &view=16                 ground in view top to bottom, u (the game shows 26)
@@ -137,6 +137,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   // goblins all round the caster (the Sweep's clips: its blade reaches each in turn)
   ring: { gob: [[-2.7, 0, ARCH.swarmer], [-4, -1.3, ARCH.swarmer], [-5.3, 0, ARCH.swarmer], [-4, 1.3, ARCH.swarmer]], hold: true },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
+  // four goblins 8 to 10 u ahead of the caster: a bow's shots seen in flight (the weapon clips)
+  range: { gob: [[4.2, 0, ARCH.swarmer], [4.8, 1.4, ARCH.swarmer], [4.8, -1.4, ARCH.swarmer], [6.2, 0.5, ARCH.swarmer]], hold: true },
   // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist
   far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },
   attack: { gob: [[-2.4, 1.3, ARCH.swarmer], [-4.6, -3.4, ARCH.brute], [0.6, -1.8, ARCH.grabber]], hold: false },

@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as wand-heavy-siphon-1.png in the current directory. Reply with just the file name.
+
+Three images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard holding a short wand, green goblins around him. Keep this scene, camera, floor and characters in every panel. The second is the wand itself: a dark claw holding a live orb. The third is our approved Arcane charge concept, which shows Arcane's look: saturated magenta to white-hot plasma, discrete magic circles and runes, crisp afterimage rings, a dark violet rim line so it reads on stone.
+
+We are redesigning the ARCANE WAND from scratch. Two of its moves are on this sheet:
+- The CHARGED BOLT: the wizard holds the wand up while it charges in three stages, then releases one big piercing bolt that bursts like a tank of compressed magic.
+- SIPHON: held, the wand drains magic out of the goblins in front of it and pulls it back into the orb.
+Arcane is discrete and geometric, not organic, not round balls or marbles.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each column is one direction, top row the charged bolt (the charge at its fullest and the moment of release together), bottom row Siphon for the same direction.
+Column 1: geometry. The charge stacks crisp magic circles in front of the wand, one per stage, and the bolt punches through them; Siphon pulls ribbons of runes off the goblins that click into place round the orb.
+Column 2: pressure. The charge compresses a white-hot core until the air around the claw bends; the release is a shockwave cone with the bolt at its point; Siphon draws a warped funnel of air with magenta sparks sucked into the orb.
+Column 3: your own direction, as different from the other two as you can make it while staying Arcane.
+
+Paint with restraint: readable shapes, Arcane's magenta and white on the pale floor. No text, no labels, no numbers, no UI, no arrows.

@@ -197,6 +197,17 @@ export function shotClipTime(o: { first: number; hit: number }, shotT: number, m
   const start = Math.max(o.first, o.hit - wind);
   return shotT >= lead ? o.hit + (shotT - lead) * after : start + (o.hit - start) * (shotT / lead);
 }
+/**
+ * The bow's limbs on a quick shot (a Heavy's draw is its charge): bent as the string comes back on the shoot clip (drawn
+ * at 3.15 s), then sprung back on the loose (3.25 s, TIMED.icebow) with a quick wobble through straight.
+ */
+function bowFlex(p: LivePose): number {
+  if (p.move !== 'shoot') return 0;
+  const DRAW = 1, loose = TIMED.icebow.strike[0].contact;
+  if (p.t < loose) return DRAW * smooth01((p.t - 2.75) / 0.4);
+  const s = p.t - loose;
+  return DRAW * Math.exp(-s * 12) * Math.cos(s * 45);
+}
 /** The staff's blow takes the staff firmly over GRIP_IN (s) and lets it settle upright over GRIP_OUT as the blow ends. */
 const GRIP_IN = 0.12, GRIP_OUT = 0.35;
 /** Blocking (livePose): the guard clip eases in over BLOCK_IN s and plays GUARD_RATE times fast to GUARD_HOLD of its length, held there. */
@@ -242,7 +253,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   if (s.kind === 'wizard') {
     const p = wizardPose();
     // a two-handed weapon (the bow, the maul) carries the guard on its back
-    return { ...p, drawBow: s.charge, infuse: s.infuse, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
+    return { ...p, drawBow: s.charge || bowFlex(p), infuse: s.infuse, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
   }
   function wizardPose(): LivePose {
     const seat = X.TEAMS[s.pal % X.TEAMS.length], c = meta.casts?.cast, props = wizardProps(s);

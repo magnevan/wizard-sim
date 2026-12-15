@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as sheet-nature-props.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard: stylised 3D game art, warm sandstone, gold trim, deep blue accents, warm morning light. Match its style exactly.
+
+Draw a sheet of separate game assets for an image-to-3D tool: the objects listed below stand in a single row with very wide gaps between them, none touching or overlapping, all at the same scale, on a plain light grey background, seen from slightly above in a three-quarter view. Each is solid and complete all round. Nothing else in the image: no ground, no shadows, no people, no smoke, no fire, no glow, no text or labels.
+
+Five natural props from the meadows and woods below a wizard academy, left to right: a big mossy fallen log with a broken end; a wide old tree stump with roots and a few mushrooms; a cluster of three rounded mossy boulders; a tall standing stone leaning slightly, with lichen and a faint carved spiral; and a dead gnarled tree trunk with three bare stubby branches.

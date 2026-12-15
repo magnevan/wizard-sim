@@ -67,6 +67,7 @@
     {"kind": "glyph", "id": "feed-2", "name": "the feed line to defence 2", "pts": [[28, 24.5], [28, 21.5]], "tint": "#ff8a3a"},
     {"kind": "vignette", "id": "lamp-0", "piece": "vignette.lamp", "at": [14, 31], "front": "S"},
     {"kind": "vignette", "id": "lamp-1", "piece": "vignette.lamp", "at": [29, 31], "front": "S"},
+    {"kind": "setpiece", "id": "stack", "name": "the battery's boiler stack: a tall cue, smoking, for the walk up from the shore", "piece": "setpiece.battery-stack", "at": [38.5, 34], "front": "W"},
     {"kind": "vignette", "id": "crates", "piece": "dress.crates", "at": [31, 30], "front": "S"},
     {"kind": "vignette", "id": "barrel", "piece": "dress.barrel", "at": [32, 23.5], "front": "S"},
     {"kind": "marker", "id": "tower-0", "at": [8.5, 19.5], "tag": "tower", "name": "defence 0's tower: its muzzle is out past the wall in front of it"},

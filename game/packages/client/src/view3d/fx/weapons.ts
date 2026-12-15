@@ -279,7 +279,8 @@ export class WeaponFx {
       const g = ground(r.x, r.y);
       if (r.move === 'hit' || r.move === 'split') {
         const c: Point = [r.x, g + 1, r.y];
-        burst(b, r.tint, c, k, r.move === 'split' ? 2.2 : 1, r.tick);
+        if (r.tint === EL.life) lifePulse(b, f, c, r.face, k, tau / 7);
+        else burst(b, r.tint, c, k, r.move === 'split' ? 2.2 : 1, r.tick);
         light(f, r.tint, c, 6 * (1 - k));
       } else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
       else if (r.move === 'spray') {
@@ -288,7 +289,8 @@ export class WeaponFx {
       }
       else if (r.move === 'release' || r.move === 'pulse') {
         const c = r.who !== undefined ? (r.move === 'release' ? socket(r.who) : f.castAt?.(r.who)) : undefined;
-        if (c) release(b, f, r.move === 'pulse' ? EL.life : r.tint, c, k, r.life > 0.2 ? 1.6 : 1);
+        if (c && r.move === 'pulse') lifePulse(b, f, c, r.face, k);
+        else if (c) release(b, f, r.tint, c, k, r.life > 0.2 ? 1.6 : 1);
       } else swing(b, r, g, k, t, r.who !== undefined && s.weapon[r.who] === r.el ? socket(r.who) : undefined);
     }
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -335,6 +337,15 @@ export class WeaponFx {
       if ((age >= 0 && age < 0.55) || charge) {
         const q = charge ? heavyCharge(s.handT[i]) : age / 0.55;
         const size = charge ? 0.42 + q * 0.24 : Math.sin(q * Math.PI) * 0.7;
+        if (el === EL.life) {
+          // the hands gather three strands of light spiralling into the palms, no beads
+          for (let j = 0; j < 3; j++)
+            cord(b, p, (u) => {
+              const a = (j * tau) / 3 + u * 2.6 + q * 4, d = (1.5 - u * 0.8) * (1 - q);
+              return [hand[0] + Math.cos(a) * d, hand[1] + (u - 0.5) * 2.4 * (1 - q), hand[2] + Math.sin(a) * d];
+            }, 18, 0.05, 1 - q * q, 0.6);
+          light(f, p, hand, 6 * (1 - q));
+        } else {
         for (let j = 0; j < (charge && el === EL.ice ? 10 : 30); j++) {
           const u = charge ? (noise(j) + t * 1.6) % 1 : q;
           const a = j * 2.4 + u * 4,
@@ -348,6 +359,7 @@ export class WeaponFx {
         }
         if (!charge || (el !== EL.ice && el !== EL.arcane)) gem(b, p, hand, size * 0.57, size * 1.3, t * 7, 0.88);
         light(f, p, hand, size * 9);
+        }
       }
       if (el === EL.life) {
         const mesh = f.wardMesh?.(i);
@@ -355,8 +367,7 @@ export class WeaponFx {
           const pos =
             mesh instanceof SkinnedMesh ? mesh.skeleton.getBoneByName(name)?.getWorldPosition(new Vector3()) : null;
           const c: Point = pos ? [simX(pos.x), pos.y, simY(pos.z)] : hand;
-          gem(b, p, c, 0.24, 0.44, t, 0.65);
-          gem(b, EL.life, c, 0.15, 0.3, t, 1);
+          palmGlow(b, f, c, t);
         }
         const l = s.linkTo[i];
         if (l >= 0 && w.bodies.kind[l]) {
@@ -845,9 +856,36 @@ function link(b: WeaponSurface, a: Point, c: Point, t: number) {
         a[2] + u * (c[2] - a[2]) + side * f * 0.24 * Math.cos(angle),
       ];
     };
-    cord(b, EL.life, path, 28, 0.085, 0.86);
-    for (let j = 0; j < 5; j++) gem(b, EL.life, path((t * 0.84 + j / 5) % 1), 0.114, 0.32, t, 0.95);
+    cord(b, EL.life, path, 28, 0.05, 0.86, 0.5);
+    for (let j = 0; j < 4; j++) {
+      const u0 = (t * 0.84 + j / 4 + (side + 1) / 8) % 1, len = 0.22;
+      cord(b, EL.life, (u) => path(Math.min(1, Math.max(0, u0 - len / 2 + len * u))), 10, 0.07, 0.95 * Math.sin(Math.PI * u0), 0.65);
+    }
   }
+}
+/** The healing hands at rest: a soft light on each palm with two thin strands turning round the wrist (no beads). */
+function palmGlow(b: WeaponSurface, f: Frame, c: Point, t: number) {
+  for (let j = 0; j < 2; j++) {
+    const r = 0.12 + 0.03 * j, spin = t * (2.4 + j) + j * Math.PI;
+    cord(b, EL.life, (u) => {
+      const a = spin + u * tau * 0.7;
+      return [c[0] + r * Math.cos(a), c[1] + 0.07 * Math.sin(a * 2 + t), c[2] + r * Math.sin(a)];
+    }, 10, 0.028, 0.75, 0.7);
+  }
+  light(f, EL.life, c, 2.2 + 0.4 * Math.sin(5 * t));
+}
+/** The hands' Strike at contact (a fan along the push) and a Life hit (all round, spread tau / 7): short green-gold streaks thrown out, fading as they spread. */
+function lifePulse(b: WeaponSurface, f: Frame, c: Point, face: number, k: number, spread = 0.32) {
+  const e = 1 - k;
+  for (let j = 0; j < 7; j++) {
+    const a = face + (j - 3) * spread + 0.08 * Math.sin(j * 2.4), d0 = 0.1 + 0.7 * k, d1 = 0.3 + 1.1 * k;
+    const z = (noise(j + 3) - 0.5) * 0.5;
+    cord(b, EL.life, (u) => {
+      const d = d0 + (d1 - d0) * u;
+      return [c[0] + d * Math.cos(a), c[1] + z * d, c[2] + d * Math.sin(a)];
+    }, 6, 0.05 * e + 0.01, e, 0.8);
+  }
+  light(f, EL.life, c, 8 * e);
 }
 
 function channel(b: WeaponSurface, [x, g, y]: Point, t: number, p: number, core: Point) {
@@ -864,19 +902,15 @@ function channel(b: WeaponSurface, [x, g, y]: Point, t: number, p: number, core:
         fade * (0.12 + pulse * 0.32 + v ** 9 * 0.48),
       ];
     });
-    for (let j = 0; j < 54; j++) {
+    // small crosses of light rising round the edge
+    for (let j = 0; j < 18; j++) {
       const u = (noise(j) + t * 0.63) % 1,
         a = j * 2.4 + t * 0.34,
-        r = radius * (0.78 + 0.21 * noise(j + 4));
-      gem(
-        b,
-        p,
-        [x + r * Math.cos(a), g + u * 1.65, y + r * Math.sin(a)],
-        0.072,
-        0.31,
-        a + t,
-        Math.sin(Math.PI * u) * fade,
-      );
+        r = radius * (0.8 + 0.18 * noise(j + 4)),
+        cx = x + r * Math.cos(a), cy = y + r * Math.sin(a), h = g + 0.15 + u * 1.5, s = 0.18,
+        tx = -Math.sin(a), ty = Math.cos(a), k = Math.sin(Math.PI * u) * fade;
+      cord(b, p, (v) => [cx, h - s + 2 * s * v, cy], 3, 0.045, k, 0.75);
+      cord(b, p, (v) => [cx + tx * s * (2 * v - 1), h, cy + ty * s * (2 * v - 1)], 3, 0.045, k, 0.75);
     }
   } else {
     for (let j = 0; j < 6; j++) {

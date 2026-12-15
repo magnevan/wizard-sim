@@ -12,7 +12,8 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
 - [x] The user's verdict on round `arms-3`: spear kept; whip, trident, bow and the maul's charge to tune; wand and hands redone from concepts.
 - [ ] The user's verdict on round `arms-4`: the whip rope, the trident's prong splash and charge, the spear's soft frost patch, continuous sword and maul charges, the bow at range with bending limbs.
-- [ ] The user's pick from the wand and hands concept sheets (round `arms-4`), then build it on the blow timeline.
+- [ ] The user's pick from the wand concept sheets (round `arms-4`), then build it on the blow timeline.
+- [ ] The user's verdict on the healing hands' weapons-1 look, rebuilt without beads (round `arms-4`, item `hands-w1`).
 - [ ] Whether to tune the wand's charged shot (7.9 to 6.7 DPS) and the whip Heavy (9.5 to 8.8) back up.
 - [ ] The bow's Splinter shot draws fragments the sim doesn't have: the user decides, real short-range shards or none.
 - [ ] The whip Heavy's chain: stagger its jumps 60 ms apart (drawn only).

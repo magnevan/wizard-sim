@@ -13,7 +13,7 @@
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
- *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), range (four 8 to 10 u ahead: the bow)
+ *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
  *   &view=16                 ground in view top to bottom, u (the game shows 26)
@@ -125,8 +125,10 @@ GROUPS.all = Object.values(GROUPS).flat();
 
 /** Where the caster stands, where it aims by default, and the goblins (sim u). The Sanctum is 24 × 16 u round the origin. */
 const AT: [number, number] = [-4, 0], TARGET: [number, number] = [1.5, 0];
-const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }> = {
+const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; ally?: [number, number] }> = {
   empty: { gob: [], hold: true },
+  // a second wizard 2 u ahead (aim=-2,0): the healing hands' Link and Mend have someone to heal
+  partner: { gob: [], hold: true, ally: [-2, 0] },
   // the pixel VFX Lab's crowd (vfx-lab/scenes.ts), moved so its caster stands where this one does: the same goblins in
   // the same places, in the spells' reach, so the two labs compare like for like
   crowd: { gob: PIXEL_SCENES.crowd.enemies!.map((e) => [e.at[0] + AT[0] - PIXEL_SCENES.crowd.wizards[0].at[0], e.at[1], ARCH[e.arch]] as [number, number, number]), hold: true },
@@ -264,9 +266,10 @@ spells.stage.scene.add(hitPts);
 interface Run { w: World; bodies: Bodies3D; bursts: { x: number; y: number; r: number; tick: number }[]; t0: number; next: number }
 
 function makeWorld(): World {
-  const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
-  w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);
   const sc = SCENES[SCENE] ?? SCENES.crowd;
+  const w = createWorld(7, sc.ally ? 2 : 1, { room: 'sanctum', dummies: false });
+  w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);
+  if (sc.ally) { w.bodies.x[1] = sc.ally[0]; w.bodies.y[1] = sc.ally[1]; w.bodies.face[1] = atan2Turns(AT[1] - sc.ally[1], AT[0] - sc.ally[0]); }
   for (const [x, y, arch] of sc.gob) { const i = devSpawnEnemy(w, arch, x, y); if (i >= 0) w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); }
   const own = w.mode;
   w.mode = { ...own, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : QUEUE_MAX) };

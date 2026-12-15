@@ -156,6 +156,7 @@ Nothing proposed.
 
 ### Tools, checks and tests
 
+- 2026-12-14 · [fx-sheet reuses the server on 5199 only when it serves this checkout](code/2026-12-14-fx-sheet-reuses-only-its-own-server.md)
 - 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
 - 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)
 - 2026-12-06 · [Agent guidance lives in the folder it governs](code/2026-12-06-claude-md-by-folder.md)

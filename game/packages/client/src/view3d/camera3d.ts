@@ -21,6 +21,9 @@ export const PITCH = THREE.MathUtils.degToRad(46);
  */
 export const VIEW_H = 30;
 
+/** The camera kick's rise (s). */
+const KICK_IN = 0.035;
+
 export class Camera3D implements ViewCamera {
   readonly cam = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 600);
   viewH = VIEW_H;
@@ -42,6 +45,17 @@ export class Camera3D implements ViewCamera {
     this.cam.aspect = this.sw / this.sh; this.cam.updateProjectionMatrix();
   }
 
+  /** A kick along a heavy blow's line (hitstop.ts): its direction (scene x, z), size (u) and age (real s). */
+  private kickX = 0; private kickZ = 0; private kickAge = 9;
+  /** A small jolt of the view along a blow's direction (scene x, z, a unit vector), `size` u at its peak. */
+  kick(dx: number, dz: number, size: number): void { this.kickX = dx * size; this.kickZ = dz * size; this.kickAge = 0; }
+  /** The kick's offset now: out in KICK_IN s, then back over about 0.25 s with a small rebound. */
+  private kickK(): number {
+    const a = this.kickAge;
+    if (a >= 0.35) return 0;
+    return a < KICK_IN ? Math.sin((a / KICK_IN) * Math.PI / 2) : Math.exp(-(a - KICK_IN) * 14) * Math.cos((a - KICK_IN) * 18);
+  }
+
   /** Forget where it was: the next follow() jumps. */
   reset(): void { this.placed = false; }
 
@@ -57,14 +71,16 @@ export class Camera3D implements ViewCamera {
     // height eases slower, so a step onto a flight doesn't bob the view
     this.target.y += (ty - this.target.y) * (this.placed ? k * 0.6 : 1);
     this.placed = true;
+    this.kickAge += Math.max(0, dt);
     this.place();
   }
 
   /** Put the camera at its distance from the target (after follow, or after viewH changed). */
   place(): void {
     const dist = (this.viewH * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
-    this.cam.position.set(this.target.x, this.target.y + Math.sin(PITCH) * dist, this.target.z + Math.cos(PITCH) * dist);
-    this.cam.lookAt(this.target);
+    const k = this.kickK(), kx = this.kickX * k, kz = this.kickZ * k;
+    this.cam.position.set(this.target.x + kx, this.target.y + Math.sin(PITCH) * dist, this.target.z + Math.cos(PITCH) * dist + kz);
+    this.cam.lookAt(this.v.set(this.target.x + kx, this.target.y, this.target.z + kz));
     this.cam.updateMatrixWorld();
   }
 

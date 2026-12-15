@@ -11,6 +11,7 @@ import {
   MAX_SEATS,
   N_EL,
   PF,
+  RHYTHM,
   SHAPES,
   TAP,
   elementName,
@@ -24,7 +25,8 @@ import type { SpellFrame } from '../spells3d';
 import type { SpellLights } from './lights';
 import { inFlight } from './from-sim';
 import { TickList } from './tick-list';
-type Frame = Pick<SpellFrame, 'bodyAt' | 'wardMesh' | 'castAt' | 'weaponAt'> & { t: number; alpha: number; lights?: SpellLights };
+import { stopWarp, strikeStopOf } from '../hitstop';
+type Frame = Pick<SpellFrame, 'bodyAt' | 'wardMesh' | 'castAt' | 'weaponAt' | 'weaponBase'> & { t: number; alpha: number; lights?: SpellLights };
 type Ground = (x: number, y: number) => number;
 const tau = 2 * Math.PI;
 const noise = (n: number) => {
@@ -44,6 +46,8 @@ interface Trace {
   face: number;
   reach: number;
   life: number;
+  /** A timed blow's hit-stop (s, hitstop.ts): the trace holds with the swing, then catches up. */
+  stop?: number;
 }
 
 /** Only moves and contacts need history. All holds, conjures and flying geometry follow the world directly. */
@@ -106,10 +110,15 @@ export class WeaponFx {
           reach: Math.hypot(dx, dy),
           life,
         });
+        let struck = false;
         for (const hit of w.events) {
-          if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && hit.look === e.look)
+          if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && hit.look === e.look) {
             this.contact(tick, hit.x, hit.y, el, tint);
+            struck = true;
+          }
         }
+        const d = move === 'strike' && struck ? strikeStopOf(el) : 0;
+        if (d) this.traces.items[this.traces.items.length - 1].stop = d;
       }
       if (e.kind === 'hit' && w.bodies.lastKind[e.who] === HIT_KIND.wave && w.bodies.lastHit[e.who] === tick) {
         const waves = w.waves;
@@ -192,7 +201,7 @@ export class WeaponFx {
         }
     }
     for (const r of this.traces.items) {
-      const k = (t - r.tick / 60) / r.life;
+      const k = stopWarp(t - r.tick / 60, r.stop ?? 0) / r.life;
       if (k < 0 || k >= 1) continue;
       const g = ground(r.x, r.y);
       if (r.move === 'hit' || r.move === 'split') {
@@ -228,6 +237,15 @@ export class WeaponFx {
       if (el !== EL.life && age >= 0.55 && s.handT[i] <= TAP && !s.specT[i]) continue;
       const p = material(el, s.weaponEls, i),
         hand: Point = socket(i) ?? f.castAt?.(i) ?? [x, g + 1.3, y];
+      // a timed weapon's Heavy held: its own charge look (the sword's blade heating, the maul gathering stones)
+      if (s.handT[i] > TAP && (el === EL.fire || el === EL.earth)) {
+        const tip = socket(i), q = f.weaponBase?.(i), base: Point | undefined = q ? [simX(q.x), q.y, simY(q.z)] : undefined;
+        if (tip && base) {
+          if (el === EL.fire) chargeSword(b, f, p, tip, base, s.handT[i], t);
+          else chargeMaul(b, f, p, tip, [x, g, y], s.handT[i], t, i);
+        }
+        continue;
+      }
       const charge = s.handT[i] > TAP && el !== EL.life;
       if ((age >= 0 && age < 0.55) || charge) {
         const q = charge ? heavyCharge(s.handT[i]) : age / 0.55;
@@ -268,6 +286,64 @@ export class WeaponFx {
     b.finish();
   }
 }
+/** A Heavy's charge stages begin at these ticks held (sim chargeStage): the pose, the second stage, full. */
+const STAGE_AT = [TAP + 1, Math.round(ARMS.chargeStage2 * 60), TAP + Math.round(RHYTHM.chargeMax * 60)];
+/** The stage (1..3) `held` ticks of RMB have reached, and the seconds since it began. */
+function stageOf(held: number): [number, number] {
+  const n = held >= STAGE_AT[2] ? 3 : held >= STAGE_AT[1] ? 2 : 1;
+  return [n, (held - STAGE_AT[n - 1]) / 60];
+}
+/** A stage's flash: bright for its first moments (FLASH s), brighter at full. */
+const FLASH = 0.14;
+const flashOf = (n: number, age: number) => (age < FLASH ? (1 - age / FLASH) * (n === 3 ? 1.6 : 1) : 0);
+
+/**
+ * The flame sword's charge: heat climbs the blade from the tip to the hilt (orange at the first stage, yellow at the
+ * second, white at full), flames licking off it, growing; a flash at each stage; held past full a steady shimmer.
+ */
+function chargeSword(b: WeaponSurface, f: Frame, p: number, tip: Point, base: Point, held: number, t: number) {
+  const [n, age] = stageOf(held), fl = flashOf(n, age);
+  const along = (u: number): Point => [tip[0] + (base[0] - tip[0]) * u, tip[1] + (base[1] - tip[1]) * u, tip[2] + (base[2] - tip[2]) * u];
+  // how far up the blade the heat has climbed (eased in over the stage's first moments), and how hot it is
+  const reach = Math.min(1, (n - 1 + Math.min(1, age / 0.25)) / 3 + 0.25) * 0.92;
+  const shimmer = n === 3 && age > FLASH ? 0.05 * Math.sin(t * 23) : 0;
+  const heat = [0.32, 0.62, 0.95][n - 1] + 0.25 * fl + shimmer;
+  b.patch(p, 14, 6, (u, v) => {
+    const c = along(u * reach), a = v * tau, r = (0.06 + 0.04 * fl) * (1 - 0.4 * u);
+    return [[c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), c[2] + r * Math.sin(a + 1.3)], heat * (1 - 0.35 * u), 0.9];
+  });
+  // the licks: more and taller with each stage
+  const licks = 4 + 5 * n;
+  for (let j = 0; j < licks; j++) {
+    const v = (noise(j) + t * (1.3 + 0.4 * n)) % 1, c = along(noise(j + 3) * reach);
+    gem(b, p, [c[0], c[1] + v * (0.18 + 0.14 * n), c[2]], (0.04 + 0.02 * n) * (1 - v), 0.16 + 0.06 * n, 1.57, 1 - v);
+  }
+  if (fl > 0) gem(b, p, tip, 0.12 * fl, 0.3 * fl, t * 9, Math.min(1, fl));
+  light(f, p, along(reach / 2), 2 + 2 * n + 8 * fl);
+}
+
+/**
+ * The stone maul's charge: stones lift from the floor round the wizard and cling to the head, more at each stage; a
+ * flash of grit at each stage; held past full they shiver in place.
+ */
+function chargeMaul(b: WeaponSurface, f: Frame, p: number, head: Point, feet: Point, held: number, t: number, who: number) {
+  const [n, age] = stageOf(held), fl = flashOf(n, age);
+  for (let k = 1; k <= n; k++) {
+    // the stones of stage k rise over RISE s from when it began
+    const since = k === n ? age : 1, rise = Math.min(1, since / 0.3), e = rise * rise * (3 - 2 * rise);
+    for (let j = 0; j < 4; j++) {
+      const id = k * 7 + j + who * 31, a = noise(id) * tau, d = 1.1 + 0.6 * noise(id + 2);
+      const from: Point = [feet[0] + d * Math.cos(a), feet[1] + 0.05, feet[2] + d * Math.sin(a)];
+      const cling = 0.16 + 0.05 * k, ca = a + k, shiver = n === 3 && age > FLASH ? 0.012 * Math.sin(t * 40 + id) : 0;
+      const to: Point = [head[0] + cling * Math.cos(ca) + shiver, head[1] + cling * Math.sin(ca * 1.7) * 0.6, head[2] + cling * Math.sin(ca)];
+      const arc = Math.sin(e * Math.PI) * 0.35;
+      const c: Point = [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e + arc, from[2] + (to[2] - from[2]) * e];
+      gem(b, p, c, 0.08 + 0.04 * noise(id + 4), 0.18, a + t * (1 - e) * 4, 1);
+    }
+  }
+  if (fl > 0) burst(b, p, head, Math.min(0.99, age / FLASH), 0.4 + 0.25 * n, held);
+}
+
 // Weapon shots override the spell missile speed. Payload and type exclude ordinary enemy bolts.
 export function shotKind(w: World, j: number) {
   const m = w.missiles;

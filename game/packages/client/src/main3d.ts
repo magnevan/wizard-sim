@@ -239,14 +239,16 @@ async function boot(): Promise<void> {
     shot: async () => { view.render(); return new Promise<Blob | null>((ok) => view.canvas.toBlob(ok, 'image/png')); },
     onToggle: () => { keyboard.release(); pads.resync(); },
   });
+  /** The middle of the local party's wizards (sim u). */
+  const partyMid = (): [number, number] => {
+    let x = 0, y = 0, n = 0;
+    for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) { x += world.bodies.x[s]; y += world.bodies.y[s]; n++; }
+    return n ? [x / n, y / n] : [0, 0];
+  };
   // F9: review pins where you stand (pins.ts); registered before the menu, so its boxes keep Esc
   const pins = headless ? null : new PinsSlot({
     room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
-    party: () => {
-      let x = 0, y = 0, n = 0;
-      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) { x += world.bodies.x[s]; y += world.bodies.y[s]; n++; }
-      return n ? [x / n, y / n] : [0, 0];
-    },
+    party: () => partyMid(),
     toScreen: (x, y) => view.camera.worldToScreen(x, y),
     // the 3D canvas only, at most 1280 px wide, as a JPEG: rendered and read in one task, as the report's
     shot: async () => {
@@ -258,6 +260,16 @@ async function boot(): Promise<void> {
     },
     go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
   }, () => { keyboard.release(); pads.resync(); });
+  // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)
+  let guide: import('./walk-guide').WalkGuide | null = null, guideLoading = false;
+  const guideFrame = () => {
+    if (guide) { guide.frame(); return; }
+    if (headless || guideLoading || world.def.id !== 'district') return;
+    guideLoading = true;
+    void import('./walk-guide').then((m) => {
+      guide = new m.WalkGuide({ room: () => world.def.id, party: partyMid, toScreen: (x, y) => view.camera.worldToScreen(x, y) });
+    });
+  };
   menu = new EscMenu({
     queued: () => world.seats.queueLen[net?.state === 'playing' ? net.seat : 0],
     net,
@@ -341,6 +353,7 @@ async function boot(): Promise<void> {
     try {
       prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
       pins?.frame();
+      guideFrame();
       if (prof.on) {
         const k = world.bodies.kind;
         let bodies = 0, enemies = 0;

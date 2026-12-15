@@ -1,5 +1,5 @@
 {
- "next": 17,
+ "next": 18,
  "pins": [
   {
    "id": "p1",
@@ -222,6 +222,22 @@
    "anchor": {
     "x": 141.5,
     "y": 137
+   },
+   "thread": []
+  },
+  {
+   "id": "p17",
+   "note": "Planned beat (not built yet): a small enemy ambush on the walk from the infirmary to the battery, on the long lawn run after the flight up from the shore (B-11..B-16). The wizards have Heal by now, so it is survivable; it breaks up the walk and shows the district is dangerous now.",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": true,
+   "time": "2026-12-15T10:04:34.629Z",
+   "anchor": {
+    "sim": [
+     310,
+     -27
+    ]
    },
    "thread": []
   }

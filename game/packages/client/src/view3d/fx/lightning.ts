@@ -49,6 +49,8 @@ const MAX_SEGS = 4000;
  * (caltrops-extra.ts): on its own, or at a stabbed body (`who`).
  */
 type Kind = 'aura' | 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl' | 'zing';
+/** The whip Heavy's chain: each hop past the first lash goes off this long (s) after the one before it. */
+const WHIP_HOP = 0.06;
 interface Rec { turret?: boolean; tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
   /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
   wait?: number }
@@ -514,7 +516,9 @@ export class LightningFx {
   /** After each sim step: its Lightning events become records. */
   afterStep(w: World): void {
     const tick = w.clock[0];
-    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false, forkLook = 0;
+    let n = 1, carry = 0, shape = '', hop = 0, link = 0, lifeChain = false, forkLook = 0, whip = false;
+    // a whip Heavy's lash this tick: its chain's hops go off WHIP_HOP s apart (drawn only; the sim hits them at once)
+    const lashers = new Set(w.events.filter((e) => e.kind === 'move' && e.text === 'lash').map((e) => e.who));
     for (const g of this.blasts.afterStep(w)) {
       if (g.blast && g.extra === EL.lightning) this.add({ tick, kind: 'crawl', x: g.x, y: g.y, x2: g.r, y2: 0, who: g.owner, fromStaff: false, n: g.en, seed: (tick * 7 + Math.round(g.x * 13 + g.y * 29)) % 9973, look: EL.lightning, carry: 0 });
     }
@@ -569,7 +573,8 @@ export class LightningFx {
       if (shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { this.add({ tick, kind: 'strike', x: x2, y: y2, x2, y2, who: e.who, fromStaff: false, n, seed: tick + e.who * 13, look, carry }); continue; }
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
-      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      if (seat) whip = lashers.has(e.who);
+      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, ...(whip && link ? { wait: link * WHIP_HOP } : {}), seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs.prune(tick);
   }

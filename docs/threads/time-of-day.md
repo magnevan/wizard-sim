@@ -1,6 +1,6 @@
 # Time of day and night lighting
 
-Status: active; night and dusk built in the infirmary as a first try, waiting on the user's play through the checklist below · Last touched: 2026-12-09
+Status: active; night and dusk built in the infirmary as a first try, waiting on the user's play through the checklist below; a morning mood for the opening built 2026-12-15, waiting on the user's pick · Last touched: 2026-12-15
 Record: [exploration](../explorations/2026-12-09-time-of-day.md) · [design record](../decisions/design/2026-12-09-time-of-day-per-visit.md) · [code record](../decisions/code/2026-12-09-night-lighting.md) · code: `game/packages/client/src/lab/mood.ts`, `lab/lamp-bake.ts`, `View3D.setMood` · branch `claude/fervent-keller-qab4j8`
 
 ## What's built
@@ -12,6 +12,12 @@ A scene has a mood, fixed for the visit: day (unchanged), dusk or night. At nigh
 | ![dusk](../reference/time-of-day/built-dusk.jpg) | ![night](../reference/time-of-day/built-night.jpg) | ![fire](../reference/time-of-day/built-night-fire.jpg) |
 
 **To try it:** `?room=infirmary&mood=night&runes=1` (add `&ally=1` for a bot partner), or Tune › URL options › Time of day. The four Night rows under it change live.
+
+## Morning (2026-12-15)
+
+The morning the postings are read, for the whole `#opening` world: `?room=opening&mood=morning` (or Tune › URL options › Time of day). A low warm sun from the east with long soft shadows, a cooler violet sky fill, haze that thickens with depth below the party (gorge floors, cliff feet and the sea below fade toward a pale blue), stronger cloud shadows on the meadow, and a glitter on the water toward the sun. Wizards, enemies, spells and ground marks are kept out of the haze. Day stays the default. ([code record](../decisions/code/2026-12-15-morning-height-haze.md); numbers in `MOODS.morning`)
+
+Day against morning at six stations of the review walk is in the project thread. Open: does morning become the opening's mood; the glitter is unchecked in a picture (no station looks at open sea in sun); ground warnings in morning are unchecked (no enemies on the walk).
 
 ## The checklist: what to get a feel for
 

@@ -20,6 +20,7 @@
  */
 import * as THREE from 'three';
 import { GROUND_U } from './kit-ground';
+import { MOOD_U } from './mood';
 import LIB from './kit-water-lib.glsl?raw';
 
 export type Ring = number[][];
@@ -166,6 +167,7 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
       wSand: { value: col(WATER.sand) }, wSky: { value: col(WATER.sky) }, wExt: { value: new THREE.Vector3(...L.extinction) },
       // the ground's dirt map (kit-ground.ts): its B is the distance to a sandy shore
       grOn: GROUND_U.grOn, grDirt: GROUND_U.grDirt, grO: GROUND_U.grO, grS: GROUND_U.grS,
+      mdSun: MOOD_U.mdSun,
     });
     const decl = `
 uniform sampler2D wSdf, grDirt;
@@ -173,6 +175,7 @@ uniform vec4 wBox;
 uniform float wTime, wSpeed, wStream, grOn;
 uniform vec2 wDir, grO, grS;
 uniform vec3 wShallow, wDeep, wLine, wFoamC, wSand, wSky, wExt;
+uniform vec4 mdSun;
 varying vec3 vWPos;
 varying float vSd;
 ${LIB}
@@ -253,6 +256,15 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         // the sky's Fresnel sheen off the wave slopes (foam doesn't reflect)
         vec3 wV = normalize(cameraPosition - vWPos);
         vec3 wSheen = wSky * clamp(fresnelDielectric(dot(wN, wV), 1.0, 1.333) * 2.0, 0.0, 1.0) * ${fl(L.sheen)} * (1.0 - foam);
+        // a mood's low sun glittering on the water (mood.ts glitter): wave facets tipped toward the sun flash in small
+        // broken sparks, more of them on the sun's side of the view, so a path of glitter runs off toward it
+        if (mdSun.w > 0.0) {
+          vec2 sH = normalize(mdSun.xz + vec2(1e-4));
+          float tip = smoothstep(0.08, 0.4, dot(wN.xz, sH));
+          float spark = smoothstep(0.62, 0.9, valueNoise(vWPos.xz * 2.2 + vec2(t * 0.9, -t * 0.7)) * 0.6 + valueNoise(vWPos.xz * 6.5 - t * 1.4) * 0.4);
+          float side = smoothstep(-24.0, 30.0, dot(vWPos.xz - cameraPosition.xz, sH));
+          wSheen += vec3(1.0, 0.86, 0.64) * mdSun.w * tip * (0.12 + 1.6 * spark) * (0.25 + 0.75 * side) * (1.0 - foam) * calm;
+        }
         float wRough = mix(0.16, 0.42, clamp(footM * 6.0, 0.0, 1.0)) + 0.4 * foam;   // unresolved ripples roughen it`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = wRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mat3(viewMatrix) * wN);')

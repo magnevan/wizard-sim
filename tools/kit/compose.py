@@ -14,7 +14,8 @@ The world file is tools/kit/worlds/<name>.world.json:
            {base terrace: base terrace} swaps the base's ground left showing inside the place's rectangle (a stand-in's
            own floor), `keep` [base terraces] keeps the base's corners on those terraces over the place's (a road
            running on into the place, so its flight still lands on it), `heights` {terrace: m} sets a terrace's height outright (its water at the base's sea level), and
-           `as` {terrace: base terrace} draws a place's terrace as the base's (a road that runs on out of the place). The base's objects standing in
+           `as` {terrace: base terrace} draws a place's terrace as the base's (a road that runs on out of the place), and
+           `bare` [marker ids] keeps those markers' own ids (the world's start-0 to start-3, from the place you start in). The base's objects standing in
            a place's rectangle are dropped; the place's objects come in with it, their ids as `<place>.<id>` (a marker:
            `<place>--<id>`, as room.py allows), its terraces' ids as `<place>.<id>`.
 
@@ -126,7 +127,7 @@ def compose(world):
             # an object on a terrace left out goes with it
             if 'terrace' in o and o['terrace'] not in renamed: continue
             m = moved(o, ox, oy)
-            m['id'] = f"{p['id']}--{o['id']}" if o.get('kind') == 'marker' else f"{p['id']}.{o['id']}"
+            m['id'] = (o['id'] if o['id'] in p.get('bare', []) else f"{p['id']}--{o['id']}") if o.get('kind') == 'marker' else f"{p['id']}.{o['id']}"
             if 'terrace' in m: m['terrace'] = renamed[m['terrace']]
             # a dressing with neither area nor terrace dresses its whole scene: here, only the place
             if o.get('kind') == 'dress' and 'area' not in o and 'terrace' not in o: m['area'] = [ox, oy, ox + len(sc['corners'][0]) - 1, oy + len(sc['corners']) - 1]

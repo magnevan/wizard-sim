@@ -92,7 +92,8 @@ export function newYard(): Yard {
   return { state: new Int32Array(YS_LEN), tag: new Uint8Array(MAX_BODIES), focus: new Uint8Array(MAX_SEATS) };
 }
 
-const at = (w: World, id: string): MarkerDef | undefined => markerOf(w.def, id);
+/** A station's spot: the yard's own room names it `id`, the opening's one world `yard--id` (tools/kit/compose.py). */
+const at = (w: World, id: string): MarkerDef | undefined => markerOf(w.def, id) ?? markerOf(w.def, `yard--${id}`);
 const wizards = (w: World): number[] => {
   const out: number[] = [];
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) out.push(s);
@@ -243,7 +244,7 @@ export const YARD_CHECKPOINTS: readonly Checkpoint[] = [
     id: 'focus', name: 'The charged focus',
     apply: (w) => {
       w.yard!.state[YS.done] = (1 << N_YST) - 1 & ~(1 << YST.focus);
-      const rack = markerOf(w.def, 'focus');
+      const rack = at(w, 'focus');
       if (!rack) return;
       for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { w.bodies.x[i] = rack.x - 1.5 + (i % 2) * 1.2; w.bodies.y[i] = rack.y + 2 + Math.floor(i / 2) * 1.2; }
     },

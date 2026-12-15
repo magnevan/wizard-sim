@@ -35,6 +35,7 @@
  *   &floor=lawn              the floor: paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, or a flat
  *                            grey, dark or light
  *   &mood=night              the light: day (default), dusk or night (the lab only)
+ *   &loop=9                  live: the loop's length (s; default 4), for a long run of inputs (?spell=sigil+fire/weapon;pilot)
  *   &hold=2 | forever        (the Studio) a held cast's button down that long, or never let go (no loop end)
  *   &studio=1                the VFX Studio (studio.ts): a side panel to tune the live cast by hand (time, layers, knobs,
  *                            A/B, context, check views, a note to Claude)
@@ -131,6 +132,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }>
   crowd: { gob: PIXEL_SCENES.crowd.enemies!.map((e) => [e.at[0] + AT[0] - PIXEL_SCENES.crowd.wizards[0].at[0], e.at[1], ARCH[e.arch]] as [number, number, number]), hold: true },
   aura: { gob: [[-1.75, 0, ARCH.swarmer], [-3, -2.35, ARCH.swarmer], [-3.4, 2.5, ARCH.swarmer]], hold: true },
   trap: { gob: [[2.45, 0, ARCH.swarmer]], hold: true },
+  // goblins in a weapon's reach (the weapon pilot's clips)
+  melee: { gob: [[-2.75, 0, ARCH.swarmer], [-2.95, 1.1, ARCH.swarmer], [-2.95, -1.1, ARCH.swarmer]], hold: true },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
   // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist
   far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },
@@ -439,6 +442,7 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
     weaponAt: i => run.bodies.weaponAt(i),
+    weaponBase: i => run.bodies.weaponBase(i),
     guardAt: i => run.bodies.guardAt(i),
     staffTip: i => run.bodies.staffTip(i),
     wardMesh: (i) => run.bodies.wardMesh(i),
@@ -498,7 +502,7 @@ if (SHEET) {
   // live: the cast loops; the effects' clock is the sim's
   let r = recipes[0];
   /** The loop (ticks from the cast): 4 s, or in the Studio a held cast's hold and 2.5 s after it; held forever, no end. */
-  const loopLen = (): number => (STUDIO && HOLD === Infinity ? Infinity : Math.round(60 * (!STUDIO || HOLD === null ? 4 : HOLD + 2.5)));
+  const loopLen = (): number => (STUDIO && HOLD === Infinity ? Infinity : Math.round(60 * (q.has('loop') ? Number(q.get('loop')) : !STUDIO || HOLD === null ? 4 : HOLD + 2.5)));
   let run = runTo({ ...r, t: -99 }), tick = 0, last = performance.now(), acc = 0, frames = 0;
   /** The cast run again from the start to the moment shown (after a change of what's cast or how). */
   const rerun = (): void => {

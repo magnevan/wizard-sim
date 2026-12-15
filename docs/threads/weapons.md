@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-11-21 at 3675fb0
+Status: active · Last touched: 2026-12-15 (sword and maul pilot)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -9,6 +9,8 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 
 ## Next
 
+- [ ] The user's verdict on the sword and maul pilot (round `arms-2`: timed blows, hit-stop, charge looks; [design](../decisions/design/2026-12-15-weapon-blow-timeline.md)). If it holds, the other weapons follow (their clip times into `TIMED`, their startups into `ARMS.strikeStartup`).
+- [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).
 - [ ] The user's verdict on the maul's swing. Still open: between quick Strikes the recovery leaves the maul head low by the feet.
 - [ ] Movesets for the sword, the whip and the focus.
 - [ ] The user reviews every weapon.
@@ -25,6 +27,7 @@ Known issues to file or fix: a phantom trident (paused until the user has a clea
 
 ## Done
 
+- 2026-12-15 The sword and maul pilot: blows land on contact, the body timed to them, hit-stop, camera kick, charge looks (round `arms-2`)
 - 2026-11-17 Model Viewer (`/models.html`), the Stage tools (`?stage=1`), the viewer's animation fixes, the conjured props in game
 - 2026-11-20 Blended transitions, the jab moveset, the press buffer and cancel window
 - 2026-11-21 Trident, bow, two-handers, the maul's smash and combo (336e8b4, 7ea008b, 3675fb0)

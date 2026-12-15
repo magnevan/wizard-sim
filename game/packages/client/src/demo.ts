@@ -123,7 +123,7 @@ function parseOne(s: string): Demo | null {
 }
 
 /** Casts that work with nothing queued: your hands (weapon moves and the guard's gestures). */
-const HANDS = ['weapon', 'wait', 'strike', 'heavy', 'special', 'channel', 'block', 'retreat'];
+const HANDS = ['weapon', 'wait', 'strike', 'heavy', 'pilot', 'special', 'channel', 'block', 'retreat'];
 /** Ticks per demo cycle (the help panel's previews loop on it too). */
 export const PERIOD = 170;
 /** Where seat i aims: the middle dummy for seat 0, the left one for seat 1. */
@@ -133,8 +133,13 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   // seat 1 runs the same cycle 37 ticks behind, so one shot shows two moments of a spell
   const lag = tick - seat * 37;
   if (lag < 0) return quantize({ buttons: 0, press0: 0, press1: 0, moveX: 0, moveY: 0, aimX: 0, aimY: 0 });
-  if (d.seq) d = d.seq[Math.floor(lag / PERIOD) % d.seq.length];
-  const ph = lag % PERIOD;
+  let ph = lag % PERIOD;
+  if (d.seq) {
+    // a sequence ending in `pilot` plays it once, as long as it takes, after the others
+    const n = d.seq.length, k = Math.floor(lag / PERIOD), last = d.seq[n - 1];
+    if (last.cast === 'pilot' && k >= n - 1) { d = last; ph = lag - (n - 1) * PERIOD; }
+    else d = d.seq[k % n];
+  }
   const press0 = d.cast !== 'wait' && ph >= 6 && ph < 6 + d.els.length * 6 && (ph - 6) % 6 === 0 ? d.els[(ph - 6) / 6] : 0;
   const go = 10 + d.els.length * 6;
   let buttons = 0;
@@ -151,6 +156,12 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   // nothing queued: your hands. strike (RMB tap), heavy (RMB held 1 s), special (Shift+RMB), retreat (Shift+LMB), block (Space held)
   else if (d.cast === 'strike') buttons = ph >= go && ph < go + 2 ? BTN.force : 0;
   else if (d.cast === 'heavy') buttons = ph >= go && ph < go + 60 ? BTN.force : 0;
+  // the weapon pilot's inputs (docs/decisions/design/2026-12-15-weapon-blow-timeline.md): three taps a Strike's rhythm
+  // apart (the maul's slower), then RMB held past a full charge and let go
+  else if (d.cast === 'pilot') {
+    const gap = w.seats.weapon[seat] === EL.earth ? 88 : 50, hold = go + 3 * gap + 30;
+    buttons = ([0, gap, 2 * gap].some((k) => ph >= go + k && ph < go + k + 2) || (ph >= hold && ph < hold + 90)) ? BTN.force : 0;
+  }
   else if (d.cast === 'special') buttons = ph >= go && ph < go + 2 ? BTN.area : 0;
   else if (d.cast === 'channel') buttons = ph >= go && ph < go + 140 ? BTN.area : 0; // a held Special (Siphon, Mend)
   else if (d.cast === 'retreat') buttons = ph >= go && ph < go + 2 ? BTN.weapon : 0;

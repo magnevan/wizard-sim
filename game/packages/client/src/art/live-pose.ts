@@ -7,7 +7,7 @@
 import type { RigState } from './rig-state';
 import { liveMeta, type LivePose } from './model-pose';
 import * as X from './px';
-import { GUARD, GUARD_NAME, N_EL, elementName, twoHanded } from '@wizard-sim/sim';
+import { ARMS, GUARD, GUARD_NAME, N_EL, elementName, twoHanded } from '@wizard-sim/sim';
 
 const TAU = Math.PI * 2;
 
@@ -33,6 +33,9 @@ const SHOT_WIND = 0.5;
 const SHOT_TIMING: Record<string, { wind: number; lead: number; after: number }> = {
   // the lash keeps its whole wind-up (from 0.125 s: the hand drawn back behind the shoulder by 0.63, raised overhead
   // by 1.0, cracked forward at 1.125; clip-paths.mjs), so the strand is seen going out behind first (#6)
+  // the sword is a timed blow (TIMED): its clip reaches contact on the game's blow, then follows through over the rest
+  // of the Strike's recovery (0.8 - 0.14 s)
+  attack0: { wind: 0, lead: 0, after: (1.33 - 0.56) / 0.66 },
   shoot: { wind: 1, lead: 0.35, after: 2 }, thrust: { wind: SHOT_WIND, lead: SHOT_LEAD, after: 3 }, lash: { wind: 1, lead: 0.3, after: 2.5 },
   bolt: { wind: SHOT_WIND, lead: 0.12, after: 1.6 },
 };
@@ -76,11 +79,13 @@ const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; r
   // held Heavy keeps it raised (`coil`, the clip time held while charging), its release a bigger smash; the Sweep holds
   // the swing's mid-point out level while the body turns once. Strikes in quick succession go on through a combo.
   // The haft swings on its own arc (`arc`, SMASH_ARC), the head lagging and then whipping over.
-  smash: { path: [[0, 0.1], [0.2, 0.66], [0.3, 0.9], [0.45, 1.0], [0.8, 1.75]], ready: 1.75, linger: 0.3, hl: 0.1, turn: 55, free: true, coil: 0.7, arc: SMASH_ARC },
+  // The maul is a timed blow (TIMED): the wind-up plays from the press, so these paths start at the contact frame on
+  // the game's blow and follow through over the rest of the Strike's recovery (1.4 - 0.38 s).
+  smash: { path: [[0, 0.9], [0.15, 1.0], [1.0, 1.75]], ready: 1.75, linger: 0.3, hl: 0.1, turn: 55, free: true, coil: 0.7, arc: SMASH_ARC },
   // the combo's second blow: a flat swing across from right to left (attack-maul-swing.glb, the hands crossing the
   // front at 0.5 s), then the next Strike smashes again
-  smashCombo1: { path: [[0, 0.15], [0.15, 0.32], [0.3, 0.55], [0.45, 0.78], [0.8, 1.6]], ready: 1.6, linger: 0.3, hl: 0.1, turn: 0, free: true, arc: SWING_ARC, clip: 'swing' },
-  smashHeavy: { path: [[0, 0.7], [0.12, 0.92], [0.45, 1.05], [0.8, 1.75]], ready: 1.75, linger: 0, hl: 0.12, turn: 55, free: true, arc: SMASH_ARC },
+  smashCombo1: { path: [[0, 0.52], [0.15, 0.78], [1.0, 1.6]], ready: 1.6, linger: 0.3, hl: 0.1, turn: 0, free: true, arc: SWING_ARC, clip: 'swing' },
+  smashHeavy: { path: [[0, 0.92], [0.33, 1.05], [0.68, 1.75]], ready: 1.75, linger: 0, hl: 0.12, turn: 55, free: true, arc: SMASH_ARC },
   smashSweep: { path: [[0, 0.7], [0.06, 0.86], [0.3, 0.88], [0.5, 1.6]], ready: 1.75, linger: 0, hl: 0.12, turn: 55, free: true, haft: 0.2, spin: 0.42 * 0.7 },
   // the bow (Archery Shot, release at 3.25 s): a shot from the drawn pose, then held drawn for `linger`, and drawn
   // whenever the aim is on an enemy in range (`raise`, RigState.aimed), so the instant shot finishes a short release
@@ -98,6 +103,27 @@ const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; r
   // which also makes the ready stance (0.25 s, drawn back) left shoulder forward, as a spearman stands
   jab: { path: [[0, 0.25], [0.1, 0.7], [0.16, 0.95], [0.4, 1.55]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 49 },
 };
+/**
+ * Timed blows (ARMS.strikeStartup, the sword and the maul): the clip's wind-up (`start` to `cocked`) plays from the press
+ * over the startup less the snap, holds cocked while RMB is held (a Heavy's charge pose is `charge`), and the snap from
+ * cocked to `contact` ends exactly on the game's blow, where the moveset's path (or SHOT_TIMING) takes over. Keys are
+ * clip seconds (scripts/clip-paths.mjs). why: design/2026-12-15-weapon-blow-timeline
+ */
+export const TIMED: Record<string, { key: string; strike: readonly TimedClip[]; heavy: TimedClip }> = {
+  // the sword's charge holds the blade low across the body (0.2), where the camera sees it. why: code/2026-12-15-timed-blow-drawing
+  sword: { key: 'fire', strike: [{ clip: 'attack0', start: 0, cocked: 0.36, contact: 0.56 }], heavy: { clip: 'attack0', start: 0, cocked: 0.2, contact: 0.56 } },
+  earthmaul: {
+    key: 'earth',
+    strike: [{ clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.9, set: 'smash' }, { clip: 'swing', start: 0.15, cocked: 0.32, contact: 0.52, set: 'smashCombo1' }],
+    heavy: { clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.92, set: 'smashHeavy' },
+  },
+};
+interface TimedClip { clip: string; start: number; cocked: number; contact: number; set?: string }
+/** Where a timed blow's clip is: `since` s after the press, `to` s before contact (NaN while held), wind-up `wind` s, snap `snap` s. */
+export function timedClipTime(c: TimedClip, since: number, to: number, wind: number, snap: number): number {
+  if (to === to && to <= snap) return c.contact - (c.contact - c.cocked) * (snap > 0 ? to / snap : 0);
+  return c.start + (c.cocked - c.start) * smooth01(wind > 0 ? since / wind : 1);
+}
 /** A Strike within COMBO_GAP s of the end of the last one's recovery (ARMS.strikeRecovery) moves its combo on, through COMBO_LEN blows (MOVESETS `Combo`n). */
 export const COMBO_GAP = 0.5, COMBO_LEN = 2;
 /** A Strike's place in its combo (RigState.combo), from the last one's place, the seconds since it and its weapon's Strike recovery (view3d/bodies-track.ts uses this). */
@@ -193,6 +219,17 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     const free = (m: { free?: boolean; haft?: number; arc?: readonly (readonly [number, number, number])[] }, t: number) =>
       (m.arc ? { arc: arcAt(m.arc, t) } : m.haft !== undefined ? { haft: m.haft } : m.free ? {} : { aim: 1 });
     const busy = s.cast > 0 || s.block > 0;
+    // a timed weapon's blow, from the press to the contact (TIMED)
+    const tw = TIMED[props[0]];
+    if (tw && s.tb && meta.clips[tw.strike[0].clip]) {
+      const heavyBlow = s.tb === 2, c = heavyBlow ? tw.heavy : tw.strike[s.combo % tw.strike.length], set = c.set ? MOVESETS[c.set] : undefined;
+      const st = ARMS.strikeStartup[tw.key] ?? 0, snap = (heavyBlow ? ARMS.heavySnap : ARMS.strikeSnap)[tw.key] ?? 0;
+      const clip = meta.clips[c.clip] ? c.clip : tw.strike[0].clip;
+      const t = timedClipTime(c, s.tbSince, s.tbTo, Math.max(0.01, st - snap), snap);
+      // a Heavy held: the maul coils further round as it charges, stage by stage (the sinking is bodies.ts's)
+      const coil = heavyBlow && s.tbTo !== s.tbTo && props[0] === 'earthmaul' ? COIL * smooth01(s.stage / 3) : 0;
+      return { move: clip, t, face, flash, seat, grip: 1, ...(set ? free(set, t) : {}), props, turn: (set?.turn ?? 0) + coil, ...under };
+    }
     // a Heavy held: the ready stance, the body coiling further round as it charges
     if (own && s.charge > 0 && !busy) {
       const r = MOVESETS[base];
@@ -226,12 +263,14 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     // on, then eases back
     if (s.shot && !set) {
       const move = s.shot === 1 ? blowOf(props[0]) : s.shot === 2 ? 'area' : 'self';
-      const a = meta.attacks[0], o = move === 'attack0' ? (a ? { first: a.first, hit: a.hit, last: a.last } : undefined) : meta.casts?.[move];
+      const a = meta.attacks[0], o = move === 'attack0' ? (a ? { first: a.first, hit: TIMED.sword.strike[0].contact, last: a.last } : undefined) : meta.casts?.[move];
       if (o && s.shotT >= 0) {
         const t = shotClipTime(o, s.shotT, move), standing = s.spd > 0 ? legs : 'walk';
         // the staff's blow grips the staff firmly (it swings with the hand) and lets it settle upright again after
-        const grip = s.shot === 1 ? smooth01(s.shotT / GRIP_IN) * smooth01((o.last + BLEND - t) / GRIP_OUT) : undefined;
-        const into = 1 - smooth01(s.shotT / SHOT_EASE);
+        // a timed blow (the sword) arrives here at its contact frame, already gripped and out of the standing pose
+        const timed = move === 'attack0';
+        const grip = s.shot === 1 ? (timed ? 1 : smooth01(s.shotT / GRIP_IN)) * smooth01((o.last + BLEND - t) / GRIP_OUT) : undefined;
+        const into = timed ? 0 : 1 - smooth01(s.shotT / SHOT_EASE);
         const aim = move === 'thrust' ? grip : undefined;   // the shaft thrusts along the facing, not along the hand's tilt
         if (t <= o.last) return { move, t, face, flash, seat, grip, aim, props, ...under, ...(into > 0 ? { move2: standing, t2: s.spd > 0 ? step(legs) : 0, w2: into } : {}) };
         const out = after(move, o.last, (t - o.last) / shotRate(move), { seat, grip, aim, props, ...under });

@@ -2417,6 +2417,23 @@ window.ROUNDS = [
     general: 'Anything else about the models',
   },
   {
+    id: 'arms-2',
+    group: 'Sigil',
+    topic: 'Weapons',
+    tab: 'Feel, pilot',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'Sword and maul pilot: the blow lands when the weapon connects',
+    lead: "The weapon pilot you approved, on the Flame sword and the Stone maul only. Before: the game decided a Strike on RMB release and drew its crescent or rubble at once, then the body wound up afterwards, so the effect came 0.2 to 0.3 s before the weapon visibly connected. After: the Strike winds up from the press and lands on its contact frame, and the effect starts there. A hit holds the swing and the goblin for a moment (hit-stop; the maul and Heavies also kick the camera), and a held Heavy charges in three stages with its own look. The same inputs in every clip: tap, tap, tap; then RMB held past a full charge; release. Goblins can't die here, and the first maul hit knocks them out of reach, so its later blows hit the floor.",
+    items: [
+      { id: "sword", title: "Flame sword", text: "Before and after, at the game camera (view 26) and close. Wind-up 0.14 s from the press, then the crescent on contact. Charging, the blade is held low and heats from the tip: orange, yellow, then white, with a flash at each stage.", vid: [["arm-2-sword-before-game.mp4", 'Before, game camera'], ["arm-2-sword-after-game.mp4", 'After, game camera'], ["arm-2-sword-before-close.mp4", 'Before, close'], ["arm-2-sword-after-close.mp4", 'After, close'], ["arm-2-sword-slow.mp4", 'After, quarter speed: a red frame marks each contact tick']], ask: "How does the sword feel now?" },
+      { id: "maul", title: "Stone maul", text: "Before and after, at the game camera (view 26) and close. Wind-up 0.38 s from the press: overhead smash, the flat swing, smash again. Charging, it is held overhead, the wizard sinks a little and stones lift from the floor to cling to the head.", vid: [["arm-2-maul-before-game.mp4", 'Before, game camera'], ["arm-2-maul-after-game.mp4", 'After, game camera'], ["arm-2-maul-before-close.mp4", 'Before, close'], ["arm-2-maul-after-close.mp4", 'After, close'], ["arm-2-maul-slow.mp4", 'After, quarter speed: a red frame marks each contact tick']], ask: "How does the maul feel now?" },
+      { id: "charge", title: "The charge looks", text: "The sword's heating blade and the maul's gathering stones replace the gem swirl at the hand for these two. Claude's note: from the game camera the sword's charge is small, and its licks read whiter than orange at the first stage.", ask: "Keep the charge looks?" },
+      { id: "rollout", title: "The other weapons", text: "If this feels right, the spear, trident, whip, wand and bow get the same timeline: their own wind-up from the press, contact on their clip's contact frame, and hit-stop.", ask: "Roll it out to the other weapons?", choices: [['yes', 'Yes'], ['tune', 'After changes'], ['no', 'No']] },
+    ],
+    general: 'Anything else about how the weapons feel',
+  },
+  {
     id: 'shield-11',
     group: 'Shield',
     topic: 'Guards',

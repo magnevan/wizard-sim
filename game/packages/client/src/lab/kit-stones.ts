@@ -13,7 +13,7 @@
  * Weathered materials (WEATHERED) add a third, small texture: how worn the ground is round each cell.
  */
 import * as THREE from 'three';
-import { GROUND_GLSL } from './kit-ground';
+import { GROUND_GLSL, setJointWeeds } from './kit-ground';
 import { STONE_STYLES } from './stone-styles';
 
 type Stone = { m: string; h: number; q: number[][]; r: number; c: number[]; t: number; a: number; b: number; w?: number; x?: number };
@@ -54,11 +54,11 @@ export const STONE_U = {
   stLawnV: { value: 0 },
 };
 /** Per material: its palette (linear), joint colour, tone, bevel and grain, and its sheet of painted stones with each cell's mean. */
-export const STONE_PAINT: Record<string, { pal: { value: THREE.Vector3[] }; joint: { value: THREE.Vector3 }; k: { value: THREE.Vector4 }; sheet: { value: THREE.Texture | null }; mean: { value: THREE.Vector3[] }; lk: { value: THREE.Vector4 }; lk2: { value: THREE.Vector4 } }> = {};
+export const STONE_PAINT: Record<string, { pal: { value: THREE.Vector3[] }; joint: { value: THREE.Vector3 }; k: { value: THREE.Vector4 }; sheet: { value: THREE.Texture | null }; mean: { value: THREE.Vector3[] }; lk: { value: THREE.Vector4 }; lk2: { value: THREE.Vector4 }; lk3: { value: THREE.Vector4 } }> = {};
 for (const m of STONE_MATS) {
   STONE_PAINT[m] = { pal: { value: Array.from({ length: 6 }, () => new THREE.Vector3(1, 1, 1)) }, joint: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, k: { value: new THREE.Vector4(0.06, 0.035, 0.7, 0) },
     sheet: { value: null }, mean: { value: Array.from({ length: sheetOf(m).n }, () => new THREE.Vector3(1, 1, 1)) },
-    lk: { value: new THREE.Vector4(1, 1, 1, 1) }, lk2: { value: new THREE.Vector4(1, 0, 0, 0) } };
+    lk: { value: new THREE.Vector4(1, 1, 1, 1) }, lk2: { value: new THREE.Vector4(1, 0, 0, 0) }, lk3: { value: new THREE.Vector4(0, 0, 0, 0) } };
 }
 const SHEET_TEX: Record<string, Promise<{ tex: THREE.Texture; mean: THREE.Vector3[] }>> = {};
 
@@ -85,6 +85,7 @@ async function sheetMeans(tex: THREE.Texture, SHEET: Sheet): Promise<THREE.Vecto
 export async function loadStones(scene: string, server = false): Promise<boolean> {
   const url = server ? `/__map/stones?name=${scene}` : Object.entries(layoutUrls).find(([p]) => p.endsWith(`/${scene}-stones.json`))?.[1];
   const res = url ? await fetch(url).catch(() => null) : null;
+  setJointWeeds([]);
   if (!res?.ok) { STONE_U.stOn.value = 0; return false; }
   const L = await res.json() as Layout;
   const st = L.stones.filter((s) => STONE_MATS.includes(s.m) && s.q.length >= 3 && s.q.length <= MAXV);
@@ -140,15 +141,42 @@ export async function loadStones(scene: string, server = false): Promise<boolean
     const P = L.mats[m]; if (!P) continue;
     STONE_PAINT[m].pal.value = P.pal.map(lin); STONE_PAINT[m].joint.value = lin(P.jointc);
     STONE_PAINT[m].k.value.set(P.tone, P.bevel, P.grain, 0);
-    const lk = P.look ?? [1, 1, 1, 1, 1, 0, 0, 0];   // (a weathered style's look: tools/kit/stone_styles.py)
-    STONE_PAINT[m].lk.value.set(lk[0], lk[1], lk[2], lk[3]); STONE_PAINT[m].lk2.value.set(lk[4], lk[5], lk[6], lk[7]);
+    const lk = lookOf(P);   // (a weathered style's look: tools/kit/stone_styles.py)
+    STONE_PAINT[m].lk.value.set(lk[0], lk[1], lk[2], lk[3]); STONE_PAINT[m].lk2.value.set(lk[4], lk[5], lk[6], lk[7]); STONE_PAINT[m].lk3.value.set(lk[8], lk[9], lk[10], lk[11]);
   }
+  setJointWeeds(jointWeeds(L));
   // (the editor loads them again after each edit: the old ones are let go)
   STONE_U.stTab.value?.dispose(); STONE_U.stGrid.value?.dispose(); STONE_U.stWear.value?.dispose();
   STONE_U.stTab.value = tabT; STONE_U.stGrid.value = gridT; STONE_U.stWear.value = wearT;
   STONE_U.stGridO.value.set(x0, y0); STONE_U.stGridN.value.set(nx, ny);
   STONE_U.stOn.value = 1;
   return true;
+}
+
+/** A weathered material's look (stone_styles.py): twelve numbers, weathered's own when the layout gives none. */
+const lookOf = (P: MatPaint): number[] => { const d = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]; return d.map((v, i) => P.look?.[i] ?? v); };
+
+/**
+ * Weeds in a worn style's joints (look[9]: how many): small grass fans (kit-ground.ts marginGrass) at stones' corners,
+ * more on worn stones, and bigger clumps where a stone is missing. Placed by each stone's own position, so they come
+ * back the same.
+ */
+function jointWeeds(L: Layout): { x: number; y: number; h: number; s: number; long: boolean }[] {
+  const out: { x: number; y: number; h: number; s: number; long: boolean }[] = [];
+  const rnd = (a: number, b: number, k: number) => { const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  for (const s of L.stones) {
+    const P = L.mats[s.m]; if (!P || !WEATHERED.has(s.m)) continue;
+    const n = lookOf(P)[9], w = s.w ?? 0; if (n <= 0) continue;
+    const [cx, cy] = s.c;
+    if (s.x) {   // a missing stone: a clump in its hole
+      if (rnd(cx, cy, 1) < n * 0.7) out.push({ x: cx + (rnd(cx, cy, 2) - 0.5) * s.a, y: cy + (rnd(cx, cy, 3) - 0.5) * s.b, h: s.h, s: 0.4 + 0.35 * rnd(cx, cy, 4), long: rnd(cx, cy, 5) < 0.5 });
+      continue;
+    }
+    if (!s.q.length || rnd(cx, cy, 6) > n * (0.06 + 0.5 * w)) continue;
+    const v = s.q[Math.floor(rnd(cx, cy, 7) * s.q.length)], dx = v[0] - cx, dy = v[1] - cy, d = Math.hypot(dx, dy) || 1, out_ = s.r + 0.03;
+    out.push({ x: v[0] + (dx / d) * out_, y: v[1] + (dy / d) * out_, h: s.h, s: 0.2 + 0.25 * rnd(cx, cy, 8) + 0.2 * w, long: false });
+  }
+  return out;
 }
 
 /**
@@ -202,7 +230,7 @@ export const LAWN_VARY = GROUND_GLSL;
 /** The fragment shader's declarations for a laid floor (matId: its place in STONE_MATS). */
 export const stoneDecl = (matId: number) => `${WEATHERED.has(STONE_MATS[matId]) ? LAWN_VARY : ''}
 uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WEATHERED.has(STONE_MATS[matId]) ? ', stWear, stLawn; uniform float stLawnS, stLawnV' : ''}; uniform vec2 stGridO, stGridN;
-uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;${WEATHERED.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2;' : ''}
+uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;${WEATHERED.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2, stLk3;' : ''}
 vec3 stNrm = vec3(0.0, 1.0, 0.0); float stLaid = 0.0;
 // the floor point's screen derivatives, set by the host at its top, outside any branch (as grDx in kit-ground.ts)
 vec2 stDx = vec2(0.0), stDy = vec2(0.0);
@@ -258,12 +286,20 @@ export const stoneFrag = (matId: number) => {
     vec3 earth = grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, p, 0.0, 0.15 + 0.25 * wf) * 0.96
                                  : mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.75) * vec3(0.9, 0.86, 0.82);
     vec3 ground = mix(earth, lawnC, smoothstep(0.35, 0.65, wf + (gN - 0.5) * 0.8));
+    // half buried (look: bury): drifts of soil and turf washed over the paving, across stones and joints alike, more
+    // where it's worn; grass grows in the drift's middle, bare soil at its thinning edge
+    float bn = stNoise(p * 0.9 + 21.0) * 0.55 + stNoise(p * 2.3 + 5.0) * 0.3 + stNoise(p * 7.0 + 9.0) * 0.15;
+    float bury = stLk3.x * (bn - 0.66 + 0.45 * wf);
+    ground = mix(ground, mix(earth * 0.92, lawnC, smoothstep(0.05, 0.25, bury)), smoothstep(0.0, 0.08, bury));
     diffuseColor.rgb = ground;
     float sw = 0.0;
     if (bestI >= 0.0) {
       sw = floor(stTx(bestI, 1).w / 1024.0) / 31.0;
       bestE += (stNoise(p * 9.0 + bestI) - 0.4) * (0.025 + 0.09 * sw) * stLk.w;          // chipped, uneven rims: more on worn stones
       bestE += smoothstep(0.7, 1.05, wf + (gN - 0.5) * 0.7) * 0.3 * stLk2.x;              // grass growing over them toward the lawn
+      bestE += max(bury, 0.0) * 1.2;                                                       // under the drift
+      // broken corners: bites out of the rim, bigger on worn stones (look: chip)
+      bestE += stLk.w * smoothstep(0.5, 0.8, stNoise(p * 4.2 + bestI * 7.1)) * (0.03 + 0.11 * sw);
     }` : ''}
     if (bestI >= 0.0 && bestE < 0.12) {
       stLaid = 1.0;
@@ -291,6 +327,19 @@ export const stoneFrag = (matId: number) => {
       float depth = -bestE - ${MORTAR.toFixed(3)}, aa = (abs(dot(bestDir, stDx)) + abs(dot(bestDir, stDy))) * 1.2 + 0.002, wb = stK.y * 1.8;
       float k = smoothstep(-aa, aa, depth);
       float ao = 0.84 + 0.16 * clamp(depth / (wb * 1.6), 0.0, 1.0);${weath ? `
+      // variation over the road: broad drifts of tone and warmth, and now and then an odd stone, a repair in other stone (look: drift, odd)
+      col *= (1.0 + stLk2.z * 0.45 * (stNoise(p * 0.21 + 40.0) - 0.5)) * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), stLk2.z * stNoise(p * 0.13 + 70.0));
+      if (stHash(bestI + 101.0) < stLk2.w) col *= mix(vec3(0.74, 0.72, 0.72), vec3(1.16, 1.0, 0.84), stHash(bestI + 103.0));
+      // a crack across some stones, one side sunk a little (look: crack)
+      float crk = 0.0, cr = stHash(bestI + 83.0);
+      if (cr < stLk3.z * (0.12 + 0.6 * sw)) {
+        vec2 cn = vec2(cos(cr * 400.0), sin(cr * 400.0));
+        float cd = dot(d, cn) - (stHash(bestI + 91.0) - 0.5) * min(h1.x, h1.y) * 0.9 + (stNoise(p * 13.0 + bestI) - 0.5) * 0.06;
+        float cw = 0.006 + 0.012 * sw;
+        crk = (1.0 - smoothstep(cw, cw + aa, abs(cd))) * k;
+        col *= cd > 0.0 ? 0.9 : 1.0;
+      }
+      col *= 1.0 - 0.3 * smoothstep(-0.12, 0.0, bury);   // soil-stained where the drift is about to cover it
       // stains, then moss creeping in over the rim in patches (more on worn stones and toward the lawn)
       float mn = stNoise(p * 5.0 + 3.0) * 0.6 + stNoise(p * 1.6) * 0.4;
       col *= 1.0 - min(0.85, 0.2 * stLk.z * smoothstep(0.45, 0.9, stNoise(p * 2.7 + 7.0)) * (0.4 + 0.6 * sw));
@@ -303,11 +352,14 @@ export const stoneFrag = (matId: number) => {
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));
-      diffuseColor.rgb = mix(jointC, col * ao, k);` : `
+      diffuseColor.rgb = mix(jointC, col * ao, k);
+      diffuseColor.rgb = mix(diffuseColor.rgb, jointC * 0.8, crk);` : `
       diffuseColor.rgb = mix(stJoint, col * ao, k);`}
       float bev = clamp(depth / wb, 0.0, 1.0);
       float slope = k * (1.0 - bev) * (1.0 - bev) * 2.2;   // steepest at the stone's edge, flat on its face
-      stNrm = normalize(vec3(bestDir.x * slope, 1.0, bestDir.y * slope));
+      stNrm = normalize(vec3(bestDir.x * slope, 1.0, bestDir.y * slope));${weath ? `
+      // worn stones sit unevenly, each tipped its own way (look: tilt)
+      stNrm = normalize(stNrm + vec3(stHash(bestI + 5.0) - 0.5, 0.0, stHash(bestI + 9.0) - 0.5) * stLk3.w * (0.1 + 0.3 * sw));` : ''}
     }
   }
 `;

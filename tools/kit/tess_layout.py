@@ -41,7 +41,7 @@ LAID = ('road', 'cobble', 'weathered', *stone_styles.STYLES)
 # `patch` u over `dirt`), and a few (`loose`) anywhere.
 WEAR = {'weathered': dict(edge=1.5, patch=3.5, dirt=0.76, loose=0.03), **{m: s['wear'] for m, s in stone_styles.STYLES.items()}}
 # how the shader paints each weathered material (stone_styles.py's `look`; weathered's own is all ones)
-LOOK = {'weathered': [1, 1, 1, 1, 1, 0, 0, 0], **{m: s['look'] for m, s in stone_styles.STYLES.items()}}
+LOOK = {'weathered': [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], **{m: s['look'] for m, s in stone_styles.STYLES.items()}}
 LAWNS = ('lawn', 'meadow')   # the floors weathered paving frays into (the meadow: the infirmary's, 2026-11-27)
 NEAR_LAWN = 0.35   # u: an edge of the paving within this of a lawn floor (at about its height) is where it meets the lawn
 

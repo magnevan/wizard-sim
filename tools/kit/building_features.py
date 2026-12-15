@@ -11,6 +11,37 @@ def r4(x):
     return math.floor(x * 1e4 + 0.5) / 1e4
 
 
+def jsround(x):
+    """JavaScript's Math.round (halves up), not Python's round (halves to even), so counts match features.ts."""
+    return math.floor(x + 0.5)
+
+
+# the numbers each kind needs, as features.ts NEEDS: a feature missing one, or holding something else there, is skipped
+NEEDS = dict(tower=('width', 'out', 'from', 'rise', 'spire'), chimneys=('count', 'width', 'depth', 'rise'), crossGable=('count', 'width', 'out'),
+             raise_=('at', 'width', 'by'), porch=('wall', 'at', 'width', 'depth', 'height', 'landing', 'pitch'))
+# a tower starting lower than this stands on the ground (features.ts GROUND_TOWER)
+GROUND_TOWER = 2.4
+
+
+def _num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def valid(f):
+    """Whether a feature has an id, every number its kind needs, numbers in the optional ones it has and lists of numbers for
+    its walls and corners (features.ts valid)."""
+    if not isinstance(f, dict) or not isinstance(f.get('id'), str): return False
+    if any(f.get(k) is not None and not _num(f[k]) for k in ('along', 'stage', 'back', 'pitch')): return False
+    need = NEEDS.get('raise_' if f.get('kind') == 'raise' else f.get('kind'))
+    if need is None or not all(_num(f.get(k)) for k in need): return False
+    return all(f.get(k) is None or (isinstance(f[k], list) and all(_num(x) for x in f[k])) for k in ('walls', 'corners'))
+
+
+def cross_count(count, length):
+    """How many cross gables fit on a wall: `count`, fewer where each would come out narrower than 0.8 m (0: none fit)."""
+    return max(0, min(max(1, jsround(count)), math.floor((length - 0.3) / 1.1 + 1e-9)))
+
+
 def _area(p):
     return sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p))) / 2
 
@@ -94,7 +125,7 @@ def ground_parts(v, f, cell):
     if kind == 'tower':
         sides = {'square': 4, 'octagon': 8}.get(f.get('shape'), 12)
         w = max(0.6, f['width'])
-        if f.get('from', 0) > 0.05: return []
+        if f['from'] >= GROUND_TOWER: return []
         spots = []
         for i, e in enumerate(ws):
             if f.get('at') == 'corner':
@@ -123,7 +154,8 @@ def ground_parts(v, f, cell):
         for i, e in enumerate(ws):
             if kinds[i] != 'eave' or (f.get('walls') is not None and i not in f['walls']): continue
             reach = max(0.5, (cx - e['a'][0]) * -e['n'][0] + (cy - e['a'][1]) * -e['n'][1])
-            n = max(1, round(f['count']))
+            n = cross_count(f['count'], e['len'])
+            if n < 1: continue
             w = min(max(0.8, f['width']), e['len'] / n - 0.3)
             for k in range(n):
                 t = e['len'] * (k + 0.5) / n
@@ -132,7 +164,7 @@ def ground_parts(v, f, cell):
                 add(_rect(mid, e['d'], w / 2, (o + reach) / 2), base0, v['top'], roof=dict(kind='gable'))
                 add.k += 1
     elif kind == 'porch':
-        e = ws[round(f['wall']) % len(ws)]
+        e = ws[jsround(f['wall']) % len(ws)]
         t = e['len'] * min(1, max(0, f['at']))
         w, dp, land = max(1.2, f['width']), max(0.8, f['depth']), max(0.15, min(0.75, f['landing']))
         P = lambda s, o: [e['a'][0] + e['d'][0] * s + e['n'][0] * o, e['a'][1] + e['d'][1] * s + e['n'][1] * o]
@@ -154,5 +186,5 @@ def ground_volumes(doc):
         out.append(v)
         if len(v.get('poly') or []) < 3: continue
         for f in v.get('features') or []:
-            if not f.get('hidden'): out.extend(ground_parts(v, f, cell))
+            if not f.get('hidden') and valid(f): out.extend(ground_parts(v, f, cell))
     return out

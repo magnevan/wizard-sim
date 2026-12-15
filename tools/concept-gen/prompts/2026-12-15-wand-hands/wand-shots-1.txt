@@ -1,0 +1,15 @@
+Generate one image with your image generation tool, then save it as wand-shots-1.png in the current directory. Reply with just the file name.
+
+Three images are attached. The first is a frame of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard holding a short wand, green goblins around him. Keep this scene, camera, floor and characters in every panel. The second is the wand itself: a dark claw holding a live orb. The third is our approved Arcane charge concept, which shows Arcane's look: saturated magenta to white-hot plasma, discrete magic circles and runes, crisp afterimage rings, a dark violet rim line so it reads on stone.
+
+We are redesigning the ARCANE WAND's attacks from scratch. The wand fires a quick light bolt on each tap (several a second), a big charged bolt after a held charge, and the orb in its claw is the weapon's heart. Arcane is raw magic, concentrated: "a tank of compressed magic", discrete and geometric, not organic, not round balls or marbles.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters between them. Each panel is ONE DIFFERENT DIRECTION for the whole wand, shown as a single game-camera moment: the wizard firing a light bolt toward a goblin, with the orb in the claw clearly visible and the bolt in flight, its look at the muzzle and its look on landing.
+1. A needle of white-hot light with a magenta sheath, leaving a thin ruled line that snaps shut behind it; the orb a cut gem with a turning ring of runes.
+2. A spinning glyph disc thrown flat like a blade, edges of crisp magenta light; the orb a small magic circle floating in the claw.
+3. A pressure shot: a lens of compressed air rimmed in magenta, warping the floor it passes over; the orb a pulsing white-hot core in a dark shell.
+4. A chain of three small sigils stamped in a line from wand to goblin, each flashing in turn; the orb a cluster of tiny orbiting runes.
+5. A short plasma lance with ridged tendrils, breaking into crisp shards on the goblin; the orb a slow vortex of magenta plasma.
+6. Your own idea for a wand of compressed raw magic that reads clearly at this camera.
+
+Paint with restraint: readable shapes, Arcane's magenta and white on the pale floor, a clear silhouette for each bolt. No text, no labels, no numbers, no UI, no arrows.

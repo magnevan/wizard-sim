@@ -11,8 +11,7 @@
  *
  * Sigil (makes devices; each binds one Sigil rune while it stands):
  *   Force  a turret that casts the other elements' Force spell at the nearest enemy, drawing each
- *          shot's runes from your pool (it only stalls when you run dry). Alone: the Lens, which amplifies
- *          whatever passes through it.
+ *          shot's runes from your pool (it only stalls when you run dry). Alone: no spell.
  *   Area   orbitals, one per rune, that strike the first enemy close by. Alone: rune motes.
  *   Place  a glyph that goes off as the Place spell when an enemy steps on it; drag for a line glyph.
  *          Alone: the snare glyph, which holds whoever steps on it.
@@ -181,7 +180,7 @@ function turretGap(w: World, k: number): number {
 
 // ---- casting -----------------------------------------------------------------------------------
 
-export const STRUCTURE_SHAPES: readonly string[] = ['wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'lens', 'wand', 'weapon', 'aura'];
+export const STRUCTURE_SHAPES: readonly string[] = ['wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'wand', 'weapon', 'aura'];
 
 /** Raises a structure. (tx, ty) is the clamped cursor; (hx, hy) where a Place drag started. */
 export function castStructure(w: World, src: number, spec: SpellSpec, face: number, tx: number, ty: number, hx: number, hy: number, on = src): void {
@@ -215,12 +214,6 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
     case 'glyph': case 'lineglyph': {
       const k = spec.shape === 'glyph' ? spawnDevice(w, src, DEVICE.glyph, spec, tx, ty) : spawnDevice(w, src, DEVICE.lineglyph, spec, hx, hy, tx, ty);
       if (k >= 0) { w.devices.timer[k] = T(STRUCT.glyphArm); w.devices.charges[k] = runesIn(w.devices.els, k); }
-      break;
-    }
-    case 'lens': {
-      // One lens each: placing another moves it.
-      for (let k = 0; k < MAX_DEVICES; k++) if (w.devices.type[k] === DEVICE.lens && w.devices.owner[k] === src) w.devices.type[k] = DEVICE.none;
-      spawnDevice(w, src, DEVICE.lens, spec, tx, ty);
       break;
     }
     case 'wand': s.wand[src] = 1; s.weapon[src] = 0; s.wandBorn[src] = w.clock[0]; break;

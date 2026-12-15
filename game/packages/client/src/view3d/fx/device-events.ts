@@ -75,7 +75,7 @@ export class DeviceEvents {
         (copy ??= events.slice())[i] = { ...events[i], payload };
         cursor = i + 1;
       }
-      if (standin.sigil || kind || (before !== DEVICE.glyph && before !== DEVICE.lineglyph)) continue;
+      if (standin.sigil || (kind && kind !== before) || (before !== DEVICE.glyph && before !== DEVICE.lineglyph)) continue;
       const i = events.findIndex(
         (e, j) =>
           j >= cursor &&

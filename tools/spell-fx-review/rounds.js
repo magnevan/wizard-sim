@@ -2516,6 +2516,21 @@ window.ROUNDS = [
     general: 'Anything else about how the weapons feel',
   },
   {
+    id: 'arms-7',
+    group: 'Sigil',
+    topic: 'Weapons',
+    tab: 'Polish',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'Polish: the whip chain and the maul between Strikes',
+    lead: "Two small fixes from the weapons list. Everything in arms-6 is kept. Close and at quarter speed; a red frame marks each contact tick (the capture may sit a frame off).",
+    items: [
+      { id: "chain", title: "Lightning whip: the Heavy's chain jumps one by one", text: "The Heavy's lash chains on to more goblins. The jumps all used to flash at once; now each one goes off 60 ms after the one before, so you can follow it from body to body. Drawn only: the game still hits them all on the lash's tick.", vid: [["arm-7-whip-chain-slow.mp4", "The Heavy's lash and its chain"]], ask: "Does the chain read better?" },
+      { id: "maul", title: "Stone maul: between quick Strikes", text: "Between quick Strikes the maul used to settle with its head on the floor by the feet. Now after a smash the head stays down a moment, then the maul comes back up onto the shoulder, and the next smash winds up from there. After the combo's swing it comes back to the swing's raise, held out at the side at hip height (the swing's clip has no shoulder pose); the next smash rises from there.", vid: [["arm-7-maul-taps-slow.mp4", "Three quick Strikes: smash, swing, smash"]], ask: "Better?" },
+    ],
+    general: 'Anything else',
+  },
+  {
     id: 'shield-11',
     group: 'Shield',
     topic: 'Guards',

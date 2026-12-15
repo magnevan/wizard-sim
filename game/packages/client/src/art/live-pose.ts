@@ -96,11 +96,13 @@ const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; r
   // the swing's mid-point out level while the body turns once. Strikes in quick succession go on through a combo.
   // The haft swings on its own arc (`arc`, SMASH_ARC), the head lagging and then whipping over.
   // The maul is a timed blow (TIMED): the wind-up plays from the press, so these paths start at the contact frame on
-  // the game's blow and follow through over the rest of the Strike's recovery (1.4 - 0.38 s).
-  smash: { path: [[0, 0.9], [0.15, 1.0], [1.0, 1.75]], ready: 1.75, linger: 0.3, hl: 0.1, turn: 55, free: true, coil: 0.7, arc: SMASH_ARC },
+  // the game's blow and follow through over the rest of the Strike's recovery (1.4 - 0.38 s): the head stays down a
+  // moment, then the clip plays back to the raise (smash 0.45 s, the swing's 0.3), so between quick Strikes the maul
+  // rests up on the shoulder and the next one winds up from there (TIMED.earthmaul's Strike starts at 0.4).
+  smash: { path: [[0, 0.9], [0.15, 1.0], [0.3, 1.0], [0.75, 0.45]], ready: 0.45, linger: 0.3, hl: 0.1, turn: 55, free: true, coil: 0.7, arc: SMASH_ARC },
   // the combo's second blow: a flat swing across from right to left (attack-maul-swing.glb, the hands crossing the
   // front at 0.5 s), then the next Strike smashes again
-  smashCombo1: { path: [[0, 0.52], [0.15, 0.78], [1.0, 1.6]], ready: 1.6, linger: 0.3, hl: 0.1, turn: 0, free: true, arc: SWING_ARC, clip: 'swing' },
+  smashCombo1: { path: [[0, 0.52], [0.15, 0.78], [0.35, 0.85], [0.3501, 0.32], [0.75, 0.32]], ready: 0.32, linger: 0.3, hl: 0.1, turn: 0, free: true, arc: SWING_ARC, clip: 'swing' },
   smashHeavy: { path: [[0, 0.92], [0.33, 1.05], [0.68, 1.75]], ready: 1.75, linger: 0, hl: 0.12, turn: 55, free: true, arc: SMASH_ARC },
   // the Sweep: struck out level (SWEEP_ARC) on the spin's start, held out while the body turns once with the game's
   // blade (sim sweepTurn), then back over the rest of the recovery
@@ -138,7 +140,7 @@ export const TIMED: Record<string, { key: string; strike: readonly TimedClip[]; 
     sweep: { clip: 'attack0', start: 0, cocked: 0.36, contact: 0.56, turn: -61, path: [[0, 0.56], [SWORD_SPIN, 0.56], [SWORD_SPIN + 0.38, 1.33]] } },
   earthmaul: {
     key: 'earth',
-    strike: [{ clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.9, set: 'smash' }, { clip: 'swing', start: 0.15, cocked: 0.32, contact: 0.52, set: 'smashCombo1' }],
+    strike: [{ clip: 'smash', start: 0.4, cocked: 0.7, contact: 0.9, set: 'smash' }, { clip: 'swing', start: 0.15, cocked: 0.32, contact: 0.52, set: 'smashCombo1' }],
     heavy: { clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.92, set: 'smashHeavy' },
     sweep: { clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.86, set: 'smashSweep' },
   },

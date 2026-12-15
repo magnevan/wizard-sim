@@ -16,15 +16,27 @@
 | bridge-tower | `setpiece.bridge-tower` | at the gorge bridge (walk A) | 8 × 8 u, 24 u tall |
 | road-beacon | `setpiece.road-beacon` | at the bend of walk B | 3 u round, 7.8 u tall |
 
-The other eleven (cart, cliff-rocks-sheet, garth-sundial, meadow-ruin, mossy-log, standing-stone, statue-founder, stone-bench, training-dummy, wayside-shrine, well-head) are sources only, with no kit piece yet. The models: [models.jpg](../reference/meshy-batch-2026-12-15/models.jpg). In place (the battery, the start court, the bridge tower, the road beacon, the infirmary's stack, the battery's stack over its wall): [in-place.jpg](../reference/meshy-batch-2026-12-15/in-place.jpg).
+A second round placed ten of the other eleven as dressing (the lead's list):
+
+| Model | Kit piece | Where |
+|---|---|---|
+| meadow-ruin | `setpiece.meadow-ruin` | the meadow under the battery's wall, beside walk B |
+| wayside-shrine | `dress.wayside-shrine` | above the road down to the infirmary |
+| standing-stone | `dress.standing-stone` | on the shore by walk B |
+| mossy-log | `dress.mossy-log` | beside walk B's lawn run, clear of the planned ambush |
+| cart, well-head, stone-bench, training-dummy | `dress.*` | the yard's upper paving and by its armoury, clear of the drill's markers |
+| garth-sundial | `dress.garth-sundial` | the cloister garth |
+| statue-founder | `dress.statue-founder` | the start court's north side, between the postings board and the bench machine, over the wizards' starts |
+
+The meadow pieces stand 7 to 14 u off the walks, on meadow with room round them. The cliff-rocks-sheet is still a source only: it needs splitting (`split_sheet.py`) before its rocks can be placed. The models: [models.jpg](../reference/meshy-batch-2026-12-15/models.jpg). In place (the battery, the start court, the bridge tower, the road beacon, the infirmary's stack, the battery's stack over its wall): [in-place.jpg](../reference/meshy-batch-2026-12-15/in-place.jpg); the dressing and the taller tower: [dressing.jpg](../reference/meshy-batch-2026-12-15/dressing.jpg).
 
 **How.**
 - The models came at 0.26 to 4.5 million triangles (40 to 175 MB), more than GitHub's 100 MB a file. `tools/kit/trim_src.py` welds them and decimates them to 200,000 triangles, keeping UVs and textures, before they are committed. The full originals stay in the project library (`landmarks/models/`).
 - `fit.py` then fits each source to its kit piece, and `slim.py` shrinks it for the game.
 - The batch's 20 calls (600 credits) are lines in [`tools/meshy/ledger.jsonl`](../../tools/meshy/ledger.jsonl).
 - `fit.py` scales evenly, so the widest side binds. Some footprints grew so the models stand at their height: the postings board to 5 × 1.5 u, the bridge tower to 8 × 8 u and the stack to 9 × 9 u.
+- The defence tower can't be wider than 4 × 4 u: wider, it would lap onto the wall behind it, and a set piece must stand wholly on one terrace. Fitted evenly, it was only about 2.5 m tall, under the 3 m wall. It is now 3.2 u across and stretched up to 3.6 m (`"stretch": true` in kit.json: `fit.py` fills the height on its own), so it stands over the wall.
 - The battery's well and the start court's bench machine replace their stand-in terraces (`t-well`, `t-bench`), so those cells are plain yard and court again.
 
 **Open.**
-- The defence tower can't grow past 4 × 4 u: a wider tower would lap onto the wall behind it, and compile requires a set piece to stand wholly on one terrace. At that width it is about 2.5 m tall, lower than the 3 m wall. Its flame head still clears the wall top (see the stills), but a taller, narrower tower would read better.
 - The bridge tower stands on the grass beside the bridge road, not over it.

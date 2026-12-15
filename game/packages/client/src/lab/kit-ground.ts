@@ -912,7 +912,10 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   m.customProgramCacheKey = () => `${feet ? 'foot-grass-4' : 'margin-grass-8'}-bk-${GROUND_VER}`;
   return (marginMats[feet ? 1 : 0] = m);
 }
-/** Raised grass fans along the margins of the last ground map (buildGround first); null where there are none. */
+let WEEDS: readonly { x: number; y: number; h: number; s: number; long: boolean }[] = [];
+/** Weeds in worn paving's joints (kit-stones.ts jointWeeds; h in metres, s the fan's width in u), grown by marginGrass. */
+export function setJointWeeds(list: readonly { x: number; y: number; h: number; s: number; long: boolean }[]) { WEEDS = list; }
+/** Raised grass fans along the margins of the last ground map (buildGround first), and the joint weeds; null where there are none. */
 export function marginGrass(): THREE.Mesh | null {
   const F = FIELDS;
   if (!F || !GROUND_U.grTuftOn.value) return null;
@@ -976,6 +979,13 @@ export function marginGrass(): THREE.Mesh | null {
       roots.push(jx, F.top[q] * UPM, jy);
       fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
     }
+  }
+  // weeds in worn paving's joints: short fans and sparse tufts, a long clump in a missing stone's hole
+  for (const wd of WEEDS) {
+    const row = wd.long ? 2 : hash(wd.x + 1.1, wd.y) < 0.5 ? 0 : 3;
+    const sp = row * 4 + Math.floor(hash(wd.x + 1.3, wd.y + 5.1) * 4);
+    roots.push(wd.x, wd.h * UPM, wd.y);
+    fans.push(wd.s, wd.s * (0.65 + 0.3 * hash(wd.x, wd.y + 6.6)), hash(wd.x + 2.2, wd.y) > 0.5 ? sp : -sp - 0.0001);
   }
   const n = roots.length / 3;
   if (!n) return null;

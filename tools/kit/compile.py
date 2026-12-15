@@ -27,6 +27,7 @@ from shapely.ops import unary_union
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
+RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
 CLIFF_MIN = 2.0                  # m: an open edge this far over the sea (water, or the rock and sand at its edge) is a sea cliff (cliff.face)
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
@@ -582,7 +583,10 @@ def compile_scene(sc):
         top_g, bot_g, out = fr
         dx, dy = OUT[out]
         top, bot = T[top_g]['h'], T[bot_g]['h']
-        n = round((top - bot) / RISE); length = n * GOING / G            # cells
+        if f.get('style') == 'ramp':     # a sloped road: its run from the drop and its gradient (rise over run)
+            length = (top - bot) / f.get('gradient', RAMP_GRADE) / M_PER_U / G; n = 1
+        else:
+            n = round((top - bot) / RISE); length = n * GOING / G            # cells
         cut = [s for s in segs if s[2] == top_g and on_seg(s[0], (ax, ay), (bx, by)) and on_seg(s[1], (ax, ay), (bx, by))]
         width = math.hypot(bx - ax, by - ay)
         if abs(sum(math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) for s in cut) - width) > 1e-6:
@@ -996,7 +1000,8 @@ def compile_scene(sc):
     inst += list(joints.values())
     for f in flights:
         inst.append(dict(p='connector.flight', x=f['a'][0] * G, y=f['a'][1] * G, x2=f['b'][0] * G, y2=f['b'][1] * G,
-                         dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id']))
+                         dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id'],
+                         **({'style': 'ramp'} if f.get('style') == 'ramp' else {})))
 
     # ---- vignettes: on flat ground, clear of flights and their landings ----
     fl_zones, fl_paths = [], []

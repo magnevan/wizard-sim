@@ -1,0 +1,123 @@
+/**
+ * A battery set into a kit scene, drawn (sim battery.ts, battery-waves.ts): what the kit scene can't say yet, as grey
+ * stand-ins. Each defence's head on its tower turns to where its driver aims; a wizard driving one is drawn at the
+ * circle they stepped up from, and its fire leaves the head's muzzle (the sim keeps their body there, past the wall); the
+ * possession circles glow while a defence can be taken; the stakes stand on the killing ground until the lesson moves
+ * on; and the feed lines (the scene's `feed-*` glyph paths) follow the well's flow, out when it runs dry, lit again by
+ * the repair. The battery room has no kit scene, so this draws only a battery in one (the opening's one world).
+ */
+import * as THREE from 'three';
+import { BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { glyphIds, setGlyphState } from '../lab/kit-glyph';
+
+/** m: the stand-in towers' height (kit.json setpiece.gate-tower), where a head sits. */
+const TOWER_H = 8;
+/** m: how high over the muzzle's ground a defence's fire leaves (about the head's barrel, seen from the field). */
+const MUZZLE_H = 2.4;
+/** Straight out from the wall, north, in turns (battery.ts STRAIGHT_OUT). */
+const OUT = 0.75;
+const BRASS = new THREE.MeshStandardMaterial({ color: 0xb08a4a, metalness: 0.6, roughness: 0.45 });
+const IRON = new THREE.MeshStandardMaterial({ color: 0x3a3632, metalness: 0.5, roughness: 0.6 });
+const WOOD = new THREE.MeshStandardMaterial({ color: 0x6b4f33, roughness: 0.9 });
+
+type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
+
+export class BatteryView {
+  readonly group = new THREE.Group();
+  private site: BatterySite | null = null;
+  private heads: THREE.Object3D[] = [];
+  private circles: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private stakes = new THREE.Group();
+  private feeds: string[] = [];
+  private feedLevel = -1;
+  private world: World | null = null;
+
+  constructor(parent: THREE.Object3D) {
+    this.group.name = 'battery';
+    parent.add(this.group);
+  }
+
+  /** Where seat i is drawn while it drives a defence (Bodies3D.standAt), or null. */
+  standAt(w: World, i: number): readonly [number, number] | null {
+    return w.battery && i < MAX_SEATS && w.battery.drive[i] >= 0 ? [w.battery.homeX[i], w.battery.homeY[i]] : null;
+  }
+
+  /** Where seat i's spells leave while it drives a defence (sim x, height m, sim y), or null. */
+  castAt(w: World, i: number, ground: Ground): [number, number, number] | null {
+    if (!w.battery || i >= MAX_SEATS || w.battery.drive[i] < 0) return null;
+    const x = w.bodies.x[i], y = w.bodies.y[i];
+    return [x, ground(x, y).y + MUZZLE_H, y];
+  }
+
+  /** Bring the battery's stand-ins up to the world (built once per room that has one). */
+  sync(w: World, ground: Ground): void {
+    if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) { this.group.visible = false; this.world = null; return; }
+    if (siteOf(w.def) !== this.site) this.build(w, ground);
+    if (this.world !== w) { this.world = w; this.feedLevel = -1; }
+    this.group.visible = true;
+    const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
+    // each head points where its driver aims, else straight out
+    for (let k = 0; k < this.heads.length; k++) {
+      const s = b.drive.indexOf(k);
+      const f = s >= 0 && possessed(w, s) ? w.mode.possession!.face(w, s) : OUT;
+      this.heads[k].rotation.y = -f * Math.PI * 2;
+    }
+    // a circle glows while its defence can be taken (someone near it could step up), dim while it's taken or dead
+    const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
+    for (let k = 0; k < this.circles.length; k++) {
+      let near = false;
+      for (let s = 0; s < MAX_SEATS && !near; s++) if (w.seats.active[s] && pedestalNear(w, s) === k) near = true;
+      const taken = b.drive.includes(k);
+      this.circles[k].material.opacity = !live ? 0.08 : taken ? 0.25 : near ? 0.95 : 0.55;
+    }
+    // the stakes break as the lesson moves on from your arrival
+    this.stakes.visible = !on || step === BSTEP.arrive;
+    // the feed lines carry the well's flow: out once it's dry, back with the repair
+    const level = b.wellT[2] > 0 ? Math.min(1, b.wellT[2] / (WELL.relit * 60)) : wellDry(w) ? 0 : 0.35 + 0.65 * b.flow[0];
+    if (Math.abs(level - this.feedLevel) > 0.02) {
+      const fresh = this.feedLevel < 0;
+      this.feedLevel = level;
+      for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : 0.6);
+    }
+  }
+
+  private build(w: World, ground: Ground): void {
+    this.group.clear();
+    this.heads = []; this.circles = []; this.stakes = new THREE.Group();
+    const site = siteOf(w.def);
+    this.site = site;
+    const p = new THREE.Vector3();
+    for (const [x, y] of site.towers) {
+      const head = new THREE.Group();
+      ground(x, y, p);
+      head.position.set(p.x, p.y + TOWER_H, p.z);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.6, 16), IRON);
+      collar.position.y = 0.3;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.3), BRASS);
+      body.position.y = 1.1;
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.6, 12), IRON);
+      barrel.rotation.z = -Math.PI / 2; barrel.position.set(1.6, 1.15, 0);
+      head.add(collar, body, barrel);
+      this.heads.push(head); this.group.add(head);
+    }
+    for (const [x, y] of site.circles) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.6, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+      ground(x, y, p);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + 0.04, p.z);
+      this.circles.push(ring); this.group.add(ring);
+    }
+    const stake = new THREE.CylinderGeometry(0.09, 0.12, 1.3, 6);
+    for (const [x, y] of site.stakes) {
+      ground(x, y, p);
+      for (const dx of [-0.45, 0, 0.45]) {
+        const m = new THREE.Mesh(stake, WOOD);
+        m.position.set(p.x + dx, p.y + 0.6, p.z + (dx ? 0.1 : -0.1));
+        m.rotation.z = dx * 0.4; m.rotation.x = -0.25;
+        this.stakes.add(m);
+      }
+    }
+    this.group.add(this.stakes);
+    // the scene's feed lines: its glyph paths named feed-* (tools/kit/scenes/battery.scene.json)
+    this.feeds = glyphIds().filter((id) => /(^|\.)feed-/.test(id));
+  }
+}

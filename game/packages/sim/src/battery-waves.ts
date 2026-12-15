@@ -30,8 +30,7 @@ import { ARCH } from './archetypes';
 import { T, WELL } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
-import { propsTagged } from './room';
-import { BATTERY, stepAway } from './battery';
+import { BATTERY, siteOf, stepAway } from './battery';
 import { BTN, type PlayerInput } from './input';
 import { EV, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, unlock, type World } from './world';
 import { spawnEnemy } from './spawn';
@@ -75,10 +74,17 @@ export const BWAVES = {
   spread: 2.4,
 } as const;
 
-const TOWER = 'tower';
-const towersOf = (w: World) => propsTagged(w.def, TOWER);
+const towersOf = (w: World) => siteOf(w.def).towers;
 /** The spot in front of defence k's tower, just outside the wall: its muzzle, where a driver's body stands. */
-export const muzzleOf = (w: World, k: number): [number, number] => [towersOf(w)[k].x, BATTERY.wallY - BATTERY.muzzleGap];
+export const muzzleOf = (w: World, k: number): [number, number] => [towersOf(w)[k][0], siteOf(w.def).wallY - BATTERY.muzzleGap];
+
+/** The stake nearest defence k's tower across the field, or undefined in a battery with none. */
+function stakeOf(w: World, k: number): readonly [number, number] | undefined {
+  const tx = towersOf(w)[k][0], stakes = siteOf(w.def).stakes;
+  let s = stakes[0];
+  for (const p of stakes) if (Math.abs(p[0] - tx) < Math.abs(s[0] - tx)) s = p;
+  return s;
+}
 
 export const driverOf = (w: World, k: number): number => (w.battery ? w.battery.drive.indexOf(k) : -1);
 
@@ -90,12 +96,10 @@ export const driverOf = (w: World, k: number): number => (w.battery ? w.battery.
 export function holdSpot(w: World, i: number, t: number): [number, number] {
   const d = w.battery!, k = t >= 0 ? d.drive[t] : d.lane[i], across = ((i % 5) - 2) * 0.8;
   if (t < 0 && w.enc.state[1] === BSTEP.arrive) {
-    const tx = towersOf(w)[k].x, stakes = propsTagged(w.def, 'stakes');
-    let s = stakes[0];
-    for (const p of stakes) if (Math.abs(p.x - tx) < Math.abs(s.x - tx)) s = p;
-    if (s) return [s.x + across * 1.2, s.y - BWAVES.stakeStand];
+    const s = stakeOf(w, k);
+    if (s) return [s[0] + across * 1.2, s[1] - BWAVES.stakeStand];
   }
-  return [towersOf(w)[k].x + across, BATTERY.wallY - BWAVES.wallStand];
+  return [towersOf(w)[k][0] + across, siteOf(w.def).wallY - BWAVES.wallStand];
 }
 
 /**
@@ -134,13 +138,13 @@ function spawnFromGap(w: World, k: number, arch: number, j: number, lap: number)
  * is dry, one group for each wizard (from the gap nearest the defence of the same number).
  */
 function openGroup(w: World, groups: readonly (readonly [number, number])[]): void {
-  const e = w.enc, d = w.battery!, towers = towersOf(w), gaps = w.def.portals, dry = w.enc.state[1] >= BSTEP.dry;
+  const e = w.enc, d = w.battery!, towers = towersOf(w), gaps = siteOf(w.def).gaps, dry = w.enc.state[1] >= BSTEP.dry;
   const n = groups.reduce((s, [, c]) => s + c, 0);
   for (let k = 0; k < MAX_PORTALS; k++) {
     e.left[k] = e.total[k] = 0;
     if (k >= towers.length || !gaps.length || !(dry ? k < MAX_SEATS && w.seats.active[k] : d.drive.includes(k))) continue;
     let best = 0;
-    for (let g = 1; g < gaps.length; g++) if (Math.abs(gaps[g][0] - towers[k].x) < Math.abs(gaps[best][0] - towers[k].x)) best = g;
+    for (let g = 1; g < gaps.length; g++) if (Math.abs(gaps[g][0] - towers[k][0]) < Math.abs(gaps[best][0] - towers[k][0])) best = g;
     e.px[k] = gaps[best][0]; e.py[k] = gaps[best][1];
     e.left[k] = e.total[k] = n; e.next[k] = k * 6;
   }
@@ -168,8 +172,8 @@ function runDry(w: World): void {
   goStep(w, LESSON, BSTEP.dry); d.wellT[1] = 1;
   w.enc.left.fill(0); // what was still to come out of the trees stays there
   for (let i = 0; i < MAX_SEATS; i++) if (d.drive[i] >= 0) stepAway(w, i);
-  const well = propsTagged(w.def, 'well')[0];
-  if (well) w.events.push({ tick, kind: 'burst', who: -1, x: well.x, y: well.y, amount: 1, look: EL.fire, ev: EV.wellDry, text: 'dry' });
+  const well = siteOf(w.def).well;
+  if (well) w.events.push({ tick, kind: 'burst', who: -1, x: well[0], y: well[1], amount: 1, look: EL.fire, ev: EV.wellDry, text: 'dry' });
 }
 
 /** WELL.gutter after the well runs dry, the gate's fire is out (the view lowers it till then: view-structures.ts curtain). */
@@ -198,8 +202,8 @@ function infuse(w: World): void {
 /** Can seat i stabilize the well now: the fight over, standing within WELL.repairReach of its middle? */
 export function wellNear(w: World, i: number): boolean {
   if (!w.battery || w.enc.state[1] !== BSTEP.after || !alive(w, i)) return false;
-  const well = propsTagged(w.def, 'well')[0];
-  return !!well && len(well.x - w.bodies.x[i], well.y - w.bodies.y[i]) < WELL.repairReach;
+  const well = siteOf(w.def).well;
+  return !!well && len(well[0] - w.bodies.x[i], well[1] - w.bodies.y[i]) < WELL.repairReach;
 }
 
 /** The Use button, on the press edge, at the well once the fight is over: the repair begins (any one wizard's press does it for all). */
@@ -220,11 +224,10 @@ const nobodyAtADefence = (w: World): boolean => !driven(w);
 
 /** As you arrive: goblins hacking at the stakes out in front of every defence (they take their spots: holdSpot). */
 function arrivals(w: World): void {
-  const towers = towersOf(w), stakes = propsTagged(w.def, 'stakes');
+  const towers = towersOf(w);
   for (let k = 0; k < towers.length; k++) {
-    let s = stakes[0];
-    for (const p of stakes) if (Math.abs(p.x - towers[k].x) < Math.abs(s.x - towers[k].x)) s = p;
-    const [x, y] = s ? [s.x, s.y - 2] : muzzleOf(w, k);
+    const s = stakeOf(w, k);
+    const [x, y] = s ? [s[0], s[1] - 2] : muzzleOf(w, k);
     for (let j = 0; j < BWAVES.arrivals; j++) spawnAt(w, k, ARCH.swarmer, x + (j - (BWAVES.arrivals - 1) / 2) * 1.4, y - (j % 2) * 0.5, 0);
   }
 }

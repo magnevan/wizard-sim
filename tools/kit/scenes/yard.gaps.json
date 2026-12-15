@@ -1,0 +1,38 @@
+[
+ {
+  "kind": "building",
+  "what": "the ranges: a plain wall box for now (needs its facade pieces)",
+  "at": [
+   -1.0214769511893975e-15,
+   -27.933482811856493
+  ],
+  "at_c": [
+   22.0,
+   9.0
+  ]
+ },
+ {
+  "kind": "curved-flight",
+  "what": "stairs 6 to 3 m in a shape the kit has no flight for (a sector or ring)",
+  "at": [
+   -17.366459261474933,
+   17.983495008466278
+  ],
+  "at_c": [
+   13.5,
+   32.0
+  ]
+ },
+ {
+  "kind": "building",
+  "what": "armoury: a plain wall box for now (needs its facade pieces)",
+  "at": [
+   -32.27887082421558,
+   -6.861085796986065
+  ],
+  "at_c": [
+   6.0,
+   19.5
+  ]
+ }
+]

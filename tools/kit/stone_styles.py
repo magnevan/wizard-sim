@@ -19,7 +19,8 @@ and the shader's weathered half (kit-stones.ts) reads `look` as two vec4s:
     crack   how many stones are cracked across, one side sunk a little (0)
     tilt    how unevenly worn stones sit, each tipped its own way and so lit differently (0)
 
-`round` (optional) is how far a stone's corners are rounded, as a share of its shorter half-size (tess_proof.ROUND,
+`fray` (optional) lists the floors it frays into at its edge (else tess_layout.LAWNS: lawn and meadow); the client
+must fray into the same ground (stone-styles.ts `fray`). `round` (optional) is how far a stone's corners are rounded, as a share of its shorter half-size (tess_proof.ROUND,
 0.3, otherwise). `weathered` itself stays in tess_proof.py and tess_layout.py; the client's half of this table is
 game/packages/client/src/lab/stone-styles.ts (each style's sheet of painted stones and the tile under its gaps).
 """
@@ -34,13 +35,13 @@ STYLES = {
         wear=dict(edge=0.8, patch=5.0, dirt=0.99, loose=0.004),
         look=[0.25, 0.35, 0.5, 0.5, 0.4, 0.85, 0.6, 0.04, 0.0, 0.12, 0.35, 0.2]),
     # the worn coast road: salt-bleached grey flags of mixed sizes, sand in the joints, broken up in patches where the
-    # sea wind and carts have had it
+    # sea wind and carts have had it; it frays into the shore's sand, not the lawn
     'coast': dict(
         lay=dict(a=0.46, b=0.34, vary=0.3, sizes=[0.6, 0.8, 1.0, 1.2, 1.5], joint=0.055, bevel=0.05, relax=5,
-                 pal=[(146, 144, 136), (134, 132, 126), (156, 152, 140), (124, 124, 120), (142, 138, 126), (160, 154, 140)],
+                 pal=[(156, 148, 132), (144, 136, 122), (166, 156, 138), (134, 128, 116), (152, 142, 124), (170, 160, 140)],
                  jointc=(184, 164, 124), tone=0.1, sheet='weathered', grain=0.95),
-        wear=dict(edge=1.8, patch=3.0, dirt=0.68, loose=0.05),
-        look=[0.4, 1.6, 0.7, 1.4, 0.9, 0.7, 1.0, 0.06, 0.9, 0.6, 0.8, 0.8]),
+        wear=dict(edge=1.8, patch=3.0, dirt=0.68, loose=0.05), fray=('sand',),
+        look=[0.4, 1.6, 0.7, 1.4, 0.9, 0.7, 1.0, 0.06, 0.9, 0.25, 0.8, 0.8]),
     # the military battery: small dark granite setts in tight, regular courses, dark joints, soot; trodden flat, no
     # garden in it
     'setts': dict(

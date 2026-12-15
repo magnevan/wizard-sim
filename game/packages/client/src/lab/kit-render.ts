@@ -229,6 +229,7 @@ async function loadTextures() {
   // (the meadow where there is one: the infirmary's lawns)
   const lawn = RAW.meadow ? 'meadow' : 'lawn';
   STONE_U.stLawn.value = RAW[lawn] ?? RAW.weathered ?? null; STONE_U.stLawnS.value = TILE[lawn] ?? 4; STONE_U.stLawnV.value = VARY.has(lawn) ? 1 : 0;
+  STONE_U.stSand.value = RAW.sand ?? STONE_U.stLawn.value; STONE_U.stSandS.value = TILE.sand ?? 4;
   // (the earth: the painted trodden-earth tile, else the weathered paving's own)
   setGroundArt(RAW['foliage-tufts'], RAW.earth ?? RAW.weathered, (RAW.earth ? TILE.earth : TILE.weathered) ?? 3, RAW.meadow, TILE.meadow ?? 5, RAW['foliage-blossoms']);   // the ground's painted tufts and its earth (kit-ground.ts)
   setSoilArt(RAW.soil, TILE.soil ?? 2.5);   // the fields' turned soil

@@ -56,9 +56,9 @@ def vnoise(x, y, scale, seed):
     return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
 
 
-def lawn_edge(scene_data, h, poly):
+def lawn_edge(scene_data, h, poly, lawns=LAWNS):
     """Where a piece of paving meets lawn at about its height: its outline's stretches beside a lawn floor (or None)."""
-    lawn = [Polygon(p[0], p[1:]).buffer(0) for f in scene_data['floors'] if f['mat'] in LAWNS and abs(f['h'] - h) <= ON for p in f['polys']]
+    lawn = [Polygon(p[0], p[1:]).buffer(0) for f in scene_data['floors'] if f['mat'] in lawns and abs(f['h'] - h) <= ON for p in f['polys']]
     if not lawn: return None
     e = poly.boundary.intersection(unary_union(lawn).buffer(NEAR_LAWN))
     return None if e.is_empty else e
@@ -158,7 +158,7 @@ def lay_scene(name, data, force=False, log=print):
     if not ps:
         if os.path.exists(out): os.remove(out)
         return dict(path=None, laid=0, kept=0)
-    edges = [lawn_edge(data, h, poly) if m in WEAR else None for m, h, poly in ps]
+    edges = [lawn_edge(data, h, poly, stone_styles.STYLES.get(m, {}).get('fray', LAWNS)) if m in WEAR else None for m, h, poly in ps]
     keys = [hashlib.md5(f'{CODE}|{m}|{h}|{poly.wkt}|{e.wkt if e is not None else ""}'.encode()).hexdigest()[:16] for (m, h, poly), e in zip(ps, edges)]
     fp = hashlib.md5(''.join(keys).encode()).hexdigest()
     old = {}

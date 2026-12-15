@@ -52,6 +52,8 @@ export const STONE_U = {
   stLawn: { value: null as THREE.Texture | null }, stLawnS: { value: 4 },
   /** 1 when the lawn is the meadow, which varies over the ground (LAWN_VARY). */
   stLawnV: { value: 0 },
+  /** The sand's tile and its size in u, for styles that fray into the shore (stone-styles.ts fray). */
+  stSand: { value: null as THREE.Texture | null }, stSandS: { value: 4 },
 };
 /** Per material: its palette (linear), joint colour, tone, bevel and grain, and its sheet of painted stones with each cell's mean. */
 export const STONE_PAINT: Record<string, { pal: { value: THREE.Vector3[] }; joint: { value: THREE.Vector3 }; k: { value: THREE.Vector4 }; sheet: { value: THREE.Texture | null }; mean: { value: THREE.Vector3[] }; lk: { value: THREE.Vector4 }; lk2: { value: THREE.Vector4 }; lk3: { value: THREE.Vector4 } }> = {};
@@ -229,7 +231,7 @@ export const LAWN_VARY = GROUND_GLSL;
 
 /** The fragment shader's declarations for a laid floor (matId: its place in STONE_MATS). */
 export const stoneDecl = (matId: number) => `${WEATHERED.has(STONE_MATS[matId]) ? LAWN_VARY : ''}
-uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WEATHERED.has(STONE_MATS[matId]) ? ', stWear, stLawn; uniform float stLawnS, stLawnV' : ''}; uniform vec2 stGridO, stGridN;
+uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WEATHERED.has(STONE_MATS[matId]) ? ', stWear, stLawn, stSand; uniform float stLawnS, stLawnV, stSandS' : ''}; uniform vec2 stGridO, stGridN;
 uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;${WEATHERED.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2, stLk3;' : ''}
 vec3 stNrm = vec3(0.0, 1.0, 0.0); float stLaid = 0.0;
 // the floor point's screen derivatives, set by the host at its top, outside any branch (as grDx in kit-ground.ts)
@@ -281,7 +283,7 @@ export const stoneFrag = (matId: number) => {
     // the ground between and round the stones: the tile's trodden earth, going over to the lawn where the paving frays out
     float wf = textureLod(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN), 0.0).r;
     float gN = stNoise(p * 1.1) * 0.45 + stNoise(p * 3.7 + 11.0) * 0.35 + stNoise(p * 9.0 + 5.0) * 0.2;
-    vec3 lawnC = stLawnV > 0.5 ? groundLawn(stLawn, stLawnS, p) : textureGrad(stLawn, vec2(p.x, -p.y) / stLawnS, vec2(stDx.x, -stDx.y) / stLawnS, vec2(stDy.x, -stDy.y) / stLawnS).rgb;   // (painted blades up the image: its top away from the camera)
+    ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? 'vec3 lawnC = groundSand(stSand, stSandS, p);   // (a coast style frays into the shore)' : 'vec3 lawnC = stLawnV > 0.5 ? groundLawn(stLawn, stLawnS, p) : textureGrad(stLawn, vec2(p.x, -p.y) / stLawnS, vec2(stDx.x, -stDx.y) / stLawnS, vec2(stDy.x, -stDy.y) / stLawnS).rgb;   // (painted blades up the image: its top away from the camera)'}
     // the trodden earth with its relief (kit-ground.ts groundEarthT: swells, pebbles, grit), damper where the lawn creeps in
     vec3 earth = grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, p, 0.0, 0.15 + 0.25 * wf) * 0.96
                                  : mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.75) * vec3(0.9, 0.86, 0.82);

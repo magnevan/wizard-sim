@@ -5,6 +5,7 @@
  * come out in metres as [x, y, up]. why: code/2026-12-06-building-volumes
  */
 import type { Course, Piers, Profile, Stone } from './trim';
+import type { Feature } from './features';
 
 export type Pt = [number, number];
 export type V3 = [number, number, number];
@@ -71,9 +72,10 @@ export type Colonnade = { walls?: number[]; spacing: number; width: number; roun
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
  * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its
  * top to its base. `openings`: its windows and doors. `colonnade`: it stands on columns
- * (and then has no openings).
+ * (and then has no openings). `features`: towers, chimneys, cross gables, a raised ridge, a porch (features.ts), grown into
+ * volumes of their own when drawn; such a grown volume names the one it grew from in `of`, and is never saved.
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; paint?: Record<string, string> };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; paint?: Record<string, string>; features?: Feature[]; of?: string };
 /**
  * The parts of a volume that can be painted, by key, and what each is called. `paint` on a volume names a paint
  * (surface.ts paints()) for any of them; a part with none wears what it is built with.

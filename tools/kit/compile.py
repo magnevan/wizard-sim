@@ -261,6 +261,8 @@ def wears(objs, G, nx, ny, err, label):
 
 
 BUILDINGS = os.path.join(HERE, 'buildings')
+if HERE not in sys.path: sys.path.insert(0, HERE)
+from building_features import ground_volumes  # noqa: E402
 LOW_BLOCK = 0.75                 # m: a flat-topped volume this tall or less, standing on the ground, is a landing one walks on (mesh.ts's low block)
 
 
@@ -317,8 +319,11 @@ def buildings(objs, floor_u, T, G, err, label):
         if not doc or not doc.get('volumes'):
             err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
         cell = doc.get('cell', 1.0)
+        own = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
+        # centred on its own volumes (place.ts footprint); its features' ground parts (a porch, a tower, a pavilion) join them
+        xs = [p[0] * cell for v in own for p in v['poly']]; ys = [p[1] * cell for v in own for p in v['poly']]
+        doc = dict(doc, volumes=ground_volumes(doc))
         vols = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
-        xs = [p[0] * cell for v in vols for p in v['poly']]; ys = [p[1] * cell for v in vols for p in v['poly']]
         mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
         dx, dy = OUT.get(o.get('front', 'S'), OUT['S'])
         ax, ay = o['at'][0] * G, o['at'][1] * G

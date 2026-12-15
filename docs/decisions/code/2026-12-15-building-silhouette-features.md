@@ -1,0 +1,35 @@
+---
+status: accepted
+date: 2026-12-15
+topic: 3D view
+---
+# Silhouette features grow into volumes: towers, turrets, chimneys, cross gables, a raised ridge and a porch
+
+**Context.** The opening map's buildings read as boxes with plain roofs next to the art target (`docs/reference/court-kit/court-whole-paintover.png`: towers with spires, turrets, dormers, gilt finials). The user wants the building kit ([thread](../../threads/building-kit.md)) extended so any footprint can carry towers and turrets with spires, chimneys, cross gables, a stepped ridge and an entrance porch, without hand-placing every piece. Dormers, buttresses and pinnacles already existed.
+
+**Decision.** In `game/packages/client/src/lab/building/features.ts` (the panel is the Roof tab's Silhouette section in `src/lab/editor/building.ts`):
+- A volume carries `features`, each a handful of numbers (`tower`, `chimneys`, `crossGable`, `raise`, `porch`). `expand(doc)` grows each into plain volumes of its own each time the building is drawn, ids `<volume>~<feature>~<n>` with `of` naming the volume. Everything else (shell, courses, piers, openings, finials, capping, leaning roofs, columns, steps) then draws them as it draws any volume. Nothing grown is saved.
+- Grown volumes inherit the volume's stonework: courses hung from the wall top always, those from the base only when the part stands on the same ground, and corner pilasters only on square parts. They inherit roof dressing (capping, finials, raking cornice) and a narrowed copy of the first window set on the faces that show.
+- A tower is a square, octagonal or twelve-sided volume at a corner or against a wall. `from` above 0 makes a turret corbelled on three stepped rings. Its spire is a steep hip roof, so finials and capping come free. A square tower can carry an octagonal belfry with louvres under the spire.
+- Chimney stacks sit on ridge lines (`roofLines`), just inside gable walls, or set back on a slope. Each is a flat-topped volume rising from below the roof to `rise` above it, with a cap and a necking band and one or two pots.
+- A cross gable is a gabled volume running from the wall line (or `out` metres proud, from the ground) back to the volume's middle, so its back end stays under the main roof. Its pitch is lowered if needed to keep its ridge under the main one. With `out` 0 it rises from the wall top behind the cornice.
+- A raised ridge is the volume's footprint clipped to a band along the ridge axis, standing on the wall top `by` metres tall with a copy of the roof, kept 3 cm inside the ends.
+- A porch grows into a landing with steps down its front and a gabled colonnade on it. A round-headed door is added to the wall behind (in the expanded copy only).
+- The editor draws `expand(doc)` and picks a grown part as its volume. `place.ts buildingGroup` draws the expanded building but centres it on the volume's own footprint, as `compile.py` does.
+- `compile.py` gets the ground parts only (porch landing and colonnade, ground towers, pavilions with `out` > 0) from `tools/kit/building_features.py`, which lays them out the same way, line for line. `building-features.test.ts` runs it and compares ids, outlines, heights, steps and column walls.
+
+**Why.** Drawing features as volumes reuses every rule the kit already has, so a tower gets its cornice, windows and finial and a porch gets its columns and steps for free. The features also adapt when a wall moves. Grown, not saved, means a feature stays a few numbers that can be changed, copied and hidden.
+
+**Rejected.**
+- Baking features into the file as ordinary volumes: they would stop following the volume, and a change would mean deleting and redrawing them.
+- Custom meshes per feature (as dormers are): each would need its own courses, windows and finials again.
+- Running the TypeScript layout from compile.py: the repo has no TypeScript runner for node, and the Python mirror is small. Only ground parts matter for walking and collision.
+- Splitting the main roof where a cross gable or raised stretch meets it: the kit never cuts volumes, and the overlap stays hidden under the slates.
+
+**Consequences.**
+- Features are laid out against their own volume, not each other. Two that overlap (a cross gable under a dormer, a chimney inside a turret) both draw. Dormers buried in a grown part are dropped by their existing check.
+- Above-ground parts (turrets, chimneys, a raised stretch) don't reach `compile.py`, so a column of the porch that stands inside a turret's corbel would differ between the two. That is unlikely and not handled.
+- A placed building with features needs its scene recompiled (`compile.py <scene> --room`, then `content:build`) like any building change.
+- The volume's "peak" in the panel ignores its features.
+
+**Record.** [The thread](../../threads/building-kit.md). Demo: `tools/kit/buildings/academy-hall-rich.building.json` beside `academy-hall`.

@@ -36,7 +36,7 @@ import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, wo
 import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
-import { hasScene } from './view3d/kit-scene';
+import { sceneOf } from './view3d/kit-scene';
 import { weatherControls } from './lab/weather';
 import { prof } from './profiler';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
@@ -78,7 +78,7 @@ async function boot(): Promise<void> {
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
-  await view.load(hasScene(room) ? room : 'court');
+  await view.load(sceneOf(room) ?? 'court');
   // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
   loading?.step('Preparing the spells', 0.97);
   fadeOpt(); onOption('fade', fadeOpt);
@@ -417,7 +417,7 @@ async function boot(): Promise<void> {
         benchRunes = !!f.runes; runesMode = null;
         replaceWorld(world, createWorld(7, f.players, { room: f.room as Room, checkpoint: f.checkpoint }));
         grantRunes();
-        const scene = hasScene(f.room) ? f.room : 'court';
+        const scene = sceneOf(f.room) ?? 'court';
         if (view.kit.name !== scene) await view.load(scene);
         view.spells.reset();
         view.camera.viewH = f.cam ?? optNum('cam', VIEW_H);

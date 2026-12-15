@@ -6,7 +6,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BODY, CELL, CONTENT_HASH, KIND, NO_INPUT, N_ALTARS, ROOM_HASH, ROOMS, STRUCT, createTerrain, createWorld, firstCliff, isPropWall, roomHash as simRoomHash, snapshot, step } from '@wizard-sim/sim';
+import { BODY, CELL, COMPOSED_ROOMS, CONTENT_HASH, KIND, NO_INPUT, N_ALTARS, ROOM_HASH, ROOMS, STRUCT, createTerrain, createWorld, firstCliff, isPropWall, roomHash as simRoomHash, snapshot, step } from '@wizard-sim/sim';
 import * as C from '../src/index.mjs';
 import { agreement } from '../src/scene.mjs';
 
@@ -90,7 +90,7 @@ describe('content:check', () => {
     expect(C.SIM.wallThickness).toBe(STRUCT.wallThickness);
     expect(C.SIM.wizardRadius).toBe(BODY.wizardRadius);
     expect(C.SIM.altars).toBe(N_ALTARS);
-    expect(Object.keys(ROOMS).sort()).toEqual([...C.SIM.rooms].sort());
+    expect(Object.keys(ROOMS).filter((id) => !COMPOSED_ROOMS.includes(id as keyof typeof ROOMS)).sort()).toEqual([...C.SIM.rooms].sort());
   });
 });
 

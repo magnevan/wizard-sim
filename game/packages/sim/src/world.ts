@@ -12,6 +12,7 @@ import { createRng, type RngState } from './rng';
 import { roomHash, type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
 import { ROOM_DEFS } from './rooms.gen';
+import { OPENING, composeRoom } from './places';
 import type { Mode, WorldOpts } from './mode';
 
 export const SIM_HZ = 60;
@@ -38,9 +39,13 @@ export { ARENA };
  */
 export interface Dims { readonly w: number; readonly h: number; readonly gw: number; readonly gh: number }
 const dimsOf = (w: number, h: number): Dims => ({ w, h, gw: Math.round(w / CELL), gh: Math.round(h / CELL) });
-export type Room = keyof typeof ROOM_DEFS;
-/** Every room's layout, by id. */
-export const ROOMS: Readonly<Record<Room, RoomDef>> = ROOM_DEFS;
+/** The worlds put together from places (places.ts): rooms like any other, composed when the sim loads. */
+const COMPOSED = { opening: composeRoom(OPENING) };
+export type Room = keyof typeof ROOM_DEFS | keyof typeof COMPOSED;
+/** Every room's layout, by id: the compiled rooms, then the composed worlds. */
+export const ROOMS: Readonly<Record<Room, RoomDef>> = { ...ROOM_DEFS, ...COMPOSED };
+/** The rooms composed from places rather than compiled (content checks skip them). */
+export const COMPOSED_ROOMS: readonly Room[] = Object.keys(COMPOSED) as Room[];
 const ROOM_IDS = Object.keys(ROOMS).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) as Room[];
 /** Each room's hash (room.ts roomHash): what peers compare before a match. */
 export const ROOM_HASH: Readonly<Record<Room, number>> = Object.fromEntries(ROOM_IDS.map((id) => [id, roomHash(ROOMS[id])])) as Record<Room, number>;

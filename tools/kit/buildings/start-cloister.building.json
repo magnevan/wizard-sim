@@ -1532,11 +1532,11 @@
      15.9
     ],
     [
-     25.9,
+     22.6,
      15.9
     ],
     [
-     25.9,
+     22.6,
      18.9
     ],
     [
@@ -1772,6 +1772,61 @@
     "hood": true,
     "impost": true
    }
+  },
+  {
+   "id": "v15",
+   "name": "cloister walk, east end",
+   "poly": [
+    [
+     22.6,
+     15.9
+    ],
+    [
+     25.9,
+     15.9
+    ],
+    [
+     25.9,
+     18.9
+    ],
+    [
+     22.6,
+     18.9
+    ]
+   ],
+   "base": 0,
+   "top": 3.8,
+   "roof": {
+    "kind": "shed",
+    "pitch": 22,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.4,
+    "verge": 0.3,
+    "thick": 0.2,
+    "cap": 0.0
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    }
+   ],
+   "piers": []
   }
  ]
 }

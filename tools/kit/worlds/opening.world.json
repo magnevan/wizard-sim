@@ -70,6 +70,18 @@
         "start-2",
         "start-3"
       ]
+    },
+    {
+      "id": "battery",
+      "scene": "battery",
+      "centre": [
+        297,
+        -214
+      ],
+      "dz": 6,
+      "outside": [
+        "t-around"
+      ]
     }
   ]
 }

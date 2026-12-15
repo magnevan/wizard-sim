@@ -57,6 +57,7 @@ Nothing proposed.
 
 ### World, map and story
 
+- 2026-12-15 · [The opening is one seamless world, built a slice at a time](design/2026-12-15-seamless-world-slice-first.md)
 - 2026-12-11 · [The cliff road climbs in three tiers and brings you home by the west gate](design/2026-12-11-cliff-road-in-three-tiers.md)
 - 2026-12-11 · [You are graduates, on the morning your postings are read out](design/2026-12-11-graduates-on-posting-morning.md)
 - 2026-12-11 · [You are not a brand-new cohort](design/2026-12-11-not-a-new-cohort.md)

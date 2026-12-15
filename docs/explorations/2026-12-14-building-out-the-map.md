@@ -1,6 +1,6 @@
 # Building out the map: the game plan from the grey walk (2026-12-14)
 
-**Status:** a plan for the user. Nothing here is decided. It turns [building the first world](2026-12-10-building-the-first-world.md) (2026-12-10) into an order of work now that the district is locked and the grey walk exists. Each step names what it needs from the user.
+**Status:** a plan for the user. **2026-12-15:** the user took the slice-first order and the infirmary's pause, and wants a seamless world, streamed, in place of step 2's rooms joined at gates ([the decision](../decisions/design/2026-12-15-seamless-world-slice-first.md)); streaming is built in its own thread. Otherwise nothing here is decided. It turns [building the first world](2026-12-10-building-the-first-world.md) (2026-12-10) into an order of work now that the district is locked and the grey walk exists. Each step names what it needs from the user.
 
 ## Where it stands
 
@@ -44,6 +44,8 @@ Your marks go into `greybox.py` (sizes, distances, heights) and the district and
 **Done when:** you've walked it a second time and nothing is the wrong size.
 
 ### Step 2. Cut the route into rooms that join at their seams (a code session: kit and sim)
+
+*Replaced 2026-12-15 by seamless streaming, built in its own thread. What stays from it: each place is its own scene at its district coordinates, and a route check from the first start to the finale.*
 
 The finished game is a chain of rooms, and the one big grey room can't hold built places: it's already 1.4 MB of rows, and the courtyard and infirmary are separate scenes. Before places are built side by side, the joins have to be real:
 

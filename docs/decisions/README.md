@@ -103,6 +103,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
 - 2026-12-15 · [A building fades out of a wizard's way volume by volume, for every seat's wizard](code/2026-12-15-building-volume-fade.md)
 - 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
 - 2026-12-15 · [The morning's haze is height fog below the party, in three.js's fog chunks](code/2026-12-15-morning-height-haze.md)

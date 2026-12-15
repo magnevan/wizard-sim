@@ -927,11 +927,8 @@ def compile_scene(sc):
         var = None
         if piece == 'edge.wall.straight':
             var = 'window' if (math.floor(mid[0]) + math.floor(mid[1])) % 2 == 0 else 'plain'     # by position, so an edit elsewhere never flips it
-        # a niche in a tall retaining wall: every third straight section of a long run, never next to a flight's head
-        if piece in ('edge.retain.straight', 'edge.parapet.straight') and T[ter]['h'] - lower >= 2.0 and (round(ax) + round(ay)) % 3 == 0 \
-                and all(math.hypot(mid[0] - e[0], mid[1] - e[1]) > 2.0 for e in ends_at) \
-                and any(abs(t['h'] - lower) < 1e-6 and t.get('walk', True) and t.get('edge') != 'wall' for t in T.values()):   # seen from ground people walk on
-            var = 'niche'
+        # (no niche by rule: a plaque every few sections read as a repeat along a long wall; a scene asks for one where it
+        # means something, by an edge override. why: code/2026-12-15-masonry-walls-by-rule)
         if over:
             used_over.add(over['id'])
             v = over.get('v', 'plain')

@@ -63,7 +63,7 @@ export function pedestalNear(w: World, i: number): number {
 
 function clearHands(w: World, i: number): void {
   const s = w.seats;
-  s.queueLen[i] = 0; s.phase[i] = PHASE.idle; s.timer[i] = 0; s.chanTicks[i] = 0; s.chanTimer[i] = 0; s.handT[i] = 0;
+  s.queueLen[i] = 0; s.phase[i] = PHASE.idle; s.timer[i] = 0; s.chanTicks[i] = 0; s.chanTimer[i] = 0; s.handT[i] = 0; s.blowT[i] = 0; s.blowK[i] = 0;
 }
 
 function takeDefence(w: World, i: number, k: number): void {

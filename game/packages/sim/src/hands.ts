@@ -292,3 +292,14 @@ export function strikeRecovery(w: World, i: number): number {
 
 /** How far a held RMB has charged a Heavy (0 at the end of the tap window, 1 when full). */
 export const heavyCharge = (held: number): number => Math.max(0, Math.min(1, (held - TAP) / T(RHYTHM.chargeMax)));
+
+/** The element name a weapon's per-weapon tables are keyed by ('staff' with none held). */
+const armKey = (w: World, i: number): string => { const el = held(w, i); return el ? elementName(el) : 'staff'; };
+/** A timed weapon's Strike startup (s, ARMS.strikeStartup), or 0 for a weapon that strikes on the release. */
+export const strikeStartup = (w: World, i: number): number => ARMS.strikeStartup[armKey(w, i)] ?? 0;
+/** A timed weapon's snap (s): the Strike's swing from its cocked pose to contact, or the Heavy's from the charge pose. */
+export const blowSnap = (w: World, i: number, heavyBlow: boolean): number => (heavyBlow ? ARMS.heavySnap : ARMS.strikeSnap)[armKey(w, i)] ?? 0;
+/** A timed weapon's charge stage after `held` ticks: 0 a tap, 1 the pose, 2 the second stage, 3 full. */
+export const chargeStage = (held: number): number => (held <= TAP ? 0 : held >= TAP + T(RHYTHM.chargeMax) ? 3 : held >= T(ARMS.chargeStage2) ? 2 : 1);
+/** A timed weapon's Heavy power snaps to its stage: what the pose shows is what lands. */
+export const stagedCharge = (held: number): number => [0, 0, 0.5, 1][chargeStage(held)];

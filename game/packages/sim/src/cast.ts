@@ -23,7 +23,7 @@ import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, f
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BTN, type PlayerInput } from './input';
-import { TAP, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, strike, strikeRecovery } from './hands';
+import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { possessed, possession } from './possess';
@@ -255,6 +255,33 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }
 
+/** A timed blow's snap in ticks (at least one), Haste shortening it as it does a wind-up. */
+const snapTicks = (w: World, i: number, heavyBlow: boolean): number => Math.max(1, Math.round(T(blowSnap(w, i, heavyBlow)) / hasteOf(w, i)));
+
+/**
+ * A Strike, `t` ticks after its press. A timed weapon (ARMS.strikeStartup) winds up from the press and lands on its
+ * contact tick, the press plus its startup or the release plus its snap, whichever is later (landBlow); any other
+ * weapon strikes now. A Strike's recovery is its weapon's follow-through, read before the blow (the last use takes the
+ * weapon).
+ */
+function strikeFrom(w: World, i: number, face: number, t: number): void {
+  const st = strikeStartup(w, i);
+  if (st > 0) {
+    w.seats.blowK[i] = 1;
+    w.seats.blowT[i] = Math.max(Math.round(T(st) / hasteOf(w, i)) - t, snapTicks(w, i, false));
+    return;
+  }
+  const r = strikeRecovery(w, i); strike(w, i, face); toRecovery(w, i, r, true);
+}
+
+/** A timed blow reaches contact: the Strike (its startup taken out of the recovery, so the rhythm stays) or the Heavy. */
+function landBlow(w: World, i: number, face: number): void {
+  const s = w.seats, k = s.blowK[i];
+  s.blowK[i] = 0;
+  if (k === 1) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i)); strike(w, i, face); toRecovery(w, i, r, true); }
+  else { heavy(w, i, face, s.blowQ[i]); toRecovery(w, i); }
+}
+
 /** Recovery after a cast or a hand move; Haste (and Quickstep) shorten it as they do the wind-up. */
 function toRecovery(w: World, i: number, seconds = RHYTHM.recovery, cancels = false): void {
   w.seats.phase[i] = PHASE.recover;
@@ -304,7 +331,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // bow, the maul) leaves no hand for it: the guard rides on the back.
   const defend = s.guard[i] && held & BTN.self && s.queueLen[i] === 0 && !twoHanded(s.weapon[i]);
   const wasUp = s.guardT[i] > 0;
-  s.guardT[i] = defend && !s.guardCd[i] && s.phase[i] === PHASE.idle && !s.handT[i] && canAct(w, i) ? s.guardT[i] + 1 : 0;
+  s.guardT[i] = defend && !s.guardCd[i] && s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i] && canAct(w, i) ? s.guardT[i] + 1 : 0;
   if (wasUp && !s.guardT[i]) guardRelease(w, i); // the Prism's Lance
   if (defend) pressed &= ~BTN.self; // holding it to block is not a Self cast
 
@@ -357,19 +384,23 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const act = canAct(w, i);
   const hand = s.bufHand[i] && s.bufCast[i];   // a gesture pressed before runes were queued
   // Your hands (hands.ts): with no runes queued, the gestures are weapon moves.
-  if (s.phase[i] === PHASE.idle && act && (s.queueLen[i] === 0 || s.handT[i] > 0 || hand)) {
+  if (s.phase[i] === PHASE.idle && act && (s.queueLen[i] === 0 || s.handT[i] > 0 || s.blowT[i] > 0 || hand)) {
+    const face = aimFace(w, i);
+    // A timed blow on its way to contact: nothing else starts until it lands.
+    if (s.blowT[i] > 0) { if (--s.blowT[i] === 0) landBlow(w, i, face); return; }
     // Gestures pressed during the last recovery wait in the cast buffer, as spells do.
-    const face = aimFace(w, i), c = s.handT[i] === 0 && (s.queueLen[i] === 0 || hand) ? s.bufCast[i] : 0;
+    const c = s.handT[i] === 0 && (s.queueLen[i] === 0 || hand) ? s.bufCast[i] : 0;
     if (c) { s.bufCast[i] = 0; s.bufTicks[i] = 0; s.bufHand[i] = 0; }
     if (c === CAST_ID.force) {
       if (held & BTN.force) s.handT[i] = 1;
-      else { const r = strikeRecovery(w, i); strike(w, i, face); toRecovery(w, i, r, true); return; } // tapped while busy: a Strike
+      else { strikeFrom(w, i, face, 0); return; } // tapped while busy: a Strike
     } else if (s.handT[i] > 0 && held & BTN.force) { if (++s.handT[i] > TAP) holdTick(w, i); }
     else if (s.handT[i] > 0) {
       const t = s.handT[i];
       s.handT[i] = 0; s.linkTo[i] = -1;
-      // a Strike's recovery is its weapon's follow-through (read before the blow: the last use takes the weapon)
-      if (t <= TAP) { const r = strikeRecovery(w, i); strike(w, i, face); toRecovery(w, i, r, true); } else { heavy(w, i, face, heavyCharge(t)); toRecovery(w, i); }
+      if (t <= TAP) strikeFrom(w, i, face, t);
+      else if (strikeStartup(w, i) > 0) { s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = snapTicks(w, i, true); }
+      else { heavy(w, i, face, heavyCharge(t)); toRecovery(w, i); }
       return;
     }
     if (c === CAST_ID.area || c === CAST_ID.place) {
@@ -385,7 +416,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     if (c === CAST_ID.self) return; // Space with nothing queued: Defend, when you hold a guard (guardT above)
     if (s.handT[i] > 0) return;
   }
-  if (!act) s.handT[i] = 0;
+  if (!act) { s.handT[i] = 0; s.blowT[i] = 0; s.blowK[i] = 0; } // a stun breaks a blow's wind-up, as it does a spell's
   if (!act || !(held & BTN.area)) s.specT[i] = 0;
   if (!s.handT[i]) s.linkTo[i] = -1;
   switch (s.phase[i]) {

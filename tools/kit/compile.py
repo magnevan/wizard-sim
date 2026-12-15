@@ -302,6 +302,126 @@ def columns_at(v, doc):
     return out
 
 
+def _wound_m(v, cell):
+    pts = [list(p) for p in v['poly']]
+    if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
+    return [(p[0] * cell, p[1] * cell) for p in pts]
+
+
+def _frames(v, cell):
+    poly = _wound_m(v, cell); out = []
+    for i, a in enumerate(poly):
+        b = poly[(i + 1) % len(poly)]; L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        out.append(dict(a=a, d=d, n=(d[1], -d[0]), len=L))
+    return out
+
+
+def _rise(head, w):
+    return w / 2 if head == 'round' else w * 0.866 if head == 'pointed' else w * 0.56 if head == 'low' else 0
+
+
+def _clip(poly, f):
+    """The part of a convex polygon where f <= 0 (lab/building/arcade.ts clip, line for line)."""
+    out = []
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]; fa, fb = f(a), f(b)
+        if fa <= 1e-9: out.append(a)
+        if (fa < -1e-9 and fb > 1e-9) or (fa > 1e-9 and fb < -1e-9):
+            t = fa / (fa - fb); out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def _area(p):
+    return sum(a[0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * a[1] for i, a in enumerate(p)) / 2
+
+
+def _inset(poly, by):
+    """Every edge of a polygon (positive area) moved `by` inward (lab/building/openings.ts inset)."""
+    n = len(poly)
+    def line(i):
+        a, b = poly[i], poly[(i + 1) % n]; L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        return (a[0] - d[1] * by, a[1] + d[0] * by), d
+    out = []
+    for i in range(n):
+        (p0, d0), (p1, d1) = line((i - 1) % n), line(i); den = d0[0] * d1[1] - d0[1] * d1[0]
+        if abs(den) < 1e-9: out.append(p1); continue
+        t = ((p1[0] - p0[0]) * d1[1] - (p1[1] - p0[1]) * d1[0]) / den
+        out.append((p0[0] + d0[0] * t, p0[1] + d0[1] * t))
+    return out
+
+
+def arcade_bays(v, doc):
+    """Where an arcade's arches stand, (wall, t0, t1) in metres along each wall: lab/building/arcade.ts arcadeBays, line
+    for line (building-arcade.test.ts holds the two to the same answer)."""
+    a = v.get('arcade')
+    if not a or v.get('colonnade'): return []
+    out = []
+    for i, f in enumerate(_frames(v, doc.get('cell', 1.0))):
+        if a.get('walls') is not None and i not in a['walls']: continue
+        e = max(a['pier'], a['thick'] + 0.15); span = f['len'] - 2 * e; pier = max(0.2, a['pier'])
+        if span < 0.6: continue
+        n = max(1, _round((span + pier) / max(0.5, a['bay']))); w = (span - (n - 1) * pier) / n
+        while n > 1 and w < 0.6: n -= 1; w = (span - (n - 1) * pier) / n
+        if w < 0.6: continue
+        rise = _rise(a['head'], w); zs = min(a['spring'] + rise, v['top'] - v.get('base', 0) - 0.2) - rise
+        if zs < 0.8: continue
+        for k in range(n):
+            t0 = e + k * (w + pier); out.append((i, t0, t0 + w))
+    return out
+
+
+def _round(x):
+    """JavaScript's Math.round (halves up)."""
+    return math.floor(x + 0.5)
+
+
+def passage_cuts(v, doc):
+    """Where a volume's gate passages run, (wall, t0, t1): lab/building/arcade.ts passageCuts, line for line."""
+    if v.get('colonnade') or v.get('arcade') or not v.get('passages'): return []
+    fs = _frames(v, doc.get('cell', 1.0)); out = []
+    def exit_(o, r, skip):
+        best = None
+        for j, f in enumerate(fs):
+            if j == skip: continue
+            den = r[0] * f['d'][1] - r[1] * f['d'][0]
+            if abs(den) < 1e-9: continue
+            wx, wy = f['a'][0] - o[0], f['a'][1] - o[1]; s_ = (wx * f['d'][1] - wy * f['d'][0]) / den; u = (wx * r[1] - wy * r[0]) / den
+            if s_ > 1e-6 and -1e-6 < u < f['len'] + 1e-6 and (best is None or s_ < best[0]): best = (s_, j)
+        return best
+    for p in v['passages']:
+        if p.get('hidden') or not (0 <= p['wall'] < len(fs)) or p['width'] < 0.6: continue
+        f = fs[p['wall']]; tc = f['len'] / 2 + p.get('shift', 0); t0, t1 = tc - p['width'] / 2, tc + p['width'] / 2
+        if t0 < 0.3 or t1 > f['len'] - 0.3 or p['height'] > v['top'] - v.get('base', 0) - 0.2 or p['height'] - _rise(p['head'], p['width']) < 0.8: continue
+        back = (-f['n'][0], -f['n'][1])
+        e0 = exit_((f['a'][0] + f['d'][0] * t0, f['a'][1] + f['d'][1] * t0), back, p['wall']); e1 = exit_((f['a'][0] + f['d'][0] * t1, f['a'][1] + f['d'][1] * t1), back, p['wall'])
+        if not e0 or not e1 or e0[1] != e1[1]: continue
+        out.append((p['wall'], t0, t1))
+    return out
+
+
+def walk_solids(v, doc):
+    """The parts of a volume's plan that stand in the way (metres), or None when its whole footprint does: an arcade's
+    piers and shut walls, a pierced volume less its passages' ways. lab/building/arcade.ts walkSolids, line for line."""
+    cuts = passage_cuts(v, doc)
+    if not v.get('arcade') and not cuts: return None
+    fs = _frames(v, doc.get('cell', 1.0))
+    def gaps(pc, f, spans):
+        t_of = lambda p: (p[0] - f['a'][0]) * f['d'][0] + (p[1] - f['a'][1]) * f['d'][1]
+        pieces = [pc]
+        for t0, t1 in spans:
+            pieces = [q for q_ in pieces for q in (_clip(q_, lambda p, t0=t0: t_of(p) - t0), _clip(q_, lambda p, t1=t1: t1 - t_of(p))) if len(q) >= 3 and abs(_area(q)) > 1e-6]
+        return pieces
+    if v.get('arcade'):
+        bays = arcade_bays(v, doc); inner = _inset([f['a'] for f in fs], max(0.1, v['arcade']['thick'])); out = []
+        for i, f in enumerate(fs):
+            strip = [f['a'], fs[(i + 1) % len(fs)]['a'], inner[(i + 1) % len(inner)], inner[i]]
+            out += gaps(strip, f, [(t0, t1) for w, t0, t1 in bays if w == i])
+        return out
+    pieces = [[f['a'] for f in fs]]
+    for w, t0, t1 in cuts: pieces = [q for pc in pieces for q in gaps(pc, fs[w], [(t0, t1)])]
+    return pieces
+
+
 def buildings(objs, floor_u, T, G, err, label):
     """Buildings made in building mode ({kind: building, building: <name>, at: [x, y] corners, front: N|E|S|W}), placed
     by reference: the footprint's middle on `at`, the building's plan +y side toward `front`, standing on the terrace
@@ -310,7 +430,8 @@ def buildings(objs, floor_u, T, G, err, label):
     A volume standing on the ground blocks, except a landing (flat, LOW_BLOCK tall or less), which is walked on at its
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
     lantern on a tower) don't touch the ground.
-    Checks: building (no such file), building-ground (not wholly on one flat terrace)."""
+    An arcade or a volume with gate passages is 'open': only its `solid` pieces (walk_solids) stand in the way.
+    Checks: building (no such file), building-ground (not wholly on flat terraces of one height)."""
     inst, geo = [], []
     for o in objs:
         doc = load_building(o.get('building'))
@@ -333,7 +454,7 @@ def buildings(objs, floor_u, T, G, err, label):
             pts = [list(p) for p in v['poly']]
             if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
             out.append(dict(id=v['id'], name=v.get('name', v['id']), poly=[place(p) for p in pts], base=v.get('base', 0), top=v.get('top', 0),
-                            role='landing' if low else 'block' if ground and not v.get('colonnade') else 'above',
+                            role='landing' if low else 'open' if ground and walk_solids(v, doc) is not None else 'block' if ground and not v.get('colonnade') else 'above',
                             **({'steps': sorted(v['steps']['walls'])} if low and v.get('steps', {}).get('walls') else {})))
         # a colonnade's columns stand in the way, each as its pedestal's (or plinth's) square, turned with its wall
         cols = []
@@ -352,13 +473,20 @@ def buildings(objs, floor_u, T, G, err, label):
                 L = math.hypot(b[0] - a[0], b[1] - a[1]); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
                 sq = [(c[0] + su * ux * h_ - sv * uy * h_, c[1] + su * uy * h_ + sv * ux * h_) for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
                 cols.append(dict(vol=v['id'], poly=[place_m(p) for p in sq], base=v.get('base', 0)))
-        foot = unary_union([Polygon([(p[0] / G, p[1] / G) for p in v['poly']]) for v in out if v['role'] != 'above'])
+        # an arcade's piers and shut walls, a pierced volume less its passages: what stands in the way of an open volume
+        solid = [dict(vol=v['id'], poly=[place_m(p) for p in pc]) for v in vols if v.get('base', 0) <= 0.05 for pc in (walk_solids(v, doc) or [])]
+        foot = unary_union([Polygon([(p[0] / G, p[1] / G) for p in v['poly']]) for v in out if v['role'] not in ('above', 'open')] + [Polygon([(p[0] / G, p[1] / G) for p in s_['poly']]) for s_ in solid])
         on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(foot)]
         if not on:
-            err('building-ground', f"{label(o)}: not wholly on one flat terrace", o['at'], [o['id']]); continue
+            # standing over several terraces of one height (a cloister walk on the court's paving) is as flat as one
+            for h_ in sorted({T[ch]['h'] for ch in floor_u}):
+                same = [ch for ch in floor_u if T[ch]['h'] == h_]
+                if unary_union([floor_u[ch] for ch in same]).buffer(1e-6).contains(foot): on = same; break
+        if not on:
+            err('building-ground', f"{label(o)}: not wholly on flat ground of one height", o['at'], [o['id']]); continue
         h = T[on[0]]['h']
         inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id']))
-        geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {})))
+        geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {}), **({'solid': solid} if solid else {})))
     return inst, geo
 
 

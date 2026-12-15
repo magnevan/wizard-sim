@@ -6,6 +6,7 @@
  * why: code/2026-12-06-building-stonework
  */
 import { placedOpenings, widthAt } from './openings';
+import { archPlaced } from './arcade';
 import { finial } from './roofs';
 import { offset, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 
@@ -311,7 +312,7 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
   const es = edgesOf(m(v.poly));
   const blockersAt = (z: number) => doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && solidFrom(o) < z && o.top > z).map((o) => edgesOf(m(o.poly)));
   // a course stops against a window or door: the stretch of wall each takes up between za and zb, as a block in plan
-  const placed = v.openings?.length ? placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls) : [];
+  const arches = archPlaced(v, doc), placed = (v.openings?.length ? placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls) : arches.map(() => [])).map((on, i) => [...on, ...(arches[i] ?? [])]);
   const holes = (za: number, zb: number): Edge[][] => placed.flatMap((on, i) => on.flatMap((pl) => {
     const w = widthAt(pl, za, zb), e = es[i];
     // runs cuts a course 8 cm inside a block's edge, so the block is that much wider than the opening

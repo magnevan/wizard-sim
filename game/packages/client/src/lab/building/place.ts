@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contactShade } from './contact';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
-import { expand } from './features';
+import { expand, footings } from './features';
 import { emblems, gilt, paints, picture, plaque, glazing, surface, trimStone, wallStone } from './surface';
 
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
@@ -105,9 +105,13 @@ function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-export function buildingGroup(doc: Building, mats: BuildingMats): THREE.Group {
+/**
+ * The building as one group. `drops`: metres of footing under each volume (by id) that stands over lower ground than
+ * the building's own terrace (the scene's compiled instance carries them; features.ts footings).
+ */
+export function buildingGroup(doc: Building, mats: BuildingMats, drops?: Record<string, number>): THREE.Group {
   // placed by the volumes as drawn in the file (compile.py centres them the same way); the features grow round them
-  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc), full = expand(doc);
+  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc), grown = expand(doc), feet = footings(grown, drops), full = feet.length ? { ...grown, volumes: [...grown.volumes, ...feet] } : grown;
   for (const v of full.volumes) if (v.poly.length >= 3) inner.add(volumeGroup(v, full, mats));
   const shade = contactShade(full);
   if (shade) inner.add(shade);

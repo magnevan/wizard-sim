@@ -312,7 +312,8 @@ def buildings(objs, floor_u, T, G, err, label):
     A volume standing on the ground blocks, except a landing (flat, LOW_BLOCK tall or less), which is walked on at its
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
     lantern on a tower) don't touch the ground.
-    Checks: building (no such file), building-ground (not wholly on one flat terrace)."""
+    Checks: building (no such file), building-ground (partly off the terraces). It stands on the terrace under most of its
+    ground floor; an instance's `footings` gives the metres of footing under each volume over lower ground."""
     inst, geo = [], []
     for o in objs:
         doc = load_building(o.get('building'))
@@ -357,12 +358,22 @@ def buildings(objs, floor_u, T, G, err, label):
                 L = math.hypot(b[0] - a[0], b[1] - a[1]); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
                 sq = [(c[0] + su * ux * h_ - sv * uy * h_, c[1] + su * uy * h_ + sv * ux * h_) for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
                 cols.append(dict(vol=v['id'], poly=[place_m(p) for p in sq], base=v.get('base', 0)))
-        foot = unary_union([Polygon([(p[0] / G, p[1] / G) for p in v['poly']]) for v in out if v['role'] != 'above'])
-        on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(foot)]
-        if not on:
-            err('building-ground', f"{label(o)}: not wholly on one flat terrace", o['at'], [o['id']]); continue
-        h = T[on[0]]['h']
-        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id']))
+        # it stands on the terrace under most of its ground floor, and may reach over others (a lower terrace beside, the
+        # cut corner of its own); a volume over lower ground gets a footing down to it. why: code/2026-12-15-buildings-across-terraces
+        gpoly = lambda v: Polygon([(p[0] / G, p[1] / G) for p in v['poly']])
+        foot = unary_union([gpoly(v) for v in out if v['role'] != 'above'])
+        share = {ch: u.intersection(foot).area for ch, u in floor_u.items()}
+        under = {ch: a for ch, a in share.items() if a > 1e-4}
+        if not under or sum(under.values()) < foot.area - 1e-3:
+            err('building-ground', f"{label(o)}: stands partly off the terraces (over a flight, a gap or the map's edge)", o['at'], [o['id']]); continue
+        main = max(under, key=lambda ch: (under[ch], T[ch]['h']))
+        h = T[main]['h']
+        drops = {}
+        for v in out:
+            if v['role'] == 'above': continue
+            lows = [T[ch]['h'] for ch, u in floor_u.items() if under.get(ch) and u.intersection(gpoly(v)).area > 1e-4]
+            if lows and h - min(lows) > 0.01: drops[v['id']] = round(h - min(lows), 4)
+        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'footings': drops} if drops else {})))
         geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {})))
     return inst, geo
 

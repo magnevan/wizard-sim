@@ -281,7 +281,7 @@ const BUILDINGS: Record<string, Building> = {}, BMATS = buildingMats();
 const OUT: Record<string, [number, number]> = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
 setPieceMaker('building', (it) => {
   const doc = BUILDINGS[it.p.slice('building.'.length)];
-  if (doc?.volumes.length) return buildingGroup(doc, BMATS);
+  if (doc?.volumes.length) return buildingGroup(doc, BMATS, (it as { footings?: Record<string, number> }).footings);
   // a building whose file is gone: a plain block where it stood
   const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8), BMATS.wall);
   m.position.y = 4; g.add(m);

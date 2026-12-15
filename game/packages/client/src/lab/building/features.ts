@@ -249,3 +249,22 @@ export function expand(doc: Building): Building {
 }
 /** The volume a drawn volume stands for in the editor: itself, or the one it grew from. */
 export const ownerOf = (v: Volume) => v.of ?? v.id;
+
+/**
+ * Footings for a building standing across terrace levels: under each volume named in `drops` (by id, grown parts
+ * included), a block of the same outline from the lower ground under it up to its base, `drops[id]` metres deep,
+ * wearing the volume's plinth at its own foot. The building stands on its main terrace (compile.py buildings); these
+ * carry it down to the lower ground beside, as a basement storey shows on a falling site.
+ * why: code/2026-12-15-buildings-across-terraces
+ */
+export function footings(full: Building, drops: Record<string, number> | undefined): Volume[] {
+  if (!drops) return [];
+  const out: Volume[] = [];
+  for (const v of full.volumes) {
+    const d = drops[v.id];
+    if (!d || d < 0.01 || v.poly.length < 3) continue;
+    const plinth = (stoneOf(v, full).courses ?? []).filter((c) => !c.hidden && c.from === 'base' && c.at < 0.05).map(({ walls: _w, ...c }) => c);
+    out.push({ id: `${v.id}~footing`, name: `${v.name}: footing`, of: ownerOf(v), poly: v.poly, base: R4(v.base - d), top: v.base, roof: { ...defaultRoof(), kind: 'flat', eave: 0, thick: 0 }, ...(plinth.length ? { courses: plinth } : {}), ...(v.paint ? { paint: v.paint } : {}) });
+  }
+  return out;
+}

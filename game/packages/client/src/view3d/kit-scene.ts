@@ -42,6 +42,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   practice: () => import('../lab/kit-practice.json'),
   infirmary: () => import('../lab/kit-infirmary.json'),
   buildings: () => import('../lab/kit-buildings.json'),
+  district: () => import('../lab/kit-district.json'),
 };
 
 /** Is there a compiled scene for this room? */

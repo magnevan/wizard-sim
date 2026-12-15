@@ -1,6 +1,6 @@
 # Seamless world streaming: the plan (2026-12-15)
 
-**Status:** a proposal for the user. The user chose a seamless, streamed world over rooms joined at gates (its design record, `2026-12-15-seamless-world-slice-first`, comes with the map plan, `2026-12-14-building-out-the-map`); this page is how to build it. Nothing here is built yet.
+**Status:** the plan, being built (step 1). The user chose a seamless, streamed world over rooms joined at gates ([the decision](../decisions/design/2026-12-15-seamless-world-slice-first.md), from [the map plan](2026-12-14-building-out-the-map.md)); this page is how to build it. Nothing here is built yet.
 
 ## What the player should feel
 
@@ -32,7 +32,7 @@ Steps 1 and 2 don't change anything a player does in today's rooms; step 3 does.
 
 ## The question for the user
 
-When the party splits up online, what starts a place's beat? My pick: the first wizard to arrive starts it, one place's beat runs at a time, and the others get the off-screen arrow to it. The alternative is that a beat waits until the whole party is inside. That is fairer to a late player but needs a "waiting for the others" state at every place.
+When the party splits up online, what starts a place's beat? **Answered 2026-12-15:** the first wizard to arrive starts it, one place's beat runs at a time, and the others get the off-screen arrow to it ([the decision](../decisions/design/2026-12-15-first-to-arrive-starts-a-beat.md)). The alternative was that a beat waits until the whole party is inside: fairer to a late player, but it needs a "waiting for the others" state at every place.
 
 ## Risks
 

@@ -22,7 +22,10 @@ try {
   await p.setViewport({ width: 1280, height: 800 });
   const t0 = Date.now();
   await p.goto(`${ROOT}?timerloop=1#court`);
-  const cover = () => p.evaluate(() => { const el = document.querySelector('[role=status]'); return el ? getComputedStyle(el).display !== 'none' && el.style.opacity !== '0' : false; });
+  const covering = () => { const el = document.querySelector('[role=status]'); return el ? getComputedStyle(el).display !== 'none' && el.style.opacity !== '0' : false; };
+  const cover = () => p.evaluate(covering);
+  // the screen goes on the first frame after the view is ready; under SwiftShader a frame can take over half a second
+  const gone = () => p.waitForFunction(`!(${covering})()`, { timeout: 20000, polling: 50 }).then(() => true, () => false);
   await p.waitForFunction(() => !!document.querySelector('[role=status]'), { timeout: 30000, polling: 50 });
   await sleep(300);
   if (!(await cover())) fail('the loading screen is not up at boot');
@@ -37,14 +40,15 @@ try {
   const programs = await p.evaluate(() => window.wizardSim.view.renderer.info.programs?.length ?? 0);
   await p.evaluate(() => { window.wizardSim.perf.frame.length = 0; });
   await sleep(500);
-  if (await cover()) fail('the loading screen stayed up after the view was ready');
+  if (!(await gone())) fail('the loading screen stayed up after the view was ready');
   const worst = await p.evaluate(() => Math.max(0, ...window.wizardSim.perf.frame));
   console.log(`worst frame in the first 0.5 s after the screen: ${worst.toFixed(1)} ms`);
+  // the world runs: its clock moves on within 20 s (under SwiftShader a frame can take over half a second)
   const a = await p.evaluate(() => window.wizardSim.world.clock[0]);
-  await sleep(600);
+  const ran = await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t, { timeout: 20000, polling: 50 }, a).then(() => true, () => false);
   const b = await p.evaluate(() => window.wizardSim.world.clock[0]);
   console.log(`ready after ${readyMs} ms, ${programs} shader programs compiled; ticks ${a} -> ${b}`);
-  if (!(b > a)) fail('the world did not run after loading');
+  if (!ran) fail('the world did not run after loading');
   await p.screenshot({ path: `${out}/loading-after-1280.png` });
 
   // a room switch: the view gets busy and, offline, the world waits for it
@@ -60,8 +64,7 @@ try {
   console.log(`room switch: busy seen ${sawBusy}, world held ${heldTick}, ${Date.now() - sw} ms`);
   if (!sawBusy) fail('switching rooms never made the view busy');
   if (!heldTick) fail('the world ran on while the new room loaded');
-  await sleep(500);
-  if (await cover()) fail('the loading screen stayed up after the room switch');
+  if (!(await gone())) fail('the loading screen stayed up after the room switch');
 } finally {
   await browser.close();
   stop();

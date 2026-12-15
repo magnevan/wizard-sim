@@ -77,3 +77,26 @@ Record: <the exploration(s) with the detail>
 ```
 
 Start a thread when a line of work will run across sessions. When it's done, `git mv` it to `docs/archive/` and remove its line from work-in-progress.md. The current threads are listed in [threads/README.md](threads/README.md).
+
+## Agent pipeline
+
+Started 2026-12-14 at the user's request: an orchestrating session watches the issues, and subagents triage, fix, review and merge. Labels carry the state, so two agents never work the same issue.
+
+| Label | Meaning | Set by |
+|---|---|---|
+| `agent:ready` | Fixable without a design call and without a GPU (headless checks can verify it). Queued. | triage |
+| `agent:needs-you` | Needs a design decision or the user's input. Agents stop here. | triage, coder |
+| `agent:needs-gpu` | Needs a real GPU or a hands-on playtest to fix or verify. | triage, coder |
+| `agent:working` | Claimed by one coding agent; its claim comment names the branch. | orchestrator, at dispatch |
+| `agent:review` | PR open (`Fixes #n`); waiting for the reviewer agent and CI. | coder |
+| `agent:changes` | The reviewer asked for changes; the coder picks it up again. | reviewer |
+| `agent:failed` | An agent gave up; its comment says why. A person looks next. | any agent |
+| `agent:hold` | The user's veto, on an issue or a PR. Agents never touch it. | the user |
+
+Rules:
+- **One dispatcher.** Only the orchestrator moves an issue to `agent:working`, and only if it has `agent:ready` and none of `agent:working`, `agent:review`, `agent:changes`, `agent:hold`. Two coders at a time, each in its own worktree with its own `PREVIEW_PORT`.
+- **Branch and PR.** The coder works on `claude/issue-<n>`, runs the checks in `game/CLAUDE.md`, and opens a PR whose body says `Fixes #<n>`, labelled `agent:review`. It comments on the issue when it claims and when it opens the PR.
+- **Review.** A separate reviewer agent reads the diff against the issue and the repo's rules. It approves with a comment, or labels `agent:changes` with a list.
+- **Merge.** When the reviewer approved and both CI checks (Check, Browser check) are green, the orchestrator squash-merges. `agent:hold` on the PR stops it.
+- **Scope.** Agents fix only what the issue asks. Anything else they find gets filed with the `file` skill. A fix that turns out to need a design call goes to `agent:needs-you` with the question, not a guess.
+- PRs without an `agent:*` label belong to other sessions; the pipeline leaves them alone.

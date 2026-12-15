@@ -208,6 +208,8 @@
     {"kind": "marker", "id": "door-hall", "at": [47.5, 21], "name": "the great hall's archway, south mouth"},
     {"kind": "marker", "id": "door-library", "at": [33.2, 34.85], "name": "the library door, between its banners"},
     {"kind": "marker", "id": "door-workshops", "at": [58.4, 36.25], "name": "the workshops door, between its banners"},
-    {"kind": "marker", "id": "armillary", "at": [47.5, 40], "tag": "landmark", "name": "the armillary"}
+    {"kind": "marker", "id": "armillary", "at": [47.5, 40], "tag": "landmark", "name": "the armillary"},
+    {"kind": "marker", "id": "lookout-plaza", "at": [51.5, 30.5], "tag": "lookout", "name": "the overlook bay: a lookout over the sunk plaza (the pull-out test)"},
+    {"kind": "marker", "id": "lookout-plaza-at", "at": [47.5, 42], "name": "what the overlook bay shows: the plaza round the armillary"}
   ]
 }

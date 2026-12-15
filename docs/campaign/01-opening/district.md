@@ -59,6 +59,8 @@ About 410 u of walk F is the cliff road itself, which is a stop. The walks follo
 
 ## Open
 
+- **Walks A and B go down and up the cliff by road** (2026-12-15): each is a hairpin of two ramps at 1 in 5 along the cliff face, with a ledge at half height (`greybox.py`, the kit's ramps), in place of a flight. Each hairpin adds about 85 u (20 s): walk A is now about 640 u and walk B about 490 u (`walk_check.py`). Walk B's ambush has a marker, `ambush-b`, on the lawn run.
+
 - The camera pull-out and its 3× factor are untested in the game ([the thread's to-do](../../threads/opening.md)).
 - Walk B is the longest early walk, with one element in hand. It wants one small beat, or the battery brought closer. **The user, 2026-12-15:** a small enemy ambush on the lawn run after the flight up from the shore (pin p17 on the grey walk, near sim (310, −27)); Heal is in hand, so it is survivable, it breaks up the walk and shows the district is dangerous now. Noted, not built.
 - Why fire creatures come to the cistern.

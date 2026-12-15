@@ -1,100 +1,55 @@
 {
- "schema": 1,
- "name": "patch-ramp",
- "G": 2,
- "notes": "A test patch for a ramp (a flight with style ramp): 3 m down at 1 in 10, 8 u wide.",
- "terraces": [
-  {
-   "id": "t-up",
-   "glyph": "U",
-   "name": "the upper road",
-   "h": 3,
-   "mat": "paving",
-   "edge": "parapet"
-  },
-  {
-   "id": "t-low",
-   "glyph": "L",
-   "name": "the lower meadow",
-   "h": 0,
-   "mat": "lawn",
-   "edge": "open"
-  }
- ],
- "corners": [
-  "UUUUUUUUUUUUUUUUUUUUU",
-  "UUUUUUUUUUUUUUUUUUUUU",
-  "UUUUUUUUUUUUUUUUUUUUU",
-  "UUUUUUUUUUUUUUUUUUUUU",
-  "UUUUUUUUUUUUUUUUUUUUU",
-  "UUUUUUUUUUUUUUUUUUUUU",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL",
-  "LLLLLLLLLLLLLLLLLLLLL"
- ],
- "objects": [
-  {
-   "id": "r1",
-   "kind": "flight",
-   "style": "ramp",
-   "name": "the ramp",
-   "head": [
-    [
-     8,
-     5.5
-    ],
-    [
-     12,
-     5.5
-    ]
-   ]
-  },
-  {
-   "kind": "marker",
-   "id": "start-0",
-   "at": [
-    10,
-    3
-   ],
-   "name": "seat 0 starts on the upper road"
-  },
-  {
-   "kind": "marker",
-   "id": "start-1",
-   "at": [
-    11,
-    3
-   ],
-   "name": "seat 1's start"
-  }
- ]
+  "schema": 1,
+  "name": "patch-ramp",
+  "G": 2,
+  "notes": "A test patch for a ramp (a flight with style ramp): 3 m down at 1 in 10, 8 u wide.",
+  "terraces": [
+    {"id": "t-up", "glyph": "U", "name": "the upper road", "h": 3, "mat": "paving", "edge": "parapet"},
+    {"id": "t-low", "glyph": "L", "name": "the lower meadow", "h": 0, "mat": "lawn", "edge": "open"}
+  ],
+  "corners": [
+    "UUUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUUU",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLL"
+  ],
+  "objects": [
+    {"id": "r1", "kind": "flight", "style": "ramp", "name": "the ramp", "head": [[8, 5.5], [12, 5.5]]},
+    {"kind": "marker", "id": "start-0", "at": [10, 3], "name": "seat 0 starts on the upper road"},
+    {"kind": "marker", "id": "start-1", "at": [11, 3], "name": "seat 1's start"}
+  ]
 }

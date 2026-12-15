@@ -30,6 +30,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
     ('E', 't-shore', 'the low shore', -8.5, 'meadow', 'open', True),
     ('r', 't-shore-road', 'the shore roads', -8.5, 'dirt', 'open', True),
+    ('l', 't-ledge', "the infirmary road's ledge, half way down the cliff", -4.25, 'paving', 'parapet', True),
     ('I', 't-infirmary', 'the infirmary (a stand-in for the built one)', -8.5, 'sand', 'open', True),
     ('Q', 't-quay', 'the harbor: the quay, the causeway and the islet', -12, 'deck', 'open', True),
     ('b', 't-quay-sheds', 'the icehouse and the warehouses', -6, 'roof', 'wall', False),
@@ -126,8 +127,14 @@ SHORE_ROADS = [[(260, -48), (260, -20)], [(363, 55), (388, 22), (390, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
 for r in SHORE_ROADS: line('r', r, 4, only='E')
 # flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
-rect('R', -6, -150, 6, -134); rect('R', 254, -58, 266, -50); rect('r', 254, -48, 266, -10)
-rect('R', 384, -58, 396, -50); rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
+rect('R', -6, -150, 6, -134); rect('r', 254, -48, 266, -10)
+# walk A's way down the cliff to the infirmary: a hairpin of two ramps (1 in 5), east from the road's pad down to a ledge
+# at half height, and back west under it to the shore road (the objects r-infirmary-1 and -2)
+rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58, 314, -48); rect('r', 254, -52, 304, -48)
+# walk B's way up from the shore to the battery road: the same hairpin mirrored, east along the shore road under the cliff,
+# up a ramp to the ledge, and back west up to the road's pad (r-battery-1 and -2)
+rect('R', 384, -62, 396, -54); rect('l', 346, -58, 382, -54); rect('l', 338, -58, 346, -48); rect('r', 348, -52, 396, -48)
+rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
 rect('R', 200, -128, 216, -122, only='AR'); rect('R', -130, -40, -114, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
 
 # the start, the yard, the cistern
@@ -180,14 +187,19 @@ def cy(y): return (y - OY) / G
 def flight_s(fid, name, x0, x1, row):   # heading south from the corner row `row` (world y), the top terrace's last
     return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) + 0.5], [cx(x1), cy(row) + 0.5]]}
 def flight_n(fid, name, x0, x1, row): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) - 0.5], [cx(x1), cy(row) - 0.5]]}
+RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
+def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
 objects = [
     flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
     flight_w('f-battery-bridge', 'the gorge bridge up into the battery', 256, -196, -188),
     flight_s('f-battery-south', "the battery's south gate", 294, 302, -178),
-    flight_s('f-infirmary-road', 'the road down to the infirmary', 256, 264, -50),
-    flight_s('f-battery-road', 'the road up from the shore', 386, 394, -50),
+    dict(flight_e('r-infirmary-1', 'the road down to the infirmary: the upper ramp', 268, -58, -54), style='ramp', gradient=RAMP),
+    dict(flight_w('r-infirmary-2', 'the road down to the infirmary: the lower ramp', 306, -52, -48), style='ramp', gradient=RAMP),
+    dict(flight_w('r-battery-1', 'the road up from the shore: the upper ramp', 384, -58, -54), style='ramp', gradient=RAMP),
+    dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
+    {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
     flight_s('f-harbor-stair', 'the stair down to the quay', -126, -118, -34),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),

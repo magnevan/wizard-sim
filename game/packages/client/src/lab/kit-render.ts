@@ -11,6 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RAIL_MOD, railFit } from './kit-fit';
 import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
+import { fenceMesh, type FenceRun } from './kit-fence';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
@@ -342,6 +343,25 @@ function pipeMats(): PipeMats {
     inside: new THREE.MeshStandardMaterial({ color: 0x2a1c0c, roughness: 0.8, side: THREE.DoubleSide }), stone: saddleStone(),
   });
 }
+/** The walls' and fences' pictures (kit-fence.ts): rough stone, the garden wall's limestone, dressed stone for plinths, copings and piers, timber. */
+const fenceArt = () => ({ stone: greyed('sandstone-plain', 0.15, 1.05) ?? RAW['smooth-stone'] ?? null, wall: RAW.limestone ?? null, dressed: RAW['dressed-stone'] ?? null, wood: greyed('deck', 0.3, 1.18) });
+const GREYED: Record<string, THREE.Texture> = {};
+/**
+ * A kit tile with most of its colour taken out (saturation `sat`, brightened by `bright`), so a tint can make it any
+ * hue: the field stones' grain (greyed sandstone) and old fence wood (the deck's timber). kit-fence.ts tints them.
+ */
+function greyed(name: string, sat: number, bright: number): THREE.Texture | null {
+  if (GREYED[name]) return GREYED[name];
+  const src = RAW[name]?.image as CanvasImageSource & { width: number; height: number } | undefined;
+  if (!src?.width || typeof document === 'undefined') return RAW[name] ?? null;
+  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+  const cx = cv.getContext('2d');
+  if (!cx) return RAW[name] ?? null;
+  cx.filter = `saturate(${sat}) brightness(${bright})`; cx.drawImage(src, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (GREYED[name] = t);
+}
 /** A tiling texture's world-mapped material by name (paving, ashlar, smooth-stone...), once loadKitArt has run. */
 export const kitMat = (name: string): THREE.Material | undefined => TEX[name];
 /** The material for a floor of this mat: its texture if made, else its tone. */
@@ -636,6 +656,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
   if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset) : null;   // a sea cliff laid from the cliff kit
   if (cls === 'pipe') return it.pts ? pipeMesh(it as Inst & PipeRun, yOf, pipeMats()) : null;   // a conduit pipe drawn along its route (kit-pipe.ts)
+  if (cls === 'fence') return (it as Inst & FenceRun).spans ? fenceMesh(it as Inst & FenceRun, fenceArt()) : null;   // a wall or fence run, fitted from parts made in code (kit-fence.ts)
   if (cls === 'glyph') return it.pts ? glyphPick(it as Inst & GlyphRun, yOf) : null;   // a glyph path: its hidden copy for picking (all runs draw as one mesh, below)
   if (cls === 'edge' || cls === 'sweep') {
     const g = edgeFrame(it), L = it.len!, low = it.low!;

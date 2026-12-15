@@ -55,6 +55,8 @@ def moved(o, dx, dy):
         if k in o: o[k] = [[p[0] + dx, p[1] + dy] + list(p[2:]) for p in o[k]]
     for k in BOX:
         if k in o: a = o[k]; o[k] = [a[0] + dx, a[1] + dy, a[2] + dx, a[3] + dy]
+    for g in o.get('gates', []):    # a wall's gates (fences.py)
+        g['at'] = [g['at'][0] + dx, g['at'][1] + dy]
     return o
 
 

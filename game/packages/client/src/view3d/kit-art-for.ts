@@ -37,6 +37,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (cls === 'cliff') models.add('cliff-run');
     if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
     if (cls === 'glyph') { textures.add('glyph-runes'); textures.add('glyph-medallion'); }   // kit-glyph.ts
+    if (cls === 'fence') for (const t of ['sandstone-plain', 'smooth-stone', 'limestone', 'dressed-stone', 'deck']) textures.add(t);   // kit-fence.ts
     if (cls === 'pipe') for (const t of ['brass', 'pipe-band', 'pipe-collar', 'smooth-stone']) textures.add(t);   // kit-pipe.ts
     if (cls === 'edge' || cls === 'sweep' || cls === 'connector') {
       if (kind === 'parapet' || cls === 'connector') { models.add('balustrade'); models.add('pier'); }

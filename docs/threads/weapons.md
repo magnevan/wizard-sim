@@ -18,7 +18,7 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [ ] The user's verdict on the healing hands' weapons-1 look, rebuilt without beads (round `arms-4`, item `hands-w1`).
 - [ ] Whether to tune the wand's charged shot (7.9 to 6.7 DPS) and the whip Heavy (9.5 to 8.8) back up.
 - [x] The bow's Special: the user picked [Hail](../decisions/design/2026-12-15-ice-bow-hail.md) over the Splinter shot (2026-12-15); built in round `arms-6`.
-- [ ] The bow's Strike and Heavy spam at about 14 damage a second, two thirds of the Shard stream: above the half the other weapons sit at.
+- [ ] Later balance pass (the user, 2026-12-15: "leave it for a later balance pass"): the bow's Strike and Heavy spam at about 14 damage a second, two thirds of the Shard stream, above the half the other weapons sit at.
 - [ ] The whip Heavy's chain: stagger its jumps 60 ms apart (drawn only).
 - [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).
 - [ ] The user's verdict on the maul's swing. Still open: between quick Strikes the recovery leaves the maul head low by the feet.

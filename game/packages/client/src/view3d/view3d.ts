@@ -20,8 +20,9 @@ import { bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
+import { Lookout } from './lookout';
 import { Fader } from './fade';
-import { KitScene, hasScene } from './kit-scene';
+import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
@@ -62,6 +63,8 @@ export class View3D implements GameView {
   readonly scene = new THREE.Scene();
   readonly kit = new KitScene();
   readonly camera: Camera3D;
+  /** The camera's pull-out at lookouts, on trial (?lookout=). */
+  private readonly lookout = new Lookout();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
@@ -272,8 +275,9 @@ export class View3D implements GameView {
     // a new room: the scene origin is its toScene (scene-map.ts), and the camera jumps
     if (w.def !== this.def) {
       this.def = w.def; setSceneOrigin(w.def); this.camera.reset();
-      if (hasScene(w.def.id) && w.def.id !== this.kit.name && w.def.id !== this.loading) {
-        void this.load(w.def.id).catch((err) => console.error(`the ${w.def.id} scene didn't load`, err));
+      const scene = sceneOf(w.def.id);
+      if (scene && scene !== this.kit.name && scene !== this.loading) {
+        void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
     // rollback corrections ease out over ~100 ms
@@ -287,7 +291,15 @@ export class View3D implements GameView {
       all.push(p);
       if (this.isLocal(s)) (b.downed[s] ? down : up).push(p);
     }
-    this.camera.follow(up.length ? up : down.length ? down : all, dt);
+    const spots = up.length ? up : down.length ? down : all;
+    if (spots.length) {
+      // the followed spots' middle (as follow takes it), moved and pulled out at a lookout (lookout.ts, on trial)
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of spots) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+      const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
+      this.camera.pull = look.pull;
+      this.camera.follow(look.pull > 1 ? [look] : spots, dt);
+    }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
       const X = sceneX(x), Z = sceneZ(y), g = this.kit.heightAt(X, Z);
@@ -346,7 +358,7 @@ export class View3D implements GameView {
     prof.end();
     prof.begin('kit');
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-    if (this.kit.name === w.def.id) this.folk.sync(w.def.id, this.kit.data, (x, z) => this.kit.heightAt(x, z));
+    if (this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000);
     spinKit(now / 1000);
     prof.end();
@@ -370,7 +382,7 @@ export class View3D implements GameView {
     this.ground.enabled = optOn('groundbake');
     GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
     const t = this.camera.target;
-    this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.viewH, () => {
+    this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.span(), () => {
       const sheen = WEATHER.sheen.value, push = GROUND_U.grPush.value.map((p) => p.w);
       WEATHER.sheen.value = 0; for (const p of GROUND_U.grPush.value) p.w = 0;
       return () => { WEATHER.sheen.value = sheen; GROUND_U.grPush.value.forEach((p, i) => { p.w = push[i]; }); };
@@ -388,6 +400,6 @@ export class View3D implements GameView {
   }
 
   debug(): string {
-    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  baked ${this.ground.baked}  faded ${this.fader.count}  viewH ${this.camera.viewH}`;
+    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  baked ${this.ground.baked}  faded ${this.fader.count}  viewH ${this.camera.span().toFixed(1)}`;
   }
 }

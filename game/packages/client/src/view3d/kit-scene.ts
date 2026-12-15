@@ -42,10 +42,14 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   practice: () => import('../lab/kit-practice.json'),
   infirmary: () => import('../lab/kit-infirmary.json'),
   buildings: () => import('../lab/kit-buildings.json'),
+  opening: () => import('../lab/kit-opening.json'),
+  district: () => import('../lab/kit-district.json'),
 };
 
 /** Is there a compiled scene for this room? */
 export const hasScene = (room: string): boolean => Object.prototype.hasOwnProperty.call(SCENES, room);
+/** The scene a room is drawn on, or undefined (it plays on the scene before). */
+export const sceneOf = (room: string): string | undefined => (hasScene(room) ? room : undefined);
 
 /** A piece that can hide a wizard: its box, and (when batched) how to show it on its own while fade.ts cuts it. */
 export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void }

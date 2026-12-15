@@ -113,7 +113,7 @@ const YARD_MODE: Mode = {
   regen: (w, i) => (i >= 0 && i < MAX_SEATS ? 0 : undefined), // a focus holds a charge; it doesn't refill
   pools: (w) => [w.yard!],
   onSpawn: (w, i) => { w.yard!.tag[i] = 0; },
-  leaveTo: (w) => (w.yard!.state[YS.leave] ? 'court' : undefined),
+  leaveTo: (w) => (w.yard!.state[YS.leave] ? { room: 'court' } : undefined),
   checkpoints: YARD_CHECKPOINTS,
   reached: yardReached,
 };
@@ -151,7 +151,7 @@ const INFIRMARY_MODE: Mode = {
 export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'sandbox',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

@@ -30,7 +30,7 @@ Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `
 **Docs:** keep them current as you work (`docs/maintaining-the-vault.md`).
 - A design decision: update its owning note and write its record in `docs/decisions/design/`. A non-obvious code choice (trade-off, constraint, rejected alternative): its record in `docs/decisions/code/`, same commit. Rejected ideas keep their rationale in the exploration or record.
 - `docs/work-in-progress.md` lists only reviews the user is doing now.
-- **One home per fact:** change the owning source and update or link any summary in the same change. Numbers come from `game/packages/sim/src/config.ts`, never memory or an older doc. Panels: F2 Tune, F3 Tools, F4 Stats, F7 Profile, F8 report.
+- **One home per fact:** change the owning source and update or link any summary in the same change. Numbers come from `game/packages/sim/src/config.ts`, never memory or an older doc. Panels: F2 Tune, F3 Tools, F4 Stats, F7 Profile, F8 report, F9 pins (review notes where you stand, dev server).
 - **Indexes in the same commit:** a new exploration gets its row in `docs/explorations/README.md` (one table, date order); new decision records are indexed by `node tools/docs-check/decisions.mjs`.
 - Before a docs commit, `node tools/docs-check/check-links.mjs` must report 0 broken links. A finished overnight list is `git mv`ed to `docs/archive/`.
 

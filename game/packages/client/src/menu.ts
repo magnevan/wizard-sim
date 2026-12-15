@@ -80,6 +80,8 @@ const CONTROLS: [string, string][] = [
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
   ['F7', 'Frame profiler (where the time goes)'],
   ['F8', 'Report an issue (opens GitHub)'],
+  ['F9', 'Pins: note what you see here, for Claude (dev server)'],
+  ['F10', 'Grey walk: next walk on the route line (Shift: hide)'],
   ['Hold Alt', 'Inspect what is under the cursor'],
 ];
 

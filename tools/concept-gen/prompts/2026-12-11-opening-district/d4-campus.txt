@@ -1,0 +1,21 @@
+Generate one image with your image generation tool, then save it as d4-campus.png in the current directory. Reply with just the file name.
+
+The first attached image is a plan of this district seen from straight above, north at the top. The second attached image is a painting of the academy's central courtyard as the game draws it: take the look of everything from it (warm rose sandstone, blue slate roofs with gold trim, lilac and green planting, a bright sea, morning sun, a stylised hand-painted finish).
+
+Paint a wide bird's-eye view of the whole district from high above the sea to the south, looking north and down at a steep angle, so north is at the top of the picture and every roof, wall and cliff shows its south face. Keep the plan's places, roads and coastline where they are. The subject of this picture is the academy itself. On the plan it is only a courtyard with a few grey blocks round it, and it should feel like a large, old campus that one morning's walk shows only part of. The grey blocks are placeholders: replace them with a campus of your own invention between the courtyard and the ward line, and let more of it run off the west edge of the picture. Decide what a wizard academy of this size would really have, and how its quads, towers, walls and gardens fit this headland. Leave the roads open and wide enough for four people to fight on.
+
+It is the morning everything breaks. The academy's great bronze armillary, which feeds every machine in the district, is stuttering: it pours a flickering column of violet light, and one machine after another has gone dark.
+
+The places, which stay where the plan puts them:
+- The courtyard, in the middle of the south side: a paved terrace on its own headland above the sea, the armillary at its heart, gates to the north, east and west, and a sea landing below.
+- The start (marked S on the plan), just north of the courtyard on the north road: an open teaching court with a cloister, where this year's graduates have gathered to hear where they are posted. A brass bench machine in the middle of it has just died.
+- The drill yard (the round place marked 0 beside it): a round sunken drill pit with a range of buildings curving round its north side, soldiers at morning drill.
+- The ward line (3), all along the north edge of the high ground, where the wilds begin: a long row of nine stone pylons with a shimmering blue barrier between them. The three in the middle are dark, the barrier is gone there, and dark crystal-backed creatures are coming through. A long open field lies between the line and the academy's back wall and back gate.
+- The battery (2), at the east end of that line, on the far side of the gorge: a walled gun platform with four bronze fire turrets facing north at the wilds. One turret is cold and dark and a wizard is feeding fire into its socket.
+- The waterworks (4): a gorge runs north to south just east of the academy, with a waterfall and a pool. A narrow bridge crosses it, joining the ward line to the battery. Under the bridge a wheel house should be lifting water along an aqueduct to a big round cistern beside the academy's east gate. The wheel has stopped, the aqueduct is dry, and small fire creatures have moved into the empty basin.
+- The infirmary (1), down on the shore to the south-east, across some farmland: field beds and tents, garden plots, a brass lantern-well gone dark, a small cove.
+- The harbor (5), under the cliff to the west of the courtyard: a long stone quay, an icehouse cut into the cliff with frost spilling out of its burst door and freezing the waves into sheets, a causeway out to an islet with a sparking copper coil. Heavy surf.
+- The cliff road (6): a road climbing the cliff from the harbor's west end in three tiers, back up to the academy's west gate. A rockslide lies across the middle tier, and a carved anchor stone stands at each bend.
+- The campus: college fronts along the north road and the harbor road, an observatory out on a rise to the west, a hall on the road to the infirmary.
+
+A few small groups of young wizards in blue robes walk the roads. Keep each place readable from above, with real ground between them. No text, no labels, no numbers, no map symbols.

@@ -9,7 +9,7 @@
 import { ARENA, BODY, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
 import { KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
-import { roomHash, type RoomDef, type Seg } from './room';
+import { roomHash, type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
 import { ROOM_DEFS } from './rooms.gen';
 import type { Mode, WorldOpts } from './mode';
@@ -534,6 +534,8 @@ export interface World {
   terrain: Terrain;
   /** The rules this world runs under besides the core game (not state: fixed by the room; mode.ts, modes.ts). */
   mode: Mode;
+  /** Where seat i's wizard appears as it joins (not state: fixed as the world is made): the room's starts, or round the gate the party came in by (arrive.ts). */
+  starts: readonly Pt[];
   /** [0] = tick, [1] = seed. */
   clock: Uint32Array;
   rng: RngState;
@@ -697,7 +699,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   const room = opts.room ?? 'sanctum', def = ROOMS[room], dims = ROOM_DIMS[room], cells = dims.gw * dims.gh;
   const win = navWindow(dims), winCells = win[0] * win[1];
   const w: World = {
-    dims, def, terrain: createTerrain(def), mode,
+    dims, def, terrain: createTerrain(def), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
     surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) },
@@ -730,11 +732,11 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   return w;
 }
 
-/** A player takes seat `i`: its wizard appears at the seat's start spot with full rune pools. */
+/** A player takes seat `i`: its wizard appears at the seat's start spot (w.starts) with full rune pools. */
 export function joinSeat(w: World, i: number): void {
   if (w.seats.active[i]) return;
   w.seats.active[i] = 1;
-  spawnBody(w, i, KIND.wizard, TEAM.players, w.def.starts[i][0], w.def.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
+  spawnBody(w, i, KIND.wizard, TEAM.players, w.starts[i][0], w.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
   for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
 }
 

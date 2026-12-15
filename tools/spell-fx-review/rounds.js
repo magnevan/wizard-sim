@@ -2587,4 +2587,21 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the guards',
   },
+  {
+    id: 'shield-14',
+    group: 'Shield',
+    topic: 'Guards',
+    tab: 'Redo: take 2',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'The four guards, rebuilt from the game’s own effects',
+    lead: 'Shield-13 drew these with one-off stand-ins, and you sent all four back. This time nothing is drawn just for the guard. The Mirror, Tide and Prism are the barrier’s own glass shader on a hand-held pane, with the Water and Arcane barriers’ own coats. The Spark’s bolts come from Lightning’s own bolt renderer. A block lands on the glass the way it lands on the barrier: a flash and a ring. Each clip runs at normal speed, close up: carried and raised to block a practice bolt, a parry, then the Retreat. A short quarter-speed parry follows, with a red frame on the contact. The glitter, the drops, the spectrum, the orbit variant and the white streaks after a parry or Retreat are gone. The Tide’s wave will get Water’s own effect later (#176).',
+    items: [
+      { id: 'mirror', title: 'Mirror buckler: a curved piece of the barrier', text: 'The barrier’s glass, bevel, crest glow and gold rim light on the curved arc, and nothing else on it. A block or parry flashes and rings across the glass.', vid: [['guard-3-mirror.mp4', 'Carried and block · parry · Retreat'], ['guard-3-mirror-parry-slow.mp4', 'Parry contact (quarter speed)']], ask: 'How is the Mirror?' },
+      { id: 'spark', title: 'Spark: Lightning’s bolts between the prongs', text: 'The two gold prongs hold Lightning’s own bolts: a white core in violet glow, struck whole, then fading as a new one strikes, forks and all. One lane while carried, two while raised. A block strikes a brighter bolt straight across.', vid: [['guard-3-spark.mp4', 'Carried and block · parry · Retreat'], ['guard-3-spark-parry-slow.mp4', 'Parry contact (quarter speed)']], ask: 'How is the Spark?' },
+      { id: 'tide', title: 'Tide: a Water barrier pane under the bar', text: 'The gold bar holds a pane of the barrier’s glass in the Water barrier’s coat: a thin sheet of water running down it, with beads and caustics. Nothing falls to the paving, and it doesn’t spin.', vid: [['guard-3-tide.mp4', 'Carried and block · parry · Retreat'], ['guard-3-tide-parry-slow.mp4', 'Parry contact (quarter speed)']], ask: 'How is the Tide?' },
+      { id: 'prism', title: 'Prism: an Arcane barrier hexagon', text: 'A hexagon of the barrier’s glass in the Arcane barrier’s coat, its six edges the bevel, a ward mark etched in it.', vid: [['guard-3-prism.mp4', 'Carried and block · parry · Retreat'], ['guard-3-prism-parry-slow.mp4', 'Parry contact (quarter speed)']], ask: 'How is the Prism?' },
+    ],
+    general: 'Anything else about the guards',
+  },
 ];

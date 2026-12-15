@@ -1,14 +1,11 @@
-import { Vector3, type Camera } from 'three';
-import { ARMS, GUARD as G, KIND, MAX_SEATS, type World } from '@wizard-sim/sim';
+import { Vector3, type Camera, type Object3D, type ShaderMaterial } from 'three';
+import { ARMS, GUARD as G, KIND, MAX_SEATS, SHAPES, type World } from '@wizard-sim/sim';
 import type { Bodies3D } from '../bodies';
 import { sceneX, sceneZ } from '../scene-map';
 import { Batch, type RGB } from './standins-batch';
 import { hash, type V3 } from './math';
 import { TickList } from './tick-list';
-import { optOn } from '../../dev-options';
-
-/** The Tide guard's variant (round shield-12's note): water wheeling round the bar instead of the curtain. */
-const tideOrbit = optOn('tideorbit');
+import { BOLT_K, BoltBatch, boltStrands, fadeOf, volley } from './lightning';
 
 const tau = 2 * Math.PI,
   white: RGB = [4, 4, 4];
@@ -44,6 +41,22 @@ interface Beat {
   side: number;
 }
 type Prop = NonNullable<ReturnType<Bodies3D['guardAt']>>;
+/** The guards made of Shield's glass and Lightning's bolts (why: design/2026-12-15-guards-redo): no kit marks on the guard itself. */
+const glassGuards = new Set<number>([G.mirror, G.spark, G.tide, G.prism]);
+/** The glass meshes (guard-glass.ts) under a carried guard, found once. */
+const glassCache = new WeakMap<Object3D, ShaderMaterial[]>();
+function glassOf(node: Object3D): ShaderMaterial[] {
+  let list = glassCache.get(node);
+  if (!list) {
+    list = [];
+    node.traverse((o) => {
+      const m = (o as { material?: ShaderMaterial }).material;
+      if (m?.userData?.guardGlass) list!.push(m);
+    });
+    glassCache.set(node, list);
+  }
+  return list;
+}
 const xyz = (v: Vector3): V3 => [v.x, v.y, v.z];
 
 /** Derive sockets after posing so they follow the blend and the sling. */
@@ -76,6 +89,8 @@ function markSize(g: number, parry: boolean): [number, number] {
 /** One batch for all seats. Only the sim writes history, so rendering a frame twice cannot change the next frame. */
 export class GuardsFx {
   readonly batch = new Batch();
+  /** The Spark guard's bolts, in Lightning's own renderer. */
+  private readonly bolts = new BoltBatch();
   private readonly beats = new TickList<Beat>(
     r => r,
     () => 1,
@@ -85,6 +100,16 @@ export class GuardsFx {
     r => r,
     () => 1.1,
   );
+
+  constructor() {
+    this.bolts.mesh.name = 'guards.bolts';   // ?fxoff= (view3d/fx-off.ts)
+    // a tighter glow than Lightning's own (stream-lightning.ts does the same for short hops): on a hand-sized gap the
+    // full glow swamps the white cores into a band
+    const u = (this.bolts.mesh.material as ShaderMaterial).uniforms,
+      base = u.uKSpread;
+    u.uKSpread = { get value() { return base.value * 0.8; }, set value(_v: number) { /* the knobs own it */ } };
+    this.batch.group.add(this.bolts.mesh);
+  }
 
   afterStep(w: World): void {
     const tick = w.clock[0],
@@ -147,11 +172,13 @@ export class GuardsFx {
   }
   dispose(): void {
     this.batch.dispose();
+    this.bolts.dispose();
   }
 
   draw(w: World, t: number, cam: Camera, guardAt?: Bodies3D['guardAt']): void {
     const B = this.batch;
     B.begin(cam);
+    this.bolts.begin();
     for (const r of this.beats.items) {
       const age = t - r.tick / 60;
       if (age >= 0 && age < 0.65 && (retreats.has(r.text) || r.text === 'parry')) this.mark(r, age / 0.65);
@@ -163,6 +190,7 @@ export class GuardsFx {
       if (prop) this.emit(w, i, g, t, prop);
     }
     B.end();
+    this.bolts.end();
   }
 
   private star(p: Vector3, size: number, col: RGB): void {
@@ -190,6 +218,10 @@ export class GuardsFx {
       held = w.seats.guardT[i];
     const raise = held ? Math.max(0, 1 - held / 18) : 0;
     let hit = 0;
+    if (glassGuards.has(g)) {
+      this.glassGuard(w, i, g, t, prop, at);
+      return;
+    }
     for (const r of this.beats.items) {
       if (r.who !== i || r.g !== g || retreats.has(r.text)) continue;
       const a = (t - r.tick / 60) / 0.38;
@@ -221,93 +253,20 @@ export class GuardsFx {
         B.blob(buf, p.x, ground + 0.14, p.z, 0.36, col, 0.86 * Math.sin(raise * Math.PI));
       }
     }
-    // the redone guards (shield-12) show a raise in their own parts: bolts, spectrum, water
-    if (flare && g !== G.mirror && g !== G.spark && g !== G.tide && g !== G.prism) {
+    if (flare) {
       for (let j = 0; j < 14; j++) {
         const p = rim((j * tau) / 14, 0.97, 0.12);
         B.blob(buf, ...xyz(p), 0.3, g === G.prism ? spectrum[j % 5] : col, 0.65 * flare);
       }
     }
     const time = t + i * 13;
-    if (g === G.spark) {
-      // bolts held between the prongs: each a still frame, redrawn on jittered beats (Lightning never wiggles)
-      // the prongs' curve (wizard-arms.ts sparkProngs) over the prop's half size, 0.51 with the side shards
-      const prong = (y: number) => (0.42 - 0.22 * ((y * 0.51) / 0.42) ** 2) / 0.51;
-      const beat = Math.floor(time * 9 + 0.6 * hash(Math.floor(time * 9)));
-      const n = held ? 5 : 3;
-      for (let j = 0; j < n; j++) {
-        const seed = beat * 71 + j * 13,
-          y0 = (hash(seed) - 0.5) * 1.1,
-          y1 = Math.max(-0.6, Math.min(0.6, y0 + (hash(seed + 1) - 0.5) * 0.4));
-        const pts: V3[] = Array.from({ length: 9 }, (_, k) => {
-          const u = k / 8,
-            x = -prong(y0) + u * (prong(y0) + prong(y1)),
-            y = y0 + u * (y1 - y0);
-          const jag = k && k < 8 ? (hash(seed + k * 3) - 0.5) * 0.3 : 0;
-          return xyz(at(x, y + jag, 0));
-        });
-        const life = (time * 9 + 0.6 * hash(Math.floor(time * 9))) % 1,
-          bright = 1 - life * 0.7;
-        B.ribbon(buf, pts, 0.07, col, 0.3 * bright);
-        B.ribbon(buf, pts, 0.016 + 0.012 * flare, white, bright);
-        // a twin streak now and then, a fork ending in the air on others
-        if (hash(seed + 40) < 0.35) B.ribbon(buf, pts.map(([x, y, z]) => [x, y + 0.035, z] as V3), 0.01, white, 0.6 * bright);
-        if (hash(seed + 41) < 0.4) {
-          const k = 2 + Math.floor(hash(seed + 42) * 5),
-            p = new Vector3(...pts[k]);
-          const tip = p.clone().addScaledVector(up, (hash(seed + 43) - 0.5) * 0.5 * half).addScaledVector(right, 0.12 * half);
-          B.ribbon(buf, [xyz(p), xyz(p.clone().lerp(tip, 0.5).addScaledVector(up, 0.04)), xyz(tip)], 0.01, white, 0.8 * bright);
-        }
-        B.blob(buf, ...pts[0], 0.09, col, 0.7 * bright);
-        B.blob(buf, ...pts[8], 0.09, col, 0.7 * bright);
-      }
-      return;
-    }
-    if (g === G.tide) {
-      if (tideOrbit) {
-        // the variant: two streams of water wheeling round the bar's middle, beading off their tails
-        for (let s = 0; s < 2; s++)
-          for (let k = 0; k < 3; k++) {
-            const a0 = time * 2.6 + s * Math.PI + k * 0.5;
-            const pts = Array.from({ length: 10 }, (_, m) => xyz(rim(a0 - m * 0.13, 0.78 + 0.05 * Math.sin(m + k), 0.04 * k)));
-            B.ribbon(B.tintBuf, pts, 0.09 - 0.02 * k, [0.1, 0.55, 0.7], 0.85, [0.8, 1, 1], 0.5, 0.02);
-            B.ball(...pts[0], 0.045, [0.9, 1, 1]);
-          }
-      }
-      // drops falling off the foot (or flung off the streams) to the paving
-      for (let j = 0; j < 14; j++) {
-        const h = hash(j + 7),
-          u = (time * 1.6 + h) % 1;
-        const p = tideOrbit ? rim(j * 2.4 + time * 2.6, 0.82) : at((h - 0.5) * 1.7, -0.95, 0.02);
-        p.y -= 2.2 * u * u;
-        const y = B.gy(p.x, p.z);
-        if (p.y > y) B.ball(p.x, p.y, p.z, 0.03 + 0.02 * h, [0.75, 0.95, 1]);
-        else B.ball(p.x + 0.12 * (u - 0.5) * Math.sin(j), y + 0.05 * Math.sin(u * Math.PI), p.z + 0.12 * (u - 0.5) * Math.cos(j), 0.022, [0.9, 1, 1]);
-      }
-      return;
-    }
-    if (g === G.prism) {
-      // light split off its far edge into a faint spectrum, brighter while raised or struck
-      const edge = at(0.9, 0.15, 0.05);
-      for (let k = 0; k < 5; k++) {
-        const end = edge.clone().addScaledVector(right, 0.9 * half).addScaledVector(up, (0.25 - k * 0.14) * half).addScaledVector(normal, 0.1 * half);
-        B.ribbon(buf, [xyz(edge), xyz(end)], 0.03 + 0.03 * k / 4, spectrum[k], 0.22 + 0.4 * flare, spectrum[k], 0, 0.02);
-      }
-    }
-    const count = g === G.ember ? 24 : g === G.tide ? 36 : g === G.rime ? 26 : 12;
+    const count = g === G.ember ? 24 : g === G.rime ? 26 : 12;
     for (let j = 0; j < count; j++) {
       const a = j * 2.4,
         h = hash(j + 7),
-        u = (time * (g === G.ember ? 2.8 : g === G.tide ? 2 : 1) + h) % 1;
+        u = (time * (g === G.ember ? 2.8 : 1) + h) % 1;
       const fade = Math.sin(u * Math.PI);
-      if (g === G.mirror || g === G.prism) {
-        if (u < 0.24)
-          this.star(
-            rim(a, 0.96, g === G.prism ? 0.23 : 0.1),
-            Math.sin((u * Math.PI) / 0.24) * (0.135 + (0.1 * w.seats.guardCharge[i]) / ARMS.chargeMax),
-            g === G.prism ? spectrum[j % 5] : col,
-          );
-      } else if (g === G.ember) {
+      if (g === G.ember) {
         const p = rim(a, 0.91 + 0.08 * h, 0.12 * Math.sin(j * 4));
         const len = (0.12 + 0.27 * h) * (1 + flare);
         const tongue = [
@@ -319,16 +278,6 @@ export class GuardsFx {
         B.ribbon(buf, tongue, 0.075 * fade, [4, 2, 0.06], 0.95, col, 0.08, 0.008);
         B.blob(buf, ...xyz(p), 0.19, col, 0.58 * fade);
         if (j % 3 === 0) B.blob(buf, p.x + 0.14 * Math.sin(a + u * 4), p.y + u * 1.1, p.z, 0.055 * fade, [4, 2, 0.2], 1, 0.5);
-      } else if (g === G.tide) {
-        const angle = a - time * 1.25,
-          d = (0.22 + 0.44 * h) * (1 + flare + 0.22 * Number(held > 0));
-        const p = rim(angle, 0.86),
-          q = rim(angle, 1 + d);
-        B.ribbon(buf, [xyz(p), xyz(q)], 0.093 * fade, [0.02, 0.46, 1.6], 0.95, [0.08, 1.6, 2.5], 0.62, 0.016);
-        const drop = rim(angle, 1 + d + u * 0.48);
-        drop.y -= u * u * 0.9;
-        B.blob(buf, drop.x, Math.max(ground, drop.y), drop.z, 0.066 * fade, white, 0.91);
-        if (drop.y <= ground) B.circle(buf, drop.x, drop.z, 0.19 * u, 0.026, col, fade);
       } else {
         const p = g === G.bulwark ? at(j % 2 ? 0.71 : -0.71, h * 1.6 - 0.8, 0.29) : rim(g === G.rime ? Math.PI + h * Math.PI : a, 0.94);
         if (g !== G.bulwark && u < 0.2) this.star(p, 0.15 * Math.sin(u * Math.PI * 5), col);
@@ -352,6 +301,74 @@ export class GuardsFx {
     }
   }
 
+  /**
+   * Shield's glass guards (the Mirror, Tide, Prism) take a hit on the glass itself, as the barrier does; the Spark holds
+   * Lightning's own bolts between its prongs, struck brighter by a block.
+   */
+  private glassGuard(w: World, i: number, g: number, t: number, prop: Prop, at: (x: number, y: number, depth?: number) => Vector3): void {
+    let last: Beat | undefined;
+    for (const r of this.beats.items) {
+      if (r.who !== i || r.g !== g || retreats.has(r.text) || r.tick / 60 > t) continue;
+      if (!last || r.tick > last.tick) last = r;
+    }
+    const age = last ? t - last.tick / 60 : -1,
+      { normal } = frame(prop);
+    for (const m of glassOf(prop.c.node)) {
+      const size = m.uniforms.uSize.value;
+      const strong = last?.text === 'parry' ? 1.6 : 1;
+      m.uniforms.uHit.value.set(size.x * (0.5 - 0.5 * (last?.side ?? 0)), size.y * 0.5, last && age < 1.2 ? age : -1, strong);
+    }
+    if (g !== G.spark) return;
+    // bolts held between the prongs (wizard-arms.ts sparkProngs: x = ±prong(y) of the prop's half size)
+    const prong = (y: number) => (0.42 - 0.22 * ((y * 0.51) / 0.42) ** 2) / 0.51;
+    const held = w.seats.guardT[i] > 0;
+    const lanes = held ? 2 : 1,
+      time = t + i * 13;
+    const rate = BOLT_K.k.uKRate.v * 1.5,
+      fade = BOLT_K.k.uKFade.v * 0.6;
+    for (let lane = 0; lane < lanes; lane++) {
+      volley(time + lane * 0.37, -1e9, 1e9, rate, fade, (_born, n, k) => {
+        const seed = n * 7.3 + lane * 101 + i * 13,
+          y0 = (lane - (lanes - 1) / 2) * 0.5 + (hash(seed) - 0.5) * 0.3,
+          y1 = y0 + (hash(seed + 1) - 0.5) * 0.3;
+        this.bolt(at(-prong(y0), y0), at(prong(y1), y1), normal, seed, k);
+      }, true);
+    }
+    // a block strikes a fresh bolt across at once, wider and brighter
+    const snap = BOLT_K.k.uKSnapFade.v * 1.5;
+    if (last && age >= 0 && age < snap) {
+      const k = fadeOf(age, snap) * (last.text === 'parry' ? 1.5 : 1.2),
+        y = -0.5 * (last.side ?? 0);
+      this.bolt(at(-prong(y), y), at(prong(-y), -y), normal, last.tick * 3.1 + 7, k, 1.4);
+    }
+  }
+
+  /**
+   * One of Lightning's bolts from a to b, drawn at a full arc's length and shrunk onto the gap (stream-lightning.ts hop),
+   * pressed nearly flat against the guard's plane (`flat` its normal) so it stays between the prongs.
+   */
+  private bolt(a: Vector3, b: Vector3, flat: Vector3, seed: number, k: number, wide = 1): void {
+    const A = xyz(a),
+      len = a.distanceTo(b) || 0.1,
+      S = Math.max(1, SHAPES.arcJump / len);
+    const d = b.clone().sub(a).divideScalar(len),
+      big: V3 = [A[0] + d.x * len * S, A[1] + d.y * len * S, A[2] + d.z * len * S],
+      q = S ** -0.25;   // across by less than the hop's √S: on a hand-sized gap the kinks still read
+    const shrink = ([x, y, z]: V3): V3 => {
+      const v0 = x - A[0], v1 = y - A[1], v2 = z - A[2], al = v0 * d.x + v1 * d.y + v2 * d.z;
+      const p: V3 = [(d.x * al) / S + (v0 - d.x * al) * q, (d.y * al) / S + (v1 - d.y * al) * q, (d.z * al) / S + (v2 - d.z * al) * q];
+      const out = 0.85 * (p[0] * flat.x + p[1] * flat.y + p[2] * flat.z);
+      return [A[0] + p[0] - flat.x * out, A[1] + p[1] - flat.y * out, A[2] + p[2] - flat.z * out];
+    };
+    const W = BOLT_K.k.uKWidth.v * 0.35 * wide;
+    for (const s of boltStrands(A, big, 1, seed, true, (x, z) => this.batch.gy(x, z))) {
+      if (s.kind === 'tendril') continue;
+      const pts = s.pts.map(shrink);
+      if (s.taper) for (let m = 0; m < pts.length - 1; m++) this.bolts.seg(pts[m], pts[m + 1], s.half * W * (1 - m / (pts.length - 1)) + 0.003, s.i * k);
+      else this.bolts.line(pts, s.half * W, s.i * (s.squared ? k * k : k));
+    }
+  }
+
   /** World-space marks. The sim also emits the actual reflected shot, zap targets, freezes, heals and zones. */
   private mark(r: Beat, u: number): void {
     const B = this.batch,
@@ -361,8 +378,9 @@ export class GuardsFx {
       parry = r.text === 'parry';
     const spread = 1 - (1 - u) ** 3,
       fade = 1 - u;
-    // A discharge already has one zap per target. Rime only freezes a melee attacker.
-    if (parry && (g === G.spark || g === G.rime)) return;
+    // A discharge already has one zap per target. Rime only freezes a melee attacker. The glass guards draw no kit marks
+    // (the sim's reflected shots, zaps and pushes show their parries; why: design/2026-12-15-guards-redo).
+    if ((parry && g === G.rime) || glassGuards.has(g)) return;
     const forward = parry || g === G.bulwark || g === G.tide;
     const bloom = g === G.leaf,
       patch = !parry && (g === G.spike || g === G.spark);

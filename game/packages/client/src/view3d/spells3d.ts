@@ -71,6 +71,7 @@ export interface SpellFrame {
   /** Where body i is drawn (sim u), when the view interpolates. */
   wardMesh?: (i: number) => THREE.Mesh | null;
   guardAt?: Bodies3D['guardAt'];
+  weaponAt?: Bodies3D['weaponAt'];
   staffTip?: (i: number) => THREE.Vector3 | null;
   bodyAt?: (i: number) => [number, number];
   /** Where body i's spells leave its hands as drawn (sim x, height, sim y), or null: the spray's nozzle follows it. */
@@ -398,7 +399,7 @@ export class Spells3D {
     prof.begin('infusion'); this.infusion.update(w, this.infAt, bodyAt, this.lights, this.fxCam); prof.end();
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
-    this.weapons.draw(w, { t, alpha, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
+    this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     if (fxOff('lights')) this.lights.begin();
     this.lights.end();

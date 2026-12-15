@@ -279,12 +279,13 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   // stream at any rune count (round ice-2).
   if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   // A caster's bolt, slightly off centre. Only its launch is staged. The sim decides the contact and reaction.
-  if ((d.cast === 'guard' && w.seats.guardT[0] === 27) || (d.cast === 'parry' && w.seats.guardT[0] === 1)) {
+  const cast = d.seq ? d.seq[Math.floor(k / PERIOD) % d.seq.length].cast : d.cast;
+  if ((cast === 'guard' && w.seats.guardT[0] === 27) || (cast === 'parry' && w.seats.guardT[0] === 1)) {
     const m = w.missiles, j = m.alive.indexOf(0), b = w.bodies;
     const f = b.face[0] * Math.PI * 2, x = Math.cos(f), y = Math.sin(f);
     if (j >= 0) {
       m.alive[j] = 1; m.type[j] = m.mod[j] = m.wait[j] = m.pierce[j] = m.flags[j] = 0; m.owner[j] = b.kind.indexOf(KIND.enemy); m.lastHit[j] = -1;
-      const distance = d.cast === 'guard' ? 2.2 : 1.1;
+      const distance = cast === 'guard' ? 2.2 : 1.1;
       m.x[j] = b.x[0] + x * distance + y * 0.16; m.y[j] = b.y[0] + y * distance - x * 0.16;
       m.vx[j] = -12 * x; m.vy[j] = -12 * y; m.r[j] = 0.15; m.life[j] = 60;
       m.scale[j] = 0.25; m.look[j] = EL.arcane;
@@ -437,6 +438,7 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   // castS, so one draw would depend on how many came before)
   for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
+    weaponAt: i => run.bodies.weaponAt(i),
     guardAt: i => run.bodies.guardAt(i),
     staffTip: i => run.bodies.staffTip(i),
     wardMesh: (i) => run.bodies.wardMesh(i),

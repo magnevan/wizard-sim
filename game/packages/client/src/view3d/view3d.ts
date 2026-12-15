@@ -299,6 +299,7 @@ export class View3D implements GameView {
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
       alpha, localSeat: this.localSeat, cam: this.camera.cam, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      weaponAt: i => this.bodies.weaponAt(i),
       guardAt: i => this.bodies.guardAt(i),
       staffTip: i => this.bodies.staffTip(i),
       wardMesh: (i) => this.bodies.wardMesh(i),

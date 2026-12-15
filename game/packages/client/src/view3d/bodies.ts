@@ -145,6 +145,18 @@ export class Bodies3D {
     return c && axis ? { c, axis } : null;
   }
 
+  /** Posed socket in scene space. Spell casts keep their independent palm origin. */
+  weaponAt(i: number): THREE.Vector3 | null {
+    const sh = this.shown[i], inst = sh?.inst;
+    if (!inst || !sh.holder.visible) return null;
+    const held = inst.carriers.find(c => c.held && c.node.visible);
+    if (!held || held.name === 'staff') return null;
+    const marker = held.name === 'focus' ? inst.core : held.name === 'whip' ? inst.socket : undefined;
+    if (marker) return marker.getWorldPosition(new THREE.Vector3());
+    if (held.name === 'icebow') return held.node.getWorldPosition(new THREE.Vector3());
+    return held.tip ? held.node.localToWorld(held.tip.clone()) : null;
+  }
+
   staffTip(i: number): THREE.Vector3 | null {
     const prop = this.shown[i]?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);
     return prop?.tip ? prop.node.localToWorld(prop.tip.clone()) : null;

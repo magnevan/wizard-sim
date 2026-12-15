@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as setpiece-battery-well.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard: stylised 3D game art, warm sandstone, gold trim, deep blue accents, warm morning light. Match its style exactly.
+
+Draw one game asset for an image-to-3D tool, centred with a wide margin around it, on a plain light grey background, seen from slightly above in a three-quarter view, standing upright on its own with nothing under it. It is solid and complete all round. Nothing else in the image: no ground, no shadow, no plants, no people, no smoke, no fire, no glow, no text.
+
+The well of power at the heart of a wizard academy's battery, the machine that feeds its defences: a wide, low round drum of sandstone and riveted brass about as high as a person's chest and three strides across, with four brass conduit sockets around its side and blue enamel panels with gold stars between them. From its centre rises a short brass cradle holding one large upright faceted crystal, as tall as a person, clear and dull, not glowing. Chunky, readable shapes with few thin parts. No floating rings and no glow: those are added in the game.

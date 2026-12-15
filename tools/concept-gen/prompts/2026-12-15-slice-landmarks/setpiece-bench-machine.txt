@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as setpiece-bench-machine.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard: stylised 3D game art, warm sandstone, gold trim, deep blue accents, warm morning light. Match its style exactly.
+
+Draw one game asset for an image-to-3D tool, centred with a wide margin around it, on a plain light grey background, seen from slightly above in a three-quarter view, standing upright on its own with nothing under it. It is solid and complete all round. Nothing else in the image: no ground, no shadow, no plants, no people, no glow, no sparks, no text.
+
+A teaching machine from a wizard academy's assembly court, the kind every student has run a hundred times: a sturdy sandstone bench about waist high and two strides long, and bolted on top of it a brass and gold demonstration engine. The engine has a shallow round socket at one end where a wizard feeds in magic, a short run of brass conduit pipes, three small glass bulbs in brass cages in a row, and at the far end a little armillary of nested gold rings on a stand, about as tall as a forearm, that would spin when the machine runs. Blue enamel panels with gold stars on the bench's sides. Chunky, readable shapes with few thin parts. The machine is off and cold: the bulbs are dark and empty, nothing glows, nothing moves.

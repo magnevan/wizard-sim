@@ -89,6 +89,21 @@ def _vine_knots(well=(35.0, 18.0)):
     return out
 
 FIXES = {
+    'yard': [   # plan D (rev 5) for the opening's one world (tools/kit/worlds/opening.world.json): its markers come from the plan's MARKERS
+        ('terrace', 't-woods', dict(mat='woods')), ('terrace', 't-woods-p', dict(mat='woods')),
+        ('disc', 't-plaza-at-6-5-m', 26.5, 36.5, 3.5), ('disc', 't-sand-at-6-5-m', 26.5, 36.5, 2.25),   # the third bay, which the woods' fill had eaten into
+        ('terrace', 't-plaza-at-6-5-m', dict(edge='steps')), ('terrace', 't-sand-at-6-5-m', dict(edge='steps')),   # each bay a tread up, as the plan has it
+        # the parry lane: the plan's diagonal stair (sectors to the trace) as a straight flight east down into the pit, the
+        # soldier at its foot (the kit's flights run along the grid)
+        ('resettle', ('t-stairs-at-3-m', 't-stairs-at-3-5-m', 't-stairs-at-4-m', 't-stairs-at-4-5-m', 't-stairs-at-5-m', 't-stairs-at-5-5-m', 't-stairs-at-6-m'),
+         't-path-at-3-m', 't-paving-at-6-m', 28, 24, 11),
+        ('paint', 't-paving-at-6-m', 19, 29, 20, 32), ('paint', 't-path-at-3-m', 21, 29, 27, 32),
+        ('paint', 't-plaza-at-6-5-m', 30, 34, 30, 36), ('paint', 't-paving-at-6-m', 38, 26, 38, 27),   # slivers between bays: the second and third bays joined, a rim corner under the first
+        ('flight', 'the parry lane', [[20.5, 29.0], [20.5, 32.0]]),
+        ('move', 'parry', [16.0, 30.5]), ('move', 'parry-home', [27.0, 30.5]),
+        ('tag', 'focus', 'landmark'),
+        ('crop', 6, 1, 57, 50),   # woods two cells past the rim, and the gate's path out to the east edge, where the lane to the north road meets it
+    ],
     'court': [   # the kit's flights (0.5 u a step) are longer than plan D's: the sea stair's -2 m landing grows, the lower flight and quay go two cells out
         ('paint', 'paving at -2 m', 45, 63, 50, 64), ('paint', 'wood at -5 m', 45, 65, 50, 74), ('head', 'sea stair, lower', [[45.0, 64.5], [50.0, 64.5]]),
         ('disc', 'dais at 2 m', 47.5, 40.0, 4.6),   # the armillary's set piece brings its own dais: the floor under it is the sunk plaza's
@@ -424,6 +439,7 @@ finmod.close_gates = lambda P, *a, **k: None   # the plan closes gate lines with
 def trace(plan_name):
     sys.argv = [sys.argv[0]]
     ns = runpy.run_path(os.path.join(PLANS, 'plans', plan_name + '.py'), run_name='__trace__')
+    ns['P'].markers = ns.get('MARKERS', {})     # the plan's named spots (plan units), for the game: written as markers
     return ns['P']
 
 
@@ -539,6 +555,13 @@ def to_scene(P, scene_name):
             setpieces[:] = [sp for sp in setpieces if sp['piece'] != fx[1]]
         elif fx[0] == 'flight':     # ('flight', name, head): a flight the plan drew as plain stairs
             objs.append(dict(id=f'f{sum(o["kind"] == "flight" for o in objs) + 1}', kind='flight', name=fx[1], head=fx[2]))
+        elif fx[0] == 'resettle':   # ('resettle', terraces, inner, outer, cx, cy, r): those terraces' corners to inner within r of (cx, cy), else outer
+            _, ids, inner, outer, cx, cy, rr = fx; old = {glyph_of(t) for t in ids}; gi, go = glyph_of(inner), glyph_of(outer)
+            for y in range(ny):
+                for x in range(nx):
+                    if rows[y][x] in old: rows[y][x] = gi if math.hypot(x - cx, y - cy) < rr else go
+            terraces[:] = [t for t in terraces if t['glyph'] not in old]
+            H.clear(); H.update({g: k for k, g in enumerate(sorted((u['glyph'] for u in terraces), key=lambda g: (Th[g], g)))})
         elif fx[0] == 'paint':
             _, nm, x0, y0, x1, y1 = fx; g = glyph_of(nm)
             for y in range(y0, y1 + 1):
@@ -598,7 +621,21 @@ def to_scene(P, scene_name):
     probe = dict(schema=1, name=scene_name, G=2, terraces=terraces, corners=[''.join(r) for r in rows], objects=objs)
     unused = {ref for f in kc.compile_scene(probe)['findings'] if f['code'] == 'round' for ref in f['refs']}
     objs = [o for o in objs if o['id'] not in unused]
+    tags = {fx[1]: fx[2] for fx in FIXES.get(scene_name, []) if fx[0] == 'tag'}
+    moves = {fx[1]: fx[2] for fx in FIXES.get(scene_name, []) if fx[0] == 'move'}   # ('move', marker id, at): a plan marker put elsewhere
+    for mid, (u, v) in sorted(getattr(P, 'markers', {}).items()):
+        objs.append(dict(kind='marker', id=mid, at=moves.get(mid, to_c(u, v)), **({'tag': tags[mid]} if mid in tags else {})))
     for k, g in enumerate(gaps): g['at_c'] = to_c(*g['at'])
+    crop = next((fx[1:] for fx in FIXES.get(scene_name, []) if fx[0] == 'crop'), None)
+    if crop:   # ('crop', x0, y0, x1, y1): keep those corners (inclusive), everything moved to start at (x0, y0)
+        x0, y0, x1, y1 = crop
+        rows = [r[x0:x1 + 1] for r in rows[y0:y1 + 1]]
+        used = {ch for r in rows for ch in r}
+        terraces = [t for t in terraces if t['glyph'] in used]
+        from compose import moved
+        objs = [moved(o, -x0, -y0) for o in objs]
+        for g in gaps: g['at_c'] = [g['at_c'][0] - x0, g['at_c'][1] - y0]
+        U0, V0 = U0 + x0 * G, V0 + y0 * G
     notes = (f'Traced from tools/place-plans/plans/{P.name}.py ({P.title}) by tools/kit/trace_plan.py. One grid corner = '
              f'(U, V) = ({U0:g} + 2x, {V0:g} + 2y) in the plan. Gaps (what the kit cannot say yet) are pins.')
     sc = dict(schema=1, name=scene_name, G=2, notes=notes, terraces=terraces, corners=[''.join(r) for r in rows], objects=objs)

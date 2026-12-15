@@ -12,24 +12,26 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('S', 't-sea', 'the sea', -13, 'water', 'open', False),
     ('V', 't-river', 'the river in its gorge', -11, 'water', 'open', False),
     ('W', 't-wilds', 'the wilds', 4, 'woods', 'open', False),
-    ('A', 't-plateau', 'the academy plateau', 0, 'lawn', 'open', True),
-    ('R', 't-road', 'the roads', 0, 'paving', 'parapet', True),
+    ('A', 't-plateau', 'the academy plateau', 0, 'meadow', 'open', True),
+    ('R', 't-road', 'the roads', 0, 'weathered', 'parapet', True),
     ('C', 't-court', 'the courtyard (a stand-in for the built one)', 0, 'plaza', 'parapet', True),
     ('D', 't-dais', "the armillary's dais", 0.6, 'plaza', 'steps', True),
-    ('H', 't-start', 'the start: the teaching court and its cloister', 0, 'paving', 'parapet', True),
+    ('H', 't-start', 'the start: the teaching court and its cloister', 0, 'flags', 'parapet', True),
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
-    ('G', 't-cistern', "the cistern's rim", 0, 'paving', 'parapet', True),
+    ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
     ('K', 't-basin', "the cistern's basin", -0.9, 'paving', 'steps', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
     ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
-    ('T', 't-battery', 'the battery', 6, 'paving', 'parapet', True),
+    ('T', 't-battery', 'the battery', 6, 'setts', 'parapet', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
     ('E', 't-shore', 'the low shore', -8.5, 'meadow', 'open', True),
-    ('r', 't-shore-road', 'the shore roads', -8.5, 'dirt', 'open', True),
+    ('z', 't-grove', 'groves of birch and oak along the coast road', 0, 'meadow', 'open', True),
+    ('r', 't-shore-road', 'the shore roads', -8.5, 'coast', 'open', True),
+    ('l', 't-ledge', "the infirmary road's ledge, half way down the cliff", -4.25, 'coast', 'parapet', True),
     ('I', 't-infirmary', 'the infirmary (a stand-in for the built one)', -8.5, 'sand', 'open', True),
     ('Q', 't-quay', 'the harbor: the quay, the causeway and the islet', -12, 'deck', 'open', True),
     ('b', 't-quay-sheds', 'the icehouse and the warehouses', -6, 'roof', 'wall', False),
@@ -126,10 +128,21 @@ SHORE_ROADS = [[(260, -48), (260, -20)], [(363, 55), (388, 22), (390, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
 for r in SHORE_ROADS: line('r', r, 4, only='E')
 # flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
-rect('R', -6, -150, 6, -134); rect('R', 254, -58, 266, -50); rect('r', 254, -48, 266, -10)
-rect('R', 384, -58, 396, -50); rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
+rect('R', -6, -150, 6, -134); rect('r', 254, -48, 266, -10)
+# walk A's way down the cliff to the infirmary: a hairpin of two ramps (1 in 5), east from the road's pad down to a ledge
+# at half height, and back west under it to the shore road (the objects r-infirmary-1 and -2)
+rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58, 314, -48); rect('r', 254, -52, 304, -48)
+# walk B's way up from the shore to the battery road: the same hairpin mirrored, east along the shore road under the cliff,
+# up a ramp to the ledge, and back west up to the road's pad (r-battery-1 and -2)
+rect('R', 384, -62, 396, -54); rect('l', 346, -58, 382, -54); rect('l', 338, -58, 346, -48); rect('r', 348, -52, 396, -48)
+rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
 rect('R', 200, -128, 216, -122, only='AR'); rect('R', -130, -40, -114, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
 
+# groves along the coast road (walks A and B): trees by the main gate road, and round the lawn run up to the battery,
+# where walk B's ambush comes out of them (the scatter g-coast)
+GROVES = (((140, -78), 10), ((196, -74), 7), ((300, -80), 8), ((350, -92), 10), ((394, -106), 8), ((336, -132), 9), ((374, -142), 7))
+for c, r in GROVES:
+    disc('z', c, r, only='A')
 # the start, the yard, the cistern
 rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
@@ -180,19 +193,33 @@ def cy(y): return (y - OY) / G
 def flight_s(fid, name, x0, x1, row):   # heading south from the corner row `row` (world y), the top terrace's last
     return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) + 0.5], [cx(x1), cy(row) + 0.5]]}
 def flight_n(fid, name, x0, x1, row): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) - 0.5], [cx(x1), cy(row) - 0.5]]}
+RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
+def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
 objects = [
     flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
     flight_w('f-battery-bridge', 'the gorge bridge up into the battery', 256, -196, -188),
     flight_s('f-battery-south', "the battery's south gate", 294, 302, -178),
-    flight_s('f-infirmary-road', 'the road down to the infirmary', 256, 264, -50),
-    flight_s('f-battery-road', 'the road up from the shore', 386, 394, -50),
+    dict(flight_e('r-infirmary-1', 'the road down to the infirmary: the upper ramp', 268, -58, -54), style='ramp', gradient=RAMP),
+    dict(flight_w('r-infirmary-2', 'the road down to the infirmary: the lower ramp', 306, -52, -48), style='ramp', gradient=RAMP),
+    dict(flight_w('r-battery-1', 'the road up from the shore: the upper ramp', 384, -58, -54), style='ramp', gradient=RAMP),
+    dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
+    {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
     flight_s('f-harbor-stair', 'the stair down to the quay', -126, -118, -34),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
     flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
+    {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
+     'pieces': ['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.bush-yellow']},
+    {'kind': 'dress', 'id': 'd-coast', 'name': 'the coast road: vines down the cliff, benches over the sea', 'style': 'coast-road', 'seed': 4,
+     'area': [cx(120), cy(-140), cx(400), cy(-10)]},
+    # walk B's cue on the lawn run (pin p7: the battery's stack is out of view until about 35 u off): a beacon at the
+    # road's bend, and lantern posts along it, each in view of the next
+    {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},
+    # walk A's cue at the gorge bridge, seen from the main gate (pin p4): a bell tower at the bridge's east head
+    {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bell-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the bell tower at the gorge bridge'},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
@@ -202,6 +229,20 @@ LOOKOUTS = [
     ('lookout-harbor', 'the head of the harbor stair', (-122, -38), (-200, 23), 'the quay'),
     ('lookout-ward', "the ward line's back gate", (0, -156), (0, -217), 'the pylons'),
 ]
+def posts(pts, every, off):    # lantern posts along a road, every `every` u, `off` u to alternate sides
+    out, k, acc = [], 0, every / 2
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L; t = acc
+        while t < L:
+            side = off if k % 2 == 0 else -off
+            x, y = ax + ux * t - uy * side, ay + uy * t + ux * side
+            front = ('E' if ux * side < 0 else 'W') if abs(uy) > abs(ux) else ('S' if uy * side > 0 else 'N')
+            if any(math.hypot(x - gx, y - gy) < r + 3 for (gx, gy), r in GROVES): t += 4; continue   # one floor under it: not on a grove's edge
+            out.append({'kind': 'vignette', 'id': f'post-b{k}', 'piece': 'dress.lantern-post', 'at': [cx(x), cy(y)], 'front': front})
+            k += 1; t += every
+        acc = t - L
+    return out
+objects += posts([(392, -62), (394, -50 - 22), (362, -120), (318, -160)], 22, 7.5)
 for lid, where, (x, y), (ax, ay), what in LOOKOUTS:
     objects.append({'kind': 'marker', 'id': lid, 'at': [cx(x), cy(y)], 'tag': 'lookout', 'name': f'a lookout: {where}'})
     objects.append({'kind': 'marker', 'id': lid + '-at', 'at': [cx(ax), cy(ay)], 'name': f'what {where} shows: {what}'})

@@ -389,7 +389,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const forceCast = (pressed | released) & BTN.force && forcePlaces(w, i) ? released & BTN.force : pressed & BTN.force;
   const want = forceCast ? CAST_ID.force : areaCast || (pressed & BTN.self ? CAST_ID.self : weaponCast);
   if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; }
-  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !owing(w, i) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on ghost runes stays buffered
+  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && !owing(w, i) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on ghost runes, or on a blow still landing, stays buffered
   // A weapon's follow-through is cut short, once its committed share has passed, by a waiting spell or Retreat;
   // the body eases from the blow into the cast.
   if (s.phase[i] === PHASE.recover && s.cancelAt[i] > 0 && s.timer[i] <= s.cancelAt[i] && s.bufCast[i] && (s.bufHand[i] ? s.bufCast[i] === CAST_ID.conjure : s.queueLen[i] > 0)) {
@@ -403,6 +403,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     const face = aimFace(w, i);
     // A timed blow on its way to contact: nothing else starts until it lands.
     if (s.blowT[i] > 0) {
+      // the weapon dismissed or spent before contact: the blow goes with it
+      if (strikeStartup(w, i) <= 0) { s.blowT[i] = 0; s.blowK[i] = 0; return; }
       const n = s.blowT[i]--;
       if (s.blowK[i] === 3) sweepTick(w, i, face, n);
       if (s.blowT[i] === 0) landBlow(w, i, face);

@@ -12,11 +12,11 @@ You start in a teaching court on the north road, on the morning your postings ar
 
 | Stop | Place | Centre (u) | Size (u) | Height | State |
 |---|---|---|---|---|---|
-| S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Not built. An open court for now |
-| 0 | The drill yard | (−96, −112) | about 75 across | 0 m | A practice build; shape and place free |
+| S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Grey kit scene (`tools/kit/scenes/start.scene.json`), the cloister ranges round it and its garth's gate on seam 1; the bench machine and postings board are stand-ins |
+| 0 | The drill yard | (−120, −136) (the pit's centre) | about 75 across | 0 m (the pit −3 m) | Kit scene traced from plan D (`tools/kit/scenes/yard.scene.json`), set in woods; placed so its gate lands on seam 2 |
 | 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |
 | 1 | The infirmary | (278, 31) | 176 × 102 | −8.5 m | Built |
-| 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey-box |
+| 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey kit scene (`tools/kit/scenes/battery.scene.json`), the battery room's layout; its fight runs in the one world ([plan](../../explorations/2026-12-15-battery-plan.md)) |
 | 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Not built |
 | 4 | The waterworks: wheel house, aqueduct, cistern | (213, −177) and (165, −104) | 130 × 165 | −10 m and 0 m | Not built |
 | 5 | The harbor | (−200, 74) | 205 × 150 | −12 m | Not built |
@@ -58,6 +58,8 @@ About 410 u of walk F is the cliff road itself, which is a stop. The walks follo
 - The river running down its gorge to the sea between the academy and the infirmary, so walk A crosses it on a bridge long before the wheel is fixed.
 
 ## Open
+
+- **Walks A and B go down and up the cliff by road** (2026-12-15): each is a hairpin of two ramps at 1 in 5 along the cliff face, with a ledge at half height (`greybox.py`, the kit's ramps), in place of a flight. Each hairpin adds about 85 u (20 s): walk A is now about 640 u and walk B about 490 u (`walk_check.py`). Walk B's ambush has a marker, `ambush-b`, on the lawn run.
 
 - The camera pull-out and its 3× factor are untested in the game ([the thread's to-do](../../threads/opening.md)).
 - Walk B is the longest early walk, with one element in hand. It wants one small beat, or the battery brought closer. **The user, 2026-12-15:** a small enemy ambush on the lawn run after the flight up from the shore (pin p17 on the grey walk, near sim (310, −27)); Heal is in hand, so it is survivable, it breaks up the walk and shows the district is dangerous now. Noted, not built.

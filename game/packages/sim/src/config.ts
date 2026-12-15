@@ -423,6 +423,17 @@ export const ARMS = {
    * a weapon is the cheap, always-ready option, not the strongest. Light weapons recover fast, the maul slowly.
    */
   strikeRecovery: { staff: 0.6, water: 0.65, life: 0.35, cold: 0.9, lightning: 0.9, fire: 0.8, earth: 1.4, arcane: 0.62, ice: 0.45 }, // the bow nocks fastest
+  /**
+   * Timed blows: the Strike winds up from the press and lands on its contact tick, strikeStartup s after the press (or
+   * strikeSnap s after the release, if that is later: the swing from the cocked pose to contact). The Heavy lands
+   * heavySnap s after its release, from the charge pose. Startup is taken out of the recovery, so the weapon's rhythm
+   * (strikeRecovery) stays. A weapon not listed strikes on the release. why: design/2026-12-15-weapon-blow-timeline
+   */
+  strikeStartup: { fire: 0.14, earth: 0.38 } as Partial<Record<string, number>>,
+  strikeSnap: { fire: 0.06, earth: 0.1 } as Partial<Record<string, number>>,
+  heavySnap: { fire: 0.08, earth: 0.12 } as Partial<Record<string, number>>,
+  /** A timed weapon's Heavy charges in stages: the pose at the tap window's end, a second stage held this long (s from the press), full at the tap window plus RHYTHM.chargeMax. Its power snaps to the stage. */
+  chargeStage2: 0.65,
   blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9 },
   blowHalf: { staff: 0.15, water: 0.11, life: 0.12, cold: 0.07, lightning: 0.1, fire: 0.15, earth: 0.15 },
   blowReach: { staff: 1, water: 1.2, life: 1.5, cold: 1, lightning: 1, fire: 1, earth: 1 },

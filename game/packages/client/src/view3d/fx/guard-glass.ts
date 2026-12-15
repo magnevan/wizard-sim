@@ -9,8 +9,8 @@ import { LOOKS, glassLayers } from './force-field';
 import { premulMaterial } from './particles';
 import { fxTime } from '../../art/model-pose';
 
-/** How the glass is cut: a rectangle (its foot, sides and crest), or a hexagon (its six edges). */
-export const GLASS_CUT = { rect: 0, hex: 1 } as const;
+/** How the glass is cut: a rectangle (its foot, sides and crest), a hexagon (its six edges), or all edge (a thick slab's sides: the bevel's lit lip all over). */
+export const GLASS_CUT = { rect: 0, hex: 1, edge: 2 } as const;
 
 const VERT = /* glsl */ `
 uniform vec2 uSize;
@@ -48,7 +48,10 @@ float hexInside(vec2 p, float r) {
 void main() {
   float u = vUV.x, y = vUV.y, dEdge = min(u, uSize.x - u), sd = vUV.w * 7.0;   // per pixel: a min() per vertex flattens on a one-quad pane
   float dC = y - uCrest;
-  if (uCut > 0.5) {
+  if (uCut > 1.5) {
+    // a slab's side: all of it the bevel's lip, catching the light
+    dEdge = 0.18; dC = -9.0; y = 9.0;
+  } else if (uCut > 0.5) {
     // the hexagon: its edges are the bevel; no crest and no foot
     float e = hexInside(vec2(u, y) - 0.5 * uSize, 0.433 * uSize.y);   // uv spans the circumradius both ways
     dEdge = e; dC = -9.0; y = 9.0 + min(e, 0.0);
@@ -79,15 +82,16 @@ void main() {
 
 /**
  * The glass for one guard: `size` its span across and up in the barrier's units, `coat` a coat id (COAT_WATER.id, ...)
- * or 0 for bare glass, `crest` the crest's height (default 0.45 below the top, as the barrier's), `cut` its outline.
+ * or 0 for bare glass, `crest` the crest's height (default 0.45 below the top, as the barrier's), `cut` its outline,
+ * `k` the coat's strength (the barrier's grows with runes: more of it, brighter).
  */
-export function guardGlass(size: [number, number], coat = 0, crest = size[1] - 0.45, cut: number = GLASS_CUT.rect): THREE.ShaderMaterial {
+export function guardGlass(size: [number, number], coat = 0, crest = size[1] - 0.45, cut: number = GLASS_CUT.rect, k = 1): THREE.ShaderMaterial {
   const ids = coat ? [coat] : [];
   const m = premulMaterial(new THREE.ShaderMaterial({
     uniforms: {
       ...Object.assign({}, ...LOOKS.map((l) => l.uniforms ?? {})),
       uTime: fxTime, uNHits: { value: 0 }, uNScars: { value: 0 },
-      uSize: { value: new THREE.Vector2(...size) }, uCoat: { value: new THREE.Vector2(coat, coat ? 1 : 0) },
+      uSize: { value: new THREE.Vector2(...size) }, uCoat: { value: new THREE.Vector2(coat, coat ? k : 0) },
       uCrest: { value: crest }, uCut: { value: cut }, uHit: { value: new THREE.Vector4(0, 0, -1, 0) },
     },
     vertexShader: VERT, fragmentShader: frag(ids), side: THREE.DoubleSide,

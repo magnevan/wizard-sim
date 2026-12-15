@@ -2604,4 +2604,20 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the guards',
   },
+  {
+    id: 'shield-15',
+    group: 'Shield',
+    topic: 'Guards',
+    tab: 'Redo: take 3',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'Spark, Tide and Prism, take 3',
+    lead: 'The Mirror stays as you kept it in shield-14. These three answer your notes on that round: the Spark “could be cooler” and its Retreat had a placeholder, the Tide didn’t read as water, and the Prism looked too thin. Each clip runs at normal speed, close up: carried and raised to block a practice bolt, a parry, then the Retreat. A short quarter-speed parry follows, with a red frame on the contact. The Tide’s wave still waits for Water’s own effect (#176).',
+    items: [
+      { id: 'spark', title: 'Spark: charged air, and a Retreat struck as lightning', text: 'The bolts between the prongs now sit in a pocket of Lightning’s ionised haze, and flash where they strike the gold; a block strikes a brighter, wider bolt. The Retreat no longer draws the Shield blink or the gold and blue rings: a bolt strikes along the path, leaving ionised air, and the ground left behind crackles with short arcs for its four seconds. My worry: the Retreat bolt may still read thin and faint next to Lightning’s own spells.', vid: [["guard-4-spark.mp4","Carried and block · parry · Retreat"],["guard-4-spark-parry-slow.mp4","Parry contact (quarter speed)"]], ask: 'How is the Spark now?' },
+      { id: 'tide', title: 'Tide: the Water spray’s own sheet pouring from the bar', text: 'The glass pane is gone. The gold bar pours a curtain of the Water spray’s own sheet: the same body, flow streaks, glints and holes, tearing into drips at the foot. It is bluer and less white than the spray, since nothing pushes it. A hit sends a ripple across it. My worry: it may look small and pale next to the spray, and the bar can look apart from the water.', vid: [["guard-4-tide.mp4","Carried and block · parry · Retreat"],["guard-4-tide-parry-slow.mp4","Parry contact (quarter speed)"]], ask: 'Does the Tide read as water now?' },
+      { id: 'prism', title: 'Prism: a thick slab of the barrier’s glass', text: 'The hexagon is now a thick slab with bevelled sides that catch the light, the Arcane barrier’s coat on both faces at nearly twice its strength, so the ward reads boldly. The white flashes are the block hitting it. My worry: it may now read more like a gem or a badge than a pane.', vid: [["guard-4-prism.mp4","Carried and block · parry · Retreat"],["guard-4-prism-parry-slow.mp4","Parry contact (quarter speed)"]], ask: 'How is the Prism now?' },
+    ],
+    general: 'Anything else about the guards',
+  },
 ];

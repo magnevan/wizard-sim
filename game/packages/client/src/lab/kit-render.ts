@@ -271,7 +271,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tpMap = { value: tex }; sh.uniforms.tpScale = { value: 1 / tile };
     sh.uniforms.tpFlow = { value: new THREE.Vector2(...flow) }; sh.uniforms.tpTime = TP_TIME;
-    if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean, stLk: P.lk, stLk2: P.lk2 }); }
+    if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean, stLk: P.lk, stLk2: P.lk2, stLk3: P.lk3 }); }
     if (vary || weath || natural) Object.assign(sh.uniforms, GROUND_U);
     if (bake) Object.assign(sh.uniforms, CACHE_U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;')

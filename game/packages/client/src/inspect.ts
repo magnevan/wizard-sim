@@ -31,7 +31,7 @@ const WEAPON_TEXT: Record<string, [string, string, string]> = {
   arcane: ['Arcane wand', 'a charged bolt that pierces', 'hold: Siphon (rooted, runes regenerate 4x; the wand’s elements faster)'],
   fire: ['Flame sword', 'fire wave (ignites, no lingering fire)', 'Sweep'],
   earth: ['Stone maul', 'fissure down one lane (knocks down)', 'Sweep'],
-  ice: ['Ice bow', 'a drawn fan of three icicles (a full draw pierces)', 'splinter shot: bursts into flying shards (2 uses)'],
+  ice: ['Ice bow', 'a drawn fan of three icicles (a full draw pierces)', 'Hail: icicles rain on a circle at the cursor (2 uses)'],
 };
 
 /** The elements in a 9-per-slot counts array, as "Fire ×2, Life". */
@@ -143,7 +143,6 @@ export class Inspect {
     const who = owner(dv.owner[k]);
     if (ty === DEVICE.turret) return [`${who} turret`, `Carries ${els || 'nothing'}`, '· casts that Force spell at the nearest enemy, paid from its owner\'s runes; channels a spray or beam', dv.chan[k] > 0 ? '· channelling now' : '· slower when its owner is short of regen'];
     if (ty === DEVICE.glyph || ty === DEVICE.lineglyph) return [`${who} ${ty === DEVICE.lineglyph ? 'line glyph' : 'glyph'}`, `Carries ${els || 'nothing'}`, dv.heal[k] ? '· goes off when an ally steps on it' : '· goes off when an enemy steps on it', dv.timer[k] > 0 ? '· still arming' : '· armed'];
-    if (ty === DEVICE.lens) return [`${who} lens`, '· whatever passes through it comes out stronger'];
     if (ty === DEVICE.orbital) return [`${who} orbitals`, `Carry ${els || 'nothing'}`, `· ${dv.charges[k]} left: each strikes the first enemy close by`];
     return ['Device'];
   }

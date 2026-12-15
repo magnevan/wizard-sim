@@ -85,7 +85,7 @@ export type ShapeName = typeof SHAPE_NAMES[number];
 const SHAPE_OF: Readonly<Record<string, ShapeName>> = {
   beam: 'beam', arc: 'beam', spray: 'spray', shards: 'spray', missile: 'missile',
   nova: 'nova', quake: 'nova', discharge: 'nova', ring: 'nova', motes: 'nova', orbitals: 'nova',
-  patch: 'place', blast: 'place', geyser: 'place', strike: 'place', spring: 'place', glyph: 'place', lineglyph: 'place', lens: 'place', turret: 'place',
+  patch: 'place', blast: 'place', geyser: 'place', strike: 'place', spring: 'place', glyph: 'place', lineglyph: 'place', turret: 'place',
   wave: 'wall', arcwall: 'wall', drawnwall: 'wall',
   guard: 'conjure', weapon: 'conjure', wand: 'conjure', swing: 'force', palm: 'force', imbue: 'force', blink: 'force',
   self: 'self', ward: 'self', aura: 'self', double: 'self',

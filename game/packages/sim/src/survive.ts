@@ -272,7 +272,7 @@ function canRally(w: World, s: number): boolean {
   const b = w.bodies, se = w.seats;
   if (!se.active[s] || b.kind[s] !== KIND.wizard || b.downed[s]) return false;
   if (!canAct(w, s) || b.heldBy[s] >= 0) return false;
-  return !(se.phase[s] !== PHASE.idle || se.handT[s] || se.specT[s] || se.guardT[s] || se.linkTo[s] >= 0);
+  return !(se.phase[s] !== PHASE.idle || se.handT[s] || se.blowT[s] || se.specT[s] || se.guardT[s] || se.linkTo[s] >= 0);
 }
 /** Seat `s` took a hit since the last tick. */
 const justHit = (w: World, s: number): boolean => w.bodies.lastHit[s] > 0 && w.bodies.lastHit[s] >= w.clock[0] - 1;

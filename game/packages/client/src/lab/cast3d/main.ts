@@ -6,14 +6,14 @@
  *
  *   ?spell=fire,fire/force   the runes pressed (joined by , or +; 'ice' is pressed as Water then Cold), then the cast
  *                            (demo.ts: force, area, place, self, weapon, drag, hold, holddrag, burstheld, ringheld,
- *                            guard; with nothing queued strike, heavy, special, channel, retreat, block)
+ *                            guard (block a practice bolt), parry (catch it early); with nothing queued strike, heavy, special, channel, retreat, block)
  *   &form=place              the cast, when ?spell= doesn't say it
  *   &n=3                     that many presses: the spell's, then more of the first (or cut short)
  *   &t=0.4                   seconds after the spell went off (its cast event; t = 0), frozen there (default 0.4)
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
- *                            its attacks at the caster: the telegraphs)
+ *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
  *   &view=16                 ground in view top to bottom, u (the game shows 26)
@@ -35,6 +35,7 @@
  *   &floor=lawn              the floor: paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, or a flat
  *                            grey, dark or light
  *   &mood=night              the light: day (default), dusk or night (the lab only)
+ *   &loop=9                  live: the loop's length (s; default 4), for a long run of inputs (?spell=sigil+fire/weapon;pilot)
  *   &hold=2 | forever        (the Studio) a held cast's button down that long, or never let go (no loop end)
  *   &studio=1                the VFX Studio (studio.ts): a side panel to tune the live cast by hand (time, layers, knobs,
  *                            A/B, context, check views, a note to Claude)
@@ -116,7 +117,7 @@ const GROUPS: Record<string, string[]> = {
   places: ['water,water/place|0.5', 'fire,fire/place|0.5', 'cold,cold/place|0.5', 'ice,ice/place|0.5', 'water,fire/place|0.5', 'earth,earth/place|0.3', 'arcane,arcane/place|0.3', 'lightning,lightning/place|0.05', 'life,life/place|0.5'],
   walls: ['shield,earth/drag@1,-2.5|0.5', 'shield/drag@1,-2.5|0.5', 'shield,fire/drag@1,-2.5|0.5', 'shield,ice/drag@1,-2.5|0.5', 'shield,earth/place@-1,0|0.5', 'shield,water/force|0.3', 'shield,earth/force|0.3', 'shield/force|0.1'],
   self: ['shield/self|0.5', 'shield,fire/self|0.5', 'shield,earth/self|0.5', 'life/self|0.3', 'sigil/self|0.5', 'sigil,fire/self|0.5', 'shield/area|0.5', 'sigil/area|0.5'],
-  sigil: ['sigil,fire/force|1.2', 'sigil,lightning/force|1.2', 'sigil,lightning/place|1.0', 'sigil,cold/drag@1,-1|1.0', 'sigil,fire/area|1.0', 'sigil/place|1.0', 'sigil,arcane/weapon|0.5', 'sigil/force|0.5'],
+  sigil: ['sigil,fire/force|1.2', 'sigil,lightning/force|1.2', 'sigil,lightning/place|1.0', 'sigil,cold/drag@1,-1|1.0', 'sigil,fire/area|1.0', 'sigil/force|1.0', 'sigil,arcane/weapon|0.5', 'sigil/place|0.75', 'sigil,fire,fire/place|1.5', 'sigil/self|0.5', 'sigil,lightning/self|0.5'],
   weapons: ['fire,fire/weapon|0.1', 'water,water/weapon|0.1', 'earth,earth/weapon|0.1', 'lightning/weapon|0.1', 'cold,cold/weapon|0.1', 'life,earth/weapon|0.1'],
   previews: ['fire,fire/hold|0.6', 'shield,earth/hold|0.6', 'shield,earth/holddrag@1,-2.5|0.6', 'sigil,fire/hold|0.6', 'fire,fire/burstheld@1,0|0.6', 'earth,earth/burstheld@1,0|0.6', 'arcane/ringheld|0.6', 'sigil,lightning/hold|0.6'],
 };
@@ -124,12 +125,22 @@ GROUPS.all = Object.values(GROUPS).flat();
 
 /** Where the caster stands, where it aims by default, and the goblins (sim u). The Sanctum is 24 × 16 u round the origin. */
 const AT: [number, number] = [-4, 0], TARGET: [number, number] = [1.5, 0];
-const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean }> = {
+const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; ally?: [number, number] }> = {
   empty: { gob: [], hold: true },
+  // a second wizard 2 u ahead (aim=-2,0): the healing hands' Link and Mend have someone to heal
+  partner: { gob: [], hold: true, ally: [-2, 0] },
   // the pixel VFX Lab's crowd (vfx-lab/scenes.ts), moved so its caster stands where this one does: the same goblins in
   // the same places, in the spells' reach, so the two labs compare like for like
   crowd: { gob: PIXEL_SCENES.crowd.enemies!.map((e) => [e.at[0] + AT[0] - PIXEL_SCENES.crowd.wizards[0].at[0], e.at[1], ARCH[e.arch]] as [number, number, number]), hold: true },
+  aura: { gob: [[-1.75, 0, ARCH.swarmer], [-3, -2.35, ARCH.swarmer], [-3.4, 2.5, ARCH.swarmer]], hold: true },
+  trap: { gob: [[2.45, 0, ARCH.swarmer]], hold: true },
+  // goblins in a weapon's reach (the weapon pilot's clips)
+  melee: { gob: [[-2.75, 0, ARCH.swarmer], [-2.95, 1.1, ARCH.swarmer], [-2.95, -1.1, ARCH.swarmer]], hold: true },
+  // goblins all round the caster (the Sweep's clips: its blade reaches each in turn)
+  ring: { gob: [[-2.7, 0, ARCH.swarmer], [-4, -1.3, ARCH.swarmer], [-5.3, 0, ARCH.swarmer], [-4, 1.3, ARCH.swarmer]], hold: true },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
+  // four goblins 8 to 10 u ahead of the caster: a bow's shots seen in flight (the weapon clips)
+  range: { gob: [[4.2, 0, ARCH.swarmer], [4.8, 1.4, ARCH.swarmer], [4.8, -1.4, ARCH.swarmer], [6.2, 0.5, ARCH.swarmer]], hold: true },
   // the sparse four, 6.5 u further out: a long reach for the Shard stream and its mist
   far: { gob: [[8, 0, ARCH.swarmer], [8.7, 1.6, ARCH.swarmer], [8.5, -1.7, ARCH.swarmer], [10.1, 0.6, ARCH.swarmer]], hold: true },
   attack: { gob: [[-2.4, 1.3, ARCH.swarmer], [-4.6, -3.4, ARCH.brute], [0.6, -1.8, ARCH.grabber]], hold: false },
@@ -255,9 +266,10 @@ spells.stage.scene.add(hitPts);
 interface Run { w: World; bodies: Bodies3D; bursts: { x: number; y: number; r: number; tick: number }[]; t0: number; next: number }
 
 function makeWorld(): World {
-  const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
-  w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);
   const sc = SCENES[SCENE] ?? SCENES.crowd;
+  const w = createWorld(7, sc.ally ? 2 : 1, { room: 'sanctum', dummies: false });
+  w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);
+  if (sc.ally) { w.bodies.x[1] = sc.ally[0]; w.bodies.y[1] = sc.ally[1]; w.bodies.face[1] = atan2Turns(AT[1] - sc.ally[1], AT[0] - sc.ally[0]); }
   for (const [x, y, arch] of sc.gob) { const i = devSpawnEnemy(w, arch, x, y); if (i >= 0) w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); }
   const own = w.mode;
   w.mode = { ...own, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : QUEUE_MAX) };
@@ -276,6 +288,21 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   // so its stream would stop at 2.5 s. Topping the caster's runes up while it channels lets the Studio show a steady
   // stream at any rune count (round ice-2).
   if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
+  // A caster's bolt, slightly off centre. Only its launch is staged. The sim decides the contact and reaction.
+  const cast = d.seq ? d.seq[Math.floor(k / PERIOD) % d.seq.length].cast : d.cast;
+  if ((cast === 'guard' && w.seats.guardT[0] === 27) || (cast === 'parry' && w.seats.guardT[0] === 1)) {
+    const m = w.missiles, j = m.alive.indexOf(0), b = w.bodies;
+    const f = b.face[0] * Math.PI * 2, x = Math.cos(f), y = Math.sin(f);
+    if (j >= 0) {
+      m.alive[j] = 1; m.type[j] = m.mod[j] = m.wait[j] = m.pierce[j] = m.flags[j] = 0; m.owner[j] = b.kind.indexOf(KIND.enemy); m.lastHit[j] = -1;
+      const distance = cast === 'guard' ? 2.2 : 1.1;
+      m.x[j] = b.x[0] + x * distance + y * 0.16; m.y[j] = b.y[0] + y * distance - x * 0.16;
+      m.vx[j] = -12 * x; m.vy[j] = -12 * y; m.r[j] = 0.15; m.life[j] = 60;
+      m.scale[j] = 0.25; m.look[j] = EL.arcane;
+      m.els.fill(0, j * N_EL, (j + 1) * N_EL);
+      m.els[j * N_EL + EL.arcane - 1] = 1;
+    }
+  }
   step(w, inputs(w, k, d, walkFrom));
   // In the armour lab the archers throw ice shards, since their usual Arcane bypasses wards.
   if (SCENE === 'armour') {
@@ -421,6 +448,9 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   // castS, so one draw would depend on how many came before)
   for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(run.w, 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
+    weaponAt: i => run.bodies.weaponAt(i),
+    weaponBase: i => run.bodies.weaponBase(i),
+    guardAt: i => run.bodies.guardAt(i),
     staffTip: i => run.bodies.staffTip(i),
     wardMesh: (i) => run.bodies.wardMesh(i),
     castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
@@ -479,7 +509,7 @@ if (SHEET) {
   // live: the cast loops; the effects' clock is the sim's
   let r = recipes[0];
   /** The loop (ticks from the cast): 4 s, or in the Studio a held cast's hold and 2.5 s after it; held forever, no end. */
-  const loopLen = (): number => (STUDIO && HOLD === Infinity ? Infinity : Math.round(60 * (!STUDIO || HOLD === null ? 4 : HOLD + 2.5)));
+  const loopLen = (): number => (STUDIO && HOLD === Infinity ? Infinity : Math.round(60 * (q.has('loop') ? Number(q.get('loop')) : !STUDIO || HOLD === null ? 4 : HOLD + 2.5)));
   let run = runTo({ ...r, t: -99 }), tick = 0, last = performance.now(), acc = 0, frames = 0;
   /** The cast run again from the start to the moment shown (after a change of what's cast or how). */
   const rerun = (): void => {

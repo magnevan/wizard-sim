@@ -140,7 +140,7 @@ function dijkstra(w: World, seat: number, goal: number): void {
   }
 }
 
-// Scratch for markOut (not state: it follows from the room's rock and the window, and is used up at once).
+// Scratch for markOut (not state: it follows from the room's rock and the field's frame, and is used up at once).
 let byRock = new Uint8Array(0);
 /**
  * Marks OUT the open cells the flood didn't reach where the room's own rock, not the players' walls, cuts them off
@@ -154,7 +154,7 @@ function markOut(w: World, seat: number, goal: number): void {
   const n = w.nav, GW = n.win[0], GH = n.win[1], CELLS = GW * GH, base = seat * GW * GH, f = n.field, nb = n.blocked;
   const ox = n.origin[seat * 2], oy = n.origin[seat * 2 + 1], gw = w.dims.gw, rock = terrainRock(w);
   const open = (c: number) => rock[(oy + Math.floor(c / GW)) * gw + ox + (c % GW)] !== ROCK;
-  if (ox === 0 && oy === 0 && GW === gw && GH === w.dims.gh) return; // the window is the whole grid: nothing lies outside
+  if (ox === 0 && oy === 0 && GW === gw && GH === w.dims.gh) return; // the field's frame is the whole grid: nothing lies outside
   // the cells the room's rock alone leaves joined to the wizard's
   if (byRock.length < CELLS) byRock = new Uint8Array(CELLS);
   byRock.fill(0, 0, CELLS);

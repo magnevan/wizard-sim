@@ -7,7 +7,7 @@
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
 import {
-  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, elementName, heavyCharge,
+  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, elementName, heavyCharge, strikeStartup, sweepSpin,
   type World,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
@@ -15,6 +15,7 @@ import { comboNext } from '../art/live-pose';
 import { attackK, hitT } from '../art/enemy-attacks';
 import { infusion } from '../art/infuse';
 import { extrasOf } from '../art/accent';
+import { HitStops } from './hitstop';
 
 const TAU = Math.PI * 2;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -24,9 +25,7 @@ const DIST_PX = 16;
 const TURN_MIN = 0.001, TURN_STEPS = 2, TURN_RATE = 1.8, TURN_OWE_MAX = 1.5, TURN_START = 0.2;
 /** The blow moves that put the wizard's body through its weapon's blow clip, and which of them are a Heavy (view.ts). */
 const HEAVY_MOVES = new Set(['tideslash', 'firewave', 'fissure', 'dash', 'chargedbolt']);
-const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'splinter', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
-/** The bow is held drawn while an enemy is within this share of its arrows' range and AIM_SIDE units of the aim line. */
-const AIM_REACH = 0.8, AIM_SIDE = 1.2;
+const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
 
 /** A warband body that died this step: the knock-down plays where it fell (bodies.ts), from its last rig state. */
 export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState }
@@ -34,7 +33,7 @@ export interface Fallen { who: number; tick: number; x: number; y: number; face:
 /** A fresh RigState (art/rig-state.ts). */
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
-  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
+  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
   bare: 0,
 });
 
@@ -90,12 +89,22 @@ export class BodyTrack {
   private shot = new Uint8Array(MAX_SEATS);
   private shotAt = new Float64Array(MAX_SEATS);
   private blowK = new Uint8Array(MAX_SEATS);
+  /** A timed Sweep's spin: the facing it started on (rad), its length (s), and whether the sim is in it now. */
+  private spinFace = new Float64Array(MAX_SEATS).fill(NaN);
+  private spinLen = new Float64Array(MAX_SEATS);
+  private spinning = new Uint8Array(MAX_SEATS);
   private combo = new Uint8Array(MAX_SEATS);
   private strikeAt = new Float64Array(MAX_SEATS).fill(-9);
   private castS = new Float64Array(MAX_SEATS);
   private holdUntil = new Float64Array(MAX_SEATS);
   private lastPhase = new Uint8Array(MAX_SEATS);
   private recFromCast = new Uint8Array(MAX_SEATS);
+  /** A timed weapon's blow (ARMS.strikeStartup): when RMB went down (sim s), when the sim says it lands, and whether one is under way. */
+  private pressAt = new Float64Array(MAX_SEATS).fill(-9);
+  private contactAt = new Float64Array(MAX_SEATS).fill(NaN);
+  private timedOn = new Uint8Array(MAX_SEATS);
+  /** The drawn hit-stops of timed blows (hitstop.ts). */
+  readonly stops = new HitStops();
   private rig = blankRig();
   /** The sim time's offset after a world with a lower tick replaced the last (a new room): times only go forward. */
   private epoch = 0;
@@ -144,8 +153,12 @@ export class BodyTrack {
    * in (0.06 s), then back with a small rebound over about 0.4 s; none for a body that's down.
    */
   recoil(w: World, i: number, t: number): { lean: number; dx: number; dy: number } | null {
-    const a = t - this.recT[i];
-    if (!(a >= 0 && a < 0.5) || w.bodies.downed[i] || w.bodies.down[i] > 0) return null;
+    if (w.bodies.downed[i] || w.bodies.down[i] > 0) return null;
+    // in a hit-stop: a small lean away along the blow's line, shaking; the recoil proper starts as the stop lets go
+    const vin = this.stops.victimIn(i, t);
+    if (vin) return { lean: 0.06 + 0.03 * Math.sin(vin.k * 37 + i), dx: vin.s.dx, dy: vin.s.dy };
+    const a = t - this.recT[i] - this.stops.victimLag(i, t);
+    if (!(a >= 0 && a < 0.5)) return null;
     const env = a < 0.06 ? Math.sin((a / 0.06) * Math.PI / 2) : Math.exp(-(a - 0.06) * 7) * Math.cos((a - 0.06) * 9);
     return { lean: 0.2 * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
   }
@@ -170,7 +183,11 @@ export class BodyTrack {
       if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e.who, e.tick, t);
       if (e.kind === 'move' && BLOW_MOVES.has(e.text ?? '') && e.who >= 0 && e.who < MAX_SEATS) {
         this.shot[e.who] = 1; this.shotAt[e.who] = t; this.blowK[e.who] = HEAVY_MOVES.has(e.text ?? '') ? 1 : e.text === 'sweep' ? 2 : 0;
-        if (e.text === 'strike') {
+        // a timed Sweep turns from the facing its spin started on (sim sweepSlice)
+        const spin = e.text === 'sweep' && strikeStartup(w, e.who) ? sweepSpin(w, e.who) : 0;
+        this.spinFace[e.who] = spin ? Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x) : NaN; this.spinLen[e.who] = spin;
+        // a timed weapon's combo place was decided at its press (below)
+        if (e.text === 'strike' && !strikeStartup(w, e.who)) {
           const wk = s.weapon[e.who] ? elementName(s.weapon[e.who]) : 'staff', rec = (ARMS.strikeRecovery as Record<string, number>)[wk] ?? ARMS.strikeRecovery.staff;
           this.combo[e.who] = comboNext(this.combo[e.who], t - this.strikeAt[e.who], rec); this.strikeAt[e.who] = t;
         }
@@ -180,6 +197,24 @@ export class BodyTrack {
         if (id === CAST_ID.force || id === CAST_ID.conjure) this.holdUntil[e.who] = t + 0.35;
         if (id === CAST_ID.area || id === CAST_ID.self) { this.shot[e.who] = id === CAST_ID.area ? 2 : 3; this.shotAt[e.who] = t; }
       }
+    }
+    this.stops.afterStep(w, t);
+    // a timed weapon's blow: from its press (the combo's place is decided here, as the swing starts) to its contact
+    for (let i = 0; i < MAX_SEATS; i++) {
+      // the healing hands time only their Strike (Link and Mend are their own)
+      const life = s.weapon[i] === EL.life && (s.handT[i] > TAP || s.blowK[i] > 1);
+      const on = (s.handT[i] > 0 || s.blowT[i] > 0) && strikeStartup(w, i) > 0 && !life;
+      if (on && !this.timedOn[i] && s.blowK[i] === 3) this.pressAt[i] = t - Math.max(0, s.areaHeld[i] - 1) / 60; // a Sweep: no combo
+      else if (on && !this.timedOn[i]) {
+        this.pressAt[i] = t - Math.max(0, s.handT[i] - 1) / 60;
+        const rec = (ARMS.strikeRecovery as Record<string, number>)[elementName(s.weapon[i])] ?? ARMS.strikeRecovery.staff;
+        this.combo[i] = comboNext(this.combo[i], t - this.strikeAt[i], rec); this.strikeAt[i] = t;
+      }
+      this.timedOn[i] = on ? 1 : 0;
+      // a Sweep's contact is its spin's start; its spin is the end of blowT
+      const spinT = s.blowK[i] === 3 ? Math.max(1, Math.round(sweepSpin(w, i) * 60)) : 0;
+      this.contactAt[i] = on && s.blowT[i] > 0 ? t + (s.blowT[i] - spinT) / 60 : NaN;
+      this.spinning[i] = spinT && s.blowT[i] < spinT ? 1 : 0;
     }
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
@@ -225,17 +260,6 @@ export class BodyTrack {
     this.onFall({ who: i, tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s } });
   }
 
-  /** 1 when seat i's aim is on an enemy within its arrows' range (view.ts aimedAt). */
-  private aimedAt(w: World, i: number): number {
-    const b = w.bodies, a = b.face[i] * TAU, dx = Math.cos(a), dy = Math.sin(a), range = ARMS.arrowSpeed * ARMS.arrowLife * AIM_REACH;
-    for (let j = 0; j < MAX_BODIES; j++) {
-      if (!b.kind[j] || j === i || b.team[j] === b.team[i] || b.downed[j] || b.kind[j] === KIND.wizard) continue;
-      const rx = b.x[j] - b.x[i], ry = b.y[j] - b.y[i], along = rx * dx + ry * dy;
-      if (along > 0 && along < range && Math.abs(-rx * dy + ry * dx) < AIM_SIDE + b.r[j]) return 1;
-    }
-    return 0;
-  }
-
   /**
    * Body i's rig state at sim time t and real time ct (s), as view.ts rigState fills it for a live model: the one
    * RigState is reused, so copy it to keep it.
@@ -261,9 +285,19 @@ export class BodyTrack {
     s.spd = sp < 0.15 ? 0 : sp < 0.6 ? 0.5 : 1;
     s.face = kind === 'dummy' || kind === 'bramble' || kind === 'sack' ? Math.PI / 2 : b.face[i] * TAU;
     s.faceT = b.face[i] * TAU; s.dist = this.dist[i]; s.turnPh = s.spd ? 0 : this.turnPh[i];
-    if (seat) { s.cast = Math.round(this.castS[i] * 2) / 2; s.shot = this.shot[i]; s.shotT = t - this.shotAt[i]; s.blow = this.blowK[i]; s.combo = this.combo[i]; }
+    // a seat's swing runs on its drawn clock, held through a hit-stop (hitstop.ts)
+    if (seat) { s.cast = Math.round(this.castS[i] * 2) / 2; s.shot = this.shot[i]; s.shotT = t - this.shotAt[i] - this.stops.seatLag(i, t); s.blow = this.blowK[i]; s.combo = this.combo[i]; }
     s.charge = kind === 'wizard' && seat && w.seats.handT[i] > TAP ? Math.max(0.01, heavyCharge(w.seats.handT[i])) : 0;
-    s.aimed = kind === 'wizard' && seat && w.seats.weapon[i] === EL.ice ? this.aimedAt(w, i) : 0;
+    s.tb = 0; s.tbSince = 0; s.tbTo = NaN; s.stage = 0;
+    s.spinFace = seat ? this.spinFace[i] : NaN; s.spin = seat ? this.spinLen[i] : 0;
+    if (kind === 'wizard' && seat && this.timedOn[i] && !this.spinning[i]) {
+      const se = w.seats;
+      s.tb = se.handT[i] > TAP || se.blowK[i] === 2 ? 2 : se.blowK[i] === 3 ? 3 : 1;
+      s.tbSince = t - this.pressAt[i];
+      s.tbTo = se.blowT[i] > 0 ? Math.max(0, this.contactAt[i] - t) : NaN;
+      s.stage = se.handT[i] > TAP ? chargeStage(se.handT[i]) : se.blowK[i] === 2 ? 1 + Math.round(se.blowQ[i] * 2) : 0;
+    }
+    s.aimed = kind === 'wizard' && seat && w.seats.weapon[i] === EL.ice && bowDrawn(w, i) ? 1 : 0;
     const fa = t - this.flashT[i];
     s.flash = fa < 0 ? 0 : this.flashSoft[i] ? (fa < 0.08 ? 4 : 0) : fa < 0.05 ? 16 : fa < 0.1 ? 9 : fa < 0.18 ? 4 : 0;
     s.dead = b.downed[i] ? 1 : b.down[i] > 0 ? 0.7 : 0;

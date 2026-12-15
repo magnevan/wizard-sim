@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, DEVICE, EL, KIND, NO_INPUT, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  BTN, DEVICE, EL, KIND, NO_INPUT, PHASE, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -391,14 +391,17 @@ describe('Shield', () => {
 });
 
 describe('Sigil', () => {
-  it('Sigil alone on Force plants the Lens at the cursor', () => {
+  it('Sigil alone on Force is no spell: nothing happens and the rune stays queued', () => {
     const { w, d } = arena();
-    d.aimAt(4, 1).queue('sigil').cast(BTN.force, 1, 20);
-    expect(devices(w, DEVICE.lens)).toBe(1);
-    const k = Array.from(w.devices.type).indexOf(DEVICE.lens);
-    expect(w.devices.x[k]).toBeCloseTo(4, 0);
-    expect(w.devices.y[k]).toBeCloseTo(1, 0);
-    expect(w.seats.runes[EL.sigil - 1]).toBeLessThan(RUNES.max.sigil - 0.9); // it binds a Sigil rune
+    const before = rune(w, 'sigil');
+    d.aimAt(4, 1).queue('sigil');
+    const queued = rune(w, 'sigil');
+    d.cast(BTN.force, 1, 20);
+    expect(Array.from(w.devices.type).every((t) => t === DEVICE.none)).toBe(true);
+    expect(w.seats.queueLen[0]).toBe(1);
+    expect(w.seats.phase[0]).toBe(PHASE.idle);
+    expect(rune(w, 'sigil')).toBeGreaterThanOrEqual(queued);
+    expect(before).toBeGreaterThan(queued); // queueing it took the rune; casting spent nothing more
   });
 
   it('Sigil alone on yourself is Haste: faster walking; on an ally, theirs', () => {
@@ -536,7 +539,6 @@ describe('Sigil', () => {
     const { w, d, dummy } = arena();
     const t = dummy(4, 0);
     d.place(4, 0).queue('sigil', 'fire');
-    expect(devices(w, DEVICE.lens)).toBe(0); // the first Place had an empty queue
     d.place(4, 0);
     d.tick({}, 90);
     expect(devices(w, DEVICE.glyph)).toBe(0); // it went off
@@ -595,16 +597,6 @@ describe('Sigil', () => {
     }
   });
 
-  it('the lens amplifies a beam through it', () => {
-    const a = arena(), b = arena();
-    const ta = a.dummy(7, 0), tb = b.dummy(7, 0);
-    a.d.aimAt(3.5, 0).queue('sigil').cast(BTN.force, 1, 30);
-    expect(devices(a.w, DEVICE.lens)).toBe(1);
-    b.d.tick({}, 1 + 1 + 30); // keep the two runs in step
-    for (const { d } of [a, b]) d.aimAt(7, 0).queue('arcane').cast(BTN.force, 90, 5);
-    expect(400 - a.w.bodies.hp[ta]).toBeGreaterThan((400 - b.w.bodies.hp[tb]) * 1.3);
-  });
-
   it('the sculpting wand spares allies from your harm', () => {
     const lost: number[] = [];
     for (const wand of [true, false]) {
@@ -639,12 +631,12 @@ describe('Sigil', () => {
 
   it('your hands: a held RMB is a Heavy (harder, 2 uses), Shift+RMB a full-circle Sweep (2 uses)', () => {
     const dealt: number[] = [];
-    for (const hold of [1, 70]) {
+    for (const hold of [1, 80]) { // 80: a full charge (the maul's Heavy snaps to its stage, ARMS.chargeStage2)
       const { w, d, dummy } = arena();
       const t = dummy(1.2, 0);
       d.aimAt(1.2, 0).queue('sigil', 'earth').cast(BTN.weapon, 1, 20);
       const uses = w.seats.weaponUses[0];
-      d.cast(BTN.force, hold, 20);
+      d.cast(BTN.force, hold, 40); // the maul lands after its wind-up (ARMS.strikeStartup)
       dealt.push(400 - w.bodies.hp[t]);
       expect(w.seats.weaponUses[0]).toBe(uses - (hold > 1 ? 2 : 1));
     }
@@ -652,7 +644,7 @@ describe('Sigil', () => {
     const { w, d, dummy } = arena();
     const behind = dummy(-1.0, 0.2, 9);
     d.aimAt(1.2, 0).queue('sigil', 'earth').cast(BTN.weapon, 1, 20);
-    d.cast(BTN.area, 1, 20); // a Sweep hits behind you too
+    d.cast(BTN.area, 1, 50); // a Sweep hits behind you too, once its blade comes round (ARMS.sweepSpin)
     expect(w.bodies.hp[behind]).toBeLessThan(400);
   });
 
@@ -698,11 +690,11 @@ describe('Sigil', () => {
 
   it('double-tapping Sigil over one of your creations dismisses it and gives its rune back', () => {
     const { w, d } = arena();
-    d.aimAt(3, 0).queue('sigil').cast(BTN.force, 1, 20); // a lens at (3, 0)
-    expect(devices(w, DEVICE.lens)).toBe(1);
+    d.aimAt(3, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20); // a turret at (3, 0)
+    expect(devices(w, DEVICE.turret)).toBe(1);
     const before = rune(w, 'sigil');
     d.aimAt(3, 0).queue('sigil', 'sigil');
-    expect(devices(w, DEVICE.lens)).toBe(0);
+    expect(devices(w, DEVICE.turret)).toBe(0);
     expect(rune(w, 'sigil')).toBeGreaterThan(before + 0.9);
   });
 
@@ -756,22 +748,22 @@ describe('Sigil', () => {
 
   it('a double tap with nothing under the cursor is just a cancel', () => {
     const { w, d } = arena();
-    d.aimAt(3, 0).queue('sigil').cast(BTN.force, 1, 20);
+    d.aimAt(3, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20);
     d.aimAt(-5, 4).queue('sigil', 'sigil');
-    expect(devices(w, DEVICE.lens)).toBe(1);
+    expect(devices(w, DEVICE.turret)).toBe(1);
   });
 
   it('out of Sigil runes, one press recalls nothing; a double-tap over nothing recalls your oldest creation', () => {
     const { w, d, dummy } = arena();
     dummy(9, 5);
-    d.aimAt(3, 0).queue('sigil').cast(BTN.force, 1, 20); // 1: lens
+    d.aimAt(3, 0).queue('sigil', 'earth').cast(BTN.force, 1, 20); // 1: an Earth turret
     d.queue('sigil').cast(BTN.self, 1, 20);  // 2: Haste
     d.queue('sigil', 'fire').aimAt(4, 4).cast(BTN.force, 1, 20); // 3: turret
     w.seats.runes[elementId('sigil') - 1] = 0.2; // all bound, none regenerated
     d.aimAt(-6, -6).queue('sigil');          // one dry press: nothing goes
-    expect(devices(w, DEVICE.lens)).toBe(1);
-    d.tick({}, 5).queue('sigil');            // a second, quickly, over nothing: the lens (oldest) goes
-    expect(devices(w, DEVICE.lens)).toBe(0);
+    expect(devices(w, DEVICE.turret)).toBe(2);
+    d.tick({}, 5).queue('sigil');            // a second, quickly, over nothing: the oldest (the Earth turret) goes
+    expect(devices(w, DEVICE.turret)).toBe(1);
     expect(hasted(w, 0)).toBe(true); // auras run out on their own: recalling takes devices and weapons
   });
 

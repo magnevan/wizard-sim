@@ -30,6 +30,7 @@ Nothing proposed.
 
 ### Spell grammar and elements
 
+- 2026-12-14 · [The Lens is cut: Sigil alone on Force is no spell](design/2026-12-14-lens-cut.md)
 - 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
 - 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
 - 2026-12-10 · [An Ice ring or burst no longer bursts or chains off the bodies it strikes](design/2026-12-10-ice-rings-no-spread.md)
@@ -43,6 +44,11 @@ Nothing proposed.
 - 2026-12-03 · [A coat obeys the queue's cancels](design/2026-12-03-coats-cancel.md)
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
+
+### Weapons and guards
+
+- 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
+- 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
 ### The opening and the battery
 
@@ -98,7 +104,11 @@ Nothing proposed.
 ### 3D view
 
 - 2026-12-15 · [Styles of old paving are floor materials of their own, laid and painted as weathered is](code/2026-12-15-stone-styles.md)
+- 2026-12-15 · [Timed blows are drawn from the sim's countdown; hit-stop only warps the drawn clocks](code/2026-12-15-timed-blow-drawing.md)
+- 2026-12-15 · [The whip's lash is a drawn rope, driven by the sim's blow countdown](code/2026-12-15-whip-rope.md)
+- 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)
 - 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
+- 2026-12-14 · [The stand-in kit draws Water in its card's colours, and real effects don't borrow its flat lines](code/2026-12-14-water-kit-palette.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)

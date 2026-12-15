@@ -2,12 +2,12 @@
  * Missiles in flight: spawning them, their per-tick update (seeking, arcing, coating, hitting) and the splash an
  * Earth rock carrying an element makes where it ends.
  */
-import { ARMS, SHAPES, STRUCT, T } from './config';
+import { ARMS, SHAPES, T } from './config';
 import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
 import { cosTurns, sinTurns } from './trig';
-import { TERRAIN_HIT, damageWall, fieldAt, lensAt, wallAt, wallDamage } from './walls';
+import { TERRAIN_HIT, damageWall, fieldAt, wallAt, wallDamage } from './walls';
 import { WALL } from './compile';
 import { guardMissile } from './guards';
 import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, WARD, alive, type World } from './world';
@@ -66,8 +66,6 @@ export function tickMissiles(w: World): void {
       const ex = m.tx[j] - m.x[j], ey = m.ty[j] - m.y[j];
       if (ex * m.vx[j] + ey * m.vy[j] <= 0 || len(ex, ey) < m.r[j]) dead = true;
     }
-    // A lens amplifies whatever passes through it, once.
-    if (!(m.flags[j] & PF.lensed) && lensAt(w, m.x[j], m.y[j]) >= 0) { m.flags[j] |= PF.lensed; m.scale[j] *= STRUCT.lensMult; m.r[j] *= STRUCT.lensGrow; }
     // Rock and barriers stop shots (a barrier of Shield alone turns them back).
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {

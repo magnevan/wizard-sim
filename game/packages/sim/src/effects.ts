@@ -9,7 +9,7 @@ import { EL, N_EL, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
-import { clipRay, damageWall, fieldAlong, isRockHit, rayThroughLens, wallAt, wallDamage } from './walls';
+import { clipRay, damageWall, fieldAlong, isRockHit, wallAt, wallDamage } from './walls';
 import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch } from './compile';
 import { grounded } from './guards';
 import { DT, MAX_SEATS, PF, SURF, ZONE, alive, lingerLife, lingerSize, type World } from './world';
@@ -449,9 +449,8 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     if (wk >= 0) { reach = wallD; target = -1; damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD); }
     setEnd(x + dx * reach, y + dy * reach);
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
-    const lensed = rayThroughLens(w, x, y, dx, dy, reach) ? STRUCT.lensMult : 1;
     if (target >= 0) {
-      const dealt = hit(w, target, pc, hitOpts(pc, src, rate * lensed * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
+      const dealt = hit(w, target, pc, hitOpts(pc, src, rate * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, target, dealt * 12, spec.look, src);
       // its carried shape pops at the target every beamModEvery: Arcane bursts round it, Lightning jumps on to the nearest other body
       // why: design/2026-12-10-beam-lightning-chains

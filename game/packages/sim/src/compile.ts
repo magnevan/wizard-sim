@@ -34,7 +34,8 @@ export type Shape =
   | 'swing' | 'palm' | 'imbue'                            // Weapon (swing: the bare staff; imbue: the imbued burst)
   | 'self' | 'blink'
   | 'wave' | 'ring' | 'arcwall' | 'drawnwall' | 'ward' | 'guard' // Shield
-  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'lens' | 'wand' | 'weapon' | 'aura' // Sigil
+  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'wand' | 'weapon' | 'aura' // Sigil
+  | 'none'                                                // no spell: the cast does nothing (Sigil alone on Force)
   | 'todo';                                               // in the rules, not in the engine yet
 
 /** The S2 shape change that bends a spell (only the leading one applies). */
@@ -99,6 +100,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
     heal, scald, freeze, channel: false, charge: false, wall: 0, sub: steam(d.sub),
   };
   if (!queue.length) { if (cast === 'conjure') spec.shape = 'swing'; return spec; } // an empty Weapon cast: a plain staff swing
+  if (d.id === 'none') { spec.shape = 'none'; return spec; } // a queue whose cast is no spell (Sigil alone on Force)
   const lookName = d.look as string | null;
   if (lookName === 'scald') spec.look = EL.water;
 
@@ -146,7 +148,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (d.form === 'water' && !scald && (cast === 'force' || cast === 'area' || cast === 'conjure')) spec.mod = 'push'; // the Water burst pushes too
       return spec;
     case 'sigil':
-      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'lens'; // Sigil alone: the Lens, placed like a turret (Blink is Shield's)
+      if (cast === 'force') spec.shape = 'turret'; // Sigil alone has no Force spell (resolved as 'none' above)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
       else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
       else spec.shape = d.sub ? 'weapon' : 'wand';

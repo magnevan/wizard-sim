@@ -23,7 +23,7 @@ import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, f
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BTN, type PlayerInput } from './input';
-import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup } from './hands';
+import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { possessed, possession } from './possess';
@@ -279,7 +279,22 @@ function landBlow(w: World, i: number, face: number): void {
   const s = w.seats, k = s.blowK[i];
   s.blowK[i] = 0;
   if (k === 1) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i)); strike(w, i, face); toRecovery(w, i, r, true); }
+  else if (k === 3) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i) - sweepSpin(w, i)); sweepEnd(w, i); toRecovery(w, i, r, true); }
   else { heavy(w, i, face, s.blowQ[i]); toRecovery(w, i); }
+}
+
+/** A timed Sweep's spin in ticks (not hastened: the blade's turn is the hit pattern). */
+const spinTicks = (w: World, i: number): number => Math.max(1, Math.round(T(sweepSpin(w, i))));
+
+/**
+ * One tick of a timed Sweep, with `n` ticks left before it lands: the wind-up, then the spin's last spinTicks ticks.
+ * The spin keeps the facing it started on (blowQ), whatever the aim does.
+ */
+function sweepTick(w: World, i: number, face: number, n: number): void {
+  const S = spinTicks(w, i);
+  if (n > S) return;
+  if (n === S) w.seats.blowQ[i] = face;
+  sweepSlice(w, i, w.seats.blowQ[i], (S - n) / S, (S - n + 1) / S);
 }
 
 /** Recovery after a cast or a hand move; Haste (and Quickstep) shorten it as they do the wind-up. */
@@ -387,7 +402,12 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (s.phase[i] === PHASE.idle && act && (s.queueLen[i] === 0 || s.handT[i] > 0 || s.blowT[i] > 0 || hand)) {
     const face = aimFace(w, i);
     // A timed blow on its way to contact: nothing else starts until it lands.
-    if (s.blowT[i] > 0) { if (--s.blowT[i] === 0) landBlow(w, i, face); return; }
+    if (s.blowT[i] > 0) {
+      const n = s.blowT[i]--;
+      if (s.blowK[i] === 3) sweepTick(w, i, face, n);
+      if (s.blowT[i] === 0) landBlow(w, i, face);
+      return;
+    }
     // Gestures pressed during the last recovery wait in the cast buffer, as spells do.
     const c = s.handT[i] === 0 && (s.queueLen[i] === 0 || hand) ? s.bufCast[i] : 0;
     if (c) { s.bufCast[i] = 0; s.bufTicks[i] = 0; s.bufHand[i] = 0; }
@@ -407,6 +427,11 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const ch = s.specT[i] > 0; s.specT[i] = 0;
       // a held Special (Siphon, Mend) ended on release; a Sweep recovers as a Strike does
       const sweeps = !ch && !channelsSpecial(w, i) && w.seats.weapon[i] !== EL.cold, r = sweeps ? strikeRecovery(w, i) : RHYTHM.recovery;
+      // a timed weapon's Sweep winds up from the press, then spins (sweepTick)
+      if (!ch && sweeps && sweepSpin(w, i) > 0) {
+        const st = Math.round(T(strikeStartup(w, i)) / hasteOf(w, i));
+        s.blowK[i] = 3; s.blowT[i] = Math.max(st - s.areaHeld[i], snapTicks(w, i, false)) + spinTicks(w, i); return;
+      }
       if (!ch) { const [tx, ty] = target(w, i); special(w, i, face, tx, ty); }
       toRecovery(w, i, r, sweeps); return;
     }

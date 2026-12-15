@@ -432,6 +432,12 @@ export const ARMS = {
   strikeStartup: { fire: 0.14, earth: 0.38 } as Partial<Record<string, number>>,
   strikeSnap: { fire: 0.06, earth: 0.1 } as Partial<Record<string, number>>,
   heavySnap: { fire: 0.08, earth: 0.12 } as Partial<Record<string, number>>,
+  /**
+   * A timed weapon's Sweep winds up as its Strike does (from the Shift+RMB press), then its blade turns once round you
+   * over sweepSpin s, hitting each body as it passes that body's bearing. The startup and the spin are taken out of
+   * the recovery. why: design/2026-12-15-weapon-blow-timeline
+   */
+  sweepSpin: { fire: 0.28, earth: 0.36 } as Partial<Record<string, number>>,
   /** A timed weapon's Heavy charges in stages: the pose at the tap window's end, a second stage held this long (s from the press), full at the tap window plus RHYTHM.chargeMax. Its power snaps to the stage. */
   chargeStage2: 0.65,
   blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9 },

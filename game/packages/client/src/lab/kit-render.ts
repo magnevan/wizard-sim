@@ -24,7 +24,7 @@ import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, se
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 
-export type Inst = { p: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
+export type Inst = { p: string; style?: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
@@ -683,6 +683,19 @@ function piece(it: Inst): THREE.Group | null {
     g.matrixAutoUpdate = false;   // local: x across (head start to end), z out along the flight, y up
     g.matrix.makeBasis(new THREE.Vector3(ax, 0, ay), new THREE.Vector3(0, 1, 0), new THREE.Vector3(ox, 0, oy)).setPosition(it.x, 0, it.y);
     const rise = (it.h - it.low!) / n, go = L / n;
+    if (it.style === 'ramp') {
+      // a ramp (a sloped road): one paved slab from the head down to the foot, a low kerb wall each side
+      const drop = yOf(it.h - it.low!), len = Math.hypot(L, drop), tilt = Math.atan2(drop, L);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 0.6, len), floorMat('road'));
+      slab.position.set(W / 2, (yOf(it.h) + yOf(it.low!)) / 2 - 0.3 / Math.cos(tilt) - 0.005, L / 2); slab.rotation.x = tilt;
+      slab.receiveShadow = true; g.add(slab);
+      for (const x of [-0.25, W + 0.25]) {
+        const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, len), TEX.kerb ?? MAT.kerb);
+        kerb.position.set(x, (yOf(it.h) + yOf(it.low!)) / 2 + 0.05, L / 2); kerb.rotation.x = tilt;
+        kerb.castShadow = kerb.receiveShadow = true; g.add(kerb);
+      }
+      return g;
+    }
     // the head sill: the terrace's edge stone across the flight (a row of made treads level with the terrace, if made)
     // treads: made tread modules, unless there is a tread texture: then plain steps wearing it, one texture across all
     const madeTreads = !!ART.tread && !TEX.tread, treadMat = TEX.tread ?? MAT.stone;

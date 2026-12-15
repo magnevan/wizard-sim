@@ -140,7 +140,8 @@ rect('R', 200, -128, 216, -122, only='AR'); rect('R', -130, -40, -114, -34, only
 
 # groves along the coast road (walks A and B): trees by the main gate road, and round the lawn run up to the battery,
 # where walk B's ambush comes out of them (the scatter g-coast)
-for c, r in (((140, -78), 10), ((196, -74), 7), ((300, -80), 8), ((350, -92), 10), ((394, -106), 8), ((336, -132), 9), ((374, -142), 7)):
+GROVES = (((140, -78), 10), ((196, -74), 7), ((300, -80), 8), ((350, -92), 10), ((394, -106), 8), ((336, -132), 9), ((374, -142), 7))
+for c, r in GROVES:
     disc('z', c, r, only='A')
 # the start, the yard, the cistern
 rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
@@ -214,6 +215,9 @@ objects = [
      'pieces': ['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.bush-yellow']},
     {'kind': 'dress', 'id': 'd-coast', 'name': 'the coast road: vines down the cliff, benches over the sea', 'style': 'coast-road', 'seed': 4,
      'area': [cx(120), cy(-140), cx(400), cy(-10)]},
+    # walk B's cue on the lawn run (pin p7: the battery's stack is out of view until about 35 u off): a beacon at the
+    # road's bend, and lantern posts along it, each in view of the next
+    {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},
     # walk A's cue at the gorge bridge, seen from the main gate (pin p4): a bell tower at the bridge's east head
     {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bell-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the bell tower at the gorge bridge'},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
@@ -225,6 +229,20 @@ LOOKOUTS = [
     ('lookout-harbor', 'the head of the harbor stair', (-122, -38), (-200, 23), 'the quay'),
     ('lookout-ward', "the ward line's back gate", (0, -156), (0, -217), 'the pylons'),
 ]
+def posts(pts, every, off):    # lantern posts along a road, every `every` u, `off` u to alternate sides
+    out, k, acc = [], 0, every / 2
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L; t = acc
+        while t < L:
+            side = off if k % 2 == 0 else -off
+            x, y = ax + ux * t - uy * side, ay + uy * t + ux * side
+            front = ('E' if ux * side < 0 else 'W') if abs(uy) > abs(ux) else ('S' if uy * side > 0 else 'N')
+            if any(math.hypot(x - gx, y - gy) < r + 3 for (gx, gy), r in GROVES): t += 4; continue   # one floor under it: not on a grove's edge
+            out.append({'kind': 'vignette', 'id': f'post-b{k}', 'piece': 'dress.lantern-post', 'at': [cx(x), cy(y)], 'front': front})
+            k += 1; t += every
+        acc = t - L
+    return out
+objects += posts([(392, -62), (394, -50 - 22), (362, -120), (318, -160)], 22, 7.5)
 for lid, where, (x, y), (ax, ay), what in LOOKOUTS:
     objects.append({'kind': 'marker', 'id': lid, 'at': [cx(x), cy(y)], 'tag': 'lookout', 'name': f'a lookout: {where}'})
     objects.append({'kind': 'marker', 'id': lid + '-at', 'at': [cx(ax), cy(ay)], 'name': f'what {where} shows: {what}'})

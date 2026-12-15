@@ -16,7 +16,7 @@
  *   Frost spear       an impaling dash 2.5x its reach; frozen targets on the way shatter   Javelin (pins, frosts; 2 uses)
  *   Lightning whip    a chain lash: the first target, then up to 3 more   Sweep
  *   Arcane wand       a charged bolt that pierces                                           Siphon: hold, rooted, runes regenerate fast
- *   Ice bow           a drawn lance: one big icicle that pierces its whole line             Splinter shot: bursts into flying shards (2 uses)
+ *   Ice bow           a drawn lance: one big icicle that pierces its whole line             Hail: icicles rain on a circle at the cursor (2 uses)
  *                     (its Strike: one quick icicle, the fastest shot in hand)
  *   Flame sword       a rolling crescent of flame that ignites, no lingering fire           Sweep
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
@@ -28,13 +28,14 @@ import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf } from './payload';
 import { nearest, zap } from './effects';
 import { spawnMissile } from './missiles';
+import { spawnZone } from './zones';
 import { inCone, len } from './geom';
 import { addKnock, soakOf } from './hit';
 import { grounded, guardRetreat } from './guards';
 import { fullMask, spawnFront } from './structures';
-import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { cosTurns, sinTurns } from './trig';
 import { clipRay } from './walls';
-import { KIND, MAX_SEATS, PF, regenRate, runeMax, type World } from './world';
+import { KIND, MAX_SEATS, PF, ZONE, regenRate, runeMax, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
@@ -69,15 +70,15 @@ export function strike(w: World, i: number, face: number): void {
 
 /**
  * The Ice bow's icicle: a thin shard that flies fast (ARMS.arrowSpeed, quicker than the wand's bolt) and carries
- * the bow's elements. `pierce`: a full draw goes through the first body. `mod`: the Special's splinter shot bursts.
+ * the bow's elements. `pierce`: a full draw goes through the first body.
  */
-function arrow(w: World, i: number, face: number, scale: number, pierce: boolean, splinter = false): number {
+function arrow(w: World, i: number, face: number, scale: number, pierce: boolean): number {
   const dx = cosTurns(face), dy = sinTurns(face), p = payloadOf(weaponSpec(w, i));
-  const m = spawnMissile(w, i, splinter ? { ...p, mod: 'shatter' } : p, dx, dy, splinter ? 0 : 2, scale, 0, 0);
+  const m = spawnMissile(w, i, p, dx, dy, 2, scale, 0, 0);
   if (m < 0) return -1;
   const mm = w.missiles;
   mm.vx[m] = dx * ARMS.arrowSpeed; mm.vy[m] = dy * ARMS.arrowSpeed; mm.life[m] = T(ARMS.arrowLife);
-  mm.r[m] = splinter ? 0.25 : 0.15; mm.pierce[m] = pierce ? 1 : 0;
+  mm.r[m] = 0.15; mm.pierce[m] = pierce ? 1 : 0;
   return m;
 }
 
@@ -221,10 +222,12 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
     spend(w, i, ARMS.javelinUses);
     return;
   }
-  if (el === EL.ice) { // the bow's splinter shot: a heavier icicle at the cursor that bursts into shards that fly on
-    const dx = tx - b.x[i], dy = ty - b.y[i];
-    arrow(w, i, len(dx, dy) > 1e-6 ? atan2Turns(dy, dx) : face, ARMS.splinterScale, false, true);
-    move(w, i, 'splinter', EL.ice, tx, ty);
+  if (el === EL.ice) { // the bow's Hail: an arrow lobbed at the cursor marks a circle there, then icicles rain on it
+    const dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy), k = d > ARMS.hailRange ? ARMS.hailRange / d : 1;
+    const x = b.x[i] + dx * k, y = b.y[i] + dy * k;
+    const z = spawnZone(w, ZONE.hail, i, payloadOf(weaponSpec(w, i)), x, y, ARMS.hailRadius, T(ARMS.hailFall), T(ARMS.hailFuse));
+    if (z >= 0) w.zones.scale[z] = ARMS.hailScale / ARMS.hailPulses;
+    move(w, i, 'hail', EL.ice, x, y);
     spend(w, i, 2);
     return;
   }
@@ -234,14 +237,19 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
 
 /** A timed weapon's Sweep spin (s, ARMS.sweepSpin), or 0 for a weapon whose Sweep lands all at once. */
 export const sweepSpin = (w: World, i: number): number => ARMS.sweepSpin[armKey(w, i)] ?? 0;
-/** How far round (turns) a timed Sweep's blade has gone at share u of its spin: easing in and out, as the body turns. */
-export const sweepTurn = (u: number): number => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
+/**
+ * How far round (turns) a timed Sweep's blade has gone at share u of its spin, as the body turns: starting at `fling`
+ * turns per spin (ARMS.sweepFling; 0 eases in from rest) and easing out to a stop.
+ */
+export const sweepTurn = (u: number, fling = 0): number => { const k = Math.max(0, Math.min(1, u)); return k * (fling + k * (3 - 2 * fling + k * (fling - 2))); };
+/** A weapon's Sweep fling (ARMS.sweepFling) by its element's name. */
+export const sweepFling = (key: string): number => ARMS.sweepFling[key] ?? 0;
 /**
  * One tick of a timed Sweep's spin, from share u0 to u1 of it: the blade turns from `face0` (the facing it started
  * on) against the clock, hitting each body as it passes that body's bearing. The first tick sends the move event.
  */
 export function sweepSlice(w: World, i: number, face0: number, u0: number, u1: number): void {
-  heldBlow(w, i, face0, 'sweep', { half: 0.5, scale: ARMS.sweepScale, arc: [sweepTurn(u0), sweepTurn(u1)] });
+  heldBlow(w, i, face0, 'sweep', { half: 0.5, scale: ARMS.sweepScale, arc: [sweepTurn(u0, sweepFling(armKey(w, i))), sweepTurn(u1, sweepFling(armKey(w, i)))] });
 }
 /** A timed Sweep's spin is done: it spends its 2 uses (the last takes the weapon). */
 export function sweepEnd(w: World, i: number): void { if (held(w, i)) spend(w, i, 2); }

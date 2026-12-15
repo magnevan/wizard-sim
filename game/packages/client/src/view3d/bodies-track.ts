@@ -25,7 +25,7 @@ const DIST_PX = 16;
 const TURN_MIN = 0.001, TURN_STEPS = 2, TURN_RATE = 1.8, TURN_OWE_MAX = 1.5, TURN_START = 0.2;
 /** The blow moves that put the wizard's body through its weapon's blow clip, and which of them are a Heavy (view.ts). */
 const HEAVY_MOVES = new Set(['tideslash', 'firewave', 'fissure', 'dash', 'chargedbolt']);
-const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'splinter', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
+const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
 
 /** A warband body that died this step: the knock-down plays where it fell (bodies.ts), from its last rig state. */
 export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState }

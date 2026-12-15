@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-12-15 (feel take 3, round arms-5)
+Status: active · Last touched: 2026-12-15 (feel take 4 and Hail, round arms-6)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -12,12 +12,13 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
 - [x] The user's verdict on round `arms-3`: spear kept; whip, trident, bow and the maul's charge to tune; wand and hands redone from concepts.
 - [x] The user's verdict on round `arms-4`: sword, maul and spear kept; whip Sweep, trident and bow to tune; wand Heavy picked (column 3), wand bolt: none, "6 is closest".
-- [ ] The user's verdict on round `arms-5`: the whip's Sweep in one motion, the trident's prong water and swell carried into the wave, the bow's bend, frost puff and slim lance.
-- [ ] The user's pick of a wand bolt from the second sheet (round `arms-5`), then build the wand (bolt plus the crystal Heavy) on the blow timeline.
+- [x] The user's verdict on round `arms-5`: trident kept; whip Sweep still two motions; bow static and no mist seen; wand bolt 4 picked.
+- [ ] The user's verdict on round `arms-6`: the whip's Sweep as one turn, the bow's re-draw and frost jet, the wand (wisp and crystal), Hail.
 - [ ] Siphon: the user asked whether it was scrapped; it is still the wand's held Special. Their call.
 - [ ] The user's verdict on the healing hands' weapons-1 look, rebuilt without beads (round `arms-4`, item `hands-w1`).
 - [ ] Whether to tune the wand's charged shot (7.9 to 6.7 DPS) and the whip Heavy (9.5 to 8.8) back up.
-- [ ] The bow's Splinter shot draws fragments the sim doesn't have: the user decides, real short-range shards or none.
+- [x] The bow's Special: the user picked [Hail](../decisions/design/2026-12-15-ice-bow-hail.md) over the Splinter shot (2026-12-15); built in round `arms-6`.
+- [ ] The bow's Strike and Heavy spam at about 14 damage a second, two thirds of the Shard stream: above the half the other weapons sit at.
 - [ ] The whip Heavy's chain: stagger its jumps 60 ms apart (drawn only).
 - [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).
 - [ ] The user's verdict on the maul's swing. Still open: between quick Strikes the recovery leaves the maul head low by the feet.

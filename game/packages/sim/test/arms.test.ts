@@ -479,6 +479,30 @@ describe('the Ice bow (Sigil + Water + Cold)', () => {
     // harder than a Strike's icicle on each of them
     expect(400 - w.bodies.hp[c]).toBeGreaterThan(16 * ARMS.arrowScale * 1.5);
   });
+
+  it('Hail (Shift+RMB): a circle at the cursor, then icicles on everyone inside after the fuse, friends too; 2 uses', () => {
+    const { w, d, dummy } = arena(2);
+    const inside = dummy(6, 0.5, 8), outside = dummy(6, 3, 9);
+    w.bodies.x[1] = 6; w.bodies.y[1] = -0.5; // the partner stands in it
+    d.aimAt(6, 0).conjure('sigil', 'water', 'cold');
+    const uses = w.seats.weaponUses[0], ally = w.bodies.hp[1];
+    d.tick({ buttons: BTN.area }).tick({}, Math.round(ARMS.hailFuse * 60) - 4);
+    expect(w.bodies.hp[inside]).toBe(400); // only the circle so far: the telegraph
+    expect(Array.from(w.zones.type).includes(ZONE.hail)).toBe(true);
+    d.tick({}, Math.round((ARMS.hailFall + 0.2) * 60));
+    expect(w.bodies.hp[inside]).toBeLessThan(400);
+    expect(w.bodies.hp[1]).toBeLessThan(ally);
+    expect(w.bodies.hp[outside]).toBe(400);
+    expect(w.seats.weaponUses[0]).toBe(uses - 2);
+  });
+
+  it('Hail lands no further than hailRange away', () => {
+    const { w, d } = arena();
+    d.aimAt(30, 0).conjure('sigil', 'water', 'cold');
+    d.tick({ buttons: BTN.area }).tick({}, 2);
+    const k = Array.from(w.zones.type).indexOf(ZONE.hail);
+    expect(w.zones.x[k]).toBeCloseTo(ARMS.hailRange, 3);
+  });
 });
 
 describe('the Arcane wand (Sigil + Arcane) and Mend', () => {

@@ -24,7 +24,7 @@ export { HIT_KIND, hitKindNow, setHitKind } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { arcShape, fullMask, poolCap, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { step } from './step';
-export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepSpin, sweepTurn } from './hands';
+export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
 export { ARCHETYPES, ARCH, ATTACK, type Archetype } from './archetypes';

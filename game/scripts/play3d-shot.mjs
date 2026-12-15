@@ -57,6 +57,8 @@ const SHOTS = [
   { name: 'district-court', q: 'shot=district-court&cam=34' },
   { name: 'district-gorge', q: 'shot=district-gorge&cam=34' },
   { name: 'district-cliff', q: 'shot=district-cliff&cam=34' },
+  // the composed world (--only opening-gate): the courtyard's main gate opened onto the road, drawn on the grey walk
+  { name: 'opening-gate', q: 'shot=opening-gate&cam=34' },
   // the pull-out test (--only lookout-plaza-off,lookout-plaza-2,lookout-plaza-3,lookout-infirmary-3,lookout-harbor-3,lookout-ward-3):
   // each lookout at rest and pulled out (view3d/lookout.ts, ?lookout=), led halfway towards what it shows
   { name: 'lookout-plaza-off', q: 'shot=lookout-plaza&cam=30' },

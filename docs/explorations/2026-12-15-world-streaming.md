@@ -1,6 +1,6 @@
 # Seamless world streaming: the plan (2026-12-15)
 
-**Status:** the plan, being built (step 1). The user chose a seamless, streamed world over rooms joined at gates ([the decision](../decisions/design/2026-12-15-seamless-world-slice-first.md), from [the map plan](2026-12-14-building-out-the-map.md)); this page is how to build it. Nothing here is built yet.
+**Status:** the plan, being built. Step 1 is in (`#opening`; [code record](../decisions/code/2026-12-15-world-composed-at-load.md)); step 2 next. The user chose a seamless, streamed world over rooms joined at gates ([the decision](../decisions/design/2026-12-15-seamless-world-slice-first.md), from [the map plan](2026-12-14-building-out-the-map.md)); this page is how to build it. Nothing here is built yet.
 
 ## What the player should feel
 

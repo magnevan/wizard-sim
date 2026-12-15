@@ -54,6 +54,8 @@ const SHOTS: Record<string, Shot> = {
   // the opening's grey walk (746 x 466 u; a paper-map point (x, y) is (x + 310, y + 300) here): the start court, the armillary,
   // the gorge bridge by the battery, the cliff road's middle tier
   district: { room: 'district', wiz: [[342, 168], [344, 169]], gob: [], face: 0.75 },
+  // the composed world (sim places.ts): the courtyard's main gate, opened onto the road to the infirmary
+  'opening-gate': { room: 'opening', wiz: [[412, 252], [414, 253]], gob: [], face: 0 },
   'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },
   'district-gorge': { room: 'district', wiz: [[520, 108], [524, 109]], gob: [], face: 0.75 },
   'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },

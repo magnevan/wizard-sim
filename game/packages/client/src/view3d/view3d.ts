@@ -22,7 +22,7 @@ import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { Fader } from './fade';
-import { KitScene, hasScene } from './kit-scene';
+import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
@@ -268,8 +268,9 @@ export class View3D implements GameView {
     // a new room: the scene origin is its toScene (scene-map.ts), and the camera jumps
     if (w.def !== this.def) {
       this.def = w.def; setSceneOrigin(w.def); this.camera.reset();
-      if (hasScene(w.def.id) && w.def.id !== this.kit.name && w.def.id !== this.loading) {
-        void this.load(w.def.id).catch((err) => console.error(`the ${w.def.id} scene didn't load`, err));
+      const scene = sceneOf(w.def.id);
+      if (scene && scene !== this.kit.name && scene !== this.loading) {
+        void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
     // rollback corrections ease out over ~100 ms
@@ -347,7 +348,7 @@ export class View3D implements GameView {
     prof.end();
     prof.begin('kit');
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-    if (this.kit.name === w.def.id) this.folk.sync(w.def.id, this.kit.data, (x, z) => this.kit.heightAt(x, z));
+    if (this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000);
     spinKit(now / 1000);
     prof.end();

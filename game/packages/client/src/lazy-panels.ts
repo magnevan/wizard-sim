@@ -13,6 +13,7 @@ import { Meters } from './meters';
 import { PanelButton } from './panel-bar';
 import type { ProfileHost, ProfilePanel } from './profile-panel';
 import { prof } from './profiler';
+import type { PinsHost, PinsPanel } from './pins';
 import type { ReportBox, ReportHost } from './report';
 import type { StatsPanel } from './stats-panel';
 import type { ToolsPanel } from './tools-panel';
@@ -188,6 +189,29 @@ export class ReportSlot {
     this.lazy.load().then((box) => { if (this.pending) { this.pending = false; box.show(this.typed); } }, () => { this.pending = false; });
   }
   hide(): void { this.pending = false; this.lazy.real?.hide(); }
+}
+
+/**
+ * F9: the review pins (pins.ts), loaded the first time it opens. The game keeps running with it open; its keys are
+ * caught here, before the game's and the menu's, only while one of its boxes has the focus.
+ */
+export class PinsSlot {
+  private lazy: Lazy<PinsPanel>;
+  constructor(host: PinsHost, onToggle: () => void) {
+    this.lazy = new Lazy(async () => new (await import('./pins')).PinsPanel(host));
+    addEventListener('keydown', (e) => {
+      if (e.code === 'F9') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!e.repeat) { this.toggle(); onToggle(); }
+        return;
+      }
+      if (this.lazy.real?.typing()) { e.stopImmediatePropagation(); this.lazy.real.key(e); }
+    }, true);
+    addEventListener('keyup', (e) => { if (this.lazy.real?.typing()) e.stopImmediatePropagation(); }, true);
+  }
+  get open(): boolean { return !!this.lazy.real?.open; }
+  toggle(): void { if (this.open) this.lazy.real!.hide(); else void this.lazy.load().then((p) => p.show()); }
+  frame(): void { this.lazy.real?.frame(); }
 }
 
 /**

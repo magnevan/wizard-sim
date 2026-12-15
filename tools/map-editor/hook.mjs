@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * hook.mjs - Claude Code UserPromptSubmit hook for the map editor.
- * Prints any new (unseen) pins as context, then marks them seen so they are not repeated.
+ * Prints any new (unseen) pins as context, then marks them seen so they are not repeated. A pin the user replies to
+ * is unseen again (store.ts), so its reply comes through too.
  * Must be fast and never fail a prompt: 600 ms total budget, every error means print nothing, exit 0.
  */
 const BASE = (process.env.MAP_EDITOR_URL || 'http://127.0.0.1:5187').replace(/\/$/, '');
@@ -26,7 +27,10 @@ async function main() {
       const where = a.ref
         ? `on concept image ${a.ref.id} at u=${a.ref.u} v=${a.ref.v}; look: cli.mjs ref ${s.name} show ${a.ref.id} --pin ${p.id}`
         : [`(${a.x},${a.y})`, a.obj && `obj ${a.obj}`, a.inst && `piece ${a.inst.p ?? a.inst}`].filter(Boolean).join(', ');
-      lines.push(`- ${s.name} ${p.id}: ${p.note} [${where}]`);
+      const last = p.thread?.length ? p.thread[p.thread.length - 1] : null;
+      const shot = p.shot ? `; picture: tools/kit/scenes/shots/${s.name}/${p.shot}` : '';
+      lines.push(`- ${s.name} ${p.id} (${p.author || 'user'}): ${p.note} [${where}${shot}]`
+        + (last && last.author === 'user' ? `\n    the user replied: ${last.text}` : ''));
       count++;
     }
     toMark.push({ name: s.name, ids: pins.map((p) => p.id) });

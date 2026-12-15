@@ -27,6 +27,8 @@ const KICK_IN = 0.035;
 export class Camera3D implements ViewCamera {
   readonly cam = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 600);
   viewH = VIEW_H;
+  /** A multiple of viewH for a moment (a lookout's pull-out, lookout.ts); 1 at rest. */
+  pull = 1;
   /** The scene point aimed at (x, z, u) and its ground height (y). */
   readonly target = new THREE.Vector3();
   /** The height (u) the cursor falls back to when its ray meets no walkable ground: the local wizard's. */
@@ -77,12 +79,15 @@ export class Camera3D implements ViewCamera {
 
   /** Put the camera at its distance from the target (after follow, or after viewH changed). */
   place(): void {
-    const dist = (this.viewH * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
+    const dist = (this.span() * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
     const k = this.kickK(), kx = this.kickX * k, kz = this.kickZ * k;
     this.cam.position.set(this.target.x + kx, this.target.y + Math.sin(PITCH) * dist, this.target.z + Math.cos(PITCH) * dist + kz);
     this.cam.lookAt(this.v.set(this.target.x + kx, this.target.y, this.target.z + kz));
     this.cam.updateMatrixWorld();
   }
+
+  /** The u of ground shown top to bottom now: viewH, pulled out. */
+  span(): number { return this.viewH * this.pull; }
 
   /** The cursor's ray dropped onto the walkable ground; with nothing walkable under it, onto the local wizard's level. */
   screenToWorld(sx: number, sy: number): { x: number; y: number } {

@@ -52,6 +52,27 @@ const SHOTS = [
   { name: 'buildings-26', q: 'shot=buildings&cam=26' },
   { name: 'buildings-34', q: 'shot=buildings&cam=34' },
   { name: 'buildings-8', q: 'shot=buildings&cam=8' },
+  // the opening's grey walk (--only district-start,district-court,district-gorge,district-cliff): the whole district as one grey room
+  { name: 'district-start', q: 'shot=district&cam=34' },
+  { name: 'district-court', q: 'shot=district-court&cam=34' },
+  { name: 'district-gorge', q: 'shot=district-gorge&cam=34' },
+  { name: 'district-cliff', q: 'shot=district-cliff&cam=34' },
+  // the opening as one world (--only opening-gate,opening-road,opening-infirmary): the courtyard's main gate onto the road,
+  // the road down to the infirmary, and its north gate
+  { name: 'opening-gate', q: 'shot=opening-gate&cam=34' },
+  { name: 'opening-road', q: 'shot=opening-road&cam=34' },
+  { name: 'opening-infirmary', q: 'shot=opening-infirmary&cam=34' },
+  // the pull-out test (--only lookout-plaza-off,lookout-plaza-2,lookout-plaza-3,lookout-infirmary-3,lookout-harbor-3,lookout-ward-3):
+  // each lookout at rest and pulled out (view3d/lookout.ts, ?lookout=), led halfway towards what it shows
+  { name: 'lookout-plaza-off', q: 'shot=lookout-plaza&cam=30' },
+  { name: 'lookout-plaza-2', q: 'shot=lookout-plaza&cam=30&lookout=2' },
+  { name: 'lookout-plaza-3', q: 'shot=lookout-plaza&cam=30&lookout=3' },
+  { name: 'lookout-infirmary-off', q: 'shot=lookout-infirmary&cam=30' },
+  { name: 'lookout-infirmary-3', q: 'shot=lookout-infirmary&cam=30&lookout=3' },
+  { name: 'lookout-harbor-off', q: 'shot=lookout-harbor&cam=30' },
+  { name: 'lookout-harbor-3', q: 'shot=lookout-harbor&cam=30&lookout=3' },
+  { name: 'lookout-ward-off', q: 'shot=lookout-ward&cam=30' },
+  { name: 'lookout-ward-3', q: 'shot=lookout-ward&cam=30&lookout=3' },
   // the infirmary's people (--only folk-ward,folk-ward-close,folk-north,folk-field,folk-road): view3d/townsfolk.ts
   { name: 'folk-ward', q: 'shot=folk-ward&cam=20' },
   { name: 'folk-ward-close', q: 'shot=folk-cots&cam=9' },

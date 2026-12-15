@@ -9,9 +9,10 @@
  * band at its foot, so the whole roof and upper wall of the range in the way go, and its footprint stays readable.
  * Each volume eases in and out on its own, and its shadow thins with it.
  *
- * A piece is found by rays from the camera to five points on the wizard (feet, middle, head, a little to each side)
- * and four on the ground round it,
- * tested against its box, then its meshes. Its materials are cloned the first time it's cut (kit pieces share theirs),
+ * A piece is found by rays from the camera to points on the wizard (feet, middle, head, either side within its body)
+ * and on the ground just in front of it toward the camera, each ray ending short of its point, so a wall a visible
+ * wizard stands beside never counts. A ray is tested against a piece's box, then its meshes; a building's volumes are
+ * tested by their boxes alone (found once from its vertices). Its materials are cloned the first time it's cut (kit pieces share theirs),
  * the clone's shader gets the cut, and the originals are handed back once the hole has closed.
  * why: code/2026-12-15-building-volume-fade
  */
@@ -27,22 +28,30 @@ import type { Occluder } from './kit-scene';
  */
 export const FADE_DEFAULTS = { ghost: 0.12, low: 1.2, soft: 1.6, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
 export const FADE = { ...FADE_DEFAULTS };
-function readKnobs(): void {
+type Knob = keyof typeof FADE_DEFAULTS;
+/** Each knob's sensible range: an override outside it is clamped (a rate or time at 0 or below would never settle). */
+const KNOB_RANGE: Record<Knob, [number, number]> = {
+  ghost: [0, 1], low: [0, 100], soft: [0.01, 100], in: [0.01, 10], out: [0.01, 10], hole: [0, 10], rate: [0.1, 100],
+};
+/** Reads `?fadeKnobs=` into FADE: the defaults, then each known `name=value`, clamped. */
+export function readKnobs(): void {
   Object.assign(FADE, FADE_DEFAULTS);
   for (const part of (opt('fadeKnobs') ?? '').split(',')) {
-    const [k, v] = part.split('='), x = Number(v);
-    if (k && k in FADE && Number.isFinite(x)) (FADE as Record<string, number>)[k.trim()] = x;
+    const [name, v] = part.split('='), k = name?.trim() ?? '', x = Number(v);
+    if (!Object.prototype.hasOwnProperty.call(KNOB_RANGE, k) || v === undefined || !Number.isFinite(x)) continue;
+    const [lo, hi] = KNOB_RANGE[k as Knob];
+    FADE[k as Knob] = Math.min(hi, Math.max(lo, x));
   }
 }
 readKnobs();
 onOption('fadeKnobs', readKnobs);
 
-/** Sideways reach of the side rays (u): about a wizard's shoulders and staff. */
-const SIDE = 0.9;
-/** How far round a wizard (u) the ground is kept in view. */
-const AROUND = 1.8;
-/** Where the rays from the camera go, round a wizard's feet: across (u), up (wizard heights), along the view's depth (u). */
-const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0, 0.95, 0], [-SIDE, 0.5, 0], [SIDE, 0.5, 0], [-AROUND, 0.03, 0], [AROUND, 0.03, 0], [0, 0.03, -AROUND], [0, 0.03, AROUND]];
+/** Sideways reach of the side rays (u): within a wizard's body (sim wizardRadius 0.45), so a wall beside it isn't met. */
+const SIDE = 0.4;
+/** How far in front of a wizard (u, toward the camera) the ground is kept in view. */
+const FRONT = 1.2;
+/** Where the rays from the camera go, round a wizard's feet: across (u), up (wizard heights), toward the camera (u). */
+const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0, 0.95, 0], [-SIDE, 0.5, 0], [SIDE, 0.5, 0], [0, 0.03, FRONT]];
 /** At most this many holes (one per seat). */
 const MAX_CUTS = 4;
 /** A building's volumes past this many don't fade on their own (the circle still cuts them). */
@@ -75,12 +84,12 @@ const CUT_FRAG = `
   }`;
 /** A building's volume fade: its volume's amount, thinning from its foot up (cutGhost: ghost, low, soft). */
 const VOL_DECL = `
-uniform float cutVol[${MAX_VOLS}]; uniform float cutBase; uniform vec3 cutGhost;
+uniform float cutVol[${MAX_VOLS}]; uniform float cutBase[${MAX_VOLS}]; uniform vec3 cutGhost;
 varying float vFadeVol; varying float vCutY;`;
 const VOL_FRAG = `
   int vi = int(vFadeVol + 0.5);
   if (vi >= 0 && vi < ${MAX_VOLS}) {
-    float up = smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase);
+    float up = smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase[vi]);
     keep = min(keep, mix(1.0, cutGhost.x, cutVol[vi] * up));
   }`;
 
@@ -101,10 +110,25 @@ interface Cutting {
   vol: { value: number[] } | null; lin: number[];
 }
 
-/** The volume a ray met, from the face it hit: a building's vertices carry `fadeVol` (place.ts mergeBuilding). */
-function volOf(h: THREE.Intersection): number {
-  const a = (h.object as THREE.Mesh).geometry?.getAttribute('fadeVol');
-  return a && h.face ? Math.round(a.getX(h.face.a)) : -1;
+/**
+ * A building's volumes' boxes (world), by index, from its vertices' `fadeVol` (place.ts mergeBuilding); null for a piece
+ * that isn't a building. A building stands still, so they're found once.
+ */
+function volumeBoxes(obj: THREE.Object3D): (THREE.Box3 | undefined)[] | null {
+  const boxes: (THREE.Box3 | undefined)[] = [], p = new THREE.Vector3();
+  let any = false;
+  obj.updateWorldMatrix(true, true);
+  obj.traverse((x) => {
+    const m = x as THREE.Mesh, fv = m.isMesh ? m.geometry.getAttribute('fadeVol') : undefined;
+    if (!fv) return;
+    any = true;
+    const pos = m.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const v = Math.round(fv.getX(i));
+      if (v >= 0 && v < MAX_VOLS) (boxes[v] ??= new THREE.Box3()).expandByPoint(p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+    }
+  });
+  return any ? boxes : null;
 }
 
 export class Fader {
@@ -118,6 +142,9 @@ export class Fader {
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
   private hits: THREE.Intersection[] = [];
+  private front = new THREE.Vector3();
+  /** each piece's building volumes' boxes, or null (volumeBoxes) */
+  private boxes = new Map<THREE.Object3D, (THREE.Box3 | undefined)[] | null>();
   /** Pieces cut last frame (for the Stats panel). */
   count = 0;
 
@@ -136,21 +163,32 @@ export class Fader {
     if (this.enabled) {
       const right = new THREE.Vector3(1, 0, 0);
       for (const t of targets) {
-        // the wizard's feet, middle, head and sides, and the ground round them (a range whose ridge hides only their
-        // feet still hides where they stand)
+        // the wizard's feet, middle, head and sides, and the ground just in front of it (a range whose ridge hides only
+        // their feet still hides where they stand)
+        this.front.set(this.from.x - t.x, 0, this.from.z - t.z).normalize();
         for (const [dx, dy, dz] of RAYS) {
-          this.to.set(t.x, t.y + dy * t.h, t.z + dz).addScaledVector(right, dx);
+          this.to.set(t.x, t.y + dy * t.h, t.z).addScaledVector(right, dx).addScaledVector(this.front, dz);
           const far = this.dir.subVectors(this.to, this.from).length() - 0.3;
           this.dir.normalize();
           this.rc.set(this.from, this.dir); this.rc.far = far;
           for (const o of this.occluders) {
             if (!this.rc.ray.intersectBox(o.box, this.hit) || this.hit.distanceTo(this.from) > far) continue;
+            let boxes = this.boxes.get(o.obj);
+            if (boxes === undefined) this.boxes.set(o.obj, (boxes = volumeBoxes(o.obj)));
+            if (boxes) {
+              // a building: the volumes whose boxes the ray passes through before the wizard
+              for (let i = 0; i < boxes.length; i++) {
+                const b = boxes[i];
+                if (!b || !this.rc.ray.intersectBox(b, this.hit) || this.hit.distanceTo(this.from) > far) continue;
+                const vols = covering.get(o) ?? new Set<number>();
+                covering.set(o, vols.add(i));
+              }
+              continue;
+            }
+            if (covering.has(o)) continue;
             this.hits.length = 0;
             this.rc.intersectObject(o.obj, true, this.hits);
-            if (!this.hits.length) continue;
-            const vols = covering.get(o) ?? new Set<number>();
-            covering.set(o, vols);
-            for (const h of this.hits) { const v = volOf(h); if (v >= 0) vols.add(v); }
+            if (this.hits.length) covering.set(o, new Set());
           }
         }
         // the hole: round the wizard's middle, sized by its height on screen, cutting only what's nearer than its front
@@ -185,9 +223,10 @@ export class Fader {
 
   private start(o: Occluder): Cutting {
     const mats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), k = { value: 0 };
-    let isBuilding = false;
-    o.obj.traverse((x) => { if ((x as THREE.Mesh).isMesh && (x as THREE.Mesh).geometry.getAttribute('fadeVol')) isBuilding = true; });
-    const vol = isBuilding ? { value: new Array<number>(MAX_VOLS).fill(0) } : null, base = { value: o.box.min.y };
+    const boxes = this.boxes.get(o.obj) ?? null;
+    const vol = boxes ? { value: new Array<number>(MAX_VOLS).fill(0) } : null;
+    // each volume thins from its own foot
+    const base = { value: Array.from({ length: MAX_VOLS }, (_, i) => boxes?.[i]?.min.y ?? o.box.min.y) };
     const cut = (m: THREE.Material, byVol: boolean): THREE.Material => {
       const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
       // a kit material may carry a shader patch of its own (decals, laid stones, triplanar stone): run it first
@@ -228,6 +267,12 @@ export class Fader {
     });
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
     return { o, k, mats, depth, vol, lin: new Array<number>(MAX_VOLS).fill(0) };
+  }
+
+  /** Hands back every cut piece's own materials (the scene is being replaced). */
+  dispose(): void {
+    for (const f of this.cutting.values()) this.end(f);
+    this.cutting.clear();
   }
 
   private end(f: Cutting): void {

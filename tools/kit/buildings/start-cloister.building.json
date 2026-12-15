@@ -1163,10 +1163,10 @@
     ]
    ],
    "base": 0,
-   "top": 5.4,
+   "top": 4.6,
    "roof": {
     "kind": "gable",
-    "pitch": 48,
+    "pitch": 44,
     "axis": "x",
     "edge": 0,
     "eave": 0.35,
@@ -1705,6 +1705,73 @@
      "keystone": true
     }
    ]
+  },
+  {
+   "id": "v14",
+   "name": "garth walk",
+   "poly": [
+    [
+     3.4,
+     28.2
+    ],
+    [
+     13.6,
+     28.2
+    ],
+    [
+     13.6,
+     30.6
+    ],
+    [
+     3.4,
+     30.6
+    ]
+   ],
+   "base": 0,
+   "top": 3.4,
+   "roof": {
+    "kind": "shed",
+    "pitch": 20,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.4,
+    "verge": 0.3,
+    "thick": 0.2,
+    "cap": 0.0
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    }
+   ],
+   "piers": [],
+   "arcade": {
+    "walls": [
+     0
+    ],
+    "bay": 2.4,
+    "pier": 0.55,
+    "thick": 0.55,
+    "spring": 1.8,
+    "head": "round",
+    "hood": true,
+    "impost": true
+   }
   }
  ]
 }

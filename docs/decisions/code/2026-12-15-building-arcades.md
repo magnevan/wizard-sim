@@ -17,6 +17,8 @@ The arches are cut out of the walls after `cutOpenings` (`withArches`, wired in 
 
 **Rejected.** Arches as an `Openings` kind: its placement rules (bays between piers, per-pier checks) would all need Python ports to wall the room correctly, and every window option would need an exception. The room taking the walk outline from a file the editor writes: a generated cache inside a hand-edited file. A hollow volume with passages too: a pierced arcade is not needed yet, so a volume with an arcade ignores its passages.
 
+**Used.** start-cloister: the court's south side is a low back range behind a cloister walk (`v12`) and a gatehouse with a passage to the garth (`v13`); the garth's south range is lowered to 4.6 m behind a garth walk (`v14`). On the north road, academy-lodge is one storey (3.4 m, the wing 3.0 m), so the camera sees walkers on the road behind it.
+
 **Consequences.** Pilasters on an arcaded wall stand where their own spacing puts them, not on the piers, so leave them off those walls. The arcade's arcaded walls take no windows (they would stand in the arches). A passage whose sides leave the volume by different walls is left out. Arches inside the arcade are not walked under in height (the sim has no heights); the roof hides walkers like any roof.
 
 **Record.** [building kit](../../threads/building-kit.md) · [opening ranges as kit buildings](2026-12-15-opening-ranges-as-kit-buildings.md) · [columns](2026-12-07-building-columns.md)

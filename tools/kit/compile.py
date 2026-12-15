@@ -28,8 +28,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
 RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
-CLIFF_MIN = 2.0                  # m: an open edge this far over the sea (water, or the rock and sand at its edge) is a sea cliff (cliff.face)
+CLIFF_MIN = 2.0                  # m: an open edge dropping this far is a cliff (cliff.face): out over the sea (water, or the rock and sand at its edge), set back over other ground
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
+RAMP_PAVED = ('road', 'paving', 'plaza', 'cobble', 'cobbles', 'setts', 'flags', 'coast', 'weathered', 'dirt')   # a ramp takes its foot's paving if it is one of these, else it is a road
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
 VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
@@ -972,7 +973,7 @@ def compile_scene(sc):
         return out
     inst += falls(allsegs)
 
-    # ---- cliffs: an open edge dropping CLIFF_MIN or more into water is a sea cliff, laid by the renderer (kit-cliff.ts)
+    # ---- cliffs: an open edge dropping CLIFF_MIN or more is a cliff (over the sea, or inland onto lower ground), laid by the renderer (kit-cliff.ts)
     # from the cliff kit (Meshy, one sheet: runs, a fissured run, an outside corner, a buttress), scaled to its drop ----
     def cliffs(allsegs):
         """One cliff.face per unbroken run of open edge over water: pts (the top's line in u, the water on its right),
@@ -982,7 +983,7 @@ def compile_scene(sc):
         groups, out = {}, []
         for s in allsegs:
             up, lg = T[s[2]], lowt(s); lo = T.get(lg, {})
-            if s[4] != 'open' or up.get('mat') == 'water' or lo.get('mat') not in CLIFF_FOOT or up['h'] - lo['h'] < CLIFF_MIN: continue
+            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < CLIFF_MIN: continue
             groups.setdefault((s[2], lg), []).append(s)
         for (ter, lg), ss in groups.items():
             start = {k4(s[0]): s for s in ss}; ends = {k4(s[1]) for s in ss}; used = set()
@@ -993,15 +994,18 @@ def compile_scene(sc):
                     used.add(id(s)); chain.append(s); s = start.get(k4(s[1]))
                 pts = [chain[0][0]] + [c[1] for c in chain]
                 closed = k4(pts[0]) == k4(pts[-1])
+                # over ground people walk on (a meadow, a road at the cliff's foot), the face stands mostly behind the edge,
+                # under the upper floor, overlapping the walkable foot by about a u (CLIFF.inset); over the sea and its rocks it stands out in front
+                inset = T[lg].get('mat') not in CLIFF_FOOT
                 out.append(dict(p='cliff.face', x=pts[0][0] * G, y=pts[0][1] * G, pts=[[round(x * G, 4), round(y * G, 4)] for x, y in pts],
-                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter]))
+                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {})))
         return out
     inst += cliffs(allsegs)
     inst += list(joints.values())
     for f in flights:
         inst.append(dict(p='connector.flight', x=f['a'][0] * G, y=f['a'][1] * G, x2=f['b'][0] * G, y2=f['b'][1] * G,
                          dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id'],
-                         **({'style': 'ramp'} if f.get('style') == 'ramp' else {})))
+                         **({'style': 'ramp', 'mat': T[f['bottom']]['mat'] if T[f['bottom']]['mat'] in RAMP_PAVED else 'road'} if f.get('style') == 'ramp' else {})))   # a ramp is paved as the ground at its foot, or as a road
 
     # ---- vignettes: on flat ground, clear of flights and their landings ----
     fl_zones, fl_paths = [], []
@@ -1323,6 +1327,16 @@ def compile_scene(sc):
             if not lo * G / KIT['G'] - 1e-3 <= it['len'] <= hi * G / KIT['G'] + 1e-3: err('piece-fit', f"{it['p']} at ({it['x']:.1f},{it['y']:.1f}): {it['len']:.2f} u is outside the piece's range", at, [it['src']])
 
     out_floors = []
+    # water at one height is one body however many terraces make it (a place's sea composed into the district's), so
+    # no shore foam runs along the seam between them: each body's ground goes to the first such terrace
+    # (keyed on everything that tells such terraces apart besides their name: height, walk and edge)
+    wkey = lambda ch: (T[ch]['h'], T[ch].get('walk', True), T[ch].get('edge'))
+    first_water = {}
+    for ch in floors:
+        if T[ch]['mat'] == 'water' and floors[ch]: first_water.setdefault(wkey(ch), ch)
+    for ch in list(floors):
+        lead = first_water.get(wkey(ch)) if T[ch]['mat'] == 'water' else None
+        if lead and lead != ch: floors[lead] = floors[lead] + floors[ch]; floors[ch] = []
     for ch, ps in floors.items():
         if not ps: continue
         u = unary_union(ps).buffer(0)

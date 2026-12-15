@@ -1,0 +1,10 @@
+Generate one image with your image generation tool, then save it as weapons-cores-a.png in the current directory. Reply with just the file name.
+
+The attached images are references. The first is the 3D-model reference picture of our player wizard, a short stocky storybook wizard: match its rendering style and finish (smooth stylised shapes, chunky readable forms, simple bold colours). The second is the approved concept sheet of the weapons he conjures out of the elements: keep each design's shape and colours.
+
+Subject: a clean 3D modelling reference sheet, for building each object as a 3D model with an image-to-3D tool, which bakes whatever it sees into the model's texture. So draw only each object's solid core: matte surfaces, flat even lighting from the front, no glow, no light emitted, no bloom or rim light, no glossy highlights or reflections, no transparency, no fire, sparks, lightning, mist, spray or particles of any kind (the game adds all of those live). Each object is shown alone, twice: side on, and at a three-quarter angle showing its thickness. Plain pure white background, no shadows on the ground, nothing overlapping, generous space between objects. Solid, chunky, toy-like forms with bold silhouettes; no fine detail.
+
+Row 1. Flame sword: the sheet's sword with its blade as a solid shape: a broad blade of dark cooled lava rock, flame-shaped at its edges and point, with matte orange-red veins painted in it; the iron crossguard and the wrapped leather grip as on the sheet. The flames themselves are left out.
+Row 2. Stone maul: the sheet's hammer: a big head of grey-brown stone with matte violet crystals set in it, on a wooden haft wound with a vine.
+Row 3. Arcane wand: the sheet's short wand: the iron claw cradling a solid magenta crystal ball (matte, opaque, not glowing), on a wrapped grip.
+Row 4. Ice bow: the sheet's bow: two limbs of faceted white-blue ice with chunky snow caps at the tips and a wrapped grip in the middle. Leave out the bowstring entirely.

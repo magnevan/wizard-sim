@@ -8,7 +8,7 @@
  * Casts: force (held about 1.5 s, so channels and charges show), tap (Force clicked: an uncharged missile), area (the ring: aimed at yourself), place, self, weapon,
  * drag (a Place drawn left to right across the target), hold (the Area button held and never let go: the
  * placement preview), holddrag (held while dragging, never let go), burstheld / ringheld (Shift+LMB held and never let
- * go, at the target or on yourself: the burst's preview), guard (Weapon cast, then the button held to block).
+ * go, at the target or on yourself: the burst's preview), guard or parry (Weapon cast, then Space held to block).
  * wait does nothing for a cycle (?spell=shield+earth/place;wait;wait keeps one wall up to watch it break).
  * A target after @ overrides where the seat aims: ?spell=shield+earth/drag@0,-2
  * Your hands, with nothing queued: strike, heavy, special, channel (Special held), retreat, block, on their
@@ -16,7 +16,7 @@
  * Pure integer maths on the tick, so a given --ms shows the same moment.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { AI, AIM_UNIT, ARCH, ARCHETYPES, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, grant, quantize, raiseAltars, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AI, AIM_UNIT, ARCH, ARCHETYPES, ARMS, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, elementName, grant, quantize, raiseAltars, type PlayerInput, type World } from '@wizard-sim/sim';
 
 /**
  * ?room=survive&scene=rally (with the headless loop, e.g. the screenshot script): mid-wave, P2 is
@@ -123,7 +123,7 @@ function parseOne(s: string): Demo | null {
 }
 
 /** Casts that work with nothing queued: your hands (weapon moves and the guard's gestures). */
-const HANDS = ['weapon', 'wait', 'strike', 'heavy', 'special', 'channel', 'block', 'retreat'];
+const HANDS = ['weapon', 'wait', 'strike', 'heavy', 'pilot', 'arms', 'special', 'channel', 'block', 'retreat'];
 /** Ticks per demo cycle (the help panel's previews loop on it too). */
 export const PERIOD = 170;
 /** Where seat i aims: the middle dummy for seat 0, the left one for seat 1. */
@@ -133,8 +133,13 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   // seat 1 runs the same cycle 37 ticks behind, so one shot shows two moments of a spell
   const lag = tick - seat * 37;
   if (lag < 0) return quantize({ buttons: 0, press0: 0, press1: 0, moveX: 0, moveY: 0, aimX: 0, aimY: 0 });
-  if (d.seq) d = d.seq[Math.floor(lag / PERIOD) % d.seq.length];
-  const ph = lag % PERIOD;
+  let ph = lag % PERIOD;
+  if (d.seq) {
+    // a sequence ending in `pilot` or `arms` plays it once, as long as it takes, after the others
+    const n = d.seq.length, k = Math.floor(lag / PERIOD), last = d.seq[n - 1];
+    if ((last.cast === 'pilot' || last.cast === 'arms') && k >= n - 1) { d = last; ph = lag - (n - 1) * PERIOD; }
+    else d = d.seq[k % n];
+  }
   const press0 = d.cast !== 'wait' && ph >= 6 && ph < 6 + d.els.length * 6 && (ph - 6) % 6 === 0 ? d.els[(ph - 6) / 6] : 0;
   const go = 10 + d.els.length * 6;
   let buttons = 0;
@@ -151,11 +156,23 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   // nothing queued: your hands. strike (RMB tap), heavy (RMB held 1 s), special (Shift+RMB), retreat (Shift+LMB), block (Space held)
   else if (d.cast === 'strike') buttons = ph >= go && ph < go + 2 ? BTN.force : 0;
   else if (d.cast === 'heavy') buttons = ph >= go && ph < go + 60 ? BTN.force : 0;
+  // the weapon pilot's inputs (docs/decisions/design/2026-12-15-weapon-blow-timeline.md): three taps a Strike's rhythm
+  // apart (the maul's slower), then RMB held past a full charge and let go
+  else if (d.cast === 'pilot') {
+    const gap = w.seats.weapon[seat] === EL.earth ? 88 : 50, hold = go + 3 * gap + 30;
+    buttons = ([0, gap, 2 * gap].some((k) => ph >= go + k && ph < go + k + 2) || (ph >= hold && ph < hold + 90)) ? BTN.force : 0;
+  }
+  // every weapon's review inputs: three taps its Strike's rhythm apart, RMB held past a full charge, then the Special
+  else if (d.cast === 'arms') {
+    const el = w.seats.weapon[seat], rec = Math.round(((ARMS.strikeRecovery as Record<string, number>)[el ? elementName(el) : 'staff'] ?? 0.6) * 60);
+    const gap = rec + 4, hold = go + 3 * gap + 30, spec = hold + 90 + rec + 40;
+    buttons = ([0, gap, 2 * gap].some((k) => ph >= go + k && ph < go + k + 2) || (ph >= hold && ph < hold + 90)) ? BTN.force : ph >= spec && ph < spec + 2 ? BTN.area : 0;
+  }
   else if (d.cast === 'special') buttons = ph >= go && ph < go + 2 ? BTN.area : 0;
   else if (d.cast === 'channel') buttons = ph >= go && ph < go + 140 ? BTN.area : 0; // a held Special (Siphon, Mend)
   else if (d.cast === 'retreat') buttons = ph >= go && ph < go + 2 ? BTN.weapon : 0;
   else if (d.cast === 'block') buttons = ph >= go && ph < go + 140 ? BTN.self : 0;
-  else if (d.cast === 'guard') buttons = (ph >= go && ph < go + 2) || ph >= go + 30 ? BTN.weapon : 0;
+  else if (d.cast === 'guard' || d.cast === 'parry') buttons = ph >= go + 30 ? BTN.self : ph >= go && ph < go + 2 ? BTN.weapon : 0;
   let [tx, ty] = d.at ?? TARGET[seat % 2];
   if (d.cast === 'drag' || d.cast === 'holddrag') tx += -2 + 4 * Math.min(1, Math.max(0, (ph - go) / 36));
   if (d.cast === 'ringheld' || (d.cast === 'area' && ph >= go && ph < go + 6)) { tx = w.bodies.x[seat]; ty = w.bodies.y[seat]; } // on yourself through the release

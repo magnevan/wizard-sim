@@ -1,12 +1,25 @@
-import { DEVICE, MAX_DEVICES, MAX_SEATS, RHYTHM, T, compile, queueFromCounts, type SimEvent, type World } from '@wizard-sim/sim';
+import { DEVICE, KEYED_EL, N_EL, STRUCT, poolCost, MAX_DEVICES, MAX_SEATS, RHYTHM, T, compile, queueFromCounts, type SimEvent, type World } from '@wizard-sim/sim';
 
 /** Height of the floating diamond above the floor, shared by every nozzle. */
-export const SOCKET = 1.70;
+export function socketHeight(x: number, y: number, t: number): number {
+  // Position offsets the rhythm of neighbouring devices and is also available on zap events.
+  const phase = 3.25 * t + x * 1.7 + y * 2.3;
+  return 1.76 + 0.17 * Math.sin(phase) + 0.035 * Math.sin(2 * phase - 0.7);
+}
 export const FIRST_TURRET = 2 * MAX_SEATS;
 
 /** As structures.ts deviceSpell: the device owns the payload, even if its
  * caster is currently channelling something else. */
 export const turretSpell = (w: World, k: number) => compile(queueFromCounts(w.devices.els, k), 'force');
+
+/** Read-only counterpart of structures.payShot, including compound rune costs. */
+export function turretDry(w: World, k: number): boolean {
+  const v = w.devices, base = v.owner[k] * N_EL;
+  for (let id = 1; id <= KEYED_EL; id++) {
+    if (w.seats.runes[base + id - 1] < poolCost(v.els, k, id) * STRUCT.turretShotCost) return true;
+  }
+  return false;
+}
 
 export function* turretChannels(w: World) {
   const v = w.devices;

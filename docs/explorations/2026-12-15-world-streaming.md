@@ -1,6 +1,6 @@
 # Seamless world streaming: the plan (2026-12-15)
 
-**Status:** the plan, being built. Step 1 is in (`#opening`; [code record](../decisions/code/2026-12-15-world-composed-at-load.md)); step 2 next. The user chose a seamless, streamed world over rooms joined at gates ([the decision](../decisions/design/2026-12-15-seamless-world-slice-first.md), from [the map plan](2026-12-14-building-out-the-map.md)); this page is how to build it. Nothing here is built yet.
+**Status:** being built. **2026-12-15:** the user chose to load the whole slice once before true streaming; that is in (`#opening`, [code record](../decisions/code/2026-12-15-world-scene-composed.md)): one scene composed from the places at build time, which the sim walks too. Streaming by distance (step 2 below) waits until load time or memory asks for it. The user chose a seamless, streamed world over rooms joined at gates ([the decision](../decisions/design/2026-12-15-seamless-world-slice-first.md), from [the map plan](2026-12-14-building-out-the-map.md)); this page is how to build it. Nothing here is built yet.
 
 ## What the player should feel
 

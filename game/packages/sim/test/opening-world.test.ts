@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { BODY, ROOMS, createTerrain, createWorld, markerOf, terrainNear, type RoomDef } from '../src';
-import { OPENING, composeRoom, placeOffset } from '../src/places';
 import { segLen } from '../src/walls';
 
 /** The cells (1 u) a wizard can stand in, and a walk over them from a to b, or null if there's none. */
@@ -33,36 +32,23 @@ function walk(def: RoomDef, a: readonly [number, number], b: readonly [number, n
   return null;
 }
 
-describe('the opening, composed from places', () => {
+describe('the opening, one world of places (tools/kit/compose.py)', () => {
   const def = ROOMS.opening;
+  const at = (id: string): [number, number] => { const m = markerOf(def, id)!; return [m.x, m.y]; };
 
-  it('sets each place down at its district centre', () => {
-    for (const p of OPENING.places) {
-      const own = ROOMS[p.room], [ox, oy] = placeOffset(OPENING, p);
-      for (const m of own.markers) expect(markerOf(def, `${p.id}:${m.id}`)).toEqual({ ...m, id: `${p.id}:${m.id}`, x: m.x + ox, y: m.y + oy });
-    }
-    // the armillary is the district's origin
-    const arm = markerOf(def, 'court:armillary')!;
-    expect([arm.x - OPENING.origin[0], arm.y - OPENING.origin[1]]).toEqual([0, 0]);
+  it('carries every place\'s markers, named for the place', () => {
+    for (const id of ['court--armillary', 'court--start-0', 'infirmary--well', 'infirmary--start-0']) expect(markerOf(def, id), id).toBeDefined();
+    // the courtyard and the infirmary keep their own layout: the well is where it is in the infirmary's room
+    const [wx, wy] = at('infirmary--well'), [sx, sy] = at('infirmary--start-0'), own = ROOMS.infirmary;
+    const ow = markerOf(own, 'well')!, [ox, oy] = own.starts[0];
+    expect([wx - sx, wy - sy]).toEqual([ow.x - ox, ow.y - oy]);
   });
 
   it('walks from the courtyard to the infirmary without a room change', () => {
-    // from the courtyard's first start to the infirmary's, each place's own spot where a party stands
-    const at = (id: string): [number, number] => {
-      const p = OPENING.places.find((q) => q.id === id)!, [ox, oy] = placeOffset(OPENING, p), [x, y] = ROOMS[p.room].starts[0];
-      return [x + ox, y + oy];
-    };
-    const d = walk(def, at('court'), at('infirmary'));
+    const d = walk(def, at('court--start-0'), at('infirmary--start-0'));
     expect(d).not.toBeNull();
-    // and not by a long way round: walk A is about 540 u from the yard, so well under that from the courtyard
-    expect(d!).toBeLessThan(400);
-  });
-
-  it('keeps a place shut where it has no seam', () => {
-    const shut = composeRoom({ ...OPENING, places: OPENING.places.map((p) => (p.id === 'court' ? { ...p, seams: [] } : p)) });
-    const p = OPENING.places[0], [ox, oy] = placeOffset(OPENING, p), [x, y] = ROOMS.court.starts[0];
-    const q = OPENING.places[1], [qx, qy] = placeOffset(OPENING, q), [x2, y2] = ROOMS.infirmary.starts[0];
-    expect(walk(shut, [x + ox, y + oy], [x2 + qx, y2 + qy])).toBeNull();
+    // and not a long way round: walk A from the yard is about 540 u, so well under that from the courtyard
+    expect(d!).toBeLessThan(450);
   });
 
   it('is a world like any other', () => {

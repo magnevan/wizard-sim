@@ -243,6 +243,15 @@ export const geyserExtra = (w: World, k: number): number => placeExtra(w, k, EL.
 export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
   !!s && novaOrQuake(s) && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
 
+/** Is this spell Rain (Water's Place)? water.ts draws it; the stand-ins skip its landing ring. */
+export const isWaterRain = (s: SpellSpec | null | undefined): boolean =>
+  !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
+
+/** Lightning's burst (the fork), plain or carrying Fire or Cold (the flame and frost forks): lightning.ts and the
+ * carried arcs draw it; the stand-ins skip its wedge. */
+const FORK_ELS = (1 << EL.lightning) | (1 << EL.fire) | (1 << EL.cold) | (1 << EL.arcane);
+export const isShockBurst = (e: { text?: string; els?: number }): boolean =>
+  e.text === 'imbue' && ((e.els ?? 0) & (1 << EL.lightning)) !== 0 && ((e.els ?? 0) & ~FORK_ELS) === 0;
 /** Plain Water's burst. */
 export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
 /** A self cast with Water in it draws Douse (unless it's a heal or Scald: selfDraws). */

@@ -1,9 +1,90 @@
 import { describe, expect, it } from 'vitest';
-import { DEVICE, EL, N_EL, RHYTHM, T, createWorld } from '@wizard-sim/sim';
+import { DEVICE, EL, N_EL, RHYTHM, STRUCT, T, createWorld } from '@wizard-sim/sim';
+import { Sigil } from '../src/view3d/fx/sigil';
+import { Batch } from '../src/view3d/fx/standins-batch';
+import type { Pal } from '../src/view3d/fx/standins';
 import { sprays } from '../src/view3d/fx/from-sim';
-import { FIRST_TURRET, turretSpell, turretZap } from '../src/view3d/fx/turret';
+import { FIRST_TURRET, turretDry, turretSpell, turretZap } from '../src/view3d/fx/turret';
 
 describe('turret effects', () => {
+  it("checks the device owner's component pools, including equality at the shot price", () => {
+    const w = createWorld(7, 2, { room: 'sanctum', dummies: false });
+    const k = 3, cost = STRUCT.turretShotCost;
+    w.devices.owner[k] = 1;
+    w.devices.els[k * N_EL + EL.ice - 1] = 2;
+    w.devices.els[k * N_EL + EL.water - 1] = 1;
+    w.seats.runes.fill(0);
+    w.seats.runes[N_EL + EL.water - 1] = 3 * cost;
+    w.seats.runes[N_EL + EL.cold - 1] = 2 * cost;
+    expect(turretDry(w, k)).toBe(false);
+    w.seats.runes[N_EL + EL.cold - 1] -= 0.01;
+    expect(turretDry(w, k)).toBe(true);
+    w.seats.runes[N_EL + EL.cold - 1] = 2 * cost;
+    w.seats.runes[N_EL + EL.water - 1] -= 0.01;
+    expect(turretDry(w, k)).toBe(true);
+  });
+
+  it('replays the depletion fade and clears it when the prediction changes', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+    const fx = new Sigil(), batch = new Batch();
+    batch.eye.set(0, 12, 10);
+    const pal: Pal = { deep: [0, 0, 0], mid: [1, 0, 0], light: [1, 1, 1] };
+    w.devices.type[0] = DEVICE.turret;
+    w.devices.els[EL.fire - 1] = 1;
+    const run = (from: number, to: number, pool: number) => {
+      w.seats.runes[EL.fire - 1] = pool;
+      for (let tick = from; tick <= to; tick++) {
+        w.clock[0] = tick;
+        fx.afterStep(w, () => pal, pal);
+      }
+      const b = batch.solidBuf;
+      b.n = 0;
+      // Hold animation time fixed to isolate the power state.
+      fx.draw(w, batch, 2, () => [0, 0]);
+      return b.pos.slice(0, b.n * 3);
+    };
+    const full = run(1, 60, 1);
+    const partial = run(61, 69, 0);
+    const dry = run(70, 78, 0);
+    expect(partial).not.toEqual(full);
+    expect(partial).not.toEqual(dry);
+    fx.rewind(69);
+    expect(run(70, 78, 0)).toEqual(dry);
+    expect(run(79, 96, 1)).toEqual(full);
+    fx.rewind(60);
+    expect(run(61, 78, 1)).toEqual(full);
+    batch.dispose();
+  });
+
+  it('removes a predicted kick on rewind and reproduces it on replay', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+    const fx = new Sigil(), batch = new Batch();
+    batch.eye.set(0, 12, 10);
+    const pal: Pal = { deep: [0, 0, 0], mid: [1, 0, 0], light: [1, 1, 1] };
+    w.devices.type[0] = DEVICE.turret;
+    w.devices.owner[0] = 0;
+    w.clock[0] = 59;
+    fx.afterStep(w, () => pal, pal);
+    const pose = (t: number) => {
+      const b = batch.solidBuf;
+      b.n = 0;
+      fx.draw(w, batch, t, () => [0, 0]);
+      return b.pos.slice(0, b.n * 3);
+    };
+    const idle = pose(1.07);
+    expect(pose(1.5)).not.toEqual(idle);
+    w.clock[0] = 60;
+    w.events.push({ tick: 59, kind: 'zap', who: 0, x: 0, y: -0.5, x2: 0, y2: 0, look: EL.earth });
+    fx.afterStep(w, () => pal, pal);
+    const kick = pose(1.07);
+    expect(kick).not.toEqual(idle);
+    fx.rewind(59);
+    expect(pose(1.07)).toEqual(idle);
+    fx.afterStep(w, () => pal, pal);
+    expect(pose(1.07)).toEqual(kick);
+    batch.dispose();
+  });
+
   it('keeps concurrent sprays distinct and uses the clipped device endpoints', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), d = w.devices;
     for (const k of [0, 3]) {

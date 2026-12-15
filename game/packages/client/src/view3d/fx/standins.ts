@@ -1,4 +1,4 @@
-import { SOCKET, turretSpell } from './turret';
+import { socketHeight, turretSpell } from './turret';
 /**
  * Stand-ins for every spell (the port's decision 3: docs/explorations/2026-11-25-port-3d-plan.md): until a family gets
  * its real 3D effect, what the sim does is drawn as its own hit shape, in the element's colour, so the 3D game is
@@ -14,21 +14,22 @@ import { SOCKET, turretSpell } from './turret';
  *     caltrops, sparks
  *   - the floor (w.surf): water and ice cells (fire is fire.ts's)
  *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
- *   - Shield waves (a front sweeping forward, its trail), Sigil devices (turrets, glyphs, line glyphs, orbitals, the
- *     Lens), wards, auras, motes, the Healing link, statuses on bodies
+ *   - Sigil devices (turrets, glyphs, line glyphs,
+ *     orbitals), wards, auras, motes, statuses on bodies
  *   - telegraphs: enemy wind-ups (the goblin's red cone, the grabber's line, the brute's circle), portals, the local
  *     seat's placement preview, and every seat's held imbued burst
  *   - events, kept a moment each: area bursts (rings at the sim's radius), imbued bursts (their cone or line), zaps
- *     (lightning arcs, strikes, chain heals), blinks, freezes, shatters, Self casts, weapon blows
+ *     (lightning arcs, strikes, chain heals), blinks, freezes, shatters, Self casts
  *
  * The events are the only thing remembered between frames (standins-notes.ts: records keyed by their tick, so a
  * replayed step doesn't add one twice); everything else is a function of the world and the clock, so rollback and
  * "freeze at t" stay right.
  */
+import { shotKind } from './weapons';
 import { WardFx } from './ward';
 import * as THREE from 'three';
 import {
-  AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_WAVES, MAX_ZONES,
+  AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
   placeRadius, queueOf, specOf, type SpellSpec, type World,
 } from '@wizard-sim/sim';
@@ -39,7 +40,7 @@ import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { Blink } from './blink';
-import { Sigil } from './sigil';
+import { Sigil, glyphProgress } from './sigil';
 import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
@@ -60,6 +61,9 @@ const lin = (hex: string, k = 1): RGB => { const c = new THREE.Color(hex); retur
 const fromRamp = (r: readonly string[]): Pal => ({ light: lin(r[1]), mid: lin(r[Math.min(3, r.length - 1)]), deep: lin(r[Math.min(4, r.length - 1)]) });
 const NAMES = ['', 'water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'];
 const PALS: Pal[] = NAMES.map((n, id) => (id === 0 ? fromRamp(['#ffffff', '#e8e4f0', '#b8b4c8', '#8a8498']) : id === EL.life ? fromRamp(X.LIFE) : fromRamp(X.EL[n] ?? X.EL.arcane)));
+// Water's own card (docs/systems/spell-look.md): white foam, pale aqua, deep teal. The shared ramp's royal blue and navy
+// drew every borrowed Water line as a hard blue stroke with a dark rim. why: code/2026-12-14-water-kit-palette
+PALS[EL.water] = { light: lin('#e8fbff'), mid: lin('#7cc8dc'), deep: lin('#2f7f96') };
 const STEAM = fromRamp(X.EL.steam);
 const ENEMY: RGB = lin('#ff3a3a'), SLAM: RGB = lin('#ff8a3a'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
 const WHITE: RGB = [1, 1, 1];
@@ -103,7 +107,7 @@ export class Standins {
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
-  constructor() { this.group.add(this.wards.group, this.blink.group); }
+  constructor() { this.group.add(this.wards.group, this.blink.group, this.bodySigils.echoes.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -127,7 +131,7 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); }
+  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); this.bodySigils.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
@@ -136,10 +140,10 @@ export class Standins {
   rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); }
+  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
 
 
-  dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); }
+  dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
@@ -151,16 +155,15 @@ export class Standins {
     this.surfaces(w, f.t);
     this.zones(w, f.t);
     this.walls(w, f.t);
-    this.waves(w, f.t);
     this.devices(w, f, at);
     this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
-    if (!this.standin.sigil) this.sigil.draw(w, B, f.t);
+    if (!this.standin.sigil) this.sigil.draw(w, B, f.t, at);
     this.channels(w, f, at);
     this.missiles(w, f);
     this.wards.group.visible = !this.standin.shield;
     if (!this.standin.shield) this.wards.draw(w, f, at, B);
     this.onBodies(w, f, at);
-    this.bodySigils.draw(w, B, f.t, at, this.standin, palOf, leadOf);
+    this.bodySigils.draw(w, B, f.t, at, this.standin, palOf, f.wardMesh, leadOf);
     if (!this.standin.shield) this.armour.draw(B, w, f.t, at);
     this.telegraphs(w, f.t);
     this.previews(w, f, at);
@@ -169,6 +172,7 @@ export class Standins {
   }
 
   // ---- the floor ------------------------------------------------------------------------------------------------------
+  weaponFrost?: ReadonlySet<number>;
   private surfaces(w: World, t: number): void {
     const s = w.surf, d = w.dims, B = this.batch;
     const water = palOf(EL.water), ice = palOf(EL.ice);
@@ -180,6 +184,7 @@ export class Standins {
         continue;
       }
       if (k !== SURF.water && k !== SURF.ice) continue;
+      if (k === SURF.ice && this.weaponFrost?.has(c)) continue;
       const fade = Math.min(1, s.life[c] / 60), x0 = -d.w / 2 + (c % d.gw) * CELL, y0 = -d.h / 2 + Math.floor(c / d.gw) * CELL;
       if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: water.ts
       else { B.cell(B.tintBuf, x0, y0, CELL, ice.mid, 0.55 * fade); if (hash(c) < 0.12) B.cell(B.glowBuf, x0 + 0.1, y0 + 0.1, CELL * 0.3, ice.light, 0.5 * fade); }
@@ -193,6 +198,7 @@ export class Standins {
       if (!ty) continue;
       const x = z.x[k], y = z.y[k], r = z.r[k], P = palOf(z.look[k] || leadOf(z.els, k)), fadeOut = Math.min(1, z.life[k] / 30);
       switch (ty) {
+        case ZONE.hail: break;   // the bow's Hail draws itself (fx/weapons.ts hail)
         case ZONE.blast: case ZONE.geyser: {
           if (ty === ZONE.blast && !this.standin.arcane) break;   // zone-sigil.ts, whatever it carries
           if (ty === ZONE.geyser && isEarthGeyser(w, k) && !this.standin.earth) break;   // earth-ground.ts
@@ -285,28 +291,6 @@ export class Standins {
     }
   }
 
-  private waves(w: World, t: number): void {
-    const v = w.waves, B = this.batch;
-    for (let k = 0; k < MAX_WAVES; k++) {
-      if (!v.alive[k]) continue;
-      const els = v.els, earth = has(els, k, EL.earth), water = has(els, k, EL.water) || has(els, k, EL.ice);
-      const P = palOf(earth ? EL.earth : has(els, k, EL.ice) ? EL.ice : water ? EL.water : leadOf(els, k, EL.shield) || EL.shield);
-      const range = v.range[k] || STRUCT.waveRange, fade = Math.min(1, v.travelled[k] / 0.5, (range - v.travelled[k]) / 1.2);
-      const dx = v.dx[k], dy = v.dy[k], px = -dy, py = dx, half = v.half[k], x = v.x[k], y = v.y[k];
-      // the trail from where it started
-      const sx = x - dx * v.travelled[k], sy = y - dy * v.travelled[k];
-      B.strip(B.tintBuf, sx, sy, x, y, half * 2, P.deep, 0.0, P.deep, 0.35 * fade);
-      // the front, bowed forward, standing up
-      const N = Math.max(6, Math.round(half * 4)), H = (earth ? 1.0 : 1.4) * fade;
-      for (let i = 0; i < N; i++) {
-        const s0 = (i / N) * 2 - 1, s1 = ((i + 1) / N) * 2 - 1, b0 = (1 - s0 * s0) * 0.35, b1 = (1 - s1 * s1) * 0.35;
-        B.sheet(B.tintBuf, x + px * s0 * half + dx * b0, y + py * s0 * half + dy * b0, x + px * s1 * half + dx * b1, y + py * s1 * half + dy * b1, H * Math.sqrt(1 - s0 * s0 * 0.7), P.mid, 0.7, P.light, 0.25);
-      }
-      B.strip(B.glowBuf, x - px * half, y - py * half, x + px * half, y + py * half, 0.18, P.light, 0.8 * fade);
-      void t;
-    }
-  }
-
   private devices(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const dv = w.devices, B = this.batch, t = f.t, SG = palOf(EL.sigil);
     for (let k = 0; k < MAX_DEVICES; k++) {
@@ -324,7 +308,7 @@ export class Standins {
             const kind = sprayKind(spec);
             if (!this.standin[kind === 'scald' ? 'steam' : kind]) continue;
           }
-          this.beam(x, g + SOCKET, y, dv.x2[k], dv.y2[k], specPal(spec), .22, t);
+          this.beam(x, g + socketHeight(x, y, t), y, dv.x2[k], dv.y2[k], specPal(spec), .22, t);
           continue;
         }
         // a post on a rune ring, its orb in the spell's colour; its channel from the orb
@@ -338,7 +322,7 @@ export class Standins {
         f.lights?.add(x, top, y, new THREE.Color(...P.mid), 1.5, 5);
       } else if (ty === DEVICE.glyph || ty === DEVICE.lineglyph) {
         if (!this.standin.sigil) continue;
-        const draw = Math.max(0, Math.min(1, 1 - dv.timer[k] / T(STRUCT.glyphArm))), armed = dv.timer[k] <= 0, pulse = armed ? 0.75 + 0.25 * Math.sin(t * 5 + k) : 1;
+        const draw = glyphProgress(w, k), armed = dv.timer[k] <= 0, pulse = armed ? 0.75 + 0.25 * Math.sin(t * 5 + k) : 1;
         if (ty === DEVICE.glyph) {
           const r = glyphRadiusOf(w, dv.owner[k]);
           B.circle(B.tintBuf, x, y, r, 0.12, armed ? P.deep : SG.deep, 0.95, -Math.PI / 2, -Math.PI / 2 + TAU * draw);
@@ -362,16 +346,6 @@ export class Standins {
           B.blob(B.glowBuf, px, h, py, 0.5, P.mid, 0.6);
           B.ring(B.tintBuf, px, py, 0, 0.3, P.deep, 0.55);
         }
-      } else if (ty === DEVICE.lens) {
-        if (!this.standin.orbit) continue;
-        // an upright ring facing the camera, over a circle of its reach
-        B.ring(B.tintBuf, x, y, 0, STRUCT.lensRadius, SG.mid, 0.22);
-        B.circle(B.tintBuf, x, y, STRUCT.lensRadius, 0.08, SG.deep, 0.9);
-        const c: [number, number, number] = [x, g + 1.5, y], pts: [number, number, number][] = [];
-        for (let i = 0; i <= 24; i++) { const a = (i / 24) * TAU; pts.push([c[0] + (B.right.x * Math.cos(a) * 0.45 + B.up.x * Math.sin(a) * 0.95), c[1] + (B.right.y * Math.cos(a) * 0.45 + B.up.y * Math.sin(a) * 0.95), c[2] + (B.right.z * Math.cos(a) * 0.45 + B.up.z * Math.sin(a) * 0.95)]); }
-        B.ribbon(B.tintBuf, pts, 0.14, SG.deep, 0.95);
-        B.ribbon(B.glowBuf, pts, 0.07, SG.light, 0.9);
-        B.blob(B.glowBuf, c[0], c[1], c[2], 0.8, SG.mid, 0.35);
       }
     }
   }
@@ -450,6 +424,7 @@ export class Standins {
     const m = w.missiles, B = this.batch, t = f.t;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!inFlight(w, j)) continue;
+      if (shotKind(w, j)) continue;
       if (!this.standin.earth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)
@@ -509,13 +484,10 @@ export class Standins {
         B.blob(B.tintBuf, mx, my, mz, 0.3, SG.mid, 0.5, 0);
       }
       // a guard raised: an arc in front
-      if (s.guard[i] && s.guardT[i] > 0) {
+      if (this.standin.guards && s.guard[i] && s.guardT[i] > 0) {
         const a = Math.atan2(s.aimY[i], s.aimX[i]), P = palOf(EL.shield);
         B.ring(B.tintBuf, x, y, r + 0.3, r + 0.55, P.mid, 0.7, P.deep, 0.7, a - 0.9, a + 0.9);
       }
-      // the Healing link
-      const l = s.linkTo[i];
-      if (l >= 0 && b.kind[l]) { const [lx, ly] = at(l), P = palOf(EL.life); this.beam(x, g + BEAM_H, y, lx, ly, P, 0.12, t); }
     }
     // statuses, on every body
     for (let i = 0; i < MAX_BODIES; i++) {
@@ -592,8 +564,8 @@ export class Standins {
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }
-      if (spec.shape !== 'turret' && spec.shape !== 'lens') return;
-      B.circle(B.aimBuf, cx, cy, spec.shape === 'lens' ? STRUCT.lensRadius : 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
+      if (spec.shape !== 'turret') return;
+      B.circle(B.aimBuf, cx, cy, 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
       reticle();
       return;
     }
@@ -623,7 +595,6 @@ export class Standins {
     if (spec.shape === 'drawnwall') { ghostWall([[s.holdX[i], s.holdY[i]], [cx, cy]]); reticle(); return; }
     if (spec.shape === 'lineglyph') { B.strip(B.aimBuf, s.holdX[i], s.holdY[i], cx, cy, 0.5, palOf(EL.sigil).mid, 0.5); reticle(); return; }
     if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.aimBuf, cx, cy, r, 0.07, palOf(EL.sigil).deep, 0.6); B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14); reticle(); return; }
-    if (spec.shape === 'lens') { B.circle(B.aimBuf, cx, cy, STRUCT.lensRadius, 0.07, palOf(EL.sigil).deep, 0.6); reticle(); return; }
     const r = placeRadius(w, i, spec);
     B.circle(B.aimBuf, cx, cy, r, 0.08, P.deep, 0.6);
     B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14);

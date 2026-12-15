@@ -121,6 +121,13 @@ export class View3D implements GameView {
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
+    // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
+    let kicked = -1;
+    this.bodies.stops.onStop = (s) => {
+      if (s.at <= kicked || !s.heavy) return;
+      kicked = s.at;
+      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
+    };
     this.folk = new Townsfolk(this.scene);
     this.batteryView = new BatteryView(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
@@ -316,6 +323,9 @@ export class View3D implements GameView {
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
       alpha, localSeat: this.localSeat, cam: this.camera.cam, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      weaponAt: i => this.bodies.weaponAt(i),
+      weaponBase: i => this.bodies.weaponBase(i),
+      guardAt: i => this.bodies.guardAt(i),
       staffTip: i => this.bodies.staffTip(i),
       wardMesh: (i) => this.bodies.wardMesh(i),
       castAt: (i) => { const d = this.batteryView.castAt(w, i, ground); if (d) return d; const p = this.bodies.castAt(i, hand); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },

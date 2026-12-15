@@ -479,6 +479,30 @@ describe('the Ice bow (Sigil + Water + Cold)', () => {
     // harder than a Strike's icicle on each of them
     expect(400 - w.bodies.hp[c]).toBeGreaterThan(16 * ARMS.arrowScale * 1.5);
   });
+
+  it('Hail (Shift+RMB): a circle at the cursor, then icicles on everyone inside after the fuse, friends too; 2 uses', () => {
+    const { w, d, dummy } = arena(2);
+    const inside = dummy(6, 0.5, 8), outside = dummy(6, 3, 9);
+    w.bodies.x[1] = 6; w.bodies.y[1] = -0.5; // the partner stands in it
+    d.aimAt(6, 0).conjure('sigil', 'water', 'cold');
+    const uses = w.seats.weaponUses[0], ally = w.bodies.hp[1];
+    d.tick({ buttons: BTN.area }).tick({}, Math.round(ARMS.hailFuse * 60) - 4);
+    expect(w.bodies.hp[inside]).toBe(400); // only the circle so far: the telegraph
+    expect(Array.from(w.zones.type).includes(ZONE.hail)).toBe(true);
+    d.tick({}, Math.round((ARMS.hailFall + 0.2) * 60));
+    expect(w.bodies.hp[inside]).toBeLessThan(400);
+    expect(w.bodies.hp[1]).toBeLessThan(ally);
+    expect(w.bodies.hp[outside]).toBe(400);
+    expect(w.seats.weaponUses[0]).toBe(uses - 2);
+  });
+
+  it('Hail lands no further than hailRange away', () => {
+    const { w, d } = arena();
+    d.aimAt(30, 0).conjure('sigil', 'water', 'cold');
+    d.tick({ buttons: BTN.area }).tick({}, 2);
+    const k = Array.from(w.zones.type).indexOf(ZONE.hail);
+    expect(w.zones.x[k]).toBeCloseTo(ARMS.hailRange, 3);
+  });
 });
 
 describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
@@ -559,7 +583,7 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
     const events: string[] = [];
     const log = () => { for (const ev of a.w.events) events.push(ev.kind === 'move' ? `move:${ev.text}` : ev.who === 0 ? ev.kind : ''); };
     a.d.tick({ buttons: btn }); log();
-    for (let k = 0; k < 12; k++) { a.d.tick(); log(); }
+    for (let k = 0; k < 30; k++) { a.d.tick(); log(); } // past the maul's wind-up (ARMS.strikeStartup)
     return { ...a, e, hp, events };
   };
 
@@ -593,8 +617,9 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
   it('the trident\'s Strike is a narrow thrust: a body well off to the side is missed', () => {
     const a = arena();
     a.d.aimAt(4, 0).conjure('sigil', 'water');
-    const side = a.enemy(ARCH.swarmer, 1.0, 1.3), hp = a.w.bodies.hp[side];
-    a.d.cast(BTN.force, 1, 12);
+    const side = a.dummy(1.0, 1.3), hp = a.w.bodies.hp[side];
+    a.w.bodies.r[side] = ARCHETYPES[ARCH.swarmer].radius; // a swarmer's size, standing still
+    a.d.cast(BTN.force, 1, 20); // past its startup (ARMS.strikeStartup); a dummy, so it doesn't walk into the thrust meanwhile
     expect(a.w.bodies.hp[side]).toBe(hp);
   });
 
@@ -604,6 +629,64 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
     w.bodies.x[1] = 1.2; w.bodies.y[1] = 0; w.bodies.hp[1] = 50;
     d.cast(BTN.force, 1, 12);
     expect(w.bodies.hp[1]).toBeGreaterThan(50);
+  });
+
+  it('every weapon\'s Strike goes off its startup after the press (the bow sooner once drawn)', () => {
+    const moveAt = (q: Element[], prep?: (a: ReturnType<typeof arena>) => void) => {
+      const a = arena();
+      a.d.aimAt(4, 0).conjure(...q);
+      prep?.(a);
+      const t0 = a.w.clock[0];
+      a.d.tick({ buttons: BTN.force });
+      for (let k = 0; k < 40; k++) { a.d.tick(); for (const e of a.w.events) if (e.kind === 'move' && e.who === 0) return a.w.clock[0] - t0; }
+      return -1;
+    };
+    for (const [el, st] of [['lightning', 0.25], ['cold', 0.08], ['water', 0.1], ['arcane', 0.08], ['life', 0.06]] as const)
+      expect(moveAt(['sigil', el]), el).toBe(Math.round(st * 60) + 2); // the press is the first tick after t0, and the clock counts the landing tick
+    expect(moveAt(['sigil', 'water', 'cold']), 'bow raised first').toBe(Math.round(ARMS.bowRaise * 60) + 2);
+    expect(moveAt(['sigil', 'water', 'cold'], (a) => a.dummy(3, 0)), 'bow drawn on a target').toBe(Math.round(ARMS.strikeStartup.ice! * 60) + 2);
+  });
+
+  it('a timed Sweep (sword, maul) winds up, then hits each body as its blade turns past it, once, against the clock', () => {
+    for (const el of ['fire', 'earth'] as const) {
+      const a = arena();
+      a.d.aimAt(4, 0).conjure('sigil', el);
+      // ahead, then clockwise in world terms (the blade's bearing falls): y -1.2, behind, y +1.2
+      const at = [[1.2, 0], [0, -1.2], [-1.2, 0], [0, 1.2]], dummies = at.map(([x, y], k) => a.dummy(x, y, 8 + k));
+      const hits = dummies.map(() => [] as number[]), t0 = a.w.clock[0];
+      a.d.tick({ buttons: BTN.area });
+      for (let k = 0; k < 90; k++) {
+        a.d.tick();
+        for (const e of a.w.events) if (e.kind === 'hit' && e.src === 0 && !e.dot) { const j = dummies.indexOf(e.who); if (j >= 0) hits[j].push(a.w.clock[0] - t0); }
+      }
+      const first = hits.map((h) => h[0]), startup = Math.round(ARMS.strikeStartup[el]! * 60), spin = Math.round(ARMS.sweepSpin[el]! * 60);
+      expect(hits.map((h) => h.length), el).toEqual([1, 1, 1, 1]);
+      expect(first[0], el).toBeGreaterThanOrEqual(startup);
+      for (let j = 1; j < 4; j++) expect(first[j], el).toBeGreaterThan(first[j - 1]);
+      expect(first[3], el).toBeLessThanOrEqual(startup + spin + 2);
+    }
+  });
+
+  it('a spell pressed during a slow blow\'s wind-up waits for the blow, not just castBuffer', () => {
+    const { w, d } = arena();
+    d.aimAt(4, 0).conjure('sigil', 'earth');
+    d.tick({ buttons: BTN.force }); // a tapped maul Strike: 0.38 s to contact, longer than castBuffer
+    d.queue('fire').tick({ buttons: BTN.self });
+    let cast = false;
+    for (let k = 0; k < 150 && !cast; k++) { d.tick(); cast = w.events.some((e) => e.kind === 'cast' && e.who === 0); }
+    expect(cast).toBe(true);
+  });
+
+  it('a weapon gone before its blow lands takes the blow with it (no staff blow in its place)', () => {
+    const { w, d } = arena();
+    d.aimAt(4, 0).conjure('sigil', 'earth');
+    d.tick({ buttons: BTN.area }); // a timed maul Sweep
+    d.tick({}, 10);
+    w.seats.weapon[0] = 0; // dismissed mid wind-up
+    const moves: string[] = [];
+    for (let k = 0; k < 90; k++) { d.tick(); for (const e of w.events) if (e.kind === 'move' && e.who === 0) moves.push(e.text ?? ''); }
+    expect(moves).toEqual([]);
+    expect(w.seats.blowT[0]).toBe(0);
   });
 });
 
@@ -705,7 +788,7 @@ describe('weapon rhythm: a weapon is the cheap option, not the strongest (explor
       if (q.length) d.aimAt(4, 0).conjure(...q);
       d.tick({}, 40).tick({ buttons: BTN.force }).tick();
       let n = 0;
-      while (w.seats.phase[0] !== 0 && n < 300) { d.tick(); n++; }
+      while ((w.seats.phase[0] !== 0 || w.seats.blowT[0] > 0) && n < 300) { d.tick(); n++; } // a timed blow's wind-up, then its recovery
       return n;
     };
     expect(recovery(['sigil', 'earth'])).toBeGreaterThan(recovery([]) + 30);

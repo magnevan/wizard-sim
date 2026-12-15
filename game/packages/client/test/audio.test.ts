@@ -233,10 +233,10 @@ describe('recipes', () => {
   });
   test('a spell can have its own sound, and its own with one element in it', () => {
     const one = { clips: ['fire-catch'], gain: 0.5 }, two = { clips: ['fire-thud'], gain: 0.5 }, three = { clips: ['fire-lick'], gain: 0.5 };
-    useKit('sigil', { place: [three], spells: { lens: [one], aura: [one], 'aura+lightning': [two], turret: [] } });
+    useKit('sigil', { place: [three], spells: { motes: [one], aura: [one], 'aura+lightning': [two], turret: [] } });
     try {
       const clip = (s: SpellSound) => composeSpell(s, seeded(1)).layers[0].clip;
-      expect(clip({ els: { sigil: 1 }, shape: 'place', lead: 'sigil', form: 'lens' })).toBe('fire-catch');
+      expect(clip({ els: { sigil: 1 }, shape: 'place', lead: 'sigil', form: 'motes' })).toBe('fire-catch');
       expect(clip({ els: { sigil: 1, cold: 1 }, shape: 'place', lead: 'sigil', form: 'glyph' })).toBe('fire-lick');
       expect(clip({ els: { sigil: 1, lightning: 1 }, shape: 'self', lead: 'sigil', form: 'aura' })).toBe('fire-thud');
       expect(composeSpell({ els: { sigil: 1, cold: 1 }, shape: 'place', lead: 'sigil', form: 'turret' }).layers).toEqual([]);
@@ -282,7 +282,7 @@ describe('recipes', () => {
     }
   });
   test('every shape of the sim falls into one the ear knows, and the casts of the brief are all there', () => {
-    const sim = ['beam', 'spray', 'arc', 'missile', 'shards', 'nova', 'quake', 'discharge', 'patch', 'blast', 'geyser', 'strike', 'spring', 'swing', 'palm', 'imbue', 'self', 'blink', 'wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'lens', 'wand', 'weapon', 'aura', 'double'];
+    const sim = ['beam', 'spray', 'arc', 'missile', 'shards', 'nova', 'quake', 'discharge', 'patch', 'blast', 'geyser', 'strike', 'spring', 'swing', 'palm', 'imbue', 'self', 'blink', 'wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'wand', 'weapon', 'aura', 'double'];
     for (const s of sim) expect(SHAPE_NAMES).toContain(shapeOf(s));
     expect(new Set(sim.map(shapeOf)).size).toBe(SHAPE_NAMES.length);
     expect(shapeOf('nova')).toBe('nova');

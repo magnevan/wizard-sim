@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as guards-cores-a.png in the current directory. Reply with just the file name.
+
+The attached images are references. The first is the 3D-model reference picture of our player wizard, a short stocky storybook wizard: match its rendering style and finish (smooth stylised shapes, chunky readable forms, simple bold colours). The second and third are the approved concept sheets of the magic shields he conjures out of the elements: keep each design's shape and colours.
+
+Subject: a clean 3D modelling reference sheet, for building each object as a 3D model with an image-to-3D tool, which bakes whatever it sees into the model's texture. So draw only each object's solid core: matte surfaces, flat even lighting from the front, no glow, no light emitted, no bloom or rim light, no glossy highlights or reflections, no transparency, no fire, sparks, lightning, mist, spray or particles of any kind (the game adds all of those live). Each object is shown alone, twice: face on, and at a three-quarter angle showing its thickness. Plain pure white background, no shadows on the ground, nothing overlapping, generous space between objects. Solid, chunky, toy-like forms with bold silhouettes; no fine detail.
+
+Row 1. Mirror buckler: a small round buckler of polished gold, a simple raised rim and a gently domed face, drawn matte gold with no reflections. The halo of light around it on the sheet is left out.
+Row 2. Ember targe: a small round disc of dark volcanic rock made of chunky fitted stones, with matte orange-red between them, rounded and thick. The flames round its rim are left out.
+Row 3. Spark ring: a thin open metal hoop, violet, its outer edge jagged with chunky zig-zag points, nothing inside it. The lightning web inside is left out.

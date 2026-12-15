@@ -46,6 +46,7 @@ Agreed with the user on 2026-11-29 ([VFX tooling](threads/vfx-tooling.md)): chec
 
 - **Share frames while you work.** Send one or two frames to the chat at each step (yours and subagents'), with a line on what changed and what still looks wrong. These let the user catch a wrong direction early; they aren't asks for a verdict.
 - **A round on the [review page](../tools/spell-fx-review/README.md)** comes with the end of a draft: a clip for every version shown (the user can't judge from stills), and the judge's words with an agree box when the loop made them.
+- **Review it before the user does** (the user, 2026-12-14: "Can you review it before sending it to me?"). Render every effect in the round with and without the stand-ins (`fx-sheet ... --off standins`) and diff the frames: whatever vanishes is the stand-in kit, which is a placeholder, not a draft. Then look at the sheets yourself. A round built on the kit goes back to the builder, not to the user. A weapon's moves play in one run with a sequence recipe: `"sigil,water/weapon%3B/strike%3B/heavy%3B/special"` (`--q undying=1`; one 170-tick cycle per move, t from the conjure).
 - **One change per round,** so a note is clearly about one thing. Show variants side by side (about three), or as A/B for small differences.
 - **Kept means hands off.** Once the user keeps an effect, its default look stays. A later idea goes behind a knob that's off, with before and after clips. Check which version a note is about before acting on it.
 
@@ -53,7 +54,7 @@ Agreed with the user on 2026-11-29 ([VFX tooling](threads/vfx-tooling.md)): chec
 
 Use it when agents iterate an effect before the user sees it (settled on the beams, round `combo-5`, 2026-12-02: "the initial 3 versions helped a lot"). For a small change, or one tuned live with the user, skip it. The prompts are in [`tools/vfx-loop/`](../tools/vfx-loop/README.md).
 
-1. **Brief** the builder: the user's words, what to start from, what was rejected. Keep it short.
+1. **Brief** the builder: the user's words, what to start from, what was rejected. Keep it short. Say what the user saw and what the effect does in play, not how to build it: the builder is a frontier model (the user, 2026-12-14: "I feel like you're being way too prescriptive with Astra. It's a frontier model, it doesn't need you to do this"). Only the hard constraints go in as rules: rollback-safe, no sim changes, the ports, what to deliver.
 2. **Three structurally different candidates** (different techniques or silhouettes, not settings), behind a mode knob. This step did the most.
 3. **A fresh, absolute judge:** terrible / weak / ok / good, whether it matches what the user described, three to five checks from the user's quotes, and the single biggest problem. Never ask "better than before?".
 4. **Refine the winner** with the critic. Keep a change only if the verdict holds or improves. **Stall rule:** the same biggest problem twice means switch to the runner-up or ask the advisor once; never more tuning. If it stalls again, reuse a kept effect or ask the user.
@@ -69,6 +70,7 @@ Each lesson came from a build the user turned down.
 - **A material, not objects.** Fire, frost and water read as one flame, sheet or spray: no clusters of opaque sprites, no smooth solid meshes ("an orange cloth").
 - **Impacts answer what was hit,** shaped by the direction of travel and the surface. Half the effect is on the bodies hit.
 - **Physical over drawn.** A surface reacting sells it by bending, refraction and real glints. Rings or decals drawn on it read flat (the Shield pane, 2026-12-05).
+- **No borrowed flat lines.** Never draw a reach line, trail, outline or ring with the stand-in kit's strokes (`standins.ts` `palOf`): it reads as a hard coloured line with a dark rim, rejected again and again, worst on Water ([record](decisions/code/2026-12-14-water-kit-palette.md)). Say so in every brief.
 - **Shape from the delivery, look from the element.** In a combination the second element dominates ([decision](decisions/design/2026-12-01-second-element-dominates.md)); nothing is stuck on.
 - **Runes.** Each extra rune looks like an upgrade, and five give some awe.
 - **Snappy, no extra signals.** Quick impact and decay; no warning or symbol the body or projectile doesn't already show.

@@ -8,7 +8,7 @@
 import type { PlayerInput } from './input';
 import type { PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */

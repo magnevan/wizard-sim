@@ -6,19 +6,21 @@
  * chapters will).
  */
 import { BODY, CAMPAIGN, PERKS, RUNES, WELL } from './config';
+import { len } from './geom';
+import { markerOf } from './room';
 import { WALL } from './compile';
-import { EL, N_EL } from './elements';
+import { EL, N_EL, elementName } from './elements';
 import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
-import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving } from './battery';
+import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { INFIRMARY_CHECKPOINTS, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary } from './infirmary';
 import { YARD_CHECKPOINTS, YS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardPress, yardReached, yardRuneMax } from './yard';
-import type { Mode, ModeId, WorldOpts } from './mode';
+import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
 import {
-  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, infused, newRun, spawnBody, type Room, type World,
+  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRun, spawnBody, type Battery, type Room, type World,
 } from './world';
 
 const dummies = (w: World, opts: WorldOpts) => {
@@ -49,37 +51,41 @@ const SURVIVE: Mode = {
   pools: (w) => [w.run!],
 };
 
+/** A defence: possessed from its circle, Fire only, a flamethrower that lands where you aim, a half-ring (battery.ts). */
+const DEFENCES: Possession = {
+  of: (w, i) => w.battery!.drive[i],
+  buttons: driveButtons,
+  face: (w, i) => driveSpray(w, i).face,
+  target: driveTarget,
+  spray: driveSpray,
+  splash: BATTERY.splash,
+  ring: BATTERY.ringRadius,
+};
+
+/** One lane per defence: harmless, they batter its wall until someone's there; archers stand off past the flamethrower. */
+const LANES: EnemyRules = {
+  holdAt: (w, i) => {
+    if (!w.battery || w.battery.lane[i] < 0) return undefined;
+    const lt = laneTarget(w, i);
+    return lt < 0 || ARCHETYPES[w.bodies.arch[i]].attack !== ATTACK.bolt ? holdSpot(w, i, lt) : undefined;
+  },
+  target: laneTarget,
+  standoff: (w, i, t) => (driving(w, t) ? batteryStandoff(w, i, t) : undefined),
+  shotRange: () => BWAVES.archerStandoff + 1.5,
+};
+
+const newBattery = (): Battery => ({
+  drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
+  lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
+});
+
 /** The battery: drive a defence from its possession circle, the well that feeds them (battery.ts, battery-waves.ts). */
 const BATTERY_MODE: Mode = {
   id: 'battery',
   campaign: true,
-  // a defence: possessed from its circle, Fire only, a flamethrower that lands where you aim, a half-ring (battery.ts)
-  possession: {
-    of: (w, i) => w.battery!.drive[i],
-    buttons: driveButtons,
-    face: (w, i) => driveSpray(w, i).face,
-    target: driveTarget,
-    spray: driveSpray,
-    splash: BATTERY.splash,
-    ring: BATTERY.ringRadius,
-  },
-  // one lane per defence: harmless, they batter its wall until someone's there; archers stand off past the flamethrower
-  enemies: {
-    holdAt: (w, i) => {
-      if (w.battery!.lane[i] < 0) return undefined;
-      const lt = laneTarget(w, i);
-      return lt < 0 || ARCHETYPES[w.bodies.arch[i]].attack !== ATTACK.bolt ? holdSpot(w, i, lt) : undefined;
-    },
-    target: laneTarget,
-    standoff: (w, i, t) => (driving(w, t) ? batteryStandoff(w, i, t) : undefined),
-    shotRange: () => BWAVES.archerStandoff + 1.5,
-  },
-  state: (w) => {
-    w.battery = {
-      drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
-      lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
-    };
-  },
+  possession: DEFENCES,
+  enemies: LANES,
+  state: (w) => { w.battery = newBattery(); },
   setup: (w, opts) => { dummies(w, opts); raiseGateFire(w); },
   press: (w, inputs) => { batteryPress(w, inputs); repairPress(w, inputs); },
   director: (w) => tickBatteryWaves(w),
@@ -148,10 +154,64 @@ const INFIRMARY_MODE: Mode = {
   reached: infirmaryReached,
 };
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE };
+/** Has the battery's lesson begun (its runner started: battery-waves.ts)? */
+const batteryOn = (w: World): boolean => !!w.battery && w.enc.state[0] !== 0;
+
+/** Is a wizard near enough the battery's well to begin its lesson (BATTERY.arriveReach)? The first to arrive starts it. */
+function atBattery(w: World): boolean {
+  const well = w.battery && siteOf(w.def).well;
+  if (!well) return false;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (w.seats.active[i] && alive(w, i) && len(w.bodies.x[i] - well[0], w.bodies.y[i] - well[1]) < BATTERY.arriveReach) return true;
+  }
+  return false;
+}
+
+/** The party at the battery's own starts (`battery--start-<n>`), inside its south gate: then the battery's checkpoint. */
+function toBattery(w: World, then?: Checkpoint): void {
+  for (let i = 0; i < MAX_SEATS; i++) {
+    const m = markerOf(w.def, `battery--start-${i}`);
+    if (!w.seats.active[i] || !m) continue;
+    w.bodies.x[i] = m.x; w.bodies.y[i] = m.y;
+  }
+  then?.apply(w);
+}
+
+/**
+ * The opening as one world (tools/kit/compose.py): free play (your pools are the config's, as in the sandbox), and the
+ * battery's fight where the battery stands. Its lesson waits until a wizard comes up to the well, then runs as in its
+ * own room: the defences, their lanes and the well's failing come from the battery's markers (battery.ts siteOf), and
+ * stepping away from a defence gives your own pools back full. The other places' lessons don't run here yet.
+ * why: code/2026-12-15-battery-in-the-one-world
+ */
+const OPENING_MODE: Mode = {
+  id: 'opening',
+  possession: DEFENCES,
+  enemies: {
+    ...LANES,
+    shotRange: (w, i) => (w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined),
+  },
+  state: (w) => { if (hasBattery(w.def)) w.battery = newBattery(); },
+  setup: (w, opts) => { dummies(w, opts); if (w.battery) raiseGateFire(w); },
+  press: (w, inputs) => { if (w.battery) { batteryPress(w, inputs); repairPress(w, inputs); } },
+  // the battery's lesson, once someone has come up to it (the encounter is the battery's here: no dev waves)
+  director: (w) => { if (batteryOn(w) || atBattery(w)) tickBatteryWaves(w); },
+  // a defence's pool is Fire only, filling as fast as the well still gives
+  runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : RUNES.max[elementName(id)]),
+  regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
+  pools: (w) => (w.battery ? [w.battery] : []),
+  onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; },
+  checkpoints: [
+    { id: 'start', name: 'The start court', apply: () => {} },
+    { id: 'battery', name: 'The battery: arriving at its south gate', apply: (w) => toBattery(w) },
+    ...BATTERY_CHECKPOINTS.slice(1).map((c): Checkpoint => ({ id: `battery-${c.id}`, name: `The battery: ${c.name.toLowerCase()}`, apply: (w) => toBattery(w, c) })),
+  ],
+};
+
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: OPENING_MODE };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'sandbox',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];
@@ -159,12 +219,12 @@ export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];
 /**
  * The battery's gate is closed by a standing wall of fire: Shield + Fire + Fire, the same curtain a wizard casts, so it
  * burns whoever crosses it and stops nothing. It belongs to the place, so it never drains anyone or breaks. The span is
- * the gate's opening (tools/segments/01-opening/battery-level.py: GATE and WALL_Y).
+ * the gate's opening: the battery room's BATTERY.gate on its wall's line, a kit scene's between its gate-fire markers (siteOf).
  */
 function raiseGateFire(w: World): void {
-  const wl = w.walls, k = 0;
+  const wl = w.walls, k = 0, { gate, wallY } = siteOf(w.def);
   wl.type[k] = WALL.curtain; wl.owner[k] = TERRAIN;
-  wl.x1[k] = -3; wl.y1[k] = -1; wl.x2[k] = 3; wl.y2[k] = -1;
+  wl.x1[k] = gate[0]; wl.y1[k] = wallY; wl.x2[k] = gate[1]; wl.y2[k] = wallY;
   wl.hp[k] = wl.maxHp[k] = 100;
   wl.els[k * N_EL + EL.shield - 1] = 1;
   wl.els[k * N_EL + EL.fire - 1] = 2;

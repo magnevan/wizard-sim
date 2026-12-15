@@ -94,6 +94,7 @@ Nothing proposed.
 
 ### Sim and determinism
 
+- 2026-12-15 · [The battery's fight runs in the one world, its parts read from markers, under an `opening` mode](code/2026-12-15-battery-in-the-one-world.md)
 - 2026-12-14 · [A party walking through a gate comes in by the next room's matching gate, carried as the checkpoint `arrive:<marker>`](code/2026-12-14-arrive-by-gate.md)
 - 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
 - 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
@@ -103,6 +104,8 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
+- 2026-12-15 · [Styles of old paving are floor materials of their own, laid and painted as weathered is](code/2026-12-15-stone-styles.md)
 - 2026-12-15 · [Timed blows are drawn from the sim's countdown; hit-stop only warps the drawn clocks](code/2026-12-15-timed-blow-drawing.md)
 - 2026-12-15 · [The whip's lash is a drawn rope, driven by the sim's blow countdown](code/2026-12-15-whip-rope.md)
 - 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)

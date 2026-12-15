@@ -78,6 +78,8 @@ export class Bodies3D {
   beforeStep(real: World): void { this.track.beforeStep(real); }
   /** What another effect does to body i, drawn at sim (x, y), this frame (the infusion: fx/infusion.ts bodyFx). */
   fx: ((i: number, x: number, y: number) => BodyFx | null) | null = null;
+  /** Where body i is drawn instead of where it is, or null (a wizard driving a battery's defence: at the circle it stepped up from, battery.ts). */
+  standAt: ((i: number) => readonly [number, number] | null) | null = null;
 
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
   afterStep(real: World): void { this.track.afterStep(real); }
@@ -98,7 +100,9 @@ export class Bodies3D {
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
-      const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0), y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
+      const home = this.standAt?.(i) ?? null;
+      const x = home ? home[0] : this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0);
+      const y = home ? home[1] : this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
       sh.holder.position.copy(toScene(x, y));
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;

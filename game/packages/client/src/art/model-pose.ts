@@ -579,7 +579,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     (inst.core.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4 + 0.5 * pulse + 6 * flare;
   }
   if (inst.bowOf && inst.bow && inst.bow.tips[0].parent !== inst.bowOf) {
-    const bend = (p.drawBow ?? 0) * 0.42;
+    const bend = (p.drawBow ?? 0) * 0.55;
     inst.bow.tips[0].parent!.rotation.z = bend;
     inst.bow.tips[1].parent!.rotation.z = -bend;
   }

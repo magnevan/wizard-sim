@@ -80,13 +80,15 @@ export class HitStops {
       const k = timedKey(w.seats.weapon[h.src]);
       if (SHOT_ONLY.has(k)) this.start(w, h.src, t, STOP[k], false, [h.who], null, false);
     }
-    // a Sweep's blade passing bodies as it turns: the first contact stops the swing; later ones only stop their victims
+    // a Sweep's blade passing bodies as it turns: the first contact stops the swing (not the whip's: its lash keeps
+    // flying round, one motion); later ones only stop their victims
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!(t - this.spinAt[i] <= this.spinLen[i] + 1 / 60)) continue;
       const victims: number[] = [];
       for (const h of w.events) if (h.kind === 'hit' && h.src === i && h.who >= 0 && h.who !== i && (h.amount ?? 0) > 0 && !h.dot && b.lastKind[h.who] === HIT_KIND.melee && !victims.includes(h.who)) victims.push(h.who);
       if (!victims.length) continue;
-      this.start(w, i, t, STOP[timedKey(this.spinEl[i])], false, victims, null, !this.spinHit[i]);
+      const key = timedKey(this.spinEl[i]);
+      this.start(w, i, t, STOP[key], false, victims, null, !this.spinHit[i] && key !== 'lightning');
       this.spinHit[i] = 1;
     }
     // a Heavy's wave reaching its first body soon after the blow

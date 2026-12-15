@@ -5,7 +5,7 @@ import { turretZap } from './turret';
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
  * is noted and which families' real effects draw it (`real`); standins.ts only draws.
  */
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, EV, GUARD, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
 import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
@@ -139,7 +139,8 @@ export class StandinNotes {
         add('zap', { look: e.look ?? EL.lightning, heal: !!sp?.heal || e.look === EL.life });
         return;
       }
-      case 'blink': add('blink', {}); return;
+      // the Spark guard's Retreat blinks too: guards.ts draws it in Lightning's bolts, not as Shield's blink
+      case 'blink': add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark ? { real: ['guards'] } : {}); return;
       case 'freeze': add('freeze', {}); return;
       case 'shatter': add('shatter', {}); return;
       case 'cast': {

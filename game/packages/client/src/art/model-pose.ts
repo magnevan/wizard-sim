@@ -394,7 +394,13 @@ export function instance(slug: string, m: Model, look: Look): Inst {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const src = mesh.material as THREE.MeshStandardMaterial;
-    mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
+    // the guards' own effect materials (guard-glass.ts, guard-water.ts) keep their look, and their copy keeps the shared clock
+    // why: code/2026-12-15-guard-effect-materials
+    if (src.userData?.guardGlass) {
+      const own = (src as unknown as THREE.ShaderMaterial).clone();
+      own.uniforms.uTime = (src as unknown as THREE.ShaderMaterial).uniforms.uTime;
+      mesh.material = own;
+    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
     mesh.frustumCulled = false;
     if (!original && partIs(o, HIDDEN)) mesh.visible = false;
     if (partIs(o, STEAM_HIDES)) hideOnSteam.push(o);

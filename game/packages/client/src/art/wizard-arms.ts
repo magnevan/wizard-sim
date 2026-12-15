@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLASS_CUT, guardGlass } from '../view3d/fx/guard-glass';
 import { COAT_ARCANE } from '../view3d/fx/coat-arcane';
-import { COAT_WATER } from '../view3d/fx/coat-water';
+import { guardWater } from '../view3d/fx/guard-water';
 
 // Meshy exports are centred in a unit box with 0.95 units on the long axis.
 const V = THREE.Vector3;
@@ -51,7 +51,7 @@ function mirrorArc() {
   return pane;
 }
 
-/** Tide (shield-12, pick 4): a gold bar with the barrier's glass hanging from it under its Water coat, the water running down. */
+/** Tide (shield-12, pick 4): a gold bar with a curtain of the Water spray's own sheet pouring down from it. */
 function tideCurtain() {
   const g = new THREE.Group(), rim = gold();
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.86, 10), rim);
@@ -63,22 +63,53 @@ function tideCurtain() {
     knob.position.set(s * 0.44, 0.42, 0);
     g.add(knob);
   }
-  const w = 0.78, h = 0.84;
-  // no crest: the bar holds its top
-  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 1, 1), guardGlass([w * GLASS_K, h * GLASS_K], COAT_WATER.id, 99));
+  const curtain = guardWater(0.8, 0.86);
+  curtain.position.y = 0.4;
   curtain.name = 'tide_curtain';
   g.add(curtain);
   return g;
 }
 
-/** Prism (shield-12, pick 6): a hexagon of the barrier's glass under its Arcane coat, the wards etched in it. */
-/** The Prism's glass at a larger scale, so whole ward marks of the Arcane coat fit in the small hexagon. */
+// The Prism's glass at a larger scale than the others', so whole ward marks of the Arcane coat fit in the small hexagon.
 const PRISM_K = 5;
+/**
+ * Prism (shield-12, pick 6): a thick hexagonal slab of the barrier's glass under a strong Arcane coat, the wards etched
+ * in both faces, its bevelled sides the glass's lit lip.
+ */
 function prismHex() {
-  const R = 0.42;
-  const pane = new THREE.Mesh(new THREE.CircleGeometry(R, 6), guardGlass([2 * R * PRISM_K, 2 * R * PRISM_K], COAT_ARCANE.id, 99, GLASS_CUT.hex));
-  pane.name = 'prism_glass';
-  return pane;
+  const R = 0.42, D = 0.1, bevel = 0.025;
+  const shape = new THREE.Shape();
+  for (let k = 0; k <= 6; k++) {
+    const a = (k * Math.PI) / 3;
+    if (k) shape.lineTo(R * Math.cos(a), R * Math.sin(a));
+    else shape.moveTo(R, 0);
+  }
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: D, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 1 });
+  geo.translate(0, 0, -D / 2);
+  // the faces' uv across the hexagon's span (the glass's hex cut is centred in it); the sides keep the extruder's
+  const caps = geo.groups[0],
+    pos = geo.attributes.position,
+    uv = geo.attributes.uv,
+    span = R + bevel;
+  for (let n = caps.start; n < caps.start + caps.count; n++) {
+    const v = geo.index ? geo.index.getX(n) : n;
+    uv.setXY(v, (pos.getX(v) + span) / (2 * span), (pos.getY(v) + span) / (2 * span));
+  }
+  const face = guardGlass([2 * span * PRISM_K, 2 * span * PRISM_K], COAT_ARCANE.id, 99, GLASS_CUT.hex, 1.8);
+  const side = guardGlass([PRISM_K, PRISM_K], COAT_ARCANE.id, 99, GLASS_CUT.edge, 1.8);
+  // one material a mesh (the body's dresser, model-pose.ts instance, takes one): the faces and the sides apart
+  const [caps2, sides] = geo.groups,
+    g = new THREE.Group();
+  for (const [range, mat, name] of [[caps2, face, 'prism_glass'], [sides, side, 'prism_side']] as const) {
+    const part = geo.clone();
+    part.clearGroups();
+    part.setDrawRange(range.start, range.count);
+    const mesh = new THREE.Mesh(part, mat);
+    mesh.name = name;
+    g.add(mesh);
+  }
+  geo.dispose();
+  return g;
 }
 
 // why: design/2026-12-15-guards-redo

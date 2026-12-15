@@ -1,11 +1,11 @@
 import { Vector3, type Camera, type Object3D, type ShaderMaterial } from 'three';
-import { ARMS, GUARD as G, KIND, MAX_SEATS, SHAPES, type World } from '@wizard-sim/sim';
+import { ARMS, GUARD as G, KIND, MAX_SEATS, MAX_ZONES, SHAPES, ZONE, type World } from '@wizard-sim/sim';
 import type { Bodies3D } from '../bodies';
 import { sceneX, sceneZ } from '../scene-map';
 import { Batch, type RGB } from './standins-batch';
 import { hash, type V3 } from './math';
 import { TickList } from './tick-list';
-import { BOLT_K, BoltBatch, boltStrands, fadeOf, volley } from './lightning';
+import { BOLT_K, BoltBatch, boltStrands, channel, fadeOf, volley } from './lightning';
 
 const tau = 2 * Math.PI,
   white: RGB = [4, 4, 4];
@@ -50,8 +50,8 @@ function glassOf(node: Object3D): ShaderMaterial[] {
   if (!list) {
     list = [];
     node.traverse((o) => {
-      const m = (o as { material?: ShaderMaterial }).material;
-      if (m?.userData?.guardGlass) list!.push(m);
+      const m = (o as { material?: ShaderMaterial | ShaderMaterial[] }).material;
+      for (const x of Array.isArray(m) ? m : m ? [m] : []) if (x.userData?.guardGlass) list!.push(x);
     });
     glassCache.set(node, list);
   }
@@ -179,6 +179,9 @@ export class GuardsFx {
     const B = this.batch;
     B.begin(cam);
     this.bolts.begin();
+    // the haze texture drifts on the effect clock, as Lightning's own (lightning.ts update)
+    ((this.bolts.mesh.material as ShaderMaterial).uniforms.uHazeT as { value: number }).value = t;
+    this.sparkGround(w, t);
     for (const r of this.beats.items) {
       const age = t - r.tick / 60;
       if (age >= 0 && age < 0.65 && (retreats.has(r.text) || r.text === 'parry')) this.mark(r, age / 0.65);
@@ -314,7 +317,7 @@ export class GuardsFx {
     const age = last ? t - last.tick / 60 : -1,
       { normal } = frame(prop);
     for (const m of glassOf(prop.c.node)) {
-      const size = m.uniforms.uSize.value;
+      const size = m.name === 'guard water' ? { x: 1, y: 1 } : m.uniforms.uSize.value;
       const strong = last?.text === 'parry' ? 1.6 : 1;
       m.uniforms.uHit.value.set(size.x * (0.5 - 0.5 * (last?.side ?? 0)), size.y * 0.5, last && age < 1.2 ? age : -1, strong);
     }
@@ -331,15 +334,76 @@ export class GuardsFx {
         const seed = n * 7.3 + lane * 101 + i * 13,
           y0 = (lane - (lanes - 1) / 2) * 0.5 + (hash(seed) - 0.5) * 0.3,
           y1 = y0 + (hash(seed + 1) - 0.5) * 0.3;
-        this.bolt(at(-prong(y0), y0), at(prong(y1), y1), normal, seed, k);
+        const a = at(-prong(y0), y0),
+          b = at(prong(y1), y1);
+        this.bolt(a, b, normal, seed, k);
+        this.air(a, b, seed, k * 0.5, 0.09);
+        // the strike: a flash on both prongs the moment it fires
+        if (k > 0.9) {
+          this.bolts.dot(xyz(a), 0.035, 1.3 * k);
+          this.bolts.dot(xyz(b), 0.035, 1.3 * k);
+        }
       }, true);
     }
+    // the gap holds a pocket of charged air, brighter while raised
+    this.bolts.dot(xyz(at(0, 0)), -0.26 * BOLT_K.k.uKHazeWidth.v, (held ? 0.22 : 0.12) * BOLT_K.k.uKHaze.v);
     // a block strikes a fresh bolt across at once, wider and brighter
     const snap = BOLT_K.k.uKSnapFade.v * 1.5;
     if (last && age >= 0 && age < snap) {
       const k = fadeOf(age, snap) * (last.text === 'parry' ? 1.5 : 1.2),
         y = -0.5 * (last.side ?? 0);
       this.bolt(at(-prong(y), y), at(prong(-y), -y), normal, last.tick * 3.1 + 7, k, 1.4);
+      this.air(at(-prong(y), y), at(prong(-y), -y), last.tick, k * 0.6, 0.14);
+    }
+  }
+
+  /** Lightning's ionised air along a bolt's path (lightning.ts air): a soft violet band, `w` wide. */
+  private air(a: Vector3, b: Vector3, seed: number, k: number, w: number): void {
+    const pts = channel(xyz(a), xyz(b), seed, 5, 0.08 * BOLT_K.k.uKJag.v);
+    this.bolts.line(pts, -w * BOLT_K.k.uKHazeWidth.v, 0.6 * BOLT_K.k.uKHaze.v * k);
+  }
+
+  /**
+   * The Spark's Retreat in Lightning's own bolts: the blink is a bolt struck from where the wizard stood to where they
+   * land, leaving ionised air on its path, and the charged ground left behind (ZONE.spark) crackles with short arcs
+   * hugging the paving under a pocket of charged air, as a Stunned body does (lightning.ts), until it runs out.
+   */
+  private sparkGround(w: World, t: number): void {
+    const up = new Vector3(0, 1, 0),
+      gy = (x: number, z: number) => this.batch.gy(x, z);
+    for (const r of this.beats.items) {
+      if (r.text !== 'spark') continue;
+      const age = t - r.tick / 60,
+        life = BOLT_K.k.uKHazeLife.v;
+      if (age < 0 || age >= life) continue;
+      const a = new Vector3(r.x, gy(r.x, r.z) + 0.9, r.z),
+        b = new Vector3(r.endX, gy(r.endX, r.endZ) + 0.9, r.endZ);
+      const k = fadeOf(age, BOLT_K.k.uKSnapFade.v * 1.4) * 1.5;
+      if (k > 0) {
+        this.bolt(a, b, up, r.tick * 1.7 + 3, k, 2.2);
+        if (k >= 1) {
+          this.bolts.dot(xyz(a), 0.06, 1.6);
+          this.bolts.dot(xyz(b), 0.06, 1.6);
+        }
+      }
+      this.air(a, b, r.tick, (1 - age / life) * Math.min(1, age / 0.08 + 0.3), 0.4);
+    }
+    const z = w.zones;
+    for (let k = 0; k < MAX_ZONES; k++) {
+      if (z.type[k] !== ZONE.spark) continue;
+      const x = z.x[k], y = z.y[k], R = z.r[k], g = gy(x, y), left = Math.min(1, z.life[k] / 30);
+      this.bolts.dot([x, g + 0.2, y], -1.1 * R * BOLT_K.k.uKHazeWidth.v, 0.45 * BOLT_K.k.uKHaze.v * left);
+      for (let lane = 0; lane < 3; lane++) {
+        volley(t + lane * 0.29 + k, -1e9, 1e9, BOLT_K.k.uKStun.v, BOLT_K.k.uKStunFade.v, (_born, n, kk) => {
+          const s = n * 5.1 + lane * 37 + k * 11,
+            a0 = hash(s) * Math.PI * 2,
+            a1 = a0 + 1.2 + 2 * hash(s + 1),
+            r0 = 0.25 * R * hash(s + 2);
+          const p = new Vector3(x + Math.cos(a0) * r0, g + 0.06, y + Math.sin(a0) * r0),
+            q = new Vector3(x + Math.cos(a1) * R, g + 0.04, y + Math.sin(a1) * R);
+          this.bolt(p, q, up, s, kk * left, 1.2);
+        }, true);
+      }
     }
   }
 

@@ -67,6 +67,8 @@ PARAPET_M = 1.0          # m: a parapet's rail over its terrace (the joint.pier 
 KERB_M, STEPS_M = 0.3, 1.0   # m: compile.py's kerb and steps limits
 RISE, GOING = kit.RISE, kit.GOING
 TIER_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+# height3d's surfaces: TIER_CHARS, then Latin-1 letters, for a composed world's many terraces (tools/kit/compose.py)
+SURF_CHARS = TIER_CHARS + ''.join(chr(c) for c in range(0xc0, 0x250) if chr(c).isalpha())
 BLOCKING_CLASSES = ('setpiece', 'vignette', 'dress')
 # A building's open archways: ranges of its width (u, from its centre, +x to the right when it faces south) left out of
 # its footprint. The great hall's gatehouse carries the north road (cells 46 to 49 of the court, 6 u wide) through it
@@ -99,7 +101,7 @@ def scene_hash(name):
 
 def treat(up, lo):
     """compile.py's edge treatment for the edge between two terraces, up the higher (by height, then glyph)."""
-    drop = up['h'] - lo['h']
+    drop = round(up['h'] - lo['h'], 6)   # (as compile.py's)
     if 0.3 < drop <= 1.0 and 'steps' in (up.get('edge'), lo.get('edge')) and up.get('walk', True) and lo.get('walk', True) \
             and up.get('edge') != 'wall':
         return 'steps'
@@ -381,7 +383,7 @@ def export(name, r=None):
     surfaces = [dict(id=t['id'], kind='terrace', h=t['h']) for t in terr] + \
                [dict(id=f['src'], kind='flight', top=f['h'], bottom=f['low'], dir=[f['dx'], f['dy']]) for f in flights]
     sid = np.where(is_fl, len(terr) + fl, surf)
-    srows = [''.join(TIER_CHARS[sid[y, x]] for x in range(gw)) for y in range(gh)]
+    srows = [''.join(SURF_CHARS[sid[y, x]] for x in range(gw)) for y in range(gh)]
     he = merge_runs(h_edges, gh + 1, gw, lambda y, a, b, k: [X(a), Y(y), X(b), Y(y), *k])
     ve = merge_runs(v_edges, gw + 1, gh, lambda x, a, b, k: [X(x), Y(a), X(x), Y(b), *k])
     height3d = dict(

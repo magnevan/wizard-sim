@@ -11,7 +11,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RAIL_MOD, railFit } from './kit-fit';
 import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
-import { fenceMesh, type FenceRun } from './kit-fence';
+import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
+import { MASON, masonWall, type MasonMats, type PierEnd } from './kit-masonry';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
@@ -343,8 +344,37 @@ function pipeMats(): PipeMats {
     inside: new THREE.MeshStandardMaterial({ color: 0x2a1c0c, roughness: 0.8, side: THREE.DoubleSide }), stone: saddleStone(),
   });
 }
-/** The walls' and fences' pictures (kit-fence.ts): rough stone, the garden wall's limestone, dressed stone for plinths, copings and piers, timber. */
-const fenceArt = () => ({ stone: greyed('sandstone-plain', 0.15, 1.05) ?? RAW['smooth-stone'] ?? null, wall: RAW.limestone ?? null, dressed: RAW['dressed-stone'] ?? null, wood: greyed('deck', 0.3, 1.18) });
+/**
+ * The walls' stone: the painted limestone, world-mapped like every floor and wall of the kit, a buff grey a shade warmer
+ * than the picture, so a wall reads apart from the warm paths it holds up. With vertex colours (weathering, each stone's
+ * tone) or without (shapes that carry none). Undefined until the textures are in.
+ */
+const WALL_TINT = 0xe2d5c0, DRESSED_TINT = 0xf8ecd8, WALL_TILE = 7;   // (u per repeat: courses of about half a metre)
+const STONE_MATS_: Record<string, THREE.MeshStandardMaterial> = {};
+function worldStone(key: string, tex: THREE.Texture | null | undefined, tile: number, tint: number, vc: boolean): THREE.MeshStandardMaterial | undefined {
+  if (!tex) return undefined;
+  const k = `${key}${vc ? '+vc' : ''}`;
+  if (!STONE_MATS_[k]) { const m = triplanar(tex, tile, undefined, true); m.color.setHex(tint); m.vertexColors = vc; STONE_MATS_[k] = m; }
+  return STONE_MATS_[k];
+}
+const wallStone = (vc: boolean) => worldStone('wall', RAW.limestone, WALL_TILE, WALL_TINT, vc);
+const dressedStone = (vc: boolean) => worldStone('dressed', RAW['dressed-stone'], TILE['dressed-stone'] ?? 4, DRESSED_TINT, vc);
+/** Every wall face and coping drawn by code (retaining walls, blind arches, bridges, flight cheeks) in the walls' stone. */
+const wallFace = (): THREE.Material => wallStone(false) ?? TEX.ashlar ?? MAT.face;
+const copeFace = (): THREE.Material => dressedStone(false) ?? TEX.kerb ?? MAT.coping;
+/** The masonry's materials (kit-masonry.ts), once the textures are in. */
+function masonMats(): MasonMats | undefined {
+  const body = wallStone(true), dressed = worldStone('pier', RAW['dressed-stone'], TILE['dressed-stone'] ?? 4, 0xe4d6be, true), foot = worldStone('plinth', greyed('plinth', 0.55, 1.7), TILE.plinth ?? 4, 0xe6dccb, true) ?? body;
+  return body && dressed && foot ? { body, dressed, foot } : undefined;
+}
+/**
+ * The walls' and fences' materials (kit-fence.ts): the field stones in the cliffs' painted rock, greyed, at a field
+ * stone's scale; the garden wall in the walls' limestone; dressed stone for plinths, copings and piers; the timber's
+ * picture (the deck's, greyed) for its own UVs.
+ */
+const fenceArt = (): FenceArt => ({
+  stone: worldStone('field', greyed('rock', 0.12, 1.25), 2.4, 0xffffff, true), wall: wallStone(true), dressed: dressedStone(true), wood: greyed('deck', 0.3, 1.18),
+});
 const GREYED: Record<string, THREE.Texture> = {};
 /**
  * A kit tile with most of its colour taken out (saturation `sat`, brightened by `bright`), so a tint can make it any
@@ -425,8 +455,8 @@ function edgeFrame(it: Inst): THREE.Group {
 }
 const COP = 0.15, COP_OUT = 0.12, PROUD = 0.05;   // coping: m tall, u overhang, m it stands above the floor it caps
 function retain(g: THREE.Group, L: number, h: number, low: number) {
-  box(g, TEX.ashlar ?? MAT.face, 0, L, yOf(low) - 0.4, yOf(h - COP), -0.45, 0);
-  box(g, TEX.kerb ?? MAT.coping, 0, L, yOf(h - COP), yOf(h + PROUD), -0.5, COP_OUT);
+  box(g, wallFace(), 0, L, yOf(low) - 0.4, yOf(h - COP), -0.45, 0);
+  box(g, copeFace(), 0, L, yOf(h - COP), yOf(h + PROUD), -0.5, COP_OUT);
 }
 // ---- arches, shaped by code to size (no models), dressed in the painted stone like the walls ----
 const GOLD = new THREE.MeshStandardMaterial({ color: 0xd8aa48, roughness: 0.35, metalness: 0.75 });
@@ -462,12 +492,42 @@ function findBays(insts: Inst[]) {
   }
 }
 /**
+ * Where the masonry stands a pier (kit-masonry.ts), by section: at each end, none, a pier on a straight run, or a pier
+ * clasping a turn. A turn, or a run's end, always has one; a straight run has one every MASON.every u, by the run's
+ * own coordinate along it, so an edit elsewhere never moves them.
+ */
+const PIER_ENDS = new Map<string, [PierEnd, PierEnd]>();
+function findPierEnds(insts: Inst[]) {
+  PIER_ENDS.clear();
+  const walls = insts.filter((i) => (i.p.startsWith('edge.retain') || i.p.startsWith('edge.parapet')) && i.x2 != null && i.low != null);
+  const at = new Map<string, { it: Inst; dx: number; dy: number }[]>();
+  for (const it of walls) {
+    const L = Math.hypot(it.x2! - it.x, it.y2! - it.y) || 1, dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L;
+    for (const [x, y, sx] of [[it.x, it.y, 1], [it.x2!, it.y2!, -1]]) {
+      const k = jkey(x, y);
+      if (!at.has(k)) at.set(k, []);
+      at.get(k)!.push({ it, dx: dx * sx, dy: dy * sx });   // pointing away from the vertex
+    }
+  }
+  const endAt = (it: Inst, x: number, y: number): PierEnd => {
+    const here = at.get(jkey(x, y)) ?? [], me = here.find((e) => e.it === it)!;
+    const others = here.filter((e) => e.it !== it && e.it.h === it.h);
+    if (!others.length) return 3;
+    if (others.length > 1) return 2;
+    const o = others[0];
+    if (me.dx * o.dx + me.dy * o.dy > -0.99) return 2;
+    const along = Math.abs(me.dx) >= Math.abs(me.dy) ? x : y;
+    return Math.abs(Math.round(along) % MASON.every) < 1e-6 && Math.abs(along - Math.round(along)) < 0.01 ? 1 : 0;
+  };
+  for (const it of walls) PIER_ENDS.set(segKey(it), [endAt(it, it.x, it.y), endAt(it, it.x2!, it.y2!)]);
+}
+/**
  * One section's share of its bay's blind arch: the face with the arch's part in this section cut away (built as plain
  * polygons, never a hole across the outline), the recess's back, its share of the sill and of the gold moulding (short
  * pieces along the arch, each drawn by the section it falls in), and a half-pilaster at the bay's two ends.
  */
 function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay) {
-  const face = TEX.ashlar ?? MAT.face, cop = TEX.kerb ?? MAT.coping, R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
+  const face = wallFace(), cop = copeFace(), R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
   const r = Math.max(0.25, (bay.total - yOf(0.6)) / 2), cx = bay.total / 2 - bay.s0, top = wallTop - yOf(0.8);   // cx: in this section's x
   const bot = Math.max(yOf(low + 1.5), top - r * 2 * 4);   // down to a base course 1.5 m over the lower floor, at most 4:1
   const archY = (x: number) => top - r + Math.sqrt(Math.max(0, r * r - (x - cx) * (x - cx)));   // the opening's top at x
@@ -502,12 +562,12 @@ function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay) {
 /** A wall section's body by its variant: a blind arch recessed in it, a bridge face's coping alone, or the plain wall. */
 function wallBody(g: THREE.Group, L: number, h: number, low: number, v?: string, bay?: Bay) {
   if (bay && (v === 'blind' || v === 'blind-side')) { bayWall(g, L, h, low, bay); return; }
-  const cop = TEX.kerb ?? MAT.coping;
+  const cop = copeFace();
   if (v === 'bridge') { box(g, cop, 0, L, yOf(h - COP), yOf(h + PROUD), -0.5, COP_OUT); return; }   // the arch under it draws the wall
   if (v !== 'blind') { retain(g, L, h, low); return; }
   // a blind arch (the court's sea walls; docs/reference/court-kit/court-sea-paintover.png): tall and narrow, up to four
   // times its width, high under the coping, recessed 0.25 u, with a sill, a thin gold moulding, and flat pilasters
-  const face = TEX.ashlar ?? MAT.face, R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
+  const face = wallFace(), R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
   const r = Math.max(0.25, (L - yOf(0.6)) / 2), cx = L / 2, top = wallTop - yOf(0.8);
   const bot = Math.max(yOf(low + 1.5), top - r * 2 * 4);   // down to a base course 1.5 m over the lower floor, at most 4 times its width tall
   box(g, cop, 0, L, wallTop, yOf(h + PROUD), -0.5, COP_OUT);                                    // the coping
@@ -550,8 +610,8 @@ function archThrough(it: Inst & { nx?: number; ny?: number; depth?: number; mat?
     ring.moveTo(cx - Math.cos(tho) * Ro, ys); ring.absarc(cx, cy, Ro, Math.PI - tho, tho, true); ring.lineTo(cx + a, ys); ring.absarc(cx, cy, R, th, Math.PI - th, false); ring.lineTo(cx - Math.cos(tho) * Ro, ys);
     rings.push(ring);
   }
-  slab(g, body, D, 0, TEX.ashlar ?? MAT.face);
-  for (const ring of rings) { slab(g, ring, 0.06, -0.06, TEX.kerb ?? MAT.coping); slab(g, ring, 0.06, D, TEX.kerb ?? MAT.coping); }
+  slab(g, body, D, 0, wallFace());
+  for (const ring of rings) { slab(g, ring, 0.06, -0.06, copeFace()); slab(g, ring, 0.06, D, copeFace()); }
   return g;
 }
 /** The faces of the arches being built, in world u: water is open there (no foam) and floors grow no rock side over them. */
@@ -667,9 +727,15 @@ function piece(it: Inst): THREE.Group | null {
     const niche = it.v === 'niche' && ART.niche;
     // (with an ashlar texture the wall is a plain shape wearing it, so its courses never repeat at a seam; a niche stays made)
     const shaped = it.v === 'blind' || it.v === 'blind-side' || it.v === 'bridge';   // shaped by code: a blind arch in the wall, or a bridge face (the arch draws below)
-    if ((kind === 'retain' || kind === 'parapet') && drop >= 0.3 && !shaped && (!TEX.ashlar || niche) && art(g, niche ? 'niche' : 'retain-top', 0, yOf(it.h), L / 2)) {
+    // a plain section in the walls' stone: masonry by rule (kit-masonry.ts), piers where PIER_ENDS says
+    const mm = (kind === 'retain' || kind === 'parapet') && cls === 'edge' && drop >= 0.3 && !shaped && it.v !== 'niche' ? masonMats() : undefined;
+    if (mm) {
+      masonWall(g, L, it.h, low, PIER_ENDS.get(segKey(it)) ?? [0, 0], mm, { x: it.x, y: it.y, dx: (it.x2! - it.x) / L, dy: (it.y2! - it.y) / L });
       madeRetain = true;
-      if (TEX.ashlar) box(g, TEX.ashlar, 0, L, yOf(low) - 0.4, yOf(it.h) - 2.0, -0.45, 0);   // under a niche: the textured wall, as beside it
+    }
+    else if ((kind === 'retain' || kind === 'parapet') && drop >= 0.3 && !shaped && (!TEX.ashlar || niche) && art(g, niche ? 'niche' : 'retain-top', 0, yOf(it.h), L / 2)) {
+      madeRetain = true;
+      if (TEX.ashlar || wallStone(false)) box(g, wallFace(), 0, L, yOf(low) - 0.4, yOf(it.h) - 2.0, -0.45, 0);   // under a niche: the textured wall, as beside it
       else for (let y = yOf(it.h) - (niche ? 2.0 : 1.1), k = 0; y > yOf(low) - 0.4; y -= 0.78, k++) {
         if (k % 2) art(g, 'retain-course', L, y, -L / 2); else art(g, 'retain-course', 0, y, L / 2);
       }
@@ -761,11 +827,11 @@ function piece(it: Inst): THREE.Group | null {
         // a plain cheek: up to the coping line under the rails (or a solid parapet, 0.9 m, without them)
         const cap = madeRails ? 0.1 : 0.9;
         const prof = new THREE.Shape([new THREE.Vector2(0, yOf(it.low!) - 0.4), new THREE.Vector2(L + 0.1, yOf(it.low!) - 0.4), new THREE.Vector2(L + 0.1, yOf(it.low! + cap) - sl * 0.1), new THREE.Vector2(0, yOf(it.h + cap))]);
-        const cheek = new THREE.Mesh(new THREE.ExtrudeGeometry(prof, { depth: 0.6, bevelEnabled: false }), TEX.ashlar ?? MAT.face); cheek.castShadow = cheek.receiveShadow = true;
+        const cheek = new THREE.Mesh(new THREE.ExtrudeGeometry(prof, { depth: 0.6, bevelEnabled: false }), wallFace()); cheek.castShadow = cheek.receiveShadow = true;
         // the profile is drawn in (out, up); turn it so its x runs along the flight (local z) and its depth across (local x)
         cheek.rotation.y = -Math.PI / 2; cheek.position.set(x1, 0, 0);
         g.add(cheek);
-        const len = Math.hypot(L + 0.1, yOf(it.h - it.low!)), cop = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, len), TEX.kerb ?? MAT.coping);
+        const len = Math.hypot(L + 0.1, yOf(it.h - it.low!)), cop = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, len), copeFace());
         cop.position.set((x0 + x1) / 2, (yOf(it.h + cap) + yOf(it.low! + cap) - sl * 0.1) / 2 + 0.02, (L + 0.1) / 2);
         cop.rotation.x = Math.atan2(yOf(it.h - it.low!), L + 0.1); cop.castShadow = true; g.add(cop);
       }
@@ -1285,6 +1351,7 @@ export function buildKit(data: KitData): THREE.Group {
   JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances);
+  findPierEnds(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));

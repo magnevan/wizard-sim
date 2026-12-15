@@ -5,6 +5,10 @@ import { sceneX, sceneZ } from '../scene-map';
 import { Batch, type RGB } from './standins-batch';
 import { hash, type V3 } from './math';
 import { TickList } from './tick-list';
+import { optOn } from '../../dev-options';
+
+/** The Tide guard's variant (round shield-12's note): water wheeling round the bar instead of the curtain. */
+const tideOrbit = optOn('tideorbit');
 
 const tau = 2 * Math.PI,
   white: RGB = [4, 4, 4];
@@ -14,7 +18,7 @@ const colours: Record<number, RGB> = {
   [G.ember]: [4, 0.32, 0.012],
   [G.rime]: [0.77, 1.45, 2],
   [G.spike]: [0.16, 1.65, 3],
-  [G.spark]: [1.1, 0.19, 4],
+  [G.spark]: [1.8, 1.4, 4],
   [G.tide]: [0.02, 0.83, 2],
   [G.prism]: [2, 0.3, 3],
   [G.leaf]: [0.85, 2, 0.08],
@@ -217,7 +221,8 @@ export class GuardsFx {
         B.blob(buf, p.x, ground + 0.14, p.z, 0.36, col, 0.86 * Math.sin(raise * Math.PI));
       }
     }
-    if (flare) {
+    // the redone guards (shield-12) show a raise in their own parts: bolts, spectrum, water
+    if (flare && g !== G.mirror && g !== G.spark && g !== G.tide && g !== G.prism) {
       for (let j = 0; j < 14; j++) {
         const p = rim((j * tau) / 14, 0.97, 0.12);
         B.blob(buf, ...xyz(p), 0.3, g === G.prism ? spectrum[j % 5] : col, 0.65 * flare);
@@ -225,26 +230,69 @@ export class GuardsFx {
     }
     const time = t + i * 13;
     if (g === G.spark) {
-      const roll = Math.floor(time * 13);
-      for (let j = 0; j < (held ? 6 : 3); j++) {
-        const seed = roll * 71 + j * 9,
-          a = j * 2.4 + roll * 0.21;
-        const p = rim(a, 0.77),
-          q = j === 0 && roll % 4 === 0 ? at(0, 0, -0.3) : rim(a + (held ? 2.45 : 0.9) + hash(seed) * 1.4, 0.77);
-        const pts = Array.from({ length: 8 }, (_, k) =>
-          xyz(
-            p
-              .clone()
-              .lerp(q, k / 7)
-              .addScaledVector(up, k && k < 7 ? (hash(seed + k) - 0.5) * 0.21 : 0)
-              .addScaledVector(right, k && k < 7 ? (hash(seed - k) - 0.5) * 0.18 : 0),
-          ),
-        );
-        B.ribbon(buf, pts, 0.055, col, 0.32);
-        B.ribbon(buf, pts, 0.018 + 0.013 * flare, white, 0.98);
-        B.blob(buf, ...xyz(p), 0.085, col, 0.8);
+      // bolts held between the prongs: each a still frame, redrawn on jittered beats (Lightning never wiggles)
+      // the prongs' curve (wizard-arms.ts sparkProngs) over the prop's half size, 0.51 with the side shards
+      const prong = (y: number) => (0.42 - 0.22 * ((y * 0.51) / 0.42) ** 2) / 0.51;
+      const beat = Math.floor(time * 9 + 0.6 * hash(Math.floor(time * 9)));
+      const n = held ? 5 : 3;
+      for (let j = 0; j < n; j++) {
+        const seed = beat * 71 + j * 13,
+          y0 = (hash(seed) - 0.5) * 1.1,
+          y1 = Math.max(-0.6, Math.min(0.6, y0 + (hash(seed + 1) - 0.5) * 0.4));
+        const pts: V3[] = Array.from({ length: 9 }, (_, k) => {
+          const u = k / 8,
+            x = -prong(y0) + u * (prong(y0) + prong(y1)),
+            y = y0 + u * (y1 - y0);
+          const jag = k && k < 8 ? (hash(seed + k * 3) - 0.5) * 0.3 : 0;
+          return xyz(at(x, y + jag, 0));
+        });
+        const life = (time * 9 + 0.6 * hash(Math.floor(time * 9))) % 1,
+          bright = 1 - life * 0.7;
+        B.ribbon(buf, pts, 0.07, col, 0.3 * bright);
+        B.ribbon(buf, pts, 0.016 + 0.012 * flare, white, bright);
+        // a twin streak now and then, a fork ending in the air on others
+        if (hash(seed + 40) < 0.35) B.ribbon(buf, pts.map(([x, y, z]) => [x, y + 0.035, z] as V3), 0.01, white, 0.6 * bright);
+        if (hash(seed + 41) < 0.4) {
+          const k = 2 + Math.floor(hash(seed + 42) * 5),
+            p = new Vector3(...pts[k]);
+          const tip = p.clone().addScaledVector(up, (hash(seed + 43) - 0.5) * 0.5 * half).addScaledVector(right, 0.12 * half);
+          B.ribbon(buf, [xyz(p), xyz(p.clone().lerp(tip, 0.5).addScaledVector(up, 0.04)), xyz(tip)], 0.01, white, 0.8 * bright);
+        }
+        B.blob(buf, ...pts[0], 0.09, col, 0.7 * bright);
+        B.blob(buf, ...pts[8], 0.09, col, 0.7 * bright);
       }
       return;
+    }
+    if (g === G.tide) {
+      if (tideOrbit) {
+        // the variant: two streams of water wheeling round the bar's middle, beading off their tails
+        for (let s = 0; s < 2; s++)
+          for (let k = 0; k < 3; k++) {
+            const a0 = time * 2.6 + s * Math.PI + k * 0.5;
+            const pts = Array.from({ length: 10 }, (_, m) => xyz(rim(a0 - m * 0.13, 0.78 + 0.05 * Math.sin(m + k), 0.04 * k)));
+            B.ribbon(B.tintBuf, pts, 0.09 - 0.02 * k, [0.1, 0.55, 0.7], 0.85, [0.8, 1, 1], 0.5, 0.02);
+            B.ball(...pts[0], 0.045, [0.9, 1, 1]);
+          }
+      }
+      // drops falling off the foot (or flung off the streams) to the paving
+      for (let j = 0; j < 14; j++) {
+        const h = hash(j + 7),
+          u = (time * 1.6 + h) % 1;
+        const p = tideOrbit ? rim(j * 2.4 + time * 2.6, 0.82) : at((h - 0.5) * 1.7, -0.95, 0.02);
+        p.y -= 2.2 * u * u;
+        const y = B.gy(p.x, p.z);
+        if (p.y > y) B.ball(p.x, p.y, p.z, 0.03 + 0.02 * h, [0.75, 0.95, 1]);
+        else B.ball(p.x + 0.12 * (u - 0.5) * Math.sin(j), y + 0.05 * Math.sin(u * Math.PI), p.z + 0.12 * (u - 0.5) * Math.cos(j), 0.022, [0.9, 1, 1]);
+      }
+      return;
+    }
+    if (g === G.prism) {
+      // light split off its far edge into a faint spectrum, brighter while raised or struck
+      const edge = at(0.9, 0.15, 0.05);
+      for (let k = 0; k < 5; k++) {
+        const end = edge.clone().addScaledVector(right, 0.9 * half).addScaledVector(up, (0.25 - k * 0.14) * half).addScaledVector(normal, 0.1 * half);
+        B.ribbon(buf, [xyz(edge), xyz(end)], 0.03 + 0.03 * k / 4, spectrum[k], 0.22 + 0.4 * flare, spectrum[k], 0, 0.02);
+      }
     }
     const count = g === G.ember ? 24 : g === G.tide ? 36 : g === G.rime ? 26 : 12;
     for (let j = 0; j < count; j++) {

@@ -7,7 +7,7 @@
 import type { RigState } from './rig-state';
 import { liveMeta, type LivePose } from './model-pose';
 import * as X from './px';
-import { ARMS, GUARD, GUARD_NAME, N_EL, elementName, twoHanded } from '@wizard-sim/sim';
+import { ARMS, EL, GUARD, GUARD_NAME, N_EL, elementName, twoHanded } from '@wizard-sim/sim';
 
 const TAU = Math.PI * 2;
 
@@ -36,8 +36,10 @@ const SHOT_TIMING: Record<string, { wind: number; lead: number; after: number }>
   // the sword is a timed blow (TIMED): its clip reaches contact on the game's blow, then follows through over the rest
   // of the Strike's recovery (0.8 - 0.14 s)
   attack0: { wind: 0, lead: 0, after: (1.33 - 0.56) / 0.66 },
-  shoot: { wind: 1, lead: 0.35, after: 2 }, thrust: { wind: SHOT_WIND, lead: SHOT_LEAD, after: 3 }, lash: { wind: 1, lead: 0.3, after: 2.5 },
-  bolt: { wind: SHOT_WIND, lead: 0.12, after: 1.6 },
+  // the whip and the wand are timed (TIMED): their clips arrive at contact (the crack, the release) on the game's blow
+  // and follow through over the rest of the recovery
+  shoot: { wind: 1, lead: 0.35, after: 2 }, thrust: { wind: SHOT_WIND, lead: SHOT_LEAD, after: 3 }, lash: { wind: 0, lead: 0, after: (2.9 - 1.125) / 0.65 },
+  bolt: { wind: 0, lead: 0, after: (1.9 - 0.6) / 0.54 },
 };
 const SHOT_DEFAULT = { wind: SHOT_WIND, lead: SHOT_LEAD, after: 1 };
 /** Seconds from the game's release of a one-shot to the body's (its clip's hit): the whip's strand cracks on it. */
@@ -64,7 +66,9 @@ const SMASH_ARC = [[0.1, 70, 0], [0.4, 120, 10], [0.6, 170, -35], [0.72, 200, -4
 /** The Sweep's haft: the smash's raise, then struck out level instead of down, held there through the spin. */
 const SWEEP_ARC = [[0.1, 70, 0], [0.4, 120, 10], [0.6, 170, -35], [0.72, 200, -40], [0.8, 135, -15], [0.86, 6, 0], [0.88, 0, 0], [1.1, -38, 0], [1.75, -38, 0]] as const;
 /** The timed Sweeps' spins (s, sim ARMS.sweepSpin). */
-const MAUL_SPIN = ARMS.sweepSpin.earth ?? 0.36, SWORD_SPIN = ARMS.sweepSpin.fire ?? 0.28;
+const MAUL_SPIN = ARMS.sweepSpin.earth ?? 0.36, SWORD_SPIN = ARMS.sweepSpin.fire ?? 0.28, WHIP_SPIN = ARMS.sweepSpin.lightning ?? 0.3;
+/** The whip's Sweep: the body's coil (degrees) that lays the cracked-out lash along the game's blade. */
+const WHIP_TURN = 0;
 /**
  * The flat swing (attack-maul-swing.glb: the hands right at 0.3 s, across the front at 0.5, left by 0.7, the chest
  * following through 110°): the head held out right, lagging back behind as the hands start across, then whipped
@@ -77,7 +81,7 @@ const SWING_ARC = [[0.15, 15, 90], [0.32, 5, 150], [0.45, 0, 70], [0.52, -5, 0],
  * 0.75 to 1.1 s, is skipped); `ready` is the clip time held for `linger` s after, so the next jab starts from it and a
  * cast or the standing pose is eased into from it (model-pose blendPose). `hl` is the half-life of the ease back to standing.
  */
-const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; ready: number; linger: number; hl: number; turn?: number; spin?: number; slide?: readonly (readonly [number, number])[]; free?: boolean; haft?: number; arc?: readonly (readonly [number, number, number])[]; raise?: boolean; coil?: number; clip?: string }> = {
+const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; ready: number; linger: number; hl: number; turn?: number; spin?: number; slide?: readonly (readonly [number, number])[]; free?: boolean; haft?: number; arc?: readonly (readonly [number, number, number])[]; raise?: boolean; coil?: number; clip?: string; timedFrom?: number }> = {
   // the maul, two-handed (attack-maul.glb: raised over the right shoulder by 0.7 s, then struck out with the arms
   // extended at waist height at 0.9, the back kept straight, 55° left of the facing, so turned by that). The Strike winds up from the carry, the blow landing 0.3 s in; a
   // held Heavy keeps it raised (`coil`, the clip time held while charging), its release a bigger smash; the Sweep holds
@@ -97,20 +101,20 @@ const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; r
   // whenever the aim is on an enemy in range (`raise`, RigState.aimed), so the instant shot finishes a short release
   // instead of firing before the bow is up. `free`: the bow keeps its own hold (no shaft aim).
   // The clip's 90° side-on turn is on the hips (`turn`), so it eases in and out instead of snapping (export --yaw).
-  shoot: { path: [[0, 3.1], [0.05, 3.3], [0.3, 3.65]], ready: 3.15, linger: 1, hl: 0.1, turn: 90, free: true, raise: true },
+  shoot: { path: [[0, 3.1], [0.05, 3.3], [0.3, 3.65]], ready: 3.15, linger: 1, hl: 0.1, turn: 90, free: true, raise: true, timedFrom: 0.0375 },
   // the Heavy (RigState.blow 1): held, the ready stance coiling
   // (COIL); released, the jab lunges and holds its full reach, then straight back to standing (no ready hold)
-  jabHeavy: { path: [[0, 0.25], [0.08, 0.75], [0.35, 0.95], [0.6, 1.55]], ready: 0.25, linger: 0, hl: 0.12, turn: 49 },
+  jabHeavy: { path: [[0, 0.25], [0.08, 0.75], [0.35, 0.95], [0.6, 1.55]], ready: 0.25, linger: 0, hl: 0.12, turn: 49, timedFrom: 0.08 },
   // the Sweep (blow 2): the jab's reach held while the whole body turns once (`spin` s, as the Sweep's ring turns),
   // so the ring is the trident's own path
-  jabSweep: { path: [[0, 0.25], [0.06, 0.7], [0.3, 0.75], [0.5, 1.55]], ready: 0.25, linger: 0, hl: 0.12, turn: 49, spin: 0.42 * 0.7 },
+  jabSweep: { path: [[0, 0.25], [0.06, 0.7], [0.3, 0.75], [0.5, 1.55]], ready: 0.25, linger: 0, hl: 0.12, turn: 49, spin: 0.42 * 0.7, timedFrom: 0.06 },
   // the jab (Meshy text-to-motion): a right-handed thrust, the right shoulder driving through, the
   // hand 1.5 units out at 0.75 s, 49° left of the body's facing (scripts/clip-paths.mjs). `turn` squares it to the facing,
   // which also makes the ready stance (0.25 s, drawn back) left shoulder forward, as a spearman stands
-  jab: { path: [[0, 0.25], [0.1, 0.7], [0.16, 0.95], [0.4, 1.55]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 49 },
+  jab: { path: [[0, 0.25], [0.1, 0.7], [0.16, 0.95], [0.4, 1.55]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 49, timedFrom: 0.11 },
 };
 /**
- * Timed blows (ARMS.strikeStartup, the sword and the maul): the clip's wind-up (`start` to `cocked`) plays from the press
+ * Timed blows (ARMS.strikeStartup, every conjured weapon): the clip's wind-up (`start` to `cocked`) plays from the press
  * over the startup less the snap, holds cocked while RMB is held (a Heavy's charge pose is `charge`), and the snap from
  * cocked to `contact` ends exactly on the game's blow, where the moveset's path (or SHOT_TIMING) takes over. Keys are
  * clip seconds (scripts/clip-paths.mjs). why: design/2026-12-15-weapon-blow-timeline
@@ -127,6 +131,26 @@ export const TIMED: Record<string, { key: string; strike: readonly TimedClip[]; 
     strike: [{ clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.9, set: 'smash' }, { clip: 'swing', start: 0.15, cocked: 0.32, contact: 0.52, set: 'smashCombo1' }],
     heavy: { clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.92, set: 'smashHeavy' },
     sweep: { clip: 'smash', start: 0.1, cocked: 0.7, contact: 0.86, set: 'smashSweep' },
+  },
+  // the whip (lash: the hand back over the shoulder by 0.63, overhead at 1.0, cracked forward at 1.125); a Heavy's
+  // charge holds the hand back (0.63) while the lash coils round the wizard (fx/weapons.ts); its Sweep cracks out and
+  // holds the hand out while the body turns
+  whip: {
+    key: 'lightning', strike: [{ clip: 'lash', start: 0.125, cocked: 1.0, contact: 1.125 }], heavy: { clip: 'lash', start: 0.125, cocked: 0.63, contact: 1.125 },
+    sweep: { clip: 'lash', start: 0.125, cocked: 1.0, contact: 1.125, turn: WHIP_TURN, path: [[0, 1.125], [WHIP_SPIN, 1.125], [WHIP_SPIN + 0.3, 2.2]] },
+  },
+  // the spear and the trident (jab: the hand 1.5 u out at 0.75 s): drawn back from the ready stance, then thrust
+  frostspear: { key: 'cold', strike: [{ clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.75, set: 'jab' }], heavy: { clip: 'jab', start: 0.25, cocked: 0.25, contact: 0.75, set: 'jabHeavy' }, sweep: { clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.7, set: 'jabSweep' } },
+  trident: { key: 'water', strike: [{ clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.75, set: 'jab' }], heavy: { clip: 'jab', start: 0.25, cocked: 0.25, contact: 0.75, set: 'jabHeavy' }, sweep: { clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.7, set: 'jabSweep' } },
+  // the wand flicks its bolt out (bolt: released at 0.6 s)
+  focus: { key: 'arcane', strike: [{ clip: 'bolt', start: 0.2, cocked: 0.5, contact: 0.6 }], heavy: { clip: 'bolt', start: 0.2, cocked: 0.45, contact: 0.6 }, sweep: { clip: 'bolt', start: 0.2, cocked: 0.5, contact: 0.6 } },
+  // the bow (shoot: drawn at 3.15 s, loosed at 3.25): raised first unless already drawn (sim bowDrawn, RigState.aimed),
+  // when it looses from the drawn pose; the draw is the Heavy's charge
+  icebow: { key: 'ice', strike: [{ clip: 'shoot', start: 2.0, cocked: 3.15, contact: 3.25, set: 'shoot' }], heavy: { clip: 'shoot', start: 2.0, cocked: 3.15, contact: 3.25, set: 'shoot' }, sweep: { clip: 'shoot', start: 2.0, cocked: 3.15, contact: 3.25, set: 'shoot' } },
+  // the healing hands push both palms out (the cast's push, out at 0.917 s) and draw them back; only the Strike is timed
+  hands: {
+    key: 'life', strike: [{ clip: 'cast', start: 0.667, cocked: 0.8, contact: 0.917, path: [[0, 0.917], [0.1, 1.05], [0.29, 1.5]] }],
+    heavy: { clip: 'cast', start: 0.667, cocked: 0.8, contact: 0.917 }, sweep: { clip: 'cast', start: 0.667, cocked: 0.8, contact: 0.917 },
   },
 };
 interface TimedClip { clip: string; start: number; cocked: number; contact: number; set?: string; turn?: number; path?: readonly (readonly [number, number])[] }
@@ -231,10 +255,12 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
       (m.arc ? { arc: arcAt(m.arc, t) } : m.haft !== undefined ? { haft: m.haft } : m.free ? {} : { aim: 1 });
     const busy = s.cast > 0 || s.block > 0;
     // a timed weapon's blow, from the press to the contact (TIMED)
-    const tw = TIMED[props[0]];
+    const tw = TIMED[props[0] ?? (s.weapon === EL.life ? 'hands' : '')];
     if (tw && s.tb && meta.clips[tw.strike[0].clip]) {
-      const heavyBlow = s.tb === 2, c = heavyBlow ? tw.heavy : s.tb === 3 ? tw.sweep : tw.strike[s.combo % tw.strike.length], set = c.set ? MOVESETS[c.set] : undefined;
-      const st = ARMS.strikeStartup[tw.key] ?? 0, snap = (heavyBlow ? ARMS.heavySnap : ARMS.strikeSnap)[tw.key] ?? 0;
+      const heavyBlow = s.tb === 2, c0 = heavyBlow ? tw.heavy : s.tb === 3 ? tw.sweep : tw.strike[s.combo % tw.strike.length], set = c0.set ? MOVESETS[c0.set] : undefined;
+      // the bow already drawn (sim bowDrawn) looses from the drawn pose; otherwise it is raised first (ARMS.bowRaise)
+      const bow = tw.key === 'ice' && !heavyBlow, c = bow && s.aimed > 0 ? { ...c0, start: c0.cocked } : c0;
+      const st = bow && !s.aimed ? ARMS.bowRaise : ARMS.strikeStartup[tw.key] ?? 0, snap = (heavyBlow ? ARMS.heavySnap : ARMS.strikeSnap)[tw.key] ?? 0;
       const clip = meta.clips[c.clip] ? c.clip : tw.strike[0].clip;
       const t = timedClipTime(c, s.tbSince, s.tbTo, Math.max(0.01, st - snap), snap);
       // a Heavy held: the maul coils further round as it charges, stage by stage (the sinking is bodies.ts's)
@@ -246,13 +272,14 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     // a timed Sweep: from the facing its spin started on, the body turns once with the game's blade (sim sweepTurn)
     const f0 = s.spinFace === s.spinFace ? s.spinFace : face;
     const spunBy = (len: number) => (s.shotT < len ? f0 - TAU * smooth01(s.shotT / len) : f0);
-    // the sword's Sweep (no moveset): its own path through the clip
-    const sw = tw?.sweep, swordSweep = !!sw?.path && s.shot === 1 && s.blow === 2 && s.spin > 0 && !!meta.clips[sw.clip];
+    // a timed blow with its own path through the clip from contact (the sword's and the whip's Sweeps, the hands' push)
+    const sw = !tw || s.shot !== 1 ? undefined : s.blow === 2 ? tw.sweep : s.blow === 1 ? tw.heavy : tw.strike[s.combo % tw.strike.length];
+    const swordSweep = !!sw?.path && (s.blow !== 2 || s.spin > 0) && !!meta.clips[sw.clip];
     if (sw?.path && swordSweep && s.shotT >= 0) {
-      const end = sw.path[sw.path.length - 1];
-      // the body's turn (the blade along the game's) eases back to the facing over the follow-through
-      const turn = (sw.turn ?? 0) * (1 - smooth01((s.shotT - s.spin) / (end[0] - s.spin)));
-      if (s.shotT < end[0]) return { move: sw.clip, t: pathTime(sw.path, s.shotT), face: spunBy(s.spin), flash, seat, grip: 1, props, turn, ...under };
+      const end = sw.path[sw.path.length - 1], spin = s.blow === 2 ? s.spin : 0;
+      // a Sweep's coil (the blade along the game's) eases back to the facing over the follow-through
+      const turn = spin ? (sw.turn ?? 0) * (1 - smooth01((s.shotT - spin) / (end[0] - spin))) : 0;
+      if (s.shotT < end[0]) return { move: sw.clip, t: pathTime(sw.path, s.shotT), face: spin ? spunBy(spin) : face, flash, seat, grip: 1, props, turn, ...under };
       const out = after(sw.clip, end[1], s.shotT - end[0], { seat, grip: 1, props, ...under });
       if (out) return out;
     }
@@ -263,19 +290,20 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     }
     const kind = s.blow === 1 ? 'Heavy' : s.blow === 2 ? 'Sweep' : s.combo ? 'Combo' + s.combo : '';
     const pick = s.shot === 1 ? MOVESETS[base + kind] : undefined;
-    const set = s.shot === 1 ? (pick && meta.clips[pick.clip ?? base] ? pick : MOVESETS[base]) : undefined;
+    const set = s.shot === 1 && !swordSweep ? (pick && meta.clips[pick.clip ?? base] ? pick : MOVESETS[base]) : undefined;
     let settling = false;
     if (set && s.shotT >= 0 && own) {
-      const move = set.clip ?? base, end = set.path[set.path.length - 1][0];
+      // a timed weapon enters its path at the contact frame (`timedFrom`, path s)
+      const move = set.clip ?? base, end = set.path[set.path.length - 1][0], pt = s.shotT + (tw ? set.timedFrom ?? 0 : 0);
       // a Sweep turns the body once round, the way the ring goes (against the clock on screen)
       const spun = s.blow === 2 && s.spin > 0 ? spunBy(s.spin) : set.spin && s.shotT < set.spin ? face - TAU * smooth01(s.shotT / set.spin) : face;
-      if (s.shotT < end) return { move, t: pathTime(set.path, s.shotT), face: spun, flash, seat, grip: 1, ...free(set, pathTime(set.path, s.shotT)), props, turn: set.turn, ...under, ...(set.slide ? { slide: pathTime(set.slide, s.shotT) } : {}) };
-      if (s.shotT < end + set.linger && !busy) return { move, t: set.ready, face, flash, seat, grip: 1, ...free(set, set.ready), props, turn: set.turn, ...under };
-      if (s.shotT < end + set.linger + 1 && !busy) {
+      if (pt < end) return { move, t: pathTime(set.path, pt), face: spun, flash, seat, grip: 1, ...free(set, pathTime(set.path, pt)), props, turn: set.turn, ...under, ...(set.slide ? { slide: pathTime(set.slide, pt) } : {}) };
+      if (pt < end + set.linger && !busy) return { move, t: set.ready, face, flash, seat, grip: 1, ...free(set, set.ready), props, turn: set.turn, ...under };
+      if (pt < end + set.linger + 1 && !busy) {
         settle = set.hl; settling = true;
         // the body settles fast, but the shaft is lifted back to the carry over SHAFT_LIFT: at the blend's pace a long
         // shaft swings up through the air like a second blow
-        if (!set.free) lift = 1 - smooth01((s.shotT - end - set.linger) / SHAFT_LIFT);
+        if (!set.free) lift = 1 - smooth01((pt - end - set.linger) / SHAFT_LIFT);
       }
     }
     // the bow held drawn while the aim is on an enemy in range (RigState.aimed)
@@ -289,12 +317,14 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     // on, then eases back
     if (s.shot && !set && !swordSweep) {
       const move = s.shot === 1 ? blowOf(props[0]) : s.shot === 2 ? 'area' : 'self';
-      const a = meta.attacks[0], o = move === 'attack0' ? (a ? { first: a.first, hit: TIMED.sword.strike[0].contact, last: a.last } : undefined) : meta.casts?.[move];
+      // a timed blow's clip arrives at its contact frame on the game's blow
+      const a = meta.attacks[0], cast = meta.casts?.[move], hit = tw && s.shot === 1 && tw.strike[0].clip === move ? tw.strike[0].contact : undefined;
+      const o = move === 'attack0' ? (a ? { first: a.first, hit: TIMED.sword.strike[0].contact, last: a.last } : undefined) : cast && hit !== undefined ? { ...cast, hit } : cast;
       if (o && s.shotT >= 0) {
         const t = shotClipTime(o, s.shotT, move), standing = s.spd > 0 ? legs : 'walk';
         // the staff's blow grips the staff firmly (it swings with the hand) and lets it settle upright again after
         // a timed blow (the sword) arrives here at its contact frame, already gripped and out of the standing pose
-        const timed = move === 'attack0';
+        const timed = !!tw && s.shot === 1;
         const grip = s.shot === 1 ? (timed ? 1 : smooth01(s.shotT / GRIP_IN)) * smooth01((o.last + BLEND - t) / GRIP_OUT) : undefined;
         const into = timed ? 0 : 1 - smooth01(s.shotT / SHOT_EASE);
         const aim = move === 'thrust' ? grip : undefined;   // the shaft thrusts along the facing, not along the hand's tilt

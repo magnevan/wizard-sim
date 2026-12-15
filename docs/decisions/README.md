@@ -47,7 +47,7 @@ Nothing proposed.
 
 ### Weapons and guards
 
-- 2026-12-15 · [A weapon blow lands when the weapon connects: the sword and the maul pilot](design/2026-12-15-weapon-blow-timeline.md)
+- 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
 ### Maps and content
 

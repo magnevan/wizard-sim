@@ -128,7 +128,26 @@ export class WeaponFx {
         }
         const d = (move === 'strike' || (move === 'sweep' && spin)) && struck ? strikeStopOf(el) : 0;
         if (d) swung.stop = d; // the swing's trace, not the contact bursts pushed after it
+        // the whip cracks at its tip, struck or not (a Heavy's at the first body the chain takes)
+        if (el === EL.lightning && (move === 'strike' || move === 'lash')) this.traces.push({ tick, who: e.who, move: 'crack', el, tint, x: e.x2 ?? e.x, y: e.y2 ?? e.y, face: swung.face, reach: 0, life: 0.22 });
+        // the trident throws spray along the shove, off each body it struck
+        if (el === EL.water && move === 'strike')
+          for (const hit of w.events)
+            if (hit.kind === 'hit' && hit.src === e.who && hit.look === e.look)
+              this.traces.push({ tick, move: 'spray', el, tint, x: hit.x, y: hit.y, face: Math.atan2(hit.y - e.y, hit.x - e.x), reach: 0, life: 0.5 });
+        // the healing hands' palms pulse as they push
+        if (el === EL.life && move === 'strike') this.traces.push({ tick, who: e.who, move: 'pulse', el, tint, x: e.x, y: e.y, face: swung.face, reach: 0, life: 0.3 });
         continue;
+      }
+      // the wand's release: a flash at its orb
+      if (e.kind === 'move' && (move === 'bolt' || move === 'chargedbolt') && e.look) {
+        this.traces.push({ tick, who: e.who, move: 'release', el: e.look, tint: material(e.look, s.weaponEls, e.who), x: e.x, y: e.y, face: 0, reach: 0, life: move === 'bolt' ? 0.16 : 0.26 });
+        continue;
+      }
+      // a wand's bolt or a bow's arrow landing on a body: a pop where it lands
+      if (e.kind === 'hit' && !e.dot && e.src !== undefined && e.src >= 0 && e.src < MAX_SEATS && w.bodies.lastKind[e.who] === HIT_KIND.missile && (e.amount ?? 0) > 0) {
+        const el = s.weapon[e.src];
+        if ((el === EL.arcane || el === EL.ice) && e.look === el && !this.traces.items.some((q) => q.tick === tick && q.move === 'hit' && q.x === e.x && q.y === e.y)) this.contact(tick, e.x, e.y, el, material(el, s.weaponEls, e.src));
       }
       // a timed Sweep's blade reaching a body later in its spin: its contact, and the first one's stop (hitstop.ts)
       if ((e.kind === 'hit' || e.kind === 'heal') && !e.dot && e.src !== undefined && e.src >= 0 && e.src < MAX_SEATS && w.bodies.lastKind[e.who] === HIT_KIND.melee) {
@@ -227,6 +246,11 @@ export class WeaponFx {
         const c: Point = [r.x, g + 1, r.y];
         burst(b, r.tint, c, k, r.move === 'split' ? 2.2 : 1, r.tick);
         light(f, r.tint, c, 6 * (1 - k));
+      } else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
+      else if (r.move === 'spray') spray(b, r, g, k);
+      else if (r.move === 'release' || r.move === 'pulse') {
+        const c = r.who !== undefined ? (r.move === 'release' ? socket(r.who) : f.castAt?.(r.who)) : undefined;
+        if (c) release(b, f, r.move === 'pulse' ? EL.life : r.tint, c, k, r.life > 0.2 ? 1.6 : 1);
       } else swing(b, r, g, k, t, r.who !== undefined && s.weapon[r.who] === r.el ? socket(r.who) : undefined);
     }
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -249,20 +273,24 @@ export class WeaponFx {
             ];
           };
           const tint = material(el, s.weaponEls, i);
-          cord(b, tint, path, 18, 0.085, 0.38);
-          cord(b, tint, path, 18, 0.035, 0.94);
+          cord(b, tint, path, 18, 0.085, 0.42);
+          cord(b, tint, path, 18, 0.035, 1, 0.85);
         }
       }
       if (el !== EL.life && age >= 0.55 && s.handT[i] <= TAP && !s.specT[i]) continue;
       const p = material(el, s.weaponEls, i),
         hand: Point = socket(i) ?? f.castAt?.(i) ?? [x, g + 1.3, y];
-      // a timed weapon's Heavy held: its own charge look (the sword's blade heating, the maul gathering stones)
-      if (s.handT[i] > TAP && (el === EL.fire || el === EL.earth)) {
+      // a Heavy held: the weapon's own charge look, stage by stage (the healing hands' hold is the Link)
+      if (s.handT[i] > TAP && el !== EL.life) {
         const tip = socket(i), q = f.weaponBase?.(i), base: Point | undefined = q ? [simX(q.x), q.y, simY(q.z)] : undefined;
-        if (tip && base) {
-          if (el === EL.fire) chargeSword(b, f, p, tip, base, s.handT[i], t);
-          else chargeMaul(b, f, p, tip, [x, g, y], s.handT[i], t, i);
-        }
+        const held = s.handT[i], face = tau * w.bodies.face[i];
+        if (tip && base && el === EL.fire) chargeSword(b, f, p, tip, base, held, t);
+        else if (tip && el === EL.earth) chargeMaul(b, f, p, tip, [x, g, y], held, t, i);
+        else if (tip && el === EL.lightning) chargeWhip(b, f, p, tip, [x, g, y], held, t);
+        else if (tip && base && el === EL.cold) chargeSpear(b, f, p, tip, base, held, t);
+        else if (el === EL.water) chargeTrident(b, f, p, [x, g, y], face, held, t);
+        else if (tip && el === EL.arcane) chargeWand(b, f, p, tip, held, t);
+        else if (tip && el === EL.ice) chargeBow(b, f, p, tip, face, held, t);
         continue;
       }
       const charge = s.handT[i] > TAP && el !== EL.life;
@@ -361,6 +389,131 @@ function chargeMaul(b: WeaponSurface, f: Frame, p: number, head: Point, feet: Po
     }
   }
   if (fl > 0) burst(b, p, head, Math.min(0.99, age / FLASH), 0.4 + 0.25 * n, held);
+}
+
+/** A ring of jagged arcs (sim units round `c`, at height h above it), flickering on `t`. */
+function arcRing(b: WeaponSurface, p: number, c: Point, radius: number, h: number, t: number, seed: number, fade: number) {
+  const flick = Math.floor(t * 22);
+  for (let j = 0; j < 7; j++) {
+    if (noise(j + seed + flick * 13) < 0.3) continue;
+    const a0 = (j / 7) * tau + t * 1.5 + seed, span = 0.55;
+    cord(b, p, (u) => {
+      const a = a0 + span * u, jag = (noise(Math.round(u * 6) + j * 9 + flick * 5) - 0.5) * 0.18;
+      return [c[0] + (radius + jag) * Math.cos(a), c[1] + h + jag * 0.8, c[2] + (radius + jag) * Math.sin(a)];
+    }, 6, 0.03, fade, 0.8);
+  }
+}
+
+/**
+ * The whip's charge: the lash coils round the wizard from the hand, crackling, and a ring of arcs is added round the
+ * body at each stage; a flash at each stage.
+ */
+function chargeWhip(b: WeaponSurface, f: Frame, p: number, hand: Point, feet: Point, held: number, t: number) {
+  const [n, age] = stageOf(held), fl = flashOf(n, age), flick = Math.floor(t * 18);
+  const coil = (u: number): Point => {
+    const a = u * tau * 1.6 + t * 2.2, r = 0.62 + 0.12 * u, jag = (noise(Math.round(u * 30) + flick * 7) - 0.5) * 0.12;
+    const ring: Point = [feet[0] + (r + jag) * Math.cos(a), feet[1] + 1.5 - 1.1 * u + jag, feet[2] + (r + jag) * Math.sin(a)];
+    const w = Math.max(0, 1 - u * 5) ** 2;
+    return ring.map((v, i) => v + (hand[i] - v) * w) as Point;
+  };
+  cord(b, p, coil, 40, 0.09, 0.4);
+  cord(b, p, coil, 40, 0.035, 1, 0.85);
+  for (let k = 1; k <= n; k++) arcRing(b, p, feet, 0.95 + 0.18 * k, 0.25 + 0.4 * k, t, k * 3, Math.min(1, (k === n ? age : 1) / 0.12));
+  if (fl > 0) gem(b, p, hand, 0.16 * fl, 0.4 * fl, t * 9, Math.min(1, fl));
+  light(f, p, hand, 3 + 2 * n + 8 * fl);
+}
+
+/** The whip's crack at its tip: a white spark and a few short forks snapping out. */
+function crack(b: WeaponSurface, f: Frame, c: Point, k: number, seed: number) {
+  const e = 1 - k;
+  gem(b, EL.lightning, c, 0.22 * e, 0.5 * e, seed, 1);
+  for (let j = 0; j < 6; j++) {
+    const a = j * 2.4 + seed, up = (noise(j + seed) - 0.4) * 1.2, len = (0.35 + 0.4 * noise(j + 3)) * (0.4 + k);
+    cord(b, EL.lightning, (u) => [c[0] + u * len * Math.cos(a), c[1] + u * len * up + 0.06 * Math.sin(u * 13 + j), c[2] + u * len * Math.sin(a)], 5, 0.03, e, 0.8);
+  }
+  light(f, EL.lightning, c, 14 * e);
+}
+
+/** The spear's charge: frost crawls up the shaft from the head to the hand, further at each stage, crystals growing on it. */
+function chargeSpear(b: WeaponSurface, f: Frame, p: number, tip: Point, base: Point, held: number, t: number) {
+  const [n, age] = stageOf(held), fl = flashOf(n, age);
+  const along = (u: number): Point => [tip[0] + (base[0] - tip[0]) * u, tip[1] + (base[1] - tip[1]) * u, tip[2] + (base[2] - tip[2]) * u];
+  const reach = Math.min(1, (n - 1 + Math.min(1, age / 0.25)) / 3 + 0.2);
+  b.patch(p, 12, 6, (u, v) => {
+    const c = along(u * reach), a = v * tau, r = 0.05 + 0.025 * n * (1 - u);
+    return [[c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), c[2] + r * Math.sin(a + 1.3)], 0.55 + 0.3 * fl, 0.75];
+  });
+  const crystals = 3 + 4 * n;
+  for (let j = 0; j < crystals; j++) {
+    const c = along(noise(j + 3) * reach), a = noise(j) * tau, sz = (0.04 + 0.025 * n) * (0.6 + noise(j + 8));
+    gem(b, p, [c[0] + 0.05 * Math.cos(a), c[1] + 0.05 * Math.sin(a), c[2]], sz, sz * 3, a, 0.9);
+  }
+  if (fl > 0) gem(b, p, tip, 0.14 * fl, 0.35 * fl, t * 9, Math.min(1, fl));
+  light(f, p, along(reach / 2), 2 + 2 * n + 8 * fl);
+}
+
+/** The trident's charge: water gathers into a swell behind the wizard, higher at each stage, foam running on its crest. */
+function chargeTrident(b: WeaponSurface, f: Frame, p: number, feet: Point, face: number, held: number, t: number) {
+  const [n, age] = stageOf(held), fl = flashOf(n, age);
+  const rise = (n - 1 + Math.min(1, age / 0.3)) / 3, scale = 0.25 + 0.55 * rise;
+  const fx = Math.cos(face), fy = Math.sin(face);
+  const at = (u: number, back: number, h: number): Point => {
+    const side = (2 * u - 1) * 1.15, d = 0.55 + back * 0.45 - (2 * u - 1) ** 2 * 0.35;
+    return [feet[0] - fx * d - fy * side, feet[1] + h * scale, feet[2] - fy * d + fx * side];
+  };
+  breaker(b, p, at, t, Math.min(1, 0.55 + 0.15 * n + fl * 0.3), false);
+  light(f, p, at(0.5, 0.5, 1.2), 2 + 2 * n + 6 * fl);
+}
+
+/** The trident's spray: water thrown along the shove off the body it struck, arcing and falling. */
+function spray(b: WeaponSurface, r: Trace, g: number, k: number) {
+  const dx = Math.cos(r.face), dy = Math.sin(r.face);
+  for (let j = 0; j < 22; j++) {
+    const sp = 1.2 + 2.2 * noise(j + r.tick), side = (noise(j + 4) - 0.5) * 1.4, up = 1 + 2.2 * noise(j + 9);
+    const d = sp * k, s = side * k, h = 1 + up * k - 3.2 * k * k;
+    if (h < 0.05) continue;
+    const sz = (0.04 + 0.06 * noise(j + 2)) * (1 - k * 0.6);
+    gem(b, r.tint, [r.x + dx * d - dy * s, g + h, r.y + dy * d + dx * s], sz, sz * 2.4, r.face, 1 - k);
+  }
+}
+
+/** The wand's charge: the orb swells, and a ring of motes orbits it for each stage reached, faster when full. */
+function chargeWand(b: WeaponSurface, f: Frame, p: number, orb: Point, held: number, t: number) {
+  const [n, age] = stageOf(held), fl = flashOf(n, age);
+  gem(b, p, orb, 0.08 + 0.04 * n + 0.06 * fl, 0.18 + 0.08 * n, t * 5, 1);
+  for (let k = 1; k <= n; k++) {
+    const tilt = k * 1.1, r = 0.2 + 0.08 * k, spin = t * (3 + k + (n === 3 ? 2 : 0)), grow = Math.min(1, (k === n ? age : 1) / 0.15);
+    const ring = (u: number): Point => {
+      const a = u * tau + spin * 0.3, x = r * grow * Math.cos(a), z = r * grow * Math.sin(a);
+      return [orb[0] + x, orb[1] + z * Math.sin(tilt), orb[2] + z * Math.cos(tilt)];
+    };
+    cord(b, p, ring, 24, 0.012, 0.55);
+    for (let j = 0; j < 2; j++) gem(b, p, ring((spin / tau + j / 2) % 1), 0.035, 0.07, spin, 1);
+  }
+  light(f, p, orb, 3 + 3 * n + 8 * fl);
+}
+
+/** A release: the wand's flash at its orb as the bolt leaves (and a small recoil), the hands' green pulse as they push. */
+function release(b: WeaponSurface, f: Frame, p: number, c: Point, k: number, size: number) {
+  const e = 1 - k;
+  gem(b, p, c, (0.1 + 0.25 * k) * size * e, (0.2 + 0.4 * k) * size, k * 5, e);
+  light(f, p, c, 10 * size * e);
+}
+
+/** The bow's charge (the draw itself is the pose's): frost forms on the lance's tip, more at each stage; a glint at full. */
+function chargeBow(b: WeaponSurface, f: Frame, p: number, grip: Point, face: number, held: number, t: number) {
+  const [n, age] = stageOf(held), fl = flashOf(n, age);
+  const tip: Point = [grip[0] + Math.cos(face) * 0.35, grip[1], grip[2] + Math.sin(face) * 0.35];
+  for (let j = 0; j < 3 * n; j++) {
+    const a = noise(j) * tau, sz = 0.03 + 0.015 * n;
+    gem(b, p, [tip[0] + 0.04 * Math.cos(a), tip[1] + 0.04 * Math.sin(a), tip[2]], sz, sz * 3.2, a + face, 0.9);
+  }
+  if (n === 3) {
+    const g = fl > 0 ? fl : 0.25 + 0.15 * Math.sin(t * 9);
+    gem(b, EL.ice, tip, 0.03 * g, 0.7 * g, face + Math.PI / 2, Math.min(1, g));
+    gem(b, EL.ice, tip, 0.03 * g, 0.7 * g, face, Math.min(1, g));
+  }
+  light(f, p, tip, 2 + 2 * n + 8 * fl);
 }
 
 // Weapon shots override the spell missile speed. Payload and type exclude ordinary enemy bolts.
@@ -528,8 +681,9 @@ function wave(b: WeaponSurface, w: World, j: number, t: number, ground: Ground) 
 }
 
 type Path = (u: number) => Point;
-// Circular cross sections around a path in the horizontal plane, with the centre hotter than the shell.
-function cord(b: WeaponSurface, p: number, path: Path, n: number, width: number, fade: number) {
+// Circular cross sections around a path in the horizontal plane, with the centre hotter than the shell; `hot` is
+// the shell's heat (a core cord's runs near white).
+function cord(b: WeaponSurface, p: number, path: Path, n: number, width: number, fade: number, hot = 0.38) {
   const pts = Array.from({ length: n + 1 }, (_, i) => path(i / n));
   b.patch(p, n, 8, (u, v) => {
     const i = Math.round(u * n),
@@ -541,7 +695,7 @@ function cord(b: WeaponSurface, p: number, path: Path, n: number, width: number,
       side = Math.sin(v * tau) * r;
     return [
       [x - Math.sin(angle) * side, h + Math.cos(v * tau) * r, y + Math.cos(angle) * side],
-      0.38 + 0.62 * Math.cos(v * tau) ** 4,
+      hot + (1 - hot) * Math.cos(v * tau) ** 4,
       fade,
     ];
   });
@@ -759,7 +913,7 @@ function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Pro
       return target.map((v, i) => v + (socket[i] - v) * weight) as Point;
     };
     cord(b, p, path, n, 0.24, 0.37 * fade);
-    cord(b, p, path, n, 0.078, fade);
+    cord(b, p, path, n, 0.078, fade, 0.8);
     for (let j = 1; j < n; j += 6) {
       const [x, h, y] = path(j / n);
       cord(

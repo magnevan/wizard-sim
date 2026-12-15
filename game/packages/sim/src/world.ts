@@ -172,6 +172,8 @@ export interface Seats {
   handT: Int32Array;
   /** A timed blow on its way to contact (ARMS.strikeStartup): ticks until it lands (0: none), which (1 Strike, 2 Heavy), and the Heavy's charge. */
   blowT: Int32Array; blowK: Uint8Array; blowQ: Float64Array;
+  /** The tick after the seat's last bow shot (0: none): the bow stays drawn ARMS.bowLinger after it (hands.ts bowDrawn). */
+  bowShot: Int32Array;
   /** A guard's elements other than Shield and Sigil (9 per seat): the lead picks the guard, the others mix in (guards.ts). */
   guardEls: Uint8Array;
   /** Ticks left of the fixed recovery after a Retreat (no Retreat or Defend), and of the Prism's Phase (through bodies). */
@@ -578,7 +580,7 @@ function seats(n: number): Seats {
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), attune: i32(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), owe: u8(n * QUEUE_MAX),
-    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), wandBorn: i32(n),
+    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
     specT: i32(n),
   };

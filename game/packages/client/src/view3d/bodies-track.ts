@@ -7,7 +7,7 @@
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
 import {
-  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, chargeStage, elementName, heavyCharge, strikeStartup, sweepSpin,
+  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, elementName, heavyCharge, strikeStartup, sweepSpin,
   type World,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
@@ -26,8 +26,6 @@ const TURN_MIN = 0.001, TURN_STEPS = 2, TURN_RATE = 1.8, TURN_OWE_MAX = 1.5, TUR
 /** The blow moves that put the wizard's body through its weapon's blow clip, and which of them are a Heavy (view.ts). */
 const HEAVY_MOVES = new Set(['tideslash', 'firewave', 'fissure', 'dash', 'chargedbolt']);
 const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'splinter', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
-/** The bow is held drawn while an enemy is within this share of its arrows' range and AIM_SIDE units of the aim line. */
-const AIM_REACH = 0.8, AIM_SIDE = 1.2;
 
 /** A warband body that died this step: the knock-down plays where it fell (bodies.ts), from its last rig state. */
 export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState }
@@ -203,7 +201,9 @@ export class BodyTrack {
     this.stops.afterStep(w, t);
     // a timed weapon's blow: from its press (the combo's place is decided here, as the swing starts) to its contact
     for (let i = 0; i < MAX_SEATS; i++) {
-      const on = (s.handT[i] > 0 || s.blowT[i] > 0) && strikeStartup(w, i) > 0;
+      // the healing hands time only their Strike (Link and Mend are their own)
+      const life = s.weapon[i] === EL.life && (s.handT[i] > TAP || s.blowK[i] > 1);
+      const on = (s.handT[i] > 0 || s.blowT[i] > 0) && strikeStartup(w, i) > 0 && !life;
       if (on && !this.timedOn[i] && s.blowK[i] === 3) this.pressAt[i] = t - Math.max(0, s.areaHeld[i] - 1) / 60; // a Sweep: no combo
       else if (on && !this.timedOn[i]) {
         this.pressAt[i] = t - Math.max(0, s.handT[i] - 1) / 60;
@@ -260,17 +260,6 @@ export class BodyTrack {
     this.onFall({ who: i, tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s } });
   }
 
-  /** 1 when seat i's aim is on an enemy within its arrows' range (view.ts aimedAt). */
-  private aimedAt(w: World, i: number): number {
-    const b = w.bodies, a = b.face[i] * TAU, dx = Math.cos(a), dy = Math.sin(a), range = ARMS.arrowSpeed * ARMS.arrowLife * AIM_REACH;
-    for (let j = 0; j < MAX_BODIES; j++) {
-      if (!b.kind[j] || j === i || b.team[j] === b.team[i] || b.downed[j] || b.kind[j] === KIND.wizard) continue;
-      const rx = b.x[j] - b.x[i], ry = b.y[j] - b.y[i], along = rx * dx + ry * dy;
-      if (along > 0 && along < range && Math.abs(-rx * dy + ry * dx) < AIM_SIDE + b.r[j]) return 1;
-    }
-    return 0;
-  }
-
   /**
    * Body i's rig state at sim time t and real time ct (s), as view.ts rigState fills it for a live model: the one
    * RigState is reused, so copy it to keep it.
@@ -308,7 +297,7 @@ export class BodyTrack {
       s.tbTo = se.blowT[i] > 0 ? Math.max(0, this.contactAt[i] - t) : NaN;
       s.stage = se.handT[i] > TAP ? chargeStage(se.handT[i]) : se.blowK[i] === 2 ? 1 + Math.round(se.blowQ[i] * 2) : 0;
     }
-    s.aimed = kind === 'wizard' && seat && w.seats.weapon[i] === EL.ice ? this.aimedAt(w, i) : 0;
+    s.aimed = kind === 'wizard' && seat && w.seats.weapon[i] === EL.ice && bowDrawn(w, i) ? 1 : 0;
     const fa = t - this.flashT[i];
     s.flash = fa < 0 ? 0 : this.flashSoft[i] ? (fa < 0.08 ? 4 : 0) : fa < 0.05 ? 16 : fa < 0.1 ? 9 : fa < 0.18 ? 4 : 0;
     s.dead = b.downed[i] ? 1 : b.down[i] > 0 ? 0.7 : 0;

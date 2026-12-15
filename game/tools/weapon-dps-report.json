@@ -43,19 +43,19 @@
   },
   {
    "row": "Flame sword strike",
-   "dps10": 10.7,
-   "dps30": 10.9,
+   "dps10": 10.1,
+   "dps30": 10.8,
    "runes30": 4,
-   "perRune30": 81.9,
-   "dmg30": 328
+   "perRune30": 81,
+   "dmg30": 324
   },
   {
    "row": "Flame sword heavy",
-   "dps10": 6.8,
-   "dps30": 7.5,
+   "dps10": 6.4,
+   "dps30": 6.9,
    "runes30": 4,
-   "perRune30": 56.4,
-   "dmg30": 226
+   "perRune30": 52,
+   "dmg30": 208
   },
   {
    "row": "Flame sword sweep",
@@ -67,7 +67,7 @@
   },
   {
    "row": "Stone maul strike",
-   "dps10": 12.8,
+   "dps10": 11.2,
    "dps30": 11.2,
    "runes30": 2,
    "perRune30": 168,
@@ -75,11 +75,11 @@
   },
   {
    "row": "Stone maul heavy",
-   "dps10": 15.2,
-   "dps30": 14.9,
+   "dps10": 14.3,
+   "dps30": 13.5,
    "runes30": 4,
-   "perRune30": 111.4,
-   "dmg30": 446
+   "perRune30": 101.3,
+   "dmg30": 405
   },
   {
    "row": "Stone maul sweep",

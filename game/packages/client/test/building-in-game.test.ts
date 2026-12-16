@@ -78,7 +78,7 @@ describe('range pieces', () => {
 describe('range pieces with features and wings', () => {
   // compile.py range_of then building_features.py ground_volumes, against rangeOf then expand: the same ground volumes
   const KIT = join(BUILDINGS, '..');
-  const py = (d: Building, o: RangeOpts) => JSON.parse(execFileSync('python3', ['-c', 'import json,sys; import compile as C; from building_features import ground_volumes; a = json.load(sys.stdin); print(json.dumps(ground_volumes(C.range_of(a[0], a[1]))))'], { cwd: KIT, input: JSON.stringify([d, o]) }).toString()) as { id: string; poly: Pt[]; base: number; top: number }[];
+  const py = (d: Building, o: RangeOpts) => JSON.parse(execFileSync('python3', ['-c', 'import json,sys; from building_range import range_of; from building_features import ground_volumes; a = json.load(sys.stdin); print(json.dumps(ground_volumes(range_of(a[0], a[1]))))'], { cwd: KIT, input: JSON.stringify([d, o]) }).toString()) as { id: string; poly: Pt[]; base: number; top: number }[];
   // a volume drawn as wings (wings.ts) is blocked whole by compile.py: its wings count as the ranged volume they draw
   const ts = (d: Building, o: RangeOpts) => {
     const r = rangeOf(d, o), out: { id: string; poly: Pt[]; base: number; top: number }[] = [];

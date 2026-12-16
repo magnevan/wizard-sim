@@ -3,7 +3,7 @@ and the placement stands its file as it is.
 
   python tools/kit/test_range.py      (or python -m pytest tools/kit/test_range.py)
 
-CI runs no Python; the game's test (game/packages/client/test/building-in-game.test.ts) holds rangeProblem to the same
+The game's test (game/packages/client/test/building-in-game.test.ts) holds rangeProblem to the same
 cases (range-cases.json).
 """
 import copy, json, os, sys, time, unittest

@@ -1,7 +1,8 @@
 """The drill yard's buildings from the building system, in place of its white boxes (the armoury and the ranges).
 
   python tools/kit/yard_buildings.py          # rewrites tools/kit/scenes/yard.scene.json and battery.scene.json
-  then: python tools/kit/compose.py opening, python tools/kit/compile.py opening --room, and in game/: npm run content:build
+  then: python tools/opening-paper-map/planting.py (it lays the yard's own planting round the buildings),
+  python tools/kit/compose.py opening, python tools/kit/compile.py opening --room, and in game/: npm run content:build
 
 The yard was traced once from tools/place-plans/plans/yard-d.py, whose 'the ranges' and 'armoury' were blocks of
 roof (terraces t-ranges and t-armoury). This stands buildings there instead, round the plan's arc:

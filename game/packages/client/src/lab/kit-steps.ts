@@ -168,17 +168,29 @@ export function stepRunFaces(r: { pts: Pt[]; closed: boolean; h: number; low: nu
   return faces;
 }
 
-/** Every steps edge in a scene, drawn: one group, a mesh per run, each standing on its lower floor. `floors`: the scene's, in u. */
-export function stepRuns(segs: WallSeg[], yOf: (m: number) => number, mat: THREE.Material, floors: { h: number; polys: number[][][][] }[] = []): THREE.Group {
+/**
+ * The tint a run's dressed stone takes from its upper floor's paving family (multiplying the stone's own colour), so
+ * steps read as part of the paving they lead from: the start court's rose cobbles. Families not listed keep the
+ * plain sandstone.
+ */
+export const PAVE_TINT: Record<string, number> = { cobble: 0xffd2c2 };
+
+/**
+ * Every steps edge in a scene, drawn: one group, a mesh per run, each standing on its lower floor, in `matFor`'s
+ * stone for its upper floor's material (the floor with most outline corners along it). `floors`: the scene's, in u.
+ */
+export function stepRuns(segs: WallSeg[], yOf: (m: number) => number, matFor: (upper?: string) => THREE.Material, floors: { h: number; mat?: string; polys: number[][][][] }[] = []): THREE.Group {
   const g = new THREE.Group();
   for (const r of wallRuns(segs)) {
     // (the corners of its upper floor's outlines, near enough to matter: stepLine keeps them behind the steps)
     const near = (p: Pt) => r.pts.some((q) => Math.abs(q[0] - p[0]) < 3 && Math.abs(q[1] - p[1]) < 3);
-    const keep = floors.filter((f) => Math.abs(f.h - r.h) < 1e-6).flatMap((f) => f.polys.flat().flat().map((p): Pt => [p[0], p[1]])).filter(near);
-    const faces = stepRunFaces(r, keep);
+    const ups = floors.filter((f) => Math.abs(f.h - r.h) < 1e-6).map((f) => ({ mat: f.mat, pts: f.polys.flat().flat().map((p): Pt => [p[0], p[1]]).filter(near) }));
+    const upper = ups.reduce<{ mat?: string; pts: Pt[] } | undefined>((b, u) => (u.pts.length > (b?.pts.length ?? 0) ? u : b), undefined);
+    const faces = stepRunFaces(r, ups.flatMap((u) => u.pts));
     if (!faces.length) continue;
-    const m = new THREE.Mesh(geometry(faces), mat);
+    const m = new THREE.Mesh(geometry(faces), matFor(upper?.mat));
     m.position.y = yOf(r.low); m.castShadow = m.receiveShadow = true; m.name = 'steps';
+    m.userData.walk = true;   // stood on, never faded (view3d/kit-scene.ts)
     g.add(m);
   }
   return g;

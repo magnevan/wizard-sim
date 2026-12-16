@@ -56,6 +56,8 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
       // each vertex carries its volume's index, so the game fades a building volume by volume (view3d/fade.ts)
       const geo = at.equals(new THREE.Matrix4()) ? m.geometry.clone() : m.geometry.clone().applyMatrix4(at), n = geo.getAttribute('position').count;
       geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(index), 1));
+      // and whether it's the part a faded building keeps at its foot (its walls and plinth course: mesh.ts)
+      geo.setAttribute('fadeKeep', new THREE.BufferAttribute(new Float32Array(n).fill(m.userData.fadeKeep ? 1 : 0), 1));
       list.push(geo);
       byMat.set(mat, list);
     }

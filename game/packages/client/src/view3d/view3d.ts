@@ -15,6 +15,7 @@ import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
+import { setWaterColours } from '../lab/kit-water';
 import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
 import { bakeHeights, bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
@@ -151,6 +152,7 @@ export class View3D implements GameView {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.setShadowSize(this.shadowAsk);
+    setWaterColours(m.water);
     this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
     this.heightMap?.dispose(); this.heightMap = null; MOOD_U.mdHeight.value = null;
     for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }

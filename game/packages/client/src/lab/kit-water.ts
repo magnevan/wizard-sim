@@ -90,6 +90,13 @@ export function flowOf(outer: Ring): [number, number] {
 
 /** The water's colours (sRGB): the bed of the shallows, the deep water's own colour, the cell lines, the foam, a sandy bed, the sky it reflects. */
 export const WATER = { shallow: 0x4fc3c0, deep: 0x13607e, lines: 0xa8ecef, foam: 0xf4fbf8, sand: 0xd8c08c, sky: 0xcfe8ff };
+/** The colours a mood may change (mood.ts Mood.water), shared by every water surface. */
+export type WaterColours = { shallow: number; deep: number; sky: number };
+const WATER_U = { wShallow: { value: new THREE.Color(WATER.shallow) }, wDeep: { value: new THREE.Color(WATER.deep) }, wSky: { value: new THREE.Color(WATER.sky) } };
+/** Set the water's mood colours (WATER's without any). */
+export function setWaterColours(c: WaterColours = WATER): void {
+  WATER_U.wShallow.value.setHex(c.shallow); WATER_U.wDeep.value.setHex(c.deep); WATER_U.wSky.value.setHex(c.sky);
+}
 
 /** u per metre (kit-render.ts's M; not imported, as kit-render imports this file). */
 export const U_PER_M = 1 / 0.6;
@@ -163,8 +170,8 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
     Object.assign(sh.uniforms, {
       wSdf: { value: sdf }, wBox: { value: new THREE.Vector4(box.x0, box.y0, (f.W - 1) * 0.5, (f.H - 1) * 0.5) }, wTime: time,
       wDir: { value: new THREE.Vector2(fx, fy).normalize() }, wSpeed: { value: speed }, wStream: { value: stream ? 1 : 0 },
-      wShallow: { value: col(WATER.shallow) }, wDeep: { value: col(WATER.deep) }, wLine: { value: col(WATER.lines) }, wFoamC: { value: col(WATER.foam) },
-      wSand: { value: col(WATER.sand) }, wSky: { value: col(WATER.sky) }, wExt: { value: new THREE.Vector3(...L.extinction) },
+      ...WATER_U, wLine: { value: col(WATER.lines) }, wFoamC: { value: col(WATER.foam) },
+      wSand: { value: col(WATER.sand) }, wExt: { value: new THREE.Vector3(...L.extinction) },
       // the ground's dirt map (kit-ground.ts): its B is the distance to a sandy shore
       grOn: GROUND_U.grOn, grDirt: GROUND_U.grDirt, grO: GROUND_U.grO, grS: GROUND_U.grS,
       mdSun: MOOD_U.mdSun,

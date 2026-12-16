@@ -37,6 +37,8 @@ export interface Mood {
    * cloudify), its darkness (0 to 1) and its patches' size (1: about 30 u across). None without it.
    */
   dapple?: { k: number; size: number };
+  /** The water's colours (kit-water.ts WATER's shallow, deep and sky); WATER's own without it. */
+  water?: { shallow: number; deep: number; sky: number };
   /** Contact shade where things meet the ground, from a height map baked at the scene's load (0 to 1); none without it. */
   contact?: number;
 }
@@ -47,12 +49,13 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0 },
   dusk: { sun: 1.9, sunCol: 0xffa872, sunAt: [-44, 24, 26], sky: 0x7f86c0, ground: 0x4a3a40, hemi: 0.6, env: 0.15, bg: 0x2a2230, exposure: 1,
     clouds: 0.6, sheen: 0.5, shadow: 4096, lamps: 0.45, carry: 0, carryRange: 0 },
-  // the morning the postings are read: a low warm sun from the north-east behind the scene, so long shadows fall toward
-  // the camera; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
+  // the morning the postings are read: a low warm sun from the north-west behind the scene, so long shadows fall toward
+  // the camera and to the right; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
   // dappling ground and walls; dark feet where things meet the ground; haze in the depths below; the water glittering
-  morning: { sun: 3.7, sunCol: 0xffbf80, sunAt: [40, 24, -26], sky: 0x86a2ec, ground: 0x3c4660, hemi: 0.62, env: 0.2, bg: 0x2a2d3c, exposure: 0.86,
-    clouds: 1.1, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
-    haze: { col: 0xb4c8e0, top: 2, depth: 22, max: 0.45 }, glitter: 1.8, dapple: { k: 0.72, size: 1 }, contact: 0.8 },
+  morning: { sun: 5, sunCol: 0xffd896, sunAt: [-34, 24, -30], sky: 0x7aaef0, ground: 0x3c4660, hemi: 0.78, env: 0.2, bg: 0x2a2d3c, exposure: 0.94,
+    clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
+    haze: { col: 0xa8d8e4, top: 2, depth: 22, max: 0.22 }, glitter: 3, dapple: { k: 0.8, size: 1 }, contact: 0.8,
+    water: { shallow: 0x3fe0cc, deep: 0x0a8a9a, sky: 0x9fe6ee } },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };

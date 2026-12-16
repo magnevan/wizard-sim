@@ -1155,8 +1155,6 @@ float leafShade(vec3 wp) {
   return lfPatch * smoothstep(0.38, 0.56, lv) * clShadeK.x;   // holes in the crowns let flecks of sun through
 }
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
-// contact shade, 0 to 1, from the heights seen from above: ground under the foot of what stands round it, and an
-// upright face toward its own foot (the ground just in front of it)
 // a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
 // sun about a wizard's height, so it stays grounded in leaf shade (where its cast shadow is lost) and reads in the sun.
 // One foot (0 when unset), then all four by constant indices.
@@ -1171,26 +1169,31 @@ float feetShade(vec3 wp, vec3 n) {
   if (n.y < 0.3) return 0.0;
   return max(max(footShade(wp, clFeet[0]), footShade(wp, clFeet[1])), max(footShade(wp, clFeet[2]), footShade(wp, clFeet[3])));
 }
+// contact shade, 0 to 1, from the heights seen from above: ground under the foot of what stands round it (a ring of
+// four lookups at two reaches, the near ring turned 45 degrees from the far), and an upright face toward its own foot
 float contactShade(vec3 wp, vec3 n) {
   float up = clamp(n.y, 0.0, 1.0), o = 0.0, foot = 0.0;
   vec2 p = wp.xz + n.xz * 0.7;
   if (up > 0.3) {
-    for (int i = 0; i < 6; i++) {
-      float an = float(i) * 1.0472 + 0.4; vec2 d = vec2(cos(an), sin(an));
-      o += clamp((clHtAt(p + d * 0.9) - wp.y) / 1.4, 0.0, 1.0) * 0.6 + clamp((clHtAt(p + d * 2.2) - wp.y) / 3.0, 0.0, 1.0) * 0.4;
+    for (int i = 0; i < 4; i++) {
+      float an = float(i) * 1.5708 + 0.4; vec2 d = vec2(cos(an), sin(an)), e = vec2(d.x - d.y, d.x + d.y) * 0.7071;
+      o += clamp((clHtAt(p + e * 0.9) - wp.y) / 1.4, 0.0, 1.0) * 0.6 + clamp((clHtAt(p + d * 2.2) - wp.y) / 3.0, 0.0, 1.0) * 0.4;
     }
-    o = min(1.0, o / 6.0 * 1.8);
+    o = min(1.0, o / 4.0 * 1.8);
   }
-  // a wall's foot: the ground is the lower of two samples out from the face, as the coarse height map
-  // carries a wall's own height (or a ledge's) a texel out, which drew a dark band high up the wall
+  // a wall's foot: the ground is the lower of two lookups out from the face, as the coarse height map carries a
+  // wall's own height (or a ledge's) a texel out
   if (up < 0.7) { float h = wp.y - min(clHtAt(p), clHtAt(wp.xz + n.xz * 2.2)); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
 `;
-// a far-cast shadow's soft edge: before the sun's shadow is filtered, a few lookups with the surface lifted 2 u and 6 u
-// toward the sun ask whether its caster stands well above it (still shaded there) or close by (lit). The filter's disc
-// grows from the sun's own radius to clSoft.x texels with that, so the court's range shadow lands with an edge about a
-// stone wide while a wizard's, a cornice's or a buttress's stays tight to its caster.
+// a far-cast shadow's soft edge. Four cheap lookups first (the point itself and three on the widest disc): where they
+// agree, the point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an edge, two
+// lookups with the surface lifted 4 u toward the sun ask whether the caster stands well above it (still shaded there)
+// or close by (lit), and the filter's disc grows from the sun's own radius to clSoft.x (in the map's uv, from a width
+// in u, so the edge is as wide on every shadow quality). The court's range shadow lands with an edge about a stone wide
+// while a wizard's, a cornice's or a buttress's stays tight. The edge filter takes 12, 8 or 6 lookups by the map's size
+// (the Display menu's Shadows row).
 const CL_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform vec2 clSoft;
@@ -1203,17 +1206,19 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   sc.z += bias; float lift = -clSoft.y;
   #endif
   if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) return 1.0;
-  vec2 tx = vec2(1.0) / size;
-  float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, far = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec2 o = sc.xy + vogelDiskSample(i, 4, phi) * clSoft.x * 0.5 * tx;
-    far += (1.0 - texture(sm, vec3(o, sc.z + lift * 2.0))) + (1.0 - texture(sm, vec3(o, sc.z + lift * 6.0)));
-  }
-  vec2 r = mix(max(rad, 1.0), clSoft.x, smoothstep(0.0, 1.0, far / 8.0)) * tx;
+  float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, wide = clSoft.x;
+  float q = texture(sm, sc.xyz), q3 = 0.0;
+  for (int i = 0; i < 3; i++) q3 += texture(sm, vec3(sc.xy + vogelDiskSample(i, 3, phi) * wide, sc.z));
+  if (q3 == 3.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
+  float far = 0.0;
+  for (int i = 0; i < 2; i++) far += 1.0 - texture(sm, vec3(sc.xy + vogelDiskSample(i, 2, phi + 1.0) * wide * 0.4, sc.z + lift * 4.0));
+  vec2 r = vec2(mix(max(rad, 1.0) / size.x, wide, far * 0.5));
+  int n = size.x >= 4096.0 ? 12 : size.x >= 2048.0 ? 8 : 6;
   float s = 0.0;
-  for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, phi) * r, sc.z));
-  clSh = 1.0 - s / 16.0;
-  return mix(1.0, s / 16.0, inten);
+  for (int i = 0; i < 12; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }
+  s /= float(n);
+  clSh = 1.0 - s;
+  return mix(1.0, s, inten);
 }
 #define CL_SHADOW clShadow
 #else

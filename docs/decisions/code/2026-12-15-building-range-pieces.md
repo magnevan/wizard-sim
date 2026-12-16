@@ -1,0 +1,23 @@
+---
+status: accepted
+date: 2026-12-15
+topic: 3D view
+---
+# A range piece is one building file that stretches, stacks and changes roof per placement
+
+**Context.** A place like the start cloister was one big building file drawn on the scene's grid: every range of it hand-placed volume by volume. To build more courts and streets, one range (a block of a given length, storeys and roof) should be made once and stood many times, each placement its own size.
+
+**Decision.** A building file may carry `range: {stretch?, storey, storeys, main?, roofs?}`, and a scene building object may carry `range: {length?, storeys?, roof?}`. `rangeOf` (`game/packages/client/src/lab/building/range.ts`) makes the placement's building from the file without changing it:
+- **Length** (metres over all, along plan x): points inside `stretch` (plan x from, to; default the whole width) scale, points past it move on by the growth, points before it stay. So end pavilions keep their width and only the middle grows. It shrinks to no less than 30% of the stretch.
+- **Storeys**: the `main` volumes (default: those standing on the ground) rise or drop by `storey` metres per storey against the file's `storeys`, with `raiseTops`, so volumes on top ride with them; their window sets under the first storey's height gain or lose a row per storey.
+- **Roof**: the `roofs` volumes (default `main`) take the roof kind given (flat, hip, gable, shed).
+
+`compile.py range_of` mirrors it line for line (problem `building-range` for a malformed one, then the file is placed as it is) and puts the placement's `range` on the `building.<name>` instance; the game (`view3d/kit-buildings.ts`) and the map editor apply `rangeOf` from it, and the editor's inspector edits Length, Storeys and Roof on a placed building whose file has a range. `building-in-game.test.ts` holds the compiled outlines to the TypeScript ones.
+
+**Why.** Stretching inside a marked span keeps the details that must not stretch (end bays, pavilions, corner towers) as drawn, without a separate repeat-a-bay model; the file stays a normal building the building editor edits. Storeys by raising tops reuses the editor's own height drag, so courses, piers and roofs follow as they do there.
+
+**Rejected.** Repeating a bay module N times: needs a new file kind and its own editor, and openings already spread per bay. Per-placement free overrides of any field: a second copy of the file under another name does that today, without a merge rule.
+
+**Consequences.** A window set with a fixed `count` keeps its count when a range grows; give it `every` to fill a longer wall. Only volume outlines stretch, so anything else placed at a plan point stays where the file put it. The cloister is not yet rebuilt from range pieces.
+
+**Record.** [building kit](../../threads/building-kit.md) · [placement](2026-12-07-building-placement.md) · [arcades](2026-12-15-building-arcades.md)

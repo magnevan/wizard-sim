@@ -105,7 +105,15 @@ export type Match = { img: [number, number]; at: V3 };
  * `profiles`: the building's own mouldings, by name; one named as a shared or built-in one (trim.ts) replaces it here.
  * `styles`: named sets of stonework that volumes wear by name, so one change reaches every volume wearing it.
  */
-export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; volumes: Volume[] };
+/**
+ * A building that is a range piece (range.ts): stood in a scene with its own length, storeys and roof. `stretch`: the
+ * stretch of the plan (x, in cells) that grows or shrinks with the length; what lies either side (end pavilions,
+ * towers) keeps its size. All of the plan when absent. `storey`: metres a storey adds; `storeys`: how many the file
+ * is drawn with. `main`: the volumes that take the storeys (every volume standing on the ground when absent); `roofs`:
+ * the volumes that take a placement's roof (the main ones when absent).
+ */
+export type RangeSpec = { stretch?: [number, number]; storey: number; storeys: number; main?: string[]; roofs?: string[] };
+export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; range?: RangeSpec; volumes: Volume[] };
 /** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
 export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][]; nor?: V3[] };
 export type Shell = { walls: Face[]; roof: Face[] };

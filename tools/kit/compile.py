@@ -305,6 +305,78 @@ def columns_at(v, doc):
     return out
 
 
+def _holds(pl, p):
+    """Even-odd point in polygon (lab/building/model.ts holds)."""
+    c = False; j = len(pl) - 1
+    for i in range(len(pl)):
+        a, b = pl[i], pl[j]
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]: c = not c
+        j = i
+    return c
+
+
+def _centroid(p):
+    return (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
+
+
+def _raise_tops(doc, ids, d):
+    """lab/building/model.ts raiseTops, line for line: the chosen volumes' tops move by d, and what stands on a moved
+    top rides up whole."""
+    done = []
+    def lift(v, by, whole):
+        if any(x is v for x in done): return
+        done.append(v); old = v['top']
+        if whole: v['base'] = v.get('base', 0) + by
+        v['top'] = v['top'] + by if whole else max(v.get('base', 0) + 0.25, v['top'] + by)
+        for o in doc['volumes']:
+            if not any(x is o for x in done) and len(o.get('poly') or []) >= 3 and abs(o.get('base', 0) - old) < 0.02 and (_holds(v['poly'], _centroid(o['poly'])) or _holds(o['poly'], _centroid(v['poly']))):
+                lift(o, v['top'] - old, True)
+    for v in sorted([x for x in doc['volumes'] if x['id'] in ids], key=lambda x: x.get('base', 0)): lift(v, d, False)
+
+
+RANGE_ROOFS = ('flat', 'hip', 'gable', 'shed')
+
+
+def range_problem(opts):
+    """What is wrong with a placement's `range` ({length?, storeys?, roof?}), or None."""
+    if not isinstance(opts, dict): return 'range is not an object'
+    for k in ('length', 'storeys'):
+        x = opts.get(k)
+        if x is not None and (isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or x <= 0): return f'range.{k} is not a positive number'
+    if opts.get('roof') is not None and opts['roof'] not in RANGE_ROOFS: return 'range.roof is not flat, hip, gable or shed'
+    return None
+
+
+def range_of(doc, opts):
+    """The building a placement with `range` stands: lab/building/range.ts rangeOf, line for line (stretched along
+    the plan's x within the file's range.stretch, raised by range.storey a storey, the main volumes' roof swapped)."""
+    r = doc.get('range')
+    if not r or not opts: return doc
+    out = json.loads(json.dumps(doc))
+    vols = [v for v in out['volumes'] if len(v.get('poly') or []) >= 3]; xs = [p[0] for v in vols for p in v['poly']]
+    if not xs: return out
+    main = lambda v: v['id'] in r['main'] if r.get('main') is not None else v.get('base', 0) <= 0.05
+    if opts.get('length') is not None:
+        lo, hi = min(xs), max(xs); x0, x1 = r.get('stretch') or (lo, hi); w = x1 - x0
+        if w > 1e-6:
+            grow = max(-w * (1 - 0.3), opts['length'] / out['cell'] - (hi - lo)); k = (w + grow) / w
+            at = lambda x: x if x <= x0 else x + grow if x >= x1 else x0 + (x - x0) * k
+            for v in vols: v['poly'] = [[round(at(p[0]), 4), p[1]] for p in v['poly']]
+    if opts.get('storeys') is not None:
+        d = (max(1, _round(opts['storeys'])) - r['storeys']) * r['storey']
+        if d:
+            ids = [v['id'] for v in vols if main(v)]
+            _raise_tops(out, ids, d)
+            for v in vols:
+                if v['id'] in ids:
+                    for o in v.get('openings') or []:
+                        if (o.get('rows') or 1) >= 1 and o['sill'] < r['storey']: o['rows'] = max(1, (o.get('rows') or 1) + _round(d / r['storey']))
+    if opts.get('roof') in RANGE_ROOFS:
+        for v in vols:
+            if (v['id'] in r['roofs'] if r.get('roofs') is not None else main(v)): v['roof']['kind'] = opts['roof']
+    return out
+
+
 def _wound_m(v, cell):
     pts = [list(p) for p in v['poly']]
     if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
@@ -459,13 +531,18 @@ def buildings(objs, floor_u, T, G, err, label):
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
     lantern on a tower) don't touch the ground.
     An arcade or a volume with gate passages is 'open': only its `solid` pieces (walk_solids) stand in the way.
+    A placement with `range: {length?, storeys?, roof?}` stands its file as a range piece (range_of).
     Checks: building (no such file), building-ground (not wholly on flat terraces of one height), building-arches (a
-    malformed arcade or passage: arch_problem)."""
+    malformed arcade or passage: arch_problem), building-range (a malformed range)."""
     inst, geo = [], []
     for o in objs:
         doc = load_building(o.get('building'))
         if not doc or not doc.get('volumes'):
             err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
+        if o.get('range') is not None:
+            bad = range_problem(o['range'])
+            if bad: err('building-range', f"{label(o)}: {bad}", o.get('at'), [o['id']]); continue
+            doc = range_of(doc, o['range'])
         cell = doc.get('cell', 1.0)
         vols = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
         for k_, v in enumerate(vols):
@@ -519,7 +596,7 @@ def buildings(objs, floor_u, T, G, err, label):
         if not on:
             err('building-ground', f"{label(o)}: not wholly on flat ground of one height", o['at'], [o['id']]); continue
         h = T[on[0]]['h']
-        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id']))
+        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'range': o['range']} if o.get('range') else {})))
         geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {}), **({'solid': solid} if solid else {})))
     return inst, geo
 

@@ -13,6 +13,7 @@ import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
 import { MASON, masonMats, masonryRuns, type WallSeg } from './kit-masonry';
+import { PAVE_TINT, STEP, stepRuns } from './kit-steps';
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
 import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
@@ -397,6 +398,11 @@ const copeFace = (): THREE.Material => dressedStone(false) ?? TEX.kerb ?? MAT.co
 /** Whether an edge piece is a plain section of retaining wall, drawn with its whole run as masonry (kit-masonry.ts) rather than by itself. */
 /** The ends of the masonry sections of the kit being built (buildKit fills it): a vine hangs on their face. */
 const MASON_ENDS = new Set<string>();
+/** Whether an edge piece is a section of steps (edge.steps.* and sweep.steps), drawn with its whole run (kit-steps.ts) rather than by itself. */
+function isStepRun(it: Inst): boolean {
+  const [cls, kind] = it.p.split('.');
+  return (cls === 'edge' || cls === 'sweep') && kind === 'steps' && it.x2 != null && it.low != null;
+}
 function isMasonry(it: Inst): boolean {
   const [cls, kind] = it.p.split('.');
   if (cls !== 'edge' || (kind !== 'retain' && kind !== 'parapet') || it.x2 == null || it.low == null || it.h - it.low < 0.3) return false;
@@ -690,12 +696,6 @@ function railInset(vx: number, vy: number, dx: number, dy: number, nx: number, n
   const x = (half - s * (RAIL_Z + PIER_SET) * (tx * nx + ty * ny)) / Math.abs(along);
   return Math.max(0.05, Math.min(x, 1.2));
 }
-/** Steps along an edge (a short drop you can step over anywhere along it): treads of about 0.15 m, 0.5 u deep, out onto the lower side. */
-function steps(g: THREE.Group, L: number, h: number, low: number) {
-  const n = Math.max(2, Math.round((h - low) / 0.15)), rise = (h - low) / n;
-  box(g, TEX.tread ?? MAT.face, 0, L, yOf(low) - 0.1, yOf(h), -0.06, 0);                         // the top riser, under the upper floor's edge
-  for (let k = 1; k < n; k++) box(g, TEX.tread ?? (k % 2 ? MAT.stone : MAT.coping), 0, L, yOf(low) - 0.1, yOf(h - k * rise), (k - 1) * 0.5, k * 0.5);
-}
 function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false) {
   box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
   box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);              // a plinth course
@@ -727,6 +727,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'pipe') return it.pts ? pipeMesh(it as Inst & PipeRun, yOf, pipeMats()) : null;   // a conduit pipe drawn along its route (kit-pipe.ts)
   if (cls === 'fence') return (it as Inst & FenceRun).spans ? fenceMesh(it as Inst & FenceRun, fenceArt()) : null;   // a wall or fence run, fitted from parts made in code (kit-fence.ts)
   if (cls === 'glyph') return it.pts ? glyphPick(it as Inst & GlyphRun, yOf) : null;   // a glyph path: its hidden copy for picking (all runs draw as one mesh, below)
+  if (kind === 'steps' && (cls === 'edge' || cls === 'sweep')) return null;   // drawn with its whole run (buildKit, kit-steps.ts)
   if (cls === 'edge' || cls === 'sweep') {
     const g = edgeFrame(it), L = it.len!, low = it.low!;
     const drop = it.h - low;
@@ -760,7 +761,6 @@ function piece(it: Inst): THREE.Group | null {
       else if (TEX.kerb || !art(g, 'kerb', 0, yOf(it.h), L / 2)) box(g, TEX.kerb ?? MAT.kerb, 0, L, yOf(low) - 0.1, yOf(it.h), -KERB_W, 0);
     }
     else if (kind === 'wall') wall(g, L, it.h, low, it.v, shape === 'door');
-    else if (kind === 'steps') steps(g, L, it.h, low);   // edge.steps.straight / .chamfer and sweep.steps
     return g;
   }
   if (cls === 'joint') {
@@ -1502,6 +1502,8 @@ export function buildKit(data: KitData): THREE.Group {
   findRampHugs(data.instances);
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
   root.add(masonryRuns(data.instances.filter(isMasonry) as WallSeg[], yOf, ALONG_RAMP));
+  // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
+  root.add(...stepRuns(data.instances.filter(isStepRun) as WallSeg[], yOf, (upper) => plainStone('tread', upper ? PAVE_TINT[upper] : undefined), data.floors).children);
   // the kerbs' stones, laid along each whole kerb so they run on across its pieces and are cut to its turns
   if (kerbMat()) {
     const kerbs = data.instances.filter((it) => /^(edge|sweep)\.kerb/.test(it.p) && it.x2 != null && it.low != null) as KerbSeg[];
@@ -1550,12 +1552,13 @@ let PLAIN: Record<string, THREE.Material> | undefined;
  * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
  * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
  */
-function plainStone(kind: 'wall' | 'trim'): THREE.Material {
+function plainStone(kind: 'wall' | 'trim' | 'tread', tint?: number): THREE.Material {
   PLAIN ??= {};
-  const k = kind;
+  const k = tint == null ? kind : `${kind}:${tint}`;
   if (!PLAIN[k]) {
+    // (treads: laid by their own coordinates, kit-steps.ts: stones along each tread, a tread and its riser a course apiece)
     const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
-      : bTrimStone({ foot: 0, blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
+      : bTrimStone({ foot: 0, ...(tint != null ? { color: tint } : {}), blocks: { l: kind === 'tread' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
     PLAIN[k] = m;
   }
   return PLAIN[k];

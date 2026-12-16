@@ -11,7 +11,7 @@ import { foliageReady } from '../foliage';
 import { overgrowthIds, overgrowthLevel, setOvergrowth } from '../overgrowth';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadStones } from '../kit-stones';
-import { buildKit, disposeKit, floorMats, groundPlane, kitPiece, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
+import { buildKit, disposeKit, floorMats, groundPlane, kitFindings, kitPiece, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
 import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../../map-editor/ops';
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
@@ -187,7 +187,8 @@ function rebuildMarkers() {
 
 /** The findings to show: run-ends right beside an ambiguous cell are its consequence, so they fold under it. */
 function shownFindings(): (Finding & { more?: number })[] {
-  const fs = comp?.findings ?? [];
+  // (the compiler's, then what the kit found drawing the scene: rails left ending beside another, rootless vines)
+  const fs = [...(comp?.findings ?? []), ...(shown ? kitFindings() : [])];
   const saddles = fs.filter((f) => f.code === 'saddle' && f.at);
   const out: (Finding & { more?: number })[] = [];
   for (const f of fs) {

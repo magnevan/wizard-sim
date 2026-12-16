@@ -682,6 +682,15 @@ const RAMP_HUGS = new Map<Inst, [Hug | null, Hug | null]>();
 /** Each straight flight's paving family, for its tint (kit-steps.ts flightUpper), found as a scene is built. */
 const FLIGHT_UPPER = new Map<Inst, string | undefined>();
 const UNDER_RAMP = new Set<Inst>(), PIERS_UNDER = new Set<string>(), ALONG_RAMP = new Set<WallSeg>();
+/**
+ * Where a ramp's balustrade on a wall it rides meets that wall's own (by ramp, then side): the wall's pier it runs from
+ * at the head and to at the foot (u along the ramp; null: the ramp's own pier), and the rail's line across the ramp (u,
+ * the wall's rail line). The short wall cut across the head's corner is left out (RAMP_CORNERS), its piers with it.
+ */
+export const RAMP_RAILS = new Map<Inst, ({ from: number | null; to: number | null; c: number } | null)[]>();
+const RAMP_CORNERS = new Set<Inst>(), RAMP_CORNERS_ENDS = new Set<string>();
+/** A wall pier's turn where a ramp's rail now runs on straight from it (the corner cut across beside it left out). */
+const PIER_TURN = new Map<string, number>();
 const jkey = (x: number, y: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
 const RAIL_Z = -0.2, PIER_SET = 0.3, PIER_HALF = 0.275, NEWEL_HALF = 0.275 * 1.25;
 /**
@@ -771,7 +780,9 @@ function piece(it: Inst): THREE.Group | null {
   }
   if (cls === 'joint') {
     if (PIERS_UNDER.has(jkey(it.x, it.y))) return null;   // buried by a ramp riding on its wall
-    const g = new THREE.Group(); g.position.set(it.x + (it.ox ?? 0), 0, it.y + (it.oy ?? 0)); g.rotation.y = -it.rot;
+    // (a pier a ramp's rail now runs on straight from: turned square to the wall, set back on its line as the wall's others)
+    const turn = PIER_TURN.get(jkey(it.x, it.y)), set: [number, number] = turn == null ? [it.ox ?? 0, it.oy ?? 0] : [Math.sin(turn - Math.PI / 2) * PIER_SET, -Math.cos(turn - Math.PI / 2) * PIER_SET];
+    const g = new THREE.Group(); g.position.set(it.x + set[0], 0, it.y + set[1]); g.rotation.y = -(turn ?? it.rot);
     const y = yOf(it.h);
     if ((kind === 'pier' || kind === 'newel') && art(g, 'pier', 0, y, 1, 1, kind === 'newel' ? 1.25 : 1)) return g;
     if (kind === 'pier') { box(g, MAT.stone, -0.275, 0.275, y, y + yOf(1.08), -0.275, 0.275); box(g, MAT.coping, -0.33, 0.33, y + yOf(1.08), y + yOf(1.2), -0.33, 0.33); }
@@ -1370,7 +1381,8 @@ function tintGroup(g: THREE.Object3D, tint: string) {
 /** Which ramps run against a wall, and what of the walls they cover (kit-ramp.ts). */
 const OPEN_SIDE = 0.6;
 function findRampHugs(insts: Inst[]) {
-  RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); ALONG_RAMP.clear();
+  RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); ALONG_RAMP.clear(); RAMP_RAILS.clear(); RAMP_CORNERS.clear(); RAMP_CORNERS_ENDS.clear(); PIER_TURN.clear();
+  const parapets = insts.filter((i) => i.p.startsWith('edge.parapet') && i.x2 != null && i.low != null), joints = insts.filter((i) => i.p === 'joint.pier' || i.p === 'joint.newel');
   const edges = insts.filter((i) => i.p.startsWith('edge.') && i.x2 != null && i.low != null), cliffs = insts.filter((i) => i.p === 'cliff.face');
   for (const r of insts) {
     if (r.p !== 'connector.flight' || r.style !== 'ramp') continue;
@@ -1393,7 +1405,101 @@ function findRampHugs(insts: Inst[]) {
       if (rampAt(r, Math.min(ta, tb)) > s.h + 0.05) UNDER_RAMP.add(s);
       for (const [x, y, t] of [[s.x, s.y, ta], [s.x2!, s.y2!, tb]]) if (rampAt(r, t) > s.h + 0.05) PIERS_UNDER.add(jkey(x, y));
     }
+    RAMP_RAILS.set(r, hugs.map((h, side) => (h?.kind === 'drop' ? rampRail(r, side, h, parapets, joints) : null)));
   }
+}
+/** A problem the kit found as it built a scene (the map editor shows them with the compiler's own; tests fail on them). */
+export type KitFinding = { code: string; severity: 'warning'; msg: string; at: [number, number]; refs: string[] };
+let FINDINGS: KitFinding[] = [];
+/** What the last buildKit found: rail ends left standing beside another rail, vines with nothing to grow from. */
+export const kitFindings = (): readonly KitFinding[] => FINDINGS;
+/** u: a rail end this near another rail, not on a pier the two share, is flagged (railFindings). */
+const RAIL_NEAR = 1;
+/**
+ * Every rail end that stops within RAIL_NEAR of another rail without a pier the two share: a parapet run's newel, or a
+ * ramp's rail ending on its own pier (findRampHugs first). The ramp rule (rampRail) solves a ramp meeting the wall it
+ * rides; this catches what it doesn't, in any room.
+ */
+function railFindings(insts: Inst[], G: number): KitFinding[] {
+  type Seg = { a: [number, number]; b: [number, number]; id: string };
+  const segs: Seg[] = [], ends: { p: [number, number]; id: string; own?: Seg }[] = [];
+  for (const it of insts) if (it.p.startsWith('edge.parapet') && it.x2 != null && !UNDER_RAMP.has(it)) segs.push({ a: [it.x, it.y], b: [it.x2, it.y2!], id: String(it.src ?? '') });
+  for (const it of insts) if (it.p === 'joint.newel' && !PIERS_UNDER.has(jkey(it.x, it.y))) ends.push({ p: [it.x, it.y], id: String(it.src ?? '') });
+  for (const [r, rails] of RAMP_RAILS) {
+    const hugs = RAMP_HUGS.get(r)!, W = Math.hypot(r.x2! - r.x, r.y2! - r.y), ax = (r.x2! - r.x) / W, ay = (r.y2! - r.y) / W, ox = r.dx ?? 0, oy = r.dy ?? 0;
+    rails.forEach((rl, side) => {
+      const h = hugs[side];
+      if (!h || h.kind !== 'drop') return;
+      const tEnd = Math.min(r.len ?? 0, r.h === r.low ? r.len ?? 0 : ((r.h - h.floor) / (r.h - r.low!)) * (r.len ?? 0));
+      const c = rl?.c ?? (side ? W + h.d - 0.5 : -h.d + 0.5), ta = rl?.from ?? 0, tb = rl?.to ?? tEnd;
+      const P = (t: number): [number, number] => [r.x + ax * c + ox * t, r.y + ay * c + oy * t];
+      const seg = { a: P(ta), b: P(tb), id: String(r.src ?? 'ramp') };
+      segs.push(seg);
+      if (rl?.from == null) ends.push({ p: seg.a, id: seg.id, own: seg });
+      if (rl?.to == null) ends.push({ p: seg.b, id: seg.id, own: seg });
+    });
+  }
+  const dist = (p: [number, number], s: Seg) => {
+    const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - s.a[0]) * dx + (p[1] - s.a[1]) * dy) / l2));
+    return Math.hypot(p[0] - s.a[0] - dx * t, p[1] - s.a[1] - dy * t);
+  };
+  const out: KitFinding[] = [];
+  for (const e of ends) {
+    // (a rail that ends at this end, or runs on from it, shares its pier)
+    const other = segs.find((s) => s !== e.own && Math.min(Math.hypot(s.a[0] - e.p[0], s.a[1] - e.p[1]), Math.hypot(s.b[0] - e.p[0], s.b[1] - e.p[1])) > 0.35 && dist(e.p, s) < RAIL_NEAR);
+    if (other) out.push({ code: 'rail-end', severity: 'warning', msg: `a rail ends at (${(e.p[0] / G).toFixed(1)},${(e.p[1] / G).toFixed(1)}), ${dist(e.p, other).toFixed(1)} u from another rail, without a pier they share`, at: [e.p[0] / G, e.p[1] / G], refs: [e.id, other.id].filter(Boolean) });
+  }
+  return out;
+}
+/** A scene's kit findings (kitFindings), without building it: the ramps' rails worked out as buildKit does. */
+export function sceneFindings(data: KitData): KitFinding[] {
+  findRampHugs(data.instances);
+  return railFindings(data.instances, data.G);
+}
+/** u: how near a wall's pier must stand to a ramp's end for the ramp's rail to run to it rather than end on a pier of its own. */
+const RAIL_MEET = 1.25;
+/**
+ * A ramp's balustrade on a wall it rides (side 0 its head's start side, 1 its end side): it stands on the wall's own
+ * rail line, and at each end runs on to the wall's nearest pier there instead of standing a pier of its own beside it.
+ * At the head, a short wall cut across the ramp's corner (the traced floor's chamfer, from the ramp's corner back to
+ * the wall's line) is left out with its piers, so the wall's rail runs straight on into the ramp's.
+ */
+function rampRail(r: Inst, side: number, h: Hug, parapets: Inst[], joints: Inst[]): { from: number | null; to: number | null; c: number } | null {
+  const W = Math.hypot(r.x2! - r.x, r.y2! - r.y), ax = (r.x2! - r.x) / W, ay = (r.y2! - r.y) / W, ox = r.dx ?? 0, oy = r.dy ?? 0, L = r.len ?? 0;
+  const across = (x: number, y: number) => (x - r.x) * ax + (y - r.y) * ay, along = (x: number, y: number) => (x - r.x) * ox + (y - r.y) * oy;
+  const secs = h.secs as Inst[], sg = side ? 1 : -1, edge = side ? W : 0;
+  // the head's corner on this side, and a parapet cut from it back to a wall's line along the ramp (the traced floor's
+  // chamfer): beside a wall the ramp rides, that wall's line; on an open side, the line of the wall it comes from
+  const corner: [number, number] = [r.x + ax * edge, r.y + ay * edge];
+  const cut = parapets.map((p) => {
+    const ends: [number, number][] = [[p.x, p.y], [p.x2!, p.y2!]], k = ends.findIndex((e) => Math.hypot(e[0] - corner[0], e[1] - corner[1]) < 0.05);
+    return k < 0 || Math.abs(p.h - r.h) > 0.05 ? null : { p, at: ends[k], q: ends[1 - k] };
+  }).find((x) => x && (x.q[0] - corner[0]) * ax * sg + (x.q[1] - corner[1]) * ay * sg > 0.3) ?? null;
+  // the wall's line (u across), and the way its sections run (for its piers' turn)
+  let cWall: number, turn: number;
+  if (secs.length) { cWall = secs.reduce((t, s) => t + across(s.x, s.y) + across(s.x2!, s.y2!), 0) / (2 * secs.length); turn = secs[0].rot + Math.PI / 2; }
+  else {
+    if (!cut) return null;
+    const on = parapets.find((p) => p !== cut.p && Math.abs(p.rot - cut.p.rot) > 0.1 && [[p.x, p.y], [p.x2!, p.y2!]].some((e) => Math.hypot(e[0] - cut.q[0], e[1] - cut.q[1]) < 0.05));
+    if (!on) return null;
+    cWall = across(...cut.q); turn = on.rot + Math.PI / 2;
+    // the open side's own wall stands on that line, its face out as a wall's (MASON.front)
+    h.d = Math.abs(cWall - edge) + MASON.front * M;
+  }
+  const onWall = (x: number, y: number) => Math.abs(across(x, y) - cWall) < 0.1;
+  if (cut && onWall(...cut.q)) {
+    RAMP_CORNERS.add(cut.p); UNDER_RAMP.add(cut.p);
+    PIERS_UNDER.add(jkey(...cut.at)); RAMP_CORNERS_ENDS.add(jkey(...cut.at));
+    PIER_TURN.set(jkey(...cut.q), turn);
+  }
+  // the wall's own piers, standing, on its line, nearest each end (one at the ramp's height there stands, though a
+  // section of the lower wall under the ramp ends at it too)
+  const standing = joints.filter((j) => onWall(j.x, j.y) && j.h >= rampAt(r, along(j.x, j.y)) - 0.1 && !RAMP_CORNERS_ENDS.has(jkey(j.x, j.y)));
+  for (const j of standing) PIERS_UNDER.delete(jkey(j.x, j.y));
+  const near = (t: number) => standing.map((j) => along(j.x, j.y)).filter((a) => Math.abs(a - t) < RAIL_MEET).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0] ?? null;
+  // (the rail's middle on the wall's rail line: RAIL_Z behind the wall's line, toward the ramp)
+  const tEnd = r.h === r.low ? L : Math.min(L, ((r.h - h.floor) / (r.h - r.low!)) * L);   // (where its paving meets the strip's floor: rampSides)
+  return { from: near(0), to: near(tEnd), c: cWall + sg * RAIL_Z };
 }
 /**
  * A ramp's sides against a wall: the strip between filled, from the ramp's paving down to the strip's floor, in the
@@ -1416,11 +1522,13 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     // where the paving is above the strip's floor
     const tEnd = h.kind === 'bank' ? L : Math.min(L, it.h === it.low ? L : ((it.h - h.floor) / (it.h - it.low!)) * L);
     if (tEnd <= 0.05) return;
-    const ts = Array.from({ length: N + 1 }, (_, k) => (tEnd * k) / N);
+    // on a wall it rides: back over the head's corner to the wall's pier the rail runs from (rampRail)
+    const rail = RAMP_RAILS.get(it)?.[side] ?? null, tStart = Math.min(0, rail?.from ?? 0);
+    const ts = Array.from({ length: N + 1 }, (_, k) => tStart + ((tEnd - tStart) * k) / N);
     const o3: V3 = [sg * ax, sg * ay, 0], down: V3 = [ox, oy, 0], up3: V3 = [-ox, -oy, 0];
     // the outer face (or, against a rising wall, nothing: it lies on the wall's face) and the head's end
     if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(cOut, ts[k], z0), P(cOut, ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
-    if (h.kind !== 'bank') wall.push({ pts: [P(c0, 0, z0), P(c1, 0, z0), P(c1, 0, top(0)), P(c0, 0, top(0))], out: up3 });
+    if (h.kind !== 'bank') wall.push({ pts: [P(c0, tStart, z0), P(c1, tStart, z0), P(c1, tStart, top(0)), P(c0, tStart, top(0))], out: up3 });
     if (h.kind !== 'bank' && tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
     // an open side's own wall stands on a plinth reaching a unit out over the ground at its foot
     if (h.kind === 'drop' && !h.secs.length) {
@@ -1433,9 +1541,11 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     if (h.kind === 'drop' || h.kind === 'bank') {
       // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
       // (from the paving's edge out, never over the paving itself, which the sim lets wizards walk to its edge)
-      const cin = cOut - sg * Math.min(1.1, h.d), cpo = cOut + sg * 0.1, th = 0.16;
+      // (under a rail on a wall's rail line: from just inside that line)
+      const cin0 = cOut - sg * Math.min(1.1, h.d), cin = !rail ? cin0 : side ? Math.min(cin0, rail.c - 0.3) : Math.max(cin0, rail.c + 0.3);
+      const cpo = cOut + sg * 0.1, th = 0.16;
       const q = (c: number, t: number, dz: number) => P(c, t, top(t) + dz);
-      const t0 = 0, t1 = tEnd;
+      const t0 = tStart, t1 = tEnd;
       // (its own plain stone: it rides the slope, so a foot's grime measured from the strip's floor would blacken it)
       cope.push({ pts: [q(cin, t0, th), q(cpo, t0, th), q(cpo, t1, th), q(cin, t1, th)], out: [0, 0, 1] },
         { pts: [q(cpo, t0, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cpo, t0, th)], out: o3 },
@@ -1446,17 +1556,21 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       if (h.kind === 'drop' && ART.balustrade && ART.pier) {
         // (local x across, z down the ramp; the start side runs from the head down, the end side from the foot up, so
         // neither is mirrored inside out; the model's middle depth, 0.2 behind its origin, lands on the coping's middle)
-        const sl = yOf(it.h - it.low!) / L, cx = (cin + cpo) / 2, Z = new THREE.Vector3(sg, 0, 0);
+        // on a wall it rides: on the wall's rail line, from the wall's pier at the head (or its own) to the wall's at the
+        // foot (or its own), the wall's own pier standing at each end it meets (rampRail)
+        const sl = yOf(it.h - it.low!) / L, cx = rail ? rail.c : (cin + cpo) / 2, Z = new THREE.Vector3(sg, 0, 0);
         const alongV = (za: number, zb: number, len: number) => (side ? new THREE.Vector3(0, sl, -1) : new THREE.Vector3(0, -sl, 1)).multiplyScalar((zb - za) / len);
         const railAt = (t: number) => yOf(top(t) + th);
-        const nb = Math.max(1, Math.round(tEnd / 1.75)), lb = tEnd / nb;
-        const pier = (t: number) => { art(g, 'pier', cx, railAt(t) - 0.1, 1, 1, 0.85); g.children[g.children.length - 1].position.z = t; };
+        const ra = rail?.from ?? 0, rb = rail?.to ?? tEnd, ownA = rail?.from == null, ownB = rail?.to == null;
+        // (a wall's pier is narrower than the ramp's own end piers: the rail starts at its face)
+        const nb = Math.max(1, Math.round((rb - ra) / 1.75)), lb = (rb - ra) / nb;
+        const pier = (t: number) => { art(g, 'pier', rail ? rail.c - sg * (RAIL_Z + PIER_SET) : cx, railAt(t) - (rail ? yOf(0.16) : 0.1), 1, 1, rail ? 1 : 0.85); g.children[g.children.length - 1].position.z = t; };
         for (let i = 0; i < nb; i++) {
-          const za = i * lb + 0.15, zb = (i + 1) * lb - 0.15, zs = side ? zb : za;
+          const za = ra + i * lb + (i || ownA ? 0.15 : PIER_HALF), zb = ra + (i + 1) * lb - (i < nb - 1 || ownB ? 0.15 : PIER_HALF), zs = side ? zb : za;
           artBasis(g, 'balustrade', alongV(za, zb, 1.45), Z, new THREE.Vector3(cx + sg * 0.2, railAt(zs), zs));
-          pier(i * lb);
+          if (i || ownA) pier(ra + i * lb);
         }
-        pier(tEnd);
+        if (ownB) pier(rb);
       }
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
@@ -1509,9 +1623,9 @@ export function buildKit(data: KitData): THREE.Group {
       m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)));
     }
   }));
-  findRampHugs(data.instances);
+  FINDINGS = sceneFindings(data);   // (finds the ramps' hugs and rails first: findRampHugs)
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
-  root.add(masonryRuns(data.instances.filter(isMasonry) as WallSeg[], yOf, ALONG_RAMP));
+  root.add(masonryRuns(data.instances.filter((it) => isMasonry(it) && !RAMP_CORNERS.has(it)) as WallSeg[], yOf, ALONG_RAMP));
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
   const steps = stepRuns(plan, yOf, (upper, riser) => plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined));

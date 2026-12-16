@@ -178,7 +178,14 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
         const qx = Math.abs(lx) - hw, qz = Math.abs(lz) - hd;
         return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
       };
-    return { sd, r: Math.hypot(hw, hd) };
+    // an oval through the footprint's corners (approximate signed distance), for the worn ground round its foot
+    const a = hw * Math.SQRT2, b = hd * Math.SQRT2;
+    const ov = k.shape === 'round' ? sd : (x: number, y: number) => {
+      const dx = x - it.x, dy = y - it.y, lx = dx * c - dy * sn, lz = dx * sn + dy * c;
+      const k0 = Math.hypot(lx / a, lz / b), k1 = Math.hypot(lx / (a * a), lz / (b * b));
+      return k1 > 1e-6 ? (k0 * (k0 - 1)) / k1 : -Math.min(a, b);
+    };
+    return { sd, ov, r: Math.hypot(hw, hd) };
   };
   const hard = new Uint8Array(N);
   for (let k = 0; k < N; k++) hard[k] = lawn[k] ? 0 : 1;
@@ -187,7 +194,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const j0 = Math.max(0, Math.floor((it.y - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((it.y + reach - y0) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * nx + i, x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL);
   };
-  const standing: { it: GInst; k: GPiece; sd: (x: number, y: number) => number; r: number }[] = [], patches: typeof standing = [];
+  const standing: { it: GInst; k: GPiece; sd: (x: number, y: number) => number; ov: (x: number, y: number) => number; r: number }[] = [], patches: typeof standing = [];
   const fields: { it: GInst; k: GPiece }[] = [];
   for (const it of instances) {
     const k = piece(it.p);
@@ -287,7 +294,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (s.k.grow || (s.r > 1.6 && !s.k.scuff)) continue;
     each(s.it, s.r + 2, (q, x, y) => {
       if (!lawn[q]) return;
-      const d = s.sd(x, y), reach = 0.8 + 0.45 * s.r;
+      // an irregular oval: the footprint's oval, its edge wandering slowly round it and frayed finely
+      const d = s.ov(x, y) + (vnoise(x * 0.55 + 17, y * 0.55 + 3) - 0.5) * 1.1, reach = 0.6 + 0.3 * Math.min(s.r, 2.5);
       patch[q] = Math.max(patch[q], (1 - smooth(reach * 0.3, reach, d + (vnoise(x * 1.7, y * 1.7) - 0.5) * 0.5)) * 0.95);
     });
   }

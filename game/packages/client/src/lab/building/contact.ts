@@ -70,7 +70,7 @@ export function contactShade(doc: Building): THREE.Mesh | null {
   const outer = canvas(), og = outer.getContext('2d')!;
   og.fillStyle = '#000'; og.fillRect(0, 0, cw, ch);   // (opaque: multiplied below, a clear pixel would take the noise's grey)
   og.globalCompositeOperation = 'lighter';
-  const RINGS = 6;
+  const RINGS = 4;   // (0.8 m of ramp: four steps of 0.15 m, each blurred into the next)
   for (let k = 0; k < RINGS; k++) { og.filter = `blur(${(0.15 / res).toFixed(1)}px)`; og.globalAlpha = WIDE / RINGS; og.drawImage(grown(GROW + ((REACH - GROW) * k) / (RINGS - 1)), 0, 0); }
   const nw = Math.ceil(w / BLOT) + 2, nh = Math.ceil(h / BLOT) + 2, noise = document.createElement('canvas');
   noise.width = nw; noise.height = nh;

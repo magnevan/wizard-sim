@@ -1,0 +1,14 @@
+---
+status: accepted
+date: 2026-12-16
+topic: 3D view
+---
+# Plants along the walks are laid by rule in the district's generator
+
+**Context.** The walks needed trees, shrubs and flowers along them (the paintovers), placed so they never block a walked path, hide the next place, or stand tall on the camera's side. The kit already had two ways to put plants down: `scatter` fills a whole terrace at a spacing (good for woods, blind to roads), and `dress` styles put pieces on sockets, at flights or along kerbs. Neither knows a walk's line or which side faces the camera.
+
+**Decision.** `tools/opening-paper-map/planting.py` holds a recipe per stretch: the walk's line in the sheet's units, the spots kept open, and rules. Each rule sets a side (far, or near meaning the camera's side), an offset, a spacing, a jitter and the pieces to use. It lays ordinary `setpiece` objects only where every lattice corner within a plant's clearance is the plateau's open meadow. `greybox.py` calls it after the ground is painted and adds the objects to the district scene, so composing the opening picks them up like any other object. The recipe for every stretch is in [the exploration](../../explorations/2026-12-16-planting-recipe.md); only walk S, from the start to the yard, is built.
+
+**Why.** The district scene is generated (`greybox.py --check` fails on hand edits), so plants placed by hand would be lost. Plants placed from the grid that greybox has just painted can't land on a road or a building's ground, whatever the stretch.
+
+**Rejected.** A new compiler object kind (`plant-along`): it would have to go through the compiler, the editor and compose, for something only the district's generator needs today. Scatter on narrow verge terraces: it would need new terraces cut out of the plateau along every road, and it still can't tell the camera's side.

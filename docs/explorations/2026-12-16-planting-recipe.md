@@ -1,0 +1,34 @@
+# Planting by recipe along the opening's walks (2026-12-16)
+
+The paintovers (`/mnt/project-files/paintover/`) show the opening as a garden: trees in blossom and grass tufts where the walks meet the lawn, and climbers on the stone. Ours had open lawn with a few scattered groves. This page is the recipe for each stretch of the route: what grows there, how dense it is, and what has to stay clear. `tools/opening-paper-map/planting.py` lays a stretch by rule, and so far only one stretch is built: walk S, from the start to the drill yard.
+
+## Rules that hold everywhere
+
+- **The camera looks north**, so the south side of a walk is the camera's side. Plants there stay low: flower drifts, lavender, and shrubs up to 1 m. Trees and tall shrubs go on the far (north) side, or well south of the walk, more than a screen away. A tree on the camera side would hide the wizards.
+- **Walked ground stays clear.** Nothing is planted on a road, a flight, a building's ground, a yard or a grove. The rule only plants on the plateau's open meadow, and a plant's whole footprint has to fit on it.
+- **Some spots stay open**: road crossings, and the end of a stretch that shows the next place (the yard's gate, the bridge tower, the battery's stack). A walker should see where the walk is going.
+- **Density.** Trees go about every 9 u (one or two per screen width). Shrubs fill between the trees. Flower drifts go every 5 to 6 u in two bands, the verge and the meadow behind it. No long grass: painted into the ground it reads as a pale ghost (`kit.json` style `wall-foot`).
+- **Kit pieces only.** Trees: `tree-cherry`, `tree-bloom`, `tree-birch`, `tree-wisteria` (grown), and `tree-oak`, `tree-pine`, `tree-blossom` (models, large: woods, not avenues). Shrubs: `bush-yellow`, `bush-lilac`, `bush-pink`, `bush-white`, `bush-gold`, `topiary`. Drifts: `lavender`, `meadow-flowers`. Climbers: `vine.ivy` and `vine.violet` through the `wall-foot` dress style. Beds: `flowerbed`, `flowerbed-long`.
+
+## The stretches
+
+| Stretch | What grows | Density | Keep clear |
+|---|---|---|---|
+| Start court approach (the court's gate south to walk S) | Formal: topiary pairs at the gate, flowerbeds along the cloister walls, white and lilac shrubs; no trees in the court | Sparse and symmetric | The gate passage and the bench machine's sight line from the gate |
+| North road (the start north past the halls) | An avenue of `tree-cherry` and `tree-birch` on its west side, with shrubs between; ivy on the halls through `wall-foot` | A tree every 9 u where the halls leave room | The crossing with walk S; the ward field's back gate at its north end |
+| District road, start to the drill yard (walk S) — **built** | North: small flowering trees (`tree-cherry`, `tree-bloom`, `tree-birch`) with shrubs between. South (camera side): lavender and meadow-flower drifts in two bands, low white shrubs at the verge | Trees every 9 u, shrubs every 7, drifts every 5 to 6 | The north road's crossing; the last 9 u before the yard's gate |
+| Yard rim (round the drill yard) | Shrubs and lilac along the rim's parapet; trees outside the rim on the north only; drifts on the south meadow | Shrubs every 6 u, trees every 12 | The yard's gate and its stations |
+| Bridge and ramp (walk A at the gorge) | `tree-wisteria` and `tree-bloom` at the bridge heads, vines on the bridge's faces (`wall-foot`), drifts on the cliff tops | Two trees at each head, no avenue | The bridge deck and both ramps; the bridge tower in view from the main gate |
+| Battery wall (walk B's lawn run and the wall's foot) | `tree-birch` and `tree-oak` in the groves (`g-coast`, already built); drifts and ivy along the wall's foot; nothing on the killing ground | Groves as they are; foot planting every 2.6 u | The killing ground, the gate, the defences' arcs, the stack seen from the lawn run |
+
+## Missing from the kit
+
+- **A hedge**: a clipped run of box or yew for the start court and the yard rim. There is no hedge piece, and a row of `topiary` cones isn't one.
+- **A tree of avenue size between the grown and the model trees**: `tree-cherry` (5 m) is small, while `tree-oak` (9 m, 7 u across) is too big for a verge.
+- **A low flowering border plant** (lady's mantle or catmint) to soften a road edge more thickly than a drift.
+
+## Built: walk S, the start to the drill yard
+
+`planting.py` holds the stretch: the road's line, the spots kept open, and five rules (trees and shrubs on the far side; verge drifts, meadow drifts and low shrubs on the near side). Each rule walks the line and proposes a plant every so many u at a set offset, with a seeded jitter. A proposal stands only where the meadow round it is open and it doesn't crowd another plant. `greybox.py` adds what it lays to the district scene, so the opening picks it up when it is composed.
+
+The halls stand right at the road's edges between x −36 and −12, so that part has no room for trees. The avenue runs west of the halls, toward the yard.

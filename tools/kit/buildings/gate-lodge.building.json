@@ -1,0 +1,163 @@
+{
+ "schema": 1,
+ "name": "gate-lodge",
+ "cell": 1.2,
+ "notes": "A gate lodge: an octagon 2.6 m across, 4.2 m to its eaves, panelled corners, a lancet in four faces, under a blue slate tent roof with a gilt finial. One of a pair either side of a road's open gate: the gate's leaves are a fence run of style gateway between the two (tools/kit/fences.py), hung on their faces, and a low wall runs off from each. Nothing spans the road. Stonework from range-academy.",
+ "volumes": [
+  {
+   "id": "v",
+   "name": "lodge",
+   "poly": [
+    [
+     1.0833,
+     -0.4487
+    ],
+    [
+     1.0833,
+     0.4487
+    ],
+    [
+     0.4487,
+     1.0833
+    ],
+    [
+     -0.4487,
+     1.0833
+    ],
+    [
+     -1.0833,
+     0.4487
+    ],
+    [
+     -1.0833,
+     -0.4487
+    ],
+    [
+     -0.4487,
+     -1.0833
+    ],
+    [
+     0.4487,
+     -1.0833
+    ]
+   ],
+   "base": 0,
+   "top": 4.2,
+   "roof": {
+    "kind": "hip",
+    "pitch": 52,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.28,
+    "verge": 0.28,
+    "thick": 0.2,
+    "cap": 0.08,
+    "finial": 0.9
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.1,
+     "wrap": true
+    },
+    {
+     "id": "c4",
+     "name": "band",
+     "profile": "band",
+     "at": 1.5,
+     "from": "base",
+     "scale": 1.1,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.1,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.24,
+     "from": "top",
+     "scale": 1.0,
+     "wrap": true,
+     "dash": {
+      "width": 0.16,
+      "every": 0.55
+     }
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.28,
+     "depth": 0.1,
+     "spacing": 3,
+     "from": 0,
+     "to": 1.0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "lancets",
+     "kind": "window",
+     "walls": [
+      0,
+      2,
+      4,
+      6
+     ],
+     "count": 1,
+     "width": 0.5,
+     "height": 1.3,
+     "sill": 1.9,
+     "head": "pointed",
+     "depth": 0.25,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": true,
+     "room": true
+    },
+    {
+     "id": "o2",
+     "name": "panels",
+     "kind": "window",
+     "walls": [
+      1,
+      3,
+      5,
+      7
+     ],
+     "count": 1,
+     "width": 0.4,
+     "height": 1.0,
+     "sill": 0.45,
+     "head": "pointed",
+     "depth": 0.08,
+     "frame": 0.04,
+     "mullions": 0,
+     "hood": false,
+     "room": false
+    }
+   ],
+   "paint": {
+    "r:finial": "gold",
+    "r:cap": "gold"
+   }
+  }
+ ]
+}

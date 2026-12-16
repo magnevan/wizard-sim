@@ -11,7 +11,9 @@
  * - garden: the academy's garden wall: a dressed plinth, a limestone body, a saddleback coping, square piers with
  *   capped tops (a ball on gate and end piers); an iron gate;
  * - paling: a wooden paling: square posts with pointed heads, two rails, pointed pales; a paling gate with a brace;
- * - railing: iron railings with spear heads on a dressed stone plinth between stone piers; a double iron gate.
+ * - railing: iron railings with spear heads on a dressed stone plinth between stone piers; a double iron gate;
+ * - gateway: a road's open gate between two lodges (buildings the run stops at): only its grand leaves are drawn, tall,
+ *   blue-black iron with gilt scrolls, a star and spear heads, swung by the gate's `swing` back along the road's edges.
  * Every part is a six-sided block (a box, or a box pinched to a ridge or a point at its top): one mesh per material per
  * run, vertex coloured so every stone, pale and bar has its own tone over the material's painted texture. Gates stand
  * open (swung 75 degrees to the run's left) unless shut.
@@ -25,7 +27,7 @@ import * as THREE from 'three';
  * picture on the parts' own UVs, so its grain runs along each pale. Missing ones draw in plain colour.
  */
 export type FenceArt = { stone?: THREE.Material; wall?: THREE.Material; dressed?: THREE.Material; wood?: THREE.Texture | null };
-/** A fence.run as compiled (see fences.py): posts [x, y, ground before, ground after, kind, angle], spans [x0, y0, g0, x1, y1, g1], gates [x0, y0, x1, y1, g, kind, shut]. */
+/** A fence.run as compiled (see fences.py): posts [x, y, ground before, ground after, kind, angle], spans [x0, y0, g0, x1, y1, g1], gates [x0, y0, x1, y1, g, kind, shut, swing?]. */
 export type FenceRun = { style: string; hm: number; thick: number; src?: string; posts: (number | string)[][]; spans: number[][]; gates: (number | string)[][] };
 
 const M = 1 / 0.6;                  // u per metre (kit-render's yOf)
@@ -247,7 +249,7 @@ export function fenceMesh(run: FenceRun, art: FenceArt): THREE.Group {
     const x0 = +gt[0], y0 = +gt[1], x1 = +gt[2], y1 = +gt[3], L = Math.hypot(x1 - x0, y1 - y0);
     if (L < 1e-4) continue;
     const f: Frame = { ox: x0, oz: y0, dx: (x1 - x0) / L, dz: (y1 - y0) / L };
-    style.gate(parts, f, L, +gt[4], String(gt[5]), !!gt[6], run, rnd);
+    style.gate(parts, f, L, +gt[4], String(gt[5]), !!gt[6], run, rnd, gt[7] === undefined ? undefined : +gt[7]);
   }
   const mats = fenceMats(art);
   const ground = groundOf(run);
@@ -286,7 +288,7 @@ function fenceMats(art: FenceArt): Record<keyof Parts, THREE.Material> {
 type Style = {
   span(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number): void;
   post(P: Parts, p: Post, run: FenceRun, rnd: () => number): void;
-  gate(P: Parts, f: Frame, L: number, g: number, kind: string, shut: boolean, run: FenceRun, rnd: () => number): void;
+  gate(P: Parts, f: Frame, L: number, g: number, kind: string, shut: boolean, run: FenceRun, rnd: () => number, swing?: number): void;
 };
 const Y = (m: number) => m * M;
 /** Whether a station has a post or pier drawn (a run stopped at a building, or joined into another run, has none). */
@@ -450,6 +452,91 @@ function ironLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: () 
   void rnd;
 }
 
+// ---- the grand gate: a road's open gate between two lodges ----
+const BLUE_IRON = 0x1c2434, GOLD = 0xd8a43a;
+/**
+ * One prism in a leaf's plane: a bar from (s0, y0) to (s1, y1) (u), `hw` either side of its line in the plane and `ht`
+ * either side of the plane (c), so a bar can run at any slant (a star's ray, a scroll's chord).
+ */
+function bar(m: Mesher, f: Frame, s0: number, y0: number, s1: number, y1: number, hw: number, ht: number, col: THREE.Color) {
+  const ds = s1 - s0, dy = y1 - y0, l = Math.hypot(ds, dy) || 1, ns = (-dy / l) * hw, ny = (ds / l) * hw;
+  const v = [
+    at(f, s0 - ns, -ht, y0 - ny), at(f, s1 - ns, -ht, y1 - ny), at(f, s1 - ns, ht, y1 - ny), at(f, s0 - ns, ht, y0 - ny),
+    at(f, s0 + ns, -ht, y0 + ny), at(f, s1 + ns, -ht, y1 + ny), at(f, s1 + ns, ht, y1 + ny), at(f, s0 + ns, ht, y0 + ny),
+  ];
+  const mid = v.reduce((a, b) => a.clone().add(b), new THREE.Vector3()).multiplyScalar(1 / 8);
+  for (const q of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) {
+    const [a, b, c, d] = q.map((i) => v[i]);
+    const n = new THREE.Vector3().subVectors(c, a).cross(new THREE.Vector3().subVectors(d, b));
+    const centre = new THREE.Vector3().add(a).add(b).add(c).add(d).multiplyScalar(0.25);
+    if (n.dot(centre.sub(mid)) >= 0) { m.tri(a, b, c, col); m.tri(a, c, d, col); } else { m.tri(a, c, b, col); m.tri(a, d, c, col); }
+  }
+}
+/** A ring of `n` chords round (s, y), radius r (u), from angle a0 to a1 (radians; a whole ring by default). */
+function ring(m: Mesher, f: Frame, s: number, y: number, r: number, hw: number, ht: number, col: THREE.Color, a0 = 0, a1 = Math.PI * 2, n = 14) {
+  for (let k = 0; k < n; k++) {
+    const p = a0 + ((a1 - a0) * k) / n, q = a0 + ((a1 - a0) * (k + 1)) / n;
+    bar(m, f, s + Math.cos(p) * r, y + Math.sin(p) * r, s + Math.cos(q) * r, y + Math.sin(q) * r, hw, ht, col);
+  }
+}
+/**
+ * One leaf of a grand gate, hinged at s = 0 of `lf`, `w` u wide, `h` metres tall at its hinge and falling to 0.8 of
+ * that at its free end: a blue-black frame and bars, gilt spear heads along its top, and in its middle band a gilt
+ * star between scroll rings, a crescent moon toward its free end. All geometry, no picture: a few hundred small
+ * prisms a leaf, one mesh with the run's other iron.
+ */
+function grandLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: () => number) {
+  const iron = tone(BLUE_IRON, rnd, 0.06), gold = tone(GOLD, rnd, 0.05), t = 0.022 * M;
+  const top = (s: number) => g + h - h * 0.2 * (s / w);           // metres: the top rail's height along the leaf
+  // stiles, rails
+  upright(P.iron, lf, 0.05 * M, 0, 0.05 * M, t * 1.4, Y(g + 0.03), Y(g + h + 0.1), iron);
+  point(P.iron, lf, 0.05 * M, 0, 0.07 * M, 0.07 * M, Y(g + h + 0.1), Y(g + h + 0.32), gold);
+  upright(P.iron, lf, w - 0.04 * M, 0, 0.04 * M, t * 1.2, Y(g + 0.03), Y(top(w) + 0.04), iron);
+  ball(P.iron, lf, w - 0.04 * M, 0, Y(top(w) + 0.04) + 0.06 * M, 0.06 * M, gold);
+  bar(P.iron, lf, 0, Y(g + 0.14), w, Y(g + 0.14), 0.035 * M, t, iron);
+  bar(P.iron, lf, 0, Y(g + 0.62), w, Y(g + 0.62), 0.03 * M, t, iron);
+  const band = Math.min(1.0, h - 0.95);                            // the scroll band's height (m), over the lower rail
+  bar(P.iron, lf, 0, Y(g + 0.62 + band), w, Y(g + 0.62 + band), 0.03 * M, t, iron);
+  bar(P.iron, lf, 0, Y(top(0)), w, Y(top(w)), 0.04 * M, t, iron);
+  // the bars: through the lower panel and over the band to the top rail, every other one with a gilt spear head
+  const n = Math.max(3, Math.round(w / (0.15 * M)));
+  for (let k = 1; k < n; k++) {
+    const s = (w * k) / n, y1 = top(s);
+    upright(P.iron, lf, s, 0, 0.012 * M, t * 0.8, Y(g + 0.14), Y(g + 0.62), iron);
+    upright(P.iron, lf, s, 0, 0.012 * M, t * 0.8, Y(g + 0.62 + band), Y(y1), iron);
+    if (k % 2 === 0) point(P.iron, lf, s, 0, 0.035 * M, 0.03 * M, Y(y1), Y(y1 + 0.2), gold);
+  }
+  // the band: scroll rings along it, a star in the middle, a crescent toward the free end
+  const yb = Y(g + 0.62 + band / 2), rb = Y(band / 2) * 0.82, hw = 0.016 * M;
+  const nr = Math.max(2, Math.round(w / (2 * rb + 0.1 * M)));
+  for (let k = 0; k < nr; k++) {
+    const s = (w * (k + 0.5)) / nr;
+    if (Math.abs(s - w / 2) < rb * 1.2 || Math.abs(s - w * 0.82) < rb * 1.2) continue;
+    ring(P.iron, lf, s, yb, rb, hw, t * 0.7, gold);
+    ring(P.iron, lf, s, yb, rb * 0.45, hw, t * 0.7, gold, 0.6, Math.PI * 1.7, 8);
+  }
+  const sc = w / 2, R = rb * 1.15;
+  ring(P.iron, lf, sc, yb, R, hw, t, gold);
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4, r = k % 2 ? R * 0.62 : R * 0.98;
+    bar(P.iron, lf, sc, yb, sc + Math.cos(a) * r, yb + Math.sin(a) * r, k % 2 ? hw : hw * 1.8, t * 1.2, gold);
+  }
+  ball(P.iron, lf, sc, 0, yb, 0.07 * M, gold);
+  const sm = w * 0.82;
+  if (sm + rb < w) ring(P.iron, lf, sm, yb, rb * 0.8, hw * 1.6, t, gold, Math.PI * 0.35, Math.PI * 1.65, 10);
+}
+/**
+ * A grand gate: two leaves, each half the opening, hinged at its edges and swung `swing` degrees (as SWING turns: the
+ * leaf at the far edge turns the other way, so both stand on the same side), or shut across it.
+ */
+function grandGate(P: Parts, f: Frame, L: number, g: number, h: number, shut: boolean, swing: number, rnd: () => number) {
+  const w = L / 2 - 0.05, a = THREE.MathUtils.degToRad(swing);
+  const left: Frame = { ox: f.ox, oz: f.oz, dx: f.dx, dz: f.dz }, e = at(f, L, 0, 0);
+  const right: Frame = { ox: e.x, oz: e.z, dx: -f.dx, dz: -f.dz };
+  grandLeaf(P, shut ? left : turned(left, a), w, g, h, rnd);
+  grandLeaf(P, shut ? right : turned(right, -a), w, g, h, rnd);
+}
+
 // ---- the paling ----
 const WOOD = 0xe0d6c6;   // weathered timber, over the deck's grain greyed (kit-render fenceArt)   // weathered timber: the deck's paint greyed
 function palingSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
@@ -531,5 +618,10 @@ const STYLES: Record<string, Style> = {
       ironLeaf(P, leafFrame(f, h + 0.03 * M, false, shut), w, g, run.hm - 0.15, rnd);
       ironLeaf(P, leafFrame(f, L - h - 0.03 * M, true, shut), w, g, run.hm - 0.15, rnd);
     },
+  },
+  gateway: {
+    span: () => {},
+    post: () => {},
+    gate: (P, f, L, g, _k, shut, run, rnd, swing) => grandGate(P, f, L, g, run.hm, shut, swing ?? 75, rnd),
   },
 };

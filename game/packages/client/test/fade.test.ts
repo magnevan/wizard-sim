@@ -102,6 +102,15 @@ describe('building fade, eaves and ranges', () => {
     ]);
     expect(links).toEqual([[1], [0], [0], [], []]);
   });
+  it('fades a turret rising out of a pavilion, and a grown volume with the one it grew from, both ways', () => {
+    const links = rangeLinks([
+      { id: 'e', poly: [[0, 0], [3, 0], [3, 3], [0, 3]], base: 0, top: 8.6 },          // a pavilion
+      { id: 't', poly: [[2, 2], [4, 2], [4, 4], [2, 4]], base: 4.2, top: 11 },          // a turret corbelled out of its corner
+      { id: 'm', poly: [[10, 0], [20, 0], [20, 4], [10, 4]], base: 4.4, top: 14 },      // an upper range
+      { id: 'x', of: 'm', poly: [[14, 4], [16, 4], [16, 5], [14, 5]], base: 4.4, top: 15 },   // its cross gable, only touching it
+    ]);
+    expect(links).toEqual([[1], [0], [3], [2]]);
+  });
   it('links a merged building\'s volumes (mergeBuilding sets fadeLinks)', () => {
     const v = (id: string, poly: number[][], base: number, top: number): Volume => ({ id, name: id, poly: poly as Pt[], base, top, roof: { ...defaultRoof(), kind: 'flat' } });
     const vols = [v('a', [[0, 0], [5, 0], [5, 3], [0, 3]], 0, 3), v('b', [[1, 1], [4, 1], [4, 2], [1, 2]], 3, 5), v('c', [[8, 0], [10, 0], [10, 3], [8, 3]], 0, 3)];

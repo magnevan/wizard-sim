@@ -14,18 +14,22 @@ import scene from '../src/lab/kit-buildings.json';
 const BUILDINGS = join(__dirname, '../../../../tools/kit/buildings');
 type Geo = { src: string; building: string; volumes: { id: string; poly: number[][] }[]; columns?: { vol: string; poly: number[][] }[] };
 const OUT: Record<string, Pt> = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
+const objects = (JSON.parse(readFileSync(join(__dirname, '../../../../tools/kit/scenes/buildings.scene.json'), 'utf8')) as { objects: { id: string; front?: string; turn?: number }[] }).objects;
+/** A building object's front as the scene's (dx, dy): its compass bearing `turn` (0 north, 90 east) or its N/E/S/W (compile.py front_of). */
+const frontOf = (o: { front?: string; turn?: number }): Pt => (typeof o.turn === 'number' ? [Math.sin((o.turn * Math.PI) / 180), -Math.cos((o.turn * Math.PI) / 180)] : OUT[o.front ?? 'S']);
 
 describe('buildings in the game', () => {
   const data = scene as unknown as { G: number; instances: { p: string; x: number; y: number; rot: number; src: string; range?: RangeOpts }[]; buildings: Geo[] };
-  it('the yard stands stone-demo and two range pieces, with their outlines and columns where their files put them', () => {
-    expect(data.buildings.map((b) => b.building)).toEqual(['stone-demo', 'range-academy', 'range-academy']);
+  it('the yard stands stone-demo and three range pieces (one turned to a bearing), with their outlines and columns where their files put them', () => {
+    expect(data.buildings.map((b) => b.building)).toEqual(['stone-demo', 'range-academy', 'range-academy', 'range-academy']);
     const bad: string[] = [];
     for (const b of data.buildings) {
       const it = data.instances.find((i) => i.src === b.src)!;
       // a range piece stands its file stretched and raised as its placement says (range.ts; compile.py range_of)
       const doc = rangeOf(JSON.parse(readFileSync(join(BUILDINGS, `${b.building}.building.json`), 'utf8')) as Building, it.range);
-      const d: Pt = [Math.cos(it.rot), Math.sin(it.rot)];
-      expect(Object.values(OUT).some((o) => Math.hypot(o[0] - d[0], o[1] - d[1]) < 1e-9)).toBe(true);
+      // the instance faces where its object says, and the game turns it by that (kit-render: rot)
+      const d: Pt = [Math.cos(it.rot), Math.sin(it.rot)], want = frontOf(objects.find((o) => o.id === b.src)!);
+      if (Math.hypot(want[0] - d[0], want[1] - d[1]) > 1e-9) bad.push(`${b.src} faces (${d}), not (${want})`);
       const all = doc.volumes.filter((v) => v.poly.length >= 3).flatMap((v) => v.poly).map((p) => [p[0] * doc.cell, p[1] * doc.cell]);
       const mx = (Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2, my = (Math.min(...all.map((p) => p[1])) + Math.max(...all.map((p) => p[1]))) / 2;
       // plan +x along (dy, -dx), plan +y along the front (dx, dy); metres to u

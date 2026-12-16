@@ -32,6 +32,27 @@ export interface Mood {
   haze?: { col: number; top: number; depth: number; max: number };
   /** A glitter of sun on the water toward the sun (kit-water.ts), its strength; none without it. */
   glitter?: number;
+  /**
+   * Leaf shade: the dappled shadow of trees out of view, cast along the sun onto ground and walls alike (kit-ground.ts
+   * cloudify), its darkness (0 to 1) and its patches' size (1: about 26 u across). None without it.
+   */
+  dapple?: { k: number; size: number };
+  /** How much sun the cast shadows keep, 0 to 1 (the light's shadow.intensity is 1 minus it): with a strong blue sky
+   * fill, a lifted shadow reads cool and luminous rather than black. None without it. */
+  shadowLift?: number;
+  /** How wide a far-cast shadow's soft edge is, in u (kit-ground.ts clShadow): the blur grows with how far
+   * the caster stands above what it shades, so a tall range's shadow lands with a soft edge while a wizard's or a
+   * cornice's stays tight. The sun's own crisp shadow without it. */
+  softShadow?: number;
+  /** How much more sky a shaded upward face takes (kit-ground.ts clFill, with softShadow): a shadow on dark setts stays
+   * cool and luminous instead of near black. */
+  shadeFill?: number;
+  /** Lusher grass, 0 to 1 (kit-ground.ts grLush); the lawn as painted without it. */
+  lush?: number;
+  /** The water's colours (kit-water.ts WATER's shallow, deep and sky); WATER's own without it. */
+  water?: { shallow: number; deep: number; sky: number };
+  /** Contact shade where things meet the ground, from a height map baked at the scene's load (0 to 1); none without it. */
+  contact?: number;
 }
 
 /** Day is the kit's light as tuned (kit-render.ts setupStage). */
@@ -40,15 +61,19 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0 },
   dusk: { sun: 1.9, sunCol: 0xffa872, sunAt: [-44, 24, 26], sky: 0x7f86c0, ground: 0x4a3a40, hemi: 0.6, env: 0.15, bg: 0x2a2230, exposure: 1,
     clouds: 0.6, sheen: 0.5, shadow: 4096, lamps: 0.45, carry: 0, carryRange: 0 },
-  // the morning the postings are read: a low warm sun from the east and long soft shadows, a cool sky fill so the
-  // shadows read blue-violet, haze in the depths below, the sun glittering on the water
-  morning: { sun: 3.5, sunCol: 0xffcf9c, sunAt: [44, 24, -10], sky: 0xa8b2f4, ground: 0x4e4458, hemi: 0.75, env: 0.3, bg: 0x2a2d3c, exposure: 1.1,
-    clouds: 1.25, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
-    haze: { col: 0xbccbe2, top: 2, depth: 22, max: 0.45 }, glitter: 1 },
+  // the morning the postings are read: a warm sun from the west-south-west at about 37°, high enough to reach into the start court, so the faces toward the camera catch it
+  // grazing and long shadows fall to the right; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
+  // dappling ground and walls; dark feet where things meet the ground; haze in the depths below; the water glittering
+  morning: { sun: 6, sunCol: 0xffd28c, sunAt: [-44, 35, 14], sky: 0x8ab8f5, ground: 0x4a5670, hemi: 1.05, env: 0.25, bg: 0x2a2d3c, exposure: 1.02,
+    clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
+    haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.8, size: 1 }, contact: 0.8,
+    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.1, softShadow: 0.7, shadeFill: 0.8 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
 export type MoodName = keyof typeof MOODS;
+/** A scene's own mood when ?mood= names none (others: day). */
+export const SCENE_MOOD: Record<string, string> = { opening: 'morning' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {
@@ -70,6 +95,19 @@ export const MOOD_U = {
   mdPlant: { value: new THREE.Color(1, 1, 1) },
   /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
   mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
+  /** The world's shade (kit-ground.ts cloudify): x the leaf shade's darkness, y the contact shade's, z the leaf patches' size. */
+  mdShade: { value: new THREE.Vector4(0, 0, 1, 0) },
+  /** The scene's heights seen from above (lamp-bake.ts bakeHeights) and their box: x0, z0, 1 / width, 1 / depth (u). */
+  mdHeight: { value: null as THREE.Texture | null },
+  mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** The sun's soft far-cast shadow (kit-ground.ts clShadow): x the widest edge's radius in the shadow map's uv (0: the
+   * stock filter), y the map's depth per u. */
+  mdSoft: { value: new THREE.Vector2(0, 0) },
+  /** How much more sky shaded dark ground takes (Mood.shadeFill). */
+  mdFill: { value: 0 },
+  /** Where the wizards stand, for their own soft contact shade (the height bake can't see them): x, z, the ground's y,
+   * and its reach in u (0: none); the view sets them each frame. */
+  mdFeet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
 };
 
 /**
@@ -199,7 +237,10 @@ export function applyMood(name: string, st: MoodStage): Mood {
   if (m.haze) { if (!hazeChunks) installHaze(m.haze.max); st.scene.fog = new THREE.Fog(m.haze.col, 0, -1); }
   else st.scene.fog = null;
   MOOD_U.mdSun.value.w = m.glitter ?? 0;
+  MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, 0);
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
+  st.sun.shadow.intensity = 1 - (m.shadowLift ?? 0);
+  const shc = st.sun.shadow.camera; MOOD_U.mdSoft.value.set((m.softShadow ?? 0) / (shc.right - shc.left), 1 / (shc.far - shc.near)); MOOD_U.mdFill.value = m.shadeFill ?? 0;
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds;
   WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;
   // plants paint their own light and shade, so they take the light's level and colour as one tint: sun and sky, against day's

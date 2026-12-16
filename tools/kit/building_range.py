@@ -3,6 +3,8 @@ and roof. Kept free of shapely, so the game's tests can run it (building-in-game
 why: code/2026-12-15-building-range-pieces"""
 import json, math
 
+from building_features import GROUND_TOWER  # a tower starting this high is a turret, corbelled out
+
 
 def _round(x):
     """JavaScript's Math.round (halves up)."""
@@ -90,6 +92,11 @@ def range_of(doc, opts):
                 if v['id'] in ids:
                     for o in v.get('openings') or []:
                         if (o.get('rows') or 1) >= 1 and o['sill'] < r['storey']: o['rows'] = max(1, (o.get('rows') or 1) + _round(d / r['storey']))
+            # a turret keeps its place under the wall top: it starts as much higher or lower as the wall moved, never so low it stands on the ground
+            for v in vols:
+                if v['id'] in ids:
+                    for f in v.get('features') or []:
+                        if f.get('kind') == 'tower' and _num(f.get('from')) and f['from'] >= GROUND_TOWER: f['from'] = round(max(GROUND_TOWER, f['from'] + d), 4)
     if opts.get('roof') in RANGE_ROOFS:
         for v in vols:
             if (v['id'] in r['roofs'] if r.get('roofs') is not None else main(v)): v['roof']['kind'] = opts['roof']

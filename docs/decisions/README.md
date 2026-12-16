@@ -109,6 +109,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
 - 2026-12-16 · [Plain cobble frays where it meets lawn with nothing between](code/2026-12-16-fraying-cobble.md)
+- 2026-12-16 · [Calmer lawn sweeps, and leaf shade only where trees could cast it](code/2026-12-16-lawn-sweeps-and-open-leaf-shade.md)
 - 2026-12-16 · [Leaf shade follows a baked canopy, and upright faces in shade lose sky](code/2026-12-16-leaf-shade-canopy-and-upright-faces.md)
 - 2026-12-16 · [The morning's leaf shade and contact shade live in the clouds' shader, fed by a height bake](code/2026-12-16-morning-leaf-and-contact-shade.md)
 - 2026-12-16 · [Plants along the walks are laid by rule in the district's generator](code/2026-12-16-planting-by-rule.md)

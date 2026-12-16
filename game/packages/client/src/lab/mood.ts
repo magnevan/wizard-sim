@@ -37,6 +37,8 @@ export interface Mood {
    * cloudify), its darkness (0 to 1) and its patches' size (1: about 30 u across). None without it.
    */
   dapple?: { k: number; size: number };
+  /** Lusher grass, 0 to 1 (kit-ground.ts grLush); the lawn as painted without it. */
+  lush?: number;
   /** The water's colours (kit-water.ts WATER's shallow, deep and sky); WATER's own without it. */
   water?: { shallow: number; deep: number; sky: number };
   /** Contact shade where things meet the ground, from a height map baked at the scene's load (0 to 1); none without it. */
@@ -52,10 +54,10 @@ export const MOODS: Record<string, Mood> = {
   // the morning the postings are read: a low warm sun from the north-west behind the scene, so long shadows fall toward
   // the camera and to the right; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
   // dappling ground and walls; dark feet where things meet the ground; haze in the depths below; the water glittering
-  morning: { sun: 5, sunCol: 0xffd896, sunAt: [-34, 24, -30], sky: 0x7aaef0, ground: 0x3c4660, hemi: 0.78, env: 0.2, bg: 0x2a2d3c, exposure: 0.94,
+  morning: { sun: 6, sunCol: 0xffd28c, sunAt: [-34, 24, -30], sky: 0x8ab8f5, ground: 0x4a5670, hemi: 1.05, env: 0.25, bg: 0x2a2d3c, exposure: 1.02,
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
-    haze: { col: 0xa8d8e4, top: 2, depth: 22, max: 0.22 }, glitter: 3, dapple: { k: 0.8, size: 1 }, contact: 0.8,
-    water: { shallow: 0x3fe0cc, deep: 0x0a8a9a, sky: 0x9fe6ee } },
+    haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.8, size: 1 }, contact: 0.8,
+    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };

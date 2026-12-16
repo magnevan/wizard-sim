@@ -15,7 +15,7 @@ GAP = 0.25       # corners between the paving's edge and a lodge's face
 WALL = 6.0       # corners: how far each low wall runs east from its lodge
 
 
-def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.4, wall_h=1.4, emblem='arcane', gap=GAP, wall=WALL, plants_s=True):
+def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h=1.4, emblem='star', gap=GAP, wall=WALL, plants_s=True):
     """The objects of one gate across a road whose paving runs from edge_n to edge_s (corners: where the compiler draws
     its edge, half a corner outside its outermost paved corners). plants_s False leaves the south wall's foot bare."""
     r = LODGE_R[lodge]
@@ -43,8 +43,8 @@ def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.4, wall_h
 
 # the court's main gate: the east road's paved corners run from 15 to 18 (court.scene.json); its south lodge stands
 # on the cliff's lip, so it keeps a smaller gap (still enough for the leaves' stubs to stay off the paving) and no planting south of its wall
-COURT = dict(prefix='gate-main', name='the main gate at the east road\'s end, on to the battery', x=93, edge_n=14.5, edge_s=18.5,
-             lodge='gate-lodge-main', leaf_h=3.0, wall_h=1.5, gap=0.2, plants_s=False)
+COURT = dict(prefix='gate-main', name='the main gate at the east road\'s end, on to the battery', x=90, edge_n=14.5, edge_s=18.5,
+             lodge='gate-lodge-main', leaf_h=3.6, wall_h=1.5, gap=0.2, plants_s=False)
 
 if __name__ == '__main__' and sys.argv[1:] == ['court']:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

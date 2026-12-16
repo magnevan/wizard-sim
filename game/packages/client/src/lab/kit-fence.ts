@@ -495,7 +495,7 @@ function grandLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: ()
   ball(P.iron, lf, w - 0.04 * M, 0, Y(top(w) + 0.04) + 0.06 * M, 0.06 * M, gold);
   bar(P.iron, lf, 0, Y(g + 0.14), w, Y(g + 0.14), 0.035 * M, t, iron);
   bar(P.iron, lf, 0, Y(g + 0.62), w, Y(g + 0.62), 0.03 * M, t, iron);
-  const band = Math.min(1.0, h - 0.95);                            // the scroll band's height (m), over the lower rail
+  const band = Math.min(Math.max(h * 0.42, 0.8), 1.5, h - 0.95);   // the scroll band's height (m), over the lower rail
   bar(P.iron, lf, 0, Y(g + 0.62 + band), w, Y(g + 0.62 + band), 0.03 * M, t, iron);
   bar(P.iron, lf, 0, Y(top(0)), w, Y(top(w)), 0.04 * M, t, iron);
   // the bars: through the lower panel and over the band to the top rail, every other one with a gilt spear head
@@ -506,24 +506,31 @@ function grandLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: ()
     upright(P.iron, lf, s, 0, 0.012 * M, t * 0.8, Y(g + 0.62 + band), Y(y1), iron);
     if (k % 2 === 0) point(P.iron, lf, s, 0, 0.035 * M, 0.03 * M, Y(y1), Y(y1 + 0.2), gold);
   }
-  // the band: scroll rings along it, a star in the middle, a crescent toward the free end
-  const yb = Y(g + 0.62 + band / 2), rb = Y(band / 2) * 0.82, hw = 0.016 * M;
-  const nr = Math.max(2, Math.round(w / (2 * rb + 0.1 * M)));
-  for (let k = 0; k < nr; k++) {
-    const s = (w * (k + 0.5)) / nr;
-    if (Math.abs(s - w / 2) < rb * 1.2 || Math.abs(s - w * 0.82) < rb * 1.2) continue;
-    ring(P.iron, lf, s, yb, rb, hw, t * 0.7, gold);
-    ring(P.iron, lf, s, yb, rb * 0.45, hw, t * 0.7, gold, 0.6, Math.PI * 1.7, 8);
-  }
-  const sc = w / 2, R = rb * 1.15;
-  ring(P.iron, lf, sc, yb, R, hw, t, gold);
+  // the band: a gilt star in the middle, C-scrolls in two rows either side of it, a crescent over the star
+  const yb = Y(g + 0.62 + band / 2), Bu = Y(band), hw = 0.016 * M, sc = w / 2, R = Math.min(Bu * 0.42, w * 0.26);
   for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4, r = k % 2 ? R * 0.62 : R * 0.98;
-    bar(P.iron, lf, sc, yb, sc + Math.cos(a) * r, yb + Math.sin(a) * r, k % 2 ? hw : hw * 1.8, t * 1.2, gold);
+    const a = (k * Math.PI) / 4 + Math.PI / 2, r = k % 2 ? R * 0.62 : R;
+    for (const [l, q] of [[1, 0.35], [0.7, 0.75], [0.4, 1.3]]) {          // a stepped taper, broad at the heart
+      bar(P.iron, lf, sc, yb, sc + Math.cos(a) * r * l, yb + Math.sin(a) * r * l, hw * q * (k % 2 ? 1.6 : 2.4), t * 1.2, gold);
+    }
   }
-  ball(P.iron, lf, sc, 0, yb, 0.07 * M, gold);
-  const sm = w * 0.82;
-  if (sm + rb < w) ring(P.iron, lf, sm, yb, rb * 0.8, hw * 1.6, t, gold, Math.PI * 0.35, Math.PI * 1.65, 10);
+  ring(P.iron, lf, sc, yb, R * 0.4, hw * 0.8, t, gold);
+  ball(P.iron, lf, sc, 0, yb, 0.06 * M, gold);
+  const gap = R * 1.05;
+  for (const [lo, hi, dir] of [[0.05 * M, sc - gap, -1], [sc + gap, w - 0.05 * M, 1]] as const) {
+    const n = Math.max(1, Math.floor((hi - lo) / (2.1 * Bu * 0.2))), rs = Math.min(Bu * 0.2, (hi - lo) / (2.1 * n));
+    for (let k = 0; k < n; k++) {
+      const x = lo + (hi - lo) * (k + 0.5) / n;
+      const rows = Math.max(2, Math.floor((Bu * 0.92) / (2.1 * rs)));
+      for (let j = 0; j < rows; j++) {
+        const y = yb + (j - (rows - 1) / 2) * 2.1 * rs, open = (dir > 0 ? 0 : Math.PI) + ((j + k) % 2 ? Math.PI : 0);   // the Cs alternate, as in a scroll panel
+        ring(P.iron, lf, x, y, rs, hw, t * 0.7, gold, open + 0.45, open + Math.PI * 2 - 0.45, 12);
+        ring(P.iron, lf, x, y, rs * 0.42, hw, t * 0.7, gold, open + 0.6, open + Math.PI * 1.6, 7);
+      }
+    }
+  }
+  const ym = Y(g + 0.62 + band) + (Y(top(sc)) - Y(g + 0.62 + band)) * 0.42, rm = Bu * 0.16;
+  if (ym + rm < Y(top(sc))) ring(P.iron, lf, sc, ym, rm, hw * 1.6, t, gold, Math.PI * 0.35, Math.PI * 1.65, 10);
 }
 /**
  * A grand gate: two leaves, each half the opening, hinged at its edges and swung `swing` degrees (as SWING turns: the

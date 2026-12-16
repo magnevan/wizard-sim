@@ -36,6 +36,65 @@ CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
 RAMP_PAVED = ('road', 'paving', 'plaza', 'cobble', 'cobbles', 'setts', 'flags', 'coast', 'weathered', 'dirt')   # a ramp takes its foot's paving if it is one of these, else it is a road
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
+# gateways (planting.py keeps them clear; compile warns on a blocking plant in one; why: code/2026-12-16-planting-by-rule):
+# where a lawn meets paving, two groups of uprights standing along that edge mark a way onto the lawn between them. A
+# group: a pillar (UPRIGHTS) and the lamps on its level within GATE_GROUP u of it (a pier with its
+# lamp, as at the court's road edges; lamps alone along a kerb are a row, not a gate; each pillar its own group). Two groups are a gateway when they
+# stand along the same lawn edge, next to each other along it (so a row of piers gives one gateway per gap, never one
+# across another), on one level with no wall or parapet between, their gap along the edge GATE_GAP u. The gateway is
+# the edge between them, open GATE_LAWN u onto the lawn and GATE_PAVE u onto the paving.
+UPRIGHTS = {'setpiece.gate-pier': 'pillar', 'setpiece.pier-round': 'pillar', 'setpiece.post': 'pillar', 'setpiece.gate-tower': 'pillar',
+            'vignette.lamp': 'lamp', 'dress.lamp': 'lamp', 'dress.lantern-post': 'lamp'}
+GATE_GROUP, GATE_ANCHOR, GATE_GAP, GATE_LAWN, GATE_PAVE = 6.0, 5.0, (2.0, 15.0), 12.0, 3.0
+LAWN_MATS = ('meadow', 'lawn', 'woods')
+
+
+def gateways(inst, floors, buildings=()):
+    """The gateways of a compiled scene (its instances, floors and buildings, all in u): a list of shapely polygons."""
+    from shapely.ops import linemerge
+    lawn = unary_union([Polygon(p[0], p[1:]).buffer(0) for f in floors if f['mat'] in LAWN_MATS for p in f['polys']])
+    hard = unary_union([Polygon(p[0], p[1:]).buffer(0) for f in floors if f['mat'] in RAMP_PAVED + ('plaza',) for p in f['polys']])
+    if lawn.is_empty or hard.is_empty: return []
+    cut = lawn.boundary.intersection(hard.buffer(0.3))
+    parts = [g for g in getattr(cut, 'geoms', [cut]) if g.geom_type in ('LineString', 'MultiLineString')]
+    parts = [q for g in parts for q in getattr(g, 'geoms', [g])]
+    edge = linemerge(parts) if len(parts) > 1 else (parts[0] if parts else None)
+    lines = [g for g in getattr(edge, 'geoms', [edge]) if g is not None and g.geom_type == 'LineString' and g.length > 0]
+    walls = unary_union([LineString([(i['x'], i['y']), (i['x2'], i['y2'])]) for i in inst
+                         if re.match(r'^edge\.(wall|parapet|retain)', i['p']) and 'x2' in i] +
+                        [Polygon(v['poly']) for b in buildings for v in b['volumes'] if v['role'] != 'landing'])
+    ups = [(UPRIGHTS[i['p']], i['x'], i['y'], i.get('h', 0), max(KIT['pieces'][i['p']].get('footprint', [0, 0])) / 2) for i in inst if i['p'] in UPRIGHTS]
+    # a group: each pillar with the lamps standing within GATE_GROUP u of it (a lamp joins its nearest pillar)
+    pillars = [u for u in ups if u[0] == 'pillar']
+    groups = {k: [p] for k, p in enumerate(pillars)}
+    for u in ups:
+        if u[0] == 'pillar': continue
+        near = [(math.hypot(u[1] - p[1], u[2] - p[2]), k) for k, p in enumerate(pillars) if abs(u[3] - p[3]) <= 0.35]
+        if near and min(near)[0] <= GATE_GROUP: groups[min(near)[1]].append(u)
+    out = []
+    for ln in lines:
+        on = []   # (from, to along the line, the group's level) of each group with a pillar standing along this edge
+        for g in groups.values():
+            if ln.distance(Point(g[0][1], g[0][2])) > GATE_ANCHOR: continue   # its pillar stands along this edge
+            ss = [(ln.project(Point(u[1], u[2])), u[4]) for u in g]
+            on.append((min(t - r for t, r in ss), max(t + r for t, r in ss), g[0][3], g))
+        on.sort(key=lambda q: q[0])
+        for (a0, a1, ha, ga), (b0, b1, hb, gb) in zip(on, on[1:]):
+            if abs(ha - hb) > 0.35 or not (GATE_GAP[0] <= b0 - a1 <= GATE_GAP[1]): continue
+            pa, pb = ln.interpolate(a1), ln.interpolate(b0)
+            if not walls.is_empty and LineString([pa, pb]).crosses(walls): continue
+            from shapely.ops import substring
+            gap = substring(ln, a1, b0)
+            out.append(unary_union([gap.buffer(GATE_LAWN, cap_style='flat').intersection(lawn), gap.buffer(GATE_PAVE, cap_style='flat')]))
+    return out
+
+
+def blocking(piece):
+    """A plant that stops a walker (room.py walls off what stands over 0.3 m): a shrub or a tree, not a drift or flowers."""
+    pc = KIT['pieces'].get(piece, {})
+    return bool((pc.get('grow') or {}).get('kind')) and pc.get('height', 0) > 0.3
+
+
 VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
 
 
@@ -1560,7 +1619,27 @@ def compile_scene(sc):
         out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=T[ch]['mat'], polys=polys))
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
-    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}))
+    # ---- a blocking plant in a gateway, or within 1 u of a door, a stair's head or foot: warn (planting.py keeps clear
+    # of them by rule; a plant set by hand or by another rule is caught here and in the map editor's findings)
+    gates = gateways(inst, out_floors, b_geo or ())
+    zones = [(z, 'a gateway') for z in gates]
+    for i in inst:
+        if i['p'] == 'connector.flight':
+            ln = math.hypot(i['dx'], i['dy']) or 1; ox, oy = i['dx'] / ln * i['len'], i['dy'] / ln * i['len']
+            for a_, b_ in (((i['x'], i['y']), (i['x2'], i['y2'])), ((i['x'] + ox, i['y'] + oy), (i['x2'] + ox, i['y2'] + oy))):
+                zones.append((LineString([a_, b_]).buffer(1.0), f"{i.get('name', 'a flight')}'s head or foot"))
+        elif i['p'] == 'edge.wall.door' and 'x2' in i:
+            zones.append((LineString([(i['x'], i['y']), (i['x2'], i['y2'])]).buffer(1.0), 'a door'))
+    for o in kind('marker'):
+        if str(o.get('id', '')).startswith('door'): zones.append((Point(o['at'][0] * G, o['at'][1] * G).buffer(1.0), f"door {o['id']}"))
+    for i in inst:
+        if not str(i['p']).startswith('setpiece.') or not blocking(i['p']): continue
+        for z, what in zones:   # its stem in the way (its leaves may brush a gateway's edge)
+            if z.contains(Point(i['x'], i['y'])):
+                err('plant-in-way', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a blocking plant in {what}",
+                    (i['x'] / G, i['y'] / G), [i.get('src')], 'warning'); break
+    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}),
+                  **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 
 
 def compile_layout(name):

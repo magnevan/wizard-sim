@@ -188,6 +188,28 @@ function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMateria
   m.map = t;
   return m;
 }
+/**
+ * Made models standing on a thin ground slab of their own, by how high (u over the model's lowest point) the slab
+ * reaches: as model_base.py SKIP, where the laid paving's edge leaves it out. The great hall's runs on under its
+ * archway, a flat untextured floor over the road's paving, which showed where the passage opens.
+ */
+const GROUND_SLAB: Record<string, number> = { 'great-hall': 0.15 };
+/** Takes out of a model every triangle lying wholly within `skip` u of its lowest point: its ground slab. */
+export function dropGroundSlab(root: THREE.Object3D, skip: number) {
+  root.updateMatrixWorld(true);
+  const y0 = new THREE.Box3().setFromObject(root).min.y, v = new THREE.Vector3();
+  root.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh) return;
+    const geo = m.geometry, pos = geo.getAttribute('position'), idx = geo.getIndex();
+    const tri = idx ? Array.from(idx.array) : Array.from({ length: pos.count }, (_, i) => i);
+    const up = (i: number) => v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).y > y0 + skip;
+    const keep: number[] = [];
+    for (let t = 0; t + 2 < tri.length; t += 3) if (up(tri[t]) || up(tri[t + 1]) || up(tri[t + 2])) keep.push(tri[t], tri[t + 1], tri[t + 2]);
+    if (keep.length === tri.length) return;
+    const g2 = geo.clone(); g2.setIndex(keep); m.geometry = g2;
+  });
+}
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};
@@ -196,6 +218,7 @@ export async function loadKitArt(): Promise<void> {
     g.scene.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = c.receiveShadow = true; });
     out[p.split('/').pop()!.replace('.glb', '')] = g.scene;
   })));
+  for (const [n, skip] of Object.entries(GROUND_SLAB)) if (out[n]) dropGroundSlab(out[n], skip);
   ART = GIVEN ? { ...ART, ...out } : out;
   // the made ground pieces take a decal too (their materials are theirs alone)
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });

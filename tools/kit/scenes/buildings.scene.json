@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "buildings",
   "G": 2,
-  "notes": "A flat yard for trying buildings in the game (docs/threads/building-kit.md): stone-demo stands north of the middle, its porch and landing toward the starts; south of the starts the range piece range-academy stands twice, short and one storey under a hip roof, and long with three storeys. East of them the gatehouse family stands in a row from west to east, each way open north to south: the main gate, a standard gate and a postern; south of them the one-towered forms facing west, as on a road running east to west. The lawn round the outside is nobody's ground.",
+  "notes": "A flat yard for trying buildings in the game (docs/threads/building-kit.md): stone-demo stands north of the middle, its porch and landing toward the starts; south of the starts the range piece range-academy stands twice, short and one storey under a hip roof, and long with three storeys. East of them the gatehouse family stands in a row from west to east: the main gate and a standard gate, each across a way running east to west under the camera, and a postern, its way open north to south. The lawn round the outside is nobody's ground.",
   "terraces": [
     {"id": "t-lawn", "glyph": "L", "name": "the lawn round the yard", "h": -1.2, "mat": "lawn", "edge": "open", "walk": false},
     {"id": "t-yard", "glyph": "P", "name": "the yard", "h": 0, "mat": "plaza", "edge": "parapet"}
@@ -58,8 +58,6 @@
     {"id": "g1", "kind": "building", "building": "gate-main", "at": [58, 20], "front": "S", "name": "the main gate of the gatehouse family"},
     {"id": "g2", "kind": "building", "building": "gate-standard", "at": [74, 20], "front": "S", "name": "a standard gate"},
     {"id": "g3", "kind": "building", "building": "gate-postern", "at": [86, 20], "front": "S", "name": "a postern"},
-    {"id": "g4", "kind": "building", "building": "gate-standard-side", "at": [70, 33], "front": "W", "name": "a standard gate with one tower, on a way running east to west"},
-    {"id": "g5", "kind": "building", "building": "gate-main-side", "at": [86, 33], "front": "W", "name": "the main gate with one tower, on a way running east to west"},
     {"kind": "marker", "id": "start-0", "at": [21, 24], "name": "seat 0 starts south of the porch"},
     {"kind": "marker", "id": "start-1", "at": [23, 24], "name": "seat 1's start"},
     {"kind": "marker", "id": "start-2", "at": [20, 25.5], "name": "seat 2's start"},

@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "gate-postern",
  "cell": 1.2,
- "notes": "A postern: a broad round arch 4.8 m wide through a short gabled block, closing a way between two walls (the cloister's wings). One of the gatehouse family (gate-postern, gate-standard, gate-standard-side, gate-main, gate-main-side): the way runs through it from its back (wall 0) to its front (wall 2, the side a placement's front names), 5 m wide or near it, so a road keeps its full width through. Stonework from range-academy.",
+ "notes": "A postern: a broad round arch 4.8 m wide through a short gabled block, closing a way between two walls (the cloister's wings). The way runs through it from its back (wall 0) to its front (wall 2, the side a placement's front names). For a road under the game camera, use gate-standard or gate-main. Stonework from range-academy.",
  "volumes": [
   {
    "id": "v",

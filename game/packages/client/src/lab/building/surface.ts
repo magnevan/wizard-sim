@@ -184,11 +184,12 @@ if (pFoot > 0.0) { float pf = 1.0 - clamp(vFoot / 1.4, 0.0, 1.0); diffuseColor.r
 #ifdef USE_MAP
 if (pMoss > 0.0) {
   float pn = dot(texture2D(map, vMapUv * 0.21 + 0.43, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.067 + 0.12, 4.0).rgb, vec3(0.333)), 0.05);
-  float reach = 1.3 + clamp((pn - 1.0) * 6.0, -0.9, 1.1), pm = (1.0 - smoothstep(0.1, reach, vFoot)) * mix(0.3, 1.0, smoothstep(0.92, 1.08, pn));
-  pm *= mix(1.0, 0.8, pJ);
-  // (toward moss's own dark green after the paint is applied (P_MAP), not the stone's colour tinted, which reads only
-  // as a yellower stone)
-  pMossK = clamp(pMoss * pm * 1.4, 0.0, 0.92); pMossC = vec3(0.06, 0.13, 0.02) * (0.7 + 0.5 * pn);
+  // low, in patches that climb higher in places and leave gaps, gathered in the joints: a block's raised face keeps
+  // less
+  float reach = 1.0 + clamp((pn - 1.0) * 6.0, -0.7, 0.8), pm = (1.0 - smoothstep(0.0, reach, vFoot)) * mix(0.15, 1.0, smoothstep(0.92, 1.08, pn));
+  pm *= mix(1.0, 0.6, pJ);
+  // (a darker, desaturated olive over the painted stone (P_MAP), never greener than the grass beside it)
+  pMossK = clamp(pMoss * pm * 1.5, 0.0, 0.85); pMossC = vec3(0.3, 0.33, 0.15) * (0.9 + 0.15 * pn);
 }
 #endif
 // streaks (pStreak): rain run down from a face's top in some strips, each its own length, fading as they fall (a face
@@ -202,7 +203,7 @@ if (pStreak > 0.0 && vLay.w > 1.2) {
 `;
 // the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
 // own slope added to the normal
-const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, pMossC, pMossK);';
+const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif\ndiffuseColor.rgb *= mix(vec3(1.0), pMossC, pMossK);';
 const P_NORMAL = /* glsl */`
 vec3 mapN = textureGrad( normalMap, vNormalMapUv + pOff + pShift, pS0, pS1 ).xyz * 2.0 - 1.0;
 mapN.xy *= normalScale;
@@ -421,6 +422,6 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-17';
+  m.customProgramCacheKey = () => 'building-surface-18';
   return m;
 }

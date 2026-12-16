@@ -29,6 +29,7 @@ sys.argv = [sys.argv[0], os.devnull]              # (tess_proof reads its option
 import tess_proof as T                             # noqa: E402
 import model_base                                  # noqa: E402
 import stone_styles                                # noqa: E402
+from paving_edges import FRAYING, LAWNS, bare_edge, lawn_edge   # noqa: E402  (where paving meets lawn, and which edges fray)
 
 ROOT = os.path.join(HERE, '..', '..')
 OUT_DIR = os.path.join(ROOT, 'game', 'content', 'generated', 'layouts')
@@ -44,8 +45,13 @@ WEAR = {'weathered': dict(edge=1.3, patch=3.5, dirt=0.81, loose=0.012, gone=0.55
 # how the shader paints each weathered material (stone_styles.py's `look`; weathered's own: little moss, light dust
 # and stain, sand mortar, a little drift, turf drifts and a few weeds breaking the lawn edge; why: code/2026-12-16-calmer-roads)
 LOOK = {'weathered': [0.3, 0.6, 0.5, 0.8, 1.0, 0.6, 0.5, 0.05, 0.45, 0.25, 0.25, 0.3], **{m: s['look'] for m, s in stone_styles.STYLES.items()}}
-LAWNS = ('lawn', 'meadow')   # the floors weathered paving frays into (the meadow: the infirmary's, 2026-11-27)
-NEAR_LAWN = 0.35   # u: an edge of the paving within this of a lawn floor (at about its height) is where it meets the lawn
+# Plain paving that frays where it meets lawn with nothing between (2026-12-16, the court's rose cobble): its stones
+# keep their own colour and size, but along a bare lawn edge (no kerb, parapet or step) they wear (w) and some are
+# left out as weathered's are, and the shader paints the worn ones as weathered (kit-stones.ts FRAYING), fading back
+# to the plain stone as the wear goes, so the paving away from the edge is drawn as before and no seam shows.
+# Wear only within `edge` (1.4 u) of a bare lawn edge (no patches of earth, no loose stones). why: code/2026-12-16-fraying-cobble
+WEAR['cobble'] = dict(edge=1.4, patch=5.0, dirt=2.0, loose=0.0, gone=0.95, near=True)
+LOOK['cobble'] = [0.12, 0.08, 0.2, 0.35, 1.6, 1.0, 0.0, 0.0, 0.8, 0.5, 0.05, 0.3]
 
 
 def vnoise(x, y, scale, seed):
@@ -58,14 +64,6 @@ def vnoise(x, y, scale, seed):
     return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
 
 
-def lawn_edge(scene_data, h, poly, lawns=LAWNS):
-    """Where a piece of paving meets lawn at about its height: its outline's stretches beside a lawn floor (or None)."""
-    lawn = [Polygon(p[0], p[1:]).buffer(0) for f in scene_data['floors'] if f['mat'] in lawns and abs(f['h'] - h) <= ON for p in f['polys']]
-    if not lawn: return None
-    e = poly.boundary.intersection(unary_union(lawn).buffer(NEAR_LAWN))
-    return None if e.is_empty else e
-
-
 def weather(m, st, edge, seed):
     """Weathered stones: each gets its wear w, and some are left out (see WEAR)."""
     W = WEAR[m]; rr = np.random.default_rng(seed + 1)
@@ -75,6 +73,7 @@ def weather(m, st, edge, seed):
     n1 = vnoise(c[:, 0], c[:, 1], 2.2, 1); n2 = vnoise(c[:, 0], c[:, 1], W['patch'], 2)
     e = np.clip(1 - d / W['edge'], 0, 1)
     w = np.clip(e * (0.55 + 0.7 * n1) + 0.3 * (n1 - 0.45), 0, 1)
+    if W.get('near'): w = w * np.clip(e * 3, 0, 1)   # (a fraying plain paving wears only by its bare edge)
     dirt = np.clip((n2 - W['dirt']) / 0.12, 0, 1)
     w = np.maximum(w, dirt * 0.55)
     drop = np.maximum(w ** 2.2 * W.get('gone', 0.85) * (e > 0), dirt) + W['loose']
@@ -148,7 +147,7 @@ def stones(m, h, poly, seed):
 
 
 CODE = hashlib.md5(b''.join(open(os.path.join(HERE, f), 'rb').read().replace(b'\r\n', b'\n')   # (line endings differ between checkouts)
-                            for f in ('tess_proof.py', 'tess_layout.py', 'model_base.py', 'stone_styles.py'))).hexdigest()
+                            for f in ('tess_proof.py', 'tess_layout.py', 'model_base.py', 'stone_styles.py', 'paving_edges.py'))).hexdigest()
 
 
 def lay_scene(name, data, force=False, log=print):
@@ -160,7 +159,8 @@ def lay_scene(name, data, force=False, log=print):
     if not ps:
         if os.path.exists(out): os.remove(out)
         return dict(path=None, laid=0, kept=0)
-    edges = [lawn_edge(data, h, poly, stone_styles.STYLES.get(m, {}).get('fray', LAWNS)) if m in WEAR else None for m, h, poly in ps]
+    edges = [bare_edge(data, h, lawn_edge(data, h, poly), name) if m in FRAYING else
+             lawn_edge(data, h, poly, stone_styles.STYLES.get(m, {}).get('fray', LAWNS)) if m in WEAR else None for m, h, poly in ps]
     keys = [hashlib.md5(f'{CODE}|{m}|{h}|{poly.wkt}|{e.wkt if e is not None else ""}'.encode()).hexdigest()[:16] for (m, h, poly), e in zip(ps, edges)]
     fp = hashlib.md5(''.join(keys).encode()).hexdigest()
     old = {}
@@ -176,7 +176,7 @@ def lay_scene(name, data, force=False, log=print):
             seed = int(hashlib.md5(f'{m}{h}{poly.wkt[:200]}'.encode()).hexdigest()[:8], 16)   # the same piece lays the same
             try:
                 st = stones(m, h, poly, seed)
-                if m in WEAR: st = weather(m, st, edge, seed)
+                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed)
             except Exception as e:   # (one piece the pattern can't lay keeps its tile; the rest are laid)
                 log(f'{name}: {m} at h={h} ({poly.area:.0f} u2) could not be laid: {type(e).__name__}: {e}'); st = []
             laid += 1

@@ -40,6 +40,15 @@ const MAT_SHEET: Record<string, string> = { road: 'sett', cobble: 'sett', weathe
  * paving frays out into the grass with no seam.
  */
 export const WEATHERED = new Set(['weathered', ...Object.keys(STONE_STYLES)]);
+/**
+ * Plain paving that frays where it meets lawn with nothing between (tools/kit/tess_layout.py FRAYING; why:
+ * code/2026-12-16-fraying-cobble): drawn as before, but where the layout wore its stones (w) by a bare lawn edge the
+ * weathered painting comes in over them and the ground between goes over to earth and lawn, fading back to the plain
+ * stone and its own tile as the wear goes, so no seam shows where the fraying starts.
+ */
+export const FRAYING = new Set(['cobble']);
+/** Every material painted with the weathered half, wholly (WEATHERED) or only where worn (FRAYING). */
+export const WORN = new Set([...WEATHERED, ...FRAYING]);
 const sheetOf = (m: string): Sheet => SHEETS[MAT_SHEET[m]] ?? { cols: 6, rows: 4, n: 24 };
 
 /** Shared by every laid floor's material: set by loadStones, read by the shader. */
@@ -127,7 +136,7 @@ export async function loadStones(scene: string, server = false): Promise<boolean
   if (over) console.warn(`[stones] ${scene}: ${over} cells hold more than ${CANDS} stones`);
   const gridT = new THREE.DataTexture(grid, nx * 2, ny, THREE.RGBAFormat, THREE.FloatType);
   for (const t of [tabT, gridT]) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
-  const wearT = wearField(st, L.stones.filter((s) => s.x && WEATHERED.has(s.m)), lists, new THREE.Vector2(x0, y0), nx, ny);
+  const wearT = wearField(st, L.stones.filter((s) => s.x && WORN.has(s.m)), lists, new THREE.Vector2(x0, y0), nx, ny);
   // the painted grain: each sheet loaded once
   for (const m of STONE_MATS) {
     const name = MAT_SHEET[m], sheetUrl = Object.entries(sheetUrls).find(([p]) => p.endsWith(`/stones-${name}.png`))?.[1];
@@ -168,8 +177,8 @@ function jointWeeds(L: Layout): { x: number; y: number; h: number; s: number; lo
   const out: { x: number; y: number; h: number; s: number; long: boolean }[] = [];
   const rnd = (a: number, b: number, k: number) => { const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
   for (const s of L.stones) {
-    const P = L.mats[s.m]; if (!P || !WEATHERED.has(s.m)) continue;
-    const n = lookOf(P)[9], w = s.w ?? 0; if (n <= 0) continue;
+    const P = L.mats[s.m]; if (!P || !WORN.has(s.m)) continue;
+    const n = lookOf(P)[9], w = s.w ?? 0; if (n <= 0 || (FRAYING.has(s.m) && w < 0.15)) continue;   // (a plain paving's weeds only where it frays)
     const [cx, cy] = s.c;
     if (s.x) {   // a missing stone: a clump in its hole
       if (rnd(cx, cy, 1) < n * 0.7) out.push({ x: cx + (rnd(cx, cy, 2) - 0.5) * s.a, y: cy + (rnd(cx, cy, 3) - 0.5) * s.b, h: s.h, s: 0.4 + 0.35 * rnd(cx, cy, 4), long: rnd(cx, cy, 5) < 0.5 });
@@ -190,7 +199,7 @@ function jointWeeds(L: Layout): { x: number; y: number; h: number; s: number; lo
 function wearField(st: Stone[], holes: Stone[], lists: number[][], o: THREE.Vector2, nx: number, ny: number): THREE.DataTexture {
   let f = new Float32Array(nx * ny).fill(-1);
   const sum = new Float32Array(nx * ny), cnt = new Float32Array(nx * ny);
-  lists.forEach((l, k) => { for (const i of l) if (WEATHERED.has(st[i].m)) { sum[k] += st[i].w ?? 0; cnt[k]++; } });
+  lists.forEach((l, k) => { for (const i of l) if (WORN.has(st[i].m)) { sum[k] += st[i].w ?? 0; cnt[k]++; } });
   for (const s of holes) {   // a missing stone counts in every cell it would have covered
     const R = Math.max(s.a, s.b);
     for (let y = Math.floor((s.c[1] - R - o.y) / CELL); y <= Math.floor((s.c[1] + R - o.y) / CELL); y++) {
@@ -200,28 +209,34 @@ function wearField(st: Stone[], holes: Stone[], lists: number[][], o: THREE.Vect
     }
   }
   for (let k = 0; k < nx * ny; k++) if (cnt[k]) f[k] = sum[k] / cnt[k];
-  for (let it = 0; it < 8; it++) {
-    const g = f.slice();
-    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
-      if (f[y * nx + x] >= 0) continue;
-      let s = 0, n = 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const X = x + dx, Y = y + dy;
-        if (X >= 0 && Y >= 0 && X < nx && Y < ny && f[Y * nx + X] >= 0) { s += f[Y * nx + X]; n++; }
+  // (R: the gaps climbing toward 1 past the paving, as weathered frays out; G: the gaps only carrying their
+  // neighbours' wear on, for a fraying plain paving (FRAYING), which wears only by its bare edge, not under a
+  // building it was cut round or by a kerbed edge)
+  const spread = (f: Float32Array, climb: number, empty: number, ch: number) => {
+    for (let it = 0; it < 8; it++) {
+      const g = f.slice();
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+        if (f[y * nx + x] >= 0) continue;
+        let s = 0, n = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + dx, Y = y + dy;
+          if (X >= 0 && Y >= 0 && X < nx && Y < ny && f[Y * nx + X] >= 0) { s += f[Y * nx + X]; n++; }
+        }
+        if (n) g[y * nx + x] = Math.min(1, s / n + climb);
       }
-      if (n) g[y * nx + x] = Math.min(1, s / n + 0.15);
+      f = g;
     }
-    f = g;
-  }
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      let s = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy;
+        if (X >= 0 && Y >= 0 && X < nx && Y < ny) { const v = f[Y * nx + X]; s += v < 0 ? empty : v; n++; }
+      }
+      out[(y * nx + x) * 4 + ch] = Math.round((s / n) * 255);
+    }
+  };
   const out = new Uint8Array(nx * ny * 4);
-  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
-    let s = 0, n = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const X = x + dx, Y = y + dy;
-      if (X >= 0 && Y >= 0 && X < nx && Y < ny) { const v = f[Y * nx + X]; s += v < 0 ? 1 : v; n++; }
-    }
-    out[(y * nx + x) * 4] = Math.round((s / n) * 255);
-  }
+  spread(f.slice(), 0.15, 1, 0); spread(f, 0, 0, 1);
   const t = new THREE.DataTexture(out, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   return t;
@@ -231,9 +246,9 @@ function wearField(st: Stone[], holes: Stone[], lists: number[][], o: THREE.Vect
 export const LAWN_VARY = GROUND_GLSL;
 
 /** The fragment shader's declarations for a laid floor (matId: its place in STONE_MATS). */
-export const stoneDecl = (matId: number) => `${WEATHERED.has(STONE_MATS[matId]) ? LAWN_VARY : ''}
-uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WEATHERED.has(STONE_MATS[matId]) ? ', stWear, stLawn, stSand; uniform float stLawnS, stLawnV, stSandS' : ''}; uniform vec2 stGridO, stGridN;
-uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;${WEATHERED.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2, stLk3;' : ''}
+export const stoneDecl = (matId: number) => `${WORN.has(STONE_MATS[matId]) ? LAWN_VARY : ''}
+uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WORN.has(STONE_MATS[matId]) ? ', stWear, stLawn, stSand; uniform float stLawnS, stLawnV, stSandS' : ''}; uniform vec2 stGridO, stGridN;
+uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;${WORN.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2, stLk3;' : ''}
 vec3 stNrm = vec3(0.0, 1.0, 0.0); float stLaid = 0.0;
 // the floor point's screen derivatives, set by the host at its top, outside any branch (as grDx in kit-ground.ts)
 vec2 stDx = vec2(0.0), stDy = vec2(0.0);
@@ -263,7 +278,10 @@ float stSd(vec2 p, float i, int n, out vec2 dir) {
 
 /** The fragment code, after the tile's colour is in diffuseColor: paints a laid floor's stones over it (matId: its place in STONE_MATS). */
 export const stoneFrag = (matId: number) => {
-  const SHEET = sheetOf(STONE_MATS[matId]), weath = WEATHERED.has(STONE_MATS[matId]);
+  const SHEET = sheetOf(STONE_MATS[matId]), weath = WORN.has(STONE_MATS[matId]), fray = FRAYING.has(STONE_MATS[matId]);
+  // (a fraying plain paving: fz how far the ground between has gone over to the weathered, fs the stone's own painting;
+  // both 0 where nothing is worn, so it draws exactly as the plain paving there)
+  const FZ = fray ? 'fz' : '1.0', FS = fray ? 'fs' : '1.0';
   return `
   if (stOn > 0.5 && tpW.y > 0.6) {
     vec2 p = vTpPos.xz;
@@ -282,8 +300,10 @@ export const stoneFrag = (matId: number) => {
       }
     }${weath ? `
     // the ground between and round the stones: the tile's trodden earth, going over to the lawn where the paving frays out
-    float wf = textureLod(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN), 0.0).r;
-    float gN = stNoise(p * 1.1) * 0.45 + stNoise(p * 3.7 + 11.0) * 0.35 + stNoise(p * 9.0 + 5.0) * 0.2;
+    float wf = textureLod(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN), 0.0).${fray ? 'g' : 'r'};
+${fray ? `    vec3 stTile = diffuseColor.rgb;
+    float fz = smoothstep(0.2, 0.45, wf);
+` : ''}    float gN = stNoise(p * 1.1) * 0.45 + stNoise(p * 3.7 + 11.0) * 0.35 + stNoise(p * 9.0 + 5.0) * 0.2;
     ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? 'vec3 lawnC = groundSand(stSand, stSandS, p);   // (a coast style frays into the shore)' : 'vec3 lawnC = stLawnV > 0.5 ? groundLawn(stLawn, stLawnS, p) : textureGrad(stLawn, vec2(p.x, -p.y) / stLawnS, vec2(stDx.x, -stDx.y) / stLawnS, vec2(stDy.x, -stDy.y) / stLawnS).rgb;   // (painted blades up the image: its top away from the camera)'}
     // the trodden earth with its relief (kit-ground.ts groundEarthT: swells, pebbles, grit), damper where the lawn creeps in
     vec3 earth = grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, p, 0.0, 0.15 + 0.25 * wf) * 0.96
@@ -295,17 +315,20 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `    earth = lawnC * mix(ve
     // half buried (look: bury): drifts of soil and turf washed over the paving, across stones and joints alike, more
     // where it's worn; grass grows in the drift's middle, bare soil at its thinning edge
     float bn = stNoise(p * 0.9 + 21.0) * 0.55 + stNoise(p * 2.3 + 5.0) * 0.3 + stNoise(p * 7.0 + 9.0) * 0.15;
-    float bury = stLk3.x * (bn - 0.66 + 0.45 * wf);
+    float bury = mix(-0.2, stLk3.x * (bn - 0.66 + 0.45 * wf), ${FZ});
     ground = mix(ground, mix(earth * 0.92, lawnC, smoothstep(0.05, 0.25, bury)), smoothstep(0.0, 0.08, bury));
-    diffuseColor.rgb = ground;
-    float sw = 0.0;
+${fray ? `    ground = mix(stTile, ground, fz);
+` : ''}    diffuseColor.rgb = ground;
+    float sw = 0.0, fs = 0.0;
     if (bestI >= 0.0) {
       sw = floor(stTx(bestI, 1).w / 1024.0) / 31.0;
-      bestE += (stNoise(p * 9.0 + bestI) - 0.4) * (0.025 + 0.09 * sw) * stLk.w;          // chipped, uneven rims: more on worn stones
-      bestE += smoothstep(0.7, 1.05, wf + (gN - 0.5) * 0.7) * 0.3 * stLk2.x;              // grass growing over them toward the lawn
-      bestE += max(bury, 0.0) * 1.2;                                                       // under the drift
+      fs = max(smoothstep(0.08, 0.35, sw), ${FZ});
+      float ch = (stNoise(p * 9.0 + bestI) - 0.4) * (0.025 + 0.09 * sw) * stLk.w;          // chipped, uneven rims: more on worn stones
+      ch += smoothstep(0.7, 1.05, wf + (gN - 0.5) * 0.7) * 0.3 * stLk2.x;                  // grass growing over them toward the lawn
+      ch += max(bury, 0.0) * 1.2;                                                           // under the drift
       // broken corners: bites out of the rim, bigger on worn stones (look: chip)
-      bestE += stLk.w * smoothstep(0.5, 0.8, stNoise(p * 4.2 + bestI * 7.1)) * (0.03 + 0.11 * sw);
+      ch += stLk.w * smoothstep(0.5, 0.8, stNoise(p * 4.2 + bestI * 7.1)) * (0.03 + 0.11 * sw);
+      bestE += ch * ${FS};
     }` : ''}
     if (bestI >= 0.0 && bestE < 0.12) {
       stLaid = 1.0;
@@ -326,7 +349,7 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `    earth = lawnC * mix(ve
       vec2 sg = 0.42 / vec2(${SHEET.cols}.0, ${SHEET.rows}.0);
       vec2 sgx = vec2(dot(stDx, h0.zw) / h1.x, dot(stDx, vec2(-h0.w, h0.z)) / h1.y) * sg, sgy = vec2(dot(stDy, h0.zw) / h1.x, dot(stDy, vec2(-h0.w, h0.z)) / h1.y) * sg;
       vec3 tex = textureGrad(stSheet, vec2(suv.x, 1.0 - suv.y), sgx, sgy).rgb;
-      vec3 gr = tex / max(stMean[cellN], vec3(0.01));${weath ? `
+      vec3 gr = tex / max(stMean[cellN], vec3(0.01));${weath && !fray ? `
       gr = mix(vec3(dot(gr, vec3(0.3, 0.59, 0.11))), gr, 0.35);   // (the sheet's grain mostly in value, not hue: no teal cast; why: code/2026-12-16-calmer-roads)` : ''}
       col *= 1.0 + (gr - 1.0) * stK.z;
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
@@ -334,7 +357,8 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `    earth = lawnC * mix(ve
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
       float depth = -bestE - ${MORTAR.toFixed(3)}, aa = (abs(dot(bestDir, stDx)) + abs(dot(bestDir, stDy))) * 1.2 + 0.002, wb = stK.y * 1.8;
       float k = smoothstep(-aa, aa, depth);
-      float ao = 0.84 + 0.16 * clamp(depth / (wb * 1.6), 0.0, 1.0);${weath ? `
+      float ao = 0.84 + 0.16 * clamp(depth / (wb * 1.6), 0.0, 1.0);${weath ? `${fray ? `
+      vec3 colP = col;` : ''}
       // variation over the road: broad drifts of tone and warmth, and now and then an odd stone, a repair in other stone (look: drift, odd)
       col *= (1.0 + stLk2.z * 0.45 * (stNoise(p * 0.21 + 40.0) - 0.5)) * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), stLk2.z * stNoise(p * 0.13 + 70.0));
       if (stHash(bestI + 101.0) < stLk2.w) col *= mix(vec3(0.74, 0.72, 0.72), vec3(1.16, 1.0, 0.84), stHash(bestI + 103.0));
@@ -363,7 +387,8 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
 ` : ''}      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)
-      jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));
+      jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));${fray ? `
+      col = mix(colP, col, fs); jointC = mix(stJoint, jointC, fs); crk *= fs;` : ''}
       diffuseColor.rgb = mix(jointC, col * ao, k);
       diffuseColor.rgb = mix(diffuseColor.rgb, jointC * 0.8, crk);` : `
       diffuseColor.rgb = mix(stJoint, col * ao, k);`}
@@ -371,7 +396,7 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
       float slope = k * (1.0 - bev) * (1.0 - bev) * 2.2;   // steepest at the stone's edge, flat on its face
       stNrm = normalize(vec3(bestDir.x * slope, 1.0, bestDir.y * slope));${weath ? `
       // worn stones sit unevenly, each tipped its own way (look: tilt)
-      stNrm = normalize(stNrm + vec3(stHash(bestI + 5.0) - 0.5, 0.0, stHash(bestI + 9.0) - 0.5) * stLk3.w * (0.1 + 0.3 * sw));` : ''}
+      stNrm = normalize(stNrm + vec3(stHash(bestI + 5.0) - 0.5, 0.0, stHash(bestI + 9.0) - 0.5) * stLk3.w * (0.1 + 0.3 * sw) * ${FS});` : ''}
     }
   }
 `;

@@ -15,7 +15,7 @@ import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
-import { applyMood, MOOD, MOOD_U, MOODS, sunAt, type Mood } from '../lab/mood';
+import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, sunAt, type Mood } from '../lab/mood';
 import { bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
@@ -199,6 +199,7 @@ export class View3D implements GameView {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
     this.setMood();
+    this.fader.dispose();   // the old scene's cut pieces get their own materials back
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
     this.fader.enabled = enabled;
@@ -332,20 +333,30 @@ export class View3D implements GameView {
     });
     prof.end();
     prof.begin('fader');
-    // hidden wizards: a hole through what stands between the camera and each local one (fade.ts)
+    // hidden wizards: a hole through what stands between the camera and each wizard, a partner's as well as your own (fade.ts)
     const targets: { x: number; y: number; z: number; h: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
-      if (b.kind[s] !== KIND.wizard || !w.seats.active[s] || !this.isLocal(s)) continue;
+      if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
       const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y);
-      targets.push({ x: p.x, y: p.y, z: p.z, h: WIZ_H });
+      const t = { x: p.x, y: p.y, z: p.z, h: WIZ_H };
+      if (this.isLocal(s)) targets.unshift(t); else targets.push(t);
     }
-    if (targets[0]) this.camera.fallbackY = targets[0].y;
+    if (targets[0]) this.camera.fallbackY = targets[0].y;   // a local wizard's, first
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
     sunAt(this.mood, t, this.sun.position); this.sun.target.position.copy(t);
+    // in a hazy mood: the haze below the lowest ground any wizard stands on, and the sun's way for the water's glitter (mood.ts)
+    if (this.scene.fog) {
+      let low = Infinity;
+      for (let s = 0; s < MAX_SEATS; s++) {
+        if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
+        const [x, y] = this.drawnAt(w, s, alpha); low = Math.min(low, ground(x, y).y);
+      }
+      hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, t, 1 / 0.6);
+    }
     // the light each wizard carries at night, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
       const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];

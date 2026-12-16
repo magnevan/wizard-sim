@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "battery",
   "G": 2,
-  "notes": "The battery (docs/campaign/01-opening/district.md, stop 2; the plan: docs/explorations/2026-12-15-battery-plan.md). Scene corner (0, 0) is district (254, -252); heights are against the battery's ground (+6 m in the district: dz 6). The layout is the sim's battery room (tools/segments/01-opening/battery-level.py) on the kit's lattice: woods round the killing ground with three gaps, the wall with its gate, four defences against its yard side, the well, the rear yard and its south and west gates. The towers are stand-ins (gate towers); the feed lines are glyph paths; the stakes, the defences' heads and the circles' light are drawn by the client (view3d/battery.ts).",
+  "notes": "The battery (docs/campaign/01-opening/district.md, stop 2; the plan: docs/explorations/2026-12-15-battery-plan.md). Scene corner (0, 0) is district (254, -252); heights are against the battery's ground (+6 m in the district: dz 6). The layout is the sim's battery room (tools/segments/01-opening/battery-level.py) on the kit's lattice: woods round the killing ground with three gaps, the wall with its gate, four defences against its yard side, the well, the rear yard and its south and west gates. The towers and the well are Meshy models (2026-12-15); the feed lines are glyph paths; the barricades at the stakes, the defences' flame heads and the circles' light are drawn by the client (view3d/battery.ts).",
   "terraces": [
     {"id": "t-around", "glyph": "O", "name": "round the battery (the grey walk shows here)", "h": -6, "mat": "meadow", "edge": "open"},
     {"id": "t-woods", "glyph": "W", "name": "the treeline", "h": 0, "mat": "woods", "edge": "open", "walk": false},
@@ -10,7 +10,6 @@
     {"id": "t-gaps", "glyph": "d", "name": "the gaps in the treeline, where the enemies come out", "h": 0, "mat": "dirt", "edge": "parapet"},
     {"id": "t-wall", "glyph": "K", "name": "the battery's wall", "h": 3, "mat": "setts", "edge": "parapet", "walk": false},
     {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "setts", "edge": "parapet"},
-    {"id": "t-well", "glyph": "M", "name": "the battery's well (a stand-in)", "h": 1.5, "mat": "brass", "edge": "parapet", "walk": false},
     {"id": "t-store", "glyph": "S", "name": "the storehouse", "h": 4, "mat": "roof", "edge": "wall", "walk": false}
   ],
   "corners": [
@@ -41,8 +40,8 @@
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
-    "OTTTTTTTTTTTTTTTTTTTTMMTTTTTTTTTTSSSSSTTTTTO",
-    "OTTTTTTTTTTTTTTTTTTTTMMTTTTTTTTTTSSSSSTTTTTO",
+    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
+    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
@@ -57,10 +56,11 @@
   "objects": [
     {"id": "f-south", "kind": "flight", "name": "the south gate: down to the road from the shore", "head": [[20, 37.5], [24, 37.5]]},
     {"id": "f-west", "kind": "flight", "name": "the west gate: down to the gorge bridge and the ward line", "head": [[0.5, 28], [0.5, 32]]},
-    {"kind": "setpiece", "id": "tower-0", "name": "defence 0 (a stand-in tower)", "piece": "setpiece.gate-tower", "at": [8.5, 19.5], "front": "N"},
-    {"kind": "setpiece", "id": "tower-1", "name": "defence 1 (a stand-in tower)", "piece": "setpiece.gate-tower", "at": [15, 19.5], "front": "N"},
-    {"kind": "setpiece", "id": "tower-2", "name": "defence 2 (a stand-in tower)", "piece": "setpiece.gate-tower", "at": [28, 19.5], "front": "N"},
-    {"kind": "setpiece", "id": "tower-3", "name": "defence 3 (a stand-in tower)", "piece": "setpiece.gate-tower", "at": [34.5, 19.5], "front": "N"},
+    {"kind": "setpiece", "id": "tower-0", "name": "defence 0's tower", "piece": "setpiece.defence-tower", "at": [8.5, 19.5], "front": "N"},
+    {"kind": "setpiece", "id": "tower-1", "name": "defence 1's tower", "piece": "setpiece.defence-tower", "at": [15, 19.5], "front": "N"},
+    {"kind": "setpiece", "id": "tower-2", "name": "defence 2's tower", "piece": "setpiece.defence-tower", "at": [28, 19.5], "front": "N"},
+    {"kind": "setpiece", "id": "tower-3", "name": "defence 3's tower", "piece": "setpiece.defence-tower", "at": [34.5, 19.5], "front": "N"},
+    {"kind": "setpiece", "id": "well-head", "name": "the well that feeds the defences", "piece": "setpiece.battery-well", "at": [21.5, 27.5], "front": "S"},
     {"kind": "glyph", "id": "feed-w", "name": "the feed line west to defences 0 and 1", "pts": [[21.5, 26.3], [21.5, 24.5], [8.5, 24.5], [8.5, 21.5]], "tint": "#ff8a3a"},
     {"kind": "glyph", "id": "feed-e", "name": "the feed line east to defences 2 and 3", "pts": [[21.5, 24.5], [34.5, 24.5], [34.5, 21.5]], "tint": "#ff8a3a"},
     {"kind": "glyph", "id": "feed-1", "name": "the feed line to defence 1", "pts": [[15, 24.5], [15, 21.5]], "tint": "#ff8a3a"},

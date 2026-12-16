@@ -23,10 +23,11 @@ import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
+import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
-import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WEATHERED, stoneDecl, stoneFrag } from './kit-stones';
+import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
@@ -327,7 +328,7 @@ const cacheWrite = (lawn: boolean, stone: boolean, sand: boolean) => `
  */
 function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: flow[0] || flow[1] ? 0.35 : 0.92 });
-  const weath = stone >= 0 && WEATHERED.has(STONE_MATS[stone]);
+  const weath = stone >= 0 && WORN.has(STONE_MATS[stone]);   // (a fraying plain paving too: kit-stones.ts FRAYING)
   // the costly floors draw from the ground cache (ground-cache.ts) where it's baked, and bake into it
   const bake = vary || weath || !!natural || stone >= 0;
   m.userData.grBake = bake;
@@ -705,6 +706,15 @@ const RAMP_HUGS = new Map<Inst, [Hug | null, Hug | null]>();
 /** Each straight flight's paving family, for its tint (kit-steps.ts flightUpper), found as a scene is built. */
 const FLIGHT_UPPER = new Map<Inst, string | undefined>();
 const UNDER_RAMP = new Set<Inst>(), PIERS_UNDER = new Set<string>(), ALONG_RAMP = new Set<WallSeg>();
+/**
+ * Where a ramp's balustrade on a wall it rides meets that wall's own (by ramp, then side): the wall's pier it runs from
+ * at the head and to at the foot (u along the ramp; null: the ramp's own pier), and the rail's line across the ramp (u,
+ * the wall's rail line). The short wall cut across the head's corner is left out (RAMP_CORNERS), its piers with it.
+ */
+export const RAMP_RAILS = new Map<Inst, ({ from: number | null; to: number | null; c: number } | null)[]>();
+const RAMP_CORNERS = new Set<Inst>(), RAMP_CORNERS_ENDS = new Set<string>();
+/** A wall pier's turn where a ramp's rail now runs on straight from it (the corner cut across beside it left out). */
+const PIER_TURN = new Map<string, number>();
 const jkey = (x: number, y: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
 const RAIL_Z = -0.2, PIER_SET = 0.3, PIER_HALF = 0.275, NEWEL_HALF = 0.275 * 1.25;
 /**
@@ -794,7 +804,9 @@ function piece(it: Inst): THREE.Group | null {
   }
   if (cls === 'joint') {
     if (PIERS_UNDER.has(jkey(it.x, it.y))) return null;   // buried by a ramp riding on its wall
-    const g = new THREE.Group(); g.position.set(it.x + (it.ox ?? 0), 0, it.y + (it.oy ?? 0)); g.rotation.y = -it.rot;
+    // (a pier a ramp's rail now runs on straight from: turned square to the wall, set back on its line as the wall's others)
+    const turn = PIER_TURN.get(jkey(it.x, it.y)), set: [number, number] = turn == null ? [it.ox ?? 0, it.oy ?? 0] : [Math.sin(turn - Math.PI / 2) * PIER_SET, -Math.cos(turn - Math.PI / 2) * PIER_SET];
+    const g = new THREE.Group(); g.position.set(it.x + set[0], 0, it.y + set[1]); g.rotation.y = -(turn ?? it.rot);
     const y = yOf(it.h);
     if ((kind === 'pier' || kind === 'newel') && art(g, 'pier', 0, y, 1, 1, kind === 'newel' ? 1.25 : 1)) return g;
     if (kind === 'pier') { box(g, MAT.stone, -0.275, 0.275, y, y + yOf(1.08), -0.275, 0.275); box(g, MAT.coping, -0.33, 0.33, y + yOf(1.08), y + yOf(1.2), -0.33, 0.33); }
@@ -1320,7 +1332,7 @@ function seeded(...ns: number[]) {
  * stretched), shifted by `offset`, mirrored by `flip`, its foot leaning out a little; a grown vine is cluster stamps
  * from a sheet along its `paths` ([s, z] m along the wall and down from the coping), two abreast for the first third.
  */
-function vinePiece(it: Inst & { len?: number; flip?: boolean; offset?: number; paths?: number[][][]; fade_l?: boolean; fade_r?: boolean }): THREE.Group {
+function vinePiece(it: Inst & { len?: number; span?: [number, number]; flip?: boolean; offset?: number; paths?: number[][][]; fade_l?: boolean; fade_r?: boolean }, track = true): THREE.Group {
   const k = (KIT_PIECES[it.p] ?? {}) as VinePiece;
   const L = Math.hypot(it.x2! - it.x, it.y2! - it.y), dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L;
   const g = new THREE.Group(); g.matrixAutoUpdate = false;   // x along the wall, z out of its face, y up (as edgeFrame)
@@ -1328,11 +1340,13 @@ function vinePiece(it: Inst & { len?: number; flip?: boolean; offset?: number; p
   const out = MASON_ENDS.has(jkey(it.x, it.y)) && MASON_ENDS.has(jkey(it.x2!, it.y2!)) ? MASON.front * M : 0;
   g.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx)).setPosition(it.x - dy * out, 0, it.y + dx * out);
   const top = yOf(it.h - 0.15), pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  if (track) VINES.push({ g, it, k, L, mason: out > 0 });   // (hung clear of what it hangs over, from a root on the top: hangVines)
   if (k.grow?.kind === 'cascade') {
     // grown in code: a cascade as wide as the section, hanging as far as the strip would, or as its longest path
     const wallDrop = Math.max(0.3, it.h - (it.low ?? it.h - 3) - 0.3);
     const drop = Math.min(wallDrop, it.paths ? Math.max(0.6, ...it.paths.flat().map((p) => p[1])) : it.len ?? 1.5);
-    const f = grow({ ...k.grow, w: (L / M) * 0.96, drop }, seedOf(it)); f.scale.setScalar(M); f.position.set(L / 2, top, 0); g.add(f);
+    const [sa, sb] = it.span ?? [0, L];   // (only over its bay, between piers: hangVines)
+    const f = grow({ ...k.grow, w: ((sb - sa) / M) * 0.96, drop }, seedOf(it)); f.scale.setScalar(M); f.position.set((sa + sb) / 2, top, 0); g.add(f);
     return g;
   }
   const quad = (pts: number[][], uvs: number[][]) => { const b = pos.length / 3; for (const p of pts) pos.push(...p); for (const t of uvs) uv.push(...t); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
@@ -1369,6 +1383,233 @@ function vinePiece(it: Inst & { len?: number; flip?: boolean; offset?: number; p
   g.add(new THREE.Mesh(vineGeo(pos, uv, idx, edge), vineMat(tex, it.tint, true)));
   return g;
 }
+/** The vines built so far (vinePiece), for hangVines to hang clear and root once every wall and cliff stands. */
+const VINES: { g: THREE.Group; it: Inst; k: VinePiece; L: number; mason: boolean }[] = [];
+/** m: a vine never stands further off its wall's line than this to clear what's there; past it, it is left out. */
+const VINE_REACH = 1.4;
+/** m: the furthest back from the edge a vine's root clump may reach (rootPlan). */
+const ROOT_W = 0.8;
+/** m: a root clump's width (along the edge, and front to back where there's room) and height, a low mound on the top.
+ *  why: code/2026-12-16-rails-and-vines */
+const ROOT_SIZE = [0.7, 0.25] as const;
+/** The root clumps grown this build, by plant and variant (hangVines). */
+const CLUMPS = new Map<string, { g: THREE.Group; box: THREE.Box3 }>();
+/** Vines left out of the last build, and why: over a pier with no bay beside it, or too far out to clear the top. */
+export type VineNotes = { pier: number; clear: number; ms: number };
+let VINE_NOTES: VineNotes = { pier: 0, clear: 0, ms: 0 };
+export const vineNotes = (): VineNotes => VINE_NOTES;
+/** A model's triangles for probing: positions, indices, and a grid of triangle ids over its own box (shapeOf). */
+type Shape = { p: Float32Array; i: Uint32Array; lo: number[]; cs: number[]; nb: number[]; start: Uint32Array; ids: Uint32Array; mark: Uint32Array };
+const SHAPES = new WeakMap<THREE.BufferGeometry, Map<number, Shape>>();
+let SHAPE_CALL = 0;
+/**
+ * A geometry's triangles, ready to probe; a fine one (rock, carved stone: hundreds or thousands of small triangles)
+ * welded on a grid `cell` (its own units) wide first, the triangles left flat dropped: the same shape at the grain a
+ * vine's clearance needs, at a fraction of the triangles. Binned on a grid over its box, so a probe near one corner of
+ * a big rock reads only the triangles there. Kept per geometry: a model used many times is welded and binned once.
+ */
+function shapeOf(geo: THREE.BufferGeometry, cell: number, fine: boolean): Shape {
+  const key = fine ? Math.round(Math.log2(cell) * 4) : -999;
+  let byCell = SHAPES.get(geo);
+  const hit = byCell?.get(key);
+  if (hit) return hit;
+  const pos = geo.attributes.position as THREE.BufferAttribute, idx = geo.index, count = idx ? idx.count : pos.count;
+  let p: Float32Array, tri: Uint32Array;
+  if (count / 3 < 200 || !fine) {
+    p = new Float32Array(pos.count * 3);
+    for (let k = 0; k < pos.count; k++) { p[k * 3] = pos.getX(k); p[k * 3 + 1] = pos.getY(k); p[k * 3 + 2] = pos.getZ(k); }
+    tri = idx ? Uint32Array.from(idx.array as ArrayLike<number>) : Uint32Array.from({ length: count }, (_, k) => k);
+  } else {
+    const at = new Map<number, number>(), sum: number[] = [], n: number[] = [], out: number[] = [], vid = new Int32Array(pos.count);
+    for (let k = 0; k < pos.count; k++) {
+      const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k), c = ((Math.round(x / cell) + 65536) * 131072 + Math.round(y / cell) + 65536) * 131072 + Math.round(z / cell) + 65536;
+      let r = at.get(c);
+      if (r == null) { r = n.length; at.set(c, r); n.push(0); sum.push(0, 0, 0); }
+      sum[r * 3] += x; sum[r * 3 + 1] += y; sum[r * 3 + 2] += z; n[r]++; vid[k] = r;
+    }
+    p = new Float32Array(n.length * 3);
+    for (let r = 0; r < n.length; r++) { p[r * 3] = sum[r * 3] / n[r]; p[r * 3 + 1] = sum[r * 3 + 1] / n[r]; p[r * 3 + 2] = sum[r * 3 + 2] / n[r]; }
+    const seen = new Set<number>();
+    for (let t = 0; t + 2 < count; t += 3) {
+      const a = vid[idx ? idx.getX(t) : t], b = vid[idx ? idx.getX(t + 1) : t + 1], c = vid[idx ? idx.getX(t + 2) : t + 2];
+      if (a === b || b === c || a === c) continue;
+      const lo = Math.min(a, b, c), hi = Math.max(a, b, c), k = (lo * 2097152 + (a + b + c - lo - hi)) * 2097152 + hi;
+      if (seen.has(k)) continue;
+      seen.add(k); out.push(a, b, c);
+    }
+    tri = Uint32Array.from(out);
+  }
+  // the grid: about 8 triangles a bin, at most 24 bins an axis
+  const nt = tri.length / 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < p.length; k++) { lo[k % 3] = Math.min(lo[k % 3], p[k]); hi[k % 3] = Math.max(hi[k % 3], p[k]); }
+  const per = Math.max(1, Math.min(24, Math.round(Math.cbrt(nt / 8)))), nb = [per, per, per], cs = [0, 1, 2].map((a) => Math.max(1e-6, (hi[a] - lo[a]) / per));
+  const range = (t: number, a: number) => {
+    const v0 = p[tri[t * 3] * 3 + a], v1 = p[tri[t * 3 + 1] * 3 + a], v2 = p[tri[t * 3 + 2] * 3 + a];
+    const b0 = Math.floor((Math.min(v0, v1, v2) - lo[a]) / cs[a]), b1 = Math.floor((Math.max(v0, v1, v2) - lo[a]) / cs[a]);
+    return [Math.max(0, Math.min(per - 1, b0)), Math.max(0, Math.min(per - 1, b1))];
+  };
+  const counts = new Uint32Array(per * per * per + 1);
+  const each = (t: number, f: (b: number) => void) => {
+    const [x0, x1] = range(t, 0), [y0, y1] = range(t, 1), [z0, z1] = range(t, 2);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) f((x * per + y) * per + z);
+  };
+  for (let t = 0; t < nt; t++) each(t, (b) => counts[b + 1]++);
+  for (let b = 1; b < counts.length; b++) counts[b] += counts[b - 1];
+  const start = counts.slice(), fill = counts.slice(), ids = new Uint32Array(start[start.length - 1]);
+  for (let t = 0; t < nt; t++) each(t, (b) => { ids[fill[b]++] = t; });
+  const sh: Shape = { p, i: tri, lo, cs, nb, start, ids, mark: new Uint32Array(nt) };
+  if (!byCell) SHAPES.set(geo, (byCell = new Map()));
+  byCell.set(key, sh);
+  return sh;
+}
+/** The ids of a shape's triangles whose bins meet a box (in the shape's own space), each once, into `out`. */
+function shapeTris(sh: Shape, b: THREE.Box3, call: number, out: number[]) {
+  const per = sh.nb[0], at = (v: number, a: number) => Math.max(0, Math.min(per - 1, Math.floor((v - sh.lo[a]) / sh.cs[a])));
+  const mn = [b.min.x, b.min.y, b.min.z], mx = [b.max.x, b.max.y, b.max.z];
+  for (let a = 0; a < 3; a++) if (mx[a] < sh.lo[a] || mn[a] > sh.lo[a] + sh.cs[a] * per) return;
+  for (let x = at(mn[0], 0); x <= at(mx[0], 0); x++) for (let y = at(mn[1], 1); y <= at(mx[1], 1); y++) for (let z = at(mn[2], 2); z <= at(mx[2], 2); z++) {
+    const k = (x * per + y) * per + z;
+    for (let q = sh.start[k]; q < sh.start[k + 1]; q++) { const t = sh.ids[q]; if (sh.mark[t] !== call) { sh.mark[t] = call; out.push(t); } }
+  }
+}
+/** u: a fine model's shape is read at about this grain (shapeOf). */
+const PROBE_CELL = 0.15 * M;
+/**
+ * The triangles of `solids` near any of `boxes` (world space), binned on a grid in plan so each vine reads only its
+ * own wall's: for each model near a vine, only its triangles inside that vine's box, read once and shared.
+ */
+function nearTriangles(solids: THREE.Object3D[], boxes: THREE.Box3[]) {
+  const C = 3, key = (i: number, j: number) => i * 100003 + j, want = new Map<number, number[]>();
+  boxes.forEach((b, bi) => { for (let i = Math.floor(b.min.x / C); i <= Math.floor(b.max.x / C); i++) for (let j = Math.floor(b.min.z / C); j <= Math.floor(b.max.z / C); j++) {
+    const k = key(i, j), l = want.get(k);
+    if (l) l.push(bi); else want.set(k, [bi]);
+  } });
+  const lists = boxes.map(() => [] as number[]), last = new Int32Array(boxes.length).fill(-1);
+  let tris = new Float32Array(9 * 4096), n = 0;
+  const w = new Float32Array(9), mb = new THREE.Box3(), lb = new THREE.Box3(), inv = new THREE.Matrix4(), sc = new THREE.Vector3();
+  solids.forEach((s, si) => s.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m.material as THREE.Material).transparent || !m.visible) return;
+    const geo = m.geometry;
+    if (!geo.attributes.position) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    mb.copy(geo.boundingBox!).applyMatrix4(m.matrixWorld);
+    const near = new Set<THREE.Box3>();
+    for (let i = Math.floor(mb.min.x / C); i <= Math.floor(mb.max.x / C); i++) for (let j = Math.floor(mb.min.z / C); j <= Math.floor(mb.max.z / C); j++) for (const bi of want.get(key(i, j)) ?? []) if (boxes[bi].intersectsBox(mb)) near.add(boxes[bi]);
+    if (!near.size) return;
+    // (the masonry's own mouldings are read as built; a model's, welded: shapeOf)
+    const M4 = m.matrixWorld, sh = shapeOf(geo, PROBE_CELL / Math.max(...sc.setFromMatrixScale(M4).toArray(), 1e-6), si !== 0), ids: number[] = [], call = ++SHAPE_CALL;
+    inv.copy(M4).invert();
+    for (const b of near) shapeTris(sh, lb.copy(b).intersect(mb).applyMatrix4(inv), call, ids);
+    const e = M4.elements, lp = sh.p;
+    for (const t of ids) {
+      for (let c = 0; c < 3; c++) {
+        const k = sh.i[t * 3 + c] * 3, x = lp[k], y = lp[k + 1], z = lp[k + 2];
+        w[c * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; w[c * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; w[c * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+      const y0 = Math.min(w[1], w[4], w[7]), y1 = Math.max(w[1], w[4], w[7]);
+      const x0 = Math.min(w[0], w[3], w[6]), x1 = Math.max(w[0], w[3], w[6]), z0 = Math.min(w[2], w[5], w[8]), z1 = Math.max(w[2], w[5], w[8]);
+      let id = -1;
+      for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) {
+        for (const bi of want.get(key(i, j)) ?? []) {
+          const b = boxes[bi];
+          if (b.max.y < y0 || b.min.y > y1 || b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1) continue;
+          if (id < 0) {
+            if ((n + 1) * 9 > tris.length) { const t2 = new Float32Array(tris.length * 2); t2.set(tris); tris = t2; }
+            tris.set(w, n * 9); id = n++;
+          }
+          if (last[bi] !== id) { last[bi] = id; lists[bi].push(id); }
+        }
+      }
+    }
+  }));
+  /** The triangles near the i-th box, in the frame `inv` takes world points to: n of them, 9 numbers each. */
+  return (bi: number, inv: THREE.Matrix4): { t: Float32Array; n: number } => {
+    const ids = lists[bi], t = new Float32Array(ids.length * 9), e = inv.elements;
+    ids.forEach((id, q) => {
+      for (let c = 0; c < 3; c++) {
+        const o = id * 9 + c * 3, x = tris[o], y = tris[o + 1], z = tris[o + 2], d = q * 9 + c * 3;
+        t[d] = e[0] * x + e[4] * y + e[8] * z + e[12]; t[d + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; t[d + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+    });
+    return { t, n: ids.length };
+  };
+}
+/** A group's children dropped, their geometry freed (the vine's own materials are shared: vineMat, foliage). */
+function clearGroup(g: THREE.Group) {
+  g.traverse((o) => { if (o !== g && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+  g.clear();
+}
+/**
+ * Every vine hung clear of what it hangs over, and grown from a root (vine-hang.ts decides; this gathers the shapes).
+ * Its wall is read once from the scene's triangles near it, in the vine's own frame: how far out it stands along the
+ * section and down the drop (a cornice and its coping, a cliff's lip and rock, a pier), and the top behind the edge.
+ * The vine hangs over its bay, out past the top's band, shortened above a lower ledge, from one small clump of the same
+ * plant (flowering if the vine flowers) on the coping in front of the balustrade, or on the lip. A vine over a pier
+ * with no bay beside it, or one that would hang further out than VINE_REACH, is left out (counted: vineNotes).
+ * why: code/2026-12-16-rails-and-vines
+ */
+function hangVines(root: THREE.Object3D, solids: THREE.Object3D[]): VineNotes {
+  const t0 = performance.now(), notes: VineNotes = { pier: 0, clear: 0, ms: 0 };
+  if (!VINES.length) return notes;
+  root.updateMatrixWorld(true);
+  const far = yOf(VINE_REACH + 0.2);
+  const frames = VINES.map(({ g, it, L }) => {
+    const drop = Math.max(0.3, it.h - (it.low ?? it.h - 3)), hang = Math.min(drop, 2.4), W = g.matrixWorld;
+    const a = new THREE.Vector3(0, yOf(it.h - hang), -yOf(ROOT_W + 0.4)).applyMatrix4(W), b = new THREE.Vector3(L, yOf(it.h + 2.5), far).applyMatrix4(W);
+    return { drop, hang, W, inv: W.clone().invert(), box: new THREE.Box3().setFromPoints([a, b]).expandByScalar(0.2) };
+  });
+  const near = nearTriangles(solids, frames.map((f) => f.box));
+  VINES.forEach((v, n) => {
+    const { g, it, k, L, mason } = v, { drop, hang, inv } = frames[n];
+    const { t, n: nt } = near(n, inv);
+    const paths = (it as { paths?: number[][][] }).paths, was = Math.min(hang, paths ? Math.max(0.6, ...paths.flat().map((q) => q[1])) : (it as { len?: number }).len ?? 1.5);
+    // how far out the wall stands (z) at each u along the section and depth below the top
+    const NX = 12, cell = L / NX, us = Array.from({ length: NX }, (_, i) => (i + 0.5) * cell);
+    const lv = hangLevels(was, drop), depths = [...new Set([...lv.band, ...lv.pier, ...lv.ledge])], ys = depths.map((b) => yOf(it.h + 0.05 - b));
+    const z = rasterMax(t, nt, 0, 1, 2, us, ys, far, 0), at = new Map(depths.map((b, j) => [b, j]));
+    const plan = hangPlan(us, cell, (i, b) => z[i * ys.length + at.get(b)!], { M, was, drop, mason, reach: VINE_REACH });
+    if (!plan.ok) { notes[plan.why]++; clearGroup(g); return; }
+    const { D, rest, span: [ua, ub] } = plan;
+    if (rest < was - 0.05 || plan.narrow) {
+      // grown again to that length and over that bay (the strands' and strips' own drop), in place of the first
+      const cascade = k.grow?.kind === 'cascade';
+      const again = vinePiece({ ...it, len: rest, span: cascade && plan.narrow ? [ua, ub] : undefined, paths: cascade ? undefined : paths?.map((p) => p.filter((q) => q[1] <= rest)).filter((p) => p.length > 1) } as Inst, false);
+      clearGroup(g); g.add(...again.children);
+    }
+    // its root's room: the top seen from above across the clump's width, back from the edge
+    const uc = (ua + ub) / 2, half = Math.min(yOf(ROOT_SIZE[0]), (ub - ua) * 0.8) / 2;
+    const cu = [0, 1, 2, 3, 4].map((a) => uc - half + (2 * half * a) / 4), zs = rootZs(D, M, ROOT_W);
+    const top = rasterMax(t, nt, 0, 2, 1, cu, zs, yOf(it.h + 2.5));
+    const { y: rootY, back } = rootPlan(zs.map((_, j) => Math.max(...cu.map((_, i) => top[i * zs.length + j]))), zs, D, M, yOf(it.h));
+    // moved out to the edge's front and up onto the top's height there: it spills over the edge, not out of the air
+    // in front of it
+    const lift = Math.max(0, rootY - yOf(it.h - 0.15));
+    for (const ch of g.children) { ch.position.z += D; ch.position.y += lift; }
+    // its root: one clump of the same plant on the top, just behind where the vine leaves the edge (the art target's
+    // flowering clumps on the coping), never into anything standing on the top (balusters, piers); scaled evenly, as
+    // the game's batching keeps foliage (kit-batch.ts)
+    const recipe = k.grow as { pal?: unknown; bloom?: { amount?: number } } | undefined;
+    const bloom = recipe?.bloom ? { ...recipe.bloom, amount: Math.max(0.85, recipe.bloom.amount ?? 0) } : undefined;
+    // (a few clumps of each plant grown, each vine taking one of them: they are small and alike at the game's distance)
+    const ck = JSON.stringify([recipe?.pal, bloom, seedOf(it) % 5]);
+    let proto = CLUMPS.get(ck);
+    if (!proto) {
+      const c = grow({ kind: 'bush', r: 0.25, h: 0.2, leaf: 0.12, pal: (recipe?.pal ?? ['green', 'gold']) as never, bloom: bloom as never, sprigs: 0.3 }, seedOf(it) + 7);
+      c.updateMatrixWorld(true);
+      CLUMPS.set(ck, (proto = { g: c, box: new THREE.Box3().setFromObject(c) }));
+    }
+    const clump = proto.g.clone(), cb = proto.box, cs = cb.getSize(new THREE.Vector3()), ctr = cb.getCenter(new THREE.Vector3());
+    const w = Math.min(ROOT_SIZE[0], ((ub - ua) / M) * 0.8), depth = Math.min(ROOT_SIZE[0], (D - back) / M + 0.1);
+    const s = Math.min(w / cs.x, ROOT_SIZE[1] / cs.y, depth / cs.z);
+    clump.scale.setScalar(s * M);
+    clump.position.set(uc - ctr.x * s * M, rootY - yOf(0.03) - cb.min.y * s * M, (D + yOf(0.1) + back) / 2 - ctr.z * s * M);
+    clump.name = 'vine-root';
+    g.add(clump);
+  });
+  notes.ms = Math.round(performance.now() - t0);
+  return notes;
+}
 function vineGeo(pos: number[], uv: number[], idx: number[], edge?: number[]) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -1398,7 +1639,8 @@ function tintGroup(g: THREE.Object3D, tint: string) {
 /** Which ramps run against a wall, and what of the walls they cover (kit-ramp.ts). */
 const OPEN_SIDE = 0.6;
 function findRampHugs(insts: Inst[]) {
-  RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); ALONG_RAMP.clear();
+  RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); ALONG_RAMP.clear(); RAMP_RAILS.clear(); RAMP_CORNERS.clear(); RAMP_CORNERS_ENDS.clear(); PIER_TURN.clear();
+  const parapets = insts.filter((i) => i.p.startsWith('edge.parapet') && i.x2 != null && i.low != null), joints = insts.filter((i) => i.p === 'joint.pier' || i.p === 'joint.newel');
   const edges = insts.filter((i) => i.p.startsWith('edge.') && i.x2 != null && i.low != null), cliffs = insts.filter((i) => i.p === 'cliff.face');
   for (const r of insts) {
     if (r.p !== 'connector.flight' || r.style !== 'ramp') continue;
@@ -1421,7 +1663,108 @@ function findRampHugs(insts: Inst[]) {
       if (rampAt(r, Math.min(ta, tb)) > s.h + 0.05) UNDER_RAMP.add(s);
       for (const [x, y, t] of [[s.x, s.y, ta], [s.x2!, s.y2!, tb]]) if (rampAt(r, t) > s.h + 0.05) PIERS_UNDER.add(jkey(x, y));
     }
+    RAMP_RAILS.set(r, hugs.map((h, side) => (h?.kind === 'drop' ? rampRail(r, side, h, parapets, joints) : null)));
   }
+}
+/** A problem the kit found as it built a scene (the map editor shows them with the compiler's own; tests fail on them). */
+export type KitFinding = { code: string; severity: 'warning'; msg: string; at: [number, number]; refs: string[] };
+let FINDINGS: KitFinding[] = [];
+/** What the last buildKit found: rail ends left standing beside another rail, vines with nothing to grow from. */
+export const kitFindings = (): readonly KitFinding[] => FINDINGS;
+/** u: a rail end this near another rail, not on a pier the two share, is flagged (railFindings). */
+const RAIL_NEAR = 1;
+/**
+ * Every rail end that stops within RAIL_NEAR of another rail without a pier the two share: a parapet run's newel, or a
+ * ramp's rail ending on its own pier (findRampHugs first). The ramp rule (rampRail) solves a ramp meeting the wall it
+ * rides; this catches what it doesn't, in any room.
+ */
+function railFindings(insts: Inst[], G: number): KitFinding[] {
+  type Seg = { a: [number, number]; b: [number, number]; id: string };
+  const segs: Seg[] = [], ends: { p: [number, number]; id: string; own?: Seg }[] = [];
+  for (const it of insts) if (it.p.startsWith('edge.parapet') && it.x2 != null && !UNDER_RAMP.has(it)) segs.push({ a: [it.x, it.y], b: [it.x2, it.y2!], id: String(it.src ?? '') });
+  for (const it of insts) if (it.p === 'joint.newel' && !PIERS_UNDER.has(jkey(it.x, it.y))) ends.push({ p: [it.x, it.y], id: String(it.src ?? '') });
+  for (const [r, rails] of RAMP_RAILS) {
+    const hugs = RAMP_HUGS.get(r)!, W = Math.hypot(r.x2! - r.x, r.y2! - r.y), ax = (r.x2! - r.x) / W, ay = (r.y2! - r.y) / W, ox = r.dx ?? 0, oy = r.dy ?? 0;
+    rails.forEach((rl, side) => {
+      const h = hugs[side];
+      if (!h || h.kind !== 'drop') return;
+      const tEnd = Math.min(r.len ?? 0, r.h === r.low ? r.len ?? 0 : ((r.h - h.floor) / (r.h - r.low!)) * (r.len ?? 0));
+      const c = rl?.c ?? (side ? W + h.d - 0.5 : -h.d + 0.5), ta = rl?.from ?? 0, tb = rl?.to ?? tEnd;
+      const P = (t: number): [number, number] => [r.x + ax * c + ox * t, r.y + ay * c + oy * t];
+      const seg = { a: P(ta), b: P(tb), id: String(r.src ?? 'ramp') };
+      segs.push(seg);
+      if (rl?.from == null) ends.push({ p: seg.a, id: seg.id, own: seg });
+      if (rl?.to == null) ends.push({ p: seg.b, id: seg.id, own: seg });
+    });
+  }
+  const dist = (p: [number, number], s: Seg) => {
+    const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - s.a[0]) * dx + (p[1] - s.a[1]) * dy) / l2));
+    return Math.hypot(p[0] - s.a[0] - dx * t, p[1] - s.a[1] - dy * t);
+  };
+  const out: KitFinding[] = [];
+  for (const e of ends) {
+    // (a rail that ends at this end, or runs on from it, shares its pier)
+    const other = segs.find((s) => s !== e.own && Math.min(Math.hypot(s.a[0] - e.p[0], s.a[1] - e.p[1]), Math.hypot(s.b[0] - e.p[0], s.b[1] - e.p[1])) > 0.35 && dist(e.p, s) < RAIL_NEAR);
+    if (other) out.push({ code: 'rail-end', severity: 'warning', msg: `a rail ends at (${(e.p[0] / G).toFixed(1)},${(e.p[1] / G).toFixed(1)}), ${dist(e.p, other).toFixed(1)} u from another rail, without a pier they share`, at: [e.p[0] / G, e.p[1] / G], refs: [e.id, other.id].filter(Boolean) });
+  }
+  return out;
+}
+/** A scene's kit findings (kitFindings), without building it: the ramps' rails worked out as buildKit does. */
+export function sceneFindings(data: KitData): KitFinding[] {
+  findRampHugs(data.instances);
+  return railFindings(data.instances, data.G);
+}
+/** u: how near a wall's pier must stand to a ramp's end for the ramp's rail to run to it rather than end on a pier of its own. */
+const RAIL_MEET = 1.25;
+/**
+ * A ramp's balustrade on a wall it rides (side 0 its head's start side, 1 its end side): it stands on the wall's own
+ * rail line, and at each end runs on to the wall's nearest pier there instead of standing a pier of its own beside it.
+ * At the head, a short wall cut across the ramp's corner (the traced floor's chamfer, from the ramp's corner back to
+ * the wall's line) is left out with its piers, so the wall's rail runs straight on into the ramp's.
+ */
+function rampRail(r: Inst, side: number, h: Hug, parapets: Inst[], joints: Inst[]): { from: number | null; to: number | null; c: number } | null {
+  const W = Math.hypot(r.x2! - r.x, r.y2! - r.y), ax = (r.x2! - r.x) / W, ay = (r.y2! - r.y) / W, ox = r.dx ?? 0, oy = r.dy ?? 0, L = r.len ?? 0;
+  const across = (x: number, y: number) => (x - r.x) * ax + (y - r.y) * ay, along = (x: number, y: number) => (x - r.x) * ox + (y - r.y) * oy;
+  const secs = h.secs as Inst[], sg = side ? 1 : -1, edge = side ? W : 0;
+  // the head's corner on this side, and a parapet cut from it back to a wall's line along the ramp (the traced floor's
+  // chamfer): beside a wall the ramp rides, that wall's line; on an open side, the line of the wall it comes from
+  const corner: [number, number] = [r.x + ax * edge, r.y + ay * edge];
+  const cut = parapets.map((p) => {
+    const ends: [number, number][] = [[p.x, p.y], [p.x2!, p.y2!]], k = ends.findIndex((e) => Math.hypot(e[0] - corner[0], e[1] - corner[1]) < 0.05);
+    return k < 0 || Math.abs(p.h - r.h) > 0.05 ? null : { p, at: ends[k], q: ends[1 - k] };
+  }).find((x) => x && (x.q[0] - corner[0]) * ax * sg + (x.q[1] - corner[1]) * ay * sg > 0.3) ?? null;
+  // the wall's line (u across), and the way its sections run (for its piers' turn)
+  let cWall: number, turn: number;
+  if (secs.length) { cWall = secs.reduce((t, s) => t + across(s.x, s.y) + across(s.x2!, s.y2!), 0) / (2 * secs.length); turn = secs[0].rot + Math.PI / 2; }
+  else {
+    if (!cut) return null;
+    const on = parapets.find((p) => p !== cut.p && Math.abs(p.rot - cut.p.rot) > 0.1 && [[p.x, p.y], [p.x2!, p.y2!]].some((e) => Math.hypot(e[0] - cut.q[0], e[1] - cut.q[1]) < 0.05));
+    if (!on) return null;
+    cWall = across(...cut.q); turn = on.rot + Math.PI / 2;
+    // the open side's own wall stands on that line, its face out as a wall's (MASON.front)
+    h.d = Math.abs(cWall - edge) + MASON.front * M;
+  }
+  const onWall = (x: number, y: number) => Math.abs(across(x, y) - cWall) < 0.1;
+  if (cut && onWall(...cut.q)) {
+    RAMP_CORNERS.add(cut.p); UNDER_RAMP.add(cut.p);
+    PIERS_UNDER.add(jkey(...cut.at)); RAMP_CORNERS_ENDS.add(jkey(...cut.at));
+    PIER_TURN.set(jkey(...cut.q), turn);
+  }
+  // (where its paving meets the strip's floor: rampSides)
+  const tEnd = r.h === r.low ? L : Math.min(L, ((r.h - h.floor) / (r.h - r.low!)) * L);
+  // the wall's own piers, standing, on its line beside the ramp, nearest each end: one at the ramp's height there (a
+  // section of the lower wall under the ramp ends at it too, and an upper wall's pier, well above it, is another wall's)
+  const standing = joints.filter((j) => {
+    if (!onWall(j.x, j.y) || RAMP_CORNERS_ENDS.has(jkey(j.x, j.y))) return false;
+    const a = along(j.x, j.y), at = rampAt(r, a);
+    return a > -RAIL_MEET && a < tEnd + RAIL_MEET && j.h >= at - 0.1 && j.h <= at + 0.6;
+  });
+  for (const j of standing) PIERS_UNDER.delete(jkey(j.x, j.y));
+  const near = (t: number, not: number | null = null) => standing.map((j) => along(j.x, j.y)).filter((a) => Math.abs(a - t) < RAIL_MEET && a !== not).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0] ?? null;
+  // (the rail's middle on the wall's rail line: RAIL_Z behind the wall's line, toward the ramp)
+  const from = near(0), to = near(tEnd, from);
+  // (a ramp too short for two piers apart: its foot keeps its own pier, never a rail from a pier to itself)
+  return { from, to: to != null && to - (from ?? 0) > 1 ? to : null, c: cWall + sg * RAIL_Z };
 }
 /**
  * A ramp's sides against a wall: the strip between filled, from the ramp's paving down to the strip's floor, in the
@@ -1444,11 +1787,13 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     // where the paving is above the strip's floor
     const tEnd = h.kind === 'bank' ? L : Math.min(L, it.h === it.low ? L : ((it.h - h.floor) / (it.h - it.low!)) * L);
     if (tEnd <= 0.05) return;
-    const ts = Array.from({ length: N + 1 }, (_, k) => (tEnd * k) / N);
+    // on a wall it rides: back over the head's corner to the wall's pier the rail runs from (rampRail)
+    const rail = RAMP_RAILS.get(it)?.[side] ?? null, tStart = Math.min(0, rail?.from ?? 0);
+    const ts = Array.from({ length: N + 1 }, (_, k) => tStart + ((tEnd - tStart) * k) / N);
     const o3: V3 = [sg * ax, sg * ay, 0], down: V3 = [ox, oy, 0], up3: V3 = [-ox, -oy, 0];
     // the outer face (or, against a rising wall, nothing: it lies on the wall's face) and the head's end
     if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(cOut, ts[k], z0), P(cOut, ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
-    if (h.kind !== 'bank') wall.push({ pts: [P(c0, 0, z0), P(c1, 0, z0), P(c1, 0, top(0)), P(c0, 0, top(0))], out: up3 });
+    if (h.kind !== 'bank') wall.push({ pts: [P(c0, tStart, z0), P(c1, tStart, z0), P(c1, tStart, top(0)), P(c0, tStart, top(0))], out: up3 });
     if (h.kind !== 'bank' && tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
     // an open side's own wall stands on a plinth reaching a unit out over the ground at its foot
     if (h.kind === 'drop' && !h.secs.length) {
@@ -1461,9 +1806,11 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     if (h.kind === 'drop' || h.kind === 'bank') {
       // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
       // (from the paving's edge out, never over the paving itself, which the sim lets wizards walk to its edge)
-      const cin = cOut - sg * Math.min(1.1, h.d), cpo = cOut + sg * 0.1, th = 0.16;
+      // (under a rail on a wall's rail line: from just inside that line)
+      const cin0 = cOut - sg * Math.min(1.1, h.d), cin = !rail ? cin0 : side ? Math.min(cin0, rail.c - 0.3) : Math.max(cin0, rail.c + 0.3);
+      const cpo = cOut + sg * 0.1, th = 0.16;
       const q = (c: number, t: number, dz: number) => P(c, t, top(t) + dz);
-      const t0 = 0, t1 = tEnd;
+      const t0 = tStart, t1 = tEnd;
       // (its own plain stone: it rides the slope, so a foot's grime measured from the strip's floor would blacken it)
       cope.push({ pts: [q(cin, t0, th), q(cpo, t0, th), q(cpo, t1, th), q(cin, t1, th)], out: [0, 0, 1] },
         { pts: [q(cpo, t0, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cpo, t0, th)], out: o3 },
@@ -1474,17 +1821,21 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       if (h.kind === 'drop' && ART.balustrade && ART.pier) {
         // (local x across, z down the ramp; the start side runs from the head down, the end side from the foot up, so
         // neither is mirrored inside out; the model's middle depth, 0.2 behind its origin, lands on the coping's middle)
-        const sl = yOf(it.h - it.low!) / L, cx = (cin + cpo) / 2, Z = new THREE.Vector3(sg, 0, 0);
+        // on a wall it rides: on the wall's rail line, from the wall's pier at the head (or its own) to the wall's at the
+        // foot (or its own), the wall's own pier standing at each end it meets (rampRail)
+        const sl = yOf(it.h - it.low!) / L, cx = rail ? rail.c : (cin + cpo) / 2, Z = new THREE.Vector3(sg, 0, 0);
         const alongV = (za: number, zb: number, len: number) => (side ? new THREE.Vector3(0, sl, -1) : new THREE.Vector3(0, -sl, 1)).multiplyScalar((zb - za) / len);
         const railAt = (t: number) => yOf(top(t) + th);
-        const nb = Math.max(1, Math.round(tEnd / 1.75)), lb = tEnd / nb;
-        const pier = (t: number) => { art(g, 'pier', cx, railAt(t) - 0.1, 1, 1, 0.85); g.children[g.children.length - 1].position.z = t; };
+        const ra = rail?.from ?? 0, rb = rail?.to ?? tEnd, ownA = rail?.from == null, ownB = rail?.to == null;
+        // (a wall's pier is narrower than the ramp's own end piers: the rail starts at its face)
+        const nb = Math.max(1, Math.round((rb - ra) / 1.75)), lb = (rb - ra) / nb;
+        const pier = (t: number) => { art(g, 'pier', rail ? rail.c - sg * (RAIL_Z + PIER_SET) : cx, railAt(t) - (rail ? yOf(0.16) : 0.1), 1, 1, rail ? 1 : 0.85); g.children[g.children.length - 1].position.z = t; };
         for (let i = 0; i < nb; i++) {
-          const za = i * lb + 0.15, zb = (i + 1) * lb - 0.15, zs = side ? zb : za;
+          const za = ra + i * lb + (i || ownA ? 0.15 : PIER_HALF), zb = ra + (i + 1) * lb - (i < nb - 1 || ownB ? 0.15 : PIER_HALF), zs = side ? zb : za;
           artBasis(g, 'balustrade', alongV(za, zb, 1.45), Z, new THREE.Vector3(cx + sg * 0.2, railAt(zs), zs));
-          pier(i * lb);
+          if (i || ownA) pier(ra + i * lb);
         }
-        pier(tEnd);
+        if (ownB) pier(rb);
       }
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
@@ -1503,7 +1854,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 export function buildKit(data: KitData): THREE.Group {
   const root = new THREE.Group();
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
-  JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
+  JOINTS.clear(); SPINNERS.length = 0; VINES.length = 0; CLUMPS.clear(); clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
@@ -1537,9 +1888,11 @@ export function buildKit(data: KitData): THREE.Group {
       m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)));
     }
   }));
-  findRampHugs(data.instances);
+  FINDINGS = sceneFindings(data);   // (finds the ramps' hugs and rails first: findRampHugs)
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
-  root.add(masonryRuns(data.instances.filter(isMasonry) as WallSeg[], yOf, ALONG_RAMP));
+  const masonry = masonryRuns(data.instances.filter((it) => isMasonry(it) && !RAMP_CORNERS.has(it)) as WallSeg[], yOf, ALONG_RAMP);
+  root.add(masonry);
+  const solids: THREE.Object3D[] = [masonry];   // what a vine hangs over and must clear (hangVines)
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
   const steps = stepRuns(plan, yOf, (upper, riser) => plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined));
@@ -1569,6 +1922,7 @@ export function buildKit(data: KitData): THREE.Group {
     if (it.scale && it.scale !== 1) g.scale.multiplyScalar(it.scale);
     if (it.tint && !it.p.startsWith('vine.')) tintGroup(g, it.tint);   // (a vine takes its tint in its own material)
     g.userData.inst = i;
+    if (/^(edge|sweep|cliff|joint|connector)\./.test(it.p)) solids.push(g);
     root.add(g);
   });
   // what set pieces bring beyond their own group: vines along the glyph paths near an overgrown one, smoke from a flue
@@ -1583,6 +1937,9 @@ export function buildKit(data: KitData): THREE.Group {
       root.add(s);
     }
   }
+  VINE_NOTES = hangVines(root, solids);   // vines hung clear of their walls, from a root on the top
+  for (const f of FINDINGS) console.warn(`[kit] ${f.code}: ${f.msg}`);
+  console.info(`[kit-vines] ${VINE_NOTES.pier} left out over piers, ${VINE_NOTES.clear} too far out, hung in ${VINE_NOTES.ms} ms`);
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone

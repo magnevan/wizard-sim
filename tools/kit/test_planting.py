@@ -7,7 +7,7 @@ cluster at least two plants.
 """
 import json, math, os, re, sys, unittest
 
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,7 +22,10 @@ PIECES = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))['piec
 # paved ground a plant keeps planting.CLEAR u from: tess_layout.LAID (not imported: it needs Pillow, CI doesn't) and the plain pavings
 HARD = {'road', 'cobble', 'weathered', *stone_styles.STYLES, 'plaza', 'paving'}
 BUILT = [s for s in planting.STRETCHES if s['built']]
-IDS = re.compile(r'^(%s)-\d+$' % '|'.join(re.escape(s['id']) for s in BUILT))
+# a place's objects come into the opening as '<place>.<id>'
+IDS = re.compile(r'^(?:[a-z]+\.)?(%s)-\d+$' % '|'.join(re.escape(s['id']) for s in BUILT))
+SCENES = [DISTRICT] + [json.load(open(os.path.join(HERE, 'scenes', f'{n}.scene.json'), encoding='utf-8')) for n in
+                       sorted({s['sheet'] for s in BUILT if s.get('sheet', 'district') != 'district'})]
 PLANTS = [i for i in KIT['instances'] if IDS.match(str(i.get('src', '')))]
 TREES = [i for i in PLANTS if planting.crown(i['p']) > planting.ROOM[i['p']]]
 LOW = [i for i in PLANTS if i not in TREES]
@@ -49,9 +52,12 @@ class Planting(unittest.TestCase):
 
     def test_clear_of_paving(self):
         hard = floors(lambda f: f['mat'] in HARD)
+        # a piece in its own planter (the garth's topiary and troughs) stands on paving by design; the rest keep off it.
+        # Tolerance: a scene stores `at` in corners to 2 decimals, so a plant moves up to 0.005 * G * sqrt(2) = 0.0141 u
         for i in LOW:   # at the size it draws: a drift's flowers spill well past its footprint
+            if i['p'] in planting.CONTAINED: continue
             d = at(i).distance(hard)
-            self.assertGreaterEqual(d, planting.reach(i['p']) + planting.CLEAR - 1e-3, (i['src'], i['p'], round(d, 3)))
+            self.assertGreaterEqual(d, planting.reach(i['p']) + planting.CLEAR - 0.015, (i['src'], i['p'], round(d, 3)))
         for i in TREES:
             d = at(i).distance(hard)
             self.assertGreaterEqual(d, planting.ROOM[i['p']] + planting.CLEAR - 1e-3, (i['src'], i['p'], round(d, 3)))
@@ -68,16 +74,35 @@ class Planting(unittest.TestCase):
         # a place's own terraces come in as '<place>.<id>'; the district's keep their plain ids
         own = floors(lambda f: '.' in f['id'])
         for i in PLANTS:
+            if '.' in i['src']: continue   # a place's own planting, on its own ground
             d = at(i).distance(own)
             self.assertGreaterEqual(d, planting.ROOM[i['p']], (i['src'], i['p'], round(d, 3)))
 
     def test_keep_circles(self):
         for st in BUILT:
             for i in PLANTS:
-                if not i['src'].startswith(st['id'] + '-'): continue
+                if IDS.match(i['src']).group(1) != st['id']: continue
                 for (kx, ky), r in st['keep']:
                     d = math.hypot(i['x'] + OX - kx, i['y'] + OY - ky)
                     self.assertGreater(d, r, (i['src'], (kx, ky), round(d, 3)))
+                for x0, y0, x1, y1 in st.get('lanes', ()):   # a lane: nothing a plant draws reaches into it
+                    d = box(x0, y0, x1, y1).distance(Point(i['x'] + OX, i['y'] + OY))
+                    f = planting.ROOM[i['p']] if planting.crown(i['p']) > planting.ROOM[i['p']] else planting.reach(i['p'])
+                    self.assertGreaterEqual(d, f - 0.015, (i['src'], (x0, y0), round(d, 3)))
+
+    def test_gateways_found_and_kept_clear(self):
+        # compile's gateways (two piers along a lawn's paved edge): the court's road edges have them, and nothing a plant
+        # draws reaches into one (a planter in its own box may flank one: its middle stays out)
+        gates = [Polygon(g) for g in KIT.get('gateways', [])]
+        from shapely.affinity import translate
+        court = translate(planting.standing([], OX, OY, 2)[0]['court'], -OX, -OY)   # in kit u
+        self.assertGreaterEqual(sum(1 for g in gates if court.contains(g.centroid)), 3)
+        for i in PLANTS:
+            for g in gates:
+                if i['p'] in planting.CONTAINED: self.assertFalse(g.contains(at(i)), i['src'])
+                else:
+                    f = planting.ROOM[i['p']] if planting.crown(i['p']) > planting.ROOM[i['p']] else planting.reach(i['p'])
+                    self.assertGreaterEqual(g.distance(at(i)), f - 0.015, (i['src'], i['p']))
 
     def test_crowns_clear_of_walls(self):
         walls = unary_union([Polygon(v['poly']) for b in KIT['buildings'] for v in b['volumes'] if v['role'] != 'landing'])
@@ -85,18 +110,32 @@ class Planting(unittest.TestCase):
             d = at(i).distance(walls)
             self.assertGreaterEqual(d, planting.crown(i['p']) + planting.WALL_GAP - 1e-3, (i['src'], i['p'], round(d, 3)))
 
-    def test_crowns_clear_of_set_pieces(self):
-        # every solid set piece or vignette (a tower, a bench) that isn't a plant: its kit footprint's half-diagonal
+    def solid_set_pieces(self, placed_only=False):
+        """Every solid set piece or vignette (a tower, a bench) that isn't a plant: its kit footprint's half-diagonal.
+        `placed_only`: only those a scene places itself, not those its `dress` styles lay at compile (a road's lamps,
+        which come after the planting and may stand among a drift's flowers)."""
+        dressed = {o['id'] for sc in SCENES for o in sc['objects'] if o['kind'] == 'dress'}
         solid = []
         for i in KIT['instances']:
+            if placed_only and str(i.get('src', '')).split('.')[-1] in dressed: continue
             pc = PIECES.get(i['p'], {})
             if not re.match(r'^(setpiece|dress)\.', i['p']) or i['p'] in planting.ROOM or (pc.get('grow') or {}).get('kind') or 'footprint' not in pc: continue
             fw, fd = pc['footprint']
             solid.append(at(i).buffer(max(fw, fd) / 2 if pc.get('shape') == 'round' else min(fw, fd) / 2))
-        solid = unary_union(solid)
+        return unary_union(solid)
+
+    def test_crowns_clear_of_set_pieces(self):
+        solid = self.solid_set_pieces()
         for i in TREES:
             d = at(i).distance(solid)
             self.assertGreaterEqual(d, planting.crown(i['p']) + planting.WALL_GAP - 1e-3, (i['src'], i['p'], round(d, 3)))
+
+    def test_low_plants_clear_of_set_pieces(self):
+        # a shrub or a drift never stands in a tower or a pier: nothing it draws reaches a solid set piece
+        solid = self.solid_set_pieces(placed_only=True)
+        for i in LOW:
+            d = at(i).distance(solid)
+            self.assertGreaterEqual(d, planting.reach(i['p']) - 0.015, (i['src'], i['p'], round(d, 3)))
 
     def test_crowns_clear_of_rails(self):
         # a balustrade or a wall run along an edge (compile.py's edge instances)
@@ -114,10 +153,18 @@ class Planting(unittest.TestCase):
 
     def test_clusters_have_two_or_more(self):
         # cliff-top and lawn clusters (rims, clumps): no plant stands alone, a neighbour within the cluster's spread
-        pts = [(o['id'], o['at'][0] * 2, o['at'][1] * 2) for o in DISTRICT['objects'] if o['kind'] == 'setpiece' and ': flowers on ' in o.get('name', '')]
-        self.assertGreater(len(pts), 4)
-        for pid, x, y in pts:
-            self.assertTrue(any(q != pid and math.hypot(x - qx, y - qy) <= 6.5 for q, qx, qy in pts), pid)
+        laid = 0
+        for sc in SCENES:
+            pts = [(o['id'], o['at'][0] * 2, o['at'][1] * 2) for o in sc['objects'] if o['kind'] == 'setpiece' and
+                   re.search(r': (flowers on |shrubs along the rim)', o.get('name', ''))]
+            for pid, x, y in pts:
+                self.assertTrue(any(q != pid and math.hypot(x - qx, y - qy) <= 6.5 for q, qx, qy in pts), (sc['name'], pid))
+            laid += len(pts)
+        self.assertGreater(laid, 4)   # the rules laid clusters at all (an empty match would pass the loop)
+
+    def test_places_laid(self):
+        # the places' own planting is what planting.py lays now (it writes into their scenes, after greybox.py)
+        self.assertEqual(planting.place_scenes(write=False), [])
 
 
 if __name__ == '__main__':

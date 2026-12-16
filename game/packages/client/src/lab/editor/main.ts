@@ -11,7 +11,7 @@ import { foliageReady } from '../foliage';
 import { overgrowthIds, overgrowthLevel, setOvergrowth } from '../overgrowth';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadStones } from '../kit-stones';
-import { buildKit, disposeKit, floorMats, groundPlane, kitPiece, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
+import { buildKit, disposeKit, floorMats, groundPlane, kitFindings, kitPiece, vineNotes, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
 import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../../map-editor/ops';
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
@@ -185,9 +185,16 @@ function rebuildMarkers() {
   markers.visible = showMarkers;
 }
 
+/** A quiet line under the problems: vines the kit left out (over a pier with no bay, or too far off the wall's top to hang), not problems to fix. */
+function vinesLeftOut(): string {
+  const v = shown ? vineNotes() : null;
+  return v && v.pier + v.clear ? `<div class="meta">Vines left out: ${v.pier} over piers, ${v.clear} too far off their wall's top.</div>` : '';
+}
+
 /** The findings to show: run-ends right beside an ambiguous cell are its consequence, so they fold under it. */
 function shownFindings(): (Finding & { more?: number })[] {
-  const fs = comp?.findings ?? [];
+  // (the compiler's, then what the kit found drawing the scene: rails left ending beside another)
+  const fs = [...(comp?.findings ?? []), ...(shown ? kitFindings() : [])];
   const saddles = fs.filter((f) => f.code === 'saddle' && f.at);
   const out: (Finding & { more?: number })[] = [];
   for (const f of fs) {
@@ -1765,6 +1772,7 @@ function renderLists() {
     <div class="row"><button class="btn" id="ch-show">${showChanges ? '◉' : '○'} Show on map</button><button class="btn" id="ch-save">Save</button><button class="btn ${discardArmed ? 'danger' : ''}" id="ch-discard">${discardArmed ? 'Discard all?' : 'Discard…'}</button></div></div>` : '';
   el.innerHTML = `${unsaved}<h3>Problems (${fs.length})</h3>
     ${fs.map((f, i) => `<div class="item ${f.severity === 'error' ? 'err' : 'warn'}" data-f="${i}">${esc(named(f.msg))}${f.more ? `<div class="meta">and ${f.more} broken run${f.more > 1 ? 's' : ''} beside it</div>` : ''}<div class="meta">${f.code}${f.at ? ` · (${f.at[0]}, ${f.at[1]})` : ''}</div></div>`).join('') || '<div class="meta">None.</div>'}
+    ${vinesLeftOut()}
     <h3 style="margin-top:12px">Pins (${open.length} open)</h3>
     ${open.map(pinHtml).join('') || '<div class="meta">Pin a note on anything (N); Claude sees new pins with your next message in the terminal.</div>'}
     ${done.length ? `<div class="meta" style="margin-top:8px">Recently resolved</div>${done.map(pinHtml).join('')}` : ''}`;

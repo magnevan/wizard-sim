@@ -92,7 +92,8 @@ const HOLE_FRAG = `
   }`;
 /**
  * A building's volume fade: its volume's amount, all of it to the ghost but the foot of its walls and plinth course
- * (`vFadeKeep`), which stay up to `low` (cutGhost: ghost, low, soft).
+ * (`vFadeKeep`), which stay up to `low` (cutGhost: ghost, low, soft). With `low` at 0 none of it stays: no sliver of `soft`
+ * is left drawn round the volume's foot.
  */
 const VOL_DECL = `
 uniform float cutVol[${MAX_VOLS}]; uniform float cutBase[${MAX_VOLS}]; uniform vec3 cutGhost;
@@ -100,7 +101,7 @@ varying float vFadeVol; varying float vFadeKeep; varying float vCutY;`;
 const VOL_FRAG = `
   int vi = int(vFadeVol + 0.5);
   if (vi >= 0 && vi < ${MAX_VOLS}) {
-    float up = vFadeKeep > 0.5 ? smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase[vi]) : 1.0;
+    float up = vFadeKeep > 0.5 && cutGhost.y > 0.0 ? smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase[vi]) : 1.0;
     keep = min(keep, mix(1.0, cutGhost.x, cutVol[vi] * up));
   }`;
 

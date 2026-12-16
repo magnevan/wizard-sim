@@ -482,7 +482,7 @@ function nearestFloor(floors: Floors, h: number | undefined, line: Pt[]): string
     .reduce<{ mat?: string; d: number } | undefined>((m, u) => (u.d < (m?.d ?? Infinity) ? u : m), undefined)?.mat;
 }
 /** Of a flight of steps' upper and lower floors' paving families, the one it takes its tint from: a tinted family at either (steps down into the court) wins, the upper's first. */
-const tintOf = (up?: string, down?: string) => (up && PAVE_TINT[up] != null ? up : down && PAVE_TINT[down] != null ? down : up);
+export const tintOf = (up?: string, down?: string) => (up && PAVE_TINT[up] != null ? up : down && PAVE_TINT[down] != null ? down : up);
 
 /**
  * The paving family a straight flight (connector.flight: its head from (x, y) to (x2, y2) at h, running out along
@@ -509,22 +509,50 @@ export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number
 /** m: how far apart the foot's tufts are walked (the plants' hems': kit-ground.ts). */
 const TUFT_STEP = 0.26 * 0.6;
 /** The tufts along a run's foot, walked at TUFT_STEP (marginGrass keeps those that stand on lawn at the floor's height). */
-function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: number): FootTuft[] {
+export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: number): FootTuft[] {
   const out: FootTuft[] = [], n = foot.length, m = closed ? n : n - 1;
   let carry = 0;
   for (let i = 0; i < m; i++) {
     const a = foot[i], b = foot[(i + 1) % n], l = len(sub(b.p, a.p));
-    for (let t = carry; t < l; t += TUFT_STEP) {
+    let t = carry;
+    for (; t < l; t += TUFT_STEP) {
       const f = t / l, o = unit([a.out[0] + (b.out[0] - a.out[0]) * f, a.out[1] + (b.out[1] - a.out[1]) * f]);
       out.push({ x: (a.p[0] + (b.p[0] - a.p[0]) * f) * M, y: (a.p[1] + (b.p[1] - a.p[1]) * f) * M, h: low, nx: o[0], ny: o[1] });
-      carry = t + TUFT_STEP - l;
     }
+    carry = t - l;   // (what's left of the step runs on into the next segment, however short this one)
   }
   return out;
 }
 
-/** m: the contact line's reach in under the last riser and out over the floor. */
-const CONTACT = { under: 0.05, out: 0.6, color: 0x3a2a1a, alpha: 0.6 };
+/** m: the contact band's reach in under the last riser and out over the floor, and how far its open ends fade out. */
+const CONTACT = { under: 0.05, out: 0.6, ends: 0.5, color: 0x3a2a1a, alpha: 0.6 };
+/**
+ * A contact band's two edges along a run's foot, in metres (inner under the last riser, outer out over the floor), and
+ * each point's opacity at the riser (fading out over CONTACT.ends at an open end). The outer edge is drawn in wherever
+ * the band would fold over itself (inside a tight bend), so no part of it is laid, and darkened, twice.
+ */
+export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean): { inner: Pt[]; outer: Pt[]; alpha: number[] } {
+  const n = foot.length, m = closed ? n : n - 1;
+  const inner = foot.map(({ p, out }): Pt => [p[0] - out[0] * CONTACT.under, p[1] - out[1] * CONTACT.under]);
+  const w = foot.map(() => CONTACT.out);
+  const outer = () => foot.map(({ p, out }, i): Pt => [p[0] + out[0] * w[i], p[1] + out[1] * w[i]]);
+  const dot = (u: Pt, v: Pt) => u[0] * v[0] + u[1] * v[1];
+  for (let it = 0; it < 12; it++) {
+    const o = outer();
+    let folded = false;
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % n, e = sub(inner[j], inner[i]), f = sub(o[j], o[i]);
+      // folded: the outer edge runs back against the inner, or its quad's ends cross
+      if (dot(e, f) <= 0.1 * dot(e, e)) { w[i] *= 0.6; w[j] *= 0.6; folded = true; }
+    }
+    if (!folded) break;
+  }
+  const at = [0];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + len(sub(foot[i].p, foot[i - 1].p)));
+  const total = at[n - 1];
+  const alpha = at.map((d) => CONTACT.alpha * (closed ? 1 : Math.min(1, d / CONTACT.ends, (total - d) / CONTACT.ends)));
+  return { inner, outer: outer(), alpha };
+}
 let contactMat: THREE.Material | undefined;
 /**
  * A soft dark band on the lower floor along a run's foot (darkest at the riser, gone CONTACT.out away), so the steps
@@ -532,9 +560,10 @@ let contactMat: THREE.Material | undefined;
  */
 function contactLine(foot: { p: Pt; out: Pt }[], closed: boolean, y: number): THREE.Mesh {
   const pos: number[] = [], col: number[] = [], idx: number[] = [], n = foot.length, c = new THREE.Color(CONTACT.color);
-  for (const { p, out } of foot) {
-    pos.push((p[0] - out[0] * CONTACT.under) * M, 0.01 * M, (p[1] - out[1] * CONTACT.under) * M, (p[0] + out[0] * CONTACT.out) * M, 0.01 * M, (p[1] + out[1] * CONTACT.out) * M);
-    col.push(c.r, c.g, c.b, CONTACT.alpha, c.r, c.g, c.b, 0);
+  const { inner, outer, alpha } = contactBand(foot, closed);
+  for (let i = 0; i < n; i++) {
+    pos.push(inner[i][0] * M, 0.01 * M, inner[i][1] * M, outer[i][0] * M, 0.01 * M, outer[i][1] * M);
+    col.push(c.r, c.g, c.b, alpha[i], c.r, c.g, c.b, 0);
   }
   for (let i = 0; i < (closed ? n : n - 1); i++) { const a = 2 * i, b = 2 * ((i + 1) % n); idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const geo = new THREE.BufferGeometry();
@@ -545,19 +574,15 @@ function contactLine(foot: { p: Pt; out: Pt }[], closed: boolean, y: number): TH
   contactMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mesh = new THREE.Mesh(geo, contactMat);
   mesh.position.y = y; mesh.name = 'steps-contact'; mesh.renderOrder = 1; mesh.raycast = () => undefined;
-  mesh.userData.walk = true;   // never faded
+  mesh.userData.noFade = true;   // flat on the floor: never an occluder to fade, and not stood on (view3d/kit-scene.ts)
   return mesh;
 }
 
 /** How long a piece of a run's mesh is at most (m): each piece its own mesh, so a ground-height test near the steps raycasts only the piece under it. */
 const CHUNK = 4;
 
-/**
- * Every steps edge in a scene (its stepPlan), drawn: one group of meshes, each a piece of a run about CHUNK long standing
- * on its lower floor, in `matFor`'s stone for the run's tint (its treads, and a second for its risers).
- */
 /** A geometry's triangles (geometry()'s: non-indexed) in two: those facing up (treads, tops) and the rest (risers, cheeks' sides). */
-function byFacing(g: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry] {
+export function byFacing(g: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const n = g.attributes.normal, names = Object.keys(g.attributes), keep: [number[], number[]] = [[], []];
   for (let t = 0; t * 3 < n.count; t++) keep[n.getY(t * 3) > 0.5 ? 0 : 1].push(t);
   return keep.map((tris) => {
@@ -571,6 +596,10 @@ function byFacing(g: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferG
   }) as [THREE.BufferGeometry, THREE.BufferGeometry];
 }
 
+/**
+ * Every steps edge in a scene (its stepPlan), drawn: one group of meshes, each a piece of a run about CHUNK long standing
+ * on its lower floor, in `matFor`'s stone for the run's tint (its treads, and a second for its risers).
+ */
 export function stepRuns(plan: ReturnType<typeof stepPlan>, yOf: (m: number) => number, matFor: (upper: string | undefined, riser: boolean) => THREE.Material): THREE.Group & { userData: { feet: FootTuft[] } } {
   const g = new THREE.Group() as THREE.Group & { userData: { feet: FootTuft[] } }, feet: FootTuft[] = [];
   g.userData.feet = feet;

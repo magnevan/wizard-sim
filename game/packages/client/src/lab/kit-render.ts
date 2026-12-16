@@ -395,6 +395,8 @@ const dressedStone = (vc: boolean) => worldStone('dressed', RAW['dressed-stone']
 const wallFace = (): THREE.Material => wallStone(false) ?? TEX.ashlar ?? MAT.face;
 const copeFace = (): THREE.Material => dressedStone(false) ?? TEX.kerb ?? MAT.coping;
 /** Whether an edge piece is a plain section of retaining wall, drawn with its whole run as masonry (kit-masonry.ts) rather than by itself. */
+/** The ends of the masonry sections of the kit being built (buildKit fills it): a vine hangs on their face. */
+const MASON_ENDS = new Set<string>();
 function isMasonry(it: Inst): boolean {
   const [cls, kind] = it.p.split('.');
   if (cls !== 'edge' || (kind !== 'retain' && kind !== 'parapet') || it.x2 == null || it.low == null || it.h - it.low < 0.3) return false;
@@ -1285,7 +1287,7 @@ function vinePiece(it: Inst & { len?: number; flip?: boolean; offset?: number; p
   const L = Math.hypot(it.x2! - it.x, it.y2! - it.y), dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L;
   const g = new THREE.Group(); g.matrixAutoUpdate = false;   // x along the wall, z out of its face, y up (as edgeFrame)
   // (on a masonry wall, on its face, which stands out from the edge's line: kit-masonry.ts)
-  const out = it.low != null ? MASON.front * M : 0;
+  const out = MASON_ENDS.has(jkey(it.x, it.y)) && MASON_ENDS.has(jkey(it.x2!, it.y2!)) ? MASON.front * M : 0;
   g.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx)).setPosition(it.x - dy * out, 0, it.y + dx * out);
   const top = yOf(it.h - 0.15), pos: number[] = [], uv: number[] = [], idx: number[] = [];
   if (k.grow?.kind === 'cascade') {
@@ -1356,6 +1358,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
 }
 
 /** Which ramps run against a wall, and what of the walls they cover (kit-ramp.ts). */
+const OPEN_SIDE = 0.6;
 function findRampHugs(insts: Inst[]) {
   RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); ALONG_RAMP.clear();
   const edges = insts.filter((i) => i.p.startsWith('edge.') && i.x2 != null && i.low != null), cliffs = insts.filter((i) => i.p === 'cliff.face');
@@ -1363,7 +1366,8 @@ function findRampHugs(insts: Inst[]) {
     if (r.p !== 'connector.flight' || r.style !== 'ramp') continue;
     const hugs = rampHugs(r, edges), open = rampOpen(r, edges, cliffs as { pts?: number[][] }[]);
     // an open side: a wall of its own under its edge, down to the ramp's foot (as a wall falling away beyond)
-    open.forEach((o, side) => { if (!hugs[side]) hugs[side] = o ? { d: 0, kind: 'drop', floor: r.low!, secs: [] } : { d: 0, kind: 'bank', floor: r.h, secs: [] }; });
+    // (OPEN_SIDE u outside the paving's edge, which the sim walls: so its coping and balustrade stand beyond where anyone walks)
+    open.forEach((o, side) => { if (!hugs[side]) hugs[side] = o ? { d: OPEN_SIDE, kind: 'drop', floor: r.low!, secs: [] } : { d: OPEN_SIDE, kind: 'bank', floor: r.h, secs: [] }; });
     // against a masonry wall the fill meets the wall's face, which stands MASON.front out from the edge's line
     const fu = MASON.front * M;
     for (const h of hugs) if (h?.secs.length) h.d = h.kind === 'drop' ? h.d + fu : Math.max(0.02, h.d - fu);
@@ -1418,7 +1422,8 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     }
     if (h.kind === 'drop' || h.kind === 'bank') {
       // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
-      const cin = cOut - sg * 1.1, cpo = cOut + sg * 0.1, th = 0.16;
+      // (from the paving's edge out, never over the paving itself, which the sim lets wizards walk to its edge)
+      const cin = cOut - sg * Math.min(1.1, h.d), cpo = cOut + sg * 0.1, th = 0.16;
       const q = (c: number, t: number, dz: number) => P(c, t, top(t) + dz);
       const t0 = 0, t1 = tEnd;
       // (its own plain stone: it rides the slope, so a foot's grime measured from the strip's floor would blacken it)
@@ -1459,6 +1464,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 /** The floors and pieces of a compiled scene, as one group. */
 export function buildKit(data: KitData): THREE.Group {
   const root = new THREE.Group();
+  MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
   JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances);
@@ -1548,8 +1554,8 @@ function plainStone(kind: 'wall' | 'trim'): THREE.Material {
   PLAIN ??= {};
   const k = kind;
   if (!PLAIN[k]) {
-    const m = kind === 'wall' ? bWallStone({ blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
-      : bTrimStone({ blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
+    const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
+      : bTrimStone({ foot: 0, blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
     PLAIN[k] = m;
   }
   return PLAIN[k];

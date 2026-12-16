@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "gate-standard",
  "cell": 1.2,
- "notes": "A gate: a two-storey gate block over a round arch 3.2 m wide, between two square towers set a little forward under hip roofs. One of the gatehouse family (gate-postern, gate-standard, gate-main): the way runs through the volume from its front (wall 0, the south when placed facing S) to its back. Stonework from range-academy.",
+ "notes": "A gate: a two-storey gate block over a round arch 5 m wide, between two square towers under hip roofs, set back from its front so the block is what faces you. For a gate on a road running north to south, its front to the south. One of the gatehouse family (gate-postern, gate-standard, gate-standard-side, gate-main, gate-main-side): the way runs through it from its back (wall 0) to its front (wall 2, the side a placement's front names), 5 m wide or near it, so a road keeps its full width through. Stonework from range-academy.",
  "volumes": [
   {
    "id": "t1",
@@ -10,23 +10,23 @@
    "poly": [
     [
      -2.2,
-     -0.4
+     -1.0
     ],
     [
      0.0,
-     -0.4
+     -1.0
     ],
     [
      0.0,
-     4.0
+     2.6
     ],
     [
      -2.2,
-     4.0
+     2.6
     ]
    ],
    "base": 0,
-   "top": 11.0,
+   "top": 12.0,
    "roof": {
     "kind": "hip",
     "pitch": 58,
@@ -86,8 +86,8 @@
      "name": "corners",
      "kind": "pilaster",
      "place": "corners",
-     "width": 0.6,
-     "depth": 0.24,
+     "width": 0.4,
+     "depth": 0.16,
      "spacing": 3,
      "from": 0,
      "to": 1.0,
@@ -146,11 +146,11 @@
      0
     ],
     [
-     4.0,
+     5.6,
      0
     ],
     [
-     4.0,
+     5.6,
      3.6
     ],
     [
@@ -159,7 +159,7 @@
     ]
    ],
    "base": 0,
-   "top": 8.4,
+   "top": 9.4,
    "roof": {
     "kind": "gable",
     "pitch": 50,
@@ -208,7 +208,7 @@
      "id": "c4",
      "name": "stringcourse",
      "profile": "band",
-     "at": 5.0,
+     "at": 6.0,
      "from": "base",
      "scale": 1.3,
      "wrap": true
@@ -222,7 +222,7 @@
      "count": 1,
      "width": 1.0,
      "height": 1.6,
-     "sill": 5.5,
+     "sill": 6.4,
      "head": "round",
      "depth": 0.3,
      "frame": 0.06,
@@ -241,8 +241,8 @@
      "id": "g1",
      "name": "gate",
      "wall": 0,
-     "width": 3.2,
-     "height": 4.2,
+     "width": 5.0,
+     "height": 5.4,
      "head": "round",
      "hood": true,
      "impost": true,
@@ -255,24 +255,24 @@
    "name": "east tower",
    "poly": [
     [
-     4.0,
-     -0.4
+     5.6,
+     -1.0
     ],
     [
-     6.2,
-     -0.4
+     7.8,
+     -1.0
     ],
     [
-     6.2,
-     4.0
+     7.8,
+     2.6
     ],
     [
-     4.0,
-     4.0
+     5.6,
+     2.6
     ]
    ],
    "base": 0,
-   "top": 11.0,
+   "top": 12.0,
    "roof": {
     "kind": "hip",
     "pitch": 58,
@@ -332,8 +332,8 @@
      "name": "corners",
      "kind": "pilaster",
      "place": "corners",
-     "width": 0.6,
-     "depth": 0.24,
+     "width": 0.4,
+     "depth": 0.16,
      "spacing": 3,
      "from": 0,
      "to": 1.0,

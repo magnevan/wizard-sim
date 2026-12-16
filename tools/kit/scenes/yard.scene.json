@@ -109,6 +109,7 @@
     {"id": "tower-1", "kind": "building", "building": "yard-tower", "at": [15.511, 6.694], "front": "S", "turn": 158.3, "name": "the tower at the ranges' west kink"},
     {"id": "tower-2", "kind": "building", "building": "yard-tower", "at": [28.489, 6.694], "front": "S", "turn": 201.7, "name": "the tower at the ranges' east kink"},
     {"id": "tower-3", "kind": "building", "building": "yard-tower-end", "at": [35.83, 12.195], "front": "S", "turn": 232, "name": "the tower at the east end of the ranges"},
-    {"id": "armoury", "kind": "building", "building": "yard-armoury", "at": [5.861, 19.569], "front": "S", "turn": 132, "name": "the armoury: its door to the rack"}
+    {"id": "armoury", "kind": "building", "building": "yard-armoury", "at": [5.861, 19.569], "front": "S", "turn": 132, "name": "the armoury: its door to the rack"},
+    {"id": "gate-lane", "kind": "building", "building": "gate-standard-side", "at": [49, 32], "front": "W", "name": "the yard's gate on the lane in from the north road"}
   ]
 }

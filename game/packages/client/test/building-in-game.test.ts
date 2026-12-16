@@ -20,8 +20,8 @@ const frontOf = (o: { front?: string; turn?: number }): Pt => (typeof o.turn ===
 
 describe('buildings in the game', () => {
   const data = scene as unknown as { G: number; instances: { p: string; x: number; y: number; rot: number; src: string; range?: RangeOpts }[]; buildings: Geo[] };
-  it('the yard stands stone-demo, three range pieces (one turned to a bearing) and the three gatehouses, with their outlines and columns where their files put them', () => {
-    expect(data.buildings.map((b) => b.building)).toEqual(['stone-demo', 'range-academy', 'range-academy', 'range-academy', 'gate-main', 'gate-standard', 'gate-postern']);
+  it('the yard stands stone-demo, three range pieces (one turned to a bearing) and the five gatehouses, with their outlines and columns where their files put them', () => {
+    expect(data.buildings.map((b) => b.building)).toEqual(['stone-demo', 'range-academy', 'range-academy', 'range-academy', 'gate-main', 'gate-standard', 'gate-postern', 'gate-standard-side', 'gate-main-side']);
     const bad: string[] = [];
     for (const b of data.buildings) {
       const it = data.instances.find((i) => i.src === b.src)!;

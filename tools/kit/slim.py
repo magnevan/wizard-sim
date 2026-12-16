@@ -1,7 +1,8 @@
-"""Slims the fitted kit models for the game: reads the full-size fitted model from meshy/kit-full/ and writes a copy
+"""Slims the fitted kit models for the game: reads the full-size fitted model from kit-full/ (the shared sources folder
+first, then the repo's: tools/kit/sources.py) and writes a copy
 with smaller textures to meshy/kit/ (what the renderer loads). Run after fit.py, which writes to kit-full/.
 
-  python tools/kit/slim.py [name ...]      (default: every game/content/generated/meshy/kit-full/*.glb)
+  python tools/kit/slim.py [name ...]      (default: every kit-full/*.glb in either folder)
 
 kit-full/ keeps the largest sizes (2K PBR as Meshy gave them) for later uses such as LoD; never slim it in place.
 
@@ -11,11 +12,12 @@ normal and metal-roughness maps half that. A base colour whose material uses alp
 Meshes are untouched.
 """
 import glob, io, json, os, struct, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sources
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 KIT = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy', 'kit')
-FULL = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy', 'kit-full')
 BIG = {'great-hall', 'library', 'workshops', 'hall-half', 'battery-tower', 'bell-tower', 'armillary', 'gate-tower', 'cliff-run', 'bridge-tower'}
 
 
@@ -73,10 +75,13 @@ def slim(path, dest):
 
 
 if __name__ == '__main__':
-    names = [os.path.splitext(os.path.basename(n))[0] for n in sys.argv[1:]] or         sorted(os.path.splitext(os.path.basename(f))[0] for f in glob.glob(os.path.join(FULL, '*.glb')))
+    names = [os.path.splitext(os.path.basename(n))[0] for n in sys.argv[1:]] or         sorted({os.path.splitext(os.path.basename(f))[0] for d in sources.dirs('kit-full') for f in glob.glob(os.path.join(d, '*.glb'))})
     tot = [0, 0]
     for n in names:
-        f = os.path.join(FULL, n + '.glb')
+        f = sources.find('kit-full', n + '.glb')
+        both = [d for d in sources.dirs('kit-full') if os.path.exists(os.path.join(d, n + '.glb'))]
+        if len(both) > 1: print(f'note: {n}.glb is in both kit-full folders; using the shared one ({both[0]})')
+        if not f: sys.exit(f'{n}.glb is in neither kit-full folder ({" or ".join(sources.dirs("kit-full"))})')
         a, z = slim(f, os.path.join(KIT, n + '.glb')); tot[0] += a; tot[1] += z
         print(f'{os.path.basename(f):24} {a / 1e6:5.1f} -> {z / 1e6:5.1f} MB')
     print(f'{"total":24} {tot[0] / 1e6:5.1f} -> {tot[1] / 1e6:5.1f} MB')

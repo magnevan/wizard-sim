@@ -382,8 +382,8 @@ export class GuardsFx {
 
   /**
    * A block's sparks, thrown off the guard at the point it lands and arcing down to the floor, as the Flame arc's grinding
-   * sparks fly (arc-flame.ts): molten gold off the Mirror, Arcane glass off the Prism, violet-white off the Spark with a
-   * few short forks of its lightning snapping out, and a splash of water off the Tide's spray. A parry throws more.
+   * sparks fly (arc-flame.ts): molten gold off the Mirror, Arcane glass off the Prism, crackling violet-white off the Spark
+   * (each streak kinked, with a couple of tiny forks of its lightning at the hit), and a splash of water off the Tide's spray. A parry throws more.
    */
   private hitSparks(r: Beat, age: number, g: number, at: (x: number, y: number, depth?: number) => Vector3, normal: Vector3, up: Vector3, right: Vector3): void {
     const tide = g === G.tide,
@@ -395,7 +395,7 @@ export class GuardsFx {
     // per guard: how many, their life (s), speed (u/s), how far back the streak reaches (s of flight), width, first heat
     const S = g === G.mirror ? { n: 16, life: 0.32, sp: 3.4, tail: 0.035, w: 0.02, heat: 0.12 }
       : g === G.prism ? { n: 11, life: 0.45, sp: 2.2, tail: 0.03, w: 0.032, heat: 0 }
-      : g === G.spark ? { n: 7, life: 0.2, sp: 3.2, tail: 0.025, w: 0.014, heat: 0 }
+      : g === G.spark ? { n: 20, life: 0.24, sp: 4, tail: 0.03, w: 0.015, heat: 0 }
       : { n: 34, life: 0.55, sp: 2.4, tail: 0.03, w: 0.016, heat: 0 };
     const n = Math.round(S.n * (parry ? 1.5 : 1));
     // the instant it lands: a hot point at the contact
@@ -421,22 +421,29 @@ export class GuardsFx {
       const p0 = sparkFlight(P, v, Math.max(0, a - S.tail), fy, bounce) ?? p1;
       const heat = Math.min(1, S.heat + (1 - S.heat) * a / life),
         k = 1 - Math.min(1, Math.max(0, (a / life - 0.7) / 0.3));
-      this.sparks.seg(L_SPARK, p0, p1, S.w * (0.7 + 0.6 * hash(sd + 6)), k, 0, sd, MOLTEN.spark, a, heat, stuff);
+      const wd = S.w * (0.7 + 0.6 * hash(sd + 6));
+      if (g === G.spark) {
+        // an electric spark crackles: its streak kinked sideways at a point that jumps every frame
+        const f = Math.floor(a * 60), j0 = (hash(sd + f * 3.1) - 0.5) * 0.05, j1 = (hash(sd + f * 3.1 + 1) - 0.5) * 0.05;
+        const mid: V3 = [(p0[0] + p1[0]) / 2 + j0, (p0[1] + p1[1]) / 2 + j1, (p0[2] + p1[2]) / 2 - j0];
+        this.sparks.seg(L_SPARK, p0, mid, wd, k, 0, sd, MOLTEN.spark, a, heat, stuff);
+        this.sparks.seg(L_SPARK, mid, p1, wd, k, 0, sd, MOLTEN.spark, a, heat, stuff);
+      } else this.sparks.seg(L_SPARK, p0, p1, wd, k, 0, sd, MOLTEN.spark, a, heat, stuff);
     }
     if (g !== G.spark) return;
     // the Spark: a few short forks of its lightning snapping out of the hit
     const snap = BOLT_K.k.uKSnapFade.v;
     if (age >= snap) return;
-    const k = fadeOf(age, snap) * (parry ? 1.8 : 1.5);
-    const forks = parry ? 5 : 4;
+    const k = fadeOf(age, snap) * (parry ? 1.4 : 1.1);
+    const forks = parry ? 3 : 2;
     for (let j = 0; j < forks; j++) {
       const sd = r.tick * 1.3 + j * 5.7,
         th = (j / forks) * tau + hash(sd) * 1.2;
       const d = normal.clone().multiplyScalar(0.5).addScaledVector(right, Math.cos(th)).addScaledVector(up, Math.sin(th)).normalize();
       // pressed flat against the plane holding the fork and the guard's normal, so it stays the length it was struck
       const flat = new Vector3().crossVectors(d, normal).normalize();
-      const end = p.clone().addScaledVector(d, 0.3 + 0.2 * hash(sd + 1));
-      this.bolt(p, end, flat.lengthSq() > 0.1 ? flat : up, sd, k, 1.4);
+      const end = p.clone().addScaledVector(d, 0.1 + 0.08 * hash(sd + 1));
+      this.bolt(p, end, flat.lengthSq() > 0.1 ? flat : up, sd, k, 0.8);
       this.air(p, end, sd, k * 0.5, 0.08);
     }
     this.bolts.dot(P, 0.05, 1.5 * k);

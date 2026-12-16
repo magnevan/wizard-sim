@@ -9,7 +9,7 @@ import { colonnade } from './columns';
 import { withArches } from './arcade';
 import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
-import { roofLift, trimParts } from './trim';
+import { roofLift, stoneOf, trimParts } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
 export const M = 1 / 0.6;
@@ -167,6 +167,8 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat ? mats[p.mat] : p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];
+  // what a faded building keeps of this volume (view3d/fade.ts): its walls' foot and its plinth course, one line round it
+  const plinth = new Set((stoneOf(v, doc).courses ?? []).filter((c) => c.from === 'base' && c.at < 0.05).map((c) => `c:${c.id}`));
   for (const [faces, mat, stone, part, edge] of parts) {
     if (!faces.length) continue;
     // a part the volume names a paint for wears it, where the view has paints
@@ -174,9 +176,11 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     if (key) m.userData.paint = key;
     m.castShadow = m.receiveShadow = true;
     if (stone) m.userData.stone = stone;
+    if (part === 'w:walls' || (stone && plinth.has(stone))) m.userData.fadeKeep = true;
     g.add(m);
   }
   g.userData.vol = v.id;
+  g.userData.plan = v.poly; g.userData.base = v.base; g.userData.top = v.top;   // for the game's fade: which volumes make one range (place.ts mergeBuilding)
   return g;
 }
 export function disposeGroup(g: THREE.Object3D) {

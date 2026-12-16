@@ -66,9 +66,11 @@ LAY = {
                    jointc=(142, 104, 96), tone=0.06, sheet='sett'),
     # old paving going back to the garden (the infirmary): flags and cobbles mixed, wide joints for grass to grow in;
     # tess_layout.py WEAR leaves stones out and the shader (kit-stones.ts WEATHERED) chips, stains and mosses them
-    'weathered': dict(a=0.4, b=0.3, vary=0.25, sizes=[0.6, 0.8, 1.0, 1.0, 1.25, 1.5], joint=0.05, bevel=0.05, relax=5,
-                      pal=[(150, 112, 70), (164, 124, 78), (140, 104, 66), (172, 134, 88), (136, 104, 72), (158, 120, 80)],
-                      jointc=(110, 92, 64), tone=0.09, sheet='weathered', grain=0.85),
+    'weathered': dict(a=0.4, b=0.3, vary=0.25, sizes=[0.6, 0.8, 1.0, 1.0, 1.25, 1.5], joint=0.04, bevel=0.05, relax=5,
+                      # peach, buff, tan and soft rose at about one value, a shade under the walls; warm sand in the
+                      # joints (why: code/2026-12-16-calmer-roads)
+                      pal=[(158, 120, 88), (156, 128, 96), (146, 116, 84), (152, 118, 90), (160, 130, 98), (148, 114, 86)],
+                      jointc=(198, 172, 134), tone=0.06, sheet='weathered', grain=0.85),
 }
 KERB_W = float(opt('--kerb', 0.32))           # u: the kerb's width, as the renderer draws it (kit3d ?kerbw=)
 LAY['road']['a'] *= ROAD_SCALE; LAY['road']['b'] *= ROAD_SCALE

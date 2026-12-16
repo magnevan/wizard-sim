@@ -7,7 +7,7 @@ decision 1).
   (python tools/kit/compile.py court --room does the same after its own compile)
 
 Then, in game/: `npm run content:build` folds the file into packages/sim/src/rooms.gen.ts and `npm run content:check`
-checks it (and fails once the scene no longer matches the file's sceneHash). CI never runs Python, so the file is committed.
+checks it (and fails once the scene no longer matches the file's sceneHash). The build never runs Python (CI runs it only for tests), so the file is committed.
 
 **Units.** 1 sim unit = 1 kit u (= 0.6 m). Checked, not assumed: the scene was traced from plan D on the corner lattice
 (U, V) = (-95 + 2x, -62 + 2y) in plan units (tools/kit/trace_plan.py), and the LDtk court was written from the same plan by

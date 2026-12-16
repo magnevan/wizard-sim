@@ -13,7 +13,7 @@ import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
 import { MASON, masonMats, masonryRuns, type WallSeg } from './kit-masonry';
-import { COURSE, flightUpper, PAVE_TINT, STEP, stepPlan, stepRuns } from './kit-steps';
+import { byFacing, COURSE, flightUpper, PAVE_TINT, STEP, stepPlan, stepRuns } from './kit-steps';
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
 import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
@@ -1561,13 +1561,13 @@ export function buildKit(data: KitData): THREE.Group {
 }
 
 let PLAIN: Record<string, THREE.Material> | undefined;
+/** How much darker a riser's stone is than its tread's (the steps runs: kit-steps.ts stepRuns; the flights: inBuildingStone). */
+const RISER_SHADE = 0.72;
 /**
  * The walls' stones (kit-masonry.ts masonMats) for shapes that aren't a run: blocks, joints and tone, without the foot,
  * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
  * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
  */
-/** How much darker a riser's stone is than its tread's (the steps runs: kit-steps.ts stepRuns). */
-const RISER_SHADE = 0.72;
 function plainStone(kind: 'wall' | 'trim' | 'tread' | 'riser', tint?: number): THREE.Material {
   PLAIN ??= {};
   const k = tint == null ? kind : `${kind}:${tint}`;
@@ -1631,6 +1631,14 @@ function inBuildingStone(root: THREE.Object3D) {
     m.geometry = geometry(faces);
     const tread = m.userData.tread as string | undefined;
     m.material = tread != null ? plainStone('tread', PAVE_TINT[tread]) : plainStone(m.material === wf ? 'wall' : 'trim');
+    if (tread == null) continue;
+    // a flight's risers in the runs' darker riser stone (as kit-steps.ts stepRuns): split off into a mesh of their own
+    const [up, rest] = byFacing(m.geometry);
+    if (!rest.attributes.position.count) continue;
+    m.geometry.dispose(); m.geometry = up;
+    const r = new THREE.Mesh(rest, plainStone('riser', PAVE_TINT[tread]));
+    r.castShadow = m.castShadow; r.receiveShadow = m.receiveShadow; r.userData = { ...m.userData };
+    m.add(r);
   }
 }
 

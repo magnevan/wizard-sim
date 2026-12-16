@@ -65,8 +65,8 @@ export function mapEditor(repoRoot: string): Plugin {
   }
   async function attach(name: string, shows: () => boolean) {
     if (!headless) {
-      const { launchChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { launchChrome: (opts: LaunchOptions) => Promise<Browser> };
-      const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+      const { launchChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { launchChrome: (opts: LaunchOptions & { renderSlot?: boolean }) => Promise<Browser> };
+      const browser = await launchChrome({ headless: true, renderSlot: false, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
       const page = await browser.newPage();
       await page.setViewport({ width: 1600, height: 900 });
       headless = { browser, page, name: '' };

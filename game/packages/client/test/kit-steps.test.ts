@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
-import { fitStraights, flightUpper, smoothLine, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
+import { fitStraights, flightUpper, mitres, smoothLine, squareBack, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
 import type { WallSeg } from '../src/lab/kit-masonry';
 import type { Pt } from '../src/lab/building/model';
 
@@ -205,5 +205,23 @@ describe('steps as runs', () => {
     const court = d.instances.filter((i: { p: string; x: number; y: number; style?: string }) => i.p.startsWith('connector.flight') && i.style !== 'ramp' && Math.hypot(i.x - 373 + 65, i.y - 233 - 40) < 30);
     expect(court.length).toBeGreaterThan(1);
     for (const f of court) expect(flightUpper(f, plan, d.floors)).toBe('cobble');
+  });
+  test('two straights either side of a short bend each keep their own straight back edge', () => {
+    // metres: 6 m at a slant, a bend of two short turns, 6 m east; the second straight's top course is deeper, and the
+    // bend is shorter than the ease, so each straight's ease reaches into the other
+    const line: Pt[] = [];
+    let p: Pt = [0, 0], a = 0.1;
+    const walk = (n: number, turn: number) => { for (let k = 0; k < n; k++) { line.push(p); a -= turn; p = [p[0] + 0.2 * Math.cos(a), p[1] + 0.2 * Math.sin(a)]; } };
+    walk(30, 0); walk(2, 0.05); walk(31, 0);
+    line.push(p);
+    const ms = mitres(line, false), split = 31, back = line.map((_, i) => (i <= split ? 0.4 : 0.9));
+    const out = squareBack(line, ms, back, false);
+    const off = (ks: number[]) => {
+      const q0 = out[ks[0]], q1 = out[ks[ks.length - 1]], l = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+      return Math.max(...ks.map((k) => Math.abs((q1[0] - q0[0]) * (out[k][1] - q0[1]) - (q1[1] - q0[1]) * (out[k][0] - q0[0])) / l));
+    };
+    const range = (i: number, j: number) => Array.from({ length: j - i + 1 }, (_, k) => i + k);
+    expect(off(range(0, 29))).toBeLessThan(0.002);
+    expect(off(range(33, line.length - 1))).toBeLessThan(0.002);
   });
 });

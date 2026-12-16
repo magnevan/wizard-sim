@@ -43,7 +43,10 @@ if piece.startswith(('setpiece.', 'dress.', 'part:')):
     else:
         pc = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.json'), encoding='utf-8'))['pieces'][piece]
         (fw, fd), ph = pc['footprint'], pc['height']
-    FIT = dict(len=None, box=(fw, fd), hgt=(0.0, ph * M), cut=False, uniform=True,
+    # stretch: fill the height too, scaling up apart from across (a broad model that must stand taller than its
+    # footprint lets, such as the battery's defence tower in front of its wall)
+    stretch = not piece.startswith('part:') and pc.get('stretch', False)
+    FIT = dict(len=None, box=(fw, fd), hgt=(0.0, ph * M), cut=False, uniform=True, stretch=stretch,
                budget=30000 if fw >= 6 else 8000 if fw >= 1.5 else 3000)
 else:
     FIT = FIT[piece]
@@ -83,7 +86,8 @@ over = 1.04 if FIT['cut'] else 1.0
 if FIT['len']: sx = FIT['len'] * over / size.x; sy = (FIT['dep'][1] - FIT['dep'][0]) / size.y
 else: sx = FIT['box'][0] / size.x; sy = FIT['box'][1] / size.y
 sz = (FIT['hgt'][1] - FIT['hgt'][0]) / size.z
-if FIT.get('uniform'): sx = sy = sz = min(sx, sy, sz)   # a set piece keeps its proportions: inside its footprint and height
+if FIT.get('stretch'): sx = sy = min(sx, sy)            # even across, its own scale up
+elif FIT.get('uniform'): sx = sy = sz = min(sx, sy, sz)   # a set piece keeps its proportions: inside its footprint and height
 apply(Matrix.Diagonal((sx, sy, sz, 1)))
 lo, hi = bbox()
 if FIT['len']:

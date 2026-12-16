@@ -1,0 +1,140 @@
+{
+ "schema": 1,
+ "name": "gate-kiosk",
+ "cell": 1.2,
+ "notes": "A gate kiosk: the low lodge on the far side of a road's gate from the camera, an octagon 1.8 m across and 1.7 m to its eaves, about 2.6 m to its finial, so it stands in front of a wizard in the gate without hiding one; it never fades (view3d/kit-scene.ts NEVER_FADE). One of a pair either side of a road's open gate (tools/kit/road_gate.py): the gate's leaves are a fence run of style gateway between the two, hung on their faces, and a low wall (style gatewall) runs off from each. Nothing spans the road. Its south face is left plain for the banner hung on it. Stonework from range-academy.",
+ "volumes": [
+  {
+   "id": "v",
+   "name": "lodge",
+   "poly": [
+    [
+     0.75,
+     -0.3107
+    ],
+    [
+     0.75,
+     0.3107
+    ],
+    [
+     0.3107,
+     0.75
+    ],
+    [
+     -0.3107,
+     0.75
+    ],
+    [
+     -0.75,
+     0.3107
+    ],
+    [
+     -0.75,
+     -0.3107
+    ],
+    [
+     -0.3107,
+     -0.75
+    ],
+    [
+     0.3107,
+     -0.75
+    ]
+   ],
+   "base": 0,
+   "top": 1.7,
+   "roof": {
+    "kind": "hip",
+    "pitch": 26,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.22,
+    "verge": 0.22,
+    "thick": 0.16,
+    "cap": 0.07,
+    "finial": 0.35
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.0,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.0,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.22,
+     "depth": 0.08,
+     "spacing": 3,
+     "from": 0,
+     "to": 1.0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "lancets",
+     "kind": "window",
+     "walls": [
+      0,
+      4,
+      6
+     ],
+     "count": 1,
+     "width": 0.3,
+     "height": 0.7,
+     "sill": 0.75,
+     "head": "pointed",
+     "depth": 0.2,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": true,
+     "room": true
+    },
+    {
+     "id": "o2",
+     "name": "panels",
+     "kind": "window",
+     "walls": [
+      1,
+      3,
+      5,
+      7
+     ],
+     "count": 1,
+     "width": 0.24,
+     "height": 0.44999999999999996,
+     "sill": 0.4,
+     "head": "pointed",
+     "depth": 0.06,
+     "frame": 0.04,
+     "mullions": 0,
+     "hood": false,
+     "room": false
+    }
+   ],
+   "paint": {
+    "r:finial": "gold",
+    "r:cap": "gold"
+   }
+  }
+ ]
+}

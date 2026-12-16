@@ -1112,15 +1112,20 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
       if (map) g.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { const mm = (m.material as THREE.MeshStandardMaterial).clone(); mm.map = map; mm.needsUpdate = true; m.material = mm; } });
       return g;
     }
-    box(g, MAT.dark, -0.05, 0.05, 0, H, -0.05, 0.05);                                         // its pole
+    // hang 'wall': no pole, hung flat on a wall `out` u in front of its origin from a short iron rod, its top at `top`
+    // metres and its width scaled by `scale` (the gate lodges' banners; the origin sits inside the wall, so its footprint
+    // stays on the ground the building stands on); else on its own pole
+    const wall = parts.hang === 'wall', bw = w * (Number(parts.scale) || 1), out = Number(parts.out) || 0;   // out: u from its origin to the wall's face
+    if (!wall) box(g, MAT.dark, -0.05, 0.05, 0, H, -0.05, 0.05);                              // its pole
     if (map) {
       // the painted banner (Codex, textures/banner-<emblem>.png, cut by tools/kit/banners.py) as a cut-out hung
       // from a crossbar in front of the pole, at the painting's own aspect (its rod and fringe are painted)
-      const tall = w * BANNER_ASPECT, top = H * 0.97;
-      box(g, MAT.dark, -w * 0.55, w * 0.55, top - 0.04, top + 0.04, -0.04, 0.04);
+      const tall = bw * BANNER_ASPECT, top = wall && parts.top ? yOf(Number(parts.top)) : H * 0.97;
+      if (wall) box(g, MAT.dark, -bw * 0.55, bw * 0.55, top - 0.03, top + 0.03, out + 0.02, out + 0.08);
+      else box(g, MAT.dark, -w * 0.55, w * 0.55, top - 0.04, top + 0.04, -0.04, 0.04);
       const cloth = new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide, alphaTest: 0.5 });
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, tall), cloth);
-      pl.position.set(0, top - tall / 2, 0.09); pl.castShadow = true; pl.receiveShadow = true;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(bw, tall), cloth);
+      pl.position.set(0, top - tall / 2, wall ? out + 0.06 : 0.09); pl.castShadow = true; pl.receiveShadow = true;
       pl.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
       g.add(pl);
       return g;

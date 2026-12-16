@@ -540,7 +540,7 @@ vec4 decal(vec3 wp) {
 const v4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4());
 
 class ColdCoat implements CoatLook {
-  readonly id = 2;
+  readonly id = COAT_COLD_ID;
   readonly fn = 'coatCold';
   readonly glsl = GLASS;
   readonly uniforms: Record<string, THREE.IUniform> = {
@@ -643,4 +643,7 @@ function segDist(s: CoatSeg, x: number, y: number): number {
   return Math.hypot(x - s.ax - dx * h, y - s.ay - dy * h);
 }
 
-export const COAT_COLD: CoatLook = new ColdCoat();
+/** The cold coat's id in the glass (force-field.ts coatOf). */
+export const COAT_COLD_ID = 2;
+/** A cold coat of its own: it holds meshes and their state, so each force field makes one (they can't be shared). */
+export const newColdCoat = (): CoatLook => new ColdCoat();

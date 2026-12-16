@@ -163,8 +163,12 @@ export class Spells3D {
   private infSeat = -1;
   private infJolt = new THREE.Vector3();
 
-  /** `heightAt(x, z)`: the scene's ground height (u) at scene point x, z. */
-  constructor(world: THREE.Scene, private heightAt: (x: number, z: number) => number) {
+  /** The seats whose own effects (sprays, beams) are built: 0 to seats - 1. */
+  private readonly seats: number;
+
+  /** `heightAt(x, z)`: the scene's ground height (u) at scene point x, z. `seats`: fewer than every seat (the help preview casts with seat 0 alone). */
+  constructor(world: THREE.Scene, private heightAt: (x: number, z: number) => number, opts: { seats?: number } = {}) {
+    this.seats = opts.seats ?? MAX_SEATS;
     const h = (x: number, z: number) => this.simHeight(x, z);
     this.lightRoot.add(this.lights.group);
     world.add(this.lightRoot);
@@ -173,7 +177,7 @@ export class Spells3D {
     this.standins.weaponFrost = this.weapons.frostCells;
     this.show(this.weapons.group, 'weapons');
     this.show(this.standins.group, 'standins');
-    this.arcane = new ArcaneBeams(h);
+    this.arcane = new ArcaneBeams(h, this.seats);
     this.show(this.arcane.group, 'arcane');
     this.distort(this.arcane.haze, 'arcane.haze');
     this.cold.heightAt = h;
@@ -262,7 +266,7 @@ export class Spells3D {
   /** Make the fire effects (the painted sheets load with fx/fire-sheets.ts). */
   async load(): Promise<void> {
     const simHeight = (x: number, z: number) => this.simHeight(x, z);
-    for (let s = 0; s < MAX_SEATS; s++) {
+    for (let s = 0; s < this.seats; s++) {
       SPRAYS.forEach((d, k) => {
         const f = new FireSpray(d.seed[0] + s * d.seed[1], d.el);
         f.fan.heightAt = simHeight;
@@ -297,7 +301,7 @@ export class Spells3D {
         f.update(t, p ?? null, g, lights, [x, g + socketHeight(x, y, t), y]);
       });
     });
-    for (let s = 0; s < MAX_SEATS; s++) {
+    for (let s = 0; s < this.seats; s++) {
       const ground = this.groundUnder(w, s);
       SPRAYS.forEach((d, k) => {
         if (only && !only(k)) return;

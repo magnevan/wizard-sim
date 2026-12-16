@@ -21,7 +21,7 @@ cssclasses:
 > > [Spell balance](systems/spell-balance.md) · [Element essences](world/elements.md)
 >
 > > [!fieldwork] Creatures and sound
-> > [Bestiary](encounters/bestiary.md) · [Sound direction](presentation/sound.md)
+> > [Bestiary](encounters/bestiary.md) · [Sound direction](presentation/sound.md) · [Writing game text](presentation/game-text.md)
 >
 > > [!workshop] Vision and playable build
 > > [Design pillars](vision.md) · [Current state](current-state.md)

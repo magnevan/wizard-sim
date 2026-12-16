@@ -48,6 +48,11 @@ export const OPTIONS = [
 
   // ---- Panels: what is open at boot ----
   { key: 'tune', group: 'Panels', label: 'Open Tune', kind: 'flag', help: 'Open this panel at boot (F2).' },
+  { key: 'help', group: 'Panels', label: 'Open Help', kind: 'flag', help: 'Open the help panel at boot (F1: what your queued runes do, with a live preview).' },
+  { key: 'helpq', group: 'Panels', label: 'Help shows queue', kind: 'text', help: 'The help panel shows this queue instead of yours (water,cold; hands:water for a Tide trident; hands:water:tide with a Tide shield too). For screenshots.' },
+  { key: 'helprow', group: 'Panels', label: 'Help previews row', kind: 'number', help: 'The help panel previews this row (0 to 4) to start with.' },
+  { key: 'helphint', group: 'Panels', label: 'Help hint', kind: 'flag', help: 'Show the first-session "F1: what will my runes do?" hint, even in a scripted run or after it was seen.' },
+  { key: 'helpstats', group: 'Panels', label: 'Help numbers', kind: 'flag', help: 'Turn the help panel\'s numbers on (as Shift+F1 does), without changing the stored switch.' },
   { key: 'tools', group: 'Panels', label: 'Open Tools', kind: 'flag', help: 'Open the tools panel at boot (F3: cheats, time, spawning).' },
   { key: 'stats', group: 'Panels', label: 'Open Stats', kind: 'flag', help: 'Open the stats panel at boot (F4: tick, hash, fps, meters).' },
   { key: 'prof', group: 'Panels', label: 'Open Profile', kind: 'flag', help: 'Open the profile panel at boot (F7: where each frame\'s milliseconds go, live) and keep the profiler on while it is shut.' },

@@ -14,7 +14,7 @@ In **Settings → Appearance → CSS snippets**, reload the list and enable `wiz
 | `campaign/` | Approved story and segment work. A segment may visit several areas and an area may appear in several segments. |
 | `systems/` | Accepted rules, spell balance and progression. Split a topic when it needs an independent home. |
 | `encounters/` | Bestiary and encounter patterns. Link the creatures and places an encounter uses. |
-| `presentation/` | Reusable art, animation and sound direction. |
+| `presentation/` | Reusable art, animation, sound and game-text direction. |
 | `ideas/` and `explorations/` | Active pitches in Ideas. Dated brainstorms, tests and discussion records in Explorations. |
 | `decisions/`, `archive/` and `reference/` | Decision rationale, old worklogs and outside reference material. |
 

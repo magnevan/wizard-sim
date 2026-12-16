@@ -105,6 +105,7 @@ Nothing proposed.
 
 - 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
 - 2026-12-15 · [Silhouette features grow into volumes: towers, turrets, chimneys, cross gables, a raised ridge and a porch](code/2026-12-15-building-silhouette-features.md)
+- 2026-12-15 · [A building fades out of a wizard's way volume by volume, for every seat's wizard](code/2026-12-15-building-volume-fade.md)
 - 2026-12-15 · [Footprints that bend inward are drawn as overlapping wings](code/2026-12-15-building-wings.md)
 - 2026-12-15 · [A building may stand across terrace levels: it keeps its main terrace and gets footings down to lower ground](code/2026-12-15-buildings-across-terraces.md)
 - 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)

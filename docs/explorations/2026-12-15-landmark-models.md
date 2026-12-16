@@ -36,6 +36,7 @@ The meadow pieces stand 13 to 19 u off the walks, on meadow with room round them
 - The batch's 20 calls (600 credits) are lines in [`tools/meshy/ledger.jsonl`](../../tools/meshy/ledger.jsonl).
 - `fit.py` scales evenly, so the widest side binds. Some footprints grew so the models stand at their height: the postings board to 5 × 1.5 u, the bridge tower to 8 × 8 u and the stack to 9 × 9 u.
 - The defence tower can't be wider than 4 × 4 u: wider, it would lap onto the wall behind it, and a set piece must stand wholly on one terrace. Fitted evenly, it was only about 2.5 m tall, under the 3 m wall. It is now 3.2 u across and stretched up to 3.6 m (`"stretch": true` in kit.json: `fit.py` fills the height on its own), so it stands over the wall.
+- The ground wears bare round the foot of anything up to about 3 u across on the lawn, so the standing stone and the fallen log were left with grass growing right up to them, and looked dropped. A kit piece can now ask for that worn patch whatever its size (`"scuff": true`). Both pieces have it, and the log is a little bigger (5 × 1.5 u, 0.9 m), as it read as twigs at the game camera.
 - The battery's well and the start court's bench machine replace their stand-in terraces (`t-well`, `t-bench`), so those cells are plain yard and court again.
 
 **Open.**

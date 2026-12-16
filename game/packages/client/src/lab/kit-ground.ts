@@ -22,6 +22,8 @@ type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
 type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
+  /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are) */
+  scuff?: boolean;
   grow?: { kind?: string; blooms?: readonly string[]; spikes?: readonly string[]; bloom?: unknown } };
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
@@ -282,7 +284,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       });
       continue;
     }
-    if (s.k.grow || s.r > 1.6) continue;
+    if (s.k.grow || (s.r > 1.6 && !s.k.scuff)) continue;
     each(s.it, s.r + 2, (q, x, y) => {
       if (!lawn[q]) return;
       const d = s.sd(x, y), reach = 0.8 + 0.45 * s.r;

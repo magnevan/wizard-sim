@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-12-15 (feel take 4 and Hail, round arms-6)
+Status: active · Last touched: 2026-12-15 (all four redone guards kept, round shield-16; the Spark's hit sparks refined)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -24,6 +24,11 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [ ] Movesets for the sword, the whip and the focus.
 - [ ] The user reviews every weapon.
 - [ ] Guards read big and hang at the side. There's no blocking pose yet.
+- [x] The guards redo, concepts (branch `claude/guards-redo-*`): the user sent back the Mirror, Spark, Tide and Prism after arms-1, then picked from six Codex directions each in round `shield-12` (Mirror 3, Spark 2, Tide 4, Prism 6; `docs/reference/wizard-arms/guards-redo/`).
+- [x] The first build of those picks (round `shield-13`): rejected whole (glitter, flat ribbon bolts, a Tide that was "obviously bad"; the orbit variant dropped).
+- [x] The second build, from the barrier's own glass and coats and Lightning's own bolts (round `shield-14`): the Mirror kept; Spark "effect could be cooler. Retreat has placeholder", Tide "Doesn't read as water", Prism "Looks too thin".
+- [x] The third build of the Spark, Tide and Prism (round `shield-15`): the Prism kept; the Spark "Look better" but every guard needs sparks when hit; the Tide back to the drawing board, "similar to the water shield fire fighters use".
+- [x] Round `shield-16` ([record](../decisions/design/2026-12-15-guards-redo.md)): hit sparks on all four guards and the Tide as a firefighter's fog nozzle, both kept; the Spark's hit made a crackling spark shower after "It's not really sparks now". Only the guards throw hit sparks, not the barrier (Magne: "Just the guards"). These four draw no kit marks after a parry or Retreat any more; the Tide's wave needs Water's own effect (#176).
 
 Known issues to file or fix: a phantom trident (paused until the user has a cleaner repro); the staff appears mid-lunge when a blow spends the last use.
 

@@ -47,6 +47,7 @@ Nothing proposed.
 
 ### Weapons and guards
 
+- 2026-12-15 · [Four guards redone as Shield's glass](design/2026-12-15-guards-redo.md)
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
@@ -106,6 +107,7 @@ Nothing proposed.
 - 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
 - 2026-12-15 · [A building fades out of a wizard's way volume by volume, for every seat's wizard](code/2026-12-15-building-volume-fade.md)
 - 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
+- 2026-12-15 · [The guards' effect materials skip the body's lit look and keep the shared clock](code/2026-12-15-guard-effect-materials.md)
 - 2026-12-15 · [The morning's haze is height fog below the party, in three.js's fog chunks](code/2026-12-15-morning-height-haze.md)
 - 2026-12-15 · [The start's cloister and the north road's halls are kit buildings standing on flat ground terraces](code/2026-12-15-opening-ranges-as-kit-buildings.md)
 - 2026-12-15 · [Styles of old paving are floor materials of their own, laid and painted as weathered is](code/2026-12-15-stone-styles.md)

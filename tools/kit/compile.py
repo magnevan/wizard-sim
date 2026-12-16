@@ -1321,6 +1321,13 @@ def compile_scene(sc):
     for v in kind('vignette') + kind('setpiece'):       # a set piece is a vignette at the scale of a landmark: one model on a footprint
         pc = KIT['pieces'].get(v['piece'])
         if pc is None: err('piece', f"no piece {v['piece']!r} in kit.json", v['at'], [v['id']]); continue
+        if pc.get('made'):
+            # a greybox piece with a made piece to stand for it (kit.json 'made': vignette.lamp -> dress.lamp's iron post
+            # and gilt lantern) ships as that piece, in every room (why: code/2026-12-16-greybox-lamps-made)
+            mk = pc['made']; v = dict(v, piece=mk['piece'], parts=v.get('parts') or mk.get('parts')); pc = KIT['pieces'][mk['piece']]
+        elif pc.get('class') == 'vignette':
+            err('greybox', f"{v['piece']} at {v['at']}: a greybox stand-in ships as boxes; give it a made piece in kit.json ('made') or place a dress piece",
+                v['at'], [v['id']], 'warning')
         fw, fd = pc['footprint']; dx, dy = OUT[v.get('front', 'S')]
         hw, hd = (fw / 2 / G, fd / 2 / G) if dy else (fd / 2 / G, fw / 2 / G)
         box = Polygon([(v['at'][0] - hw, v['at'][1] - hd), (v['at'][0] + hw, v['at'][1] - hd), (v['at'][0] + hw, v['at'][1] + hd), (v['at'][0] - hw, v['at'][1] + hd)])

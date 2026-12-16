@@ -12,9 +12,9 @@ topic: 3D view
 `tools/kit/yard_buildings.py` makes the yard's buildings:
 - three range pieces along chords of the arc (`range-yard`; the middle one `range-yard-gate`, with its gate on the pit's axis), each with an arcaded ground storey toward the pit and three calm storeys over it;
 - round towers (`yard-tower`) at the two kinks and at the free east end;
-- the armoury (`yard-armoury`, two storeys, its door bay toward the rack).
+- the armoury (`yard-armoury`, two storeys), turned 30° past the pit's centre toward the south so its door faces south-east: facing the pit straight on, the door stood edge-on to the game camera.
 
-Under and just behind the buildings is a non-walk floor at the pit's height (`t-ranges-foot`). In front of them the pit's path runs on, and behind them is meadow at the rim's height (`t-behind`). The east range ends at 322° instead of the plan's 335°, so its end tower stays off the rim's north-east tip. In the battery, the storehouse block (`t-store`) becomes `battery-store` on the rear yard's paving.
+Under and just behind the buildings is a non-walk floor at the pit's height (`t-ranges-foot`). In front of them the pit's path runs on, and behind them is meadow at the rim's height (`t-behind`). The east range ends at 322° instead of the plan's 335°, so its end tower stays off the rim's north-east tip. That tower (`yard-tower-end`) stands on a 3 m drum level with the north-east flight's paving, the flight's corner is squared up to it, and the pit's curved front (`r3`) stops at 322°: swept on past the tower, it left a sloped wedge of bare ground between the tower and the flight. In the battery, the storehouse block (`t-store`) becomes `battery-store` on the rear yard's paving.
 
 **Rejected.**
 - *Pavilions at the range pieces' ends:* round the arc they left 3 m of a 14 m range between two pavilions. The towers are the ends instead.

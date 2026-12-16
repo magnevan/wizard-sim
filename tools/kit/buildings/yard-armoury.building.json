@@ -370,7 +370,7 @@
      "frame": 0.1,
      "mullions": 0,
      "hood": true,
-     "keystone": true
+     "keystone": false
     },
     {
      "kind": "window",

@@ -28,6 +28,7 @@ RJ = 30.5                         # u: the plan radius of the ranges' fronts at 
 KINKS = [205, 248.3, 291.7, 322]
 TOWER_BACK = 4.6                  # u: a kink's tower stands this far behind the kink, on its bisector
 ARMOURY = (33, 192)               # the plan's armoury: its centre's radius and angle
+ARMOURY_FACE = 30                 # degrees its front turns from the pit's centre toward the south, so the game camera sees its door
 DEPTH = 9.0                       # u: how deep the ground under a range runs behind its front (the range is 8 u deep)
 
 corner = lambda u, v: [round((u - U0) / 2, 3), round((v - V0) / 2, 3)]
@@ -68,13 +69,13 @@ def layout():
         chords.append((pa, pb, (nx, ny)))
     for k, a in enumerate(kinks[1:]):
         tx, ty = polar(RJ + TOWER_BACK, a)
-        objs.append({'id': f'tower-{k + 1}', 'kind': 'building', 'building': 'yard-tower', 'at': corner(tx, ty), 'front': 'S',
+        objs.append({'id': f'tower-{k + 1}', 'kind': 'building', 'building': 'yard-tower-end' if k == 2 else 'yard-tower', 'at': corner(tx, ty), 'front': 'S',
                      'turn': bearing(-tx / math.hypot(tx, ty), -ty / math.hypot(tx, ty)),
                      'name': 'the tower at the east end of the ranges' if k == 2 else f'the tower at the ranges\' {["west", "east"][k]} kink'})
     r, a = ARMOURY
     ax, ay = polar(r, a)
     objs.append({'id': 'armoury', 'kind': 'building', 'building': 'yard-armoury', 'at': corner(ax, ay), 'front': 'S',
-                 'turn': bearing(-math.cos(math.radians(a)), -math.sin(math.radians(a))), 'name': 'the armoury: its door to the rack'})
+                 'turn': bearing(-math.cos(math.radians(a + ARMOURY_FACE)), -math.sin(math.radians(a + ARMOURY_FACE))), 'name': 'the armoury: its door to the rack'})
     return objs, chords
 
 
@@ -90,7 +91,7 @@ def ground_(u, v, chords):
     r, a = math.hypot(u, v), math.degrees(math.atan2(v, u)) % 360
     # the armoury's box, turned to its angle: 16 u along, 12 u deep, plus a corner's slack
     ar, aa = ARMOURY
-    t = math.radians(aa); cx, cy = polar(ar, aa)
+    t = math.radians(aa + ARMOURY_FACE); cx, cy = polar(ar, aa)
     along, deep = -(u - cx) * math.sin(t) + (v - cy) * math.cos(t), (u - cx) * math.cos(t) + (v - cy) * math.sin(t)
     if abs(along) <= 10 and -7 <= deep <= 8: return 'foot' if deep > -6.2 else 'front'
     for pa, pb, (nx, ny) in chords:
@@ -131,8 +132,26 @@ def yard():
             if (x, y) in seen: continue
             seen.add((x, y))
             todo += [(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= y + dy < len(rows) and 0 <= x + dx < len(rows[0]) and rows[y + dy][x + dx] == front]
-        sc['corners'] = [''.join('F' if ch == front and (x, y) not in seen else ch for x, ch in enumerate(row)) for y, row in enumerate(rows)]
+        rows = [['F' if ch == front and (x, y) not in seen else ch for x, ch in enumerate(row)] for y, row in enumerate(rows)]
+        # the end tower's foot meets the north-east flight's paving, with no sliver of the meadow (bare at its edge) between:
+        # the meadow on the flight's side of the tower becomes the flight's paving, level with it
+        ex, ey = polar(RJ + TOWER_BACK, KINKS[-1]); flight = T['t-paving-at-6-m']['glyph']
+        near = lambda x, y, g: any(rows[y + dy][x + dx] == g for dx in (-1, 0, 1) for dy in (-1, 0, 1) if 0 <= y + dy < len(rows) and 0 <= x + dx < len(rows[0]))
+        for _ in range(3):
+            for x, y in [(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row)
+                         if ch == 'H' and V0 + 2 * y >= ey and math.hypot(U0 + 2 * x - ex, V0 + 2 * y - ey) < 9 and near(x, y, flight)]:
+                rows[y][x] = flight
+        # and squarely: the block between the tower's drum and the flight's corner, so no diagonal edge leaves a sloped wedge
+        cx_, cy_ = (ex - U0) / 2, (ey - V0) / 2
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch in ('H', 'F') and 2 <= x - cx_ <= 4.5 and 0.5 <= y - cy_ <= 4: rows[y][x] = flight
+        sc['corners'] = [''.join(row) for row in rows]
         assert not set(gl) & {'F', 'H'}, 'glyph taken'
+    # the pit's front edge sweeps round the arc only as far as the ranges reach: past the end tower the north-east
+    # flight's corner is square (swept on, it left a sloped wedge of bare ground between the tower and the flight)
+    for o in sc['objects']:
+        if o.get('kind') == 'round' and o.get('r') == 14 and o.get('to') == 343: o['to'] = KINKS[-1]
     ids = {o['id'] for o in objs}
     sc['objects'] = [o for o in sc['objects'] if o.get('id') not in ids] + objs
     with open(path, 'w', encoding='utf-8', newline='\n') as f:

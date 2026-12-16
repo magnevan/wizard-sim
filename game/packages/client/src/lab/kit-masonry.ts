@@ -77,7 +77,7 @@ export function wallRuns(segs: WallSeg[]): Run[] {
 }
 
 /** Points in a straight line dropped, so a straight stretch is one wall (one face, buttresses spaced along it). */
-function straighten(pts: Pt[], closed: boolean): Pt[] {
+export function straighten(pts: Pt[], closed: boolean): Pt[] {
   const keep = (i: number) => {
     if (!closed && (i === 0 || i === pts.length - 1)) return true;
     const a = pts[(i - 1 + pts.length) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length];

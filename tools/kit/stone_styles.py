@@ -33,8 +33,8 @@ STYLES = {
     # the lawn's edge
     'flags': dict(
         lay=dict(a=0.78, b=0.5, vary=0.12, sizes=[0.8, 1.0, 1.0, 1.3], joint=0.035, bevel=0.035, relax=6,
-                 pal=[(184, 168, 140), (176, 160, 134), (190, 176, 146), (168, 154, 130), (180, 162, 132), (186, 170, 140)],
-                 jointc=(140, 124, 98), tone=0.07, sheet='weathered', grain=0.5, round=0.14),
+                 pal=[(188, 168, 134), (180, 160, 128), (194, 176, 140), (172, 154, 124), (184, 162, 126), (190, 170, 134)],
+                 jointc=(146, 126, 96), tone=0.07, sheet='weathered', grain=0.5, round=0.14),
         wear=dict(edge=0.8, patch=5.0, dirt=0.99, loose=0.004),
         look=[0.25, 0.35, 0.5, 0.5, 0.4, 0.85, 0.6, 0.04, 0.0, 0.12, 0.35, 0.2]),
     # the worn coast road: salt-bleached grey flags of mixed sizes, sand in the joints, broken up in patches where the

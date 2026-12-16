@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { expand, footings, newFeature, newTurret, type Feature } from '../src/lab/building/features';
 import { volumeGroup } from '../src/lab/building/mesh';
 import { blank, defaultRoof, pushEdge, ridge, wound, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { pierSpans, roofLift, setLibrary } from '../src/lab/building/trim';
+import { pierSpans, roofLift, setLibrary, trimParts } from '../src/lab/building/trim';
 import lib from '../../../../tools/kit/buildings/mouldings.json';
 
 setLibrary((lib as unknown as { profiles: Parameters<typeof setLibrary>[0] }).profiles);
@@ -148,6 +148,17 @@ describe('silhouette features', () => {
     expect(low.map((v) => v.base)).toEqual([0, 0, 0, 0]);
     expect(Math.min(...high.map((v) => v.base))).toBeGreaterThan(1.5);
     expect(high.filter((v) => v.top <= 2.4 + 1e-6)).toHaveLength(12);
+  });
+  it('a corner pilaster under a corbelled turret still stands; one under a turret from the ground is buried', () => {
+    const corners = { id: 'p1', name: 'corners', kind: 'pilaster', place: 'corners', width: 0.6, depth: 0.24, spacing: 3, from: 0, to: 0.5 } as NonNullable<Volume['piers']>[number];
+    const piers = (from: number) => {
+      const d = expand(doc({ ...hall({ ...newTurret(v0, 1), id: 't', from }), courses: [], openings: [], piers: [corners] }));
+      return trimParts(d.volumes[0], d).filter((p) => p.key.startsWith('p:')).reduce((n, p) => n + p.faces.length, 0);
+    };
+    const bare = (() => { const d = doc({ ...hall(), courses: [], openings: [], piers: [corners] }); return trimParts(d.volumes[0], d).filter((p) => p.key.startsWith('p:')).reduce((n, p) => n + p.faces.length, 0); })();
+    expect(bare).toBeGreaterThan(0);
+    expect(piers(4)).toBe(bare);
+    expect(piers(0)).toBeLessThan(bare);
   });
   it('cross gables are only as many as fit at 0.8 m wide or more', () => {
     const cg = { ...newFeature(v0, 'crossGable', 1), id: 'g', count: 30, walls: [2] } as Feature, many = kids(expand(doc(hall(cg))), 'g');

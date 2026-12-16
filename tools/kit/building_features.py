@@ -189,7 +189,7 @@ def ground_parts(v, f, cell):
         pp = _rect(P(t, dp / 2 + 0.02), e['d'], w / 2, dp / 2)
         pf = _front(pp, e['n'])
         add(pp, base0 + land, base0 + land + max(2, f['height']), roof=dict(kind='gable'),
-            colonnade=dict(walls=[k for k in range(4) if k != (pf + 2) % 4], spacing=max(1.2, w / 2), width=0.38, round=True, beam=0.55, pedestal=0.35, capitals=True))
+            colonnade=dict(walls=[k for k in range(4) if k != (pf + 2) % 4], spacing=w if w < 4.6 else w / 3, width=0.38, round=True, beam=0.55, pedestal=0.35, capitals=True))
     return out
 
 

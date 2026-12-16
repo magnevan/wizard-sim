@@ -363,7 +363,9 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
     if (p.hidden) continue;
     const faces: Face[] = [], corners = p.place !== 'spaced', style = p.corner ?? 'wrap';
     for (const s of stages(p, v)) {
-      const blockers = blockersAt((s.lo + s.zb) / 2), d = s.depth;
+      // buried only in a neighbour standing over both its foot and its middle: a turret corbelled out above a corner
+      // pilaster leaves it standing (its upper part is hidden inside the turret), and a low wing doesn't hide one rising above it
+      const lo = s.lo + 0.1, mid = (s.lo + s.zb) / 2, blockers = doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && solidFrom(o) < Math.min(lo, mid) && o.top > Math.max(lo, mid)).map((o) => edgesOf(m(o.poly))), d = s.depth;
       es.forEach((e, i) => {
         const pi = (i - 1 + es.length) % es.length, ni = (i + 1) % es.length, prev = es[pi], next = es[ni];
         if (corners && style === 'diagonal' && (onWall(p, i) || onWall(p, pi))) {

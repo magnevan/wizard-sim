@@ -35,6 +35,9 @@ topic: 3D view
 - A feature read from a file that lacks a number its kind needs, holds a string there, or has a kind the code doesn't know is skipped by both features.ts and building_features.py (`valid`), and the editor shows it as "not drawn" with only a remove button. The two sides check the same list, so a bad file never makes them disagree.
 - Cross gables per wall are clamped so each stays at least 0.8 m wide; a wall too short for one gets none.
 - The porch door goes in the clear stretch of wall under the porch nearest its middle, clear of pilasters. A door centred on a pilaster would be dropped by the openings' pier check without a word.
+- A porch's front has one bay between its columns (three on a porch 4.6 m wide or more), so the door in the middle never stands behind a column.
+- On any building, a door keeps its place over a window it would overlap, and an opening is left out when a volume (a tower, a turret) stands over its middle, either side or its hood, not only its middle. Before, a porch door lost to the window it overlapped, and windows showed half under a turret.
+- A pier counts as buried in a neighbour only where the neighbour stands over both its foot and its middle. A corner pilaster under a corbelled turret used to vanish, leaving its plinth as an open box.
 - building_features.py rounds halves up as JavaScript's `Math.round` does (`jsround`), not Python's halves-to-even `round`, so a count or wall of 2.5 picks the same answer on both sides.
 
 **Record.** [The thread](../../threads/building-kit.md). Demo: `tools/kit/buildings/academy-hall-rich.building.json` beside `academy-hall`.

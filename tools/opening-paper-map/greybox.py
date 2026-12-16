@@ -1,4 +1,5 @@
-"""usage: python tools/opening-paper-map/greybox.py   -> tools/kit/scenes/district.scene.json
+"""usage: python tools/opening-paper-map/greybox.py [--check]   -> tools/kit/scenes/district.scene.json
+(--check: write nothing, and fail if the committed scene is not what this generator makes)
 The opening's grey walk: the whole district (docs/campaign/01-opening/district.md) as one kit scene, so the hour can
 be walked end to end before any place is designed. Every stop is its footprint at the district's position and height,
 joined by roads and flights; the built courtyard and infirmary are flat stand-ins here. Positions are the paper map's
@@ -22,7 +23,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
     ('K', 't-basin', "the cistern's basin", -0.9, 'paving', 'steps', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
-    ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall stands on it)", 0, 'meadow', 'open', False),
+    ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
     ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
     ('T', 't-battery', 'the battery', 6, 'setts', 'parapet', True),
@@ -203,7 +204,7 @@ def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
 objects = [
-    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
+    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
        'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],
     flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
@@ -273,6 +274,11 @@ out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'sce
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import scene as kit_scene
+text = kit_scene.dump(scene)
+if '--check' in sys.argv:
+    with open(out, encoding='utf-8') as f: now = f.read().replace('\r\n', '\n')
+    if now != text: sys.exit('district.scene.json is not what greybox.py makes: rerun it, or change the generator, not the scene')
+    print('district.scene.json is up to date'); sys.exit(0)
 with open(out, 'w', encoding='utf-8', newline='\n') as f:
-    f.write(kit_scene.dump(scene))
+    f.write(text)
 print(NX, 'x', NY, 'corners,', len(used), 'terraces,', len(objects), 'objects')

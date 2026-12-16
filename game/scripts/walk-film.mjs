@@ -1,4 +1,4 @@
-// usage: node scripts/walk-film.mjs [out-dir] [--gpu] [--only S,A,...] [--paths paths.json] [--every 22] [--cam 34] [--room district] [--mood morning]   (npm run film:walks)
+// usage: node scripts/walk-film.mjs [out-dir] [--gpu] [--only S,A,...] [--paths paths.json] [--every 22] [--cam 34] [--room district] [--mood morning] [--qs groundbake=0]   (npm run film:walks)
 // Films the opening's grey walk (the `district` room) as a player walks it: for each of the seven walks (tools/opening-
 // paper-map/make.py WALKS), the shortest path walk_check.py finds through the built room, a point about every `--every` u,
 // and at each point seats 0 and 1 side by side facing along the walk, the camera snapped to them at the game's distance
@@ -24,6 +24,7 @@ const every = takeOpt(args, 'every', '22');
 const cam = takeOpt(args, 'cam', '34');
 const room = takeOpt(args, 'room', 'district');
 const mood = takeOpt(args, 'mood', '');
+const qs = takeOpt(args, 'qs', '');   // more page options, joined with &
 let pathsFile = takeOpt(args, 'paths', '');
 const out = resolve(args.shift() ?? 'shots/walk-film');
 mkdirSync(out, { recursive: true });
@@ -44,7 +45,7 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
   await page.setViewport({ width: 1920, height: 1080 });
-  await page.goto(lab.url(`shot=${room === "district" ? "district" : `${room}-start`}&cam=${cam}${mood ? `&mood=${mood}` : ''}`), { waitUntil: 'load', timeout: 300000 });
+  await page.goto(lab.url(`shot=${room === "district" ? "district" : `${room}-start`}&cam=${cam}${mood ? `&mood=${mood}` : ''}${qs ? `&${qs}` : ''}`), { waitUntil: 'load', timeout: 300000 });
   await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 900000, polling: 2000 });
   const err = await page.evaluate(() => window.__error);
   if (err) throw new Error(err);

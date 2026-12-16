@@ -122,7 +122,7 @@ export function jag(a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[
  * The Studio's knobs. Every bolt is fired whole and then never moves: it fades as an afterimage (a bolt that moves
  * reads as a rope wiggling). A held cast (the arc, Stunned, Shock) fires fresh bolts `rate` times a second, each with its own shape.
  */
-const K = knobUniforms('3d.lightning.bolts', {
+export const BOLT_K = knobUniforms('3d.lightning.bolts', {
   uKRate: [4, { min: 1, max: 40, step: 0.5, help: 'held arc: new bolts a second (was 10; the user: "bolts disappear too fast and happen too fast")' }],
   uKFade: [1, { min: 0.02, max: 2, step: 0.01, help: 'held arc: seconds a bolt takes to fade' }],
   uKSnapFade: [0.3, { min: 0.02, max: 1.5, step: 0.01, help: 'Discharge, the fork, the strike: seconds their bolts take to fade' }],
@@ -157,6 +157,7 @@ const K = knobUniforms('3d.lightning.bolts', {
   uKStunFade: [0.4, { min: 0.02, max: 1.5, step: 0.01, help: 'Stunned and Shock: seconds an arc takes to fade (was 0.2: they now strike and fade as the arc\'s bolts do)' }],
   uKStunAir: [1, { min: 0, max: 2.5, help: 'Stunned: the pocket of charged air round a stunned body' }],
 });
+const K = BOLT_K;
 const KS = knobUniforms('3d.lightning.scorch', {
   uKLife: [1, { min: 0.2, max: 3, help: 'how long the scorch star stays (×3.2 s)' }],
   uKDark: [1, { min: 0, max: 2, help: 'how dark the scorch is' }],
@@ -216,7 +217,7 @@ export const jt = (a: V3, b: V3, seed: number, rough: number, step = 0.22): V3[]
  * The bolts a held cast fires: one every 1/rate s on the world clock, each alive `fade` s; calls `draw(born, seed, k)`
  * for every one still showing at t that was fired between `from` and `to` (s).
  */
-function volley(t: number, from: number, to: number, rate: number, fade: number, draw: (born: number, seed: number, k: number) => void, latestOnly = false): void {
+export function volley(t: number, from: number, to: number, rate: number, fade: number, draw: (born: number, seed: number, k: number) => void, latestOnly = false): void {
   // the beat jittered, some beats skipped, each bolt its own brightness
   const bornOf = (n: number): number => (n + K.k.uKJitter.v * (hash(n * 1.31) - 0.5)) / rate;
   const fires = (n: number): boolean => hash(n * 2.17 + 0.5) >= K.k.uKGaps.v;

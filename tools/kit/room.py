@@ -7,7 +7,7 @@ decision 1).
   (python tools/kit/compile.py court --room does the same after its own compile)
 
 Then, in game/: `npm run content:build` folds the file into packages/sim/src/rooms.gen.ts and `npm run content:check`
-checks it (and fails once the scene no longer matches the file's sceneHash). CI never runs Python, so the file is committed.
+checks it (and fails once the scene no longer matches the file's sceneHash). The build never runs Python (CI runs it only for tests), so the file is committed.
 
 **Units.** 1 sim unit = 1 kit u (= 0.6 m). Checked, not assumed: the scene was traced from plan D on the corner lattice
 (U, V) = (-95 + 2x, -62 + 2y) in plan units (tools/kit/trace_plan.py), and the LDtk court was written from the same plan by
@@ -31,8 +31,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 - a wall or fence run (a scene's `fence` object, compile.py's fence.run) blocks along its solid spans and shut gates
   (fence_walls); an open gate is a way through;
 - a building made in building mode (compile.py's `buildings`) blocks with the outline of its volumes standing on the
-  ground; a landing (a low flat volume) is walked on, open on its stepped walls and walled on the rest
-  (building_walls). The sim has no heights: the client lifts a wizard onto the landing (view3d/kit-scene.ts);
+  ground (an arcade or a gate passage's volume only with its `solid` pieces, so its arches are walked through); a
+  landing (a low flat volume) is walked on, open on its stepped walls and walled on the rest (building_walls). The sim has no heights: the client lifts a wizard onto the landing (view3d/kit-scene.ts);
 - starts and markers come from the scene's `marker` objects ({"kind": "marker", "id", "at": [x, y] in corners, "tag"?});
   ids start-0 to start-3 are the four seats' starts, and dummy-0, dummy-1 ... the room's practice dummies (in that
   order; a mode that wants dummies, the sandbox, spawns one on each).
@@ -169,9 +169,13 @@ def building_walls(b):
     that block are one outline (their union, set in by a wall's half-thickness so the wall's face is the building's)
     with rows across its inside every FILL_STEP, as a deep footprint. A landing is walked on: its stepped walls are
     open, its other walls are walls, except where they lie against the building."""
-    blocks = [Polygon(v['poly']) for v in b['volumes'] if v['role'] == 'block']
+    blocks = [Polygon(v['poly']) for v in b['volumes'] if v['role'] == 'block'] + [Polygon(s['poly']) for s in b.get('solid', [])]
     body = shapely.unary_union(blocks) if blocks else Polygon()
     out = []
+    # a piece too thin to survive being set in (a slender pier) closes on a cross, as a column does
+    for s in b.get('solid', []):
+        if Polygon(s['poly']).buffer(-WALL_HALF, join_style='mitre').is_empty:
+            q = s['poly']; out += [tuple(q[0]) + tuple(q[len(q) // 2]), tuple(q[1 % len(q)]) + tuple(q[(len(q) // 2 + 1) % len(q)])]
     inner = body.buffer(-WALL_HALF, join_style='mitre')
     for g in getattr(inner, 'geoms', [inner]):
         if g.is_empty: continue

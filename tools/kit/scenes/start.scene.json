@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "start",
   "G": 2,
-  "notes": "The start: the teaching court where the opening begins, with its cloister (docs/campaign/01-opening/district.md, stop S). Scene corner (0, 0) is district corner (159, 75). The court is ringed by the cloister, one building from the kit (tools/kit/buildings/start-cloister.building.json, its plan in this scene's corners) standing on the cloister's ground; a passage south to the garth, the garth's gate west onto the north road. The bench machine and the postings board are Meshy models (2026-12-15); the beat itself isn't in the sim yet.",
+  "notes": "The start: the teaching court where the opening begins, with its cloister (docs/campaign/01-opening/district.md, stop S). Scene corner (0, 0) is district corner (159, 75). The court is ringed by the cloister, one building from the kit (tools/kit/buildings/start-cloister.building.json, its plan in this scene's corners) standing on the cloister's ground; a passage south to the garth, the garth's gate west onto the north road. The bench machine, the postings board, the founder's statue and the garth's sundial are Meshy models (2026-12-15); the beat itself isn't in the sim yet.",
   "terraces": [
     {"id": "t-around", "glyph": "O", "name": "round the court (the grey walk shows here)", "h": 0, "mat": "meadow", "edge": "open"},
     {"id": "t-court", "glyph": "C", "name": "the teaching court", "h": 0, "mat": "flags", "edge": "parapet"},
@@ -26,9 +26,9 @@
     "KKKKCCCCCCCCCCCCCCCCCCCKKKK",
     "KKKKCCCCCCCCCCCCCCCCCCCKKKK",
     "KKKKCCCCCCCCCCCCCCCCCCCKKKK",
-    "KKKKKKKKKCCCCCKKKKKKKKKKKKK",
-    "KKKKKKKKKCCCCCKKKKKKKKKKKKK",
-    "KKKKKKKKKCCCCCKKKKKKKKKKKKK",
+    "KKKKKKKKKCCCCCCCCCCCCCCKKKK",
+    "KKKKKKKKKCCCCCCCCCCCCCCKKKK",
+    "KKKKKKKKKCCCCCCCCCCCCCCKKKK",
     "KKKKKKKKKCCCCCKKKKKKKKKKKKK",
     "KKKKKKKKKCCCCCKKKKKKKKKKKKK",
     "KKKKKKKKKCCCCCKKKKKKKKKKKKK",
@@ -57,6 +57,8 @@
     {"kind": "marker", "id": "postings", "at": [7, 6.5], "name": "the postings: read out here"},
     {"kind": "marker", "id": "gate-yard", "at": [1.5, 25.5], "name": "the cloister's gate: out to the north road and the yard"},
     {"kind": "vignette", "id": "l1", "piece": "vignette.lamp", "at": [4.5, 23.5], "front": "S"},
-    {"kind": "vignette", "id": "l2", "piece": "vignette.lamp", "at": [4.5, 28.5], "front": "S"}
+    {"kind": "vignette", "id": "l2", "piece": "vignette.lamp", "at": [5, 27], "front": "S"},
+    {"kind": "vignette", "id": "statue", "piece": "dress.statue-founder", "at": [12.5, 5.5], "front": "S", "name": "the founder's statue, over the court where the opening starts"},
+    {"kind": "vignette", "id": "sundial", "piece": "dress.garth-sundial", "at": [9, 24], "front": "S", "name": "the sundial in the garth"}
   ]
 }

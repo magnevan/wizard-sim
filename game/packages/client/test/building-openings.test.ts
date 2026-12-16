@@ -87,6 +87,22 @@ describe('building openings', () => {
     v.openings[0].count = 2;
     expect(on()).toHaveLength(4);
   });
+  it('a door keeps its place over a window it would overlap, whichever comes first in the file', () => {
+    const v = box('a');
+    v.openings = [{ ...newOpenings(v, 'window'), id: 'w', count: 1, walls: [0], width: 1.2, sill: 1 }, { ...newOpenings(v, 'door'), id: 'd', count: 1, walls: [0], width: 1.4, sill: 0, shift: 0.4 }];
+    const kinds = () => placedOpenings(v, doc(v), shell(v, 1).walls)[0].map((p) => p.o.id);
+    expect(kinds()).toEqual(['d']);
+    v.openings.reverse();
+    expect(kinds()).toEqual(['d']);
+  });
+  it('an opening is left out when another volume stands over its side, not only its middle', () => {
+    const v = box('a'); v.openings = [{ ...newOpenings(v, 'window'), count: 1, walls: [0], width: 1.2, sill: 1, hood: false }];
+    // a tower 0.6 m out from the wall, its edge at x 5.4: over the window's right side (4.4 to 5.6) but clear of its middle
+    const tower = (x0: number): Volume => ({ id: 't', name: 't', poly: [[x0, -1], [x0 + 2, -1], [x0 + 2, 0.5], [x0, 0.5]] as Pt[], base: 0, top: 10, roof: defaultRoof() });
+    const n = (t: Volume) => { const d = doc(v, t); return placedOpenings(v, d, shell(v, 1, d.volumes).walls)[0].length; };
+    expect(n(tower(5.4))).toBe(0);
+    expect(n(tower(6.2))).toBe(1);
+  });
   it('a course that tops out at a window\'s foot is its sill: the window adds none of its own', () => {
     const v = box('a'); v.openings = [{ ...newOpenings(v, 'window'), count: 1, walls: [0], sill: 1.2, hood: true, tracery: false, room: false }];
     // the window's own sill stands 16 cm out of the wall, just under its foot and the feet of its surround

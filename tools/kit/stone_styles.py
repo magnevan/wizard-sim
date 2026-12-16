@@ -29,12 +29,12 @@ game/packages/client/src/lab/stone-styles.ts (each style's sheet of painted ston
 """
 
 STYLES = {
-    # a formal court: big pale limestone flags in straight courses, lime mortar, kept swept; it frays only right at
+    # a formal court: big pale warm limestone flags (cream, to sit with the court's walls) in straight courses, lime mortar, kept swept; it frays only right at
     # the lawn's edge
     'flags': dict(
         lay=dict(a=0.78, b=0.5, vary=0.12, sizes=[0.8, 1.0, 1.0, 1.3], joint=0.035, bevel=0.035, relax=6,
-                 pal=[(176, 166, 146), (168, 158, 140), (184, 174, 152), (160, 152, 136), (172, 160, 138), (180, 168, 146)],
-                 jointc=(132, 120, 100), tone=0.07, sheet='weathered', grain=0.5, round=0.14),
+                 pal=[(184, 168, 140), (176, 160, 134), (190, 176, 146), (168, 154, 130), (180, 162, 132), (186, 170, 140)],
+                 jointc=(140, 124, 98), tone=0.07, sheet='weathered', grain=0.5, round=0.14),
         wear=dict(edge=0.8, patch=5.0, dirt=0.99, loose=0.004),
         look=[0.25, 0.35, 0.5, 0.5, 0.4, 0.85, 0.6, 0.04, 0.0, 0.12, 0.35, 0.2]),
     # the worn coast road: salt-bleached grey flags of mixed sizes, sand in the joints, broken up in patches where the

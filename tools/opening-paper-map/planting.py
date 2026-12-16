@@ -33,7 +33,7 @@ tree's; in a place's own scene, its crown stays over the place's rectangle. Piec
 reads as a pale ghost (kit.json style wall-foot)."""
 import json, math, os, random, re, sys
 
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 KIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit')
@@ -184,12 +184,13 @@ def _walk(line, side, every, phase):
 
 def standing(objects, OX, OY, G, world='opening'):
     """(places, walls, solids) in world u: each built place's rectangle by its id, as compose.py sets it over the
-    district, the union of every building's outline, the union of every solid set piece's and vignette's footprint (a
+    district, the union of every building's outline and wall or fence run, the union of every solid set piece's and vignette's footprint (a
     tower, a bench; not a plant), the district's and the places' (moved as compose.py moves them), compile.py's own."""
     sys.path.insert(0, KIT_DIR)
     import compile as kc, compose
     w = json.load(open(os.path.join(KIT_DIR, 'worlds', world + '.world.json'), encoding='utf-8'))
     places, blds = {}, [o for o in objects if o.get('kind') == 'building']
+    runs = [o for o in objects if o.get('kind') == 'fence']
     props = [o for o in objects if o.get('kind') in ('setpiece', 'vignette')]
     for p in w['places']:
         sc = compose.load(p['scene']); h, w_ = len(sc['corners']), len(sc['corners'][0])
@@ -198,10 +199,15 @@ def standing(objects, OX, OY, G, world='opening'):
         places[p['id']] = box(OX + ox * G, OY + oy * G, OX + (ox + w_ - 1) * G, OY + (oy + h - 1) * G)
         blds += [compose.moved(o, ox, oy) for o in sc.get('objects', []) if o.get('kind') == 'building']
         props += [compose.moved(o, ox, oy) for o in sc.get('objects', []) if o.get('kind') in ('setpiece', 'vignette')]
+        runs += [compose.moved(o, ox, oy) for o in sc.get('objects', []) if o.get('kind') == 'fence']
     # every building stands on one big floor here: only its outline is wanted, not its terrace
     floor = {'_': box(-1e4, -1e4, 1e4, 1e4)}
     _, geo = kc.buildings(blds, floor, {'_': {'h': 0}}, G, lambda *a, **k: None, lambda o: o.get('id'))
-    walls = unary_union([Polygon([(OX + x, OY + y) for x, y in v['poly']]) for b in geo for v in b['volumes'] if v['role'] != 'landing'])
+    # and every wall or fence run (a gate's low walls among them), as thick as its style draws it (fences.py STYLES)
+    import fences
+    thick = lambda o: fences.STYLES.get(o.get('style', 'garden'), {}).get('thick', 0.3)
+    walls = unary_union([Polygon([(OX + x, OY + y) for x, y in v['poly']]) for b in geo for v in b['volumes'] if v['role'] != 'landing']
+                        + [LineString([(OX + x * G, OY + y * G) for x, y in o['pts']]).buffer(thick(o) / 2) for o in runs if len(o.get('pts', [])) >= 2])
     feet = [kc.footprint(o, G)[0] for o in props if o.get('piece') not in ROOM and not str(o.get('piece', '')).startswith('setpiece.tree')]
     from shapely.affinity import affine_transform
     solids = unary_union([affine_transform(f, [G, 0, 0, G, OX, OY]) for f in feet if f is not None])
@@ -249,6 +255,9 @@ def rails(grid, terraces, x, y, d, OX, OY, G):
     return out
 
 
+LEVEL_GAP = 1.2   # u a plant keeps from ground at another level: room for the steps drawn down from the upper one
+
+
 def ground_cells(grid, on, x, y, d, OX, OY, G):
     """The ground not in `on` within d u of (x, y), as the compiler draws it: per cell, the corners off `on` and the
     mid-edges between (compile.py's marching squares); off the sheet counts as off `on`. World u."""
@@ -291,9 +300,15 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
         return all(pt.distance(c) >= r + CLEAR for c in ground_cells(grid, on, x, y, r + CLEAR, OX, OY, G))
     def level_ok(x, y, r, on):
         if not heights: return True
-        lv = {g for g, h in heights.items() if h in {heights[c] for c in on}}
+        # its level is the ground at its own spot, as the compiler stands it (ground within 0.35 m), not every height
+        # the rule's ground comes at: a meadow at 6 m by a sand plot at 6.5 m is two levels with a step between
+        i, j = round((x - OX) / G), round((y - OY) / G)
+        here = grid[j][i] if 0 <= j < len(grid) and 0 <= i < len(grid[0]) else None
+        if here not in heights: return False
+        lv = {g for g, h in heights.items() if abs(h - heights[here]) <= 0.35}
+        # and clear of another level by LEVEL_GAP besides: an upper terrace's steps are drawn out over the ground below
         pt = Point(x, y)
-        return all(pt.distance(c) >= r for c in ground_cells(grid, lv, x, y, r, OX, OY, G))
+        return all(pt.distance(c) >= r + LEVEL_GAP for c in ground_cells(grid, lv, x, y, r + LEVEL_GAP, OX, OY, G))
     out, taken, trees_laid = [], [], []   # trees_laid: (x, y, crown) of every tree; taken: (x, y, r) of every plant laid, so rules don't pile up
     for st in [s for s in STRETCHES if s['built'] and s.get('sheet', 'district') == sheet]:
         rng = random.Random(st['seed']); n = [0]

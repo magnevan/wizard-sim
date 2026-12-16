@@ -284,7 +284,7 @@
     "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
   ],
   "objects": [
-    {"kind": "building", "id": "hall-1", "building": "academy-hall", "at": [143, 83], "front": "E", "name": "an academy hall on the north road (north of the road to the yard), its front to the north road"},
+    {"kind": "building", "id": "hall-1", "building": "academy-hall-rich", "at": [143, 83], "front": "E", "name": "an academy hall on the north road (north of the road to the yard), its front to the north road"},
     {"kind": "building", "id": "hall-2", "building": "academy-lodge", "at": [143, 101.5], "front": "N", "name": "an academy lodge on the north road (south of the road to the yard), its front to the road to the yard"},
     {"id": "f-back-gate", "kind": "flight", "name": "the back gate: up to the ward field", "head": [[153, 74.5], [157, 74.5]]},
     {"id": "f-battery-bridge", "kind": "flight", "name": "the gorge bridge up into the battery", "head": [[282.5, 52], [282.5, 56]]},

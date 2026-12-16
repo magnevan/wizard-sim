@@ -270,7 +270,7 @@ for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
 # plants and trees along the walks, by recipe, on the settled ground (planting.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import planting
-objects += planting.plant(grid, OX, OY, G, cx, cy)
+objects += planting.plant(grid, OX, OY, G, cx, cy, objects)
 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,

@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "gate-kiosk",
  "cell": 1.2,
- "notes": "A gate kiosk: the low lodge on the far side of a road's gate from the camera, an octagon 1.8 m across and 1.7 m to its eaves, about 2.6 m to its finial, so it stands in front of a wizard in the gate without hiding one; it never fades (view3d/kit-scene.ts NEVER_FADE). One of a pair either side of a road's open gate (tools/kit/road_gate.py): the gate's leaves are a fence run of style gateway between the two, hung on their faces, and a low wall (style gatewall) runs off from each. Nothing spans the road. Its south face is left plain for the banner hung on it. Stonework from range-academy.",
+ "notes": "A gate kiosk: the low lodge on the far side of a road's gate from the camera, an octagon 1.8 m across and 1.7 m to its eaves, about 2.6 m to its finial, so it stands in front of a wizard in the gate without hiding one; as a low building it never fades whole, a wizard behind it gets the dithered hole (view3d/kit-scene.ts LOW_BUILDING; test/gate-kiosk-low.test.ts fails if it grows past that). One of a pair either side of a road's open gate (tools/kit/road_gate.py): the gate's leaves are a fence run of style gateway between the two, hung on their faces, and a low wall (style gatewall) runs off from each. Nothing spans the road. Its south face is left plain for the banner hung on it. Stonework from range-academy.",
  "volumes": [
   {
    "id": "v",

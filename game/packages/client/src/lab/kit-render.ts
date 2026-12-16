@@ -82,6 +82,9 @@ export const FLOOR: Record<string, THREE.Material> = { paving: MAT.paving, plaza
   woods: mat(0x5f6e45), dirt: mat(0x8a7356), sand: mat(0xd6c49a) };   // the forest floor, a packed earth path, a beach
 // props and set pieces have their own stone, so a decal on the ground never paints them
 const PROP = { stone: mat(0xd2cabd), coping: mat(0xe6e0d4) };
+// wrought iron and its gilt (a banner's pole and finial), as the made lamps' (lamp-post-iron, lantern-gold)
+const IRON = new THREE.MeshStandardMaterial({ color: 0x2f2a27, roughness: 0.45, metalness: 0.6 });
+const GILT = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.35, metalness: 0.85 });
 
 // ---- a decal (kit.json class "decal": a picture on a footprint, placed like a set piece): projected straight down onto
 // the ground under it, floors, steps, kerbs, walls' faces and copings, so it drapes over steps; clipped to its shape.
@@ -170,7 +173,8 @@ const urlOf = (path: string, globbed: Record<string, string>) => (GIVEN ? GIVEN.
 /**
  * A made model's material repainted in the walls' dressed stone (the academy's warm building stone): its picture
  * redrawn with each pixel's light and shade kept, its hue taken out and the trim's put in; gilt (yellow: green over
- * 0.68 of red, blue under 0.45) left as it was.
+ * 0.68 of red, blue under 0.45) and painted colour (enamel, a banner's cloth: strongly saturated) left as they were;
+ * the repainted stone also made matt (no metal) in its metal/rough picture, if it has one.
  */
 function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   const m = src.clone(), img = src.map?.image as CanvasImageSource & { width: number; height: number } | undefined;
@@ -180,9 +184,21 @@ function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMateria
   if (!cx) return m;
   cx.drawImage(img, 0, 0);
   const px = cx.getImageData(0, 0, cv.width, cv.height), d = px.data;
+  // its metal/rough picture (same UVs) at the colour picture's size: the stone made matt where it is repainted, since
+  // a made model's stone marked metal shows the sky's blue whatever its colour (the round banner column read grey-blue)
+  const mrImg = src.metalnessMap?.image as CanvasImageSource & { width: number; height: number } | undefined;
+  let mr: ImageData | null = null;
+  if (mrImg?.width) {
+    const mv = document.createElement('canvas'); mv.width = cv.width; mv.height = cv.height;
+    const mx = mv.getContext('2d', { willReadFrequently: true });
+    if (mx) { mx.drawImage(mrImg, 0, 0, cv.width, cv.height); mr = mx.getImageData(0, 0, cv.width, cv.height); }
+  }
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g = d[i + 1], b = d[i + 2], lum = 0.299 * r + 0.587 * g + 0.114 * b;
     if (b < r * 0.45 && g > r * 0.68) continue;   // gilt
+    const hi = Math.max(r, g, b);
+    if (hi > 70 && (hi - Math.min(r, g, b)) / hi > 0.5) continue;   // painted colour (a banner's blue, enamel)
+    if (mr) { mr.data[i + 1] = 215; mr.data[i + 2] = 0; }   // stone: rough, no metal
     // its own light and shade kept (a touch deeper in the crevices, so balusters read round), and the walls' warm
     // building stone's hue put in, so it reads as that stone, not grey (decisions/code/2026-12-16-steps-as-runs.md)
     const L = (22 + lum * 0.95) * (0.85 + 0.15 * Math.min(1, lum / 120));
@@ -192,6 +208,13 @@ function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMateria
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = src.map!.colorSpace; t.flipY = src.map!.flipY; t.wrapS = src.map!.wrapS; t.wrapT = src.map!.wrapT; t.anisotropy = 8;
   m.map = t;
+  if (mr) {
+    const mv = document.createElement('canvas'); mv.width = cv.width; mv.height = cv.height;
+    mv.getContext('2d')!.putImageData(mr, 0, 0);
+    const mt = new THREE.CanvasTexture(mv), o = src.metalnessMap!;
+    mt.colorSpace = o.colorSpace; mt.flipY = o.flipY; mt.wrapS = o.wrapS; mt.wrapT = o.wrapT;
+    m.metalnessMap = mt; if (src.roughnessMap === o) m.roughnessMap = mt;
+  }
   return m;
 }
 /**
@@ -216,6 +239,12 @@ export function dropGroundSlab(root: THREE.Object3D, skip: number) {
     const g2 = geo.clone(); g2.setIndex(keep); m.geometry = g2;
   });
 }
+/**
+ * The made models repainted in the walls' dressed stone (inTrimStone) wherever they stand, in every room: the
+ * balustrade and its piers on the walls' cornice (kit-masonry.ts; their pink sandstone), and the court's free-standing
+ * piers, the round banner column and the square gate pier. why: code/2026-12-16-steps-as-runs, code/2026-12-16-old-models-retint
+ */
+const TRIM_STONE = ['balustrade', 'pier', 'pier-round', 'gate-pier'];
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};
@@ -228,9 +257,8 @@ export async function loadKitArt(): Promise<void> {
   ART = GIVEN ? { ...ART, ...out } : out;
   // the made ground pieces take a decal too (their materials are theirs alone)
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });
-  // the balustrade and its piers stand on the walls' cornice (kit-masonry.ts): their pink sandstone repainted the
-  // building's dressed stone, their gilt finials kept
-  for (const n of ['balustrade', 'pier']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
+  // made models in the academy's dressed stone, wherever they stand (TRIM_STONE)
+  for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
   await loadTextures();
 }
 
@@ -1126,15 +1154,24 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
     }
     // hang 'wall': no pole, hung flat on a wall `out` u in front of its origin from a short iron rod, its top at `top`
     // metres and its width scaled by `scale` (the gate lodges' banners; the origin sits inside the wall, so its footprint
-    // stays on the ground the building stands on); else on its own pole
+    // stays on the ground the building stands on); else on its own pole: wrought iron on a short base, with a gilt
+    // finial, as the made lamps (why: code/2026-12-16-old-models-retint)
     const wall = parts.hang === 'wall', bw = w * (Number(parts.scale) || 1), out = Number(parts.out) || 0;   // out: u from its origin to the wall's face
-    if (!wall) box(g, MAT.dark, -0.05, 0.05, 0, H, -0.05, 0.05);                              // its pole
+    if (!wall) {
+      box(g, IRON, -0.05, 0.05, 0, H, -0.05, 0.05);
+      box(g, IRON, -0.11, 0.11, 0, 0.12, -0.11, 0.11);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), GILT);
+      tip.position.set(0, H + 0.07, 0); tip.castShadow = true; g.add(tip);
+    }
     if (map) {
       // the painted banner (Codex, textures/banner-<emblem>.png, cut by tools/kit/banners.py) as a cut-out hung
       // from a crossbar in front of the pole, at the painting's own aspect (its rod and fringe are painted)
       const tall = bw * BANNER_ASPECT, top = wall && parts.top ? yOf(Number(parts.top)) : H * 0.97;
-      if (wall) box(g, MAT.dark, -bw * 0.55, bw * 0.55, top - 0.03, top + 0.03, out + 0.02, out + 0.08);
-      else box(g, MAT.dark, -w * 0.55, w * 0.55, top - 0.04, top + 0.04, -0.04, 0.04);
+      if (wall) box(g, IRON, -bw * 0.55, bw * 0.55, top - 0.03, top + 0.03, out + 0.02, out + 0.08);
+      else {
+        box(g, IRON, -w * 0.55, w * 0.55, top - 0.04, top + 0.04, -0.04, 0.04);
+        for (const sx of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 6), GILT); k.position.set(sx * w * 0.57, top, 0); g.add(k); }
+      }
       const cloth = new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide, alphaTest: 0.5 });
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(bw, tall), cloth);
       pl.position.set(0, top - tall / 2, wall ? out + 0.06 : 0.09); pl.castShadow = true; pl.receiveShadow = true;

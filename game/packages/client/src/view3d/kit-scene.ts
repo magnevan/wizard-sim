@@ -52,7 +52,14 @@ export const hasScene = (room: string): boolean => Object.prototype.hasOwnProper
 export const sceneOf = (room: string): string | undefined => (hasScene(room) ? room : undefined);
 
 /** A piece that can hide a wizard: its box, and (when batched) how to show it on its own while fade.ts cuts it. */
-export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void }
+/**
+ * A building no taller than this (u, its box) keeps standing when a wizard is behind it: it takes the dithered hole round
+ * the wizard like any piece, never its volumes' whole fade, so a low lodge or kiosk by a road can't vanish and leave its
+ * gate, banner and lamp floating. Taller, it fades by its volumes (fade.ts). why: code/2026-12-16-open-road-gates
+ */
+export const LOW_BUILDING = 5;
+/** hole: cut only by the dithered hole round a wizard, never by its volumes' fade (LOW_BUILDING). */
+export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void; hole?: boolean }
 
 export class KitScene {
   readonly root = new THREE.Group();
@@ -162,7 +169,7 @@ export class KitScene {
       if (!o.visible) continue;
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;
-      this.occluders.push({ obj: o, box });
+      this.occluders.push({ obj: o, box, hole: !!inst?.p.startsWith('building.') && box.max.y - box.min.y <= LOW_BUILDING });
     }
   }
 

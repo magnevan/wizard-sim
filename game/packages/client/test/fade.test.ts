@@ -151,6 +151,21 @@ describe('building fade, what the walls can\'t say', () => {
     expect(r.k).toBeGreaterThan(0.5);
     expect(r.vol0).toBe(0);
   });
+  it('cuts only the circle through a low building (hole), its meshes\' volume marks set aside', () => {
+    const o = { ...range('S', 1), hole: true }, mesh = o.obj.children[0] as THREE.Mesh, fader = new Fader([o]);
+    mesh.castShadow = true;
+    for (let f = 0; f < 4; f++) fader.update(camera(), [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, new THREE.Vector2(1920, 1080));
+    const c = [...(fader as unknown as { cutting: Map<unknown, { k: { value: number } }> }).cutting.values()][0];
+    expect(fader.count).toBe(1);
+    expect(c.k.value).toBeGreaterThan(0.5);
+    // no volume uniforms: a shader asking for them would get none (the renderer reads each uniform it declares)
+    const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' };
+    (mesh.material as THREE.Material).onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
+    expect(Object.values(sh.uniforms).every((u) => u != null)).toBe(true);
+    expect(sh.uniforms.cutVol).toBeUndefined();
+    expect(mesh.customDepthMaterial).toBeUndefined();
+    fader.dispose();
+  });
   it('fades a volume the camera stands inside', () => {
     expect(run(building(block(0, [0, 30, 30], [20, 20, 20]))).vols[0]).toBeGreaterThan(0);
   });

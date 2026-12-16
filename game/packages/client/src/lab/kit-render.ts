@@ -219,6 +219,28 @@ function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMateria
   return m;
 }
 /**
+ * Made models standing on a thin ground slab of their own, by how high (u over the model's lowest point) the slab
+ * reaches: as model_base.py SKIP, where the laid paving's edge leaves it out. The great hall's runs on under its
+ * archway, a flat untextured floor over the road's paving, which showed where the passage opens.
+ */
+const GROUND_SLAB: Record<string, number> = { 'great-hall': 0.15 };
+/** Takes out of a model every triangle lying wholly within `skip` u of its lowest point: its ground slab. */
+export function dropGroundSlab(root: THREE.Object3D, skip: number) {
+  root.updateMatrixWorld(true);
+  const y0 = new THREE.Box3().setFromObject(root).min.y, v = new THREE.Vector3();
+  root.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh) return;
+    const geo = m.geometry, pos = geo.getAttribute('position'), idx = geo.getIndex();
+    const tri = idx ? Array.from(idx.array) : Array.from({ length: pos.count }, (_, i) => i);
+    const up = (i: number) => v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).y > y0 + skip;
+    const keep: number[] = [];
+    for (let t = 0; t + 2 < tri.length; t += 3) if (up(tri[t]) || up(tri[t + 1]) || up(tri[t + 2])) keep.push(tri[t], tri[t + 1], tri[t + 2]);
+    if (keep.length === tri.length) return;
+    const g2 = geo.clone(); g2.setIndex(keep); m.geometry = g2;
+  });
+}
+/**
  * The made models repainted in the walls' dressed stone (inTrimStone) wherever they stand, in every room: the
  * balustrade and its piers on the walls' cornice (kit-masonry.ts; their pink sandstone), and the court's free-standing
  * piers, the round banner column and the square gate pier. why: code/2026-12-16-steps-as-runs, code/2026-12-16-old-models-retint
@@ -232,6 +254,7 @@ export async function loadKitArt(): Promise<void> {
     g.scene.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = c.receiveShadow = true; });
     out[p.split('/').pop()!.replace('.glb', '')] = g.scene;
   })));
+  for (const [n, skip] of Object.entries(GROUND_SLAB)) if (out[n]) dropGroundSlab(out[n], skip);
   ART = GIVEN ? { ...ART, ...out } : out;
   // the made ground pieces take a decal too (their materials are theirs alone)
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });
@@ -1130,21 +1153,29 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
       if (map) g.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { const mm = (m.material as THREE.MeshStandardMaterial).clone(); mm.map = map; mm.needsUpdate = true; m.material = mm; } });
       return g;
     }
-    // its pole: wrought iron on a short base, with a gilt finial, as the made lamps
-    // (why: code/2026-12-16-old-models-retint)
-    box(g, IRON, -0.05, 0.05, 0, H, -0.05, 0.05);
-    box(g, IRON, -0.11, 0.11, 0, 0.12, -0.11, 0.11);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), GILT);
-    tip.position.set(0, H + 0.07, 0); tip.castShadow = true; g.add(tip);
+    // hang 'wall': no pole, hung flat on a wall `out` u in front of its origin from a short iron rod, its top at `top`
+    // metres and its width scaled by `scale` (the gate lodges' banners; the origin sits inside the wall, so its footprint
+    // stays on the ground the building stands on); else on its own pole: wrought iron on a short base, with a gilt
+    // finial, as the made lamps (why: code/2026-12-16-old-models-retint)
+    const wall = parts.hang === 'wall', bw = w * (Number(parts.scale) || 1), out = Number(parts.out) || 0;   // out: u from its origin to the wall's face
+    if (!wall) {
+      box(g, IRON, -0.05, 0.05, 0, H, -0.05, 0.05);
+      box(g, IRON, -0.11, 0.11, 0, 0.12, -0.11, 0.11);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), GILT);
+      tip.position.set(0, H + 0.07, 0); tip.castShadow = true; g.add(tip);
+    }
     if (map) {
       // the painted banner (Codex, textures/banner-<emblem>.png, cut by tools/kit/banners.py) as a cut-out hung
       // from a crossbar in front of the pole, at the painting's own aspect (its rod and fringe are painted)
-      const tall = w * BANNER_ASPECT, top = H * 0.97;
-      box(g, IRON, -w * 0.55, w * 0.55, top - 0.04, top + 0.04, -0.04, 0.04);
-      for (const sx of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 6), GILT); k.position.set(sx * w * 0.57, top, 0); g.add(k); }
+      const tall = bw * BANNER_ASPECT, top = wall && parts.top ? yOf(Number(parts.top)) : H * 0.97;
+      if (wall) box(g, IRON, -bw * 0.55, bw * 0.55, top - 0.03, top + 0.03, out + 0.02, out + 0.08);
+      else {
+        box(g, IRON, -w * 0.55, w * 0.55, top - 0.04, top + 0.04, -0.04, 0.04);
+        for (const sx of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 6), GILT); k.position.set(sx * w * 0.57, top, 0); g.add(k); }
+      }
       const cloth = new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide, alphaTest: 0.5 });
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, tall), cloth);
-      pl.position.set(0, top - tall / 2, 0.09); pl.castShadow = true; pl.receiveShadow = true;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(bw, tall), cloth);
+      pl.position.set(0, top - tall / 2, wall ? out + 0.06 : 0.09); pl.castShadow = true; pl.receiveShadow = true;
       pl.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
       g.add(pl);
       return g;

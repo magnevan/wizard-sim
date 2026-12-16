@@ -9,6 +9,7 @@ roof (terraces t-ranges and t-armoury). This stands buildings there instead, rou
 - three range pieces (range-yard, the middle one range-yard-gate with its gate on the pit's axis) along chords of the
   arc, their fronts to the pit, joined at the kinks by round towers (yard-tower), and one tower at the free east end;
 - the armoury (yard-armoury) at the horseshoe's west end, its door to the rack;
+- the open gate on the lane in from the north road (road_gate.py: two lodges, iron leaves swung back, low walls);
 - the ground under and just behind them a non-walk floor at the pit's height (t-ranges-foot, so the paving runs on
   under their walls), in front of them the pit's path, and behind them meadow at the rim's height (t-behind).
 And in the battery, its storehouse block (t-store) becomes battery-store on the rear yard's paving.
@@ -17,6 +18,7 @@ why: code/2026-12-16-building-turn
 """
 import json, math, os
 from scene import dump   # the scenes' one layout
+import road_gate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = os.path.join(HERE, 'scenes')
@@ -30,6 +32,7 @@ KINKS = [205, 248.3, 291.7, 322]
 TOWER_BACK = 4.6                  # u: a kink's tower stands this far behind the kink, on its bisector
 ARMOURY = (33, 192)               # the plan's armoury: its centre's radius and angle
 ARMOURY_FACE = 30                 # degrees its front turns from the pit's centre toward the south, so the game camera sees its door
+LANE_GATE = dict(x=46.5, edge_n=30.5, edge_s=34.5, wall=4.5)   # corners: the lane's gate, west of the marker 'gate' [49, 32] so its walls stay on the scene; its paving's edges (road_gate.py)
 DEPTH = 9.0                       # u: how deep the ground under a range runs behind its front (the range is 8 u deep)
 
 corner = lambda u, v: [round((u - U0) / 2, 3), round((v - V0) / 2, 3)]
@@ -77,6 +80,8 @@ def layout():
     ax, ay = polar(r, a)
     objs.append({'id': 'armoury', 'kind': 'building', 'building': 'yard-armoury', 'at': corner(ax, ay), 'front': 'S',
                  'turn': bearing(-math.cos(math.radians(a + ARMOURY_FACE)), -math.sin(math.radians(a + ARMOURY_FACE))), 'name': 'the armoury: its door to the rack'})
+    # the open gate on the lane in from the north road (the scene's marker 'gate'): a lodge each side, its leaves swung back
+    objs += road_gate.gate('gate-lane', 'the yard\'s gate on the lane in from the north road', **LANE_GATE)
     return objs, chords
 
 

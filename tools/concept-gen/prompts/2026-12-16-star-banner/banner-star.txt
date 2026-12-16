@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as banner-star.png in the current directory. Reply with just the file name.
+
+The attached image is one of the game's banners. Match its painting style, its shape, its gold fringe and its gold rod exactly.
+
+Draw one hanging cloth banner, seen straight on and flat as a game texture, centred on a plain flat bright magenta (#ff00ff) background with clear space all round. The banner is a tall rectangle of heavy deep royal-blue cloth, about two and a half times as tall as wide, with a swallowtail cut at the bottom, a gold fringe trim along its sides, and a gold rod across its top edge. In its upper half, one embroidered gold eight-pointed star, four long points and four short points. Soft folds, evenly lit, no shadow, no text.

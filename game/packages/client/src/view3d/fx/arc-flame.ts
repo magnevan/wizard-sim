@@ -150,8 +150,11 @@ void main() {
     float v = vLen > 1e-4 ? clamp(vAlong / vLen, 0.0, 1.0) : 1.0;
     float head = 0.35 + 0.65 * v * v;
     float g = exp(-s * s * 5.0), rim = exp(-s * s * 2.0);
-    vec3 col = molten(heat);
-    c.rgb = (col * g * 2.0 + vec3(0.45, 0.08, 0.01) * (rim - g)) * head * k;
+    // ex picks the stuff (the guards' hit sparks, guards.ts): 0 molten metal, 1 Arcane glass, 2 water
+    vec3 col = molten(heat), edgeC = vec3(0.45, 0.08, 0.01);
+    if (ex > 1.5) { col = mix(vec3(1.1, 1.35, 1.5), vec3(0.3, 0.65, 0.95), clamp(heat, 0.0, 1.0)); edgeC = vec3(0.04, 0.2, 0.38); }
+    else if (ex > 0.5) { col = mix(mix(vec3(2.4, 2.2, 2.6), vec3(2.2, 0.5, 2.4), clamp(heat / 0.45, 0.0, 1.0)), vec3(0.7, 0.08, 1.1), clamp((heat - 0.45) / 0.55, 0.0, 1.0)); edgeC = vec3(0.35, 0.03, 0.45); }
+    c.rgb = (col * g * 2.0 + edgeC * (rim - g)) * head * k;
     c.a = rim * 0.9 * head * k;
   } else if (mode < 4.5) {
     // a crack in the paving: a dark line glowing red-hot inside, cooling; broken along its length
@@ -262,6 +265,9 @@ function flight(p: V3, v: V3, t: number, fy: number, bounce: boolean): V3 | null
   if (u > 2 * vy / G) return null;
   return [P[0] + v[0] * 0.55 * u, fy + vy * u - 0.5 * G * u * u, P[2] + v[2] * 0.55 * u];
 }
+
+/** The Flame arc's pieces and sparks, for the guards' hit sparks (guards.ts). */
+export { Batch as MoltenBatch, flight as sparkFlight, M as MOLTEN, L_SPARK };
 
 export class FlameArc implements ArcLook {
   readonly group = new THREE.Group();

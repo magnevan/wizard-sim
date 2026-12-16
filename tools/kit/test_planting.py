@@ -52,12 +52,12 @@ class Planting(unittest.TestCase):
 
     def test_clear_of_paving(self):
         hard = floors(lambda f: f['mat'] in HARD)
-        # a formal garden's pieces stand on its paving by design (the garth's topiary and beds); the rest keep off it
-        formal = {o['id'] for sc in SCENES for o in sc['objects'] if 'formal' in o.get('name', '') or 'a bed against' in o.get('name', '')}
-        for i in LOW:   # at the size it draws: a drift's flowers spill well past its footprint (less the scene's rounding)
-            if i['src'].split('.')[-1] in formal: continue
+        # a piece in its own planter (the garth's topiary and troughs) stands on paving by design; the rest keep off it.
+        # Tolerance: a scene stores `at` in corners to 2 decimals, so a plant moves up to 0.005 * G * sqrt(2) = 0.0141 u
+        for i in LOW:   # at the size it draws: a drift's flowers spill well past its footprint
+            if i['p'] in planting.CONTAINED: continue
             d = at(i).distance(hard)
-            self.assertGreaterEqual(d, planting.reach(i['p']) + planting.CLEAR - 0.03, (i['src'], i['p'], round(d, 3)))
+            self.assertGreaterEqual(d, planting.reach(i['p']) + planting.CLEAR - 0.015, (i['src'], i['p'], round(d, 3)))
         for i in TREES:
             d = at(i).distance(hard)
             self.assertGreaterEqual(d, planting.ROOM[i['p']] + planting.CLEAR - 1e-3, (i['src'], i['p'], round(d, 3)))
@@ -121,11 +121,14 @@ class Planting(unittest.TestCase):
 
     def test_clusters_have_two_or_more(self):
         # cliff-top and lawn clusters (rims, clumps): no plant stands alone, a neighbour within the cluster's spread
+        laid = 0
         for sc in SCENES:
             pts = [(o['id'], o['at'][0] * 2, o['at'][1] * 2) for o in sc['objects'] if o['kind'] == 'setpiece' and
                    re.search(r': (flowers on |shrubs along the rim)', o.get('name', ''))]
             for pid, x, y in pts:
                 self.assertTrue(any(q != pid and math.hypot(x - qx, y - qy) <= 6.5 for q, qx, qy in pts), (sc['name'], pid))
+            laid += len(pts)
+        self.assertGreater(laid, 4)   # the rules laid clusters at all (an empty match would pass the loop)
 
     def test_places_laid(self):
         # the places' own planting is what planting.py lays now (it writes into their scenes, after greybox.py)

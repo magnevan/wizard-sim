@@ -38,11 +38,13 @@ KIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit')
 MEADOW = ('A',)        # the academy plateau's meadow
 ROOM = {'setpiece.tree-cherry': 2.0, 'setpiece.tree-bloom': 2.0, 'setpiece.tree-birch': 1.6, 'setpiece.tree-wisteria': 2.0,
         'setpiece.bush-yellow': 1.0, 'setpiece.bush-lilac': 1.0, 'setpiece.bush-pink': 1.0, 'setpiece.bush-white': 0.8,
-        'setpiece.lavender': 1.0, 'setpiece.meadow-flowers': 1.0, 'setpiece.topiary': 0.6, 'setpiece.flowerbed': 2.5}
+        'setpiece.lavender': 1.0, 'setpiece.meadow-flowers': 1.0, 'setpiece.topiary': 0.6, 'setpiece.flowerbed': 2.5, 'setpiece.flowerbed-long': 5.0}
 TREES = ['setpiece.tree-cherry', 'setpiece.tree-bloom', 'setpiece.tree-birch']   # mixed size: 5, 3.6 and 7.5 m
 FEET = ['setpiece.bush-yellow', 'setpiece.bush-lilac', 'setpiece.bush-white']
 BORDER = ['setpiece.lavender', 'setpiece.bush-white']
 FEATHER = 'setpiece.meadow-flowers'
+# pieces that bring their own planter, so they may stand on paving (a formal rule lays nothing else)
+CONTAINED = ('setpiece.topiary', 'setpiece.flowerbed', 'setpiece.flowerbed-long')
 RIM = ['setpiece.meadow-flowers', 'setpiece.lavender', 'setpiece.bush-white', 'setpiece.bush-pink', 'setpiece.meadow-flowers']
 CLEAR = 0.3            # u of meadow kept between a plant's footprint and any other ground (a road's paving)
 PLACE_MARGIN = 2.0     # u kept clear around a built place's rectangle: its own scene plants its own ground
@@ -113,13 +115,15 @@ STRETCHES = [
          # the walk through the gate and across the garth; the sundial; the gatehouse passage north to the cloister walk
          keep=[((26, -102), 2.5), ((30, -107), 3.0)],
          rules=[
-             # formal: a pair of topiary inside the gate, low beds against the lecture hall, white and lilac shrubs in
-             # pairs across the walk; nothing tall (no trees in the court)
-             dict(kind='formal', ground=('Y',), mirror='y', mirror_at=-98.0, what='the garth, formal',
-                  items=[('setpiece.topiary', 17.0, -101.4, 'E'), ('setpiece.bush-white', 21.0, -101.8, 'S'),
-                         ('setpiece.bush-lilac', 31.5, -101.6, 'S'), ('setpiece.bush-white', 33.6, -101.6, 'S')]),
-             dict(kind='formal', ground=('Y',), what='the garth, a bed against the lecture hall',
-                  items=[('setpiece.flowerbed', 19.8, -103.4, 'S')]),
+             # formal, all mirrored about the gate's axis (world y -99: the opening runs sim y -36 to -28): a pair of
+             # topiary in their stone planters just inside the gate, before the lamps, and a pair of stone troughs of
+             # flowers facing the walk at the garth's east end. Nothing bare on the flags, nothing tall (no trees in a
+             # court). The garth is only y -104 to -94 between the lecture hall and the cloister walk, so nothing stands
+             # against those walls in pairs.
+             dict(kind='formal', ground=('Y',), mirror_at=-99.0, what='the garth, topiary at the gate',
+                  items=[('setpiece.topiary', 15.5, -102.4, 'E')]),
+             dict(kind='formal', ground=('Y',), mirror_at=-99.0, what='the garth, a trough facing the walk',
+                  items=[('setpiece.flowerbed', 31.5, -102.5, 'S')]),
          ]),
     dict(id='s-yrim', name='the drill yard rim', built=True, seed=15, sheet='yard',
          line=[(-150, -177), (-80, -177)],
@@ -243,6 +247,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
     places = [r for pid, r in places.items() if pid != sheet]
     heights = {g: t[0] for g, t in (terraces or {}).items()}
     crowns = {p: crown(p) for p in ROOM}
+    kit_pieces = _kit()
     foot = {p: (ROOM[p] if crowns[p] > ROOM[p] else reach(p)) for p in ROOM}   # what it draws on the ground
     def ground_ok(x, y, r, on):
         pt = Point(x, y)
@@ -276,6 +281,19 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             if any(x0 - r <= x <= x1 + r and y0 - r <= y <= y1 + r for x0, y0, x1, y1 in avoid): return False
             if any(math.hypot(x - px, y - py) < t + pr for px, py, pr in taken): return False
             return True
+        def box_misfit(x, y, piece, front, on):
+            """Why a formal piece's own box (kit footprint turned to `front`) does not fit, or None: it must stand wholly on
+            `on` (so on its one level), clear of walls, set pieces, keep circles and every plant laid. A planter may stand
+            right up against a parapet, unlike a shrub."""
+            fw, fd = kit_pieces[piece]['footprint']; hw, hd = (fw / 2, fd / 2) if front in 'NS' else (fd / 2, fw / 2)
+            b = box(x - hw, y - hd, x + hw, y + hd); d = max(hw, hd) + 0.5
+            if any(b.intersection(c).area > 1e-6 for c in ground_cells(grid, on, x, y, d, OX, OY, G)): return 'off its ground'
+            if not walls.is_empty and b.distance(walls) < CLEAR: return 'against a building'
+            if not solids.is_empty and b.distance(solids) < CLEAR: return 'on a set piece'
+            if any(b.distance(pl) < st.get('place_margin', PLACE_MARGIN) for pl in places): return 'in a place'
+            if any(b.distance(Point(px, py)) <= rr for (px, py), rr in st['keep']): return 'in a keep circle'
+            if any(b.distance(Point(px, py)) < pr for px, py, pr in taken): return 'on another plant'
+            return None
         def lay(x, y, piece, what, touch):
             r = ROOM[piece]; t = touch if touch is not None else r
             if crowns[piece] > r: trees_laid.append((x, y, crowns[piece]))
@@ -364,14 +382,22 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
                     if any(math.hypot(sx - cx_, sy - cy_) < rule['every'] for cx_, cy_ in centres): continue
                     if cluster(sx, sy, ix, iy, rule['size'], rule.get('what', 'flowers on a cliff top'), rule.get('ground', MEADOW), rule.get('pieces', RIM)): centres.append((sx, sy))
             elif k == 'formal':
-                # a formal garden's pieces where the recipe sets them (a court's beds, a pair of topiary at a gate),
-                # each mirrored across the line `mirror` ('y': y = mirror_at) when given; tested like any plant
+                # a formal garden's pieces where the recipe sets them (a pair of topiary at a gate, troughs against a
+                # wall), each mirrored across y = `mirror_at` when given (a mirrored front turns N <-> S). The whole set is
+                # laid or none: a piece that does not fit is the recipe's mistake, so it fails loudly. On paving only a
+                # piece in its own planter (CONTAINED) may stand: a bare shrub on flags never does.
+                flip = {'N': 'S', 'S': 'N', 'E': 'E', 'W': 'W'}
+                spots = []
                 for piece, x, y, front in rule['items']:
-                    spots = [(x, y)] + ([(x, 2 * rule['mirror_at'] - y)] if rule.get('mirror') == 'y' else [])
-                    for sx, sy in spots:
-                        if fits(sx, sy, piece, rule['ground'], None, ()):
-                            lay(sx, sy, piece, rule.get('what', 'a formal bed'), None)
-                            out[-1]['front'] = front
+                    if piece not in CONTAINED:
+                        raise ValueError(f"{st['id']}: formal piece {piece} has no planter; use one of {sorted(CONTAINED)}")
+                    spots.append((piece, x, y, front))
+                    if 'mirror_at' in rule: spots.append((piece, x, 2 * rule['mirror_at'] - y, flip[front]))
+                for piece, x, y, front in spots:
+                    why = box_misfit(x, y, piece, front, rule['ground'])
+                    if why: raise ValueError(f"{st['id']}: formal {piece} at ({x}, {y}) does not fit, {why} ({rule.get('what')})")
+                    lay(x, y, piece, rule.get('what', 'a formal bed'), None)
+                    out[-1]['front'] = front
             elif k == 'clumps':
                 # clusters scattered over the lawn: random spots in `area`, `every` u apart at least, `count` at most
                 x0, y0, x1, y1 = rule['area']; centres = []
@@ -383,6 +409,17 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
     return out
 
 
+def district_origin():
+    """The district sheet's corner in world u, read from greybox.py's `OX, OY, ...` line (importing greybox would run it)."""
+    import ast
+    tree = ast.parse(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'greybox.py'), encoding='utf-8').read())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Tuple):
+            names = [t.id for t in node.targets[0].elts]
+            if names[:2] == ['OX', 'OY']: return tuple(ast.literal_eval(v) for v in node.value.elts[:2])
+    raise ValueError('greybox.py sets no OX, OY')
+
+
 def place_scenes(write=True):
     """Lays the stretches planted in the places' own scenes (`sheet`: a place's id) into tools/kit/scenes/<scene>.scene.json:
     their objects (ids <stretch>-<n>) replaced by what the rules lay now. The district's planting comes first (greybox.py),
@@ -392,7 +429,7 @@ def place_scenes(write=True):
     from scene import dump
     w = json.load(open(os.path.join(KIT_DIR, 'worlds', 'opening.world.json'), encoding='utf-8'))
     base = compose.load(w['base']); G = base['G']
-    DOX, DOY = -310, -300   # the district sheet's corner in world u (greybox.py OX, OY)
+    DOX, DOY = district_origin()
     stale = []
     for p in w['places']:
         mine = [s_ for s_ in STRETCHES if s_['built'] and s_.get('sheet') == p['id']]

@@ -29,7 +29,7 @@ sys.argv = [sys.argv[0], os.devnull]              # (tess_proof reads its option
 import tess_proof as T                             # noqa: E402
 import model_base                                  # noqa: E402
 import stone_styles                                # noqa: E402
-from paving_edges import FRAYING, LAWNS, bare_edge, lawn_edge   # noqa: E402  (where paving meets lawn, and which edges fray)
+from paving_edges import FRAYING, LAWNS, bare_edge, kept, lawn_edge   # noqa: E402  (where paving meets lawn, and which edges fray)
 
 ROOT = os.path.join(HERE, '..', '..')
 OUT_DIR = os.path.join(ROOT, 'game', 'content', 'generated', 'layouts')
@@ -50,6 +50,7 @@ LOOK = {'weathered': [0.3, 0.6, 0.5, 0.8, 1.0, 0.6, 0.5, 0.05, 0.45, 0.25, 0.25,
 # left out as weathered's are, and the shader paints the worn ones as weathered (kit-stones.ts FRAYING), fading back
 # to the plain stone as the wear goes, so the paving away from the edge is drawn as before and no seam shows.
 # Wear only within `edge` (1.4 u) of a bare lawn edge (no patches of earth, no loose stones). why: code/2026-12-16-fraying-cobble
+KEEP_FADE = 1.0   # u: a fraying paving's wear fades out over this toward a stretch of its edge kept clean
 WEAR['cobble'] = dict(edge=1.4, patch=5.0, dirt=2.0, loose=0.0, gone=0.95, near=True)
 LOOK['cobble'] = [0.12, 0.08, 0.2, 0.35, 1.6, 1.0, 0.0, 0.0, 0.8, 0.5, 0.05, 0.3]
 
@@ -64,8 +65,9 @@ def vnoise(x, y, scale, seed):
     return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
 
 
-def weather(m, st, edge, seed):
-    """Weathered stones: each gets its wear w, and some are left out (see WEAR)."""
+def weather(m, st, edge, seed, keep=None):
+    """Weathered stones: each gets its wear w, and some are left out (see WEAR). keep (a fraying plain paving's, from
+    paving_edges.kept): where its edge stays clean; the wear fades out over KEEP_FADE u toward it."""
     W = WEAR[m]; rr = np.random.default_rng(seed + 1)
     c = np.array([s['c'] for s in st]).reshape(-1, 2)
     if not len(c): return st
@@ -74,6 +76,7 @@ def weather(m, st, edge, seed):
     e = np.clip(1 - d / W['edge'], 0, 1)
     w = np.clip(e * (0.55 + 0.7 * n1) + 0.3 * (n1 - 0.45), 0, 1)
     if W.get('near'): w = w * np.clip(e * 3, 0, 1)   # (a fraying plain paving wears only by its bare edge)
+    if keep is not None: w = w * np.clip(np.array([keep.distance(Point(x, y)) for x, y in c]) / KEEP_FADE, 0, 1)
     dirt = np.clip((n2 - W['dirt']) / 0.12, 0, 1)
     w = np.maximum(w, dirt * 0.55)
     drop = np.maximum(w ** 2.2 * W.get('gone', 0.85) * (e > 0), dirt) + W['loose']
@@ -159,7 +162,7 @@ def lay_scene(name, data, force=False, log=print):
     if not ps:
         if os.path.exists(out): os.remove(out)
         return dict(path=None, laid=0, kept=0)
-    edges = [bare_edge(data, h, lawn_edge(data, h, poly), name) if m in FRAYING else
+    edges = [bare_edge(data, h, lawn_edge(data, h, poly)) if m in FRAYING else
              lawn_edge(data, h, poly, stone_styles.STYLES.get(m, {}).get('fray', LAWNS)) if m in WEAR else None for m, h, poly in ps]
     keys = [hashlib.md5(f'{CODE}|{m}|{h}|{poly.wkt}|{e.wkt if e is not None else ""}'.encode()).hexdigest()[:16] for (m, h, poly), e in zip(ps, edges)]
     fp = hashlib.md5(''.join(keys).encode()).hexdigest()
@@ -176,7 +179,7 @@ def lay_scene(name, data, force=False, log=print):
             seed = int(hashlib.md5(f'{m}{h}{poly.wkt[:200]}'.encode()).hexdigest()[:8], 16)   # the same piece lays the same
             try:
                 st = stones(m, h, poly, seed)
-                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed)
+                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None)
             except Exception as e:   # (one piece the pattern can't lay keeps its tile; the rest are laid)
                 log(f'{name}: {m} at h={h} ({poly.area:.0f} u2) could not be laid: {type(e).__name__}: {e}'); st = []
             laid += 1

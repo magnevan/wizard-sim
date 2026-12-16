@@ -25,6 +25,8 @@ Places are built from made pieces on a square grid ([flexible building](../../do
 | `court_pins.py` | The courtyard's gaps as map-editor pins (`scenes/court.pins.json`), named by hand |
 | `layouts/*.py` | The first two test patches as written by hand, kept as history; their scenes are the live copies |
 
+A worktree leaves out `meshy/kit-src` and `kit-full` to save disk: run `node tools/disk-tidy.mjs --full` in it before `fit.py`, `split_sheet.py` or `slim.py`.
+
 ## The scene format
 
 ```json

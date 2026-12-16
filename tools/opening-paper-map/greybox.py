@@ -158,7 +158,8 @@ for x, y, w_, h_ in HALLS: rect('k', x, y, x + w_, y + h_, only='A')
 FRONTS = [(-120, -74, 22, 18), (66, -146, 34, 12), (-196, -146, 54, 10), (-196, -136, 10, 46),
           (-186, -100, 40, 10), (-310, -150, 104, 10), (-244, -140, 10, 26), (-310, -96, 22, 14), (296, -104, 34, 12)]
 for x, y, w_, h_ in FRONTS: rect('B', x, y, x + w_, y + h_, only='A')
-paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1] < YC[1] - 8, only='AY')
+# the ring round the drill yard stops at the yard's east edge (x -62, where its place is set over it): past it a sliver stood on the lane gate's road
+paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1] < YC[1] - 8 and p[0] < -61, only='AY')
 disc('B', (-272, -108), 12, only='A')
 # the academy's wing on the cistern's rise, east of the courtyard: real buildings (range-academy), each on flat ground of
 # its own ('k'); campus_buildings() below turns each rect into a building, its front to the nearest road and its

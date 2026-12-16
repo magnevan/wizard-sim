@@ -9,8 +9,7 @@
     {"id": "t-field", "glyph": "g", "name": "the killing ground, north of the wall", "h": 0, "mat": "sand", "edge": "parapet"},
     {"id": "t-gaps", "glyph": "d", "name": "the gaps in the treeline, where the enemies come out", "h": 0, "mat": "dirt", "edge": "parapet"},
     {"id": "t-wall", "glyph": "K", "name": "the battery's wall", "h": 3, "mat": "setts", "edge": "parapet", "walk": false},
-    {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "setts", "edge": "parapet"},
-    {"id": "t-store", "glyph": "S", "name": "the storehouse", "h": 4, "mat": "roof", "edge": "wall", "walk": false}
+    {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "setts", "edge": "parapet"}
   ],
   "corners": [
     "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
@@ -40,11 +39,11 @@
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
-    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
-    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
-    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
-    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
-    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSTTTTTO",
+    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
+    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
+    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
+    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
+    "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
     "OTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTO",
@@ -103,6 +102,7 @@
     {"kind": "marker", "id": "start-2", "at": [20.75, 35.25], "name": "seat 2's start, inside the south gate"},
     {"kind": "marker", "id": "start-3", "at": [22.25, 35.25], "name": "seat 3's start, inside the south gate"},
     {"kind": "marker", "id": "gate-south", "at": [22, 37.5], "name": "the south gate (seam 10): the road up from the shore"},
-    {"kind": "marker", "id": "gate-west", "at": [0.5, 30], "name": "the west gate (seam 11): the gorge bridge to the ward line"}
+    {"kind": "marker", "id": "gate-west", "at": [0.5, 30], "name": "the west gate (seam 11): the gorge bridge to the ward line"},
+    {"id": "store", "kind": "building", "building": "battery-store", "at": [35, 29], "front": "W", "name": "the storehouse in the rear yard, its door toward the well"}
   ]
 }

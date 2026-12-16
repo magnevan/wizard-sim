@@ -182,6 +182,7 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     g.add(m);
   }
   g.userData.vol = v.id;
+  if (v.of) g.userData.of = v.of;   // a grown volume (a cross gable, a turret) fades with the one it grew from
   g.userData.plan = v.poly; g.userData.base = v.base; g.userData.top = v.top;   // for the game's fade: which volumes make one range (place.ts mergeBuilding)
   return g;
 }

@@ -232,7 +232,7 @@ export function grow(v: Volume, f: Feature, doc: Building): { vols: Volume[]; do
     const pp = rect(P(t, dp / 2 + 0.02), e.d, w / 2, dp / 2), pfront = frontOf(pp, e.n), sidesOf = [0, 1, 2, 3].filter((k) => k !== (pfront + 2) % 4);
     const axis: 'x' | 'y' = Math.abs(e.n[0]) > Math.abs(e.n[1]) ? 'x' : 'y';
     add(pp, v.base + land, v.base + land + Math.max(2, f.height), roofFor(v, 'gable', { axis, pitch: f.pitch, eave: 0.25, verge: 0.25, rake: v.roof.rake || 0.22, emblem: v.roof.emblem ? Math.min(v.roof.emblem, w * 0.3) : undefined, emblemArt: v.roof.emblemArt }),
-      { colonnade: { walls: sidesOf, spacing: Math.max(1.2, w / 2), width: 0.38, round: true, beam: 0.55, pedestal: 0.35, capitals: true }, ...stoneFor(v, doc, false, false) });
+      { colonnade: { walls: sidesOf, spacing: porchSpacing(w), width: 0.38, round: true, beam: 0.55, pedestal: 0.35, capitals: true }, ...stoneFor(v, doc, false, false) });
     // the door: in the clear stretch of wall under the porch nearest its middle, between any pilasters there
     const wi = ws.indexOf(e), dh = Math.min(Math.max(2, f.height - 0.7), 3.2), z0 = v.base + land;
     const piers = pierSpans(v, doc, wi, e.len, z0, z0 + dh).sort((x, y) => x[0] - y[0]), free: [number, number][] = [];
@@ -240,12 +240,14 @@ export function grow(v: Volume, f: Feature, doc: Building): { vols: Volume[]; do
     for (const [p0, p1] of [...piers, [Infinity, Infinity] as [number, number]]) { const s1 = Math.min(t + w / 2 - 0.2, p0 - 0.08); if (s1 > s0) free.push([s0, s1]); s0 = Math.max(s0, p1 + 0.08); }
     const room = free.filter(([a, b]) => b - a >= 0.9).sort((x, y) => Math.abs(Math.min(Math.max(t, x[0]), x[1]) - t) - Math.abs(Math.min(Math.max(t, y[0]), y[1]) - t))[0];
     if (!room) return { vols: out };
-    const dw = Math.min(1.6, w - 0.9, room[1] - room[0]), tc = Math.min(Math.max(t, room[0] + dw / 2), room[1] - dw / 2);
+    const dw = Math.min(1.6, porchSpacing(w) - 0.5, room[1] - room[0]), tc = Math.min(Math.max(t, room[0] + dw / 2), room[1] - dw / 2);
     const door: Openings = { id: `${f.id}~door`, name: 'porch door', kind: 'door', walls: [wi], count: 1, width: R4(dw), height: R4(dh), sill: R4(land), head: 'round', depth: 0.3, frame: 0.08, mullions: 0, hood: true, keystone: true, shift: R4(tc - e.len / 2) };
     return { vols: out, door };
   }
   return { vols: out };
 }
+/** A porch's column spacing: an odd number of bays across its front (one, or three on a wide porch), so the door stands in the middle bay, never behind a column. */
+const porchSpacing = (w: number) => (w < 4.6 ? w : w / 3);
 /** The wall of a rectangle (rect) facing along n. */
 const frontOf = (poly: Pt[], n: Pt) => poly.findIndex((p, j) => { const q = poly[(j + 1) % poly.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return ((q[1] - p[1]) / l) * n[0] - ((q[0] - p[0]) / l) * n[1] > 0.9; });
 /** The main roof's height over a plan point in metres, flat roofs at their top. */

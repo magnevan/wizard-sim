@@ -156,7 +156,8 @@ export async function loadStones(scene: string, server = false): Promise<boolean
 }
 
 /** A weathered material's look (stone_styles.py): twelve numbers, weathered's own when the layout gives none. */
-const lookOf = (P: MatPaint): number[] => { const d = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]; return d.map((v, i) => P.look?.[i] ?? v); };
+const lookOf = (P: MatPaint): number[] => { const d = [0.3, 0.6, 0.5, 0.8, 1.0, 0.6, 0.5, 0.05, 0.45, 0.25, 0.25, 0.3];   // (tess_layout.py LOOK's weathered)
+  return d.map((v, i) => P.look?.[i] ?? v); };
 
 /**
  * Weeds in a worn style's joints (look[9]: how many): small grass fans (kit-ground.ts marginGrass) at stones' corners,
@@ -287,6 +288,8 @@ export const stoneFrag = (matId: number) => {
     // the trodden earth with its relief (kit-ground.ts groundEarthT: swells, pebbles, grit), damper where the lawn creeps in
     vec3 earth = grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, p, 0.0, 0.15 + 0.25 * wf) * 0.96
                                  : mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.75) * vec3(0.9, 0.86, 0.82);
+    // the bare earth in holes and joints duller and a little darker: soft brown ground, not bright orange (why: code/2026-12-16-calmer-roads)
+    earth = mix(vec3(dot(earth, vec3(0.3, 0.59, 0.11))), earth, 0.62) * 0.9;
 ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `    earth = lawnC * mix(vec3(0.9, 0.88, 0.84), vec3(1.0), gN);   // (on the shore the gaps fill with the beach's own sand, not earth)
 ` : ''}    vec3 ground = mix(earth, lawnC, smoothstep(0.35, 0.65, wf + (gN - 0.5) * 0.8));
     // half buried (look: bury): drifts of soil and turf washed over the paving, across stones and joints alike, more
@@ -323,7 +326,9 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `    earth = lawnC * mix(ve
       vec2 sg = 0.42 / vec2(${SHEET.cols}.0, ${SHEET.rows}.0);
       vec2 sgx = vec2(dot(stDx, h0.zw) / h1.x, dot(stDx, vec2(-h0.w, h0.z)) / h1.y) * sg, sgy = vec2(dot(stDy, h0.zw) / h1.x, dot(stDy, vec2(-h0.w, h0.z)) / h1.y) * sg;
       vec3 tex = textureGrad(stSheet, vec2(suv.x, 1.0 - suv.y), sgx, sgy).rgb;
-      col *= 1.0 + (tex / max(stMean[cellN], vec3(0.01)) - 1.0) * stK.z;
+      vec3 gr = tex / max(stMean[cellN], vec3(0.01));${weath ? `
+      gr = mix(vec3(dot(gr, vec3(0.3, 0.59, 0.11))), gr, 0.35);   // (the sheet's grain mostly in value, not hue: no teal cast; why: code/2026-12-16-calmer-roads)` : ''}
+      col *= 1.0 + (gr - 1.0) * stK.z;
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)

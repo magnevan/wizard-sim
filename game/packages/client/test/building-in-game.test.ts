@@ -1,7 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { columnsAt } from '../src/lab/building/columns';
+import { expand } from '../src/lab/building/features';
 import { wound, type Building, type Pt } from '../src/lab/building/model';
 import { rangeOf, rangeProblem, rangeLength, type RangeOpts } from '../src/lab/building/range';
 import scene from '../src/lab/kit-buildings.json';
@@ -24,12 +26,13 @@ describe('buildings in the game', () => {
       const doc = rangeOf(JSON.parse(readFileSync(join(BUILDINGS, `${b.building}.building.json`), 'utf8')) as Building, it.range);
       const d: Pt = [Math.cos(it.rot), Math.sin(it.rot)];
       expect(Object.values(OUT).some((o) => Math.hypot(o[0] - d[0], o[1] - d[1]) < 1e-9)).toBe(true);
-      const all = doc.volumes.flatMap((v) => v.poly).map((p) => [p[0] * doc.cell, p[1] * doc.cell]);
+      const all = doc.volumes.filter((v) => v.poly.length >= 3).flatMap((v) => v.poly).map((p) => [p[0] * doc.cell, p[1] * doc.cell]);
       const mx = (Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2, my = (Math.min(...all.map((p) => p[1])) + Math.max(...all.map((p) => p[1]))) / 2;
       // plan +x along (dy, -dx), plan +y along the front (dx, dy); metres to u
       const place = (p: Pt): Pt => [it.x + ((p[0] - mx) * d[1] + (p[1] - my) * d[0]) / 0.6, it.y + (-(p[0] - mx) * d[0] + (p[1] - my) * d[1]) / 0.6];
       const near = (a: number[], q: Pt) => Math.hypot(a[0] - q[0], a[1] - q[1]) < 1e-3;
-      for (const v of doc.volumes.filter((x) => x.poly.length >= 3)) {
+      // its own volumes and its features' ground parts (a cross gable's pavilion), laid out after the stretch (features.ts expand; building_features.py)
+      for (const v of expand(doc).volumes.filter((x) => x.poly.length >= 3 && (x.base <= 0.05 || x.colonnade))) {
         const got = b.volumes.find((x) => x.id === v.id);
         const want = wound(v.poly).map((p) => place([p[0] * doc.cell, p[1] * doc.cell]));
         if (!got || got.poly.length !== want.length || !got.poly.every((p, i) => near(p, want[i]))) bad.push(`${b.building} ${v.id}`);
@@ -71,4 +74,32 @@ describe('range pieces', () => {
       if (c.problem) expect(rangeOf(d, c.opts as RangeOpts)).toBe(d);
     }
   });
+});
+describe('range pieces with features and wings', () => {
+  // compile.py range_of then building_features.py ground_volumes, against rangeOf then expand: the same ground volumes
+  const KIT = join(BUILDINGS, '..');
+  const py = (d: Building, o: RangeOpts) => JSON.parse(execFileSync('python3', ['-c', 'import json,sys; import compile as C; from building_features import ground_volumes; a = json.load(sys.stdin); print(json.dumps(ground_volumes(C.range_of(a[0], a[1]))))'], { cwd: KIT, input: JSON.stringify([d, o]) }).toString()) as { id: string; poly: Pt[]; base: number; top: number }[];
+  // a volume drawn as wings (wings.ts) is blocked whole by compile.py: its wings count as the ranged volume they draw
+  const ts = (d: Building, o: RangeOpts) => {
+    const r = rangeOf(d, o), out: { id: string; poly: Pt[]; base: number; top: number }[] = [];
+    for (const v of expand(r).volumes.filter((x) => x.poly.length >= 3 && (x.base <= 0.05 || x.colonnade))) {
+      const w = /^(.*)~wing~\d+$/.exec(v.id), src = w ? r.volumes.find((x) => x.id === w[1])! : v;
+      if (!out.some((x) => x.id === src.id)) out.push({ id: src.id, poly: src.poly, base: src.base, top: src.top });
+    }
+    return out;
+  };
+  const close = (a: unknown, b: unknown) => JSON.stringify(a, (_k, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v)) === JSON.stringify(b, (_k, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v));
+  const academy = JSON.parse(readFileSync(join(BUILDINGS, 'range-academy.building.json'), 'utf8')) as Building;
+  // the range bent into an L: a wing runs back from its west end, inside the stretch, so it stretches with it
+  const bent = JSON.parse(JSON.stringify(academy)) as Building;
+  bent.volumes.find((v) => v.id === 'm')!.poly = [[0, 0], [10, 0], [10, 4], [3, 4], [3, 8], [0, 8]];
+  for (const [name, d] of [['range-academy', academy], ['an L-shaped range', bent]] as const)
+    for (const o of [{ length: 14, storeys: 1, roof: 'hip' }, { length: 22, storeys: 3 }, { length: 30, roof: 'gable' }] as RangeOpts[])
+      it(`${name} stood ${JSON.stringify(o)}: the same ground volumes on both sides`, () => {
+        const a = py(d, o).map((v) => ({ id: v.id, poly: v.poly, base: v.base, top: v.top })), b = ts(d, o);
+        expect(a.map((v) => v.id)).toEqual(b.map((v) => v.id));
+        if (d === academy) expect(b.some((v) => v.id.includes('~'))).toBe(true);
+        else expect(expand(rangeOf(d, o)).volumes.some((v) => v.id.includes('~wing~'))).toBe(true);
+        expect(close(a, b)).toBe(true);
+      });
 });

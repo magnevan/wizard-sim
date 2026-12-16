@@ -51,12 +51,12 @@ export async function useBuildings(data: KitData): Promise<void> {
     const name = it.p.slice('building.'.length), doc = docs[name] && range.rangeOf(docs[name], it.range);
     let g = new THREE.Group();
     if (doc?.volumes.length) {
-      const apart = landingsOf(data, it.src), key = `${name}|${range.rangeKey(it.range)}|${[...apart].sort().join()}`;
+      const apart = landingsOf(data, it.src), drops = (it as { footings?: Record<string, number> }).footings, key = `${name}|${range.rangeKey(it.range)}|${[...apart].sort().join()}|${JSON.stringify(drops ?? {})}`;
       let first = merged.get(key);
       if (!first) {
         // the kit is built in one go (buildKit), so the merged buildings are let go as soon as it has been
         if (!merged.size) queueMicrotask(() => merged.clear());
-        merged.set(key, (first = place.mergeBuilding(place.buildingGroup(doc, mats), apart)));
+        merged.set(key, (first = place.mergeBuilding(place.buildingGroup(doc, mats, drops), apart)));
       }
       g = first.clone();
     }

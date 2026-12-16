@@ -40,6 +40,18 @@ class RangeProblems(unittest.TestCase):
         self.assertEqual([f['code'] for f in r['findings'] if f['severity'] == 'error'], ['building-range'])
         self.assertEqual([b['building'] for b in r['buildings']], ['stone-demo', 'range-academy', 'range-academy'])
 
+    def test_footings_under_a_stretched_end(self):
+        # the yard's east edge lowered 0.6 m: the long range's east pavilion, put there by its stretch, gets a footing
+        sc = json.load(open(os.path.join(HERE, 'scenes', 'buildings.scene.json'), encoding='utf-8'))
+        sc['terraces'].append(dict(id='t-low', glyph='Q', name='a lower strip', h=-0.6, mat='plaza', edge='parapet'))
+        sc['corners'] = [r[:38] + 'QQQQQ' + r[43:] if 26 <= i <= 39 else r for i, r in enumerate(sc['corners'])]
+        r = C.compile_scene(sc)
+        self.assertEqual([f['code'] for f in r['findings'] if f['code'].startswith('building')], [])
+        r2 = next(i for i in r['instances'] if i.get('src') == 'r2')
+        self.assertEqual(r2['range'], {'length': 22, 'storeys': 3})
+        self.assertAlmostEqual(r2['footings']['e2'], 0.6)
+        self.assertNotIn('e1', r2['footings'])
+
 
 if __name__ == '__main__':
     unittest.main()

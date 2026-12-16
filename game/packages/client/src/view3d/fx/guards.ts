@@ -97,7 +97,8 @@ export class GuardsFx {
   private readonly sparks = new MoltenBatch();
   private readonly beats = new TickList<Beat>(
     r => r,
-    () => 1,
+    // the Spark's Retreat leaves ionised air on its path for uKHazeLife (sparkGround): keep its beat until that has faded
+    r => (r.text === 'spark' ? Math.max(1, BOLT_K.k.uKHazeLife.v) : 1),
   );
   // Sim samples, independent of render rate. Falling material stays behind when the wizard walks.
   private readonly trail = new TickList<{ tick: number; who: number; x: number; z: number }>(
@@ -197,13 +198,24 @@ export class GuardsFx {
     }
     for (let i = 0; i < MAX_SEATS; i++) {
       const g = w.seats.guard[i];
-      if (!g || !w.seats.active[i] || w.bodies.downed[i]) continue;
+      if (!g || !w.seats.active[i]) continue;
       const prop = guardAt?.(i);
-      if (prop) this.emit(w, i, g, t, prop);
+      if (!prop) continue;
+      // a downed wizard's guard lies beside the body (dropProps): closed and still, not frozen mid-spray or mid-hit
+      if (w.bodies.downed[i]) { this.rest(prop); continue; }
+      this.emit(w, i, g, t, prop);
     }
     B.end();
     this.bolts.end();
     this.sparks.end();
+  }
+
+  /** Puts a guard's glass and water back at rest. */
+  private rest(prop: Prop): void {
+    for (const m of glassOf(prop.c.node)) {
+      if (m.uniforms.uOpen) m.uniforms.uOpen.value = 0;
+      m.uniforms.uHit.value.z = -1;
+    }
   }
 
   private star(p: Vector3, size: number, col: RGB): void {

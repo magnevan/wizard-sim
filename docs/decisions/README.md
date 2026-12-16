@@ -105,6 +105,7 @@ Nothing proposed.
 ### 3D view
 
 - 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
+- 2026-12-15 · [A range piece is one building file that stretches, stacks and changes roof per placement](code/2026-12-15-building-range-pieces.md)
 - 2026-12-15 · [Silhouette features grow into volumes: towers, turrets, chimneys, cross gables, a raised ridge and a porch](code/2026-12-15-building-silhouette-features.md)
 - 2026-12-15 · [A building fades out of a wizard's way volume by volume, for every seat's wizard](code/2026-12-15-building-volume-fade.md)
 - 2026-12-15 · [Footprints that bend inward are drawn as overlapping wings](code/2026-12-15-building-wings.md)

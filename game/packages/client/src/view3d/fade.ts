@@ -7,14 +7,16 @@
  * A building (building mode's, kit-buildings.ts) fades by its volumes besides: each vertex carries its volume's index
  * (place.ts mergeBuilding, `fadeVol`), and a volume a ray to a wizard passes through thins out to a ghost above a low
  * band at its foot, so the whole roof and upper wall of the range in the way go, and its footprint stays readable.
- * Each volume eases in and out on its own, and its shadow thins with it.
+ * Each volume eases in and out on its own, and its shadow goes with it. A building gets the circle only where its
+ * volumes can't say: a part a ray meets outside the walls it went through (an eave, a volume past the 32 the shader
+ * holds, one without a wall to take an outline from).
  *
  * A piece is found by rays from the camera to points on the wizard (feet, middle, head, either side within its body)
  * and on the ground just in front of it toward the camera, each ray ending short of its point, so a wall a visible
  * wizard stands beside never counts. A ray is tested against a piece's box, then its meshes; a building's volumes are
  * tested by their walls' prisms (found once from their faces: the outline of a section through the wall, from foot to
  * top), so an eave or cornice reaching out over a wizard beside the wall doesn't count. A volume fades with the ones
- * that make its range with it (a wing of the same height: place.ts rangeLinks), all to the same ghost. Its materials are cloned the first time it's cut (kit pieces share theirs),
+ * that make its range with it (place.ts rangeLinks), all to the same ghost. Its materials are cloned the first time it's cut (kit pieces share theirs),
  * the clone's shader gets the cut, and the originals are handed back once the hole has closed.
  * why: code/2026-12-15-building-volume-fade
  */
@@ -56,7 +58,7 @@ const FRONT = 1.2;
 const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0, 0.95, 0], [-SIDE, 0.5, 0], [SIDE, 0.5, 0], [0, 0.03, FRONT]];
 /** At most this many holes (one per seat). */
 const MAX_CUTS = 4;
-/** A building's volumes past this many don't fade on their own (the circle still cuts them). */
+/** A building's volumes past this many don't fade on their own: the circle cuts them instead. */
 const MAX_VOLS = 32;
 
 /** Shared by every cut material: each hole's centre (device px), radius (px) and the wizard's depth (0..1); the ghost's knobs. */
@@ -77,9 +79,10 @@ const CUT_FRAG = `
   ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
   if (keep < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
   }`;
-/** The circle round each wizard (not on a building, which fades by whole volumes). */
+/** The circle round each wizard, as wide as the piece's cutK (on a building: 0 unless a ray met a part no volume fade takes). */
 const HOLE_FRAG = `
   for (int i = 0; i < ${MAX_CUTS}; i++) {
+    if (cutK < 0.02) break;
     if (i >= cutN) break;
     vec4 c = cutP[i];
     if (gl_FragCoord.z >= c.w) continue;            // behind the wizard: whole
@@ -122,6 +125,12 @@ interface Cutting {
 
 /** A building volume as the fade tests it: its box, its wall's outline (world x, z; convex, anticlockwise) and its range. */
 interface Vol { box: THREE.Box3; hull: [number, number][]; links: number[] }
+/** A building's parts outside its volumes' walls, by volume (-1: past MAX_VOLS): their box and triangles (world, 9 a triangle). */
+interface Outer { v: number; box: THREE.Box3; tri: number[] }
+/** A building's volumes by index, and its parts outside their walls (eaves, cornices, volumes with no outline or past MAX_VOLS). */
+interface Vols { vols: (Vol | undefined)[]; outer: Outer[] }
+/** How far (u) a corner may stand outside its volume's wall outline and still count as the wall's. */
+const OUTSIDE = 0.05;
 /**
  * Where a volume's wall outline may be taken, as shares of its height: above the plinth and steps, below the eaves. The
  * smallest section wins, so a string course, sill or hood that juts out at one of them doesn't widen the wall.
@@ -141,9 +150,10 @@ function hull(pts: [number, number][]): [number, number][] {
 
 /**
  * A building's volumes (world), by index, from its vertices' `fadeVol` (place.ts mergeBuilding); null for a piece
- * that isn't a building. A building stands still, so they're found once.
+ * that isn't a building. A building stands still, so they're found once, when the fade is made (some 50 ms for a
+ * 56k-corner building: a stall the first time a wizard walks up to it, if left till then).
  */
-function volumesOf(obj: THREE.Object3D): (Vol | undefined)[] | null {
+function volumesOf(obj: THREE.Object3D): Vols | null {
   const boxes: THREE.Box3[] = [], meshes: THREE.Mesh[] = [], p = new THREE.Vector3();
   let links: number[][] = [];
   obj.updateWorldMatrix(true, true);
@@ -153,40 +163,67 @@ function volumesOf(obj: THREE.Object3D): (Vol | undefined)[] | null {
     if (m.isMesh && m.geometry.getAttribute('fadeVol')) meshes.push(m);
   });
   if (!meshes.length) return null;
-  const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], cutAt: [number, number][][][] = LEVELS.map(() => []);
-  for (const m of meshes) {
-    const fv = m.geometry.getAttribute('fadeVol'), pos = m.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) {
-      const v = Math.round(fv.getX(i));
-      if (v >= 0 && v < MAX_VOLS) (boxes[v] ??= new THREE.Box3()).expandByPoint(p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
-    }
-  }
-  // each volume's outline: where its faces cross the level, a section through its walls
-  for (const m of meshes) {
+  // each mesh's corners in world space, and their volumes
+  const parts = meshes.map((m) => {
     const fv = m.geometry.getAttribute('fadeVol'), pos = m.geometry.getAttribute('position'), idx = m.geometry.index;
-    const n = idx ? idx.count : pos.count, at = (k: number) => (idx ? idx.getX(k) : k);
-    for (let k = 0; k + 2 < n; k += 3) {
-      const v = Math.round(fv.getX(at(k))), b = boxes[v];
+    const w = new Float32Array(pos.count * 3), vol = new Int32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).toArray(w, i * 3);
+      const v = (vol[i] = Math.round(fv.getX(i)));
+      if (v >= 0 && v < MAX_VOLS) (boxes[v] ??= new THREE.Box3()).expandByPoint(p);
+    }
+    const n = idx ? idx.count : pos.count;
+    const corner = idx ? Uint32Array.from({ length: n }, (_, k) => idx.getX(k)) : Uint32Array.from({ length: n }, (_, k) => k);
+    return { w, vol, corner };
+  });
+  // each volume's outline: where its faces cross the level, a section through its walls
+  const cutAt: [number, number][][][] = LEVELS.map(() => []);
+  for (const { w, vol, corner } of parts) {
+    for (let k = 0; k + 2 < corner.length; k += 3) {
+      const v = vol[corner[k]], b = boxes[v];
       if (!b) continue;
-      for (let e = 0; e < 3; e++) q[e].fromBufferAttribute(pos, at(k + e)).applyMatrix4(m.matrixWorld);
-      LEVELS.forEach((l, li) => {
-        const y = b.min.y + l * (b.max.y - b.min.y);
+      const lo = Math.min(w[corner[k] * 3 + 1], w[corner[k + 1] * 3 + 1], w[corner[k + 2] * 3 + 1]);
+      const hi = Math.max(w[corner[k] * 3 + 1], w[corner[k + 1] * 3 + 1], w[corner[k + 2] * 3 + 1]);
+      for (let li = 0; li < LEVELS.length; li++) {
+        const y = b.min.y + LEVELS[li] * (b.max.y - b.min.y);
+        if (y < lo || y > hi) continue;
         for (let e = 0; e < 3; e++) {
-          const a = q[e], c = q[(e + 1) % 3];
-          if ((a.y - y) * (c.y - y) > 0 || a.y === c.y) continue;
-          const t = (y - a.y) / (c.y - a.y);
-          (cutAt[li][v] ??= []).push([a.x + (c.x - a.x) * t, a.z + (c.z - a.z) * t]);
+          const a = corner[k + e] * 3, c = corner[k + (e + 1) % 3] * 3, ay = w[a + 1], cy = w[c + 1];
+          if ((ay - y) * (cy - y) > 0 || ay === cy) continue;
+          const t = (y - ay) / (cy - ay);
+          (cutAt[li][v] ??= []).push([w[a] + (w[c] - w[a]) * t, w[a + 2] + (w[c + 2] - w[a + 2]) * t]);
         }
-      });
+      }
     }
   }
   const area = (h: [number, number][]) => h.reduce((s, [x, z], i) => { const [x2, z2] = h[(i + 1) % h.length]; return s + x * z2 - x2 * z; }, 0) / 2;
-  return boxes.map((box, v) => {
+  const vols = boxes.map((box, v) => {
     if (!box) return undefined;
-    const sections = cutAt.map((c) => hull(c[v] ?? [])).filter((h) => h.length >= 3);
+    const sections = cutAt.map((c) => hull(c[v] ?? [])).filter((h) => h.length >= 3 && Math.abs(area(h)) > 1e-6);
     const best = sections.reduce<[number, number][]>((m, h) => (!m.length || area(h) < area(m) ? h : m), []);
     return { box, hull: best, links: links[v] ?? [] };
   });
+  // the parts outside the walls: a triangle with a corner out past its volume's outline, or of a volume without one
+  const outside = (h: [number, number][], x: number, z: number) => {
+    if (h.length < 3) return true;
+    for (let i = 0; i < h.length; i++) {
+      const [ax, az] = h[i], [bx, bz] = h[(i + 1) % h.length], ex = bx - ax, ez = bz - az;
+      if (ex * (z - az) - ez * (x - ax) < -OUTSIDE * Math.hypot(ex, ez)) return true;
+    }
+    return false;
+  };
+  const outer = new Map<number, Outer>();
+  for (const { w, vol, corner } of parts) {
+    const out = Uint8Array.from({ length: vol.length }, (_, i) => { const h = vols[vol[i]]?.hull; return !h || outside(h, w[i * 3], w[i * 3 + 2]) ? 1 : 0; });
+    for (let k = 0; k + 2 < corner.length; k += 3) {
+      if (!out[corner[k]] && !out[corner[k + 1]] && !out[corner[k + 2]]) continue;
+      const v = vols[vol[corner[k]]] ? vol[corner[k]] : -1;
+      let o = outer.get(v);
+      if (!o) outer.set(v, (o = { v, box: new THREE.Box3(), tri: [] }));
+      for (let e = 0; e < 3; e++) { const c = corner[k + e] * 3; o.tri.push(w[c], w[c + 1], w[c + 2]); o.box.expandByPoint(p.fromArray(w, c)); }
+    }
+  }
+  return { vols, outer: [...outer.values()] };
 }
 
 /**
@@ -225,19 +262,23 @@ export class Fader {
   private hits: THREE.Intersection[] = [];
   private front = new THREE.Vector3();
   /** each piece's building volumes, or null (volumesOf) */
-  private vols = new Map<THREE.Object3D, (Vol | undefined)[] | null>();
+  private vols = new Map<THREE.Object3D, Vols | null>();
+  private tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   /** Pieces cut last frame (for the Stats panel). */
   count = 0;
 
-  constructor(private occluders: readonly Occluder[]) {}
+  constructor(private occluders: readonly Occluder[]) {
+    for (const o of occluders) this.vols.set(o.obj, volumesOf(o.obj));
+  }
 
   /**
    * Once a frame, before rendering: `targets` are the wizards' feet (scene u) and heights; `size` the drawing buffer in
    * device px.
    */
   update(cam: THREE.Camera, targets: readonly { x: number; y: number; z: number; h: number }[], dt: number, size: THREE.Vector2): void {
-    // each covering piece, with the building volumes the rays went through
-    const covering = new Map<Occluder, Set<number>>();
+    // each covering piece: the building volumes the rays went through, and whether it needs the circle
+    const covering = new Map<Occluder, { vols: Set<number>; hole: boolean }>();
+    const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false })); return c; };
     cam.getWorldPosition(this.from);
     CUT.cutN.value = 0;
     CUT.cutGhost.value.set(FADE.ghost, FADE.low, FADE.soft);
@@ -254,24 +295,26 @@ export class Fader {
           this.rc.set(this.from, this.dir); this.rc.far = far;
           for (const o of this.occluders) {
             if (!this.onPath(o.box, far)) continue;
-            let vs = this.vols.get(o.obj);
-            if (vs === undefined) this.vols.set(o.obj, (vs = volumesOf(o.obj)));
+            const vs = this.vols.get(o.obj);
             if (vs) {
               // a building: the volumes whose walls the ray passes through before the wizard, and their ranges
-              for (let i = 0; i < vs.length; i++) {
-                const v = vs[i];
+              for (let i = 0; i < vs.vols.length; i++) {
+                const v = vs.vols[i];
                 if (!v || !this.onPath(v.box, far)) continue;
                 if (!throughPrism(this.from, this.dir, far, v)) continue;
-                const vols = covering.get(o) ?? new Set<number>();
-                covering.set(o, vols.add(i));
-                for (const j of v.links) vols.add(j);
+                const c = cover(o);
+                c.vols.add(i);
+                for (const j of v.links) c.vols.add(j);
               }
+              // a part the ray meets that none of those walls' volumes fade (an eave, a volume the shader can't hold):
+              // the circle cuts it
+              if (!covering.get(o)?.hole && this.meets(vs.outer, far, covering.get(o)?.vols)) cover(o).hole = true;
               continue;
             }
             if (covering.has(o)) continue;
             this.hits.length = 0;
             this.rc.intersectObject(o.obj, true, this.hits);
-            if (this.hits.length) covering.set(o, new Set());
+            if (this.hits.length) cover(o);
           }
         }
         // the hole: round the wizard's middle, sized by its height on screen, cutting only what's nearer than its front
@@ -287,8 +330,9 @@ export class Fader {
     for (const o of covering.keys()) if (!this.cutting.has(o.obj)) this.cutting.set(o.obj, this.start(o));
     let n = 0;
     for (const [obj, f] of this.cutting) {
-      const vols = covering.get(f.o);
-      f.k.value += ((vols ? 1 : 0) - f.k.value) * k;
+      const c = covering.get(f.o), vols = c?.vols;
+      // the circle: round a wizard behind a piece, or on a building only where its volumes can't take the fade
+      f.k.value += ((c && (!f.vol || c.hole) ? 1 : 0) - f.k.value) * k;
       // a volume eases toward gone while a ray goes through it, and back after: in and out at their own pace, as a
       // smoothstep of a linear ramp so it starts and lands softly
       let open = false;
@@ -298,10 +342,23 @@ export class Fader {
         f.vol.value[i] = next * next * (3 - 2 * next);
         if (next > 0) open = true;
       }
-      if (!vols && f.k.value < 0.03 && !open) { this.end(f); this.cutting.delete(obj); continue; }
+      if (!c && f.k.value < 0.03 && !open) { this.end(f); this.cutting.delete(obj); continue; }
       n++;
     }
     this.count = n;
+  }
+
+  /** Whether the current ray meets one of a building's parts outside its walls before `far`, of a volume not fading. */
+  private meets(outer: readonly Outer[], far: number, fading: ReadonlySet<number> | undefined): boolean {
+    const [a, b, c] = this.tri;
+    for (const o of outer) {
+      if ((o.v >= 0 && fading?.has(o.v)) || !this.onPath(o.box, far)) continue;
+      for (let i = 0; i < o.tri.length; i += 9) {
+        a.fromArray(o.tri, i); b.fromArray(o.tri, i + 3); c.fromArray(o.tri, i + 6);
+        if (this.rc.ray.intersectTriangle(a, b, c, false, this.hit) && this.hit.distanceTo(this.from) <= far) return true;
+      }
+    }
+    return false;
   }
 
   /** Whether the current ray meets `box` before `far` (a camera inside it, close in, counts). */
@@ -312,7 +369,7 @@ export class Fader {
 
   private start(o: Occluder): Cutting {
     const mats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), k = { value: 0 };
-    const vs = this.vols.get(o.obj) ?? null;
+    const vs = this.vols.get(o.obj)?.vols ?? null;
     const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null;
     // each volume thins from its own foot
     const base = { value: Array.from({ length: MAX_VOLS }, (_, i) => vs?.[i]?.box.min.y ?? o.box.min.y) };
@@ -323,7 +380,7 @@ export class Fader {
         prev.call(m, sh, r);
         Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutBase: base } : {});
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${byVol ? VOL_DECL : ''}`)
-          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', byVol ? '' : HOLE_FRAG).replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
         if (byVol) VERT(sh);
       };
       c.customProgramCacheKey = () => `${key()}|cut${byVol ? 'v' : ''}`;

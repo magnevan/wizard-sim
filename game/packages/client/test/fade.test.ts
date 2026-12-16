@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setOpt } from '../src/dev-options';
-import { rangeLinks } from '../src/lab/building/place';
+import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
+import { volumeGroup } from '../src/lab/building/mesh';
+import { mergeBuilding, rangeLinks } from '../src/lab/building/place';
 import { FADE, FADE_DEFAULTS, Fader, readKnobs } from '../src/view3d/fade';
 
 /** The game's camera at cam 34: up and toward +z from the wizard, looking at it. */
@@ -89,6 +91,72 @@ describe('building fade, eaves and ranges', () => {
       { poly: [[20, 0], [24.4, 0], [24.4, 4.4], [20, 4.4]], top: 3.5 },
     ]);
     expect(links).toEqual([[1], [], [], [], [2, 3]]);
+  });
+  it('fades an upper storey with the one it stands on, and goes by the plans themselves, not their boxes', () => {
+    const links = rangeLinks([
+      { poly: [[0, 0], [4, 0], [4, 4], [0, 4]], base: 0, top: 3 },
+      { poly: [[1, 1], [3, 1], [3, 3], [1, 3]], base: 3, top: 8 },   // a lantern on it
+      { poly: [[3, 3], [5, 3], [5, 5], [3, 5]], base: 0, top: 8 },   // a tower at its corner, from the ground
+      { poly: [[10, 0], [14, 0], [10, 4]], top: 2 },                 // two triangles whose boxes overlap, not they
+      { poly: [[14, 4], [14, 1], [11, 4]], top: 2 },
+    ]);
+    expect(links).toEqual([[1], [0], [0], [], []]);
+  });
+  it('links a merged building\'s volumes (mergeBuilding sets fadeLinks)', () => {
+    const v = (id: string, poly: number[][], base: number, top: number): Volume => ({ id, name: id, poly: poly as Pt[], base, top, roof: { ...defaultRoof(), kind: 'flat' } });
+    const vols = [v('a', [[0, 0], [5, 0], [5, 3], [0, 3]], 0, 3), v('b', [[1, 1], [4, 1], [4, 2], [1, 2]], 3, 5), v('c', [[8, 0], [10, 0], [10, 3], [8, 3]], 0, 3)];
+    const d: Building = { ...blank('t'), cell: 1.2, volumes: vols }, m = { wall: new THREE.MeshBasicMaterial(), roof: new THREE.MeshBasicMaterial(), trim: new THREE.MeshBasicMaterial() };
+    const g = new THREE.Group(), inner = new THREE.Group();
+    for (const x of vols) inner.add(volumeGroup(x, d, m));
+    g.add(inner);
+    mergeBuilding(g);
+    expect(g.userData.fadeLinks).toEqual([[1], [0], []]);
+  });
+});
+
+describe('building fade, what the walls can\'t say', () => {
+  const circle = (o: ReturnType<typeof range>) => {
+    const fader = new Fader([o]), cam = camera(), size = new THREE.Vector2(1920, 1080);
+    for (let f = 0; f < 4; f++) fader.update(cam, [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, size);
+    const c = [...(fader as unknown as { cutting: Map<unknown, { k: { value: number }; lin: number[] }> }).cutting.values()][0];
+    const r = { n: fader.count, k: c?.k.value ?? 0, vol0: c?.lin[0] ?? 0 };
+    fader.dispose();
+    return r;
+  };
+  it('cuts the circle through a volume past the ones the shader holds', () => {
+    const r = circle(building(block(40, [0, 3, 3], [6, 6, 2])));
+    expect(r.n).toBe(1);
+    expect(r.k).toBeGreaterThan(0.5);
+  });
+  it('cuts the circle through a volume with no wall to outline (a bare screen)', () => {
+    const geo = new THREE.PlaneGeometry(6, 6).translate(0, 3, 3);
+    geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(0), 1));
+    const r = circle(building(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }))));
+    expect(r.n).toBe(1);
+    expect(r.k).toBeGreaterThan(0.5);
+  });
+  it('cuts the circle through a porch roof over a wizard, and leaves the wall behind it whole', () => {
+    // a wall whose face is 0.5 u north of the wizard, its roof reaching 2.5 u out over it
+    const r = circle(building(block(0, [0, 1.5, -2], [6, 3, 3]), block(0, [0, 3.2, -0.25], [6, 0.4, 5.5])));
+    expect(r.n).toBe(1);
+    expect(r.k).toBeGreaterThan(0.5);
+    expect(r.vol0).toBe(0);
+  });
+  it('fades a volume the camera stands inside', () => {
+    expect(run(building(block(0, [0, 30, 30], [20, 20, 20]))).vols[0]).toBeGreaterThan(0);
+  });
+  it('casts a faded volume\'s shadow whole until it is half gone, and hands the shadow back', () => {
+    const o = range('S', 1), mesh = o.obj.children[0] as THREE.Mesh, fader = new Fader([o]);
+    mesh.castShadow = true;
+    fader.update(camera(), [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, new THREE.Vector2(1920, 1080));
+    const d = mesh.customDepthMaterial as THREE.MeshDepthMaterial;
+    expect(d).toBeInstanceOf(THREE.MeshDepthMaterial);
+    const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' };
+    d.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
+    expect(sh.fragmentShader).toContain('if (keep < 0.5) discard;');
+    expect(sh.fragmentShader).not.toContain('BAYER[q.x');
+    fader.dispose();
+    expect(mesh.customDepthMaterial).toBeUndefined();
   });
 });
 

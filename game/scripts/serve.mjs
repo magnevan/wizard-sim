@@ -1,6 +1,6 @@
 // Shared by the browser scripts: serve the built client (vite preview) and find Chrome.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -49,10 +49,52 @@ export function sandboxArgs() {
   return root || process.env.CI ? ['--no-sandbox'] : [];
 }
 
-/** puppeteer.launch(opts) with the Chrome found here and sandboxArgs(); every script and the map editor's hidden page launch through it. */
-export async function launchChrome(opts = {}) {
+/**
+ * puppeteer.launch(opts) with the Chrome found here and sandboxArgs(); every script and the map editor's hidden page
+ * launch through it. Each launch first takes one of RENDER_SLOTS machine-wide render slots, shared by every worktree,
+ * and waits while all are taken, so parallel sessions don't run the machine out of memory. `renderSlot: false` skips
+ * that (a long-lived page). why: code/2026-12-16-disk-budget
+ */
+export async function launchChrome({ renderSlot = true, ...opts } = {}) {
   const { default: puppeteer } = await import('puppeteer-core');
-  return puppeteer.launch({ executablePath: findChrome(), ...opts, args: [...sandboxArgs(), ...(opts.args ?? [])] });
+  const release = renderSlot ? await takeRenderSlot() : () => {};
+  try {
+    const browser = await puppeteer.launch({ executablePath: findChrome(), ...opts, args: [...sandboxArgs(), ...(opts.args ?? [])] });
+    browser.on('disconnected', release);
+    return browser;
+  } catch (e) { release(); throw e; }
+}
+
+const RENDER_SLOTS = process.env.CI ? 0 : Number(process.env.WIZARD_RENDER_SLOTS ?? 2);
+const SLOT_DIR = join(tmpdir(), 'wizard-sim-render-slots');
+const SLOT_WAIT_MS = 20 * 60e3;
+
+/** Takes a free render slot (a file holding our pid), waiting while all are held by live processes. Returns its release. */
+async function takeRenderSlot() {
+  if (!(RENDER_SLOTS > 0)) return () => {};
+  mkdirSync(SLOT_DIR, { recursive: true });
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  const t0 = Date.now();
+  let told = false;
+  for (;;) {
+    for (let i = 0; i < RENDER_SLOTS; i++) {
+      const f = join(SLOT_DIR, `slot-${i}`);
+      try {
+        writeFileSync(f, String(process.pid), { flag: 'wx' });
+        let done = false;
+        const release = () => { if (done) return; done = true; try { if (readFileSync(f, 'utf8') === String(process.pid)) unlinkSync(f); } catch { /* gone */ } };
+        process.on('exit', release);
+        return release;
+      } catch {
+        // Held: free it if its process is gone, or it is older than a long render could be. (An empty file is one
+        // being written this moment: give it a few seconds.)
+        try { const pid = Number(readFileSync(f, 'utf8')); const age = Date.now() - statSync(f).mtimeMs; if ((pid > 0 ? !alive(pid) : age > 10e3) || age > 6 * 3600e3) unlinkSync(f); } catch { /* raced */ }
+      }
+    }
+    if (Date.now() - t0 > SLOT_WAIT_MS) { console.log('render slots still taken after 20 min: going ahead anyway'); return () => {}; }
+    if (!told) { console.log(`waiting for a render slot: ${RENDER_SLOTS} other headless Chrome(s) running (WIZARD_RENDER_SLOTS sets how many)`); told = true; }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
 }
 
 const viteBin = join(dirname(createRequire(join(CLIENT, 'package.json')).resolve('vite/package.json')), 'bin/vite.js');
@@ -100,5 +142,6 @@ export function chrome(args) {
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     ...sandboxArgs(), ...args,
   ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome still holds a file: disk-tidy takes it later */ }
   return r.stdout;
 }

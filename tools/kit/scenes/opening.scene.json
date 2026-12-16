@@ -1124,6 +1124,7 @@
     {"kind": "marker", "id": "battery--start-3", "at": [304.25, 59.25], "name": "seat 3's start, inside the south gate"},
     {"kind": "marker", "id": "battery--gate-south", "at": [304, 61.5], "name": "the south gate (seam 10): the road up from the shore"},
     {"kind": "marker", "id": "battery--gate-west", "at": [282.5, 54], "name": "the west gate (seam 11): the gorge bridge to the ward line"},
-    {"id": "battery.store", "kind": "building", "building": "battery-store", "at": [317, 53], "front": "W", "name": "the storehouse in the rear yard, its door toward the well"}
+    {"id": "battery.store", "kind": "building", "building": "battery-store", "at": [317, 53], "front": "W", "name": "the storehouse in the rear yard, its door toward the well"},
+    {"kind": "dress", "id": "battery.d-battery", "name": "the battery's dressing: lanterns and urns on the wall's piers, planters at the gates' heads and feet, vines over the wall", "style": "courtyard-formal", "seed": 2, "area": [282, 24, 325, 62]}
   ]
 }

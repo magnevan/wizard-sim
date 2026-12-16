@@ -505,19 +505,19 @@ export function stepFoot(line: Pt[], reach: number, closed: boolean): { p: Pt; o
 }
 
 /** A tuft of grass to grow where the steps meet a lawn (kit-ground.ts marginGrass): x, y in u, h the floor's height in metres, (nx, ny) the way out from the steps. */
-export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number };
+export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number; /** how big a tuft it is (1: the steps'), rooted closer in and in fuller runs when over 1 */ s?: number };
 /** m: how far apart the foot's tufts are walked (the plants' hems': kit-ground.ts). */
 const TUFT_STEP = 0.26 * 0.6;
 /** The tufts along a run's foot, walked at TUFT_STEP (marginGrass keeps those that stand on lawn at the floor's height). */
-export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: number): FootTuft[] {
+export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: number, step = TUFT_STEP, s?: number): FootTuft[] {
   const out: FootTuft[] = [], n = foot.length, m = closed ? n : n - 1;
   let carry = 0;
   for (let i = 0; i < m; i++) {
     const a = foot[i], b = foot[(i + 1) % n], l = len(sub(b.p, a.p));
     let t = carry;
-    for (; t < l; t += TUFT_STEP) {
+    for (; t < l; t += step) {
       const f = t / l, o = unit([a.out[0] + (b.out[0] - a.out[0]) * f, a.out[1] + (b.out[1] - a.out[1]) * f]);
-      out.push({ x: (a.p[0] + (b.p[0] - a.p[0]) * f) * M, y: (a.p[1] + (b.p[1] - a.p[1]) * f) * M, h: low, nx: o[0], ny: o[1] });
+      out.push({ x: (a.p[0] + (b.p[0] - a.p[0]) * f) * M, y: (a.p[1] + (b.p[1] - a.p[1]) * f) * M, h: low, nx: o[0], ny: o[1], ...(s ? { s } : {}) });
     }
     carry = t - l;   // (what's left of the step runs on into the next segment, however short this one)
   }
@@ -527,14 +527,15 @@ export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: numb
 /** m: the contact band's reach in under the last riser and out over the floor, and how far its open ends fade out. */
 const CONTACT = { under: 0.05, out: 0.6, ends: 0.5, color: 0x3a2a1a, alpha: 0.6 };
 /**
- * A contact band's two edges along a run's foot, in metres (inner under the last riser, outer out over the floor), and
+ * A contact band's two edges along a run's foot, in metres (inner under the last riser, outer out over the floor; `o`
+ * its reach out, darkness and reach under, CONTACT's by default), and
  * each point's opacity at the riser (fading out over CONTACT.ends at an open end). The outer edge is drawn in wherever
  * the band would fold over itself (inside a tight bend), so no part of it is laid, and darkened, twice.
  */
-export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean): { inner: Pt[]; outer: Pt[]; alpha: number[] } {
-  const n = foot.length, m = closed ? n : n - 1;
-  const inner = foot.map(({ p, out }): Pt => [p[0] - out[0] * CONTACT.under, p[1] - out[1] * CONTACT.under]);
-  const w = foot.map(() => CONTACT.out);
+export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean, o: { out?: number; alpha?: number; under?: number } = {}): { inner: Pt[]; outer: Pt[]; alpha: number[] } {
+  const n = foot.length, m = closed ? n : n - 1, under = o.under ?? CONTACT.under;
+  const inner = foot.map(({ p, out }): Pt => [p[0] - out[0] * under, p[1] - out[1] * under]);
+  const w = foot.map(() => o.out ?? CONTACT.out);
   const outer = () => foot.map(({ p, out }, i): Pt => [p[0] + out[0] * w[i], p[1] + out[1] * w[i]]);
   const dot = (u: Pt, v: Pt) => u[0] * v[0] + u[1] * v[1];
   for (let it = 0; it < 12; it++) {
@@ -550,7 +551,7 @@ export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean): { inne
   const at = [0];
   for (let i = 1; i < n; i++) at.push(at[i - 1] + len(sub(foot[i].p, foot[i - 1].p)));
   const total = at[n - 1];
-  const alpha = at.map((d) => CONTACT.alpha * (closed ? 1 : Math.min(1, d / CONTACT.ends, (total - d) / CONTACT.ends)));
+  const alpha = at.map((d) => (o.alpha ?? CONTACT.alpha) * (closed ? 1 : Math.min(1, d / CONTACT.ends, (total - d) / CONTACT.ends)));
   return { inner, outer: outer(), alpha };
 }
 let contactMat: THREE.Material | undefined;

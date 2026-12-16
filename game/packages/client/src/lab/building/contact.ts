@@ -9,8 +9,12 @@ import { M } from './mesh';
 import { walkSolids } from './arcade';
 import type { Building, Pt } from './model';
 
-/** How far out the shade reaches and its dark core, in metres; how dark it is against the wall (0..1); its colour, a warm brown that reads on warm paving. */
-const REACH = 1.6, CORE = 0.25, DARK = 0.8, TONE = 0x2b1c12;
+/**
+ * How far out the shade reaches and its dark core, in metres; how dark it is at most (0..1, against the wall); how
+ * much of that the wide shade beyond the seam has (kept light: in a small court the walls' shade would otherwise
+ * swallow the sunlit middle); its colour, a warm brown that reads on warm paving.
+ */
+const REACH = 0.8, CORE = 0.25, DARK = 0.8, WIDE = 0.4, TONE = 0x2b1c12;
 /** How far past the wall line the dark seam stands: about a plinth's reach (the outer rings start further out, GROW). */
 const SEAM = 0.12, GROW = 0.35;
 /** Metres per pixel of the shade's picture, and the most pixels it may have across; metres across one blot of the noise that breaks its outer edge. */
@@ -59,14 +63,15 @@ export function contactShade(doc: Building): THREE.Mesh | null {
     }
     return l;
   };
-  // the outer shade: rings grown from GROW out to REACH, an even ramp out to nothing (a blur alone leaves a tail too
+  // the outer shade: rings grown from GROW out to REACH (each the whole plan's union, so where two walls' bands meet
+  // in a narrow court they never add up past WIDE), an even ramp out to nothing (a blur alone leaves a tail too
   // faint to see a metre out), then broken by blots of noise so its edge wanders in and out rather than running as an
   // even halo round the plan
   const outer = canvas(), og = outer.getContext('2d')!;
   og.fillStyle = '#000'; og.fillRect(0, 0, cw, ch);   // (opaque: multiplied below, a clear pixel would take the noise's grey)
   og.globalCompositeOperation = 'lighter';
   const RINGS = 6;
-  for (let k = 0; k < RINGS; k++) { og.filter = `blur(${(0.15 / res).toFixed(1)}px)`; og.globalAlpha = 0.6 / RINGS; og.drawImage(grown(GROW + ((REACH - GROW) * k) / (RINGS - 1)), 0, 0); }
+  for (let k = 0; k < RINGS; k++) { og.filter = `blur(${(0.15 / res).toFixed(1)}px)`; og.globalAlpha = WIDE / RINGS; og.drawImage(grown(GROW + ((REACH - GROW) * k) / (RINGS - 1)), 0, 0); }
   const nw = Math.ceil(w / BLOT) + 2, nh = Math.ceil(h / BLOT) + 2, noise = document.createElement('canvas');
   noise.width = nw; noise.height = nh;
   const ng = noise.getContext('2d')!, img = ng.createImageData(nw, nh);
@@ -76,13 +81,19 @@ export function contactShade(doc: Building): THREE.Mesh | null {
   og.globalCompositeOperation = 'multiply'; og.filter = 'none'; og.globalAlpha = 1; og.imageSmoothingEnabled = true;
   og.drawImage(noise, -(BLOT / res), -(BLOT / res), (nw * BLOT) / res, (nh * BLOT) / res);
   // (only the edge: under the building and out to GROW the shade stays whole, so a roofed walk is evenly shaded)
-  og.globalCompositeOperation = 'lighten'; og.filter = `blur(${(0.15 / res).toFixed(1)}px)`; og.globalAlpha = 0.6;
+  og.globalCompositeOperation = 'lighten'; og.filter = `blur(${(0.15 / res).toFixed(1)}px)`; og.globalAlpha = WIDE;
   og.drawImage(grown(GROW), 0, 0);
   g.globalCompositeOperation = 'lighter';
   g.drawImage(outer, 0, 0);
-  // and the dark seam at the wall's foot, darkest right against it, never broken
-  g.filter = `blur(${(CORE / 2 / res).toFixed(1)}px)`; g.globalAlpha = 0.5; g.drawImage(grown(SEAM + CORE / 2, walls), 0, 0);
-  g.filter = `blur(${(0.05 / res).toFixed(1)}px)`; g.globalAlpha = 0.35; g.drawImage(grown(SEAM, walls), 0, 0);
+  // and the dark seam at the wall's foot, darkest right against it, never broken; only outside the footprint, so an
+  // arcade's piers leave no dark blots along the roofed walk behind them
+  const seam = canvas(), sg = seam.getContext('2d')!;
+  sg.globalCompositeOperation = 'lighter';
+  sg.filter = `blur(${(CORE / 2 / res).toFixed(1)}px)`; sg.globalAlpha = 0.5; sg.drawImage(grown(SEAM + CORE / 2, walls), 0, 0);
+  sg.filter = `blur(${(0.05 / res).toFixed(1)}px)`; sg.globalAlpha = 0.35; sg.drawImage(grown(SEAM, walls), 0, 0);
+  sg.filter = 'none'; sg.globalAlpha = 1; sg.globalCompositeOperation = 'destination-out';
+  sg.drawImage(grown(0), 0, 0);
+  g.drawImage(seam, 0, 0);
   g.filter = 'none'; g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace;

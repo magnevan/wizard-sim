@@ -22,6 +22,8 @@ import { newOpenings, placedOpenings, type Lost } from '../building/openings';
 import { alignCamera, facing, poseOf } from '../building/align';
 import type { V3 } from '../building/model';
 import { newDormers } from '../building/roofs';
+import { expand, newFeature, newTurret, ownerOf, valid, type Feature, type FeatureKind } from '../building/features';
+import { wingRects } from '../building/wings';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Passage, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
 
@@ -173,8 +175,10 @@ function rebuild() {
   applyLight();
   disposeGroup(built); built.clear();
   const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? (paintedStone ? { ...TRIALS[trial].mats, ...PAINTED } : TRIALS[trial].mats) : set;
-  for (const v of doc.volumes) if (v.poly.length >= 3) built.add(volumeGroup(v, doc, mats));
-  const shade = aligning ? null : contactShade(doc);
+  // a volume's features are drawn as volumes of their own, picked as the volume they grew from
+  const full = expand(doc);
+  for (const v of full.volumes) if (v.poly.length >= 3) { const g = volumeGroup(v, full, mats); g.userData.vol = ownerOf(v); built.add(g); }
+  const shade = aligning ? null : contactShade(full);
   if (shade) built.add(shade);
   fitShadow();
   applyHover(); rebuildOverlay();
@@ -565,7 +569,7 @@ let drag: Drag = null, lastGround: THREE.Vector3 | null = null;
 function finishPoly() {
   if (drawing?.kind !== 'poly') return;
   const pts = drawing.pts; drawing = null;
-  if (pts.length >= 3) { const v = newVolume(doc, pts); doc.volumes.push(v); sel = [v.id]; selVertex = null; setTool('select'); if (!isConvex(pts)) toast('That outline bends inward: its roof will be wrong. Build it from two volumes instead', true); }
+  if (pts.length >= 3) { const v = newVolume(doc, pts); doc.volumes.push(v); sel = [v.id]; selVertex = null; setTool('select'); if (!isConvex(pts)) { const n = wingRects(pts)?.length; toast(n ? `That outline bends inward: it is drawn as ${n} wings, their roofs crossing where they meet` : 'That outline bends inward at an angle other than square: its roof will be wrong. Build it from two volumes instead', !n); } }
   commit();
 }
 const cv = renderer.domElement;
@@ -899,7 +903,7 @@ function tabInspect() {
   const secs = [...box.querySelectorAll<HTMLElement>(':scope > .sec')], focus = focusStone ? `${focusStone.vol}:${focusStone.key}` : '';
   if (focusStone && focus !== tabFocus) { const sec = stoneCard(focusStone)?.closest<HTMLElement>('.sec'); if (sec) tab = tabOf(sec); }
   tabFocus = focus;
-  const count: Record<Tab, number> = { shape: 0, roof: v.roof.dormers?.length ?? 0, open: v.openings?.length ?? 0, stone: secs.filter((x) => tabOf(x) === 'stone').reduce((n, x) => n + x.querySelectorAll(':scope > .stone').length, 0), paint: Object.keys(v.paint ?? {}).length };
+  const count: Record<Tab, number> = { shape: 0, roof: (v.roof.dormers?.length ?? 0) + (v.features?.length ?? 0), open: v.openings?.length ?? 0, stone: secs.filter((x) => tabOf(x) === 'stone').reduce((n, x) => n + x.querySelectorAll(':scope > .stone').length, 0), paint: Object.keys(v.paint ?? {}).length };
   // a tab with one section needs no second title, and that section cannot be folded away; its open all / fold all stays
   for (const [k] of TABS) {
     const mine = secs.filter((x) => tabOf(x) === k);
@@ -1043,7 +1047,7 @@ function drawInspect() {
   const kinds: RoofKind[] = ['flat', 'gable', 'hip', 'shed'];
   box.innerHTML = `<h3>Volume</h3>
     <div class="head">${ico(`roof-${r.kind}`, 28)}<input class="title" data-k="name" value="${esc(v.name)}" title="The volume's name"></div>
-    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell, doc.volumes, roofLift(v, doc)).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : '<br><b style="color:var(--red)">Bends inward: the roof will be wrong. Split it into two volumes.</b>'}</p>
+    <p class="meta">${w.toFixed(1)} × ${d.toFixed(1)} m · ${v.poly.length} corners · walls ${(v.top - v.base).toFixed(2)} m · peak ${ridge(v, doc.cell, doc.volumes, roofLift(v, doc)).toFixed(2)} m${v.group ? ` · in <a href="#" id="v-group" title="Select the whole group">${esc(v.group)}</a>` : ''}${isConvex(v.poly) ? '' : wingRects(v.poly) ? `<br>Bends inward: drawn as ${wingRects(v.poly)!.length} wings, each roofed along its length${(v.features ?? []).some((f) => f.kind === 'crossGable' || f.kind === 'raise' || (f.kind === 'chimneys' && f.place === 'slope')) ? '; its cross gables, raised ridge and chimneys on a slope are left out' : ''}.` : '<br><b style="color:var(--red)">Bends inward at an angle other than square: the roof will be wrong. Split it into two volumes.</b>'}</p>
     <div class="sec"><h4>Walls</h4>
       <div class="fields">${num('Base', 'base', v.base, 0.25, 'm', 'Where the walls start: above 0 it floats, as a pediment on columns does')}${num('Top', 'top', v.top, 0.25, 'm', 'Where the walls end and the roof starts')}
       ${fld('Cut back', '<input type="number" id="v-cutn" value="1" min="0.5" step="0.5">', 'cells', 'How far a cut corner is taken back along each wall')}</div>
@@ -1073,6 +1077,7 @@ function drawInspect() {
       <div class="row"><button class="btn" id="v-dormer" title="A row of gable dormers on the roof's slopes">Add dormers</button>${pasteBtn(['dormers'])}</div>`}
       <div class="row"><button class="btn" id="v-rcopy" title="Copy this roof: its kind, pitch, overhangs, capping, finials and dormers">Copy roof</button>${pasteBtn(['roof'])}</div>
     </div>
+    ${featuresHTML(v)}
     ${openingsHTML(v)}
     ${archesHTML(v)}
     ${columnsHTML(v)}
@@ -1223,6 +1228,7 @@ function drawInspect() {
       b.onclick = () => { if (b.dataset.act === 'copy') { setClip({ kind: 'dormers', name: d.name, data: d }); return; } if (b.dataset.act === 'hide') { if (d.hidden) delete d.hidden; else d.hidden = true; } else if (b.dataset.act === 'del') v.roof.dormers = ds.filter((x) => x !== d); commit(); };
     });
   });
+  wireFeatures(v, box);
   if ($('v-emblem-art')) $('v-emblem-art').onchange = (e) => { const n = (e.target as HTMLSelectElement).value; if (n) v.roof.emblemArt = n; else delete v.roof.emblemArt; commit(); };
   if ($('v-frieze')) $('v-frieze').onchange = (e) => { if ((e.target as HTMLInputElement).checked) v.roof.frieze = true; else delete v.roof.frieze; commit(); };
   if ($('v-sit')) $('v-sit').onchange = (e) => { if ((e.target as HTMLInputElement).checked) delete v.roof.sit; else v.roof.sit = false; commit(); };
@@ -1271,6 +1277,72 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function wallNames(v: Volume): string[] {
   const w = wound(v.poly), seen = new Map<string, number>();
   return w.map((p, i) => { const n = w[(i + 1) % w.length], c = COMPASS[((Math.round(Math.atan2(n[1] - p[1], n[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8], k = (seen.get(c) ?? 0) + 1; seen.set(c, k); return k > 1 ? `${c}${k}` : c; });
+}
+/** Each feature kind's numbers in its card: key, label, step, unit, tip. */
+const FEATURE_FIELDS: Record<FeatureKind, [string, string, number, string, string][]> = {
+  tower: [['width', 'Across', 0.1, 'm', 'Across its flats'], ['out', 'Out', 0.1, 'm', 'How far it stands out: its centre from the corner, or its face from the wall'], ['from', 'Starts at', 0.25, 'm', 'Above the volume\'s base; from 2.4 m up it is corbelled out of the wall (a turret), lower it stands on the ground'], ['rise', 'Above walls', 0.25, 'm', 'How far its walls stand above the volume\'s wall top'], ['spire', 'Spire pitch', 1, '°', 'Of its spire; 0 for a flat top'], ['stage', 'Belfry', 0.1, 'm', 'A square tower carries an octagonal belfry this tall, under the spire; 0 for none'], ['along', 'Along', 0.05, '', 'On a wall: where along it, 0 one end to 1 the other']],
+  chimneys: [['count', 'Each line', 1, '', 'How many along each ridge or eave wall'], ['width', 'Width', 0.1, 'm', 'Along the roof line'], ['depth', 'Depth', 0.1, 'm', 'Across it'], ['rise', 'Above roof', 0.1, 'm', 'How far the stack stands above the roof where it comes out'], ['back', 'Set back', 0.1, 'm', 'On a slope: how far in from the wall']],
+  crossGable: [['count', 'On each wall', 1, '', 'How many, evenly along each wall'], ['width', 'Width', 0.1, 'm', 'Across its gable'], ['out', 'Out', 0.1, 'm', '0: a gable rising from the wall top; above 0 a pavilion standing this far out from the ground up'], ['pitch', 'Pitch', 1, '°', 'Of its roof; kept under the main ridge']],
+  raise: [['at', 'Middle at', 0.05, '', 'Where along the ridge, 0 one end to 1 the other'], ['width', 'Length', 0.1, 'm', 'How long the raised stretch is'], ['by', 'Raised by', 0.1, 'm', 'How far its walls and ridge stand above the rest']],
+  porch: [['at', 'Along', 0.05, '', 'Where along the wall, 0 one end to 1 the other'], ['width', 'Width', 0.1, 'm', 'Across its front'], ['depth', 'Depth', 0.1, 'm', 'How far it reaches out'], ['height', 'Height', 0.1, 'm', 'From the landing to the beam\'s top'], ['landing', 'Landing', 0.05, 'm', 'How tall its landing is (steps down its front)'], ['pitch', 'Pitch', 1, '°', 'Of its pediment roof']],
+};
+const FEATURE_ADD: [string, string, string][] = [['tower', 'Tower', 'A tower against a wall, with a belfry and a spire'], ['turret', 'Turrets', 'Turrets corbelled out of the corners under steep spires'], ['chimneys', 'Chimneys', 'Chimney stacks along the ridge, at the gables or on a slope'], ['crossGable', 'Cross gable', 'A gable across the roof, over a pavilion standing out of the wall'], ['raise', 'Raised ridge', 'A stretch of the volume raised, so the roofline steps'], ['porch', 'Porch', 'An entrance porch on columns, with a landing, steps and a door']];
+/** The silhouette section: the volume's towers, chimneys, cross gables, raised ridge and porch (features.ts), a card each. */
+function featuresHTML(v: Volume): string {
+  const fs = v.features ?? [], ws = wallNames(v);
+  const card = (f: Feature) => {
+    // a kind this editor doesn't know, or one missing a number, isn't drawn: its card says so and can only remove it
+    if (!FEATURE_FIELDS[f.kind] || !valid(f)) return `<div class="stone feature hid" data-f="${esc(String(f.id))}">
+      <div class="hd"><span title="Not drawn: ${FEATURE_FIELDS[f.kind] ? 'a number it needs is missing' : 'a kind this editor does not know'}">${esc(String(f.name ?? f.kind))} (not drawn)</span><button class="btn icon quiet" data-act="del" title="Remove">✕</button></div></div>`;
+    const val = (k: string) => (f as unknown as Record<string, number | undefined>)[k];
+    const nums = FEATURE_FIELDS[f.kind].filter(([k]) => !(f.kind === 'tower' && ((k === 'along' && f.at !== 'wall') || (k === 'stage' && f.shape !== 'square'))) && !(f.kind === 'chimneys' && k === 'back' && f.place !== 'slope'));
+    const choice = f.kind === 'tower' ? `${fld('On', `<select data-fc="at">${opt('wall', f.at, 'a wall')}${opt('corner', f.at, 'corners')}</select>`)}${fld('Shape', `<select data-fc="shape">${opt('square', f.shape)}${opt('octagon', f.shape)}${opt('round', f.shape)}</select>`)}`
+      : f.kind === 'chimneys' ? fld('Where', `<select data-fc="place">${opt('ridge', f.place, 'along the ridge')}${opt('gables', f.place, 'at the gables')}${opt('slope', f.place, 'on a slope')}</select>`)
+      : f.kind === 'porch' ? fld('Wall', `<select data-fc="wall">${ws.map((n, i) => opt(String(i), String(f.wall), n)).join('')}</select>`) : '';
+    const sel = f.kind === 'tower' && f.at === 'corner' ? { list: f.corners, all: 'corners', names: wound(v.poly).map((_, i) => `${ws[(i - 1 + ws.length) % ws.length]}/${ws[i]}`) } : f.kind === 'porch' || f.kind === 'raise' ? null : { list: (f as { walls?: number[] }).walls, all: 'walls', names: ws };
+    const chips = sel ? `<div class="walls" title="Where it stands. Point at a wall to see it."><span>${sel.all === 'corners' ? 'Corners' : 'Walls'}</span><button data-fw="all" class="${sel.list ? '' : 'on'}">All</button>${sel.names.map((n, i) => `<button data-fw="${i}" class="${sel.list?.includes(i) ? 'on' : ''}">${n}</button>`).join('')}</div>` : '';
+    return `<div class="stone feature ${f.hidden ? 'hid' : ''}" data-f="${f.id}">
+      <div class="hd"><input data-ff="name" value="${esc(f.name)}" title="Its name">${eye(f)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      <div class="fields">${choice}${nums.map(([k, label, st, unit, tip]) => fld(label, `<input type="number" data-fn="${k}" value="${+(val(k) ?? (k === 'pitch' ? v.roof.pitch : k === 'along' ? 0.5 : k === 'back' ? 1 : 0)).toFixed(2)}" step="${st}">`, unit, tip)).join('')}</div>
+      ${f.kind === 'tower' ? `<label class="chk" title="A narrow window on its outward faces, a row per storey, like the volume's own"><input type="checkbox" data-fwin ${f.windows === false ? '' : 'checked'}> Windows</label>` : ''}${chips}</div>`;
+  };
+  return `<div class="sec roofsec silsec"><h4>Silhouette</h4>
+    <p class="meta">Towers, turrets, chimneys, cross gables, a raised ridge and a porch, laid out from this volume's walls and roof, so they follow it as it changes.</p>
+    ${fs.map(card).join('')}
+    <div class="row wrap">${FEATURE_ADD.filter(([k]) => k !== 'porch' || !fs.some((f) => f.kind === 'porch')).map(([k, label, tip]) => `<button class="btn" data-fadd="${k}" title="${tip}">${label}</button>`).join('')}</div></div>`;
+}
+/** The silhouette section's buttons and fields. */
+function wireFeatures(v: Volume, box: HTMLElement) {
+  box.querySelectorAll<HTMLElement>('[data-fadd]').forEach((b) => { b.onclick = () => { const k = b.dataset.fadd!; (v.features ??= []).push(k === 'turret' ? newTurret(v, doc.cell) : newFeature(v, k as FeatureKind, doc.cell)); commit(); }; });
+  box.querySelectorAll<HTMLElement>('.feature').forEach((row) => {
+    const fs = v.features ?? [], f = fs.find((x) => x.id === row.dataset.f);
+    if (!f) return;
+    const rec = f as unknown as Record<string, unknown>;
+    row.querySelectorAll<HTMLInputElement>('[data-ff="name"]').forEach((i) => { i.onchange = () => { f.name = i.value; commit(); }; });
+    row.querySelectorAll<HTMLInputElement>('[data-fn]').forEach((i) => {
+      i.onchange = () => {
+        const k = i.dataset.fn!, x = Number(i.value);
+        if (!Number.isFinite(x)) return;
+        rec[k] = k === 'count' ? Math.max(1, Math.round(x)) : k === 'at' || k === 'along' ? Math.min(1, Math.max(0, x)) : k === 'spire' || k === 'pitch' ? Math.min(80, Math.max(0, x)) : k === 'from' || k === 'stage' || k === 'out' ? Math.max(0, x) : Math.max(0.1, x);
+        commit();
+      };
+    });
+    row.querySelectorAll<HTMLSelectElement>('[data-fc]').forEach((i) => { i.onchange = () => { const k = i.dataset.fc!; rec[k] = k === 'wall' ? Number(i.value) : i.value; commit(); }; });
+    row.querySelectorAll<HTMLInputElement>('[data-fwin]').forEach((i) => { i.onchange = () => { if (i.checked) delete rec.windows; else rec.windows = false; commit(); }; });
+    row.querySelectorAll<HTMLElement>('[data-fw]').forEach((b) => {
+      const key = f.kind === 'tower' && f.at === 'corner' ? 'corners' : 'walls', n = v.poly.length;
+      b.onclick = () => {
+        const k = b.dataset.fw!, cur = rec[key] as number[] | undefined;
+        if (k === 'all') delete rec[key];
+        else { const i = Number(k), next = !cur ? [i] : cur.includes(i) ? cur.filter((o) => o !== i) : [...cur, i].sort((a, c) => a - c); if (next.length === n) delete rec[key]; else rec[key] = next; }
+        commit();
+      };
+      if (key === 'walls' && b.dataset.fw !== 'all') { b.onmouseenter = () => { hotWall = Number(b.dataset.fw); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
+    });
+    row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
+      b.onclick = () => { if (b.dataset.act === 'hide') { if (f.hidden) delete f.hidden; else f.hidden = true; } else if (b.dataset.act === 'del') v.features = fs.filter((x) => x !== f); if (!v.features?.length) delete v.features; commit(); };
+    });
+  });
 }
 /** Says an old 'paired' colonnade the plain way: two together, stops at the ends only. */
 function plainCluster(c: NonNullable<Volume['colonnade']>) { if (!c.paired) return; if (c.cluster == null) { c.cluster = 2; c.spacing = 0; } delete c.paired; }

@@ -40,10 +40,10 @@ LAID = ('road', 'cobble', 'weathered', *stone_styles.STYLES)
 # left out with a chance growing with w, so the paving breaks up into the lawn; in patches of trodden earth (noise at
 # `patch` u over `dirt`), and a few (`loose`) anywhere; `gone` (default 0.85) scales the chance along the lawn.
 # (weathered's few holes: why: code/2026-12-16-calmer-roads)
-WEAR = {'weathered': dict(edge=1.3, patch=3.5, dirt=0.86, loose=0.012, gone=0.45), **{m: s['wear'] for m, s in stone_styles.STYLES.items()}}
-# how the shader paints each weathered material (stone_styles.py's `look`; weathered's own: light moss, dust and
-# stain, some sand mortar, a little drift, a few weeds toward the lawn; why: code/2026-12-16-calmer-roads)
-LOOK = {'weathered': [0.7, 0.7, 0.6, 0.8, 1.0, 0.45, 0.5, 0.05, 0.0, 0.2, 0.25, 0.3], **{m: s['look'] for m, s in stone_styles.STYLES.items()}}
+WEAR = {'weathered': dict(edge=1.3, patch=3.5, dirt=0.81, loose=0.012, gone=0.55), **{m: s['wear'] for m, s in stone_styles.STYLES.items()}}
+# how the shader paints each weathered material (stone_styles.py's `look`; weathered's own: little moss, light dust
+# and stain, sand mortar, a little drift, turf drifts and a few weeds breaking the lawn edge; why: code/2026-12-16-calmer-roads)
+LOOK = {'weathered': [0.3, 0.6, 0.5, 0.8, 1.0, 0.6, 0.5, 0.05, 0.45, 0.25, 0.25, 0.3], **{m: s['look'] for m, s in stone_styles.STYLES.items()}}
 LAWNS = ('lawn', 'meadow')   # the floors weathered paving frays into (the meadow: the infirmary's, 2026-11-27)
 NEAR_LAWN = 0.35   # u: an edge of the paving within this of a lawn floor (at about its height) is where it meets the lawn
 

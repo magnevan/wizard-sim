@@ -307,6 +307,9 @@ def columns_at(v, doc):
     return out
 
 
+from building_range import RANGE_ROOFS, RANGE_MAX_LENGTH, RANGE_MAX_STOREYS, range_problem, range_of  # noqa: E402,F401  (range pieces)
+
+
 def _wound_m(v, cell):
     pts = [list(p) for p in v['poly']]
     if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
@@ -461,14 +464,20 @@ def buildings(objs, floor_u, T, G, err, label):
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
     lantern on a tower) don't touch the ground.
     An arcade or a volume with gate passages is 'open': only its `solid` pieces (walk_solids) stand in the way.
+    A placement with `range: {length?, storeys?, roof?}` stands its file as a range piece (range_of), before its
+    features grow.
     Checks: building (no such file), building-ground (partly off the terraces), building-arches (a malformed arcade or
-    passage: arch_problem). It stands on the terrace under most of its ground floor; an instance's `footings` gives the
-    metres of footing under each volume over lower ground."""
+    passage: arch_problem), building-range (a malformed range: range_problem). It stands on the terrace under most of
+    its ground floor; an instance's `footings` gives the metres of footing under each volume over lower ground."""
     inst, geo = [], []
     for o in objs:
         doc = load_building(o.get('building'))
         if not doc or not doc.get('volumes'):
             err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
+        if o.get('range') is not None:
+            bad = range_problem(doc, o['range'])
+            if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])
+            else: doc = range_of(doc, o['range'])
         cell = doc.get('cell', 1.0)
         own = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
         # centred on its own volumes (place.ts footprint); its features' ground parts (a porch, a tower, a pavilion) join them
@@ -531,7 +540,7 @@ def buildings(objs, floor_u, T, G, err, label):
             if v['role'] == 'above': continue
             lows = [T[ch]['h'] for ch, u in floor_u.items() if under.get(ch) and u.intersection(gpoly(v)).area > 1e-4]
             if lows and h - min(lows) > 0.01: drops[v['id']] = round(h - min(lows), 4)
-        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'footings': drops} if drops else {})))
+        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'range': o['range']} if o.get('range') else {}), **({'footings': drops} if drops else {})))
         geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {}), **({'solid': solid} if solid else {})))
     return inst, geo
 

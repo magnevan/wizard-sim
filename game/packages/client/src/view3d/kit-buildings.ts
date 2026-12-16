@@ -33,13 +33,14 @@ export async function buildingsDrawn(data: KitData): Promise<void> {
  * the `building` class in kit-render. Each building is one group, marked noBatch: its surfaces' shaders read the mesh's
  * own space (the stone's foot, its corners), which kit-batch's merge into world space would lose. Within its group it
  * is merged by material (place.ts mergeBuilding), its landings kept apart for kit-scene's walking. A building stood
- * more than once is merged once: each placement is a copy that shares the first's geometry and materials.
+ * more than once is merged once: each placement is a copy that shares the first's geometry and materials (a range
+ * piece once for each length, storeys and roof it is stood with).
  */
 export async function useBuildings(data: KitData): Promise<void> {
   const names = buildingsIn(data);
   if (!names.length) return;
-  const [{ setPieceMaker }, place, trim, lib] = await Promise.all([
-    import('../lab/kit-render'), import('../lab/building/place'), import('../lab/building/trim'),
+  const [{ setPieceMaker }, place, trim, range, lib] = await Promise.all([
+    import('../lab/kit-render'), import('../lab/building/place'), import('../lab/building/trim'), import('../lab/building/range'),
     import('../../../../../tools/kit/buildings/mouldings.json'),
   ]);
   trim.setLibrary((lib.default as unknown as { profiles: Parameters<typeof trim.setLibrary>[0] }).profiles);
@@ -47,10 +48,10 @@ export async function useBuildings(data: KitData): Promise<void> {
   await Promise.all(names.map(async (n) => { const f = FILES[fileOf(n)]; if (f) docs[n] = (await f()) as (typeof docs)[string]; }));
   const mats = place.buildingMats(), merged = new Map<string, THREE.Group>();
   setPieceMaker('building', (it) => {
-    const name = it.p.slice('building.'.length), doc = docs[name];
+    const name = it.p.slice('building.'.length), doc = docs[name] && range.rangeOf(docs[name], it.range);
     let g = new THREE.Group();
     if (doc?.volumes.length) {
-      const apart = landingsOf(data, it.src), drops = (it as { footings?: Record<string, number> }).footings, key = `${name}|${[...apart].sort().join()}|${JSON.stringify(drops ?? {})}`;
+      const apart = landingsOf(data, it.src), drops = (it as { footings?: Record<string, number> }).footings, key = `${name}|${range.rangeKey(it.range)}|${[...apart].sort().join()}|${JSON.stringify(drops ?? {})}`;
       let first = merged.get(key);
       if (!first) {
         // the kit is built in one go (buildKit), so the merged buildings are let go as soon as it has been

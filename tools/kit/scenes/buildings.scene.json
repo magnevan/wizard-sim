@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "buildings",
   "G": 2,
-  "notes": "A flat yard for trying buildings in the game (docs/threads/building-kit.md): stone-demo stands north of the middle, its porch and landing toward the starts. The lawn round the outside is nobody's ground.",
+  "notes": "A flat yard for trying buildings in the game (docs/threads/building-kit.md): stone-demo stands north of the middle, its porch and landing toward the starts; south of the starts the range piece range-academy stands twice, short and one storey under a hip roof, and long with three storeys. The lawn round the outside is nobody's ground.",
   "terraces": [
     {"id": "t-lawn", "glyph": "L", "name": "the lawn round the yard", "h": -1.2, "mat": "lawn", "edge": "open", "walk": false},
     {"id": "t-yard", "glyph": "P", "name": "the yard", "h": 0, "mat": "plaza", "edge": "parapet"}
@@ -37,11 +37,23 @@
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
     "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
     "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
   ],
   "objects": [
     {"id": "b1", "kind": "building", "building": "stone-demo", "at": [22, 12], "front": "S", "name": "stone-demo"},
+    {"id": "r1", "kind": "building", "building": "range-academy", "at": [11, 33], "front": "S", "range": {"length": 14, "storeys": 1, "roof": "hip"}, "name": "a short one-storey range under a hip roof"},
+    {"id": "r2", "kind": "building", "building": "range-academy", "at": [31, 33], "front": "S", "range": {"length": 22, "storeys": 3}, "name": "a long three-storey range"},
     {"kind": "marker", "id": "start-0", "at": [21, 24], "name": "seat 0 starts south of the porch"},
     {"kind": "marker", "id": "start-1", "at": [23, 24], "name": "seat 1's start"},
     {"kind": "marker", "id": "start-2", "at": [20, 25.5], "name": "seat 2's start"},

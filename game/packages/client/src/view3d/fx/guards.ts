@@ -6,6 +6,8 @@ import { Batch, type RGB } from './standins-batch';
 import { hash, type V3 } from './math';
 import { TickList } from './tick-list';
 import { BOLT_K, BoltBatch, boltStrands, channel, fadeOf, volley } from './lightning';
+import { L_SPARK, MOLTEN, MoltenBatch, sparkFlight } from './arc-flame';
+import { fogShape } from './guard-water';
 
 const tau = 2 * Math.PI,
   white: RGB = [4, 4, 4];
@@ -91,6 +93,8 @@ export class GuardsFx {
   readonly batch = new Batch();
   /** The Spark guard's bolts, in Lightning's own renderer. */
   private readonly bolts = new BoltBatch();
+  /** Sparks and droplets thrown off a guard: the Flame arc's grinding sparks (arc-flame.ts), in gold, Arcane or water. */
+  private readonly sparks = new MoltenBatch();
   private readonly beats = new TickList<Beat>(
     r => r,
     () => 1,
@@ -109,6 +113,8 @@ export class GuardsFx {
       base = u.uKSpread;
     u.uKSpread = { get value() { return base.value * 0.8; }, set value(_v: number) { /* the knobs own it */ } };
     this.batch.group.add(this.bolts.mesh);
+    this.sparks.mesh.name = 'guards.sparks';
+    this.batch.group.add(this.sparks.mesh);
   }
 
   afterStep(w: World): void {
@@ -173,12 +179,15 @@ export class GuardsFx {
   dispose(): void {
     this.batch.dispose();
     this.bolts.dispose();
+    this.sparks.dispose();
   }
 
   draw(w: World, t: number, cam: Camera, guardAt?: Bodies3D['guardAt']): void {
     const B = this.batch;
     B.begin(cam);
     this.bolts.begin();
+    this.sparks.begin();
+    this.sparks.u.uT.value = t;
     // the haze texture drifts on the effect clock, as Lightning's own (lightning.ts update)
     ((this.bolts.mesh.material as ShaderMaterial).uniforms.uHazeT as { value: number }).value = t;
     this.sparkGround(w, t);
@@ -194,6 +203,7 @@ export class GuardsFx {
     }
     B.end();
     this.bolts.end();
+    this.sparks.end();
   }
 
   private star(p: Vector3, size: number, col: RGB): void {
@@ -315,12 +325,25 @@ export class GuardsFx {
       if (!last || r.tick > last.tick) last = r;
     }
     const age = last ? t - last.tick / 60 : -1,
-      { normal } = frame(prop);
+      { normal, up, right } = frame(prop);
+    const strong = last?.text === 'parry' ? 1.6 : 1,
+      open = Math.min(1, w.seats.guardT[i] / 6);
     for (const m of glassOf(prop.c.node)) {
-      const size = m.name === 'guard water' ? { x: 1, y: 1 } : m.uniforms.uSize.value;
-      const strong = last?.text === 'parry' ? 1.6 : 1;
+      if (m.name === 'guard water') {
+        m.uniforms.uOpen.value = open;
+        m.uniforms.uHit.value.set(0, 0, last && age < 1.2 ? age : -1, strong);
+        continue;
+      }
+      const size = m.uniforms.uSize.value;
       m.uniforms.uHit.value.set(size.x * (0.5 - 0.5 * (last?.side ?? 0)), size.y * 0.5, last && age < 1.2 ? age : -1, strong);
     }
+    // every block throws sparks off the guard where it lands, so the guard is seen to do something
+    for (const r of this.beats.items) {
+      if (r.who !== i || r.g !== g || retreats.has(r.text)) continue;
+      const a = t - r.tick / 60;
+      if (a >= 0 && a < 1.2) this.hitSparks(r, a, g, at, normal, up, right);
+    }
+    if (g === G.tide) this.fogDrops(prop, i, t, open);
     if (g !== G.spark) return;
     // bolts held between the prongs (wizard-arms.ts sparkProngs: x = ±prong(y) of the prop's half size)
     const prong = (y: number) => (0.42 - 0.22 * ((y * 0.51) / 0.42) ** 2) / 0.51;
@@ -354,6 +377,107 @@ export class GuardsFx {
         y = -0.5 * (last.side ?? 0);
       this.bolt(at(-prong(y), y), at(prong(-y), -y), normal, last.tick * 3.1 + 7, k, 1.4);
       this.air(at(-prong(y), y), at(prong(-y), -y), last.tick, k * 0.6, 0.14);
+    }
+  }
+
+  /**
+   * A block's sparks, thrown off the guard at the point it lands and arcing down to the floor, as the Flame arc's grinding
+   * sparks fly (arc-flame.ts): molten gold off the Mirror, Arcane glass off the Prism, violet-white off the Spark with a
+   * few short forks of its lightning snapping out, and a splash of water off the Tide's spray. A parry throws more.
+   */
+  private hitSparks(r: Beat, age: number, g: number, at: (x: number, y: number, depth?: number) => Vector3, normal: Vector3, up: Vector3, right: Vector3): void {
+    const tide = g === G.tide,
+      parry = r.text === 'parry';
+    const p = tide ? at(0.5 * r.side, 0.05, 0.9) : at(0.55 * r.side, 0.05, 0.08),
+      P = xyz(p),
+      fy = this.batch.gy(p.x, p.z) + 0.02;
+    const stuff = g === G.mirror ? 0 : tide ? 2 : 1;
+    // per guard: how many, their life (s), speed (u/s), how far back the streak reaches (s of flight), width, first heat
+    const S = g === G.mirror ? { n: 16, life: 0.32, sp: 3.4, tail: 0.035, w: 0.02, heat: 0.12 }
+      : g === G.prism ? { n: 11, life: 0.45, sp: 2.2, tail: 0.03, w: 0.032, heat: 0 }
+      : g === G.spark ? { n: 7, life: 0.2, sp: 3.2, tail: 0.025, w: 0.014, heat: 0 }
+      : { n: 34, life: 0.55, sp: 2.4, tail: 0.03, w: 0.016, heat: 0 };
+    const n = Math.round(S.n * (parry ? 1.5 : 1));
+    // the instant it lands: a hot point at the contact
+    if (age < 0.07) this.sparks.seg(L_SPARK, P, P, (tide ? 0.16 : 0.12) * (1 - age / 0.07), 1, 0, r.tick, MOLTEN.spark, 0, S.heat, stuff);
+    for (let j = 0; j < n; j++) {
+      const sd = r.tick * 0.37 + r.who * 7.1 + j * 13.7,
+        life = S.life * (0.6 + 0.8 * hash(sd)),
+        born = 0.04 * hash(sd + 1),
+        a = age - born;
+      if (a < 0 || a > life) continue;
+      // out of the face in a wide cone, more to the side the blow came from, a little up
+      const th = hash(sd + 2) * tau,
+        spread = (tide ? 0.9 : 1.1) * Math.sqrt(hash(sd + 3));
+      const dir = normal.clone().multiplyScalar(Math.cos(spread))
+        .addScaledVector(right, Math.sin(spread) * Math.cos(th) + 0.35 * r.side)
+        .addScaledVector(up, Math.sin(spread) * Math.sin(th) + 0.25)
+        .normalize();
+      const sp = S.sp * (0.6 + 0.8 * hash(sd + 4)) * (parry ? 1.2 : 1);
+      const v: V3 = [dir.x * sp, dir.y * sp, dir.z * sp];
+      const bounce = g === G.mirror && hash(sd + 5) < 0.4;
+      const p1 = sparkFlight(P, v, a, fy, bounce);
+      if (!p1) continue;
+      const p0 = sparkFlight(P, v, Math.max(0, a - S.tail), fy, bounce) ?? p1;
+      const heat = Math.min(1, S.heat + (1 - S.heat) * a / life),
+        k = 1 - Math.min(1, Math.max(0, (a / life - 0.7) / 0.3));
+      this.sparks.seg(L_SPARK, p0, p1, S.w * (0.7 + 0.6 * hash(sd + 6)), k, 0, sd, MOLTEN.spark, a, heat, stuff);
+    }
+    if (g !== G.spark) return;
+    // the Spark: a few short forks of its lightning snapping out of the hit
+    const snap = BOLT_K.k.uKSnapFade.v;
+    if (age >= snap) return;
+    const k = fadeOf(age, snap) * (parry ? 1.8 : 1.5);
+    const forks = parry ? 5 : 4;
+    for (let j = 0; j < forks; j++) {
+      const sd = r.tick * 1.3 + j * 5.7,
+        th = (j / forks) * tau + hash(sd) * 1.2;
+      const d = normal.clone().multiplyScalar(0.5).addScaledVector(right, Math.cos(th)).addScaledVector(up, Math.sin(th)).normalize();
+      // pressed flat against the plane holding the fork and the guard's normal, so it stays the length it was struck
+      const flat = new Vector3().crossVectors(d, normal).normalize();
+      const end = p.clone().addScaledVector(d, 0.3 + 0.2 * hash(sd + 1));
+      this.bolt(p, end, flat.lengthSq() > 0.1 ? flat : up, sd, k, 1.4);
+      this.air(p, end, sd, k * 0.5, 0.08);
+    }
+    this.bolts.dot(P, 0.05, 1.5 * k);
+  }
+
+  /**
+   * The Tide's spray throwing droplets off its rim (guard-water.ts): each leaves the rim at a seeded angle, flies on out
+   * along the cone and falls to the floor. A steady stream, a pure function of the time; only a few while carried.
+   */
+  private fogDrops(prop: Prop, i: number, t: number, open: number): void {
+    let fog: Object3D | undefined;
+    prop.c.node.traverse((o) => { if (o.name === 'tide_fog') fog = o; });
+    if (!fog) return;
+    const { half, len } = fogShape(open),
+      rate = 10 + 60 * open,
+      life = 0.7;
+    const toWorld = (v: Vector3) => {
+      fog!.localToWorld(v);
+      v.x -= sceneX(0);
+      v.z -= sceneZ(0);
+      return v;
+    };
+    const origin = toWorld(new Vector3());
+    for (let j = 0; j < Math.ceil(rate * life); j++) {
+      const kk = Math.floor(t * rate) - j,
+        a = t - kk / rate,
+        sd = kk * 1.618 + i * 31;
+      if (a < 0 || a > life) continue;
+      const th = hash(sd) * tau,
+        r = 0.035 + 0.9 * len * Math.tan(half),
+        z = 0.02 + 0.9 * len * (1 - 0.135 * open);
+      const from = toWorld(new Vector3(Math.cos(th) * r, Math.sin(th) * r - 0.08 * open, z));
+      const dir = from.clone().sub(origin).normalize(),
+        sp = 1.2 + 1.6 * hash(sd + 1);
+      const v: V3 = [dir.x * sp, dir.y * sp, dir.z * sp];
+      const P = xyz(from),
+        fy = this.batch.gy(from.x, from.z) + 0.02;
+      const p1 = sparkFlight(P, v, a, fy, false);
+      if (!p1) continue;
+      const p0 = sparkFlight(P, v, Math.max(0, a - 0.03), fy, false) ?? p1;
+      this.sparks.seg(L_SPARK, p0, p1, 0.008 + 0.008 * hash(sd + 2), 0.7 * Math.min(1, a / 0.05), 0, sd, MOLTEN.spark, a, 0.3 + 0.7 * a / life, 2);
     }
   }
 
@@ -420,8 +544,8 @@ export class GuardsFx {
       q = S ** -0.25;   // across by less than the hop's √S: on a hand-sized gap the kinks still read
     const shrink = ([x, y, z]: V3): V3 => {
       const v0 = x - A[0], v1 = y - A[1], v2 = z - A[2], al = v0 * d.x + v1 * d.y + v2 * d.z;
-      const p: V3 = [(d.x * al) / S + (v0 - d.x * al) * q, (d.y * al) / S + (v1 - d.y * al) * q, (d.z * al) / S + (v2 - d.z * al) * q];
-      const out = 0.85 * (p[0] * flat.x + p[1] * flat.y + p[2] * flat.z);
+      const p: V3 = [(d.x * al) / S + (v0 - d.x * al) * q, (d.y * al) / S + (v1 - d.y * al) * q, (d.z * al) / S + (v2 - d.z * al) * q];
+      const out = 0.85 * (p[0] * flat.x + p[1] * flat.y + p[2] * flat.z);
       return [A[0] + p[0] - flat.x * out, A[1] + p[1] - flat.y * out, A[2] + p[2] - flat.z * out];
     };
     const W = BOLT_K.k.uKWidth.v * 0.35 * wide;

@@ -19,7 +19,7 @@ import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 
 /** The sheet's knobs (knobs3d.ts): each default is the literal it replaced, so the defaults draw the look as it was. */
-export const SHEET_K = knobUniforms('3d.spray.water.sheet', {
+const K = knobUniforms('3d.spray.water.sheet', {
   uKWidth: [0.92, { min: 0.3, max: 1.6, help: 'the sheet\'s width, of the spray\'s half-width' }],
   uKBulge: [1, { min: 0, max: 3, help: 'how much the middle bulges up (a rounded stream)' }],
   uKRipple: [1, { min: 0, max: 4, help: 'ripples carried along the surface' }],
@@ -37,7 +37,6 @@ export const SHEET_K = knobUniforms('3d.spray.water.sheet', {
   uKRoot: [1, { min: 0, max: 1.5, help: 'a dense glassy rope of water at the hands, breaking up as it goes (0: the old start)' }],
 });
 
-const K = SHEET_K;
 /** Rows along the stream and columns across it. */
 const NU = 128, NV = 28;
 /** Seconds water takes to reach the far end (the puffs' life, so the sheet and the foam travel together). */
@@ -100,7 +99,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
-export const WATER_SHEET_FRAG = /* glsl */ `
+const FRAG = /* glsl */ `
 ${HASH}
 ${NOISE}
 ${K.glsl}
@@ -207,7 +206,7 @@ export class WaterSheet {
     this.mat = premulMaterial(new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, side: THREE.DoubleSide,
       uniforms: { ...FX_U, ...shared, uSeed: { value: seed }, uOn: this.uOn, uSun: { value: SUN }, ...K.u },
-      vertexShader: VERT(head), fragmentShader: WATER_SHEET_FRAG,
+      vertexShader: VERT(head), fragmentShader: FRAG,
     }));
     this.mesh = new THREE.Mesh(this.geo, this.mat);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3;

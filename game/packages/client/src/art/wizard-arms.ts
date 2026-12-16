@@ -51,22 +51,23 @@ function mirrorArc() {
   return pane;
 }
 
-/** Tide (shield-12, pick 4): a gold bar with a curtain of the Water spray's own sheet pouring down from it. */
-function tideCurtain() {
+/**
+ * Tide (round shield-16): a firefighter's fog nozzle in gold, its barrel pointing out of the guard's face, the bumper ring
+ * at its mouth; the fog cone (guard-water.ts) opens from the mouth.
+ */
+function tideNozzle() {
   const g = new THREE.Group(), rim = gold();
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.86, 10), rim);
-  bar.rotation.z = Math.PI / 2;
-  bar.position.y = 0.42;
-  g.add(bar);
-  for (const s of [-1, 1]) {
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), rim);
-    knob.position.set(s * 0.44, 0.42, 0);
-    g.add(knob);
-  }
-  const curtain = guardWater(0.8, 0.86);
-  curtain.position.y = 0.4;
-  curtain.name = 'tide_curtain';
-  g.add(curtain);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.24, 14), rim);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.z = -0.04;
+  g.add(barrel);
+  const bumper = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.026, 8, 20), rim);
+  bumper.position.z = 0.08;
+  g.add(bumper);
+  const fog = guardWater();
+  fog.position.z = 0.09;
+  fog.name = 'tide_fog';
+  g.add(fog);
   return g;
 }
 
@@ -114,7 +115,7 @@ function prismHex() {
 
 // why: design/2026-12-15-guards-redo
 function guards() {
-  return { mirror: mirrorArc(), spark: sparkProngs(), tide: tideCurtain(), prism: prismHex() };
+  return { mirror: mirrorArc(), spark: sparkProngs(), tide: tideNozzle(), prism: prismHex() };
 }
 
 // why: code/2026-12-15-wizard-arms

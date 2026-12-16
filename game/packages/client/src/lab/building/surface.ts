@@ -94,7 +94,7 @@ export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'pale limest
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 
 const PARS = /* glsl */`
-uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone, pShoulder; uniform vec4 pBlock;
+uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone, pShoulder, pJoinDark; uniform vec4 pBlock;
 vec2 pOff, pS0, pS1, pId, pShift; float pW, pJ;
 #ifdef P_STONE
 uniform float pRound, pLay; varying vec4 vEdge, vLay;
@@ -165,7 +165,7 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
     pJ = pJoint(vNormalMapUv + pOff, pId);
     pShift = vec2(pHash(pId), pHash(pId + 17.3));
     float pk = pHash(pId + 5.1);
-    diffuseColor.rgb *= mix(0.7, 1.0, smoothstep(0.0, 0.6, pJ)) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.03, 0.99, 0.93), vec3(0.95, 0.96, 1.02), pHash(pId + 9.7) * min(1.0, pTone * 6.0));
+    diffuseColor.rgb *= mix(pJoinDark, 1.0, smoothstep(0.0, 0.6, pJ)) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.03, 0.99, 0.93), vec3(0.95, 0.96, 1.02), pHash(pId + 9.7) * min(1.0, pTone * 6.0));
   }
   // broad patches of tone, from the paint itself read blurred at two far larger scales, so a long wall is not one even colour
   #ifdef USE_MAP
@@ -183,9 +183,9 @@ if (pFoot > 0.0) { float pf = 1.0 - clamp(vFoot / 1.4, 0.0, 1.0); diffuseColor.r
 #ifdef USE_MAP
 if (pMoss > 0.0) {
   float pn = dot(texture2D(map, vMapUv * 0.21 + 0.43, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.067 + 0.12, 4.0).rgb, vec3(0.333)), 0.05);
-  float reach = 0.85 + clamp((pn - 1.0) * 4.0, -0.5, 0.7), pm = 1.0 - smoothstep(0.0, reach, vFoot);
+  float reach = 1.1 + clamp((pn - 1.0) * 5.0, -0.7, 0.9), pm = 1.0 - smoothstep(0.0, reach, vFoot);
   pm *= mix(1.0, 0.65, pJ);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.64, 0.3), clamp(pMoss * pm, 0.0, 0.85));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.56, 0.24), clamp(pMoss * pm, 0.0, 0.9));
 }
 #endif
 // streaks (pStreak): rain run down from a face's top in some strips, each its own length, fading as they fall (a face
@@ -193,7 +193,7 @@ if (pMoss > 0.0) {
 if (pStreak > 0.0 && vLay.w > 1.2) {
   vec2 pq = vNormalMapUv * pTile;
   float below = vLay.z + vLay.w - pq.y, sx = pq.x * 1.4, pc = pHash(vec2(floor(sx), 7.0)), fx = fract(sx);
-  float st = step(0.5, pc) * smoothstep(0.0, 0.25, fx) * smoothstep(1.0, 0.65, fx) * (1.0 - smoothstep(0.0, 0.5 + pc * 1.6, below));
+  float st = step(0.45, pc) * smoothstep(0.0, 0.3, fx) * smoothstep(1.0, 0.6, fx) * (1.0 - smoothstep(0.0, 0.8 + pc * 2.4, below));
   diffuseColor.rgb *= 1.0 - pStreak * st * mix(0.7, 1.0, pJ);
 }
 `;
@@ -373,10 +373,10 @@ export type SurfaceOpts = {
    * course set along by `bond` of a block from the one below (half unless given), with joints `joint` metres to each
    * side of a block's edge (0.007) sunk by the surface's depth, and a rounded `shoulder` that wide (0.02) from the joint up
    * to the block's face. An `l` of 0 leaves out the upright joints (courses only). With `each`, every face is laid on its
-   * own: its run cut into equal blocks near that size (dressed stone: a band gets upright joints, a pier level ones). `tone` is how far one block's shade strays from the
+   * own: its run cut into equal blocks near that size (dressed stone: a band gets upright joints, a pier level ones). `dark`: the joints' shade (0.7: a third darker). `tone` is how far one block's shade strays from the
    * next (0.1). Courses are measured from the ground, so they run level round the whole building.
    */
-  blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number; each?: boolean };
+  blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number; each?: boolean; dark?: number };
   /** how far from an outside corner of the stone itself the light is rounded over it, in metres (0: knife-sharp) */
   round?: number;
   /**
@@ -409,7 +409,7 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
     sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };
     const b = o.blocks;
     sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
-    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
+    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pJoinDark = { value: b?.dark ?? 0.7 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
     sh.uniforms.pFoot = { value: o.foot ?? 0 }; sh.uniforms.pMoss = { value: o.moss ?? 0 }; sh.uniforms.pStreak = { value: o.streak ?? 0 };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = position.y * ${(1 / M).toFixed(4)};`);
     sh.fragmentShader = sh.fragmentShader
@@ -418,6 +418,6 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-12';
+  m.customProgramCacheKey = () => 'building-surface-13';
   return m;
 }

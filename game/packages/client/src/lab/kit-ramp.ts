@@ -8,13 +8,14 @@
  *   - 'rise': the wall rises beside the ramp (the ramp runs down along its face). The strip is filled to the wall's face,
  *     and the wall (kit-masonry.ts) gets no buttresses or blind arches, which would stand through the ramp.
  * A side with nothing along it at all (no wall, no cliff: rampOpen) stands over lower ground: it gets a wall of its own
- * under its edge, down to the ramp's foot, with the same coping and balustrade.
+ * under its edge, down to the ramp's foot, with the same coping and balustrade, and a plinth along its foot. A side cut
+ * into a bank ('bank': a cliff or a higher floor along it) gets only the coping, in place of a kerb.
  * why: code/2026-12-15-masonry-walls-by-rule
  */
 export type RampInst = { x: number; y: number; x2?: number; y2?: number; dx?: number; dy?: number; len?: number; h: number; low?: number };
 export type EdgeInst = { p: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number };
 /** One side of a ramp against a wall: how far the wall's line is from the ramp's edge (u), which way it goes, and the strip's floor (m). */
-export type Hug = { d: number; kind: 'drop' | 'rise'; floor: number; secs: EdgeInst[] };
+export type Hug = { d: number; kind: 'drop' | 'rise' | 'bank'; floor: number; secs: EdgeInst[] };
 
 export const HUG = 1.25;
 

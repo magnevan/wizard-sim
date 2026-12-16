@@ -23,21 +23,22 @@ export type WallSeg = { x: number; y: number; x2?: number; y2?: number; h: numbe
 /** Sizes, in metres. */
 export const MASON = {
   depth: 0.4,       // the strip behind the face the wall is built on
-  front: 0.18,      // how far the face stands out from the edge's line
+  front: 0.32,      // how far the face stands out from the edge's line (deeper than a niche, MASON arches below)
   footing: 0.25,    // how far the wall runs on under its lower floor
   minDrop: 1.0,     // lower walls get no buttresses
   spacing: 4.8,     // buttresses along a straight run, about this far apart
   arches: 2.8,      // walls this tall or taller get a blind arch in every third bay
-  moss: 0.95,       // how green the stone's foot (surface.ts moss)
+  moss: 1.0,        // how green the stone's foot (surface.ts moss)
 };
 
 let MATS: { wall: THREE.Material; trim: THREE.Material } | undefined;
 /** The building system's own wall and dressed stone (one pair for every wall, so the game's batching merges them). */
 export const masonMats = () => (MATS ??= {
-  // the building's stones in the warm peach and ochre of the cliffs and the coast road (why: code/2026-12-15-masonry-walls-by-rule), each
-  // block its own shade, the foot darker and mossy, rain streaks under the cornice
-  wall: wallStone({ color: 0xf8cca4, foot: 0.7, moss: MASON.moss, streak: 0.32, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.4 } }),
-  trim: trimStone({ color: 0xfcd8b0, foot: 0.6, moss: MASON.moss, streak: 0.12, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.16, each: true } }),
+  // the buildings' own cream sandstone in their own colours, the warmth left to the light; each block its own shade with dark
+  // joints, the foot darker and mossy, rain streaks under the cornice, so a wall reads weathered at the game's distance
+  // (why: code/2026-12-15-masonry-walls-by-rule)
+  wall: wallStone({ foot: 0.85, moss: MASON.moss, streak: 0.5, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } }),
+  trim: trimStone({ foot: 0.75, moss: MASON.moss, streak: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, each: true, dark: 0.55 } }),
 });
 
 /** The runs: chains of sections of one drop, each a list of points in u, and whether it closes on itself. */
@@ -124,9 +125,10 @@ function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false): { v
   const courses: Course[] = [course('plinth', 'plinth', MASON.footing, 'base', tall ? 1.25 : 1), course('cornice', 'cornice', 0, 'top', tall ? 0.8 : 0.6)];
   // a string course on a tall wall, unless it has the row of blind arches to break it up instead
   if (tall && !arched) courses.push(course('band', 'band', MASON.footing + drop * 0.55, 'base', 1.2));
-  // the blind arches: sunk panels under round heads with a hood moulding, standing on the plinth, in every third bay
+  // the blind arches: niches sunk 0.28 m under round heads, framed by a dressed-stone surround (a hood moulding run on
+  // down both jambs to the foot), standing on the plinth, in every third bay
   const ah = Math.min(3.4, drop - 1.2), openings: Openings[] = arched ? [{ id: 'blind', name: 'blind arches', kind: 'window', walls, count: 1, place: 'bays', bayEvery: 3,
-    width: Math.max(1.0, Math.min(2.0, ah * 0.55)), height: ah, sill: MASON.footing + 0.6, head: 'round', depth: 0.14, frame: 0.02, mullions: 0, hood: true }] : [];
+    width: Math.max(1.1, Math.min(2.0, ah * 0.55)), height: ah, sill: MASON.footing + 0.6, head: 'round', depth: 0.28, frame: 0.1, mullions: 0, hood: true, shafts: true }] : [];
   const piers: Piers[] = drop < MASON.minDrop || plain ? [] : [{ id: 'b', name: 'buttresses', kind: 'buttress', place: 'both', width: tall ? 0.9 : 0.7, depth: tall ? 0.6 : 0.4,
     spacing: MASON.spacing, from: 0, to: tall ? 0.45 : 0.34, steps: 2, taper: 0.6, slope: 0.25, walls, corner: 'wrap' }];
   const v: Volume = { id: 'wall', name: 'wall', poly, base: -MASON.footing, top: drop + 0.02, roof: { kind: 'flat', pitch: 0, axis: 'x', edge: 0, eave: 0, verge: 0, thick: 0.2 }, courses, piers, openings };

@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "academy-lodge",
  "cell": 1.2,
- "notes": "A low academy range along the north road, south of the road to the yard (district.scene.json, greybox.py): kept to two storeys so the camera, looking north, sees the road behind it. Its front (plan +y) faces the road to the yard, its ridge along it.",
+ "notes": "A low academy range along the north road, south of the road to the yard (district.scene.json, greybox.py): kept to one storey so the camera, looking north, sees the road and the walkers behind it. Its front (plan +y) faces the road to the yard, its ridge along it.",
  "volumes": [
   {
    "id": "v1",
@@ -26,7 +26,7 @@
     ]
    ],
    "base": 0,
-   "top": 5.6,
+   "top": 3.4,
    "roof": {
     "kind": "gable",
     "pitch": 46,
@@ -84,15 +84,6 @@
       "width": 0.2,
       "every": 0.7
      }
-    },
-    {
-     "id": "c4",
-     "name": "stringcourse",
-     "profile": "band",
-     "at": 2.8,
-     "from": "base",
-     "scale": 1.3,
-     "wrap": true
     }
    ],
    "piers": [
@@ -142,7 +133,7 @@
       3,
       0
      ],
-     "rows": 2,
+     "rows": 1,
      "every": 2.6,
      "place": "bays",
      "tracery": true,
@@ -173,7 +164,7 @@
     ]
    ],
    "base": 0,
-   "top": 5.2,
+   "top": 3.0,
    "roof": {
     "kind": "gable",
     "pitch": 46,
@@ -217,15 +208,6 @@
       "width": 0.2,
       "every": 0.7
      }
-    },
-    {
-     "id": "c4",
-     "name": "stringcourse",
-     "profile": "band",
-     "at": 2.7,
-     "from": "base",
-     "scale": 1.3,
-     "wrap": true
     }
    ],
    "piers": [
@@ -274,7 +256,7 @@
       3,
       0
      ],
-     "rows": 2,
+     "rows": 1,
      "every": 2.5,
      "place": "bays",
      "tracery": true,

@@ -16,6 +16,7 @@ import { setupStage } from '../kit-render';
 import { contactShade } from '../building/contact';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
+import { arcadeBays, newArcade, newPassage, passageCuts } from '../building/arcade';
 import { emblems, gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, trimStone, wallStone, EMBLEMS, PAINTS } from '../building/surface';
 import { newOpenings, placedOpenings, type Lost } from '../building/openings';
 import { alignCamera, facing, poseOf } from '../building/align';
@@ -24,7 +25,7 @@ import { newDormers } from '../building/roofs';
 import { expand, newFeature, newTurret, ownerOf, valid, type Feature, type FeatureKind } from '../building/features';
 import { wingRects } from '../building/wings';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../building/trim';
-import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
+import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Passage, type Pt, type RoofKind, type Volume, PAINTABLE } from '../building/model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -155,7 +156,7 @@ function setHover(s: StoneRef | null) {
   if (s?.vol === hoverStone?.vol && s?.key === hoverStone?.key) return;
   hoverStone = s; applyHover();
 }
-const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.opening', '.colsec'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
+const stoneCard = (s: StoneRef) => $('inspect').querySelector<HTMLElement>(['.stone', '.stairs', '.dormer', '.opening', '.colsec', '.arcsec'].map((c) => `${c}[data-${s.key[0]}="${s.key.slice(2)}"]`).join(', '));
 /** true while a volume, wall or corner is being dragged: everything turns see-through, with its edges and centres drawn */
 let aligning = false;
 const PAVING = paving(800);
@@ -889,7 +890,7 @@ let tab: Tab = (TABS.find((t) => t[0] === localStorage.getItem('building.tab'))?
 /** Which tab a section of the volume panel belongs under. */
 function tabOf(s: HTMLElement): Tab {
   const h = s.querySelector<HTMLElement>(':scope > h4'), title = (h?.querySelector('span:nth-child(2)')?.textContent ?? h?.textContent ?? '').trim();
-  return s.classList.contains('roofsec') ? 'roof' : s.classList.contains('colsec') || s.classList.contains('stairs') || title === 'Walls' ? 'shape' : title === 'Windows and doors' ? 'open' : title === 'Paint' ? 'paint' : 'stone';
+  return s.classList.contains('roofsec') ? 'roof' : s.classList.contains('colsec') || s.classList.contains('stairs') || title === 'Walls' ? 'shape' : title === 'Windows and doors' || title === 'Arches' ? 'open' : title === 'Paint' ? 'paint' : 'stone';
 }
 /**
  * Splits one volume's panel into tabs: a bar under its name, and only the showing tab's sections drawn. A piece
@@ -1078,6 +1079,7 @@ function drawInspect() {
     </div>
     ${featuresHTML(v)}
     ${openingsHTML(v)}
+    ${archesHTML(v)}
     ${columnsHTML(v)}
     ${stairsHTML(v)}
     ${paintHTML(v)}
@@ -1150,6 +1152,50 @@ function drawInspect() {
       commit();
     };
     if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
+  });
+  // arches: the arcade's fields and each gate passage's card
+  if ($('v-arc')) $('v-arc').onchange = (e) => { if ((e.target as HTMLInputElement).checked) v.arcade = newArcade(); else delete v.arcade; commit(); };
+  box.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.arcsec [data-af]').forEach((i) => {
+    i.onchange = () => {
+      const a = v.arcade; if (!a) return;
+      const k = i.dataset.af!, rec = a as unknown as Record<string, unknown>;
+      if (i instanceof HTMLInputElement && i.type === 'checkbox') { if (i.checked) rec[k] = true; else delete rec[k]; }
+      else if (k === 'head') a.head = i.value as typeof a.head;
+      else { const x = Number(i.value); if (!Number.isFinite(x)) return; rec[k] = Math.max(k === 'bay' ? 0.5 : 0.1, x); }
+      commit();
+    };
+  });
+  box.querySelectorAll<HTMLElement>('.arcsec > .walls [data-wall]').forEach((b) => {
+    const k = b.dataset.wall!, a = v.arcade!;
+    b.onclick = () => {
+      hotWall = null;
+      if (k === 'all') delete a.walls;
+      else { const i = Number(k), next = !a.walls ? [i] : a.walls.includes(i) ? a.walls.filter((w) => w !== i) : [...a.walls, i].sort((x, y) => x - y); if (next.length === v.poly.length) delete a.walls; else a.walls = next; }
+      commit();
+    };
+    if (k !== 'all') { b.onmouseenter = () => { hotWall = Number(k); rebuildOverlay(); }; b.onmouseleave = () => { hotWall = null; rebuildOverlay(); }; }
+  });
+  if ($('v-addg')) $('v-addg').onclick = () => { (v.passages ??= []).push(newPassage(v)); commit(); };
+  box.querySelectorAll<HTMLElement>('.passage').forEach((row) => {
+    const ps = v.passages ?? [], g = ps.find((x) => x.id === row.dataset.g);
+    if (!g) return;
+    const ref: StoneRef = { vol: v.id, key: `g:${g.id}` };
+    row.onmouseenter = () => setHover(ref); row.onmouseleave = () => setHover(null);
+    if (focusStone?.vol === ref.vol && focusStone.key === ref.key) row.classList.add('focus');
+    row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-gf]').forEach((i) => {
+      i.onchange = () => {
+        const k = i.dataset.gf!, rec = g as unknown as Record<string, unknown>;
+        if (i instanceof HTMLInputElement && i.type === 'checkbox') { if (i.checked) rec[k] = true; else delete rec[k]; }
+        else if (k === 'name') g.name = i.value;
+        else if (k === 'head') g.head = i.value as Passage['head'];
+        else if (k === 'wall') g.wall = Number(i.value);
+        else { const x = Number(i.value); if (!Number.isFinite(x)) return; rec[k] = k === 'shift' ? x : Math.max(0.6, x); }
+        commit();
+      };
+    });
+    row.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => {
+      b.onclick = () => { if (b.dataset.act === 'hide') { if (g.hidden) delete g.hidden; else g.hidden = true; } else if (b.dataset.act === 'del') { v.passages = ps.filter((x) => x !== g); if (!v.passages.length) delete v.passages; } commit(); };
+    });
   });
   $('v-rcopy').onclick = () => setClip({ kind: 'roof', name: `${v.name}'s roof`, data: v.roof });
   if ($('v-dormer')) $('v-dormer').onclick = () => { (v.roof.dormers ??= []).push(newDormers(v)); commit(); };
@@ -1300,6 +1346,33 @@ function wireFeatures(v: Volume, box: HTMLElement) {
 }
 /** Says an old 'paired' colonnade the plain way: two together, stops at the ends only. */
 function plainCluster(c: NonNullable<Volume['colonnade']>) { if (!c.paired) return; if (c.cluster == null) { c.cluster = 2; c.spacing = 0; } delete c.paired; }
+/**
+ * The arches section: an open arcade (the volume hollow, its chosen walls opening in arches on piers) and gate
+ * passages (arched ways straight through the volume), each a card. why: code/2026-12-15-building-arcades
+ */
+function archesHTML(v: Volume): string {
+  const a = v.arcade, af = (label: string, k: string, val: number, stepBy: number, tip: string) => fld(label, `<input type="number" data-af="${k}" value="${+val.toFixed(3)}" step="${stepBy}">`, 'm', tip);
+  const heads = (cur: string, flat: boolean) => ['round', 'pointed', 'low', ...(flat ? ['flat'] : [])].map((h) => opt(h, cur)).join('');
+  const chk = (attr: string, k: string, on: boolean | undefined, label: string, tip: string) => `<label class="chk" title="${tip}"><input type="checkbox" ${attr}="${k}" ${on ? 'checked' : ''}> ${label}</label>`;
+  const bays = a ? arcadeBays(v, doc).length : 0, cuts = passageCuts(v, doc), names = wallNames(v);
+  return `<div class="sec arcsec" data-a="arcade"><h4>Arches</h4>
+    ${v.colonnade ? '<p class="meta">A volume on columns takes no arches.</p>' : `<label class="chk" title="A cloister walk or loggia: the volume is hollow, its walls this thick, and the chosen walls open in arches on piers down to the ground. Walked through in the game: only the piers and the shut walls stand in the way"><input type="checkbox" id="v-arc" ${a ? 'checked' : ''}> Open arcade</label>
+    ${a ? `<div class="fields">${af('About every', 'bay', a.bay, 0.1, 'About this far from one pier to the next along a wall')}${af('Piers', 'pier', a.pier, 0.05, 'How wide each pier between two arches is (the end ones are at least the wall\'s thickness)')}
+      ${af('Walls', 'thick', a.thick, 0.05, 'How thick the walls are: the arches\' depth, and how far in the inner walls stand')}${af('Springs at', 'spring', a.spring, 0.1, 'How high above the base each arch springs; lowered when its crown would come within 0.2 m of the wall top')}
+      ${fld('Head', `<select data-af="head">${heads(a.head, false)}</select>`, '', 'The shape of each arch')}<span></span></div>
+      ${chk('data-af', 'hood', a.hood, 'Hood moulding', 'A moulding round each arch\'s head on the outside')}${chk('data-af', 'impost', a.impost, 'Imposts', 'A block on each pier where its arch springs')}${chk('data-af', 'keystone', a.keystone, 'Gilt keystone', 'A gilt keystone at each arch\'s crown')}
+      ${wallChips(a, v)}<p class="meta">${bays ? `${bays} arch${bays > 1 ? 'es' : ''}.` : 'No arch fits: the walls are too short or too low.'} Its arcaded walls take no windows or doors; give a lean-to (shed) roof whose low edge is the arcaded wall.</p>` : ''}
+    ${a ? '' : `${(v.passages ?? []).map((g) => `<div class="stone passage ${g.hidden ? 'hid' : ''}" data-g="${g.id}">
+      <div class="hd">${glyph('door')}<input data-gf="name" value="${esc(g.name)}" title="This passage's name">${eye(g)}<button class="btn icon quiet" data-act="del" title="Remove">✕</button></div>
+      ${g.hidden || cuts.some((c) => c.p === g) ? '' : '<p class="meta lost" style="color:#b3541e" title="A passage must stay 0.3 m clear of its wall\'s ends and 0.2 m under the wall top, and spring at least 0.8 m up">Left out: it does not fit the wall</p>'}
+      <div class="fields">${fld('Enters by', `<select data-gf="wall">${names.map((n, i) => `<option value="${i}" ${i === g.wall ? 'selected' : ''}>${n} wall</option>`).join('')}</select>`, '', 'The wall it enters by; it runs straight through and out of the wall on the far side')}${fld('Head', `<select data-gf="head">${heads(g.head, true)}</select>`, '', 'The shape of its arch')}
+        ${fld('Width', `<input type="number" data-gf="width" value="${g.width}" step="0.1">`, 'm', 'How wide the way is')}${fld('Height', `<input type="number" data-gf="height" value="${g.height}" step="0.1">`, 'm', 'From the ground to the crown')}
+        ${fld('Moved along', `<input type="number" data-gf="shift" value="${g.shift ?? 0}" step="0.1">`, 'm', 'Moved this far along its wall from the middle')}<span></span></div>
+      ${chk('data-gf', 'hood', g.hood, 'Hood moulding', 'A moulding round its head on both faces')}${chk('data-gf', 'impost', g.impost, 'Imposts', 'A block either side where the arch springs')}${chk('data-gf', 'keystone', g.keystone, 'Gilt keystone', 'A gilt keystone at its crown on both faces')}
+    </div>`).join('')}
+    <div class="row"><button class="btn" id="v-addg" title="An arched way straight through the volume, walked through in the game">Add a gate passage</button></div>`}`}
+  </div>`;
+}
 /** The columns section: whether the volume stands on columns, and how. */
 function columnsHTML(v: Volume): string {
   const c = v.colonnade, cf = (label: string, k: string, val: number, stepBy: number, tip: string) => fld(label, `<input type="number" data-cf="${k}" value="${val}" step="${stepBy}">`, 'm', tip);
@@ -1755,7 +1828,7 @@ void surfacesReady().then(() => setTimeout(() => { (window as unknown as { __rea
 cv.addEventListener('pointerdown', () => handleTip(null));
 // a press on a feature's card selects the feature, so its handles show in the view
 $('inspect').addEventListener('pointerdown', (ev) => {
-  const v = one(), card = (ev.target as HTMLElement).closest<HTMLElement>('.stone, .colsec'), k = card ? (['c', 'p', 'd', 'o', 'k'] as const).find((x) => card.dataset[x] != null) : undefined;
+  const v = one(), card = (ev.target as HTMLElement).closest<HTMLElement>('.stone, .colsec, .arcsec'), k = card ? (['c', 'p', 'd', 'o', 'k', 'g', 'a'] as const).find((x) => card.dataset[x] != null) : undefined;
   if (!v || !card || !k) return;
   const key = `${k}:${card.dataset[k]}`;
   if (focusStone?.vol === v.id && focusStone.key === key) return;

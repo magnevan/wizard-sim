@@ -49,6 +49,8 @@ export const GROUND_U = {
   grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 },
   /** the lawn's own tile and its size (u), so a margin tuft takes the colour of the ground at its root */
   grLawn: { value: null as THREE.Texture | null }, grLawnS: { value: 5 },
+  /** a mood's lusher grass (mood.ts Mood.lush): 0 the lawn as painted, 1 greener and more saturated */
+  grLush: { value: 0 },
   /** flowers: the blossom sheet (foliage-blossoms.png) and a second map per cell: how much a flowering plant spills
    * its blossoms into the grass round it (A) and their colour (RGB) */
   grBloom: { value: null as THREE.Texture | null }, grBloomOn: { value: 0 },
@@ -442,7 +444,7 @@ vec3 grPushAt(vec2 p) {
 `;
 export const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8];
+uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8];
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
 float grSheenK = 0.0, grTuftK = 1.0;
 // the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
@@ -807,6 +809,9 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   }
   if (canopy > 0.01) { vec4 lv = grLeaves(p, canopy * (0.65 + 0.35 * bare)); c = mix(c, lv.rgb, lv.a); }
   #endif
+  // a mood's lusher grass: greener and more saturated, the bare earth left alone
+  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.5 * grLush) * mix(vec3(1.0), vec3(0.9, 1.08, 0.78), grLush);
+    c = mix(c, max(lc, 0.0), 1.0 - bare); }
   // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
   grSheenK *= (1.0 - bare) * (1.0 - 0.42 * s.b);
@@ -1138,14 +1143,14 @@ uniform vec4 clSunD, clShadeK, clHBox; uniform sampler2D clHt; uniform float clW
 float leafShade(vec3 wp) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
   vec2 q = wp.xz - s.xz / sy * wp.y;
-  float pn = clN(q / (30.0 * sz) + 5.3) * 0.65 + clN(q / (11.0 * sz) + 1.7) * 0.35;
-  float lfPatch = smoothstep(0.36, 0.5, pn);
+  float pn = clN(q / (26.0 * sz) + 5.3) * 0.65 + clN(q / (9.0 * sz) + 1.7) * 0.35;
+  float lfPatch = smoothstep(0.42, 0.54, pn);   // about a third of the ground lies under trees
   if (lfPatch <= 0.0) return 0.0;
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
-  vec2 l = (vec2(dot(q, a) * sy * 0.7, dot(q, b)) + sway) / (1.6 * sz);   // streaked away from a low sun
-  float lv = clN(l) * 0.5 + clN(l * 2.3 + 7.1) * 0.32 + clN(l * 5.3 + 3.3) * 0.18;
-  return lfPatch * smoothstep(0.34, 0.48, lv) * clShadeK.x;   // holes in the crowns let flecks of sun through
+  vec2 l = (vec2(dot(q, a) * sy * 1.1, dot(q, b)) + sway) / (0.9 * sz);   // leaf clusters, drawn out a little from a low sun
+  float lv = clN(l) * 0.45 + clN(l * 2.1 + 7.1) * 0.35 + clN(l * 4.7 + 3.3) * 0.2;
+  return lfPatch * smoothstep(0.38, 0.56, lv) * clShadeK.x;   // holes in the crowns let flecks of sun through
 }
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
 // contact shade, 0 to 1, from the heights seen from above: ground under the foot of what stands round it, and an
@@ -1185,7 +1190,8 @@ export function cloudify(root: THREE.Object3D) {
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
               #ifndef CL_CLEAR
-              if (clShadeK.x > 0.0) { float lf = leafShade(clW); reflectedLight.directDiffuse *= 1.0 - lf; reflectedLight.directSpecular *= 1.0 - lf; }
+              if (clShadeK.x > 0.0) { float lf = leafShade(clW);   // leaf shade keeps a cool share of the sun: blue-green on grass, lavender on stone
+                reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(0.3, 0.38, 0.56), lf); reflectedLight.directSpecular *= 1.0 - lf; }
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct; }
               #endif

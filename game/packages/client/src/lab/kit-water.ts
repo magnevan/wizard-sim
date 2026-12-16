@@ -231,7 +231,7 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         float depthM = 0.12 + max(d, 0.0) * ${fl(1 / U_PER_M)} * ${fl(L.slope)};
         vec3 bed = mix(wShallow, wSand, sandy);
         float shallowBed = 1.0 - smoothstep(0.4, 3.0, d);
-        bed += causticLace(cp, t * 0.8, cFoot) * ${fl(L.caustic)} * shallowBed * mix(vec3(0.75, 0.95, 1.0), vec3(1.0), sandy);
+        bed += causticLace(cp, t * 0.8, cFoot) * ${fl(L.caustic)} * (1.0 + 0.35 * mdSun.w) * shallowBed * mix(vec3(0.75, 0.95, 1.0), vec3(1.0), sandy);
         vec3 T = beerTransmittance(wExt, 2.0 * depthM);                   // down to the bed and back up
         vec3 c = bed * T + wDeep * (1.0 - T);
         c *= 1.0 + 0.1 * fbm(p * 0.35 + t * 0.03, 3);                     // a broad, slow variation, so no two places match
@@ -268,7 +268,8 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         if (mdSun.w > 0.0) {
           vec2 sH = normalize(mdSun.xz + vec2(1e-4));
           float tip = smoothstep(0.08, 0.4, dot(wN.xz, sH));
-          float spark = smoothstep(0.62, 0.9, valueNoise(vWPos.xz * 2.2 + vec2(t * 0.9, -t * 0.7)) * 0.6 + valueNoise(vWPos.xz * 6.5 - t * 1.4) * 0.4);
+          float band = 0.3 + 0.7 * smoothstep(0.35, 0.7, valueNoise(vec2(dot(vWPos.xz, sH) * 0.07, dot(vWPos.xz, vec2(-sH.y, sH.x)) * 0.3) + t * 0.04));
+          float spark = band * smoothstep(0.6, 0.76, valueNoise(vWPos.xz * 4.5 + vec2(t * 0.9, -t * 0.7)) * 0.55 + valueNoise(vWPos.xz * 11.0 - t * 1.4) * 0.45);
           float side = smoothstep(-24.0, 30.0, dot(vWPos.xz - cameraPosition.xz, sH));
           wSheen += vec3(1.0, 0.86, 0.64) * mdSun.w * tip * (0.12 + 1.6 * spark) * (0.25 + 0.75 * side) * (1.0 - foam) * calm;
         }

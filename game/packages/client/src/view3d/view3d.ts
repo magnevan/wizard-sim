@@ -153,6 +153,7 @@ export class View3D implements GameView {
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.setShadowSize(this.shadowAsk);
     setWaterColours(m.water);
+    GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
     this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
     this.heightMap?.dispose(); this.heightMap = null; MOOD_U.mdHeight.value = null;
     for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }

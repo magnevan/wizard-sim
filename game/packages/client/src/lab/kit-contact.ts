@@ -41,20 +41,99 @@ function thin(pts: Pt[], step: number): Pt[] {
   return out;
 }
 
-/** A thing's foot as found: its outline in plan (metres, world x and z) and the floor's height there (metres). */
+/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres). */
 export type Foot = { pts: Pt[]; h: number };
 
+/** m: the grain the ground contact is found at, how long a straight side may run before it is cut (so the noise wanders along it), and the most a foot piece may be across before a sparse one is cut up. */
+const GRAIN = 0.1, SIDE = 0.15, CHUNK = 0.8;
+
 /** Feet already found, in their thing's own frame, by piece and scale (every lamp of a scene is one lamp). */
-const LOCAL = new Map<string, { pts: THREE.Vector3[] } | null>();
+const LOCAL = new Map<string, { lo: number; outlines: Pt[][] }>();
 /** Forget the feet found (a new kit: pieces may have changed). */
 export function clearFeet() { LOCAL.clear(); }
 
 /**
- * A thing's foot (metres, world), from its solid meshes (foliage and see-through parts left out): the hull of its
- * points within FOOT of its lowest, or null if it has none or stands off the floor (`floor`, metres) by more than 0.2 m.
- * Found once for each `key` in the thing's own frame, and moved to where this one stands.
+ * Where a thing's solid meshes meet the floor, in its own frame: every triangle's part below FOOT over the floor (its
+ * origin, y 0; or over its lowest point, if that is higher) marked on a grid of `cell`, then each run of touching
+ * cells outlined (its hull). A run that fills little of its hull (the lines of a tent's walls, a fence's rails) is cut
+ * into CHUNK squares first, so the outline never closes across an opening. Legs and posts stay apart: a cot is four
+ * small feet, a tent's posts each their own.
  */
-export function footOf(g: THREE.Object3D, floor: number, key: string): Foot | null {
+export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, THREE.Vector3]>, cut: number, cell: number): Pt[][] {
+  const on = new Set<number>(), key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
+  const mark = (x: number, z: number) => on.add(key(Math.floor(x / cell), Math.floor(z / cell)));
+  for (const [a, b, c] of tris) {
+    if (Math.min(a.y, b.y, c.y) > cut) continue;
+    // the triangle's part at or below the cut (clipped against y <= cut), in plan
+    const poly: Pt[] = [], vs = [a, b, c];
+    for (let k = 0; k < 3; k++) {
+      const p = vs[k], q = vs[(k + 1) % 3];
+      if (p.y <= cut) poly.push([p.x, p.z]);
+      if ((p.y <= cut) !== (q.y <= cut)) { const t = (cut - p.y) / (q.y - p.y); poly.push([p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t]); }
+    }
+    // its edges (a wall's foot seen from above is a line) and its inside
+    for (let k = 0; k < poly.length; k++) {
+      const p = poly[k], q = poly[(k + 1) % poly.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / (cell / 2)) + 1;
+      for (let s = 0; s <= n; s++) mark(p[0] + ((q[0] - p[0]) * s) / n, p[1] + ((q[1] - p[1]) * s) / n);
+    }
+    // (a steep face seen from above is no wider than its edges: nothing inside it to fill)
+    if (poly.length < 3 || Math.abs(poly.reduce((s, p, k) => { const q = poly[(k + 1) % poly.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2 < cell * cell) continue;
+    const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]);
+    for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++) for (let j = Math.floor(Math.min(...zs) / cell); j <= Math.floor(Math.max(...zs) / cell); j++) {
+      const x = (i + 0.5) * cell, z = (j + 0.5) * cell;
+      let inside = false;
+      for (let k = 0, l = poly.length - 1; k < poly.length; l = k++) if ((poly[k][1] > z) !== (poly[l][1] > z) && x < ((poly[l][0] - poly[k][0]) * (z - poly[k][1])) / (poly[l][1] - poly[k][1]) + poly[k][0]) inside = !inside;
+      if (inside) on.add(key(i, j));
+    }
+  }
+  // runs of touching cells (diagonals too), each outlined
+  const seen = new Set<number>(), out: Pt[][] = [];
+  const outline = (all: [number, number][]) => { const cells = all.filter(([i, j]) => !(on.has(key(i - 1, j)) && on.has(key(i + 1, j)) && on.has(key(i, j - 1)) && on.has(key(i, j + 1)))); return hull((cells.length ? cells : all).flatMap(([i, j]): Pt[] => [[i * cell, j * cell], [(i + 1) * cell, j * cell], [(i + 1) * cell, (j + 1) * cell], [i * cell, (j + 1) * cell]])); };
+  const area = (pl: Pt[]) => Math.abs(pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  for (const k0 of on) {
+    if (seen.has(k0)) continue;
+    const run: [number, number][] = [], stack = [k0];
+    seen.add(k0);
+    while (stack.length) {
+      const k = stack.pop()!, i = Math.floor(k / 65536) - 32768, j = (k % 65536) - 32768;
+      run.push([i, j]);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const q = key(i + di, j + dj);
+        if (on.has(q) && !seen.has(q)) { seen.add(q); stack.push(q); }
+      }
+    }
+    const pl = outline(run), a = area(pl);
+    if (a > CHUNK * CHUNK && (run.length * cell * cell) / a < 0.6) {
+      // sparse: cut into squares, each outlined alone
+      const by = new Map<string, [number, number][]>(), n = Math.max(1, Math.round(CHUNK / cell));
+      for (const c of run) { const k = `${Math.floor(c[0] / n)},${Math.floor(c[1] / n)}`; by.set(k, [...(by.get(k) ?? []), c]); }
+      for (const cs of by.values()) out.push(outline(cs));
+    } else out.push(pl);
+  }
+  return out.filter((pl) => pl.length >= 3);
+}
+
+/** A mesh's triangles that reach below `cut`, moved by `at` (its points moved once; the rest never made). */
+function* trianglesOf(m: THREE.Mesh, at: THREE.Matrix4, cut: number): Generator<[THREE.Vector3, THREE.Vector3, THREE.Vector3]> {
+  const pos = m.geometry.attributes.position as THREE.BufferAttribute, idx = m.geometry.index, n = idx ? idx.count : pos.count, e = at.elements;
+  // (heights first, for every point: most triangles stand wholly above the cut and need no more)
+  const ys = new Float32Array(pos.count);
+  for (let k = 0; k < pos.count; k++) ys[k] = e[1] * pos.getX(k) + e[5] * pos.getY(k) + e[9] * pos.getZ(k) + e[13];
+  const of = (k: number) => (idx ? idx.getX(k) : k), pt = (k: number) => new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(at);
+  for (let k = 0; k + 2 < n; k += 3) {
+    const a = of(k), b = of(k + 1), c = of(k + 2);
+    if (ys[a] > cut && ys[b] > cut && ys[c] > cut) continue;
+    yield [pt(a), pt(b), pt(c)];
+  }
+}
+
+/**
+ * A thing's feet (metres, world): where its solid meshes (foliage, shadow proxies and see-through parts left out) meet
+ * the floor (contactOutlines), laid at the floor's height (`floor`, metres) however deep the piece is sunk in it; none
+ * if it stands more than 0.2 m off its floor. Found once for each `key` in the thing's own frame, and moved to where
+ * this one stands.
+ */
+export function feetOf(g: THREE.Object3D, floor: number, key: string): Foot[] {
   g.updateMatrixWorld(true);
   // (a piece drawn from one of several models is told apart by its meshes)
   const ids: number[] = [];
@@ -62,34 +141,40 @@ export function footOf(g: THREE.Object3D, floor: number, key: string): Foot | nu
   key += '|' + ids.join(',');
   let local = LOCAL.get(key);
   if (local === undefined) {
-    const toLocal = g.matrixWorld.clone().invert(), at = new THREE.Matrix4(), sc = new THREE.Vector3().setFromMatrixScale(g.matrixWorld);
+    const toLocal = g.matrixWorld.clone().invert(), sc = new THREE.Vector3().setFromMatrixScale(g.matrixWorld);
     let lo = Infinity;
     const meshes: { m: THREE.Mesh; at: THREE.Matrix4 }[] = [];
     g.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.userData.foliage || m.userData.foliageProxy || (m.material as THREE.Material).transparent || !m.visible) return;
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      const mat = at.multiplyMatrices(toLocal, m.matrixWorld).clone();
+      const mat = new THREE.Matrix4().multiplyMatrices(toLocal, m.matrixWorld);
       lo = Math.min(lo, m.geometry.boundingBox!.clone().applyMatrix4(mat).min.y); meshes.push({ m, at: mat });
     });
-    local = null;
-    if (meshes.length) {
-      const cut = lo + (FOOT * M) / (sc.y || 1), pts: Pt[] = [], v = new THREE.Vector3();
-      for (const { m, at: mat } of meshes) {
-        const pos = m.geometry.attributes.position as THREE.BufferAttribute, step = Math.max(1, Math.floor(pos.count / 20000));
-        for (let k = 0; k < pos.count; k += step) { v.fromBufferAttribute(pos, k).applyMatrix4(mat); if (v.y <= cut) pts.push([v.x, v.z]); }
-      }
-      const h = hull(pts);
-      if (h.length >= 3) local = { pts: h.map(([x, z]) => new THREE.Vector3(x, lo, z)) };
+    local = { lo, outlines: [] };
+    if (meshes.length && lo <= (0.2 * M) / (sc.y || 1)) {
+      const cut = Math.max(lo, 0) + (FOOT * M) / (sc.y || 1);
+      local.outlines = contactOutlines((function* () { for (const { m, at } of meshes) yield* trianglesOf(m, at, cut); })(), cut, (GRAIN * M) / (sc.x || 1));
     }
     LOCAL.set(key, local);
   }
-  if (!local) return null;
-  const w = local.pts.map((p) => p.clone().applyMatrix4(g.matrixWorld));
-  const h = w[0].y / M;
-  if (Math.abs(h - floor) > 0.2) return null;
-  const pts = thin(w.map((p): Pt => [p.x / M, p.z / M]), 0.08);
-  return pts.length >= 3 ? { pts, h } : null;
+  const v = new THREE.Vector3();
+  // (its lowest point in the world, or where it meets its own origin's level if sunk below it, against the floor)
+  if (local.outlines.length && v.set(0, Math.max(local.lo, 0), 0).applyMatrix4(g.matrixWorld).y / M - floor > 0.2) return [];
+  return local.outlines.map((pl) => {
+    const w = pl.map(([x, z]): Pt => { v.set(x, 0, z).applyMatrix4(g.matrixWorld); return [v.x / M, v.z / M]; });
+    return { pts: subdivide(thin(w, 0.04), SIDE), h: floor };
+  }).filter((f) => f.pts.length >= 3);
+}
+
+/** A closed outline with no side longer than `most` (cut evenly). */
+function subdivide(pts: Pt[], most: number): Pt[] {
+  const out: Pt[] = [];
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / most);
+    for (let s = 0; s < n; s++) out.push([p[0] + ((q[0] - p[0]) * s) / n, p[1] + ((q[1] - p[1]) * s) / n]);
+  });
+  return out;
 }
 
 /** The foot's outline with each point's way out (unit), ready for a contact band and tufts. */
@@ -146,7 +231,7 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
     const line = footLine(f);
     let area = 0;
     for (let i = 0; i < f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
-    const reach = Math.min(FILM.outMax, FILM.out + 0.2 * Math.sqrt(Math.abs(area) / 2));
+    const reach = Math.min(FILM.outMax, FILM.out * Math.min(1, 0.4 + 1.2 * Math.sqrt(Math.abs(area) / 2)) + 0.2 * Math.sqrt(Math.abs(area) / 2));
     ringFilm(line, reach, f.h, pos, col, idx);
     tufts.push(...footTufts(line, true, f.h, FILM.tuftStep, FILM.tuft));
   }
@@ -159,7 +244,8 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
   // (as the steps' contact film: unlit, the same dark over lit and shaded floor, pulled toward the camera so it wins)
   filmMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mesh = new THREE.Mesh(geo, filmMat);
-  mesh.name = 'foot-contact'; mesh.renderOrder = 1; mesh.raycast = () => undefined;
+  mesh.name = 'foot-contact'; mesh.raycast = () => undefined;
+  mesh.renderOrder = 0.5;   // (before the glyph lines, renderOrder 1, so their glow lies over the film, never dimmed by it)
   mesh.userData.noFade = true;   // flat on the floor: never an occluder to fade, and not stood on (view3d/kit-scene.ts)
   return { mesh, tufts };
 }

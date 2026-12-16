@@ -20,6 +20,7 @@ import {
 } from '@wizard-sim/sim';
 import { PERIOD, demoInput, type Demo } from './demo';
 import { setupStage } from './lab/kit-render';
+import { setLiveScope } from './art/model-pose';
 import { Bodies3D } from './view3d/bodies';
 import { Spells3D } from './view3d/spells3d';
 import { FOV, PITCH } from './view3d/camera3d';
@@ -145,7 +146,9 @@ export class Preview3D {
     this.cam.lookAt(look); this.cam.updateMatrixWorld();
     this.floor.position.copy(toScene(mx, WIZ[1]));
     this.sun.position.copy(look).add(new THREE.Vector3(-30, 40, 22)); this.sun.target.position.copy(look);
-    this.bodies.update(w, this.alpha, now, toScene);
+    // its own blend memory: seat 0 here would otherwise share the game's seat 0 wizard's
+    setLiveScope('help|');
+    try { this.bodies.update(w, this.alpha, now, toScene); } finally { setLiveScope(''); }
     this.spells.frame(w, w.clock[0] / 60, {
       alpha: this.alpha, localSeat: 0, cam: this.cam,
       castAt: (i) => { const p = this.bodies.castAt(i); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },

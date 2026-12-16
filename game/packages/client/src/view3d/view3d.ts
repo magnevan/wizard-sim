@@ -17,7 +17,7 @@ import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
 import { setWaterColours } from '../lab/kit-water';
 import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
-import { bakeHeights, bakeLamps } from '../lab/lamp-bake';
+import { bakeContact, bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
@@ -163,7 +163,7 @@ export class View3D implements GameView {
     const bake = <T>(fn: () => T): T => { for (const p of trees) batch?.cut(p, true); try { return fn(); } finally { for (const p of trees) batch?.cut(p, false); } };
     if (m.contact) {
       // the contact shade reads the scene's heights (kit-ground.ts cloudify)
-      this.heightMap = bake(() => bakeHeights(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees));
+      this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees));
       MOOD_U.mdHeight.value = this.heightMap.texture; MOOD_U.mdHBox.value.set(0, 0, 1 / w, 1 / d);
     }
     if (m.lamps > 0 && lamps.length) {

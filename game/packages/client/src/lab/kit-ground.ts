@@ -1169,18 +1169,13 @@ float feetShade(vec3 wp, vec3 n) {
   if (n.y < 0.3) return 0.0;
   return max(max(footShade(wp, clFeet[0]), footShade(wp, clFeet[1])), max(footShade(wp, clFeet[2]), footShade(wp, clFeet[3])));
 }
-// contact shade, 0 to 1, from the heights seen from above: ground under the foot of what stands round it (a ring of
-// four lookups at two reaches, the near ring turned 45 degrees from the far), and an upright face toward its own foot
+// contact shade, 0 to 1, from the heights seen from above: ground under the foot of what stands round it (baked into
+// the map's g by lamp-bake.ts bakeContact, for the surface the map sees; a face well under that surface, below an
+// overhang, counts as fully in), and an upright face toward its own foot
 float contactShade(vec3 wp, vec3 n) {
   float up = clamp(n.y, 0.0, 1.0), o = 0.0, foot = 0.0;
   vec2 p = wp.xz + n.xz * 0.7;
-  if (up > 0.3) {
-    for (int i = 0; i < 4; i++) {
-      float an = float(i) * 1.5708 + 0.4; vec2 d = vec2(cos(an), sin(an)), e = vec2(d.x - d.y, d.x + d.y) * 0.7071;
-      o += clamp((clHtAt(p + e * 0.9) - wp.y) / 1.4, 0.0, 1.0) * 0.6 + clamp((clHtAt(p + d * 2.2) - wp.y) / 3.0, 0.0, 1.0) * 0.4;
-    }
-    o = min(1.0, o / 4.0 * 1.8);
-  }
+  if (up > 0.3) { vec2 t = textureLod(clHt, (p - clHBox.xy) * clHBox.zw, 0.0).rg; o = wp.y < t.x - 0.6 ? 1.0 : t.y; }
   // a wall's foot: the ground is the lower of two lookups out from the face, as the coarse height map carries a
   // wall's own height (or a ledge's) a texel out
   if (up < 0.7) { float h = wp.y - min(clHtAt(p), clHtAt(wp.xz + n.xz * 2.2)); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
@@ -1192,7 +1187,7 @@ float contactShade(vec3 wp, vec3 n) {
 // lookups with the surface lifted 4 u toward the sun ask whether the caster stands well above it (still shaded there)
 // or close by (lit), and the filter's disc grows from the sun's own radius to clSoft.x (in the map's uv, from a width
 // in u, so the edge is as wide on every shadow quality). The court's range shadow lands with an edge about a stone wide
-// while a wizard's, a cornice's or a buttress's stays tight. The edge filter takes 12, 8 or 6 lookups by the map's size
+// while a wizard's, a cornice's or a buttress's stays tight. The edge filter takes 8, 6 or 4 lookups by the map's size
 // (the Display menu's Shadows row).
 const CL_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -1213,9 +1208,9 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   float far = 0.0;
   for (int i = 0; i < 2; i++) far += 1.0 - texture(sm, vec3(sc.xy + vogelDiskSample(i, 2, phi + 1.0) * wide * 0.4, sc.z + lift * 4.0));
   vec2 r = vec2(mix(max(rad, 1.0) / size.x, wide, far * 0.5));
-  int n = size.x >= 4096.0 ? 12 : size.x >= 2048.0 ? 8 : 6;
+  int n = size.x >= 4096.0 ? 8 : size.x >= 2048.0 ? 6 : 4;
   float s = 0.0;
-  for (int i = 0; i < 12; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }
+  for (int i = 0; i < 8; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }
   s /= float(n);
   clSh = 1.0 - s;
   return mix(1.0, s, inten);
@@ -1246,7 +1241,7 @@ export function cloudify(root: THREE.Object3D) {
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
               #ifndef CL_CLEAR
-              if (clShadeK.x > 0.0) { float lf = leafShade(clW);   // leaf shade keeps a cool share of the sun: blue-green on grass, lavender on stone
+              if (clShadeK.x > 0.0 && clSh < 0.99) { float lf = leafShade(clW);   // leaf shade keeps a cool share of the sun: blue-green on grass, lavender on stone (none to cut in full cast shadow)
                 reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(0.3, 0.38, 0.56), lf); reflectedLight.directSpecular *= 1.0 - lf; }
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;

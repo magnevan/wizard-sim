@@ -13,7 +13,7 @@ import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
 import { MASON, masonMats, masonryRuns, type WallSeg } from './kit-masonry';
-import { COURSE, flightUpper, PAVE_TINT, STEP, stepPlan, stepRuns } from './kit-steps';
+import { byFacing, COURSE, flightUpper, PAVE_TINT, STEP, stepPlan, stepRuns } from './kit-steps';
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
 import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
@@ -28,7 +28,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WEATHERED, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
-import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 
@@ -167,7 +167,7 @@ export function useKitArt(given: typeof GIVEN) { GIVEN = given; }
 /** A URL by its path under content/generated/: from what was given, or (nothing given) the original from `globbed`. */
 const urlOf = (path: string, globbed: Record<string, string>) => (GIVEN ? GIVEN.urls[path] : globbed[`../../../../content/generated/${path}`]);
 /**
- * A made model's material repainted in the walls' dressed stone (kit-masonry.ts masonMats, peach): its picture
+ * A made model's material repainted in the walls' dressed stone (the academy's warm building stone): its picture
  * redrawn with each pixel's light and shade kept, its hue taken out and the trim's put in; gilt (yellow: green over
  * 0.68 of red, blue under 0.45) left as it was.
  */
@@ -182,8 +182,10 @@ function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMateria
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g = d[i + 1], b = d[i + 2], lum = 0.299 * r + 0.587 * g + 0.114 * b;
     if (b < r * 0.45 && g > r * 0.68) continue;   // gilt
-    const L = 40 + lum * 0.82;   // (its contrast eased, and the building trim's sandstone hue put in, so it reads as that stone, not grey)
-    d[i] = Math.min(255, L * 1.04); d[i + 1] = Math.min(255, L * 0.875); d[i + 2] = Math.min(255, L * 0.715);
+    // its own light and shade kept (a touch deeper in the crevices, so balusters read round), and the walls' warm
+    // building stone's hue put in, so it reads as that stone, not grey (decisions/code/2026-12-16-steps-as-runs.md)
+    const L = (22 + lum * 0.95) * (0.85 + 0.15 * Math.min(1, lum / 120));
+    d[i] = Math.min(255, L * 1.1); d[i + 1] = Math.min(255, L * 0.86); d[i + 2] = Math.min(255, L * 0.6);
   }
   cx.putImageData(px, 0, 0);
   const t = new THREE.CanvasTexture(cv);
@@ -1511,10 +1513,12 @@ export function buildKit(data: KitData): THREE.Group {
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
   root.add(masonryRuns(data.instances.filter(isMasonry) as WallSeg[], yOf, ALONG_RAMP));
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
-  root.add(...stepRuns(data.instances.filter(isStepRun) as WallSeg[], yOf, (upper) => plainStone('tread', upper ? PAVE_TINT[upper] : undefined), data.floors).children);
+  const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
+  const steps = stepRuns(plan, yOf, (upper, riser) => plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined));
+  setStepFeet(steps.userData.feet);   // grass lapping their foot where it meets a lawn (marginGrass, below)
+  root.add(...steps.children);
   // the straight flights take the runs' tint by the same rule
   FLIGHT_UPPER.clear();
-  const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
   for (const it of data.instances) if (it.p.startsWith('connector.flight') && it.style !== 'ramp') FLIGHT_UPPER.set(it, flightUpper(it, plan, data.floors));
   // the kerbs' stones, laid along each whole kerb so they run on across its pieces and are cut to its turns
   if (kerbMat()) {
@@ -1559,18 +1563,20 @@ export function buildKit(data: KitData): THREE.Group {
 }
 
 let PLAIN: Record<string, THREE.Material> | undefined;
+/** How much darker a riser's stone is than its tread's (the steps runs: kit-steps.ts stepRuns; the flights: inBuildingStone). */
+const RISER_SHADE = 0.72;
 /**
  * The walls' stones (kit-masonry.ts masonMats) for shapes that aren't a run: blocks, joints and tone, without the foot,
  * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
  * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
  */
-function plainStone(kind: 'wall' | 'trim' | 'tread', tint?: number): THREE.Material {
+function plainStone(kind: 'wall' | 'trim' | 'tread' | 'riser', tint?: number): THREE.Material {
   PLAIN ??= {};
   const k = tint == null ? kind : `${kind}:${tint}`;
   if (!PLAIN[k]) {
     // (treads: laid by their own coordinates, kit-steps.ts: stones along each tread, a tread and its riser a course apiece)
     const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
-      : bTrimStone({ foot: 0, ...(tint != null ? { color: tint } : {}), blocks: { l: kind === 'tread' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
+      : bTrimStone({ foot: 0, ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
     PLAIN[k] = m;
   }
   return PLAIN[k];
@@ -1627,6 +1633,14 @@ function inBuildingStone(root: THREE.Object3D) {
     m.geometry = geometry(faces);
     const tread = m.userData.tread as string | undefined;
     m.material = tread != null ? plainStone('tread', PAVE_TINT[tread]) : plainStone(m.material === wf ? 'wall' : 'trim');
+    if (tread == null) continue;
+    // a flight's risers in the runs' darker riser stone (as kit-steps.ts stepRuns): split off into a mesh of their own
+    const [up, rest] = byFacing(m.geometry);
+    if (!rest.attributes.position.count) continue;
+    m.geometry.dispose(); m.geometry = up;
+    const r = new THREE.Mesh(rest, plainStone('riser', PAVE_TINT[tread]));
+    r.castShadow = m.castShadow; r.receiveShadow = m.receiveShadow; r.userData = { ...m.userData };
+    m.add(r);
   }
 }
 

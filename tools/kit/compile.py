@@ -526,8 +526,9 @@ def buildings(objs, floor_u, T, G, err, label):
         main = max(under, key=lambda ch: (under[ch], T[ch]['h']))
         h = T[main]['h']
         drops = {}
+        # an open volume (an arcade, a pierced range) gets one too, under its whole outline: a podium its piers stand on
         for v in out:
-            if v['role'] in ('above', 'open'): continue
+            if v['role'] == 'above': continue
             lows = [T[ch]['h'] for ch, u in floor_u.items() if under.get(ch) and u.intersection(gpoly(v)).area > 1e-4]
             if lows and h - min(lows) > 0.01: drops[v['id']] = round(h - min(lows), 4)
         inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'footings': drops} if drops else {})))

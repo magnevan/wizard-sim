@@ -24,5 +24,6 @@ topic: 3D view
 - A landing over lower ground keeps its steps at the main level, so its stairs stop short of the ground below. A porch belongs on the main terrace.
 - The building's own view (building mode) shows no footings: they come from the scene.
 - A building over water gets a footing down to the water's level, as a quay wall would.
+- An open volume (an arcade or a range with gate passages) over lower ground gets a footing under its whole outline, a podium its piers stand on, rather than one under each pier: footings follow a volume's outline. Its piers' share of the ground still decides the main terrace. In the game the walk under it stays at the lower ground's height, so an arcade belongs across a step only at its end bays.
 
 **Record.** [The thread](../../threads/building-kit.md).

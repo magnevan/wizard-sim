@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
-import { clearFeet, contactFilm, footOf, hull } from '../src/lab/kit-contact';
+import { buildingTufts, clearFeet, contactFilm, footOf, hull } from '../src/lab/kit-contact';
 
 const M = 1 / 0.6;
 // a thing standing on the floor at `floor` m: a 1 m box (world units) with a 2 m one on top, its foot the lower box
@@ -35,5 +35,16 @@ describe('contact at the foot', () => {
     const col = mesh!.geometry.getAttribute('color') as THREE.BufferAttribute;
     const a = Array.from({ length: col.count }, (_, i) => col.getW(i));
     expect(Math.max(...a)).toBeGreaterThan(0.3); expect(Math.min(...a)).toBe(0);
+  });
+  test("a building's lawn lap runs along its walls' outside, never inside another of its pieces", () => {
+    // an L of two pieces meeting: [0,4]x[0,2] and [0,2]x[2,4] (metres), the shade's parent standing at (10, 0)
+    const g = new THREE.Group(), inner = new THREE.Group(), shade = new THREE.Mesh();
+    shade.userData = { contact: true, solids: [[[0, 0], [4, 0], [4, 2], [0, 2]], [[0, 2], [2, 2], [2, 4], [0, 4]]] };
+    inner.add(shade); inner.position.set(10 * M, 0, 0); g.add(inner);
+    const tufts = buildingTufts(g, 0);
+    expect(tufts.length).toBeGreaterThan(80);
+    const inL = (x: number, y: number) => (x > 10 && x < 14 && y > 0 && y < 2) || (x > 10 && x < 12 && y >= 2 && y < 4);
+    // each points out of the building: a step out along it is never inside
+    expect(tufts.filter((t) => inL(t.x / M + t.nx * 0.12, t.y / M + t.ny * 0.12)).length).toBe(0);
   });
 });

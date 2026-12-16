@@ -23,7 +23,7 @@ import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
-import { clearFeet, contactFilm, footOf, type Foot } from './kit-contact';
+import { buildingTufts, clearFeet, contactFilm, footOf, type Foot } from './kit-contact';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
@@ -1865,7 +1865,7 @@ export function buildKit(data: KitData): THREE.Group {
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
   const masonry = masonryRuns(data.instances.filter((it) => isMasonry(it) && !RAMP_CORNERS.has(it)) as WallSeg[], yOf, ALONG_RAMP);
   root.add(masonry);
-  const solids: THREE.Object3D[] = [masonry], standing: [Inst, THREE.Object3D][] = [];   // what a vine hangs over and must clear (hangVines)
+  const solids: THREE.Object3D[] = [masonry], standing: [Inst, THREE.Object3D][] = [], buildings: [Inst, THREE.Object3D][] = [];   // what a vine hangs over and must clear (hangVines)
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
   const steps = stepRuns(plan, yOf, (upper, riser) => plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined));
@@ -1897,6 +1897,7 @@ export function buildKit(data: KitData): THREE.Group {
     g.userData.inst = i;
     if (/^(edge|sweep|cliff|joint|connector)\./.test(it.p)) solids.push(g);
     if (standsOnFloor(it)) standing.push([it, g]);
+    if (it.p.startsWith('building.')) buildings.push([it, g]);
     root.add(g);
   });
   // where things stand on the floor: a soft film round their foot, and the lawn lapping it (kit-contact.ts)
@@ -1904,8 +1905,10 @@ export function buildKit(data: KitData): THREE.Group {
   const feet = standing.map(([it, g]) => footOf(g, it.h, `${it.p}|${it.scale ?? 1}`)).filter((f): f is Foot => !!f);
   const film = contactFilm(feet);
   if (film.mesh) root.add(film.mesh);
-  setStepFeet([...steps.userData.feet, ...film.tufts]);
-  console.info(`[kit-contact] ${feet.length} feet of ${standing.length} standing things, in ${Math.round(performance.now() - tFeet)} ms`);
+  // and the lawn lapping the buildings' walls (their shade is their own: building/contact.ts)
+  const walls = buildings.flatMap(([it, g]) => buildingTufts(g, it.h));
+  setStepFeet([...steps.userData.feet, ...film.tufts, ...walls]);
+  console.info(`[kit-contact] ${feet.length} feet of ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);
   // what set pieces bring beyond their own group: vines along the glyph paths near an overgrown one, smoke from a flue
   for (const it of data.instances) {
     const k = KIT_PIECES[it.p];
@@ -1930,13 +1933,14 @@ export function buildKit(data: KitData): THREE.Group {
 
 /**
  * A thing that stands on the floor with a foot of its own (kit-contact.ts): a set piece, a dress piece or a vignette
- * that isn't a plant (grown: its own shade and long grass ring it, kit-ground.ts), a picture laid on the floor, or set
- * up off it (`up`: on a pier's cap, a wall).
+ * that isn't a plant in the ground (grown: its own shade and long grass ring it, kit-ground.ts; a plant grown in a box,
+ * a bed or a topiary's tub, stands on the box's foot), a picture laid on the floor, or set up off it (`up`: on a
+ * pier's cap, a wall).
  */
 function standsOnFloor(it: Inst): boolean {
   if (!/^(setpiece|dress|vignette)\./.test(it.p) || ((it as { up?: number }).up ?? 0) > 0.1) return false;
-  const k = KIT_PIECES[it.p] as (KitPiece & { grow?: unknown }) | undefined;
-  return !k?.grow && k?.class !== 'decal' && k?.class !== 'inlay';
+  const k = KIT_PIECES[it.p] as (KitPiece & { grow?: { box?: unknown } }) | undefined;
+  return (!k?.grow || !!k.grow.box) && k?.class !== 'decal' && k?.class !== 'inlay';
 }
 
 let PLAIN: Record<string, THREE.Material> | undefined;

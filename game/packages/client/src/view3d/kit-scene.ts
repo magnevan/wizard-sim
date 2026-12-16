@@ -6,7 +6,7 @@
  * and a wizard.
  *
  * The compiled scene is imported (a chunk of its own, about 0.5 MB, 80 kB gzipped), not fetched from the map editor's
- * server, so a build carries it. It's committed for that reason: CI never runs Python (the plan's decision 1 does the
+ * server, so a build carries it. It's committed for that reason: the build never runs Python (the plan's decision 1 does the
  * same for the room). The pieces' sizes come from tools/kit/kit.json the same way.
  *
  * Weight (step 6): a room loads only the art its scene uses and the rooms before it haven't (kit-assets.ts), and once
@@ -24,8 +24,8 @@ import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 
-/** Pieces a body stands on besides the floors: flights, steps, and the plaza's disc and inlay (raised a little over the floor). */
-const WALKABLE_PIECE = /^(connector\.flight|edge\.steps|sweep\.steps|setpiece\.plaza-(disc|inlay))/;
+/** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
+const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
 /** Pieces never faded: lying on the ground (kerbs, decals, inlays) or too low to hide anyone. */
 const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.)/;
 /** Pieces that give light at night: their heads go to the baked lamp map (lab/lamp-bake.ts). */
@@ -42,10 +42,14 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   practice: () => import('../lab/kit-practice.json'),
   infirmary: () => import('../lab/kit-infirmary.json'),
   buildings: () => import('../lab/kit-buildings.json'),
+  opening: () => import('../lab/kit-opening.json'),
+  district: () => import('../lab/kit-district.json'),
 };
 
 /** Is there a compiled scene for this room? */
 export const hasScene = (room: string): boolean => Object.prototype.hasOwnProperty.call(SCENES, room);
+/** The scene a room is drawn on, or undefined (it plays on the scene before). */
+export const sceneOf = (room: string): string | undefined => (hasScene(room) ? room : undefined);
 
 /** A piece that can hide a wizard: its box, and (when batched) how to show it on its own while fade.ts cuts it. */
 export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void }
@@ -137,6 +141,8 @@ export class KitScene {
     this.floorGrid = this.data.bake ? heightGrid(this.data.bake.heights, yOf) : null;
     for (const o of kit.children) {
       if (o.userData.floor) { this.walkable.push(o); continue; }
+      // a run of steps drawn whole (lab/kit-steps.ts): stood on like a flight, never in the way
+      if (o.userData.walk) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
       if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
       if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);

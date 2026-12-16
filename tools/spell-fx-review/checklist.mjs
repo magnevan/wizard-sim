@@ -32,6 +32,7 @@ const name = (e) => (e === 'scald' ? 'Steam' : R.ELEMENTS[e].name);
 const rows = new Map();
 for (const q of [...sets.values()].sort((a, b) => a.length - b.length)) for (const cast of CASTS) {
   const s = R.resolve(q, cast);
+  if (s.title === 'Lens') continue; // cut from the game (decisions/design/2026-12-14-lens-cut.md); rules-c.js still has it
   const steam = q.includes('fire') && q.includes('water');
   const look = s.look || (steam && (s.form === 'water' || s.form === 'fire') ? 'scald' : null);
   const self = cast === 'self' ? [...new Set(q)].sort().join('+') : '';
@@ -90,27 +91,30 @@ function p3status(r) {
   if (form === 'shield') {
     if (cast === 'force') return title === 'Blink' ? ['standin', `the blink stand-in (${SI})`] : ['standin', `the blink stand-in, then the element’s own ring where you stood, as drawn on the Rings page (effects.ts blink)`];
     if (cast === 'area' || cast === 'place') return ['standin', /stone|rock/i.test(title) ? `a plain slab (${SI} walls)` : /ice/i.test(title) ? `a slab with a glow sheet (${SI} walls)` : `a tinted sheet with rails and posts, thinning as it weakens, in the lead element’s colour (${SI} walls); the coating not drawn`];
-    if (cast === 'conjure') return ['standin', `a flat arc in front of the wizard while raised, plus the block pose (${SI}, live-pose.ts): every guard looks alike`];
+    if (cast === 'conjure') return ['built', `the guard's model and shell with its emitters, a raise flare, its own reaction to a blocked hit, a parry flash and a Retreat mark (guards.ts), draft 2026-12-13 (shield-10); mixed infusions not drawn`];
     if (cast === 'self') return ['standin', `a ring on the body in the ward’s colour (${SI}); the coat on stone armour not drawn`];
   }
-  if (cast === 'force') return ['standin', title === 'Stored spell' ? `a Sigil glyph on the staff (${SI})` : `the device stand-in (${SI} devices); its shots draw as the element’s own spell`];
-  if (cast === 'area') return ['standin', title === 'Rune motes' ? `motes circling the body (${SI})` : `orbs on a ring in the element’s colour (${SI})`];
-  if (cast === 'place') return ['standin', title === 'Lens' ? `a disc and ring (${SI})` : `drawn over its arming, then pulsing (${SI}); going off draws as the element’s own Place`];
+  // Sigil: Codex's drafts (rounds sigil-1 to sigil-4, 2026-12-13 to 14): lines of light on the floor that rise (fx/sigil.ts, turret.ts, sigil-orbit.ts, device-events.ts, sigil-body.ts)
+  const SD = 'draft 2026-12-14 (sigil-4)';
+  if (cast === 'force') return ['built', `a violet crystal frame (split crown, lower point, glowing runes) round an open diamond where the element’s crystal turns, over a two-ring floor seal, after the concept art; it breathes on its hover, kicks when it fires and dims to slate, settled, while its caster can’t pay a shot; its shot is the element’s own Force from the crystal (sigil.ts, turret.ts), draft 2026-12-14 (sigil-7)`];
+  if (cast === 'area') return ['built', title === 'Rune motes' ? `small hollow diamonds on a drawn ring round the body (sigil-orbit.ts), draft 2026-12-14 (sigil-3)` : `faceted element cores circling on a drawn ring, striking with the element’s impact (sigil-orbit.ts), draft 2026-12-14 (sigil-3)`];
+  if (cast === 'place') return ['built', title === 'Snare glyph' ? `lines drawn taut from the glyph’s points to a collar round the held body (sigil.ts), draft 2026-12-14 (sigil-3)` : `a violet seal with an inner star in the element’s colour and a small jewel per charge; on trigger it flashes and sets off the element’s own Place, its centre dark while it re-arms (device-events.ts, sigil.ts), ${SD}`];
   if (cast === 'conjure') {
     if (title === 'Sculpting wand' || title === 'Arcane wand' || /^Healing hands/.test(title)) return ['standin', `no prop; blows are the blow stand-in (${SI})`];
     return ['prop', 'a 3D prop in the extras’ material (live-pose.ts, infuse.ts); its blows, Heavy and Special are swing and thrust stand-ins'];
   }
-  if (cast === 'self') return ['standin', title.startsWith('Double') ? `a wizard-shaped body over a Sigil ring (${SI})`
-    : title === 'Stacked auras' ? `one pulsing ring in the lead element’s colour (${SI}); the other auras not drawn`
-    : title === 'Bulldoze, coated' ? `one pulsing ring (${SI}); the coats on the shove not drawn`
-    : `one pulsing ring in the element’s colour (${SI}); every aura alike`];
+  if (cast === 'self') return ['built', title === 'Haste' ? `fading violet afterimages of the wizard left along the path while moving, gone at rest (sigil-body.ts, haste-echo.ts), draft 2026-12-14 (sigil-13)`
+    : title === 'Lightning aura' ? `a few channels a second between robe and floor in the strike bolts’ drawing, leaving ionised haze, a faint reach line, and a bolt to each enemy it strikes leaving charged air (sigil-body.ts, lightning.ts), draft 2026-12-14 (sigil-13)`
+    : title === 'Stacked auras' ? `each element’s look layered at reduced strength under one reach line (sigil-body.ts), draft 2026-12-14 (sigil-11)`
+    : title === 'Bulldoze, coated' ? `the aura folds (sigil-body.ts); the coats on the shove not drawn, ${SD}`
+    : `each element its own matter: Fire’s candle-like licks, Regeneration’s green crests and crosses (kept), Frost’s mist and glints, Mist’s rolling waves, Bulldoze’s V of rock like a snowplow with stones rising and sinking in place; a faint reach line where it reaches (sigil-body.ts), draft 2026-12-14 (sigil-12)`];
   return ['check', ''];
 }
 const p3rows = new Map();
 for (const q of [...p3sets.values()].sort((a, b) => a.length - b.length)) {
   for (const [cast, drag] of [['force'], ['area'], ['place'], ['place', true], ['self'], ['conjure']]) {
     const s = R.resolve(q, cast, { drag });
-    if (!s.form || (drag && !s.drag)) continue;
+    if (!s.form || (drag && !s.drag) || s.title === 'Lens') continue; // the Lens is cut (see above)
     // one row per kind of Self: the coated armours, coated bulldozes and stacked auras each fold into one
     let title = s.title.replace(/^Stone armour coated in .*/, 'Stone armour, coated').replace(/ \(.*\)$/, '');
     if (cast === 'self' && s.form === 'sigil') title = / bulldoze$/.test(title) ? 'Bulldoze, coated' : title.includes(' + ') ? 'Stacked auras' : title;
@@ -221,7 +225,7 @@ ${['shield', 'sigil'].map((f) => `<tr><td><strong>${name(f)}</strong> (phase 3)<
 <li><strong>The second extra (${lesserRows.length} spells, ${lesserSum} rune sets).</strong> With three or more elements, only beams (the filaments rule) and Life (a share per extra) show every extra. Everything else draws the first extra and drops the rest: the Shard stream, missiles (${byForm('earth', 'force')}), quakes (${byForm('earth', 'area')}), novas (${byForm('arcane', 'area')}), geysers and blasts (${[byForm('earth', 'place'), byForm('arcane', 'place')].filter(Boolean).join(', ')}), the Ice ring and burst, and the Stone, Arcane and Shock bursts. Each is one look today (rockKey, placeExtra, stoneExtra, streamExtraOf, the sim’s single p.look on Ice’s hits), so this needs a rule per shape, as beams got one.</li>
 <li><strong>Caltrops with two or three extras.</strong> Each extra draws its own effect at once (Rain, fog, violet shards, crackles); never looked at together.</li>
 <li><strong>Phase 3: Shield (${p3of('shield').length} spells).</strong> Blink and the element blinks, the rings and arcs of barriers, coated fields, stone and ice, the drawn walls, the eight guards, the wards and stone armour. All run in the sim; all are flat stand-ins in 3D (standins.ts).</li>
-<li><strong>Phase 3: Sigil (${p3of('sigil').length} spells).</strong> The stored spell, turrets, rune motes, orbitals, the Lens, glyphs and line glyphs, the sculpting wand, the conjured weapons (3D props, stand-in blows), the auras and Bulldoze’s coats, the Double. All stand-ins but the weapon props.</li>
+<li><strong>Phase 3: Sigil (${p3of('sigil').length} spells).</strong> Turrets, rune motes, orbitals, glyphs, line glyphs and the snare glyph, the auras and Haste, Bulldoze’s coats (Codex’s drafts since 2026-12-13; round sigil-13 waiting on you); the sculpting wand and the conjured weapons (3D props, stand-in blows) close phase 3.</li>
 <li><strong>Not on this list:</strong> two statuses on one body at once (wet and shocked, burning and bruised); after the three phases, enemy attacks, deaths and cast previews.</li></ol>` },
     { title: 'Settled so far', html: `<p>Beams, arcs, missiles and the Shard stream with one extra; the Arcane novas, bursts and blasts, the quakes, geysers, discharges and strikes carrying an element; Caltrops with one extra; the Healing spring and every Life-led spell (combo-25); the mixed Selfs (each element’s own Self at once, kept 2026-12-03); Steam everywhere. How the carrier shows is decided spell by spell (2026-12-04: “What makes sense is going to vary spell to spell”).</p>` },
   ],
@@ -252,7 +256,7 @@ const p3pages = ['shield', 'sigil'].map((f) => ({
   title: `${name(f)}: ${p3of(f).length} spells (phase 3)`,
   lead: f === 'shield'
     ? 'Shield takes the form of every spell it is in and is never a payload: a barrier, a wall, a guard or a ward, coated by the other elements. Phase 3 of the thread; nothing here has its own 3D effect yet.'
-    : 'Sigil makes devices and shapes your own magic: turrets, orbitals, glyphs, auras, the Double and the conjured weapons, picked by its leading other element. Phase 3 of the thread; only the weapons have 3D props.',
+    : 'Sigil makes devices and shapes your own magic: turrets, orbitals, glyphs, auras, Haste and the conjured weapons, picked by its leading other element. Phase 3 of the thread; the devices and auras are Codex’s drafts (round sigil-13 waiting on you), the weapons have 3D props.',
   sections: ['force', 'area', 'place', 'conjure', 'self'].map((c) => [c, p3of(f).filter((r) => r.cast === c)]).filter(([, l]) => l.length)
     .map(([c, l]) => ({ title: `${P3_CAST[c]} (${l.length})`, html: `<p>${counts(l)}</p>${table(l, { multi: false })}` })),
   general: `Gaps or notes on ${name(f)}`,

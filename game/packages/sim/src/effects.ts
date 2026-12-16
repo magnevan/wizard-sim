@@ -9,7 +9,7 @@ import { EL, N_EL, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
-import { clipRay, damageWall, fieldAlong, isRockHit, rayThroughLens, wallAt, wallDamage } from './walls';
+import { clipRay, damageWall, fieldAlong, isRockHit, wallAt, wallDamage } from './walls';
 import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch } from './compile';
 import { grounded } from './guards';
 import { DT, MAX_SEATS, PF, SURF, ZONE, alive, lingerLife, lingerSize, type World } from './world';
@@ -84,11 +84,11 @@ function carryOnHit(w: World, p: Payload, src: number, struck: readonly number[]
 export const burstEvent = (w: World, src: number, x: number, y: number, r: number, look: number) =>
   w.events.push({ tick: w.clock[0], kind: 'burst', who: src, x, y, amount: r, look });
 
-/** Extra options when a spell is fired by a device or the Double rather than from your staff. */
+/** Extra options when a spell is fired by a device or the Echo rather than from your staff. */
 export interface FireExtra {
   /** Fire from here instead of the caster's body (turrets, glyphs). */
   ox?: number; oy?: number;
-  /** Power multiplier (the Double casts at half power). */
+  /** Power multiplier (a glyph's glyphPower, the Echo's share). */
   scale?: number;
 }
 
@@ -427,19 +427,16 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
 // ---- channels (beams, sprays, arcs) -------------------------------------------------------------
 
 /**
- * One tick of a channel (beam, spray, arc) from body `src`, aimed at `face`. With `follow`, the channel is a
- * Double's echo of seat `follow.seat`'s: it keeps that seat's timing, draws its end to dblEnd, and deals
- * `follow.scale` of the damage. With `from`, it runs from a turret's spot: the hits are still `src`'s, but
- * the channel keeps its own clock and its own far end.
+ * One tick of a channel (beam, spray, arc) from body `src`, aimed at `face`. With `from`, it runs from a
+ * turret's spot (or the Echo's): the hits are still `src`'s, but the channel keeps its own clock and its own far end.
  */
-export function channelTick(w: World, src: number, spec: SpellSpec, face: number, follow?: { seat: number; scale: number }, from?: { x: number; y: number; t: number; end: (ex: number, ey: number) => void }): void {
+export function channelTick(w: World, src: number, spec: SpellSpec, face: number, from?: { x: number; y: number; t: number; end: (ex: number, ey: number) => void }): void {
   const b = w.bodies, s = w.seats, x = from ? from.x : b.x[src], y = from ? from.y : b.y[src], p = payloadOf(spec);
   const dx = cosTurns(face), dy = sinTurns(face);
-  const rate = COMBAT.channelRate * DT * (follow ? follow.scale : 1);
-  const seat = follow ? follow.seat : src;
-  const t = from ? from.t : s.chanTicks[seat];
+  const rate = COMBAT.channelRate * DT;
+  const t = from ? from.t : s.chanTicks[src];
   setHitKind(HIT_KIND.channel);
-  const setEnd = (ex: number, ey: number) => { if (from) from.end(ex, ey); else if (follow) { s.dblEndX[seat] = ex; s.dblEndY[seat] = ey; } else { s.chanEndX[src] = ex; s.chanEndY[src] = ey; } };
+  const setEnd = (ex: number, ey: number) => { if (from) from.end(ex, ey); else { s.chanEndX[src] = ex; s.chanEndY[src] = ey; } };
   if (spec.shape === 'beam') {
     let reach = SHAPES.beamRange, target = -1;
     for (let i = 0; i < b.kind.length; i++) {
@@ -452,9 +449,8 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     if (wk >= 0) { reach = wallD; target = -1; damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD); }
     setEnd(x + dx * reach, y + dy * reach);
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
-    const lensed = rayThroughLens(w, x, y, dx, dy, reach) ? STRUCT.lensMult : 1;
     if (target >= 0) {
-      const dealt = hit(w, target, pc, hitOpts(pc, src, rate * lensed * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
+      const dealt = hit(w, target, pc, hitOpts(pc, src, rate * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, target, dealt * 12, spec.look, src);
       // its carried shape pops at the target every beamModEvery: Arcane bursts round it, Lightning jumps on to the nearest other body
       // why: design/2026-12-10-beam-lightning-chains
@@ -494,7 +490,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
   }
   if (spec.shape === 'stream') {
     // The Shard stream: streamRate shards a second at one Ice, faster with each extra Ice (Ice's form curve) and each
-    // shard lighter to match, timed by the channel's own clock (the Double, a turret and the Echo keep their own cadence).
+    // shard lighter to match, timed by the channel's own clock (a turret and the Echo keep their own cadence).
     // The aim wanders over a spread that settles as you hold: a low-discrepancy walk, no rng. Each shot leaves off the
     // beat by up to half of streamJitter of the gap between shots (a hash of its number), so the beat doesn't show
     // (the first leaves at once).
@@ -504,13 +500,13 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const settle = Math.min(1, t / T(SHAPES.streamSettle));
     const spread = SHAPES.streamSpread + (SHAPES.streamSettled - SHAPES.streamSpread) * settle;
     const a = face + spread * (2 * ((shot * 0.618034) % 1) - 1);
-    const scale = (COMBAT.channelRate * SHAPES.streamPower * (follow ? follow.scale : 1)) / rate;
+    const scale = (COMBAT.channelRate * SHAPES.streamPower) / rate;
     const full = SHAPES.missileSpeed * SHAPES.iceFlight;
     // Each shard comes down on the ground round the aim point and ends there, rather than
     // flying on and crossing over
     // each other: its landing point is the aim, scattered up to streamLandAlong u past it and streamLandAcross u across
     // it by a hash of the shot (pure, no rng; never short of the aim, so what you aim at is hit), and it steers onto that point (tickMissiles: PF.land ends it there).
-    const aimD = !from && !follow && src < MAX_SEATS ? streamAimD(w, src) : 6; // a turret, the Double or the Echo: a mid-range bow
+    const aimD = !from && src < MAX_SEATS ? streamAimD(w, src) : 6; // a turret or the Echo: a mid-range bow
     const ax = cosTurns(a), ay = sinTurns(a);
     const along = aimD + SHAPES.streamLandAlong * shotHash(shot, 3), across = SHAPES.streamLandAcross * (2 * shotHash(shot, 4) - 1);
     const tx = x + ax * along - ay * across, ty = y + ay * along + ax * across;
@@ -544,7 +540,6 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     return;
   }
   if (spec.shape === 'arc') {
-    if (follow) { if (s.chanTimer[seat] === T(SHAPES.arcInterval)) chain(w, src, spec, face, (spec.heal ? SHAPES.chainHealPower : SHAPES.arcPower) * follow.scale); return; } // the echo zaps when its owner does
     if (s.chanTimer[src] > 0) { s.chanTimer[src]--; return; }
     s.chanTimer[src] = T(SHAPES.arcInterval);
     chain(w, src, spec, face, spec.heal ? SHAPES.chainHealPower : SHAPES.arcPower); // the arc aims itself and chains, so each zap is weaker than an aimed beam's tick

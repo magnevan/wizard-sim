@@ -1,0 +1,9 @@
+Generate one image with your image generation tool, then save it as weapons-cores-b.png in the current directory. Reply with just the file name.
+
+The attached images are references. The first is the 3D-model reference picture of our player wizard, a short stocky storybook wizard: match its rendering style and finish (smooth stylised shapes, chunky readable forms, simple bold colours). The second is the approved concept sheet of the weapons he conjures out of the elements: keep each design's shape and colours.
+
+Subject: a clean 3D modelling reference sheet, for building each object as a 3D model with an image-to-3D tool, which bakes whatever it sees into the model's texture. So draw only each object's solid core: matte surfaces, flat even lighting from the front, no glow, no light emitted, no bloom or rim light, no glossy highlights or reflections, no transparency, no fire, sparks, lightning, mist, spray or particles of any kind (the game adds all of those live). Each object is shown alone, twice: side on, and at a three-quarter angle showing its thickness. Plain pure white background, no shadows on the ground, nothing overlapping, generous space between objects. Solid, chunky, toy-like forms with bold silhouettes; no fine detail.
+
+Row 1. Frost spear: the sheet's spear, laid horizontally: a head of chunky ice crystals, a pale frosted shaft with steel collars and chunky snow lumps.
+Row 2. Lightning whip handle: only the sheet's whip handle, laid horizontally: the wrapped grip between two iron collars, a violet crystal pommel at one end and a short stub of solid violet crystal at the other end where the lash starts. The lash itself is left out (the game draws it).
+Row 3. Tide trident: the sheet's trident, laid horizontally: three prongs of opaque blue water-glass curling like waves, with chunky white foam lumps as solid shapes on them, an iron collar, and a twisted deep-blue shaft.

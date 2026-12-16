@@ -8,6 +8,7 @@
  * which ?kitall=1 (every original) shows up by comparison (scripts/perf3d.mjs counts both).
  */
 import type { KitData, KitPiece } from '../lab/kit-render';
+import { STONE_STYLES } from '../lab/stone-styles';
 
 export interface KitArt { models: string[]; textures: string[]; files: string[] }
 
@@ -18,7 +19,8 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // textures kit-render dresses walls, kerbs, treads, floors' rock sides, quays and soil with
   for (const t of ['ashlar', 'smooth-stone', 'tread', 'kerb', 'rock', 'deck', 'dirt']) textures.add(t);
   for (const f of data.floors) textures.add(f.mat);
-  if (data.floors.some((f) => f.mat === 'weathered')) textures.add('lawn');   // weathered paving frays out into the lawn's texture (kit-stones.ts)
+  if (data.floors.some((f) => f.mat === 'weathered' || f.mat in STONE_STYLES)) textures.add('lawn');
+  for (const f of data.floors) if (f.mat in STONE_STYLES) { textures.add(STONE_STYLES[f.mat].ground); if (STONE_STYLES[f.mat].fray) textures.add(STONE_STYLES[f.mat].fray!); }   // a style of old paving's gaps (stone-styles.ts)   // weathered paving frays out into the lawn's texture (kit-stones.ts)
   // a meadow is natural ground (kit-ground.ts): its painted tufts (and the margin grass made of them), its wild flowers
   // and the earth its worn paths show; without them it falls back to flat paint
   if (data.floors.some((f) => f.mat === 'meadow')) for (const t of ['foliage-tufts', 'foliage-blossoms', 'weathered']) textures.add(t);
@@ -33,11 +35,15 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (kind === 'banner') { models.add(String(it.parts?.cloth ?? 'banner-cloth')); files.add(`textures/banner-${it.parts?.emblem ?? ''}.png`); }
     if (cls === 'joint') models.add(kind === 'newel' ? 'pier' : kind);
     if (cls === 'cliff') models.add('cliff-run');
+    if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
     if (cls === 'glyph') { textures.add('glyph-runes'); textures.add('glyph-medallion'); }   // kit-glyph.ts
+    if (cls === 'fence') for (const t of ['rock', 'limestone', 'dressed-stone', 'deck']) textures.add(t);   // kit-fence.ts
+    if (cls === 'arch') { textures.add('limestone'); textures.add('dressed-stone'); }   // bridges in the walls' stone
     if (cls === 'pipe') for (const t of ['brass', 'pipe-band', 'pipe-collar', 'smooth-stone']) textures.add(t);   // kit-pipe.ts
     if (cls === 'edge' || cls === 'sweep' || cls === 'connector') {
       if (kind === 'parapet' || cls === 'connector') { models.add('balustrade'); models.add('pier'); }
       if (it.v === 'niche') models.add('niche');
+      if (kind === 'retain' || kind === 'parapet' || cls === 'connector') { textures.add('limestone'); textures.add('dressed-stone'); }   // the shaped walls' stone (blind arches, bridges, cheeks)
       // a made piece stands in only where its texture is missing (kit-render: retain courses under ashlar, treads, kerbs)
       if (!tex('ashlar')) { models.add('retain-top'); models.add('retain-course'); }
       if (!tex('tread') && !tex('smooth-stone')) { models.add('tread'); models.add('kerb'); }

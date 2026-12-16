@@ -104,6 +104,19 @@ function fxKnobs(): Plugin {
 }
 
 /**
+ * GET /__lab/root, dev server only: the client folder this server serves, so a script (fx-sheet) reuses a server on a
+ * shared port only when it is this checkout's.
+ */
+function labRoot(): Plugin {
+  return {
+    name: 'lab-root', apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__lab/root', (_req, res) => { res.setHeader('content-type', 'text/plain'); res.end(here); });
+    },
+  };
+}
+
+/**
  * The game's lockstep fingerprint: a hash over the sim, the rules and the net code, as text with LF line ends (so a
  * Windows checkout and the Linux deploy agree). Two pages may play one match only if theirs match (net/netplay.ts):
  * any change to how the world steps makes builds drift apart at the first input, which looks like a dropped link.
@@ -200,7 +213,7 @@ function kitGameArt(): Plugin {
 // base './' so the built dist/ works from any path (the artifact, itch.io, a file server).
 export default defineConfig({
   base: './',
-  plugins: [soundLab(), fxKnobs(), fxNote(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt()],
+  plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt()],
   define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()) },
   server: { port: 5187 },
   preview: { port: 4187 },

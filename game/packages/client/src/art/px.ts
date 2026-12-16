@@ -269,6 +269,8 @@ export const ICON: Record<string, string[]> = {
   sigil: ['..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..'],
   // Ice (Water + Cold): a faceted crystal, a split down its middle
   ice: ['...#...', '..###..', '.##.##.', '###.###', '.##.##.', '..###..', '...#...'],
+  // Steam (Water + Fire): a cloud rising in wisps
+  steam: ['.#..#..', '..#..#.', '.#..#..', '.......', '.##.##.', '#######', '.#####.'],
 };
 export function icon(c: Ctx, el: string, x: number, y: number, col: string, k = 1): void {
   const g = ICON[el]; if (!g) return;
@@ -306,7 +308,7 @@ export const EL: Record<string, Ramp> = {
   shield: ['#fffbe0', '#ffe68a', '#ffc83a', '#c8901a', '#6a4a10'],
   earth: ['#e0c8a0', '#b8946a', '#8a6a48', '#5a4430', '#33261c'],
   life: ['#e8ffd8', '#9af07a', '#46c450', '#1e7a34', '#0e3a1e'],
-  steam: ['#ffffff', '#e4e8f0', '#b8c0d0', '#8a90a8'],
+  steam: ['#ffffff', '#e4e8f0', '#b8c0d0', '#8a90a8', '#5c6278'],
   sigil: ['#fbe0ff', '#ec8cff', '#d400ff', '#9a00c4', '#5c0080', '#30004a'],
   // Ice: glassier than Cold's frost, white to a deep glacial teal-blue (the rune's own look; its effects can key on it)
   ice: ['#ffffff', '#eefcff', '#c2ecf6', '#80c8e4', '#4890c0', '#22507c'],

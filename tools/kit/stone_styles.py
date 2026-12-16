@@ -1,0 +1,70 @@
+"""Styles of old paving, for floors with different vibes (2026-12-15, the user: "different versions of the stone path
+shader, so we can lay out stones with different vibes for different locations"). Each style is a floor material of
+its own (`mat` on a terrace) laid and painted as `weathered` is: tess_layout.py lays it stone by stone from `lay`
+(tess_proof.LAY's keys), leaves stones out by `wear` (tess_layout.WEAR's keys) and writes `look` beside its palette,
+and the shader's weathered half (kit-stones.ts) reads `look` as two vec4s:
+
+  look = [moss, dust, stain, chip,  grass, mortar, drift, odd,  bury, weeds, crack, tilt]
+    moss    moss creeping over the stones' rims in patches (weathered: 1)
+    dust    earth carried onto the stones by feet, toward the lawn (1)
+    stain   dark stains and soot, in patches (1)
+    chip    how chipped and uneven the stones' rims are (1)
+    grass   grass growing over the stones toward the lawn (1)
+    mortar  0: the joints are earth and moss (weathered); 1: the joints are filled with the style's `jointc` (lime
+            mortar, sand), still fading into the ground past the stone
+    drift   broad drifts of tone and warmth along the road, over a few metres (0)
+    odd     the share of odd stones: a repair in darker or warmer stone (0)
+    bury    worn stones half swallowed by the ground, the edge wandering across them (0)
+    weeds   how many grass fans grow in the joints and missing stones' holes (0; grown as the lawn's margin grass)
+    crack   how many stones are cracked across, one side sunk a little (0)
+    tilt    how unevenly worn stones sit, each tipped its own way and so lit differently (0)
+
+Every style keeps its bare holes few (`gone` in `wear`, tess_layout.WEAR) and its stones close in value with gentle hue
+variation (why: code/2026-12-16-calmer-roads).
+
+`fray` (optional) lists the floors it frays into at its edge (else tess_layout.LAWNS: lawn and meadow); the client
+must fray into the same ground (stone-styles.ts `fray`). `round` (optional) is how far a stone's corners are rounded, as a share of its shorter half-size (tess_proof.ROUND,
+0.3, otherwise). `weathered` itself stays in tess_proof.py and tess_layout.py; the client's half of this table is
+game/packages/client/src/lab/stone-styles.ts (each style's sheet of painted stones and the tile under its gaps).
+"""
+
+STYLES = {
+    # a formal court: big pale warm limestone flags (cream, to sit with the court's walls) in straight courses, lime mortar, kept swept; it frays only right at
+    # the lawn's edge
+    'flags': dict(
+        lay=dict(a=0.78, b=0.5, vary=0.12, sizes=[0.8, 1.0, 1.0, 1.3], joint=0.035, bevel=0.035, relax=6,
+                 pal=[(188, 168, 134), (180, 160, 128), (194, 176, 140), (172, 154, 124), (184, 162, 126), (190, 170, 134)],
+                 jointc=(146, 126, 96), tone=0.07, sheet='weathered', grain=0.5, round=0.14),
+        wear=dict(edge=0.8, patch=5.0, dirt=0.99, loose=0.004),
+        look=[0.25, 0.35, 0.5, 0.5, 0.4, 0.85, 0.6, 0.04, 0.0, 0.12, 0.35, 0.2]),
+    # the worn coast road: salt-bleached grey flags of mixed sizes, sand in the joints, broken up in patches where the
+    # sea wind and carts have had it; it frays into the shore's sand, not the lawn
+    'coast': dict(
+        lay=dict(a=0.46, b=0.34, vary=0.3, sizes=[0.6, 0.8, 1.0, 1.2, 1.5], joint=0.055, bevel=0.05, relax=5,
+                 pal=[(156, 146, 134), (144, 136, 126), (162, 154, 136), (140, 134, 120), (154, 140, 130), (160, 152, 140)],
+                 jointc=(184, 164, 124), tone=0.08, sheet='weathered', grain=0.95),
+        wear=dict(edge=1.6, patch=3.0, dirt=0.78, loose=0.025, gone=0.6), fray=('sand',),
+        look=[0.4, 1.6, 0.7, 1.4, 0.9, 0.7, 1.0, 0.06, 0.9, 0.25, 0.8, 0.8]),
+    # the military battery: small dark granite setts in tight, regular courses, dark joints, soot; trodden flat, no
+    # garden in it
+    'setts': dict(
+        lay=dict(a=0.25, b=0.21, vary=0.05, sizes=[1.0], joint=0.03, bevel=0.03, relax=6,
+                 pal=[(104, 100, 102), (96, 94, 98), (110, 106, 102), (98, 98, 94), (106, 98, 98), (112, 108, 104)],
+                 jointc=(72, 68, 64), tone=0.07, sheet='sett', grain=0.8, round=0.22),
+        wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
+        look=[0.0, 0.5, 1.8, 0.6, 0.15, 1.0, 0.8, 0.05, 0.2, 0.2, 0.2, 0.4]),
+    # an overgrown ruin: green-grey stones of every size, sunk in moss and grass, many gone
+    'ruin': dict(
+        lay=dict(a=0.42, b=0.32, vary=0.3, sizes=[0.5, 0.8, 1.0, 1.3, 1.7], joint=0.06, bevel=0.055, relax=4,
+                 pal=[(130, 128, 104), (118, 120, 98), (142, 138, 112), (108, 110, 92), (136, 130, 104), (124, 124, 100)],
+                 jointc=(90, 96, 70), tone=0.1, sheet='weathered', grain=1.0),
+        wear=dict(edge=2.2, patch=2.6, dirt=0.8, loose=0.025, gone=0.7),
+        look=[1.9, 0.6, 1.3, 1.7, 1.8, 0.0, 1.0, 0.05, 1.6, 1.4, 1.2, 1.4]),
+    # village cobbles: small rounded river stones in warm mixed colours, packed in earth
+    'cobbles': dict(
+        lay=dict(a=0.19, b=0.16, vary=0.3, sizes=[0.75, 1.0, 1.0, 1.25], joint=0.04, bevel=0.06, relax=5,
+                 pal=[(164, 140, 118), (150, 136, 124), (170, 152, 128), (148, 130, 114), (156, 148, 134), (166, 142, 116)],
+                 jointc=(110, 92, 72), tone=0.1, sheet='weathered', grain=0.7, round=0.85),
+        wear=dict(edge=1.2, patch=3.5, dirt=0.86, loose=0.01, gone=0.6),
+        look=[0.5, 1.2, 0.8, 0.6, 0.7, 0.0, 1.0, 0.08, 0.6, 0.6, 0.3, 0.6]),
+}

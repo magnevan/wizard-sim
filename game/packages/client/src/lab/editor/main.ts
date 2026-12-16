@@ -16,6 +16,7 @@ import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../..
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
 import { buildingGroup, buildingMats, footprint } from '../building/place';
+import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../building/range';
 import { setLibrary } from '../building/trim';
 import type { Building } from '../building/model';
 import { Concepts } from './concepts';
@@ -49,7 +50,7 @@ if (q.get('art') !== '0') await loadKitArt();
 
 // ---- state ----
 type Sel = { type: 'edge'; e: [number, number]; p: string } | { type: 'obj'; id: string } | { type: 'terrace'; id: string } | { type: 'pin'; id: string } | null;
-type Tool = 'select' | 'brush' | 'rect' | 'stair' | 'curve' | 'round' | 'line' | 'prop' | 'pin';
+type Tool = 'select' | 'brush' | 'rect' | 'stair' | 'curve' | 'round' | 'line' | 'fence' | 'prop' | 'pin';
 let rev = 0, sc: Scene | null = null, comp: Compiled | null = null, shown: KitData | null = null;
 let pins: Pin[] = [];
 let draft: Draft | null = null, showChanges = false, discardArmed = false;
@@ -94,6 +95,7 @@ const arcLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMa
 arcLine.renderOrder = 11; arcLine.frustumCulled = false; world.add(arcLine);
 const handles = new THREE.Group(); world.add(handles);
 const handleGeo = new THREE.SphereGeometry(0.42, 16, 12), handleMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d, depthTest: false });
+const gateHandleMat = new THREE.MeshBasicMaterial({ color: 0x7ee05a, depthTest: false });   // a fence gate's handle
 const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color();
 type Sq = { x: number; y: number; h: number; c: number; s?: number };
 
@@ -136,7 +138,7 @@ function sprite(text: string, bg: string, fg = '#fff'): THREE.Sprite {
 
 /**
  * The scene's own markers (`kind: "marker"`): the four seats' starts, the gates and doors, the practice dummies and tagged
- * spots (landmark, vista), which tools/kit/room.py exports to the sim. Each is a flag: a ring on the floor, a stem and
+ * spots (landmark, vista, lookout), which tools/kit/room.py exports to the sim. Each is a flag: a ring on the floor, a stem and
  * its id on a label, coloured by role; a selected one is yellow.
  */
 const MARK_COLORS: [RegExp, string][] = [[/^start-/, '#2f6fd0'], [/^gate-/, '#2e8b57'], [/^door-/, '#7a5a2e'], [/^dummy-/, '#c06a1e']];
@@ -280,18 +282,47 @@ function toggleFigure(on = !figureOn) {
 const BUILDINGS: Record<string, Building> = {}, BMATS = buildingMats();
 const OUT: Record<string, [number, number]> = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
 setPieceMaker('building', (it) => {
-  const doc = BUILDINGS[it.p.slice('building.'.length)];
-  if (doc?.volumes.length) return buildingGroup(doc, BMATS);
+  const file = BUILDINGS[it.p.slice('building.'.length)], doc = file && rangeOf(file, it.range);
+  if (doc?.volumes.length) return buildingGroup(doc, BMATS, (it as { footings?: Record<string, number> }).footings);
   // a building whose file is gone: a plain block where it stood
   const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8), BMATS.wall);
   m.position.y = 4; g.add(m);
   return g;
 });
+/**
+ * A range piece's own length, storeys and roof (the object's `range`; lab/building/range.ts), each blank for the
+ * file's own. why: code/2026-12-15-building-range-pieces
+ */
+/** What the inspector says of a placement's range beyond its fields: why the file stands as it is, or the length it really stands at. */
+function rangeNote(file: Building, range: unknown): string {
+  if (range == null) return '';
+  const bad = rangeProblem(file, range);
+  if (bad) return ` <b>Not applied:</b> ${esc(bad)}.`;
+  const len = (range as { length?: number }).length, got = len != null ? rangeLength(file, len) : null;
+  return got != null && Math.abs(got - len!) > 0.05 ? ` <b>Stands at ${Math.round(got * 10) / 10} m:</b> no shorter than its ends allow.` : '';
+}
+function rangeBox(o: Obj): HTMLElement {
+  const file = BUILDINGS[String(o.building)]!, r = (o.range ?? {}) as { length?: number; storeys?: number; roof?: string }, box = document.createElement('div');
+  const xs = file.volumes.flatMap((v) => v.poly.map((p) => p[0])), own = Math.round((Math.max(...xs) - Math.min(...xs)) * file.cell * 10) / 10;
+  box.innerHTML = `<div class="row"><label>Length</label><input id="rg-len" type="number" step="0.5" min="1" max="${MAX_LENGTH}" value="${r.length ?? ''}" placeholder="${own}" style="width:70px" title="Over all, along the range; its middle stretches, its ends keep their size"> m</div>
+    <div class="row"><label>Storeys</label><input id="rg-st" type="number" step="1" min="1" max="${MAX_STOREYS}" value="${r.storeys ?? ''}" placeholder="${file.range!.storeys}" style="width:70px" title="${file.range!.storey} m a storey; a row of windows each"></div>
+    <div class="row"><label>Roof</label><select id="rg-roof"><option value="">the file's</option>${['gable', 'hip', 'shed', 'flat'].map((k) => `<option value="${k}" ${k === r.roof ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+    <div class="meta">A range piece: this placement's own length, storeys and roof. Blank keeps the file's.${rangeNote(file, o.range)}</div>`;
+  const set = () => {
+    const len = Number($<HTMLInputElement>('rg-len').value), st = Number($<HTMLInputElement>('rg-st').value), roof = $<HTMLSelectElement>('rg-roof').value;
+    const next = { ...(len > 0 ? { length: len } : {}), ...(st >= 1 ? { storeys: Math.round(st) } : {}), ...(roof ? { roof } : {}) };
+    apply([{ op: 'set', id: o.id, range: Object.keys(next).length ? next : null }], 'a range piece');
+  };
+  queueMicrotask(() => { for (const id of ['rg-len', 'rg-st', 'rg-roof']) $(id).onchange = set; });
+  return box;
+}
 /** The scene's buildings as pieces to draw, after the compiled ones: the compiler knows nothing of them. */
 function buildingInsts(): Inst[] {
   return (sc?.objects ?? []).filter((o) => o.kind === 'building' && Array.isArray(o.at)).map((o) => {
-    const [x, y] = o.at as [number, number], [dx, dy] = OUT[String(o.front ?? 'S')] ?? OUT.S;
-    return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id };
+    // its front: the compass bearing `turn` (degrees, 0 north) if it has one, else N/E/S/W (compile.py front_of)
+    const [x, y] = o.at as [number, number], t = typeof o.turn === 'number' ? (o.turn * Math.PI) / 180 : null;
+    const [dx, dy] = t === null ? (OUT[String(o.front ?? 'S')] ?? OUT.S) : [Math.sin(t), -Math.cos(t)];
+    return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id, ...(o.range && typeof o.range === 'object' ? { range: o.range as Inst['range'] } : {}) };
   });
 }
 async function loadBuildings() {
@@ -579,6 +610,54 @@ async function commitLine(o: LineShape) {
   if (r?.minted?.[0]) { sel = { type: 'obj', id: r.minted[0] }; highlightSel(); renderInspect(); }
 }
 
+// ---- walls and fences (the compiler's `fence`, tools/kit/fences.py): a run drawn corner by corner, with gates ----
+const FENCE_STYLES: [string, string][] = [['field', 'dry stone field wall'], ['garden', 'garden wall'], ['paling', 'wooden paling'], ['railing', 'iron railing']];
+let fenceStyle = 'field', fencePts: Pt[] = [], fenceHover: Pt | null = null;
+const selFence = () => (sel?.type === 'obj' ? sc?.objects.find((o) => o.id === (sel as { id: string }).id && o.kind === 'fence') : undefined);
+const snapF = (p: Pt): Pt => [Math.round(p[0] * 2) / 2, Math.round(p[1] * 2) / 2];
+function fenceBar(what?: string) {
+  $('brushbar').style.display = 'flex';
+  const len = fencePts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - fencePts[i][0], p[1] - fencePts[i][1]), 0);
+  $('brushbar').innerHTML = `<span class="seg">${FENCE_STYLES.map(([k, t]) => `<button data-fs="${k}" class="${k === fenceStyle ? 'on' : ''}" title="${t}">${k}</button>`).join('')}</span> ${esc(what ?? (fencePts.length
+    ? `${fencePts.length} point${fencePts.length > 1 ? 's' : ''}, ${Math.round(len * G() * 0.6 * 10) / 10} m · click on, Enter or a double-click ends it, a click on its first point closes it · Backspace takes the last point back · Esc cancels`
+    : 'Click corner by corner along where the wall or fence runs'))}`;
+  $('brushbar').querySelectorAll<HTMLElement>('[data-fs]').forEach((b) => { b.onclick = () => { fenceStyle = b.dataset.fs!; fenceBar(); }; });
+}
+async function commitFence(closed = false) {
+  const pts = closed ? [...fencePts, fencePts[0]] : fencePts;
+  fencePts = []; fenceHover = null; rebuildRounds(); fenceBar();
+  if (pts.length < 2 || Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) < 0.5) { toast('A wall needs two points at least half a cell apart', true); return; }
+  const label = FENCE_STYLES.find(([k]) => k === fenceStyle)?.[1] ?? 'a wall';
+  const r = await apply([{ op: 'add', kind: 'fence', name: `a ${label}`, style: fenceStyle, pts }], `draw a ${label}`);
+  if (r?.minted?.[0]) { sel = { type: 'obj', id: r.minted[0] }; highlightSel(); renderInspect(); rebuildHandles(); }
+}
+/** A gate's default place on a run: the middle of its longest straight stretch. */
+function gateSpot(pts: Pt[]): Pt {
+  let best = 0;
+  for (let i = 1; i < pts.length - 1; i++) if (Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) > Math.hypot(pts[best + 1][0] - pts[best][0], pts[best + 1][1] - pts[best][1])) best = i;
+  return snapQ([(pts[best][0] + pts[best + 1][0]) / 2, (pts[best][1] + pts[best + 1][1]) / 2]);
+}
+/** Where p lies on a run: its stretch's index and how far along that stretch (0..1), for the nearest point. */
+function runAnchor(pts: Pt[], p: Pt): [number, number] {
+  let best: [number, number] = [0, 0], d = Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9;
+    const t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / L2));
+    const dd = Math.hypot(ax + (bx - ax) * t - p[0], ay + (by - ay) * t - p[1]); if (dd < d) { d = dd; best = [i, t]; }
+  }
+  return best;
+}
+/** The nearest point on a run (corners) to p. */
+function onRun(pts: Pt[], p: Pt): Pt {
+  let best: Pt = pts[0], d = Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9;
+    const t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / L2)), q: Pt = [ax + (bx - ax) * t, ay + (by - ay) * t];
+    const dd = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dd < d) { d = dd; best = q; }
+  }
+  return snapQ(best);
+}
+
 /** Rounds and lines, dashed: all of them while the Round or Line tool is on, else only the selected one. */
 function rebuildRounds() {
   roundLines.children.forEach((l) => { (l as THREE.Line).geometry.dispose(); ((l as THREE.Line).material as THREE.Material).dispose(); });
@@ -592,6 +671,11 @@ function rebuildRounds() {
   }
   if (roundPreview) dashed(roundPreview, 0xffe08a);
   if (linePreview) dashedSeg(linePreview, 0xffe08a);
+  if (tool === 'fence' && fencePts.length) {
+    const run = fenceHover ? [...fencePts, fenceHover] : fencePts;
+    for (let i = 0; i + 1 < run.length; i++) dashedSeg({ a: run[i], b: run[i + 1] }, 0xffe08a);
+    setSquares(preview, fencePts.map(([x, y], i) => ({ x, y, h: upperAt(x, y), c: i ? 0xff8a3d : 0xffe08a, s: 0.4 })));
+  }
   if (tool === 'round') setSquares(preview, roundPts.map(([x, y]) => ({ x, y, h: upperAt(x, y), c: 0xff8a3d, s: 0.4 })));
   if (tool === 'line') setSquares(preview, linePts.map(([x, y]) => ({ x, y, h: upperAt(x, y), c: 0xff8a3d, s: 0.4 })));
 }
@@ -656,6 +740,24 @@ function rebuildHandles() {
       ? Array.from({ length: 49 }, (_, k) => [cx + (w / 2) * Math.cos((k / 48) * 2 * Math.PI), cy + (d / 2) * Math.sin((k / 48) * 2 * Math.PI)] as Pt)
       : [[cx - w / 2, cy - d / 2], [cx + w / 2, cy - d / 2], [cx + w / 2, cy + d / 2], [cx - w / 2, cy + d / 2], [cx - w / 2, cy - d / 2]];
     showLine(pts, heightAt(cx, cy), 0xff8a3d);
+    return;
+  }
+  const fe = selFence();
+  if (fe && (tool === 'select' || tool === 'fence')) {
+    const pts = (drag?.kind === 'xhandle' && drag.id === fe.id ? drag.pts : fe.pts) as Pt[], gates = (drag?.kind === 'xhandle' && drag.id === fe.id ? drag.gates : fe.gates ?? []) as { at: Pt }[];
+    const closed = pts.length > 2 && pts[0].join() === pts[pts.length - 1].join();
+    pts.forEach((p, i) => {
+      if (closed && i === pts.length - 1) return;
+      const m = new THREE.Mesh(handleGeo, handleMat), hm = upperAt(p[0], p[1]);
+      m.position.copy(at3(p[0], p[1], hm)).setY(yOf(hm) + 0.45); m.userData.handle = `p${i}`; m.renderOrder = 12;
+      handles.add(m);
+    });
+    gates.forEach((g, i) => {
+      const m = new THREE.Mesh(handleGeo, gateHandleMat), hm = upperAt(g.at[0], g.at[1]);
+      m.position.copy(at3(g.at[0], g.at[1], hm)).setY(yOf(hm) + 0.9); m.userData.handle = `g${i}`; m.renderOrder = 12; m.scale.setScalar(1.3);
+      handles.add(m);
+    });
+    showLine(pts, upperAt(pts[0][0], pts[0][1]), 0xffffff);
     return;
   }
   const ln = selLine();
@@ -776,6 +878,7 @@ type Drag = { kind: 'paint'; start: [number, number]; last: [number, number]; co
   | { kind: 'round'; start: Pt; px: [number, number]; moved: boolean }
   | { kind: 'fhandle'; id: string; which: string; hm: number; base: Head; head: Head }
   | { kind: 'lhandle'; id: string; which: 'a' | 'b'; hm: number; base: LineShape; shape: LineShape }
+  | { kind: 'xhandle'; id: string; which: string; hm: number; pts: Pt[]; gates: { at: Pt }[]; anchors: [number, number][]; moved: boolean }
   | { kind: 'rhandle'; id: string; which: string; hm: number; base: RoundShape; shape: RoundShape };
 let drag: Drag | null = null;
 let hover: Hit | null = null, hoverCorner: [number, number] | null = null;
@@ -838,6 +941,7 @@ const HELP: Record<Tool, string> = {
   line: "Click a line's two ends: every edge near it snaps onto it, straight, at any angle · drag a selected line's ends · Esc clears the first point",
   round: 'Click three points along an edge to fit a round through them (or drag from a centre for a whole circle): every edge near it snaps onto it · Esc clears the points',
   curve: 'Drag along a straight edge of a higher level for the ends, then move out for the bulge and click · drag a selected curve\'s handles to change it',
+  fence: 'Click corner by corner along a wall or fence (Enter or a double-click ends it, its first point closes it) · drag a selected run\'s corners (orange) and gates (green)',
   prop: 'Click to place the prop · Q/E turn it first',
   pin: 'Click anything and write what should change: Claude sees new pins with your next message · K: concept images (click one to pin on it)',
 };
@@ -871,6 +975,27 @@ cv.addEventListener('pointerdown', (ev) => {
       cv.setPointerCapture(ev.pointerId);
       return;
     }
+  }
+  if ((tool === 'select' || tool === 'fence') && handles.children.length && selFence() && !fencePts.length) {
+    castFrom(ev);
+    const hh = ray.intersectObjects(handles.children, false)[0], o = selFence()!;
+    if (hh) {
+      const w = hh.object.userData.handle as string, pts = (o.pts as Pt[]).map((p) => [...p] as Pt), gates = ((o.gates ?? []) as { at: Pt }[]).map((g) => ({ ...g }));
+      const p = w[0] === 'p' ? pts[Number(w.slice(1))] : gates[Number(w.slice(1))].at;
+      controls.enabled = false;
+      drag = { kind: 'xhandle', id: o.id, which: w, hm: upperAt(p[0], p[1]), pts, gates, anchors: gates.map((g) => runAnchor(pts, g.at)), moved: false };
+      cv.setPointerCapture(ev.pointerId);
+      return;
+    }
+  }
+  if (tool === 'fence') {
+    const c = groundAt(ev); if (!c) return;
+    const p = snapF(c);
+    if (ev.detail >= 2 && fencePts.length >= 2) { commitFence(); return; }   // a double-click ends the run (its first click added the point)
+    if (fencePts.length >= 3 && Math.hypot(p[0] - fencePts[0][0], p[1] - fencePts[0][1]) < 0.45) { commitFence(true); return; }
+    if (!fencePts.length || p.join() !== fencePts[fencePts.length - 1].join()) fencePts.push(p);
+    rebuildRounds(); fenceBar();
+    return;
   }
   if (tool === 'line') {
     const c = groundAt(ev); if (!c) return;
@@ -961,6 +1086,25 @@ cv.addEventListener('pointermove', (ev) => {
     showCurve(curving.shape, hm, ok); curveBar(curving.shape, ok ? 'Click to place' : 'Off the map');
     return;
   }
+  if (drag?.kind === 'xhandle') {
+    const p = planeAt(ev, drag.hm); if (!p) return;
+    const i = Number(drag.which.slice(1));
+    if (drag.which[0] === 'p') {
+      const q = snapF(p), closed = drag.pts.length > 2 && drag.pts[0].join() === drag.pts[drag.pts.length - 1].join();
+      drag.pts[i] = q; if (closed && i === 0) drag.pts[drag.pts.length - 1] = q;
+      // the gates ride along: each keeps its place along its own stretch
+      const d = drag;
+      d.gates = d.gates.map((g, k) => { const [n, t] = d.anchors[k], a = d.pts[n], b = d.pts[n + 1]; return { ...g, at: snapQ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) }; });
+    } else drag.gates[i] = { ...drag.gates[i], at: onRun(drag.pts, p) };
+    drag.moved = true; rebuildHandles();
+    $('brushbar').style.display = 'flex'; $('brushbar').innerHTML = drag.which[0] === 'p' ? 'Release to set the corner' : 'The gate slides along the run · release to set it';
+    return;
+  }
+  if (tool === 'fence') {
+    const c = groundAt(ev); if (!c) return;
+    fenceHover = fencePts.length ? snapF(c) : null; rebuildRounds();
+    return;
+  }
   if (drag?.kind === 'lhandle') {
     const p = planeAt(ev, drag.hm); if (!p) return;
     drag.shape = { ...drag.base, [drag.which]: snapQ(p) };
@@ -1028,6 +1172,12 @@ cv.addEventListener('pointerup', (ev) => {
     const e = d.e, shape = fromSag(d.ends, e.out, halfOf(d.ends));
     curving = { e, ends: d.ends, shape };
     showCurve(shape, hOf(e.glyph) ?? 0, inBounds(arcPoints(shape))); curveBar(shape, 'Move out for the bulge, click to place (Esc cancels)');
+    return;
+  }
+  if (d.kind === 'xhandle') {
+    endDrag();
+    if (d.moved) apply([{ op: 'set', id: d.id, pts: d.pts, ...(d.gates.length ? { gates: d.gates } : {}) }], d.which[0] === 'p' ? "move a wall's corner" : 'move a gate');
+    rebuildHandles();
     return;
   }
   if (d.kind === 'lhandle') {
@@ -1145,7 +1295,7 @@ $('pinbox').querySelector('textarea')!.addEventListener('keydown', async (e) => 
 });
 
 // ---- keys ----
-const TOOLKEY: Record<string, Tool> = { v: 'select', b: 'brush', r: 'rect', s: 'stair', a: 'curve', o: 'round', l: 'line', p: 'prop', n: 'pin' };
+const TOOLKEY: Record<string, Tool> = { v: 'select', b: 'brush', r: 'rect', s: 'stair', a: 'curve', o: 'round', l: 'line', j: 'fence', p: 'prop', n: 'pin' };
 const FRONTS = ['N', 'E', 'S', 'W'];
 /** An arrow key as a step on the map, relative to where the camera looks. */
 function arrowStep(k: string): [number, number] | null {
@@ -1179,12 +1329,15 @@ addEventListener('keydown', (e) => {
   if (k === 'i' && hoverCorner && sc) { const [x, y] = hoverCorner.map(Math.round); if (inMap(x, y)) { brushG = sc.corners[y][x]; renderPalette(); renderBrushbar(); toast(`Brush: ${terrace(brushG)?.name}`); } return; }
   if (k === 'escape' && (curving || drag?.kind === 'curve')) { drag = null; controls.enabled = true; cancelCurve(); return; }
   if (k === 'escape' && region) { region = null; showRegion(null); return; }
+  if (tool === 'fence' && fencePts.length && k === 'enter') { commitFence(); return; }
+  if (tool === 'fence' && fencePts.length && k === 'backspace') { fencePts.pop(); rebuildRounds(); fenceBar(); return; }
+  if (k === 'escape' && fencePts.length) { fencePts = []; fenceHover = null; rebuildRounds(); setSquares(preview, []); fenceBar(); return; }
   if (k === 'escape' && linePts.length) { linePts = []; linePreview = null; rebuildRounds(); setSquares(preview, []); return; }
   if (k === 'escape' && roundPts.length) { roundPts = []; roundPreview = null; rebuildRounds(); setSquares(preview, []); return; }
   if (k === 'escape') { sel = null; $('keys').style.display = 'none'; highlightSel(); renderInspect(); return; }
   if (k === 'q' || k === 'e') {
     const d = k === 'e' ? 1 : 3;
-    if (sel?.type === 'obj') { const o = sc?.objects.find((x) => x.id === (sel as { id: string }).id); if (o && isProp(o)) apply([{ op: 'set', id: o.id, front: FRONTS[(FRONTS.indexOf(String(o.front ?? 'S')) + d) % 4] }], 'turn a prop'); }
+    if (sel?.type === 'obj') { const o = sc?.objects.find((x) => x.id === (sel as { id: string }).id); if (o && isProp(o)) apply([typeof o.turn === 'number' ? { op: 'set', id: o.id, turn: Math.round((((o.turn + d * 90) % 360) + 360) % 360 * 100) / 100 } : { op: 'set', id: o.id, front: FRONTS[(FRONTS.indexOf(String(o.front ?? 'S')) + d) % 4] }], 'turn a prop'); }
     else { propFront = FRONTS[(FRONTS.indexOf(propFront) + d) % 4]; renderBrushbar(); }
     return;
   }
@@ -1205,7 +1358,7 @@ function toast(msg: string, bad = false) {
   clearTimeout(toastT); toastT = window.setTimeout(() => { t.style.opacity = '0'; }, bad ? 4500 : 2800);
 }
 function setTool(t: Tool) {
-  tool = t; drag = null; curving = null; roundPts = []; roundPreview = null; linePts = []; linePreview = null; controls.enabled = true; setSquares(preview, []); hoverBox.visible = false;
+  tool = t; drag = null; curving = null; roundPts = []; roundPreview = null; linePts = []; linePreview = null; fencePts = []; fenceHover = null; controls.enabled = true; setSquares(preview, []); hoverBox.visible = false;
   controls.mouseButtons = { LEFT: t === 'select' ? THREE.MOUSE.ROTATE : (null as unknown as THREE.MOUSE), MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
   rebuildCorners(); rebuildHandles(); renderTools(); renderBrushbar(); info(hover);
 }
@@ -1269,7 +1422,7 @@ function renderTop() {
 
 const TOOLS: [Tool, string, string, string][] = [
   ['select', '', 'Select and inspect', 'V'], ['brush', 'brush', 'Paint terraces', 'B'], ['rect', 'rect', 'Paint a rectangle', 'R'],
-  ['stair', 'stair', 'Add a stair', 'S'], ['curve', 'curve', 'Curve an edge', 'A'], ['round', '◯', 'Round: snap edges onto a circle', 'O'], ['line', '╱', 'Line: snap edges onto a straight line, at any angle', 'L'], ['prop', 'prop', 'Place a prop', 'P'], ['pin', 'pin', 'Pin a note for Claude', 'N'],
+  ['stair', 'stair', 'Add a stair', 'S'], ['curve', 'curve', 'Curve an edge', 'A'], ['round', '◯', 'Round: snap edges onto a circle', 'O'], ['line', '╱', 'Line: snap edges onto a straight line, at any angle', 'L'], ['fence', '⫼', 'Wall or fence: draw a run corner by corner (dry stone, garden wall, paling, railing)', 'J'], ['prop', 'prop', 'Place a prop', 'P'], ['pin', 'pin', 'Pin a note for Claude', 'N'],
 ];
 function renderTools() {
   $('tools').innerHTML = TOOLS.map(([t, ic, title, key]) => `<button data-t="${t}" class="${tool === t ? 'on' : ''}" title="${title} (${key})">${icon(ic) ? `<img src="${icon(ic)}">` : `<span>${ic || '↖'}</span>`}<kbd>${key}</kbd></button>`).join('');
@@ -1277,7 +1430,7 @@ function renderTools() {
 }
 
 /** The tags a marker may carry (game/content/tags.json markers; room.py refuses any other). */
-const MARK_TAGS = ['gap', 'landmark', 'vista'];
+const MARK_TAGS = ['gap', 'landmark', 'vista', 'lookout'];
 /** A marker's inspector: its id (what the sim knows it by), its tag and what the sim does with it. */
 function markerBox(o: Obj): HTMLElement {
   const box = document.createElement('div'), role = /^start-[0-3]$/.test(o.id) ? `seat ${Number(o.id.slice(6)) + 1}'s start` : /^dummy-\d+$/.test(o.id) ? 'a practice dummy (the sandbox spawns one here)' : /^gate-/.test(o.id) ? 'an exit' : /^door-/.test(o.id) ? 'a door' : o.tag ? `a ${o.tag} spot` : 'a named spot';
@@ -1304,7 +1457,7 @@ const pieceName = (p: string) => p.replace(/^(vignette|setpiece|building|marker)
  */
 const MARK_KINDS: [string, string][] = [
   ['start-0', 'start 0 (seat 1)'], ['start-1', 'start 1 (seat 2)'], ['start-2', 'start 2 (seat 3)'], ['start-3', 'start 3 (seat 4)'],
-  ['gate', 'gate (an exit)'], ['door', 'door'], ['dummy', 'practice dummy'], ['landmark', 'landmark (tag)'], ['vista', 'vista (tag)'], ['gap', 'enemy gap (tag)'],
+  ['gate', 'gate (an exit)'], ['door', 'door'], ['dummy', 'practice dummy'], ['landmark', 'landmark (tag)'], ['vista', 'vista (tag)'], ['lookout', 'lookout (tag; a marker <its id>-at is what it shows)'], ['gap', 'enemy gap (tag)'],
 ];
 /** How far (px) the pointer must go with a prop or marker held before it is a drag; less is a click, which only selects. */
 const DRAG_PX = 5;
@@ -1313,7 +1466,7 @@ async function placeMarker(k: string, at: [number, number]) {
   if (!sc) return;
   const have = sc.objects.find((o) => o.id === k);
   if (have) { await apply([{ op: 'set', id: k, at }], `move ${k}`); sel = { type: 'obj', id: k }; highlightSel(); renderInspect(); return; }
-  const tag = ['landmark', 'vista', 'gap'].includes(k) ? k : undefined, fixed = /^start-[0-3]$/.test(k);
+  const tag = ['landmark', 'vista', 'lookout', 'gap'].includes(k) ? k : undefined, fixed = /^start-[0-3]$/.test(k);
   const free = fixed ? k : (() => { for (let n = k === 'dummy' ? 0 : 1; ; n++) if (!sc!.objects.some((o) => o.id === `${k}-${n}`)) return `${k}-${n}`; })();
   const r = await apply([{ op: 'add', kind: 'marker', id: free, at, ...(tag ? { tag } : {}) }], `place ${free}`);
   if (r?.minted?.[0]) { sel = { type: 'obj', id: r.minted[0] }; highlightSel(); renderInspect(); }
@@ -1330,6 +1483,7 @@ function renderBrushbar() {
   if (tool === 'brush' || tool === 'rect') bar.innerHTML = `Painting <b>${esc(t?.name ?? brushG)}</b> (${t?.h ?? 0} m)${tool === 'brush' ? ` · brush ${brushN} cell${brushN > 1 ? 's' : ''} <button class="btn" id="bs-">−</button><button class="btn" id="bs+">+</button> · Alt: one corner` : ' · drag over the cells · Ctrl+drag: select them, then Ctrl+C, Ctrl+V'}`;
   if (tool === 'stair') bar.innerHTML = 'Drag along an edge between two levels: the stair runs down from there';
   if (tool === 'line') bar.innerHTML = "Click a line's two ends: every edge near it snaps onto it";
+  if (tool === 'fence') { fenceBar(); return; }
   if (tool === 'round') bar.innerHTML = 'Click three points along an edge to fit a round through them, or drag from a centre for a whole circle';
   if (tool === 'curve') bar.innerHTML = 'Drag along a straight edge of a higher level for the ends; then move out for the bulge and click';
   if (tool === 'prop') bar.innerHTML = `<select id="piece" class="btn">${pieceOptions()}</select>${kitPiece(propPiece)?.footprint ? ` <span class="meta">${kitPiece(propPiece)!.footprint!.join(' × ')} u, ${kitPiece(propPiece)!.height} m</span>` : ''}${buildingSize(propPiece)} facing <span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === propFront ? 'on' : ''}">${f}</button>`).join('')}</span>`;
@@ -1504,17 +1658,18 @@ function renderInspect() {
   if (sel.type === 'obj') {
     const o = sc.objects.find((x) => x.id === (sel as { id: string }).id) as Obj | undefined;
     if (!o) { el.innerHTML = '<h3>Object</h3><div class="meta">It was removed.</div>'; return; }
-    const fields = Object.entries(o).filter(([k]) => !['id', 'kind', 'name'].includes(k)).map(([k, v]) => `<div class="row"><label>${esc(k)}</label><span>${esc(JSON.stringify(v))}</span></div>`).join('');
+    const fields = Object.entries(o).filter(([k]) => !['id', 'kind', 'name', ...(o.kind === 'fence' ? ['pts', 'gates', 'style', 'h'] : []), ...(o.kind === 'building' ? ['range'] : [])].includes(k)).map(([k, v]) => `<div class="row"><label>${esc(k)}</label><span>${esc(JSON.stringify(v))}</span></div>`).join('');
     el.innerHTML = `<h3>${esc(o.kind === 'flight' ? 'stair' : o.kind === 'vignette' ? 'prop' : o.kind === 'setpiece' ? 'set piece' : o.kind)} · ${esc(o.id)}</h3>
       ${o.kind === 'building' ? `<div class="row"><a class="btn" href="?building=${esc(o.building)}" title="Open it in building mode. Every scene it stands in follows its changes">Edit this building</a>${BUILDINGS[String(o.building)] ? '' : '<span class="meta">Its file is missing</span>'}</div>` : ''}
       <div class="row"><label>Name</label><input id="o-name" value="${esc(o.name)}"></div>${fields}
-      ${isProp(o) ? `<div class="row"><label>Facing</label><span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === o.front ? 'on' : ''}">${f}</button>`).join('')}</span></div>` : ''}
+      ${isProp(o) ? `<div class="row"><label>Facing</label><span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === o.front && typeof o.turn !== 'number' ? 'on' : ''}">${f}</button>`).join('')}</span></div>` : ''}
       ${o.kind === 'flight' ? '<div class="row"><label>Width</label><button class="btn" id="o-narrow">−1 cell</button><button class="btn" id="o-widen">+1 cell</button></div>' : ''}
       ${o.kind === 'curve' ? `<div class="row"><label>Bulge</label><button class="btn" id="c-less">−½ cell</button><button class="btn" id="c-more">+½ cell</button><button class="btn" id="c-semi">semicircle</button></div>
         <div class="meta">On ${esc(curveTerr(o)?.name ?? o.terrace)}: ${halfOf(o.ends as Pt[]) * 2} cells wide, bulging ${Math.round(sagOf(o as unknown as CurveShape) * 100) / 100}.</div>` : ''}
       <div class="row"><button class="btn" id="o-del">Delete</button><span class="meta">${isProp(o) ? 'Drag it, or arrows; Q/E turn it' : o.kind === 'marker' ? 'Drag it, or arrows (½ cell; Shift: 1)' : o.kind === 'curve' ? 'Drag its handles: the ends slide along the edge, the middle sets the bulge' : 'Arrows move it'}</span></div>`;
     if (o.kind === 'scatter') el.querySelector('#o-del')!.closest('.row')!.before(scatterBox(o));
     if (o.kind === 'marker') el.querySelector('#o-del')!.closest('.row')!.before(markerBox(o));
+    if (o.kind === 'building' && BUILDINGS[String(o.building)]?.range) el.querySelector('#o-del')!.closest('.row')!.before(rangeBox(o));
     if (o.kind === 'dress') el.querySelector('#o-del')!.closest('.row')!.before(dressBox(o));
     if (o.kind === 'line') {
       const box = document.createElement('div');
@@ -1524,6 +1679,24 @@ function renderInspect() {
       el.querySelector('#o-del')!.closest('.row')!.before(box);
       $<HTMLInputElement>('ln-tol').onchange = () => { const v = Number($<HTMLInputElement>('ln-tol').value); if (v > 0) apply([{ op: 'set', id: o.id, tol: v }], "a line's reach"); };
       $<HTMLSelectElement>('ln-t').onchange = () => apply([{ op: 'set', id: o.id, terrace: $<HTMLSelectElement>('ln-t').value || null }], "a line's level");
+    }
+    if (o.kind === 'fence') {
+      const gates = (o.gates ?? []) as { at: Pt; w?: number; shut?: boolean }[], pts = o.pts as Pt[];
+      const len = pts.slice(1).reduce((acc, p, i) => acc + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+      const box = document.createElement('div');
+      box.innerHTML = `<div class="row"><label>Style</label><select id="fe-style">${FENCE_STYLES.map(([k, t]) => `<option value="${k}" ${k === o.style ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="row"><label>Height</label><input id="fe-h" type="number" step="0.05" value="${o.h ?? ''}" placeholder="style's" style="width:70px"> m</div>
+        <div class="meta">${pts.length} points, ${Math.round(len * G() * 0.6 * 10) / 10} m long. It steps where the ground steps, turns at each corner, stops at a building or set piece it runs into, and joins another run it ends on.</div>
+        ${gates.map((g, i) => `<div class="row"><label>Gate ${i + 1}</label><input data-gw="${i}" type="number" step="0.5" value="${g.w ?? ''}" placeholder="width" style="width:60px"> u <label style="width:auto"><input type="checkbox" data-gs="${i}" ${g.shut ? 'checked' : ''}> shut</label> <button class="btn" data-gx="${i}">remove</button></div>`).join('')}
+        <div class="row"><button class="btn" id="fe-gate">Add a gate</button><span class="meta">Drag the orange corners, and a gate's green handle along the run</span></div>`;
+      el.querySelector('#o-del')!.closest('.row')!.before(box);
+      const setGates = (gs: typeof gates, label: string) => apply([{ op: 'set', id: o.id, gates: gs.length ? gs : null }], label);
+      $<HTMLSelectElement>('fe-style').onchange = () => apply([{ op: 'set', id: o.id, style: $<HTMLSelectElement>('fe-style').value }], "a wall's style");
+      $<HTMLInputElement>('fe-h').onchange = () => { const v = $<HTMLInputElement>('fe-h').value.trim(); apply([{ op: 'set', id: o.id, h: v ? Number(v) : null }], "a wall's height"); };
+      $('fe-gate').onclick = () => setGates([...gates, { at: gateSpot(pts) }], 'add a gate');
+      box.querySelectorAll<HTMLInputElement>('[data-gw]').forEach((b) => { b.onchange = () => { const i = Number(b.dataset.gw), v = b.value.trim(); setGates(gates.map((g, k) => (k === i ? { ...g, w: v ? Number(v) : undefined } : g)), "a gate's width"); }; });
+      box.querySelectorAll<HTMLInputElement>('[data-gs]').forEach((b) => { b.onchange = () => { const i = Number(b.dataset.gs); setGates(gates.map((g, k) => (k === i ? { ...g, shut: b.checked || undefined } : g)), b.checked ? 'shut a gate' : 'open a gate'); }; });
+      box.querySelectorAll<HTMLElement>('[data-gx]').forEach((b) => { b.onclick = () => { const i = Number(b.dataset.gx); setGates(gates.filter((_, k) => k !== i), 'remove a gate'); }; });
     }
     if (o.kind === 'round') {
       // the fields as controls, under the generic list (which shows them raw)
@@ -1551,7 +1724,7 @@ function renderInspect() {
       $('c-semi').onclick = () => bulge(half);
     }
     $<HTMLInputElement>('o-name').onchange = (e) => { (e.target as HTMLElement).blur(); apply([{ op: 'set', id: o.id, name: $<HTMLInputElement>('o-name').value }], `rename ${o.id}`); };
-    el.querySelectorAll<HTMLElement>('[data-f]').forEach((b) => { b.onclick = () => apply([{ op: 'set', id: o.id, front: b.dataset.f }], 'turn a prop'); });
+    el.querySelectorAll<HTMLElement>('[data-f]').forEach((b) => { b.onclick = () => apply([{ op: 'set', id: o.id, front: b.dataset.f, ...(typeof o.turn === 'number' ? { turn: null } : {}) }], 'turn a prop'); });
     const widen = (d: number) => { const [[ax, ay], [bx, by]] = o.head as [number, number][]; const L = Math.hypot(bx - ax, by - ay); if (L + d < 1) return; apply([{ op: 'set', id: o.id, head: [[ax, ay], [ax + ((bx - ax) / L) * (L + d), ay + ((by - ay) / L) * (L + d)]] }], d > 0 ? 'widen a stair' : 'narrow a stair'); };
     const nw = document.getElementById('o-narrow'), wd = document.getElementById('o-widen');
     if (nw) nw.onclick = () => widen(-1); if (wd) wd.onclick = () => widen(1);

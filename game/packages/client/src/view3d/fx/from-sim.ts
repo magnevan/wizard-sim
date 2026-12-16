@@ -1,3 +1,4 @@
+import { turretChannels } from './turret';
 /**
  * What the effects read from the sim, in three's space: every effect and the stand-ins (standins.ts) read the sim through
  * here rather than deciding for themselves what a cast is. The sim's ground point (x, y) is three's (x, z), height is y
@@ -14,10 +15,29 @@
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, compile, queueFromCounts, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { inDropXY, sprayDrop } from '../../spray-drop';
 
+
+// The seat still holds Shield Force. Mirror effects.ts by compiling the remaining
+// runes only for a matching blink on this step. Life carries the Area to the landing.
+export function blinkArea(w: World, who: number, cast: SpellSpec | null) {
+  if (cast?.shape !== 'blink' || cast.form !== EL.shield) return;
+  const jump = w.events.find(e => e.kind === 'blink' && e.who === who);
+  if (!jump) return;
+  const rest = cast.counts.slice();
+  rest[EL.shield - 1] = 0;
+  if (!rest.some(Boolean)) return;
+  const lands = rest[EL.life - 1] > 0;
+  return { spec: compile(queueFromCounts(rest), 'area'), x: lands ? jump.x2 ?? jump.x : jump.x, y: lands ? jump.y2 ?? jump.y : jump.y };
+}
+
+/** Resolve only the burst at the Area centre, leaving other bursts on this tick alone. */
+export function burstSpec(w: World, e: SimEvent, cast: SpellSpec): SpellSpec {
+  const area = blinkArea(w, e.who, cast);
+  return area && area.x === e.x && area.y === e.y && area.spec.look === e.look ? area.spec : cast;
+}
 
 /** Ticks a floor takes to fade at the end of its life (the last second). */
 export const FLOOR_FADE = 60;
@@ -48,21 +68,29 @@ export interface SprayIn {
 /** Slots in SprayIn.hits: bodies share all but the last by index, the last is the wall. */
 export const SPLASH_SLOTS = 8;
 
-/** Every seat's spray in its channel phase this tick. */
-export function sprays(w: World): SprayIn[] {
+export function sprayKind(spec: SpellSpec): SprayKind {
+  const look = spec.look || spec.form;
+  return spec.scald ? 'scald' : look === EL.fire ? 'fire' : look === EL.cold || look === EL.ice ? 'cold' : 'water';
+}
+
+/** Device slots follow seats and doubles, so simultaneous casts have distinct trails. */
+export function sprays(w: World, devices = true): SprayIn[] {
   const s = w.seats, b = w.bodies, out: SprayIn[] = [];
+  function add(seat: number, owner: number, spec: SpellSpec, age: number, x: number, y: number, ex: number, ey: number, ang: number) {
+    if (spec.shape !== 'spray' || spec.heal) return;
+    const kind = sprayKind(spec);
+    const n = Math.max(1, Math.min(5, spec.sizeN || 1));
+    const drop = sprayDrop(n), reach = Math.hypot(ex - x, ey - y);
+    const fi = spec.counts[EL.fire - 1], wa = spec.counts[EL.water - 1];
+    const heat = kind === 'scald' ? fi / Math.max(1, fi + wa) : kind === 'fire' ? 1 : 0;
+    out.push({ seat, kind, age, n, ...drop, reach, x, z: y, ang, hits: sprayHits(w, owner, x, y, ang, drop.range, drop.rb, reach), heat });
+  }
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
-    const spec = specOf(w, i);
-    if (spec.shape !== 'spray' || spec.heal) continue;
-    const look = spec.look || spec.form;
-    const kind: SprayKind = spec.scald ? 'scald' : look === EL.fire ? 'fire' : look === EL.cold || look === EL.ice ? 'cold' : 'water';
-    const n = Math.max(1, Math.min(5, spec.sizeN || 1));
-    const x = b.x[i], y = b.y[i], ex = s.chanEndX[i], ey = s.chanEndY[i];
-    const drop = sprayDrop(n), reach = Math.hypot(ex - x, ey - y), ang = Math.atan2(s.aimY[i], s.aimX[i]);
-    const fi = spec.counts[EL.fire - 1], wa = spec.counts[EL.water - 1];
-    const heat = kind === 'scald' ? fi / Math.max(1, fi + wa) : kind === 'fire' ? 1 : 0;    out.push({ seat: i, kind, age: s.chanTicks[i] / 60, n, ...drop, reach, x, z: y, ang, hits: sprayHits(w, i, x, y, ang, drop.range, drop.rb, reach), heat });
+    add(i, i, specOf(w, i), s.chanTicks[i] / 60, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
   }
+  if (devices) for (const { slot, owner, spec, age, x, y, ex, ey } of turretChannels(w))
+    add(slot, owner, spec, age, x, y, ex, ey, Math.atan2(ey - y, ex - x));
   return out;
 }
 
@@ -215,6 +243,15 @@ export const geyserExtra = (w: World, k: number): number => placeExtra(w, k, EL.
 export const isWaterNova = (s: SpellSpec | null | undefined): boolean =>
   !!s && novaOrQuake(s) && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
 
+/** Is this spell Rain (Water's Place)? water.ts draws it; the stand-ins skip its landing ring. */
+export const isWaterRain = (s: SpellSpec | null | undefined): boolean =>
+  !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.water && !s.heal && !s.scald && !s.freeze;
+
+/** Lightning's burst (the fork), plain or carrying Fire or Cold (the flame and frost forks): lightning.ts and the
+ * carried arcs draw it; the stand-ins skip its wedge. */
+const FORK_ELS = (1 << EL.lightning) | (1 << EL.fire) | (1 << EL.cold) | (1 << EL.arcane);
+export const isShockBurst = (e: { text?: string; els?: number }): boolean =>
+  e.text === 'imbue' && ((e.els ?? 0) & (1 << EL.lightning)) !== 0 && ((e.els ?? 0) & ~FORK_ELS) === 0;
 /** Plain Water's burst. */
 export const isWaterBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.water;
 /** A self cast with Water in it draws Douse (unless it's a heal or Scald: selfDraws). */

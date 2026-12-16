@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as setpiece-harbor-crane.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of the harbor below our wizard academy: stylised 3D game art, weathered stone, tarred timber, warm light. Match its style.
+
+Draw one game asset for an image-to-3D tool, centred with a wide margin around it, on a plain light grey background, seen from slightly above in a three-quarter view, standing upright on its own with nothing under it. It is solid and complete all round. Nothing else in the image: no ground, no shadow, no plants, no people, no water, no glow, no text.
+
+A dockside crane: a sturdy timber treadwheel crane about four times a person's height, a square timber base, a large wooden treadwheel on one side, a long timber jib angled up and out with an iron pulley at its tip, a short iron hook hanging from a stiff chain. No rope draped loose.

@@ -431,7 +431,7 @@ describe('survive: power-ups', () => {
     grant(w, 0, PU.quickstep); grant(w, 0, PU.quickstep);
     expect(w.run!.stacks[PU.quickstep]).toBe(2);
     expect(hasteOf(w, 0)).toBeCloseTo(1 + 2 * PERKS.quickstep, 9);
-    w.seats.aura[0] = T(5); w.seats.auraEls[EL.lightning - 1] = 1;
+    w.seats.aura[0] = T(5); // Haste: an aura with no elements
     expect(hasteOf(w, 0)).toBeCloseTo(STRUCT.hasteMult * (1 + 2 * PERKS.quickstep), 9);
     w.seats.aura[0] = 0;
     // walking: further in the same time
@@ -451,7 +451,7 @@ describe('survive: power-ups', () => {
     };
     const plain = recovery(() => {});
     const quick = recovery((w) => grant(w, 0, PU.quickstep));
-    const haste = recovery((w) => { w.seats.aura[0] = T(5); w.seats.auraEls[EL.lightning - 1] = 1; });
+    const haste = recovery((w) => { w.seats.aura[0] = T(5); });
     expect(plain).toBeGreaterThan(5);
     expect(quick).toBeLessThan(plain);
     expect(haste).toBeLessThan(quick);
@@ -646,7 +646,6 @@ describe('survive: power-ups', () => {
     b.x[0] = 0; b.y[0] = 0;
     grant(w, 0, PU.echo);
     expect(w.run!.echoOn[0]).toBe(1);
-    expect(b.kind.some((k) => k === KIND.double)).toBe(false); // no Double any more
     const missiles = () => Array.from(w.missiles.alive).filter((a) => a).length;
     d.aimAt(0, 8).queue('earth').tick({ buttons: BTN.force });
     let first = -1, second = -1;

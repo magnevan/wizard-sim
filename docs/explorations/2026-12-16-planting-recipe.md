@@ -1,0 +1,42 @@
+# Planting by recipe along the opening's walks (2026-12-16)
+
+The paintovers (`/mnt/project-files/paintover/`) show the opening as a garden: trees in blossom and grass tufts where the walks meet the lawn, and climbers on the stone. Ours had open lawn with a few scattered groves. This page is the recipe for each stretch of the route: what grows there, how dense it is, and what has to stay clear. `tools/opening-paper-map/planting.py` lays a stretch by rule, and so far only one stretch is built: walk S, from the start to the drill yard.
+
+## Rules that hold everywhere
+
+- **The camera looks north**, so the south side of a walk is the camera's side. Plants there stay low: flower drifts, lavender, and shrubs up to 1 m. Trees and tall shrubs go on the far (north) side, or well south of the walk, more than a screen away. A tree on the camera side would hide the wizards.
+- **Walked ground stays clear.** Nothing is planted on a road, a flight, a building's ground, a yard or a grove. The rule only plants on the plateau's open meadow, and a plant's whole footprint, and 0.3 u round it, has to fit on it. Nothing goes in a built place's rectangle (the place plants its own ground), and a tree's crown stays clear of every building's walls.
+- **Some spots stay open**: road crossings, and the end of a stretch that shows the next place (the yard's gate, the bridge tower, the battery's stack). A walker should see where the walk is going.
+- **Density.** Trees go about every 9 u (one or two per screen width). Shrubs fill between the trees. Flower drifts go every 5 to 6 u in two bands, the verge and the meadow behind it. No long grass: painted into the ground it reads as a pale ghost (`kit.json` style `wall-foot`).
+- **Kit pieces only.** Trees: `tree-cherry`, `tree-bloom`, `tree-birch`, `tree-wisteria` (grown), and `tree-oak`, `tree-pine`, `tree-blossom` (models, large: woods, not avenues). Shrubs: `bush-yellow`, `bush-lilac`, `bush-pink`, `bush-white`, `bush-gold`, `topiary`. Drifts: `lavender`, `meadow-flowers`. Climbers: `vine.ivy` and `vine.violet` through the `wall-foot` dress style. Beds: `flowerbed`, `flowerbed-long`.
+
+## The stretches
+
+| Stretch | What grows | Density | Keep clear |
+|---|---|---|---|
+| Start court approach (the court's gate south to walk S) | Formal: topiary pairs at the gate, flowerbeds along the cloister walls, white and lilac shrubs; no trees in the court | Sparse and symmetric | The gate passage and the bench machine's sight line from the gate |
+| North road (the start north past the halls) — **built** | Beds of white shrubs, lavender and meadow flowers along the hall's and the lodge's fronts, with a gap every 8 to 10 u. No tree fits between the halls and the road, so pairs of trees (`tree-cherry`, `tree-bloom`, `tree-birch`) stand up on the ward field's edge behind the hall, their crowns over its roof line | A pair every 19 u along the ward field's edge | The crossing with walk S; the back gate's flight and its landing; the hall's porch steps |
+| District road, start to the drill yard (walk S) — **built** | North: groves of two or three small flowering trees (`tree-cherry`, `tree-bloom`, `tree-birch`) with shrubs at their feet; beds at the halls' feet. South (camera side): border drifts of lavender and white shrubs, feathered with meadow flowers | A grove tried every 8.5 u, its first tree 7.5 u out from the road's line, slid up to 8 u along it, set back up to 8 u or swapped for the smallest tree when there's no room; drifts 6 to 10 u long with 7 to 11 u of meadow between | The north road's crossing; the last 9 u before the yard's gate |
+| Yard rim (round the drill yard) | Shrubs and lilac along the rim's parapet; trees outside the rim on the north only; drifts on the south meadow | Shrubs every 6 u, trees every 12 | The yard's gate and its stations |
+| Bridge and ramp (walk A at the gorge) — **built** | One `tree-wisteria` at each bridge head, north of the road; groves on the lawn north of the road past the tower; flower clusters (meadow flowers, lavender, white and pink shrubs) where the lawns meet the gorge's and the shore's cliff tops, and a few clumps on the lawn north of L04; vines on the bridge's faces and the cliffs as before (`wall-foot`) | Groves tried every 17 u; a cliff-top cluster every 7 u at most | The bridge deck and both ramps; the bridge tower (8 u round it); the lookout over the ramp |
+| Battery wall (walk B's lawn run and the wall's foot) | `tree-birch` and `tree-oak` in the groves (`g-coast`, already built); drifts and ivy along the wall's foot; nothing on the killing ground | Groves as they are; foot planting every 2.6 u | The killing ground, the gate, the defences' arcs, the stack seen from the lawn run |
+
+## Missing from the kit (listed, not built)
+
+- **A hedge**: a clipped run of box or yew for the start court and the yard rim. There is no hedge piece, and a row of `topiary` cones isn't one.
+- **A tree of avenue size between the grown and the model trees**: `tree-cherry` (5 m) is small, while `tree-oak` (9 m, 7 u across) is too big for a verge.
+- **A low flowering border plant** (lady's mantle or catmint) to soften a road edge more thickly than a drift.
+
+## Built
+
+Walk S, the north road, and the bridge and ramp. The two later stretches reuse the same rules, plus two more: **rims**, clusters of two to four low plants on the meadow just in from a cliff top, at most one every 7 u (a cluster where fewer than two fit is dropped whole), and **clumps**, the same clusters scattered over a lawn away from any edge. The hall-side beds on the north road break for a gap of lawn every 8 to 10 u. Every low plant is tested at the size it draws (a drift's flowers spill to about 2.2 u), so none reaches paving or hangs over a cliff top, and a tree's crown keeps clear of solid set pieces (the bridge tower) and of railed edges (balustrades, walls) as well as of buildings.
+
+### Walk S, the start to the drill yard
+
+`planting.py` holds the stretch: the road's line, the spots kept open (the north road's crossings, the yard's gate, the lodge's door) and three kinds of rule:
+
+- **Groves (north).** Trees in twos and threes of mixed size (cherry, bloom and birch), with shrubs at their feet. Each group slides along the road until it finds room. The groups stand close to the road's edge, so their shade falls across the paving.
+- **Borders (south, the camera's side).** Drifts of 3 to 6 touching plants, lavender and white shrubs mixed, hugging the road's edge for 6 to 10 u. The drifts are feathered behind and at their ends with meadow flowers, with 7 to 11 u of open meadow between them. There are no lone shrubs out in the lawn.
+- **Beds (the halls' feet).** A narrow bed of low shrubs and flowers on the halls' own ground beside the road, clear of their walls and the lodge's door, in place of the bare dirt edge.
+
+`greybox.py` adds what it lays to the district scene, so the opening picks it up when it is composed. The halls stand right at the road between x −36 and −12, so that part gets beds instead of trees. The start court's place covers the walk's east end, and a tree there would reach into the cloister or the lecture hall, so the groves stand west of the halls, three of them before the yard's gate.

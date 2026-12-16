@@ -105,26 +105,27 @@ export function placedOpenings(v: Volume, doc: Building, walls: Face[], lost?: L
         const bays: [number, number][] = [];
         if (o.place === 'bays') { let t = 0; for (const [p0, p1] of [...piers, [len, len] as [number, number]]) { if (p0 - t > 0.3) bays.push([t, p0]); t = Math.max(t, p1); } }
         else bays.push([0, len]);
-        for (const [b0, b1] of bays) for (let k = 0; k < count; k++) {
+        const every = o.place === 'bays' ? Math.max(1, Math.round(o.bayEvery ?? 1)) : 1, first = Math.floor((bays.length - 1) / 2) % every;
+        for (const [b0, b1] of bays.filter((_, j) => j % every === first)) for (let k = 0; k < count; k++) {
           const tc = b0 + ((b1 - b0) * (k + 0.5)) / count + (o.shift ?? 0), shape = outline(o, tc, z0), x0 = shape[0][0], x1 = shape[1][0];
           // a door stands on the floor, so its foot may sit on the wall's own foot
           if (!shape.every((p, j) => holds(p) || (j < 2 && o.sill <= 0.01 && holds([p[0], p[1] + 0.06])))) { lost?.push({ o, why: 'fit' }); continue; }
           if (piers.some(([p0, p1]) => x0 < p1 + 0.02 && x1 > p0 - 0.02)) { lost?.push({ o, why: 'pier' }); continue; }
-          const mid: Pt = [a[0] + d[0] * tc + n[0] * 0.05, a[1] + d[1] * tc + n[1] * 0.05];
-          if (others.some(({ o: w, poly: pl }) => solidFrom(w) < z0 + o.height && w.top > z0 && within(pl, mid))) { lost?.push({ o, why: 'volume' }); continue; }
+          // its middle and both its sides, so a tower or turret standing over part of it hides all of it
+          const at = (t: number): Pt => [a[0] + d[0] * t + n[0] * 0.05, a[1] + d[1] * t + n[1] * 0.05], m = (o.frame ?? 0) + (o.hood ? HOOD : 0), feet = [at(tc), at(x0 - m), at(x1 + m)];
+          if (others.some(({ o: w, poly: pl }) => solidFrom(w) < z0 + o.height && w.top > z0 && feet.some((p) => within(pl, p)))) { lost?.push({ o, why: 'volume' }); continue; }
           here.push({ o, shape });
         }
       }
     }
-    here.sort((x, y) => x.shape[0][0] - y.shape[0][0]);
-    // one above another is fine; side by side they must not overlap
+    // one above another is fine; side by side they must not overlap, and a door keeps its place over a window
     const kept: Placed[] = [];
-    for (const h of here) {
+    for (const h of [...here].sort((x, y) => Number(x.o.kind !== 'door') - Number(y.o.kind !== 'door') || x.shape[0][0] - y.shape[0][0])) {
       const [x0, z0] = h.shape[0], x1 = h.shape[1][0], top = Math.max(...h.shape.map((p) => p[1]));
       if (kept.some((q) => { const qx0 = q.shape[0][0], qx1 = q.shape[1][0], qz0 = q.shape[0][1], qz1 = Math.max(...q.shape.map((p) => p[1])); return x0 < qx1 + 0.05 && x1 > qx0 - 0.05 && z0 < qz1 + 0.05 && top > qz0 - 0.05; })) { lost?.push({ o: h.o, why: 'overlap' }); continue; }
       kept.push(h);
     }
-    return kept;
+    return kept.sort((x, y) => x.shape[0][0] - y.shape[0][0]);
   });
 }
 /** The stretch of a wall an opening takes up between two heights (t from, t to), or null where it is clear of them: its hole there, and its hood moulding's width beside it. */

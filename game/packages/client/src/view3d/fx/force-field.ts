@@ -57,15 +57,25 @@ const NO_COAT: Coat = [0, 0, 0, 0];
  */
 function coatOf(w: World, k: number): Coat {
   if (w.walls.type[k] !== WALL.curtain) return NO_COAT;
-  const e = w.walls.els, at = k * N_EL, n = (id: number) => e[at + id - 1];
+  const [lead, strength, less, share] = glassCoats(w.walls.els, k * N_EL);
+  return [lead, strength, less, share];
+}
+
+/** Ordered pairs of coat id and strength, padded to at least two coats. */
+export function glassCoats(e: Uint8Array, at: number): number[] {
+  const n = (id: number) => e[at + id - 1];
   let fire = n(EL.fire), water = n(EL.water);
   const looks: [number, number][] = [];
   if (fire && water) { looks.push([7, fire + water]); fire = water = 0; }
   for (const [id, r] of [[1, fire], [2, n(EL.cold) + n(EL.ice)], [3, water], [4, n(EL.lightning)], [5, n(EL.life)], [6, n(EL.arcane)]] as [number, number][]) if (r > 0) looks.push([id, r]);
-  if (!looks.length) return NO_COAT;
+
   looks.sort((a, b) => b[1] - a[1]);
-  const total = looks.reduce((s, l) => s + l[1], 0), lead = looks[0], less = looks[1];
-  return [lead[0], Math.min(1, 0.55 + 0.15 * lead[1]), less ? less[0] : 0, less ? 0.2 + 0.5 * (less[1] / total) : 0];
+  const total = looks.reduce((s, l) => s + l[1], 0), pairs = [0, 0, 0, 0];
+  looks.forEach(([id, count], j) => {
+    pairs[2 * j] = id;
+    pairs[2 * j + 1] = j ? 0.2 + 0.5 * count / total : Math.min(1, 0.55 + 0.15 * count);
+  });
+  return pairs;
 }
 /**
  * A blow on a barrier, or an ally's spell passing through it. `mode`: 0 a hit, 1 a shot turned back, 2 an ally's shot
@@ -121,7 +131,7 @@ function layout(segs: Seg[], groups: Map<string, number>): Map<Seg, Lay> {
  * How firmly a field is held: its caster's concentration (the Shield pool) above the reserve, 0..1. A field has no hp of
  * its own; it weakens as that drains and gives way whole at the reserve (the sim's structures.ts).
  */
-const holdOf = (w: World, owner: number): number => {
+export const holdOf = (w: World, owner: number): number => {
   if (owner < 0 || owner >= MAX_SEATS) return 1;
   const max = runeMax(w, owner, EL.shield);
   if (max <= STRUCT.reserve) return 1;
@@ -257,7 +267,10 @@ float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a
  * own (a second one, the help preview's, would take them from the game's); the others are only GLSL and shared.
  * why: code/2026-12-06-coated-fields
  */
+// The module-wide set serves the guards' and wards' glass, which take only the GLSL and the uniforms; a ForceFields
+// builds its own (makeLooks) because Fire's and Cold's hold meshes and state.
 const makeLooks = (): CoatLook[] => [newFireCoat(), newColdCoat(), COAT_WATER, COAT_LIGHTNING, COAT_LIFE, COAT_ARCANE, COAT_STEAM];
+export const LOOKS: CoatLook[] = makeLooks();
 // Only the coats in `ids` are compiled in: all seven in one shader took the browser well over a minute to compile.
 // why: code/2026-12-10-pane-shader-per-coats
 const coatsGlsl = (looks: CoatLook[], ids: number[]) => { const LOOKS_ON = looks.filter((l) => ids.includes(l.id)); return LOOKS_ON.map((l) => l.glsl).join('\n') + /* glsl */ `
@@ -272,7 +285,7 @@ float coatDimOf(float id, float k, float u, float y, float dC, float dFoot, floa
   return 0.0;
 }`; };
 
-const paneFrag = (looks: CoatLook[], ids: number[]) => /* glsl */ `
+export const glassLayers = (ids: number[], looks: CoatLook[] = LOOKS) => /* glsl */ `
 uniform float uTime;
 uniform vec4 uHitA[${MAX_HITS}];
 uniform vec4 uHitB[${MAX_HITS}];
@@ -353,7 +366,10 @@ vec2 coatParallax() {
   vec3 tangent = normalize(vec3(-vN0.z, 0.0, vN0.x));
   return vec2(dot(ray, tangent), ray.y) / max(0.55, abs(dot(ray, vN0)));
 }
-${coatsGlsl(looks, ids)}
+${coatsGlsl(looks, ids)}`;
+
+const paneFrag = (looks: CoatLook[], ids: number[]) => /* glsl */ `
+${glassLayers(ids, looks)}
 // a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
 float glintOf(vec3 n, vec3 view) {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.45));

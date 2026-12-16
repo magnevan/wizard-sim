@@ -29,6 +29,8 @@ O = (0, 0)
 PIT, RIM = 22, 38
 P.fill(rect(-56, -48, 76, 64), 6.0, 'grass')
 P.fill(rect(-56, 28, 76, 64), 6.0, 'trees')                                  # woods level with the rim, so the yard is cut into level ground
+# blocks only: the plan sets where the ranges and the armoury stand and how high; the yard's scene stands real buildings
+# in them (tools/kit/yard_buildings.py: range pieces round this arc, towers at its kinks), so re-tracing would undo them
 P.building(arc_band(O, 28, 46, 200, 340, 30), 3.0, 18.0, 'the ranges')        # the academy along the north, standing in the pit
 P.fill(arc_band(O, 0, RIM, -25, 205, 40), 6.0, 'paving')                      # the rim, round east, south and west
 P.fill(circle(O, PIT), 3.0, 'path')                                           # the pit, sunk 3 m

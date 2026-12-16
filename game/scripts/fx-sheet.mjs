@@ -28,7 +28,8 @@
 //   --pack               the evidence pack per job, in <out>/<name>-pack/: game.png (view 26, measured), close.png
 //                        (view 12), motion.png and .mp4 (1.2 s from 0.1 s at view 14), metrics, README.md
 //   --out shots/fx       where it writes              --gl gpu|soft    the GPU (default) or SwiftShader
-//   --url http://localhost:5199   use that dev server (default: the --serve one on 5199 if it answers, else its own)
+//   --url http://localhost:5199   use that dev server (default: the --serve one on 5199 if it serves this checkout, else
+//                        its own on the first free port from 5199)
 //   --jobs file.json     jobs from a file: a list of { "spell": "...", "t": "...", "view": 12, ... } (the same keys)
 // Each moment is a __seek on the frozen page (no reload), and pages are reloaded only when a job's lab options change.
 // The server runs with HMR off, so an edit elsewhere never reloads the page mid-batch (the next page load still gets it).
@@ -57,21 +58,26 @@ const ffmpeg = process.env.FFMPEG ?? 'C:/Users/mvikj/AppData/Roaming/ffmpeg/bin/
 const unknown = args.filter((a) => a.startsWith('--'));
 if (unknown.length) { console.error(`fx-sheet: unknown option ${unknown.join(' ')}`); process.exit(1); }
 
-/** Starts the lab's dev server in this process, HMR off; returns its url and stop(). */
-async function startServer() {
+/** Starts the lab's dev server in this process, HMR off, on PORT (strict: only there) or the first free port from it; returns its url and stop(). */
+async function startServer(strict) {
   const { createServer } = await import('vite');
-  const server = await createServer({ root: CLIENT, configFile: join(CLIENT, 'vite.config.ts'), logLevel: 'warn', server: { port: PORT, strictPort: true, hmr: false } });
+  const server = await createServer({ root: CLIENT, configFile: join(CLIENT, 'vite.config.ts'), logLevel: 'warn', server: { port: PORT, strictPort: strict, hmr: false } });
   await server.listen();
-  return { url: SERVE_URL, stop: () => server.close() };
+  return { url: `http://localhost:${server.config.server.port}`, stop: () => server.close() };
 }
-const answers = async (u) => { try { return (await fetch(`${u}/cast3d.html`)).ok; } catch { return false; } };
+const answers = async (u) => { try { return (await fetch(`${u}/cast3d.html`, { signal: AbortSignal.timeout(3000) })).ok; } catch { return false; } };
+/** Whether the dev server at u serves this checkout's client (its /__lab/root, vite.config.ts), not another worktree's. why: code/2026-12-14-fx-sheet-reuses-only-its-own-server */
+const ours = async (u) => { try { return resolve(await (await fetch(`${u}/__lab/root`, { signal: AbortSignal.timeout(3000) })).text()) === resolve(CLIENT); } catch { return false; } };
 
 if (SERVE) {
   const studio = `${SERVE_URL}/cast3d.html?studio=1&spell=water,water,water/force`;
   // the default browser (Windows: explorer, which takes the & in the URL as it is, where cmd's start would split it)
   const openIt = () => { if (OPEN) spawnSync(process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [studio]); };
-  if (await answers(SERVE_URL)) { console.log(`fx-sheet: a server already answers on ${SERVE_URL}\n  the VFX Studio: ${studio}`); openIt(); process.exit(0); }
-  await startServer();
+  if (await answers(SERVE_URL)) {
+    console.log(`fx-sheet: a server already answers on ${SERVE_URL}${(await ours(SERVE_URL)) ? '' : ', from another checkout (stop it to serve this one)'}\n  the VFX Studio: ${studio}`);
+    openIt(); process.exit(0);
+  }
+  await startServer(true);
   console.log(`fx-sheet: the lab server is up on ${SERVE_URL} (HMR off: reload the page after a code change); Ctrl+C stops it\n  the VFX Studio: ${studio}`);
   openIt();
   await new Promise(() => {});
@@ -129,7 +135,7 @@ const jobs = raw.map((j) => {
 // ---- the server and the browser ---------------------------------------------------------------------------------------
 const clock = { server: 0, browser: 0, loads: 0, nLoads: 0, frames: 0, nFrames: 0, compose: 0 };
 let t = performance.now();
-const lab = URL0 ? { url: URL0, stop: () => {} } : (await answers(SERVE_URL)) ? { url: SERVE_URL, stop: () => {} } : await startServer();
+const lab = URL0 ? { url: URL0, stop: () => {} } : (await ours(SERVE_URL)) ? { url: SERVE_URL, stop: () => {} } : await startServer(false);
 clock.server = performance.now() - t;
 console.log(`fx-sheet: ${lab.url}${lab.url === SERVE_URL && clock.server < 500 ? ' (already up)' : ''}  ${(clock.server / 1000).toFixed(1)} s`);
 t = performance.now();

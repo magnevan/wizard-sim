@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as sigil-looks-1.png in the current directory. Reply with just the file name.
+
+The attached image is four frames of our game: a stylised 3D co-op wizard game seen from a steep camera about 46 degrees down, warm pale sandstone paving, a small red wizard with a staff and green goblins. It shows today's flat placeholders for Sigil devices: a violet ring on the floor under a turret, a violet glyph circle, an orbital ring round the wizard, and the Lens (an upright violet oval). Use only its camera, scale and floor; the placeholders are what we're replacing.
+
+Sigil is a casting style, not an element: the caster's will to shape, binding raw magic into a lasting made thing (a turret, a glyph on the floor, orbs circling the caster, a conjured blade). Where Shield (our other style) is clear glass with warm gold seams, Sigil is craft and inscription: things that look made, drawn and fastened by a wizard. Its colour is a vivid violet (#d400ff), with a pale lilac light; a device carrying an element (Fire, Cold, Lightning...) shows that element's colour in its core while its frame stays Sigil's.
+
+Draw a concept sheet: a grid of six panels, two rows of three, thin dark gutters. Every panel has the same composition at the game's camera: on the sandstone, a turret (about waist to shoulder height of the wizard) on its glyph at the left, a floor glyph armed and waiting in the middle (a little wider than a wizard is tall), and at the right the small red wizard with three orbs circling at chest height. Each panel shows all three in one material language:
+1. Ink and light: devices drawn in glowing violet strokes in the air, like calligraphy that stands up, with lilac sparks where strokes join.
+2. Engraved stone and brass: carved dark-violet stone set in thin brass bands, runes cut into it glowing violet.
+3. Folded paper talismans: crisp folded sheets and strips of lilac paper with violet runes, hung on threads of light.
+4. Clockwork of light: nested rotating rings and gears of violet light, ticking, with a bright core.
+5. Crystal facets: cut violet crystal held in thin frames of light, sharp-edged and faceted.
+6. Chalk circle magic: devices grown up out of a precise chalk-like violet diagram on the floor, lines rising into thin structures.
+Keep every device readable as violet on the warm sandstone, with a brighter core, and leave the floor visible around it. No text, no labels, no numbers, no UI, no arrows.

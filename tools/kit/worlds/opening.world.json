@@ -1,0 +1,87 @@
+{
+  "about": "The opening as one world: the grey walk with the built places set in at their district centres (docs/campaign/01-opening/district.md). dz lifts a place's scene so its gate meets the district's height there (docs/campaign/01-opening/seams.md); its water is set to the district's sea. Compose with python tools/kit/compose.py opening.",
+  "base": "district",
+  "origin": [
+    155,
+    150
+  ],
+  "places": [
+    {
+      "id": "court",
+      "scene": "court",
+      "centre": [
+        7,
+        1
+      ],
+      "dz": -6,
+      "outside": [
+        "t-sea",
+        "t-woods-z"
+      ],
+      "under": {
+        "t-court": "t-plateau"
+      }
+    },
+    {
+      "id": "infirmary",
+      "scene": "infirmary",
+      "centre": [
+        278,
+        31
+      ],
+      "dz": -12,
+      "outside": [
+        "t-wood",
+        "t-deep"
+      ],
+      "heights": {
+        "t-sea": -13
+      },
+      "under": {
+        "t-infirmary": "t-shore"
+      },
+      "keep": [
+        "t-shore-road"
+      ]
+    },
+    {
+      "id": "yard",
+      "scene": "yard",
+      "centre": [
+        -114,
+        -134
+      ],
+      "dz": -6
+    },
+    {
+      "id": "start",
+      "scene": "start",
+      "centre": [
+        34,
+        -117
+      ],
+      "dz": 0,
+      "outside": [
+        "t-around"
+      ],
+      "bare": [
+        "start-0",
+        "start-1",
+        "start-2",
+        "start-3"
+      ]
+    },
+    {
+      "id": "battery",
+      "scene": "battery",
+      "centre": [
+        297,
+        -214
+      ],
+      "dz": 6,
+      "outside": [
+        "t-around"
+      ]
+    }
+  ]
+}

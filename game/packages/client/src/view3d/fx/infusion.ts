@@ -50,7 +50,7 @@ const HOVER = new THREE.Vector3();
 
 /** Element id -> its ramp (art/px.ts), Life's own. */
 const rampOf = (look: number): readonly string[] => {
-  const name = ['', 'water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice'][look] ?? 'arcane';
+  const name = ['', 'water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'][look] ?? 'arcane';
   return look === EL.life ? X.LIFE : X.EL[name] ?? X.EL.arcane;
 };
 /** How each element's motes move (motes alone tell the elements apart): gravity (u/s², negative rises), sway, speed. */

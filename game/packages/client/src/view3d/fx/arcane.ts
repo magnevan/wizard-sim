@@ -1,3 +1,4 @@
+import { socketHeight, turretChannels } from './turret';
 /**
  * The Arcane beam in 3D, built to the crisp concept, its thinner version
  * (docs/reference/spell-concepts/arcane/crisp-beam-1.jpg; record:
@@ -28,7 +29,7 @@
  */
 import * as THREE from 'three';
 import { phaseOf } from './phase';
-import { EL, KIND, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
 import type { HeightAt } from './decal';
@@ -46,7 +47,7 @@ export const BEAM_FROM = { forward: 0.4, height: 1.35 };
 
 /** One Arcane beam the sim is channelling this tick. */
 export interface BeamIn {
-  /** Which beam: seat × 2, + 1 for the seat's Double's echo. */
+  /** Which beam: seat × 2 (turrets take the slots after the seats'). */
   slot: number;
   /** Runes in the spell, 1..5. */
   n: number;
@@ -86,22 +87,24 @@ export function beamLook(spec: SpellSpec): number {
   return el === BEAM_EL.arcane || BEAM_LOOKS[el]?.built ? el : -1;
 }
 
-/** Every beam drawn here (Arcane's, or Arcane carrying an element; never a heal) the sim is channelling, and its Double's echo. */
-export function arcaneBeams(w: World): BeamIn[] {
+/** Every beam drawn here (Arcane's, or Arcane carrying an element; never a heal) the sim is channelling, and its turrets'. */
+export function arcaneBeams(w: World, devices = true): BeamIn[] {
   const s = w.seats, b = w.bodies, out: BeamIn[] = [];
+  function one(slot: number, spec: SpellSpec, age: number, x: number, y: number, ex: number, ey: number, aim: number) {
+    const el = beamLook(spec);
+    if (el < 0) return;
+    const n = Math.max(1, Math.min(5, spec.power || 1)), lesser = lesserOf(spec, el);
+    // the channel's end isn't set before its first tick (it reads as the room's origin): nothing yet
+    const fresh = age <= 0, reach = fresh ? 0 : Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
+    out.push({ slot, n, age, x, z: y, ang: fresh || reach < 0.05 ? aim : Math.atan2(ey - y, ex - x), reach, hit: !fresh && reach < SHAPES.beamRange - 0.05, el, ...lesser });
+  }
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
-    const spec = specOf(w, i), el = beamLook(spec);
-    if (el < 0) continue;
-    const n = Math.max(1, Math.min(5, spec.power || 1)), age = s.chanTicks[i] / 60, d = s.double[i], lesser = lesserOf(spec, el);
-    const one = (slot: number, x: number, y: number, ex: number, ey: number, aim: number) => {
-      // the channel's end isn't set before its first tick (it reads as the room's origin): nothing yet
-      const fresh = s.chanTicks[i] < 1, reach = fresh ? 0 : Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
-      out.push({ slot, n, age, x, z: y, ang: fresh || reach < 0.05 ? aim : Math.atan2(ey - y, ex - x), reach, hit: !fresh && reach < SHAPES.beamRange - 0.05, el, ...lesser });
-    };
-    one(i * 2, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
-    if (d >= 0 && b.kind[d] === KIND.double) one(i * 2 + 1, b.x[d], b.y[d], s.dblEndX[i], s.dblEndY[i], Math.atan2(s.dblEndY[i] - b.y[d], s.dblEndX[i] - b.x[d]));
+    const spec = specOf(w, i), age = s.chanTicks[i] / 60;
+    one(i * 2, spec, age, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
   }
+  if (devices) for (const { slot, spec, age, x, y, ex, ey } of turretChannels(w))
+    one(slot, spec, age, x, y, ex, ey, Math.atan2(ey - y, ex - x));
   return out;
 }
 
@@ -321,7 +324,7 @@ export class ArcaneBeam {
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
 
-  constructor(seed: number, heightAt: HeightAt) {
+  constructor(seed: number, heightAt: HeightAt, private turret = false) {
     this.line = new BeamStrip({ look: LINE, uniforms: this.L, order: 3 });
     this.haze = new BeamStrip({ look: HAZE, uniforms: this.H, soft: 0.4 });
     this.haze.mesh.visible = false;
@@ -370,8 +373,10 @@ export class ArcaneBeam {
     this.trail.fill(t);
     const now = this.trail.at(t), hit = now.reach > 0, reach = Math.abs(now.reach);
     const { grow, on: wide, after } = phaseOf(t, r.t0, r.end, LIFE);
-    const cs = Math.cos(now.ang), sn = Math.sin(now.ang), len = Math.max(0, reach - BEAM_FROM.forward) * grow;
-    this.a.set(now.x + cs * BEAM_FROM.forward, gy + BEAM_FROM.height, now.z + sn * BEAM_FROM.forward);
+    const height = this.turret ? socketHeight(now.x, now.z, t) : BEAM_FROM.height;
+    const forward = this.turret ? 0 : BEAM_FROM.forward;
+    const cs = Math.cos(now.ang), sn = Math.sin(now.ang), len = Math.max(0, reach - forward) * grow;
+    this.a.set(now.x + cs * forward, gy + height, now.z + sn * forward);
     this.b.set(this.a.x + cs * len, this.a.y, this.a.z + sn * len);
     // the line
     const W = widthOf(n), S = surgeOf(n);
@@ -397,7 +402,7 @@ export class ArcaneBeam {
     this.floor.set(this.a.x, this.a.z, this.b.x, this.b.z, Math.max(this.G.uFW.value * 1.6, 1.2), 1.2);
     // particles
     this.U.uTime.value = t - r.t0; this.U.uEnd.value = r.end === Infinity ? 1e9 : r.end - r.t0; this.U.uN.value = n; this.U.uImp.value = imp;
-    this.U.uLev.value.set(BEAM_FROM.forward, gy + BEAM_FROM.height, gy, 0);
+    this.U.uLev.value.set(forward, gy + height, gy, 0);
     this.F.uOnF.value = wide * Math.min(1, (t - r.t0) / 0.06); this.F.uHitOn.value = hitOn; this.F.uStaff.value.copy(this.a); this.F.uHit.value.copy(this.b);
     this.sparks.u.uRate.value = RATE.hit(n, imp); this.sparks.u.uLife.value = RATE.hitLife(imp);
     this.shed.u.uRate.value = Math.max(1e-3, RATE.shed(n) * this.pal.shedK); this.shed.u.uLife.value = this.pal.shedLife;
@@ -430,7 +435,7 @@ export class ArcaneBeam {
   dispose(): void { for (const lk of this.looks.values()) { lk.line?.dispose(); lk.parts?.dispose(); } this.mixParts.dispose(); this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
 }
 
-/** Every seat's Arcane beam and its Double's echo: a fixed pool of slots, each drawn while its beam runs. */
+/** Every seat's Arcane beam: a pool with additional slots for turrets, each drawn while its beam runs. */
 export class ArcaneBeams {
   readonly group = new THREE.Group();
   /** The impact variant drawn (cast3d.html ?impact=). */
@@ -440,7 +445,7 @@ export class ArcaneBeams {
   readonly haze = new THREE.Group();
 
   /** Forget every beam being drawn (a lab running its cast again from the start). */
-  reset(): void { for (const s of this.slots) s.reset(); }
+  reset(): void { this.slots.forEach(s => s.reset()); }
 
   /** `seats`: the beams of seats 0 to seats - 1 are drawn (each a slot for its own and one for its Double's). */
   constructor(private heightAt: HeightAt, seats = MAX_SEATS) {
@@ -448,14 +453,20 @@ export class ArcaneBeams {
   }
 
   /** One frame: the world's beams at effect time t. */
-  update(w: World, t: number, lights: SpellLights | null): void {
-    const all = arcaneBeams(w);
-    for (let k = 0; k < this.slots.length; k++) {
-      const b = all.find((q) => q.slot === k) ?? null;
-      this.slots[k].update(t, b, b ? this.heightAt(b.x, b.z) : 0, this.impact, lights);
+  update(w: World, t: number, lights: SpellLights | null, devices = true): void {
+    const all = arcaneBeams(w, devices);
+    for (const { slot } of all) if (!this.slots[slot]) {
+      const beam = new ArcaneBeam(31 + slot * 13, this.heightAt, true);
+      this.slots[slot] = beam;
+      this.group.add(beam.group);
+      this.haze.add(beam.haze.mesh);
     }
+    this.slots.forEach((beam, k) => {
+      const b = all.find((q) => q.slot === k) ?? null;
+      beam.update(t, b, b ? this.heightAt(b.x, b.z) : 0, this.impact, lights);
+    });
   }
 
-  dispose(): void { for (const s of this.slots) s.dispose(); }
+  dispose(): void { this.slots.forEach(s => s.dispose()); }
 }
 

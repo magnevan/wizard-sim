@@ -15,8 +15,10 @@ export type Group = { group: number; author: string; label: string; rev: number;
 /** A pin is on the map (x, y in corners) or on a concept image (ref: which, and u, v from its top left, 0 to 1). */
 export type Pin = {
   id: string; note: string; author: string; rev: number; status: 'open' | 'resolved'; seen: boolean; outcome?: string; time: string;
-  anchor: { x?: number; y?: number; h?: number; obj?: string; inst?: { p: string; e?: [number, number] }; cam?: number[]; ref?: { id: string; u: number; v: number } };
+  anchor: { x?: number; y?: number; h?: number; obj?: string; inst?: { p: string; e?: [number, number] }; cam?: number[]; ref?: { id: string; u: number; v: number }; sim?: [number, number] };
   thread: { author: string; text: string; time: string }[];
+  /** A picture of the view the pin was dropped from (the game's F9 pins), a file in tools/kit/scenes/shots/<scene>/. */
+  shot?: string;
 };
 /** A concept image pinned to the scene: its file is tools/kit/scenes/refs/<scene>/<file>. */
 export type Ref = { id: string; title: string; file: string; time: string };
@@ -73,6 +75,13 @@ export class SceneStore {
   private get pinsFile() { return join(this.dir, `${this.name}.pins.json`); }
   private get refsFile() { return join(this.dir, `${this.name}.refs.json`); }
   get refsDir() { return join(this.dir, 'refs', this.name); }
+  get shotsDir() { return join(this.dir, 'shots', this.name); }
+  /** A pin's picture on disk (pin.shot), or a 404. */
+  shotPath(id: string): string {
+    const p = this.pins.find((q) => q.id === id);
+    if (!p?.shot) throw new HttpError(404, `no picture on pin ${JSON.stringify(id)}`);
+    return join(this.shotsDir, p.shot);
+  }
 
   /** Run changes one at a time, in order. */
   private serial<T>(f: () => Promise<T>): Promise<T> {
@@ -338,9 +347,21 @@ export class SceneStore {
         const onRef = !!a?.ref && this.refs.some((r) => r.id === a.ref!.id) && [a.ref.u, a.ref.v].every((t) => typeof t === 'number' && t >= 0 && t <= 1);
         if (!onMap && !onRef) throw new HttpError(400, `a pin needs anchor: {x, y} on the map, or {ref: {id, u, v}} on a concept image (have: ${this.refs.map((r) => r.id).join(', ') || 'none'}; u, v from 0 to 1)`);
         const p: Pin = { id: `p${this.nextPin++}`, note: String(b.note ?? ''), author: String(b.author ?? 'user'), rev: this.rev, status: 'open', seen: false, time: now, anchor: a, thread: [] };
+        const shot = /^data:image\/(png|jpeg);base64,(.*)$/s.exec(String(b.shot ?? ''));
+        if (shot) {
+          p.shot = `${p.id}.${shot[1] === 'jpeg' ? 'jpg' : 'png'}`;
+          mkdirSync(this.shotsDir, { recursive: true });
+          writeFileSync(join(this.shotsDir, p.shot), Buffer.from(shot[2], 'base64'));
+        }
         this.pins.push(p); this.savePins(); return { pin: p };
       }
-      case 'reply': { const p = find(); p.thread.push({ author: String(b.author ?? 'claude'), text: String(b.text ?? ''), time: now }); this.savePins(); return { pin: p }; }
+      case 'reply': {
+        // a reply by `user` brings the pin back to Claude's next prompt (hook.mjs shows pins not yet seen)
+        const p = find(), author = String(b.author ?? 'claude');
+        p.thread.push({ author, text: String(b.text ?? ''), time: now });
+        if (author === 'user') p.seen = false;
+        this.savePins(); return { pin: p };
+      }
       case 'resolve': {
         const p = find();
         if (!['scene', 'rule', 'piece'].includes(String(b.outcome))) throw new HttpError(400, 'outcome must be scene, rule or piece');

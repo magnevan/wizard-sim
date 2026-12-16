@@ -7,7 +7,7 @@ decision 1).
   (python tools/kit/compile.py court --room does the same after its own compile)
 
 Then, in game/: `npm run content:build` folds the file into packages/sim/src/rooms.gen.ts and `npm run content:check`
-checks it (and fails once the scene no longer matches the file's sceneHash). CI never runs Python, so the file is committed.
+checks it (and fails once the scene no longer matches the file's sceneHash). The build never runs Python (CI runs it only for tests), so the file is committed.
 
 **Units.** 1 sim unit = 1 kit u (= 0.6 m). Checked, not assumed: the scene was traced from plan D on the corner lattice
 (U, V) = (-95 + 2x, -62 + 2y) in plan units (tools/kit/trace_plan.py), and the LDtk court was written from the same plan by
@@ -28,9 +28,11 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 - heights: each cell's terrace metres as a tier; flight cells and the treads of 'steps' edges are '/' (stair);
 - set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), unless
   lower than MIN_BLOCK_M or standing on a pier's cap; PASSAGES leaves a building's archway open;
+- a wall or fence run (a scene's `fence` object, compile.py's fence.run) blocks along its solid spans and shut gates
+  (fence_walls); an open gate is a way through;
 - a building made in building mode (compile.py's `buildings`) blocks with the outline of its volumes standing on the
-  ground; a landing (a low flat volume) is walked on, open on its stepped walls and walled on the rest
-  (building_walls). The sim has no heights: the client lifts a wizard onto the landing (view3d/kit-scene.ts);
+  ground (an arcade or a gate passage's volume only with its `solid` pieces, so its arches are walked through); a
+  landing (a low flat volume) is walked on, open on its stepped walls and walled on the rest (building_walls). The sim has no heights: the client lifts a wizard onto the landing (view3d/kit-scene.ts);
 - starts and markers come from the scene's `marker` objects ({"kind": "marker", "id", "at": [x, y] in corners, "tag"?});
   ids start-0 to start-3 are the four seats' starts, and dummy-0, dummy-1 ... the room's practice dummies (in that
   order; a mode that wants dummies, the sandbox, spawns one on each).
@@ -67,6 +69,8 @@ PARAPET_M = 1.0          # m: a parapet's rail over its terrace (the joint.pier 
 KERB_M, STEPS_M = 0.3, 1.0   # m: compile.py's kerb and steps limits
 RISE, GOING = kit.RISE, kit.GOING
 TIER_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+# height3d's surfaces: TIER_CHARS, then Latin-1 letters, for a composed world's many terraces (tools/kit/compose.py)
+SURF_CHARS = TIER_CHARS + ''.join(chr(c) for c in range(0xc0, 0x250) if chr(c).isalpha())
 BLOCKING_CLASSES = ('setpiece', 'vignette', 'dress')
 # A building's open archways: ranges of its width (u, from its centre, +x to the right when it faces south) left out of
 # its footprint. The great hall's gatehouse carries the north road (cells 46 to 49 of the court, 6 u wide) through it
@@ -99,7 +103,7 @@ def scene_hash(name):
 
 def treat(up, lo):
     """compile.py's edge treatment for the edge between two terraces, up the higher (by height, then glyph)."""
-    drop = up['h'] - lo['h']
+    drop = round(up['h'] - lo['h'], 6)   # (as compile.py's)
     if 0.3 < drop <= 1.0 and 'steps' in (up.get('edge'), lo.get('edge')) and up.get('walk', True) and lo.get('walk', True) \
             and up.get('edge') != 'wall':
         return 'steps'
@@ -151,14 +155,27 @@ def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
     return out
 
 
+def fence_walls(it):
+    """A wall or fence run (compile.py's fence.run, tools/kit/fences.py) -> wall segments in scene u along its centre line:
+    each solid span, and each gate that is shut; an open gate leaves its opening clear. Every style blocks, the low
+    ones too (a wizard does not climb a 1 m wall; nothing in the sim jumps)."""
+    out = [(s[0], s[1], s[3], s[4]) for s in it.get('spans', [])]
+    out += [(g[0], g[1], g[2], g[3]) for g in it.get('gates', []) if g[6]]
+    return out
+
+
 def building_walls(b):
     """A placed building (compile.py's buildings(): volumes with outlines in u) -> wall segments in scene u. The volumes
     that block are one outline (their union, set in by a wall's half-thickness so the wall's face is the building's)
     with rows across its inside every FILL_STEP, as a deep footprint. A landing is walked on: its stepped walls are
     open, its other walls are walls, except where they lie against the building."""
-    blocks = [Polygon(v['poly']) for v in b['volumes'] if v['role'] == 'block']
+    blocks = [Polygon(v['poly']) for v in b['volumes'] if v['role'] == 'block'] + [Polygon(s['poly']) for s in b.get('solid', [])]
     body = shapely.unary_union(blocks) if blocks else Polygon()
     out = []
+    # a piece too thin to survive being set in (a slender pier) closes on a cross, as a column does
+    for s in b.get('solid', []):
+        if Polygon(s['poly']).buffer(-WALL_HALF, join_style='mitre').is_empty:
+            q = s['poly']; out += [tuple(q[0]) + tuple(q[len(q) // 2]), tuple(q[1 % len(q)]) + tuple(q[(len(q) // 2 + 1) % len(q)])]
     inner = body.buffer(-WALL_HALF, join_style='mitre')
     for g in getattr(inner, 'geoms', [inner]):
         if g.is_empty: continue
@@ -352,6 +369,10 @@ def export(name, r=None):
     for b in r.get('buildings', []):
         for s in building_walls(b):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
+    for it in r['instances']:
+        if it['p'] != 'fence.run': continue
+        for s in fence_walls(it):
+            prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
 
     # ---- markers and starts ----
     tags = json.load(open(TAGS, encoding='utf-8')).get('markers', {})
@@ -381,7 +402,7 @@ def export(name, r=None):
     surfaces = [dict(id=t['id'], kind='terrace', h=t['h']) for t in terr] + \
                [dict(id=f['src'], kind='flight', top=f['h'], bottom=f['low'], dir=[f['dx'], f['dy']]) for f in flights]
     sid = np.where(is_fl, len(terr) + fl, surf)
-    srows = [''.join(TIER_CHARS[sid[y, x]] for x in range(gw)) for y in range(gh)]
+    srows = [''.join(SURF_CHARS[sid[y, x]] for x in range(gw)) for y in range(gh)]
     he = merge_runs(h_edges, gh + 1, gw, lambda y, a, b, k: [X(a), Y(y), X(b), Y(y), *k])
     ve = merge_runs(v_edges, gw + 1, gh, lambda x, a, b, k: [X(x), Y(a), X(x), Y(b), *k])
     height3d = dict(

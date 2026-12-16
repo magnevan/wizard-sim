@@ -1,11 +1,13 @@
+import { devicePayload } from './device-events';
+import { turretZap } from './turret';
 /**
  * What the stand-ins remember between frames (standins.ts draws it): the sim's events, each kept a moment as a record
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
  * is noted and which families' real effects draw it (`real`); standins.ts only draws.
  */
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, EV, GUARD, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
-import { selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
+import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
@@ -16,7 +18,7 @@ export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 
 export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number }
 
 /** The spell families whose real effects can be swapped for stand-ins (each its own flag in Standins.standin). */
-export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield'] as const;
+export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit', 'aura', 'guards'] as const;
 export type Family = typeof FAMILIES[number];
 
 /** The families that are true in `o`, in FAMILIES order. */
@@ -90,7 +92,7 @@ export class StandinNotes {
     switch (e.kind) {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
-        const sp = seatSpec();
+        const cast = seatSpec(), sp = cast && burstSpec(w, e, cast);
         // a geyser going off bursts with its extra, drawn by that element's own effect (geyser.ts)
         const go = this.goneOff.find((g) => g.x === e.x && g.y === e.y);
         if (go) {
@@ -112,7 +114,7 @@ export class StandinNotes {
           fire: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)),   // fire-wave.ts
           arcane: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)),   // fire-wave.ts (Arcane's colours)
           earth: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)),   // earth-ground.ts (the Earthquake)
-          water: e.who < MAX_SEATS && isWaterNova(sp),   // water.ts (the Splash ring)
+          water: e.who < MAX_SEATS && (isWaterNova(sp) || isWaterRain(sp)),   // water.ts (the Splash ring, Rain)
           // Steam's ring (steam.ts), and its cloud's landing (the cloud is zone-fog.ts's)
           steam: e.who < MAX_SEATS && (isSteamNova(sp) || (!!sp && sp.scald && !sp.heal && sp.shape === 'patch')),
           life: e.who < MAX_SEATS && (isLifeNova(sp) || isLifePalm(sp) || isLifeThrown(sp)),   // life.ts (the Healing ring)
@@ -121,7 +123,14 @@ export class StandinNotes {
         return;
       }
       case 'zap': {
-        const sp = seatSpec(), x2 = e.x2 ?? e.x;
+        if (e.text === 'aura') {
+          if (this.standin.lightning) add('zap', { look: EL.lightning });
+          return;
+        }
+        if (e.ev === EV.orbital && !this.standin.orbit) return;
+        const shot = devicePayload(e) ?? turretZap(w, e);
+        if (shot === 'cue' && !this.standin.sigil) return;
+        const cast = shot && shot !== 'cue' ? shot : seatSpec(), sp = blinkArea(w, e.who, cast)?.spec ?? cast, x2 = e.x2 ?? e.x;
         if (sp?.shape === 'strike' && Math.abs(x2 - e.x) < 1e-6) { add('strike', { x: x2, y: e.y2 ?? e.y }); return; }
         if (sp) { this.arcShape = sp.shape; this.arcLife = !!sp.heal && sp.form === EL.life && sp.shape === 'arc'; }   // a chain hop has no caster: it follows the zap before it
         if (this.arcLife && !this.standin.lightning) return;   // the Life arc (arc-life.ts, via lightning.ts)
@@ -130,7 +139,9 @@ export class StandinNotes {
         add('zap', { look: e.look ?? EL.lightning, heal: !!sp?.heal || e.look === EL.life });
         return;
       }
-      case 'blink': add('blink', {}); return;
+      // the Spark guard's Retreat blinks too: guards.ts draws it in Lightning's bolts, not as Shield's blink
+      // (only the guard's own blink, which comes with its 'spark' move: a Shield Blink cast while holding the Spark is still Shield's)
+      case 'blink': add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark && w.events.some(m => m.kind === 'move' && m.who === e.who && m.text === 'spark') ? { real: ['guards'] } : {}); return;
       case 'freeze': add('freeze', {}); return;
       case 'shatter': add('shatter', {}); return;
       case 'cast': {
@@ -150,10 +161,10 @@ export class StandinNotes {
         if (e.text === 'imbue') {
           const sp = { form: e.look ?? 0, counts: new Uint8Array(N_EL) } as unknown as SpellSpec;
           if (e.els) for (let id = 1; id <= N_EL; id++) if (e.els & (1 << id)) sp.counts[id - 1] = 1;
-          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), real: owners({ fire: isFireBurst(e), arcane: isArcaneBurst(e), cold: isColdBurst(e), earth: isEarthLine(e), water: isWaterBurst(e), steam: isSteamBurst(e), life: isLifeBurst(e), ice: isIceBurst(e) }) });
+          add('imbue', { r: e.amount ?? 2, half: (e.half ?? 0.1) * TAU, line: imbueLine(sp), real: owners({ fire: isFireBurst(e), arcane: isArcaneBurst(e), cold: isColdBurst(e), earth: isEarthLine(e), water: isWaterBurst(e), steam: isSteamBurst(e), life: isLifeBurst(e), ice: isIceBurst(e), lightning: isShockBurst(e) }) });
           return;
         }
-        if (e.text && /^(strike|sweep|heavy|lash|thrust|slam|cleave|smash|spin)/.test(e.text)) add('blow', {});
+        if (!e.look && !w.seats.wand[e.who] && e.text && /^(strike|sweep|heavy|lash|thrust|slam|cleave|smash|spin)/.test(e.text)) add('blow', {});
         return;
       }
       default:

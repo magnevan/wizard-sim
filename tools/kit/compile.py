@@ -24,11 +24,16 @@ import itertools, json, math, os, re, runpy, sys
 from shapely.geometry import Polygon, Point, LineString
 from shapely.ops import unary_union
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fences import fences  # noqa: E402  (walls and fences drawn as runs: fences.py)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
-CLIFF_MIN = 2.0                  # m: an open edge this far over the sea (water, or the rock and sand at its edge) is a sea cliff (cliff.face)
+RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
+CLIFF_MIN = 2.0                  # m: an open edge dropping this far is a cliff (cliff.face): out over the sea (water, or the rock and sand at its edge), set back over other ground
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
+RAMP_PAVED = ('road', 'paving', 'plaza', 'cobble', 'cobbles', 'setts', 'flags', 'coast', 'weathered', 'dirt')   # a ramp takes its foot's paving if it is one of these, else it is a road
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
 VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
@@ -259,6 +264,8 @@ def wears(objs, G, nx, ny, err, label):
 
 
 BUILDINGS = os.path.join(HERE, 'buildings')
+if HERE not in sys.path: sys.path.insert(0, HERE)
+from building_features import ground_volumes  # noqa: E402
 LOW_BLOCK = 0.75                 # m: a flat-topped volume this tall or less, standing on the ground, is a landing one walks on (mesh.ts's low block)
 
 
@@ -300,25 +307,201 @@ def columns_at(v, doc):
     return out
 
 
+from building_range import RANGE_ROOFS, RANGE_MAX_LENGTH, RANGE_MAX_STOREYS, range_problem, range_of  # noqa: E402,F401  (range pieces)
+
+
+def _wound_m(v, cell):
+    pts = [list(p) for p in v['poly']]
+    if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
+    return [(p[0] * cell, p[1] * cell) for p in pts]
+
+
+def _frames(v, cell):
+    poly = _wound_m(v, cell); out = []
+    for i, a in enumerate(poly):
+        b = poly[(i + 1) % len(poly)]; L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        out.append(dict(a=a, d=d, n=(d[1], -d[0]), len=L))
+    return out
+
+
+def _rise(head, w):
+    return w / 2 if head == 'round' else w * 0.866 if head == 'pointed' else w * 0.56 if head == 'low' else 0
+
+
+def _clip(poly, f):
+    """The part of a convex polygon where f <= 0 (lab/building/arcade.ts clip, line for line)."""
+    out = []
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]; fa, fb = f(a), f(b)
+        if fa <= 1e-9: out.append(a)
+        if (fa < -1e-9 and fb > 1e-9) or (fa > 1e-9 and fb < -1e-9):
+            t = fa / (fa - fb); out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def _area(p):
+    return sum(a[0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * a[1] for i, a in enumerate(p)) / 2
+
+
+def _inset(poly, by):
+    """Every edge of a polygon (positive area) moved `by` inward (lab/building/openings.ts inset)."""
+    n = len(poly)
+    def line(i):
+        a, b = poly[i], poly[(i + 1) % n]; L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        return (a[0] - d[1] * by, a[1] + d[0] * by), d
+    out = []
+    for i in range(n):
+        (p0, d0), (p1, d1) = line((i - 1) % n), line(i); den = d0[0] * d1[1] - d0[1] * d1[0]
+        if abs(den) < 1e-9: out.append(p1); continue
+        t = ((p1[0] - p0[0]) * d1[1] - (p1[1] - p0[1]) * d1[0]) / den
+        out.append((p0[0] + d0[0] * t, p0[1] + d0[1] * t))
+    return out
+
+
+def arcade_bays(v, doc):
+    """Where an arcade's arches stand, (wall, t0, t1) in metres along each wall: lab/building/arcade.ts arcadeBays, line
+    for line (building-arcade.test.ts holds the two to the same answer)."""
+    a = v.get('arcade')
+    if not a or v.get('colonnade'): return []
+    out = []
+    for i, f in enumerate(_frames(v, doc.get('cell', 1.0))):
+        if a.get('walls') is not None and i not in a['walls']: continue
+        e = max(a['pier'], a['thick'] + 0.15); span = f['len'] - 2 * e; pier = max(0.2, a['pier'])
+        if span < 0.6: continue
+        n = max(1, _round((span + pier) / max(0.5, a['bay']))); w = (span - (n - 1) * pier) / n
+        while n > 1 and w < 0.6: n -= 1; w = (span - (n - 1) * pier) / n
+        if w < 0.6: continue
+        rise = _rise(a['head'], w); zs = min(a['spring'] + rise, v['top'] - v.get('base', 0) - 0.2) - rise
+        if zs < 0.8: continue
+        for k in range(n):
+            t0 = e + k * (w + pier); out.append((i, t0, t0 + w))
+    return out
+
+
+def _round(x):
+    """JavaScript's Math.round (halves up)."""
+    return math.floor(x + 0.5)
+
+
+def passage_cuts(v, doc):
+    """Where a volume's gate passages run, (wall, t0, t1): lab/building/arcade.ts passageCuts, line for line."""
+    if v.get('colonnade') or v.get('arcade') or not v.get('passages'): return []
+    fs = _frames(v, doc.get('cell', 1.0)); out = []
+    def exit_(o, r, skip):
+        best = None
+        for j, f in enumerate(fs):
+            if j == skip: continue
+            den = r[0] * f['d'][1] - r[1] * f['d'][0]
+            if abs(den) < 1e-9: continue
+            wx, wy = f['a'][0] - o[0], f['a'][1] - o[1]; s_ = (wx * f['d'][1] - wy * f['d'][0]) / den; u = (wx * r[1] - wy * r[0]) / den
+            if s_ > 1e-6 and -1e-6 < u < f['len'] + 1e-6 and (best is None or s_ < best[0]): best = (s_, j)
+        return best
+    for p in v['passages']:
+        if p.get('hidden') or not (0 <= p['wall'] < len(fs)) or p['width'] < 0.6: continue
+        f = fs[p['wall']]; tc = f['len'] / 2 + p.get('shift', 0); t0, t1 = tc - p['width'] / 2, tc + p['width'] / 2
+        if t0 < 0.3 or t1 > f['len'] - 0.3 or p['height'] > v['top'] - v.get('base', 0) - 0.2 or p['height'] - _rise(p['head'], p['width']) < 0.8: continue
+        back = (-f['n'][0], -f['n'][1])
+        e0 = exit_((f['a'][0] + f['d'][0] * t0, f['a'][1] + f['d'][1] * t0), back, p['wall']); e1 = exit_((f['a'][0] + f['d'][0] * t1, f['a'][1] + f['d'][1] * t1), back, p['wall'])
+        if not e0 or not e1 or e0[1] != e1[1]: continue
+        out.append((p['wall'], t0, t1))
+    return out
+
+
+def arch_problem(v):
+    """What is wrong with a volume's arcade or gate passages, or None: the fields arcade.ts and walk_solids need, each
+    of the right kind. A volume with a problem is compiled as a plain block (and the problem reported)."""
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    walls_ok = lambda w: w is None or (isinstance(w, list) and all(isinstance(i, int) and not isinstance(i, bool) for i in w))
+    a = v.get('arcade')
+    if a is not None:
+        if not isinstance(a, dict): return 'arcade is not an object'
+        for k in ('bay', 'pier', 'thick', 'spring'):
+            if not num(a.get(k)): return f'arcade.{k} is not a number'
+        if a.get('head') not in ('round', 'pointed', 'low'): return 'arcade.head is not round, pointed or low'
+        if not walls_ok(a.get('walls')): return 'arcade.walls is not a list of wall numbers'
+    ps = v.get('passages')
+    if ps is not None:
+        if not isinstance(ps, list): return 'passages is not a list'
+        for k_, p in enumerate(ps):
+            if not isinstance(p, dict): return f'passage {k_} is not an object'
+            if not isinstance(p.get('wall'), int) or isinstance(p.get('wall'), bool): return f'passage {p.get("id", k_)}: wall is not a wall number'
+            for k in ('width', 'height'):
+                if not num(p.get(k)): return f'passage {p.get("id", k_)}: {k} is not a number'
+            if p.get('shift') is not None and not num(p['shift']): return f'passage {p.get("id", k_)}: shift is not a number'
+            if p.get('head') not in ('round', 'pointed', 'low', 'flat'): return f'passage {p.get("id", k_)}: head is not round, pointed, low or flat'
+    return None
+
+
+def walk_solids(v, doc):
+    """The parts of a volume's plan that stand in the way (metres), or None when its whole footprint does: an arcade's
+    piers and shut walls, a pierced volume less its passages' ways. lab/building/arcade.ts walkSolids, line for line."""
+    cuts = passage_cuts(v, doc)
+    if not v.get('arcade') and not cuts: return None
+    fs = _frames(v, doc.get('cell', 1.0))
+    def gaps(pc, f, spans):
+        t_of = lambda p: (p[0] - f['a'][0]) * f['d'][0] + (p[1] - f['a'][1]) * f['d'][1]
+        pieces = [pc]
+        for t0, t1 in spans:
+            pieces = [q for q_ in pieces for q in (_clip(q_, lambda p, t0=t0: t_of(p) - t0), _clip(q_, lambda p, t1=t1: t1 - t_of(p))) if len(q) >= 3 and abs(_area(q)) > 1e-6]
+        return pieces
+    if v.get('arcade'):
+        bays = arcade_bays(v, doc); inner = _inset([f['a'] for f in fs], max(0.1, v['arcade']['thick'])); out = []
+        for i, f in enumerate(fs):
+            strip = [f['a'], fs[(i + 1) % len(fs)]['a'], inner[(i + 1) % len(inner)], inner[i]]
+            out += gaps(strip, f, [(t0, t1) for w, t0, t1 in bays if w == i])
+        return out
+    pieces = [[f['a'] for f in fs]]
+    for w, t0, t1 in cuts: pieces = [q for pc in pieces for q in gaps(pc, fs[w], [(t0, t1)])]
+    return pieces
+
+
+def front_of(o):
+    """A building object's front as a unit (dx, dy) in the scene's x, y (y down the screen, south): its compass bearing
+    `turn` in degrees (0 north, 90 east, 180 south) when it has one, else its `front` N/E/S/W.
+    why: code/2026-12-16-building-turn"""
+    t = o.get('turn')
+    if isinstance(t, (int, float)) and not isinstance(t, bool):
+        a = math.radians(t); return (round(math.sin(a), 12), round(-math.cos(a), 12))
+    return OUT.get(o.get('front', 'S'), OUT['S'])
+
+
 def buildings(objs, floor_u, T, G, err, label):
-    """Buildings made in building mode ({kind: building, building: <name>, at: [x, y] corners, front: N|E|S|W}), placed
-    by reference: the footprint's middle on `at`, the building's plan +y side toward `front`, standing on the terrace
+    """Buildings made in building mode ({kind: building, building: <name>, at: [x, y] corners, front: N|E|S|W, turn?:
+    degrees}), placed by reference: the footprint's middle on `at`, the building's plan +y side toward `front`, or toward
+    the compass bearing `turn` when it has one (0 north, 90 east: front_of), standing on the terrace
     under it (lab/building/place.ts draws it so). Each becomes one instance `building.<name>` (the client builds it from
     the building's file) and an entry in the result's `buildings`: its volumes' outlines in u, for room.py.
     A volume standing on the ground blocks, except a landing (flat, LOW_BLOCK tall or less), which is walked on at its
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
     lantern on a tower) don't touch the ground.
-    Checks: building (no such file), building-ground (not wholly on one flat terrace)."""
+    An arcade or a volume with gate passages is 'open': only its `solid` pieces (walk_solids) stand in the way.
+    A placement with `range: {length?, storeys?, roof?}` stands its file as a range piece (range_of), before its
+    features grow.
+    Checks: building (no such file), building-ground (partly off the terraces), building-arches (a malformed arcade or
+    passage: arch_problem), building-range (a malformed range: range_problem). It stands on the terrace under most of
+    its ground floor; an instance's `footings` gives the metres of footing under each volume over lower ground."""
     inst, geo = [], []
     for o in objs:
         doc = load_building(o.get('building'))
         if not doc or not doc.get('volumes'):
             err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
+        if o.get('range') is not None:
+            bad = range_problem(doc, o['range'])
+            if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])
+            else: doc = range_of(doc, o['range'])
         cell = doc.get('cell', 1.0)
+        own = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
+        # centred on its own volumes (place.ts footprint); its features' ground parts (a porch, a tower, a pavilion) join them
+        xs = [p[0] * cell for v in own for p in v['poly']]; ys = [p[1] * cell for v in own for p in v['poly']]
+        doc = dict(doc, volumes=ground_volumes(doc))
         vols = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
-        xs = [p[0] * cell for v in vols for p in v['poly']]; ys = [p[1] * cell for v in vols for p in v['poly']]
+        for k_, v in enumerate(vols):
+            bad = arch_problem(v)
+            if bad:
+                err('building-arches', f"{label(o)}: {v.get('name', v.get('id'))}: {bad}; compiled as a plain block", o.get('at'), [o['id']])
+                vols[k_] = {x: y for x, y in v.items() if x not in ('arcade', 'passages')}
         mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-        dx, dy = OUT.get(o.get('front', 'S'), OUT['S'])
+        dx, dy = front_of(o)
         ax, ay = o['at'][0] * G, o['at'][1] * G
         # the plan's +x runs along (dy, -dx) and its +y along the front (dx, dy): as kit-render turns a piece
         place_m = lambda p: [round(ax + ((p[0] - mx) * dy + (p[1] - my) * dx) / 0.6, 4), round(ay + (-(p[0] - mx) * dx + (p[1] - my) * dy) / 0.6, 4)]
@@ -331,7 +514,7 @@ def buildings(objs, floor_u, T, G, err, label):
             pts = [list(p) for p in v['poly']]
             if Polygon(pts).exterior.is_ccw is False: pts = pts[::-1]
             out.append(dict(id=v['id'], name=v.get('name', v['id']), poly=[place(p) for p in pts], base=v.get('base', 0), top=v.get('top', 0),
-                            role='landing' if low else 'block' if ground and not v.get('colonnade') else 'above',
+                            role='landing' if low else 'open' if ground and walk_solids(v, doc) is not None else 'block' if ground and not v.get('colonnade') else 'above',
                             **({'steps': sorted(v['steps']['walls'])} if low and v.get('steps', {}).get('walls') else {})))
         # a colonnade's columns stand in the way, each as its pedestal's (or plinth's) square, turned with its wall
         cols = []
@@ -350,13 +533,26 @@ def buildings(objs, floor_u, T, G, err, label):
                 L = math.hypot(b[0] - a[0], b[1] - a[1]); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
                 sq = [(c[0] + su * ux * h_ - sv * uy * h_, c[1] + su * uy * h_ + sv * ux * h_) for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
                 cols.append(dict(vol=v['id'], poly=[place_m(p) for p in sq], base=v.get('base', 0)))
-        foot = unary_union([Polygon([(p[0] / G, p[1] / G) for p in v['poly']]) for v in out if v['role'] != 'above'])
-        on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(foot)]
-        if not on:
-            err('building-ground', f"{label(o)}: not wholly on one flat terrace", o['at'], [o['id']]); continue
-        h = T[on[0]]['h']
-        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id']))
-        geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {})))
+        # an arcade's piers and shut walls, a pierced volume less its passages: what stands in the way of an open volume
+        solid = [dict(vol=v['id'], poly=[place_m(p) for p in pc]) for v in vols if v.get('base', 0) <= 0.05 for pc in (walk_solids(v, doc) or [])]
+        # it stands on the terrace under most of its ground floor, and may reach over others (a lower terrace beside, the
+        # cut corner of its own); a volume over lower ground gets a footing down to it. why: code/2026-12-15-buildings-across-terraces
+        gpoly = lambda v: Polygon([(p[0] / G, p[1] / G) for p in v['poly']])
+        foot = unary_union([gpoly(v) for v in out if v['role'] not in ('above', 'open')] + [gpoly(s_) for s_ in solid])
+        share = {ch: u.intersection(foot).area for ch, u in floor_u.items()}
+        under = {ch: a for ch, a in share.items() if a > 1e-4}
+        if not under or sum(under.values()) < foot.area - 1e-3:
+            err('building-ground', f"{label(o)}: stands partly off the terraces (over a flight, a gap or the map's edge)", o['at'], [o['id']]); continue
+        main = max(under, key=lambda ch: (under[ch], T[ch]['h']))
+        h = T[main]['h']
+        drops = {}
+        # an open volume (an arcade, a pierced range) gets one too, under its whole outline: a podium its piers stand on
+        for v in out:
+            if v['role'] == 'above': continue
+            lows = [T[ch]['h'] for ch, u in floor_u.items() if under.get(ch) and u.intersection(gpoly(v)).area > 1e-4]
+            if lows and h - min(lows) > 0.01: drops[v['id']] = round(h - min(lows), 4)
+        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'range': o['range']} if o.get('range') else {}), **({'footings': drops} if drops else {})))
+        geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {}), **({'solid': solid} if solid else {})))
     return inst, geo
 
 
@@ -582,7 +778,10 @@ def compile_scene(sc):
         top_g, bot_g, out = fr
         dx, dy = OUT[out]
         top, bot = T[top_g]['h'], T[bot_g]['h']
-        n = round((top - bot) / RISE); length = n * GOING / G            # cells
+        if f.get('style') == 'ramp':     # a sloped road: its run from the drop and its gradient (rise over run)
+            length = (top - bot) / f.get('gradient', RAMP_GRADE) / M_PER_U / G; n = 1
+        else:
+            n = round((top - bot) / RISE); length = n * GOING / G            # cells
         cut = [s for s in segs if s[2] == top_g and on_seg(s[0], (ax, ay), (bx, by)) and on_seg(s[1], (ax, ay), (bx, by))]
         width = math.hypot(bx - ax, by - ay)
         if abs(sum(math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) for s in cut) - width) > 1e-6:
@@ -724,7 +923,7 @@ def compile_scene(sc):
 
     # ---- edge treatment per segment ----
     def treat(s):
-        up = T[s[2]]; drop = up['h'] - s[3]
+        up = T[s[2]]; drop = round(up['h'] - s[3], 6)   # (rounded: a scene raised by compose.py keeps a 0.3 m kerb a kerb)
         lo = T.get(low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)), ''), {})
         if 0.3 < drop <= 1.0 and 'steps' in (up.get('edge'), lo.get('edge')) and up.get('walk', True) and lo.get('walk', True)                 and up.get('edge') != 'wall':
             return 'steps'                  # a short drop either side asks to step over: steps all along it
@@ -919,11 +1118,8 @@ def compile_scene(sc):
         var = None
         if piece == 'edge.wall.straight':
             var = 'window' if (math.floor(mid[0]) + math.floor(mid[1])) % 2 == 0 else 'plain'     # by position, so an edit elsewhere never flips it
-        # a niche in a tall retaining wall: every third straight section of a long run, never next to a flight's head
-        if piece in ('edge.retain.straight', 'edge.parapet.straight') and T[ter]['h'] - lower >= 2.0 and (round(ax) + round(ay)) % 3 == 0 \
-                and all(math.hypot(mid[0] - e[0], mid[1] - e[1]) > 2.0 for e in ends_at) \
-                and any(abs(t['h'] - lower) < 1e-6 and t.get('walk', True) and t.get('edge') != 'wall' for t in T.values()):   # seen from ground people walk on
-            var = 'niche'
+        # (no niche by rule: a plaque every few sections read as a repeat along a long wall; a scene asks for one where it
+        # means something, by an edge override. why: code/2026-12-15-masonry-walls-by-rule)
         if over:
             used_over.add(over['id'])
             v = over.get('v', 'plain')
@@ -968,7 +1164,7 @@ def compile_scene(sc):
         return out
     inst += falls(allsegs)
 
-    # ---- cliffs: an open edge dropping CLIFF_MIN or more into water is a sea cliff, laid by the renderer (kit-cliff.ts)
+    # ---- cliffs: an open edge dropping CLIFF_MIN or more is a cliff (over the sea, or inland onto lower ground), laid by the renderer (kit-cliff.ts)
     # from the cliff kit (Meshy, one sheet: runs, a fissured run, an outside corner, a buttress), scaled to its drop ----
     def cliffs(allsegs):
         """One cliff.face per unbroken run of open edge over water: pts (the top's line in u, the water on its right),
@@ -978,7 +1174,7 @@ def compile_scene(sc):
         groups, out = {}, []
         for s in allsegs:
             up, lg = T[s[2]], lowt(s); lo = T.get(lg, {})
-            if s[4] != 'open' or up.get('mat') == 'water' or lo.get('mat') not in CLIFF_FOOT or up['h'] - lo['h'] < CLIFF_MIN: continue
+            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < CLIFF_MIN: continue
             groups.setdefault((s[2], lg), []).append(s)
         for (ter, lg), ss in groups.items():
             start = {k4(s[0]): s for s in ss}; ends = {k4(s[1]) for s in ss}; used = set()
@@ -989,14 +1185,18 @@ def compile_scene(sc):
                     used.add(id(s)); chain.append(s); s = start.get(k4(s[1]))
                 pts = [chain[0][0]] + [c[1] for c in chain]
                 closed = k4(pts[0]) == k4(pts[-1])
+                # over ground people walk on (a meadow, a road at the cliff's foot), the face stands mostly behind the edge,
+                # under the upper floor, overlapping the walkable foot by about a u (CLIFF.inset); over the sea and its rocks it stands out in front
+                inset = T[lg].get('mat') not in CLIFF_FOOT
                 out.append(dict(p='cliff.face', x=pts[0][0] * G, y=pts[0][1] * G, pts=[[round(x * G, 4), round(y * G, 4)] for x, y in pts],
-                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter]))
+                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {})))
         return out
     inst += cliffs(allsegs)
     inst += list(joints.values())
     for f in flights:
         inst.append(dict(p='connector.flight', x=f['a'][0] * G, y=f['a'][1] * G, x2=f['b'][0] * G, y2=f['b'][1] * G,
-                         dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id']))
+                         dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id'],
+                         **({'style': 'ramp', 'mat': T[f['bottom']]['mat'] if T[f['bottom']]['mat'] in RAMP_PAVED else 'road'} if f.get('style') == 'ramp' else {})))   # a ramp is paved as the ground at its foot, or as a road
 
     # ---- vignettes: on flat ground, clear of flights and their landings ----
     fl_zones, fl_paths = [], []
@@ -1244,6 +1444,29 @@ def compile_scene(sc):
                                     inst.append(dict(p=pc_, x=s[0][0] * G, y=s[0][1] * G, x2=s[1][0] * G, y2=s[1][1] * G, h=T[s[2]]['h'],
                                                      low=s[3], src=d_['id'], paths=mine, **v_))
                                 at += L
+            elif rule.get('along') == 'foot':    # planting against a wall's foot: tufts, flowers, small shrubs on the ground below
+                # {along: foot, edges: [edge kinds], min_drop (m), spacing (u), chance, inset (cells out from the face),
+                # mats: [lower floor mats]}: along each section, points spacing apart (jittered), each kept by chance
+                on_ = rule.get('edges', ['retain', 'parapet']); step = rule.get('spacing', 3.0) / G; mats = rule.get('mats')
+                for s in allsegs:
+                    if s[4] not in on_ or T[s[2]]['h'] - s[3] < rule.get('min_drop', 1.0): continue
+                    lg = low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)))
+                    if mats and T.get(lg, {}).get('mat') not in mats: continue
+                    (ax, ay), (bx, by) = s[0], s[1]; L = math.hypot(bx - ax, by - ay)
+                    if L < 1e-6: continue
+                    ux, uy = (bx - ax) / L, (by - ay) / L; nx_, ny_ = -uy, ux          # toward the lower floor
+                    t = rng.uniform(0, step)
+                    while t < L:
+                        if rng.random() < rule.get('chance', 0.5):
+                            out = rule.get('inset', 0.35) * rng.uniform(0.8, 1.3)
+                            px, py = ax + ux * t + nx_ * out, ay + uy * t + ny_ * out
+                            # (low planting, walked through: only the point need be on walkable ground at the foot, clear of set pieces)
+                            g_ = [u for c_, u in floor_u.items() if abs(T[c_]['h'] - s[3]) < 1e-6 and T[c_].get('walk', True)]
+                            pt_ = Point(px, py)
+                            if ok_at(px, py) and any(u.buffer(1e-6).contains(pt_) for u in g_) and not any(z.contains(pt_) for z in solid):
+                                put(rule['put'], px, py, s[3], rng.uniform(0, 2 * math.pi))
+                                inst[-1]['scale'] = round(inst[-1].get('scale', 1.0) * rule.get('scale', 1.0), 3)
+                        t += step * rng.uniform(0.7, 1.3)
             elif rule.get('along') == 'road':    # kerbs between a pavement and a road: lamps on the pavement side
                 step = rule.get('spacing', 9) / G; inset = rule.get('inset', 0.6); acc = step / 2
                 for s in allsegs:
@@ -1281,6 +1504,7 @@ def compile_scene(sc):
     inst += wears(kind('wear'), G, nx, ny, err, label)
     b_inst, b_geo = buildings(kind('building'), floor_u, T, G, err, label)
     inst += b_inst
+    inst += fences(kind('fence'), floor_u, T, G, nx, ny, flights, kind('setpiece') + kind('vignette'), footprint, b_geo, err, label)
 
     # ---- reachability: cells by terrace, joined where steps are small, plus flights ----
     walk = {c for c in T if T[c].get('edge') != 'wall' and T[c].get('walk', True)}
@@ -1318,6 +1542,16 @@ def compile_scene(sc):
             if not lo * G / KIT['G'] - 1e-3 <= it['len'] <= hi * G / KIT['G'] + 1e-3: err('piece-fit', f"{it['p']} at ({it['x']:.1f},{it['y']:.1f}): {it['len']:.2f} u is outside the piece's range", at, [it['src']])
 
     out_floors = []
+    # water at one height is one body however many terraces make it (a place's sea composed into the district's), so
+    # no shore foam runs along the seam between them: each body's ground goes to the first such terrace
+    # (keyed on everything that tells such terraces apart besides their name: height, walk and edge)
+    wkey = lambda ch: (T[ch]['h'], T[ch].get('walk', True), T[ch].get('edge'))
+    first_water = {}
+    for ch in floors:
+        if T[ch]['mat'] == 'water' and floors[ch]: first_water.setdefault(wkey(ch), ch)
+    for ch in list(floors):
+        lead = first_water.get(wkey(ch)) if T[ch]['mat'] == 'water' else None
+        if lead and lead != ch: floors[lead] = floors[lead] + floors[ch]; floors[ch] = []
     for ch, ps in floors.items():
         if not ps: continue
         u = unary_union(ps).buffer(0)

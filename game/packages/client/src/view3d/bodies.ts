@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { ARCH, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
+import { ARCH, EL, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
@@ -30,8 +30,6 @@ import type { BodyFx } from './fx/infusion';
 export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
-/** A Double: its owner's wizard, tinted violet. */
-const DOUBLE_TINT = 0xd8b4ff;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
 /** A stand-in's height (u) by rig, for bodies with no model. */
@@ -57,6 +55,8 @@ export class Bodies3D {
   /** Everything this draws, under the parent the view gave. */
   readonly group = new THREE.Group();
   private track = new BodyTrack();
+  /** The timed blows' hit-stops (hitstop.ts), for the camera's kick. */
+  get stops() { return this.track.stops; }
   private shown: (Shown | null)[] = new Array(MAX_BODIES).fill(null);
   /** Spare copies of each model, by slug, to give the next body that needs one. */
   private spare = new Map<string, Inst[]>();
@@ -78,6 +78,8 @@ export class Bodies3D {
   beforeStep(real: World): void { this.track.beforeStep(real); }
   /** What another effect does to body i, drawn at sim (x, y), this frame (the infusion: fx/infusion.ts bodyFx). */
   fx: ((i: number, x: number, y: number) => BodyFx | null) | null = null;
+  /** Where body i is drawn instead of where it is, or null (a wizard driving a battery's defence: at the circle it stepped up from, battery.ts). */
+  standAt: ((i: number) => readonly [number, number] | null) | null = null;
 
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
   afterStep(real: World): void { this.track.afterStep(real); }
@@ -98,22 +100,30 @@ export class Bodies3D {
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
-      const x = this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0), y = this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
+      const home = this.standAt?.(i) ?? null;
+      const x = home ? home[0] : this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0);
+      const y = home ? home[1] : this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
       sh.holder.position.copy(toScene(x, y));
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;
       if (fx) sh.holder.position.y += fx.lift;
+      // a maul's or a spear's Heavy held: the wizard sinks into it, stage by stage (the spear crouches lower: live-pose.ts TIMED)
+      if (s.tb === 2 && s.tbTo !== s.tbTo && (s.weapon === EL.earth || s.weapon === EL.cold)) sh.holder.position.y -= (s.weapon === EL.cold ? 0.11 : 0.07) * s.stage / 3;
+      // a hit-stop holds the victim's pose (hitstop.ts) and shakes it along the blow's line
+      const stopped = this.track.stops.victimIn(i, t);
+      if (stopped) { const q = toScene(x + stopped.s.dx, y + stopped.s.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); sh.holder.position.addScaledVector(q, 0.04 + 0.035 * Math.sin(stopped.k * 47 + i * 3)); }
       // a hit tips the body back from its feet, away from the blow (bodies-track.ts recoil)
       const rc = this.track.recoil(real, i, t) ?? (fx?.lean ? { dx: fx.away[0], dy: fx.away[1], lean: fx.lean } : null);
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);
-      const tint = b.kind[i] === KIND.double ? DOUBLE_TINT : 0xffffff;
+      const tint = 0xffffff;
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
-        if (s.frozen > 0) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
+        if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
+        if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
@@ -144,6 +154,38 @@ export class Bodies3D {
     this.shown.fill(null); this.spare.clear(); this.falls = [];
   }
 
+  /** The posed carrier and its picture-up marker, after update(). */
+  guardAt(i: number) {
+    const sh = this.shown[i], inst = sh?.inst;
+    if (!inst || !sh.holder.visible) return null;
+    const c = inst.carriers.find(p => p.face && p.node.visible);
+    const axis = c && inst.soft.find(s => s.node === c.node)?.axis;
+    return c && axis ? { c, axis } : null;
+  }
+
+  /** Posed socket in scene space. Spell casts keep their independent palm origin. */
+  weaponAt(i: number): THREE.Vector3 | null {
+    const sh = this.shown[i], inst = sh?.inst;
+    if (!inst || !sh.holder.visible) return null;
+    const held = inst.carriers.find(c => c.held && c.node.visible);
+    if (!held || held.name === 'staff') return null;
+    const marker = held.name === 'focus' ? inst.core : held.name === 'whip' ? inst.socket : undefined;
+    if (marker) return marker.getWorldPosition(new THREE.Vector3());
+    if (held.name === 'icebow') return held.node.getWorldPosition(new THREE.Vector3());
+    return held.tip ? held.node.localToWorld(held.tip.clone()) : null;
+  }
+
+  /** The held weapon's grip (its prop's origin) in scene space: the sword's hilt, the maul's haft end. */
+  weaponBase(i: number): THREE.Vector3 | null {
+    const sh = this.shown[i], held = sh?.inst?.carriers.find(c => c.held && c.node.visible);
+    return held && sh?.holder.visible && held.name !== 'staff' ? held.node.getWorldPosition(new THREE.Vector3()) : null;
+  }
+
+  staffTip(i: number): THREE.Vector3 | null {
+    const prop = this.shown[i]?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);
+    return prop?.tip ? prop.node.localToWorld(prop.tip.clone()) : null;
+  }
+
   /**
    * Where body i's spells leave its hands as drawn this frame (art/model-pose.ts castPoint, between the palms:
    * spells leave the hands, not the staff's tip), in world space; null when it isn't drawn as a model.
@@ -153,6 +195,12 @@ export class Bodies3D {
     const sh = this.shown[i], m = sh?.slug ? model(sh.slug) : null;
     if (!sh?.inst?.hands || !m || !sh.holder.visible) return null;
     return out.copy(castPoint(sh.inst, m));
+  }
+
+  /** The wizard is one skinned surface. Rigid attachments (staff, spell props) stay bare. */
+  wardMesh(i: number): THREE.Mesh | null {
+    const sh = this.shown[i];
+    return sh?.inst?.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined ?? sh?.stand ?? null;
   }
 
   /** Body i's holder, with a model copy of `slug` (null: a stand-in), reusing what it had if it still fits. */

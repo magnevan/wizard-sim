@@ -17,13 +17,13 @@
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, type SpellSpec } from './compile';
 import { ARMS, RHYTHM, RUNES, SHAPES, STRUCT, T } from './config';
-import { EL, KEYED_EL, N_EL, elementName, poolCost } from './elements';
+import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, fireSpell } from './effects';
-import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, doubleRepeat, hasteOf, payDouble, fullMask, poolCap, recallOldest, sigilCap, spendMote, weaponSwing } from './structures';
+import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, fullMask, poolCap, recallOldest, sigilCap, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BTN, type PlayerInput } from './input';
-import { TAP, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, strike, strikeRecovery } from './hands';
+import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { possessed, possession } from './possess';
@@ -55,8 +55,8 @@ const rune = (w: World, i: number, id: number) => i * N_EL + id - 1;
  * with parts still owed waits for them (no debt: no pool ever goes below zero), then winds up.
  */
 const OWE_A = 1, OWE_B = 2;
-/** The rune ids a queue slot is made of, with the owe bit for each: Ice is a Water (bit 1) and a Cold (bit 2). */
-const parts = (el: Element): [number, number][] => (el === 'ice' ? [[EL.water, OWE_A], [EL.cold, OWE_B]] : [[EL[el], OWE_A]]);
+/** The rune ids a queue slot is made of, with the owe bit for each: a combined rune's first part (bit 1) and second (bit 2). */
+const parts = (el: Element): [number, number][] => (PARTS[EL[el]].length ? [[PARTS[EL[el]][0], OWE_A], [PARTS[EL[el]][1], OWE_B]] : [[EL[el], OWE_A]]);
 
 /** Gives back the paid runes a queue element was made of (Ice: a Water and a Cold), not what it still owed. */
 function refund(w: World, i: number, el: Element, owe = 0): void {
@@ -73,12 +73,10 @@ function refundQueue(w: World, i: number): void {
 
 /**
  * Can a ghost of `id` be queued? Only while the queue holds fewer of it, ghosts included, than its pool could ever hold (its
- * max; Sigil's less what devices bind), so a ghost and debt never stretch a pool (no cheating rune capacity). A
- * Sigil that would release a held spell is free, so it always can.
+ * max; Sigil's less what devices bind), so a ghost and debt never stretch a pool (no cheating rune capacity).
  */
 function ghostable(w: World, i: number, id: number): boolean {
   const s = w.seats;
-  if (id === EL.sigil && s.storeLen[i] > 0) return true;
   let held = 0;
   for (let k = 0; k < s.queueLen[i]; k++) for (const [p] of parts(elementName(s.queue[i * QUEUE_MAX + k]))) if (p === id) held++;
   const room = id === EL.sigil ? sigilCap(w, i) : runeMax(w, i, id); // a locked element (max 0) has none
@@ -119,12 +117,12 @@ function pressElement(w: World, i: number, id: number): void {
   } else if (kind === 'full') {
     return; // queue full
   } else if (kind === 'combine') {
-    // Water + Cold make Ice: the new rune is spent (or owed), and the two share one slot.
+    // Water + Cold make Ice, Water + Fire Steam: the new rune is spent (or owed), and the two share one slot.
     const k = before.findIndex((e, j) => queue[j] !== e), old = owes[k] & OWE_A ? 1 : 0, now = ghost ? 1 : 0;
     if (!ghost) s.runes[rune(w, i, id)] -= 1;
     next = owes.slice();
-    next[k] = before[k] === 'water' ? old * OWE_A | now * OWE_B : now * OWE_A | old * OWE_B; // Ice's Water is bit 1, its Cold bit 2
-    w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: EL.ice, text: event ?? undefined });
+    next[k] = EL[before[k]] === PARTS[EL[queue[k]]][0] ? old * OWE_A | now * OWE_B : now * OWE_A | old * OWE_B; // the first part is bit 1
+    w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: EL[queue[k]], text: event ?? undefined });
   } else {
     if (!ghost) s.runes[rune(w, i, id)] -= 1;
     next = owes.concat(ghost ? OWE_A : 0);
@@ -155,23 +153,11 @@ function owing(w: World, i: number): boolean {
 
 function startCast(w: World, i: number, castId: number): void {
   const s = w.seats;
-  // only a held spell's release starts with a ghost (its Sigil), and it owes nothing: the staff already binds that rune
-  const release = s.storeLen[i] > 0 && compile(queueOf(w, i), CASTS[castId]).shape === 'store';
-  const sigilPaid = !owing(w, i);
   s.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
   s.castId[i] = castId;
   s.castQueue.set(s.queue.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
   s.castLen[i] = s.queueLen[i];
   setQueue(w, i, []); // the reserved runes are now spent
-  // Sigil + Force with a spell held in the staff releases it, at once and free (a paid Sigil rune comes back; a ghost one
-  // was never paid): the release is a Sigil and Force, not an empty Force (that's the Strike)
-  if (release) {
-    if (sigilPaid) s.runes[rune(w, i, EL.sigil)] += 1;
-    s.castQueue.set(s.storeQ.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
-    s.castLen[i] = s.storeLen[i]; s.castId[i] = s.storeCast[i]; s.storeLen[i] = 0; s.dragged[i] = 0;
-    s.phase[i] = PHASE.windup; s.timer[i] = 0; s.chanTicks[i] = 0; s.chanTimer[i] = 0;
-    return;
-  }
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
   s.phase[i] = PHASE.windup;
@@ -186,8 +172,8 @@ export function specOf(w: World, i: number): SpellSpec {
 
 const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w, i) : atan2Turns(w.seats.aimY[i], w.seats.aimX[i]));
 
-/** Would Force make a turret? Those are placed: held to aim, they go at the cursor on release. */
-const forcePlaces = (w: World, i: number) => w.seats.queueLen[i] > 0 && compile(queueOf(w, i), 'force').shape === 'turret';
+/** Would Force plant a turret? It's placed: held to aim, it goes at the cursor on release. */
+const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret'; };
 
 /** The target point for Place (and Blink): the aim point, at most `range` away. */
 function target(w: World, i: number, range = SHAPES.placeRange): [number, number] {
@@ -259,14 +245,56 @@ function radial(w: World, i: number): boolean {
 
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   const [tx, ty] = target(w, i, spec.shape === 'blink' ? STRUCT.blinkRange : SHAPES.placeRange);
-  // Self on an ally gives them your Shield ward or Sigil aura. Plain elements and the Double stay on you.
+  // Self on an ally gives them your Shield ward or Sigil aura (Haste included). Plain elements stay on you.
   const on = spec.shape === 'ward' || spec.shape === 'aura' ? selfTarget(w, i) : i;
   if (STRUCTURE_SHAPES.includes(spec.shape)) { castStructure(w, i, spec, aimFace(w, i), tx, ty, w.seats.holdX[i], w.seats.holdY[i], on); return; }
   // An empty Weapon cast swings your conjured weapon, if you hold one.
   if (spec.cast === 'conjure' && spec.power === 0 && weaponSwing(w, i, aimFace(w, i))) return;
   fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge);
-  if (spec.shape !== 'blink' && spec.shape !== 'self') { doubleRepeat(w, i, spec, tx, ty, charge); echoLater(w, i, charge); }
+  if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
+}
+
+/** A timed blow's snap in ticks (at least one), Haste shortening it as it does a wind-up. */
+const snapTicks = (w: World, i: number, heavyBlow: boolean): number => Math.max(1, Math.round(T(blowSnap(w, i, heavyBlow)) / hasteOf(w, i)));
+
+/**
+ * A Strike, `t` ticks after its press. A timed weapon (ARMS.strikeStartup) winds up from the press and lands on its
+ * contact tick, the press plus its startup or the release plus its snap, whichever is later (landBlow); any other
+ * weapon strikes now. A Strike's recovery is its weapon's follow-through, read before the blow (the last use takes the
+ * weapon).
+ */
+function strikeFrom(w: World, i: number, face: number, t: number): void {
+  const st = strikeStartup(w, i);
+  if (st > 0) {
+    w.seats.blowK[i] = 1; w.seats.blowQ[i] = st; // the startup it took (the bow's depends on its draw at the press)
+    w.seats.blowT[i] = Math.max(Math.round(T(st) / hasteOf(w, i)) - t, snapTicks(w, i, false));
+    return;
+  }
+  const r = strikeRecovery(w, i); strike(w, i, face); toRecovery(w, i, r, true);
+}
+
+/** A timed blow reaches contact: the Strike (its startup taken out of the recovery, so the rhythm stays) or the Heavy. */
+function landBlow(w: World, i: number, face: number): void {
+  const s = w.seats, k = s.blowK[i];
+  s.blowK[i] = 0;
+  if (k === 1) { const r = Math.max(0, strikeRecovery(w, i) - s.blowQ[i]); strike(w, i, face); toRecovery(w, i, r, true); }
+  else if (k === 3) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i) - sweepSpin(w, i)); sweepEnd(w, i); toRecovery(w, i, r, true); }
+  else { heavy(w, i, face, s.blowQ[i]); toRecovery(w, i); }
+}
+
+/** A timed Sweep's spin in ticks (not hastened: the blade's turn is the hit pattern). */
+const spinTicks = (w: World, i: number): number => Math.max(1, Math.round(T(sweepSpin(w, i))));
+
+/**
+ * One tick of a timed Sweep, with `n` ticks left before it lands: the wind-up, then the spin's last spinTicks ticks.
+ * The spin keeps the facing it started on (blowQ), whatever the aim does.
+ */
+function sweepTick(w: World, i: number, face: number, n: number): void {
+  const S = spinTicks(w, i);
+  if (n > S) return;
+  if (n === S) w.seats.blowQ[i] = face;
+  sweepSlice(w, i, w.seats.blowQ[i], (S - n) / S, (S - n + 1) / S);
 }
 
 /** Recovery after a cast or a hand move; Haste (and Quickstep) shorten it as they do the wind-up. */
@@ -282,18 +310,9 @@ function windupTick(w: World, i: number, held: number, act: boolean): void {
   if (!act) { toRecovery(w, i); return; } // a stun breaks the cast; its runes are spent
   if (s.timer[i] > 0) { s.timer[i]--; return; }
   const spec = specOf(w, i);
-  // An armed staff (Sigil alone on Force) takes this spell instead of casting it: held, paid, until an empty-queue Force
-  if (s.storeArm[i] && spec.shape !== 'store') {
-    s.storeArm[i] = 0;
-    s.storeQ.set(s.castQueue.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
-    s.storeLen[i] = s.castLen[i]; s.storeCast[i] = s.castId[i];
-    w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: b.x[i], y: b.y[i], text: `Stored: ${spec.title}`, look: EL.sigil });
-    toRecovery(w, i); return;
-  }
   if (spec.charge && held & BTN.force) { s.phase[i] = PHASE.charge; s.chanTicks[i] = 0; return; }
   if (spec.channel) {
     s.phase[i] = PHASE.channel; s.chanTicks[i] = 0;
-    s.dblPaid[i] = payDouble(w, i, spec) ? 1 : 0; // the Double echoes the channel if you can pay its half
     w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: b.x[i], y: b.y[i], text: spec.title, look: spec.look });
   } else { release(w, i, spec, 0); toRecovery(w, i); }
 }
@@ -327,7 +346,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // bow, the maul) leaves no hand for it: the guard rides on the back.
   const defend = s.guard[i] && held & BTN.self && s.queueLen[i] === 0 && !twoHanded(s.weapon[i]);
   const wasUp = s.guardT[i] > 0;
-  s.guardT[i] = defend && !s.guardCd[i] && s.phase[i] === PHASE.idle && !s.handT[i] && canAct(w, i) ? s.guardT[i] + 1 : 0;
+  s.guardT[i] = defend && !s.guardCd[i] && s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i] && canAct(w, i) ? s.guardT[i] + 1 : 0;
   if (wasUp && !s.guardT[i]) guardRelease(w, i); // the Prism's Lance
   if (defend) pressed &= ~BTN.self; // holding it to block is not a Self cast
 
@@ -370,7 +389,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const forceCast = (pressed | released) & BTN.force && forcePlaces(w, i) ? released & BTN.force : pressed & BTN.force;
   const want = forceCast ? CAST_ID.force : areaCast || (pressed & BTN.self ? CAST_ID.self : weaponCast);
   if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; }
-  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !owing(w, i) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on ghost runes stays buffered
+  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && !owing(w, i) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on ghost runes, or on a blow still landing, stays buffered
   // A weapon's follow-through is cut short, once its committed share has passed, by a waiting spell or Retreat;
   // the body eases from the blow into the cast.
   if (s.phase[i] === PHASE.recover && s.cancelAt[i] > 0 && s.timer[i] <= s.cancelAt[i] && s.bufCast[i] && (s.bufHand[i] ? s.bufCast[i] === CAST_ID.conjure : s.queueLen[i] > 0)) {
@@ -380,25 +399,41 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const act = canAct(w, i);
   const hand = s.bufHand[i] && s.bufCast[i];   // a gesture pressed before runes were queued
   // Your hands (hands.ts): with no runes queued, the gestures are weapon moves.
-  if (s.phase[i] === PHASE.idle && act && (s.queueLen[i] === 0 || s.handT[i] > 0 || hand)) {
+  if (s.phase[i] === PHASE.idle && act && (s.queueLen[i] === 0 || s.handT[i] > 0 || s.blowT[i] > 0 || hand)) {
+    const face = aimFace(w, i);
+    // A timed blow on its way to contact: nothing else starts until it lands.
+    if (s.blowT[i] > 0) {
+      // the weapon dismissed or spent before contact: the blow goes with it
+      if (strikeStartup(w, i) <= 0) { s.blowT[i] = 0; s.blowK[i] = 0; return; }
+      const n = s.blowT[i]--;
+      if (s.blowK[i] === 3) sweepTick(w, i, face, n);
+      if (s.blowT[i] === 0) landBlow(w, i, face);
+      return;
+    }
     // Gestures pressed during the last recovery wait in the cast buffer, as spells do.
-    const face = aimFace(w, i), c = s.handT[i] === 0 && (s.queueLen[i] === 0 || hand) ? s.bufCast[i] : 0;
+    const c = s.handT[i] === 0 && (s.queueLen[i] === 0 || hand) ? s.bufCast[i] : 0;
     if (c) { s.bufCast[i] = 0; s.bufTicks[i] = 0; s.bufHand[i] = 0; }
     if (c === CAST_ID.force) {
       if (held & BTN.force) s.handT[i] = 1;
-      else { const r = strikeRecovery(w, i); strike(w, i, face); toRecovery(w, i, r, true); return; } // tapped while busy: a Strike
+      else { strikeFrom(w, i, face, 0); return; } // tapped while busy: a Strike
     } else if (s.handT[i] > 0 && held & BTN.force) { if (++s.handT[i] > TAP) holdTick(w, i); }
     else if (s.handT[i] > 0) {
       const t = s.handT[i];
       s.handT[i] = 0; s.linkTo[i] = -1;
-      // a Strike's recovery is its weapon's follow-through (read before the blow: the last use takes the weapon)
-      if (t <= TAP) { const r = strikeRecovery(w, i); strike(w, i, face); toRecovery(w, i, r, true); } else { heavy(w, i, face, heavyCharge(t)); toRecovery(w, i); }
+      if (t <= TAP) strikeFrom(w, i, face, t);
+      else if (strikeStartup(w, i) > 0 && s.weapon[i] !== EL.life) { s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = snapTicks(w, i, true); }
+      else { heavy(w, i, face, heavyCharge(t)); toRecovery(w, i); }
       return;
     }
     if (c === CAST_ID.area || c === CAST_ID.place) {
       const ch = s.specT[i] > 0; s.specT[i] = 0;
       // a held Special (Siphon, Mend) ended on release; a Sweep recovers as a Strike does
       const sweeps = !ch && !channelsSpecial(w, i) && w.seats.weapon[i] !== EL.cold, r = sweeps ? strikeRecovery(w, i) : RHYTHM.recovery;
+      // a timed weapon's Sweep winds up from the press, then spins (sweepTick)
+      if (!ch && sweeps && sweepSpin(w, i) > 0) {
+        const st = Math.round(T(strikeStartup(w, i)) / hasteOf(w, i));
+        s.blowK[i] = 3; s.blowT[i] = Math.max(st - s.areaHeld[i], snapTicks(w, i, false)) + spinTicks(w, i); return;
+      }
       if (!ch) { const [tx, ty] = target(w, i); special(w, i, face, tx, ty); }
       toRecovery(w, i, r, sweeps); return;
     }
@@ -408,15 +443,15 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     if (c === CAST_ID.self) return; // Space with nothing queued: Defend, when you hold a guard (guardT above)
     if (s.handT[i] > 0) return;
   }
-  if (!act) s.handT[i] = 0;
+  if (!act) { s.handT[i] = 0; s.blowT[i] = 0; s.blowK[i] = 0; } // a stun breaks a blow's wind-up, as it does a spell's
   if (!act || !(held & BTN.area)) s.specT[i] = 0;
   if (!s.handT[i]) s.linkTo[i] = -1;
   switch (s.phase[i]) {
     case PHASE.idle: {
       const c = s.bufCast[i];
       if (!act || !c || (s.queueLen[i] === 0 && c !== CAST_ID.conjure)) break;
-      // ghost runes not yet paid: the cast waits for them (it stays buffered), unless it's a held spell's free release
-      if (owing(w, i) && !(s.storeLen[i] > 0 && compile(queueOf(w, i), CASTS[c]).shape === 'store')) break;
+      if (owing(w, i)) break; // ghost runes not yet paid: the cast waits for them (it stays buffered)
+      if (compile(queueOf(w, i), CASTS[c]).shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.
@@ -452,11 +487,6 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       }
       channelTick(w, i, spec, aimFace(w, i));
       echoChannel(w, i, spec, aimFace(w, i)); // Survive's Echo: a free copy trailing your aim
-      const d = s.double[i];
-      if (s.dblPaid[i] && d >= 0 && w.bodies.kind[d] === KIND.double) {
-        const [tx, ty] = target(w, i, 30);
-        channelTick(w, d, spec, atan2Turns(ty - w.bodies.y[d], tx - w.bodies.x[d]), { seat: i, scale: STRUCT.doubleShare });
-      }
       s.chanTicks[i]++;
       break;
     }

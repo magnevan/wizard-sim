@@ -11,7 +11,7 @@
  * URLSearchParams yourself (test/dev-options.test.ts fails if anything in src/ does); that's how
  * options went undocumented before. Separate pages (the labs in lab/) keep their own params.
  */
-import { BATTERY_CHECKPOINTS, INFIRMARY_CHECKPOINTS, YARD_CHECKPOINTS } from '@wizard-sim/sim';
+import { BATTERY_CHECKPOINTS, INFIRMARY_CHECKPOINTS, MODES, YARD_CHECKPOINTS } from '@wizard-sim/sim';
 import { SCENARIOS } from './scenarios';
 
 export type OptionGroup = 'Start' | 'Panels' | 'View' | 'Sound' | 'Network' | 'Test runs';
@@ -42,7 +42,7 @@ export const OPTIONS = [
   // ---- Start: where and how a session begins ----
   { key: 'room', group: 'Start', label: 'Room', kind: 'choice', choices: () => SCENARIOS.map((s) => s.id), help: 'The scenario to start in (scenarios.ts). The #anchor form works too and wins: #practice, #court-ally.' },
   { key: 'ally', group: 'Start', label: 'Bot ally', kind: 'flag', help: 'A bot wizard on seat 1, for trying co-op alone. #…-ally sets it too.' },
-  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS, ...INFIRMARY_CHECKPOINTS].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair; the infirmary: free, lit).' },
+  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS, ...INFIRMARY_CHECKPOINTS, ...(MODES.opening.checkpoints ?? [])].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair; the infirmary: free, lit), or stand anywhere with here:x,y (sim u; Go in the F9 pins does this).' },
   { key: 'runes', group: 'Start', label: 'Runes in any room', kind: 'flag', help: 'The 3D page: every wizard gets the usual rune pools in any room, the court\'s no-runes rule lifted (casting in the court). Client-side only: every peer must set it alike.' },
   { key: 'local', group: 'Start', label: 'Only seat N on screen', kind: 'number', help: 'The camera follows seat N only, as a networked player\'s screen would (the others get edge arrows).' },
 
@@ -68,14 +68,17 @@ export const OPTIONS = [
   { key: 'fxoff', group: 'View', label: 'Effect parts off', kind: 'text', live: true, help: 'The 3D effects: comma list of named parts not to draw, e.g. floor.gas,wave.sparks; a name covers its parts (floor: the whole fire floor); lights drops the spell lights (view3d/fx-off.ts lists the names).' },
   { key: 'knobs', group: 'View', label: 'Effect knobs', kind: 'text', live: true, help: 'The 3D effects: knob values over the saved ones, a comma list of id:value, e.g. 3d.spray.water.sheet.foam:1.4 (view3d/fx/knobs3d.ts; window.__knobs.list() in cast3d.html names them).' },
   { key: 'cam', group: 'View', label: '3D view distance', kind: 'number', live: true, help: 'The 3D page (index.html): u of ground the view shows top to bottom (default 30).' },
+  { key: 'lookout', group: 'View', label: 'Lookout pull-out', kind: 'number', live: true, help: 'On trial: near a marker tagged lookout (the courtyard\'s upper terrace; the grey walk\'s three lookouts), the 3D view eases back to this many times its distance, e.g. 3; 0 or absent: off (view3d/lookout.ts).' },
+  { key: 'lookoutLead', group: 'View', label: 'Lookout lead', kind: 'number', live: true, help: 'With the lookout pull-out: how far the view leads from the party towards what the lookout shows, 0 (stays on the party) to 1 (centred on it); default 0.5.' },
   { key: 'fade', group: 'View', label: '3D fading walls', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: whatever stands between the camera and your wizard gets a dithered hole round it. Off to compare.' },
+  { key: 'fadeKnobs', group: 'View', label: 'Fade knobs', kind: 'text', live: true, help: 'The 3D page: how a building fades out of the way of a wizard behind it, as name=value pairs (view3d/fade.ts FADE): ghost (share of a faded volume\'s pixels kept, 0), low (u the foot of its walls and plinth course stays whole, 0), soft (u it thins over above that, 0.05), in and out (seconds, 0.25 and 0.6), hole (the circle round a wizard, in wizard heights, 1.1), rate (the circle\'s speed, 6). E.g. ghost=0.1,low=1.2.' },
   { key: 'kitart', group: 'View', label: '3D kit art', kind: 'flag', defaultOn: true, help: 'The 3D page: the kit\'s made models and textures. Off: its greybox placeholders (quick to load).' },
   { key: 'groundbake', group: 'View', label: 'Ground cache', kind: 'flag', defaultOn: true, live: true, help: 'The 3D page: the floors\' painted colour (lawn, earth, sand, laid stones) baked into a texture round the camera and read from it, instead of the ground\'s shader running on every pixel (lab/ground-cache.ts). Off to compare: the stamped tufts then lean in the wind again.' },
   { key: 'scale', group: 'View', label: 'Resolution', kind: 'choice', choices: () => ['1', '0.85', '0.7', '0.5'], help: 'The 3D page: the picture drawn at this share of the screen\'s resolution, stretched to fit (the Esc menu\'s Settings write these display options; view3d/display.ts).' },
   { key: 'msaa', group: 'View', label: 'Edge smoothing', kind: 'choice', choices: () => ['4', '2', '0'], help: 'The 3D page: MSAA samples on the world\'s picture (default 4).' },
   { key: 'shadows', group: 'View', label: 'Shadows', kind: 'choice', choices: () => ['high', 'medium', 'low'], help: 'The 3D page: the sun\'s shadow map, 4096, 2048 or 1024 texels square over the same box (default high).' },
   { key: 'foliage', group: 'View', label: 'Foliage', kind: 'choice', choices: () => ['1', '0.75', '0.5'], help: 'The 3D page: the share of the bushes\' and vines\' leaf cards drawn (lab/foliage.ts FOLIAGE_DENSITY).' },
-  { key: 'mood', group: 'View', label: 'Time of day', kind: 'choice', choices: () => ['day', 'dusk', 'night'], live: true, help: 'The 3D page: the scene\'s hour (lab/mood.ts): day (the default), dusk, or night (dark; the lamps lit from a baked light map, a small light round each wizard). Set per visit, so it holds until changed here.' },
+  { key: 'mood', group: 'View', label: 'Time of day', kind: 'choice', choices: () => ['day', 'morning', 'dusk', 'night'], live: true, help: 'The 3D page: the scene\'s hour (lab/mood.ts): day (the default, except the opening, which is morning), morning (a warm sun from the west-south-west at about 37°, cool shade, dappled leaf shade, haze in the depths, the sun glittering on the water), dusk, or night (dark; the lamps lit from a baked light map, a small light round each wizard). Set per visit, so it holds until changed here.' },
   { key: 'nightlevel', group: 'View', label: 'Night: moon and sky', kind: 'number', live: true, help: 'A multiple of the mood\'s own moonlight and sky fill, for judging how dark night should be (1 as tuned, 0 pitch black away from lamps, 3 a bright moonlit night). Day ignores it.' },
   { key: 'lamps', group: 'View', label: 'Night: lamp strength', kind: 'number', live: true, help: 'A multiple of the baked lamps\' light (1 as tuned, 0 lamps dark).' },
   { key: 'carry', group: 'View', label: 'Night: carried light', kind: 'number', live: true, help: 'A multiple of the light each wizard carries at night (1 as tuned, 0 none, 3 a strong torch).' },

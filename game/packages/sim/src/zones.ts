@@ -1,7 +1,7 @@
 /**
  * Zones on the floor (Place spells, fields, fuses): spawning them and their per-tick update.
  */
-import { SHAPES } from './config';
+import { ARMS, SHAPES, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { drench, tryFreeze } from './hit';
@@ -33,6 +33,14 @@ export function tickZones(w: World): void {
         burstEvent(w, z.owner[k], z.x[k], z.y[k], z.r[k], p.look);
         z.type[k] = ZONE.none;
       }
+      continue;
+    }
+    // Hail (the Ice bow's Special): its circle shows for the fuse, then icicles fall on everyone in it in pulses.
+    if (z.type[k] === ZONE.hail) {
+      if (z.timer[k] > 0) { z.timer[k]--; continue; }
+      const every = Math.max(1, Math.round(T(ARMS.hailFall) / ARMS.hailPulses));
+      if (z.life[k] % every === 0) disc(w, p, z.owner[k], z.x[k], z.y[k], z.r[k], z.scale[k], -1);
+      if (--z.life[k] <= 0) z.type[k] = ZONE.none;
       continue;
     }
     if (z.type[k] === ZONE.rain) {

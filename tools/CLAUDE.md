@@ -9,6 +9,7 @@ Only when a task needs it (it is left out of the setup script on purpose). The `
 1. `npm i -g @openai/codex` (about 5 s).
 2. Run `codex login --device-auth` in the background, read the link and code from its output, and give both to the user; it finishes once they enter the code. `codex login status` should then say "Logged in using ChatGPT". The login lives in the container, so every new session signs in again.
 3. Send jobs with `codex exec "<task>"`, read-only by default (`-s read-only`); allow writes only for a job meant to change files. Parallel jobs share the subscription's Codex allowance.
+4. For pictures, run `CODEX_EXE=$(which codex) bash tools/concept-gen/gen.sh <prompt> <out-dir> [refs]` (the script has no execute bit, and looks for the Windows app unless `CODEX_EXE` is set). Two at a time worked for 15 images on 2026-12-14.
 
 Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a job; leave them blocked unless one fails because of them.
 
@@ -21,6 +22,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `infirmary-review/`: The Infirmary on the Kit (a place-review page).
 - `building-art/`: place art from Codex and Meshy.
 - `concept-gen/`: concept images from the Codex image model.
+- `meshy/`: Meshy's v2 API from a cloud session (`meshy.py`, the call ledger) and `respace.py`, which spreads a sheet before it's modelled.
 - `art-import/`: scripts turning bought art into game assets.
 - `sprites-3d/`: characters from 3D models (export for the 3D game).
 - `grass-review/`, `dirt-review/`: the grass and bare-ground looks.
@@ -30,9 +32,10 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `magicka-study/`: sheets read from Magicka 1's effect files.
 - `port-3d-review/`: The Court in 3D, step 0 of the port.
 - `segments/`: one working document per campaign segment.
+- `opening-paper-map/`: the whole opening on one to-scale sheet, for the user to mark up into the district.
 - `element-order/`: the order elements are learned in the opening.
 - `weapon-variants/`: every weapon and infusion the rules allow.
-- `spell-atlas/`: the spell tree as a form x cast grid; `rules-c.js` is the rules' source of truth.
+- `spell-atlas/`: the spell tree as a form x cast grid; `rules-d.js` is the rules' source of truth (the game's since 2026-12-13; `rules-c.js` is the old set).
 - `spell-tree/`, `spell-ramifications/`, `spell-gallery/`, `weapon-moves/`: spell and weapon design pages with ratings.
 - `rune-economy/`, `balance-notes/`: rune-flow simulator; balance harness findings.
 - `enemy-roster/`, `enemy-wizards/`: enemies, companion AI, enemy casters.

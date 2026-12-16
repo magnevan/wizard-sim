@@ -56,6 +56,7 @@ const EL_BLURB: Record<ElementName, string> = {
   fire: 'A jet roar and crackling flame.',
   earth: 'Tumbling gravel; a pick striking rock for the attack.',
   ice: 'Water and Cold in one rune: heavier creaking ice, lower than Cold; shattering glass and debris for the attack.',
+  steam: 'Water and Fire in one rune (a placeholder): the scald\'s hiss over a little of Water\'s gurgle.',
 };
 const SHAPE_BLURB: Record<typeof SHAPE_NAMES[number], string> = {
   force: 'One quick shove: a short whoosh, gone at once.',

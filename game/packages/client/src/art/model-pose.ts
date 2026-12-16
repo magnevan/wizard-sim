@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { installArms } from './wizard-arms';
+import armsUrl from '../../../../content/assets/wizard-arms.glb?url';
 import type { TeamPal } from './px';
 import { moodLit } from '../lab/mood';
 
@@ -80,6 +82,10 @@ export interface LivePose {
   props?: readonly string[];
   /** Blocking, 0..1: the strapped guard goes from its carried place at the side to square in front of the chest (placeGuard). */
   guardUp?: number;
+  /** Sim seconds for motion about the strapped guard’s own centre. */
+  guardTime?: number;
+  /** Heavy charge, from relaxed to full draw. */
+  drawBow?: number;
   /** A conjured weapon's infusion (art/infuse.ts MAT): the material of its element-bearing part (INFUSED). 0: the prop's own. */
   infuse?: number;
 }
@@ -126,13 +132,14 @@ const partIs = (o: THREE.Object3D, re: RegExp) => partName(o).split('|').some((n
 /**
  * The guards' animated shells (docs/explorations/2026-11-17-guard-refinement.md), by the Blender material's name:
  * 1 a rainbow sweeping across (the Prism), 2 a slow hot pulse (the Ember's core), 3 a dithered see-through ward with
- * rings rippling out (the Mirror's halo), 4 bands flowing across (the Tide's water). 0 for every other material.
+ * rings rippling out (the Mirror's halo), 4 swirling water (Tide), 5 hot seams (Ember and sword). 0 for every other material.
  */
 function fxModeOf(name: string): number {
   if (/^arm magenta/.test(name)) return 1;
   if (/^arm (flame core|ember red)/.test(name)) return 2;
   if (/^arm halo/.test(name)) return 3;
   if (/^arm water/.test(name)) return 4;
+  if (name === 'sword' || name === 'ember') return 5;
   return 0;
 }
 /** A 4x4 Bayer threshold, for the ward's and the steam's see-through. */
@@ -161,7 +168,11 @@ export const FX_FRAG = `
     if (bayer4(gl_FragCoord.xy * 0.5) > 0.38 + 0.12 * band) discard;
     ratio *= 1.0 + 0.15 * max(band, 0.0);
   } else if (fxMode == 4) {
-    ratio *= 0.85 + 0.3 * sin(dot(vFx, vec3(38.0, 27.0, 33.0)) - fxTime * 7.0);
+    vec2 xy = vFx.xy / 0.41;
+    float r = length(xy), a = atan(xy.y, xy.x) + 4.8*r - fxTime*0.9;
+    float wave = sin(5.0*a + sin(3.0*a + fxTime) + 0.6*sin(17.0*r - fxTime*3.0));
+    float foam = smoothstep(0.81, 0.99, r + wave*0.14);
+    albedo = mix(mix(vec3(0.04,0.24,0.72), vec3(0.06,0.88,1.0), 0.45 + 0.32*wave + 0.22*r), vec3(0.93,1.0,1.0), foam);
   }
   // an infused weapon's element-bearing part (infuse.ts MAT): the element as its material, alive but solid
   if (infHead > 0.5 && infMode > 0) {
@@ -233,7 +244,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       fxMode: { value: fxMode }, infMode: infused ? u.infuse : { value: 0 }, infHead: { value: infused ? 1 : 0 }, fxTime,
-      flash: u.flash, seatOn: u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen,
+      flash: u.flash, seatOn: src.userData.fixedPalette ? { value: 0 } : u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen,
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFx;')
@@ -258,6 +269,10 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         // a shell's or an infusion's light against the scene's; fire and lightning (and the Ember's flame) glow of themselves
         float glow = fxMode == 2 || (infHead > 0.5 && (infMode == 1 || infMode == 5)) ? ${GLOW.toFixed(2)} : 0.0;
         outgoingLight = outgoingLight * ratio + diffuseColor.rgb * glow;
+        if (fxMode == 5) {
+          float seam = smoothstep(0.14, 0.46, albedo.r - albedo.b) * smoothstep(0.52, 0.78, albedo.r);
+          outgoingLight += seam * vec3(2.6, 0.43, 0.025) * (0.72 + 0.4*sin(5.0*fxTime + 9.0*vFx.y));
+        }
         if (wet > 0.0) {
           // a glossy sheen at the silhouette, and runnels of water catching the light as they slide down (model space)
           float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 4.0);
@@ -318,6 +333,8 @@ export interface Inst {
   arms: [THREE.Object3D, THREE.Object3D] | null;
   /** The guard arm's bones (shoulder to hand) and the standing pose they are held toward while a guard is carried (pinGuardArm). */
   pin: { bones: THREE.Object3D[]; stand: THREE.Quaternion[] };
+  core?: THREE.Mesh;
+  socket?: THREE.Object3D;
   bow: { tips: THREE.Object3D[]; nock: THREE.Object3D; grip: THREE.Object3D; hand: THREE.Object3D; fore: THREE.Object3D; parts: THREE.Mesh[] } | null;
   /** What blendPose eases: the skeleton's bones, then (from `nBones`) the soft props' carriers. Same order in every copy of a model. */
   blendNodes: THREE.Object3D[]; nBones: number;
@@ -340,7 +357,11 @@ export function model(slug: string): Model | null {
     const url = URLS.get(slug), meta = META.get(slug);
     if (!url || !meta) { models.set(slug, 'failed'); return null; }
     models.set(slug, 'loading');
-    loader.loadAsync(url).then((g) => {
+    Promise.all([loader.loadAsync(url), slug === 'wizard' ? loader.loadAsync(armsUrl).catch(e => {
+      console.warn('Using embedded wizard props', e);
+      return null;
+    }) : null]).then(([g, arms]) => {
+      if (arms) installArms(g.scene, arms.scene);
       const clips = new Map(g.animations.map((a) => [a.name, a]));
       // each clip's halves, so a move can play over walking legs (LivePose.legs): '<clip>:upper' is everything above
       // the hips, '<clip>:lower' the hips and legs
@@ -368,12 +389,20 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const infuse = { value: 0 }, hideOnSteam: THREE.Object3D[] = [];
   const wet = { value: 0 }, frozen = { value: 0 };
   const u: BodyUniforms = { flash, seat, infuse, tint, wet, frozen };
+  const PER_GUARD = new Set(['uHit', 'uOpen', 'uSize', 'uCoat', 'uCrest', 'uCut']);
   const dress = (src: SourceMat, fx = 0, infused = false): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, infused));
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const src = mesh.material as THREE.MeshStandardMaterial;
-    mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
+    // the guards' own effect materials (guard-glass.ts, guard-water.ts) keep their look, and their copy keeps the shared clock
+    // why: code/2026-12-15-guard-effect-materials
+    if (src.userData?.guardGlass) {
+      // clone() copies every uniform; only the per-guard ones stay copies, the rest (clock, F2 Tune's glass and coat knobs) stay shared
+      const shared = (src as unknown as THREE.ShaderMaterial).uniforms, own = (src as unknown as THREE.ShaderMaterial).clone();
+      for (const k of Object.keys(shared)) if (!PER_GUARD.has(k)) own.uniforms[k] = shared[k];
+      mesh.material = own;
+    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
     mesh.frustumCulled = false;
     if (!original && partIs(o, HIDDEN)) mesh.visible = false;
     if (partIs(o, STEAM_HIDES)) hideOnSteam.push(o);
@@ -407,6 +436,8 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   for (const pr of m.meta.props ?? []) {
     const n = node(body, pr.node);
     if (!n) continue;
+    // Keep the kite near the slab's shoulder height. Include the scale in the rest transform used by pose and drops.
+    if (pr.name === 'spike') { n.scale.multiplyScalar(0.82); n.updateMatrixWorld(true); }
     // its shape in the carrier's frame, for laying it down on the ground
     const inv = n.matrixWorld.clone().invert(), box = new THREE.Box3();
     n.traverse((o) => {
@@ -447,7 +478,9 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   body.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
   const rawQ = new Float32Array(bones.length * 4), rawP = new Float32Array(bones.length * 3);
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
-  return { tint, wet, frozen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  const core = slug === 'wizard' ? node(body, 'focus_orb') as THREE.Mesh | undefined : undefined;
+  const socket = node(body, 'lash_socket');
+  return { core, socket, tint, wet, frozen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------
@@ -547,6 +580,17 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   for (const d of inst.drops) d.rest.decompose(d.node.position, d.node.quaternion, d.node.scale);
   const show = p.props ?? m.meta.show;
   for (const c of inst.carriers) c.node.visible = !show || show.includes(c.name);
+  if (inst.core) {
+    const pulse = Math.sin(fxTime.value * 5);
+    const flare = p.move === 'bolt' ? Math.exp(-Math.abs(p.t - m.meta.casts!.bolt.hit) * 10) : 0;
+    inst.core.scale.setScalar(1 + 0.06 * pulse + 0.42 * flare);
+    (inst.core.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4 + 0.5 * pulse + 6 * flare;
+  }
+  if (inst.bowOf && inst.bow && inst.bow.tips[0].parent !== inst.bowOf) {
+    const bend = (p.drawBow ?? 0) * 0.55;
+    inst.bow.tips[0].parent!.rotation.z = bend;
+    inst.bow.tips[1].parent!.rotation.z = -bend;
+  }
   inst.infuse.value = p.infuse ?? 0;
   for (const o of inst.hideOnSteam) o.visible = inst.infuse.value !== MAT_STEAM;
   // a held prop lets go early in the death and falls beside the body (dropProps): where it was when it let go
@@ -580,7 +624,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   place(inst, m, p);
   if (inst.soft.length) softProps(inst, p.face, p.grip ?? (inst.soft[0].firm.includes(clipName) ? 1 : 0), p.aim, p.slide, p.haft, p.arc);
   blendPose(inst, key, p, 1, looping);
-  placeGuard(inst, p.guardUp ?? 0, sling);
+  placeGuard(inst, p.guardUp ?? 0, sling, p.guardTime);
   if (fall >= 0) dropProps(inst, p.t - fall);
 }
 
@@ -747,12 +791,12 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
  * Where a guard sits, in torso lengths (hips to shoulders: this wizard is short-legged and big-headed, so hip heights put
  * it at his ear), from his shoulders, so a clip that twists his torso turns the guard with it.
  * (The numbers are GUARD_PLACE's.) Carried: carryUp above the hips, carryOut out past the left shoulder and carryAhead forward, its face turned
- * carryAngle from the front out to the side and its top leaning out by carryTilt. Raised: blockUp above the hips,
+ * carryAngle from the front out to the side and its top offset by carryTilt. Raised: blockUp above the hips,
  * blockAhead in front of the shoulders (blockOut sideways, toward his left) plus blockSize of its own half height (a tower stands further out), square on.
  */
 const GUARD_PLACE = {
-  carryUp: 0.31, carryOut: 1.2, carryAhead: 1, carryAngle: 2.5, carryTilt: 0.2,
-  blockUp: 1.19, blockAhead: 1.52, blockOut: 1.64, blockSize: 0.89, blockYaw: 1.7,
+  carryUp: 0.31, carryOut: 1.2, carryAhead: 1, carryAngle: 0.68, carryTilt: -0.13,
+  blockUp: 1.19, blockAhead: 1.52, blockOut: 1.64, blockSize: 0.89, blockYaw: 0.13,
 };
 /** A slung guard's middle: SLUNG_UP up from the hips and SLUNG_BACK back from the shoulders' middle, in torso lengths, plus its half thickness and SLUNG_WIDE of its half height (a wide guard clears the robe). */
 const SLUNG_UP = 0.75, SLUNG_BACK = 0.72, SLUNG_WIDE = 0.06;
@@ -769,7 +813,7 @@ function turnTo(out: THREE.Quaternion, up: THREE.Vector3, face: THREE.Vector3): 
  * every swing: carried at the side, or (by w, the block's ease) raised square in front of the chest. Its up is its soft
  * axis; its face is its face marker (the export's, from wizprops.py PROP_FACE). The arm's clip still moves the arm.
  */
-function placeGuard(inst: Inst, w: number, sling = 0): void {
+function placeGuard(inst: Inst, w: number, sling = 0, time = 0): void {
   const G = GUARD_PLACE;
   if (!inst.hips) return;
   for (const c of inst.carriers) {
@@ -780,10 +824,8 @@ function placeGuard(inst: Inst, w: number, sling = 0): void {
     c.node.getWorldPosition(gO);
     gUp.copy(s.axis.getWorldPosition(v1)).sub(gO).normalize();
     c.node.localToWorld(gMid.copy(c.mid));
-    // the marker's local position, Blender's Z-up axes in the carrier frame as written by the export; the guard's own
-    // geometry came through the glTF Y-up conversion, so take the marker the same way: (x, y, z) -> (x, z, -y)
-    const fp = c.face.position;
-    gN.copy(c.node.localToWorld(v1.set(fp.x, fp.z, -fp.y))).sub(gO);
+    // Both marker children share the GLB's Y-up carrier space with the prop.
+    gN.copy(c.face.getWorldPosition(v1)).sub(gO);
     gN.addScaledVector(gUp, -gN.dot(gUp));
     if (gN.lengthSq() < 1e-8) continue;
     gN.normalize();
@@ -799,17 +841,18 @@ function placeGuard(inst: Inst, w: number, sling = 0): void {
     gF.crossVectors(gL, WORLD_UP);                  // left x up = forward (left +X, up +Y: forward +Z)
     const lx = lA.x, lz = lA.z;
     const half = c.node.localToWorld(v2.copy(c.mid).add(c.axes[0])).distanceTo(gMid);   // its own half height
-    // carried: out at the side, face turned out, top leaning out
+    // Carried beside the arm, the face tipped slightly up for the high camera.
     const upC = v1.copy(WORLD_UP).addScaledVector(gL, G.carryTilt).normalize();
     const faceC = v2.copy(gF).multiplyScalar(Math.cos(G.carryAngle)).addScaledVector(gL, Math.sin(G.carryAngle));
     faceC.addScaledVector(upC, -faceC.dot(upC)).normalize();
     turnTo(qC, upC, faceC);
     pC.set(lx, hips.y + G.carryUp * torso, lz).addScaledVector(gL, G.carryOut * torso).addScaledVector(gF, G.carryAhead * torso);
+    const floor = inst.root.getWorldPosition(v3).y;
+    if (c.name === 'bulwark' || c.name === 'spike') pC.y = floor + half + 0.18;
     // a two-handed weapon (or a bow drawn) takes the guard arm: the guard rides in the middle of the back, its face
     // turned out behind (sling 0..1), where the body hides it from most of the camera's angles
     if (sling > 0) {
-      // flat on the back: the raised guard's square-on turn (blockYaw: turnTo's face is the frame's, not the guard's
-      // normal) turned half round to face behind, so it lies flat on the back
+      // Half a turn from the raised guard, facing behind.
       turnTo(qS, WORLD_UP, v2.copy(gF).applyAxisAngle(WORLD_UP, G.blockYaw + Math.PI));
       // out from the spine by its own half thickness too, so a thick or wide one doesn't sink into the robe
       const thick = c.node.localToWorld(v1.copy(c.mid).add(c.axes[2])).distanceTo(gMid);
@@ -819,9 +862,15 @@ function placeGuard(inst: Inst, w: number, sling = 0): void {
     // raised: square in front
     turnTo(qB, WORLD_UP, gY.copy(gF).applyAxisAngle(WORLD_UP, G.blockYaw));
     pB.set(sx, hips.y + G.blockUp * torso, sz).addScaledVector(gF, G.blockAhead * torso + G.blockSize * half).addScaledVector(gL, G.blockOut * torso);
+    if (c.name === 'bulwark') pB.y = floor + half;
+    if (c.name === 'spike') pB.y = floor + half + 0.1;
     if (!Number.isFinite(qC.w) || !Number.isFinite(qB.w)) continue;
     qw.copy(qC).slerp(qB, w);
+    const roll = c.name === 'leaf' ? 0.11 * Math.sin(time * 2.8) + 0.035 * Math.sin(time * 6.4)
+      : c.name === 'spark' ? 0.04 * Math.sin(time * 2.2) : 0;
+    if (roll) qw.premultiply(qa.setFromAxisAngle(gN.applyQuaternion(qw), roll));
     pC.lerp(pB, w);
+    if (c.name === 'spark') pC.y += 0.055 * Math.sin(time * 3);
     // the carrier's new origin: the middle at its spot, the rest turned round it
     const pos = v1.copy(gO).sub(gMid).applyQuaternion(qw).add(pC);
     c.node.getWorldQuaternion(qa).premultiply(qw);
@@ -850,7 +899,7 @@ export function stringOf(inst: Inst, m: Model, p: LivePose, stage: THREE.Group):
   const rel = rh.clone().sub(g), along = rel.dot(f), vert = rel.dot(u), lat = rel.clone().sub(f.clone().multiplyScalar(along)).sub(u.clone().multiplyScalar(vert)).length();
   const release = m.meta.release[p.move];
   const hooked = (p.move.startsWith('attack') || p.move === 'shoot') && along < -0.05 * L && lat < 0.3 * L && Math.abs(vert) < 0.3 * L && (release === undefined || p.t <= release);
-  const mid = hooked ? rh : n0;
+  const mid = hooked ? rh : p.drawBow ? a.clone().lerp(b, 0.5) : n0;
   rodBetween(bw.parts[0], a, mid); rodBetween(bw.parts[1], mid, b);
   stage.add(bw.parts[0], bw.parts[1]);
   if (hooked) {

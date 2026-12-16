@@ -161,7 +161,8 @@
     water: ['Mist aura', 'a mist around {w} soaks enemies close by, ready for lightning, and puts out burning allies'],
     life: ['Regeneration', 'health slowly comes back to {w}, and only to {w}'],
     earth: ['Bulldoze', 'walking into enemies shoves them aside, and small ones fall over'],
-    lightning: ['Haste', '{s} walking and casting speed up'],
+    // D's Sigil part, built 2026-12-13: Haste moves to Sigil alone on yourself; Sigil + Lightning is a Lightning aura.
+    lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the nearest enemy close by, the wettest first'],
     arcane: ['Glass cannon', '{s} hits deal more damage, but anything knocks {w} down easily'],
     ice: ['Spike aura', 'ice spikes jut around {w} and stab enemies close by. They chill a little and freeze anyone already wet, though not anyone wet from {s} own Mist aura'],
   };
@@ -174,7 +175,7 @@
   };
   // With Earth, a ward element coats the stone armour: melee attackers get it.
   const WARD_COAT = { fire: 'catch fire', cold: 'are chilled', water: 'are soaked', arcane: 'take a burst', life: 'are healed', ice: 'are stabbed by ice spikes' };
-  const DOUBLE = ['Double', 'A copy of {w} appears alongside, and enemies go after it. It repeats {s} spells at half power from where it stands. Each repeat costs half the spell\'s runes, and when the pool can\'t pay, the copy skips that spell. It lasts until it is destroyed or runs out.'];
+  const HASTE = ['Haste', 'Faster movement and casting for {w} while it lasts. It binds a Sigil rune.'];
   const SELF_HIT = { // no Shield or Sigil: Magicka's self casts
     water: ['Douse', 'puts out flames and leaves {w} wet'],
     life: ['Heal', 'heals {w} at once'],
@@ -255,10 +256,10 @@
     },
     sigil: {
       // Sigil makes things in the world: Force plants a turret, Area raises orbitals, Place writes a glyph.
-      // Alone, it shapes your own magic (Shield alone turns theirs around): a stored spell, rune motes, a lens, a wand.
+      // Alone, it shapes your own magic (Shield alone turns theirs around): a lens, rune motes, a snare, a wand.
       force: (p, o) => {
-        // alone, it stores a spell (docs/ideas/spell-preparation.md)
-        if (!o.sub) return ['Stored spell', 'A sigil lights on your staff, and the next spell you cast is stored in it. You pay for that spell now, and it binds a Sigil rune. Sigil and Force again let it out at once, with no wind-up, as the cast you stored it with, and the Sigil rune comes back. Sigil and Force with nothing stored yet puts the sigil out.'];
+        // D's Sigil part (the spell pass, built 2026-12-13): the Lens moves here and the stored spell is cut.
+        if (!o.sub) return ['Lens', 'A floating lens at the cursor. Any spell cast through it, yours or an ally\'s, comes out bigger and stronger. It binds a Sigil rune until it breaks or you plant another.'];
         const shot = o.subTitle.force, target = o.sub === 'life' ? 'the nearest hurt ally' : 'the nearest enemy';
         return [`${shot} turret`, `Plants a turret at the cursor when you let go of Force. It casts the ${shot.toLowerCase()} at ${target} by itself, with all its elements. Each shot draws its elements from your runes, so it stalls only when you run dry and starts again as they come back. Release fires one big shot that costs a full queue.`];
       },
@@ -269,11 +270,14 @@
         return [name, `Orbs circle you, one for each element rune in the cast. Each ${hit} and is spent, and together they hit harder than the spell cast once. The ring binds one Sigil rune. Cast orbitals again to top it up to 4 orbs, paying only for their elements. Release flings the rest at the cursor.`];
       },
       place: (p, o) => {
-        if (!o.sub) return ['Lens', 'A floating lens at the cursor. Any spell cast through it, yours or an ally\'s, comes out bigger and stronger. It stays until it breaks or you place another.'];
+        // D's Sigil part (proposed in the spell pass, the user leaning yes; built 2026-12-13): Sigil alone placed away is a snare glyph.
+        if (!o.sub) return ['Snare glyph', 'A plain glyph at the cursor. Whoever steps on it is held in place for a moment. It binds a Sigil rune, and has charges and a re-arm delay like other glyphs.'];
         const as = ` as ${/^[aeiou]/i.test(o.subTitle.place) ? 'an' : 'a'} ${o.subTitle.place.toLowerCase()}`;
         const by = o.sub === 'life' ? 'an ally' : 'an enemy';
-        if (o.drag) return [cap(`${glyphName(o)}line glyph`), `A glyph written along the line you drag. When ${by} crosses it, the whole line goes off${as}. Release sets it off at once.`];
-        return [cap(`${glyphName(o)}glyph`), `A glyph on the ground at the cursor. It arms after a moment and goes off${as} when ${by} steps on it. Release sets it off at once. Drag before you let go to write a line glyph.`];
+        // D's Sigil part: glyphs get charges by payload runes, with a re-arm delay.
+        const charges = ' It binds a Sigil rune and has one charge per element rune in it, re-arming after a moment between charges.';
+        if (o.drag) return [cap(`${glyphName(o)}line glyph`), `A glyph written along the line you drag. When ${by} crosses it, the whole line goes off${as}.${charges} Release sets it off at once.`];
+        return [cap(`${glyphName(o)}glyph`), `A glyph on the ground at the cursor. It arms after a moment and goes off${as} when ${by} steps on it.${charges} Release sets it off at once. Drag before you let go to write a line glyph.`];
       },
       conjure: (p, o) => {
         if (!o.sub) return ['Sculpting wand', 'A wand that keeps your magic off the wrong targets. While you hold it, your harmful spells spare allies and your heals spare enemies. It takes the place of a weapon and lasts until it breaks or you conjure another.'];
@@ -498,8 +502,8 @@
       const rest = uniq.filter((e) => e !== 'sigil');
       out.id = 'sigil/self'; out.form = 'sigil';
       if (!rest.length) {
-        out.formName = 'Double'; out.title = DOUBLE[0] + (ally ? ' (of the ally)' : '');
-        out.text = cap(who(DOUBLE[1], ally));
+        out.formName = 'Aura'; out.title = HASTE[0] + (ally ? ' (on ally)' : '');
+        out.text = cap(who(HASTE[1], ally));
         return;
       }
       out.formName = 'Aura';
@@ -568,7 +572,7 @@
     ['Tidal wave', ['shield', 'water', 'water'], 'force', {}, 'Shield + Force: a wave that sweeps forward and breaks. Water soaks everyone it passes; Earth knocks them down.'],
     ['Ring of stone', ['shield', 'earth'], 'area', {}, 'A closed ring around you, no gaps.'],
     ['Flamethrower turret', ['sigil', 'fire', 'fire'], 'force', {}, 'Sigil + Force plants a turret that casts the Force spell of the other elements. Each shot draws those elements from your pool; it stalls only when you run dry.'],
-    ['Lens', ['sigil'], 'place', {}, 'Sigil alone: a floating lens at the cursor. Anything cast through it, by you or an ally, comes out amplified.'],
+    ['Lens', ['sigil'], 'force', {}, 'Sigil alone: a floating lens at the cursor. Anything cast through it, by you or an ally, comes out amplified.'],
     ['Stone orbitals', ['sigil', 'earth', 'fire'], 'area', {}, 'Orbs circle you and strike whatever comes close. Release flings what is left.'],
     ['Glyph', ['sigil', 'fire', 'earth'], 'place', {}, 'A trap at the cursor. It goes off when an enemy steps on it.'],
     ['Line glyph', ['sigil', 'lightning', 'arcane'], 'place', { drag: true }, 'Drag while placing: whatever crosses the line sets it off.'],
@@ -585,6 +589,6 @@
     ['Ethereal Shift', '?', 'Moved to Magicks: Shield + Arcane on yourself is now just a ward against arcane.'],
   ];
 
-  const api = { ELEMENTS, BASE, ALL, MAX, CANCEL, COMBINE, runesOf, MIX, SHAPE, LIFE_LEND, addElement, resolve, dominant, PAYLOAD, AURA, AURA_COAT, WARD_COAT, DOUBLE, SELF_HIT, WEAPON, CELLS, FORMS, FORM_NAME, CASTS, COST, LEAVES, DROPPED, STRUCTURES };
+  const api = { ELEMENTS, BASE, ALL, MAX, CANCEL, COMBINE, runesOf, MIX, SHAPE, LIFE_LEND, addElement, resolve, dominant, PAYLOAD, AURA, AURA_COAT, WARD_COAT, HASTE, SELF_HIT, WEAPON, CELLS, FORMS, FORM_NAME, CASTS, COST, LEAVES, DROPPED, STRUCTURES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SpellTreeC = api;
 })(typeof window !== 'undefined' ? window : globalThis);

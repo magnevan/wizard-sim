@@ -63,6 +63,15 @@ export interface RigState {
   shot: number; shotT: number;
   /** Live 3D only: which weapon blow `shot` 1 is (0 a Strike, 1 a Heavy, 2 a Sweep), and a Heavy held now, its charge 0..1 (0 none). */
   blow: number; charge: number;
+  /**
+   * Live 3D only: a timed weapon's blow before its contact (ARMS.strikeStartup: the sword, the maul): 0 none, 1 a
+   * Strike (pressed, or released and on its way), 2 a Heavy (charging, or released), 3 a Sweep (to its spin's start);
+   * the seconds since the press; the seconds to contact once the sim knows it (NaN while RMB is held); the charge stage
+   * (sim chargeStage: 1..3).
+   */
+  tb: number; tbSince: number; tbTo: number; stage: number;
+  /** Live 3D only: a timed weapon's Sweep (sim ARMS.sweepSpin): the facing its spin started on (rad, NaN none) and the spin's length (s, 0 none). */
+  spinFace: number; spin: number;
   /** Live 3D only: a Strike's place in a combo (0 the first; each Strike soon after the last moves it on, live-pose.ts COMBO_GAP). */
   combo: number;
   /** Live 3D only: 1 while a seat's aim is on an enemy within its weapon's range (the bow is held drawn). */

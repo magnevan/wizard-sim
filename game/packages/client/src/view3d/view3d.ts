@@ -353,7 +353,7 @@ export class View3D implements GameView {
     }
     if (targets[0]) this.camera.fallbackY = targets[0].y;   // a local wizard's, first
     // and their soft contact shade (kit-ground.ts contactShade), in a mood that has it
-    MOOD_U.mdFeet.value.forEach((f, i) => { const t = targets[i]; if (t && this.mood.contact) f.set(t.x, t.z, t.y, 0.9); else f.set(0, 0, 0, 0); });
+    MOOD_U.mdFeet.value.forEach((f, i) => { const t = targets[i]; if (t && this.mood.contact) f.set(t.x, t.z, t.y, 0.8); else f.set(0, 0, 0, 0); });
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');

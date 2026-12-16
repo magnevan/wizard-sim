@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "name": "gate-postern",
+ "cell": 1.2,
+ "notes": "A postern: a small gate through a wall, one round arch 2 m wide under a gable, its ridge along the way. One of the gatehouse family (gate-postern, gate-standard, gate-main): the way runs through the volume from its front (wall 0, the south when placed facing S) to its back. Stonework from range-academy.",
+ "volumes": [
+  {
+   "id": "v",
+   "name": "postern",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     3.0,
+     0
+    ],
+    [
+     3.0,
+     2.6
+    ],
+    [
+     0,
+     2.6
+    ]
+   ],
+   "base": 0,
+   "top": 4.6,
+   "roof": {
+    "kind": "gable",
+    "pitch": 52,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.35,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 0.9,
+    "rake": 0.26
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24,
+     "spacing": 3,
+     "from": 0,
+     "to": 1.0,
+     "strip": true
+    }
+   ],
+   "passages": [
+    {
+     "id": "g1",
+     "name": "postern gate",
+     "wall": 0,
+     "width": 2.0,
+     "height": 3.0,
+     "head": "round",
+     "hood": true,
+     "impost": true,
+     "keystone": false
+    }
+   ]
+  }
+ ]
+}

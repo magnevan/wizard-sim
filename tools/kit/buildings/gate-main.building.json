@@ -1,0 +1,548 @@
+{
+ "schema": 1,
+ "name": "gate-main",
+ "cell": 1.2,
+ "notes": "The main gate: a three-storey gate block over a round arch 4 m wide, its gable to the road, between two round towers under steep conical roofs. One of the gatehouse family (gate-postern, gate-standard, gate-main): the way runs through the volume from its front (wall 0, the south when placed facing S) to its back. Stonework from range-academy.",
+ "volumes": [
+  {
+   "id": "t1",
+   "name": "west tower",
+   "poly": [
+    [
+     0.7,
+     2.2
+    ],
+    [
+     0.5401,
+     3.0036
+    ],
+    [
+     0.0849,
+     3.6849
+    ],
+    [
+     -0.5964,
+     4.1401
+    ],
+    [
+     -1.4,
+     4.3
+    ],
+    [
+     -2.2036,
+     4.1401
+    ],
+    [
+     -2.8849,
+     3.6849
+    ],
+    [
+     -3.3401,
+     3.0036
+    ],
+    [
+     -3.5,
+     2.2
+    ],
+    [
+     -3.3401,
+     1.3964
+    ],
+    [
+     -2.8849,
+     0.7151
+    ],
+    [
+     -2.2036,
+     0.2599
+    ],
+    [
+     -1.4,
+     0.1
+    ],
+    [
+     -0.5964,
+     0.2599
+    ],
+    [
+     0.0849,
+     0.7151
+    ],
+    [
+     0.5401,
+     1.3964
+    ]
+   ],
+   "base": 0,
+   "top": 14.6,
+   "roof": {
+    "kind": "hip",
+    "pitch": 62,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.6
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    },
+    {
+     "id": "c4",
+     "name": "stringcourse",
+     "profile": "band",
+     "at": 6.2,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
+     "id": "c5",
+     "name": "band",
+     "profile": "band",
+     "at": 10.0,
+     "from": "base",
+     "scale": 1.1,
+     "wrap": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.45,
+     "height": 1.4,
+     "sill": 2.6,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": false,
+     "tracery": false,
+     "room": false,
+     "walls": [
+      3,
+      5,
+      11,
+      13
+     ]
+    },
+    {
+     "id": "o2",
+     "name": "upper windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.6,
+     "height": 1.8,
+     "sill": 7.2,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": false,
+     "tracery": false,
+     "room": false,
+     "walls": [
+      3,
+      5,
+      11,
+      13
+     ]
+    },
+    {
+     "id": "o3",
+     "name": "top windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.6,
+     "height": 1.6,
+     "sill": 11.2,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": false,
+     "tracery": false,
+     "room": false,
+     "walls": [
+      3,
+      5,
+      11,
+      13
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v",
+   "name": "gate block",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     5.0,
+     0
+    ],
+    [
+     5.0,
+     4.4
+    ],
+    [
+     0,
+     4.4
+    ]
+   ],
+   "base": 0,
+   "top": 10.8,
+   "roof": {
+    "kind": "gable",
+    "pitch": 52,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.35,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.4,
+    "rake": 0.26
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    },
+    {
+     "id": "c4",
+     "name": "stringcourse",
+     "profile": "band",
+     "at": 6.2,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
+     "id": "c5",
+     "name": "sill band",
+     "profile": "band",
+     "at": 6.9,
+     "from": "base",
+     "scale": 1.1,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24,
+     "spacing": 3,
+     "from": 0,
+     "to": 1.0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 1.2,
+     "height": 2.0,
+     "sill": 7.2,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "hood": true,
+     "tracery": true,
+     "room": true,
+     "walls": [
+      0,
+      2
+     ]
+    }
+   ],
+   "passages": [
+    {
+     "id": "g1",
+     "name": "main gate",
+     "wall": 0,
+     "width": 4.0,
+     "height": 5.2,
+     "head": "round",
+     "hood": true,
+     "impost": true,
+     "keystone": true
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "name": "east tower",
+   "poly": [
+    [
+     8.5,
+     2.2
+    ],
+    [
+     8.3401,
+     3.0036
+    ],
+    [
+     7.8849,
+     3.6849
+    ],
+    [
+     7.2036,
+     4.1401
+    ],
+    [
+     6.4,
+     4.3
+    ],
+    [
+     5.5964,
+     4.1401
+    ],
+    [
+     4.9151,
+     3.6849
+    ],
+    [
+     4.4599,
+     3.0036
+    ],
+    [
+     4.3,
+     2.2
+    ],
+    [
+     4.4599,
+     1.3964
+    ],
+    [
+     4.9151,
+     0.7151
+    ],
+    [
+     5.5964,
+     0.2599
+    ],
+    [
+     6.4,
+     0.1
+    ],
+    [
+     7.2036,
+     0.2599
+    ],
+    [
+     7.8849,
+     0.7151
+    ],
+    [
+     8.3401,
+     1.3964
+    ]
+   ],
+   "base": 0,
+   "top": 14.6,
+   "roof": {
+    "kind": "hip",
+    "pitch": 62,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.6
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    },
+    {
+     "id": "c4",
+     "name": "stringcourse",
+     "profile": "band",
+     "at": 6.2,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
+     "id": "c5",
+     "name": "band",
+     "profile": "band",
+     "at": 10.0,
+     "from": "base",
+     "scale": 1.1,
+     "wrap": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.45,
+     "height": 1.4,
+     "sill": 2.6,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": false,
+     "tracery": false,
+     "room": false,
+     "walls": [
+      3,
+      5,
+      11,
+      13
+     ]
+    },
+    {
+     "id": "o2",
+     "name": "upper windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.6,
+     "height": 1.8,
+     "sill": 7.2,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": false,
+     "tracery": false,
+     "room": false,
+     "walls": [
+      3,
+      5,
+      11,
+      13
+     ]
+    },
+    {
+     "id": "o3",
+     "name": "top windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.6,
+     "height": 1.6,
+     "sill": 11.2,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.05,
+     "mullions": 0,
+     "hood": false,
+     "tracery": false,
+     "room": false,
+     "walls": [
+      3,
+      5,
+      11,
+      13
+     ]
+    }
+   ]
+  }
+ ]
+}

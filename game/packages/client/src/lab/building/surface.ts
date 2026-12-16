@@ -164,7 +164,8 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
   if (pBlock.x > 0.0) {
     pJ = pJoint(vNormalMapUv + pOff, pId);
     pShift = vec2(pHash(pId), pHash(pId + 17.3));
-    float pk = pHash(pId + 5.1);
+    // each block one of five tones, the middle ones commonest, so a wall varies without reading as a checkerboard
+    float pk8 = floor(pHash(pId + 5.1) * 8.0), pk = pk8 < 1.0 ? 0.1 : pk8 < 3.0 ? 0.3 : pk8 < 5.0 ? 0.5 : pk8 < 7.0 ? 0.7 : 0.9;
     diffuseColor.rgb *= mix(pJoinDark, 1.0, smoothstep(0.0, 0.6, pJ)) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.03, 0.99, 0.93), vec3(0.95, 0.96, 1.02), pHash(pId + 9.7) * min(1.0, pTone * 6.0));
   }
   // broad patches of tone, from the paint itself read blurred at two far larger scales, so a long wall is not one even colour
@@ -183,9 +184,11 @@ if (pFoot > 0.0) { float pf = 1.0 - clamp(vFoot / 1.4, 0.0, 1.0); diffuseColor.r
 #ifdef USE_MAP
 if (pMoss > 0.0) {
   float pn = dot(texture2D(map, vMapUv * 0.21 + 0.43, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.067 + 0.12, 4.0).rgb, vec3(0.333)), 0.05);
-  float reach = 1.1 + clamp((pn - 1.0) * 5.0, -0.7, 0.9), pm = 1.0 - smoothstep(0.0, reach, vFoot);
-  pm *= mix(1.0, 0.65, pJ);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.56, 0.24), clamp(pMoss * pm, 0.0, 0.9));
+  float reach = 1.3 + clamp((pn - 1.0) * 6.0, -0.9, 1.1), pm = (1.0 - smoothstep(0.1, reach, vFoot)) * mix(0.3, 1.0, smoothstep(0.92, 1.08, pn));
+  pm *= mix(1.0, 0.8, pJ);
+  // (toward moss's own dark green after the paint is applied (P_MAP), not the stone's colour tinted, which reads only
+  // as a yellower stone)
+  pMossK = clamp(pMoss * pm * 1.4, 0.0, 0.92); pMossC = vec3(0.06, 0.13, 0.02) * (0.7 + 0.5 * pn);
 }
 #endif
 // streaks (pStreak): rain run down from a face's top in some strips, each its own length, fading as they fall (a face
@@ -199,7 +202,7 @@ if (pStreak > 0.0 && vLay.w > 1.2) {
 `;
 // the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
 // own slope added to the normal
-const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif';
+const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, pMossC, pMossK);';
 const P_NORMAL = /* glsl */`
 vec3 mapN = textureGrad( normalMap, vNormalMapUv + pOff + pShift, pS0, pS1 ).xyz * 2.0 - 1.0;
 mapN.xy *= normalScale;
@@ -411,13 +414,13 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
     sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
     sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pJoinDark = { value: b?.dark ?? 0.7 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
     sh.uniforms.pFoot = { value: o.foot ?? 0 }; sh.uniforms.pMoss = { value: o.moss ?? 0 }; sh.uniforms.pStreak = { value: o.streak ?? 0 };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = position.y * ${(1 / M).toFixed(4)};`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nattribute vec2 foot;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = foot.y > 0.5 ? foot.x : position.y * ${(1 / M).toFixed(4)};`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot, pMoss, pStreak;\nvarying float vFoot;`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot, pMoss, pStreak;\nvarying float vFoot;\nfloat pMossK = 0.0; vec3 pMossC = vec3(0.0);`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}\n${FOOT}`)
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-13';
+  m.customProgramCacheKey = () => 'building-surface-17';
   return m;
 }

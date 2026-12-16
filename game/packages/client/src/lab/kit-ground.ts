@@ -1179,7 +1179,9 @@ float contactShade(vec3 wp, vec3 n) {
     }
     o = min(1.0, o / 6.0 * 1.8);
   }
-  if (up < 0.7) { float h = wp.y - clHtAt(p); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
+  // a wall's foot: the ground is the lower of two samples out from the face, as the coarse height map
+  // carries a wall's own height (or a ledge's) a texel out, which drew a dark band high up the wall
+  if (up < 0.7) { float h = wp.y - min(clHtAt(p), clHtAt(wp.xz + n.xz * 2.2)); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
 `;

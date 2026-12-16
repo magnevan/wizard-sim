@@ -40,9 +40,6 @@ export interface Mood {
   /** How much sun the cast shadows keep, 0 to 1 (the light's shadow.intensity is 1 minus it): with a strong blue sky
    * fill, a lifted shadow reads cool and luminous rather than black. None without it. */
   shadowLift?: number;
-  /** The sun's shadow normal bias (kit-render.ts setupStage's 0.03 without it): a low sun grazing a wall pushes a
-   * shadow off its caster by about this much along the wall's normal, so a cornice's shadow would sit a course low. */
-  normalBias?: number;
   /** Lusher grass, 0 to 1 (kit-ground.ts grLush); the lawn as painted without it. */
   lush?: number;
   /** The water's colours (kit-water.ts WATER's shallow, deep and sky); WATER's own without it. */
@@ -57,13 +54,13 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0 },
   dusk: { sun: 1.9, sunCol: 0xffa872, sunAt: [-44, 24, 26], sky: 0x7f86c0, ground: 0x4a3a40, hemi: 0.6, env: 0.15, bg: 0x2a2230, exposure: 1,
     clouds: 0.6, sheen: 0.5, shadow: 4096, lamps: 0.45, carry: 0, carryRange: 0 },
-  // the morning the postings are read: a low warm sun from the west-south-west, so the faces toward the camera catch it
+  // the morning the postings are read: a warm sun from the west-south-west at about 37°, high enough to reach into the start court, so the faces toward the camera catch it
   // grazing and long shadows fall to the right; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
   // dappling ground and walls; dark feet where things meet the ground; haze in the depths below; the water glittering
   morning: { sun: 6, sunCol: 0xffd28c, sunAt: [-44, 35, 14], sky: 0x8ab8f5, ground: 0x4a5670, hemi: 1.05, env: 0.25, bg: 0x2a2d3c, exposure: 1.02,
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.8, size: 1 }, contact: 0.8,
-    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.25, normalBias: 0.01 },
+    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.25 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
@@ -231,7 +228,6 @@ export function applyMood(name: string, st: MoodStage): Mood {
   MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, 0);
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
   st.sun.shadow.intensity = 1 - (m.shadowLift ?? 0);
-  st.sun.shadow.normalBias = m.normalBias ?? 0.03;
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds;
   WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;
   // plants paint their own light and shade, so they take the light's level and colour as one tint: sun and sky, against day's

@@ -19,7 +19,7 @@ export interface MarkView {
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
-  if (k === KIND.wizard || k === KIND.double) return 2.7;
+  if (k === KIND.wizard) return 2.7;
   if (k === KIND.dummy) return 2.4;
   const a = w.bodies.arch[i];
   return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : 1.8;

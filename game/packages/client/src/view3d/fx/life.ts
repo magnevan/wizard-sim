@@ -1,3 +1,4 @@
+import { FIRST_TURRET, socketHeight, turretChannels } from './turret';
 /**
  * Life's casts in 3D, a first pass built to Codex's sheets (docs/reference/spell-concepts/life/; the picks below are
  * their panels). Life is what grows: it heals whatever it touches, friend or foe, the mirror of Fire. Palette:
@@ -21,7 +22,7 @@
  * `.ring.*`, `.spring.*`, `.self.*`, `.healed.*`, named after the meshes they tune.
  */
 import * as THREE from 'three';
-import { EL, KIND, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import { type HeightAt } from './decal';
 import type { SpellLights } from './lights';
@@ -281,30 +282,31 @@ interface LifeChannel { slot: number; n: number; age: number; x: number; y: numb
 const isLifeChannel = (s: SpellSpec | null | undefined): boolean => isLifeBeam(s) || (!!s && s.shape === 'spray' && !!s.heal && s.form === EL.life);
 
 /**
- * Every Life channel the sim is channelling, by slot (seat × 2, + 1 for its Double's echo), as arcane.ts reads its own.
+ * Every Life channel the sim is channelling, by slot (seat × 2; turrets after the seats'), as arcane.ts reads its own.
  * A spray is the beam's river fanned out to the spray's teardrop (`spread`: its half-angle), ending at its reach.
  */
-function lifeBeams(w: World): LifeChannel[] {
+function lifeBeams(w: World, devices = true): LifeChannel[] {
   const s = w.seats, b = w.bodies, out: LifeChannel[] = [];
-  for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i] || s.phase[i] !== PHASE.channel || s.chanTicks[i] < 1) continue;
-    const spec = specOf(w, i);
-    if (!isLifeChannel(spec)) continue;
-    const spray = spec.shape === 'spray', n = Math.max(1, Math.min(5, (spray ? spec.sizeN : spec.power) || 1)), age = s.chanTicks[i] / 60, d = s.double[i];
+  function one(slot: number, spec: SpellSpec, age: number, x: number, y: number, ex: number, ey: number) {
+    if (!isLifeChannel(spec) || !age) return;
+    const spray = spec.shape === 'spray', n = Math.max(1, Math.min(5, (spray ? spec.sizeN : spec.power) || 1));
     const drop = spray ? sprayDrop(n) : null, extras = channelExtras(spec.counts);
-    const one = (slot: number, x: number, y: number, ex: number, ey: number) => {
-      if (drop) {
-        // the spray: from the hands to its reach along the aim (the sim's end mark is where it stops)
-        const face = Math.atan2(ey - y, ex - x), reach = Math.min(drop.range, Math.hypot(ex - x, ey - y));
-        out.push({ slot, n, age, x, y, ex: x + Math.cos(face) * reach, ey: y + Math.sin(face) * reach, hit: true, spread: drop.half, extras });
-        return;
-      }
-      const reach = Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
-      out.push({ slot, n, age, x, y, ex, ey, hit: reach < SHAPES.beamRange - 0.05, spread: 0, extras });
-    };
-    one(i * 2, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i]);
-    if (d >= 0 && b.kind[d] === KIND.double) one(i * 2 + 1, b.x[d], b.y[d], s.dblEndX[i], s.dblEndY[i]);
+    if (drop) {
+      // the spray: from the hands to its reach along the aim (the sim's end mark is where it stops)
+      const face = Math.atan2(ey - y, ex - x), reach = Math.min(drop.range, Math.hypot(ex - x, ey - y));
+      out.push({ slot, n, age, x, y, ex: x + Math.cos(face) * reach, ey: y + Math.sin(face) * reach, hit: true, spread: drop.half, extras });
+      return;
+    }
+    const reach = Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
+    out.push({ slot, n, age, x, y, ex, ey, hit: reach < SHAPES.beamRange - 0.05, spread: 0, extras });
   }
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
+    const spec = specOf(w, i), age = s.chanTicks[i] / 60;
+    one(i * 2, spec, age, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i]);
+  }
+  if (devices) for (const { slot, spec, age, x, y, ex, ey } of turretChannels(w))
+    one(slot, spec, age, x, y, ex, ey);
   return out;
 }
 
@@ -532,7 +534,7 @@ export class LifeFx {
     this.rings.afterStep(w);
     const tick = w.clock[0], ringKey = (r: RingRec): string => `${r.cast ?? r.tick}:${r.who}`;
     for (const r of this.rings.recs) {
-      const sp = specOf(w, r.who);
+      const sp = (r.parting ?? specOf(w, r.who));
       if (sp && !this.ringRunes.has(ringKey(r))) this.ringRunes.set(ringKey(r), Array.from(sp.counts));
     }
     for (const key of [...this.ringRunes.keys()]) if (!this.rings.recs.some((r) => ringKey(r) === key)) this.ringRunes.delete(key);
@@ -582,8 +584,8 @@ export class LifeFx {
   }
 
   /** Draw at time t (s, the sim clock). */
-  update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]]): void {
-    this.drawBeams(w, t, lights);
+  update(w: World, t: number, lights: SpellLights | null, bodyAt: (i: number) => [number, number] = (i) => [w.bodies.x[i], w.bodies.y[i]], devices = true): void {
+    this.drawBeams(w, t, lights, devices);
     this.drawSeeds(w, t, lights);
     this.drawRings(t, lights);
     this.drawSprings(w, t, lights);
@@ -591,14 +593,15 @@ export class LifeFx {
     this.drawHealed(w, t, bodyAt);
   }
 
-  private drawBeams(w: World, t: number, lights: SpellLights | null): void {
+  private drawBeams(w: World, t: number, lights: SpellLights | null, devices: boolean): void {
     const g = this.heightAt, seen = new Set<number>();
-    for (const bm of lifeBeams(w)) {
+    for (const bm of lifeBeams(w, devices)) {
       seen.add(bm.slot);
       const ang = Math.atan2(bm.ey - bm.y, bm.ex - bm.x);
-      const ax = bm.x + Math.cos(ang) * FROM.forward, ay = bm.y + Math.sin(ang) * FROM.forward;
+      const device = bm.slot >= FIRST_TURRET, forward = device ? 0 : FROM.forward;
+      const ax = bm.x + Math.cos(ang) * forward, ay = bm.y + Math.sin(ang) * forward;
       // a spray falls from the hands toward the ground at its reach
-      const a = new THREE.Vector3(ax, g(bm.x, bm.y) + FROM.height, ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.spread > 0 ? SPRAY_END_H : bm.hit ? HIT_H : FROM.height), bm.ey);
+      const a = new THREE.Vector3(ax, g(bm.x, bm.y) + (device ? socketHeight(bm.x, bm.y, t) : FROM.height), ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.spread > 0 ? SPRAY_END_H : bm.hit ? HIT_H : FROM.height), bm.ey);
       const r = this.beams.get(bm.slot), t0 = t - bm.age;
       if (r && Math.abs(r.t0 - t0) < 0.05) { r.a.copy(a); r.b.copy(b); r.n = bm.n; r.t1 = t; r.len = a.distanceTo(b); r.live = true; r.spread = bm.spread; r.extras = bm.extras; }
       else this.beams.set(bm.slot, { a, b, n: bm.n, t0, t1: t, len: a.distanceTo(b), live: true, spread: bm.spread, extras: bm.extras });

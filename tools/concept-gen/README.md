@@ -234,3 +234,36 @@ Icons for the map editor's building mode (`prompts/2026-12-06-building-ui/`, cut
 ## From tools/CLAUDE.md
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.
+
+### 2026-12-15, guards redo
+
+Six directions each for the four guards the user sent back after arms-1: Mirror, Spark, Tide and Prism (`prompts/2026-12-15-guards-redo/`: `make.mjs` builds each prompt from `common.txt` and `specifics.json`, and `run.sh <out-dir>` runs them two at a time). References: the guard's own frame sheet from round shield-11 (`tools/spell-fx-review/img/guard-1-<name>-close.jpg`) and `docs/reference/spell-concepts/shield/shield-looks-2.jpg` (the glass of will). All four came back usable on the first try, in about 15 minutes. Kept in `docs/reference/wizard-arms/guards-redo/`, shown in round `shield-12`.
+
+- Naming the user's own words for what they wanted ("a portable barrier") and listing five directions plus "your own idea" gave six clearly different silhouettes per sheet. Codex's own pick was a good one each time (a glass fan, a crescent, a water drop, a hexagon).
+- Writing each element's look from `docs/systems/spell-look.md` into the prompt held the palettes: Lightning came back pale lavender, apart from Arcane's magenta.
+- The camera came out lower than the game's (closer to 30 degrees than 46), and the wizard drifted to a faceless hooded figure on two sheets. Fine for comparing shapes; pass a top-down frame if the angle matters.
+
+### 2026-12-14, arms cores
+
+Core sheets of the seven weapons and the five Blender guards for Meshy (`prompts/2026-12-14-arms-cores/`), with the wizard's model picture and the approved sheet A (guards: A and C) as references. All four came back clean and matte on the first try.
+
+- Saying why ("the image-to-3D tool bakes whatever it sees into the texture") plus a list of what to leave out (glow, rim light, highlights, transparency, fire, sparks, mist) removed every painted effect, and kept the designs.
+- Naming what the game draws instead (the bowstring, the whip's lash) got clean stand-in shapes: no string, a crystal stub for the lash.
+- It traded the trident's points for foam caps, and the Mirror lost all its shine (matte gold reads as a coin).
+
+### 2026-12-11, the opening district
+
+Five bird's-eye paintings of the whole opening (`prompts/2026-12-11-opening-district/`, written by its `make.py`), asked for by the user before the [paper map](../opening-paper-map/README.md) is locked into the district page, so Codex gets one say in the large shapes. They keep less and less of the map: `d4-as-drawn` (geography held), `d4-campus` (the academy's buildings free), `d4-land` (the terrain free, neighbours kept), `d4-free` (no plan, the walk as a numbered list), `d4-bold` (no plan, one big idea of Codex's own). References: `plan.jpg` (the map's overview with walks, frames and words taken off, drawn by `plan.cjs`) and `docs/reference/court-kit/court-whole-paintover.png` for the look. `run.sh <out-dir>` runs them two at a time.
+
+Run on 2026-12-11: all five on the first try, the batch in about 20 minutes (two at a time, then one). All five kept in `docs/reference/opening-district/`, since each answers a different question; the user picks what to take.
+
+- The paintover reference set the look for all five: rose sandstone, blue slate roofs and the lilac planting matched the courtyard every time, with no style drift between runs.
+- The bird's-eye wording ("from high above the sea to the south, looking north and down at a steep angle") gave the same camera in all five, so they compare side by side.
+- `d4-as-drawn` held the plan closely, down to small rules written as words: nine pylons with the middle three dark, the bridge over the gorge to the battery, fire creatures in the cistern, the cliff road's three tiers with its rockslide and anchor stones. It enlarged the courtyard and made the plan's blank ground into wide lawns, so it reads emptier than the game will be.
+- `d4-campus` filled the grey blocks with dense quads, a glasshouse and the observatory, and put the aqueduct on arches. The field before the ward line shrank to make room.
+- `d4-land` gave the most new ideas: the courtyard on a tall rock crag, the icehouse cut into the crag's foot, the gorge running down to the infirmary's cove. Its neighbours held, but everything sits closer than the plan's distances.
+- `d4-free` kept the three rules it was given (the courtyard at the centre, the gorge between the ward line and the battery) and swapped the coast: the harbor went east under the gorge mouth and the infirmary west. It added a domed great hall north of the armillary.
+- `d4-bold` chose a horseshoe harbor that the whole district rings, with the burst icehouse freezing the bay. It moved the battery onto the east arm, away from the ward line, which breaks an [accepted decision](../../docs/decisions/design/2026-12-11-battery-at-the-end-of-the-ward-line.md); take the bay, not the stops.
+- The user's verdict: "this is really compressed compared to what we'd want", so the five are loose inspiration only. A whole district in one picture comes out at a fraction of the game's distances; use such a picture for ideas about the land and the campus, never for layout.
+- Lists of places with one concrete state each ("the wheel has stopped, the aqueduct is dry") came out readable from above in every run. "No text, no labels" held in all five.
+

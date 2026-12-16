@@ -198,7 +198,7 @@ function tickPick(w: World): boolean {
  * in tickEchoes; a beam or spray is followed by a second one trailing your aim by the same delay
  * (echoChannel); an arc zaps again after each zap. Structures, devices, wards, Blink and Self casts
  * don't echo: they would double what stands, not what happens. It's the "be super powerful for
- * the next wave" pick: no Double to babysit, and its cost is the permanent upgrade you didn't take.
+ * the next wave" pick: nothing to babysit, and its cost is the permanent upgrade you didn't take.
  */
 export function echoLater(w: World, i: number, charge: number): void {
   const r = w.run, s = w.seats;
@@ -244,7 +244,7 @@ export function echoChannel(w: World, i: number, spec: SpellSpec, face: number):
   const lagged = r.echoFace[at]; // written ECHO_LAG ticks ago, before this overwrite
   r.echoFace[at] = face;
   if (t < ECHO_LAG) return;
-  channelTick(w, i, spec, lagged, undefined, { x: b.x[i], y: b.y[i], t: t - ECHO_LAG, end: (ex, ey) => { r.echoEndX[i] = ex; r.echoEndY[i] = ey; } });
+  channelTick(w, i, spec, lagged, { x: b.x[i], y: b.y[i], t: t - ECHO_LAG, end: (ex, ey) => { r.echoEndX[i] = ex; r.echoEndY[i] = ey; } });
 }
 
 /** Echo's key waves: the 5th and the 8th of every eight (the first brute, and everything at once). */
@@ -272,7 +272,7 @@ function canRally(w: World, s: number): boolean {
   const b = w.bodies, se = w.seats;
   if (!se.active[s] || b.kind[s] !== KIND.wizard || b.downed[s]) return false;
   if (!canAct(w, s) || b.heldBy[s] >= 0) return false;
-  return !(se.phase[s] !== PHASE.idle || se.handT[s] || se.specT[s] || se.guardT[s] || se.linkTo[s] >= 0);
+  return !(se.phase[s] !== PHASE.idle || se.handT[s] || se.blowT[s] || se.specT[s] || se.guardT[s] || se.linkTo[s] >= 0);
 }
 /** Seat `s` took a hit since the last tick. */
 const justHit = (w: World, s: number): boolean => w.bodies.lastHit[s] > 0 && w.bodies.lastHit[s] >= w.clock[0] - 1;

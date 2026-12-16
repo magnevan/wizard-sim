@@ -6,6 +6,7 @@
  * why: code/2026-12-06-building-stonework
  */
 import { placedOpenings, widthAt } from './openings';
+import { archPlaced } from './arcade';
 import { finial } from './roofs';
 import { offset, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 
@@ -227,7 +228,7 @@ function runs(path: Pt[], blockers: Edge[][], skip: (k: number) => boolean = () 
 }
 
 /** A profile swept along a run of points at height z0: a strip per profile edge per stretch, mitred at the bends. */
-function sweep(run: { pts: Pt[]; closed: boolean }, prof: Pt[], z0: number): Face[] {
+export function sweep(run: { pts: Pt[]; closed: boolean }, prof: Pt[], z0: number): Face[] {
   const { pts, closed } = run, n = pts.length, faces: Face[] = [];
   const count = closed ? n : n - 1;
   const normal = (i: number): Pt => { const p = pts[i % n], q = pts[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; };
@@ -311,7 +312,7 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
   const es = edgesOf(m(v.poly));
   const blockersAt = (z: number) => doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && solidFrom(o) < z && o.top > z).map((o) => edgesOf(m(o.poly)));
   // a course stops against a window or door: the stretch of wall each takes up between za and zb, as a block in plan
-  const placed = v.openings?.length ? placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls) : [];
+  const arches = archPlaced(v, doc), placed = (v.openings?.length ? placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls) : arches.map(() => [])).map((on, i) => [...on, ...(arches[i] ?? [])]);
   const holes = (za: number, zb: number): Edge[][] => placed.flatMap((on, i) => on.flatMap((pl) => {
     const w = widthAt(pl, za, zb), e = es[i];
     // runs cuts a course 8 cm inside a block's edge, so the block is that much wider than the opening
@@ -362,7 +363,9 @@ export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[
     if (p.hidden) continue;
     const faces: Face[] = [], corners = p.place !== 'spaced', style = p.corner ?? 'wrap';
     for (const s of stages(p, v)) {
-      const blockers = blockersAt((s.lo + s.zb) / 2), d = s.depth;
+      // buried only in a neighbour standing over both its foot and its middle: a turret corbelled out above a corner
+      // pilaster leaves it standing (its upper part is hidden inside the turret), and a low wing doesn't hide one rising above it
+      const lo = s.lo + 0.1, mid = (s.lo + s.zb) / 2, blockers = doc.volumes.filter((o) => o !== v && o.poly.length >= 3 && solidFrom(o) < Math.min(lo, mid) && o.top > Math.max(lo, mid)).map((o) => edgesOf(m(o.poly))), d = s.depth;
       es.forEach((e, i) => {
         const pi = (i - 1 + es.length) % es.length, ni = (i + 1) % es.length, prev = es[pi], next = es[ni];
         if (corners && style === 'diagonal' && (onWall(p, i) || onWall(p, pi))) {

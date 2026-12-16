@@ -1,0 +1,14 @@
+Generate one image with your image generation tool, then save it as sigil-parts-1.png in the current directory. Reply with just the file name.
+
+Two images are attached: a concept sheet of six material ideas for Sigil devices (we picked panel 6, bottom right: a precise chalk-like violet diagram on the floor whose lines rise into thin structures, bright nodes at the joints), and six turret forms (we picked panel 1, top left: a floating inscribed obelisk with the carried element's core in its middle). Our game: stylised 3D, steep camera about 46 degrees down, warm pale sandstone paving.
+
+Draw a parts sheet for building these as real-time effects: a grid of eight panels, two rows of four, thin dark gutters, each one building block alone on sandstone, large and clear, in violet #d400ff with pale lilac light:
+1. A single diagram line being drawn: a bright moving tip leaving a thinner glowing chalk line, a few lilac motes shed behind the tip.
+2. A node at a joint: a small bright point with a short cross flare and a soft halo.
+3. A full floor glyph: concentric circles, an inscribed heptagram, chords and a ring of small runes round the rim.
+4. Lines rising from the floor glyph into thin vertical strokes that lean together, the start of a structure.
+5. The obelisk alone, built of rising lines with rune cuts, an empty socket in its middle for the element core.
+6. Element cores, side by side in tiny violet frames: Fire, Cold, Lightning, Water, Earth, Arcane, Life.
+7. The trigger flash: diagram lines springing up off the floor for an instant, a bright ring expanding.
+8. Fading: a diagram crumbling to drifting violet chalk dust, lines broken into dashes.
+No text, no labels, no numbers, no UI, no arrows.

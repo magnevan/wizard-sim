@@ -253,7 +253,7 @@ describe('height tiers', () => {
     const def = ROOMS.terraces, hd = def.height!;
     expect(hd.metres).toEqual([0, 3, 6]);
     expect(firstCliff(def)).toBe(def.rock.length - hd.cliffs.length);
-    for (const id of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect('height' in ROOMS[id]).toBe(id === 'terraces' || id === 'court' || id === 'infirmary' || id === 'yard' || id === 'practice' || id === 'buildings'); // court, infirmary, yard: written from their plans (tools/place-plans/to_ldtk.py); court, practice, buildings: from kit scenes
+    for (const id of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect('height' in ROOMS[id]).toBe(id === 'terraces' || id === 'court' || id === 'infirmary' || id === 'yard' || id === 'practice' || id === 'buildings' || id === 'district' || id === 'opening'); // court, infirmary, yard: written from their plans (tools/place-plans/to_ldtk.py); court, practice, buildings: from kit scenes
     // the terrace's edge (y = -1), west of the stair: a body standing on it is pushed off, and the wall is terrain
     const k = def.rock.findIndex((s, i) => i >= firstCliff(def) && s[1] === -1 && s[3] === -1 && s[0] < 0);
     expect(hd.cliffs[k - firstCliff(def)]).toEqual([1, 0]);
@@ -396,8 +396,14 @@ describe('tags', () => {
       for (const m of text.matchAll(/propsTagged\(w\.def, '([a-z-]+)'\)|const TOWER = '([a-z-]+)', PEDESTAL = '([a-z-]+)'|^const TOWER = '([a-z-]+)'/gm)) {
         for (const t of m.slice(1)) if (t) { asked.push(t); if (!(t in tags.props)) missing.push(`${f}: prop tag ${t}`); }
       }
-      for (const m of text.matchAll(/openAtMarkers\('([a-z-]+)'\)|markersTagged\(w\.def, '([a-z-]+)'\)/g)) {
+      for (const m of text.matchAll(/openAtMarkers\('([a-z-]+)'\)|markersTagged\((?:w\.)?def, '([a-z-]+)'\)/g)) {
         for (const t of m.slice(1)) if (t) { asked.push(t); if (!(t in tags.markers)) missing.push(`${f}: marker tag ${t}`); }
+      }
+      // a battery's parts: a prop in its own room, a marker in a kit scene (battery.ts siteOf), so listed as both
+      for (const m of text.matchAll(/\bparts\('([a-z-]+)'\)/g)) {
+        asked.push(m[1]);
+        if (!(m[1] in tags.props)) missing.push(`${f}: prop tag ${m[1]}`);
+        if (!(m[1] in tags.markers)) missing.push(`${f}: marker tag ${m[1]}`);
       }
     }
     expect(asked).toEqual(expect.arrayContaining(['tower', 'circle', 'stakes', 'well']));
@@ -462,4 +468,14 @@ describe('rooms from kit scenes (tools/kit/room.py)', () => {
     expect(r.stderr + r.stdout).toContain('byte-identical');
     expect(r.status).toBe(0);
   }, 120_000);
+  it.skipIf(!py)('the opening is composed from its places as they are now (tools/kit/compose.py)', () => {
+    const r = spawnSync(py!, [join(C.GAME, '..', 'tools/kit/compose.py'), 'opening', '--check'], { encoding: 'utf8' });
+    expect(r.stderr + r.stdout).toContain('up to date');
+    expect(r.status).toBe(0);
+  }, 60_000);
+  it.skipIf(!py)('the district scene is what its generator makes (tools/opening-paper-map/greybox.py)', () => {
+    const r = spawnSync(py!, [join(C.GAME, '..', 'tools/opening-paper-map/greybox.py'), '--check'], { encoding: 'utf8' });
+    expect(r.stderr + r.stdout).toContain('up to date');
+    expect(r.status).toBe(0);
+  }, 60_000);
 });

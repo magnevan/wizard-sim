@@ -51,6 +51,32 @@ const SHOTS: Record<string, Shot> = {
   'practice-fire': { room: 'practice', wiz: [[27, 25.5], [33, 28]], gob: [], face: 0.75, spell: 'fire+fire+fire/force', at: [27, 19], ticks: 70 },
   // the buildings yard (88 x 60 u): one wizard up on stone-demo's porch landing, one on its bottom step
   buildings: { room: 'buildings', wiz: [[44, 36], [46, 40.5]], gob: [], face: 0.75 },
+  // the opening's grey walk (746 x 466 u; a paper-map point (x, y) is (x + 310, y + 300) here): the start court, the armillary,
+  // the gorge bridge by the battery, the cliff road's middle tier
+  district: { room: 'district', wiz: [[342, 168], [344, 169]], gob: [], face: 0.75 },
+  // the opening as one world (tools/kit/compose.py; scene points as the district's): the courtyard's main gate, the road
+  // down to the infirmary, and the infirmary's north gate
+  'opening-gate': { room: 'opening', wiz: [[412, 252], [414, 253]], gob: [], face: 0 },
+  'opening-road': { room: 'opening', wiz: [[572, 262], [574, 263]], gob: [], face: 0.25 },
+  'opening-infirmary': { room: 'opening', wiz: [[570, 292], [572, 293]], gob: [], face: 0.25 },
+  // the start court and the drill yard set into the one world: the court's bench, and the yard's arrival on its rim
+  'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },
+  'opening-yard': { room: 'opening', wiz: [[226, 182], [228, 183]], gob: [], face: 0.5 },
+  // the battery set into the one world: its rear yard and well from inside the south gate, and its wall, defences and killing
+  // ground with goblins at the stakes
+  // walk B half way up its lawn run: the battery's smoking stack ahead over the groves (walker pin p7)
+  'opening-battery-cue': { room: 'opening', wiz: [[668, 170], [671, 171]], gob: [], face: 0.625 },
+  'opening-battery': { room: 'opening', wiz: [[605, 114], [609, 115]], gob: [], face: 0.75 },
+  'opening-battery-wall': { room: 'opening', wiz: [[590, 100], [594, 101]], gob: [[582, 73], [584, 72.5], [626, 71], [628, 71.5], [603, 66]], face: 0.75 },
+  'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },
+  'district-gorge': { room: 'district', wiz: [[520, 108], [524, 109]], gob: [], face: 0.75 },
+  'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },
+  // the pull-out test's lookouts (view3d/lookout.ts, with &lookout=3): the court's overlook bay above the plaza, and the grey
+  // walk's three (the last bend above the infirmary, the harbor stair's head, the ward line's back gate)
+  'lookout-plaza': { wiz: [[103, 61], [105, 61.8]], gob: [], face: 0.75 },
+  'lookout-infirmary': { room: 'district', wiz: [[570, 244], [572, 244.8]], gob: [], face: 0.75 },
+  'lookout-harbor': { room: 'district', wiz: [[188, 262], [190, 262.8]], gob: [], face: 0.75 },
+  'lookout-ward': { room: 'district', wiz: [[310, 144], [312, 144.8]], gob: [], face: 0.25 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
   // a Fire spray by the infirmary's lantern post, for the night's light (&mood=night&runes=1)

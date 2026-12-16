@@ -30,6 +30,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-14 · [The Lens is cut: Sigil alone on Force is no spell](design/2026-12-14-lens-cut.md)
+- 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
 - 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
 - 2026-12-10 · [An Ice ring or burst no longer bursts or chains off the bodies it strikes](design/2026-12-10-ice-rings-no-spread.md)
 - 2026-12-10 · [Rings and bursts carry no Chain or Burst, Ice's included](design/2026-12-10-no-chain-burst-on-rings.md)
@@ -43,13 +45,37 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### Weapons and guards
+
+- 2026-12-15 · [Four guards redone as Shield's glass](design/2026-12-15-guards-redo.md)
+- 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
+- 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
+
+### The opening and the battery
+
+- 2026-12-11 · [The battery stands at the east end of the ward line, across the river from it](design/2026-12-11-battery-at-the-end-of-the-ward-line.md)
+- 2026-12-10 · [The waterworks is not tied to the battery by a spreading fire; fire creatures are the likely fight there](design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md)
+
 ### Maps and content
 
 - 2026-12-10 · [Buildings from the map editor stand in the game as solid walls, and their porch steps are walked up](design/2026-12-10-buildings-solid-walk-up-steps.md)
+- 2026-12-10 · [The camera may pull out at some lookouts](design/2026-12-10-camera-pulls-out-at-lookouts.md)
 - 2026-12-06 · [Buildings are built procedurally in the map editor, from volumes](design/2026-12-06-procedural-buildings.md)
+
+### World, map and story
+
+- 2026-12-15 · [In the seamless world, the first wizard to arrive starts a place's beat](design/2026-12-15-first-to-arrive-starts-a-beat.md)
+- 2026-12-15 · [The opening is one seamless world, built a slice at a time](design/2026-12-15-seamless-world-slice-first.md)
+- 2026-12-11 · [The cliff road climbs in three tiers and brings you home by the west gate](design/2026-12-11-cliff-road-in-three-tiers.md)
+- 2026-12-11 · [You are graduates, on the morning your postings are read out](design/2026-12-11-graduates-on-posting-morning.md)
+- 2026-12-11 · [You are not a brand-new cohort](design/2026-12-11-not-a-new-cohort.md)
+- 2026-12-11 · [The opening starts in an open court, with the yard beside it](design/2026-12-11-open-court-start-beside-the-yard.md)
 
 ### Visuals and deaths
 
+- 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
+- 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
+- 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md)
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-09 · [Time of day is set per visit to a place, and night is properly dark](design/2026-12-09-time-of-day-per-visit.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
@@ -70,6 +96,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-15 · [The battery's fight runs in the one world, its parts read from markers, under an `opening` mode](code/2026-12-15-battery-in-the-one-world.md)
+- 2026-12-14 · [A party walking through a gate comes in by the next room's matching gate, carried as the checkpoint `arrive:<marker>`](code/2026-12-14-arrive-by-gate.md)
+- 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
 - 2026-12-12 · [A wizard with no nav field yet gets one at once, told from the field itself; the room rock is kept for the last four rooms](code/2026-12-12-nav-first-field.md)
 - 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
 - 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)
@@ -77,6 +106,29 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
+- 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
+- 2026-12-16 · [The morning's leaf shade and contact shade live in the clouds' shader, fed by a height bake](code/2026-12-16-morning-leaf-and-contact-shade.md)
+- 2026-12-16 · [Plants along the walks are laid by rule in the district's generator](code/2026-12-16-planting-by-rule.md)
+- 2026-12-16 · [Steps edges drawn as runs: one smooth flight round a curve](code/2026-12-16-steps-as-runs.md)
+- 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
+- 2026-12-15 · [A range piece is one building file that stretches, stacks and changes roof per placement](code/2026-12-15-building-range-pieces.md)
+- 2026-12-15 · [Silhouette features grow into volumes: towers, turrets, chimneys, cross gables, a raised ridge and a porch](code/2026-12-15-building-silhouette-features.md)
+- 2026-12-15 · [A building fades out of a wizard's way volume by volume, for every seat's wizard](code/2026-12-15-building-volume-fade.md)
+- 2026-12-15 · [Footprints that bend inward are drawn as overlapping wings](code/2026-12-15-building-wings.md)
+- 2026-12-15 · [A building may stand across terrace levels: it keeps its main terrace and gets footings down to lower ground](code/2026-12-15-buildings-across-terraces.md)
+- 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
+- 2026-12-15 · [The guards' effect materials skip the body's lit look and keep the shared clock](code/2026-12-15-guard-effect-materials.md)
+- 2026-12-15 · [Retaining walls and parapets are walls of the building system, built by rule, with no repeated plaques](code/2026-12-15-masonry-walls-by-rule.md)
+- 2026-12-15 · [The morning's haze is height fog below the party, in three.js's fog chunks](code/2026-12-15-morning-height-haze.md)
+- 2026-12-15 · [The start's cloister and the north road's halls are kit buildings standing on flat ground terraces](code/2026-12-15-opening-ranges-as-kit-buildings.md)
+- 2026-12-15 · [Styles of old paving are floor materials of their own, laid and painted as weathered is](code/2026-12-15-stone-styles.md)
+- 2026-12-15 · [Timed blows are drawn from the sim's countdown; hit-stop only warps the drawn clocks](code/2026-12-15-timed-blow-drawing.md)
+- 2026-12-15 · [Walls and fences are runs laid out by the compiler and fitted from parts made in code](code/2026-12-15-walls-and-fences-as-runs.md)
+- 2026-12-15 · [The whip's lash is a drawn rope, driven by the sim's blow countdown](code/2026-12-15-whip-rope.md)
+- 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)
+- 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
+- 2026-12-14 · [The stand-in kit draws Water in its card's colours, and real effects don't borrow its flat lines](code/2026-12-14-water-kit-palette.md)
 - 2026-12-13 · [The help preview draws with the game's renderer into a box of its canvas](code/2026-12-13-help-preview-shared-renderer.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
@@ -126,8 +178,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-15 · [A set piece may be stretched up when its footprint can't grow](code/2026-12-15-stretch-a-set-piece-up.md)
+- 2026-12-15 · [The opening is one scene composed from its places at build time, loaded once](code/2026-12-15-world-scene-composed.md)
+- 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)
+- 2026-12-14 · [Review pins in the game are the map editor's pins, and Go starts the room at a point](code/2026-12-14-pins-in-the-game.md)
 - 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)
 - 2026-12-12 · [Every scene file is kept in the editor's one layout, by a test; the two that weren't were rewritten once](code/2026-12-12-scene-files-one-layout.md)
+- 2026-12-11 · [The opening's grey walk is one generated room](code/2026-12-11-grey-walk-one-room.md)
 - 2026-12-10 · [Placed buildings reach the game through the kit compile: one instance each, their outlines for the room, the building code loaded only where needed](code/2026-12-10-buildings-in-the-game.md)
 - 2026-12-10 · [A map editor save re-exports the sim's room, in the compile worker, writing only what changed](code/2026-12-10-editor-save-exports-room.md)
 - 2026-12-07 · [Meshy goes through the hosted MCP server](code/2026-12-07-meshy-hosted-mcp.md)
@@ -135,6 +192,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-14 · [fx-sheet reuses the server on 5199 only when it serves this checkout](code/2026-12-14-fx-sheet-reuses-only-its-own-server.md)
 - 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
 - 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)
 - 2026-12-06 · [Agent guidance lives in the folder it governs](code/2026-12-06-claude-md-by-folder.md)

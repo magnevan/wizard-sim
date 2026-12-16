@@ -7,18 +7,22 @@
  * the pool on your bar is the defence's: Fire only. Your hands are put away.
  */
 import { len } from './geom';
-import { propsTagged } from './room';
+import { markersTagged, propsTagged, type Pt, type RoomDef } from './room';
 import { BTN, type PlayerInput } from './input';
 import { RUNES, T, WELL } from './config';
-import { EL, N_EL } from './elements';
+import { EL, KEYED_EL, N_EL } from './elements';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { MAX_SEATS, PHASE, alive, infused, wellDry, type World } from './world';
+import { MAX_SEATS, PHASE, alive, infused, runeMax, wellDry, type World } from './world';
 
 export const BATTERY = {
   /** How near a possession circle's middle you have to stand: inside it (its radius is 1.6, client art/feed-lines.ts), and a little. */
   reach: 2.0,
-  /** The wall's line, world y (tools/segments/01-opening/battery-level.py: WALL_Y). */
+  /** The battery room's wall line, world y (tools/segments/01-opening/battery-level.py: WALL_Y); a kit scene's is its gate-fire markers' (siteOf). */
   wallY: -1,
+  /** The battery room's gate fire spans x from -gate to gate on the wall's line. */
+  gate: 3,
+  /** In a world of places (the opening), the battery's lesson starts when a wizard comes this near its well: as they come up through its south gate. */
+  arriveReach: 24,
   /** How far outside the wall's line the muzzle is: a body's radius and the wall's half-thickness, and a little. */
   muzzleGap: 0.9,
   /** The flamethrower's reach from there where a unit is widest on screen, against a wizard's 4.5. */
@@ -41,9 +45,50 @@ export const BATTERY = {
 
 /** Straight out from the wall, north, as a facing in turns. */
 const STRAIGHT_OUT = 0.75;
-/** You possess a defence from the glyph circle at its foot (magic, not knobs and levers). */
-const TOWER = 'tower', PEDESTAL = 'circle';
-const at = (w: World, tag: string) => propsTagged(w.def, tag);
+
+/**
+ * Where a battery's parts stand. The battery room names them with tagged props and its portals; a kit scene (the
+ * battery set into the opening's one world) has only markers, so they are its markers with the same tags, the gaps its
+ * `gap` markers beside them (the same place's: the towers' id prefix, `battery--` there), and the wall's line and the
+ * gate's fire from its two `gate-fire` markers. You possess a defence from the glyph circle at its foot (magic, not
+ * knobs and levers), in the towers' order. Code, not state: fixed by the room, like `def`.
+ */
+export interface BatterySite {
+  readonly towers: readonly Pt[];
+  readonly circles: readonly Pt[];
+  readonly stakes: readonly Pt[];
+  readonly well: Pt | undefined;
+  /** Where each lane's groups come out of the trees. */
+  readonly gaps: readonly Pt[];
+  /** The wall's line (its outer face in a kit scene), world y: the muzzles stand just past it. */
+  readonly wallY: number;
+  /** The gate's fire, from x to x on the wall's line. */
+  readonly gate: readonly [number, number];
+}
+
+/** The last room asked about and its site: read from the room once, not every time a lane enemy looks for its wall. */
+let lastDef: RoomDef | undefined, lastSite: BatterySite | undefined;
+
+export function siteOf(def: RoomDef): BatterySite {
+  if (def === lastDef && lastSite) return lastSite;
+  let s: BatterySite;
+  const parts = (tag: string): Pt[] => [...propsTagged(def, tag), ...markersTagged(def, tag)].map((p) => [p.x, p.y] as const);
+  const towerMarks = markersTagged(def, 'tower'), cut = towerMarks.length ? towerMarks[0].id.lastIndexOf('--') : -1;
+  const prefix = cut >= 0 ? towerMarks[0].id.slice(0, cut + 2) : '';
+  const fire = markersTagged(def, 'gate-fire');
+  s = {
+    towers: parts('tower'), circles: parts('circle'), stakes: parts('stakes'), well: parts('well')[0],
+    gaps: def.portals.length ? def.portals : markersTagged(def, 'gap').filter((m) => m.id.startsWith(prefix)).map((m) => [m.x, m.y] as const),
+    wallY: fire.length ? fire[0].y : BATTERY.wallY,
+    gate: fire.length >= 2 ? [Math.min(fire[0].x, fire[1].x), Math.max(fire[0].x, fire[1].x)] : [-BATTERY.gate, BATTERY.gate],
+  };
+  lastDef = def; lastSite = s;
+  return s;
+}
+
+/** Does this room have a battery (its defences' towers)? */
+export const hasBattery = (def: RoomDef): boolean => siteOf(def).towers.length > 0;
+const siteW = (w: World): BatterySite => siteOf(w.def);
 
 export const driving = (w: World, i: number): boolean => !!w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0;
 
@@ -51,11 +96,11 @@ export const driving = (w: World, i: number): boolean => !!w.battery && i >= 0 &
 export function pedestalNear(w: World, i: number): number {
   // the well's dry: the defences are dead, till the repair has relit them
   if (!w.battery || (wellDry(w) && w.battery.wellT[2] < T(WELL.relit))) return -1;
-  const b = w.bodies, pads = at(w, PEDESTAL);
+  const b = w.bodies, pads = siteW(w).circles;
   let best = -1, bd: number = BATTERY.reach;
   for (let k = 0; k < pads.length; k++) {
     if (w.battery.drive.includes(k)) continue;
-    const d = len(pads[k].x - b.x[i], pads[k].y - b.y[i]);
+    const d = len(pads[k][0] - b.x[i], pads[k][1] - b.y[i]);
     if (d < bd) { bd = d; best = k; }
   }
   return best;
@@ -63,25 +108,29 @@ export function pedestalNear(w: World, i: number): number {
 
 function clearHands(w: World, i: number): void {
   const s = w.seats;
-  s.queueLen[i] = 0; s.phase[i] = PHASE.idle; s.timer[i] = 0; s.chanTicks[i] = 0; s.chanTimer[i] = 0; s.handT[i] = 0;
+  s.queueLen[i] = 0; s.phase[i] = PHASE.idle; s.timer[i] = 0; s.chanTicks[i] = 0; s.chanTimer[i] = 0; s.handT[i] = 0; s.blowT[i] = 0; s.blowK[i] = 0;
 }
 
 function takeDefence(w: World, i: number, k: number): void {
-  const b = w.bodies, d = w.battery!, tower = at(w, TOWER)[k];
+  const b = w.bodies, d = w.battery!, site = siteW(w), tower = site.towers[k];
   d.drive[i] = k; d.homeX[i] = b.x[i]; d.homeY[i] = b.y[i];
-  b.x[i] = tower.x; b.y[i] = BATTERY.wallY - BATTERY.muzzleGap; b.vx[i] = b.vy[i] = 0;
+  b.x[i] = tower[0]; b.y[i] = site.wallY - BATTERY.muzzleGap; b.vx[i] = b.vy[i] = 0;
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);
   w.seats.runes[i * N_EL + EL.fire - 1] = RUNES.max.fire; // the defence's pool, full
 }
 
-/** Back to where you stepped up from, with your own pools: none until the infusion, its Fire pool after (a defence relit by the repair). */
+/**
+ * Back to where you stepped up from, with your own pools: in a campaign area none until the infusion, its Fire pool
+ * after (a defence relit by the repair); in free play (the opening's one world) your pools full.
+ */
 export function stepAway(w: World, i: number): void {
   const b = w.bodies, d = w.battery!;
   b.x[i] = d.homeX[i]; b.y[i] = d.homeY[i]; b.vx[i] = b.vy[i] = 0;
   d.drive[i] = -1;
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);
+  if (!w.mode.campaign) { for (let id = 1; id <= KEYED_EL; id++) w.seats.runes[i * N_EL + id - 1] = runeMax(w, i, id); return; }
   if (infused(w)) w.seats.runes[i * N_EL + EL.fire - 1] = WELL.own;
 }
 
@@ -114,8 +163,8 @@ export function driveButtons(w: World, i: number, buttons: number): number {
  * cursor leaves a dead zone at the wall's foot, where the head swings away instead of down).
  */
 export function aimFromTower(w: World, i: number): [number, number] {
-  const s = w.seats, b = w.bodies, tower = at(w, TOWER)[w.battery!.drive[i]];
-  return [b.x[i] + s.aimX[i] - tower.x, b.y[i] + s.aimY[i] - tower.y];
+  const s = w.seats, b = w.bodies, tower = siteW(w).towers[w.battery!.drive[i]];
+  return [b.x[i] + s.aimX[i] - tower[0], b.y[i] + s.aimY[i] - tower[1]];
 }
 
 /** The way the head points, in turns: from the tower at the cursor, and no further round than the swing either side of straight out from the wall. */
@@ -137,12 +186,12 @@ export function driveFace(w: World, i: number): number {
  * into the wall, and the wall stops it: the drawn jet stays inside too.
  */
 export function driveSpray(w: World, i: number): { face: number; range: number } {
-  const b = w.bodies, s = w.seats, tower = at(w, TOWER)[w.battery!.drive[i]], f = driveFace(w, i), dx = cosTurns(f), dy = sinTurns(f);
-  const out = (b.x[i] - tower.x) * dx + (b.y[i] - tower.y) * dy, most = out + sprayReach(dx, dy);
-  const aimed = (b.x[i] + s.aimX[i] - tower.x) * dx + (b.y[i] + s.aimY[i] - tower.y) * dy;
-  const least = Math.min(most, -dy > 0.05 ? (tower.y - (BATTERY.wallY - BATTERY.landClear)) / -dy : most);
+  const b = w.bodies, s = w.seats, site = siteW(w), [tx, ty] = site.towers[w.battery!.drive[i]], f = driveFace(w, i), dx = cosTurns(f), dy = sinTurns(f);
+  const out = (b.x[i] - tx) * dx + (b.y[i] - ty) * dy, most = out + sprayReach(dx, dy);
+  const aimed = (b.x[i] + s.aimX[i] - tx) * dx + (b.y[i] + s.aimY[i] - ty) * dy;
+  const least = Math.min(most, -dy > 0.05 ? (ty - (site.wallY - BATTERY.landClear)) / -dy : most);
   const d = Math.max(least, Math.min(most, aimed));
-  const lx = tower.x + dx * d - b.x[i], ly = tower.y + dy * d - b.y[i];
+  const lx = tx + dx * d - b.x[i], ly = ty + dy * d - b.y[i];
   return { face: atan2Turns(ly, lx), range: len(lx, ly) };
 }
 
@@ -158,11 +207,11 @@ export function sprayReach(dx: number, dy: number): number {
 
 /** Where a defence's placed spell lands: the aim point on the enemy's side of the wall, within its own range. */
 export function driveTarget(w: World, i: number): [number, number] {
-  return drivePlace(w.bodies.x[i], w.bodies.y[i], w.seats.aimX[i], w.seats.aimY[i]);
+  return drivePlace(w.bodies.x[i], w.bodies.y[i], w.seats.aimX[i], w.seats.aimY[i], siteW(w).wallY);
 }
 
-/** The same from a body at (x, y) aiming (ax, ay), in the real world's axes: the client's reticle uses it too. */
-export function drivePlace(x: number, y: number, ax: number, ay: number): [number, number] {
+/** The same from a body at (x, y) aiming (ax, ay), in the real world's axes, against a wall's line at `wallY`: the client's reticle uses it too. */
+export function drivePlace(x: number, y: number, ax: number, ay: number, wallY: number = BATTERY.wallY): [number, number] {
   const d = len(ax, ay), k = d > BATTERY.placeRange ? BATTERY.placeRange / d : 1;
-  return [x + ax * k, Math.min(BATTERY.wallY - BATTERY.placeClear, y + ay * k)];
+  return [x + ax * k, Math.min(wallY - BATTERY.placeClear, y + ay * k)];
 }

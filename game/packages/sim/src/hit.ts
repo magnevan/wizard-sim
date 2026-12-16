@@ -54,6 +54,26 @@ export const hitKindNow = (): number => hitKind;
  * Applies the payload in `els` (9 counts at slot `at`) to body `t`.
  * Returns the damage dealt (negative for healing), for events.
  */
+/**
+ * Stone armour's current slab meets a blow of `d` on seat `seat` (STRUCT.slabs): returns what reaches the wearer, 0 when the
+ * slab stops it whole. Wears the slab, breaks it past what is left, and breaks the armour with its last slab.
+ * why: design/2026-12-13-stone-ward-slabs
+ */
+export function slabBlock(w: World, seat: number, d: number): number {
+  const s = w.seats, b = w.bodies;
+  if (seat < 0 || seat >= MAX_SEATS || s.ward[seat] !== WARD.stone) return d;
+  if (d <= 0) return 0;
+  const slab = s.wardMax[seat] / STRUCT.slabs, left = Math.ceil(s.wardHp[seat] / slab - 1e-9);
+  const rem = s.wardHp[seat] - slab * (left - 1);
+  const pass = Math.max(0, d - rem * STRUCT.slabAllowance);
+  s.wardHp[seat] -= Math.min(d, rem);
+  if (s.wardHp[seat] <= 1e-9) {
+    s.wardHp[seat] = 0; s.ward[seat] = WARD.none;
+    w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 0.7, look: EL.shield });
+  }
+  return pass;
+}
+
 export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: HitOpts): number {
   const b = w.bodies;
   if (b.kind[t] === KIND.none || possessed(w, t)) return 0;
@@ -114,7 +134,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (arch && (id === EL.cold || id === EL.ice) && arch.coldMult !== undefined) d *= arch.coldMult;
     if (arch?.onlyFire && id !== EL.fire) d = 0; // a bramble: only fire hurts it
     // a guard's resistance, a heal's lent one, and a ward's (its points added on the same scale: wardPoints)
-    const xw = ward === WARD.ward || ward === WARD.stone ? wardPoints(w, tSeat, id) : 0;
+    const xw = ward === WARD.ward ? wardPoints(w, tSeat, id) : 0; // stone armour blocks instead (slabBlock)
     if (d) {
       const col = physical ? RES.physical : colOf(id), plain = col >= 0 ? d * taken(w, t, col) : d;
       d = xw ? d * takenPlus(w, t, col, xw) : plain;
@@ -125,11 +145,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   dmg *= o.scale; absorbed *= o.scale;
   if (absorbed > 0 && tSeat >= 0) {
-    // an elemental ward is a battery: what it absorbs drains its caster's Shield pool (structures.ts breaks it at the floor);
-    // stone armour was paid once, so it wears its own HP down
-    if (ward === WARD.stone) s.wardHp[tSeat] -= absorbed;
-    else drainShield(w, s.wardBy[tSeat], STRUCT.wardAbsorb * absorbed);
-    if (ward === WARD.stone && s.wardHp[tSeat] <= 0) { s.ward[tSeat] = WARD.none; w.events.push({ tick, kind: 'burst', who: t, x: b.x[t], y: b.y[t], amount: 0.7, look: EL.shield }); }
+    // an elemental ward is a battery: what it absorbs drains its caster's Shield pool (structures.ts breaks it at the floor)
+    drainShield(w, s.wardBy[tSeat], STRUCT.wardAbsorb * absorbed);
   }
   // Glass cannon (Sigil + Arcane aura): you deal more and take more.
   if (srcSeat >= 0 && s.aura[srcSeat] > 0 && s.auraEls[srcSeat * N_EL + EL.arcane - 1]) dmg *= STRUCT.glassMult;
@@ -138,6 +155,15 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // Glass heart (survive): your spells and blows hit harder (your health is lower: survive.ts grant).
   const glass = stackOf(w, srcSeat, PU.glass);
   if (glass) dmg *= 1 + PERKS.glassDmg * glass;
+  // Stone armour: a slab meets the blow; stopped whole, nothing of it lands (no status, no push)
+  if (ward === WARD.stone) {
+    const pass = slabBlock(w, tSeat, dmg);
+    if (pass <= 0) {
+      if (w.clock[0] % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
+      return 0;
+    }
+    dmg = pass;
+  }
 
   // Statuses, in the order that lets them interact: water first (it douses), then fire (it dries).
   const wasWet = b.wet[t] > 0; // Cold freezes what was wet before this hit: one spell can't soak and freeze

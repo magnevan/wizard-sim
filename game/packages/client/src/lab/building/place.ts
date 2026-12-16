@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contactShade } from './contact';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
+import { expand, footings } from './features';
 import { emblems, gilt, paints, picture, plaque, glazing, surface, trimStone, wallStone } from './surface';
 
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
@@ -37,9 +38,13 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   const inner = g.children[0];
   if (!inner) return g;
   const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
+  let index = -1;
+  const plans: { id: string; of?: string; poly: [number, number][]; base: number; top: number }[] = [];
   for (const vol of [...inner.children]) {
     const id = vol.userData.vol as string | undefined;
     if (id === undefined) continue;
+    index++;
+    plans.push({ id, of: vol.userData.of, poly: vol.userData.plan ?? [], base: vol.userData.base ?? 0, top: vol.userData.top ?? 0 });
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
     vol.updateMatrix();
@@ -48,7 +53,12 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
       if (!m.isMesh) continue;
       m.updateMatrix();
       const at = new THREE.Matrix4().multiplyMatrices(vol.matrix, m.matrix), mat = m.material as THREE.Material, list = byMat.get(mat) ?? [];
-      list.push(at.equals(new THREE.Matrix4()) ? m.geometry : m.geometry.clone().applyMatrix4(at));
+      // each vertex carries its volume's index, so the game fades a building volume by volume (view3d/fade.ts)
+      const geo = at.equals(new THREE.Matrix4()) ? m.geometry.clone() : m.geometry.clone().applyMatrix4(at), n = geo.getAttribute('position').count;
+      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(index), 1));
+      // and whether it's the part a faded building keeps at its foot (its walls and plinth course: mesh.ts)
+      geo.setAttribute('fadeKeep', new THREE.BufferAttribute(new Float32Array(n).fill(m.userData.fadeKeep ? 1 : 0), 1));
+      list.push(geo);
       byMat.set(mat, list);
     }
     inner.remove(vol);
@@ -65,7 +75,44 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
     }
     inner.add(out);
   }
+  g.userData.fadeLinks = rangeLinks(plans);
   return g;
+}
+
+/**
+ * Which volumes go with which when the game fades one (view3d/fade.ts), by index: those whose plans overlap it (not
+ * merely touch) and stand no taller, as a wing on a range, so no part of the range is left standing solid; and those
+ * starting above its foot (an upper storey or a lantern on it, a turret corbelled out of its wall), so none is left
+ * floating; and, whatever their plans, a volume grown from it (`of`) and the one it grew from. A taller piece standing
+ * from the same ground beside it (a corner tower) stays. Plans overlap by more than a sliver on every axis that could
+ * part them (each edge's normal: exact for convex plans, their hulls' overlap otherwise).
+ */
+export function rangeLinks(plans: readonly { id?: string; of?: string; poly: readonly (readonly [number, number])[]; base?: number; top: number }[]): number[][] {
+  const links = plans.map(() => [] as number[]);
+  const on = (a: number, b: number) => (plans[a].base ?? 0) > (plans[b].base ?? 0) + 0.05;   // a starts above b's foot: on it or in it
+  for (let i = 0; i < plans.length; i++) for (let j = i + 1; j < plans.length; j++) {
+    const grown = (a: number, b: number) => plans[a].of !== undefined && plans[a].of === plans[b].id;
+    if (grown(i, j) || grown(j, i)) { links[i].push(j); links[j].push(i); continue; }
+    if (overlap(plans[i].poly, plans[j].poly) <= 0.05) continue;
+    if (plans[j].top <= plans[i].top || on(j, i)) links[i].push(j);
+    if (plans[i].top <= plans[j].top || on(i, j)) links[j].push(i);
+  }
+  return links;
+}
+
+/** How deep two plans overlap: the least overlap of their shadows on any edge's normal (0 or less: apart or touching). */
+function overlap(a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]): number {
+  if (a.length < 3 || b.length < 3) return 0;
+  let least = Infinity;
+  for (const poly of [a, b]) for (let k = 0; k < poly.length; k++) {
+    const [x0, y0] = poly[k], [x1, y1] = poly[(k + 1) % poly.length], len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 1e-9) continue;
+    const nx = (y0 - y1) / len, ny = (x1 - x0) / len;
+    const span = (p: readonly (readonly [number, number])[]) => { const d = p.map(([x, y]) => x * nx + y * ny); return [Math.min(...d), Math.max(...d)]; };
+    const [a0, a1] = span(a), [b0, b1] = span(b);
+    least = Math.min(least, Math.min(a1, b1) - Math.max(a0, b0));
+  }
+  return least;
 }
 /**
  * A geometry of loose triangles indexed: corners whose every attribute is the same, bit for bit, become one vertex
@@ -104,10 +151,15 @@ function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-export function buildingGroup(doc: Building, mats: BuildingMats): THREE.Group {
-  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc);
-  for (const v of doc.volumes) if (v.poly.length >= 3) inner.add(volumeGroup(v, doc, mats));
-  const shade = contactShade(doc);
+/**
+ * The building as one group. `drops`: metres of footing under each volume (by id) that stands over lower ground than
+ * the building's own terrace (the scene's compiled instance carries them; features.ts footings).
+ */
+export function buildingGroup(doc: Building, mats: BuildingMats, drops?: Record<string, number>): THREE.Group {
+  // placed by the volumes as drawn in the file (compile.py centres them the same way); the features grow round them
+  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc), grown = expand(doc), feet = footings(grown, drops), full = feet.length ? { ...grown, volumes: [...grown.volumes, ...feet] } : grown;
+  for (const v of full.volumes) if (v.poly.length >= 3) inner.add(volumeGroup(v, full, mats));
+  const shade = contactShade(full);
   if (shade) inner.add(shade);
   inner.position.set((-(f.min[0] + f.max[0]) / 2) * M, 0, (-(f.min[1] + f.max[1]) / 2) * M);
   g.add(inner);

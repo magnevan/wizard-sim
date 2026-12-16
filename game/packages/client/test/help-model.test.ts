@@ -53,7 +53,7 @@ describe('help panel model: queue -> rows', () => {
   });
 
   it('Sigil + Arcane: devices, and a conjured weapon is used on the next loop', () => {
-    expect(titles(['sigil', 'arcane'])).toEqual(['Arcane beam turret', 'Arcane orbitals', 'Arcane glyph', 'Glass cannon', 'Arcane wand']);
+    expect(titles(['sigil', 'arcane'])).toEqual(['Arcane beam turret', 'Arcane orbitals', 'Arcane glyph', 'Opening', 'Arcane wand']);
     const m = helpModel(['sigil', 'arcane'], bare);
     expect(m.rows[4].demo.seq?.map((d) => d.cast)).toEqual(['weapon', 'strike']);
     expect(m.rows[0].stats[0]).toMatch(/BINDS 1 SIGIL/);
@@ -133,7 +133,7 @@ describe('help panel model: queue -> rows', () => {
         expect(r.text.length).toBeLessThan(220);
       }
     }
-    expect(shortText(rules.resolve(['arcane'], 'force'))).toBe('A beam that lasts as long as you hold.');
+    expect(shortText(rules.resolve(['arcane'], 'force'))).toBe('A beam that lasts as long as you hold. It drains a field or ward more steadily than any other spell.');
   });
 });
 

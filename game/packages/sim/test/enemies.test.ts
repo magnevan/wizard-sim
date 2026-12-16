@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
   STRUCT,
-  AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
+  AI, ARCH, ARCHETYPES, BTN, KIND, WARD, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
+import { slabBlock } from '../src/hit';
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -41,6 +42,31 @@ function pit(arch: number, x: number, y = 0) {
 }
 
 describe('enemies', () => {
+  it('stone armour keeps goblins out at its slabs, and its slabs stop their bites whole', () => {
+    const { w, d, e } = pit(ARCH.swarmer, 5);
+    d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+    expect(w.seats.ward[0]).toBe(WARD.stone);
+    const full = w.seats.wardHp[0];
+    let closest = Infinity;
+    for (let t = 0; t < 300; t++) { d.tick(); closest = Math.min(closest, Math.hypot(w.bodies.x[e] - w.bodies.x[0], w.bodies.y[e] - w.bodies.y[0])); }
+    expect(closest).toBeGreaterThan(STRUCT.slabRing + w.bodies.r[e] - 0.05);
+    expect(w.bodies.hp[0]).toBe(100); // every bite met a slab
+    expect(w.seats.wardHp[0]).toBeLessThan(full);
+  });
+
+  it("a stone slab stops a blow up to the allowance whole; a bigger one breaks it and the rest lands", () => {
+    const { w, d } = pit(ARCH.swarmer, 30);
+    d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+    const slab = w.seats.wardMax[0] / STRUCT.slabs;
+    expect(slabBlock(w, 0, slab * 1.2)).toBe(0); // within the allowance: stopped, one slab gone
+    expect(w.seats.wardHp[0]).toBeCloseTo(slab * (STRUCT.slabs - 1));
+    expect(slabBlock(w, 0, slab * 0.5)).toBe(0); // a small blow wears the next slab by half
+    expect(slabBlock(w, 0, slab * 2)).toBeCloseTo(slab * 2 - slab * 0.5 * STRUCT.slabAllowance); // past what's left of it
+    expect(w.seats.wardHp[0]).toBeCloseTo(slab); // and it never wears more than that one slab
+    slabBlock(w, 0, slab);
+    expect(w.seats.ward[0]).toBe(WARD.none);
+  });
+
   it('a goblin walks up and bites, after a visible wind-up', () => {
     const { w, d, e } = pit(ARCH.swarmer, 5);
     let sawWindup = false;

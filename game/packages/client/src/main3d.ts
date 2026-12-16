@@ -16,13 +16,13 @@
  * why: code/2026-12-10-lazy-dev-panels
  */
 import {
-  DT, KEYED_EL, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
+  DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
-import { InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
+import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { loadSaved } from './tune-io';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
@@ -36,7 +36,7 @@ import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, wo
 import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
-import { hasScene } from './view3d/kit-scene';
+import { sceneOf } from './view3d/kit-scene';
 import { weatherControls } from './lab/weather';
 import { prof } from './profiler';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
@@ -79,7 +79,7 @@ async function boot(): Promise<void> {
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
-  await view.load(hasScene(room) ? room : 'court');
+  await view.load(sceneOf(room) ?? 'court');
   // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
   loading?.step('Preparing the spells', 0.97);
   fadeOpt(); onOption('fade', fadeOpt);
@@ -198,8 +198,8 @@ async function boot(): Promise<void> {
     const to = world.mode.leaveTo?.(world);
     if (!to || leaving || headless) return;
     leaving = true;
-    const next = scenarioOfRoom(to);
-    queueMicrotask(() => switchScenario(next));
+    const next = scenarioOfRoom(to.room), at = to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive);
+    queueMicrotask(() => switchScenario(next, at));
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
@@ -243,6 +243,37 @@ async function boot(): Promise<void> {
     shot: async () => { view.render(); return new Promise<Blob | null>((ok) => view.canvas.toBlob(ok, 'image/png')); },
     onToggle: () => { keyboard.release(); pads.resync(); },
   });
+  /** The middle of the local party's wizards (sim u). */
+  const partyMid = (): [number, number] => {
+    let x = 0, y = 0, n = 0;
+    for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) { x += world.bodies.x[s]; y += world.bodies.y[s]; n++; }
+    return n ? [x / n, y / n] : [0, 0];
+  };
+  // F9: review pins where you stand (pins.ts); registered before the menu, so its boxes keep Esc
+  const pins = headless ? null : new PinsSlot({
+    room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
+    party: () => partyMid(),
+    toScreen: (x, y) => view.camera.worldToScreen(x, y),
+    // the 3D canvas only, at most 1280 px wide, as a JPEG: rendered and read in one task, as the report's
+    shot: async () => {
+      view.render();
+      const src = view.canvas, k = Math.min(1, 1280 / src.width), c = document.createElement('canvas');
+      c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+      c.getContext('2d')?.drawImage(src, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    },
+    go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
+  }, () => { keyboard.release(); pads.resync(); });
+  // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)
+  let guide: import('./walk-guide').WalkGuide | null = null, guideLoading = false;
+  const guideFrame = () => {
+    if (guide) { guide.frame(); return; }
+    if (headless || guideLoading || world.def.id !== 'district') return;
+    guideLoading = true;
+    void import('./walk-guide').then((m) => {
+      guide = new m.WalkGuide({ room: () => world.def.id, party: partyMid, toScreen: (x, y) => view.camera.worldToScreen(x, y) });
+    });
+  };
   menu = new EscMenu({
     queued: () => world.seats.queueLen[net?.state === 'playing' ? net.seat : 0],
     net,
@@ -327,6 +358,8 @@ async function boot(): Promise<void> {
     prof.end();
     try {
       prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
+      pins?.frame();
+      guideFrame();
       prof.begin('help'); help?.frame(now); prof.end();
       if (prof.on) {
         const k = world.bodies.kind;
@@ -391,7 +424,7 @@ async function boot(): Promise<void> {
         benchRunes = !!f.runes; runesMode = null;
         replaceWorld(world, createWorld(7, f.players, { room: f.room as Room, checkpoint: f.checkpoint }));
         grantRunes();
-        const scene = hasScene(f.room) ? f.room : 'court';
+        const scene = sceneOf(f.room) ?? 'court';
         if (view.kit.name !== scene) await view.load(scene);
         view.spells.reset();
         view.camera.viewH = f.cam ?? optNum('cam', VIEW_H);

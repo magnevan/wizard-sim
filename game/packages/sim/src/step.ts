@@ -9,7 +9,7 @@
 import { canAct, tickSeat } from './cast';
 import { BODY, STATUS } from './config';
 import { TAP } from './hands';
-import { collide, fixedBody, tickDoubles, tickHealth } from './body-ticks';
+import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
 import { tickMissiles } from './missiles';
 import { tickZones } from './zones';
@@ -76,7 +76,6 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
   collide(w);
   tickHealth(w);
   tickDeaths(w);
-  tickDoubles(w);
   mode.late?.(w); // last, so a mode's checks see every event of the tick
   w.clock[0]++;
 }

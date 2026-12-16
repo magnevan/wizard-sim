@@ -1,6 +1,6 @@
 /**
  * Wall geometry and the low-level structure rules that other systems ask about: does a ray or
- * a missile hit a wall, where do bodies get pushed out of rock, does a shot pass a lens, how is
+ * a missile hit a wall, where do bodies get pushed out of rock, how is
  * the Shield pool drained. Kept free of effects.ts so both effects and structures can use it.
  *
  * Walls (Shield): rock (Earth) and ice are stuff, paid once, with hit points; barriers (Shield alone)
@@ -214,25 +214,6 @@ export function collideWalls(w: World): void {
   }
 }
 
-/** The lens a point is inside, or -1. */
-export function lensAt(w: World, x: number, y: number): number {
-  const dv = w.devices;
-  for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.lens && len(x - dv.x[k], y - dv.y[k]) <= STRUCT.lensRadius) return k;
-  return -1;
-}
-
-/** Does the segment from (ox, oy) along d for `reach` pass through a lens? */
-export function rayThroughLens(w: World, ox: number, oy: number, dx: number, dy: number, reach: number): boolean {
-  const dv = w.devices;
-  for (let k = 0; k < MAX_DEVICES; k++) {
-    if (dv.type[k] !== DEVICE.lens) continue;
-    const fx = dv.x[k] - ox, fy = dv.y[k] - oy, t = fx * dx + fy * dy;
-    if (t < 0 || t > reach) continue;
-    if (len(fx - dx * t, fy - dy * t) <= STRUCT.lensRadius) return true;
-  }
-  return false;
-}
-
 /** Takes runes from a seat's Shield pool (Model A), never below zero. */
 export function drainShield(w: World, owner: number, amount: number): void {
   if (owner < 0 || owner >= MAX_SEATS) return;
@@ -249,9 +230,7 @@ export function boundSigil(w: World, seat: number): number {
   n += orbit; // your whole ring of orbitals is one device: it binds one rune
   if (s.aura[seat] > 0) n++;
   if (s.motes[seat] > 0) n++;
-  if (s.storeArm[seat] || s.storeLen[seat]) n++; // the stored spell, armed or held
   if (s.weapon[seat] || s.wand[seat]) n++;
-  if (s.double[seat] >= 0 && w.bodies.kind[s.double[seat]] === KIND.double) n++;
   return n;
 }
 

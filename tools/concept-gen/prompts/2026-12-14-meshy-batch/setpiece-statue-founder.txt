@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as setpiece-statue-founder.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard: stylised 3D game art, warm sandstone, gold trim, deep blue accents, warm morning light. Match its style exactly.
+
+Draw one game asset for an image-to-3D tool, centred with a wide margin around it, on a plain light grey background, seen from slightly above in a three-quarter view, standing upright on its own with nothing under it. It is solid and complete all round. Nothing else in the image: no ground, no shadow, no plants, no people, no water, no glow, no text.
+
+A statue of the academy's founder: a robed old wizard carved in pale sandstone, standing calmly, one hand resting on a tall staff, the other holding a small armillary sphere against the chest, hood down, long beard. The statue stands on a square stepped sandstone plinth with gold trim and a blue panel with a gold star on its front. The figure is about twice a person's height; the whole piece is one solid carved block.

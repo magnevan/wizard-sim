@@ -15,13 +15,16 @@ import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
-import { applyMood, MOOD, MOOD_U, MOODS, sunAt, type Mood } from '../lab/mood';
-import { bakeLamps } from '../lab/lamp-bake';
+import { setWaterColours } from '../lab/kit-water';
+import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
+import { bakeContact, bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
+import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
+import { Lookout } from './lookout';
 import { Fader } from './fade';
-import { KitScene, hasScene } from './kit-scene';
+import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
@@ -62,11 +65,15 @@ export class View3D implements GameView {
   readonly scene = new THREE.Scene();
   readonly kit = new KitScene();
   readonly camera: Camera3D;
+  /** The camera's pull-out at lookouts, on trial (?lookout=). */
+  private readonly lookout = new Lookout();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
   /** The scenery people (townsfolk.ts): client only, by the clock. */
   readonly folk: Townsfolk;
+  /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
+  private readonly batteryView: BatteryView;
   readonly spells: Spells3D;
   /** The rune HUD and the marks over the world, on hudCanvas. */
   readonly hud: Hud3D;
@@ -76,6 +83,8 @@ export class View3D implements GameView {
   mood: Mood = MOODS.day;
   /** The night's lamp light (lab/lamp-bake.ts) and the glow at each lamp's head. */
   private lampMap: THREE.WebGLRenderTarget | null = null;
+  /** The scene's heights from above, while the mood has contact shade (lamp-bake.ts bakeHeights). */
+  private heightMap: THREE.WebGLRenderTarget | null = null;
   private lampGlow = new THREE.Group();
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
@@ -115,7 +124,15 @@ export class View3D implements GameView {
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
+    // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
+    let kicked = -1;
+    this.bodies.stops.onStop = (s) => {
+      if (s.at <= kicked || !s.heavy) return;
+      kicked = s.at;
+      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
+    };
     this.folk = new Townsfolk(this.scene);
+    this.batteryView = new BatteryView(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
@@ -133,18 +150,24 @@ export class View3D implements GameView {
    */
   setMood(): void {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
-    const m = (this.mood = applyMood(opt('mood') ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.setShadowSize(this.shadowAsk);
+    setWaterColours(m.water);
+    GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
     this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
+    this.heightMap?.dispose(); this.heightMap = null; MOOD_U.mdHeight.value = null;
     for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }
-    const lamps = this.kit.lamps;
+    const lamps = this.kit.lamps, [w, d] = this.kit.data.size;
+    // trees come out of their batches for a bake, so they can be left out of it
+    const trees = this.kit.canopies, batch = this.kit.batch;
+    const bake = <T>(fn: () => T): T => { for (const p of trees) batch?.cut(p, true); try { return fn(); } finally { for (const p of trees) batch?.cut(p, false); } };
+    if (m.contact) {
+      // the contact shade reads the scene's heights (kit-ground.ts cloudify)
+      this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees));
+      MOOD_U.mdHeight.value = this.heightMap.texture; MOOD_U.mdHBox.value.set(0, 0, 1 / w, 1 / d);
+    }
     if (m.lamps > 0 && lamps.length) {
-      const [w, d] = this.kit.data.size;
-      // trees come out of their batches for the bake, so they can be left out of it
-      const trees = this.kit.canopies, batch = this.kit.batch;
-      for (const p of trees) batch?.cut(p, true);
-      this.lampMap = bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, trees);
-      for (const p of trees) batch?.cut(p, false);
+      this.lampMap = bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, trees));
       MOOD_U.mdLamp.value = this.lampMap.texture; MOOD_U.mdLampBox.value.set(0, 0, 1 / w, 1 / d);
       const k = MOOD_U.mdLampOn.value;
       for (const l of lamps) {
@@ -166,6 +189,7 @@ export class View3D implements GameView {
     this.kit.dispose();
     this.ground.dispose();
     this.lampMap?.dispose();
+    this.heightMap?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.hudCanvas.remove();
@@ -185,6 +209,7 @@ export class View3D implements GameView {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
     this.setMood();
+    this.fader.dispose();   // the old scene's cut pieces get their own materials back
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
     this.fader.enabled = enabled;
@@ -265,8 +290,9 @@ export class View3D implements GameView {
     // a new room: the scene origin is its toScene (scene-map.ts), and the camera jumps
     if (w.def !== this.def) {
       this.def = w.def; setSceneOrigin(w.def); this.camera.reset();
-      if (hasScene(w.def.id) && w.def.id !== this.kit.name && w.def.id !== this.loading) {
-        void this.load(w.def.id).catch((err) => console.error(`the ${w.def.id} scene didn't load`, err));
+      const scene = sceneOf(w.def.id);
+      if (scene && scene !== this.kit.name && scene !== this.loading) {
+        void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
     // rollback corrections ease out over ~100 ms
@@ -280,7 +306,15 @@ export class View3D implements GameView {
       all.push(p);
       if (this.isLocal(s)) (b.downed[s] ? down : up).push(p);
     }
-    this.camera.follow(up.length ? up : down.length ? down : all, dt);
+    const spots = up.length ? up : down.length ? down : all;
+    if (spots.length) {
+      // the followed spots' middle (as follow takes it), moved and pulled out at a lookout (lookout.ts, on trial)
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of spots) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+      const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
+      this.camera.pull = look.pull;
+      this.camera.follow(look.pull > 1 ? [look] : spots, dt);
+    }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
       const X = sceneX(x), Z = sceneZ(y), g = this.kit.heightAt(X, Z);
@@ -289,6 +323,7 @@ export class View3D implements GameView {
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
     this.bodies.fx = (i, x, y) => this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.standAt = (i) => this.batteryView.standAt(w, i);   // a wizard driving a defence stands at its circle (view3d/battery.ts)
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
@@ -299,24 +334,41 @@ export class View3D implements GameView {
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
       alpha, localSeat: this.localSeat, cam: this.camera.cam, bodyAt: (i) => this.drawnAt(w, i, alpha),
-      castAt: (i) => { const p = this.bodies.castAt(i, hand); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
+      weaponAt: i => this.bodies.weaponAt(i),
+      weaponBase: i => this.bodies.weaponBase(i),
+      guardAt: i => this.bodies.guardAt(i),
+      staffTip: i => this.bodies.staffTip(i),
+      wardMesh: (i) => this.bodies.wardMesh(i),
+      castAt: (i) => { const d = this.batteryView.castAt(w, i, ground); if (d) return d; const p = this.bodies.castAt(i, hand); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
     prof.end();
     prof.begin('fader');
-    // hidden wizards: a hole through what stands between the camera and each local one (fade.ts)
+    // hidden wizards: a hole through what stands between the camera and each wizard, a partner's as well as your own (fade.ts)
     const targets: { x: number; y: number; z: number; h: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
-      if (b.kind[s] !== KIND.wizard || !w.seats.active[s] || !this.isLocal(s)) continue;
+      if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
       const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y);
-      targets.push({ x: p.x, y: p.y, z: p.z, h: WIZ_H });
+      const t = { x: p.x, y: p.y, z: p.z, h: WIZ_H };
+      if (this.isLocal(s)) targets.unshift(t); else targets.push(t);
     }
-    if (targets[0]) this.camera.fallbackY = targets[0].y;
+    if (targets[0]) this.camera.fallbackY = targets[0].y;   // a local wizard's, first
+    // and their soft contact shade (kit-ground.ts contactShade), in a mood that has it
+    MOOD_U.mdFeet.value.forEach((f, i) => { const t = targets[i]; if (t && this.mood.contact) f.set(t.x, t.z, t.y, 0.8); else f.set(0, 0, 0, 0); });
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
     sunAt(this.mood, t, this.sun.position); this.sun.target.position.copy(t);
+    // in a hazy mood: the haze below the lowest ground any wizard stands on, and the sun's way for the water's glitter (mood.ts)
+    if (this.scene.fog) {
+      let low = Infinity;
+      for (let s = 0; s < MAX_SEATS; s++) {
+        if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
+        const [x, y] = this.drawnAt(w, s, alpha); low = Math.min(low, ground(x, y).y);
+      }
+      hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, t, 1 / 0.6);
+    }
     // the light each wizard carries at night, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
       const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];
@@ -334,7 +386,8 @@ export class View3D implements GameView {
     prof.end();
     prof.begin('kit');
     syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-    if (this.kit.name === w.def.id) this.folk.sync(w.def.id, this.kit.data, (x, z) => this.kit.heightAt(x, z));
+    this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+    if (this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000);
     spinKit(now / 1000);
     prof.end();
@@ -358,7 +411,7 @@ export class View3D implements GameView {
     this.ground.enabled = optOn('groundbake');
     GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
     const t = this.camera.target;
-    this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.viewH, () => {
+    this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.span(), () => {
       const sheen = WEATHER.sheen.value, push = GROUND_U.grPush.value.map((p) => p.w);
       WEATHER.sheen.value = 0; for (const p of GROUND_U.grPush.value) p.w = 0;
       return () => { WEATHER.sheen.value = sheen; GROUND_U.grPush.value.forEach((p, i) => { p.w = push[i]; }); };
@@ -376,6 +429,6 @@ export class View3D implements GameView {
   }
 
   debug(): string {
-    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  baked ${this.ground.baked}  faded ${this.fader.count}  viewH ${this.camera.viewH}`;
+    return `draws ${this.info.calls}  tris ${(this.info.triangles / 1000).toFixed(0)}k  render ${this.renderMs.toFixed(1)}ms  baked ${this.ground.baked}  faded ${this.fader.count}  viewH ${this.camera.span().toFixed(1)}`;
   }
 }

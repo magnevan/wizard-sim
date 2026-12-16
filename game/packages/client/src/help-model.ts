@@ -315,8 +315,10 @@ const fmt = (x: Metric) => `${x.label} ${n1(x.v)}${x.unit}`;
 /** The numbers worth a glance: cost, damage (or healing) by element, statuses, reach, how long it lasts, hold. */
 export function spellStats(queue: readonly Element[], cast: Cast, d: SpellDescriptor, spec: SpellSpec): string[] {
   const out: string[] = [];
+  // Rule set D's cards name Bindings, but the sim still binds a Sigil rune for a Sigil spell and lets
+  // other made things (guards, stone armour, rock walls) stand until they break: say what the game does (#148).
   const kind = d.cost?.kind;
-  out.push(plural(runeCount(queue), 'RUNE') + (kind === 'bind' ? ', BINDS 1 SIGIL' : kind === 'stuff' ? ', STANDS' : ''));
+  out.push(plural(runeCount(queue), 'RUNE') + (kind === 'binding' ? (d.form === 'sigil' ? ', BINDS 1 SIGIL' : ', STANDS') : ''));
   const { metrics, note } = spellNumbers(queue, cast, spec);
   const dmg = metrics.filter(isDmg);
   if (dmg.length) out.push(dmg.map(fmt).join(' ') + (note ? ' ' + note : ''));
@@ -351,7 +353,7 @@ export function leadOf(queue: readonly Element[], spec: SpellSpec): Element | nu
  */
 export function scaleLine(queue: readonly Element[], cast: Cast): string {
   const spec = compile(queue, cast), lead = leadOf(queue, spec);
-  if (!lead || spec.shape === 'self' || spec.shape === 'double') return '';
+  if (!lead || spec.shape === 'self') return '';
   const L = name(lead).toUpperCase();
   if (queue.length >= QUEUE_MAX) return `QUEUE FULL: ${QUEUE_MAX} RUNES IS THE MOST`;
   const next = rules.addElement(queue, lead);

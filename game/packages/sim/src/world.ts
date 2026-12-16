@@ -7,9 +7,9 @@
  * always runs in slot order, so every peer visits entities in the same order.
  */
 import { ARENA, BODY, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
-import { EL, KEYED_EL, N_EL, elementName } from './elements';
+import { KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
-import { roomHash, type RoomDef, type Seg } from './room';
+import { roomHash, type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
 import { ROOM_DEFS } from './rooms.gen';
 import type { Mode, WorldOpts } from './mode';
@@ -62,7 +62,7 @@ export const navWindow = (d: Dims): [number, number, number] => {
   return [ww, wh, Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2))];
 };
 
-export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, double: 4 } as const;
+export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3 } as const;
 export const TEAM = { players: 1, enemies: 2 } as const;
 
 /** Wizards, dummies and enemies: everything that can be hit. Seats 0-3 own bodies 0-3. */
@@ -150,6 +150,8 @@ export interface Seats {
   // ---- Shield and Sigil on yourself ----
   /** Ward: WARD kind, what it resists (9 counts per seat), how much it can still absorb. */
   ward: Uint8Array; wardEls: Uint8Array; wardHp: Float64Array;
+  /** Stone armour's HP when cast: STRUCT.slabs slabs of a third of it each. */
+  wardMax: Float64Array;
   /** Who keeps this seat's ward up (it drains their Shield pool; a ward cast on an ally is still yours), -1 none. */
   wardBy: Int16Array;
   /** Sigil aura: what it carries (9 per seat) and ticks left. */
@@ -160,12 +162,6 @@ export interface Seats {
   weapon: Uint8Array; weaponEls: Uint8Array; weaponUses: Int32Array;
   /** Rune motes circling you. */
   motes: Uint8Array;
-  /**
-   * The stored spell (Sigil alone on Force): storeArm 1 while the staff waits for the next spell; then
-   * that spell's queue (storeQ, storeLen) and cast (storeCast, a CAST_ID) are held until an empty-queue Force releases them
-   * with no wind-up. It binds a Sigil rune from arming to release; storeBorn is when it was armed (for recalling the oldest).
-   */
-  storeArm: Uint8Array; storeQ: Uint8Array; storeLen: Uint8Array; storeCast: Uint8Array; storeBorn: Int32Array;
   /** The tick (+1; 0 none) of your last Sigil press with no free Sigil rune: a second within RHYTHM.dryTap is a dry double-tap. */
   drySigil: Int32Array;
   /** Ghost runes: per queue slot, what it still owes (bit 1 its element, or Ice's Water; bit 2 Ice's Cold). cast.ts. */
@@ -174,6 +170,10 @@ export interface Seats {
   guard: Uint8Array; guardHp: Float64Array; guardT: Int32Array; guardCharge: Float64Array;
   /** Ticks RMB has been held for a Strike or Heavy with no runes queued (0: not held). */
   handT: Int32Array;
+  /** A timed blow on its way to contact (ARMS.strikeStartup): ticks until it lands (0: none), which (1 Strike, 2 Heavy), and the Heavy's charge. */
+  blowT: Int32Array; blowK: Uint8Array; blowQ: Float64Array;
+  /** The tick after the seat's last bow shot (0: none): the bow stays drawn ARMS.bowLinger after it (hands.ts bowDrawn). */
+  bowShot: Int32Array;
   /** A guard's elements other than Shield and Sigil (9 per seat): the lead picks the guard, the others mix in (guards.ts). */
   guardEls: Uint8Array;
   /** Ticks left of the fixed recovery after a Retreat (no Retreat or Defend), and of the Prism's Phase (through bodies). */
@@ -184,10 +184,8 @@ export interface Seats {
   linkTo: Int16Array; linkT: Int32Array;
   /** Ticks a held weapon Special has channelled (the wand's Siphon, the hands' Mend); 0 when not. */
   specT: Int32Array;
-  /** Your Double's body, or -1; where it keeps itself relative to you; whether it paid for the current channel; where its beam reached. */
-  double: Int16Array; dblOX: Float64Array; dblOY: Float64Array; dblPaid: Uint8Array; dblEndX: Float64Array; dblEndY: Float64Array;
-  /** When the Double, and the wand or conjured weapon, were made (for recalling the oldest). */
-  dblBorn: Int32Array; wandBorn: Int32Array;
+  /** When the wand or conjured weapon was made (for recalling the oldest). */
+  wandBorn: Int32Array;
 }
 
 /**
@@ -237,9 +235,9 @@ export interface Zones {
   flags: Uint8Array; mod: Uint8Array; look: Uint8Array;
 }
 /** Payload flags. */
-export const PF = { heal: 1, scald: 2, freeze: 4, lensed: 8, pin: 16, coated: 32, arc: 64, land: 128 } as const;
+export const PF = { heal: 1, scald: 2, freeze: 4, pin: 16, coated: 32, arc: 64, land: 128 } as const;
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
-export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8 } as const;
+export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8, hail: 9 } as const;
 
 /** The floor: one byte of surface per cell, plus ticks left. */
 export const SURF = { none: 0, water: 1, ice: 2, fire: 3 } as const;
@@ -353,7 +351,7 @@ export interface Devices {
   /** Turrets: ticks left of the spray, beam or arc they're channelling (0 = none). Its far end is x2, y2. */
   chan: Int32Array;
 }
-export const DEVICE = { none: 0, turret: 1, glyph: 2, lineglyph: 3, orbital: 4, lens: 5 } as const;
+export const DEVICE = { none: 0, turret: 1, glyph: 2, lineglyph: 3, orbital: 4 } as const;
 
 /** The arena's wave director. Survive adds the altar pick between waves and the run's end. */
 export const PHASE_ENC = { off: 0, lull: 1, wave: 2, breather: 3, pick: 4, over: 5 } as const;
@@ -536,6 +534,8 @@ export interface World {
   terrain: Terrain;
   /** The rules this world runs under besides the core game (not state: fixed by the room; mode.ts, modes.ts). */
   mode: Mode;
+  /** Where seat i's wizard appears as it joins (not state: fixed as the world is made): the room's starts, or round the gate the party came in by (arrive.ts). */
+  starts: readonly Pt[];
   /** [0] = tick, [1] = seed. */
   clock: Uint32Array;
   rng: RngState;
@@ -580,9 +580,9 @@ function seats(n: number): Seats {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), attune: i32(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
-    ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
-    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), storeArm: u8(n), storeQ: u8(n * QUEUE_MAX), storeLen: u8(n), storeCast: u8(n), storeBorn: i32(n), drySigil: i32(n), owe: u8(n * QUEUE_MAX),
-    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), double: new Int16Array(n).fill(-1), dblOX: f64(n), dblOY: f64(n), dblPaid: u8(n), dblEndX: f64(n), dblEndY: f64(n), dblBorn: i32(n), wandBorn: i32(n),
+    ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
+    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), owe: u8(n * QUEUE_MAX),
+    guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
     specT: i32(n),
   };
@@ -650,7 +650,7 @@ export const stackOf = (w: World, i: number, pu: number): number => (w.run && i 
 /** True when device `k` binds no Sigil rune: a turret of a seat with Clockwork. Dismissing or recalling it gives none back. */
 export const freeDevice = (w: World, k: number): boolean =>
   !!w.run && w.devices.type[k] === DEVICE.turret && stackOf(w, w.devices.owner[k], PU.clockwork) > 0;
-/** Lingering: how many times as long what `src` places or leaves lingering lasts (1 without it; a Double's or an enemy's spells never). */
+/** Lingering: how many times as long what `src` places or leaves lingering lasts (1 without it; an enemy's spells never). */
 export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerLife : 1);
 /** Lingering: how many times as wide what `src` places or leaves lingering is. */
 export const lingerSize = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerSize : 1);
@@ -681,8 +681,7 @@ export function runeRate(w: World, i: number, id: number, full: number): number 
     for (let k = 0; k < s.queueLen[i]; k++) {
       const q = s.queue[i * QUEUE_MAX + k], o = s.owe[i * QUEUE_MAX + k];
       if (!o) continue;
-      if (q === e && o & 1 && q !== EL.ice) n++;
-      if (q === EL.ice && ((e === EL.water && o & 1) || (e === EL.cold && o & 2))) n++;
+      n += slotHolds(q, o, e, false);
     }
     return n;
   };
@@ -700,7 +699,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   const room = opts.room ?? 'sanctum', def = ROOMS[room], dims = ROOM_DIMS[room], cells = dims.gw * dims.gh;
   const win = navWindow(dims), winCells = win[0] * win[1];
   const w: World = {
-    dims, def, terrain: createTerrain(def), mode,
+    dims, def, terrain: createTerrain(def), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
     surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) },
@@ -733,11 +732,11 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   return w;
 }
 
-/** A player takes seat `i`: its wizard appears at the seat's start spot with full rune pools. */
+/** A player takes seat `i`: its wizard appears at the seat's start spot (w.starts) with full rune pools. */
 export function joinSeat(w: World, i: number): void {
   if (w.seats.active[i]) return;
   w.seats.active[i] = 1;
-  spawnBody(w, i, KIND.wizard, TEAM.players, w.def.starts[i][0], w.def.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
+  spawnBody(w, i, KIND.wizard, TEAM.players, w.starts[i][0], w.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
   for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
 }
 
@@ -760,7 +759,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
 export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.length && k < w.terrain.n;
 
 export const tickOf = (w: World): number => w.clock[0];
-/** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy, a Double)? */
+/** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy)? */
 export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
 
 /** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list. */

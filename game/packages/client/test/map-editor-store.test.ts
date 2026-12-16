@@ -162,3 +162,20 @@ describe("map editor store: a save keeps the sim's room in step", () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe("map editor store: the game's F9 pins", () => {
+  it('a pin keeps its picture beside the scene, and a user reply brings it back as unseen', async () => {
+    const { s } = await open();
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64');
+    const { pin } = s.pinOp({ op: 'add', note: 'too long a walk', author: 'user', anchor: { x: 1, y: 1, sim: [-2, 3] }, shot: `data:image/jpeg;base64,${jpeg}` }) as { pin: { id: string; shot?: string } };
+    expect(pin.shot).toBe(`${pin.id}.jpg`);
+    expect(readFileSync(s.shotPath(pin.id)).toString('base64')).toBe(jpeg);
+    expect(s.pins[0].anchor.sim).toEqual([-2, 3]);
+    s.pinOp({ op: 'seen', ids: [pin.id] });
+    s.pinOp({ op: 'reply', id: pin.id, text: 'noted', author: 'walker' });
+    expect(s.pins[0].seen).toBe(true);
+    s.pinOp({ op: 'reply', id: pin.id, text: 'agreed, shorten it', author: 'user' });
+    expect(s.pins[0].seen).toBe(false);
+    expect(() => s.shotPath('p99')).toThrow(/no picture/);
+  });
+});

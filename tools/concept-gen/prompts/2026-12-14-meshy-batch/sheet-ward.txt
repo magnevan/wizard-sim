@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as sheet-ward.png in the current directory. Reply with just the file name.
+
+The attached image is a painting of our wizard academy's courtyard: stylised 3D game art, warm sandstone, gold trim, deep blue accents, warm morning light. Match its style exactly.
+
+Draw a sheet of four separate game assets for an image-to-3D tool, in exactly that style, on a plain light grey background, all standing on one shared ground line in a single row, with wide even gaps between them (about half an object's width of plain background), so no two touch or overlap. All are seen from slightly above in the same three-quarter view, each upright on its own with nothing under it, at one consistent scale. Each object is solid and complete all round.
+From left to right: a ward pylon, a tall slender sandstone obelisk about three times a person's height, ringed by three gold bands, with an empty round gold socket near the top where a crystal will sit; a squat ward marker stone, waist high, carved with a gold star glyph; an iron fire brazier on three legs with a gold rim, empty; a wooden spear and shield rack with three plain spears and one round shield.
+Nothing else in the image: no ground, no shadows joining them, no plants, no people, no water, no smoke, no fire, no glow, no text.

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = join(__dirname, '../src');
 const files = readdirSync(SRC).filter((f) => f.endsWith('.ts'));
 /** The spell rules run inside every sim step too (generated from the Atlas, `npm run sync-rules`). */
-const RULES = join(__dirname, '../../rules/src/rules-c.gen.js');
+const RULES = join(__dirname, '../../rules/src/rules-d.gen.js');
 
 const MATH: [RegExp, string][] = [
   [/\bMath\.(random|sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log2|log10|log1p|pow|hypot|cbrt)\b/, 'not bit-identical across JS engines: use trig.ts or exact ops'],
@@ -25,6 +25,16 @@ const BANNED: [RegExp, string][] = [
   [/\bnew (Map|Set|WeakMap)\b/, 'gameplay state lives in typed arrays (Map/Set order depends on insertion history)'],
   [/\bimport\s*\(/, 'no dynamic imports in the sim'],
 ];
+
+/** A source file with LF line endings, so a Windows (CRLF) checkout scans the same as CI. */
+function readSource(path: string): string {
+  return lf(readFileSync(path, 'utf8'));
+}
+
+/** The text with CRLF and lone CR line ends turned into LF (`.` stops at `\r`, so `//.*$` misses CRLF comments). */
+function lf(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
+}
 
 /** The source with comments and string contents blanked, line numbers kept. */
 function codeOf(text: string): string[] {
@@ -50,7 +60,7 @@ export function importsOf(text: string): string[] {
 describe('sim source purity', () => {
   for (const f of files) {
     it(f, () => {
-      const text = readFileSync(join(SRC, f), 'utf8');
+      const text = readSource(join(SRC, f));
       const problems = scan(f, text, BANNED);
       for (const m of importsOf(text)) if (!m.startsWith('./') && m !== '@wizard-sim/rules') problems.push(`${f}: imports ${m}  <- the sim may only import itself and @wizard-sim/rules`);
       expect(problems).toEqual([]);
@@ -59,8 +69,13 @@ describe('sim source purity', () => {
 
   // The rules file is a browser/node UMD (it touches window/globalThis only to export itself) and uses
   // `new Set` as a local de-duplicate, whose order is insertion order; the numeric and ordering rules still apply.
-  it('rules-c.gen.js', () => {
-    expect(scan('rules-c.gen.js', readFileSync(RULES, 'utf8'), MATH)).toEqual([]);
+  it('rules-d.gen.js', () => {
+    expect(scan('rules-d.gen.js', readSource(RULES), MATH)).toEqual([]);
+  });
+
+  it('scans a CRLF checkout like an LF one', () => {
+    const src = 'const a = 1; // the window\r\nconst b = Math.sin(a);\r\n';
+    expect(scan('x.ts', lf(src), BANNED)).toEqual(['x.ts:2: const b = Math.sin(a);  <- not bit-identical across JS engines: use trig.ts or exact ops']);
   });
 
   it('sees imports split over several lines', () => {

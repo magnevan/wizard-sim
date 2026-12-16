@@ -18,9 +18,10 @@ import { burstEvent, disc } from './effects';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
-import { HIT_KIND, addKnock, applyHit, ignite, setHitKind } from './hit';
+import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock } from './hit';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
+import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
 import { TERRAIN_HIT, damageWall, segDist } from './walls';
@@ -51,19 +52,19 @@ function chillHolds(w: World, i: number): boolean {
 
 const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
 
-/** The wizard (or Double: enemies want it more) to go after. */
+/** The wizard to go after. */
 function nearestWizard(w: World, i: number): number {
   const b = w.bodies;
   let best = -1, bd = Infinity;
   for (let s = 0; s < b.kind.length; s++) {
     const k = b.kind[s];
-    if (!(k === KIND.wizard && !b.downed[s]) && k !== KIND.double) continue;
-    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]) - (k === KIND.double ? STRUCT.doubleTaunt : 0);
+    if (!(k === KIND.wizard && !b.downed[s])) continue;
+    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (d < bd) { bd = d; best = s; }
   }
   return best;
 }
-const isPrey = (w: World, t: number) => (w.bodies.kind[t] === KIND.wizard && !w.bodies.downed[t]) || w.bodies.kind[t] === KIND.double;
+const isPrey = (w: World, t: number) => w.bodies.kind[t] === KIND.wizard && !w.bodies.downed[t];
 
 function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = state; w.bodies.aiT[i] = 0; }
 
@@ -79,13 +80,14 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     d *= land;
   }
   if (t < MAX_SEATS && s.ward[t] === WARD.stone) {
-    d *= 0.6;
+    d = slabBlock(w, t, d);
     // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on).
     const coat = s.wardEls.slice(t * N_EL, t * N_EL + N_EL);
     coat[EL.earth - 1] = 0;
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
+    if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
@@ -124,7 +126,7 @@ export function tickEnemies(w: World): void {
     }
     b.target[i] = t;
     if (t < 0) continue;
-    const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), gap = d - b.r[i] - b.r[t];
+    const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     turnToward(w, i, atan2Turns(dy, dx));
     const speed = a.speed * b.speedMult[i] * chillPace(b.chill[i]);
 

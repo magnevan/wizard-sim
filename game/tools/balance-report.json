@@ -11,7 +11,8 @@
   "sigil": 3,
   "fire": 5,
   "earth": 4,
-  "ice": 0
+  "ice": 0,
+  "steam": 0
  },
  "surviveStart": 2,
  "spells": [
@@ -332,11 +333,11 @@
    "queue": "water+fire",
    "cast": "place",
    "runes": 2,
-   "seconds": 0.88,
+   "seconds": 0.87,
    "damage": 30,
    "heal": 0,
    "crowd": 150,
-   "dps": 34,
+   "dps": 35,
    "perRune": 15
   },
   {
@@ -1274,13 +1275,13 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 3.5,
+   "cleared": 4,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 7,
-   "wipes": 3.3,
-   "kills": 28.5,
-   "damageTaken": 1320.3,
+   "downs": 6.5,
+   "wipes": 3,
+   "kills": 31.3,
+   "damageTaken": 1394.5,
    "clearSeconds": [
     8.2,
     20.2,
@@ -1309,10 +1310,10 @@
    "cleared": 3.3,
    "clearedMin": 3,
    "clearedMax": 4,
-   "downs": 4,
+   "downs": 4.3,
    "wipes": 1.8,
-   "kills": 26.3,
-   "damageTaken": 1022.3,
+   "kills": 29.5,
+   "damageTaken": 1086.8,
    "clearSeconds": [
     8.2,
     9.4,
@@ -1324,10 +1325,10 @@
    "cleared": 4.5,
    "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 7.5,
-   "wipes": 3,
-   "kills": 35,
-   "damageTaken": 1285.8,
+   "downs": 8,
+   "wipes": 3.3,
+   "kills": 35.5,
+   "damageTaken": 1232,
    "clearSeconds": [
     8.2,
     12.7,
@@ -1341,10 +1342,10 @@
    "cleared": 3.5,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 5,
+   "downs": 5.3,
    "wipes": 2,
-   "kills": 24.8,
-   "damageTaken": 1151.5,
+   "kills": 27.3,
+   "damageTaken": 1125,
    "clearSeconds": [
     58,
     48.1,

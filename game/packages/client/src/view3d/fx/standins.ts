@@ -238,6 +238,7 @@ export class Standins {
           if (ty === ZONE.frost && !this.standin.cold) break;   // Freezing fog (zone-fog.ts)
           if (ty === ZONE.steam && !this.standin.steam) break;   // the Steam cloud (zone-fog.ts, steam)
           if (ty === ZONE.spring && isLifeSpring(w, k) && !this.standin.life) break;   // the Healing spring (life.ts)
+          if (ty === ZONE.spark && !this.standin.guards) break;   // the Spark guard's charged ground (guards.ts sparkGround)
           const Q = ty === ZONE.steam ? STEAM : ty === ZONE.frost ? palOf(EL.cold) : ty === ZONE.spring ? palOf(EL.life) : ty === ZONE.spark ? palOf(EL.lightning) : P;
           const pulse = 0.85 + 0.15 * Math.sin(t * 3 + k);
           B.ring(B.tintBuf, x, y, 0, r, Q.deep, 0.15 * fadeOut, Q.mid, 0.35 * fadeOut * pulse);
@@ -666,6 +667,7 @@ export class Standins {
           break;
         }
         case 'blink': {
+          if (this.drawnElsewhere(r)) break;   // the Spark guard's Retreat (guards.ts sparkGround)
           if (!this.standin.shield) { this.blink.draw(B, r, age); break; }
           const Q = palOf(EL.shield);
           B.strip(B.tintBuf, r.x, r.y, r.x2, r.y2, 0.5, Q.mid, 0.1 * fade, Q.mid, 0.5 * fade);

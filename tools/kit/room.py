@@ -155,12 +155,24 @@ def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
     return out
 
 
+LEAF_GAP = 0.05     # u: a grand gate leaf stops this short of the opening's middle (kit-fence.ts grandGate)
+
+
 def fence_walls(it):
     """A wall or fence run (compile.py's fence.run, tools/kit/fences.py) -> wall segments in scene u along its centre line:
     each solid span, and each gate that is shut; an open gate leaves its opening clear. Every style blocks, the low
     ones too (a wizard does not climb a 1 m wall; nothing in the sim jumps)."""
     out = [(s[0], s[1], s[3], s[4]) for s in it.get('spans', [])]
     out += [(g[0], g[1], g[2], g[3]) for g in it.get('gates', []) if g[6]]
+    # an open gate given a swing (a road's gate swung back along its edges) has its two leaves stand solid where they
+    # stand: each half the opening, hinged at its edge and turned by the swing (kit-fence.ts grandGate draws the same)
+    for g in it.get('gates', []):
+        if g[6] or len(g) < 8: continue
+        dx, dy = g[2] - g[0], g[3] - g[1]; L = math.hypot(dx, dy)
+        if L < 1e-6: continue
+        w, sw = L / 2 - LEAF_GAP, math.radians(g[7])
+        for (hx, hy), a in (((g[0], g[1]), math.atan2(dy, dx) + sw), ((g[2], g[3]), math.atan2(-dy, -dx) - sw)):
+            out.append((hx, hy, hx + w * math.cos(a), hy + w * math.sin(a)))
     return out
 
 

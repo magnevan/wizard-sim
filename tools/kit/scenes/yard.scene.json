@@ -110,10 +110,18 @@
     {"id": "tower-2", "kind": "building", "building": "yard-tower", "at": [28.489, 6.694], "front": "S", "turn": 201.7, "name": "the tower at the ranges' east kink"},
     {"id": "tower-3", "kind": "building", "building": "yard-tower-end", "at": [35.83, 12.195], "front": "S", "turn": 232, "name": "the tower at the east end of the ranges"},
     {"id": "armoury", "kind": "building", "building": "yard-armoury", "at": [5.861, 19.569], "front": "S", "turn": 132, "name": "the armoury: its door to the rack"},
-    {"id": "gate-lane", "kind": "building", "building": "gate-standard", "at": [49, 30.875], "front": "S", "name": "the yard's gate on the lane in from the north road"},
-    {"kind": "vignette", "id": "gate-lane-d1", "piece": "dress.hook-lamp", "at": [47.333, 35.833], "front": "S", "name": "a lamp by the gate's pier"},
-    {"kind": "vignette", "id": "gate-lane-d2", "piece": "dress.banner", "at": [43.583, 28.5], "front": "S", "name": "a banner outside the gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}},
-    {"kind": "vignette", "id": "gate-lane-d3", "piece": "dress.hook-lamp", "at": [50.667, 35.833], "front": "S", "name": "a lamp by the gate's pier"},
-    {"kind": "vignette", "id": "gate-lane-d4", "piece": "dress.banner", "at": [54.417, 28.5], "front": "S", "name": "a banner outside the gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}}
+    {"id": "gate-lane-lodge-n", "kind": "building", "building": "gate-lodge", "at": [46.5, 29.167], "front": "S", "name": "the yard's gate on the lane in from the north road: the lodge north of the road"},
+    {"id": "gate-lane-lodge-s", "kind": "building", "building": "gate-lodge", "at": [46.5, 35.833], "front": "S", "name": "the yard's gate on the lane in from the north road: the lodge south of the road"},
+    {"id": "gate-lane-leaves", "kind": "fence", "name": "the yard's gate on the lane in from the north road: its iron leaves, open", "style": "gateway", "h": 2.4, "pts": [[46.5, 29.167], [46.5, 35.833]], "gates": [{"at": [46.5, 32.5], "w": 8.15, "swing": 90}]},
+    {"id": "gate-lane-wall-n", "kind": "fence", "name": "the yard's gate on the lane in from the north road: the low wall east from its north lodge", "style": "garden", "h": 1.4, "pts": [[46.5, 29.167], [51, 29.167]]},
+    {"id": "gate-lane-wall-s", "kind": "fence", "name": "the yard's gate on the lane in from the north road: the low wall east from its south lodge", "style": "garden", "h": 1.4, "pts": [[46.5, 35.833], [51, 35.833]]},
+    {"kind": "vignette", "id": "gate-lane-banner-n", "piece": "dress.banner", "at": [44.667, 29.167], "front": "S", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}, "name": "the yard's gate on the lane in from the north road: a banner by its lodge"},
+    {"kind": "vignette", "id": "gate-lane-banner-s", "piece": "dress.banner", "at": [44.667, 35.833], "front": "S", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}, "name": "the yard's gate on the lane in from the north road: a banner by its lodge"},
+    {"kind": "vignette", "id": "gate-lane-lamp-n", "piece": "dress.hook-lamp", "at": [48.183, 29.95], "front": "S", "name": "the yard's gate on the lane in from the north road: a lamp by the road"},
+    {"kind": "vignette", "id": "gate-lane-lamp-s", "piece": "dress.hook-lamp", "at": [48.183, 35.05], "front": "S", "name": "the yard's gate on the lane in from the north road: a lamp by the road"},
+    {"kind": "setpiece", "id": "gate-lane-plant-1", "piece": "setpiece.lavender", "at": [48.75, 27.867], "front": "S", "name": "the yard's gate on the lane in from the north road: planting at its wall's foot"},
+    {"kind": "setpiece", "id": "gate-lane-plant-2", "piece": "setpiece.bush-lilac", "at": [50.325, 28.067], "front": "S", "name": "the yard's gate on the lane in from the north road: planting at its wall's foot"},
+    {"kind": "setpiece", "id": "gate-lane-plant-3", "piece": "setpiece.bush-white", "at": [48.75, 36.833], "front": "S", "name": "the yard's gate on the lane in from the north road: planting at its wall's foot"},
+    {"kind": "setpiece", "id": "gate-lane-plant-4", "piece": "setpiece.lavender", "at": [50.325, 37.033], "front": "S", "name": "the yard's gate on the lane in from the north road: planting at its wall's foot"}
   ]
 }

@@ -207,10 +207,16 @@
     {"kind": "marker", "id": "armillary", "at": [47.5, 40], "tag": "landmark", "name": "the armillary"},
     {"kind": "marker", "id": "lookout-plaza", "at": [51.5, 30.5], "tag": "lookout", "name": "the overlook bay: a lookout over the sunk plaza (the pull-out test)"},
     {"kind": "marker", "id": "lookout-plaza-at", "at": [47.5, 42], "name": "what the overlook bay shows: the plaza round the armillary"},
-    {"id": "gatehouse-main", "kind": "building", "building": "gate-main", "at": [91.75, 15.375], "front": "S", "name": "the main gate at the east road's end, on to the battery: tower and lodge north of the road, its pier toward the camera"},
-    {"kind": "vignette", "id": "gatehouse-main-d1", "piece": "dress.hook-lamp", "at": [90.083, 20.083], "front": "S", "name": "a lamp by the main gate's pier"},
-    {"kind": "vignette", "id": "gatehouse-main-d2", "piece": "dress.banner", "at": [86.333, 13], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}},
-    {"kind": "vignette", "id": "gatehouse-main-d3", "piece": "dress.hook-lamp", "at": [93.417, 20.083], "front": "S", "name": "a lamp by the main gate's pier"},
-    {"kind": "vignette", "id": "gatehouse-main-d4", "piece": "dress.banner", "at": [97.167, 13], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}}
+    {"id": "gate-main-lodge-n", "kind": "building", "building": "gate-lodge-main", "at": [93, 12.967], "front": "S", "name": "the main gate at the east road's end, on to the battery: the lodge north of the road"},
+    {"id": "gate-main-lodge-s", "kind": "building", "building": "gate-lodge-main", "at": [93, 20.033], "front": "S", "name": "the main gate at the east road's end, on to the battery: the lodge south of the road"},
+    {"id": "gate-main-leaves", "kind": "fence", "name": "the main gate at the east road's end, on to the battery: its iron leaves, open", "style": "gateway", "h": 3, "pts": [[93, 12.967], [93, 20.033]], "gates": [{"at": [93, 16.5], "w": 7.95, "swing": 90}]},
+    {"id": "gate-main-wall-n", "kind": "fence", "name": "the main gate at the east road's end, on to the battery: the low wall east from its north lodge", "style": "garden", "h": 1.5, "pts": [[93, 12.967], [99, 12.967]]},
+    {"id": "gate-main-wall-s", "kind": "fence", "name": "the main gate at the east road's end, on to the battery: the low wall east from its south lodge", "style": "garden", "h": 1.5, "pts": [[93, 20.033], [99, 20.033]]},
+    {"kind": "vignette", "id": "gate-main-banner-n", "piece": "dress.banner", "at": [90.917, 12.967], "front": "S", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}, "name": "the main gate at the east road's end, on to the battery: a banner by its lodge"},
+    {"kind": "vignette", "id": "gate-main-banner-s", "piece": "dress.banner", "at": [90.917, 20.033], "front": "S", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}, "name": "the main gate at the east road's end, on to the battery: a banner by its lodge"},
+    {"kind": "vignette", "id": "gate-main-lamp-n", "piece": "dress.hook-lamp", "at": [94.933, 13.95], "front": "S", "name": "the main gate at the east road's end, on to the battery: a lamp by the road"},
+    {"kind": "vignette", "id": "gate-main-lamp-s", "piece": "dress.hook-lamp", "at": [94.933, 19.05], "front": "S", "name": "the main gate at the east road's end, on to the battery: a lamp by the road"},
+    {"kind": "setpiece", "id": "gate-main-plant-1", "piece": "setpiece.lavender", "at": [96, 11.667], "front": "S", "name": "the main gate at the east road's end, on to the battery: planting at its wall's foot"},
+    {"kind": "setpiece", "id": "gate-main-plant-2", "piece": "setpiece.bush-lilac", "at": [98.1, 11.867], "front": "S", "name": "the main gate at the east road's end, on to the battery: planting at its wall's foot"}
   ]
 }

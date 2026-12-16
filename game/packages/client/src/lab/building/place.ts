@@ -38,10 +38,12 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   if (!inner) return g;
   const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
   let index = -1;
+  const plans: { poly: [number, number][]; top: number }[] = [];
   for (const vol of [...inner.children]) {
     const id = vol.userData.vol as string | undefined;
     if (id === undefined) continue;
     index++;
+    plans.push({ poly: vol.userData.plan ?? [], top: vol.userData.top ?? 0 });
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
     vol.updateMatrix();
@@ -70,7 +72,28 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
     }
     inner.add(out);
   }
+  g.userData.fadeLinks = rangeLinks(plans);
   return g;
+}
+
+/**
+ * Which volumes go with which when the game fades one (view3d/fade.ts), by index: those whose plans overlap it (not
+ * merely touch) and stand no taller, as a wing on a range, so no part of the range is left standing solid. A taller
+ * piece over it (a corner tower) stays.
+ */
+export function rangeLinks(plans: readonly { poly: readonly (readonly [number, number])[]; top: number }[]): number[][] {
+  const box = plans.map(({ poly }) => {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  });
+  const links = plans.map(() => [] as number[]);
+  for (let i = 0; i < plans.length; i++) for (let j = i + 1; j < plans.length; j++) {
+    const [a, b] = [box[i], box[j]], dx = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), dy = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+    if (dx <= 0.05 || dy <= 0.05) continue;
+    if (plans[j].top <= plans[i].top) links[i].push(j);
+    if (plans[i].top <= plans[j].top) links[j].push(i);
+  }
+  return links;
 }
 /**
  * A geometry of loose triangles indexed: corners whose every attribute is the same, bit for bit, become one vertex

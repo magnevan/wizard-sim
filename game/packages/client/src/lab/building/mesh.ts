@@ -177,6 +177,7 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     g.add(m);
   }
   g.userData.vol = v.id;
+  g.userData.plan = v.poly; g.userData.top = v.top;   // for the game's fade: which volumes make one range (place.ts mergeBuilding)
   return g;
 }
 export function disposeGroup(g: THREE.Object3D) {

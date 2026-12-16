@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
-import { fitStraights, flightUpper, smoothLine, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
+import { contactBand, fitStraights, flightUpper, footTufts, mitres, smoothLine, squareBack, stairProfile, stepFoot, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP, tintOf } from '../src/lab/kit-steps';
+import type { Run } from '../src/lab/kit-masonry';
 import type { WallSeg } from '../src/lab/kit-masonry';
 import type { Pt } from '../src/lab/building/model';
 
@@ -205,5 +206,62 @@ describe('steps as runs', () => {
     const court = d.instances.filter((i: { p: string; x: number; y: number; style?: string }) => i.p.startsWith('connector.flight') && i.style !== 'ramp' && Math.hypot(i.x - 373 + 65, i.y - 233 - 40) < 30);
     expect(court.length).toBeGreaterThan(1);
     for (const f of court) expect(flightUpper(f, plan, d.floors)).toBe('cobble');
+  });
+  test('two straights either side of a short bend each keep their own straight back edge', () => {
+    // metres: 6 m at a slant, a bend of two short turns, 6 m east; the second straight's top course is deeper, and the
+    // bend is shorter than the ease, so each straight's ease reaches into the other
+    const line: Pt[] = [];
+    let p: Pt = [0, 0], a = 0.1;
+    const walk = (n: number, turn: number) => { for (let k = 0; k < n; k++) { line.push(p); a -= turn; p = [p[0] + 0.2 * Math.cos(a), p[1] + 0.2 * Math.sin(a)]; } };
+    walk(30, 0); walk(2, 0.05); walk(31, 0);
+    line.push(p);
+    const ms = mitres(line, false), split = 31, back = line.map((_, i) => (i <= split ? 0.4 : 0.9));
+    const out = squareBack(line, ms, back, false);
+    const off = (ks: number[]) => {
+      const q0 = out[ks[0]], q1 = out[ks[ks.length - 1]], l = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+      return Math.max(...ks.map((k) => Math.abs((q1[0] - q0[0]) * (out[k][1] - q0[1]) - (q1[1] - q0[1]) * (out[k][0] - q0[0])) / l));
+    };
+    const range = (i: number, j: number) => Array.from({ length: j - i + 1 }, (_, k) => i + k);
+    expect(off(range(0, 29))).toBeLessThan(0.002);
+    expect(off(range(33, line.length - 1))).toBeLessThan(0.002);
+  });
+  test('the tint comes from the upper floor\'s tinted family, else the lower floor\'s, else the upper\'s own', () => {
+    expect(tintOf('meadow', 'cobble')).toBe('cobble');
+    expect(tintOf('cobble', 'meadow')).toBe('cobble');
+    expect(tintOf('flags', 'meadow')).toBe('flags');
+    expect(tintOf(undefined, undefined)).toBeUndefined();
+    // a flight touching no run: from a meadow at its head down into a cobbled court, it takes the court's tint
+    const sq = (x: number, y: number, w: number) => [[[[x, y], [x + w, y], [x + w, y + w], [x, y + w]]]];
+    const floors = [{ h: 1, mat: 'meadow', polys: sq(0, -10, 10) }, { h: 0, mat: 'cobble', polys: sq(0, 2, 10) }];
+    expect(flightUpper({ x: 2, y: 0, x2: 6, y2: 0, h: 1, low: 0, dx: 0, dy: 1, len: 2 }, [], floors)).toBe('cobble');
+  });
+  test('a flight touching two runs takes the nearest one\'s tint, whatever their order', () => {
+    const run = (y: number): Run => ({ pts: [[0, y], [10, y]], closed: false, h: 1, low: 0 } as unknown as Run);
+    const near = { r: run(-1), upper: 'near' }, far = { r: run(-4), upper: 'far' };
+    const f = { x: 2, y: 0, x2: 6, y2: 0, h: 1, low: 0, dx: 0, dy: 1, len: 2 };
+    expect(flightUpper(f, [far, near])).toBe('near');
+    expect(flightUpper(f, [near, far])).toBe('near');
+  });
+  test('on every run, the contact band never folds over itself, and fades out at an open end', () => {
+    const bad: string[] = [];
+    for (const { sc, plan } of scenes) for (const { r, keep, pin } of plan) {
+      const { line, prof } = stepRunParts(r, keep, pin);
+      if (line.length < 2) continue;
+      const { inner, outer, alpha } = contactBand(stepFoot(line, prof[1][0], r.closed), r.closed), n = line.length;
+      for (let i = 0; i < (r.closed ? n : n - 1); i++) {
+        const j = (i + 1) % n, e = [inner[j][0] - inner[i][0], inner[j][1] - inner[i][1]], f = [outer[j][0] - outer[i][0], outer[j][1] - outer[i][1]];
+        if (e[0] * f[0] + e[1] * f[1] <= 0) bad.push(`${sc} run at ${r.pts[0].map((v) => v.toFixed(0))}: quad ${i} folds`);
+      }
+      if (!r.closed && (alpha[0] > 1e-6 || alpha[n - 1] > 1e-6)) bad.push(`${sc} run at ${r.pts[0]}: open end not faded`);
+    }
+    expect(bad).toEqual([]);
+  });
+  test('the foot\'s tufts keep their spacing across segments shorter than it', () => {
+    // 2 m of foot in 5 cm segments
+    const foot = Array.from({ length: 41 }, (_, i) => ({ p: [i * 0.05, 0] as Pt, out: [0, 1] as Pt }));
+    const t = footTufts(foot, false, 0);
+    expect(t.length).toBeGreaterThanOrEqual(Math.floor(2 / (0.26 * 0.6)));
+    expect(t.length).toBeLessThanOrEqual(Math.ceil(2 / (0.26 * 0.6)) + 1);
+    for (let k = 1; k < t.length; k++) expect(t[k].x - t[k - 1].x).toBeCloseTo(0.26, 3);
   });
 });

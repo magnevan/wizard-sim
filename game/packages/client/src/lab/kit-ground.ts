@@ -1143,7 +1143,7 @@ float leafShade(vec3 wp) {
   if (lfPatch <= 0.0) return 0.0;
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
-  vec2 l = (vec2(dot(q, a) * sy * 1.6, dot(q, b)) + sway) / (1.0 * sz);   // stretched away from a low sun
+  vec2 l = (vec2(dot(q, a) * sy * 0.7, dot(q, b)) + sway) / (1.6 * sz);   // streaked away from a low sun
   float lv = clN(l) * 0.5 + clN(l * 2.3 + 7.1) * 0.32 + clN(l * 5.3 + 3.3) * 0.18;
   return lfPatch * smoothstep(0.34, 0.48, lv) * clShadeK.x;   // holes in the crowns let flecks of sun through
 }

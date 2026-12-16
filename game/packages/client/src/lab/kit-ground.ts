@@ -768,9 +768,10 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     c = mix(c, fw.rgb * vec3(0.96, 0.95, 0.92), fw.a * flowerCover);
     c = mix(c, sp.rgb, sp.a * flowerCover);
   }
-  // dry spots: here and there the short grass thins and yellows (the target's sunburnt patches)
+  // dry spots: here and there the short grass thins and yellows (the target's sunburnt patches). It keeps the grass's
+  // own light and dark, only warmer: pulled toward its grey, a spot reads as a see-through ghost over the lawn.
   float dryS = smoothstep(0.68, 0.84, lwN(p * 0.16 + 19.0) * 0.7 + lwN(p * 0.6 + 4.0) * 0.3) * (1.0 - lg) * (1.0 - bare);
-  c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.32, 1.18, 0.7), dryS * 0.55);
+  c = mix(c, c * vec3(1.16, 1.04, 0.66), dryS * 0.55);
   // the earth: the weathered paving's own tile, so paths and paving share one ground, with relief (groundEarthT);
   // damper at the grass's edge and in shade, the soil damp in its furrows
   // under a tree (the first ground type, vocabulary swatch 6): mossier, darker grass, damp dark earth, fallen leaves

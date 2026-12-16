@@ -19,3 +19,19 @@ describe('rails', () => {
     for (const t of heads) expect(t).toBeCloseTo(-1);
   });
 });
+
+describe('rail-end', () => {
+  test('fires for a rail ending within 1 u of another rail without a pier they share', () => {
+    const wall = (x: number, y: number, x2: number, y2: number, src: string) => ({ p: 'edge.parapet.straight', x, y, x2, y2, h: 0, low: -3, rot: Math.atan2(y2 - y, x2 - x), src });
+    const d = { G: 1, instances: [wall(0, 0, 10, 0, 'a'), { p: 'joint.newel', x: 10, y: 0, h: 0, rot: 0, src: 'a' }, wall(10.5, -5, 10.5, 5, 'b')] } as unknown as KitData;
+    const f = sceneFindings(d).filter((x) => x.code === 'rail-end');
+    expect(f.length).toBe(1);
+    expect(f[0].at).toEqual([10, 0]);
+    expect(f[0].refs).toEqual(['a', 'b']);
+  });
+  test('stays quiet when the rails meet at their shared pier', () => {
+    const wall = (x: number, y: number, x2: number, y2: number, src: string) => ({ p: 'edge.parapet.straight', x, y, x2, y2, h: 0, low: -3, rot: Math.atan2(y2 - y, x2 - x), src });
+    const d = { G: 1, instances: [wall(0, 0, 10, 0, 'a'), { p: 'joint.newel', x: 10, y: 0, h: 0, rot: 0, src: 'a' }, wall(10, 0, 10, 5, 'b')] } as unknown as KitData;
+    expect(sceneFindings(d).filter((x) => x.code === 'rail-end')).toEqual([]);
+  });
+});

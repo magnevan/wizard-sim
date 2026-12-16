@@ -23,6 +23,7 @@ import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
+import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
@@ -1356,125 +1357,230 @@ function vinePiece(it: Inst & { len?: number; span?: [number, number]; flip?: bo
 }
 /** The vines built so far (vinePiece), for hangVines to hang clear and root once every wall and cliff stands. */
 const VINES: { g: THREE.Group; it: Inst; k: VinePiece; L: number; mason: boolean }[] = [];
-/** m: a vine never stands further off its wall's line than this to clear what's there; past it, it is left out (and flagged). */
+/** m: a vine never stands further off its wall's line than this to clear what's there; past it, it is left out. */
 const VINE_REACH = 1.4;
-/** m: the furthest back from the edge a vine's root clump may reach (rootRoom). */
+/** m: the furthest back from the edge a vine's root clump may reach (rootPlan). */
 const ROOT_W = 0.8;
 /** m: a root clump's width (along the edge, and front to back where there's room) and height, a low mound on the top.
  *  why: code/2026-12-16-rails-and-vines */
 const ROOT_SIZE = [0.7, 0.25] as const;
+/** The root clumps grown this build, by plant and variant (hangVines). */
+const CLUMPS = new Map<string, { g: THREE.Group; box: THREE.Box3 }>();
+/** Vines left out of the last build, and why: over a pier with no bay beside it, or too far out to clear the top. */
+export type VineNotes = { pier: number; clear: number; ms: number };
+let VINE_NOTES: VineNotes = { pier: 0, clear: 0, ms: 0 };
+export const vineNotes = (): VineNotes => VINE_NOTES;
+/** A model's triangles for probing: positions, indices, and a grid of triangle ids over its own box (shapeOf). */
+type Shape = { p: Float32Array; i: Uint32Array; lo: number[]; cs: number[]; nb: number[]; start: Uint32Array; ids: Uint32Array; mark: Uint32Array };
+const SHAPES = new WeakMap<THREE.BufferGeometry, Map<number, Shape>>();
+let SHAPE_CALL = 0;
 /**
- * Where a vine's root can sit (its frame, kit units): the top's height just behind the edge, and how far back from the
- * vine's face (z) it is free: looking down onto the top across the clump's width, back from the edge until something
- * stands up out of it (a balustrade, a pier) or the top falls away, ROOT_W at most.
+ * A geometry's triangles, ready to probe; a fine one (rock, carved stone: hundreds or thousands of small triangles)
+ * welded on a grid `cell` (its own units) wide first, the triangles left flat dropped: the same shape at the grain a
+ * vine's clearance needs, at a fraction of the triangles. Binned on a grid over its box, so a probe near one corner of
+ * a big rock reads only the triangles there. Kept per geometry: a model used many times is welded and binned once.
  */
-function rootRoom(g: THREE.Group, it: Inst, uc: number, width: number, D: number, cand: THREE.Mesh[]) {
-  const W = g.matrixWorld, inv = new THREE.Matrix4().copy(W).invert(), ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
-  const half = width / 2;
-  const topAt = (z: number) => {
-    let y = -Infinity;
-    for (let a = 0; a <= 4; a++) {
-      o.set(uc - half + (2 * half * a) / 4, yOf(it.h + 2.5), z).applyMatrix4(W); d.set(0, -1, 0).transformDirection(W);
-      ray.set(o, d); ray.far = yOf(4);
-      const hit = ray.intersectObjects(cand, false)[0];
-      if (hit) y = Math.max(y, hit.point.clone().applyMatrix4(inv).y);
+function shapeOf(geo: THREE.BufferGeometry, cell: number, fine: boolean): Shape {
+  const key = fine ? Math.round(Math.log2(cell) * 4) : -999;
+  let byCell = SHAPES.get(geo);
+  const hit = byCell?.get(key);
+  if (hit) return hit;
+  const pos = geo.attributes.position as THREE.BufferAttribute, idx = geo.index, count = idx ? idx.count : pos.count;
+  let p: Float32Array, tri: Uint32Array;
+  if (count / 3 < 200 || !fine) {
+    p = new Float32Array(pos.count * 3);
+    for (let k = 0; k < pos.count; k++) { p[k * 3] = pos.getX(k); p[k * 3 + 1] = pos.getY(k); p[k * 3 + 2] = pos.getZ(k); }
+    tri = idx ? Uint32Array.from(idx.array as ArrayLike<number>) : Uint32Array.from({ length: count }, (_, k) => k);
+  } else {
+    const at = new Map<number, number>(), sum: number[] = [], n: number[] = [], out: number[] = [], vid = new Int32Array(pos.count);
+    for (let k = 0; k < pos.count; k++) {
+      const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k), c = ((Math.round(x / cell) + 65536) * 131072 + Math.round(y / cell) + 65536) * 131072 + Math.round(z / cell) + 65536;
+      let r = at.get(c);
+      if (r == null) { r = n.length; at.set(c, r); n.push(0); sum.push(0, 0, 0); }
+      sum[r * 3] += x; sum[r * 3 + 1] += y; sum[r * 3 + 2] += z; n[r]++; vid[k] = r;
     }
-    return y;
-  };
-  const z0 = D - yOf(0.1), y0f = topAt(z0), y0 = Number.isFinite(y0f) ? y0f : yOf(it.h);
-  let back = z0;
-  for (let z = z0 - yOf(0.05); z >= D - yOf(ROOT_W + 0.1); z -= yOf(0.05)) {
-    const y = topAt(z);
-    if (Number.isFinite(y) && (y > y0 + yOf(0.06) || y < y0 - yOf(0.2))) break;   // something stands up, or the top falls away
-    back = z;
+    p = new Float32Array(n.length * 3);
+    for (let r = 0; r < n.length; r++) { p[r * 3] = sum[r * 3] / n[r]; p[r * 3 + 1] = sum[r * 3 + 1] / n[r]; p[r * 3 + 2] = sum[r * 3 + 2] / n[r]; }
+    const seen = new Set<number>();
+    for (let t = 0; t + 2 < count; t += 3) {
+      const a = vid[idx ? idx.getX(t) : t], b = vid[idx ? idx.getX(t + 1) : t + 1], c = vid[idx ? idx.getX(t + 2) : t + 2];
+      if (a === b || b === c || a === c) continue;
+      const lo = Math.min(a, b, c), hi = Math.max(a, b, c), k = (lo * 2097152 + (a + b + c - lo - hi)) * 2097152 + hi;
+      if (seen.has(k)) continue;
+      seen.add(k); out.push(a, b, c);
+    }
+    tri = Uint32Array.from(out);
   }
-  return { y: y0, back: Math.min(back, D - yOf(0.15)) };
+  // the grid: about 8 triangles a bin, at most 24 bins an axis
+  const nt = tri.length / 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < p.length; k++) { lo[k % 3] = Math.min(lo[k % 3], p[k]); hi[k % 3] = Math.max(hi[k % 3], p[k]); }
+  const per = Math.max(1, Math.min(24, Math.round(Math.cbrt(nt / 8)))), nb = [per, per, per], cs = [0, 1, 2].map((a) => Math.max(1e-6, (hi[a] - lo[a]) / per));
+  const range = (t: number, a: number) => {
+    const v0 = p[tri[t * 3] * 3 + a], v1 = p[tri[t * 3 + 1] * 3 + a], v2 = p[tri[t * 3 + 2] * 3 + a];
+    const b0 = Math.floor((Math.min(v0, v1, v2) - lo[a]) / cs[a]), b1 = Math.floor((Math.max(v0, v1, v2) - lo[a]) / cs[a]);
+    return [Math.max(0, Math.min(per - 1, b0)), Math.max(0, Math.min(per - 1, b1))];
+  };
+  const counts = new Uint32Array(per * per * per + 1);
+  const each = (t: number, f: (b: number) => void) => {
+    const [x0, x1] = range(t, 0), [y0, y1] = range(t, 1), [z0, z1] = range(t, 2);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) f((x * per + y) * per + z);
+  };
+  for (let t = 0; t < nt; t++) each(t, (b) => counts[b + 1]++);
+  for (let b = 1; b < counts.length; b++) counts[b] += counts[b - 1];
+  const start = counts.slice(), fill = counts.slice(), ids = new Uint32Array(start[start.length - 1]);
+  for (let t = 0; t < nt; t++) each(t, (b) => { ids[fill[b]++] = t; });
+  const sh: Shape = { p, i: tri, lo, cs, nb, start, ids, mark: new Uint32Array(nt) };
+  if (!byCell) SHAPES.set(geo, (byCell = new Map()));
+  byCell.set(key, sh);
+  return sh;
+}
+/** The ids of a shape's triangles whose bins meet a box (in the shape's own space), each once, into `out`. */
+function shapeTris(sh: Shape, b: THREE.Box3, call: number, out: number[]) {
+  const per = sh.nb[0], at = (v: number, a: number) => Math.max(0, Math.min(per - 1, Math.floor((v - sh.lo[a]) / sh.cs[a])));
+  const mn = [b.min.x, b.min.y, b.min.z], mx = [b.max.x, b.max.y, b.max.z];
+  for (let a = 0; a < 3; a++) if (mx[a] < sh.lo[a] || mn[a] > sh.lo[a] + sh.cs[a] * per) return;
+  for (let x = at(mn[0], 0); x <= at(mx[0], 0); x++) for (let y = at(mn[1], 1); y <= at(mx[1], 1); y++) for (let z = at(mn[2], 2); z <= at(mx[2], 2); z++) {
+    const k = (x * per + y) * per + z;
+    for (let q = sh.start[k]; q < sh.start[k + 1]; q++) { const t = sh.ids[q]; if (sh.mark[t] !== call) { sh.mark[t] = call; out.push(t); } }
+  }
+}
+/** u: a fine model's shape is read at about this grain (shapeOf). */
+const PROBE_CELL = 0.15 * M;
+/**
+ * The triangles of `solids` near any of `boxes` (world space), binned on a grid in plan so each vine reads only its
+ * own wall's: for each model near a vine, only its triangles inside that vine's box, read once and shared.
+ */
+function nearTriangles(solids: THREE.Object3D[], boxes: THREE.Box3[]) {
+  const C = 3, key = (i: number, j: number) => i * 100003 + j, want = new Map<number, number[]>();
+  boxes.forEach((b, bi) => { for (let i = Math.floor(b.min.x / C); i <= Math.floor(b.max.x / C); i++) for (let j = Math.floor(b.min.z / C); j <= Math.floor(b.max.z / C); j++) {
+    const k = key(i, j), l = want.get(k);
+    if (l) l.push(bi); else want.set(k, [bi]);
+  } });
+  const lists = boxes.map(() => [] as number[]), last = new Int32Array(boxes.length).fill(-1);
+  let tris = new Float32Array(9 * 4096), n = 0;
+  const w = new Float32Array(9), mb = new THREE.Box3(), lb = new THREE.Box3(), inv = new THREE.Matrix4(), sc = new THREE.Vector3();
+  solids.forEach((s, si) => s.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m.material as THREE.Material).transparent || !m.visible) return;
+    const geo = m.geometry;
+    if (!geo.attributes.position) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    mb.copy(geo.boundingBox!).applyMatrix4(m.matrixWorld);
+    const near = new Set<THREE.Box3>();
+    for (let i = Math.floor(mb.min.x / C); i <= Math.floor(mb.max.x / C); i++) for (let j = Math.floor(mb.min.z / C); j <= Math.floor(mb.max.z / C); j++) for (const bi of want.get(key(i, j)) ?? []) if (boxes[bi].intersectsBox(mb)) near.add(boxes[bi]);
+    if (!near.size) return;
+    // (the masonry's own mouldings are read as built; a model's, welded: shapeOf)
+    const M4 = m.matrixWorld, sh = shapeOf(geo, PROBE_CELL / Math.max(...sc.setFromMatrixScale(M4).toArray(), 1e-6), si !== 0), ids: number[] = [], call = ++SHAPE_CALL;
+    inv.copy(M4).invert();
+    for (const b of near) shapeTris(sh, lb.copy(b).intersect(mb).applyMatrix4(inv), call, ids);
+    const e = M4.elements, lp = sh.p;
+    for (const t of ids) {
+      for (let c = 0; c < 3; c++) {
+        const k = sh.i[t * 3 + c] * 3, x = lp[k], y = lp[k + 1], z = lp[k + 2];
+        w[c * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; w[c * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; w[c * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+      const y0 = Math.min(w[1], w[4], w[7]), y1 = Math.max(w[1], w[4], w[7]);
+      const x0 = Math.min(w[0], w[3], w[6]), x1 = Math.max(w[0], w[3], w[6]), z0 = Math.min(w[2], w[5], w[8]), z1 = Math.max(w[2], w[5], w[8]);
+      let id = -1;
+      for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) {
+        for (const bi of want.get(key(i, j)) ?? []) {
+          const b = boxes[bi];
+          if (b.max.y < y0 || b.min.y > y1 || b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1) continue;
+          if (id < 0) {
+            if ((n + 1) * 9 > tris.length) { const t2 = new Float32Array(tris.length * 2); t2.set(tris); tris = t2; }
+            tris.set(w, n * 9); id = n++;
+          }
+          if (last[bi] !== id) { last[bi] = id; lists[bi].push(id); }
+        }
+      }
+    }
+  }));
+  /** The triangles near the i-th box, in the frame `inv` takes world points to: n of them, 9 numbers each. */
+  return (bi: number, inv: THREE.Matrix4): { t: Float32Array; n: number } => {
+    const ids = lists[bi], t = new Float32Array(ids.length * 9), e = inv.elements;
+    ids.forEach((id, q) => {
+      for (let c = 0; c < 3; c++) {
+        const o = id * 9 + c * 3, x = tris[o], y = tris[o + 1], z = tris[o + 2], d = q * 9 + c * 3;
+        t[d] = e[0] * x + e[4] * y + e[8] * z + e[12]; t[d + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; t[d + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+    });
+    return { t, n: ids.length };
+  };
+}
+/** A group's children dropped, their geometry freed (the vine's own materials are shared: vineMat, foliage). */
+function clearGroup(g: THREE.Group) {
+  g.traverse((o) => { if (o !== g && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+  g.clear();
 }
 /**
- * Every vine hung clear of what it hangs over, and grown from a root. Its face is found by looking in at the wall
- * from in front, along the section and down the drop the vine hangs (a cornice and its coping, a cliff's lip and rock
- * all stand out in front of the edge's line): the vine is moved out to just in front of the furthest of them. Its root:
- * one small clump of the same plant (flowering if the vine flowers) on the coping in front of the balustrade, or on the
- * lip, so every vine grows out of something (the art target's flowering clumps on the wall top). A vine that
- * would hang further out than VINE_REACH is left out, with a finding.
+ * Every vine hung clear of what it hangs over, and grown from a root (vine-hang.ts decides; this gathers the shapes).
+ * Its wall is read once from the scene's triangles near it, in the vine's own frame: how far out it stands along the
+ * section and down the drop (a cornice and its coping, a cliff's lip and rock, a pier), and the top behind the edge.
+ * The vine hangs over its bay, out past the top's band, shortened above a lower ledge, from one small clump of the same
+ * plant (flowering if the vine flowers) on the coping in front of the balustrade, or on the lip. A vine over a pier
+ * with no bay beside it, or one that would hang further out than VINE_REACH, is left out (counted: vineNotes).
  * why: code/2026-12-16-rails-and-vines
  */
-function hangVines(root: THREE.Object3D, solids: THREE.Object3D[], G: number): KitFinding[] {
-  const out: KitFinding[] = [];
+function hangVines(root: THREE.Object3D, solids: THREE.Object3D[]): VineNotes {
+  const t0 = performance.now(), notes: VineNotes = { pier: 0, clear: 0, ms: 0 };
+  if (!VINES.length) return notes;
   root.updateMatrixWorld(true);
-  const meshes: THREE.Mesh[] = [];
-  for (const s of solids) s.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m.material as THREE.Material).transparent) meshes.push(m); });
-  const boxes = meshes.map((m) => new THREE.Box3().setFromObject(m));
-  const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
-  for (const v of VINES) {
-    const { g, it, k, L, mason } = v;
-    const drop = Math.max(0.3, it.h - (it.low ?? it.h - 3)), hang = Math.min(drop, 2.4);
-    // in the vine's own frame (u: x along, y up, z out from where it was put); the world frame from its matrix
-    const W = g.matrixWorld, inv = new THREE.Matrix4().copy(W).invert(), far = yOf(VINE_REACH + 1);
-    const near = new THREE.Box3(new THREE.Vector3(0, yOf(it.h - hang), -yOf(ROOT_W + 0.4)).applyMatrix4(W), new THREE.Vector3(L, yOf(it.h + 2), far).applyMatrix4(W));
-    const box = new THREE.Box3().setFromPoints([near.min, near.max]).expandByScalar(0.5);
-    const cand = meshes.filter((_, i) => boxes[i].intersectsBox(box));
-    // how far out the wall stands at u along the section and a depth (m) below the top (in the vine's frame)
-    const hitZ = (u: number, below: number) => {
-      if (!cand.length) return 0;
-      o.set(u, yOf(it.h + 0.05 - below), far).applyMatrix4(W); d.set(0, 0, -1).transformDirection(W);
-      ray.set(o, d); ray.far = far + yOf(1);
-      const hit = ray.intersectObjects(cand, false)[0];
-      return hit ? hit.point.clone().applyMatrix4(inv).z : 0;
-    };
+  const far = yOf(VINE_REACH + 0.2);
+  const frames = VINES.map(({ g, it, L }) => {
+    const drop = Math.max(0.3, it.h - (it.low ?? it.h - 3)), hang = Math.min(drop, 2.4), W = g.matrixWorld;
+    const a = new THREE.Vector3(0, yOf(it.h - hang), -yOf(ROOT_W + 0.4)).applyMatrix4(W), b = new THREE.Vector3(L, yOf(it.h + 2.5), far).applyMatrix4(W);
+    return { drop, hang, W, inv: W.clone().invert(), box: new THREE.Box3().setFromPoints([a, b]).expandByScalar(0.2) };
+  });
+  const near = nearTriangles(solids, frames.map((f) => f.box));
+  VINES.forEach((v, n) => {
+    const { g, it, k, L, mason } = v, { drop, hang, inv } = frames[n];
+    const { t, n: nt } = near(n, inv);
     const paths = (it as { paths?: number[][][] }).paths, was = Math.min(hang, paths ? Math.max(0.6, ...paths.flat().map((q) => q[1])) : (it as { len?: number }).len ?? 1.5);
-    // where it hangs along the section: the face's bay, not in front of a pier, pilaster or buttress standing out of it
-    // (a vine moved out past the cornice would hang over the pier's face, where before the pier hid it)
-    const NX = 12, cell = L / NX, xs = Array.from({ length: NX }, (_, i) => (i + 0.5) * cell);
-    const face = xs.map((u) => Math.max(...[0.6, 0.9, 1.2].filter((b) => b <= Math.max(0.6, Math.min(was, drop - 0.5))).map((b) => hitZ(u, b))));
-    // (the bay's face: a masonry wall's own face, where the vine was put; a cliff's, its section's deepest)
-    const fm = mason ? 0 : Math.min(...face);
-    let run: [number, number] = [0, NX], best = 0;
-    for (let i = 0; i < NX;) {
-      if (face[i] >= fm + yOf(0.2)) { i++; continue; }
-      let j = i; while (j < NX && face[j] < fm + yOf(0.2)) j++;
-      if (j - i > best) { best = j - i; run = [i, j]; }
-      i = j;
-    }
-    if (best * cell < yOf(0.25)) { g.clear(); continue; }   // all pier: nowhere to hang (before, the pier hid it)
-    const narrow = best < NX, [ua, ub] = narrow ? [run[0] * cell, run[1] * cell] : [0, L];
-    const us = narrow ? xs.slice(run[0], run[1]) : xs.filter((_, i) => i % 3 === 1);
-    const outAt = (below: number) => Math.max(0, ...us.map((u) => hitZ(u, below)));
-    // clear of the top's band (the coping and cornice, a cliff's lip), then down until something stands out in front of
-    // it (a lower ledge of rock, a string course): the vine hangs to just above that, resting on it, never through it
-    let D = 0;
-    for (const b of [0, 0.15, 0.3, 0.5]) D = Math.max(D, outAt(b));
-    D += yOf(0.06);
-    let rest = was;
-    for (let b = 0.7; b <= was; b += 0.2) if (outAt(b) > D - yOf(0.02)) { rest = Math.max(0.4, b - 0.15); break; }
-    if (rest < was - 0.05 || narrow) {
+    // how far out the wall stands (z) at each u along the section and depth below the top
+    const NX = 12, cell = L / NX, us = Array.from({ length: NX }, (_, i) => (i + 0.5) * cell);
+    const lv = hangLevels(was, drop), depths = [...new Set([...lv.band, ...lv.pier, ...lv.ledge])], ys = depths.map((b) => yOf(it.h + 0.05 - b));
+    const z = rasterMax(t, nt, 0, 1, 2, us, ys, far, 0), at = new Map(depths.map((b, j) => [b, j]));
+    const plan = hangPlan(us, cell, (i, b) => z[i * ys.length + at.get(b)!], { M, was, drop, mason, reach: VINE_REACH });
+    if (!plan.ok) { notes[plan.why]++; clearGroup(g); return; }
+    const { D, rest, span: [ua, ub] } = plan;
+    if (rest < was - 0.05 || plan.narrow) {
       // grown again to that length and over that bay (the strands' and strips' own drop), in place of the first
       const cascade = k.grow?.kind === 'cascade';
-      const again = vinePiece({ ...it, len: rest, span: cascade && narrow ? [ua, ub] : undefined, paths: cascade ? undefined : paths?.map((p) => p.filter((q) => q[1] <= rest)).filter((p) => p.length > 1) } as Inst, false);
-      g.clear(); g.add(...again.children);
+      const again = vinePiece({ ...it, len: rest, span: cascade && plan.narrow ? [ua, ub] : undefined, paths: cascade ? undefined : paths?.map((p) => p.filter((q) => q[1] <= rest)).filter((p) => p.length > 1) } as Inst, false);
+      clearGroup(g); g.add(...again.children);
     }
-    // its root: one clump of the same plant on the top, just behind where the vine leaves the edge (the art target's
-    // flowering clumps on the coping): on the coping in front of the balustrade's foot, or on a cliff's lip, at most
-    // ROOT_W wide and ROOT_H tall, never into anything standing on the top (balusters, piers)
-    const { y: rootY, back } = rootRoom(g, it, (ua + ub) / 2, Math.min(yOf(ROOT_SIZE[0]), (ub - ua) * 0.8), D, cand);
+    // its root's room: the top seen from above across the clump's width, back from the edge
+    const uc = (ua + ub) / 2, half = Math.min(yOf(ROOT_SIZE[0]), (ub - ua) * 0.8) / 2;
+    const cu = [0, 1, 2, 3, 4].map((a) => uc - half + (2 * half * a) / 4), zs = rootZs(D, M, ROOT_W);
+    const top = rasterMax(t, nt, 0, 2, 1, cu, zs, yOf(it.h + 2.5));
+    const { y: rootY, back } = rootPlan(zs.map((_, j) => Math.max(...cu.map((_, i) => top[i * zs.length + j]))), zs, D, M, yOf(it.h));
     // moved out to the edge's front and up onto the top's height there: it spills over the edge, not out of the air
     // in front of it
     const lift = Math.max(0, rootY - yOf(it.h - 0.15));
     for (const ch of g.children) { ch.position.z += D; ch.position.y += lift; }
+    // its root: one clump of the same plant on the top, just behind where the vine leaves the edge (the art target's
+    // flowering clumps on the coping), never into anything standing on the top (balusters, piers); scaled evenly, as
+    // the game's batching keeps foliage (kit-batch.ts)
     const recipe = k.grow as { pal?: unknown; bloom?: { amount?: number } } | undefined;
     const bloom = recipe?.bloom ? { ...recipe.bloom, amount: Math.max(0.85, recipe.bloom.amount ?? 0) } : undefined;
-    const clump = grow({ kind: 'bush', r: 0.25, h: 0.3, leaf: 0.12, pal: (recipe?.pal ?? ['green', 'gold']) as never, bloom: bloom as never, sprigs: 0.3 }, seedOf(it) + 7);
-    clump.updateMatrixWorld(true);
-    const cb = new THREE.Box3().setFromObject(clump), cs = cb.getSize(new THREE.Vector3());
-    const w = Math.min(ROOT_SIZE[0], ((ub - ua) / M) * 0.8), depth = (D - back) / M + 0.05;
-    const sx = w / cs.x, sy = Math.min(1, ROOT_SIZE[1] / cs.y), sz = Math.min(ROOT_SIZE[0], depth) / cs.z;
-    clump.scale.set(sx * M, sy * M, sz * M);
-    const ctr = cb.getCenter(new THREE.Vector3());
-    clump.position.set((ua + ub) / 2 - ctr.x * sx * M, rootY - yOf(0.03) - cb.min.y * sy * M, (D + yOf(0.05) + back) / 2 - ctr.z * sz * M);
+    // (a few clumps of each plant grown, each vine taking one of them: they are small and alike at the game's distance)
+    const ck = JSON.stringify([recipe?.pal, bloom, seedOf(it) % 5]);
+    let proto = CLUMPS.get(ck);
+    if (!proto) {
+      const c = grow({ kind: 'bush', r: 0.25, h: 0.2, leaf: 0.12, pal: (recipe?.pal ?? ['green', 'gold']) as never, bloom: bloom as never, sprigs: 0.3 }, seedOf(it) + 7);
+      c.updateMatrixWorld(true);
+      CLUMPS.set(ck, (proto = { g: c, box: new THREE.Box3().setFromObject(c) }));
+    }
+    const clump = proto.g.clone(), cb = proto.box, cs = cb.getSize(new THREE.Vector3()), ctr = cb.getCenter(new THREE.Vector3());
+    const w = Math.min(ROOT_SIZE[0], ((ub - ua) / M) * 0.8), depth = Math.min(ROOT_SIZE[0], (D - back) / M + 0.1);
+    const s = Math.min(w / cs.x, ROOT_SIZE[1] / cs.y, depth / cs.z);
+    clump.scale.setScalar(s * M);
+    clump.position.set(uc - ctr.x * s * M, rootY - yOf(0.03) - cb.min.y * s * M, (D + yOf(0.1) + back) / 2 - ctr.z * s * M);
     clump.name = 'vine-root';
     g.add(clump);
-  }
-  return out;
+  });
+  notes.ms = Math.round(performance.now() - t0);
+  return notes;
 }
 function vineGeo(pos: number[], uv: number[], idx: number[], edge?: number[]) {
   const geo = new THREE.BufferGeometry();
@@ -1616,14 +1722,21 @@ function rampRail(r: Inst, side: number, h: Hug, parapets: Inst[], joints: Inst[
     PIERS_UNDER.add(jkey(...cut.at)); RAMP_CORNERS_ENDS.add(jkey(...cut.at));
     PIER_TURN.set(jkey(...cut.q), turn);
   }
-  // the wall's own piers, standing, on its line, nearest each end (one at the ramp's height there stands, though a
-  // section of the lower wall under the ramp ends at it too)
-  const standing = joints.filter((j) => onWall(j.x, j.y) && j.h >= rampAt(r, along(j.x, j.y)) - 0.1 && !RAMP_CORNERS_ENDS.has(jkey(j.x, j.y)));
+  // (where its paving meets the strip's floor: rampSides)
+  const tEnd = r.h === r.low ? L : Math.min(L, ((r.h - h.floor) / (r.h - r.low!)) * L);
+  // the wall's own piers, standing, on its line beside the ramp, nearest each end: one at the ramp's height there (a
+  // section of the lower wall under the ramp ends at it too, and an upper wall's pier, well above it, is another wall's)
+  const standing = joints.filter((j) => {
+    if (!onWall(j.x, j.y) || RAMP_CORNERS_ENDS.has(jkey(j.x, j.y))) return false;
+    const a = along(j.x, j.y), at = rampAt(r, a);
+    return a > -RAIL_MEET && a < tEnd + RAIL_MEET && j.h >= at - 0.1 && j.h <= at + 0.6;
+  });
   for (const j of standing) PIERS_UNDER.delete(jkey(j.x, j.y));
-  const near = (t: number) => standing.map((j) => along(j.x, j.y)).filter((a) => Math.abs(a - t) < RAIL_MEET).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0] ?? null;
+  const near = (t: number, not: number | null = null) => standing.map((j) => along(j.x, j.y)).filter((a) => Math.abs(a - t) < RAIL_MEET && a !== not).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0] ?? null;
   // (the rail's middle on the wall's rail line: RAIL_Z behind the wall's line, toward the ramp)
-  const tEnd = r.h === r.low ? L : Math.min(L, ((r.h - h.floor) / (r.h - r.low!)) * L);   // (where its paving meets the strip's floor: rampSides)
-  return { from: near(0), to: near(tEnd), c: cWall + sg * RAIL_Z };
+  const from = near(0), to = near(tEnd, from);
+  // (a ramp too short for two piers apart: its foot keeps its own pier, never a rail from a pier to itself)
+  return { from, to: to != null && to - (from ?? 0) > 1 ? to : null, c: cWall + sg * RAIL_Z };
 }
 /**
  * A ramp's sides against a wall: the strip between filled, from the ramp's paving down to the strip's floor, in the
@@ -1713,7 +1826,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 export function buildKit(data: KitData): THREE.Group {
   const root = new THREE.Group();
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
-  JOINTS.clear(); SPINNERS.length = 0; VINES.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
+  JOINTS.clear(); SPINNERS.length = 0; VINES.length = 0; CLUMPS.clear(); clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
@@ -1796,8 +1909,9 @@ export function buildKit(data: KitData): THREE.Group {
       root.add(s);
     }
   }
-  FINDINGS.push(...hangVines(root, solids, data.G));   // vines hung clear of their walls, from a root on the top
+  VINE_NOTES = hangVines(root, solids);   // vines hung clear of their walls, from a root on the top
   for (const f of FINDINGS) console.warn(`[kit] ${f.code}: ${f.msg}`);
+  console.info(`[kit-vines] ${VINE_NOTES.pier} left out over piers, ${VINE_NOTES.clear} too far out, hung in ${VINE_NOTES.ms} ms`);
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone

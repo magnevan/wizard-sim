@@ -18,7 +18,7 @@ An order that keeps the game playable on main after each step:
 - [ ] **The spell pass:** Shift+LMB Place and Shift+RMB the burst; damaging auras hit friends (a smaller radius); the plain blade and the plain Mirror buckler; spell shaping as a technique unlocked later. (Its Sigil part is built: see Done.)
 - [ ] **Water's states:** Ice's impact as physical; steam hiding you from anything that aims (they fire at your last seen spot; melee walks toward it); state changes across casts (Fire on ice leaves water, Fire on a puddle makes steam, Cold through steam makes drizzle).
 - [ ] **Lightning:** jumps prefer the wettest body in reach, then the nearest; its stun interrupts channels.
-- [ ] **Teaching:** the tutorial's Shield and Sigil beats, the help panel, the Spell Atlas page on D, `docs/current-state.md`.
+- [ ] **Teaching:** the tutorial's Shield and Sigil beats, the help panel, the Spell Atlas page on D, `docs/current-state.md`. D's descriptions need the [plain-text pass](../presentation/game-text.md) C got on 2026-12-13: only the 40 lines D shared with C were carried over.
 - [ ] Later, its own idea: world spells ([world-spells](../ideas/world-spells.md)).
 
 ## How to work here

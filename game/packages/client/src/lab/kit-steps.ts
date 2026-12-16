@@ -270,7 +270,7 @@ export type Ends = { first: boolean; last: boolean };
 const NO_ENDS: Ends = { first: false, last: false };
 
 /** The sweep's mitre at each point of a line (as building/trim.ts sweep makes it): the out side, lengthened round a bend. */
-function mitres(pts: Pt[], closed: boolean): Pt[] {
+export function mitres(pts: Pt[], closed: boolean): Pt[] {
   const n = pts.length, normal = (i: number): Pt => { const p = pts[i % n], q = pts[(i + 1) % n], l = len(sub(q, p)) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; };
   return pts.map((_, i) => {
     const a = closed || i > 0 ? normal((i - 1 + n) % n) : null, b = closed || i < n - 1 ? normal(i) : null;
@@ -317,6 +317,70 @@ function backTo(line: Pt[], ms: Pt[], traced: Pt[], closed: boolean): number[] {
 }
 
 /**
+ * Where the top course's back corner stands at each point of the line: `back` behind it along its mitre (`ms`), except
+ * along each straight of the line (its points in a line), where the corners lie on one line parallel to it, as far back
+ * as any of its points needs, so the back edge runs straight beside the upper floor instead of following every jog of
+ * the traced edge; for SQUARE_EASE beyond a straight's ends the corners ease from that line (each point's square onto
+ * it) to their own, wherever the line is further back; nowhere so the back edge turns back on itself.
+ */
+export function squareBack(line: Pt[], ms: Pt[], back: number[], closed: boolean): Pt[] {
+  const n = line.length, own = line.map((p, i): Pt => [p[0] - ms[i][0] * back[i], p[1] - ms[i][1] * back[i]]), out = own.map((p): Pt => [p[0], p[1]]);
+  if (n < 3) return out;
+  const dir = (i: number) => unit(sub(line[(i + 1) % n], line[i]));
+  const cr = (p: Pt, q: Pt) => p[0] * q[1] - p[1] * q[0], dot = (p: Pt, q: Pt) => p[0] * q[0] + p[1] * q[1];
+  // (a point is on a straight where the line runs on through it without turning)
+  const flat = line.map((_, i) => {
+    if (!closed && (i === 0 || i === n - 1)) return true;
+    const a = dir((i - 1 + n) % n), b = dir(i);
+    return Math.abs(cr(a, b)) < 0.004 && dot(a, b) > 0;
+  });
+  const at: number[] = [0];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + len(sub(line[i], line[i - 1])));
+  const ring = closed ? at[n - 1] + len(sub(line[0], line[n - 1])) : Infinity;
+  const apart = (a: number, b: number) => { const d = Math.abs(at[a] - at[b]); return Math.min(d, ring - d); };
+  // each straight: a stretch of flat points (and the corner points either end of it) at least a metre long
+  const straights: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    if (!flat[i] || (i > 0 && flat[i - 1]) || (closed && i === 0 && flat[n - 1])) continue;
+    let j = i;
+    while (j + 1 < n && flat[j + 1]) j++;
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, j + 1);
+    if (at[b] - at[a] >= 1) straights.push([a, b]);
+  }
+  // (a point of one straight is never eased by its neighbour's)
+  const onStraight = line.map((_, k) => straights.some(([a, b]) => k >= a && k <= b));
+  for (const [a, b] of straights) {
+    // its back line: parallel to it, as far behind as its furthest corner (the lower side is the line's right)
+    const u = unit(sub(line[b], line[a])), left: Pt = [-u[1], u[0]];
+    let most = 0;
+    for (let k = a; k <= b; k++) most = Math.max(most, dot(sub(own[k], line[a]), left));
+    const L0: Pt = [line[a][0] + left[0] * most, line[a][1] + left[1] * most];
+    const onto = (p: Pt): Pt => { const t = dot(sub(p, L0), u); return [L0[0] + u[0] * t, L0[1] + u[1] * t]; };
+    for (let k = 0; k < n; k++) {
+      const inside = k >= a && k <= b, d = inside ? 0 : Math.min(apart(k, a), apart(k, b));
+      if (d >= SQUARE_EASE) continue;
+      // (beyond its ends, eased from the line to the corner's own, and only where the line is further back)
+      const q = onto(line[k]), w = 1 - d / SQUARE_EASE;
+      if (inside) out[k] = q;
+      else if (!onStraight[k] && dot(sub(own[k], L0), left) < 0) out[k] = [own[k][0] + (q[0] - own[k][0]) * w, own[k][1] + (q[1] - own[k][1]) * w];
+    }
+  }
+  // never so the back edge turns back on itself inside a tight bend: there the corners keep their own
+  for (let pass = 0; pass < 4; pass++) {
+    let folded = false;
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const k = (i + 1) % n, f = sub(line[k], line[i]), e = sub(out[k], out[i]);
+      const moved = (m: number) => out[m][0] !== own[m][0] || out[m][1] !== own[m][1];
+      if (dot(e, f) <= 0.02 * dot(f, f) && (moved(i) || moved(k))) { out[i] = own[i]; out[k] = own[k]; folded = true; }
+    }
+    if (!folded) break;
+  }
+  return out;
+}
+/** How far (m) beyond a straight's end its top course's back edge runs on straight. */
+const SQUARE_EASE = 1.2;
+
+/**
  * A run's faces, in metres over its lower floor: its stretches' (the profile swept along its line, each stretch's
  * faces in order) and its two ends' (the line's start, then its far end: a cheek at an open end, the profile's own
  * end face where it meets another run).
@@ -337,15 +401,15 @@ export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: nu
   // laid in stones along the run: u along it, each face of the profile one course (a tread and its riser a course apiece, their joints staggered)
   const at: number[] = [0];
   for (let i = 1; i <= n; i++) at.push(at[i - 1] + len(sub(pts[i % n], pts[i - 1])));
-  const ms = mitres(pts, r.closed), back = backTo(pts, ms, traced, r.closed), top = drop + STEP.proud;
+  const ms = mitres(pts, r.closed), back = squareBack(pts, ms, backTo(pts, ms, traced, r.closed), r.closed), top = drop + STEP.proud;
   const stretches: Face[][] = [];
   for (let i = 0; i < count; i++) {
     const fs = body.slice(i * J, (i + 1) * J), k = (i + 1) % n;
     fs.forEach((f, j) => { f.uv = [[at[i], j * COURSE], [at[i + 1], j * COURSE], [at[i + 1], (j + 1) * COURSE], [at[i], (j + 1) * COURSE]]; });
     // the top course (the profile's last face): its back corners out to where this point's course must reach
     const t = fs[J - 1];
-    t.pts[2] = [pts[k][0] - ms[k][0] * back[k], pts[k][1] - ms[k][1] * back[k], top];
-    t.pts[3] = [pts[i][0] - ms[i][0] * back[i], pts[i][1] - ms[i][1] * back[i], top];
+    t.pts[2] = [back[k][0], back[k][1], top];
+    t.pts[3] = [back[i][0], back[i][1], top];
     stretches.push(fs);
   }
   const ends: [Face[], Face[]] = [[], []];
@@ -377,7 +441,7 @@ export const PAVE_TINT: Record<string, number> = { cobble: 0xffd2c2 };
 /** How near (u) an end of one run comes to another for the two to be one place's steps, one tint: 3 m. */
 const TOUCH = 5;
 
-/** A scene's step runs as drawn: each run, the corners of its upper floor near it, the material it takes its tint from (its upper floor's, or the longest run's it touches), and which of its ends another run shares. */
+/** A scene's step runs as drawn: each run, the corners of its upper floor near it, the material it takes its tint from (its upper and lower floors' by tintOf, or the longest run's it touches), and which of its ends another run shares. */
 export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; polys: number[][][][] }[] = []): { r: Run; keep: Pt[]; upper?: string; pin: Ends }[] {
   const runs = wallRuns(segs), key = (p: Pt) => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, seen = new Map<string, number>();
   for (const r of runs) if (!r.closed) for (const p of [r.pts[0], r.pts[r.pts.length - 1]]) seen.set(key(p), (seen.get(key(p)) ?? 0) + 1);
@@ -387,11 +451,11 @@ export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; pol
     const ups = floors.filter((f) => Math.abs(f.h - r.h) < 1e-6).map((f) => ({ mat: f.mat, pts: f.polys.flat().flat().map((p): Pt => [p[0], p[1]]).filter(near) }));
     const upper = ups.reduce<{ mat?: string; pts: Pt[] } | undefined>((b, u) => (u.pts.length > (b?.pts.length ?? 0) ? u : b), undefined);
     const shared = (p: Pt) => !r.closed && (seen.get(key(p)) ?? 0) > 1;
-    return { r, keep: ups.flatMap((u) => u.pts), upper: upper?.mat, pin: { first: shared(r.pts[0]), last: shared(r.pts[r.pts.length - 1]) } };
+    return { r, keep: ups.flatMap((u) => u.pts), upper: tintOf(upper?.mat, nearestFloor(floors, r.low, r.pts)), pin: { first: shared(r.pts[0]), last: shared(r.pts[r.pts.length - 1]) } };
   });
   // runs that touch (an end of one within TOUCH of the other) are one place's steps: all in the tint of the longest of them
   const root = plan.map((_, i) => i), find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
-  const by = (r: Run, p: Pt) => r.pts.some((q, k) => { const b = r.pts[(k + 1) % r.pts.length], d = sub(b, q), l2 = d[0] * d[0] + d[1] * d[1] || 1, t = k + 1 < r.pts.length || r.closed ? Math.max(0, Math.min(1, ((p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1]) / l2)) : 0; return len(sub(p, [q[0] + d[0] * t, q[1] + d[1] * t])) < TOUCH; });
+  const by = (r: Run, p: Pt) => nearRun(r, p) < TOUCH;
   plan.forEach((a, i) => { if (!a.r.closed) for (const p of [a.r.pts[0], a.r.pts[a.r.pts.length - 1]]) plan.forEach((b, j) => { if (i !== j && by(b.r, p)) root[find(i)] = find(j); }); });
   const long = (r: Run) => r.pts.reduce((t, p, k) => t + (k ? len(sub(p, r.pts[k - 1])) : 0), 0);
   const lead = new Map<number, number>();
@@ -399,18 +463,152 @@ export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; pol
   return plan.map((a, i) => ({ ...a, upper: plan[lead.get(find(i))!].upper }));
 }
 
+/** How far (u) a point is from a run's line. */
+function nearRun(r: Run, p: Pt): number {
+  let best = Infinity;
+  for (let k = 0; k < (r.closed ? r.pts.length : r.pts.length - 1); k++) {
+    const q = r.pts[k], b = r.pts[(k + 1) % r.pts.length], d = sub(b, q), l2 = d[0] * d[0] + d[1] * d[1] || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1]) / l2));
+    best = Math.min(best, len(sub(p, [q[0] + d[0] * t, q[1] + d[1] * t])));
+  }
+  return best;
+}
+
+type Floors = { h: number; mat?: string; polys: number[][][][] }[];
+/** The material of the floor at height h whose outline comes nearest the line (u). */
+function nearestFloor(floors: Floors, h: number | undefined, line: Pt[]): string | undefined {
+  return floors.filter((fl) => h != null && Math.abs(fl.h - h) < 1e-6)
+    .map((fl) => ({ mat: fl.mat, d: Math.min(...fl.polys.flat().flat().map((p) => nearRun({ pts: line, closed: false } as Run, [p[0], p[1]]))) }))
+    .reduce<{ mat?: string; d: number } | undefined>((m, u) => (u.d < (m?.d ?? Infinity) ? u : m), undefined)?.mat;
+}
+/** Of a flight of steps' upper and lower floors' paving families, the one it takes its tint from: a tinted family at either (steps down into the court) wins, the upper's first. */
+export const tintOf = (up?: string, down?: string) => (up && PAVE_TINT[up] != null ? up : down && PAVE_TINT[down] != null ? down : up);
+
+/**
+ * The paving family a straight flight (connector.flight: its head from (x, y) to (x2, y2) at h, running out along
+ * (dx, dy) for len) takes its tint from, by the same rule as the runs: the tint of the steps runs it touches, where it
+ * touches (the nearest; stepPlan's, so one place has one step colour), else its head's and foot's floors' (tintOf), as a
+ * run's own.
+ */
+export function flightUpper(f: { x: number; y: number; x2?: number; y2?: number; h: number; low?: number; dx?: number; dy?: number; len?: number }, plan: { r: Run; upper?: string }[], floors: Floors = []): string | undefined {
+  const a: Pt = [f.x, f.y], b: Pt = [f.x2 ?? f.x, f.y2 ?? f.y], o: Pt = [(f.dx ?? 0) * (f.len ?? 0), (f.dy ?? 0) * (f.len ?? 0)];
+  const corners: Pt[] = [a, b, [a[0] + o[0], a[1] + o[1]], [b[0] + o[0], b[1] + o[1]]];
+  // (the nearest run it touches)
+  const run = plan.map((e) => ({ e, d: Math.min(...corners.map((p) => nearRun(e.r, p))) })).filter((x) => x.d < TOUCH).sort((x, y) => x.d - y.d)[0];
+  if (run) return run.e.upper;
+  return tintOf(nearestFloor(floors, f.h, [a, b]), nearestFloor(floors, f.low, [corners[2], corners[3]]));
+}
+
+/** Where a run's steps meet its lower floor, in metres: the foot of the last riser, each line point out along its mitre; with each point's way out (unit). */
+export function stepFoot(line: Pt[], reach: number, closed: boolean): { p: Pt; out: Pt }[] {
+  return mitres(line, closed).map((m, i) => ({ p: [line[i][0] + m[0] * reach, line[i][1] + m[1] * reach] as Pt, out: unit(m) }));
+}
+
+/** A tuft of grass to grow where the steps meet a lawn (kit-ground.ts marginGrass): x, y in u, h the floor's height in metres, (nx, ny) the way out from the steps. */
+export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number };
+/** m: how far apart the foot's tufts are walked (the plants' hems': kit-ground.ts). */
+const TUFT_STEP = 0.26 * 0.6;
+/** The tufts along a run's foot, walked at TUFT_STEP (marginGrass keeps those that stand on lawn at the floor's height). */
+export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: number): FootTuft[] {
+  const out: FootTuft[] = [], n = foot.length, m = closed ? n : n - 1;
+  let carry = 0;
+  for (let i = 0; i < m; i++) {
+    const a = foot[i], b = foot[(i + 1) % n], l = len(sub(b.p, a.p));
+    let t = carry;
+    for (; t < l; t += TUFT_STEP) {
+      const f = t / l, o = unit([a.out[0] + (b.out[0] - a.out[0]) * f, a.out[1] + (b.out[1] - a.out[1]) * f]);
+      out.push({ x: (a.p[0] + (b.p[0] - a.p[0]) * f) * M, y: (a.p[1] + (b.p[1] - a.p[1]) * f) * M, h: low, nx: o[0], ny: o[1] });
+    }
+    carry = t - l;   // (what's left of the step runs on into the next segment, however short this one)
+  }
+  return out;
+}
+
+/** m: the contact band's reach in under the last riser and out over the floor, and how far its open ends fade out. */
+const CONTACT = { under: 0.05, out: 0.6, ends: 0.5, color: 0x3a2a1a, alpha: 0.6 };
+/**
+ * A contact band's two edges along a run's foot, in metres (inner under the last riser, outer out over the floor), and
+ * each point's opacity at the riser (fading out over CONTACT.ends at an open end). The outer edge is drawn in wherever
+ * the band would fold over itself (inside a tight bend), so no part of it is laid, and darkened, twice.
+ */
+export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean): { inner: Pt[]; outer: Pt[]; alpha: number[] } {
+  const n = foot.length, m = closed ? n : n - 1;
+  const inner = foot.map(({ p, out }): Pt => [p[0] - out[0] * CONTACT.under, p[1] - out[1] * CONTACT.under]);
+  const w = foot.map(() => CONTACT.out);
+  const outer = () => foot.map(({ p, out }, i): Pt => [p[0] + out[0] * w[i], p[1] + out[1] * w[i]]);
+  const dot = (u: Pt, v: Pt) => u[0] * v[0] + u[1] * v[1];
+  for (let it = 0; it < 12; it++) {
+    const o = outer();
+    let folded = false;
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % n, e = sub(inner[j], inner[i]), f = sub(o[j], o[i]);
+      // folded: the outer edge runs back against the inner, or its quad's ends cross
+      if (dot(e, f) <= 0.1 * dot(e, e)) { w[i] *= 0.6; w[j] *= 0.6; folded = true; }
+    }
+    if (!folded) break;
+  }
+  const at = [0];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + len(sub(foot[i].p, foot[i - 1].p)));
+  const total = at[n - 1];
+  const alpha = at.map((d) => CONTACT.alpha * (closed ? 1 : Math.min(1, d / CONTACT.ends, (total - d) / CONTACT.ends)));
+  return { inner, outer: outer(), alpha };
+}
+let contactMat: THREE.Material | undefined;
+/**
+ * A soft dark band on the lower floor along a run's foot (darkest at the riser, gone CONTACT.out away), so the steps
+ * sit in the floor rather than on it. In u, at the floor's height y.
+ */
+function contactLine(foot: { p: Pt; out: Pt }[], closed: boolean, y: number): THREE.Mesh {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], n = foot.length, c = new THREE.Color(CONTACT.color);
+  const { inner, outer, alpha } = contactBand(foot, closed);
+  for (let i = 0; i < n; i++) {
+    pos.push(inner[i][0] * M, 0.01 * M, inner[i][1] * M, outer[i][0] * M, 0.01 * M, outer[i][1] * M);
+    col.push(c.r, c.g, c.b, alpha[i], c.r, c.g, c.b, 0);
+  }
+  for (let i = 0; i < (closed ? n : n - 1); i++) { const a = 2 * i, b = 2 * ((i + 1) % n); idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  geo.setIndex(idx);
+  // (unlit: the same dark film over lit and shaded ground; a hair over the floor, pulled toward the camera so it wins)
+  contactMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.Mesh(geo, contactMat);
+  mesh.position.y = y; mesh.name = 'steps-contact'; mesh.renderOrder = 1; mesh.raycast = () => undefined;
+  mesh.userData.noFade = true;   // flat on the floor: never an occluder to fade, and not stood on (view3d/kit-scene.ts)
+  return mesh;
+}
+
 /** How long a piece of a run's mesh is at most (m): each piece its own mesh, so a ground-height test near the steps raycasts only the piece under it. */
 const CHUNK = 4;
 
+/** A geometry's triangles (geometry()'s: non-indexed) in two: those facing up (treads, tops) and the rest (risers, cheeks' sides). */
+export function byFacing(g: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const n = g.attributes.normal, names = Object.keys(g.attributes), keep: [number[], number[]] = [[], []];
+  for (let t = 0; t * 3 < n.count; t++) keep[n.getY(t * 3) > 0.5 ? 0 : 1].push(t);
+  return keep.map((tris) => {
+    const out = new THREE.BufferGeometry();
+    for (const name of names) {
+      const a = g.attributes[name] as THREE.BufferAttribute, w = a.itemSize, src = a.array as Float32Array, dst = new Float32Array(tris.length * 3 * w);
+      tris.forEach((t, i) => dst.set(src.subarray(t * 3 * w, (t + 1) * 3 * w), i * 3 * w));
+      out.setAttribute(name, new THREE.Float32BufferAttribute(dst, w));
+    }
+    return out;
+  }) as [THREE.BufferGeometry, THREE.BufferGeometry];
+}
+
 /**
- * Every steps edge in a scene, drawn: one group of meshes, each a piece of a run about CHUNK long standing on its
- * lower floor, in `matFor`'s stone for its upper floor's material. `floors`: the scene's, in u.
+ * Every steps edge in a scene (its stepPlan), drawn: one group of meshes, each a piece of a run about CHUNK long standing
+ * on its lower floor, in `matFor`'s stone for the run's tint (its treads, and a second for its risers).
  */
-export function stepRuns(segs: WallSeg[], yOf: (m: number) => number, matFor: (upper?: string) => THREE.Material, floors: { h: number; mat?: string; polys: number[][][][] }[] = []): THREE.Group {
-  const g = new THREE.Group();
-  for (const { r, keep, upper, pin } of stepPlan(segs, floors)) {
-    const { stretches, ends, line } = stepRunParts(r, keep, pin);
+export function stepRuns(plan: ReturnType<typeof stepPlan>, yOf: (m: number) => number, matFor: (upper: string | undefined, riser: boolean) => THREE.Material): THREE.Group & { userData: { feet: FootTuft[] } } {
+  const g = new THREE.Group() as THREE.Group & { userData: { feet: FootTuft[] } }, feet: FootTuft[] = [];
+  g.userData.feet = feet;
+  for (const { r, keep, upper, pin } of plan) {
+    const { stretches, ends, line, prof } = stepRunParts(r, keep, pin);
     if (!stretches.length) continue;
+    const foot = stepFoot(line, prof[1][0], r.closed);
+    feet.push(...footTufts(foot, r.closed, r.low));
+    g.add(contactLine(foot, r.closed, yOf(r.low)));
     const pieces: Face[][] = [[]];
     let run = 0;
     stretches.forEach((fs, i) => {
@@ -420,14 +618,17 @@ export function stepRuns(segs: WallSeg[], yOf: (m: number) => number, matFor: (u
     });
     // (the line's start end with the first piece, its far end with the last)
     pieces[0].push(...ends[0]); pieces[pieces.length - 1].push(...ends[1]);
-    for (const faces of pieces) {
-      const m = new THREE.Mesh(geometry(faces), matFor(upper));
+    // each piece in two meshes: its treads and its risers, the risers in a stone a step darker, so each step reads
+    // (made as one geometry first, so the arrises between them are rounded as one surface's)
+    for (const faces of pieces) byFacing(geometry(faces)).forEach((geo, k) => {
+      if (!geo.attributes.position.count) return;
+      const m = new THREE.Mesh(geo, matFor(upper, k === 1));
       // shadows fall on the steps, but they cast none: each nosing's shadow on the riser below it ran at a grazing slant
-      // to the shadow map and drew a saw-tooth band along every riser (the risers still darken by their own facing)
+      // to the shadow map and drew a saw-tooth band along every riser
       m.position.y = yOf(r.low); m.receiveShadow = true; m.castShadow = false; m.name = 'steps';
       m.userData.walk = true;   // stood on, never faded (view3d/kit-scene.ts)
       g.add(m);
-    }
+    });
   }
   return g;
 }

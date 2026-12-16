@@ -18,7 +18,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ## Waiting for the user
 
-Nothing proposed.
+- 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 
 ## Design
 
@@ -84,6 +84,8 @@ Nothing proposed.
 
 ### Menus, UI and onboarding
 
+- 2026-12-13 · [The help panel comes back in 3D, with one live preview](design/2026-12-13-help-panel-3d.md)
+- 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 - 2026-11-12 · [Lesson prompts are keys drawn as pictures, with a few words over them](design/2026-11-12-key-prompts-as-pictures.md)
 
 ### Engine and stack
@@ -106,6 +108,7 @@ Nothing proposed.
 
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
+- 2026-12-16 · [Leaf shade follows a baked canopy, and upright faces in shade lose sky](code/2026-12-16-leaf-shade-canopy-and-upright-faces.md)
 - 2026-12-16 · [The morning's leaf shade and contact shade live in the clouds' shader, fed by a height bake](code/2026-12-16-morning-leaf-and-contact-shade.md)
 - 2026-12-16 · [Plants along the walks are laid by rule in the district's generator](code/2026-12-16-planting-by-rule.md)
 - 2026-12-16 · [Steps edges drawn as runs: one smooth flight round a curve](code/2026-12-16-steps-as-runs.md)
@@ -127,6 +130,7 @@ Nothing proposed.
 - 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)
 - 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
 - 2026-12-14 · [The stand-in kit draws Water in its card's colours, and real effects don't borrow its flat lines](code/2026-12-14-water-kit-palette.md)
+- 2026-12-13 · [The help preview draws with the game's renderer into a box of its canvas](code/2026-12-13-help-preview-shared-renderer.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
 - 2026-12-10 · [The shield's pane shader is built per set of coats on screen](code/2026-12-10-pane-shader-per-coats.md)
 - 2026-12-09 · [A building's corners are rounded in the shader, and its foot is shaded by a footprint picture on the ground and a darkening in the stone](code/2026-12-09-building-contact-shade.md)

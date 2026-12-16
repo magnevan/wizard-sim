@@ -404,6 +404,31 @@ def passage_cuts(v, doc):
     return out
 
 
+def arch_problem(v):
+    """What is wrong with a volume's arcade or gate passages, or None: the fields arcade.ts and walk_solids need, each
+    of the right kind. A volume with a problem is compiled as a plain block (and the problem reported)."""
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    walls_ok = lambda w: w is None or (isinstance(w, list) and all(isinstance(i, int) and not isinstance(i, bool) for i in w))
+    a = v.get('arcade')
+    if a is not None:
+        if not isinstance(a, dict): return 'arcade is not an object'
+        for k in ('bay', 'pier', 'thick', 'spring'):
+            if not num(a.get(k)): return f'arcade.{k} is not a number'
+        if a.get('head') not in ('round', 'pointed', 'low'): return 'arcade.head is not round, pointed or low'
+        if not walls_ok(a.get('walls')): return 'arcade.walls is not a list of wall numbers'
+    ps = v.get('passages')
+    if ps is not None:
+        if not isinstance(ps, list): return 'passages is not a list'
+        for k_, p in enumerate(ps):
+            if not isinstance(p, dict): return f'passage {k_} is not an object'
+            if not isinstance(p.get('wall'), int) or isinstance(p.get('wall'), bool): return f'passage {p.get("id", k_)}: wall is not a wall number'
+            for k in ('width', 'height'):
+                if not num(p.get(k)): return f'passage {p.get("id", k_)}: {k} is not a number'
+            if p.get('shift') is not None and not num(p['shift']): return f'passage {p.get("id", k_)}: shift is not a number'
+            if p.get('head') not in ('round', 'pointed', 'low', 'flat'): return f'passage {p.get("id", k_)}: head is not round, pointed, low or flat'
+    return None
+
+
 def walk_solids(v, doc):
     """The parts of a volume's plan that stand in the way (metres), or None when its whole footprint does: an arcade's
     piers and shut walls, a pierced volume less its passages' ways. lab/building/arcade.ts walkSolids, line for line."""
@@ -436,8 +461,9 @@ def buildings(objs, floor_u, T, G, err, label):
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
     lantern on a tower) don't touch the ground.
     An arcade or a volume with gate passages is 'open': only its `solid` pieces (walk_solids) stand in the way.
-    Checks: building (no such file), building-ground (partly off the terraces). It stands on the terrace under most of its
-    ground floor; an instance's `footings` gives the metres of footing under each volume over lower ground."""
+    Checks: building (no such file), building-ground (partly off the terraces), building-arches (a malformed arcade or
+    passage: arch_problem). It stands on the terrace under most of its ground floor; an instance's `footings` gives the
+    metres of footing under each volume over lower ground."""
     inst, geo = [], []
     for o in objs:
         doc = load_building(o.get('building'))
@@ -449,6 +475,11 @@ def buildings(objs, floor_u, T, G, err, label):
         xs = [p[0] * cell for v in own for p in v['poly']]; ys = [p[1] * cell for v in own for p in v['poly']]
         doc = dict(doc, volumes=ground_volumes(doc))
         vols = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
+        for k_, v in enumerate(vols):
+            bad = arch_problem(v)
+            if bad:
+                err('building-arches', f"{label(o)}: {v.get('name', v.get('id'))}: {bad}; compiled as a plain block", o.get('at'), [o['id']])
+                vols[k_] = {x: y for x, y in v.items() if x not in ('arcade', 'passages')}
         mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
         dx, dy = OUT.get(o.get('front', 'S'), OUT['S'])
         ax, ay = o['at'][0] * G, o['at'][1] * G

@@ -2,21 +2,26 @@
 
   python tools/kit/sources.py          print the folder (and make it)
 
-Meshy downloads go to <sources>/kit-src/<place>/, fit.py writes to <sources>/kit-full/. The models already in git
-(game/content/generated/meshy/kit-src and kit-full) stay there; both folders are gitignored for new files, and
-lookups try the shared folder first, then the repo. `WIZARD_SOURCES` overrides the folder.
+Meshy's models go to <sources>/kit-src/<place>/ (meshy.py does it for an out-dir under the repo's kit-src, whose
+picture and ledger stay committed), fit.py writes to <sources>/kit-full/. The models already in git stay there; new
+models in those repo folders are gitignored, and lookups try the shared folder first, then the repo.
+`WIZARD_SOURCES` overrides the folder.
 why: code/2026-12-16-source-meshes-outside-git
 """
-import os, subprocess
+import functools, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 REPO_MESHY = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy')
 
 
+@functools.cache
 def main_checkout():
     """The main checkout: the first entry of `git worktree list`, whichever worktree this runs from."""
-    out = subprocess.run(['git', 'worktree', 'list', '--porcelain'], cwd=HERE, capture_output=True, text=True, check=True).stdout
+    try:
+        out = subprocess.run(['git', 'worktree', 'list', '--porcelain'], cwd=HERE, capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit(f'sources.py: git could not list the worktrees ({e}); set WIZARD_SOURCES')
     return os.path.normpath(out.split('\n', 1)[0][len('worktree '):])
 
 

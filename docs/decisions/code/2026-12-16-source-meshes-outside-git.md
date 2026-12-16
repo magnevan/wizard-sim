@@ -5,11 +5,11 @@ topic: Tools, checks and tests
 ---
 # New source meshes live outside git, in one folder every worktree shares
 
-**Area:** `tools/kit/sources.py` (new), `tools/kit/slim.py`, `.gitignore`, `tools/kit/README.md`, `tools/meshy/README.md`, `tools/building-art/README.md`
+**Area:** `tools/kit/sources.py` (new), `tools/kit/slim.py`, `tools/meshy/meshy.py`, `.gitignore`, `tools/kit/README.md`, `tools/meshy/README.md`, `tools/building-art/README.md`
 
 ## What
 
-New Meshy downloads (`kit-src/<place>/`) and `fit.py` output (`kit-full/`) go to `<main checkout>-sources/meshy/`, beside the main checkout, outside git. `python tools/kit/sources.py` prints the folder; `WIZARD_SOURCES` overrides it. Both repo folders (`game/content/generated/meshy/kit-src`, `kit-full`) are gitignored, so new files there stay out of commits, while the 3.5 GB committed before stays tracked. `slim.py` looks in the shared folder first, then the repo's. What the game loads, the slimmed `meshy/kit/` model, is still committed.
+New source models, Meshy's (`kit-src/<place>/`) and `fit.py` output (`kit-full/`), go to `<main checkout>-sources/meshy/`, beside the main checkout, outside git. `python tools/kit/sources.py` prints the folder; `WIZARD_SOURCES` overrides it. `meshy.py` keeps its out-dir in the repo (the picture, ledger and thumbnail are committed there) and writes the models to the mirror path in the sources folder. Model files in the repo's `kit-src`, and all of `kit-full`, are gitignored for new files, while the 3.5 GB committed before stays tracked. `slim.py` looks in the shared folder first, then the repo's, and notes a name found in both. What the game loads, the slimmed `meshy/kit/` model, is still committed.
 
 ## Why
 

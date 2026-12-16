@@ -264,11 +264,14 @@ float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a
  * more of it; a lesser coat is the same parts at a lower k, so sparser). u runs along the chain, y up from the floor (u),
  * dC from the crest (above it > 0), s the chain's seed. The pane, its crest, edges and seam are drawn over them, so a
  * coated field always still reads as Shield's. Fire's and Cold's hold meshes and state, so each ForceFields makes its
- * own (a second one, the help preview's, would take them from the game's); the others are only GLSL and shared.
+ * own (a second one, the help preview's, would take them from the game's); the others are only GLSL and shared. Fire's
+ * segment uniforms (coat-fire.ts SEG_U) are still one set: that holds only because each field updates them just before
+ * it renders.
  * why: code/2026-12-06-coated-fields
  */
 // The module-wide set serves the guards' and wards' glass, which take only the GLSL and the uniforms; a ForceFields
-// builds its own (makeLooks) because Fire's and Cold's hold meshes and state.
+// builds its own (makeLooks) because Fire's and Cold's hold meshes and state. This set's Fire and Cold are never
+// drawn or updated, so the glass no longer shows the game field's frost hits.
 const makeLooks = (): CoatLook[] => [newFireCoat(), newColdCoat(), COAT_WATER, COAT_LIGHTNING, COAT_LIFE, COAT_ARCANE, COAT_STEAM];
 export const LOOKS: CoatLook[] = makeLooks();
 // Only the coats in `ids` are compiled in: all seven in one shader took the browser well over a minute to compile.

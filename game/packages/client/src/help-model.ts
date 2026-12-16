@@ -10,7 +10,7 @@
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
   ARMS, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec,
+  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 
@@ -202,7 +202,9 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
   const m: Metric[] = [];
   const n = spec.formN, sh = spec.shape;
   let note = '';
-  if (HITS.has(sh)) {
+  // Ice Place is caltrops, which don't hit when they land (effects.ts, case 'patch')
+  const caltrops = sh === 'patch' && spec.form === EL_ID('ice');
+  if (HITS.has(sh) && !caltrops) {
     const unit = PER_SECOND.has(sh) ? '/S' : '';
     let k = SHAPE_SCALE[sh] ?? 1;
     if (sh === 'shards') {
@@ -237,21 +239,26 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     case 'discharge': reach('RADIUS', 4 + n); break;
     case 'patch': {
       reach('RADIUS', SHAPES.patchRadius + 0.4 * (n - 1));
-      const water = spec.form === EL_ID('water');
-      lasts(spec.scald ? SHAPES.patchLife * longer : spec.freeze || count(spec, 'cold') || count(spec, 'ice') ? SURFACE.ice * longer : water ? SHAPES.rainLife + SHAPES.rainPerRune * (n - 1) : SURFACE.fire * longer);
+      // the same branches as the sim's (effects.ts, case 'patch'): caltrops, steam, freezing fog, rain, then a floor
+      const water = spec.form === EL_ID('water') && !spec.freeze;
+      const fog = !spec.scald && !spec.freeze && count(spec, 'cold') > 0;
+      lasts(caltrops ? SHAPES.caltropLife * longer : spec.scald || fog ? SHAPES.patchLife * longer : water ? SHAPES.rainLife + SHAPES.rainPerRune * (n - 1) : spec.freeze ? SURFACE.ice * longer : SURFACE.fire * longer);
       break;
     }
     case 'blast': reach('RADIUS', 2 + 0.4 * n); m.push({ key: 'fuse', label: 'FUSE', v: SHAPES.delayedBlast, unit: 'S' }); break;
     case 'geyser': reach('RADIUS', 0.9 + 0.4 * n); m.push({ key: 'fuse', label: 'FUSE', v: SHAPES.delayedBlast, unit: 'S' }); break;
-    case 'spring': reach('RADIUS', 1.4 + 0.4 * n); lasts(4 + 2 * n); break;
+    case 'spring': reach('RADIUS', 1.4 + 0.4 * n); lasts(6 + 2 * n); break;
     case 'strike': reach('RADIUS', 0.9); break;
     case 'imbue': reach('REACH', imbueReach(spec)); break;
     case 'blink': reach('UP TO', STRUCT.blinkRange); break;
     case 'wave': m.push({ key: 'width', label: 'WIDTH', v: 2 * (STRUCT.waveHalf + STRUCT.waveHalfPerRune * (spec.formN - 1)), unit: 'U' }); break;
     case 'arcwall': case 'drawnwall': case 'ring': {
-      const earth = count(spec, 'earth');
-      m.push({ key: 'hp', label: 'HP', v: spec.wall === 1 ? STRUCT.rockHp + STRUCT.rockHpPerRune * (earth - 1) : STRUCT.energyHp + STRUCT.energyHpPerRune * (spec.power - 1), unit: ' A PIECE' });
-      if (spec.wall === 1) lasts(STRUCT.rockLife + STRUCT.rockLifePerEarth * (earth - 1), 'STANDS');
+      // as the sim's wallHp (structures.ts) and wall lives
+      const earth = count(spec, 'earth'), ice = count(spec, 'ice');
+      const hp = spec.wall === WALL.rock ? STRUCT.rockHp + STRUCT.rockHpPerRune * (earth - 1) : spec.wall === WALL.ice ? STRUCT.iceHp + STRUCT.iceHpPerRune * (ice - 1) : STRUCT.energyHp + STRUCT.energyHpPerRune * (spec.power - 1);
+      m.push({ key: 'hp', label: 'HP', v: hp, unit: ' A PIECE' });
+      if (spec.wall === WALL.rock) lasts(STRUCT.rockLife + STRUCT.rockLifePerEarth * (earth - 1), 'STANDS');
+      if (spec.wall === WALL.ice) lasts(STRUCT.iceLife + STRUCT.iceLifePerRune * Math.max(0, ice - 1), 'STANDS');
       break;
     }
     case 'ward': {
@@ -273,7 +280,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       }
       if (sh === 'turret') {
         m.push({ key: 'range', label: 'TURRET RANGE', v: STRUCT.turretRange, unit: 'U' });
-        m.push({ key: 'shot', label: 'A SHOT COSTS', v: STRUCT.turretShotCost * runeCount(inner), unit: ' RUNES' });
+        m.push({ key: 'shot', label: 'A SHOT COSTS', v: STRUCT.turretShotCost * runeCount(inner), unit: STRUCT.turretShotCost * runeCount(inner) === 1 ? ' RUNE' : ' RUNES' });
       }
       break;
     }
@@ -340,7 +347,9 @@ export function leadOf(queue: readonly Element[], spec: SpellSpec): Element | nu
   const form = spec.form ? (elementName(spec.form) as Element) : null;
   if (form === 'shield' || form === 'sigil') {
     let best: Element | null = null, bn = 0;
-    for (const e of queue) { const c = count(spec, e); if (e !== form && c > bn) { best = e; bn = c; } }
+    // the sim counts a combined rune (Steam) as its parts, so count it by its larger part
+    const runes = (e: Element): number => { const of = (rules.ELEMENTS[e] as { of?: Element[] }).of; return of ? Math.max(...of.map((x) => count(spec, x))) : count(spec, e); };
+    for (const e of queue) { const c = runes(e); if (e !== form && c > bn) { best = e; bn = c; } }
     return best ?? form;
   }
   return form ?? queue[0];
@@ -377,7 +386,8 @@ export function scaleLine(queue: readonly Element[], cast: Cast): string {
     parts.push(`${y.label} ${dv > 0 ? '+' : ''}${v}${y.unit === '%' ? '%' : y.unit.startsWith('/') && y.unit !== '/S' ? '' : y.unit}`);
   }
   const pool = RUNES.max[lead], have = next.queue.filter((e) => e === lead).length;
-  const full = have > pool ? ` (A ${L} POOL HOLDS ${pool})` : '';
+  // a combined rune (Ice, Steam) has no pool of its own: it draws on its parts'
+  const full = !rules.ELEMENTS[lead]?.combined && have > pool ? ` (${/^[AEIOU]/.test(L) ? 'AN' : 'A'} ${L} POOL HOLDS ${pool})` : '';
   const only = parts.length === 1 && parts[0].startsWith('WIND-UP') ? `NOTHING MORE, ${parts[0]}` : parts.join(', ') || 'NO CHANGE';
   return `+1 ${L}: ${only}${full}`;
 }

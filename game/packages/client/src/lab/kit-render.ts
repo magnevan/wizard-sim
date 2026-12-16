@@ -1303,7 +1303,7 @@ function seeded(...ns: number[]) {
  * stretched), shifted by `offset`, mirrored by `flip`, its foot leaning out a little; a grown vine is cluster stamps
  * from a sheet along its `paths` ([s, z] m along the wall and down from the coping), two abreast for the first third.
  */
-function vinePiece(it: Inst & { len?: number; flip?: boolean; offset?: number; paths?: number[][][]; fade_l?: boolean; fade_r?: boolean }, track = true): THREE.Group {
+function vinePiece(it: Inst & { len?: number; span?: [number, number]; flip?: boolean; offset?: number; paths?: number[][][]; fade_l?: boolean; fade_r?: boolean }, track = true): THREE.Group {
   const k = (KIT_PIECES[it.p] ?? {}) as VinePiece;
   const L = Math.hypot(it.x2! - it.x, it.y2! - it.y), dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L;
   const g = new THREE.Group(); g.matrixAutoUpdate = false;   // x along the wall, z out of its face, y up (as edgeFrame)
@@ -1311,12 +1311,13 @@ function vinePiece(it: Inst & { len?: number; flip?: boolean; offset?: number; p
   const out = MASON_ENDS.has(jkey(it.x, it.y)) && MASON_ENDS.has(jkey(it.x2!, it.y2!)) ? MASON.front * M : 0;
   g.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx)).setPosition(it.x - dy * out, 0, it.y + dx * out);
   const top = yOf(it.h - 0.15), pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  if (track) VINES.push({ g, it, k, L });   // (hung clear of what it hangs over, from a root on the top: hangVines)
+  if (track) VINES.push({ g, it, k, L, mason: out > 0 });   // (hung clear of what it hangs over, from a root on the top: hangVines)
   if (k.grow?.kind === 'cascade') {
     // grown in code: a cascade as wide as the section, hanging as far as the strip would, or as its longest path
     const wallDrop = Math.max(0.3, it.h - (it.low ?? it.h - 3) - 0.3);
     const drop = Math.min(wallDrop, it.paths ? Math.max(0.6, ...it.paths.flat().map((p) => p[1])) : it.len ?? 1.5);
-    const f = grow({ ...k.grow, w: (L / M) * 0.96, drop }, seedOf(it)); f.scale.setScalar(M); f.position.set(L / 2, top, 0); g.add(f);
+    const [sa, sb] = it.span ?? [0, L];   // (only over its bay, between piers: hangVines)
+    const f = grow({ ...k.grow, w: ((sb - sa) / M) * 0.96, drop }, seedOf(it)); f.scale.setScalar(M); f.position.set((sa + sb) / 2, top, 0); g.add(f);
     return g;
   }
   const quad = (pts: number[][], uvs: number[][]) => { const b = pos.length / 3; for (const p of pts) pos.push(...p); for (const t of uvs) uv.push(...t); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
@@ -1354,15 +1355,47 @@ function vinePiece(it: Inst & { len?: number; flip?: boolean; offset?: number; p
   return g;
 }
 /** The vines built so far (vinePiece), for hangVines to hang clear and root once every wall and cliff stands. */
-const VINES: { g: THREE.Group; it: Inst; k: VinePiece; L: number }[] = [];
+const VINES: { g: THREE.Group; it: Inst; k: VinePiece; L: number; mason: boolean }[] = [];
 /** m: a vine never stands further off its wall's line than this to clear what's there; past it, it is left out (and flagged). */
 const VINE_REACH = 1.4;
+/** m: the furthest back from the edge a vine's root clump may reach (rootRoom). */
+const ROOT_W = 0.8;
+/** m: a root clump's width (along the edge, and front to back where there's room) and height, a low mound on the top.
+ *  why: code/2026-12-16-rails-and-vines */
+const ROOT_SIZE = [0.7, 0.25] as const;
+/**
+ * Where a vine's root can sit (its frame, kit units): the top's height just behind the edge, and how far back from the
+ * vine's face (z) it is free: looking down onto the top across the clump's width, back from the edge until something
+ * stands up out of it (a balustrade, a pier) or the top falls away, ROOT_W at most.
+ */
+function rootRoom(g: THREE.Group, it: Inst, uc: number, width: number, D: number, cand: THREE.Mesh[]) {
+  const W = g.matrixWorld, inv = new THREE.Matrix4().copy(W).invert(), ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
+  const half = width / 2;
+  const topAt = (z: number) => {
+    let y = -Infinity;
+    for (let a = 0; a <= 4; a++) {
+      o.set(uc - half + (2 * half * a) / 4, yOf(it.h + 2.5), z).applyMatrix4(W); d.set(0, -1, 0).transformDirection(W);
+      ray.set(o, d); ray.far = yOf(4);
+      const hit = ray.intersectObjects(cand, false)[0];
+      if (hit) y = Math.max(y, hit.point.clone().applyMatrix4(inv).y);
+    }
+    return y;
+  };
+  const z0 = D - yOf(0.1), y0f = topAt(z0), y0 = Number.isFinite(y0f) ? y0f : yOf(it.h);
+  let back = z0;
+  for (let z = z0 - yOf(0.05); z >= D - yOf(ROOT_W + 0.1); z -= yOf(0.05)) {
+    const y = topAt(z);
+    if (Number.isFinite(y) && (y > y0 + yOf(0.06) || y < y0 - yOf(0.2))) break;   // something stands up, or the top falls away
+    back = z;
+  }
+  return { y: y0, back: Math.min(back, D - yOf(0.15)) };
+}
 /**
  * Every vine hung clear of what it hangs over, and grown from a root. Its face is found by looking in at the wall
  * from in front, along the section and down the drop the vine hangs (a cornice and its coping, a cliff's lip and rock
  * all stand out in front of the edge's line): the vine is moved out to just in front of the furthest of them. Its root:
- * a heap of the same plant on the top, behind the edge, reaching out over the coping or the lip to where the vine
- * hangs from, so every vine grows out of something (the art target's flowering clumps on the wall top). A vine that
+ * one small clump of the same plant (flowering if the vine flowers) on the coping in front of the balustrade, or on the
+ * lip, so every vine grows out of something (the art target's flowering clumps on the wall top). A vine that
  * would hang further out than VINE_REACH is left out, with a finding.
  * why: code/2026-12-16-rails-and-vines
  */
@@ -1374,48 +1407,72 @@ function hangVines(root: THREE.Object3D, solids: THREE.Object3D[], G: number): K
   const boxes = meshes.map((m) => new THREE.Box3().setFromObject(m));
   const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
   for (const v of VINES) {
-    const { g, it, k, L } = v;
+    const { g, it, k, L, mason } = v;
     const drop = Math.max(0.3, it.h - (it.low ?? it.h - 3)), hang = Math.min(drop, 2.4);
     // in the vine's own frame (u: x along, y up, z out from where it was put); the world frame from its matrix
     const W = g.matrixWorld, inv = new THREE.Matrix4().copy(W).invert(), far = yOf(VINE_REACH + 1);
-    const near = new THREE.Box3(new THREE.Vector3(0, yOf(it.h - hang), -1).applyMatrix4(W), new THREE.Vector3(L, yOf(it.h + 0.6), far).applyMatrix4(W));
+    const near = new THREE.Box3(new THREE.Vector3(0, yOf(it.h - hang), -yOf(ROOT_W + 0.4)).applyMatrix4(W), new THREE.Vector3(L, yOf(it.h + 2), far).applyMatrix4(W));
     const box = new THREE.Box3().setFromPoints([near.min, near.max]).expandByScalar(0.5);
     const cand = meshes.filter((_, i) => boxes[i].intersectsBox(box));
-    // how far out the wall stands at a depth (m) below the top, along the section (u, in the vine's frame)
-    const outAt = (below: number) => {
-      let z = 0;
-      if (cand.length) for (let a = 0; a <= 4; a++) {
-        o.set(L * (0.08 + 0.84 * (a / 4)), yOf(it.h + 0.05 - below), far).applyMatrix4(W); d.set(0, 0, -1).transformDirection(W);
-        ray.set(o, d); ray.far = far + yOf(1);
-        const hit = ray.intersectObjects(cand, false)[0];
-        if (hit) z = Math.max(z, hit.point.clone().applyMatrix4(inv).z);
-      }
-      return z;
+    // how far out the wall stands at u along the section and a depth (m) below the top (in the vine's frame)
+    const hitZ = (u: number, below: number) => {
+      if (!cand.length) return 0;
+      o.set(u, yOf(it.h + 0.05 - below), far).applyMatrix4(W); d.set(0, 0, -1).transformDirection(W);
+      ray.set(o, d); ray.far = far + yOf(1);
+      const hit = ray.intersectObjects(cand, false)[0];
+      return hit ? hit.point.clone().applyMatrix4(inv).z : 0;
     };
+    const paths = (it as { paths?: number[][][] }).paths, was = Math.min(hang, paths ? Math.max(0.6, ...paths.flat().map((q) => q[1])) : (it as { len?: number }).len ?? 1.5);
+    // where it hangs along the section: the face's bay, not in front of a pier, pilaster or buttress standing out of it
+    // (a vine moved out past the cornice would hang over the pier's face, where before the pier hid it)
+    const NX = 12, cell = L / NX, xs = Array.from({ length: NX }, (_, i) => (i + 0.5) * cell);
+    const face = xs.map((u) => Math.max(...[0.6, 0.9, 1.2].filter((b) => b <= Math.max(0.6, Math.min(was, drop - 0.5))).map((b) => hitZ(u, b))));
+    // (the bay's face: a masonry wall's own face, where the vine was put; a cliff's, its section's deepest)
+    const fm = mason ? 0 : Math.min(...face);
+    let run: [number, number] = [0, NX], best = 0;
+    for (let i = 0; i < NX;) {
+      if (face[i] >= fm + yOf(0.2)) { i++; continue; }
+      let j = i; while (j < NX && face[j] < fm + yOf(0.2)) j++;
+      if (j - i > best) { best = j - i; run = [i, j]; }
+      i = j;
+    }
+    if (best * cell < yOf(0.25)) { g.clear(); continue; }   // all pier: nowhere to hang (before, the pier hid it)
+    const narrow = best < NX, [ua, ub] = narrow ? [run[0] * cell, run[1] * cell] : [0, L];
+    const us = narrow ? xs.slice(run[0], run[1]) : xs.filter((_, i) => i % 3 === 1);
+    const outAt = (below: number) => Math.max(0, ...us.map((u) => hitZ(u, below)));
     // clear of the top's band (the coping and cornice, a cliff's lip), then down until something stands out in front of
     // it (a lower ledge of rock, a string course): the vine hangs to just above that, resting on it, never through it
     let D = 0;
     for (const b of [0, 0.15, 0.3, 0.5]) D = Math.max(D, outAt(b));
     D += yOf(0.06);
-    const paths = (it as { paths?: number[][][] }).paths, was = Math.min(hang, paths ? Math.max(0.6, ...paths.flat().map((q) => q[1])) : (it as { len?: number }).len ?? 1.5);
     let rest = was;
     for (let b = 0.7; b <= was; b += 0.2) if (outAt(b) > D - yOf(0.02)) { rest = Math.max(0.4, b - 0.15); break; }
-    if (rest < was - 0.05) {
-      // grown again to that length (the strands' and strips' own drop), in place of the first
-      const short = vinePiece({ ...it, len: rest, paths: k.grow?.kind === 'cascade' ? undefined : paths?.map((p) => p.filter((q) => q[1] <= rest)).filter((p) => p.length > 1) } as Inst, false);
-      g.clear(); g.add(...short.children);
+    if (rest < was - 0.05 || narrow) {
+      // grown again to that length and over that bay (the strands' and strips' own drop), in place of the first
+      const cascade = k.grow?.kind === 'cascade';
+      const again = vinePiece({ ...it, len: rest, span: cascade && narrow ? [ua, ub] : undefined, paths: cascade ? undefined : paths?.map((p) => p.filter((q) => q[1] <= rest)).filter((p) => p.length > 1) } as Inst, false);
+      g.clear(); g.add(...again.children);
     }
-    if (D > 0) for (const ch of g.children) ch.position.z += D;
-    // its root: heaps of the same plant on the top, from behind the edge out over it to the vine
-    const recipe = k.grow as { pal?: unknown; bloom?: unknown } | undefined, back = 0.3, reach = D / M + back;
-    const n = Math.max(1, Math.round(L / M / 1.3)), rnd = seeded(it.x * 1.7, it.y, it.x2!, it.y2! * 0.3);
-    for (let i = 0; i < n; i++) {
-      const r = Math.max(0.3, reach / 2 + 0.05) * (0.9 + rnd() * 0.25);
-      const heap = grow({ kind: 'bush', r, h: Math.min(0.42, r * 0.8) + rnd() * 0.1, pal: (recipe?.pal ?? ['green', 'gold']) as never, bloom: recipe?.bloom as never, sprigs: 0.6 }, seedOf(it) + i);
-      heap.scale.set(M, M, M); heap.position.set(L * ((i + 0.5 + (rnd() - 0.5) * 0.5) / n), yOf(it.h - 0.05), D - yOf(reach / 2));
-      heap.name = 'vine-root';
-      g.add(heap);
-    }
+    // its root: one clump of the same plant on the top, just behind where the vine leaves the edge (the art target's
+    // flowering clumps on the coping): on the coping in front of the balustrade's foot, or on a cliff's lip, at most
+    // ROOT_W wide and ROOT_H tall, never into anything standing on the top (balusters, piers)
+    const { y: rootY, back } = rootRoom(g, it, (ua + ub) / 2, Math.min(yOf(ROOT_SIZE[0]), (ub - ua) * 0.8), D, cand);
+    // moved out to the edge's front and up onto the top's height there: it spills over the edge, not out of the air
+    // in front of it
+    const lift = Math.max(0, rootY - yOf(it.h - 0.15));
+    for (const ch of g.children) { ch.position.z += D; ch.position.y += lift; }
+    const recipe = k.grow as { pal?: unknown; bloom?: { amount?: number } } | undefined;
+    const bloom = recipe?.bloom ? { ...recipe.bloom, amount: Math.max(0.85, recipe.bloom.amount ?? 0) } : undefined;
+    const clump = grow({ kind: 'bush', r: 0.25, h: 0.3, leaf: 0.12, pal: (recipe?.pal ?? ['green', 'gold']) as never, bloom: bloom as never, sprigs: 0.3 }, seedOf(it) + 7);
+    clump.updateMatrixWorld(true);
+    const cb = new THREE.Box3().setFromObject(clump), cs = cb.getSize(new THREE.Vector3());
+    const w = Math.min(ROOT_SIZE[0], ((ub - ua) / M) * 0.8), depth = (D - back) / M + 0.05;
+    const sx = w / cs.x, sy = Math.min(1, ROOT_SIZE[1] / cs.y), sz = Math.min(ROOT_SIZE[0], depth) / cs.z;
+    clump.scale.set(sx * M, sy * M, sz * M);
+    const ctr = cb.getCenter(new THREE.Vector3());
+    clump.position.set((ua + ub) / 2 - ctr.x * sx * M, rootY - yOf(0.03) - cb.min.y * sy * M, (D + yOf(0.05) + back) / 2 - ctr.z * sz * M);
+    clump.name = 'vine-root';
+    g.add(clump);
   }
   return out;
 }

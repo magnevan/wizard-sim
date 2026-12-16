@@ -24,8 +24,8 @@ import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 
-/** Pieces a body stands on besides the floors: flights, steps, and the plaza's disc and inlay (raised a little over the floor). */
-const WALKABLE_PIECE = /^(connector\.flight|edge\.steps|sweep\.steps|setpiece\.plaza-(disc|inlay))/;
+/** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
+const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
 /** Pieces never faded: lying on the ground (kerbs, decals, inlays) or too low to hide anyone. */
 const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.)/;
 /** Pieces that give light at night: their heads go to the baked lamp map (lab/lamp-bake.ts). */
@@ -141,6 +141,8 @@ export class KitScene {
     this.floorGrid = this.data.bake ? heightGrid(this.data.bake.heights, yOf) : null;
     for (const o of kit.children) {
       if (o.userData.floor) { this.walkable.push(o); continue; }
+      // a run of steps drawn whole (lab/kit-steps.ts): stood on like a flight, never in the way
+      if (o.userData.walk) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
       if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
       if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);

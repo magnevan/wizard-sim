@@ -108,6 +108,7 @@ Nothing proposed.
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
 - 2026-12-16 · [The morning's leaf shade and contact shade live in the clouds' shader, fed by a height bake](code/2026-12-16-morning-leaf-and-contact-shade.md)
 - 2026-12-16 · [Plants along the walks are laid by rule in the district's generator](code/2026-12-16-planting-by-rule.md)
+- 2026-12-16 · [Steps edges drawn as runs: one smooth flight round a curve](code/2026-12-16-steps-as-runs.md)
 - 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
 - 2026-12-15 · [A range piece is one building file that stretches, stacks and changes roof per placement](code/2026-12-15-building-range-pieces.md)
 - 2026-12-15 · [Silhouette features grow into volumes: towers, turrets, chimneys, cross gables, a raised ridge and a porch](code/2026-12-15-building-silhouette-features.md)

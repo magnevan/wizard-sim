@@ -1,0 +1,196 @@
+import { describe, expect, test } from 'vitest';
+import * as fs from 'fs';
+import { fitStraights, smoothLine, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
+import type { WallSeg } from '../src/lab/kit-masonry';
+import type { Pt } from '../src/lab/building/model';
+
+const key = (p: number[]) => p.map((v) => Math.round(v * 1e4)).join(',');
+
+describe('steps as runs', () => {
+  test('the profile climbs tread by tread from the foot to the upper floor', () => {
+    const { prof, n, rise } = stairProfile(0.5);
+    expect(n).toBe(3);
+    expect(rise).toBeCloseTo(0.5 / 3);
+    expect(prof[0]).toEqual([-STEP.back, -STEP.under]);
+    expect(prof[prof.length - 1][1]).toBeCloseTo(0.5 + STEP.proud);
+    // never higher further out
+    for (let j = 2; j + 1 < prof.length; j++) expect(prof[j + 1][1]).toBeGreaterThanOrEqual(prof[j][1] - 1e-9);
+  });
+
+  test('a bend is rounded, and the treads meet across every joint (no wedge, no overlap)', () => {
+    // a chamfered corner traced in cells: 4 u east, a 1 u diagonal, 4 u south
+    const pts: Pt[] = [[0, 0], [2, 0], [4, 0], [5, 1], [5, 3], [5, 5], [4, 6], [2, 6], [1, 7], [1, 9]];
+    for (const dir of [pts, [...pts].reverse()]) {
+      const faces = stepRunFaces({ pts: dir, closed: false, h: 0.5, low: 0 });
+      const tops = faces.filter((f) => f.out[2] > 0.9 * Math.hypot(...f.out) && f.pts.every((p) => p[2] < 0.45));
+      expect(tops.length).toBeGreaterThan(6);
+      // each tread's top: every inside joint edge (a pair of corners) is shared by exactly two faces of that tread
+      const byZ = new Map<number, typeof tops>();
+      for (const f of tops) { const z = Math.round(f.pts[0][2] * 1000); byZ.set(z, [...(byZ.get(z) ?? []), f]); }
+      const bad: string[] = [];
+      for (const [z, fs] of byZ) {
+        const edges = new Map<string, number>();
+        for (const f of fs) for (let i = 0; i < f.pts.length; i++) { const a = key(f.pts[i]), b = key(f.pts[(i + 1) % f.pts.length]); const k = a < b ? a + '|' + b : b + '|' + a; edges.set(k, (edges.get(k) ?? 0) + 1); }
+        // a strip of n quads has n - 1 inner joints, each shared twice
+        const shared = [...edges.values()].filter((c) => c === 2).length;
+        if (shared !== fs.length - 1) bad.push(`tread at ${z} mm: ${shared} joints shared for ${fs.length} pieces`);
+        // and no quad folds over (its corners keep their turn)
+        for (const f of fs) {
+          const [a, b, c, d] = f.pts, cr = (p: number[], q: number[], r: number[]) => (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]);
+          const s = [cr(a, b, c), cr(b, c, d), cr(c, d, a), cr(d, a, b)];
+          if (!(s.every((v) => v > -1e-9) || s.every((v) => v < 1e-9))) bad.push(`tread at ${z} mm folds`);
+        }
+      }
+      expect(bad).toEqual([]);
+    }
+  });
+
+  test('an open run ends in cheeks; a loop has none', () => {
+    const open = stepRunFaces({ pts: [[0, 0], [6, 0]], closed: false, h: 0.5, low: 0 });
+    const loop = stepRunFaces({ pts: [[0, 0], [6, 0], [6, 6], [0, 6]], closed: true, h: 0.5, low: 0 });
+    const lip = (fs: typeof open) => fs.some((f) => f.pts.some((p) => p[2] > 0.5 + STEP.proud + STEP.lip / 2));
+    expect(lip(open)).toBe(true);
+    expect(lip(loop)).toBe(false);
+    expect(open.some((f) => f.concave)).toBe(true);   // the cheeks' sides, the profile's ends closed
+  });
+
+  test('a chamfered corner, as edges are traced, rounds into a curve of small turns', () => {
+    const r = smoothLine([[0, 0], [2.4, 0], [3, 0.6], [3, 3]], false);
+    let worst = 0;
+    for (let i = 1; i + 1 < r.length; i++) {
+      const a = r[i - 1], b = r[i], c = r[i + 1], d0 = Math.atan2(b[1] - a[1], b[0] - a[0]), d1 = Math.atan2(c[1] - b[1], c[0] - b[0]);
+      worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(d1 - d0), Math.cos(d1 - d0))));
+    }
+    expect(r.length).toBeGreaterThan(6);
+    expect(worst).toBeLessThan(Math.PI / 10);
+  });
+
+  test('the line never runs in behind a jagged traced edge, so the upper floor never stands out over the steps', () => {
+    // a traced edge (u), its lower floor on the left: a straight, two chamfer jogs, a straight
+    const traced: Pt[] = [[0, 0], [2, 0], [4, 0], [5, 1], [7, 1], [8, 2], [10, 2], [12, 2]];
+    const line = stepLine(traced, false, 0.75).map(([x, y]): Pt => [x / 0.6, y / 0.6]);
+    let worst = 0;
+    for (const p of line) {
+      let best = Infinity, side = 0;
+      for (let i = 0; i + 1 < traced.length; i++) {
+        const a = traced[i], b = traced[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+        const d = Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+        // (behind: the upper side, the traced line's right as it runs)
+        if (d < best) { best = d; side = dx * (p[1] - a[1]) - dy * (p[0] - a[0]) < 0 ? 1 : -1; }
+      }
+      if (side > 0) worst = Math.max(worst, best);
+    }
+    expect(worst * 0.6).toBeLessThan(0.06);
+  });
+
+  // every steps run of the scenes the game ships, as the game draws them
+  const scenes = ['opening', 'district'].map((sc) => {
+    const d = JSON.parse(fs.readFileSync(new URL(`../src/lab/kit-${sc}.json`, import.meta.url), 'utf8'));
+    const segs = d.instances.filter((i: { p: string; x2?: number; low?: number }) => /^(edge|sweep)\.steps/.test(i.p) && i.x2 != null && i.low != null) as WallSeg[];
+    return { sc, plan: stepPlan(segs, d.floors) };
+  });
+  const cross = (p: number[], q: number[], r: number[]) => (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]);
+
+  test('on every run of the opening and the district, each tread is one strip: its pieces meet at every joint, none folds', () => {
+    const bad: string[] = [];
+    for (const { sc, plan } of scenes) for (const { r, keep, pin } of plan) {
+      const parts = stepRunParts(r, keep, pin), top = r.h - r.low + STEP.proud;
+      const ups = parts.stretches.flat().filter((f) => f.out[2] > 0.9 * Math.hypot(...f.out) && f.pts[0][2] <= top + 1e-6);
+      const byZ = new Map<number, typeof ups>();
+      for (const f of ups) { const z = Math.round(f.pts[0][2] * 1000); byZ.set(z, [...(byZ.get(z) ?? []), f]); }
+      for (const [z, fs] of byZ) {
+        const edges = new Map<string, number>();
+        for (const f of fs) for (let i = 0; i < f.pts.length; i++) { const a = key(f.pts[i]), b = key(f.pts[(i + 1) % f.pts.length]); const k = a < b ? a + '|' + b : b + '|' + a; edges.set(k, (edges.get(k) ?? 0) + 1); }
+        const shared = [...edges.values()].filter((c) => c === 2).length, want = fs.length - (r.closed ? 0 : 1);
+        if (shared !== want) bad.push(`${sc} run at ${r.pts[0]}: tread at ${z} mm: ${shared} of ${want} joints shared`);
+        for (const f of fs) {
+          const [a, b, c, d] = f.pts, q = [cross(a, b, c), cross(b, c, d), cross(c, d, a), cross(d, a, b)];
+          if (!(q.every((v) => v > -1e-9) || q.every((v) => v < 1e-9))) bad.push(`${sc} run at ${r.pts[0]}: a piece of the tread at ${z} mm folds`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('on every run of the opening and the district, the top course covers everything from the traced edge to the first nosing', () => {
+    const bad: string[] = [];
+    for (const { sc, plan } of scenes) for (const { r, keep, pin } of plan) {
+      const { stretches, line, traced } = stepRunParts(r, keep, pin);
+      if (!line.length) continue;
+      // the top course's pieces in plan (each stretch's last face)
+      const tops = stretches.map((fs) => fs[fs.length - 1].pts.map((p) => [p[0], p[1]]));
+      const covered = (p: number[]) => tops.some((q) => { const s = q.map((_, i) => cross(q[i], q[(i + 1) % 4], p)); return s.every((v) => v >= -1e-7) || s.every((v) => v <= 1e-7); });
+      const nearest = (p: number[]) => {
+        let best: number[] = line[0], bd = Infinity;
+        for (let i = 0; i < (r.closed ? line.length : line.length - 1); i++) {
+          const a = line[i], b = line[(i + 1) % line.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+          const q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+          if (d < bd) { bd = d; best = q; }
+        }
+        return best;
+      };
+      const ends = r.closed ? [] : [traced[0], traced[traced.length - 1]];
+      let miss = 0, worst = 0;
+      for (let i = 0; i < (r.closed ? traced.length : traced.length - 1); i++) {
+        const a = traced[i], b = traced[(i + 1) % traced.length];
+        for (let t = 0.05; t < 1; t += 0.1) {
+          const s = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          if (ends.some((e) => Math.hypot(e[0] - s[0], e[1] - s[1]) < 0.6)) continue;   // (an end: its cheek or the run it meets)
+          const q = nearest(s);
+          for (let k = 0; k <= 4; k++) {
+            const p = [s[0] + (q[0] - s[0]) * (k / 4) * 0.98, s[1] + (q[1] - s[1]) * (k / 4) * 0.98];
+            // (within 3 cm of the nosing: the traced edge may stand that far in front of the smoothed line)
+            if (!covered(p) && Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.03) { miss++; worst = Math.max(worst, Math.hypot(q[0] - s[0], q[1] - s[1])); }
+          }
+        }
+      }
+      if (miss) bad.push(`${sc} run at ${r.pts[0]} (drop ${r.h - r.low}): ${miss} points uncovered, up to ${worst.toFixed(2)} m from the line`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('two runs meeting end to end share the point, with no cheek between them', () => {
+    let met = 0;
+    const bad: string[] = [];
+    for (const { sc, plan } of scenes) for (const { r, keep, pin } of plan) {
+      if (!pin.first && !pin.last) continue;
+      met++;
+      const { ends, line, traced } = stepRunParts(r, keep, pin);
+      // the line runs backwards: its start is the traced last point
+      for (const [on, end, at] of [[pin.last, ends[0], line[0]], [pin.first, ends[1], line[line.length - 1]]] as const) {
+        if (!on) continue;
+        const want = at === line[0] ? traced[0] : traced[traced.length - 1];
+        if (Math.hypot(at[0] - want[0], at[1] - want[1]) > 1e-6) bad.push(`${sc} run at ${r.pts[0]}: shared end off its point`);
+        if (end.length !== 1 || !end[0].concave) bad.push(`${sc} run at ${r.pts[0]}: a cheek at a shared end`);
+      }
+    }
+    expect(met).toBeGreaterThan(0);
+    expect(bad).toEqual([]);
+  });
+  test('a straight edge with a one-cell jog is fitted as one straight, on the lower side of every point; an arc is not', () => {
+    // metres, the lower floor on the right (south, -y, of a line running east)
+    const jog: Pt[] = [[0, 0], [3, 0], [3.6, 0.6], [9, 0.6]];
+    const f = fitStraights(jog, false, [true, true, true]);
+    expect(f.length).toBe(2);
+    const d = [f[1][0] - f[0][0], f[1][1] - f[0][1]];
+    for (const p of jog) expect(d[0] * (p[1] - f[0][1]) - d[1] * (p[0] - f[0][0])).toBeGreaterThan(-1e-6);
+    const arc: Pt[] = Array.from({ length: 13 }, (_, k): Pt => [10 * Math.sin(k * 0.06), 10 * Math.cos(k * 0.06) - 10]);
+    expect(fitStraights(arc, false, arc.slice(1).map(() => false))).toBe(arc);
+  });
+
+  test('the start court\'s road run (traced with a jog) is drawn straight, and every run there takes the court\'s one tint', () => {
+    const { plan } = scenes[0];
+    const court = plan.filter(({ r }) => r.pts.some((p) => Math.hypot(p[0] - 373 + 55, p[1] - 233 - 45) < 8));
+    expect(court.length).toBeGreaterThan(2);
+    expect(new Set(court.map((c) => c.upper))).toEqual(new Set(['cobble']));
+    const road = court.find(({ r }) => r.h === -0.15)!;
+    const { line } = stepRunParts(road.r, road.keep, road.pin);
+    // (away from its ends, which bend back onto the points the runs either side share)
+    const end = (p: Pt) => Math.min(Math.hypot(p[0] - line[0][0], p[1] - line[0][1]), Math.hypot(p[0] - line[line.length - 1][0], p[1] - line[line.length - 1][1]));
+    const mid = line.filter((p) => end(p) > 2);
+    expect(mid.length).toBeGreaterThan(5);
+    const a = mid[0], b = mid[mid.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const off = Math.max(...mid.map((p) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l));
+    expect(off).toBeLessThan(0.01);
+  });
+});

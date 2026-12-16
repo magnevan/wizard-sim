@@ -85,7 +85,7 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
 export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
   /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
-  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clFeet: MOOD_U.mdFeet, clWind: WIND_TIME };
+  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clFeet: MOOD_U.mdFeet, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1137,7 +1137,9 @@ float cloudShade(vec3 wp) {
   float o = (0.5 - clCover) * 0.7;   // cover 0.5: the tuned band; 0 clear, 1 overcast
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
-uniform vec4 clSunD, clShadeK, clHBox; uniform vec4 clFeet[4]; uniform sampler2D clHt; uniform float clWind;
+uniform vec4 clSunD, clShadeK, clHBox; uniform vec4 clFeet[4]; uniform float clFill;
+uniform sampler2D clHt; uniform float clWind;
+float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow sets it), for the cool fill on shaded ground
 // leaf shade, 0 in sun to 1 under leaves: trees out of view cast their crowns along the sun, so the pattern is looked up
 // where the sun's ray through the point meets y = 0, and ground and walls share one shadow; it drifts in patches and sways
 float leafShade(vec3 wp) {
@@ -1185,6 +1187,39 @@ float contactShade(vec3 wp, vec3 n) {
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
 `;
+// a far-cast shadow's soft edge: before the sun's shadow is filtered, a few lookups with the surface lifted 2 u and 6 u
+// toward the sun ask whether its caster stands well above it (still shaded there) or close by (lit). The filter's disc
+// grows from the sun's own radius to clSoft.x texels with that, so the court's range shadow lands with an edge about a
+// stone wide while a wizard's, a cornice's or a buttress's stays tight to its caster.
+const CL_SHADOW_GLSL = `
+#if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform vec2 clSoft;
+float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad, vec4 sc) {
+  if (clSoft.x <= 0.0) return getShadow(sm, size, inten, bias, rad, sc);
+  sc.xyz /= sc.w;
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+  sc.z -= bias; float lift = clSoft.y;
+  #else
+  sc.z += bias; float lift = -clSoft.y;
+  #endif
+  if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) return 1.0;
+  vec2 tx = vec2(1.0) / size;
+  float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, far = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = sc.xy + vogelDiskSample(i, 4, phi) * clSoft.x * 0.5 * tx;
+    far += (1.0 - texture(sm, vec3(o, sc.z + lift * 2.0))) + (1.0 - texture(sm, vec3(o, sc.z + lift * 6.0)));
+  }
+  vec2 r = mix(max(rad, 1.0), clSoft.x, smoothstep(0.0, 1.0, far / 8.0)) * tx;
+  float s = 0.0;
+  for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, phi) * r, sc.z));
+  clSh = 1.0 - s / 16.0;
+  return mix(1.0, s / 16.0, inten);
+}
+#define CL_SHADOW clShadow
+#else
+#define CL_SHADOW getShadow
+#endif
+`;
 const cloudy = new WeakSet<THREE.Material>();
 /** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
 export function cloudify(root: THREE.Object3D) {
@@ -1212,10 +1247,20 @@ export function cloudify(root: THREE.Object3D) {
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
                 float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
                 reflectedLight.directDiffuse *= 1.0 - 0.9 * ft; reflectedLight.indirectDiffuse *= 1.0 - 0.45 * ft; }
+              #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+              // shaded ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black
+              reflectedLight.indirectDiffuse *= 1.0 + clFill * clSh * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * vec3(0.8, 0.95, 1.25);
+              #endif
               #endif
             }`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
+        // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
+        const dir = 'getShadow( directionalShadowMap[ i ]';
+        if (!m.transparent && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${CL_SHADOW_GLSL}`)
+            .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(dir, 'CL_SHADOW( directionalShadowMap[ i ]'));
       };
       m.customProgramCacheKey = () => `${key()}|cl${m.transparent ? 1 : 0}`;
       m.needsUpdate = true;

@@ -40,6 +40,13 @@ export interface Mood {
   /** How much sun the cast shadows keep, 0 to 1 (the light's shadow.intensity is 1 minus it): with a strong blue sky
    * fill, a lifted shadow reads cool and luminous rather than black. None without it. */
   shadowLift?: number;
+  /** Shadow-map texels a far-cast shadow's edge is blurred over (kit-ground.ts clShadow): the blur grows with how far
+   * the caster stands above what it shades, so a tall range's shadow lands with a soft edge while a wizard's or a
+   * cornice's stays tight. The sun's own crisp shadow without it. */
+  softShadow?: number;
+  /** How much more sky a shaded upward face takes (kit-ground.ts clFill, with softShadow): a shadow on dark setts stays
+   * cool and luminous instead of near black. */
+  shadeFill?: number;
   /** Lusher grass, 0 to 1 (kit-ground.ts grLush); the lawn as painted without it. */
   lush?: number;
   /** The water's colours (kit-water.ts WATER's shallow, deep and sky); WATER's own without it. */
@@ -54,13 +61,13 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0 },
   dusk: { sun: 1.9, sunCol: 0xffa872, sunAt: [-44, 24, 26], sky: 0x7f86c0, ground: 0x4a3a40, hemi: 0.6, env: 0.15, bg: 0x2a2230, exposure: 1,
     clouds: 0.6, sheen: 0.5, shadow: 4096, lamps: 0.45, carry: 0, carryRange: 0 },
-  // the morning the postings are read: a warm sun from the west-south-west at about 37°, high enough to reach into the start court, so the faces toward the camera catch it
+  // the morning the postings are read: a warm sun from the west-south-west at about 37Â°, high enough to reach into the start court, so the faces toward the camera catch it
   // grazing and long shadows fall to the right; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
   // dappling ground and walls; dark feet where things meet the ground; haze in the depths below; the water glittering
   morning: { sun: 6, sunCol: 0xffd28c, sunAt: [-44, 35, 14], sky: 0x8ab8f5, ground: 0x4a5670, hemi: 1.05, env: 0.25, bg: 0x2a2d3c, exposure: 1.02,
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.8, size: 1 }, contact: 0.8,
-    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.25 },
+    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.25, softShadow: 32, shadeFill: 0.8 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
@@ -95,6 +102,7 @@ export const MOOD_U = {
   mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   /** Where the wizards stand, for their own soft contact shade (the height bake can't see them): x, z, the ground's y,
    * and its reach in u (0: none); the view sets them each frame. */
+  mdSoft: { value: new THREE.Vector2(0, 0) }, mdFill: { value: 0 },
   mdFeet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
 };
 
@@ -228,6 +236,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, 0);
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
   st.sun.shadow.intensity = 1 - (m.shadowLift ?? 0);
+  const shc = st.sun.shadow.camera; MOOD_U.mdSoft.value.set(m.softShadow ?? 0, 1 / (shc.far - shc.near)); MOOD_U.mdFill.value = m.shadeFill ?? 0;
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds;
   WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;
   // plants paint their own light and shade, so they take the light's level and colour as one tint: sun and sky, against day's

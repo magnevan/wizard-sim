@@ -28,7 +28,7 @@ import type { Occluder } from './kit-scene';
  * plinth course stays whole (0: none of it stays). soft: how far (u) above that it thins to the ghost. in, out: seconds a volume takes to fade out of the way and back.
  * hole: the circle's radius in wizard heights on screen. rate: how fast the circle opens and closes (per second).
  */
-export const FADE_DEFAULTS = { ghost: 0.12, low: 0.3, soft: 0.05, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
+export const FADE_DEFAULTS = { ghost: 0, low: 0, soft: 0.05, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
 export const FADE = { ...FADE_DEFAULTS };
 type Knob = keyof typeof FADE_DEFAULTS;
 /** Each knob's sensible range: an override outside it is clamped (a rate or time at 0 or below would never settle). */
@@ -101,13 +101,15 @@ const VOL_FRAG = `
     keep = min(keep, mix(1.0, cutGhost.x, cutVol[vi] * up));
   }`;
 
-/** A faded volume's shadow: the same thinning, dithered in the light's view, so the ghost doesn't leave its shade behind. */
+/**
+ * A faded volume's shadow: whole, or gone once the volume is more than half faded. A dithered shadow would cast the
+ * dither's pattern as a hatched line across whatever it falls on (the ground, a neighbouring tower).
+ */
 const SHADOW_FRAG = `
   {
   float keep = 1.0;
   ${VOL_FRAG}
-  ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
-  if (keep < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
+  if (keep < 0.5) discard;
   }`;
 
 interface Cutting {

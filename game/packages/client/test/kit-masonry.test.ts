@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runFaces, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
+import { MASON, runFaces, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
 
 // The retaining walls (kit-masonry.ts): plain sections joined into runs, each built as one wall of the building system.
 // A wall along y = 10 from x 0 to 6 (u), turning down to y = 16 at x 6; the lower floor on its left (+y, then -x).
@@ -23,10 +23,10 @@ describe('masonry walls (kit-masonry.ts)', () => {
   it('builds a run as a face, plinth, cornice and buttresses, its face toward the lower floor', () => {
     const f = runFaces(wallRuns(L)[0])!;
     expect(f.trim.length).toBeGreaterThan(20);
-    // the face of the first stretch (along y = 6 m) looks toward +y, the lower floor; nothing points into the terrace
-    const front = f.wall.filter((w) => w.pts.every((p) => Math.abs(p[1] - 6) < 1e-6));
-    expect(front.length).toBe(1);
-    expect(front[0].out[1]).toBeGreaterThan(0.9);
+    // the face of the first stretch (along y = 6 m, standing MASON.front out from it) looks toward +y, the lower floor
+    const front = f.wall.filter((w) => w.pts.every((p) => Math.abs(p[1] - 6 - MASON.front) < 1e-6));
+    expect(front.length).toBeGreaterThanOrEqual(1);
+    expect(front.every((w) => w.out[1] > 0.9)).toBe(true);
     expect([...f.wall, ...f.trim].every((x) => x.pts.flat().every(Number.isFinite))).toBe(true);
   });
   it('stands no buttress on a low wall', () => {

@@ -11,7 +11,8 @@
  */
 import * as THREE from 'three';
 import { geometry } from './building/mesh';
-import { area, wound, type Building, type Face, type Pt, type V3, type Volume } from './building/model';
+import { area, wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './building/model';
+import { cutOpenings } from './building/openings';
 import { trimStone, wallStone } from './building/surface';
 import { trimParts, type Course, type Piers } from './building/trim';
 
@@ -22,21 +23,30 @@ export type WallSeg = { x: number; y: number; x2?: number; y2?: number; h: numbe
 /** Sizes, in metres. */
 export const MASON = {
   depth: 0.4,       // the strip behind the face the wall is built on
+  front: 0.18,      // how far the face stands out from the edge's line
   footing: 0.25,    // how far the wall runs on under its lower floor
   minDrop: 1.0,     // lower walls get no buttresses
   spacing: 4.8,     // buttresses along a straight run, about this far apart
+  arches: 2.8,      // walls this tall or taller get a blind arch in every third bay
+  moss: 0.95,       // how green the stone's foot (surface.ts moss)
 };
 
 let MATS: { wall: THREE.Material; trim: THREE.Material } | undefined;
 /** The building system's own wall and dressed stone (one pair for every wall, so the game's batching merges them). */
-export const masonMats = () => (MATS ??= { wall: wallStone(), trim: trimStone() });
+export const masonMats = () => (MATS ??= {
+  // the building's stones in the warm peach and ochre of the cliffs and the coast road (why: code/2026-12-15-masonry-walls-by-rule), each
+  // block its own shade, the foot darker and mossy, rain streaks under the cornice
+  wall: wallStone({ color: 0xf8cca4, foot: 0.7, moss: MASON.moss, streak: 0.32, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.4 } }),
+  trim: trimStone({ color: 0xfcd8b0, foot: 0.6, moss: MASON.moss, streak: 0.12, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.16, each: true } }),
+});
 
 /** The runs: chains of sections of one drop, each a list of points in u, and whether it closes on itself. */
-export function wallRuns(segs: WallSeg[]): { pts: Pt[]; closed: boolean; h: number; low: number }[] {
+export type Run = { pts: Pt[]; closed: boolean; h: number; low: number; segs: WallSeg[] };
+export function wallRuns(segs: WallSeg[]): Run[] {
   const k = (x: number, y: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
   const groups = new Map<string, WallSeg[]>();
   for (const s of segs) { const g = `${s.h}|${s.low}`; if (!groups.has(g)) groups.set(g, []); groups.get(g)!.push(s); }
-  const out: { pts: Pt[]; closed: boolean; h: number; low: number }[] = [];
+  const out: Run[] = [];
   for (const list of groups.values()) {
     // each section is followed the way it runs (the lower floor on its left), so a chain keeps one side down
     const from = new Map<string, WallSeg[]>(), deg = new Map<string, number>();
@@ -47,16 +57,16 @@ export function wallRuns(segs: WallSeg[]): { pts: Pt[]; closed: boolean; h: numb
     }
     const used = new Set<WallSeg>();
     const walk = (s0: WallSeg) => {
-      const pts: Pt[] = [[s0.x, s0.y]];
+      const pts: Pt[] = [[s0.x, s0.y]], mine: WallSeg[] = [];
       let s: WallSeg | undefined = s0;
       while (s && !used.has(s)) {
-        used.add(s); pts.push([s.x2!, s.y2!]);
+        used.add(s); mine.push(s); pts.push([s.x2!, s.y2!]);
         const e = k(s.x2!, s.y2!), next: WallSeg[] = (from.get(e) ?? []).filter((n) => !used.has(n));
         s = deg.get(e) === 2 && next.length === 1 ? next[0] : undefined;
       }
       const closed = pts.length > 3 && k(...pts[0]) === k(...pts[pts.length - 1]);
       if (closed) pts.pop();
-      out.push({ pts, closed, h: list[0].h, low: list[0].low ?? 0 });
+      out.push({ pts, closed, h: list[0].h, low: list[0].low ?? 0, segs: mine });
     };
     // chains start where a run begins (no section ends there, or three or more meet), then what is left are loops
     for (const s of list) { const a = k(s.x, s.y); if (!used.has(s) && (deg.get(a) !== 2 || !list.some((o) => k(o.x2!, o.y2!) === a))) walk(s); }
@@ -76,7 +86,7 @@ function straighten(pts: Pt[], closed: boolean): Pt[] {
 }
 
 /** One run as a building volume: its footprint (metres) wound as the building code expects, and which of its walls are the face. */
-function runVolume(pts: Pt[], closed: boolean, drop: number): { v: Volume; doc: Building; face: boolean[]; closed: boolean } | null {
+function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false): { v: Volume; doc: Building; face: boolean[]; closed: boolean } | null {
   const F = straighten(pts.map((p): Pt => [p[0] / M, p[1] / M]), closed);
   if (F.length < 2) return null;
   // the upper side of each stretch (the lower floor is on its left as it runs, so the wall's strip goes to its right)
@@ -85,17 +95,21 @@ function runVolume(pts: Pt[], closed: boolean, drop: number): { v: Volume; doc: 
   // a loop with its lower floor inside it (a sunken court) is built as a chain, its strip outside
   if (closed && area(F) > 0) { F.push(F[0]); closed = false; }
   const n = F.length;
+  // the line moved d metres to the upper side (negative: out over the lower floor), mitred so it keeps its distance round a turn
+  const shift = (d: number) => F.map((p, i) => {
+    const u0 = i > 0 || closed ? up(F[(i - 1 + n) % n], p) : null, u1 = i < n - 1 || closed ? up(p, F[(i + 1) % n]) : null;
+    let ux = (u0?.[0] ?? 0) + (u1?.[0] ?? 0), uy = (u0?.[1] ?? 0) + (u1?.[1] ?? 0);
+    const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l;
+    const c = u0 && u1 ? Math.max(0.35, ux * u0[0] + uy * u0[1]) : 1;
+    return [p[0] + (ux * d) / c, p[1] + (uy * d) / c] as Pt;
+  });
+  // the face stands a little out from the edge's line, in front of the upper floor's own side (which would hide a sunk
+  // blind arch), and the strip behind it runs back under the upper floor
+  const front = shift(-MASON.front);
   if (closed) {
-    poly = F; face = F.map(() => true);
+    poly = front; face = F.map(() => true);
   } else {
-    const back = F.map((p, i) => {
-      const u0 = i > 0 ? up(F[i - 1], p) : null, u1 = i < n - 1 ? up(p, F[i + 1]) : null;
-      let ux = (u0?.[0] ?? 0) + (u1?.[0] ?? 0), uy = (u0?.[1] ?? 0) + (u1?.[1] ?? 0);
-      const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l;
-      const c = u0 && u1 ? Math.max(0.35, ux * u0[0] + uy * u0[1]) : 1;   // mitred, so the strip keeps its depth round a turn
-      return [p[0] + (ux * MASON.depth) / c, p[1] + (uy * MASON.depth) / c] as Pt;
-    });
-    poly = [...F, ...back.reverse()];
+    poly = [...front, ...shift(MASON.depth).reverse()];
     face = poly.map((_, i) => i < n - 1);   // edge i runs from point i to i + 1: the face's stretches are the first n - 1
   }
   const w = wound(poly);
@@ -106,36 +120,52 @@ function runVolume(pts: Pt[], closed: boolean, drop: number): { v: Volume; doc: 
   }
   const walls = face.flatMap((f, i) => (f ? [i] : []));
   const course = (id: string, profile: string, at: number, from: 'base' | 'top', scale: number): Course => ({ id, name: id, profile, at, from, scale, wrap: true, walls });
-  const tall = drop > 3;
+  const tall = drop > 3, arched = !plain && drop >= MASON.arches;
   const courses: Course[] = [course('plinth', 'plinth', MASON.footing, 'base', tall ? 1.25 : 1), course('cornice', 'cornice', 0, 'top', tall ? 0.8 : 0.6)];
-  if (tall) courses.push(course('band', 'band', MASON.footing + drop * 0.55, 'base', 1.2));
-  const piers: Piers[] = drop < MASON.minDrop ? [] : [{ id: 'b', name: 'buttresses', kind: 'buttress', place: 'both', width: tall ? 0.9 : 0.7, depth: tall ? 0.6 : 0.4,
+  // a string course on a tall wall, unless it has the row of blind arches to break it up instead
+  if (tall && !arched) courses.push(course('band', 'band', MASON.footing + drop * 0.55, 'base', 1.2));
+  // the blind arches: sunk panels under round heads with a hood moulding, standing on the plinth, in every third bay
+  const ah = Math.min(3.4, drop - 1.2), openings: Openings[] = arched ? [{ id: 'blind', name: 'blind arches', kind: 'window', walls, count: 1, place: 'bays', bayEvery: 3,
+    width: Math.max(1.0, Math.min(2.0, ah * 0.55)), height: ah, sill: MASON.footing + 0.6, head: 'round', depth: 0.14, frame: 0.02, mullions: 0, hood: true }] : [];
+  const piers: Piers[] = drop < MASON.minDrop || plain ? [] : [{ id: 'b', name: 'buttresses', kind: 'buttress', place: 'both', width: tall ? 0.9 : 0.7, depth: tall ? 0.6 : 0.4,
     spacing: MASON.spacing, from: 0, to: tall ? 0.45 : 0.34, steps: 2, taper: 0.6, slope: 0.25, walls, corner: 'wrap' }];
-  const v: Volume = { id: 'wall', name: 'wall', poly, base: -MASON.footing, top: drop + 0.02, roof: { kind: 'flat', pitch: 0, axis: 'x', edge: 0, eave: 0, verge: 0, thick: 0.2 }, courses, piers };
+  const v: Volume = { id: 'wall', name: 'wall', poly, base: -MASON.footing, top: drop + 0.02, roof: { kind: 'flat', pitch: 0, axis: 'x', edge: 0, eave: 0, verge: 0, thick: 0.2 }, courses, piers, openings };
   return { v, doc: { schema: 1, name: 'wall', cell: 1, notes: '', volumes: [v] }, face, closed };
 }
 
-/** The faces of a run's wall itself: its face and its ends (its top lies under the floor, its back in the ground). */
-function wallFaces(v: Volume, face: boolean[], closed: boolean): Face[] {
-  const p = v.poly, out: Face[] = [], n = p.length;
+/**
+ * The faces of a run's wall itself, its face and its ends (its top lies under the floor, its back in the ground), with
+ * the blind arches cut into the face: the wall stone left round them, and their own parts (openings.ts) by stone.
+ */
+function wallFaces(v: Volume, doc: Building, face: boolean[], closed: boolean): { wall: Face[]; trim: Face[] } {
+  const p = v.poly, n = p.length, all: Face[] = [];
   for (let i = 0; i < n; i++) {
     const a = p[i], b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o: V3 = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0];
-    const back = !closed && !face[i] && l > MASON.depth + 1e-3;   // the strip's back: unseen
-    if (!back) out.push({ pts: [[a[0], a[1], v.base], [b[0], b[1], v.base], [b[0], b[1], v.top], [a[0], a[1], v.top]], out: o });
+    all.push({ pts: [[a[0], a[1], v.base], [b[0], b[1], v.base], [b[0], b[1], v.top], [a[0], a[1], v.top]], out: o });
   }
-  return out;
+  const back = (i: number) => { const a = p[i], b = p[(i + 1) % n]; return !closed && !face[i] && Math.hypot(b[0] - a[0], b[1] - a[1]) > MASON.depth + 1e-3; };   // the strip's back: unseen
+  const cut = cutOpenings(v, doc, all.map((f, i) => (back(i) ? { ...f, pts: [] } : f)));
+  // an arch's reveal and ring in dressed stone (as a building's), its sunk back (the pane's place) in the wall stone
+  const parts = (mats: string[]) => cut.parts.filter((q) => mats.includes(q.mat)).flatMap((q) => q.faces);
+  // (the pane's own picture coordinates dropped: the stone is laid by the face's metres, as on the wall)
+  return { wall: [...cut.walls.filter((f) => f.pts.length >= 3), ...parts(['glass']).map((f) => ({ pts: f.pts, out: f.out }))], trim: parts(['wall', 'frame']) };
 }
 
-/** A run's faces, in metres over its lower floor: the wall's own, and its dressing (plinth, courses, cornice, buttresses). */
-export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }): { wall: Face[]; trim: Face[] } | null {
-  const made = runVolume(r.pts, r.closed, r.h - r.low);
-  return made && { wall: wallFaces(made.v, made.face, made.closed), trim: trimParts(made.v, made.doc).flatMap((p) => p.faces) };
+/**
+ * A run's faces, in metres over its lower floor: the wall's own, and its dressing (plinth, courses, cornice, buttresses,
+ * blind arches). A `plain` run (a ramp runs along it, kit-ramp.ts) keeps its courses but has no buttresses or arches.
+ */
+export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false): { wall: Face[]; trim: Face[] } | null {
+  const made = runVolume(r.pts, r.closed, r.h - r.low, plain);
+  if (!made) return null;
+  const w = wallFaces(made.v, made.doc, made.face, made.closed);
+  return { wall: w.wall, trim: [...w.trim, ...trimParts(made.v, made.doc).flatMap((p) => p.faces)] };
 }
-/** Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. */
-export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number): THREE.Group {
+/** Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. Runs with a section in `plain` get no buttresses or arches. */
+export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?: Set<WallSeg>): THREE.Group {
   const g = new THREE.Group(), mats = masonMats();
   for (const r of wallRuns(segs)) {
-    const made = runFaces(r);
+    const made = runFaces(r, !!plain && r.segs.some((s) => plain.has(s)));
     if (!made) continue;
     for (const [faces, mat] of [[made.wall, mats.wall], [made.trim, mats.trim]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;

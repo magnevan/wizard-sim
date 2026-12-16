@@ -1248,8 +1248,10 @@ export function cloudify(root: THREE.Object3D) {
                 float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
                 reflectedLight.directDiffuse *= 1.0 - 0.9 * ft; reflectedLight.indirectDiffuse *= 1.0 - 0.45 * ft; }
               #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
-              // shaded ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black
-              reflectedLight.indirectDiffuse *= 1.0 + clFill * clSh * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * vec3(0.8, 0.95, 1.25);
+              // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
+              // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
+              float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
+              reflectedLight.indirectDiffuse *= 1.0 + clSh * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
               #endif
               #endif
             }`);

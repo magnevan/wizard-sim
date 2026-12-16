@@ -1,0 +1,269 @@
+{
+ "schema": 1,
+ "name": "academy-lodge",
+ "cell": 1.2,
+ "notes": "A low academy range along the north road, south of the road to the yard (district.scene.json, greybox.py): kept to one storey so the camera, looking north, sees the road and the walkers behind it. Its front (plan +y) faces the road to the yard, its ridge along it.",
+ "volumes": [
+  {
+   "id": "v1",
+   "name": "range",
+   "poly": [
+    [
+     0,
+     6.5
+    ],
+    [
+     11,
+     6.5
+    ],
+    [
+     11,
+     11
+    ],
+    [
+     0,
+     11
+    ]
+   ],
+   "base": 0,
+   "top": 3.4,
+   "roof": {
+    "kind": "gable",
+    "pitch": 46,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.35,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.0,
+    "rake": 0.26,
+    "dormers": [
+     {
+      "id": "d1",
+      "name": "dormers",
+      "count": 3,
+      "width": 1.2,
+      "height": 1.1,
+      "back": 0.5,
+      "pitch": 52,
+      "walls": [
+       2
+      ]
+     }
+    ]
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    }
+   ],
+   "piers": [
+    {
+     "id": "p1",
+     "name": "pilasters",
+     "kind": "pilaster",
+     "place": "spaced",
+     "width": 0.5,
+     "depth": 0.2,
+     "spacing": 3.0,
+     "from": 0,
+     "to": 0.5
+    },
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24,
+     "spacing": 3,
+     "from": 0,
+     "to": 0.5,
+     "pinnacle": 1.0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 1.0,
+     "height": 1.8,
+     "sill": 0.8,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 0.99,
+     "hood": true,
+     "walls": [
+      2,
+      1,
+      3,
+      0
+     ],
+     "rows": 1,
+     "every": 2.6,
+     "place": "bays",
+     "tracery": true,
+     "room": true,
+     "keystone": true
+    }
+   ]
+  },
+  {
+   "id": "v2",
+   "name": "back wing",
+   "poly": [
+    [
+     3.5,
+     0
+    ],
+    [
+     7.5,
+     0
+    ],
+    [
+     7.5,
+     6.7
+    ],
+    [
+     3.5,
+     6.7
+    ]
+   ],
+   "base": 0,
+   "top": 3.0,
+   "roof": {
+    "kind": "gable",
+    "pitch": 46,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.35,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.0,
+    "rake": 0.26
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    }
+   ],
+   "piers": [
+    {
+     "id": "p1",
+     "name": "pilasters",
+     "kind": "pilaster",
+     "place": "spaced",
+     "width": 0.5,
+     "depth": 0.2,
+     "spacing": 3.0,
+     "from": 0,
+     "to": 0.5
+    },
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24,
+     "spacing": 3,
+     "from": 0,
+     "to": 0.5,
+     "pinnacle": 1.0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.95,
+     "height": 1.7,
+     "sill": 0.8,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 0.94,
+     "hood": true,
+     "walls": [
+      1,
+      3,
+      0
+     ],
+     "rows": 1,
+     "every": 2.5,
+     "place": "bays",
+     "tracery": true,
+     "room": true,
+     "keystone": true
+    }
+   ]
+  }
+ ]
+}

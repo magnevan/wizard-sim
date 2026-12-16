@@ -90,6 +90,20 @@ class Planting(unittest.TestCase):
                     f = planting.ROOM[i['p']] if planting.crown(i['p']) > planting.ROOM[i['p']] else planting.reach(i['p'])
                     self.assertGreaterEqual(d, f - 0.015, (i['src'], (x0, y0), round(d, 3)))
 
+    def test_gateways_found_and_kept_clear(self):
+        # compile's gateways (two piers along a lawn's paved edge): the court's road edges have them, and nothing a plant
+        # draws reaches into one (a planter in its own box may flank one: its middle stays out)
+        gates = [Polygon(g) for g in KIT.get('gateways', [])]
+        from shapely.affinity import translate
+        court = translate(planting.standing([], OX, OY, 2)[0]['court'], -OX, -OY)   # in kit u
+        self.assertGreaterEqual(sum(1 for g in gates if court.contains(g.centroid)), 3)
+        for i in PLANTS:
+            for g in gates:
+                if i['p'] in planting.CONTAINED: self.assertFalse(g.contains(at(i)), i['src'])
+                else:
+                    f = planting.ROOM[i['p']] if planting.crown(i['p']) > planting.ROOM[i['p']] else planting.reach(i['p'])
+                    self.assertGreaterEqual(g.distance(at(i)), f - 0.015, (i['src'], i['p']))
+
     def test_crowns_clear_of_walls(self):
         walls = unary_union([Polygon(v['poly']) for b in KIT['buildings'] for v in b['volumes'] if v['role'] != 'landing'])
         for i in TREES:

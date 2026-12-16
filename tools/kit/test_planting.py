@@ -7,7 +7,7 @@ cluster at least two plants.
 """
 import json, math, os, re, sys, unittest
 
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +85,10 @@ class Planting(unittest.TestCase):
                 for (kx, ky), r in st['keep']:
                     d = math.hypot(i['x'] + OX - kx, i['y'] + OY - ky)
                     self.assertGreater(d, r, (i['src'], (kx, ky), round(d, 3)))
+                for x0, y0, x1, y1 in st.get('lanes', ()):   # a lane: nothing a plant draws reaches into it
+                    d = box(x0, y0, x1, y1).distance(Point(i['x'] + OX, i['y'] + OY))
+                    f = planting.ROOM[i['p']] if planting.crown(i['p']) > planting.ROOM[i['p']] else planting.reach(i['p'])
+                    self.assertGreaterEqual(d, f - 0.015, (i['src'], (x0, y0), round(d, 3)))
 
     def test_crowns_clear_of_walls(self):
         walls = unary_union([Polygon(v['poly']) for b in KIT['buildings'] for v in b['volumes'] if v['role'] != 'landing'])
@@ -92,18 +96,32 @@ class Planting(unittest.TestCase):
             d = at(i).distance(walls)
             self.assertGreaterEqual(d, planting.crown(i['p']) + planting.WALL_GAP - 1e-3, (i['src'], i['p'], round(d, 3)))
 
-    def test_crowns_clear_of_set_pieces(self):
-        # every solid set piece or vignette (a tower, a bench) that isn't a plant: its kit footprint's half-diagonal
+    def solid_set_pieces(self, placed_only=False):
+        """Every solid set piece or vignette (a tower, a bench) that isn't a plant: its kit footprint's half-diagonal.
+        `placed_only`: only those a scene places itself, not those its `dress` styles lay at compile (a road's lamps,
+        which come after the planting and may stand among a drift's flowers)."""
+        dressed = {o['id'] for sc in SCENES for o in sc['objects'] if o['kind'] == 'dress'}
         solid = []
         for i in KIT['instances']:
+            if placed_only and str(i.get('src', '')).split('.')[-1] in dressed: continue
             pc = PIECES.get(i['p'], {})
             if not re.match(r'^(setpiece|dress)\.', i['p']) or i['p'] in planting.ROOM or (pc.get('grow') or {}).get('kind') or 'footprint' not in pc: continue
             fw, fd = pc['footprint']
             solid.append(at(i).buffer(max(fw, fd) / 2 if pc.get('shape') == 'round' else min(fw, fd) / 2))
-        solid = unary_union(solid)
+        return unary_union(solid)
+
+    def test_crowns_clear_of_set_pieces(self):
+        solid = self.solid_set_pieces()
         for i in TREES:
             d = at(i).distance(solid)
             self.assertGreaterEqual(d, planting.crown(i['p']) + planting.WALL_GAP - 1e-3, (i['src'], i['p'], round(d, 3)))
+
+    def test_low_plants_clear_of_set_pieces(self):
+        # a shrub or a drift never stands in a tower or a pier: nothing it draws reaches a solid set piece
+        solid = self.solid_set_pieces(placed_only=True)
+        for i in LOW:
+            d = at(i).distance(solid)
+            self.assertGreaterEqual(d, planting.reach(i['p']) - 0.015, (i['src'], i['p'], round(d, 3)))
 
     def test_crowns_clear_of_rails(self):
         # a balustrade or a wall run along an edge (compile.py's edge instances)

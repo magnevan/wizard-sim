@@ -1,6 +1,8 @@
 """Trace a place plan (tools/place-plans/plans/*.py) into a kit scene: the first draft of a place on the kit.
 
-  python tools/kit/trace_plan.py court-d court [--keep-objects]
+  python tools/kit/trace_plan.py court-d court [--keep-objects] [--force]
+
+court and yard (SOURCE_SCENES) are the source since their trace: a re-run is refused unless --force.
 
 The plan is re-run with its grid swapped for the kit's corner lattice (one sample per grid corner, G = 2 u apart, U to
 the right and V down the screen, as in the scene), so every fill, building and flight lands on corners exactly. Each
@@ -649,8 +651,14 @@ def write_scene(sc, path):
     open(path, 'w', encoding='utf-8', newline='\n').write(scene.dump(sc))
 
 
+# scenes that were traced once and are the source since (edited in the map editor, planted by planting.py): a re-run
+# would overwrite them with the bare trace, so it is refused unless --force (docs/threads/kit-courtyard.md)
+SOURCE_SCENES = ('court', 'yard')   # (the infirmary still re-traces exactly: its trace is its source)
+
 if __name__ == '__main__':
     plan_name, scene_name = sys.argv[1], sys.argv[2]
+    if scene_name in SOURCE_SCENES and '--force' not in sys.argv:
+        sys.exit(f'{scene_name}.scene.json is the source now, not a trace: edit it in the map editor (pass --force to overwrite it anyway)')
     P = trace(plan_name)
     sc = to_scene(P, scene_name)
     out = os.path.join(HERE, 'scenes', scene_name + '.scene.json')

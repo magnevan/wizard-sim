@@ -2620,4 +2620,19 @@ window.ROUNDS = [
     ],
     general: 'Anything else about the guards',
   },
+  {
+    id: 'shield-16',
+    group: 'Shield',
+    topic: 'Guards',
+    tab: 'Hit sparks + Tide',
+    el: 'neutral',
+    date: '2026-12-15',
+    title: 'Hit sparks on every guard, and the Tide as a firefighter’s water curtain',
+    lead: 'Your shield-15 notes: the Prism kept, sparks wanted when any guard is hit, and the Tide back to the drawing board, “similar to the water shield fire fighters use”. Every block now throws sparks off the guard where it lands, themed per guard and built from the Flame arc’s grinding sparks: fast streaks arcing down to the floor. A parry throws more. The Tide is now a gold fog nozzle throwing a wide cone of Water’s spray, like a fog nozzle on its widest setting that firefighters shelter behind. Clips run at normal speed, close up, each followed by a quarter-speed parry with a red frame on the contact. The barrier itself throws no sparks yet. Tell me if “all shields” meant the barrier too.',
+    items: [
+      { id: 'tide', title: 'Tide: a fog nozzle’s water curtain', text: 'A small gold nozzle with a bumper ring. Carried, it only dribbles a narrow cone. Raised, it opens into a wide umbrella of spray: deep blue at the nozzle, translucent beyond, streaked with water, its rim tearing into mist, droplets falling to the floor. A hit splashes droplets off it and pushes a bulge out through the spray. The side clip shows the cone’s depth. My worry: from the top camera, aimed at you, it reads as a round starburst, and it tints the robe behind it violet. The grey patch after its Retreat is the old wave stand-in (#176).', vid: [['guard-5-tide.mp4', 'Carried and block · parry · Retreat'], ['guard-5-tide-side.mp4', 'Raised, from the side'], ['guard-5-tide-parry-slow.mp4', 'Parry contact (quarter speed)']], ask: 'Does the Tide have the firefighter vibe now?' },
+      { id: 'sparks', title: 'Hit sparks on the Mirror, Spark and Prism', text: 'Mirror: a hot point and a short shower of molten gold sparks, some bouncing. Spark: four or five short forks of its own lightning snapping out of the hit, with a few violet-white sparks. Prism: a hot point and a few chunkier Arcane shards arcing down. The Tide’s splash is in its own clips above.', vid: [...[["guard-5-mirror.mp4","Mirror: carried and block · parry"],["guard-5-mirror-parry-slow.mp4","Mirror: parry contact (quarter speed)"]], ...[["guard-5-spark.mp4","Spark: carried and block · parry"],["guard-5-spark-parry-slow.mp4","Spark: parry contact (quarter speed)"]], ...[["guard-5-prism.mp4","Prism: carried and block · parry"],["guard-5-prism-parry-slow.mp4","Prism: parry contact (quarter speed)"]]], ask: 'Do the hit sparks show the guard did something?' },
+    ],
+    general: 'Anything else about the guards',
+  },
 ];

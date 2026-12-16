@@ -319,7 +319,9 @@ function rangeBox(o: Obj): HTMLElement {
 /** The scene's buildings as pieces to draw, after the compiled ones: the compiler knows nothing of them. */
 function buildingInsts(): Inst[] {
   return (sc?.objects ?? []).filter((o) => o.kind === 'building' && Array.isArray(o.at)).map((o) => {
-    const [x, y] = o.at as [number, number], [dx, dy] = OUT[String(o.front ?? 'S')] ?? OUT.S;
+    // its front: the compass bearing `turn` (degrees, 0 north) if it has one, else N/E/S/W (compile.py front_of)
+    const [x, y] = o.at as [number, number], t = typeof o.turn === 'number' ? (o.turn * Math.PI) / 180 : null;
+    const [dx, dy] = t === null ? (OUT[String(o.front ?? 'S')] ?? OUT.S) : [Math.sin(t), -Math.cos(t)];
     return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id, ...(o.range && typeof o.range === 'object' ? { range: o.range as Inst['range'] } : {}) };
   });
 }
@@ -1335,7 +1337,7 @@ addEventListener('keydown', (e) => {
   if (k === 'escape') { sel = null; $('keys').style.display = 'none'; highlightSel(); renderInspect(); return; }
   if (k === 'q' || k === 'e') {
     const d = k === 'e' ? 1 : 3;
-    if (sel?.type === 'obj') { const o = sc?.objects.find((x) => x.id === (sel as { id: string }).id); if (o && isProp(o)) apply([{ op: 'set', id: o.id, front: FRONTS[(FRONTS.indexOf(String(o.front ?? 'S')) + d) % 4] }], 'turn a prop'); }
+    if (sel?.type === 'obj') { const o = sc?.objects.find((x) => x.id === (sel as { id: string }).id); if (o && isProp(o)) apply([typeof o.turn === 'number' ? { op: 'set', id: o.id, turn: (o.turn + d * 90) % 360 } : { op: 'set', id: o.id, front: FRONTS[(FRONTS.indexOf(String(o.front ?? 'S')) + d) % 4] }], 'turn a prop'); }
     else { propFront = FRONTS[(FRONTS.indexOf(propFront) + d) % 4]; renderBrushbar(); }
     return;
   }
@@ -1722,7 +1724,7 @@ function renderInspect() {
       $('c-semi').onclick = () => bulge(half);
     }
     $<HTMLInputElement>('o-name').onchange = (e) => { (e.target as HTMLElement).blur(); apply([{ op: 'set', id: o.id, name: $<HTMLInputElement>('o-name').value }], `rename ${o.id}`); };
-    el.querySelectorAll<HTMLElement>('[data-f]').forEach((b) => { b.onclick = () => apply([{ op: 'set', id: o.id, front: b.dataset.f }], 'turn a prop'); });
+    el.querySelectorAll<HTMLElement>('[data-f]').forEach((b) => { b.onclick = () => apply([{ op: 'set', id: o.id, front: b.dataset.f, ...(typeof o.turn === 'number' ? { turn: null } : {}) }], 'turn a prop'); });
     const widen = (d: number) => { const [[ax, ay], [bx, by]] = o.head as [number, number][]; const L = Math.hypot(bx - ax, by - ay); if (L + d < 1) return; apply([{ op: 'set', id: o.id, head: [[ax, ay], [ax + ((bx - ax) / L) * (L + d), ay + ((by - ay) / L) * (L + d)]] }], d > 0 ? 'widen a stair' : 'narrow a stair'); };
     const nw = document.getElementById('o-narrow'), wd = document.getElementById('o-widen');
     if (nw) nw.onclick = () => widen(-1); if (wd) wd.onclick = () => widen(1);

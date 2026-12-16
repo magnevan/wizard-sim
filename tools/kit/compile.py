@@ -455,9 +455,20 @@ def walk_solids(v, doc):
     return pieces
 
 
+def front_of(o):
+    """A building object's front as a unit (dx, dy) in the scene's x, y (y down the screen, south): its compass bearing
+    `turn` in degrees (0 north, 90 east, 180 south) when it has one, else its `front` N/E/S/W.
+    why: code/2026-12-16-building-turn"""
+    t = o.get('turn')
+    if isinstance(t, (int, float)) and not isinstance(t, bool):
+        a = math.radians(t); return (round(math.sin(a), 12), round(-math.cos(a), 12))
+    return OUT.get(o.get('front', 'S'), OUT['S'])
+
+
 def buildings(objs, floor_u, T, G, err, label):
-    """Buildings made in building mode ({kind: building, building: <name>, at: [x, y] corners, front: N|E|S|W}), placed
-    by reference: the footprint's middle on `at`, the building's plan +y side toward `front`, standing on the terrace
+    """Buildings made in building mode ({kind: building, building: <name>, at: [x, y] corners, front: N|E|S|W, turn?:
+    degrees}), placed by reference: the footprint's middle on `at`, the building's plan +y side toward `front`, or toward
+    the compass bearing `turn` when it has one (0 north, 90 east: front_of), standing on the terrace
     under it (lab/building/place.ts draws it so). Each becomes one instance `building.<name>` (the client builds it from
     the building's file) and an entry in the result's `buildings`: its volumes' outlines in u, for room.py.
     A volume standing on the ground blocks, except a landing (flat, LOW_BLOCK tall or less), which is walked on at its
@@ -490,7 +501,7 @@ def buildings(objs, floor_u, T, G, err, label):
                 err('building-arches', f"{label(o)}: {v.get('name', v.get('id'))}: {bad}; compiled as a plain block", o.get('at'), [o['id']])
                 vols[k_] = {x: y for x, y in v.items() if x not in ('arcade', 'passages')}
         mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-        dx, dy = OUT.get(o.get('front', 'S'), OUT['S'])
+        dx, dy = front_of(o)
         ax, ay = o['at'][0] * G, o['at'][1] * G
         # the plan's +x runs along (dy, -dx) and its +y along the front (dx, dy): as kit-render turns a piece
         place_m = lambda p: [round(ax + ((p[0] - mx) * dy + (p[1] - my) * dx) / 0.6, 4), round(ay + (-(p[0] - mx) * dx + (p[1] - my) * dy) / 0.6, 4)]

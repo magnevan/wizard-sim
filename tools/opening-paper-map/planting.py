@@ -3,7 +3,8 @@ has the recipe for every stretch; this module lays the stretches marked built). 
 painting the ground and adds the objects it returns to the district scene.
 
 A stretch is a walk's road line (the sheet's world units, as greybox.ROADS), its `keep` circles ((x, y), r: open spots
-nothing is planted in: crossings, a door, a flight's landing, a set piece's view) and its rules. A rule is laid along the
+nothing is planted in: crossings, a door, a flight's landing, a set piece's view), its optional `lanes` (x0, y0, x1, y1
+boxes nothing it draws reaches into: a gateway's walk onto the lawn) and its rules. A rule is laid along the
 stretch's line, or its own `line`, on one side: 'far' is north, away from the camera; 'near' is south, the camera's
 side, which only ever gets low planting; 'west' and 'east' for a road running north and south. Each rule stands on the
 plateau's meadow unless it names its own `ground` (glyphs).
@@ -124,6 +125,23 @@ STRETCHES = [
                   items=[('setpiece.topiary', 15.5, -102.4, 'E')]),
              dict(kind='formal', ground=('Y',), mirror_at=-99.0, what='the garth, a trough facing the walk',
                   items=[('setpiece.flowerbed', 31.5, -102.5, 'S')]),
+         ]),
+    dict(id='s-court', name="the courtyard's north lawn", built=True, seed=17, sheet='court',
+         line=[(-46, -47), (94, -47)],
+         # the gates (yard, north, battery), the great hall's arch, the lookout over the plaza; the stream bridge (its
+         # deck is drawn wider than its cells, so the ground test can't see it)
+         keep=[((-46, -47), 6), ((1, -61), 6), ((94, -47), 6), ((1, -38), 5), ((9, -19), 3), ((49, -44), 10)],
+         # the gaps between the pillar-and-lamp pairs on the roads' kerbs read as gateways onto the lawn, so they stay
+         # open the whole way between the pairs and 12 u onto the lawn (the clusters stand outside the pillars):
+         # north of the west road between the gate pier and lamp at x -45/-41 and the lamp and round pier at -27/-23;
+         # south of it between the gate pier at -45 and the round pier and lamp at -33/-32; north of the east road
+         # between the round pier and lamp at x 25/26 and the lamp and round pier at 37/38
+         lanes=[(-41, -64, -27, -51), (-44, -42, -33, -30), (26, -64, 37, -49)],
+         rules=[
+             # clusters where the lawn meets the court's roads and paving, as on the yard's rim; drifts on the open lawn
+             dict(kind='rims', ground=('V',), area=(-94, -80, 110, -30), edge=('T', 'X', 'W', 'Y'), every=9.0, size=(2, 3),
+                  what='shrubs along the rim'),
+             dict(kind='clumps', ground=('V',), area=(-90, -76, 106, -34), every=12.0, count=10, size=(2, 3)),
          ]),
     dict(id='s-yrim', name='the drill yard rim', built=True, seed=15, sheet='yard',
          line=[(-150, -177), (-80, -177)],
@@ -276,8 +294,11 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
                 if terraces and any(pt.distance(l) < c for l in rails(grid, terraces, x, y, c + 1, OX, OY, G)): return False
                 if any(math.hypot(x - tx, y - ty) < TRUNKS * (c + tc) for tx, ty, tc in trees_laid): return False
                 if own is not None and own.exterior.distance(pt) < c: return False
-            elif Point(x, y).distance(walls) < f + CLEAR: return False   # a shrub or a drift: all it draws clear of them
+            else:   # a shrub or a drift: all it draws clear of the walls and of every solid set piece (a tower, a pier)
+                pt = Point(x, y)
+                if pt.distance(walls) < f + CLEAR or (not solids.is_empty and pt.distance(solids) < f): return False
             if any(math.hypot(x - px, y - py) <= rr for (px, py), rr in st['keep']): return False
+            if any(box(*ln).distance(Point(x, y)) < f for ln in st.get('lanes', ())): return False
             if any(x0 - r <= x <= x1 + r and y0 - r <= y <= y1 + r for x0, y0, x1, y1 in avoid): return False
             if any(math.hypot(x - px, y - py) < t + pr for px, py, pr in taken): return False
             return True
@@ -292,6 +313,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             if not solids.is_empty and b.distance(solids) < CLEAR: return 'on a set piece'
             if any(b.distance(pl) < st.get('place_margin', PLACE_MARGIN) for pl in places): return 'in a place'
             if any(b.distance(Point(px, py)) <= rr for (px, py), rr in st['keep']): return 'in a keep circle'
+            if any(b.intersects(box(*ln)) for ln in st.get('lanes', ())): return 'in a lane'
             if any(b.distance(Point(px, py)) < pr for px, py, pr in taken): return 'on another plant'
             return None
         def lay(x, y, piece, what, touch):

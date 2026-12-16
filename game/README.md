@@ -87,7 +87,7 @@ Reading the numbers: when the GPU falls behind, the driver makes the CPU wait in
 
 **Report box:** F8 (or Esc › Resume › Report an issue) opens `report.ts`: one line, Enter, and a pre-filled GitHub issue opens with where you are and the build's commit (`__BUILD_COMMIT__`, from `gitCommit()` in `vite.config.ts`); the frame goes to the clipboard. See `docs/tasks.md`.
 
-**Help panel:** none yet. The pixel game's F1 panel (what your queued runes will do, with live previews) went with it on 2026-11-30; a 3D one is on the [port to 3D thread](../docs/threads/port-3d.md)'s Next list. Until then the Esc menu's Controls list has the keys.
+**Help panel:** F1 (or the "?" button, D-pad up) opens `help-panel.ts`: what your queued runes will do, one row per gesture, with one live 3D preview (`help-preview3d.ts`, drawn by the game's renderer into a box of the canvas). Its rows come from `help-model.ts` (pure, tested). URL options: `?help=1`, `?helpq=water,cold` (or `hands:water:tide`), `?helprow=2`, `?helphint=1`, `?helpstats=1`. How to write its text: [Writing game text](../docs/presentation/game-text.md).
 
 ## Layout
 

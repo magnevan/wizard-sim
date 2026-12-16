@@ -447,8 +447,9 @@ export class ArcaneBeams {
   /** Forget every beam being drawn (a lab running its cast again from the start). */
   reset(): void { this.slots.forEach(s => s.reset()); }
 
-  constructor(private heightAt: HeightAt) {
-    for (let k = 0; k < MAX_SEATS * 2; k++) { const s = new ArcaneBeam(31 + k * 13, heightAt); this.slots.push(s); this.group.add(s.group); this.haze.add(s.haze.mesh); }
+  /** `seats`: the beams of seats 0 to seats - 1 are drawn (each a slot for its own and one for its Double's). */
+  constructor(private heightAt: HeightAt, seats = MAX_SEATS) {
+    for (let k = 0; k < seats * 2; k++) { const s = new ArcaneBeam(31 + k * 13, heightAt); this.slots.push(s); this.group.add(s.group); this.haze.add(s.haze.mesh); }
   }
 
   /** One frame: the world's beams at effect time t. */

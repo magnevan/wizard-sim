@@ -389,12 +389,20 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const infuse = { value: 0 }, hideOnSteam: THREE.Object3D[] = [];
   const wet = { value: 0 }, frozen = { value: 0 };
   const u: BodyUniforms = { flash, seat, infuse, tint, wet, frozen };
+  const PER_GUARD = new Set(['uHit', 'uOpen', 'uSize', 'uCoat', 'uCrest', 'uCut']);
   const dress = (src: SourceMat, fx = 0, infused = false): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, infused));
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const src = mesh.material as THREE.MeshStandardMaterial;
-    mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
+    // the guards' own effect materials (guard-glass.ts, guard-water.ts) keep their look, and their copy keeps the shared clock
+    // why: code/2026-12-15-guard-effect-materials
+    if (src.userData?.guardGlass) {
+      // clone() copies every uniform; only the per-guard ones stay copies, the rest (clock, F2 Tune's glass and coat knobs) stay shared
+      const shared = (src as unknown as THREE.ShaderMaterial).uniforms, own = (src as unknown as THREE.ShaderMaterial).clone();
+      for (const k of Object.keys(shared)) if (!PER_GUARD.has(k)) own.uniforms[k] = shared[k];
+      mesh.material = own;
+    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
     mesh.frustumCulled = false;
     if (!original && partIs(o, HIDDEN)) mesh.visible = false;
     if (partIs(o, STEAM_HIDES)) hideOnSteam.push(o);
@@ -859,9 +867,8 @@ function placeGuard(inst: Inst, w: number, sling = 0, time = 0): void {
     if (!Number.isFinite(qC.w) || !Number.isFinite(qB.w)) continue;
     qw.copy(qC).slerp(qB, w);
     const roll = c.name === 'leaf' ? 0.11 * Math.sin(time * 2.8) + 0.035 * Math.sin(time * 6.4)
-      : c.name === 'spark' ? time * 0.48 : c.name === 'tide' ? time * 1.7 : 0;
+      : c.name === 'spark' ? 0.04 * Math.sin(time * 2.2) : 0;
     if (roll) qw.premultiply(qa.setFromAxisAngle(gN.applyQuaternion(qw), roll));
-    if (c.name === 'tide') qw.premultiply(qa.setFromAxisAngle(gL, -0.23 * (1 - sling)));
     pC.lerp(pB, w);
     if (c.name === 'spark') pC.y += 0.055 * Math.sin(time * 3);
     // the carrier's new origin: the middle at its spot, the rest turned round it

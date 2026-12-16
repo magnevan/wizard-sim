@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "range-academy",
  "cell": 1.2,
- "notes": "A range piece: an academy range of two storeys between two end pavilions, stood in scenes with its own length, storeys and roof (a building object's range: {length, storeys, roof}). The middle stretches; the pavilions keep their size.",
+ "notes": "A range piece: an academy range of two storeys between two end pavilions, stood in scenes with its own length, storeys and roof (a building object's range: {length, storeys, roof}). The middle stretches; the pavilions keep their size. Its features (chimneys and a cross gable on the range, turrets at the pavilions' outer corners) are laid out after the stretch, so they follow each placement.",
  "range": {
   "stretch": [
    0,
@@ -133,6 +133,26 @@
      "tracery": true,
      "room": true,
      "keystone": true
+    }
+   ],
+   "features": [
+    {
+     "id": "f1",
+     "name": "turrets",
+     "kind": "tower",
+     "at": "corner",
+     "corners": [
+      0,
+      3
+     ],
+     "shape": "octagon",
+     "width": 1.6,
+     "out": 0.4,
+     "from": 4,
+     "rise": 2.0,
+     "spire": 72,
+     "stage": 0,
+     "windows": true
     }
    ]
   },
@@ -280,6 +300,29 @@
      "room": true,
      "keystone": true
     }
+   ],
+   "features": [
+    {
+     "id": "f1",
+     "name": "chimneys",
+     "kind": "chimneys",
+     "place": "ridge",
+     "count": 2,
+     "width": 1.2,
+     "depth": 0.7,
+     "rise": 1.4
+    },
+    {
+     "id": "f2",
+     "name": "cross gable",
+     "kind": "crossGable",
+     "walls": [
+      2
+     ],
+     "count": 1,
+     "width": 4,
+     "out": 0.6
+    }
    ]
   },
   {
@@ -400,6 +443,26 @@
      "tracery": true,
      "room": true,
      "keystone": true
+    }
+   ],
+   "features": [
+    {
+     "id": "f1",
+     "name": "turrets",
+     "kind": "tower",
+     "at": "corner",
+     "corners": [
+      1,
+      2
+     ],
+     "shape": "octagon",
+     "width": 1.6,
+     "out": 0.4,
+     "from": 4,
+     "rise": 2.0,
+     "spire": 72,
+     "stage": 0,
+     "windows": true
     }
    ]
   }

@@ -264,6 +264,8 @@ def wears(objs, G, nx, ny, err, label):
 
 
 BUILDINGS = os.path.join(HERE, 'buildings')
+if HERE not in sys.path: sys.path.insert(0, HERE)
+from building_features import ground_volumes  # noqa: E402
 LOW_BLOCK = 0.75                 # m: a flat-topped volume this tall or less, standing on the ground, is a landing one walks on (mesh.ts's low block)
 
 
@@ -546,9 +548,11 @@ def buildings(objs, floor_u, T, G, err, label):
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
     lantern on a tower) don't touch the ground.
     An arcade or a volume with gate passages is 'open': only its `solid` pieces (walk_solids) stand in the way.
-    A placement with `range: {length?, storeys?, roof?}` stands its file as a range piece (range_of).
-    Checks: building (no such file), building-ground (not wholly on flat terraces of one height), building-arches (a
-    malformed arcade or passage: arch_problem), building-range (a malformed range)."""
+    A placement with `range: {length?, storeys?, roof?}` stands its file as a range piece (range_of), before its
+    features grow.
+    Checks: building (no such file), building-ground (partly off the terraces), building-arches (a malformed arcade or
+    passage: arch_problem), building-range (a malformed range: range_problem). It stands on the terrace under most of
+    its ground floor; an instance's `footings` gives the metres of footing under each volume over lower ground."""
     inst, geo = [], []
     for o in objs:
         doc = load_building(o.get('building'))
@@ -559,13 +563,16 @@ def buildings(objs, floor_u, T, G, err, label):
             if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])
             else: doc = range_of(doc, o['range'])
         cell = doc.get('cell', 1.0)
+        own = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
+        # centred on its own volumes (place.ts footprint); its features' ground parts (a porch, a tower, a pavilion) join them
+        xs = [p[0] * cell for v in own for p in v['poly']]; ys = [p[1] * cell for v in own for p in v['poly']]
+        doc = dict(doc, volumes=ground_volumes(doc))
         vols = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
         for k_, v in enumerate(vols):
             bad = arch_problem(v)
             if bad:
                 err('building-arches', f"{label(o)}: {v.get('name', v.get('id'))}: {bad}; compiled as a plain block", o.get('at'), [o['id']])
                 vols[k_] = {x: y for x, y in v.items() if x not in ('arcade', 'passages')}
-        xs = [p[0] * cell for v in vols for p in v['poly']]; ys = [p[1] * cell for v in vols for p in v['poly']]
         mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
         dx, dy = OUT.get(o.get('front', 'S'), OUT['S'])
         ax, ay = o['at'][0] * G, o['at'][1] * G
@@ -601,17 +608,23 @@ def buildings(objs, floor_u, T, G, err, label):
                 cols.append(dict(vol=v['id'], poly=[place_m(p) for p in sq], base=v.get('base', 0)))
         # an arcade's piers and shut walls, a pierced volume less its passages: what stands in the way of an open volume
         solid = [dict(vol=v['id'], poly=[place_m(p) for p in pc]) for v in vols if v.get('base', 0) <= 0.05 for pc in (walk_solids(v, doc) or [])]
-        foot = unary_union([Polygon([(p[0] / G, p[1] / G) for p in v['poly']]) for v in out if v['role'] not in ('above', 'open')] + [Polygon([(p[0] / G, p[1] / G) for p in s_['poly']]) for s_ in solid])
-        on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(foot)]
-        if not on:
-            # standing over several terraces of one height (a cloister walk on the court's paving) is as flat as one
-            for h_ in sorted({T[ch]['h'] for ch in floor_u}):
-                same = [ch for ch in floor_u if T[ch]['h'] == h_]
-                if unary_union([floor_u[ch] for ch in same]).buffer(1e-6).contains(foot): on = same; break
-        if not on:
-            err('building-ground', f"{label(o)}: not wholly on flat ground of one height", o['at'], [o['id']]); continue
-        h = T[on[0]]['h']
-        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'range': o['range']} if o.get('range') else {})))
+        # it stands on the terrace under most of its ground floor, and may reach over others (a lower terrace beside, the
+        # cut corner of its own); a volume over lower ground gets a footing down to it. why: code/2026-12-15-buildings-across-terraces
+        gpoly = lambda v: Polygon([(p[0] / G, p[1] / G) for p in v['poly']])
+        foot = unary_union([gpoly(v) for v in out if v['role'] not in ('above', 'open')] + [gpoly(s_) for s_ in solid])
+        share = {ch: u.intersection(foot).area for ch, u in floor_u.items()}
+        under = {ch: a for ch, a in share.items() if a > 1e-4}
+        if not under or sum(under.values()) < foot.area - 1e-3:
+            err('building-ground', f"{label(o)}: stands partly off the terraces (over a flight, a gap or the map's edge)", o['at'], [o['id']]); continue
+        main = max(under, key=lambda ch: (under[ch], T[ch]['h']))
+        h = T[main]['h']
+        drops = {}
+        # an open volume (an arcade, a pierced range) gets one too, under its whole outline: a podium its piers stand on
+        for v in out:
+            if v['role'] == 'above': continue
+            lows = [T[ch]['h'] for ch, u in floor_u.items() if under.get(ch) and u.intersection(gpoly(v)).area > 1e-4]
+            if lows and h - min(lows) > 0.01: drops[v['id']] = round(h - min(lows), 4)
+        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'range': o['range']} if o.get('range') else {}), **({'footings': drops} if drops else {})))
         geo.append(dict(src=o['id'], building=o['building'], h=h, volumes=out, **({'columns': cols} if cols else {}), **({'solid': solid} if solid else {})))
     return inst, geo
 

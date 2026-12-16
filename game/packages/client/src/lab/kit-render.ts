@@ -12,7 +12,10 @@ import { RAIL_MOD, railFit } from './kit-fit';
 import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
-import { masonryRuns, type WallSeg } from './kit-masonry';
+import { masonMats, masonryRuns, type WallSeg } from './kit-masonry';
+import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
+import { geometry } from './building/mesh';
+import type { Face, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
@@ -159,6 +162,30 @@ let GIVEN: { urls: Record<string, string>; models: string[]; textures: string[] 
 export function useKitArt(given: typeof GIVEN) { GIVEN = given; }
 /** A URL by its path under content/generated/: from what was given, or (nothing given) the original from `globbed`. */
 const urlOf = (path: string, globbed: Record<string, string>) => (GIVEN ? GIVEN.urls[path] : globbed[`../../../../content/generated/${path}`]);
+/**
+ * A made model's material repainted in the walls' dressed stone (kit-masonry.ts masonMats, peach): its picture
+ * redrawn with each pixel's light and shade kept, its hue taken out and the trim's put in; gilt (yellow: green over
+ * 0.68 of red, blue under 0.45) left as it was.
+ */
+function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const m = src.clone(), img = src.map?.image as CanvasImageSource & { width: number; height: number } | undefined;
+  if (!img?.width || typeof document === 'undefined') return m;
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  if (!cx) return m;
+  cx.drawImage(img, 0, 0);
+  const px = cx.getImageData(0, 0, cv.width, cv.height), d = px.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (b < r * 0.45 && g > r * 0.68) continue;   // gilt
+    d[i] = Math.min(255, lum * 1.16); d[i + 1] = Math.min(255, lum * 0.95); d[i + 2] = Math.min(255, lum * 0.74);
+  }
+  cx.putImageData(px, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = src.map!.colorSpace; t.flipY = src.map!.flipY; t.wrapS = src.map!.wrapS; t.wrapT = src.map!.wrapT; t.anisotropy = 8;
+  m.map = t;
+  return m;
+}
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};
@@ -170,6 +197,9 @@ export async function loadKitArt(): Promise<void> {
   ART = GIVEN ? { ...ART, ...out } : out;
   // the made ground pieces take a decal too (their materials are theirs alone)
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });
+  // the balustrade and its piers stand on the walls' cornice (kit-masonry.ts): their pink sandstone repainted the
+  // building's dressed stone, their gilt finials kept
+  for (const n of ['balustrade', 'pier']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
   await loadTextures();
 }
 
@@ -349,7 +379,7 @@ function pipeMats(): PipeMats {
  * than the picture, so a wall reads apart from the warm paths it holds up. With vertex colours (weathering, each stone's
  * tone) or without (shapes that carry none). Undefined until the textures are in.
  */
-const WALL_TINT = 0xe2d5c0, DRESSED_TINT = 0xf8ecd8, WALL_TILE = 7;   // (u per repeat: courses of about half a metre)
+const WALL_TINT = 0xf2c8a2, DRESSED_TINT = 0xfad8b4, WALL_TILE = 7;   // (u per repeat: courses of about half a metre)
 const STONE_MATS_: Record<string, THREE.MeshStandardMaterial> = {};
 function worldStone(key: string, tex: THREE.Texture | null | undefined, tile: number, tint: number, vc: boolean): THREE.MeshStandardMaterial | undefined {
   if (!tex) return undefined;
@@ -632,6 +662,10 @@ function railModules(g: THREE.Group, x0: number, span: number, y: number): boole
 }
 // the joints of the kit being built, by corner: a balustrade runs to its piers' faces (buildKit fills it)
 const JOINTS = new Map<string, Inst>();
+// the ramps' sides against a wall (kit-ramp.ts), and what of those walls a ramp covers: rails and piers under it, and
+// the walls it runs down along (no buttresses there)
+const RAMP_HUGS = new Map<Inst, [Hug | null, Hug | null]>();
+const UNDER_RAMP = new Set<Inst>(), PIERS_UNDER = new Set<string>(), ALONG_RAMP = new Set<WallSeg>();
 const jkey = (x: number, y: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
 const RAIL_Z = -0.2, PIER_SET = 0.3, PIER_HALF = 0.275, NEWEL_HALF = 0.275 * 1.25;
 /**
@@ -713,7 +747,7 @@ function piece(it: Inst): THREE.Group | null {
       // pier face to pier face: on a straight run 0.275 at each end; on a bend, where the turned pier's face is
       const dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L, nx = -dy, ny = dx;
       const i0 = railInset(it.x, it.y, dx, dy, nx, ny), i1 = railInset(it.x2!, it.y2!, -dx, -dy, nx, ny);
-      if (!railModules(g, i0, L - i0 - i1, yOf(it.h + 0.05))) balustrade(g, L, it.h, i0, i1);
+      if (!UNDER_RAMP.has(it) && !railModules(g, i0, L - i0 - i1, yOf(it.h + 0.05))) balustrade(g, L, it.h, i0, i1);
     }
     else if (kind === 'kerb') {
       // laid as blocks, all a scene's kerbs at once (buildKit, kit-road.ts, mortar bed and all): the piece itself is
@@ -726,6 +760,7 @@ function piece(it: Inst): THREE.Group | null {
     return g;
   }
   if (cls === 'joint') {
+    if (PIERS_UNDER.has(jkey(it.x, it.y))) return null;   // buried by a ramp riding on its wall
     const g = new THREE.Group(); g.position.set(it.x + (it.ox ?? 0), 0, it.y + (it.oy ?? 0)); g.rotation.y = -it.rot;
     const y = yOf(it.h);
     if ((kind === 'pier' || kind === 'newel') && art(g, 'pier', 0, y, 1, 1, kind === 'newel' ? 1.25 : 1)) return g;
@@ -751,14 +786,18 @@ function piece(it: Inst): THREE.Group | null {
       // style's stones are found by position over the ground (kit-stones.ts), so the foot's own stones carry up the slope;
       // a low kerb of worn stone each side
       const drop = yOf(it.h - it.low!), len = Math.hypot(L, drop), tilt = Math.atan2(drop, L);
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 0.6, len), floorMat(it.mat ?? 'road'));
-      slab.position.set(W / 2, (yOf(it.h) + yOf(it.low!)) / 2 - 0.3 / Math.cos(tilt) - 0.005, L / 2); slab.rotation.x = tilt;
+      // against a wall a side's paving runs on to it (kit-ramp.ts), and that side has no kerb
+      const hug = RAMP_HUGS.get(it) ?? [null, null], e0 = hug[0] ? hug[0].d - 0.06 : 0, e1 = hug[1] ? hug[1].d - 0.06 : 0;   // (short of the fill's face, so the two never fight)
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(W + e0 + e1, 0.6, len), floorMat(it.mat ?? 'road'));
+      slab.position.set((W + e1 - e0) / 2, (yOf(it.h) + yOf(it.low!)) / 2 - 0.3 / Math.cos(tilt) - 0.005, L / 2); slab.rotation.x = tilt;
       slab.receiveShadow = true; g.add(slab);
-      for (const x of [-0.25, W + 0.25]) {
+      for (const x of [hug[0] ? NaN : -0.25, hug[1] ? NaN : W + 0.25]) {
+        if (Number.isNaN(x)) continue;
         const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, len), TEX.tread ?? TEX.kerb ?? MAT.kerb);
         kerb.position.set(x, (yOf(it.h) + yOf(it.low!)) / 2 - 0.02, L / 2); kerb.rotation.x = tilt;
         kerb.castShadow = kerb.receiveShadow = true; g.add(kerb);
       }
+      rampSides(g, it, W, L);
       return g;
     }
     // the head sill: the terrace's edge stone across the flight (a row of made treads level with the terrace, if made)
@@ -1312,6 +1351,95 @@ function tintGroup(g: THREE.Object3D, tint: string) {
   });
 }
 
+/** Which ramps run against a wall, and what of the walls they cover (kit-ramp.ts). */
+function findRampHugs(insts: Inst[]) {
+  RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); ALONG_RAMP.clear();
+  const edges = insts.filter((i) => i.p.startsWith('edge.') && i.x2 != null && i.low != null), cliffs = insts.filter((i) => i.p === 'cliff.face');
+  for (const r of insts) {
+    if (r.p !== 'connector.flight' || r.style !== 'ramp') continue;
+    const hugs = rampHugs(r, edges), open = rampOpen(r, edges, cliffs as { pts?: number[][] }[]);
+    // an open side: a wall of its own under its edge, down to the ramp's foot (as a wall falling away beyond)
+    open.forEach((o, side) => { if (o && !hugs[side]) hugs[side] = { d: 0, kind: 'drop', floor: r.low!, secs: [] }; });
+    if (!hugs[0] && !hugs[1]) continue;
+    RAMP_HUGS.set(r, hugs);
+    const along = (x: number, y: number) => (x - r.x) * (r.dx ?? 0) + (y - r.y) * (r.dy ?? 0);
+    for (const h of hugs) for (const sct of h?.secs ?? []) {
+      const s = sct as Inst;
+      ALONG_RAMP.add(s as WallSeg);
+      if (h!.kind !== 'drop') continue;
+      // the wall's own rail and piers, wherever the ramp rides above the wall's top
+      const ta = along(s.x, s.y), tb = along(s.x2!, s.y2!);
+      if (rampAt(r, Math.min(ta, tb)) > s.h + 0.05) UNDER_RAMP.add(s);
+      for (const [x, y, t] of [[s.x, s.y, ta], [s.x2!, s.y2!, tb]]) if (rampAt(r, t) > s.h + 0.05) PIERS_UNDER.add(jkey(x, y));
+    }
+  }
+}
+/**
+ * A ramp's sides against a wall: the strip between filled, from the ramp's paving down to the strip's floor, in the
+ * walls' stone (kit-masonry.ts). Where the wall falls away beyond, the fill's face stands flush on the wall below, with
+ * a sloped coping and the balustrade following the slope.
+ */
+function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
+  const hugs = RAMP_HUGS.get(it);
+  if (!hugs) return;
+  const mats = masonMats(), m = 0.6;   // metres per u
+  const ax = (it.x2! - it.x) / W, ay = (it.y2! - it.y) / W, ox = it.dx!, oy = it.dy!;
+  // a point at (across u, down u) from the head's start, in plan metres; the paving's height (m) there
+  const P = (c: number, t: number, z: number): V3 => [(it.x + ax * c + ox * t) * m, (it.y + ay * c + oy * t) * m, z];
+  const top = (t: number) => rampAt(it, t);
+  hugs.forEach((h, side) => {
+    if (!h) return;
+    // (an open side's wall stands under the paving's edge, 0.6 u thick)
+    const t_ = Math.max(h.d, 0.6), c0 = side ? W + h.d - t_ : -h.d, c1 = side ? W + h.d : -h.d + t_, cOut = side ? c1 : c0, sg = side ? 1 : -1;
+    const z0 = h.floor - 0.25, N = 12, wall: Face[] = [], trim: Face[] = [];
+    // where the paving is above the strip's floor
+    const tEnd = Math.min(L, it.h === it.low ? L : ((it.h - h.floor) / (it.h - it.low!)) * L);
+    if (tEnd <= 0.05) return;
+    const ts = Array.from({ length: N + 1 }, (_, k) => (tEnd * k) / N);
+    const o3: V3 = [sg * ax, sg * ay, 0], down: V3 = [ox, oy, 0], up3: V3 = [-ox, -oy, 0];
+    // the outer face (or, against a rising wall, nothing: it lies on the wall's face) and the head's end
+    if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(cOut, ts[k], z0), P(cOut, ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
+    wall.push({ pts: [P(c0, 0, z0), P(c1, 0, z0), P(c1, 0, top(0)), P(c0, 0, top(0))], out: up3 });
+    if (tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
+    if (h.kind === 'drop') {
+      // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
+      const cin = cOut - sg * 1.1, cpo = cOut + sg * 0.1, th = 0.16;
+      const q = (c: number, t: number, dz: number) => P(c, t, top(t) + dz);
+      const t0 = 0, t1 = tEnd;
+      trim.push({ pts: [q(cin, t0, th), q(cpo, t0, th), q(cpo, t1, th), q(cin, t1, th)], out: [0, 0, 1] },
+        { pts: [q(cpo, t0, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cpo, t0, th)], out: o3 },
+        { pts: [q(cin, t0, -0.02), q(cin, t1, -0.02), q(cin, t1, th), q(cin, t0, th)], out: [-o3[0], -o3[1], 0] },
+        { pts: [q(cin, t0, -0.02), q(cpo, t0, -0.02), q(cpo, t0, th), q(cin, t0, th)], out: up3 },
+        { pts: [q(cin, t1, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cin, t1, th)], out: down });
+      // the balustrade on it, following the slope, with piers between (as on a flight's cheeks)
+      if (ART.balustrade && ART.pier) {
+        // (local x across, z down the ramp; the start side runs from the head down, the end side from the foot up, so
+        // neither is mirrored inside out; the model's middle depth, 0.2 behind its origin, lands on the coping's middle)
+        const sl = yOf(it.h - it.low!) / L, cx = (cin + cpo) / 2, Z = new THREE.Vector3(sg, 0, 0);
+        const alongV = (za: number, zb: number, len: number) => (side ? new THREE.Vector3(0, sl, -1) : new THREE.Vector3(0, -sl, 1)).multiplyScalar((zb - za) / len);
+        const railAt = (t: number) => yOf(top(t) + th);
+        const nb = Math.max(1, Math.round(tEnd / 1.75)), lb = tEnd / nb;
+        const pier = (t: number) => { art(g, 'pier', cx, railAt(t) - 0.1, 1, 1, 0.85); g.children[g.children.length - 1].position.z = t; };
+        for (let i = 0; i < nb; i++) {
+          const za = i * lb + 0.15, zb = (i + 1) * lb - 0.15, zs = side ? zb : za;
+          artBasis(g, 'balustrade', alongV(za, zb, 1.45), Z, new THREE.Vector3(cx + sg * 0.2, railAt(zs), zs));
+          pier(i * lb);
+        }
+        pier(tEnd);
+      }
+    }
+    // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
+    const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(h.floor), 0));
+    for (const [faces, mat] of [[wall, mats.wall], [trim, mats.trim]] as [Face[], THREE.Material][]) {
+      if (!faces.length) continue;
+      const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
+      const mesh = new THREE.Mesh(geometry(lift), mat);
+      mesh.matrixAutoUpdate = false; mesh.matrix.copy(back); mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+  });
+}
+
 /** The floors and pieces of a compiled scene, as one group. */
 export function buildKit(data: KitData): THREE.Group {
   const root = new THREE.Group();
@@ -1349,8 +1477,9 @@ export function buildKit(data: KitData): THREE.Group {
       m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)));
     }
   }));
+  findRampHugs(data.instances);
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
-  root.add(masonryRuns(data.instances.filter(isMasonry) as WallSeg[], yOf));
+  root.add(masonryRuns(data.instances.filter(isMasonry) as WallSeg[], yOf, ALONG_RAMP));
   // the kerbs' stones, laid along each whole kerb so they run on across its pieces and are cut to its turns
   if (kerbMat()) {
     const kerbs = data.instances.filter((it) => /^(edge|sweep)\.kerb/.test(it.p) && it.x2 != null && it.low != null) as KerbSeg[];

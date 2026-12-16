@@ -178,6 +178,24 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
 // up, quickest near the ground as the sky the ground hides is
 const FOOT = /* glsl */`
 if (pFoot > 0.0) { float pf = 1.0 - clamp(vFoot / 1.4, 0.0, 1.0); diffuseColor.rgb *= 1.0 - pFoot * pf * pf; }
+// moss (pMoss): green over the lowest stone, in patches (the paint read blurred at a large scale) that climb higher in
+// places, and none on a block's raised face where the light dries it (pJ, the joints keep more)
+#ifdef USE_MAP
+if (pMoss > 0.0) {
+  float pn = dot(texture2D(map, vMapUv * 0.21 + 0.43, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.067 + 0.12, 4.0).rgb, vec3(0.333)), 0.05);
+  float reach = 0.85 + clamp((pn - 1.0) * 4.0, -0.5, 0.7), pm = 1.0 - smoothstep(0.0, reach, vFoot);
+  pm *= mix(1.0, 0.65, pJ);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.64, 0.3), clamp(pMoss * pm, 0.0, 0.85));
+}
+#endif
+// streaks (pStreak): rain run down from a face's top in some strips, each its own length, fading as they fall (a face
+// over 1.2 m tall; vLay its span in metres, the texture coordinates times pTile metres)
+if (pStreak > 0.0 && vLay.w > 1.2) {
+  vec2 pq = vNormalMapUv * pTile;
+  float below = vLay.z + vLay.w - pq.y, sx = pq.x * 1.4, pc = pHash(vec2(floor(sx), 7.0)), fx = fract(sx);
+  float st = step(0.5, pc) * smoothstep(0.0, 0.25, fx) * smoothstep(1.0, 0.65, fx) * (1.0 - smoothstep(0.0, 0.5 + pc * 1.6, below));
+  diffuseColor.rgb *= 1.0 - pStreak * st * mix(0.7, 1.0, pJ);
+}
 `;
 // the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
 // own slope added to the normal
@@ -367,6 +385,10 @@ export type SurfaceOpts = {
    * mesh's own y 0, which is a building's ground (mesh.ts), wherever the building stands.
    */
   foot?: number;
+  /** How much moss greens the stone's foot, in patches up to about a metre (0: none): walls standing in the open, not a building's dressed front. */
+  moss?: number;
+  /** How dark the streaks run down from a face's top in some strips (0: none): walls standing in the weather. */
+  streak?: number;
 };
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses. */
 export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.07, foot: 0.42, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
@@ -388,14 +410,14 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
     const b = o.blocks;
     sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
     sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
-    sh.uniforms.pFoot = { value: o.foot ?? 0 };
+    sh.uniforms.pFoot = { value: o.foot ?? 0 }; sh.uniforms.pMoss = { value: o.moss ?? 0 }; sh.uniforms.pStreak = { value: o.streak ?? 0 };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = position.y * ${(1 / M).toFixed(4)};`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot;\nvarying float vFoot;`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot, pMoss, pStreak;\nvarying float vFoot;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}\n${FOOT}`)
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-10';
+  m.customProgramCacheKey = () => 'building-surface-12';
   return m;
 }

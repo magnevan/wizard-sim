@@ -37,11 +37,13 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (cls === 'cliff') models.add('cliff-run');
     if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
     if (cls === 'glyph') { textures.add('glyph-runes'); textures.add('glyph-medallion'); }   // kit-glyph.ts
-    if (cls === 'fence') for (const t of ['sandstone-plain', 'smooth-stone', 'limestone', 'dressed-stone', 'deck']) textures.add(t);   // kit-fence.ts
+    if (cls === 'fence') for (const t of ['rock', 'limestone', 'dressed-stone', 'deck']) textures.add(t);   // kit-fence.ts
+    if (cls === 'arch') { textures.add('limestone'); textures.add('dressed-stone'); }   // bridges in the walls' stone
     if (cls === 'pipe') for (const t of ['brass', 'pipe-band', 'pipe-collar', 'smooth-stone']) textures.add(t);   // kit-pipe.ts
     if (cls === 'edge' || cls === 'sweep' || cls === 'connector') {
       if (kind === 'parapet' || cls === 'connector') { models.add('balustrade'); models.add('pier'); }
       if (it.v === 'niche') models.add('niche');
+      if (kind === 'retain' || kind === 'parapet' || cls === 'connector') { textures.add('limestone'); textures.add('dressed-stone'); }   // the shaped walls' stone (blind arches, bridges, cheeks)
       // a made piece stands in only where its texture is missing (kit-render: retain courses under ashlar, treads, kerbs)
       if (!tex('ashlar')) { models.add('retain-top'); models.add('retain-course'); }
       if (!tex('tread') && !tex('smooth-stone')) { models.add('tread'); models.add('kerb'); }

@@ -39,12 +39,12 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   if (!inner) return g;
   const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
   let index = -1;
-  const plans: { poly: [number, number][]; base: number; top: number }[] = [];
+  const plans: { id: string; of?: string; poly: [number, number][]; base: number; top: number }[] = [];
   for (const vol of [...inner.children]) {
     const id = vol.userData.vol as string | undefined;
     if (id === undefined) continue;
     index++;
-    plans.push({ poly: vol.userData.plan ?? [], base: vol.userData.base ?? 0, top: vol.userData.top ?? 0 });
+    plans.push({ id, of: vol.userData.of, poly: vol.userData.plan ?? [], base: vol.userData.base ?? 0, top: vol.userData.top ?? 0 });
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
     vol.updateMatrix();
@@ -82,14 +82,17 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
 /**
  * Which volumes go with which when the game fades one (view3d/fade.ts), by index: those whose plans overlap it (not
  * merely touch) and stand no taller, as a wing on a range, so no part of the range is left standing solid; and those
- * standing on it (an upper storey, a lantern), so none is left floating. A taller piece beside it (a corner tower)
- * stays. Plans overlap by more than a sliver on every axis that could part them (each edge's normal: exact for
- * convex plans, their hulls' overlap otherwise).
+ * starting above its foot (an upper storey or a lantern on it, a turret corbelled out of its wall), so none is left
+ * floating; and, whatever their plans, a volume grown from it (`of`) and the one it grew from. A taller piece standing
+ * from the same ground beside it (a corner tower) stays. Plans overlap by more than a sliver on every axis that could
+ * part them (each edge's normal: exact for convex plans, their hulls' overlap otherwise).
  */
-export function rangeLinks(plans: readonly { poly: readonly (readonly [number, number])[]; base?: number; top: number }[]): number[][] {
+export function rangeLinks(plans: readonly { id?: string; of?: string; poly: readonly (readonly [number, number])[]; base?: number; top: number }[]): number[][] {
   const links = plans.map(() => [] as number[]);
-  const on = (a: number, b: number) => (plans[a].base ?? 0) >= plans[b].top - 0.05;   // a stands on b's top
+  const on = (a: number, b: number) => (plans[a].base ?? 0) > (plans[b].base ?? 0) + 0.05;   // a starts above b's foot: on it or in it
   for (let i = 0; i < plans.length; i++) for (let j = i + 1; j < plans.length; j++) {
+    const grown = (a: number, b: number) => plans[a].of !== undefined && plans[a].of === plans[b].id;
+    if (grown(i, j) || grown(j, i)) { links[i].push(j); links[j].push(i); continue; }
     if (overlap(plans[i].poly, plans[j].poly) <= 0.05) continue;
     if (plans[j].top <= plans[i].top || on(j, i)) links[i].push(j);
     if (plans[i].top <= plans[j].top || on(i, j)) links[j].push(i);

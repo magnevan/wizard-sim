@@ -15,10 +15,10 @@ The paintovers (`/mnt/project-files/paintover/`) show the opening as a garden: t
 | Stretch | What grows | Density | Keep clear |
 |---|---|---|---|
 | Start court approach (the court's gate south to walk S) | Formal: topiary pairs at the gate, flowerbeds along the cloister walls, white and lilac shrubs; no trees in the court | Sparse and symmetric | The gate passage and the bench machine's sight line from the gate |
-| North road (the start north past the halls) | An avenue of `tree-cherry` and `tree-birch` on its west side, with shrubs between; ivy on the halls through `wall-foot` | A tree every 9 u where the halls leave room | The crossing with walk S; the ward field's back gate at its north end |
+| North road (the start north past the halls) — **built** | Beds of white shrubs, lavender and meadow flowers along the hall's and the lodge's fronts. No tree fits between the halls and the road, so pairs of trees (`tree-cherry`, `tree-bloom`, `tree-birch`) stand up on the ward field's edge behind the hall, their crowns over its roof line | A pair every 19 u along the ward field's edge | The crossing with walk S; the back gate's flight and its landing; the hall's porch steps |
 | District road, start to the drill yard (walk S) — **built** | North: groves of two or three small flowering trees (`tree-cherry`, `tree-bloom`, `tree-birch`) with shrubs at their feet; beds at the halls' feet. South (camera side): border drifts of lavender and white shrubs, feathered with meadow flowers | A grove tried every 8.5 u, its first tree 7.5 u out from the road's line, slid up to 8 u along it, set back up to 8 u or swapped for the smallest tree when there's no room; drifts 6 to 10 u long with 7 to 11 u of meadow between | The north road's crossing; the last 9 u before the yard's gate |
 | Yard rim (round the drill yard) | Shrubs and lilac along the rim's parapet; trees outside the rim on the north only; drifts on the south meadow | Shrubs every 6 u, trees every 12 | The yard's gate and its stations |
-| Bridge and ramp (walk A at the gorge) | `tree-wisteria` and `tree-bloom` at the bridge heads, vines on the bridge's faces (`wall-foot`), drifts on the cliff tops | Two trees at each head, no avenue | The bridge deck and both ramps; the bridge tower in view from the main gate |
+| Bridge and ramp (walk A at the gorge) — **built** | One `tree-wisteria` at each bridge head, north of the road; groves on the lawn north of the road past the tower; flower clusters (meadow flowers, lavender, white and pink shrubs) where the lawns meet the gorge's and the shore's cliff tops; vines on the bridge's faces and the cliffs as before (`wall-foot`) | Groves tried every 17 u; a cliff-top cluster every 7 u at most | The bridge deck and both ramps; the bridge tower (8 u round it); the lookout over the ramp |
 | Battery wall (walk B's lawn run and the wall's foot) | `tree-birch` and `tree-oak` in the groves (`g-coast`, already built); drifts and ivy along the wall's foot; nothing on the killing ground | Groves as they are; foot planting every 2.6 u | The killing ground, the gate, the defences' arcs, the stack seen from the lawn run |
 
 ## Missing from the kit (listed, not built)
@@ -27,7 +27,11 @@ The paintovers (`/mnt/project-files/paintover/`) show the opening as a garden: t
 - **A tree of avenue size between the grown and the model trees**: `tree-cherry` (5 m) is small, while `tree-oak` (9 m, 7 u across) is too big for a verge.
 - **A low flowering border plant** (lady's mantle or catmint) to soften a road edge more thickly than a drift.
 
-## Built: walk S, the start to the drill yard
+## Built
+
+Walk S, the north road, and the bridge and ramp. The two later stretches reuse the same rules, plus one more: **rims**, clusters of two to four low plants on the meadow just in from a cliff top, at most one every 7 u.
+
+### Walk S, the start to the drill yard
 
 `planting.py` holds the stretch: the road's line, the spots kept open (the north road's crossings, the yard's gate, the lodge's door) and three kinds of rule:
 

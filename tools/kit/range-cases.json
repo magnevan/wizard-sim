@@ -1,0 +1,18 @@
+{
+  "about": "Malformed ranges and what both range_problem (compile.py) and rangeProblem (lab/building/range.ts) say of them; read by tools/kit/test_range.py and game/packages/client/test/building-in-game.test.ts. file: changes to range-academy's range (null deletes it); opts: the placement's range.",
+  "cases": [
+    {"opts": {"length": 22, "storeys": 3, "roof": "hip"}, "problem": null},
+    {"opts": {"length": 1e5}, "problem": "range.length is over 200"},
+    {"opts": {"storeys": 40}, "problem": "range.storeys is over 12"},
+    {"opts": {"length": -3}, "problem": "range.length is not a positive number"},
+    {"opts": {"length": "long"}, "problem": "range.length is not a positive number"},
+    {"opts": {"roof": "dome"}, "problem": "range.roof is not flat, hip, gable or shed"},
+    {"opts": [14], "problem": "range is not an object"},
+    {"file": null, "opts": {"length": 14}, "problem": "the building file has no range"},
+    {"file": {"storey": "tall"}, "opts": {"length": 14}, "problem": "the file's range.storey is not a positive number"},
+    {"file": {"storeys": 0}, "opts": {"length": 14}, "problem": "the file's range.storeys is not 1 or more"},
+    {"file": {"stretch": [10, 0]}, "opts": {"length": 14}, "problem": "the file's range.stretch is not [from, to]"},
+    {"file": {"stretch": 5}, "opts": {"length": 14}, "problem": "the file's range.stretch is not [from, to]"},
+    {"file": {"main": "m"}, "opts": {"length": 14}, "problem": "the file's range.main is not a list of volume ids"}
+  ]
+}

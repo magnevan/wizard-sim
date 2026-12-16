@@ -16,6 +16,7 @@ import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../..
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
 import { buildingGroup, buildingMats, footprint } from '../building/place';
+import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../building/range';
 import { setLibrary } from '../building/trim';
 import type { Building } from '../building/model';
 import { Concepts } from './concepts';
@@ -281,18 +282,45 @@ function toggleFigure(on = !figureOn) {
 const BUILDINGS: Record<string, Building> = {}, BMATS = buildingMats();
 const OUT: Record<string, [number, number]> = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
 setPieceMaker('building', (it) => {
-  const doc = BUILDINGS[it.p.slice('building.'.length)];
-  if (doc?.volumes.length) return buildingGroup(doc, BMATS);
+  const file = BUILDINGS[it.p.slice('building.'.length)], doc = file && rangeOf(file, it.range);
+  if (doc?.volumes.length) return buildingGroup(doc, BMATS, (it as { footings?: Record<string, number> }).footings);
   // a building whose file is gone: a plain block where it stood
   const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8), BMATS.wall);
   m.position.y = 4; g.add(m);
   return g;
 });
+/**
+ * A range piece's own length, storeys and roof (the object's `range`; lab/building/range.ts), each blank for the
+ * file's own. why: code/2026-12-15-building-range-pieces
+ */
+/** What the inspector says of a placement's range beyond its fields: why the file stands as it is, or the length it really stands at. */
+function rangeNote(file: Building, range: unknown): string {
+  if (range == null) return '';
+  const bad = rangeProblem(file, range);
+  if (bad) return ` <b>Not applied:</b> ${esc(bad)}.`;
+  const len = (range as { length?: number }).length, got = len != null ? rangeLength(file, len) : null;
+  return got != null && Math.abs(got - len!) > 0.05 ? ` <b>Stands at ${Math.round(got * 10) / 10} m:</b> no shorter than its ends allow.` : '';
+}
+function rangeBox(o: Obj): HTMLElement {
+  const file = BUILDINGS[String(o.building)]!, r = (o.range ?? {}) as { length?: number; storeys?: number; roof?: string }, box = document.createElement('div');
+  const xs = file.volumes.flatMap((v) => v.poly.map((p) => p[0])), own = Math.round((Math.max(...xs) - Math.min(...xs)) * file.cell * 10) / 10;
+  box.innerHTML = `<div class="row"><label>Length</label><input id="rg-len" type="number" step="0.5" min="1" max="${MAX_LENGTH}" value="${r.length ?? ''}" placeholder="${own}" style="width:70px" title="Over all, along the range; its middle stretches, its ends keep their size"> m</div>
+    <div class="row"><label>Storeys</label><input id="rg-st" type="number" step="1" min="1" max="${MAX_STOREYS}" value="${r.storeys ?? ''}" placeholder="${file.range!.storeys}" style="width:70px" title="${file.range!.storey} m a storey; a row of windows each"></div>
+    <div class="row"><label>Roof</label><select id="rg-roof"><option value="">the file's</option>${['gable', 'hip', 'shed', 'flat'].map((k) => `<option value="${k}" ${k === r.roof ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+    <div class="meta">A range piece: this placement's own length, storeys and roof. Blank keeps the file's.${rangeNote(file, o.range)}</div>`;
+  const set = () => {
+    const len = Number($<HTMLInputElement>('rg-len').value), st = Number($<HTMLInputElement>('rg-st').value), roof = $<HTMLSelectElement>('rg-roof').value;
+    const next = { ...(len > 0 ? { length: len } : {}), ...(st >= 1 ? { storeys: Math.round(st) } : {}), ...(roof ? { roof } : {}) };
+    apply([{ op: 'set', id: o.id, range: Object.keys(next).length ? next : null }], 'a range piece');
+  };
+  queueMicrotask(() => { for (const id of ['rg-len', 'rg-st', 'rg-roof']) $(id).onchange = set; });
+  return box;
+}
 /** The scene's buildings as pieces to draw, after the compiled ones: the compiler knows nothing of them. */
 function buildingInsts(): Inst[] {
   return (sc?.objects ?? []).filter((o) => o.kind === 'building' && Array.isArray(o.at)).map((o) => {
     const [x, y] = o.at as [number, number], [dx, dy] = OUT[String(o.front ?? 'S')] ?? OUT.S;
-    return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id };
+    return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id, ...(o.range && typeof o.range === 'object' ? { range: o.range as Inst['range'] } : {}) };
   });
 }
 async function loadBuildings() {
@@ -1628,7 +1656,7 @@ function renderInspect() {
   if (sel.type === 'obj') {
     const o = sc.objects.find((x) => x.id === (sel as { id: string }).id) as Obj | undefined;
     if (!o) { el.innerHTML = '<h3>Object</h3><div class="meta">It was removed.</div>'; return; }
-    const fields = Object.entries(o).filter(([k]) => !['id', 'kind', 'name', ...(o.kind === 'fence' ? ['pts', 'gates', 'style', 'h'] : [])].includes(k)).map(([k, v]) => `<div class="row"><label>${esc(k)}</label><span>${esc(JSON.stringify(v))}</span></div>`).join('');
+    const fields = Object.entries(o).filter(([k]) => !['id', 'kind', 'name', ...(o.kind === 'fence' ? ['pts', 'gates', 'style', 'h'] : []), ...(o.kind === 'building' ? ['range'] : [])].includes(k)).map(([k, v]) => `<div class="row"><label>${esc(k)}</label><span>${esc(JSON.stringify(v))}</span></div>`).join('');
     el.innerHTML = `<h3>${esc(o.kind === 'flight' ? 'stair' : o.kind === 'vignette' ? 'prop' : o.kind === 'setpiece' ? 'set piece' : o.kind)} · ${esc(o.id)}</h3>
       ${o.kind === 'building' ? `<div class="row"><a class="btn" href="?building=${esc(o.building)}" title="Open it in building mode. Every scene it stands in follows its changes">Edit this building</a>${BUILDINGS[String(o.building)] ? '' : '<span class="meta">Its file is missing</span>'}</div>` : ''}
       <div class="row"><label>Name</label><input id="o-name" value="${esc(o.name)}"></div>${fields}
@@ -1639,6 +1667,7 @@ function renderInspect() {
       <div class="row"><button class="btn" id="o-del">Delete</button><span class="meta">${isProp(o) ? 'Drag it, or arrows; Q/E turn it' : o.kind === 'marker' ? 'Drag it, or arrows (½ cell; Shift: 1)' : o.kind === 'curve' ? 'Drag its handles: the ends slide along the edge, the middle sets the bulge' : 'Arrows move it'}</span></div>`;
     if (o.kind === 'scatter') el.querySelector('#o-del')!.closest('.row')!.before(scatterBox(o));
     if (o.kind === 'marker') el.querySelector('#o-del')!.closest('.row')!.before(markerBox(o));
+    if (o.kind === 'building' && BUILDINGS[String(o.building)]?.range) el.querySelector('#o-del')!.closest('.row')!.before(rangeBox(o));
     if (o.kind === 'dress') el.querySelector('#o-del')!.closest('.row')!.before(dressBox(o));
     if (o.kind === 'line') {
       const box = document.createElement('div');

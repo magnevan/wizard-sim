@@ -199,6 +199,7 @@ export class View3D implements GameView {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
     this.setMood();
+    this.fader.dispose();   // the old scene's cut pieces get their own materials back
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
     this.fader.enabled = enabled;
@@ -332,14 +333,15 @@ export class View3D implements GameView {
     });
     prof.end();
     prof.begin('fader');
-    // hidden wizards: a hole through what stands between the camera and each local one (fade.ts)
+    // hidden wizards: a hole through what stands between the camera and each wizard, a partner's as well as your own (fade.ts)
     const targets: { x: number; y: number; z: number; h: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
-      if (b.kind[s] !== KIND.wizard || !w.seats.active[s] || !this.isLocal(s)) continue;
+      if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
       const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y);
-      targets.push({ x: p.x, y: p.y, z: p.z, h: WIZ_H });
+      const t = { x: p.x, y: p.y, z: p.z, h: WIZ_H };
+      if (this.isLocal(s)) targets.unshift(t); else targets.push(t);
     }
-    if (targets[0]) this.camera.fallbackY = targets[0].y;
+    if (targets[0]) this.camera.fallbackY = targets[0].y;   // a local wizard's, first
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');

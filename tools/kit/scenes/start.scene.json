@@ -59,6 +59,10 @@
     {"kind": "vignette", "id": "l1", "piece": "vignette.lamp", "at": [4.5, 23.5], "front": "S"},
     {"kind": "vignette", "id": "l2", "piece": "vignette.lamp", "at": [5, 27], "front": "S"},
     {"kind": "vignette", "id": "statue", "piece": "dress.statue-founder", "at": [12.5, 5.5], "front": "S", "name": "the founder's statue, over the court where the opening starts"},
-    {"kind": "vignette", "id": "sundial", "piece": "dress.garth-sundial", "at": [9, 24], "front": "S", "name": "the sundial in the garth"}
+    {"kind": "vignette", "id": "sundial", "piece": "dress.garth-sundial", "at": [9, 24], "front": "S", "name": "the sundial in the garth"},
+    {"kind": "setpiece", "id": "s-start-0", "piece": "setpiece.topiary", "at": [3.75, 23.8], "front": "E", "name": "the start court's approach: the garth inside the gate: the garth, topiary at the gate"},
+    {"kind": "setpiece", "id": "s-start-1", "piece": "setpiece.topiary", "at": [3.75, 27.2], "front": "E", "name": "the start court's approach: the garth inside the gate: the garth, topiary at the gate"},
+    {"kind": "setpiece", "id": "s-start-2", "piece": "setpiece.flowerbed", "at": [11.75, 23.75], "front": "S", "name": "the start court's approach: the garth inside the gate: the garth, a trough facing the walk"},
+    {"kind": "setpiece", "id": "s-start-3", "piece": "setpiece.flowerbed", "at": [11.75, 27.25], "front": "N", "name": "the start court's approach: the garth inside the gate: the garth, a trough facing the walk"}
   ]
 }

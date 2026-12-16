@@ -3,7 +3,8 @@
 The opening's grey walk: the whole district (docs/campaign/01-opening/district.md) as one kit scene, so the hour can
 be walked end to end before any place is designed. Every stop is its footprint at the district's position and height,
 joined by roads and flights; the built courtyard and infirmary are flat stand-ins here. Positions are the paper map's
-(make.py): game units, x east, y south, the armillary at (0, 0). After it: python tools/kit/compile.py district --room."""
+(make.py): game units, x east, y south, the armillary at (0, 0). After it: python tools/opening-paper-map/planting.py
+(the places' own planting), then python tools/kit/compile.py district --room."""
 import json, math, os, sys
 
 OX, OY, W, H, G = -310, -300, 746, 466, 2          # the sheet's corner, its size in u, the lattice

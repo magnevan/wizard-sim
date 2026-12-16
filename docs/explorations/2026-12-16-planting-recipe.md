@@ -21,7 +21,7 @@ The paintovers (`/mnt/project-files/paintover/`) show the opening as a garden: t
 | Bridge and ramp (walk A at the gorge) | `tree-wisteria` and `tree-bloom` at the bridge heads, vines on the bridge's faces (`wall-foot`), drifts on the cliff tops | Two trees at each head, no avenue | The bridge deck and both ramps; the bridge tower in view from the main gate |
 | Battery wall (walk B's lawn run and the wall's foot) | `tree-birch` and `tree-oak` in the groves (`g-coast`, already built); drifts and ivy along the wall's foot; nothing on the killing ground | Groves as they are; foot planting every 2.6 u | The killing ground, the gate, the defences' arcs, the stack seen from the lawn run |
 
-## Missing from the kit
+## Missing from the kit (listed, not built)
 
 - **A hedge**: a clipped run of box or yew for the start court and the yard rim. There is no hedge piece, and a row of `topiary` cones isn't one.
 - **A tree of avenue size between the grown and the model trees**: `tree-cherry` (5 m) is small, while `tree-oak` (9 m, 7 u across) is too big for a verge.
@@ -29,6 +29,10 @@ The paintovers (`/mnt/project-files/paintover/`) show the opening as a garden: t
 
 ## Built: walk S, the start to the drill yard
 
-`planting.py` holds the stretch: the road's line, the spots kept open, and five rules (trees and shrubs on the far side; verge drifts, meadow drifts and low shrubs on the near side). Each rule walks the line and proposes a plant every so many u at a set offset, with a seeded jitter. A proposal stands only where the meadow round it is open and it doesn't crowd another plant. `greybox.py` adds what it lays to the district scene, so the opening picks it up when it is composed.
+`planting.py` holds the stretch: the road's line, the spots kept open (the north road's crossings, the yard's gate, the lodge's door) and three kinds of rule:
 
-The halls stand right at the road's edges between x −36 and −12, so that part has no room for trees. The avenue runs west of the halls, toward the yard.
+- **Groves (north).** Trees in twos and threes of mixed size (cherry, bloom and birch), with shrubs at their feet. Each group slides along the road until it finds room. The groups stand close to the road's edge, so their shade falls across the paving.
+- **Borders (south, the camera's side).** Drifts of 3 to 6 touching plants, lavender and white shrubs mixed, hugging the road's edge for 6 to 10 u. The drifts are feathered behind and at their ends with meadow flowers, with 7 to 11 u of open meadow between them. There are no lone shrubs out in the lawn.
+- **Beds (the halls' feet).** A narrow bed of low shrubs and flowers on the halls' own ground beside the road, clear of their walls and the lodge's door, in place of the bare dirt edge.
+
+`greybox.py` adds what it lays to the district scene, so the opening picks it up when it is composed. The halls stand right at the road between x −36 and −12, so that part gets beds instead of trees. The groves stand west of the halls and at the start's end.

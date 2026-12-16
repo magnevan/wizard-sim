@@ -1,68 +1,120 @@
-"""Planting by recipe along the opening's walks (why: code/2026-12-16-planting-by-rule; docs/explorations/2026-12-16-planting-recipe.md has the recipe for
-every stretch and why; this module lays the stretches marked built). greybox.py calls plant(grid, ...) after painting
-the ground and adds the objects it returns to the district scene.
+"""Planting by recipe along the opening's walks (why: code/2026-12-16-planting-by-rule; docs/explorations/2026-12-16-planting-recipe.md
+has the recipe for every stretch; this module lays the stretches marked built). greybox.py calls plant(grid, ...) after
+painting the ground and adds the objects it returns to the district scene.
 
-A stretch is a walk's road line (the sheet's world units, as greybox.ROADS) and its rules. A rule walks the line and
-proposes a plant every `every` u, `off` u to one side of the road's middle (`side`: 'far' is north, away from the
-camera, 'near' is south, the camera's side, which only ever gets low planting), shifted by a seeded jitter. A
-proposal stands only where every lattice corner within its `clear` radius is open ground (`ON`: the plateau's
-meadow), so nothing lands on a road, a building's ground, a yard or a grove, and none comes within `KEEP` of a
-stretch's open spots (junctions, the end that shows the next place). Pieces come from the kit (kit.json); nothing
-here makes geometry."""
+A stretch is a walk's road line (the sheet's world units, as greybox.ROADS) and its rules, each laid along the line on
+one side: 'far' is north, away from the camera; 'near' is south, the camera's side, which only ever gets low planting.
+  groves   trees in twos and threes of mixed size with shrubs at their feet, a group every `every` u; every `close`th
+           group stands at `near_off`, so its shade falls across the paving, the rest at `off`
+  borders  drifts that hug the road's edge: 3 to 6 plants touching, `length` u long, a gap of meadow between drifts,
+           their ends and backs feathered with meadow flowers
+  beds     a narrow continuous bed along a building's foot, on its own ground (`ground`), clear of its walls (`avoid`)
+A plant stands only where every lattice corner within its `ROOM` radius is ground the rule allows (by default the
+plateau's open meadow, so nothing lands on a road, a building's ground, a yard or a grove), and nowhere within `keep`
+of a stretch's open spots (the crossings, the end that shows the next place, a door). Pieces come from the kit
+(kit.json); nothing here makes geometry. No long grass: painted into the ground it reads as a pale ghost (kit.json
+style wall-foot)."""
 import math, random
 
-ON = ('A',)   # the academy plateau's meadow: the only ground planted here
+MEADOW = ('A',)        # the academy plateau's meadow
+ROOM = {'setpiece.tree-cherry': 2.0, 'setpiece.tree-bloom': 2.0, 'setpiece.tree-birch': 1.6, 'setpiece.bush-yellow': 1.0,
+        'setpiece.bush-lilac': 1.0, 'setpiece.bush-white': 0.8, 'setpiece.lavender': 1.0, 'setpiece.meadow-flowers': 1.0}
+TREES = ['setpiece.tree-cherry', 'setpiece.tree-bloom', 'setpiece.tree-birch']   # mixed size: 5, 3.6 and 7.5 m
+FEET = ['setpiece.bush-yellow', 'setpiece.bush-lilac', 'setpiece.bush-white']
+BORDER = ['setpiece.lavender', 'setpiece.bush-white']
+FEATHER = 'setpiece.meadow-flowers'
 
-# rules: (name, side, off u, every u, phase u, jitter u, clear u, pieces)
-# far side: an avenue of small flowering trees with shrubs between; near side: drifts and low shrubs, nothing over 1 m
-# (no long grass: painted into the ground it reads as a pale ghost, kit.json style wall-foot)
 STRETCHES = [
     dict(id='s-yard', name='walk S: the start to the drill yard', built=True, seed=11,
          line=[(25, -98), (10, -98), (0, -102), (0, -116), (-62, -116)],
-         keep=[((0, -116), 7), ((0, -102), 6), ((-62, -116), 9)],   # the north road's crossings; the yard's gate in view
+         # the north road's crossings; the yard's gate in view; the lodge's door (hall-2 faces the road)
+         keep=[((0, -116), 7), ((0, -102), 6), ((-62, -116), 9), ((-24, -109), 2.5)],
          rules=[
-             ('trees', 'far', 7.5, 9.0, 3.0, 1.0, 2.2, ['setpiece.tree-cherry', 'setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-bloom']),
-             ('shrubs', 'far', 6.0, 7.0, 6.5, 0.6, 1.2, ['setpiece.bush-yellow', 'setpiece.bush-lilac', 'setpiece.bush-white']),
-             ('verge drifts', 'near', 6.5, 5.0, 2.0, 0.8, 1.6, ['setpiece.lavender', 'setpiece.meadow-flowers', 'setpiece.meadow-flowers']),
-             ('meadow drifts', 'near', 11.0, 6.0, 4.5, 1.5, 1.8, ['setpiece.meadow-flowers', 'setpiece.lavender', 'setpiece.meadow-flowers']),
-             ('low shrubs', 'near', 5.6, 9.0, 7.0, 0.5, 1.0, ['setpiece.bush-white']),
+             dict(kind='groves', side='far', off=10.0, near_off=7.0, close=1, every=17.0, phase=6.0),
+             dict(kind='borders', side='near', off=5.4, length=(6.0, 10.0), gap=(7.0, 11.0), step=1.7, phase=1.0),
+             # the halls' feet: hall-1's ground west of its block (north), the lodge's strip by the road (south)
+             dict(kind='beds', side='far', off=5.6, step=1.6, ground=('k',), avoid=[(-23.8, -146, -12, -122)]),
+             dict(kind='beds', side='near', off=5.7, step=1.6, ground=('A', 'k'), avoid=[(-35.8, -108.6, -12.2, -98)]),
          ]),
 ]
+
+
+def _walk(line, side, every, phase):
+    """Points every `every` u along the line from `phase`: (x, y, ux, uy, nx, ny), n the normal toward `side`."""
+    acc = phase
+    for (ax, ay), (bx, by) in zip(line, line[1:]):
+        L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L
+        nx, ny = uy, -ux
+        if (ny < 0) != (side == 'far'): nx, ny = -nx, -ny    # far: toward -y (north); near: toward +y (south)
+        t = acc
+        while t < L:
+            yield ax + ux * t, ay + uy * t, ux, uy, nx, ny
+            t += every
+        acc = t - L
 
 
 def plant(grid, OX, OY, G, cx, cy):
     """The objects for every built stretch: kit set pieces at scene corners."""
     NY, NX = len(grid), len(grid[0])
-    def open_at(x, y, r):
+    def ground_ok(x, y, r, on):
         i0, i1 = math.floor((x - r - OX) / G), math.ceil((x + r - OX) / G)
         j0, j1 = math.floor((y - r - OY) / G), math.ceil((y + r - OY) / G)
         for j in range(j0, j1 + 1):
             for i in range(i0, i1 + 1):
                 px, py = OX + i * G, OY + j * G
                 if math.hypot(px - x, py - y) > r + 0.3: continue
-                if not (0 <= i < NX and 0 <= j < NY) or grid[j][i] not in ON: return False
+                if not (0 <= i < NX and 0 <= j < NY) or grid[j][i] not in on: return False
         return True
-    out, taken = [], []
+    out, taken = [], []   # taken: (x, y, r) of every plant laid, so rules don't pile up
     for st in [s for s in STRETCHES if s['built']]:
-        rng = random.Random(st['seed']); k = 0
-        for name, side, off, every, phase, jit, clear, pieces in st['rules']:
-            acc = phase
-            for (ax, ay), (bx, by) in zip(st['line'], st['line'][1:]):
-                L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L
-                nx, ny = uy, -ux                                     # the line's left normal
-                if (ny < 0) != (side == 'far'): nx, ny = -nx, -ny    # far: toward -y (north); near: toward +y (south)
-                t = acc
-                while t < L:
-                    x = ax + ux * t + nx * off + (rng.random() - 0.5) * 2 * jit
-                    y = ay + uy * t + ny * off + (rng.random() - 0.5) * 2 * jit
-                    piece = pieces[rng.randrange(len(pieces))]
-                    ok = open_at(x, y, clear) and all(math.hypot(x - px, y - py) > r for (px, py), r in st['keep']) \
-                        and all(math.hypot(x - px, y - py) > clear + c for px, py, c in taken)
-                    if ok:
-                        taken.append((x, y, clear))
-                        out.append({'kind': 'setpiece', 'id': f"{st['id']}-{k}", 'piece': piece, 'at': [round(cx(x), 2), round(cy(y), 2)],
-                                    'front': 'NESW'[rng.randrange(4)], 'name': f"{st['name']}: {name}"})
-                        k += 1
-                    t += every
-                acc = t - L
+        rng = random.Random(st['seed']); n = [0]
+        def put(x, y, piece, what, on=MEADOW, touch=None, avoid=()):
+            r = ROOM[piece]; t = touch if touch is not None else r
+            if not ground_ok(x, y, r, on): return False
+            if any(math.hypot(x - px, y - py) <= rr for (px, py), rr in st['keep']): return False
+            if any(x0 - r <= x <= x1 + r and y0 - r <= y <= y1 + r for x0, y0, x1, y1 in avoid): return False
+            if any(math.hypot(x - px, y - py) < t + pr for px, py, pr in taken): return False
+            taken.append((x, y, t))
+            out.append({'kind': 'setpiece', 'id': f"{st['id']}-{n[0]}", 'piece': piece, 'at': [round(cx(x), 2), round(cy(y), 2)],
+                        'front': 'NESW'[rng.randrange(4)], 'name': f"{st['name']}: {what}"})
+            n[0] += 1; return True
+        for rule in st['rules']:
+            k, side = rule['kind'], rule['side']
+            if k == 'groves':
+                for g, (x, y, ux, uy, nx, ny) in enumerate(_walk(st['line'], side, rule['every'], rule['phase'])):
+                    off = rule['near_off'] if g % rule['close'] == 0 else rule['off'] + rng.uniform(-1, 2)
+                    trees = []
+                    for _try in range(8):   # slide the group along the road and back from it until its first tree finds room
+                        s_ = rng.uniform(-5, 5); o_ = off + (0 if _try == 0 else rng.uniform(0, 3))
+                        gx, gy = x + ux * s_ + nx * o_, y + uy * s_ + ny * o_
+                        if put(gx, gy, TREES[g % len(TREES)], 'a grove', touch=1.4): trees.append((gx, gy)); break
+                    for m in range(1, rng.choice((2, 3, 3)) if trees else 0):
+                        for _try in range(6):
+                            a = rng.uniform(0, 2 * math.pi); d = rng.uniform(2.6, 3.6)
+                            tx, ty = gx + math.cos(a) * d, gy + math.sin(a) * d
+                            if (tx - x) * nx + (ty - y) * ny < rule['near_off'] - 0.5: continue   # never nearer the road than the close line
+                            if put(tx, ty, TREES[(g + m) % len(TREES)], 'a grove', touch=1.4): trees.append((tx, ty)); break
+                    for tx, ty in trees:
+                        for _ in range(rng.choice((1, 2))):
+                            a = rng.uniform(0, 2 * math.pi); d = rng.uniform(1.6, 2.4)
+                            put(tx + math.cos(a) * d, ty + math.sin(a) * d, rng.choice(FEET), "shrubs at a grove's feet", touch=0.6)
+            elif k == 'borders':
+                pts = list(_walk(st['line'], side, rule['step'], rule['phase']))
+                i = 0
+                while i < len(pts):   # a drift, then a gap of meadow
+                    span = max(3, min(6, round(rng.uniform(*rule['length']) / rule['step'])))
+                    drift = pts[i:i + span]
+                    for j, (x, y, ux, uy, nx, ny) in enumerate(drift):
+                        o = rule['off'] + rng.uniform(-0.3, 0.3)
+                        put(x + nx * o, y + ny * o, rng.choice(BORDER), 'a border drift', touch=0.55)
+                        if j % 2 == 0:   # feathered behind, toward the lawn
+                            put(x + nx * (o + 2.0) + ux * 0.8, y + ny * (o + 2.0) + uy * 0.8, FEATHER, "a border drift's feathered edge", touch=0.55)
+                    for e, (x, y, ux, uy, nx, ny) in ((-1, drift[0]), (1, drift[-1])) if drift else ():   # and at its ends
+                        put(x + nx * rule['off'] + ux * e * 1.8, y + ny * rule['off'] + uy * e * 1.8, FEATHER, "a border drift's feathered edge", touch=0.55)
+                    i += span + max(2, round(rng.uniform(*rule['gap']) / rule['step']))
+            elif k == 'beds':
+                for x, y, ux, uy, nx, ny in _walk(st['line'], side, rule['step'], 0.5):
+                    o = rule['off'] + rng.uniform(-0.2, 0.2)
+                    put(x + nx * o, y + ny * o, rng.choice(['setpiece.bush-white', 'setpiece.lavender', FEATHER]), "a bed along a hall's foot",
+                        on=rule['ground'], touch=0.5, avoid=rule['avoid'])
     return out

@@ -85,7 +85,7 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
 export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
   /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
-  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
+  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1137,24 +1137,29 @@ float cloudShade(vec3 wp) {
   float o = (0.5 - clCover) * 0.7;   // cover 0.5: the tuned band; 0 clear, 1 overcast
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
-uniform vec4 clSunD, clShadeK, clHBox, clDap; uniform vec4 clFeet[4]; uniform float clFill;
+uniform vec4 clSunD, clShadeK, clHBox, clDap; uniform vec4 clFeet[4]; uniform float clFill, clDapPave;
 uniform sampler2D clHt; uniform float clWind;
 float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow sets it), for the cool fill on shaded ground
 // leaf shade: trees out of view cast their crowns along the sun, so the pattern is looked up where the sun's ray through
 // the point meets y = 0, and ground and walls share one shadow; it drifts in patches and sways. x: 0 in sun to 1 under
-// leaves; y: how far the point lies in a patch under trees (where the gaps between leaves are sun pools)
-vec2 leafShade(vec3 wp) {
+// leaves; y: how far the point lies in a patch under trees (where the gaps between leaves are sun pools). Only where the
+// height bake's canopy (lamp-bake.ts bakeContact, b) says leaves could hang: near trees and on open ground, not in courts.
+// soft: a softer, shallower edge to the leaf clusters (paving gets a hint, lawns the whole pattern)
+vec2 leafShade(vec3 wp, float soft) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
   vec2 q = wp.xz - s.xz / sy * wp.y;
   float pn = clN(q / (26.0 * sz) + 5.3) * 0.65 + clN(q / (9.0 * sz) + 1.7) * 0.35;
   float lfPatch = smoothstep(0.38 - clDap.z, 0.5 - clDap.z, pn);   // clDap.z: more of the ground under trees
+  if (lfPatch <= 0.0) return vec2(0.0);
+  // the canopy where the crown that would shade this point stands, about 4 u up the sun's ray (no height map: no limit)
+  if (clShadeK.y > 0.0) lfPatch *= textureLod(clHt, (wp.xz + s.xz / sy * 4.0 - clHBox.xy) * clHBox.zw, 0.0).b;
   if (lfPatch <= 0.0) return vec2(0.0);
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
   // leaf clusters, drawn out along the sun (clDap.x: how long the streaks are, 1 about a crown's width) and clDap.w wide
   vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
   float lv = clN(l) * 0.45 + clN(l * 2.1 + 7.1) * 0.35 + clN(l * 4.7 + 3.3) * 0.2;
-  return vec2(lfPatch * smoothstep(0.38, 0.56, lv) * clShadeK.x, lfPatch);   // holes in the crowns let flecks of sun through
+  return vec2(lfPatch * smoothstep(0.38 - 0.03 * soft, 0.56 + 0.05 * soft, lv) * clShadeK.x, lfPatch);   // holes in the crowns let flecks of sun through
 }
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
 // a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
@@ -1243,10 +1248,15 @@ export function cloudify(root: THREE.Object3D) {
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
               #ifndef CL_CLEAR
-              if (clShadeK.x > 0.0 && clSh < 0.99) { vec2 lp = leafShade(clW); float lf = lp.x;   // (none to cut in full cast shadow)
+              if (clShadeK.x > 0.0 && clSh < 0.99) {   // (none to cut in full cast shadow)
+                #ifdef CL_LAWN
+                float pv = 1.0; vec2 lp = leafShade(clW, 0.0);
+                #else
+                float pv = clDapPave; vec2 lp = leafShade(clW, 1.0);   // paving, walls and props: a softer, shallower hint
+                #endif
                 // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
-                // the gaps between leaves in a patch are hot sun pools (clDap.y)
-                float pool = lp.y * (1.0 - lf / max(clShadeK.x, 1e-3)) * clDap.y;
+                // the gaps between leaves in a patch are hot sun pools (clDap.y), tamed more than the shade off the lawn
+                float pool = lp.y * (1.0 - lp.x / max(clShadeK.x, 1e-3)) * clDap.y * pv * pv, lf = lp.x * pv;
                 reflectedLight.directDiffuse *= mix(vec3(1.0 + pool), vec3(0.3, 0.38, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
                 reflectedLight.indirectDiffuse *= 1.0 - 0.3 * clShadeK.w * lf; }
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
@@ -1263,6 +1273,7 @@ export function cloudify(root: THREE.Object3D) {
             }`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
+        else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
         const dir = 'getShadow( directionalShadowMap[ i ]';
         if (!m.transparent && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))

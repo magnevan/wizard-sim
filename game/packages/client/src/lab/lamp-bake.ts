@@ -91,20 +91,17 @@ const lightMat = new THREE.ShaderMaterial({
 });
 
 /**
- * Bake `lamps` over the ground box (x0, z0, width, depth: u) of the scene whose pieces are under `root` (in `scene`,
- * whose other children are hidden for the height pass); `skip` are pieces left out of the heights (trees: light passes
- * under a crown). Returns the map; the caller disposes it.
+ * The heights of the scene whose pieces are under `root` (in `scene`, whose other children are hidden for the pass),
+ * seen from straight above over the ground box (x0, z0, width, depth: u): each texel the highest solid surface's world
+ * y. `skip` are pieces left out (trees: light passes under a crown). The caller disposes the target.
  */
-export function bakeLamps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], lamps: Lamp[], skip: THREE.Object3D[] = []): THREE.WebGLRenderTarget {
+export function bakeHeights(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], skip: THREE.Object3D[] = []): THREE.WebGLRenderTarget {
   const [x0, z0, w, d] = box;
   const k = Math.min(DENSITY, MAX_SIDE / Math.max(w, d));
   const W = Math.max(4, Math.round(w * k)), H = Math.max(4, Math.round(d * k));
-  const opts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true } as const;
-  const heights = new THREE.WebGLRenderTarget(W, H, opts);
-  const out = new THREE.WebGLRenderTarget(W, H, { ...opts, depthBuffer: false });
-  for (const t of [heights.texture, out.texture]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-
-  // ---- the heights: the shader projects straight down itself; the camera only has to hold the whole box in view ----
+  const heights = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true });
+  heights.texture.wrapS = heights.texture.wrapT = THREE.ClampToEdgeWrapping;
+  // the shader projects straight down itself; the camera only has to hold the whole box in view
   const cam = new THREE.OrthographicCamera(-w, w, d, -d, 1, 4000);
   cam.position.set(x0 + w / 2, 2000, z0 + d / 2); cam.up.set(0, 0, 1); cam.lookAt(x0 + w / 2, 0, z0 + d / 2);
   cam.updateMatrixWorld(true);
@@ -125,7 +122,21 @@ export function bakeLamps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, roo
   renderer.setRenderTarget(heights); renderer.setClearColor(0x000000, 1); renderer.clear();
   renderer.render(scene, cam);
   scene.overrideMaterial = keep.over; scene.background = keep.bg; renderer.shadowMap.autoUpdate = keep.auto;
+  renderer.setRenderTarget(keep.target); renderer.setClearColor(keep.clear, keep.alpha);
   for (const o of hidden) o.visible = true;
+  return heights;
+}
+
+/**
+ * Bake `lamps` over the ground box (x0, z0, width, depth: u) of the scene under `root` (bakeHeights, with `skip`).
+ * Returns the map; the caller disposes it.
+ */
+export function bakeLamps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], lamps: Lamp[], skip: THREE.Object3D[] = []): THREE.WebGLRenderTarget {
+  const [x0, z0, w, d] = box;
+  const heights = bakeHeights(renderer, scene, root, box, skip);
+  const out = new THREE.WebGLRenderTarget(heights.width, heights.height, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
+  out.texture.wrapS = out.texture.wrapT = THREE.ClampToEdgeWrapping;
+  const keep = { target: renderer.getRenderTarget() };
 
   // ---- the light ----
   const cx = x0 + w / 2, cz = z0 + d / 2;
@@ -139,7 +150,7 @@ export function bakeLamps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, roo
   });
   const quad = new FullScreenQuad(lightMat);
   renderer.setRenderTarget(out); quad.render(renderer); quad.dispose();
-  renderer.setRenderTarget(keep.target); renderer.setClearColor(keep.clear, keep.alpha);
+  renderer.setRenderTarget(keep.target);
   heights.dispose();
   return out;
 }

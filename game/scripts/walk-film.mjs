@@ -44,6 +44,7 @@ try {
   const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: gl });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
+  page.on('console', (m) => { if (m.type() === 'error') console.log('console error:', m.text().slice(0, 800)); });
   await page.setViewport({ width: 1920, height: 1080 });
   await page.goto(lab.url(`shot=${room === "district" ? "district" : `${room}-start`}&cam=${cam}${mood ? `&mood=${mood}` : ''}${qs ? `&${qs}` : ''}`), { waitUntil: 'load', timeout: 300000 });
   await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 900000, polling: 2000 });

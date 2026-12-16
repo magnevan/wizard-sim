@@ -32,6 +32,13 @@ export interface Mood {
   haze?: { col: number; top: number; depth: number; max: number };
   /** A glitter of sun on the water toward the sun (kit-water.ts), its strength; none without it. */
   glitter?: number;
+  /**
+   * Leaf shade: the dappled shadow of trees out of view, cast along the sun onto ground and walls alike (kit-ground.ts
+   * cloudify), its darkness (0 to 1) and its patches' size (1: about 30 u across). None without it.
+   */
+  dapple?: { k: number; size: number };
+  /** Contact shade where things meet the ground, from a height map baked at the scene's load (0 to 1); none without it. */
+  contact?: number;
 }
 
 /** Day is the kit's light as tuned (kit-render.ts setupStage). */
@@ -40,15 +47,18 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0 },
   dusk: { sun: 1.9, sunCol: 0xffa872, sunAt: [-44, 24, 26], sky: 0x7f86c0, ground: 0x4a3a40, hemi: 0.6, env: 0.15, bg: 0x2a2230, exposure: 1,
     clouds: 0.6, sheen: 0.5, shadow: 4096, lamps: 0.45, carry: 0, carryRange: 0 },
-  // the morning the postings are read: a low warm sun from the east and long soft shadows, a cool sky fill so the
-  // shadows read blue-violet, haze in the depths below, the sun glittering on the water
-  morning: { sun: 3.5, sunCol: 0xffcf9c, sunAt: [44, 24, -10], sky: 0xa8b2f4, ground: 0x4e4458, hemi: 0.75, env: 0.3, bg: 0x2a2d3c, exposure: 1.1,
-    clouds: 1.25, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
-    haze: { col: 0xbccbe2, top: 2, depth: 22, max: 0.45 }, glitter: 1 },
+  // the morning the postings are read: a low warm sun from the north-east behind the scene, so long shadows fall toward
+  // the camera; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
+  // dappling ground and walls; dark feet where things meet the ground; haze in the depths below; the water glittering
+  morning: { sun: 3.7, sunCol: 0xffbf80, sunAt: [40, 24, -26], sky: 0x86a2ec, ground: 0x3c4660, hemi: 0.62, env: 0.2, bg: 0x2a2d3c, exposure: 0.86,
+    clouds: 1.1, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
+    haze: { col: 0xb4c8e0, top: 2, depth: 22, max: 0.45 }, glitter: 1.8, dapple: { k: 0.72, size: 1 }, contact: 0.8 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
 export type MoodName = keyof typeof MOODS;
+/** A scene's own mood when ?mood= names none (others: day). */
+export const SCENE_MOOD: Record<string, string> = { opening: 'morning' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {
@@ -70,6 +80,11 @@ export const MOOD_U = {
   mdPlant: { value: new THREE.Color(1, 1, 1) },
   /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
   mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
+  /** The world's shade (kit-ground.ts cloudify): x the leaf shade's darkness, y the contact shade's, z the leaf patches' size. */
+  mdShade: { value: new THREE.Vector4(0, 0, 1, 0) },
+  /** The scene's heights seen from above (lamp-bake.ts bakeHeights) and their box: x0, z0, 1 / width, 1 / depth (u). */
+  mdHeight: { value: null as THREE.Texture | null },
+  mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
 
 /**
@@ -199,6 +214,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   if (m.haze) { if (!hazeChunks) installHaze(m.haze.max); st.scene.fog = new THREE.Fog(m.haze.col, 0, -1); }
   else st.scene.fog = null;
   MOOD_U.mdSun.value.w = m.glitter ?? 0;
+  MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, 0);
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds;
   WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;

@@ -14,8 +14,8 @@
  */
 import * as THREE from 'three';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
-import { CLOUD_TIME, WEATHER } from './weather';
-import { moodLit } from './mood';
+import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
+import { MOOD_U, moodLit } from './mood';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 
 type Pt = number[];
@@ -81,7 +81,9 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
   fillFootGrass(list.slice(0, P.length));
 }
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
-export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size };
+export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
+  /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
+  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clWind: WIND_TIME };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1130,6 +1132,37 @@ float cloudShade(vec3 wp) {
   float o = (0.5 - clCover) * 0.7;   // cover 0.5: the tuned band; 0 clear, 1 overcast
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
+uniform vec4 clSunD, clShadeK, clHBox; uniform sampler2D clHt; uniform float clWind;
+// leaf shade, 0 in sun to 1 under leaves: trees out of view cast their crowns along the sun, so the pattern is looked up
+// where the sun's ray through the point meets y = 0, and ground and walls share one shadow; it drifts in patches and sways
+float leafShade(vec3 wp) {
+  vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
+  vec2 q = wp.xz - s.xz / sy * wp.y;
+  float pn = clN(q / (30.0 * sz) + 5.3) * 0.65 + clN(q / (11.0 * sz) + 1.7) * 0.35;
+  float lfPatch = smoothstep(0.36, 0.5, pn);
+  if (lfPatch <= 0.0) return 0.0;
+  vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
+  vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
+  vec2 l = (vec2(dot(q, a) * sy * 1.6, dot(q, b)) + sway) / (1.0 * sz);   // stretched away from a low sun
+  float lv = clN(l) * 0.5 + clN(l * 2.3 + 7.1) * 0.32 + clN(l * 5.3 + 3.3) * 0.18;
+  return lfPatch * smoothstep(0.34, 0.48, lv) * clShadeK.x;   // holes in the crowns let flecks of sun through
+}
+float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
+// contact shade, 0 to 1, from the heights seen from above: ground under the foot of what stands round it, and an
+// upright face toward its own foot (the ground just in front of it)
+float contactShade(vec3 wp, vec3 n) {
+  float up = clamp(n.y, 0.0, 1.0), o = 0.0, foot = 0.0;
+  vec2 p = wp.xz + n.xz * 0.7;
+  if (up > 0.3) {
+    for (int i = 0; i < 6; i++) {
+      float an = float(i) * 1.0472 + 0.4; vec2 d = vec2(cos(an), sin(an));
+      o += clamp((clHtAt(p + d * 0.9) - wp.y) / 1.4, 0.0, 1.0) * 0.6 + clamp((clHtAt(p + d * 2.2) - wp.y) / 3.0, 0.0, 1.0) * 0.4;
+    }
+    o = min(1.0, o / 6.0 * 1.8);
+  }
+  if (up < 0.7) { float h = wp.y - clHtAt(p); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
+  return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
+}
 `;
 const cloudy = new WeakSet<THREE.Material>();
 /** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
@@ -1150,9 +1183,17 @@ export function cloudify(root: THREE.Object3D) {
             { // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
               vec3 clW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; float clS = cloudShade(clW);
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
-              reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS); }`);
+              reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
+              #ifndef CL_CLEAR
+              if (clShadeK.x > 0.0) { float lf = leafShade(clW); reflectedLight.directDiffuse *= 1.0 - lf; reflectedLight.directSpecular *= 1.0 - lf; }
+              if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
+                reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct; }
+              #endif
+            }`);
+        // see-through surfaces (the water) take the clouds but not the leaf or contact shade
+        if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
       };
-      m.customProgramCacheKey = () => `${key()}|cl`;
+      m.customProgramCacheKey = () => `${key()}|cl${m.transparent ? 1 : 0}`;
       m.needsUpdate = true;
       moodLit(m);   // and the mood's local light (mood.ts)
     }

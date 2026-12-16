@@ -4,7 +4,9 @@ painting the ground and adds the objects it returns to the district scene.
 
 A stretch is a walk's road line (the sheet's world units, as greybox.ROADS), its `keep` circles ((x, y), r: open spots
 nothing is planted in: crossings, a door, a flight's landing, a set piece's view), its optional `lanes` (x0, y0, x1, y1
-boxes nothing it draws reaches into: a gateway's walk onto the lawn) and its rules. A rule is laid along the
+boxes nothing it draws reaches into: a way onto the lawn the gateway rule can't see) and its rules. Every stretch also
+keeps clear of gateways, found by compile.py's own rule (`gateways()`: a matching pair of pillars or of lamps 2 to 8 u
+apart, the lamps a place's dressing lays included), which compile warns on (`plant-in-way`). A rule is laid along the
 stretch's line, or its own `line`, on one side: 'far' is north, away from the camera; 'near' is south, the camera's
 side, which only ever gets low planting; 'west' and 'east' for a road running north and south. Each rule stands on the
 plateau's meadow unless it names its own `ground` (glyphs).
@@ -131,6 +133,8 @@ STRETCHES = [
          # the gates (yard, north, battery), the great hall's arch, the lookout over the plaza; the stream bridge (its
          # deck is drawn wider than its cells, so the ground test can't see it)
          keep=[((-46, -47), 6), ((1, -61), 6), ((94, -47), 6), ((1, -38), 5), ((9, -19), 3), ((49, -44), 10)],
+         # (declared by hand: these gaps are 10 to 14 u wide, past the gateway rule's 2 to 8 u, and between a pillar-and-lamp
+         # pair and another, not a matching pair, so compile.gateways() can't find them)
          # the gaps between the pillar-and-lamp pairs on the roads' kerbs read as gateways onto the lawn, so they stay
          # open the whole way between the pairs and 12 u onto the lawn (the clusters stand outside the pillars):
          # north of the west road between the gate pier and lamp at x -45/-41 and the lamp and round pier at -27/-23;
@@ -187,13 +191,17 @@ def _walk(line, side, every, phase):
 
 
 def standing(objects, OX, OY, G, world='opening'):
-    """(places, walls, solids) in world u: each built place's rectangle by its id, as compose.py sets it over the district, the union
-    of every building's outline, and the union of every solid set piece's and vignette's footprint (a tower, a bench;
-    not a plant), the district's and the places' (moved as compose.py moves them), compile.py's own."""
+    """(places, walls, solids, uprights) in world u: each built place's rectangle by its id, as compose.py sets it over the
+    district, the union of every building's outline, the union of every solid set piece's and vignette's footprint (a
+    tower, a bench; not a plant), the district's and the places' (moved as compose.py moves them), compile.py's own; and
+    every upright that may stand in a gateway pair (compile.UPRIGHTS: (piece, x, y)), those a scene's dressing lays at
+    compile included (a road's lamps: the place's scene is compiled once without its planting to find them)."""
     sys.path.insert(0, KIT_DIR)
     import compile as kc, compose
     w = json.load(open(os.path.join(KIT_DIR, 'worlds', world + '.world.json'), encoding='utf-8'))
-    places, blds = {}, [o for o in objects if o.get('kind') == 'building']
+    places, blds, dressed = {}, [o for o in objects if o.get('kind') == 'building'], []
+    if any(_puts_uprights(o, kc) for o in objects if o.get('kind') == 'dress'):   # the district's scene is not whole yet here
+        raise ValueError("a district dress style lays uprights (compile.UPRIGHTS): planting can't see them; compile the district first")
     props = [o for o in objects if o.get('kind') in ('setpiece', 'vignette')]
     for p in w['places']:
         sc = compose.load(p['scene']); h, w_ = len(sc['corners']), len(sc['corners'][0])
@@ -202,6 +210,7 @@ def standing(objects, OX, OY, G, world='opening'):
         places[p['id']] = box(OX + ox * G, OY + oy * G, OX + (ox + w_ - 1) * G, OY + (oy + h - 1) * G)
         blds += [compose.moved(o, ox, oy) for o in sc.get('objects', []) if o.get('kind') == 'building']
         props += [compose.moved(o, ox, oy) for o in sc.get('objects', []) if o.get('kind') in ('setpiece', 'vignette')]
+        dressed += [(i['p'], OX + ox * G + i['x'], OY + oy * G + i['y']) for i in _dress_uprights(sc, kc)]
     # every building stands on one big floor here: only its outline is wanted, not its terrace
     floor = {'_': box(-1e4, -1e4, 1e4, 1e4)}
     _, geo = kc.buildings(blds, floor, {'_': {'h': 0}}, G, lambda *a, **k: None, lambda o: o.get('id'))
@@ -209,7 +218,23 @@ def standing(objects, OX, OY, G, world='opening'):
     feet = [kc.footprint(o, G)[0] for o in props if o.get('piece') not in ROOM and not str(o.get('piece', '')).startswith('setpiece.tree')]
     from shapely.affinity import affine_transform
     solids = unary_union([affine_transform(f, [G, 0, 0, G, OX, OY]) for f in feet if f is not None])
-    return places, walls, solids
+    uprights = [(o['piece'], OX + o['at'][0] * G, OY + o['at'][1] * G) for o in props if o.get('piece') in kc.UPRIGHTS] + dressed
+    return places, walls, solids, uprights
+
+
+def _puts_uprights(dress, kc):
+    """Whether a scene's `dress` object's style lays any upright (compile.UPRIGHTS), such as a road's lamps."""
+    style = kc.KIT.get('styles', {}).get(dress.get('style'), {})
+    return any(p in kc.UPRIGHTS for r in style.get('rules', []) for p in r.get('put', []))
+
+
+def _dress_uprights(sc, kc):
+    """The uprights a place scene's dressing lays (scene u, from its corner), from compiling it once without the planting
+    the stretches lay (it is laid again after): only when a dress style there lays any."""
+    if not any(_puts_uprights(o, kc) for o in sc.get('objects', []) if o.get('kind') == 'dress'): return []
+    bare = dict(sc, objects=[o for o in sc['objects'] if not re.match(r'^s-[a-z]+-\d+$', str(o.get('id', '')))])
+    dress_ids = {o['id'] for o in sc['objects'] if o.get('kind') == 'dress'}
+    return [i for i in kc.compile_scene(bare)['instances'] if i.get('src') in dress_ids and i['p'] in kc.UPRIGHTS]
 
 
 def rails(grid, terraces, x, y, d, OX, OY, G):
@@ -260,7 +285,10 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
     crowns keep clear of; a place's own come in through standing()); `district`: the district sheet's (OX, OY), when
     the sheet is a place. `terraces`: each glyph's (height m, edge), so all a plant draws stands on one level and crowns
     keep off railed edges."""
-    places, walls, solids = standing(objects, *(district or (OX, OY)), G)
+    places, walls, solids, uprights = standing(objects, *(district or (OX, OY)), G)
+    sys.path.insert(0, KIT_DIR)
+    import compile as kc
+    gates = kc.gateways(uprights)   # the ways between a pair of pillars or of lamps: nothing a plant draws reaches into one
     own = places.get(sheet)   # a place plants its own ground, and its trees' crowns stay over it
     places = [r for pid, r in places.items() if pid != sheet]
     heights = {g: t[0] for g, t in (terraces or {}).items()}
@@ -299,6 +327,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
                 if pt.distance(walls) < f + CLEAR or (not solids.is_empty and pt.distance(solids) < f): return False
             if any(math.hypot(x - px, y - py) <= rr for (px, py), rr in st['keep']): return False
             if any(box(*ln).distance(Point(x, y)) < f for ln in st.get('lanes', ())): return False
+            if any(z.distance(Point(x, y)) < f for z in gates): return False
             if any(x0 - r <= x <= x1 + r and y0 - r <= y <= y1 + r for x0, y0, x1, y1 in avoid): return False
             if any(math.hypot(x - px, y - py) < t + pr for px, py, pr in taken): return False
             return True
@@ -314,6 +343,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             if any(b.distance(pl) < st.get('place_margin', PLACE_MARGIN) for pl in places): return 'in a place'
             if any(b.distance(Point(px, py)) <= rr for (px, py), rr in st['keep']): return 'in a keep circle'
             if any(b.intersects(box(*ln)) for ln in st.get('lanes', ())): return 'in a lane'
+            if any(z.contains(Point(x, y)) for z in gates): return 'in a gateway'   # (a planter may flank one: compile's rule)
             if any(b.distance(Point(px, py)) < pr for px, py, pr in taken): return 'on another plant'
             return None
         def lay(x, y, piece, what, touch):

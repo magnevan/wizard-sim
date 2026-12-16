@@ -85,7 +85,7 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
 export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
   /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
-  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clWind: WIND_TIME };
+  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clFeet: MOOD_U.mdFeet, clWind: WIND_TIME };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1137,14 +1137,14 @@ float cloudShade(vec3 wp) {
   float o = (0.5 - clCover) * 0.7;   // cover 0.5: the tuned band; 0 clear, 1 overcast
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
-uniform vec4 clSunD, clShadeK, clHBox; uniform sampler2D clHt; uniform float clWind;
+uniform vec4 clSunD, clShadeK, clHBox; uniform vec4 clFeet[4]; uniform sampler2D clHt; uniform float clWind;
 // leaf shade, 0 in sun to 1 under leaves: trees out of view cast their crowns along the sun, so the pattern is looked up
 // where the sun's ray through the point meets y = 0, and ground and walls share one shadow; it drifts in patches and sways
 float leafShade(vec3 wp) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
   vec2 q = wp.xz - s.xz / sy * wp.y;
   float pn = clN(q / (26.0 * sz) + 5.3) * 0.65 + clN(q / (9.0 * sz) + 1.7) * 0.35;
-  float lfPatch = smoothstep(0.42, 0.54, pn);   // about a third of the ground lies under trees
+  float lfPatch = smoothstep(0.38, 0.5, pn);   // about a third of the ground lies under trees
   if (lfPatch <= 0.0) return 0.0;
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
@@ -1164,6 +1164,9 @@ float contactShade(vec3 wp, vec3 n) {
       o += clamp((clHtAt(p + d * 0.9) - wp.y) / 1.4, 0.0, 1.0) * 0.6 + clamp((clHtAt(p + d * 2.2) - wp.y) / 3.0, 0.0, 1.0) * 0.4;
     }
     o = min(1.0, o / 6.0 * 1.8);
+    // a soft dark round each wizard's feet, which the bake can't see (they move)
+    for (int i = 0; i < 4; i++) { vec4 f = clFeet[i]; if (f.w <= 0.0) continue;
+      o = max(o, (1.0 - smoothstep(0.1, 1.0, length(wp.xz - f.xy) / f.w)) * (1.0 - smoothstep(0.1, 0.6, abs(wp.y - f.z))) * 0.75); }
   }
   if (up < 0.7) { float h = wp.y - clHtAt(p); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;

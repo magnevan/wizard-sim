@@ -54,10 +54,10 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0 },
   dusk: { sun: 1.9, sunCol: 0xffa872, sunAt: [-44, 24, 26], sky: 0x7f86c0, ground: 0x4a3a40, hemi: 0.6, env: 0.15, bg: 0x2a2230, exposure: 1,
     clouds: 0.6, sheen: 0.5, shadow: 4096, lamps: 0.45, carry: 0, carryRange: 0 },
-  // the morning the postings are read: a low warm sun from the north-west behind the scene, so long shadows fall toward
-  // the camera and to the right; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
+  // the morning the postings are read: a low warm sun from the west-south-west, so the faces toward the camera catch it
+  // grazing and long shadows fall to the right; a cool sky fill so the shade reads blue; exposure held down so pale stone stays stone; leaf shade
   // dappling ground and walls; dark feet where things meet the ground; haze in the depths below; the water glittering
-  morning: { sun: 6, sunCol: 0xffd28c, sunAt: [-34, 24, -30], sky: 0x8ab8f5, ground: 0x4a5670, hemi: 1.05, env: 0.25, bg: 0x2a2d3c, exposure: 1.02,
+  morning: { sun: 6, sunCol: 0xffd28c, sunAt: [-44, 20, 14], sky: 0x8ab8f5, ground: 0x4a5670, hemi: 1.05, env: 0.25, bg: 0x2a2d3c, exposure: 1.02,
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.8, size: 1 }, contact: 0.8,
     water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.38 },
@@ -93,6 +93,9 @@ export const MOOD_U = {
   /** The scene's heights seen from above (lamp-bake.ts bakeHeights) and their box: x0, z0, 1 / width, 1 / depth (u). */
   mdHeight: { value: null as THREE.Texture | null },
   mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** Where the wizards stand, for their own soft contact shade (the height bake can't see them): x, z, the ground's y,
+   * and its reach in u (0: none); the view sets them each frame. */
+  mdFeet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
 };
 
 /**

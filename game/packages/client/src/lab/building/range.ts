@@ -4,6 +4,7 @@
  * building from it, and tools/kit/compile.py range_of mirrors it line for line (building-in-game.test.ts holds the two
  * together), so the room walls in what the game draws. why: code/2026-12-15-building-range-pieces
  */
+import { GROUND_TOWER } from './features';
 import { raiseTops, type Building, type RoofKind, type Volume } from './model';
 
 /** A placement's choices: the length along the plan's x (metres, over all), the storeys, the main volumes' roof. */
@@ -67,6 +68,8 @@ export function rangeOf(doc: Building, opts?: RangeOpts | null): Building {
       raiseTops(out, ids, d);
       // a row of windows per storey
       for (const v of vols) if (ids.includes(v.id)) for (const o of v.openings ?? []) if ((o.rows ?? 1) >= 1 && o.sill < r.storey) o.rows = Math.max(1, (o.rows ?? 1) + Math.round(d / r.storey));
+      // a turret keeps its place under the wall top: it starts as much higher or lower as the wall moved, never so low it stands on the ground
+      for (const v of vols) if (ids.includes(v.id)) for (const f of v.features ?? []) if (f.kind === 'tower' && f.from >= GROUND_TOWER) f.from = +Math.max(GROUND_TOWER, f.from + d).toFixed(4);
     }
   }
   if (opts.roof && ROOFS.includes(opts.roof)) for (const v of vols) if (r.roofs ? r.roofs.includes(v.id) : main(v)) v.roof.kind = opts.roof;

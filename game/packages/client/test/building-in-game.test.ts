@@ -63,6 +63,9 @@ describe('range pieces', () => {
     // a stretch shrinks to 30% at most
     expect(span(rangeOf(doc, { length: 1 }))).toBeCloseTo(18.24 - 12 * 0.7);
     expect(rangeLength(doc, 1)).toBeCloseTo(18.24 - 12 * 0.7); expect(rangeLength(doc, 22)).toBeCloseTo(22);
+    // a turret starts as much lower as the wall drops, a corbelled turret still (features.ts GROUND_TOWER)
+    const low = rangeOf(doc, { storeys: 1 }), tower = (d: Building) => m(d, 'e1').features!.find((f) => f.kind === 'tower')! as { from: number };
+    expect(tower(doc).from).toBe(4); expect(tower(low).from).toBeCloseTo(2.4); expect(tower(rangeOf(doc, { storeys: 3 })).from).toBeCloseTo(7.4);
   });
   it('a malformed range is a problem, the same one compile.py names, and the file stands as it is', () => {
     const doc = JSON.parse(readFileSync(join(BUILDINGS, 'range-academy.building.json'), 'utf8')) as Building;

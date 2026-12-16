@@ -114,8 +114,11 @@ interface Cutting {
 
 /** A building volume as the fade tests it: its box, its wall's outline (world x, z; convex, anticlockwise) and its range. */
 interface Vol { box: THREE.Box3; hull: [number, number][]; links: number[] }
-/** Where a volume's wall outline is taken, as a share of its height: above the plinth and steps, below the eaves. */
-const LEVEL = 0.3;
+/**
+ * Where a volume's wall outline may be taken, as shares of its height: above the plinth and steps, below the eaves. The
+ * smallest section wins, so a string course, sill or hood that juts out at one of them doesn't widen the wall.
+ */
+const LEVELS = [0.22, 0.3, 0.38, 0.46];
 
 /** The convex hull of points (x, z), anticlockwise (Andrew's monotone chain). */
 function hull(pts: [number, number][]): [number, number][] {
@@ -142,7 +145,7 @@ function volumesOf(obj: THREE.Object3D): (Vol | undefined)[] | null {
     if (m.isMesh && m.geometry.getAttribute('fadeVol')) meshes.push(m);
   });
   if (!meshes.length) return null;
-  const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], cutAt: [number, number][][] = [];
+  const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], cutAt: [number, number][][][] = LEVELS.map(() => []);
   for (const m of meshes) {
     const fv = m.geometry.getAttribute('fadeVol'), pos = m.geometry.getAttribute('position');
     for (let i = 0; i < pos.count; i++) {
@@ -157,17 +160,25 @@ function volumesOf(obj: THREE.Object3D): (Vol | undefined)[] | null {
     for (let k = 0; k + 2 < n; k += 3) {
       const v = Math.round(fv.getX(at(k))), b = boxes[v];
       if (!b) continue;
-      const y = b.min.y + LEVEL * (b.max.y - b.min.y);
       for (let e = 0; e < 3; e++) q[e].fromBufferAttribute(pos, at(k + e)).applyMatrix4(m.matrixWorld);
-      for (let e = 0; e < 3; e++) {
-        const a = q[e], c = q[(e + 1) % 3];
-        if ((a.y - y) * (c.y - y) > 0 || a.y === c.y) continue;
-        const t = (y - a.y) / (c.y - a.y);
-        (cutAt[v] ??= []).push([a.x + (c.x - a.x) * t, a.z + (c.z - a.z) * t]);
-      }
+      LEVELS.forEach((l, li) => {
+        const y = b.min.y + l * (b.max.y - b.min.y);
+        for (let e = 0; e < 3; e++) {
+          const a = q[e], c = q[(e + 1) % 3];
+          if ((a.y - y) * (c.y - y) > 0 || a.y === c.y) continue;
+          const t = (y - a.y) / (c.y - a.y);
+          (cutAt[li][v] ??= []).push([a.x + (c.x - a.x) * t, a.z + (c.z - a.z) * t]);
+        }
+      });
     }
   }
-  return boxes.map((box, v) => box && { box, hull: hull(cutAt[v] ?? []), links: links[v] ?? [] });
+  const area = (h: [number, number][]) => h.reduce((s, [x, z], i) => { const [x2, z2] = h[(i + 1) % h.length]; return s + x * z2 - x2 * z; }, 0) / 2;
+  return boxes.map((box, v) => {
+    if (!box) return undefined;
+    const sections = cutAt.map((c) => hull(c[v] ?? [])).filter((h) => h.length >= 3);
+    const best = sections.reduce<[number, number][]>((m, h) => (!m.length || area(h) < area(m) ? h : m), []);
+    return { box, hull: best, links: links[v] ?? [] };
+  });
 }
 
 /**

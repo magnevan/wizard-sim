@@ -1,7 +1,7 @@
 """Walls and fences drawn as runs (a scene's `fence` objects), laid out by rule so they follow any layout.
 
 A run is a path of corners on the map: {kind: fence, id, name?, style, pts: [[x, y], ...], gates?: [{at: [x, y], w?, kind?,
-shut?}], h?}. The compiler (compile.py calls fences()) turns each into one `fence.run` instance; the renderer
+shut?, swing?}], h?}. The compiler (compile.py calls fences()) turns each into one `fence.run` instance; the renderer
 (game/packages/client/src/lab/kit-fence.ts) draws its parts to size from repeated pieces made in code (posts, piers,
 panels, coping, caps, gate leaves), and room.py turns its solid stretches into walls. Nothing here is a model: a run
 changes with the layout, so its parts are fitted to it, the way a pipe is.
@@ -15,7 +15,9 @@ The layout, along the run (all in u, heights in metres):
   the bisector of the run's direction there, so a square post turns with a bend;
 - spans: the solid stretches between stations, [x0, y0, g0, x1, y1, g1], g the ground at each end (they differ only on
   a ramp or stair, where the ground slopes: styles that rack follow it, the others step their top bay by bay);
-- gates: [x0, y0, x1, y1, ground, kind, shut], an opening with its leaves (open unless shut).
+- gates: [x0, y0, x1, y1, ground, kind, shut] and, when the gate gives `swing` (degrees, the way kit-fence.ts SWING
+  turns), that swing: an opening with its leaves (open unless shut). A gate with a swing has its open leaves stand
+  solid (room.py fence_walls): a road's gate swung back along the road's edges (style gateway, leaves `grand`).
 
 Ground is the topmost terrace under a point, or a flight's slope over it (a stair counts as a slope, so a fence beside
 one racks or steps with it rather than stepping on every tread).
@@ -37,6 +39,8 @@ STYLES = {
     'garden':  dict(h=2.4,  thick=0.75, every=7.0,  post=0.5,  gate=2.6, gate_kind='iron',    rack=False),   # the academy's garden wall, coped
     'paling':  dict(h=1.25, thick=0.2,  every=2.6,  post=0.13, gate=2.2, gate_kind='paling',  rack=True),    # wooden paling
     'railing': dict(h=1.7,  thick=0.55, every=6.0,  post=0.42, gate=3.0, gate_kind='iron2',   rack=False),   # iron railing on a stone plinth, stone piers
+    'gatewall': dict(h=1.5, thick=0.6,  every=3.2,  post=0.45, gate=2.6, gate_kind='iron',    rack=False),   # a gate lodge's low wall: the garden wall, lower, a pier and a sunk panel each bay
+    'gateway': dict(h=2.6,  thick=0.3,  every=None, post=0.0,  gate=6.0, gate_kind='grand',   rack=False),   # a road's open gate between two lodges: only its leaves are drawn
 }
 STEP_MIN = 0.05      # m: the ground changing by more than this within SAMPLE is a step (a terrace edge)
 SAMPLE = 0.1         # u between ground samples along a run
@@ -248,7 +252,7 @@ def fences(objs, floor_u, T, G, nx, ny, flights, placed, footprint, b_geo, err, 
             g0, g1 = g_at(s0, 1), g_at(s1, -1)
             if op is not None:
                 gate_out.append([round(a.x, 4), round(a.y, 4), round(b.x, 4), round(b.y, 4), round(min(g0, g1), 3),
-                                 op.get('kind', st['gate_kind']), 1 if op.get('shut') else 0])
+                                 op.get('kind', st['gate_kind']), 1 if op.get('shut') else 0] + ([float(op['swing'])] if 'swing' in op else []))
             else:
                 spans.append([round(a.x, 4), round(a.y, 4), round(g0, 3), round(b.x, 4), round(b.y, 4), round(g1, 3)])
 

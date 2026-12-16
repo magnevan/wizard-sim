@@ -23,6 +23,7 @@ import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
+import { buildingTufts, clearFeet, contactFilm, feetOf } from './kit-contact';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
@@ -1860,7 +1861,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 export function buildKit(data: KitData): THREE.Group {
   const root = new THREE.Group();
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
-  JOINTS.clear(); SPINNERS.length = 0; VINES.length = 0; CLUMPS.clear(); clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
+  JOINTS.clear(); SPINNERS.length = 0; VINES.length = 0; CLUMPS.clear(); clearFeet(); clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
@@ -1898,7 +1899,7 @@ export function buildKit(data: KitData): THREE.Group {
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
   const masonry = masonryRuns(data.instances.filter((it) => isMasonry(it) && !RAMP_CORNERS.has(it)) as WallSeg[], yOf, ALONG_RAMP);
   root.add(masonry);
-  const solids: THREE.Object3D[] = [masonry];   // what a vine hangs over and must clear (hangVines)
+  const solids: THREE.Object3D[] = [masonry], standing: [Inst, THREE.Object3D][] = [], buildings: [Inst, THREE.Object3D][] = [];   // what a vine hangs over and must clear (hangVines)
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
   const steps = stepRuns(plan, yOf, (upper, riser) => plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined));
@@ -1929,8 +1930,19 @@ export function buildKit(data: KitData): THREE.Group {
     if (it.tint && !it.p.startsWith('vine.')) tintGroup(g, it.tint);   // (a vine takes its tint in its own material)
     g.userData.inst = i;
     if (/^(edge|sweep|cliff|joint|connector)\./.test(it.p)) solids.push(g);
+    if (standsOnFloor(it)) standing.push([it, g]);
+    if (it.p.startsWith('building.')) buildings.push([it, g]);
     root.add(g);
   });
+  // where things stand on the floor: a soft film round their foot, and the lawn lapping it (kit-contact.ts)
+  const tFeet = performance.now();
+  const feet = standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`));
+  const film = contactFilm(feet);
+  if (film.mesh) root.add(film.mesh);
+  // and the lawn lapping the buildings' walls (their shade is their own: building/contact.ts)
+  const walls = buildings.flatMap(([it, g]) => buildingTufts(g, it.h));
+  setStepFeet([...steps.userData.feet, ...film.tufts, ...walls]);
+  console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);
   // what set pieces bring beyond their own group: vines along the glyph paths near an overgrown one, smoke from a flue
   for (const it of data.instances) {
     const k = KIT_PIECES[it.p];
@@ -1951,6 +1963,19 @@ export function buildKit(data: KitData): THREE.Group {
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone
   cloudify(root);   // cloud shadows drifting over everything lit
   return root;
+}
+
+/**
+ * A thing that stands on the floor with a foot of its own (kit-contact.ts): a set piece, a dress piece or a vignette
+ * that isn't a plant in the ground (a tree, grown or a model; a grown plant's own shade and long grass ring it,
+ * kit-ground.ts; a plant grown in a box,
+ * a bed or a topiary's tub, stands on the box's foot), a picture laid on the floor, or set up off it (`up`: on a
+ * pier's cap, a wall).
+ */
+export function standsOnFloor(it: Inst): boolean {
+  if (!/^(setpiece|dress|vignette)\./.test(it.p) || /\.tree-/.test(it.p) || ((it as { up?: number }).up ?? 0) > 0.1) return false;
+  const k = KIT_PIECES[it.p] as (KitPiece & { grow?: { box?: unknown } }) | undefined;
+  return (!k?.grow || !!k.grow.box) && k?.class !== 'decal' && k?.class !== 'inlay';
 }
 
 let PLAIN: Record<string, THREE.Material> | undefined;

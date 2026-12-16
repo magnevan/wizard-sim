@@ -948,9 +948,9 @@ const LIP_DROP = 1.5, LIP_OUT = 0.3;
 let WEEDS: readonly { x: number; y: number; h: number; s: number; long: boolean }[] = [];
 /** Weeds in worn paving's joints (kit-stones.ts jointWeeds; h in metres, s the fan's width in u), grown by marginGrass. */
 export function setJointWeeds(list: readonly { x: number; y: number; h: number; s: number; long: boolean }[]) { WEEDS = list; }
-let FEET: readonly { x: number; y: number; h: number; nx: number; ny: number }[] = [];
+let FEET: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number }[] = [];
 /** The steps' feet (kit-steps.ts stepRuns: x, y in u, h the lower floor's height in metres, (nx, ny) the way out), grown by marginGrass where they meet a lawn. */
-export function setStepFeet(list: readonly { x: number; y: number; h: number; nx: number; ny: number }[]) { FEET = list; }
+export function setStepFeet(list: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number }[]) { FEET = list; }
 /** Raised grass fans along the margins of the last ground map (buildGround first), and the joint weeds; null where there are none. */
 export function marginGrass(): THREE.Mesh | null {
   const F = FIELDS;
@@ -1039,13 +1039,13 @@ export function marginGrass(): THREE.Mesh | null {
   // the steps' feet where they meet a lawn: a hem as round a plant's foot, its blades lapping over the last riser's
   // foot (rooted a little out on the lawn, never on the stone: the lawn must stand at the steps' floor's height there)
   for (const ft of FEET) {
-    const off = 0.06 + 0.22 * hash(ft.x * 1.3, ft.y + 4.1), jx = ft.x + ft.nx * off, jy = ft.y + ft.ny * off;
+    const big = (ft.s ?? 1) > 1, off = big ? 0.03 + 0.14 * hash(ft.x * 1.3, ft.y + 4.1) : 0.06 + 0.22 * hash(ft.x * 1.3, ft.y + 4.1), jx = ft.x + ft.nx * off, jy = ft.y + ft.ny * off;
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
     if (!F.lawn[q] || Math.abs(F.top[q] - ft.h) > 0.15 || F.R[q] > 0.35 || hash(jx * 2.1, jy * 1.3) < 0.15) continue;
-    if (vnoise(jx * 0.7, jy * 0.7) < 0.2) continue;   // in runs with gaps, not a hedge
-    const w = 0.6 + 0.35 * hash(jx + 3.3, jy), h = w * (0.85 + 0.4 * hash(jx, jy + 6.6));
+    if (vnoise(jx * 0.7, jy * 0.7) < (big ? 0.08 : 0.2)) continue;   // in runs with gaps, not a hedge
+    const w = (0.6 + 0.35 * hash(jx + 3.3, jy)) * (ft.s ?? 1), h = w * (0.85 + 0.4 * hash(jx, jy + 6.6));
     const row = hash(jx + 5.5, jy) < 0.45 ? 2 : Math.floor(hash(jx + 7.0, jy) * 2);
     const sp = row * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
     roots.push(jx, F.top[q] * UPM, jy);

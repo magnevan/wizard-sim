@@ -21,7 +21,7 @@ export const M = 1 / 0.6;
  * starts and how far it runs in its own texture coordinates (u start, u length, v start, v length), by which dressed
  * stone lays its joints evenly along each face.
  */
-function geometry(faces: Face[]): THREE.BufferGeometry {
+export function geometry(faces: Face[]): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], edge: number[] = [], lay: number[] = [];
   type Made = { f: Face; p: number[][]; n: [number, number, number] };
   const made: Made[] = [], shared = new Map<string, Made[]>();

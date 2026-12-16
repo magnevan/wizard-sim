@@ -12,7 +12,7 @@ import { RAIL_MOD, railFit } from './kit-fit';
 import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
-import { MASON, masonWall, type MasonMats, type PierEnd } from './kit-masonry';
+import { masonryRuns, type WallSeg } from './kit-masonry';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
@@ -362,10 +362,11 @@ const dressedStone = (vc: boolean) => worldStone('dressed', RAW['dressed-stone']
 /** Every wall face and coping drawn by code (retaining walls, blind arches, bridges, flight cheeks) in the walls' stone. */
 const wallFace = (): THREE.Material => wallStone(false) ?? TEX.ashlar ?? MAT.face;
 const copeFace = (): THREE.Material => dressedStone(false) ?? TEX.kerb ?? MAT.coping;
-/** The masonry's materials (kit-masonry.ts), once the textures are in. */
-function masonMats(): MasonMats | undefined {
-  const body = wallStone(true), dressed = worldStone('pier', RAW['dressed-stone'], TILE['dressed-stone'] ?? 4, 0xe4d6be, true), foot = worldStone('plinth', greyed('plinth', 0.55, 1.7), TILE.plinth ?? 4, 0xe6dccb, true) ?? body;
-  return body && dressed && foot ? { body, dressed, foot } : undefined;
+/** Whether an edge piece is a plain section of retaining wall, drawn with its whole run as masonry (kit-masonry.ts) rather than by itself. */
+function isMasonry(it: Inst): boolean {
+  const [cls, kind] = it.p.split('.');
+  if (cls !== 'edge' || (kind !== 'retain' && kind !== 'parapet') || it.x2 == null || it.low == null || it.h - it.low < 0.3) return false;
+  return !it.v || it.v === 'plain';
 }
 /**
  * The walls' and fences' materials (kit-fence.ts): the field stones in the cliffs' painted rock, greyed, at a field
@@ -490,36 +491,6 @@ function findBays(insts: Inst[]) {
     BAYS.set(segKey(c), { s0: La, total, first: !a, last: !b });
     if (b) BAYS.set(segKey(b), { s0: La + Lc, total, first: false, last: true });
   }
-}
-/**
- * Where the masonry stands a pier (kit-masonry.ts), by section: at each end, none, a pier on a straight run, or a pier
- * clasping a turn. A turn, or a run's end, always has one; a straight run has one every MASON.every u, by the run's
- * own coordinate along it, so an edit elsewhere never moves them.
- */
-const PIER_ENDS = new Map<string, [PierEnd, PierEnd]>();
-function findPierEnds(insts: Inst[]) {
-  PIER_ENDS.clear();
-  const walls = insts.filter((i) => (i.p.startsWith('edge.retain') || i.p.startsWith('edge.parapet')) && i.x2 != null && i.low != null);
-  const at = new Map<string, { it: Inst; dx: number; dy: number }[]>();
-  for (const it of walls) {
-    const L = Math.hypot(it.x2! - it.x, it.y2! - it.y) || 1, dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L;
-    for (const [x, y, sx] of [[it.x, it.y, 1], [it.x2!, it.y2!, -1]]) {
-      const k = jkey(x, y);
-      if (!at.has(k)) at.set(k, []);
-      at.get(k)!.push({ it, dx: dx * sx, dy: dy * sx });   // pointing away from the vertex
-    }
-  }
-  const endAt = (it: Inst, x: number, y: number): PierEnd => {
-    const here = at.get(jkey(x, y)) ?? [], me = here.find((e) => e.it === it)!;
-    const others = here.filter((e) => e.it !== it && e.it.h === it.h);
-    if (!others.length) return 3;
-    if (others.length > 1) return 2;
-    const o = others[0];
-    if (me.dx * o.dx + me.dy * o.dy > -0.99) return 2;
-    const along = Math.abs(me.dx) >= Math.abs(me.dy) ? x : y;
-    return Math.abs(Math.round(along) % MASON.every) < 1e-6 && Math.abs(along - Math.round(along)) < 0.01 ? 1 : 0;
-  };
-  for (const it of walls) PIER_ENDS.set(segKey(it), [endAt(it, it.x, it.y), endAt(it, it.x2!, it.y2!)]);
 }
 /**
  * One section's share of its bay's blind arch: the face with the arch's part in this section cut away (built as plain
@@ -727,12 +698,8 @@ function piece(it: Inst): THREE.Group | null {
     const niche = it.v === 'niche' && ART.niche;
     // (with an ashlar texture the wall is a plain shape wearing it, so its courses never repeat at a seam; a niche stays made)
     const shaped = it.v === 'blind' || it.v === 'blind-side' || it.v === 'bridge';   // shaped by code: a blind arch in the wall, or a bridge face (the arch draws below)
-    // a plain section in the walls' stone: masonry by rule (kit-masonry.ts), piers where PIER_ENDS says
-    const mm = (kind === 'retain' || kind === 'parapet') && cls === 'edge' && drop >= 0.3 && !shaped && it.v !== 'niche' ? masonMats() : undefined;
-    if (mm) {
-      masonWall(g, L, it.h, low, PIER_ENDS.get(segKey(it)) ?? [0, 0], mm, { x: it.x, y: it.y, dx: (it.x2! - it.x) / L, dy: (it.y2! - it.y) / L });
-      madeRetain = true;
-    }
+    // a plain section: drawn with its whole run as masonry (buildKit, kit-masonry.ts)
+    if (isMasonry(it)) madeRetain = true;
     else if ((kind === 'retain' || kind === 'parapet') && drop >= 0.3 && !shaped && (!TEX.ashlar || niche) && art(g, niche ? 'niche' : 'retain-top', 0, yOf(it.h), L / 2)) {
       madeRetain = true;
       if (TEX.ashlar || wallStone(false)) box(g, wallFace(), 0, L, yOf(low) - 0.4, yOf(it.h) - 2.0, -0.45, 0);   // under a niche: the textured wall, as beside it
@@ -1351,7 +1318,6 @@ export function buildKit(data: KitData): THREE.Group {
   JOINTS.clear(); SPINNERS.length = 0; clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances);
-  findPierEnds(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
@@ -1383,6 +1349,8 @@ export function buildKit(data: KitData): THREE.Group {
       m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)));
     }
   }));
+  // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
+  root.add(masonryRuns(data.instances.filter(isMasonry) as WallSeg[], yOf));
   // the kerbs' stones, laid along each whole kerb so they run on across its pieces and are cut to its turns
   if (kerbMat()) {
     const kerbs = data.instances.filter((it) => /^(edge|sweep)\.kerb/.test(it.p) && it.x2 != null && it.low != null) as KerbSeg[];

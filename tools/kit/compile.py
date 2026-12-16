@@ -1448,8 +1448,13 @@ def compile_scene(sc):
                 # the coping with gravity, wanders and branches, on which the renderer stamps painted clusters.
                 treat_ok = rule.get('drape') or rule.get('grow')
                 niche_at = {tuple(i['e']) for i in inst if i.get('v') == 'niche' and 'e' in i}
+                # a section another dress object already hung a vine on is theirs: two dressings over one wall (the
+                # opening's wall foot and a place's own style) never stack two vines on a bay (why: code/2026-12-16-battery-dressed)
+                k4s = lambda x, y, x2, y2: (round(x, 3), round(y, 3), round(x2, 3), round(y2, 3))
+                vined = {k4s(i['x'], i['y'], i['x2'], i['y2']) for i in inst if i['p'].startswith('vine.') and i.get('src') != d_['id']}
                 def usable(s):
                     if s[4] not in treat_ok or T[s[2]]['h'] - s[3] < rule.get('min_drop', 1.0): return False
+                    if k4s(s[0][0] * G, s[0][1] * G, s[1][0] * G, s[1][1] * G) in vined: return False
                     mid = (round((s[0][0] + s[1][0]) / 2, 4), round((s[0][1] + s[1][1]) / 2, 4))
                     if mid in niche_at: return False
                     if any(z.intersects(LineString([s[0], s[1]]).buffer(0.3)) for z in fl_zones): return False   # never over a flight

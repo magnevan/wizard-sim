@@ -179,8 +179,8 @@ function inTrimStone(src: THREE.MeshStandardMaterial): THREE.MeshStandardMateria
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g = d[i + 1], b = d[i + 2], lum = 0.299 * r + 0.587 * g + 0.114 * b;
     if (b < r * 0.45 && g > r * 0.68) continue;   // gilt
-    const L = 30 + lum * 0.8;   // (its contrast eased, and the building trim's sandstone hue put in, so it reads as that stone, not grey)
-    d[i] = Math.min(255, L * 1.02); d[i + 1] = Math.min(255, L * 0.88); d[i + 2] = Math.min(255, L * 0.64);
+    const L = 40 + lum * 0.82;   // (its contrast eased, and the building trim's sandstone hue put in, so it reads as that stone, not grey)
+    d[i] = Math.min(255, L * 1.04); d[i + 1] = Math.min(255, L * 0.875); d[i + 2] = Math.min(255, L * 0.715);
   }
   cx.putImageData(px, 0, 0);
   const t = new THREE.CanvasTexture(cv);
@@ -1446,7 +1446,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
     const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(h.floor), 0));
-    for (const [faces, mat] of [[wall, mats.wall], [trim, mats.trim], [cope, plainStone('trim', false)]] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[wall, mats.wall], [trim, mats.trim], [cope, plainStone('trim')]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
       const mesh = new THREE.Mesh(geometry(lift), mat);
@@ -1541,16 +1541,15 @@ export function buildKit(data: KitData): THREE.Group {
 let PLAIN: Record<string, THREE.Material> | undefined;
 /**
  * The walls' stones (kit-masonry.ts masonMats) for shapes that aren't a run: blocks, joints and tone, without the foot,
- * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). Mirrored shapes get a
- * two-sided copy.
+ * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
+ * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
  */
-function plainStone(kind: 'wall' | 'trim', mirrored: boolean): THREE.Material {
+function plainStone(kind: 'wall' | 'trim'): THREE.Material {
   PLAIN ??= {};
-  const k = kind + (mirrored ? '-m' : '');
+  const k = kind;
   if (!PLAIN[k]) {
     const m = kind === 'wall' ? bWallStone({ blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
       : bTrimStone({ blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
-    if (mirrored) m.side = THREE.DoubleSide;
     PLAIN[k] = m;
   }
   return PLAIN[k];
@@ -1569,20 +1568,34 @@ function inBuildingStone(root: THREE.Object3D) {
   root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material === wf || m.material === cf)) found.push(m); });
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
   for (const m of found) {
-    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = g.attributes.position, faces: Face[] = [];
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = g.attributes.position, nor = g.attributes.normal, faces: Face[] = [];
     for (let i = 0; i + 2 < pos.count; i += 3) {
       a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-      n.subVectors(b, a).cross(c.clone().sub(a));
+      if (b.clone().sub(a).cross(c.clone().sub(a)).lengthSq() < 1e-12) continue;
+      // which way it faces: by its own normals where it has them (its winding may run either way on a two-sided part)
+      if (nor) n.fromBufferAttribute(nor, i).add(new THREE.Vector3().fromBufferAttribute(nor, i + 1)).add(new THREE.Vector3().fromBufferAttribute(nor, i + 2));
+      else n.subVectors(b, a).cross(c.clone().sub(a));
       if (n.lengthSq() < 1e-12) continue;
       n.normalize();
       // (local x, z, y in u to the building's [x, plan y, up] in metres)
-      faces.push({ pts: [a, b, c].map((v): V3 => [v.x / M, v.z / M, v.y / M]), out: [n.x, n.z, n.y] });
+      const pts = [a, b, c].map((v): V3 => [v.x / M, v.z / M, v.y / M]);
+      // a face not lying flat: courses at heights from the ground, as on a building's wall, rather than up its own slope,
+      // so the strips of a curved face (an arch's soffit) share their courses instead of each starting its own
+      const hl = Math.hypot(n.x, n.z);
+      const uv = Math.abs(n.y) < 0.9 && hl > 1e-6 ? pts.map((q): [number, number] => [(q[0] * n.z - q[1] * n.x) / hl, q[2]]) : undefined;
+      // a curved surface's facets (their corners' normals differ) keep its smooth normals, so no arris is lit between them
+      let nors: V3[] | undefined;
+      if (nor) {
+        const ns = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(nor, i + k).normalize());
+        if (ns[0].dot(ns[1]) < 0.999 || ns[0].dot(ns[2]) < 0.999) nors = ns.map((v): V3 => [v.x, v.z, v.y]);
+      }
+      faces.push({ pts, out: [n.x, n.z, n.y], uv, nor: nors });
     }
     if (g !== m.geometry) g.dispose();
     if (!faces.length) continue;
     m.geometry.dispose();
     m.geometry = geometry(faces);
-    m.material = plainStone(m.material === wf ? 'wall' : 'trim', m.matrixWorld.determinant() < 0);
+    m.material = plainStone(m.material === wf ? 'wall' : 'trim');
   }
 }
 

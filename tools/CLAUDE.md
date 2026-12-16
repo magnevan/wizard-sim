@@ -44,6 +44,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `servers/`: terminal manager for local game servers across worktrees.
 - `docs-check/`: link and decision-index checks for the docs.
 - `prune-worktrees.mjs`: the SessionStart hook that removes finished worktrees (rules in its header and the root `CLAUDE.md`). Never junction `node_modules` across worktrees.
+- `disk-tidy.mjs`: the SessionStart hook that keeps the disk from filling (slim worktrees, old shots, warnings); `git-gc.mjs` packs the repo by hand.
 
 ## Retired (kept for their records; candidates for removal)
 

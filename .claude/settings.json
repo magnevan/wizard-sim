@@ -17,6 +17,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/disk-tidy.mjs\" 2>/dev/null || true",
+            "timeout": 120
+          },
+          {
+            "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/prune-worktrees.mjs\" --detach 2>/dev/null || true"
           }
         ]

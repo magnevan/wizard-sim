@@ -19,8 +19,9 @@
 // git and rm follow a Windows junction while deleting, so a node_modules linked to another worktree's would take
 // that worktree's node_modules, and through npm's workspace links its packages, with it (court-kit, 2026-11-25).
 // A folder whose links can't all be removed is kept.
-// Ignored files that aren't build output (screenshots, scene histories, .reference) are copied to
-// .claude/worktree-leftovers/<name>/ first. The branch is kept unless it's merged into origin/main.
+// Ignored files that aren't build output or game/shots (scene histories, .reference, generations) are copied to
+// <checkout>-leftovers/<name>/ beside the main checkout first (outside .claude, which the app copies into every new
+// worktree). The branch is kept unless it's merged into origin/main.
 // Folders under .claude/worktrees that git no longer knows are removed when every file in them is
 // already in git. Anything with unmerged work is listed and left alone.
 
@@ -34,6 +35,10 @@ const APPLY = args.includes('--apply') || args.includes('--detach-child');
 const minAgeArg = args.indexOf('--min-age');
 const MIN_AGE_H = minAgeArg >= 0 ? Number(args[minAgeArg + 1]) : 24;
 const BUILD_DIRS = /(^|\/)(node_modules|dist|__pycache__|\.vite|\.turbo|\.cache|coverage)(\/|$)|\.tsbuildinfo$/;
+// Render output (game/shots: screenshots, frames, films) is remade by running the script again, and was most of the
+// leftovers. Other ignored output folders (tools/art-trial/out holds paid generations) are still saved.
+// The old leftovers folder and log, copied into a worktree by the app, are never saved again.
+const NOT_SAVED = /^game\/shots(\/|$)|^\.claude\/worktree-(leftovers|prune\.log)/;
 
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 const tryGit = (cwd, ...a) => { try { return git(cwd, ...a); } catch { return null; } };
@@ -49,8 +54,9 @@ const listing = git(here, 'worktree', 'list', '--porcelain').split(/\n\n+/).filt
 }));
 const ROOT = listing[0].path;
 const WT_DIR = join(ROOT, '.claude', 'worktrees');
-const LEFTOVERS = join(ROOT, '.claude', 'worktree-leftovers');
-const LOG = join(ROOT, '.claude', 'worktree-prune.log');
+const LEFTOVERS = join(dirname(ROOT), `${basename(ROOT)}-leftovers`);
+const LOG = join(LEFTOVERS, 'prune.log');
+mkdirSync(LEFTOVERS, { recursive: true });
 
 if (args.includes('--detach')) {
   // Return at once so a session isn't kept waiting; the child writes its report to the log.
@@ -112,8 +118,8 @@ function ageHours(path) {
 }
 
 function saveIgnored(path, name) {
-  const out = tryGit(path, 'status', '--porcelain', '--ignored', '-z') ?? '';
-  const keep = out.split('\0').filter((l) => l.startsWith('!! ')).map((l) => l.slice(3)).filter((p) => !BUILD_DIRS.test(p));
+  const out = tryGit(path, 'status', '--porcelain', '--ignored=matching', '-z') ?? '';
+  const keep = out.split('\0').filter((l) => l.startsWith('!! ')).map((l) => l.slice(3)).filter((p) => !BUILD_DIRS.test(p) && !NOT_SAVED.test(p));
   for (const p of keep) {
     const dest = join(LEFTOVERS, name, p);
     mkdirSync(dirname(dest), { recursive: true });
@@ -235,6 +241,17 @@ for (const name of existsSync(WT_DIR) ? readdirSync(WT_DIR) : []) {
   if (cut.stuck.length) { say(name, 'keep', `orphan folder, but ${cut.stuck.length} link(s) in it couldn't be removed (${cut.stuck[0]})`); continue; }
   try { rmSync(path, { recursive: true, force: true }); } catch { /* reported */ }
   say(name, 'pruned', [existsSync(path) ? 'orphan folder, partly left (locked)' : 'orphan folder', linkNote(cut)].filter(Boolean).join(', '));
+}
+
+// The old leftovers folder inside .claude moves here once. Leftovers don't expire: they can hold generated art.
+if (APPLY) {
+  const old = join(ROOT, '.claude', 'worktree-leftovers');
+  for (const name of existsSync(old) ? readdirSync(old) : []) {
+    const dest = join(LEFTOVERS, name);
+    if (!existsSync(dest)) try { renameSync(join(old, name), dest); } catch { /* next run */ }
+  }
+  try { rmdirSync(old); } catch { /* not empty or gone */ }
+  try { unlinkSync(join(ROOT, '.claude', 'worktree-prune.log')); } catch { /* gone */ }
 }
 
 const width = Math.max(...rows.map((r) => r.name.length), 4);

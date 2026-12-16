@@ -688,11 +688,13 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // the concept's grass: olive and warm yellow-green, not lime
   c *= vec3(1.06, 1.0, 0.78);
   vec2 W = vec2(0.93, 0.37), q = vec2(dot(p, W), dot(p, vec2(-W.y, W.x)));
-  // sweeps: long warm shoulders of grass beside cool olive hollows, about 8 u long and 1.6 u across, running with the
+  // sweeps: long warm shoulders of grass beside cool olive hollows, about 5 u long and 3 u across, running with the
   // wind and gently warped, as a painter lays the lawn in strokes (the concept's broad gold drifts between beds)
-  vec2 qw = q + vec2(0.0, 2.2 * (lwN(p * 0.07 + 31.0) - 0.5) + 1.2 * (lwN(p * 0.19 + 5.0) - 0.5));
-  float sweep = lwN(vec2(qw.x / 8.0, qw.y / 1.6)) * 0.7 + lwN(vec2(qw.x / 3.5, qw.y / 0.9) + 13.0) * 0.3;
-  c *= mix(vec3(0.65, 0.77, 0.65), vec3(1.18, 1.08, 0.75), smoothstep(0.25, 0.75, sweep));
+  // Kept short, broad and well warped, at a modest range: long thin strokes in one direction read from the game's
+  // camera as a striped lawn (why: code/2026-12-16-lawn-sweeps-and-open-leaf-shade)
+  vec2 qw = q + vec2(0.0, 3.4 * (lwN(p * 0.07 + 31.0) - 0.5) + 2.0 * (lwN(p * 0.19 + 5.0) - 0.5));
+  float sweep = lwN(vec2(qw.x / 5.0, qw.y / 2.8)) * 0.6 + lwN(vec2(qw.x / 2.4, qw.y / 1.8) + 13.0) * 0.25 + lwN(p * 0.6 + 21.0) * 0.15;
+  c *= mix(vec3(0.76, 0.85, 0.74), vec3(1.12, 1.05, 0.8), smoothstep(0.25, 0.75, sweep));
   // a soft mottle at clump scale (the cells read as scales if pushed harder)
   vec2 tA = grTufts(p / 0.62);
   // whoever walks here parts the grass. (A grass card's colour (GR_CARD) leaves out the parting and the stamped tufts:
@@ -1170,12 +1172,17 @@ vec2 leafShade(vec3 wp, float soft) {
   float lfPatch = smoothstep(0.38 - clDap.z, 0.5 - clDap.z, pn);   // clDap.z: more of the ground under trees
   if (lfPatch <= 0.0) return vec2(0.0);
   // the canopy where the crown that would shade this point stands, about 4 u up the sun's ray (no height map: no limit)
-  if (clShadeK.y > 0.0 && clDapPave.y > 0.0) lfPatch *= textureLod(clHt, (wp.xz + s.xz / sy * 4.0 - clHBox.xy) * clHBox.zw, 0.0).b;
+  float cb = 1.0;
+  if (clShadeK.y > 0.0 && clDapPave.y > 0.0) { cb = textureLod(clHt, (wp.xz + s.xz / sy * 4.0 - clHBox.xy) * clHBox.zw, 0.0).b; lfPatch *= cb; }
   if (lfPatch <= 0.0) return vec2(0.0);
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
-  // leaf clusters, drawn out along the sun (clDap.x: how long the streaks are, 1 about a crown's width) and clDap.w wide
-  vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
+  // leaf clusters, drawn out along the sun (clDap.x: how long the streaks are, 1 about a crown's width) and clDap.w wide.
+  // Away from any tree (the bake's open-ground third) the streaks vary in length and width, so far crowns don't print
+  // even parallel bars on a lawn
+  float far = 1.0 - smoothstep(0.36, 0.6, cb);
+  float len = clDap.x * mix(1.0, 0.3 + 0.6 * clN(q / 11.0 + 2.3), far), wid = clDap.w * mix(1.0, 0.55 + 0.9 * clN(q / 6.0 + 8.1), far);
+  vec2 l = (vec2(dot(q, a) * sy * 1.1 / len, dot(q, b)) + sway) / (0.9 * sz * wid);
   float lv = clN(l) * 0.45 + clN(l * 2.1 + 7.1) * 0.35 + clN(l * 4.7 + 3.3) * 0.2;
   float lfIn = smoothstep(0.38 - 0.03 * soft, 0.56 + 0.05 * soft, lv);
   return vec2(lfPatch * lfIn * clShadeK.x, lfPatch * (1.0 - lfIn));   // holes in the crowns let flecks of sun through

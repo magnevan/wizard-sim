@@ -146,15 +146,17 @@ const contactMat = new THREE.ShaderMaterial({
       for (int i = 0; i < 8; i++) {
         float an = float(i) * 0.7854 + 0.4; vec2 d = vec2(cos(an), sin(an));
         o += clamp((heightAt(p + d * 0.9) - y) / 1.4, 0.0, 1.0) * 0.6 + clamp((heightAt(p + d * 2.2) - y) / 3.0, 0.0, 1.0) * 0.4;
-        tree = max(tree, max(crownOver(p + d * 3.0, y), 0.7 * crownOver(p + d * 7.0, y)));
-        // built height standing over this point: close (under a wall) and out to a court's far side
+        tree = max(tree, max(max(crownOver(p + d * 3.0, y), 0.85 * crownOver(p + d * 7.0, y)), max(0.6 * crownOver(p + d * 11.0, y), 0.35 * crownOver(p + d * 15.0, y))));
+        // built height standing over this point: close (under a wall) and out to a big court's far side
         float w3 = smoothstep(2.0, 4.0, heightAt(p + d * 3.0) - y);
         wall = max(wall, w3);
-        shut += max(max(w3, smoothstep(2.0, 4.0, heightAt(p + d * 7.0) - y)), max(smoothstep(2.0, 4.0, heightAt(p + d * 12.0) - y), smoothstep(2.0, 4.0, heightAt(p + d * 18.0) - y)));
+        float far = max(max(smoothstep(2.0, 4.0, heightAt(p + d * 7.0) - y), smoothstep(2.0, 4.0, heightAt(p + d * 12.0) - y)), max(smoothstep(2.0, 4.0, heightAt(p + d * 18.0) - y), max(smoothstep(1.5, 3.5, heightAt(p + d * 26.0) - y), smoothstep(1.5, 3.5, heightAt(p + d * 36.0) - y))));
+        shut += max(w3, far);
       }
-      // canopy: leaves could be overhead near a crown, or on open ground away from buildings; none in a court or under a wall
-      float open = (1.0 - smoothstep(0.3, 0.7, shut / 8.0)) * (1.0 - wall);
-      gl_FragColor = vec4(y, min(1.0, o / 8.0 * 1.8), max(tree, open), 1.0);
+      // canopy: full near a crown (out to about 15 u, fading); a third on open ground away from buildings, where no tree
+      // stands to cast it; none in a court (most directions shut) or under a wall
+      float open = (1.0 - smoothstep(0.3, 0.6, shut / 8.0)) * (1.0 - wall);
+      gl_FragColor = vec4(y, min(1.0, o / 8.0 * 1.8), max(tree * (1.0 - wall), 0.33 * open), 1.0);
     }`,
 });
 

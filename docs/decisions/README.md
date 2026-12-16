@@ -104,6 +104,7 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
 - 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
 - 2026-12-15 · [A range piece is one building file that stretches, stacks and changes roof per placement](code/2026-12-15-building-range-pieces.md)

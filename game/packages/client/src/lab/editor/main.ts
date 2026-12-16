@@ -16,7 +16,7 @@ import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../..
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
 import { buildingGroup, buildingMats, footprint } from '../building/place';
-import { rangeOf } from '../building/range';
+import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../building/range';
 import { setLibrary } from '../building/trim';
 import type { Building } from '../building/model';
 import { Concepts } from './concepts';
@@ -293,13 +293,21 @@ setPieceMaker('building', (it) => {
  * A range piece's own length, storeys and roof (the object's `range`; lab/building/range.ts), each blank for the
  * file's own. why: code/2026-12-15-building-range-pieces
  */
+/** What the inspector says of a placement's range beyond its fields: why the file stands as it is, or the length it really stands at. */
+function rangeNote(file: Building, range: unknown): string {
+  if (range == null) return '';
+  const bad = rangeProblem(file, range);
+  if (bad) return ` <b>Not applied:</b> ${esc(bad)}.`;
+  const len = (range as { length?: number }).length, got = len != null ? rangeLength(file, len) : null;
+  return got != null && Math.abs(got - len!) > 0.05 ? ` <b>Stands at ${Math.round(got * 10) / 10} m:</b> no shorter than its ends allow.` : '';
+}
 function rangeBox(o: Obj): HTMLElement {
   const file = BUILDINGS[String(o.building)]!, r = (o.range ?? {}) as { length?: number; storeys?: number; roof?: string }, box = document.createElement('div');
   const xs = file.volumes.flatMap((v) => v.poly.map((p) => p[0])), own = Math.round((Math.max(...xs) - Math.min(...xs)) * file.cell * 10) / 10;
-  box.innerHTML = `<div class="row"><label>Length</label><input id="rg-len" type="number" step="0.5" min="1" value="${r.length ?? ''}" placeholder="${own}" style="width:70px" title="Over all, along the range; its middle stretches, its ends keep their size"> m</div>
-    <div class="row"><label>Storeys</label><input id="rg-st" type="number" step="1" min="1" value="${r.storeys ?? ''}" placeholder="${file.range!.storeys}" style="width:70px" title="${file.range!.storey} m a storey; a row of windows each"></div>
+  box.innerHTML = `<div class="row"><label>Length</label><input id="rg-len" type="number" step="0.5" min="1" max="${MAX_LENGTH}" value="${r.length ?? ''}" placeholder="${own}" style="width:70px" title="Over all, along the range; its middle stretches, its ends keep their size"> m</div>
+    <div class="row"><label>Storeys</label><input id="rg-st" type="number" step="1" min="1" max="${MAX_STOREYS}" value="${r.storeys ?? ''}" placeholder="${file.range!.storeys}" style="width:70px" title="${file.range!.storey} m a storey; a row of windows each"></div>
     <div class="row"><label>Roof</label><select id="rg-roof"><option value="">the file's</option>${['gable', 'hip', 'shed', 'flat'].map((k) => `<option value="${k}" ${k === r.roof ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
-    <div class="meta">A range piece: this placement's own length, storeys and roof. Blank keeps the file's.</div>`;
+    <div class="meta">A range piece: this placement's own length, storeys and roof. Blank keeps the file's.${rangeNote(file, o.range)}</div>`;
   const set = () => {
     const len = Number($<HTMLInputElement>('rg-len').value), st = Number($<HTMLInputElement>('rg-st').value), roof = $<HTMLSelectElement>('rg-roof').value;
     const next = { ...(len > 0 ? { length: len } : {}), ...(st >= 1 ? { storeys: Math.round(st) } : {}), ...(roof ? { roof } : {}) };

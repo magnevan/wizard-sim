@@ -335,14 +335,29 @@ def _raise_tops(doc, ids, d):
 
 
 RANGE_ROOFS = ('flat', 'hip', 'gable', 'shed')
+RANGE_MAX_LENGTH, RANGE_MAX_STOREYS = 200, 12   # lab/building/range.ts MAX_LENGTH, MAX_STOREYS
 
 
-def range_problem(opts):
-    """What is wrong with a placement's `range` ({length?, storeys?, roof?}), or None."""
+def _num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def range_problem(doc, opts):
+    """What is wrong with a placement's `range` ({length?, storeys?, roof?}) or its file's (`range: {stretch?, storey,
+    storeys, main?, roofs?}`), or None: lab/building/range.ts rangeProblem, line for line."""
+    r = doc.get('range')
+    if not isinstance(r, dict): return 'the building file has no range'
+    if not _num(r.get('storey')) or r['storey'] <= 0: return "the file's range.storey is not a positive number"
+    if not _num(r.get('storeys')) or r['storeys'] < 1: return "the file's range.storeys is not 1 or more"
+    st = r.get('stretch')
+    if st is not None and not (isinstance(st, list) and len(st) == 2 and all(_num(x) for x in st) and st[1] > st[0]): return "the file's range.stretch is not [from, to]"
+    for k in ('main', 'roofs'):
+        if r.get(k) is not None and not (isinstance(r[k], list) and all(isinstance(x, str) for x in r[k])): return f"the file's range.{k} is not a list of volume ids"
     if not isinstance(opts, dict): return 'range is not an object'
-    for k in ('length', 'storeys'):
+    for k, top in (('length', RANGE_MAX_LENGTH), ('storeys', RANGE_MAX_STOREYS)):
         x = opts.get(k)
-        if x is not None and (isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or x <= 0): return f'range.{k} is not a positive number'
+        if x is not None and (not _num(x) or x <= 0): return f'range.{k} is not a positive number'
+        if x is not None and x > top: return f'range.{k} is over {top}'
     if opts.get('roof') is not None and opts['roof'] not in RANGE_ROOFS: return 'range.roof is not flat, hip, gable or shed'
     return None
 
@@ -351,7 +366,7 @@ def range_of(doc, opts):
     """The building a placement with `range` stands: lab/building/range.ts rangeOf, line for line (stretched along
     the plan's x within the file's range.stretch, raised by range.storey a storey, the main volumes' roof swapped)."""
     r = doc.get('range')
-    if not r or not opts: return doc
+    if not r or not opts or range_problem(doc, opts): return doc
     out = json.loads(json.dumps(doc))
     vols = [v for v in out['volumes'] if len(v.get('poly') or []) >= 3]; xs = [p[0] for v in vols for p in v['poly']]
     if not xs: return out
@@ -540,9 +555,9 @@ def buildings(objs, floor_u, T, G, err, label):
         if not doc or not doc.get('volumes'):
             err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
         if o.get('range') is not None:
-            bad = range_problem(o['range'])
-            if bad: err('building-range', f"{label(o)}: {bad}", o.get('at'), [o['id']]); continue
-            doc = range_of(doc, o['range'])
+            bad = range_problem(doc, o['range'])
+            if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])
+            else: doc = range_of(doc, o['range'])
         cell = doc.get('cell', 1.0)
         vols = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
         for k_, v in enumerate(vols):

@@ -52,6 +52,8 @@ export interface Mood {
   /** How much more sky a shaded upward face takes (kit-ground.ts clFill, with softShadow): a shadow on dark setts stays
    * cool and luminous instead of near black. */
   shadeFill?: number;
+  /** How much of the sky upright faces in shade (walls, cliffs) lose, 0 to 1 (kit-ground.ts cloudify); 0 without it. */
+  uprightShade?: number;
   /** Lusher grass, 0 to 1 (kit-ground.ts grLush); the lawn as painted without it. */
   lush?: number;
   /** The water's colours (kit-water.ts WATER's shallow, deep and sky); WATER's own without it. */
@@ -72,7 +74,7 @@ export const MOODS: Record<string, Mood> = {
   morning: { sun: 6, sunCol: 0xffd28c, sunAt: [-44, 35, 14], sky: 0x8ab8f5, ground: 0x4a5670, hemi: 1.05, env: 0.25, bg: 0x2a2d3c, exposure: 1.02,
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.9, size: 1, core: 1, streak: 3.5, width: 1.8, cover: 0.05, pools: 1.8, pave: 0.65 }, contact: 0.8,
-    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.1, softShadow: 0.7, shadeFill: 0.8 },
+    water: { shallow: 0x14dcc0, deep: 0x00808e, sky: 0x3cc0bc }, lush: 0.8, shadowLift: 0.1, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
@@ -106,6 +108,8 @@ export const MOOD_U = {
   mdDapple: { value: new THREE.Vector4(1, 0, 0, 1) },
   /** How deep the leaf shade lies on everything but lawns (Mood.dapple.pave), whose edge is softer too. */
   mdDapPave: { value: 1 },
+  /** How much sky upright faces in shade lose (Mood.uprightShade). */
+  mdUpright: { value: 0 },
   /** The scene's heights seen from above (lamp-bake.ts bakeHeights) and their box: x0, z0, 1 / width, 1 / depth (u). */
   mdHeight: { value: null as THREE.Texture | null },
   mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
@@ -247,7 +251,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   else st.scene.fog = null;
   MOOD_U.mdSun.value.w = m.glitter ?? 0;
   MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, m.dapple?.core ?? 0);
-  const dp = m.dapple; MOOD_U.mdDapple.value.set(dp?.streak ?? 1, dp?.pools ?? 0, dp?.cover ?? 0, dp?.width ?? 1); MOOD_U.mdDapPave.value = dp?.pave ?? 1;
+  const dp = m.dapple; MOOD_U.mdDapple.value.set(dp?.streak ?? 1, dp?.pools ?? 0, dp?.cover ?? 0, dp?.width ?? 1); MOOD_U.mdDapPave.value = dp?.pave ?? 1; MOOD_U.mdUpright.value = m.uprightShade ?? 0;
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
   st.sun.shadow.intensity = 1 - (m.shadowLift ?? 0);
   const shc = st.sun.shadow.camera; MOOD_U.mdSoft.value.set((m.softShadow ?? 0) / (shc.right - shc.left), 1 / (shc.far - shc.near)); MOOD_U.mdFill.value = m.shadeFill ?? 0;

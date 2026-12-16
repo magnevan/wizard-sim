@@ -160,7 +160,11 @@ FRONTS = [(-120, -74, 22, 18), (66, -146, 34, 12), (-196, -146, 54, 10), (-196, 
 for x, y, w_, h_ in FRONTS: rect('B', x, y, x + w_, y + h_, only='A')
 paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1] < YC[1] - 8, only='AY')
 disc('B', (-272, -108), 12, only='A')
-for sx, sy in ((198, -100), (194, -84), (182, -74)): rect('B', sx - 6, sy - 4, sx + 6, sy + 4, only='AG')
+# the academy's wing on the cistern's rise, east of the courtyard: real buildings (range-academy), each on flat ground of
+# its own ('k'); campus_buildings() below turns each rect into a building, its front to the nearest road and its
+# storeys climbing with distance from it (the camera looks north, so the one nearest the road is the lowest)
+CAMPUS = [(192, -104, 12, 8), (188, -88, 12, 8), (176, -78, 12, 8)]   # x, y, w, h (u)
+for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AG')
 for i in range(9):
     px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5, 6) else 'P', px - 2, -218, px, -216)
 
@@ -204,7 +208,29 @@ RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
 def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
+def campus_buildings(rects, road='R', piece='range-academy'):
+    """A building per rect (x, y, w, h in u): piece standing in its middle, its front to the side facing the nearest
+    road cell, its range as long as the rect along that front; storeys 2 for the rect nearest a road, 3 behind it."""
+    roads = [wpt(i, j) for j in range(NY) for i in range(NX) if grid[j][i] == road]
+    found = []
+    for x, y, w_, h_ in rects:
+        mx, my = x + w_ / 2, y + h_ / 2
+        rx, ry = min(roads, key=lambda p: math.hypot(p[0] - mx, p[1] - my))
+        dx, dy = rx - mx, ry - my
+        front = ('E' if dx > 0 else 'W') if abs(dx) * h_ > abs(dy) * w_ else ('S' if dy > 0 else 'N')
+        found.append((math.hypot(dx, dy), (x, y, w_, h_, mx, my, front)))
+    near = min(d for d, _ in found)
+    out = []
+    for k, (d, (x, y, w_, h_, mx, my, front)) in enumerate(found, 1):
+        length = (w_ if front in 'NS' else h_) / G   # corners along the front
+        out.append({'kind': 'building', 'id': f'campus-{k}', 'building': piece, 'at': [cx(mx), cy(my)], 'front': front,
+                    'range': {'length': length, 'storeys': 2 if d == near else 3},
+                    'name': f"the academy's wing on the cistern's rise: {'its front range, by the road' if d == near else 'a range climbing the rise behind'}"})
+    return out
+
+
 objects = [
+    *campus_buildings(CAMPUS),
     *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
        'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],

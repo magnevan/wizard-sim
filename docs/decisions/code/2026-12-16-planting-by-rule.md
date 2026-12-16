@@ -11,6 +11,8 @@ topic: 3D view
 
 A plant's level is the ground at its own spot. Any ground within 0.35 m of that height counts, as the compiler stands a set piece. It keeps `LEVEL_GAP` (1.2 u) besides from ground at any other level, because an upper terrace's steps are drawn out over the ground below. Before this, every height the rule's ground came at counted as one level. A lilac on the drill yard's 6 m meadow then stood on the steps down from its 6.5 m sand plot, and the compiler refused it.
 
+Wall and fence runs count as walls too, the places' own included, each as thick as its style draws it (`fences.py` STYLES). A gate's low walls are fence runs, and the court's main gate wall once ran through two flowers on the north lawn.
+
 **Why.** The district scene is generated (`greybox.py --check` fails on hand edits), so plants placed by hand would be lost. Plants placed from the grid that greybox has just painted can't land on a road or a building's ground, whatever the stretch.
 
 **Rejected.** A new compiler object kind (`plant-along`): it would have to go through the compiler, the editor and compose, for something only the district's generator needs today. Scatter on narrow verge terraces: it would need new terraces cut out of the plateau along every road, and it still can't tell the camera's side.

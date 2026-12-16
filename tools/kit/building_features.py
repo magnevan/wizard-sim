@@ -57,6 +57,21 @@ def _convex(poly):
     return all((p[(i + 1) % n][0] - p[i][0]) * (p[(i + 2) % n][1] - p[(i + 1) % n][1]) - (p[(i + 1) % n][1] - p[i][1]) * (p[(i + 2) % n][0] - p[(i + 1) % n][0]) >= -1e-7 for i in range(n))
 
 
+def _wings(poly):
+    """Whether wings.ts draws this outline as wings: bent inward, every wall square to its longest one (wingRects)."""
+    p = [list(q) for q in poly]
+    if len(p) < 4: return False
+    if _area(p) < 0: p = p[::-1]
+    if abs(_area(p)) >= 1e-7 and _convex(p): return False
+    best, u = 0, (1, 0)
+    for i, a in enumerate(p):
+        b = p[(i + 1) % len(p)]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L > best: best, u = L, ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+    loc = [(q[0] * u[0] + q[1] * u[1], -q[0] * u[1] + q[1] * u[0]) for q in p]
+    return all(abs(loc[i][0] - loc[(i + 1) % len(loc)][0]) <= 1e-6 or abs(loc[i][1] - loc[(i + 1) % len(loc)][1]) <= 1e-6 for i in range(len(loc)))
+
+
 def _walls(v, cell):
     p = [[q[0] * cell, q[1] * cell] for q in v['poly']]
     if _area(p) < 0: p = p[::-1]
@@ -101,7 +116,7 @@ def _edge_kinds(v):
         outs.append(((b[1] - a[1]) / L, -(b[0] - a[0]) / L))
     if r.get('kind') == 'hip': return ['eave'] * len(p)
     if r.get('kind') == 'shed':
-        k = r.get('edge', 0) % len(p)
+        k = (r.get('edge') or 0) % len(p)
         return ['eave' if i == k else 'gable' for i in range(len(p))]
     if r.get('kind') == 'gable':
         ax = 1 if r.get('axis') == 'y' else 0
@@ -136,7 +151,7 @@ def ground_parts(v, f, cell):
                 spots.append(([e['a'][0] + bx / bl * f['out'], e['a'][1] + by / bl * f['out']], e['n']))
             else:
                 if f.get('walls') is not None and i not in f['walls']: continue
-                t = e['len'] * min(1, max(0, f.get('along', 0.5)))
+                t = e['len'] * min(1, max(0, 0.5 if f.get('along') is None else f['along']))
                 off = f['out'] - w / 2
                 spots.append(([e['a'][0] + e['d'][0] * t + e['n'][0] * off, e['a'][1] + e['d'][1] * t + e['n'][1] * off], e['n']))
         top = max(base0 + 1, v['top'] + f['rise'])
@@ -147,7 +162,7 @@ def ground_parts(v, f, cell):
             add.k += 1 + (1 if stage else 0)
     elif kind == 'crossGable':
         # a volume drawn as wings (wings.ts) has no cross gables
-        if v.get('roof', {}).get('kind') == 'flat' or f.get('out', 0) <= 0.05 or not _convex(v['poly']): return []
+        if v.get('roof', {}).get('kind') == 'flat' or f.get('out', 0) <= 0.05 or _wings(v['poly']): return []
         kinds = _edge_kinds(v)
         par = [e['a'] for e in ws]
         cx, cy = sum(p[0] for p in par) / len(par), sum(p[1] for p in par) / len(par)

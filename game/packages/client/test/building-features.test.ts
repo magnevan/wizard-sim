@@ -125,6 +125,16 @@ describe('silhouette features', () => {
     by('v13').features = [{ ...newFeature(by('v13'), 'porch', d.cell), id: 'f1' }, { ...newFeature(by('v13'), 'tower', d.cell), id: 'f2' }];
     expect(parity(d)).toEqual([]);
   });
+  it('compile.py agrees on a bent outline with a slanted wall, and reads a null like a missing value', () => {
+    // bent inward but not square-cornered: drawn whole (not as wings), its pavilions solid on both sides
+    const bent: Volume = { ...hall({ ...(newFeature(v0, 'crossGable', 1) as Feature), id: 'g', walls: undefined, out: 0.5 } as Feature), poly: [[0, 0], [12, 0], [12, 6], [7, 6], [6, 3], [5, 6], [0, 6]] as Pt[] };
+    const d = doc(bent);
+    expect(kids(expand(d), 'g').length).toBeGreaterThan(0);
+    expect(parity(d)).toEqual([]);
+    const tower = { ...newFeature(v0, 'tower', 1), id: 't', along: null } as unknown as Feature, shed: Volume = { ...hall(tower), roof: { ...v0.roof, kind: 'shed', edge: null as unknown as number } };
+    expect(parity(doc(shed))).toEqual([]);
+    expect(kids(expand(doc(shed)), 't').length).toBeGreaterThan(0);
+  });
   it('a feature of an unknown kind or missing a number is not grown, here or in compile.py', () => {
     const bad = [{ id: 'x', name: 'odd', kind: 'gazebo' }, { ...newFeature(v0, 'tower', 1), id: 'y', width: '3' }, { ...newFeature(v0, 'porch', 1), id: 'z', depth: undefined }, { ...newFeature(v0, 'chimneys', 1), id: 'w', walls: 'all' }] as unknown as Feature[];
     for (const f of bad) {

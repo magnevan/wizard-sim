@@ -93,8 +93,8 @@ function vnoise(x: number, z: number): number {
 const DAMP = new THREE.Color(0x58603e);
 /**
  * Seats a run in its ground: every vertex's colour darkened toward the foot (the grass and the wall's own shade close
- * round it there) and stained with damp and moss in wandering patches, over about the lowest half metre. Without it
- * a part stood on the ground as if pasted on.
+ * round it there) and stained with damp and moss in wandering patches, over about the lowest half metre, so a part
+ * sits in the ground rather than on it.
  */
 function footShade(p: number[], c: number[], ground: (x: number, z: number) => number) {
   const tmp = new THREE.Color();

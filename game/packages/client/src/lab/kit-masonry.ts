@@ -136,7 +136,7 @@ function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false): { v
 }
 
 /**
- * The faces of a run's wall itself, its face and its ends (its top lies under the floor, its back in the ground), with
+ * The faces of a run's wall itself, its face and its ends (its back in the ground; runFaces adds its top), with
  * the blind arches cut into the face: the wall stone left round them, and their own parts (openings.ts) by stone.
  */
 function wallFaces(v: Volume, doc: Building, face: boolean[], closed: boolean): { wall: Face[]; trim: Face[] } {
@@ -161,7 +161,10 @@ export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number
   const made = runVolume(r.pts, r.closed, r.h - r.low, plain);
   if (!made) return null;
   const w = wallFaces(made.v, made.doc, made.face, made.closed);
-  return { wall: w.wall, trim: [...w.trim, ...trimParts(made.v, made.doc).flatMap((p) => p.faces)] };
+  // its top, a hair under the upper floor (which covers it behind the edge's line): the strip between the face and
+  // that line, seen from above
+  const cap: Face = { pts: made.v.poly.map(([x, y]): V3 => [x, y, made.v.top - 0.03]), out: [0, 0, 1], concave: true };
+  return { wall: w.wall, trim: [...w.trim, cap, ...trimParts(made.v, made.doc).flatMap((p) => p.faces)] };
 }
 /** Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. Runs with a section in `plain` get no buttresses or arches. */
 export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?: Set<WallSeg>): THREE.Group {

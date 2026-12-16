@@ -1,15 +1,15 @@
 /**
- * Where a ramp (a connector of style 'ramp') runs alongside a wall a hand's breadth away, the strip between them was
- * left as a trench: the ramp read as floating beside the wall. Each side of a ramp is matched here to the edge sections
- * running parallel to it within HUG u, and the ramp then fills the strip (kit-render.ts):
+ * A ramp (a connector of style 'ramp') never leaves a trench beside a wall: each side of it is matched here to the edge
+ * sections running parallel to it within HUG u, and the ramp fills the strip between (kit-render.ts):
  *   - 'drop': the wall falls away beyond the ramp (the ramp rides on its top). The ramp's cheek stands on the wall, its
  *     outer face flush with it, with a sloped coping and a balustrade following the slope; the wall's own balustrade
  *     and piers under the ramp are left out.
  *   - 'rise': the wall rises beside the ramp (the ramp runs down along its face). The strip is filled to the wall's face,
  *     and the wall (kit-masonry.ts) gets no buttresses or blind arches, which would stand through the ramp.
  * A side with nothing along it at all (no wall, no cliff: rampOpen) stands over lower ground: it gets a wall of its own
- * under its edge, down to the ramp's foot, with the same coping and balustrade, and a plinth along its foot. A side cut
- * into a bank ('bank': a cliff or a higher floor along it) gets only the coping, in place of a kerb.
+ * a little outside its edge, down to the ramp's foot, with the same coping and balustrade, and a plinth along its foot. A
+ * side cut into a bank ('bank': a cliff or a higher floor along it) gets only the coping, in place of a kerb. Copings
+ * and balustrades stand outside the paving, which is walked to its edge.
  * why: code/2026-12-15-masonry-walls-by-rule
  */
 export type RampInst = { x: number; y: number; x2?: number; y2?: number; dx?: number; dy?: number; len?: number; h: number; low?: number };

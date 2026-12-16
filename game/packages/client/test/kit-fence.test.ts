@@ -6,7 +6,7 @@ import patch from '../src/lab/kit-patch-fences.json';
 // The walls and fences test patch (tools/kit/scenes/patch-fences.scene.json), as compiled by tools/kit/fences.py, and
 // the parts kit-fence.ts fits to it.
 const runs = (patch as unknown as { instances: (FenceRun & { p: string; name: string; ends: string[] })[] }).instances.filter((i) => i.p === 'fence.run');
-const art = { stone: null, wall: null, dressed: null, wood: null };
+const art = {};
 const byName = (n: string) => runs.find((r) => r.name === n)!;
 
 describe('fence layout (fences.py)', () => {

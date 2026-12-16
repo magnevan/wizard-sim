@@ -224,6 +224,8 @@ objects = [
      'pieces': ['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.bush-yellow']},
     {'kind': 'dress', 'id': 'd-coast', 'name': 'the coast road: vines down the cliff, benches over the sea', 'style': 'coast-road', 'seed': 4,
      'area': [cx(120), cy(-140), cx(400), cy(-10)]},
+    # every retaining wall settled into the ground (kit.json style wall-foot; why: code/2026-12-15-masonry-walls-by-rule)
+    {'kind': 'dress', 'id': 'd-wall-foot', 'name': 'every retaining wall: planting at its foot, climbers on some bays', 'style': 'wall-foot', 'seed': 7},
     # walk B's cue on the lawn run (pin p7: the battery's stack is out of view until about 35 u off): a beacon at the
     # road's bend, and lantern posts along it, each in view of the next
     {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.road-beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},

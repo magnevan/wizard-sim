@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
-import { fitStraights, smoothLine, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
+import { fitStraights, flightUpper, smoothLine, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
 import type { WallSeg } from '../src/lab/kit-masonry';
 import type { Pt } from '../src/lab/building/model';
 
@@ -192,5 +192,18 @@ describe('steps as runs', () => {
     const a = mid[0], b = mid[mid.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const off = Math.max(...mid.map((p) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l));
     expect(off).toBeLessThan(0.01);
+    // and its top course's back edge is as straight there (not following the jog it covers)
+    const { stretches } = stepRunParts(road.r, road.keep, road.pin);
+    const backs = stretches.map((fs) => fs[fs.length - 1].pts[3]).filter((p) => end([p[0], p[1]]) > 2.5);
+    expect(backs.length).toBeGreaterThan(5);
+    const c = backs[0], e = backs[backs.length - 1], cl = Math.hypot(e[0] - c[0], e[1] - c[1]);
+    expect(Math.max(...backs.map((p) => Math.abs((e[0] - c[0]) * (p[1] - c[1]) - (e[1] - c[1]) * (p[0] - c[0])) / cl))).toBeLessThan(0.01);
+  });
+  test('the start court\'s straight flights take the court\'s tint too', () => {
+    const d = JSON.parse(fs.readFileSync(new URL('../src/lab/kit-opening.json', import.meta.url), 'utf8'));
+    const { plan } = scenes[0];
+    const court = d.instances.filter((i: { p: string; x: number; y: number; style?: string }) => i.p.startsWith('connector.flight') && i.style !== 'ramp' && Math.hypot(i.x - 373 + 65, i.y - 233 - 40) < 30);
+    expect(court.length).toBeGreaterThan(1);
+    for (const f of court) expect(flightUpper(f, plan, d.floors)).toBe('cobble');
   });
 });

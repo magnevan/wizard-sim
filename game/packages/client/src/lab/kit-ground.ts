@@ -1155,6 +1155,20 @@ float leafShade(vec3 wp) {
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
 // contact shade, 0 to 1, from the heights seen from above: ground under the foot of what stands round it, and an
 // upright face toward its own foot (the ground just in front of it)
+// a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
+// sun about a wizard's height, so it stays grounded in leaf shade (where its cast shadow is lost) and reads in the sun.
+// One foot (0 when unset), then all four by constant indices.
+float footShade(vec3 wp, vec4 f) {
+  if (f.w <= 0.0) return 0.0;
+  vec2 shD = -normalize(clSunD.xz + vec2(1e-4, 0.0)), rel = wp.xz - f.xy;
+  float along = clamp(dot(rel, shD), 0.0, 3.0);   // about a wizard's height out on the ground from a low sun
+  float k = (1.0 - smoothstep(0.3, 1.0, length(rel - shD * along) / f.w)) * (1.0 - 0.3 * along / 3.0);
+  return k * (1.0 - smoothstep(1.5, 3.0, abs(wp.y - f.z)));   // (the drawn ground can sit a little off the walked height)
+}
+float feetShade(vec3 wp, vec3 n) {
+  if (n.y < 0.3) return 0.0;
+  return max(max(footShade(wp, clFeet[0]), footShade(wp, clFeet[1])), max(footShade(wp, clFeet[2]), footShade(wp, clFeet[3])));
+}
 float contactShade(vec3 wp, vec3 n) {
   float up = clamp(n.y, 0.0, 1.0), o = 0.0, foot = 0.0;
   vec2 p = wp.xz + n.xz * 0.7;
@@ -1164,9 +1178,6 @@ float contactShade(vec3 wp, vec3 n) {
       o += clamp((clHtAt(p + d * 0.9) - wp.y) / 1.4, 0.0, 1.0) * 0.6 + clamp((clHtAt(p + d * 2.2) - wp.y) / 3.0, 0.0, 1.0) * 0.4;
     }
     o = min(1.0, o / 6.0 * 1.8);
-    // a soft dark round each wizard's feet, which the bake can't see (they move)
-    for (int i = 0; i < 4; i++) { vec4 f = clFeet[i]; if (f.w <= 0.0) continue;
-      o = max(o, (1.0 - smoothstep(0.1, 1.0, length(wp.xz - f.xy) / f.w)) * (1.0 - smoothstep(0.1, 0.6, abs(wp.y - f.z))) * 0.75); }
   }
   if (up < 0.7) { float h = wp.y - clHtAt(p); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
@@ -1196,7 +1207,9 @@ export function cloudify(root: THREE.Object3D) {
               if (clShadeK.x > 0.0) { float lf = leafShade(clW);   // leaf shade keeps a cool share of the sun: blue-green on grass, lavender on stone
                 reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(0.3, 0.38, 0.56), lf); reflectedLight.directSpecular *= 1.0 - lf; }
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
-                reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct; }
+                reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
+                float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
+                reflectedLight.directDiffuse *= 1.0 - 0.9 * ft; reflectedLight.indirectDiffuse *= 1.0 - 0.45 * ft; }
               #endif
             }`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade

@@ -142,6 +142,13 @@ export class Bodies3D {
       for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (!done.has(mat)) { done.add(mat); mat.dispose(); }
     });
     for (const pool of this.spare.values()) for (const inst of pool) inst.root.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh) (mesh.material as THREE.Material).dispose(); });
+    // each copy's skeleton has its own bone texture (SkeletonUtils.clone); the materials don't own it
+    const skins = (root: THREE.Object3D) => root.traverse((o) => { const sk = (o as THREE.SkinnedMesh).isSkinnedMesh ? (o as THREE.SkinnedMesh).skeleton : null; if (sk) sk.dispose(); });
+    skins(this.group);
+    for (const pool of this.spare.values()) for (const inst of pool) skins(inst.root);
+    // a bow's string, shaft and head are made for each copy (model-pose.ts instance) and hang outside its tree
+    const insts = [...this.shown.map((s) => s?.inst), ...this.falls.map((f) => f.shown.inst), ...[...this.spare.values()].flat()];
+    for (const inst of new Set(insts)) for (const p of inst?.bow?.parts ?? []) { p.geometry.dispose(); if (!done.has(p.material as THREE.Material)) { done.add(p.material as THREE.Material); (p.material as THREE.Material).dispose(); } }
     for (const mat of this.standMats) mat.dispose();
     this.standGeo.dispose();
     this.shown.fill(null); this.spare.clear(); this.falls = [];

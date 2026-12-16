@@ -49,7 +49,13 @@ export class FxStage {
   private rt: THREE.WebGLRenderTarget | null = null;
   /** MSAA samples on the world's picture (0, 2 or 4; the game's Edge smoothing setting). */
   samples = 4;
+  /** The picture's size against the canvas's pixels: below 1 draws into a smaller target, scaled up on output (the help preview). */
+  resolution = 1;
+  /** Scale the picture up by the nearest pixel, not smoothly: a picture made to match pixel art. Read when the target is made. */
+  pixelated = false;
   private out = new OutputPass();
+  /** The last picture drawn, for present(). */
+  private last: THREE.WebGLRenderTarget | null = null;
   /** Shaders to compile at the next render (the first one, and after rewarm()). */
   private pending = true;
   /** The compile under way, while `hold` keeps the picture back. */
@@ -112,11 +118,12 @@ export class FxStage {
    * (the game view: effects in sim space, the kit scene offset by the room's toScene); it must share `camera`'s lens.
    */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, camera: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }, fxCamera: THREE.Camera = camera): void {
-    const pr = renderer.getPixelRatio();
-    const size = box ? new THREE.Vector2(Math.round(box.w * pr), Math.round(box.h * pr)) : renderer.getDrawingBufferSize(new THREE.Vector2());
-    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y || this.rt.samples !== this.samples) {
+    const pr = renderer.getPixelRatio() * this.resolution;
+    const size = box ? new THREE.Vector2(Math.max(1, Math.round(box.w * pr)), Math.max(1, Math.round(box.h * pr))) : renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(this.resolution).round();
+    const mag = this.pixelated ? THREE.NearestFilter : THREE.LinearFilter;
+    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y || this.rt.samples !== this.samples || this.rt.texture.magFilter !== mag) {
       this.rt?.dispose();
-      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: new THREE.DepthTexture(size.x, size.y) });
+      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.samples, magFilter: mag, depthTexture: new THREE.DepthTexture(size.x, size.y) });
     }
     FX_U.uDepth.value = this.rt.depthTexture; FX_U.uRes.value.copy(size); FX_U.uNear.value = camera.near; FX_U.uFar.value = camera.far;
     if (this.hold && this.pending) {
@@ -145,10 +152,10 @@ export class FxStage {
     let src = this.rt;
     if (this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
       prof.begin('haze'); prof.gpuBegin('haze');
-      if (!this.rtOff || this.rtOff.width !== size.x || this.rtOff.height !== size.y) {
+      if (!this.rtOff || this.rtOff.width !== size.x || this.rtOff.height !== size.y || this.rtBent!.texture.magFilter !== mag) {
         this.rtOff?.dispose(); this.rtBent?.dispose();
         this.rtOff = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
-        this.rtBent = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
+        this.rtBent = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: mag });
       }
       const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
       renderer.setRenderTarget(this.rtOff); renderer.setClearColor(0x000000, 0); renderer.clear();
@@ -160,14 +167,24 @@ export class FxStage {
       prof.gpuEnd(); prof.end();
     }
     renderer.autoClear = auto;
+    this.last = src;
+    this.output(renderer, src, box);
+    if (this.settle > 0) this.settle--;
+  }
+
+  /** The last picture again, tone-mapped into `box` (or the whole canvas), without drawing the world or the effects. */
+  present(renderer: THREE.WebGLRenderer, box?: { x: number; y: number; w: number; h: number }): void {
+    if (this.last) this.output(renderer, this.last, box);
+  }
+
+  private output(renderer: THREE.WebGLRenderer, src: THREE.WebGLRenderTarget, box?: { x: number; y: number; w: number; h: number }): void {
     renderer.setRenderTarget(null);
     if (box) { renderer.setViewport(box.x, box.y, box.w, box.h); renderer.setScissor(box.x, box.y, box.w, box.h); renderer.setScissorTest(true); }
     prof.begin('output'); prof.gpuBegin('output');
     this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
     prof.gpuEnd(); prof.end();
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
-    if (this.settle > 0) this.settle--;
   }
 
-  dispose(): void { this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); }
+  dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); }
 }

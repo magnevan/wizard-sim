@@ -1,5 +1,7 @@
 # 2026-11-06: The help panel (F2): "what will my runes do?"
 
+> Later: the pixel panel went with the pixel game on 2026-11-30 and came back in 3D on 2026-12-13, on F1 with one live preview ([decision](../decisions/design/2026-12-13-help-panel-3d.md)).
+
 The user asked for a help tab for new players: press a key, a panel slides out on the side, and it shows a small animation and a description of the spell each cast variant would make with the runes you have queued. "Kinda like the Atlas, but in-game." This page records what was built, the calls made along the way, and what it costs.
 
 ## What it feels like

@@ -2,7 +2,7 @@
 
   python tools/kit/test_fences.py      (or python -m pytest tools/kit/test_fences.py)
 
-CI runs no Python; the game's test (game/packages/client/test/kit-fence.test.ts) reads the compiled patch instead.
+The game's test (game/packages/client/test/kit-fence.test.ts) also checks the compiled patch.
 """
 import copy, json, os, sys, unittest
 

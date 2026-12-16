@@ -30,6 +30,11 @@ class Planting(unittest.TestCase):
     def test_laid(self):
         self.assertGreater(len(PLANTS), 10, 'the built stretches lay their plants into the opening')
 
+    def test_compiled_cleanly(self):
+        ids = {i['src'] for i in PLANTS}
+        bad = [f['msg'] for f in KIT['findings'] if ids & set(f.get('refs', [])) or any(s in f['msg'] for s in ('setpiece.tree', 'setpiece.bush', 'setpiece.lavender', 'setpiece.meadow'))]
+        self.assertEqual(bad, [])
+
     def test_clear_of_paving(self):
         hard = floors(lambda f: f['mat'] in HARD)
         for i in PLANTS:

@@ -41,3 +41,11 @@ tools/sprites-3d/input/**/*.log
 
 # split bundled Meshy sheets: rebuilt from the committed sheet with tools/kit/split_sheet.py
 game/content/generated/meshy/kit-src/**/*-parts/
+# New source meshes live outside git (tools/kit/sources.py); the ones already committed stay tracked. Pictures,
+# ledgers and thumbnails beside them are still committed.
+game/content/generated/meshy/kit-src/**/*.glb
+game/content/generated/meshy/kit-src/**/*.fbx
+game/content/generated/meshy/kit-src/**/*.obj
+game/content/generated/meshy/kit-src/**/*.usdz
+game/content/generated/meshy/kit-src/**/*.stl
+game/content/generated/meshy/kit-full/

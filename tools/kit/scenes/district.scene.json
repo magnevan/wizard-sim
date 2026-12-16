@@ -17,7 +17,7 @@
     {"id": "t-cistern", "glyph": "G", "name": "the cistern's rim", "h": 0, "mat": "weathered", "edge": "parapet"},
     {"id": "t-basin", "glyph": "K", "name": "the cistern's basin", "h": -0.9, "mat": "paving", "edge": "steps"},
     {"id": "t-campus", "glyph": "B", "name": "the academy buildings (placeholders)", "h": 8, "mat": "roof", "edge": "wall", "walk": false},
-    {"id": "t-halls", "glyph": "k", "name": "the north road's academy halls' ground (the building academy-hall stands on it)", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
+    {"id": "t-halls", "glyph": "k", "name": "the north road's academy halls' ground (the building academy-hall-rich stands on it)", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
     {"id": "t-ward", "glyph": "F", "name": "the ward line and its field", "h": 4, "mat": "meadow", "edge": "parapet"},
     {"id": "t-pylon", "glyph": "P", "name": "the pylons", "h": 10, "mat": "roof", "edge": "wall", "walk": false},
     {"id": "t-battery", "glyph": "T", "name": "the battery", "h": 6, "mat": "setts", "edge": "parapet"},
@@ -284,7 +284,7 @@
     "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
   ],
   "objects": [
-    {"kind": "building", "id": "hall-1", "building": "academy-hall", "at": [143, 83], "front": "E", "name": "an academy hall on the north road (north of the road to the yard), its front to the north road"},
+    {"kind": "building", "id": "hall-1", "building": "academy-hall-rich", "at": [143, 83], "front": "E", "name": "an academy hall on the north road (north of the road to the yard), its front to the north road"},
     {"kind": "building", "id": "hall-2", "building": "academy-lodge", "at": [143, 101.5], "front": "N", "name": "an academy lodge on the north road (south of the road to the yard), its front to the road to the yard"},
     {"id": "f-back-gate", "kind": "flight", "name": "the back gate: up to the ward field", "head": [[153, 74.5], [157, 74.5]]},
     {"id": "f-battery-bridge", "kind": "flight", "name": "the gorge bridge up into the battery", "head": [[282.5, 52], [282.5, 56]]},
@@ -304,6 +304,10 @@
     {"kind": "dress", "id": "d-wall-foot", "name": "every retaining wall: planting at its foot, climbers on some bays", "style": "wall-foot", "seed": 7},
     {"kind": "setpiece", "id": "bend-beacon", "piece": "setpiece.road-beacon", "at": [342, 89], "front": "W", "name": "the beacon at walk B's bend"},
     {"kind": "setpiece", "id": "bridge-tower", "piece": "setpiece.bridge-tower", "at": [281, 114], "front": "S", "name": "the tower at the gorge bridge"},
+    {"kind": "setpiece", "id": "meadow-ruin", "piece": "setpiece.meadow-ruin", "at": [327.5, 70], "front": "S", "name": "a ruined tower in the meadow under the battery's wall"},
+    {"kind": "vignette", "id": "wayside-shrine", "piece": "dress.wayside-shrine", "at": [309, 117], "front": "N", "name": "a wayside shrine above the road down to the infirmary"},
+    {"kind": "vignette", "id": "standing-stone", "piece": "dress.standing-stone", "at": [342, 147], "front": "W", "name": "a standing stone on the shore"},
+    {"kind": "vignette", "id": "mossy-log", "piece": "dress.mossy-log", "at": [339, 111], "front": "S", "name": "a fallen log beside walk B's lawn run"},
     {"kind": "marker", "id": "armillary", "at": [155, 150], "tag": "landmark", "name": "the armillary"},
     {"kind": "vignette", "id": "post-b0", "piece": "dress.lantern-post", "at": [354.89776464927434, 111.58623833241654], "front": "E"},
     {"kind": "vignette", "id": "post-b1", "piece": "dress.lantern-post", "at": [342.555685283263, 106.59393656638947], "front": "W"},

@@ -1,4 +1,5 @@
-"""usage: python tools/opening-paper-map/greybox.py   -> tools/kit/scenes/district.scene.json
+"""usage: python tools/opening-paper-map/greybox.py [--check]   -> tools/kit/scenes/district.scene.json
+(--check: write nothing, and fail if the committed scene is not what this generator makes)
 The opening's grey walk: the whole district (docs/campaign/01-opening/district.md) as one kit scene, so the hour can
 be walked end to end before any place is designed. Every stop is its footprint at the district's position and height,
 joined by roads and flights; the built courtyard and infirmary are flat stand-ins here. Positions are the paper map's
@@ -22,7 +23,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
     ('K', 't-basin', "the cistern's basin", -0.9, 'paving', 'steps', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
-    ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall stands on it)", 0, 'meadow', 'open', False),
+    ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
     ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
     ('T', 't-battery', 'the battery', 6, 'setts', 'parapet', True),
@@ -203,7 +204,7 @@ def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
 objects = [
-    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
+    *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
        'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],
     flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
@@ -223,11 +224,18 @@ objects = [
      'pieces': ['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.bush-yellow']},
     {'kind': 'dress', 'id': 'd-coast', 'name': 'the coast road: vines down the cliff, benches over the sea', 'style': 'coast-road', 'seed': 4,
      'area': [cx(120), cy(-140), cx(400), cy(-10)]},
+    # every retaining wall settled into the ground (kit.json style wall-foot; why: code/2026-12-15-masonry-walls-by-rule)
+    {'kind': 'dress', 'id': 'd-wall-foot', 'name': 'every retaining wall: planting at its foot, climbers on some bays', 'style': 'wall-foot', 'seed': 7},
     # walk B's cue on the lawn run (pin p7: the battery's stack is out of view until about 35 u off): a beacon at the
     # road's bend, and lantern posts along it, each in view of the next
     {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.road-beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},
     # walk A's cue at the gorge bridge, seen from the main gate (pin p4): a bell tower at the bridge's east head
     {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bridge-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the tower at the gorge bridge'},
+    # dressing in the meadows the walks cross (2026-12-15 Meshy batch): something to look at in the long open runs
+    {'kind': 'setpiece', 'id': 'meadow-ruin', 'piece': 'setpiece.meadow-ruin', 'at': [cx(345), cy(-160)], 'front': 'S', 'name': "a ruined tower in the meadow under the battery's wall"},
+    {'kind': 'vignette', 'id': 'wayside-shrine', 'piece': 'dress.wayside-shrine', 'at': [cx(308), cy(-66)], 'front': 'N', 'name': 'a wayside shrine above the road down to the infirmary'},
+    {'kind': 'vignette', 'id': 'standing-stone', 'piece': 'dress.standing-stone', 'at': [cx(374), cy(-6)], 'front': 'W', 'name': 'a standing stone on the shore'},
+    {'kind': 'vignette', 'id': 'mossy-log', 'piece': 'dress.mossy-log', 'at': [cx(368), cy(-78)], 'front': 'S', 'name': "a fallen log beside walk B's lawn run"},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
@@ -268,6 +276,11 @@ out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'sce
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import scene as kit_scene
+text = kit_scene.dump(scene)
+if '--check' in sys.argv:
+    with open(out, encoding='utf-8') as f: now = f.read().replace('\r\n', '\n')
+    if now != text: sys.exit('district.scene.json is not what greybox.py makes: rerun it, or change the generator, not the scene')
+    print('district.scene.json is up to date'); sys.exit(0)
 with open(out, 'w', encoding='utf-8', newline='\n') as f:
-    f.write(kit_scene.dump(scene))
+    f.write(text)
 print(NX, 'x', NY, 'corners,', len(used), 'terraces,', len(objects), 'objects')

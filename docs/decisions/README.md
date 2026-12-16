@@ -47,6 +47,7 @@ Nothing proposed.
 
 ### Weapons and guards
 
+- 2026-12-15 · [Four guards redone as Shield's glass](design/2026-12-15-guards-redo.md)
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
@@ -103,7 +104,14 @@ Nothing proposed.
 
 ### 3D view
 
+- 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
+- 2026-12-15 · [A range piece is one building file that stretches, stacks and changes roof per placement](code/2026-12-15-building-range-pieces.md)
+- 2026-12-15 · [Silhouette features grow into volumes: towers, turrets, chimneys, cross gables, a raised ridge and a porch](code/2026-12-15-building-silhouette-features.md)
+- 2026-12-15 · [A building fades out of a wizard's way volume by volume, for every seat's wizard](code/2026-12-15-building-volume-fade.md)
+- 2026-12-15 · [Footprints that bend inward are drawn as overlapping wings](code/2026-12-15-building-wings.md)
+- 2026-12-15 · [A building may stand across terrace levels: it keeps its main terrace and gets footings down to lower ground](code/2026-12-15-buildings-across-terraces.md)
 - 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
+- 2026-12-15 · [The guards' effect materials skip the body's lit look and keep the shared clock](code/2026-12-15-guard-effect-materials.md)
 - 2026-12-15 · [Retaining walls and parapets are walls of the building system, built by rule, with no repeated plaques](code/2026-12-15-masonry-walls-by-rule.md)
 - 2026-12-15 · [The morning's haze is height fog below the party, in three.js's fog chunks](code/2026-12-15-morning-height-haze.md)
 - 2026-12-15 · [The start's cloister and the north road's halls are kit buildings standing on flat ground terraces](code/2026-12-15-opening-ranges-as-kit-buildings.md)
@@ -162,6 +170,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-15 · [A set piece may be stretched up when its footprint can't grow](code/2026-12-15-stretch-a-set-piece-up.md)
 - 2026-12-15 · [The opening is one scene composed from its places at build time, loaded once](code/2026-12-15-world-scene-composed.md)
 - 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)
 - 2026-12-14 · [Review pins in the game are the map editor's pins, and Go starts the room at a point](code/2026-12-14-pins-in-the-game.md)

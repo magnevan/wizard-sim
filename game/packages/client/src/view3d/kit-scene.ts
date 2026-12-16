@@ -6,7 +6,7 @@
  * and a wizard.
  *
  * The compiled scene is imported (a chunk of its own, about 0.5 MB, 80 kB gzipped), not fetched from the map editor's
- * server, so a build carries it. It's committed for that reason: CI never runs Python (the plan's decision 1 does the
+ * server, so a build carries it. It's committed for that reason: the build never runs Python (the plan's decision 1 does the
  * same for the room). The pieces' sizes come from tools/kit/kit.json the same way.
  *
  * Weight (step 6): a room loads only the art its scene uses and the rooms before it haven't (kit-assets.ts), and once

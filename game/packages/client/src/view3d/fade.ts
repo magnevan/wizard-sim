@@ -407,7 +407,7 @@ export class Fader {
     o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh) return;
-      const byVol = !!m.geometry.getAttribute('fadeVol');
+      const byVol = !!vol && !!m.geometry.getAttribute('fadeVol');   // a low building (hole) has no volumes, whatever its meshes carry
       mats.set(m, m.material);
       m.material = Array.isArray(m.material) ? m.material.map((t) => cut(t, byVol)) : cut(m.material, byVol);
       if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = shadow(); }

@@ -26,7 +26,7 @@ import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
-import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WEATHERED, stoneDecl, stoneFrag } from './kit-stones';
+import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
@@ -304,7 +304,7 @@ const cacheWrite = (lawn: boolean, stone: boolean, sand: boolean) => `
  */
 function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: flow[0] || flow[1] ? 0.35 : 0.92 });
-  const weath = stone >= 0 && WEATHERED.has(STONE_MATS[stone]);
+  const weath = stone >= 0 && WORN.has(STONE_MATS[stone]);   // (a fraying plain paving too: kit-stones.ts FRAYING)
   // the costly floors draw from the ground cache (ground-cache.ts) where it's baked, and bake into it
   const bake = vary || weath || !!natural || stone >= 0;
   m.userData.grBake = bake;

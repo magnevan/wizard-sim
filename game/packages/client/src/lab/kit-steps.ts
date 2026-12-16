@@ -35,6 +35,104 @@ const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const len = (a: Pt) => Math.hypot(a[0], a[1]);
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
 
+/** Straight stretches: a traced stretch this long or more (m), all within FIT.spread of one line, is drawn as that line. */
+export const FIT = { min: 6, spread: 0.9, aligned: 0.7 };
+
+/** Whether points lie on a circle much closer than on their best line: an arc (a ring's or a sweep's), kept round. */
+function arcLike(Q: Pt[], spread: number): boolean {
+  if (Q.length < 4 || spread < 0.1) return false;
+  // (Kasa's fit: x² + y² + D x + E y + F = 0 in the least squares, about the first point)
+  const o = Q[0], A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+  for (const q of Q) {
+    const x = q[0] - o[0], y = q[1] - o[1], row = [x, y, 1], z = -(x * x + y * y);
+    for (let r = 0; r < 3; r++) { b[r] += row[r] * z; for (let c = 0; c < 3; c++) A[r][c] += row[r] * row[c]; }
+  }
+  const det = (m: number[][]) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D0 = det(A);
+  if (Math.abs(D0) < 1e-12) return false;
+  const [D, E, F] = [0, 1, 2].map((k) => det(A.map((row, r) => row.map((v, c) => (c === k ? b[r] : v)))) / D0);
+  const cx = -D / 2, cy = -E / 2, R = Math.sqrt(Math.max(0, cx * cx + cy * cy - F));
+  if (!(R > 0) || R > 80) return false;
+  const off = Q.map((q) => Math.hypot(q[0] - o[0] - cx, q[1] - o[1] - cy) - R);
+  return Math.max(...off) - Math.min(...off) <= Math.max(0.12, 0.4 * spread);
+}
+
+/**
+ * The traced line (metres, the lower floor on its right) with every long, nearly straight stretch replaced by one
+ * straight line (not an arc: arcLike; and of cell-traced sections, `cell[i]` for the section from point i to i + 1,
+ * mostly along the line, so a traced curve's staircase isn't mistaken for a jogged straight): fitted to the stretch, then
+ * moved out to its outermost point on the lower side, so no traced corner stands in front of it (the top course covers
+ * the strip behind, backTo). Neighbouring stretches meet where their lines cross. A one-cell jog in a straight edge so
+ * becomes no wave at all; smoothing then rounds only the bends between stretches.
+ */
+export function fitStraights(T: Pt[], closed: boolean, cell: boolean[]): Pt[] {
+  let P = T, C = cell, rot = 0;
+  if (closed) {
+    // a ring opened at its sharpest corner (a stretch rarely runs through it), then closed again
+    const turn = (i: number) => { const a = unit(sub(T[i], T[(i - 1 + T.length) % T.length])), b = unit(sub(T[(i + 1) % T.length], T[i])); return 1 - (a[0] * b[0] + a[1] * b[1]); };
+    rot = T.reduce((b, _, i) => (turn(i) > turn(b) ? i : b), 0);
+    P = [...T.slice(rot), ...T.slice(0, rot), T[rot]];
+    C = [...cell.slice(rot), ...cell.slice(0, rot)];
+  }
+  const N = P.length;
+  type Fit = { i: number; j: number; o: Pt; d: Pt };
+  const fit = (i: number, j: number): Fit | null => {
+    // the stretch's direction: the best line through it, walked evenly (the axis of its points' spread)
+    const W: Pt[] = [];
+    let total = 0;
+    for (let k = i; k < j; k++) { const e = sub(P[k + 1], P[k]), l = len(e), n = Math.max(1, Math.round(l / 0.2)); total += l; for (let q = 0; q < n; q++) W.push([P[k][0] + (e[0] * q) / n, P[k][1] + (e[1] * q) / n]); }
+    W.push(P[j]);
+    const mx = W.reduce((t, q) => t + q[0], 0) / W.length, my = W.reduce((t, q) => t + q[1], 0) / W.length;
+    let xx = 0, xy = 0, yy = 0;
+    for (const q of W) { const x = q[0] - mx, y = q[1] - my; xx += x * x; xy += x * y; yy += y * y; }
+    const ang = 0.5 * Math.atan2(2 * xy, xx - yy);
+    let d: Pt = [Math.cos(ang), Math.sin(ang)];
+    if (d[0] * (P[j][0] - P[i][0]) + d[1] * (P[j][1] - P[i][1]) < 0) d = [-d[0], -d[1]];
+    // most of its length along that direction (a cell-traced arc steps through every angle; a jogged straight doesn't)
+    let along = 0;
+    for (let k = i; k < j; k++) { const e = sub(P[k + 1], P[k]), l = len(e); if (l > 1e-9 && Math.abs(e[0] * d[0] + e[1] * d[1]) / l > Math.cos(0.15)) along += l; }
+    const s = P.slice(i, j + 1).map((p) => d[0] * (p[1] - P[i][1]) - d[1] * (p[0] - P[i][0]));
+    const lo = Math.min(...s), hi = Math.max(...s);
+    if (hi - lo > FIT.spread || (C.slice(i, j).every(Boolean) && along < FIT.aligned * total) || arcLike(W, hi - lo)) return null;
+    // through the outermost point on the lower side (the right: least s), not counting a bend's corner at either end
+    // (smoothing rounds those, outsideOf keeps them behind)
+    const inner = s.filter((_, k) => (k > 0 || (!closed && i === 0)) && (k < s.length - 1 || (!closed && j === N - 1)) || s.length < 4);
+    const out = Math.min(...inner);
+    return { i, j, d, o: [P[i][0] - d[1] * out, P[i][1] + d[0] * out] };
+  };
+  const fits: Fit[] = [];
+  for (let i = 0; i < N - 1;) {
+    let best: Fit | null = null;
+    for (let j = i + 1; j < N; j++) { const f = fit(i, j); if (!f) break; best = f; }
+    if (best && len(sub(P[best.j], P[best.i])) >= FIT.min) { fits.push(best); i = best.j; } else i++;
+  }
+  if (!fits.length) return T;
+  const on = (f: Fit, p: Pt): Pt => { const t = (p[0] - f.o[0]) * f.d[0] + (p[1] - f.o[1]) * f.d[1]; return [f.o[0] + f.d[0] * t, f.o[1] + f.d[1] * t]; };
+  const cross = (f: Fit, g: Fit): Pt | null => {
+    const den = f.d[0] * g.d[1] - f.d[1] * g.d[0];
+    if (Math.abs(den) < 0.05) return null;
+    const w = sub(g.o, f.o), t = (w[0] * g.d[1] - w[1] * g.d[0]) / den, q: Pt = [f.o[0] + f.d[0] * t, f.o[1] + f.d[1] * t];
+    return len(sub(q, P[f.j])) < 2 ? q : null;
+  };
+  const out: Pt[] = [];
+  let k = 0;
+  fits.forEach((f, n) => {
+    for (; k < f.i; k++) out.push(P[k]);
+    const prev = fits[n - 1], next = fits[n + 1];
+    // (where the last stretch ended on this one's line already, it starts there)
+    if (!(prev && prev.j === f.i && cross(prev, f))) out.push(on(f, P[f.i]));
+    const meet = next && next.i === f.j ? cross(f, next) : null;
+    out.push(meet ?? on(f, P[f.j]));
+    k = f.j + 1;
+  });
+  for (; k < N; k++) out.push(P[k]);
+  if (!closed) return out;
+  // the ring closed again where it was opened
+  const first = fits[0], last = fits[fits.length - 1], meet = first.i === 0 && last.j === N - 1 ? cross(last, first) : null;
+  if (meet) { out[0] = meet; out.pop(); } else if (last.j !== N - 1) out.pop();
+  return out;
+}
+
 /**
  * A run's line smoothed, in metres: walked at `step` and each point moved to the mean of those within `reach` of it
  * along the line (an open line carried on straight past its ends for that), then points in a line dropped. A line traced in
@@ -137,13 +235,21 @@ export function stairProfile(drop: number): { prof: Pt[]; reach: number; n: numb
  * smoothed, then twice moved out where it runs in behind the traced edge or the upper floor's corners (`keepU`, in u)
  * stand out in front of it, and smoothed again (the push leaves soft kinks).
  */
-export function stepLine(tracedU: Pt[], closed: boolean, reach: number, keepU: Pt[] = [], pin: Ends = NO_ENDS): Pt[] {
+export function stepLine(tracedU: Pt[], closed: boolean, reach: number, keepU: Pt[] = [], pin: Ends = NO_ENDS, cell?: boolean[]): Pt[] {
   const traced = [...tracedU].reverse().map((p): Pt => [p[0] / M, p[1] / M]), keep = keepU.map((p): Pt => [p[0] / M, p[1] / M]);
-  const wide = Math.max(STEP.smooth, reach * 1.2);
-  let line = smoothLine(traced, closed, wide);
+  const wide = Math.max(STEP.smooth, reach * 1.2), N = traced.length, m = closed ? N : N - 1;
+  // (section j of the reversed line is the run's section N - 2 - j, round a ring)
+  const cells = Array.from({ length: m }, (_, j) => cell?.[(((N - 2 - j) % m) + m) % m] ?? true);
+  let line = smoothLine(fitStraights(traced, closed, cells), closed, wide);
   for (let k = 0; k < 2; k++) line = smoothLine(outsideOf(line, traced, closed, wide, keep), closed, wide / 2);
   // an end shared with another run is drawn back onto the traced end, over the last `wide` of the line, so the two
   // runs meet at the same point (the line runs backwards: its start is the traced line's last point)
+  // (walked in short steps first, so a long straight bends back to the point over that length, not along all of it)
+  if (!closed && (pin.first || pin.last)) line = line.flatMap((p, i) => {
+    if (i === line.length - 1) return [p];
+    const q = line[i + 1], n = Math.max(1, Math.ceil(len(sub(q, p)) / 0.2));
+    return Array.from({ length: n }, (_, k): Pt => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]);
+  });
   if (!closed) for (const [end, on] of [[0, pin.last], [line.length - 1, pin.first]] as const) {
     if (!on) continue;
     const want = end === 0 ? traced[0] : traced[traced.length - 1], d = sub(want, line[end]);
@@ -217,13 +323,14 @@ function backTo(line: Pt[], ms: Pt[], traced: Pt[], closed: boolean): number[] {
  * The top course of each stretch reaches back over the traced edge (backTo), so no slot opens between the floor and
  * the steps where the line was moved out. `line` is the swept line, `traced` the run's own (both metres, the line's way).
  */
-export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: number }, keep: Pt[] = [], pin: Ends = NO_ENDS): { stretches: Face[][]; ends: [Face[], Face[]]; line: Pt[]; traced: Pt[]; prof: Pt[] } {
+export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: number; segs?: WallSeg[] }, keep: Pt[] = [], pin: Ends = NO_ENDS): { stretches: Face[][]; ends: [Face[], Face[]]; line: Pt[]; traced: Pt[]; prof: Pt[] } {
   const drop = r.h - r.low, traced = [...r.pts].reverse().map((p): Pt => [p[0] / M, p[1] / M]);
   const none = { stretches: [], ends: [[], []] as [Face[], Face[]], line: [], traced, prof: [] };
   if (drop < 0.05) return none;
   const { prof, reach, rise } = stairProfile(drop);
   // (the sections run with the lower floor on their left; sweep's out side is its right: so the line backwards)
-  const pts = stepLine(r.pts, r.closed, reach, keep, pin);
+  // (swept sections are arcs already: only the cell-traced ones are fitted with straights)
+  const pts = stepLine(r.pts, r.closed, reach, keep, pin, r.segs?.map((s) => !(s as { p?: string }).p?.startsWith('sweep.')));
   if (pts.length < 2) return none;
   const n = pts.length, count = r.closed ? n : n - 1, J = prof.length - 1;
   const all = sweep({ pts, closed: r.closed }, prof, 0), body = all.filter((f) => !f.concave), caps = all.filter((f) => f.concave);
@@ -267,11 +374,14 @@ export function stepRunFaces(r: { pts: Pt[]; closed: boolean; h: number; low: nu
  */
 export const PAVE_TINT: Record<string, number> = { cobble: 0xffd2c2 };
 
-/** A scene's step runs as drawn: each run, the corners of its upper floor near it, that floor's material, and which of its ends another run shares. */
+/** How near (u) an end of one run comes to another for the two to be one place's steps, one tint: 3 m. */
+const TOUCH = 5;
+
+/** A scene's step runs as drawn: each run, the corners of its upper floor near it, the material it takes its tint from (its upper floor's, or the longest run's it touches), and which of its ends another run shares. */
 export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; polys: number[][][][] }[] = []): { r: Run; keep: Pt[]; upper?: string; pin: Ends }[] {
   const runs = wallRuns(segs), key = (p: Pt) => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, seen = new Map<string, number>();
   for (const r of runs) if (!r.closed) for (const p of [r.pts[0], r.pts[r.pts.length - 1]]) seen.set(key(p), (seen.get(key(p)) ?? 0) + 1);
-  return runs.map((r) => {
+  const plan = runs.map((r) => {
     // (the corners of its upper floor's outlines, near enough to matter: stepLine keeps them behind the steps)
     const near = (p: Pt) => r.pts.some((q) => Math.abs(q[0] - p[0]) < 3 && Math.abs(q[1] - p[1]) < 3);
     const ups = floors.filter((f) => Math.abs(f.h - r.h) < 1e-6).map((f) => ({ mat: f.mat, pts: f.polys.flat().flat().map((p): Pt => [p[0], p[1]]).filter(near) }));
@@ -279,6 +389,14 @@ export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; pol
     const shared = (p: Pt) => !r.closed && (seen.get(key(p)) ?? 0) > 1;
     return { r, keep: ups.flatMap((u) => u.pts), upper: upper?.mat, pin: { first: shared(r.pts[0]), last: shared(r.pts[r.pts.length - 1]) } };
   });
+  // runs that touch (an end of one within TOUCH of the other) are one place's steps: all in the tint of the longest of them
+  const root = plan.map((_, i) => i), find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+  const by = (r: Run, p: Pt) => r.pts.some((q, k) => { const b = r.pts[(k + 1) % r.pts.length], d = sub(b, q), l2 = d[0] * d[0] + d[1] * d[1] || 1, t = k + 1 < r.pts.length || r.closed ? Math.max(0, Math.min(1, ((p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1]) / l2)) : 0; return len(sub(p, [q[0] + d[0] * t, q[1] + d[1] * t])) < TOUCH; });
+  plan.forEach((a, i) => { if (!a.r.closed) for (const p of [a.r.pts[0], a.r.pts[a.r.pts.length - 1]]) plan.forEach((b, j) => { if (i !== j && by(b.r, p)) root[find(i)] = find(j); }); });
+  const long = (r: Run) => r.pts.reduce((t, p, k) => t + (k ? len(sub(p, r.pts[k - 1])) : 0), 0);
+  const lead = new Map<number, number>();
+  plan.forEach((a, i) => { const g = find(i), b = lead.get(g); if (b == null || long(a.r) > long(plan[b].r)) lead.set(g, i); });
+  return plan.map((a, i) => ({ ...a, upper: plan[lead.get(find(i))!].upper }));
 }
 
 /** How long a piece of a run's mesh is at most (m): each piece its own mesh, so a ground-height test near the steps raycasts only the piece under it. */
@@ -304,7 +422,9 @@ export function stepRuns(segs: WallSeg[], yOf: (m: number) => number, matFor: (u
     pieces[0].push(...ends[0]); pieces[pieces.length - 1].push(...ends[1]);
     for (const faces of pieces) {
       const m = new THREE.Mesh(geometry(faces), matFor(upper));
-      m.position.y = yOf(r.low); m.castShadow = m.receiveShadow = true; m.name = 'steps';
+      // shadows fall on the steps, but they cast none: each nosing's shadow on the riser below it ran at a grazing slant
+      // to the shadow map and drew a saw-tooth band along every riser (the risers still darken by their own facing)
+      m.position.y = yOf(r.low); m.receiveShadow = true; m.castShadow = false; m.name = 'steps';
       m.userData.walk = true;   // stood on, never faded (view3d/kit-scene.ts)
       g.add(m);
     }

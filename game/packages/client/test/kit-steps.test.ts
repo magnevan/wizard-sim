@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
-import { smoothLine, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
+import { fitStraights, smoothLine, stairProfile, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP } from '../src/lab/kit-steps';
 import type { WallSeg } from '../src/lab/kit-masonry';
 import type { Pt } from '../src/lab/building/model';
 
@@ -166,5 +166,31 @@ describe('steps as runs', () => {
     }
     expect(met).toBeGreaterThan(0);
     expect(bad).toEqual([]);
+  });
+  test('a straight edge with a one-cell jog is fitted as one straight, on the lower side of every point; an arc is not', () => {
+    // metres, the lower floor on the right (south, -y, of a line running east)
+    const jog: Pt[] = [[0, 0], [3, 0], [3.6, 0.6], [9, 0.6]];
+    const f = fitStraights(jog, false, [true, true, true]);
+    expect(f.length).toBe(2);
+    const d = [f[1][0] - f[0][0], f[1][1] - f[0][1]];
+    for (const p of jog) expect(d[0] * (p[1] - f[0][1]) - d[1] * (p[0] - f[0][0])).toBeGreaterThan(-1e-6);
+    const arc: Pt[] = Array.from({ length: 13 }, (_, k): Pt => [10 * Math.sin(k * 0.06), 10 * Math.cos(k * 0.06) - 10]);
+    expect(fitStraights(arc, false, arc.slice(1).map(() => false))).toBe(arc);
+  });
+
+  test('the start court\'s road run (traced with a jog) is drawn straight, and every run there takes the court\'s one tint', () => {
+    const { plan } = scenes[0];
+    const court = plan.filter(({ r }) => r.pts.some((p) => Math.hypot(p[0] - 373 + 55, p[1] - 233 - 45) < 8));
+    expect(court.length).toBeGreaterThan(2);
+    expect(new Set(court.map((c) => c.upper))).toEqual(new Set(['cobble']));
+    const road = court.find(({ r }) => r.h === -0.15)!;
+    const { line } = stepRunParts(road.r, road.keep, road.pin);
+    // (away from its ends, which bend back onto the points the runs either side share)
+    const end = (p: Pt) => Math.min(Math.hypot(p[0] - line[0][0], p[1] - line[0][1]), Math.hypot(p[0] - line[line.length - 1][0], p[1] - line[line.length - 1][1]));
+    const mid = line.filter((p) => end(p) > 2);
+    expect(mid.length).toBeGreaterThan(5);
+    const a = mid[0], b = mid[mid.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const off = Math.max(...mid.map((p) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l));
+    expect(off).toBeLessThan(0.01);
   });
 });

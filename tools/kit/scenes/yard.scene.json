@@ -110,6 +110,10 @@
     {"id": "tower-2", "kind": "building", "building": "yard-tower", "at": [28.489, 6.694], "front": "S", "turn": 201.7, "name": "the tower at the ranges' east kink"},
     {"id": "tower-3", "kind": "building", "building": "yard-tower-end", "at": [35.83, 12.195], "front": "S", "turn": 232, "name": "the tower at the east end of the ranges"},
     {"id": "armoury", "kind": "building", "building": "yard-armoury", "at": [5.861, 19.569], "front": "S", "turn": 132, "name": "the armoury: its door to the rack"},
-    {"id": "gate-lane", "kind": "building", "building": "gate-standard-side", "at": [49, 32], "front": "W", "name": "the yard's gate on the lane in from the north road"}
+    {"id": "gate-lane", "kind": "building", "building": "gate-standard", "at": [49, 30.875], "front": "S", "name": "the yard's gate on the lane in from the north road"},
+    {"kind": "vignette", "id": "gate-lane-d1", "piece": "dress.hook-lamp", "at": [47.333, 35.833], "front": "S", "name": "a lamp by the gate's pier"},
+    {"kind": "vignette", "id": "gate-lane-d2", "piece": "dress.banner", "at": [43.583, 28.5], "front": "S", "name": "a banner outside the gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}},
+    {"kind": "vignette", "id": "gate-lane-d3", "piece": "dress.hook-lamp", "at": [50.667, 35.833], "front": "S", "name": "a lamp by the gate's pier"},
+    {"kind": "vignette", "id": "gate-lane-d4", "piece": "dress.banner", "at": [54.417, 28.5], "front": "S", "name": "a banner outside the gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}}
   ]
 }

@@ -207,8 +207,10 @@
     {"kind": "marker", "id": "armillary", "at": [47.5, 40], "tag": "landmark", "name": "the armillary"},
     {"kind": "marker", "id": "lookout-plaza", "at": [51.5, 30.5], "tag": "lookout", "name": "the overlook bay: a lookout over the sunk plaza (the pull-out test)"},
     {"kind": "marker", "id": "lookout-plaza-at", "at": [47.5, 42], "name": "what the overlook bay shows: the plaza round the armillary"},
-    {"id": "gatehouse-north", "kind": "building", "building": "gate-standard", "at": [47.5, 11], "front": "S", "name": "the north gate: its towers set back north, the gate block toward the camera"},
-    {"id": "gatehouse-west", "kind": "building", "building": "gate-standard-side", "at": [25.75, 16.5], "front": "W", "name": "the west gate, on to the drill yard: its tower north of the road"},
-    {"id": "gatehouse-main", "kind": "building", "building": "gate-main-side", "at": [91.75, 16.5], "front": "W", "name": "the main gate at the east road's end, on to the battery: its tower north of the road, its frontispiece toward the court"}
+    {"id": "gatehouse-main", "kind": "building", "building": "gate-main", "at": [91.75, 15.375], "front": "S", "name": "the main gate at the east road's end, on to the battery: tower and lodge north of the road, its pier toward the camera"},
+    {"kind": "vignette", "id": "gatehouse-main-d1", "piece": "dress.hook-lamp", "at": [90.083, 20.083], "front": "S", "name": "a lamp by the main gate's pier"},
+    {"kind": "vignette", "id": "gatehouse-main-d2", "piece": "dress.banner", "at": [86.333, 13.0], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}},
+    {"kind": "vignette", "id": "gatehouse-main-d3", "piece": "dress.hook-lamp", "at": [93.417, 20.083], "front": "S", "name": "a lamp by the main gate's pier"},
+    {"kind": "vignette", "id": "gatehouse-main-d4", "piece": "dress.banner", "at": [97.167, 13.0], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}}
   ]
 }

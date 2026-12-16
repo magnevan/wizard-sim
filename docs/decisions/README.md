@@ -173,6 +173,7 @@ Nothing proposed.
 
 ### Content pipeline
 
+- 2026-12-16 · [A gatehouse on a road under the camera is a tower and lodge, a low pier, and two arched screens splayed between them](code/2026-12-16-gatehouse-splayed-screens.md)
 - 2026-12-15 · [A set piece may be stretched up when its footprint can't grow](code/2026-12-15-stretch-a-set-piece-up.md)
 - 2026-12-15 · [The opening is one scene composed from its places at build time, loaded once](code/2026-12-15-world-scene-composed.md)
 - 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)

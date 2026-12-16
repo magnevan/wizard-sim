@@ -2,89 +2,41 @@
  "schema": 1,
  "name": "gate-main",
  "cell": 1.2,
- "notes": "The main gate: a three-storey gate block over a round arch 5 m wide, a parapet along its top and a gabled frontispiece rising over the arch, between two round towers under steep conical roofs. One of the gatehouse family (gate-postern, gate-standard, gate-standard-side, gate-main, gate-main-side): the way runs through it from its back (wall 0) to its front (wall 2, the side a placement's front names), 5 m wide or near it, so a road keeps its full width through. Stonework from range-academy.",
+ "notes": "The main gate: gate-standard with a gabled tower showing an emblem to the south, keystoned arches and a band at their springing. A gate for a road running east to west under the game camera: placed facing south, a lodge and tower north of the road and a low pier south of it, joined by two thin arched screens splayed out from the pier, so both arch faces turn toward a camera looking north. Each arch is 6.4 m along its screen and keeps 5 m clear across the road; only the screens fade when a wizard is in the way (they touch the lodge and pier without overlapping them, and the pier is low enough for the rays to a wizard on the road to pass over it). Stonework from range-academy.",
  "volumes": [
   {
-   "id": "t1",
-   "name": "west tower",
+   "id": "lw",
+   "name": "west lodge",
    "poly": [
     [
-     0.7,
-     1.6
+     -4.5,
+     -4.9167
     ],
     [
-     0.5401,
-     2.4036
+     -2.0,
+     -4.9167
     ],
     [
-     0.0849,
-     3.0849
+     -2.0,
+     -2.75
     ],
     [
-     -0.5964,
-     3.5401
-    ],
-    [
-     -1.4,
-     3.7
-    ],
-    [
-     -2.2036,
-     3.5401
-    ],
-    [
-     -2.8849,
-     3.0849
-    ],
-    [
-     -3.3401,
-     2.4036
-    ],
-    [
-     -3.5,
-     1.6
-    ],
-    [
-     -3.3401,
-     0.7964
-    ],
-    [
-     -2.8849,
-     0.1151
-    ],
-    [
-     -2.2036,
-     -0.3401
-    ],
-    [
-     -1.4,
-     -0.5
-    ],
-    [
-     -0.5964,
-     -0.3401
-    ],
-    [
-     0.0849,
-     0.1151
-    ],
-    [
-     0.5401,
-     0.7964
+     -4.5,
+     -2.75
     ]
    ],
    "base": 0,
-   "top": 15.2,
+   "top": 3.0,
    "roof": {
     "kind": "hip",
-    "pitch": 62,
+    "pitch": 38,
     "axis": "x",
     "edge": 0,
     "eave": 0.3,
     "verge": 0.3,
     "thick": 0.22,
     "cap": 0.12,
-    "finial": 1.6
+    "finial": 0
    },
    "courses": [
     {
@@ -97,6 +49,15 @@
      "wrap": true
     },
     {
+     "id": "c4",
+     "name": "band",
+     "profile": "band",
+     "at": 1.5,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
      "id": "c2",
      "name": "cornice",
      "profile": "cornice",
@@ -104,25 +65,204 @@
      "from": "top",
      "scale": 1.25,
      "wrap": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "niche",
+     "kind": "window",
+     "walls": [
+      2
+     ],
+     "count": 1,
+     "width": 0.9,
+     "height": 1.5,
+     "sill": 0.8,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "hood": true,
+     "shift": -0.6,
+     "room": false
     },
     {
-     "id": "c3",
-     "name": "brackets",
-     "profile": "modillion",
-     "at": 0.26,
-     "from": "top",
+     "id": "o2",
+     "name": "end window",
+     "kind": "window",
+     "walls": [
+      1,
+      3
+     ],
+     "count": 1,
+     "width": 0.9,
+     "height": 1.4,
+     "sill": 0.9,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "hood": true,
+     "room": false
+    }
+   ]
+  },
+  {
+   "id": "le",
+   "name": "east lodge",
+   "poly": [
+    [
+     2.0,
+     -4.9167
+    ],
+    [
+     4.5,
+     -4.9167
+    ],
+    [
+     4.5,
+     -2.75
+    ],
+    [
+     2.0,
+     -2.75
+    ]
+   ],
+   "base": 0,
+   "top": 3.0,
+   "roof": {
+    "kind": "hip",
+    "pitch": 38,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 0
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
      "scale": 1.2,
-     "wrap": true,
-     "dash": {
-      "width": 0.2,
-      "every": 0.7
-     }
+     "wrap": true
     },
     {
      "id": "c4",
-     "name": "stringcourse",
+     "name": "band",
      "profile": "band",
-     "at": 6.8,
+     "at": 1.5,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "niche",
+     "kind": "window",
+     "walls": [
+      2
+     ],
+     "count": 1,
+     "width": 0.9,
+     "height": 1.5,
+     "sill": 0.8,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "hood": true,
+     "shift": 0.6,
+     "room": false
+    },
+    {
+     "id": "o2",
+     "name": "end window",
+     "kind": "window",
+     "walls": [
+      1,
+      3
+     ],
+     "count": 1,
+     "width": 0.9,
+     "height": 1.4,
+     "sill": 0.9,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "hood": true,
+     "room": false
+    }
+   ]
+  },
+  {
+   "id": "t",
+   "name": "tower",
+   "poly": [
+    [
+     -2.0,
+     -6.8333
+    ],
+    [
+     2.0,
+     -6.8333
+    ],
+    [
+     2.0,
+     -2.75
+    ],
+    [
+     -2.0,
+     -2.75
+    ]
+   ],
+   "base": 0,
+   "top": 9.6,
+   "roof": {
+    "kind": "gable",
+    "pitch": 52,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.2,
+    "rake": 0.24,
+    "emblem": 1.3
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c4",
+     "name": "band",
+     "profile": "band",
+     "at": 1.5,
      "from": "base",
      "scale": 1.3,
      "wrap": true
@@ -131,122 +271,18 @@
      "id": "c5",
      "name": "band",
      "profile": "band",
-     "at": 10.6,
+     "at": 3.0,
      "from": "base",
-     "scale": 1.1,
+     "scale": 1.3,
      "wrap": true
-    }
-   ],
-   "openings": [
-    {
-     "id": "o1",
-     "name": "windows",
-     "kind": "window",
-     "count": 1,
-     "width": 0.45,
-     "height": 1.4,
-     "sill": 2.6,
-     "head": "round",
-     "depth": 0.3,
-     "frame": 0.05,
-     "mullions": 0,
-     "hood": false,
-     "tracery": false,
-     "room": false,
-     "walls": [
-      3,
-      5,
-      11,
-      13
-     ]
     },
     {
-     "id": "o2",
-     "name": "upper windows",
-     "kind": "window",
-     "count": 1,
-     "width": 0.6,
-     "height": 1.8,
-     "sill": 7.6,
-     "head": "round",
-     "depth": 0.3,
-     "frame": 0.05,
-     "mullions": 0,
-     "hood": false,
-     "tracery": false,
-     "room": false,
-     "walls": [
-      3,
-      5,
-      11,
-      13
-     ]
-    },
-    {
-     "id": "o3",
-     "name": "top windows",
-     "kind": "window",
-     "count": 1,
-     "width": 0.6,
-     "height": 1.6,
-     "sill": 11.8,
-     "head": "round",
-     "depth": 0.3,
-     "frame": 0.05,
-     "mullions": 0,
-     "hood": false,
-     "tracery": false,
-     "room": false,
-     "walls": [
-      3,
-      5,
-      11,
-      13
-     ]
-    }
-   ]
-  },
-  {
-   "id": "v",
-   "name": "gate block",
-   "poly": [
-    [
-     0,
-     0
-    ],
-    [
-     6.4,
-     0
-    ],
-    [
-     6.4,
-     4.4
-    ],
-    [
-     0,
-     4.4
-    ]
-   ],
-   "base": 0,
-   "top": 11.0,
-   "roof": {
-    "kind": "flat",
-    "pitch": 45,
-    "axis": "x",
-    "edge": 0,
-    "eave": 0.1,
-    "verge": 0.1,
-    "thick": 0.22,
-    "frieze": true
-   },
-   "courses": [
-    {
-     "id": "c1",
-     "name": "plinth",
-     "profile": "plinth",
-     "at": 0,
+     "id": "c6",
+     "name": "band",
+     "profile": "band",
+     "at": 6.2,
      "from": "base",
-     "scale": 1.2,
+     "scale": 1.3,
      "wrap": true
     },
     {
@@ -270,15 +306,6 @@
       "width": 0.2,
       "every": 0.7
      }
-    },
-    {
-     "id": "c4",
-     "name": "stringcourse",
-     "profile": "band",
-     "at": 6.8,
-     "from": "base",
-     "scale": 1.3,
-     "wrap": true
     }
    ],
    "piers": [
@@ -298,197 +325,94 @@
    "openings": [
     {
      "id": "o1",
-     "name": "windows",
-     "kind": "window",
-     "count": 1,
-     "width": 1.1,
-     "height": 1.9,
-     "sill": 7.6,
-     "head": "round",
-     "depth": 0.3,
-     "frame": 0.06,
-     "mullions": 1,
-     "hood": true,
-     "tracery": true,
-     "room": true,
+     "name": "door",
+     "kind": "door",
      "walls": [
       2
-     ]
-    }
-   ],
-   "passages": [
-    {
-     "id": "g1",
-     "name": "main gate",
-     "wall": 0,
-     "width": 5.0,
-     "height": 6.0,
+     ],
+     "count": 1,
+     "width": 1.5,
+     "height": 2.9,
+     "sill": 0,
      "head": "round",
+     "depth": 0.3,
+     "frame": 0.08,
+     "mullions": 0,
      "hood": true,
-     "impost": true,
      "keystone": true
-    }
-   ]
-  },
-  {
-   "id": "f",
-   "name": "frontispiece",
-   "poly": [
-    [
-     1.3000000000000003,
-     3.2
-    ],
-    [
-     5.1,
-     3.2
-    ],
-    [
-     5.1,
-     4.65
-    ],
-    [
-     1.3000000000000003,
-     4.65
-    ]
-   ],
-   "base": 6.9,
-   "top": 12.4,
-   "roof": {
-    "kind": "gable",
-    "pitch": 50,
-    "axis": "y",
-    "edge": 0,
-    "eave": 0.35,
-    "verge": 0.3,
-    "thick": 0.22,
-    "cap": 0.12,
-    "finial": 1.4,
-    "rake": 0.26,
-    "emblem": 1.0
-   },
-   "courses": [
-    {
-     "id": "c2",
-     "name": "cornice",
-     "profile": "cornice",
-     "at": 0,
-     "from": "top",
-     "scale": 1.25,
-     "wrap": true
     },
     {
-     "id": "c4",
-     "name": "stringcourse",
-     "profile": "band",
-     "at": 1.0,
-     "from": "base",
-     "scale": 1.3,
-     "wrap": true
-    }
-   ],
-   "openings": [
-    {
-     "id": "o1",
+     "id": "o2",
      "name": "windows",
      "kind": "window",
+     "walls": [
+      2
+     ],
      "count": 1,
-     "width": 1.3,
-     "height": 2.2,
-     "sill": 1.0,
+     "width": 0.8,
+     "height": 1.6,
+     "sill": 4.0,
      "head": "round",
      "depth": 0.3,
      "frame": 0.06,
-     "mullions": 1,
-     "hood": true,
-     "tracery": true,
-     "room": true,
+     "mullions": 0,
+     "hood": true
+    },
+    {
+     "id": "o3",
+     "name": "upper windows",
+     "kind": "window",
      "walls": [
-      2
-     ]
+      0,
+      1,
+      2,
+      3
+     ],
+     "count": 1,
+     "width": 0.7,
+     "height": 1.5,
+     "sill": 6.6,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "hood": true
     }
    ]
   },
   {
-   "id": "t2",
-   "name": "east tower",
+   "id": "w",
+   "name": "west screen",
    "poly": [
     [
-     9.9,
-     1.6
+     -4.4326,
+     -2.75
     ],
     [
-     9.7401,
-     2.4036
+     -3.6507,
+     -2.75
     ],
     [
-     9.2849,
-     3.0849
+     -0.0257,
+     3.1667
     ],
     [
-     8.6036,
-     3.5401
-    ],
-    [
-     7.8,
-     3.7
-    ],
-    [
-     6.9964,
-     3.5401
-    ],
-    [
-     6.3151,
-     3.0849
-    ],
-    [
-     5.8599,
-     2.4036
-    ],
-    [
-     5.7,
-     1.6
-    ],
-    [
-     5.8599,
-     0.7964
-    ],
-    [
-     6.3151,
-     0.1151
-    ],
-    [
-     6.9964,
-     -0.3401
-    ],
-    [
-     7.8,
-     -0.5
-    ],
-    [
-     8.6036,
-     -0.3401
-    ],
-    [
-     9.2849,
-     0.1151
-    ],
-    [
-     9.7401,
-     0.7964
+     -0.8076,
+     3.1667
     ]
    ],
    "base": 0,
-   "top": 15.2,
+   "top": 6.6,
    "roof": {
     "kind": "hip",
-    "pitch": 62,
+    "pitch": 40,
     "axis": "x",
     "edge": 0,
     "eave": 0.3,
     "verge": 0.3,
     "thick": 0.22,
-    "cap": 0.12,
-    "finial": 1.6
+    "cap": 0.1,
+    "finial": 0
    },
    "courses": [
     {
@@ -510,103 +434,160 @@
      "wrap": true
     },
     {
-     "id": "c3",
-     "name": "brackets",
-     "profile": "modillion",
-     "at": 0.26,
-     "from": "top",
-     "scale": 1.2,
-     "wrap": true,
-     "dash": {
-      "width": 0.2,
-      "every": 0.7
-     }
-    },
-    {
      "id": "c4",
-     "name": "stringcourse",
+     "name": "band",
      "profile": "band",
-     "at": 6.8,
+     "at": 2.2,
      "from": "base",
      "scale": 1.3,
      "wrap": true
+    }
+   ],
+   "passages": [
+    {
+     "id": "g1",
+     "name": "gate",
+     "wall": 3,
+     "shift": 0.293,
+     "width": 6.4,
+     "height": 5.4,
+     "head": "round",
+     "hood": true,
+     "impost": true,
+     "keystone": true
+    }
+   ]
+  },
+  {
+   "id": "e",
+   "name": "east screen",
+   "poly": [
+    [
+     3.6507,
+     -2.75
+    ],
+    [
+     4.4326,
+     -2.75
+    ],
+    [
+     0.8076,
+     3.1667
+    ],
+    [
+     0.0257,
+     3.1667
+    ]
+   ],
+   "base": 0,
+   "top": 6.6,
+   "roof": {
+    "kind": "hip",
+    "pitch": 40,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.1,
+    "finial": 0
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
     },
     {
-     "id": "c5",
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c4",
      "name": "band",
      "profile": "band",
-     "at": 10.6,
+     "at": 2.2,
      "from": "base",
-     "scale": 1.1,
+     "scale": 1.3,
      "wrap": true
     }
    ],
-   "openings": [
+   "passages": [
     {
-     "id": "o1",
-     "name": "windows",
-     "kind": "window",
-     "count": 1,
-     "width": 0.45,
-     "height": 1.4,
-     "sill": 2.6,
+     "id": "g1",
+     "name": "gate",
+     "wall": 1,
+     "shift": -0.293,
+     "width": 6.4,
+     "height": 5.4,
      "head": "round",
-     "depth": 0.3,
-     "frame": 0.05,
-     "mullions": 0,
-     "hood": false,
-     "tracery": false,
-     "room": false,
-     "walls": [
-      3,
-      5,
-      11,
-      13
-     ]
+     "hood": true,
+     "impost": true,
+     "keystone": true
+    }
+   ]
+  },
+  {
+   "id": "p",
+   "name": "pier",
+   "poly": [
+    [
+     -0.9167,
+     3.1667
+    ],
+    [
+     0.9167,
+     3.1667
+    ],
+    [
+     0.9167,
+     4.5833
+    ],
+    [
+     -0.9167,
+     4.5833
+    ]
+   ],
+   "base": 0,
+   "top": 1.2,
+   "roof": {
+    "kind": "hip",
+    "pitch": 25,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.1,
+    "finial": 0
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
     },
     {
-     "id": "o2",
-     "name": "upper windows",
-     "kind": "window",
-     "count": 1,
-     "width": 0.6,
-     "height": 1.8,
-     "sill": 7.6,
-     "head": "round",
-     "depth": 0.3,
-     "frame": 0.05,
-     "mullions": 0,
-     "hood": false,
-     "tracery": false,
-     "room": false,
-     "walls": [
-      3,
-      5,
-      11,
-      13
-     ]
-    },
-    {
-     "id": "o3",
-     "name": "top windows",
-     "kind": "window",
-     "count": 1,
-     "width": 0.6,
-     "height": 1.6,
-     "sill": 11.8,
-     "head": "round",
-     "depth": 0.3,
-     "frame": 0.05,
-     "mullions": 0,
-     "hood": false,
-     "tracery": false,
-     "room": false,
-     "walls": [
-      3,
-      5,
-      11,
-      13
-     ]
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
     }
    ]
   }

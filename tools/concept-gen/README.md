@@ -235,6 +235,14 @@ Icons for the map editor's building mode (`prompts/2026-12-06-building-ui/`, cut
 
 concept images from the Codex app's image model (the user's subscription). `gen.sh` runs one prompt file with reference images; `prompts/` logs each batch and what worked. Inspiration only: none of it ships.
 
+### 2026-12-15, guards redo
+
+Six directions each for the four guards the user sent back after arms-1: Mirror, Spark, Tide and Prism (`prompts/2026-12-15-guards-redo/`: `make.mjs` builds each prompt from `common.txt` and `specifics.json`, and `run.sh <out-dir>` runs them two at a time). References: the guard's own frame sheet from round shield-11 (`tools/spell-fx-review/img/guard-1-<name>-close.jpg`) and `docs/reference/spell-concepts/shield/shield-looks-2.jpg` (the glass of will). All four came back usable on the first try, in about 15 minutes. Kept in `docs/reference/wizard-arms/guards-redo/`, shown in round `shield-12`.
+
+- Naming the user's own words for what they wanted ("a portable barrier") and listing five directions plus "your own idea" gave six clearly different silhouettes per sheet. Codex's own pick was a good one each time (a glass fan, a crescent, a water drop, a hexagon).
+- Writing each element's look from `docs/systems/spell-look.md` into the prompt held the palettes: Lightning came back pale lavender, apart from Arcane's magenta.
+- The camera came out lower than the game's (closer to 30 degrees than 46), and the wizard drifted to a faceless hooded figure on two sheets. Fine for comparing shapes; pass a top-down frame if the angle matters.
+
 ### 2026-12-14, arms cores
 
 Core sheets of the seven weapons and the five Blender guards for Meshy (`prompts/2026-12-14-arms-cores/`), with the wizard's model picture and the approved sheet A (guards: A and C) as references. All four came back clean and matte on the first try.

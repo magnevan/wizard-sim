@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contactShade } from './contact';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
+import { expand, footings } from './features';
 import { emblems, gilt, paints, picture, plaque, glazing, surface, trimStone, wallStone } from './surface';
 
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
@@ -37,9 +38,11 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   const inner = g.children[0];
   if (!inner) return g;
   const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
+  let index = -1;
   for (const vol of [...inner.children]) {
     const id = vol.userData.vol as string | undefined;
     if (id === undefined) continue;
+    index++;
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
     vol.updateMatrix();
@@ -48,7 +51,10 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
       if (!m.isMesh) continue;
       m.updateMatrix();
       const at = new THREE.Matrix4().multiplyMatrices(vol.matrix, m.matrix), mat = m.material as THREE.Material, list = byMat.get(mat) ?? [];
-      list.push(at.equals(new THREE.Matrix4()) ? m.geometry : m.geometry.clone().applyMatrix4(at));
+      // each vertex carries its volume's index, so the game fades a building volume by volume (view3d/fade.ts)
+      const geo = at.equals(new THREE.Matrix4()) ? m.geometry.clone() : m.geometry.clone().applyMatrix4(at), n = geo.getAttribute('position').count;
+      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(index), 1));
+      list.push(geo);
       byMat.set(mat, list);
     }
     inner.remove(vol);
@@ -104,10 +110,15 @@ function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-export function buildingGroup(doc: Building, mats: BuildingMats): THREE.Group {
-  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc);
-  for (const v of doc.volumes) if (v.poly.length >= 3) inner.add(volumeGroup(v, doc, mats));
-  const shade = contactShade(doc);
+/**
+ * The building as one group. `drops`: metres of footing under each volume (by id) that stands over lower ground than
+ * the building's own terrace (the scene's compiled instance carries them; features.ts footings).
+ */
+export function buildingGroup(doc: Building, mats: BuildingMats, drops?: Record<string, number>): THREE.Group {
+  // placed by the volumes as drawn in the file (compile.py centres them the same way); the features grow round them
+  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc), grown = expand(doc), feet = footings(grown, drops), full = feet.length ? { ...grown, volumes: [...grown.volumes, ...feet] } : grown;
+  for (const v of full.volumes) if (v.poly.length >= 3) inner.add(volumeGroup(v, full, mats));
+  const shade = contactShade(full);
   if (shade) inner.add(shade);
   inner.position.set((-(f.min[0] + f.max[0]) / 2) * M, 0, (-(f.min[1] + f.max[1]) / 2) * M);
   g.add(inner);

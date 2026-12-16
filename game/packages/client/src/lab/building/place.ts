@@ -37,9 +37,11 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   const inner = g.children[0];
   if (!inner) return g;
   const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
+  let index = -1;
   for (const vol of [...inner.children]) {
     const id = vol.userData.vol as string | undefined;
     if (id === undefined) continue;
+    index++;
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
     vol.updateMatrix();
@@ -48,7 +50,10 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
       if (!m.isMesh) continue;
       m.updateMatrix();
       const at = new THREE.Matrix4().multiplyMatrices(vol.matrix, m.matrix), mat = m.material as THREE.Material, list = byMat.get(mat) ?? [];
-      list.push(at.equals(new THREE.Matrix4()) ? m.geometry : m.geometry.clone().applyMatrix4(at));
+      // each vertex carries its volume's index, so the game fades a building volume by volume (view3d/fade.ts)
+      const geo = at.equals(new THREE.Matrix4()) ? m.geometry.clone() : m.geometry.clone().applyMatrix4(at), n = geo.getAttribute('position').count;
+      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(index), 1));
+      list.push(geo);
       byMat.set(mat, list);
     }
     inner.remove(vol);

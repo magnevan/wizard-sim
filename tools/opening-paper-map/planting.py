@@ -125,6 +125,17 @@ STRETCHES = [
              dict(kind='formal', ground=('Y',), mirror_at=-99.0, what='the garth, a trough facing the walk',
                   items=[('setpiece.flowerbed', 31.5, -102.5, 'S')]),
          ]),
+    dict(id='s-court', name="the courtyard's north lawn", built=True, seed=17, sheet='court',
+         line=[(-46, -47), (94, -47)],
+         # the gates (yard, north, battery), the great hall's arch, the lookout over the plaza; the stream bridge (its
+         # deck is drawn wider than its cells, so the ground test can't see it)
+         keep=[((-46, -47), 6), ((1, -61), 6), ((94, -47), 6), ((1, -38), 5), ((9, -19), 3), ((49, -44), 10)],
+         rules=[
+             # clusters where the lawn meets the court's roads and paving, as on the yard's rim; drifts on the open lawn
+             dict(kind='rims', ground=('V',), area=(-94, -80, 110, -30), edge=('T', 'X', 'W', 'Y'), every=9.0, size=(2, 3),
+                  what='shrubs along the rim'),
+             dict(kind='clumps', ground=('V',), area=(-90, -76, 106, -34), every=12.0, count=10, size=(2, 3)),
+         ]),
     dict(id='s-yrim', name='the drill yard rim', built=True, seed=15, sheet='yard',
          line=[(-150, -177), (-80, -177)],
          # the yard's gate from walk S (the gates builder's pillar); the rack by the armoury; the stations

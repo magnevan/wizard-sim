@@ -49,9 +49,9 @@ LOOK = {'weathered': [0.3, 0.6, 0.5, 0.8, 1.0, 0.6, 0.5, 0.05, 0.45, 0.25, 0.25,
 # keep their own colour and size, but along a bare lawn edge (no kerb, parapet or step) they wear (w) and some are
 # left out as weathered's are, and the shader paints the worn ones as weathered (kit-stones.ts FRAYING), fading back
 # to the plain stone as the wear goes, so the paving away from the edge is drawn as before and no seam shows.
-# Wear only within `edge` (2.2 u) of a bare lawn edge (no patches of earth, no loose stones). why: code/2026-12-16-fraying-cobble
-WEAR['cobble'] = dict(edge=2.2, patch=5.0, dirt=2.0, loose=0.0, gone=0.95, near=True)
-LOOK['cobble'] = [0.35, 0.25, 0.3, 0.35, 1.6, 1.0, 0.0, 0.0, 0.8, 0.5, 0.05, 0.3]
+# Wear only within `edge` (1.4 u) of a bare lawn edge (no patches of earth, no loose stones). why: code/2026-12-16-fraying-cobble
+WEAR['cobble'] = dict(edge=1.4, patch=5.0, dirt=2.0, loose=0.0, gone=0.95, near=True)
+LOOK['cobble'] = [0.12, 0.08, 0.2, 0.35, 1.6, 1.0, 0.0, 0.0, 0.8, 0.5, 0.05, 0.3]
 
 
 def vnoise(x, y, scale, seed):

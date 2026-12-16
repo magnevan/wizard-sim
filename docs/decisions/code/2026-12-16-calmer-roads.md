@@ -16,3 +16,5 @@ A first pass (rose, mauve and olive greys) overshot into cool grey beside the cr
 **Rejected.** Refilling holes on the client (skipping some at load): two places would decide which stones are missing. Darkening the whole earth tile: the dirt floors and paths use it too, and they aren't what reads wrong.
 
 **Consequences.** The infirmary's paving changes with the roads (same material). Changing these tables re-lays every scene that uses them on its next compile (`opening`, `district`, `infirmary`, `patch-stones`, ...), so the generated layouts must be regenerated when this lands.
+
+**Follow-up (same day).** The start court's `flags` warmed toward cream so they sit with the court's walls. The drill yard's two `woods` levels (bare forest floor with no trees, reading as bright orange beside the dark setts) became `meadow`, the lawn the yard's beds already use; packed earth was the alternative, but the kit's `dirt` tile is as orange as the woods floor, so it would need a new, duller tile first.

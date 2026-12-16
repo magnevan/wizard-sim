@@ -39,12 +39,12 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   if (!inner) return g;
   const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
   let index = -1;
-  const plans: { poly: [number, number][]; top: number }[] = [];
+  const plans: { poly: [number, number][]; base: number; top: number }[] = [];
   for (const vol of [...inner.children]) {
     const id = vol.userData.vol as string | undefined;
     if (id === undefined) continue;
     index++;
-    plans.push({ poly: vol.userData.plan ?? [], top: vol.userData.top ?? 0 });
+    plans.push({ poly: vol.userData.plan ?? [], base: vol.userData.base ?? 0, top: vol.userData.top ?? 0 });
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
     vol.updateMatrix();
@@ -81,22 +81,35 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
 
 /**
  * Which volumes go with which when the game fades one (view3d/fade.ts), by index: those whose plans overlap it (not
- * merely touch) and stand no taller, as a wing on a range, so no part of the range is left standing solid. A taller
- * piece over it (a corner tower) stays.
+ * merely touch) and stand no taller, as a wing on a range, so no part of the range is left standing solid; and those
+ * standing on it (an upper storey, a lantern), so none is left floating. A taller piece beside it (a corner tower)
+ * stays. Plans overlap by more than a sliver on every axis that could part them (each edge's normal: exact for
+ * convex plans, their hulls' overlap otherwise).
  */
-export function rangeLinks(plans: readonly { poly: readonly (readonly [number, number])[]; top: number }[]): number[][] {
-  const box = plans.map(({ poly }) => {
-    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
-    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-  });
+export function rangeLinks(plans: readonly { poly: readonly (readonly [number, number])[]; base?: number; top: number }[]): number[][] {
   const links = plans.map(() => [] as number[]);
+  const on = (a: number, b: number) => (plans[a].base ?? 0) >= plans[b].top - 0.05;   // a stands on b's top
   for (let i = 0; i < plans.length; i++) for (let j = i + 1; j < plans.length; j++) {
-    const [a, b] = [box[i], box[j]], dx = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), dy = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
-    if (dx <= 0.05 || dy <= 0.05) continue;
-    if (plans[j].top <= plans[i].top) links[i].push(j);
-    if (plans[i].top <= plans[j].top) links[j].push(i);
+    if (overlap(plans[i].poly, plans[j].poly) <= 0.05) continue;
+    if (plans[j].top <= plans[i].top || on(j, i)) links[i].push(j);
+    if (plans[i].top <= plans[j].top || on(i, j)) links[j].push(i);
   }
   return links;
+}
+
+/** How deep two plans overlap: the least overlap of their shadows on any edge's normal (0 or less: apart or touching). */
+function overlap(a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]): number {
+  if (a.length < 3 || b.length < 3) return 0;
+  let least = Infinity;
+  for (const poly of [a, b]) for (let k = 0; k < poly.length; k++) {
+    const [x0, y0] = poly[k], [x1, y1] = poly[(k + 1) % poly.length], len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 1e-9) continue;
+    const nx = (y0 - y1) / len, ny = (x1 - x0) / len;
+    const span = (p: readonly (readonly [number, number])[]) => { const d = p.map(([x, y]) => x * nx + y * ny); return [Math.min(...d), Math.max(...d)]; };
+    const [a0, a1] = span(a), [b0, b1] = span(b);
+    least = Math.min(least, Math.min(a1, b1) - Math.max(a0, b0));
+  }
+  return least;
 }
 /**
  * A geometry of loose triangles indexed: corners whose every attribute is the same, bit for bit, become one vertex

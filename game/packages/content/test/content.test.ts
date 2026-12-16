@@ -473,4 +473,9 @@ describe('rooms from kit scenes (tools/kit/room.py)', () => {
     expect(r.stderr + r.stdout).toContain('up to date');
     expect(r.status).toBe(0);
   }, 60_000);
+  it.skipIf(!py)('the district scene is what its generator makes (tools/opening-paper-map/greybox.py)', () => {
+    const r = spawnSync(py!, [join(C.GAME, '..', 'tools/opening-paper-map/greybox.py'), '--check'], { encoding: 'utf8' });
+    expect(r.stderr + r.stdout).toContain('up to date');
+    expect(r.status).toBe(0);
+  }, 60_000);
 });

@@ -98,6 +98,10 @@
     {"kind": "marker", "id": "straw-1", "at": [33.5, 28]},
     {"kind": "marker", "id": "straw-2", "at": [32.5, 29.5]},
     {"kind": "marker", "id": "straw-3", "at": [32, 31]},
-    {"kind": "marker", "id": "strike", "at": [33, 29]}
+    {"kind": "marker", "id": "strike", "at": [33, 29]},
+    {"kind": "vignette", "id": "cart", "piece": "dress.cart", "at": [6.5, 27], "front": "E", "name": "a handcart by the armoury"},
+    {"kind": "vignette", "id": "well", "piece": "dress.well-head", "at": [37, 20], "front": "W", "name": "the yard's well, on the upper paving"},
+    {"kind": "vignette", "id": "bench", "piece": "dress.stone-bench", "at": [37.5, 26.5], "front": "W", "name": "a bench on the upper paving, over the drill"},
+    {"kind": "vignette", "id": "dummy", "piece": "dress.training-dummy", "at": [38, 17.5], "front": "W", "name": "a spare training dummy on the upper paving (dressing; the drill's straw is the sim's)"}
   ]
 }

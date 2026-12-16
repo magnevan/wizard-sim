@@ -5,6 +5,7 @@
  * come out in metres as [x, y, up]. why: code/2026-12-06-building-volumes
  */
 import type { Course, Piers, Profile, Stone } from './trim';
+import type { Feature } from './features';
 
 export type Pt = [number, number];
 export type V3 = [number, number, number];
@@ -57,10 +58,10 @@ export type Steps = { walls: number[]; tread: number; rise: number };
  * round or pointed head. `depth`: how far the pane sits back in the wall; `frame`: the frame's width; `mullions`:
  * upright bars dividing it; `transom`: a cross bar this far above the sill (none when absent or 0); `hood`: a hood
  * moulding over the head and a sill under a window; `rows` and `every`: repeated up the wall, a row per storey. `shift`: the whole row moved this many metres along
- * the wall. `place` 'bays': `count` in each bay between the wall's piers, in place of along the whole wall. `tracery`: under an
+ * the wall. `place` 'bays': `count` in each bay between the wall's piers, in place of along the whole wall; `bayEvery`: then only every this-many-th bay, counted so the middle bay is one. `tracery`: under an
  * arched head each light gets its own arch, with a ring over two of them. `head` 'low' is a blunt point. `shafts`: the hood moulding in two orders, running on down both sides to the foot. `keystone`: a gilt keystone at the arch's point. `room`: a lit room set back behind the pane. `panel`: a plaque this tall under a window, a painted gilt panel sunk into an apron of dressed stone that hangs from the sill; `panelWide`: how far it reaches past the window on each side (none when absent or 0).
  */
-export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed' | 'low'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; shafts?: boolean; keystone?: boolean; rows?: number; every?: number; shift?: number; place?: 'wall' | 'bays'; tracery?: boolean; room?: boolean; panel?: number; panelWide?: number; hidden?: boolean };
+export type Openings = { id: string; name: string; kind: 'window' | 'door'; walls?: number[]; count: number; width: number; height: number; sill: number; head: 'flat' | 'round' | 'pointed' | 'low'; depth: number; frame: number; mullions: number; transom?: number; hood?: boolean; shafts?: boolean; keystone?: boolean; rows?: number; every?: number; shift?: number; place?: 'wall' | 'bays'; bayEvery?: number; tracery?: boolean; room?: boolean; panel?: number; panelWide?: number; hidden?: boolean };
 /**
  * A volume standing on columns (columns.ts): open below a beam `beam` metres deep at its top, with columns `width`
  * across about every `spacing` metres along the walls named in `walls` (every wall when absent), round or square.
@@ -71,9 +72,10 @@ export type Colonnade = { walls?: number[]; spacing: number; width: number; roun
  * `group`: the name of the group it belongs to, if any; a group's volumes are selected and moved as one. `style`: the
  * name of the building's stonework style it wears in place of its own courses and piers. `steps`: stairs down from its
  * top to its base. `openings`: its windows and doors. `colonnade`: it stands on columns
- * (and then has no openings).
+ * (and then has no openings). `features`: towers, chimneys, cross gables, a raised ridge, a porch (features.ts), grown into
+ * volumes of their own when drawn; such a grown volume names the one it grew from in `of`, and is never saved.
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; arcade?: Arcade; passages?: Passage[]; paint?: Record<string, string> };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; arcade?: Arcade; passages?: Passage[]; paint?: Record<string, string>; features?: Feature[]; of?: string };
 /**
  * An open arcade (arcade.ts): the volume is hollow, its walls `thick` metres thick, and the walls named in `walls`
  * (every wall when absent) open in arches down to the base, a pier between each two: about one arch every `bay`
@@ -105,7 +107,15 @@ export type Match = { img: [number, number]; at: V3 };
  * `profiles`: the building's own mouldings, by name; one named as a shared or built-in one (trim.ts) replaces it here.
  * `styles`: named sets of stonework that volumes wear by name, so one change reaches every volume wearing it.
  */
-export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; volumes: Volume[] };
+/**
+ * A building that is a range piece (range.ts): stood in a scene with its own length, storeys and roof. `stretch`: the
+ * stretch of the plan (x, in cells) that grows or shrinks with the length; what lies either side (end pavilions,
+ * towers) keeps its size. All of the plan when absent. `storey`: metres a storey adds; `storeys`: how many the file
+ * is drawn with. `main`: the volumes that take the storeys (every volume standing on the ground when absent); `roofs`:
+ * the volumes that take a placement's roof (the main ones when absent).
+ */
+export type RangeSpec = { stretch?: [number, number]; storey: number; storeys: number; main?: string[]; roofs?: string[] };
+export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; range?: RangeSpec; volumes: Volume[] };
 /** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
 export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][]; nor?: V3[] };
 export type Shell = { walls: Face[]; roof: Face[] };
@@ -119,6 +129,17 @@ export function area(p: Pt[]): number {
   let s = 0;
   for (let i = 0; i < p.length; i++) s += cross(p[i], p[(i + 1) % p.length]);
   return s / 2;
+}
+/** Whether no two of the outline's walls cross or touch, other than neighbours at their shared corner. */
+export function isSimple(p: Pt[]): boolean {
+  const n = p.length, side = (a: Pt, b: Pt, c: Pt) => cross(sub(b, a), sub(c, a));
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+    const a = p[i], b = p[(i + 1) % n], c = p[j], d = p[(j + 1) % n];
+    const d1 = side(c, d, a), d2 = side(c, d, b), d3 = side(a, b, c), d4 = side(a, b, d);
+    if (d1 * d2 <= EPS && d3 * d4 <= EPS && Math.max(a[0], b[0]) >= Math.min(c[0], d[0]) - EPS && Math.max(c[0], d[0]) >= Math.min(a[0], b[0]) - EPS && Math.max(a[1], b[1]) >= Math.min(c[1], d[1]) - EPS && Math.max(c[1], d[1]) >= Math.min(a[1], b[1]) - EPS) return false;
+  }
+  return true;
 }
 /** The polygon wound so its area is positive (every function below expects that). */
 export const wound = (p: Pt[]): Pt[] => (area(p) < 0 ? [...p].reverse() : p);
@@ -187,7 +208,8 @@ export function pushEdge(poly: Pt[], i: number, by: Pt): Pt[] | null {
   const out = poly.map((p): Pt => [p[0], p[1]]);
   out[i] = na; out[(i + 1) % n] = nb;
   const nd = sub(nb, na);
-  if (nd[0] * d[0] + nd[1] * d[1] < 1e-6 || area(out) * area(poly) <= 0 || !isConvex(out)) return null;
+  // an outline that bent inward may keep bending (it is drawn as wings) as long as no two walls cross
+  if (nd[0] * d[0] + nd[1] * d[1] < 1e-6 || area(out) * area(poly) <= 0 || !(isConvex(out) || (!isConvex(poly) && isSimple(out)))) return null;
   return out;
 }
 

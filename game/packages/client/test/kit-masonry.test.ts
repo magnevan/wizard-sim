@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { MASON, runFaces, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
+
+// The retaining walls (kit-masonry.ts): plain sections joined into runs, each built as one wall of the building system.
+// A wall along y = 10 from x 0 to 6 (u), turning down to y = 16 at x 6; the lower floor on its left (+y, then -x).
+const seg = (x: number, y: number, x2: number, y2: number, h = 6, low = 0): WallSeg => ({ x, y, x2, y2, h, low });
+const L = [seg(0, 10, 2, 10), seg(2, 10, 4, 10), seg(4, 10, 6, 10), seg(6, 10, 6, 12), seg(6, 12, 6, 14), seg(6, 14, 6, 16)];
+
+describe('masonry walls (kit-masonry.ts)', () => {
+  it('joins sections of one drop end to end into one run, in any order', () => {
+    const runs = wallRuns([...L].reverse());
+    expect(runs).toHaveLength(1);
+    expect(runs[0].pts).toEqual([[0, 10], [2, 10], [4, 10], [6, 10], [6, 12], [6, 14], [6, 16]]);
+    expect(runs[0].closed).toBe(false);
+  });
+  it('keeps walls of another drop apart', () => {
+    expect(wallRuns([...L, seg(10, 0, 12, 0, 3, 0)])).toHaveLength(2);
+  });
+  it('closes a loop round an island', () => {
+    const sq = [seg(0, 0, 0, 4), seg(0, 4, 4, 4), seg(4, 4, 4, 0), seg(4, 0, 0, 0)];
+    expect(wallRuns(sq).map((r) => r.closed)).toEqual([true]);
+  });
+  it('builds a run as a face, plinth, cornice and buttresses, its face toward the lower floor', () => {
+    const f = runFaces(wallRuns(L)[0])!;
+    expect(f.trim.length).toBeGreaterThan(20);
+    // the face of the first stretch (along y = 6 m, standing MASON.front out from it) looks toward +y, the lower floor
+    const front = f.wall.filter((w) => w.pts.every((p) => Math.abs(p[1] - 6 - MASON.front) < 1e-6));
+    expect(front.length).toBeGreaterThanOrEqual(1);
+    expect(front.every((w) => w.out[1] > 0.9)).toBe(true);
+    expect([...f.wall, ...f.trim].every((x) => x.pts.flat().every(Number.isFinite))).toBe(true);
+  });
+  it('stands no buttress on a low wall', () => {
+    const low = runFaces(wallRuns(L.map((s) => ({ ...s, h: 0.8 })))[0])!, tall = runFaces(wallRuns(L)[0])!;
+    expect(low.trim.length).toBeLessThan(tall.trim.length);
+  });
+});

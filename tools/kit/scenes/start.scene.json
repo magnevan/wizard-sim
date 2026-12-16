@@ -59,6 +59,7 @@
     {"kind": "vignette", "id": "l1", "piece": "vignette.lamp", "at": [4.5, 23.5], "front": "S"},
     {"kind": "vignette", "id": "l2", "piece": "vignette.lamp", "at": [5, 27], "front": "S"},
     {"kind": "vignette", "id": "statue", "piece": "dress.statue-founder", "at": [12.5, 5.5], "front": "S", "name": "the founder's statue, over the court where the opening starts"},
-    {"kind": "vignette", "id": "sundial", "piece": "dress.garth-sundial", "at": [9, 24], "front": "S", "name": "the sundial in the garth"}
+    {"kind": "vignette", "id": "sundial", "piece": "dress.garth-sundial", "at": [9, 24], "front": "S", "name": "the sundial in the garth"},
+    {"id": "gate-postern", "kind": "building", "building": "gate-postern", "at": [1.5, 25.5], "front": "W", "name": "the cloister's postern, between its wings, out to the north road and the yard"}
   ]
 }

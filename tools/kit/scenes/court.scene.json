@@ -137,8 +137,6 @@
     {"id": "r23", "kind": "round", "name": "the circle r 6 u round (-66, -8)", "centre": [14.5, 27], "r": 3},
     {"id": "r24", "kind": "round", "name": "the circle r 6 u round (66, -42)", "centre": [80.5, 10], "r": 3},
     {"id": "r25", "kind": "round", "name": "the circle r 5 u round (-17.3574, -32.272)", "centre": [39, 15], "r": 2.5},
-    {"id": "s1", "kind": "setpiece", "name": "gate-tower", "piece": "setpiece.gate-tower", "at": [45, 9], "front": "S"},
-    {"id": "s2", "kind": "setpiece", "name": "gate-tower", "piece": "setpiece.gate-tower", "at": [50, 9], "front": "S"},
     {"id": "s3", "kind": "setpiece", "name": "post", "piece": "setpiece.post", "at": [49.5, 31.5], "front": "S"},
     {"id": "s4", "kind": "setpiece", "name": "post", "piece": "setpiece.post", "at": [53.5, 31.5], "front": "S"},
     {"id": "s5", "kind": "setpiece", "name": "pier-round", "piece": "setpiece.pier-round", "at": [44, 54.5], "front": "S"},
@@ -146,8 +144,6 @@
     {"id": "s7", "kind": "setpiece", "name": "pier-round", "piece": "setpiece.pier-round", "at": [66, 13], "front": "S"},
     {"id": "s8", "kind": "setpiece", "name": "pier-round", "piece": "setpiece.pier-round", "at": [66, 19], "front": "S"},
     {"id": "s9", "kind": "setpiece", "name": "battery tower", "piece": "setpiece.battery-tower", "at": [80.5, 10], "front": "S"},
-    {"id": "s10", "kind": "setpiece", "name": "gate-pier", "piece": "setpiece.gate-pier", "at": [24.5, 13.5], "front": "S"},
-    {"id": "s11", "kind": "setpiece", "name": "gate-pier", "piece": "setpiece.gate-pier", "at": [24.5, 18.5], "front": "S"},
     {"id": "s12", "kind": "setpiece", "name": "bell tower", "piece": "setpiece.bell-tower", "at": [39, 15], "front": "S"},
     {"id": "s13", "kind": "setpiece", "name": "beacon", "piece": "setpiece.beacon", "at": [56, 15], "front": "S"},
     {"id": "s14", "kind": "setpiece", "name": "pier-round", "piece": "setpiece.pier-round", "at": [35.5, 15.5], "front": "S"},
@@ -210,6 +206,9 @@
     {"kind": "marker", "id": "door-workshops", "at": [58.4, 36.25], "name": "the workshops door, between its banners"},
     {"kind": "marker", "id": "armillary", "at": [47.5, 40], "tag": "landmark", "name": "the armillary"},
     {"kind": "marker", "id": "lookout-plaza", "at": [51.5, 30.5], "tag": "lookout", "name": "the overlook bay: a lookout over the sunk plaza (the pull-out test)"},
-    {"kind": "marker", "id": "lookout-plaza-at", "at": [47.5, 42], "name": "what the overlook bay shows: the plaza round the armillary"}
+    {"kind": "marker", "id": "lookout-plaza-at", "at": [47.5, 42], "name": "what the overlook bay shows: the plaza round the armillary"},
+    {"id": "gatehouse-north", "kind": "building", "building": "gate-standard", "at": [47.5, 11], "front": "S", "name": "the north gate: its towers set back north, the gate block toward the camera"},
+    {"id": "gatehouse-west", "kind": "building", "building": "gate-standard-side", "at": [25.75, 16.5], "front": "W", "name": "the west gate, on to the drill yard: its tower north of the road"},
+    {"id": "gatehouse-main", "kind": "building", "building": "gate-main-side", "at": [91.75, 16.5], "front": "W", "name": "the main gate at the east road's end, on to the battery: its tower north of the road, its frontispiece toward the court"}
   ]
 }

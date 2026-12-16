@@ -38,7 +38,7 @@ class RangeProblems(unittest.TestCase):
         t = time.time(); r = C.compile_scene(sc)
         self.assertLess(time.time() - t, 60)
         self.assertEqual([f['code'] for f in r['findings'] if f['severity'] == 'error'], ['building-range'])
-        self.assertEqual([b['building'] for b in r['buildings']], ['stone-demo', 'range-academy', 'range-academy', 'range-academy', 'gate-main', 'gate-standard', 'gate-postern'])
+        self.assertEqual([b['building'] for b in r['buildings']], ['stone-demo', 'range-academy', 'range-academy', 'range-academy', 'gate-main', 'gate-standard', 'gate-postern', 'gate-standard-side', 'gate-main-side'])
 
     def test_footings_under_a_stretched_end(self):
         # the yard's east edge lowered 0.6 m: the long range's east pavilion, put there by its stretch, gets a footing

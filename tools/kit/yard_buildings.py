@@ -8,6 +8,7 @@ roof (terraces t-ranges and t-armoury). This stands buildings there instead, rou
 - three range pieces (range-yard, the middle one range-yard-gate with its gate on the pit's axis) along chords of the
   arc, their fronts to the pit, joined at the kinks by round towers (yard-tower), and one tower at the free east end;
 - the armoury (yard-armoury) at the horseshoe's west end, its door to the rack;
+- the gate on the lane in from the north road (gate-standard-side), its tall tower north of the lane;
 - the ground under and just behind them a non-walk floor at the pit's height (t-ranges-foot, so the paving runs on
   under their walls), in front of them the pit's path, and behind them meadow at the rim's height (t-behind).
 And in the battery, its storehouse block (t-store) becomes battery-store on the rear yard's paving.
@@ -29,6 +30,7 @@ KINKS = [205, 248.3, 291.7, 322]
 TOWER_BACK = 4.6                  # u: a kink's tower stands this far behind the kink, on its bisector
 ARMOURY = (33, 192)               # the plan's armoury: its centre's radius and angle
 ARMOURY_FACE = 30                 # degrees its front turns from the pit's centre toward the south, so the game camera sees its door
+LANE_GATE = [49, 32]             # corner: the lane's gate (gate-standard-side), on the scene's marker 'gate'
 DEPTH = 9.0                       # u: how deep the ground under a range runs behind its front (the range is 8 u deep)
 
 corner = lambda u, v: [round((u - U0) / 2, 3), round((v - V0) / 2, 3)]
@@ -76,6 +78,8 @@ def layout():
     ax, ay = polar(r, a)
     objs.append({'id': 'armoury', 'kind': 'building', 'building': 'yard-armoury', 'at': corner(ax, ay), 'front': 'S',
                  'turn': bearing(-math.cos(math.radians(a + ARMOURY_FACE)), -math.sin(math.radians(a + ARMOURY_FACE))), 'name': 'the armoury: its door to the rack'})
+    # the gate on the lane in from the north road (the scene's marker 'gate'): its tower north of the lane, low toward the camera
+    objs.append({'id': 'gate-lane', 'kind': 'building', 'building': 'gate-standard-side', 'at': LANE_GATE, 'front': 'W', 'name': 'the yard\'s gate on the lane in from the north road'})
     return objs, chords
 
 

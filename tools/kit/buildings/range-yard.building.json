@@ -1,0 +1,201 @@
+{
+ "schema": 1,
+ "name": "range-yard",
+ "cell": 1.2,
+ "notes": "A range of the academy round the drill yard (tools/kit/scenes/yard.scene.json): an arcaded ground storey toward the pit, three calm storeys over it. A range piece stood round the yard's arc at its own length; its ends stand in the round towers at the arc's kinks (yard-tower), so it has no end pavilions. Stonework from range-academy.",
+ "range": {
+  "stretch": [
+   0,
+   10.0
+  ],
+  "storey": 3.4,
+  "storeys": 4,
+  "main": [
+   "m"
+  ],
+  "roofs": [
+   "m"
+  ]
+ },
+ "volumes": [
+  {
+   "id": "g",
+   "name": "arcade",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     10.0,
+     0
+    ],
+    [
+     10.0,
+     4
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "base": 0,
+   "top": 4.4,
+   "roof": {
+    "kind": "flat",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.1,
+    "verge": 0.1,
+    "thick": 0.2
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    }
+   ],
+   "arcade": {
+    "walls": [
+     2
+    ],
+    "bay": 2.6,
+    "pier": 0.8,
+    "thick": 0.7,
+    "spring": 2.5,
+    "head": "round",
+    "hood": true,
+    "impost": true,
+    "keystone": false
+   }
+  },
+  {
+   "id": "m",
+   "name": "range",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     10.0,
+     0
+    ],
+    [
+     10.0,
+     4
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "base": 4.4,
+   "top": 14.6,
+   "roof": {
+    "kind": "gable",
+    "pitch": 50,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.35,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.0,
+    "rake": 0.26,
+    "dormers": []
+   },
+   "courses": [
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    },
+    {
+     "id": "c4",
+     "name": "sill band",
+     "profile": "band",
+     "at": 0.75,
+     "from": "base",
+     "scale": 1.1,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p1",
+     "name": "pilasters",
+     "kind": "pilaster",
+     "place": "spaced",
+     "width": 0.5,
+     "depth": 0.2,
+     "spacing": 3.0,
+     "from": 0,
+     "to": 0.5
+    }
+   ],
+   "openings": [
+    {
+     "kind": "window",
+     "count": 1,
+     "width": 1.15,
+     "height": 2.1,
+     "sill": 0.9,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 1.2,
+     "hood": true,
+     "every": 3.4,
+     "tracery": true,
+     "room": true,
+     "keystone": false,
+     "id": "o1",
+     "name": "windows",
+     "walls": [
+      0,
+      2
+     ],
+     "rows": 3,
+     "place": "bays"
+    }
+   ],
+   "features": [
+    {
+     "id": "f1",
+     "name": "chimneys",
+     "kind": "chimneys",
+     "place": "ridge",
+     "count": 2,
+     "width": 1.2,
+     "depth": 0.7,
+     "rise": 1.4
+    }
+   ]
+  }
+ ]
+}

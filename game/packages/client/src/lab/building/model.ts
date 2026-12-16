@@ -75,7 +75,24 @@ export type Colonnade = { walls?: number[]; spacing: number; width: number; roun
  * (and then has no openings). `features`: towers, chimneys, cross gables, a raised ridge, a porch (features.ts), grown into
  * volumes of their own when drawn; such a grown volume names the one it grew from in `of`, and is never saved.
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; paint?: Record<string, string>; features?: Feature[]; of?: string };
+export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; arcade?: Arcade; passages?: Passage[]; paint?: Record<string, string>; features?: Feature[]; of?: string };
+/**
+ * An open arcade (arcade.ts): the volume is hollow, its walls `thick` metres thick, and the walls named in `walls`
+ * (every wall when absent) open in arches down to the base, a pier between each two: about one arch every `bay`
+ * metres, piers `pier` wide (the end ones at least the wall's thickness and a bit, so an arch never runs into the
+ * wall it meets). Each arch springs `spring` metres above the base under a round, pointed or low head (lowered to fit
+ * under the wall top when it would not). `hood`: a moulding round each head on the outside; `impost`: a block on
+ * each pier where its arch springs; `keystone`: a gilt keystone at each crown. Walked through: only the piers and the
+ * unopened walls stand in the way (compile.py). No windows or doors on its arcaded walls (they would stand in the arches).
+ */
+export type Arcade = { walls?: number[]; bay: number; pier: number; thick: number; spring: number; head: 'round' | 'pointed' | 'low'; hood?: boolean; impost?: boolean; keystone?: boolean };
+/**
+ * A gate passage (arcade.ts): an arched way straight through the volume, entering by wall `wall` (an edge of the
+ * wound footprint) at its middle moved `shift` metres along it, `width` wide and `height` tall to the crown, out
+ * through whichever wall it meets on the far side. A vaulted tunnel joins the two arches; `hood` and `keystone` dress
+ * both faces as an arcade's arches. The volume is solid either side of it and walked through it (compile.py).
+ */
+export type Passage = { id: string; name: string; wall: number; shift?: number; width: number; height: number; head: 'round' | 'pointed' | 'low' | 'flat'; hood?: boolean; impost?: boolean; keystone?: boolean; hidden?: boolean };
 /**
  * The parts of a volume that can be painted, by key, and what each is called. `paint` on a volume names a paint
  * (surface.ts paints()) for any of them; a part with none wears what it is built with.

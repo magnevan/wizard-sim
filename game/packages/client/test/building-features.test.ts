@@ -21,6 +21,20 @@ const v0 = hall();
 /** building_features.py's ground volumes for a building; throws if python3 or the script fails, since compile.py would too. */
 const ground = (d: Building): Volume[] => JSON.parse(execFileSync('python3', ['-c', 'import json,sys; from building_features import ground_volumes; print(json.dumps(ground_volumes(json.load(sys.stdin))))'], { cwd: KIT, input: JSON.stringify(d) }).toString());
 
+/** Where building_features.py's ground volumes and features.ts's differ for a building: ids only on one side, or a different outline, height, steps or colonnade. */
+function parity(d: Building): string[] {
+  const py = ground(d) as { id: string; poly: Pt[]; base: number; top: number; steps?: { walls: number[] }; colonnade?: { walls: number[] } }[];
+  const ts = expand(d).volumes.filter((v) => v.base <= 0.05 || v.colonnade), bad: string[] = [];
+  const want = new Map(ts.map((v) => [v.id, v]));
+  for (const v of py) {
+    const t = want.get(v.id);
+    if (!t) { bad.push(`${v.id}: only in python`); continue; }
+    want.delete(v.id);
+    if (JSON.stringify([v.poly, v.base, v.top, v.steps?.walls, v.colonnade?.walls]) !== JSON.stringify([t.poly, t.base, t.top, t.steps?.walls, t.colonnade?.walls])) bad.push(`${v.id}: differs`);
+  }
+  bad.push(...[...want.keys()].map((k) => `${k}: only in features.ts`));
+  return bad;
+}
 describe('silhouette features', () => {
   it('a building without features is drawn as it is', () => {
     const d = doc(hall());
@@ -96,24 +110,20 @@ describe('silhouette features', () => {
   });
   it('compile.py lays out the ground parts as features.ts does (building_features.py)', () => {
     const d = JSON.parse(readFileSync(join(KIT, 'buildings/academy-hall-rich.building.json'), 'utf8')) as Building;
-    // plus a ground tower at the corners and a flush gable, which has none
     // plus a ground tower at the corners, a low turret (on the ground too), a flush gable, which has none, pavilions too
     // many for their wall, a porch's wall halfway between two (both round it the same way) and features missing a number
     const v = d.volumes[0], cg = newFeature(v, 'crossGable', d.cell) as Feature;
     v.features!.push({ ...newTurret(v, d.cell), id: 'f9', from: 0, shape: 'square' }, { ...newTurret(v, d.cell), id: 'f10', from: 1.2 }, { ...cg, id: 'f8', out: 0 } as Feature,
       { ...cg, id: 'f11', walls: undefined, count: 40, out: 0.4 } as Feature, ...(['width', 'count'] as const).map((k, i) => ({ ...cg, id: `f2${i}`, [k]: k === 'count' ? '2' : undefined }) as unknown as Feature));
     v.features = v.features!.map((f) => (f.kind === 'porch' ? { ...f, wall: 1.5 } : f));
-    const py = ground(d) as { id: string; poly: Pt[]; base: number; top: number; steps?: { walls: number[] }; colonnade?: { walls: number[] } }[];
-    const ts = expand(d).volumes.filter((v) => v.base <= 0.05 || v.colonnade), bad: string[] = [];
-    const want = new Map(ts.map((v) => [v.id, v]));
-    for (const v of py) {
-      const t = want.get(v.id);
-      if (!t) { bad.push(`${v.id}: only in python`); continue; }
-      want.delete(v.id);
-      if (JSON.stringify([v.poly, v.base, v.top, v.steps?.walls, v.colonnade?.walls]) !== JSON.stringify([t.poly, t.base, t.top, t.steps?.walls, t.colonnade?.walls])) bad.push(`${v.id}: differs`);
-    }
-    bad.push(...[...want.keys()].map((k) => `${k}: only in features.ts`));
-    expect(bad).toEqual([]);
+    expect(parity(d)).toEqual([]);
+  });
+  it('compile.py agrees on features grown from an arcade and a pierced gatehouse (start-cloister)', () => {
+    const d = JSON.parse(readFileSync(join(KIT, 'buildings/start-cloister.building.json'), 'utf8')) as Building, by = (id: string) => d.volumes.find((x) => x.id === id)!;
+    for (const id of ['v12', 'v13', 'v14']) expect(by(id)).toBeTruthy();
+    by('v12').features = [{ ...newTurret(by('v12'), d.cell), id: 'f1', from: 0 }, { ...(newFeature(by('v12'), 'crossGable', d.cell) as Feature), id: 'f2', out: 0.5 } as Feature];
+    by('v13').features = [{ ...newFeature(by('v13'), 'porch', d.cell), id: 'f1' }, { ...newFeature(by('v13'), 'tower', d.cell), id: 'f2' }];
+    expect(parity(d)).toEqual([]);
   });
   it('a feature of an unknown kind or missing a number is not grown, here or in compile.py', () => {
     const bad = [{ id: 'x', name: 'odd', kind: 'gazebo' }, { ...newFeature(v0, 'tower', 1), id: 'y', width: '3' }, { ...newFeature(v0, 'porch', 1), id: 'z', depth: undefined }, { ...newFeature(v0, 'chimneys', 1), id: 'w', walls: 'all' }] as unknown as Feature[];

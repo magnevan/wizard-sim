@@ -17,7 +17,7 @@
     {"id": "t-cistern", "glyph": "G", "name": "the cistern's rim", "h": 0, "mat": "weathered", "edge": "parapet"},
     {"id": "t-basin", "glyph": "K", "name": "the cistern's basin", "h": -0.9, "mat": "paving", "edge": "steps"},
     {"id": "t-campus", "glyph": "B", "name": "the academy buildings (placeholders)", "h": 8, "mat": "roof", "edge": "wall", "walk": false},
-    {"id": "t-halls", "glyph": "k", "name": "the north road's academy halls' ground (the building academy-hall stands on it)", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
+    {"id": "t-halls", "glyph": "k", "name": "the north road's academy halls' ground (the building academy-hall-rich stands on it)", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
     {"id": "t-ward", "glyph": "F", "name": "the ward line and its field", "h": 4, "mat": "meadow", "edge": "parapet"},
     {"id": "t-pylon", "glyph": "P", "name": "the pylons", "h": 10, "mat": "roof", "edge": "wall", "walk": false},
     {"id": "t-battery", "glyph": "T", "name": "the battery", "h": 6, "mat": "setts", "edge": "parapet"},
@@ -284,7 +284,7 @@
     "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
   ],
   "objects": [
-    {"kind": "building", "id": "hall-1", "building": "academy-hall", "at": [143, 83], "front": "E", "name": "an academy hall on the north road (north of the road to the yard), its front to the north road"},
+    {"kind": "building", "id": "hall-1", "building": "academy-hall-rich", "at": [143, 83], "front": "E", "name": "an academy hall on the north road (north of the road to the yard), its front to the north road"},
     {"kind": "building", "id": "hall-2", "building": "academy-lodge", "at": [143, 101.5], "front": "N", "name": "an academy lodge on the north road (south of the road to the yard), its front to the road to the yard"},
     {"id": "f-back-gate", "kind": "flight", "name": "the back gate: up to the ward field", "head": [[153, 74.5], [157, 74.5]]},
     {"id": "f-battery-bridge", "kind": "flight", "name": "the gorge bridge up into the battery", "head": [[282.5, 52], [282.5, 56]]},

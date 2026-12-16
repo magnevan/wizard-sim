@@ -140,7 +140,8 @@ export class StandinNotes {
         return;
       }
       // the Spark guard's Retreat blinks too: guards.ts draws it in Lightning's bolts, not as Shield's blink
-      case 'blink': add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark ? { real: ['guards'] } : {}); return;
+      // (only the guard's own blink, which comes with its 'spark' move: a Shield Blink cast while holding the Spark is still Shield's)
+      case 'blink': add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark && w.events.some(m => m.kind === 'move' && m.who === e.who && m.text === 'spark') ? { real: ['guards'] } : {}); return;
       case 'freeze': add('freeze', {}); return;
       case 'shatter': add('shatter', {}); return;
       case 'cast': {

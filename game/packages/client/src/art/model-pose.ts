@@ -389,6 +389,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const infuse = { value: 0 }, hideOnSteam: THREE.Object3D[] = [];
   const wet = { value: 0 }, frozen = { value: 0 };
   const u: BodyUniforms = { flash, seat, infuse, tint, wet, frozen };
+  const PER_GUARD = new Set(['uHit', 'uOpen', 'uSize', 'uCoat', 'uCrest', 'uCut']);
   const dress = (src: SourceMat, fx = 0, infused = false): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, infused));
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -397,8 +398,9 @@ export function instance(slug: string, m: Model, look: Look): Inst {
     // the guards' own effect materials (guard-glass.ts, guard-water.ts) keep their look, and their copy keeps the shared clock
     // why: code/2026-12-15-guard-effect-materials
     if (src.userData?.guardGlass) {
-      const own = (src as unknown as THREE.ShaderMaterial).clone();
-      own.uniforms.uTime = (src as unknown as THREE.ShaderMaterial).uniforms.uTime;
+      // clone() copies every uniform; only the per-guard ones stay copies, the rest (clock, F2 Tune's glass and coat knobs) stay shared
+      const shared = (src as unknown as THREE.ShaderMaterial).uniforms, own = (src as unknown as THREE.ShaderMaterial).clone();
+      for (const k of Object.keys(shared)) if (!PER_GUARD.has(k)) own.uniforms[k] = shared[k];
       mesh.material = own;
     } else mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
     mesh.frustumCulled = false;

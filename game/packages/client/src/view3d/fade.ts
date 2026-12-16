@@ -24,11 +24,11 @@ import type { Occluder } from './kit-scene';
 
 /**
  * The fade's knobs, in one place; `?fadeKnobs=ghost=0.1,in=0.2` (Tune › URL options › Fade knobs) overrides any of them live.
- * ghost: the share of a faded volume's pixels kept (0 gone, 1 whole). low: how high (u) its foot stays whole. soft: how
- * far (u) above that it thins to the ghost. in, out: seconds a volume takes to fade out of the way and back.
+ * ghost: the share of a faded volume's pixels kept (0 gone, 1 whole). low: how high (u) the foot of its walls and
+ * plinth course stays whole (0: none of it stays). soft: how far (u) above that it thins to the ghost. in, out: seconds a volume takes to fade out of the way and back.
  * hole: the circle's radius in wizard heights on screen. rate: how fast the circle opens and closes (per second).
  */
-export const FADE_DEFAULTS = { ghost: 0.12, low: 1.2, soft: 0.05, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
+export const FADE_DEFAULTS = { ghost: 0.12, low: 0.3, soft: 0.05, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
 export const FADE = { ...FADE_DEFAULTS };
 type Knob = keyof typeof FADE_DEFAULTS;
 /** Each knob's sensible range: an override outside it is clamped (a rate or time at 0 or below would never settle). */
@@ -72,6 +72,13 @@ const float BAYER[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1.
 const CUT_FRAG = `
   {
   float keep = 1.0;
+  CUT_HOLE
+  CUT_VOL
+  ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
+  if (keep < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
+  }`;
+/** The circle round each wizard (not on a building, which fades by whole volumes). */
+const HOLE_FRAG = `
   for (int i = 0; i < ${MAX_CUTS}; i++) {
     if (i >= cutN) break;
     vec4 c = cutP[i];
@@ -79,19 +86,18 @@ const CUT_FRAG = `
     float r = length(gl_FragCoord.xy - c.xy) / max(1.0, c.z * cutK);
     if (r >= 1.0) continue;
     keep = min(keep, mix(0.15, 1.0, smoothstep(0.55, 1.0, r)));   // mostly open in the middle, closing toward the rim
-  }
-  CUT_VOL
-  ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
-  if (keep < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
   }`;
-/** A building's volume fade: its volume's amount, thinning from its foot up (cutGhost: ghost, low, soft). */
+/**
+ * A building's volume fade: its volume's amount, all of it to the ghost but the foot of its walls and plinth course
+ * (`vFadeKeep`), which stay up to `low` (cutGhost: ghost, low, soft).
+ */
 const VOL_DECL = `
 uniform float cutVol[${MAX_VOLS}]; uniform float cutBase[${MAX_VOLS}]; uniform vec3 cutGhost;
-varying float vFadeVol; varying float vCutY;`;
+varying float vFadeVol; varying float vFadeKeep; varying float vCutY;`;
 const VOL_FRAG = `
   int vi = int(vFadeVol + 0.5);
   if (vi >= 0 && vi < ${MAX_VOLS}) {
-    float up = smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase[vi]);
+    float up = vFadeKeep > 0.5 ? smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase[vi]) : 1.0;
     keep = min(keep, mix(1.0, cutGhost.x, cutVol[vi] * up));
   }`;
 
@@ -315,15 +321,15 @@ export class Fader {
         prev.call(m, sh, r);
         Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutBase: base } : {});
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${byVol ? VOL_DECL : ''}`)
-          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', byVol ? '' : HOLE_FRAG).replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
         if (byVol) VERT(sh);
       };
       c.customProgramCacheKey = () => `${key()}|cut${byVol ? 'v' : ''}`;
       return c;
     };
     const VERT = (sh: { vertexShader: string }) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol; varying float vCutY;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol; vCutY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; attribute float fadeKeep; varying float vFadeVol; varying float vFadeKeep; varying float vCutY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol; vFadeKeep = fadeKeep; vCutY = (modelMatrix * vec4(transformed, 1.0)).y;');
     };
     // the shadow pass draws a volume's shadow thinned as the volume is
     const shadow = (): THREE.Material => {

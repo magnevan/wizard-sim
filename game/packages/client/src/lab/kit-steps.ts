@@ -505,19 +505,19 @@ export function stepFoot(line: Pt[], reach: number, closed: boolean): { p: Pt; o
 }
 
 /** A tuft of grass to grow where the steps meet a lawn (kit-ground.ts marginGrass): x, y in u, h the floor's height in metres, (nx, ny) the way out from the steps. */
-export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number };
+export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number; /** how big a tuft it is (1: the steps'), rooted closer in and in fuller runs when over 1 */ s?: number };
 /** m: how far apart the foot's tufts are walked (the plants' hems': kit-ground.ts). */
 const TUFT_STEP = 0.26 * 0.6;
 /** The tufts along a run's foot, walked at TUFT_STEP (marginGrass keeps those that stand on lawn at the floor's height). */
-export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: number): FootTuft[] {
+export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: number, step = TUFT_STEP, s?: number): FootTuft[] {
   const out: FootTuft[] = [], n = foot.length, m = closed ? n : n - 1;
   let carry = 0;
   for (let i = 0; i < m; i++) {
     const a = foot[i], b = foot[(i + 1) % n], l = len(sub(b.p, a.p));
     let t = carry;
-    for (; t < l; t += TUFT_STEP) {
+    for (; t < l; t += step) {
       const f = t / l, o = unit([a.out[0] + (b.out[0] - a.out[0]) * f, a.out[1] + (b.out[1] - a.out[1]) * f]);
-      out.push({ x: (a.p[0] + (b.p[0] - a.p[0]) * f) * M, y: (a.p[1] + (b.p[1] - a.p[1]) * f) * M, h: low, nx: o[0], ny: o[1] });
+      out.push({ x: (a.p[0] + (b.p[0] - a.p[0]) * f) * M, y: (a.p[1] + (b.p[1] - a.p[1]) * f) * M, h: low, nx: o[0], ny: o[1], ...(s ? { s } : {}) });
     }
     carry = t - l;   // (what's left of the step runs on into the next segment, however short this one)
   }

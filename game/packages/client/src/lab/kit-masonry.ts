@@ -44,10 +44,16 @@ function vnoise(x: number, z: number): number {
   return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
 }
 const MOSS = new THREE.Color(0x8aa058), DAMP = new THREE.Color(0x77756a);
+/** A stable random number (0..1) for a block, from where it stands in the world and which block it is. */
+const hash = (a: number, b: number, c = 0) => { const t = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return t - Math.floor(t); };
+/** A block's own tone: a little lighter or darker, warmer or cooler than its neighbours. */
+const blockTone = (r1: number, r2: number) => new THREE.Color(1, 1, 1).multiplyScalar(0.8 + 0.26 * r1).multiply(new THREE.Color(1 + 0.04 * (r2 - 0.5), 1, 1 - 0.06 * (r2 - 0.5)));
 
 /** Quads with flat normals and a colour per corner, in the section's frame; one mesh per material. */
 class Quads {
   p: number[] = []; n: number[] = []; c: number[] = [];
+  /** Multiplied into the colour of every face added from now on (a block's own tone). */
+  k = new THREE.Color(1, 1, 1);
   constructor(readonly tone: (x: number, y: number, z: number) => THREE.Color) {}
   /** a, b, c, d anticlockwise seen from outside. */
   quad(a: number[], b: number[], c: number[], d: number[]) {
@@ -57,7 +63,7 @@ class Quads {
     nrm.normalize();
     for (const v of [A, B, C, A, C, D]) {
       this.p.push(v.x, v.y, v.z); this.n.push(nrm.x, nrm.y, nrm.z);
-      const t = this.tone(v.x, v.y, v.z); this.c.push(t.r, t.g, t.b);
+      const t = this.tone(v.x, v.y, v.z).multiply(this.k); this.c.push(t.r, t.g, t.b);
     }
   }
   /** An extruded profile: points [z, y] round it (either way round; it is convex), from x0 to x1, its ends capped if asked. */
@@ -139,7 +145,15 @@ export function masonWall(g: THREE.Group, L: number, h: number, low: number, end
   body.box(0, L, base, copBot, -0.45, 0, rows, 0.5, open0, open1);
   // the plinth: battered from plinthOut at the ground to the face at its top, run past a turn so the corner closes
   const pO = MASON.plinthOut, px0 = turn0 ? -pO : 0, px1 = turn1 ? L + pO : L;
-  plinth.prism([[-0.45, base], [pO, base], [pO, yOf(low) + 0.05], [0.06, foot - 0.1], [0, foot], [-0.45, foot]], px0, px1, open0, open1);
+  // laid as two blocks a section, each its own tone, standing a hair in or out, its top arris chipped by its own amount
+  const [sx, sz] = W(0, 0), split = L * (0.35 + 0.3 * hash(sx, sz, 1)), GAP = 0.012;
+  for (const [b0, b1, i] of [[px0, split, 0], [split, px1, 1]] as number[][]) {
+    const r = (c: number) => hash(sx, sz, 10 + i * 7 + c), pj = (r(0) - 0.5) * 0.07, ch = r(1) > 0.5 ? 0.03 + 0.1 * r(2) : 0.012;
+    plinth.k = blockTone(r(3), r(4));
+    plinth.prism([[-0.45, base], [pO + pj, base], [pO + pj, yOf(low) + 0.05], [0.06 + pj * 0.5, foot - 0.1 - ch], [-ch * 0.5, foot], [-0.45, foot]],
+      b0 + (i === 1 || !open0 ? GAP : 0), b1 - (i === 0 || !open1 ? GAP : 0), true, true);
+  }
+  plinth.k = new THREE.Color(1, 1, 1);
   // the coping, with a drip, run past a turn
   const cO = MASON.copOut, cx0 = turn0 ? -cO : 0, cx1 = turn1 ? L + cO : L;
   dressed.prism([[-0.5, copBot], [0.04, copBot], [0.04, copBot + 0.07], [cO, copBot + 0.1], [cO, top - 0.04], [cO - 0.04, top], [-0.5, top]], cx0, cx1, open0, open1);
@@ -149,9 +163,27 @@ export function masonWall(g: THREE.Group, L: number, h: number, low: number, end
     const hw = MASON.pierHalf, out = MASON.pierOut, fo = MASON.pierFoot, setY = Math.min(copBot - 0.6, foot + yOf(Math.min(1.4, drop * 0.3)));
     // this section's share of it: half on a straight run, past the vertex by its depth at a turn (so it clasps the corner)
     const a = x === 0 ? (kind >= 2 ? -fo - 0.02 : 0) : L - hw, b = x === 0 ? hw : (kind >= 2 ? L + fo + 0.02 : L);
-    dressed.prism([[-0.2, base], [fo, base], [fo, setY], [out, setY + 0.35], [out, copBot], [-0.2, copBot]], a, b, x !== 0 || kind >= 2, x === 0 || kind >= 2);
-    // the coping steps out over the pier
-    dressed.prism([[0, copBot - 0.02], [out + 0.06, copBot - 0.02], [out + 0.1, copBot + 0.08], [out + 0.1, top - 0.04], [out + 0.06, top], [0, top]], a - 0.06, b + 0.06);
+    // laid in courses of dressed blocks, each a hair wider or narrower and its own tone, a hair proud or shy of the
+    // face and its top arris chipped by its own amount; the set-off one sloped stone. A block's draw is keyed to the pier's
+    // place in the world, so the halves either side of a straight run's pier agree.
+    const [vx, vz] = W(x, 0), cap0 = x !== 0 || kind >= 2, cap1 = x === 0 || kind >= 2, GAP = 0.012;
+    const courses: [number, number, boolean][] = [];
+    const lay = (y0: number, y1: number) => { const n = Math.max(1, Math.round((y1 - y0) / 0.5)); for (let k = 0; k < n; k++) courses.push([y0 + ((y1 - y0) * k) / n, y0 + ((y1 - y0) * (k + 1)) / n, false]); };
+    lay(base, setY); courses.push([setY, setY + 0.35, true]); lay(setY + 0.35, copBot);
+    courses.forEach(([y0, y1, slope], k) => {
+      const r = (c: number) => hash(vx, vz, 30 + k * 5 + c), pj = (r(0) - 0.5) * 0.05, ch = r(1) > 0.35 ? 0.04 + 0.12 * r(2) : 0.015;
+      const longer = (r(5) - 0.5) * 0.05, ya = y0, yb = y1 - (k === courses.length - 1 ? 0 : GAP);
+      const p = (y1 <= setY + 1e-6 ? fo : out) + pj;
+      dressed.k = blockTone(r(3), r(4));
+      const prof = slope ? [[-0.2, ya], [fo + pj, ya], [fo + pj, ya + 0.06], [out + pj, yb], [-0.2, yb]]
+        : [[-0.2, ya], [p, ya], [p, yb - ch], [p - ch, yb], [-0.2, yb]];
+      dressed.prism(prof, x === 0 ? a : a - longer, x === 0 ? b + longer : b, cap0, cap1);
+    });
+    // the coping steps out over the pier: one cap stone, its corners knocked
+    const r = (c: number) => hash(vx, vz, 90 + c), ch = 0.03 + 0.06 * r(0);
+    dressed.k = blockTone(r(1), r(2));
+    dressed.prism([[0, copBot - 0.02], [out + 0.06, copBot - 0.02], [out + 0.1, copBot + 0.08], [out + 0.1, top - 0.04 - ch], [out + 0.06 - ch, top], [0, top]], a - 0.06, b + 0.06);
+    dressed.k = new THREE.Color(1, 1, 1);
   }
   for (const [q, m] of [[body, mats.body], [dressed, mats.dressed], [plinth, mats.foot]] as [Quads, THREE.Material][]) { const mesh = q.mesh(m); if (mesh) { mesh.name = 'masonry'; g.add(mesh); } }
 }

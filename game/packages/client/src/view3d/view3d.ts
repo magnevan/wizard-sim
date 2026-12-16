@@ -15,8 +15,8 @@ import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
-import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, sunAt, type Mood } from '../lab/mood';
-import { bakeLamps } from '../lab/lamp-bake';
+import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
+import { bakeHeights, bakeLamps } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
@@ -82,6 +82,8 @@ export class View3D implements GameView {
   mood: Mood = MOODS.day;
   /** The night's lamp light (lab/lamp-bake.ts) and the glow at each lamp's head. */
   private lampMap: THREE.WebGLRenderTarget | null = null;
+  /** The scene's heights from above, while the mood has contact shade (lamp-bake.ts bakeHeights). */
+  private heightMap: THREE.WebGLRenderTarget | null = null;
   private lampGlow = new THREE.Group();
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
@@ -147,18 +149,22 @@ export class View3D implements GameView {
    */
   setMood(): void {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
-    const m = (this.mood = applyMood(opt('mood') ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.setShadowSize(this.shadowAsk);
     this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
+    this.heightMap?.dispose(); this.heightMap = null; MOOD_U.mdHeight.value = null;
     for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }
-    const lamps = this.kit.lamps;
+    const lamps = this.kit.lamps, [w, d] = this.kit.data.size;
+    // trees come out of their batches for a bake, so they can be left out of it
+    const trees = this.kit.canopies, batch = this.kit.batch;
+    const bake = <T>(fn: () => T): T => { for (const p of trees) batch?.cut(p, true); try { return fn(); } finally { for (const p of trees) batch?.cut(p, false); } };
+    if (m.contact) {
+      // the contact shade reads the scene's heights (kit-ground.ts cloudify)
+      this.heightMap = bake(() => bakeHeights(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees));
+      MOOD_U.mdHeight.value = this.heightMap.texture; MOOD_U.mdHBox.value.set(0, 0, 1 / w, 1 / d);
+    }
     if (m.lamps > 0 && lamps.length) {
-      const [w, d] = this.kit.data.size;
-      // trees come out of their batches for the bake, so they can be left out of it
-      const trees = this.kit.canopies, batch = this.kit.batch;
-      for (const p of trees) batch?.cut(p, true);
-      this.lampMap = bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, trees);
-      for (const p of trees) batch?.cut(p, false);
+      this.lampMap = bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, trees));
       MOOD_U.mdLamp.value = this.lampMap.texture; MOOD_U.mdLampBox.value.set(0, 0, 1 / w, 1 / d);
       const k = MOOD_U.mdLampOn.value;
       for (const l of lamps) {
@@ -180,6 +186,7 @@ export class View3D implements GameView {
     this.kit.dispose();
     this.ground.dispose();
     this.lampMap?.dispose();
+    this.heightMap?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.hudCanvas.remove();

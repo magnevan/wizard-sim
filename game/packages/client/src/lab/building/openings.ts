@@ -105,7 +105,8 @@ export function placedOpenings(v: Volume, doc: Building, walls: Face[], lost?: L
         const bays: [number, number][] = [];
         if (o.place === 'bays') { let t = 0; for (const [p0, p1] of [...piers, [len, len] as [number, number]]) { if (p0 - t > 0.3) bays.push([t, p0]); t = Math.max(t, p1); } }
         else bays.push([0, len]);
-        for (const [b0, b1] of bays) for (let k = 0; k < count; k++) {
+        const every = o.place === 'bays' ? Math.max(1, Math.round(o.bayEvery ?? 1)) : 1, first = Math.floor((bays.length - 1) / 2) % every;
+        for (const [b0, b1] of bays.filter((_, j) => j % every === first)) for (let k = 0; k < count; k++) {
           const tc = b0 + ((b1 - b0) * (k + 0.5)) / count + (o.shift ?? 0), shape = outline(o, tc, z0), x0 = shape[0][0], x1 = shape[1][0];
           // a door stands on the floor, so its foot may sit on the wall's own foot
           if (!shape.every((p, j) => holds(p) || (j < 2 && o.sill <= 0.01 && holds([p[0], p[1] + 0.06])))) { lost?.push({ o, why: 'fit' }); continue; }

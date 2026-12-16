@@ -113,6 +113,7 @@ Nothing proposed.
 - 2026-12-15 · [A building may stand across terrace levels: it keeps its main terrace and gets footings down to lower ground](code/2026-12-15-buildings-across-terraces.md)
 - 2026-12-15 · [Cliffs, ramps and the sea are dressed by rule across the one world](code/2026-12-15-cliffs-ramps-water-by-rule.md)
 - 2026-12-15 · [The guards' effect materials skip the body's lit look and keep the shared clock](code/2026-12-15-guard-effect-materials.md)
+- 2026-12-15 · [Retaining walls and parapets are walls of the building system, built by rule, with no repeated plaques](code/2026-12-15-masonry-walls-by-rule.md)
 - 2026-12-15 · [The morning's haze is height fog below the party, in three.js's fog chunks](code/2026-12-15-morning-height-haze.md)
 - 2026-12-15 · [The start's cloister and the north road's halls are kit buildings standing on flat ground terraces](code/2026-12-15-opening-ranges-as-kit-buildings.md)
 - 2026-12-15 · [Styles of old paving are floor materials of their own, laid and painted as weathered is](code/2026-12-15-stone-styles.md)

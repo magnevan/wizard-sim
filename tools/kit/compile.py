@@ -1107,11 +1107,8 @@ def compile_scene(sc):
         var = None
         if piece == 'edge.wall.straight':
             var = 'window' if (math.floor(mid[0]) + math.floor(mid[1])) % 2 == 0 else 'plain'     # by position, so an edit elsewhere never flips it
-        # a niche in a tall retaining wall: every third straight section of a long run, never next to a flight's head
-        if piece in ('edge.retain.straight', 'edge.parapet.straight') and T[ter]['h'] - lower >= 2.0 and (round(ax) + round(ay)) % 3 == 0 \
-                and all(math.hypot(mid[0] - e[0], mid[1] - e[1]) > 2.0 for e in ends_at) \
-                and any(abs(t['h'] - lower) < 1e-6 and t.get('walk', True) and t.get('edge') != 'wall' for t in T.values()):   # seen from ground people walk on
-            var = 'niche'
+        # (no niche by rule: a plaque every few sections read as a repeat along a long wall; a scene asks for one where it
+        # means something, by an edge override. why: code/2026-12-15-masonry-walls-by-rule)
         if over:
             used_over.add(over['id'])
             v = over.get('v', 'plain')
@@ -1436,6 +1433,29 @@ def compile_scene(sc):
                                     inst.append(dict(p=pc_, x=s[0][0] * G, y=s[0][1] * G, x2=s[1][0] * G, y2=s[1][1] * G, h=T[s[2]]['h'],
                                                      low=s[3], src=d_['id'], paths=mine, **v_))
                                 at += L
+            elif rule.get('along') == 'foot':    # planting against a wall's foot: tufts, flowers, small shrubs on the ground below
+                # {along: foot, edges: [edge kinds], min_drop (m), spacing (u), chance, inset (cells out from the face),
+                # mats: [lower floor mats]}: along each section, points spacing apart (jittered), each kept by chance
+                on_ = rule.get('edges', ['retain', 'parapet']); step = rule.get('spacing', 3.0) / G; mats = rule.get('mats')
+                for s in allsegs:
+                    if s[4] not in on_ or T[s[2]]['h'] - s[3] < rule.get('min_drop', 1.0): continue
+                    lg = low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)))
+                    if mats and T.get(lg, {}).get('mat') not in mats: continue
+                    (ax, ay), (bx, by) = s[0], s[1]; L = math.hypot(bx - ax, by - ay)
+                    if L < 1e-6: continue
+                    ux, uy = (bx - ax) / L, (by - ay) / L; nx_, ny_ = -uy, ux          # toward the lower floor
+                    t = rng.uniform(0, step)
+                    while t < L:
+                        if rng.random() < rule.get('chance', 0.5):
+                            out = rule.get('inset', 0.35) * rng.uniform(0.8, 1.3)
+                            px, py = ax + ux * t + nx_ * out, ay + uy * t + ny_ * out
+                            # (low planting, walked through: only the point need be on walkable ground at the foot, clear of set pieces)
+                            g_ = [u for c_, u in floor_u.items() if abs(T[c_]['h'] - s[3]) < 1e-6 and T[c_].get('walk', True)]
+                            pt_ = Point(px, py)
+                            if ok_at(px, py) and any(u.buffer(1e-6).contains(pt_) for u in g_) and not any(z.contains(pt_) for z in solid):
+                                put(rule['put'], px, py, s[3], rng.uniform(0, 2 * math.pi))
+                                inst[-1]['scale'] = round(inst[-1].get('scale', 1.0) * rule.get('scale', 1.0), 3)
+                        t += step * rng.uniform(0.7, 1.3)
             elif rule.get('along') == 'road':    # kerbs between a pavement and a road: lamps on the pavement side
                 step = rule.get('spacing', 9) / G; inset = rule.get('inset', 0.6); acc = step / 2
                 for s in allsegs:

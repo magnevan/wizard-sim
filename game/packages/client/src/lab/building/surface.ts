@@ -94,7 +94,7 @@ export const PAINTS = ['wall stone', 'dressed stone', 'warm stone', 'pale limest
 export const surfacesReady = () => Promise.all(loading).then(() => undefined);
 
 const PARS = /* glsl */`
-uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone, pShoulder; uniform vec4 pBlock;
+uniform sampler2D pHeight; uniform float pDepth, pMottle, pTile, pTone, pShoulder, pJoinDark; uniform vec4 pBlock;
 vec2 pOff, pS0, pS1, pId, pShift; float pW, pJ;
 #ifdef P_STONE
 uniform float pRound, pLay; varying vec4 vEdge, vLay;
@@ -164,8 +164,9 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
   if (pBlock.x > 0.0) {
     pJ = pJoint(vNormalMapUv + pOff, pId);
     pShift = vec2(pHash(pId), pHash(pId + 17.3));
-    float pk = pHash(pId + 5.1);
-    diffuseColor.rgb *= mix(0.7, 1.0, smoothstep(0.0, 0.6, pJ)) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.03, 0.99, 0.93), vec3(0.95, 0.96, 1.02), pHash(pId + 9.7) * min(1.0, pTone * 6.0));
+    // each block one of five tones, the middle ones commonest, so a wall varies without reading as a checkerboard
+    float pk8 = floor(pHash(pId + 5.1) * 8.0), pk = pk8 < 1.0 ? 0.1 : pk8 < 3.0 ? 0.3 : pk8 < 5.0 ? 0.5 : pk8 < 7.0 ? 0.7 : 0.9;
+    diffuseColor.rgb *= mix(pJoinDark, 1.0, smoothstep(0.0, 0.6, pJ)) * (1.0 + (pk - 0.5) * pTone) * mix(vec3(1.03, 0.99, 0.93), vec3(0.95, 0.96, 1.02), pHash(pId + 9.7) * min(1.0, pTone * 6.0));
   }
   // broad patches of tone, from the paint itself read blurred at two far larger scales, so a long wall is not one even colour
   #ifdef USE_MAP
@@ -178,10 +179,31 @@ pOff = vec2(0.0); pShift = vec2(0.0); pJ = 1.0;
 // up, quickest near the ground as the sky the ground hides is
 const FOOT = /* glsl */`
 if (pFoot > 0.0) { float pf = 1.0 - clamp(vFoot / 1.4, 0.0, 1.0); diffuseColor.rgb *= 1.0 - pFoot * pf * pf; }
+// moss (pMoss): green over the lowest stone, in patches (the paint read blurred at a large scale) that climb higher in
+// places, and none on a block's raised face where the light dries it (pJ, the joints keep more)
+#ifdef USE_MAP
+if (pMoss > 0.0) {
+  float pn = dot(texture2D(map, vMapUv * 0.21 + 0.43, 4.0).rgb, vec3(0.333)) / max(dot(texture2D(map, vMapUv * 0.067 + 0.12, 4.0).rgb, vec3(0.333)), 0.05);
+  // low, in patches that climb higher in places and leave gaps, gathered in the joints: a block's raised face keeps
+  // less
+  float reach = 1.0 + clamp((pn - 1.0) * 6.0, -0.7, 0.8), pm = (1.0 - smoothstep(0.0, reach, vFoot)) * mix(0.15, 1.0, smoothstep(0.92, 1.08, pn));
+  pm *= mix(1.0, 0.6, pJ);
+  // (a darker, desaturated olive over the painted stone (P_MAP), never greener than the grass beside it)
+  pMossK = clamp(pMoss * pm * 1.5, 0.0, 0.85); pMossC = vec3(0.3, 0.33, 0.15) * (0.9 + 0.15 * pn);
+}
+#endif
+// streaks (pStreak): rain run down from a face's top in some strips, each its own length, fading as they fall (a face
+// over 1.2 m tall; vLay its span in metres, the texture coordinates times pTile metres)
+if (pStreak > 0.0 && vLay.w > 1.2) {
+  vec2 pq = vNormalMapUv * pTile;
+  float below = vLay.z + vLay.w - pq.y, sx = pq.x * 1.4, pc = pHash(vec2(floor(sx), 7.0)), fx = fract(sx);
+  float st = step(0.45, pc) * smoothstep(0.0, 0.3, fx) * smoothstep(1.0, 0.6, fx) * (1.0 - smoothstep(0.0, 0.8 + pc * 2.4, below));
+  diffuseColor.rgb *= 1.0 - pStreak * st * mix(0.7, 1.0, pJ);
+}
 `;
 // the paint and the normal map read where the ray landed, in the block's own piece of the picture; the drawn joints'
 // own slope added to the normal
-const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif';
+const P_MAP = '#ifdef USE_MAP\n\tdiffuseColor *= textureGrad( map, vMapUv + pOff + pShift, pS0, pS1 );\n#endif\ndiffuseColor.rgb *= mix(vec3(1.0), pMossC, pMossK);';
 const P_NORMAL = /* glsl */`
 vec3 mapN = textureGrad( normalMap, vNormalMapUv + pOff + pShift, pS0, pS1 ).xyz * 2.0 - 1.0;
 mapN.xy *= normalScale;
@@ -355,10 +377,10 @@ export type SurfaceOpts = {
    * course set along by `bond` of a block from the one below (half unless given), with joints `joint` metres to each
    * side of a block's edge (0.007) sunk by the surface's depth, and a rounded `shoulder` that wide (0.02) from the joint up
    * to the block's face. An `l` of 0 leaves out the upright joints (courses only). With `each`, every face is laid on its
-   * own: its run cut into equal blocks near that size (dressed stone: a band gets upright joints, a pier level ones). `tone` is how far one block's shade strays from the
+   * own: its run cut into equal blocks near that size (dressed stone: a band gets upright joints, a pier level ones). `dark`: the joints' shade (0.7: a third darker). `tone` is how far one block's shade strays from the
    * next (0.1). Courses are measured from the ground, so they run level round the whole building.
    */
-  blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number; each?: boolean };
+  blocks?: { l: number; h: number; bond?: number; joint?: number; shoulder?: number; tone?: number; each?: boolean; dark?: number };
   /** how far from an outside corner of the stone itself the light is rounded over it, in metres (0: knife-sharp) */
   round?: number;
   /**
@@ -367,6 +389,10 @@ export type SurfaceOpts = {
    * mesh's own y 0, which is a building's ground (mesh.ts), wherever the building stands.
    */
   foot?: number;
+  /** How much moss greens the stone's foot, in patches up to about a metre (0: none): walls standing in the open, not a building's dressed front. */
+  moss?: number;
+  /** How dark the streaks run down from a face's top in some strips (0: none): walls standing in the weather. */
+  streak?: number;
 };
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses. */
 export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.07, foot: 0.42, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
@@ -387,15 +413,15 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
     sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };
     const b = o.blocks;
     sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
-    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
-    sh.uniforms.pFoot = { value: o.foot ?? 0 };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = position.y * ${(1 / M).toFixed(4)};`);
+    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pJoinDark = { value: b?.dark ?? 0.7 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
+    sh.uniforms.pFoot = { value: o.foot ?? 0 }; sh.uniforms.pMoss = { value: o.moss ?? 0 }; sh.uniforms.pStreak = { value: o.streak ?? 0 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nattribute vec2 foot;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = foot.y > 0.5 ? foot.x : position.y * ${(1 / M).toFixed(4)};`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot;\nvarying float vFoot;`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot, pMoss, pStreak;\nvarying float vFoot;\nfloat pMossK = 0.0; vec3 pMossC = vec3(0.0);`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}\n${FOOT}`)
       .replace('#include <map_fragment>', P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-10';
+  m.customProgramCacheKey = () => 'building-surface-18';
   return m;
 }

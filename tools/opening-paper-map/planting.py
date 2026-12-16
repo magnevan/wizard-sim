@@ -4,7 +4,9 @@ painting the ground and adds the objects it returns to the district scene.
 
 A stretch is a walk's road line (the sheet's world units, as greybox.ROADS), its `keep` circles ((x, y), r: open spots
 nothing is planted in: crossings, a door, a flight's landing, a set piece's view), its optional `lanes` (x0, y0, x1, y1
-boxes nothing it draws reaches into: a gateway's walk onto the lawn) and its rules. A rule is laid along the
+boxes nothing it draws reaches into: a way onto the lawn the gateway rule can't see) and its rules. Every stretch also
+keeps clear of gateways, found by compile.py's own rule (`gateways()`: two groups of uprights, each with a pillar,
+next to each other along a lawn's paved edge, 2 to 15 u apart), which compile warns on (`plant-in-way`). A rule is laid along the
 stretch's line, or its own `line`, on one side: 'far' is north, away from the camera; 'near' is south, the camera's
 side, which only ever gets low planting; 'west' and 'east' for a road running north and south. Each rule stands on the
 plateau's meadow unless it names its own `ground` (glyphs).
@@ -131,12 +133,6 @@ STRETCHES = [
          # the gates (yard, north, battery), the great hall's arch, the lookout over the plaza; the stream bridge (its
          # deck is drawn wider than its cells, so the ground test can't see it)
          keep=[((-46, -47), 6), ((1, -61), 6), ((94, -47), 6), ((1, -38), 5), ((9, -19), 3), ((49, -44), 10)],
-         # the gaps between the pillar-and-lamp pairs on the roads' kerbs read as gateways onto the lawn, so they stay
-         # open the whole way between the pairs and 12 u onto the lawn (the clusters stand outside the pillars):
-         # north of the west road between the gate pier and lamp at x -45/-41 and the lamp and round pier at -27/-23;
-         # south of it between the gate pier at -45 and the round pier and lamp at -33/-32; north of the east road
-         # between the round pier and lamp at x 25/26 and the lamp and round pier at 37/38
-         lanes=[(-41, -64, -27, -51), (-44, -42, -33, -30), (26, -64, 37, -49)],
          rules=[
              # clusters where the lawn meets the court's roads and paving, as on the yard's rim; drifts on the open lawn
              dict(kind='rims', ground=('V',), area=(-94, -80, 110, -30), edge=('T', 'X', 'W', 'Y'), every=9.0, size=(2, 3),
@@ -187,9 +183,9 @@ def _walk(line, side, every, phase):
 
 
 def standing(objects, OX, OY, G, world='opening'):
-    """(places, walls, solids) in world u: each built place's rectangle by its id, as compose.py sets it over the district, the union
-    of every building's outline, and the union of every solid set piece's and vignette's footprint (a tower, a bench;
-    not a plant), the district's and the places' (moved as compose.py moves them), compile.py's own."""
+    """(places, walls, solids) in world u: each built place's rectangle by its id, as compose.py sets it over the
+    district, the union of every building's outline, the union of every solid set piece's and vignette's footprint (a
+    tower, a bench; not a plant), the district's and the places' (moved as compose.py moves them), compile.py's own."""
     sys.path.insert(0, KIT_DIR)
     import compile as kc, compose
     w = json.load(open(os.path.join(KIT_DIR, 'worlds', world + '.world.json'), encoding='utf-8'))
@@ -210,6 +206,28 @@ def standing(objects, OX, OY, G, world='opening'):
     from shapely.affinity import affine_transform
     solids = unary_union([affine_transform(f, [G, 0, 0, G, OX, OY]) for f in feet if f is not None])
     return places, walls, solids
+
+
+_COMPILED = {}
+
+
+def gates_of(sheet, objects, OX, OY):
+    """The gateways on a sheet (compile.py `gateways()`, world u polygons), from compiling it once (per run) without the
+    planting the stretches lay, which is laid again after; its dressing's lamps are known only then. The district is
+    not compiled here (its scene isn't whole yet, and compiling it costs seconds): it has no pillars, and if it gets one
+    this fails loudly rather than miss a gateway."""
+    sys.path.insert(0, KIT_DIR)
+    import compile as kc, compose
+    from shapely.affinity import translate
+    if sheet == 'district':
+        if any(o.get('piece') in kc.UPRIGHTS and kc.UPRIGHTS[o['piece']] == 'pillar' for o in objects):
+            raise ValueError('the district has a pillar: its gateways need the district compiled before it is planted')
+        return []
+    if sheet not in _COMPILED:
+        sc = compose.load(sheet)
+        bare = dict(sc, objects=[o for o in sc['objects'] if not re.match(r'^s-[a-z]+-\d+$', str(o.get('id', '')))])
+        _COMPILED[sheet] = [Polygon(g) for g in kc.compile_scene(bare).get('gateways', [])]
+    return [translate(g, OX, OY) for g in _COMPILED[sheet]]
 
 
 def rails(grid, terraces, x, y, d, OX, OY, G):
@@ -261,6 +279,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
     the sheet is a place. `terraces`: each glyph's (height m, edge), so all a plant draws stands on one level and crowns
     keep off railed edges."""
     places, walls, solids = standing(objects, *(district or (OX, OY)), G)
+    gates = gates_of(sheet, objects, OX, OY)   # the ways onto a lawn between two pillars: nothing a plant draws reaches in
     own = places.get(sheet)   # a place plants its own ground, and its trees' crowns stay over it
     places = [r for pid, r in places.items() if pid != sheet]
     heights = {g: t[0] for g, t in (terraces or {}).items()}
@@ -299,6 +318,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
                 if pt.distance(walls) < f + CLEAR or (not solids.is_empty and pt.distance(solids) < f): return False
             if any(math.hypot(x - px, y - py) <= rr for (px, py), rr in st['keep']): return False
             if any(box(*ln).distance(Point(x, y)) < f for ln in st.get('lanes', ())): return False
+            if any(z.distance(Point(x, y)) < f for z in gates): return False
             if any(x0 - r <= x <= x1 + r and y0 - r <= y <= y1 + r for x0, y0, x1, y1 in avoid): return False
             if any(math.hypot(x - px, y - py) < t + pr for px, py, pr in taken): return False
             return True
@@ -314,6 +334,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             if any(b.distance(pl) < st.get('place_margin', PLACE_MARGIN) for pl in places): return 'in a place'
             if any(b.distance(Point(px, py)) <= rr for (px, py), rr in st['keep']): return 'in a keep circle'
             if any(b.intersects(box(*ln)) for ln in st.get('lanes', ())): return 'in a lane'
+            if any(z.contains(Point(x, y)) for z in gates): return 'in a gateway'   # (a planter may flank one: compile's rule)
             if any(b.distance(Point(px, py)) < pr for px, py, pr in taken): return 'on another plant'
             return None
         def lay(x, y, piece, what, touch):

@@ -108,6 +108,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
+- 2026-12-16 · [Things meet the floor through a contact film, a lawn lap and moss at the foot](code/2026-12-16-contact-at-the-foot.md)
 - 2026-12-16 · [Plain cobble frays where it meets lawn with nothing between](code/2026-12-16-fraying-cobble.md)
 - 2026-12-16 · [Calmer lawn sweeps, and leaf shade only where trees could cast it](code/2026-12-16-lawn-sweeps-and-open-leaf-shade.md)
 - 2026-12-16 · [Leaf shade follows a baked canopy, and upright faces in shade lose sky](code/2026-12-16-leaf-shade-canopy-and-upright-faces.md)
@@ -183,6 +184,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-16 · [The battery dressed by the court's formal style; one vine per wall section across dressings](code/2026-12-16-battery-dressed.md)
 - 2026-12-16 · [A gatehouse on a road under the camera is a tower and lodge, a low pier, and two arched screens splayed between them](code/2026-12-16-gatehouse-splayed-screens.md)
 - 2026-12-16 · [Greybox lamps ship as the made lamp; a greybox piece left in a room is a warning](code/2026-12-16-greybox-lamps-made.md)
 - 2026-12-16 · [A road gate is two lodges beside the road and iron leaves standing open, drawn as a fence run](code/2026-12-16-open-road-gates.md)
@@ -200,6 +202,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)
 - 2026-12-14 · [fx-sheet reuses the server on 5199 only when it serves this checkout](code/2026-12-14-fx-sheet-reuses-only-its-own-server.md)
 - 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
 - 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)

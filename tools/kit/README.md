@@ -25,7 +25,7 @@ Places are built from made pieces on a square grid ([flexible building](../../do
 | `court_pins.py` | The courtyard's gaps as map-editor pins (`scenes/court.pins.json`), named by hand |
 | `layouts/*.py` | The first two test patches as written by hand, kept as history; their scenes are the live copies |
 
-**Source meshes live outside git.** New Meshy downloads and `fit.py` output go to the sources folder beside the main checkout, shared by every worktree: `python tools/kit/sources.py` prints it (`kit-src/<place>/`, `kit-full/`). Only the slimmed `meshy/kit/` model is committed. The source meshes committed before 2026-12-16 stay in `game/content/generated/meshy/kit-src` and `kit-full`, which a worktree leaves out to save disk: run `node tools/disk-tidy.mjs --full` in it when you need one of those. why: [code/2026-12-16-source-meshes-outside-git](../../docs/decisions/code/2026-12-16-source-meshes-outside-git.md)
+**Source meshes live outside git.** New source models (Meshy's, and `fit.py` output) go to the sources folder beside the main checkout, shared by every worktree: `python tools/kit/sources.py` prints it (`kit-src/<place>/`, `kit-full/`). `meshy.py` puts the models there by itself when its out-dir is under the repo's `kit-src`, where the picture and ledger stay, committed. Of the models, only the slimmed `meshy/kit/` one is committed. The models committed before 2026-12-16 stay in the repo's `kit-src` and `kit-full`, which a worktree leaves out to save disk: run `node tools/disk-tidy.mjs --full` in it only to re-fit or re-slim one of those. why: [code/2026-12-16-source-meshes-outside-git](../../docs/decisions/code/2026-12-16-source-meshes-outside-git.md)
 
 ## The scene format
 

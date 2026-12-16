@@ -79,6 +79,8 @@ if __name__ == '__main__':
     tot = [0, 0]
     for n in names:
         f = sources.find('kit-full', n + '.glb')
+        both = [d for d in sources.dirs('kit-full') if os.path.exists(os.path.join(d, n + '.glb'))]
+        if len(both) > 1: print(f'note: {n}.glb is in both kit-full folders; using the shared one ({both[0]})')
         if not f: sys.exit(f'{n}.glb is in neither kit-full folder ({" or ".join(sources.dirs("kit-full"))})')
         a, z = slim(f, os.path.join(KIT, n + '.glb')); tot[0] += a; tot[1] += z
         print(f'{os.path.basename(f):24} {a / 1e6:5.1f} -> {z / 1e6:5.1f} MB')

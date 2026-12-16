@@ -17,6 +17,10 @@ Every create waits for the task (at most WAIT_S seconds), appends a line to
 files. The line is written first, so a charge is on record even if a download
 fails; a second line lists the files once they're saved. A task's links can be
 fetched again before they expire (`fetch`).
+
+Models (glb, fbx, obj, usdz, stl) for an out-dir under game/content/generated/meshy/kit-src go to the same
+place under the shared sources folder outside git (tools/kit/sources.py); the ledger and thumbnails stay in
+the out-dir, committed. why: code/2026-12-16-source-meshes-outside-git
 """
 import base64, json, mimetypes, os, sys, time, urllib.request, urllib.error
 
@@ -70,14 +74,32 @@ def urls(t):
     return out
 
 
+MODEL_EXT = (".glb", ".fbx", ".obj", ".usdz", ".stl")
+
+
+def model_dir(outdir):
+    """Where models for this out-dir go: its mirror in the shared sources folder when it is under the repo's
+    meshy/kit-src, else the out-dir itself."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kit"))
+    import sources
+    base = os.path.join(sources.REPO_MESHY, "kit-src")
+    o = os.path.normcase(os.path.abspath(outdir))
+    if o != os.path.normcase(base) and not o.startswith(os.path.normcase(base) + os.sep):
+        return outdir
+    return os.path.join(sources.sources(), "kit-src", os.path.relpath(os.path.abspath(outdir), base))
+
+
 def fetch(t, outdir):
     os.makedirs(outdir, exist_ok=True)
+    mdir = model_dir(outdir)
     got = []
     for name, u in urls(t).items():
-        with urllib.request.urlopen(u, timeout=DOWNLOAD_S) as r, open(os.path.join(outdir, name), "wb") as f:
+        d = mdir if name.lower().endswith(MODEL_EXT) else outdir
+        os.makedirs(d, exist_ok=True)
+        with urllib.request.urlopen(u, timeout=DOWNLOAD_S) as r, open(os.path.join(d, name), "wb") as f:
             while chunk := r.read(1 << 20):
                 f.write(chunk)
-        got.append(name)
+        got.append(name if d == outdir else os.path.join(d, name).replace(os.sep, "/"))
     return got
 
 

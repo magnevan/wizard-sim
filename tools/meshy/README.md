@@ -4,7 +4,7 @@ Sessions on the user's machine use the hosted `meshy` MCP server ([record](../..
 
 **Set-up.** The `wizard-sim` environment holds the user's Meshy key as a network secret for `api.meshy.ai`, and allows `assets.meshy.ai` (downloads) and `docs.meshy.ai` (the API reference). The script never sees the key. Run `python3 tools/meshy/meshy.py balance` to check it works.
 
-**Where downloads go:** a source mesh (a set piece, a sheet) goes to `<sources>/kit-src/<place>/`, outside git: `python tools/kit/sources.py` prints the folder, shared by every worktree. Only what the game loads (slimmed into `meshy/kit/`) is committed. why: [code/2026-12-16-source-meshes-outside-git](../../docs/decisions/code/2026-12-16-source-meshes-outside-git.md)
+**Where downloads go:** give the out-dir as usual (`game/content/generated/meshy/kit-src/<place>/`): the ledger and thumbnail land there and are committed, and the models go to the same place in the shared sources folder outside git (`python tools/kit/sources.py` prints it). Of the models, only what the game loads (slimmed into `meshy/kit/`) is committed. why: [code/2026-12-16-source-meshes-outside-git](../../docs/decisions/code/2026-12-16-source-meshes-outside-git.md)
 
 **Before any credits:** the user approves the picture and its cost ([making a place](../../docs/campaign/making-a-place.md#building-it-on-the-kit), step 4).
 

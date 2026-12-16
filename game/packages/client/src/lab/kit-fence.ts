@@ -12,6 +12,7 @@
  *   capped tops (a ball on gate and end piers); an iron gate;
  * - paling: a wooden paling: square posts with pointed heads, two rails, pointed pales; a paling gate with a brace;
  * - railing: iron railings with spear heads on a dressed stone plinth between stone piers; a double iron gate;
+ * - gatewall: a gate lodge's low wall: the garden wall lower, with a pier and a sunk panel on each face every bay;
  * - gateway: a road's open gate between two lodges (buildings the run stops at): only its grand leaves are drawn, tall,
  *   blue-black iron with gilt scrolls, a star and spear heads, swung by the gate's `swing` back along the road's edges.
  * Every part is a six-sided block (a box, or a box pinched to a ridge or a point at its top): one mesh per material per
@@ -39,6 +40,7 @@ export const FENCE = {
   garden: { pier: 0.3, plinth: 0.45, coping: 0.32, bay: 1.5 },
   paling: { post: 0.075, pale: 0.085, gap: 0.045 },
   railing: { pier: 0.25, plinth: 0.5, bar: 0.12, bay: 1.8 },
+  gatewall: { pier: 0.27, plinth: 0.35, coping: 0.26, bay: 1.9, panel: 0.16 },
 };
 
 /** A seeded random stream (mulberry32), so a run draws the same every time. */
@@ -423,6 +425,30 @@ function gardenSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: s
     block(P.dressed, f, { s0: a, s1: b, c0: -ov + 0.02 * M, c1: ov - 0.02 * M, b0: Y(yb), b1: Y(yb), t0: Y(top), t1: Y(top), cT0: -0.02 * M, cT1: 0.02 * M }, tone(DRESS, rnd, 0.04));
   }
 }
+/**
+ * A gate lodge's low wall: the garden wall's parts at its own sizes, and on each face of every span between piers a
+ * sunk panel, a dressed frame round a darker field, so the wall reads as bays rather than a plain box.
+ */
+function gatewallSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
+  const G_ = FENCE.gatewall, t = run.thick / 2, H = run.hm, pier = G_.pier * M;
+  const a0 = stop(k0, pier), b0 = L - stop(k1, pier), g = Math.max(g0, g1), top = g + H;
+  if (b0 - a0 < 1e-3) return;
+  block(P.dressed, f, { s0: a0, s1: b0, c0: -t - 0.05 * M, c1: t + 0.05 * M, b0: Y(Math.min(g0, g1) - 0.2), b1: Y(Math.min(g0, g1) - 0.2), t0: Y(g + G_.plinth), t1: Y(g + G_.plinth), cT0: -t - 0.03 * M, cT1: t + 0.03 * M }, tone(DRESS, rnd, 0.04));
+  block(P.wall, f, { s0: a0, s1: b0, c0: -t, c1: t, b0: Y(g), b1: Y(g), t0: Y(top - G_.coping + 0.02), t1: Y(top - G_.coping + 0.02) }, tone(LIME, rnd, 0.04, 0.03));
+  const ov = t + 0.09 * M, ya = top - G_.coping, yb = ya + 0.1;
+  block(P.dressed, f, { s0: a0 - 0.04 * M, s1: b0 + 0.04 * M, c0: -ov, c1: ov, b0: Y(ya), b1: Y(ya), t0: Y(yb), t1: Y(yb) }, tone(DRESS, rnd, 0.04));
+  block(P.dressed, f, { s0: a0, s1: b0, c0: -ov + 0.03 * M, c1: ov - 0.03 * M, b0: Y(yb), b1: Y(yb), t0: Y(top), t1: Y(top), cT0: -0.02 * M, cT1: 0.02 * M }, tone(DRESS, rnd, 0.04));
+  // the panel: four frame strips standing proud of the face, the field between them a shade darker
+  const m = G_.panel * M, s0 = a0 + m, s1 = b0 - m, y0 = g + G_.plinth + 0.12, y1 = ya - 0.1, fr = 0.07 * M;
+  if (s1 - s0 < 0.3 * M || y1 - y0 < 0.3) return;
+  for (const side of [-1, 1]) {
+    const c0 = side > 0 ? t : -t - 0.03 * M, c1 = side > 0 ? t + 0.03 * M : -t, frame = tone(DRESS, rnd, 0.03, 0.02);
+    const strip = (a: number, b: number, lo: number, hi: number) => block(P.dressed, f, { s0: a, s1: b, c0, c1, b0: Y(lo), b1: Y(lo), t0: Y(hi), t1: Y(hi) }, frame);
+    strip(s0, s1, y0, y0 + fr / M); strip(s0, s1, y1 - fr / M, y1); strip(s0, s0 + fr, y0, y1); strip(s1 - fr, s1, y0, y1);
+    const fc0 = side > 0 ? t : -t - 0.012 * M, fc1 = side > 0 ? t + 0.012 * M : -t;
+    block(P.wall, f, { s0: s0 + fr, s1: s1 - fr, c0: fc0, c1: fc1, b0: Y(y0 + fr / M), b1: Y(y0 + fr / M), t0: Y(y1 - fr / M), t1: Y(y1 - fr / M) }, tone(0xdccdb6, rnd, 0.03));   // the field, a shade under the limestone
+  }
+}
 /** A square pier: a plinth, the shaft, a cap with a shallow pyramid, a ball on gate and end piers. */
 function pier(P: Parts, p: Post, half: number, above: number, rnd: () => number, run: FenceRun, ballR: number) {
   if (!drawn(p.kind)) return;
@@ -481,43 +507,48 @@ function ring(m: Mesher, f: Frame, s: number, y: number, r: number, hw: number, 
 }
 /**
  * One leaf of a grand gate, hinged at s = 0 of `lf`, `w` u wide, `h` metres tall at its hinge and falling to 0.8 of
- * that at its free end: a blue-black frame and bars, gilt spear heads along its top, and in its middle band a gilt
- * star between scroll rings, a crescent moon toward its free end. All geometry, no picture: a few hundred small
- * prisms a leaf, one mesh with the run's other iron.
+ * that at its free end: a blue-black frame; short dog bars at its foot; a solid band a third of its height, its star
+ * roundel at a wizard's chest, gilt scrolls either side on a plate; close bars above to the top rail, every one with a
+ * gilt spear head over a gilt collar, and a crescent among them. All geometry, no picture: a few hundred small prisms a
+ * leaf, one mesh with the run's other iron.
  */
 function grandLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: () => number) {
-  const iron = tone(BLUE_IRON, rnd, 0.06), gold = tone(GOLD, rnd, 0.05), t = 0.022 * M;
+  const iron = tone(BLUE_IRON, rnd, 0.06), gold = tone(GOLD, rnd, 0.05), t = 0.026 * M;
   const top = (s: number) => g + h - h * 0.2 * (s / w);           // metres: the top rail's height along the leaf
+  const band = h / 3, b0 = Math.max(0.45, 1.3 - band / 2), b1 = b0 + band;   // the band (m over g), its middle at 1.3 m
   // stiles, rails
-  upright(P.iron, lf, 0.05 * M, 0, 0.05 * M, t * 1.4, Y(g + 0.03), Y(g + h + 0.1), iron);
-  point(P.iron, lf, 0.05 * M, 0, 0.07 * M, 0.07 * M, Y(g + h + 0.1), Y(g + h + 0.32), gold);
-  upright(P.iron, lf, w - 0.04 * M, 0, 0.04 * M, t * 1.2, Y(g + 0.03), Y(top(w) + 0.04), iron);
-  ball(P.iron, lf, w - 0.04 * M, 0, Y(top(w) + 0.04) + 0.06 * M, 0.06 * M, gold);
-  bar(P.iron, lf, 0, Y(g + 0.14), w, Y(g + 0.14), 0.035 * M, t, iron);
-  bar(P.iron, lf, 0, Y(g + 0.62), w, Y(g + 0.62), 0.03 * M, t, iron);
-  const band = Math.min(Math.max(h * 0.42, 0.8), 1.5, h - 0.95);   // the scroll band's height (m), over the lower rail
-  bar(P.iron, lf, 0, Y(g + 0.62 + band), w, Y(g + 0.62 + band), 0.03 * M, t, iron);
-  bar(P.iron, lf, 0, Y(top(0)), w, Y(top(w)), 0.04 * M, t, iron);
-  // the bars: through the lower panel and over the band to the top rail, every other one with a gilt spear head
-  const n = Math.max(3, Math.round(w / (0.15 * M)));
+  upright(P.iron, lf, 0.06 * M, 0, 0.06 * M, t * 1.4, Y(g + 0.03), Y(g + h + 0.1), iron);
+  point(P.iron, lf, 0.06 * M, 0, 0.09 * M, 0.09 * M, Y(g + h + 0.1), Y(g + h + 0.4), gold);
+  upright(P.iron, lf, w - 0.05 * M, 0, 0.05 * M, t * 1.2, Y(g + 0.03), Y(top(w) + 0.04), iron);
+  ball(P.iron, lf, w - 0.05 * M, 0, Y(top(w) + 0.04) + 0.08 * M, 0.08 * M, gold);
+  bar(P.iron, lf, 0, Y(g + 0.12), w, Y(g + 0.12), 0.045 * M, t, iron);
+  bar(P.iron, lf, 0, Y(g + b0), w, Y(g + b0), 0.045 * M, t, iron);
+  bar(P.iron, lf, 0, Y(g + b1), w, Y(g + b1), 0.045 * M, t, iron);
+  bar(P.iron, lf, 0, Y(top(0)), w, Y(top(w)), 0.05 * M, t, iron);
+  bar(P.iron, lf, 0, Y(top(0) - 0.12), w, Y(top(w) - 0.12), 0.025 * M, t * 1.1, gold);   // the gilt collar under the heads
+  // dog bars at the foot, close bars above the band, each with a spear head
+  const dn = Math.max(4, Math.round(w / (0.07 * M)));
+  for (let k = 1; k < dn; k++) upright(P.iron, lf, (w * k) / dn, 0, 0.014 * M, t * 0.8, Y(g + 0.12), Y(g + b0), iron);
+  const n = Math.max(4, Math.round(w / (0.095 * M)));
   for (let k = 1; k < n; k++) {
     const s = (w * k) / n, y1 = top(s);
-    upright(P.iron, lf, s, 0, 0.012 * M, t * 0.8, Y(g + 0.14), Y(g + 0.62), iron);
-    upright(P.iron, lf, s, 0, 0.012 * M, t * 0.8, Y(g + 0.62 + band), Y(y1), iron);
-    if (k % 2 === 0) point(P.iron, lf, s, 0, 0.035 * M, 0.03 * M, Y(y1), Y(y1 + 0.2), gold);
+    upright(P.iron, lf, s, 0, 0.02 * M, t * 0.8, Y(g + b1), Y(y1 + 0.02), iron);
+    point(P.iron, lf, s, 0, 0.055 * M, 0.035 * M, Y(y1 + 0.02), Y(y1 + 0.3), gold);
   }
-  // the band: a gilt star in the middle, C-scrolls in two rows either side of it, a crescent over the star
-  const yb = Y(g + 0.62 + band / 2), Bu = Y(band), hw = 0.016 * M, sc = w / 2, R = Math.min(Bu * 0.42, w * 0.26);
+  // the band: a plate, a gilt star roundel in the middle, C-scrolls in rows either side
+  const yb = Y(g + (b0 + b1) / 2), Bu = Y(band), hw = 0.02 * M, sc = w / 2, R = Math.min(Bu * 0.44, w * 0.26);
+  block(P.iron, lf, { s0: 0.1 * M, s1: w - 0.08 * M, c0: -t * 0.35, c1: t * 0.35, b0: Y(g + b0), b1: Y(g + b0), t0: Y(g + b1), t1: Y(g + b1) }, tone(BLUE_IRON, rnd, 0.04, 0.04));
+  ring(P.iron, lf, sc, yb, R * 1.02, hw * 1.2, t, gold, 0, Math.PI * 2, 20);
   for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4 + Math.PI / 2, r = k % 2 ? R * 0.62 : R;
+    const a = (k * Math.PI) / 4 + Math.PI / 2, r = k % 2 ? R * 0.6 : R * 0.95;
     for (const [l, q] of [[1, 0.35], [0.7, 0.75], [0.4, 1.3]]) {          // a stepped taper, broad at the heart
       bar(P.iron, lf, sc, yb, sc + Math.cos(a) * r * l, yb + Math.sin(a) * r * l, hw * q * (k % 2 ? 1.6 : 2.4), t * 1.2, gold);
     }
   }
-  ring(P.iron, lf, sc, yb, R * 0.4, hw * 0.8, t, gold);
-  ball(P.iron, lf, sc, 0, yb, 0.06 * M, gold);
-  const gap = R * 1.05;
-  for (const [lo, hi, dir] of [[0.05 * M, sc - gap, -1], [sc + gap, w - 0.05 * M, 1]] as const) {
+  ball(P.iron, lf, sc, 0, yb, 0.07 * M, gold);
+  const gap = R * 1.12;
+  for (const [lo, hi, dir] of [[0.12 * M, sc - gap, -1], [sc + gap, w - 0.1 * M, 1]] as const) {
+    if (hi - lo < 0.1 * M) continue;
     const n = Math.max(1, Math.floor((hi - lo) / (2.1 * Bu * 0.2))), rs = Math.min(Bu * 0.2, (hi - lo) / (2.1 * n));
     for (let k = 0; k < n; k++) {
       const x = lo + (hi - lo) * (k + 0.5) / n;
@@ -529,8 +560,8 @@ function grandLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: ()
       }
     }
   }
-  const ym = Y(g + 0.62 + band) + (Y(top(sc)) - Y(g + 0.62 + band)) * 0.42, rm = Bu * 0.16;
-  if (ym + rm < Y(top(sc))) ring(P.iron, lf, sc, ym, rm, hw * 1.6, t, gold, Math.PI * 0.35, Math.PI * 1.65, 10);
+  const ym = Y(g + b1) + (Y(top(sc)) - Y(g + b1)) * 0.45, rm = Math.min(Bu * 0.16, (Y(top(sc)) - Y(g + b1)) * 0.3);
+  if (rm > 0.05 * M) ring(P.iron, lf, sc, ym, rm, hw * 1.6, t, gold, Math.PI * 0.35, Math.PI * 1.65, 10);
 }
 /**
  * A grand gate: two leaves, each half the opening, hinged at its edges and swung `swing` degrees (as SWING turns: the
@@ -625,6 +656,11 @@ const STYLES: Record<string, Style> = {
       ironLeaf(P, leafFrame(f, h + 0.03 * M, false, shut), w, g, run.hm - 0.15, rnd);
       ironLeaf(P, leafFrame(f, L - h - 0.03 * M, true, shut), w, g, run.hm - 0.15, rnd);
     },
+  },
+  gatewall: {
+    span: gatewallSpan,
+    post: (P, p, run, rnd) => pier(P, p, FENCE.gatewall.pier * M, 0.3, rnd, run, 0.18 * M),
+    gate: (P, f, L, g, _k, shut, run, rnd) => { const h = FENCE.gatewall.pier * M, w = L - 2 * h - 0.06 * M; ironLeaf(P, leafFrame(f, h + 0.03 * M, false, shut), w, g, run.hm - 0.3, rnd); },
   },
   gateway: {
     span: () => {},

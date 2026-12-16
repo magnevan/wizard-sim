@@ -27,7 +27,7 @@ import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 /** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
 const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
 /** Pieces never faded: lying on the ground (kerbs, decals, inlays) or too low to hide anyone. */
-const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.)/;
+const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.|building\.gate-kiosk$)/;
 /** Pieces that give light at night: their heads go to the baked lamp map (lab/lamp-bake.ts). */
 const LAMP = /^dress\.(lamp|lantern-post|cap-lantern|hook-lamp)$/;
 /** Height (u) under which a piece can't hide a standing wizard and isn't worth testing. */

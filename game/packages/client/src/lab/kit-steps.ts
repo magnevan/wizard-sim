@@ -317,6 +317,65 @@ function backTo(line: Pt[], ms: Pt[], traced: Pt[], closed: boolean): number[] {
 }
 
 /**
+ * Where the top course's back corner stands at each point of the line: `back` behind it along its mitre (`ms`), except
+ * along each straight of the line (its points in a line), where the corners lie on one line parallel to it, as far back
+ * as any of its points needs, so the back edge runs straight beside the upper floor instead of following every jog of
+ * the traced edge; for SQUARE_EASE beyond a straight's ends the corners ease from that line (each point's square onto
+ * it) to their own, wherever the line is further back; nowhere so the back edge turns back on itself.
+ */
+function squareBack(line: Pt[], ms: Pt[], back: number[], closed: boolean): Pt[] {
+  const n = line.length, own = line.map((p, i): Pt => [p[0] - ms[i][0] * back[i], p[1] - ms[i][1] * back[i]]), out = own.map((p): Pt => [p[0], p[1]]);
+  if (n < 3) return out;
+  const dir = (i: number) => unit(sub(line[(i + 1) % n], line[i]));
+  const cr = (p: Pt, q: Pt) => p[0] * q[1] - p[1] * q[0], dot = (p: Pt, q: Pt) => p[0] * q[0] + p[1] * q[1];
+  // (a point is on a straight where the line runs on through it without turning)
+  const flat = line.map((_, i) => {
+    if (!closed && (i === 0 || i === n - 1)) return true;
+    const a = dir((i - 1 + n) % n), b = dir(i);
+    return Math.abs(cr(a, b)) < 0.004 && dot(a, b) > 0;
+  });
+  const at: number[] = [0];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + len(sub(line[i], line[i - 1])));
+  const ring = closed ? at[n - 1] + len(sub(line[0], line[n - 1])) : Infinity;
+  const apart = (a: number, b: number) => { const d = Math.abs(at[a] - at[b]); return Math.min(d, ring - d); };
+  // each straight: a stretch of flat points (and the corner points either end of it) at least a metre long
+  for (let i = 0; i < n; i++) {
+    if (!flat[i] || (i > 0 && flat[i - 1]) || (closed && i === 0 && flat[n - 1])) continue;
+    let j = i;
+    while (j + 1 < n && flat[j + 1]) j++;
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, j + 1);
+    if (at[b] - at[a] < 1) continue;
+    // its back line: parallel to it, as far behind as its furthest corner (the lower side is the line's right)
+    const u = unit(sub(line[b], line[a])), left: Pt = [-u[1], u[0]];
+    let most = 0;
+    for (let k = a; k <= b; k++) most = Math.max(most, dot(sub(own[k], line[a]), left));
+    const L0: Pt = [line[a][0] + left[0] * most, line[a][1] + left[1] * most];
+    const onto = (p: Pt): Pt => { const t = dot(sub(p, L0), u); return [L0[0] + u[0] * t, L0[1] + u[1] * t]; };
+    for (let k = 0; k < n; k++) {
+      const inside = k >= a && k <= b, d = inside ? 0 : Math.min(apart(k, a), apart(k, b));
+      if (d >= SQUARE_EASE) continue;
+      // (beyond its ends, eased from the line to the corner's own, and only where the line is further back)
+      const q = onto(line[k]), w = 1 - d / SQUARE_EASE;
+      if (inside) out[k] = q;
+      else if (dot(sub(own[k], L0), left) < 0) out[k] = [own[k][0] + (q[0] - own[k][0]) * w, own[k][1] + (q[1] - own[k][1]) * w];
+    }
+  }
+  // never so the back edge turns back on itself inside a tight bend: there the corners keep their own
+  for (let pass = 0; pass < 4; pass++) {
+    let folded = false;
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const k = (i + 1) % n, f = sub(line[k], line[i]), e = sub(out[k], out[i]);
+      const moved = (m: number) => out[m][0] !== own[m][0] || out[m][1] !== own[m][1];
+      if (dot(e, f) <= 0.02 * dot(f, f) && (moved(i) || moved(k))) { out[i] = own[i]; out[k] = own[k]; folded = true; }
+    }
+    if (!folded) break;
+  }
+  return out;
+}
+/** How far (m) beyond a straight's end its top course's back edge runs on straight. */
+const SQUARE_EASE = 1.2;
+
+/**
  * A run's faces, in metres over its lower floor: its stretches' (the profile swept along its line, each stretch's
  * faces in order) and its two ends' (the line's start, then its far end: a cheek at an open end, the profile's own
  * end face where it meets another run).
@@ -337,15 +396,15 @@ export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: nu
   // laid in stones along the run: u along it, each face of the profile one course (a tread and its riser a course apiece, their joints staggered)
   const at: number[] = [0];
   for (let i = 1; i <= n; i++) at.push(at[i - 1] + len(sub(pts[i % n], pts[i - 1])));
-  const ms = mitres(pts, r.closed), back = backTo(pts, ms, traced, r.closed), top = drop + STEP.proud;
+  const ms = mitres(pts, r.closed), back = squareBack(pts, ms, backTo(pts, ms, traced, r.closed), r.closed), top = drop + STEP.proud;
   const stretches: Face[][] = [];
   for (let i = 0; i < count; i++) {
     const fs = body.slice(i * J, (i + 1) * J), k = (i + 1) % n;
     fs.forEach((f, j) => { f.uv = [[at[i], j * COURSE], [at[i + 1], j * COURSE], [at[i + 1], (j + 1) * COURSE], [at[i], (j + 1) * COURSE]]; });
     // the top course (the profile's last face): its back corners out to where this point's course must reach
     const t = fs[J - 1];
-    t.pts[2] = [pts[k][0] - ms[k][0] * back[k], pts[k][1] - ms[k][1] * back[k], top];
-    t.pts[3] = [pts[i][0] - ms[i][0] * back[i], pts[i][1] - ms[i][1] * back[i], top];
+    t.pts[2] = [back[k][0], back[k][1], top];
+    t.pts[3] = [back[i][0], back[i][1], top];
     stretches.push(fs);
   }
   const ends: [Face[], Face[]] = [[], []];
@@ -391,12 +450,43 @@ export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; pol
   });
   // runs that touch (an end of one within TOUCH of the other) are one place's steps: all in the tint of the longest of them
   const root = plan.map((_, i) => i), find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
-  const by = (r: Run, p: Pt) => r.pts.some((q, k) => { const b = r.pts[(k + 1) % r.pts.length], d = sub(b, q), l2 = d[0] * d[0] + d[1] * d[1] || 1, t = k + 1 < r.pts.length || r.closed ? Math.max(0, Math.min(1, ((p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1]) / l2)) : 0; return len(sub(p, [q[0] + d[0] * t, q[1] + d[1] * t])) < TOUCH; });
+  const by = (r: Run, p: Pt) => nearRun(r, p) < TOUCH;
   plan.forEach((a, i) => { if (!a.r.closed) for (const p of [a.r.pts[0], a.r.pts[a.r.pts.length - 1]]) plan.forEach((b, j) => { if (i !== j && by(b.r, p)) root[find(i)] = find(j); }); });
   const long = (r: Run) => r.pts.reduce((t, p, k) => t + (k ? len(sub(p, r.pts[k - 1])) : 0), 0);
   const lead = new Map<number, number>();
   plan.forEach((a, i) => { const g = find(i), b = lead.get(g); if (b == null || long(a.r) > long(plan[b].r)) lead.set(g, i); });
   return plan.map((a, i) => ({ ...a, upper: plan[lead.get(find(i))!].upper }));
+}
+
+/** How far (u) a point is from a run's line. */
+function nearRun(r: Run, p: Pt): number {
+  let best = Infinity;
+  for (let k = 0; k < (r.closed ? r.pts.length : r.pts.length - 1); k++) {
+    const q = r.pts[k], b = r.pts[(k + 1) % r.pts.length], d = sub(b, q), l2 = d[0] * d[0] + d[1] * d[1] || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1]) / l2));
+    best = Math.min(best, len(sub(p, [q[0] + d[0] * t, q[1] + d[1] * t])));
+  }
+  return best;
+}
+
+/**
+ * The paving family a straight flight (connector.flight: its head from (x, y) to (x2, y2) at h, running out along
+ * (dx, dy) for len) takes its tint from, by the same rule as the runs: the tint of the steps runs it touches, where it
+ * touches any (stepPlan's, so one place has one step colour), else its head's or its foot's floor, whichever's family
+ * is tinted (PAVE_TINT), else its head's.
+ */
+export function flightUpper(f: { x: number; y: number; x2?: number; y2?: number; h: number; low?: number; dx?: number; dy?: number; len?: number }, plan: { r: Run; upper?: string }[], floors: { h: number; mat?: string; polys: number[][][][] }[] = []): string | undefined {
+  const a: Pt = [f.x, f.y], b: Pt = [f.x2 ?? f.x, f.y2 ?? f.y], o: Pt = [(f.dx ?? 0) * (f.len ?? 0), (f.dy ?? 0) * (f.len ?? 0)];
+  const corners: Pt[] = [a, b, [a[0] + o[0], a[1] + o[1]], [b[0] + o[0], b[1] + o[1]]];
+  const run = plan.find(({ r }) => corners.some((p) => nearRun(r, p) < TOUCH));
+  if (run) return run.upper;
+  // the floor at its head, and the one at its foot: a tinted paving family at either (a flight down into the court) wins
+  // (the floor of that height whose outline comes nearest the line)
+  const at = (h: number | undefined, line: Pt[]) => floors.filter((fl) => h != null && Math.abs(fl.h - h) < 1e-6)
+    .map((fl) => ({ mat: fl.mat, d: Math.min(...fl.polys.flat().flat().map((p) => nearRun({ pts: line, closed: false } as Run, [p[0], p[1]]))) }))
+    .reduce<{ mat?: string; d: number } | undefined>((m, u) => (u.d < (m?.d ?? Infinity) ? u : m), undefined)?.mat;
+  const up = at(f.h, [a, b]), down = at(f.low, [corners[2], corners[3]]);
+  return up && PAVE_TINT[up] != null ? up : down && PAVE_TINT[down] != null ? down : up;
 }
 
 /** How long a piece of a run's mesh is at most (m): each piece its own mesh, so a ground-height test near the steps raycasts only the piece under it. */

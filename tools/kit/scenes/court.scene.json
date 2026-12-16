@@ -209,8 +209,8 @@
     {"kind": "marker", "id": "lookout-plaza-at", "at": [47.5, 42], "name": "what the overlook bay shows: the plaza round the armillary"},
     {"id": "gatehouse-main", "kind": "building", "building": "gate-main", "at": [91.75, 15.375], "front": "S", "name": "the main gate at the east road's end, on to the battery: tower and lodge north of the road, its pier toward the camera"},
     {"kind": "vignette", "id": "gatehouse-main-d1", "piece": "dress.hook-lamp", "at": [90.083, 20.083], "front": "S", "name": "a lamp by the main gate's pier"},
-    {"kind": "vignette", "id": "gatehouse-main-d2", "piece": "dress.banner", "at": [86.333, 13.0], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}},
+    {"kind": "vignette", "id": "gatehouse-main-d2", "piece": "dress.banner", "at": [86.333, 13], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}},
     {"kind": "vignette", "id": "gatehouse-main-d3", "piece": "dress.hook-lamp", "at": [93.417, 20.083], "front": "S", "name": "a lamp by the main gate's pier"},
-    {"kind": "vignette", "id": "gatehouse-main-d4", "piece": "dress.banner", "at": [97.167, 13.0], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}}
+    {"kind": "vignette", "id": "gatehouse-main-d4", "piece": "dress.banner", "at": [97.167, 13], "front": "S", "name": "a banner outside the main gate's lodge", "parts": {"cloth": "banner-cloth", "emblem": "arcane"}}
   ]
 }

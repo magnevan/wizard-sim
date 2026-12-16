@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { columnsAt } from '../src/lab/building/columns';
 import { wound, type Building, type Pt } from '../src/lab/building/model';
-import { rangeOf, type RangeOpts } from '../src/lab/building/range';
+import { rangeOf, rangeProblem, rangeLength, type RangeOpts } from '../src/lab/building/range';
 import scene from '../src/lab/kit-buildings.json';
 
 // The compiled buildings yard (tools/kit/compile.py buildings) against the buildings' own files: the outlines and the
@@ -59,5 +59,16 @@ describe('range pieces', () => {
     expect(span(doc)).toBeCloseTo(18.24); expect(rangeOf(doc, null)).toBe(doc);
     // a stretch shrinks to 30% at most
     expect(span(rangeOf(doc, { length: 1 }))).toBeCloseTo(18.24 - 12 * 0.7);
+    expect(rangeLength(doc, 1)).toBeCloseTo(18.24 - 12 * 0.7); expect(rangeLength(doc, 22)).toBeCloseTo(22);
+  });
+  it('a malformed range is a problem, the same one compile.py names, and the file stands as it is', () => {
+    const doc = JSON.parse(readFileSync(join(BUILDINGS, 'range-academy.building.json'), 'utf8')) as Building;
+    const cases = JSON.parse(readFileSync(join(BUILDINGS, '../range-cases.json'), 'utf8')).cases as { file?: Record<string, unknown> | null; opts: unknown; problem: string | null }[];
+    for (const c of cases) {
+      const d = JSON.parse(JSON.stringify(doc)) as Building;
+      if (c.file === null) delete d.range; else if (c.file) Object.assign(d.range!, c.file);
+      expect(rangeProblem(d, c.opts), JSON.stringify(c)).toBe(c.problem);
+      if (c.problem) expect(rangeOf(d, c.opts as RangeOpts)).toBe(d);
+    }
   });
 });

@@ -11,11 +11,42 @@ export type RangeOpts = { length?: number; storeys?: number; roof?: RoofKind };
 const ROOFS: RoofKind[] = ['flat', 'hip', 'gable', 'shed'];
 /** The shortest a stretch may become, as a share of the file's own. */
 const SHRINK = 0.3;
+/** The longest a placement may be (metres) and the most storeys: past these a placement is a mistake (compile.py RANGE_MAX_*). */
+export const MAX_LENGTH = 200, MAX_STOREYS = 12;
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+/** What is wrong with a placement's range or its file's, or null: compile.py range_problem, line for line. */
+export function rangeProblem(doc: Building, opts: unknown): string | null {
+  const r = doc.range as unknown as Record<string, unknown> | undefined;
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return 'the building file has no range';
+  if (!num(r.storey) || r.storey <= 0) return "the file's range.storey is not a positive number";
+  if (!num(r.storeys) || r.storeys < 1) return "the file's range.storeys is not 1 or more";
+  const st = r.stretch;
+  if (st != null && !(Array.isArray(st) && st.length === 2 && st.every(num) && st[1] > st[0])) return "the file's range.stretch is not [from, to]";
+  for (const k of ['main', 'roofs']) if (r[k] != null && !(Array.isArray(r[k]) && (r[k] as unknown[]).every((x) => typeof x === 'string'))) return `the file's range.${k} is not a list of volume ids`;
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) return 'range is not an object';
+  const o = opts as Record<string, unknown>;
+  for (const [k, top] of [['length', MAX_LENGTH], ['storeys', MAX_STOREYS]] as const) {
+    const x = o[k];
+    if (x != null && (!num(x) || x <= 0)) return `range.${k} is not a positive number`;
+    if (x != null && (x as number) > top) return `range.${k} is over ${top}`;
+  }
+  if (o.roof != null && !ROOFS.includes(o.roof as RoofKind)) return 'range.roof is not flat, hip, gable or shed';
+  return null;
+}
+/** The length a placement asking for `length` metres stands at: no shorter than its ends and 30% of the stretch (null: the file has no stretch to change). */
+export function rangeLength(doc: Building, length: number): number | null {
+  const r = doc.range, xs = doc.volumes.filter((v) => v.poly.length >= 3).flatMap((v) => v.poly.map((p) => p[0]));
+  if (!r || !xs.length) return null;
+  const lo = Math.min(...xs), hi = Math.max(...xs), [x0, x1] = r.stretch ?? [lo, hi], w = x1 - x0;
+  if (w <= 1e-6) return null;
+  return (hi - lo + Math.max(-w * (1 - SHRINK), length / doc.cell - (hi - lo))) * doc.cell;
+}
 
 /** The building a placement stands: the file stretched to its length, raised or lowered to its storeys, under its roof. The file is not changed. */
 export function rangeOf(doc: Building, opts?: RangeOpts | null): Building {
   const r = doc.range;
-  if (!r || !opts) return doc;
+  if (!r || !opts || rangeProblem(doc, opts)) return doc;
   const out: Building = JSON.parse(JSON.stringify(doc));
   const vols = out.volumes.filter((v) => v.poly.length >= 3), xs = vols.flatMap((v) => v.poly.map((p) => p[0]));
   if (!xs.length) return out;

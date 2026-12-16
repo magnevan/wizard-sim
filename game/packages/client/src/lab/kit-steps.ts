@@ -527,14 +527,15 @@ export function footTufts(foot: { p: Pt; out: Pt }[], closed: boolean, low: numb
 /** m: the contact band's reach in under the last riser and out over the floor, and how far its open ends fade out. */
 const CONTACT = { under: 0.05, out: 0.6, ends: 0.5, color: 0x3a2a1a, alpha: 0.6 };
 /**
- * A contact band's two edges along a run's foot, in metres (inner under the last riser, outer out over the floor), and
+ * A contact band's two edges along a run's foot, in metres (inner under the last riser, outer out over the floor; `o`
+ * its reach out, darkness and reach under, CONTACT's by default), and
  * each point's opacity at the riser (fading out over CONTACT.ends at an open end). The outer edge is drawn in wherever
  * the band would fold over itself (inside a tight bend), so no part of it is laid, and darkened, twice.
  */
-export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean): { inner: Pt[]; outer: Pt[]; alpha: number[] } {
-  const n = foot.length, m = closed ? n : n - 1;
-  const inner = foot.map(({ p, out }): Pt => [p[0] - out[0] * CONTACT.under, p[1] - out[1] * CONTACT.under]);
-  const w = foot.map(() => CONTACT.out);
+export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean, o: { out?: number; alpha?: number; under?: number } = {}): { inner: Pt[]; outer: Pt[]; alpha: number[] } {
+  const n = foot.length, m = closed ? n : n - 1, under = o.under ?? CONTACT.under;
+  const inner = foot.map(({ p, out }): Pt => [p[0] - out[0] * under, p[1] - out[1] * under]);
+  const w = foot.map(() => o.out ?? CONTACT.out);
   const outer = () => foot.map(({ p, out }, i): Pt => [p[0] + out[0] * w[i], p[1] + out[1] * w[i]]);
   const dot = (u: Pt, v: Pt) => u[0] * v[0] + u[1] * v[1];
   for (let it = 0; it < 12; it++) {
@@ -550,7 +551,7 @@ export function contactBand(foot: { p: Pt; out: Pt }[], closed: boolean): { inne
   const at = [0];
   for (let i = 1; i < n; i++) at.push(at[i - 1] + len(sub(foot[i].p, foot[i - 1].p)));
   const total = at[n - 1];
-  const alpha = at.map((d) => CONTACT.alpha * (closed ? 1 : Math.min(1, d / CONTACT.ends, (total - d) / CONTACT.ends)));
+  const alpha = at.map((d) => (o.alpha ?? CONTACT.alpha) * (closed ? 1 : Math.min(1, d / CONTACT.ends, (total - d) / CONTACT.ends)));
   return { inner, outer: outer(), alpha };
 }
 let contactMat: THREE.Material | undefined;

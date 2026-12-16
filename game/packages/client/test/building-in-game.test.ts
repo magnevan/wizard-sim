@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { columnsAt } from '../src/lab/building/columns';
 import { wound, type Building, type Pt } from '../src/lab/building/model';
+import { rangeOf, type RangeOpts } from '../src/lab/building/range';
 import scene from '../src/lab/kit-buildings.json';
 
 // The compiled buildings yard (tools/kit/compile.py buildings) against the buildings' own files: the outlines and the
@@ -13,13 +14,14 @@ type Geo = { src: string; building: string; volumes: { id: string; poly: number[
 const OUT: Record<string, Pt> = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
 
 describe('buildings in the game', () => {
-  const data = scene as unknown as { G: number; instances: { p: string; x: number; y: number; rot: number; src: string }[]; buildings: Geo[] };
-  it('the yard stands stone-demo, with its outlines and columns where its file puts them', () => {
-    expect(data.buildings.map((b) => b.building)).toEqual(['stone-demo']);
+  const data = scene as unknown as { G: number; instances: { p: string; x: number; y: number; rot: number; src: string; range?: RangeOpts }[]; buildings: Geo[] };
+  it('the yard stands stone-demo and two range pieces, with their outlines and columns where their files put them', () => {
+    expect(data.buildings.map((b) => b.building)).toEqual(['stone-demo', 'range-academy', 'range-academy']);
     const bad: string[] = [];
     for (const b of data.buildings) {
-      const doc = JSON.parse(readFileSync(join(BUILDINGS, `${b.building}.building.json`), 'utf8')) as Building;
       const it = data.instances.find((i) => i.src === b.src)!;
+      // a range piece stands its file stretched and raised as its placement says (range.ts; compile.py range_of)
+      const doc = rangeOf(JSON.parse(readFileSync(join(BUILDINGS, `${b.building}.building.json`), 'utf8')) as Building, it.range);
       const d: Pt = [Math.cos(it.rot), Math.sin(it.rot)];
       expect(Object.values(OUT).some((o) => Math.hypot(o[0] - d[0], o[1] - d[1]) < 1e-9)).toBe(true);
       const all = doc.volumes.flatMap((v) => v.poly).map((p) => [p[0] * doc.cell, p[1] * doc.cell]);
@@ -38,5 +40,24 @@ describe('buildings in the game', () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe('range pieces', () => {
+  it('stretch in the middle, keep their ends, and take storeys and a roof', () => {
+    const doc = JSON.parse(readFileSync(join(BUILDINGS, 'range-academy.building.json'), 'utf8')) as Building;
+    const span = (d: Building) => { const xs = d.volumes.flatMap((v) => v.poly.map((p) => p[0])); return (Math.max(...xs) - Math.min(...xs)) * d.cell; };
+    const long = rangeOf(doc, { length: 22, storeys: 3, roof: 'shed' }), m = (d: Building, id: string) => d.volumes.find((v) => v.id === id)!;
+    expect(span(long)).toBeCloseTo(22);
+    // the pavilions keep their width, the range takes a storey, the pavilions ride up with it, the roof is the range's alone
+    const w = (d: Building, id: string) => { const xs = m(d, id).poly.map((p) => p[0]); return Math.max(...xs) - Math.min(...xs); };
+    expect(w(long, 'e1')).toBeCloseTo(w(doc, 'e1')); expect(w(long, 'e2')).toBeCloseTo(w(doc, 'e2'));
+    expect(m(long, 'm').top).toBeCloseTo(m(doc, 'm').top + 3.4); expect(m(long, 'e1').top).toBeCloseTo(m(doc, 'e1').top + 3.4);
+    expect(m(long, 'm').roof.kind).toBe('shed'); expect(m(long, 'e1').roof.kind).toBe('hip');
+    expect(m(long, 'm').openings![0].rows).toBe(3);
+    // the file is not changed, and no range leaves it as it is
+    expect(span(doc)).toBeCloseTo(18.24); expect(rangeOf(doc, null)).toBe(doc);
+    // a stretch shrinks to 30% at most
+    expect(span(rangeOf(doc, { length: 1 }))).toBeCloseTo(18.24 - 12 * 0.7);
   });
 });

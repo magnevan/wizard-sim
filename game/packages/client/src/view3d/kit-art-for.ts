@@ -43,7 +43,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (cls === 'edge' || cls === 'sweep' || cls === 'connector') {
       if (kind === 'parapet' || cls === 'connector') { models.add('balustrade'); models.add('pier'); }
       if (it.v === 'niche') models.add('niche');
-      if (kind === 'retain' || kind === 'parapet' || cls === 'connector') { textures.add('limestone'); textures.add('dressed-stone'); textures.add('plinth'); }   // the walls' stone (kit-masonry.ts)
+      if (kind === 'retain' || kind === 'parapet' || cls === 'connector') { textures.add('limestone'); textures.add('dressed-stone'); }   // the shaped walls' stone (blind arches, bridges, cheeks)
       // a made piece stands in only where its texture is missing (kit-render: retain courses under ashlar, treads, kerbs)
       if (!tex('ashlar')) { models.add('retain-top'); models.add('retain-course'); }
       if (!tex('tread') && !tex('smooth-stone')) { models.add('tread'); models.add('kerb'); }

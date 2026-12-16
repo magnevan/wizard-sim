@@ -1,43 +1,36 @@
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { masonWall, type PierEnd } from '../src/lab/kit-masonry';
+import { runFaces, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
 
-// The retaining walls' masonry (kit-masonry.ts): every face wound outward (a face wound the other way is culled and
-// the part shows its inside), finite, and within the wall's own height.
-const mats = { body: new THREE.MeshBasicMaterial(), dressed: new THREE.MeshBasicMaterial(), foot: new THREE.MeshBasicMaterial() };
-const build = (ends: [PierEnd, PierEnd], h = 6, low = 0) => {
-  const g = new THREE.Group();
-  masonWall(g, 2, h, low, ends, mats, { x: 8, y: 4, dx: 1, dy: 0 });
-  return g;
-};
+// The retaining walls (kit-masonry.ts): plain sections joined into runs, each built as one wall of the building system.
+// A wall along y = 10 from x 0 to 6 (u), turning down to y = 16 at x 6; the lower floor on its left (+y, then -x).
+const seg = (x: number, y: number, x2: number, y2: number, h = 6, low = 0): WallSeg => ({ x, y, x2, y2, h, low });
+const L = [seg(0, 10, 2, 10), seg(2, 10, 4, 10), seg(4, 10, 6, 10), seg(6, 10, 6, 12), seg(6, 12, 6, 14), seg(6, 14, 6, 16)];
 
 describe('masonry walls (kit-masonry.ts)', () => {
-  it('winds every triangle the way its normal faces', () => {
-    const bad: string[] = [];
-    for (const ends of [[0, 0], [1, 0], [2, 3], [3, 2]] as [PierEnd, PierEnd][]) {
-      build(ends).traverse((o) => {
-        const geo = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-        if (!geo) return;
-        const p = geo.getAttribute('position'), n = geo.getAttribute('normal');
-        for (let i = 0; i < p.count; i += 3) {
-          const a = new THREE.Vector3().fromBufferAttribute(p, i), b = new THREE.Vector3().fromBufferAttribute(p, i + 1), c = new THREE.Vector3().fromBufferAttribute(p, i + 2);
-          const w = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
-          if (w.lengthSq() < 1e-10) continue;
-          if (w.dot(new THREE.Vector3().fromBufferAttribute(n, i)) <= 0) bad.push(`${ends} ${o.parent === null ? '' : o.name} tri ${i / 3}`);
-        }
-      });
-    }
-    expect(bad.slice(0, 5)).toEqual([]);
+  it('joins sections of one drop end to end into one run, in any order', () => {
+    const runs = wallRuns([...L].reverse());
+    expect(runs).toHaveLength(1);
+    expect(runs[0].pts).toEqual([[0, 10], [2, 10], [4, 10], [6, 10], [6, 12], [6, 14], [6, 16]]);
+    expect(runs[0].closed).toBe(false);
   });
-  it('stands between its footings and its coping, finite', () => {
-    const b = new THREE.Box3().setFromObject(build([2, 1]));
-    expect([b.min.y, b.max.y].every(Number.isFinite)).toBe(true);
-    expect(b.max.y).toBeLessThanOrEqual((6 + 0.05) / 0.6 + 1e-6);
-    expect(b.min.y).toBeGreaterThanOrEqual(-0.4 - 1e-6);
+  it('keeps walls of another drop apart', () => {
+    expect(wallRuns([...L, seg(10, 0, 12, 0, 3, 0)])).toHaveLength(2);
   });
-  it('stands a pier only where asked, and none on a low wall', () => {
-    const tris = (g: THREE.Group) => { let n = 0; g.traverse((o) => { const geo = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (geo) n += geo.getAttribute('position').count / 3; }); return n; };
-    expect(tris(build([1, 0]))).toBeGreaterThan(tris(build([0, 0])));
-    expect(tris(build([1, 0], 0.8))).toBe(tris(build([0, 0], 0.8)));
+  it('closes a loop round an island', () => {
+    const sq = [seg(0, 0, 0, 4), seg(0, 4, 4, 4), seg(4, 4, 4, 0), seg(4, 0, 0, 0)];
+    expect(wallRuns(sq).map((r) => r.closed)).toEqual([true]);
+  });
+  it('builds a run as a face, plinth, cornice and buttresses, its face toward the lower floor', () => {
+    const f = runFaces(wallRuns(L)[0])!;
+    expect(f.trim.length).toBeGreaterThan(20);
+    // the face of the first stretch (along y = 6 m) looks toward +y, the lower floor; nothing points into the terrace
+    const front = f.wall.filter((w) => w.pts.every((p) => Math.abs(p[1] - 6) < 1e-6));
+    expect(front.length).toBe(1);
+    expect(front[0].out[1]).toBeGreaterThan(0.9);
+    expect([...f.wall, ...f.trim].every((x) => x.pts.flat().every(Number.isFinite))).toBe(true);
+  });
+  it('stands no buttress on a low wall', () => {
+    const low = runFaces(wallRuns(L.map((s) => ({ ...s, h: 0.8 })))[0])!, tall = runFaces(wallRuns(L)[0])!;
+    expect(low.trim.length).toBeLessThan(tall.trim.length);
   });
 });

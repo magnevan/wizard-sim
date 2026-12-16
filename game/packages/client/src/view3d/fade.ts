@@ -269,7 +269,7 @@ export class Fader {
   count = 0;
 
   constructor(private occluders: readonly Occluder[]) {
-    for (const o of occluders) this.vols.set(o.obj, volumesOf(o.obj));
+    for (const o of occluders) this.vols.set(o.obj, o.hole ? null : volumesOf(o.obj));
   }
 
   /**

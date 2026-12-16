@@ -28,6 +28,7 @@ import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
+import { setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
@@ -141,6 +142,7 @@ export class View3D implements GameView {
     this.lampGlow.name = 'lamp-glow';
     this.scene.add(this.lampGlow);
     for (let s = 0; s < MAX_SEATS; s++) this.carry.push(new THREE.PointLight(0xffc890, 0, 1, 2));
+    setGrade(optNum('grade', 0)); onOption('grade', () => setGrade(optNum('grade', 0)));
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
 

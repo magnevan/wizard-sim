@@ -70,24 +70,6 @@ lo, hi = bbox(base)
 base.data.transform(Matrix.Translation(Vector((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))); base.data.update()
 tidy(base)
 lo, hi = bbox(base)
-# the stem: kit.json `stem` metres more of the pedestal's neck (its thinnest slice in the lower half), so the core and
-# its rings stand that much higher on the same footprint: the model cut there and all above it raised
-STEM = pc.get('stem', 0) * M
-if STEM:
-    h = hi.z - lo.z
-    band = [v.co for v in base.data.vertices if lo.z + 0.25 * h < v.co.z < lo.z + 0.5 * h]
-    slices = {}
-    for c in band:
-        k = round(c.z * 4) / 4
-        slices[k] = max(slices.get(k, 0), math.hypot(c.x, c.y))
-    neck = min(slices, key=lambda k: slices[k])
-    bm = bmesh.new(); bm.from_mesh(base.data)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, neck), plane_no=(0, 0, 1))
-    for v in bm.verts:
-        if v.co.z > neck + 1e-5: v.co.z += STEM
-    bm.to_mesh(base.data); bm.free(); base.data.update()
-    print(f'armillary: neck at {neck:.2f} u (radius {slices[neck]:.2f}), stem {STEM:.2f} u longer')
-    lo, hi = bbox(base)
 # the core: the crystal floats over its cup, so the biggest empty band of heights in the top half is the gap between them.
 # Lift everything above the gap (the crystal) until the turning rings clear the cup: every ring sweeps a sphere round it.
 # The crystal is low-poly (a few rings of vertices) over a dense pedestal, so the first empty band above half height

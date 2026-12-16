@@ -19,9 +19,15 @@ KIOSK_GAP = 0.5  # corners (1 u) between the paving's edge and the kiosk's face
 WALL = 6.0       # corners: how far each low wall runs east from its lodge
 
 
-def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h=1.3, emblem='star', gap=GAP, wall=WALL, plants_s=True):
+def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h=1.3, emblem='star', gap=GAP, wall=WALL, plants_s=True, road='EW'):
     """The objects of one gate across a road whose paving runs from edge_n to edge_s (corners: where the compiler draws
-    its edge, half a corner outside its outermost paved corners). plants_s False leaves the south wall's foot bare."""
+    its edge, half a corner outside its outermost paved corners). plants_s False leaves the south wall's foot bare.
+    road names the road's run: only 'EW' is built. The camera looks north, so on an east-west road the kiosk stands south
+    (in front of a wizard in the gate) and the leaves swing along the road's edges; a north-south road would show its
+    gate edge on and have no camera side for the kiosk, so it fails here until that form is designed."""
+    if road != 'EW':
+        raise ValueError(f'{prefix}: road_gate.py lays gates on east-west roads only (road={road!r}): a north-south road '
+                         'shows its gate edge on to the camera, and its form is not designed yet')
     rn, rs = LODGE_R[lodge], LODGE_R['gate-kiosk']
     yn, ys = round(edge_n - gap - rn, 3), round(edge_s + KIOSK_GAP + rs, 3)
     run = (ys - rs) - (yn + rn)                   # corners between the lodges' faces
@@ -53,11 +59,25 @@ def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h
 COURT = dict(prefix='gate-main', name='the main gate at the east road\'s end, on to the battery', x=90, edge_n=14.5, edge_s=18.5,
              lodge='gate-lodge-main', leaf_h=3.4, wall_h=1.4, gap=0.2, plants_s=True)
 
-if __name__ == '__main__' and sys.argv[1:] == ['court']:
+if __name__ == '__main__' and sys.argv[1:2] == ['court']:
+    # court.scene.json is the map editor's source (trace_plan.py SOURCE_SCENES): rewrite its main gate only while what
+    # stands there is what this makes, or with --force; --check writes nothing and fails while they differ
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import scene
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scenes', 'court.scene.json')
     sc = json.load(io.open(p, encoding='utf-8'))
-    sc['objects'] = [o for o in sc['objects'] if not str(o.get('id', '')).startswith(('gatehouse-', 'gate-main-'))] + gate(**COURT)
-    io.open(p, 'w', encoding='utf-8', newline='\n').write(scene.dump(sc))
-    print('court: the main gate written')
+    mine = lambda o: str(o.get('id', '')).startswith(('gatehouse-', 'gate-main-'))
+    now, made = [o for o in sc['objects'] if mine(o)], gate(**COURT)
+    norm = lambda v: {k: norm(x) for k, x in v.items()} if isinstance(v, dict) else [norm(x) for x in v] if isinstance(v, list) else (int(v) if isinstance(v, float) and v.is_integer() else v)
+    same = json.dumps(norm(sorted(now, key=lambda o: o['id'])), sort_keys=True) == json.dumps(norm(sorted(made, key=lambda o: o['id'])), sort_keys=True)
+    if '--check' in sys.argv:
+        sys.exit(0 if same else 'court: its main gate is not what road_gate.py COURT makes (edited in the map editor, or the rule changed)')
+    if same:
+        print('court: the main gate is up to date')
+    elif now and '--force' not in sys.argv:
+        sys.exit('court: its main gate differs from what road_gate.py makes, and court.scene.json is the editor\'s source: '
+                 'pass --force to overwrite it, or --check to only compare')
+    else:
+        sc['objects'] = [o for o in sc['objects'] if not mine(o)] + made
+        io.open(p, 'w', encoding='utf-8', newline='\n').write(scene.dump(sc))
+        print('court: the main gate written')

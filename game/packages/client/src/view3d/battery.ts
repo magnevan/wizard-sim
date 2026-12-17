@@ -4,12 +4,13 @@
  * circle they stepped up from, and its fire leaves the head's muzzle (the sim keeps their body there, past the wall); the
  * possession circles glow while a defence can be taken; spiked barricades stand at the stakes on the killing ground until the lesson moves
  * on; and the feed lines (the scene's `feed-*` glyph paths) follow the well's flow, out when it runs dry, lit again by
- * the repair. The battery room has no kit scene, so this draws only a battery in one (the opening's one world).
+ * the repair, and the well's crystal with them. The battery room has no kit scene, so this draws only a battery in one (the opening's one world).
  */
 import * as THREE from 'three';
 import { BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../lab/kit-glyph';
 import { hasKitModel, kitModel, M } from '../lab/kit-render';
+import { CRYSTAL, CRYSTAL_HALO } from '../lab/kit-lights';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -86,6 +87,8 @@ export class BatteryView {
       const fresh = this.feedLevel < 0;
       this.feedLevel = level;
       for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : 0.6);
+      // and the well's crystal (lab/kit-lights.ts): lit while it flows, dark once it's dry
+      CRYSTAL.emissiveIntensity = 0.1 + 0.7 * level; CRYSTAL_HALO.opacity = 0.5 * level;
     }
   }
 

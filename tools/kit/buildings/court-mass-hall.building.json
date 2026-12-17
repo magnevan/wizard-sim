@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "name": "court-mass-hall",
+ "cell": 1.2,
+ "notes": "Court massing (2026-12-17): the great hall as the north range's taller centre, a plain grey block 13 x 8 cells with the north road's gate passage straight through it. No detailing.",
+ "volumes": [
+  {
+   "id": "h",
+   "name": "great hall",
+   "poly": [
+    [
+     -6.5,
+     -4
+    ],
+    [
+     6.5,
+     -4
+    ],
+    [
+     6.5,
+     4
+    ],
+    [
+     -6.5,
+     4
+    ]
+   ],
+   "base": 0,
+   "top": 17.0,
+   "roof": {
+    "kind": "gable",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   },
+   "passages": [
+    {
+     "id": "g1",
+     "name": "the north road",
+     "wall": 2,
+     "width": 3.6,
+     "height": 6.0,
+     "head": "round"
+    }
+   ]
+  }
+ ]
+}

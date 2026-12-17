@@ -1511,8 +1511,17 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   // lawn (at the paving's strength), never a plaza or a walled court (why: code/2026-12-17-raking-drift-shade)
   float cb, dm = 0.0;
   if (clShadeK.y > 0.0 && clDapPave.y > 0.0) {
-    vec2 ht = textureLod(clHt, (wp.xz + s.xz / sy * 0.6 - clHBox.xy) * clHBox.zw, 0.0).ba;
-    cb = ht.x; dm = clDapPave.z * ht.y > 0.0 ? clDrift(q, sz, sa) * clDapPave.z * ht.y : 0.0;
+    vec2 hp = wp.xz + s.xz / sy * 0.6 - clHBox.xy, ht = textureLod(clHt, hp * clHBox.zw, 0.0).ba;
+    cb = ht.x;
+    if (clDapPave.z > 0.0) {
+      // the open mask is drawn from the bake's texels and footprints, so its edge is square and stepped (and speckled near
+      // thin walls): read it as a blur over about 4 u, four taps turned by a noise, and fade the shade in across that
+      // blur, so a mass thins out across the mask's edge instead of ending on it in a straight line
+      float jr = clN(q * 0.35) * 6.2832; vec2 o1 = vec2(cos(jr), sin(jr)) * 4.0, o2 = vec2(-o1.y, o1.x);
+      float op = 0.2 * ht.y + 0.2 * (textureLod(clHt, (hp + o1) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o1) * clHBox.zw, 0.0).a
+                                   + textureLod(clHt, (hp + o2) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o2) * clHBox.zw, 0.0).a);
+      if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * smoothstep(0.15, 0.7, op);
+    }
   } else cb = 0.5 * clDrift(q, sz, sa);
   if (cb <= 0.0 && dm <= 0.0) return vec2(0.0);
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
@@ -1617,9 +1626,10 @@ export function cloudify(root: THREE.Object3D) {
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
               #ifndef CL_CLEAR
-              if (clShadeK.x > 0.0 && clSh < 0.99) {   // (none to cut in full cast shadow)
-                #ifdef CL_LAWN
-                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);
+              float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
+              if (clShadeK.x > 0.0) {
+                #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
+                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
                 #else
                 // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
                 float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
@@ -1627,9 +1637,12 @@ export function cloudify(root: THREE.Object3D) {
                 // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
                 // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
                 // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
-                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv;   // (on paving at its hint's strength, like the shade)
+                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
                 // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
                 reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
+                #ifdef CL_LAWN
+                reflectedLight.directDiffuse *= mix(vec3(1.06, 0.9, 0.66), vec3(1.0), lf);   // the lawn in sun: golden, not lime (its shade stays blue-green)
+                #endif
                 reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
@@ -1646,7 +1659,7 @@ export function cloudify(root: THREE.Object3D) {
               // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
               // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
               float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
-              reflectedLight.indirectDiffuse *= 1.0 + clSh * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
+              reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
               #endif
               #endif
             }`);

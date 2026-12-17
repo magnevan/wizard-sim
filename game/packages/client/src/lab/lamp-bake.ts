@@ -163,16 +163,19 @@ const contactMat = new THREE.ShaderMaterial({
         float an = float(i) * 0.7854 + 0.4; vec2 d = vec2(cos(an), sin(an));
         o += clamp((heightAt(p + d * 0.9) - y) / 1.4, 0.0, 1.0) * 0.6 + clamp((heightAt(p + d * 2.2) - y) / 3.0, 0.0, 1.0) * 0.4;
       }
-      // open: not shut in by built walls on most sides (a court) nor right under one, where trees out of view may shade
+      // open: not shut in by built walls on most sides (a court), where trees out of view may shade
       // (and on a lawn, or a path within about 8 u of one: a plaza or a court's paving stays clean)
-      float shut = 0.0, wall = 0.0, lawn = lawnAt(p);
+      // (the ring turned by a random angle at each texel: a fixed ring hits a thin wall only along lines parallel to it,
+      // which drew pale streaks in the drift shade; turned, the misses are fine noise that the shade's blur takes out)
+      float shut = 0.0, lawn = lawnAt(p), jt = fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) * 0.7854;
       for (int i = 0; i < 8; i++) {
-        float an = float(i) * 0.7854 + 0.4; vec2 d = vec2(cos(an), sin(an));
-        float w3 = builtOver(p + d * 3.0, y, 2.0, 4.0); wall = max(wall, w3);
+        float an = float(i) * 0.7854 + jt; vec2 d = vec2(cos(an), sin(an));
         lawn = max(lawn, max(lawnAt(p + d * 4.0), 0.8 * lawnAt(p + d * 8.0)));
-        shut += max(w3, max(max(builtOver(p + d * 8.0, y, 2.0, 4.0), builtOver(p + d * 14.0, y, 2.0, 4.0)), max(builtOver(p + d * 22.0, y, 1.5, 3.5), builtOver(p + d * 32.0, y, 1.5, 3.5))));
+        shut += max(max(builtOver(p + d * 8.0, y, 2.0, 4.0), builtOver(p + d * 14.0, y, 2.0, 4.0)), max(builtOver(p + d * 22.0, y, 1.5, 3.5), builtOver(p + d * 32.0, y, 1.5, 3.5)));
       }
-      float open = (1.0 - smoothstep(0.2, 0.4, shut / 8.0)) * (1.0 - wall) * lawn;
+      // (only courts shut it: a free-standing piece, an arch or a pier, no longer cuts a sunlit hole in the shade round
+      // itself; right under a roof the cast shadow does the work, and a cast shadow in leaf shade takes no extra sky)
+      float open = (1.0 - smoothstep(0.2, 0.4, shut / 8.0)) * lawn;
       gl_FragColor = vec4(y, min(1.0, o / 8.0 * 1.8), leafPool(p, y), open);
     }`,
 });
@@ -182,7 +185,7 @@ const contactMat = new THREE.ShaderMaterial({
  * much of a ring round each texel (0.9 u and 2.2 u out) stands above it, so the ground's contact shade costs one read a
  * fragment instead of a ring of them (kit-ground.ts contactShade); b the leaf pools, where the crowns (`crownsAt`) throw
  * their shade along `sun` (toward the sun); a where trees out of view may shade: on `lawns` or a path beside one, not shut
- * in by `built` pieces (a court) nor under one. Returns the map; the caller disposes it.
+ * in by `built` pieces (a court). Returns the map; the caller disposes it.
  * (why: code/2026-12-17-leaf-pools-from-tree-shadows)
  */
 export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], skip: THREE.Object3D[] = [], crownsAt: Crown[] = [], sun = new THREE.Vector3(0, 1, 0), built: THREE.Object3D[] = [], lawns: THREE.Object3D[] = []): THREE.WebGLRenderTarget {

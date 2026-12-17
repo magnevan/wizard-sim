@@ -45,7 +45,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
   const group = new THREE.Group();
   group.name = 'kit-batches';
   const stats = { sources: 0, merged: 0, instanced: 0, left: 0, parked: 0 };
-  type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number };
+  type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string };
   const srcs: Src[] = [];
   for (const piece of kit.children) {
     if (piece.userData.floor) continue;   // the floors: few, large, and what everything stands on
@@ -59,7 +59,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
         else {
           // the foliage cards scale their size by the model matrix's: keep a uniform scale on the batch
           const s = m.userData.foliage ? new THREE.Vector3().setFromMatrixColumn(m.matrixWorld, 0).length() : 1;
-          srcs.push({ mesh: m, piece, m: m.matrixWorld.clone(), s });
+          srcs.push({ mesh: m, piece, m: m.matrixWorld.clone(), s, cat: piece.userData.cat ?? 'other' });
         }
       }
       for (const c of o.children) walk(c, moving);
@@ -75,7 +75,8 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const c = g.boundingSphere!.center.clone().applyMatrix4(s.m);
     return `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
   };
-  const flags = (s: Src) => `${s.mesh.castShadow ? 1 : 0}${s.mesh.receiveShadow ? 1 : 0}`;
+  // a batch holds one category (census.ts), so the profiler can count and hide each on its own. why: code/2026-12-17-profiler-categories
+  const flags = (s: Src) => `${s.mesh.castShadow ? 1 : 0}${s.mesh.receiveShadow ? 1 : 0}|${s.cat}`;
   // repeated models: by geometry, material and shadow flags (mirrored ones are merged: an instance can't turn its faces)
   const uses = new Map<string, Src[]>();
   for (const s of srcs) {
@@ -91,6 +92,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const bm = new THREE.BatchedMesh(list.length, g.attributes.position.count, g.index ? g.index.count : 0, list[0].mesh.material as THREE.Material);
     const gid = bm.addGeometry(g);
     bm.castShadow = list[0].mesh.castShadow; bm.receiveShadow = list[0].mesh.receiveShadow;
+    if (list[0].cat !== 'other') bm.userData.cat = list[0].cat;
     bm.sortObjects = false;
     for (const s of list) { const i = bm.addInstance(gid); bm.setMatrixAt(i, s.m); slot(s.piece, { bm, i }); instanced.add(s); }
     bm.computeBoundingSphere();
@@ -186,7 +188,7 @@ function eligible(m: THREE.Mesh): boolean {
 }
 
 /** One mesh of `list` (one material), each source baked into world space (less a foliage scale, kept on the mesh). */
-function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number }[], slot: (p: THREE.Object3D, s: Slot) => void): THREE.Mesh {
+function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string }[], slot: (p: THREE.Object3D, s: Slot) => void): THREE.Mesh {
   const first = list[0].mesh, names = Object.keys(first.geometry.attributes);
   let nv = 0, ni = 0;
   for (const { mesh } of list) { nv += mesh.geometry.attributes.position.count; ni += mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count; }
@@ -233,6 +235,7 @@ function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix
   const s = list[0].s;
   if (s !== 1) { mesh.scale.setScalar(s); geo.boundingSphere!.radius += 0.8; mesh.userData.foliage = true; }
   mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow;
+  if (list[0].cat !== 'other') mesh.userData.cat = list[0].cat;
   mesh.raycast = () => {};
   return mesh;
 }

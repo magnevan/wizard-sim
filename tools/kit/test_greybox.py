@@ -25,6 +25,17 @@ class Greybox(unittest.TestCase):
         r = compiled('vignette.bench-planter')
         self.assertIn('greybox', [f['code'] for f in r['findings'] if f['severity'] == 'warning'])
 
+    def test_a_roof_block_nobody_walks_on_warns_as_a_stand_in(self):
+        # two separate blocks of one stand-in terrace on paving: two warnings; a walked roof terrace (a deck) none
+        rows = ['PPPPPPPPP', 'PBBPPPBBP', 'PBBPPPBBP', 'PPPPDDPPP', 'PPPPDDPPP', 'PPPPPPPPP']
+        ts = [dict(id='t-p', glyph='P', name='paving', h=0, mat='paving', edge='open'),
+              dict(id='t-b', glyph='B', name='the halls (placeholders)', h=8, mat='roof', edge='wall', walk=False),
+              dict(id='t-d', glyph='D', name='a roof deck', h=0, mat='roof', edge='open')]
+        r = kc.compile_scene(dict(schema=1, name='t', G=2, terraces=ts, corners=rows, objects=[]))
+        found = [f for f in r['findings'] if f['code'] == 'stand-in']
+        self.assertEqual(len(found), 2)
+        self.assertTrue(all(f['severity'] == 'warning' and f['refs'] == ['t-b'] for f in found))
+
     def test_every_made_piece_exists(self):
         for name, pc in kc.KIT['pieces'].items():
             if pc.get('made'):

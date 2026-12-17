@@ -62,6 +62,13 @@ class Planting(unittest.TestCase):
             d = at(i).distance(hard)
             self.assertGreaterEqual(d, planting.ROOM[i['p']] + planting.CLEAR - 1e-3, (i['src'], i['p'], round(d, 3)))
 
+    def test_white_bushes_one_in_four(self):
+        by = {}
+        for i in PLANTS:
+            if i['p'].startswith('setpiece.bush-'): by.setdefault(IDS.match(i['src']).group(1), []).append(i['p'] == planting.WHITE)
+        for st, ws in by.items():
+            self.assertLessEqual(sum(ws), max(1, round(planting.WHITE_SHARE * len(ws))), (st, sum(ws), len(ws)))
+
     def test_on_one_level(self):
         # nothing a low plant draws hangs over a cliff top or a terrace's edge
         polys = [(f['h'], Polygon(p[0], p[1:]).buffer(0)) for f in KIT['floors'] for p in f['polys']]

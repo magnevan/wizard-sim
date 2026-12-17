@@ -35,15 +35,13 @@ const paneTex = canvasTex(64, 64, (x) => {
 });
 /** The lantern's glass: lit from inside, bright enough to read in full sun. */
 const GLASS = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, emissive: 0xffffff, emissiveMap: paneTex, emissiveIntensity: 1.0, roughness: 0.3 });
-/** The light round a lit lantern, spilling onto its post's arm. */
-const LANTERN_HALO = new THREE.SpriteMaterial({ map: glowTex, color: 0xffa040, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
 
 /**
  * The iron lantern's measures (m): the glass's width and height, the frame's bars, the floor plate, the cap's width
  * and height (a tall tapered roof over a flared brim) and the finial's. The whole lantern is about a fifth of the
  * lamp's height, as the repaints draw it (astra/2026-12-17c/B-11-pair.jpg).
  */
-export const LANTERN = { glass: 0.3, tall: 0.4, bar: 0.025, base: 0.07, cap: 0.4, capTall: 0.3, finial: 0.14, halo: 1.3 };
+export const LANTERN = { glass: 0.3, tall: 0.4, bar: 0.025, base: 0.07, cap: 0.4, capTall: 0.3, finial: 0.14 };
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 /** A four-sided pyramid of unit base and height, its sides square to the box's. */
@@ -84,7 +82,8 @@ function lanternGeometry(): Record<keyof Parts, THREE.BufferGeometry> {
 
 /**
  * A street lamp's lantern standing on its post's top at y0 (u, the group's own space): an iron collar, a gilt plate,
- * thin corner bars round glass lit from a bright core, a tapered roof with a gilt finial, and a soft glow round it.
+ * thin corner bars round glass lit from a bright core, and a tapered roof with a gilt finial. No glow sprite: one a
+ * lamp is a node and a draw call each, over the lamps' frame-cost budget; the lit panes carry it.
  */
 export function ironLantern(g: THREE.Group, y0: number): void {
   const G = lanternGeometry();
@@ -93,7 +92,6 @@ export function ironLantern(g: THREE.Group, y0: number): void {
     o.position.y = y0; o.castShadow = k !== 'glass'; o.receiveShadow = true;   // (the glass casts none: it is lit)
     g.add(o);
   }
-  if (glowTex) g.add(halo(LANTERN_HALO, LANTERN.halo * UM, y0 + (LANTERN.base + LANTERN.tall * 0.5) * UM));
 }
 
 /** A halo sprite: light, not a thing, so the cursor, the ground's height and the fades look through it. */

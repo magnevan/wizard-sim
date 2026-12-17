@@ -1147,19 +1147,21 @@ float srNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
 const sideReliefFrag = () => {
   const R = SIDE_RELIEF, f = (v: number) => v.toFixed(3);
   return `{
+  // (worked out before the branch, so the derivatives are taken in uniform control flow)
   vec3 srN = normalize(vTpNrm);
   float srUp = 1.0 - smoothstep(0.45, 0.7, abs(srN.y));   // upright faces only
+  vec2 srT = normalize(vec2(-srN.z, srN.x) + 1e-5);
+  float srU = dot(vTpPos.xz, srT), srY = vTpPos.y;
+  // beds: warped and dipping along the face, thickness varying with a slow noise
+  float srW = (srNoise(vec2(srU * 0.07, 2.3)) - 0.5) * 2.2 + (srNoise(vec2(srU * 0.35, 5.9)) - 0.5) * 0.35 + srU * ${f(R.dip)};
+  float srL = (srY + srW) / ${f(R.bed)} * (0.85 + 0.3 * srNoise(vec2(srU * 0.03, srY * 0.05)));
+  float srI = floor(srL), srAa = max(fwidth(srL), 1e-3);
+  float srH = srHash(vec2(srI, 4.7)), srH2 = srHash(vec2(srI, 9.1));
+  // joints: upright, staggered bed to bed, wobbling with height
+  float srJ = (srU + srY * (${f(R.lean)} * (srH * 2.0 - 1.0)) + (srNoise(vec2(srY * 1.7, srI)) - 0.5) * 0.18) / (${f(R.joint)} * (0.6 + 0.8 * srH)) + srH2 * 7.0;
+  float srAj = max(fwidth(srJ), 1e-3);
   if (srUp > 0.0) {
-    vec2 srT = normalize(vec2(-srN.z, srN.x) + 1e-5);
-    float srU = dot(vTpPos.xz, srT), srY = vTpPos.y;
-    // beds: warped and dipping along the face, thickness varying with a slow noise
-    float srW = (srNoise(vec2(srU * 0.07, 2.3)) - 0.5) * 2.2 + (srNoise(vec2(srU * 0.35, 5.9)) - 0.5) * 0.35 + srU * ${f(R.dip)};
-    float srL = (srY + srW) / ${f(R.bed)} * (0.85 + 0.3 * srNoise(vec2(srU * 0.03, srY * 0.05)));
-    float srI = floor(srL), srF = fract(srL), srAa = max(fwidth(srL), 1e-3);
-    float srH = srHash(vec2(srI, 4.7)), srH2 = srHash(vec2(srI, 9.1));
-    // joints: upright, staggered bed to bed, wobbling with height
-    float srJ = (srU + srY * (${f(R.lean)} * (srH * 2.0 - 1.0)) + (srNoise(vec2(srY * 0.9, srI)) - 0.5) * 0.5) / (${f(R.joint)} * (0.6 + 0.8 * srH)) + srH2 * 7.0;
-    float srK = floor(srJ), srG = fract(srJ), srAj = max(fwidth(srJ), 1e-3);
+    float srF = fract(srL), srK = floor(srJ), srG = fract(srJ);
     float srB = srHash(vec2(srI, srK));                     // this block's own hash
     // bedding seam at the bed's foot (some faint), lit ledge at its top, undercut just above the seam
     float srSeamW = 0.06 + 0.07 * srH2;
@@ -1180,7 +1182,8 @@ const sideReliefFrag = () => {
     diffuseColor.rgb = mix(diffuseColor.rgb, srC, srA);
     // the normal bends: up on a ledge, down into an undercut, sideways at a crack's lips
     float srCs = sign(srG - 0.5) * (1.0 - smoothstep(srJw, srJw + 0.12, srJd)) * step(0.2, srB);
-    srBend = (vec3(0.0, srLedge * 0.9 - srUnder * 0.8, 0.0) + vec3(srT.x, 0.0, srT.y) * -srCs * 0.7) * ${f(R.bend)} * srA;
+    // (a world direction: turned with the face, as three turns the normal of a double-sided back face)
+    srBend = (vec3(0.0, srLedge * 0.9 - srUnder * 0.8, 0.0) + vec3(srT.x, 0.0, srT.y) * -srCs * 0.7) * ${f(R.bend)} * srA * (gl_FrontFacing ? 1.0 : -1.0);
   }
 }`;
 };

@@ -429,7 +429,7 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       ${L ? `jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)` : `jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)`}
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));${fray ? `
-      col = mix(colP, col, fs); jointC = mix(stJoint, jointC, fs); crk *= fs;` : ''}
+      col = mix(colP, col, fs); jointC = mix(${L ? 'stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : 'stJoint'}, jointC, fs); crk *= fs;   // (the plain painting's own mortar where unworn: no seam where the worn half starts)` : ''}
       diffuseColor.rgb = mix(jointC, col * ao, k);
       diffuseColor.rgb = mix(diffuseColor.rgb, jointC * 0.8, crk);` : `
       diffuseColor.rgb = mix(stJoint${L ? ' * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : ''}, col * ao, k);`}
@@ -496,7 +496,7 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       ${L ? `jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)` : `jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)`}
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));${fray ? `
-      col = mix(colP, col, fs); jointC = mix(stJoint, jointC, fs); crk *= fs;` : ''}
+      col = mix(colP, col, fs); jointC = mix(${L ? 'stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : 'stJoint'}, jointC, fs); crk *= fs;   // (the plain painting's own mortar where unworn: no seam where the worn half starts)` : ''}
       diffuseColor.rgb = mix(jointC, col * ao, k);
       diffuseColor.rgb = mix(diffuseColor.rgb, jointC * 0.8, crk);` : `
       diffuseColor.rgb = mix(stJoint${L ? ' * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : ''}, col * ao, k);`}

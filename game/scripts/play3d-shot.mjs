@@ -84,11 +84,11 @@ const SHOTS = [
   { name: 'folk-north', q: 'shot=folk-north&cam=14' },
   { name: 'folk-field', q: 'shot=folk-field&cam=14' },
   { name: 'folk-road', q: 'shot=folk-road&cam=14' },
-  // the golden grade's spell check (--only grade-fire-off,grade-fire-on,grade-fight-off,grade-fight-on): spells under ?grade=3 and ?mood=golden against off
+  // the golden grade's spell check (--only grade-fire-gold,grade-fire-on,grade-fight-gold,grade-fight-on): spells must match between -gold (grade off) and -on; -off is the old morning
   { name: 'grade-fire-off', q: 'shot=infirmary-fire&cam=26&mood=morning&runes=1&local=0' },
   { name: 'grade-fire-on', q: 'shot=infirmary-fire&cam=26&mood=golden&grade=3&runes=1&local=0' },
-  { name: 'grade-fire-gold', q: 'shot=infirmary-fire&cam=26&mood=golden&runes=1&local=0' },
-  { name: 'grade-fight-gold', q: 'shot=fight&cam=26&mood=golden&local=0' },
+  { name: 'grade-fire-gold', q: 'shot=infirmary-fire&cam=26&mood=golden&grade=0&runes=1&local=0' },
+  { name: 'grade-fight-gold', q: 'shot=fight&cam=26&mood=golden&grade=0&local=0' },
   { name: 'grade-fight-off', q: 'shot=fight&cam=26&mood=morning&local=0' },
   { name: 'grade-fight-on', q: 'shot=fight&cam=26&mood=golden&grade=3&local=0' },
   // the perf note: 240 frames at the default distance (times are the last 120)

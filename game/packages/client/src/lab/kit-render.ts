@@ -18,13 +18,13 @@ import { byFacing, COURSE, flightUpper, PAVE_TINT, STEP, stairProfile, stepPlan,
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
 import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
-import type { Face, V3 } from './building/model';
+import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
-import { buildingTufts, clearFeet, contactFilm, feetOf } from './kit-contact';
+import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-contact';
 import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
@@ -510,6 +510,8 @@ function isMasonry(it: Inst): boolean {
 /** A wall section's variant as drawn: a bridge's tail (bridgeTails) is drawn as the bridge is. */
 const vOf = (it: Inst) => (BRIDGE_TAILS.has(it) ? 'bridge' : it.v);
 const BRIDGE_TAILS = new Set<Inst>();
+/** Fills BRIDGE_TAILS for a scene's instances (buildKit and sceneFindings both read it through isMasonry and vOf). */
+function noteBridgeTails(insts: Inst[]) { BRIDGE_TAILS.clear(); for (const t of bridgeTails(insts)) BRIDGE_TAILS.add(t); }
 export const TAIL_MAX = 2.5;   // u: the longest plain stretch from a bridge's face to its run's open end that is drawn as part of the bridge
 /**
  * The plain wall sections that carry a bridge's face on to its run's open end (a chamfer onto the abutment, at most
@@ -1017,11 +1019,7 @@ function piece(it: Inst): THREE.Group | null {
       } else {
         // a plain cheek: up to the coping line under the rails (or a solid parapet, 0.9 m, without them)
         const cap = madeRails ? 0.1 : 0.9;
-        const prof = new THREE.Shape([new THREE.Vector2(0, yOf(it.low!) - 0.4), new THREE.Vector2(L + 0.1, yOf(it.low!) - 0.4), new THREE.Vector2(L + 0.1, yOf(it.low! + cap) - sl * 0.1), new THREE.Vector2(0, yOf(it.h + cap))]);
-        const cheek = new THREE.Mesh(new THREE.ExtrudeGeometry(prof, { depth: 0.6, bevelEnabled: false }), wallFace()); cheek.castShadow = cheek.receiveShadow = true;
-        // the profile is drawn in (out, up); turn it so its x runs along the flight (local z) and its depth across (local x)
-        cheek.rotation.y = -Math.PI / 2; cheek.position.set(x1, 0, 0);
-        g.add(cheek);
+        cheekWall(g, it, side, W, L, cap);
         const len = Math.hypot(L + 0.1, yOf(it.h - it.low!)), cop = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, len), copeFace());
         cop.position.set((x0 + x1) / 2, (yOf(it.h + cap) + yOf(it.low! + cap) - sl * 0.1) / 2 + 0.02, (L + 0.1) / 2);
         cop.rotation.x = Math.atan2(yOf(it.h - it.low!), L + 0.1); cop.castShadow = true; g.add(cop);
@@ -1875,6 +1873,7 @@ function railFindings(insts: Inst[], G: number): KitFinding[] {
 }
 /** A scene's kit findings (kitFindings), without building it: the ramps' rails worked out as buildKit does. */
 export function sceneFindings(data: KitData): KitFinding[] {
+  noteBridgeTails(data.instances);   // (isMasonry reads them)
   findRampHugs(data.instances);
   return [...railFindings(data.instances, data.G), ...copingFindings(data.instances, data.G)];
 }
@@ -1965,6 +1964,59 @@ export function rampSlab(L: number, drop: number, thick: number): { z: number; y
   const tilt = Math.atan2(drop, L), h = thick / 2;
   return { z: L / 2 - h * Math.sin(tilt), y: -h / Math.cos(tilt) + h * Math.sin(tilt) * Math.tan(tilt) };
 }
+/** A wall's plinth course standing out from its face (kit-drawn walls: a ramp's open side, a flight's cheek): m out, m tall, m its top falls outward. */
+export const WALL_PLINTH = { out: 0.22, h: 0.42, weather: 0.06 };
+/** Feet of kit-drawn walls (wallPlinth) for the contact film and the lawn's lap (kit-contact.ts), gathered as the pieces are built. */
+const WALL_FEET: Foot[] = [];
+/** The kit-drawn walls' feet gathered so far (the next buildKit starts them afresh). */
+export const wallFeet = (): readonly Foot[] => WALL_FEET;
+/**
+ * The plinth course at the foot of a kit-drawn wall, in the buildings' plinth stone (the dressed stone's alt, surface.ts
+ * PLINTH: `alt` faces in the trim mesh), so the wall stands on the same course as a building and a masonry run: out from
+ * the wall's face at `c` (u across, `sg` the way out) along t0..t1 (u), from z0 up to WALL_PLINTH.h over the floor (m),
+ * its top weathered outward. Its outline goes to WALL_FEET, so the film and the lawn's lap ring it. P: a point (across
+ * u, along u, up m) in plan metres; a, o: the unit ways across and along, in plan.
+ * why: code/2026-12-17-kit-wall-plinths
+ */
+export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number, sg: number, t0: number, t1: number, z0: number, floor: number, a: Pt, o: Pt): Face[] {
+  const pa = c, pb = c + (sg * WALL_PLINTH.out) / 0.6, ph = floor + WALL_PLINTH.h, pw = ph - WALL_PLINTH.weather;
+  const out: V3 = [sg * a[0], sg * a[1], 0], down: V3 = [o[0], o[1], 0], up: V3 = [-o[0], -o[1], 0];
+  WALL_FEET.push({ pts: [P(pa, t0, 0), P(pb, t0, 0), P(pb, t1, 0), P(pa, t1, 0)].map((q): Pt => [q[0], q[1]]), h: floor });
+  return [
+    { pts: [P(pa, t0, ph), P(pb, t0, pw), P(pb, t1, pw), P(pa, t1, ph)], out: [0, 0, 1], alt: true },
+    { pts: [P(pb, t0, z0), P(pb, t1, z0), P(pb, t1, pw), P(pb, t0, pw)], out, alt: true },
+    { pts: [P(pa, t0, z0), P(pb, t0, z0), P(pb, t0, pw), P(pa, t0, ph)], out: up, alt: true },
+    { pts: [P(pa, t1, z0), P(pb, t1, z0), P(pb, t1, pw), P(pa, t1, ph)], out: down, alt: true },
+  ];
+}
+/**
+ * A flight's plain cheek wall (side -1 its head's start side, 1 its end side): a wall in the walls' own stone (kit-masonry
+ * masonMats: coursed blocks, its foot darker and mossy), from under the lower floor up to its sloped top `cap` m over the
+ * treads' line, on a plinth course along its outer face (wallPlinth), drawn in the scene's frame as a ramp's sides are
+ * (mats: the walls' wall and dressed stone).
+ * why: code/2026-12-17-kit-wall-plinths
+ */
+export function cheekWall(g: THREE.Group, it: Inst, side: number, W: number, L: number, cap: number, mats: { wall: THREE.Material; trim: THREE.Material } = masonMats()) {
+  const m = 0.6, ax = (it.x2! - it.x) / W, ay = (it.y2! - it.y) / W, ox = it.dx!, oy = it.dy!, floor = it.low!;
+  const P = (c: number, t: number, z: number): V3 => [(it.x + ax * c + ox * t) * m, (it.y + ay * c + oy * t) * m, z];
+  const x0 = side < 0 ? -0.6 : W, x1 = x0 + 0.6, cOut = side < 0 ? x0 : x1, cIn = side < 0 ? x1 : x0, sg = side, Lc = L + 0.1;
+  const top = (t: number) => it.h + cap - ((it.h - floor) * t) / L, z0 = floor - 0.25;
+  const o3: V3 = [sg * ax, sg * ay, 0], down: V3 = [ox, oy, 0], up3: V3 = [-ox, -oy, 0];
+  const wall: Face[] = [
+    { pts: [P(cOut, 0, z0), P(cOut, Lc, z0), P(cOut, Lc, top(Lc)), P(cOut, 0, top(0))], out: o3 },
+    { pts: [P(cIn, 0, z0), P(cIn, Lc, z0), P(cIn, Lc, top(Lc)), P(cIn, 0, top(0))], out: [-o3[0], -o3[1], 0] },
+    { pts: [P(x0, 0, top(0)), P(x1, 0, top(0)), P(x1, Lc, top(Lc)), P(x0, Lc, top(Lc))], out: [0, 0, 1] },
+    { pts: [P(x0, 0, z0), P(x1, 0, z0), P(x1, 0, top(0)), P(x0, 0, top(0))], out: up3 },
+    { pts: [P(x0, Lc, z0), P(x1, Lc, z0), P(x1, Lc, top(Lc)), P(x0, Lc, top(Lc))], out: down },
+  ];
+  const plinth = wallPlinth(P, cOut, sg, 0, Lc, z0, floor, [ax, ay], [ox, oy]);
+  const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(floor), 0));
+  for (const [faces, mat] of [[wall, mats.wall], [plinth, mats.trim]] as [Face[], THREE.Material][]) {
+    const mesh = new THREE.Mesh(geometry(faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - floor]) }))), mat);
+    mesh.matrixAutoUpdate = false; mesh.matrix.copy(back); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'cheek';
+    g.add(mesh);
+  }
+}
 /**
  * A ramp's sides against a wall: the strip between filled, from the ramp's paving down to the strip's floor, in the
  * walls' stone (kit-masonry.ts). Where the wall falls away beyond, the fill's face stands flush on the wall below, with
@@ -1997,14 +2049,8 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     // stops short of the ramp's head (masonry runs cut on the head's line: HEAD_ENDS)
     if (h.kind === 'rise') for (let k = 0; k < N; k++) wall.push({ pts: [P(c0, ts[k], top(ts[k]) - 0.004), P(c0, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k], top(ts[k]) - 0.004)], out: [0, 0, 1] });
     if (h.kind !== 'bank' && tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
-    // an open side's own wall stands on a plinth reaching a unit out over the ground at its foot
-    if (h.kind === 'drop' && !h.secs.length) {
-      const pa = cOut, pb = cOut + sg * 1.0, ph = h.floor + 0.35, B = (c: number, t: number, z: number) => P(c, t, z);
-      trim.push({ pts: [B(pa, 0, ph), B(pb, 0, ph), B(pb, tEnd, ph), B(pa, tEnd, ph)], out: [0, 0, 1] },
-        { pts: [B(pb, 0, z0), B(pb, tEnd, z0), B(pb, tEnd, ph), B(pb, 0, ph)], out: o3 },
-        { pts: [B(pa, 0, z0), B(pb, 0, z0), B(pb, 0, ph), B(pa, 0, ph)], out: up3 },
-        { pts: [B(pa, tEnd, z0), B(pb, tEnd, z0), B(pb, tEnd, ph), B(pa, tEnd, ph)], out: down });
-    }
+    // an open side's own wall stands on a plinth course at its foot, as a building does (wallPlinth)
+    if (h.kind === 'drop' && !h.secs.length) trim.push(...wallPlinth(P, cOut, sg, 0, tEnd, z0, h.floor, [ax, ay], [ox, oy]));
     if (h.kind === 'drop' || h.kind === 'bank') {
       // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
       // (from the paving's edge out, never over the paving itself, which the sim lets wizards walk to its edge)
@@ -2055,7 +2101,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 /** The floors and pieces of a compiled scene, as one group. */
 export function buildKit(data: KitData): THREE.Group {
   const root = new THREE.Group();
-  BRIDGE_TAILS.clear(); for (const t of bridgeTails(data.instances)) BRIDGE_TAILS.add(t);
+  noteBridgeTails(data.instances); WALL_FEET.length = 0;
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
   JOINTS.clear(); SPINNERS.length = 0; VINES.length = 0; CLUMPS.clear(); clearFeet(); clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
@@ -2154,7 +2200,7 @@ export function buildKit(data: KitData): THREE.Group {
   });
   // where things stand on the floor: a soft film round their foot, and the lawn lapping it (kit-contact.ts)
   const tFeet = performance.now();
-  const feet = standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`));
+  const feet = [...standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`)), ...WALL_FEET];
   const film = contactFilm(feet);
   if (film.mesh) root.add(film.mesh);
   // and the lawn lapping the buildings' walls (their shade is their own: building/contact.ts)

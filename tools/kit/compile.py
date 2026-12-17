@@ -47,6 +47,23 @@ UPRIGHTS = {'setpiece.gate-pier': 'pillar', 'setpiece.pier-round': 'pillar', 'se
             'vignette.lamp': 'lamp', 'dress.lamp': 'lamp', 'dress.lantern-post': 'lamp'}
 GATE_GROUP, GATE_ANCHOR, GATE_GAP, GATE_LAWN, GATE_PAVE = 6.0, 5.0, (2.0, 15.0), 12.0, 3.0
 LAWN_MATS = ('meadow', 'lawn', 'woods')
+# Ways kept clear of standing pieces (why: code/2026-12-17-pieces-in-the-way). A path mouth: a run of kerb or seam (a step
+# of 0.3 m or less) between two paved walkable levels, or a run of steps along an edge, no longer than MOUTH_MAX cells:
+# where a path meets a road or a plaza end-on, or a short stair goes down; the zone is MOUTH_PAD cells round the run. A flight's head or foot: WAY_PAD cells round its line.
+MOUTH_MAX, MOUTH_PAD, WAY_PAD = 5.0, 0.75, 0.5
+# A wizard passes a standing piece where it leaves PASS u (a wizard is 0.9 u across) to the walkable ground's edge on
+# some side; a piece that cuts the walkable ring round it into two parts each over PASS_PART u2 closes a way
+# (`narrows-path`). Smaller parts are slivers against a wall, not ways.
+PASS, PASS_PART = 1.2, 4.0
+PINCH = 0.3   # u: a dress piece this close to a wall or parapet stands against it
+# Pieces meant to stand where a way is narrow (the only exemptions from `in-way` and `narrows-path`), one reason each:
+STANDS = {
+    'setpiece.plaza-inlay': "the court's armillary centrepiece on its dais: the plaza is laid round it",
+    'setpiece.purifier-tower': "the infirmary's purifier, a structure entered from its jetty",
+    'setpiece.purifier-drum': "the purifier's drum, part of the same structure",
+    'setpiece.great-hall': "a building: its ways run through its own gate passage",
+    'dress.planter': "the court's formal planters at flight heads and balustrade ends: its identity, set by the flight rules",
+}
 
 
 def gateways(inst, floors, buildings=()):
@@ -87,6 +104,38 @@ def gateways(inst, floors, buildings=()):
             gap = substring(ln, a1, b0)
             out.append(unary_union([gap.buffer(GATE_LAWN, cap_style='flat').intersection(lawn), gap.buffer(GATE_PAVE, cap_style='flat')]))
     return out
+
+
+def affinity_scale(g, k):
+    """A shapely geometry in cells scaled about the origin to u."""
+    from shapely import affinity
+    return affinity.scale(g, k, k, origin=(0, 0))
+
+
+def standing_foot(i):
+    """u: the turned footprint of an instance a wizard walks round (a dress piece, set piece or vignette standing on
+    the floor, over 0.3 m: not a flat inlay, a vine, or a piece on a socket), or None. Plants have their own check."""
+    pre = str(i['p']).split('.')[0]
+    pc = KIT['pieces'].get(i['p'], {})
+    if pre not in ('dress', 'setpiece', 'vignette') or i.get('up') or 'x2' in i or pc.get('grow') or pc.get('walk'): return None
+    if pc.get('class') == 'inlay' or pc.get('height', 1.0) <= 0.3 or not pc.get('footprint'): return None
+    from shapely import affinity
+    sc = i.get('scale', 1.0); w, d = pc['footprint'][0] * sc / 2, pc['footprint'][1] * sc / 2
+    return affinity.translate(affinity.rotate(Polygon([(-w, -d), (w, -d), (w, d), (-w, d)]), i.get('rot', 0.0), origin=(0, 0), use_radians=True), i['x'], i['y'])
+
+
+def narrows(foot, h, floors):
+    """Whether a standing footprint (u) closes a way: it cuts the walkable ground round it (its level, within 0.3 m;
+    a ring PASS + 1.5 u past it) into two parts each over PASS_PART u2 where a wizard (PASS across) fits, which
+    before were one. A sliver against a wall is no way."""
+    minx, miny, maxx, maxy = foot.bounds
+    ring = foot.centroid.buffer(math.hypot(maxx - minx, maxy - miny) / 2 + PASS + 1.5, 24)
+    reg = unary_union([g.intersection(ring) for hh, g in floors if abs(hh - h) <= 0.31 and g.intersects(ring)]).buffer(0.01).buffer(-0.01)   # (heals hairline seams between floor pieces)
+    if reg.is_empty or not reg.buffer(0.05).contains(foot.centroid): return False
+    def ways(g):
+        g = g.buffer(-PASS / 2)
+        return [] if g.is_empty else [p for p in getattr(g, 'geoms', [g]) if p.area > PASS_PART]
+    return len(ways(reg.difference(foot))) > max(1, len(ways(reg)))
 
 
 def blocking(piece):
@@ -1029,6 +1078,20 @@ def compile_scene(sc):
         return up.get('edge', 'retain')
     allsegs = segs + sweeps
     for s in allsegs: s.insert(4, treat(s))   # s = [a, b, terrace, lower, treatment, (('sweep', curve id))]
+    # ---- path mouths (cells): short runs of kerb or seam between two walkable levels (see MOUTH_MAX) ----
+    from shapely.ops import linemerge
+    by_up = {}
+    for s in allsegs:
+        stair = s[4] == 'steps'   # a short run of steps along an edge is a way down, whatever it joins
+        if not stair and (s[4] not in ('kerb', 'open') or T[s[2]]['h'] - s[3] > 0.3) or not T[s[2]].get('walk', True) or T[s[2]]['mat'] == 'water': continue
+        lo = T.get(low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)), ''), {})
+        if not lo or not lo.get('walk', True) or lo.get('mat') == 'water': continue
+        if not stair and (lo.get('mat') == T[s[2]]['mat'] or {lo.get('mat'), T[s[2]]['mat']} & set(LAWN_MATS)): continue   # (paving meeting paving: a lawn's edge is no mouth)
+        by_up.setdefault((s[2], stair), []).append(LineString([s[0], s[1]]))
+    mouths = []
+    for ls in by_up.values():
+        m_ = linemerge(ls) if len(ls) > 1 else ls[0]
+        mouths += [ln.buffer(MOUTH_PAD) for ln in getattr(m_, 'geoms', [m_]) if 0 < ln.length <= MOUTH_MAX]
 
     # ---- runs and joints ----
     key = lambda p: (round(p[0], 4), round(p[1], 4))
@@ -1437,6 +1500,10 @@ def compile_scene(sc):
 
     # ---- dress: a style's rules put small pieces on sockets, at places and along roads (kit.json 'styles';
     # docs/explorations/2026-11-24-dressing-variation.md): {kind: dress, style, seed, terrace? (only there), area? [x0, y0, x1, y1] (only inside)}
+    walk_u = [(T[c_]['h'], affinity_scale(u_, G)) for c_, u_ in floor_u.items() if T[c_].get('walk', True) and T[c_]['mat'] != 'water' and not u_.is_empty]
+    railed = unary_union([LineString([s[0], s[1]]) for s in allsegs if s[4] not in ('kerb', 'open', 'steps')])   # what a wizard can't step over
+    ways = mouths + [LineString(e).buffer(WAY_PAD) for f in flights
+                     for e in ((f['a'], f['b']), ((f['a'][0] + f['dx'] * f['length'], f['a'][1] + f['dy'] * f['length']), (f['b'][0] + f['dx'] * f['length'], f['b'][1] + f['dy'] * f['length'])))]
     for d_ in kind('dress'):
         style = KIT.get('styles', {}).get(d_.get('style'))
         if style and style.get('extends'):    # a style built on another: its rules after the other's
@@ -1455,22 +1522,30 @@ def compile_scene(sc):
             x0, y0, x1, y1 = d_['area']
             box_ = Polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
             only = box_ if only is None else only.intersection(box_)
-        def ok_at(px, py):    # in scope, and clear of every flight's path
+        def ok_at(px, py):    # in scope, clear of every flight's path, and out of the ways (path mouths, flight heads and feet)
             pt = Point(px, py)
-            return (only is None or only.buffer(1e-6).contains(pt)) and not any(z.contains(pt) for z in fl_paths)
+            return (only is None or only.buffer(1e-6).contains(pt)) and not any(z.contains(pt) for z in fl_paths) and not any(z.contains(pt) for z in ways)
         solid = [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] / 2 / G) for o in kind('setpiece')
                  if o.get('piece') in KIT['pieces'] and KIT['pieces'][o['piece']].get('class') in ('setpiece', 'inlay')]   # (an inlay's channels take no planter)
-        def fits(pc_, px, py, h):
+        def fits(pc_, px, py, h, post=False, rot=0.0):
             """A floor piece needs flat ground at its height under its whole footprint, clear of set pieces (no planter on a
             stoop's edge, pin-free fix 2026-11-24)."""
             fw = KIT['pieces'][pc_].get('footprint', [1, 1])[0] / 2 / G
             foot = Point(px, py).buffer(fw, 12)
             ground = [u for c_, u in floor_u.items() if abs(T[c_]['h'] - h) < 1e-6 and T[c_].get('walk', True)]
-            return bool(ground) and unary_union(ground).buffer(1e-6).contains(foot) and not any(s.intersects(foot) for s in solid)
-        def put(pieces, px, py, h, rot, up=0.0, on_floor=False):
+            if not (bool(ground) and unary_union(ground).buffer(1e-6).contains(foot) and not any(s.intersects(foot) for s in solid)): return False
+            if pc_ not in STANDS:   # (a dress piece never closes a way: why: code/2026-12-17-pieces-in-the-way)
+                sf = standing_foot(dict(p=pc_, x=px * G, y=py * G, rot=rot))
+                if sf is not None and narrows(sf, h, walk_u): return False
+            if not post: return True
+            # a free-standing post (a road lamp) stands against a wall or parapet, or a wizard's width (PASS) clear of it:
+            # never a gap a wizard snags in (benches and stores stand against what they face, by their own rules)
+            gap = foot.distance(railed) * G if not railed.is_empty else 99.0
+            return pc_ in STANDS or not (PINCH < gap < PASS)
+        def put(pieces, px, py, h, rot, up=0.0, on_floor=False, post=False):
             r_ = local(float(px), float(py))
             pc_ = r_.choice(pieces)
-            if on_floor and not fits(pc_, px, py, h): return
+            if on_floor and not fits(pc_, px, py, h, post, rot): return
             inst.append(dict(p=pc_, x=px * G, y=py * G, h=h, up=up, rot=rot, src=d_['id'], **vary(pc_, r_)))
         for ri, rule in enumerate(style['rules']):
             if 'on' in rule:      # sockets on joints, spread evenly: a joint is taken only if no taken one is within 'gap' u
@@ -1741,7 +1816,7 @@ def compile_scene(sc):
                     t = acc
                     while t < L:
                         px, py = ax + (bx - ax) * t / L + nx_ * inset, ay + (by - ay) * t / L + ny_ * inset
-                        if ok_at(px, py): put(rule['put'], px, py, T[s[2]]['h'], math.atan2(-ny_, -nx_), on_floor=True)
+                        if ok_at(px, py): put(rule['put'], px, py, T[s[2]]['h'], math.atan2(-ny_, -nx_), on_floor=True, post=True)
                         t += step
                     acc = t - L
             elif rule.get('along') == 'view':    # benches behind a parapet over a drop, facing out over it
@@ -1852,6 +1927,22 @@ def compile_scene(sc):
             if z.contains(Point(i['x'], i['y'])):
                 err('plant-in-way', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a blocking plant in {what}",
                     (i['x'] / G, i['y'] / G), [i.get('src')], 'warning'); break
+    # ---- a standing piece in a way (a path mouth, a flight's head or foot, a door), or closing a path to under a
+    # wizard's width (PASS): warn, unless its type is meant to stand there (STANDS). Dress keeps out of the ways by rule
+    # (ok_at); this catches what is set by hand or by another rule (why: code/2026-12-17-pieces-in-the-way)
+    way_u = [(affinity_scale(m_, G), 'a path mouth') for m_ in mouths] + [z for z in zones if z[1] != 'a gateway']
+    walk_fl = [(f['h'], Polygon(p_[0], p_[1:]).buffer(0)) for f in out_floors if f['mat'] != 'water' and T[f['t']].get('walk', True) for p_ in f['polys']]
+    for i in inst:
+        foot = standing_foot(i)
+        if foot is None or i['p'] in STANDS: continue
+        pt = Point(i['x'], i['y'])
+        hit = next((what for z, what in way_u if z.contains(pt)), None)
+        if hit:
+            err('in-way', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): stands in {hit}", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
+            continue
+        if narrows(foot, i.get('h', 0), walk_fl):
+            err('narrows-path', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): leaves under {PASS} u to pass it",
+                (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
     return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}),
                   **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 

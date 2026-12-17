@@ -51,6 +51,7 @@ describe('the cliff kit along a traced edge', () => {
     for (const f of feet) { expect(f / 1000).toBeGreaterThan(SIDE_EARTH[0] * 0.6 * M - 1e-3); expect(f / 1000).toBeLessThan(SIDE_EARTH[1] * 1.2 * M + 1e-3); }
     expect(feet.size).toBeGreaterThan(4);
     const plain = sides([ring], top, bottom, false)!.geometry.getAttribute('aSoil');
+    expect(sides([ring], top, bottom, true)!.castShadow).toBe(false);
     for (let i = 0; i < plain.count; i++) expect(plain.getX(i)).toBe(0);
   });
   it('stands its rock up to the floor and never through it', () => {

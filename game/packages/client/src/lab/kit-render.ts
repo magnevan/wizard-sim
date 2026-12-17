@@ -1097,7 +1097,9 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
     quad(mx, my, em, bottom, bx, by, eb, bottom, 0);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aSoil', new THREE.Float32BufferAttribute(soil, 1)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, SIDE_TEX() ?? SIDE); m.castShadow = m.receiveShadow = true;
+  // a side casts no shadow: its double-sided faces would shade themselves in fine stripes (shadow acne), and the floor's
+  // top and the rock in front of it already cast the drop's shadow
+  const m = new THREE.Mesh(g, SIDE_TEX() ?? SIDE); m.castShadow = false; m.receiveShadow = true;
   return m;
 }
 

@@ -14,7 +14,7 @@ import type { Pt } from './building/model';
  * stands out past its edge; how far (u) a traced line may stray from its fitted straight; the model's tallest point (u,
  * as fitted: content/generated/meshy/kit/cliff-run.glb, checked by kit-cliff.test).
  */
-export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.02, inset: 1.2, fit: 0.75, top: 9.92 };
+export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.02, inset: 0.9, fit: 0.75, top: 9.92 };
 
 /** How the run is scaled up for a face dropping from h to low (m). */
 export const cliffScale = (h: number, low: number) => (h - low - CLIFF.lip + CLIFF.sink) / CLIFF.tall;

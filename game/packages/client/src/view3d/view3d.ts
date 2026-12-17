@@ -162,7 +162,7 @@ export class View3D implements GameView {
       msaa: (off) => { if (off) { was = { ...was, msaa: this.spells.stage.samples }; this.spells.stage.samples = 0; } else if (this.spells.stage.samples === 0) this.spells.stage.samples = was.msaa; },
       scale: (off) => { if (off) { was = { ...was, pr: this.renderer.getPixelRatio() }; this.renderer.setPixelRatio(was.pr / 2); } else if (this.renderer.getPixelRatio() === was.pr / 2) this.renderer.setPixelRatio(was.pr); },
     });
-    setGrade(optNum('grade', 0)); onOption('grade', () => setGrade(optNum('grade', 0)));
+    onOption('grade', () => this.setGrade());
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
 
@@ -173,6 +173,9 @@ export class View3D implements GameView {
   /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */
   get drawCount(): DrawCount { return (this.draws ??= new DrawCount(this.renderer, [this.scene, this.spells.stage.scene, this.spells.stage.distort])); }
 
+  /** The colour grade: ?grade= when set (0 off), else the mood's own (Mood.grade; the opening's golden takes 3). */
+  private setGrade(): void { setGrade(optNum('grade', this.mood.grade ?? 0)); }
+
   /**
    * Set the scene's hour from ?mood= (day without it) and the night's knobs: the stage's lights, the lamps' baked light
    * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
@@ -180,6 +183,7 @@ export class View3D implements GameView {
   setMood(): void {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    this.setGrade();
     this.setShadowSize(this.shadowAsk);
     setWaterColours(m.water);
     GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();

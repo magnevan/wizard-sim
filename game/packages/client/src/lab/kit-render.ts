@@ -14,7 +14,7 @@ import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
 import { MASON, masonMats, masonryRuns, type WallSeg } from './kit-masonry';
-import { byFacing, COURSE, flightUpper, PAVE_TINT, STEP, stepPlan, stepRuns } from './kit-steps';
+import { byFacing, COURSE, flightUpper, PAVE_TINT, STEP, stairProfile, stepPlan, stepRuns } from './kit-steps';
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
 import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
@@ -32,7 +32,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
-import { buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { basinJoints, buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 
@@ -324,6 +324,7 @@ async function loadTextures() {
   if (RAW.sand && !TEX.arena) TEX.arena = triplanar(RAW.sand, TILE.sand ?? 4, undefined, true, 0, -1, false, 'arena');
   // a dry basin: the paving's tile, stained toward its drain (kit-ground.ts groundBasin; why: code/2026-12-17-dry-basin)
   if (RAW.paving && !TEX.basin) TEX.basin = triplanar(RAW.paving, TILE.paving ?? 4, undefined, true, 0, -1, false, 'basin');
+  if (TEX.basin) basinJoints(RAW.paving);
   // one smooth stone serves treads, kerbs and copings, unless each has its own
   if (TEX['smooth-stone']) { TEX.tread ??= TEX['smooth-stone']; TEX.kerb ??= TEX['smooth-stone']; }
   // weathered paving frays out into the lawn's own texture (kit-stones.ts WEATHERED)
@@ -419,7 +420,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
         ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
         ${natural === 'arena' ? 'if (tpW.y > 0.6) tpC.rgb = groundArena(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
-        ${natural === 'basin' ? 'if (tpW.y > 0.6) tpC.rgb = groundBasin(tpC.rgb, tpMap, vTpPos.xz);' : ''}
+        ${natural === 'basin' ? 'if (tpW.y > 0.6) tpC.rgb = groundBasin(tpC.rgb, tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
         diffuseColor *= tpC;
         ${soil ? LIP_EARTH : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}
@@ -2035,7 +2036,12 @@ export function buildKit(data: KitData): THREE.Group {
   const solids: THREE.Object3D[] = [masonry], standing: [Inst, THREE.Object3D][] = [], buildings: [Inst, THREE.Object3D][] = [];   // what a vine hangs over and must clear (hangVines)
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
-  const steps = stepRuns(plan, yOf, (upper, riser) => plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined));
+  // (steps down into a dry basin keep its silt and damp on their bottom treads: basinSteps)
+  const basinLows = new Set(data.floors.filter((f) => f.mat === 'basin').map((f) => f.h));
+  const steps = stepRuns(plan, yOf, (upper, riser, r) => {
+    const basin = basinLows.has(r.low) ? { low: yOf(r.low), rise: yOf(stairProfile(r.h - r.low).rise) - yOf(0) } : undefined;
+    return plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined, basin);
+  });
   setStepFeet(steps.userData.feet);   // grass lapping their foot where it meets a lawn (marginGrass, below)
   root.add(...steps.children);
   // the straight flights take the runs' tint by the same rule
@@ -2119,14 +2125,39 @@ const RISER_SHADE = 0.72;
  * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
  * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
  */
-function plainStone(kind: 'wall' | 'trim' | 'tread' | 'riser', tint?: number): THREE.Material {
+/**
+ * A dry basin's steps (kit-ground.ts groundBasin): m, their stone, with the basin's silt lying on the bottom two treads
+ * and its damp darkening them and fading out over the next two. low: the basin floor's height, rise: a step's (scene
+ * units). Measured from the world position, so it holds once the game merges the steps into world space.
+ * why: code/2026-12-17-dry-basin
+ */
+function basinSteps(m: THREE.Material, riser: boolean, low: number, rise: number): THREE.Material {
+  const prev = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r);
+    Object.assign(sh.uniforms, { bsLow: { value: low }, bsRise: { value: rise } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBsW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBsW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBsW;\nuniform float bsLow, bsRise;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float hh = vBsW.y - bsLow;
+          float pn = fract(sin(dot(floor(vBsW.xz * 1.7), vec2(12.9898, 78.233))) * 43758.5453) * 0.5 + 0.5 * (0.5 + 0.5 * sin(vBsW.x * 2.3 + vBsW.z * 1.7));
+          float silt = (1.0 - smoothstep(1.6 * bsRise, 2.3 * bsRise, hh)) * smoothstep(0.15, 0.45, pn) * ${riser ? '0.5' : '0.9'};
+          float damp = 1.0 - smoothstep(1.8 * bsRise, 4.2 * bsRise, hh);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.6, 0.56), damp);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.41, 0.28) * (0.9 + 0.2 * pn), silt); }`);
+  };
+  m.customProgramCacheKey = () => `${key()}|basin${riser ? 'r' : 't'}`;
+  return m;
+}
+function plainStone(kind: 'wall' | 'trim' | 'tread' | 'riser', tint?: number, basin?: { low: number; rise: number }): THREE.Material {
   PLAIN ??= {};
-  const k = tint == null ? kind : `${kind}:${tint}`;
+  const k = (tint == null ? kind : `${kind}:${tint}`) + (basin ? `:basin${basin.low}:${basin.rise}` : '');
   if (!PLAIN[k]) {
     // (treads: laid by their own coordinates, kit-steps.ts: stones along each tread, a tread and its riser a course apiece)
     const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
       : bTrimStone({ foot: 0, ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
-    PLAIN[k] = m;
+    PLAIN[k] = basin ? basinSteps(m, kind === 'riser', basin.low, basin.rise) : m;
   }
   return PLAIN[k];
 }

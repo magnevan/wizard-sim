@@ -202,6 +202,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-17 · [Academy setts: the setts style in the walls' warm sandstone, larger oblong setts](code/2026-12-17-academy-setts.md)
 - 2026-12-17 · [Battery setts: a tone per sett, moss and weeds in the joints, warmer lit glyphs](code/2026-12-17-battery-setts.md)
 - 2026-12-17 · [A dry basin: water's marks drawn on a cistern's floor](code/2026-12-17-dry-basin.md)
 - 2026-12-17 · [The two empty walks dressed by recipe, and the lawn gap at the court's east gate](code/2026-12-17-empty-walks-dressed.md)

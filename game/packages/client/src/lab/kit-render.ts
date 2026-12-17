@@ -303,9 +303,10 @@ const VARY = new Set(['meadow']);
 /**
  * Floors shaded as natural bare ground (kit-ground.ts): sand with its waterline and cliff foot, and `earth` (the painted
  * trodden-earth tile) with relief. Not `dirt`: the courtyard's gorge path keeps its look. `arena` (a fight ground) is
- * drawn from the sand's tile by its own recipe (kit-ground.ts groundArena), set up once the sand is loaded.
+ * drawn from the sand's tile by its own recipe (kit-ground.ts groundArena), set up once the sand is loaded; `basin` (a dry
+ * cistern floor) from the paving's tile with its stains, moss and silt (groundBasin).
  */
-const NATURAL: Record<string, 'sand' | 'earth' | 'arena'> = { sand: 'sand', earth: 'earth' };
+const NATURAL: Record<string, 'sand' | 'earth' | 'arena' | 'basin'> = { sand: 'sand', earth: 'earth' };
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
@@ -321,6 +322,8 @@ async function loadTextures() {
   for (const [m, S] of Object.entries(STONE_STYLES)) if (!TEX[m] && RAW[S.ground]) TEX[m] = triplanar(RAW[S.ground], TILE[S.ground] ?? 3, undefined, true, 0, STONE_MATS.indexOf(m));
   // a fight ground: the sand's tile, its own recipe (kit-ground.ts groundArena; why: code/2026-12-17-fight-grounds)
   if (RAW.sand && !TEX.arena) TEX.arena = triplanar(RAW.sand, TILE.sand ?? 4, undefined, true, 0, -1, false, 'arena');
+  // a dry basin: the paving's tile, stained toward its drain (kit-ground.ts groundBasin; why: code/2026-12-17-dry-basin)
+  if (RAW.paving && !TEX.basin) TEX.basin = triplanar(RAW.paving, TILE.paving ?? 4, undefined, true, 0, -1, false, 'basin');
   // one smooth stone serves treads, kerbs and copings, unless each has its own
   if (TEX['smooth-stone']) { TEX.tread ??= TEX['smooth-stone']; TEX.kerb ??= TEX['smooth-stone']; }
   // weathered paving frays out into the lawn's own texture (kit-stones.ts WEATHERED)
@@ -387,7 +390,7 @@ if (vTpSoil > 0.0) {
  * A material that samples tex by world position, blended over the three axes by the surface's facing. stone: the
  * floor's place in STONE_MATS when it is laid stone by stone once a scene's stones are loaded (kit-stones.ts), else -1.
  */
-function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth' | 'arena', earthTop = false): THREE.MeshStandardMaterial {
+function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth' | 'arena' | 'basin', earthTop = false): THREE.MeshStandardMaterial {
   const soil = vary || earthTop;   // (aSoil: a lip's or a side's band of earth, LIP_EARTH)
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: flow[0] || flow[1] ? 0.35 : 0.92 });
   const weath = stone >= 0 && WORN.has(STONE_MATS[stone]);   // (a fraying plain paving too: kit-stones.ts FRAYING)
@@ -416,6 +419,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
         ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
         ${natural === 'arena' ? 'if (tpW.y > 0.6) tpC.rgb = groundArena(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
+        ${natural === 'basin' ? 'if (tpW.y > 0.6) tpC.rgb = groundBasin(tpC.rgb, tpMap, vTpPos.xz);' : ''}
         diffuseColor *= tpC;
         ${soil ? LIP_EARTH : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}

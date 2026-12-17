@@ -109,10 +109,10 @@ export const WATER_LOOK = {
   normal: 2.6,                               // the wave normals exaggerated, so the sun's glints read from the game's camera
   crest: 0.35,                               // whitecap flecks on the swell's crests, out from the shore
   caustic: 0.32,                             // caustic lace on a sandy bed
-  web: 0.45,                                 // the caustic web's brightness on a stone or turquoise bed (added to the albedo)
-  webScale: 1.5,                            // its cells per u of cp (world u * 0.9): cells about 0.75 u across
-  webDeep: 0.25,                             // how much of the web still reaches the eye over the deepest water
-  lines: 0.28,                               // the bright cell lines' strength in their patches
+  web: 0.6,                                 // the caustic web's brightness on a stone or turquoise bed (added to the albedo)
+  webScale: 2.2,                             // the web's noise per u of cp (world u * 0.9): loops about a third of a u
+  webDeep: 0.15,                             // how much of the web still reaches the eye over the deepest water
+  lines: 0.5,                               // the bright cell lines' strength in their patches
   sheen: 0.5,                                // the sky's Fresnel sheen
   swash: 0.45,                               // u: how far the water laps up a sandy shore past its outline
 };
@@ -218,6 +218,10 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         float qFoot = length(fwidth(q * 0.75));
         vec2 cp = vWPos.xz * 0.9 + vec2(t * 0.05, -t * 0.04);
         float cFoot = length(fwidth(cp));
+        // the caustic web's space (below): bent by the cells' warp and a fine wobble, so its lines are never straight
+        vec2 cq = (cp + 0.9 * w) * ${fl(L.webScale)};
+        cq += 0.12 * vec2(sin(cq.y * 1.7 + t * 0.7), sin(cq.x * 1.5 - t * 0.6));
+        float cqFoot = length(fwidth(cq));
         // over a sandy shore: clear shallows, a thinner lace of foam, and the water lapping up the sand
         float sandy = grOn > 0.5 ? 1.0 - smoothstep(0.5, 2.5, texture2D(grDirt, (vWPos.xz - grO) / grS).b * 4.0) : 0.0;
         float lapN = valueNoise(vWPos.xz * 0.35 + vec2(t * 0.05, 0.0)) * 0.7 + valueNoise(vWPos.xz * 1.3 - vec2(0.0, t * 0.08)) * 0.3;
@@ -241,17 +245,20 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         // caustics: the sun focused by the waves into a bright web of Voronoi borders on the bed (bent by the same warp as
         // the cells, so it wobbles), seen through the water above it: full over the shallows, a faint net over the deep;
         // lit like the rest of the albedo, so shade (walls, trees, bridges) puts it out. Unresolved far off: its mean.
-        vec2 cq = (cp + 0.9 * w) * ${fl(L.webScale)};
-        cq += 0.18 * vec2(sin(cq.y * 2.3 + t * 0.7), sin(cq.x * 2.1 - t * 0.6));   // a fine wobble: bent, never straight, lines
-        float cqFoot = length(fwidth(cq));
-        // a soft glowing line, brightest where it runs hot (a noise along it), in patches that drift: a broken web, never a net
-        float hot = valueNoise(cq * 0.7 + vec2(t * 0.11, -t * 0.07));
-        float cd = wCells(cq, t * 0.9);
-        float web = exp(-cd / (0.012 + 0.03 * hot + 0.8 * cqFoot)) * (0.35 + 0.9 * hot * hot);
-        float cpatch = smoothstep(0.3, 0.75, valueNoise(cp * 0.3 + vec2(t * 0.04, -t * 0.03)) * 0.7 + valueNoise(cp * 0.9 - t * 0.06) * 0.3);
-        web = mix(web, 0.05, smoothstep(0.12, 0.45, cqFoot)) * cpatch;
-        float reach = mix(${fl(L.webDeep)}, 1.0, exp(-0.9 * max(depthM - 0.3, 0.0)));
-        c += vec3(1.0, 0.98, 0.82) * web * ${fl(L.web)} * (1.0 + 0.1 * mdSun.w) * reach * (1.0 - sandy);
+        // thin bright curving lines, never darker than the bed: the zero lines of two drifting noise fields (ridged noise), so
+        // the web is made of rounded, uneven loops, not straight-edged cells; each line glows where it runs hot and fades
+        // where it runs cold, so the web is broken; in patches that drift
+        vec2 cr = mat2(0.8, -0.6, 0.6, 0.8) * cq * 1.37;
+        float r1 = 1.0 - abs(gradientNoise(cq + vec2(t * 0.21, -t * 0.13)));
+        float r2 = 1.0 - abs(gradientNoise(cr - vec2(t * 0.17, t * 0.19)));
+        float lw = 0.06 + 1.2 * cqFoot;                                   // a line's half width in noise units, a pixel or so at least
+        float hot = valueNoise(cq * 0.35 + vec2(t * 0.11, -t * 0.07));
+        float web = (smoothstep(1.0 - lw, 1.0, r1) + 0.8 * smoothstep(1.0 - lw * 0.8, 1.0, r2)) * (0.25 + 0.75 * smoothstep(0.3, 0.7, hot));
+        float cpatch = 0.4 + 0.6 * smoothstep(0.25, 0.7, valueNoise(cp * 0.3 + vec2(t * 0.04, -t * 0.03)));
+        web = mix(web, 0.1, smoothstep(0.25, 0.6, cqFoot)) * cpatch;
+        // strongest in the shallows along the edges, fading with the distance out (depth): a faint net over the deep
+        float reach = mix(${fl(L.webDeep)}, 1.0, 1.0 - smoothstep(0.3, 2.2, d));
+        c += vec3(1.0, 0.98, 0.84) * web * ${fl(L.web)} * (1.0 + 0.1 * mdSun.w) * reach * (1.0 - sandy);
         c *= 1.0 + 0.1 * fbm(p * 0.35 + t * 0.03, 3);                     // a broad, slow variation, so no two places match
 
         // the bright cell lines, in patches that come and go (sparse highlights, not a net over everything)

@@ -2105,12 +2105,17 @@ export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: nu
   // it), its shaft in the dressed stone; the plinth never runs on level past it while the paving falls
   const b1 = tStar, b0 = tStar - RAMP_FOOT.block, bt = top(b0) + th + RAMP_FOOT.rise;
   const across = (m: number) => cOut + (sg * m) / 0.6, ki = cin - sg * RAMP_FOOT.proud;
-  const box = (out: Face[], c0: number, c1: number, t0: number, t1: number, za: number, zb: number) => out.push(
-    { pts: [P(c0, t0, zb), P(c1, t0, zb), P(c1, t1, zb), P(c0, t1, zb)], out: [0, 0, 1] },
-    { pts: [P(c1, t0, za), P(c1, t1, za), P(c1, t1, zb), P(c1, t0, zb)], out: o3 },
-    { pts: [P(c0, t0, za), P(c0, t1, za), P(c0, t1, zb), P(c0, t0, zb)], out: [-o3[0], -o3[1], 0] },
-    { pts: [P(c0, t0, za), P(c1, t0, za), P(c1, t0, zb), P(c0, t0, zb)], out: up3 },
-    { pts: [P(c0, t1, za), P(c1, t1, za), P(c1, t1, zb), P(c0, t1, zb)], out: down });
+  // (each face its own texture coordinates in metres from the box's corner: dressed stone laid face by face reads its
+  // stones from them, and the plan's own coordinates, hundreds of metres, broke its per-stone shade into a fine hatching)
+  const box = (out: Face[], c0: number, c1: number, t0: number, t1: number, za: number, zb: number) => {
+    const ac = (c: number) => Math.abs(c - c0) * 0.6, al = (t: number) => (t - t0) * 0.6;
+    out.push(
+      { pts: [P(c0, t0, zb), P(c1, t0, zb), P(c1, t1, zb), P(c0, t1, zb)], out: [0, 0, 1], uv: [[al(t0), ac(c0)], [al(t0), ac(c1)], [al(t1), ac(c1)], [al(t1), ac(c0)]] },
+      { pts: [P(c1, t0, za), P(c1, t1, za), P(c1, t1, zb), P(c1, t0, zb)], out: o3, uv: [[al(t0), za], [al(t1), za], [al(t1), zb], [al(t0), zb]] },
+      { pts: [P(c0, t0, za), P(c0, t1, za), P(c0, t1, zb), P(c0, t0, zb)], out: [-o3[0], -o3[1], 0], uv: [[al(t0), za], [al(t1), za], [al(t1), zb], [al(t0), zb]] },
+      { pts: [P(c0, t0, za), P(c1, t0, za), P(c1, t0, zb), P(c0, t0, zb)], out: up3, uv: [[ac(c0), za], [ac(c1), za], [ac(c1), zb], [ac(c0), zb]] },
+      { pts: [P(c0, t1, za), P(c1, t1, za), P(c1, t1, zb), P(c0, t1, zb)], out: down, uv: [[ac(c0), za], [ac(c1), za], [ac(c1), zb], [ac(c0), zb]] });
+  };
   wall.push(...wallPlinth(P, cOut, sg, 0, b0 + 0.1, z0, floor, a, o));
   const pb = RAMP_FOOT.pierBase;
   box(wall, ki, across(WALL_PLINTH.out + pb), b0 - pb / 0.6, b1 + pb / 0.6, z0, ph);
@@ -2434,6 +2439,8 @@ function basinSteps(m: THREE.Material, riser: boolean, low: number, rise: number
   m.customProgramCacheKey = () => `${key()}|basin${riser ? 'r' : 't'}`;
   return m;
 }
+/** The 'dressed' stone's face: plain, without the painted relief (its normal map's tooling marks, shifted per stone, read as hatching or wood grain at a slant), each stone its own shade and the joints' rounded shoulders its only relief. */
+const DRESSED = { relief: 0, bump: 0, mottle: 0.5 };
 function plainStone(kind: 'wall' | 'trim' | 'dressed' | 'tread' | 'riser', tint?: number, basin?: { low: number; rise: number }): THREE.Material {
   PLAIN ??= {};
   const k = (tint == null ? kind : `${kind}:${tint}`) + (basin ? `:basin${basin.low}:${basin.rise}` : '');
@@ -2442,7 +2449,9 @@ function plainStone(kind: 'wall' | 'trim' | 'dressed' | 'tread' | 'riser', tint?
     // ('dressed': the trim stone laid face by face, as the building system lays its dressed stone (surface.ts `each`): a
     // coping's run cut into equal stones with joints square to it and no joint along it, a pier's faces in level courses)
     const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
-      : bTrimStone({ foot: 0, ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55, each: kind === 'dressed' } });
+      : bTrimStone({ foot: 0, ...(kind === 'dressed' ? DRESSED : {}), ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: kind === 'dressed' ? 0.4 : 0.3, dark: 0.55, each: kind === 'dressed', ...(kind === 'dressed' ? { shoulder: 0.025 } : {}) } });
+    // (the dressed pieces are closed boxes: they cast from their back faces, so a face the sun grazes is not striped by its own shadow)
+    if (kind === 'dressed') m.shadowSide = THREE.BackSide;
     PLAIN[k] = basin ? basinSteps(m, kind === 'riser', basin.low, basin.rise) : m;
   }
   return PLAIN[k];

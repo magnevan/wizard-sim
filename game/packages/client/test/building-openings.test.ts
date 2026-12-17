@@ -5,7 +5,7 @@ import { newCourse, newPiers, trimParts } from '../src/lab/building/trim';
 
 // 10 m east–west by 6 m, walls to 8 m; wall 0 is the south one (y = 0), facing -y
 const box = (id: string, x0 = 0, x1 = 10): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });
-const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
+const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, plinth: false, volumes });
 /** A flat polygon's area, whichever way it faces. */
 const area = (f: Face) => {
   let x = 0, y = 0, z = 0;

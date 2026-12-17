@@ -1,0 +1,27 @@
+# Frame-cost budgets: what a frame walks and draws at fixed spots of the district and the opening must stay within
+# game/scripts/frame-cost.budget.json (docs/decisions/code/2026-12-16-frame-cost-by-map-size.md says what to do when
+# a count is over). Counts only, drawn with SwiftShader; no times.
+name: Frame cost
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  frame-cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - run: npm run check:frame-cost
+        env:
+          CHROME: /usr/bin/google-chrome

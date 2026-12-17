@@ -73,6 +73,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-17 · [Procedural for shape and placement, painted textures for organic surfaces](design/2026-12-17-painted-organic-surfaces.md)
 - 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
 - 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
 - 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md)
@@ -106,16 +107,30 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-17 · [The cliff kit follows a face's real line, and a lawn's side stands on earth over rock](code/2026-12-17-cliff-backing.md)
+- 2026-12-17 · [A cliff's foot on the lawn gets damp earth, tall grass and fallen stones by rule, and its rock sinks deeper there](code/2026-12-17-cliff-foot.md)
+- 2026-12-17 · [A cliff's bare side wears a painted cliff tile with its height in the alpha, and the rock run's ledges are lit](code/2026-12-17-cliff-side-relief.md)
+- 2026-12-17 · [Foliage takes the scene's light, as the ground does](code/2026-12-17-foliage-takes-the-scene-light.md)
+- 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
+- 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)
+- 2026-12-17 · [The profiler's cost switches take a category out for the render, and Measure alternates](code/2026-12-17-profiler-cost-switches.md)
+- 2026-12-17 · [Spot pins live in the browser; frame-cost budgets each category](code/2026-12-17-profiler-spots-and-budgets.md)
+- 2026-12-17 · [Drift shade on open lawn as raking tree shadows](code/2026-12-17-raking-drift-shade.md)
+- 2026-12-17 · [Ramp heads: walls end on the head's line, the slab meets the landing; a bridge's tail is drawn as the bridge](code/2026-12-17-ramp-heads-and-coping-ends.md)
+- 2026-12-17 · [Bare-earth patches on lawn: trodden brown, fewer out in the open](code/2026-12-17-trodden-earth-patches.md)
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
+- 2026-12-16 · [A lawn's cliff edge rolls over onto a band of earth, in the lawn's own mesh](code/2026-12-16-cliff-lip.md)
 - 2026-12-16 · [Things meet the floor through a contact film, a lawn lap and moss at the foot](code/2026-12-16-contact-at-the-foot.md)
+- 2026-12-16 · [A frame's cost follows what is in view, not the size of the map](code/2026-12-16-frame-cost-by-map-size.md)
 - 2026-12-16 · [Plain cobble frays where it meets lawn with nothing between](code/2026-12-16-fraying-cobble.md)
 - 2026-12-16 · [Calmer lawn sweeps, and leaf shade only where trees could cast it](code/2026-12-16-lawn-sweeps-and-open-leaf-shade.md)
 - 2026-12-16 · [Leaf shade follows a baked canopy, and upright faces in shade lose sky](code/2026-12-16-leaf-shade-canopy-and-upright-faces.md)
 - 2026-12-16 · [The morning's leaf shade and contact shade live in the clouds' shader, fed by a height bake](code/2026-12-16-morning-leaf-and-contact-shade.md)
 - 2026-12-16 · [Older made models in academy stone by rule; banner pole in iron with a gilt tip](code/2026-12-16-old-models-retint.md)
 - 2026-12-16 · [Plants along the walks are laid by rule in the district's generator](code/2026-12-16-planting-by-rule.md)
+- 2026-12-16 · [Walls stand on a plinth by rule, drawn in their trim](code/2026-12-16-plinths-by-rule.md)
 - 2026-12-16 · [Ramp rails run on from the wall's pier; hanging vines hang clear from a root](code/2026-12-16-rails-and-vines.md)
 - 2026-12-16 · [Steps edges drawn as runs: one smooth flight round a curve](code/2026-12-16-steps-as-runs.md)
 - 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)
@@ -185,8 +200,18 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-17 · [Battery setts: a tone per sett, moss and weeds in the joints, warmer lit glyphs](code/2026-12-17-battery-setts.md)
+- 2026-12-17 · [A dry basin: water's marks drawn on a cistern's floor](code/2026-12-17-dry-basin.md)
+- 2026-12-17 · [The two empty walks dressed by recipe, and the lawn gap at the court's east gate](code/2026-12-17-empty-walks-dressed.md)
+- 2026-12-17 · [Fight grounds: a floor of their own, frayed at the lawn, calm in the middle](code/2026-12-17-fight-grounds.md)
+- 2026-12-17 · [The battery's killing ground: a trampled meadow with lanes worn by rule](code/2026-12-17-killing-ground.md)
+- 2026-12-17 · [Standing pieces keep out of the ways](code/2026-12-17-pieces-in-the-way.md)
+- 2026-12-17 · [Road junctions are rounded by rule](code/2026-12-17-road-junction-fillets.md)
+- 2026-12-17 · [Scattered grown trees keep the planting recipe's room](code/2026-12-17-scatter-grown-trees.md)
 - 2026-12-17 · [An open paved square's margins dressed by rule: clumps of stores at the wall foot](code/2026-12-17-square-margins.md)
 - 2026-12-17 · [Stand-in blocks and flat stone floors are compile warnings; the campus at A-09 is two academy ranges](code/2026-12-17-stand-in-blocks-warn.md)
+- 2026-12-17 · [A threshold course where two road materials meet](code/2026-12-17-threshold-courses.md)
+- 2026-12-17 · [Trodden earth only at a road's margins](code/2026-12-17-trodden-earth-at-the-margins.md)
 - 2026-12-16 · [The battery dressed by the court's formal style; one vine per wall section across dressings](code/2026-12-16-battery-dressed.md)
 - 2026-12-16 · [A gatehouse on a road under the camera is a tower and lodge, a low pier, and two arched screens splayed between them](code/2026-12-16-gatehouse-splayed-screens.md)
 - 2026-12-16 · [Greybox lamps ship as the made lamp; a greybox piece left in a room is a warning](code/2026-12-16-greybox-lamps-made.md)
@@ -205,6 +230,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-17 · [One draw per still](code/2026-12-17-one-draw-stills.md)
+- 2026-12-17 · [Warm render server, two-draw stills, draft and subset renders](code/2026-12-17-warm-render-server.md)
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)
 - 2026-12-16 · [New source meshes live outside git, in one folder every worktree shares](code/2026-12-16-source-meshes-outside-git.md)
 - 2026-12-14 · [fx-sheet reuses the server on 5199 only when it serves this checkout](code/2026-12-14-fx-sheet-reuses-only-its-own-server.md)

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { blank, defaultRoof, roofAt, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { courseRows, newCourse, newPiers, pierTiers, profileOf, roofLift, setLibrary, trim, trimParts } from '../src/lab/building/trim';
+import { coursesOf, DEFAULT_PLINTH, courseRows, newCourse, newPiers, pierTiers, profileOf, roofLift, setLibrary, trim, trimParts } from '../src/lab/building/trim';
 
 const box = (id: string, x0: number, x1: number): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });
-const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
+const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, plinth: false, volumes });
 const pts = (v: Volume, d: Building) => trim(v, d).flatMap((f) => f.pts);
 
 describe('building stonework', () => {
@@ -194,5 +194,25 @@ describe('building stonework', () => {
     const p = pts(v, doc(v)).filter((q) => q[1] < -0.01);
     expect(Math.min(...p.filter((q) => q[2] < 3).map((q) => q[1]))).toBeCloseTo(-1);
     expect(Math.min(...p.filter((q) => q[2] > 6).map((q) => q[1]))).toBeCloseTo(-0.55);
+  });
+});
+
+describe('a plinth by rule', () => {
+  const plain = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
+  it('every wall that meets the ground stands on a plinth, with none in the file', () => {
+    const v = box('a', 0, 10), p = pts(v, plain(v));
+    expect(coursesOf(v, plain(v))).toEqual([DEFAULT_PLINTH]);
+    // low (0.3 to 0.45 m) and standing out a few cm
+    expect(Math.max(...p.map((q) => q[2]))).toBeGreaterThan(0.3);
+    expect(Math.max(...p.map((q) => q[2]))).toBeLessThan(0.45);
+    expect(Math.min(...p.map((q) => q[0]))).toBeCloseTo(-0.08);
+  });
+  it('a file may opt out; a volume with its own plinth, or above the ground, gets no second', () => {
+    const v = box('a', 0, 10);
+    expect(pts(v, { ...plain(v), plinth: false })).toHaveLength(0);
+    v.courses = [newCourse(v, 'plinth')];
+    expect(coursesOf(v, plain(v))).toEqual(v.courses);
+    const up = { ...box('b', 0, 10), base: 4 };
+    expect(coursesOf(up, plain(up))).toEqual([]);
   });
 });

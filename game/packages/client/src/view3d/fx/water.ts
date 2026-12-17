@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
 import { EL, MAX_SEATS, N_EL, ZONE, specOf, type World } from '@wizard-sim/sim';
-import { GroundDecal, type HeightAt } from './decal';
+import { GroundDecal, type HeightAt, type Rect } from './decal';
 import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
@@ -257,6 +257,31 @@ export function waterSplashFront(R: number, b: number): number {
   return b < 0 ? 0 : RING.r0 + (R * 1.05 - RING.r0) * easeDrag(b, T, W.drag);
 }
 
+/** How far from the party (u) the puddle sheet reaches at least where the floor is wet, and the grid (u) its box is snapped out to. */
+const PUDDLE_REACH = 64, PUDDLE_SNAP = 4;
+/**
+ * The puddle sheet's box: round the wet cells and no further than PUDDLE_REACH from the party, so it is never the
+ * whole floor (a sheet over a 746 x 466 u map is 2.8 million triangles a frame); null while nothing near is wet.
+ * Snapped out, so a puddle drying at its edge doesn't rebuild the sheet each frame (a rebuild asks the ground's height
+ * at every vertex).
+ * why: code/2026-12-16-frame-cost-by-map-size
+ */
+export function puddleSheet(w: World, wet: Rect | null): Rect | null {
+  if (!wet) return null;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s]) continue;
+    x0 = Math.min(x0, w.bodies.x[s]); x1 = Math.max(x1, w.bodies.x[s]); z0 = Math.min(z0, w.bodies.y[s]); z1 = Math.max(z1, w.bodies.y[s]);
+  }
+  if (x1 < x0) return null;
+  // the reach moves in steps of half itself, so a party walking through a wide wet floor rebuilds the sheet rarely
+  const q = PUDDLE_SNAP, R = PUDDLE_REACH, h = R / 2, r: Rect = {
+    x0: Math.max(Math.floor(wet.x0 / q) * q, Math.floor((x0 - R) / h) * h), z0: Math.max(Math.floor(wet.z0 / q) * q, Math.floor((z0 - R) / h) * h),
+    x1: Math.min(Math.ceil(wet.x1 / q) * q, Math.ceil((x1 + R) / h) * h), z1: Math.min(Math.ceil(wet.z1 / q) * q, Math.ceil((z1 + R) / h) * h),
+  };
+  return r.x1 > r.x0 && r.z1 > r.z0 ? r : null;
+}
+
 export class WaterFx {
   readonly group = new THREE.Group();
   private readonly rings = new RingTracker(isWaterNova, lifeOf);
@@ -305,7 +330,7 @@ export class WaterFx {
   rewind(tick: number): void { this.rings.rewind(tick); this.bursts.rewind(tick); }
 
   /** Draw at time t (s, the sim clock); rain is read live from the world's zones, puddles from `grid` (the floor's cells). */
-  update(w: World, t: number, lights: SpellLights | null, grid: { grid: THREE.DataTexture | null; dims: THREE.Vector4; gridSize: THREE.Vector2 } | null = null): void {
+  update(w: World, t: number, lights: SpellLights | null, grid: { grid: THREE.DataTexture | null; dims: THREE.Vector4; gridSize: THREE.Vector2; wet: Rect | null } | null = null): void {
     if (grid?.grid) {
       if (!this.puddles) {
         this.puddles = new GroundDecal({ look: PUDDLE, uniforms: this.PU, order: -2, step: 0.5 }, this.heightAt);
@@ -313,8 +338,7 @@ export class WaterFx {
         this.group.add(this.puddles.mesh);
       }
       this.PU.uGrid.value = grid.grid; this.PU.uSurfDims.value.copy(grid.dims); this.PU.uSurfSize.value.copy(grid.gridSize); this.PU.uClock.value = t;
-      const d = grid.dims, W2 = d.z * grid.gridSize.x, H2 = d.z * grid.gridSize.y;
-      this.puddles.cover({ x0: d.x, z0: d.y, x1: d.x + W2, z1: d.y + H2 });
+      this.puddles.cover(puddleSheet(w, grid.wet));
     }
     const live: Rec[] = this.rings.live(t).map((rec) => ({ kind: 'ring' as Kind, rec, face: 0, half: Math.PI }));
     this.bursts.live(t, live);

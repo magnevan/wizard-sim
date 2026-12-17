@@ -10,7 +10,7 @@ import lib from '../../../../tools/kit/buildings/mouldings.json';
 
 // 6 m by 3.6 m, 5 m tall, flat-topped
 const box = (top = 5): Volume => ({ id: 'b', name: 'box', poly: [[0, 0], [5, 0], [5, 3], [0, 3]] as Pt[], base: 0, top, roof: { ...defaultRoof(), kind: 'flat' } });
-const doc = (v: Volume): Building => ({ ...blank('t'), cell: 1.2, volumes: [v] });
+const doc = (v: Volume): Building => ({ ...blank('t'), cell: 1.2, plinth: false, volumes: [v] });
 const mats = () => ({ wall: new THREE.MeshBasicMaterial(), roof: new THREE.MeshBasicMaterial(), trim: new THREE.MeshBasicMaterial() });
 const meshes = (g: THREE.Group) => g.children as THREE.Mesh[];
 
@@ -82,5 +82,17 @@ describe('a building merged for the game', () => {
     }
     expect(bad).toEqual([]);
     setLibrary({});
+  });
+});
+
+describe('a plinth in the trim mesh', () => {
+  it('adds no mesh to a merged building: its faces are in the trim, marked to wear the plinth stone', () => {
+    const v = box(), m = mats();
+    const count = (d: Building) => { const g = new THREE.Group(), inner = new THREE.Group(); inner.add(volumeGroup(v, d, m)); g.add(inner); mergeBuilding(g); let n = 0; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) n++; }); return n; };
+    expect(count({ ...doc(v), plinth: undefined })).toBe(count(doc(v)));
+    const plinth = meshes(volumeGroup(v, { ...doc(v), plinth: undefined }, m)).find((c) => c.userData.stone === 'c:plinth')!;
+    expect(plinth.material).toBe(m.trim);
+    const foot = plinth.geometry.getAttribute('foot');
+    expect(Array.from({ length: foot.count }, (_, i) => foot.getY(i)).every((y) => y === 2)).toBe(true);
   });
 });

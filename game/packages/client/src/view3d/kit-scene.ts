@@ -19,10 +19,11 @@ import { loadStones } from '../lab/kit-stones';
 import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../lab/kit-render';
 import { heightGrid, heightIn } from '../lab/kit-bake';
 import type { Lamp } from '../lab/lamp-bake';
-import { optOn } from '../dev-options';
+import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
+import { tag, tagKit } from '../census';
 
 /** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
 const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
@@ -46,6 +47,23 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   district: () => import('../lab/kit-district.json'),
 };
 
+/**
+ * The scene with only the pieces whose extent meets a box (?kitnear=x0,y0,x1,y1, sim u), for stills of one part of a
+ * big room; the floors stay whole. Unchanged without a box.
+ */
+export function nearOnly(data: KitData, box: string | null): KitData {
+  const b = (box ?? '').split(',').map(Number);
+  if (b.length !== 4 || b.some((v) => !Number.isFinite(v))) return data;
+  const ox = data.size[0] / 2, oy = data.size[1] / 2;
+  const x0 = Math.min(b[0], b[2]) + ox, x1 = Math.max(b[0], b[2]) + ox, y0 = Math.min(b[1], b[3]) + oy, y1 = Math.max(b[1], b[3]) + oy;
+  // (a piece is tested by its ends, padded by its length: a long piece anchored outside can still reach in)
+  const instances = data.instances.filter((it) => {
+    const pad = it.len ?? it.range?.length ?? 0;
+    return Math.max(it.x, it.x2 ?? it.x) + pad >= x0 && Math.min(it.x, it.x2 ?? it.x) - pad <= x1 && Math.max(it.y, it.y2 ?? it.y) + pad >= y0 && Math.min(it.y, it.y2 ?? it.y) - pad <= y1;
+  });
+  return { ...data, instances };
+}
+
 /** Is there a compiled scene for this room? */
 export const hasScene = (room: string): boolean => Object.prototype.hasOwnProperty.call(SCENES, room);
 /** The scene a room is drawn on, or undefined (it plays on the scene before). */
@@ -64,6 +82,8 @@ export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boo
 export class KitScene {
   readonly root = new THREE.Group();
   data!: KitData;
+  /** The scene never moves: its parked pieces stay frozen only while no parent sets its matrix each frame (kit-batch.ts freeze). */
+  constructor() { this.root.matrixAutoUpdate = false; }
   /** What a cursor or a body lands on: the floors (water too) and the flights. */
   readonly walkable: THREE.Object3D[] = [];
   /** Everything that might stand between the camera and a wizard, with its box. */
@@ -104,7 +124,7 @@ export class KitScene {
     setKitPieces(pieces);
     const stones = loadStones(name);
     const mod = await SCENES[name]();
-    const data = (mod as unknown as { default: KitData }).default;
+    const data = nearOnly((mod as unknown as { default: KitData }).default, opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
       this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return loadKitArt(); });
@@ -116,7 +136,8 @@ export class KitScene {
     this.name = name;
     this.data = data;
     const kit = buildKit(this.data);
-    this.root.add(groundPlane(this.data), kit);
+    tagKit(kit, this.data.instances);
+    this.root.add(tag(groundPlane(this.data), 'ground'), kit);
     this.index(kit);
     await buildingsDrawn(data);
     this.timings.build = performance.now() - t1;

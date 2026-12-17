@@ -46,6 +46,10 @@ export type Foot = { pts: Pt[]; h: number };
 
 /** m: the grain the ground contact is found at, how long a straight side may run before it is cut (so the noise wanders along it), and the most a foot piece may be across before a sparse one is cut up. */
 const GRAIN = 0.1, SIDE = 0.15, CHUNK = 0.8;
+/** m: the most a thing may be across for its foot to follow its own sides (smaller), not the grain's cells (a building-sized set piece: the grain is fine there, and following every side of it costs). */
+const EXACT = 3;
+/** A closed outline's area (its own units, squared). */
+const area = (pl: Pt[]) => Math.abs(pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
 
 /** Feet already found, in their thing's own frame, by piece and scale (every lamp of a scene is one lamp). */
 const LOCAL = new Map<string, { lo: number; outlines: Pt[][] }>();
@@ -59,9 +63,17 @@ export function clearFeet() { LOCAL.clear(); }
  * into CHUNK squares first, so the outline never closes across an opening. Legs and posts stay apart: a cot is four
  * small feet, a tent's posts each their own.
  */
-export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, THREE.Vector3]>, cut: number, cell: number): Pt[][] {
-  const on = new Set<number>(), key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
+export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, THREE.Vector3]>, cut: number, cell: number, exactSides = true): Pt[][] {
+  const on = new Set<number>(), key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768), exact = new Map<number, Pt[]>();
   const mark = (x: number, z: number) => on.add(key(Math.floor(x / cell), Math.floor(z / cell)));
+  // (a part's own corners, by cell, so an outline follows the thing's sides rather than the grid's)
+  // (only a cell's outermost corner each way, of eight: a hull needs no more, and a big model has thousands a cell)
+  const DIRS: Pt[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const keep = (p: Pt) => {
+    const k = key(Math.floor(p[0] / cell), Math.floor(p[1] / cell)), l = exact.get(k);
+    if (!l) { exact.set(k, DIRS.map(() => p)); return; }
+    for (let d = 0; d < 8; d++) if (p[0] * DIRS[d][0] + p[1] * DIRS[d][1] > l[d][0] * DIRS[d][0] + l[d][1] * DIRS[d][1]) l[d] = p;
+  };
   for (const [a, b, c] of tris) {
     if (Math.min(a.y, b.y, c.y) > cut) continue;
     // the triangle's part at or below the cut (clipped against y <= cut), in plan
@@ -71,6 +83,12 @@ export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, TH
       if (p.y <= cut) poly.push([p.x, p.z]);
       if ((p.y <= cut) !== (q.y <= cut)) { const t = (cut - p.y) / (q.y - p.y); poly.push([p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t]); }
     }
+    if (exactSides) poly.forEach(keep);
+    // (most of a detailed model's triangles lie in one cell: that cell, and no more to do)
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    const i0 = Math.floor(x0 / cell), j0 = Math.floor(z0 / cell);
+    if (i0 === Math.floor(x1 / cell) && j0 === Math.floor(z1 / cell)) { on.add(key(i0, j0)); continue; }
     // its edges (a wall's foot seen from above is a line) and its inside
     for (let k = 0; k < poly.length; k++) {
       const p = poly[k], q = poly[(k + 1) % poly.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / (cell / 2)) + 1;
@@ -88,8 +106,13 @@ export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, TH
   }
   // runs of touching cells (diagonals too), each outlined
   const seen = new Set<number>(), out: Pt[][] = [];
-  const outline = (all: [number, number][]) => { const cells = all.filter(([i, j]) => !(on.has(key(i - 1, j)) && on.has(key(i + 1, j)) && on.has(key(i, j - 1)) && on.has(key(i, j + 1)))); return hull((cells.length ? cells : all).flatMap(([i, j]): Pt[] => [[i * cell, j * cell], [(i + 1) * cell, j * cell], [(i + 1) * cell, (j + 1) * cell], [i * cell, (j + 1) * cell]])); };
-  const area = (pl: Pt[]) => Math.abs(pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  const outline = (all: [number, number][]) => {
+    const edge = all.filter(([i, j]) => !(on.has(key(i - 1, j)) && on.has(key(i + 1, j)) && on.has(key(i, j - 1)) && on.has(key(i, j + 1))));
+    const own = (edge.length ? edge : all).flatMap(([i, j]) => exact.get(key(i, j)) ?? []);
+    if (own.length >= 3) { const h = hull(own); if (h.length >= 3) return h; }
+    const cells = all.filter(([i, j]) => !(on.has(key(i - 1, j)) && on.has(key(i + 1, j)) && on.has(key(i, j - 1)) && on.has(key(i, j + 1))));
+    return hull((cells.length ? cells : all).flatMap(([i, j]): Pt[] => [[i * cell, j * cell], [(i + 1) * cell, j * cell], [(i + 1) * cell, (j + 1) * cell], [i * cell, (j + 1) * cell]]));
+  };
   for (const k0 of on) {
     if (seen.has(k0)) continue;
     const run: [number, number][] = [], stack = [k0];
@@ -119,11 +142,14 @@ function* trianglesOf(m: THREE.Mesh, at: THREE.Matrix4, cut: number): Generator<
   // (heights first, for every point: most triangles stand wholly above the cut and need no more)
   const ys = new Float32Array(pos.count);
   for (let k = 0; k < pos.count; k++) ys[k] = e[1] * pos.getX(k) + e[5] * pos.getY(k) + e[9] * pos.getZ(k) + e[13];
-  const of = (k: number) => (idx ? idx.getX(k) : k), pt = (k: number) => new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(at);
+  // (one triangle's points, used again for the next: whoever reads them copies what it keeps)
+  const t: [THREE.Vector3, THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const of = (k: number) => (idx ? idx.getX(k) : k);
   for (let k = 0; k + 2 < n; k += 3) {
     const a = of(k), b = of(k + 1), c = of(k + 2);
     if (ys[a] > cut && ys[b] > cut && ys[c] > cut) continue;
-    yield [pt(a), pt(b), pt(c)];
+    t[0].fromBufferAttribute(pos, a).applyMatrix4(at); t[1].fromBufferAttribute(pos, b).applyMatrix4(at); t[2].fromBufferAttribute(pos, c).applyMatrix4(at);
+    yield t;
   }
 }
 
@@ -142,19 +168,21 @@ export function feetOf(g: THREE.Object3D, floor: number, key: string): Foot[] {
   let local = LOCAL.get(key);
   if (local === undefined) {
     const toLocal = g.matrixWorld.clone().invert(), sc = new THREE.Vector3().setFromMatrixScale(g.matrixWorld);
-    let lo = Infinity;
+    let lo = Infinity, wide = 0;
     const meshes: { m: THREE.Mesh; at: THREE.Matrix4 }[] = [];
     g.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.userData.foliage || m.userData.foliageProxy || (m.material as THREE.Material).transparent || !m.visible) return;
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       const mat = new THREE.Matrix4().multiplyMatrices(toLocal, m.matrixWorld);
-      lo = Math.min(lo, m.geometry.boundingBox!.clone().applyMatrix4(mat).min.y); meshes.push({ m, at: mat });
+      const bb = m.geometry.boundingBox!.clone().applyMatrix4(mat);
+      lo = Math.min(lo, bb.min.y); wide = Math.max(wide, (bb.max.x - bb.min.x) * sc.x / M, (bb.max.z - bb.min.z) * sc.z / M); meshes.push({ m, at: mat });
     });
     local = { lo, outlines: [] };
     if (meshes.length && lo <= (0.2 * M) / (sc.y || 1)) {
-      const cut = Math.max(lo, 0) + (FOOT * M) / (sc.y || 1);
-      local.outlines = contactOutlines((function* () { for (const { m, at } of meshes) yield* trianglesOf(m, at, cut); })(), cut, (GRAIN * M) / (sc.x || 1));
+      const base = Math.max(lo, 0), cut = base + (FOOT * M) / (sc.y || 1), cell = (GRAIN * M) / (sc.x || 1);
+      const tris = (function* () { for (const { m, at } of meshes) yield* trianglesOf(m, at, cut); })();
+      local.outlines = contactOutlines(tris, cut, cell, wide <= EXACT);
     }
     LOCAL.set(key, local);
   }

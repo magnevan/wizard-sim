@@ -601,7 +601,7 @@ export function byFacing(g: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.
  * Every steps edge in a scene (its stepPlan), drawn: one group of meshes, each a piece of a run about CHUNK long standing
  * on its lower floor, in `matFor`'s stone for the run's tint (its treads, and a second for its risers).
  */
-export function stepRuns(plan: ReturnType<typeof stepPlan>, yOf: (m: number) => number, matFor: (upper: string | undefined, riser: boolean) => THREE.Material): THREE.Group & { userData: { feet: FootTuft[] } } {
+export function stepRuns(plan: ReturnType<typeof stepPlan>, yOf: (m: number) => number, matFor: (upper: string | undefined, riser: boolean, r: { h: number; low: number }) => THREE.Material): THREE.Group & { userData: { feet: FootTuft[] } } {
   const g = new THREE.Group() as THREE.Group & { userData: { feet: FootTuft[] } }, feet: FootTuft[] = [];
   g.userData.feet = feet;
   for (const { r, keep, upper, pin } of plan) {
@@ -623,7 +623,7 @@ export function stepRuns(plan: ReturnType<typeof stepPlan>, yOf: (m: number) => 
     // (made as one geometry first, so the arrises between them are rounded as one surface's)
     for (const faces of pieces) byFacing(geometry(faces)).forEach((geo, k) => {
       if (!geo.attributes.position.count) return;
-      const m = new THREE.Mesh(geo, matFor(upper, k === 1));
+      const m = new THREE.Mesh(geo, matFor(upper, k === 1, r));
       // shadows fall on the steps, but they cast none: each nosing's shadow on the riser below it ran at a grazing slant
       // to the shadow map and drew a saw-tooth band along every riser
       m.position.y = yOf(r.low); m.receiveShadow = true; m.castShadow = false; m.name = 'steps';

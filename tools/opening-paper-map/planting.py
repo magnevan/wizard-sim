@@ -156,16 +156,6 @@ STRETCHES = [
          line=[(252, -259), (352, -259)], keep=[],
          rules=[dict(kind='groves', side='far', ground=('W',), off=2.0, every=10.0, phase=2.0, size=2, slide=3.0, back=2.0,
                      trees=['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch'], feet=False)]),
-    dict(id='s-btree', name="the battery's treeline round its killing ground", built=True, seed=18, sheet='battery',
-         line=[(261, -236), (261, -245), (333, -245), (333, -236)],
-         # the three gaps in the treeline, where the enemies come out (the scene's gap markers) and their lanes start
-         keep=[((277, -246), 6), ((297, -246), 6), ((319, -246), 6)],
-         rules=[
-             # a real treeline along the band (its forest floor only under the crowns): trees on the band and the
-             # field's edge, nothing in the gaps
-             dict(kind='groves', side='far', ground=('W', 'g'), off=0.0, every=6.0, phase=1.0, slide=3.0, back=1.0,
-                  trees=['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-cherry'], feet=False),
-         ]),
     dict(id='s-battery', name="the battery wall's foot and walk B's lawn", built=True, seed=16, place_margin=0.5,
          line=[(256, -176), (340, -176)],
          # the road to the battery's south gate

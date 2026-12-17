@@ -105,19 +105,6 @@
     {"kind": "marker", "id": "gate-west", "at": [0.5, 30], "name": "the west gate (seam 11): the gorge bridge to the ward line"},
     {"id": "store", "kind": "building", "building": "battery-store", "at": [35, 29], "front": "W", "name": "the storehouse in the rear yard, its door toward the well"},
     {"kind": "dress", "id": "d-battery", "name": "the battery's dressing: lanterns and urns on the wall's piers, planters at the gates' heads and feet, vines over the wall", "style": "battery-court", "seed": 2},
-    {"kind": "dress", "id": "d-field", "name": "lanes trodden across the killing ground from each gap in the treeline to the wall", "style": "killing-ground", "seed": 3},
-    {"kind": "setpiece", "id": "s-btree-0", "piece": "setpiece.tree-birch", "at": [3.5, 8], "front": "E", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-1", "piece": "setpiece.tree-birch", "at": [5.74, 6.36], "front": "E", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-2", "piece": "setpiece.tree-birch", "at": [3.5, 4], "front": "E", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-3", "piece": "setpiece.tree-cherry", "at": [7, 3.5], "front": "N", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-4", "piece": "setpiece.tree-cherry", "at": [15, 3.5], "front": "S", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-5", "piece": "setpiece.tree-birch", "at": [17.95, 2.27], "front": "W", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-6", "piece": "setpiece.tree-cherry", "at": [25, 3.5], "front": "N", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-7", "piece": "setpiece.tree-birch", "at": [28, 3.5], "front": "E", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-8", "piece": "setpiece.tree-birch", "at": [36, 3.5], "front": "S", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-9", "piece": "setpiece.tree-birch", "at": [38.55, 2.29], "front": "E", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-10", "piece": "setpiece.tree-cherry", "at": [39.5, 5], "front": "E", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-11", "piece": "setpiece.tree-birch", "at": [37.73, 7.6], "front": "N", "name": "the battery's treeline round its killing ground: a grove"},
-    {"kind": "setpiece", "id": "s-btree-12", "piece": "setpiece.tree-birch", "at": [38.03, 10.55], "front": "W", "name": "the battery's treeline round its killing ground: a grove"}
+    {"kind": "dress", "id": "d-field", "name": "lanes trodden across the killing ground from each gap in the treeline to the wall", "style": "killing-ground", "seed": 3}
   ]
 }

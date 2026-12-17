@@ -15,7 +15,7 @@
     {"id": "t-yard", "glyph": "Y", "name": "the drill yard", "h": 0, "mat": "plaza", "edge": "parapet"},
     {"id": "t-pit", "glyph": "p", "name": "the yard's pit", "h": -0.6, "mat": "dirt", "edge": "steps"},
     {"id": "t-cistern", "glyph": "G", "name": "the cistern's rim", "h": 0, "mat": "weathered", "edge": "parapet"},
-    {"id": "t-basin", "glyph": "K", "name": "the cistern's basin", "h": -0.9, "mat": "paving", "edge": "steps"},
+    {"id": "t-basin", "glyph": "K", "name": "the cistern's basin", "h": -0.9, "mat": "basin", "edge": "steps"},
     {"id": "t-campus", "glyph": "B", "name": "the academy buildings (placeholders)", "h": 8, "mat": "roof", "edge": "wall", "walk": false},
     {"id": "t-halls", "glyph": "k", "name": "the north road's academy halls' ground (the building academy-hall-rich stands on it)", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
     {"id": "t-ward", "glyph": "F", "name": "the ward line and its field", "h": 4, "mat": "meadow", "edge": "parapet"},

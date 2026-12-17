@@ -51,6 +51,11 @@ export const GROUND_U = {
   grLawn: { value: null as THREE.Texture | null }, grLawnS: { value: 5 },
   /** the lawn tile's mean colour (linear), for grass creeping onto a fight ground (groundArena) without a sampler of its own */
   grLawnMean: { value: new THREE.Vector3(0.2, 0.26, 0.06) },
+  /** dry basins' drains (groundBasin): x, z (u), the basin's depth from rim to drain (u), and 1 where one is set */
+  grDrain: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)) },
+  /** the basin tile's flags (groundBasin): each of its 7 courses' joints across it (0 to 1, up to 8 a course, 2 past
+   * the last), found in the picture by basinJoints */
+  grBsJ: { value: new Array(56).fill(2) as number[] },
   /** a mood's lusher grass (mood.ts Mood.lush): 0 the lawn as painted, 1 greener and more saturated */
   grLush: { value: 0 },
   /** flowers: the blossom sheet (foliage-blossoms.png) and a second map per cell: how much a flowering plant spills
@@ -83,6 +88,35 @@ function meanColour(t: THREE.Texture): THREE.Vector3 | null {
   let r = 0, g = 0, b = 0;
   for (let i = 0; i < 64; i += 4) { c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace); r += c.r; g += c.g; b += c.b; }
   return new THREE.Vector3(r / 16, g / 16, b / 16);
+}
+/**
+ * The flags of a coursed paving picture of 7 courses (the basin's tile, groundBasin): for each course, where its
+ * upright joints cross it (0 to 1 across the picture), as dips found at both a quarter and three quarters up the
+ * course (a crack inside a flag runs aslant, so it never lines up at both). Into grBsJ.
+ */
+export function basinJoints(t: THREE.Texture | undefined) {
+  const img = t?.image as CanvasImageSource & { width?: number; height?: number } | undefined;
+  const J = GROUND_U.grBsJ.value; J.fill(2);
+  if (!img || !img.width || !img.height || typeof document === 'undefined') return;
+  const W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); if (!cx) return;
+  cx.drawImage(img, 0, 0);
+  const lum = (y: number) => { const d = cx.getImageData(0, Math.round(y), W, 1).data, l = new Float32Array(W); for (let x = 0; x < W; x++) l[x] = 0.3 * d[x * 4] + 0.59 * d[x * 4 + 1] + 0.11 * d[x * 4 + 2]; return l; };
+  for (let c = 0; c < 7; c++) {
+    // (course c runs from c / 7 to (c + 1) / 7 up the texture's v, which is the picture flipped: flipY)
+    const a = lum(H * (1 - (c + 0.25) / 7)), b = lum(H * (1 - (c + 0.75) / 7));
+    // (a joint is a dip below the stone either side of it, 9 px off, so a darker flag isn't taken for one)
+    const dip = (l: Float32Array, x: number) => l[(x + W) % W] < Math.min(l[(x - 9 + W) % W], l[(x + 9) % W]) - 12;
+    const dark = (x: number) => dip(a, x) && dip(b, x);
+    const found: number[] = [];
+    for (let x = 0; x < W; x++) {
+      if (!dark(x) || dark(x - 1)) continue;   // the start of a run
+      let e = x; while (e - x < W && dark(e + 1)) e++;
+      const v = (((x + e) / 2) % W) / W;
+      if (!found.some((f) => Math.abs(f - v) < 0.02 || Math.abs(f - v) > 0.98)) found.push(v);
+    }
+    found.sort((p, q) => p - q).slice(0, 8).forEach((v, i) => { J[c * 8 + i] = v; });
+  }
 }
 export function setGroundArt(tuft: THREE.Texture | undefined, earth: THREE.Texture | undefined, earthTile: number, lawn?: THREE.Texture, lawnTile = 5, bloom?: THREE.Texture) {
   GROUND_U.grBloom.value = bloom ?? null; GROUND_U.grBloomOn.value = bloom ? 1 : 0;
@@ -160,6 +194,29 @@ const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Ma
  * ground's middle, tapering and fading out a little under halfway, its line wandering a little. The ground's middle stays
  * clear: a lane stops short of it.
  */
+/**
+ * Each dry basin's drain (groundBasin): the cell of each connected run of basin cells farthest from its rim (dEdge,
+ * the distance to the nearest cell that is not basin), with that distance; the four largest basins, written to grDrain.
+ */
+function basinDrains(basin: Uint8Array, dEdge: Float32Array, nx: number, ny: number, x0: number, y0: number) {
+  const N = nx * ny, seen = new Uint8Array(N), found: { x: number; y: number; d: number; n: number }[] = [];
+  for (let k = 0; k < N; k++) if (basin[k] && !seen[k]) {
+    const st = [k]; seen[k] = 1; let best = k, n = 0;
+    while (st.length) {
+      const q = st.pop()!; n++;
+      if (dEdge[q] > dEdge[best]) best = q;
+      const i = q % nx, j = (q - i) / nx;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const r = jj * nx + ii; if (basin[r] && !seen[r]) { seen[r] = 1; st.push(r); }
+      }
+    }
+    const i = best % nx, j = (best - i) / nx;
+    found.push({ x: x0 + (i + 0.5) * CELL, y: y0 + (j + 0.5) * CELL, d: dEdge[best], n });
+  }
+  found.sort((a, b) => b.n - a.n);
+  GROUND_U.grDrain.value.forEach((v, i) => { const f = found[i]; if (f) v.set(f.x, f.y, Math.max(1, f.d), 1); else v.set(0, 0, 1, 0); });
+}
 function arenaLanes(arena: Uint8Array, top: Float32Array, lawn: Uint8Array, water: Uint8Array, nx: number, ny: number, x0: number, y0: number, R: Float32Array) {
   const N = nx * ny, comp = new Int32Array(N).fill(-1), seen = new Uint8Array(N);
   const comps: { sx: number; sy: number; n: number }[] = [];
@@ -241,8 +298,31 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   // in the water, B holds the distance to a sandy shore instead (the shallows over sand are clear and sandy: kit-water)
   const sandSrc = new Uint8Array(N);
   const arena = new Uint8Array(N);   // a fight ground's cells (groundArena)
-  for (const f of floors) if (f.mat === 'sand' || f.mat === 'arena') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (!water[k] && top[k] === f.h) { sandSrc[k] = 1; if (f.mat === 'arena') arena[k] = 1; } });
+  for (const f of floors) if (f.mat === 'sand' || f.mat === 'arena') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (!water[k] && top[k] === Math.fround(f.h)) { sandSrc[k] = 1; if (f.mat === 'arena') arena[k] = 1; } });
   const dSand = distField(sandSrc, nx, ny);
+  // a dry basin's cells (groundBasin), how far each is from its rim, and its drain at the deepest point
+  const basin = new Uint8Array(N);
+  for (const f of floors) if (f.mat === 'basin') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (top[k] === Math.fround(f.h)) basin[k] = 1; });   // (top is float32: -0.9 isn't)
+  // (measured from where the floor shows: a run of steps down into it covers its outer band, so the treads' reach in
+  // from each `edge.steps` piece into the basin counts as rim, as kit-steps.ts stairProfile lays them: a tread of 0.3 m
+  // for each 0.15 m of drop but the top one)
+  let dBasin: Float32Array | null = null;
+  if (basin.some((v) => v)) {
+    const rim = basin.map((v) => 1 - v);
+    for (const it of instances) {
+      const e = it as GInst & { x2?: number; y2?: number; h?: number; low?: number };
+      if (!it.p.startsWith('edge.steps') || e.x2 === undefined || e.y2 === undefined || e.h === undefined || e.low === undefined) continue;
+      const reach = ((Math.max(2, Math.round((e.h - e.low) / 0.15)) - 1) * 0.3) / 0.6 + 0.2, a = [it.x, it.y], b = [e.x2, e.y2];
+      const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
+      const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = j * nx + i;
+        if (basin[q] && top[q] === Math.fround(e.low) && segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < reach) rim[q] = 1;
+      }
+    }
+    dBasin = distField(rim, nx, ny);
+  }
+  if (dBasin) basinDrains(basin, dBasin, nx, ny, x0, y0); else GROUND_U.grDrain.value.forEach((v) => v.set(0, 0, 1, 0));
   // (and the land right at the water says the same thing, so the filtered map doesn't blend two meanings at the shore:
   // sand there is 0 from sand, other land far from it; the sand's own shading ignores B at the waterline)
   for (let k = 0; k < N; k++) if (water[k]) dFoot[k] = dSand[k]; else if (dWater[k] <= CELL * 1.5) dFoot[k] = sandSrc[k] ? 0 : 4;
@@ -471,7 +551,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     dp[q * 4] = Math.round(soil[q] * 255); dp[q * 4 + 1] = Math.round(Math.min(1, dWater[q] / 8) * 255);
     // (on the lawn B is 1 - how much a tree overhangs it: the lawn never reads a foot distance, and "1" keeps a lawn cell
     // beside sand saying "far from a cliff" to the sand)
-    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, arena[q] && dLawn ? dLawn[q] / 8 : patch[q]) * 255);
+    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, arena[q] && dLawn ? dLawn[q] / 8 : basin[q] && dBasin ? dBasin[q] / 32 : patch[q]) * 255);
   }
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
@@ -540,7 +620,7 @@ vec3 grPushAt(vec2 p) {
 `;
 export const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean;
+uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
 float grSheenK = 0.0, grTuftK = 1.0;
 // the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
@@ -724,6 +804,92 @@ vec3 groundSand(sampler2D t, float tile, vec2 p) {
   vec3 st = grStones(p, 0.42, 0.04 + 0.7 * foot + 0.25 * drift, 0.1 + 0.05 * foot, 5.0, 0.35);
   c *= st.x;
   c = mix(c, vec3(0.6, 0.55, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.42) + 5.0)) * st.z, st.y);
+  return c;
+}
+// A dry basin (floor mat "basin": a cistern's floor, drawn from the paving's tile c, so its joints stay sharp), in the
+// academy's stone family: the tile toned toward the roads' and walls' buff, each flag its own tone, now and then one
+// cracked or sunken. The water that stood in it left its marks, broad enough to carry at the game's camera: a wide
+// stain darkening and cooling toward the drain (its deepest point, grDrain), blotched and streaked inward; soft tide
+// bands 0.3 to 0.6 u wide at a few depths from the rim, broken, each with a pale crust above it; a damp, mossy band
+// along the rim's foot, wider on the shaded south side; silt drifted against the step feet, filling the joints; and
+// the drain itself, an iron grate in a dressed stone collar. The dirt map's A is the distance from the rim / 32; tile:
+// the tile's size (u), whose 7 courses each flag is found in. (why: code/2026-12-17-dry-basin)
+vec3 groundBasin(vec3 c, sampler2D t, float tile, vec2 p) {
+  float d = grDirtAt(p).a * 32.0;
+  vec4 dr = vec4(0.0); float D = 1e4;
+  for (int i = 0; i < 4; i++) if (grDrain[i].w > 0.0) { float e = length(p - grDrain[i].xy); if (e < D) { D = e; dr = grDrain[i]; } }
+  float depth = max(dr.z, 1.0), f = clamp(d / depth, 0.0, 1.0);   // 0 at the rim, 1 at the drain
+  vec3 cm = textureLod(t, vec2(0.5), 12.0).rgb;
+  float lm = dot(cm, vec3(0.3, 0.59, 0.11));
+  float joint = smoothstep(0.03, 0.12, lm - dot(c, vec3(0.3, 0.59, 0.11)));   // the tile's darker-than-mean lines
+  // the flag this point is on: its course, and the joints either side of it in that course (grBsJ)
+  vec2 uv = p / tile; float row = floor(uv.y * 7.0), fy = fract(uv.y * 7.0), u = fract(uv.x);
+  int cr = int(mod(row, 7.0)), n = 0, k = 0;
+  for (int i = 0; i < 8; i++) { float j = grBsJ[cr * 8 + i]; if (j < 1.5) { n++; if (j <= u) k = n; } }
+  float first = n > 0 ? grBsJ[cr * 8] : 0.0, last = n > 0 ? grBsJ[cr * 8 + max(n - 1, 0)] : 1.0;
+  float left = k > 0 ? grBsJ[cr * 8 + k - 1] : last - 1.0, right = k < n ? grBsJ[cr * 8 + k] : first + 1.0;
+  // (the flag that runs over the picture's edge is one flag: its right part belongs with the next tile's left)
+  vec2 sid = vec2((floor(uv.x) + (k == 0 ? -1.0 : 0.0)) * 9.0 + float(k == 0 ? n : k), row);
+  float fx = (u - left) / max(right - left, 0.01);   // 0 to 1 along the flag
+  float h1 = lwH(sid + 71.0), h2 = lwH(sid + 73.0), h3 = lwH(sid + 79.0);
+  // toward the academy's stone: the roads' and walls' buff rather than the tile's orange cream, a shade lighter than the roads
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * cm / max(lm, 0.01), c, 0.55);   // (the tile's own orange and pink flags calmed)
+  c *= mix(vec3(1.0), vec3(0.37, 0.28, 0.18) / max(cm, vec3(0.01)), 0.92);
+  c *= (0.86 + 0.26 * h1) * mix(vec3(1.0), vec3(1.04, 0.99, 0.93), h3 - 0.5);   // each flag its own tone
+  if (h2 < 0.06) {   // sunken: lower, darker, damp, its far (north) edge in a lip of shadow
+    c *= vec3(0.78, 0.79, 0.76) * (1.0 - 0.35 * (1.0 - smoothstep(0.08, 0.22, 1.0 - fy)));
+  } else if (h2 < 0.1) {   // cracked: a jagged line across it
+    float y0 = mix(0.15, 0.85, lwH(sid + 83.0)), y1 = mix(0.15, 0.85, lwH(sid + 89.0));
+    float cy = mix(y0, y1, fx) + (lwN(vec2(fx * 9.0, row)) - 0.5) * 0.12;
+    c *= 1.0 - 0.4 * (1.0 - smoothstep(0.012, 0.035, abs(fy - cy) * tile / 7.0));
+  }
+  // the stain toward the drain: about the drain itself as much as the rim's shape, blotched, streaked inward
+  vec2 to = p - dr.xy;
+  float g = clamp(1.0 - D / (depth * 1.15), 0.0, 1.0);
+  float w = mix(f, g, 0.65) + (lwN(p * 0.07 + 5.0) - 0.5) * 0.45 + (lwN(p * 0.21 + 9.0) - 0.5) * 0.2;
+  float streak = lwN(vec2(atan(to.y, to.x) * 6.0, D * 0.08) + 13.0);
+  float blot = 0.45 + 0.75 * smoothstep(0.3, 0.7, lwN(p * 0.11 + 19.0));   // in patches a few u across, so it reads at game camera
+  float wet = 1.0 - smoothstep(1.5, 6.0, D + (lwN(p * 0.3 + 7.0) - 0.5) * 3.0);   // darkest round the drain itself
+  float stain = clamp(smoothstep(-0.05, 0.75, w) * (0.55 + 0.75 * streak) * blot + wet * 0.6, 0.0, 1.0);
+  c *= mix(vec3(1.0), vec3(0.46, 0.5, 0.54), stain);   // (cooler: the stone greys where water stood longest)
+  // tide bands: soft, 0.3 to 0.6 u wide, broken, never a closed loop; a pale crust above each
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), x = d - (2.4 + fi * 3.0 + (lwN(p * 0.25 + fi * 7.0) - 0.5) * 1.2);
+    float wd = 0.3 + 0.3 * lwN(p * 0.4 + fi * 5.0);
+    float brk = smoothstep(0.52, 0.66, lwN(p * 0.13 + fi * 11.0 + 3.0)) * smoothstep(0.35, 0.5, lwN(p * 0.5 + fi * 3.0));
+    float band = (1.0 - smoothstep(0.25 * wd, 0.5 * wd, abs(x))) * brk, crust = (1.0 - smoothstep(0.05, 0.2, abs(x + 0.5 * wd + 0.15))) * brk;
+    c *= mix(vec3(1.0), vec3(0.74, 0.76, 0.76), band * (1.0 - 0.2 * fi));
+    c *= 1.0 + 0.12 * crust;
+  }
+  // damp along the rim's foot, wider on the shaded south side (+y), with moss in it
+  float sw = (lwN(p * 0.55 + 41.0) - 0.5) * 1.2 + (lwN(p * 2.3) - 0.5) * 0.35;
+  float south = smoothstep(0.1, 0.6, to.y / depth);
+  float damp = 1.0 - smoothstep(1.6 + 2.6 * south, 2.8 + 3.6 * south, d + sw * 0.8);
+  c *= mix(vec3(1.0), vec3(0.58, 0.62, 0.56), damp * 0.95);
+  // moss in the joints, in patches: in the damp, toward the drain, a little anywhere
+  float mz = max(damp, smoothstep(0.6, 0.95, f)) * smoothstep(0.3, 0.6, lwN(p * 0.45 + 31.0));
+  mz = max(mz, 0.3 * smoothstep(0.55, 0.75, lwN(p * 0.28 + 3.0)));
+  vec3 moss = vec3(0.1, 0.13, 0.035) * (0.8 + 0.5 * lwN(p * 3.1));
+  c = mix(c, moss, joint * mz * 0.9);
+  c = mix(c, mix(c, moss, 0.55), mz * (0.25 + 0.3 * damp) * smoothstep(0.45, 0.7, lwN(p * 1.3 + 17.0)));   // a thin film over the stones
+  // silt against the step feet, wandering out 0.3 to 1.5 u, filling the joints a little further
+  float silt = 1.0 - smoothstep(0.25, 1.0, d - 0.55 + sw);
+  vec3 sc = vec3(0.5, 0.41, 0.28) * (0.9 + 0.18 * lwN(p * 1.7 + 9.0));
+  c = mix(c, sc, silt * 0.85);
+  c = mix(c, sc * 0.92, joint * (1.0 - smoothstep(0.8, 2.6, d + sw)) * 0.7);
+  // the drain: a dressed stone collar, an iron grate with its slots dark between the bars
+  if (dr.w > 0.0 && D < 1.25) {
+    float collar = smoothstep(0.6, 0.64, D) * (1.0 - smoothstep(1.0, 1.05, D));
+    c = mix(c, vec3(0.42, 0.33, 0.22) * (0.92 + 0.12 * lwN(p * 5.0)) * (1.0 - 0.3 * stain), collar);
+    c *= 1.0 - 0.45 * (smoothstep(0.97, 1.01, D) * (1.0 - smoothstep(1.03, 1.08, D)) + smoothstep(0.6, 0.62, D) * (1.0 - smoothstep(0.62, 0.65, D)));
+    if (D < 0.62) {
+      float u = abs(fract(to.x / 0.2) - 0.5);
+      float bar = max(max(1.0 - smoothstep(0.27, 0.32, u), smoothstep(0.5, 0.53, D)), 1.0 - smoothstep(0.035, 0.05, abs(to.y)));
+      vec3 iron = mix(vec3(0.075, 0.07, 0.065), vec3(0.17, 0.085, 0.035), smoothstep(0.45, 0.75, lwN(p * 7.0 + 2.0)));
+      iron *= 0.8 + 0.5 * (1.0 - u * 2.0) * (1.0 - smoothstep(0.5, 0.53, D)) + 0.2 * smoothstep(0.5, 0.53, D);   // the bars rounded, the frame flat
+      c = mix(vec3(0.02, 0.018, 0.016), iron, bar);
+    }
+  }
   return c;
 }
 // A fight ground (floor mat "arena", the sand's tile t): what the walker reads as a cleared yard, not a beach, and what a

@@ -2,33 +2,33 @@
   "district": {
     "start court": {
       "walked": 14200,
-      "updated": 15320,
-      "calls": 270,
-      "tris": 2233670,
+      "updated": 15310,
+      "calls": 290,
+      "tris": 2201880,
       "byCategory": {
         "foliage": {
-          "walked": 7460,
-          "updated": 7460,
+          "walked": 7490,
+          "updated": 7490,
           "calls": 90,
-          "tris": 244780
+          "tris": 236360
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 40,
-          "tris": 73410
+          "tris": 128630
         },
         "walls": {
-          "walked": 5170,
-          "updated": 5170,
+          "walked": 5340,
+          "updated": 5340,
           "calls": 80,
           "tris": 1317950
         },
         "ground": {
-          "walked": 1000,
-          "updated": 1000,
-          "calls": 60,
-          "tris": 258290
+          "walked": 960,
+          "updated": 960,
+          "calls": 50,
+          "tris": 243920
         },
         "water": {
           "walked": 60,
@@ -82,33 +82,33 @@
     },
     "court": {
       "walked": 14200,
-      "updated": 15320,
-      "calls": 200,
-      "tris": 2287790,
+      "updated": 15310,
+      "calls": 210,
+      "tris": 2242540,
       "byCategory": {
         "foliage": {
-          "walked": 7460,
-          "updated": 7460,
+          "walked": 7490,
+          "updated": 7490,
           "calls": 30,
-          "tris": 114960
+          "tris": 106540
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
           "tris": 20
         },
         "walls": {
-          "walked": 5170,
-          "updated": 5170,
+          "walked": 5340,
+          "updated": 5340,
           "calls": 100,
           "tris": 1765230
         },
         "ground": {
-          "walked": 1000,
-          "updated": 1000,
+          "walked": 960,
+          "updated": 960,
           "calls": 50,
-          "tris": 68350
+          "tris": 68630
         },
         "water": {
           "walked": 60,
@@ -162,33 +162,33 @@
     },
     "gorge": {
       "walked": 14200,
-      "updated": 15320,
-      "calls": 400,
-      "tris": 5769410,
+      "updated": 15310,
+      "calls": 440,
+      "tris": 5983950,
       "byCategory": {
         "foliage": {
-          "walked": 7460,
-          "updated": 7460,
+          "walked": 7490,
+          "updated": 7490,
           "calls": 100,
-          "tris": 315430
+          "tris": 307210
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
           "tris": 20
         },
         "walls": {
-          "walked": 5170,
-          "updated": 5170,
+          "walked": 5340,
+          "updated": 5340,
           "calls": 150,
           "tris": 3012590
         },
         "ground": {
-          "walked": 1000,
-          "updated": 1000,
+          "walked": 960,
+          "updated": 960,
           "calls": 90,
-          "tris": 2077770
+          "tris": 2074870
         },
         "water": {
           "walked": 60,
@@ -242,33 +242,33 @@
     },
     "cliff": {
       "walked": 14200,
-      "updated": 15320,
+      "updated": 15310,
       "calls": 290,
-      "tris": 4502790,
+      "tris": 4472400,
       "byCategory": {
         "foliage": {
-          "walked": 7460,
-          "updated": 7460,
+          "walked": 7490,
+          "updated": 7490,
           "calls": 60,
-          "tris": 257040
+          "tris": 248620
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
-          "tris": 20
+          "tris": 46160
         },
         "walls": {
-          "walked": 5170,
-          "updated": 5170,
+          "walked": 5340,
+          "updated": 5340,
           "calls": 110,
           "tris": 2309130
         },
         "ground": {
-          "walked": 1000,
-          "updated": 1000,
+          "walked": 960,
+          "updated": 960,
           "calls": 90,
-          "tris": 1597380
+          "tris": 1583020
         },
         "water": {
           "walked": 60,
@@ -322,33 +322,33 @@
     },
     "infirmary bend": {
       "walked": 14200,
-      "updated": 15320,
-      "calls": 390,
-      "tris": 4162670,
+      "updated": 15310,
+      "calls": 410,
+      "tris": 4204740,
       "byCategory": {
         "foliage": {
-          "walked": 7460,
-          "updated": 7460,
+          "walked": 7490,
+          "updated": 7490,
           "calls": 150,
-          "tris": 505970
+          "tris": 490310
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 40,
-          "tris": 142260
+          "tris": 196510
         },
         "walls": {
-          "walked": 5170,
-          "updated": 5170,
+          "walked": 5340,
+          "updated": 5340,
           "calls": 80,
           "tris": 544830
         },
         "ground": {
-          "walked": 1000,
-          "updated": 1000,
+          "walked": 960,
+          "updated": 960,
           "calls": 100,
-          "tris": 2548170
+          "tris": 2580980
         },
         "water": {
           "walked": 60,
@@ -402,33 +402,33 @@
     },
     "harbor stair": {
       "walked": 14200,
-      "updated": 15320,
-      "calls": 280,
-      "tris": 3981000,
+      "updated": 15310,
+      "calls": 300,
+      "tris": 4150270,
       "byCategory": {
         "foliage": {
-          "walked": 7460,
-          "updated": 7460,
+          "walked": 7490,
+          "updated": 7490,
           "calls": 40,
-          "tris": 136470
+          "tris": 128140
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
-          "tris": 20
+          "tris": 58870
         },
         "walls": {
-          "walked": 5170,
-          "updated": 5170,
+          "walked": 5340,
+          "updated": 5340,
           "calls": 100,
           "tris": 713700
         },
         "ground": {
-          "walked": 1000,
-          "updated": 1000,
+          "walked": 960,
+          "updated": 960,
           "calls": 110,
-          "tris": 2791600
+          "tris": 2777230
         },
         "water": {
           "walked": 60,
@@ -483,34 +483,34 @@
   },
   "opening": {
     "start court": {
-      "walked": 22280,
-      "updated": 23390,
-      "calls": 310,
-      "tris": 3129430,
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 340,
+      "tris": 3132610,
       "byCategory": {
         "foliage": {
-          "walked": 12750,
-          "updated": 12750,
+          "walked": 12770,
+          "updated": 12770,
           "calls": 60,
-          "tris": 242430
+          "tris": 243540
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 60,
           "tris": 315360
         },
         "walls": {
-          "walked": 5800,
-          "updated": 5800,
+          "walked": 5970,
+          "updated": 5970,
           "calls": 110,
           "tris": 1227400
         },
         "ground": {
-          "walked": 1670,
-          "updated": 1670,
+          "walked": 1620,
+          "updated": 1620,
           "calls": 60,
-          "tris": 922540
+          "tris": 917140
         },
         "water": {
           "walked": 70,
@@ -546,7 +546,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 180
         },
         "other": {
           "walked": 30,
@@ -563,34 +563,34 @@
       }
     },
     "main gate": {
-      "walked": 22280,
-      "updated": 23390,
-      "calls": 470,
-      "tris": 6004380,
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 480,
+      "tris": 5931590,
       "byCategory": {
         "foliage": {
-          "walked": 12750,
-          "updated": 12750,
+          "walked": 12770,
+          "updated": 12770,
           "calls": 140,
-          "tris": 554300
+          "tris": 531560
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 70,
-          "tris": 233930
+          "tris": 257980
         },
         "walls": {
-          "walked": 5800,
-          "updated": 5800,
+          "walked": 5970,
+          "updated": 5970,
           "calls": 60,
-          "tris": 503250
+          "tris": 512620
         },
         "ground": {
-          "walked": 1670,
-          "updated": 1670,
+          "walked": 1620,
+          "updated": 1620,
           "calls": 110,
-          "tris": 4087730
+          "tris": 3510870
         },
         "water": {
           "walked": 70,
@@ -602,13 +602,13 @@
           "walked": 980,
           "updated": 980,
           "calls": 40,
-          "tris": 102010
+          "tris": 111610
         },
         "lamps": {
           "walked": 300,
           "updated": 300,
-          "calls": 50,
-          "tris": 157190
+          "calls": 60,
+          "tris": 175190
         },
         "glyphs": {
           "walked": 70,
@@ -626,7 +626,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 180
         },
         "other": {
           "walked": 30,
@@ -643,34 +643,34 @@
       }
     },
     "road": {
-      "walked": 22280,
-      "updated": 23390,
-      "calls": 390,
-      "tris": 5092190,
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 400,
+      "tris": 4930510,
       "byCategory": {
         "foliage": {
-          "walked": 12750,
-          "updated": 12750,
-          "calls": 90,
-          "tris": 396190
+          "walked": 12770,
+          "updated": 12770,
+          "calls": 100,
+          "tris": 410070
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 40,
-          "tris": 139550
+          "tris": 193130
         },
         "walls": {
-          "walked": 5800,
-          "updated": 5800,
-          "calls": 80,
-          "tris": 573500
+          "walked": 5970,
+          "updated": 5970,
+          "calls": 70,
+          "tris": 456340
         },
         "ground": {
-          "walked": 1670,
-          "updated": 1670,
+          "walked": 1620,
+          "updated": 1620,
           "calls": 100,
-          "tris": 3309800
+          "tris": 3267950
         },
         "water": {
           "walked": 70,
@@ -681,8 +681,8 @@
         "props": {
           "walked": 980,
           "updated": 980,
-          "calls": 60,
-          "tris": 298860
+          "calls": 70,
+          "tris": 316460
         },
         "lamps": {
           "walked": 300,
@@ -706,7 +706,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 180
         },
         "other": {
           "walked": 30,
@@ -723,34 +723,34 @@
       }
     },
     "battery": {
-      "walked": 22280,
-      "updated": 23390,
-      "calls": 560,
-      "tris": 7427130,
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 540,
+      "tris": 7286590,
       "byCategory": {
         "foliage": {
-          "walked": 12750,
-          "updated": 12750,
+          "walked": 12770,
+          "updated": 12770,
           "calls": 100,
-          "tris": 604220
+          "tris": 588920
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 40,
           "tris": 40320
         },
         "walls": {
-          "walked": 5800,
-          "updated": 5800,
+          "walked": 5970,
+          "updated": 5970,
           "calls": 110,
-          "tris": 2975180
+          "tris": 2829800
         },
         "ground": {
-          "walked": 1670,
-          "updated": 1670,
-          "calls": 130,
-          "tris": 2662450
+          "walked": 1620,
+          "updated": 1620,
+          "calls": 120,
+          "tris": 2467660
         },
         "water": {
           "walked": 70,
@@ -786,7 +786,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 180
         },
         "other": {
           "walked": 30,
@@ -803,34 +803,34 @@
       }
     },
     "drill yard": {
-      "walked": 22280,
-      "updated": 23390,
-      "calls": 520,
-      "tris": 3878100,
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 560,
+      "tris": 3756550,
       "byCategory": {
         "foliage": {
-          "walked": 12750,
-          "updated": 12750,
-          "calls": 120,
-          "tris": 357360
+          "walked": 12770,
+          "updated": 12770,
+          "calls": 110,
+          "tris": 347110
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
-          "calls": 120,
-          "tris": 315040
+          "walked": 360,
+          "updated": 360,
+          "calls": 110,
+          "tris": 314520
         },
         "walls": {
-          "walked": 5800,
-          "updated": 5800,
-          "calls": 130,
-          "tris": 1789500
+          "walked": 5970,
+          "updated": 5970,
+          "calls": 140,
+          "tris": 1793410
         },
         "ground": {
-          "walked": 1670,
-          "updated": 1670,
+          "walked": 1620,
+          "updated": 1620,
           "calls": 80,
-          "tris": 980040
+          "tris": 782890
         },
         "water": {
           "walked": 70,
@@ -866,7 +866,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 180
         },
         "other": {
           "walked": 30,

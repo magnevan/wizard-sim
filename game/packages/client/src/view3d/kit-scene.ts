@@ -64,6 +64,8 @@ export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boo
 export class KitScene {
   readonly root = new THREE.Group();
   data!: KitData;
+  /** The scene never moves: its parked pieces stay frozen only while no parent sets its matrix each frame (kit-batch.ts freeze). */
+  constructor() { this.root.matrixAutoUpdate = false; }
   /** What a cursor or a body lands on: the floors (water too) and the flights. */
   readonly walkable: THREE.Object3D[] = [];
   /** Everything that might stand between the camera and a wizard, with its box. */

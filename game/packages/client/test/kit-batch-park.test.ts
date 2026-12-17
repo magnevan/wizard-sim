@@ -1,0 +1,50 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { batchKit } from '../src/view3d/kit-batch';
+
+/** A scene as the view hosts one: nothing above the pieces sets its matrix each frame. */
+function host(): { scene: THREE.Scene; kit: THREE.Group } {
+  const scene = new THREE.Scene(), kit = new THREE.Group();
+  scene.matrixAutoUpdate = false;
+  scene.add(kit);
+  return { scene, kit };
+}
+const box = (mat: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+
+describe('kit batching: parked pieces', () => {
+  it('hides and freezes a piece the batches draw whole, and leaves one with a part of its own alone', () => {
+    const { scene, kit } = host();
+    const whole = new THREE.Group(), mixed = new THREE.Group();
+    whole.position.set(4, 0, 0); whole.add(box(new THREE.MeshStandardMaterial()));
+    mixed.position.set(8, 0, 0); mixed.add(box(new THREE.MeshStandardMaterial()), box(new THREE.MeshStandardMaterial({ transparent: true })));
+    kit.add(whole, mixed);
+    const b = batchKit(kit);
+    scene.add(b.group);
+    expect(b.stats.parked).toBe(1);
+    expect(whole.visible).toBe(false);
+    expect(whole.userData.frozen).toBe(true);
+    expect(mixed.visible).toBe(true);
+    expect(mixed.userData.frozen).toBeUndefined();
+    // fade.ts cutting it: shown on its own, and parked again after
+    b.cut(whole, true); expect(whole.visible).toBe(true);
+    b.cut(whole, false); expect(whole.visible).toBe(false);
+  });
+
+  it("a frame's matrix update stops at a parked piece, until a parent really moves", () => {
+    const { scene, kit } = host();
+    const piece = new THREE.Group(), mesh = box(new THREE.MeshStandardMaterial());
+    piece.position.set(4, 0, 0); piece.add(mesh); kit.add(piece);
+    scene.add(batchKit(kit).group);
+    let walked = 0;
+    const real = mesh.updateMatrixWorld.bind(mesh);
+    mesh.updateMatrixWorld = (f?: boolean) => { walked++; real(f); };
+    for (let i = 0; i < 3; i++) scene.updateMatrixWorld();
+    expect(walked).toBe(0);
+    kit.position.set(0, 2, 0); kit.updateMatrix();
+    scene.updateMatrixWorld();
+    expect(walked).toBe(1);
+    expect(new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld).toArray()).toEqual([4, 2, 0]);
+    scene.updateMatrixWorld();
+    expect(walked).toBe(1);
+  });
+});

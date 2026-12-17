@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "name": "court-mass-range",
+ "cell": 1.2,
+ "notes": "Court massing (2026-12-17): a plain grey range block 4 cells (4.8 m) deep, no detailing, stood with its own length and storeys (3.4 m each). The north range either side of the great hall.",
+ "range": {
+  "stretch": [
+   -5.0,
+   5.0
+  ],
+  "storey": 3.4,
+  "storeys": 1
+ },
+ "volumes": [
+  {
+   "id": "m",
+   "name": "range",
+   "poly": [
+    [
+     -5.0,
+     -2.0
+    ],
+    [
+     5.0,
+     -2.0
+    ],
+    [
+     5.0,
+     2.0
+    ],
+    [
+     -5.0,
+     2.0
+    ]
+   ],
+   "base": 0,
+   "top": 3.4,
+   "roof": {
+    "kind": "gable",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "name": "court-mass-tower",
+ "cell": 1.2,
+ "notes": "Court massing (2026-12-17): a plain grey round tower 6 cells (7.2 m) across at the north range's corners. No detailing.",
+ "volumes": [
+  {
+   "id": "t",
+   "name": "tower",
+   "poly": [
+    [
+     2.8978,
+     0.7765
+    ],
+    [
+     2.1213,
+     2.1213
+    ],
+    [
+     0.7765,
+     2.8978
+    ],
+    [
+     -0.7765,
+     2.8978
+    ],
+    [
+     -2.1213,
+     2.1213
+    ],
+    [
+     -2.8978,
+     0.7765
+    ],
+    [
+     -2.8978,
+     -0.7765
+    ],
+    [
+     -2.1213,
+     -2.1213
+    ],
+    [
+     -0.7765,
+     -2.8978
+    ],
+    [
+     0.7765,
+     -2.8978
+    ],
+    [
+     2.1213,
+     -2.1213
+    ],
+    [
+     2.8978,
+     -0.7765
+    ]
+   ],
+   "base": 0,
+   "top": 20.0,
+   "roof": {
+    "kind": "hip",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  }
+ ]
+}

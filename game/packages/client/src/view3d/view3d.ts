@@ -30,9 +30,11 @@ import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
 import { setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
-import { onOption, opt, optNum, optOn } from '../dev-options';
+import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
+import { censusOf, DrawCount, tag, type Census } from '../census';
+import { CostSwitches } from '../cost-switches';
 
 export interface View3DOptions {
   /** Draw the kit's fitted models and textures (false: its greybox placeholders, quick to load). */
@@ -109,6 +111,8 @@ export class View3D implements GameView {
   private lastDraw = 0;
   private def: RoomDef | null = null;
   private bufSize = new THREE.Vector2();
+  /** The F7 panel's hide and off switches (cost-switches.ts), in force during render(). */
+  readonly switches: CostSwitches;
   /** The last frame's render time (ms) and renderer.info. */
   renderMs = 0;
   info = { calls: 0, triangles: 0 };
@@ -121,6 +125,7 @@ export class View3D implements GameView {
     c.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%';
     this.hudCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     host.append(c, this.hudCanvas);
+    this.scene.matrixAutoUpdate = false;   // it never moves: the kit's parked pieces stay frozen (kit-batch.ts freeze)
     this.sun = setupStage(this.renderer, this.scene);
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
@@ -141,10 +146,32 @@ export class View3D implements GameView {
     this.hud = new Hud3D(this.hudCanvas);
     this.lampGlow.name = 'lamp-glow';
     this.scene.add(this.lampGlow);
-    for (let s = 0; s < MAX_SEATS; s++) this.carry.push(new THREE.PointLight(0xffc890, 0, 1, 2));
+    for (let s = 0; s < MAX_SEATS; s++) this.carry.push(tag(new THREE.PointLight(0xffc890, 0, 1, 2), 'lamps'));
+    // the profiler's categories (census.ts) for what isn't the kit scene
+    for (const c of this.scene.children) if ((c as THREE.Light).isLight || c === this.sun.target) tag(c, 'lamps');
+    tag(this.lampGlow, 'lamps'); tag(this.bodies.group, 'bodies'); tag(this.folk.group, 'bodies'); tag(this.batteryView.group, 'props');
+    tag(this.spells.lightRoot, 'effects'); tag(this.spells.stage.scene, 'effects'); tag(this.spells.stage.distort, 'effects');
+    // the sun and the sky's light light everything: hiding lamps leaves them
+    for (const c of this.scene.children) if (((c as THREE.Light).isLight && !(c as THREE.PointLight).isPointLight) || c === this.sun.target) c.userData.keep = true;
+    // each pass is put back only if it is still as its switch left it: a setting changed meanwhile wins
+    let was = { groundbake: null as string | null, msaa: 4, pr: 1 };
+    this.switches = new CostSwitches(() => [this.scene, this.spells.stage.scene, this.spells.stage.distort], {
+      shadows: (off) => { this.renderer.shadowMap.autoUpdate = !off; },
+      effects: (off) => { this.spells.stage.noEffects = off; },
+      groundbake: (off) => { if (off) { was = { ...was, groundbake: opt('groundbake') }; setOpt('groundbake', '0', false); } else if (opt('groundbake') === '0') setOpt('groundbake', was.groundbake, false); },
+      msaa: (off) => { if (off) { was = { ...was, msaa: this.spells.stage.samples }; this.spells.stage.samples = 0; } else if (this.spells.stage.samples === 0) this.spells.stage.samples = was.msaa; },
+      scale: (off) => { if (off) { was = { ...was, pr: this.renderer.getPixelRatio() }; this.renderer.setPixelRatio(was.pr / 2); } else if (this.renderer.getPixelRatio() === was.pr / 2) this.renderer.setPixelRatio(was.pr); },
+    });
     setGrade(optNum('grade', 0)); onOption('grade', () => setGrade(optNum('grade', 0)));
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
+
+  /** The scenes' nodes by category (census.ts): what the F7 census tab and scripts/frame-cost.mjs count. */
+  census(): Census { return censusOf([this.scene, this.spells.stage.scene]); }
+
+  private draws: DrawCount | null = null;
+  /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */
+  get drawCount(): DrawCount { return (this.draws ??= new DrawCount(this.renderer, [this.scene, this.spells.stage.scene, this.spells.stage.distort])); }
 
   /**
    * Set the scene's hour from ?mood= (day without it) and the night's knobs: the stage's lights, the lamps' baked light
@@ -175,9 +202,9 @@ export class View3D implements GameView {
         const inst = typeof o.userData.inst === 'number' ? this.kit.data.instances[o.userData.inst] : undefined;
         return !trees.includes(o) && !(inst && /^(cliff\.|edge\.(?!wall|parapet))/.test(inst.p));
       });
-      // the grass floors, so drift shade crosses a path through a lawn but not a plaza
+      // the grass floors and fight grounds, so drift shade crosses a path through a lawn but not a plaza
       const lawns: THREE.Object3D[] = [];
-      this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods)$/.test(f.mat ?? '')) lawns.push(o); });
+      this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
       for (const o of built) batch?.cut(o, true);
       try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns)); } finally { for (const o of built) batch?.cut(o, false); }
       MOOD_U.mdHeight.value = this.heightMap.texture; MOOD_U.mdHBox.value.set(0, 0, 1 / w, 1 / d);
@@ -439,7 +466,8 @@ export class View3D implements GameView {
     if (this.opts.noRender) return;
     const t0 = performance.now();
     this.renderer.info.reset();
-    this.spells.render(this.renderer, this.scene, this.camera.cam);
+    this.switches.begin();
+    try { this.spells.render(this.renderer, this.scene, this.camera.cam); } finally { this.switches.end(); }
     this.renderMs = performance.now() - t0;
     this.info = { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
   }

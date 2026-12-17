@@ -22,7 +22,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
-    ('K', 't-basin', "the cistern's basin", -0.9, 'flags', 'steps', True),
+    ('K', 't-basin', "the cistern's basin", -0.9, 'basin', 'steps', True),   # a dry basin (why: code/2026-12-17-dry-basin)
     ('c', 't-campus-yard', "the yard between the academy's ranges on the cistern's rise", 0, 'flags', 'open', True),
     ('a', 't-campus-apron', "the apron of setts before the academy's front range", 0, 'setts', 'open', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
@@ -34,7 +34,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
     ('E', 't-shore', 'the low shore', -8.5, 'meadow', 'open', True),
-    ('z', 't-grove', 'groves of birch and oak along the coast road', 0, 'meadow', 'open', True),
+    ('z', 't-grove', 'groves of birch and cherry along the coast road', 0, 'meadow', 'open', True),
     ('r', 't-shore-road', 'the shore roads', -8.5, 'coast', 'open', True),
     ('l', 't-ledge', "the infirmary road's ledge, half way down the cliff", -4.25, 'coast', 'parapet', True),
     ('I', 't-infirmary', 'the infirmary (a stand-in for the built one)', -8.5, 'sand', 'open', True),
@@ -44,13 +44,15 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('J', 't-tier-0', 'the cliff road, bottom tier', -12, 'dirt', 'open', True),
     ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
     ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
-    # each stop's fight ground (sand, level with the ground round it) and its machine (a brass block with a parapet edge, as
+    # each stop's fight ground (`arena`: sand drawn as a fight ground, kit-ground.ts groundArena: clear and calm in the
+    # middle, frayed into the lawn and dressed at its margins; why: code/2026-12-17-fight-grounds), level with the ground
+    # round it, and its machine (a brass block with a parapet edge, as
     # a wall edge dresses it as a building with windows), from the sheet's
     # fight rectangles and machine marks (make.py), so a walker can tell where each stop's beat happens
-    ('f', 't-fight-ward', "the ward line's fight ground", 4, 'sand', 'parapet', True),
-    ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'sand', 'parapet', True),
-    ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'sand', 'open', True),
-    ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'sand', 'parapet', True),
+    ('f', 't-fight-ward', "the ward line's fight ground", 4, 'arena', 'parapet', True),
+    ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'arena', 'parapet', True),
+    ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'arena', 'open', True),
+    ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'arena', 'parapet', True),
     ('m', 't-m-bench', 'the bench machine that dies (the start)', 1.5, 'brass', 'parapet', False),
     ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'parapet', False),
     ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),
@@ -131,6 +133,12 @@ ROADS = [
 ]
 SHORE_ROADS = [[(260, -48), (260, -20)], [(363, 55), (388, 22), (390, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
+
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+from road_fillet import fillet  # noqa: E402
+
+fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road legs
 for r in SHORE_ROADS: line('r', r, 4, only='E')
 # flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
 rect('R', -6, -150, 6, -134); rect('r', 254, -48, 266, -10)
@@ -256,7 +264,8 @@ objects = [
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
     flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
     {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
-     'pieces': ['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.bush-yellow']},
+     # the newer, grown tree family (planting.py TREES), spaced by the recipe's crowns (compile.py scatter)
+     'pieces': ['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch', 'setpiece.tree-bloom', 'setpiece.bush-yellow']},
     {'kind': 'dress', 'id': 'd-coast', 'name': 'the coast road: vines down the cliff, benches over the sea', 'style': 'coast-road', 'seed': 4,
      'area': [cx(120), cy(-140), cx(400), cy(-10)]},
     # every retaining wall settled into the ground (kit.json style wall-foot; why: code/2026-12-15-masonry-walls-by-rule)
@@ -272,6 +281,20 @@ objects = [
     {'kind': 'vignette', 'id': 'standing-stone', 'piece': 'dress.standing-stone', 'at': [cx(374), cy(-6)], 'front': 'W', 'name': 'a standing stone on the shore'},
     {'kind': 'vignette', 'id': 'mossy-log', 'piece': 'dress.mossy-log', 'at': [cx(368), cy(-78)], 'front': 'S', 'name': "a fallen log beside walk B's lawn run"},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
+    # the two walks the route review found empty (walk-2026-12-17, A-08 to A-09 and B-03 to B-05), dressed by recipe: a
+    # field wall along one side (the far side on walk A), lamps at walk A's junction with the cistern road, a bench where each path widens
+    # (the planting is planting.py's s-gate-east and s-shore)
+    # (on the far side: the walked line keeps to the road's south edge, and the junction's fillet widens the paving south)
+    {'kind': 'fence', 'id': 'wall-gate-east', 'name': "a field wall along walk A's north side, past the cistern road", 'style': 'field',
+     'pts': [[cx(142.5), cy(-65.2)], [cx(154.0), cy(-68.6)]]},   # (clear of the junction's paving and the cistern disc)
+    {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
+     'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
+    # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north
+    # corner is the junction's fillet, so both lamps stand on the south side, the bench between them)
+    {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-40.5)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
+    {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-43.5)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
+    {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-41.5)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},
+    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(394.5), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
 # the three the sheet drew, each with the spot it shows (<id>-at)

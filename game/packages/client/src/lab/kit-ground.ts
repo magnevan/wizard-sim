@@ -17,17 +17,18 @@ import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { MOOD_U, moodLit } from './mood';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
+import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
-type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number };
+type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; apron?: [boolean, boolean] };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
   /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are) */
   scuff?: boolean;
   grow?: { kind?: string; blooms?: readonly string[]; spikes?: readonly string[]; bloom?: unknown } };
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
-let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[];
+let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
   soil: Float32Array; dSoil: Float32Array; patch: Float32Array; walled: Uint8Array } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
@@ -49,6 +50,13 @@ export const GROUND_U = {
   grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 },
   /** the lawn's own tile and its size (u), so a margin tuft takes the colour of the ground at its root */
   grLawn: { value: null as THREE.Texture | null }, grLawnS: { value: 5 },
+  /** the lawn tile's mean colour (linear), for grass creeping onto a fight ground (groundArena) without a sampler of its own */
+  grLawnMean: { value: new THREE.Vector3(0.2, 0.26, 0.06) },
+  /** dry basins' drains (groundBasin): x, z (u), the basin's depth from rim to drain (u), and 1 where one is set */
+  grDrain: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)) },
+  /** the basin tile's flags (groundBasin): each of its 7 courses' joints across it (0 to 1, up to 8 a course, 2 past
+   * the last), found in the picture by basinJoints */
+  grBsJ: { value: new Array(56).fill(2) as number[] },
   /** a mood's lusher grass (mood.ts Mood.lush): 0 the lawn as painted, 1 greener and more saturated */
   grLush: { value: 0 },
   /** flowers: the blossom sheet (foliage-blossoms.png) and a second map per cell: how much a flowering plant spills
@@ -70,9 +78,52 @@ export function setSoilArt(soil: THREE.Texture | undefined, tile = 2.5) {
   GROUND_U.grSoil.value = soil ?? null; GROUND_U.grSoilS.value = tile; GROUND_U.grSoilOn.value = soil ? 1 : 0;
 }
 /** Hand the ground its painted tufts and its earth tile (either may be missing: the ground then does without). */
+/** A texture's mean colour, linear (its picture drawn down to 4 x 4), or null where it can't be read. */
+function meanColour(t: THREE.Texture): THREE.Vector3 | null {
+  const img = t.image as CanvasImageSource & { width?: number } | undefined;
+  if (!img || !img.width || typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 4;
+  const cx = cv.getContext('2d'); if (!cx) return null;
+  cx.drawImage(img, 0, 0, 4, 4);
+  const d = cx.getImageData(0, 0, 4, 4).data; const c = new THREE.Color(0, 0, 0);
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < 64; i += 4) { c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace); r += c.r; g += c.g; b += c.b; }
+  return new THREE.Vector3(r / 16, g / 16, b / 16);
+}
+/**
+ * The flags of a coursed paving picture of 7 courses (the basin's tile, groundBasin): for each course, where its
+ * upright joints cross it (0 to 1 across the picture), as dips found at both a quarter and three quarters up the
+ * course (a crack inside a flag runs aslant, so it never lines up at both). Into grBsJ.
+ */
+export function basinJoints(t: THREE.Texture | undefined) {
+  const img = t?.image as CanvasImageSource & { width?: number; height?: number } | undefined;
+  const J = GROUND_U.grBsJ.value; J.fill(2);
+  if (!img || !img.width || !img.height || typeof document === 'undefined') return;
+  const W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); if (!cx) return;
+  cx.drawImage(img, 0, 0);
+  const lum = (y: number) => { const d = cx.getImageData(0, Math.round(y), W, 1).data, l = new Float32Array(W); for (let x = 0; x < W; x++) l[x] = 0.3 * d[x * 4] + 0.59 * d[x * 4 + 1] + 0.11 * d[x * 4 + 2]; return l; };
+  for (let c = 0; c < 7; c++) {
+    // (course c runs from c / 7 to (c + 1) / 7 up the texture's v, which is the picture flipped: flipY)
+    const a = lum(H * (1 - (c + 0.25) / 7)), b = lum(H * (1 - (c + 0.75) / 7));
+    // (a joint is a dip below the stone either side of it, 9 px off, so a darker flag isn't taken for one)
+    const dip = (l: Float32Array, x: number) => l[(x + W) % W] < Math.min(l[(x - 9 + W) % W], l[(x + 9) % W]) - 12;
+    const dark = (x: number) => dip(a, x) && dip(b, x);
+    const found: number[] = [];
+    for (let x = 0; x < W; x++) {
+      if (!dark(x) || dark(x - 1)) continue;   // the start of a run
+      let e = x; while (e - x < W && dark(e + 1)) e++;
+      const v = (((x + e) / 2) % W) / W;
+      if (!found.some((f) => Math.abs(f - v) < 0.02 || Math.abs(f - v) > 0.98)) found.push(v);
+    }
+    found.sort((p, q) => p - q).slice(0, 8).forEach((v, i) => { J[c * 8 + i] = v; });
+  }
+}
 export function setGroundArt(tuft: THREE.Texture | undefined, earth: THREE.Texture | undefined, earthTile: number, lawn?: THREE.Texture, lawnTile = 5, bloom?: THREE.Texture) {
   GROUND_U.grBloom.value = bloom ?? null; GROUND_U.grBloomOn.value = bloom ? 1 : 0;
   GROUND_U.grLawn.value = lawn ?? null; GROUND_U.grLawnS.value = lawnTile;
+  const mean = lawn ? meanColour(lawn) : null;
+  if (mean) GROUND_U.grLawnMean.value.copy(mean);
   GROUND_U.grTuft.value = tuft ?? null; GROUND_U.grTuftOn.value = tuft ? 1 : 0;
   GROUND_U.grEarth.value = earth ?? null; GROUND_U.grEarthS.value = earthTile; GROUND_U.grEarthOn.value = earth ? 1 : 0;
 }
@@ -134,11 +185,218 @@ const segDist = (px: number, py: number, a: Pt, b: Pt) => {
 };
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
+/** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
+export type Scree = { x: number; y: number; h: number; r: number; seed: number };
+let SCREE: Scree[] = [];
+/** The ground map's cells a fallen stone stands on (marginGrass roots no tuft there). */
+let SCREE_CELLS = new Uint8Array(0);
+/** The fallen stones the last ground map laid at cliff feet (buildGround first). */
+export const cliffScree = (): readonly Scree[] => SCREE;
+type FootMaps = { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; water: Uint8Array; dHard: Float32Array; dWear: Float32Array; patch: Float32Array; G: Float32Array; B: Float32Array };
+/**
+ * How far (u) each cell is from anything built: walls, parapets, steps and kerbs, piers and newels, flights, arches,
+ * the buildings' volumes, and the sides of raised hard ground (a terrace or ledge of paving stands on masonry). A
+ * cliff's foot keeps clear of it.
+ */
+function builtMask(instances: GInst[], blocks: readonly number[][][], F: FootMaps): Float32Array {
+  const { nx, ny, x0, y0, top, lawn, water } = F, built = new Uint8Array(nx * ny);
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const q = j * nx + i;
+    if (lawn[q] || water[q] || !Number.isFinite(top[q])) continue;
+    if ([q - 1, q + 1, q - nx, q + nx].some((k) => top[k] < top[q] - 0.4)) built[q] = 1;
+  }
+  const mark = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); if (i >= 0 && j >= 0 && i < nx && j < ny) built[j * nx + i] = 1; };
+  for (const it of instances) {
+    if (!/^(edge|sweep|joint|connector|arch)\./.test(it.p)) continue;
+    const e = it as GInst & { x2?: number; y2?: number };
+    if (e.x2 === undefined || e.y2 === undefined) { mark(it.x, it.y); continue; }
+    const n = Math.ceil(Math.hypot(e.x2 - it.x, e.y2 - it.y) / (CELL / 2)) + 1;
+    for (let k = 0; k <= n; k++) mark(it.x + ((e.x2 - it.x) * k) / n, it.y + ((e.y2 - it.y) * k) / n);
+  }
+  for (const poly of blocks) if (poly.length >= 3) scanFill([poly], x0, y0, nx, ny, (k) => { built[k] = 1; });
+  return distField(built, nx, ny);
+}
+/**
+ * Where a cliff's rock stands on the lawn (each cliff.face whose lower floor is lawn), the foot as the Astra repaint of
+ * B-05 paints it: a broken, winding band of damp earth along the rock that comes and goes, the grass reaching into its
+ * gaps, dark in the rock's shade; long grass in clumps past it; and now and then a fallen boulder, most small, a few
+ * big, never on paving or a worn path, by anything built, or where something stands. Measured from where the rock meets
+ * the ground (each fitted straight the rock is laid along, pushed out by cliffFront), so an inset and a sea face read
+ * alike. All of it by rule from the compiled scene: no scene's file says where.
+ * why: code/2026-12-17-cliff-foot
+ */
+function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMaps) {
+  const { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B } = F, CF = CLIFF_FOOT;
+  const N = nx * ny, e = new Float32Array(N).fill(1e6), reach = CF.earth[1] + CF.grass + 1;
+  const faces = instances.filter((it) => it.p === 'cliff.face' && it.pts && it.pts.length > 1) as (GInst & { low?: number; inset?: number })[];
+  for (const f of faces) {
+    if (f.low == null) continue;
+    const low = Math.fround(f.low), front = cliffFront(!!f.inset);
+    for (const [a, b] of cliffStretches(f.pts!, !!f.inset)) {
+      const r = front + reach;
+      const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + r - x0) / CELL));
+      const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((Math.max(a[1], b[1]) + r - y0) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = j * nx + i;
+        if (!lawn[q] || top[q] !== low) continue;
+        e[q] = Math.min(e[q], segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) - front);
+      }
+    }
+  }
+  if (!e.some((v) => v <= reach)) return;
+  const dBuilt = builtMask(instances, blocks, F);
+  for (let q = 0; q < N; q++) {
+    if (e[q] > reach) continue;
+    const x = x0 + ((q % nx) + 0.5) * CELL, y = y0 + (Math.floor(q / nx) + 0.5) * CELL;
+    // (never across paving, a worn path or against anything built: the band thins out toward them)
+    const keep = smooth(0.3, 1.5, dHard[q]) * smooth(0.2, 1.2, dWear[q]) * smooth(0.6, 1.8, dBuilt[q]);
+    if (keep <= 0) continue;
+    // in runs that come and go: wide where the rock shed most, gone where the grass reaches the rock; the edge wobbles
+    const run = vnoise(x * 0.2 + 71, y * 0.2 + 13) * 0.65 + vnoise(x * 0.6 + 5, y * 0.6 + 41) * 0.35;
+    const w = CF.earth[0] + (CF.earth[1] - CF.earth[0]) * smooth(0.35, 0.7, run);
+    const d = e[q] + (vnoise(x * 0.8 + 3, y * 0.8 + 29) - 0.5) * 0.9 + (vnoise(x * 2.2 + 9, y * 2.2) - 0.5) * 0.35;
+    if (w > 0) patch[q] = Math.max(patch[q], (1 - smooth(w * 0.4, w, d)) * 0.95 * keep);
+    B[q] = Math.max(B[q], (1 - smooth(-0.2, Math.max(w, 0.4) + 0.8, d)) * keep);   // (the rock's shade, and damp: darkest against it)
+    // (the tall grass in clumps with gaps between, not a hedge along the band; in the band's gaps it grows to the rock)
+    const clump = smooth(0.4, 0.6, vnoise(x * 0.45 + 17, y * 0.45 + 61)), w0 = Math.max(w, 0);
+    G[q] = Math.max(G[q], smooth(w0 * 0.55, w0 * 0.95 + 0.05, d) * (1 - smooth(w0 + CF.grass * 0.5, w0 + CF.grass, d)) * keep * clump);
+  }
+  // the fallen stones: at each spot along a face's foot, now and then a boulder with smaller stones round it, set where
+  // it lands on clear lawn
+  const cellAt = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
+  const clear = (x: number, y: number, r: number, low: number) => {
+    const q = cellAt(x, y);
+    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + 0.8 && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
+  };
+  const lerp = (r: number[], t: number) => r[0] + (r[1] - r[0]) * t;
+  for (const f of faces) {
+    if (f.low == null) continue;
+    const low = Math.fround(f.low), front = cliffFront(!!f.inset);
+    for (const sp of cliffFootSpots(f.pts!, !!f.inset)) {
+      const [px, py] = sp.p, hs = (k: number) => hash(px * 1.37 + k * 7.1, py * 2.11 - k * 3.3);
+      if (hs(0) > CF.p) continue;
+      const along: number[] = [sp.out[1], -sp.out[0]];
+      // (most clusters' first stone middling, a few big: the size squared)
+      const big = lerp(CF.big, hs(1) ** 1.4), t = (hs(2) - 0.5) * CF.every * 0.6, o = front + big * 0.3 + hs(3) * 0.7;
+      const bx = px + along[0] * t + sp.out[0] * o, by = py + along[1] * t + sp.out[1] * o;
+      if (!clear(bx, by, big, low)) continue;
+      SCREE.push({ x: bx, y: by, h: f.low, r: big, seed: hs(4) });
+      const n = Math.floor(hs(5) * (CF.smalls + 1));
+      for (let k = 0; k < n; k++) {
+        const r = lerp(CF.small, hs(6 + k)), a = hs(10 + k) * Math.PI * 2, dd = big + r + 0.1 + hs(14 + k) * 0.6;
+        const sx = bx + Math.cos(a) * dd, sy = by + Math.sin(a) * dd;
+        // (none back into the rock: a small stone lies out on the lawn side of its big one, or beside it)
+        if ((sx - px) * sp.out[0] + (sy - py) * sp.out[1] < front - 0.1 || !clear(sx, sy, r, low)) continue;
+        SCREE.push({ x: sx, y: sy, h: f.low, r, seed: hs(18 + k) });
+      }
+    }
+  }
+  // each stone sits in the ground: shade and damp earth tight round its foot, a little long grass grown up round it
+  SCREE_CELLS = new Uint8Array(N);
+  for (const st of SCREE) {
+    const R = st.r * 1.1 + 1.2;
+    const i0 = Math.max(0, Math.floor((st.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((st.x + R - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((st.y - R - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((st.y + R - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * nx + i;
+      if (!lawn[q]) continue;
+      const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, dc = Math.hypot(x - st.x, y - st.y), d = dc - st.r * 1.1 + (vnoise(x * 1.3, y * 1.3) - 0.5) * 0.4;
+      if (dc < st.r * 0.95) SCREE_CELLS[q] = 1;
+      B[q] = Math.max(B[q], 1 - smooth(-0.3, 0.6, d));
+      patch[q] = Math.max(patch[q], (1 - smooth(-0.2, 0.35, d)) * 0.8);
+      G[q] = Math.max(G[q], smooth(0.1, 0.4, d) * (1 - smooth(0.6, 1.0, d)) * 0.6);
+    }
+  }
+}
 /**
  * Build the ground map for a compiled scene and hand it to every ground material. RGBA per half-u cell:
  * R worn (bare earth), G long grass, B contact shade, A distance from hard ground (u / 8).
  */
-export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: string) => GPiece | undefined) {
+/**
+ * Lanes worn onto a fight ground from each way in (into R, as the lawn's worn paths): where its edge meets walkable hard
+ * ground at about its height (a road, a path, a flight's foot), a lane runs from the middle of that opening toward the
+ * ground's middle, tapering and fading out a little under halfway, its line wandering a little. The ground's middle stays
+ * clear: a lane stops short of it.
+ */
+/**
+ * Each dry basin's drain (groundBasin): the cell of each connected run of basin cells farthest from its rim (dEdge,
+ * the distance to the nearest cell that is not basin), with that distance; the four largest basins, written to grDrain.
+ */
+function basinDrains(basin: Uint8Array, dEdge: Float32Array, nx: number, ny: number, x0: number, y0: number) {
+  const N = nx * ny, seen = new Uint8Array(N), found: { x: number; y: number; d: number; n: number }[] = [];
+  for (let k = 0; k < N; k++) if (basin[k] && !seen[k]) {
+    const st = [k]; seen[k] = 1; let best = k, n = 0;
+    while (st.length) {
+      const q = st.pop()!; n++;
+      if (dEdge[q] > dEdge[best]) best = q;
+      const i = q % nx, j = (q - i) / nx;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const r = jj * nx + ii; if (basin[r] && !seen[r]) { seen[r] = 1; st.push(r); }
+      }
+    }
+    const i = best % nx, j = (best - i) / nx;
+    found.push({ x: x0 + (i + 0.5) * CELL, y: y0 + (j + 0.5) * CELL, d: dEdge[best], n });
+  }
+  found.sort((a, b) => b.n - a.n);
+  GROUND_U.grDrain.value.forEach((v, i) => { const f = found[i]; if (f) v.set(f.x, f.y, Math.max(1, f.d), 1); else v.set(0, 0, 1, 0); });
+}
+function arenaLanes(arena: Uint8Array, top: Float32Array, lawn: Uint8Array, water: Uint8Array, nx: number, ny: number, x0: number, y0: number, R: Float32Array) {
+  const N = nx * ny, comp = new Int32Array(N).fill(-1), seen = new Uint8Array(N);
+  const comps: { sx: number; sy: number; n: number }[] = [];
+  const flood = (start: number, id: number, ok: (k: number) => boolean, mark: Int32Array | Uint8Array, cells: number[]) => {
+    const st = [start]; mark[start] = mark instanceof Int32Array ? id : 1;
+    while (st.length) {
+      const k = st.pop()!; cells.push(k);
+      const i = k % nx, j = (k - i) / nx;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const q = jj * nx + ii;
+        if ((mark instanceof Int32Array ? mark[q] >= 0 : mark[q]) || !ok(q)) continue;
+        mark[q] = mark instanceof Int32Array ? id : 1; st.push(q);
+      }
+    }
+  };
+  for (let k = 0; k < N; k++) if (arena[k] && comp[k] < 0) {
+    const cells: number[] = []; flood(k, comps.length, (q) => !!arena[q], comp, cells);
+    let sx = 0, sy = 0; for (const q of cells) { sx += q % nx; sy += Math.floor(q / nx); }
+    comps.push({ sx: sx / cells.length, sy: sy / cells.length, n: cells.length });
+  }
+  // the openings: hard ground (not lawn, water or the arena) within a cell of the arena, within 0.35 m of its height
+  const door = new Uint8Array(N), owner = new Int32Array(N).fill(-1);
+  for (let k = 0; k < N; k++) {
+    if (arena[k] || lawn[k] || water[k] || top[k] === -Infinity) continue;
+    const i = k % nx, j = (k - i) / nx;
+    for (let b = -1; b <= 1 && !door[k]; b++) for (let a = -1; a <= 1; a++) {
+      const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+      const q = jj * nx + ii;
+      if (arena[q] && Math.abs(top[q] - top[k]) <= 0.35) { door[k] = 1; owner[k] = comp[q]; break; }
+    }
+  }
+  for (let k = 0; k < N; k++) if (door[k] && !seen[k]) {
+    const cells: number[] = []; flood(k, 0, (q) => !!door[q], seen, cells);
+    if (cells.length < 4) continue;                                        // (a corner touching: no way in)
+    let ex = 0, ey = 0; for (const q of cells) { ex += q % nx; ey += Math.floor(q / nx); }
+    ex /= cells.length; ey /= cells.length;
+    const c = comps[owner[cells[0]]]; if (!c) continue;
+    const L = Math.hypot(c.sx - ex, c.sy - ey); if (L < 4) continue;
+    const ux = (c.sx - ex) / L, uy = (c.sy - ey) / L, len = Math.min(L * 0.42, 36);   // (cells; under halfway, at most 18 u)
+    const w0 = Math.min(5, Math.max(2.4, Math.sqrt(cells.length) * 0.9));             // (cells: about the opening's width)
+    const ph = hash(ex, ey) * 6.283;
+    for (let t = 0; t <= len; t += 0.5) {
+      const f = t / len, side = Math.sin(ph + f * 3.4) * 1.6 * Math.min(1, f * 2);    // a slow wander off the straight
+      const cx = ex + ux * t - uy * side, cy = ey + uy * t + ux * side, w = w0 * (1 - 0.6 * f), v = 0.7 * (1 - smooth(0.55, 1, f));
+      for (let b = -Math.ceil(w); b <= Math.ceil(w); b++) for (let a = -Math.ceil(w); a <= Math.ceil(w); a++) {
+        const ii = Math.round(cx) + a, jj = Math.round(cy) + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const q = jj * nx + ii; if (!arena[q]) continue;
+        const d = Math.hypot(ii - cx, jj - cy);
+        R[q] = Math.max(R[q], v * (1 - smooth(w * 0.45, w, d)));
+      }
+    }
+  }
+}
+export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: string) => GPiece | undefined, blocks: readonly number[][][] = []) {
+  SCREE = []; SCREE_CELLS = new Uint8Array(0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const f of floors) for (const poly of f.polys) for (const p of poly[0]) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   if (!Number.isFinite(x0)) { GROUND_U.grOn.value = 0; return; }
@@ -164,8 +422,32 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const dWater = distField(water, nx, ny), dFoot = distField(footSrc, nx, ny);
   // in the water, B holds the distance to a sandy shore instead (the shallows over sand are clear and sandy: kit-water)
   const sandSrc = new Uint8Array(N);
-  for (const f of floors) if (f.mat === 'sand') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (!water[k] && top[k] === f.h) sandSrc[k] = 1; });
+  const arena = new Uint8Array(N);   // a fight ground's cells (groundArena)
+  for (const f of floors) if (f.mat === 'sand' || f.mat === 'arena') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (!water[k] && top[k] === Math.fround(f.h)) { sandSrc[k] = 1; if (f.mat === 'arena') arena[k] = 1; } });
   const dSand = distField(sandSrc, nx, ny);
+  // a dry basin's cells (groundBasin), how far each is from its rim, and its drain at the deepest point
+  const basin = new Uint8Array(N);
+  for (const f of floors) if (f.mat === 'basin') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (top[k] === Math.fround(f.h)) basin[k] = 1; });   // (top is float32: -0.9 isn't)
+  // (measured from where the floor shows: a run of steps down into it covers its outer band, so the treads' reach in
+  // from each `edge.steps` piece into the basin counts as rim, as kit-steps.ts stairProfile lays them: a tread of 0.3 m
+  // for each 0.15 m of drop but the top one)
+  let dBasin: Float32Array | null = null;
+  if (basin.some((v) => v)) {
+    const rim = basin.map((v) => 1 - v);
+    for (const it of instances) {
+      const e = it as GInst & { x2?: number; y2?: number; h?: number; low?: number };
+      if (!it.p.startsWith('edge.steps') || e.x2 === undefined || e.y2 === undefined || e.h === undefined || e.low === undefined) continue;
+      const reach = ((Math.max(2, Math.round((e.h - e.low) / 0.15)) - 1) * 0.3) / 0.6 + 0.2, a = [it.x, it.y], b = [e.x2, e.y2];
+      const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
+      const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = j * nx + i;
+        if (basin[q] && top[q] === Math.fround(e.low) && segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < reach) rim[q] = 1;
+      }
+    }
+    dBasin = distField(rim, nx, ny);
+  }
+  if (dBasin) basinDrains(basin, dBasin, nx, ny, x0, y0); else GROUND_U.grDrain.value.forEach((v) => v.set(0, 0, 1, 0));
   // (and the land right at the water says the same thing, so the filtered map doesn't blend two meanings at the shore:
   // sand there is 0 from sand, other land far from it; the sand's own shading ignores B at the waterline)
   for (let k = 0; k < N; k++) if (water[k]) dFoot[k] = dSand[k]; else if (dWater[k] <= CELL * 1.5) dFoot[k] = sandSrc[k] ? 0 : 4;
@@ -192,7 +474,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     return { sd, ov, r: Math.hypot(hw, hd) };
   };
   const hard = new Uint8Array(N);
-  for (let k = 0; k < N; k++) hard[k] = lawn[k] ? 0 : 1;
+  for (let k = 0; k < N; k++) hard[k] = lawn[k] || arena[k] ? 0 : 1;   // (a fight ground's sand is soft: the lawn draws no paving fringe against it, groundArena frays the two)
   const each = (it: GInst, reach: number, fn: (k: number, x: number, y: number) => void) => {
     const i0 = Math.max(0, Math.floor((it.x - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((it.x + reach - x0) / CELL));
     const j0 = Math.max(0, Math.floor((it.y - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((it.y + reach - y0) / CELL));
@@ -225,7 +507,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const wears = instances.filter((it) => it.p === 'ground.wear' && it.pts && it.pts.length > 1);
   const dWear = new Float32Array(N).fill(1e6);
   for (const it of wears) {
-    const w = it.w ?? 1.2, P = it.pts!;
+    const P = it.pts!, ws = it.ws && it.ws.length === P.length ? it.ws : null, w = ws ? Math.max(...ws) : it.w ?? 1.2;
     let xa = Infinity, ya = Infinity, xb = -Infinity, yb = -Infinity;
     for (const p of P) { xa = Math.min(xa, p[0]); ya = Math.min(ya, p[1]); xb = Math.max(xb, p[0]); yb = Math.max(yb, p[1]); }
     const reach = w + 6;
@@ -233,12 +515,22 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const j0 = Math.max(0, Math.floor((ya - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((yb + reach - y0) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, q = j * nx + i;
-      let d = Infinity;
-      for (let s = 0; s + 1 < P.length; s++) d = Math.min(d, segDist(x, y, P[s], P[s + 1]));
-      dWear[q] = Math.min(dWear[q], d - w / 2);
-      R[q] = Math.max(R[q], 1 - smooth(-w * 0.15, w * 0.4, d - w / 2 + w * 0.15));
-      // a trampled apron where the path starts and ends (a doorway, the road): wider, ragged
-      for (const e of [P[0], P[P.length - 1]]) {
+      // the nearest segment, and the width there (a path whose width varies along it: ws, one per point)
+      let d = Infinity, wl = w;
+      for (let s = 0; s + 1 < P.length; s++) {
+        const ds = segDist(x, y, P[s], P[s + 1]);
+        if (!ws) { d = Math.min(d, ds); continue; }
+        const ax = P[s + 1][0] - P[s][0], ay = P[s + 1][1] - P[s][1], l2 = ax * ax + ay * ay;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - P[s][0]) * ax + (y - P[s][1]) * ay) / l2)) : 0;
+        const wt = ws[s] + (ws[s + 1] - ws[s]) * t;
+        if (ds - wt / 2 < d - wl / 2) { d = ds; wl = wt; }
+      }
+      if (ws) d += (vnoise(x * 0.7 + 11, y * 0.7) - 0.5) * wl * 0.35;   // (a ragged edge)
+      dWear[q] = Math.min(dWear[q], d - wl / 2);
+      R[q] = Math.max(R[q], 1 - smooth(-wl * 0.15, wl * 0.4, d - wl / 2 + wl * 0.15));
+      // a trampled apron where the path starts and ends (a doorway, the road): wider, ragged; `apron` can leave one out
+      for (const [k, e] of [P[0], P[P.length - 1]].entries()) {
+        if (it.apron && !it.apron[k]) continue;
         const de = Math.hypot(x - e[0], y - e[1]) + (vnoise(x * 0.9 + 3, y * 0.9) - 0.5) * w * 0.8;
         R[q] = Math.max(R[q], (1 - smooth(w * 0.35, w * 0.85, de)) * 0.8);
       }
@@ -314,15 +606,21 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       patch[q] = Math.max(patch[q], (1 - smooth(0.5 * run, 1.6 * run, dHard[q] + (vnoise(x * 1.9 + 5, y * 1.9) - 0.5) * 0.4)) * 0.9);
     }
     if (dHard[q] < 1.2) continue;
-    // (fewer, and more of them near paths, where feet stray)
-    const v = vnoise(x * 0.2 + 51, y * 0.2 + 7) * 0.7 + vnoise(x * 0.55 + 3, y * 0.55) * 0.3 + 0.08 * (1 - smooth(1, 4, dWear[q]));
-    patch[q] = Math.max(patch[q], smooth(0.73, 0.85, v) * 0.85);
+    // (fewer, and more of them near paths, where feet stray; out in the open, about half as many as near one;
+    // why: code/2026-12-17-trodden-earth-patches)
+    const v = vnoise(x * 0.2 + 51, y * 0.2 + 7) * 0.7 + vnoise(x * 0.55 + 3, y * 0.55) * 0.3 + 0.08 * (1 - smooth(1, 4, dWear[q])), far = smooth(3, 8, Math.min(dWear[q], dHard[q]));
+    patch[q] = Math.max(patch[q], smooth(0.73 + 0.05 * far, 0.85 + 0.04 * far, v) * 0.85);
   }
   // long grass: away from hard ground and paths
   for (let q = 0; q < N; q++) {
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
+  cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
+  // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
+  // frayed margin meets a thin lawn
+  const dArena = arena.some((v) => v) ? distField(arena, nx, ny) : null;
+  if (dArena) for (let q = 0; q < N; q++) if (lawn[q]) G[q] *= smooth(1.5, 5, dArena[q] + (vnoise((x0 + (q % nx + 0.5) * CELL) * 0.3, (y0 + (Math.floor(q / nx) + 0.5) * CELL) * 0.3) - 0.5) * 2);
   // rings of long grass and contact shade round what stands on the lawn (not on paths)
   for (const s of standing) {
     const tall = Math.min(1, (s.k.height ?? 1) / 3), ring = 0.7 + 0.8 * tall;
@@ -362,6 +660,11 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   });
   const fpx = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 3] = 255; }
+  // a fight ground (groundArena): how far each of its cells is from the lawn (the dirt map's A, where a lawn has its bare
+  // patches: both are 0 along the edge, so the filtered map blends cleanly there), and lanes worn in from each way onto
+  // it (R, as the lawn's worn paths) (why: code/2026-12-17-fight-grounds)
+  const dLawn = arena.some((v) => v) ? distField(lawn, nx, ny) : null;
+  if (dLawn) arenaLanes(arena, top, lawn, water, nx, ny, x0, y0, R);
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {
     px[q * 4] = Math.round(R[q] * 255); px[q * 4 + 1] = Math.round(Math.min(1, G[q]) * 255);
@@ -375,7 +678,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     dp[q * 4] = Math.round(soil[q] * 255); dp[q * 4 + 1] = Math.round(Math.min(1, dWater[q] / 8) * 255);
     // (on the lawn B is 1 - how much a tree overhangs it: the lawn never reads a foot distance, and "1" keeps a lawn cell
     // beside sand saying "far from a cliff" to the sand)
-    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, patch[q]) * 255);
+    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, arena[q] && dLawn ? dLawn[q] / 8 : basin[q] && dBasin ? dBasin[q] / 32 : patch[q]) * 255);
   }
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
@@ -397,8 +700,10 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++)
       if (segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < r) walled[j * nx + i] = 1;
   }
-  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled };
+  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled, arena, dArena };
 }
+/** The last ground map's per-cell fields (buildGround first), for tests. */
+export function groundFields() { return FIELDS; }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, vertexColors: true });
@@ -444,7 +749,7 @@ vec3 grPushAt(vec2 p) {
 `;
 export const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8];
+uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
 float grSheenK = 0.0, grTuftK = 1.0;
 // the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
@@ -470,8 +775,9 @@ float lwN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
 vec3 lawnVary(vec3 c, vec2 p) {
   float big = lwN(p * 0.045) * 0.6 + lwN(p * 0.11 + 7.3) * 0.4, mid = lwN(p * 0.17 + 3.1) * 0.7 + lwN(p * 0.5 + 9.0) * 0.3;
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.9);
-  c *= mix(vec3(0.86, 0.94, 0.7), vec3(1.28, 1.08, 0.66), smoothstep(0.28, 0.78, big));
-  c *= mix(vec3(1.0), vec3(0.8, 0.9, 0.68), smoothstep(0.48, 0.8, mid));
+  // (a lush mood keeps the warm end near green and the dark patches faint: the leaf shade makes the lawn's darks)
+  c *= mix(vec3(0.86, 0.94, 0.7), mix(vec3(1.28, 1.08, 0.66), vec3(1.08, 1.06, 0.7), grLush), smoothstep(0.28, 0.78, big));
+  c *= mix(vec3(1.0), vec3(0.8, 0.9, 0.68), smoothstep(0.48, 0.8, mid) * (1.0 - 0.6 * grLush));
   return c * (0.95 + 0.3 * lwN(p * 0.8 + 1.7));
 }
 // hex tiling (Mikkelsen 2022, simplified): three samples at random offsets on a triangle lattice, blended by sharpened
@@ -578,7 +884,7 @@ vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shad
 // boot scale, the tile's fine grain under them: three scales, as the Codex targets paint it.
 vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
   vec3 e = grHex(t, p / tile, grDx / tile, grDy / tile);
-  e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.88) * vec3(1.3, 1.2, 0.8);     // packed earth: a sunlit ochre tan, lighter than the grass
+  e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.72) * vec3(1.1, 0.98, 0.78);     // packed earth: a trodden mid brown, a little darker than the grass, not orange
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
   e *= 0.86 + 0.28 * sw;                                                              // the ground's swells and dips
   // turned soil: the painted tile browned toward a medium chocolate (it is painted redder and darker), its clods
@@ -628,6 +934,140 @@ vec3 groundSand(sampler2D t, float tile, vec2 p) {
   vec3 st = grStones(p, 0.42, 0.04 + 0.7 * foot + 0.25 * drift, 0.1 + 0.05 * foot, 5.0, 0.35);
   c *= st.x;
   c = mix(c, vec3(0.6, 0.55, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.42) + 5.0)) * st.z, st.y);
+  return c;
+}
+// A dry basin (floor mat "basin": a cistern's floor, drawn from the paving's tile c, so its joints stay sharp), in the
+// academy's stone family: the tile toned toward the roads' and walls' buff, each flag its own tone, now and then one
+// cracked or sunken. The water that stood in it left its marks, broad enough to carry at the game's camera: a wide
+// stain darkening and cooling toward the drain (its deepest point, grDrain), blotched and streaked inward; soft tide
+// bands 0.3 to 0.6 u wide at a few depths from the rim, broken, each with a pale crust above it; a damp, mossy band
+// along the rim's foot, wider on the shaded south side; silt drifted against the step feet, filling the joints; and
+// the drain itself, an iron grate in a dressed stone collar. The dirt map's A is the distance from the rim / 32; tile:
+// the tile's size (u), whose 7 courses each flag is found in. (why: code/2026-12-17-dry-basin)
+vec3 groundBasin(vec3 c, sampler2D t, float tile, vec2 p) {
+  float d = grDirtAt(p).a * 32.0;
+  vec4 dr = vec4(0.0); float D = 1e4;
+  for (int i = 0; i < 4; i++) if (grDrain[i].w > 0.0) { float e = length(p - grDrain[i].xy); if (e < D) { D = e; dr = grDrain[i]; } }
+  float depth = max(dr.z, 1.0), f = clamp(d / depth, 0.0, 1.0);   // 0 at the rim, 1 at the drain
+  vec3 cm = textureLod(t, vec2(0.5), 12.0).rgb;
+  float lm = dot(cm, vec3(0.3, 0.59, 0.11));
+  float joint = smoothstep(0.03, 0.12, lm - dot(c, vec3(0.3, 0.59, 0.11)));   // the tile's darker-than-mean lines
+  // the flag this point is on: its course, and the joints either side of it in that course (grBsJ)
+  vec2 uv = p / tile; float row = floor(uv.y * 7.0), fy = fract(uv.y * 7.0), u = fract(uv.x);
+  int cr = int(mod(row, 7.0)), n = 0, k = 0;
+  for (int i = 0; i < 8; i++) { float j = grBsJ[cr * 8 + i]; if (j < 1.5) { n++; if (j <= u) k = n; } }
+  float first = n > 0 ? grBsJ[cr * 8] : 0.0, last = n > 0 ? grBsJ[cr * 8 + max(n - 1, 0)] : 1.0;
+  float left = k > 0 ? grBsJ[cr * 8 + k - 1] : last - 1.0, right = k < n ? grBsJ[cr * 8 + k] : first + 1.0;
+  // (the flag that runs over the picture's edge is one flag: its right part belongs with the next tile's left)
+  vec2 sid = vec2((floor(uv.x) + (k == 0 ? -1.0 : 0.0)) * 9.0 + float(k == 0 ? n : k), row);
+  float fx = (u - left) / max(right - left, 0.01);   // 0 to 1 along the flag
+  float h1 = lwH(sid + 71.0), h2 = lwH(sid + 73.0), h3 = lwH(sid + 79.0);
+  // toward the academy's stone: the roads' and walls' buff rather than the tile's orange cream, a shade lighter than the roads
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * cm / max(lm, 0.01), c, 0.55);   // (the tile's own orange and pink flags calmed)
+  c *= mix(vec3(1.0), vec3(0.37, 0.28, 0.18) / max(cm, vec3(0.01)), 0.92);
+  c *= (0.86 + 0.26 * h1) * mix(vec3(1.0), vec3(1.04, 0.99, 0.93), h3 - 0.5);   // each flag its own tone
+  if (h2 < 0.06) {   // sunken: lower, darker, damp, its far (north) edge in a lip of shadow
+    c *= vec3(0.78, 0.79, 0.76) * (1.0 - 0.35 * (1.0 - smoothstep(0.08, 0.22, 1.0 - fy)));
+  } else if (h2 < 0.1) {   // cracked: a jagged line across it
+    float y0 = mix(0.15, 0.85, lwH(sid + 83.0)), y1 = mix(0.15, 0.85, lwH(sid + 89.0));
+    float cy = mix(y0, y1, fx) + (lwN(vec2(fx * 9.0, row)) - 0.5) * 0.12;
+    c *= 1.0 - 0.4 * (1.0 - smoothstep(0.012, 0.035, abs(fy - cy) * tile / 7.0));
+  }
+  // the stain toward the drain: about the drain itself as much as the rim's shape, blotched, streaked inward
+  vec2 to = p - dr.xy;
+  float g = clamp(1.0 - D / (depth * 1.15), 0.0, 1.0);
+  float w = mix(f, g, 0.65) + (lwN(p * 0.07 + 5.0) - 0.5) * 0.45 + (lwN(p * 0.21 + 9.0) - 0.5) * 0.2;
+  float streak = lwN(vec2(atan(to.y, to.x) * 6.0, D * 0.08) + 13.0);
+  float blot = 0.45 + 0.75 * smoothstep(0.3, 0.7, lwN(p * 0.11 + 19.0));   // in patches a few u across, so it reads at game camera
+  float wet = 1.0 - smoothstep(1.5, 6.0, D + (lwN(p * 0.3 + 7.0) - 0.5) * 3.0);   // darkest round the drain itself
+  float stain = clamp(smoothstep(-0.05, 0.75, w) * (0.55 + 0.75 * streak) * blot + wet * 0.6, 0.0, 1.0);
+  c *= mix(vec3(1.0), vec3(0.46, 0.5, 0.54), stain);   // (cooler: the stone greys where water stood longest)
+  // tide bands: soft, 0.3 to 0.6 u wide, broken, never a closed loop; a pale crust above each
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), x = d - (2.4 + fi * 3.0 + (lwN(p * 0.25 + fi * 7.0) - 0.5) * 1.2);
+    float wd = 0.3 + 0.3 * lwN(p * 0.4 + fi * 5.0);
+    float brk = smoothstep(0.52, 0.66, lwN(p * 0.13 + fi * 11.0 + 3.0)) * smoothstep(0.35, 0.5, lwN(p * 0.5 + fi * 3.0));
+    float band = (1.0 - smoothstep(0.25 * wd, 0.5 * wd, abs(x))) * brk, crust = (1.0 - smoothstep(0.05, 0.2, abs(x + 0.5 * wd + 0.15))) * brk;
+    c *= mix(vec3(1.0), vec3(0.74, 0.76, 0.76), band * (1.0 - 0.2 * fi));
+    c *= 1.0 + 0.12 * crust;
+  }
+  // damp along the rim's foot, wider on the shaded south side (+y), with moss in it
+  float sw = (lwN(p * 0.55 + 41.0) - 0.5) * 1.2 + (lwN(p * 2.3) - 0.5) * 0.35;
+  float south = smoothstep(0.1, 0.6, to.y / depth);
+  float damp = 1.0 - smoothstep(1.6 + 2.6 * south, 2.8 + 3.6 * south, d + sw * 0.8);
+  c *= mix(vec3(1.0), vec3(0.58, 0.62, 0.56), damp * 0.95);
+  // moss in the joints, in patches: in the damp, toward the drain, a little anywhere
+  float mz = max(damp, smoothstep(0.6, 0.95, f)) * smoothstep(0.3, 0.6, lwN(p * 0.45 + 31.0));
+  mz = max(mz, 0.3 * smoothstep(0.55, 0.75, lwN(p * 0.28 + 3.0)));
+  vec3 moss = vec3(0.1, 0.13, 0.035) * (0.8 + 0.5 * lwN(p * 3.1));
+  c = mix(c, moss, joint * mz * 0.9);
+  c = mix(c, mix(c, moss, 0.55), mz * (0.25 + 0.3 * damp) * smoothstep(0.45, 0.7, lwN(p * 1.3 + 17.0)));   // a thin film over the stones
+  // silt against the step feet, wandering out 0.3 to 1.5 u, filling the joints a little further
+  float silt = 1.0 - smoothstep(0.25, 1.0, d - 0.55 + sw);
+  vec3 sc = vec3(0.5, 0.41, 0.28) * (0.9 + 0.18 * lwN(p * 1.7 + 9.0));
+  c = mix(c, sc, silt * 0.85);
+  c = mix(c, sc * 0.92, joint * (1.0 - smoothstep(0.8, 2.6, d + sw)) * 0.7);
+  // the drain: a dressed stone collar, an iron grate with its slots dark between the bars
+  if (dr.w > 0.0 && D < 1.25) {
+    float collar = smoothstep(0.6, 0.64, D) * (1.0 - smoothstep(1.0, 1.05, D));
+    c = mix(c, vec3(0.42, 0.33, 0.22) * (0.92 + 0.12 * lwN(p * 5.0)) * (1.0 - 0.3 * stain), collar);
+    c *= 1.0 - 0.45 * (smoothstep(0.97, 1.01, D) * (1.0 - smoothstep(1.03, 1.08, D)) + smoothstep(0.6, 0.62, D) * (1.0 - smoothstep(0.62, 0.65, D)));
+    if (D < 0.62) {
+      float u = abs(fract(to.x / 0.2) - 0.5);
+      float bar = max(max(1.0 - smoothstep(0.27, 0.32, u), smoothstep(0.5, 0.53, D)), 1.0 - smoothstep(0.035, 0.05, abs(to.y)));
+      vec3 iron = mix(vec3(0.075, 0.07, 0.065), vec3(0.17, 0.085, 0.035), smoothstep(0.45, 0.75, lwN(p * 7.0 + 2.0)));
+      iron *= 0.8 + 0.5 * (1.0 - u * 2.0) * (1.0 - smoothstep(0.5, 0.53, D)) + 0.2 * smoothstep(0.5, 0.53, D);   // the bars rounded, the frame flat
+      c = mix(vec3(0.02, 0.018, 0.016), iron, bar);
+    }
+  }
+  return c;
+}
+// A fight ground (floor mat "arena", the sand's tile t): what the walker reads as a cleared yard, not a beach, and what a
+// fight reads cleanly on. The middle is calm: the tile's grain under two soft scales of tone (damper and drier swells
+// over 12 to 25 u, a ~4 u mottle), the leaf shade drifting over it as over paving (view3d.ts), and lanes worn in from each way onto it
+// (the map's R, from kit-ground.ts arenaLanes). Only within a margin band of the lawn (the dirt map's A: distance to the
+// lawn / 8) does the meadow creep in, in wandering fingers and loose tufts, with field stones among them; at the foot
+// of walls the sand's own damp, pebbled foot. (why: code/2026-12-17-fight-grounds)
+vec3 groundArena(sampler2D t, float tile, vec2 p) {
+  vec3 c = grHex(t, p / tile, grDx / tile, grDy / tile);
+  // packed, not windblown: the tile's painted ripples calmed most of the way toward its own mean, a touch less saturated
+  vec3 cm = textureLod(t, vec2(0.5), 12.0).rgb;
+  c = mix(cm, c, 0.4);
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.88);
+  // broad drift over 12 to 25 u: damp, darker, cooler stretches and sun-bleached paler ones, about 10% apart, soft-edged
+  float big = smoothstep(0.25, 0.75, lwN(p * 0.045 + 11.0) * 0.6 + lwN(p * 0.08 + 23.0) * 0.4);
+  float mid = lwN(p * 0.25 + 3.0) * 0.65 + lwN(p * 0.61 + 7.0) * 0.35;
+  c *= mix(vec3(0.92, 0.915, 0.93), vec3(1.035, 1.025, 0.99), big);
+  c *= 0.97 + 0.06 * mid;                                                       // a ~4 u mottle (low contrast: the fight reads on it)
+  vec4 dt = grDirtAt(p), s = grOn > 0.5 ? grBand(p, 0.0) : vec4(0.0);
+  float dL = dt.a * 8.0, dF = dt.b * 4.0;
+  // lanes in from each way: packed, a little darker and smoother
+  float lane = smoothstep(0.1, 0.6, s.r + (lwN(p * 0.8 + 5.0) - 0.5) * 0.25);
+  c *= mix(1.0, 0.89, lane) * mix(vec3(1.0), vec3(1.0, 0.98, 0.95), lane);
+  // the margin band: the lawn's edge wanders in fingers 0 to ~3 u deep, with islands of grass and loose tufts past it
+  float wander = (lwN(p * 0.21 + 17.0) - 0.5) * 3.2 + (lwN(p * 0.73 + 2.0) - 0.5) * 1.3 + (lwN(p * 2.6) - 0.5) * 0.6 + (lwN(p * 6.3 + 9.0) - 0.5) * 0.3;
+  float edge = 1.0 - smoothstep(0.0, 0.7, dL - 1.2 + wander);
+  float isl = smoothstep(0.62, 0.74, lwN(p * 1.6 + 29.0)) * (1.0 - smoothstep(2.0, 4.5, dL));
+  float grass = max(edge, isl * 0.85) * (1.0 - lane * 0.7);
+  float band = 1.0 - smoothstep(3.0, 6.0, dL + (lwN(p * 0.4 + 61.0) - 0.5) * 2.0);   // where margin dressing lies
+  // the lawn's own mean, as rich as the lawn draws it (it is the lawn the fingers continue), patchy in tone like it
+  vec3 gc = grLawnMean * (0.78 + 0.34 * lwN(p * 0.45 + 4.0));
+  gc = max(mix(vec3(dot(gc, vec3(0.3, 0.59, 0.11))), gc, 1.3), 0.0);
+  if (grTuftOn > 0.5 && band > 0.01) {
+    vec2 tb = grBomb(p, 0.7, 0.0, 2.0, 1.2, mix(0.55 * band, 1.0, grass), 21.0, vec3(0.0));
+    gc *= mix(0.82, mix(0.7, 1.35, tb.x), tb.y);
+    float tufts = tb.y * band * (1.0 - grass) * 0.55;                        // loose tufts on the sand in the band
+    c = mix(c, gc * mix(0.7, 1.35, tb.x), tufts);
+  }
+  c = mix(c, gc, grass);
+  // field stones only in the band (and the cliff foot's pebbles as the sand's own)
+  float foot = 1.0 - smoothstep(0.3, 1.8, dF + (lwN(p * 0.9) - 0.5) * 0.9);
+  c = mix(c, c * vec3(0.8, 0.75, 0.68), foot * 0.7);
+  vec3 st = grStones(p, 0.9, 0.2 * band * (1.0 - grass * 0.5), 0.16, 33.0, 0.4);   // (none on the fighting floor)
+  vec3 sf = grStones(p, 0.42, 0.5 * foot, 0.1, 5.0, 0.35);
+  c *= st.x * sf.x;
+  c = mix(c, vec3(0.6, 0.56, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.9) + 35.0)) * st.z, st.y * step(0.02, band));
+  c = mix(c, vec3(0.6, 0.55, 0.5) * sf.z, sf.y);
   return c;
 }
 // Fallen leaves: small flat ovals in dry browns, rust and olive, scattered in a jittered grid of 0.2 u with chance dens,
@@ -786,6 +1226,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // (on unbroken lawn the earth is mixed in at nothing: skip it, it's the costliest part)
   vec3 earth = grEarthOn > 0.5 && bare > 0.004 ? groundEarthT(grEarth, grEarthS, p, max(soilB, mole), 0.12 * s.b + 0.18 * fringe + 0.1 * soilB + 0.45 * canopy)
                                : vec3(0.32, 0.27, 0.18);
+  earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.88, 0.7), 0.6 * s.b * (1.0 - soilB));   // damp in the shade at the foot of things: browner, less red
   earth *= 1.0 + 0.25 * mole * clamp(dot(p - (mc + 0.2 + 0.6 * mh2) * 6.5, vec2(-0.8, 0.6)) * 2.0, -1.0, 1.0);   // the mound lit on its sunny side
   c *= 1.0 - 0.09 * fringe;
   #ifndef GR_CARD
@@ -811,8 +1252,9 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   }
   if (canopy > 0.01) { vec4 lv = grLeaves(p, canopy * (0.65 + 0.35 * bare)); c = mix(c, lv.rgb, lv.a); }
   #endif
-  // a mood's lusher grass: greener and more saturated, the bare earth left alone
-  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.5 * grLush) * mix(vec3(1.0), vec3(0.9, 1.08, 0.78), grLush);
+  // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
+  // cool leaf shade blue-green, not olive), the bare earth left alone
+  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * grLush) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), grLush);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
   // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
@@ -982,6 +1424,7 @@ export function marginGrass(): THREE.Mesh | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
+    if (SCREE_CELLS[q]) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);
     if ((!F.lawn[q] && !over) || F.R[q] > 0.35 || F.soil[q] > 0.5 || F.patch[q] > 0.45) continue;
@@ -995,7 +1438,9 @@ export function marginGrass(): THREE.Mesh | null {
       fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
       continue;
     }
-    const verge = over || (F.dHard[q] > 0.15 && F.dHard[q] < 1.1);   // the grass side of paving and walls
+    // a fight ground's edge: tufts on both sides of the line, thinning out onto the sand (groundArena frays the rest)
+    const sandEdge = !!F.dArena && !!F.lawn[q] && F.dArena[q] < 1.0;
+    const verge = over || sandEdge || (F.dHard[q] > 0.15 && F.dHard[q] < 1.1);   // the grass side of paving and walls
     const shoulder = F.dWear[q] > -0.1 && F.dWear[q] < 0.7;           // the outer edge of a worn path
     const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)
     const headland = F.dSoil[q] > 0.05 && F.dSoil[q] < 0.9;          // uncut tufts round a field's soil
@@ -1165,45 +1610,64 @@ float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow set
 // leaves; y: how much of a gap between leaves in a patch under trees the point lies in (a sun pool). With clDapPave.y, only
 // where the height bake's canopy (lamp-bake.ts bakeContact, b) says leaves could hang: near trees and on open ground, not
 // in courts. soft: a softer edge to the leaf clusters (paving gets a hint, lawns the whole pattern)
-// trees out of view: soft round patches (up to two discs of 3 to 6 u in each 9 u cell, a few missing), 1 at a
-// disc's middle, blurred over its outer half; overlapping discs make a patch's rounded lobes, never a straight edge
-float clDrift(vec2 q, float sz) {
-  float C = 9.0 * sz, t = 0.0; vec2 i = floor(q / C);
+// trees out of view: their cast shadows, broad soft masses raked along the sun (a = the way to the sun on the ground):
+// up to two in each 38 u cell, about 30% missing, each 40 to 60 u long and 10 to 16 u wide, so one crosses half the frame
+// and neighbours overlap into raked bands with sunlit gaps between (about half of open lawn). Each is blurred over
+// the outer 60% of its width and its edge broken only by crown-sized bites raked along the sun; the leafiness inside comes
+// from leafShade's clusters and sun flecks, not from the outline (why: code/2026-12-17-raking-drift-shade)
+float clDrift(vec2 q, float sz, vec2 a) {
+  float C = 38.0 * sz, t = 0.0; vec2 b = vec2(-a.y, a.x), i = floor(q / C);
+  vec2 qr = vec2(dot(q, a) / 3.0, dot(q, b));   // (the edge's bites drawn out along the sun too, so they rake, not curl)
+  float crown = (clN(qr / (5.0 * sz) + 3.1) - 0.5) * 0.5 + (clN(qr / (10.0 * sz) + 7.7) - 0.5) * 0.3;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) for (int k = 0; k < 2; k++) {
     vec2 g = i + vec2(float(x), float(y)); float fk = float(k);
-    if (clH(g + fk * 5.7 + 2.0) > 0.8) continue;
-    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C;
-    float r = (3.0 + 3.0 * clH(g + fk * 1.9 + 4.0)) * sz;
-    t = max(t, 1.0 - smoothstep(0.45 * r, r, length(q - ctr)));
+    if (clH(g + fk * 5.7 + 2.0) > 0.7) continue;
+    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C, e = q - ctr;
+    float L = (30.0 + 12.0 * clH(g + fk * 1.9 + 4.0)) * sz, W = (9.0 + 4.0 * clH(g + fk * 2.3 + 8.0)) * sz;   // (half-lengths 30 to 42 u, 10 to 16 u wide where it reads)
+    float r = length(vec2(dot(e, a) / L, dot(e, b) / W)) + crown;
+    // (tapered out by C from its middle: only the 3x3 cells round this one are visited, so a longer tip would be cut off
+    // in a straight line where the next cell's masses stop being looked at)
+    t = max(t, (1.0 - smoothstep(0.4, 1.0, r)) * (1.0 - smoothstep(0.7 * C, C, length(e))));
   }
   return t;
 }
 vec2 leafShade(vec3 wp, float soft, float lawn) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
-  vec2 q = wp.xz - s.xz / sy * wp.y;
+  vec2 q = wp.xz - s.xz / sy * wp.y, sa = normalize(s.xz + vec2(1e-4, 0.0));
   // the pool: with the height map, where the crowns' shadows fall (its b, 1 at a pool's core, fading out at its rim; a
-  // face a little off the ground looks a step toward the sun), and on lawns at clDapPave.z the drifting patches of
-  // trees out of view; without the map, the drifting patches alone
-  // A drifting patch (clDrift: soft round discs) is held at a pool's middle density, never its solid core, so it carries
-  // the same sun flecks and soft clusters as a tree's pool, at 60% of its darkness; it crosses paths beside a lawn (at
-  // the paving's strength), never a plaza or a walled court
-  float cb, dk = 1.0;
+  // face a little off the ground looks a step toward the sun); without the map, the drifting masses at half strength.
+  // On lawns at clDapPave.z, the cast shadows of trees out of view (clDrift) as their own layer: solid shade inside, its
+  // edge eaten into leaf shapes by the same clusters, a few sun flecks through the crowns; it crosses paths beside a
+  // lawn (at the paving's strength), never a plaza or a walled court (why: code/2026-12-17-raking-drift-shade)
+  float cb, dm = 0.0;
   if (clShadeK.y > 0.0 && clDapPave.y > 0.0) {
-    vec2 ht = textureLod(clHt, (wp.xz + s.xz / sy * 0.6 - clHBox.xy) * clHBox.zw, 0.0).ba;
-    float dr = clDapPave.z * ht.y > 0.0 ? 0.6 * clDrift(q, sz) * clDapPave.z * ht.y : 0.0;
-    cb = max(ht.x, dr); dk = dr > ht.x ? 0.6 : 1.0;
-  } else cb = 0.5 * clDrift(q, sz);
-  if (cb <= 0.0) return vec2(0.0);
+    vec2 hp = wp.xz + s.xz / sy * 0.6 - clHBox.xy, ht = textureLod(clHt, hp * clHBox.zw, 0.0).ba;
+    cb = ht.x;
+    if (clDapPave.z > 0.0) {
+      // the open mask is drawn from the bake's texels and footprints, so its edge is square and stepped (and speckled near
+      // thin walls): read it as a blur over about 4 u, four taps turned by a noise, and fade the shade in across that
+      // blur, so a mass thins out across the mask's edge instead of ending on it in a straight line
+      float jr = clN(q * 0.35) * 6.2832; vec2 o1 = vec2(cos(jr), sin(jr)) * 4.0, o2 = vec2(-o1.y, o1.x);
+      float op = 0.2 * ht.y + 0.2 * (textureLod(clHt, (hp + o1) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o1) * clHBox.zw, 0.0).a
+                                   + textureLod(clHt, (hp + o2) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o2) * clHBox.zw, 0.0).a);
+      if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * smoothstep(0.15, 0.7, op);
+    }
+  } else cb = 0.5 * clDrift(q, sz, sa);
+  if (cb <= 0.0 && dm <= 0.0) return vec2(0.0);
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
   // leaf clusters of mixed size (about 0.5 to 2 u at size 1), drawn out a little along the sun (clDap.x) and clDap.w
   // across. The scale is the same everywhere: a scale that varies over the ground shears the pattern into rings
   vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
   float lv = clN(l * 0.5 + 2.9) * 0.4 + clN(l) * 0.3 + clN(l * 2.1 + 7.1) * 0.2 + clN(l * 4.7 + 3.3) * 0.1;
-  // dense at the pool's core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
+  // a tree's pool: dense at its core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
   float th = mix(0.72, 0.3, cb) - clDap.z, e = mix(0.11, 0.045, cb) + 0.04 * soft;   // softer where the pool thins out
-  float lfIn = smoothstep(th - e, th + e, lv);
-  return vec2(lfIn * smoothstep(0.0, 0.2, cb) * clShadeK.x * dk, cb * (1.0 - lfIn));   // holes in the crowns let flecks of sun through
+  float lfIn = smoothstep(th - e, th + e, lv), pl = cb > 0.0 ? lfIn * smoothstep(0.0, 0.2, cb) : 0.0;
+  // a drift mass: the leaf clusters bite its blurred edge (wider bites on paving's soft hint); inside, sun flecks where
+  // the clusters part most, about one patch in six
+  float dl = smoothstep(0.34, 0.56 + 0.12 * soft, dm + 0.8 * (lv - 0.5)), fl = smoothstep(0.6, 0.72, lv) * smoothstep(0.5, 0.9, dm);
+  dl *= (1.0 - 0.75 * fl) * mix(0.78, 1.0, smoothstep(0.32, 0.5, lv));   // (and thinner leaf between the clusters)
+  return vec2(max(pl, 0.9 * dl) * clShadeK.x, max(cb * (1.0 - lfIn), 0.7 * fl));   // holes in the crowns let flecks of sun through
 }
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
 // a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
@@ -1292,19 +1756,24 @@ export function cloudify(root: THREE.Object3D) {
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
               #ifndef CL_CLEAR
-              if (clShadeK.x > 0.0 && clSh < 0.99) {   // (none to cut in full cast shadow)
-                #ifdef CL_LAWN
-                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);
+              float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
+              if (clShadeK.x > 0.0) {
+                #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
+                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
                 #else
                 // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
-                float pv = clDapPave.x; vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);
+                float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
                 #endif
                 // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
-                // the gaps between leaves in a patch are hot sun pools (clDap.y), tamed more than the shade off the lawn, and held
+                // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
                 // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
-                float pool = min(lp.y * clDap.y * pv * pv, 0.6), lf = lp.x * pv;
-                reflectedLight.directDiffuse *= mix(vec3(1.0 + pool), vec3(0.25, 0.29, 0.52) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-                reflectedLight.indirectDiffuse *= (1.0 - 0.3 * clShadeK.w * lf) * mix(vec3(1.0), vec3(0.88, 0.9, 1.12), lf); }   // its sky cool too: violet-blue shade, not darkened olive
+                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
+                // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
+                reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
+                #ifdef CL_LAWN
+                reflectedLight.directDiffuse *= mix(vec3(1.06, 0.9, 0.66), vec3(1.0), lf);   // the lawn in sun: golden, not lime (its shade stays blue-green)
+                #endif
+                reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
                 float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
@@ -1320,7 +1789,7 @@ export function cloudify(root: THREE.Object3D) {
               // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
               // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
               float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
-              reflectedLight.indirectDiffuse *= 1.0 + clSh * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
+              reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
               #endif
               #endif
             }`);

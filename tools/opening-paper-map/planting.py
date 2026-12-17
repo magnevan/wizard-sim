@@ -49,6 +49,8 @@ FEATHER = 'setpiece.meadow-flowers'
 # pieces that bring their own planter, so they may stand on paving (a formal rule lays nothing else)
 CONTAINED = ('setpiece.topiary', 'setpiece.flowerbed', 'setpiece.flowerbed-long')
 RIM = ['setpiece.meadow-flowers', 'setpiece.lavender', 'setpiece.bush-white', 'setpiece.bush-pink', 'setpiece.meadow-flowers']
+WHITE, WHITE_SHARE = 'setpiece.bush-white', 0.25   # at most about one bush in four on a stretch is white (they read as pompoms en masse)
+COLOURED = ['setpiece.bush-pink', 'setpiece.bush-lilac', 'setpiece.bush-yellow']
 CLEAR = 0.3            # u of meadow kept between a plant's footprint and any other ground (a road's paving)
 PLACE_MARGIN = 2.0     # u kept clear around a built place's rectangle: its own scene plants its own ground
 WALL_GAP = 0.5         # u between a tree's crown and any building's wall: near a wall is fine, through it is not
@@ -97,6 +99,26 @@ STRETCHES = [
              # the ward field behind the hall, along its edge, where their crowns show over the hall from the road
              dict(kind='groves', side='far', line=[(-8, -154), (-52, -154)], ground=('F',), off=0.0, every=19.0, phase=2.0, size=2,
                   slide=4.0, back=4.0),
+         ]),
+    # the two empty walks of the route review (walk-2026-12-17): walk A from the court's east gate past the cistern road's
+    # junction, and the shore walk down from the infirmary to the battery road's ramps. Groves on the far side (walk A: drifts on
+    # the near side; the shore's east strip is too narrow for them, between the road and its wall); the field walls, lamps and benches are greybox.py's
+    dict(id='s-gate-east', name="walk A east of the court: the gate to the gorge lawn", built=True, seed=21,
+         line=[(109, -47), (160, -62)],
+         # the junction with the cistern road; its lamps and bench
+         keep=[((109, -51), 8), ((117, -42), 7)],
+         # the walked line, 3 u each side: from the court's east kerb straight on east, then along the paving's south edge (the route cuts the curve)
+         lanes=[(94, -50, 136, -44), (134, -55, 152, -46), (150, -62, 172, -52)],
+         rules=[
+             dict(kind='groves', side='far', off=12.0, every=15.0, phase=10.0, slide=6.0, back=6.0),
+             dict(kind='borders', side='near', off=6.0, length=(5.0, 8.0), gap=(8.0, 12.0), step=1.7, phase=2.0),
+         ]),
+    dict(id='s-shore', name='the shore walk from the infirmary to the battery road', built=True, seed=22,
+         line=[(363, 55), (388, 22), (390, -48)],
+         # the widening and its bench; the standing stone's ground; the ramps' foot
+         keep=[((390, -5), 6), ((374, -6), 4), ((390, -46), 6)],
+         rules=[
+             dict(kind='groves', side='west', ground=('E',), off=9.0, every=22.0, phase=6.0, size=2, slide=6.0, back=6.0),
          ]),
     dict(id='s-bridge', name='walk A at the gorge: the bridge and the ramp', built=True, seed=13,
          line=[(160, -62), (225, -58), (260, -58), (260, -50)],
@@ -152,6 +174,10 @@ STRETCHES = [
              # drifts on the south meadow
              dict(kind='clumps', ground=('M',), area=(-158, -100, -72, -86), every=11.0, count=6, size=(2, 4)),
          ]),
+    dict(id='s-wilds', name="the wilds' edge over the battery: the treeline the killing ground looks up to", built=True, seed=19,
+         line=[(252, -259), (352, -259)], keep=[],
+         rules=[dict(kind='groves', side='far', ground=('W',), off=2.0, every=10.0, phase=2.0, size=2, slide=3.0, back=2.0,
+                     trees=['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch'], feet=False)]),
     dict(id='s-battery', name="the battery wall's foot and walk B's lawn", built=True, seed=16, place_margin=0.5,
          line=[(256, -176), (340, -176)],
          # the road to the battery's south gate
@@ -311,9 +337,11 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
         return all(pt.distance(c) >= r + LEVEL_GAP for c in ground_cells(grid, lv, x, y, r + LEVEL_GAP, OX, OY, G))
     out, taken, trees_laid = [], [], []   # trees_laid: (x, y, crown) of every tree; taken: (x, y, r) of every plant laid, so rules don't pile up
     for st in [s for s in STRETCHES if s['built'] and s.get('sheet', 'district') == sheet]:
-        rng = random.Random(st['seed']); n = [0]
+        rng = random.Random(st['seed']); n = [0]; bush_n = [0, 0]   # (bushes, white ones) laid on this stretch
         def put(x, y, piece, what, on=MEADOW, touch=None, avoid=(), nudge=None):
             """Lays a plant at (x, y), or `nudge`d (a unit vector) up to 1.5 u that way until all it draws fits."""
+            if piece == WHITE and bush_n[1] + 1 > max(1, round(WHITE_SHARE * (bush_n[0] + 1))):
+                piece = COLOURED[bush_n[0] % len(COLOURED)]     # white bushes read as pompoms en masse: a coloured one instead
             for k_ in range(4 if nudge else 1):
                 if fits(x + (nudge[0] * k_ * 0.5 if nudge else 0), y + (nudge[1] * k_ * 0.5 if nudge else 0), piece, on, touch, avoid):
                     return lay(x + (nudge[0] * k_ * 0.5 if nudge else 0), y + (nudge[1] * k_ * 0.5 if nudge else 0), piece, what, touch)
@@ -356,19 +384,20 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             r = ROOM[piece]; t = touch if touch is not None else r
             if crowns[piece] > r: trees_laid.append((x, y, crowns[piece]))
             taken.append((x, y, t))
+            if piece.startswith('setpiece.bush-'): bush_n[0] += 1; bush_n[1] += piece == WHITE
             out.append({'kind': 'setpiece', 'id': f"{st['id']}-{n[0]}", 'piece': piece, 'at': [round(cx(x), 2), round(cy(y), 2)],
                         'front': 'NESW'[rng.randrange(4)], 'name': f"{st['name']}: {what}"})
             n[0] += 1; return True
         def cluster(sx, sy, ix, iy, size, what, on=MEADOW, pieces=RIM):
             """2 to 4 (`size`) low plants about (sx, sy), stepped in along (ix, iy); none at all if fewer than size[0] fit."""
-            mark = (len(out), len(taken)); want = rng.randint(*size); laid = 0
+            mark = (len(out), len(taken), bush_n[:]); want = rng.randint(*size); laid = 0
             for _try in range(want * 4):
                 a = rng.uniform(0, 2 * math.pi); d = rng.uniform(0, 1.8); inn = rng.uniform(1.4, 2.6)
                 if put(sx + ix * inn + math.cos(a) * d, sy + iy * inn + math.sin(a) * d, rng.choice(pieces), what, on=on, touch=0.55,
                        nudge=(ix, iy) if (ix or iy) else None): laid += 1
                 if laid >= want: break
             if laid < size[0]:
-                del out[mark[0]:]; del taken[mark[1]:]; return False
+                del out[mark[0]:]; del taken[mark[1]:]; bush_n[:] = mark[2]; return False   # the white cap counts only what stays
             return True
         for rule in st['rules']:
             k, side = rule['kind'], rule.get('side')

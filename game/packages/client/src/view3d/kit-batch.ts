@@ -6,7 +6,8 @@
  *    every copy: one call a pass, and each copy still culled on its own, in the shadow pass too;
  *  - everything else is merged into one mesh per material and cell, baked into world space.
  * The pieces stay where they were, hidden: what raycasts them (the ground's height, the cursor, fade.ts's tests) finds
- * them as before. A piece fade.ts is cutting is shown again on its own and taken out of its batches (cut()), so the
+ * them as before. A piece drawn wholly by batches is parked (hidden as a whole and frozen), so a frame's cost follows
+ * what is in view and not how many pieces the map has. A piece fade.ts is cutting is shown again on its own and taken out of its batches (cut()), so the
  * hole goes through that piece and not through everything that shares its material.
  *
  * Left as they were: anything transparent, moving (a model's spinning parts), already instanced, with a depth material
@@ -30,7 +31,8 @@ export interface KitBatch {
   cut(piece: THREE.Object3D, on: boolean): void;
   /** Free the batches' GPU data (their geometry, and the BatchedMeshes' matrix textures). */
   dispose(): void;
-  stats: { sources: number; merged: number; instanced: number; left: number };
+  /** parked: the pieces drawn wholly by batches, hidden and frozen (freeze). */
+  stats: { sources: number; merged: number; instanced: number; left: number; parked: number };
 }
 
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
@@ -42,8 +44,8 @@ export function batchKit(kit: THREE.Group): KitBatch {
   kit.updateMatrixWorld(true);
   const group = new THREE.Group();
   group.name = 'kit-batches';
-  const stats = { sources: 0, merged: 0, instanced: 0, left: 0 };
-  type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number };
+  const stats = { sources: 0, merged: 0, instanced: 0, left: 0, parked: 0 };
+  type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string };
   const srcs: Src[] = [];
   for (const piece of kit.children) {
     if (piece.userData.floor) continue;   // the floors: few, large, and what everything stands on
@@ -57,7 +59,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
         else {
           // the foliage cards scale their size by the model matrix's: keep a uniform scale on the batch
           const s = m.userData.foliage ? new THREE.Vector3().setFromMatrixColumn(m.matrixWorld, 0).length() : 1;
-          srcs.push({ mesh: m, piece, m: m.matrixWorld.clone(), s });
+          srcs.push({ mesh: m, piece, m: m.matrixWorld.clone(), s, cat: piece.userData.cat ?? 'other' });
         }
       }
       for (const c of o.children) walk(c, moving);
@@ -73,7 +75,8 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const c = g.boundingSphere!.center.clone().applyMatrix4(s.m);
     return `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
   };
-  const flags = (s: Src) => `${s.mesh.castShadow ? 1 : 0}${s.mesh.receiveShadow ? 1 : 0}`;
+  // a batch holds one category (census.ts), so the profiler can count and hide each on its own. why: code/2026-12-17-profiler-categories
+  const flags = (s: Src) => `${s.mesh.castShadow ? 1 : 0}${s.mesh.receiveShadow ? 1 : 0}|${s.cat}`;
   // repeated models: by geometry, material and shadow flags (mirrored ones are merged: an instance can't turn its faces)
   const uses = new Map<string, Src[]>();
   for (const s of srcs) {
@@ -89,6 +92,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const bm = new THREE.BatchedMesh(list.length, g.attributes.position.count, g.index ? g.index.count : 0, list[0].mesh.material as THREE.Material);
     const gid = bm.addGeometry(g);
     bm.castShadow = list[0].mesh.castShadow; bm.receiveShadow = list[0].mesh.receiveShadow;
+    if (list[0].cat !== 'other') bm.userData.cat = list[0].cat;
     bm.sortObjects = false;
     for (const s of list) { const i = bm.addInstance(gid); bm.setMatrixAt(i, s.m); slot(s.piece, { bm, i }); instanced.add(s); }
     bm.computeBoundingSphere();
@@ -108,6 +112,18 @@ export function batchKit(kit: THREE.Group): KitBatch {
     group.add(mesh); stats.merged++;
   }
   for (const s of srcs) s.mesh.visible = false;
+  const srcSet = new Set(srcs.map((s) => s.mesh));
+  // a piece the batches draw whole is parked: hidden and frozen, so no pass walks into it and no frame recomputes it
+  const parked = new Set<THREE.Object3D>();
+  for (const piece of slots.keys()) {
+    let whole = true;
+    piece.traverse((o) => { if (whole && draws(o) && !srcSet.has(o as THREE.Mesh)) whole = false; });
+    if (!whole) continue;
+    piece.visible = false; freeze(piece); parked.add(piece);
+  }
+  stats.parked = parked.size;
+  for (const o of group.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+  group.matrixAutoUpdate = false; kit.matrixAutoUpdate = false;
   const cut = (piece: THREE.Object3D, on: boolean) => {
     for (const s of slots.get(piece) ?? []) {
       if ('bm' in s) { s.bm.setVisibleAt(s.i, !on); continue; }
@@ -117,10 +133,33 @@ export function batchKit(kit: THREE.Group): KitBatch {
       idx.addUpdateRange(s.start, s.count); idx.needsUpdate = true;
     }
     piece.traverse((o) => { if ((o as THREE.Mesh).isMesh && srcSet.has(o as THREE.Mesh)) o.visible = on; });
+    if (parked.has(piece)) piece.visible = on;
   };
-  const srcSet = new Set(srcs.map((s) => s.mesh));
   const dispose = () => { for (const o of group.children) { if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else (o as THREE.Mesh).geometry.dispose(); } };
   return { group, cut, dispose, stats };
+}
+
+/** Whether three draws this node or lights with it: what keeps a piece from being parked unless a batch draws it instead. */
+const draws = (o: THREE.Object3D) => {
+  const d = o as unknown as Record<string, unknown>;
+  return !!(d.isMesh || d.isLine || d.isPoints || d.isSprite || d.isLight || d.isCamera);
+};
+
+const liveUpdate = THREE.Object3D.prototype.updateMatrixWorld;
+function frozenUpdate(this: THREE.Object3D, force?: boolean): void {
+  if (force || this.matrixWorldNeedsUpdate) liveUpdate.call(this, force);
+}
+/**
+ * Freeze a subtree that never moves: three's every-frame matrix update stops at `o` instead of walking into it, unless
+ * a parent has really moved (three then forces the update down, and it runs as usual). For that the parents up to the
+ * scene must not set their own matrix each frame (matrixAutoUpdate false), or every frame counts as a move. The
+ * subtree's world matrices must be current when it is frozen. scripts/frame-cost.mjs counts what is left (`updated`).
+ * why: code/2026-12-16-frame-cost-by-map-size
+ */
+export function freeze(o: THREE.Object3D): void {
+  o.matrixAutoUpdate = false;
+  o.userData.frozen = true;
+  o.updateMatrixWorld = frozenUpdate;
 }
 
 const cx = new THREE.Vector3(), cy = new THREE.Vector3(), cz = new THREE.Vector3();
@@ -149,7 +188,7 @@ function eligible(m: THREE.Mesh): boolean {
 }
 
 /** One mesh of `list` (one material), each source baked into world space (less a foliage scale, kept on the mesh). */
-function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number }[], slot: (p: THREE.Object3D, s: Slot) => void): THREE.Mesh {
+function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string }[], slot: (p: THREE.Object3D, s: Slot) => void): THREE.Mesh {
   const first = list[0].mesh, names = Object.keys(first.geometry.attributes);
   let nv = 0, ni = 0;
   for (const { mesh } of list) { nv += mesh.geometry.attributes.position.count; ni += mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count; }
@@ -196,6 +235,7 @@ function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix
   const s = list[0].s;
   if (s !== 1) { mesh.scale.setScalar(s); geo.boundingSphere!.radius += 0.8; mesh.userData.foliage = true; }
   mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow;
+  if (list[0].cat !== 'other') mesh.userData.cat = list[0].cat;
   mesh.raycast = () => {};
   return mesh;
 }

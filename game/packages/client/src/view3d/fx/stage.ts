@@ -250,10 +250,11 @@ export class FxStage {
     const autoM = world.matrixWorldAutoUpdate;
     if (prof.on) world.matrixWorldAutoUpdate = false;
     prof.begin('colour pass'); prof.gpuBegin('colour pass');
-    renderer.clear();
-    renderer.render(world, camera);
+    try {
+      renderer.clear();
+      renderer.render(world, camera);
+    } finally { world.matrixWorldAutoUpdate = autoM; }
     prof.gpuEnd(); prof.end();
-    world.matrixWorldAutoUpdate = autoM;
     prof.end();
     renderer.autoClear = false;
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;

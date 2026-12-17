@@ -29,6 +29,14 @@ topic: 3D view
 - Astra's look check (a second eye against the repaints) asked for this round's cooler shade, longer raked bands and about half coverage; the brief's 35 to 45% read as isolated masses on flat lawn.
 - Rejected: a second layer of 10 to 16 u dapples in the masses' gaps. It covered every frame but read as the small splats round one was dropped for, and it cost nine more ellipses a fragment.
 
+**Round four (the lead on PR 264: a straight-edged block at L04, streaks east of the B-04 wall, lime sunlit grass).**
+- The block and the streaks were the bake's open mask (`lamp-bake.ts` `bakeContact`, a), not the masses. Its edge follows texels and footprints, so it is square and stepped. Its ring of eight fixed directions hit a thin wall only along lines parallel to the wall, which drew pale streaks that the darker lawn made plain (#265).
+- The ring is now turned by a random angle at each texel, so misses are fine noise. `leafShade` reads the mask as a blur of four taps 4 u out, turned by a noise, and fades drift in across that blur (`smoothstep(0.15, 0.7, …)`). A mass thins out across the mask's edge instead of ending on it. That costs 4 texture reads on every fragment that takes leaf shade.
+- The mask no longer shuts the 3 u round a built piece (`wall`); only courts shut it. A free-standing arch cut a sunlit hole into the shade round it. Under a roof, the cast shadow does the work.
+- A cast shadow inside leaf shade takes no extra sky (`shadeFill`, scaled by 1 - leaf shade), so it is never lighter than the shade round it.
+- The plants' cards (alpha-to-coverage) take the lawn's full leaf shade, not paving's half, so a clump doesn't read lit inside a shade band.
+- The lawn in sun is warmed toward gold (direct light × (1.06, 0.9, 0.66), fading out under leaf shade), so it isn't lime. Its shade stays blue-green.
+
 **Why.** A shadow with a direction reads as cast by something. A round blob with no direction reads as a pattern on the grass. The lead first proposed removing drift far from trees, then reversed that after the repaints.
 
 **Note.** This is the light builder's shader (`range-light`, `Mood.dapple`). The ground builder made the change while that builder was offline. The light builder should review it when back.

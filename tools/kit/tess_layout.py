@@ -19,7 +19,7 @@ The pattern's code is tess_proof.py's (rows from the edges, relaxed along a dire
 import hashlib, json, os, sys, time
 import numpy as np
 import shapely
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -137,6 +137,86 @@ def pieces(scene_data):
     return out
 
 
+# A threshold course: where two laid materials meet at one height (dark setts to brown cobble at a gate), the change
+# is not left as one hard straight line. Along the meeting line, the plainer side (weathered first) gives up a band
+# COURSE_D u deep, laid as a single course of long dressed stones across the road, COURSE_L u long, as a mason
+# sets a threshold (why: code/2026-12-17-threshold-courses)
+COURSE_D, COURSE_L, COURSE_MIN = 0.9, (0.9, 1.5), 1.5   # u: the course's depth, its stones' lengths, the shortest meeting worth one
+
+
+def thresholds(ps):
+    """ps with a band taken out wherever two laid materials meet at one height, and the courses: [(m, h, band, line)]."""
+    ps = [list(p) for p in ps]; courses = []
+    rank = lambda m: (0 if m == 'weathered' else 1 if m in WEAR else 2, m)
+    for i in range(len(ps)):
+        for j in range(len(ps)):
+            mi, hi, gi = ps[i]; mj, hj, gj = ps[j]
+            if i == j or mi == mj or abs(hi - hj) > 0.01 or rank(mi) >= rank(mj): continue
+            if gi.distance(gj) > T.KERB_W + 0.1: continue
+            line = gi.boundary.intersection(gj.buffer(T.KERB_W + 0.15, join_style=2))
+            line = shapely.line_merge(line) if line.geom_type == 'MultiLineString' else line
+            segs = [g for g in getattr(line, 'geoms', [line]) if g.geom_type == 'LineString' and g.length >= COURSE_MIN]
+            for ln in segs:
+                band = gi.intersection(ln.buffer(COURSE_D, cap_style=2, join_style=2))
+                if band.is_empty or band.area < 0.5: continue
+                ps[i][2] = ps[i][2].difference(band.buffer(0.01, join_style=2))
+                courses.append((mi, hi, band, ln))
+    out = []
+    for m, h, g in ps:
+        for part in getattr(g, 'geoms', [g]):
+            if part.geom_type == 'Polygon' and part.area > 1.0: out.append((m, h, part))
+    return out, courses
+
+
+def course_stones(m, h, band, ln, seed):
+    """One course: long stones side by side along the meeting line, each as deep as the band."""
+    rr = np.random.default_rng(seed); out = []; taken = [Polygon()]
+    for run in straight_runs(ln):
+        out += _course_run(m, h, band, run, rr, taken)
+    return out
+
+
+def straight_runs(ln, bend=15.0):
+    """ln cut at every corner sharper than `bend` degrees, so each stone of a course is laid along a straight run and
+    none cuts across a corner of the meeting line."""
+    import math
+    cs = list(ln.coords); runs, cur = [], [cs[0]]
+    for k in range(1, len(cs) - 1):
+        a, b, c = cs[k - 1], cs[k], cs[k + 1]
+        t0, t1 = math.atan2(b[1] - a[1], b[0] - a[0]), math.atan2(c[1] - b[1], c[0] - b[0])
+        d = abs((t1 - t0 + math.pi) % (2 * math.pi) - math.pi)
+        cur.append(b)
+        if math.degrees(d) > bend: runs.append(LineString(cur)); cur = [b]
+    cur.append(cs[-1]); runs.append(LineString(cur))
+    return [r for r in runs if r.length >= 0.5]
+
+
+def _course_run(m, h, band, ln, rr, taken):
+    """One straight run of a course. taken[0] holds the stones already laid, so two runs never overlap at a corner."""
+    import math
+    L = T.LAY[m]; out = []
+    at, n = 0.0, ln.length
+    while at < n - 0.3:
+        step = min(rr.uniform(*COURSE_L), n - at)
+        if n - at - step < COURSE_L[0] * 0.6: step = n - at          # (no sliver at the end)
+        p0, p1 = ln.interpolate(at), ln.interpolate(at + step)
+        dx, dy = p1.x - p0.x, p1.y - p0.y; k = math.hypot(dx, dy) or 1.0; nx, ny = -dy / k, dx / k
+        mid = Point((p0.x + p1.x) / 2 + nx * COURSE_D / 2, (p0.y + p1.y) / 2 + ny * COURSE_D / 2)
+        if not band.buffer(0.05).contains(mid): nx, ny = -nx, -ny
+        rect = Polygon([(p0.x, p0.y), (p1.x, p1.y), (p1.x + nx * COURSE_D, p1.y + ny * COURSE_D), (p0.x + nx * COURSE_D, p0.y + ny * COURSE_D)])
+        g = rect.intersection(band).difference(taken[0])
+        at += step
+        if g.is_empty or g.geom_type != 'Polygon' or g.area < 0.2: continue
+        r = L.get('round', T.ROUND) * rr.uniform(0.5, 1.0) * min(step, COURSE_D) / 2
+        core = g.buffer(-(L['joint'] / 2 + r), join_style=2)
+        if core.is_empty or core.geom_type != 'Polygon': continue
+        taken[0] = taken[0].union(g)
+        core = core.simplify(0.002); c = g.centroid
+        out.append(dict(m=m, h=h, q=[[round(x, 3), round(y, 3)] for x, y in list(core.exterior.coords)[:-1]], r=round(r, 3),
+                        c=[round(c.x, 3), round(c.y, 3)], t=round(math.atan2(dy, dx), 3), a=round(step / 2, 3), b=round(COURSE_D / 2, 3), w=0.0))
+    return out
+
+
 def stones(m, h, poly, seed):
     """One piece's stones, as written out. The pattern's random numbers start from the piece's own seed, so a piece
     lays the same whatever was laid before it (the editor's worker lays many scenes in one process)."""
@@ -166,7 +246,7 @@ def lay_scene(name, data, force=False, log=print):
     """Lays a compiled scene's stones and writes them. Each piece (a laid floor at one height, connected) is laid
     again only when it or the pattern's code changed: its stones are kept in the file under a key made of both, so an
     edit re-lays only the pieces it touched. Returns {"path", "laid", "kept"} (path None with no laid floors)."""
-    ps = pieces(data)
+    ps, courses = thresholds(pieces(data))
     out = os.path.join(OUT_DIR, f'{name}-stones.json')
     if not ps:
         if os.path.exists(out): os.remove(out)
@@ -193,6 +273,9 @@ def lay_scene(name, data, force=False, log=print):
                 log(f'{name}: {m} at h={h} ({poly.area:.0f} u2) could not be laid: {type(e).__name__}: {e}'); st = []
             laid += 1
         allst += st; parts.append([key, len(st)])
+    for m, h, band, ln in courses:   # the threshold courses (cheap: laid every time)
+        st = course_stones(m, h, band, ln, int(hashlib.md5(f'{m}{h}{ln.wkt[:200]}'.encode()).hexdigest()[:8], 16))
+        allst += st; parts.append([hashlib.md5(f'course|{m}|{h}|{ln.wkt}'.encode()).hexdigest()[:16], len(st)])
     os.makedirs(OUT_DIR, exist_ok=True)
     mats = {m: {k: T.LAY[m][k] for k in ('pal', 'jointc', 'tone', 'bevel', 'joint', 'sheet')} | {'grain': T.LAY[m].get('grain', 0.7)} | ({'look': LOOK[m]} if m in LOOK else {}) for m in LAID if m in ('road', 'cobble', 'weathered') or any(pm == m for pm, _, _ in ps)}   # (a style only where it's laid)
     tmp = out + '.tmp'   # (written whole, then swapped in: the editor's server may be reading it)

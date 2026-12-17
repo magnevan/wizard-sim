@@ -152,6 +152,10 @@ STRETCHES = [
              # drifts on the south meadow
              dict(kind='clumps', ground=('M',), area=(-158, -100, -72, -86), every=11.0, count=6, size=(2, 4)),
          ]),
+    dict(id='s-wilds', name="the wilds' edge over the battery: the treeline the killing ground looks up to", built=True, seed=19,
+         line=[(252, -259), (352, -259)], keep=[],
+         rules=[dict(kind='groves', side='far', ground=('W',), off=2.0, every=10.0, phase=2.0, size=2, slide=3.0, back=2.0,
+                     trees=['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch'], feet=False)]),
     dict(id='s-battery', name="the battery wall's foot and walk B's lawn", built=True, seed=16, place_margin=0.5,
          line=[(256, -176), (340, -176)],
          # the road to the battery's south gate

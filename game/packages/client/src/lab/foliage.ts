@@ -47,7 +47,7 @@ export const PALETTES = {
   deep:     ['#0c2a24', '#123a2a', '#184a2e', '#205c32', '#2c7038', '#3f8842', '#5aa052', '#82ba6c'],   // cypress, topiary
   pink:     ['#7a2a64', '#a23e84', '#c4589e', '#dc74b4', '#ec90c6', '#f6acd6', '#fcc8e6', '#ffe4f4'],
   lilac:    ['#42307e', '#5c449c', '#785cb8', '#9478ce', '#ae94de', '#c8b0ec', '#decaf6', '#f2e6ff'],
-  white:    ['#8c84aa', '#aaa2c4', '#c4bed8', '#dad6e8', '#eae8f2', '#f4f2f8', '#fbfafc', '#ffffff'],
+  white:    ['#8c84aa', '#aaa2c4', '#c4bed8', '#d8d2e6', '#e6dfec', '#eee6ee', '#f4ecee', '#f8f0ec'],   // its light end a warm blush, never paper white
   blue:     ['#28307c', '#38449c', '#4c5cb8', '#6478d0', '#8096e2', '#9eb2ee', '#bccaf6', '#dce4fc'],
   yellow:   ['#946a14', '#b8881a', '#d6a622', '#eac02e', '#f6d444', '#fbe264', '#fdec8c', '#fff6ba'],
   rose:     ['#7c1c3c', '#a42c4c', '#c8405e', '#e05c76', '#ee7c90', '#f69eac', '#fbc0c8', '#fee2e4'],
@@ -508,8 +508,9 @@ function fill(F: Foliage, lobes: Lobe[], o: Fill) {
         let near = Infinity, np: Pal = bpals[0];
         for (const dr of drifts) { const dd = Math.hypot(p[0] - dr.p[0], p[1] - dr.p[1], p[2] - dr.p[2]); if (dd < near) { near = dd; np = dr.pal; } }
         const reach = Math.max(0.25, Math.max(...l.r) * 0.9);
-        if (r() < (bl.amount ?? 0.5) * Math.exp(-(near * near) / (reach * reach)) * 1.6) {
-          const bs = (bl.size ?? o.size * 0.6) * (0.8 + r() * 0.4), nn = Math.hypot(nrm[0], nrm[1], nrm[2]), out = bs * 0.5;
+        // fewer, larger florets (about half as many, half as large again): each reads as a flower at game camera, not speckle
+        if (r() < (bl.amount ?? 0.5) * Math.exp(-(near * near) / (reach * reach)) * 0.75) {
+          const bs = (bl.size ?? o.size * 0.6) * 1.5 * (0.8 + r() * 0.4), nn = Math.hypot(nrm[0], nrm[1], nrm[2]), out = bs * 0.5;
           blossom(F, [p[0] + (nrm[0] / nn) * out + (r() - 0.5) * o.size, p[1] + (nrm[1] / nn) * out + (r() - 0.5) * o.size * 0.6, p[2] + (nrm[2] / nn) * out + (r() - 0.5) * o.size],
             nrm, bs, np, ao + 0.2, (o.sway ?? 1) * (0.4 + t), (o.lift ?? 0.35) + 0.5, bl.sprites);
         }

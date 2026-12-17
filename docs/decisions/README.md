@@ -110,6 +110,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [Foliage takes the scene's light, as the ground does](code/2026-12-17-foliage-takes-the-scene-light.md)
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
+- 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)
 - 2026-12-17 · [Ramp heads: walls end on the head's line, the slab meets the landing; a bridge's tail is drawn as the bridge](code/2026-12-17-ramp-heads-and-coping-ends.md)
 - 2026-12-17 · [Bare-earth patches on lawn: trodden brown, fewer out in the open](code/2026-12-17-trodden-earth-patches.md)
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)

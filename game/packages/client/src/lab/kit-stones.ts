@@ -49,6 +49,24 @@ export const WEATHERED = new Set(['weathered', ...Object.keys(STONE_STYLES)]);
 export const FRAYING = new Set(['cobble']);
 /** Every material painted with the weathered half, wholly (WEATHERED) or only where worn (FRAYING). */
 export const WORN = new Set([...WEATHERED, ...FRAYING]);
+/**
+ * Joints by rule: every laid floor's joints are pale, warm lime-sand mortar a touch lighter than its stones (mortarOf),
+ * with only a thin, soft shadow at the stones' rims, so the paving reads calm, as in the Astra repaints; why:
+ * code/2026-12-17-light-joints. These keep their own `jointc` and the deeper rim: the drill yard's dark setts, the
+ * battery's sandstone setts (owned with the battery court) and the overgrown ruin, whose joints are moss.
+ */
+export const OWN_JOINTS = new Set(['setts', 'sandsetts', 'ruin']);
+const lightJ = (matId: number) => !OWN_JOINTS.has(STONE_MATS[matId]);
+const MORTAR_LIFT = 1.06;                  // the mortar's lightness over the stones' mean (linear luminance)
+const MORTAR_SAND = [226, 210, 184];       // the lime sand it leans to (sRGB): its hue, not its value
+const MORTAR_HUE = 0.65;                   // how far it leans from the stones' own hue to the sand's
+/** A floor's mortar (linear) from its palette (sRGB, 0 to 255): the stones' mean hue leant to lime sand, a touch lighter. */
+export function mortarOf(pal: number[][]): THREE.Vector3 {
+  const Y = (v: THREE.Vector3) => v.x * 0.2126 + v.y * 0.7152 + v.z * 0.0722;
+  const m = pal.map(lin).reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(pal.length), sand = lin(MORTAR_SAND);
+  const y = Y(m);
+  return m.clone().divideScalar(y).lerp(sand.divideScalar(Y(sand)), MORTAR_HUE).multiplyScalar(y * MORTAR_LIFT);
+}
 const sheetOf = (m: string): Sheet => SHEETS[MAT_SHEET[m]] ?? { cols: 6, rows: 4, n: 24 };
 
 /** Shared by every laid floor's material: set by loadStones, read by the shader. */
@@ -150,7 +168,7 @@ export async function loadStones(scene: string, server = false): Promise<boolean
   }
   for (const m of STONE_MATS) {
     const P = L.mats[m]; if (!P) continue;
-    STONE_PAINT[m].pal.value = P.pal.map(lin); STONE_PAINT[m].joint.value = lin(P.jointc);
+    STONE_PAINT[m].pal.value = P.pal.map(lin); STONE_PAINT[m].joint.value = OWN_JOINTS.has(m) ? lin(P.jointc) : mortarOf(P.pal);
     STONE_PAINT[m].k.value.set(P.tone, P.bevel, P.grain, 0);
     const lk = lookOf(P);   // (a weathered style's look: tools/kit/stone_styles.py)
     STONE_PAINT[m].lk.value.set(lk[0], lk[1], lk[2], lk[3]); STONE_PAINT[m].lk2.value.set(lk[4], lk[5], lk[6], lk[7]); STONE_PAINT[m].lk3.value.set(lk[8], lk[9], lk[10], lk[11]);
@@ -294,7 +312,7 @@ export const stoneFrag = (matId: number) => {
   const paint = (w: boolean) => `
     if (bestI >= 0.0 && bestE < 0.12) {
 __PAINT__
-    }`.replace('__PAINT__', w ? PAINT_W(matId, SHEET, fray, FS) : PAINT_P(SHEET));
+    }`.replace('__PAINT__', w ? PAINT_W(matId, SHEET, fray, FS) : PAINT_P(matId, SHEET));
   const ground = `
     // the ground between and round the stones: the tile's trodden earth, going over to the lawn where the paving frays out
 ${fray ? `    vec3 stTile = diffuseColor.rgb;
@@ -354,7 +372,7 @@ ${fray ? `    ground = mix(stTile, ground, fz);
 };
 
 /** The weathered painting of a stone (stoneFrag), for a weathered or fraying floor. */
-const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { const weath = true; return `      stLaid = 1.0;
+const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { const weath = true, L = lightJ(matId); return `      stLaid = 1.0;
       vec4 h0 = stTx(bestI, 0), h1 = stTx(bestI, 1);
       // its tone: a palette colour, lighter or darker and a little warmer or cooler, as in the proof
       float r1 = stHash(bestI), r2 = stHash(bestI + 17.0), r3 = stHash(bestI + 31.0), r4 = stHash(bestI + 47.0);
@@ -380,7 +398,7 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
       float depth = -bestE - ${MORTAR.toFixed(3)}, aa = (abs(dot(bestDir, stDx)) + abs(dot(bestDir, stDy))) * 1.2 + 0.002, wb = stK.y * 1.8;
       float k = smoothstep(-aa, aa, depth);
-      float ao = 0.84 + 0.16 * clamp(depth / (wb * 1.6), 0.0, 1.0);${weath ? `${fray ? `
+      float ao = ${L ? '0.89 + 0.11' : '0.84 + 0.16'} * clamp(depth / (wb * ${L ? '1.2' : '1.6'}), 0.0, 1.0);   // (light joints: a thin, soft rim shadow)${weath ? `${fray ? `
       vec3 colP = col;` : ''}
       // variation over the road: broad drifts of tone and warmth, and now and then an odd stone, a repair in other stone (look: drift, odd)
       col *= (1.0 + stLk2.z * 0.45 * (stNoise(p * 0.21 + 40.0) - 0.5)) * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), stLk2.z * stNoise(p * 0.13 + 70.0));
@@ -409,19 +427,19 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
       col = mix(col, lawnC * 1.02, 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
 ` : ''}      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
-      jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)
+      ${L ? `jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)` : `jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)`}
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));${fray ? `
-      col = mix(colP, col, fs); jointC = mix(stJoint, jointC, fs); crk *= fs;` : ''}
+      col = mix(colP, col, fs); jointC = mix(${L ? 'stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : 'stJoint'}, jointC, fs); crk *= fs;   // (the plain painting's own mortar where unworn: no seam where the worn half starts)` : ''}
       diffuseColor.rgb = mix(jointC, col * ao, k);
       diffuseColor.rgb = mix(diffuseColor.rgb, jointC * 0.8, crk);` : `
-      diffuseColor.rgb = mix(stJoint, col * ao, k);`}
+      diffuseColor.rgb = mix(stJoint${L ? ' * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : ''}, col * ao, k);`}
       float bev = clamp(depth / wb, 0.0, 1.0);
-      float slope = k * (1.0 - bev) * (1.0 - bev) * 2.2;   // steepest at the stone's edge, flat on its face
+      float slope = k * (1.0 - bev) * (1.0 - bev) * ${L ? '1.8' : '2.2'};   // steepest at the stone's edge, flat on its face
       stNrm = normalize(vec3(bestDir.x * slope, 1.0, bestDir.y * slope));${weath ? `
       // worn stones sit unevenly, each tipped its own way (look: tilt)
       stNrm = normalize(stNrm + vec3(stHash(bestI + 5.0) - 0.5, 0.0, stHash(bestI + 9.0) - 0.5) * stLk3.w * (0.1 + 0.3 * sw) * ${FS});` : ''}`; };
 /** The plain painting of a stone (stoneFrag). */
-const PAINT_P = (SHEET: Sheet) => { const weath = false, fray = false, FS = '1.0', matId = -1; return `      stLaid = 1.0;
+const PAINT_P = (mat: number, SHEET: Sheet) => { const weath = false, fray = false, FS = '1.0', matId = -1, L = lightJ(mat); return `      stLaid = 1.0;
       vec4 h0 = stTx(bestI, 0), h1 = stTx(bestI, 1);
       // its tone: a palette colour, lighter or darker and a little warmer or cooler, as in the proof
       float r1 = stHash(bestI), r2 = stHash(bestI + 17.0), r3 = stHash(bestI + 31.0), r4 = stHash(bestI + 47.0);
@@ -447,7 +465,7 @@ const PAINT_P = (SHEET: Sheet) => { const weath = false, fray = false, FS = '1.0
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
       float depth = -bestE - ${MORTAR.toFixed(3)}, aa = (abs(dot(bestDir, stDx)) + abs(dot(bestDir, stDy))) * 1.2 + 0.002, wb = stK.y * 1.8;
       float k = smoothstep(-aa, aa, depth);
-      float ao = 0.84 + 0.16 * clamp(depth / (wb * 1.6), 0.0, 1.0);${weath ? `${fray ? `
+      float ao = ${L ? '0.89 + 0.11' : '0.84 + 0.16'} * clamp(depth / (wb * ${L ? '1.2' : '1.6'}), 0.0, 1.0);   // (light joints: a thin, soft rim shadow)${weath ? `${fray ? `
       vec3 colP = col;` : ''}
       // variation over the road: broad drifts of tone and warmth, and now and then an odd stone, a repair in other stone (look: drift, odd)
       col *= (1.0 + stLk2.z * 0.45 * (stNoise(p * 0.21 + 40.0) - 0.5)) * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), stLk2.z * stNoise(p * 0.13 + 70.0));
@@ -476,14 +494,14 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
       col = mix(col, lawnC * 1.02, 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
 ` : ''}      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
-      jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)
+      ${L ? `jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)` : `jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)`}
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));${fray ? `
-      col = mix(colP, col, fs); jointC = mix(stJoint, jointC, fs); crk *= fs;` : ''}
+      col = mix(colP, col, fs); jointC = mix(${L ? 'stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : 'stJoint'}, jointC, fs); crk *= fs;   // (the plain painting's own mortar where unworn: no seam where the worn half starts)` : ''}
       diffuseColor.rgb = mix(jointC, col * ao, k);
       diffuseColor.rgb = mix(diffuseColor.rgb, jointC * 0.8, crk);` : `
-      diffuseColor.rgb = mix(stJoint, col * ao, k);`}
+      diffuseColor.rgb = mix(stJoint${L ? ' * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : ''}, col * ao, k);`}
       float bev = clamp(depth / wb, 0.0, 1.0);
-      float slope = k * (1.0 - bev) * (1.0 - bev) * 2.2;   // steepest at the stone's edge, flat on its face
+      float slope = k * (1.0 - bev) * (1.0 - bev) * ${L ? '1.8' : '2.2'};   // steepest at the stone's edge, flat on its face
       stNrm = normalize(vec3(bestDir.x * slope, 1.0, bestDir.y * slope));${weath ? `
       // worn stones sit unevenly, each tipped its own way (look: tilt)
       stNrm = normalize(stNrm + vec3(stHash(bestI + 5.0) - 0.5, 0.0, stHash(bestI + 9.0) - 0.5) * stLk3.w * (0.1 + 0.3 * sw) * ${FS});` : ''}`; };

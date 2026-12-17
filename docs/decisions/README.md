@@ -107,6 +107,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-17 · [The cliff kit follows a face's real line, and a lawn's side stands on earth over rock](code/2026-12-17-cliff-backing.md)
+- 2026-12-17 · [A cliff's bare side carries strata and joints, and the rock run's ledges are lit and mossed, in the shader](code/2026-12-17-cliff-side-relief.md)
 - 2026-12-17 · [Foliage takes the scene's light, as the ground does](code/2026-12-17-foliage-takes-the-scene-light.md)
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)

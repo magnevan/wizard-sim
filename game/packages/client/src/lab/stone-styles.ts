@@ -9,6 +9,7 @@ export const STONE_STYLES: Record<string, { sheet: string; ground: string; fray?
   flags: { sheet: 'weathered', ground: 'weathered' },
   coast: { sheet: 'weathered', ground: 'weathered', fray: 'sand' },
   setts: { sheet: 'sett', ground: 'weathered' },
+  sandsetts: { sheet: 'sett', ground: 'weathered' },
   ruin: { sheet: 'weathered', ground: 'weathered' },
   cobbles: { sheet: 'weathered', ground: 'weathered' },
 };

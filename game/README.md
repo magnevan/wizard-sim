@@ -77,7 +77,7 @@ A cloud container draws with SwiftShader, Chrome's CPU renderer, so a still of t
 - **Draft size, opt-in:** `--draft` films 960x540, captioned DRAFT, about 2.5 times as fast (ten stills of S: 92 s warm). For placement and layout loops only: judging the look (texture, light, colour, edges) and anything sent to the lead or the user stays at the full-HD default.
 - **Scene subset, opt-in:** `--near [margin]` builds only the kit pieces within margin u (default 40) of the frames' points (`?kitnear=`). It loads in about 105 s instead of 130 but draws about as fast; what stands outside the box is missing, shadows too. For a quick check of one spot on a cold run, not for look checks.
 - **Paths:** walk_check.py's paths are kept (by the district room file, the sheet and `--every`), so only a changed room pays its 24 s again.
-- **Settle:** each still draws twice (`--settle 2`): the ground cache bakes the whole view on the first draw after the jump, and the fade settles on the second. why: code/2026-12-17-warm-render-server
+- **Settle:** each still is one draw (`--settle 1`): the ground cache bakes the whole view and the wall fades land whole in that draw. Stills of one spot still differ a little run to run, because the cloud shadows and the wind move with the clock. why: code/2026-12-17-one-draw-stills
 - On the laptop, `--gpu` films on its GPU, far faster; `--warm --gpu` works the same there.
 
 ### Profiling: finding what drops frames

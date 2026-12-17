@@ -22,7 +22,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
-    ('K', 't-basin', "the cistern's basin", -0.9, 'paving', 'steps', True),
+    ('K', 't-basin', "the cistern's basin", -0.9, 'basin', 'steps', True),   # a dry basin (why: code/2026-12-17-dry-basin)
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
     ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),

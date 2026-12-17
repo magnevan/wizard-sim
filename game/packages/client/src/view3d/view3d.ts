@@ -152,10 +152,6 @@ export class View3D implements GameView {
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
 
-  /**
-   * Set the scene's hour from ?mood= (day without it) and the night's knobs: the stage's lights, the lamps' baked light
-   * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
-   */
   /** The scenes' nodes by category (census.ts): what the F7 census tab and scripts/frame-cost.mjs count. */
   census(): Census { return censusOf([this.scene, this.spells.stage.scene]); }
 
@@ -163,6 +159,10 @@ export class View3D implements GameView {
   /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */
   get drawCount(): DrawCount { return (this.draws ??= new DrawCount(this.renderer, [this.scene, this.spells.stage.scene, this.spells.stage.distort])); }
 
+  /**
+   * Set the scene's hour from ?mood= (day without it) and the night's knobs: the stage's lights, the lamps' baked light
+   * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
+   */
   setMood(): void {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));

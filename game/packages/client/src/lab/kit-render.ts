@@ -356,6 +356,27 @@ const cacheWrite = (lawn: boolean, stone: boolean, sand: boolean) => `
  * A material that samples tex by world position, blended over the three axes by the surface's facing. stone: the
  * floor's place in STONE_MATS when it is laid stone by stone once a scene's stones are loaded (kit-stones.ts), else -1.
  */
+/**
+ * A cliff lip's band of earth (kit-lip.ts: aSoil 1 at its top under the turf to 2 at its foot): warm brown, darkest
+ * under the turf and lighter down the face, broken into clods, with a few pale stones and dark roots near the top; all
+ * from the lawn tile read at other scales against its own mean, no geometry.
+ */
+const LIP_EARTH = `
+if (vTpSoil > 0.0) {
+  vec2 tpQ = vTpPos.xy + vTpPos.zy;
+  float tpMu = max(0.05, dot(texture2D(tpMap, vec2(0.5), 20.0).rgb, vec3(0.333)));
+  float tpN1 = dot(texture2D(tpMap, tpQ * tpScale * 2.7).rgb, vec3(0.333)) / tpMu;
+  float tpN2 = dot(texture2D(tpMap, tpQ * tpScale * 6.1 + 0.37).rgb, vec3(0.333)) / tpMu;
+  float tpN3 = dot(texture2D(tpMap, tpQ * tpScale * 13.0 + 0.71).rgb, vec3(0.333)) / tpMu;
+  float tpN4 = dot(texture2D(tpMap, vec2(vTpPos.x + vTpPos.z, vTpPos.y * 0.12) * tpScale * 9.0).rgb, vec3(0.333)) / tpMu;
+  float tpDep = smoothstep(0.0, 1.0, clamp(vTpSoil - 1.0, 0.0, 1.0));
+  vec3 tpE = mix(vec3(0.25, 0.15, 0.08), vec3(0.55, 0.37, 0.22), tpDep) * (0.75 + 0.3 * tpN1);
+  tpE *= mix(0.8, 1.2, smoothstep(1.02, 1.15, tpN2));
+  tpE = mix(tpE, vec3(0.66, 0.6, 0.5) * (0.85 + 0.2 * tpN1), smoothstep(1.28, 1.36, tpN3) * 0.9);
+  tpE = mix(tpE, vec3(0.16, 0.1, 0.06), (1.0 - smoothstep(0.0, 0.04, abs(tpN4 - 1.0))) * (1.0 - tpDep) * 0.75);
+  diffuseColor.rgb = mix(diffuseColor.rgb, tpE, smoothstep(0.0, 1.0, vTpSoil));
+}`;
+
 function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: flow[0] || flow[1] ? 0.35 : 0.92 });
   const weath = stone >= 0 && WORN.has(STONE_MATS[stone]);   // (a fraying plain paving too: kit-stones.ts FRAYING)
@@ -383,7 +404,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
         ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
         diffuseColor *= tpC;
-        ${vary ? '// a lip\'s band of earth: warm mid brown (darker read as a slit in its own shade), its grain the lawn tile read small\nif (vTpSoil > 0.0) { float tpSn = dot(texture2D(tpMap, (vTpPos.xy + vTpPos.zy) * tpScale * 2.7).rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.3, 0.19) * (0.8 + 0.5 * tpSn), smoothstep(0.0, 1.0, vTpSoil)); }' : ''}
+        ${vary ? LIP_EARTH : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}
         ${bake ? cacheWrite(vary, stone >= 0, natural === 'sand') : ''}
 `);
@@ -394,7 +415,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 3 : 0}n${natural ?? ''}b${bake ? 1 : 0}d-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 4 : 0}n${natural ?? ''}b${bake ? 1 : 0}d-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */
@@ -1937,7 +1958,7 @@ export function buildKit(data: KitData): THREE.Group {
   const bottom = yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4);
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn
   // as part of its lawn's floor mesh (no mesh of its own)
-  const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok);
+  const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear);
   const waters = data.floors.filter((f) => f.mat === 'water');
   for (const f of data.floors) if (f.mat === 'deck') { const q = quay(f, waters.filter((w) => w.h < f.h), bottom); if (q) root.add(q); }
   const shapeOf = ([outer, ...holes]: number[][][]) => {

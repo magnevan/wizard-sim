@@ -9,7 +9,7 @@ import { colonnade } from './columns';
 import { withArches } from './arcade';
 import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
-import { roofLift, stoneOf, trimParts } from './trim';
+import { coursesOf, isPlinth, roofLift, trimParts } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
 export const M = 1 / 0.6;
@@ -21,9 +21,10 @@ export const M = 1 / 0.6;
  * over such an edge (surface.ts), so cut stone is not knife-sharp, on the same triangles. And 'lay': where its face
  * starts and how far it runs in its own texture coordinates (u start, u length, v start, v length), by which dressed
  * stone lays its joints evenly along each face. And 'foot': its height in metres above the faces' ground, and 1 (the
- * stone's foot shade reads it, since a merged mesh's positions are no longer its own: view3d/kit-batch.ts).
+ * stone's foot shade reads it, since a merged mesh's positions are no longer its own: view3d/kit-batch.ts), or 2 with
+ * `alt`: the faces wear their material's second stone (surface.ts SurfaceOpts.alt: a plinth in the trim mesh).
  */
-export function geometry(faces: Face[]): THREE.BufferGeometry {
+export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], edge: number[] = [], lay: number[] = [], foot: number[] = [];
   type Made = { f: Face; p: number[][]; n: [number, number, number] };
   const made: Made[] = [], shared = new Map<string, Made[]>();
@@ -77,7 +78,7 @@ export function geometry(faces: Face[]): THREE.BufferGeometry {
       // each triangle wound to face the same way as the polygon, whichever way the cutter turned it
       const [a, b, c] = t.map((k) => p[k]), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
-      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); if (f.nor) { const l = Math.hypot(p[k][5], p[k][6], p[k][7]) || 1; nor.push(p[k][5] / l, p[k][6] / l, p[k][7] / l); } else nor.push(nx, ny, nz); uv.push(...uvs[k]); edge.push(...far(p[k])); lay.push(...span); foot.push(p[k][1] / M, 1); }
+      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); if (f.nor) { const l = Math.hypot(p[k][5], p[k][6], p[k][7]) || 1; nor.push(p[k][5] / l, p[k][6] / l, p[k][7] / l); } else nor.push(nx, ny, nz); uv.push(...uvs[k]); edge.push(...far(p[k])); lay.push(...span); foot.push(p[k][1] / M, alt || f.alt ? 2 : 1); }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -164,13 +165,15 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
   // a pitched roof's slab wears its frieze on its level sides, under the roofing's lip; a flat top on a parapet
   const para = flatRoof && v.roof.frieze && mats.frieze && !low ? s.roof.filter((f) => f.out[2] > 0.9 && f.pts.length >= 3).map((f) => parapet(f, Math.max(0.5, v.roof.thick * 2.5))) : [];
   const carved = !flatRoof && v.roof.frieze && mats.frieze ? s.roof.filter((f) => f.pts.length === 4 && Math.abs(f.out[2]) < 0.1 && Math.abs(f.pts[0][2] - f.pts[1][2]) < 1e-3 && f.pts[0][2] - f.pts[3][2] > 0.1) : [], plain = s.roof.filter((f) => !carved.includes(f));
+  // a plinth in its own darker, rougher stone: the trim's alt (surface.ts PLINTH), in the trim mesh
+  const plinthKeys = new Set(coursesOf(v, doc).filter(isPlinth).map((c) => `c:${c.id}`));
   const parts: [Face[], THREE.Material, string?, string?, boolean?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [plain.filter(slope), flatRoof ? trim : mats.roof, undefined, 'r:roof'], [some((flatRoof ? plain : s.roof).filter(side).map((f) => band(f, LIP, true))), mats.roof, undefined, 'r:roof', true], [[...some(plain.filter(side).map((f) => band(f, LIP, false))), ...plain.filter((f) => !slope(f) && !side(f))], trim],
-    [[...some(carved.map((f) => band(f, LIP, false))).map(friezed), ...para.flatMap((p) => p.carved)], mats.frieze ?? trim], [para.flatMap((p) => p.plain), trim], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
+    [[...some(carved.map((f) => band(f, LIP, false))).map(friezed), ...para.flatMap((p) => p.carved)], mats.frieze ?? trim], [para.flatMap((p) => p.plain), trim], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [plinthKeys.has(p.key) ? p.faces.map((f) => ({ ...f, alt: true })) : p.faces, trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat ? mats[p.mat] : p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];
   // what a faded building keeps of this volume (view3d/fade.ts): its walls' foot and its plinth course, one line round it
-  const plinth = new Set((stoneOf(v, doc).courses ?? []).filter((c) => c.from === 'base' && c.at < 0.05).map((c) => `c:${c.id}`));
+  const plinth = new Set(coursesOf(v, doc).filter(isPlinth).map((c) => `c:${c.id}`));
   for (const [faces, mat, stone, part, edge] of parts) {
     if (!faces.length) continue;
     // a part the volume names a paint for wears it, where the view has paints

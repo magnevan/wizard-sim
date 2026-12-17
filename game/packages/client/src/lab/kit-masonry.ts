@@ -87,7 +87,7 @@ export function straighten(pts: Pt[], closed: boolean): Pt[] {
 }
 
 /** One run as a building volume: its footprint (metres) wound as the building code expects, and which of its walls are the face. */
-function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false): { v: Volume; doc: Building; face: boolean[]; closed: boolean } | null {
+export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false): { v: Volume; doc: Building; face: boolean[]; closed: boolean } | null {
   const F = straighten(pts.map((p): Pt => [p[0] / M, p[1] / M]), closed);
   if (F.length < 2) return null;
   // the upper side of each stretch (the lower floor is on its left as it runs, so the wall's strip goes to its right)
@@ -132,7 +132,8 @@ function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false): { v
   const piers: Piers[] = drop < MASON.minDrop || plain ? [] : [{ id: 'b', name: 'buttresses', kind: 'buttress', place: 'both', width: tall ? 0.9 : 0.7, depth: tall ? 0.6 : 0.4,
     spacing: MASON.spacing, from: 0, to: tall ? 0.45 : 0.34, steps: 2, taper: 0.6, slope: 0.25, walls, corner: 'wrap' }];
   const v: Volume = { id: 'wall', name: 'wall', poly, base: -MASON.footing, top: drop + 0.02, roof: { kind: 'flat', pitch: 0, axis: 'x', edge: 0, eave: 0, verge: 0, thick: 0.2 }, courses, piers, openings };
-  return { v, doc: { schema: 1, name: 'wall', cell: 1, notes: '', volumes: [v] }, face, closed };
+  // (its plinth is its own, from the lower floor: not the buildings' default, which would sit buried in the footing)
+  return { v, doc: { schema: 1, name: 'wall', cell: 1, notes: '', plinth: false, volumes: [v] }, face, closed };
 }
 
 /**
@@ -157,14 +158,17 @@ function wallFaces(v: Volume, doc: Building, face: boolean[], closed: boolean): 
  * A run's faces, in metres over its lower floor: the wall's own, and its dressing (plinth, courses, cornice, buttresses,
  * blind arches). A `plain` run (a ramp runs along it, kit-ramp.ts) keeps its courses but has no buttresses or arches.
  */
-export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false): { wall: Face[]; trim: Face[] } | null {
+export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false): { wall: Face[]; trim: Face[]; plinth: Face[] } | null {
   const made = runVolume(r.pts, r.closed, r.h - r.low, plain);
   if (!made) return null;
   const w = wallFaces(made.v, made.doc, made.face, made.closed);
   // its top, a hair under the upper floor (which covers it behind the edge's line): the strip between the face and
   // that line, seen from above
   const cap: Face = { pts: made.v.poly.map(([x, y]): V3 => [x, y, made.v.top - 0.03]), out: [0, 0, 1], concave: true };
-  return { wall: w.wall, trim: [...w.trim, cap, ...trimParts(made.v, made.doc).flatMap((p) => p.faces)] };
+  // (the plinth in the buildings' plinth stone, the dressed stone's alt, so a wall and a building beside it stand on
+  // the same course; drawn in the trim mesh)
+  const parts = trimParts(made.v, made.doc), isP = (p: { key: string }) => p.key === 'c:plinth';
+  return { wall: w.wall, trim: [...w.trim, cap, ...parts.filter((p) => !isP(p)).flatMap((p) => p.faces)], plinth: parts.filter(isP).flatMap((p) => p.faces.map((f) => ({ ...f, alt: true }))) };
 }
 /** Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. Runs with a section in `plain` get no buttresses or arches. */
 export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?: Set<WallSeg>): THREE.Group {
@@ -172,7 +176,7 @@ export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?:
   for (const r of wallRuns(segs)) {
     const made = runFaces(r, !!plain && r.segs.some((s) => plain.has(s)));
     if (!made) continue;
-    for (const [faces, mat] of [[made.wall, mats.wall], [made.trim, mats.trim]] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[made.wall, mats.wall], [[...made.trim, ...made.plinth], mats.trim]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const m = new THREE.Mesh(geometry(faces), mat);
       // (the surfaces' foot shade is measured from the mesh's own y 0: the lower floor)

@@ -35,8 +35,8 @@ const HAZE = new THREE.ShaderMaterial({
 /**
  * The grade (experiment, off by default): after the tone map, in display values, x its strength (0: off, the
  * OutputPass alone), y saturation (1: as is), z a soft shoulder that rolls highlights off before white (0: none),
- * w how far light leans warm and shade cool (gWarm, gCool). Effects are left as they were: where the effects changed a
- * pixel from the world's own picture, the grade fades out, so spell colours stay exact. gDebug 1 shows that mask, 2 what the grade changed (x8).
+ * w how far light leans warm and shade cool (gWarm, gCool). Effects are left as they were: where the effects drew (a
+ * mask of them alone, drawMask), the grade fades out, so spell colours stay exact. gDebug 1 shows that mask, 2 what the grade changed (x8).
  * gGreen: the lawn push. x how strongly hues between yellow-olive and green are turned toward green, y the most it turns
  * them (degrees), z their extra saturation (0.2: +20%). Warm hues (skin, wood, fire, stone) sit outside its band.
  */
@@ -61,10 +61,10 @@ export function setGrade(preset: number): void {
   g.gGreen.value.set(1, 9, 0.12);
 }
 const GRADE_MAT = new THREE.ShaderMaterial({
-  uniforms: { tOut: { value: null }, tFin: { value: null }, tWorld: { value: null }, ...GRADE },
+  uniforms: { tOut: { value: null }, tFin: { value: null }, tMask: { value: null }, ...GRADE },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tOut, tFin, tWorld; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen; uniform float gDebug; varying vec2 vUv;
+    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen; uniform float gDebug; varying vec2 vUv;
     vec3 rgb2hsv(vec3 c) {
       vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
       vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -77,10 +77,12 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
     }
     void main() {
-      vec3 c = texture2D(tOut, vUv).rgb, fin = texture2D(tFin, vUv).rgb, w = texture2D(tWorld, vUv).rgb;
+      vec3 c = texture2D(tOut, vUv).rgb, fin = texture2D(tFin, vUv).rgb; vec4 m = texture2D(tMask, vUv);
       const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
-      // how much the effects changed this pixel, against the world's own brightness
-      float fx = smoothstep(0.02, 0.12, dot(abs(fin - w), Y) / (dot(w, Y) + 0.05));
+      // where the effects drew (their own picture on black, occluded by the world): by their brightest channel against
+      // the frame's, so a faint blue or violet effect counts as much as a green one, and by their coverage
+      float hi = max(max(m.r, m.g), m.b), fh = max(max(fin.r, fin.g), fin.b);
+      float fx = max(smoothstep(0.004, 0.03, hi / (fh + 0.02)), smoothstep(0.02, 0.1, m.a));
       float l = dot(c, Y);
       vec3 g = max(mix(vec3(l), c, gA.y), 0.0);
       if (gGreen.x > 0.0) {
@@ -100,11 +102,12 @@ const GRADE_MAT = new THREE.ShaderMaterial({
     }`,
   depthTest: false, depthWrite: false,
 });
-const COPY = new THREE.ShaderMaterial({
-  uniforms: { tColor: { value: null } },
+/** The world's depth into the grade's mask target, so the effects drawn there are hidden behind the world as on screen. */
+const DEPTH_COPY = new THREE.ShaderMaterial({
+  uniforms: { tDepth: { value: null } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: 'uniform sampler2D tColor; varying vec2 vUv; void main() { gl_FragColor = texture2D(tColor, vUv); }',
-  depthTest: false, depthWrite: false,
+  fragmentShader: 'uniform sampler2D tDepth; varying vec2 vUv; void main() { gl_FragDepth = texture2D(tDepth, vUv).r; gl_FragColor = vec4(0.0); }',
+  depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false,
 });
 
 /** The longest a warm-up holds the picture (ms). */
@@ -129,11 +132,11 @@ export class FxStage {
   /** Scale the picture up by the nearest pixel, not smoothly: a picture made to match pixel art. Read when the target is made. */
   pixelated = false;
   private out = new OutputPass();
-  /** The grade's targets: the world's picture before the effects, and the tone-mapped frame. */
-  private rtWorld: THREE.WebGLRenderTarget | null = null;
+  /** The grade's targets: the effects alone on black (the mask), and the tone-mapped frame. Made while grading, freed when it stops. */
+  private rtMask: THREE.WebGLRenderTarget | null = null;
   private rtOut: THREE.WebGLRenderTarget | null = null;
   private gradeQuad = new FullScreenQuad(GRADE_MAT);
-  private copyQuad = new FullScreenQuad(COPY);
+  private depthQuad = new FullScreenQuad(DEPTH_COPY);
   /** The last picture drawn, for present(). */
   private last: THREE.WebGLRenderTarget | null = null;
   /** Shaders to compile at the next render (the first one, and after rewarm()). */
@@ -184,6 +187,7 @@ export class FxStage {
         }
       });
     }
+    this.warmGrade(renderer);
     // a program that never reports ready (a lost context) mustn't hold the picture for good: past this, draw anyway
     const cap = new Promise<void>((ok) => setTimeout(ok, WARM_CAP_MS));
     return Promise.race([Promise.all(jobs).then(() => {}), cap]);
@@ -224,21 +228,13 @@ export class FxStage {
     prof.gpuEnd(); prof.end();
     renderer.autoClear = false;
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;
-    const grading = GRADE.gA.value.x > 0;
-    if (grading) {
-      if (!this.rtWorld || this.rtWorld.width !== size.x || this.rtWorld.height !== size.y) {
-        this.rtWorld?.dispose(); this.rtOut?.dispose();
-        this.rtWorld = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
-        this.rtOut = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
-      }
-      COPY.uniforms.tColor.value = this.rt.texture;
-      renderer.setRenderTarget(this.rtWorld); this.copyQuad.render(renderer); renderer.setRenderTarget(this.rt);
-    }
     if (this.pending) { this.pending = false; void this.warm(renderer, fxCamera); }
     prof.begin('effects'); prof.gpuBegin('effects');
     renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
     prof.gpuEnd(); prof.end();
     this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
+    if (GRADE.gA.value.x > 0) this.drawMask(renderer, size, mag, fxCamera);
+    else this.freeGrade();
     let src = this.rt;
     if (this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
       prof.begin('haze'); prof.gpuBegin('haze');
@@ -262,24 +258,66 @@ export class FxStage {
     if (this.settle > 0) this.settle--;
   }
 
+  /**
+   * The grade's mask: the effects again, alone on black, hidden behind the world by its depth. Drawn once the frame's
+   * target is done with (leaving it resolves it), never by copying out of it mid-frame and drawing on: three discards a
+   * multisampled target's colour when it resolves, so a target drawn into after a resolve is undefined on tiled GPUs
+   * (why: code/2026-12-17-grade-mask-after-the-frame)
+   */
+  private drawMask(renderer: THREE.WebGLRenderer, size: THREE.Vector2, mag: THREE.MagnificationTextureFilter, fxCamera: THREE.Camera): void {
+    if (!this.rtMask || this.rtMask.width !== size.x || this.rtMask.height !== size.y || this.rtMask.texture.magFilter !== mag) {
+      this.freeGrade();
+      this.rtMask = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: true });
+      this.rtOut = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: false });
+    }
+    const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    renderer.setRenderTarget(this.rtMask); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
+    renderer.setClearColor(cc, ca);
+    DEPTH_COPY.uniforms.tDepth.value = this.rt!.depthTexture; this.depthQuad.render(renderer);
+    renderer.render(this.scene, fxCamera);
+  }
+
+  /**
+   * Compile the grade's passes (mask depth, tone map into a target, the grade to the screen) by drawing each once with
+   * the scissor shut, so switching the grade on doesn't hitch. Leaves the bound target and scissor as they were.
+   */
+  private warmGrade(renderer: THREE.WebGLRenderer): void {
+    const keep = renderer.getRenderTarget(), sc = renderer.getScissor(new THREE.Vector4()), st = renderer.getScissorTest();
+    const mask = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true }), out = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    for (const t of [mask, out]) { t.scissor.set(0, 0, 0, 0); t.scissorTest = true; }
+    try {
+      renderer.setRenderTarget(mask); this.depthQuad.render(renderer);
+      this.out.render(renderer, out, mask, 0, false);
+      renderer.setRenderTarget(null); renderer.setScissor(0, 0, 0, 0); renderer.setScissorTest(true);
+      GRADE_MAT.uniforms.tOut.value = out.texture; GRADE_MAT.uniforms.tFin.value = mask.texture; GRADE_MAT.uniforms.tMask.value = mask.texture;
+      this.gradeQuad.render(renderer);
+    } catch { /* a failed warm-up only costs the hitch */ } finally {
+      renderer.setScissor(sc); renderer.setScissorTest(st); renderer.setRenderTarget(keep);
+      mask.dispose(); out.dispose();
+    }
+  }
+
+  /** Free the grade's targets (the grade is off). */
+  private freeGrade(): void { this.rtMask?.dispose(); this.rtOut?.dispose(); this.rtMask = this.rtOut = null; }
+
   /** The last picture again, tone-mapped into `box` (or the whole canvas), without drawing the world or the effects. */
   present(renderer: THREE.WebGLRenderer, box?: { x: number; y: number; w: number; h: number }): void {
     if (this.last) this.output(renderer, this.last, box);
   }
 
   private output(renderer: THREE.WebGLRenderer, src: THREE.WebGLRenderTarget, box?: { x: number; y: number; w: number; h: number }): void {
-    const grading = GRADE.gA.value.x > 0 && this.rtOut && this.rtWorld && this.rtOut.width === src.width && this.rtOut.height === src.height;
+    const grading = GRADE.gA.value.x > 0 && this.rtOut && this.rtMask && this.rtOut.width === src.width && this.rtOut.height === src.height;
     if (grading) this.out.render(renderer, this.rtOut!, src, 0, false);
     renderer.setRenderTarget(null);
     if (box) { renderer.setViewport(box.x, box.y, box.w, box.h); renderer.setScissor(box.x, box.y, box.w, box.h); renderer.setScissorTest(true); }
     prof.begin('output'); prof.gpuBegin('output');
     if (grading) {
-      GRADE_MAT.uniforms.tOut.value = this.rtOut!.texture; GRADE_MAT.uniforms.tFin.value = src.texture; GRADE_MAT.uniforms.tWorld.value = this.rtWorld!.texture;
+      GRADE_MAT.uniforms.tOut.value = this.rtOut!.texture; GRADE_MAT.uniforms.tFin.value = src.texture; GRADE_MAT.uniforms.tMask.value = this.rtMask!.texture;
       this.gradeQuad.render(renderer);
     } else this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
     prof.gpuEnd(); prof.end();
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
   }
 
-  dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.rtWorld?.dispose(); this.rtOut?.dispose(); this.gradeQuad.dispose(); this.copyQuad.dispose(); }
+  dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
 }

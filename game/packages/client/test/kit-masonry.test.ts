@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coursesOf, isPlinth } from '../src/lab/building/trim';
-import { MASON, runFaces, runVolume, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
+import { MASON, runFaces, runVolume, wallRuns, type WallEnd, type WallSeg } from '../src/lab/kit-masonry';
 
 // The retaining walls (kit-masonry.ts): plain sections joined into runs, each built as one wall of the building system.
 // A wall along y = 10 from x 0 to 6 (u), turning down to y = 16 at x 6; the lower floor on its left (+y, then -x).
@@ -29,6 +29,16 @@ describe('masonry walls (kit-masonry.ts)', () => {
     expect(front.length).toBeGreaterThanOrEqual(1);
     expect(front.every((w) => w.out[1] > 0.9)).toBe(true);
     expect([...f.wall, ...f.trim].every((x) => x.pts.flat().every(Number.isFinite))).toBe(true);
+  });
+  it("cuts an open end given a line to end on (a ramp head's) on that line, held MASON.endClear back off it", () => {
+    // a straight wall along y = 10 from x 0 to 6 u (0 to 3.6 m), ending at x 6 on a line at 45 degrees to it
+    const r = { pts: [[0, 10], [6, 10]] as [number, number][], closed: false, h: 3, low: 0 };
+    const end: WallEnd = { way: [Math.SQRT1_2, Math.SQRT1_2], back: [-Math.SQRT1_2, Math.SQRT1_2] };
+    // how far each corner stands past the line (metres, along its normal away from the wall)
+    const past = (f: ReturnType<typeof runFaces>) => Math.max(...[...f!.wall, ...f!.trim, ...f!.plinth].flatMap((w) => w.pts.map((p) => ((p[0] - 3.6) - (p[1] - 6)) * Math.SQRT1_2)));
+    expect(past(runFaces(r))).toBeGreaterThan(0.1);   // square, its back corner crosses the line
+    const cut = past(runFaces(r, false, [null, end]));
+    expect(cut).toBeLessThanOrEqual(-MASON.endClear + 0.05);   // (less the courses' small wrap round the end)
   });
   it('stands no buttress on a low wall', () => {
     const low = runFaces(wallRuns(L.map((s) => ({ ...s, h: 0.8 })))[0])!, tall = runFaces(wallRuns(L)[0])!;

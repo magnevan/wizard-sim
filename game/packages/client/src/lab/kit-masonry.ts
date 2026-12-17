@@ -29,6 +29,7 @@ export const MASON = {
   spacing: 4.8,     // buttresses along a straight run, about this far apart
   arches: 2.8,      // walls this tall or taller get a blind arch in every third bay
   moss: 1.0,        // how green the stone's foot (surface.ts moss)
+  endClear: 0.3,    // how far (m) a run ending on a line it must not pass (a ramp head's edge) stops short of it, so its courses do too
 };
 
 let MATS: { wall: THREE.Material; trim: THREE.Material } | undefined;
@@ -40,6 +41,9 @@ export const masonMats = () => (MATS ??= {
   wall: wallStone({ foot: 0.85, moss: MASON.moss, streak: 0.5, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } }),
   trim: trimStone({ foot: 0.75, moss: MASON.moss, streak: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, each: true, dark: 0.55 } }),
 });
+
+/** An open run's end on a line it must not pass (a ramp head's edge): the line's way, and the unit way back off it (both unit). */
+export type WallEnd = { way: Pt; back: Pt };
 
 /** The runs: chains of sections of one drop, each a list of points in u, and whether it closes on itself. */
 export type Run = { pts: Pt[]; closed: boolean; h: number; low: number; segs: WallSeg[] };
@@ -87,7 +91,7 @@ export function straighten(pts: Pt[], closed: boolean): Pt[] {
 }
 
 /** One run as a building volume: its footprint (metres) wound as the building code expects, and which of its walls are the face. */
-export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false): { v: Volume; doc: Building; face: boolean[]; closed: boolean } | null {
+export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null]): { v: Volume; doc: Building; face: boolean[]; closed: boolean } | null {
   const F = straighten(pts.map((p): Pt => [p[0] / M, p[1] / M]), closed);
   if (F.length < 2) return null;
   // the upper side of each stretch (the lower floor is on its left as it runs, so the wall's strip goes to its right)
@@ -102,6 +106,13 @@ export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = fals
     let ux = (u0?.[0] ?? 0) + (u1?.[0] ?? 0), uy = (u0?.[1] ?? 0) + (u1?.[1] ?? 0);
     const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l;
     const c = u0 && u1 ? Math.max(0.35, ux * u0[0] + uy * u0[1]) : 1;
+    // an open end given a line to end on (a ramp head's): moved along that line, so the end is cut on it
+    // (pulled back MASON.endClear off the line first, so the courses' projection round the end stays off it too)
+    const end = !closed && (i === 0 || i === n - 1) ? ends[i === 0 ? 0 : 1] : null, e = end?.way, eu = e ? e[0] * ux + e[1] * uy : 0;
+    if (end && e && Math.abs(eu) > 0.3) {
+      const q: Pt = [p[0] + end.back[0] * MASON.endClear, p[1] + end.back[1] * MASON.endClear];
+      return [q[0] + (e[0] * d) / eu, q[1] + (e[1] * d) / eu] as Pt;
+    }
     return [p[0] + (ux * d) / c, p[1] + (uy * d) / c] as Pt;
   });
   // the face stands a little out from the edge's line, in front of the upper floor's own side (which would hide a sunk
@@ -158,8 +169,8 @@ function wallFaces(v: Volume, doc: Building, face: boolean[], closed: boolean): 
  * A run's faces, in metres over its lower floor: the wall's own, and its dressing (plinth, courses, cornice, buttresses,
  * blind arches). A `plain` run (a ramp runs along it, kit-ramp.ts) keeps its courses but has no buttresses or arches.
  */
-export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false): { wall: Face[]; trim: Face[]; plinth: Face[] } | null {
-  const made = runVolume(r.pts, r.closed, r.h - r.low, plain);
+export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null]): { wall: Face[]; trim: Face[]; plinth: Face[] } | null {
+  const made = runVolume(r.pts, r.closed, r.h - r.low, plain, ends);
   if (!made) return null;
   const w = wallFaces(made.v, made.doc, made.face, made.closed);
   // its top, a hair under the upper floor (which covers it behind the edge's line): the strip between the face and
@@ -170,11 +181,11 @@ export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number
   const parts = trimParts(made.v, made.doc), isP = (p: { key: string }) => p.key === 'c:plinth';
   return { wall: w.wall, trim: [...w.trim, cap, ...parts.filter((p) => !isP(p)).flatMap((p) => p.faces)], plinth: parts.filter(isP).flatMap((p) => p.faces.map((f) => ({ ...f, alt: true }))) };
 }
-/** Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. Runs with a section in `plain` get no buttresses or arches. */
-export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?: Set<WallSeg>): THREE.Group {
+/** Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. Runs with a section in `plain` get no buttresses or arches; an open run's end where `endAt` gives a line is cut on it. */
+export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?: Set<WallSeg>, endAt: (x: number, y: number) => WallEnd | null = () => null): THREE.Group {
   const g = new THREE.Group(), mats = masonMats();
   for (const r of wallRuns(segs)) {
-    const made = runFaces(r, !!plain && r.segs.some((s) => plain.has(s)));
+    const made = runFaces(r, !!plain && r.segs.some((s) => plain.has(s)), r.closed ? [null, null] : [endAt(...r.pts[0]), endAt(...r.pts[r.pts.length - 1])]);
     if (!made) continue;
     for (const [faces, mat] of [[made.wall, mats.wall], [[...made.trim, ...made.plinth], mats.trim]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;

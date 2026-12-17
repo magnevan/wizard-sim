@@ -1916,9 +1916,10 @@ export function buildKit(data: KitData): THREE.Group {
     root.add(m);
     return m;
   };
-  // a dry floor is one mesh and one side however many pieces it has: every scene node costs every frame
+  // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
+  // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
-    const sd = f.mat === 'deck' && waters.length ? null : sides(f.polys.flat(), yOf(f.h), bottom); if (sd) root.add(sd);
+    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom); if (sd) root.add(sd); }
     floorMesh(f, f.polys.map(shapeOf));
   }
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {

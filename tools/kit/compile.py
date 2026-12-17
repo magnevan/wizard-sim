@@ -1630,7 +1630,7 @@ def compile_scene(sc):
         polys = [[[[x * G, y * G] for x, y in g.exterior.coords]] + [[[x * G, y * G] for x, y in r.coords] for r in g.interiors] for g in geoms if g.area > 1e-6]
         out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=T[ch]['mat'], polys=polys))
         # a terrace of roofing nobody walks on is a building stood in by a block (a white box with a flat grey top):
-        # each block is named, so what's left to build shows in every compile and in the map editor's findings
+        # each block is named, so what's left to build shows in every compile and in the map editor's findings (why: code/2026-12-17-stand-in-blocks-warn)
         if T[ch]['mat'] == 'roof' and not T[ch].get('walk', True):
             for g in geoms:
                 if g.area < 1: continue

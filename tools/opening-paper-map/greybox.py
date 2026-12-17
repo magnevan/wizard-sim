@@ -163,7 +163,7 @@ paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1]
 disc('B', (-272, -108), 12, only='A')
 # the academy's wing on the cistern's rise, east of the courtyard: real buildings (range-academy), each on flat ground of
 # its own ('k'); campus_buildings() below turns each rect into a building, its front to the nearest road and its
-# storeys climbing with distance from it (the camera looks north, so the one nearest the road is the lowest)
+# storeys climbing with distance from it (the camera looks north, so the one nearest the road is the lowest) (why: code/2026-12-17-stand-in-blocks-warn)
 CAMPUS = [(192, -104, 12, 8), (188, -88, 12, 8), (176, -78, 12, 8)]   # x, y, w, h (u)
 for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AG')
 for i in range(9):

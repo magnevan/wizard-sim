@@ -250,6 +250,29 @@ export function dropGroundSlab(root: THREE.Object3D, skip: number) {
  * brown checker stone; the gilt and blue enamel stay). why: code/2026-12-16-steps-as-runs, code/2026-12-16-old-models-retint
  */
 const TRIM_STONE = ['balustrade', 'pier', 'pier-round', 'gate-pier', 'defence-tower'];
+/** The cliff relief (the painted cliff tile on sides, the run's ledges) is on; ?relief=0 turns it off, for before/after stills. */
+const RELIEF_ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('relief') !== '0';
+/**
+ * The cliff run's ledges, by the facet's world facing: a top (up past `top`) is lit warmer; an undercut (facing down)
+ * is cooler and darker (moss patches here read as smears at game camera, lead 2026-12-17, so the run keeps its own). Same mesh, its own program: no mesh, node or draw call. why: code/2026-12-17-cliff-side-relief
+ */
+export const CLIFF_LEDGE = { top: [0.35, 0.7], warm: [1.2, 1.07, 0.84], under: [0.8, 0.82, 0.96] };
+function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const L = CLIFF_LEDGE, v = (a: number[]) => `vec3(${a.map((x) => x.toFixed(3)).join(', ')})`;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vClNrm;')
+      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvClNrm = inverseTransformDirection(transformedNormal, viewMatrix);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vClNrm;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    vec3 clN = normalize(vClNrm);
+    float clTop = smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y), clUnder = smoothstep(0.2, 0.6, -clN.y);
+    diffuseColor.rgb *= mix(vec3(1.0), ${v(L.warm)}, clTop) * mix(vec3(1.0), ${v(L.under)}, clUnder);
+  }`);
+  };
+  m.customProgramCacheKey = () => `cliff-ledges${JSON.stringify(CLIFF_LEDGE)}`;
+  return m;
+}
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};
@@ -264,6 +287,8 @@ export async function loadKitArt(): Promise<void> {
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });
   // made models in the academy's dressed stone, wherever they stand (TRIM_STONE)
   for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
+  // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
+  if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = cliffLedges((m.material as THREE.MeshStandardMaterial).clone()); });
   await loadTextures();
 }
 
@@ -273,7 +298,7 @@ export async function loadKitArt(): Promise<void> {
 const texUrls = import.meta.glob<string>('../../../../content/generated/textures/*.png', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -1100,12 +1125,44 @@ const SIDE = decalable(new THREE.MeshStandardMaterial({ color: 0x7d7468, roughne
  * why: code/2026-12-17-cliff-backing
  */
 const SIDE_TONE: [number, number, number] = [0.92, 0.87, 1.3];
+/**
+ * The cliff rock tile (content/generated/textures/cliff-rock.png): painted by Astra from crops of the rock run, so a side
+ * that shows between the run's columns reads as the same painted sandstone; its height in the alpha (the painting's
+ * own value, softened). How big a tile is (u; the painted faces as broad as the run's), how strongly its height bends
+ * the shading, and how much a side is lifted (a side stands in the run's shade, so it read darker and browner than the
+ * run's lit faces). With it a side takes no SIDE_TONE (it is painted in the run's own hue). ?relief=0 draws the old rock tile instead.
+ * why: code/2026-12-17-cliff-side-relief
+ */
+export const CLIFF_ROCK = { tile: 12, bump: 3, lift: 1.14 };
+/** Bends a side's normal by the cliff tile's height (in tpC's alpha), from its screen-space slope: no extra sample. */
+function cliffBump(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat crH = 0.0;')
+      .replace('diffuseColor *= tpC;', 'crH = tpC.a; tpC.a = 1.0;\ndiffuseColor *= tpC;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    // the height's slope across the screen, laid onto the surface (Mikkelsen's bump step with unnormalised screen
+    // derivatives, so the bump is per world u and holds at any zoom); fades under the earth top
+    vec2 crD = vec2(dFdx(crH), dFdy(crH)) * ${CLIFF_ROCK.bump.toFixed(2)} * (1.0 - smoothstep(0.0, 1.0, vTpSoil));
+    vec3 crSx = dFdx(-vViewPosition), crSy = dFdy(-vViewPosition), crR1 = cross(crSy, normal), crR2 = cross(normal, crSx);
+    float crDet = dot(crSx, crR1) * faceDirection;
+    normal = normalize(abs(crDet) * normal - sign(crDet) * (crD.x * crR1 + crD.y * crR2));
+  }`);
+  };
+  m.customProgramCacheKey = () => key() + `crb${CLIFF_ROCK.bump}`;
+  return m;
+}
 let sideTex: THREE.MeshStandardMaterial | null = null;
 const SIDE_TEX = () => {
-  if (!RAW.rock) return null;
+  const cliff = RELIEF_ON && RAW['cliff-rock'];
+  if (!cliff && !RAW.rock) return null;
   if (!sideTex) {
-    sideTex = triplanar(RAW.rock, TILE.rock ?? 6, undefined, true, 0, -1, false, undefined, true);
-    sideTex.color.setRGB(...SIDE_TONE); sideTex.side = THREE.DoubleSide; sideTex.polygonOffset = true; sideTex.polygonOffsetFactor = 2; sideTex.polygonOffsetUnits = 2;
+    sideTex = cliff ? cliffBump(triplanar(cliff, TILE['cliff-rock'] ?? CLIFF_ROCK.tile, undefined, true, 0, -1, false, undefined, true))
+      : triplanar(RAW.rock!, TILE.rock ?? 6, undefined, true, 0, -1, false, undefined, true);
+    if (cliff) sideTex.color.setScalar(CLIFF_ROCK.lift); else sideTex.color.setRGB(...SIDE_TONE);
+    sideTex.side = THREE.DoubleSide; sideTex.polygonOffset = true; sideTex.polygonOffsetFactor = 2; sideTex.polygonOffsetUnits = 2;
   }
   return sideTex;
 };

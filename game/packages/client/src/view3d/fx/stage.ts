@@ -146,6 +146,8 @@ export class FxStage {
   private rt: THREE.WebGLRenderTarget | null = null;
   /** MSAA samples on the world's picture (0, 2 or 4; the game's Edge smoothing setting). */
   samples = 4;
+  /** Skip the effects' pass, their grade mask and the haze (the F7 panel's cost switches: cost-switches.ts). */
+  noEffects = false;
   /** The picture's size against the canvas's pixels: below 1 draws into a smaller target, scaled up on output (the help preview). */
   resolution = 1;
   /** Scale the picture up by the nearest pixel, not smoothly: a picture made to match pixel art. Read when the target is made. */
@@ -259,14 +261,17 @@ export class FxStage {
     renderer.autoClear = false;
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;
     if (this.pending) { this.pending = false; void this.warm(renderer, fxCamera); }
-    prof.begin('effects'); prof.gpuBegin('effects');
-    renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
-    prof.gpuEnd(); prof.end();
+    const fx = !this.noEffects;
+    if (fx) {
+      prof.begin('effects'); prof.gpuBegin('effects');
+      renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
+      prof.gpuEnd(); prof.end();
+    }
     this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
-    if (GRADE.gA.value.x > 0) this.drawMask(renderer, size, mag, fxCamera);
+    if (fx && GRADE.gA.value.x > 0) this.drawMask(renderer, size, mag, fxCamera);
     else this.freeGrade();
     let src = this.rt;
-    if (this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
+    if (fx && this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
       prof.begin('haze'); prof.gpuBegin('haze');
       if (!this.rtOff || this.rtOff.width !== size.x || this.rtOff.height !== size.y || this.rtBent!.texture.magFilter !== mag) {
         this.rtOff?.dispose(); this.rtBent?.dispose();

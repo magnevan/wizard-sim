@@ -117,6 +117,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-16 · [The morning's leaf shade and contact shade live in the clouds' shader, fed by a height bake](code/2026-12-16-morning-leaf-and-contact-shade.md)
 - 2026-12-16 · [Older made models in academy stone by rule; banner pole in iron with a gilt tip](code/2026-12-16-old-models-retint.md)
 - 2026-12-16 · [Plants along the walks are laid by rule in the district's generator](code/2026-12-16-planting-by-rule.md)
+- 2026-12-16 · [Walls stand on a plinth by rule, drawn in their trim](code/2026-12-16-plinths-by-rule.md)
 - 2026-12-16 · [Ramp rails run on from the wall's pier; hanging vines hang clear from a root](code/2026-12-16-rails-and-vines.md)
 - 2026-12-16 · [Steps edges drawn as runs: one smooth flight round a curve](code/2026-12-16-steps-as-runs.md)
 - 2026-12-15 · [Arcades and gate passages are their own volume features, cut after the windows, and walked through by mirrored pieces](code/2026-12-15-building-arcades.md)

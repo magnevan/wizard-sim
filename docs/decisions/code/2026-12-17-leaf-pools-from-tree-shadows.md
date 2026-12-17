@@ -20,3 +20,11 @@ topic: 3D view
 - Drift on all open paving. It smudged the battery court at B-11, which is open on two sides.
 
 **Consequences.** The bake reads up to 256 crowns and 16 built-height and 16 lawn samples per texel, once at load, and bakes two extra height passes (built pieces, lawns). Per fragment, leaf shade reads two noises for the patch and four for the clusters. The road hint is faint where no lawn patch drifts near.
+
+## 2026-12-17: warm flecks on paving
+
+- Sun flecks between the leaves on paving now come at the paving's hint strength (like its shade), not its square, and in a warm gold (`1 + pool * (1, 0.82, 0.5)`) instead of a neutral brightening.
+- The paving's strength is capped at 0.7 of the lawn's, whatever the mood's `pave` knob says, so a real tree pool that reaches a road keeps the road readable.
+- Rejected:
+  - Long raking shadows from the trees onto the L04 road. With the morning sun, every tree near L04 stands on the road's far side, so none can shade it, and the sun's direction stays.
+  - Darker drift on paving. It put drift into the B-11 court's lower edge.

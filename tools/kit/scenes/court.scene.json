@@ -21,7 +21,7 @@
     {"id": "t-road-at-5-85-m", "glyph": "T", "name": "road at 5.85 m", "h": 5.85, "mat": "road", "edge": "parapet"},
     {"id": "t-wood-at-5-85-m", "glyph": "U", "name": "the stream bridge", "h": 5.85, "mat": "road", "edge": "parapet"},
     {"id": "t-grass-at-6-m", "glyph": "V", "name": "grass at 6 m", "h": 6, "mat": "meadow", "edge": "parapet"},
-    {"id": "t-path-at-6-m", "glyph": "W", "name": "the gorge path", "h": 6, "mat": "dirt", "edge": "parapet"},
+    {"id": "t-path-at-6-m", "glyph": "W", "name": "the gorge path", "h": 6, "mat": "ruin", "edge": "parapet"},
     {"id": "t-paving-at-6-m", "glyph": "X", "name": "paving at 6 m", "h": 6, "mat": "cobble", "edge": "parapet"},
     {"id": "t-road-at-6-m", "glyph": "Y", "name": "road at 6 m", "h": 6, "mat": "road", "edge": "parapet"},
     {"id": "t-woods-z", "glyph": "Z", "name": "woods", "h": 6, "mat": "meadow", "edge": "open", "walk": false}

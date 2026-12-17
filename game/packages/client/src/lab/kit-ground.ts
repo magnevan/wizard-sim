@@ -20,7 +20,7 @@ import { CACHE_GLSL, CACHE_U } from './ground-cache';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
-type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number };
+type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; apron?: [boolean, boolean] };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
   /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are) */
   scuff?: boolean;
@@ -225,7 +225,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const wears = instances.filter((it) => it.p === 'ground.wear' && it.pts && it.pts.length > 1);
   const dWear = new Float32Array(N).fill(1e6);
   for (const it of wears) {
-    const w = it.w ?? 1.2, P = it.pts!;
+    const P = it.pts!, ws = it.ws && it.ws.length === P.length ? it.ws : null, w = ws ? Math.max(...ws) : it.w ?? 1.2;
     let xa = Infinity, ya = Infinity, xb = -Infinity, yb = -Infinity;
     for (const p of P) { xa = Math.min(xa, p[0]); ya = Math.min(ya, p[1]); xb = Math.max(xb, p[0]); yb = Math.max(yb, p[1]); }
     const reach = w + 6;
@@ -233,12 +233,22 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const j0 = Math.max(0, Math.floor((ya - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((yb + reach - y0) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, q = j * nx + i;
-      let d = Infinity;
-      for (let s = 0; s + 1 < P.length; s++) d = Math.min(d, segDist(x, y, P[s], P[s + 1]));
-      dWear[q] = Math.min(dWear[q], d - w / 2);
-      R[q] = Math.max(R[q], 1 - smooth(-w * 0.15, w * 0.4, d - w / 2 + w * 0.15));
-      // a trampled apron where the path starts and ends (a doorway, the road): wider, ragged
-      for (const e of [P[0], P[P.length - 1]]) {
+      // the nearest segment, and the width there (a path whose width varies along it: ws, one per point)
+      let d = Infinity, wl = w;
+      for (let s = 0; s + 1 < P.length; s++) {
+        const ds = segDist(x, y, P[s], P[s + 1]);
+        if (!ws) { d = Math.min(d, ds); continue; }
+        const ax = P[s + 1][0] - P[s][0], ay = P[s + 1][1] - P[s][1], l2 = ax * ax + ay * ay;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - P[s][0]) * ax + (y - P[s][1]) * ay) / l2)) : 0;
+        const wt = ws[s] + (ws[s + 1] - ws[s]) * t;
+        if (ds - wt / 2 < d - wl / 2) { d = ds; wl = wt; }
+      }
+      if (ws) d += (vnoise(x * 0.7 + 11, y * 0.7) - 0.5) * wl * 0.35;   // (a ragged edge)
+      dWear[q] = Math.min(dWear[q], d - wl / 2);
+      R[q] = Math.max(R[q], 1 - smooth(-wl * 0.15, wl * 0.4, d - wl / 2 + wl * 0.15));
+      // a trampled apron where the path starts and ends (a doorway, the road): wider, ragged; `apron` can leave one out
+      for (const [k, e] of [P[0], P[P.length - 1]].entries()) {
+        if (it.apron && !it.apron[k]) continue;
         const de = Math.hypot(x - e[0], y - e[1]) + (vnoise(x * 0.9 + 3, y * 0.9) - 0.5) * w * 0.8;
         R[q] = Math.max(R[q], (1 - smooth(w * 0.35, w * 0.85, de)) * 0.8);
       }
@@ -1297,13 +1307,14 @@ export function cloudify(root: THREE.Object3D) {
                 float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);
                 #else
                 // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
-                float pv = clDapPave.x; vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);
+                float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
                 #endif
                 // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
-                // the gaps between leaves in a patch are hot sun pools (clDap.y), tamed more than the shade off the lawn, and held
+                // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
                 // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
-                float pool = min(lp.y * clDap.y * pv * pv, 0.6), lf = lp.x * pv;
-                reflectedLight.directDiffuse *= mix(vec3(1.0 + pool), vec3(0.25, 0.29, 0.52) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
+                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv;   // (on paving at its hint's strength, like the shade)
+                // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
+                reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.25, 0.29, 0.52) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
                 reflectedLight.indirectDiffuse *= (1.0 - 0.3 * clShadeK.w * lf) * mix(vec3(1.0), vec3(0.88, 0.9, 1.12), lf); }   // its sky cool too: violet-blue shade, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;

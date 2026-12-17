@@ -11,7 +11,8 @@ and the shader's weathered half (kit-stones.ts) reads `look` as two vec4s:
     chip    how chipped and uneven the stones' rims are (1)
     grass   grass growing over the stones toward the lawn (1)
     mortar  0: the joints are earth and moss (weathered); 1: the joints are filled with the style's `jointc` (lime
-            mortar, sand), still fading into the ground past the stone
+            mortar, sand), still fading into the ground past the stone. Only for styles in kit-stones.ts OWN_JOINTS:
+            the others' joints are pale mortar by rule, from their palette (why: code/2026-12-17-light-joints)
     drift   broad drifts of tone and warmth along the road, over a few metres (0)
     odd     the share of odd stones: a repair in darker or warmer stone (0)
     bury    worn stones half swallowed by the ground, the edge wandering across them (0)

@@ -2010,8 +2010,8 @@ export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number
   );
   return faces;
 }
-/** A ramp's foot on its open side: u the end pier runs along, m its top stands over the coping's, u it stands proud of the coping's inner side, m its plinth-course base stands out round the plinth, m the low kerb past it stands over the paving, m it is wide (in from the wall's face). */
-export const RAMP_FOOT = { block: 0.6, rise: 0.08, proud: 0.05, pierBase: 0.05, kerb: 0.08, kerbW: 0.2 };
+/** A ramp's foot on its open side: u the end pier runs along, m its top stands over the coping's, u it stands proud of the coping's inner side, m its plinth-course base stands out round the plinth, m the low kerb past it stands over the paving, m it is wide (in from the wall's face), m its outer face runs down (to the ground where the wall is lower), m it stands proud of the wall. */
+export const RAMP_FOOT = { block: 0.6, rise: 0.08, proud: 0.05, pierBase: 0.05, kerb: 0.08, kerbW: 0.2, deep: 0.3, lip: 0.03 };
 /**
  * A ramp's open side at its foot, as a builder would end it: the sloped coping stops where its underside comes down to
  * WALL_PLINTH.under over the plinth's top, into an end pier standing on the ground (its base the plinth course wrapped
@@ -2060,16 +2060,18 @@ export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: nu
   const ring = (c0: number, c1: number, t0: number, t1: number) => WALL_FEET.push({ pts: [P(c0, t0, 0), P(c1, t0, 0), P(c1, t1, 0), P(c0, t1, 0)].map((q): Pt => [q[0], q[1]]), h: floor, lap: false });
   ring(cOut, across(WALL_PLINTH.out + pb), b0 - pb / 0.6, b1 + pb / 0.6);
   // past it: a low kerb of the dressed stone riding the slope down to the ground on the side wall's top
-  const kh = RAMP_FOOT.kerb, kin = cOut - (sg * RAMP_FOOT.kerbW) / 0.6, N = 8, kt = (t: number, dz: number) => Math.max(floor, top(t)) + dz;
+  const slopeT = (top(tStart) - top(tEnd)) / Math.max(1e-6, (tEnd - tStart) * 0.6), slopeK = Math.hypot(1, slopeT), kh = RAMP_FOOT.kerb, kin = cOut - (sg * RAMP_FOOT.kerbW) / 0.6, kpo = cOut + (sg * RAMP_FOOT.lip) / 0.6, kd = (t: number) => Math.max(floor - 0.02, top(t) - RAMP_FOOT.deep), N = 8, kt = (t: number, dz: number) => Math.max(floor, top(t)) + dz;
   for (let k = 0; k < N; k++) {
     const ta = b1 - 0.05 + ((tEnd - b1 + 0.05) * k) / N, tb = b1 - 0.05 + ((tEnd - b1 + 0.05) * (k + 1)) / N;
-    // (the kerb a narrow stone on the wall's outer edge; between it and the paving the strip's top lies flush with the paving)
-    cope.push({ pts: [P(cin, ta, top(ta) - 0.004), P(cin, tb, top(tb) - 0.004), P(kin, tb, top(tb) - 0.004), P(kin, ta, top(ta) - 0.004)], out: [0, 0, 1] },
-      { pts: [P(kin, ta, kt(ta, kh)), P(cpo, ta, kt(ta, kh)), P(cpo, tb, kt(tb, kh)), P(kin, tb, kt(tb, kh))], out: [0, 0, 1] },
-      { pts: [P(cpo, ta, kt(ta, -0.02)), P(cpo, tb, kt(tb, -0.02)), P(cpo, tb, kt(tb, kh)), P(cpo, ta, kt(ta, kh))], out: o3 },
-      { pts: [P(kin, ta, kt(ta, -0.02)), P(kin, tb, kt(tb, -0.02)), P(kin, tb, kt(tb, kh)), P(kin, ta, kt(ta, kh))], out: [-o3[0], -o3[1], 0] });
+    // (the kerb a narrow stone on the wall's outer edge; the ramp's paving runs on to it; its sides laid along the slope)
+    const sv = (t: number, dz: number): [number, number] => [(t * 0.6 - (kt(t, 0) + dz) * slopeT) / slopeK, dz / slopeK];   // (u down the slope, v square to it: joints square to the slope)
+    cope.push({ pts: [P(kin, ta, kt(ta, kh)), P(kpo, ta, kt(ta, kh)), P(kpo, tb, kt(tb, kh)), P(kin, tb, kt(tb, kh))], out: [0, 0, 1] },
+      // (its outer face a little proud of the wall and RAMP_FOOT.deep deep, down to the ground where the wall is lower: a small lip
+      // casting a thin line, and no dark sliver of wall under it near the toe)
+      { pts: [P(kpo, ta, kd(ta)), P(kpo, tb, kd(tb)), P(kpo, tb, kt(tb, kh)), P(kpo, ta, kt(ta, kh))], out: o3, uv: [sv(ta, kd(ta) - kt(ta, 0)), sv(tb, kd(tb) - kt(tb, 0)), sv(tb, kh), sv(ta, kh)] },
+      { pts: [P(kin, ta, kt(ta, -0.02)), P(kin, tb, kt(tb, -0.02)), P(kin, tb, kt(tb, kh)), P(kin, ta, kt(ta, kh))], out: [-o3[0], -o3[1], 0], uv: [sv(ta, -0.02), sv(tb, -0.02), sv(tb, kh), sv(ta, kh)] });
   }
-  cope.push({ pts: [P(kin, tEnd, floor - 0.02), P(cpo, tEnd, floor - 0.02), P(cpo, tEnd, kt(tEnd, kh)), P(kin, tEnd, kt(tEnd, kh))], out: down });
+  cope.push({ pts: [P(kin, tEnd, floor - 0.02), P(kpo, tEnd, floor - 0.02), P(kpo, tEnd, kt(tEnd, kh)), P(kin, tEnd, kt(tEnd, kh))], out: down });
   ring(cOut, across(0.03), b1, tEnd);   // (the side wall's own foot past the pier)
   return { wall, cope, copeEnd: b0 + 0.1, block: { t: (b0 + b1) / 2, top: bt } };   // (the coping's end inside the pier: no shared face)
 }
@@ -2145,10 +2147,12 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       const foot = h.kind === 'drop' && !h.secs.length ? rampFoot(P, top, sg, cOut, cin, cpo, th, tStart, tEnd, z0, h.floor, [ax, ay], [ox, oy], rail?.to == null) : null;
       if (foot) { wall.push(...foot.wall); cope.push(...foot.cope); }
       const t0 = tStart, t1 = foot?.copeEnd ?? tEnd;
+      // (its sides' stone laid along the slope, its joints square to it, not plumb)
+      const cT = (it.h - it.low!) / (L * 0.6), ck = Math.hypot(1, cT), cv = (t: number, dz: number): [number, number] => [(t * 0.6 - (top(t) + dz) * cT) / ck, dz / ck];
       // (its own plain stone: it rides the slope, so a foot's grime measured from the strip's floor would blacken it)
       cope.push({ pts: [q(cin, t0, th), q(cpo, t0, th), q(cpo, t1, th), q(cin, t1, th)], out: [0, 0, 1] },
-        { pts: [q(cpo, t0, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cpo, t0, th)], out: o3 },
-        { pts: [q(cin, t0, -0.02), q(cin, t1, -0.02), q(cin, t1, th), q(cin, t0, th)], out: [-o3[0], -o3[1], 0] },
+        { pts: [q(cpo, t0, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cpo, t0, th)], out: o3, uv: [cv(t0, -0.02), cv(t1, -0.02), cv(t1, th), cv(t0, th)] },
+        { pts: [q(cin, t0, -0.02), q(cin, t1, -0.02), q(cin, t1, th), q(cin, t0, th)], out: [-o3[0], -o3[1], 0], uv: [cv(t0, -0.02), cv(t1, -0.02), cv(t1, th), cv(t0, th)] },
         { pts: [q(cin, t0, -0.02), q(cpo, t0, -0.02), q(cpo, t0, th), q(cin, t0, th)], out: up3 },
         { pts: [q(cin, t1, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cin, t1, th)], out: down });
       // the balustrade on it, following the slope, with piers between (as on a flight's cheeks)

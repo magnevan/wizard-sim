@@ -123,7 +123,7 @@ lane, cW, cE1, cEdge, west_end = (0, -116), (-47, -47), (40, -47), (109, -47), (
 ROADS = [
     [(34, -132), (30, -114), (25, -98), (10, -98), (0, -102), lane, (-62, -116)],                               # S: the start to the yard
     [(0, -150), (0, -80)],                                                                                    # the north road
-    [cEdge, (160, -62), (225, -58), (260, -58), (260, -50)],                                                  # A: the main gate to the bridge
+    [(92, -47), cEdge, (160, -62), (225, -58), (260, -58), (260, -50)],                                       # A: the court's east gate to the bridge (from its kerb: no lawn gap)
     [(390, -50), (392, -70), (362, -120), (318, -152), (298, -156)],                                          # B: the plateau east of the gorge
     [(57, -80), (74, -110), (118, -128), (170, -128), (208, -128)],                                           # D: the gorge path
     [(165, -104), (140, -78), (124, -58), cEdge],                                                             # E: the cistern to the main gate
@@ -248,6 +248,18 @@ objects = [
     {'kind': 'vignette', 'id': 'standing-stone', 'piece': 'dress.standing-stone', 'at': [cx(374), cy(-6)], 'front': 'W', 'name': 'a standing stone on the shore'},
     {'kind': 'vignette', 'id': 'mossy-log', 'piece': 'dress.mossy-log', 'at': [cx(368), cy(-78)], 'front': 'S', 'name': "a fallen log beside walk B's lawn run"},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
+    # the two walks the route review found empty (walk-2026-12-17, A-08 to A-09 and B-03 to B-05), dressed by recipe: a
+    # field wall along one side (the far side on walk A), lamps at walk A's junction with the cistern road, a bench where each path widens
+    # (the planting is planting.py's s-gate-east and s-shore)
+    # (on the far side: the walked line keeps to the road's south edge, and the junction's fillet widens the paving south)
+    {'kind': 'fence', 'id': 'wall-gate-east', 'name': "a field wall along walk A's north side, past the cistern road", 'style': 'field',
+     'pts': [[cx(137.7), cy(-63.8)], [cx(157.7), cy(-69.7)]]},
+    {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
+     'pts': [[cx(397), cy(14)], [cx(398), cy(-36)]]},
+    {'kind': 'vignette', 'id': 'lamp-junction-n', 'piece': 'dress.lamp', 'at': [cx(102), cy(-53.5)], 'front': 'S', 'name': "a lamp at walk A's junction with the cistern road, north"},
+    {'kind': 'vignette', 'id': 'lamp-junction-s', 'piece': 'dress.lamp', 'at': [cx(112), cy(-40.5)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, south"},
+    {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(103), cy(-40.2)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},
+    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(394.5), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
 # the three the sheet drew, each with the spot it shows (<id>-at)

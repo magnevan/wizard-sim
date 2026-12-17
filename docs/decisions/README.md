@@ -212,6 +212,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [Road junctions are rounded by rule](code/2026-12-17-road-junction-fillets.md)
 - 2026-12-17 · [Scattered grown trees keep the planting recipe's room](code/2026-12-17-scatter-grown-trees.md)
 - 2026-12-17 · [An open paved square's margins dressed by rule: clumps of stores at the wall foot](code/2026-12-17-square-margins.md)
+- 2026-12-17 · [Stand-in blocks and flat stone floors are compile warnings; the campus at A-09 is two academy ranges](code/2026-12-17-stand-in-blocks-warn.md)
 - 2026-12-17 · [A threshold course where two road materials meet](code/2026-12-17-threshold-courses.md)
 - 2026-12-17 · [Trodden earth only at a road's margins](code/2026-12-17-trodden-earth-at-the-margins.md)
 - 2026-12-16 · [The battery dressed by the court's formal style; one vine per wall section across dressings](code/2026-12-16-battery-dressed.md)

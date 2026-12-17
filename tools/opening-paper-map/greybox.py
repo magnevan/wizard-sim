@@ -23,6 +23,8 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
     ('K', 't-basin', "the cistern's basin", -0.9, 'basin', 'steps', True),   # a dry basin (why: code/2026-12-17-dry-basin)
+    ('c', 't-campus-yard', "the yard between the academy's ranges on the cistern's rise", 0, 'flags', 'open', True),
+    ('a', 't-campus-apron', "the apron of setts before the academy's front range", 0, 'setts', 'open', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
     ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
@@ -134,7 +136,7 @@ for r in ROADS: line('R', r, 4, only='A')
 
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
-from road_fillet import fillet  # noqa: E402
+from road_fillet import fillet, pave_slivers  # noqa: E402
 
 fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road legs
 for r in SHORE_ROADS: line('r', r, 4, only='E')
@@ -157,7 +159,8 @@ for c, r in GROVES:
 # the start, the yard, the cistern
 rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
-disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 28, only='G')
+# the basin's radius leaves the rim 3 u or more between its steps and the academy's ranges (why: code/2026-12-17-stand-in-blocks-warn)
+disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 24, only='G')
 # the campus: placeholders for the academy's buildings, and the pylons
 # the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (the objects
 # hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
@@ -169,7 +172,18 @@ for x, y, w_, h_ in FRONTS: rect('B', x, y, x + w_, y + h_, only='A')
 # the ring round the drill yard stops at the yard's east edge (x -62, where its place is set over it): past it a sliver stood on the lane gate's road
 paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1] < YC[1] - 8 and p[0] < -61, only='AY')
 disc('B', (-272, -108), 12, only='A')
-for sx, sy in ((198, -100), (194, -84), (182, -74)): rect('B', sx - 6, sy - 4, sx + 6, sy + 4, only='AG')
+# the academy's wing on the cistern's rise, east of the courtyard: real buildings (range-academy), each on flat ground of
+# its own ('k'); campus_buildings() below turns each rect into a building, its front to the nearest road and its
+# storeys climbing with distance from it (the camera looks north, so the one nearest the road is the lowest) (why: code/2026-12-17-stand-in-blocks-warn)
+CAMPUS = [(192, -94, 24, 8), (176, -78, 24, 8)]   # x, y, w, h (u): the range up the rise, the range by the road
+# between them a yard of the start court's flags, before the front one an apron of setts down to the road; lawn round
+# both. Painted first, the halls' ground over them, so each floor runs a little under the ranges' walls. The yard stops
+# on the cistern's rim, clear of the basin
+rect('c', 186, -88, 216, -76, only='AGz'); rect('a', 172, -70, 204, -65, only='AGz')
+for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AGzca')
+# a one-cell strip of lawn left between two paved floors (here between the apron and the road) is paved over by rule
+# (why: code/2026-12-17-stand-in-blocks-warn)
+pave_slivers(grid, ('a', 'c', 'H', 'Y', 'G', 'R', 'r'), 'A')
 for i in range(9):
     px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5, 6) else 'P', px - 2, -218, px, -216)
 
@@ -213,7 +227,29 @@ RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
 def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
+def campus_buildings(rects, road='R', piece='range-academy'):
+    """A building per rect (x, y, w, h in u): piece standing in its middle, its front to the side facing the nearest
+    road cell, its range as long as the rect along that front; storeys 2 for the rect nearest a road, 3 behind it."""
+    roads = [wpt(i, j) for j in range(NY) for i in range(NX) if grid[j][i] == road]
+    found = []
+    for x, y, w_, h_ in rects:
+        mx, my = x + w_ / 2, y + h_ / 2
+        rx, ry = min(roads, key=lambda p: math.hypot(p[0] - mx, p[1] - my))
+        dx, dy = rx - mx, ry - my
+        front = ('E' if dx > 0 else 'W') if abs(dx) * h_ > abs(dy) * w_ else ('S' if dy > 0 else 'N')
+        found.append((math.hypot(dx, dy), (x, y, w_, h_, mx, my, front)))
+    near = min(d for d, _ in found)
+    out = []
+    for k, (d, (x, y, w_, h_, mx, my, front)) in enumerate(found, 1):
+        length = (w_ if front in 'NS' else h_) / G * 1.2   # metres along the front (a range's length is in metres, building_range.py)
+        out.append({'kind': 'building', 'id': f'campus-{k}', 'building': piece, 'at': [cx(mx), cy(my)], 'front': front,
+                    'range': {'length': length, 'storeys': 2 if d == near else 3},
+                    'name': f"the academy's wing on the cistern's rise: {'its front range, by the road' if d == near else 'a range climbing the rise behind'}"})
+    return out
+
+
 objects = [
+    *campus_buildings(CAMPUS),
     *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
        'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],

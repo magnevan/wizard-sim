@@ -16,6 +16,9 @@ topic: 3D view
   - Only part of the lobe's turn from the sun counts again (0.6 to 1), so the shade side stays soft.
 - Blossoms keep a floor of 0.5 in deep shade, weighted by their blossom share. They still visibly drop.
 
+- Blossoms get the same light's colour on top: the sun's warmth on their lit side and the sky's blue in shade, never paper white. The sprite's own value moves a blossom half as far as it moves a leaf, so neighbouring florets differ softly at game camera instead of reading as speckle.
+- The contact patch under each plant stays dark out past the plant's edge (about 0.3 at 80% of its radius), so a bush sits on the lawn. It keeps the recipe's size: a wider flat patch is cut by the lawn's bumps into a hard arc.
+
 **Rejected.** Lowering the ramp's lit end in shadow. That would lose the cool shift that cast and leaf shade give the lawn, and would leave bushes under trees unshaded by leaf shade.
 
 **Consequences.** It's shader arithmetic only: it adds no scene nodes, meshes or passes. Plants now sit in the same light as the ground beside them.

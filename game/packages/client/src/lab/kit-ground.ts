@@ -481,9 +481,10 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       patch[q] = Math.max(patch[q], (1 - smooth(0.5 * run, 1.6 * run, dHard[q] + (vnoise(x * 1.9 + 5, y * 1.9) - 0.5) * 0.4)) * 0.9);
     }
     if (dHard[q] < 1.2) continue;
-    // (fewer, and more of them near paths, where feet stray)
-    const v = vnoise(x * 0.2 + 51, y * 0.2 + 7) * 0.7 + vnoise(x * 0.55 + 3, y * 0.55) * 0.3 + 0.08 * (1 - smooth(1, 4, dWear[q]));
-    patch[q] = Math.max(patch[q], smooth(0.73, 0.85, v) * 0.85);
+    // (fewer, and more of them near paths, where feet stray; out in the open, about half as many as near one;
+    // why: code/2026-12-17-trodden-earth-patches)
+    const v = vnoise(x * 0.2 + 51, y * 0.2 + 7) * 0.7 + vnoise(x * 0.55 + 3, y * 0.55) * 0.3 + 0.08 * (1 - smooth(1, 4, dWear[q])), far = smooth(3, 8, Math.min(dWear[q], dHard[q]));
+    patch[q] = Math.max(patch[q], smooth(0.73 + 0.05 * far, 0.85 + 0.04 * far, v) * 0.85);
   }
   // long grass: away from hard ground and paths
   for (let q = 0; q < N; q++) {
@@ -754,7 +755,7 @@ vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shad
 // boot scale, the tile's fine grain under them: three scales, as the Codex targets paint it.
 vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
   vec3 e = grHex(t, p / tile, grDx / tile, grDy / tile);
-  e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.88) * vec3(1.3, 1.2, 0.8);     // packed earth: a sunlit ochre tan, lighter than the grass
+  e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.72) * vec3(1.1, 0.98, 0.78);     // packed earth: a trodden mid brown, a little darker than the grass, not orange
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
   e *= 0.86 + 0.28 * sw;                                                              // the ground's swells and dips
   // turned soil: the painted tile browned toward a medium chocolate (it is painted redder and darker), its clods

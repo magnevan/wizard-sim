@@ -244,9 +244,10 @@ export function dropGroundSlab(root: THREE.Object3D, skip: number) {
 /**
  * The made models repainted in the walls' dressed stone (inTrimStone) wherever they stand, in every room: the
  * balustrade and its piers on the walls' cornice (kit-masonry.ts; their pink sandstone), and the court's free-standing
- * piers, the round banner column and the square gate pier. why: code/2026-12-16-steps-as-runs, code/2026-12-16-old-models-retint
+ * piers, the round banner column and the square gate pier, and the battery's defence towers' pedestals (their pink and
+ * brown checker stone; the gilt and blue enamel stay). why: code/2026-12-16-steps-as-runs, code/2026-12-16-old-models-retint
  */
-const TRIM_STONE = ['balustrade', 'pier', 'pier-round', 'gate-pier'];
+const TRIM_STONE = ['balustrade', 'pier', 'pier-round', 'gate-pier', 'defence-tower'];
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};

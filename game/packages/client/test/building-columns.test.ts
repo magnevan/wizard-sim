@@ -6,7 +6,7 @@ import { newCourse, newPiers, trim, trimParts } from '../src/lab/building/trim';
 
 // 6 m by 4 m, 5 m tall
 const porch = (): Volume => ({ id: 'p', name: 'porch', poly: [[0, 0], [6, 0], [6, 4], [0, 4]] as Pt[], base: 0, top: 5, roof: defaultRoof(), colonnade: { ...newColonnade(), spacing: 2.4, width: 0.5, beam: 0.6 } });
-const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, volumes });
+const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, plinth: false, volumes });
 
 describe('building columns', () => {
   it('columns stand along each wall, the corner ones shared', () => {

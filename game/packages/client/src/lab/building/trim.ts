@@ -56,6 +56,20 @@ export type Stone = { courses?: Course[]; piers?: Piers[] };
 /** The stonework a volume wears: its style's when it names one, else its own. */
 export const stoneOf = (v: Volume, doc: Building): Stone => (v.style ? doc.styles?.[v.style] : undefined) ?? v;
 const heightOf = (p: Profile) => Math.max(...p.pts.map((q) => q[1]));
+/** The plinth every wall standing on the ground wears when its volume draws none of its own: the plinth moulding at half size (0.42 m tall, 0.08 m out). */
+export const DEFAULT_PLINTH: Course = { id: 'plinth', name: 'plinth', profile: 'plinth', at: 0, from: 'base', scale: 0.5, wrap: true };
+/** Whether a course is a plinth: drawn from the volume's base, at its foot. */
+export const isPlinth = (c: Course) => c.from === 'base' && c.at < 0.05;
+/**
+ * The courses a volume is drawn with: its stonework's, and, for a volume standing on the ground (base 0.05 m or
+ * lower) that has no plinth of its own, DEFAULT_PLINTH, unless the file says `plinth: false`. A plinth is the
+ * default, so walls meet the ground on a base course by rule.
+ * why: code/2026-12-16-plinths-by-rule
+ */
+export function coursesOf(v: Volume, doc: Building): Course[] {
+  const own = stoneOf(v, doc).courses ?? [];
+  return doc.plinth === false || v.base > 0.05 || own.some(isPlinth) ? own : [DEFAULT_PLINTH, ...own];
+}
 
 const STARTS: Record<string, Omit<Course, 'id'>> = {
   plinth: { name: 'plinth', profile: 'plinth', at: 0, from: 'base', scale: 1, wrap: true },
@@ -305,7 +319,7 @@ function stepFaces(v: Volume, cell: number): Face[] {
 
 /** One volume's stonework, a part per course and per pier set (keyed 'c:<id>' and 'p:<id>') and one for its stairs ('s:steps'), in metres. */
 export function trimParts(v: Volume, doc: Building): { key: string; faces: Face[] }[] {
-  const { courses = [], piers = [] } = stoneOf(v, doc), parts: { key: string; faces: Face[] }[] = [];
+  const { piers = [] } = stoneOf(v, doc), courses = coursesOf(v, doc), parts: { key: string; faces: Face[] }[] = [];
   if (v.steps?.walls.length) parts.push({ key: 's:steps', faces: stepFaces(v, doc.cell) });
   if (!courses.length && !piers.length) return parts;
   const m = (poly: Pt[]) => wound(poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);

@@ -95,6 +95,12 @@ def blocking(piece):
     return bool((pc.get('grow') or {}).get('kind')) and pc.get('height', 0) > 0.3
 
 
+def tree_reach(piece):
+    """u: how far a grown tree's crown reaches from its trunk (planting.py crown()), or 0 for anything else."""
+    g = (KIT['pieces'].get(piece, {}).get('grow') or {})
+    return g['r'] * (1.29 if g.get('birch') else 1.37) / 0.6 if g.get('kind') == 'tree' else 0.0
+
+
 def crown_disc(it, G):
     """A tree's forest floor in cells: a ragged patch under the heart of its crown, its size varied per tree (0.45 to 0.8
     of the reach) and set a little off the trunk, with one to three bites of grass in it; or None for anything but a
@@ -1406,7 +1412,7 @@ def compile_scene(sc):
             err('scatter', f"{label(s_)}: no floor for {s_.get('terrace')!r} or no known pieces", None, [s_['id']], 'warning'); continue
         rng = random.Random(s_.get('seed', s_['id']))
         step = s_.get('spacing', 7.0) / G; inner = ground.buffer(-s_.get('margin', 1.0)); jit = s_.get('jitter', 0.4); keep = s_.get('chance', 1.0)
-        x0, y0, x1, y1 = ground.bounds; n = 0
+        x0, y0, x1, y1 = ground.bounds; n = 0; trees_ = []
         yy = y0
         while yy <= y1 and n < 600:
             xx = x0
@@ -1414,6 +1420,16 @@ def compile_scene(sc):
                 px, py = xx + rng.uniform(-jit, jit) * step, yy + rng.uniform(-jit, jit) * step
                 if inner.contains(Point(px, py)) and (keep >= 1 or rng.random() < keep):
                     pc_ = rng.choice(pieces)
+                    # a grown tree keeps the planting recipe's room: its trunk at least 0.6 of the two crowns from every
+                    # other tree of the scatter (crowns touch, never fuse), else the smallest tree there, else nothing
+                    # (why: code/2026-12-17-scatter-grown-trees)
+                    if tree_reach(pc_):
+                        fit = lambda t: all(math.hypot(px * G - tx, py * G - ty) >= 0.6 * (tree_reach(t) + tr) for tx, ty, tr in trees_)
+                        if not fit(pc_):
+                            small = min((p for p in pieces if tree_reach(p)), key=tree_reach)
+                            if not fit(small): xx += step; continue
+                            pc_ = small
+                        trees_.append((px * G, py * G, tree_reach(pc_)))
                     inst.append(dict(p=pc_, x=px * G, y=py * G, h=T[tg]['h'], rot=rng.uniform(-math.pi, math.pi), src=s_['id'], **vary(pc_, rng)))
                     n += 1
                 xx += step

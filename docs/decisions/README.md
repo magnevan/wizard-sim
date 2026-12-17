@@ -73,6 +73,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-17 · [The opening's light: golden mood with colour grade 3](design/2026-12-17-golden-light.md)
 - 2026-12-17 · [Procedural for shape and placement, painted textures for organic surfaces](design/2026-12-17-painted-organic-surfaces.md)
 - 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
 - 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
@@ -111,6 +112,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [A cliff's foot on the lawn gets damp earth, tall grass and fallen stones by rule, and its rock sinks deeper there](code/2026-12-17-cliff-foot.md)
 - 2026-12-17 · [A cliff's bare side wears a painted cliff tile with its height in the alpha, and the rock run's ledges are lit](code/2026-12-17-cliff-side-relief.md)
 - 2026-12-17 · [Foliage takes the scene's light, as the ground does](code/2026-12-17-foliage-takes-the-scene-light.md)
+- 2026-12-17 · [The golden grade and mood: light toward the Astra repaints](code/2026-12-17-golden-grade.md)
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Kit-drawn walls stand on a plinth course in the walls' stone, ringed by contact; a flight's cheek is a coursed wall](code/2026-12-17-kit-wall-plinths.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)

@@ -5,7 +5,7 @@ topic: 3D view
 ---
 # The colour grade's spell mask: the effects drawn again, after the frame
 
-**Context.** The grade (view3d/fx/stage.ts, `?grade=`, off by default) must leave spell colours exact. Its first mask copied the world's picture out of the multisampled frame target before the effects, then drew the effects on into the same target. A review found five faults:
+**Context.** The grade (view3d/fx/stage.ts, `?grade=`; on in the opening, whose golden mood takes grade 3: [golden grade](2026-12-17-golden-grade.md)) must leave spell colours exact. Its first mask copied the world's picture out of the multisampled frame target before the effects, then drew the effects on into the same target. A review found five faults:
 - three resolves a multisampled target when it is left, then discards its colour, so drawing into it again after that copy is undefined on tiled GPUs;
 - the mask weighed differences by luma, so faint blue and violet effects, and additive effects under about 2% of a bright background, were graded;
 - the tone-mapped target ignored the pixelated setting;

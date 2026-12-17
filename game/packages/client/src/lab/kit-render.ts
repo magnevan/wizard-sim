@@ -2067,8 +2067,8 @@ export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number
   );
   return faces;
 }
-/** A ramp's foot on its open side: u the end pier runs along, m its top stands over the coping's, u it stands proud of the coping's inner side, m its plinth-course base stands out round the plinth; m the coping past it is wide (in from the wall's face), m it stands proud of the wall; the foot pier at the toe: u along, m its shaft's least height, m its base course's height, m the base steps out, m its shaft stands proud of the wall, m its cap, m the cap overhangs. */
-export const RAMP_FOOT = { block: 0.6, rise: 0.08, proud: 0.05, pierBase: 0.05, copeW: 0.34, lip: 0.03, footBlock: 0.7, footH: 0.48, footBase: 0.14, footStep: 0.05, footProud: 0.08, cap: 0.06, capOver: 0.025 };
+/** A ramp's foot on its open side: u the end pier runs along, m its top stands over the coping's, u it stands proud of the coping's inner side, m its plinth-course base stands out round the plinth; m the coping past it is wide (in from the wall's face), m thick, m it stands proud of the wall; the foot pier at the toe: u along, m its shaft's least height, m its base course's height, m the base steps out, m its shaft stands proud of the wall, m its cap, m the cap overhangs. */
+export const RAMP_FOOT = { block: 0.6, rise: 0.08, proud: 0.05, pierBase: 0.05, copeW: 0.34, copeH: 0.13, lip: 0.03, footBlock: 0.7, footH: 0.38, footBase: 0.12, footStep: 0.07, footProud: 0.08, cap: 0.06, capOver: 0.04 };
 /**
  * A ramp's open side at its foot, as a builder would end it: the sloped coping stops where its underside comes down to
  * WALL_PLINTH.under over the plinth's top, into an end pier standing on the ground (its base the plinth course wrapped
@@ -2127,10 +2127,10 @@ export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: nu
     const cv = (t: number, dz: number): [number, number] => [(t * 0.6 - (top(t) + dz) * slopeT) / slopeK, dz / slopeK];   // (joints square to the slope)
     // (slender: F.copeW m wide over the wall's outer edge, F.lip proud of its face; the ramp's paving runs on to it)
     const ca = b1 - 0.1, cb = f0 + 0.1, ci = across(-F.copeW), co = across(F.lip);
-    cope.push({ pts: [q(ci, ca, th), q(co, ca, th), q(co, cb, th), q(ci, cb, th)], out: [0, 0, 1] },
-      { pts: [q(co, ca, -0.02), q(co, cb, -0.02), q(co, cb, th), q(co, ca, th)], out: o3, uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, th), cv(ca, th)] },
-      { pts: [q(ci, ca, -0.02), q(ci, cb, -0.02), q(ci, cb, th), q(ci, ca, th)], out: [-o3[0], -o3[1], 0], uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, th), cv(ca, th)] });
-    const st = F.footStep / 0.6, sTop = floor + F.footBase, shTop = Math.max(top(f0) + th + F.rise, floor + F.footH), fo = across(F.footProud), fi = ci - sg * RAMP_FOOT.proud;
+    cope.push({ pts: [q(ci, ca, F.copeH), q(co, ca, F.copeH), q(co, cb, F.copeH), q(ci, cb, F.copeH)], out: [0, 0, 1] },
+      { pts: [q(co, ca, -0.02), q(co, cb, -0.02), q(co, cb, F.copeH), q(co, ca, F.copeH)], out: o3, uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, F.copeH), cv(ca, F.copeH)] },
+      { pts: [q(ci, ca, -0.02), q(ci, cb, -0.02), q(ci, cb, F.copeH), q(ci, ca, F.copeH)], out: [-o3[0], -o3[1], 0], uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, F.copeH), cv(ca, F.copeH)] });
+    const st = F.footStep / 0.6, sTop = floor + F.footBase, shTop = Math.max(top(f0) + F.copeH + F.rise, floor + F.footH), fo = across(F.footProud), fi = ci - sg * RAMP_FOOT.proud;
     box(wall, fi - sg * st, fo + sg * st, f0 - st, f1 + st, z0, sTop);
     box(cope, fi, fo, f0, f1, sTop - 0.01, shTop);
     box(cope, fi - sg * F.capOver / 0.6, fo + sg * F.capOver / 0.6, f0 - F.capOver / 0.6, f1 + F.capOver / 0.6, shTop - 0.005, shTop + F.cap);

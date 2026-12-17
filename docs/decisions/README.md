@@ -106,6 +106,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
 - 2026-12-16 · [Things meet the floor through a contact film, a lawn lap and moss at the foot](code/2026-12-16-contact-at-the-foot.md)
@@ -185,6 +186,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-17 · [An open paved square's margins dressed by rule: clumps of stores at the wall foot](code/2026-12-17-square-margins.md)
 - 2026-12-16 · [The battery dressed by the court's formal style; one vine per wall section across dressings](code/2026-12-16-battery-dressed.md)
 - 2026-12-16 · [A gatehouse on a road under the camera is a tower and lodge, a low pier, and two arched screens splayed between them](code/2026-12-16-gatehouse-splayed-screens.md)
 - 2026-12-16 · [Greybox lamps ship as the made lamp; a greybox piece left in a room is a warning](code/2026-12-16-greybox-lamps-made.md)
@@ -204,6 +206,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)
+- 2026-12-16 · [New source meshes live outside git, in one folder every worktree shares](code/2026-12-16-source-meshes-outside-git.md)
 - 2026-12-14 · [fx-sheet reuses the server on 5199 only when it serves this checkout](code/2026-12-14-fx-sheet-reuses-only-its-own-server.md)
 - 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
 - 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)

@@ -26,6 +26,8 @@ npm run check:webrtc   # the same as check:net over real WebRTC (needs internet:
 npm run check:net3d    # the same as check:net (kept as a name)
 npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
 npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every ~22 u along each of the seven walks (scripts/walk-film.mjs; --only S,A; shots/walk-film)
+npm run film:walks -- --warm --only S --frames 3-5   # the same through the warm render server: the room stays loaded between runs (Renders, below)
+npm run render:serve   # that server by hand (scripts/render-server.mjs; film:walks --warm starts it for you)
 npm run clip:fade -- shots/fade.mp4 --from -60,-49 --to -125,-49 --gpu   # two wizards walking a line, to judge what fades out of their way (scripts/fade-clip.mjs)
 node scripts/foliage-shot.mjs out.png --q "floor=cobble"   # (--frames 60 --dt 0.1 films the wind) the foliage lab (foliage.html: plants grown in code, lab/foliage.ts) from a dev server on port 5197
 npm run shot:lab -- out 32,26 --query "layout=patch-b"   # a lab page (--page kit3d, the default) from the dev server, one shot per x,y (shots/lab)
@@ -63,6 +65,19 @@ npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real 
 One-off scripts with no npm entry (run after `npm run build`; each prints its usage in its first lines):
 - **Clips:** `node scripts/clip-paths.mjs <file.glb> [clip]` prints where a clip moves the hands, chest and hips in the body's own frame (forward, up, side; the chest's turn; which way the right hand travels), to check that a bought clip does what its prompt said before it goes in.
 - **Performance:** `perf-sim` (sim timing in node), `gpu-info` (which GPU a `--gpu` perf run used).
+
+### Renders: stills from a cloud session
+
+A cloud container draws with SwiftShader, Chrome's CPU renderer, so a still of the opening costs seconds a draw, and a cold run first starts a dev server and Chrome and loads the room (about 2 min for `opening`). `scripts/walk-film.mjs` is the tool builders film with; how to keep it quick (measured on 2026-12-17: ten stills of walk S took 583 s before, 229 s warm; one changed still about 23 s warm):
+
+- **Keep it warm:** `--warm` sends the job to this worktree's render server (`scripts/render-server.mjs`) and starts it in the background if none answers. Its first run loads the room as usual; later runs skip the load. An edit to code or content reloads its page by itself (the dev server's reload), and a job waits for that load. It serves one worktree (its port comes from the worktree's path, or `RENDER_PORT`), holds one of the two render slots, and exits after 30 idle minutes (log: `shots/render-server.log`; `curl -X POST 127.0.0.1:<port>/stop` stops it).
+- **Wait by blocking:** the call returns when the frames are written. Run it in the foreground with a timeout up to 10 min; a longer batch runs in the background and you end the turn (you are told when it exits). Never `sleep` and check a log.
+- **Film only what changed:** `--only S,A` (walks), `--frames 3,7-9` (frames of each walk by number), `--at x,y,deg;x,y,deg` (any sim points). A full re-film is for milestones.
+- **Draft size, opt-in:** `--draft` films 960x540, captioned DRAFT, about 2.5 times as fast (ten stills of S: 92 s warm). For placement and layout loops only: judging the look (texture, light, colour, edges) and anything sent to the lead or the user stays at the full-HD default.
+- **Scene subset, opt-in:** `--near [margin]` builds only the kit pieces within margin u (default 40) of the frames' points (`?kitnear=`). It loads in about 105 s instead of 130 but draws about as fast; what stands outside the box is missing, shadows too. For a quick check of one spot on a cold run, not for look checks.
+- **Paths:** walk_check.py's paths are kept (by the district room file, the sheet and `--every`), so only a changed room pays its 24 s again.
+- **Settle:** each still draws twice (`--settle 2`): the ground cache bakes the whole view on the first draw after the jump, and the fade settles on the second. why: code/2026-12-17-warm-render-server
+- On the laptop, `--gpu` films on its GPU, far faster; `--warm --gpu` works the same there.
 
 ### Profiling: finding what drops frames
 

@@ -19,7 +19,7 @@ import { loadStones } from '../lab/kit-stones';
 import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../lab/kit-render';
 import { heightGrid, heightIn } from '../lab/kit-bake';
 import type { Lamp } from '../lab/lamp-bake';
-import { optOn } from '../dev-options';
+import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
@@ -46,6 +46,23 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   opening: () => import('../lab/kit-opening.json'),
   district: () => import('../lab/kit-district.json'),
 };
+
+/**
+ * The scene with only the pieces whose extent meets a box (?kitnear=x0,y0,x1,y1, sim u), for stills of one part of a
+ * big room; the floors stay whole. Unchanged without a box.
+ */
+export function nearOnly(data: KitData, box: string | null): KitData {
+  const b = (box ?? '').split(',').map(Number);
+  if (b.length !== 4 || b.some((v) => !Number.isFinite(v))) return data;
+  const ox = data.size[0] / 2, oy = data.size[1] / 2;
+  const x0 = Math.min(b[0], b[2]) + ox, x1 = Math.max(b[0], b[2]) + ox, y0 = Math.min(b[1], b[3]) + oy, y1 = Math.max(b[1], b[3]) + oy;
+  // (a piece is tested by its ends, padded by its length: a long piece anchored outside can still reach in)
+  const instances = data.instances.filter((it) => {
+    const pad = it.len ?? it.range?.length ?? 0;
+    return Math.max(it.x, it.x2 ?? it.x) + pad >= x0 && Math.min(it.x, it.x2 ?? it.x) - pad <= x1 && Math.max(it.y, it.y2 ?? it.y) + pad >= y0 && Math.min(it.y, it.y2 ?? it.y) - pad <= y1;
+  });
+  return { ...data, instances };
+}
 
 /** Is there a compiled scene for this room? */
 export const hasScene = (room: string): boolean => Object.prototype.hasOwnProperty.call(SCENES, room);
@@ -107,7 +124,7 @@ export class KitScene {
     setKitPieces(pieces);
     const stones = loadStones(name);
     const mod = await SCENES[name]();
-    const data = (mod as unknown as { default: KitData }).default;
+    const data = nearOnly((mod as unknown as { default: KitData }).default, opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
       this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return loadKitArt(); });

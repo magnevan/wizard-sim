@@ -1114,11 +1114,11 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false): THRE
   if (!ART['cliff-run']) return null;
   const g = new THREE.Group();
   const sh = cliffScale(h, low), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - CLIFF.sink);
-  for (const { p, d: [dx, dy], t, each, flip } of cliffCopies(pts, h, low, inset)) {
+  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset)) {
     const o = ART['cliff-run'].clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
     f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
       .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
-    o.position.set(0, 0, cliffOut(inset)); o.scale.set((flip ? -1 : 1) * each / CLIFF.len, sh, sd);
+    o.position.set(0, 0, cliffOut(inset)); o.scale.set((flip ? -1 : 1) * span / CLIFF.len, sh, sd);
     f.add(o); g.add(f);
   }
   g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true; });

@@ -32,7 +32,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
-import { basinJoints, buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { basinJoints, buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 
@@ -1979,11 +1979,11 @@ export const wallFeet = (): readonly Foot[] => WALL_FEET;
  * up m) in plan metres; a, o: the unit ways across and along, in plan.
  * why: code/2026-12-17-kit-wall-plinths
  */
-export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number, sg: number, t0: number, t1: number, z0: number, floor: number, a: Pt, o: Pt, topAt?: (t: number) => number): Face[] {
+export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number, sg: number, t0: number, t1: number, z0: number, floor: number, a: Pt, o: Pt, topAt?: (t: number) => number, hgt = WALL_PLINTH.h, chamfer = 0): Face[] {
   const pa = c, pb = c + (sg * WALL_PLINTH.out) / 0.6, pi = pb - (sg * WALL_PLINTH.bevel) / 0.6;
   // a level course, ending where a sloped wall top (topAt, linear in t) comes down to within WALL_PLINTH.under of it:
   // the wall's slope runs on to the ground past its end, never down through it
-  const clear = (t: number) => (topAt ? topAt(t) - WALL_PLINTH.under - floor - WALL_PLINTH.h : 1);
+  const clear = (t: number) => (topAt ? topAt(t) - WALL_PLINTH.under - floor - hgt : 1);
   const c0 = clear(t0), c1 = clear(t1);
   const foot = (ta: number, tb: number, to: number) => WALL_FEET.push({ pts: [P(pa, ta, 0), P(to, ta, 0), P(to, tb, 0), P(pa, tb, 0)].map((q): Pt => [q[0], q[1]]), h: floor, lap: false });
   // (past its end the wall stands on the floor itself, its own foot ringed all the same)
@@ -1991,16 +1991,85 @@ export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number
   if (c0 < 0 && c1 < 0) { foot(T0, T1, wallFoot); return []; }
   if (c0 < 0) { t0 += ((t1 - t0) * c0) / (c0 - c1); foot(T0, t0, wallFoot); }
   else if (c1 < 0) { t1 = t0 + ((t1 - t0) * c0) / (c0 - c1); foot(t1, T1, wallFoot); }
-  const ph = floor + WALL_PLINTH.h, pw = ph - WALL_PLINTH.weather, pv = pw - WALL_PLINTH.bevel;
+  const ph = floor + hgt, pw = ph - WALL_PLINTH.weather, pv = pw - WALL_PLINTH.bevel;
   const out: V3 = [sg * a[0], sg * a[1], 0], down: V3 = [o[0], o[1], 0], up: V3 = [-o[0], -o[1], 0];
   foot(t0, t1, pb);
-  const end = (t: number, way: V3): Face => ({ pts: [P(pa, t, z0), P(pb, t, z0), P(pb, t, pv), P(pi, t, pw), P(pa, t, ph)], out: way });
-  return [
-    { pts: [P(pa, t0, ph), P(pi, t0, pw), P(pi, t1, pw), P(pa, t1, ph)], out: [0, 0, 1] },
-    { pts: [P(pi, t0, pw), P(pb, t0, pv), P(pb, t1, pv), P(pi, t1, pw)], out: [out[0], out[1], 1] },
-    { pts: [P(pb, t0, z0), P(pb, t1, z0), P(pb, t1, pv), P(pb, t0, pv)], out },
-    end(t0, up), end(t1, down),
+  const end = (t: number, way: V3, dz = 0): Face => ({ pts: [P(pa, t, z0), P(pb, t, z0), P(pb, t, pv - dz), P(pi, t, pw - dz), P(pa, t, ph - dz)], out: way });
+  // (`chamfer` m: its t1 end's top cut down at 45 degrees, a dressed end stone rather than a sawn-off course)
+  const ch = Math.min(chamfer, WALL_PLINTH.h / 2, (t1 - t0) * 0.6 / 2), te = t1 - ch / 0.6;
+  const faces: Face[] = [
+    { pts: [P(pa, t0, ph), P(pi, t0, pw), P(pi, te, pw), P(pa, te, ph)], out: [0, 0, 1] },
+    { pts: [P(pi, t0, pw), P(pb, t0, pv), P(pb, te, pv), P(pi, te, pw)], out: [out[0], out[1], 1] },
+    { pts: [P(pb, t0, z0), P(pb, t1, z0), P(pb, t1, pv - ch), P(pb, te, pv), P(pb, t0, pv)], out },
+    end(t0, up), end(t1, down, ch),
   ];
+  if (ch > 0) faces.push(
+    { pts: [P(pa, te, ph), P(pi, te, pw), P(pi, t1, pw - ch), P(pa, t1, ph - ch)], out: [o[0], o[1], 1] },
+    { pts: [P(pi, te, pw), P(pb, te, pv), P(pb, t1, pv - ch), P(pi, t1, pw - ch)], out: [o[0] + out[0], o[1] + out[1], 1] },
+  );
+  return faces;
+}
+/** A ramp's foot on its open side: m the plinth's end at the toe is chamfered down; u the coping's dressed end block runs along, m its top stands over the coping's, u it stands proud of the coping's sides. */
+export const RAMP_FOOT = { chamfer: 0.2, block: 0.6, rise: 0.08, proud: 0.05 };
+/**
+ * A ramp's open side at its foot, as one piece of masonry (the A-13 repaint): the plinth course runs level the side's
+ * whole length (wallPlinth, no end under the slope), its end at the toe chamfered. The sloped coping stops
+ * where its underside comes down to WALL_PLINTH.under over the plinth's top, on a dressed end block standing on the
+ * plinth (its top level, a little over the coping's), so the coping never runs down into the plinth or onto the lawn.
+ * Past the block the strip beside the paving is topped flush with the paving, and where the paving falls below the
+ * plinth's top the plinth's inner face rises from it, so the ramp's last stretch has the plinth for a kerb. With no
+ * own end at the foot (`ownEnd` false: the rail meets a wall's pier there) or a slope that never comes down to the
+ * plinth, the coping runs the full length as before. P, top, sg, a, o as wallPlinth's; cOut the wall's outer face,
+ * cin..cpo the coping's span across, th its thickness (m), tStart..tEnd its run (u). Returns the masonry faces, the
+ * dressed stone's (coping, block, strip top), where the coping ends, and the block (its middle t, its top m) if any.
+ * why: code/2026-12-17-ramp-foot-one-piece
+ */
+export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: number) => number, sg: number, cOut: number, cin: number, cpo: number, th: number,
+  tStart: number, tEnd: number, z0: number, floor: number, a: Pt, o: Pt, ownEnd: boolean): { wall: Face[]; cope: Face[]; copeEnd: number; block: { t: number; top: number } | null } {
+  const ph = floor + WALL_PLINTH.h, seat = ph + WALL_PLINTH.under;
+  const o3: V3 = [sg * a[0], sg * a[1], 0], down: V3 = [o[0], o[1], 0], up3: V3 = [-o[0], -o[1], 0];
+  // where the coping's underside comes down to the seat (top falls along t)
+  let tStar = tEnd;
+  if (top(tEnd) - 0.02 < seat) {
+    let lo = tStart, hi = tEnd;
+    for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (top(mid) - 0.02 >= seat) lo = mid; else hi = mid; }
+    tStar = lo;
+  }
+  const wall: Face[] = [], cope: Face[] = [];
+  const blocked = ownEnd && tStar < tEnd - 1e-6 && tStar - RAMP_FOOT.block > tStart;
+  if (!blocked) {
+    // (the old rule: the coping rides on to the end, the plinth ending under it)
+    wall.push(...wallPlinth(P, cOut, sg, 0, tEnd, z0, floor, a, o, (t) => top(t) - 0.02));
+    return { wall, cope, copeEnd: tEnd, block: null };
+  }
+  // the plinth: level all along, its end at the toe chamfered
+  wall.push(...wallPlinth(P, cOut, sg, 0, tEnd, z0, floor, a, o, undefined, WALL_PLINTH.h, RAMP_FOOT.chamfer));
+  const tCh = tEnd - RAMP_FOOT.chamfer / 0.6;
+  // the end block: on the plinth, from the coping's end down to it
+  const b1 = tStar, b0 = tStar - RAMP_FOOT.block, bt = top(b0) + th + RAMP_FOOT.rise;
+  const ki = cin - sg * RAMP_FOOT.proud, ko = cpo + sg * RAMP_FOOT.proud, bb = ph - WALL_PLINTH.weather;   // (seated into the plinth's weathered top)
+  cope.push(
+    { pts: [P(ki, b0, bt), P(ko, b0, bt), P(ko, b1, bt), P(ki, b1, bt)], out: [0, 0, 1] },
+    { pts: [P(ko, b0, bb), P(ko, b1, bb), P(ko, b1, bt), P(ko, b0, bt)], out: o3 },
+    { pts: [P(ki, b0, bb), P(ki, b1, bb), P(ki, b1, bt), P(ki, b0, bt)], out: [-o3[0], -o3[1], 0] },
+    { pts: [P(ki, b0, bb), P(ko, b0, bb), P(ko, b0, bt), P(ki, b0, bt)], out: up3 },
+    { pts: [P(ki, b1, bb), P(ko, b1, bb), P(ko, b1, bt), P(ki, b1, bt)], out: down },
+  );
+  // past it: the strip beside the paving topped flush with it (a hair under), and the plinth's inner face where the
+  // paving falls below the plinth's top (the plinth then the ramp's kerb)
+  const N = 8, hp = (t: number) => floor + WALL_PLINTH.h - Math.max(0, t - tCh) * 0.6;
+  for (let k = 0; k < N; k++) {
+    const ta = b1 + ((tEnd - b1) * k) / N, tb = b1 + ((tEnd - b1) * (k + 1)) / N;
+    cope.push({ pts: [P(cin, ta, top(ta) - 0.004), P(cin, tb, top(tb) - 0.004), P(cOut, tb, top(tb) - 0.004), P(cOut, ta, top(ta) - 0.004)], out: [0, 0, 1] });
+  }
+  const ts = [b1, ...Array.from({ length: N }, (_, k) => b1 + ((tEnd - b1) * (k + 1)) / N)];
+  if (tCh > b1 && !ts.some((t) => Math.abs(t - tCh) < 1e-9)) { ts.push(tCh); ts.sort((x, y) => x - y); }
+  for (let k = 0; k + 1 < ts.length; k++) {
+    const ta = ts[k], tb = ts[k + 1];
+    if (top(ta) >= hp(ta) && top(tb) >= hp(tb)) continue;
+    wall.push({ pts: [P(cOut, ta, Math.min(top(ta), hp(ta))), P(cOut, tb, Math.min(top(tb), hp(tb))), P(cOut, tb, hp(tb)), P(cOut, ta, hp(ta))], out: [-o3[0], -o3[1], 0] });
+  }
+  return { wall, cope, copeEnd: b0 + 0.1, block: { t: (b0 + b1) / 2, top: bt } };   // (the coping's end inside the block: no shared face)
 }
 /**
  * A flight's plain cheek wall (side -1 its head's start side, 1 its end side): a wall in the walls' own stone (kit-masonry
@@ -2063,7 +2132,6 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     if (h.kind === 'rise') for (let k = 0; k < N; k++) wall.push({ pts: [P(c0, ts[k], top(ts[k]) - 0.004), P(c0, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k], top(ts[k]) - 0.004)], out: [0, 0, 1] });
     if (h.kind !== 'bank' && tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
     // an open side's own wall stands on a plinth course at its foot, as a building does (wallPlinth)
-    if (h.kind === 'drop' && !h.secs.length) wall.push(...wallPlinth(P, cOut, sg, 0, tEnd, z0, h.floor, [ax, ay], [ox, oy], (t) => top(t) - 0.02));   // (ending under the coping riding the slope)
     if (h.kind === 'drop' || h.kind === 'bank') {
       // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
       // (from the paving's edge out, never over the paving itself, which the sim lets wizards walk to its edge)
@@ -2071,7 +2139,10 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       const cin0 = cOut - sg * Math.min(1.1, h.d), cin = !rail ? cin0 : side ? Math.min(cin0, rail.c - 0.3) : Math.max(cin0, rail.c + 0.3);
       const cpo = cOut + sg * 0.1, th = 0.16;
       const q = (c: number, t: number, dz: number) => P(c, t, top(t) + dz);
-      const t0 = tStart, t1 = tEnd;
+      // an open side's own wall stands on a plinth course, the coping ending on a dressed block on it at the foot (rampFoot)
+      const foot = h.kind === 'drop' && !h.secs.length ? rampFoot(P, top, sg, cOut, cin, cpo, th, tStart, tEnd, z0, h.floor, [ax, ay], [ox, oy], rail?.to == null) : null;
+      if (foot) { wall.push(...foot.wall); cope.push(...foot.cope); }
+      const t0 = tStart, t1 = foot?.copeEnd ?? tEnd;
       // (its own plain stone: it rides the slope, so a foot's grime measured from the strip's floor would blacken it)
       cope.push({ pts: [q(cin, t0, th), q(cpo, t0, th), q(cpo, t1, th), q(cin, t1, th)], out: [0, 0, 1] },
         { pts: [q(cpo, t0, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cpo, t0, th)], out: o3 },
@@ -2087,7 +2158,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
         const sl = yOf(it.h - it.low!) / L, cx = rail ? rail.c : (cin + cpo) / 2, Z = new THREE.Vector3(sg, 0, 0);
         const alongV = (za: number, zb: number, len: number) => (side ? new THREE.Vector3(0, sl, -1) : new THREE.Vector3(0, -sl, 1)).multiplyScalar((zb - za) / len);
         const railAt = (t: number) => yOf(top(t) + th);
-        const ra = rail?.from ?? 0, rb = rail?.to ?? tEnd, ownA = rail?.from == null, ownB = rail?.to == null;
+        const ra = rail?.from ?? 0, rb = rail?.to ?? foot?.block?.t ?? tEnd, ownA = rail?.from == null, ownB = rail?.to == null;
         // (a wall's pier is narrower than the ramp's own end piers: the rail starts at its face)
         const nb = Math.max(1, Math.round((rb - ra) / 1.75)), lb = (rb - ra) / nb;
         const pier = (t: number) => { art(g, 'pier', rail ? rail.c - sg * (RAIL_Z + PIER_SET) : cx, railAt(t) - (rail ? yOf(0.16) : 0.1), 1, 1, rail ? 1 : 0.85); g.children[g.children.length - 1].position.z = t; };
@@ -2096,7 +2167,9 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
           artBasis(g, 'balustrade', alongV(za, zb, 1.45), Z, new THREE.Vector3(cx + sg * 0.2, railAt(zs), zs));
           if (i || ownA) pier(ra + i * lb);
         }
-        if (ownB) pier(rb);
+        // (on the foot's end block, its own top)
+        if (ownB && foot?.block) { art(g, 'pier', cx, yOf(foot.block.top) - 0.02, 1, 1, 0.85); g.children[g.children.length - 1].position.z = rb; }
+        else if (ownB) pier(rb);
       }
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
@@ -2235,6 +2308,7 @@ export function buildKit(data: KitData): THREE.Group {
   VINE_NOTES = hangVines(root, solids);   // vines hung clear of their walls, from a root on the top
   for (const f of FINDINGS) console.warn(`[kit] ${f.code}: ${f.msg}`);
   console.info(`[kit-vines] ${VINE_NOTES.pier} left out over piers, ${VINE_NOTES.clear} too far out, hung in ${VINE_NOTES.ms} ms`);
+  setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone

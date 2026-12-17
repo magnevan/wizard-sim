@@ -1,4 +1,4 @@
-// usage: node scripts/walk-film.mjs [out-dir] [--gpu] [--only S,A,...] [--paths paths.json] [--every 22] [--cam 34] [--room district [--shot buildings]] [--mood morning] [--qs groundbake=0] [--size 1280x720]   (npm run film:walks)
+// usage: node scripts/walk-film.mjs [out-dir] [--gpu] [--look pitch,yaw[,dx,dy]] [--only S,A,...] [--paths paths.json] [--every 22] [--cam 34] [--room district [--shot buildings]] [--mood morning] [--qs groundbake=0] [--size 1280x720]   (npm run film:walks)
 // Films the opening's grey walk (the `district` room) as a player walks it: for each of the seven walks (tools/opening-
 // paper-map/make.py WALKS), the shortest path walk_check.py finds through the built room, a point about every `--every` u,
 // and at each point seats 0 and 1 side by side facing along the walk, the camera snapped to them at the game's distance
@@ -27,6 +27,8 @@ const room = takeOpt(args, 'room', 'district');
 const shot = takeOpt(args, 'shot', room === 'district' ? 'district' : `${room}-start`);   // the shot that loads the room
 const mood = takeOpt(args, 'mood', '');
 const qs = takeOpt(args, 'qs', '');   // more page options, joined with &
+// --look pitch,yaw[,dx,dy] (degrees; sim u): a seam close-up's camera, lower than the game's 46 degrees, turned by yaw, aimed dx, dy from the pair
+const look = takeOpt(args, 'look', '').split(',').filter(Boolean).map(Number);
 const [W, H] = takeOpt(args, 'size', '1920x1080').split('x').map(Number);   // the frame, px (a basic GPU may fail its shaders at full HD)
 let pathsFile = takeOpt(args, 'paths', '');
 const out = resolve(args.shift() ?? 'shots/walk-film');
@@ -69,7 +71,7 @@ try {
       const [ax, ay] = k + 1 < pts.length ? pts[k] : pts[k - 1], [bx, by] = k + 1 < pts.length ? pts[k + 1] : pts[k];
       const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
       const caption = `walk ${id} ${String(k).padStart(2, '0')}/${pts.length - 1}  sim (${x.toFixed(0)}, ${y.toFixed(0)})  ${walk.name}`;
-      await page.evaluate(async (x, y, ux, uy, caption) => {
+      await page.evaluate(async (x, y, ux, uy, caption, look) => {
         const { world, view } = window.wizardSim, b = world.bodies;
         const face = ((Math.atan2(uy, ux) / (2 * Math.PI)) % 1 + 1) % 1;
         // side by side across the heading, 1.2 u either side of the path
@@ -77,10 +79,18 @@ try {
         for (let s = 0; s < 2; s++) { b.x[s] = x + side[s][0]; b.y[s] = y + side[s][1]; b.face[s] = face; }
         view.beforeStep(world);   // the drawn position is the new one, not eased from the last frame
         view.camera.reset();
+        if (look.length) {
+          const c = view.camera, [pd, yd, dx = 0, dy = 0] = look, P = (pd * Math.PI) / 180, Y = (yd * Math.PI) / 180;
+          c.place = function () {
+            const tx = this.target.x + dx, tz = this.target.z + dy, dist = (this.span() * Math.sin(P)) / (2 * Math.tan((14 * Math.PI) / 180));
+            this.cam.position.set(tx + Math.sin(Y) * Math.cos(P) * dist, this.target.y + Math.sin(P) * dist, tz + Math.cos(Y) * Math.cos(P) * dist);
+            this.cam.lookAt(tx, this.target.y, tz); this.cam.updateMatrixWorld();
+          };
+        }
         document.getElementById('walk-caption').textContent = caption;
         // a few frames, so the fading of what stands in front settles
         for (let f = 0; f < 6; f++) { view.draw(world, 1, performance.now()); await new Promise((r) => setTimeout(r, 60)); }
-      }, x, y, dx / len, dy / len, caption);
+      }, x, y, dx / len, dy / len, caption, look);
       const file = `${out}/${id}-${String(k).padStart(2, '0')}.png`;
       await page.screenshot({ path: file });
       n++;

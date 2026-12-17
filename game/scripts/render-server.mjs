@@ -104,7 +104,12 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
       mkdirSync(dirname(resolve(st.file)), { recursive: true });
       const t1 = Date.now();
       for (let tries = 0; ; tries++) {
-        try { await station(st, job.settle ?? 2); await page.screenshot({ path: st.file }); break; } catch (e) {
+        try {
+          const n0 = loads;
+          await station(st, job.settle ?? 2); await page.screenshot({ path: st.file });
+          if (loads === n0) break;
+          throw new Error('navigated during the frame');   // a reload between the draws and the shot: take it again
+        } catch (e) {
           // the page reloaded under us (an edit): wait for the new load and take the frame again
           if (tries >= 3 || !/context was destroyed|detached|Cannot find context|navigat|wizardSim/i.test(e.message)) throw e;
           log('the page reloaded during a frame; waiting for it'); await settled(); await caption();

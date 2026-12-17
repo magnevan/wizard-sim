@@ -79,8 +79,8 @@ if (at) {
     else {
       const py = spawnSync(process.env.PYTHON || 'python', [join(here, '../../tools/opening-paper-map/walk_check.py'), '--paths', pathsFile, '--every', every], { stdio: 'inherit' });
       if (py.status !== 0 && py.status !== 1) throw new Error(`walk_check.py failed (${py.status ?? py.error})`);
-      mkdirSync(dirname(cached), { recursive: true });
-      copyFileSync(pathsFile, cached);
+      // (status 1: a walk failed its check; not kept, so the next run says so again)
+      if (py.status === 0) { mkdirSync(dirname(cached), { recursive: true }); copyFileSync(pathsFile, cached); }
     }
   }
   const want = picked(pick);
@@ -121,24 +121,26 @@ else {
 /** Sends the job to this worktree's render server, starting it first if none answers; blocks until it is done. */
 async function viaServer(job) {
   const port = renderPort(), base = `http://127.0.0.1:${port}`;
-  const status = () => fetch(`${base}/status`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => null);
+  const status = () => fetch(`${base}/status`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null);
   let s = await status();
   if (s && resolve(s.root) !== resolve(CLIENT)) throw new Error(`the render server on ${port} serves another worktree (${s.root}); set RENDER_PORT to a free port`);
   if (s && s.gpu !== gpu) {
     console.log(`the render server runs ${s.gpu ? 'on the GPU' : 'on SwiftShader'}: restarting it ${gpu ? 'on the GPU' : 'on SwiftShader'}`);
     await fetch(`${base}/stop`, { method: 'POST' }).catch(() => {});
-    for (let i = 0; i < 40 && (await status()); i++) await new Promise((r) => setTimeout(r, 250));
+    for (let i = 0; i < 240 && (await status()); i++) await new Promise((r) => setTimeout(r, 250));
+    if (await status()) throw new Error(`the render server on ${port} didn't stop in 60 s; stop it (POST /stop) or set RENDER_PORT`);
     s = null;
   }
   if (!s) {
     const logFile = resolve('shots/render-server.log');
     mkdirSync(dirname(logFile), { recursive: true });
     const fd = openSync(logFile, 'a');
-    const child = spawn(process.execPath, [join(here, 'render-server.mjs'), ...(gpu ? ['--gpu'] : [])], { detached: true, stdio: ['ignore', fd, fd], cwd: resolve(here, '..'), env: { ...process.env, RENDER_PORT: String(port) } });
+    const child = spawn(process.execPath, [join(here, 'render-server.mjs'), ...(gpu ? ['--gpu'] : [])], { detached: true, windowsHide: true, stdio: ['ignore', fd, fd], cwd: resolve(here, '..'), env: { ...process.env, RENDER_PORT: String(port) } });
     child.unref();
     console.log(`started the render server (pid ${child.pid}, port ${port}, log ${logFile}); it stays up for later runs and exits after 30 min idle`);
     for (let i = 0; i < 240 && !(s = await status()); i++) {
-      if (child.exitCode !== null) throw new Error(`the render server exited at once; see ${logFile}`);
+      // (another run may have started one at the same moment: this one then exits, and that one answers)
+      if (child.exitCode !== null) { await new Promise((r) => setTimeout(r, 5000)); if ((s = await status())) break; throw new Error(`the render server exited at once; see ${logFile}`); }
       await new Promise((r) => setTimeout(r, 500));
     }
     if (!s) throw new Error(`the render server didn't answer in 2 min; see ${logFile}`);
@@ -146,8 +148,9 @@ async function viaServer(job) {
   const res = await fetch(`${base}/render`, { method: 'POST', body: JSON.stringify(job), headers: { 'content-type': 'application/json' } });
   if (!res.ok) throw new Error(`render server: ${res.status} ${await res.text()}`);
   let buf = '', done = false;
+  const text = new TextDecoder();
   for await (const chunk of res.body) {
-    buf += Buffer.from(chunk).toString();
+    buf += text.decode(chunk, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) { const o = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); show(o); done ||= !!o.done; }
   }

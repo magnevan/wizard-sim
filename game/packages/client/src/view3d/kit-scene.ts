@@ -55,7 +55,11 @@ export function nearOnly(data: KitData, box: string | null): KitData {
   if (b.length !== 4 || b.some((v) => !Number.isFinite(v))) return data;
   const ox = data.size[0] / 2, oy = data.size[1] / 2;
   const x0 = Math.min(b[0], b[2]) + ox, x1 = Math.max(b[0], b[2]) + ox, y0 = Math.min(b[1], b[3]) + oy, y1 = Math.max(b[1], b[3]) + oy;
-  const instances = data.instances.filter((it) => Math.max(it.x, it.x2 ?? it.x) >= x0 && Math.min(it.x, it.x2 ?? it.x) <= x1 && Math.max(it.y, it.y2 ?? it.y) >= y0 && Math.min(it.y, it.y2 ?? it.y) <= y1);
+  // (a piece is tested by its ends, padded by its length: a long piece anchored outside can still reach in)
+  const instances = data.instances.filter((it) => {
+    const pad = it.len ?? it.range?.length ?? 0;
+    return Math.max(it.x, it.x2 ?? it.x) + pad >= x0 && Math.min(it.x, it.x2 ?? it.x) - pad <= x1 && Math.max(it.y, it.y2 ?? it.y) + pad >= y0 && Math.min(it.y, it.y2 ?? it.y) - pad <= y1;
+  });
   return { ...data, instances };
 }
 

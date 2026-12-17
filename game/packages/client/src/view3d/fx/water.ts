@@ -257,12 +257,13 @@ export function waterSplashFront(R: number, b: number): number {
   return b < 0 ? 0 : RING.r0 + (R * 1.05 - RING.r0) * easeDrag(b, T, W.drag);
 }
 
-/** How far from the party (u) the puddle sheet reaches at most, and the grid (u) its box is snapped out to. */
+/** How far from the party (u) the puddle sheet reaches at least where the floor is wet, and the grid (u) its box is snapped out to. */
 const PUDDLE_REACH = 64, PUDDLE_SNAP = 4;
 /**
  * The puddle sheet's box: round the wet cells and no further than PUDDLE_REACH from the party, so it is never the
  * whole floor (a sheet over a 746 x 466 u map is 2.8 million triangles a frame); null while nothing near is wet.
- * Snapped out, so a puddle drying at its edge doesn't rebuild the sheet each frame.
+ * Snapped out, so a puddle drying at its edge doesn't rebuild the sheet each frame (a rebuild asks the ground's height
+ * at every vertex).
  * why: code/2026-12-16-frame-cost-by-map-size
  */
 export function puddleSheet(w: World, wet: Rect | null): Rect | null {
@@ -273,9 +274,10 @@ export function puddleSheet(w: World, wet: Rect | null): Rect | null {
     x0 = Math.min(x0, w.bodies.x[s]); x1 = Math.max(x1, w.bodies.x[s]); z0 = Math.min(z0, w.bodies.y[s]); z1 = Math.max(z1, w.bodies.y[s]);
   }
   if (x1 < x0) return null;
-  const q = PUDDLE_SNAP, r: Rect = {
-    x0: Math.floor(Math.max(wet.x0, x0 - PUDDLE_REACH) / q) * q, z0: Math.floor(Math.max(wet.z0, z0 - PUDDLE_REACH) / q) * q,
-    x1: Math.ceil(Math.min(wet.x1, x1 + PUDDLE_REACH) / q) * q, z1: Math.ceil(Math.min(wet.z1, z1 + PUDDLE_REACH) / q) * q,
+  // the reach moves in steps of half itself, so a party walking through a wide wet floor rebuilds the sheet rarely
+  const q = PUDDLE_SNAP, R = PUDDLE_REACH, h = R / 2, r: Rect = {
+    x0: Math.max(Math.floor(wet.x0 / q) * q, Math.floor((x0 - R) / h) * h), z0: Math.max(Math.floor(wet.z0 / q) * q, Math.floor((z0 - R) / h) * h),
+    x1: Math.min(Math.ceil(wet.x1 / q) * q, Math.ceil((x1 + R) / h) * h), z1: Math.min(Math.ceil(wet.z1 / q) * q, Math.ceil((z1 + R) / h) * h),
   };
   return r.x1 > r.x0 && r.z1 > r.z0 ? r : null;
 }

@@ -12,9 +12,10 @@ import type { Pt } from './building/model';
  * it sinks under the water, and how far its tallest point stands under the top (its top all but meets the floor, so no
  * floor side shows above it, and never pokes through the lawn behind the edge); how far an inset (inland) face's rock
  * stands out past its edge; how far (u) a traced line may stray from its fitted straight; the model's tallest point (u,
- * as fitted: content/generated/meshy/kit/cliff-run.glb, checked by kit-cliff.test).
+ * as fitted: content/generated/meshy/kit/cliff-run.glb, checked by kit-cliff.test); and how much longer than their spacing
+ * a tall face's copies are drawn (all of it from twice the run's height).
  */
-export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.02, inset: 1.2, fit: 0.75, top: 9.92 };
+export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.02, inset: 1.2, fit: 0.75, top: 9.92, overlap: 0.3 };
 
 /** How the run is scaled up for a face dropping from h to low (m). */
 export const cliffScale = (h: number, low: number) => (h - low - CLIFF.lip + CLIFF.sink) / CLIFF.tall;
@@ -68,7 +69,7 @@ export function cliffStretches(pts: number[][], _inset = false): Seg[] {
 }
 
 /** One copy of the run: its stretch's start and way (unit), where along it its middle stands, its length, mirrored or not. */
-export type CliffCopy = { p: Pt; d: Pt; t: number; each: number; flip: boolean };
+export type CliffCopy = { p: Pt; d: Pt; t: number; each: number; span: number; flip: boolean };
 
 /**
  * The copies of the run along a face: as many along each straight as fit at their scaled length, stretched to fill it,
@@ -81,7 +82,12 @@ export function cliffCopies(pts: number[][], h: number, low: number, inset = fal
   for (const [p, q] of cliffStretches(pts, inset)) {
     const L = len(sub(q, p)), d: Pt = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], ext = inset ? CLIFF.inset : CLIFF.depth * 0.8, full = L + ext * 2;
     const n = Math.max(1, Math.round(full / (CLIFF.len * sh))), each = full / n;
-    for (let k = 0; k < n; k++, n0++) out.push({ p, d, t: -ext + each * (k + 0.5), each, flip: n0 % 2 === 1 });
+    // a tall face's copies are drawn longer than their spacing, so neighbours overlap their tapered ends and no side
+    // shows between the columns (no more copies: the same meshes)
+    // shows between the columns (no more copies: the same meshes); the end copies move in by the overlap, so the run
+    // still ends where it did (past a corner, beside a wall)
+    const span = n > 1 ? each * (1 + CLIFF.overlap * Math.min(1, Math.max(0, sh - 1))) : each, sk = (span - each) / 2;
+    for (let k = 0; k < n; k++, n0++) out.push({ p, d, t: -ext + each * (k + 0.5) + (k === 0 ? sk : k === n - 1 ? -sk : 0), each, span, flip: n0 % 2 === 1 });
   }
   return out;
 }
@@ -92,7 +98,7 @@ export const cliffOut = (inset: boolean) => (inset ? CLIFF.inset - CLIFF.depth *
 /** Each copy's footprint on the plan (u): a rectangle, its four corners. */
 export function cliffCover(pts: number[][], h: number, low: number, inset = false): Pt[][] {
   const z = cliffOut(inset), hd = CLIFF.depth / 2;
-  return cliffCopies(pts, h, low, inset).map(({ p, d, t, each }) => {
+  return cliffCopies(pts, h, low, inset).map(({ p, d, t, span: each }) => {
     const n: Pt = [-d[1], d[0]], at = (a: number, b: number): Pt => [p[0] + d[0] * a + n[0] * b, p[1] + d[1] * a + n[1] * b];
     return [at(t - each / 2, z - hd), at(t + each / 2, z - hd), at(t + each / 2, z + hd), at(t - each / 2, z + hd)];
   });

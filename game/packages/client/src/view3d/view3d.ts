@@ -17,7 +17,7 @@ import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
 import { setWaterColours } from '../lab/kit-water';
 import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
-import { bakeContact, bakeLamps } from '../lab/lamp-bake';
+import { bakeContact, bakeLamps, type Crown } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
@@ -164,8 +164,22 @@ export class View3D implements GameView {
     const trees = this.kit.canopies, batch = this.kit.batch;
     const bake = <T>(fn: () => T): T => { for (const p of trees) batch?.cut(p, true); try { return fn(); } finally { for (const p of trees) batch?.cut(p, false); } };
     if (m.contact) {
-      // the contact shade reads the scene's heights (kit-ground.ts cloudify)
-      this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees));
+      // the contact shade reads the scene's heights (kit-ground.ts cloudify); the leaf shade, each crown's shadow along the sun
+      const crowns = trees.map((t): Crown => {
+        const b = new THREE.Box3().setFromObject(t);
+        return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, foot: b.min.y, under: b.min.y + 0.4 * (b.max.y - b.min.y) };
+      }).filter((c) => Number.isFinite(c.r) && c.r > 0);
+      const sun = this.sun.position.clone().sub(this.sun.target.position).normalize();   // toward the sun
+      // what closes a court in, so trees out of view leave it clean: the built pieces (walls, buildings), not cliffs or trees
+      const built = this.kit.occluders.map((o) => o.obj).filter((o) => {
+        const inst = typeof o.userData.inst === 'number' ? this.kit.data.instances[o.userData.inst] : undefined;
+        return !trees.includes(o) && !(inst && /^(cliff\.|edge\.(?!wall|parapet))/.test(inst.p));
+      });
+      // the grass floors, so drift shade crosses a path through a lawn but not a plaza
+      const lawns: THREE.Object3D[] = [];
+      this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods)$/.test(f.mat ?? '')) lawns.push(o); });
+      for (const o of built) batch?.cut(o, true);
+      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns)); } finally { for (const o of built) batch?.cut(o, false); }
       MOOD_U.mdHeight.value = this.heightMap.texture; MOOD_U.mdHBox.value.set(0, 0, 1 / w, 1 / d);
     }
     if (m.lamps > 0 && lamps.length) {

@@ -15,7 +15,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 export interface Lamp { x: number; y: number; z: number; range: number; self: number; color: number; power: number }
 
 /** Texels a u, and the most lamps one bake takes (the nearest to the scene's middle win past it). */
-const DENSITY = 4, MAX_LAMPS = 64, MAX_SIDE = 2048;
+const DENSITY = 4, MAX_LAMPS = 64, MAX_SIDE = 2048, MAX_TREES = 256;
 
 const heightMat = new THREE.ShaderMaterial({
   vertexShader: `
@@ -132,52 +132,74 @@ export function bakeHeights(renderer: THREE.WebGLRenderer, scene: THREE.Scene, r
   return heights;
 }
 
+/** A tree's crown for the leaf shade bake (scene u): its centre, radius, top, the tree's foot and the crown's underside. */
+export type Crown = { x: number; z: number; r: number; top: number; foot: number; under: number };
 const contactMat = new THREE.ShaderMaterial({
-  uniforms: { uH: { value: null as THREE.Texture | null }, uT: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4() } },
+  uniforms: { uH: { value: null as THREE.Texture | null }, uT: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4() }, uTrees: { value: Array.from({ length: MAX_TREES }, () => new THREE.Vector4()) }, uTreeY: { value: Array.from({ length: MAX_TREES }, () => new THREE.Vector2()) }, uB: { value: null as THREE.Texture | null }, uL: { value: null as THREE.Texture | null }, uNT: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D uH, uT; uniform vec4 uBox; varying vec2 vUv;
+    uniform sampler2D uH, uB, uL; uniform vec4 uBox; uniform vec4 uTrees[${MAX_TREES}]; uniform vec2 uTreeY[${MAX_TREES}]; uniform int uNT; uniform vec3 uSun; varying vec2 vUv;
+    // leaf shade on ground at height y: where the trees' crowns throw their shadow along the sun. A crown (x, z its
+    // centre, z its radius, w its top; uTreeY its foot and the crown's underside) throws a capsule from its underside's
+    // shadow to its top's, as wide as the crown: 1 at its middle, fading out past its edge (the pool's core and rim)
+    float leafPool(vec2 p, float y) {
+      vec2 k = uSun.xz / max(uSun.y, 0.15); float t = 0.0;
+      for (int i = 0; i < ${MAX_TREES}; i++) {
+        if (i >= uNT) break;
+        // (drawn out half as long again as the crown's true shadow: a low sun's pools reach the paths, as the concept paints them)
+        vec4 c = uTrees[i]; vec2 a = c.xy - k * max(uTreeY[i].y - y, 0.0), b = c.xy - 1.5 * k * max(c.w - y, 0.0), ab = b - a;
+        float d = length(p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0));
+        t = max(t, 1.0 - smoothstep(0.3 * c.z, 1.5 * c.z, d));
+      }
+      return t;
+    }
     float heightAt(vec2 xz) { return textureLod(uH, (xz - uBox.xy) / uBox.zw, 0.0).r; }
-    // a tree's crown standing over ground at height y (0: none)
-    float crownOver(vec2 xz, float y) { vec4 t = textureLod(uT, (xz - uBox.xy) / uBox.zw, 0.0); return t.a * smoothstep(1.5, 3.0, t.r - y); }
+    // built height (walls, buildings: not the ground, its cliffs or the trees) standing a to b u over ground at height y
+    float builtOver(vec2 xz, float y, float a, float b) { vec4 t = textureLod(uB, (xz - uBox.xy) / uBox.zw, 0.0); return t.a * smoothstep(a, b, t.r - y); }
+    float lawnAt(vec2 xz) { return textureLod(uL, (xz - uBox.xy) / uBox.zw, 0.0).a; }
     void main() {
       vec2 p = uBox.xy + vUv * uBox.zw; float y = heightAt(p), o = 0.0;
-      float tree = crownOver(p, y), shut = 0.0, wall = 0.0;
       for (int i = 0; i < 8; i++) {
         float an = float(i) * 0.7854 + 0.4; vec2 d = vec2(cos(an), sin(an));
         o += clamp((heightAt(p + d * 0.9) - y) / 1.4, 0.0, 1.0) * 0.6 + clamp((heightAt(p + d * 2.2) - y) / 3.0, 0.0, 1.0) * 0.4;
-        tree = max(tree, max(max(crownOver(p + d * 3.0, y), 0.85 * crownOver(p + d * 7.0, y)), max(0.6 * crownOver(p + d * 11.0, y), 0.35 * crownOver(p + d * 15.0, y))));
-        // built height standing over this point: close (under a wall) and out to a big court's far side
-        float w3 = smoothstep(2.0, 4.0, heightAt(p + d * 3.0) - y);
-        wall = max(wall, w3);
-        float far = max(max(smoothstep(2.0, 4.0, heightAt(p + d * 7.0) - y), smoothstep(2.0, 4.0, heightAt(p + d * 12.0) - y)), max(smoothstep(2.0, 4.0, heightAt(p + d * 18.0) - y), max(smoothstep(1.5, 3.5, heightAt(p + d * 26.0) - y), smoothstep(1.5, 3.5, heightAt(p + d * 36.0) - y))));
-        shut += max(w3, far);
       }
-      // canopy: full near a crown (out to about 15 u, fading); a third on open ground away from buildings, where no tree
-      // stands to cast it; none in a court (most directions shut) or under a wall
-      float open = (1.0 - smoothstep(0.3, 0.6, shut / 8.0)) * (1.0 - wall);
-      gl_FragColor = vec4(y, min(1.0, o / 8.0 * 1.8), max(tree * (1.0 - wall), 0.33 * open), 1.0);
+      // open: not shut in by built walls on most sides (a court) nor right under one, where trees out of view may shade
+      // (and on a lawn, or a path within about 8 u of one: a plaza or a court's paving stays clean)
+      float shut = 0.0, wall = 0.0, lawn = lawnAt(p);
+      for (int i = 0; i < 8; i++) {
+        float an = float(i) * 0.7854 + 0.4; vec2 d = vec2(cos(an), sin(an));
+        float w3 = builtOver(p + d * 3.0, y, 2.0, 4.0); wall = max(wall, w3);
+        lawn = max(lawn, max(lawnAt(p + d * 4.0), 0.8 * lawnAt(p + d * 8.0)));
+        shut += max(w3, max(max(builtOver(p + d * 8.0, y, 2.0, 4.0), builtOver(p + d * 14.0, y, 2.0, 4.0)), max(builtOver(p + d * 22.0, y, 1.5, 3.5), builtOver(p + d * 32.0, y, 1.5, 3.5))));
+      }
+      float open = (1.0 - smoothstep(0.2, 0.4, shut / 8.0)) * (1.0 - wall) * lawn;
+      gl_FragColor = vec4(y, min(1.0, o / 8.0 * 1.8), leafPool(p, y), open);
     }`,
 });
 
 /**
  * The contact shade's map for the scene under `root` (bakeHeights, with `skip`): r the height seen from above, g how
  * much of a ring round each texel (0.9 u and 2.2 u out) stands above it, so the ground's contact shade costs one read a
- * fragment instead of a ring of them (kit-ground.ts contactShade); b the canopy, where leaf shade may fall (near the
- * crowns of `skip`, the trees, or on open ground; none in a court or under a wall). Returns the map; the caller disposes it.
+ * fragment instead of a ring of them (kit-ground.ts contactShade); b the leaf pools, where the crowns (`crownsAt`) throw
+ * their shade along `sun` (toward the sun); a where trees out of view may shade: on `lawns` or a path beside one, not shut
+ * in by `built` pieces (a court) nor under one. Returns the map; the caller disposes it.
+ * (why: code/2026-12-17-leaf-pools-from-tree-shadows)
  */
-export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], skip: THREE.Object3D[] = []): THREE.WebGLRenderTarget {
+export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], skip: THREE.Object3D[] = [], crownsAt: Crown[] = [], sun = new THREE.Vector3(0, 1, 0), built: THREE.Object3D[] = [], lawns: THREE.Object3D[] = []): THREE.WebGLRenderTarget {
   const [x0, z0, w, d] = box;
   const heights = bakeHeights(renderer, scene, root, box, skip);
-  const crowns = bakeHeights(renderer, scene, root, box, [], skip);   // the skipped pieces are the trees
+  // what closes a court in: built pieces only, so a lawn sunk under a cliff or a terrace still counts as open ground
+  const walls = bakeHeights(renderer, scene, root, box, [], built), lawnMap = bakeHeights(renderer, scene, root, box, [], lawns);
   const out = new THREE.WebGLRenderTarget(heights.width, heights.height, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
   out.texture.wrapS = out.texture.wrapT = THREE.ClampToEdgeWrapping;
   const keep = renderer.getRenderTarget();
-  contactMat.uniforms.uH.value = heights.texture; contactMat.uniforms.uT.value = crowns.texture; contactMat.uniforms.uBox.value.set(x0, z0, w, d);
+  contactMat.uniforms.uH.value = heights.texture; contactMat.uniforms.uB.value = walls.texture; contactMat.uniforms.uL.value = lawnMap.texture; contactMat.uniforms.uNT.value = Math.min(MAX_TREES, crownsAt.length); contactMat.uniforms.uSun.value.copy(sun);
+  crownsAt.slice(0, MAX_TREES).forEach((c, i) => { contactMat.uniforms.uTrees.value[i].set(c.x, c.z, c.r, c.top); contactMat.uniforms.uTreeY.value[i].set(c.foot, c.under); });
+  contactMat.uniforms.uBox.value.set(x0, z0, w, d);
   const quad = new FullScreenQuad(contactMat);
   renderer.setRenderTarget(out); quad.render(renderer); quad.dispose();
   renderer.setRenderTarget(keep);
-  heights.dispose(); crowns.dispose();
+  heights.dispose(); walls.dispose(); lawnMap.dispose();
   return out;
 }
 

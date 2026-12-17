@@ -87,7 +87,7 @@ export function cliffCopies(pts: number[][], h: number, low: number, inset = fal
 }
 
 /** How far out (u) a copy's middle stands from its straight: an inset one mostly behind it, a sea one mostly in front. */
-export const cliffOut = (inset: boolean) => (inset ? CLIFF.inset - CLIFF.depth * 0.5 : CLIFF.depth * 0.5 - 0.4);
+export const cliffOut = (inset: boolean) => (inset ? CLIFF.inset - CLIFF.depth * 0.5 : CLIFF.depth * 0.5 - 0.8);
 
 /** Each copy's footprint on the plan (u): a rectangle, its four corners. */
 export function cliffCover(pts: number[][], h: number, low: number, inset = false): Pt[][] {

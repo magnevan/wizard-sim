@@ -13,10 +13,10 @@
           "tris": 236360
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 40,
-          "tris": 73410
+          "tris": 128630
         },
         "walls": {
           "walked": 5340,
@@ -93,8 +93,8 @@
           "tris": 106540
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
           "tris": 20
         },
@@ -173,8 +173,8 @@
           "tris": 307210
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
           "tris": 20
         },
@@ -253,10 +253,10 @@
           "tris": 248620
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
-          "tris": 20
+          "tris": 46160
         },
         "walls": {
           "walked": 5340,
@@ -333,10 +333,10 @@
           "tris": 490310
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 40,
-          "tris": 142260
+          "tris": 196510
         },
         "walls": {
           "walked": 5340,
@@ -413,10 +413,10 @@
           "tris": 128140
         },
         "buildings": {
-          "walked": 80,
-          "updated": 80,
+          "walked": 140,
+          "updated": 140,
           "calls": 20,
-          "tris": 20
+          "tris": 58870
         },
         "walls": {
           "walked": 5340,
@@ -495,8 +495,8 @@
           "tris": 243540
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 60,
           "tris": 315360
         },
@@ -575,8 +575,8 @@
           "tris": 531560
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 70,
           "tris": 257980
         },
@@ -655,10 +655,10 @@
           "tris": 410070
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 40,
-          "tris": 139550
+          "tris": 193130
         },
         "walls": {
           "walked": 5970,
@@ -735,8 +735,8 @@
           "tris": 588920
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 40,
           "tris": 40320
         },
@@ -815,8 +815,8 @@
           "tris": 347110
         },
         "buildings": {
-          "walked": 290,
-          "updated": 290,
+          "walked": 360,
+          "updated": 360,
           "calls": 110,
           "tris": 314520
         },

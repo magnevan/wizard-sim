@@ -56,6 +56,14 @@ describe('a cliff lip', () => {
     expect(inset.share).toBeLessThan(tall.share * 0.75);
     expect(inset.share).toBeGreaterThan(0.05);
   });
+  it('leaves an inset face\'s rock bare where built stone runs just past it (a ledge between lawn and ramp)', () => {
+    const near = { p: 'connector.flight', x: L, y: 21.6, x2: L, y2: 25, dx: -1, dy: 0, len: L, h: 2 };
+    const far = { ...near, y: 23 };
+    expect(lips(scene([near], 'meadow', { low: -6, inset: 1 })).geos.size).toBe(0);
+    expect(lips(scene([far], 'meadow', { low: -6, inset: 1 })).geos.size).toBeGreaterThan(0);
+    // a sea face keeps its lip short of the same stone
+    expect(lips(scene([near], 'meadow', { low: -6 })).geos.size).toBeGreaterThan(0);
+  });
   it('has no triangle that faces down near the lawn, or that has no area (slivers, collapsed ends)', () => {
     const scenes = [scene(), scene([], 'meadow', { low: 1 }), scene([], 'meadow', { low: -6, inset: 1 }),
       scene([{ p: 'connector.flight', x: L, y: 21, x2: L, y2: 25, dx: -1, dy: 0, len: L, h: 2 }]),

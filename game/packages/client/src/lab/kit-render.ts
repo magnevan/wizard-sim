@@ -33,7 +33,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
-import { ironLantern, wellCrystal } from './kit-lights';
+import { ironLantern, sharedLightGeometry, wellCrystal } from './kit-lights';
 import { basinJoints, buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
@@ -2634,5 +2634,6 @@ export function groundPlane(data: KitData): THREE.Mesh {
 export function disposeKit(g: THREE.Object3D) {
   const shared = new Set<THREE.BufferGeometry>();
   for (const a of Object.values(ART)) a.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) shared.add(m.geometry); });
+  for (const geo of sharedLightGeometry()) shared.add(geo);
   g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !shared.has(m.geometry)) m.geometry.dispose(); });
 }

@@ -45,10 +45,18 @@ STYLES = {
                  jointc=(184, 164, 124), tone=0.08, sheet='weathered', grain=0.95),
         wear=dict(edge=1.6, patch=3.0, dirt=0.78, loose=0.025, gone=0.6), fray=('sand',),
         look=[0.4, 1.6, 0.7, 1.4, 0.9, 0.7, 1.0, 0.06, 0.9, 0.25, 0.8, 0.8]),
-    # the military battery: academy setts, warm buff and rose sandstone (the walls' stone family) in tight, regular
+    # the drill yard's setts: small dark setts in tight, regular courses, dark joints, a little soot; trodden flat. Each
+    # sett its own tone, warm brown or cool grey, moss and small weeds in the joints (why: code/2026-12-17-battery-setts)
+    'setts': dict(
+        lay=dict(a=0.25, b=0.21, vary=0.05, sizes=[1.0], joint=0.03, bevel=0.03, relax=6,
+                 pal=[(122, 106, 96), (104, 100, 106), (130, 114, 100), (98, 98, 102), (118, 102, 94), (112, 108, 110)],
+                 jointc=(68, 66, 56), tone=0.12, sheet='sett', grain=0.8, round=0.22),
+        wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
+        look=[0.6, 0.45, 1.1, 0.6, 0.15, 1.0, 0.8, 0.08, 0.2, 0.35, 0.2, 0.4]),
+    # the battery court's sandstone setts: warm buff and rose sandstone (the walls' stone family) in tight, regular
     # courses of oblong setts, lime joints, a little soot; trodden flat. Each sett its own tone, moss and small weeds in
     # the joints (why: code/2026-12-17-academy-setts)
-    'setts': dict(
+    'sandsetts': dict(
         lay=dict(a=0.4, b=0.28, vary=0.05, sizes=[1.0], joint=0.03, bevel=0.03, relax=6,
                  pal=[(166, 130, 104), (154, 122, 100), (176, 140, 110), (146, 118, 98), (162, 126, 106), (170, 136, 112)],
                  jointc=(112, 92, 72), tone=0.11, sheet='sett', grain=0.8, round=0.22),
@@ -69,3 +77,7 @@ STYLES = {
         wear=dict(edge=1.2, patch=3.5, dirt=0.86, loose=0.01, gone=0.6),
         look=[0.5, 1.2, 0.8, 0.6, 0.7, 0.0, 1.0, 0.08, 0.6, 0.6, 0.3, 0.6]),
 }
+
+# every floor laid stone by stone (tess_layout.py lays these; compile.py LAID_STONE warns on the flat rest). Kept here,
+# free of Pillow, so the compiler and the CI tests can read it without tess_layout's imports.
+LAID = ('road', 'cobble', 'weathered', *STYLES)

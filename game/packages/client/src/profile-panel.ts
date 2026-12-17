@@ -80,7 +80,8 @@ export class ProfilePanel extends DebugPanel {
     super.toggle();
     prof.on = this.isOpen || this.always;
     if (!prof.on) prof.reset();
-    if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.stopDraws(); }
+    // the switches are the panel's: shut, everything is shown and on again
+    if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.stopDraws(); this.host.switches().clear(); }
   }
 
   /** Stop a draw count left running (the panel shut or the tab left between its two frames). */
@@ -139,6 +140,7 @@ export class ProfilePanel extends DebugPanel {
     this.drawCost();
   }
 
+  /** Step the measurement running; when it ends, keep its result and start the next waiting. */
   private stepRun(): void {
     const r = this.run!;
     const at = r.progress;
@@ -149,8 +151,9 @@ export class ProfilePanel extends DebugPanel {
     if (next) this.measure([next, ...this.queue]); else this.drawCost();
   }
 
+  /** Stop the measurement running (its target keeps an earlier result, if it has one) and drop those waiting. */
   private stopMeasuring(why: string): void {
-    if (this.run) { this.run.stop(why); this.costs.set(targetKey(this.run.target), why); }
+    if (this.run) { const key = targetKey(this.run.target); this.run.stop(why); if (typeof this.costs.get(key) !== 'object') this.costs.set(key, why); }
     this.run = null; this.queue = [];
   }
 
@@ -179,6 +182,7 @@ export class ProfilePanel extends DebugPanel {
       '</table>';
   }
 
+  /** A click in the cost table: a switch flipped, or a Measure button. */
   private costClick(e: Event): void {
     const t = e.target as HTMLElement;
     const key = t.dataset.key ?? t.dataset.measure;

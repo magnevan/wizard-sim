@@ -16,9 +16,11 @@ import { CATEGORIES, type Category } from './census';
 /** The passes that can be turned off. */
 export const PASSES = ['shadows', 'effects', 'groundbake', 'msaa', 'scale'] as const;
 export type Pass = (typeof PASSES)[number];
+/** Each pass's name in the panel. */
 export const PASS_LABEL: Record<Pass, string> = {
   shadows: 'shadow map', effects: 'effects pass', groundbake: 'ground cache', msaa: 'MSAA', scale: 'full resolution',
 };
+/** What turning each pass off does (the panel's hover text). */
 export const PASS_HELP: Record<Pass, string> = {
   shadows: 'Off: the sun\'s shadow map is not redrawn (the last one stays on screen)',
   effects: 'Off: the spell effects\' pass, their grade mask and the heat haze are skipped',
@@ -30,6 +32,7 @@ export const PASS_HELP: Record<Pass, string> = {
 /** What turns a pass off and on again (View3D). `off(true)` is called once when it goes off, `off(false)` once when it comes back. */
 export type PassHost = Record<Pass, (off: boolean) => void>;
 
+/** A category's bit in a mask of categories. */
 const bit = (c: Category) => 1 << CATEGORIES.indexOf(c);
 
 /** What `begin` does, worked out by `plan`: children to leave out, by parent, and nodes to mask out of the cameras. */
@@ -42,7 +45,9 @@ export class CostSwitches {
   private stale = true;
   private nextPlan = 0;
   private undo: (() => void)[] = [];
-  /** A measurement runs (cost-measure.ts): the plan is not redone once a second, so no walk lands in a timed frame. */
+  /** Each cut parent's filtered children, kept while its children are the same array of the same length (no allocation a frame). */
+  private kept = new Map<THREE.Object3D, { all: THREE.Object3D[]; n: number; some: THREE.Object3D[] }>();
+  /** A timed frame of a measurement comes (cost-measure.ts): the plan is not redone, so no walk lands in it. */
   hold = false;
 
   /** `scenes`: every scene the world render draws, asked for again at each plan (a scene can be replaced). */
@@ -81,10 +86,13 @@ export class CostSwitches {
     if (this.stale || !this.plan || (!this.hold && now >= this.nextPlan)) {
       this.plan = plan(this.scenes(), this.hidden);
       this.stale = false; this.nextPlan = now + 1000;
+      this.kept.clear();
     }
     for (const [parent, out] of this.plan.cut) {
       const all = parent.children;
-      parent.children = all.filter((c) => !out.has(c));
+      let k = this.kept.get(parent);
+      if (!k || k.all !== all || k.n !== all.length) this.kept.set(parent, (k = { all, n: all.length, some: all.filter((c) => !out.has(c)) }));
+      parent.children = k.some;
       this.undo.push(() => { parent.children = all; });
     }
     for (const o of this.plan.mask) {

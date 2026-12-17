@@ -118,7 +118,7 @@ describe('cost switches: measuring', () => {
       stop() { counting = false; return { foliage: { calls: sw.isHidden('foliage') ? 10 : 25, tris: 0, inView: 0 } }; },
     } as unknown as DrawCount;
     const run = new CostRun({ cat: 'foliage' }, { switches: sw, draws, lastFrame: () => frames[frames.length - 1] ?? null, frame: (s) => frames.find((f) => f.seq === s) });
-    expect(sw.hold).toBe(true);
+    expect(sw.hold).toBe(false);   // the first frames of a run are dropped: the plan may be redone in them
     let seq = 0, guard = 0;
     while (!run.done && guard++ < 1000) {
       // a frame drawn with the switch as it is now: 4 ms with foliage, 1 without; GPU 2 / 1.5

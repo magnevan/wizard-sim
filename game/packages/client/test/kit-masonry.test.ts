@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MASON, runFaces, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
+import { coursesOf, isPlinth } from '../src/lab/building/trim';
+import { MASON, runFaces, runVolume, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
 
 // The retaining walls (kit-masonry.ts): plain sections joined into runs, each built as one wall of the building system.
 // A wall along y = 10 from x 0 to 6 (u), turning down to y = 16 at x 6; the lower floor on its left (+y, then -x).
@@ -32,5 +33,17 @@ describe('masonry walls (kit-masonry.ts)', () => {
   it('stands no buttress on a low wall', () => {
     const low = runFaces(wallRuns(L.map((s) => ({ ...s, h: 0.8 })))[0])!, tall = runFaces(wallRuns(L)[0])!;
     expect(low.trim.length).toBeLessThan(tall.trim.length);
+  });
+});
+
+describe('masonry plinth', () => {
+  it("stands on the lower floor in the buildings' plinth stone, with no default plinth buried under it", () => {
+    const f = runFaces(wallRuns(L)[0])!;
+    expect(f.plinth.length).toBeGreaterThan(0);
+    // from the lower floor (0) up its profile, never into the footing
+    const z = f.plinth.flatMap((x) => x.pts.map((p) => p[2]));
+    expect(Math.min(...z)).toBeGreaterThan(-1e-6);
+    const r = wallRuns(L)[0], made = runVolume(r.pts, r.closed, r.h - r.low)!;
+    expect(coursesOf(made.v, made.doc).filter(isPlinth)).toHaveLength(0);
   });
 });

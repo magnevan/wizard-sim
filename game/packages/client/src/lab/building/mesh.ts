@@ -9,7 +9,7 @@ import { colonnade } from './columns';
 import { withArches } from './arcade';
 import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
-import { roofLift, stoneOf, trimParts } from './trim';
+import { coursesOf, isPlinth, roofLift, trimParts } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
 export const M = 1 / 0.6;
@@ -150,7 +150,7 @@ function parapet(top: Face, h: number): { carved: Face[]; plain: Face[] } {
 }
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; plinth?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : withArches(v, doc, cutOpenings(v, doc, s.walls));
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf') || mats[p.mat]);
@@ -164,13 +164,15 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
   // a pitched roof's slab wears its frieze on its level sides, under the roofing's lip; a flat top on a parapet
   const para = flatRoof && v.roof.frieze && mats.frieze && !low ? s.roof.filter((f) => f.out[2] > 0.9 && f.pts.length >= 3).map((f) => parapet(f, Math.max(0.5, v.roof.thick * 2.5))) : [];
   const carved = !flatRoof && v.roof.frieze && mats.frieze ? s.roof.filter((f) => f.pts.length === 4 && Math.abs(f.out[2]) < 0.1 && Math.abs(f.pts[0][2] - f.pts[1][2]) < 1e-3 && f.pts[0][2] - f.pts[3][2] > 0.1) : [], plain = s.roof.filter((f) => !carved.includes(f));
+  // a plinth in its own darker, rougher stone (surface.ts plinthStone), where the view has one
+  const plinthKeys = new Set(coursesOf(v, doc).filter(isPlinth).map((c) => `c:${c.id}`));
   const parts: [Face[], THREE.Material, string?, string?, boolean?][] = [[lower, wallMat, undefined, 'w:walls'], [gable, wallMat, undefined, 'w:gable'], [plain.filter(slope), flatRoof ? trim : mats.roof, undefined, 'r:roof'], [some((flatRoof ? plain : s.roof).filter(side).map((f) => band(f, LIP, true))), mats.roof, undefined, 'r:roof', true], [[...some(plain.filter(side).map((f) => band(f, LIP, false))), ...plain.filter((f) => !slope(f) && !side(f))], trim],
-    [[...some(carved.map((f) => band(f, LIP, false))).map(friezed), ...para.flatMap((p) => p.carved)], mats.frieze ?? trim], [para.flatMap((p) => p.plain), trim], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, trim, p.key]),
+    [[...some(carved.map((f) => band(f, LIP, false))).map(friezed), ...para.flatMap((p) => p.carved)], mats.frieze ?? trim], [para.flatMap((p) => p.plain), trim], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (plinthKeys.has(p.key) && mats.plinth) || trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat ? mats[p.mat] : p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];
   // what a faded building keeps of this volume (view3d/fade.ts): its walls' foot and its plinth course, one line round it
-  const plinth = new Set((stoneOf(v, doc).courses ?? []).filter((c) => c.from === 'base' && c.at < 0.05).map((c) => `c:${c.id}`));
+  const plinth = new Set(coursesOf(v, doc).filter(isPlinth).map((c) => `c:${c.id}`));
   for (const [faces, mat, stone, part, edge] of parts) {
     if (!faces.length) continue;
     // a part the volume names a paint for wears it, where the view has paints

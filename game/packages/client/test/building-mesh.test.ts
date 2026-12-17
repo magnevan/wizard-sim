@@ -10,7 +10,7 @@ import lib from '../../../../tools/kit/buildings/mouldings.json';
 
 // 6 m by 3.6 m, 5 m tall, flat-topped
 const box = (top = 5): Volume => ({ id: 'b', name: 'box', poly: [[0, 0], [5, 0], [5, 3], [0, 3]] as Pt[], base: 0, top, roof: { ...defaultRoof(), kind: 'flat' } });
-const doc = (v: Volume): Building => ({ ...blank('t'), cell: 1.2, volumes: [v] });
+const doc = (v: Volume): Building => ({ ...blank('t'), cell: 1.2, plinth: false, volumes: [v] });
 const mats = () => ({ wall: new THREE.MeshBasicMaterial(), roof: new THREE.MeshBasicMaterial(), trim: new THREE.MeshBasicMaterial() });
 const meshes = (g: THREE.Group) => g.children as THREE.Mesh[];
 

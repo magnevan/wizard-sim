@@ -33,6 +33,7 @@ import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
+import { censusOf, DrawCount, tag, type Census } from '../census';
 
 export interface View3DOptions {
   /** Draw the kit's fitted models and textures (false: its greybox placeholders, quick to load). */
@@ -142,10 +143,21 @@ export class View3D implements GameView {
     this.hud = new Hud3D(this.hudCanvas);
     this.lampGlow.name = 'lamp-glow';
     this.scene.add(this.lampGlow);
-    for (let s = 0; s < MAX_SEATS; s++) this.carry.push(new THREE.PointLight(0xffc890, 0, 1, 2));
+    for (let s = 0; s < MAX_SEATS; s++) this.carry.push(tag(new THREE.PointLight(0xffc890, 0, 1, 2), 'lamps'));
+    // the profiler's categories (census.ts) for what isn't the kit scene
+    for (const c of this.scene.children) if ((c as THREE.Light).isLight || c === this.sun.target) tag(c, 'lamps');
+    tag(this.lampGlow, 'lamps'); tag(this.bodies.group, 'bodies'); tag(this.folk.group, 'bodies'); tag(this.batteryView.group, 'props');
+    tag(this.spells.lightRoot, 'effects'); tag(this.spells.stage.scene, 'effects'); tag(this.spells.stage.distort, 'effects');
     setGrade(optNum('grade', 0)); onOption('grade', () => setGrade(optNum('grade', 0)));
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
+
+  /** The scenes' nodes by category (census.ts): what the F7 census tab and scripts/frame-cost.mjs count. */
+  census(): Census { return censusOf([this.scene, this.spells.stage.scene]); }
+
+  private draws: DrawCount | null = null;
+  /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */
+  get drawCount(): DrawCount { return (this.draws ??= new DrawCount(this.renderer, [this.scene, this.spells.stage.scene, this.spells.stage.distort])); }
 
   /**
    * Set the scene's hour from ?mood= (day without it) and the night's knobs: the stage's lights, the lamps' baked light

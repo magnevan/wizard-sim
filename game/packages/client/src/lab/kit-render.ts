@@ -35,6 +35,7 @@ import { STONE_STYLES } from './stone-styles';
 import { basinJoints, buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
+import { tag } from '../census';
 
 export type Inst = { p: string; /** a building placed as a range piece: its length, storeys and roof (lab/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
@@ -2070,7 +2071,7 @@ export function buildKit(data: KitData): THREE.Group {
   // as part of its lawn's floor mesh (no mesh of its own)
   const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear);
   const waters = data.floors.filter((f) => f.mat === 'water');
-  for (const f of data.floors) if (f.mat === 'deck') { const q = quay(f, waters.filter((w) => w.h < f.h), bottom); if (q) root.add(q); }
+  for (const f of data.floors) if (f.mat === 'deck') { const q = quay(f, waters.filter((w) => w.h < f.h), bottom); if (q) root.add(tag(q, 'walls')); }
   const shapeOf = ([outer, ...holes]: number[][][]) => {
     const s = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, -y)));
     for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, -y))));
@@ -2087,11 +2088,11 @@ export function buildKit(data: KitData): THREE.Group {
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
-    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat)); if (sd) root.add(sd); }
+    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat)); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {
-    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(sd);
+    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(tag(sd, 'water'));
     const m = floorMesh(f, [shapeOf([outer, ...holes])]);
     // water: stylised and moving, all in code (kit-water.ts); the flat floor stays, hidden, for picking and painting
     if (f.mat === 'water') {
@@ -2104,14 +2105,14 @@ export function buildKit(data: KitData): THREE.Group {
       // (an arch's mouth: the water runs on under it; a lip: no foam, and the water stops there for the fall's curtain)
       const lip = (ax: number, ay: number, bx: number, by: number) => onSegs(lips, ax, ay, bx, by);
       const baked = data.bake?.shore[`${fi}:${pi}`];
-      m.visible = false; root.add(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)));
+      m.visible = false; root.add(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)), 'water'));
     }
   }));
   console.info(`[kit-lip] ${lip.stations} stations on ${tops.runs.length} cliff tops, ${lip.tris} triangles in ${lip.geos.size} lawns' floors, ${lip.tufts.length} tufts, in ${Math.round(performance.now() - tLip)} ms`);
   FINDINGS = sceneFindings(data);   // (finds the ramps' hugs and rails first: findRampHugs)
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)
   const masonry = masonryRuns(data.instances.filter((it) => isMasonry(it) && !RAMP_CORNERS.has(it)) as WallSeg[], yOf, ALONG_RAMP, (x, y) => HEAD_ENDS.get(jkey(x, y)) ?? null);
-  root.add(masonry);
+  root.add(tag(masonry, 'walls'));
   const solids: THREE.Object3D[] = [masonry], standing: [Inst, THREE.Object3D][] = [], buildings: [Inst, THREE.Object3D][] = [];   // what a vine hangs over and must clear (hangVines)
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
@@ -2131,16 +2132,16 @@ export function buildKit(data: KitData): THREE.Group {
     const kerbs = data.instances.filter((it) => /^(edge|sweep)\.kerb/.test(it.p) && it.x2 != null && it.low != null) as KerbSeg[];
     const m = new THREE.Mesh(kerbRows(kerbs, yOf, KIT_OPTS.kerbW, KIT_OPTS.kerbRound), kerbMat()!);
     m.castShadow = m.receiveShadow = true; m.raycast = () => undefined;
-    root.add(m);
+    root.add(tag(m, 'ground'));
   }
   // the water running on under each arch (open at its mouths: no foam across the stream there)
   for (const it of data.instances) if (it.p.startsWith('arch.') && (it as Inst & { mat?: string }).mat === 'water') {
     const a = it as Inst & { nx?: number; ny?: number; depth?: number }, ex = (a.nx ?? 0) * (a.depth ?? 0), ey = (a.ny ?? 0) * (a.depth ?? 0);
-    root.add(waterMesh([[[a.x, a.y], [a.x2!, a.y2!], [a.x2! + ex, a.y2! + ey], [a.x + ex, a.y + ey]]], yOf(a.low!) - 0.02, data.size, TP_TIME, 8, onArchFace));   // a hair under the stream, so it wins where they overlap
+    root.add(tag(waterMesh([[[a.x, a.y], [a.x2!, a.y2!], [a.x2! + ex, a.y2! + ey], [a.x + ex, a.y + ey]]], yOf(a.low!) - 0.02, data.size, TP_TIME, 8, onArchFace), 'water'));   // a hair under the stream, so it wins where they overlap
   }
   // the glyph paths, every run in one mesh (kit-glyph.ts), in the Codex-painted runes and medallion
   const glyphs = glyphScene(data.instances.filter((it) => it.p.startsWith('glyph.') && it.pts) as (Inst & GlyphRun)[], yOf, glyphMaterial(RAW['glyph-runes'], RAW['glyph-medallion']));
-  if (glyphs) root.add(glyphs);
+  if (glyphs) root.add(tag(glyphs, 'glyphs'));
   data.instances.forEach((it, i) => {
     const g = piece(it);
     if (!g) return;
@@ -2156,7 +2157,7 @@ export function buildKit(data: KitData): THREE.Group {
   const tFeet = performance.now();
   const feet = standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`));
   const film = contactFilm(feet);
-  if (film.mesh) root.add(film.mesh);
+  if (film.mesh) root.add(tag(film.mesh, 'ground'));
   // and the lawn lapping the buildings' walls (their shade is their own: building/contact.ts)
   const walls = buildings.flatMap(([it, g]) => buildingTufts(g, it.h));
   setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts]);
@@ -2165,12 +2166,12 @@ export function buildKit(data: KitData): THREE.Group {
   for (const it of data.instances) {
     const k = KIT_PIECES[it.p];
     if (!it.p.startsWith('setpiece.') || !k) continue;
-    if (k.overgrowth?.paths) root.add(...glyphVines(it, k.overgrowth, data.instances));
+    if (k.overgrowth?.paths) root.add(...glyphVines(it, k.overgrowth, data.instances).map((v) => tag(v, 'foliage')));
     if (k.smoke) {
       const th = Math.atan2(Math.cos(it.rot), Math.sin(it.rot)), [lx, lz] = (k.smoke.at ?? [0, 0]).map((v) => v * M);
       const s = smokeMesh(k.smoke, M, seedOf(it));
       s.position.set(it.x + lx * Math.cos(th) + lz * Math.sin(th), yOf(it.h + (it.up ?? 0) + k.smoke.z), it.y - lx * Math.sin(th) + lz * Math.cos(th));
-      root.add(s);
+      root.add(tag(s, 'buildings'));
     }
   }
   VINE_NOTES = hangVines(root, solids);   // vines hung clear of their walls, from a root on the top

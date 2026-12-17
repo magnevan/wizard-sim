@@ -1422,6 +1422,7 @@ def compile_scene(sc):
                     pc_ = rng.choice(pieces)
                     # a grown tree keeps the planting recipe's room: its trunk at least 0.6 of the two crowns from every
                     # other tree of the scatter (crowns touch, never fuse), else the smallest tree there, else nothing
+                    # (why: code/2026-12-17-scatter-grown-trees)
                     if tree_reach(pc_):
                         fit = lambda t: all(math.hypot(px * G - tx, py * G - ty) >= 0.6 * (tree_reach(t) + tr) for tx, ty, tr in trees_)
                         if not fit(pc_):

@@ -270,7 +270,7 @@ function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
     diffuseColor.rgb *= mix(vec3(1.0), ${v(L.warm)}, clTop) * mix(vec3(1.0), ${v(L.under)}, clUnder);
   }`);
   };
-  m.customProgramCacheKey = () => 'cliff-ledges2';
+  m.customProgramCacheKey = () => `cliff-ledges${JSON.stringify(CLIFF_LEDGE)}`;
   return m;
 }
 /** Load the fitted models once (skip it for pure greybox). */
@@ -1143,14 +1143,15 @@ function cliffBump(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
       .replace('diffuseColor *= tpC;', 'crH = tpC.a; tpC.a = 1.0;\ndiffuseColor *= tpC;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
-    // the height's slope across the screen, laid onto the surface (three's bump-map step); fades under the earth top
+    // the height's slope across the screen, laid onto the surface (Mikkelsen's bump step with unnormalised screen
+    // derivatives, so `bump` is per world u and holds at any zoom); fades under the earth top
     vec2 crD = vec2(dFdx(crH), dFdy(crH)) * ${CLIFF_ROCK.bump.toFixed(2)} * (1.0 - smoothstep(0.0, 1.0, vTpSoil));
     vec3 crSx = dFdx(-vViewPosition), crSy = dFdy(-vViewPosition), crR1 = cross(crSy, normal), crR2 = cross(normal, crSx);
     float crDet = dot(crSx, crR1) * faceDirection;
     normal = normalize(abs(crDet) * normal - sign(crDet) * (crD.x * crR1 + crD.y * crR2));
   }`);
   };
-  m.customProgramCacheKey = () => key() + 'crb1';
+  m.customProgramCacheKey = () => key() + `crb${CLIFF_ROCK.bump}`;
   return m;
 }
 let sideTex: THREE.MeshStandardMaterial | null = null;

@@ -82,7 +82,7 @@ def height_alpha(im, out):
     H = np.asarray(Image.fromarray(pad.astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32)[16:-16, 16:-16]
     lo, hi = np.percentile(H, 2), np.percentile(H, 98)
     H = np.clip((H - lo) / max(hi - lo, 1e-3), 0, 1)
-    Image.fromarray(np.dstack([a, ((0.35 + 0.65 * H) * 255).astype(np.uint8)]), 'RGBA').save(out, optimize=True)
+    Image.fromarray(np.dstack([a, ((0.35 + 0.65 * H) * 255).astype(np.uint8)])).save(out, optimize=True)
 
 
 if __name__ == '__main__':

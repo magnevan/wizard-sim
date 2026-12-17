@@ -1165,19 +1165,34 @@ float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow set
 // leaves; y: how much of a gap between leaves in a patch under trees the point lies in (a sun pool). With clDapPave.y, only
 // where the height bake's canopy (lamp-bake.ts bakeContact, b) says leaves could hang: near trees and on open ground, not
 // in courts. soft: a softer edge to the leaf clusters (paving gets a hint, lawns the whole pattern)
+// trees out of view: soft round patches (up to two discs of 3 to 6 u in each 9 u cell, a few missing), 1 at a
+// disc's middle, blurred over its outer half; overlapping discs make a patch's rounded lobes, never a straight edge
+float clDrift(vec2 q, float sz) {
+  float C = 9.0 * sz, t = 0.0; vec2 i = floor(q / C);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) for (int k = 0; k < 2; k++) {
+    vec2 g = i + vec2(float(x), float(y)); float fk = float(k);
+    if (clH(g + fk * 5.7 + 2.0) > 0.8) continue;
+    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C;
+    float r = (3.0 + 3.0 * clH(g + fk * 1.9 + 4.0)) * sz;
+    t = max(t, 1.0 - smoothstep(0.45 * r, r, length(q - ctr)));
+  }
+  return t;
+}
 vec2 leafShade(vec3 wp, float soft, float lawn) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
   vec2 q = wp.xz - s.xz / sy * wp.y;
   // the pool: with the height map, where the crowns' shadows fall (its b, 1 at a pool's core, fading out at its rim; a
   // face a little off the ground looks a step toward the sun), and on lawns at clDapPave.z the drifting patches of
   // trees out of view; without the map, the drifting patches alone
-  // A drifting patch is held at a pool's middle density, never its solid core, so it carries the same sun flecks and
-  // soft clusters as a tree's pool; it crosses paths beside a lawn (at the paving's strength), never a plaza or a walled court
-  float pn = clN(q / (17.0 * sz) + 5.3) * 0.65 + clN(q / (6.0 * sz) + 1.7) * 0.35, drift = 0.5 * smoothstep(0.36, 0.62, pn), cb = drift;
+  // A drifting patch (clDrift: soft round discs) is held at a pool's middle density, never its solid core, so it carries
+  // the same sun flecks and soft clusters as a tree's pool, at 60% of its darkness; it crosses paths beside a lawn (at
+  // the paving's strength), never a plaza or a walled court
+  float cb, dk = 1.0;
   if (clShadeK.y > 0.0 && clDapPave.y > 0.0) {
     vec2 ht = textureLod(clHt, (wp.xz + s.xz / sy * 0.6 - clHBox.xy) * clHBox.zw, 0.0).ba;
-    cb = max(ht.x, drift * clDapPave.z * ht.y);
-  }
+    float dr = clDapPave.z * ht.y > 0.0 ? 0.6 * clDrift(q, sz) * clDapPave.z * ht.y : 0.0;
+    cb = max(ht.x, dr); dk = dr > ht.x ? 0.6 : 1.0;
+  } else cb = 0.5 * clDrift(q, sz);
   if (cb <= 0.0) return vec2(0.0);
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
@@ -1188,7 +1203,7 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   // dense at the pool's core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
   float th = mix(0.72, 0.3, cb) - clDap.z, e = mix(0.11, 0.045, cb) + 0.04 * soft;   // softer where the pool thins out
   float lfIn = smoothstep(th - e, th + e, lv);
-  return vec2(lfIn * smoothstep(0.0, 0.2, cb) * clShadeK.x, cb * (1.0 - lfIn));   // holes in the crowns let flecks of sun through
+  return vec2(lfIn * smoothstep(0.0, 0.2, cb) * clShadeK.x * dk, cb * (1.0 - lfIn));   // holes in the crowns let flecks of sun through
 }
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
 // a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
@@ -1289,7 +1304,7 @@ export function cloudify(root: THREE.Object3D) {
                 // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
                 float pool = min(lp.y * clDap.y * pv * pv, 0.6), lf = lp.x * pv;
                 reflectedLight.directDiffuse *= mix(vec3(1.0 + pool), vec3(0.25, 0.29, 0.52) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-                reflectedLight.indirectDiffuse *= 1.0 - 0.3 * clShadeK.w * lf; }
+                reflectedLight.indirectDiffuse *= (1.0 - 0.3 * clShadeK.w * lf) * mix(vec3(1.0), vec3(0.88, 0.9, 1.12), lf); }   // its sky cool too: violet-blue shade, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
                 float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky

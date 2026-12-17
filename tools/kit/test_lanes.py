@@ -25,7 +25,12 @@ class Lanes(unittest.TestCase):
         self.assertEqual(len(ls), 2)
         for l, x in zip(ls, (4, 15)):
             self.assertLess(math.hypot(l['pts'][0][0] - x * 2, l['pts'][0][1] - 2), 1e-6)
-            self.assertAlmostEqual(l['pts'][-1][1], 19, delta=0.01)     # ends at the wall's foot (between corner rows 9 and 10)
+            self.assertAlmostEqual(l['pts'][-1][1], 19 - 1.2, delta=0.3)   # fades out short of the wall's foot (y 19 u)
+            self.assertEqual(l['apron'], [True, False])                    # no square end at the wall
+            self.assertTrue(all(0.39 <= w <= 2.8 for w in l['ws']), l['ws'])
+            self.assertLess(l['ws'][-1], min(l['ws'][: len(l['ws']) // 2]))  # thinning out to its end
+            xs = [p[0] for p in l['pts']]
+            self.assertGreater(max(xs) - min(xs), 0.8)                     # wanders: not ruler-straight
 
     def test_no_gaps_no_lanes(self):
         self.assertEqual(lanes(scene([])), [])

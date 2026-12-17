@@ -95,6 +95,23 @@ def blocking(piece):
     return bool((pc.get('grow') or {}).get('kind')) and pc.get('height', 0) > 0.3
 
 
+def crown_disc(it, G):
+    """A tree's crown as a ragged disc in cells (the forest floor under the heart of it), or None for anything but a tree. A grown
+    tree's reach as planting.py crown() measures it (0.6 m to the u); a modelled one's shade or footprint."""
+    pc = KIT['pieces'].get(it['p'], {})
+    if pc.get('class') != 'setpiece' or 'tree' not in it['p']: return None
+    g = pc.get('grow') or {}
+    if g.get('kind') == 'tree': r = g['r'] * (1.29 if g.get('birch') else 1.37) / 0.6
+    elif g: return None
+    else: r = pc.get('shade', pc.get('footprint', [0])[0]) / 2
+    r *= it.get('scale', 1) * 0.55 / G   # the litter under the crown's heart; the meadow runs in between the trunks
+    seed = (int(it['x'] * 7.3) * 31 + int(it['y'] * 5.1)) % 997
+    pts = [((it['x'] / G) + r * (1 + 0.14 * math.sin(3 * a + seed) + 0.08 * math.sin(5 * a + seed * 1.7)) * math.cos(a),
+            (it['y'] / G) + r * (1 + 0.14 * math.sin(3 * a + seed) + 0.08 * math.sin(5 * a + seed * 1.7)) * math.sin(a))
+           for a in (k * math.tau / 20 for k in range(20))]
+    return Polygon(pts).buffer(0)
+
+
 VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
 
 
@@ -1630,8 +1647,8 @@ def compile_scene(sc):
                             t = max(t, along)
                         t += step * rng.uniform(0.7, 1.3)
             elif 'lanes' in rule:     # worn lanes trodden from markers (a treeline's gaps) to the nearest higher ground (a wall)
-                # {lanes: <marker tag>, w (u wide, default 1.6), wander (cells, default 0.6), step (cells, default 2.5)}:
-                # one ground.wear per marker, wandering a little, painted into the ground like a hand-drawn wear path
+                # {lanes: <marker tag>, w: [min, max] u wide, wander (cells), step (cells), stop (u)}: one ground.wear per
+                # marker in a slow S, its width wandering, thinning out short of the wall (no apron there)
                 # (why: code/2026-12-17-killing-ground)
                 from shapely.ops import nearest_points
                 for o in kind('marker'):
@@ -1641,13 +1658,20 @@ def compile_scene(sc):
                     higher = [u for c_, u in floor_u.items() if T[c_]['h'] > base_h[0] + 0.5]
                     if not higher: continue
                     b = nearest_points(a, unary_union(higher))[1]
-                    L = a.distance(b); n = max(2, int(L / rule.get('step', 2.5)))
-                    ux, uy = (b.x - a.x) / L, (b.y - a.y) / L; side = 0.0; pts = []
+                    L = a.distance(b); ux, uy = (b.x - a.x) / L, (b.y - a.y) / L
+                    stop = rule.get('stop', 1.2) / G                   # it fades out this far short of the wall
+                    n = max(4, int((L - stop) / rule.get('step', 1.0)))
+                    amp = rule.get('wander', 1.2) * rng.uniform(0.6, 1.0); ph = rng.uniform(0, 2 * math.pi)
+                    bends = rng.uniform(0.8, 1.3)                       # a slow S: about one bend each way along the lane
+                    w0, w1 = rule.get('w', [1.6, 2.8]); wk = rng.uniform(w0, w1); pts, ws = [], []
                     for k in range(n + 1):
-                        f = k / n; side = side * 0.6 + rng.uniform(-1, 1) * rule.get('wander', 0.6) * (0 < k < n)
-                        pts.append([round((a.x + (b.x - a.x) * f - uy * side) * G, 3), round((a.y + (b.y - a.y) * f + ux * side) * G, 3)])
+                        f = k / n; along = f * (L - stop)
+                        side = amp * math.sin(ph + f * bends * 2 * math.pi) * math.sin(math.pi * min(0.5, f * 1.6))
+                        pts.append([round((a.x + ux * along - uy * side) * G, 3), round((a.y + uy * along + ux * side) * G, 3)])
+                        wk = min(w1, max(w0, wk + rng.uniform(-0.35, 0.35)))      # its width wanders between w0 and w1
+                        ws.append(round(wk * (1.0 if f < 0.7 else max(0.25, 1 - (f - 0.7) / 0.3 * 0.75)), 2))   # thinning out to its end
                     inst.append({'p': 'ground.wear', 'x': pts[0][0], 'y': pts[0][1], 'h': 0.0, 'rot': 0.0, 'pts': pts,
-                                 'w': float(rule.get('w', 1.6)), 'src': d_['id']})
+                                 'w': max(ws), 'ws': ws, 'apron': [True, False], 'src': d_['id']})
             elif rule.get('along') == 'road':    # kerbs between a pavement and a road: lamps on the pavement side
                 step = rule.get('spacing', 9) / G; inset = rule.get('inset', 0.6); acc = step / 2
                 for s in allsegs:
@@ -1733,12 +1757,19 @@ def compile_scene(sc):
     for ch in list(floors):
         lead = first_water.get(wkey(ch)) if T[ch]['mat'] == 'water' else None
         if lead and lead != ch: floors[lead] = floors[lead] + floors[ch]; floors[ch] = []
-    for ch, ps in floors.items():
-        if not ps: continue
+    # ---- forest floor only under the crowns: a woods level is meadow except under the trees standing on it (each crown a
+    # ragged disc), so a treeless stretch of woods never reads as a flat band of leaf litter (why: code/2026-12-17-killing-ground)
+    crowns = unary_union([c for c in (crown_disc(i, G) for i in inst) if c is not None]) if any(T[ch]['mat'] == 'woods' for ch in floors) else None
+    def emit(ch, ps, mat):
         u = unary_union(ps).buffer(0)
         geoms = getattr(u, 'geoms', [u])
         polys = [[[[x * G, y * G] for x, y in g.exterior.coords]] + [[[x * G, y * G] for x, y in r.coords] for r in g.interiors] for g in geoms if g.area > 1e-6]
-        out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=T[ch]['mat'], polys=polys))
+        if polys: out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=mat, polys=polys))
+    for ch, ps in floors.items():
+        if not ps: continue
+        if T[ch]['mat'] != 'woods': emit(ch, ps, T[ch]['mat']); continue
+        u = unary_union(ps).buffer(0)
+        emit(ch, [u.intersection(crowns)], 'woods'); emit(ch, [u.difference(crowns)], 'meadow')
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
     # ---- a blocking plant in a gateway, or within 1 u of a door, a stair's head or foot: warn (planting.py keeps clear

@@ -81,7 +81,10 @@
       "dz": 6,
       "outside": [
         "t-around"
-      ]
+      ],
+      "under": {
+        "t-battery-wall": "t-plateau"
+      }
     }
   ]
 }

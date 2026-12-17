@@ -1629,6 +1629,14 @@ def compile_scene(sc):
         geoms = getattr(u, 'geoms', [u])
         polys = [[[[x * G, y * G] for x, y in g.exterior.coords]] + [[[x * G, y * G] for x, y in r.coords] for r in g.interiors] for g in geoms if g.area > 1e-6]
         out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=T[ch]['mat'], polys=polys))
+        # a terrace of roofing nobody walks on is a building stood in by a block (a white box with a flat grey top):
+        # each block is named, so what's left to build shows in every compile and in the map editor's findings
+        if T[ch]['mat'] == 'roof' and not T[ch].get('walk', True):
+            for g in geoms:
+                if g.area < 1: continue
+                c = g.representative_point()
+                err('stand-in', f"{T[ch].get('name', ch)} at ({c.x:.1f},{c.y:.1f}): a block of {g.area * G * G:.0f} sq u stands in for a building; place the building (a range piece or a building file) and paint the ground under it",
+                    (c.x, c.y), [gid[ch]], 'warning')
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
     # ---- a blocking plant in a gateway, or within 1 u of a door, a stair's head or foot: warn (planting.py keeps clear

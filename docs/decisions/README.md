@@ -115,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-16 · [Calmer roads: fewer holes, one value, sand joints, duller earth](code/2026-12-16-calmer-roads.md)
 - 2026-12-16 · [A lawn's cliff edge rolls over onto a band of earth, in the lawn's own mesh](code/2026-12-16-cliff-lip.md)
 - 2026-12-16 · [Things meet the floor through a contact film, a lawn lap and moss at the foot](code/2026-12-16-contact-at-the-foot.md)
+- 2026-12-16 · [A frame's cost follows what is in view, not the size of the map](code/2026-12-16-frame-cost-by-map-size.md)
 - 2026-12-16 · [Plain cobble frays where it meets lawn with nothing between](code/2026-12-16-fraying-cobble.md)
 - 2026-12-16 · [Calmer lawn sweeps, and leaf shade only where trees could cast it](code/2026-12-16-lawn-sweeps-and-open-leaf-shade.md)
 - 2026-12-16 · [Leaf shade follows a baked canopy, and upright faces in shade lose sky](code/2026-12-16-leaf-shade-canopy-and-upright-faces.md)

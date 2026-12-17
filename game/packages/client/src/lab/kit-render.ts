@@ -1964,8 +1964,8 @@ export function rampSlab(L: number, drop: number, thick: number): { z: number; y
   const tilt = Math.atan2(drop, L), h = thick / 2;
   return { z: L / 2 - h * Math.sin(tilt), y: -h / Math.cos(tilt) + h * Math.sin(tilt) * Math.tan(tilt) };
 }
-/** A wall's plinth course standing out from its face (kit-drawn walls: a ramp's open side, a flight's cheek): m out, m tall, m its top falls outward. */
-export const WALL_PLINTH = { out: 0.22, h: 0.42, weather: 0.06 };
+/** A wall's plinth course standing out from its face (kit-drawn walls: a ramp's open side, a flight's cheek): m out, m tall, m its top falls outward, m it keeps under a sloped wall top. */
+export const WALL_PLINTH = { out: 0.22, h: 0.42, weather: 0.06, under: 0.12 };
 /** Feet of kit-drawn walls (wallPlinth) for the contact film and the lawn's lap (kit-contact.ts), gathered as the pieces are built. */
 const WALL_FEET: Foot[] = [];
 /** The kit-drawn walls' feet gathered so far (the next buildKit starts them afresh). */
@@ -1974,20 +1974,30 @@ export const wallFeet = (): readonly Foot[] => WALL_FEET;
  * The plinth course at the foot of a kit-drawn wall, in the buildings' plinth stone (the dressed stone's alt, surface.ts
  * PLINTH: `alt` faces in the trim mesh), so the wall stands on the same course as a building and a masonry run: out from
  * the wall's face at `c` (u across, `sg` the way out) along t0..t1 (u), from z0 up to WALL_PLINTH.h over the floor (m),
- * its top weathered outward. Its outline goes to WALL_FEET, so the film and the lawn's lap ring it. P: a point (across
+ * its top weathered outward, and under `topAt` (m at t) where the wall's own top comes down low. Its outline goes to WALL_FEET, so the film and the lawn's lap ring it. P: a point (across
  * u, along u, up m) in plan metres; a, o: the unit ways across and along, in plan.
  * why: code/2026-12-17-kit-wall-plinths
  */
-export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number, sg: number, t0: number, t1: number, z0: number, floor: number, a: Pt, o: Pt): Face[] {
-  const pa = c, pb = c + (sg * WALL_PLINTH.out) / 0.6, ph = floor + WALL_PLINTH.h, pw = ph - WALL_PLINTH.weather;
+export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number, sg: number, t0: number, t1: number, z0: number, floor: number, a: Pt, o: Pt, topAt?: (t: number) => number): Face[] {
+  const pa = c, pb = c + (sg * WALL_PLINTH.out) / 0.6;
+  // its top (m) at t: the course's height, kept under a sloped wall top (topAt, linear in t) by WALL_PLINTH.under
+  const ph = (t: number) => Math.min(floor + WALL_PLINTH.h, topAt ? topAt(t) - WALL_PLINTH.under : Infinity), pw = (t: number) => ph(t) - WALL_PLINTH.weather;
+  const ts = [t0, t1];
+  if (topAt) {
+    const a0 = topAt(t0) - WALL_PLINTH.under - floor - WALL_PLINTH.h, a1 = topAt(t1) - WALL_PLINTH.under - floor - WALL_PLINTH.h;
+    if (a0 * a1 < 0) ts.splice(1, 0, t0 + ((t1 - t0) * a0) / (a0 - a1));   // where the wall's top comes down onto the course
+  }
   const out: V3 = [sg * a[0], sg * a[1], 0], down: V3 = [o[0], o[1], 0], up: V3 = [-o[0], -o[1], 0];
   WALL_FEET.push({ pts: [P(pa, t0, 0), P(pb, t0, 0), P(pb, t1, 0), P(pa, t1, 0)].map((q): Pt => [q[0], q[1]]), h: floor });
-  return [
-    { pts: [P(pa, t0, ph), P(pb, t0, pw), P(pb, t1, pw), P(pa, t1, ph)], out: [0, 0, 1], alt: true },
-    { pts: [P(pb, t0, z0), P(pb, t1, z0), P(pb, t1, pw), P(pb, t0, pw)], out, alt: true },
-    { pts: [P(pa, t0, z0), P(pb, t0, z0), P(pb, t0, pw), P(pa, t0, ph)], out: up, alt: true },
-    { pts: [P(pa, t1, z0), P(pb, t1, z0), P(pb, t1, pw), P(pa, t1, ph)], out: down, alt: true },
-  ];
+  const faces: Face[] = [];
+  for (let k = 0; k + 1 < ts.length; k++) {
+    const ta = ts[k], tb = ts[k + 1];
+    faces.push({ pts: [P(pa, ta, ph(ta)), P(pb, ta, pw(ta)), P(pb, tb, pw(tb)), P(pa, tb, ph(tb))], out: [0, 0, 1], alt: true },
+      { pts: [P(pb, ta, z0), P(pb, tb, z0), P(pb, tb, pw(tb)), P(pb, ta, pw(ta))], out, alt: true });
+  }
+  faces.push({ pts: [P(pa, t0, z0), P(pb, t0, z0), P(pb, t0, pw(t0)), P(pa, t0, ph(t0))], out: up, alt: true },
+    { pts: [P(pa, t1, z0), P(pb, t1, z0), P(pb, t1, pw(t1)), P(pa, t1, ph(t1))], out: down, alt: true });
+  return faces;
 }
 /**
  * A flight's plain cheek wall (side -1 its head's start side, 1 its end side): a wall in the walls' own stone (kit-masonry
@@ -2009,7 +2019,7 @@ export function cheekWall(g: THREE.Group, it: Inst, side: number, W: number, L: 
     { pts: [P(x0, 0, z0), P(x1, 0, z0), P(x1, 0, top(0)), P(x0, 0, top(0))], out: up3 },
     { pts: [P(x0, Lc, z0), P(x1, Lc, z0), P(x1, Lc, top(Lc)), P(x0, Lc, top(Lc))], out: down },
   ];
-  const plinth = wallPlinth(P, cOut, sg, 0, Lc, z0, floor, [ax, ay], [ox, oy]);
+  const plinth = wallPlinth(P, cOut, sg, 0, Lc, z0, floor, [ax, ay], [ox, oy], top);
   const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(floor), 0));
   for (const [faces, mat] of [[wall, mats.wall], [plinth, mats.trim]] as [Face[], THREE.Material][]) {
     const mesh = new THREE.Mesh(geometry(faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - floor]) }))), mat);

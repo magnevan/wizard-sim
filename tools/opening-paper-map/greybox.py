@@ -136,7 +136,7 @@ for r in ROADS: line('R', r, 4, only='A')
 
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
-from road_fillet import fillet  # noqa: E402
+from road_fillet import fillet, pave_slivers  # noqa: E402
 
 fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road legs
 for r in SHORE_ROADS: line('r', r, 4, only='E')
@@ -181,6 +181,9 @@ CAMPUS = [(192, -94, 24, 8), (176, -78, 24, 8)]   # x, y, w, h (u): the range up
 # on the cistern's rim, clear of the basin
 rect('c', 186, -88, 216, -76, only='AGz'); rect('a', 172, -70, 204, -65, only='AGz')
 for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AGzca')
+# a one-cell strip of lawn left between two paved floors (here between the apron and the road) is paved over by rule
+# (why: code/2026-12-17-stand-in-blocks-warn)
+pave_slivers(grid, ('a', 'c', 'H', 'Y', 'G', 'R', 'r'), 'A')
 for i in range(9):
     px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5, 6) else 'P', px - 2, -218, px, -216)
 

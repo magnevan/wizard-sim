@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CLIFF, cliffCover, cliffStretches, cliffTop } from '../src/lab/kit-cliff';
+import { CLIFF, cliffCopies, cliffCover, cliffStretches, cliffTop } from '../src/lab/kit-cliff';
 import { SIDE_EARTH, sides } from '../src/lab/kit-render';
 
 // a staircase traced on the grid: 1 u east, 1 u south, twenty times (the drop on the run's right: south-west)
@@ -63,6 +63,20 @@ describe('the cliff kit along a traced edge', () => {
     for (const h of [0, 4]) for (const drop of [1.5, 4, 8.5, 13, 17]) {
       expect(cliffTop(h, h - drop)).toBeLessThan(h - 0.005);
       expect(cliffTop(h, h - drop)).toBeGreaterThan(h - 0.2);
+    }
+  });
+  it('draws a tall face\'s copies longer than their spacing, holding the run\'s ends where they were', () => {
+    const line = [[0, 0], [120, 0]];
+    for (const [low, tall] of [[-3, false], [-17, true]] as const) {
+      const cs = cliffCopies(line, 0, low, false);
+      expect(cs.length).toBeGreaterThan(1);
+      const ends = (c: (typeof cs)[number]) => [c.t - c.span / 2, c.t + c.span / 2];
+      const lo = Math.min(...cs.map((c) => ends(c)[0])), hi = Math.max(...cs.map((c) => ends(c)[1])), ext = CLIFF.depth * 0.8;
+      expect(lo).toBeCloseTo(-ext, 5); expect(hi).toBeCloseTo(120 + ext, 5);
+      for (let k = 1; k < cs.length; k++) {
+        const gap = ends(cs[k])[0] - ends(cs[k - 1])[1];
+        if (tall) expect(gap).toBeLessThan(-0.2 * cs[k].each); else expect(gap).toBeCloseTo(0, 5);
+      }
     }
   });
 });

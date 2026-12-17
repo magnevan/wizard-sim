@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import type { Pt } from './building/model';
 import type { FootTuft } from './kit-steps';
+import { CLIFF } from './kit-cliff';
 
 const M = 1 / 0.6;
 /**
@@ -20,9 +21,10 @@ const M = 1 / 0.6;
  * and the least share a low bank gets (dropScale); how much of the edge has a lip (cover: past this share of the
  * coverage noise, the rest bare rock up to the grass), and how much less a low bank (`low`) and an inset face (`inset`)
  * get; how far apart (m) the lips and gaps fall; over how much (m) each piece's ends die to nothing, and the shortest
- * piece kept (m; shorter would be a lone clod).
+ * piece kept (m; shorter would be a lone clod); and how near (u) past an inset face's rock built stone may stand before
+ * that rock is a ledge with no lip on it.
  */
-export const LIP = { reach: [0.35, 0.95] as [number, number], soil: [0.3, 0.75] as [number, number], step: 0.6, wall: 0.9, stone: 0.6, full: 4, least: 0.15, cover: 0.4, low: 0.3, inset: 0.2, every: 2.6, taper: 1.2, shortest: 2.4 };
+export const LIP = { reach: [0.35, 0.95] as [number, number], soil: [0.3, 0.75] as [number, number], step: 0.6, wall: 0.9, stone: 0.6, full: 4, least: 0.15, cover: 0.4, low: 0.3, inset: 0.2, every: 2.6, taper: 1.2, shortest: 2.4, ledge: 0.6 };
 /**
  * The lip's cross-section, outward from the edge: [how far out (a share of the reach; negative: metres back under the
  * lawn; the last two: how far back from the reach, as a share of the band's depth), how far down (m; the last two a
@@ -105,6 +107,9 @@ export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y
       let key = e > 0.02 ? ok(s.p[0] - s.out[0] * 0.4, s.p[1] - s.out[1] * 0.4, run.h) : null;
       const room = key ? clear(s.p[0], s.p[1], s.out[0], s.out[1], (LIP.reach[1] + 0.1) * M) / M : 0;
       if (room < 0.2) key = null;
+      // an inset face's rock stands CLIFF.inset out with its top at the floor: with built stone (a ramp) within
+      // LIP.ledge past it, that rock is a ledge seen from above between the lawn and the stone, and a lip would lie on it
+      if (key && run.inset && clear(s.p[0], s.p[1], s.out[0], s.out[1], CLIFF.inset + LIP.ledge) < CLIFF.inset + LIP.ledge) key = null;
       if (key !== curKey) { close(); curKey = key ?? ''; }
       if (key) cur.push({ ...s, a: e, room });
     }

@@ -106,6 +106,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-17 · [Foliage takes the scene's light, as the ground does](code/2026-12-17-foliage-takes-the-scene-light.md)
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)

@@ -41,8 +41,8 @@ function thin(pts: Pt[], step: number): Pt[] {
   return out;
 }
 
-/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres). */
-export type Foot = { pts: Pt[]; h: number };
+/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres); `lap` false: the film alone, no lawn lapping it. */
+export type Foot = { pts: Pt[]; h: number; lap?: boolean };
 
 /** m: the grain the ground contact is found at, how long a straight side may run before it is cut (so the noise wanders along it), and the most a foot piece may be across before a sparse one is cut up. */
 const GRAIN = 0.1, SIDE = 0.15, CHUNK = 0.8;
@@ -261,7 +261,7 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
     for (let i = 0; i < f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
     const reach = Math.min(FILM.outMax, FILM.out * Math.min(1, 0.4 + 1.2 * Math.sqrt(Math.abs(area) / 2)) + 0.2 * Math.sqrt(Math.abs(area) / 2));
     ringFilm(line, reach, f.h, pos, col, idx);
-    tufts.push(...footTufts(line, true, f.h, FILM.tuftStep, FILM.tuft));
+    if (f.lap !== false) tufts.push(...footTufts(line, true, f.h, FILM.tuftStep, FILM.tuft));
   }
   if (!idx.length) return { mesh: null, tufts };
   const geo = new THREE.BufferGeometry();

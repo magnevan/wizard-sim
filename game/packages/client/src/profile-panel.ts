@@ -1,8 +1,7 @@
 /**
  * The profile panel (F7, or the Profile button): where the last frames' time went, live. Open, it turns the profiler
- * on (profiler.ts; ?prof=1 keeps it on from boot): a graph of the last 300 frames stacked by part (the sim, the
- * render, the spell effects, the bodies, the rest of the draw, the rest of the frame) against the 16.7 ms line, the GPU
- * passes' time as a line over it, the parts' self time over the last 600 frames, and the worst frames with a guess
+ * on (profiler.ts; ?prof=1 keeps it on from boot): a graph of the last 300 frames stacked by part (STACK below)
+ * against the 16.7 ms line, the GPU passes' time as a line over it, the parts' self time over the last 600 frames, and the worst frames with a guess
  * at why. Record keeps what you play as a benchmark file (bench.ts) to run again with npm run profile.
  */
 import { DebugPanel, esc, h, panelSection } from './debug-panel';
@@ -11,15 +10,23 @@ import { summarize, summaryText } from './profile-stats';
 import { downloadBench, type BenchFile } from './bench';
 import type { PanelButton } from './panel-bar';
 
-/** The graph's stacks: a scope path (inclusive time) each, and the rest. The documented dark categorical steps, in order. */
-const STACK = [
+/**
+ * The graph's stacks: scope paths (inclusive time) each, and the rest. 'draw, rest' is the draw less the stacks inside
+ * it (`inDraw`); 'other' is the frame less the sim and the draw. The world pass is split three ways (fx/stage.ts): the
+ * scene's matrices, the sun's shadow map and the colour pass (walking, culling and issuing the draws).
+ */
+const WORLD = 'draw/render/world/';
+const STACK: readonly { label: string; paths: string[]; color: string; inDraw?: boolean }[] = [
   { label: 'sim', paths: ['sim'], color: '#338ced' },
-  { label: 'render', paths: ['draw/render'], color: '#e76624' },
-  { label: 'effects', paths: ['draw/spells'], color: '#00a888' },
-  { label: 'bodies', paths: ['draw/bodies'], color: '#d28e05' },
+  { label: 'matrices', paths: [WORLD + 'matrices'], color: '#c9b11a', inDraw: true },
+  { label: 'shadow map', paths: [WORLD + 'shadow map'], color: '#8a5a2b', inDraw: true },
+  { label: 'colour pass', paths: [WORLD + 'colour pass'], color: '#e76624', inDraw: true },
+  { label: 'effects', paths: ['draw/spells', 'draw/render/effects'], color: '#00a888', inDraw: true },
+  { label: 'bodies', paths: ['draw/bodies'], color: '#d28e05', inDraw: true },
   { label: 'draw, rest', paths: ['draw'], color: '#e24d8b' },
   { label: 'other', paths: [], color: '#9887ef' },
-] as const;
+];
+const DRAW = STACK.findIndex((s) => s.label === 'draw, rest'), OTHER = STACK.length - 1;
 const FRAMES = 300;
 const BUDGET = 1000 / 60;
 
@@ -106,8 +113,10 @@ export class ProfilePanel extends DebugPanel {
     g.setLineDash([]);
     const parts = (f: typeof fr[number]): number[] => {
       const inc = (k: number) => ids[k].reduce((s, id) => s + (id >= 0 ? f.ms[id] : 0), 0);
-      const sim = inc(0), render = inc(1), fx = inc(2), bodies = inc(3), draw = inc(4);
-      return [sim, render, fx, bodies, Math.max(0, draw - render - fx - bodies), Math.max(0, f.cpu - sim - draw)];
+      const out = STACK.map((_, k) => inc(k)), draw = out[DRAW];
+      out[DRAW] = Math.max(0, draw - STACK.reduce((s, st, k) => s + (st.inDraw ? out[k] : 0), 0));
+      out[OTHER] = Math.max(0, f.cpu - out[0] - draw);
+      return out;
     };
     fr.forEach((f, i) => {
       let acc = 0;

@@ -27,7 +27,7 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
   grow?: { kind?: string; blooms?: readonly string[]; spikes?: readonly string[]; bloom?: unknown } };
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
-let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[];
+let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
   soil: Float32Array; dSoil: Float32Array; patch: Float32Array; walled: Uint8Array } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
@@ -49,6 +49,8 @@ export const GROUND_U = {
   grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 },
   /** the lawn's own tile and its size (u), so a margin tuft takes the colour of the ground at its root */
   grLawn: { value: null as THREE.Texture | null }, grLawnS: { value: 5 },
+  /** the lawn tile's mean colour (linear), for grass creeping onto a fight ground (groundArena) without a sampler of its own */
+  grLawnMean: { value: new THREE.Vector3(0.2, 0.26, 0.06) },
   /** a mood's lusher grass (mood.ts Mood.lush): 0 the lawn as painted, 1 greener and more saturated */
   grLush: { value: 0 },
   /** flowers: the blossom sheet (foliage-blossoms.png) and a second map per cell: how much a flowering plant spills
@@ -70,9 +72,23 @@ export function setSoilArt(soil: THREE.Texture | undefined, tile = 2.5) {
   GROUND_U.grSoil.value = soil ?? null; GROUND_U.grSoilS.value = tile; GROUND_U.grSoilOn.value = soil ? 1 : 0;
 }
 /** Hand the ground its painted tufts and its earth tile (either may be missing: the ground then does without). */
+/** A texture's mean colour, linear (its picture drawn down to 4 x 4), or null where it can't be read. */
+function meanColour(t: THREE.Texture): THREE.Vector3 | null {
+  const img = t.image as CanvasImageSource & { width?: number } | undefined;
+  if (!img || !img.width || typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 4;
+  const cx = cv.getContext('2d'); if (!cx) return null;
+  cx.drawImage(img, 0, 0, 4, 4);
+  const d = cx.getImageData(0, 0, 4, 4).data; const c = new THREE.Color(0, 0, 0);
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < 64; i += 4) { c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace); r += c.r; g += c.g; b += c.b; }
+  return new THREE.Vector3(r / 16, g / 16, b / 16);
+}
 export function setGroundArt(tuft: THREE.Texture | undefined, earth: THREE.Texture | undefined, earthTile: number, lawn?: THREE.Texture, lawnTile = 5, bloom?: THREE.Texture) {
   GROUND_U.grBloom.value = bloom ?? null; GROUND_U.grBloomOn.value = bloom ? 1 : 0;
   GROUND_U.grLawn.value = lawn ?? null; GROUND_U.grLawnS.value = lawnTile;
+  const mean = lawn ? meanColour(lawn) : null;
+  if (mean) GROUND_U.grLawnMean.value.copy(mean);
   GROUND_U.grTuft.value = tuft ?? null; GROUND_U.grTuftOn.value = tuft ? 1 : 0;
   GROUND_U.grEarth.value = earth ?? null; GROUND_U.grEarthS.value = earthTile; GROUND_U.grEarthOn.value = earth ? 1 : 0;
 }
@@ -138,6 +154,66 @@ const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Ma
  * Build the ground map for a compiled scene and hand it to every ground material. RGBA per half-u cell:
  * R worn (bare earth), G long grass, B contact shade, A distance from hard ground (u / 8).
  */
+/**
+ * Lanes worn onto a fight ground from each way in (into R, as the lawn's worn paths): where its edge meets walkable hard
+ * ground at about its height (a road, a path, a flight's foot), a lane runs from the middle of that opening toward the
+ * ground's middle, tapering and fading out a little under halfway, its line wandering a little. The ground's middle stays
+ * clear: a lane stops short of it.
+ */
+function arenaLanes(arena: Uint8Array, top: Float32Array, lawn: Uint8Array, water: Uint8Array, nx: number, ny: number, x0: number, y0: number, R: Float32Array) {
+  const N = nx * ny, comp = new Int32Array(N).fill(-1), seen = new Uint8Array(N);
+  const comps: { sx: number; sy: number; n: number }[] = [];
+  const flood = (start: number, id: number, ok: (k: number) => boolean, mark: Int32Array | Uint8Array, cells: number[]) => {
+    const st = [start]; mark[start] = mark instanceof Int32Array ? id : 1;
+    while (st.length) {
+      const k = st.pop()!; cells.push(k);
+      const i = k % nx, j = (k - i) / nx;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const q = jj * nx + ii;
+        if ((mark instanceof Int32Array ? mark[q] >= 0 : mark[q]) || !ok(q)) continue;
+        mark[q] = mark instanceof Int32Array ? id : 1; st.push(q);
+      }
+    }
+  };
+  for (let k = 0; k < N; k++) if (arena[k] && comp[k] < 0) {
+    const cells: number[] = []; flood(k, comps.length, (q) => !!arena[q], comp, cells);
+    let sx = 0, sy = 0; for (const q of cells) { sx += q % nx; sy += Math.floor(q / nx); }
+    comps.push({ sx: sx / cells.length, sy: sy / cells.length, n: cells.length });
+  }
+  // the openings: hard ground (not lawn, water or the arena) within a cell of the arena, within 0.35 m of its height
+  const door = new Uint8Array(N), owner = new Int32Array(N).fill(-1);
+  for (let k = 0; k < N; k++) {
+    if (arena[k] || lawn[k] || water[k] || top[k] === -Infinity) continue;
+    const i = k % nx, j = (k - i) / nx;
+    for (let b = -1; b <= 1 && !door[k]; b++) for (let a = -1; a <= 1; a++) {
+      const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+      const q = jj * nx + ii;
+      if (arena[q] && Math.abs(top[q] - top[k]) <= 0.35) { door[k] = 1; owner[k] = comp[q]; break; }
+    }
+  }
+  for (let k = 0; k < N; k++) if (door[k] && !seen[k]) {
+    const cells: number[] = []; flood(k, 0, (q) => !!door[q], seen, cells);
+    if (cells.length < 4) continue;                                        // (a corner touching: no way in)
+    let ex = 0, ey = 0; for (const q of cells) { ex += q % nx; ey += Math.floor(q / nx); }
+    ex /= cells.length; ey /= cells.length;
+    const c = comps[owner[cells[0]]]; if (!c) continue;
+    const L = Math.hypot(c.sx - ex, c.sy - ey); if (L < 4) continue;
+    const ux = (c.sx - ex) / L, uy = (c.sy - ey) / L, len = Math.min(L * 0.42, 36);   // (cells; under halfway, at most 18 u)
+    const w0 = Math.min(5, Math.max(2.4, Math.sqrt(cells.length) * 0.9));             // (cells: about the opening's width)
+    const ph = hash(ex, ey) * 6.283;
+    for (let t = 0; t <= len; t += 0.5) {
+      const f = t / len, side = Math.sin(ph + f * 3.4) * 1.6 * Math.min(1, f * 2);    // a slow wander off the straight
+      const cx = ex + ux * t - uy * side, cy = ey + uy * t + ux * side, w = w0 * (1 - 0.6 * f), v = 0.7 * (1 - smooth(0.55, 1, f));
+      for (let b = -Math.ceil(w); b <= Math.ceil(w); b++) for (let a = -Math.ceil(w); a <= Math.ceil(w); a++) {
+        const ii = Math.round(cx) + a, jj = Math.round(cy) + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const q = jj * nx + ii; if (!arena[q]) continue;
+        const d = Math.hypot(ii - cx, jj - cy);
+        R[q] = Math.max(R[q], v * (1 - smooth(w * 0.45, w, d)));
+      }
+    }
+  }
+}
 export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: string) => GPiece | undefined) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const f of floors) for (const poly of f.polys) for (const p of poly[0]) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
@@ -164,7 +240,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const dWater = distField(water, nx, ny), dFoot = distField(footSrc, nx, ny);
   // in the water, B holds the distance to a sandy shore instead (the shallows over sand are clear and sandy: kit-water)
   const sandSrc = new Uint8Array(N);
-  for (const f of floors) if (f.mat === 'sand') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (!water[k] && top[k] === f.h) sandSrc[k] = 1; });
+  const arena = new Uint8Array(N);   // a fight ground's cells (groundArena)
+  for (const f of floors) if (f.mat === 'sand' || f.mat === 'arena') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (!water[k] && top[k] === f.h) { sandSrc[k] = 1; if (f.mat === 'arena') arena[k] = 1; } });
   const dSand = distField(sandSrc, nx, ny);
   // (and the land right at the water says the same thing, so the filtered map doesn't blend two meanings at the shore:
   // sand there is 0 from sand, other land far from it; the sand's own shading ignores B at the waterline)
@@ -192,7 +269,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     return { sd, ov, r: Math.hypot(hw, hd) };
   };
   const hard = new Uint8Array(N);
-  for (let k = 0; k < N; k++) hard[k] = lawn[k] ? 0 : 1;
+  for (let k = 0; k < N; k++) hard[k] = lawn[k] || arena[k] ? 0 : 1;   // (a fight ground's sand is soft: the lawn draws no paving fringe against it, groundArena frays the two)
   const each = (it: GInst, reach: number, fn: (k: number, x: number, y: number) => void) => {
     const i0 = Math.max(0, Math.floor((it.x - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((it.x + reach - x0) / CELL));
     const j0 = Math.max(0, Math.floor((it.y - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((it.y + reach - y0) / CELL));
@@ -333,6 +410,10 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
+  // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
+  // frayed margin meets a thin lawn
+  const dArena = arena.some((v) => v) ? distField(arena, nx, ny) : null;
+  if (dArena) for (let q = 0; q < N; q++) if (lawn[q]) G[q] *= smooth(1.5, 5, dArena[q] + (vnoise((x0 + (q % nx + 0.5) * CELL) * 0.3, (y0 + (Math.floor(q / nx) + 0.5) * CELL) * 0.3) - 0.5) * 2);
   // rings of long grass and contact shade round what stands on the lawn (not on paths)
   for (const s of standing) {
     const tall = Math.min(1, (s.k.height ?? 1) / 3), ring = 0.7 + 0.8 * tall;
@@ -372,6 +453,11 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   });
   const fpx = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 3] = 255; }
+  // a fight ground (groundArena): how far each of its cells is from the lawn (the dirt map's A, where a lawn has its bare
+  // patches: both are 0 along the edge, so the filtered map blends cleanly there), and lanes worn in from each way onto
+  // it (R, as the lawn's worn paths) (why: code/2026-12-17-fight-grounds)
+  const dLawn = arena.some((v) => v) ? distField(lawn, nx, ny) : null;
+  if (dLawn) arenaLanes(arena, top, lawn, water, nx, ny, x0, y0, R);
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {
     px[q * 4] = Math.round(R[q] * 255); px[q * 4 + 1] = Math.round(Math.min(1, G[q]) * 255);
@@ -385,7 +471,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     dp[q * 4] = Math.round(soil[q] * 255); dp[q * 4 + 1] = Math.round(Math.min(1, dWater[q] / 8) * 255);
     // (on the lawn B is 1 - how much a tree overhangs it: the lawn never reads a foot distance, and "1" keeps a lawn cell
     // beside sand saying "far from a cliff" to the sand)
-    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, patch[q]) * 255);
+    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, arena[q] && dLawn ? dLawn[q] / 8 : patch[q]) * 255);
   }
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
@@ -407,7 +493,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++)
       if (segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < r) walled[j * nx + i] = 1;
   }
-  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled };
+  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled, arena, dArena };
 }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {
@@ -454,7 +540,7 @@ vec3 grPushAt(vec2 p) {
 `;
 export const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8];
+uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean;
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
 float grSheenK = 0.0, grTuftK = 1.0;
 // the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
@@ -638,6 +724,54 @@ vec3 groundSand(sampler2D t, float tile, vec2 p) {
   vec3 st = grStones(p, 0.42, 0.04 + 0.7 * foot + 0.25 * drift, 0.1 + 0.05 * foot, 5.0, 0.35);
   c *= st.x;
   c = mix(c, vec3(0.6, 0.55, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.42) + 5.0)) * st.z, st.y);
+  return c;
+}
+// A fight ground (floor mat "arena", the sand's tile t): what the walker reads as a cleared yard, not a beach, and what a
+// fight reads cleanly on. The middle is calm: the tile's grain under two soft scales of tone (damper and drier swells
+// over 12 to 25 u, a ~4 u mottle), the leaf shade drifting over it as over paving (view3d.ts), and lanes worn in from each way onto it
+// (the map's R, from kit-ground.ts arenaLanes). Only within a margin band of the lawn (the dirt map's A: distance to the
+// lawn / 8) does the meadow creep in, in wandering fingers and loose tufts, with field stones among them; at the foot
+// of walls the sand's own damp, pebbled foot. (why: code/2026-12-17-fight-grounds)
+vec3 groundArena(sampler2D t, float tile, vec2 p) {
+  vec3 c = grHex(t, p / tile, grDx / tile, grDy / tile);
+  // packed, not windblown: the tile's painted ripples calmed most of the way toward its own mean, a touch less saturated
+  vec3 cm = textureLod(t, vec2(0.5), 12.0).rgb;
+  c = mix(cm, c, 0.4);
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.88);
+  // broad drift over 12 to 25 u: damp, darker, cooler stretches and sun-bleached paler ones, about 10% apart, soft-edged
+  float big = smoothstep(0.25, 0.75, lwN(p * 0.045 + 11.0) * 0.6 + lwN(p * 0.08 + 23.0) * 0.4);
+  float mid = lwN(p * 0.25 + 3.0) * 0.65 + lwN(p * 0.61 + 7.0) * 0.35;
+  c *= mix(vec3(0.92, 0.915, 0.93), vec3(1.035, 1.025, 0.99), big);
+  c *= 0.97 + 0.06 * mid;                                                       // a ~4 u mottle (low contrast: the fight reads on it)
+  vec4 dt = grDirtAt(p), s = grOn > 0.5 ? grBand(p, 0.0) : vec4(0.0);
+  float dL = dt.a * 8.0, dF = dt.b * 4.0;
+  // lanes in from each way: packed, a little darker and smoother
+  float lane = smoothstep(0.1, 0.6, s.r + (lwN(p * 0.8 + 5.0) - 0.5) * 0.25);
+  c *= mix(1.0, 0.89, lane) * mix(vec3(1.0), vec3(1.0, 0.98, 0.95), lane);
+  // the margin band: the lawn's edge wanders in fingers 0 to ~3 u deep, with islands of grass and loose tufts past it
+  float wander = (lwN(p * 0.21 + 17.0) - 0.5) * 3.2 + (lwN(p * 0.73 + 2.0) - 0.5) * 1.3 + (lwN(p * 2.6) - 0.5) * 0.6 + (lwN(p * 6.3 + 9.0) - 0.5) * 0.3;
+  float edge = 1.0 - smoothstep(0.0, 0.7, dL - 1.2 + wander);
+  float isl = smoothstep(0.62, 0.74, lwN(p * 1.6 + 29.0)) * (1.0 - smoothstep(2.0, 4.5, dL));
+  float grass = max(edge, isl * 0.85) * (1.0 - lane * 0.7);
+  float band = 1.0 - smoothstep(3.0, 6.0, dL + (lwN(p * 0.4 + 61.0) - 0.5) * 2.0);   // where margin dressing lies
+  // the lawn's own mean, as rich as the lawn draws it (it is the lawn the fingers continue), patchy in tone like it
+  vec3 gc = grLawnMean * (0.78 + 0.34 * lwN(p * 0.45 + 4.0));
+  gc = max(mix(vec3(dot(gc, vec3(0.3, 0.59, 0.11))), gc, 1.3), 0.0);
+  if (grTuftOn > 0.5 && band > 0.01) {
+    vec2 tb = grBomb(p, 0.7, 0.0, 2.0, 1.2, mix(0.55 * band, 1.0, grass), 21.0, vec3(0.0));
+    gc *= mix(0.82, mix(0.7, 1.35, tb.x), tb.y);
+    float tufts = tb.y * band * (1.0 - grass) * 0.55;                        // loose tufts on the sand in the band
+    c = mix(c, gc * mix(0.7, 1.35, tb.x), tufts);
+  }
+  c = mix(c, gc, grass);
+  // field stones only in the band (and the cliff foot's pebbles as the sand's own)
+  float foot = 1.0 - smoothstep(0.3, 1.8, dF + (lwN(p * 0.9) - 0.5) * 0.9);
+  c = mix(c, c * vec3(0.8, 0.75, 0.68), foot * 0.7);
+  vec3 st = grStones(p, 0.9, 0.2 * band * (1.0 - grass * 0.5), 0.16, 33.0, 0.4);   // (none on the fighting floor)
+  vec3 sf = grStones(p, 0.42, 0.5 * foot, 0.1, 5.0, 0.35);
+  c *= st.x * sf.x;
+  c = mix(c, vec3(0.6, 0.56, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.9) + 35.0)) * st.z, st.y * step(0.02, band));
+  c = mix(c, vec3(0.6, 0.55, 0.5) * sf.z, sf.y);
   return c;
 }
 // Fallen leaves: small flat ovals in dry browns, rust and olive, scattered in a jittered grid of 0.2 u with chance dens,
@@ -1005,7 +1139,9 @@ export function marginGrass(): THREE.Mesh | null {
       fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
       continue;
     }
-    const verge = over || (F.dHard[q] > 0.15 && F.dHard[q] < 1.1);   // the grass side of paving and walls
+    // a fight ground's edge: tufts on both sides of the line, thinning out onto the sand (groundArena frays the rest)
+    const sandEdge = !!F.dArena && !!F.lawn[q] && F.dArena[q] < 1.0;
+    const verge = over || sandEdge || (F.dHard[q] > 0.15 && F.dHard[q] < 1.1);   // the grass side of paving and walls
     const shoulder = F.dWear[q] > -0.1 && F.dWear[q] < 0.7;           // the outer edge of a worn path
     const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)
     const headland = F.dSoil[q] > 0.05 && F.dSoil[q] < 0.9;          // uncut tufts round a field's soil

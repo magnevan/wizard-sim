@@ -32,7 +32,7 @@ KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
 RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
 CLIFF_MIN = 2.0                  # m: an open edge dropping this far is a cliff (cliff.face): out over the sea (water, or the rock and sand at its edge), set back over other ground
-CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand')
+CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand', 'arena')
 RAMP_PAVED = ('road', 'paving', 'plaza', 'cobble', 'cobbles', 'setts', 'flags', 'coast', 'weathered', 'dirt')   # a ramp takes its foot's paving if it is one of these, else it is a road
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}

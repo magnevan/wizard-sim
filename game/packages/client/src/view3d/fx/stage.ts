@@ -113,6 +113,25 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
 /** The longest a warm-up holds the picture (ms). */
 const WARM_CAP_MS = 15_000;
 
+/**
+ * Compile a scene's shaders and resolve when every program reports ready, or at WARM_CAP_MS. three's compileAsync
+ * asks every 10 ms with no end, and a program nothing draws yet may never report: each ask is a round trip to the GPU
+ * process (about 290 a second, measured in the district, until something else finishes those programs). why: code/2026-12-16-frame-cost-by-map-size
+ */
+function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera): Promise<void> {
+  const waiting = renderer.compile(scene, cam) as unknown as Set<THREE.Material>, t0 = performance.now();
+  return new Promise((ok) => {
+    const ask = () => {
+      for (const m of waiting) {
+        const p = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+        if (!p || p.isReady()) waiting.delete(m);
+      }
+      if (!waiting.size || performance.now() - t0 > WARM_CAP_MS) ok(); else setTimeout(ask, 10);
+    };
+    ask();
+  });
+}
+
 export class FxStage {
   /**
    * Distortion: meshes here draw a screen offset in pixels (rg, added together; b only keeps a fragment from being
@@ -170,7 +189,7 @@ export class FxStage {
   private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world?: THREE.Scene, worldCam?: THREE.Camera): Promise<void> {
     const jobs: Promise<unknown>[] = [];
     const compile = (scene: THREE.Scene, cam: THREE.Camera) => {
-      try { jobs.push(renderer.compileAsync(scene, cam).catch(() => {})); } catch { /* a failed warm-up only costs the hitch */ }
+      try { jobs.push(compiled(renderer, scene, cam)); } catch { /* a failed warm-up only costs the hitch */ }
     };
     if (world && worldCam) compile(world, worldCam);
     for (const scene of [this.scene, this.distort]) {

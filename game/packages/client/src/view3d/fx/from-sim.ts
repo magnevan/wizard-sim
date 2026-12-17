@@ -122,6 +122,8 @@ export class SurfGrid {
   /** How many burning cells, and the box round them (three's x, z) or null. */
   count = 0;
   box: { x0: number; z0: number; x1: number; z1: number } | null = null;
+  /** The box round the wet cells (puddles), or null while the floor is dry. */
+  wet: { x0: number; z0: number; x1: number; z1: number } | null = null;
   /** The grid's shape: x, z of its corner, cell size, cells across and down. */
   readonly dims = new THREE.Vector4();
   readonly gridSize = new THREE.Vector2();
@@ -141,6 +143,7 @@ export class SurfGrid {
     this.dims.set(-d.w / 2, -d.h / 2, CELL, 0); this.gridSize.set(d.gw, d.gh);
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
     let changed = false, m = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    let wx0 = Infinity, wz0 = Infinity, wx1 = -Infinity, wz1 = -Infinity;
     for (let c = 0; c < n; c++) {
       const fire = s.kind[c] === SURF.fire, life = fire ? Math.min(1, s.life[c] / FLOOR_FADE) : 0, heat = fire ? Math.min(1, s.heat[c] / 5) : 0;
       const r = fire ? 255 : 0, g = Math.round(life * 255), b = Math.round(heat * 255);
@@ -150,6 +153,7 @@ export class SurfGrid {
         px[c * 4] = r; px[c * 4 + 1] = g; px[c * 4 + 2] = b; px[c * 4 + 3] = a;
         changed = true;
       }
+      if (a) { const cx = c % d.gw, cz = Math.floor(c / d.gw); wx0 = Math.min(wx0, cx); wx1 = Math.max(wx1, cx); wz0 = Math.min(wz0, cz); wz1 = Math.max(wz1, cz); }
       if (!fire || m >= MAX_BURNING) continue;
       const x = -d.w / 2 + ((c % d.gw) + 0.5) * CELL, z = -d.h / 2 + (Math.floor(c / d.gw) + 0.5) * CELL;
       L[m * 4] = c; L[m * 4 + 1] = life; L[m * 4 + 2] = heat; L[m * 4 + 3] = this.heightAt(x, z);
@@ -160,6 +164,8 @@ export class SurfGrid {
     if (m || this.count) this.burning.needsUpdate = true;
     this.count = m;
     this.box = m ? { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5 } : null;
+    // a cell and a half round the wet cells: the puddle's ragged edge reaches past its cell
+    this.wet = wx1 >= wx0 ? { x0: -d.w / 2 + (wx0 - 1.5) * CELL, z0: -d.h / 2 + (wz0 - 1.5) * CELL, x1: -d.w / 2 + (wx1 + 2.5) * CELL, z1: -d.h / 2 + (wz1 + 2.5) * CELL } : null;
   }
 
   dispose(): void { this.grid?.dispose(); this.burning.dispose(); }

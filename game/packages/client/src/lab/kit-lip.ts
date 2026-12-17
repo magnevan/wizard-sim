@@ -19,17 +19,21 @@ const M = 1 / 0.6;
  * to built stone out over the drop (a ramp's coping, a parapet: it stops short); the drop (m) that gets the whole lip,
  * and the least share a low bank gets (dropScale); how much of the edge has a lip (cover: past this share of the
  * coverage noise, the rest bare rock up to the grass), and how much less a low bank (`low`) and an inset face (`inset`)
- * get; how far apart (m) the lips and gaps fall.
+ * get; how far apart (m) the lips and gaps fall; over how much (m) each piece's ends die to nothing, and the shortest
+ * piece kept (m; shorter would be a lone clod).
  */
-export const LIP = { reach: [0.35, 0.95] as [number, number], soil: [0.3, 0.75] as [number, number], step: 0.6, wall: 0.9, stone: 0.6, full: 4, least: 0.15, cover: 0.4, low: 0.3, inset: 0.2, every: 2.6 };
+export const LIP = { reach: [0.35, 0.95] as [number, number], soil: [0.3, 0.75] as [number, number], step: 0.6, wall: 0.9, stone: 0.6, full: 4, least: 0.15, cover: 0.4, low: 0.3, inset: 0.2, every: 2.6, taper: 1.2, shortest: 2.4 };
 /**
  * The lip's cross-section, outward from the edge: [how far out (a share of the reach; negative: metres back under the
- * lawn), how far down (m; the last two a share of the band's depth), aSoil (0 turf; 1 the earth's top under the turf,
- * up to 2 at its foot)]. The band hangs near upright where the camera sees it (one that tucked back under faced down
- * and read as a black slit), its foot stepping back into the rock.
+ * lawn; the last two: how far back from the reach, as a share of the band's depth), how far down (m; the last two a
+ * share of the band's depth), aSoil (0 turf; 1 the earth's top under the turf, up to 2 at its foot)]. The band hangs
+ * near upright where the camera sees it. Its first row starts 0.4 m back under the lawn, so where the grid's stair-
+ * stepped edge notches in behind the lip's eased line the lip still covers it, 2 mm under (a notch showed the floor's side as a
+ * dark wedge). The band's foot steps back by a share of its own depth: by a share of the reach, a shallow band faced
+ * down (a black sliver from above), and one that tucked back under read as a black slit.
  */
 const ROWS: [number, number, number][] = [
-  [-0.02, -0.004, 0], [0.5, -0.07, 0], [0.88, -0.2, 0], [1, -0.32, 1], [0.97, 0.55, 1.5], [0.8, 1, 2],
+  [-0.4, -0.002, 0], [0.5, -0.07, 0], [0.88, -0.2, 0], [1, -0.32, 1], [0.05, 0.55, 1.5], [0.12, 1, 2],
 ];
 
 /** How much of the full lip a face dropping `drop` m gets (all of it from LIP.full down, and at least LIP.least). */
@@ -94,9 +98,9 @@ export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y
     type St = (typeof st)[number] & { a: number; room: number };
     const pieces: { key: string; st: St[] }[] = [];
     let cur: St[] = [], curKey = '';
-    const close = () => { if (cur.length > 1) pieces.push({ key: curKey, st: cur }); cur = []; };
+    const close = () => { if (cur.length > 1 && cur[cur.length - 1].d - cur[0].d >= LIP.shortest) pieces.push({ key: curKey, st: cur }); cur = []; };
     for (const s of st) {
-      const c = along(s.d, LIP.every, ri + 11), a = c <= th ? 0 : Math.min(1, (c - th) / 0.18);
+      const c = along(s.d, LIP.every, ri + 11), a = c <= th ? 0 : Math.min(1, (c - th) / 0.3);
       const e = a * a * (3 - 2 * a);
       let key = e > 0.02 ? ok(s.p[0] - s.out[0] * 0.4, s.p[1] - s.out[1] * 0.4, run.h) : null;
       const room = key ? clear(s.p[0], s.p[1], s.out[0], s.out[1], (LIP.reach[1] + 0.1) * M) / M : 0;
@@ -110,12 +114,14 @@ export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y
       if (!b) by.set(key, (b = { pos: [], soil: [], idx: [] }));
       const { pos, soil, idx } = b, b0 = pos.length / 3, y0 = run.h;
       pc.forEach((s, k) => {
-        // a piece's ends die to nothing whatever the noise says (a wall or a ramp cut it there)
-        const end = k === 0 || k === pc.length - 1 ? 0 : 1, t = s.a * ds * end, jag = hash(s.p[0] * 1.7, s.p[1] * 2.9);
+        // a piece's ends die away over LIP.taper whatever the noise says (a wall or a ramp cut it there: no cut ends)
+        const f = Math.min(1, (s.d - pc[0].d) / LIP.taper, (pc[pc.length - 1].d - s.d) / LIP.taper), end = f * f * (3 - 2 * f);
+        // (never quite nothing: a collapsed station's triangles would have no area)
+        const t = Math.max(0.05, s.a * ds * end), jag = hash(s.p[0] * 1.7, s.p[1] * 2.9);
         const reach = Math.min((LIP.reach[0] + (LIP.reach[1] - LIP.reach[0]) * along(s.d, 1.3, ri)) * t * (0.8 + 0.4 * jag), s.room - 0.1);
         const band = (LIP.soil[0] + (LIP.soil[1] - LIP.soil[0]) * along(s.d, 0.9, ri + 50)) * t * (0.35 + 0.9 * hash(s.p[1] * 3.3, s.p[0] * 0.7));
         ROWS.forEach(([a, dy, e], r) => {
-          const out = a < 0 ? a : a * Math.max(0, reach), down = r < 4 ? dy * t : -0.32 * t - band * dy;
+          const out = a < 0 ? a : r < 4 ? a * Math.max(0, reach) : Math.max(0, reach) - a * band, down = r < 4 ? dy * t : -0.32 * t - band * dy;
           pos.push(s.p[0] + s.out[0] * out * M, (y0 + down) * M, s.p[1] + s.out[1] * out * M);
           soil.push(e);
         });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cliffCover, cliffStretches } from '../src/lab/kit-cliff';
+import { readFileSync } from 'node:fs';
+import { CLIFF, cliffCover, cliffStretches, cliffTop } from '../src/lab/kit-cliff';
 import { SIDE_EARTH, sides } from '../src/lab/kit-render';
 
 // a staircase traced on the grid: 1 u east, 1 u south, twenty times (the drop on the run's right: south-west)
@@ -51,5 +52,16 @@ describe('the cliff kit along a traced edge', () => {
     expect(feet.size).toBeGreaterThan(4);
     const plain = sides([ring], top, bottom, false)!.geometry.getAttribute('aSoil');
     for (let i = 0; i < plain.count; i++) expect(plain.getX(i)).toBe(0);
+  });
+  it('stands its rock up to the floor and never through it', () => {
+    // the model's tallest point as the asset has it (a glb: its JSON chunk's position accessor max)
+    const b = readFileSync(new URL('../../../content/generated/meshy/kit/cliff-run.glb', import.meta.url)), n = b.readUInt32LE(12);
+    const j = JSON.parse(b.subarray(20, 20 + n).toString()), top = Math.max(...j.meshes[0].primitives.map((p: { attributes: { POSITION: number } }) => j.accessors[p.attributes.POSITION].max[1]));
+    expect(top).toBeLessThanOrEqual(CLIFF.top);
+    expect(top).toBeGreaterThan(CLIFF.top - 0.05);
+    for (const h of [0, 4]) for (const drop of [1.5, 4, 8.5, 13, 17]) {
+      expect(cliffTop(h, h - drop)).toBeLessThan(h - 0.005);
+      expect(cliffTop(h, h - drop)).toBeGreaterThan(h - 0.2);
+    }
   });
 });

@@ -9,10 +9,17 @@ import type { Pt } from './building/model';
 
 /**
  * The run's model and how it is laid (u, m): its length, height and depth as fitted; the depth it is laid at; how far
- * it sinks under the water, and stands under the top; how far an inset (inland) face's rock stands out past its edge;
- * how far (u) a traced line may stray from its fitted straight.
+ * it sinks under the water, and how far its tallest point stands under the top (its top all but meets the floor, so no
+ * floor side shows above it, and never pokes through the lawn behind the edge); how far an inset (inland) face's rock
+ * stands out past its edge; how far (u) a traced line may stray from its fitted straight; the model's tallest point (u,
+ * as fitted: content/generated/meshy/kit/cliff-run.glb, checked by kit-cliff.test).
  */
-export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.15, inset: 1.2, fit: 0.75 };
+export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.02, inset: 1.2, fit: 0.75, top: 9.92 };
+
+/** How the run is scaled up for a face dropping from h to low (m). */
+export const cliffScale = (h: number, low: number) => (h - low - CLIFF.lip + CLIFF.sink) / CLIFF.tall;
+/** Where (m) a face's rock's tallest point stands. */
+export const cliffTop = (h: number, low: number) => low - CLIFF.sink + CLIFF.top * 0.6 * cliffScale(h, low);
 
 type Seg = [Pt, Pt];
 const sub = (a: number[], b: number[]): Pt => [a[0] - b[0], a[1] - b[1]];
@@ -69,7 +76,7 @@ export type CliffCopy = { p: Pt; d: Pt; t: number; each: number; flip: boolean }
  * CLIFF.inset, so its rock stays off the stairs and ramps beside it), so an outside corner closes.
  */
 export function cliffCopies(pts: number[][], h: number, low: number, inset = false): CliffCopy[] {
-  const sh = (h - low - CLIFF.lip + CLIFF.sink) / CLIFF.tall, out: CliffCopy[] = [];
+  const sh = cliffScale(h, low), out: CliffCopy[] = [];
   let n0 = 0;
   for (const [p, q] of cliffStretches(pts, inset)) {
     const L = len(sub(q, p)), d: Pt = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], ext = inset ? CLIFF.inset : CLIFF.depth * 0.8, full = L + ext * 2;

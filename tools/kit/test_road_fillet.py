@@ -2,11 +2,26 @@
 import os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from road_fillet import fillet  # noqa: E402
+from road_fillet import fillet, pave_slivers  # noqa: E402
 
 
 def grid_of(rows):
     return [list(r) for r in rows]
+
+
+class Slivers(unittest.TestCase):
+    def test_a_one_cell_lawn_strip_between_apron_and_road_takes_the_apron(self):
+        g = grid_of(['aaaaaa', 'aaaaaa', 'RAAAAR', 'RRRRRR'])
+        self.assertEqual(pave_slivers(g, ('a', 'R'), 'A'), 4)
+        self.assertEqual(''.join(g[2]), 'RaaaaR')
+
+    def test_a_two_cell_strip_and_open_lawn_are_left(self):
+        g = grid_of(['aaaaaa', 'AAAAAA', 'AAAAAA', 'RRRRRR'])
+        self.assertEqual(pave_slivers(g, ('a', 'R'), 'A'), 0)
+
+    def test_only_listed_ground_is_paved(self):
+        g = grid_of(['RRR', 'RWR', 'RRR'])
+        self.assertEqual(pave_slivers(g, ('R',), 'A'), 0)
 
 
 class Fillet(unittest.TestCase):

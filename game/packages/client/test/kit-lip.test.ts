@@ -56,6 +56,30 @@ describe('a cliff lip', () => {
     expect(inset.share).toBeLessThan(tall.share * 0.75);
     expect(inset.share).toBeGreaterThan(0.05);
   });
+  it('has no triangle that faces down near the lawn, or that has no area (slivers, collapsed ends)', () => {
+    const scenes = [scene(), scene([], 'meadow', { low: 1 }), scene([], 'meadow', { low: -6, inset: 1 }),
+      scene([{ p: 'connector.flight', x: L, y: 21, x2: L, y2: 25, dx: -1, dy: 0, len: L, h: 2 }]),
+      scene([30, 75, 120, 160].map((x) => ({ p: 'edge.wall', x, y: 20, x2: x, y2: 20, h: 2 })))];
+    for (const sc of scenes) for (const [, g] of lips(sc).geos) {
+      const pos = g.getAttribute('position'), idx = g.index!.array;
+      for (let i = 0; i < idx.length; i += 3) {
+        const v = [0, 1, 2].map((j) => [pos.getX(idx[i + j]), pos.getY(idx[i + j]), pos.getZ(idx[i + j])]);
+        const a = v[1].map((x, q) => x - v[0][q]), b = v[2].map((x, q) => x - v[0][q]);
+        const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], area = Math.hypot(...n) / 2;
+        expect(area).toBeGreaterThan(1e-4);
+        // within 0.15 m of the lawn's plane (2 m), nothing may show its back to the sky
+        if ((v[0][1] + v[1][1] + v[2][1]) / 3 > (2 - 0.15) * M) expect(n[1] / (2 * area)).toBeGreaterThan(-0.2);
+      }
+    }
+  });
+  it('drops a piece too short to be more than a clod, and lets every piece die away at its ends', () => {
+    // walls every 2 u leave pieces too short to keep
+    expect(lips(scene(Array.from({ length: 100 }, (_, k) => ({ p: 'edge.wall', x: k * 2, y: 20, x2: k * 2, y2: 20, h: 2 })))).geos.size).toBe(0);
+    const g = lips(scene()).geos.get('0:0')!, pos = g.getAttribute('position');
+    // a piece's first and last stations reach almost nothing out
+    expect(pos.getZ(3) - 20).toBeLessThan(0.1);
+    expect(pos.getZ(pos.count - 3) - 20).toBeLessThan(0.1);
+  });
   it('stays within its triangle budget (coarse along the run)', () => {
     const lip = lips(scene());
     expect(lip.tris / (L * 0.6)).toBeLessThan(12);

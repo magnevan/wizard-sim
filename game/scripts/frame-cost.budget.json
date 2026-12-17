@@ -546,7 +546,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 180
+          "tris": 350
         },
         "other": {
           "walked": 30,
@@ -626,7 +626,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 180
+          "tris": 350
         },
         "other": {
           "walked": 30,
@@ -664,7 +664,7 @@
           "walked": 5970,
           "updated": 5970,
           "calls": 70,
-          "tris": 456340
+          "tris": 571480
         },
         "ground": {
           "walked": 1620,
@@ -706,7 +706,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 180
+          "tris": 350
         },
         "other": {
           "walked": 30,
@@ -786,7 +786,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 180
+          "tris": 350
         },
         "other": {
           "walked": 30,
@@ -830,7 +830,7 @@
           "walked": 1620,
           "updated": 1620,
           "calls": 80,
-          "tris": 782890
+          "tris": 980270
         },
         "water": {
           "walked": 70,
@@ -866,7 +866,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 180
+          "tris": 350
         },
         "other": {
           "walked": 30,

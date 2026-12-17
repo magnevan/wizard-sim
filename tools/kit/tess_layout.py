@@ -35,7 +35,7 @@ ROOT = os.path.join(HERE, '..', '..')
 OUT_DIR = os.path.join(ROOT, 'game', 'content', 'generated', 'layouts')
 # the styles of old paving (stone_styles.py), laid as weathered is
 for _m, _s in stone_styles.STYLES.items(): T.LAY.setdefault(_m, _s['lay'])
-LAID = ('road', 'cobble', 'weathered', *stone_styles.STYLES)
+LAID = stone_styles.LAID
 # Weathered materials (old paving going back to the garden; the shader's half is kit-stones.ts WEATHERED): each stone
 # gets a wear w (0 to 1) from how near it lies to where the paving meets lawn (within `edge` u) and soft noise, and is
 # left out with a chance growing with w, so the paving breaks up into the lawn; in patches of trodden earth (noise at

@@ -32,7 +32,7 @@ KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
 import stone_styles  # noqa: E402
 # stone ground laid stone by stone (tess_layout.py LAID), and stone ground drawn as one flat colour (kit-render.ts FLOOR):
 # the flat kind is a stand-in, a compile warning (why: code/2026-12-17-stand-in-blocks-warn)
-LAID_STONE = ('road', 'cobble', 'weathered', *stone_styles.STYLES)
+LAID_STONE = stone_styles.LAID
 FLAT_STONE = ('paving', 'plaza', 'plinth')
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
 RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u

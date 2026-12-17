@@ -75,7 +75,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const c = g.boundingSphere!.center.clone().applyMatrix4(s.m);
     return `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
   };
-  // (a batch holds one category, census.ts, so the profiler can count and hide each on its own)
+  // a batch holds one category (census.ts), so the profiler can count and hide each on its own. why: code/2026-12-17-profiler-categories
   const flags = (s: Src) => `${s.mesh.castShadow ? 1 : 0}${s.mesh.receiveShadow ? 1 : 0}|${s.cat}`;
   // repeated models: by geometry, material and shadow flags (mirrored ones are merged: an instance can't turn its faces)
   const uses = new Map<string, Src[]>();

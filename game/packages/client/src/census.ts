@@ -7,6 +7,7 @@
  * Two counts. `censusOf` walks the scenes (no drawing): the nodes three walks every pass and the matrices it recomputes
  * every frame, by category. `DrawCount` listens to one frame's draws: the calls and triangles by category (the shadow
  * pass included) and the objects drawn in the colour passes (what passed the frustum test; a batch counts once).
+ * why: code/2026-12-17-profiler-categories
  */
 import * as THREE from 'three';
 

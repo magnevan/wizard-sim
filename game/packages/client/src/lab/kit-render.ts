@@ -2092,7 +2092,7 @@ export function buildKit(data: KitData): THREE.Group {
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {
-    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(tag(sd, f.mat === 'water' ? 'water' : 'ground'));
+    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(tag(sd, 'water'));
     const m = floorMesh(f, [shapeOf([outer, ...holes])]);
     // water: stylised and moving, all in code (kit-water.ts); the flat floor stays, hidden, for picking and painting
     if (f.mat === 'water') {

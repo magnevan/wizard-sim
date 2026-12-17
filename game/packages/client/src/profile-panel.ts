@@ -4,14 +4,17 @@
  * against the 16.7 ms line, the GPU passes' time as a line over it, the parts' self time over the last 600 frames, and the worst frames with a guess
  * at why. Record keeps what you play as a benchmark file (bench.ts) to run again with npm run profile. The Census tab
  * says what is in the frame by category (census.ts): nodes and matrices, counted once a second between frames, and one
- * frame's draws in each second.
+ * frame's draws in each second. Under it, the cost switches: hide a category or turn a pass off (cost-switches.ts), and
+ * Measure its cost at the spot by switching it off and on (cost-measure.ts).
  */
 import { DebugPanel, esc, h, panelSection } from './debug-panel';
 import { prof } from './profiler';
 import { summarize, summaryText } from './profile-stats';
 import { downloadBench, type BenchFile } from './bench';
 import type { PanelButton } from './panel-bar';
-import { CATEGORIES, CATEGORY_LABEL, type Census, type DrawCategory, type DrawCount, type DrawRow } from './census';
+import { CATEGORIES, CATEGORY_LABEL, type Category, type Census, type DrawCategory, type DrawCount, type DrawRow } from './census';
+import { PASSES, PASS_HELP, PASS_LABEL, type CostSwitches, type Pass } from './cost-switches';
+import { CostRun, RUNS, targetKey, type CostResult, type CostTarget } from './cost-measure';
 
 /**
  * The graph's stacks: scope paths (inclusive time) each, and the rest. 'draw, rest' is the draw less the stacks inside
@@ -41,6 +44,8 @@ export interface ProfileHost {
   /** The census tab's counts: the scenes' nodes now, and the draws counter. */
   census(): Census;
   draws(): DrawCount;
+  /** The hide and off switches. */
+  switches(): CostSwitches;
 }
 
 export class ProfilePanel extends DebugPanel {
@@ -60,6 +65,12 @@ export class ProfilePanel extends DebugPanel {
   private nextCensus = 0;
   private nodes: Census | null = null;
   private drawn: Record<DrawCategory, DrawRow> | null = null;
+  private costEl: HTMLElement | null = null;
+  /** The measurement running, and those waiting (Measure all). */
+  private run: CostRun | null = null;
+  private queue: CostTarget[] = [];
+  /** Each target's last measurement, or why it failed. */
+  private costs = new Map<string, CostResult | string>();
 
   constructor(button: PanelButton, private host: ProfileHost) {
     super(button);
@@ -69,12 +80,13 @@ export class ProfilePanel extends DebugPanel {
     super.toggle();
     prof.on = this.isOpen || this.always;
     if (!prof.on) prof.reset();
-    if (!this.isOpen) this.stopDraws();
+    // the switches are the panel's: shut, everything is shown and on again
+    if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.stopDraws(); this.host.switches().clear(); }
   }
 
   /** Stop a draw count left running (the panel shut or the tab left between its two frames). */
   private stopDraws(): void {
-    if (!this.censusOn) return;
+    if (!this.censusOn || this.run) return;
     const d = this.host.draws();
     if (d.counting) d.stop();
   }
@@ -96,6 +108,7 @@ export class ProfilePanel extends DebugPanel {
       const r = this.host.recording();
       this.recBtn.textContent = r === null ? '● Record' : `■ Stop and save (${(r / 60).toFixed(0)} s)`;
     }
+    if (this.run) this.stepRun();
     if (this.censusOn) { this.censusFrame(now); return; }
     if (now < this.nextRender) return;
     this.nextRender = now + 250;
@@ -108,11 +121,78 @@ export class ProfilePanel extends DebugPanel {
    */
   private censusFrame(now: number): void {
     const d = this.host.draws();
-    if (d.counting) { this.drawn = d.stop(); this.drawCensus(); }
+    // a measurement counts draws with the same counter, so the tab's own count waits for it
+    if (d.counting && !this.run) { this.drawn = d.stop(); this.drawCensus(); }
     if (now < this.nextCensus) return;
     this.nextCensus = now + 1000;
     this.nodes = this.host.census();
-    d.start();
+    if (this.run) this.drawCensus(); else d.start();
+    this.drawCost();
+  }
+
+  /** Start measuring `ts` in turn (a click: between frames, so the first switch is in force from the next frame). */
+  private measure(ts: CostTarget[]): void {
+    this.stopMeasuring('stopped');
+    this.queue = ts.slice(1);
+    if (!ts.length) return;
+    if (this.host.draws().counting) this.host.draws().stop();
+    this.run = new CostRun(ts[0], { switches: this.host.switches(), draws: this.host.draws(), lastFrame: () => prof.frames[prof.frames.length - 1] ?? null, frame: (seq) => prof.frames.find((f) => f.seq === seq) });
+    this.drawCost();
+  }
+
+  /** Step the measurement running; when it ends, keep its result and start the next waiting. */
+  private stepRun(): void {
+    const r = this.run!;
+    const at = r.progress;
+    if (!r.step()) { if (r.progress !== at) this.drawCost(); return; }
+    this.costs.set(targetKey(r.target), r.result ?? r.failed ?? '?');
+    this.run = null;
+    const next = this.queue.shift();
+    if (next) this.measure([next, ...this.queue]); else this.drawCost();
+  }
+
+  /** Stop the measurement running (its target keeps an earlier result, if it has one) and drop those waiting. */
+  private stopMeasuring(why: string): void {
+    if (this.run) { const key = targetKey(this.run.target); this.run.stop(why); if (typeof this.costs.get(key) !== 'object') this.costs.set(key, why); }
+    this.run = null; this.queue = [];
+  }
+
+  /** The cost table: each category and pass with its switch, its last measurement and a Measure button. */
+  private drawCost(): void {
+    const el = this.costEl;
+    if (!el) return;
+    const sw = this.host.switches(), c = this.nodes;
+    const ms = (d: { mean: number; pm: number } | null | undefined) => (!d || Number.isNaN(d.mean) ? '-' : `${d.mean.toFixed(2)}<small>±${d.pm.toFixed(2)}</small>`);
+    const row = (t: CostTarget, label: string, help: string, off: boolean) => {
+      const key = targetKey(t), r = this.costs.get(key), going = this.run && targetKey(this.run.target) === key;
+      const res = typeof r === 'object' ? r : null;
+      const title = going ? `measuring: run ${Math.min(this.run!.progress + 1, RUNS)} of ${RUNS}` : res
+        ? `${label} on costs ${res.cpu.mean.toFixed(2)} ms of CPU work a frame (±${res.cpu.pm.toFixed(2)})` + (res.gpu ? `, ${res.gpu.mean.toFixed(2)} ms GPU (±${res.gpu.pm.toFixed(2)})` : ', GPU n/a') +
+          `, ${res.calls} draw calls, ${res.tris} triangles; over ${res.frames} frames` : typeof r === 'string' ? `not measured: ${r}` : help;
+      return `<tr title="${esc(title)}"><td>${esc(label)}</td><td><input type="checkbox" data-key="${key}" ${off ? 'checked' : ''}></td>` +
+        (going ? `<td colspan="3">${Math.min(this.run!.progress + 1, RUNS)}/${RUNS}...</td>` : `<td>${ms(res?.cpu)}</td><td>${res?.gpu ? ms(res.gpu) : res ? 'n/a' : '-'}</td><td>${res ? res.calls : typeof r === 'string' ? '!' : '-'}</td>`) +
+        `<td><button data-measure="${key}" title="Measure: off and on 30 frames at a time, ${RUNS} times (about 6 s); stand still">▶</button></td></tr>`;
+    };
+    const cats = CATEGORIES.filter((k) => !c || c.by[k].walked > 0);
+    el.innerHTML = '<table class="tune-tab census"><tr><th>Category</th><th title="hide it (or turn the pass off)">off</th><th title="CPU ms a frame it costs (± about 95% sure)">CPU</th>' +
+      '<th title="GPU ms a frame it costs, the timed passes (n/a: no timer queries)">GPU</th><th title="draw calls it costs, colour and shadow passes">calls</th><th></th></tr>' +
+      cats.map((k) => row({ cat: k }, CATEGORY_LABEL[k], `hide ${CATEGORY_LABEL[k]}: out of every pass, so no nodes, matrices, shadow or draws`, sw.isHidden(k))).join('') +
+      '<tr><th>Pass</th><th></th><th></th><th></th><th></th><th></th></tr>' +
+      PASSES.map((p) => row({ pass: p }, PASS_LABEL[p], PASS_HELP[p], sw.isOff(p))).join('') +
+      '</table>';
+  }
+
+  /** A click in the cost table: a switch flipped, or a Measure button. */
+  private costClick(e: Event): void {
+    const t = e.target as HTMLElement;
+    const key = t.dataset.key ?? t.dataset.measure;
+    if (!key) return;
+    const [kind, name] = key.split(':');
+    const target: CostTarget = kind === 'cat' ? { cat: name as Category } : { pass: name as Pass };
+    if (t.dataset.measure) { this.measure([target]); return; }
+    if (this.run) { this.drawCost(); return; }   // the switches are the measurement's while it runs
+    const on = (t as HTMLInputElement).checked, sw = this.host.switches();
+    if ('cat' in target) sw.hide(target.cat, on); else sw.setOff(target.pass, on);
   }
 
   private drawCensus(): void {
@@ -155,6 +235,24 @@ export class ProfilePanel extends DebugPanel {
       'Once a second. nodes: scene nodes walked; mat: matrices recomputed. Both cost processor time for the whole map, in view or not. ' +
       'view: objects drawn (past the frustum test); calls and tris: one frame\'s, shadow pass included. Hover a heading for more. ' +
       'scripts/frame-cost.mjs counts nodes and matrices the same way.'));
+    const cost = panelSection('Cost: hide it, or measure it', true, root);
+    this.costEl = h('div');
+    this.costEl.addEventListener('click', (e) => this.costClick(e));
+    const all = h('button', '', 'Measure all');
+    all.title = 'Measure every category in turn (about 6 s each); stand still';
+    all.addEventListener('click', () => this.measure(CATEGORIES.filter((k) => !this.nodes || this.nodes.by[k].walked > 0).map((cat) => ({ cat }))));
+    const stop = h('button', '', 'Stop');
+    stop.addEventListener('click', () => { this.stopMeasuring('stopped'); this.drawCost(); });
+    const show = h('button', '', 'Show all');
+    show.title = 'Every category shown and every pass on again';
+    show.addEventListener('click', () => { if (!this.run) { this.host.switches().clear(); this.drawCost(); } });
+    const acts = h('div', 'tune-chips');
+    acts.append(all, stop, show);
+    cost.append(this.costEl, acts, h('div', 'tune-hint',
+      'off: hide a category (gone from every pass: no nodes, matrices, shadow or draws) or turn a pass off. ' +
+      '▶ measures what it costs where you stand: off and on, 30 frames at a time, for about 6 s. Stand still while it runs. ' +
+      'CPU: the frame\'s work; GPU: the timed passes; ± is about 95% sure. Hover a row for the full result. A hidden category draws nothing, so its calls above read 0.'));
+    this.drawCost();
   }
 
   private fillTime(root: HTMLElement): void {

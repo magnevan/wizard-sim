@@ -107,8 +107,8 @@ const FRAG = /* glsl */ `
       float d = abs(vL.y), a = d / hw;
       if (a <= 1.0) {
         // the groove: carved darker toward its edges; a faint fill of light inside when lit
-        carve = 0.12 + 0.42 * smoothstep(0.82, 0.97, a) * (1.0 - smoothstep(0.97, 1.0, a) * 0.5);
-        glow = 0.18 * B * pulse * (1.0 - smoothstep(0.6, 0.8, a));   // (warm enough to read as a lit line at game camera)
+        carve = 0.12 + 0.55 * smoothstep(0.82, 0.97, a) * (1.0 - smoothstep(0.97, 1.0, a) * 0.5);
+        glow = 0.24 * B * pulse * (1.0 - smoothstep(0.6, 0.8, a));   // (warm enough to read as a lit line at game camera)
         // two thin lines of light
         float line = 1.0 - smoothstep(0.012, 0.03, abs(d - hw * 0.78));
         glow = max(glow, line * smoothstep(0.0, 0.25, B) * (0.45 + 0.35 * B) * pulse);
@@ -124,7 +124,7 @@ const FRAG = /* glsl */ `
         glow = max(glow, m * on * pulse * (0.75 + 0.25 * B));
         carve = max(carve, m * 0.85);
       } else {
-        halo = B * 0.38 * pulse * exp(-(d - hw) / ${GLYPH.halo.toFixed(2)} * 3.2);
+        halo = B * 0.46 * pulse * exp(-(d - hw) / ${GLYPH.halo.toFixed(2)} * 3.2);
       }
     } else {
       float r = length(vL) / hw;

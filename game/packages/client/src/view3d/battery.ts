@@ -4,12 +4,13 @@
  * circle they stepped up from, and its fire leaves the head's muzzle (the sim keeps their body there, past the wall); the
  * possession circles glow while a defence can be taken; spiked barricades stand at the stakes on the killing ground until the lesson moves
  * on; and the feed lines (the scene's `feed-*` glyph paths) follow the well's flow, out when it runs dry, lit again by
- * the repair. The battery room has no kit scene, so this draws only a battery in one (the opening's one world).
+ * the repair, and the well's crystal with them. The battery room has no kit scene, so this draws only a battery in one (the opening's one world).
  */
 import * as THREE from 'three';
 import { BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../lab/kit-glyph';
 import { hasKitModel, kitModel, M } from '../lab/kit-render';
+import { setWellLight } from '../lab/kit-lights';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -58,7 +59,10 @@ export class BatteryView {
 
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
   sync(w: World, ground: Ground): void {
-    if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) { this.group.visible = false; this.world = null; return; }
+    if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) {
+      if (this.world) setWellLight(1);   // a well seen with no battery in play stands lit
+      this.group.visible = false; this.world = null; return;
+    }
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     if (siteOf(w.def) !== this.site || madeModels() !== this.made) this.build(w, ground);
     if (this.world !== w) { this.world = w; this.feedLevel = -1; }
@@ -86,6 +90,8 @@ export class BatteryView {
       const fresh = this.feedLevel < 0;
       this.feedLevel = level;
       for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : 0.6);
+      // and the well's crystal (lab/kit-lights.ts): lit while it flows, dark once it's dry
+      setWellLight(level);
     }
   }
 

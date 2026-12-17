@@ -114,6 +114,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Kit-drawn walls stand on a plinth course in the walls' stone, ringed by contact; a flight's cheek is a coursed wall](code/2026-12-17-kit-wall-plinths.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
+- 2026-12-17 · [Lit lanterns by day: a code-built iron lantern on every street lamp, and the battery well's crystal](code/2026-12-17-lit-lanterns.md)
 - 2026-12-17 · [The leaf shade's open mask is blurred once in the bake, and the lawn wears a painted grass-blade tile](code/2026-12-17-open-mask-blur.md)
 - 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)
 - 2026-12-17 · [The profiler's cost switches take a category out for the render, and Measure alternates](code/2026-12-17-profiler-cost-switches.md)
@@ -203,6 +204,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-17 · [Sandstone setts for the battery court: a style of its own in the walls' warm stone](code/2026-12-17-academy-setts.md)
 - 2026-12-17 · [Battery setts: a tone per sett, moss and weeds in the joints, warmer lit glyphs](code/2026-12-17-battery-setts.md)
 - 2026-12-17 · [A dry basin: water's marks drawn on a cistern's floor](code/2026-12-17-dry-basin.md)
 - 2026-12-17 · [The two empty walks dressed by recipe, and the lawn gap at the court's east gate](code/2026-12-17-empty-walks-dressed.md)

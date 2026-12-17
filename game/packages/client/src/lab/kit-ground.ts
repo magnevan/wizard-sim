@@ -17,6 +17,7 @@ import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { MOOD_U, moodLit } from './mood';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
+import { CLIFF_FOOT, cliffFootSpots, cliffFront } from './kit-cliff';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
@@ -184,6 +185,99 @@ const segDist = (px: number, py: number, a: Pt, b: Pt) => {
 };
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
+/** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
+export type Scree = { x: number; y: number; h: number; r: number; seed: number };
+let SCREE: Scree[] = [];
+/** The fallen stones the last ground map laid at cliff feet (buildGround first). */
+export const cliffScree = (): readonly Scree[] => SCREE;
+type FootMaps = { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; water: Uint8Array; dHard: Float32Array; dWear: Float32Array; patch: Float32Array; G: Float32Array; B: Float32Array };
+/**
+ * Where a cliff's rock stands on the lawn (each cliff.face whose lower floor is lawn), the foot as the Astra repaint of
+ * B-05 paints it: a band of damp earth along the rock, in runs of different widths with the grass holding on between,
+ * dark in the rock's shade; long grass past it, so a fringe of tall tufts (marginGrass' combed clumps at the foot of
+ * things) stands against the band; and fallen stones, a big one with a few small ones round it, now and then along the
+ * foot, never on paving or a worn path or where something stands. Measured from where the rock meets the ground
+ * (cliffFront), not the traced line, so an inset and a sea face read alike. All of it by rule from the compiled scene:
+ * no scene's file says where.
+ * why: code/2026-12-17-cliff-foot
+ */
+function cliffFoot(instances: GInst[], F: FootMaps) {
+  const { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B } = F, CF = CLIFF_FOOT;
+  SCREE = [];
+  const N = nx * ny, e = new Float32Array(N).fill(1e6), reach = CF.earth[1] + CF.grass + 1;
+  const faces = instances.filter((it) => it.p === 'cliff.face' && it.pts && it.pts.length > 1) as (GInst & { low?: number; inset?: number })[];
+  for (const f of faces) {
+    if (f.low == null) continue;
+    const P = f.pts!, low = Math.fround(f.low), front = cliffFront(!!f.inset);
+    for (let s = 0; s + 1 < P.length; s++) {
+      const a = P[s], b = P[s + 1], r = front + reach;
+      const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + r - x0) / CELL));
+      const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((Math.max(a[1], b[1]) + r - y0) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = j * nx + i;
+        if (!lawn[q] || top[q] !== low) continue;
+        e[q] = Math.min(e[q], segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) - front);
+      }
+    }
+  }
+  for (let q = 0; q < N; q++) {
+    if (e[q] > reach) continue;
+    const x = x0 + ((q % nx) + 0.5) * CELL, y = y0 + (Math.floor(q / nx) + 0.5) * CELL;
+    // (never across paving or a worn path: the band thins out toward them)
+    const keep = smooth(0.3, 1.5, dHard[q]) * smooth(0.2, 1.2, dWear[q]);
+    if (keep <= 0) continue;
+    // (in runs: wide where the rock shed most, down to a thin damp line where the grass holds on to the rock)
+    const run = vnoise(x * 0.22 + 71, y * 0.22 + 13) * 0.65 + vnoise(x * 0.7 + 5, y * 0.7 + 41) * 0.35, w = CF.earth[0] + (CF.earth[1] - CF.earth[0]) * smooth(0.42, 0.68, run);
+    const d = e[q] + (vnoise(x * 0.9 + 3, y * 0.9 + 29) - 0.5) * 0.6;
+    patch[q] = Math.max(patch[q], (1 - smooth(w * 0.45, w, d)) * 0.95 * keep);
+    B[q] = Math.max(B[q], (1 - smooth(-0.2, w + 1.0, d)) * keep);   // (the rock's shade, and damp: darkest against it)
+    // (the tall grass in clumps with gaps between, not a hedge along the band)
+    const clump = smooth(0.4, 0.6, vnoise(x * 0.45 + 17, y * 0.45 + 61));
+    G[q] = Math.max(G[q], smooth(w * 0.55, w * 0.95, d) * (1 - smooth(w + CF.grass * 0.5, w + CF.grass, d)) * keep * clump);
+  }
+  // the fallen stones: at each spot along a face's foot, now and then a cluster, set where it lands on clear lawn
+  const cellAt = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
+  const clear = (x: number, y: number, r: number, low: number) => {
+    const q = cellAt(x, y);
+    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + 0.8 && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
+  };
+  const lerp = (r: number[], t: number) => r[0] + (r[1] - r[0]) * t;
+  for (const f of faces) {
+    if (f.low == null) continue;
+    const low = Math.fround(f.low), front = cliffFront(!!f.inset);
+    for (const sp of cliffFootSpots(f.pts!, !!f.inset)) {
+      const [px, py] = sp.p, hs = (k: number) => hash(px * 1.37 + k * 7.1, py * 2.11 - k * 3.3);
+      if (hs(0) > CF.p) continue;
+      const along: number[] = [sp.out[1], -sp.out[0]];
+      const big = lerp(CF.big, hs(1)), t = (hs(2) - 0.5) * CF.every * 0.6, o = front + big * 0.35 + hs(3) * 0.7;
+      const bx = px + along[0] * t + sp.out[0] * o, by = py + along[1] * t + sp.out[1] * o;
+      if (!clear(bx, by, big, low)) continue;
+      SCREE.push({ x: bx, y: by, h: f.low, r: big, seed: hs(4) });
+      const n = Math.floor(hs(5) * (CF.smalls + 1));
+      for (let k = 0; k < n; k++) {
+        const r = lerp(CF.small, hs(6 + k)), a = hs(10 + k) * Math.PI * 2, dd = big + r + 0.1 + hs(14 + k) * 0.6;
+        const sx = bx + Math.cos(a) * dd, sy = by + Math.sin(a) * dd;
+        // (none back into the rock: a small stone lies out on the lawn side of its big one, or beside it)
+        if ((sx - px) * sp.out[0] + (sy - py) * sp.out[1] < front - 0.1 || !clear(sx, sy, r, low)) continue;
+        SCREE.push({ x: sx, y: sy, h: f.low, r, seed: hs(18 + k) });
+      }
+    }
+  }
+  // each stone sits in the ground: shade and damp earth tight round its foot, long grass grown up round it
+  for (const st of SCREE) {
+    const R = st.r * 1.1 + 1.2;
+    const i0 = Math.max(0, Math.floor((st.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((st.x + R - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((st.y - R - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((st.y + R - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * nx + i;
+      if (!lawn[q]) continue;
+      const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, d = Math.hypot(x - st.x, y - st.y) - st.r * 1.1 + (vnoise(x * 1.3, y * 1.3) - 0.5) * 0.4;
+      B[q] = Math.max(B[q], 1 - smooth(-0.3, 0.6, d));
+      patch[q] = Math.max(patch[q], (1 - smooth(-0.2, 0.35, d)) * 0.8);
+      G[q] = Math.max(G[q], smooth(0.1, 0.4, d) * (1 - smooth(0.6, 1.0, d)) * 0.6);
+    }
+  }
+}
 /**
  * Build the ground map for a compiled scene and hand it to every ground material. RGBA per half-u cell:
  * R worn (bare earth), G long grass, B contact shade, A distance from hard ground (u / 8).
@@ -491,6 +585,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
+  cliffFoot(instances, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn
   const dArena = arena.some((v) => v) ? distField(arena, nx, ny) : null;
@@ -576,6 +671,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   }
   FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled, arena, dArena };
 }
+/** The last ground map's per-cell fields (buildGround first), for tests. */
+export function groundFields() { return FIELDS; }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, vertexColors: true });
@@ -1293,6 +1390,7 @@ export function marginGrass(): THREE.Mesh | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
+    if (SCREE.length && F.B[q] > 0.5 && SCREE.some((s) => Math.hypot(s.x - jx, s.y - jy) < s.r * 0.95)) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);
     if ((!F.lawn[q] && !over) || F.R[q] > 0.35 || F.soil[q] > 0.5 || F.patch[q] > 0.45) continue;

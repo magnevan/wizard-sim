@@ -46,6 +46,8 @@ function partsOf(f: FrameRec, ids: readonly number[][]): number[] {
 }
 /** The frames a spot pin's split is averaged over (about two seconds). */
 const SPOT_FRAMES = 120;
+/** How far (sim u) from where a cost was measured a pin may stand and still keep it. */
+const SPOT_NEAR = 4;
 const FRAMES = 300;
 const BUDGET = 1000 / 60;
 
@@ -98,6 +100,8 @@ export class ProfilePanel extends DebugPanel {
   private queue: CostTarget[] = [];
   /** Each target's last measurement, or why it failed. */
   private costs = new Map<string, CostResult | string>();
+  /** Where each cost was measured, so a pin takes only those measured where it stands. */
+  private costAt = new Map<string, { room: string; at: [number, number] }>();
 
   constructor(button: PanelButton, private host: ProfileHost) {
     super(button);
@@ -108,13 +112,12 @@ export class ProfilePanel extends DebugPanel {
     prof.on = this.isOpen || this.always;
     if (!prof.on) prof.reset();
     // the switches are the panel's: shut, everything is shown and on again
-    if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.stopDraws(); this.host.switches().clear(); }
+    if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.dropPin(); this.stopDraws(); this.host.switches().clear(); }
   }
 
-  /** Stop a draw count left running (the panel shut or the tab left between its two frames), and a pin waiting on one. */
+  /** Stop a draw count left running (the panel shut or the tab left between its two frames). A waiting pin keeps its count. */
   private stopDraws(): void {
-    if (this.pending) { if (this.pending.counting && this.host.draws().counting) this.host.draws().stop(); this.pending = null; }
-    if (!this.censusOn || this.run) return;
+    if (!this.censusOn || this.run || this.pending) return;
     const d = this.host.draws();
     if (d.counting) d.stop();
   }
@@ -152,7 +155,8 @@ export class ProfilePanel extends DebugPanel {
    */
   private censusFrame(now: number): void {
     const d = this.host.draws();
-    // a measurement counts draws with the same counter, so the tab's own count waits for it
+    // a measurement or a pin counts draws with the same counter, so the tab's own count waits for them
+    if (this.pending) return;
     if (d.counting && !this.run) { this.drawn = d.stop(); this.drawCensus(); }
     if (now < this.nextCensus) return;
     this.nextCensus = now + 1000;
@@ -177,6 +181,7 @@ export class ProfilePanel extends DebugPanel {
     const at = r.progress;
     if (!r.step()) { if (r.progress !== at) this.drawCost(); return; }
     this.costs.set(targetKey(r.target), r.result ?? r.failed ?? '?');
+    if (r.result) this.costAt.set(targetKey(r.target), this.host.spot());
     this.run = null;
     const next = this.queue.shift();
     if (next) this.measure([next, ...this.queue]); else this.drawCost();
@@ -281,7 +286,7 @@ export class ProfilePanel extends DebugPanel {
     this.spotsEl.style.cssText = 'overflow-x:auto';
     this.spotsEl.addEventListener('click', (e) => this.spotsClick(e));
     sec.append(acts, this.spotNote, this.spotsEl, h('div', 'tune-hint',
-      'Stand still a moment before pinning: the split is the last 2 s. Measure costs on the Census tab first to pin them too. ' +
+      'Stand still a moment before pinning: the split is the last 2 s. Measure costs on the Census tab first, in the same place, to pin them too. ' +
       'Pins stay in this browser across reloads, so you can pin, switch branch, reload and pin the same place again. ' +
       'Click a pin\'s name to make it the baseline: the others show their difference from it. ✕ drops a pin.'));
   }
@@ -297,7 +302,8 @@ export class ProfilePanel extends DebugPanel {
   /** Once a drawn frame while a pin waits: start the draw count, and a frame later make the pin. */
   private pinFrame(): void {
     const p = this.pending!, d = this.host.draws();
-    if (this.run) return;
+    // a measurement took the counter: count again once it ends
+    if (this.run) { p.counting = false; return; }
     if (!p.counting) { if (d.counting) d.stop(); d.start(); p.counting = true; return; }
     const draws = d.counting ? d.stop() : null;
     this.pending = null;
@@ -310,13 +316,23 @@ export class ProfilePanel extends DebugPanel {
       if (v.length) gpu[name] = v.reduce((s, x) => s + x, 0) / v.length;
     });
     const { room, at } = this.host.spot();
+    const near = (k: string) => { const m = this.costAt.get(k); return !!m && m.room === room && Math.hypot(m.at[0] - at[0], m.at[1] - at[1]) <= SPOT_NEAR; };
+    const costs = new Map([...this.costs].filter(([k]) => near(k)));
     const id = this.spots.reduce((m, s) => Math.max(m, s.id), 0) + 1;
-    this.spots.push(makeSpot(id, { label: p.label, build: this.host.build, room, at, frames: fr.length, split, gpu, nodes: this.host.census(), draws, costs: this.costs }));
+    this.spots.push(makeSpot(id, { label: p.label, build: this.host.build, room, at, frames: fr.length, split, gpu, nodes: this.host.census(), draws, costs }));
     this.spots = this.spots.slice(-MAX_SPOTS);
     saveSpots(this.spots);
     if (this.spotLabel) this.spotLabel.value = '';
     this.setSpotNote(`Pinned ${this.spots[this.spots.length - 1].label}.`);
     this.drawSpots();
+  }
+
+  /** Drop a pin waiting on its draw count (the panel shut). */
+  private dropPin(): void {
+    if (!this.pending) return;
+    if (this.pending.counting && this.host.draws().counting) this.host.draws().stop();
+    this.pending = null;
+    this.setSpotNote('Not pinned: the panel was shut.');
   }
 
   private setSpotNote(text: string): void { if (this.spotNote) this.spotNote.textContent = text; }

@@ -132,7 +132,7 @@ function measureCost({ runs, frames, only }) {
   const cats = Object.keys(c.by).filter((k) => c.by[k].walked > 0 && k !== 'other' && (!only.length || only.includes(k)));
   const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
   sw.clear();
-  for (const cat of cats) {
+  try { for (const cat of cats) {
     const per = [];
     for (let k = 0; k < RUNS; k++) {
       const on = M.onInRun(k);
@@ -151,8 +151,7 @@ function measureCost({ runs, frames, only }) {
     }
     const r = (d) => ({ mean: +d.mean.toFixed(3), pm: Number.isFinite(d.pm) ? +d.pm.toFixed(3) : null });
     out[cat] = { cpu: r(M.meanPm(dc)), frame: r(M.meanPm(df)), runs: RUNS, frames: N };
-  }
-  sw.clear();
+  } } finally { sw.hold = false; sw.clear(); }
   v.render();
   return out;
 }

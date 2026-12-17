@@ -18,6 +18,7 @@ The pattern's code is tess_proof.py's (rows from the edges, relaxed along a dire
 """
 import hashlib, json, os, sys, time
 import numpy as np
+import shapely
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
@@ -41,7 +42,11 @@ LAID = ('road', 'cobble', 'weathered', *stone_styles.STYLES)
 # left out with a chance growing with w, so the paving breaks up into the lawn; in patches of trodden earth (noise at
 # `patch` u over `dirt`), and a few (`loose`) anywhere; `gone` (default 0.85) scales the chance along the lawn.
 # (weathered's few holes: why: code/2026-12-16-calmer-roads)
-WEAR = {'weathered': dict(edge=1.3, patch=3.5, dirt=0.81, loose=0.012, gone=0.55), **{m: s['wear'] for m, s in stone_styles.STYLES.items()}}
+# `dirt_in` (u): patches of trodden earth only within this of the floor's edge, fading out over DIRT_FADE further in, so
+# a road's middle and a junction's centre (its most walked, best kept paving) stay whole; a path under 2 x dirt_in
+# wide keeps all of its (why: code/2026-12-17-trodden-earth-at-the-margins)
+DIRT_FADE = 1.0
+WEAR = {'weathered': dict(edge=1.3, patch=3.5, dirt=0.81, loose=0.012, gone=0.55, dirt_in=2.5), **{m: s['wear'] for m, s in stone_styles.STYLES.items()}}
 # how the shader paints each weathered material (stone_styles.py's `look`; weathered's own: little moss, light dust
 # and stain, sand mortar, a little drift, turf drifts and a few weeds breaking the lawn edge; why: code/2026-12-16-calmer-roads)
 LOOK = {'weathered': [0.3, 0.6, 0.5, 0.8, 1.0, 0.6, 0.5, 0.05, 0.45, 0.25, 0.25, 0.3], **{m: s['look'] for m, s in stone_styles.STYLES.items()}}
@@ -65,9 +70,10 @@ def vnoise(x, y, scale, seed):
     return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
 
 
-def weather(m, st, edge, seed, keep=None):
+def weather(m, st, edge, seed, keep=None, poly=None):
     """Weathered stones: each gets its wear w, and some are left out (see WEAR). keep (a fraying plain paving's, from
-    paving_edges.kept): where its edge stays clean; the wear fades out over KEEP_FADE u toward it."""
+    paving_edges.kept): where its edge stays clean; the wear fades out over KEEP_FADE u toward it. poly: the floor laid,
+    for `dirt_in`."""
     W = WEAR[m]; rr = np.random.default_rng(seed + 1)
     c = np.array([s['c'] for s in st]).reshape(-1, 2)
     if not len(c): return st
@@ -78,6 +84,9 @@ def weather(m, st, edge, seed, keep=None):
     if W.get('near'): w = w * np.clip(e * 3, 0, 1)   # (a fraying plain paving wears only by its bare edge)
     if keep is not None: w = w * np.clip(np.array([keep.distance(Point(x, y)) for x, y in c]) / KEEP_FADE, 0, 1)
     dirt = np.clip((n2 - W['dirt']) / 0.12, 0, 1)
+    if W.get('dirt_in') and poly is not None:   # trodden earth at the margins only, never mid-road
+        dm = shapely.distance(poly.boundary, shapely.points(c))
+        dirt = dirt * np.clip((W['dirt_in'] + DIRT_FADE - dm) / DIRT_FADE, 0, 1)
     w = np.maximum(w, dirt * 0.55)
     drop = np.maximum(w ** 2.2 * W.get('gone', 0.85) * (e > 0), dirt) + W['loose']
     out = []
@@ -179,7 +188,7 @@ def lay_scene(name, data, force=False, log=print):
             seed = int(hashlib.md5(f'{m}{h}{poly.wkt[:200]}'.encode()).hexdigest()[:8], 16)   # the same piece lays the same
             try:
                 st = stones(m, h, poly, seed)
-                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None)
+                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None, poly)
             except Exception as e:   # (one piece the pattern can't lay keeps its tile; the rest are laid)
                 log(f'{name}: {m} at h={h} ({poly.area:.0f} u2) could not be laid: {type(e).__name__}: {e}'); st = []
             laid += 1

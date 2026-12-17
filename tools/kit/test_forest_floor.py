@@ -28,6 +28,12 @@ class ForestFloor(unittest.TestCase):
         self.assertLess(f['woods'].area, f['meadow'].area)
         self.assertLess(f['woods'].intersection(f['meadow']).area, 1e-6)
 
+    def test_neighbours_run_into_one_irregular_patch_with_grass_in_it(self):
+        f = floors([[5.5, 5.5], [8.5, 5.5]])
+        w = f['woods']
+        self.assertEqual(len(getattr(w, 'geoms', [w])), 1)                       # one patch, not two circles
+        self.assertTrue(any(len(g.interiors) for g in getattr(w, 'geoms', [w])))  # the grass bites in
+
 
 if __name__ == '__main__':
     unittest.main()

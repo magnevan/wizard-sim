@@ -1288,12 +1288,12 @@ export function inMasonry(x: number, y: number, pad = MASONRY_CLEAR): boolean {
   }
   return false;
 }
-/** Drops the cards (roots x, y, z with z the plan's second axis; fans three each) rooted in or by masonry, in place. */
+/** Drops the cards (roots x, y, z with z the plan's second axis; fans three each, the first its width u) rooted in masonry or within MASONRY_CLEAR and half their width of it, in place. */
 export function keepOutOfMasonry(roots: number[], fans: number[]) {
   if (!MASONRY.length) return;
   let w = 0;
   for (let k = 0; k < roots.length / 3; k++) {
-    if (inMasonry(roots[k * 3], roots[k * 3 + 2])) continue;
+    if (inMasonry(roots[k * 3], roots[k * 3 + 2], MASONRY_CLEAR + fans[k * 3] / 2)) continue;   // (a wide clump keeps half its width off too)
     for (let c = 0; c < 3; c++) { roots[w * 3 + c] = roots[k * 3 + c]; fans[w * 3 + c] = fans[k * 3 + c]; }
     w++;
   }

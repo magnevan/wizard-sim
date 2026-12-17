@@ -14,21 +14,23 @@ import type { FootTuft } from './kit-steps';
 const M = 1 / 0.6;
 /**
  * The lip (m): its reach out over the edge, least and most (wandering along the run); how deep its earth band goes,
- * least and most; how far apart its stations are along the run; how far its ends taper in; and how near a wall or
- * pier (u) a station may come.
+ * least and most; how far apart its stations are along the run; how far its ends taper in; how near a wall or
+ * pier (u) a station may come; the drop (m) that gets the whole lip, and the least share a low bank gets (dropScale); the share of reach and earth an inset face gets.
  */
-export const LIP = { reach: [0.35, 0.95] as [number, number], soil: [0.3, 0.7] as [number, number], step: 0.25, taper: 0.7, wall: 0.9 };
+export const LIP = { reach: [0.35, 0.95] as [number, number], soil: [0.3, 0.7] as [number, number], step: 0.25, taper: 0.7, wall: 0.9, full: 4, least: 0.15, inset: 0.6 };
 /**
  * The lip's cross-section, outward from the edge: [how far out (a share of the reach; negative: metres back under the
  * lawn), how far down (m; past the third row a share of the band's depth added), how much earth (0 turf, 1 soil)].
  */
 const ROWS: [number, number, number][] = [
   [-0.02, -0.004, 0], [0.35, -0.03, 0], [0.7, -0.1, 0], [0.92, -0.2, 0.15], [1, -0.3, 0.7],
-  // the earth band, hanging on the face below the turf where the camera sees it, tucking back into the rock: past the
-  // turf, the second number is a share of the band's depth
-  [0.96, 0, 1], [0.8, 0.5, 1], [0.45, 0.85, 1], [0.1, 1, 1],
+  // the earth band, hanging near upright on the face below the turf where the camera sees it (a band that tucks back
+  // under faces down and reads as a black slit), then into the rock: past the turf, the second number is a share of the band's depth
+  [0.98, 0, 1], [0.94, 0.45, 1], [0.85, 0.8, 1], [0.65, 1, 1],
 ];
 
+/** How much of the full lip a face dropping `drop` m gets (all of it from LIP.full down, and at least LIP.least). */
+export const dropScale = (drop = Infinity) => Math.max(LIP.least, Math.min(1, (drop - 0.5) / (LIP.full - 0.5)));
 /** A hash of two numbers, 0..1. */
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 /** Smooth noise along a run, 0..1: hashed every `every` m of its length and eased between; `k` picks one of several. */
@@ -38,7 +40,7 @@ function along(d: number, every: number, k: number): number {
 }
 
 /** A cliff top as the scene gives it: its edge line (u, the drop on its right as it runs) and the floor's height (m). */
-export type LipRun = { pts: number[][]; h: number };
+export type LipRun = { pts: number[][]; h: number; /** m: how far the face drops (a low bank gets a smaller lip) */ drop?: number; /** an inland face over ground people walk on (its rock stands only CLIFF.inset out, kit-render.ts): LIP.inset of the reach and earth, so its rock still shows */ inset?: boolean };
 /** The lawn a station's lip belongs to (its floor and polygon, `fi:pi`), or null where it may have none: no lawn on the top just behind it (x, y u; at height h m), or a wall or pier near. */
 export type LipTest = (x: number, y: number, h: number) => string | null;
 
@@ -94,9 +96,10 @@ export function cliffLips(runs: LipRun[], ok: LipTest): { geos: Map<string, THRE
       if (!b) by.set(key, (b = { pos: [], soil: [], idx: [] }));
       const { pos, soil, idx } = b, d0 = pc[0].d, d1 = pc[pc.length - 1].d, b0 = pos.length / 3, y0 = run.h;
       pc.forEach((s, k) => {
-        const end = Math.min(1, (s.d - d0) / LIP.taper, (d1 - s.d) / LIP.taper), t = Math.sqrt(Math.max(0, end));
-        const reach = (LIP.reach[0] + (LIP.reach[1] - LIP.reach[0]) * along(s.d, 1.3, ri)) * t;
-        const band = (LIP.soil[0] + (LIP.soil[1] - LIP.soil[0]) * along(s.d, 0.9, ri + 50)) * t;
+        // (a low bank's lip in scale with it: full from a 4 m drop, a sixth of it on a knee-high one)
+        const end = Math.min(1, (s.d - d0) / LIP.taper, (d1 - s.d) / LIP.taper), tt = Math.sqrt(Math.max(0, end)), t = tt * dropScale(run.drop);
+        const reach = (LIP.reach[0] + (LIP.reach[1] - LIP.reach[0]) * along(s.d, 1.3, ri)) * t * (run.inset ? LIP.inset : 1);
+        const band = (LIP.soil[0] + (LIP.soil[1] - LIP.soil[0]) * along(s.d, 0.9, ri + 50)) * t * (run.inset ? LIP.inset : 1);
         ROWS.forEach(([a, dy, e], r) => {
           const out = a < 0 ? a : a * reach, down = r < 3 ? dy * Math.max(t, 0.3) : r < 5 ? dy * t : -0.3 * t - band * dy;
           pos.push(s.p[0] + s.out[0] * out * M, (y0 + down) * M, s.p[1] + s.out[1] * out * M);
@@ -105,7 +108,7 @@ export function cliffLips(runs: LipRun[], ok: LipTest): { geos: Map<string, THRE
         if (k) for (let r = 0; r < R - 1; r++) { const a0 = b0 + (k - 1) * R + r, a1 = b0 + k * R + r; idx.push(a0, a0 + 1, a1, a1, a0 + 1, a1 + 1); }
         // tufts rooted on the lawn just behind the edge, hanging over it: fuller where the lip dips low and short
         const dip = 1 - along(s.d, 1.3, ri), rx = s.p[0] - s.out[0] * 0.5, ry = s.p[1] - s.out[1] * 0.5;
-        if (t > 0.5 && hash(s.p[0] * 3.1, s.p[1] * 1.7) < 0.45 + 0.45 * dip) tufts.push({ x: rx + s.out[0] * 0.15 * M, y: ry + s.out[1] * 0.15 * M, h: run.h, nx: s.out[0], ny: s.out[1], s: 1.3 + 0.3 * dip });
+        if (tt > 0.5 && hash(s.p[0] * 3.1, s.p[1] * 1.7) < 0.2 + 0.45 * dip) tufts.push({ x: rx + s.out[0] * 0.15 * M, y: ry + s.out[1] * 0.15 * M, h: run.h, nx: s.out[0], ny: s.out[1], s: 0.9 + 0.5 * dip * hash(s.p[1] * 2.3, s.p[0] * 0.9) + 0.3 * dip });
       });
       count += pc.length;
     }
@@ -125,7 +128,7 @@ export function cliffLips(runs: LipRun[], ok: LipTest): { geos: Map<string, THRE
 }
 
 /** A scene as the lip reads it: its floors and the instances standing in it (kit-render.ts KitData). */
-type Scene = { floors: { h: number; mat: string; polys: number[][][][] }[]; instances: { p: string; x: number; y: number; x2?: number; y2?: number; h: number; pts?: number[][] }[] };
+type Scene = { floors: { h: number; mat: string; polys: number[][][][] }[]; instances: { p: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; inset?: number | boolean; pts?: number[][] }[] };
 
 /** A ring for quick inside tests: its edges binned by the 1 u band of y they cross (a lawn's ring runs to over a thousand points). */
 type Ring = { pts: number[][]; rows: Map<number, number[]> };
@@ -153,7 +156,7 @@ const inRing = (x: number, y: number, ring: Ring) => {
  * connector) stands within LIP.wall u of it.
  */
 export function lipPlan(scene: Scene): { runs: LipRun[]; ok: LipTest } {
-  const runs = scene.instances.filter((i) => i.p === 'cliff.face' && i.pts && i.pts.length >= 2).map((i) => ({ pts: i.pts!, h: i.h }));
+  const runs = scene.instances.filter((i) => i.p === 'cliff.face' && i.pts && i.pts.length >= 2).map((i) => ({ pts: i.pts!, h: i.h, drop: i.low != null ? i.h - i.low : undefined, inset: !!i.inset }));
   // each lawn's rings with their boxes, so a station only walks the rings round it
   const lawns = scene.floors.flatMap((f, fi) => (f.mat !== 'meadow' ? [] : f.polys.map(([o, ...hs], pi) => {
     const xs = o.map((p) => p[0]), ys = o.map((p) => p[1]);

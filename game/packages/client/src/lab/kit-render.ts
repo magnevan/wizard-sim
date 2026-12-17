@@ -383,7 +383,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
         ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
         diffuseColor *= tpC;
-        ${vary ? '// a lip\'s band of earth: dark, warm, its grain the lawn tile read small\nif (vTpSoil > 0.0) { float tpSn = dot(texture2D(tpMap, (vTpPos.xy + vTpPos.zy) * tpScale * 2.7).rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.19, 0.12) * (0.75 + 0.6 * tpSn), smoothstep(0.0, 1.0, vTpSoil)); }' : ''}
+        ${vary ? '// a lip\'s band of earth: warm mid brown (darker read as a slit in its own shade), its grain the lawn tile read small\nif (vTpSoil > 0.0) { float tpSn = dot(texture2D(tpMap, (vTpPos.xy + vTpPos.zy) * tpScale * 2.7).rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.3, 0.19) * (0.8 + 0.5 * tpSn), smoothstep(0.0, 1.0, vTpSoil)); }' : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}
         ${bake ? cacheWrite(vary, stone >= 0, natural === 'sand') : ''}
 `);

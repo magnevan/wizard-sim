@@ -184,6 +184,9 @@ function injectStyle(): void {
 .tune-tab td { text-align: right; padding: 2px 3px; white-space: nowrap; }
 .tune-tab th:first-child, .tune-tab td:first-child { text-align: left; width: 42%; overflow: hidden; text-overflow: ellipsis; }
 .tune-tab tr:nth-child(even) td { background: rgba(255, 255, 255, 0.025); }
+.tune-tab.census { table-layout: auto; }
+.tune-tab.census th, .tune-tab.census td { padding: 2px 0 2px 4px; white-space: nowrap; }
+.tune-tab.census th:first-child, .tune-tab.census td:first-child { width: auto; padding-left: 0; }
 .tune-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .tune-chips span { background: #141220; border: 1px solid #241f34; border-radius: 3px; padding: 2px 6px; font-size: 11px; color: #8a8498; }
 .tune-chips b { color: #e8e4f0; font-weight: 600; }

@@ -25,3 +25,21 @@ def fillet(grid, g, r, only):
             grid[j][i] = g
             n += 1
     return n
+
+
+def pave_slivers(grid, paved, only):
+    """Pave every one-cell sliver of lawn left between two paved floors (an `only` cell with a `paved` glyph on both
+    sides, east and west or north and south): such a strip, under 2 u at the opening's lattice, reads as a stray band of
+    grass in the paving. It takes the glyph of the neighbours that hold it, the earlier in `paved` when they differ
+    (list the specific floors, such as an apron, before the road). Returns the number of cells painted."""
+    rank = {g: k for k, g in enumerate(paved)}
+    ny, nx = len(grid), len(grid[0])
+    todo = []
+    for j in range(1, ny - 1):
+        for i in range(1, nx - 1):
+            if grid[j][i] not in only: continue
+            pairs = [(grid[j][i - 1], grid[j][i + 1]), (grid[j - 1][i], grid[j + 1][i])]
+            held = [g for a, b in pairs if a in rank and b in rank for g in (a, b)]
+            if held: todo.append((j, i, min(held, key=rank.get)))
+    for j, i, g in todo: grid[j][i] = g
+    return len(todo)

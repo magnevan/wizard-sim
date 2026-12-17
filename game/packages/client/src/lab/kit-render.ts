@@ -1273,7 +1273,7 @@ const seedOf = (it: Inst) => Math.round(it.x * 131 + it.y * 977 + it.h * 53 + (i
 /** A planter's plant part, grown until (unless) a model is made for it. */
 const PLANT_PARTS: Record<string, Recipe> = {
   'plant-topiary': { kind: 'cone', h: 1.2, r: 0.3 }, 'plant-cypress': { kind: 'cone', h: 1.7, r: 0.26 },
-  'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, blooms: ['pink', 'white', 'lilac'] },
+  'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, blooms: ['pink', 'blue', 'lilac'] },
   'plant-blossom': { kind: 'bush', r: 0.42, pal: ['green', 'gold'], bloom: { pal: 'pink', amount: 0.8 } },
 };
 /**

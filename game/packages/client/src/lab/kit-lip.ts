@@ -120,10 +120,10 @@ export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y
           soil.push(e);
         });
         if (k) for (let r = 0; r < R - 1; r++) { const a0 = b0 + (k - 1) * R + r, a1 = b0 + k * R + r; idx.push(a0, a0 + 1, a1, a1, a0 + 1, a1 + 1); }
-        // tufts rooted right at the edge where the lip is full, tall enough to break its line against the drop beyond
+        // tufts rooted right at the edge where the lip is full, tall enough (1.4 to 2 times the steps') to break its line against the drop beyond
         if (t > 0.35 && hash(s.p[0] * 3.1, s.p[1] * 1.7) < 0.55) for (let j = 0; j < 2; j++) {
           const sx = s.p[0] + (j ? s.out[1] : 0) * 0.35, sy = s.p[1] - (j ? s.out[0] : 0) * 0.35;
-          tufts.push({ x: sx - s.out[0] * 0.12, y: sy - s.out[1] * 0.12, h: run.h, nx: s.out[0], ny: s.out[1], s: 1.8 + 0.8 * hash(sx * 2.3, sy * 0.9) });
+          tufts.push({ x: sx - s.out[0] * 0.12, y: sy - s.out[1] * 0.12, h: run.h, nx: s.out[0], ny: s.out[1], s: 1.4 + 0.6 * hash(sx * 2.3, sy * 0.9) });
         }
       });
       count += pc.length;

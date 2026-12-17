@@ -1493,9 +1493,11 @@ float clDrift(vec2 q, float sz, vec2 a) {
     vec2 g = i + vec2(float(x), float(y)); float fk = float(k);
     if (clH(g + fk * 5.7 + 2.0) > 0.7) continue;
     vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C, e = q - ctr;
-    float L = (30.0 + 12.0 * clH(g + fk * 1.9 + 4.0)) * sz, W = (9.0 + 4.0 * clH(g + fk * 2.3 + 8.0)) * sz;   // (half-lengths: about 40 to 60 u by 10 to 16 u where it reads; reach under C, so no cell cuts one off)
+    float L = (30.0 + 12.0 * clH(g + fk * 1.9 + 4.0)) * sz, W = (9.0 + 4.0 * clH(g + fk * 2.3 + 8.0)) * sz;   // (half-lengths 30 to 42 u, 10 to 16 u wide where it reads)
     float r = length(vec2(dot(e, a) / L, dot(e, b) / W)) + crown;
-    t = max(t, 1.0 - smoothstep(0.4, 1.0, r));
+    // (tapered out by C from its middle: only the 3x3 cells round this one are visited, so a longer tip would be cut off
+    // in a straight line where the next cell's masses stop being looked at)
+    t = max(t, (1.0 - smoothstep(0.4, 1.0, r)) * (1.0 - smoothstep(0.7 * C, C, length(e))));
   }
   return t;
 }
@@ -1628,7 +1630,7 @@ export function cloudify(root: THREE.Object3D) {
                 float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv;   // (on paving at its hint's strength, like the shade)
                 // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
                 reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-                reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: violet-blue shade, not darkened olive
+                reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
                 float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
